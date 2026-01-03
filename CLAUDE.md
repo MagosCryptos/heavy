@@ -6,6 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Heavy is a reimagined frontend for the BOLD stablecoin protocol (Liquity V2), built with SvelteKit 5, TypeScript, and Viem. It enables users to interact with lending, borrowing, staking, and governance features on Ethereum mainnet.
 
+The original Liquity V2 protocol source code (liquity/bold) is mounted as a git submodule at `submodules/bold/` for reference.
+
+Development plans and documentation are stored in `.claude/` directory.
+
 ## Commands
 
 ```bash
