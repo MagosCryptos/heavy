@@ -1,10 +1,19 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { Screen } from '$lib/components/layout';
 	import { TokenAmount } from '$lib/components/display';
-	import { Button, TokenIcon } from '$lib/components/ui';
+	import { Button, TokenIcon, Alert } from '$lib/components/ui';
+	import { TxModal } from '$lib/components/transactions';
+	import { wallet } from '$lib/stores';
+	import {
+		txContext,
+		getClaimCollateralSurplusFlowDefinition,
+		getCollateralSurplus,
+		type ClaimCollateralSurplusRequest
+	} from '$lib/transactions';
+	import type { BranchId } from '$lib/types';
 
-	// Mock data
-	const walletAddress = '0x1234...5678';
+	// Token balances (mock data for now)
 	const balances = [
 		{ symbol: 'ETH', name: 'Ethereum', balance: 10.5 },
 		{ symbol: 'rETH', name: 'Rocket Pool ETH', balance: 5.2 },
@@ -12,6 +21,70 @@
 		{ symbol: 'BOLD', name: 'BOLD Stablecoin', balance: 15000 },
 		{ symbol: 'LQTY', name: 'LQTY Token', balance: 50000 }
 	];
+
+	// Collateral surplus state
+	const BRANCHES = [
+		{ id: 0 as BranchId, symbol: 'ETH', name: 'Ethereum' },
+		{ id: 1 as BranchId, symbol: 'WSTETH', name: 'Lido Staked ETH' },
+		{ id: 2 as BranchId, symbol: 'RETH', name: 'Rocket Pool ETH' }
+	];
+
+	let surplusBalances = $state<{ branchId: BranchId; symbol: string; amount: bigint }[]>([]);
+	let loadingSurplus = $state(false);
+	let isSubmitting = $state(false);
+
+	const hasSurplus = $derived(surplusBalances.some((s) => s.amount > 0n));
+
+	async function loadSurplusBalances() {
+		if (!wallet.address) {
+			surplusBalances = [];
+			return;
+		}
+
+		loadingSurplus = true;
+		try {
+			const results = await Promise.all(
+				BRANCHES.map(async (branch) => {
+					const amount = await getCollateralSurplus(branch.id, wallet.address!);
+					return { branchId: branch.id, symbol: branch.symbol, amount };
+				})
+			);
+			surplusBalances = results.filter((r) => r.amount > 0n);
+		} catch (error) {
+			console.error('Failed to load surplus balances:', error);
+			surplusBalances = [];
+		} finally {
+			loadingSurplus = false;
+		}
+	}
+
+	async function handleClaimSurplus(branchId: BranchId) {
+		if (!wallet.address) return;
+
+		isSubmitting = true;
+		try {
+			const request: ClaimCollateralSurplusRequest = {
+				flowId: 'claimCollateralSurplus',
+				account: wallet.address,
+				branchId
+			};
+			const flowDef = getClaimCollateralSurplusFlowDefinition(request);
+			await txContext.startFlow(request, flowDef);
+			// Reload surplus after claim
+			await loadSurplusBalances();
+		} catch (error) {
+			console.error('Failed to claim surplus:', error);
+		} finally {
+			isSubmitting = false;
+		}
+	}
+
+	// Load surplus when wallet connects
+	$effect(() => {
+		if (wallet.isConnected && wallet.address) {
+			loadSurplusBalances();
+		}
+	});
 </script>
 
 <Screen title="Account" subtitle="Manage your wallet and balances">
@@ -20,10 +93,60 @@
 		<div class="wallet-card">
 			<div class="wallet-header">
 				<span class="wallet-label">Connected Wallet</span>
-				<Button variant="tertiary" size="sm">Disconnect</Button>
+				{#if wallet.isConnected}
+					<Button variant="tertiary" size="sm" onclick={() => wallet.disconnectWallet()}>
+						Disconnect
+					</Button>
+				{/if}
 			</div>
-			<div class="wallet-address">{walletAddress}</div>
+			{#if wallet.isConnected}
+				<div class="wallet-address">{wallet.shortAddress}</div>
+			{:else}
+				<Button variant="primary" onclick={() => wallet.connect()}>Connect Wallet</Button>
+			{/if}
 		</div>
+
+		<!-- Collateral Surplus Section -->
+		{#if wallet.isConnected && (hasSurplus || loadingSurplus)}
+			<div class="surplus-section">
+				<h2 class="section-title">Claimable Collateral</h2>
+				<Alert variant="info" title="Liquidation Surplus">
+					You have collateral remaining from liquidated positions that can be claimed.
+				</Alert>
+				{#if loadingSurplus}
+					<div class="loading">Loading surplus balances...</div>
+				{:else}
+					<div class="surplus-list">
+						{#each surplusBalances as surplus}
+							<div class="surplus-item">
+								<div class="token-info">
+									<TokenIcon symbol={surplus.symbol} size="md" />
+									<div class="token-names">
+										<span class="token-name">{surplus.symbol}</span>
+										<span class="token-symbol">Surplus</span>
+									</div>
+								</div>
+								<div class="surplus-actions">
+									<TokenAmount
+										value={Number(surplus.amount) / 1e18}
+										symbol={surplus.symbol}
+										showIcon={false}
+									/>
+									<Button
+										variant="primary"
+										size="sm"
+										onclick={() => handleClaimSurplus(surplus.branchId)}
+										disabled={isSubmitting}
+									>
+										{isSubmitting ? 'Claiming...' : 'Claim'}
+									</Button>
+								</div>
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		{/if}
 
 		<!-- Balances -->
 		<div class="balances-section">
@@ -55,6 +178,9 @@
 			</div>
 		</div>
 	</div>
+
+	<!-- Transaction Modal -->
+	<TxModal />
 </Screen>
 
 <style>
@@ -93,10 +219,44 @@
 	}
 
 	.balances-section,
-	.faucet-section {
+	.faucet-section,
+	.surplus-section {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-16);
+	}
+
+	.surplus-list {
+		display: flex;
+		flex-direction: column;
+		background-color: var(--color-surface);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+		overflow: hidden;
+	}
+
+	.surplus-item {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding: var(--space-16);
+		border-bottom: 1px solid var(--color-border);
+	}
+
+	.surplus-item:last-child {
+		border-bottom: none;
+	}
+
+	.surplus-actions {
+		display: flex;
+		align-items: center;
+		gap: var(--space-16);
+	}
+
+	.loading {
+		padding: var(--space-16);
+		color: var(--color-content-alt);
+		text-align: center;
 	}
 
 	.section-title {

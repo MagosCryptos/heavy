@@ -11,8 +11,10 @@
 		getEarnDepositFlowDefinition,
 		getEarnWithdrawFlowDefinition,
 		getEarnClaimFlowDefinition,
+		getEarnCompoundFlowDefinition,
 		type EarnDepositRequest,
-		type EarnWithdrawRequest
+		type EarnWithdrawRequest,
+		type EarnCompoundRequest
 	} from '$lib/transactions';
 	import { parseEther } from 'viem';
 
@@ -30,7 +32,8 @@
 	const tabs = [
 		{ id: 'deposit', label: 'Deposit' },
 		{ id: 'withdraw', label: 'Withdraw' },
-		{ id: 'claim', label: 'Claim' }
+		{ id: 'claim', label: 'Claim' },
+		{ id: 'compound', label: 'Compound' }
 	];
 
 	// Get real position data if available
@@ -114,6 +117,25 @@
 			await txContext.startFlow(request, flowDef);
 		} catch (error) {
 			console.error('Failed to start claim flow:', error);
+		} finally {
+			isSubmitting = false;
+		}
+	}
+
+	async function handleCompound() {
+		if (!wallet.address || !hasRewards) return;
+
+		isSubmitting = true;
+		try {
+			const request: EarnCompoundRequest = {
+				flowId: 'earnCompound',
+				account: wallet.address,
+				branchId
+			};
+			const flowDef = getEarnCompoundFlowDefinition(request);
+			await txContext.startFlow(request, flowDef);
+		} catch (error) {
+			console.error('Failed to start compound flow:', error);
 		} finally {
 			isSubmitting = false;
 		}
@@ -204,6 +226,31 @@
 							disabled={!hasRewards || isSubmitting}
 						>
 							{isSubmitting ? 'Processing...' : 'Claim Rewards'}
+						</Button>
+					{/if}
+				</div>
+			{:else if activeTab === 'compound'}
+				<div class="action-panel">
+					<div class="compound-info">
+						<span class="claim-label">Available to Compound</span>
+						<TokenAmount value={poolData.earnedRewards} symbol={pool} size="lg" />
+						<p>
+							Sell your {pool} rewards for BOLD and deposit back into the stability pool
+							to increase your earning position.
+						</p>
+					</div>
+					{#if !wallet.isConnected}
+						<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
+							Connect Wallet
+						</Button>
+					{:else}
+						<Button
+							variant="primary"
+							size="lg"
+							onclick={handleCompound}
+							disabled={!hasRewards || isSubmitting}
+						>
+							{isSubmitting ? 'Processing...' : 'Compound Rewards'}
 						</Button>
 					{/if}
 				</div>

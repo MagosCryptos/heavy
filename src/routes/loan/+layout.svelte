@@ -29,6 +29,7 @@
 	const tabs = [
 		{ id: 'colldebt', label: 'Update Loan' },
 		{ id: 'rate', label: 'Interest Rate' },
+		{ id: 'leverage', label: 'Leverage' },
 		{ id: 'close', label: 'Close Loan' }
 	];
 

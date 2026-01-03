@@ -2,7 +2,7 @@
 	import { Screen } from '$lib/components/layout';
 	import { AmountInput } from '$lib/components/forms';
 	import { Amount, TokenAmount } from '$lib/components/display';
-	import { Button, TokenIcon } from '$lib/components/ui';
+	import { Button, TokenIcon, Alert, Slider } from '$lib/components/ui';
 	import { TxModal } from '$lib/components/transactions';
 	import { wallet, prices } from '$lib/stores';
 	import {
@@ -13,7 +13,9 @@
 	import { parseEther } from 'viem';
 
 	let redeemAmount = $state('');
+	let maxIterationsPerCollateral = $state(10);
 	let isSubmitting = $state(false);
+	let showAdvanced = $state(false);
 
 	// Get prices from store
 	const ethPrice = $derived(prices.getRawPrice('ETH') ?? 2450);
@@ -29,6 +31,10 @@
 		{ symbol: 'wstETH', amount: redeemValue * 0.2 / wstethPrice, value: redeemValue * 0.2 }
 	]);
 
+	// Large redemption warning threshold (100,000 BOLD)
+	const LARGE_REDEMPTION_THRESHOLD = 100000;
+	const isLargeRedemption = $derived(redeemValue >= LARGE_REDEMPTION_THRESHOLD);
+
 	// Validation
 	const isValidRedeem = $derived(wallet.isConnected && redeemValue > 0);
 
@@ -41,7 +47,7 @@
 				flowId: 'redeemBold',
 				account: wallet.address,
 				amount: parseEther(redeemAmount),
-				maxIterationsPerCollateral: 10
+				maxIterationsPerCollateral
 			};
 			const flowDef = getRedeemBoldFlowDefinition(request);
 			await txContext.startFlow(request, flowDef);
@@ -60,8 +66,45 @@
 			bind:value={redeemAmount}
 			symbol="BOLD"
 			label="Redeem Amount"
-			maxValue="10000"
+			maxValue="1000000"
 		/>
+
+		<!-- Large redemption warning -->
+		{#if isLargeRedemption}
+			<Alert variant="info" title="Large Redemption">
+				For large redemptions, the amount may be capped at {maxIterationsPerCollateral} loans
+				per collateral branch to limit gas costs. You can redeem the remainder in a follow-up transaction.
+			</Alert>
+		{/if}
+
+		<!-- Advanced Settings -->
+		<div class="advanced-section">
+			<button class="advanced-toggle" onclick={() => (showAdvanced = !showAdvanced)}>
+				<span>Advanced Settings</span>
+				<span class="toggle-icon">{showAdvanced ? '▲' : '▼'}</span>
+			</button>
+			{#if showAdvanced}
+				<div class="advanced-content">
+					<div class="setting-row">
+						<div class="setting-info">
+							<span class="setting-label">Max Iterations Per Collateral</span>
+							<span class="setting-hint">
+								Higher values redeem from more loans but cost more gas
+							</span>
+						</div>
+						<div class="setting-control">
+							<Slider
+								bind:value={maxIterationsPerCollateral}
+								min={1}
+								max={50}
+								step={1}
+							/>
+							<span class="setting-value">{maxIterationsPerCollateral}</span>
+						</div>
+					</div>
+				</div>
+			{/if}
+		</div>
 
 		{#if redeemValue > 0}
 			<div class="summary">
@@ -202,5 +245,80 @@
 
 	.summary-value {
 		font-weight: var(--weight-medium);
+	}
+
+	.advanced-section {
+		display: flex;
+		flex-direction: column;
+		background-color: var(--color-surface);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+		overflow: hidden;
+	}
+
+	.advanced-toggle {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		width: 100%;
+		padding: var(--space-16);
+		background: none;
+		border: none;
+		cursor: pointer;
+		font-size: var(--text-sm);
+		font-weight: var(--weight-medium);
+		color: var(--color-content);
+	}
+
+	.advanced-toggle:hover {
+		background-color: var(--color-surface-secondary);
+	}
+
+	.toggle-icon {
+		font-size: var(--text-xs);
+		color: var(--color-content-alt);
+	}
+
+	.advanced-content {
+		padding: var(--space-16);
+		border-top: 1px solid var(--color-border);
+	}
+
+	.setting-row {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-12);
+	}
+
+	.setting-info {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+	}
+
+	.setting-label {
+		font-weight: var(--weight-medium);
+	}
+
+	.setting-hint {
+		font-size: var(--text-sm);
+		color: var(--color-content-alt);
+	}
+
+	.setting-control {
+		display: flex;
+		align-items: center;
+		gap: var(--space-16);
+	}
+
+	.setting-control :global(.slider) {
+		flex: 1;
+	}
+
+	.setting-value {
+		min-width: 32px;
+		text-align: right;
+		font-weight: var(--weight-semibold);
+		font-family: var(--font-mono);
 	}
 </style>
