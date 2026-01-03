@@ -1,0 +1,248 @@
+// Transaction flow types for Web3 operations
+
+import type { Address, BranchId } from '$lib/types';
+
+// Step status in a transaction flow
+export type TxStepStatus = 'idle' | 'pending' | 'confirming' | 'success' | 'error';
+
+// Individual step in a transaction flow
+export interface TxStep {
+	id: string;
+	label: string;
+	status: TxStepStatus;
+	txHash?: `0x${string}`;
+	error?: {
+		name: string;
+		message: string;
+	};
+}
+
+// Overall flow status
+export type TxFlowStatus = 'idle' | 'pending' | 'success' | 'error';
+
+// Transaction flow state
+export interface TxFlowState {
+	id: string;
+	title: string;
+	steps: TxStep[];
+	currentStepIndex: number;
+	status: TxFlowStatus;
+	error?: string;
+	successMessage?: string;
+	backLink?: { path: string; label: string };
+	successLink?: { path: string; label: string };
+}
+
+// Flow request types for different operations
+export interface BaseTxRequest {
+	flowId: string;
+	account: Address;
+}
+
+// Open borrow position (new trove)
+export interface OpenBorrowRequest extends BaseTxRequest {
+	flowId: 'openBorrow';
+	branchId: BranchId;
+	collateralAmount: bigint;
+	borrowAmount: bigint;
+	interestRate: bigint;
+	maxUpfrontFee: bigint;
+}
+
+// Adjust existing trove
+export interface AdjustTroveRequest extends BaseTxRequest {
+	flowId: 'adjustTrove';
+	branchId: BranchId;
+	troveId: string;
+	collateralChange: bigint; // positive = deposit, negative = withdraw
+	debtChange: bigint; // positive = borrow more, negative = repay
+	maxUpfrontFee: bigint;
+}
+
+// Close trove
+export interface CloseTroveRequest extends BaseTxRequest {
+	flowId: 'closeTrove';
+	branchId: BranchId;
+	troveId: string;
+}
+
+// Deposit to stability pool
+export interface EarnDepositRequest extends BaseTxRequest {
+	flowId: 'earnDeposit';
+	branchId: BranchId;
+	amount: bigint;
+}
+
+// Withdraw from stability pool
+export interface EarnWithdrawRequest extends BaseTxRequest {
+	flowId: 'earnWithdraw';
+	branchId: BranchId;
+	amount: bigint;
+	claimRewards: boolean;
+}
+
+// Claim stability pool rewards
+export interface EarnClaimRequest extends BaseTxRequest {
+	flowId: 'earnClaim';
+	branchId: BranchId;
+}
+
+// Stake LQTY
+export interface StakeLqtyRequest extends BaseTxRequest {
+	flowId: 'stakeLqty';
+	amount: bigint;
+}
+
+// Unstake LQTY
+export interface UnstakeLqtyRequest extends BaseTxRequest {
+	flowId: 'unstakeLqty';
+	amount: bigint;
+}
+
+// Claim staking rewards
+export interface ClaimStakingRewardsRequest extends BaseTxRequest {
+	flowId: 'claimStakingRewards';
+}
+
+// Redeem BOLD for collateral
+export interface RedeemBoldRequest extends BaseTxRequest {
+	flowId: 'redeemBold';
+	amount: bigint;
+	maxIterationsPerCollateral: number;
+}
+
+// Adjust interest rate
+export interface AdjustInterestRateRequest extends BaseTxRequest {
+	flowId: 'adjustInterestRate';
+	branchId: BranchId;
+	troveId: string;
+	newInterestRate: bigint;
+	maxUpfrontFee: bigint;
+}
+
+// Open leveraged position (multiply)
+export interface OpenLeverageRequest extends BaseTxRequest {
+	flowId: 'openLeverage';
+	branchId: BranchId;
+	ownerIndex: number; // For deterministic trove ID
+	collateralAmount: bigint; // Initial deposit
+	flashLoanAmount: bigint; // Amount to borrow via flash loan
+	boldAmount: bigint; // BOLD to swap for collateral
+	interestRate: bigint;
+	batchManager?: Address; // Optional batch manager for rate delegation
+	maxUpfrontFee: bigint;
+}
+
+// Update leveraged position (lever up/down)
+export interface UpdateLeverageRequest extends BaseTxRequest {
+	flowId: 'updateLeverage';
+	branchId: BranchId;
+	troveId: string;
+	direction: 'up' | 'down';
+	flashLoanAmount: bigint;
+	boldAmount?: bigint; // For lever up: BOLD to borrow
+	minBoldAmount?: bigint; // For lever down: min BOLD to receive
+	maxUpfrontFee?: bigint; // For lever up
+}
+
+// Close leveraged position to collateral
+export interface CloseLeverageRequest extends BaseTxRequest {
+	flowId: 'closeLeverage';
+	branchId: BranchId;
+	troveId: string;
+	flashLoanAmount: bigint; // Amount to flash loan for repayment
+	minCollateralAmount: bigint; // Min collateral to receive after close
+}
+
+// Join a batch manager for interest rate delegation
+export interface SetBatchManagerRequest extends BaseTxRequest {
+	flowId: 'setBatchManager';
+	branchId: BranchId;
+	troveId: string;
+	batchManager: Address; // The batch manager to delegate to
+	// Constraints the user agrees to
+	minInterestRate: bigint;
+	maxInterestRate: bigint;
+	minInterestRateChangePeriod: bigint;
+}
+
+// Leave a batch manager (return to manual interest rate management)
+export interface RemoveFromBatchRequest extends BaseTxRequest {
+	flowId: 'removeFromBatch';
+	branchId: BranchId;
+	troveId: string;
+	newInterestRate: bigint; // Rate to set after leaving batch
+}
+
+// Governance voting - allocate voting power to initiatives
+export interface AllocateVotingPowerRequest extends BaseTxRequest {
+	flowId: 'allocateVotingPower';
+	// Initiatives to reset (remove all votes/vetoes from)
+	initiativesToReset: Address[];
+	// Initiatives to vote/veto on
+	initiatives: Address[];
+	// LQTY amounts to vote for each initiative (positive = for, 0 = no vote)
+	votes: bigint[];
+	// LQTY amounts to veto each initiative (positive = against, 0 = no veto)
+	vetoes: bigint[];
+}
+
+// Claim bribes from governance initiatives
+export interface ClaimBribesRequest extends BaseTxRequest {
+	flowId: 'claimBribes';
+	// Initiatives to claim from (each with epoch and proof)
+	claims: Array<{
+		initiative: Address;
+		epoch: bigint;
+		prevLQTYAllocationEpoch: bigint;
+		prevTotalLQTYAllocationEpoch: bigint;
+	}>;
+}
+
+// Union of all request types
+export type TxRequest =
+	| OpenBorrowRequest
+	| AdjustTroveRequest
+	| CloseTroveRequest
+	| EarnDepositRequest
+	| EarnWithdrawRequest
+	| EarnClaimRequest
+	| StakeLqtyRequest
+	| UnstakeLqtyRequest
+	| ClaimStakingRewardsRequest
+	| RedeemBoldRequest
+	| AdjustInterestRateRequest
+	| OpenLeverageRequest
+	| UpdateLeverageRequest
+	| CloseLeverageRequest
+	| SetBatchManagerRequest
+	| RemoveFromBatchRequest
+	| AllocateVotingPowerRequest
+	| ClaimBribesRequest;
+
+// Step definition for building flows
+export interface TxStepDefinition {
+	id: string;
+	label: string;
+	// Execute the step, returns tx hash on success
+	execute: () => Promise<`0x${string}`>;
+	// Optional: check if step should be skipped
+	shouldSkip?: () => Promise<boolean>;
+}
+
+// Flow definition
+export interface TxFlowDefinition<T extends TxRequest = TxRequest> {
+	id: string;
+	title: string;
+	// Build steps based on request
+	getSteps: (request: T) => Promise<TxStepDefinition[]>;
+	// Success message
+	getSuccessMessage: (request: T) => string;
+	// Links
+	getBackLink?: (request: T) => { path: string; label: string };
+	getSuccessLink?: (request: T) => { path: string; label: string };
+}
+
+// Gas settings
+export const GAS_HEADROOM = 50000n; // Extra gas buffer
+export const GAS_HEADROOM_PERCENT = 20n; // 20% extra gas

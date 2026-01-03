@@ -1,0 +1,95 @@
+<script lang="ts">
+	import type { GovernanceState } from '$lib/types';
+
+	interface Props {
+		governanceState: GovernanceState | null;
+	}
+
+	let { governanceState }: Props = $props();
+
+	// Format time remaining
+	const timeRemaining = $derived(() => {
+		if (!governanceState) return '';
+
+		const seconds = governanceState.secondsLeft;
+		const days = Math.floor(seconds / 86400);
+		const hours = Math.floor((seconds % 86400) / 3600);
+		const minutes = Math.floor((seconds % 3600) / 60);
+
+		if (days > 0) {
+			return `${days}d ${hours}h`;
+		} else if (hours > 0) {
+			return `${hours}h ${minutes}m`;
+		} else {
+			return `${minutes}m`;
+		}
+	});
+
+	const periodLabel = $derived(
+		governanceState?.period === 'cutoff' ? 'Voting Cutoff' : 'Voting Period'
+	);
+</script>
+
+{#if governanceState}
+	<div class="epoch-timer">
+		<div class="epoch-info">
+			<span class="epoch-label">Epoch</span>
+			<span class="epoch-number">{governanceState.epoch.toString()}</span>
+		</div>
+		<div class="timer-info">
+			<span class="timer-label">{periodLabel}</span>
+			<span class="timer-value" class:cutoff={governanceState.period === 'cutoff'}>
+				{timeRemaining()}
+			</span>
+		</div>
+	</div>
+{:else}
+	<div class="epoch-timer loading">
+		<span>Loading governance state...</span>
+	</div>
+{/if}
+
+<style>
+	.epoch-timer {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding: var(--space-16);
+		background-color: var(--color-surface);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+	}
+
+	.epoch-timer.loading {
+		justify-content: center;
+		color: var(--color-content-alt);
+	}
+
+	.epoch-info,
+	.timer-info {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+	}
+
+	.epoch-label,
+	.timer-label {
+		font-size: var(--text-sm);
+		color: var(--color-content-alt);
+	}
+
+	.epoch-number {
+		font-size: var(--text-2xl);
+		font-weight: var(--weight-bold);
+	}
+
+	.timer-value {
+		font-size: var(--text-xl);
+		font-weight: var(--weight-semibold);
+		color: var(--color-success);
+	}
+
+	.timer-value.cutoff {
+		color: var(--color-warning);
+	}
+</style>

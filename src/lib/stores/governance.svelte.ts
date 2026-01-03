@@ -1,0 +1,660 @@
+import { graphqlClient } from '$lib/graphql/client';
+import {
+	GOVERNANCE_GLOBAL_DATA,
+	USER_ALLOCATION_HISTORY,
+	TOTAL_ALLOCATION_HISTORY,
+	type GovernanceGlobalDataResponse,
+	type UserAllocationHistoryResponse,
+	type TotalAllocationHistoryResponse
+} from '$lib/graphql/queries/governance';
+import type {
+	Address,
+	Initiative,
+	InitiativeStatus,
+	InitiativeState,
+	InitiativeVoteTotals,
+	InitiativeBribe,
+	GovernanceState,
+	GovernanceUserState,
+	UserAllocation,
+	KnownInitiative
+} from '$lib/types';
+import { KNOWN_INITIATIVES_URL, LIQUITY_GOVERNANCE_URL } from '$lib/web3/env';
+import { wagmiConfig, getProtocolContract } from '$lib/web3';
+import { readContract, readContracts } from '@wagmi/core';
+import { erc20Abi } from 'viem';
+import { BribeInitiative } from '$lib/abi';
+
+// Constants
+const EPOCH_DURATION = 604800n; // 7 days in seconds
+const EPOCH_VOTING_CUTOFF = 518400n; // 6 days in seconds (cutoff starts after 6 days)
+
+// Convert status number to InitiativeStatus
+function initiativeStatusFromNumber(status: number): InitiativeStatus {
+	const statuses: Record<number, InitiativeStatus> = {
+		0: 'nonexistent',
+		1: 'warmup',
+		2: 'skip',
+		3: 'claimable',
+		4: 'claimed',
+		5: 'unregisterable',
+		6: 'disabled'
+	};
+	return statuses[status] ?? 'nonexistent';
+}
+
+// Calculate voting power: votingPower(t) = lqty * t - offset
+export function votingPower(
+	stakedLQTY: bigint,
+	offset: bigint,
+	timestampInSeconds: bigint
+): bigint {
+	return stakedLQTY * timestampInSeconds - offset;
+}
+
+class GovernanceStore {
+	// State
+	initiatives = $state<Initiative[]>([]);
+	initiativeStates = $state<Record<Address, InitiativeState>>({});
+	initiativeVoteTotals = $state<Record<Address, InitiativeVoteTotals>>({});
+	initiativeBribes = $state<Record<Address, InitiativeBribe>>({});
+	governanceState = $state<GovernanceState | null>(null);
+	userState = $state<GovernanceUserState | null>(null);
+
+	// Loading states
+	initiativesLoading = $state(false);
+	statesLoading = $state(false);
+	userStateLoading = $state(false);
+
+	// Errors
+	initiativesError = $state<Error | null>(null);
+	statesError = $state<Error | null>(null);
+	userStateError = $state<Error | null>(null);
+
+	// Derived values
+	totalVotingPower = $derived(
+		this.governanceState
+			? votingPower(
+					this.governanceState.countedVoteLQTY,
+					this.governanceState.countedVoteOffset,
+					BigInt(Math.floor(Date.now() / 1000))
+				)
+			: 0n
+	);
+
+	userVotingPower = $derived(
+		this.userState
+			? votingPower(
+					this.userState.stakedLQTY,
+					this.userState.stakedOffset,
+					BigInt(Math.floor(Date.now() / 1000))
+				)
+			: 0n
+	);
+
+	userVotingPowerShare = $derived(
+		this.totalVotingPower > 0n && this.userVotingPower > 0n
+			? Number(this.userVotingPower * 10000n / this.totalVotingPower) / 10000
+			: 0
+	);
+
+	// Fetch known initiatives from external URL
+	async fetchKnownInitiatives(): Promise<Record<string, KnownInitiative>> {
+		if (!KNOWN_INITIATIVES_URL) return {};
+
+		try {
+			const response = await fetch(KNOWN_INITIATIVES_URL);
+			const data = await response.json();
+
+			const knownInitiatives: Record<string, KnownInitiative> = {};
+			for (const [address, info] of Object.entries(data)) {
+				const typedInfo = info as { name: string; group?: string; url?: string };
+				knownInitiatives[address.toLowerCase()] = {
+					address: address as Address,
+					name: typedInfo.name,
+					group: typedInfo.group,
+					url: typedInfo.url ?? undefined
+				};
+			}
+			return knownInitiatives;
+		} catch (error) {
+			console.error('Failed to fetch known initiatives:', error);
+			return {};
+		}
+	}
+
+	// Fetch registered initiatives from subgraph
+	async fetchRegisteredInitiatives(): Promise<Address[]> {
+		// Try governance API first
+		if (LIQUITY_GOVERNANCE_URL) {
+			try {
+				const response = await fetch(`${LIQUITY_GOVERNANCE_URL}/initiatives.json`);
+				const data = await response.json();
+				return Object.keys(data) as Address[];
+			} catch (error) {
+				console.error('Failed to fetch from governance API:', error);
+			}
+		}
+
+		// Fall back to subgraph
+		try {
+			const data = await graphqlClient.request<GovernanceGlobalDataResponse>(
+				GOVERNANCE_GLOBAL_DATA
+			);
+			return data.governanceInitiatives.map((i) => i.id as Address);
+		} catch (error) {
+			console.error('Failed to fetch from subgraph:', error);
+			return [];
+		}
+	}
+
+	// Check if an initiative is a bribe initiative
+	async checkBribeInitiatives(initiatives: Address[]): Promise<Record<Address, { isBribeInitiative: boolean; bribeToken?: Address }>> {
+		const results: Record<Address, { isBribeInitiative: boolean; bribeToken?: Address }> = {};
+
+		// Try governance API first
+		if (LIQUITY_GOVERNANCE_URL) {
+			try {
+				const response = await fetch(`${LIQUITY_GOVERNANCE_URL}/initiatives.json`);
+				const data = await response.json();
+
+				for (const address of initiatives) {
+					const info = data[address.toLowerCase()];
+					if (info) {
+						results[address] = {
+							isBribeInitiative: info.isBribeInitiative ?? false,
+							bribeToken: info.bribeToken as Address | undefined
+						};
+					} else {
+						results[address] = { isBribeInitiative: false };
+					}
+				}
+				return results;
+			} catch (error) {
+				console.error('Failed to fetch from governance API:', error);
+			}
+		}
+
+		// Fall back to multicall
+		try {
+			const contracts = initiatives.map((address) => ({
+				abi: BribeInitiative,
+				address,
+				functionName: 'bribeToken' as const
+			}));
+
+			const bribeTokenResults = await readContracts(wagmiConfig, {
+				contracts,
+				allowFailure: true
+			});
+
+			for (let i = 0; i < initiatives.length; i++) {
+				const address = initiatives[i]!;
+				const result = bribeTokenResults[i];
+
+				if (result.status === 'success' && result.result) {
+					results[address] = {
+						isBribeInitiative: true,
+						bribeToken: result.result as Address
+					};
+				} else {
+					results[address] = { isBribeInitiative: false };
+				}
+			}
+		} catch (error) {
+			console.error('Failed to check bribe initiatives:', error);
+			for (const address of initiatives) {
+				results[address] = { isBribeInitiative: false };
+			}
+		}
+
+		return results;
+	}
+
+	// Fetch all initiatives with their metadata
+	async fetchInitiatives(): Promise<void> {
+		this.initiativesLoading = true;
+		this.initiativesError = null;
+
+		try {
+			const [registeredAddresses, knownInitiatives] = await Promise.all([
+				this.fetchRegisteredInitiatives(),
+				this.fetchKnownInitiatives()
+			]);
+
+			const bribeInfo = await this.checkBribeInitiatives(registeredAddresses);
+
+			this.initiatives = registeredAddresses.map((address) => {
+				const known = knownInitiatives[address.toLowerCase()];
+				const bribe = bribeInfo[address];
+
+				return {
+					address,
+					name: known?.name ?? 'Unknown Initiative',
+					group: known?.group,
+					url: known?.url,
+					isBribeInitiative: bribe?.isBribeInitiative ?? false,
+					bribeToken: bribe?.bribeToken
+				};
+			});
+		} catch (error) {
+			this.initiativesError = error instanceof Error ? error : new Error('Failed to fetch initiatives');
+		} finally {
+			this.initiativesLoading = false;
+		}
+	}
+
+	// Fetch governance state from contract
+	async fetchGovernanceState(): Promise<void> {
+		this.statesLoading = true;
+		this.statesError = null;
+
+		try {
+			const Governance = getProtocolContract('Governance');
+
+			const results = await readContracts(wagmiConfig, {
+				contracts: [
+					{ ...Governance, functionName: 'epoch' },
+					{ ...Governance, functionName: 'epochStart' },
+					{ ...Governance, functionName: 'globalState' },
+					{ ...Governance, functionName: 'secondsWithinEpoch' }
+				]
+			});
+
+			const epoch = (results[0].result as bigint) ?? 0n;
+			const epochStart = (results[1].result as bigint) ?? 0n;
+			const globalState = results[2].result as [bigint, bigint] | undefined;
+			const secondsWithinEpoch = (results[3].result as bigint) ?? 0n;
+
+			const epochEnd = epochStart + EPOCH_DURATION;
+			const cutoffStart = epochStart + EPOCH_VOTING_CUTOFF;
+			const period = secondsWithinEpoch > EPOCH_VOTING_CUTOFF ? 'cutoff' : 'voting';
+			const secondsLeft = Number(EPOCH_DURATION - secondsWithinEpoch);
+			const daysLeft = secondsLeft / (24 * 60 * 60);
+
+			this.governanceState = {
+				epoch,
+				epochStart,
+				epochEnd,
+				period,
+				countedVoteLQTY: globalState?.[0] ?? 0n,
+				countedVoteOffset: globalState?.[1] ?? 0n,
+				secondsLeft,
+				daysLeft
+			};
+		} catch (error) {
+			this.statesError = error instanceof Error ? error : new Error('Failed to fetch governance state');
+		} finally {
+			this.statesLoading = false;
+		}
+	}
+
+	// Fetch initiative states from contract
+	async fetchInitiativeStates(initiatives: Address[]): Promise<void> {
+		if (initiatives.length === 0) return;
+
+		try {
+			const Governance = getProtocolContract('Governance');
+
+			const contracts = initiatives.map((address) => ({
+				...Governance,
+				functionName: 'getInitiativeState' as const,
+				args: [address] as const
+			}));
+
+			const results = await readContracts(wagmiConfig, {
+				contracts,
+				allowFailure: true
+			});
+
+			const states: Record<Address, InitiativeState> = {};
+
+			for (let i = 0; i < initiatives.length; i++) {
+				const address = initiatives[i]!;
+				const result = results[i];
+
+				if (result.status === 'success' && result.result) {
+					const [status, lastEpochClaim, claimableAmount] = result.result as [number, bigint, bigint];
+					states[address] = {
+						address,
+						status: initiativeStatusFromNumber(status),
+						lastEpochClaim,
+						claimableAmount
+					};
+				}
+			}
+
+			this.initiativeStates = states;
+		} catch (error) {
+			console.error('Failed to fetch initiative states:', error);
+		}
+	}
+
+	// Fetch initiative vote totals from contract
+	async fetchInitiativeVoteTotals(initiatives: Address[]): Promise<void> {
+		if (initiatives.length === 0) return;
+
+		try {
+			const Governance = getProtocolContract('Governance');
+
+			const contracts = initiatives.map((address) => ({
+				...Governance,
+				functionName: 'initiativeStates' as const,
+				args: [address] as const
+			}));
+
+			const results = await readContracts(wagmiConfig, {
+				contracts,
+				allowFailure: true
+			});
+
+			const totals: Record<Address, InitiativeVoteTotals> = {};
+
+			for (let i = 0; i < initiatives.length; i++) {
+				const address = initiatives[i]!;
+				const result = results[i];
+
+				if (result?.status === 'success' && result.result) {
+					const data = result.result as unknown as [bigint, bigint, bigint, bigint, bigint];
+					const [voteLQTY, voteOffset, vetoLQTY, vetoOffset] = data;
+					totals[address] = {
+						address,
+						voteLQTY,
+						voteOffset,
+						vetoLQTY,
+						vetoOffset
+					};
+				}
+			}
+
+			this.initiativeVoteTotals = totals;
+		} catch (error) {
+			console.error('Failed to fetch initiative vote totals:', error);
+		}
+	}
+
+	// Fetch current epoch bribes for bribe initiatives
+	async fetchCurrentEpochBribes(): Promise<void> {
+		if (!this.governanceState) return;
+
+		const bribeInitiatives = this.initiatives.filter((i) => i.isBribeInitiative);
+		if (bribeInitiatives.length === 0) return;
+
+		try {
+			const epoch = this.governanceState.epoch;
+
+			// Get bribe amounts
+			const bribeResults = await readContracts(wagmiConfig, {
+				contracts: bribeInitiatives.map(({ address }) => ({
+					abi: BribeInitiative,
+					address,
+					functionName: 'bribeByEpoch',
+					args: [epoch]
+				})),
+				allowFailure: true
+			});
+
+			// Get token symbols
+			const tokenSymbolContracts = bribeInitiatives
+				.filter((i) => i.bribeToken)
+				.map(({ bribeToken }) => ({
+					abi: erc20Abi,
+					address: bribeToken!,
+					functionName: 'symbol' as const
+				}));
+
+			const symbolResults = tokenSymbolContracts.length > 0
+				? await readContracts(wagmiConfig, { contracts: tokenSymbolContracts, allowFailure: true })
+				: [];
+
+			// Build symbol map
+			const symbolMap: Record<string, string> = {};
+			let symbolIndex = 0;
+			for (const initiative of bribeInitiatives) {
+				if (initiative.bribeToken) {
+					const result = symbolResults[symbolIndex];
+					if (result?.status === 'success') {
+						symbolMap[initiative.bribeToken.toLowerCase()] = result.result as string;
+					}
+					symbolIndex++;
+				}
+			}
+
+			const bribes: Record<Address, InitiativeBribe> = {};
+
+			for (let i = 0; i < bribeInitiatives.length; i++) {
+				const initiative = bribeInitiatives[i]!;
+				const result = bribeResults[i];
+
+				if (result?.status === 'success' && result.result) {
+					const data = result.result as unknown as [bigint, bigint, bigint];
+					const [remainingBold, remainingBribeToken] = data;
+
+					bribes[initiative.address] = {
+						address: initiative.address,
+						boldAmount: remainingBold,
+						tokenAmount: remainingBribeToken,
+						tokenAddress: initiative.bribeToken,
+						tokenSymbol: initiative.bribeToken
+							? symbolMap[initiative.bribeToken.toLowerCase()] ?? 'Unknown'
+							: undefined
+					};
+				}
+			}
+
+			this.initiativeBribes = bribes;
+		} catch (error) {
+			console.error('Failed to fetch current epoch bribes:', error);
+		}
+	}
+
+	// Fetch user's governance state
+	async fetchUserState(account: Address): Promise<void> {
+		this.userStateLoading = true;
+		this.userStateError = null;
+
+		try {
+			const Governance = getProtocolContract('Governance');
+			const initiatives = this.initiatives.map((i) => i.address);
+
+			// Fetch user state
+			const userStateResult = await readContract(wagmiConfig, {
+				...Governance,
+				functionName: 'userStates',
+				args: [account]
+			});
+
+			const [unallocatedLQTY, unallocatedOffset, allocatedLQTY, allocatedOffset] =
+				userStateResult as [bigint, bigint, bigint, bigint];
+
+			// Fetch allocations for each initiative
+			const allocationResults = await readContracts(wagmiConfig, {
+				contracts: initiatives.map((address) => ({
+					...Governance,
+					functionName: 'lqtyAllocatedByUserToInitiative',
+					args: [account, address]
+				})),
+				allowFailure: true
+			});
+
+			const allocations: UserAllocation[] = [];
+
+			for (let i = 0; i < initiatives.length; i++) {
+				const initiative = initiatives[i]!;
+				const result = allocationResults[i];
+
+				if (result?.status === 'success' && result.result) {
+					const [voteLQTY, voteOffset, vetoLQTY, vetoOffset] = result.result as [bigint, bigint, bigint, bigint];
+
+					if (voteLQTY > 0n || vetoLQTY > 0n) {
+						allocations.push({
+							initiative,
+							voteLQTY,
+							voteOffset,
+							vetoLQTY,
+							vetoOffset
+						});
+					}
+				}
+			}
+
+			this.userState = {
+				unallocatedLQTY,
+				unallocatedOffset,
+				allocatedLQTY,
+				allocatedOffset,
+				stakedLQTY: allocatedLQTY + unallocatedLQTY,
+				stakedOffset: allocatedOffset + unallocatedOffset,
+				allocations
+			};
+		} catch (error) {
+			this.userStateError = error instanceof Error ? error : new Error('Failed to fetch user state');
+		} finally {
+			this.userStateLoading = false;
+		}
+	}
+
+	// Fetch user's allocation history from subgraph
+	async fetchUserAllocationHistory(account: Address): Promise<Array<{
+		epoch: number;
+		initiative: Address;
+		voteLQTY: bigint;
+		vetoLQTY: bigint;
+		voteOffset: bigint;
+		vetoOffset: bigint;
+	}>> {
+		// Try governance API first
+		if (LIQUITY_GOVERNANCE_URL) {
+			try {
+				const response = await fetch(
+					`${LIQUITY_GOVERNANCE_URL}/allocation/user/${account.toLowerCase()}.json`
+				);
+				const data = await response.json();
+
+				return data.map((a: any) => ({
+					epoch: a.epoch,
+					initiative: a.initiative as Address,
+					voteLQTY: BigInt(a.voteLQTY),
+					vetoLQTY: BigInt(a.vetoLQTY),
+					voteOffset: BigInt(a.voteOffset),
+					vetoOffset: BigInt(a.vetoOffset)
+				})).sort((a: any, b: any) => b.epoch - a.epoch);
+			} catch (error) {
+				console.error('Failed to fetch from governance API:', error);
+			}
+		}
+
+		// Fall back to subgraph
+		try {
+			const data = await graphqlClient.request<UserAllocationHistoryResponse>(
+				USER_ALLOCATION_HISTORY,
+				{ user: account.toLowerCase() }
+			);
+
+			return data.governanceAllocations.map((a) => ({
+				epoch: a.epoch,
+				initiative: a.initiative.id as Address,
+				voteLQTY: BigInt(a.voteLQTY),
+				vetoLQTY: BigInt(a.vetoLQTY),
+				voteOffset: BigInt(a.voteOffset),
+				vetoOffset: BigInt(a.vetoOffset)
+			}));
+		} catch (error) {
+			console.error('Failed to fetch user allocation history:', error);
+			return [];
+		}
+	}
+
+	// Fetch initiative's total allocation history from subgraph
+	async fetchTotalAllocationHistory(initiative: Address): Promise<Array<{
+		epoch: number;
+		voteLQTY: bigint;
+		vetoLQTY: bigint;
+		voteOffset: bigint;
+		vetoOffset: bigint;
+	}>> {
+		// Try governance API first
+		if (LIQUITY_GOVERNANCE_URL) {
+			try {
+				const response = await fetch(
+					`${LIQUITY_GOVERNANCE_URL}/allocation/total/${initiative.toLowerCase()}.json`
+				);
+				const data = await response.json();
+
+				return data.map((a: any) => ({
+					epoch: a.epoch,
+					voteLQTY: BigInt(a.voteLQTY),
+					vetoLQTY: BigInt(a.vetoLQTY),
+					voteOffset: BigInt(a.voteOffset),
+					vetoOffset: BigInt(a.vetoOffset)
+				})).sort((a: any, b: any) => b.epoch - a.epoch);
+			} catch (error) {
+				console.error('Failed to fetch from governance API:', error);
+			}
+		}
+
+		// Fall back to subgraph
+		try {
+			const data = await graphqlClient.request<TotalAllocationHistoryResponse>(
+				TOTAL_ALLOCATION_HISTORY,
+				{ initiative: initiative.toLowerCase() }
+			);
+
+			return data.governanceAllocations.map((a) => ({
+				epoch: a.epoch,
+				voteLQTY: BigInt(a.voteLQTY),
+				vetoLQTY: BigInt(a.vetoLQTY),
+				voteOffset: BigInt(a.voteOffset),
+				vetoOffset: BigInt(a.vetoOffset)
+			}));
+		} catch (error) {
+			console.error('Failed to fetch total allocation history:', error);
+			return [];
+		}
+	}
+
+	// Full refresh of all governance data
+	async refresh(account?: Address): Promise<void> {
+		await Promise.all([
+			this.fetchInitiatives(),
+			this.fetchGovernanceState()
+		]);
+
+		const addresses = this.initiatives.map((i) => i.address);
+
+		await Promise.all([
+			this.fetchInitiativeStates(addresses),
+			this.fetchInitiativeVoteTotals(addresses),
+			this.fetchCurrentEpochBribes()
+		]);
+
+		if (account) {
+			await this.fetchUserState(account);
+		}
+	}
+
+	// Get initiatives with all data combined
+	getInitiativesWithData() {
+		return this.initiatives.map((initiative) => ({
+			...initiative,
+			state: this.initiativeStates[initiative.address],
+			voteTotals: this.initiativeVoteTotals[initiative.address],
+			bribe: this.initiativeBribes[initiative.address]
+		}));
+	}
+
+	// Get user's vote for an initiative
+	getUserVoteForInitiative(initiative: Address): UserAllocation | undefined {
+		return this.userState?.allocations.find(
+			(a) => a.initiative.toLowerCase() === initiative.toLowerCase()
+		);
+	}
+
+	// Reset user state
+	resetUserState(): void {
+		this.userState = null;
+		this.userStateError = null;
+	}
+}
+
+export const governance = new GovernanceStore();
