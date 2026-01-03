@@ -1,0 +1,496 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+
+// Mock readContract from wagmi
+const mockReadContract = vi.fn();
+
+vi.mock('@wagmi/core', () => ({
+	readContract: (...args: unknown[]) => mockReadContract(...args)
+}));
+
+// Mock web3 module
+vi.mock('$lib/web3', () => ({
+	wagmiConfig: {},
+	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
+		abi: [],
+		address: `0x${branchId}${contractName}` as `0x${string}`
+	})),
+	BRANCHES: [
+		{ id: 0, symbol: 'ETH', name: 'Wrapped ETH' },
+		{ id: 1, symbol: 'WSTETH', name: 'Wrapped stETH' },
+		{ id: 2, symbol: 'RETH', name: 'Rocket Pool ETH' }
+	]
+}));
+
+// Sample prices in 18 decimal format
+const ETH_PRICE = 3500n * 10n ** 18n; // $3500
+const WSTETH_PRICE = 4000n * 10n ** 18n; // $4000
+const RETH_PRICE = 3800n * 10n ** 18n; // $3800
+
+describe('PricesStore Integration', () => {
+	beforeEach(async () => {
+		vi.clearAllMocks();
+		vi.useFakeTimers();
+		vi.resetModules();
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	describe('initialization', () => {
+		it('starts with undefined prices', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			expect(prices.prices.ETH).toBeUndefined();
+			expect(prices.prices.WSTETH).toBeUndefined();
+			expect(prices.prices.RETH).toBeUndefined();
+		});
+
+		it('starts with correct loading/error state', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			expect(prices.loading).toBe(false);
+			expect(prices.error).toBe(null);
+			expect(prices.lastUpdated).toBe(null);
+		});
+
+		it('hasAnyPrice is false initially', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			expect(prices.hasAnyPrice).toBe(false);
+		});
+
+		it('formattedPrices are undefined initially', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			expect(prices.formattedPrices.ETH).toBeUndefined();
+			expect(prices.formattedPrices.WSTETH).toBeUndefined();
+			expect(prices.formattedPrices.RETH).toBeUndefined();
+		});
+	});
+
+	describe('fetchPrice', () => {
+		it('fetches price using lastGoodPrice function', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			mockReadContract.mockResolvedValueOnce(ETH_PRICE);
+
+			await prices.fetchPrice(0);
+
+			expect(mockReadContract).toHaveBeenCalledWith(
+				{},
+				expect.objectContaining({
+					functionName: 'lastGoodPrice'
+				})
+			);
+			expect(prices.prices.ETH).toBe(ETH_PRICE);
+		});
+
+		it('falls back to getPrice when lastGoodPrice fails', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			// First call (lastGoodPrice) fails
+			mockReadContract.mockRejectedValueOnce(new Error('Oracle reverted'));
+			// Second call (getPrice) succeeds
+			mockReadContract.mockResolvedValueOnce(ETH_PRICE);
+
+			await prices.fetchPrice(0);
+
+			expect(mockReadContract).toHaveBeenCalledTimes(2);
+			expect(mockReadContract).toHaveBeenNthCalledWith(
+				2,
+				{},
+				expect.objectContaining({
+					functionName: 'getPrice'
+				})
+			);
+			expect(prices.prices.ETH).toBe(ETH_PRICE);
+		});
+
+		it('keeps existing price when both methods fail', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			// Set initial price
+			mockReadContract.mockResolvedValueOnce(ETH_PRICE);
+			await prices.fetchPrice(0);
+			expect(prices.prices.ETH).toBe(ETH_PRICE);
+
+			// Both calls fail
+			mockReadContract.mockRejectedValueOnce(new Error('Oracle reverted'));
+			mockReadContract.mockRejectedValueOnce(new Error('GetPrice also reverted'));
+
+			await prices.fetchPrice(0);
+
+			// Price should remain unchanged
+			expect(prices.prices.ETH).toBe(ETH_PRICE);
+		});
+
+		it('handles invalid branchId gracefully', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			await prices.fetchPrice(99 as any); // Invalid branch
+
+			expect(mockReadContract).not.toHaveBeenCalled();
+		});
+
+		it('fetches WSTETH price correctly', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			mockReadContract.mockResolvedValueOnce(WSTETH_PRICE);
+
+			await prices.fetchPrice(1);
+
+			expect(prices.prices.WSTETH).toBe(WSTETH_PRICE);
+		});
+
+		it('fetches RETH price correctly', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			mockReadContract.mockResolvedValueOnce(RETH_PRICE);
+
+			await prices.fetchPrice(2);
+
+			expect(prices.prices.RETH).toBe(RETH_PRICE);
+		});
+	});
+
+	describe('fetchAllPrices', () => {
+		it('fetches prices for all 3 branches in parallel', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			mockReadContract
+				.mockResolvedValueOnce(ETH_PRICE)
+				.mockResolvedValueOnce(WSTETH_PRICE)
+				.mockResolvedValueOnce(RETH_PRICE);
+
+			await prices.fetchAllPrices();
+
+			expect(mockReadContract).toHaveBeenCalledTimes(3);
+			expect(prices.prices.ETH).toBe(ETH_PRICE);
+			expect(prices.prices.WSTETH).toBe(WSTETH_PRICE);
+			expect(prices.prices.RETH).toBe(RETH_PRICE);
+		});
+
+		it('sets loading state during fetch', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			let resolveFirst: (value: unknown) => void;
+			const firstPromise = new Promise((resolve) => {
+				resolveFirst = resolve;
+			});
+			mockReadContract.mockReturnValueOnce(firstPromise);
+			mockReadContract.mockResolvedValue(WSTETH_PRICE);
+
+			const fetchPromise = prices.fetchAllPrices();
+			expect(prices.loading).toBe(true);
+
+			resolveFirst!(ETH_PRICE);
+			await fetchPromise;
+
+			expect(prices.loading).toBe(false);
+		});
+
+		it('sets lastUpdated after successful fetch', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			const testDate = new Date('2026-01-03T12:00:00Z');
+			vi.setSystemTime(testDate);
+
+			mockReadContract.mockResolvedValue(ETH_PRICE);
+
+			await prices.fetchAllPrices();
+
+			expect(prices.lastUpdated).toEqual(testDate);
+		});
+
+		it('clears error on successful fetch', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			// Force an error state (note: individual fetchPrice errors don't propagate)
+			// We need to test that error is cleared even if it was set previously
+			mockReadContract.mockResolvedValue(ETH_PRICE);
+
+			await prices.fetchAllPrices();
+
+			expect(prices.error).toBe(null);
+		});
+
+		it('handles partial failures gracefully', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			// Mock based on call order - all 3 branches called in parallel
+			// Each branch calls lastGoodPrice first
+			mockReadContract.mockImplementation((_config, { functionName, address }) => {
+				// ETH branch (address contains '0')
+				if (address?.includes('0PriceFeed')) {
+					return Promise.resolve(ETH_PRICE);
+				}
+				// WSTETH branch (address contains '1') - fails
+				if (address?.includes('1PriceFeed')) {
+					return Promise.reject(new Error('Failed'));
+				}
+				// RETH branch (address contains '2')
+				if (address?.includes('2PriceFeed')) {
+					return Promise.resolve(RETH_PRICE);
+				}
+				return Promise.resolve(0n);
+			});
+
+			await prices.fetchAllPrices();
+
+			expect(prices.prices.ETH).toBe(ETH_PRICE);
+			expect(prices.prices.WSTETH).toBeUndefined(); // Failed
+			expect(prices.prices.RETH).toBe(RETH_PRICE);
+			expect(prices.loading).toBe(false);
+		});
+	});
+
+	describe('derived: formattedPrices', () => {
+		it('converts 18-decimal bigint to number', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			mockReadContract.mockResolvedValueOnce(ETH_PRICE);
+
+			await prices.fetchPrice(0);
+
+			expect(prices.formattedPrices.ETH).toBe(3500);
+		});
+
+		it('handles decimal precision correctly', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			// Price with decimals: $3500.50
+			const priceWithDecimals = 3500_500000000000000000n;
+			mockReadContract.mockResolvedValueOnce(priceWithDecimals);
+
+			await prices.fetchPrice(0);
+
+			expect(prices.formattedPrices.ETH).toBeCloseTo(3500.5, 5);
+		});
+
+		it('returns undefined for unfetched prices', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			expect(prices.formattedPrices.WSTETH).toBeUndefined();
+		});
+	});
+
+	describe('derived: hasAnyPrice', () => {
+		it('returns true when at least one price is loaded', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			mockReadContract.mockResolvedValueOnce(ETH_PRICE);
+
+			await prices.fetchPrice(0);
+
+			expect(prices.hasAnyPrice).toBe(true);
+		});
+
+		it('returns false when no prices are loaded', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			expect(prices.hasAnyPrice).toBe(false);
+		});
+	});
+
+	describe('getPrice', () => {
+		it('returns formatted price for symbol', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			mockReadContract.mockResolvedValueOnce(WSTETH_PRICE);
+
+			await prices.fetchPrice(1);
+
+			expect(prices.getPrice('WSTETH')).toBe(4000);
+		});
+
+		it('returns undefined for unfetched symbol', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			expect(prices.getPrice('RETH')).toBeUndefined();
+		});
+	});
+
+	describe('getRawPrice', () => {
+		it('returns raw bigint price for symbol', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			mockReadContract.mockResolvedValueOnce(RETH_PRICE);
+
+			await prices.fetchPrice(2);
+
+			expect(prices.getRawPrice('RETH')).toBe(RETH_PRICE);
+		});
+
+		it('returns undefined for unfetched symbol', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			expect(prices.getRawPrice('ETH')).toBeUndefined();
+		});
+	});
+
+	describe('startAutoRefresh', () => {
+		it('fetches prices immediately on start', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			mockReadContract.mockResolvedValue(ETH_PRICE);
+
+			prices.startAutoRefresh(30000);
+
+			// Should call fetchAllPrices immediately (3 branches = 3 calls)
+			expect(mockReadContract).toHaveBeenCalledTimes(3);
+		});
+
+		it('fetches prices at specified interval', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			mockReadContract.mockResolvedValue(ETH_PRICE);
+
+			prices.startAutoRefresh(30000);
+
+			// Initial fetch
+			expect(mockReadContract).toHaveBeenCalledTimes(3);
+
+			// Advance time by 30 seconds
+			await vi.advanceTimersByTimeAsync(30000);
+
+			// Should have fetched again
+			expect(mockReadContract).toHaveBeenCalledTimes(6);
+
+			// Advance another 30 seconds
+			await vi.advanceTimersByTimeAsync(30000);
+
+			expect(mockReadContract).toHaveBeenCalledTimes(9);
+		});
+
+		it('returns cleanup function that stops auto-refresh', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			mockReadContract.mockResolvedValue(ETH_PRICE);
+
+			const cleanup = prices.startAutoRefresh(30000);
+
+			// Initial fetch
+			expect(mockReadContract).toHaveBeenCalledTimes(3);
+
+			// Cleanup
+			cleanup();
+
+			// Advance time
+			await vi.advanceTimersByTimeAsync(30000);
+
+			// Should NOT have fetched again
+			expect(mockReadContract).toHaveBeenCalledTimes(3);
+		});
+
+		it('uses default interval when not specified', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			mockReadContract.mockResolvedValue(ETH_PRICE);
+
+			prices.startAutoRefresh(); // Default 30000ms
+
+			expect(mockReadContract).toHaveBeenCalledTimes(3);
+
+			// Advance by 29 seconds - should not trigger
+			await vi.advanceTimersByTimeAsync(29000);
+			expect(mockReadContract).toHaveBeenCalledTimes(3);
+
+			// Advance 1 more second - should trigger
+			await vi.advanceTimersByTimeAsync(1000);
+			expect(mockReadContract).toHaveBeenCalledTimes(6);
+		});
+
+		it('supports custom interval', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			mockReadContract.mockResolvedValue(ETH_PRICE);
+
+			prices.startAutoRefresh(10000); // 10 seconds
+
+			expect(mockReadContract).toHaveBeenCalledTimes(3);
+
+			// Advance by 10 seconds
+			await vi.advanceTimersByTimeAsync(10000);
+			expect(mockReadContract).toHaveBeenCalledTimes(6);
+		});
+	});
+
+	describe('edge cases', () => {
+		it('handles zero price correctly', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			mockReadContract.mockResolvedValueOnce(0n);
+
+			await prices.fetchPrice(0);
+
+			expect(prices.prices.ETH).toBe(0n);
+			expect(prices.formattedPrices.ETH).toBe(0);
+		});
+
+		it('handles very large prices correctly', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			// Very high price: $100,000
+			const highPrice = 100_000n * 10n ** 18n;
+			mockReadContract.mockResolvedValueOnce(highPrice);
+
+			await prices.fetchPrice(0);
+
+			expect(prices.prices.ETH).toBe(highPrice);
+			// Use toBeCloseTo for floating point comparison
+			expect(prices.formattedPrices.ETH).toBeCloseTo(100000, 0);
+		});
+
+		it('handles very small prices correctly', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			// Very small price: $0.001
+			const smallPrice = 1n * 10n ** 15n; // 0.001 * 10^18
+			mockReadContract.mockResolvedValueOnce(smallPrice);
+
+			await prices.fetchPrice(0);
+
+			expect(prices.prices.ETH).toBe(smallPrice);
+			expect(prices.formattedPrices.ETH).toBeCloseTo(0.001, 6);
+		});
+
+		it('updates prices correctly on subsequent fetches', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			// First fetch
+			mockReadContract.mockResolvedValueOnce(ETH_PRICE);
+			await prices.fetchPrice(0);
+			expect(prices.prices.ETH).toBe(ETH_PRICE);
+
+			// Second fetch with new price
+			const newPrice = 4000n * 10n ** 18n;
+			mockReadContract.mockResolvedValueOnce(newPrice);
+			await prices.fetchPrice(0);
+
+			expect(prices.prices.ETH).toBe(newPrice);
+			expect(prices.formattedPrices.ETH).toBe(4000);
+		});
+
+		it('preserves other prices when updating one', async () => {
+			const { prices } = await import('$lib/stores/prices.svelte');
+
+			// Fetch all
+			mockReadContract
+				.mockResolvedValueOnce(ETH_PRICE)
+				.mockResolvedValueOnce(WSTETH_PRICE)
+				.mockResolvedValueOnce(RETH_PRICE);
+
+			await prices.fetchAllPrices();
+
+			// Update only ETH
+			const newEthPrice = 4000n * 10n ** 18n;
+			mockReadContract.mockResolvedValueOnce(newEthPrice);
+			await prices.fetchPrice(0);
+
+			expect(prices.prices.ETH).toBe(newEthPrice);
+			expect(prices.prices.WSTETH).toBe(WSTETH_PRICE); // Unchanged
+			expect(prices.prices.RETH).toBe(RETH_PRICE); // Unchanged
+		});
+	});
+});

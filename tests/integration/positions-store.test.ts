@@ -1,0 +1,409 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+
+// Mock readContracts from wagmi
+const mockReadContracts = vi.fn();
+
+vi.mock('@wagmi/core', () => ({
+	readContracts: (...args: unknown[]) => mockReadContracts(...args)
+}));
+
+// Mock wallet store with controllable address
+let mockWalletAddress: `0x${string}` | undefined = undefined;
+
+vi.mock('$lib/stores/wallet.svelte', () => ({
+	wallet: {
+		get address() {
+			return mockWalletAddress;
+		}
+	}
+}));
+
+// Mock web3 module
+vi.mock('$lib/web3', () => ({
+	wagmiConfig: {},
+	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
+		abi: [],
+		address: `0x${branchId}${contractName}` as `0x${string}`
+	})),
+	BRANCHES: [
+		{ id: 0, symbol: 'ETH', name: 'Wrapped ETH' },
+		{ id: 1, symbol: 'WSTETH', name: 'Wrapped stETH' },
+		{ id: 2, symbol: 'RETH', name: 'Rocket Pool ETH' }
+	]
+}));
+
+// Helper to create mock contract results
+function createMockContractResults(
+	deposit: bigint,
+	collGain: bigint,
+	yieldGain: bigint
+): { result: bigint; status: 'success' }[] {
+	return [
+		{ result: deposit, status: 'success' },
+		{ result: collGain, status: 'success' },
+		{ result: yieldGain, status: 'success' }
+	];
+}
+
+// Helper to create failed contract results
+function createFailedContractResults(): { result: undefined; status: 'failure'; error: Error }[] {
+	return [
+		{ result: undefined, status: 'failure', error: new Error('Contract call failed') },
+		{ result: undefined, status: 'failure', error: new Error('Contract call failed') },
+		{ result: undefined, status: 'failure', error: new Error('Contract call failed') }
+	];
+}
+
+describe('PositionsStore Integration', () => {
+	beforeEach(async () => {
+		vi.clearAllMocks();
+		mockWalletAddress = undefined;
+		// Reset the module to get a fresh store instance
+		vi.resetModules();
+	});
+
+	afterEach(() => {
+		mockWalletAddress = undefined;
+	});
+
+	describe('initialization', () => {
+		it('starts with empty state', async () => {
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			expect(positions.earnPositions).toEqual([]);
+			expect(positions.earnLoading).toBe(false);
+			expect(positions.earnError).toBe(null);
+		});
+
+		it('has correct derived values initially', async () => {
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			expect(positions.hasAnyEarnPosition).toBe(false);
+			expect(positions.totalEarnDeposits).toBe(0n);
+		});
+	});
+
+	describe('fetchEarnPositions', () => {
+		it('clears positions when wallet is not connected', async () => {
+			mockWalletAddress = undefined;
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			await positions.fetchEarnPositions();
+
+			expect(positions.earnPositions).toEqual([]);
+			expect(mockReadContracts).not.toHaveBeenCalled();
+		});
+
+		it('fetches positions for all 3 branches in parallel', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			// Mock readContracts to return data for each branch
+			mockReadContracts
+				.mockResolvedValueOnce(createMockContractResults(1000n * 10n ** 18n, 50n * 10n ** 18n, 25n * 10n ** 18n)) // ETH
+				.mockResolvedValueOnce(createMockContractResults(2000n * 10n ** 18n, 100n * 10n ** 18n, 50n * 10n ** 18n)) // WSTETH
+				.mockResolvedValueOnce(createMockContractResults(500n * 10n ** 18n, 20n * 10n ** 18n, 10n * 10n ** 18n)); // RETH
+
+			await positions.fetchEarnPositions();
+
+			// Should have called readContracts 3 times (once per branch)
+			expect(mockReadContracts).toHaveBeenCalledTimes(3);
+
+			// Should have 3 positions
+			expect(positions.earnPositions).toHaveLength(3);
+
+			// Verify ETH position
+			const ethPosition = positions.earnPositions.find((p) => p.symbol === 'ETH');
+			expect(ethPosition).toBeDefined();
+			expect(ethPosition?.branchId).toBe(0);
+			expect(ethPosition?.deposit).toBe(1000n * 10n ** 18n);
+			expect(ethPosition?.collGain).toBe(50n * 10n ** 18n);
+			expect(ethPosition?.yieldGain).toBe(25n * 10n ** 18n);
+
+			// Verify WSTETH position
+			const wstethPosition = positions.earnPositions.find((p) => p.symbol === 'WSTETH');
+			expect(wstethPosition).toBeDefined();
+			expect(wstethPosition?.branchId).toBe(1);
+			expect(wstethPosition?.deposit).toBe(2000n * 10n ** 18n);
+
+			// Verify RETH position
+			const rethPosition = positions.earnPositions.find((p) => p.symbol === 'RETH');
+			expect(rethPosition).toBeDefined();
+			expect(rethPosition?.branchId).toBe(2);
+			expect(rethPosition?.deposit).toBe(500n * 10n ** 18n);
+		});
+
+		it('calls correct StabilityPool contract functions', async () => {
+			mockWalletAddress = '0xabcdef1234567890abcdef1234567890abcdef12';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			mockReadContracts.mockResolvedValue(createMockContractResults(0n, 0n, 0n));
+
+			await positions.fetchEarnPositions();
+
+			// Check first call structure (ETH branch)
+			const firstCall = mockReadContracts.mock.calls[0][1];
+			expect(firstCall.contracts).toHaveLength(3);
+
+			// Verify the function names being called
+			expect(firstCall.contracts[0].functionName).toBe('getCompoundedBoldDeposit');
+			expect(firstCall.contracts[1].functionName).toBe('getDepositorCollGain');
+			expect(firstCall.contracts[2].functionName).toBe('getDepositorYieldGainWithPending');
+
+			// Verify the address argument
+			expect(firstCall.contracts[0].args).toEqual([mockWalletAddress]);
+			expect(firstCall.contracts[1].args).toEqual([mockWalletAddress]);
+			expect(firstCall.contracts[2].args).toEqual([mockWalletAddress]);
+		});
+
+		it('sets loading state during fetch', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			let resolveFirst: (value: unknown) => void;
+			const firstPromise = new Promise((resolve) => {
+				resolveFirst = resolve;
+			});
+			mockReadContracts.mockReturnValueOnce(firstPromise);
+			mockReadContracts.mockResolvedValue(createMockContractResults(0n, 0n, 0n));
+
+			const fetchPromise = positions.fetchEarnPositions();
+
+			// Loading should be true while fetching
+			expect(positions.earnLoading).toBe(true);
+
+			// Resolve the promise
+			resolveFirst!(createMockContractResults(0n, 0n, 0n));
+			await fetchPromise;
+
+			// Loading should be false after fetch completes
+			expect(positions.earnLoading).toBe(false);
+		});
+
+		it('handles contract call errors gracefully', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			const error = new Error('RPC connection failed');
+			mockReadContracts.mockRejectedValueOnce(error);
+
+			await positions.fetchEarnPositions();
+
+			expect(positions.earnError).toEqual(error);
+			expect(positions.earnLoading).toBe(false);
+			expect(positions.earnPositions).toEqual([]);
+		});
+
+		it('handles partial contract failures with allowFailure', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			// First branch has some failed calls - should default to 0n
+			mockReadContracts
+				.mockResolvedValueOnce([
+					{ result: 1000n, status: 'success' },
+					{ result: undefined, status: 'failure', error: new Error('Failed') },
+					{ result: 500n, status: 'success' }
+				])
+				.mockResolvedValueOnce(createMockContractResults(0n, 0n, 0n))
+				.mockResolvedValueOnce(createMockContractResults(0n, 0n, 0n));
+
+			await positions.fetchEarnPositions();
+
+			// Should still have positions, with failed values defaulting to 0n
+			expect(positions.earnPositions).toHaveLength(3);
+			const ethPosition = positions.earnPositions[0];
+			expect(ethPosition.deposit).toBe(1000n);
+			expect(ethPosition.collGain).toBe(0n); // Failed, defaults to 0n
+			expect(ethPosition.yieldGain).toBe(500n);
+		});
+
+		it('clears previous error on successful fetch', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			// First fetch fails
+			mockReadContracts.mockRejectedValueOnce(new Error('Network error'));
+			await positions.fetchEarnPositions();
+			expect(positions.earnError).not.toBe(null);
+
+			// Second fetch succeeds
+			mockReadContracts.mockResolvedValue(createMockContractResults(0n, 0n, 0n));
+			await positions.fetchEarnPositions();
+
+			expect(positions.earnError).toBe(null);
+		});
+	});
+
+	describe('derived state: hasAnyEarnPosition', () => {
+		it('returns false when all deposits are zero', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			mockReadContracts.mockResolvedValue(createMockContractResults(0n, 0n, 0n));
+
+			await positions.fetchEarnPositions();
+
+			expect(positions.hasAnyEarnPosition).toBe(false);
+		});
+
+		it('returns true when at least one deposit is non-zero', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			mockReadContracts
+				.mockResolvedValueOnce(createMockContractResults(0n, 0n, 0n))
+				.mockResolvedValueOnce(createMockContractResults(100n, 0n, 0n)) // WSTETH has deposit
+				.mockResolvedValueOnce(createMockContractResults(0n, 0n, 0n));
+
+			await positions.fetchEarnPositions();
+
+			expect(positions.hasAnyEarnPosition).toBe(true);
+		});
+	});
+
+	describe('derived state: totalEarnDeposits', () => {
+		it('sums deposits across all branches', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			mockReadContracts
+				.mockResolvedValueOnce(createMockContractResults(1000n, 0n, 0n))
+				.mockResolvedValueOnce(createMockContractResults(2000n, 0n, 0n))
+				.mockResolvedValueOnce(createMockContractResults(500n, 0n, 0n));
+
+			await positions.fetchEarnPositions();
+
+			expect(positions.totalEarnDeposits).toBe(3500n);
+		});
+
+		it('returns 0n when no positions', async () => {
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			expect(positions.totalEarnDeposits).toBe(0n);
+		});
+	});
+
+	describe('getEarnPosition', () => {
+		it('returns position for existing symbol', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			mockReadContracts
+				.mockResolvedValueOnce(createMockContractResults(1000n, 50n, 25n))
+				.mockResolvedValueOnce(createMockContractResults(2000n, 100n, 50n))
+				.mockResolvedValueOnce(createMockContractResults(500n, 20n, 10n));
+
+			await positions.fetchEarnPositions();
+
+			const wstethPosition = positions.getEarnPosition('WSTETH');
+			expect(wstethPosition).toBeDefined();
+			expect(wstethPosition?.symbol).toBe('WSTETH');
+			expect(wstethPosition?.deposit).toBe(2000n);
+		});
+
+		it('returns undefined for non-existent symbol before fetch', async () => {
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			const position = positions.getEarnPosition('ETH');
+			expect(position).toBeUndefined();
+		});
+	});
+
+	describe('clear', () => {
+		it('resets all state to initial values', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			// First, populate with data
+			mockReadContracts.mockResolvedValue(createMockContractResults(1000n, 50n, 25n));
+			await positions.fetchEarnPositions();
+			expect(positions.earnPositions).toHaveLength(3);
+
+			// Then clear
+			positions.clear();
+
+			expect(positions.earnPositions).toEqual([]);
+			expect(positions.earnError).toBe(null);
+			expect(positions.hasAnyEarnPosition).toBe(false);
+			expect(positions.totalEarnDeposits).toBe(0n);
+		});
+	});
+
+	describe('contract integration', () => {
+		it('uses allowFailure: true for resilient fetching', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			mockReadContracts.mockResolvedValue(createMockContractResults(0n, 0n, 0n));
+
+			await positions.fetchEarnPositions();
+
+			// Verify allowFailure is set to true
+			const callArgs = mockReadContracts.mock.calls[0][1];
+			expect(callArgs.allowFailure).toBe(true);
+		});
+
+		it('passes wagmiConfig to readContracts', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			mockReadContracts.mockResolvedValue(createMockContractResults(0n, 0n, 0n));
+
+			await positions.fetchEarnPositions();
+
+			// First argument should be the config
+			const callConfig = mockReadContracts.mock.calls[0][0];
+			expect(callConfig).toBeDefined();
+		});
+	});
+
+	describe('edge cases', () => {
+		it('handles very large bigint values correctly', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			const largeValue = BigInt('999999999999999999999999999999'); // ~1e30
+
+			mockReadContracts.mockResolvedValue(createMockContractResults(largeValue, largeValue, largeValue));
+
+			await positions.fetchEarnPositions();
+
+			expect(positions.earnPositions[0].deposit).toBe(largeValue);
+			expect(positions.totalEarnDeposits).toBe(largeValue * 3n); // Sum of all 3 branches
+		});
+
+		it('handles rapid successive calls', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			mockReadContracts.mockResolvedValue(createMockContractResults(100n, 0n, 0n));
+
+			// Fire multiple fetches rapidly
+			const promises = [
+				positions.fetchEarnPositions(),
+				positions.fetchEarnPositions(),
+				positions.fetchEarnPositions()
+			];
+
+			await Promise.all(promises);
+
+			// Should complete without errors
+			expect(positions.earnLoading).toBe(false);
+			expect(positions.earnError).toBe(null);
+		});
+
+		it('wraps non-Error exceptions in Error object', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			// Throw a non-Error value
+			mockReadContracts.mockRejectedValueOnce('string error');
+
+			await positions.fetchEarnPositions();
+
+			expect(positions.earnError).toBeInstanceOf(Error);
+			expect(positions.earnError?.message).toBe('Failed to fetch positions');
+		});
+	});
+});

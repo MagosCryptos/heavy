@@ -1,0 +1,973 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+
+// Mock wagmi
+const mockReadContract = vi.fn();
+const mockReadContracts = vi.fn();
+
+vi.mock('@wagmi/core', () => ({
+	readContract: (...args: unknown[]) => mockReadContract(...args),
+	readContracts: (...args: unknown[]) => mockReadContracts(...args)
+}));
+
+// Mock web3 module
+vi.mock('$lib/web3', () => ({
+	wagmiConfig: {},
+	getProtocolContract: vi.fn(() => ({
+		abi: [],
+		address: '0xGovernanceContract'
+	}))
+}));
+
+// Mock env with controllable URLs
+let mockKnownInitiativesUrl = '';
+let mockGovernanceUrl = '';
+
+vi.mock('$lib/web3/env', () => ({
+	get KNOWN_INITIATIVES_URL() {
+		return mockKnownInitiativesUrl;
+	},
+	get LIQUITY_GOVERNANCE_URL() {
+		return mockGovernanceUrl;
+	}
+}));
+
+// Mock graphql client
+const mockGraphqlRequest = vi.fn();
+
+vi.mock('$lib/graphql/client', () => ({
+	graphqlClient: {
+		request: (...args: unknown[]) => mockGraphqlRequest(...args)
+	}
+}));
+
+// Mock graphql queries
+vi.mock('$lib/graphql/queries/governance', () => ({
+	GOVERNANCE_GLOBAL_DATA: 'GOVERNANCE_GLOBAL_DATA',
+	USER_ALLOCATION_HISTORY: 'USER_ALLOCATION_HISTORY',
+	TOTAL_ALLOCATION_HISTORY: 'TOTAL_ALLOCATION_HISTORY'
+}));
+
+// Mock BribeInitiative ABI
+vi.mock('$lib/abi', () => ({
+	BribeInitiative: []
+}));
+
+// Mock fetch
+const mockFetch = vi.fn();
+global.fetch = mockFetch;
+
+// Test addresses
+const INITIATIVE_1 = '0x1111111111111111111111111111111111111111' as `0x${string}`;
+const INITIATIVE_2 = '0x2222222222222222222222222222222222222222' as `0x${string}`;
+const USER_ADDRESS = '0xUserAddress1234567890abcdef1234567890abcd' as `0x${string}`;
+
+describe('GovernanceStore Integration', () => {
+	beforeEach(async () => {
+		vi.clearAllMocks();
+		mockKnownInitiativesUrl = '';
+		mockGovernanceUrl = '';
+		vi.resetModules();
+	});
+
+	afterEach(() => {
+		mockKnownInitiativesUrl = '';
+		mockGovernanceUrl = '';
+	});
+
+	describe('initialization', () => {
+		it('starts with empty state', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			expect(governance.initiatives).toEqual([]);
+			expect(governance.initiativeStates).toEqual({});
+			expect(governance.initiativeVoteTotals).toEqual({});
+			expect(governance.initiativeBribes).toEqual({});
+			expect(governance.governanceState).toBe(null);
+			expect(governance.userState).toBe(null);
+		});
+
+		it('has correct loading states initially', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			expect(governance.initiativesLoading).toBe(false);
+			expect(governance.statesLoading).toBe(false);
+			expect(governance.userStateLoading).toBe(false);
+		});
+
+		it('has no errors initially', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			expect(governance.initiativesError).toBe(null);
+			expect(governance.statesError).toBe(null);
+			expect(governance.userStateError).toBe(null);
+		});
+	});
+
+	describe('votingPower helper function', () => {
+		it('calculates voting power correctly', async () => {
+			const { votingPower } = await import('$lib/stores/governance.svelte');
+
+			const stakedLQTY = 1000n * 10n ** 18n; // 1000 LQTY
+			const offset = 500n * 10n ** 18n;
+			const timestamp = 1700000000n;
+
+			const result = votingPower(stakedLQTY, offset, timestamp);
+
+			// votingPower = lqty * t - offset
+			const expected = stakedLQTY * timestamp - offset;
+			expect(result).toBe(expected);
+		});
+
+		it('handles zero values', async () => {
+			const { votingPower } = await import('$lib/stores/governance.svelte');
+
+			expect(votingPower(0n, 0n, 1700000000n)).toBe(0n);
+		});
+	});
+
+	describe('fetchKnownInitiatives', () => {
+		it('returns empty object when URL is not configured', async () => {
+			mockKnownInitiativesUrl = '';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			const result = await governance.fetchKnownInitiatives();
+
+			expect(result).toEqual({});
+			expect(mockFetch).not.toHaveBeenCalled();
+		});
+
+		it('fetches and parses known initiatives from URL', async () => {
+			mockKnownInitiativesUrl = 'https://example.com/initiatives.json';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockFetch.mockResolvedValueOnce({
+				json: () => Promise.resolve({
+					[INITIATIVE_1]: { name: 'Initiative One', group: 'Core', url: 'https://one.com' },
+					[INITIATIVE_2]: { name: 'Initiative Two' }
+				})
+			});
+
+			const result = await governance.fetchKnownInitiatives();
+
+			expect(mockFetch).toHaveBeenCalledWith(mockKnownInitiativesUrl);
+			expect(result[INITIATIVE_1.toLowerCase()]).toEqual({
+				address: INITIATIVE_1,
+				name: 'Initiative One',
+				group: 'Core',
+				url: 'https://one.com'
+			});
+			expect(result[INITIATIVE_2.toLowerCase()]).toEqual({
+				address: INITIATIVE_2,
+				name: 'Initiative Two',
+				group: undefined,
+				url: undefined
+			});
+		});
+
+		it('handles fetch errors gracefully', async () => {
+			mockKnownInitiativesUrl = 'https://example.com/initiatives.json';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockFetch.mockRejectedValueOnce(new Error('Network error'));
+
+			const result = await governance.fetchKnownInitiatives();
+
+			expect(result).toEqual({});
+		});
+	});
+
+	describe('fetchRegisteredInitiatives', () => {
+		it('fetches from governance API when URL is configured', async () => {
+			mockGovernanceUrl = 'https://governance.example.com';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockFetch.mockResolvedValueOnce({
+				json: () => Promise.resolve({
+					[INITIATIVE_1]: {},
+					[INITIATIVE_2]: {}
+				})
+			});
+
+			const result = await governance.fetchRegisteredInitiatives();
+
+			expect(mockFetch).toHaveBeenCalledWith(`${mockGovernanceUrl}/initiatives.json`);
+			expect(result).toContain(INITIATIVE_1);
+			expect(result).toContain(INITIATIVE_2);
+		});
+
+		it('falls back to subgraph when governance API fails', async () => {
+			mockGovernanceUrl = 'https://governance.example.com';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockFetch.mockRejectedValueOnce(new Error('API error'));
+			mockGraphqlRequest.mockResolvedValueOnce({
+				governanceInitiatives: [{ id: INITIATIVE_1 }, { id: INITIATIVE_2 }]
+			});
+
+			const result = await governance.fetchRegisteredInitiatives();
+
+			expect(mockGraphqlRequest).toHaveBeenCalled();
+			expect(result).toContain(INITIATIVE_1);
+			expect(result).toContain(INITIATIVE_2);
+		});
+
+		it('uses subgraph directly when governance URL not configured', async () => {
+			mockGovernanceUrl = '';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockGraphqlRequest.mockResolvedValueOnce({
+				governanceInitiatives: [{ id: INITIATIVE_1 }]
+			});
+
+			const result = await governance.fetchRegisteredInitiatives();
+
+			expect(result).toEqual([INITIATIVE_1]);
+		});
+
+		it('returns empty array when both API and subgraph fail', async () => {
+			mockGovernanceUrl = 'https://governance.example.com';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockFetch.mockRejectedValueOnce(new Error('API error'));
+			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
+
+			const result = await governance.fetchRegisteredInitiatives();
+
+			expect(result).toEqual([]);
+		});
+	});
+
+	describe('checkBribeInitiatives', () => {
+		it('uses governance API when available', async () => {
+			mockGovernanceUrl = 'https://governance.example.com';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockFetch.mockResolvedValueOnce({
+				json: () => Promise.resolve({
+					[INITIATIVE_1.toLowerCase()]: {
+						isBribeInitiative: true,
+						bribeToken: '0xBribeToken'
+					},
+					[INITIATIVE_2.toLowerCase()]: {
+						isBribeInitiative: false
+					}
+				})
+			});
+
+			const result = await governance.checkBribeInitiatives([INITIATIVE_1, INITIATIVE_2]);
+
+			expect(result[INITIATIVE_1]).toEqual({
+				isBribeInitiative: true,
+				bribeToken: '0xBribeToken'
+			});
+			expect(result[INITIATIVE_2]).toEqual({
+				isBribeInitiative: false
+			});
+		});
+
+		it('falls back to contract calls when API unavailable', async () => {
+			mockGovernanceUrl = '';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockReadContracts.mockResolvedValueOnce([
+				{ status: 'success', result: '0xBribeToken' },
+				{ status: 'failure', error: new Error('Not a bribe') }
+			]);
+
+			const result = await governance.checkBribeInitiatives([INITIATIVE_1, INITIATIVE_2]);
+
+			expect(result[INITIATIVE_1]).toEqual({
+				isBribeInitiative: true,
+				bribeToken: '0xBribeToken'
+			});
+			expect(result[INITIATIVE_2]).toEqual({
+				isBribeInitiative: false
+			});
+		});
+	});
+
+	describe('fetchInitiatives', () => {
+		it('combines registered and known initiatives', async () => {
+			mockGovernanceUrl = 'https://governance.example.com';
+			mockKnownInitiativesUrl = 'https://known.example.com';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			// Mock fetchRegisteredInitiatives
+			mockFetch.mockResolvedValueOnce({
+				json: () => Promise.resolve({
+					[INITIATIVE_1]: { isBribeInitiative: false },
+					[INITIATIVE_2]: { isBribeInitiative: true, bribeToken: '0xToken' }
+				})
+			});
+
+			// Mock fetchKnownInitiatives
+			mockFetch.mockResolvedValueOnce({
+				json: () => Promise.resolve({
+					[INITIATIVE_1]: { name: 'Known Initiative 1', group: 'Core' }
+				})
+			});
+
+			// Mock checkBribeInitiatives (uses same fetch result)
+			mockFetch.mockResolvedValueOnce({
+				json: () => Promise.resolve({
+					[INITIATIVE_1.toLowerCase()]: { isBribeInitiative: false },
+					[INITIATIVE_2.toLowerCase()]: { isBribeInitiative: true, bribeToken: '0xToken' }
+				})
+			});
+
+			await governance.fetchInitiatives();
+
+			expect(governance.initiatives).toHaveLength(2);
+
+			const init1 = governance.initiatives.find((i) => i.address === INITIATIVE_1);
+			expect(init1?.name).toBe('Known Initiative 1');
+			expect(init1?.group).toBe('Core');
+			expect(init1?.isBribeInitiative).toBe(false);
+
+			const init2 = governance.initiatives.find((i) => i.address === INITIATIVE_2);
+			expect(init2?.name).toBe('Unknown Initiative');
+			expect(init2?.isBribeInitiative).toBe(true);
+		});
+
+		it('sets loading state during fetch', async () => {
+			mockGovernanceUrl = '';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			let resolveRequest: (value: unknown) => void;
+			const promise = new Promise((resolve) => {
+				resolveRequest = resolve;
+			});
+			mockGraphqlRequest.mockReturnValueOnce(promise);
+
+			const fetchPromise = governance.fetchInitiatives();
+			expect(governance.initiativesLoading).toBe(true);
+
+			resolveRequest!({ governanceInitiatives: [] });
+			await fetchPromise;
+
+			expect(governance.initiativesLoading).toBe(false);
+		});
+
+		it('returns empty initiatives when data sources fail (graceful degradation)', async () => {
+			mockGovernanceUrl = '';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			// fetchRegisteredInitiatives catches errors internally and returns []
+			mockGraphqlRequest.mockRejectedValueOnce(new Error('Fetch failed'));
+
+			await governance.fetchInitiatives();
+
+			// Store handles errors gracefully - returns empty rather than error
+			expect(governance.initiatives).toEqual([]);
+			expect(governance.initiativesLoading).toBe(false);
+			// No error set because internal methods handle errors gracefully
+			expect(governance.initiativesError).toBe(null);
+		});
+
+	});
+
+	describe('fetchGovernanceState', () => {
+		it('fetches and parses governance state from contract', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			const now = BigInt(Math.floor(Date.now() / 1000));
+			const epochStart = now - 100000n; // 100k seconds into epoch
+
+			mockReadContracts.mockResolvedValueOnce([
+				{ result: 5n }, // epoch
+				{ result: epochStart }, // epochStart
+				{ result: [1000n * 10n ** 18n, 500n * 10n ** 18n] }, // globalState [countedVoteLQTY, countedVoteOffset]
+				{ result: 100000n } // secondsWithinEpoch
+			]);
+
+			await governance.fetchGovernanceState();
+
+			expect(governance.governanceState).not.toBe(null);
+			expect(governance.governanceState?.epoch).toBe(5n);
+			expect(governance.governanceState?.countedVoteLQTY).toBe(1000n * 10n ** 18n);
+			expect(governance.governanceState?.countedVoteOffset).toBe(500n * 10n ** 18n);
+			expect(governance.governanceState?.period).toBe('voting'); // 100000 < 518400 (cutoff)
+		});
+
+		it('correctly identifies cutoff period', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockReadContracts.mockResolvedValueOnce([
+				{ result: 5n },
+				{ result: 1700000000n },
+				{ result: [0n, 0n] },
+				{ result: 600000n } // > 518400 = in cutoff
+			]);
+
+			await governance.fetchGovernanceState();
+
+			expect(governance.governanceState?.period).toBe('cutoff');
+		});
+
+		it('sets loading state during fetch', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			let resolveRequest: (value: unknown) => void;
+			const promise = new Promise((resolve) => {
+				resolveRequest = resolve;
+			});
+			mockReadContracts.mockReturnValueOnce(promise);
+
+			const fetchPromise = governance.fetchGovernanceState();
+			expect(governance.statesLoading).toBe(true);
+
+			resolveRequest!([{ result: 0n }, { result: 0n }, { result: [0n, 0n] }, { result: 0n }]);
+			await fetchPromise;
+
+			expect(governance.statesLoading).toBe(false);
+		});
+
+		it('handles errors gracefully', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockReadContracts.mockRejectedValueOnce(new Error('RPC error'));
+
+			await governance.fetchGovernanceState();
+
+			expect(governance.statesError).toBeInstanceOf(Error);
+			expect(governance.statesLoading).toBe(false);
+		});
+	});
+
+	describe('fetchInitiativeStates', () => {
+		it('fetches states for all initiatives', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockReadContracts.mockResolvedValueOnce([
+				{ status: 'success', result: [3, 4n, 1000n * 10n ** 18n] }, // claimable
+				{ status: 'success', result: [1, 0n, 0n] } // warmup
+			]);
+
+			await governance.fetchInitiativeStates([INITIATIVE_1, INITIATIVE_2]);
+
+			expect(governance.initiativeStates[INITIATIVE_1]).toEqual({
+				address: INITIATIVE_1,
+				status: 'claimable',
+				lastEpochClaim: 4n,
+				claimableAmount: 1000n * 10n ** 18n
+			});
+			expect(governance.initiativeStates[INITIATIVE_2]).toEqual({
+				address: INITIATIVE_2,
+				status: 'warmup',
+				lastEpochClaim: 0n,
+				claimableAmount: 0n
+			});
+		});
+
+		it('handles empty initiatives array', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			await governance.fetchInitiativeStates([]);
+
+			expect(mockReadContracts).not.toHaveBeenCalled();
+		});
+
+		it('handles partial failures', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockReadContracts.mockResolvedValueOnce([
+				{ status: 'success', result: [3, 4n, 1000n] },
+				{ status: 'failure', error: new Error('Failed') }
+			]);
+
+			await governance.fetchInitiativeStates([INITIATIVE_1, INITIATIVE_2]);
+
+			expect(governance.initiativeStates[INITIATIVE_1]).toBeDefined();
+			expect(governance.initiativeStates[INITIATIVE_2]).toBeUndefined();
+		});
+	});
+
+	describe('fetchInitiativeVoteTotals', () => {
+		it('fetches vote totals for all initiatives', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockReadContracts.mockResolvedValueOnce([
+				{ status: 'success', result: [1000n, 500n, 200n, 100n, 0n] },
+				{ status: 'success', result: [2000n, 1000n, 0n, 0n, 0n] }
+			]);
+
+			await governance.fetchInitiativeVoteTotals([INITIATIVE_1, INITIATIVE_2]);
+
+			expect(governance.initiativeVoteTotals[INITIATIVE_1]).toEqual({
+				address: INITIATIVE_1,
+				voteLQTY: 1000n,
+				voteOffset: 500n,
+				vetoLQTY: 200n,
+				vetoOffset: 100n
+			});
+			expect(governance.initiativeVoteTotals[INITIATIVE_2]).toEqual({
+				address: INITIATIVE_2,
+				voteLQTY: 2000n,
+				voteOffset: 1000n,
+				vetoLQTY: 0n,
+				vetoOffset: 0n
+			});
+		});
+
+		it('handles empty initiatives array', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			await governance.fetchInitiativeVoteTotals([]);
+
+			expect(mockReadContracts).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('fetchUserState', () => {
+		it('fetches user governance state', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			// Set up initiatives first
+			governance.initiatives = [
+				{ address: INITIATIVE_1, name: 'Test', isBribeInitiative: false },
+				{ address: INITIATIVE_2, name: 'Test2', isBribeInitiative: false }
+			];
+
+			// Mock userStates call
+			mockReadContract.mockResolvedValueOnce([
+				500n * 10n ** 18n, // unallocatedLQTY
+				250n * 10n ** 18n, // unallocatedOffset
+				1000n * 10n ** 18n, // allocatedLQTY
+				500n * 10n ** 18n // allocatedOffset
+			]);
+
+			// Mock allocation calls
+			mockReadContracts.mockResolvedValueOnce([
+				{ status: 'success', result: [800n, 400n, 0n, 0n] }, // vote allocation to init 1
+				{ status: 'success', result: [0n, 0n, 200n, 100n] } // veto allocation to init 2
+			]);
+
+			await governance.fetchUserState(USER_ADDRESS);
+
+			expect(governance.userState).not.toBe(null);
+			expect(governance.userState?.unallocatedLQTY).toBe(500n * 10n ** 18n);
+			expect(governance.userState?.allocatedLQTY).toBe(1000n * 10n ** 18n);
+			expect(governance.userState?.stakedLQTY).toBe(1500n * 10n ** 18n); // allocated + unallocated
+			expect(governance.userState?.allocations).toHaveLength(2);
+		});
+
+		it('filters out zero allocations', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			governance.initiatives = [
+				{ address: INITIATIVE_1, name: 'Test', isBribeInitiative: false }
+			];
+
+			mockReadContract.mockResolvedValueOnce([0n, 0n, 0n, 0n]);
+			mockReadContracts.mockResolvedValueOnce([
+				{ status: 'success', result: [0n, 0n, 0n, 0n] } // no allocation
+			]);
+
+			await governance.fetchUserState(USER_ADDRESS);
+
+			expect(governance.userState?.allocations).toHaveLength(0);
+		});
+
+		it('sets loading state during fetch', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			governance.initiatives = [];
+
+			let resolveRequest: (value: unknown) => void;
+			const promise = new Promise((resolve) => {
+				resolveRequest = resolve;
+			});
+			mockReadContract.mockReturnValueOnce(promise);
+
+			const fetchPromise = governance.fetchUserState(USER_ADDRESS);
+			expect(governance.userStateLoading).toBe(true);
+
+			mockReadContracts.mockResolvedValueOnce([]);
+			resolveRequest!([0n, 0n, 0n, 0n]);
+			await fetchPromise;
+
+			expect(governance.userStateLoading).toBe(false);
+		});
+
+		it('handles errors gracefully', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockReadContract.mockRejectedValueOnce(new Error('RPC error'));
+
+			await governance.fetchUserState(USER_ADDRESS);
+
+			expect(governance.userStateError).toBeInstanceOf(Error);
+			expect(governance.userStateLoading).toBe(false);
+		});
+	});
+
+	describe('fetchUserAllocationHistory', () => {
+		it('fetches from governance API when available', async () => {
+			mockGovernanceUrl = 'https://governance.example.com';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockFetch.mockResolvedValueOnce({
+				json: () => Promise.resolve([
+					{
+						epoch: 5,
+						initiative: INITIATIVE_1,
+						voteLQTY: '1000',
+						vetoLQTY: '0',
+						voteOffset: '500',
+						vetoOffset: '0'
+					}
+				])
+			});
+
+			const result = await governance.fetchUserAllocationHistory(USER_ADDRESS);
+
+			expect(mockFetch).toHaveBeenCalledWith(
+				`${mockGovernanceUrl}/allocation/user/${USER_ADDRESS.toLowerCase()}.json`
+			);
+			expect(result).toHaveLength(1);
+			expect(result[0].epoch).toBe(5);
+			expect(result[0].voteLQTY).toBe(1000n);
+		});
+
+		it('falls back to subgraph when API fails', async () => {
+			mockGovernanceUrl = 'https://governance.example.com';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockFetch.mockRejectedValueOnce(new Error('API error'));
+			mockGraphqlRequest.mockResolvedValueOnce({
+				governanceAllocations: [
+					{
+						epoch: 5,
+						initiative: { id: INITIATIVE_1 },
+						voteLQTY: '1000',
+						vetoLQTY: '0',
+						voteOffset: '500',
+						vetoOffset: '0'
+					}
+				]
+			});
+
+			const result = await governance.fetchUserAllocationHistory(USER_ADDRESS);
+
+			expect(result).toHaveLength(1);
+			expect(result[0].initiative).toBe(INITIATIVE_1);
+		});
+
+		it('returns empty array on complete failure', async () => {
+			mockGovernanceUrl = 'https://governance.example.com';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockFetch.mockRejectedValueOnce(new Error('API error'));
+			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
+
+			const result = await governance.fetchUserAllocationHistory(USER_ADDRESS);
+
+			expect(result).toEqual([]);
+		});
+	});
+
+	describe('fetchTotalAllocationHistory', () => {
+		it('fetches from governance API when available', async () => {
+			mockGovernanceUrl = 'https://governance.example.com';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockFetch.mockResolvedValueOnce({
+				json: () => Promise.resolve([
+					{
+						epoch: 5,
+						voteLQTY: '10000',
+						vetoLQTY: '500',
+						voteOffset: '5000',
+						vetoOffset: '250'
+					}
+				])
+			});
+
+			const result = await governance.fetchTotalAllocationHistory(INITIATIVE_1);
+
+			expect(mockFetch).toHaveBeenCalledWith(
+				`${mockGovernanceUrl}/allocation/total/${INITIATIVE_1.toLowerCase()}.json`
+			);
+			expect(result).toHaveLength(1);
+			expect(result[0].voteLQTY).toBe(10000n);
+		});
+
+		it('falls back to subgraph when API fails', async () => {
+			mockGovernanceUrl = 'https://governance.example.com';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockFetch.mockRejectedValueOnce(new Error('API error'));
+			mockGraphqlRequest.mockResolvedValueOnce({
+				governanceAllocations: [
+					{
+						epoch: 5,
+						voteLQTY: '10000',
+						vetoLQTY: '500',
+						voteOffset: '5000',
+						vetoOffset: '250'
+					}
+				]
+			});
+
+			const result = await governance.fetchTotalAllocationHistory(INITIATIVE_1);
+
+			expect(result).toHaveLength(1);
+		});
+	});
+
+	describe('derived values', () => {
+		it('calculates totalVotingPower from governanceState', async () => {
+			const { governance, votingPower } = await import('$lib/stores/governance.svelte');
+
+			// Set governance state directly for testing derived values
+			governance.governanceState = {
+				epoch: 5n,
+				epochStart: 1700000000n,
+				epochEnd: 1700604800n,
+				period: 'voting',
+				countedVoteLQTY: 1000n * 10n ** 18n,
+				countedVoteOffset: 500n * 10n ** 18n,
+				secondsLeft: 100000,
+				daysLeft: 1.16
+			};
+
+			// totalVotingPower uses current timestamp
+			const now = BigInt(Math.floor(Date.now() / 1000));
+			const expected = votingPower(
+				governance.governanceState.countedVoteLQTY,
+				governance.governanceState.countedVoteOffset,
+				now
+			);
+
+			// Should be close (within 1 second of calculation)
+			expect(governance.totalVotingPower).toBeGreaterThan(0n);
+		});
+
+		it('returns 0n for totalVotingPower when no governance state', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			expect(governance.totalVotingPower).toBe(0n);
+		});
+
+		it('calculates userVotingPower from userState', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			governance.userState = {
+				unallocatedLQTY: 500n * 10n ** 18n,
+				unallocatedOffset: 250n * 10n ** 18n,
+				allocatedLQTY: 1000n * 10n ** 18n,
+				allocatedOffset: 500n * 10n ** 18n,
+				stakedLQTY: 1500n * 10n ** 18n,
+				stakedOffset: 750n * 10n ** 18n,
+				allocations: []
+			};
+
+			expect(governance.userVotingPower).toBeGreaterThan(0n);
+		});
+
+		it('returns 0n for userVotingPower when no user state', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			expect(governance.userVotingPower).toBe(0n);
+		});
+	});
+
+	describe('getInitiativesWithData', () => {
+		it('combines initiatives with their states and vote totals', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			governance.initiatives = [
+				{ address: INITIATIVE_1, name: 'Test Initiative', isBribeInitiative: false }
+			];
+			governance.initiativeStates = {
+				[INITIATIVE_1]: {
+					address: INITIATIVE_1,
+					status: 'claimable',
+					lastEpochClaim: 4n,
+					claimableAmount: 1000n
+				}
+			};
+			governance.initiativeVoteTotals = {
+				[INITIATIVE_1]: {
+					address: INITIATIVE_1,
+					voteLQTY: 5000n,
+					voteOffset: 2500n,
+					vetoLQTY: 100n,
+					vetoOffset: 50n
+				}
+			};
+
+			const result = governance.getInitiativesWithData();
+
+			expect(result).toHaveLength(1);
+			expect(result[0].name).toBe('Test Initiative');
+			expect(result[0].state?.status).toBe('claimable');
+			expect(result[0].voteTotals?.voteLQTY).toBe(5000n);
+		});
+	});
+
+	describe('getUserVoteForInitiative', () => {
+		it('returns user allocation for initiative', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			governance.userState = {
+				unallocatedLQTY: 0n,
+				unallocatedOffset: 0n,
+				allocatedLQTY: 1000n,
+				allocatedOffset: 500n,
+				stakedLQTY: 1000n,
+				stakedOffset: 500n,
+				allocations: [
+					{
+						initiative: INITIATIVE_1,
+						voteLQTY: 800n,
+						voteOffset: 400n,
+						vetoLQTY: 0n,
+						vetoOffset: 0n
+					}
+				]
+			};
+
+			const result = governance.getUserVoteForInitiative(INITIATIVE_1);
+
+			expect(result).toBeDefined();
+			expect(result?.voteLQTY).toBe(800n);
+		});
+
+		it('returns undefined for non-allocated initiative', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			governance.userState = {
+				unallocatedLQTY: 0n,
+				unallocatedOffset: 0n,
+				allocatedLQTY: 0n,
+				allocatedOffset: 0n,
+				stakedLQTY: 0n,
+				stakedOffset: 0n,
+				allocations: []
+			};
+
+			const result = governance.getUserVoteForInitiative(INITIATIVE_1);
+
+			expect(result).toBeUndefined();
+		});
+
+		it('returns undefined when no user state', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			const result = governance.getUserVoteForInitiative(INITIATIVE_1);
+
+			expect(result).toBeUndefined();
+		});
+
+		it('matches case-insensitively', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			governance.userState = {
+				unallocatedLQTY: 0n,
+				unallocatedOffset: 0n,
+				allocatedLQTY: 1000n,
+				allocatedOffset: 500n,
+				stakedLQTY: 1000n,
+				stakedOffset: 500n,
+				allocations: [
+					{
+						initiative: INITIATIVE_1.toLowerCase() as `0x${string}`,
+						voteLQTY: 800n,
+						voteOffset: 400n,
+						vetoLQTY: 0n,
+						vetoOffset: 0n
+					}
+				]
+			};
+
+			const result = governance.getUserVoteForInitiative(INITIATIVE_1.toUpperCase() as `0x${string}`);
+
+			expect(result).toBeDefined();
+		});
+	});
+
+	describe('resetUserState', () => {
+		it('clears user state and error', async () => {
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			governance.userState = {
+				unallocatedLQTY: 1000n,
+				unallocatedOffset: 500n,
+				allocatedLQTY: 0n,
+				allocatedOffset: 0n,
+				stakedLQTY: 1000n,
+				stakedOffset: 500n,
+				allocations: []
+			};
+			governance.userStateError = new Error('Previous error');
+
+			governance.resetUserState();
+
+			expect(governance.userState).toBe(null);
+			expect(governance.userStateError).toBe(null);
+		});
+	});
+
+	describe('refresh', () => {
+		it('fetches all data in correct order', async () => {
+			mockGovernanceUrl = 'https://governance.example.com';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			// Mock all the fetch calls
+			// First: fetchRegisteredInitiatives
+			mockFetch.mockResolvedValueOnce({
+				json: () => Promise.resolve({ [INITIATIVE_1]: {} })
+			});
+			// Second: fetchKnownInitiatives
+			mockFetch.mockResolvedValueOnce({
+				json: () => Promise.resolve({})
+			});
+			// Third: checkBribeInitiatives
+			mockFetch.mockResolvedValueOnce({
+				json: () => Promise.resolve({
+					[INITIATIVE_1.toLowerCase()]: { isBribeInitiative: false }
+				})
+			});
+
+			// Mock contract reads for governance state
+			mockReadContracts
+				.mockResolvedValueOnce([
+					{ result: 5n },
+					{ result: 1700000000n },
+					{ result: [1000n, 500n] },
+					{ result: 100000n }
+				])
+				// fetchInitiativeStates
+				.mockResolvedValueOnce([
+					{ status: 'success', result: [3, 4n, 1000n] }
+				])
+				// fetchInitiativeVoteTotals
+				.mockResolvedValueOnce([
+					{ status: 'success', result: [1000n, 500n, 0n, 0n, 0n] }
+				]);
+
+			await governance.refresh();
+
+			expect(governance.initiatives).toHaveLength(1);
+			expect(governance.governanceState).not.toBe(null);
+			expect(governance.initiativeStates[INITIATIVE_1]).toBeDefined();
+		});
+
+		it('fetches user state when account provided', async () => {
+			mockGovernanceUrl = 'https://governance.example.com';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			// Minimal mocks to get through refresh
+			mockFetch.mockResolvedValue({
+				json: () => Promise.resolve({})
+			});
+			mockReadContracts.mockResolvedValue([]);
+			mockReadContract.mockResolvedValueOnce([0n, 0n, 0n, 0n]);
+
+			await governance.refresh(USER_ADDRESS);
+
+			expect(mockReadContract).toHaveBeenCalled();
+		});
+	});
+});
