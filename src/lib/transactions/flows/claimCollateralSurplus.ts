@@ -1,0 +1,77 @@
+// Claim collateral surplus flow - claim collateral from liquidated trove
+
+import { writeContract, readContract } from '@wagmi/core';
+import { wagmiConfig, getBranchContract } from '$lib/web3';
+import type { ClaimCollateralSurplusRequest, TxStepDefinition } from '../types';
+import type { BranchId } from '$lib/types';
+
+// Collateral symbols by branch index
+const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
+
+/**
+ * Get the claimable collateral surplus for an account in a specific branch
+ */
+export async function getCollateralSurplus(
+	branchId: BranchId,
+	account: `0x${string}`
+): Promise<bigint> {
+	const collSurplusPool = getBranchContract(branchId, 'CollSurplusPool');
+
+	const surplus = await readContract(wagmiConfig, {
+		...collSurplusPool,
+		functionName: 'getCollateral',
+		args: [account]
+	});
+
+	return surplus;
+}
+
+/**
+ * Build steps for claiming collateral surplus
+ */
+export async function getClaimCollateralSurplusSteps(
+	request: ClaimCollateralSurplusRequest
+): Promise<TxStepDefinition[]> {
+	const steps: TxStepDefinition[] = [];
+
+	// Single step: claim collateral
+	steps.push({
+		id: 'claimCollateralSurplus',
+		label: 'Claim Collateral',
+		execute: async () => {
+			return executeClaimCollateralSurplus(request);
+		}
+	});
+
+	return steps;
+}
+
+/**
+ * Execute the claim collateral surplus transaction
+ */
+async function executeClaimCollateralSurplus(
+	request: ClaimCollateralSurplusRequest
+): Promise<`0x${string}`> {
+	const collSurplusPool = getBranchContract(request.branchId, 'CollSurplusPool');
+
+	return writeContract(wagmiConfig, {
+		...collSurplusPool,
+		functionName: 'claimColl',
+		args: [request.account]
+	});
+}
+
+/**
+ * Get flow definition for claiming collateral surplus
+ */
+export function getClaimCollateralSurplusFlowDefinition(request: ClaimCollateralSurplusRequest) {
+	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Collateral';
+
+	return {
+		title: 'Claim Collateral Surplus',
+		getSteps: () => getClaimCollateralSurplusSteps(request),
+		getSuccessMessage: () => `Successfully claimed your ${collSymbol} surplus`,
+		getBackLink: () => ({ path: '/loan', label: 'Back to Loan' }),
+		getSuccessLink: () => ({ path: '/account', label: 'View Account' })
+	};
+}

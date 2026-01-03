@@ -7,6 +7,7 @@ import {
 	ActivePool,
 	BorrowerOperations,
 	CollateralRegistry,
+	CollSurplusPool,
 	Governance,
 	HintHelpers,
 	IExchangeHelpersV2,
@@ -27,6 +28,7 @@ import {
 const branchAbis = {
 	ActivePool,
 	BorrowerOperations,
+	CollSurplusPool,
 	LeverageLSTZapper,
 	LeverageWETHZapper,
 	PriceFeed,
@@ -73,6 +75,7 @@ export function getBranchContract<T extends BranchContractName>(
 	const contractKeyMap: Record<BranchContractName, keyof typeof branch.contracts> = {
 		ActivePool: 'ACTIVE_POOL',
 		BorrowerOperations: 'BORROWER_OPERATIONS',
+		CollSurplusPool: 'COLL_SURPLUS_POOL',
 		LeverageLSTZapper: 'LEVERAGE_ZAPPER',
 		LeverageWETHZapper: 'LEVERAGE_ZAPPER',
 		PriceFeed: 'PRICE_FEED',

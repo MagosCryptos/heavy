@@ -39,3 +39,8 @@ export {
 	getClaimBribesSteps,
 	getClaimBribesFlowDefinition
 } from './governance';
+export {
+	getClaimCollateralSurplusSteps,
+	getClaimCollateralSurplusFlowDefinition,
+	getCollateralSurplus
+} from './claimCollateralSurplus';

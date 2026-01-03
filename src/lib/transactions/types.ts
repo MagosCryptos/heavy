@@ -199,6 +199,12 @@ export interface ClaimBribesRequest extends BaseTxRequest {
 	}>;
 }
 
+// Claim collateral surplus from liquidated trove
+export interface ClaimCollateralSurplusRequest extends BaseTxRequest {
+	flowId: 'claimCollateralSurplus';
+	branchId: BranchId;
+}
+
 // Union of all request types
 export type TxRequest =
 	| OpenBorrowRequest
@@ -218,7 +224,8 @@ export type TxRequest =
 	| SetBatchManagerRequest
 	| RemoveFromBatchRequest
 	| AllocateVotingPowerRequest
-	| ClaimBribesRequest;
+	| ClaimBribesRequest
+	| ClaimCollateralSurplusRequest;
 
 // Step definition for building flows
 export interface TxStepDefinition {
