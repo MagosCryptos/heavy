@@ -12,7 +12,8 @@ export default defineConfig({
 		alias: {
 			$lib: path.resolve('./src/lib'),
 			'$app/stores': path.resolve('./tests/mocks/app-stores.ts'),
-			'$env/static/public': path.resolve('./tests/mocks/env-static-public.ts')
+			'$env/static/public': path.resolve('./tests/mocks/env-static-public.ts'),
+			'$env/dynamic/public': path.resolve('./tests/mocks/env-dynamic-public.ts')
 		}
 	},
 	resolve: {

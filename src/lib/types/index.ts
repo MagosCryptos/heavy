@@ -199,3 +199,51 @@ export interface KnownInitiative {
 	group?: string;
 	url?: string;
 }
+
+// Liquity Stats API types
+export interface BranchStats {
+	collActive: bigint | null;
+	collDefault: bigint | null;
+	collPrice: bigint | null;
+	spDeposits: bigint | null;
+	interestAccrual1y: bigint | null;
+	interestPending: bigint | null;
+	batchManagementFeesPending: bigint | null;
+	debtPending: bigint | null;
+	collValue: bigint | null;
+	spApy: bigint | null;
+	spApyAvg1d: bigint | null;
+	spApyAvg7d: bigint | null;
+	valueLocked: bigint | null;
+}
+
+export interface BoldYieldSource {
+	asset: string;
+	weeklyApr: bigint | null;
+	tvl: bigint | null;
+	link: string;
+	protocol: string;
+}
+
+export interface VaultStats {
+	protocol: string;
+	asset: string;
+	link: string;
+	weeklyApr: bigint | null;
+	totalApr: string;
+	tvl: bigint | null;
+}
+
+export interface LiquityStats {
+	totalBoldSupply: bigint | null;
+	totalDebtPending: bigint | null;
+	totalCollValue: bigint | null;
+	totalSpDeposits: bigint | null;
+	totalValueLocked: bigint | null;
+	maxSpApy: bigint | null;
+	branch: Record<CollateralSymbol, BranchStats>;
+	prices: Record<string, bigint | null>;
+	boldYield: BoldYieldSource[];
+	sBOLD: VaultStats | null;
+	yBOLD: VaultStats | null;
+}

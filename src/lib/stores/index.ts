@@ -7,3 +7,4 @@ export { troves } from './troves.svelte';
 export { protocolStats } from './stats.svelte';
 export { delegates } from './delegates.svelte';
 export { governance } from './governance.svelte';
+export { liquityStats } from './liquityStats.svelte';

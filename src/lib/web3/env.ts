@@ -1,4 +1,5 @@
 import type { Address, Branch, BranchId, ChainConfig, CollateralSymbol, ProtocolContracts } from '$lib/types';
+import { env as dynamicEnv } from '$env/dynamic/public';
 import {
 	PUBLIC_CHAIN_ID,
 	PUBLIC_CHAIN_NAME,
@@ -70,6 +71,8 @@ export const WALLET_CONNECT_PROJECT_ID = PUBLIC_WALLET_CONNECT_PROJECT_ID || '';
 export const KNOWN_DELEGATES_URL = PUBLIC_KNOWN_DELEGATES_URL || '';
 export const KNOWN_INITIATIVES_URL = PUBLIC_KNOWN_INITIATIVES_URL || '';
 export const LIQUITY_GOVERNANCE_URL = PUBLIC_LIQUITY_GOVERNANCE_URL || '';
+// Use dynamic env for stats URL since it's optional and may not be in all deployments
+export const LIQUITY_STATS_URL = dynamicEnv.PUBLIC_LIQUITY_STATS_URL || '';
 
 // Protocol-level contracts
 export const PROTOCOL_CONTRACTS: ProtocolContracts = {

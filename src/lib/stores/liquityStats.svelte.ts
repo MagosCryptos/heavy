@@ -1,0 +1,250 @@
+import type {
+	CollateralSymbol,
+	LiquityStats,
+	BranchStats,
+	BoldYieldSource,
+	VaultStats
+} from '$lib/types';
+import { LIQUITY_STATS_URL } from '$lib/web3/env';
+
+// Parse string to bigint with 18 decimals, returns null if invalid
+function parseBigint(value: string | number | undefined | null): bigint | null {
+	if (value === undefined || value === null || value === '') return null;
+	try {
+		// Handle string values (already in wei format from API)
+		if (typeof value === 'string') {
+			// The API returns values as strings in wei format
+			return BigInt(value);
+		}
+		// Handle number values (need to convert to wei)
+		return BigInt(Math.floor(value * 1e18));
+	} catch {
+		return null;
+	}
+}
+
+// Raw API response types
+interface RawBranchStats {
+	coll_active: string;
+	coll_default: string;
+	coll_price: string;
+	sp_deposits: string;
+	interest_accrual_1y: string;
+	interest_pending: string;
+	batch_management_fees_pending: string;
+	debt_pending: string;
+	coll_value: string;
+	sp_apy: string;
+	sp_apy_avg_1d?: string;
+	sp_apy_avg_7d?: string;
+	value_locked: string;
+}
+
+interface RawBoldYieldItem {
+	asset: string;
+	weekly_apr: number | string;
+	tvl: number | string;
+	link: string;
+	protocol: string;
+}
+
+interface RawVaultStats {
+	protocol: string;
+	asset: string;
+	link: string;
+	weekly_apr: number;
+	total_apr: string;
+	tvl: number;
+}
+
+interface RawStatsResponse {
+	total_bold_supply: string;
+	total_debt_pending: string;
+	total_coll_value: string;
+	total_sp_deposits: string;
+	total_value_locked: string;
+	max_sp_apy: string;
+	prices: Record<string, string>;
+	boldYield?: RawBoldYieldItem[] | null;
+	branch: Record<string, RawBranchStats>;
+	sBOLD?: RawVaultStats | null;
+	yBOLD?: RawVaultStats | null;
+}
+
+// Transform raw API response to typed stats
+function transformStats(raw: RawStatsResponse): LiquityStats {
+	// Transform branch data with symbol normalization (WETH -> ETH)
+	const branchData: Record<CollateralSymbol, BranchStats> = {} as Record<
+		CollateralSymbol,
+		BranchStats
+	>;
+
+	for (const [symbol, branch] of Object.entries(raw.branch)) {
+		let normalizedSymbol = symbol.toUpperCase() as CollateralSymbol;
+		if (normalizedSymbol === ('WETH' as CollateralSymbol)) {
+			normalizedSymbol = 'ETH';
+		}
+
+		branchData[normalizedSymbol] = {
+			collActive: parseBigint(branch.coll_active),
+			collDefault: parseBigint(branch.coll_default),
+			collPrice: parseBigint(branch.coll_price),
+			spDeposits: parseBigint(branch.sp_deposits),
+			interestAccrual1y: parseBigint(branch.interest_accrual_1y),
+			interestPending: parseBigint(branch.interest_pending),
+			batchManagementFeesPending: parseBigint(branch.batch_management_fees_pending),
+			debtPending: parseBigint(branch.debt_pending),
+			collValue: parseBigint(branch.coll_value),
+			spApy: parseBigint(branch.sp_apy),
+			spApyAvg1d: parseBigint(branch.sp_apy_avg_1d),
+			spApyAvg7d: parseBigint(branch.sp_apy_avg_7d),
+			valueLocked: parseBigint(branch.value_locked)
+		};
+	}
+
+	// Transform prices
+	const prices: Record<string, bigint | null> = {};
+	for (const [symbol, price] of Object.entries(raw.prices)) {
+		prices[symbol] = parseBigint(price);
+	}
+
+	// Transform bold yield sources
+	const boldYield: BoldYieldSource[] = (raw.boldYield ?? []).map((item) => ({
+		asset: item.asset,
+		weeklyApr: parseBigint(item.weekly_apr),
+		tvl: parseBigint(item.tvl),
+		link: item.link,
+		protocol: item.protocol
+	}));
+
+	// Transform vault stats
+	const sBOLD: VaultStats | null = raw.sBOLD
+		? {
+				protocol: raw.sBOLD.protocol,
+				asset: raw.sBOLD.asset,
+				link: raw.sBOLD.link,
+				weeklyApr: parseBigint(raw.sBOLD.weekly_apr),
+				totalApr: raw.sBOLD.total_apr,
+				tvl: parseBigint(raw.sBOLD.tvl)
+			}
+		: null;
+
+	const yBOLD: VaultStats | null = raw.yBOLD
+		? {
+				protocol: raw.yBOLD.protocol,
+				asset: raw.yBOLD.asset,
+				link: raw.yBOLD.link,
+				weeklyApr: parseBigint(raw.yBOLD.weekly_apr),
+				totalApr: raw.yBOLD.total_apr,
+				tvl: parseBigint(raw.yBOLD.tvl)
+			}
+		: null;
+
+	return {
+		totalBoldSupply: parseBigint(raw.total_bold_supply),
+		totalDebtPending: parseBigint(raw.total_debt_pending),
+		totalCollValue: parseBigint(raw.total_coll_value),
+		totalSpDeposits: parseBigint(raw.total_sp_deposits),
+		totalValueLocked: parseBigint(raw.total_value_locked),
+		maxSpApy: parseBigint(raw.max_sp_apy),
+		branch: branchData,
+		prices,
+		boldYield,
+		sBOLD,
+		yBOLD
+	};
+}
+
+// Svelte 5 runes-based liquity stats store
+class LiquityStatsStore {
+	stats = $state<LiquityStats | null>(null);
+	loading = $state(false);
+	error = $state<Error | null>(null);
+	lastUpdated = $state<Date | null>(null);
+
+	// Check if stats URL is configured
+	get isConfigured(): boolean {
+		return Boolean(LIQUITY_STATS_URL);
+	}
+
+	// Get max SP APY as percentage (e.g., 8.5 for 8.5%)
+	get maxSpApyPercent(): number | null {
+		if (!this.stats?.maxSpApy) return null;
+		return Number(this.stats.maxSpApy) / 1e16; // Convert from 18 decimals to percentage
+	}
+
+	/**
+	 * Get SP APY for a specific branch as percentage
+	 */
+	getSpApy(symbol: CollateralSymbol): number | null {
+		const branch = this.stats?.branch[symbol];
+		if (!branch?.spApy) return null;
+		return Number(branch.spApy) / 1e16;
+	}
+
+	/**
+	 * Get 7-day average SP APY for a specific branch as percentage
+	 */
+	getSpApy7d(symbol: CollateralSymbol): number | null {
+		const branch = this.stats?.branch[symbol];
+		if (!branch?.spApyAvg7d) return null;
+		return Number(branch.spApyAvg7d) / 1e16;
+	}
+
+	/**
+	 * Get price for a specific asset
+	 */
+	getPrice(symbol: string): bigint | null {
+		return this.stats?.prices[symbol] ?? null;
+	}
+
+	/**
+	 * Fetch stats from Liquity API
+	 */
+	async fetchStats(): Promise<void> {
+		if (typeof window === 'undefined') return;
+
+		if (!LIQUITY_STATS_URL) {
+			this.error = new Error('LIQUITY_STATS_URL is not configured');
+			return;
+		}
+
+		this.loading = true;
+		this.error = null;
+
+		try {
+			const response = await fetch(LIQUITY_STATS_URL);
+			if (!response.ok) {
+				throw new Error(`Failed to fetch stats: ${response.status}`);
+			}
+
+			const raw: RawStatsResponse = await response.json();
+			this.stats = transformStats(raw);
+			this.lastUpdated = new Date();
+		} catch (e) {
+			this.error = e instanceof Error ? e : new Error('Failed to fetch liquity stats');
+			console.error('Failed to fetch liquity stats:', e);
+		} finally {
+			this.loading = false;
+		}
+	}
+
+	/**
+	 * Start auto-refresh of stats
+	 */
+	startAutoRefresh(intervalMs = 60000): () => void {
+		// Fetch immediately
+		this.fetchStats();
+
+		// Set up interval
+		const interval = setInterval(() => {
+			this.fetchStats();
+		}, intervalMs);
+
+		// Return cleanup function
+		return () => clearInterval(interval);
+	}
+}
+
+// Export singleton instance
+export const liquityStats = new LiquityStatsStore();

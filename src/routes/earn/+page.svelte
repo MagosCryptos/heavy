@@ -1,14 +1,65 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { Screen } from '$lib/components/layout';
 	import { Amount } from '$lib/components/display';
 	import { Button, TokenIcon } from '$lib/components/ui';
+	import { liquityStats, pools as poolsStore, positions } from '$lib/stores';
+	import type { CollateralSymbol } from '$lib/types';
 
-	const pools = [
-		{ symbol: 'ETH', name: 'ETH Stability Pool', apr: 8.5, tvl: '45.2M', yourDeposit: 0 },
-		{ symbol: 'rETH', name: 'rETH Stability Pool', apr: 9.2, tvl: '12.8M', yourDeposit: 5000 },
-		{ symbol: 'wstETH', name: 'wstETH Stability Pool', apr: 8.8, tvl: '28.5M', yourDeposit: 0 },
-		{ symbol: 'BOLD', name: 'sBOLD Vault', apr: 6.5, tvl: '89.4M', yourDeposit: 0 }
+	// Pool configuration
+	const poolConfigs = [
+		{ symbol: 'ETH' as CollateralSymbol, name: 'ETH Stability Pool' },
+		{ symbol: 'RETH' as CollateralSymbol, name: 'rETH Stability Pool' },
+		{ symbol: 'WSTETH' as CollateralSymbol, name: 'wstETH Stability Pool' }
 	];
+
+	// Format TVL as human-readable string
+	function formatTvl(value: bigint | null | undefined): string {
+		if (!value || value === 0n) return '$0';
+		const num = Number(value) / 1e18;
+		if (num >= 1_000_000) return `$${(num / 1_000_000).toFixed(1)}M`;
+		if (num >= 1_000) return `$${(num / 1_000).toFixed(0)}K`;
+		return `$${num.toFixed(0)}`;
+	}
+
+	// Get APY for a pool (using 7-day average if available, otherwise current)
+	function getApy(symbol: CollateralSymbol): number | null {
+		const apy7d = liquityStats.getSpApy7d(symbol);
+		if (apy7d !== null) return apy7d;
+		return liquityStats.getSpApy(symbol);
+	}
+
+	// Get user deposit for a pool
+	function getUserDeposit(symbol: CollateralSymbol): bigint {
+		const position = positions.getEarnPosition(symbol);
+		return position?.deposit ?? 0n;
+	}
+
+	// Get TVL for a pool
+	function getTvl(symbol: CollateralSymbol): bigint | null {
+		const branchStats = liquityStats.stats?.branch[symbol];
+		return branchStats?.spDeposits ?? null;
+	}
+
+	// Reactive pools data
+	const pools = $derived(
+		poolConfigs.map((config) => ({
+			...config,
+			apr: getApy(config.symbol),
+			tvl: formatTvl(getTvl(config.symbol)),
+			yourDeposit: getUserDeposit(config.symbol)
+		}))
+	);
+
+	// Loading state
+	const isLoading = $derived(liquityStats.loading || poolsStore.loading);
+
+	onMount(() => {
+		// Fetch stats data
+		liquityStats.fetchStats();
+		poolsStore.fetchPoolStats();
+		positions.fetchEarnPositions();
+	});
 </script>
 
 <Screen title="Earn Rewards" subtitle="Deposit BOLD to earn liquidation rewards and yield" maxWidth="lg">
@@ -24,18 +75,32 @@
 				</div>
 				<div class="pool-stats">
 					<div class="stat">
-						<span class="stat-label">APR</span>
-						<span class="stat-value apr"><Amount value={pool.apr} decimals={1} suffix="%" /></span>
+						<span class="stat-label">APR (7d avg)</span>
+						<span class="stat-value apr">
+							{#if isLoading}
+								<span class="loading">...</span>
+							{:else if pool.apr !== null}
+								<Amount value={pool.apr} decimals={1} suffix="%" />
+							{:else}
+								—
+							{/if}
+						</span>
 					</div>
 					<div class="stat">
 						<span class="stat-label">TVL</span>
-						<span class="stat-value">${pool.tvl}</span>
+						<span class="stat-value">
+							{#if isLoading}
+								<span class="loading">...</span>
+							{:else}
+								{pool.tvl}
+							{/if}
+						</span>
 					</div>
 					<div class="stat">
 						<span class="stat-label">Your Deposit</span>
 						<span class="stat-value">
-							{#if pool.yourDeposit > 0}
-								<Amount value={pool.yourDeposit} decimals={0} /> BOLD
+							{#if pool.yourDeposit > 0n}
+								<Amount value={Number(pool.yourDeposit) / 1e18} decimals={2} /> BOLD
 							{:else}
 								—
 							{/if}
@@ -43,7 +108,7 @@
 					</div>
 				</div>
 				<Button variant="secondary" size="sm">
-					{pool.yourDeposit > 0 ? 'Manage' : 'Deposit'}
+					{pool.yourDeposit > 0n ? 'Manage' : 'Deposit'}
 				</Button>
 			</a>
 		{/each}
@@ -120,5 +185,15 @@
 	.stat-value.apr {
 		color: var(--color-positive);
 		font-weight: var(--weight-semibold);
+	}
+
+	.loading {
+		color: var(--color-content-alt);
+		animation: pulse 1.5s ease-in-out infinite;
+	}
+
+	@keyframes pulse {
+		0%, 100% { opacity: 0.5; }
+		50% { opacity: 1; }
 	}
 </style>
