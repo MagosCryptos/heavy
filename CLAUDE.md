@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Rebold is a DeFi frontend for the Liquity V2 protocol built with SvelteKit 5, TypeScript, and Viem. It enables users to interact with lending, borrowing, staking, and governance features on Ethereum mainnet.
+Heavy is a reimagined frontend for the BOLD stablecoin protocol (Liquity V2), built with SvelteKit 5, TypeScript, and Viem. It enables users to interact with lending, borrowing, staking, and governance features on Ethereum mainnet.
 
 ## Commands
 
@@ -77,6 +77,42 @@ TypeScript ABI definitions for all Liquity V2 contracts.
 
 ### Types (`src/lib/types/`)
 Core types: `BranchId` (0|1|2), `CollateralSymbol` (ETH|WSTETH|RETH), position interfaces, governance types.
+
+## Liquity V2 Protocol Architecture
+
+Reference implementation in `submodules/bold/` (added as git submodule).
+
+### Core Contracts
+
+| Contract | Purpose |
+|----------|---------|
+| **TroveManager** | Manages troves (CDPs), liquidations, interest rates, batch management |
+| **BorrowerOperations** | User-facing: open/adjust/close troves, collateral deposits |
+| **StabilityPool** | BOLD deposits for liquidation offsets, distributes collateral rewards |
+| **SortedTroves** | Doubly linked list of troves sorted by interest rate (descending) |
+| **ActivePool** | Holds collateral and tracks BOLD debt for active troves |
+| **DefaultPool** | Holds collateral/debt from liquidations pending redistribution |
+| **CollateralRegistry** | Coordinates up to 10 collateral branches, unified BOLD token |
+| **Governance** | LQTY staking, voting power allocation to initiatives |
+
+### Multi-Collateral Branch System
+
+Each collateral type (ETH, wstETH, rETH) has its own complete contract ecosystem:
+- Own TroveManager, BorrowerOperations, StabilityPool, SortedTroves, ActivePool, DefaultPool
+- Per-branch parameters: CCR (150-160%), MCR (110-120%), liquidation penalties (5-20%)
+- Single BOLD stablecoin issued across all branches
+
+### Key Protocol Mechanics
+
+**Troves**: Collateralized debt positions with individual interest rates (0.5%-250%). Each trove is an NFT. Troves can join "batches" for delegated rate management.
+
+**Liquidations**: Two paths:
+1. Stability Pool offset (5% penalty) - BOLD burned, collateral to depositors
+2. Redistribution (10-20% penalty) - debt/collateral spread to remaining troves
+
+**Hints**: SortedTroves insertions require "hints" (neighboring trove IDs) for O(1) insertion. Use HintHelpers contract for optimal hint calculation.
+
+**Redemptions**: BOLD holders can redeem for collateral at face value minus fee. Redemptions affect lowest-rate troves first across all branches.
 
 ## Key Patterns
 
