@@ -8,7 +8,7 @@ Heavy is a reimagined frontend for the BOLD stablecoin protocol (Liquity V2), bu
 
 The original Liquity V2 protocol source code (liquity/bold) is mounted as a git submodule at `submodules/bold/` for reference.
 
-Development plans and documentation are stored in `.claude/` directory.
+Development plans are stored in `.claude/plans/` directory.
 
 ## Commands
 
@@ -38,12 +38,17 @@ Uses Svelte 5 runes with class-based stores. Each store is a singleton class usi
 - `troves.svelte.ts` - User's trove (loan) data
 - `pools.svelte.ts` - Stability pool stats per branch
 - `governance.svelte.ts` - Voting power and initiatives
+- `sbold.svelte.ts` - SBOLD vault position and stats
+- `liquityStats.svelte.ts` - Liquity Stats API data (APRs, TVL)
+- `prices.svelte.ts` - Token prices
+- `stats.svelte.ts` - Protocol-wide statistics
+- `delegates.svelte.ts` - Known delegates information
 
 ### Transaction System (`src/lib/transactions/`)
 Multi-step transaction flows with approval handling:
 - `types.ts` - Request/response types for all flows (borrow, repay, stake, etc.)
 - `context.svelte.ts` - Global transaction state manager
-- `flows/` - Flow definitions: `openBorrow`, `adjustTrove`, `closeTrove`, `earnDeposit`, `earnWithdraw`, `stake`, `leverage`, `governance`, etc.
+- `flows/` - Flow definitions: `openBorrow`, `adjustTrove`, `closeTrove`, `earnDeposit`, `earnWithdraw`, `stake`, `leverage`, `governance`, `sbold`, etc.
 - `hints.ts` - Sorted trove hint calculations for insertions
 - `approvals.ts` - ERC20 approval checking/execution
 
@@ -71,13 +76,25 @@ SvelteKit file-based routing:
 - `/borrow` - Open new loan
 - `/loan/[id]` - Manage existing loan
 - `/earn` - Stability pool deposits
+- `/earn/sbold` - SBOLD auto-compounding vault
 - `/stake` - LQTY staking
 - `/multiply` - Leveraged positions
 - `/redeem` - BOLD redemptions
 - `/account` - User portfolio
+- `/legacy` - V1 migration interface
+- `/transactions` - Transaction history
 
 ### Contract ABIs (`src/lib/abi/`)
 TypeScript ABI definitions for all Liquity V2 contracts.
+
+### SBOLD Utilities (`src/lib/sbold/`)
+SBOLD vault integration (K3 Capital managed auto-compounding vault):
+- Position fetching and stats
+- Deposit/redeem previews
+- Weighted APR calculation across stability pools
+
+### Leverage Utilities (`src/lib/leverage/`)
+Leverage/multiply position calculations and helpers.
 
 ### Types (`src/lib/types/`)
 Core types: `BranchId` (0|1|2), `CollateralSymbol` (ETH|WSTETH|RETH), position interfaces, governance types.
