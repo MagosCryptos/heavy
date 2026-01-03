@@ -1,0 +1,609 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+
+// Mock the graphql client
+const mockGraphqlRequest = vi.fn();
+
+vi.mock('$lib/graphql', () => ({
+	graphqlClient: {
+		request: (...args: unknown[]) => mockGraphqlRequest(...args)
+	}
+}));
+
+// Mock sample data
+const mockInterestBracketsResponse = {
+	interestRateBrackets: [
+		// ETH brackets
+		{ collateral: { collIndex: 0 }, rate: '50000000000000000', totalDebt: '1000000000000000000000000' }, // 1M BOLD
+		{ collateral: { collIndex: 0 }, rate: '70000000000000000', totalDebt: '500000000000000000000000' }, // 500K BOLD
+		// WSTETH brackets
+		{ collateral: { collIndex: 1 }, rate: '60000000000000000', totalDebt: '2000000000000000000000000' }, // 2M BOLD
+		// RETH brackets
+		{ collateral: { collIndex: 2 }, rate: '55000000000000000', totalDebt: '750000000000000000000000' } // 750K BOLD
+	]
+};
+
+const mockTroveCountsResponse = {
+	coll0: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }, { id: '5' }], // 5 ETH troves
+	coll1: [{ id: '6' }, { id: '7' }, { id: '8' }], // 3 WSTETH troves
+	coll2: [{ id: '9' }, { id: '10' }] // 2 RETH troves
+};
+
+const mockCollateralsResponse = {
+	collaterals: [
+		{ id: '0', collIndex: 0, minCollRatio: '1100000000000000000' }, // 110%
+		{ id: '1', collIndex: 1, minCollRatio: '1200000000000000000' }, // 120%
+		{ id: '2', collIndex: 2, minCollRatio: '1200000000000000000' } // 120%
+	]
+};
+
+describe('ProtocolStatsStore Integration', () => {
+	beforeEach(async () => {
+		vi.clearAllMocks();
+		vi.useFakeTimers();
+		vi.resetModules();
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	describe('initialization', () => {
+		it('starts with null stats', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			expect(protocolStats.stats).toBe(null);
+		});
+
+		it('starts with correct loading/error state', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			expect(protocolStats.loading).toBe(false);
+			expect(protocolStats.error).toBe(null);
+			expect(protocolStats.lastUpdated).toBe(null);
+		});
+
+		it('has null formattedTotalDebt initially', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			expect(protocolStats.formattedTotalDebt).toBe(null);
+		});
+	});
+
+	describe('fetchStats', () => {
+		it('fetches all data in parallel', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			expect(mockGraphqlRequest).toHaveBeenCalledTimes(3);
+		});
+
+		it('sets stats after successful fetch', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.stats).not.toBe(null);
+			expect(protocolStats.stats?.branches).toHaveLength(3);
+		});
+
+		it('correctly aggregates debt per branch', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			// ETH: 1M + 500K = 1.5M BOLD
+			const ethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'ETH');
+			expect(ethBranch?.totalDebt).toBe(1_500_000n * 10n ** 18n);
+
+			// WSTETH: 2M BOLD
+			const wstethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'WSTETH');
+			expect(wstethBranch?.totalDebt).toBe(2_000_000n * 10n ** 18n);
+
+			// RETH: 750K BOLD
+			const rethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'RETH');
+			expect(rethBranch?.totalDebt).toBe(750_000n * 10n ** 18n);
+		});
+
+		it('correctly counts active troves per branch', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			const ethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'ETH');
+			expect(ethBranch?.activeTroves).toBe(5);
+
+			const wstethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'WSTETH');
+			expect(wstethBranch?.activeTroves).toBe(3);
+
+			const rethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'RETH');
+			expect(rethBranch?.activeTroves).toBe(2);
+		});
+
+		it('correctly parses minCollRatio', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			const ethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'ETH');
+			expect(ethBranch?.minCollRatio).toBe(110);
+
+			const wstethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'WSTETH');
+			expect(wstethBranch?.minCollRatio).toBe(120);
+		});
+
+		it('calculates totalDebt across all branches', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			// 1.5M + 2M + 750K = 4.25M BOLD
+			expect(protocolStats.stats?.totalDebt).toBe(4_250_000n * 10n ** 18n);
+		});
+
+		it('calculates totalActiveTroves across all branches', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			// 5 + 3 + 2 = 10 troves
+			expect(protocolStats.stats?.totalActiveTroves).toBe(10);
+		});
+
+		it('sets loading state during fetch', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			let resolveFirst: (value: unknown) => void;
+			const firstPromise = new Promise((resolve) => {
+				resolveFirst = resolve;
+			});
+			mockGraphqlRequest.mockReturnValueOnce(firstPromise);
+			mockGraphqlRequest.mockResolvedValueOnce(mockTroveCountsResponse);
+			mockGraphqlRequest.mockResolvedValueOnce(mockCollateralsResponse);
+
+			const fetchPromise = protocolStats.fetchStats();
+			expect(protocolStats.loading).toBe(true);
+
+			resolveFirst!(mockInterestBracketsResponse);
+			await fetchPromise;
+
+			expect(protocolStats.loading).toBe(false);
+		});
+
+		it('sets lastUpdated after successful fetch', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			const testDate = new Date('2026-01-03T12:00:00Z');
+			vi.setSystemTime(testDate);
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.lastUpdated).toEqual(testDate);
+		});
+
+		it('handles errors gracefully', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.error).toBeInstanceOf(Error);
+			expect(protocolStats.error?.message).toBe('Subgraph error');
+			expect(protocolStats.loading).toBe(false);
+		});
+
+		it('wraps non-Error exceptions', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest.mockRejectedValueOnce('string error');
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.error).toBeInstanceOf(Error);
+			expect(protocolStats.error?.message).toBe('Failed to fetch protocol stats');
+		});
+
+		it('clears error on successful fetch', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			// First fetch fails
+			mockGraphqlRequest.mockRejectedValueOnce(new Error('Failed'));
+			await protocolStats.fetchStats();
+			expect(protocolStats.error).not.toBe(null);
+
+			// Second fetch succeeds
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.error).toBe(null);
+		});
+	});
+
+	describe('derived: formattedTotalDebt', () => {
+		it('formats millions correctly', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			// 4.25M BOLD
+			expect(protocolStats.formattedTotalDebt).toBe('4.25M');
+		});
+
+		it('formats thousands correctly', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			const smallDebtResponse = {
+				interestRateBrackets: [
+					{ collateral: { collIndex: 0 }, rate: '50000000000000000', totalDebt: '500000000000000000000000' } // 500K
+				]
+			};
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(smallDebtResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.formattedTotalDebt).toBe('500.00K');
+		});
+
+		it('formats small amounts correctly', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			const tinyDebtResponse = {
+				interestRateBrackets: [
+					{ collateral: { collIndex: 0 }, rate: '50000000000000000', totalDebt: '500000000000000000000' } // 500 BOLD
+				]
+			};
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(tinyDebtResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.formattedTotalDebt).toBe('500.00');
+		});
+
+		it('returns null when stats is null', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			expect(protocolStats.formattedTotalDebt).toBe(null);
+		});
+	});
+
+	describe('getBranchStats', () => {
+		it('returns stats for existing branch', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			const ethStats = protocolStats.getBranchStats('ETH');
+			expect(ethStats).toBeDefined();
+			expect(ethStats?.collateralIndex).toBe(0);
+			expect(ethStats?.collateralSymbol).toBe('ETH');
+		});
+
+		it('returns undefined before fetch', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			const stats = protocolStats.getBranchStats('ETH');
+			expect(stats).toBeUndefined();
+		});
+
+		it('returns undefined for unknown branch', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			const stats = protocolStats.getBranchStats('UNKNOWN');
+			expect(stats).toBeUndefined();
+		});
+	});
+
+	describe('getFormattedBranchDebt', () => {
+		it('formats millions correctly', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			// WSTETH: 2M BOLD
+			expect(protocolStats.getFormattedBranchDebt('WSTETH')).toBe('2.0M');
+		});
+
+		it('formats thousands correctly', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			// RETH: 750K BOLD
+			expect(protocolStats.getFormattedBranchDebt('RETH')).toBe('750.0K');
+		});
+
+		it('returns dash for unknown branch', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.getFormattedBranchDebt('UNKNOWN')).toBe('-');
+		});
+
+		it('returns dash before fetch', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			expect(protocolStats.getFormattedBranchDebt('ETH')).toBe('-');
+		});
+	});
+
+	describe('clear', () => {
+		it('clears all data', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+			expect(protocolStats.stats).not.toBe(null);
+
+			protocolStats.clear();
+
+			expect(protocolStats.stats).toBe(null);
+			expect(protocolStats.error).toBe(null);
+			expect(protocolStats.lastUpdated).toBe(null);
+		});
+
+		it('clears error state', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest.mockRejectedValueOnce(new Error('Error'));
+			await protocolStats.fetchStats();
+			expect(protocolStats.error).not.toBe(null);
+
+			protocolStats.clear();
+
+			expect(protocolStats.error).toBe(null);
+		});
+	});
+
+	describe('edge cases', () => {
+		it('handles empty interest rate brackets', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			const emptyBracketsResponse = { interestRateBrackets: [] };
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(emptyBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.stats?.totalDebt).toBe(0n);
+			expect(protocolStats.stats?.branches[0].totalDebt).toBe(0n);
+		});
+
+		it('handles empty trove counts', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			const emptyTrovesResponse = {
+				coll0: [],
+				coll1: [],
+				coll2: []
+			};
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(emptyTrovesResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.stats?.totalActiveTroves).toBe(0);
+			expect(protocolStats.stats?.branches[0].activeTroves).toBe(0);
+		});
+
+		it('handles very large debt values', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			const largeDebtResponse = {
+				interestRateBrackets: [
+					{
+						collateral: { collIndex: 0 },
+						rate: '50000000000000000',
+						totalDebt: '999999999999999999999999999999' // ~1e30
+					}
+				]
+			};
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(largeDebtResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.stats?.totalDebt).toBe(BigInt('999999999999999999999999999999'));
+		});
+
+		it('handles missing collaterals response gracefully', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			// Return empty collaterals - store should use defaults
+			const emptyCollaterals = { collaterals: [] };
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(emptyCollaterals);
+
+			await protocolStats.fetchStats();
+
+			// Should use default minCollRatio values
+			expect(protocolStats.stats?.branches[0].minCollRatio).toBe(110);
+			expect(protocolStats.stats?.branches[1].minCollRatio).toBe(120);
+		});
+
+		it('updates stats correctly on subsequent fetches', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			// First fetch
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+			const firstTotalDebt = protocolStats.stats?.totalDebt;
+
+			// Second fetch with different data
+			const updatedBracketsResponse = {
+				interestRateBrackets: [
+					{ collateral: { collIndex: 0 }, rate: '50000000000000000', totalDebt: '5000000000000000000000000' } // 5M BOLD
+				]
+			};
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(updatedBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.stats?.totalDebt).not.toBe(firstTotalDebt);
+			expect(protocolStats.stats?.totalDebt).toBe(5_000_000n * 10n ** 18n);
+		});
+
+		it('maintains correct branch order', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.stats?.branches[0].collateralSymbol).toBe('ETH');
+			expect(protocolStats.stats?.branches[0].collateralIndex).toBe(0);
+			expect(protocolStats.stats?.branches[1].collateralSymbol).toBe('WSTETH');
+			expect(protocolStats.stats?.branches[1].collateralIndex).toBe(1);
+			expect(protocolStats.stats?.branches[2].collateralSymbol).toBe('RETH');
+			expect(protocolStats.stats?.branches[2].collateralIndex).toBe(2);
+		});
+
+		it('handles rapid successive fetches', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValue(mockInterestBracketsResponse)
+				.mockResolvedValue(mockTroveCountsResponse)
+				.mockResolvedValue(mockCollateralsResponse);
+
+			const promises = [
+				protocolStats.fetchStats(),
+				protocolStats.fetchStats(),
+				protocolStats.fetchStats()
+			];
+
+			await Promise.all(promises);
+
+			expect(protocolStats.loading).toBe(false);
+			expect(protocolStats.error).toBe(null);
+		});
+	});
+
+	describe('stats derivation', () => {
+		it('returns null when interestBrackets is missing', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			// Only set troveCounts, not interestBrackets
+			mockGraphqlRequest
+				.mockResolvedValueOnce(null) // interestBrackets fails/returns null
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			// Stats should be null because interestBrackets is required
+			expect(protocolStats.stats).toBe(null);
+		});
+	});
+});
