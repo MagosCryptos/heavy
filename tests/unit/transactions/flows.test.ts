@@ -4,8 +4,11 @@ import type {
 	AdjustTroveRequest,
 	CloseTroveRequest,
 	EarnDepositRequest,
-	EarnWithdrawRequest
+	EarnWithdrawRequest,
+	EarnCompoundRequest,
+	ClaimCollateralSurplusRequest
 } from '$lib/transactions/types';
+import type { BranchId } from '$lib/types';
 
 // Mock wagmi
 vi.mock('@wagmi/core', () => ({
@@ -33,7 +36,9 @@ import {
 	getCloseTroveFlowDefinition,
 	getEarnDepositFlowDefinition,
 	getEarnWithdrawFlowDefinition,
-	getEarnClaimFlowDefinition
+	getEarnClaimFlowDefinition,
+	getEarnCompoundFlowDefinition,
+	getClaimCollateralSurplusFlowDefinition
 } from '$lib/transactions/flows';
 
 describe('Transaction Flow Definitions', () => {
@@ -237,6 +242,104 @@ describe('Transaction Flow Definitions', () => {
 			expect(typeof flowDef.getSteps).toBe('function');
 		});
 	});
+
+	describe('getEarnCompoundFlowDefinition', () => {
+		const mockRequest: EarnCompoundRequest = {
+			flowId: 'earnCompound',
+			account: '0x1234567890123456789012345678901234567890',
+			branchId: 0 as BranchId
+		};
+
+		it('returns flow definition with correct title', () => {
+			const flowDef = getEarnCompoundFlowDefinition(mockRequest);
+			expect(flowDef.title).toBe('Compound BOLD Rewards');
+		});
+
+		it('returns correct success message for ETH branch', () => {
+			const flowDef = getEarnCompoundFlowDefinition(mockRequest);
+			expect(flowDef.getSuccessMessage()).toBe('Successfully compounded BOLD rewards in ETH Stability Pool');
+		});
+
+		it('returns correct success message for WSTETH branch', () => {
+			const request = { ...mockRequest, branchId: 1 as BranchId };
+			const flowDef = getEarnCompoundFlowDefinition(request);
+			expect(flowDef.getSuccessMessage()).toBe('Successfully compounded BOLD rewards in WSTETH Stability Pool');
+		});
+
+		it('returns correct success message for RETH branch', () => {
+			const request = { ...mockRequest, branchId: 2 as BranchId };
+			const flowDef = getEarnCompoundFlowDefinition(request);
+			expect(flowDef.getSuccessMessage()).toBe('Successfully compounded BOLD rewards in RETH Stability Pool');
+		});
+
+		it('returns correct back link', () => {
+			const flowDef = getEarnCompoundFlowDefinition(mockRequest);
+			const backLink = flowDef.getBackLink();
+			expect(backLink.path).toBe('/earn/eth');
+			expect(backLink.label).toBe('Back to Earn');
+		});
+
+		it('returns correct success link', () => {
+			const flowDef = getEarnCompoundFlowDefinition(mockRequest);
+			const successLink = flowDef.getSuccessLink();
+			expect(successLink.path).toBe('/');
+			expect(successLink.label).toBe('View Dashboard');
+		});
+
+		it('has getSteps function', () => {
+			const flowDef = getEarnCompoundFlowDefinition(mockRequest);
+			expect(typeof flowDef.getSteps).toBe('function');
+		});
+	});
+
+	describe('getClaimCollateralSurplusFlowDefinition', () => {
+		const mockRequest: ClaimCollateralSurplusRequest = {
+			flowId: 'claimCollateralSurplus',
+			account: '0x1234567890123456789012345678901234567890',
+			branchId: 0 as BranchId
+		};
+
+		it('returns flow definition with correct title', () => {
+			const flowDef = getClaimCollateralSurplusFlowDefinition(mockRequest);
+			expect(flowDef.title).toBe('Claim Collateral Surplus');
+		});
+
+		it('returns correct success message for ETH branch', () => {
+			const flowDef = getClaimCollateralSurplusFlowDefinition(mockRequest);
+			expect(flowDef.getSuccessMessage()).toBe('Successfully claimed your ETH surplus');
+		});
+
+		it('returns correct success message for WSTETH branch', () => {
+			const request = { ...mockRequest, branchId: 1 as BranchId };
+			const flowDef = getClaimCollateralSurplusFlowDefinition(request);
+			expect(flowDef.getSuccessMessage()).toBe('Successfully claimed your WSTETH surplus');
+		});
+
+		it('returns correct success message for RETH branch', () => {
+			const request = { ...mockRequest, branchId: 2 as BranchId };
+			const flowDef = getClaimCollateralSurplusFlowDefinition(request);
+			expect(flowDef.getSuccessMessage()).toBe('Successfully claimed your RETH surplus');
+		});
+
+		it('returns correct back link', () => {
+			const flowDef = getClaimCollateralSurplusFlowDefinition(mockRequest);
+			const backLink = flowDef.getBackLink();
+			expect(backLink.path).toBe('/loan');
+			expect(backLink.label).toBe('Back to Loan');
+		});
+
+		it('returns correct success link', () => {
+			const flowDef = getClaimCollateralSurplusFlowDefinition(mockRequest);
+			const successLink = flowDef.getSuccessLink();
+			expect(successLink.path).toBe('/account');
+			expect(successLink.label).toBe('View Account');
+		});
+
+		it('has getSteps function', () => {
+			const flowDef = getClaimCollateralSurplusFlowDefinition(mockRequest);
+			expect(typeof flowDef.getSteps).toBe('function');
+		});
+	});
 });
 
 describe('Transaction Flow Steps', () => {
@@ -316,6 +419,86 @@ describe('Transaction Flow Steps', () => {
 			expect(steps.length).toBe(1);
 			expect(steps[0].id).toBe('claim');
 			expect(steps[0].label).toBe('Claim Rewards');
+		});
+	});
+
+	describe('EarnCompound steps', () => {
+		it('creates compound step', async () => {
+			const { getEarnCompoundSteps } = await import('$lib/transactions/flows/earnWithdraw');
+
+			const request: EarnCompoundRequest = {
+				flowId: 'earnCompound',
+				account: '0x1234567890123456789012345678901234567890',
+				branchId: 0 as BranchId
+			};
+
+			const steps = await getEarnCompoundSteps(request);
+
+			expect(steps.length).toBe(1);
+			expect(steps[0].id).toBe('compound');
+			expect(steps[0].label).toBe('Compound BOLD Rewards');
+		});
+
+		it('step has executable function', async () => {
+			const { getEarnCompoundSteps } = await import('$lib/transactions/flows/earnWithdraw');
+
+			const request: EarnCompoundRequest = {
+				flowId: 'earnCompound',
+				account: '0x1234567890123456789012345678901234567890',
+				branchId: 1 as BranchId
+			};
+
+			const steps = await getEarnCompoundSteps(request);
+
+			expect(typeof steps[0].execute).toBe('function');
+		});
+	});
+
+	describe('ClaimCollateralSurplus steps', () => {
+		it('creates claim surplus step', async () => {
+			const { getClaimCollateralSurplusSteps } = await import('$lib/transactions/flows/claimCollateralSurplus');
+
+			const request: ClaimCollateralSurplusRequest = {
+				flowId: 'claimCollateralSurplus',
+				account: '0x1234567890123456789012345678901234567890',
+				branchId: 0 as BranchId
+			};
+
+			const steps = await getClaimCollateralSurplusSteps(request);
+
+			expect(steps.length).toBe(1);
+			expect(steps[0].id).toBe('claimCollateralSurplus');
+			expect(steps[0].label).toBe('Claim Collateral');
+		});
+
+		it('step has executable function', async () => {
+			const { getClaimCollateralSurplusSteps } = await import('$lib/transactions/flows/claimCollateralSurplus');
+
+			const request: ClaimCollateralSurplusRequest = {
+				flowId: 'claimCollateralSurplus',
+				account: '0x1234567890123456789012345678901234567890',
+				branchId: 2 as BranchId
+			};
+
+			const steps = await getClaimCollateralSurplusSteps(request);
+
+			expect(typeof steps[0].execute).toBe('function');
+		});
+
+		it('works for all branch types', async () => {
+			const { getClaimCollateralSurplusSteps } = await import('$lib/transactions/flows/claimCollateralSurplus');
+
+			for (const branchId of [0, 1, 2] as BranchId[]) {
+				const request: ClaimCollateralSurplusRequest = {
+					flowId: 'claimCollateralSurplus',
+					account: '0x1234567890123456789012345678901234567890',
+					branchId
+				};
+
+				const steps = await getClaimCollateralSurplusSteps(request);
+				expect(steps.length).toBe(1);
+				expect(steps[0].id).toBe('claimCollateralSurplus');
+			}
 		});
 	});
 });
