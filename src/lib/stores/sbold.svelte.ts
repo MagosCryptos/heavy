@@ -56,9 +56,9 @@ class SboldStore {
 
 		// Get APRs for each stability pool
 		const poolAprs = [
-			liquityStats.getApy('ETH'),
-			liquityStats.getApy('WSTETH'),
-			liquityStats.getApy('RETH')
+			liquityStats.getSpApy('ETH'),
+			liquityStats.getSpApy('WSTETH'),
+			liquityStats.getSpApy('RETH')
 		];
 
 		return calculateSboldApr(poolAprs, this.stats.weights);

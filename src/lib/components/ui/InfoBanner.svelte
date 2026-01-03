@@ -1,0 +1,79 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+
+	interface Props {
+		show: boolean;
+		icon?: Snippet;
+		message: Snippet;
+		linkLabel?: string;
+		linkHref?: string;
+		variant?: 'warning' | 'error' | 'info';
+	}
+
+	let { show, icon, message, linkLabel, linkHref, variant = 'warning' }: Props = $props();
+</script>
+
+{#if show}
+	<div class="info-banner" class:warning={variant === 'warning'} class:error={variant === 'error'} class:info={variant === 'info'}>
+		{#if icon}
+			<span class="icon">
+				{@render icon()}
+			</span>
+		{/if}
+		<span class="message">
+			{@render message()}
+		</span>
+		{#if linkLabel && linkHref}
+			<a href={linkHref} target="_blank" rel="noopener noreferrer" class="link">
+				{linkLabel}
+			</a>
+		{/if}
+	</div>
+{/if}
+
+<style>
+	.info-banner {
+		display: flex;
+		align-items: center;
+		gap: var(--space-12);
+		padding: var(--space-12) var(--space-16);
+		font-size: var(--text-sm);
+		border-radius: var(--radius-md);
+	}
+
+	.info-banner.warning {
+		background-color: var(--color-warning-bg);
+		color: var(--color-warning);
+	}
+
+	.info-banner.error {
+		background-color: var(--color-negative-bg);
+		color: var(--color-negative);
+	}
+
+	.info-banner.info {
+		background-color: var(--color-info-bg);
+		color: var(--color-info);
+	}
+
+	.icon {
+		display: flex;
+		align-items: center;
+		flex-shrink: 0;
+	}
+
+	.message {
+		flex: 1;
+	}
+
+	.link {
+		flex-shrink: 0;
+		font-weight: var(--weight-medium);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+
+	.link:hover {
+		opacity: 0.8;
+	}
+</style>

@@ -167,6 +167,11 @@ class LiquityStatsStore {
 		return Boolean(LIQUITY_STATS_URL);
 	}
 
+	// Check if stats are loaded
+	get isLoaded(): boolean {
+		return this.stats !== null;
+	}
+
 	// Get max SP APY as percentage (e.g., 8.5 for 8.5%)
 	get maxSpApyPercent(): number | null {
 		if (!this.stats?.maxSpApy) return null;

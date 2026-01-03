@@ -9,3 +9,5 @@ export { delegates } from './delegates.svelte';
 export { governance } from './governance.svelte';
 export { liquityStats } from './liquityStats.svelte';
 export { sbold } from './sbold.svelte';
+export { safetyMode } from './safetyMode.svelte';
+export { subgraphHealth } from './subgraphHealth.svelte';
