@@ -2,7 +2,7 @@
 
 import { writeContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract } from '$lib/web3';
-import type { EarnWithdrawRequest, EarnClaimRequest, TxStepDefinition } from '../types';
+import type { EarnWithdrawRequest, EarnClaimRequest, EarnCompoundRequest, TxStepDefinition } from '../types';
 
 // Collateral symbols by branch index
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
@@ -95,6 +95,51 @@ export function getEarnClaimFlowDefinition(request: EarnClaimRequest) {
 		title: 'Claim Stability Pool Rewards',
 		getSteps: () => getEarnClaimSteps(request),
 		getSuccessMessage: () => `Successfully claimed ${collSymbol} rewards`,
+		getBackLink: () => ({ path: `/earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
+		getSuccessLink: () => ({ path: '/', label: 'View Dashboard' })
+	};
+}
+
+/**
+ * Build steps for compounding BOLD rewards (re-deposit yield without claiming collateral)
+ */
+export async function getEarnCompoundSteps(request: EarnCompoundRequest): Promise<TxStepDefinition[]> {
+	return [
+		{
+			id: 'compound',
+			label: 'Compound BOLD Rewards',
+			execute: async () => {
+				return executeCompound(request);
+			}
+		}
+	];
+}
+
+/**
+ * Execute the compound transaction
+ * Calls withdrawFromSP(0, false) to realize BOLD yield into deposit without claiming collateral
+ */
+async function executeCompound(request: EarnCompoundRequest): Promise<`0x${string}`> {
+	const stabilityPool = getBranchContract(request.branchId, 'StabilityPool');
+
+	// Withdraw 0 BOLD with claim = false to compound BOLD yield without claiming collateral
+	return writeContract(wagmiConfig, {
+		...stabilityPool,
+		functionName: 'withdrawFromSP',
+		args: [0n, false]
+	});
+}
+
+/**
+ * Get flow definition for compounding BOLD rewards
+ */
+export function getEarnCompoundFlowDefinition(request: EarnCompoundRequest) {
+	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Pool';
+
+	return {
+		title: 'Compound BOLD Rewards',
+		getSteps: () => getEarnCompoundSteps(request),
+		getSuccessMessage: () => `Successfully compounded BOLD rewards in ${collSymbol} Stability Pool`,
 		getBackLink: () => ({ path: `/earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
 		getSuccessLink: () => ({ path: '/', label: 'View Dashboard' })
 	};

@@ -87,6 +87,12 @@ export interface EarnClaimRequest extends BaseTxRequest {
 	branchId: BranchId;
 }
 
+// Compound stability pool BOLD rewards (re-deposit yield without claiming collateral)
+export interface EarnCompoundRequest extends BaseTxRequest {
+	flowId: 'earnCompound';
+	branchId: BranchId;
+}
+
 // Stake LQTY
 export interface StakeLqtyRequest extends BaseTxRequest {
 	flowId: 'stakeLqty';
@@ -213,6 +219,7 @@ export type TxRequest =
 	| EarnDepositRequest
 	| EarnWithdrawRequest
 	| EarnClaimRequest
+	| EarnCompoundRequest
 	| StakeLqtyRequest
 	| UnstakeLqtyRequest
 	| ClaimStakingRewardsRequest

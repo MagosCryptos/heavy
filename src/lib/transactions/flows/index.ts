@@ -7,7 +7,9 @@ export {
 	getEarnWithdrawSteps,
 	getEarnWithdrawFlowDefinition,
 	getEarnClaimSteps,
-	getEarnClaimFlowDefinition
+	getEarnClaimFlowDefinition,
+	getEarnCompoundSteps,
+	getEarnCompoundFlowDefinition
 } from './earnWithdraw';
 export {
 	getStakeLqtySteps,
