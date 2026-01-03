@@ -1,3 +1,4 @@
 export { default as AmountInput } from './AmountInput.svelte';
 export { default as InterestRateField } from './InterestRateField.svelte';
 export { default as CollateralSelector } from './CollateralSelector.svelte';
+export { default as RiskAcknowledgment } from './RiskAcknowledgment.svelte';
