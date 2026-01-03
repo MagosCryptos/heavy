@@ -1,0 +1,881 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import type { OpenBorrowRequest } from '$lib/transactions/types';
+import type { BranchId } from '$lib/types';
+
+// Mock addresses
+const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
+const MOCK_TX_HASH = '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
+
+// Mock contract addresses
+const MOCK_CONTRACTS = {
+	BorrowerOperations0: '0xBorrowerOps0000000000000000000000000000' as const,
+	BorrowerOperations1: '0xBorrowerOps1111111111111111111111111111' as const,
+	BorrowerOperations2: '0xBorrowerOps2222222222222222222222222222' as const,
+	LeverageWETHZapper0: '0xZapper00000000000000000000000000000000' as const,
+	CollToken1: '0xCollToken1111111111111111111111111111111' as const,
+	CollToken2: '0xCollToken2222222222222222222222222222222' as const,
+	SortedTroves0: '0xSortedTroves00000000000000000000000000' as const,
+	SortedTroves1: '0xSortedTroves11111111111111111111111111' as const,
+	SortedTroves2: '0xSortedTroves22222222222222222222222222' as const,
+	HintHelpers: '0xHintHelpers000000000000000000000000000000' as const
+};
+
+// Mock wagmi functions
+let mockReadContract: ReturnType<typeof vi.fn>;
+let mockWriteContract: ReturnType<typeof vi.fn>;
+let mockWaitForTransactionReceipt: ReturnType<typeof vi.fn>;
+
+describe('OpenBorrow Flow Integration', () => {
+	beforeEach(async () => {
+		vi.clearAllMocks();
+		vi.resetModules();
+
+		// Reset mock functions
+		mockReadContract = vi.fn();
+		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
+
+		// Mock wagmi
+		vi.doMock('@wagmi/core', () => ({
+			readContract: mockReadContract,
+			writeContract: mockWriteContract,
+			waitForTransactionReceipt: mockWaitForTransactionReceipt
+		}));
+
+		// Mock web3 module
+		vi.doMock('$lib/web3', () => ({
+			wagmiConfig: {},
+			getBranchContract: vi.fn((branchId: number, contractName: string) => {
+				const key = `${contractName}${branchId}`;
+				return {
+					address: MOCK_CONTRACTS[key as keyof typeof MOCK_CONTRACTS] || `0x${contractName}${branchId}`,
+					abi: []
+				};
+			}),
+			getProtocolContract: vi.fn((contractName: string) => ({
+				address: MOCK_CONTRACTS[contractName as keyof typeof MOCK_CONTRACTS] || `0x${contractName}`,
+				abi: []
+			}))
+		}));
+	});
+
+	afterEach(() => {
+		vi.resetModules();
+	});
+
+	describe('getOpenBorrowSteps', () => {
+		describe('ETH branch (branchId: 0)', () => {
+			const ethRequest: OpenBorrowRequest = {
+				flowId: 'openBorrow',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				collateralAmount: 1000000000000000000n, // 1 ETH
+				borrowAmount: 2000000000000000000000n, // 2000 BOLD
+				interestRate: 50000000000000000n, // 5%
+				maxUpfrontFee: 115792089237316195423570985008687907853269984665640564039457584007913129639935n
+			};
+
+			it('returns single step without approval for ETH', async () => {
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				const steps = await getOpenBorrowSteps(ethRequest);
+
+				expect(steps.length).toBe(1);
+				expect(steps[0].id).toBe('openTrove');
+				expect(steps[0].label).toBe('Open Position');
+			});
+
+			it('step has execute function', async () => {
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				const steps = await getOpenBorrowSteps(ethRequest);
+
+				expect(typeof steps[0].execute).toBe('function');
+			});
+
+			it('does not check allowance for ETH', async () => {
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				await getOpenBorrowSteps(ethRequest);
+
+				// readContract should not be called for allowance check
+				expect(mockReadContract).not.toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						functionName: 'allowance'
+					})
+				);
+			});
+		});
+
+		describe('WSTETH branch (branchId: 1)', () => {
+			const wstethRequest: OpenBorrowRequest = {
+				flowId: 'openBorrow',
+				account: MOCK_ACCOUNT,
+				branchId: 1,
+				collateralAmount: 1000000000000000000n, // 1 WSTETH
+				borrowAmount: 2000000000000000000000n, // 2000 BOLD
+				interestRate: 50000000000000000n, // 5%
+				maxUpfrontFee: 115792089237316195423570985008687907853269984665640564039457584007913129639935n
+			};
+
+			it('returns approval step when allowance is insufficient', async () => {
+				// Mock low allowance
+				mockReadContract.mockResolvedValue(0n);
+
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				const steps = await getOpenBorrowSteps(wstethRequest);
+
+				expect(steps.length).toBe(2);
+				expect(steps[0].id).toBe('approve');
+				expect(steps[0].label).toBe('Approve WSTETH');
+				expect(steps[1].id).toBe('openTrove');
+				expect(steps[1].label).toBe('Open Position');
+			});
+
+			it('skips approval step when allowance is sufficient', async () => {
+				// Mock sufficient allowance
+				mockReadContract.mockResolvedValue(2000000000000000000n); // More than collateralAmount
+
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				const steps = await getOpenBorrowSteps(wstethRequest);
+
+				expect(steps.length).toBe(1);
+				expect(steps[0].id).toBe('openTrove');
+			});
+
+			it('checks allowance against BorrowerOperations', async () => {
+				mockReadContract.mockResolvedValue(0n);
+
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				await getOpenBorrowSteps(wstethRequest);
+
+				expect(mockReadContract).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						functionName: 'allowance',
+						args: expect.arrayContaining([MOCK_ACCOUNT])
+					})
+				);
+			});
+		});
+
+		describe('RETH branch (branchId: 2)', () => {
+			const rethRequest: OpenBorrowRequest = {
+				flowId: 'openBorrow',
+				account: MOCK_ACCOUNT,
+				branchId: 2,
+				collateralAmount: 1000000000000000000n, // 1 RETH
+				borrowAmount: 2000000000000000000000n, // 2000 BOLD
+				interestRate: 50000000000000000n, // 5%
+				maxUpfrontFee: 115792089237316195423570985008687907853269984665640564039457584007913129639935n
+			};
+
+			it('returns approval step when allowance is insufficient', async () => {
+				mockReadContract.mockResolvedValue(0n);
+
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				const steps = await getOpenBorrowSteps(rethRequest);
+
+				expect(steps.length).toBe(2);
+				expect(steps[0].id).toBe('approve');
+				expect(steps[0].label).toBe('Approve RETH');
+				expect(steps[1].id).toBe('openTrove');
+			});
+
+			it('skips approval when exact allowance matches', async () => {
+				// Exact match should NOT need approval
+				mockReadContract.mockResolvedValue(1000000000000000000n);
+
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				const steps = await getOpenBorrowSteps(rethRequest);
+
+				expect(steps.length).toBe(1);
+				expect(steps[0].id).toBe('openTrove');
+			});
+		});
+	});
+
+	describe('step execution', () => {
+		describe('ETH branch execution', () => {
+			const ethRequest: OpenBorrowRequest = {
+				flowId: 'openBorrow',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				collateralAmount: 1000000000000000000n, // 1 ETH
+				borrowAmount: 2000000000000000000000n, // 2000 BOLD
+				interestRate: 50000000000000000n, // 5%
+				maxUpfrontFee: 100000000000000000000n // 100 BOLD max fee
+			};
+
+			beforeEach(() => {
+				// Mock hint helpers responses
+				mockReadContract
+					.mockResolvedValueOnce(100n) // getSize - 100 troves
+					.mockResolvedValueOnce([123n]) // getApproxHint returns approxHint
+					.mockResolvedValueOnce([50n, 75n]); // findInsertPosition returns [upperHint, lowerHint]
+			});
+
+			it('executes openTrove via Zapper with raw ETH', async () => {
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				const steps = await getOpenBorrowSteps(ethRequest);
+				const result = await steps[0].execute();
+
+				expect(result).toBe(MOCK_TX_HASH);
+				expect(mockWriteContract).toHaveBeenCalledTimes(1);
+			});
+
+			it('calls writeContract with correct Zapper function', async () => {
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				const steps = await getOpenBorrowSteps(ethRequest);
+				await steps[0].execute();
+
+				expect(mockWriteContract).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						functionName: 'openTroveWithRawETH'
+					})
+				);
+			});
+
+			it('includes ETH gas compensation in value', async () => {
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				const steps = await getOpenBorrowSteps(ethRequest);
+				await steps[0].execute();
+
+				const ETH_GAS_COMPENSATION = 37500000000000000n; // 0.0375 ETH
+				const expectedValue = ethRequest.collateralAmount + ETH_GAS_COMPENSATION;
+
+				expect(mockWriteContract).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						value: expectedValue
+					})
+				);
+			});
+
+			it('passes correct parameters to Zapper', async () => {
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				const steps = await getOpenBorrowSteps(ethRequest);
+				await steps[0].execute();
+
+				const call = mockWriteContract.mock.calls[0][1];
+				expect(call.args[0]).toMatchObject({
+					owner: MOCK_ACCOUNT,
+					ownerIndex: 0n,
+					collAmount: 0n, // ETH sent as value, not in args
+					boldAmount: ethRequest.borrowAmount,
+					annualInterestRate: ethRequest.interestRate,
+					maxUpfrontFee: ethRequest.maxUpfrontFee
+				});
+			});
+		});
+
+		describe('LST branch execution', () => {
+			const wstethRequest: OpenBorrowRequest = {
+				flowId: 'openBorrow',
+				account: MOCK_ACCOUNT,
+				branchId: 1,
+				collateralAmount: 1000000000000000000n, // 1 WSTETH
+				borrowAmount: 2000000000000000000000n, // 2000 BOLD
+				interestRate: 50000000000000000n, // 5%
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			beforeEach(() => {
+				// Mock sufficient allowance (skip approval)
+				mockReadContract
+					.mockResolvedValueOnce(2000000000000000000n) // allowance check
+					.mockResolvedValueOnce(100n) // getSize
+					.mockResolvedValueOnce([123n]) // getApproxHint
+					.mockResolvedValueOnce([50n, 75n]); // findInsertPosition
+			});
+
+			it('executes openTrove via BorrowerOperations for LST', async () => {
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				const steps = await getOpenBorrowSteps(wstethRequest);
+				const result = await steps[0].execute();
+
+				expect(result).toBe(MOCK_TX_HASH);
+			});
+
+			it('calls standard openTrove function for LST', async () => {
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				const steps = await getOpenBorrowSteps(wstethRequest);
+				await steps[0].execute();
+
+				expect(mockWriteContract).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						functionName: 'openTrove'
+					})
+				);
+			});
+
+			it('does not include value for LST transactions', async () => {
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				const steps = await getOpenBorrowSteps(wstethRequest);
+				await steps[0].execute();
+
+				const call = mockWriteContract.mock.calls[0][1];
+				expect(call.value).toBeUndefined();
+			});
+
+			it('passes collateral amount in args for LST', async () => {
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				const steps = await getOpenBorrowSteps(wstethRequest);
+				await steps[0].execute();
+
+				const call = mockWriteContract.mock.calls[0][1];
+				// For LST: args are [owner, ownerIndex, collAmount, boldAmount, ...]
+				expect(call.args[2]).toBe(wstethRequest.collateralAmount);
+				expect(call.args[3]).toBe(wstethRequest.borrowAmount);
+			});
+		});
+
+		describe('approval step execution', () => {
+			const wstethRequest: OpenBorrowRequest = {
+				flowId: 'openBorrow',
+				account: MOCK_ACCOUNT,
+				branchId: 1,
+				collateralAmount: 1000000000000000000n,
+				borrowAmount: 2000000000000000000000n,
+				interestRate: 50000000000000000n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			beforeEach(() => {
+				// Mock zero allowance (needs approval)
+				mockReadContract.mockResolvedValue(0n);
+			});
+
+			it('approval step executes approve on collateral token', async () => {
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				const steps = await getOpenBorrowSteps(wstethRequest);
+				expect(steps[0].id).toBe('approve');
+
+				await steps[0].execute();
+
+				expect(mockWriteContract).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						functionName: 'approve'
+					})
+				);
+			});
+
+			it('approval waits for transaction receipt', async () => {
+				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+				const steps = await getOpenBorrowSteps(wstethRequest);
+				await steps[0].execute();
+
+				expect(mockWaitForTransactionReceipt).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						hash: MOCK_TX_HASH,
+						confirmations: 1
+					})
+				);
+			});
+		});
+	});
+
+	describe('hint calculation', () => {
+		const ethRequest: OpenBorrowRequest = {
+			flowId: 'openBorrow',
+			account: MOCK_ACCOUNT,
+			branchId: 0,
+			collateralAmount: 1000000000000000000n,
+			borrowAmount: 2000000000000000000000n,
+			interestRate: 50000000000000000n,
+			maxUpfrontFee: 100000000000000000000n
+		};
+
+		it('gets sorted troves size', async () => {
+			mockReadContract
+				.mockResolvedValueOnce(100n) // getSize
+				.mockResolvedValueOnce([123n]) // getApproxHint
+				.mockResolvedValueOnce([50n, 75n]); // findInsertPosition
+
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const steps = await getOpenBorrowSteps(ethRequest);
+			await steps[0].execute();
+
+			expect(mockReadContract).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.objectContaining({
+					functionName: 'getSize'
+				})
+			);
+		});
+
+		it('gets approximate hint from HintHelpers', async () => {
+			mockReadContract
+				.mockResolvedValueOnce(100n) // getSize
+				.mockResolvedValueOnce([123n]) // getApproxHint
+				.mockResolvedValueOnce([50n, 75n]); // findInsertPosition
+
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const steps = await getOpenBorrowSteps(ethRequest);
+			await steps[0].execute();
+
+			expect(mockReadContract).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.objectContaining({
+					functionName: 'getApproxHint',
+					args: expect.arrayContaining([
+						0n, // branchId
+						ethRequest.interestRate
+					])
+				})
+			);
+		});
+
+		it('finds insert position in SortedTroves', async () => {
+			mockReadContract
+				.mockResolvedValueOnce(100n) // getSize
+				.mockResolvedValueOnce([123n]) // getApproxHint
+				.mockResolvedValueOnce([50n, 75n]); // findInsertPosition
+
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const steps = await getOpenBorrowSteps(ethRequest);
+			await steps[0].execute();
+
+			expect(mockReadContract).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.objectContaining({
+					functionName: 'findInsertPosition',
+					args: expect.arrayContaining([ethRequest.interestRate])
+				})
+			);
+		});
+
+		it('uses hints in openTrove call', async () => {
+			const upperHint = 50n;
+			const lowerHint = 75n;
+
+			mockReadContract
+				.mockResolvedValueOnce(100n) // getSize
+				.mockResolvedValueOnce([123n]) // getApproxHint
+				.mockResolvedValueOnce([upperHint, lowerHint]); // findInsertPosition
+
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const steps = await getOpenBorrowSteps(ethRequest);
+			await steps[0].execute();
+
+			const call = mockWriteContract.mock.calls[0][1];
+			// For ETH zapper: args[0] is the struct containing upperHint and lowerHint
+			expect(call.args[0].upperHint).toBe(upperHint);
+			expect(call.args[0].lowerHint).toBe(lowerHint);
+		});
+	});
+
+	describe('flow definition', () => {
+		const ethRequest: OpenBorrowRequest = {
+			flowId: 'openBorrow',
+			account: MOCK_ACCOUNT,
+			branchId: 0,
+			collateralAmount: 1000000000000000000n,
+			borrowAmount: 2000000000000000000000n,
+			interestRate: 50000000000000000n,
+			maxUpfrontFee: 100000000000000000000n
+		};
+
+		it('returns correct title', async () => {
+			const { getOpenBorrowFlowDefinition } = await import('$lib/transactions/flows/openBorrow');
+
+			const flowDef = getOpenBorrowFlowDefinition(ethRequest);
+
+			expect(flowDef.title).toBe('Open Borrow Position');
+		});
+
+		it('returns correct success message for ETH', async () => {
+			const { getOpenBorrowFlowDefinition } = await import('$lib/transactions/flows/openBorrow');
+
+			const flowDef = getOpenBorrowFlowDefinition(ethRequest);
+
+			expect(flowDef.getSuccessMessage()).toBe('Successfully opened a ETH borrow position');
+		});
+
+		it('returns correct success message for WSTETH', async () => {
+			const { getOpenBorrowFlowDefinition } = await import('$lib/transactions/flows/openBorrow');
+
+			const wstethRequest = { ...ethRequest, branchId: 1 as BranchId };
+			const flowDef = getOpenBorrowFlowDefinition(wstethRequest);
+
+			expect(flowDef.getSuccessMessage()).toBe('Successfully opened a WSTETH borrow position');
+		});
+
+		it('returns correct success message for RETH', async () => {
+			const { getOpenBorrowFlowDefinition } = await import('$lib/transactions/flows/openBorrow');
+
+			const rethRequest = { ...ethRequest, branchId: 2 as BranchId };
+			const flowDef = getOpenBorrowFlowDefinition(rethRequest);
+
+			expect(flowDef.getSuccessMessage()).toBe('Successfully opened a RETH borrow position');
+		});
+
+		it('returns correct back link for ETH', async () => {
+			const { getOpenBorrowFlowDefinition } = await import('$lib/transactions/flows/openBorrow');
+
+			const flowDef = getOpenBorrowFlowDefinition(ethRequest);
+			const backLink = flowDef.getBackLink();
+
+			expect(backLink.path).toBe('/borrow/eth');
+			expect(backLink.label).toBe('Back to Borrow');
+		});
+
+		it('returns correct back link for WSTETH', async () => {
+			const { getOpenBorrowFlowDefinition } = await import('$lib/transactions/flows/openBorrow');
+
+			const wstethRequest = { ...ethRequest, branchId: 1 as BranchId };
+			const flowDef = getOpenBorrowFlowDefinition(wstethRequest);
+			const backLink = flowDef.getBackLink();
+
+			expect(backLink.path).toBe('/borrow/wsteth');
+		});
+
+		it('returns correct success link', async () => {
+			const { getOpenBorrowFlowDefinition } = await import('$lib/transactions/flows/openBorrow');
+
+			const flowDef = getOpenBorrowFlowDefinition(ethRequest);
+			const successLink = flowDef.getSuccessLink();
+
+			expect(successLink.path).toBe('/');
+			expect(successLink.label).toBe('View Dashboard');
+		});
+
+		it('getSteps function returns promise', async () => {
+			const { getOpenBorrowFlowDefinition } = await import('$lib/transactions/flows/openBorrow');
+
+			const flowDef = getOpenBorrowFlowDefinition(ethRequest);
+
+			expect(typeof flowDef.getSteps).toBe('function');
+			const stepsPromise = flowDef.getSteps();
+			expect(stepsPromise instanceof Promise).toBe(true);
+		});
+	});
+
+	describe('error handling', () => {
+		const ethRequest: OpenBorrowRequest = {
+			flowId: 'openBorrow',
+			account: MOCK_ACCOUNT,
+			branchId: 0,
+			collateralAmount: 1000000000000000000n,
+			borrowAmount: 2000000000000000000000n,
+			interestRate: 50000000000000000n,
+			maxUpfrontFee: 100000000000000000000n
+		};
+
+		it('throws when writeContract fails', async () => {
+			mockReadContract
+				.mockResolvedValueOnce(100n)
+				.mockResolvedValueOnce([123n])
+				.mockResolvedValueOnce([50n, 75n]);
+
+			mockWriteContract.mockRejectedValue(new Error('User rejected transaction'));
+
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const steps = await getOpenBorrowSteps(ethRequest);
+
+			await expect(steps[0].execute()).rejects.toThrow('User rejected transaction');
+		});
+
+		it('throws when hint calculation fails', async () => {
+			mockReadContract.mockRejectedValue(new Error('RPC error'));
+
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const steps = await getOpenBorrowSteps(ethRequest);
+
+			await expect(steps[0].execute()).rejects.toThrow('RPC error');
+		});
+
+		it('throws when allowance check fails for LST', async () => {
+			mockReadContract.mockRejectedValue(new Error('Network error'));
+
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const wstethRequest = { ...ethRequest, branchId: 1 as BranchId };
+
+			await expect(getOpenBorrowSteps(wstethRequest)).rejects.toThrow('Network error');
+		});
+
+		it('throws when approval transaction fails', async () => {
+			// First call: allowance check returns 0 (needs approval)
+			mockReadContract.mockResolvedValue(0n);
+			mockWriteContract.mockRejectedValue(new Error('Approval denied'));
+
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const wstethRequest = { ...ethRequest, branchId: 1 as BranchId };
+			const steps = await getOpenBorrowSteps(wstethRequest);
+
+			expect(steps[0].id).toBe('approve');
+			await expect(steps[0].execute()).rejects.toThrow('Approval denied');
+		});
+
+		it('throws when approval receipt shows failure', async () => {
+			mockReadContract.mockResolvedValue(0n);
+			mockWriteContract.mockResolvedValue(MOCK_TX_HASH);
+			mockWaitForTransactionReceipt.mockRejectedValue(new Error('Transaction reverted'));
+
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const wstethRequest = { ...ethRequest, branchId: 1 as BranchId };
+			const steps = await getOpenBorrowSteps(wstethRequest);
+
+			await expect(steps[0].execute()).rejects.toThrow('Transaction reverted');
+		});
+	});
+
+	describe('edge cases', () => {
+		it('handles zero collateral amount', async () => {
+			const request: OpenBorrowRequest = {
+				flowId: 'openBorrow',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				collateralAmount: 0n,
+				borrowAmount: 2000000000000000000000n,
+				interestRate: 50000000000000000n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			mockReadContract
+				.mockResolvedValueOnce(100n)
+				.mockResolvedValueOnce([123n])
+				.mockResolvedValueOnce([50n, 75n]);
+
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const steps = await getOpenBorrowSteps(request);
+			await steps[0].execute();
+
+			// Should still include gas compensation in value
+			const ETH_GAS_COMPENSATION = 37500000000000000n;
+			expect(mockWriteContract).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.objectContaining({
+					value: ETH_GAS_COMPENSATION
+				})
+			);
+		});
+
+		it('handles very large collateral amounts', async () => {
+			const largeAmount = 1000000000000000000000000n; // 1M tokens
+
+			const request: OpenBorrowRequest = {
+				flowId: 'openBorrow',
+				account: MOCK_ACCOUNT,
+				branchId: 1,
+				collateralAmount: largeAmount,
+				borrowAmount: 2000000000000000000000n,
+				interestRate: 50000000000000000n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			// Insufficient allowance
+			mockReadContract.mockResolvedValueOnce(0n);
+
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const steps = await getOpenBorrowSteps(request);
+
+			expect(steps.length).toBe(2);
+			expect(steps[0].id).toBe('approve');
+		});
+
+		it('handles minimum interest rate', async () => {
+			const request: OpenBorrowRequest = {
+				flowId: 'openBorrow',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				collateralAmount: 1000000000000000000n,
+				borrowAmount: 2000000000000000000000n,
+				interestRate: 5000000000000000n, // 0.5% - minimum
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			mockReadContract
+				.mockResolvedValueOnce(100n)
+				.mockResolvedValueOnce([123n])
+				.mockResolvedValueOnce([50n, 75n]);
+
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const steps = await getOpenBorrowSteps(request);
+			await steps[0].execute();
+
+			const call = mockWriteContract.mock.calls[0][1];
+			expect(call.args[0].annualInterestRate).toBe(5000000000000000n);
+		});
+
+		it('handles maximum interest rate', async () => {
+			const request: OpenBorrowRequest = {
+				flowId: 'openBorrow',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				collateralAmount: 1000000000000000000n,
+				borrowAmount: 2000000000000000000000n,
+				interestRate: 2500000000000000000n, // 250%
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			mockReadContract
+				.mockResolvedValueOnce(100n)
+				.mockResolvedValueOnce([123n])
+				.mockResolvedValueOnce([50n, 75n]);
+
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const steps = await getOpenBorrowSteps(request);
+			await steps[0].execute();
+
+			const call = mockWriteContract.mock.calls[0][1];
+			expect(call.args[0].annualInterestRate).toBe(2500000000000000000n);
+		});
+
+		it('handles empty sorted troves list', async () => {
+			const request: OpenBorrowRequest = {
+				flowId: 'openBorrow',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				collateralAmount: 1000000000000000000n,
+				borrowAmount: 2000000000000000000000n,
+				interestRate: 50000000000000000n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			mockReadContract
+				.mockResolvedValueOnce(0n) // getSize - empty list
+				.mockResolvedValueOnce([0n]) // getApproxHint
+				.mockResolvedValueOnce([0n, 0n]); // findInsertPosition
+
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const steps = await getOpenBorrowSteps(request);
+			await steps[0].execute();
+
+			// Should still work with zero hints
+			const call = mockWriteContract.mock.calls[0][1];
+			expect(call.args[0].upperHint).toBe(0n);
+			expect(call.args[0].lowerHint).toBe(0n);
+		});
+
+		it('handles all branch types consistently', async () => {
+			const branches = [0, 1, 2] as BranchId[];
+			const expectedSymbols = ['ETH', 'WSTETH', 'RETH'];
+
+			for (let i = 0; i < branches.length; i++) {
+				vi.resetModules();
+
+				// Re-setup mocks after reset
+				mockReadContract = vi.fn();
+				mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+				mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
+
+				vi.doMock('@wagmi/core', () => ({
+					readContract: mockReadContract,
+					writeContract: mockWriteContract,
+					waitForTransactionReceipt: mockWaitForTransactionReceipt
+				}));
+
+				vi.doMock('$lib/web3', () => ({
+					wagmiConfig: {},
+					getBranchContract: vi.fn((branchId: number, contractName: string) => ({
+						address: `0x${contractName}${branchId}` as `0x${string}`,
+						abi: []
+					})),
+					getProtocolContract: vi.fn((contractName: string) => ({
+						address: `0x${contractName}` as `0x${string}`,
+						abi: []
+					}))
+				}));
+
+				// Mock allowance for LST branches
+				if (branches[i] !== 0) {
+					mockReadContract.mockResolvedValueOnce(2000000000000000000n); // sufficient allowance
+				}
+
+				// Mock hint helpers
+				mockReadContract
+					.mockResolvedValueOnce(100n)
+					.mockResolvedValueOnce([123n])
+					.mockResolvedValueOnce([50n, 75n]);
+
+				const { getOpenBorrowFlowDefinition } = await import('$lib/transactions/flows/openBorrow');
+
+				const request: OpenBorrowRequest = {
+					flowId: 'openBorrow',
+					account: MOCK_ACCOUNT,
+					branchId: branches[i],
+					collateralAmount: 1000000000000000000n,
+					borrowAmount: 2000000000000000000000n,
+					interestRate: 50000000000000000n,
+					maxUpfrontFee: 100000000000000000000n
+				};
+
+				const flowDef = getOpenBorrowFlowDefinition(request);
+				expect(flowDef.getSuccessMessage()).toContain(expectedSymbols[i]);
+			}
+		});
+	});
+
+	describe('approval edge cases', () => {
+		const wstethRequest: OpenBorrowRequest = {
+			flowId: 'openBorrow',
+			account: MOCK_ACCOUNT,
+			branchId: 1,
+			collateralAmount: 1000000000000000000n,
+			borrowAmount: 2000000000000000000000n,
+			interestRate: 50000000000000000n,
+			maxUpfrontFee: 100000000000000000000n
+		};
+
+		it('requires approval when allowance is 1 wei less than needed', async () => {
+			// 1 wei less than collateralAmount
+			mockReadContract.mockResolvedValue(999999999999999999n);
+
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const steps = await getOpenBorrowSteps(wstethRequest);
+
+			expect(steps.length).toBe(2);
+			expect(steps[0].id).toBe('approve');
+		});
+
+		it('handles max uint256 allowance', async () => {
+			// Max uint256 - infinite approval
+			const maxUint256 = 115792089237316195423570985008687907853269984665640564039457584007913129639935n;
+			mockReadContract.mockResolvedValue(maxUint256);
+
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const steps = await getOpenBorrowSteps(wstethRequest);
+
+			// Should skip approval
+			expect(steps.length).toBe(1);
+			expect(steps[0].id).toBe('openTrove');
+		});
+	});
+});
