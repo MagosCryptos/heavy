@@ -1,0 +1,1038 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import type { AdjustTroveRequest } from '$lib/transactions/types';
+import type { BranchId } from '$lib/types';
+
+// Mock addresses
+const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
+const MOCK_TX_HASH = '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
+const MOCK_TROVE_ID = '12345';
+
+// Mock wagmi functions
+let mockReadContract: ReturnType<typeof vi.fn>;
+let mockWriteContract: ReturnType<typeof vi.fn>;
+let mockWaitForTransactionReceipt: ReturnType<typeof vi.fn>;
+
+describe('AdjustTrove Flow Integration', () => {
+	beforeEach(async () => {
+		vi.clearAllMocks();
+		vi.resetModules();
+
+		// Reset mock functions
+		mockReadContract = vi.fn();
+		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
+
+		// Mock wagmi
+		vi.doMock('@wagmi/core', () => ({
+			readContract: mockReadContract,
+			writeContract: mockWriteContract,
+			waitForTransactionReceipt: mockWaitForTransactionReceipt
+		}));
+
+		// Mock web3 module
+		vi.doMock('$lib/web3', () => ({
+			wagmiConfig: {},
+			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
+				address: `0x${contractName}${branchId}` as `0x${string}`,
+				abi: []
+			})),
+			getProtocolContract: vi.fn((contractName: string) => ({
+				address: `0x${contractName}` as `0x${string}`,
+				abi: []
+			}))
+		}));
+	});
+
+	afterEach(() => {
+		vi.resetModules();
+	});
+
+	describe('getAdjustTroveSteps', () => {
+		describe('deposit collateral only', () => {
+			const depositRequest: AdjustTroveRequest = {
+				flowId: 'adjustTrove',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				troveId: MOCK_TROVE_ID,
+				collateralChange: 1000000000000000000n, // +1 ETH
+				debtChange: 0n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			it('returns single step for ETH deposit (no approval needed)', async () => {
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(depositRequest);
+
+				expect(steps.length).toBe(1);
+				expect(steps[0].id).toBe('adjustTrove');
+				expect(steps[0].label).toBe('Deposit Collateral');
+			});
+
+			it('returns approval + adjust for WSTETH deposit when allowance insufficient', async () => {
+				mockReadContract.mockResolvedValue(0n); // No allowance
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const wstethRequest = { ...depositRequest, branchId: 1 as BranchId };
+				const steps = await getAdjustTroveSteps(wstethRequest);
+
+				expect(steps.length).toBe(2);
+				expect(steps[0].id).toBe('approveCollateral');
+				expect(steps[0].label).toBe('Approve WSTETH');
+				expect(steps[1].id).toBe('adjustTrove');
+				expect(steps[1].label).toBe('Deposit Collateral');
+			});
+
+			it('skips approval for WSTETH when allowance sufficient', async () => {
+				mockReadContract.mockResolvedValue(2000000000000000000n); // Sufficient
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const wstethRequest = { ...depositRequest, branchId: 1 as BranchId };
+				const steps = await getAdjustTroveSteps(wstethRequest);
+
+				expect(steps.length).toBe(1);
+				expect(steps[0].id).toBe('adjustTrove');
+			});
+		});
+
+		describe('withdraw collateral only', () => {
+			const withdrawRequest: AdjustTroveRequest = {
+				flowId: 'adjustTrove',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				troveId: MOCK_TROVE_ID,
+				collateralChange: -500000000000000000n, // -0.5 ETH
+				debtChange: 0n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			it('returns single step for withdrawal (no approvals needed)', async () => {
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(withdrawRequest);
+
+				expect(steps.length).toBe(1);
+				expect(steps[0].id).toBe('adjustTrove');
+				expect(steps[0].label).toBe('Withdraw Collateral');
+			});
+
+			it('does not check collateral approval for withdrawal', async () => {
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				// WSTETH withdrawal should not need approval
+				const wstethRequest = { ...withdrawRequest, branchId: 1 as BranchId };
+				const steps = await getAdjustTroveSteps(wstethRequest);
+
+				expect(steps.length).toBe(1);
+				expect(steps[0].id).toBe('adjustTrove');
+				expect(mockReadContract).not.toHaveBeenCalled();
+			});
+		});
+
+		describe('borrow more only', () => {
+			const borrowRequest: AdjustTroveRequest = {
+				flowId: 'adjustTrove',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				troveId: MOCK_TROVE_ID,
+				collateralChange: 0n,
+				debtChange: 1000000000000000000000n, // +1000 BOLD
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			it('returns single step for borrowing (no approvals needed)', async () => {
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(borrowRequest);
+
+				expect(steps.length).toBe(1);
+				expect(steps[0].id).toBe('adjustTrove');
+				expect(steps[0].label).toBe('Borrow More');
+			});
+		});
+
+		describe('repay debt only', () => {
+			const repayRequest: AdjustTroveRequest = {
+				flowId: 'adjustTrove',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				troveId: MOCK_TROVE_ID,
+				collateralChange: 0n,
+				debtChange: -500000000000000000000n, // -500 BOLD
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			it('returns BOLD approval + adjust when allowance insufficient', async () => {
+				mockReadContract.mockResolvedValue(0n); // No allowance
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(repayRequest);
+
+				expect(steps.length).toBe(2);
+				expect(steps[0].id).toBe('approveBold');
+				expect(steps[0].label).toBe('Approve BOLD');
+				expect(steps[1].id).toBe('adjustTrove');
+				expect(steps[1].label).toBe('Repay Debt');
+			});
+
+			it('skips BOLD approval when allowance sufficient', async () => {
+				mockReadContract.mockResolvedValue(1000000000000000000000n); // Sufficient
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(repayRequest);
+
+				expect(steps.length).toBe(1);
+				expect(steps[0].id).toBe('adjustTrove');
+			});
+
+			it('checks BOLD allowance against BorrowerOperations', async () => {
+				mockReadContract.mockResolvedValue(0n);
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				await getAdjustTroveSteps(repayRequest);
+
+				expect(mockReadContract).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						functionName: 'allowance',
+						args: expect.arrayContaining([MOCK_ACCOUNT])
+					})
+				);
+			});
+		});
+
+		describe('combined operations', () => {
+			it('handles deposit + borrow', async () => {
+				const request: AdjustTroveRequest = {
+					flowId: 'adjustTrove',
+					account: MOCK_ACCOUNT,
+					branchId: 0,
+					troveId: MOCK_TROVE_ID,
+					collateralChange: 1000000000000000000n, // +1 ETH
+					debtChange: 500000000000000000000n, // +500 BOLD
+					maxUpfrontFee: 100000000000000000000n
+				};
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+
+				expect(steps.length).toBe(1);
+				expect(steps[0].label).toBe('Deposit & Borrow');
+			});
+
+			it('handles deposit + repay with both approvals for LST', async () => {
+				// Both collateral and BOLD need approval
+				mockReadContract.mockResolvedValue(0n);
+
+				const request: AdjustTroveRequest = {
+					flowId: 'adjustTrove',
+					account: MOCK_ACCOUNT,
+					branchId: 1, // WSTETH
+					troveId: MOCK_TROVE_ID,
+					collateralChange: 1000000000000000000n, // +1 WSTETH
+					debtChange: -500000000000000000000n, // -500 BOLD
+					maxUpfrontFee: 100000000000000000000n
+				};
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+
+				expect(steps.length).toBe(3);
+				expect(steps[0].id).toBe('approveCollateral');
+				expect(steps[0].label).toBe('Approve WSTETH');
+				expect(steps[1].id).toBe('approveBold');
+				expect(steps[1].label).toBe('Approve BOLD');
+				expect(steps[2].id).toBe('adjustTrove');
+				expect(steps[2].label).toBe('Deposit & Repay');
+			});
+
+			it('handles withdraw + borrow', async () => {
+				const request: AdjustTroveRequest = {
+					flowId: 'adjustTrove',
+					account: MOCK_ACCOUNT,
+					branchId: 0,
+					troveId: MOCK_TROVE_ID,
+					collateralChange: -500000000000000000n, // -0.5 ETH
+					debtChange: 1000000000000000000000n, // +1000 BOLD
+					maxUpfrontFee: 100000000000000000000n
+				};
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+
+				expect(steps.length).toBe(1);
+				expect(steps[0].label).toBe('Withdraw & Borrow');
+			});
+
+			it('handles withdraw + repay with BOLD approval', async () => {
+				mockReadContract.mockResolvedValue(0n); // BOLD needs approval
+
+				const request: AdjustTroveRequest = {
+					flowId: 'adjustTrove',
+					account: MOCK_ACCOUNT,
+					branchId: 0,
+					troveId: MOCK_TROVE_ID,
+					collateralChange: -500000000000000000n, // -0.5 ETH
+					debtChange: -500000000000000000000n, // -500 BOLD
+					maxUpfrontFee: 100000000000000000000n
+				};
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+
+				expect(steps.length).toBe(2);
+				expect(steps[0].id).toBe('approveBold');
+				expect(steps[1].id).toBe('adjustTrove');
+				expect(steps[1].label).toBe('Withdraw & Repay');
+			});
+		});
+
+		describe('step labels', () => {
+			it('returns "Adjust Position" for zero changes', async () => {
+				const request: AdjustTroveRequest = {
+					flowId: 'adjustTrove',
+					account: MOCK_ACCOUNT,
+					branchId: 0,
+					troveId: MOCK_TROVE_ID,
+					collateralChange: 0n,
+					debtChange: 0n,
+					maxUpfrontFee: 100000000000000000000n
+				};
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+
+				expect(steps[0].label).toBe('Adjust Position');
+			});
+
+			const labelTestCases = [
+				{ collChange: 1n, debtChange: 0n, expected: 'Deposit Collateral' },
+				{ collChange: -1n, debtChange: 0n, expected: 'Withdraw Collateral' },
+				{ collChange: 0n, debtChange: 1n, expected: 'Borrow More' },
+				{ collChange: 0n, debtChange: -1n, expected: 'Repay Debt' },
+				{ collChange: 1n, debtChange: 1n, expected: 'Deposit & Borrow' },
+				{ collChange: 1n, debtChange: -1n, expected: 'Deposit & Repay' },
+				{ collChange: -1n, debtChange: 1n, expected: 'Withdraw & Borrow' },
+				{ collChange: -1n, debtChange: -1n, expected: 'Withdraw & Repay' }
+			];
+
+			labelTestCases.forEach(({ collChange, debtChange, expected }) => {
+				it(`returns "${expected}" for collChange=${collChange}, debtChange=${debtChange}`, async () => {
+					// Mock sufficient allowance to skip approval steps
+					mockReadContract.mockResolvedValue(1000000000000000000000n);
+
+					const request: AdjustTroveRequest = {
+						flowId: 'adjustTrove',
+						account: MOCK_ACCOUNT,
+						branchId: 0,
+						troveId: MOCK_TROVE_ID,
+						collateralChange: collChange,
+						debtChange: debtChange,
+						maxUpfrontFee: 100000000000000000000n
+					};
+
+					const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+					const steps = await getAdjustTroveSteps(request);
+					const adjustStep = steps.find((s) => s.id === 'adjustTrove');
+
+					expect(adjustStep?.label).toBe(expected);
+				});
+			});
+		});
+	});
+
+	describe('step execution', () => {
+		describe('ETH branch with deposit', () => {
+			const request: AdjustTroveRequest = {
+				flowId: 'adjustTrove',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				troveId: MOCK_TROVE_ID,
+				collateralChange: 1000000000000000000n, // +1 ETH
+				debtChange: 500000000000000000000n, // +500 BOLD
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			it('uses Zapper for ETH deposit', async () => {
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+				await steps[0].execute();
+
+				expect(mockWriteContract).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						functionName: 'adjustTroveWithRawETH'
+					})
+				);
+			});
+
+			it('passes ETH value for deposit', async () => {
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+				await steps[0].execute();
+
+				expect(mockWriteContract).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						value: request.collateralChange
+					})
+				);
+			});
+
+			it('passes correct args to Zapper', async () => {
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+				await steps[0].execute();
+
+				const call = mockWriteContract.mock.calls[0][1];
+				expect(call.args[0]).toBe(BigInt(MOCK_TROVE_ID)); // troveId
+				expect(call.args[1]).toBe(request.collateralChange); // collChange
+				expect(call.args[2]).toBe(true); // isCollIncrease
+				expect(call.args[3]).toBe(request.debtChange); // debtChange
+				expect(call.args[4]).toBe(true); // isDebtIncrease
+				expect(call.args[5]).toBe(request.maxUpfrontFee); // maxUpfrontFee
+			});
+		});
+
+		describe('ETH branch with withdrawal', () => {
+			const request: AdjustTroveRequest = {
+				flowId: 'adjustTrove',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				troveId: MOCK_TROVE_ID,
+				collateralChange: -500000000000000000n, // -0.5 ETH
+				debtChange: 0n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			it('uses BorrowerOperations for ETH withdrawal', async () => {
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+				await steps[0].execute();
+
+				expect(mockWriteContract).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						functionName: 'adjustTrove'
+					})
+				);
+			});
+
+			it('does not include value for withdrawal', async () => {
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+				await steps[0].execute();
+
+				const call = mockWriteContract.mock.calls[0][1];
+				expect(call.value).toBeUndefined();
+			});
+
+			it('passes absolute collateral change', async () => {
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+				await steps[0].execute();
+
+				const call = mockWriteContract.mock.calls[0][1];
+				expect(call.args[1]).toBe(500000000000000000n); // Absolute value
+				expect(call.args[2]).toBe(false); // isCollIncrease = false
+			});
+		});
+
+		describe('LST branch', () => {
+			const request: AdjustTroveRequest = {
+				flowId: 'adjustTrove',
+				account: MOCK_ACCOUNT,
+				branchId: 1, // WSTETH
+				troveId: MOCK_TROVE_ID,
+				collateralChange: 1000000000000000000n, // +1 WSTETH
+				debtChange: 0n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			it('uses BorrowerOperations for LST deposit', async () => {
+				mockReadContract.mockResolvedValue(2000000000000000000n); // Sufficient allowance
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+				const adjustStep = steps.find((s) => s.id === 'adjustTrove')!;
+				await adjustStep.execute();
+
+				expect(mockWriteContract).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						functionName: 'adjustTrove'
+					})
+				);
+			});
+
+			it('does not include value for LST', async () => {
+				mockReadContract.mockResolvedValue(2000000000000000000n);
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+				const adjustStep = steps.find((s) => s.id === 'adjustTrove')!;
+				await adjustStep.execute();
+
+				const call = mockWriteContract.mock.calls[0][1];
+				expect(call.value).toBeUndefined();
+			});
+		});
+
+		describe('approval execution', () => {
+			it('executes collateral approval for LST', async () => {
+				mockReadContract.mockResolvedValue(0n);
+
+				const request: AdjustTroveRequest = {
+					flowId: 'adjustTrove',
+					account: MOCK_ACCOUNT,
+					branchId: 2, // RETH
+					troveId: MOCK_TROVE_ID,
+					collateralChange: 1000000000000000000n,
+					debtChange: 0n,
+					maxUpfrontFee: 100000000000000000000n
+				};
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+				expect(steps[0].id).toBe('approveCollateral');
+
+				await steps[0].execute();
+
+				expect(mockWriteContract).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						functionName: 'approve'
+					})
+				);
+			});
+
+			it('executes BOLD approval for repayment', async () => {
+				mockReadContract.mockResolvedValue(0n);
+
+				const request: AdjustTroveRequest = {
+					flowId: 'adjustTrove',
+					account: MOCK_ACCOUNT,
+					branchId: 0,
+					troveId: MOCK_TROVE_ID,
+					collateralChange: 0n,
+					debtChange: -500000000000000000000n,
+					maxUpfrontFee: 100000000000000000000n
+				};
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+				expect(steps[0].id).toBe('approveBold');
+
+				await steps[0].execute();
+
+				expect(mockWriteContract).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						functionName: 'approve'
+					})
+				);
+			});
+
+			it('waits for approval confirmation', async () => {
+				mockReadContract.mockResolvedValue(0n);
+
+				const request: AdjustTroveRequest = {
+					flowId: 'adjustTrove',
+					account: MOCK_ACCOUNT,
+					branchId: 1,
+					troveId: MOCK_TROVE_ID,
+					collateralChange: 1000000000000000000n,
+					debtChange: 0n,
+					maxUpfrontFee: 100000000000000000000n
+				};
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+				await steps[0].execute();
+
+				expect(mockWaitForTransactionReceipt).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						hash: MOCK_TX_HASH,
+						confirmations: 1
+					})
+				);
+			});
+		});
+
+		describe('debt change handling', () => {
+			it('passes positive debt change correctly', async () => {
+				const request: AdjustTroveRequest = {
+					flowId: 'adjustTrove',
+					account: MOCK_ACCOUNT,
+					branchId: 0,
+					troveId: MOCK_TROVE_ID,
+					collateralChange: 0n,
+					debtChange: 1000000000000000000000n, // +1000 BOLD
+					maxUpfrontFee: 100000000000000000000n
+				};
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+				await steps[0].execute();
+
+				const call = mockWriteContract.mock.calls[0][1];
+				expect(call.args[3]).toBe(1000000000000000000000n); // debtChange
+				expect(call.args[4]).toBe(true); // isDebtIncrease
+			});
+
+			it('passes negative debt change as absolute value', async () => {
+				mockReadContract.mockResolvedValue(1000000000000000000000n); // Sufficient BOLD allowance
+
+				const request: AdjustTroveRequest = {
+					flowId: 'adjustTrove',
+					account: MOCK_ACCOUNT,
+					branchId: 0,
+					troveId: MOCK_TROVE_ID,
+					collateralChange: 0n,
+					debtChange: -500000000000000000000n, // -500 BOLD
+					maxUpfrontFee: 100000000000000000000n
+				};
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+				await steps[0].execute();
+
+				const call = mockWriteContract.mock.calls[0][1];
+				expect(call.args[3]).toBe(500000000000000000000n); // Absolute value
+				expect(call.args[4]).toBe(false); // isDebtIncrease = false
+			});
+		});
+	});
+
+	describe('flow definition', () => {
+		const baseRequest: AdjustTroveRequest = {
+			flowId: 'adjustTrove',
+			account: MOCK_ACCOUNT,
+			branchId: 0,
+			troveId: MOCK_TROVE_ID,
+			collateralChange: 1000000000000000000n,
+			debtChange: 500000000000000000000n,
+			maxUpfrontFee: 100000000000000000000n
+		};
+
+		it('returns correct title', async () => {
+			const { getAdjustTroveFlowDefinition } = await import('$lib/transactions/flows/adjustTrove');
+
+			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
+
+			expect(flowDef.title).toBe('Adjust Position');
+		});
+
+		it('returns correct success message for ETH', async () => {
+			const { getAdjustTroveFlowDefinition } = await import('$lib/transactions/flows/adjustTrove');
+
+			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
+
+			expect(flowDef.getSuccessMessage()).toBe('Successfully adjusted your ETH position');
+		});
+
+		it('returns correct success message for WSTETH', async () => {
+			const { getAdjustTroveFlowDefinition } = await import('$lib/transactions/flows/adjustTrove');
+
+			const wstethRequest = { ...baseRequest, branchId: 1 as BranchId };
+			const flowDef = getAdjustTroveFlowDefinition(wstethRequest);
+
+			expect(flowDef.getSuccessMessage()).toBe('Successfully adjusted your WSTETH position');
+		});
+
+		it('returns correct success message for RETH', async () => {
+			const { getAdjustTroveFlowDefinition } = await import('$lib/transactions/flows/adjustTrove');
+
+			const rethRequest = { ...baseRequest, branchId: 2 as BranchId };
+			const flowDef = getAdjustTroveFlowDefinition(rethRequest);
+
+			expect(flowDef.getSuccessMessage()).toBe('Successfully adjusted your RETH position');
+		});
+
+		it('returns correct back link', async () => {
+			const { getAdjustTroveFlowDefinition } = await import('$lib/transactions/flows/adjustTrove');
+
+			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
+			const backLink = flowDef.getBackLink();
+
+			expect(backLink.path).toBe('/loan');
+			expect(backLink.label).toBe('Back to Loan');
+		});
+
+		it('returns correct success link', async () => {
+			const { getAdjustTroveFlowDefinition } = await import('$lib/transactions/flows/adjustTrove');
+
+			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
+			const successLink = flowDef.getSuccessLink();
+
+			expect(successLink.path).toBe('/');
+			expect(successLink.label).toBe('View Dashboard');
+		});
+
+		it('getSteps returns promise', async () => {
+			const { getAdjustTroveFlowDefinition } = await import('$lib/transactions/flows/adjustTrove');
+
+			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
+
+			expect(typeof flowDef.getSteps).toBe('function');
+			const stepsPromise = flowDef.getSteps();
+			expect(stepsPromise instanceof Promise).toBe(true);
+		});
+	});
+
+	describe('error handling', () => {
+		const baseRequest: AdjustTroveRequest = {
+			flowId: 'adjustTrove',
+			account: MOCK_ACCOUNT,
+			branchId: 0,
+			troveId: MOCK_TROVE_ID,
+			collateralChange: 1000000000000000000n,
+			debtChange: 0n,
+			maxUpfrontFee: 100000000000000000000n
+		};
+
+		it('throws when writeContract fails', async () => {
+			mockWriteContract.mockRejectedValue(new Error('User rejected'));
+
+			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+			const steps = await getAdjustTroveSteps(baseRequest);
+
+			await expect(steps[0].execute()).rejects.toThrow('User rejected');
+		});
+
+		it('throws when collateral approval check fails', async () => {
+			mockReadContract.mockRejectedValue(new Error('RPC error'));
+
+			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+			const wstethRequest = { ...baseRequest, branchId: 1 as BranchId };
+
+			await expect(getAdjustTroveSteps(wstethRequest)).rejects.toThrow('RPC error');
+		});
+
+		it('throws when BOLD approval check fails', async () => {
+			mockReadContract.mockRejectedValue(new Error('Network error'));
+
+			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+			const repayRequest = { ...baseRequest, collateralChange: 0n, debtChange: -500n };
+
+			await expect(getAdjustTroveSteps(repayRequest)).rejects.toThrow('Network error');
+		});
+
+		it('throws when collateral approval transaction fails', async () => {
+			mockReadContract.mockResolvedValue(0n);
+			mockWriteContract.mockRejectedValue(new Error('Approval rejected'));
+
+			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+			const wstethRequest = { ...baseRequest, branchId: 1 as BranchId };
+			const steps = await getAdjustTroveSteps(wstethRequest);
+
+			await expect(steps[0].execute()).rejects.toThrow('Approval rejected');
+		});
+
+		it('throws when BOLD approval transaction fails', async () => {
+			mockReadContract.mockResolvedValue(0n);
+			mockWriteContract.mockRejectedValue(new Error('BOLD approval failed'));
+
+			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+			const repayRequest = { ...baseRequest, collateralChange: 0n, debtChange: -500n };
+			const steps = await getAdjustTroveSteps(repayRequest);
+
+			await expect(steps[0].execute()).rejects.toThrow('BOLD approval failed');
+		});
+
+		it('throws when adjust transaction fails after approvals', async () => {
+			// First calls for approval checks return 0 (need approval)
+			mockReadContract.mockResolvedValue(0n);
+			// First writeContract call succeeds (approval)
+			mockWriteContract
+				.mockResolvedValueOnce(MOCK_TX_HASH) // Collateral approval
+				.mockResolvedValueOnce(MOCK_TX_HASH) // BOLD approval
+				.mockRejectedValueOnce(new Error('Adjust failed')); // Adjust trove
+
+			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+			const request: AdjustTroveRequest = {
+				...baseRequest,
+				branchId: 1 as BranchId,
+				collateralChange: 1000000000000000000n,
+				debtChange: -500000000000000000000n
+			};
+
+			const steps = await getAdjustTroveSteps(request);
+
+			// Execute approvals
+			await steps[0].execute(); // Collateral approval
+			await steps[1].execute(); // BOLD approval
+
+			// Adjust should fail
+			await expect(steps[2].execute()).rejects.toThrow('Adjust failed');
+		});
+	});
+
+	describe('edge cases', () => {
+		it('handles very large collateral amounts', async () => {
+			const request: AdjustTroveRequest = {
+				flowId: 'adjustTrove',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				troveId: MOCK_TROVE_ID,
+				collateralChange: 1000000000000000000000000n, // 1M ETH
+				debtChange: 0n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+			const steps = await getAdjustTroveSteps(request);
+			await steps[0].execute();
+
+			const call = mockWriteContract.mock.calls[0][1];
+			expect(call.args[1]).toBe(1000000000000000000000000n);
+		});
+
+		it('handles very large debt amounts', async () => {
+			const request: AdjustTroveRequest = {
+				flowId: 'adjustTrove',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				troveId: MOCK_TROVE_ID,
+				collateralChange: 0n,
+				debtChange: 10000000000000000000000000n, // 10M BOLD
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+			const steps = await getAdjustTroveSteps(request);
+			await steps[0].execute();
+
+			const call = mockWriteContract.mock.calls[0][1];
+			expect(call.args[3]).toBe(10000000000000000000000000n);
+		});
+
+		it('handles trove ID as string number', async () => {
+			const request: AdjustTroveRequest = {
+				flowId: 'adjustTrove',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				troveId: '99999999999999999999', // Large number as string
+				collateralChange: 1000000000000000000n,
+				debtChange: 0n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+			const steps = await getAdjustTroveSteps(request);
+			await steps[0].execute();
+
+			const call = mockWriteContract.mock.calls[0][1];
+			expect(call.args[0]).toBe(BigInt('99999999999999999999'));
+		});
+
+		it('handles all branch types', async () => {
+			const branches = [0, 1, 2] as BranchId[];
+			const symbols = ['ETH', 'WSTETH', 'RETH'];
+
+			for (let i = 0; i < branches.length; i++) {
+				vi.resetModules();
+
+				mockReadContract = vi.fn().mockResolvedValue(2000000000000000000n);
+				mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+
+				vi.doMock('@wagmi/core', () => ({
+					readContract: mockReadContract,
+					writeContract: mockWriteContract,
+					waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+				}));
+
+				vi.doMock('$lib/web3', () => ({
+					wagmiConfig: {},
+					getBranchContract: vi.fn((branchId: number, contractName: string) => ({
+						address: `0x${contractName}${branchId}` as `0x${string}`,
+						abi: []
+					})),
+					getProtocolContract: vi.fn((contractName: string) => ({
+						address: `0x${contractName}` as `0x${string}`,
+						abi: []
+					}))
+				}));
+
+				const { getAdjustTroveFlowDefinition } = await import('$lib/transactions/flows/adjustTrove');
+
+				const request: AdjustTroveRequest = {
+					flowId: 'adjustTrove',
+					account: MOCK_ACCOUNT,
+					branchId: branches[i],
+					troveId: MOCK_TROVE_ID,
+					collateralChange: 1000000000000000000n,
+					debtChange: 0n,
+					maxUpfrontFee: 100000000000000000000n
+				};
+
+				const flowDef = getAdjustTroveFlowDefinition(request);
+				expect(flowDef.getSuccessMessage()).toContain(symbols[i]);
+			}
+		});
+
+		it('correctly orders approval steps (collateral before BOLD)', async () => {
+			mockReadContract.mockResolvedValue(0n); // Both need approval
+
+			const request: AdjustTroveRequest = {
+				flowId: 'adjustTrove',
+				account: MOCK_ACCOUNT,
+				branchId: 1, // WSTETH
+				troveId: MOCK_TROVE_ID,
+				collateralChange: 1000000000000000000n,
+				debtChange: -500000000000000000000n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+			const steps = await getAdjustTroveSteps(request);
+
+			expect(steps.length).toBe(3);
+			expect(steps[0].id).toBe('approveCollateral');
+			expect(steps[1].id).toBe('approveBold');
+			expect(steps[2].id).toBe('adjustTrove');
+		});
+
+		it('handles max uint256 allowances', async () => {
+			const maxUint256 = 115792089237316195423570985008687907853269984665640564039457584007913129639935n;
+			mockReadContract.mockResolvedValue(maxUint256);
+
+			const request: AdjustTroveRequest = {
+				flowId: 'adjustTrove',
+				account: MOCK_ACCOUNT,
+				branchId: 1,
+				troveId: MOCK_TROVE_ID,
+				collateralChange: 1000000000000000000n,
+				debtChange: -500000000000000000000n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+			const steps = await getAdjustTroveSteps(request);
+
+			// Should skip both approvals
+			expect(steps.length).toBe(1);
+			expect(steps[0].id).toBe('adjustTrove');
+		});
+	});
+
+	describe('approval edge cases', () => {
+		it('checks collateral allowance for exact amount needed', async () => {
+			mockReadContract.mockResolvedValue(999999999999999999n); // 1 wei less
+
+			const request: AdjustTroveRequest = {
+				flowId: 'adjustTrove',
+				account: MOCK_ACCOUNT,
+				branchId: 1,
+				troveId: MOCK_TROVE_ID,
+				collateralChange: 1000000000000000000n,
+				debtChange: 0n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+			const steps = await getAdjustTroveSteps(request);
+
+			expect(steps.length).toBe(2);
+			expect(steps[0].id).toBe('approveCollateral');
+		});
+
+		it('checks BOLD allowance for exact repay amount', async () => {
+			mockReadContract.mockResolvedValue(499999999999999999999n); // 1 wei less than 500 BOLD
+
+			const request: AdjustTroveRequest = {
+				flowId: 'adjustTrove',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				troveId: MOCK_TROVE_ID,
+				collateralChange: 0n,
+				debtChange: -500000000000000000000n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+			const steps = await getAdjustTroveSteps(request);
+
+			expect(steps.length).toBe(2);
+			expect(steps[0].id).toBe('approveBold');
+		});
+
+		it('does not require BOLD approval for borrowing', async () => {
+			const request: AdjustTroveRequest = {
+				flowId: 'adjustTrove',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				troveId: MOCK_TROVE_ID,
+				collateralChange: 0n,
+				debtChange: 1000000000000000000000n, // Borrowing, not repaying
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+			const steps = await getAdjustTroveSteps(request);
+
+			// Should not check BOLD allowance for borrowing
+			expect(mockReadContract).not.toHaveBeenCalled();
+			expect(steps.length).toBe(1);
+		});
+
+		it('does not require collateral approval for withdrawal', async () => {
+			const request: AdjustTroveRequest = {
+				flowId: 'adjustTrove',
+				account: MOCK_ACCOUNT,
+				branchId: 1, // WSTETH
+				troveId: MOCK_TROVE_ID,
+				collateralChange: -1000000000000000000n, // Withdrawing, not depositing
+				debtChange: 0n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+			const steps = await getAdjustTroveSteps(request);
+
+			// Should not check collateral allowance for withdrawal
+			expect(mockReadContract).not.toHaveBeenCalled();
+			expect(steps.length).toBe(1);
+		});
+	});
+});
