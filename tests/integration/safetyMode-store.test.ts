@@ -1,0 +1,704 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+
+// Mock readContracts from wagmi
+const mockReadContracts = vi.fn();
+
+vi.mock('@wagmi/core', () => ({
+	readContracts: (...args: unknown[]) => mockReadContracts(...args)
+}));
+
+// Mock web3 module
+vi.mock('$lib/web3', () => ({
+	wagmiConfig: {},
+	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
+		abi: [],
+		address: `0x${branchId}${contractName}` as `0x${string}`
+	})),
+	BRANCHES: [
+		{ id: 0, symbol: 'ETH', name: 'Wrapped ETH' },
+		{ id: 1, symbol: 'WSTETH', name: 'Wrapped stETH' },
+		{ id: 2, symbol: 'RETH', name: 'Rocket Pool ETH' }
+	]
+}));
+
+// Mock risk utilities
+vi.mock('$lib/utils/risk', () => ({
+	BRANCH_CCR: {
+		0: 1.5, // ETH: 150%
+		1: 1.6, // WSTETH: 160%
+		2: 1.6 // RETH: 160%
+	},
+	isRecoveryMode: (tcr: number, branchId: number) => {
+		const ccrs: Record<number, number> = { 0: 1.5, 1: 1.6, 2: 1.6 };
+		return tcr < (ccrs[branchId] ?? 1.5);
+	}
+}));
+
+// TCR values in 18-decimal format
+const TCR_HEALTHY_ETH = BigInt(2e18); // 200% - well above 150% CCR
+const TCR_HEALTHY_WSTETH = BigInt(1.8e18); // 180% - above 160% CCR
+const TCR_HEALTHY_RETH = BigInt(1.7e18); // 170% - above 160% CCR
+const TCR_BELOW_CCR_ETH = BigInt(1.4e18); // 140% - below 150% CCR (safety mode)
+const TCR_BELOW_CCR_WSTETH = BigInt(1.55e18); // 155% - below 160% CCR (safety mode)
+const TCR_AT_EDGE_RETH = BigInt(1.6e18); // 160% - exactly at CCR (not in safety mode)
+
+// Helper to create mock contract results
+function createMockTcrResults(
+	ethTcr: bigint,
+	wstethTcr: bigint,
+	rethTcr: bigint
+): { result: bigint; status: 'success' }[] {
+	return [
+		{ result: ethTcr, status: 'success' },
+		{ result: wstethTcr, status: 'success' },
+		{ result: rethTcr, status: 'success' }
+	];
+}
+
+describe('SafetyModeStore Integration', () => {
+	beforeEach(async () => {
+		vi.clearAllMocks();
+		vi.useFakeTimers();
+		vi.resetModules();
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	describe('initialization', () => {
+		it('starts with empty branch statuses', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			expect(safetyMode.branchStatuses).toEqual([]);
+		});
+
+		it('starts with correct loading/error state', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			expect(safetyMode.loading).toBe(false);
+			expect(safetyMode.error).toBe(null);
+			expect(safetyMode.lastUpdated).toBe(null);
+		});
+
+		it('has isAnySafetyMode as false initially', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			expect(safetyMode.isAnySafetyMode).toBe(false);
+		});
+
+		it('has empty branchesInSafetyMode initially', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			expect(safetyMode.branchesInSafetyMode).toEqual([]);
+		});
+
+		it('has empty branchNamesInSafetyMode initially', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			expect(safetyMode.branchNamesInSafetyMode).toBe('');
+		});
+	});
+
+	describe('fetchSafetyStatus', () => {
+		it('fetches TCR for all 3 branches', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
+			expect(safetyMode.branchStatuses).toHaveLength(3);
+		});
+
+		it('correctly parses TCR values from 18-decimal', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			const ethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'ETH');
+			expect(ethStatus?.tcr).toBeCloseTo(2.0, 2); // 200%
+
+			const wstethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'WSTETH');
+			expect(wstethStatus?.tcr).toBeCloseTo(1.8, 2); // 180%
+
+			const rethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'RETH');
+			expect(rethStatus?.tcr).toBeCloseTo(1.7, 2); // 170%
+		});
+
+		it('sets correct CCR for each branch', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			const ethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'ETH');
+			expect(ethStatus?.ccr).toBe(1.5); // ETH CCR = 150%
+
+			const wstethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'WSTETH');
+			expect(wstethStatus?.ccr).toBe(1.6); // WSTETH CCR = 160%
+
+			const rethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'RETH');
+			expect(rethStatus?.ccr).toBe(1.6); // RETH CCR = 160%
+		});
+
+		it('detects branch below CCR (safety mode)', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			// ETH below CCR (140% < 150%)
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			const ethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'ETH');
+			expect(ethStatus?.isBelowCcr).toBe(true);
+
+			const wstethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'WSTETH');
+			expect(wstethStatus?.isBelowCcr).toBe(false);
+		});
+
+		it('handles branch at exact CCR (not in safety mode)', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			// RETH exactly at 160% CCR
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_AT_EDGE_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			const rethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'RETH');
+			expect(rethStatus?.isBelowCcr).toBe(false); // At CCR, not below
+		});
+
+		it('sets loading state during fetch', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			let resolveRequest: (value: unknown) => void;
+			const promise = new Promise((resolve) => {
+				resolveRequest = resolve;
+			});
+			mockReadContracts.mockReturnValueOnce(promise);
+
+			const fetchPromise = safetyMode.fetchSafetyStatus();
+			expect(safetyMode.loading).toBe(true);
+
+			resolveRequest!(createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH));
+			await fetchPromise;
+
+			expect(safetyMode.loading).toBe(false);
+		});
+
+		it('sets lastUpdated after successful fetch', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			const testDate = new Date('2026-01-03T12:00:00Z');
+			vi.setSystemTime(testDate);
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.lastUpdated).toEqual(testDate);
+		});
+
+		it('handles errors gracefully', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockRejectedValueOnce(new Error('RPC error'));
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.error).toBeInstanceOf(Error);
+			expect(safetyMode.error?.message).toBe('RPC error');
+			expect(safetyMode.loading).toBe(false);
+		});
+
+		it('wraps non-Error exceptions', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockRejectedValueOnce('string error');
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.error).toBeInstanceOf(Error);
+			expect(safetyMode.error?.message).toBe('Failed to fetch safety status');
+		});
+
+		it('clears error on successful fetch', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			// First fetch fails
+			mockReadContracts.mockRejectedValueOnce(new Error('Failed'));
+			await safetyMode.fetchSafetyStatus();
+			expect(safetyMode.error).not.toBe(null);
+
+			// Second fetch succeeds
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.error).toBe(null);
+		});
+
+		it('handles partial contract failures', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			// First branch succeeds, others fail
+			mockReadContracts.mockResolvedValueOnce([
+				{ result: TCR_HEALTHY_ETH, status: 'success' },
+				{ result: undefined, status: 'failure', error: new Error('Failed') },
+				{ result: undefined, status: 'failure', error: new Error('Failed') }
+			]);
+
+			await safetyMode.fetchSafetyStatus();
+
+			// Should only have the successful branch
+			expect(safetyMode.branchStatuses).toHaveLength(1);
+			expect(safetyMode.branchStatuses[0].symbol).toBe('ETH');
+		});
+
+		it('calls correct TroveManager contract function', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			const callArgs = mockReadContracts.mock.calls[0][1];
+			expect(callArgs.contracts).toHaveLength(3);
+			expect(callArgs.contracts[0].functionName).toBe('getTCR');
+			expect(callArgs.allowFailure).toBe(true);
+		});
+	});
+
+	describe('derived: isAnySafetyMode', () => {
+		it('returns false when no branches are in safety mode', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.isAnySafetyMode).toBe(false);
+		});
+
+		it('returns true when one branch is in safety mode', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.isAnySafetyMode).toBe(true);
+		});
+
+		it('returns true when multiple branches are in safety mode', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_BELOW_CCR_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.isAnySafetyMode).toBe(true);
+		});
+	});
+
+	describe('derived: branchesInSafetyMode', () => {
+		it('returns empty array when no branches in safety mode', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.branchesInSafetyMode).toEqual([]);
+		});
+
+		it('returns only branches in safety mode', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			// ETH and WSTETH below CCR, RETH healthy
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_BELOW_CCR_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.branchesInSafetyMode).toHaveLength(2);
+			expect(safetyMode.branchesInSafetyMode.map((b) => b.symbol)).toContain('ETH');
+			expect(safetyMode.branchesInSafetyMode.map((b) => b.symbol)).toContain('WSTETH');
+		});
+
+		it('includes full status data for branches in safety mode', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			const ethInSafety = safetyMode.branchesInSafetyMode[0];
+			expect(ethInSafety.branchId).toBe(0);
+			expect(ethInSafety.symbol).toBe('ETH');
+			expect(ethInSafety.tcr).toBeCloseTo(1.4, 2);
+			expect(ethInSafety.ccr).toBe(1.5);
+			expect(ethInSafety.isBelowCcr).toBe(true);
+		});
+	});
+
+	describe('derived: branchNamesInSafetyMode', () => {
+		it('returns empty string when no branches in safety mode', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.branchNamesInSafetyMode).toBe('');
+		});
+
+		it('returns single branch name', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.branchNamesInSafetyMode).toBe('ETH');
+		});
+
+		it('returns comma-separated branch names', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_BELOW_CCR_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.branchNamesInSafetyMode).toBe('ETH, WSTETH');
+		});
+
+		it('returns all three branch names when all in safety mode', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			// All branches below CCR
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_BELOW_CCR_WSTETH, TCR_BELOW_CCR_WSTETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.branchNamesInSafetyMode).toBe('ETH, WSTETH, RETH');
+		});
+	});
+
+	describe('getBranchStatus', () => {
+		it('returns status for existing branch', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			const ethStatus = safetyMode.getBranchStatus(0);
+			expect(ethStatus).toBeDefined();
+			expect(ethStatus?.symbol).toBe('ETH');
+			expect(ethStatus?.branchId).toBe(0);
+		});
+
+		it('returns undefined before fetch', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			const status = safetyMode.getBranchStatus(0);
+			expect(status).toBeUndefined();
+		});
+
+		it('returns undefined for non-existent branch', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			const status = safetyMode.getBranchStatus(99 as 0);
+			expect(status).toBeUndefined();
+		});
+	});
+
+	describe('isBranchInSafetyMode', () => {
+		it('returns true for branch in safety mode', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.isBranchInSafetyMode(0)).toBe(true);
+		});
+
+		it('returns false for healthy branch', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.isBranchInSafetyMode(0)).toBe(false);
+			expect(safetyMode.isBranchInSafetyMode(1)).toBe(false);
+			expect(safetyMode.isBranchInSafetyMode(2)).toBe(false);
+		});
+
+		it('returns false before fetch', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			expect(safetyMode.isBranchInSafetyMode(0)).toBe(false);
+		});
+
+		it('returns false for unknown branch', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.isBranchInSafetyMode(99 as 0)).toBe(false);
+		});
+	});
+
+	describe('startAutoRefresh', () => {
+		it('fetches safety status immediately on start', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValue(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			safetyMode.startAutoRefresh(30000);
+
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
+		});
+
+		it('fetches at specified interval', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValue(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			safetyMode.startAutoRefresh(30000);
+
+			// Initial fetch
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
+
+			// Advance by 30 seconds
+			await vi.advanceTimersByTimeAsync(30000);
+
+			expect(mockReadContracts).toHaveBeenCalledTimes(2);
+
+			// Advance another 30 seconds
+			await vi.advanceTimersByTimeAsync(30000);
+
+			expect(mockReadContracts).toHaveBeenCalledTimes(3);
+		});
+
+		it('returns cleanup function that stops auto-refresh', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValue(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			const cleanup = safetyMode.startAutoRefresh(30000);
+
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
+
+			cleanup();
+
+			// Advance time
+			await vi.advanceTimersByTimeAsync(30000);
+
+			// Should NOT have fetched again
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
+		});
+
+		it('uses default interval when not specified', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValue(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			safetyMode.startAutoRefresh(); // Default 30000ms
+
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
+
+			// Advance by 29 seconds - should not trigger
+			await vi.advanceTimersByTimeAsync(29000);
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
+
+			// Advance 1 more second - should trigger
+			await vi.advanceTimersByTimeAsync(1000);
+			expect(mockReadContracts).toHaveBeenCalledTimes(2);
+		});
+
+		it('supports custom interval', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValue(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			safetyMode.startAutoRefresh(10000); // 10 seconds
+
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
+
+			await vi.advanceTimersByTimeAsync(10000);
+			expect(mockReadContracts).toHaveBeenCalledTimes(2);
+		});
+	});
+
+	describe('edge cases', () => {
+		it('handles TCR of exactly 0', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(createMockTcrResults(0n, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH));
+
+			await safetyMode.fetchSafetyStatus();
+
+			const ethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'ETH');
+			expect(ethStatus?.tcr).toBe(0);
+			expect(ethStatus?.isBelowCcr).toBe(true);
+		});
+
+		it('handles very high TCR values', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			const highTcr = BigInt(100e18); // 10000%
+			mockReadContracts.mockResolvedValueOnce(createMockTcrResults(highTcr, highTcr, highTcr));
+
+			await safetyMode.fetchSafetyStatus();
+
+			const ethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'ETH');
+			expect(ethStatus?.tcr).toBe(100);
+			expect(ethStatus?.isBelowCcr).toBe(false);
+		});
+
+		it('handles rapid successive fetches', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValue(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			const promises = [
+				safetyMode.fetchSafetyStatus(),
+				safetyMode.fetchSafetyStatus(),
+				safetyMode.fetchSafetyStatus()
+			];
+
+			await Promise.all(promises);
+
+			expect(safetyMode.loading).toBe(false);
+			expect(safetyMode.error).toBe(null);
+		});
+
+		it('updates statuses correctly on subsequent fetches', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			// First fetch - all healthy
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+			await safetyMode.fetchSafetyStatus();
+			expect(safetyMode.isAnySafetyMode).toBe(false);
+
+			// Second fetch - ETH enters safety mode
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.isAnySafetyMode).toBe(true);
+			expect(safetyMode.branchNamesInSafetyMode).toBe('ETH');
+		});
+
+		it('handles transition from safety mode to healthy', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			// First fetch - ETH in safety mode
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+			await safetyMode.fetchSafetyStatus();
+			expect(safetyMode.isAnySafetyMode).toBe(true);
+
+			// Second fetch - all healthy again
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.isAnySafetyMode).toBe(false);
+			expect(safetyMode.branchesInSafetyMode).toEqual([]);
+		});
+
+		it('maintains correct branch order', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.branchStatuses[0].symbol).toBe('ETH');
+			expect(safetyMode.branchStatuses[0].branchId).toBe(0);
+			expect(safetyMode.branchStatuses[1].symbol).toBe('WSTETH');
+			expect(safetyMode.branchStatuses[1].branchId).toBe(1);
+			expect(safetyMode.branchStatuses[2].symbol).toBe('RETH');
+			expect(safetyMode.branchStatuses[2].branchId).toBe(2);
+		});
+	});
+});
