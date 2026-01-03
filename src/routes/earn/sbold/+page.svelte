@@ -1,0 +1,415 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { Screen } from '$lib/components/layout';
+	import { AmountInput } from '$lib/components/forms';
+	import { Amount, TokenAmount } from '$lib/components/display';
+	import { Button, Tabs, TokenIcon, Alert } from '$lib/components/ui';
+	import { TxModal } from '$lib/components/transactions';
+	import { wallet, sbold } from '$lib/stores';
+	import { isSboldEnabled, previewSboldDeposit, previewSboldRedeem } from '$lib/sbold';
+	import {
+		txContext,
+		getSboldDepositFlowDefinition,
+		getSboldRedeemFlowDefinition,
+		type SboldDepositRequest,
+		type SboldRedeemRequest
+	} from '$lib/transactions';
+	import { parseEther } from 'viem';
+
+	// Redirect if SBOLD is not enabled
+	onMount(() => {
+		if (!isSboldEnabled()) {
+			goto('/earn');
+			return;
+		}
+		sbold.fetchAll();
+	});
+
+	let activeTab = $state('deposit');
+	let depositAmount = $state('');
+	let redeemAmount = $state('');
+	let isSubmitting = $state(false);
+
+	// Preview states
+	let depositPreview = $state<{
+		sboldAmount: bigint;
+		feeAmount: bigint;
+		isFeeNegligible: boolean;
+	} | null>(null);
+	let redeemPreview = $state<{ boldAmount: bigint } | null>(null);
+
+	const tabs = [
+		{ id: 'deposit', label: 'Deposit' },
+		{ id: 'redeem', label: 'Redeem' }
+	];
+
+	// Parsed amounts
+	const depositValue = $derived(parseFloat(depositAmount) || 0);
+	const redeemValue = $derived(parseFloat(redeemAmount) || 0);
+
+	// Validation
+	const isValidDeposit = $derived(wallet.isConnected && depositValue > 0);
+	const isValidRedeem = $derived(
+		wallet.isConnected &&
+		redeemValue > 0 &&
+		parseEther(redeemAmount || '0') <= sbold.sboldBalance
+	);
+
+	// Preview deposit when amount changes
+	$effect(() => {
+		if (depositValue > 0) {
+			previewSboldDeposit(parseEther(depositAmount)).then((preview) => {
+				if (preview) {
+					depositPreview = {
+						sboldAmount: preview.sboldAmount,
+						feeAmount: preview.feeAmount,
+						isFeeNegligible: preview.isFeeNegligible
+					};
+				}
+			});
+		} else {
+			depositPreview = null;
+		}
+	});
+
+	// Preview redeem when amount changes
+	$effect(() => {
+		if (redeemValue > 0) {
+			previewSboldRedeem(parseEther(redeemAmount)).then((preview) => {
+				if (preview) {
+					redeemPreview = { boldAmount: preview.boldAmount };
+				}
+			});
+		} else {
+			redeemPreview = null;
+		}
+	});
+
+	async function handleDeposit() {
+		if (!wallet.address || !isValidDeposit) return;
+
+		isSubmitting = true;
+		try {
+			const request: SboldDepositRequest = {
+				flowId: 'sboldDeposit',
+				account: wallet.address,
+				boldAmount: parseEther(depositAmount)
+			};
+			const flowDef = getSboldDepositFlowDefinition(request);
+			await txContext.startFlow(request, flowDef);
+			depositAmount = '';
+			depositPreview = null;
+		} catch (error) {
+			console.error('Failed to start deposit flow:', error);
+		} finally {
+			isSubmitting = false;
+		}
+	}
+
+	async function handleRedeem() {
+		if (!wallet.address || !isValidRedeem) return;
+
+		isSubmitting = true;
+		try {
+			const request: SboldRedeemRequest = {
+				flowId: 'sboldRedeem',
+				account: wallet.address,
+				sboldAmount: parseEther(redeemAmount)
+			};
+			const flowDef = getSboldRedeemFlowDefinition(request);
+			await txContext.startFlow(request, flowDef);
+			redeemAmount = '';
+			redeemPreview = null;
+		} catch (error) {
+			console.error('Failed to start redeem flow:', error);
+		} finally {
+			isSubmitting = false;
+		}
+	}
+
+	function handleMaxDeposit() {
+		// TODO: Get actual BOLD balance
+		depositAmount = '10000';
+	}
+
+	function handleMaxRedeem() {
+		if (sbold.sboldBalance > 0n) {
+			redeemAmount = (Number(sbold.sboldBalance) / 1e18).toString();
+		}
+	}
+</script>
+
+<Screen title="sBOLD Vault" subtitle="Auto-compounding yield across all stability pools">
+	<div class="sbold-container">
+		<!-- Position Overview -->
+		<div class="position-card">
+			<div class="position-header">
+				<TokenIcon symbol="BOLD" size="lg" />
+				<div class="position-info">
+					<span class="position-title">Your sBOLD Position</span>
+					<span class="position-subtitle">Managed by K3 Capital</span>
+				</div>
+			</div>
+
+			<div class="position-stats">
+				<div class="stat">
+					<span class="stat-label">sBOLD Balance</span>
+					<span class="stat-value">
+						{#if sbold.positionLoading}
+							<span class="loading">...</span>
+						{:else if sbold.hasPosition}
+							<Amount value={Number(sbold.sboldBalance) / 1e18} decimals={4} /> sBOLD
+						{:else}
+							—
+						{/if}
+					</span>
+				</div>
+				<div class="stat">
+					<span class="stat-label">BOLD Value</span>
+					<span class="stat-value">
+						{#if sbold.positionLoading}
+							<span class="loading">...</span>
+						{:else if sbold.hasPosition}
+							<Amount value={Number(sbold.boldValue) / 1e18} decimals={2} /> BOLD
+						{:else}
+							—
+						{/if}
+					</span>
+				</div>
+				<div class="stat">
+					<span class="stat-label">Exchange Rate</span>
+					<span class="stat-value">
+						{#if sbold.statsLoading}
+							<span class="loading">...</span>
+						{:else}
+							1 sBOLD = <Amount value={sbold.sboldRate} decimals={4} /> BOLD
+						{/if}
+					</span>
+				</div>
+				<div class="stat">
+					<span class="stat-label">Current APR</span>
+					<span class="stat-value apr">
+						{#if sbold.statsLoading}
+							<span class="loading">...</span>
+						{:else if sbold.apr > 0}
+							<Amount value={sbold.apr} decimals={1} suffix="%" />
+						{:else}
+							—
+						{/if}
+					</span>
+				</div>
+			</div>
+		</div>
+
+		<!-- Info Alert -->
+		<Alert variant="info" title="Auto-compounding Vault">
+			sBOLD automatically compounds yield from all stability pools. Deposit BOLD to receive
+			sBOLD shares that appreciate in value over time. No manual compounding required.
+		</Alert>
+
+		<!-- Action Panel -->
+		<div class="action-panel">
+			<Tabs {tabs} bind:active={activeTab} />
+
+			{#if activeTab === 'deposit'}
+				<div class="action-content">
+					<AmountInput
+						bind:value={depositAmount}
+						symbol="BOLD"
+						label="Deposit Amount"
+						maxValue="1000000"
+						onMax={handleMaxDeposit}
+					/>
+
+					{#if depositPreview && depositValue > 0}
+						<div class="preview">
+							<div class="preview-row">
+								<span class="preview-label">You will receive</span>
+								<span class="preview-value">
+									~<Amount value={Number(depositPreview.sboldAmount) / 1e18} decimals={4} /> sBOLD
+								</span>
+							</div>
+							{#if !depositPreview.isFeeNegligible && depositPreview.feeAmount > 0n}
+								<div class="preview-row fee">
+									<span class="preview-label">Entry Fee</span>
+									<span class="preview-value">
+										<Amount value={Number(depositPreview.feeAmount) / 1e18} decimals={4} /> BOLD
+									</span>
+								</div>
+							{/if}
+						</div>
+					{/if}
+
+					{#if !wallet.isConnected}
+						<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
+							Connect Wallet
+						</Button>
+					{:else}
+						<Button
+							variant="primary"
+							size="lg"
+							onclick={handleDeposit}
+							disabled={!isValidDeposit || isSubmitting}
+						>
+							{isSubmitting ? 'Processing...' : 'Deposit BOLD'}
+						</Button>
+					{/if}
+				</div>
+			{:else if activeTab === 'redeem'}
+				<div class="action-content">
+					<AmountInput
+						bind:value={redeemAmount}
+						symbol="sBOLD"
+						label="Redeem Amount"
+						maxValue={(Number(sbold.sboldBalance) / 1e18).toString()}
+						onMax={handleMaxRedeem}
+					/>
+
+					{#if redeemPreview && redeemValue > 0}
+						<div class="preview">
+							<div class="preview-row">
+								<span class="preview-label">You will receive</span>
+								<span class="preview-value">
+									<Amount value={Number(redeemPreview.boldAmount) / 1e18} decimals={2} /> BOLD
+								</span>
+							</div>
+						</div>
+					{/if}
+
+					{#if !wallet.isConnected}
+						<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
+							Connect Wallet
+						</Button>
+					{:else}
+						<Button
+							variant="primary"
+							size="lg"
+							onclick={handleRedeem}
+							disabled={!isValidRedeem || isSubmitting}
+						>
+							{isSubmitting ? 'Processing...' : 'Redeem sBOLD'}
+						</Button>
+					{/if}
+				</div>
+			{/if}
+		</div>
+	</div>
+
+	<!-- Transaction Modal -->
+	<TxModal />
+</Screen>
+
+<style>
+	.sbold-container {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-24);
+		max-width: 480px;
+	}
+
+	.position-card {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-20);
+		padding: var(--space-24);
+		background-color: var(--color-surface);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+	}
+
+	.position-header {
+		display: flex;
+		align-items: center;
+		gap: var(--space-16);
+	}
+
+	.position-info {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.position-title {
+		font-size: var(--text-lg);
+		font-weight: var(--weight-semibold);
+	}
+
+	.position-subtitle {
+		font-size: var(--text-sm);
+		color: var(--color-content-alt);
+	}
+
+	.position-stats {
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+		gap: var(--space-16);
+	}
+
+	.stat {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+	}
+
+	.stat-label {
+		font-size: var(--text-sm);
+		color: var(--color-content-alt);
+	}
+
+	.stat-value {
+		font-weight: var(--weight-medium);
+	}
+
+	.stat-value.apr {
+		color: var(--color-positive);
+		font-weight: var(--weight-semibold);
+	}
+
+	.loading {
+		color: var(--color-content-alt);
+	}
+
+	.action-panel {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-20);
+		padding: var(--space-24);
+		background-color: var(--color-surface);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+	}
+
+	.action-content {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-20);
+	}
+
+	.preview {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-8);
+		padding: var(--space-16);
+		background-color: var(--color-surface-secondary);
+		border-radius: var(--radius-md);
+	}
+
+	.preview-row {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+	}
+
+	.preview-row.fee {
+		color: var(--color-content-alt);
+		font-size: var(--text-sm);
+	}
+
+	.preview-label {
+		color: var(--color-content-alt);
+	}
+
+	.preview-value {
+		font-weight: var(--weight-medium);
+	}
+</style>

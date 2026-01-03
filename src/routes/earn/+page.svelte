@@ -2,8 +2,9 @@
 	import { onMount } from 'svelte';
 	import { Screen } from '$lib/components/layout';
 	import { Amount } from '$lib/components/display';
-	import { Button, TokenIcon } from '$lib/components/ui';
-	import { liquityStats, pools as poolsStore, positions } from '$lib/stores';
+	import { Button, TokenIcon, Alert } from '$lib/components/ui';
+	import { liquityStats, pools as poolsStore, positions, sbold } from '$lib/stores';
+	import { isSboldEnabled, isYboldEnabled, YBOLD_URL } from '$lib/sbold';
 	import type { CollateralSymbol } from '$lib/types';
 
 	// Pool configuration
@@ -12,6 +13,10 @@
 		{ symbol: 'RETH' as CollateralSymbol, name: 'rETH Stability Pool' },
 		{ symbol: 'WSTETH' as CollateralSymbol, name: 'wstETH Stability Pool' }
 	];
+
+	// Feature flags
+	const showSbold = isSboldEnabled();
+	const showYbold = isYboldEnabled();
 
 	// Format TVL as human-readable string
 	function formatTvl(value: bigint | null | undefined): string {
@@ -59,6 +64,10 @@
 		liquityStats.fetchStats();
 		poolsStore.fetchPoolStats();
 		positions.fetchEarnPositions();
+		// Fetch SBOLD data if enabled
+		if (showSbold) {
+			sbold.fetchAll();
+		}
 	});
 </script>
 
@@ -112,6 +121,77 @@
 				</Button>
 			</a>
 		{/each}
+
+		<!-- SBOLD Vault (if enabled) -->
+		{#if showSbold}
+			<a href="/earn/sbold" class="pool-card sbold">
+				<div class="pool-header">
+					<TokenIcon symbol="BOLD" size="lg" />
+					<div class="pool-info">
+						<span class="pool-name">sBOLD Vault</span>
+						<span class="pool-symbol">Auto-compounding</span>
+					</div>
+					<span class="badge">K3 Capital</span>
+				</div>
+				<div class="pool-stats">
+					<div class="stat">
+						<span class="stat-label">APR (weighted avg)</span>
+						<span class="stat-value apr">
+							{#if sbold.statsLoading}
+								<span class="loading">...</span>
+							{:else if sbold.apr > 0}
+								<Amount value={sbold.apr} decimals={1} suffix="%" />
+							{:else}
+								—
+							{/if}
+						</span>
+					</div>
+					<div class="stat">
+						<span class="stat-label">TVL</span>
+						<span class="stat-value">
+							{#if sbold.statsLoading}
+								<span class="loading">...</span>
+							{:else}
+								{formatTvl(sbold.totalBold)}
+							{/if}
+						</span>
+					</div>
+					<div class="stat">
+						<span class="stat-label">Your Deposit</span>
+						<span class="stat-value">
+							{#if sbold.hasPosition}
+								<Amount value={Number(sbold.boldValue) / 1e18} decimals={2} /> BOLD
+							{:else}
+								—
+							{/if}
+						</span>
+					</div>
+				</div>
+				<Button variant="secondary" size="sm">
+					{sbold.hasPosition ? 'Manage' : 'Deposit'}
+				</Button>
+			</a>
+		{/if}
+
+		<!-- YBOLD Info (if enabled) -->
+		{#if showYbold}
+			<a href={YBOLD_URL} target="_blank" rel="noopener noreferrer" class="pool-card ybold">
+				<div class="pool-header">
+					<TokenIcon symbol="BOLD" size="lg" />
+					<div class="pool-info">
+						<span class="pool-name">yBOLD Vault</span>
+						<span class="pool-symbol">Yearn Finance</span>
+					</div>
+					<span class="badge external">External ↗</span>
+				</div>
+				<div class="pool-description">
+					Earn yield on BOLD through Yearn's optimized vault strategies.
+				</div>
+				<Button variant="tertiary" size="sm">
+					View on Yearn ↗
+				</Button>
+			</a>
+		{/if}
 	</div>
 </Screen>
 
@@ -195,5 +275,37 @@
 	@keyframes pulse {
 		0%, 100% { opacity: 0.5; }
 		50% { opacity: 1; }
+	}
+
+	/* SBOLD/YBOLD badges */
+	.badge {
+		padding: var(--space-4) var(--space-8);
+		background-color: var(--color-surface-secondary);
+		border-radius: var(--radius-md);
+		font-size: var(--text-xs);
+		font-weight: var(--weight-medium);
+		color: var(--color-content-alt);
+	}
+
+	.badge.external {
+		background-color: var(--color-info-bg);
+		color: var(--color-info);
+	}
+
+	/* YBOLD description */
+	.pool-description {
+		font-size: var(--text-sm);
+		color: var(--color-content-alt);
+		line-height: 1.5;
+	}
+
+	/* Special card styling */
+	.pool-card.sbold {
+		border-color: var(--color-primary-light);
+	}
+
+	.pool-card.ybold {
+		border-color: var(--color-info);
+		background-color: var(--color-surface-secondary);
 	}
 </style>

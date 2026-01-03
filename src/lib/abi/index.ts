@@ -20,6 +20,7 @@ export { LqtyToken } from './LqtyToken';
 export { MultiTroveGetter } from './MultiTroveGetter';
 export { PriceFeed } from './PriceFeed';
 export { RedemptionHelper } from './RedemptionHelper';
+export { SBoldAbi } from './SBold';
 export { SortedTroves } from './SortedTroves';
 export { StabilityPool } from './StabilityPool';
 export { TroveManager } from './TroveManager';

@@ -46,3 +46,11 @@ export {
 	getClaimCollateralSurplusFlowDefinition,
 	getCollateralSurplus
 } from './claimCollateralSurplus';
+export {
+	getSboldDepositSteps,
+	getSboldDepositFlowDefinition,
+	getSboldRedeemSteps,
+	getSboldRedeemFlowDefinition,
+	needsBoldApprovalForSbold,
+	approveBoldForSbold
+} from './sbold';

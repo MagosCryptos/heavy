@@ -211,6 +211,18 @@ export interface ClaimCollateralSurplusRequest extends BaseTxRequest {
 	branchId: BranchId;
 }
 
+// Deposit BOLD to sBOLD vault
+export interface SboldDepositRequest extends BaseTxRequest {
+	flowId: 'sboldDeposit';
+	boldAmount: bigint; // BOLD to deposit
+}
+
+// Redeem sBOLD for BOLD
+export interface SboldRedeemRequest extends BaseTxRequest {
+	flowId: 'sboldRedeem';
+	sboldAmount: bigint; // sBOLD shares to redeem
+}
+
 // Union of all request types
 export type TxRequest =
 	| OpenBorrowRequest
@@ -232,7 +244,9 @@ export type TxRequest =
 	| RemoveFromBatchRequest
 	| AllocateVotingPowerRequest
 	| ClaimBribesRequest
-	| ClaimCollateralSurplusRequest;
+	| ClaimCollateralSurplusRequest
+	| SboldDepositRequest
+	| SboldRedeemRequest;
 
 // Step definition for building flows
 export interface TxStepDefinition {

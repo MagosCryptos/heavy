@@ -74,6 +74,21 @@ export const LIQUITY_GOVERNANCE_URL = PUBLIC_LIQUITY_GOVERNANCE_URL || '';
 // Use dynamic env for stats URL since it's optional and may not be in all deployments
 export const LIQUITY_STATS_URL = dynamicEnv.PUBLIC_LIQUITY_STATS_URL || '';
 
+// SBOLD/YBOLD external vault configuration (optional)
+export const SBOLD_ADDRESS = (dynamicEnv.PUBLIC_CONTRACT_SBOLD || null) as Address | null;
+export const YBOLD_ENABLED = dynamicEnv.PUBLIC_YBOLD_ENABLED === 'true';
+export const YBOLD_URL = dynamicEnv.PUBLIC_YBOLD_URL || 'https://yearn.fi/v3/1/0x9F4330700a36B29952869fac9b33f45EEdd8A3d8';
+
+// Check if SBOLD is enabled (address is configured)
+export function isSboldEnabled(): boolean {
+	return SBOLD_ADDRESS !== null;
+}
+
+// Check if YBOLD is enabled
+export function isYboldEnabled(): boolean {
+	return YBOLD_ENABLED;
+}
+
 // Protocol-level contracts
 export const PROTOCOL_CONTRACTS: ProtocolContracts = {
 	BOLD_TOKEN: PUBLIC_CONTRACT_BOLD_TOKEN as Address,
