@@ -1,15 +1,26 @@
 // Stake LQTY flow - deposit/withdraw LQTY to Governance
 
 import { writeContract, readContract } from '@wagmi/core';
+import { encodeFunctionData } from 'viem';
 import { wagmiConfig, getProtocolContract } from '$lib/web3';
+import { Governance as GovernanceAbi } from '$lib/abi';
 import { needsApproval, approveToken } from '../approvals';
+import {
+	getUserStates,
+	getUserAllocations,
+	getInitiativeCandidates,
+	getInitiativeStatuses,
+	isInitiativeStatusActive,
+	type GovernanceUserStates,
+	type OnchainUserAllocation
+} from '../governanceData';
 import type {
 	StakeLqtyRequest,
 	UnstakeLqtyRequest,
 	ClaimStakingRewardsRequest,
 	TxStepDefinition
 } from '../types';
-import type { Address } from '$lib/types';
+import type { Address, InitiativeStatus } from '$lib/types';
 
 /**
  * Check if user has deployed a proxy for staking
@@ -111,6 +122,123 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxSt
 	return steps;
 }
 
+export interface UnstakingStrategy {
+	needsReallocation: boolean;
+	needsResetOnly: boolean;
+	newAllocations?: Record<Address, { amount: bigint; vote: 'for' | 'against' }>;
+}
+
+/**
+ * Decide how a partial unstake must handle existing vote allocations.
+ * Withdrawing only draws from unallocated LQTY, so when it doesn't cover the
+ * amount, allocations must be reset — and re-allocations may only target
+ * initiatives still in an active state, scaled down to the remaining stake.
+ */
+export function calculateUnstakingStrategy(
+	userStates: GovernanceUserStates,
+	nonZeroAllocations: OnchainUserAllocation[],
+	unstakeAmount: bigint,
+	initiativeStatuses: Record<Address, InitiativeStatus>
+): UnstakingStrategy {
+	const { unallocatedLQTY, stakedLQTY } = userStates;
+	const remainingStakedLQTY = stakedLQTY - unstakeAmount;
+
+	if (nonZeroAllocations.length === 0 || unallocatedLQTY >= unstakeAmount) {
+		return { needsReallocation: false, needsResetOnly: false };
+	}
+
+	const activeAllocations = nonZeroAllocations.filter((allocation) => {
+		const status = initiativeStatuses[allocation.initiative];
+		return status !== undefined && isInitiativeStatusActive(status);
+	});
+
+	if (activeAllocations.length === 0) {
+		return { needsReallocation: false, needsResetOnly: true };
+	}
+
+	const activeAllocatedTotal = activeAllocations.reduce(
+		(sum, allocation) => sum + allocation.voteLQTY + allocation.vetoLQTY,
+		0n
+	);
+
+	const needsScaling = remainingStakedLQTY < activeAllocatedTotal;
+	const newAllocations: Record<Address, { amount: bigint; vote: 'for' | 'against' }> = {};
+
+	for (const allocation of activeAllocations) {
+		const previousLQTY = allocation.voteLQTY + allocation.vetoLQTY;
+		const amount = needsScaling
+			? (previousLQTY * remainingStakedLQTY) / activeAllocatedTotal
+			: previousLQTY;
+		// Scaled-to-zero entries would revert allocateLQTY ("Governance:
+		// voting nothing") and take the whole multiDelegateCall down with them
+		if (amount === 0n) continue;
+		newAllocations[allocation.initiative] = {
+			amount,
+			vote: allocation.voteLQTY > allocation.vetoLQTY ? 'for' : 'against'
+		};
+	}
+
+	if (Object.keys(newAllocations).length === 0) {
+		return { needsReallocation: false, needsResetOnly: true };
+	}
+
+	return { needsReallocation: true, needsResetOnly: false, newAllocations };
+}
+
+/**
+ * Build the calldata sequence for a multiDelegateCall that resets or
+ * re-allocates votes as needed, then withdraws.
+ */
+function buildUnstakeInputs(
+	strategy: UnstakingStrategy | null,
+	allocatedInitiatives: Address[],
+	unstakeAmount: bigint
+): `0x${string}`[] {
+	const inputs: `0x${string}`[] = [];
+
+	if (strategy === null || strategy.needsResetOnly) {
+		// Full unstake, or partial where no allocation may be kept
+		inputs.push(
+			encodeFunctionData({
+				abi: GovernanceAbi,
+				functionName: 'resetAllocations',
+				args: [allocatedInitiatives, true]
+			})
+		);
+	} else if (strategy.needsReallocation && strategy.newAllocations) {
+		const initiativeAddresses = Object.keys(strategy.newAllocations) as Address[];
+		const votes = initiativeAddresses.map(() => 0n);
+		const vetoes = initiativeAddresses.map(() => 0n);
+
+		for (const [index, address] of initiativeAddresses.entries()) {
+			const allocation = strategy.newAllocations[address]!;
+			if (allocation.vote === 'for') {
+				votes[index] = allocation.amount;
+			} else {
+				vetoes[index] = allocation.amount;
+			}
+		}
+
+		inputs.push(
+			encodeFunctionData({
+				abi: GovernanceAbi,
+				functionName: 'allocateLQTY',
+				args: [allocatedInitiatives, initiativeAddresses, votes, vetoes]
+			})
+		);
+	}
+
+	inputs.push(
+		encodeFunctionData({
+			abi: GovernanceAbi,
+			functionName: 'withdrawLQTY',
+			args: [unstakeAmount]
+		})
+	);
+
+	return inputs;
+}
+
 /**
  * Build steps for unstaking LQTY
  */
@@ -122,10 +250,80 @@ export async function getUnstakeLqtySteps(request: UnstakeLqtyRequest): Promise<
 			id: 'unstake',
 			label: 'Unstake LQTY',
 			execute: async () => {
+				const userStates = await getUserStates(request.account);
+
+				// A stale UI amount would otherwise flow into negative int256
+				// vote allocations and an opaque wallet error
+				if (request.amount > userStates.stakedLQTY) {
+					throw new Error('Unstake amount exceeds your staked LQTY balance.');
+				}
+
+				const candidates = await getInitiativeCandidates(request.account);
+				let nonZeroAllocations: OnchainUserAllocation[] = [];
+				let allocationsUnknown = !candidates.fromRemote;
+				if (!allocationsUnknown) {
+					try {
+						const allocations = await getUserAllocations(request.account, candidates.addresses);
+						nonZeroAllocations = allocations.filter(
+							({ voteLQTY, vetoLQTY }) => voteLQTY + vetoLQTY > 0n
+						);
+					} catch {
+						allocationsUnknown = true;
+					}
+				}
+
+				// The user has allocated LQTY but we couldn't determine (or
+				// couldn't find) where it is allocated. Withdrawing is then only
+				// possible from the unallocated portion.
+				if (
+					userStates.allocatedLQTY > 0n &&
+					(allocationsUnknown || nonZeroAllocations.length === 0)
+				) {
+					if (userStates.unallocatedLQTY < request.amount) {
+						throw new Error(
+							'Your voting allocations could not be fetched. ' +
+								'Please try again later or manually reset your voting allocations first.'
+						);
+					}
+					nonZeroAllocations = [];
+				}
+
+				// Withdrawing draws from unallocated LQTY only, so no allocation
+				// handling is needed when it covers the amount
+				if (nonZeroAllocations.length === 0 || userStates.unallocatedLQTY >= request.amount) {
+					return writeContract(wagmiConfig, {
+						...governance,
+						functionName: 'withdrawLQTY',
+						args: [request.amount]
+					});
+				}
+
+				const allocatedInitiatives = nonZeroAllocations.map(({ initiative }) => initiative);
+				const isFullUnstake = request.amount === userStates.stakedLQTY;
+
+				let strategy: UnstakingStrategy | null = null;
+				if (!isFullUnstake) {
+					const statuses = await getInitiativeStatuses(allocatedInitiatives);
+					if (allocatedInitiatives.some((address) => !(address in statuses))) {
+						throw new Error(
+							'Initiative states could not be fetched. ' +
+								'Please try again later or manually reset your voting allocations first.'
+						);
+					}
+					strategy = calculateUnstakingStrategy(
+						userStates,
+						nonZeroAllocations,
+						request.amount,
+						statuses
+					);
+				}
+
+				const inputs = buildUnstakeInputs(strategy, allocatedInitiatives, request.amount);
+
 				return writeContract(wagmiConfig, {
 					...governance,
-					functionName: 'withdrawLQTY',
-					args: [request.amount]
+					functionName: 'multiDelegateCall',
+					args: [inputs]
 				});
 			}
 		}

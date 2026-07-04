@@ -6,67 +6,21 @@ import type {
 	TxFlowDefinition
 } from '../types';
 import { wagmiConfig, getProtocolContract } from '$lib/web3';
-import { writeContract, readContract, readContracts } from '@wagmi/core';
-import { BribeInitiative } from '$lib/abi';
+import { writeContract, estimateGas } from '@wagmi/core';
+import { encodeFunctionData } from 'viem';
+import { BribeInitiative, Governance as GovernanceAbi } from '$lib/abi';
+import {
+	getUserStates,
+	getUserAllocatedInitiatives,
+	getInitiativeCandidates
+} from '../governanceData';
 
-// Gas headroom for allocateLQTY
+// Minimum gas headroom added on top of the estimate for allocateLQTY:
+// initiative onAfterAllocateLQTY hooks and epoch-boundary snapshot
+// recomputation can consume substantially more than estimated.
 const GAS_ALLOCATE_LQTY_MIN_HEADROOM = 500000n;
-
-/**
- * Get the initiatives that the user has already allocated to
- * (needed to reset before allocating to new initiatives)
- */
-async function getUserAllocatedInitiatives(
-	account: Address,
-	registeredInitiatives: Address[]
-): Promise<Address[]> {
-	const Governance = getProtocolContract('Governance');
-
-	if (registeredInitiatives.length === 0) return [];
-
-	const results = await readContracts(wagmiConfig, {
-		contracts: registeredInitiatives.map((address) => ({
-			...Governance,
-			functionName: 'lqtyAllocatedByUserToInitiative',
-			args: [account, address]
-		})),
-		allowFailure: true
-	});
-
-	const allocated: Address[] = [];
-
-	for (let i = 0; i < registeredInitiatives.length; i++) {
-		const result = results[i];
-		if (result?.status === 'success' && result.result) {
-			const [voteLQTY, , vetoLQTY] = result.result as [bigint, bigint, bigint, bigint];
-			if (voteLQTY > 0n || vetoLQTY > 0n) {
-				allocated.push(registeredInitiatives[i]!);
-			}
-		}
-	}
-
-	return allocated;
-}
-
-/**
- * Get user states from Governance contract
- */
-async function getUserStates(account: Address): Promise<{ stakedLQTY: bigint; stakedOffset: bigint }> {
-	const Governance = getProtocolContract('Governance');
-	const result = await readContract(wagmiConfig, {
-		...Governance,
-		functionName: 'userStates',
-		args: [account]
-	});
-
-	const [unallocatedLQTY, unallocatedOffset, allocatedLQTY, allocatedOffset] =
-		result as [bigint, bigint, bigint, bigint];
-
-	return {
-		stakedLQTY: allocatedLQTY + unallocatedLQTY,
-		stakedOffset: allocatedOffset + unallocatedOffset
-	};
-}
+// Relative headroom: estimate / 4 (25%), whichever of the two is larger
+const GAS_RELATIVE_HEADROOM_DIVISOR = 4n;
 
 /**
  * Build the allocateLQTY arguments from the request
@@ -121,29 +75,57 @@ export async function getAllocateVotingPowerSteps(
 		execute: async () => {
 			const Governance = getProtocolContract('Governance');
 
-			// If initiativesToReset is not provided, we need to detect user's current allocations
-			// The caller should provide this from the governance store to avoid circular dependency
-			let initiativesToReset = request.initiativesToReset;
-
-			// If not provided but we have new initiatives, try to detect (requires known initiatives list)
-			if (initiativesToReset.length === 0 && request.initiatives.length > 0) {
-				// Use the new initiatives as a base for detection
-				initiativesToReset = await getUserAllocatedInitiatives(
-					request.account,
-					request.initiatives
+			// The reset list must cover every initiative the user has LQTY
+			// allocated to on-chain — including ones that have since been
+			// unregistered — or allocateLQTY reverts. Candidates are the union
+			// of all subgraph initiatives, the user's allocation history, and
+			// whatever the caller knew about; the actual reset list is then
+			// verified on-chain against that union.
+			const candidates = await getInitiativeCandidates(request.account, [
+				...request.initiativesToReset,
+				...request.initiatives
+			]);
+			if (!candidates.fromRemote) {
+				// Proceeding on caller-provided data alone risks an incomplete
+				// reset list and a reverting transaction
+				throw new Error(
+					'Your voting allocations could not be fetched. Please try again later.'
 				);
 			}
+			const initiativesToReset = await getUserAllocatedInitiatives(
+				request.account,
+				candidates.addresses
+			);
+
+			const allocateArgs = [
+				initiativesToReset,
+				args.initiatives,
+				args.votes,
+				args.vetoes
+			] as const;
+
+			// Estimate first (also surfaces reverts before the wallet), then
+			// top up with headroom — the estimate alone can be too low
+			const estimate = await estimateGas(wagmiConfig, {
+				to: Governance.address,
+				account: request.account,
+				data: encodeFunctionData({
+					abi: GovernanceAbi,
+					functionName: 'allocateLQTY',
+					args: allocateArgs
+				})
+			});
+			const relativeHeadroom = estimate / GAS_RELATIVE_HEADROOM_DIVISOR;
+			const headroom =
+				relativeHeadroom > GAS_ALLOCATE_LQTY_MIN_HEADROOM
+					? relativeHeadroom
+					: GAS_ALLOCATE_LQTY_MIN_HEADROOM;
 
 			const hash = await writeContract(wagmiConfig, {
 				...Governance,
 				functionName: 'allocateLQTY',
-				args: [
-					initiativesToReset,
-					args.initiatives,
-					args.votes,
-					args.vetoes
-				],
-				gas: GAS_ALLOCATE_LQTY_MIN_HEADROOM
+				args: allocateArgs,
+				gas: estimate + headroom
 			});
 
 			return hash;
