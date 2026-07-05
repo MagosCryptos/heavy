@@ -2,11 +2,13 @@
 	import { Screen } from '$lib/components/layout';
 	import { PositionCard, Amount, StatCard } from '$lib/components/display';
 	import { Button, TokenIcon, LoadingSpinner } from '$lib/components/ui';
-	import { wallet, positions, prices, pools, troves, protocolStats } from '$lib/stores';
+	import { wallet, positions, prices, pools, troves, protocolStats, liquityStats } from '$lib/stores';
+	import type { CollateralSymbol } from '$lib/types';
 
 	// Fetch protocol stats on page load
 	$effect(() => {
 		protocolStats.fetchStats();
+		liquityStats.fetchStats();
 	});
 
 	// Fetch user positions when wallet connects
@@ -49,7 +51,7 @@
 				collateralSymbol: p.symbol,
 				depositAmount: Number(p.deposit) / 1e18,
 				earnedAmount: Number(p.collGain) / 1e18,
-				apr: 8.5, // TODO: Calculate from actual data
+				apr: liquityStats.getSpApy(p.symbol as CollateralSymbol) ?? 0,
 				href: `/earn/${p.symbol.toLowerCase()}`
 			}))
 	);
@@ -60,12 +62,21 @@
 	// Check if user has any positions
 	const hasPositions = $derived(borrowPositionCards.length > 0 || earnPositionCards.length > 0);
 
+	// Average branch interest rate from the stats API (accrual over debt)
+	function formatAvgRate(symbol: CollateralSymbol): string {
+		const branchStats = liquityStats.stats?.branch[symbol];
+		if (!branchStats?.interestAccrual1y || !branchStats.debtPending) return '—';
+		const debt = Number(branchStats.debtPending);
+		if (debt <= 0) return '—';
+		return `${((Number(branchStats.interestAccrual1y) / debt) * 100).toFixed(1)}% avg`;
+	}
+
 	// Collateral data with real prices and stats
 	const collaterals = $derived([
 		{
 			symbol: 'ETH',
 			name: 'Ethereum',
-			interestRate: '4.5 - 7.2%',
+			interestRate: formatAvgRate('ETH'),
 			maxLtv: '90.9%',
 			price: prices.formattedPrices.ETH,
 			totalDebt: protocolStats.getFormattedBranchDebt('ETH'),
@@ -74,7 +85,7 @@
 		{
 			symbol: 'WSTETH',
 			name: 'Lido Staked ETH',
-			interestRate: '4.0 - 6.8%',
+			interestRate: formatAvgRate('WSTETH'),
 			maxLtv: '83.3%',
 			price: prices.formattedPrices.WSTETH,
 			totalDebt: protocolStats.getFormattedBranchDebt('WSTETH'),
@@ -83,7 +94,7 @@
 		{
 			symbol: 'RETH',
 			name: 'Rocket Pool ETH',
-			interestRate: '3.8 - 6.5%',
+			interestRate: formatAvgRate('RETH'),
 			maxLtv: '83.3%',
 			price: prices.formattedPrices.RETH,
 			totalDebt: protocolStats.getFormattedBranchDebt('RETH'),
@@ -100,27 +111,27 @@
 		return num.toFixed(0);
 	}
 
-	// Earn pools with real TVL
+	// Earn pools with real TVL and APRs
 	const earnPoolsData = $derived([
 		{
 			symbol: 'ETH',
 			name: 'ETH Stability Pool',
-			apr: 8.5,
-			aprWeekly: 7.8,
+			apr: liquityStats.getSpApy('ETH') ?? 0,
+			aprWeekly: liquityStats.getSpApy7d('ETH') ?? 0,
 			poolSize: formatTvl(pools.getPool('ETH')?.totalDeposits)
 		},
 		{
 			symbol: 'WSTETH',
 			name: 'wstETH Stability Pool',
-			apr: 8.8,
-			aprWeekly: 8.2,
+			apr: liquityStats.getSpApy('WSTETH') ?? 0,
+			aprWeekly: liquityStats.getSpApy7d('WSTETH') ?? 0,
 			poolSize: formatTvl(pools.getPool('WSTETH')?.totalDeposits)
 		},
 		{
 			symbol: 'RETH',
 			name: 'rETH Stability Pool',
-			apr: 9.2,
-			aprWeekly: 8.9,
+			apr: liquityStats.getSpApy('RETH') ?? 0,
+			aprWeekly: liquityStats.getSpApy7d('RETH') ?? 0,
 			poolSize: formatTvl(pools.getPool('RETH')?.totalDeposits)
 		}
 	]);
@@ -129,22 +140,13 @@
 <Screen title="Dashboard" maxWidth="lg">
 	<!-- Protocol Stats Section -->
 	<section class="stats-section">
-		<StatCard
-			label="Total BOLD Minted"
-			value={protocolStats.formattedTotalDebt ?? '-'}
-			prefix="$"
-			loading={protocolStats.loading}
-		/>
-		<StatCard
-			label="Active Troves"
-			value={protocolStats.stats?.totalActiveTroves?.toString() ?? '-'}
-			loading={protocolStats.loading}
-		/>
-		<StatCard
-			label="Collateral Types"
-			value="3"
-			subtitle="ETH, wstETH, rETH"
-		/>
+		<StatCard label="Total BOLD Minted">
+			{protocolStats.loading ? '…' : `$${protocolStats.formattedTotalDebt ?? '-'}`}
+		</StatCard>
+		<StatCard label="Active Troves">
+			{protocolStats.loading ? '…' : (protocolStats.stats?.totalActiveTroves?.toString() ?? '-')}
+		</StatCard>
+		<StatCard label="Collateral Types" secondary="ETH, wstETH, rETH">3</StatCard>
 	</section>
 
 	<!-- Positions Section -->
