@@ -144,9 +144,9 @@
 	<div class="inputs">
 		<AmountInput
 			bind:value={collateralAmount}
-			symbol="ETH"
+			symbol={loan.collateralSymbol}
 			label={mode === 'add' ? 'Add Collateral' : 'Remove Collateral'}
-			maxValue={mode === 'remove' ? '4.5' : '10.0'}
+			maxValue={mode === 'remove' ? String(loan.collateralAmount) : undefined}
 			placeholder="0.00"
 		/>
 
@@ -154,7 +154,7 @@
 			bind:value={debtAmount}
 			symbol="BOLD"
 			label={mode === 'add' ? 'Borrow More' : 'Repay Debt'}
-			maxValue={mode === 'remove' ? '8500' : undefined}
+			maxValue={mode === 'remove' ? String(loan.debtAmount) : undefined}
 			placeholder="0.00"
 		/>
 	</div>
@@ -166,7 +166,7 @@
 			<div class="preview-item">
 				<span class="preview-label">New Collateral</span>
 				<span class="preview-value">
-					<Amount value={newCollateral} decimals={4} suffix=" ETH" />
+					<Amount value={newCollateral} decimals={4} suffix={' ' + loan.collateralSymbol} />
 				</span>
 			</div>
 			<div class="preview-item">
