@@ -5,6 +5,7 @@
 	import { wallet, prices } from '$lib/stores';
 	import { getLoanContext } from '../+layout.svelte';
 	import { BRANCH_MCR } from '$lib/utils/risk';
+	import { meetsMinDebt, meetsMcr } from '$lib/validation/position';
 	import {
 		txContext,
 		getAdjustTroveFlowDefinition,
@@ -134,8 +135,23 @@
 		mode !== 'remove' || (newCollateral >= 0 && newDebt >= 0)
 	);
 
+	// The resulting position must clear the branch MCR and the 2000 BOLD debt
+	// floor; adjustTrove reverts otherwise (ICR < MCR, or debt below MIN_DEBT).
+	// A full repay must go through Close, so a sub-floor remaining debt is
+	// invalid here.
+	const isValidResultingPosition = $derived(
+		newCollateralValue !== null &&
+		meetsMinDebt(newDebt) &&
+		meetsMcr(newCollateralValue, newDebt, loan.branchId)
+	);
+
 	const isValidForm = $derived(
-		wallet.isConnected && hasTrove && hasPrice && hasAnyChange && isValidRemoval
+		wallet.isConnected &&
+		hasTrove &&
+		hasPrice &&
+		hasAnyChange &&
+		isValidRemoval &&
+		isValidResultingPosition
 	);
 
 	async function handleSubmit(e: Event) {

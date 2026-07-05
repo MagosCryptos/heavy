@@ -22,6 +22,8 @@
 	import { parseEther, formatEther, maxUint256 } from 'viem';
 	import type { BranchId } from '$lib/types';
 	import { BRANCH_MCR, getLoanDetails } from '$lib/utils/risk';
+	import { meetsMinDebt, isValidInterestRate } from '$lib/validation/position';
+	import { ETH_GAS_COMPENSATION } from '$lib/transactions/constants';
 
 	const collateral = $derived(page.params.collateral?.toUpperCase() ?? 'ETH');
 
@@ -78,7 +80,20 @@
 			cancelled = true;
 		};
 	});
-	const maxCollateral = $derived(collateralBalance !== null ? formatEther(collateralBalance) : '');
+	// On the ETH branch the deposit is sent as native msg.value alongside the
+	// 0.0375 ETH gas compensation plus tx gas, so Max must leave that headroom
+	// or the open reverts with insufficient funds. LSTs pay gas comp in ETH
+	// separately, so their full CollToken balance is spendable.
+	const ETH_MAX_RESERVE = ETH_GAS_COMPENSATION + parseEther('0.01');
+	const maxCollateral = $derived.by(() => {
+		if (collateralBalance === null) return '';
+		if (branchId === 0) {
+			const usable =
+				collateralBalance > ETH_MAX_RESERVE ? collateralBalance - ETH_MAX_RESERVE : 0n;
+			return formatEther(usable);
+		}
+		return formatEther(collateralBalance);
+	});
 
 	// Calculations
 	const depositValue = $derived(
@@ -159,8 +174,8 @@
 		!isShutdown &&
 		hasPrice &&
 		parseFloat(depositAmount) > 0 &&
-		parseFloat(borrowAmount) >= 2000 && // Min debt is 2000 BOLD
-		parseFloat(interestRate) > 0 &&
+		meetsMinDebt(parseFloat(borrowAmount)) &&
+		isValidInterestRate(parseFloat(interestRate)) &&
 		// Require an explicit acknowledgment for an at-risk open, and block
 		// outright when the position would be liquidatable or underwater
 		(status !== 'at-risk' || acknowledged) &&

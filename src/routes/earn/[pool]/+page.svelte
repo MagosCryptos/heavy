@@ -19,7 +19,9 @@
 		type EarnCompoundRequest
 	} from '$lib/transactions';
 	import type { BranchId, CollateralSymbol } from '$lib/types';
-	import { parseEther } from 'viem';
+	import { wagmiConfig, getProtocolContract } from '$lib/web3';
+	import { readContract } from '@wagmi/core';
+	import { parseEther, formatEther } from 'viem';
 
 	const pool = $derived(page.params.pool?.toUpperCase() ?? 'ETH');
 
@@ -45,6 +47,44 @@
 	let withdrawAmount = $state('');
 	let isSubmitting = $state(false);
 
+	// User's BOLD balance backs the deposit Max button and its ceiling; bumped
+	// after a deposit so Max never serves a stale balance.
+	let boldBalance = $state<bigint | null>(null);
+	let balanceRefresh = $state(0);
+	$effect(() => {
+		void balanceRefresh;
+		const account = wallet.address;
+		if (!account) {
+			boldBalance = null;
+			return;
+		}
+		let cancelled = false;
+		readContract(wagmiConfig, {
+			...getProtocolContract('BoldToken'),
+			functionName: 'balanceOf',
+			args: [account]
+		})
+			.then((balance) => {
+				if (!cancelled) boldBalance = balance as bigint;
+			})
+			.catch((error) => {
+				console.error('Failed to fetch BOLD balance:', error);
+				if (!cancelled) boldBalance = null;
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	// parseEther throws on partial input (e.g. "1."); parse defensively.
+	function parseAmount(value: string): bigint {
+		try {
+			return parseEther(value);
+		} catch {
+			return 0n;
+		}
+	}
+
 	const tabs = [
 		{ id: 'deposit', label: 'Deposit' },
 		{ id: 'withdraw', label: 'Withdraw' },
@@ -66,7 +106,10 @@
 
 	// Validation
 	const isValidDeposit = $derived(
-		wallet.isConnected && parseFloat(depositAmount) > 0
+		wallet.isConnected &&
+		parseFloat(depositAmount) > 0 &&
+		boldBalance !== null &&
+		parseAmount(depositAmount) <= boldBalance
 	);
 	const isValidWithdraw = $derived(
 		wallet.isConnected &&
@@ -90,6 +133,7 @@
 			await txContext.startFlow(request, flowDef);
 			depositAmount = '';
 			positions.fetchEarnPositions();
+			balanceRefresh++;
 		} catch (error) {
 			console.error('Failed to start deposit flow:', error);
 		} finally {
@@ -185,9 +229,9 @@
 				<div class="action-panel">
 					<AmountInput
 						bind:value={depositAmount}
+						maxValue={boldBalance !== null ? formatEther(boldBalance) : ''}
 						symbol="BOLD"
 						label="Deposit Amount"
-						maxValue="10000"
 					/>
 					{#if !wallet.isConnected}
 						<Button variant="primary" size="lg" onclick={() => wallet.connect()}>

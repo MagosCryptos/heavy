@@ -17,6 +17,7 @@
 		type RemoveFromBatchRequest
 	} from '$lib/transactions';
 	import { parseEther, maxUint256 } from 'viem';
+	import { isValidInterestRate } from '$lib/validation/position';
 	import { getLoanContext } from '../+layout.svelte';
 
 	// Get loan context from layout
@@ -44,7 +45,7 @@
 
 	// Validation
 	const isValidManualChange = $derived(
-		wallet.isConnected && newRate > 0 && Math.abs(rateChange) > 0.01
+		wallet.isConnected && isValidInterestRate(newRate) && Math.abs(rateChange) > 0.01
 	);
 	const isValidDelegateChange = $derived(
 		wallet.isConnected && selectedDelegate !== null

@@ -15,6 +15,8 @@
 	import { BRANCHES, wagmiConfig, getBranchContract } from '$lib/web3';
 	import { getBalance, readContract } from '@wagmi/core';
 	import { BRANCH_MCR, getLoanDetails } from '$lib/utils/risk';
+	import { meetsMinDebt, isValidInterestRate } from '$lib/validation/position';
+	import { ETH_GAS_COMPENSATION } from '$lib/transactions/constants';
 	import {
 		LEVERAGE_FACTOR_MIN,
 		getMaxLeverageFactor,
@@ -57,7 +59,17 @@
 
 	// Derived values
 	const depositValue = $derived(parseFloat(depositAmount) * collateralPrice || 0);
-	const depositBigInt = $derived(depositAmount ? parseEther(depositAmount) : 0n);
+	// parseEther throws on malformed input (extra decimals, thousands separators);
+	// guard it so a mid-typing value can't throw inside the reactive graph and
+	// blank the page. Invalid input reads as 0n and is caught by validation.
+	const depositBigInt = $derived.by(() => {
+		if (!depositAmount) return 0n;
+		try {
+			return parseEther(depositAmount);
+		} catch {
+			return 0n;
+		}
+	});
 
 	// Real collateral balance backs the Max button: native ETH on branch 0
 	// (opened via the raw-ETH zapper), the branch CollToken otherwise. Null
@@ -91,7 +103,19 @@
 			cancelled = true;
 		};
 	});
-	const maxCollateral = $derived(collateralBalance !== null ? formatEther(collateralBalance) : '');
+	// On the ETH branch the deposit is sent as native msg.value alongside the
+	// 0.0375 ETH gas compensation plus tx gas, so Max must leave that headroom
+	// or the open reverts. LSTs pay gas comp in ETH separately.
+	const ETH_MAX_RESERVE = ETH_GAS_COMPENSATION + parseEther('0.01');
+	const maxCollateral = $derived.by(() => {
+		if (collateralBalance === null) return '';
+		if (branchId === 0) {
+			const usable =
+				collateralBalance > ETH_MAX_RESERVE ? collateralBalance - ETH_MAX_RESERVE : 0n;
+			return formatEther(usable);
+		}
+		return formatEther(collateralBalance);
+	});
 
 	// Leverage calculations
 	const totalExposure = $derived(parseFloat(depositAmount) * leverageFactor || 0);
@@ -136,6 +160,8 @@
 		!isShutdown &&
 		hasPrice &&
 		parseFloat(depositAmount) > 0 &&
+		meetsMinDebt(borrowAmount) &&
+		isValidInterestRate(parseFloat(interestRate)) &&
 		leverageFactor >= LEVERAGE_FACTOR_MIN &&
 		leverageFactor <= maxLeverage &&
 		// Require an explicit acknowledgment for an at-risk position, and block

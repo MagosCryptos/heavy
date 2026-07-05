@@ -92,7 +92,12 @@
 	}
 
 	// Validation
-	const isValidDeposit = $derived(wallet.isConnected && depositValue > 0);
+	const isValidDeposit = $derived(
+		wallet.isConnected &&
+		depositValue > 0 &&
+		boldBalance !== null &&
+		parseAmount(depositAmount) <= boldBalance
+	);
 	const isValidRedeem = $derived(
 		wallet.isConnected &&
 		redeemValue > 0 &&
