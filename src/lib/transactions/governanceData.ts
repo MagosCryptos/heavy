@@ -10,7 +10,7 @@
 import { readContract, readContracts } from '@wagmi/core';
 import { wagmiConfig, getProtocolContract } from '$lib/web3';
 import { LIQUITY_GOVERNANCE_URL } from '$lib/web3/env';
-import { graphqlClient } from '$lib/graphql/client';
+import { graphQuery } from '$lib/graphql/client';
 import {
 	GOVERNANCE_GLOBAL_DATA,
 	USER_ALLOCATION_HISTORY,
@@ -118,7 +118,7 @@ export interface InitiativeCandidates {
 }
 
 async function fetchGlobalInitiativeAddresses(): Promise<string[]> {
-	const data = await graphqlClient.request<GovernanceGlobalDataResponse>(GOVERNANCE_GLOBAL_DATA);
+	const data = await graphQuery<GovernanceGlobalDataResponse>(GOVERNANCE_GLOBAL_DATA);
 	return data.governanceInitiatives.map((i) => i.id.toLowerCase());
 }
 
@@ -149,7 +149,7 @@ async function fetchUserAllocationHistoryAddresses(account: Address): Promise<st
 		}
 	}
 
-	const data = await graphqlClient.request<UserAllocationHistoryResponse>(
+	const data = await graphQuery<UserAllocationHistoryResponse>(
 		USER_ALLOCATION_HISTORY,
 		{ user: account.toLowerCase() }
 	);

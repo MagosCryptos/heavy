@@ -96,7 +96,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 		}));
 
 		vi.doMock('$lib/graphql/client', () => ({
-			graphqlClient: { request: mockGraphqlRequest }
+			graphQuery: mockGraphqlRequest
 		}));
 	});
 

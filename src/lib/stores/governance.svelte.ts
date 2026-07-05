@@ -1,4 +1,4 @@
-import { graphqlClient } from '$lib/graphql/client';
+import { graphQuery } from '$lib/graphql/client';
 import {
 	GOVERNANCE_GLOBAL_DATA,
 	GOVERNANCE_INITIATIVES_REGISTERED,
@@ -129,7 +129,7 @@ class GovernanceStore {
 
 		// Fall back to subgraph, with registration flags
 		try {
-			const data = await graphqlClient.request<GovernanceInitiativesRegisteredResponse>(
+			const data = await graphQuery<GovernanceInitiativesRegisteredResponse>(
 				GOVERNANCE_INITIATIVES_REGISTERED
 			);
 			return data.governanceInitiatives.map((i) => ({
@@ -144,7 +144,7 @@ class GovernanceStore {
 		}
 
 		try {
-			const data = await graphqlClient.request<GovernanceGlobalDataResponse>(
+			const data = await graphQuery<GovernanceGlobalDataResponse>(
 				GOVERNANCE_GLOBAL_DATA
 			);
 			return data.governanceInitiatives.map((i) => ({
@@ -571,7 +571,7 @@ class GovernanceStore {
 
 		// Fall back to subgraph
 		try {
-			const data = await graphqlClient.request<UserAllocationHistoryResponse>(
+			const data = await graphQuery<UserAllocationHistoryResponse>(
 				USER_ALLOCATION_HISTORY,
 				{ user: account.toLowerCase() }
 			);
@@ -620,7 +620,7 @@ class GovernanceStore {
 
 		// Fall back to subgraph
 		try {
-			const data = await graphqlClient.request<TotalAllocationHistoryResponse>(
+			const data = await graphQuery<TotalAllocationHistoryResponse>(
 				TOTAL_ALLOCATION_HISTORY,
 				{ initiative: initiative.toLowerCase() }
 			);

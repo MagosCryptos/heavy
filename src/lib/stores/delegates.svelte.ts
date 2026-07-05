@@ -2,7 +2,7 @@
 import { readContract, readContracts } from '@wagmi/core';
 import type { Address, BranchId, Delegate, CollateralSymbol } from '$lib/types';
 import { wagmiConfig, getBranchContract, KNOWN_DELEGATES_URL, getBranch } from '$lib/web3';
-import { graphqlClient, INTEREST_BATCHES } from '$lib/graphql';
+import { graphQuery, INTEREST_BATCHES } from '$lib/graphql';
 import type { InterestBatchesResponse } from '$lib/graphql/types';
 
 // Schema for known delegates from external URL
@@ -140,7 +140,7 @@ class DelegatesStore {
 		const ids = addresses.map((addr) => `${branchId}:${addr.toLowerCase()}`);
 
 		try {
-			const response = await graphqlClient.request<InterestBatchesResponse>(INTEREST_BATCHES, {
+			const response = await graphQuery<InterestBatchesResponse>(INTEREST_BATCHES, {
 				ids
 			});
 

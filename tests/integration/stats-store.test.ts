@@ -4,9 +4,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 const mockGraphqlRequest = vi.fn();
 
 vi.mock('$lib/graphql', () => ({
-	graphqlClient: {
-		request: (...args: unknown[]) => mockGraphqlRequest(...args)
-	}
+	graphQuery: (...args: unknown[]) => mockGraphqlRequest(...args)
 }));
 
 // Mock sample data

@@ -1,5 +1,5 @@
 import {
-	graphqlClient,
+	graphQuery,
 	TROVES_BY_ACCOUNT,
 	ACTIVE_TROVES_BY_ACCOUNT,
 	BORROWER_INFO,
@@ -93,7 +93,7 @@ class TrovesStore {
 
 		try {
 			const query = activeOnly ? ACTIVE_TROVES_BY_ACCOUNT : TROVES_BY_ACCOUNT;
-			const data = await graphqlClient.request<TrovesByAccountResponse>(query, {
+			const data = await graphQuery<TrovesByAccountResponse>(query, {
 				borrower: borrower.toLowerCase()
 			});
 
@@ -114,7 +114,7 @@ class TrovesStore {
 		if (typeof window === 'undefined') return;
 
 		try {
-			const data = await graphqlClient.request<BorrowerInfoResponse>(BORROWER_INFO, {
+			const data = await graphQuery<BorrowerInfoResponse>(BORROWER_INFO, {
 				id: borrower.toLowerCase()
 			});
 

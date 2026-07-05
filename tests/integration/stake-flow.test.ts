@@ -114,7 +114,7 @@ describe('Unstake LQTY Flow Integration', () => {
 		}));
 
 		vi.doMock('$lib/graphql/client', () => ({
-			graphqlClient: { request: mockGraphqlRequest }
+			graphQuery: mockGraphqlRequest
 		}));
 	});
 

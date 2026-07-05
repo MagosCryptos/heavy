@@ -1,4 +1,4 @@
-import { graphqlClient } from '$lib/graphql';
+import { graphQuery } from '$lib/graphql';
 import {
 	INTEREST_RATE_BRACKETS,
 	ACTIVE_TROVES_COUNT,
@@ -111,9 +111,9 @@ class ProtocolStatsStore {
 		try {
 			// Fetch all data in parallel
 			const [bracketsData, trovesData, collateralsData] = await Promise.all([
-				graphqlClient.request<InterestRateBracketsResponse>(INTEREST_RATE_BRACKETS),
-				graphqlClient.request<ActiveTrovesCountResponse>(ACTIVE_TROVES_COUNT),
-				graphqlClient.request<CollateralsResponse>(COLLATERALS)
+				graphQuery<InterestRateBracketsResponse>(INTEREST_RATE_BRACKETS),
+				graphQuery<ActiveTrovesCountResponse>(ACTIVE_TROVES_COUNT),
+				graphQuery<CollateralsResponse>(COLLATERALS)
 			]);
 
 			this.interestBrackets = bracketsData;

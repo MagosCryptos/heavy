@@ -35,9 +35,7 @@ vi.mock('$lib/web3/env', () => ({
 const mockGraphqlRequest = vi.fn();
 
 vi.mock('$lib/graphql/client', () => ({
-	graphqlClient: {
-		request: (...args: unknown[]) => mockGraphqlRequest(...args)
-	}
+	graphQuery: (...args: unknown[]) => mockGraphqlRequest(...args)
 }));
 
 // Mock graphql queries

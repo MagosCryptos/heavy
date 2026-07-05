@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { protocolStats } from '$lib/stores/stats.svelte';
-import { graphqlClient } from '$lib/graphql';
+import { graphQuery } from '$lib/graphql';
 import type {
 	InterestRateBracketsResponse,
 	ActiveTrovesCountResponse,
@@ -12,9 +12,7 @@ vi.mock('$lib/graphql', async (importOriginal) => {
 	const original = await importOriginal<typeof import('$lib/graphql')>();
 	return {
 		...original,
-		graphqlClient: {
-			request: vi.fn()
-		}
+		graphQuery: vi.fn()
 	};
 });
 
@@ -83,14 +81,14 @@ describe('ProtocolStatsStore', () => {
 
 	describe('fetchStats', () => {
 		it('fetches all stats data in parallel', async () => {
-			vi.mocked(graphqlClient.request)
+			vi.mocked(graphQuery)
 				.mockResolvedValueOnce(mockBracketsResponse)
 				.mockResolvedValueOnce(mockTrovesCountResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
 
-			expect(graphqlClient.request).toHaveBeenCalledTimes(3);
+			expect(graphQuery).toHaveBeenCalledTimes(3);
 			expect(protocolStats.loading).toBe(false);
 			expect(protocolStats.lastUpdated).toBeInstanceOf(Date);
 			expect(protocolStats.stats).not.toBe(null);
@@ -101,7 +99,7 @@ describe('ProtocolStatsStore', () => {
 			const promise = new Promise((resolve) => {
 				resolveRequest = resolve;
 			});
-			vi.mocked(graphqlClient.request).mockReturnValue(promise as Promise<unknown>);
+			vi.mocked(graphQuery).mockReturnValue(promise as Promise<unknown>);
 
 			const fetchPromise = protocolStats.fetchStats();
 			expect(protocolStats.loading).toBe(true);
@@ -112,7 +110,7 @@ describe('ProtocolStatsStore', () => {
 
 		it('handles fetch errors gracefully', async () => {
 			const error = new Error('Network error');
-			vi.mocked(graphqlClient.request).mockRejectedValueOnce(error);
+			vi.mocked(graphQuery).mockRejectedValueOnce(error);
 
 			await protocolStats.fetchStats();
 
@@ -124,7 +122,7 @@ describe('ProtocolStatsStore', () => {
 
 	describe('computed stats', () => {
 		beforeEach(async () => {
-			vi.mocked(graphqlClient.request)
+			vi.mocked(graphQuery)
 				.mockResolvedValueOnce(mockBracketsResponse)
 				.mockResolvedValueOnce(mockTrovesCountResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
@@ -167,7 +165,7 @@ describe('ProtocolStatsStore', () => {
 
 	describe('formattedTotalDebt', () => {
 		it('formats millions correctly', async () => {
-			vi.mocked(graphqlClient.request)
+			vi.mocked(graphQuery)
 				.mockResolvedValueOnce(mockBracketsResponse)
 				.mockResolvedValueOnce(mockTrovesCountResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
@@ -188,7 +186,7 @@ describe('ProtocolStatsStore', () => {
 				]
 			};
 
-			vi.mocked(graphqlClient.request)
+			vi.mocked(graphQuery)
 				.mockResolvedValueOnce(smallBracketsResponse)
 				.mockResolvedValueOnce(mockTrovesCountResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
@@ -201,7 +199,7 @@ describe('ProtocolStatsStore', () => {
 
 	describe('getBranchStats', () => {
 		beforeEach(async () => {
-			vi.mocked(graphqlClient.request)
+			vi.mocked(graphQuery)
 				.mockResolvedValueOnce(mockBracketsResponse)
 				.mockResolvedValueOnce(mockTrovesCountResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
@@ -223,7 +221,7 @@ describe('ProtocolStatsStore', () => {
 
 	describe('getFormattedBranchDebt', () => {
 		beforeEach(async () => {
-			vi.mocked(graphqlClient.request)
+			vi.mocked(graphQuery)
 				.mockResolvedValueOnce(mockBracketsResponse)
 				.mockResolvedValueOnce(mockTrovesCountResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
@@ -244,7 +242,7 @@ describe('ProtocolStatsStore', () => {
 
 	describe('clear', () => {
 		it('resets all state', async () => {
-			vi.mocked(graphqlClient.request)
+			vi.mocked(graphQuery)
 				.mockResolvedValueOnce(mockBracketsResponse)
 				.mockResolvedValueOnce(mockTrovesCountResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);

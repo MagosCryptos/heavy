@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { troves } from '$lib/stores/troves.svelte';
-import { graphqlClient } from '$lib/graphql';
+import { graphQuery } from '$lib/graphql';
 import type { Trove, TrovesByAccountResponse } from '$lib/graphql';
 
 // Mock the graphql client
@@ -8,9 +8,7 @@ vi.mock('$lib/graphql', async (importOriginal) => {
 	const original = await importOriginal<typeof import('$lib/graphql')>();
 	return {
 		...original,
-		graphqlClient: {
-			request: vi.fn()
-		}
+		graphQuery: vi.fn()
 	};
 });
 
@@ -97,11 +95,11 @@ describe('TrovesStore', () => {
 			const mockResponse: TrovesByAccountResponse = {
 				troves: [mockTrove]
 			};
-			vi.mocked(graphqlClient.request).mockResolvedValueOnce(mockResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
 			await troves.fetchTroves('0xabc123');
 
-			expect(graphqlClient.request).toHaveBeenCalledWith(expect.anything(), {
+			expect(graphQuery).toHaveBeenCalledWith(expect.anything(), {
 				borrower: '0xabc123'
 			});
 			expect(troves.rawTroves).toHaveLength(1);
@@ -111,11 +109,11 @@ describe('TrovesStore', () => {
 
 		it('lowercases borrower address before query', async () => {
 			const mockResponse: TrovesByAccountResponse = { troves: [] };
-			vi.mocked(graphqlClient.request).mockResolvedValueOnce(mockResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
 			await troves.fetchTroves('0xABC123DEF');
 
-			expect(graphqlClient.request).toHaveBeenCalledWith(expect.anything(), {
+			expect(graphQuery).toHaveBeenCalledWith(expect.anything(), {
 				borrower: '0xabc123def'
 			});
 		});
@@ -125,7 +123,7 @@ describe('TrovesStore', () => {
 			const promise = new Promise<TrovesByAccountResponse>((resolve) => {
 				resolveRequest = resolve;
 			});
-			vi.mocked(graphqlClient.request).mockReturnValueOnce(promise);
+			vi.mocked(graphQuery).mockReturnValueOnce(promise);
 
 			const fetchPromise = troves.fetchTroves('0xabc123');
 			expect(troves.loading).toBe(true);
@@ -138,7 +136,7 @@ describe('TrovesStore', () => {
 
 		it('handles fetch errors gracefully', async () => {
 			const error = new Error('Network error');
-			vi.mocked(graphqlClient.request).mockRejectedValueOnce(error);
+			vi.mocked(graphQuery).mockRejectedValueOnce(error);
 
 			await troves.fetchTroves('0xabc123');
 
@@ -149,12 +147,12 @@ describe('TrovesStore', () => {
 
 		it('clears previous error on new fetch', async () => {
 			// First fetch fails
-			vi.mocked(graphqlClient.request).mockRejectedValueOnce(new Error('Failed'));
+			vi.mocked(graphQuery).mockRejectedValueOnce(new Error('Failed'));
 			await troves.fetchTroves('0xabc123');
 			expect(troves.error).not.toBe(null);
 
 			// Second fetch succeeds
-			vi.mocked(graphqlClient.request).mockResolvedValueOnce({ troves: [] });
+			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [] });
 			await troves.fetchTroves('0xabc123');
 
 			expect(troves.error).toBe(null);
@@ -164,7 +162,7 @@ describe('TrovesStore', () => {
 	describe('derived troves', () => {
 		it('formats raw troves with collateral symbol', async () => {
 			const mockResponse: TrovesByAccountResponse = { troves: [mockTrove] };
-			vi.mocked(graphqlClient.request).mockResolvedValueOnce(mockResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
 			await troves.fetchTroves('0xabc123');
 
@@ -177,7 +175,7 @@ describe('TrovesStore', () => {
 
 		it('calculates interest rate percentage', async () => {
 			const mockResponse: TrovesByAccountResponse = { troves: [mockTrove] };
-			vi.mocked(graphqlClient.request).mockResolvedValueOnce(mockResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
 			await troves.fetchTroves('0xabc123');
 
@@ -187,7 +185,7 @@ describe('TrovesStore', () => {
 
 		it('calculates collateral ratio when price available', async () => {
 			const mockResponse: TrovesByAccountResponse = { troves: [mockTrove] };
-			vi.mocked(graphqlClient.request).mockResolvedValueOnce(mockResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
 			await troves.fetchTroves('0xabc123');
 
@@ -202,7 +200,7 @@ describe('TrovesStore', () => {
 			const mockResponse: TrovesByAccountResponse = {
 				troves: [mockTrove, mockClosedTrove]
 			};
-			vi.mocked(graphqlClient.request).mockResolvedValueOnce(mockResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
 			await troves.fetchTroves('0xabc123');
 
@@ -223,7 +221,7 @@ describe('TrovesStore', () => {
 			const mockResponse: TrovesByAccountResponse = {
 				troves: [mockTrove, trove2, mockClosedTrove]
 			};
-			vi.mocked(graphqlClient.request).mockResolvedValueOnce(mockResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
 			await troves.fetchTroves('0xabc123');
 
@@ -235,7 +233,7 @@ describe('TrovesStore', () => {
 	describe('getTrove', () => {
 		it('finds trove by collateral index and trove ID', async () => {
 			const mockResponse: TrovesByAccountResponse = { troves: [mockTrove] };
-			vi.mocked(graphqlClient.request).mockResolvedValueOnce(mockResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
 			await troves.fetchTroves('0xabc123');
 
@@ -246,7 +244,7 @@ describe('TrovesStore', () => {
 
 		it('returns undefined for non-existent trove', async () => {
 			const mockResponse: TrovesByAccountResponse = { troves: [mockTrove] };
-			vi.mocked(graphqlClient.request).mockResolvedValueOnce(mockResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
 			await troves.fetchTroves('0xabc123');
 
@@ -258,7 +256,7 @@ describe('TrovesStore', () => {
 	describe('getActiveTroveByCollateral', () => {
 		it('finds active trove by collateral symbol', async () => {
 			const mockResponse: TrovesByAccountResponse = { troves: [mockTrove] };
-			vi.mocked(graphqlClient.request).mockResolvedValueOnce(mockResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
 			await troves.fetchTroves('0xabc123');
 
@@ -269,7 +267,7 @@ describe('TrovesStore', () => {
 
 		it('returns undefined for collateral without active trove', async () => {
 			const mockResponse: TrovesByAccountResponse = { troves: [mockClosedTrove] };
-			vi.mocked(graphqlClient.request).mockResolvedValueOnce(mockResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
 			await troves.fetchTroves('0xabc123');
 
@@ -280,7 +278,7 @@ describe('TrovesStore', () => {
 	describe('hasActiveTroves', () => {
 		it('returns true when user has active troves', async () => {
 			const mockResponse: TrovesByAccountResponse = { troves: [mockTrove] };
-			vi.mocked(graphqlClient.request).mockResolvedValueOnce(mockResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
 			await troves.fetchTroves('0xabc123');
 
@@ -289,7 +287,7 @@ describe('TrovesStore', () => {
 
 		it('returns false when no active troves', async () => {
 			const mockResponse: TrovesByAccountResponse = { troves: [mockClosedTrove] };
-			vi.mocked(graphqlClient.request).mockResolvedValueOnce(mockResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
 			await troves.fetchTroves('0xabc123');
 
@@ -304,7 +302,7 @@ describe('TrovesStore', () => {
 	describe('clear', () => {
 		it('resets all state', async () => {
 			const mockResponse: TrovesByAccountResponse = { troves: [mockTrove] };
-			vi.mocked(graphqlClient.request).mockResolvedValueOnce(mockResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
 			await troves.fetchTroves('0xabc123');
 			expect(troves.rawTroves).toHaveLength(1);
