@@ -21,11 +21,13 @@
 	let pendingLusd = $state(0n);
 	let pendingEth = $state(0n);
 
-	async function loadRewards() {
+	async function loadRewards(isCancelled: () => boolean = () => false) {
 		const account = wallet.address;
 		if (!account) {
-			pendingLusd = 0n;
-			pendingEth = 0n;
+			if (!isCancelled()) {
+				pendingLusd = 0n;
+				pendingEth = 0n;
+			}
 			return;
 		}
 
@@ -45,22 +47,31 @@
 					{ ...lqtyStaking, functionName: 'getPendingETHGain', args: [proxy] }
 				]
 			});
+			if (isCancelled()) return;
 			pendingLusd = lusd as bigint;
 			pendingEth = eth as bigint;
 		} catch (error) {
 			console.error('Failed to load staking rewards:', error);
 		} finally {
-			loading = false;
+			if (!isCancelled()) loading = false;
 		}
 	}
 
+	// A cancellation token discards an in-flight load if the account switches
+	// or disconnects before it resolves, so a stale response can't show
+	// another wallet's rewards.
 	$effect(() => {
-		if (wallet.isConnected && wallet.address) {
-			loadRewards();
-		} else {
+		if (!(wallet.isConnected && wallet.address)) {
 			pendingLusd = 0n;
 			pendingEth = 0n;
+			loading = false;
+			return;
 		}
+		let cancelled = false;
+		loadRewards(() => cancelled);
+		return () => {
+			cancelled = true;
+		};
 	});
 
 	const hasRewards = $derived(pendingLusd > 0n || pendingEth > 0n);

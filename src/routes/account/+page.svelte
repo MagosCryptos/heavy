@@ -18,10 +18,10 @@
 	let balances = $state<{ symbol: string; name: string; balance: number }[]>([]);
 	let loadingBalances = $state(false);
 
-	async function loadBalances() {
+	async function loadBalances(isCancelled: () => boolean = () => false) {
 		const account = wallet.address;
 		if (!account) {
-			balances = [];
+			if (!isCancelled()) balances = [];
 			return;
 		}
 
@@ -56,6 +56,8 @@
 				})
 			]);
 
+			if (isCancelled()) return;
+
 			const toNumber = (value: unknown) =>
 				typeof value === 'bigint' ? Number(value) / 1e18 : 0;
 
@@ -68,9 +70,9 @@
 			];
 		} catch (error) {
 			console.error('Failed to load token balances:', error);
-			balances = [];
+			if (!isCancelled()) balances = [];
 		} finally {
-			loadingBalances = false;
+			if (!isCancelled()) loadingBalances = false;
 		}
 	}
 
@@ -87,9 +89,10 @@
 
 	const hasSurplus = $derived(surplusBalances.some((s) => s.amount > 0n));
 
-	async function loadSurplusBalances() {
-		if (!wallet.address) {
-			surplusBalances = [];
+	async function loadSurplusBalances(isCancelled: () => boolean = () => false) {
+		const account = wallet.address;
+		if (!account) {
+			if (!isCancelled()) surplusBalances = [];
 			return;
 		}
 
@@ -97,16 +100,17 @@
 		try {
 			const results = await Promise.all(
 				BRANCHES.map(async (branch) => {
-					const amount = await getCollateralSurplus(branch.id, wallet.address!);
+					const amount = await getCollateralSurplus(branch.id, account);
 					return { branchId: branch.id, symbol: branch.symbol, amount };
 				})
 			);
+			if (isCancelled()) return;
 			surplusBalances = results.filter((r) => r.amount > 0n);
 		} catch (error) {
 			console.error('Failed to load surplus balances:', error);
-			surplusBalances = [];
+			if (!isCancelled()) surplusBalances = [];
 		} finally {
-			loadingSurplus = false;
+			if (!isCancelled()) loadingSurplus = false;
 		}
 	}
 
@@ -131,14 +135,24 @@
 		}
 	}
 
-	// Load surplus and balances when wallet connects
+	// Load surplus and balances for the connected wallet. A cancellation token
+	// discards an in-flight load if the account switches or disconnects before
+	// it resolves, so a stale response can't display another wallet's holdings.
 	$effect(() => {
-		if (wallet.isConnected && wallet.address) {
-			loadSurplusBalances();
-			loadBalances();
-		} else {
+		if (!(wallet.isConnected && wallet.address)) {
 			balances = [];
+			surplusBalances = [];
+			loadingBalances = false;
+			loadingSurplus = false;
+			return;
 		}
+		let cancelled = false;
+		const isCancelled = () => cancelled;
+		loadSurplusBalances(isCancelled);
+		loadBalances(isCancelled);
+		return () => {
+			cancelled = true;
+		};
 	});
 </script>
 
