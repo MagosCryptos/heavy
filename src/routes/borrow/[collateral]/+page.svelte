@@ -5,15 +5,19 @@
 	import { Amount, RiskBadge } from '$lib/components/display';
 	import { Button, Alert } from '$lib/components/ui';
 	import { TxModal } from '$lib/components/transactions';
-	import { wallet, prices } from '$lib/stores';
+	import { wallet, prices, shutdown } from '$lib/stores';
 	import { txContext, getOpenBorrowFlowDefinition, type OpenBorrowRequest } from '$lib/transactions';
 	import { parseEther, maxUint256 } from 'viem';
+	import type { BranchId } from '$lib/types';
 
 	const collateral = $derived($page.params.collateral?.toUpperCase() ?? 'ETH');
 
 	// Map collateral symbol to branch ID
 	const BRANCH_IDS: Record<string, number> = { ETH: 0, WSTETH: 1, RETH: 2 };
 	const branchId = $derived(BRANCH_IDS[collateral] ?? 0);
+
+	// Opening a trove reverts on-chain on a shutdown branch
+	const isShutdown = $derived(shutdown.isBranchShutdown(branchId as BranchId));
 
 	// Form state
 	let depositAmount = $state('');
@@ -43,6 +47,7 @@
 	// Validation
 	const isValidForm = $derived(
 		wallet.isConnected &&
+		!isShutdown &&
 		parseFloat(depositAmount) > 0 &&
 		parseFloat(borrowAmount) >= 2000 && // Min debt is 2000 BOLD
 		parseFloat(interestRate) > 0
@@ -51,7 +56,7 @@
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
 
-		if (!wallet.address || !isValidForm) return;
+		if (!wallet.address || !isValidForm || isShutdown) return;
 
 		isSubmitting = true;
 
@@ -149,6 +154,13 @@
 				</div>
 			</div>
 		</div>
+
+		<!-- Branch shutdown notice -->
+		{#if isShutdown}
+			<Alert variant="error" title="Branch Shutdown">
+				The {collateral} branch is in shutdown mode. New loans cannot be opened on this branch.
+			</Alert>
+		{/if}
 
 		<!-- Warning -->
 		{#if ltv > 80}

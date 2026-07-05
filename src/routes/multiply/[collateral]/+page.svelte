@@ -5,7 +5,7 @@
 	import { Amount, RiskBadge, SummaryCard } from '$lib/components/display';
 	import { Button, Slider, Alert } from '$lib/components/ui';
 	import { TxModal } from '$lib/components/transactions';
-	import { wallet, prices } from '$lib/stores';
+	import { wallet, prices, shutdown } from '$lib/stores';
 	import { txContext, getOpenLeverageFlowDefinition, type OpenLeverageRequest } from '$lib/transactions';
 	import { BRANCHES } from '$lib/web3';
 	import {
@@ -23,6 +23,10 @@
 	// Get branch info
 	const branch = $derived(BRANCHES.find(b => b.symbol === collateralParam) ?? BRANCHES[0]);
 	const branchId = $derived(branch.id);
+
+	// Opening a leveraged trove reverts on-chain on a shutdown branch
+	// (upstream misses this guard; BorrowerOperations enforces it regardless)
+	const isShutdown = $derived(shutdown.isBranchShutdown(branchId));
 
 	// Form state
 	let depositAmount = $state('');
@@ -69,6 +73,7 @@
 	// Validation
 	const isValidPosition = $derived(
 		wallet.isConnected &&
+		!isShutdown &&
 		parseFloat(depositAmount) > 0 &&
 		leverageFactor >= LEVERAGE_FACTOR_MIN &&
 		leverageFactor <= maxLeverage
@@ -76,7 +81,7 @@
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
-		if (!wallet.address || !isValidPosition) return;
+		if (!wallet.address || !isValidPosition || isShutdown) return;
 
 		isSubmitting = true;
 		quoteError = null;
@@ -200,6 +205,13 @@
 				</div>
 			</div>
 		</div>
+
+		<!-- Branch shutdown notice -->
+		{#if isShutdown}
+			<Alert variant="error" title="Branch Shutdown">
+				The {branch.symbol} branch is in shutdown mode. New loans cannot be opened on this branch.
+			</Alert>
+		{/if}
 
 		<!-- Quote Error -->
 		{#if quoteError}

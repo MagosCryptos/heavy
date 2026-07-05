@@ -11,11 +11,13 @@
 
 <script lang="ts">
 	import { page } from '$app/stores';
+	import { goto } from '$app/navigation';
 	import { Screen } from '$lib/components/layout';
-	import { Tabs, TokenIcon } from '$lib/components/ui';
+	import { Tabs, TokenIcon, Alert } from '$lib/components/ui';
 	import { Amount, RiskBadge, TokenAmount } from '$lib/components/display';
 	import { TxModal } from '$lib/components/transactions';
-	import { troves, prices } from '$lib/stores';
+	import { troves, prices, shutdown } from '$lib/stores';
+	import type { BranchId } from '$lib/types';
 	import type { Snippet } from 'svelte';
 
 	let { children }: { children: Snippet } = $props();
@@ -90,7 +92,21 @@
 		}
 	});
 
+	// On a shutdown branch a loan can only be closed. Restrictions apply only
+	// when a real trove is loaded — never for the mock fallback, or an ETH
+	// shutdown would redirect users viewing the placeholder before data loads
+	const isShutdown = $derived(
+		userTrove ? shutdown.isBranchShutdown(userTrove.collateralIndex as BranchId) : false
+	);
+
+	$effect(() => {
+		if (isShutdown && currentTab !== 'close') {
+			goto(`/loan/close${troveId ? `?id=${troveId}` : ''}`, { replaceState: true });
+		}
+	});
+
 	function handleTabChange(tabId: string) {
+		if (isShutdown && tabId !== 'close') return;
 		const query = troveId ? `?id=${troveId}` : '';
 		window.location.href = `/loan/${tabId}${query}`;
 	}
@@ -130,10 +146,22 @@
 		</div>
 	</div>
 
-	<!-- Tab Navigation -->
-	<div class="tab-container">
-		<Tabs {tabs} active={currentTab} onchange={handleTabChange} />
-	</div>
+	<!-- Branch shutdown notice: adjustments unavailable, close only -->
+	{#if isShutdown}
+		<div class="shutdown-alert">
+			<Alert variant="error" title="Branch Shutdown">
+				The {loan.collateralSymbol} branch is in shutdown mode. Loan adjustments are not
+				available. You can only close your loan.
+			</Alert>
+		</div>
+	{/if}
+
+	<!-- Tab Navigation (hidden on shutdown branches: close is the only action) -->
+	{#if !isShutdown}
+		<div class="tab-container">
+			<Tabs {tabs} active={currentTab} onchange={handleTabChange} />
+		</div>
+	{/if}
 
 	<!-- Tab Content -->
 	<div class="tab-content">
@@ -194,6 +222,10 @@
 	.stat-label {
 		font-size: var(--text-sm);
 		color: var(--color-content-alt);
+	}
+
+	.shutdown-alert {
+		margin-bottom: var(--space-24);
 	}
 
 	.tab-container {
