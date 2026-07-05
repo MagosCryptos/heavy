@@ -12,6 +12,7 @@
 	} from '$lib/transactions';
 	import { wagmiConfig, getProtocolContract, getBranchContract } from '$lib/web3';
 	import { getBalance, readContracts } from '@wagmi/core';
+	import { getAllTroveExplorerLinks } from '$lib/utils/explorer';
 	import type { BranchId } from '$lib/types';
 
 	// Real token balances from the chain
@@ -168,8 +169,14 @@
 					</Button>
 				{/if}
 			</div>
-			{#if wallet.isConnected}
+			{#if wallet.isConnected && wallet.address}
 				<div class="wallet-address">{wallet.shortAddress}</div>
+				<div class="trove-explorer-links">
+					<span class="explorer-hint">Find your loans on:</span>
+					{#each getAllTroveExplorerLinks(wallet.address) as link}
+						<a href={link.url} target="_blank" rel="noopener noreferrer">{link.name} ↗</a>
+					{/each}
+				</div>
 			{:else}
 				<Button variant="primary" onclick={() => wallet.connect()}>Connect Wallet</Button>
 			{/if}
@@ -290,6 +297,28 @@
 		font-family: var(--font-mono);
 		font-size: var(--text-lg);
 		font-weight: var(--weight-medium);
+	}
+
+	.trove-explorer-links {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-8) var(--space-12);
+		margin-top: var(--space-8);
+		font-size: var(--text-sm);
+	}
+
+	.explorer-hint {
+		color: var(--color-content-alt);
+	}
+
+	.trove-explorer-links a {
+		color: var(--color-primary);
+		text-decoration: none;
+	}
+
+	.trove-explorer-links a:hover {
+		text-decoration: underline;
 	}
 
 	.balances-section,
