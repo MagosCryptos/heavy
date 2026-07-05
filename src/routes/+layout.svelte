@@ -6,7 +6,7 @@
 
 	// Initialize Web3 - this imports and runs AppKit setup
 	import { getAppKit } from '$lib/web3/appkit';
-	import { prices, pools } from '$lib/stores';
+	import { prices, pools, shutdown } from '$lib/stores';
 
 	let { children } = $props();
 
@@ -15,13 +15,15 @@
 		// Initialize AppKit for wallet connection
 		getAppKit();
 
-		// Start fetching prices and pool stats
+		// Start fetching prices, pool stats, and branch shutdown status
 		const stopPrices = prices.startAutoRefresh(30000); // 30 seconds
 		const stopPools = pools.startAutoRefresh(60000); // 60 seconds
+		const stopShutdown = shutdown.startAutoRefresh(12000); // 12 seconds, upstream parity
 
 		return () => {
 			stopPrices();
 			stopPools();
+			stopShutdown();
 		};
 	});
 </script>

@@ -1,0 +1,275 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+
+// Mock readContracts from wagmi
+const mockReadContracts = vi.fn();
+
+vi.mock('@wagmi/core', () => ({
+	readContracts: (...args: unknown[]) => mockReadContracts(...args)
+}));
+
+// Mock web3 module
+vi.mock('$lib/web3', () => ({
+	wagmiConfig: {},
+	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
+		abi: [],
+		address: `0x${branchId}${contractName}` as `0x${string}`
+	})),
+	BRANCHES: [
+		{ id: 0, symbol: 'ETH', name: 'Wrapped ETH' },
+		{ id: 1, symbol: 'WSTETH', name: 'Wrapped stETH' },
+		{ id: 2, symbol: 'RETH', name: 'Rocket Pool ETH' }
+	]
+}));
+
+// shutdownTime values: 0 = active, nonzero unix timestamp = shut down
+const SHUTDOWN_TIMESTAMP = 1750000000n;
+
+// Helper to create mock contract results
+function shutdownResults(
+	eth: bigint,
+	wsteth: bigint,
+	reth: bigint
+): { result: bigint; status: 'success' }[] {
+	return [
+		{ result: eth, status: 'success' },
+		{ result: wsteth, status: 'success' },
+		{ result: reth, status: 'success' }
+	];
+}
+
+describe('ShutdownStore Integration', () => {
+	beforeEach(async () => {
+		vi.clearAllMocks();
+		vi.useFakeTimers();
+		vi.resetModules();
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	describe('initialization', () => {
+		it('starts with empty branch statuses', async () => {
+			const { shutdown } = await import('$lib/stores/shutdown.svelte');
+
+			expect(shutdown.branchStatuses).toEqual([]);
+			expect(shutdown.loading).toBe(false);
+			expect(shutdown.error).toBe(null);
+			expect(shutdown.lastUpdated).toBe(null);
+		});
+
+		it('deriveds are empty initially', async () => {
+			const { shutdown } = await import('$lib/stores/shutdown.svelte');
+
+			expect(shutdown.isAnyShutdown).toBe(false);
+			expect(shutdown.branchesInShutdown).toEqual([]);
+			expect(shutdown.branchNamesInShutdown).toBe('');
+		});
+	});
+
+	describe('fetchShutdownStatus', () => {
+		it('parses all-active branches (shutdownTime 0)', async () => {
+			const { shutdown } = await import('$lib/stores/shutdown.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, 0n));
+
+			await shutdown.fetchShutdownStatus();
+
+			expect(shutdown.branchStatuses).toHaveLength(3);
+			expect(shutdown.branchStatuses.every((b) => !b.isShutdown)).toBe(true);
+			expect(shutdown.branchStatuses.every((b) => b.shutdownTime === 0)).toBe(true);
+			expect(shutdown.isAnyShutdown).toBe(false);
+			expect(shutdown.lastUpdated).not.toBe(null);
+		});
+
+		it('queries shutdownTime on each branch TroveManager', async () => {
+			const { shutdown } = await import('$lib/stores/shutdown.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, 0n));
+
+			await shutdown.fetchShutdownStatus();
+
+			const call = mockReadContracts.mock.calls[0]![1];
+			expect(call.allowFailure).toBe(true);
+			expect(call.contracts).toHaveLength(3);
+			expect(call.contracts[0]).toEqual(
+				expect.objectContaining({ address: '0x0TroveManager', functionName: 'shutdownTime' })
+			);
+			expect(call.contracts[2]).toEqual(
+				expect.objectContaining({ address: '0x2TroveManager', functionName: 'shutdownTime' })
+			);
+		});
+
+		it('flags a branch with nonzero shutdownTime as shut down', async () => {
+			const { shutdown } = await import('$lib/stores/shutdown.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, SHUTDOWN_TIMESTAMP, 0n));
+
+			await shutdown.fetchShutdownStatus();
+
+			const wsteth = shutdown.getBranchStatus(1);
+			expect(wsteth?.isShutdown).toBe(true);
+			expect(wsteth?.shutdownTime).toBe(Number(SHUTDOWN_TIMESTAMP));
+			expect(shutdown.getBranchStatus(0)?.isShutdown).toBe(false);
+			expect(shutdown.getBranchStatus(2)?.isShutdown).toBe(false);
+		});
+
+		it('preserves branch order and ids', async () => {
+			const { shutdown } = await import('$lib/stores/shutdown.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, SHUTDOWN_TIMESTAMP));
+
+			await shutdown.fetchShutdownStatus();
+
+			expect(shutdown.branchStatuses.map((b) => b.branchId)).toEqual([0, 1, 2]);
+			expect(shutdown.branchStatuses.map((b) => b.symbol)).toEqual(['ETH', 'WSTETH', 'RETH']);
+		});
+
+		it('skips branches whose read failed (fail-open)', async () => {
+			const { shutdown } = await import('$lib/stores/shutdown.svelte');
+
+			mockReadContracts.mockResolvedValueOnce([
+				{ result: SHUTDOWN_TIMESTAMP, status: 'success' },
+				{ error: new Error('read failed'), status: 'failure' },
+				{ result: 0n, status: 'success' }
+			]);
+
+			await shutdown.fetchShutdownStatus();
+
+			expect(shutdown.branchStatuses).toHaveLength(2);
+			expect(shutdown.isBranchShutdown(0)).toBe(true);
+			// Failed branch fails open
+			expect(shutdown.isBranchShutdown(1)).toBe(false);
+			expect(shutdown.isBranchShutdown(2)).toBe(false);
+		});
+
+		it('keeps previous statuses when the fetch rejects', async () => {
+			const { shutdown } = await import('$lib/stores/shutdown.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(shutdownResults(SHUTDOWN_TIMESTAMP, 0n, 0n));
+			await shutdown.fetchShutdownStatus();
+			expect(shutdown.isBranchShutdown(0)).toBe(true);
+
+			mockReadContracts.mockRejectedValueOnce(new Error('RPC down'));
+			await shutdown.fetchShutdownStatus();
+
+			expect(shutdown.error).toBeInstanceOf(Error);
+			expect(shutdown.loading).toBe(false);
+			// Previous statuses preserved
+			expect(shutdown.isBranchShutdown(0)).toBe(true);
+			expect(shutdown.branchStatuses).toHaveLength(3);
+		});
+	});
+
+	describe('isBranchShutdown', () => {
+		it('returns false before any fetch (fail-open)', async () => {
+			const { shutdown } = await import('$lib/stores/shutdown.svelte');
+
+			expect(shutdown.isBranchShutdown(0)).toBe(false);
+			expect(shutdown.isBranchShutdown(1)).toBe(false);
+		});
+
+		it('returns false for an unknown branch id', async () => {
+			const { shutdown } = await import('$lib/stores/shutdown.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, 0n));
+			await shutdown.fetchShutdownStatus();
+
+			expect(shutdown.isBranchShutdown(99 as any)).toBe(false);
+		});
+
+		it('returns true only for the shut-down branch', async () => {
+			const { shutdown } = await import('$lib/stores/shutdown.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, SHUTDOWN_TIMESTAMP));
+			await shutdown.fetchShutdownStatus();
+
+			expect(shutdown.isBranchShutdown(0)).toBe(false);
+			expect(shutdown.isBranchShutdown(1)).toBe(false);
+			expect(shutdown.isBranchShutdown(2)).toBe(true);
+		});
+	});
+
+	describe('derived values', () => {
+		it('reflects a mixed shutdown state', async () => {
+			const { shutdown } = await import('$lib/stores/shutdown.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(
+				shutdownResults(SHUTDOWN_TIMESTAMP, 0n, SHUTDOWN_TIMESTAMP)
+			);
+			await shutdown.fetchShutdownStatus();
+
+			expect(shutdown.isAnyShutdown).toBe(true);
+			expect(shutdown.branchesInShutdown.map((b) => b.symbol)).toEqual(['ETH', 'RETH']);
+			expect(shutdown.branchNamesInShutdown).toBe('ETH, RETH');
+		});
+
+		it('clears deriveds when a branch transitions back to active', async () => {
+			const { shutdown } = await import('$lib/stores/shutdown.svelte');
+
+			mockReadContracts.mockResolvedValueOnce(shutdownResults(SHUTDOWN_TIMESTAMP, 0n, 0n));
+			await shutdown.fetchShutdownStatus();
+			expect(shutdown.isAnyShutdown).toBe(true);
+
+			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, 0n));
+			await shutdown.fetchShutdownStatus();
+
+			expect(shutdown.isAnyShutdown).toBe(false);
+			expect(shutdown.branchesInShutdown).toEqual([]);
+			expect(shutdown.branchNamesInShutdown).toBe('');
+		});
+	});
+
+	describe('startAutoRefresh', () => {
+		it('fetches immediately on start', async () => {
+			const { shutdown } = await import('$lib/stores/shutdown.svelte');
+
+			mockReadContracts.mockResolvedValue(shutdownResults(0n, 0n, 0n));
+
+			shutdown.startAutoRefresh();
+
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
+		});
+
+		it('polls at the default 12s interval', async () => {
+			const { shutdown } = await import('$lib/stores/shutdown.svelte');
+
+			mockReadContracts.mockResolvedValue(shutdownResults(0n, 0n, 0n));
+
+			shutdown.startAutoRefresh();
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
+
+			await vi.advanceTimersByTimeAsync(11999);
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
+
+			await vi.advanceTimersByTimeAsync(1);
+			expect(mockReadContracts).toHaveBeenCalledTimes(2);
+		});
+
+		it('respects a custom interval', async () => {
+			const { shutdown } = await import('$lib/stores/shutdown.svelte');
+
+			mockReadContracts.mockResolvedValue(shutdownResults(0n, 0n, 0n));
+
+			shutdown.startAutoRefresh(5000);
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
+
+			await vi.advanceTimersByTimeAsync(5000);
+			expect(mockReadContracts).toHaveBeenCalledTimes(2);
+		});
+
+		it('cleanup function stops polling', async () => {
+			const { shutdown } = await import('$lib/stores/shutdown.svelte');
+
+			mockReadContracts.mockResolvedValue(shutdownResults(0n, 0n, 0n));
+
+			const cleanup = shutdown.startAutoRefresh();
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
+
+			cleanup();
+
+			await vi.advanceTimersByTimeAsync(60000);
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
+		});
+	});
+});
