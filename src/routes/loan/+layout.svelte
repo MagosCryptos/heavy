@@ -15,10 +15,10 @@
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import { Screen } from '$lib/components/layout';
-	import { Tabs, TokenIcon, Alert } from '$lib/components/ui';
+	import { Tabs, TokenIcon, Alert, Button, LoadingSpinner } from '$lib/components/ui';
 	import { Amount, RiskBadge, TokenAmount } from '$lib/components/display';
 	import { TxModal } from '$lib/components/transactions';
-	import { troves, prices, shutdown, protocolStats } from '$lib/stores';
+	import { troves, prices, shutdown, protocolStats, wallet } from '$lib/stores';
 	import { buildLoanView } from '$lib/utils/loanView';
 	import { getRedemptionRisk } from '$lib/utils/risk';
 	import type { BranchId, CollateralSymbol } from '$lib/types';
@@ -30,6 +30,14 @@
 	// page can be entered directly, so fetch once if the dashboard hasn't.
 	onMount(() => {
 		if (!protocolStats.lastUpdated) protocolStats.fetchStats();
+	});
+
+	// The loan page can be entered directly (deep link / reload), so the trove
+	// store may be empty — the dashboard is the only other place that fills it.
+	// Fetch for the connected account so real positions load instead of falling
+	// through to the placeholder below.
+	$effect(() => {
+		if (wallet.address) troves.fetchTroves(wallet.address);
 	});
 
 	// Trove lookup params: dashboard links use ?coll=<index>&trove=<troveId>,
@@ -60,7 +68,10 @@
 		return troves.troves[0] ?? null;
 	});
 
-	// Fallback mock data when no real trove
+	// Loan view for the current trove. The placeholder branch below is a typed
+	// fallback only — the template never renders loan data unless `userTrove`
+	// exists (see the connect / loading / not-found gating), so users never see
+	// these numbers; child routes only mount when a real trove is loaded.
 	const loan = $derived.by<LoanView>(() => {
 		if (userTrove) {
 			return buildLoanView(
@@ -68,7 +79,6 @@
 				prices.getPrice(userTrove.collateralSymbol as CollateralSymbol)
 			);
 		}
-		// Mock fallback
 		return {
 			id: '0',
 			troveId: '0',
@@ -126,83 +136,110 @@
 </script>
 
 <Screen title="Manage Loan" subtitle="Adjust collateral, debt, interest rate, or close your loan">
-	<!-- Loan Overview Card -->
-	<div class="loan-card">
-		<div class="loan-header">
-			<div class="collateral-info">
-				<TokenIcon symbol={loan.collateralSymbol} size="lg" />
-				<div class="collateral-details">
-					<span class="collateral-label">Collateral</span>
-					<TokenAmount value={loan.collateralAmount} symbol={loan.collateralSymbol} size="lg" />
-				</div>
-			</div>
-			{#if loan.riskLevel !== null}
-				<RiskBadge level={loan.riskLevel} showLabel />
-			{/if}
+	{#if !wallet.isConnected}
+		<div class="loan-state">
+			<p>Connect your wallet to manage your loan.</p>
+			<Button variant="primary" onclick={() => wallet.connect()}>Connect Wallet</Button>
 		</div>
-
-		<div class="loan-stats">
-			<div class="stat">
-				<span class="stat-label">Debt</span>
-				<TokenAmount value={loan.debtAmount} symbol="BOLD" />
-			</div>
-			<div class="stat">
-				<span class="stat-label">Interest Rate</span>
-				<Amount value={loan.interestRate} decimals={2} suffix="%" />
-			</div>
-			<div class="stat">
-				<span class="stat-label">LTV</span>
-				{#if loan.ltv !== null}
-					<Amount value={loan.ltv} decimals={1} suffix="%" />
-				{:else}
-					<span>—</span>
+	{:else if !userTrove && troves.loading}
+		<div class="loan-state">
+			<LoadingSpinner size="lg" />
+			<span>Loading your loan…</span>
+		</div>
+	{:else if !userTrove}
+		<div class="loan-state">
+			<p>No loan found for this account.</p>
+			<Button variant="primary" onclick={() => goto('/borrow/eth')}>Open a Position</Button>
+		</div>
+	{:else}
+		<!-- Loan Overview Card -->
+		<div class="loan-card">
+			<div class="loan-header">
+				<div class="collateral-info">
+					<TokenIcon symbol={loan.collateralSymbol} size="lg" />
+					<div class="collateral-details">
+						<span class="collateral-label">Collateral</span>
+						<TokenAmount value={loan.collateralAmount} symbol={loan.collateralSymbol} size="lg" />
+					</div>
+				</div>
+				{#if loan.riskLevel !== null}
+					<RiskBadge level={loan.riskLevel} showLabel />
 				{/if}
 			</div>
-			<div class="stat">
-				<span class="stat-label">Liquidation Price</span>
-				<Amount value={loan.liquidationPrice} prefix="$" decimals={0} />
-			</div>
-			{#if redemptionRisk !== null}
+
+			<div class="loan-stats">
 				<div class="stat">
-					<span class="stat-label" title="Loans with the lowest interest rate get redeemed first">
-						Redemption Risk
-					</span>
-					<RiskBadge
-						level={redemptionRisk === 'liquidatable' ? 'critical' : redemptionRisk}
-						showLabel
-					/>
+					<span class="stat-label">Debt</span>
+					<TokenAmount value={loan.debtAmount} symbol="BOLD" />
 				</div>
-			{/if}
+				<div class="stat">
+					<span class="stat-label">Interest Rate</span>
+					<Amount value={loan.interestRate} decimals={2} suffix="%" />
+				</div>
+				<div class="stat">
+					<span class="stat-label">LTV</span>
+					{#if loan.ltv !== null}
+						<Amount value={loan.ltv} decimals={1} suffix="%" />
+					{:else}
+						<span>—</span>
+					{/if}
+				</div>
+				<div class="stat">
+					<span class="stat-label">Liquidation Price</span>
+					<Amount value={loan.liquidationPrice} prefix="$" decimals={0} />
+				</div>
+				{#if redemptionRisk !== null}
+					<div class="stat">
+						<span class="stat-label" title="Loans with the lowest interest rate get redeemed first">
+							Redemption Risk
+						</span>
+						<RiskBadge
+							level={redemptionRisk === 'liquidatable' ? 'critical' : redemptionRisk}
+							showLabel
+						/>
+					</div>
+				{/if}
+			</div>
 		</div>
-	</div>
 
-	<!-- Branch shutdown notice: adjustments unavailable, close only -->
-	{#if isShutdown}
-		<div class="shutdown-alert">
-			<Alert variant="error" title="Branch Shutdown">
-				The {loan.collateralSymbol} branch is in shutdown mode. Loan adjustments are not
-				available. You can only close your loan.
-			</Alert>
+		<!-- Branch shutdown notice: adjustments unavailable, close only -->
+		{#if isShutdown}
+			<div class="shutdown-alert">
+				<Alert variant="error" title="Branch Shutdown">
+					The {loan.collateralSymbol} branch is in shutdown mode. Loan adjustments are not
+					available. You can only close your loan.
+				</Alert>
+			</div>
+		{/if}
+
+		<!-- Tab Navigation (hidden on shutdown branches: close is the only action) -->
+		{#if !isShutdown}
+			<div class="tab-container">
+				<Tabs {tabs} active={currentTab} onchange={handleTabChange} />
+			</div>
+		{/if}
+
+		<!-- Tab Content -->
+		<div class="tab-content">
+			{@render children()}
 		</div>
+
+		<!-- Transaction Modal -->
+		<TxModal />
 	{/if}
-
-	<!-- Tab Navigation (hidden on shutdown branches: close is the only action) -->
-	{#if !isShutdown}
-		<div class="tab-container">
-			<Tabs {tabs} active={currentTab} onchange={handleTabChange} />
-		</div>
-	{/if}
-
-	<!-- Tab Content -->
-	<div class="tab-content">
-		{@render children()}
-	</div>
-
-	<!-- Transaction Modal -->
-	<TxModal />
 </Screen>
 
 <style>
+	.loan-state {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-16);
+		padding: var(--space-48) var(--space-24);
+		color: var(--color-content-alt);
+		text-align: center;
+	}
+
 	.loan-card {
 		display: flex;
 		flex-direction: column;

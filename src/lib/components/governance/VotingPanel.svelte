@@ -137,7 +137,6 @@
 
 			// Calculate LQTY amounts from percentages, over the submittable
 			// allocations only — inactive initiatives revert allocateLQTY
-			let remainingLQTY = stakedLQTY;
 			const entries = Object.entries(submittableAllocations);
 
 			for (let i = 0; i < entries.length; i++) {
@@ -146,15 +145,12 @@
 
 				initiatives.push(address as Address);
 
-				// Calculate LQTY amount for this allocation
-				let amount: bigint;
-				if (i === entries.length - 1) {
-					// Last allocation gets remaining to avoid rounding issues
-					amount = remainingLQTY;
-				} else {
-					amount = (stakedLQTY * BigInt(Math.floor(allocation.percentage * 10000))) / 10000n;
-					remainingLQTY -= amount;
-				}
+				// Each initiative gets exactly its own chosen share of the stake.
+				// Flooring keeps the summed allocation at or below the user's
+				// stake (a few wei of dust may go unallocated, which is harmless).
+				// Partial allocations (total < 100%) must NOT dump the unallocated
+				// remainder onto the last initiative.
+				const amount = (stakedLQTY * BigInt(Math.floor(allocation.percentage * 10000))) / 10000n;
 
 				if (allocation.vote === 'for') {
 					votes.push(amount);

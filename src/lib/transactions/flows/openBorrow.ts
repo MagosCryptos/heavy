@@ -4,6 +4,7 @@ import { writeContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract, getProtocolContract } from '$lib/web3';
 import { getTroveOperationHints } from '../hints';
 import { needsCollateralApproval, approveCollateralForBorrowing } from '../approvals';
+import { withOwnerIndexRetry } from '../retry';
 import type { OpenBorrowRequest, TxStepDefinition } from '../types';
 import type { Address } from '$lib/types';
 
@@ -65,54 +66,61 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 
 	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
 
-	// For ETH branch, use LeverageWETHZapper
-	// For LST branches, use the standard BorrowerOperations
-	if (request.branchId === 0) {
-		// ETH branch - use Zapper with raw ETH
-		const zapper = getBranchContract(request.branchId, 'LeverageWETHZapper');
+	// Each owner+branch pair needs a unique ownerIndex; a taken index reverts
+	// with TroveExists. Start at 0 and let the helper increment on conflict so
+	// a user can open more than one trove on the same branch.
+	return withOwnerIndexRetry(0, (ownerIndex) => {
+		const ownerIndexBn = BigInt(ownerIndex);
 
-		return writeContract(wagmiConfig, {
-			...zapper,
-			functionName: 'openTroveWithRawETH',
-			args: [
-				{
-					owner: request.account,
-					ownerIndex: 0n, // First trove for this owner
-					collAmount: 0n, // Collateral sent as value
-					boldAmount: request.borrowAmount,
+		// For ETH branch, use LeverageWETHZapper
+		// For LST branches, use the standard BorrowerOperations
+		if (request.branchId === 0) {
+			// ETH branch - use Zapper with raw ETH
+			const zapper = getBranchContract(request.branchId, 'LeverageWETHZapper');
+
+			return writeContract(wagmiConfig, {
+				...zapper,
+				functionName: 'openTroveWithRawETH',
+				args: [
+					{
+						owner: request.account,
+						ownerIndex: ownerIndexBn,
+						collAmount: 0n, // Collateral sent as value
+						boldAmount: request.borrowAmount,
+						upperHint,
+						lowerHint,
+						annualInterestRate: request.interestRate,
+						batchManager: '0x0000000000000000000000000000000000000000' as Address,
+						maxUpfrontFee: request.maxUpfrontFee,
+						addManager: '0x0000000000000000000000000000000000000000' as Address,
+						removeManager: '0x0000000000000000000000000000000000000000' as Address,
+						receiver: '0x0000000000000000000000000000000000000000' as Address
+					}
+				],
+				value: request.collateralAmount + ETH_GAS_COMPENSATION
+			});
+		} else {
+			// LST branch - use standard BorrowerOperations
+			// Note: Gas compensation is handled via WETH for LST branches
+			return writeContract(wagmiConfig, {
+				...borrowerOps,
+				functionName: 'openTrove',
+				args: [
+					request.account, // owner
+					ownerIndexBn, // ownerIndex
+					request.collateralAmount, // collAmount
+					request.borrowAmount, // boldAmount
 					upperHint,
 					lowerHint,
-					annualInterestRate: request.interestRate,
-					batchManager: '0x0000000000000000000000000000000000000000' as Address,
-					maxUpfrontFee: request.maxUpfrontFee,
-					addManager: '0x0000000000000000000000000000000000000000' as Address,
-					removeManager: '0x0000000000000000000000000000000000000000' as Address,
-					receiver: '0x0000000000000000000000000000000000000000' as Address
-				}
-			],
-			value: request.collateralAmount + ETH_GAS_COMPENSATION
-		});
-	} else {
-		// LST branch - use standard BorrowerOperations
-		// Note: Gas compensation is handled via WETH for LST branches
-		return writeContract(wagmiConfig, {
-			...borrowerOps,
-			functionName: 'openTrove',
-			args: [
-				request.account, // owner
-				0n, // ownerIndex
-				request.collateralAmount, // collAmount
-				request.borrowAmount, // boldAmount
-				upperHint,
-				lowerHint,
-				request.interestRate, // annualInterestRate
-				request.maxUpfrontFee, // maxUpfrontFee
-				'0x0000000000000000000000000000000000000000' as Address, // addManager
-				'0x0000000000000000000000000000000000000000' as Address, // removeManager
-				'0x0000000000000000000000000000000000000000' as Address // receiver
-			]
-		});
-	}
+					request.interestRate, // annualInterestRate
+					request.maxUpfrontFee, // maxUpfrontFee
+					'0x0000000000000000000000000000000000000000' as Address, // addManager
+					'0x0000000000000000000000000000000000000000' as Address, // removeManager
+					'0x0000000000000000000000000000000000000000' as Address // receiver
+				]
+			});
+		}
+	});
 }
 
 /**

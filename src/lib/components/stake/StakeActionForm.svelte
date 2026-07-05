@@ -114,9 +114,15 @@
 				};
 				await txContext.startFlow(request, getUnstakeLqtyFlowDefinition(request));
 			}
-			amount = '';
-			await governance.refresh(wallet.address as Address);
-			refreshNonce += 1;
+			// startFlow resolves even when a step fails (the context records the
+			// error on the flow rather than throwing), so only treat the form as
+			// done when the flow actually succeeded — otherwise keep the amount
+			// so the user can retry.
+			if (txContext.isComplete) {
+				amount = '';
+				await governance.refresh(wallet.address as Address);
+				refreshNonce += 1;
+			}
 		} catch (error) {
 			console.error(`Failed to start ${mode} flow:`, error);
 		} finally {

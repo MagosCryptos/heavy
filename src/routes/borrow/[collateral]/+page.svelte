@@ -17,7 +17,9 @@
 		predictOpenTroveUpfrontFee,
 		type OpenBorrowRequest
 	} from '$lib/transactions';
-	import { parseEther, maxUint256 } from 'viem';
+	import { wagmiConfig, getBranchContract } from '$lib/web3';
+	import { getBalance, readContract } from '@wagmi/core';
+	import { parseEther, formatEther, maxUint256 } from 'viem';
 	import type { BranchId } from '$lib/types';
 	import { BRANCH_MCR, getLoanDetails } from '$lib/utils/risk';
 
@@ -43,6 +45,40 @@
 		prices.formattedPrices[collateral as keyof typeof prices.formattedPrices] ?? null
 	);
 	const hasPrice = $derived(collateralPrice !== null);
+
+	// The user's real collateral balance backs the Max button. ETH is the
+	// native balance (opened via the raw-ETH zapper); LSTs are the branch
+	// CollToken. Null (Max hidden) until a balance is known.
+	let collateralBalance = $state<bigint | null>(null);
+	$effect(() => {
+		const account = wallet.address;
+		const bid = branchId;
+		if (!account) {
+			collateralBalance = null;
+			return;
+		}
+		let cancelled = false;
+		const request =
+			bid === 0
+				? getBalance(wagmiConfig, { address: account }).then((b) => b.value)
+				: (readContract(wagmiConfig, {
+						...getBranchContract(bid as BranchId, 'CollToken'),
+						functionName: 'balanceOf',
+						args: [account]
+					}) as Promise<bigint>);
+		request
+			.then((balance) => {
+				if (!cancelled) collateralBalance = balance;
+			})
+			.catch((error) => {
+				console.error('Failed to fetch collateral balance:', error);
+				if (!cancelled) collateralBalance = null;
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+	const maxCollateral = $derived(collateralBalance !== null ? formatEther(collateralBalance) : '');
 
 	// Calculations
 	const depositValue = $derived(
@@ -176,7 +212,7 @@
 			symbol={collateral}
 			label="Deposit Collateral"
 			secondaryValue={depositValue !== null && depositValue > 0 ? `$${depositValue.toLocaleString()}` : ''}
-			maxValue="10.5"
+			maxValue={maxCollateral}
 			placeholder="0.00"
 		/>
 

@@ -2,7 +2,7 @@
 
 import { writeContract, readContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract, getProtocolContract } from '$lib/web3';
-import { needsBoldApproval, approveBoldForRepayment } from '../approvals';
+import { needsApproval, approveBold } from '../approvals';
 import type { CloseTroveRequest, TxStepDefinition } from '../types';
 import type { Address } from '$lib/types';
 
@@ -29,19 +29,23 @@ export async function getCloseTroveSteps(request: CloseTroveRequest): Promise<Tx
 	const data = troveData as unknown as readonly [bigint, bigint, bigint, number, bigint, bigint, bigint, bigint, `0x${string}`, bigint];
 	const debt = data[0]; // Debt is at index 0
 
-	// Check if BOLD approval is needed for repayment
-	const needsApproval = await needsBoldApproval(
-		request.branchId,
-		request.account,
-		debt
-	);
+	// The contract that pulls BOLD to repay is the spender that must be
+	// approved: the zapper on the ETH branch (closeTroveToRawETH), otherwise
+	// BorrowerOperations. Approving the wrong one makes the close revert.
+	const boldToken = getProtocolContract('BoldToken');
+	const spender =
+		request.branchId === 0
+			? getBranchContract(request.branchId, 'LeverageWETHZapper').address
+			: getBranchContract(request.branchId, 'BorrowerOperations').address;
 
-	if (needsApproval) {
+	const needsBold = await needsApproval(boldToken.address, request.account, spender, debt);
+
+	if (needsBold) {
 		steps.push({
 			id: 'approveBold',
 			label: 'Approve BOLD',
 			execute: async () => {
-				return approveBoldForRepayment(request.branchId, debt);
+				return approveBold(spender, debt);
 			}
 		});
 	}
