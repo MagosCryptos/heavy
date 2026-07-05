@@ -1,14 +1,19 @@
 <script lang="ts">
 	import { page } from '$app/stores';
 	import { Screen } from '$lib/components/layout';
-	import { AmountInput, InterestRateField, CollateralSelector } from '$lib/components/forms';
+	import {
+		AmountInput,
+		InterestRateField,
+		CollateralSelector,
+		RiskAcknowledgment
+	} from '$lib/components/forms';
 	import { Amount, RiskBadge, SummaryCard } from '$lib/components/display';
 	import { Button, Slider, Alert } from '$lib/components/ui';
 	import { TxModal } from '$lib/components/transactions';
 	import { wallet, prices, shutdown } from '$lib/stores';
 	import { txContext, getOpenLeverageFlowDefinition, type OpenLeverageRequest } from '$lib/transactions';
 	import { BRANCHES } from '$lib/web3';
-	import { BRANCH_MCR } from '$lib/utils/risk';
+	import { BRANCH_MCR, getLoanDetails } from '$lib/utils/risk';
 	import {
 		LEVERAGE_FACTOR_MIN,
 		getMaxLeverageFactor,
@@ -75,6 +80,21 @@
 	const maxLtv = $derived(1 / minCollRatio);
 	const riskLevel = $derived<RiskLevel>(getLiquidationRisk(ltv, maxLtv));
 
+	// Protocol-correct loan status for the leveraged position (uses total
+	// exposure as the collateral), driving the acknowledgment gate below and
+	// mirroring the reference LeverageScreen's agreeToLiquidationRisk flow.
+	const loanDetails = $derived(
+		getLoanDetails(
+			totalExposure || null,
+			borrowAmount || null,
+			parseFloat(interestRate) || null,
+			minCollRatio,
+			livePrice
+		)
+	);
+	const status = $derived(loanDetails.status);
+	let acknowledged = $state(false);
+
 	// Validation
 	const isValidPosition = $derived(
 		wallet.isConnected &&
@@ -82,7 +102,12 @@
 		hasPrice &&
 		parseFloat(depositAmount) > 0 &&
 		leverageFactor >= LEVERAGE_FACTOR_MIN &&
-		leverageFactor <= maxLeverage
+		leverageFactor <= maxLeverage &&
+		// Require an explicit acknowledgment for an at-risk position, and block
+		// outright when it would be liquidatable or underwater
+		(status !== 'at-risk' || acknowledged) &&
+		status !== 'liquidatable' &&
+		status !== 'underwater'
 	);
 
 	async function handleSubmit(e: Event) {
@@ -236,12 +261,8 @@
 			</Alert>
 		{/if}
 
-		<!-- Warning -->
-		{#if ltv > 0.8}
-			<Alert variant="warning" title="High Risk Warning">
-				Your leveraged position has a high LTV ratio and may be liquidated if the collateral price drops.
-			</Alert>
-		{/if}
+		<!-- Liquidation-risk acknowledgment gate -->
+		<RiskAcknowledgment {status} bind:acknowledged />
 
 		<!-- Info -->
 		<Alert variant="info" title="How Leverage Works">

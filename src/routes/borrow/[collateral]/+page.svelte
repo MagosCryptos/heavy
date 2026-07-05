@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/stores';
 	import { Screen } from '$lib/components/layout';
-	import { AmountInput, InterestRateField, CollateralSelector } from '$lib/components/forms';
+	import {
+		AmountInput,
+		InterestRateField,
+		CollateralSelector,
+		RiskAcknowledgment
+	} from '$lib/components/forms';
 	import { Amount, RiskBadge } from '$lib/components/display';
 	import { Button, Alert } from '$lib/components/ui';
 	import { TxModal } from '$lib/components/transactions';
@@ -14,7 +19,7 @@
 	} from '$lib/transactions';
 	import { parseEther, maxUint256 } from 'viem';
 	import type { BranchId } from '$lib/types';
-	import { BRANCH_MCR } from '$lib/utils/risk';
+	import { BRANCH_MCR, getLoanDetails } from '$lib/utils/risk';
 
 	const collateral = $derived($page.params.collateral?.toUpperCase() ?? 'ETH');
 
@@ -97,6 +102,21 @@
 		};
 	});
 
+	// Protocol-correct loan status (healthy / at-risk / liquidatable /
+	// underwater) from the shared risk model — drives the acknowledgment gate
+	// below and mirrors the reference frontend's agreeToLiquidationRisk flow.
+	const loanDetails = $derived(
+		getLoanDetails(
+			parseFloat(depositAmount) || null,
+			borrowValue || null,
+			parseFloat(interestRate) || null,
+			BRANCH_MCR[branchId] ?? 1.1,
+			collateralPrice
+		)
+	);
+	const status = $derived(loanDetails.status);
+	let acknowledged = $state(false);
+
 	// Validation
 	const isValidForm = $derived(
 		wallet.isConnected &&
@@ -104,7 +124,12 @@
 		hasPrice &&
 		parseFloat(depositAmount) > 0 &&
 		parseFloat(borrowAmount) >= 2000 && // Min debt is 2000 BOLD
-		parseFloat(interestRate) > 0
+		parseFloat(interestRate) > 0 &&
+		// Require an explicit acknowledgment for an at-risk open, and block
+		// outright when the position would be liquidatable or underwater
+		(status !== 'at-risk' || acknowledged) &&
+		status !== 'liquidatable' &&
+		status !== 'underwater'
 	);
 
 	async function handleSubmit(e: Event) {
@@ -241,12 +266,8 @@
 			</Alert>
 		{/if}
 
-		<!-- Warning -->
-		{#if ltv !== null && ltv > 80}
-			<Alert variant="warning" title="High Risk Warning">
-				Your position has a high LTV ratio and may be liquidated if the collateral price drops.
-			</Alert>
-		{/if}
+		<!-- Liquidation-risk acknowledgment gate -->
+		<RiskAcknowledgment {status} bind:acknowledged />
 
 		<!-- Submit Button -->
 		{#if !wallet.isConnected}
