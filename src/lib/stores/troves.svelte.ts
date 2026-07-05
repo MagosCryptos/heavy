@@ -11,6 +11,7 @@ import {
 	type FormattedTrove
 } from '$lib/graphql';
 import { prices } from './prices.svelte';
+import { createSequenceGuard } from '$lib/utils/sequenceGuard';
 
 // Collateral symbols for formatting
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
@@ -27,6 +28,10 @@ class TrovesStore {
 
 	// Borrower info
 	borrowerInfo = $state<{ troves: number; trovesByCollateral: number[] } | null>(null);
+
+	// Latest-wins guard: a slow fetchTroves for a previous account must not
+	// overwrite a newer one (wallet A→B switch fires two concurrent fetches).
+	#guard = createSequenceGuard();
 
 	// Formatted troves with calculated values
 	troves = $derived.by<FormattedTrove[]>(() => {
@@ -88,6 +93,7 @@ class TrovesStore {
 	async fetchTroves(borrower: string, activeOnly = false) {
 		if (typeof window === 'undefined') return;
 
+		const token = this.#guard.next();
 		this.loading = true;
 		this.error = null;
 
@@ -97,13 +103,15 @@ class TrovesStore {
 				borrower: borrower.toLowerCase()
 			});
 
+			if (!this.#guard.isCurrent(token)) return; // superseded by a newer fetch
 			this.rawTroves = data.troves;
 			this.lastUpdated = new Date();
 		} catch (e) {
+			if (!this.#guard.isCurrent(token)) return;
 			this.error = e instanceof Error ? e : new Error('Failed to fetch troves');
 			console.error('Failed to fetch troves:', e);
 		} finally {
-			this.loading = false;
+			if (this.#guard.isCurrent(token)) this.loading = false;
 		}
 	}
 
@@ -158,6 +166,9 @@ class TrovesStore {
 	 * Clear all trove data
 	 */
 	clear() {
+		// Invalidate any in-flight fetch so a slow response can't repopulate
+		// after disconnect.
+		this.#guard.invalidate();
 		this.rawTroves = [];
 		this.borrowerInfo = null;
 		this.error = null;

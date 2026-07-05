@@ -7,21 +7,27 @@ const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const MOCK_TX_HASH = '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
 const MOCK_TROVE_ID = '12345';
 
-// Mock trove data structure from TroveManager.Troves()
-// Returns: [debt, coll, stake, status, arrayIndex, lastDebtUpdateTime, lastInterestRateAdjTime, annualInterestRate, interestBatchManager, batchDebtShares]
+// Mock result of TroveManager.getLatestTroveData() — the close flow approves
+// against entireDebt (recorded debt + accrued interest), not the stale
+// Troves.debt tuple.
 function createMockTroveData(debt: bigint, coll: bigint = 1000000000000000000n) {
-	return [
-		debt, // debt
-		coll, // coll
-		0n, // stake
-		1, // status (1 = active)
-		0n, // arrayIndex
-		0n, // lastDebtUpdateTime
-		0n, // lastInterestRateAdjTime
-		50000000000000000n, // annualInterestRate (5%)
-		'0x0000000000000000000000000000000000000000' as `0x${string}`, // interestBatchManager
-		0n // batchDebtShares
-	] as const;
+	return {
+		entireDebt: debt,
+		entireColl: coll,
+		redistBoldDebtGain: 0n,
+		redistCollGain: 0n,
+		accruedInterest: 0n,
+		recordedDebt: debt,
+		annualInterestRate: 50000000000000000n, // 5%
+		weightedRecordedDebt: 0n,
+		accruedBatchManagementFee: 0n,
+		lastInterestRateAdjTime: 0n
+	};
+}
+
+// Approval covers entireDebt + 10% headroom (see closeTrove flow).
+function approvalNeeded(debt: bigint): bigint {
+	return debt + debt / 10n;
 }
 
 // Mock wagmi functions
@@ -73,11 +79,11 @@ describe('CloseTrove Flow Integration', () => {
 				troveId: MOCK_TROVE_ID
 			};
 
-			it('reads trove data from TroveManager', async () => {
+			it('reads live trove data from TroveManager', async () => {
 				const mockDebt = 2000000000000000000000n; // 2000 BOLD
 				mockReadContract
-					.mockResolvedValueOnce(createMockTroveData(mockDebt)) // Troves call
-					.mockResolvedValueOnce(mockDebt + 1n); // allowance (sufficient)
+					.mockResolvedValueOnce(createMockTroveData(mockDebt)) // getLatestTroveData call
+					.mockResolvedValueOnce(mockDebt * 2n); // allowance (sufficient)
 
 				const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
@@ -86,7 +92,7 @@ describe('CloseTrove Flow Integration', () => {
 				expect(mockReadContract).toHaveBeenCalledWith(
 					expect.anything(),
 					expect.objectContaining({
-						functionName: 'Troves',
+						functionName: 'getLatestTroveData',
 						args: [BigInt(MOCK_TROVE_ID)]
 					})
 				);
@@ -96,7 +102,7 @@ describe('CloseTrove Flow Integration', () => {
 				const mockDebt = 1000000000000000000000n;
 				mockReadContract
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
-					.mockResolvedValueOnce(mockDebt + 1n);
+					.mockResolvedValueOnce(mockDebt * 2n);
 
 				const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
@@ -166,11 +172,11 @@ describe('CloseTrove Flow Integration', () => {
 				expect(steps[0].id).toBe('approveBold');
 			});
 
-			it('skips approval when allowance equals debt', async () => {
+			it('skips approval when allowance covers debt plus buffer', async () => {
 				const mockDebt = 2000000000000000000000n;
 				mockReadContract
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
-					.mockResolvedValueOnce(mockDebt); // Exact amount
+					.mockResolvedValueOnce(approvalNeeded(mockDebt)); // Exactly debt + 10%
 
 				const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
@@ -178,6 +184,20 @@ describe('CloseTrove Flow Integration', () => {
 
 				expect(steps.length).toBe(1);
 				expect(steps[0].id).toBe('closeTrove');
+			});
+
+			it('requires approval when allowance covers debt but not the buffer', async () => {
+				const mockDebt = 2000000000000000000000n;
+				mockReadContract
+					.mockResolvedValueOnce(createMockTroveData(mockDebt))
+					.mockResolvedValueOnce(mockDebt); // exact debt, no headroom for accrued interest
+
+				const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
+
+				const steps = await getCloseTroveSteps(baseRequest);
+
+				expect(steps.length).toBe(2);
+				expect(steps[0].id).toBe('approveBold');
 			});
 
 			it('skips approval when allowance exceeds debt', async () => {
@@ -236,7 +256,7 @@ describe('CloseTrove Flow Integration', () => {
 				const mockDebt = 1000000000000000000000n;
 				mockReadContract
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
-					.mockResolvedValueOnce(mockDebt + 1n);
+					.mockResolvedValueOnce(mockDebt * 2n);
 
 				const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
@@ -258,7 +278,7 @@ describe('CloseTrove Flow Integration', () => {
 				const mockDebt = 1000000000000000000000n;
 				mockReadContract
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
-					.mockResolvedValueOnce(mockDebt + 1n);
+					.mockResolvedValueOnce(mockDebt * 2n);
 
 				const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
@@ -279,7 +299,7 @@ describe('CloseTrove Flow Integration', () => {
 				const mockDebt = 1000000000000000000000n;
 				mockReadContract
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
-					.mockResolvedValueOnce(mockDebt + 1n);
+					.mockResolvedValueOnce(mockDebt * 2n);
 
 				const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
@@ -311,7 +331,7 @@ describe('CloseTrove Flow Integration', () => {
 				const mockDebt = 1000000000000000000000n;
 				mockReadContract
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
-					.mockResolvedValueOnce(mockDebt + 1n);
+					.mockResolvedValueOnce(mockDebt * 2n);
 
 				const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
@@ -330,7 +350,7 @@ describe('CloseTrove Flow Integration', () => {
 				const mockDebt = 1000000000000000000000n;
 				mockReadContract
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
-					.mockResolvedValueOnce(mockDebt + 1n);
+					.mockResolvedValueOnce(mockDebt * 2n);
 
 				const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
@@ -345,7 +365,7 @@ describe('CloseTrove Flow Integration', () => {
 				const mockDebt = 1000000000000000000000n;
 				mockReadContract
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
-					.mockResolvedValueOnce(mockDebt + 1n);
+					.mockResolvedValueOnce(mockDebt * 2n);
 
 				const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
@@ -361,7 +381,7 @@ describe('CloseTrove Flow Integration', () => {
 				const mockDebt = 1000000000000000000000n;
 				mockReadContract
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
-					.mockResolvedValueOnce(mockDebt + 1n);
+					.mockResolvedValueOnce(mockDebt * 2n);
 
 				const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
@@ -387,7 +407,7 @@ describe('CloseTrove Flow Integration', () => {
 				const mockDebt = 1000000000000000000000n;
 				mockReadContract
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
-					.mockResolvedValueOnce(mockDebt + 1n);
+					.mockResolvedValueOnce(mockDebt * 2n);
 
 				const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
@@ -413,7 +433,7 @@ describe('CloseTrove Flow Integration', () => {
 				const mockDebt = 1000000000000000000000n;
 				mockReadContract
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
-					.mockResolvedValueOnce(mockDebt + 1n);
+					.mockResolvedValueOnce(mockDebt * 2n);
 
 				const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
@@ -556,7 +576,7 @@ describe('CloseTrove Flow Integration', () => {
 			const mockDebt = 1000000000000000000000n;
 			mockReadContract
 				.mockResolvedValueOnce(createMockTroveData(mockDebt))
-				.mockResolvedValueOnce(mockDebt + 1n);
+				.mockResolvedValueOnce(mockDebt * 2n);
 
 			const { getCloseTroveFlowDefinition } = await import('$lib/transactions/flows/closeTrove');
 
@@ -614,7 +634,7 @@ describe('CloseTrove Flow Integration', () => {
 			const mockDebt = 1000000000000000000000n;
 			mockReadContract
 				.mockResolvedValueOnce(createMockTroveData(mockDebt))
-				.mockResolvedValueOnce(mockDebt + 1n); // Sufficient allowance
+				.mockResolvedValueOnce(mockDebt * 2n); // Sufficient allowance
 			mockWriteContract.mockRejectedValueOnce(new Error('Transaction reverted'));
 
 			const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
@@ -699,7 +719,7 @@ describe('CloseTrove Flow Integration', () => {
 			const mockDebt = 1000000000000000000000n;
 			mockReadContract
 				.mockResolvedValueOnce(createMockTroveData(mockDebt))
-				.mockResolvedValueOnce(mockDebt + 1n);
+				.mockResolvedValueOnce(mockDebt * 2n);
 
 			const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
@@ -719,7 +739,7 @@ describe('CloseTrove Flow Integration', () => {
 			const mockDebt = 1000000000000000000000n;
 			mockReadContract
 				.mockResolvedValueOnce(createMockTroveData(mockDebt))
-				.mockResolvedValueOnce(mockDebt + 1n);
+				.mockResolvedValueOnce(mockDebt * 2n);
 
 			const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
@@ -745,7 +765,7 @@ describe('CloseTrove Flow Integration', () => {
 			const mockDebt = 1000000000000000000000n;
 			mockReadContract
 				.mockResolvedValueOnce(createMockTroveData(mockDebt))
-				.mockResolvedValueOnce(mockDebt + 1n);
+				.mockResolvedValueOnce(mockDebt * 2n);
 
 			const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
@@ -771,7 +791,7 @@ describe('CloseTrove Flow Integration', () => {
 			const mockDebt = 1000000000000000000000n;
 			mockReadContract
 				.mockResolvedValueOnce(createMockTroveData(mockDebt))
-				.mockResolvedValueOnce(mockDebt + 1n);
+				.mockResolvedValueOnce(mockDebt * 2n);
 
 			const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
@@ -794,22 +814,10 @@ describe('CloseTrove Flow Integration', () => {
 		});
 
 		it('reads debt regardless of trove status', async () => {
-			// Create trove data with status=2 (closedByOwner)
 			const mockDebt = 1000000000000000000000n;
-			const troveData = [
-				mockDebt,
-				1000000000000000000n,
-				0n,
-				2, // closedByOwner status
-				0n,
-				0n,
-				0n,
-				50000000000000000n,
-				'0x0000000000000000000000000000000000000000' as `0x${string}`,
-				0n
-			] as const;
-
-			mockReadContract.mockResolvedValueOnce(troveData).mockResolvedValueOnce(mockDebt + 1n);
+			mockReadContract
+				.mockResolvedValueOnce(createMockTroveData(mockDebt))
+				.mockResolvedValueOnce(mockDebt * 2n);
 
 			const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
@@ -819,30 +827,17 @@ describe('CloseTrove Flow Integration', () => {
 			expect(steps[0].id).toBe('closeTrove');
 		});
 
-		it('uses debt at index 0 of trove data array', async () => {
-			// Verify we're reading the correct index
+		it('reads entireDebt via getLatestTroveData then checks allowance', async () => {
 			const mockDebt = 999888777666555444333n;
-			const troveData = [
-				mockDebt, // debt at index 0
-				1000000000000000000n, // coll at index 1
-				500000000000000000n, // stake at index 2
-				1, // status
-				5n,
-				1234567890n,
-				1234567891n,
-				75000000000000000n, // 7.5% interest rate
-				'0x0000000000000000000000000000000000000000' as `0x${string}`,
-				100n
-			] as const;
-
-			mockReadContract.mockResolvedValueOnce(troveData).mockResolvedValueOnce(0n); // Insufficient allowance
+			mockReadContract
+				.mockResolvedValueOnce(createMockTroveData(mockDebt))
+				.mockResolvedValueOnce(0n); // Insufficient allowance
 
 			const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
 			await getCloseTroveSteps(baseRequest);
 
-			// The allowance check should use the debt from index 0
-			// Second call is the allowance check
+			// One read for getLatestTroveData, one for the allowance check
 			expect(mockReadContract).toHaveBeenCalledTimes(2);
 		});
 	});
@@ -855,7 +850,7 @@ describe('CloseTrove Flow Integration', () => {
 			troveId: MOCK_TROVE_ID
 		};
 
-		it('approves for the exact debt amount read from trove', async () => {
+		it('approves for entireDebt plus a 10% buffer', async () => {
 			const specificDebt = 12345678901234567890123n;
 			mockReadContract
 				.mockResolvedValueOnce(createMockTroveData(specificDebt))
@@ -864,18 +859,21 @@ describe('CloseTrove Flow Integration', () => {
 			const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 
 			const steps = await getCloseTroveSteps(baseRequest);
-
-			// The approval step should approve for the debt amount
-			// We can verify this by checking that the step exists
 			expect(steps[0].id).toBe('approveBold');
-			expect(typeof steps[0].execute).toBe('function');
+
+			await steps[0].execute();
+
+			// approveBold -> writeContract(approve, [spender, amount])
+			const call = mockWriteContract.mock.calls[0][1];
+			expect(call.functionName).toBe('approve');
+			expect(call.args[1]).toBe(approvalNeeded(specificDebt));
 		});
 
-		it('does not require approval when allowance exactly matches debt', async () => {
+		it('does not require approval when allowance covers debt plus buffer', async () => {
 			const exactDebt = 1000000000000000000000n;
 			mockReadContract
 				.mockResolvedValueOnce(createMockTroveData(exactDebt))
-				.mockResolvedValueOnce(exactDebt); // Exact match
+				.mockResolvedValueOnce(approvalNeeded(exactDebt)); // Covers debt + 10%
 
 			const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
 

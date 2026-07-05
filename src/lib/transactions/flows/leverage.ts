@@ -7,15 +7,14 @@ import { LeverageLSTZapper } from '$lib/abi';
 import type { BranchId } from '$lib/types';
 import { getTroveOperationHints } from '../hints';
 import { needsApproval, approveToken } from '../approvals';
+import { withOwnerIndexRetry } from '../retry';
+import { ETH_GAS_COMPENSATION } from '../constants';
 import type {
 	OpenLeverageRequest,
 	UpdateLeverageRequest,
 	CloseLeverageRequest,
 	TxStepDefinition
 } from '../types';
-
-// ETH gas compensation required by protocol
-const ETH_GAS_COMPENSATION = 200n * 10n ** 15n; // 0.2 ETH
 
 // Collateral symbols by branch index
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
@@ -105,23 +104,6 @@ async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<
 		request.interestRate
 	);
 
-	// Build params struct
-	const params = {
-		owner: request.account,
-		ownerIndex: BigInt(request.ownerIndex),
-		collAmount: request.collateralAmount,
-		flashLoanAmount: request.flashLoanAmount,
-		boldAmount: request.boldAmount,
-		upperHint,
-		lowerHint,
-		annualInterestRate: request.interestRate,
-		batchManager: request.batchManager || zeroAddress,
-		maxUpfrontFee: request.maxUpfrontFee,
-		addManager: zapper.address, // Zapper manages the trove
-		removeManager: zapper.address,
-		receiver: zapper.address
-	};
-
 	// Calculate msg.value
 	// For ETH: collAmount + gas compensation
 	// For LST: just gas compensation (collateral is pulled via transfer)
@@ -129,11 +111,33 @@ async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<
 		? request.collateralAmount + ETH_GAS_COMPENSATION
 		: ETH_GAS_COMPENSATION;
 
-	return writeContract(wagmiConfig, {
-		...zapper,
-		functionName: 'openLeveragedTroveWithRawETH',
-		args: [params],
-		value: msgValue
+	// Each owner+branch pair needs a unique ownerIndex; a taken index reverts
+	// with TroveExists. Start at the requested index and let the helper
+	// increment on conflict so a user who already holds a trove on this branch
+	// (e.g. a plain borrow at index 0) can still open a leveraged one.
+	return withOwnerIndexRetry(request.ownerIndex, (ownerIndex) => {
+		const params = {
+			owner: request.account,
+			ownerIndex: BigInt(ownerIndex),
+			collAmount: request.collateralAmount,
+			flashLoanAmount: request.flashLoanAmount,
+			boldAmount: request.boldAmount,
+			upperHint,
+			lowerHint,
+			annualInterestRate: request.interestRate,
+			batchManager: request.batchManager || zeroAddress,
+			maxUpfrontFee: request.maxUpfrontFee,
+			addManager: zapper.address, // Zapper manages the trove
+			removeManager: zapper.address,
+			receiver: zapper.address
+		};
+
+		return writeContract(wagmiConfig, {
+			...zapper,
+			functionName: 'openLeveragedTroveWithRawETH',
+			args: [params],
+			value: msgValue
+		});
 	});
 }
 

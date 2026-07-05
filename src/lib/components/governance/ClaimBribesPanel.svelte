@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Address, Initiative, InitiativeBribe } from '$lib/types';
 	import { governance, wallet } from '$lib/stores';
+	import { votingPower, EPOCH_DURATION } from '$lib/stores/governance.svelte';
 	import { Button, Alert, LoadingSpinner } from '$lib/components/ui';
 	import { Amount, TokenAmount } from '$lib/components/display';
 	import {
@@ -69,6 +70,7 @@
 
 		try {
 			const currentEpoch = governance.governanceState.epoch;
+			const epochStart = governance.governanceState.epochStart;
 			const bribeInitiatives = userBribeInitiatives;
 
 			if (bribeInitiatives.length === 0) {
@@ -76,24 +78,23 @@
 				return;
 			}
 
+			// The on-chain claim requires, for each claimed epoch, the exact epoch
+			// at which the user's (and the total) allocation was last set at or
+			// before that epoch — the "predecessor" allocation epoch. Read it from
+			// allocation history (newest-first) rather than guessing epoch-1.
+			const userHistory = (await governance.fetchUserAllocationHistory(wallet.address as Address))
+				.sort((a, b) => b.epoch - a.epoch);
+
 			const newClaimableBribes: ClaimableBribe[] = [];
 
 			// Check past epochs for each bribe initiative
 			for (const initiative of bribeInitiatives) {
-				// Get the most recent user epoch and total epoch for proofs
-				const [mostRecentUserEpoch, mostRecentTotalEpoch] = await Promise.all([
-					readContract(wagmiConfig, {
-						abi: BribeInitiative,
-						address: initiative.address,
-						functionName: 'getMostRecentUserEpoch',
-						args: [wallet.address as Address]
-					}),
-					readContract(wagmiConfig, {
-						abi: BribeInitiative,
-						address: initiative.address,
-						functionName: 'getMostRecentTotalEpoch'
-					})
-				]);
+				const userAllocs = userHistory.filter(
+					(a) => a.initiative.toLowerCase() === initiative.address.toLowerCase()
+				);
+				const totalAllocs = (
+					await governance.fetchTotalAllocationHistory(initiative.address)
+				).sort((a, b) => b.epoch - a.epoch);
 
 				// Check last few epochs for unclaimed bribes
 				const epochsToCheck = Math.min(Number(currentEpoch), 10);
@@ -101,6 +102,7 @@
 				for (let e = 1; e <= epochsToCheck; e++) {
 					const epoch = currentEpoch - BigInt(e);
 					if (epoch <= 0n) continue;
+					const epochNum = Number(epoch);
 
 					// Check if already claimed
 					const claimed = await readContract(wagmiConfig, {
@@ -112,7 +114,7 @@
 
 					if (claimed) continue;
 
-					// Get bribe amount for this epoch
+					// Get bribe pool + already-claimed voting power for this epoch
 					const bribeData = await readContract(wagmiConfig, {
 						abi: BribeInitiative,
 						address: initiative.address,
@@ -120,29 +122,31 @@
 						args: [epoch]
 					}) as [bigint, bigint, bigint];
 
-					const [remainingBold, remainingToken] = bribeData;
+					const [remainingBold, remainingToken, claimedVotes] = bribeData;
 
 					// Skip if no bribes available
 					if (remainingBold === 0n && remainingToken === 0n) continue;
 
-					// Get user's allocation at this epoch to verify they can claim
-					const userAllocation = await readContract(wagmiConfig, {
-						abi: BribeInitiative,
-						address: initiative.address,
-						functionName: 'lqtyAllocatedByUserAtEpoch',
-						args: [wallet.address as Address, epoch]
-					}) as [bigint, bigint, bigint, bigint];
+					// Predecessor allocations active at this epoch (history is desc,
+					// so the first entry with epoch <= this one is the active one).
+					const userAllocation = userAllocs.find((a) => a.epoch <= epochNum);
+					const totalAllocation = totalAllocs.find((a) => a.epoch <= epochNum);
 
-					const [voteLQTY] = userAllocation;
+					// Skip if the user didn't have a "for" vote active at this epoch
+					if (!userAllocation || userAllocation.voteLQTY === 0n || !totalAllocation) continue;
 
-					// Skip if user didn't vote for this initiative in this epoch
-					if (voteLQTY === 0n) continue;
+					// User's share of the bribe is pro-rata by voting power measured
+					// at the epoch's end: userVp / (totalVp - alreadyClaimedVp).
+					const epochEnd = epochStart - (currentEpoch - epoch) * EPOCH_DURATION + EPOCH_DURATION;
+					const userVp = votingPower(userAllocation.voteLQTY, userAllocation.voteOffset, epochEnd);
+					const totalVp = votingPower(totalAllocation.voteLQTY, totalAllocation.voteOffset, epochEnd);
+					const remainingVp = totalVp - claimedVotes;
+					if (remainingVp <= 0n || userVp <= 0n) continue;
 
-					// Find the previous epoch where user and total allocations changed
-					// For simplicity, use the most recent epochs as proofs
-					// (The contract uses these to verify allocation history)
-					const prevUserEpoch = epoch > mostRecentUserEpoch ? mostRecentUserEpoch : epoch - 1n;
-					const prevTotalEpoch = epoch > mostRecentTotalEpoch ? mostRecentTotalEpoch : epoch - 1n;
+					const userShare = userVp <= remainingVp ? userVp : remainingVp;
+					const boldAmount = (remainingBold * userShare) / remainingVp;
+					const tokenAmount = (remainingToken * userShare) / remainingVp;
+					if (boldAmount === 0n && tokenAmount === 0n) continue;
 
 					// Get token symbol
 					const bribe = governance.initiativeBribes[initiative.address];
@@ -151,11 +155,11 @@
 						initiative: initiative.address,
 						initiativeName: initiative.name,
 						epoch,
-						boldAmount: remainingBold,
-						tokenAmount: remainingToken,
+						boldAmount,
+						tokenAmount,
 						tokenSymbol: bribe?.tokenSymbol,
-						prevLQTYAllocationEpoch: prevUserEpoch > 0n ? prevUserEpoch : 0n,
-						prevTotalLQTYAllocationEpoch: prevTotalEpoch > 0n ? prevTotalEpoch : 0n
+						prevLQTYAllocationEpoch: BigInt(userAllocation.epoch),
+						prevTotalLQTYAllocationEpoch: BigInt(totalAllocation.epoch)
 					});
 				}
 			}

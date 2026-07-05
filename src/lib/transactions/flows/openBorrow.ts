@@ -5,11 +5,9 @@ import { wagmiConfig, getBranchContract, getProtocolContract } from '$lib/web3';
 import { getTroveOperationHints } from '../hints';
 import { needsCollateralApproval, approveCollateralForBorrowing } from '../approvals';
 import { withOwnerIndexRetry } from '../retry';
+import { ETH_GAS_COMPENSATION } from '../constants';
 import type { OpenBorrowRequest, TxStepDefinition } from '../types';
 import type { Address } from '$lib/types';
-
-// ETH gas compensation required when opening a trove (0.0375 ETH)
-const ETH_GAS_COMPENSATION = 37500000000000000n; // 0.0375 * 1e18
 
 // Collateral symbols by branch index
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];

@@ -29,7 +29,7 @@ import type { Abi } from 'viem';
 import { BribeInitiative } from '$lib/abi';
 
 // Constants
-const EPOCH_DURATION = 604800n; // 7 days in seconds
+export const EPOCH_DURATION = 604800n; // 7 days in seconds
 const EPOCH_VOTING_CUTOFF = 518400n; // 6 days in seconds (cutoff starts after 6 days)
 
 // Calculate voting power: votingPower(t) = lqty * t - offset

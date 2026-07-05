@@ -1,10 +1,10 @@
 // Close Trove flow - repay all debt and withdraw collateral
 
-import { writeContract, readContract } from '@wagmi/core';
+import { writeContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract, getProtocolContract } from '$lib/web3';
 import { needsApproval, approveBold } from '../approvals';
+import { getLatestTroveData } from '../troveData';
 import type { CloseTroveRequest, TxStepDefinition } from '../types';
-import type { Address } from '$lib/types';
 
 // Collateral symbols by branch index
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
@@ -15,19 +15,14 @@ const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
 export async function getCloseTroveSteps(request: CloseTroveRequest): Promise<TxStepDefinition[]> {
 	const steps: TxStepDefinition[] = [];
 
-	// Get the current debt to approve
-	const troveManager = getBranchContract(request.branchId, 'TroveManager');
 	const troveIdBn = BigInt(request.troveId);
 
-	const troveData = await readContract(wagmiConfig, {
-		...troveManager,
-		functionName: 'Troves',
-		args: [troveIdBn]
-	});
-
-	// Troves returns: [debt, coll, stake, status, arrayIndex, lastDebtUpdateTime, lastInterestRateAdjTime, annualInterestRate, interestBatchManager, batchDebtShares]
-	const data = troveData as unknown as readonly [bigint, bigint, bigint, number, bigint, bigint, bigint, bigint, `0x${string}`, bigint];
-	const debt = data[0]; // Debt is at index 0
+	// Closing burns the entire debt *including interest accrued up to the
+	// closing block* (getLatestTroveData.entireDebt), not the stale recorded
+	// Troves.debt. Approve entireDebt + 10% headroom so the extra interest that
+	// accrues between now and mining can't leave the allowance short.
+	const { entireDebt } = await getLatestTroveData(request.branchId, troveIdBn);
+	const approveAmount = entireDebt + entireDebt / 10n;
 
 	// The contract that pulls BOLD to repay is the spender that must be
 	// approved: the zapper on the ETH branch (closeTroveToRawETH), otherwise
@@ -38,14 +33,14 @@ export async function getCloseTroveSteps(request: CloseTroveRequest): Promise<Tx
 			? getBranchContract(request.branchId, 'LeverageWETHZapper').address
 			: getBranchContract(request.branchId, 'BorrowerOperations').address;
 
-	const needsBold = await needsApproval(boldToken.address, request.account, spender, debt);
+	const needsBold = await needsApproval(boldToken.address, request.account, spender, approveAmount);
 
 	if (needsBold) {
 		steps.push({
 			id: 'approveBold',
 			label: 'Approve BOLD',
 			execute: async () => {
-				return approveBold(spender, debt);
+				return approveBold(spender, approveAmount);
 			}
 		});
 	}
