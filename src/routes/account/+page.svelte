@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { Screen } from '$lib/components/layout';
 	import { TokenAmount } from '$lib/components/display';
 	import { Button, TokenIcon, Alert } from '$lib/components/ui';
@@ -11,16 +10,69 @@
 		getCollateralSurplus,
 		type ClaimCollateralSurplusRequest
 	} from '$lib/transactions';
+	import { wagmiConfig, getProtocolContract, getBranchContract } from '$lib/web3';
+	import { getBalance, readContracts } from '@wagmi/core';
 	import type { BranchId } from '$lib/types';
 
-	// Token balances (mock data for now)
-	const balances = [
-		{ symbol: 'ETH', name: 'Ethereum', balance: 10.5 },
-		{ symbol: 'rETH', name: 'Rocket Pool ETH', balance: 5.2 },
-		{ symbol: 'wstETH', name: 'Lido Staked ETH', balance: 3.8 },
-		{ symbol: 'BOLD', name: 'BOLD Stablecoin', balance: 15000 },
-		{ symbol: 'LQTY', name: 'LQTY Token', balance: 50000 }
-	];
+	// Real token balances from the chain
+	let balances = $state<{ symbol: string; name: string; balance: number }[]>([]);
+	let loadingBalances = $state(false);
+
+	async function loadBalances() {
+		const account = wallet.address;
+		if (!account) {
+			balances = [];
+			return;
+		}
+
+		loadingBalances = true;
+		try {
+			const [native, erc20s] = await Promise.all([
+				getBalance(wagmiConfig, { address: account }),
+				readContracts(wagmiConfig, {
+					allowFailure: true,
+					contracts: [
+						{
+							...getBranchContract(1, 'CollToken'),
+							functionName: 'balanceOf',
+							args: [account]
+						},
+						{
+							...getBranchContract(2, 'CollToken'),
+							functionName: 'balanceOf',
+							args: [account]
+						},
+						{
+							...getProtocolContract('BoldToken'),
+							functionName: 'balanceOf',
+							args: [account]
+						},
+						{
+							...getProtocolContract('LqtyToken'),
+							functionName: 'balanceOf',
+							args: [account]
+						}
+					]
+				})
+			]);
+
+			const toNumber = (value: unknown) =>
+				typeof value === 'bigint' ? Number(value) / 1e18 : 0;
+
+			balances = [
+				{ symbol: 'ETH', name: 'Ethereum', balance: Number(native.value) / 1e18 },
+				{ symbol: 'wstETH', name: 'Lido Staked ETH', balance: toNumber(erc20s[0].result) },
+				{ symbol: 'rETH', name: 'Rocket Pool ETH', balance: toNumber(erc20s[1].result) },
+				{ symbol: 'BOLD', name: 'BOLD Stablecoin', balance: toNumber(erc20s[2].result) },
+				{ symbol: 'LQTY', name: 'LQTY Token', balance: toNumber(erc20s[3].result) }
+			];
+		} catch (error) {
+			console.error('Failed to load token balances:', error);
+			balances = [];
+		} finally {
+			loadingBalances = false;
+		}
+	}
 
 	// Collateral surplus state
 	const BRANCHES = [
@@ -79,10 +131,13 @@
 		}
 	}
 
-	// Load surplus when wallet connects
+	// Load surplus and balances when wallet connects
 	$effect(() => {
 		if (wallet.isConnected && wallet.address) {
 			loadSurplusBalances();
+			loadBalances();
+		} else {
+			balances = [];
 		}
 	});
 </script>
@@ -151,6 +206,11 @@
 		<!-- Balances -->
 		<div class="balances-section">
 			<h2 class="section-title">Token Balances</h2>
+			{#if !wallet.isConnected}
+				<p class="balances-empty">Connect your wallet to view balances.</p>
+			{:else if loadingBalances}
+				<p class="balances-empty">Loading balances…</p>
+			{/if}
 			<div class="balances-list">
 				{#each balances as token}
 					<div class="balance-item">
@@ -304,6 +364,11 @@
 	.token-symbol {
 		font-size: var(--text-sm);
 		color: var(--color-content-alt);
+	}
+
+	.balances-empty {
+		color: var(--color-content-alt);
+		margin: 0;
 	}
 
 	.faucet-description {
