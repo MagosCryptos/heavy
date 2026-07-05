@@ -136,7 +136,7 @@
 <div class="leverage-container">
 	<div class="current-leverage">
 		<span class="label">Current Leverage</span>
-		<span class="value">{currentLeverage.toFixed(1)}x</span>
+		<span class="value">{#if hasPrice}{currentLeverage.toFixed(1)}x{:else}—{/if}</span>
 	</div>
 
 	<div class="leverage-adjust">
