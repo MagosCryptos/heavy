@@ -4,6 +4,7 @@
 	import { Button, Tabs, Alert } from '$lib/components/ui';
 	import { wallet, prices } from '$lib/stores';
 	import { getLoanContext } from '../+layout.svelte';
+	import { BRANCH_MCR } from '$lib/utils/risk';
 	import {
 		txContext,
 		getAdjustTroveFlowDefinition,
@@ -30,10 +31,14 @@
 	];
 
 	// Get current loan values from context
+	// Without a live price the preview math would be fiction — the values
+	// show as unknown and submission is disabled until a price arrives
+	const collateralPrice = $derived(prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null);
+	const hasPrice = $derived(collateralPrice !== null);
+
 	const currentLoan = $derived({
 		collateral: loan.collateralAmount,
-		debt: loan.debtAmount,
-		collateralPrice: prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? 2450
+		debt: loan.debtAmount
 	});
 
 	// Calculate new values
@@ -52,14 +57,32 @@
 			: currentLoan.debt - debtChange
 	);
 
-	const newCollateralValue = $derived(newCollateral * currentLoan.collateralPrice);
-	const newLtv = $derived(newCollateralValue > 0 ? (newDebt / newCollateralValue) * 100 : 0);
+	const newCollateralValue = $derived(
+		collateralPrice !== null ? newCollateral * collateralPrice : null
+	);
+	const newLtv = $derived(
+		newCollateralValue !== null
+			? newCollateralValue > 0
+				? (newDebt / newCollateralValue) * 100
+				: 0
+			: null
+	);
 	const newLiquidationPrice = $derived(
-		newDebt > 0 && newCollateral > 0 ? (newDebt * 1.1) / newCollateral : 0
+		newDebt > 0 && newCollateral > 0
+			? (newDebt * (BRANCH_MCR[loan.branchId] ?? 1.1)) / newCollateral
+			: 0
 	);
 
-	const riskLevel = $derived<'low' | 'medium' | 'high' | 'critical'>(
-		newLtv < 50 ? 'low' : newLtv < 70 ? 'medium' : newLtv < 85 ? 'high' : 'critical'
+	const riskLevel = $derived<'low' | 'medium' | 'high' | 'critical' | null>(
+		newLtv === null
+			? null
+			: newLtv < 50
+				? 'low'
+				: newLtv < 70
+					? 'medium'
+					: newLtv < 85
+						? 'high'
+						: 'critical'
 	);
 
 	// Validation
@@ -72,7 +95,7 @@
 	);
 
 	const isValidForm = $derived(
-		wallet.isConnected && hasTrove && hasAnyChange && isValidRemoval
+		wallet.isConnected && hasTrove && hasPrice && hasAnyChange && isValidRemoval
 	);
 
 	async function handleSubmit(e: Event) {
@@ -155,7 +178,11 @@
 			<div class="preview-item">
 				<span class="preview-label">New LTV</span>
 				<span class="preview-value">
-					<Amount value={newLtv} decimals={1} suffix="%" />
+					{#if newLtv !== null}
+						<Amount value={newLtv} decimals={1} suffix="%" />
+					{:else}
+						—
+					{/if}
 				</span>
 			</div>
 			<div class="preview-item">
@@ -166,14 +193,25 @@
 			</div>
 			<div class="preview-item">
 				<span class="preview-label">Risk Level</span>
-				<RiskBadge level={riskLevel} />
+				{#if riskLevel !== null}
+					<RiskBadge level={riskLevel} />
+				{:else}
+					<span class="preview-value">—</span>
+				{/if}
 			</div>
 		</div>
 	</div>
 
-	{#if newLtv > 80}
+	{#if newLtv !== null && newLtv > 80}
 		<Alert variant="warning" title="Warning">
 			High LTV ratio. Your position may be at risk of liquidation.
+		</Alert>
+	{/if}
+
+	{#if !hasPrice}
+		<Alert variant="warning" title="Price Unavailable">
+			The live collateral price could not be fetched. Position changes are disabled until it
+			is available, as the risk preview depends on it.
 		</Alert>
 	{/if}
 

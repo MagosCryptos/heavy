@@ -9,6 +9,7 @@
 	import { txContext, getOpenBorrowFlowDefinition, type OpenBorrowRequest } from '$lib/transactions';
 	import { parseEther, maxUint256 } from 'viem';
 	import type { BranchId } from '$lib/types';
+	import { BRANCH_MCR } from '$lib/utils/risk';
 
 	const collateral = $derived($page.params.collateral?.toUpperCase() ?? 'ETH');
 
@@ -26,28 +27,35 @@
 	let interestMode = $state<'manual' | 'delegate'>('manual');
 	let isSubmitting = $state(false);
 
-	// Real price from price feed (fallback to mock if not available)
+	// Real price from the price feed — without it the risk preview would be
+	// fiction, so opening is disabled until a live price is available
 	const collateralPrice = $derived(
-		prices.formattedPrices[collateral as keyof typeof prices.formattedPrices] ?? 2450
+		prices.formattedPrices[collateral as keyof typeof prices.formattedPrices] ?? null
 	);
+	const hasPrice = $derived(collateralPrice !== null);
 
 	// Calculations
-	const depositValue = $derived(parseFloat(depositAmount) * collateralPrice || 0);
+	const depositValue = $derived(
+		collateralPrice !== null ? parseFloat(depositAmount) * collateralPrice || 0 : null
+	);
 	const borrowValue = $derived(parseFloat(borrowAmount) || 0);
-	const ltv = $derived(depositValue > 0 ? (borrowValue / depositValue) * 100 : 0);
+	const ltv = $derived(
+		depositValue !== null ? (depositValue > 0 ? (borrowValue / depositValue) * 100 : 0) : null
+	);
 	const liquidationPrice = $derived(borrowValue > 0 && parseFloat(depositAmount) > 0
-		? (borrowValue * 1.1) / parseFloat(depositAmount)
+		? (borrowValue * (BRANCH_MCR[branchId] ?? 1.1)) / parseFloat(depositAmount)
 		: 0
 	);
 
-	const riskLevel = $derived<'low' | 'medium' | 'high' | 'critical'>(
-		ltv < 50 ? 'low' : ltv < 70 ? 'medium' : ltv < 85 ? 'high' : 'critical'
+	const riskLevel = $derived<'low' | 'medium' | 'high' | 'critical' | null>(
+		ltv === null ? null : ltv < 50 ? 'low' : ltv < 70 ? 'medium' : ltv < 85 ? 'high' : 'critical'
 	);
 
 	// Validation
 	const isValidForm = $derived(
 		wallet.isConnected &&
 		!isShutdown &&
+		hasPrice &&
 		parseFloat(depositAmount) > 0 &&
 		parseFloat(borrowAmount) >= 2000 && // Min debt is 2000 BOLD
 		parseFloat(interestRate) > 0
@@ -96,7 +104,7 @@
 			bind:value={depositAmount}
 			symbol={collateral}
 			label="Deposit Collateral"
-			secondaryValue={depositValue > 0 ? `$${depositValue.toLocaleString()}` : ''}
+			secondaryValue={depositValue !== null && depositValue > 0 ? `$${depositValue.toLocaleString()}` : ''}
 			maxValue="10.5"
 			placeholder="0.00"
 		/>
@@ -133,7 +141,11 @@
 				<div class="summary-item">
 					<span class="summary-label">Loan to Value (LTV)</span>
 					<span class="summary-value">
-						<Amount value={ltv} decimals={1} suffix="%" />
+						{#if ltv !== null}
+							<Amount value={ltv} decimals={1} suffix="%" />
+						{:else}
+							—
+						{/if}
 					</span>
 				</div>
 				<div class="summary-item">
@@ -150,10 +162,21 @@
 				</div>
 				<div class="summary-item">
 					<span class="summary-label">Risk Level</span>
-					<RiskBadge level={riskLevel} />
+					{#if riskLevel !== null}
+						<RiskBadge level={riskLevel} />
+					{:else}
+						<span class="summary-value">—</span>
+					{/if}
 				</div>
 			</div>
 		</div>
+
+		{#if !hasPrice}
+			<Alert variant="warning" title="Price Unavailable">
+				The live collateral price could not be fetched. Borrowing is disabled until it is
+				available, as the risk preview depends on it.
+			</Alert>
+		{/if}
 
 		<!-- Branch shutdown notice -->
 		{#if isShutdown}
@@ -163,7 +186,7 @@
 		{/if}
 
 		<!-- Warning -->
-		{#if ltv > 80}
+		{#if ltv !== null && ltv > 80}
 			<Alert variant="warning" title="High Risk Warning">
 				Your position has a high LTV ratio and may be liquidated if the collateral price drops.
 			</Alert>

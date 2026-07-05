@@ -80,10 +80,12 @@ describe('buildLoanView', () => {
 		expect(view.riskLevel).toBe('low');
 	});
 
-	it('falls back to the default price when none is available', () => {
-		const withPrice = buildLoanView(makeTrove(), 2450);
-		const withoutPrice = buildLoanView(makeTrove(), undefined);
-		expect(withoutPrice.ltv).toBe(withPrice.ltv);
+	it('reports unknown ltv and risk when no price is available', () => {
+		const view = buildLoanView(makeTrove(), undefined);
+		expect(view.ltv).toBeNull();
+		expect(view.riskLevel).toBeNull();
+		// Liquidation price is price-independent and stays available
+		expect(view.liquidationPrice).toBeCloseTo((8500 * 1.2) / 5, 6);
 	});
 
 	it('passes the batch manager through', () => {

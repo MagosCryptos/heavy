@@ -22,22 +22,32 @@ export interface LoanView {
 	/** Percent, e.g. 5.5 for 5.5% */
 	interestRate: number;
 	batchManager: string | null;
-	ltv: number;
+	/** null while no live price is available — never a guessed value */
+	ltv: number | null;
 	liquidationPrice: number;
-	riskLevel: 'low' | 'medium' | 'high' | 'critical';
+	/** null while no live price is available */
+	riskLevel: 'low' | 'medium' | 'high' | 'critical' | null;
 }
 
 export function buildLoanView(trove: FormattedTrove, price: number | undefined): LoanView {
 	const collateralAmount = Number(trove.deposit) / 1e18;
 	const debtAmount = Number(trove.debt) / 1e18;
-	const collateralValue = collateralAmount * (price ?? 2450);
-	const ltv = collateralValue > 0 ? (debtAmount / collateralValue) * 100 : 0;
-	// Liquidation threshold is the branch MCR (110% ETH, 120% LSTs)
+	// Without a live price, LTV and risk are unknown — surface that rather
+	// than computing misleading numbers from a placeholder price
+	const collateralValue = price !== undefined ? collateralAmount * price : null;
+	const ltv =
+		collateralValue !== null && collateralValue > 0
+			? (debtAmount / collateralValue) * 100
+			: collateralValue !== null
+				? 0
+				: null;
+	// Liquidation threshold is the branch MCR (110% ETH, 120% LSTs) —
+	// price-independent
 	const mcr = BRANCH_MCR[trove.collateralIndex] ?? 1.1;
 	const liquidationPrice =
 		debtAmount > 0 && collateralAmount > 0 ? (debtAmount * mcr) / collateralAmount : 0;
 	const riskLevel: LoanView['riskLevel'] =
-		ltv < 50 ? 'low' : ltv < 70 ? 'medium' : ltv < 85 ? 'high' : 'critical';
+		ltv === null ? null : ltv < 50 ? 'low' : ltv < 70 ? 'medium' : ltv < 85 ? 'high' : 'critical';
 
 	return {
 		id: trove.id,

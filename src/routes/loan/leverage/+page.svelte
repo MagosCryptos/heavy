@@ -27,14 +27,15 @@
 	const trove = $derived(ctx.trove);
 	const loan = $derived(ctx.loan);
 
-	// Get price from store
-	const collateralPrice = $derived(
-		prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? 2450
-	);
+	// Get price from store; leverage math is meaningless without it, so
+	// adjustments are disabled until a live price is available
+	const livePrice = $derived(prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null);
+	const hasPrice = $derived(livePrice !== null);
+	const collateralPrice = $derived(livePrice ?? 0);
 
 	// Current position values
 	const currentLeverage = $derived(
-		loan.collateralAmount > 0 && loan.debtAmount > 0
+		hasPrice && loan.collateralAmount > 0 && loan.debtAmount > 0
 			? calculateLeverageFromPosition(loan.collateralAmount, loan.debtAmount, collateralPrice)
 			: 1
 	);
@@ -82,6 +83,7 @@
 	const hasSignificantChange = $derived(Math.abs(leverageChange) >= 0.1);
 	const isValidAdjustment = $derived(
 		wallet.isConnected &&
+		hasPrice &&
 		hasSignificantChange &&
 		targetLeverage >= 1 &&
 		targetLeverage <= maxLeverage
@@ -155,7 +157,14 @@
 		</div>
 	</div>
 
-	{#if hasSignificantChange}
+	{#if !hasPrice}
+		<Alert variant="warning" title="Price Unavailable">
+			The live collateral price could not be fetched. Leverage adjustments are disabled until
+			it is available, as all projections depend on it.
+		</Alert>
+	{/if}
+
+	{#if hasSignificantChange && hasPrice}
 		<div class="projection">
 			<h4 class="projection-title">
 				{isIncreasing ? 'Increasing' : 'Decreasing'} Leverage

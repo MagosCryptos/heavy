@@ -27,10 +27,13 @@
 	});
 
 	const totalDebt = $derived(loan.debtAmount + loan.accruedInterest);
+	// Price only decorates the USD estimate — closing itself never needs it
 	const collateralPrice = $derived(
-		prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? 2450
+		prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null
 	);
-	const collateralValue = $derived(loan.collateralAmount * collateralPrice);
+	const collateralValue = $derived(
+		collateralPrice !== null ? loan.collateralAmount * collateralPrice : null
+	);
 
 	let confirmed = $state(false);
 	let isSubmitting = $state(false);
@@ -69,9 +72,11 @@
 			<div class="summary-item">
 				<span class="summary-label">Collateral to Receive</span>
 				<TokenAmount value={loan.collateralAmount} symbol={loan.collateralSymbol} size="lg" />
-				<span class="summary-secondary">
-					~$<Amount value={collateralValue} decimals={0} />
-				</span>
+				{#if collateralValue !== null}
+					<span class="summary-secondary">
+						~$<Amount value={collateralValue} decimals={0} />
+					</span>
+				{/if}
 			</div>
 
 			<div class="summary-item">

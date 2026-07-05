@@ -116,7 +116,9 @@
 					<TokenAmount value={loan.collateralAmount} symbol={loan.collateralSymbol} size="lg" />
 				</div>
 			</div>
-			<RiskBadge level={loan.riskLevel} showLabel />
+			{#if loan.riskLevel !== null}
+				<RiskBadge level={loan.riskLevel} showLabel />
+			{/if}
 		</div>
 
 		<div class="loan-stats">
@@ -130,7 +132,11 @@
 			</div>
 			<div class="stat">
 				<span class="stat-label">LTV</span>
-				<Amount value={loan.ltv} decimals={1} suffix="%" />
+				{#if loan.ltv !== null}
+					<Amount value={loan.ltv} decimals={1} suffix="%" />
+				{:else}
+					<span>—</span>
+				{/if}
 			</div>
 			<div class="stat">
 				<span class="stat-label">Liquidation Price</span>

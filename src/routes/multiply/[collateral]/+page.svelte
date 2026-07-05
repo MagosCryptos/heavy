@@ -8,6 +8,7 @@
 	import { wallet, prices, shutdown } from '$lib/stores';
 	import { txContext, getOpenLeverageFlowDefinition, type OpenLeverageRequest } from '$lib/transactions';
 	import { BRANCHES } from '$lib/web3';
+	import { BRANCH_MCR } from '$lib/utils/risk';
 	import {
 		LEVERAGE_FACTOR_MIN,
 		getMaxLeverageFactor,
@@ -37,11 +38,15 @@
 	let isQuoting = $state(false);
 	let quoteError = $state<string | null>(null);
 
-	// Get real price from store (number — bigint would crash the float math below)
-	const collateralPrice = $derived(prices.getPrice(branch.symbol) ?? 2450);
+	// Get real price from store (number — bigint would crash the float math
+	// below). Without a live price the position math is fiction, so opening
+	// is disabled until one is available.
+	const livePrice = $derived(prices.getPrice(branch.symbol) ?? null);
+	const hasPrice = $derived(livePrice !== null);
+	const collateralPrice = $derived(livePrice ?? 0);
 
-	// Min collateral ratio (depends on collateral type, ~110% for ETH, higher for LSTs)
-	const minCollRatio = 1.1; // 110% collateral ratio
+	// Min collateral ratio per branch (110% ETH, 120% LSTs)
+	const minCollRatio = $derived(BRANCH_MCR[branchId] ?? 1.1);
 	const maxLeverage = $derived(getMaxLeverageFactor(minCollRatio));
 
 	// Derived values
@@ -74,6 +79,7 @@
 	const isValidPosition = $derived(
 		wallet.isConnected &&
 		!isShutdown &&
+		hasPrice &&
 		parseFloat(depositAmount) > 0 &&
 		leverageFactor >= LEVERAGE_FACTOR_MIN &&
 		leverageFactor <= maxLeverage
@@ -162,7 +168,15 @@
 			bind:mode={interestMode}
 		/>
 
+		{#if !hasPrice}
+			<Alert variant="warning" title="Price Unavailable">
+				The live collateral price could not be fetched. Opening a leveraged position is
+				disabled until it is available, as all position math depends on it.
+			</Alert>
+		{/if}
+
 		<!-- Position Summary -->
+		{#if hasPrice}
 		<div class="summary">
 			<h3 class="summary-title">Leveraged Position Summary</h3>
 			<div class="summary-grid">
@@ -205,6 +219,8 @@
 				</div>
 			</div>
 		</div>
+
+		{/if}
 
 		<!-- Branch shutdown notice -->
 		{#if isShutdown}
