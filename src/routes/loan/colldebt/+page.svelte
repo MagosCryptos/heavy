@@ -8,6 +8,7 @@
 	import {
 		txContext,
 		getAdjustTroveFlowDefinition,
+		predictAdjustTroveUpfrontFee,
 		type AdjustTroveRequest
 	} from '$lib/transactions';
 	import type { CollateralSymbol } from '$lib/types';
@@ -84,6 +85,45 @@
 						? 'high'
 						: 'critical'
 	);
+
+	// Predicted one-time upfront fee for a debt increase (~7 days of interest),
+	// read from HintHelpers. Display-only — maxUpfrontFee stays maxUint256,
+	// matching the reference. Only debt increases (mode 'add') incur it; null
+	// whenever unavailable so it never blocks submission.
+	let upfrontFee = $state<bigint | null>(null);
+
+	$effect(() => {
+		if (!(hasTrove && mode === 'add' && debtChange > 0)) {
+			upfrontFee = null;
+			return;
+		}
+		const bid = loan.branchId;
+		const tid = loan.troveId;
+		let cancelled = false;
+		const timer = setTimeout(() => {
+			let debtBn: bigint;
+			let troveIdBn: bigint;
+			try {
+				debtBn = parseEther(debtAmount);
+				troveIdBn = BigInt(tid);
+			} catch {
+				if (!cancelled) upfrontFee = null;
+				return;
+			}
+			predictAdjustTroveUpfrontFee(bid, troveIdBn, debtBn)
+				.then((fee) => {
+					if (!cancelled) upfrontFee = fee;
+				})
+				.catch((error) => {
+					console.error('Failed to predict upfront fee:', error);
+					if (!cancelled) upfrontFee = null;
+				});
+		}, 300);
+		return () => {
+			cancelled = true;
+			clearTimeout(timer);
+		};
+	});
 
 	// Validation
 	const hasCollateralChange = $derived(collateralChange > 0);
@@ -175,6 +215,18 @@
 					<Amount value={newDebt} decimals={2} suffix=" BOLD" />
 				</span>
 			</div>
+			{#if mode === 'add'}
+				<div class="preview-item">
+					<span class="preview-label">Upfront Fee</span>
+					<span class="preview-value">
+						{#if upfrontFee !== null}
+							<Amount value={Number(upfrontFee) / 1e18} decimals={2} suffix=" BOLD" />
+						{:else}
+							—
+						{/if}
+					</span>
+				</div>
+			{/if}
 			<div class="preview-item">
 				<span class="preview-label">New LTV</span>
 				<span class="preview-value">

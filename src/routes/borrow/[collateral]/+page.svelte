@@ -6,7 +6,12 @@
 	import { Button, Alert } from '$lib/components/ui';
 	import { TxModal } from '$lib/components/transactions';
 	import { wallet, prices, shutdown } from '$lib/stores';
-	import { txContext, getOpenBorrowFlowDefinition, type OpenBorrowRequest } from '$lib/transactions';
+	import {
+		txContext,
+		getOpenBorrowFlowDefinition,
+		predictOpenTroveUpfrontFee,
+		type OpenBorrowRequest
+	} from '$lib/transactions';
 	import { parseEther, maxUint256 } from 'viem';
 	import type { BranchId } from '$lib/types';
 	import { BRANCH_MCR } from '$lib/utils/risk';
@@ -50,6 +55,47 @@
 	const riskLevel = $derived<'low' | 'medium' | 'high' | 'critical' | null>(
 		ltv === null ? null : ltv < 50 ? 'low' : ltv < 70 ? 'medium' : ltv < 85 ? 'high' : 'critical'
 	);
+
+	// Predicted one-time upfront fee (~7 days of interest, charged on open),
+	// read from HintHelpers. Display-only — the on-chain maxUpfrontFee stays
+	// maxUint256, matching the reference frontend. Debounced so keystrokes
+	// don't spam the RPC, and null whenever a prediction isn't available so it
+	// never blocks submission.
+	let upfrontFee = $state<bigint | null>(null);
+
+	$effect(() => {
+		const amount = parseFloat(borrowAmount);
+		const rate = parseFloat(interestRate);
+		const bid = branchId;
+		if (!(amount >= 2000) || !(rate > 0)) {
+			upfrontFee = null;
+			return;
+		}
+		let cancelled = false;
+		const timer = setTimeout(() => {
+			let borrowBn: bigint;
+			let rateBn: bigint;
+			try {
+				borrowBn = parseEther(borrowAmount);
+				rateBn = parseEther((rate / 100).toString());
+			} catch {
+				if (!cancelled) upfrontFee = null;
+				return;
+			}
+			predictOpenTroveUpfrontFee(bid as BranchId, borrowBn, rateBn)
+				.then((fee) => {
+					if (!cancelled) upfrontFee = fee;
+				})
+				.catch((error) => {
+					console.error('Failed to predict upfront fee:', error);
+					if (!cancelled) upfrontFee = null;
+				});
+		}, 300);
+		return () => {
+			cancelled = true;
+			clearTimeout(timer);
+		};
+	});
 
 	// Validation
 	const isValidForm = $derived(
@@ -158,6 +204,16 @@
 					<span class="summary-label">Interest Rate</span>
 					<span class="summary-value">
 						<Amount value={parseFloat(interestRate) || 0} decimals={2} suffix="%" />
+					</span>
+				</div>
+				<div class="summary-item">
+					<span class="summary-label">Upfront Fee</span>
+					<span class="summary-value">
+						{#if upfrontFee !== null}
+							<Amount value={Number(upfrontFee) / 1e18} decimals={2} suffix=" BOLD" />
+						{:else}
+							—
+						{/if}
 					</span>
 				</div>
 				<div class="summary-item">
