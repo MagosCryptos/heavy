@@ -5,7 +5,7 @@
 	import { Amount, TokenAmount } from '$lib/components/display';
 	import { Button, Tabs, TokenIcon } from '$lib/components/ui';
 	import { TxModal } from '$lib/components/transactions';
-	import { wallet, positions } from '$lib/stores';
+	import { wallet, positions, liquityStats } from '$lib/stores';
 	import {
 		txContext,
 		getEarnDepositFlowDefinition,
@@ -14,15 +14,25 @@
 		getEarnCompoundFlowDefinition,
 		type EarnDepositRequest,
 		type EarnWithdrawRequest,
+		type EarnClaimRequest,
 		type EarnCompoundRequest
 	} from '$lib/transactions';
+	import type { BranchId, CollateralSymbol } from '$lib/types';
 	import { parseEther } from 'viem';
 
 	const pool = $derived($page.params.pool?.toUpperCase() ?? 'ETH');
 
 	// Map pool symbol to branch ID
-	const BRANCH_IDS: Record<string, number> = { ETH: 0, WSTETH: 1, RETH: 2 };
+	const BRANCH_IDS: Record<string, BranchId> = { ETH: 0, WSTETH: 1, RETH: 2 };
 	const branchId = $derived(BRANCH_IDS[pool] ?? 0);
+
+	// Load the user's stability-pool positions and live pool stats
+	$effect(() => {
+		liquityStats.fetchStats();
+		if (wallet.isConnected && wallet.address) {
+			positions.fetchEarnPositions();
+		}
+	});
 
 	let activeTab = $state('deposit');
 	let depositAmount = $state('');
@@ -38,13 +48,14 @@
 
 	// Get real position data if available
 	const userPosition = $derived(
-		positions.positions.find((p) => p.symbol === pool)
+		positions.earnPositions.find((p) => p.symbol === pool)
 	);
 	const poolData = $derived({
-		apr: 8.5, // TODO: Get from subgraph
-		tvl: '45.2M', // TODO: Get from pools store
-		yourDeposit: userPosition?.deposited ?? 0,
-		earnedRewards: userPosition?.rewards ?? 0
+		apr: liquityStats.getSpApy(pool as CollateralSymbol) ?? 0,
+		// Collateral gains are in the pool's collateral; yield gains are BOLD
+		yourDeposit: userPosition ? Number(userPosition.deposit) / 1e18 : 0,
+		earnedRewards: userPosition ? Number(userPosition.collGain) / 1e18 : 0,
+		earnedYield: userPosition ? Number(userPosition.yieldGain) / 1e18 : 0
 	});
 
 	// Validation
@@ -56,7 +67,7 @@
 		parseFloat(withdrawAmount) > 0 &&
 		parseFloat(withdrawAmount) <= poolData.yourDeposit
 	);
-	const hasRewards = $derived(poolData.earnedRewards > 0);
+	const hasRewards = $derived(poolData.earnedRewards > 0 || poolData.earnedYield > 0);
 
 	async function handleDeposit() {
 		if (!wallet.address || !isValidDeposit) return;
@@ -106,12 +117,10 @@
 
 		isSubmitting = true;
 		try {
-			const request: EarnWithdrawRequest = {
-				flowId: 'earnWithdraw',
+			const request: EarnClaimRequest = {
+				flowId: 'earnClaim',
 				account: wallet.address,
-				branchId,
-				amount: 0n,
-				claimRewards: true
+				branchId
 			};
 			const flowDef = getEarnClaimFlowDefinition(request);
 			await txContext.startFlow(request, flowDef);
@@ -213,6 +222,9 @@
 					<div class="claim-info">
 						<span class="claim-label">Available to Claim</span>
 						<TokenAmount value={poolData.earnedRewards} symbol={pool} size="lg" />
+						{#if poolData.earnedYield > 0}
+							<TokenAmount value={poolData.earnedYield} symbol="BOLD" size="lg" />
+						{/if}
 					</div>
 					{#if !wallet.isConnected}
 						<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
