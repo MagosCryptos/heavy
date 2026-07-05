@@ -26,6 +26,7 @@
 
 	let isOpen = $state(false);
 	let buttonRef: HTMLButtonElement;
+	let rootRef: HTMLDivElement | undefined = $state();
 
 	const selectedOption = $derived(options.find(o => o.value === value));
 
@@ -49,8 +50,9 @@
 	}
 
 	function handleClickOutside(e: MouseEvent) {
-		const target = e.target as HTMLElement;
-		if (!target.closest('.dropdown')) {
+		// Check against THIS instance's root, not the `.dropdown` class, so a
+		// click inside another dropdown doesn't leave this one open.
+		if (isOpen && rootRef && !rootRef.contains(e.target as Node)) {
 			isOpen = false;
 		}
 	}
@@ -58,7 +60,7 @@
 
 <svelte:window onclick={handleClickOutside} onkeydown={handleKeydown} />
 
-<div class="dropdown" class:disabled>
+<div class="dropdown" class:disabled bind:this={rootRef}>
 	{#if label}
 		<span class="label">{label}</span>
 	{/if}

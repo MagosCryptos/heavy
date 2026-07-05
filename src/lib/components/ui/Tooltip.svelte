@@ -14,20 +14,28 @@
 	}: Props = $props();
 
 	let visible = $state(false);
+
+	const tooltipId = $props.id();
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
+<!--
+	Focusable so keyboard users can reveal the tooltip, and using the bubbling
+	focusin/focusout so focus on a focusable child (e.g. an icon button) counts
+	too. aria-describedby links the trigger to the tooltip text.
+-->
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex (intentional: focusable tooltip trigger) -->
 <div
 	class="tooltip-wrapper"
-	role="presentation"
+	tabindex="0"
+	aria-describedby={visible && text ? tooltipId : undefined}
 	onmouseenter={() => visible = true}
 	onmouseleave={() => visible = false}
-	onfocus={() => visible = true}
-	onblur={() => visible = false}
+	onfocusin={() => visible = true}
+	onfocusout={() => visible = false}
 >
 	{@render children()}
 	{#if visible && text}
-		<div class="tooltip {position}" role="tooltip">
+		<div id={tooltipId} class="tooltip {position}" role="tooltip">
 			{text}
 		</div>
 	{/if}

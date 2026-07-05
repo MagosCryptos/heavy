@@ -51,10 +51,11 @@ describe('Tooltip', () => {
 			}
 		});
 
-		// Wrapper should exist with role="presentation"
+		// Wrapper should exist and be keyboard-focusable so the tooltip can be
+		// triggered without a mouse.
 		const wrapper = target.querySelector('.tooltip-wrapper');
 		expect(wrapper).toBeTruthy();
-		expect(wrapper?.getAttribute('role')).toBe('presentation');
+		expect(wrapper?.getAttribute('tabindex')).toBe('0');
 
 		unmount(component);
 	});

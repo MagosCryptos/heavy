@@ -9,9 +9,8 @@
 		type ClaimBribesRequest
 	} from '$lib/transactions';
 	import { wagmiConfig } from '$lib/web3';
-	import { readContract, readContracts } from '@wagmi/core';
+	import { readContract } from '@wagmi/core';
 	import { BribeInitiative } from '$lib/abi';
-	import { onMount } from 'svelte';
 
 	interface ClaimableBribe {
 		initiative: Address;
@@ -28,6 +27,11 @@
 	let isLoading = $state(false);
 	let isClaiming = $state(false);
 	let error = $state<string | null>(null);
+
+	// Monotonic id of the latest fetch. A slower earlier run that settles after
+	// a newer one is ignored, so overlapping fetches (mount + userState changes
+	// + post-claim refresh) can't clobber fresh results with stale ones.
+	let fetchToken = 0;
 
 	// Get bribe initiatives the user has voted for
 	const userBribeInitiatives = $derived.by(() => {
@@ -58,6 +62,7 @@
 	async function fetchClaimableBribes() {
 		if (!wallet.address || !governance.governanceState) return;
 
+		const token = ++fetchToken;
 		isLoading = true;
 		error = null;
 		claimableBribes = [];
@@ -155,12 +160,14 @@
 				}
 			}
 
+			if (token !== fetchToken) return; // superseded by a newer fetch
 			claimableBribes = newClaimableBribes;
 		} catch (err) {
+			if (token !== fetchToken) return;
 			console.error('Failed to fetch claimable bribes:', err);
 			error = 'Failed to load claimable bribes';
 		} finally {
-			isLoading = false;
+			if (token === fetchToken) isLoading = false;
 		}
 	}
 
@@ -224,15 +231,13 @@
 		}
 	}
 
-	// Fetch claimable bribes on mount and when user state changes
-	onMount(() => {
-		if (wallet.address) {
-			fetchClaimableBribes();
-		}
-	});
-
+	// Refetch whenever the inputs change. Reading userBribeInitiatives tracks
+	// both userState and initiatives, so a late-loading initiatives list also
+	// triggers a refetch (previously it could be missed). The token guard in
+	// fetchClaimableBribes keeps overlapping runs from racing.
 	$effect(() => {
-		if (wallet.address && governance.userState) {
+		void userBribeInitiatives;
+		if (wallet.address && governance.governanceState) {
 			fetchClaimableBribes();
 		}
 	});

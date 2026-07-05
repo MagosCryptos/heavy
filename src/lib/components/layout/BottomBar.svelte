@@ -1,9 +1,19 @@
 <script lang="ts">
+	import { page } from '$app/state';
+
 	interface NavItem {
 		label: string;
 		href: string;
 		icon: 'dashboard' | 'borrow' | 'multiply' | 'earn' | 'stake' | 'account';
-		active?: boolean;
+	}
+
+	// A nav item is active when the current path is its section: exact match for
+	// the dashboard, prefix match (e.g. /borrow/eth) for the rest.
+	function isActive(href: string): boolean {
+		const path = page.url.pathname;
+		if (href === '/') return path === '/';
+		const root = '/' + href.split('/')[1];
+		return path === root || path.startsWith(root + '/');
 	}
 
 	interface Props {
@@ -26,7 +36,7 @@
 
 <nav class="bottombar">
 	{#each navItems as item}
-		<a href={item.href} class="nav-item" class:active={item.active}>
+		<a href={item.href} class="nav-item" class:active={isActive(item.href)}>
 			<span class="icon">
 				{#if item.icon === 'dashboard'}
 					<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

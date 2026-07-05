@@ -1,11 +1,20 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import Button from '../ui/Button.svelte';
 	import { wallet } from '$lib/stores';
 
 	interface NavItem {
 		label: string;
 		href: string;
-		active?: boolean;
+	}
+
+	// A nav item is active when the current path is its section: exact match for
+	// the dashboard, prefix match (e.g. /borrow/eth) for the rest.
+	function isActive(href: string): boolean {
+		const path = page.url.pathname;
+		if (href === '/') return path === '/';
+		const root = '/' + href.split('/')[1];
+		return path === root || path.startsWith(root + '/');
 	}
 
 	interface Props {
@@ -40,7 +49,7 @@
 
 		<nav class="nav">
 			{#each navItems as item}
-				<a href={item.href} class="nav-link" class:active={item.active}>
+				<a href={item.href} class="nav-link" class:active={isActive(item.href)}>
 					{item.label}
 				</a>
 			{/each}

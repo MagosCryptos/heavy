@@ -80,42 +80,80 @@
 	const depositValue = $derived(parseFloat(depositAmount) || 0);
 	const redeemValue = $derived(parseFloat(redeemAmount) || 0);
 
+	// parseEther throws on partial input (e.g. "1."), which would break the
+	// reactive graph if called inside a $derived — parse defensively instead.
+	function parseAmount(value: string): bigint {
+		try {
+			return parseEther(value);
+		} catch {
+			return 0n;
+		}
+	}
+
 	// Validation
 	const isValidDeposit = $derived(wallet.isConnected && depositValue > 0);
 	const isValidRedeem = $derived(
 		wallet.isConnected &&
 		redeemValue > 0 &&
-		parseEther(redeemAmount || '0') <= sbold.sboldBalance
+		parseAmount(redeemAmount) <= sbold.sboldBalance
 	);
 
-	// Preview deposit when amount changes
+	// Preview deposit when amount changes. Debounced (one RPC per pause, not per
+	// keystroke) and cancellation-guarded so a slower earlier request can't
+	// resolve after a newer one and show a stale preview.
 	$effect(() => {
-		if (depositValue > 0) {
-			previewSboldDeposit(parseEther(depositAmount)).then((preview) => {
-				if (preview) {
-					depositPreview = {
-						sboldAmount: preview.sboldAmount,
-						feeAmount: preview.feeAmount,
-						isFeeNegligible: preview.isFeeNegligible
-					};
-				}
-			});
-		} else {
+		const amount = parseAmount(depositAmount);
+		if (depositValue <= 0 || amount === 0n) {
 			depositPreview = null;
+			return;
 		}
+		let cancelled = false;
+		const timer = setTimeout(() => {
+			previewSboldDeposit(amount)
+				.then((preview) => {
+					if (!cancelled && preview) {
+						depositPreview = {
+							sboldAmount: preview.sboldAmount,
+							feeAmount: preview.feeAmount,
+							isFeeNegligible: preview.isFeeNegligible
+						};
+					}
+				})
+				.catch((error) => {
+					console.error('Failed to preview sBOLD deposit:', error);
+					if (!cancelled) depositPreview = null;
+				});
+		}, 300);
+		return () => {
+			cancelled = true;
+			clearTimeout(timer);
+		};
 	});
 
-	// Preview redeem when amount changes
+	// Preview redeem when amount changes (same debounce + cancellation guard).
 	$effect(() => {
-		if (redeemValue > 0) {
-			previewSboldRedeem(parseEther(redeemAmount)).then((preview) => {
-				if (preview) {
-					redeemPreview = { boldAmount: preview.boldAmount };
-				}
-			});
-		} else {
+		const amount = parseAmount(redeemAmount);
+		if (redeemValue <= 0 || amount === 0n) {
 			redeemPreview = null;
+			return;
 		}
+		let cancelled = false;
+		const timer = setTimeout(() => {
+			previewSboldRedeem(amount)
+				.then((preview) => {
+					if (!cancelled && preview) {
+						redeemPreview = { boldAmount: preview.boldAmount };
+					}
+				})
+				.catch((error) => {
+					console.error('Failed to preview sBOLD redeem:', error);
+					if (!cancelled) redeemPreview = null;
+				});
+		}, 300);
+		return () => {
+			cancelled = true;
+			clearTimeout(timer);
+		};
 	});
 
 	async function handleDeposit() {

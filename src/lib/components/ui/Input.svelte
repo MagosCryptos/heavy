@@ -25,7 +25,10 @@
 		onchange
 	}: Props = $props();
 
-	const inputId = $derived(id || `input-${Math.random().toString(36).substr(2, 9)}`);
+	// $props.id() is stable across SSR and hydration (unlike Math.random),
+	// so the label's `for` keeps matching the input after hydration.
+	const uid = $props.id();
+	const inputId = $derived(id || uid);
 </script>
 
 <div class="input-wrapper" class:has-error={error}>

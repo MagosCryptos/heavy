@@ -15,6 +15,21 @@
 		children
 	}: Props = $props();
 
+	const titleId = $props.id();
+
+	let modalEl = $state<HTMLElement>();
+	let previouslyFocused: HTMLElement | null = null;
+
+	// Move focus into the dialog on open and restore it to the trigger on close,
+	// so keyboard/screen-reader users aren't stranded behind the modal.
+	$effect(() => {
+		if (open) {
+			previouslyFocused = document.activeElement as HTMLElement | null;
+			modalEl?.focus();
+			return () => previouslyFocused?.focus?.();
+		}
+	});
+
 	function handleClose() {
 		open = false;
 		onclose?.();
@@ -27,8 +42,32 @@
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
+		if (!open) return;
+
 		if (e.key === 'Escape') {
 			handleClose();
+			return;
+		}
+
+		// Trap Tab focus within the dialog.
+		if (e.key === 'Tab' && modalEl) {
+			const focusables = modalEl.querySelectorAll<HTMLElement>(
+				'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+			);
+			if (focusables.length === 0) {
+				e.preventDefault();
+				modalEl.focus();
+				return;
+			}
+			const first = focusables[0];
+			const last = focusables[focusables.length - 1];
+			if (e.shiftKey && document.activeElement === first) {
+				e.preventDefault();
+				last.focus();
+			} else if (!e.shiftKey && document.activeElement === last) {
+				e.preventDefault();
+				first.focus();
+			}
 		}
 	}
 </script>
@@ -36,12 +75,20 @@
 <svelte:window onkeydown={handleKeydown} />
 
 {#if open}
-	<!-- svelte-ignore a11y_click_events_have_key_events a11y_interactive_supports_focus -->
-	<div class="modal-backdrop" onclick={handleBackdropClick} role="dialog" aria-modal="true" tabindex="-1">
-		<div class="modal">
+	<!-- Backdrop is decorative; accessible dismissal is the close button + Escape -->
+	<!-- svelte-ignore a11y_click_events_have_key_events -->
+	<div class="modal-backdrop" onclick={handleBackdropClick} role="presentation">
+		<div
+			class="modal"
+			bind:this={modalEl}
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby={title ? titleId : undefined}
+			tabindex="-1"
+		>
 			<div class="modal-header">
 				{#if title}
-					<h2 class="modal-title">{title}</h2>
+					<h2 id={titleId} class="modal-title">{title}</h2>
 				{/if}
 				<button class="close-button" onclick={handleClose} aria-label="Close modal">
 					<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -79,6 +126,10 @@
 		overflow: hidden;
 		display: flex;
 		flex-direction: column;
+	}
+
+	.modal:focus {
+		outline: none;
 	}
 
 	.modal-header {

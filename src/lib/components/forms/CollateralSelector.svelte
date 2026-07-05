@@ -32,6 +32,7 @@
 
 	let isOpen = $state(false);
 	let buttonRef: HTMLButtonElement;
+	let rootRef: HTMLDivElement | undefined = $state();
 
 	const selectedCollateral = $derived(collaterals.find(c => c.symbol === value));
 
@@ -48,16 +49,24 @@
 	}
 
 	function handleClickOutside(e: MouseEvent) {
-		const target = e.target as HTMLElement;
-		if (!target.closest('.collateral-selector')) {
+		// Check against THIS instance's root, not the `.collateral-selector`
+		// class, so a click in another selector doesn't leave this one open.
+		if (isOpen && rootRef && !rootRef.contains(e.target as Node)) {
 			isOpen = false;
+		}
+	}
+
+	function handleKeydown(e: KeyboardEvent) {
+		if (e.key === 'Escape' && isOpen) {
+			isOpen = false;
+			buttonRef?.focus();
 		}
 	}
 </script>
 
-<svelte:window onclick={handleClickOutside} />
+<svelte:window onclick={handleClickOutside} onkeydown={handleKeydown} />
 
-<div class="collateral-selector" class:disabled>
+<div class="collateral-selector" class:disabled bind:this={rootRef}>
 	{#if label}
 		<span class="label">{label}</span>
 	{/if}
