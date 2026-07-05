@@ -20,6 +20,10 @@ export {
 	getClaimStakingRewardsFlowDefinition
 } from './stake';
 export { getRedeemBoldSteps, getRedeemBoldFlowDefinition } from './redeem';
+export {
+	getUrgentRedemptionSteps,
+	getUrgentRedemptionFlowDefinition
+} from './urgentRedemption';
 export { getAdjustInterestRateSteps, getAdjustInterestRateFlowDefinition } from './adjustRate';
 export {
 	getOpenLeverageSteps,

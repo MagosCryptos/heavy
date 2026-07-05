@@ -7,4 +7,5 @@ export * from './flows';
 export * from './fees';
 export * from './troveData';
 export * from './redemption';
+export * from './urgentRedemption';
 export * from './retry';

@@ -123,6 +123,17 @@ export interface RedeemBoldRequest extends BaseTxRequest {
 	slippageTolerance: bigint;
 }
 
+// Urgent (shutdown-branch) redemption
+export interface UrgentRedemptionRequest extends BaseTxRequest {
+	flowId: 'urgentRedemption';
+	branchId: BranchId;
+	boldAmount: bigint;
+	// Troves to redeem against, in redemption order
+	troveIds: bigint[];
+	// Minimum total collateral accepted (18 decimals) — the slippage floor
+	minCollateral: bigint;
+}
+
 // Adjust interest rate
 export interface AdjustInterestRateRequest extends BaseTxRequest {
 	flowId: 'adjustInterestRate';
@@ -242,6 +253,7 @@ export type TxRequest =
 	| UnstakeLqtyRequest
 	| ClaimStakingRewardsRequest
 	| RedeemBoldRequest
+	| UrgentRedemptionRequest
 	| AdjustInterestRateRequest
 	| OpenLeverageRequest
 	| UpdateLeverageRequest
