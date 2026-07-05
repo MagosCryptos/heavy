@@ -2,7 +2,7 @@
 	interface NavItem {
 		label: string;
 		href: string;
-		icon: 'dashboard' | 'borrow' | 'earn' | 'stake' | 'account';
+		icon: 'dashboard' | 'borrow' | 'multiply' | 'earn' | 'stake' | 'account';
 		active?: boolean;
 	}
 
@@ -13,6 +13,7 @@
 	const defaultNavItems: NavItem[] = [
 		{ label: 'Home', href: '/', icon: 'dashboard' },
 		{ label: 'Borrow', href: '/borrow/eth', icon: 'borrow' },
+		{ label: 'Multiply', href: '/multiply/eth', icon: 'multiply' },
 		{ label: 'Earn', href: '/earn', icon: 'earn' },
 		{ label: 'Stake', href: '/stake', icon: 'stake' },
 		{ label: 'Account', href: '/account', icon: 'account' }
@@ -39,6 +40,12 @@
 						<circle cx="12" cy="12" r="9" />
 						<line x1="12" y1="8" x2="12" y2="16" />
 						<line x1="8" y1="12" x2="16" y2="12" />
+					</svg>
+				{:else if item.icon === 'multiply'}
+					<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+						<polygon points="12 2 2 7 12 12 22 7 12 2" />
+						<polyline points="2 17 12 22 22 17" />
+						<polyline points="2 12 12 17 22 12" />
 					</svg>
 				{:else if item.icon === 'earn'}
 					<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

@@ -15,8 +15,10 @@
 	const defaultNavItems: NavItem[] = [
 		{ label: 'Dashboard', href: '/' },
 		{ label: 'Borrow', href: '/borrow/eth' },
+		{ label: 'Multiply', href: '/multiply/eth' },
 		{ label: 'Earn', href: '/earn' },
-		{ label: 'Stake', href: '/stake' }
+		{ label: 'Stake', href: '/stake' },
+		{ label: 'Redeem', href: '/redeem' }
 	];
 
 	let { navItems = defaultNavItems }: Props = $props();
