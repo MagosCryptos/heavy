@@ -8,6 +8,7 @@
 
 import type { FormattedTrove } from '$lib/graphql';
 import type { BranchId } from '$lib/types';
+import { BRANCH_MCR } from './risk';
 
 export interface LoanView {
 	/** Composite subgraph id — display/lookup only, not BigInt-parseable */
@@ -31,8 +32,10 @@ export function buildLoanView(trove: FormattedTrove, price: number | undefined):
 	const debtAmount = Number(trove.debt) / 1e18;
 	const collateralValue = collateralAmount * (price ?? 2450);
 	const ltv = collateralValue > 0 ? (debtAmount / collateralValue) * 100 : 0;
+	// Liquidation threshold is the branch MCR (110% ETH, 120% LSTs)
+	const mcr = BRANCH_MCR[trove.collateralIndex] ?? 1.1;
 	const liquidationPrice =
-		debtAmount > 0 && collateralAmount > 0 ? (debtAmount * 1.1) / collateralAmount : 0;
+		debtAmount > 0 && collateralAmount > 0 ? (debtAmount * mcr) / collateralAmount : 0;
 	const riskLevel: LoanView['riskLevel'] =
 		ltv < 50 ? 'low' : ltv < 70 ? 'medium' : ltv < 85 ? 'high' : 'critical';
 

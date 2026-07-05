@@ -51,8 +51,16 @@ describe('buildLoanView', () => {
 		// collValue = 5 * 2450 = 12250; ltv = 8500/12250 = 69.39% -> medium
 		const view = buildLoanView(makeTrove(), 2450);
 		expect(view.ltv).toBeCloseTo(69.39, 1);
-		expect(view.liquidationPrice).toBeCloseTo((8500 * 1.1) / 5, 6);
+		// WSTETH branch (index 1) has a 120% MCR
+		expect(view.liquidationPrice).toBeCloseTo((8500 * 1.2) / 5, 6);
 		expect(view.riskLevel).toBe('medium');
+	});
+
+	it('uses the branch MCR for the liquidation price (110% ETH, 120% LSTs)', () => {
+		const eth = buildLoanView(makeTrove({ collateralIndex: 0 }), 2450);
+		const reth = buildLoanView(makeTrove({ collateralIndex: 2 }), 2450);
+		expect(eth.liquidationPrice).toBeCloseTo((8500 * 1.1) / 5, 6);
+		expect(reth.liquidationPrice).toBeCloseTo((8500 * 1.2) / 5, 6);
 	});
 
 	it('maps ltv thresholds to risk levels', () => {

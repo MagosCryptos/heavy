@@ -19,7 +19,7 @@
 		type RiskLevel
 	} from '$lib/utils/leverage';
 	import type { CollateralSymbol } from '$lib/types';
-	import { parseEther } from 'viem';
+	import { parseEther, maxUint256 } from 'viem';
 
 	// Keep the context object intact — destructuring its getters once would
 	// freeze trove/loan at mount time, before troves load
@@ -42,10 +42,13 @@
 	// Form state
 	let targetLeverage = $state(2.0);
 	let isSubmitting = $state(false);
+	let userAdjusted = $state(false);
 
-	// Initialize target to current leverage
+	// Track the slider to the current position until the user touches it —
+	// currentLeverage keeps updating with every price refresh, and snapping
+	// the slider back would discard the user's chosen target
 	$effect(() => {
-		if (currentLeverage > 1) {
+		if (!userAdjusted && currentLeverage > 1 && Number.isFinite(currentLeverage)) {
 			targetLeverage = Math.round(currentLeverage * 10) / 10;
 		}
 	});
@@ -105,7 +108,9 @@
 						direction: 'up',
 						flashLoanAmount,
 						boldAmount: applySlippage(boldValue, SLIPPAGE_TOLERANCE, true),
-						maxUpfrontFee: parseEther('1000') // High limit
+						// Upstream parity (MAX_UPFRONT_FEE): a fixed cap causes
+						// spurious UpfrontFeeTooHigh reverts on large adjustments
+						maxUpfrontFee: maxUint256
 					}
 				: {
 						flowId: 'updateLeverage',
@@ -139,6 +144,7 @@
 		</div>
 		<Slider
 			bind:value={targetLeverage}
+			onchange={() => (userAdjusted = true)}
 			min={1}
 			max={maxLeverage}
 			step={0.1}
