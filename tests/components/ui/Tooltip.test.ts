@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { mount, unmount } from 'svelte';
+import { mount, unmount, createRawSnippet } from 'svelte';
 import Tooltip from '$lib/components/ui/Tooltip.svelte';
+
+// Typed children snippet: component tests must pass a real Snippet
+const text = (value: string) =>
+	createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
 describe('Tooltip', () => {
 	it('renders wrapper element', () => {
@@ -9,7 +13,7 @@ describe('Tooltip', () => {
 			target,
 			props: {
 				text: 'Helpful tip',
-				children: () => document.createTextNode('Hover me')
+				children: text('Hover me')
 			}
 		});
 
@@ -25,7 +29,7 @@ describe('Tooltip', () => {
 			target,
 			props: {
 				text: 'This is a tooltip',
-				children: () => document.createTextNode('Hover me')
+				children: text('Hover me')
 			}
 		});
 
@@ -43,7 +47,7 @@ describe('Tooltip', () => {
 			target,
 			props: {
 				text: tooltipText,
-				children: () => document.createTextNode('Child')
+				children: text('Child')
 			}
 		});
 

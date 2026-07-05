@@ -1,6 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { mount, unmount } from 'svelte';
+import { mount, unmount, createRawSnippet } from 'svelte';
 import Button from '$lib/components/ui/Button.svelte';
+
+// Typed children snippet: component tests must pass a real Snippet
+const text = (value: string) =>
+	createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
 describe('Button', () => {
 	it('renders with default props', () => {
@@ -8,11 +12,7 @@ describe('Button', () => {
 		const component = mount(Button, {
 			target,
 			props: {
-				children: () => {
-					const span = document.createElement('span');
-					span.textContent = 'Click me';
-					return span;
-				}
+				children: text('Click me')
 			}
 		});
 
@@ -31,7 +31,7 @@ describe('Button', () => {
 			target,
 			props: {
 				variant: 'secondary',
-				children: () => document.createTextNode('Secondary')
+				children: text('Secondary')
 			}
 		});
 
@@ -49,7 +49,7 @@ describe('Button', () => {
 			target,
 			props: {
 				size: 'sm',
-				children: () => document.createTextNode('Small')
+				children: text('Small')
 			}
 		});
 		expect(target.querySelector('button')?.classList.contains('sm')).toBe(true);
@@ -61,7 +61,7 @@ describe('Button', () => {
 			target,
 			props: {
 				size: 'lg',
-				children: () => document.createTextNode('Large')
+				children: text('Large')
 			}
 		});
 		expect(target.querySelector('button')?.classList.contains('lg')).toBe(true);
@@ -74,7 +74,7 @@ describe('Button', () => {
 			target,
 			props: {
 				disabled: true,
-				children: () => document.createTextNode('Disabled')
+				children: text('Disabled')
 			}
 		});
 
@@ -91,7 +91,7 @@ describe('Button', () => {
 			target,
 			props: {
 				onclick: handleClick,
-				children: () => document.createTextNode('Click')
+				children: text('Click')
 			}
 		});
 
@@ -112,7 +112,7 @@ describe('Button', () => {
 				target,
 				props: {
 					variant,
-					children: () => document.createTextNode(variant)
+					children: text(variant)
 				}
 			});
 			expect(target.querySelector('button')?.classList.contains(variant)).toBe(true);

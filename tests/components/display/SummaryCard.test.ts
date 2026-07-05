@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { mount, unmount } from 'svelte';
+import { mount, unmount, createRawSnippet } from 'svelte';
 import SummaryCard from '$lib/components/display/SummaryCard.svelte';
+
+// Typed children snippet: component tests must pass a real Snippet
+const text = (value: string) =>
+	createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
 describe('SummaryCard', () => {
 	it('renders with title', () => {
@@ -56,8 +60,8 @@ describe('SummaryCard', () => {
 			props: {
 				title: 'Summary',
 				items: [
-					{ label: 'Item 1', value: () => document.createTextNode('Value 1') },
-					{ label: 'Item 2', value: () => document.createTextNode('Value 2') }
+					{ label: 'Item 1', value: text('Value 1') },
+					{ label: 'Item 2', value: text('Value 2') }
 				]
 			}
 		});
@@ -78,7 +82,7 @@ describe('SummaryCard', () => {
 			props: {
 				title: 'Summary',
 				items: [
-					{ label: 'Test Label', value: () => document.createTextNode('Value') }
+					{ label: 'Test Label', value: text('Value') }
 				]
 			}
 		});
@@ -96,7 +100,7 @@ describe('SummaryCard', () => {
 			props: {
 				title: 'Summary',
 				items: [
-					{ label: 'Highlighted', value: () => document.createTextNode('Value'), highlight: true }
+					{ label: 'Highlighted', value: text('Value'), highlight: true }
 				]
 			}
 		});
@@ -115,7 +119,7 @@ describe('SummaryCard', () => {
 				title: 'Summary',
 				columns: 3,
 				items: [
-					{ label: 'Item', value: () => document.createTextNode('Value') }
+					{ label: 'Item', value: text('Value') }
 				]
 			}
 		});
@@ -133,7 +137,7 @@ describe('SummaryCard', () => {
 			props: {
 				title: 'Summary',
 				items: [
-					{ label: 'Item', value: () => document.createTextNode('Value') }
+					{ label: 'Item', value: text('Value') }
 				]
 			}
 		});
@@ -165,7 +169,7 @@ describe('SummaryCard', () => {
 			target,
 			props: {
 				title: 'Summary',
-				children: () => document.createTextNode('Custom content')
+				children: text('Custom content')
 			}
 		});
 

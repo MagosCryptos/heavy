@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { mount, unmount } from 'svelte';
+import { mount, unmount, createRawSnippet } from 'svelte';
 import Alert from '$lib/components/ui/Alert.svelte';
+
+// Typed children snippet: component tests must pass a real Snippet
+const text = (value: string) =>
+	createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
 describe('Alert', () => {
 	it('renders with info variant by default', () => {
@@ -8,7 +12,7 @@ describe('Alert', () => {
 		const component = mount(Alert, {
 			target,
 			props: {
-				children: () => document.createTextNode('Info message')
+				children: text('Info message')
 			}
 		});
 
@@ -25,7 +29,7 @@ describe('Alert', () => {
 			target,
 			props: {
 				variant: 'warning',
-				children: () => document.createTextNode('Warning message')
+				children: text('Warning message')
 			}
 		});
 
@@ -41,7 +45,7 @@ describe('Alert', () => {
 			target,
 			props: {
 				variant: 'error',
-				children: () => document.createTextNode('Error message')
+				children: text('Error message')
 			}
 		});
 
@@ -57,7 +61,7 @@ describe('Alert', () => {
 			target,
 			props: {
 				variant: 'success',
-				children: () => document.createTextNode('Success message')
+				children: text('Success message')
 			}
 		});
 
@@ -73,7 +77,7 @@ describe('Alert', () => {
 			target,
 			props: {
 				title: 'Important',
-				children: () => document.createTextNode('Message')
+				children: text('Message')
 			}
 		});
 
@@ -88,7 +92,7 @@ describe('Alert', () => {
 		const component = mount(Alert, {
 			target,
 			props: {
-				children: () => document.createTextNode('Message only')
+				children: text('Message only')
 			}
 		});
 
@@ -103,7 +107,7 @@ describe('Alert', () => {
 		const component = mount(Alert, {
 			target,
 			props: {
-				children: () => document.createTextNode('Content')
+				children: text('Content')
 			}
 		});
 

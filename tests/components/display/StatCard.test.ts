@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { mount, unmount } from 'svelte';
+import { mount, unmount, createRawSnippet } from 'svelte';
 import StatCard from '$lib/components/display/StatCard.svelte';
+
+// Typed children snippet: component tests must pass a real Snippet
+const text = (value: string) =>
+	createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
 describe('StatCard', () => {
 	it('renders with label', () => {
@@ -9,7 +13,7 @@ describe('StatCard', () => {
 			target,
 			props: {
 				label: 'Total Value',
-				children: () => document.createTextNode('$10,000')
+				children: text('$10,000')
 			}
 		});
 
@@ -25,7 +29,7 @@ describe('StatCard', () => {
 			target,
 			props: {
 				label: 'Balance',
-				children: () => document.createTextNode('1,000')
+				children: text('1,000')
 			}
 		});
 
@@ -42,7 +46,7 @@ describe('StatCard', () => {
 			props: {
 				label: 'Amount',
 				secondary: '~$2,500',
-				children: () => document.createTextNode('1 ETH')
+				children: text('1 ETH')
 			}
 		});
 
@@ -58,7 +62,7 @@ describe('StatCard', () => {
 			target,
 			props: {
 				label: 'Amount',
-				children: () => document.createTextNode('1 ETH')
+				children: text('1 ETH')
 			}
 		});
 
@@ -75,7 +79,7 @@ describe('StatCard', () => {
 			props: {
 				label: 'Featured',
 				highlight: true,
-				children: () => document.createTextNode('Value')
+				children: text('Value')
 			}
 		});
 
@@ -91,7 +95,7 @@ describe('StatCard', () => {
 			target,
 			props: {
 				label: 'Normal',
-				children: () => document.createTextNode('Value')
+				children: text('Value')
 			}
 		});
 
@@ -107,7 +111,7 @@ describe('StatCard', () => {
 			target,
 			props: {
 				label: 'Test',
-				children: () => document.createTextNode('Value')
+				children: text('Value')
 			}
 		});
 

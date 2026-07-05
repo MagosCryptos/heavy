@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { mount, unmount } from 'svelte';
+import { mount, unmount, createRawSnippet } from 'svelte';
 import Screen from '$lib/components/layout/Screen.svelte';
+
+// Typed children snippet: component tests must pass a real Snippet
+const text = (value: string) =>
+	createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
 describe('Screen', () => {
 	it('renders with title', () => {
@@ -9,7 +13,7 @@ describe('Screen', () => {
 			target,
 			props: {
 				title: 'Borrow BOLD',
-				children: () => document.createTextNode('Content')
+				children: text('Content')
 			}
 		});
 
@@ -26,7 +30,7 @@ describe('Screen', () => {
 			props: {
 				title: 'Borrow BOLD',
 				subtitle: 'Deposit collateral to borrow',
-				children: () => document.createTextNode('Content')
+				children: text('Content')
 			}
 		});
 
@@ -42,7 +46,7 @@ describe('Screen', () => {
 			target,
 			props: {
 				title: 'Dashboard',
-				children: () => document.createTextNode('Content')
+				children: text('Content')
 			}
 		});
 
@@ -58,7 +62,7 @@ describe('Screen', () => {
 			target,
 			props: {
 				title: 'Test Screen',
-				children: () => document.createTextNode('Content')
+				children: text('Content')
 			}
 		});
 
@@ -74,7 +78,7 @@ describe('Screen', () => {
 			target,
 			props: {
 				title: 'Test Screen',
-				children: () => document.createTextNode('Content')
+				children: text('Content')
 			}
 		});
 
@@ -90,7 +94,7 @@ describe('Screen', () => {
 			target,
 			props: {
 				title: 'Test Screen',
-				children: () => document.createTextNode('Content')
+				children: text('Content')
 			}
 		});
 

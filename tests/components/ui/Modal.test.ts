@@ -1,6 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { mount, unmount } from 'svelte';
+import { mount, unmount, createRawSnippet } from 'svelte';
 import Modal from '$lib/components/ui/Modal.svelte';
+
+// Typed children snippet: component tests must pass a real Snippet
+const text = (value: string) =>
+	createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
 describe('Modal', () => {
 	it('renders when open is true', () => {
@@ -10,7 +14,7 @@ describe('Modal', () => {
 			props: {
 				open: true,
 				title: 'Test Modal',
-				children: () => document.createTextNode('Modal content')
+				children: text('Modal content')
 			}
 		});
 
@@ -30,7 +34,7 @@ describe('Modal', () => {
 			props: {
 				open: false,
 				title: 'Hidden Modal',
-				children: () => document.createTextNode('Modal content')
+				children: text('Modal content')
 			}
 		});
 
@@ -47,7 +51,7 @@ describe('Modal', () => {
 			props: {
 				open: true,
 				title: 'Closable Modal',
-				children: () => document.createTextNode('Modal content')
+				children: text('Modal content')
 			}
 		});
 
@@ -66,7 +70,7 @@ describe('Modal', () => {
 				open: true,
 				title: 'Test Modal',
 				onclose: handleClose,
-				children: () => document.createTextNode('Modal content')
+				children: text('Modal content')
 			}
 		});
 
@@ -86,7 +90,7 @@ describe('Modal', () => {
 				open: true,
 				title: 'Test Modal',
 				onclose: handleClose,
-				children: () => document.createTextNode('Modal content')
+				children: text('Modal content')
 			}
 		});
 
@@ -106,7 +110,7 @@ describe('Modal', () => {
 				open: true,
 				title: 'Test Modal',
 				onclose: handleClose,
-				children: () => document.createTextNode('Modal content')
+				children: text('Modal content')
 			}
 		});
 

@@ -20,9 +20,7 @@ describe('AppShell', () => {
 		const target = document.createElement('div');
 		const component = mount(AppShell, {
 			target,
-			props: {
-				children: () => document.createTextNode('Main content')
-			}
+			props: { children: mainContent }
 		});
 
 		const shell = target.querySelector('.app-shell');
@@ -35,9 +33,7 @@ describe('AppShell', () => {
 		const target = document.createElement('div');
 		const component = mount(AppShell, {
 			target,
-			props: {
-				children: () => document.createTextNode('Main content')
-			}
+			props: { children: mainContent }
 		});
 
 		const topbar = target.querySelector('.topbar');
@@ -50,9 +46,7 @@ describe('AppShell', () => {
 		const target = document.createElement('div');
 		const component = mount(AppShell, {
 			target,
-			props: {
-				children: () => document.createTextNode('Main content')
-			}
+			props: { children: mainContent }
 		});
 
 		const bottombar = target.querySelector('.bottombar');
@@ -65,9 +59,7 @@ describe('AppShell', () => {
 		const target = document.createElement('div');
 		const component = mount(AppShell, {
 			target,
-			props: {
-				children: () => document.createTextNode('Main content')
-			}
+			props: { children: mainContent }
 		});
 
 		const main = target.querySelector('.main');
@@ -80,9 +72,7 @@ describe('AppShell', () => {
 		const target = document.createElement('div');
 		const component = mount(AppShell, {
 			target,
-			props: {
-				children: () => document.createTextNode('Main content')
-			}
+			props: { children: mainContent }
 		});
 
 		const shell = target.querySelector('.app-shell');
