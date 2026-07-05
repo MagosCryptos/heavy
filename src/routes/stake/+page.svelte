@@ -1,23 +1,10 @@
 <script lang="ts">
 	import { Screen } from '$lib/components/layout';
-	import { AmountInput } from '$lib/components/forms';
 	import { Amount, TokenAmount } from '$lib/components/display';
-	import { Button, Tabs, TokenIcon } from '$lib/components/ui';
-	import { VotingPanel, ClaimBribesPanel, VotingHistory } from '$lib/components/governance';
 	import { wallet, governance } from '$lib/stores';
 	import type { Address } from '$lib/types';
-	import { onMount } from 'svelte';
 
-	let activeTab = $state('stake');
-	let stakeAmount = $state('');
-
-	const tabs = [
-		{ id: 'stake', label: 'Stake' },
-		{ id: 'rewards', label: 'Rewards' },
-		{ id: 'voting', label: 'Voting' }
-	];
-
-	// Get real data from governance store
+	// Real staking stats from the governance store
 	const stakedAmount = $derived(
 		governance.userState ? Number(governance.userState.stakedLQTY) / 1e18 : 0
 	);
@@ -25,22 +12,37 @@
 		governance.userVotingPower > 0n ? Number(governance.userVotingPower) / 1e18 : 0
 	);
 
-	// Mock rewards for now (would come from stake store)
-	const earnedBold = 125.5;
-	const earnedEth = 0.05;
-
-	// Load governance data when wallet connects
+	// Keep governance state fresh for the stats and voting power
 	$effect(() => {
-		if (wallet.address && activeTab === 'voting') {
-			governance.refresh(wallet.address as Address);
-		}
-	});
-
-	onMount(() => {
 		if (wallet.address) {
 			governance.refresh(wallet.address as Address);
 		}
 	});
+
+	// Each action is a real, wired sub-route — the hub links to them so they
+	// are reachable from the primary nav (previously orphaned)
+	const actions = [
+		{
+			href: '/stake/stake',
+			title: 'Stake',
+			description: 'Lock LQTY to earn protocol fees and accrue voting power.'
+		},
+		{
+			href: '/stake/unstake',
+			title: 'Unstake',
+			description: 'Withdraw staked LQTY back to your wallet.'
+		},
+		{
+			href: '/stake/claim',
+			title: 'Claim Rewards',
+			description: 'Collect accrued LUSD and ETH staking rewards.'
+		},
+		{
+			href: '/stake/vote',
+			title: 'Vote',
+			description: 'Allocate voting power across governance initiatives.'
+		}
+	];
 </script>
 
 <Screen title="Stake LQTY" subtitle="Stake LQTY to earn protocol fees and vote on governance">
@@ -54,52 +56,20 @@
 				<span class="stat-label">Voting Power</span>
 				<span class="voting-power"><Amount value={votingPower} decimals={0} size="lg" /></span>
 			</div>
-			<div class="stat-card">
-				<span class="stat-label">Earned BOLD</span>
-				<TokenAmount value={earnedBold} symbol="BOLD" size="lg" />
-			</div>
 		</div>
 
-		<div class="stake-actions">
-			<Tabs {tabs} bind:active={activeTab} />
-
-			{#if activeTab === 'stake'}
-				<div class="action-panel">
-					<AmountInput
-						bind:value={stakeAmount}
-						symbol="LQTY"
-						label="Stake Amount"
-						maxValue="50000"
-					/>
-					<div class="button-group">
-						<Button variant="primary" size="lg">Stake LQTY</Button>
-						<Button variant="secondary" size="lg">Unstake</Button>
-					</div>
-				</div>
-			{:else if activeTab === 'rewards'}
-				<div class="action-panel">
-					<div class="rewards-list">
-						<div class="reward-item">
-							<span class="reward-label">BOLD Rewards</span>
-							<TokenAmount value={earnedBold} symbol="BOLD" />
-						</div>
-						<div class="reward-item">
-							<span class="reward-label">ETH Rewards</span>
-							<TokenAmount value={earnedEth} symbol="ETH" />
-						</div>
-					</div>
-					<Button variant="primary" size="lg">Claim All Rewards</Button>
-				</div>
-			{:else}
-				<div class="voting-section">
-					<VotingPanel />
-					<div class="voting-sidebar">
-						<ClaimBribesPanel />
-						<VotingHistory />
-					</div>
-				</div>
-			{/if}
+		<div class="actions-grid">
+			{#each actions as action}
+				<a class="action-card" href={action.href}>
+					<span class="action-title">{action.title}</span>
+					<span class="action-description">{action.description}</span>
+				</a>
+			{/each}
 		</div>
+
+		{#if !wallet.isConnected}
+			<p class="connect-note">Connect your wallet to stake, claim, and vote.</p>
+		{/if}
 	</div>
 </Screen>
 
@@ -113,7 +83,7 @@
 
 	.stake-stats {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
+		grid-template-columns: repeat(2, 1fr);
 		gap: var(--space-16);
 	}
 
@@ -135,64 +105,51 @@
 	.voting-power {
 		font-size: var(--text-xl);
 		font-weight: var(--weight-bold);
-		color: #745DDF;
+		color: #745ddf;
 	}
 
-	.stake-actions {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-24);
+	.actions-grid {
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+		gap: var(--space-16);
 	}
 
-	.action-panel {
+	.action-card {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-24);
+		gap: var(--space-8);
 		padding: var(--space-24);
 		background-color: var(--color-surface);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-lg);
+		text-decoration: none;
+		color: inherit;
+		transition: all var(--transition-fast);
 	}
 
-	.button-group {
-		display: flex;
-		gap: var(--space-12);
-	}
-
-	.rewards-list {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-16);
-	}
-
-	.reward-item {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		padding: var(--space-16);
+	.action-card:hover {
+		border-color: var(--color-primary);
 		background-color: var(--color-surface-secondary);
-		border-radius: var(--radius-md);
 	}
 
-	.reward-label {
+	.action-title {
+		font-size: var(--text-lg);
+		font-weight: var(--weight-semibold);
+	}
+
+	.action-description {
 		font-size: var(--text-sm);
 		color: var(--color-content-alt);
 	}
 
-	.voting-section {
-		display: grid;
-		grid-template-columns: 1fr 380px;
-		gap: var(--space-24);
+	.connect-note {
+		font-size: var(--text-sm);
+		color: var(--color-content-alt);
+		margin: 0;
 	}
 
-	.voting-sidebar {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-16);
-	}
-
-	@media (max-width: 1024px) {
-		.voting-section {
+	@media (max-width: 640px) {
+		.actions-grid {
 			grid-template-columns: 1fr;
 		}
 	}
