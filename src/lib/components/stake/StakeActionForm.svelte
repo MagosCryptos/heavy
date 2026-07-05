@@ -23,6 +23,10 @@
 
 	// User's LQTY wallet balance feeds the stake max
 	let lqtyBalance = $state<bigint | null>(null);
+	// Bumped after a stake/unstake so the wallet-balance effect re-fetches:
+	// wallet.address is unchanged by a stake, so it can't trigger the refetch
+	// on its own and 'Available Balance' would otherwise stay pre-transaction.
+	let refreshNonce = $state(0);
 
 	$effect(() => {
 		if (wallet.address) {
@@ -31,6 +35,7 @@
 	});
 
 	$effect(() => {
+		void refreshNonce;
 		const account = wallet.address;
 		if (!account) {
 			lqtyBalance = null;
@@ -111,6 +116,7 @@
 			}
 			amount = '';
 			await governance.refresh(wallet.address as Address);
+			refreshNonce += 1;
 		} catch (error) {
 			console.error(`Failed to start ${mode} flow:`, error);
 		} finally {
