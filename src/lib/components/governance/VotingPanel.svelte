@@ -236,7 +236,7 @@
 		</Alert>
 	{:else}
 		<div class="initiatives-list">
-			{#each visibleRows as initiative}
+			{#each visibleRows as initiative (initiative.address)}
 				{@const userAllocation = voteAllocations[initiative.address]}
 				<InitiativeRow
 					{initiative}

@@ -334,7 +334,7 @@
 				{:else}
 					<div class="collateral-breakdown">
 						<span class="breakdown-label">You will receive:</span>
-						{#each collateralReceived as coll}
+						{#each collateralReceived as coll (coll.symbol)}
 							<div class="collateral-item">
 								<div class="collateral-info">
 									<TokenIcon symbol={coll.symbol} size="sm" />

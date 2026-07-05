@@ -30,7 +30,7 @@
 	let error = $state<string | null>(null);
 
 	// Get bribe initiatives the user has voted for
-	const userBribeInitiatives = $derived(() => {
+	const userBribeInitiatives = $derived.by(() => {
 		if (!governance.userState) return [];
 
 		return governance.userState.allocations
@@ -64,7 +64,7 @@
 
 		try {
 			const currentEpoch = governance.governanceState.epoch;
-			const bribeInitiatives = userBribeInitiatives();
+			const bribeInitiatives = userBribeInitiatives;
 
 			if (bribeInitiatives.length === 0) {
 				isLoading = false;
@@ -272,7 +272,7 @@
 		</div>
 
 		<div class="bribes-list">
-			{#each claimableBribes as bribe}
+			{#each claimableBribes as bribe (`${bribe.initiative}-${bribe.epoch}`)}
 				<div class="bribe-item">
 					<div class="bribe-info">
 						<span class="bribe-initiative">{bribe.initiativeName}</span>

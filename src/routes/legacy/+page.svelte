@@ -25,7 +25,7 @@
 		{#if legacyPositions.length > 0}
 			<section class="section">
 				<h2 class="section-title">V1 Troves</h2>
-				{#each legacyPositions as position}
+				{#each legacyPositions as position (position.collateral)}
 					<div class="legacy-card">
 						<div class="card-header">
 							<TokenIcon symbol={position.collateral} size="lg" />

@@ -29,7 +29,7 @@
 	const knownDelegatesForBranch = $derived(delegates.getKnownDelegatesForBranch(branchId));
 
 	// Filter known delegates by search term
-	const filteredKnownDelegates = $derived(() => {
+	const filteredKnownDelegates = $derived.by(() => {
 		if (!searchValue.trim()) return knownDelegatesForBranch;
 
 		const term = searchValue.toLowerCase();
@@ -145,12 +145,12 @@
 				<div class="loading-state">Loading delegates...</div>
 			{:else if delegates.knownDelegatesError}
 				<div class="error-state">Error loading delegates</div>
-			{:else if filteredKnownDelegates().length === 0 && searchValue.trim() && !customDelegate}
+			{:else if filteredKnownDelegates.length === 0 && searchValue.trim() && !customDelegate}
 				<div class="empty-state">
 					No delegates found matching "{searchValue}"
 				</div>
 			{:else}
-				{#each filteredKnownDelegates() as { groupName, groupUrl, strategy }}
+				{#each filteredKnownDelegates as { groupName, groupUrl, strategy } (strategy.address)}
 					{@const delegate = getDelegateForStrategy(strategy.address)}
 					{@const displayName = strategy.name ? `${groupName} - ${strategy.name}` : groupName}
 

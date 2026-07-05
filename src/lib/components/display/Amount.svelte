@@ -19,7 +19,7 @@
 
 	const numValue = $derived(typeof value === 'string' ? parseFloat(value) : value);
 
-	const formattedValue = $derived(() => {
+	const formattedValue = $derived.by(() => {
 		if (isNaN(numValue)) return '—';
 
 		if (compact) {
@@ -43,7 +43,7 @@
 
 <span class="amount {size}">
 	{#if prefix}<span class="prefix">{prefix}</span>{/if}
-	<span class="value">{formattedValue()}</span>
+	<span class="value">{formattedValue}</span>
 	{#if suffix}<span class="suffix">{suffix}</span>{/if}
 </span>
 

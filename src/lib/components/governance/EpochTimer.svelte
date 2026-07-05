@@ -8,7 +8,7 @@
 	let { governanceState }: Props = $props();
 
 	// Format time remaining
-	const timeRemaining = $derived(() => {
+	const timeRemaining = $derived.by(() => {
 		if (!governanceState) return '';
 
 		const seconds = governanceState.secondsLeft;
@@ -39,7 +39,7 @@
 		<div class="timer-info">
 			<span class="timer-label">{periodLabel}</span>
 			<span class="timer-value" class:cutoff={governanceState.period === 'cutoff'}>
-				{timeRemaining()}
+				{timeRemaining}
 			</span>
 		</div>
 	</div>

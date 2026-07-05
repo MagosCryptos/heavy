@@ -28,7 +28,7 @@
 	let showAllEpochs = $state(false);
 
 	// Group allocations by epoch
-	const epochGroups = $derived(() => {
+	const epochGroups = $derived.by(() => {
 		const groups: Map<number, EpochGroup> = new Map();
 
 		for (const allocation of allocationHistory) {
@@ -52,12 +52,12 @@
 	});
 
 	// Limit displayed epochs unless "show all" is clicked
-	const displayedEpochs = $derived(() => {
-		const groups = epochGroups();
+	const displayedEpochs = $derived.by(() => {
+		const groups = epochGroups;
 		return showAllEpochs ? groups : groups.slice(0, 5);
 	});
 
-	const hasMoreEpochs = $derived(epochGroups().length > 5);
+	const hasMoreEpochs = $derived(epochGroups.length > 5);
 
 	// Current epoch for context
 	const currentEpoch = $derived(governance.governanceState?.epoch ?? 0n);
@@ -145,7 +145,7 @@
 		<p class="empty-state">No voting history found</p>
 	{:else}
 		<div class="epochs-list">
-			{#each displayedEpochs() as group}
+			{#each displayedEpochs as group (group.epoch)}
 				<div class="epoch-group">
 					<div class="epoch-header">
 						<span class="epoch-label">{formatEpochLabel(group.epoch)}</span>
@@ -164,7 +164,7 @@
 					</div>
 
 					<div class="allocations-list">
-						{#each group.allocations as allocation}
+						{#each group.allocations as allocation (allocation.initiative)}
 							{@const voteType = getVoteType(allocation)}
 							{@const amount = getVoteAmount(allocation)}
 							{#if voteType !== 'none'}
@@ -189,7 +189,7 @@
 		{#if hasMoreEpochs && !showAllEpochs}
 			<div class="show-more">
 				<Button variant="tertiary" size="sm" onclick={() => showAllEpochs = true}>
-					Show {epochGroups().length - 5} more epochs
+					Show {epochGroups.length - 5} more epochs
 				</Button>
 			</div>
 		{/if}

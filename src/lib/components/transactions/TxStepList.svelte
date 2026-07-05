@@ -39,7 +39,7 @@
 </script>
 
 <div class="step-list">
-	{#each steps as step, index}
+	{#each steps as step, index (step.id)}
 		<div class="step {getStepClass(step)}">
 			<div class="step-indicator">
 				{#if step.status === 'pending' || step.status === 'confirming'}

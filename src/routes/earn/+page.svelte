@@ -73,7 +73,7 @@
 
 <Screen title="Earn Rewards" subtitle="Deposit BOLD to earn liquidation rewards and yield" maxWidth="lg">
 	<div class="pools-grid">
-		{#each pools as pool}
+		{#each pools as pool (pool.symbol)}
 			<a href="/earn/{pool.symbol.toLowerCase()}" class="pool-card">
 				<div class="pool-header">
 					<TokenIcon symbol={pool.symbol} size="lg" />

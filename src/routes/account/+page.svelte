@@ -193,7 +193,7 @@
 					<div class="loading">Loading surplus balances...</div>
 				{:else}
 					<div class="surplus-list">
-						{#each surplusBalances as surplus}
+						{#each surplusBalances as surplus (surplus.branchId)}
 							<div class="surplus-item">
 								<div class="token-info">
 									<TokenIcon symbol={surplus.symbol} size="md" />
@@ -233,7 +233,7 @@
 				<p class="balances-empty">Loading balances…</p>
 			{/if}
 			<div class="balances-list">
-				{#each balances as token}
+				{#each balances as token (token.symbol)}
 					<div class="balance-item">
 						<div class="token-info">
 							<TokenIcon symbol={token.symbol} size="md" />

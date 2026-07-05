@@ -168,10 +168,10 @@
 			</div>
 		{:else if hasPositions}
 			<div class="positions-grid">
-				{#each borrowPositionCards as position}
+				{#each borrowPositionCards as position (position.href)}
 					<PositionCard {...position} />
 				{/each}
-				{#each earnPositionCards as position}
+				{#each earnPositionCards as position (position.href)}
 					<PositionCard {...position} />
 				{/each}
 			</div>
@@ -206,7 +206,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each collaterals as coll}
+					{#each collaterals as coll (coll.symbol)}
 						<tr>
 							<td>
 								<div class="collateral-cell">
@@ -279,7 +279,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each earnPoolsData as pool}
+					{#each earnPoolsData as pool (pool.symbol)}
 						<tr>
 							<td>
 								<div class="collateral-cell">
