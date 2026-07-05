@@ -3,7 +3,17 @@
 import { writeContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract, getBranch } from '$lib/web3';
 import { getTroveOperationHints } from '../hints';
+import { predictJoinBatchUpfrontFee, predictRemoveFromBatchUpfrontFee } from '../fees';
 import type { SetBatchManagerRequest, RemoveFromBatchRequest, TxStepDefinition } from '../types';
+
+// Headroom over the predicted upfront fee: the fee keeps accruing with the
+// average interest rate between prediction and transaction inclusion
+const FEE_HEADROOM_NUMERATOR = 110n;
+const FEE_HEADROOM_DENOMINATOR = 100n;
+
+function withFeeHeadroom(predictedFee: bigint): bigint {
+	return (predictedFee * FEE_HEADROOM_NUMERATOR) / FEE_HEADROOM_DENOMINATOR;
+}
 
 // ============================================
 // Set Batch Manager Flow (Join a batch)
@@ -29,6 +39,7 @@ export async function getSetBatchManagerSteps(
  */
 async function executeSetBatchManager(request: SetBatchManagerRequest): Promise<`0x${string}`> {
 	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
+	const troveId = BigInt(request.troveId);
 
 	// Get hints for the batch manager's interest rate
 	const { upperHint, lowerHint } = await getTroveOperationHints(
@@ -36,19 +47,20 @@ async function executeSetBatchManager(request: SetBatchManagerRequest): Promise<
 		request.minInterestRate // Use min rate for hints
 	);
 
+	// Joining a batch charges an upfront fee when the trove's rate changed
+	// recently — predict it instead of passing 0, which reverts in that case.
+	// The batch's rate limits and change period are registration parameters
+	// of the batch itself, not arguments to setInterestBatchManager.
+	const predictedFee = await predictJoinBatchUpfrontFee(
+		request.branchId,
+		troveId,
+		request.batchManager
+	);
+
 	return writeContract(wagmiConfig, {
 		...borrowerOps,
 		functionName: 'setInterestBatchManager',
-		args: [
-			BigInt(request.troveId),
-			request.batchManager,
-			upperHint,
-			lowerHint,
-			request.minInterestRate,
-			request.maxInterestRate,
-			request.minInterestRateChangePeriod,
-			0n // maxUpfrontFee - use 0 for setting batch manager
-		]
+		args: [troveId, request.batchManager, upperHint, lowerHint, withFeeHeadroom(predictedFee)]
 	});
 }
 
@@ -91,6 +103,7 @@ export async function getRemoveFromBatchSteps(
  */
 async function executeRemoveFromBatch(request: RemoveFromBatchRequest): Promise<`0x${string}`> {
 	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
+	const troveId = BigInt(request.troveId);
 
 	// Get hints for the new interest rate
 	const { upperHint, lowerHint } = await getTroveOperationHints(
@@ -98,16 +111,18 @@ async function executeRemoveFromBatch(request: RemoveFromBatchRequest): Promise<
 		request.newInterestRate
 	);
 
+	// Leaving a batch with a rate change can charge an upfront fee — predict
+	// it instead of passing 0, which reverts in that case
+	const predictedFee = await predictRemoveFromBatchUpfrontFee(
+		request.branchId,
+		troveId,
+		request.newInterestRate
+	);
+
 	return writeContract(wagmiConfig, {
 		...borrowerOps,
 		functionName: 'removeFromBatch',
-		args: [
-			BigInt(request.troveId),
-			request.newInterestRate,
-			upperHint,
-			lowerHint,
-			0n // maxUpfrontFee
-		]
+		args: [troveId, request.newInterestRate, upperHint, lowerHint, withFeeHeadroom(predictedFee)]
 	});
 }
 
