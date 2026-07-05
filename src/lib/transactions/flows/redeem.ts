@@ -1,26 +1,37 @@
 // Redeem BOLD for collateral flow
+//
+// Goes through RedemptionHelper (not CollateralRegistry directly): it
+// enforces a max fee and per-branch minimum collateral floors derived from
+// the simulation the user accepted, so the transaction cannot be filled at
+// materially worse terms than previewed.
 
 import { writeContract } from '@wagmi/core';
 import { wagmiConfig, getProtocolContract } from '$lib/web3';
 import { needsApproval, approveToken } from '../approvals';
 import type { RedeemBoldRequest, TxStepDefinition } from '../types';
 
-// Default max iterations per collateral for redemption
-const DEFAULT_MAX_ITERATIONS = 10n;
+const ONE = 10n ** 18n;
 
 /**
  * Build steps for redeeming BOLD
  */
 export async function getRedeemBoldSteps(request: RedeemBoldRequest): Promise<TxStepDefinition[]> {
+	// Without the per-branch floors the transaction would have no slippage
+	// protection at all — refuse before any transaction (including the
+	// approval) is sent
+	if (request.collRedeemed.length === 0) {
+		throw new Error('Redemption preview unavailable. Please try again.');
+	}
+
 	const steps: TxStepDefinition[] = [];
-	const collateralRegistry = getProtocolContract('CollateralRegistry');
+	const redemptionHelper = getProtocolContract('RedemptionHelper');
 	const boldToken = getProtocolContract('BoldToken');
 
-	// Check if BOLD approval is needed for CollateralRegistry
+	// RedemptionHelper pulls the BOLD from the caller, so it is the spender
 	const needsBoldApproval = await needsApproval(
 		boldToken.address,
 		request.account,
-		collateralRegistry.address,
+		redemptionHelper.address,
 		request.amount
 	);
 
@@ -29,7 +40,7 @@ export async function getRedeemBoldSteps(request: RedeemBoldRequest): Promise<Tx
 			id: 'approve',
 			label: 'Approve BOLD',
 			execute: async () => {
-				return approveToken(boldToken.address, collateralRegistry.address, request.amount);
+				return approveToken(boldToken.address, redemptionHelper.address, request.amount);
 			}
 		});
 	}
@@ -50,15 +61,22 @@ export async function getRedeemBoldSteps(request: RedeemBoldRequest): Promise<Tx
  * Execute the redemption
  */
 async function executeRedeem(request: RedeemBoldRequest): Promise<`0x${string}`> {
-	const collateralRegistry = getProtocolContract('CollateralRegistry');
+	const redemptionHelper = getProtocolContract('RedemptionHelper');
+
+	const maxFeePct = request.feePct + request.slippageTolerance;
+	const minCollRedeemed = request.collRedeemed.map(
+		(coll) => (coll * (ONE - request.slippageTolerance)) / ONE
+	);
 
 	return writeContract(wagmiConfig, {
-		...collateralRegistry,
+		...redemptionHelper,
 		functionName: 'redeemCollateral',
 		args: [
 			request.amount,
-			BigInt(request.maxIterationsPerCollateral) || DEFAULT_MAX_ITERATIONS,
-			10n ** 18n // Max fee percentage (100%)
+			// 0 means unlimited iterations on-chain — passed through verbatim
+			BigInt(request.maxIterationsPerCollateral),
+			maxFeePct,
+			minCollRedeemed
 		]
 	});
 }

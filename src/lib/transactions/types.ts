@@ -115,6 +115,12 @@ export interface RedeemBoldRequest extends BaseTxRequest {
 	flowId: 'redeemBold';
 	amount: bigint;
 	maxIterationsPerCollateral: number;
+	// Predicted redemption rate (18 decimals) from the simulation shown to the user
+	feePct: bigint;
+	// Predicted collateral received per branch, indexed by branch id (18 decimals)
+	collRedeemed: bigint[];
+	// Accepted slippage on the fee and received collateral (18 decimals)
+	slippageTolerance: bigint;
 }
 
 // Adjust interest rate

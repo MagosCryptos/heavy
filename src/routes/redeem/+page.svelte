@@ -8,52 +8,236 @@
 	import {
 		txContext,
 		getRedeemBoldFlowDefinition,
-		type RedeemBoldRequest
+		simulateRedemption,
+		redemptionRateToPercent,
+		getTruncatedAmount,
+		REDEMPTION_MAX_ITERATIONS_PER_COLL,
+		REDEMPTION_SLIPPAGE_TOLERANCE,
+		type RedeemBoldRequest,
+		type RedemptionSimulation
 	} from '$lib/transactions';
-	import { parseEther } from 'viem';
+	import { wagmiConfig, getProtocolContract } from '$lib/web3';
+	import { BRANCHES } from '$lib/web3/env';
+	import { readContract } from '@wagmi/core';
+	import { parseEther, formatEther } from 'viem';
+
+	// Display names per collateral symbol (branch order: ETH, WSTETH, RETH)
+	const DISPLAY_SYMBOLS: Record<string, string> = {
+		ETH: 'ETH',
+		WSTETH: 'wstETH',
+		RETH: 'rETH'
+	};
 
 	let redeemAmount = $state('');
-	let maxIterationsPerCollateral = $state(10);
+	let maxIterationsPerCollateral = $state(REDEMPTION_MAX_ITERATIONS_PER_COLL);
 	let isSubmitting = $state(false);
 	let showAdvanced = $state(false);
 
-	// Get prices from store
-	const ethPrice = $derived(prices.getRawPrice('ETH') ?? 2450);
-	const rethPrice = $derived(prices.getRawPrice('RETH') ?? 2600);
-	const wstethPrice = $derived(prices.getRawPrice('WSTETH') ?? 2700);
-
-	// Mock data - TODO: Get actual redemption routing from contract
 	const redeemValue = $derived(parseFloat(redeemAmount) || 0);
-	const fee = $derived(redeemValue * 0.005); // 0.5% fee
-	const collateralReceived = $derived([
-		{ symbol: 'ETH', amount: redeemValue * 0.5 / ethPrice, value: redeemValue * 0.5 },
-		{ symbol: 'rETH', amount: redeemValue * 0.3 / rethPrice, value: redeemValue * 0.3 },
-		{ symbol: 'wstETH', amount: redeemValue * 0.2 / wstethPrice, value: redeemValue * 0.2 }
-	]);
+
+	function parseAmount(value: string): bigint {
+		try {
+			return parseEther(value);
+		} catch {
+			return 0n;
+		}
+	}
+
+	// The quote (simulation + balance) is refreshed while the page is open so
+	// a delayed submit doesn't carry a stale fee/floors; matches the reference
+	// frontend's refetch interval
+	const QUOTE_REFRESH_MS = 12_000;
+	let refreshTick = $state(0);
+
+	$effect(() => {
+		const interval = setInterval(() => {
+			refreshTick += 1;
+		}, QUOTE_REFRESH_MS);
+		return () => clearInterval(interval);
+	});
+
+	// User's BOLD balance gates submission and feeds the Max button
+	let boldBalance = $state<bigint | null>(null);
+
+	$effect(() => {
+		void refreshTick;
+		const account = wallet.address;
+		if (!account) {
+			boldBalance = null;
+			return;
+		}
+		let cancelled = false;
+		readContract(wagmiConfig, {
+			...getProtocolContract('BoldToken'),
+			functionName: 'balanceOf',
+			args: [account]
+		})
+			.then((balance) => {
+				if (!cancelled) boldBalance = balance as bigint;
+			})
+			.catch((error) => {
+				console.error('Failed to fetch BOLD balance:', error);
+				if (!cancelled) boldBalance = null;
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	// Redemption simulation via RedemptionHelper.truncateRedemption:
+	// routing across branches, effective fee, and truncation. The quote
+	// records the inputs it was computed for; `simulation` only exposes it
+	// while those inputs are still current, so a submit can never pair a new
+	// amount with floors and fee from an older simulation.
+	interface Quote {
+		amount: bigint;
+		iterations: number;
+		result: RedemptionSimulation;
+	}
+	let quote = $state<Quote | null>(null);
+	let simulationState = $state<'idle' | 'loading' | 'error'>('idle');
+	let simulationSeq = 0;
+	let appliedSeq = 0;
+
+	$effect(() => {
+		void refreshTick;
+		const amount = parseAmount(redeemAmount);
+		const iterations = maxIterationsPerCollateral;
+		const seq = ++simulationSeq;
+
+		if (amount === 0n) {
+			quote = null;
+			simulationState = 'idle';
+			return;
+		}
+
+		simulationState = 'loading';
+		const timer = setTimeout(async () => {
+			try {
+				const result = await simulateRedemption(amount, iterations);
+				// Accept any result that is fresher than the applied quote and
+				// still matches the current inputs — a slow response can
+				// outlive the next 12s refresh tick and remain perfectly valid
+				if (
+					seq > appliedSeq &&
+					amount === parseAmount(redeemAmount) &&
+					iterations === maxIterationsPerCollateral
+				) {
+					appliedSeq = seq;
+					quote = { amount, iterations, result };
+					simulationState = 'idle';
+				}
+			} catch (error) {
+				console.error('Redemption simulation failed:', error);
+				if (seq === simulationSeq) {
+					quote = null;
+					simulationState = 'error';
+				}
+			}
+		}, 300);
+
+		return () => clearTimeout(timer);
+	});
+
+	const simulation = $derived(
+		quote !== null &&
+		quote.amount === parseAmount(redeemAmount) &&
+		quote.iterations === maxIterationsPerCollateral
+			? quote.result
+			: null
+	);
+
+	const feePercent = $derived(simulation ? redemptionRateToPercent(simulation.feePct) : null);
+	const feeBold = $derived(
+		simulation ? Number(formatEther((simulation.truncatedBold * simulation.feePct) / 10n ** 18n)) : 0
+	);
+
+	// When the iteration limit truncates the redemption, cap the submitted
+	// amount at truncatedBold — the simulated fee and floors are only valid
+	// for that amount, and on-chain the fee rate is charged on the ATTEMPTED
+	// amount. The dust threshold absorbs wei-level rounding.
+	const truncatedAmount = $derived(
+		simulation !== null
+			? getTruncatedAmount(parseAmount(redeemAmount), simulation.truncatedBold)
+			: null
+	);
+	const isTruncated = $derived(truncatedAmount !== null);
+	const submitAmount = $derived(truncatedAmount ?? parseAmount(redeemAmount));
+
+	// truncateRedemption returns truncatedBold = 0 (with empty or all-zero
+	// collateral) when no branch has anything redeemable — distinct from an
+	// iteration-limit cap, which more iterations could raise
+	const nothingRedeemable = $derived(
+		simulation !== null &&
+			(simulation.collRedeemed.length === 0 || simulation.truncatedBold === 0n)
+	);
+	const truncatedBoldDisplay = $derived(
+		simulation ? Number(formatEther(simulation.truncatedBold)) : 0
+	);
+
+	const collateralReceived = $derived(
+		simulation === null
+			? []
+			: BRANCHES.map((branch, i) => {
+					const amount = Number(formatEther(simulation!.collRedeemed[i] ?? 0n));
+					const price = prices.getPrice(branch.symbol) ?? 0;
+					return {
+						symbol: DISPLAY_SYMBOLS[branch.symbol] ?? branch.symbol,
+						amount,
+						value: amount * price
+					};
+				})
+	);
+
+	const totalReceivedValue = $derived(
+		collateralReceived.reduce((sum, coll) => sum + coll.value, 0)
+	);
 
 	// Large redemption warning threshold (100,000 BOLD)
 	const LARGE_REDEMPTION_THRESHOLD = 100000;
 	const isLargeRedemption = $derived(redeemValue >= LARGE_REDEMPTION_THRESHOLD);
 
-	// Validation
-	const isValidRedeem = $derived(wallet.isConnected && redeemValue > 0);
+	const insufficientBalance = $derived(
+		wallet.isConnected && boldBalance !== null && submitAmount > boldBalance
+	);
+
+	// Validation: the simulation provides the slippage floors, so it must
+	// have loaded (for the current inputs) before a redemption can be
+	// submitted, it must have found something redeemable, and the user must
+	// hold the BOLD being sent
+	const isValidRedeem = $derived(
+		wallet.isConnected &&
+			simulation !== null &&
+			simulation.collRedeemed.length > 0 &&
+			submitAmount > 0n &&
+			boldBalance !== null &&
+			submitAmount <= boldBalance
+	);
+
+	let submitError = $state('');
 
 	async function handleRedeem() {
-		if (!wallet.address || !isValidRedeem) return;
+		if (!wallet.address || !isValidRedeem || !simulation) return;
 
 		isSubmitting = true;
+		submitError = '';
 		try {
 			const request: RedeemBoldRequest = {
 				flowId: 'redeemBold',
 				account: wallet.address,
-				amount: parseEther(redeemAmount),
-				maxIterationsPerCollateral
+				amount: submitAmount,
+				maxIterationsPerCollateral,
+				feePct: simulation.feePct,
+				collRedeemed: simulation.collRedeemed,
+				slippageTolerance: REDEMPTION_SLIPPAGE_TOLERANCE
 			};
 			const flowDef = getRedeemBoldFlowDefinition(request);
 			await txContext.startFlow(request, flowDef);
 			redeemAmount = '';
 		} catch (error) {
 			console.error('Failed to start redeem flow:', error);
+			submitError =
+				error instanceof Error ? error.message : 'Failed to start the redemption. Please try again.';
 		} finally {
 			isSubmitting = false;
 		}
@@ -66,7 +250,8 @@
 			bind:value={redeemAmount}
 			symbol="BOLD"
 			label="Redeem Amount"
-			maxValue="1000000"
+			maxValue={boldBalance !== null ? formatEther(boldBalance) : ''}
+			error={insufficientBalance ? 'Insufficient BOLD balance' : ''}
 		/>
 
 		<!-- Large redemption warning -->
@@ -74,6 +259,28 @@
 			<Alert variant="info" title="Large Redemption">
 				For large redemptions, the amount may be capped at {maxIterationsPerCollateral} loans
 				per collateral branch to limit gas costs. You can redeem the remainder in a follow-up transaction.
+			</Alert>
+		{/if}
+
+		<!-- Truncation notice from the on-chain simulation -->
+		{#if nothingRedeemable}
+			<Alert variant="warning" title="Nothing to Redeem">
+				No collateral can currently be redeemed. Redemptions draw from loans below the
+				redemption threshold; try again later.
+			</Alert>
+		{:else if isTruncated}
+			<Alert variant="info" title="Redemption Will Be Capped">
+				Your redemption will be capped at
+				<Amount value={truncatedBoldDisplay} decimals={2} /> BOLD — the most that can be
+				redeemed right now. Raising the max iterations in advanced settings may increase this;
+				any remainder can be redeemed in a follow-up transaction.
+			</Alert>
+		{/if}
+
+		{#if simulationState === 'error'}
+			<Alert variant="warning" title="Simulation Unavailable">
+				The redemption preview could not be simulated. Redemptions are disabled until the
+				preview is available, as it provides your slippage protection.
 			</Alert>
 		{/if}
 
@@ -110,32 +317,46 @@
 			<div class="summary">
 				<h3 class="summary-title">Redemption Summary</h3>
 
-				<div class="collateral-breakdown">
-					<span class="breakdown-label">You will receive:</span>
-					{#each collateralReceived as coll}
-						<div class="collateral-item">
-							<div class="collateral-info">
-								<TokenIcon symbol={coll.symbol} size="sm" />
-								<span class="collateral-symbol">{coll.symbol}</span>
+				{#if simulation === null}
+					<span class="breakdown-label">
+						{simulationState === 'loading' ? 'Simulating redemption…' : 'Preview unavailable'}
+					</span>
+				{:else}
+					<div class="collateral-breakdown">
+						<span class="breakdown-label">You will receive:</span>
+						{#each collateralReceived as coll}
+							<div class="collateral-item">
+								<div class="collateral-info">
+									<TokenIcon symbol={coll.symbol} size="sm" />
+									<span class="collateral-symbol">{coll.symbol}</span>
+								</div>
+								<div class="collateral-amounts">
+									<span class="collateral-amount"><Amount value={coll.amount} decimals={6} /></span>
+									<span class="collateral-value">${coll.value.toFixed(2)}</span>
+								</div>
 							</div>
-							<div class="collateral-amounts">
-								<span class="collateral-amount"><Amount value={coll.amount} decimals={6} /></span>
-								<span class="collateral-value">${coll.value.toFixed(2)}</span>
-							</div>
-						</div>
-					{/each}
-				</div>
+						{/each}
+					</div>
 
-				<div class="summary-row">
-					<span class="summary-label">Redemption Fee (0.5%)</span>
-					<span class="summary-value">-<Amount value={fee} decimals={2} /> BOLD</span>
-				</div>
+					<div class="summary-row">
+						<span class="summary-label">
+							Redemption Fee ({feePercent === null ? '—' : feePercent.toFixed(2)}%)
+						</span>
+						<span class="summary-value">-<Amount value={feeBold} decimals={2} /> BOLD</span>
+					</div>
 
-				<div class="summary-row total">
-					<span class="summary-label">Net Value</span>
-					<span class="summary-value">$<Amount value={redeemValue - fee} decimals={2} /></span>
-				</div>
+					<div class="summary-row total">
+						<span class="summary-label">Value Received</span>
+						<span class="summary-value">$<Amount value={totalReceivedValue} decimals={2} /></span>
+					</div>
+				{/if}
 			</div>
+		{/if}
+
+		{#if submitError}
+			<Alert variant="error" title="Redemption Not Started">
+				{submitError}
+			</Alert>
 		{/if}
 
 		{#if !wallet.isConnected}
