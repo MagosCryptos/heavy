@@ -14,7 +14,7 @@
 	const collateral = $derived($page.params.collateral?.toUpperCase() ?? 'ETH');
 
 	// Map collateral symbol to branch ID
-	const BRANCH_IDS: Record<string, number> = { ETH: 0, WSTETH: 1, RETH: 2 };
+	const BRANCH_IDS: Record<string, BranchId> = { ETH: 0, WSTETH: 1, RETH: 2 };
 	const branchId = $derived(BRANCH_IDS[collateral] ?? 0);
 
 	// Opening a trove reverts on-chain on a shutdown branch

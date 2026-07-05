@@ -10,6 +10,7 @@
 import { readContract, readContracts } from '@wagmi/core';
 import { wagmiConfig, getProtocolContract } from '$lib/web3';
 import { LIQUITY_GOVERNANCE_URL } from '$lib/web3/env';
+import type { Abi } from 'viem';
 import { graphQuery } from '$lib/graphql/client';
 import {
 	GOVERNANCE_GLOBAL_DATA,
@@ -78,8 +79,11 @@ export async function getUserAllocations(
 
 	const results = (await readContracts(wagmiConfig, {
 		allowFailure: false,
+		// abi widened to break viem's excessively deep type instantiation
+		// over the mapped spread; results are cast explicitly below
 		contracts: initiatives.map((address) => ({
-			...governance,
+			address: governance.address,
+			abi: governance.abi as Abi,
 			functionName: 'lqtyAllocatedByUserToInitiative',
 			args: [account, address]
 		}))
@@ -204,7 +208,8 @@ export async function getInitiativeStatuses(
 	const results = await readContracts(wagmiConfig, {
 		allowFailure: true,
 		contracts: initiatives.map((address) => ({
-			...governance,
+			address: governance.address,
+			abi: governance.abi as Abi,
 			functionName: 'getInitiativeState',
 			args: [address]
 		}))

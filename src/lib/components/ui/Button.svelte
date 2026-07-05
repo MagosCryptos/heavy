@@ -6,7 +6,7 @@
 		size?: 'sm' | 'md' | 'lg';
 		disabled?: boolean;
 		type?: 'button' | 'submit' | 'reset';
-		onclick?: () => void;
+		onclick?: (event: MouseEvent) => void;
 		children: Snippet;
 	}
 

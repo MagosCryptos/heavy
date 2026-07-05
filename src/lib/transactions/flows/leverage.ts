@@ -3,6 +3,8 @@
 import { writeContract } from '@wagmi/core';
 import { zeroAddress } from 'viem';
 import { wagmiConfig, getBranchContract, getBranch, getProtocolContract } from '$lib/web3';
+import { LeverageLSTZapper } from '$lib/abi';
+import type { BranchId } from '$lib/types';
 import { getTroveOperationHints } from '../hints';
 import { needsApproval, approveToken } from '../approvals';
 import type {
@@ -23,15 +25,22 @@ const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
  * - Branch 0 (ETH): LeverageWETHZapper
  * - Branch 1, 2 (LSTs): LeverageLSTZapper
  */
-function getLeverageZapper(branchId: number) {
+function getLeverageZapper(branchId: BranchId) {
 	const branch = getBranch(branchId);
 	const isEthBranch = branch.symbol === 'ETH';
 
-	if (isEthBranch) {
-		return getBranchContract(branchId, 'LeverageWETHZapper');
-	} else {
-		return getBranchContract(branchId, 'LeverageLSTZapper');
-	}
+	const zapper = isEthBranch
+		? getBranchContract(branchId, 'LeverageWETHZapper')
+		: getBranchContract(branchId, 'LeverageLSTZapper');
+
+	// Both zapper ABIs declare identical signatures for every function this
+	// flow calls, but viem rejects the WETH|LST union for writeContract —
+	// pin the type to one ABI. Type-only cast; the runtime object is
+	// unchanged.
+	return {
+		address: zapper.address,
+		abi: zapper.abi as typeof LeverageLSTZapper
+	};
 }
 
 // ============================================

@@ -1,13 +1,20 @@
 import { createAppKit } from '@reown/appkit';
 import { WagmiAdapter } from '@reown/appkit-adapter-wagmi';
+import type { AppKitNetwork } from '@reown/appkit/networks';
 import { chain } from './config';
 import { WALLET_CONNECT_PROJECT_ID } from './env';
+
+// @reown/appkit-common bundles its own copy of viem, so our Chain and its
+// AppKitNetwork are structurally identical but nominally distinct types.
+// Type-only cast; do NOT dedupe/pin viem for this — changing installed deps
+// carries runtime risk.
+const appKitChain = chain as unknown as AppKitNetwork;
 
 // Create the Wagmi adapter for AppKit
 // This adapter creates its own wagmiConfig internally which we must use
 const wagmiAdapter = new WagmiAdapter({
 	projectId: WALLET_CONNECT_PROJECT_ID,
-	networks: [chain]
+	networks: [appKitChain]
 });
 
 // Export the wagmiConfig from the adapter - this is the one that gets updated when wallet connects
@@ -33,7 +40,7 @@ export function getAppKit() {
 		appKitInstance = createAppKit({
 			adapters: [wagmiAdapter],
 			projectId: WALLET_CONNECT_PROJECT_ID,
-			networks: [chain],
+			networks: [appKitChain],
 			metadata,
 			themeMode: 'light',
 			features: {

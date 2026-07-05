@@ -25,6 +25,7 @@ import { wagmiConfig, getProtocolContract } from '$lib/web3';
 import { initiativeStatusFromNumber } from '$lib/governance';
 import { readContract, readContracts } from '@wagmi/core';
 import { erc20Abi } from 'viem';
+import type { Abi } from 'viem';
 import { BribeInitiative } from '$lib/abi';
 
 // Constants
@@ -494,8 +495,11 @@ class GovernanceStore {
 
 			// Fetch allocations for each initiative
 			const allocationResults = await readContracts(wagmiConfig, {
+				// abi widened to break viem's excessively deep type instantiation
+				// over the mapped spread; results are cast explicitly below
 				contracts: initiatives.map((address) => ({
-					...Governance,
+					address: Governance.address,
+					abi: Governance.abi as Abi,
 					functionName: 'lqtyAllocatedByUserToInitiative',
 					args: [account, address]
 				})),
