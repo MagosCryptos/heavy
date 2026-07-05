@@ -536,30 +536,6 @@ describe('DelegatesStore Integration', () => {
 			expect(result[0].name).toMatch(/^0x[a-f0-9]+\.\.\.+[a-f0-9]+$/i);
 		});
 
-		it('caches fetched delegates', async () => {
-			mockKnownDelegatesUrl = '';
-			const { delegates } = await import('$lib/stores/delegates.svelte');
-
-			mockGraphqlRequest.mockResolvedValueOnce(mockBatchData);
-			mockReadContracts.mockResolvedValueOnce([
-				{
-					status: 'success',
-					result: {
-						minInterestRate: 5n * 10n ** 15n,
-						maxInterestRate: 250n * 10n ** 16n,
-						minInterestRateChangePeriod: 86400n
-					}
-				}
-			]);
-
-			await delegates.fetchDelegates(0, [DELEGATE_1]);
-
-			// Should be in cache
-			const cached = delegates.getCachedDelegate(0, DELEGATE_1);
-			expect(cached).toBeDefined();
-			expect(cached?.address).toBe(DELEGATE_1.toLowerCase());
-		});
-
 		it('skips delegates without constraints', async () => {
 			mockKnownDelegatesUrl = '';
 			const { delegates } = await import('$lib/stores/delegates.svelte');
@@ -617,64 +593,6 @@ describe('DelegatesStore Integration', () => {
 			const result = await delegates.fetchDelegate(0, DELEGATE_1);
 
 			expect(result).toBe(null);
-		});
-	});
-
-	describe('getCachedDelegate', () => {
-		it('returns cached delegate', async () => {
-			mockKnownDelegatesUrl = '';
-			const { delegates } = await import('$lib/stores/delegates.svelte');
-
-			// First fetch to populate cache
-			mockGraphqlRequest.mockResolvedValueOnce(mockBatchData);
-			mockReadContracts.mockResolvedValueOnce([
-				{
-					status: 'success',
-					result: {
-						minInterestRate: 5n * 10n ** 15n,
-						maxInterestRate: 250n * 10n ** 16n,
-						minInterestRateChangePeriod: 86400n
-					}
-				}
-			]);
-			await delegates.fetchDelegates(0, [DELEGATE_1]);
-
-			const cached = delegates.getCachedDelegate(0, DELEGATE_1);
-
-			expect(cached).toBeDefined();
-			expect(cached?.id).toBe(`0:${DELEGATE_1.toLowerCase()}`);
-		});
-
-		it('returns undefined for non-cached delegate', async () => {
-			mockKnownDelegatesUrl = '';
-			const { delegates } = await import('$lib/stores/delegates.svelte');
-
-			const cached = delegates.getCachedDelegate(0, DELEGATE_1);
-
-			expect(cached).toBeUndefined();
-		});
-
-		it('handles case-insensitive address lookup', async () => {
-			mockKnownDelegatesUrl = '';
-			const { delegates } = await import('$lib/stores/delegates.svelte');
-
-			mockGraphqlRequest.mockResolvedValueOnce(mockBatchData);
-			mockReadContracts.mockResolvedValueOnce([
-				{
-					status: 'success',
-					result: {
-						minInterestRate: 5n * 10n ** 15n,
-						maxInterestRate: 250n * 10n ** 16n,
-						minInterestRateChangePeriod: 86400n
-					}
-				}
-			]);
-			await delegates.fetchDelegates(0, [DELEGATE_1]);
-
-			// Lookup with uppercase
-			const cached = delegates.getCachedDelegate(0, DELEGATE_1.toUpperCase() as `0x${string}`);
-
-			expect(cached).toBeDefined();
 		});
 	});
 

@@ -32,9 +32,6 @@ class DelegatesStore {
 	knownDelegatesLoading = $state(false);
 	knownDelegatesError = $state<string | null>(null);
 
-	// Cached delegate data by branch and address
-	private delegateCache = $state<Map<string, Delegate>>(new Map());
-
 	constructor() {
 		// Fetch known delegates on init if URL is configured
 		if (KNOWN_DELEGATES_URL) {
@@ -295,8 +292,6 @@ class DelegatesStore {
 				}
 			};
 
-			// Cache the delegate
-			this.delegateCache.set(delegate.id, delegate);
 			delegates.push(delegate);
 		}
 
@@ -309,13 +304,6 @@ class DelegatesStore {
 	async fetchDelegate(branchId: BranchId, address: Address): Promise<Delegate | null> {
 		const delegates = await this.fetchDelegates(branchId, [address]);
 		return delegates[0] ?? null;
-	}
-
-	/**
-	 * Get cached delegate
-	 */
-	getCachedDelegate(branchId: BranchId, address: Address): Delegate | undefined {
-		return this.delegateCache.get(`${branchId}:${address.toLowerCase()}`);
 	}
 }
 
