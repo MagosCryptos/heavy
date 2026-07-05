@@ -189,6 +189,18 @@ export interface SetBatchManagerRequest extends BaseTxRequest {
 	minInterestRateChangePeriod: bigint;
 }
 
+// Switch to a different batch manager (trove already delegated)
+export interface SwitchBatchManagerRequest extends BaseTxRequest {
+	flowId: 'switchBatchManager';
+	branchId: BranchId;
+	troveId: string;
+	newBatchManager: Address;
+	// The trove's current (old batch) rate — locates its list position for removal
+	currentInterestRate: bigint;
+	// The new batch's current rate — locates the insert position
+	newInterestRate: bigint;
+}
+
 // Leave a batch manager (return to manual interest rate management)
 export interface RemoveFromBatchRequest extends BaseTxRequest {
 	flowId: 'removeFromBatch';
@@ -259,6 +271,7 @@ export type TxRequest =
 	| UpdateLeverageRequest
 	| CloseLeverageRequest
 	| SetBatchManagerRequest
+	| SwitchBatchManagerRequest
 	| RemoveFromBatchRequest
 	| AllocateVotingPowerRequest
 	| ClaimBribesRequest

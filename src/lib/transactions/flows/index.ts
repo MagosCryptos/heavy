@@ -36,6 +36,8 @@ export {
 export {
 	getSetBatchManagerSteps,
 	getSetBatchManagerFlowDefinition,
+	getSwitchBatchManagerSteps,
+	getSwitchBatchManagerFlowDefinition,
 	getRemoveFromBatchSteps,
 	getRemoveFromBatchFlowDefinition
 } from './batchDelegation';

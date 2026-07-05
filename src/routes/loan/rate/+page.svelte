@@ -9,9 +9,11 @@
 		txContext,
 		getAdjustInterestRateFlowDefinition,
 		getSetBatchManagerFlowDefinition,
+		getSwitchBatchManagerFlowDefinition,
 		getRemoveFromBatchFlowDefinition,
 		type AdjustInterestRateRequest,
 		type SetBatchManagerRequest,
+		type SwitchBatchManagerRequest,
 		type RemoveFromBatchRequest
 	} from '$lib/transactions';
 	import { parseEther, maxUint256 } from 'viem';
@@ -62,7 +64,22 @@
 
 		isSubmitting = true;
 		try {
-			if (rateMode === 'delegate' && selectedDelegate) {
+			if (rateMode === 'delegate' && selectedDelegate && isInBatch) {
+				// Already delegated: setInterestBatchManager reverts for troves
+				// in a batch — switching delegates goes through switchBatchManager
+				const request: SwitchBatchManagerRequest = {
+					flowId: 'switchBatchManager',
+					account: wallet.address,
+					branchId: loan.branchId,
+					troveId: loan.troveId,
+					newBatchManager: selectedDelegate.address,
+					currentInterestRate: loanContext.trove!.interestRate,
+					newInterestRate: selectedDelegate.interestRate
+				};
+
+				const flowDef = getSwitchBatchManagerFlowDefinition(request);
+				await txContext.startFlow(request, flowDef);
+			} else if (rateMode === 'delegate' && selectedDelegate) {
 				// Join batch delegation
 				const request: SetBatchManagerRequest = {
 					flowId: 'setBatchManager',

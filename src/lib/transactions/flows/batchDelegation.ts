@@ -1,10 +1,16 @@
 // Batch delegation flows (join, leave, switch batch managers)
 
 import { writeContract } from '@wagmi/core';
+import { maxUint256 } from 'viem';
 import { wagmiConfig, getBranchContract, getBranch } from '$lib/web3';
 import { getTroveOperationHints } from '../hints';
 import { predictJoinBatchUpfrontFee, predictRemoveFromBatchUpfrontFee } from '../fees';
-import type { SetBatchManagerRequest, RemoveFromBatchRequest, TxStepDefinition } from '../types';
+import type {
+	SetBatchManagerRequest,
+	SwitchBatchManagerRequest,
+	RemoveFromBatchRequest,
+	TxStepDefinition
+} from '../types';
 
 // Headroom over the predicted upfront fee: the fee keeps accruing with the
 // average interest rate between prediction and transaction inclusion
@@ -74,6 +80,76 @@ export function getSetBatchManagerFlowDefinition(request: SetBatchManagerRequest
 		title: 'Set Interest Rate Delegate',
 		getSteps: () => getSetBatchManagerSteps(request),
 		getSuccessMessage: () => `Successfully delegated interest rate management for ${branch.symbol} position`,
+		getBackLink: () => ({ path: '/loan', label: 'Back to Position' }),
+		getSuccessLink: () => ({ path: '/loan', label: 'View Position' })
+	};
+}
+
+// ============================================
+// Switch Batch Manager Flow (already in a batch)
+// ============================================
+
+/**
+ * Build steps for switching to a different batch manager.
+ * setInterestBatchManager reverts for troves already in a batch —
+ * switching must go through switchBatchManager.
+ */
+export async function getSwitchBatchManagerSteps(
+	request: SwitchBatchManagerRequest
+): Promise<TxStepDefinition[]> {
+	return [
+		{
+			id: 'switchBatchManager',
+			label: 'Switch Interest Rate Delegate',
+			execute: async () => executeSwitchBatchManager(request)
+		}
+	];
+}
+
+/**
+ * Execute switch batch manager transaction
+ */
+async function executeSwitchBatchManager(
+	request: SwitchBatchManagerRequest
+): Promise<`0x${string}`> {
+	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
+	const troveId = BigInt(request.troveId);
+
+	// Hints for the trove's current position (old batch rate) and its
+	// insert position in the new batch
+	const [removeHints, addHints] = await Promise.all([
+		getTroveOperationHints(request.branchId, request.currentInterestRate),
+		getTroveOperationHints(request.branchId, request.newInterestRate)
+	]);
+
+	return writeContract(wagmiConfig, {
+		...borrowerOps,
+		functionName: 'switchBatchManager',
+		args: [
+			troveId,
+			removeHints.upperHint,
+			removeHints.lowerHint,
+			request.newBatchManager,
+			addHints.upperHint,
+			addHints.lowerHint,
+			// No exact predictor covers the leave+join combination — pass
+			// unlimited like upstream (switchInterestBatchManager, maxUint256)
+			maxUint256
+		]
+	});
+}
+
+/**
+ * Get flow definition for switching batch manager
+ */
+export function getSwitchBatchManagerFlowDefinition(request: SwitchBatchManagerRequest) {
+	const branch = getBranch(request.branchId);
+
+	return {
+		title: 'Switch Interest Rate Delegate',
+		getSteps: () => getSwitchBatchManagerSteps(request),
+		getSuccessMessage: () =>
+			`Successfully switched interest rate delegate for ${branch.symbol} position`,
 		getBackLink: () => ({ path: '/loan', label: 'Back to Position' }),
 		getSuccessLink: () => ({ path: '/loan', label: 'View Position' })
 	};

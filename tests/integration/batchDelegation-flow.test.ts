@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { SetBatchManagerRequest, RemoveFromBatchRequest } from '$lib/transactions/types';
+import { maxUint256 } from 'viem';
+import type {
+	SetBatchManagerRequest,
+	SwitchBatchManagerRequest,
+	RemoveFromBatchRequest
+} from '$lib/transactions/types';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const MOCK_BATCH_MANAGER = '0x9999999999999999999999999999999999999999' as const;
@@ -123,6 +128,58 @@ describe('BatchDelegation Flow Integration', () => {
 
 			await expect(steps[0].execute()).rejects.toThrow('rpc down');
 			expect(mockWriteContract).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('switchBatchManager (already in a batch)', () => {
+		function makeSwitchRequest(): SwitchBatchManagerRequest {
+			return {
+				flowId: 'switchBatchManager',
+				account: MOCK_ACCOUNT,
+				branchId: 1,
+				troveId: MOCK_TROVE_ID,
+				newBatchManager: MOCK_BATCH_MANAGER,
+				currentInterestRate: 45000000000000000n,
+				newInterestRate: 60000000000000000n
+			};
+		}
+
+		it('calls switchBatchManager with remove/add hints and unlimited fee', async () => {
+			const { getSwitchBatchManagerSteps } = await import(
+				'$lib/transactions/flows/batchDelegation'
+			);
+			const steps = await getSwitchBatchManagerSteps(makeSwitchRequest());
+			expect(steps).toHaveLength(1);
+
+			await steps[0].execute();
+
+			expect(mockWriteContract).toHaveBeenCalledTimes(1);
+			const call = mockWriteContract.mock.calls[0][1];
+			expect(call.functionName).toBe('switchBatchManager');
+			expect(call.address).toBe('0xBorrowerOperations1');
+			// [troveId, removeUpper, removeLower, newManager, addUpper, addLower, maxUpfrontFee]
+			expect(call.args).toEqual([
+				12345n,
+				111n,
+				222n,
+				MOCK_BATCH_MANAGER,
+				111n,
+				222n,
+				maxUint256
+			]);
+		});
+
+		it('computes hints for both the current and the new rate', async () => {
+			const hints = await import('$lib/transactions/hints');
+			const { getSwitchBatchManagerSteps } = await import(
+				'$lib/transactions/flows/batchDelegation'
+			);
+			const steps = await getSwitchBatchManagerSteps(makeSwitchRequest());
+			await steps[0].execute();
+
+			const rates = vi.mocked(hints.getTroveOperationHints).mock.calls.map((c) => c[1]);
+			expect(rates).toContain(45000000000000000n);
+			expect(rates).toContain(60000000000000000n);
 		});
 	});
 
