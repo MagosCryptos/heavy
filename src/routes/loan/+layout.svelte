@@ -14,6 +14,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import { base, resolve } from '$app/paths';
 	import { Screen } from '$lib/components/layout';
 	import { Tabs, TokenIcon, Alert, Button, LoadingSpinner } from '$lib/components/ui';
 	import { Amount, RiskBadge, TokenAmount } from '$lib/components/display';
@@ -125,13 +126,13 @@
 
 	$effect(() => {
 		if (isShutdown && currentTab !== 'close') {
-			goto(`/loan/close${page.url.search}`, { replaceState: true });
+			goto(resolve('/loan/close') + page.url.search, { replaceState: true });
 		}
 	});
 
 	function handleTabChange(tabId: string) {
 		if (isShutdown && tabId !== 'close') return;
-		goto(`/loan/${tabId}${page.url.search}`);
+		goto(`${base}/loan/${tabId}${page.url.search}`);
 	}
 </script>
 
@@ -149,7 +150,7 @@
 	{:else if !userTrove}
 		<div class="loan-state">
 			<p>No loan found for this account.</p>
-			<Button variant="primary" onclick={() => goto('/borrow/eth')}>Open a Position</Button>
+			<Button variant="primary" onclick={() => goto(resolve('/borrow/eth'))}>Open a Position</Button>
 		</div>
 	{:else}
 		<!-- Loan Overview Card -->

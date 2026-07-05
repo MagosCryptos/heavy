@@ -28,11 +28,22 @@
 	--color-info: #007AFF;
 	--color-info-surface: #E5F2FF;
 
+	/* Colors - Status aliases (map to canonical risk/status tokens) */
+	--color-error: var(--color-negative);
+	--color-success: var(--color-positive);
+	--color-error-surface: var(--color-negative-surface);
+	--color-success-surface: var(--color-positive-surface);
+	--color-warning-bg: var(--color-warning-surface);
+	--color-negative-bg: var(--color-negative-surface);
+	--color-info-bg: var(--color-info-surface);
+
 	/* Spacing */
+	--space-2: 2px;
 	--space-4: 4px;
 	--space-8: 8px;
 	--space-12: 12px;
 	--space-16: 16px;
+	--space-20: 20px;
 	--space-24: 24px;
 	--space-32: 32px;
 	--space-48: 48px;

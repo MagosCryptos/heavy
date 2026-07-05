@@ -95,7 +95,7 @@
 
 	{#if isOpen}
 		<ul class="menu" role="listbox">
-			{#each collaterals as collateral}
+			{#each collaterals as collateral (collateral.symbol)}
 				<li>
 					<button
 						class="option"

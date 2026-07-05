@@ -301,7 +301,7 @@
 
 	/* Special card styling */
 	.pool-card.sbold {
-		border-color: var(--color-primary-light);
+		border-color: var(--color-primary);
 	}
 
 	.pool-card.ybold {

@@ -65,7 +65,7 @@
 
 	.acknowledgment {
 		padding: var(--space-12);
-		background: var(--color-surface-elevated);
+		background: var(--color-surface);
 		border-radius: var(--radius-md);
 		border: 1px solid var(--color-warning);
 	}

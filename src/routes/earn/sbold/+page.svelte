@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { Screen } from '$lib/components/layout';
 	import { AmountInput } from '$lib/components/forms';
 	import { Amount, TokenAmount } from '$lib/components/display';
@@ -22,7 +23,7 @@
 	// Redirect if SBOLD is not enabled
 	onMount(() => {
 		if (!isSboldEnabled()) {
-			goto('/earn');
+			goto(resolve('/earn'));
 			return;
 		}
 		sbold.fetchAll();

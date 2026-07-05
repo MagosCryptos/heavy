@@ -56,7 +56,7 @@
 		{max}
 		{step}
 		{disabled}
-		bind:value
+		{value}
 		oninput={handleInput}
 	/>
 

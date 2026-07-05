@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { base } from '$app/paths';
 	import { Modal, Button } from '$lib/components/ui';
 	import { txContext } from '$lib/transactions/context.svelte';
 	import TxStepList from './TxStepList.svelte';
@@ -20,14 +21,14 @@
 
 	function handleSuccessAction() {
 		if (flow?.successLink) {
-			goto(flow.successLink.path);
+			goto(base + flow.successLink.path);
 		}
 		txContext.dismiss();
 	}
 
 	function handleBackAction() {
 		if (flow?.backLink) {
-			goto(flow.backLink.path);
+			goto(base + flow.backLink.path);
 		}
 		txContext.dismiss();
 	}
@@ -40,7 +41,7 @@
 </script>
 
 {#if isOpen && flow}
-	<Modal title={flow.title} onclose={handleClose}>
+	<Modal open={isOpen} title={flow.title} onclose={handleClose}>
 		<div class="tx-modal-content">
 			<!-- Progress Steps -->
 			<TxStepList steps={flow.steps} currentIndex={flow.currentStepIndex} />

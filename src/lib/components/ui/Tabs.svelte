@@ -23,7 +23,7 @@
 </script>
 
 <div class="tabs" role="tablist">
-	{#each tabs as tab}
+	{#each tabs as tab (tab.id)}
 		<button
 			class="tab"
 			class:active={tab.id === active}

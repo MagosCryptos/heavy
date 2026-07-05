@@ -4,6 +4,7 @@
 	import { TxStepList } from '$lib/components/transactions';
 	import { txContext } from '$lib/transactions';
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 
 	// Reflect the real active transaction flow. There is no persisted history
 	// store, so this mirrors the in-flight flow (same source as the modal) and
@@ -38,7 +39,7 @@
 				Start a borrow, earn, stake, or redeem action and its progress will appear here and in
 				the transaction dialog.
 			</p>
-			<Button variant="secondary" onclick={() => goto('/')}>Back to dashboard</Button>
+			<Button variant="secondary" onclick={() => goto(resolve('/'))}>Back to dashboard</Button>
 		</div>
 	{/if}
 </Screen>

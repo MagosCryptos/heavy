@@ -20,7 +20,7 @@
 	.loading-spinner {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--space-sm);
+		gap: var(--space-8);
 	}
 
 	.spinner {
@@ -50,7 +50,7 @@
 	}
 
 	.label {
-		font-size: var(--font-size-sm);
+		font-size: var(--text-sm);
 		color: var(--color-content-alt);
 	}
 

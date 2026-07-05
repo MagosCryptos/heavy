@@ -1,6 +1,4 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
-
 	interface Option {
 		value: string;
 		label: string;
@@ -25,7 +23,7 @@
 	}: Props = $props();
 
 	let isOpen = $state(false);
-	let buttonRef: HTMLButtonElement;
+	let buttonRef = $state<HTMLButtonElement>();
 	let rootRef: HTMLDivElement | undefined = $state();
 
 	const selectedOption = $derived(options.find(o => o.value === value));
@@ -83,7 +81,7 @@
 
 	{#if isOpen}
 		<ul class="menu" role="listbox">
-			{#each options as option}
+			{#each options as option (option.value)}
 				<li>
 					<button
 						class="option"
