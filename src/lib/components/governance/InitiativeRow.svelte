@@ -70,9 +70,8 @@
 		}
 	}
 
-	function handleAllocationChange(e: Event) {
-		const target = e.target as HTMLInputElement;
-		const value = parseInt(target.value, 10);
+	// Slider's onchange delivers the numeric value directly (not an Event)
+	function handleAllocationChange(value: number) {
 		onVoteChange(userVote, value);
 	}
 </script>
