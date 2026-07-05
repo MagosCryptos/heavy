@@ -1,7 +1,7 @@
 // Leverage position flows (open, update, close)
 
 import { writeContract } from '@wagmi/core';
-import { zeroAddress } from 'viem';
+import { zeroAddress, maxUint256 } from 'viem';
 import { wagmiConfig, getBranchContract, getBranch, getProtocolContract } from '$lib/web3';
 import { LeverageLSTZapper } from '$lib/abi';
 import type { BranchId } from '$lib/types';
@@ -196,7 +196,10 @@ async function executeLeverUp(request: UpdateLeverageRequest): Promise<`0x${stri
 		troveId: troveIdBn,
 		flashLoanAmount: request.flashLoanAmount,
 		boldAmount: request.boldAmount || 0n,
-		maxUpfrontFee: request.maxUpfrontFee || 0n
+		// Lever-up always increases debt and so incurs an upfront fee; a 0
+		// cap would revert with UpfrontFeeTooHigh. Default to no cap (matches
+		// the adjust flow, which passes maxUint256) when the caller omits it.
+		maxUpfrontFee: request.maxUpfrontFee ?? maxUint256
 	};
 
 	return writeContract(wagmiConfig, {

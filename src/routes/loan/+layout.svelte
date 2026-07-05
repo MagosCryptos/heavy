@@ -50,13 +50,6 @@
 	// Get current tab from URL
 	const currentTab = $derived(page.url.pathname.split('/').pop() || 'colldebt');
 
-	const tabs = [
-		{ id: 'colldebt', label: 'Update Loan' },
-		{ id: 'rate', label: 'Interest Rate' },
-		{ id: 'leverage', label: 'Leverage' },
-		{ id: 'close', label: 'Close Loan' }
-	];
-
 	// Get actual trove data from store (by coll+trove params, by ID, or first)
 	const userTrove = $derived.by(() => {
 		if (collParam !== null && troveParam !== null) {
@@ -68,6 +61,16 @@
 		// Default to first trove if no ID specified
 		return troves.troves[0] ?? null;
 	});
+
+	// Only leverage-opened troves (the leverage zapper is their manager) can use
+	// the lever up/down flow; adjusting a plain borrow trove reverts. Gate the
+	// tab on the subgraph's mightBeLeveraged flag.
+	const tabs = $derived([
+		{ id: 'colldebt', label: 'Update Loan' },
+		{ id: 'rate', label: 'Interest Rate' },
+		...(userTrove?.mightBeLeveraged ? [{ id: 'leverage', label: 'Leverage' }] : []),
+		{ id: 'close', label: 'Close Loan' }
+	]);
 
 	// Loan view for the current trove. The placeholder branch below is a typed
 	// fallback only — the template never renders loan data unless `userTrove`

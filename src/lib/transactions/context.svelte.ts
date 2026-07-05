@@ -219,10 +219,21 @@ class TxContextStore {
 	}
 
 	/**
-	 * Close the transaction modal
+	 * Close the transaction modal.
+	 *
+	 * A flow that is still running is cancelled, not just hidden: the
+	 * executeSteps loop bails at its next `this._flow` guard, so no further
+	 * step prompts the wallet after the user dismisses the modal. (A
+	 * transaction already submitted on-chain can't be recalled, but no new one
+	 * is sent.) A finished flow — success or error — has no loop running, so
+	 * this just hides it.
 	 */
 	close() {
 		this.isOpen = false;
+		if (this._flow && this._flow.status !== 'success' && this._flow.status !== 'error') {
+			this._flow = null;
+			this._stepDefs = [];
+		}
 	}
 
 	/**

@@ -53,6 +53,7 @@ class ShutdownStore {
 				contracts
 			});
 
+			const previous = this.branchStatuses;
 			const statuses: BranchShutdownStatus[] = [];
 
 			for (let i = 0; i < BRANCHES.length; i++) {
@@ -68,6 +69,12 @@ class ShutdownStore {
 						shutdownTime: Number(shutdownTimeRaw),
 						isShutdown: shutdownTimeRaw > 0n
 					});
+				} else {
+					// Per-call failure: preserve the last known status so a
+					// shut-down branch can't silently flip back to "active" on a
+					// transient RPC blip (fail closed).
+					const prior = previous.find((b) => b.branchId === branch.id);
+					if (prior) statuses.push(prior);
 				}
 			}
 

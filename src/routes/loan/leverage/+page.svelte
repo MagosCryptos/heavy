@@ -11,13 +11,12 @@
 	} from '$lib/transactions';
 	import {
 		LEVERAGE_FACTOR_MIN,
-		SLIPPAGE_TOLERANCE,
 		getMaxLeverageFactor,
 		getLiquidationRisk,
 		calculateLeverageFromPosition,
-		applySlippage,
 		type RiskLevel
 	} from '$lib/utils/leverage';
+	import { getBoldAmountForCollateral, getBoldAmountFromCollateral } from '$lib/leverage';
 	import type { CollateralSymbol } from '$lib/types';
 	import { BRANCH_MCR } from '$lib/utils/risk';
 	import { parseEther, maxUint256 } from 'viem';
@@ -80,10 +79,17 @@
 	);
 	const projectedRisk = $derived<RiskLevel>(getLiquidationRisk(projectedLtv, 1 / minCollRatio));
 
+	// Only positions opened via the leverage zapper can be lever-adjusted; the
+	// zapper is not the manager of a plain borrow trove, so leverUp/DownTrove
+	// would revert. The tab is hidden for non-leverage troves in the layout;
+	// this also guards a direct navigation / reload of this route.
+	const canAdjust = $derived(trove?.mightBeLeveraged ?? false);
+
 	// Validation
 	const hasSignificantChange = $derived(Math.abs(leverageChange) >= 0.1);
 	const isValidAdjustment = $derived(
 		wallet.isConnected &&
+		canAdjust &&
 		hasPrice &&
 		hasSignificantChange &&
 		targetLeverage >= 1 &&
@@ -95,35 +101,42 @@
 
 		isSubmitting = true;
 		try {
-			// The zapper flash-loans the collateral delta directly; the BOLD
-			// bound gets swap-slippage headroom (borrow enough to repay the
-			// flash loan on lever up, accept a swap minimum on lever down)
+			// The zapper flash-loans the collateral delta directly; size the BOLD
+			// leg from a live DEX quote (ExchangeHelpersV2) rather than the oracle
+			// price, so an AMM that has drifted from the oracle can't make the
+			// swap revert or over/under-borrow. The quote helpers apply slippage.
 			const collateralDelta = Math.abs(projectedDeposit - loan.collateralAmount);
 			const flashLoanAmount = parseEther(collateralDelta.toFixed(18));
-			const boldValue = parseEther((collateralDelta * collateralPrice).toFixed(18));
 
-			const request: UpdateLeverageRequest = isIncreasing
-				? {
-						flowId: 'updateLeverage',
-						account: wallet.address,
-						branchId: loan.branchId,
-						troveId: loan.troveId,
-						direction: 'up',
-						flashLoanAmount,
-						boldAmount: applySlippage(boldValue, SLIPPAGE_TOLERANCE, true),
-						// Upstream parity (MAX_UPFRONT_FEE): a fixed cap causes
-						// spurious UpfrontFeeTooHigh reverts on large adjustments
-						maxUpfrontFee: maxUint256
-					}
-				: {
-						flowId: 'updateLeverage',
-						account: wallet.address,
-						branchId: loan.branchId,
-						troveId: loan.troveId,
-						direction: 'down',
-						flashLoanAmount,
-						minBoldAmount: applySlippage(boldValue, SLIPPAGE_TOLERANCE, false)
-					};
+			let request: UpdateLeverageRequest;
+			if (isIncreasing) {
+				// Borrow enough BOLD to buy the flash-loaned collateral (+ slippage)
+				const boldAmount = await getBoldAmountForCollateral(flashLoanAmount, loan.branchId, true);
+				request = {
+					flowId: 'updateLeverage',
+					account: wallet.address,
+					branchId: loan.branchId,
+					troveId: loan.troveId,
+					direction: 'up',
+					flashLoanAmount,
+					boldAmount,
+					// Upstream parity (MAX_UPFRONT_FEE): a fixed cap causes
+					// spurious UpfrontFeeTooHigh reverts on large adjustments
+					maxUpfrontFee: maxUint256
+				};
+			} else {
+				// Sell the flash-loaned collateral for at least this much BOLD (- slippage)
+				const minBoldAmount = await getBoldAmountFromCollateral(flashLoanAmount, loan.branchId, true);
+				request = {
+					flowId: 'updateLeverage',
+					account: wallet.address,
+					branchId: loan.branchId,
+					troveId: loan.troveId,
+					direction: 'down',
+					flashLoanAmount,
+					minBoldAmount
+				};
+			}
 			const flowDef = getUpdateLeverageFlowDefinition(request);
 			await txContext.startFlow(request, flowDef);
 		} catch (error) {
@@ -157,6 +170,13 @@
 			<span>{maxLeverage.toFixed(1)}x (Max)</span>
 		</div>
 	</div>
+
+	{#if trove && !canAdjust}
+		<Alert variant="info" title="Not a leveraged position">
+			Leverage adjustments are only available for positions opened through Multiply. Use the
+			Update Loan tab to add or remove collateral and debt on this position.
+		</Alert>
+	{/if}
 
 	{#if !hasPrice}
 		<Alert variant="warning" title="Price Unavailable">

@@ -55,6 +55,7 @@ class SafetyModeStore {
 				contracts
 			});
 
+			const previous = this.branchStatuses;
 			const statuses: BranchSafetyStatus[] = [];
 
 			for (let i = 0; i < BRANCHES.length; i++) {
@@ -74,6 +75,12 @@ class SafetyModeStore {
 						ccr,
 						isBelowCcr: isRecoveryMode(tcr, branch.id)
 					});
+				} else {
+					// Per-call failure: preserve the last known status so a
+					// branch already in safety mode can't silently flip back on a
+					// transient RPC blip (fail closed).
+					const prior = previous.find((b) => b.branchId === branch.id);
+					if (prior) statuses.push(prior);
 				}
 			}
 
