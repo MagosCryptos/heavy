@@ -3,6 +3,7 @@
 	import TopBar from './TopBar.svelte';
 	import BottomBar from './BottomBar.svelte';
 	import {
+		RpcDownBanner,
 		SubgraphDownBanner,
 		SafetyModeBanner,
 		ShutdownModeBanner
@@ -16,7 +17,9 @@
 </script>
 
 <div class="app-shell">
-	<!-- Global status banners; each renders nothing while inactive -->
+	<!-- Global status banners; each renders nothing while inactive.
+	     RPC-down first: it is the most fundamental failure -->
+	<RpcDownBanner />
 	<SubgraphDownBanner />
 	<SafetyModeBanner />
 	<ShutdownModeBanner />

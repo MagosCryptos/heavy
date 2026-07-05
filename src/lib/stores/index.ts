@@ -12,3 +12,4 @@ export { sbold } from './sbold.svelte';
 export { safetyMode } from './safetyMode.svelte';
 export { shutdown } from './shutdown.svelte';
 export { subgraphHealth } from './subgraphHealth.svelte';
+export { rpcHealth } from './rpcHealth.svelte';

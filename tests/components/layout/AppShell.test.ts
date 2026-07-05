@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount, unmount, createRawSnippet } from 'svelte';
 import AppShell from '$lib/components/layout/AppShell.svelte';
-import { safetyMode, shutdown, subgraphHealth } from '$lib/stores';
+import { safetyMode, shutdown, subgraphHealth, rpcHealth } from '$lib/stores';
 
 const mainContent = createRawSnippet(() => ({ render: () => '<span>Main content</span>' }));
 
@@ -9,6 +9,7 @@ function resetBannerStores() {
 	safetyMode.branchStatuses = [];
 	shutdown.branchStatuses = [];
 	subgraphHealth.clearError();
+	rpcHealth.isDown = false;
 }
 
 describe('AppShell', () => {
@@ -123,7 +124,24 @@ describe('AppShell', () => {
 		unmount(component);
 	});
 
-	it('stacks banners in subgraph -> safety -> shutdown order', () => {
+	it('renders the RPC banner when the RPC is down', () => {
+		rpcHealth.isDown = true;
+
+		const target = document.createElement('div');
+		const component = mount(AppShell, {
+			target,
+			props: { children: mainContent }
+		});
+
+		const banners = [...target.querySelectorAll('.info-banner')];
+		expect(banners).toHaveLength(1);
+		expect(banners[0]?.textContent).toContain('RPC connection error');
+
+		unmount(component);
+	});
+
+	it('stacks banners in rpc -> subgraph -> safety -> shutdown order', () => {
+		rpcHealth.isDown = true;
 		subgraphHealth.setError('fetch failed');
 		safetyMode.branchStatuses = [
 			{ branchId: 1, symbol: 'WSTETH', tcr: 1.4, ccr: 1.6, isBelowCcr: true }
@@ -139,10 +157,11 @@ describe('AppShell', () => {
 		});
 
 		const banners = [...target.querySelectorAll('.info-banner')];
-		expect(banners).toHaveLength(3);
-		expect(banners[0]?.textContent).toContain('The Graph');
-		expect(banners[1]?.textContent).toContain('Safety Mode');
-		expect(banners[2]?.textContent).toContain('Shutdown Mode');
+		expect(banners).toHaveLength(4);
+		expect(banners[0]?.textContent).toContain('RPC connection error');
+		expect(banners[1]?.textContent).toContain('The Graph');
+		expect(banners[2]?.textContent).toContain('Safety Mode');
+		expect(banners[3]?.textContent).toContain('Shutdown Mode');
 
 		unmount(component);
 	});

@@ -6,7 +6,7 @@
 
 	// Initialize Web3 - this imports and runs AppKit setup
 	import { getAppKit } from '$lib/web3/appkit';
-	import { prices, pools, shutdown, safetyMode } from '$lib/stores';
+	import { prices, pools, shutdown, safetyMode, rpcHealth } from '$lib/stores';
 
 	let { children } = $props();
 
@@ -20,12 +20,14 @@
 		const stopPools = pools.startAutoRefresh(60000); // 60 seconds
 		const stopShutdown = shutdown.startAutoRefresh(12000); // 12 seconds, upstream parity
 		const stopSafetyMode = safetyMode.startAutoRefresh(30000); // 30 seconds
+		const stopRpcHealth = rpcHealth.startAutoRefresh(10000); // 10 seconds, upstream parity
 
 		return () => {
 			stopPrices();
 			stopPools();
 			stopShutdown();
 			stopSafetyMode();
+			stopRpcHealth();
 		};
 	});
 </script>
