@@ -11,17 +11,26 @@
 	} from '$lib/transactions';
 	import {
 		LEVERAGE_FACTOR_MIN,
+		SLIPPAGE_TOLERANCE,
 		getMaxLeverageFactor,
 		getLiquidationRisk,
 		calculateLeverageFromPosition,
+		applySlippage,
 		type RiskLevel
 	} from '$lib/utils/leverage';
+	import type { CollateralSymbol } from '$lib/types';
 	import { parseEther } from 'viem';
 
-	const { trove, loan } = getLoanContext();
+	// Keep the context object intact — destructuring its getters once would
+	// freeze trove/loan at mount time, before troves load
+	const ctx = getLoanContext();
+	const trove = $derived(ctx.trove);
+	const loan = $derived(ctx.loan);
 
 	// Get price from store
-	const collateralPrice = $derived(prices.getRawPrice(loan.collateralSymbol) ?? 2450);
+	const collateralPrice = $derived(
+		prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? 2450
+	);
 
 	// Current position values
 	const currentLeverage = $derived(
@@ -80,16 +89,33 @@
 
 		isSubmitting = true;
 		try {
-			const request: UpdateLeverageRequest = {
-				flowId: 'updateLeverage',
-				account: wallet.address,
-				branchId: loan.branchId,
-				troveId: BigInt(trove.id),
-				leverageRatio: targetLeverage,
-				flashLoanAmount: 0n, // Will be calculated by flow
-				minBoldDebt: 0n,
-				maxUpfrontFee: parseEther('1000') // High limit
-			};
+			// The zapper flash-loans the collateral delta directly; the BOLD
+			// bound gets swap-slippage headroom (borrow enough to repay the
+			// flash loan on lever up, accept a swap minimum on lever down)
+			const collateralDelta = Math.abs(projectedDeposit - loan.collateralAmount);
+			const flashLoanAmount = parseEther(collateralDelta.toFixed(18));
+			const boldValue = parseEther((collateralDelta * collateralPrice).toFixed(18));
+
+			const request: UpdateLeverageRequest = isIncreasing
+				? {
+						flowId: 'updateLeverage',
+						account: wallet.address,
+						branchId: loan.branchId,
+						troveId: loan.troveId,
+						direction: 'up',
+						flashLoanAmount,
+						boldAmount: applySlippage(boldValue, SLIPPAGE_TOLERANCE, true),
+						maxUpfrontFee: parseEther('1000') // High limit
+					}
+				: {
+						flowId: 'updateLeverage',
+						account: wallet.address,
+						branchId: loan.branchId,
+						troveId: loan.troveId,
+						direction: 'down',
+						flashLoanAmount,
+						minBoldAmount: applySlippage(boldValue, SLIPPAGE_TOLERANCE, false)
+					};
 			const flowDef = getUpdateLeverageFlowDefinition(request);
 			await txContext.startFlow(request, flowDef);
 		} catch (error) {
@@ -162,7 +188,8 @@
 				</div>
 				<div class="stat">
 					<span class="stat-label">Risk Level</span>
-					<RiskBadge level={projectedRisk} showLabel />
+					<!-- RiskBadge has no 'liquidatable' level — map to its severest -->
+					<RiskBadge level={projectedRisk === 'liquidatable' ? 'critical' : projectedRisk} showLabel />
 				</div>
 			</div>
 		</div>

@@ -1,19 +1,23 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
 	import { AmountInput } from '$lib/components/forms';
 	import { Amount, RiskBadge } from '$lib/components/display';
 	import { Button, Tabs, Alert } from '$lib/components/ui';
 	import { wallet, prices } from '$lib/stores';
+	import { getLoanContext } from '../+layout.svelte';
 	import {
 		txContext,
 		getAdjustTroveFlowDefinition,
 		type AdjustTroveRequest
 	} from '$lib/transactions';
+	import type { CollateralSymbol } from '$lib/types';
 	import { parseEther, maxUint256 } from 'viem';
 
 	// Get loan context from layout
-	const loanContext = getContext<{ loan: any }>('loan');
+	const loanContext = getLoanContext();
 	const loan = $derived(loanContext.loan);
+	// The layout falls back to mock data when no trove is loaded — never
+	// submit a transaction built from it
+	const hasTrove = $derived(loanContext.trove !== null);
 
 	let mode = $state<'add' | 'remove'>('add');
 	let collateralAmount = $state('');
@@ -29,7 +33,7 @@
 	const currentLoan = $derived({
 		collateral: loan.collateralAmount,
 		debt: loan.debtAmount,
-		collateralPrice: prices.getRawPrice(loan.collateralSymbol) ?? 2450
+		collateralPrice: prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? 2450
 	});
 
 	// Calculate new values
@@ -68,7 +72,7 @@
 	);
 
 	const isValidForm = $derived(
-		wallet.isConnected && hasAnyChange && isValidRemoval
+		wallet.isConnected && hasTrove && hasAnyChange && isValidRemoval
 	);
 
 	async function handleSubmit(e: Event) {
@@ -89,7 +93,7 @@
 				flowId: 'adjustTrove',
 				account: wallet.address,
 				branchId: loan.branchId,
-				troveId: loan.id,
+				troveId: loan.troveId,
 				collateralChange: collateralChangeBn,
 				debtChange: debtChangeBn,
 				maxUpfrontFee: maxUint256

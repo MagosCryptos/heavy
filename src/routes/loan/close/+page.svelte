@@ -1,17 +1,21 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
 	import { Amount, TokenAmount } from '$lib/components/display';
 	import { Button, Checkbox, Alert } from '$lib/components/ui';
 	import { wallet, prices } from '$lib/stores';
+	import { getLoanContext } from '../+layout.svelte';
 	import {
 		txContext,
 		getCloseTroveFlowDefinition,
 		type CloseTroveRequest
 	} from '$lib/transactions';
+	import type { CollateralSymbol } from '$lib/types';
 
 	// Get loan context from layout
-	const loanContext = getContext<{ loan: any }>('loan');
+	const loanContext = getLoanContext();
 	const loanData = $derived(loanContext.loan);
+	// The layout falls back to mock data when no trove is loaded — never
+	// submit a transaction built from it
+	const hasTrove = $derived(loanContext.trove !== null);
 
 	// Use real loan data
 	const loan = $derived({
@@ -23,7 +27,9 @@
 	});
 
 	const totalDebt = $derived(loan.debtAmount + loan.accruedInterest);
-	const collateralPrice = $derived(prices.getRawPrice(loan.collateralSymbol) ?? 2450);
+	const collateralPrice = $derived(
+		prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? 2450
+	);
 	const collateralValue = $derived(loan.collateralAmount * collateralPrice);
 
 	let confirmed = $state(false);
@@ -31,7 +37,7 @@
 
 	async function handleClose(e: Event) {
 		e.preventDefault();
-		if (!wallet.address || !confirmed) return;
+		if (!wallet.address || !confirmed || !hasTrove) return;
 
 		isSubmitting = true;
 		try {
@@ -39,7 +45,7 @@
 				flowId: 'closeTrove',
 				account: wallet.address,
 				branchId: loanData.branchId,
-				troveId: loanData.id
+				troveId: loanData.troveId
 			};
 
 			const flowDef = getCloseTroveFlowDefinition(request);
@@ -111,7 +117,7 @@
 		<Button
 			variant="negative"
 			size="lg"
-			disabled={!confirmed || isSubmitting}
+			disabled={!confirmed || isSubmitting || !hasTrove}
 			onclick={handleClose}
 		>
 			{isSubmitting ? 'Processing...' : 'Close Loan & Withdraw Collateral'}

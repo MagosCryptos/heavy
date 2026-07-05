@@ -1,10 +1,11 @@
-<script lang="ts" context="module">
+<script lang="ts" module>
 	import { setContext, getContext } from 'svelte';
-	import type { FormattedTrove } from '$lib/stores/troves.svelte';
+	import type { FormattedTrove } from '$lib/graphql';
+	import type { LoanView } from '$lib/utils/loanView';
 
 	const LOAN_CONTEXT_KEY = 'loan';
 
-	export function getLoanContext(): { trove: FormattedTrove | null } {
+	export function getLoanContext(): { trove: FormattedTrove | null; loan: LoanView } {
 		return getContext(LOAN_CONTEXT_KEY);
 	}
 </script>
@@ -17,12 +18,16 @@
 	import { Amount, RiskBadge, TokenAmount } from '$lib/components/display';
 	import { TxModal } from '$lib/components/transactions';
 	import { troves, prices, shutdown } from '$lib/stores';
-	import type { BranchId } from '$lib/types';
+	import { buildLoanView } from '$lib/utils/loanView';
+	import type { BranchId, CollateralSymbol } from '$lib/types';
 	import type { Snippet } from 'svelte';
 
 	let { children }: { children: Snippet } = $props();
 
-	// Get trove ID from URL query params (e.g., /loan?id=123)
+	// Trove lookup params: dashboard links use ?coll=<index>&trove=<troveId>,
+	// older links use ?id=<composite subgraph id>
+	const collParam = $derived($page.url.searchParams.get('coll'));
+	const troveParam = $derived($page.url.searchParams.get('trove'));
 	const troveId = $derived($page.url.searchParams.get('id'));
 
 	// Get current tab from URL
@@ -35,8 +40,11 @@
 		{ id: 'close', label: 'Close Loan' }
 	];
 
-	// Get actual trove data from store (find by ID or use first trove)
+	// Get actual trove data from store (by coll+trove params, by ID, or first)
 	const userTrove = $derived.by(() => {
+		if (collParam !== null && troveParam !== null) {
+			return troves.getTrove(Number(collParam), troveParam) ?? null;
+		}
 		if (troveId) {
 			return troves.troves.find((t) => t.id === troveId) ?? null;
 		}
@@ -45,40 +53,26 @@
 	});
 
 	// Fallback mock data when no real trove
-	const loan = $derived.by(() => {
+	const loan = $derived.by<LoanView>(() => {
 		if (userTrove) {
-			const price = prices.getRawPrice(userTrove.collateralSymbol) ?? 2450;
-			const collateralValue = userTrove.collateral * price;
-			const ltv = collateralValue > 0 ? (userTrove.debt / collateralValue) * 100 : 0;
-			const liquidationPrice = userTrove.debt > 0 && userTrove.collateral > 0
-				? (userTrove.debt * 1.1) / userTrove.collateral
-				: 0;
-			const riskLevel: 'low' | 'medium' | 'high' | 'critical' =
-				ltv < 50 ? 'low' : ltv < 70 ? 'medium' : ltv < 85 ? 'high' : 'critical';
-
-			return {
-				id: userTrove.id,
-				branchId: userTrove.branchId,
-				collateralSymbol: userTrove.collateralSymbol,
-				collateralAmount: userTrove.collateral,
-				debtAmount: userTrove.debt,
-				interestRate: userTrove.interestRate,
-				ltv,
-				liquidationPrice,
-				riskLevel
-			};
+			return buildLoanView(
+				userTrove,
+				prices.getPrice(userTrove.collateralSymbol as CollateralSymbol)
+			);
 		}
 		// Mock fallback
 		return {
 			id: '0',
+			troveId: '0',
 			branchId: 0,
 			collateralSymbol: 'ETH',
 			collateralAmount: 5.0,
 			debtAmount: 8500,
 			interestRate: 5.5,
+			batchManager: null,
 			ltv: 69.4,
 			liquidationPrice: 1870,
-			riskLevel: 'medium' as const
+			riskLevel: 'medium'
 		};
 	});
 
@@ -101,14 +95,13 @@
 
 	$effect(() => {
 		if (isShutdown && currentTab !== 'close') {
-			goto(`/loan/close${troveId ? `?id=${troveId}` : ''}`, { replaceState: true });
+			goto(`/loan/close${$page.url.search}`, { replaceState: true });
 		}
 	});
 
 	function handleTabChange(tabId: string) {
 		if (isShutdown && tabId !== 'close') return;
-		const query = troveId ? `?id=${troveId}` : '';
-		window.location.href = `/loan/${tabId}${query}`;
+		goto(`/loan/${tabId}${$page.url.search}`);
 	}
 </script>
 

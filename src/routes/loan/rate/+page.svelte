@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
 	import { InterestRateField } from '$lib/components/forms';
 	import { Amount } from '$lib/components/display';
 	import { Button, Alert } from '$lib/components/ui';
@@ -16,10 +15,14 @@
 		type RemoveFromBatchRequest
 	} from '$lib/transactions';
 	import { parseEther, maxUint256 } from 'viem';
+	import { getLoanContext } from '../+layout.svelte';
 
 	// Get loan context from layout
-	const loanContext = getContext<{ loan: any }>('loan');
+	const loanContext = getLoanContext();
 	const loan = $derived(loanContext.loan);
+	// The layout falls back to mock data when no trove is loaded — never
+	// submit a transaction built from it
+	const hasTrove = $derived(loanContext.trove !== null);
 
 	let interestRate = $state('5.5');
 	let rateMode = $state<'manual' | 'delegate'>('manual');
@@ -45,7 +48,7 @@
 		wallet.isConnected && selectedDelegate !== null
 	);
 	const isValidChange = $derived(
-		rateMode === 'manual' ? isValidManualChange : isValidDelegateChange
+		hasTrove && (rateMode === 'manual' ? isValidManualChange : isValidDelegateChange)
 	);
 
 	function handleDelegateSelect(delegate: Delegate) {
@@ -55,7 +58,7 @@
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
-		if (!wallet.address) return;
+		if (!wallet.address || !hasTrove) return;
 
 		isSubmitting = true;
 		try {
@@ -65,7 +68,7 @@
 					flowId: 'setBatchManager',
 					account: wallet.address,
 					branchId: loan.branchId,
-					troveId: loan.id,
+					troveId: loan.troveId,
 					batchManager: selectedDelegate.address,
 					minInterestRate: selectedDelegate.constraints.minInterestRate,
 					maxInterestRate: selectedDelegate.constraints.maxInterestRate,
@@ -82,7 +85,7 @@
 					flowId: 'removeFromBatch',
 					account: wallet.address,
 					branchId: loan.branchId,
-					troveId: loan.id,
+					troveId: loan.troveId,
 					newInterestRate: newInterestRateBn
 				};
 
@@ -96,7 +99,7 @@
 					flowId: 'adjustInterestRate',
 					account: wallet.address,
 					branchId: loan.branchId,
-					troveId: loan.id,
+					troveId: loan.troveId,
 					newInterestRate: newInterestRateBn,
 					maxUpfrontFee: maxUint256
 				};
