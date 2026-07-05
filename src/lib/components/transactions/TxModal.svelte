@@ -32,7 +32,8 @@
 	}
 
 	function handleRetry() {
-		txContext.clearError();
+		// retry() clears the failed step's error state itself and resumes
+		// from the failed step
 		txContext.retry();
 	}
 </script>

@@ -16,6 +16,9 @@ class TxContextStore {
 	// Current flow state
 	private _flow = $state<TxFlowState | null>(null);
 
+	// Step definitions of the active flow, kept so a failed step can be retried
+	private _stepDefs: TxStepDefinition[] = [];
+
 	// Modal visibility
 	isOpen = $state(false);
 
@@ -79,32 +82,44 @@ class TxContextStore {
 		this.isOpen = true;
 
 		// Execute steps sequentially
-		await this.executeSteps(activeSteps.map((s) => s.def));
+		this._stepDefs = activeSteps.map((s) => s.def);
+		await this.executeSteps(this._stepDefs, 0);
 	}
 
 	/**
-	 * Execute all steps in sequence
+	 * Execute steps in sequence, starting from the given index
 	 */
-	private async executeSteps(stepDefs: TxStepDefinition[]) {
+	private async executeSteps(stepDefs: TxStepDefinition[], startIndex: number) {
 		if (!this._flow) return;
 
 		this._flow.status = 'pending';
 
-		for (let i = 0; i < stepDefs.length; i++) {
+		for (let i = startIndex; i < stepDefs.length; i++) {
 			if (!this._flow) return; // Flow was cancelled
 
 			this._flow.currentStepIndex = i;
 			const def = stepDefs[i];
 
 			try {
-				// Update step status to pending
-				this.updateStepStatus(i, 'pending');
+				// A step keeps its txHash once submitted — if it failed while
+				// waiting for the receipt, re-wait for the same transaction
+				// instead of submitting a duplicate
+				const existingHash = this._flow.steps[i]?.txHash;
+				let txHash: `0x${string}`;
 
-				// Execute the step
-				const txHash = await def.execute();
+				if (existingHash) {
+					txHash = existingHash;
+					this.updateStep(i, { status: 'confirming', txHash });
+				} else {
+					// Update step status to pending
+					this.updateStepStatus(i, 'pending');
 
-				// Update with tx hash and wait for confirmation
-				this.updateStep(i, { status: 'confirming', txHash });
+					// Execute the step
+					txHash = await def.execute();
+
+					// Update with tx hash and wait for confirmation
+					this.updateStep(i, { status: 'confirming', txHash });
+				}
 
 				// Wait for transaction receipt
 				await waitForTransactionReceipt(wagmiConfig, {
@@ -156,11 +171,22 @@ class TxContextStore {
 	}
 
 	/**
-	 * Retry the current failed step
+	 * Retry the failed flow from its failed step. Steps that already
+	 * succeeded are not re-executed; a step that failed while confirming
+	 * re-waits for its already-submitted transaction.
 	 */
 	async retry() {
-		// TODO: Implement retry logic
-		console.log('Retry not yet implemented');
+		if (!this._flow || this._flow.status !== 'error') return;
+
+		const resumeIndex = this._flow.currentStepIndex;
+		if (resumeIndex < 0 || resumeIndex >= this._stepDefs.length) return;
+
+		// Clear the failure, keeping the step's txHash so a confirming-stage
+		// failure resumes the receipt wait instead of re-submitting
+		this._flow.error = undefined;
+		this.updateStep(resumeIndex, { status: 'idle', error: undefined });
+
+		await this.executeSteps(this._stepDefs, resumeIndex);
 	}
 
 	/**
@@ -176,6 +202,7 @@ class TxContextStore {
 	dismiss() {
 		this.isOpen = false;
 		this._flow = null;
+		this._stepDefs = [];
 	}
 
 	/**
