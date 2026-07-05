@@ -1,151 +1,104 @@
 <script lang="ts">
 	import { Screen } from '$lib/components/layout';
 	import { Button } from '$lib/components/ui';
+	import { TxStepList } from '$lib/components/transactions';
+	import { txContext } from '$lib/transactions';
+	import { goto } from '$app/navigation';
 
-	// Mock transaction flow data
-	const flow = {
-		title: 'Open Borrow Position',
-		status: 'in-progress' as const,
-		currentStep: 1,
-		steps: [
-			{ id: 'approve', name: 'Approve ETH', status: 'completed' as const, hash: '0x1234...5678' },
-			{ id: 'deposit', name: 'Open Position', status: 'pending' as const, hash: null },
-			{ id: 'verify', name: 'Verify on Chain', status: 'pending' as const, hash: null }
-		]
-	};
-
-	const stepStatusIcon = (status: string) => {
-		switch (status) {
-			case 'completed': return '✓';
-			case 'pending': return '○';
-			case 'error': return '✗';
-			default: return '○';
-		}
-	};
+	// Reflect the real active transaction flow. There is no persisted history
+	// store, so this mirrors the in-flight flow (same source as the modal) and
+	// shows an honest empty state when nothing is running — no fabricated data.
+	const flow = $derived(txContext.flow);
+	const isComplete = $derived(txContext.isComplete);
+	const hasError = $derived(txContext.hasError);
 </script>
 
-<Screen title="Transaction" subtitle={flow.title}>
-	<div class="tx-container">
-		<div class="steps-list">
-			{#each flow.steps as step, i}
-				<div class="step" class:active={i === flow.currentStep} class:completed={step.status === 'completed'}>
-					<div class="step-indicator">
-						<span class="step-icon">{stepStatusIcon(step.status)}</span>
-					</div>
-					<div class="step-content">
-						<span class="step-name">{step.name}</span>
-						{#if step.hash}
-							<!-- svelte-ignore a11y_invalid_attribute -->
-							<a href="#" class="step-hash">{step.hash}</a>
-						{:else if i === flow.currentStep}
-							<span class="step-status">Awaiting confirmation...</span>
-						{/if}
-					</div>
-				</div>
-				{#if i < flow.steps.length - 1}
-					<div class="step-connector" class:completed={step.status === 'completed'}></div>
-				{/if}
-			{/each}
-		</div>
+<Screen title="Transaction" subtitle={flow?.title ?? 'No active transaction'}>
+	{#if flow}
+		<div class="tx-container">
+			<TxStepList steps={flow.steps} currentIndex={flow.currentStepIndex} />
 
-		<div class="actions">
-			<Button variant="tertiary" onclick={() => window.history.back()}>
-				Back to editing
-			</Button>
+			{#if isComplete}
+				<div class="status success">{flow.successMessage ?? 'Transaction completed.'}</div>
+			{:else if hasError}
+				<div class="status error">{flow.error ?? 'Transaction failed.'}</div>
+				<Button variant="primary" onclick={() => txContext.retry()}>Retry</Button>
+			{:else}
+				<div class="status pending">Please confirm the transaction in your wallet…</div>
+			{/if}
+
+			<div class="actions">
+				<Button variant="tertiary" onclick={() => window.history.back()}>Back to editing</Button>
+			</div>
 		</div>
-	</div>
+	{:else}
+		<div class="empty">
+			<p class="empty-title">No transaction in progress.</p>
+			<p class="empty-hint">
+				Start a borrow, earn, stake, or redeem action and its progress will appear here and in
+				the transaction dialog.
+			</p>
+			<Button variant="secondary" onclick={() => goto('/')}>Back to dashboard</Button>
+		</div>
+	{/if}
 </Screen>
 
 <style>
 	.tx-container {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-32);
+		gap: var(--space-24);
 		max-width: 480px;
 	}
 
-	.steps-list {
-		display: flex;
-		flex-direction: column;
-		padding: var(--space-24);
-		background-color: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
+	.status {
+		padding: var(--space-16);
+		border-radius: var(--radius-md);
+		font-size: var(--text-sm);
 	}
 
-	.step {
-		display: flex;
-		gap: var(--space-16);
-		padding: var(--space-16) 0;
+	.status.success {
+		background-color: color-mix(in srgb, var(--color-positive) 10%, transparent);
+		border: 1px solid var(--color-positive);
 	}
 
-	.step-indicator {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 32px;
-		height: 32px;
+	.status.error {
+		background-color: color-mix(in srgb, var(--color-negative) 10%, transparent);
+		border: 1px solid var(--color-negative);
+	}
+
+	.status.pending {
 		background-color: var(--color-surface-secondary);
-		border: 2px solid var(--color-border);
-		border-radius: 50%;
-		flex-shrink: 0;
-	}
-
-	.step.completed .step-indicator {
-		background-color: var(--color-positive);
-		border-color: var(--color-positive);
-		color: white;
-	}
-
-	.step.active .step-indicator {
-		border-color: var(--color-primary);
-		animation: pulse 2s infinite;
-	}
-
-	@keyframes pulse {
-		0%, 100% { box-shadow: 0 0 0 0 rgba(75, 110, 245, 0.4); }
-		50% { box-shadow: 0 0 0 8px rgba(75, 110, 245, 0); }
-	}
-
-	.step-icon {
-		font-size: var(--text-sm);
-		font-weight: var(--weight-bold);
-	}
-
-	.step-content {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-	}
-
-	.step-name {
-		font-weight: var(--weight-medium);
-	}
-
-	.step-hash {
-		font-family: var(--font-mono);
-		font-size: var(--text-sm);
-		color: var(--color-primary);
-	}
-
-	.step-status {
-		font-size: var(--text-sm);
+		border: 1px solid var(--color-border);
 		color: var(--color-content-alt);
-	}
-
-	.step-connector {
-		width: 2px;
-		height: 24px;
-		background-color: var(--color-border);
-		margin-left: 15px;
-	}
-
-	.step-connector.completed {
-		background-color: var(--color-positive);
 	}
 
 	.actions {
 		display: flex;
 		justify-content: center;
+	}
+
+	.empty {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-12);
+		max-width: 480px;
+		padding: var(--space-32);
+		background-color: var(--color-surface);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+	}
+
+	.empty-title {
+		font-size: var(--text-lg);
+		font-weight: var(--weight-semibold);
+		margin: 0;
+	}
+
+	.empty-hint {
+		font-size: var(--text-sm);
+		color: var(--color-content-alt);
+		margin: 0;
 	}
 </style>
