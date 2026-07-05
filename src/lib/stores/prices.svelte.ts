@@ -1,4 +1,5 @@
-import { readContract } from '@wagmi/core';
+import { readContract, simulateContract } from '@wagmi/core';
+import { zeroAddress } from 'viem';
 import type { BranchId, CollateralSymbol } from '$lib/types';
 import { wagmiConfig, getBranchContract, BRANCHES } from '$lib/web3';
 
@@ -30,35 +31,37 @@ class PricesStore {
 	);
 
 	/**
-	 * Fetch price for a specific branch
-	 * Uses lastGoodPrice as primary source (always returns cached price)
-	 * Falls back to getPrice if needed
+	 * Fetch price for a specific branch by simulating PriceFeed.fetchPrice,
+	 * which computes the live oracle price even on shutdown branches, where
+	 * the lastGoodPrice storage slot stays frozen at its shutdown-time value.
+	 * fetchPrice is state-mutating, so it must run as an eth_call simulation;
+	 * the zero address lets it run without a connected wallet.
 	 */
 	async fetchPrice(branchId: BranchId) {
 		const branch = BRANCHES[branchId];
 		if (!branch) return;
 
-		try {
-			const PriceFeed = getBranchContract(branchId, 'PriceFeed');
+		const PriceFeed = getBranchContract(branchId, 'PriceFeed');
 
-			// Use lastGoodPrice - this is the cached price that won't revert
-			// getPrice() can revert when oracle conditions aren't met
-			const price = await readContract(wagmiConfig, {
+		try {
+			const { result } = await simulateContract(wagmiConfig, {
 				...PriceFeed,
-				functionName: 'lastGoodPrice'
+				functionName: 'fetchPrice',
+				account: zeroAddress
 			});
+			// fetchPrice returns (price, newOracleFailureDetected)
+			const [price] = result as unknown as [bigint, boolean];
 
 			this.prices = {
 				...this.prices,
-				[branch.symbol]: price as bigint
+				[branch.symbol]: price
 			};
 		} catch (e) {
-			// Try getPrice as fallback (might work in some cases)
+			// lastGoodPrice never reverts, but can be stale on shutdown branches
 			try {
-				const PriceFeed = getBranchContract(branchId, 'PriceFeed');
 				const price = await readContract(wagmiConfig, {
 					...PriceFeed,
-					functionName: 'getPrice'
+					functionName: 'lastGoodPrice'
 				});
 
 				this.prices = {
@@ -66,7 +69,7 @@ class PricesStore {
 					[branch.symbol]: price as bigint
 				};
 			} catch (fallbackError) {
-				console.warn(`Could not fetch price for ${branch.symbol}, using placeholder`);
+				console.warn(`Could not fetch price for ${branch.symbol}, keeping previous value`);
 				// Don't clear the price on error, keep the old value
 			}
 		}
