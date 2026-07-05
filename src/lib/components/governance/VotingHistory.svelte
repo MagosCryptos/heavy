@@ -3,6 +3,7 @@
 	import { governance, wallet } from '$lib/stores';
 	import { Button, Alert, LoadingSpinner } from '$lib/components/ui';
 	import { Amount } from '$lib/components/display';
+	import { createSequenceGuard } from '$lib/utils/sequenceGuard';
 
 	interface AllocationRecord {
 		epoch: number;
@@ -61,14 +62,21 @@
 	// Current epoch for context
 	const currentEpoch = $derived(governance.governanceState?.epoch ?? 0n);
 
+	// Latest-wins guard: this runs from a $effect (refires on initiatives/wallet
+	// change) and the Refresh button, so overlapping runs must not resolve out
+	// of order and show stale history.
+	const historyGuard = createSequenceGuard();
+
 	async function fetchHistory() {
 		if (!wallet.address) return;
 
+		const token = historyGuard.next();
 		isLoading = true;
 		error = null;
 
 		try {
 			const history = await governance.fetchUserAllocationHistory(wallet.address as Address);
+			if (!historyGuard.isCurrent(token)) return;
 
 			// Map initiative addresses to names
 			allocationHistory = history.map((h) => {
@@ -81,10 +89,11 @@
 				};
 			});
 		} catch (err) {
+			if (!historyGuard.isCurrent(token)) return;
 			console.error('Failed to fetch voting history:', err);
 			error = 'Failed to load voting history';
 		} finally {
-			isLoading = false;
+			if (historyGuard.isCurrent(token)) isLoading = false;
 		}
 	}
 

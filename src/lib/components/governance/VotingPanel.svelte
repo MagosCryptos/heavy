@@ -87,19 +87,23 @@
 	$effect(() => {
 		if (!userEdited && governance.userState?.allocations) {
 			const newAllocations: VoteAllocations = {};
+			// Guard against a 0 stake (BigInt division by zero throws and would
+			// break the reactive graph) — e.g. an unstake that hasn't cleared
+			// its allocations yet.
+			const staked = governance.userState.stakedLQTY;
 
 			for (const allocation of governance.userState.allocations) {
 				if (allocation.voteLQTY > 0n) {
 					newAllocations[allocation.initiative] = {
 						vote: 'for',
 						value: allocation.voteLQTY,
-						percentage: Number(allocation.voteLQTY * 10000n / governance.userState.stakedLQTY) / 10000
+						percentage: staked > 0n ? Number(allocation.voteLQTY * 10000n / staked) / 10000 : 0
 					};
 				} else if (allocation.vetoLQTY > 0n) {
 					newAllocations[allocation.initiative] = {
 						vote: 'against',
 						value: allocation.vetoLQTY,
-						percentage: Number(allocation.vetoLQTY * 10000n / governance.userState.stakedLQTY) / 10000
+						percentage: staked > 0n ? Number(allocation.vetoLQTY * 10000n / staked) / 10000 : 0
 					};
 				}
 			}
@@ -203,7 +207,10 @@
 <div class="voting-panel">
 	<h2 class="panel-title">Governance Voting</h2>
 
-	<EpochTimer governanceState={governance.governanceState} />
+	<EpochTimer
+		governanceState={governance.governanceState}
+		onExpire={() => governance.fetchGovernanceState()}
+	/>
 
 	{#if governance.governanceState?.period === 'cutoff'}
 		<Alert variant="warning" title="Voting Cutoff">

@@ -1,6 +1,7 @@
 import { readContracts } from '@wagmi/core';
 import type { BranchId, CollateralSymbol, PoolStats } from '$lib/types';
 import { wagmiConfig, getBranchContract, BRANCHES } from '$lib/web3';
+import { createSequenceGuard } from '$lib/utils/sequenceGuard';
 
 // Svelte 5 runes-based pools store
 class PoolsStore {
@@ -9,6 +10,10 @@ class PoolsStore {
 	loading = $state(false);
 	error = $state<Error | null>(null);
 	lastUpdated = $state<Date | null>(null);
+
+	// Latest-wins guard so a slow poll settling after a newer one can't revert
+	// pool stats to an older snapshot.
+	#guard = createSequenceGuard();
 
 	// Derived state
 	totalTvl = $derived(this.pools.reduce((sum, p) => sum + p.totalDeposits, 0n));
@@ -30,6 +35,7 @@ class PoolsStore {
 	async fetchPoolStats() {
 		if (typeof window === 'undefined') return;
 
+		const token = this.#guard.next();
 		this.loading = true;
 		this.error = null;
 
@@ -67,13 +73,15 @@ class PoolsStore {
 				})
 			);
 
+			if (!this.#guard.isCurrent(token)) return;
 			this.pools = stats;
 			this.lastUpdated = new Date();
 		} catch (e) {
+			if (!this.#guard.isCurrent(token)) return;
 			this.error = e instanceof Error ? e : new Error('Failed to fetch pool stats');
 			console.error('Failed to fetch pool stats:', e);
 		} finally {
-			this.loading = false;
+			if (this.#guard.isCurrent(token)) this.loading = false;
 		}
 	}
 

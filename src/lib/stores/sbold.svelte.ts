@@ -19,6 +19,7 @@ import {
 } from '$lib/sbold';
 import { wallet } from './wallet.svelte';
 import { liquityStats } from './liquityStats.svelte';
+import { createSequenceGuard } from '$lib/utils/sequenceGuard';
 
 // Svelte 5 runes-based SBOLD store
 class SboldStore {
@@ -26,6 +27,10 @@ class SboldStore {
 	position = $state<SboldPosition | null>(null);
 	positionLoading = $state(false);
 	positionError = $state<Error | null>(null);
+
+	// Latest-wins guard so a slow position fetch for a previous account can't
+	// overwrite a newer one on a wallet switch.
+	#positionGuard = createSequenceGuard();
 
 	// Stats state
 	stats = $state<SboldStats | null>(null);
@@ -81,20 +86,25 @@ class SboldStore {
 
 		const address = wallet.address;
 		if (!address) {
+			this.#positionGuard.invalidate();
 			this.position = null;
 			return;
 		}
 
+		const token = this.#positionGuard.next();
 		this.positionLoading = true;
 		this.positionError = null;
 
 		try {
-			this.position = await getSboldPosition(address);
+			const position = await getSboldPosition(address);
+			if (!this.#positionGuard.isCurrent(token)) return;
+			this.position = position;
 		} catch (e) {
+			if (!this.#positionGuard.isCurrent(token)) return;
 			this.positionError = e instanceof Error ? e : new Error('Failed to fetch SBOLD position');
 			console.error('Failed to fetch SBOLD position:', e);
 		} finally {
-			this.positionLoading = false;
+			if (this.#positionGuard.isCurrent(token)) this.positionLoading = false;
 		}
 	}
 

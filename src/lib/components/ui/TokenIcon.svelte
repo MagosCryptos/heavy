@@ -36,7 +36,7 @@
 	style="--icon-size: {iconSize}px; --bg-color: {backgroundColor}"
 	title={symbol}
 >
-	<span class="symbol">{symbol.charAt(0)}</span>
+	<span class="symbol">{symbol?.charAt(0) ?? '?'}</span>
 </div>
 
 <style>

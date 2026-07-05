@@ -3,9 +3,12 @@
 
 	interface Props {
 		governanceState: GovernanceState | null;
+		// Called when the epoch's end time passes, so the parent can refetch
+		// governance state and roll the epoch/period over.
+		onExpire?: () => void;
 	}
 
-	let { governanceState }: Props = $props();
+	let { governanceState, onExpire }: Props = $props();
 
 	// A live clock so the countdown ticks between store refreshes instead of
 	// showing a frozen snapshot. governanceState is only ever set client-side,
@@ -16,6 +19,21 @@
 			nowSec = Math.floor(Date.now() / 1000);
 		}, 1000);
 		return () => clearInterval(interval);
+	});
+
+	// When the countdown crosses zero the on-chain epoch has rolled, but the
+	// store snapshot still shows the old epoch/period frozen at 0. Ask the
+	// parent to refetch. Throttled to once/10s so clock skew (firing slightly
+	// early) retries until a fresh governanceState (larger epochEnd) arrives
+	// and stops it. Non-reactive `lastFireSec` avoids a self-referential effect.
+	let lastFireSec = 0;
+	$effect(() => {
+		if (!governanceState || !onExpire) return;
+		const end = Number(governanceState.epochEnd);
+		if (nowSec >= end && nowSec - lastFireSec >= 10) {
+			lastFireSec = nowSec;
+			onExpire();
+		}
 	});
 
 	// Format time remaining, computed live from the epoch end timestamp

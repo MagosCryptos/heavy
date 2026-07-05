@@ -6,7 +6,7 @@
 
 	// Initialize Web3 - this imports and runs AppKit setup
 	import { getAppKit } from '$lib/web3/appkit';
-	import { prices, pools, shutdown, safetyMode, rpcHealth } from '$lib/stores';
+	import { prices, pools, shutdown, safetyMode, rpcHealth, governance } from '$lib/stores';
 
 	let { children } = $props();
 
@@ -21,6 +21,7 @@
 		const stopShutdown = shutdown.startAutoRefresh(12000); // 12 seconds, upstream parity
 		const stopSafetyMode = safetyMode.startAutoRefresh(30000); // 30 seconds
 		const stopRpcHealth = rpcHealth.startAutoRefresh(10000); // 10 seconds, upstream parity
+		const stopGovClock = governance.startClock(); // 1s tick so voting power stays live
 
 		return () => {
 			stopPrices();
@@ -28,6 +29,7 @@
 			stopShutdown();
 			stopSafetyMode();
 			stopRpcHealth();
+			stopGovClock();
 		};
 	});
 </script>

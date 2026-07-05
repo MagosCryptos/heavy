@@ -1,6 +1,7 @@
 import { getAccount, watchAccount, disconnect, getBalance } from '@wagmi/core';
 import type { Address } from '$lib/types';
 import { wagmiConfig, openWalletModal } from '$lib/web3';
+import { createSequenceGuard } from '$lib/utils/sequenceGuard';
 
 // Svelte 5 runes-based wallet store
 class WalletStore {
@@ -25,6 +26,10 @@ class WalletStore {
 	);
 
 	private unwatch: (() => void) | undefined;
+
+	// Latest-wins guard so a slow balance fetch for a prior address can't
+	// overwrite a newer one on rapid account changes.
+	#balanceGuard = createSequenceGuard();
 
 	constructor() {
 		// Initialize only in browser
@@ -70,6 +75,7 @@ class WalletStore {
 	 */
 	async disconnectWallet() {
 		await disconnect(wagmiConfig);
+		this.#balanceGuard.invalidate();
 		this.ethBalance = undefined;
 	}
 
@@ -78,21 +84,25 @@ class WalletStore {
 	 */
 	async fetchEthBalance() {
 		if (!this.address) {
+			this.#balanceGuard.invalidate();
 			this.ethBalance = undefined;
 			return;
 		}
 
+		const token = this.#balanceGuard.next();
 		this.ethBalanceLoading = true;
 		try {
 			const balance = await getBalance(wagmiConfig, {
 				address: this.address
 			});
+			if (!this.#balanceGuard.isCurrent(token)) return;
 			this.ethBalance = balance.value;
 		} catch (error) {
+			if (!this.#balanceGuard.isCurrent(token)) return;
 			console.error('Failed to fetch ETH balance:', error);
 			this.ethBalance = undefined;
 		} finally {
-			this.ethBalanceLoading = false;
+			if (this.#balanceGuard.isCurrent(token)) this.ethBalanceLoading = false;
 		}
 	}
 

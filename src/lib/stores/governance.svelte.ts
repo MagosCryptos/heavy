@@ -60,13 +60,19 @@ class GovernanceStore {
 	statesError = $state<Error | null>(null);
 	userStateError = $state<Error | null>(null);
 
+	// A shared reactive clock so time-linear voting power (lqty * t - offset)
+	// ticks between store refreshes, and so the share ratio below divides two
+	// values measured at the SAME instant (previously each read Date.now()
+	// independently). Advanced by startClock(); wired from the root layout.
+	nowSec = $state(Math.floor(Date.now() / 1000));
+
 	// Derived values
 	totalVotingPower = $derived(
 		this.governanceState
 			? votingPower(
 					this.governanceState.countedVoteLQTY,
 					this.governanceState.countedVoteOffset,
-					BigInt(Math.floor(Date.now() / 1000))
+					BigInt(this.nowSec)
 				)
 			: 0n
 	);
@@ -76,7 +82,7 @@ class GovernanceStore {
 			? votingPower(
 					this.userState.stakedLQTY,
 					this.userState.stakedOffset,
-					BigInt(Math.floor(Date.now() / 1000))
+					BigInt(this.nowSec)
 				)
 			: 0n
 	);
@@ -86,6 +92,19 @@ class GovernanceStore {
 			? Number(this.userVotingPower * 10000n / this.totalVotingPower) / 10000
 			: 0
 	);
+
+	/**
+	 * Start a 1s clock that advances `nowSec` so voting power ticks live.
+	 * Returns a cleanup that stops it. No-op on the server.
+	 */
+	startClock(intervalMs = 1000): () => void {
+		if (typeof window === 'undefined') return () => {};
+		this.nowSec = Math.floor(Date.now() / 1000);
+		const interval = setInterval(() => {
+			this.nowSec = Math.floor(Date.now() / 1000);
+		}, intervalMs);
+		return () => clearInterval(interval);
+	}
 
 	// Fetch known initiatives from external URL
 	async fetchKnownInitiatives(): Promise<Record<string, KnownInitiative>> {

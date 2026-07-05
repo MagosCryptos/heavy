@@ -6,6 +6,7 @@
 import { readContracts } from '@wagmi/core';
 import type { BranchId, CollateralSymbol } from '$lib/types';
 import { wagmiConfig, getBranchContract, BRANCHES } from '$lib/web3';
+import { createSequenceGuard } from '$lib/utils/sequenceGuard';
 
 export interface BranchShutdownStatus {
 	branchId: BranchId;
@@ -19,6 +20,10 @@ class ShutdownStore {
 	loading = $state(false);
 	error = $state<Error | null>(null);
 	lastUpdated = $state<Date | null>(null);
+
+	// Latest-wins guard so a slow poll settling after a newer one can't revert
+	// a branch's shutdown status to an older snapshot (flap).
+	#guard = createSequenceGuard();
 
 	// Derived: is any branch shut down?
 	isAnyShutdown = $derived(this.branchStatuses.some((b) => b.isShutdown));
@@ -35,6 +40,7 @@ class ShutdownStore {
 	async fetchShutdownStatus(): Promise<void> {
 		if (typeof window === 'undefined') return;
 
+		const token = this.#guard.next();
 		this.loading = true;
 		this.error = null;
 
@@ -78,14 +84,16 @@ class ShutdownStore {
 				}
 			}
 
+			if (!this.#guard.isCurrent(token)) return;
 			this.branchStatuses = statuses;
 			this.lastUpdated = new Date();
 		} catch (e) {
 			// Keep previous statuses on failure
+			if (!this.#guard.isCurrent(token)) return;
 			this.error = e instanceof Error ? e : new Error('Failed to fetch shutdown status');
 			console.error('Failed to fetch shutdown status:', e);
 		} finally {
-			this.loading = false;
+			if (this.#guard.isCurrent(token)) this.loading = false;
 		}
 	}
 

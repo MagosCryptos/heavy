@@ -4,6 +4,7 @@
 	import { delegates } from '$lib/stores';
 	import { getBranch } from '$lib/web3';
 	import { isAddress } from 'viem';
+	import { createSequenceGuard } from '$lib/utils/sequenceGuard';
 	import DelegateBox from './DelegateBox.svelte';
 
 	interface Props {
@@ -61,17 +62,27 @@
 		}
 	});
 
+	// Latest-wins guards: these run from $effects on branchId / searchValue
+	// changes, so an older fetch (e.g. pasting address A then B) must not
+	// resolve last and overwrite the result with the wrong delegate.
+	const listGuard = createSequenceGuard();
+	const customGuard = createSequenceGuard();
+
 	async function loadDelegatesData() {
 		const addresses = knownDelegatesForBranch.map(d => d.strategy.address as Address);
 		if (addresses.length === 0) return;
 
+		const token = listGuard.next();
 		isLoadingDelegates = true;
 		try {
-			loadedDelegates = await delegates.fetchDelegates(branchId, addresses);
+			const result = await delegates.fetchDelegates(branchId, addresses);
+			if (!listGuard.isCurrent(token)) return;
+			loadedDelegates = result;
 		} catch (error) {
+			if (!listGuard.isCurrent(token)) return;
 			console.error('Failed to load delegates:', error);
 		} finally {
-			isLoadingDelegates = false;
+			if (listGuard.isCurrent(token)) isLoadingDelegates = false;
 		}
 	}
 
@@ -85,14 +96,18 @@
 			return;
 		}
 
+		const token = customGuard.next();
 		isLoadingCustom = true;
 		try {
-			customDelegate = await delegates.fetchDelegate(branchId, address);
+			const result = await delegates.fetchDelegate(branchId, address);
+			if (!customGuard.isCurrent(token)) return;
+			customDelegate = result;
 		} catch (error) {
+			if (!customGuard.isCurrent(token)) return;
 			console.error('Failed to load custom delegate:', error);
 			customDelegate = null;
 		} finally {
-			isLoadingCustom = false;
+			if (customGuard.isCurrent(token)) isLoadingCustom = false;
 		}
 	}
 

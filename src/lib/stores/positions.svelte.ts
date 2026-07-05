@@ -2,6 +2,7 @@ import { readContracts } from '@wagmi/core';
 import type { Address, BranchId, CollateralSymbol, EarnPosition } from '$lib/types';
 import { wagmiConfig, getBranchContract, BRANCHES } from '$lib/web3';
 import { wallet } from './wallet.svelte';
+import { createSequenceGuard } from '$lib/utils/sequenceGuard';
 
 // Svelte 5 runes-based positions store
 class PositionsStore {
@@ -9,6 +10,10 @@ class PositionsStore {
 	earnPositions = $state<EarnPosition[]>([]);
 	earnLoading = $state(false);
 	earnError = $state<Error | null>(null);
+
+	// Latest-wins guard so a slow fetch for a previous account can't overwrite
+	// a newer one on a wallet switch.
+	#guard = createSequenceGuard();
 
 	// Derived state
 	hasAnyEarnPosition = $derived(this.earnPositions.some((p) => p.deposit > 0n));
@@ -23,10 +28,12 @@ class PositionsStore {
 	async fetchEarnPositions() {
 		const address = wallet.address;
 		if (!address) {
+			this.#guard.invalidate();
 			this.earnPositions = [];
 			return;
 		}
 
+		const token = this.#guard.next();
 		this.earnLoading = true;
 		this.earnError = null;
 
@@ -76,12 +83,14 @@ class PositionsStore {
 				})
 			);
 
+			if (!this.#guard.isCurrent(token)) return;
 			this.earnPositions = positions;
 		} catch (e) {
+			if (!this.#guard.isCurrent(token)) return;
 			this.earnError = e instanceof Error ? e : new Error('Failed to fetch positions');
 			console.error('Failed to fetch earn positions:', e);
 		} finally {
-			this.earnLoading = false;
+			if (this.#guard.isCurrent(token)) this.earnLoading = false;
 		}
 	}
 
@@ -96,6 +105,7 @@ class PositionsStore {
 	 * Clear all positions (e.g., on disconnect)
 	 */
 	clear() {
+		this.#guard.invalidate();
 		this.earnPositions = [];
 		this.earnError = null;
 	}
