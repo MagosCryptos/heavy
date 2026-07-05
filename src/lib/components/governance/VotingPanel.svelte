@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Address, Vote, VoteAllocations } from '$lib/types';
+	import type { Address, InitiativeStatus, Vote, VoteAllocations } from '$lib/types';
 	import { governance, wallet } from '$lib/stores';
 	import { Button, Alert, LoadingSpinner } from '$lib/components/ui';
 	import { Amount } from '$lib/components/display';
@@ -8,6 +8,7 @@
 		getAllocateVotingPowerFlowDefinition,
 		type AllocateVotingPowerRequest
 	} from '$lib/transactions';
+	import { isInitiativeStatusActive, filterVoteAllocationsForSubmission } from '$lib/governance';
 	import EpochTimer from './EpochTimer.svelte';
 	import InitiativeRow from './InitiativeRow.svelte';
 	import { onMount } from 'svelte';
@@ -19,9 +20,46 @@
 	// Get initiatives with their data
 	const initiativesWithData = $derived(governance.getInitiativesWithData());
 
+	// On-chain statuses, keyed by initiative address
+	const initiativeStatuses = $derived.by(() => {
+		const statuses: Record<Address, InitiativeStatus> = {};
+		for (const [address, state] of Object.entries(governance.initiativeStates)) {
+			statuses[address as Address] = state.status;
+		}
+		return statuses;
+	});
+
+	// Rows: inactive initiatives are hidden unless the user has an allocation
+	// on them (kept visible so the votes can be cleared). Before statuses
+	// have loaded, all rows show with their inputs disabled per-row. Sorted
+	// allocated-first, then active-first.
+	const statusesLoaded = $derived(Object.keys(governance.initiativeStates).length > 0);
+	const visibleRows = $derived.by(() => {
+		const rows = initiativesWithData.filter((initiative) => {
+			if (!statusesLoaded) return true;
+			const status = initiative.state?.status ?? 'nonexistent';
+			return isInitiativeStatusActive(status) || voteAllocations[initiative.address];
+		});
+		return rows.sort((a, b) => {
+			const aAllocated = voteAllocations[a.address] ? 1 : 0;
+			const bAllocated = voteAllocations[b.address] ? 1 : 0;
+			if (aAllocated !== bAllocated) return bAllocated - aAllocated;
+			const aActive = isInitiativeStatusActive(a.state?.status ?? 'nonexistent') ? 1 : 0;
+			const bActive = isInitiativeStatusActive(b.state?.status ?? 'nonexistent') ? 1 : 0;
+			return bActive - aActive;
+		});
+	});
+
 	// Calculate total allocation percentage
 	const totalAllocationPercent = $derived(
 		Object.values(voteAllocations).reduce((sum, v) => sum + (v?.percentage ?? 0) * 100, 0)
+	);
+
+	// Allocations that can actually be submitted: votes on inactive
+	// initiatives revert on-chain and are dropped from the vote args (their
+	// reset is handled by the flow's on-chain candidate recomputation)
+	const submittableAllocations = $derived(
+		filterVoteAllocationsForSubmission(voteAllocations, initiativeStatuses)
 	);
 
 	// Check if we can submit
@@ -30,7 +68,7 @@
 		governance.userState &&
 		governance.userState.stakedLQTY > 0n &&
 		totalAllocationPercent <= 100 &&
-		Object.keys(voteAllocations).length > 0
+		Object.keys(submittableAllocations).length > 0
 	);
 
 	// Load user's current allocations on mount
@@ -97,9 +135,10 @@
 			// Get current allocations to reset
 			const initiativesToReset = governance.userState.allocations.map((a) => a.initiative);
 
-			// Calculate LQTY amounts from percentages
+			// Calculate LQTY amounts from percentages, over the submittable
+			// allocations only — inactive initiatives revert allocateLQTY
 			let remainingLQTY = stakedLQTY;
-			const entries = Object.entries(voteAllocations);
+			const entries = Object.entries(submittableAllocations);
 
 			for (let i = 0; i < entries.length; i++) {
 				const [address, allocation] = entries[i]!;
@@ -197,12 +236,13 @@
 		</Alert>
 	{:else}
 		<div class="initiatives-list">
-			{#each initiativesWithData as initiative}
+			{#each visibleRows as initiative}
 				{@const userAllocation = voteAllocations[initiative.address]}
 				<InitiativeRow
 					{initiative}
 					voteTotals={initiative.voteTotals}
 					bribe={initiative.bribe}
+					status={initiative.state?.status}
 					userVote={userAllocation?.vote ?? null}
 					userAllocationPercent={Math.round((userAllocation?.percentage ?? 0) * 100)}
 					onVoteChange={(vote, percent) => handleVoteChange(initiative.address, vote, percent)}

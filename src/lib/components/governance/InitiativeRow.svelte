@@ -1,8 +1,15 @@
 <script lang="ts">
-	import type { Initiative, InitiativeVoteTotals, InitiativeBribe, Vote } from '$lib/types';
+	import type {
+		Initiative,
+		InitiativeStatus,
+		InitiativeVoteTotals,
+		InitiativeBribe,
+		Vote
+	} from '$lib/types';
 	import { Amount } from '$lib/components/display';
 	import { Button, Slider } from '$lib/components/ui';
 	import { votingPower } from '$lib/stores/governance.svelte';
+	import { isInitiativeStatusActive, INITIATIVE_STATUS_LABELS } from '$lib/governance';
 
 	interface Props {
 		initiative: Initiative;
@@ -12,6 +19,7 @@
 		userAllocationPercent: number;
 		onVoteChange: (vote: Vote | null, percent: number) => void;
 		disabled?: boolean;
+		status?: InitiativeStatus;
 	}
 
 	let {
@@ -21,8 +29,13 @@
 		userVote = null,
 		userAllocationPercent = 0,
 		onVoteChange,
-		disabled = false
+		disabled = false,
+		status = undefined
 	}: Props = $props();
+
+	// Inactive initiatives cannot receive new votes; a missing status counts
+	// as inactive so votes never target an initiative whose state is unknown
+	const isActive = $derived(isInitiativeStatusActive(status ?? 'nonexistent'));
 
 	// Calculate vote totals as percentage
 	const totalVoteLQTY = $derived(voteTotals?.voteLQTY ?? 0n);
@@ -71,6 +84,9 @@
 			{#if initiative.group}
 				<span class="initiative-group">{initiative.group}</span>
 			{/if}
+			{#if !isActive}
+				<span class="initiative-status">{INITIATIVE_STATUS_LABELS[status ?? 'nonexistent']}</span>
+			{/if}
 		</div>
 		{#if initiative.isBribeInitiative && bribe}
 			<div class="bribe-info">
@@ -106,11 +122,13 @@
 
 	<div class="vote-controls">
 		<div class="vote-buttons">
+			<!-- On inactive initiatives, a press that CLEARS the current vote
+			     stays enabled so users can remove votes from dead initiatives -->
 			<Button
 				variant={userVote === 'for' ? 'primary' : 'secondary'}
 				size="sm"
 				onclick={handleVoteFor}
-				{disabled}
+				disabled={disabled || (!isActive && userVote !== 'for')}
 			>
 				For
 			</Button>
@@ -118,7 +136,7 @@
 				variant={userVote === 'against' ? 'primary' : 'secondary'}
 				size="sm"
 				onclick={handleVoteAgainst}
-				{disabled}
+				disabled={disabled || (!isActive && userVote !== 'against')}
 			>
 				Against
 			</Button>
@@ -131,7 +149,7 @@
 					max={100}
 					step={1}
 					onchange={handleAllocationChange}
-					{disabled}
+					disabled={disabled || !isActive}
 				/>
 				<span class="allocation-value">{userAllocationPercent}%</span>
 			</div>
@@ -177,6 +195,14 @@
 		font-size: var(--text-sm);
 		color: var(--color-content-alt);
 		background-color: var(--color-surface-secondary);
+		padding: var(--space-2) var(--space-8);
+		border-radius: var(--radius-full);
+	}
+
+	.initiative-status {
+		font-size: var(--text-sm);
+		color: var(--color-warning);
+		background-color: var(--color-warning-bg);
 		padding: var(--space-2) var(--space-8);
 		border-radius: var(--radius-full);
 	}

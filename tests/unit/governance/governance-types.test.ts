@@ -56,6 +56,7 @@ describe('Governance Types', () => {
 				name: 'Treasury Initiative',
 				group: 'Core',
 				url: 'https://example.com',
+				registered: true,
 				isBribeInitiative: false
 			};
 
@@ -68,6 +69,7 @@ describe('Governance Types', () => {
 			const initiative: Initiative = {
 				address: '0x1234567890123456789012345678901234567890',
 				name: 'Liquidity Mining',
+				registered: true,
 				isBribeInitiative: true,
 				bribeToken: '0xabcdefabcdefabcdefabcdefabcdefabcdefabcd'
 			};

@@ -43,6 +43,7 @@ vi.mock('$lib/graphql/client', () => ({
 // Mock graphql queries
 vi.mock('$lib/graphql/queries/governance', () => ({
 	GOVERNANCE_GLOBAL_DATA: 'GOVERNANCE_GLOBAL_DATA',
+	GOVERNANCE_INITIATIVES_REGISTERED: 'GOVERNANCE_INITIATIVES_REGISTERED',
 	USER_ALLOCATION_HISTORY: 'USER_ALLOCATION_HISTORY',
 	TOTAL_ALLOCATION_HISTORY: 'TOTAL_ALLOCATION_HISTORY'
 }));
@@ -176,8 +177,8 @@ describe('GovernanceStore Integration', () => {
 		});
 	});
 
-	describe('fetchRegisteredInitiatives', () => {
-		it('fetches from governance API when URL is configured', async () => {
+	describe('fetchInitiativeAddresses', () => {
+		it('fetches from governance API when URL is configured (all registered)', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
 			const { governance } = await import('$lib/stores/governance.svelte');
 
@@ -188,27 +189,30 @@ describe('GovernanceStore Integration', () => {
 				})
 			});
 
-			const result = await governance.fetchRegisteredInitiatives();
+			const result = await governance.fetchInitiativeAddresses();
 
 			expect(mockFetch).toHaveBeenCalledWith(`${mockGovernanceUrl}/initiatives.json`);
-			expect(result).toContain(INITIATIVE_1);
-			expect(result).toContain(INITIATIVE_2);
+			expect(result).toContainEqual({ address: INITIATIVE_1, registered: true });
+			expect(result).toContainEqual({ address: INITIATIVE_2, registered: true });
 		});
 
-		it('falls back to subgraph when governance API fails', async () => {
+		it('falls back to subgraph with registration flags when governance API fails', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
 			const { governance } = await import('$lib/stores/governance.svelte');
 
 			mockFetch.mockRejectedValueOnce(new Error('API error'));
 			mockGraphqlRequest.mockResolvedValueOnce({
-				governanceInitiatives: [{ id: INITIATIVE_1 }, { id: INITIATIVE_2 }]
+				governanceInitiatives: [
+					{ id: INITIATIVE_1, registered: true },
+					{ id: INITIATIVE_2, registered: false }
+				]
 			});
 
-			const result = await governance.fetchRegisteredInitiatives();
+			const result = await governance.fetchInitiativeAddresses();
 
-			expect(mockGraphqlRequest).toHaveBeenCalled();
-			expect(result).toContain(INITIATIVE_1);
-			expect(result).toContain(INITIATIVE_2);
+			expect(mockGraphqlRequest).toHaveBeenCalledWith('GOVERNANCE_INITIATIVES_REGISTERED');
+			expect(result).toContainEqual({ address: INITIATIVE_1, registered: true });
+			expect(result).toContainEqual({ address: INITIATIVE_2, registered: false });
 		});
 
 		it('uses subgraph directly when governance URL not configured', async () => {
@@ -216,22 +220,41 @@ describe('GovernanceStore Integration', () => {
 			const { governance } = await import('$lib/stores/governance.svelte');
 
 			mockGraphqlRequest.mockResolvedValueOnce({
+				governanceInitiatives: [{ id: INITIATIVE_1, registered: true }]
+			});
+
+			const result = await governance.fetchInitiativeAddresses();
+
+			expect(result).toEqual([{ address: INITIATIVE_1, registered: true }]);
+		});
+
+		it('falls back to the id-only query when the registered field is unavailable', async () => {
+			// Older subgraph deployments predate the field: the whole
+			// registered query errors; everything falls open to registered
+			mockGovernanceUrl = '';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockGraphqlRequest.mockRejectedValueOnce(new Error('Unknown field registered'));
+			mockGraphqlRequest.mockResolvedValueOnce({
 				governanceInitiatives: [{ id: INITIATIVE_1 }]
 			});
 
-			const result = await governance.fetchRegisteredInitiatives();
+			const result = await governance.fetchInitiativeAddresses();
 
-			expect(result).toEqual([INITIATIVE_1]);
+			expect(mockGraphqlRequest).toHaveBeenNthCalledWith(1, 'GOVERNANCE_INITIATIVES_REGISTERED');
+			expect(mockGraphqlRequest).toHaveBeenNthCalledWith(2, 'GOVERNANCE_GLOBAL_DATA');
+			expect(result).toEqual([{ address: INITIATIVE_1, registered: true }]);
 		});
 
-		it('returns empty array when both API and subgraph fail', async () => {
+		it('returns empty array when the API and both subgraph queries fail', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
 			const { governance } = await import('$lib/stores/governance.svelte');
 
 			mockFetch.mockRejectedValueOnce(new Error('API error'));
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
+			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
 
-			const result = await governance.fetchRegisteredInitiatives();
+			const result = await governance.fetchInitiativeAddresses();
 
 			expect(result).toEqual([]);
 		});
@@ -352,7 +375,9 @@ describe('GovernanceStore Integration', () => {
 			mockGovernanceUrl = '';
 			const { governance } = await import('$lib/stores/governance.svelte');
 
-			// fetchRegisteredInitiatives catches errors internally and returns []
+			// fetchInitiativeAddresses catches errors internally and returns []
+			// (registered query, then the id-only fallback)
+			mockGraphqlRequest.mockRejectedValueOnce(new Error('Fetch failed'));
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Fetch failed'));
 
 			await governance.fetchInitiatives();
@@ -364,6 +389,65 @@ describe('GovernanceStore Integration', () => {
 			expect(governance.initiativesError).toBe(null);
 		});
 
+		it('hides unregistered initiatives from the visible list', async () => {
+			mockGovernanceUrl = '';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockGraphqlRequest.mockResolvedValueOnce({
+				governanceInitiatives: [
+					{ id: INITIATIVE_1, registered: true },
+					{ id: INITIATIVE_2, registered: false }
+				]
+			});
+			// checkBribeInitiatives multicall for the single visible initiative
+			mockReadContracts.mockResolvedValueOnce([{ status: 'failure' }]);
+
+			await governance.fetchInitiatives();
+
+			expect(governance.initiatives).toHaveLength(1);
+			expect(governance.initiatives[0]?.address).toBe(INITIATIVE_1);
+			expect(governance.initiatives[0]?.registered).toBe(true);
+		});
+
+		it('keeps an unregistered initiative visible when the user has voted on it', async () => {
+			mockGovernanceUrl = '';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockGraphqlRequest.mockImplementation(async (query: unknown) => {
+				const q = String(query);
+				if (q.includes('GOVERNANCE_INITIATIVES_REGISTERED')) {
+					return {
+						governanceInitiatives: [
+							{ id: INITIATIVE_1, registered: true },
+							{ id: INITIATIVE_2, registered: false }
+						]
+					};
+				}
+				if (q.includes('USER_ALLOCATION_HISTORY')) {
+					return {
+						governanceAllocations: [
+							{
+								epoch: 1,
+								initiative: { id: INITIATIVE_2.toLowerCase() },
+								voteLQTY: '100',
+								vetoLQTY: '0',
+								voteOffset: '0',
+								vetoOffset: '0'
+							}
+						]
+					};
+				}
+				throw new Error(`unexpected query: ${q}`);
+			});
+			// checkBribeInitiatives multicall for the two visible initiatives
+			mockReadContracts.mockResolvedValueOnce([{ status: 'failure' }, { status: 'failure' }]);
+
+			await governance.fetchInitiatives(USER_ADDRESS);
+
+			expect(governance.initiatives).toHaveLength(2);
+			const unregistered = governance.initiatives.find((i) => i.address === INITIATIVE_2);
+			expect(unregistered?.registered).toBe(false);
+		});
 	});
 
 	describe('fetchGovernanceState', () => {
@@ -524,8 +608,8 @@ describe('GovernanceStore Integration', () => {
 
 			// Set up initiatives first
 			governance.initiatives = [
-				{ address: INITIATIVE_1, name: 'Test', isBribeInitiative: false },
-				{ address: INITIATIVE_2, name: 'Test2', isBribeInitiative: false }
+				{ address: INITIATIVE_1, name: 'Test', registered: true, isBribeInitiative: false },
+				{ address: INITIATIVE_2, name: 'Test2', registered: true, isBribeInitiative: false }
 			];
 
 			// Mock userStates call
@@ -555,7 +639,7 @@ describe('GovernanceStore Integration', () => {
 			const { governance } = await import('$lib/stores/governance.svelte');
 
 			governance.initiatives = [
-				{ address: INITIATIVE_1, name: 'Test', isBribeInitiative: false }
+				{ address: INITIATIVE_1, name: 'Test', registered: true, isBribeInitiative: false }
 			];
 
 			mockReadContract.mockResolvedValueOnce([0n, 0n, 0n, 0n]);
@@ -777,7 +861,7 @@ describe('GovernanceStore Integration', () => {
 			const { governance } = await import('$lib/stores/governance.svelte');
 
 			governance.initiatives = [
-				{ address: INITIATIVE_1, name: 'Test Initiative', isBribeInitiative: false }
+				{ address: INITIATIVE_1, name: 'Test Initiative', registered: true, isBribeInitiative: false }
 			];
 			governance.initiativeStates = {
 				[INITIATIVE_1]: {

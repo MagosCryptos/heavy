@@ -1,6 +1,10 @@
 import { gql } from 'graphql-request';
 
-// Query to get all registered initiatives and total voting power
+// Query to get all initiatives and total voting power.
+// NOTE: deliberately does NOT select `registered` — this query is shared
+// with the allocate-flow's reset-candidate building (governanceData.ts),
+// which must keep working against subgraph deployments that predate the
+// field, and must keep receiving unregistered initiatives.
 export const GOVERNANCE_GLOBAL_DATA = gql`
 	query GovernanceGlobalData {
 		governanceInitiatives {
@@ -11,6 +15,19 @@ export const GOVERNANCE_GLOBAL_DATA = gql`
 			allocatedOffset
 			unallocatedLQTY
 			unallocatedOffset
+		}
+	}
+`;
+
+// Display-layer query for initiative registration flags (initiatives can be
+// unregistered via governance; unregistered ones are hidden unless the user
+// has votes on them). Kept separate from GOVERNANCE_GLOBAL_DATA so a
+// subgraph without the field only degrades this query.
+export const GOVERNANCE_INITIATIVES_REGISTERED = gql`
+	query GovernanceInitiativesRegistered {
+		governanceInitiatives {
+			id
+			registered
 		}
 	}
 `;
@@ -55,6 +72,10 @@ export const TOTAL_ALLOCATION_HISTORY = gql`
 `;
 
 // Response types
+export interface GovernanceInitiativesRegisteredResponse {
+	governanceInitiatives: Array<{ id: string; registered: boolean }>;
+}
+
 export interface GovernanceGlobalDataResponse {
 	governanceInitiatives: Array<{ id: string }>;
 	governanceVotingPower: {

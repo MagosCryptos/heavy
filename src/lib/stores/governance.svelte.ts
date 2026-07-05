@@ -1,9 +1,11 @@
 import { graphqlClient } from '$lib/graphql/client';
 import {
 	GOVERNANCE_GLOBAL_DATA,
+	GOVERNANCE_INITIATIVES_REGISTERED,
 	USER_ALLOCATION_HISTORY,
 	TOTAL_ALLOCATION_HISTORY,
 	type GovernanceGlobalDataResponse,
+	type GovernanceInitiativesRegisteredResponse,
 	type UserAllocationHistoryResponse,
 	type TotalAllocationHistoryResponse
 } from '$lib/graphql/queries/governance';
@@ -109,29 +111,57 @@ class GovernanceStore {
 		}
 	}
 
-	// Fetch registered initiatives from subgraph
-	async fetchRegisteredInitiatives(): Promise<Address[]> {
-		// Try governance API first
+	// Fetch initiative addresses with their registration flag
+	async fetchInitiativeAddresses(): Promise<Array<{ address: Address; registered: boolean }>> {
+		// Try governance API first (curated list: everything it lists is registered)
 		if (LIQUITY_GOVERNANCE_URL) {
 			try {
 				const response = await fetch(`${LIQUITY_GOVERNANCE_URL}/initiatives.json`);
 				const data = await response.json();
-				return Object.keys(data) as Address[];
+				return Object.keys(data).map((address) => ({
+					address: address as Address,
+					registered: true
+				}));
 			} catch (error) {
 				console.error('Failed to fetch from governance API:', error);
 			}
 		}
 
-		// Fall back to subgraph
+		// Fall back to subgraph, with registration flags
+		try {
+			const data = await graphqlClient.request<GovernanceInitiativesRegisteredResponse>(
+				GOVERNANCE_INITIATIVES_REGISTERED
+			);
+			return data.governanceInitiatives.map((i) => ({
+				address: i.id as Address,
+				registered: i.registered
+			}));
+		} catch (error) {
+			// Older subgraph deployments predate the `registered` field — fall
+			// back to the id-only query and treat everything as registered
+			// (fail open to visible) rather than hiding all initiatives
+			console.error('Failed to fetch registration flags from subgraph:', error);
+		}
+
 		try {
 			const data = await graphqlClient.request<GovernanceGlobalDataResponse>(
 				GOVERNANCE_GLOBAL_DATA
 			);
-			return data.governanceInitiatives.map((i) => i.id as Address);
+			return data.governanceInitiatives.map((i) => ({
+				address: i.id as Address,
+				registered: true
+			}));
 		} catch (error) {
 			console.error('Failed to fetch from subgraph:', error);
 			return [];
 		}
+	}
+
+	// Initiatives the user has ever allocated to (lowercased): these stay
+	// visible even when unregistered so the votes can still be cleared
+	async fetchUserVotedInitiatives(account: Address): Promise<Set<string>> {
+		const history = await this.fetchUserAllocationHistory(account);
+		return new Set(history.map((a) => a.initiative.toLowerCase()));
 	}
 
 	// Check if an initiative is a bribe initiative
@@ -197,20 +227,28 @@ class GovernanceStore {
 		return results;
 	}
 
-	// Fetch all initiatives with their metadata
-	async fetchInitiatives(): Promise<void> {
+	// Fetch all initiatives with their metadata. Visible initiatives are the
+	// registered ones plus any the user has voted on (upstream
+	// useVisibleInitiatives) — an unregistered initiative with the user's
+	// votes must stay visible so those votes can be cleared.
+	async fetchInitiatives(account?: Address): Promise<void> {
 		this.initiativesLoading = true;
 		this.initiativesError = null;
 
 		try {
-			const [registeredAddresses, knownInitiatives] = await Promise.all([
-				this.fetchRegisteredInitiatives(),
-				this.fetchKnownInitiatives()
+			const [initiativeAddresses, knownInitiatives, userVoted] = await Promise.all([
+				this.fetchInitiativeAddresses(),
+				this.fetchKnownInitiatives(),
+				account ? this.fetchUserVotedInitiatives(account) : Promise.resolve(new Set<string>())
 			]);
 
-			const bribeInfo = await this.checkBribeInitiatives(registeredAddresses);
+			const visible = initiativeAddresses.filter(
+				(i) => i.registered || userVoted.has(i.address.toLowerCase())
+			);
 
-			this.initiatives = registeredAddresses.map((address) => {
+			const bribeInfo = await this.checkBribeInitiatives(visible.map((i) => i.address));
+
+			this.initiatives = visible.map(({ address, registered }) => {
 				const known = knownInitiatives[address.toLowerCase()];
 				const bribe = bribeInfo[address];
 
@@ -219,6 +257,7 @@ class GovernanceStore {
 					name: known?.name ?? 'Unknown Initiative',
 					group: known?.group,
 					url: known?.url,
+					registered,
 					isBribeInitiative: bribe?.isBribeInitiative ?? false,
 					bribeToken: bribe?.bribeToken
 				};
@@ -602,7 +641,7 @@ class GovernanceStore {
 	// Full refresh of all governance data
 	async refresh(account?: Address): Promise<void> {
 		await Promise.all([
-			this.fetchInitiatives(),
+			this.fetchInitiatives(account),
 			this.fetchGovernanceState()
 		]);
 
