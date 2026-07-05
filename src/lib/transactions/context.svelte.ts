@@ -1,6 +1,6 @@
 // Transaction flow context store using Svelte 5 runes
 
-import { waitForTransactionReceipt } from '@wagmi/core';
+import { getTransactionReceipt, waitForTransactionReceipt } from '@wagmi/core';
 import { wagmiConfig } from '$lib/web3';
 import type {
 	TxFlowState,
@@ -87,37 +87,63 @@ class TxContextStore {
 	}
 
 	/**
-	 * Execute steps in sequence, starting from the given index
+	 * Execute steps in sequence, starting from the given index.
+	 *
+	 * The loop only ever mutates the flow it was started for: after every
+	 * await it re-checks that this._flow is still the same object, so a
+	 * suspended loop (wallet prompt open, receipt pending) cannot hijack a
+	 * newer flow started after a dismiss, and retry() cannot race startFlow.
 	 */
 	private async executeSteps(stepDefs: TxStepDefinition[], startIndex: number) {
-		if (!this._flow) return;
+		const flow = this._flow;
+		if (!flow) return;
 
-		this._flow.status = 'pending';
+		flow.status = 'pending';
 
 		for (let i = startIndex; i < stepDefs.length; i++) {
-			if (!this._flow) return; // Flow was cancelled
+			if (this._flow !== flow) return; // Flow was cancelled or replaced
 
-			this._flow.currentStepIndex = i;
+			flow.currentStepIndex = i;
 			const def = stepDefs[i];
 
 			try {
-				// A step keeps its txHash once submitted — if it failed while
-				// waiting for the receipt, re-wait for the same transaction
-				// instead of submitting a duplicate
-				const existingHash = this._flow.steps[i]?.txHash;
-				let txHash: `0x${string}`;
+				// A step keeps its txHash once submitted. On a re-run, check
+				// what happened to that transaction before deciding: a mined
+				// success completes the step, a mined revert can never
+				// succeed again (rebuild and resubmit), and a still-pending
+				// transaction must be re-waited — never resubmitted, or a
+				// second transaction could double-spend when the first mines.
+				const existingHash = flow.steps[i]?.txHash;
+				let txHash: `0x${string}` | null = null;
 
 				if (existingHash) {
-					txHash = existingHash;
-					this.updateStep(i, { status: 'confirming', txHash });
-				} else {
+					const receipt = await getTransactionReceipt(wagmiConfig, {
+						hash: existingHash
+					}).catch(() => null);
+					if (this._flow !== flow) return;
+
+					if (receipt?.status === 'success') {
+						this.updateStepStatus(i, 'success');
+						continue;
+					}
+					if (receipt?.status === 'reverted') {
+						this.updateStep(i, { txHash: undefined });
+					} else {
+						txHash = existingHash;
+						this.updateStep(i, { status: 'confirming', txHash });
+					}
+				}
+
+				if (txHash === null) {
 					// Update step status to pending
 					this.updateStepStatus(i, 'pending');
 
 					// Execute the step
-					txHash = await def.execute();
+					const submitted = await def.execute();
+					if (this._flow !== flow) return;
 
 					// Update with tx hash and wait for confirmation
+					txHash = submitted;
 					this.updateStep(i, { status: 'confirming', txHash });
 				}
 
@@ -126,10 +152,13 @@ class TxContextStore {
 					hash: txHash,
 					confirmations: 1
 				});
+				if (this._flow !== flow) return;
 
 				// Mark step as success
 				this.updateStepStatus(i, 'success');
 			} catch (e) {
+				if (this._flow !== flow) return;
+
 				const error = e instanceof Error ? e : new Error('Transaction failed');
 
 				// Mark step as error
@@ -142,15 +171,15 @@ class TxContextStore {
 				});
 
 				// Mark flow as error
-				this._flow.status = 'error';
-				this._flow.error = error.message;
+				flow.status = 'error';
+				flow.error = error.message;
 				return;
 			}
 		}
 
 		// All steps completed successfully
-		if (this._flow) {
-			this._flow.status = 'success';
+		if (this._flow === flow) {
+			flow.status = 'success';
 		}
 	}
 

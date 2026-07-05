@@ -7,12 +7,13 @@ const MOCK_TX_HASH_2 =
 	'0x1111111111111111111111111111111111111111111111111111111111111111' as `0x${string}`;
 
 let mockWaitForTransactionReceipt: ReturnType<typeof vi.fn>;
+let mockGetTransactionReceipt: ReturnType<typeof vi.fn>;
 
 const request = { flowId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
 
-function makeDefinition(steps: TxStepDefinition[]) {
+function makeDefinition(steps: TxStepDefinition[], title = 'Test Flow') {
 	return {
-		title: 'Test Flow',
+		title,
 		getSteps: async () => steps,
 		getSuccessMessage: () => 'done'
 	};
@@ -29,9 +30,12 @@ describe('txContext retry', () => {
 		vi.resetModules();
 
 		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
+		// Default: transaction not found yet (still pending)
+		mockGetTransactionReceipt = vi.fn().mockRejectedValue(new Error('receipt not found'));
 
 		vi.doMock('@wagmi/core', () => ({
-			waitForTransactionReceipt: mockWaitForTransactionReceipt
+			waitForTransactionReceipt: mockWaitForTransactionReceipt,
+			getTransactionReceipt: mockGetTransactionReceipt
 		}));
 		vi.doMock('$lib/web3', () => ({ wagmiConfig: {} }));
 	});
@@ -121,6 +125,88 @@ describe('txContext retry', () => {
 
 		expect(execute).toHaveBeenCalledTimes(1);
 		expect(txContext.flow?.status).toBe('success');
+	});
+
+	it('re-submits a transaction that mined but reverted', async () => {
+		const txContext = await importContext();
+
+		// First wait fails with the revert error wagmi throws for mined-
+		// reverted transactions; the retry finds the mined-reverted receipt
+		mockWaitForTransactionReceipt
+			.mockRejectedValueOnce(new Error('transaction reverted'))
+			.mockResolvedValueOnce({ status: 'success' });
+		mockGetTransactionReceipt.mockResolvedValueOnce({ status: 'reverted' });
+
+		const execute = vi
+			.fn()
+			.mockResolvedValueOnce(MOCK_TX_HASH)
+			.mockResolvedValueOnce(MOCK_TX_HASH_2);
+
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+		expect(txContext.flow?.status).toBe('error');
+
+		await txContext.retry();
+
+		// The reverted transaction can never succeed — the step was rebuilt
+		// and re-submitted as a new transaction
+		expect(execute).toHaveBeenCalledTimes(2);
+		expect(txContext.flow?.status).toBe('success');
+		expect(txContext.flow?.steps[0].txHash).toBe(MOCK_TX_HASH_2);
+	});
+
+	it('completes the step when the transaction turns out to have mined successfully', async () => {
+		const txContext = await importContext();
+
+		mockWaitForTransactionReceipt
+			.mockRejectedValueOnce(new Error('timeout'))
+			.mockResolvedValue({ status: 'success' });
+		mockGetTransactionReceipt.mockResolvedValueOnce({ status: 'success' });
+
+		const execute = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+		expect(txContext.flow?.status).toBe('error');
+
+		await txContext.retry();
+
+		// No re-submission and no re-wait — the receipt already exists
+		expect(execute).toHaveBeenCalledTimes(1);
+		expect(mockWaitForTransactionReceipt).toHaveBeenCalledTimes(1);
+		expect(txContext.flow?.status).toBe('success');
+	});
+
+	it('does not let a suspended stale flow hijack a newer flow', async () => {
+		const txContext = await importContext();
+
+		// Flow A's execute suspends (wallet prompt open)
+		let resolveA!: (hash: `0x${string}`) => void;
+		const executeA = vi.fn(
+			() => new Promise<`0x${string}`>((resolve) => (resolveA = resolve))
+		);
+		const flowAPromise = txContext.startFlow(
+			request,
+			makeDefinition([{ id: 'a1', label: 'A step', execute: executeA }], 'Flow A')
+		);
+		await Promise.resolve();
+
+		// User dismisses and starts flow B, which completes
+		txContext.dismiss();
+		const executeB = vi.fn().mockResolvedValue(MOCK_TX_HASH_2);
+		await txContext.startFlow(
+			{ flowId: 'stakeLqty', account: '0x1234' } as unknown as TxRequest,
+			makeDefinition([{ id: 'b1', label: 'B step', execute: executeB }], 'Flow B')
+		);
+		expect(txContext.flow?.status).toBe('success');
+
+		// Flow A's suspended loop resumes — it must not touch flow B's state
+		resolveA(MOCK_TX_HASH);
+		await flowAPromise;
+
+		expect(txContext.flow?.title).toBe('Flow B');
+		expect(txContext.flow?.status).toBe('success');
+		expect(txContext.flow?.steps[0].id).toBe('b1');
+		expect(txContext.flow?.steps[0].status).toBe('success');
+		expect(txContext.flow?.steps[0].txHash).toBe(MOCK_TX_HASH_2);
 	});
 
 	it('is a no-op after the flow is dismissed', async () => {
