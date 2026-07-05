@@ -1,8 +1,20 @@
-import { describe, it, expect } from 'vitest';
-import { mount, unmount } from 'svelte';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { mount, unmount, createRawSnippet } from 'svelte';
 import AppShell from '$lib/components/layout/AppShell.svelte';
+import { safetyMode, shutdown, subgraphHealth } from '$lib/stores';
+
+const mainContent = createRawSnippet(() => ({ render: () => '<span>Main content</span>' }));
+
+function resetBannerStores() {
+	safetyMode.branchStatuses = [];
+	shutdown.branchStatuses = [];
+	subgraphHealth.clearError();
+}
 
 describe('AppShell', () => {
+	beforeEach(resetBannerStores);
+	afterEach(resetBannerStores);
+
 	it('renders app-shell container', () => {
 		const target = document.createElement('div');
 		const component = mount(AppShell, {
@@ -74,6 +86,63 @@ describe('AppShell', () => {
 
 		const shell = target.querySelector('.app-shell');
 		expect(shell?.children.length).toBeGreaterThanOrEqual(2);
+
+		unmount(component);
+	});
+
+	it('renders no banners when all stores are inactive', () => {
+		const target = document.createElement('div');
+		const component = mount(AppShell, {
+			target,
+			props: { children: mainContent }
+		});
+
+		expect(target.querySelectorAll('.info-banner')).toHaveLength(0);
+
+		unmount(component);
+	});
+
+	it('renders active banners above the top bar', () => {
+		subgraphHealth.setError('fetch failed');
+
+		const target = document.createElement('div');
+		const component = mount(AppShell, {
+			target,
+			props: { children: mainContent }
+		});
+
+		const banner = target.querySelector('.info-banner');
+		const topbar = target.querySelector('.topbar');
+		expect(banner).toBeTruthy();
+		expect(topbar).toBeTruthy();
+		// Banner precedes the top bar in DOM order
+		expect(
+			banner!.compareDocumentPosition(topbar!) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+
+		unmount(component);
+	});
+
+	it('stacks banners in subgraph -> safety -> shutdown order', () => {
+		subgraphHealth.setError('fetch failed');
+		safetyMode.branchStatuses = [
+			{ branchId: 1, symbol: 'WSTETH', tcr: 1.4, ccr: 1.6, isBelowCcr: true }
+		];
+		shutdown.branchStatuses = [
+			{ branchId: 0, symbol: 'ETH', shutdownTime: 1750000000, isShutdown: true }
+		];
+
+		const target = document.createElement('div');
+		const component = mount(AppShell, {
+			target,
+			props: { children: mainContent }
+		});
+
+		const banners = [...target.querySelectorAll('.info-banner')];
+		expect(banners).toHaveLength(3);
+		expect(banners[0]?.textContent).toContain('The Graph');
+		expect(banners[1]?.textContent).toContain('Safety Mode');
+		expect(banners[2]?.textContent).toContain('Shutdown Mode');
 
 		unmount(component);
 	});

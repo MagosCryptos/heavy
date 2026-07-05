@@ -1,10 +1,17 @@
 <script lang="ts">
 	import { InfoBanner } from '$lib/components/ui';
-	import { safetyMode } from '$lib/stores';
+	import { safetyMode, shutdown } from '$lib/stores';
+
+	// A shutdown branch outranks safety mode: suppress it here so only the
+	// ShutdownModeBanner reports it (upstream priority rule)
+	const visibleBranches = $derived(
+		safetyMode.branchesInSafetyMode.filter((b) => !shutdown.isBranchShutdown(b.branchId))
+	);
+	const branchNames = $derived(visibleBranches.map((b) => b.symbol).join(', '));
 </script>
 
 <InfoBanner
-	show={safetyMode.isAnySafetyMode}
+	show={visibleBranches.length > 0}
 	variant="error"
 	linkLabel="Learn more"
 	linkHref="https://docs.liquity.org/v2-faq/borrowing-and-liquidations#what-is-safety-mode"
@@ -17,6 +24,6 @@
 		</svg>
 	{/snippet}
 	{#snippet message()}
-		The {safetyMode.branchNamesInSafetyMode} branch{safetyMode.branchesInSafetyMode.length > 1 ? 'es are' : ' is'} in Safety Mode. Borrowing restrictions apply.
+		The {branchNames} branch{visibleBranches.length > 1 ? 'es are' : ' is'} in Safety Mode. Borrowing restrictions apply.
 	{/snippet}
 </InfoBanner>

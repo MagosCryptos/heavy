@@ -1,2 +1,3 @@
 export { default as SafetyModeBanner } from './SafetyModeBanner.svelte';
 export { default as SubgraphDownBanner } from './SubgraphDownBanner.svelte';
+export { default as ShutdownModeBanner } from './ShutdownModeBanner.svelte';

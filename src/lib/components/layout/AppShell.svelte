@@ -2,6 +2,11 @@
 	import type { Snippet } from 'svelte';
 	import TopBar from './TopBar.svelte';
 	import BottomBar from './BottomBar.svelte';
+	import {
+		SubgraphDownBanner,
+		SafetyModeBanner,
+		ShutdownModeBanner
+	} from '$lib/components/banners';
 
 	interface Props {
 		children: Snippet;
@@ -11,6 +16,10 @@
 </script>
 
 <div class="app-shell">
+	<!-- Global status banners; each renders nothing while inactive -->
+	<SubgraphDownBanner />
+	<SafetyModeBanner />
+	<ShutdownModeBanner />
 	<TopBar />
 	<div class="main">
 		{@render children()}
