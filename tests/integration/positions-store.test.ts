@@ -36,18 +36,21 @@ vi.mock('$lib/web3', () => ({
 function createMockContractResults(
 	deposit: bigint,
 	collGain: bigint,
-	yieldGain: bigint
+	yieldGain: bigint,
+	stashedColl: bigint = 0n
 ): { result: bigint; status: 'success' }[] {
 	return [
 		{ result: deposit, status: 'success' },
 		{ result: collGain, status: 'success' },
-		{ result: yieldGain, status: 'success' }
+		{ result: yieldGain, status: 'success' },
+		{ result: stashedColl, status: 'success' }
 	];
 }
 
 // Helper to create failed contract results
 function createFailedContractResults(): { result: undefined; status: 'failure'; error: Error }[] {
 	return [
+		{ result: undefined, status: 'failure', error: new Error('Contract call failed') },
 		{ result: undefined, status: 'failure', error: new Error('Contract call failed') },
 		{ result: undefined, status: 'failure', error: new Error('Contract call failed') },
 		{ result: undefined, status: 'failure', error: new Error('Contract call failed') }
@@ -143,12 +146,13 @@ describe('PositionsStore Integration', () => {
 
 			// Check first call structure (ETH branch)
 			const firstCall = mockReadContracts.mock.calls[0][1];
-			expect(firstCall.contracts).toHaveLength(3);
+			expect(firstCall.contracts).toHaveLength(4);
 
 			// Verify the function names being called
 			expect(firstCall.contracts[0].functionName).toBe('getCompoundedBoldDeposit');
 			expect(firstCall.contracts[1].functionName).toBe('getDepositorCollGain');
 			expect(firstCall.contracts[2].functionName).toBe('getDepositorYieldGainWithPending');
+			expect(firstCall.contracts[3].functionName).toBe('stashedColl');
 
 			// Verify the address argument
 			expect(firstCall.contracts[0].args).toEqual([mockWalletAddress]);
@@ -203,7 +207,8 @@ describe('PositionsStore Integration', () => {
 				.mockResolvedValueOnce([
 					{ result: 1000n, status: 'success' },
 					{ result: undefined, status: 'failure', error: new Error('Failed') },
-					{ result: 500n, status: 'success' }
+					{ result: 500n, status: 'success' },
+					{ result: undefined, status: 'failure', error: new Error('Failed') }
 				])
 				.mockResolvedValueOnce(createMockContractResults(0n, 0n, 0n))
 				.mockResolvedValueOnce(createMockContractResults(0n, 0n, 0n));
@@ -216,6 +221,24 @@ describe('PositionsStore Integration', () => {
 			expect(ethPosition.deposit).toBe(1000n);
 			expect(ethPosition.collGain).toBe(0n); // Failed, defaults to 0n
 			expect(ethPosition.yieldGain).toBe(500n);
+		});
+
+		it('includes stashed collateral in the claimable collGain', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			// After a compound, the pending gain moves into stashedColl —
+			// claimable collateral is the sum of both
+			mockReadContracts
+				.mockResolvedValueOnce(createMockContractResults(1000n, 0n, 0n, 500n))
+				.mockResolvedValueOnce(createMockContractResults(0n, 200n, 0n, 300n))
+				.mockResolvedValueOnce(createMockContractResults(0n, 0n, 0n));
+
+			await positions.fetchEarnPositions();
+
+			expect(positions.earnPositions[0].collGain).toBe(500n);
+			expect(positions.earnPositions[1].collGain).toBe(500n);
+			expect(positions.earnPositions[2].collGain).toBe(0n);
 		});
 
 		it('clears previous error on successful fetch', async () => {

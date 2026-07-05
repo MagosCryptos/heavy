@@ -33,10 +33,13 @@
 	let redeemAmount = $state('');
 	let isSubmitting = $state(false);
 
-	// User's BOLD balance feeds the deposit Max button
+	// User's BOLD balance feeds the deposit Max button; bumped after
+	// deposits/redemptions so Max never serves a stale balance
 	let boldBalance = $state<bigint | null>(null);
+	let balanceRefresh = $state(0);
 
 	$effect(() => {
+		void balanceRefresh;
 		const account = wallet.address;
 		if (!account) {
 			boldBalance = null;
@@ -129,6 +132,8 @@
 			await txContext.startFlow(request, flowDef);
 			depositAmount = '';
 			depositPreview = null;
+			balanceRefresh += 1;
+			sbold.fetchAll();
 		} catch (error) {
 			console.error('Failed to start deposit flow:', error);
 		} finally {
@@ -150,6 +155,8 @@
 			await txContext.startFlow(request, flowDef);
 			redeemAmount = '';
 			redeemPreview = null;
+			balanceRefresh += 1;
+			sbold.fetchAll();
 		} catch (error) {
 			console.error('Failed to start redeem flow:', error);
 		} finally {

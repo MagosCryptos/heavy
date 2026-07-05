@@ -83,6 +83,7 @@
 			const flowDef = getEarnDepositFlowDefinition(request);
 			await txContext.startFlow(request, flowDef);
 			depositAmount = '';
+			positions.fetchEarnPositions();
 		} catch (error) {
 			console.error('Failed to start deposit flow:', error);
 		} finally {
@@ -105,6 +106,7 @@
 			const flowDef = getEarnWithdrawFlowDefinition(request);
 			await txContext.startFlow(request, flowDef);
 			withdrawAmount = '';
+			positions.fetchEarnPositions();
 		} catch (error) {
 			console.error('Failed to start withdraw flow:', error);
 		} finally {
@@ -124,6 +126,7 @@
 			};
 			const flowDef = getEarnClaimFlowDefinition(request);
 			await txContext.startFlow(request, flowDef);
+			positions.fetchEarnPositions();
 		} catch (error) {
 			console.error('Failed to start claim flow:', error);
 		} finally {
@@ -143,6 +146,7 @@
 			};
 			const flowDef = getEarnCompoundFlowDefinition(request);
 			await txContext.startFlow(request, flowDef);
+			positions.fetchEarnPositions();
 		} catch (error) {
 			console.error('Failed to start compound flow:', error);
 		} finally {
