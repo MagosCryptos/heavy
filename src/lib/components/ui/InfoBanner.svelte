@@ -7,14 +7,14 @@
 		message: Snippet;
 		linkLabel?: string;
 		linkHref?: string;
-		variant?: 'warning' | 'error' | 'info';
+		variant?: 'warning' | 'error' | 'info' | 'success';
 	}
 
 	let { show, icon, message, linkLabel, linkHref, variant = 'warning' }: Props = $props();
 </script>
 
 {#if show}
-	<div class="info-banner" class:warning={variant === 'warning'} class:error={variant === 'error'} class:info={variant === 'info'}>
+	<div class="info-banner" class:warning={variant === 'warning'} class:error={variant === 'error'} class:info={variant === 'info'} class:success={variant === 'success'}>
 		{#if icon}
 			<span class="icon">
 				{@render icon()}
@@ -54,6 +54,11 @@
 	.info-banner.info {
 		background-color: var(--color-info-bg);
 		color: var(--color-info);
+	}
+
+	.info-banner.success {
+		background-color: var(--color-positive-surface);
+		color: var(--color-positive);
 	}
 
 	.icon {

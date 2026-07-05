@@ -32,11 +32,13 @@ const RETH_COLL = 150n * 10n ** 18n; // 150 RETH
 // Helper to create mock contract results
 function createMockPoolResults(
 	totalDeposits: bigint,
-	collBalance: bigint
+	collBalance: bigint,
+	branchDebt: bigint = 0n
 ): { result: bigint; status: 'success' }[] {
 	return [
 		{ result: totalDeposits, status: 'success' },
-		{ result: collBalance, status: 'success' }
+		{ result: collBalance, status: 'success' },
+		{ result: branchDebt, status: 'success' }
 	];
 }
 
@@ -133,9 +135,10 @@ describe('PoolsStore Integration', () => {
 
 			// Check first call structure (ETH branch)
 			const firstCall = mockReadContracts.mock.calls[0][1];
-			expect(firstCall.contracts).toHaveLength(2);
+			expect(firstCall.contracts).toHaveLength(3);
 			expect(firstCall.contracts[0].functionName).toBe('getTotalBoldDeposits');
 			expect(firstCall.contracts[1].functionName).toBe('getCollBalance');
+			expect(firstCall.contracts[2].functionName).toBe('getEntireBranchDebt');
 			expect(firstCall.allowFailure).toBe(true);
 		});
 
@@ -190,6 +193,7 @@ describe('PoolsStore Integration', () => {
 			mockReadContracts
 				.mockResolvedValueOnce([
 					{ result: ETH_DEPOSITS, status: 'success' },
+					{ result: undefined, status: 'failure', error: new Error('Failed') },
 					{ result: undefined, status: 'failure', error: new Error('Failed') }
 				])
 				.mockResolvedValueOnce(createMockPoolResults(WSTETH_DEPOSITS, WSTETH_COLL))
@@ -273,6 +277,59 @@ describe('PoolsStore Integration', () => {
 			const { pools } = await import('$lib/stores/pools.svelte');
 
 			expect(pools.formattedTotalTvl).toBe('0');
+		});
+	});
+
+	describe('derived: shieldedBranches', () => {
+		it('marks a branch shielded when SP deposits exceed branch debt', async () => {
+			const { pools } = await import('$lib/stores/pools.svelte');
+			mockReadContracts
+				.mockResolvedValueOnce(createMockPoolResults(1000n, 0n, 900n)) // ETH: shielded
+				.mockResolvedValueOnce(createMockPoolResults(500n, 0n, 600n)) // WSTETH: not
+				.mockResolvedValueOnce(createMockPoolResults(0n, 0n, 100n)); // RETH: not
+
+			await pools.fetchPoolStats();
+
+			expect(pools.shieldedBranches.map((p) => p.symbol)).toEqual(['ETH']);
+			expect(pools.isBranchShielded('ETH')).toBe(true);
+			expect(pools.isBranchShielded('WSTETH')).toBe(false);
+		});
+
+		it('treats deposits equal to debt as shielded (inclusive, upstream parity)', async () => {
+			const { pools } = await import('$lib/stores/pools.svelte');
+			mockReadContracts
+				.mockResolvedValueOnce(createMockPoolResults(700n, 0n, 700n))
+				.mockResolvedValueOnce(createMockPoolResults(0n, 0n, 1n))
+				.mockResolvedValueOnce(createMockPoolResults(0n, 0n, 1n));
+
+			await pools.fetchPoolStats();
+
+			expect(pools.isBranchShielded('ETH')).toBe(true);
+		});
+
+		it('never shields a branch whose debt read failed', async () => {
+			const { pools } = await import('$lib/stores/pools.svelte');
+			const failedDebt = [
+				{ result: 0n, status: 'success' },
+				{ result: 0n, status: 'success' },
+				{ result: undefined, status: 'failure', error: new Error('read failed') }
+			];
+			mockReadContracts
+				.mockResolvedValueOnce(failedDebt)
+				.mockResolvedValueOnce(createMockPoolResults(0n, 0n, 1n))
+				.mockResolvedValueOnce(createMockPoolResults(0n, 0n, 1n));
+
+			await pools.fetchPoolStats();
+
+			// 0n deposits >= 0n debt would false-flag — a failed read maps to
+			// null and is excluded
+			expect(pools.pools[0].branchDebt).toBeNull();
+			expect(pools.isBranchShielded('ETH')).toBe(false);
+		});
+
+		it('is empty before any fetch', async () => {
+			const { pools } = await import('$lib/stores/pools.svelte');
+			expect(pools.shieldedBranches).toEqual([]);
 		});
 	});
 

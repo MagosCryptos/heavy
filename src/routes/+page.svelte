@@ -2,6 +2,7 @@
 	import { Screen } from '$lib/components/layout';
 	import { PositionCard, Amount, StatCard } from '$lib/components/display';
 	import { Button, TokenIcon, LoadingSpinner } from '$lib/components/ui';
+	import { RedemptionShieldedBanner } from '$lib/components/banners';
 	import { wallet, positions, prices, pools, troves, protocolStats, liquityStats } from '$lib/stores';
 	import type { CollateralSymbol } from '$lib/types';
 
@@ -190,6 +191,8 @@
 			<h2 class="section-title">Borrow BOLD</h2>
 			<p class="section-subtitle">Deposit collateral and borrow BOLD stablecoin</p>
 		</div>
+		<!-- Upstream mounts this on the home borrow table only -->
+		<RedemptionShieldedBanner />
 		<div class="table-container">
 			<table class="table">
 				<thead>
@@ -212,6 +215,15 @@
 										<span class="collateral-name">{coll.name}</span>
 										<span class="collateral-symbol">{coll.symbol}</span>
 									</div>
+									{#if pools.isBranchShielded(coll.symbol as CollateralSymbol)}
+										<span class="shielded-badge" title="The Stability Pool covers this branch's entire debt">
+											<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+												<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+												<path d="m9 12 2 2 4-4"/>
+											</svg>
+											Redemption shielded
+										</span>
+									{/if}
 								</div>
 							</td>
 							<td>
@@ -313,6 +325,16 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-16);
+	}
+
+	.shielded-badge {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-4);
+		font-size: var(--text-xs);
+		font-weight: var(--weight-medium);
+		color: var(--color-positive);
+		white-space: nowrap;
 	}
 
 	.section-header {

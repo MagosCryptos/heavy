@@ -17,6 +17,13 @@ class PoolsStore {
 		this.totalTvl > 0n ? (Number(this.totalTvl) / 1e18).toLocaleString() : '0'
 	);
 
+	// Branches whose stability pool covers the entire branch debt: a
+	// redemption there is fully offset, so borrowers are shielded from it
+	// (upstream parity: inclusive >=; failed debt reads are never shielded)
+	shieldedBranches = $derived(
+		this.pools.filter((p) => p.branchDebt !== null && p.totalDeposits >= p.branchDebt)
+	);
+
 	/**
 	 * Fetch pool stats for all branches
 	 */
@@ -30,6 +37,7 @@ class PoolsStore {
 			const stats = await Promise.all(
 				BRANCHES.map(async (branch) => {
 					const SP = getBranchContract(branch.id as BranchId, 'StabilityPool');
+					const BO = getBranchContract(branch.id as BranchId, 'BorrowerOperations');
 
 					const results = await readContracts(wagmiConfig, {
 						contracts: [
@@ -40,6 +48,10 @@ class PoolsStore {
 							{
 								...SP,
 								functionName: 'getCollBalance'
+							},
+							{
+								...BO,
+								functionName: 'getEntireBranchDebt'
 							}
 						],
 						allowFailure: true
@@ -49,7 +61,8 @@ class PoolsStore {
 						branchId: branch.id as BranchId,
 						symbol: branch.symbol,
 						totalDeposits: (results[0].result as bigint) ?? 0n,
-						collBalance: (results[1].result as bigint) ?? 0n
+						collBalance: (results[1].result as bigint) ?? 0n,
+						branchDebt: (results[2].result as bigint) ?? null
 					};
 				})
 			);
@@ -69,6 +82,13 @@ class PoolsStore {
 	 */
 	getPool(symbol: CollateralSymbol): PoolStats | undefined {
 		return this.pools.find((p) => p.symbol === symbol);
+	}
+
+	/**
+	 * Whether a branch is currently redemption-shielded
+	 */
+	isBranchShielded(symbol: CollateralSymbol): boolean {
+		return this.shieldedBranches.some((p) => p.symbol === symbol);
 	}
 
 	/**
