@@ -235,22 +235,6 @@ class LiquityStatsStore {
 			this.loading = false;
 		}
 	}
-
-	/**
-	 * Start auto-refresh of stats
-	 */
-	startAutoRefresh(intervalMs = 60000): () => void {
-		// Fetch immediately
-		this.fetchStats();
-
-		// Set up interval
-		const interval = setInterval(() => {
-			this.fetchStats();
-		}, intervalMs);
-
-		// Return cleanup function
-		return () => clearInterval(interval);
-	}
 }
 
 // Export singleton instance

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { Modal, Button } from '$lib/components/ui';
 	import { txContext } from '$lib/transactions/context.svelte';
 	import TxStepList from './TxStepList.svelte';
@@ -19,14 +20,14 @@
 
 	function handleSuccessAction() {
 		if (flow?.successLink) {
-			window.location.href = flow.successLink.path;
+			goto(flow.successLink.path);
 		}
 		txContext.dismiss();
 	}
 
 	function handleBackAction() {
 		if (flow?.backLink) {
-			window.location.href = flow.backLink.path;
+			goto(flow.backLink.path);
 		}
 		txContext.dismiss();
 	}

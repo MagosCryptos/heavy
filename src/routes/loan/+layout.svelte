@@ -12,7 +12,7 @@
 
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { Screen } from '$lib/components/layout';
 	import { Tabs, TokenIcon, Alert, Button, LoadingSpinner } from '$lib/components/ui';
@@ -42,12 +42,12 @@
 
 	// Trove lookup params: dashboard links use ?coll=<index>&trove=<troveId>,
 	// older links use ?id=<composite subgraph id>
-	const collParam = $derived($page.url.searchParams.get('coll'));
-	const troveParam = $derived($page.url.searchParams.get('trove'));
-	const troveId = $derived($page.url.searchParams.get('id'));
+	const collParam = $derived(page.url.searchParams.get('coll'));
+	const troveParam = $derived(page.url.searchParams.get('trove'));
+	const troveId = $derived(page.url.searchParams.get('id'));
 
 	// Get current tab from URL
-	const currentTab = $derived($page.url.pathname.split('/').pop() || 'colldebt');
+	const currentTab = $derived(page.url.pathname.split('/').pop() || 'colldebt');
 
 	const tabs = [
 		{ id: 'colldebt', label: 'Update Loan' },
@@ -125,13 +125,13 @@
 
 	$effect(() => {
 		if (isShutdown && currentTab !== 'close') {
-			goto(`/loan/close${$page.url.search}`, { replaceState: true });
+			goto(`/loan/close${page.url.search}`, { replaceState: true });
 		}
 	});
 
 	function handleTabChange(tabId: string) {
 		if (isShutdown && tabId !== 'close') return;
-		goto(`/loan/${tabId}${$page.url.search}`);
+		goto(`/loan/${tabId}${page.url.search}`);
 	}
 </script>
 

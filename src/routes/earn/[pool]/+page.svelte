@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { page } from '$app/stores';
+	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import { Screen } from '$lib/components/layout';
 	import { AmountInput } from '$lib/components/forms';
 	import { Amount, TokenAmount } from '$lib/components/display';
@@ -20,15 +21,20 @@
 	import type { BranchId, CollateralSymbol } from '$lib/types';
 	import { parseEther } from 'viem';
 
-	const pool = $derived($page.params.pool?.toUpperCase() ?? 'ETH');
+	const pool = $derived(page.params.pool?.toUpperCase() ?? 'ETH');
 
 	// Map pool symbol to branch ID
 	const BRANCH_IDS: Record<string, BranchId> = { ETH: 0, WSTETH: 1, RETH: 2 };
 	const branchId = $derived(BRANCH_IDS[pool] ?? 0);
 
-	// Load the user's stability-pool positions and live pool stats
-	$effect(() => {
+	// Pool stats don't depend on the wallet — fetch once on mount so a wallet
+	// change doesn't needlessly refetch them.
+	onMount(() => {
 		liquityStats.fetchStats();
+	});
+
+	// The user's stability-pool positions do depend on the wallet.
+	$effect(() => {
 		if (wallet.isConnected && wallet.address) {
 			positions.fetchEarnPositions();
 		}

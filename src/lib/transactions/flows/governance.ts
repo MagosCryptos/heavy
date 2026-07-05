@@ -10,7 +10,6 @@ import { writeContract, estimateGas } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
 import { BribeInitiative, Governance as GovernanceAbi } from '$lib/abi';
 import {
-	getUserStates,
 	getUserAllocatedInitiatives,
 	getInitiativeCandidates
 } from '../governanceData';
@@ -25,33 +24,17 @@ const GAS_RELATIVE_HEADROOM_DIVISOR = 4n;
 /**
  * Build the allocateLQTY arguments from the request
  */
-function buildAllocationArgs(
-	request: AllocateVotingPowerRequest,
-	stakedLQTY: bigint
-): {
+function buildAllocationArgs(request: AllocateVotingPowerRequest): {
 	initiatives: Address[];
 	votes: bigint[];
 	vetoes: bigint[];
 } {
-	const initiatives = request.initiatives;
-	const votes = [...request.votes];
-	const vetoes = [...request.vetoes];
-
-	// If user provided raw amounts, use them directly
-	// Otherwise calculate proportionally from percentage allocations
-	let totalVotes = votes.reduce((a, b) => a + b, 0n);
-	let totalVetoes = vetoes.reduce((a, b) => a + b, 0n);
-
-	// If all zeros but we have staked LQTY, we need to calculate from allocations
-	if (totalVotes === 0n && totalVetoes === 0n && stakedLQTY > 0n) {
-		// User might have passed percentages (0-10000 basis points)
-		// This would be handled at the UI level
-	}
-
+	// Amounts are computed at the UI level (from percentage allocations) and
+	// passed through as raw LQTY, so there is nothing to transform here.
 	return {
-		initiatives,
-		votes,
-		vetoes
+		initiatives: request.initiatives,
+		votes: [...request.votes],
+		vetoes: [...request.vetoes]
 	};
 }
 
@@ -63,11 +46,8 @@ export async function getAllocateVotingPowerSteps(
 ): Promise<TxStepDefinition[]> {
 	const steps: TxStepDefinition[] = [];
 
-	// Get user's staked LQTY
-	const { stakedLQTY } = await getUserStates(request.account);
-
 	// Build allocation arguments
-	const args = buildAllocationArgs(request, stakedLQTY);
+	const args = buildAllocationArgs(request);
 
 	steps.push({
 		id: 'allocateVotingPower',

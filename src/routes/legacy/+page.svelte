@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { Screen } from '$lib/components/layout';
 	import { Amount } from '$lib/components/display';
 	import { Button, TokenIcon } from '$lib/components/ui';
@@ -89,7 +90,7 @@
 		{#if legacyPositions.length === 0 && legacyStaking.stakedLqty === 0}
 			<div class="empty-state">
 				<p>No legacy positions found.</p>
-				<Button variant="primary" onclick={() => window.location.href = '/'}>
+				<Button variant="primary" onclick={() => goto('/')}>
 					Go to Dashboard
 				</Button>
 			</div>

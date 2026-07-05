@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { Screen } from '$lib/components/layout';
 	import { PositionCard, Amount, StatCard } from '$lib/components/display';
 	import { Button, TokenIcon, LoadingSpinner } from '$lib/components/ui';
@@ -178,7 +179,7 @@
 		{:else}
 			<div class="empty-state">
 				<p>You don't have any positions yet.</p>
-				<Button variant="primary" onclick={() => (window.location.href = '/borrow/eth')}>
+				<Button variant="primary" onclick={() => goto('/borrow/eth')}>
 					Open a Position
 				</Button>
 			</div>
@@ -248,8 +249,7 @@
 								<Button
 									variant="secondary"
 									size="sm"
-									onclick={() =>
-										(window.location.href = `/borrow/${coll.symbol.toLowerCase()}`)}
+									onclick={() => goto(`/borrow/${coll.symbol.toLowerCase()}`)}
 								>
 									Borrow
 								</Button>
@@ -300,8 +300,7 @@
 								<Button
 									variant="secondary"
 									size="sm"
-									onclick={() =>
-										(window.location.href = `/earn/${pool.symbol.toLowerCase()}`)}
+									onclick={() => goto(`/earn/${pool.symbol.toLowerCase()}`)}
 								>
 									Deposit
 								</Button>

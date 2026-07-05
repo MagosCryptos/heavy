@@ -17,17 +17,18 @@
 
 	const iconSize = $derived(sizeMap[size]);
 
-	// Token color mapping for fallback display
+	// Token color mapping for fallback display. Keyed by uppercase symbol and
+	// looked up case-insensitively so both "RETH" and "rETH" resolve.
 	const tokenColors: Record<string, string> = {
 		ETH: '#627EEA',
 		WETH: '#627EEA',
-		rETH: '#F6851B',
-		wstETH: '#00A3FF',
+		RETH: '#F6851B',
+		WSTETH: '#00A3FF',
 		BOLD: '#4B6EF5',
 		LQTY: '#745DDF'
 	};
 
-	const backgroundColor = $derived(tokenColors[symbol] ?? '#8E8E93');
+	const backgroundColor = $derived(tokenColors[symbol?.toUpperCase()] ?? '#8E8E93');
 </script>
 
 <div

@@ -13,6 +13,13 @@
 
 	const showWarning = $derived(status === 'at-risk');
 	const showError = $derived(status === 'liquidatable' || status === 'underwater');
+
+	// When the position is no longer at-risk the checkbox unmounts but the
+	// bindable stays true; reset it so a position that later re-enters at-risk
+	// doesn't render pre-acknowledged (and the parent gate can't read a stale true).
+	$effect(() => {
+		if (!showWarning && acknowledged) acknowledged = false;
+	});
 </script>
 
 {#if showWarning}

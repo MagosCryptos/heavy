@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { Screen } from '$lib/components/layout';
 	import {
 		AmountInput,
@@ -23,7 +23,7 @@
 	import type { BranchId } from '$lib/types';
 	import { BRANCH_MCR, getLoanDetails } from '$lib/utils/risk';
 
-	const collateral = $derived($page.params.collateral?.toUpperCase() ?? 'ETH');
+	const collateral = $derived(page.params.collateral?.toUpperCase() ?? 'ETH');
 
 	// Map collateral symbol to branch ID
 	const BRANCH_IDS: Record<string, BranchId> = { ETH: 0, WSTETH: 1, RETH: 2 };

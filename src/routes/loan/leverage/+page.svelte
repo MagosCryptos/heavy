@@ -19,6 +19,7 @@
 		type RiskLevel
 	} from '$lib/utils/leverage';
 	import type { CollateralSymbol } from '$lib/types';
+	import { BRANCH_MCR } from '$lib/utils/risk';
 	import { parseEther, maxUint256 } from 'viem';
 
 	// Keep the context object intact — destructuring its getters once would
@@ -54,8 +55,8 @@
 		}
 	});
 
-	// Min collateral ratio from branch (default 110%)
-	const minCollRatio = $derived(loan.branchId === 0 ? 1.1 : 1.2);
+	// Min collateral ratio from the shared branch map (default 110%)
+	const minCollRatio = $derived(BRANCH_MCR[loan.branchId] ?? 1.1);
 	const maxLeverage = $derived(getMaxLeverageFactor(minCollRatio));
 
 	// Calculate projected values

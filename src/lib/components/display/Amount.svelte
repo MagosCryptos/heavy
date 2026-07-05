@@ -23,14 +23,17 @@
 		if (isNaN(numValue)) return '—';
 
 		if (compact) {
-			if (numValue >= 1_000_000_000) {
-				return (numValue / 1_000_000_000).toFixed(2) + 'B';
+			// Compare on magnitude so large negatives compact too, and honor the
+			// `decimals` prop rather than a hardcoded 2.
+			const abs = Math.abs(numValue);
+			if (abs >= 1_000_000_000) {
+				return (numValue / 1_000_000_000).toFixed(decimals) + 'B';
 			}
-			if (numValue >= 1_000_000) {
-				return (numValue / 1_000_000).toFixed(2) + 'M';
+			if (abs >= 1_000_000) {
+				return (numValue / 1_000_000).toFixed(decimals) + 'M';
 			}
-			if (numValue >= 1_000) {
-				return (numValue / 1_000).toFixed(2) + 'K';
+			if (abs >= 1_000) {
+				return (numValue / 1_000).toFixed(decimals) + 'K';
 			}
 		}
 

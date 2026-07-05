@@ -35,8 +35,18 @@
 		return value.toFixed(0);
 	}
 
-	function handleCopyAddress() {
-		navigator.clipboard.writeText(delegate.address);
+	let copied = $state(false);
+
+	async function handleCopyAddress() {
+		try {
+			await navigator.clipboard.writeText(delegate.address);
+			copied = true;
+			setTimeout(() => (copied = false), 2000);
+		} catch (error) {
+			// Rejected on denied permission / insecure context — don't leave the
+			// promise unhandled, and don't falsely signal success.
+			console.error('Failed to copy address:', error);
+		}
 	}
 </script>
 
@@ -82,7 +92,7 @@
 
 	<div class="delegate-actions">
 		<button type="button" class="copy-button" onclick={handleCopyAddress}>
-			Copy address
+			{copied ? 'Copied!' : 'Copy address'}
 		</button>
 		<Button
 			variant="primary"

@@ -7,11 +7,22 @@
 
 	let { governanceState }: Props = $props();
 
-	// Format time remaining
+	// A live clock so the countdown ticks between store refreshes instead of
+	// showing a frozen snapshot. governanceState is only ever set client-side,
+	// so this never runs (or mismatches) during SSR.
+	let nowSec = $state(Math.floor(Date.now() / 1000));
+	$effect(() => {
+		const interval = setInterval(() => {
+			nowSec = Math.floor(Date.now() / 1000);
+		}, 1000);
+		return () => clearInterval(interval);
+	});
+
+	// Format time remaining, computed live from the epoch end timestamp
 	const timeRemaining = $derived.by(() => {
 		if (!governanceState) return '';
 
-		const seconds = governanceState.secondsLeft;
+		const seconds = Math.max(0, Number(governanceState.epochEnd) - nowSec);
 		const days = Math.floor(seconds / 86400);
 		const hours = Math.floor((seconds % 86400) / 3600);
 		const minutes = Math.floor((seconds % 3600) / 60);
@@ -21,7 +32,7 @@
 		} else if (hours > 0) {
 			return `${hours}h ${minutes}m`;
 		} else {
-			return `${minutes}m`;
+			return `${minutes}m ${seconds % 60}s`;
 		}
 	});
 

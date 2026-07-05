@@ -355,33 +355,6 @@ describe('LiquityStats Store', () => {
 		});
 	});
 
-	describe('startAutoRefresh', () => {
-		it('fetches immediately and returns cleanup function', async () => {
-			mockFetch.mockResolvedValue({
-				ok: true,
-				json: () => Promise.resolve(mockApiResponse)
-			});
-
-			vi.useFakeTimers();
-
-			const cleanup = liquityStats.startAutoRefresh(60000);
-
-			// Should fetch immediately
-			expect(mockFetch).toHaveBeenCalledTimes(1);
-
-			// Advance time and check for refresh
-			await vi.advanceTimersByTimeAsync(60000);
-			expect(mockFetch).toHaveBeenCalledTimes(2);
-
-			// Cleanup should stop the interval
-			cleanup();
-			await vi.advanceTimersByTimeAsync(60000);
-			expect(mockFetch).toHaveBeenCalledTimes(2); // No additional calls
-
-			vi.useRealTimers();
-		});
-	});
-
 	describe('Edge Cases', () => {
 		it('handles empty boldYield array', async () => {
 			const responseWithEmptyYield = {

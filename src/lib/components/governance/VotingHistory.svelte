@@ -3,7 +3,6 @@
 	import { governance, wallet } from '$lib/stores';
 	import { Button, Alert, LoadingSpinner } from '$lib/components/ui';
 	import { Amount } from '$lib/components/display';
-	import { onMount } from 'svelte';
 
 	interface AllocationRecord {
 		epoch: number;
@@ -108,13 +107,8 @@
 		return 0n;
 	}
 
-	onMount(() => {
-		if (wallet.address && governance.initiatives.length > 0) {
-			fetchHistory();
-		}
-	});
-
-	// Refetch when wallet or initiatives change
+	// Fetch on mount and refetch when wallet or initiatives change. The effect
+	// already covers the mount case, so no separate onMount is needed.
 	$effect(() => {
 		if (wallet.address && governance.initiatives.length > 0) {
 			fetchHistory();

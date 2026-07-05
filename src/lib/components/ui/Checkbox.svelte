@@ -13,9 +13,8 @@
 		onchange
 	}: Props = $props();
 
-	function handleChange(e: Event) {
-		const target = e.target as HTMLInputElement;
-		checked = target.checked;
+	// `bind:checked` already updates `checked`; just forward the new value.
+	function handleChange() {
 		onchange?.(checked);
 	}
 </script>

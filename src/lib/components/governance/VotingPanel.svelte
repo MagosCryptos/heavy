@@ -17,6 +17,11 @@
 	let voteAllocations = $state<VoteAllocations>({});
 	let isSubmitting = $state(false);
 
+	// Once the user starts editing, stop re-seeding from userState so a
+	// background governance.refresh() can't wipe in-progress allocations.
+	// Cleared after a submit/reset so the next load reflects fresh on-chain state.
+	let userEdited = $state(false);
+
 	// Get initiatives with their data
 	const initiativesWithData = $derived(governance.getInitiativesWithData());
 
@@ -78,9 +83,9 @@
 		}
 	});
 
-	// Initialize allocations from user's current state
+	// Initialize allocations from user's current state (until the user edits)
 	$effect(() => {
-		if (governance.userState?.allocations) {
+		if (!userEdited && governance.userState?.allocations) {
 			const newAllocations: VoteAllocations = {};
 
 			for (const allocation of governance.userState.allocations) {
@@ -104,6 +109,7 @@
 	});
 
 	function handleVoteChange(initiative: Address, vote: Vote | null, percent: number) {
+		userEdited = true;
 		if (vote === null) {
 			const { [initiative]: _, ...rest } = voteAllocations;
 			voteAllocations = rest;
@@ -173,8 +179,14 @@
 			const flowDef = getAllocateVotingPowerFlowDefinition(request);
 			await txContext.startFlow(request, flowDef);
 
-			// Refresh user state after successful vote
+			// Refresh user state after the flow
 			await governance.fetchUserState(wallet.address as Address);
+
+			// Only re-seed the form from on-chain state after a successful vote;
+			// on failure keep the user's edits so they can retry.
+			if (txContext.isComplete) {
+				userEdited = false;
+			}
 		} catch (error) {
 			console.error('Failed to submit votes:', error);
 		} finally {
@@ -184,6 +196,7 @@
 
 	function handleResetVotes() {
 		voteAllocations = {};
+		userEdited = true; // stay cleared; don't let the seed effect repopulate
 	}
 </script>
 

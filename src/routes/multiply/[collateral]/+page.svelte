@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { Screen } from '$lib/components/layout';
 	import {
 		AmountInput,
@@ -25,7 +25,7 @@
 	import { calculateLeverageParams } from '$lib/leverage/quotes';
 	import { parseEther, formatEther, maxUint256 } from 'viem';
 
-	const collateralParam = $derived($page.params.collateral?.toUpperCase() ?? 'ETH');
+	const collateralParam = $derived(page.params.collateral?.toUpperCase() ?? 'ETH');
 
 	// Get branch info
 	const branch = $derived(BRANCHES.find(b => b.symbol === collateralParam) ?? BRANCHES[0]);
