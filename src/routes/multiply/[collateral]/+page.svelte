@@ -37,8 +37,8 @@
 	let isQuoting = $state(false);
 	let quoteError = $state<string | null>(null);
 
-	// Get real price from store
-	const collateralPrice = $derived(prices.getRawPrice(branch.symbol) ?? 2450);
+	// Get real price from store (number — bigint would crash the float math below)
+	const collateralPrice = $derived(prices.getPrice(branch.symbol) ?? 2450);
 
 	// Min collateral ratio (depends on collateral type, ~110% for ETH, higher for LSTs)
 	const minCollRatio = 1.1; // 110% collateral ratio
@@ -146,7 +146,7 @@
 		<!-- Leverage Slider -->
 		<Slider
 			value={leverageFactor}
-			onchange={(e) => handleLeverageChange(parseFloat(e.currentTarget.value))}
+			onchange={handleLeverageChange}
 			min={LEVERAGE_FACTOR_MIN}
 			max={Math.min(maxLeverage, 5)}
 			step={0.1}
