@@ -64,13 +64,13 @@ describe('Transaction Flow Definitions', () => {
 		});
 
 		it('returns correct success message for WSTETH branch', () => {
-			const request = { ...mockRequest, branchId: 1 };
+			const request = { ...mockRequest, branchId: 1 as const };
 			const flowDef = getOpenBorrowFlowDefinition(request);
 			expect(flowDef.getSuccessMessage()).toBe('Successfully opened a WSTETH borrow position');
 		});
 
 		it('returns correct success message for RETH branch', () => {
-			const request = { ...mockRequest, branchId: 2 };
+			const request = { ...mockRequest, branchId: 2 as const };
 			const flowDef = getOpenBorrowFlowDefinition(request);
 			expect(flowDef.getSuccessMessage()).toBe('Successfully opened a RETH borrow position');
 		});
@@ -224,7 +224,7 @@ describe('Transaction Flow Definitions', () => {
 		const mockRequest = {
 			flowId: 'earnClaim' as const,
 			account: '0x1234567890123456789012345678901234567890' as const,
-			branchId: 0
+			branchId: 0 as const
 		};
 
 		it('returns flow definition with correct title', () => {
@@ -411,7 +411,7 @@ describe('Transaction Flow Steps', () => {
 			const request = {
 				flowId: 'earnClaim' as const,
 				account: '0x1234567890123456789012345678901234567890' as const,
-				branchId: 0
+				branchId: 0 as const
 			};
 
 			const steps = await getEarnClaimSteps(request);

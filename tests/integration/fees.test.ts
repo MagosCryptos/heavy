@@ -67,7 +67,7 @@ describe('Upfront Fee Prediction', () => {
 			mockReadContract.mockResolvedValue(100000000000000000n);
 
 			// Test each branch
-			for (const branchId of [0, 1, 2]) {
+			for (const branchId of [0, 1, 2] as const) {
 				await predictOpenTroveUpfrontFee(branchId, 1000n, 50000000000000000n);
 			}
 
