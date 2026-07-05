@@ -10,7 +10,6 @@ import {
 import type {
 	Address,
 	Initiative,
-	InitiativeStatus,
 	InitiativeState,
 	InitiativeVoteTotals,
 	InitiativeBribe,
@@ -21,6 +20,7 @@ import type {
 } from '$lib/types';
 import { KNOWN_INITIATIVES_URL, LIQUITY_GOVERNANCE_URL } from '$lib/web3/env';
 import { wagmiConfig, getProtocolContract } from '$lib/web3';
+import { initiativeStatusFromNumber } from '$lib/governance';
 import { readContract, readContracts } from '@wagmi/core';
 import { erc20Abi } from 'viem';
 import { BribeInitiative } from '$lib/abi';
@@ -28,20 +28,6 @@ import { BribeInitiative } from '$lib/abi';
 // Constants
 const EPOCH_DURATION = 604800n; // 7 days in seconds
 const EPOCH_VOTING_CUTOFF = 518400n; // 6 days in seconds (cutoff starts after 6 days)
-
-// Convert status number to InitiativeStatus
-function initiativeStatusFromNumber(status: number): InitiativeStatus {
-	const statuses: Record<number, InitiativeStatus> = {
-		0: 'nonexistent',
-		1: 'warmup',
-		2: 'skip',
-		3: 'claimable',
-		4: 'claimed',
-		5: 'unregisterable',
-		6: 'disabled'
-	};
-	return statuses[status] ?? 'nonexistent';
-}
 
 // Calculate voting power: votingPower(t) = lqty * t - offset
 export function votingPower(

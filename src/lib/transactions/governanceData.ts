@@ -17,6 +17,7 @@ import {
 	type GovernanceGlobalDataResponse,
 	type UserAllocationHistoryResponse
 } from '$lib/graphql/queries/governance';
+import { initiativeStatusFromNumber } from '$lib/governance';
 import type { Address, InitiativeStatus } from '$lib/types';
 
 export interface GovernanceUserStates {
@@ -189,19 +190,6 @@ export async function getInitiativeCandidates(
 	};
 }
 
-function initiativeStatusFromNumber(status: number): InitiativeStatus {
-	const statuses: Record<number, InitiativeStatus> = {
-		0: 'nonexistent',
-		1: 'warmup',
-		2: 'skip',
-		3: 'claimable',
-		4: 'claimed',
-		5: 'unregisterable',
-		6: 'disabled'
-	};
-	return statuses[status] || 'nonexistent';
-}
-
 /**
  * Read each initiative's current status from the Governance contract.
  * Initiatives whose read failed are absent from the result.
@@ -233,15 +221,6 @@ export async function getInitiativeStatuses(
 	return statuses;
 }
 
-/**
- * An initiative can receive new allocations only in these states; votes on
- * inactive initiatives must be reset, not re-allocated.
- */
-export function isInitiativeStatusActive(status: InitiativeStatus): boolean {
-	return (
-		status !== 'disabled' &&
-		status !== 'nonexistent' &&
-		status !== 'unregisterable' &&
-		status !== 'warmup'
-	);
-}
+// The shared status helpers live in $lib/governance; this re-export keeps
+// existing importers (flows/stake.ts) working
+export { isInitiativeStatusActive } from '$lib/governance';
