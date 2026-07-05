@@ -15,7 +15,9 @@
 		type SboldDepositRequest,
 		type SboldRedeemRequest
 	} from '$lib/transactions';
-	import { parseEther } from 'viem';
+	import { wagmiConfig, getProtocolContract } from '$lib/web3';
+	import { readContract } from '@wagmi/core';
+	import { parseEther, formatEther } from 'viem';
 
 	// Redirect if SBOLD is not enabled
 	onMount(() => {
@@ -30,6 +32,33 @@
 	let depositAmount = $state('');
 	let redeemAmount = $state('');
 	let isSubmitting = $state(false);
+
+	// User's BOLD balance feeds the deposit Max button
+	let boldBalance = $state<bigint | null>(null);
+
+	$effect(() => {
+		const account = wallet.address;
+		if (!account) {
+			boldBalance = null;
+			return;
+		}
+		let cancelled = false;
+		readContract(wagmiConfig, {
+			...getProtocolContract('BoldToken'),
+			functionName: 'balanceOf',
+			args: [account]
+		})
+			.then((balance) => {
+				if (!cancelled) boldBalance = balance as bigint;
+			})
+			.catch((error) => {
+				console.error('Failed to fetch BOLD balance:', error);
+				if (!cancelled) boldBalance = null;
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
 
 	// Preview states
 	let depositPreview = $state<{
@@ -128,16 +157,6 @@
 		}
 	}
 
-	function handleMaxDeposit() {
-		// TODO: Get actual BOLD balance
-		depositAmount = '10000';
-	}
-
-	function handleMaxRedeem() {
-		if (sbold.sboldBalance > 0n) {
-			redeemAmount = (Number(sbold.sboldBalance) / 1e18).toString();
-		}
-	}
 </script>
 
 <Screen title="sBOLD Vault" subtitle="Auto-compounding yield across all stability pools">
@@ -218,8 +237,7 @@
 						bind:value={depositAmount}
 						symbol="BOLD"
 						label="Deposit Amount"
-						maxValue="1000000"
-						onMax={handleMaxDeposit}
+						maxValue={boldBalance !== null ? formatEther(boldBalance) : ''}
 					/>
 
 					{#if depositPreview && depositValue > 0}
@@ -262,8 +280,7 @@
 						bind:value={redeemAmount}
 						symbol="sBOLD"
 						label="Redeem Amount"
-						maxValue={(Number(sbold.sboldBalance) / 1e18).toString()}
-						onMax={handleMaxRedeem}
+						maxValue={sbold.sboldBalance > 0n ? formatEther(sbold.sboldBalance) : ''}
 					/>
 
 					{#if redeemPreview && redeemValue > 0}
