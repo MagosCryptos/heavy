@@ -12,26 +12,34 @@ class RpcHealthStore {
 	error = $state<Error | null>(null);
 	lastUpdated = $state<Date | null>(null);
 
+	// Monotonic id of the most recently issued poll. A slower earlier poll
+	// that settles after a newer one is ignored, so a stale result can't
+	// clobber fresh isDown/error state when a request outlives the interval.
+	private latestSeq = 0;
+
 	/**
 	 * Check RPC health by fetching the current block number
 	 */
 	async checkRpcHealth(): Promise<void> {
 		if (typeof window === 'undefined') return;
 
+		const seq = ++this.latestSeq;
 		this.loading = true;
 		try {
 			const blockNumber = await getBlockNumber(wagmiConfig);
+			if (seq !== this.latestSeq) return;
 			this.lastBlockNumber = blockNumber;
 			this.lastUpdated = new Date();
 			this.error = null;
 			this.isDown = false;
 		} catch (e) {
+			if (seq !== this.latestSeq) return;
 			// Keep the previous block number; flag the transport as down
 			this.error = e instanceof Error ? e : new Error('RPC connection error');
 			this.isDown = true;
 			console.error('RPC health check failed:', e);
 		} finally {
-			this.loading = false;
+			if (seq === this.latestSeq) this.loading = false;
 		}
 	}
 

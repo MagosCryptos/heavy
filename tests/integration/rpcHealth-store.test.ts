@@ -118,6 +118,30 @@ describe('RpcHealthStore Integration', () => {
 			await pending;
 			expect(rpcHealth.loading).toBe(false);
 		});
+
+		it('ignores a stale poll that settles after a newer one', async () => {
+			const rpcHealth = await importStore();
+
+			let resolveA!: (value: bigint) => void;
+			let rejectB!: (reason: Error) => void;
+			mockGetBlockNumber
+				.mockReturnValueOnce(new Promise<bigint>((resolve) => (resolveA = resolve)))
+				.mockReturnValueOnce(new Promise<bigint>((_, reject) => (rejectB = reject)));
+
+			const pendingA = rpcHealth.checkRpcHealth(); // older poll, seq 1
+			const pendingB = rpcHealth.checkRpcHealth(); // newer poll, seq 2
+
+			// The newer poll fails first and flips isDown
+			rejectB(new Error('down'));
+			await pendingB;
+			expect(rpcHealth.isDown).toBe(true);
+
+			// The older poll resolves afterward — it must NOT clear the fresh state
+			resolveA(123n);
+			await pendingA;
+			expect(rpcHealth.isDown).toBe(true);
+			expect(rpcHealth.lastBlockNumber).toBeNull();
+		});
 	});
 
 	describe('startAutoRefresh', () => {
