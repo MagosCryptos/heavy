@@ -604,4 +604,71 @@ describe('ProtocolStatsStore Integration', () => {
 			expect(protocolStats.stats).toBe(null);
 		});
 	});
+
+	describe('getDebtInFront', () => {
+		it('returns null before brackets load', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			expect(protocolStats.getDebtInFront(0, 5)).toBe(null);
+		});
+
+		it('sums debt in lower-rate brackets and the branch total', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+			await protocolStats.fetchStats();
+
+			// ETH brackets: 5% -> 1M, 7% -> 500K. A trove at 6% sits behind the 5% bracket only.
+			const result = protocolStats.getDebtInFront(0, 6);
+			expect(result?.debtInFront).toBe(1_000_000n * 10n ** 18n);
+			expect(result?.branchTotalDebt).toBe(1_500_000n * 10n ** 18n);
+		});
+
+		it("excludes the trove's own bracket via a strictly-lower comparison", async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+			await protocolStats.fetchStats();
+
+			// A trove at 5% (its own bracket) has nothing in front of it.
+			const result = protocolStats.getDebtInFront(0, 5);
+			expect(result?.debtInFront).toBe(0n);
+			expect(result?.branchTotalDebt).toBe(1_500_000n * 10n ** 18n);
+		});
+
+		it('counts all lower brackets when the rate is above them', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+			await protocolStats.fetchStats();
+
+			// A trove at 8% sits behind both the 5% and 7% ETH brackets.
+			const result = protocolStats.getDebtInFront(0, 8);
+			expect(result?.debtInFront).toBe(1_500_000n * 10n ** 18n);
+		});
+
+		it('isolates debt to the requested branch', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+			await protocolStats.fetchStats();
+
+			// WSTETH has a single 6% bracket (2M); ETH's 1.5M must not leak in.
+			const result = protocolStats.getDebtInFront(1, 10);
+			expect(result?.debtInFront).toBe(2_000_000n * 10n ** 18n);
+			expect(result?.branchTotalDebt).toBe(2_000_000n * 10n ** 18n);
+		});
+	});
 });

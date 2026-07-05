@@ -11,18 +11,26 @@
 </script>
 
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import { Screen } from '$lib/components/layout';
 	import { Tabs, TokenIcon, Alert } from '$lib/components/ui';
 	import { Amount, RiskBadge, TokenAmount } from '$lib/components/display';
 	import { TxModal } from '$lib/components/transactions';
-	import { troves, prices, shutdown } from '$lib/stores';
+	import { troves, prices, shutdown, protocolStats } from '$lib/stores';
 	import { buildLoanView } from '$lib/utils/loanView';
+	import { getRedemptionRisk } from '$lib/utils/risk';
 	import type { BranchId, CollateralSymbol } from '$lib/types';
 	import type { Snippet } from 'svelte';
 
 	let { children }: { children: Snippet } = $props();
+
+	// Interest-rate brackets feed the redemption-risk badge below; the loan
+	// page can be entered directly, so fetch once if the dashboard hasn't.
+	onMount(() => {
+		if (!protocolStats.lastUpdated) protocolStats.fetchStats();
+	});
 
 	// Trove lookup params: dashboard links use ?coll=<index>&trove=<troveId>,
 	// older links use ?id=<composite subgraph id>
@@ -86,6 +94,18 @@
 		}
 	});
 
+	// Redemption risk: how exposed this trove is to BOLD redemptions, which
+	// consume the lowest interest-rate troves first. Null until bracket data
+	// loads or when the branch has no debt.
+	const redemptionRisk = $derived.by(() => {
+		const inputs = protocolStats.getDebtInFront(loan.branchId, loan.interestRate);
+		if (inputs === null || inputs.branchTotalDebt === 0n) return null;
+		return getRedemptionRisk(
+			Number(inputs.debtInFront) / 1e18,
+			Number(inputs.branchTotalDebt) / 1e18
+		);
+	});
+
 	// On a shutdown branch a loan can only be closed. Restrictions apply only
 	// when a real trove is loaded — never for the mock fallback, or an ETH
 	// shutdown would redirect users viewing the placeholder before data loads
@@ -142,6 +162,17 @@
 				<span class="stat-label">Liquidation Price</span>
 				<Amount value={loan.liquidationPrice} prefix="$" decimals={0} />
 			</div>
+			{#if redemptionRisk !== null}
+				<div class="stat">
+					<span class="stat-label" title="Loans with the lowest interest rate get redeemed first">
+						Redemption Risk
+					</span>
+					<RiskBadge
+						level={redemptionRisk === 'liquidatable' ? 'critical' : redemptionRisk}
+						showLabel
+					/>
+				</div>
+			{/if}
 		</div>
 	</div>
 

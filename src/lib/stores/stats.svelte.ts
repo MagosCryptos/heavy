@@ -89,6 +89,36 @@ class ProtocolStatsStore {
 		return this.stats?.branches.find((b) => b.collateralSymbol === collateralSymbol);
 	}
 
+	/**
+	 * Redemption-risk inputs for a trove on a branch: the debt "in front" (in
+	 * lower interest-rate brackets, which redemptions consume first) and the
+	 * branch's total debt. Brackets store their rate as an 18-decimal fraction
+	 * floored to 0.1%, so a trove's own bracket is excluded (rate strictly less
+	 * than the trove's). Returns null until bracket data has loaded.
+	 *
+	 * @param branchId - Collateral branch index (0=ETH, 1=WSTETH, 2=RETH)
+	 * @param interestRatePercent - The trove's annual interest rate as a percent (e.g. 5.5)
+	 */
+	getDebtInFront(
+		branchId: number,
+		interestRatePercent: number
+	): { debtInFront: bigint; branchTotalDebt: bigint } | null {
+		if (!this.interestBrackets) return null;
+		let debtInFront = 0n;
+		let branchTotalDebt = 0n;
+		for (const bracket of this.interestBrackets.interestRateBrackets) {
+			if (bracket.collateral.collIndex !== branchId) continue;
+			const debt = BigInt(bracket.totalDebt);
+			branchTotalDebt += debt;
+			// bracket.rate is an 18-decimal fraction (0.055 => 55000000000000000)
+			const bracketRatePercent = Number(bracket.rate) / 1e16;
+			if (bracketRatePercent < interestRatePercent) {
+				debtInFront += debt;
+			}
+		}
+		return { debtInFront, branchTotalDebt };
+	}
+
 	// Get formatted debt for a branch
 	getFormattedBranchDebt(collateralSymbol: string): string {
 		const branch = this.getBranchStats(collateralSymbol);
