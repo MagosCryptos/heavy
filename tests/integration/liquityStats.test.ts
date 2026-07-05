@@ -23,66 +23,66 @@ import { liquityStats } from '$lib/stores/liquityStats.svelte';
 
 // Sample API response matching real API structure
 const mockApiResponse = {
-	total_bold_supply: '50000000000000000000000000', // 50M BOLD
-	total_debt_pending: '45000000000000000000000000', // 45M BOLD
-	total_coll_value: '100000000000000000000000000', // 100M USD
-	total_sp_deposits: '20000000000000000000000000', // 20M BOLD
-	total_value_locked: '150000000000000000000000000', // 150M USD
-	max_sp_apy: '85000000000000000', // 8.5%
+	total_bold_supply: '50000000', // 50M BOLD
+	total_debt_pending: '45000000', // 45M BOLD
+	total_coll_value: '100000000', // 100M USD
+	total_sp_deposits: '20000000', // 20M BOLD
+	total_value_locked: '150000000', // 150M USD
+	max_sp_apy: '0.085', // 8.5%
 	prices: {
-		ETH: '3000000000000000000000', // $3000
-		WSTETH: '3500000000000000000000', // $3500
-		RETH: '3200000000000000000000' // $3200
+		ETH: '3000', // $3000
+		WSTETH: '3500', // $3500
+		RETH: '3200' // $3200
 	},
 	branch: {
 		WETH: {
-			coll_active: '10000000000000000000000', // 10,000 ETH
-			coll_default: '100000000000000000000', // 100 ETH
-			coll_price: '3000000000000000000000',
-			sp_deposits: '8000000000000000000000000', // 8M BOLD
-			interest_accrual_1y: '400000000000000000000000', // 400K BOLD
-			interest_pending: '50000000000000000000000', // 50K BOLD
-			batch_management_fees_pending: '5000000000000000000000', // 5K BOLD
-			debt_pending: '15000000000000000000000000', // 15M BOLD
-			coll_value: '30000000000000000000000000', // 30M USD
-			sp_apy: '75000000000000000', // 7.5%
-			sp_apy_avg_1d: '72000000000000000', // 7.2%
-			sp_apy_avg_7d: '78000000000000000', // 7.8%
-			value_locked: '50000000000000000000000000' // 50M USD
+			coll_active: '10000', // 10,000 ETH
+			coll_default: '100', // 100 ETH
+			coll_price: '3000',
+			sp_deposits: '8000000', // 8M BOLD
+			interest_accrual_1y: '400000', // 400K BOLD
+			interest_pending: '50000', // 50K BOLD
+			batch_management_fees_pending: '5000', // 5K BOLD
+			debt_pending: '15000000', // 15M BOLD
+			coll_value: '30000000', // 30M USD
+			sp_apy: '0.075', // 7.5%
+			sp_apy_avg_1d: '0.072', // 7.2%
+			sp_apy_avg_7d: '0.078', // 7.8%
+			value_locked: '50000000' // 50M USD
 		},
 		WSTETH: {
-			coll_active: '5000000000000000000000',
-			coll_default: '50000000000000000000',
-			coll_price: '3500000000000000000000',
-			sp_deposits: '6000000000000000000000000',
-			interest_accrual_1y: '300000000000000000000000',
-			interest_pending: '30000000000000000000000',
-			batch_management_fees_pending: '3000000000000000000000',
-			debt_pending: '10000000000000000000000000',
-			coll_value: '17500000000000000000000000',
-			sp_apy: '65000000000000000', // 6.5%
-			sp_apy_avg_7d: '68000000000000000', // 6.8%
-			value_locked: '40000000000000000000000000'
+			coll_active: '5000',
+			coll_default: '50',
+			coll_price: '3500',
+			sp_deposits: '6000000',
+			interest_accrual_1y: '300000',
+			interest_pending: '30000',
+			batch_management_fees_pending: '3000',
+			debt_pending: '10000000',
+			coll_value: '17500000',
+			sp_apy: '0.065', // 6.5%
+			sp_apy_avg_7d: '0.068', // 6.8%
+			value_locked: '40000000'
 		},
 		RETH: {
-			coll_active: '3000000000000000000000',
-			coll_default: '30000000000000000000',
-			coll_price: '3200000000000000000000',
-			sp_deposits: '6000000000000000000000000',
-			interest_accrual_1y: '250000000000000000000000',
-			interest_pending: '25000000000000000000000',
-			batch_management_fees_pending: '2500000000000000000000',
-			debt_pending: '8000000000000000000000000',
-			coll_value: '9600000000000000000000000',
-			sp_apy: '55000000000000000', // 5.5%
-			value_locked: '30000000000000000000000000'
+			coll_active: '3000',
+			coll_default: '30',
+			coll_price: '3200',
+			sp_deposits: '6000000',
+			interest_accrual_1y: '250000',
+			interest_pending: '25000',
+			batch_management_fees_pending: '2500',
+			debt_pending: '8000000',
+			coll_value: '9600000',
+			sp_apy: '0.055', // 5.5%
+			value_locked: '30000000'
 		}
 	},
 	boldYield: [
 		{
 			asset: 'BOLD',
-			weekly_apr: '50000000000000000', // 5%
-			tvl: '10000000000000000000000000', // 10M
+			weekly_apr: '0.05', // 5%
+			tvl: '10000000', // 10M
 			link: 'https://example.com/yield',
 			protocol: 'Example Protocol'
 		}
@@ -91,9 +91,9 @@ const mockApiResponse = {
 		protocol: 'Liquity',
 		asset: 'sBOLD',
 		link: 'https://app.liquity.org/sbold',
-		weekly_apr: 60000000000000000, // 6%
+		weekly_apr: 0.06, // 6%
 		total_apr: '6.0%',
-		tvl: 5000000000000000000000000 // 5M
+		tvl: 5000000 // 5M
 	},
 	yBOLD: null
 };

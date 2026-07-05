@@ -6,15 +6,17 @@ import type {
 	VaultStats
 } from '$lib/types';
 import { LIQUITY_STATS_URL } from '$lib/web3/env';
+import { parseEther } from 'viem';
 
 // Parse string to bigint with 18 decimals, returns null if invalid
 function parseBigint(value: string | number | undefined | null): bigint | null {
 	if (value === undefined || value === null || value === '') return null;
 	try {
-		// Handle string values (already in wei format from API)
+		// The API returns human-readable decimal strings (e.g. "0.0342",
+		// "30585472.588886846964484396") — NOT wei. BigInt(value) throws on
+		// them, which used to null out the whole store in production.
 		if (typeof value === 'string') {
-			// The API returns values as strings in wei format
-			return BigInt(value);
+			return parseEther(value);
 		}
 		// Handle number values (need to convert to wei)
 		return BigInt(Math.floor(value * 1e18));
