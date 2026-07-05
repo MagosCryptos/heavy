@@ -27,6 +27,9 @@
 		onmax
 	}: Props = $props();
 
+	const uid = $props.id();
+	const inputId = `${uid}-input`;
+
 	function handleInput(e: Event) {
 		const target = e.target as HTMLInputElement;
 		value = target.value;
@@ -44,18 +47,19 @@
 
 <div class="amount-input" class:has-error={error}>
 	{#if label}
-		<!-- svelte-ignore a11y_label_has_associated_control -->
-		<label class="label">{label}</label>
+		<label class="label" for={inputId}>{label}</label>
 	{/if}
 	<div class="input-container">
 		<div class="input-row">
 			<input
+				id={inputId}
 				type="text"
 				inputmode="decimal"
 				class="input"
 				{placeholder}
 				{disabled}
 				{value}
+				aria-label={label ? undefined : symbol}
 				oninput={handleInput}
 			/>
 			<div class="token">

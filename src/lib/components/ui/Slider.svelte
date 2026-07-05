@@ -30,6 +30,9 @@
 	const displayMinLabel = $derived(minLabel || String(min));
 	const displayMaxLabel = $derived(maxLabel || String(max));
 
+	const uid = $props.id();
+	const labelId = `${uid}-label`;
+
 	function handleInput(e: Event) {
 		const target = e.target as HTMLInputElement;
 		value = parseFloat(target.value);
@@ -41,7 +44,7 @@
 	{#if label || valueLabel}
 		<div class="slider-header">
 			{#if label}
-				<span class="slider-label">{label}</span>
+				<span class="slider-label" id={labelId}>{label}</span>
 			{/if}
 			{#if valueLabel}
 				<span class="slider-value">{valueLabel}</span>
@@ -57,6 +60,9 @@
 		{step}
 		{disabled}
 		{value}
+		aria-labelledby={label ? labelId : undefined}
+		aria-label={label ? undefined : 'Slider'}
+		aria-valuetext={valueLabel || undefined}
 		oninput={handleInput}
 	/>
 

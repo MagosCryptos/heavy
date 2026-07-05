@@ -16,20 +16,39 @@
 		onchange
 	}: Props = $props();
 
+	let tabRefs = $state<HTMLButtonElement[]>([]);
+
 	function selectTab(tabId: string) {
 		active = tabId;
 		onchange?.(tabId);
 	}
+
+	// Arrow keys move between tabs (roving tabindex: only the active tab is a
+	// tab stop), Home/End jump to the ends. Matches the WAI-ARIA tablist pattern.
+	function handleKeydown(e: KeyboardEvent, index: number) {
+		let next = -1;
+		if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (index + 1) % tabs.length;
+		else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (index - 1 + tabs.length) % tabs.length;
+		else if (e.key === 'Home') next = 0;
+		else if (e.key === 'End') next = tabs.length - 1;
+		else return;
+		e.preventDefault();
+		selectTab(tabs[next].id);
+		tabRefs[next]?.focus();
+	}
 </script>
 
 <div class="tabs" role="tablist">
-	{#each tabs as tab (tab.id)}
+	{#each tabs as tab, i (tab.id)}
 		<button
 			class="tab"
 			class:active={tab.id === active}
 			role="tab"
 			aria-selected={tab.id === active}
+			tabindex={tab.id === active ? 0 : -1}
+			bind:this={tabRefs[i]}
 			onclick={() => selectTab(tab.id)}
+			onkeydown={(e) => handleKeydown(e, i)}
 		>
 			{tab.label}
 		</button>

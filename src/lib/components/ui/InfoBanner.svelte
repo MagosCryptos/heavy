@@ -14,7 +14,15 @@
 </script>
 
 {#if show}
-	<div class="info-banner" class:warning={variant === 'warning'} class:error={variant === 'error'} class:info={variant === 'info'} class:success={variant === 'success'}>
+	<div
+		class="info-banner"
+		class:warning={variant === 'warning'}
+		class:error={variant === 'error'}
+		class:info={variant === 'info'}
+		class:success={variant === 'success'}
+		role={variant === 'error' ? 'alert' : 'status'}
+		aria-live={variant === 'error' ? 'assertive' : 'polite'}
+	>
 		{#if icon}
 			<span class="icon">
 				{@render icon()}

@@ -21,6 +21,9 @@
 		onmodechange
 	}: Props = $props();
 
+	const uid = $props.id();
+	const inputId = `${uid}-input`;
+
 	function handleInput(e: Event) {
 		const target = e.target as HTMLInputElement;
 		value = target.value;
@@ -35,8 +38,7 @@
 
 <div class="interest-rate-field" class:has-error={error}>
 	<div class="header">
-		<!-- svelte-ignore a11y_label_has_associated_control -->
-		<label class="label">{label}</label>
+		<label class="label" for={inputId}>{label}</label>
 		<div class="mode-toggle">
 			<button
 				type="button"
@@ -60,6 +62,7 @@
 	{#if mode === 'manual'}
 		<div class="input-container">
 			<input
+				id={inputId}
 				type="text"
 				inputmode="decimal"
 				class="input"
