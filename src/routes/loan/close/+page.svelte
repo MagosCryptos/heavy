@@ -6,9 +6,10 @@
 	import {
 		txContext,
 		getCloseTroveFlowDefinition,
+		getLatestTroveData,
 		type CloseTroveRequest
 	} from '$lib/transactions';
-	import type { CollateralSymbol } from '$lib/types';
+	import type { BranchId, CollateralSymbol } from '$lib/types';
 
 	// Get loan context from layout
 	const loanContext = getLoanContext();
@@ -17,16 +18,46 @@
 	// submit a transaction built from it
 	const hasTrove = $derived(loanContext.trove !== null);
 
-	// Use real loan data
+	// Live on-chain trove state: the close flow repays the ENTIRE debt
+	// (principal + accrued interest + redistribution gains), so the
+	// displayed repay amount comes from the same on-chain read
+	let latestDebt = $state<{ entireDebt: bigint; accruedInterest: bigint } | null>(null);
+
+	$effect(() => {
+		const trove = loanContext.trove;
+		if (!trove) {
+			latestDebt = null;
+			return;
+		}
+		let cancelled = false;
+		getLatestTroveData(trove.collateralIndex as BranchId, BigInt(trove.troveId))
+			.then((data) => {
+				if (!cancelled) {
+					latestDebt = { entireDebt: data.entireDebt, accruedInterest: data.accruedInterest };
+				}
+			})
+			.catch((error) => {
+				console.error('Failed to fetch latest trove debt:', error);
+				if (!cancelled) latestDebt = null;
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	// Use real loan data; fall back to the subgraph snapshot until the
+	// on-chain read lands
 	const loan = $derived({
 		collateralSymbol: loanData.collateralSymbol,
 		collateralAmount: loanData.collateralAmount,
 		debtAmount: loanData.debtAmount,
 		interestRate: loanData.interestRate,
-		accruedInterest: 0 // TODO: Calculate from subgraph
+		accruedInterest: latestDebt !== null ? Number(latestDebt.accruedInterest) / 1e18 : 0
 	});
 
-	const totalDebt = $derived(loan.debtAmount + loan.accruedInterest);
+	const totalDebt = $derived(
+		latestDebt !== null ? Number(latestDebt.entireDebt) / 1e18 : loan.debtAmount
+	);
 	// Price only decorates the USD estimate — closing itself never needs it
 	const collateralPrice = $derived(
 		prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null
