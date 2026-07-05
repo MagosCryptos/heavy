@@ -4,7 +4,7 @@
 	import { Amount, TokenAmount } from '$lib/components/display';
 	import { Button, TokenIcon, Alert, Slider } from '$lib/components/ui';
 	import { TxModal } from '$lib/components/transactions';
-	import { wallet, prices } from '$lib/stores';
+	import { wallet, prices, shutdown } from '$lib/stores';
 	import {
 		txContext,
 		getRedeemBoldFlowDefinition,
@@ -246,6 +246,16 @@
 
 <Screen title="Redeem BOLD" subtitle="Exchange BOLD for underlying collateral at $1 value">
 	<div class="redeem-container">
+		<!-- Shutdown branches are excluded from standard redemptions -->
+		{#if shutdown.branchesInShutdown.length > 0}
+			<Alert variant="warning" title="Branch Shutdown Detected">
+				The {shutdown.branchNamesInShutdown}
+				branch{shutdown.branchesInShutdown.length > 1 ? 'es are' : ' is'} shut down. Standard
+				redemptions draw only from active branches. You can
+				<a href="/redeem/shutdown">redeem from shutdown branches with a 2% bonus and a 0% fee</a>.
+			</Alert>
+		{/if}
+
 		<AmountInput
 			bind:value={redeemAmount}
 			symbol="BOLD"
