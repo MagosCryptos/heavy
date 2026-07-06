@@ -55,16 +55,18 @@
 		});
 	});
 
-	// Calculate total allocation percentage
-	const totalAllocationPercent = $derived(
-		Object.values(voteAllocations).reduce((sum, v) => sum + (v?.percentage ?? 0) * 100, 0)
-	);
-
 	// Allocations that can actually be submitted: votes on inactive
 	// initiatives revert on-chain and are dropped from the vote args (their
 	// reset is handled by the flow's on-chain candidate recomputation)
 	const submittableAllocations = $derived(
 		filterVoteAllocationsForSubmission(voteAllocations, initiativeStatuses)
+	);
+
+	// Total percentage over the SUBMITTABLE set only. Inactive allocations are
+	// cleared on-chain by the flow, so they must not count against the 100% cap
+	// (otherwise "Cast Votes" is wrongly disabled) nor trigger the over-100 warning.
+	const totalAllocationPercent = $derived(
+		Object.values(submittableAllocations).reduce((sum, v) => sum + (v?.percentage ?? 0) * 100, 0)
 	);
 
 	// Check if we can submit

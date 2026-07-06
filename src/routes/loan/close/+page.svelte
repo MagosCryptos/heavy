@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
 	import { Amount, TokenAmount } from '$lib/components/display';
 	import { Button, Checkbox, Alert } from '$lib/components/ui';
 	import { wallet, prices } from '$lib/stores';
@@ -306,7 +308,7 @@
 
 	<p class="alternative">
 		Need to adjust your position instead?
-		<a href="/loan/colldebt">Update your collateral or debt</a>
+		<a href={resolve('/loan/colldebt') + page.url.search}>Update your collateral or debt</a>
 	</p>
 </div>
 

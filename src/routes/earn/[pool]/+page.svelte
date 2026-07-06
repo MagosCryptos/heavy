@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { Screen } from '$lib/components/layout';
 	import { AmountInput } from '$lib/components/forms';
 	import { Amount, TokenAmount } from '$lib/components/display';
@@ -28,6 +30,14 @@
 	// Map pool symbol to branch ID
 	const BRANCH_IDS: Record<string, BranchId> = { ETH: 0, WSTETH: 1, RETH: 2 };
 	const branchId = $derived(BRANCH_IDS[pool] ?? 0);
+
+	// An unknown pool param would silently render branch 0 (ETH) — funds routed
+	// to the wrong/mislabeled pool. Bounce back to the pool list instead.
+	$effect(() => {
+		if (!(pool in BRANCH_IDS)) {
+			goto(resolve('/earn'), { replaceState: true });
+		}
+	});
 
 	// Pool stats don't depend on the wallet — fetch once on mount so a wallet
 	// change doesn't needlessly refetch them.
@@ -111,10 +121,12 @@
 		boldBalance !== null &&
 		parseAmount(depositAmount) <= boldBalance
 	);
+	// Compare against the exact on-chain deposit (bigint), not the lossy float
+	// display value — a float Max can round above the true balance and revert.
 	const isValidWithdraw = $derived(
 		wallet.isConnected &&
-		parseFloat(withdrawAmount) > 0 &&
-		parseFloat(withdrawAmount) <= poolData.yourDeposit
+		parseAmount(withdrawAmount) > 0n &&
+		parseAmount(withdrawAmount) <= (userPosition?.deposit ?? 0n)
 	);
 	const hasRewards = $derived(poolData.earnedRewards > 0 || poolData.earnedYield > 0);
 
@@ -254,7 +266,7 @@
 						bind:value={withdrawAmount}
 						symbol="BOLD"
 						label="Withdraw Amount"
-						maxValue={poolData.yourDeposit.toString()}
+						maxValue={userPosition ? formatEther(userPosition.deposit) : ''}
 					/>
 					{#if !wallet.isConnected}
 						<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
