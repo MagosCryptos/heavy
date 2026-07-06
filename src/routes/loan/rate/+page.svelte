@@ -30,6 +30,7 @@
 	let interestRate = $state('5.5');
 	let rateMode = $state<'manual' | 'delegate'>('manual');
 	let isSubmitting = $state(false);
+	let userEdited = $state(false);
 	let showDelegateModal = $state(false);
 	let selectedDelegate = $state<Delegate | null>(null);
 
@@ -42,6 +43,15 @@
 	const newRate = $derived(parseFloat(interestRate) || 0);
 	const yearlyInterest = $derived((currentDebt * newRate) / 100);
 	const rateChange = $derived(newRate - currentRate);
+
+	// Seed the field with the trove's current rate (once it loads) until the
+	// user edits it, so the preview's rate change starts at 0 instead of a
+	// misleading default like 5.5%.
+	$effect(() => {
+		if (!userEdited && currentRate > 0) {
+			interestRate = String(currentRate);
+		}
+	});
 
 	// Validation
 	const isValidManualChange = $derived(
@@ -149,6 +159,7 @@
 		bind:value={interestRate}
 		bind:mode={rateMode}
 		label="New Interest Rate"
+		onchange={() => (userEdited = true)}
 	/>
 
 	<!-- Rate Preview -->

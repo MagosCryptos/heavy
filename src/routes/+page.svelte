@@ -140,7 +140,7 @@
 	]);
 </script>
 
-<Screen title="Dashboard" maxWidth="lg">
+<Screen title="Dashboard">
 	<!-- Protocol Stats Section -->
 	<section class="stats-section">
 		<StatCard label="Total BOLD Minted">

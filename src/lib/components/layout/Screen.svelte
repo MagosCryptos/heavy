@@ -4,7 +4,6 @@
 	interface Props {
 		title?: string;
 		subtitle?: string;
-		maxWidth?: 'sm' | 'md' | 'lg' | 'full';
 		children: Snippet;
 		actions?: Snippet;
 	}
@@ -12,20 +11,12 @@
 	let {
 		title = '',
 		subtitle = '',
-		maxWidth = 'md',
 		children,
 		actions
 	}: Props = $props();
-
-	const maxWidthMap = {
-		sm: '480px',
-		md: '640px',
-		lg: '960px',
-		full: '100%'
-	};
 </script>
 
-<main class="screen" style="--max-width: {maxWidthMap[maxWidth]}">
+<main class="screen">
 	{#if title || actions}
 		<div class="header">
 			<div class="titles">

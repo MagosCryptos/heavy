@@ -27,7 +27,8 @@
 		{ label: 'Multiply', href: '/multiply/eth' },
 		{ label: 'Earn', href: '/earn' },
 		{ label: 'Stake', href: '/stake' },
-		{ label: 'Redeem', href: '/redeem' }
+		{ label: 'Redeem', href: '/redeem' },
+		{ label: 'Account', href: '/account' }
 	];
 
 	let { navItems = defaultNavItems }: Props = $props();
@@ -48,7 +49,7 @@
 		</a>
 
 		<nav class="nav">
-			{#each navItems as item}
+			{#each navItems as item (item.href)}
 				<a href={item.href} class="nav-link" class:active={isActive(item.href)}>
 					{item.label}
 				</a>

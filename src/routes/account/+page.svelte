@@ -249,17 +249,6 @@
 				{/each}
 			</div>
 		</div>
-
-		<!-- Faucet (Testnet only) -->
-		<div class="faucet-section">
-			<h2 class="section-title">Testnet Faucet</h2>
-			<p class="faucet-description">Get test tokens for development and testing.</p>
-			<div class="faucet-buttons">
-				<Button variant="secondary">Get Test ETH</Button>
-				<Button variant="secondary">Get Test BOLD</Button>
-				<Button variant="secondary">Get Test LQTY</Button>
-			</div>
-		</div>
 	</div>
 
 	<!-- Transaction Modal -->
@@ -324,7 +313,6 @@
 	}
 
 	.balances-section,
-	.faucet-section,
 	.surplus-section {
 		display: flex;
 		flex-direction: column;
@@ -416,14 +404,4 @@
 		margin: 0;
 	}
 
-	.faucet-description {
-		color: var(--color-content-alt);
-		margin: 0;
-	}
-
-	.faucet-buttons {
-		display: flex;
-		gap: var(--space-12);
-		flex-wrap: wrap;
-	}
 </style>

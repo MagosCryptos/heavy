@@ -49,9 +49,11 @@ class ProtocolStatsStore {
 		const minCollRatioByBranch: Record<number, number> = { 0: 110, 1: 120, 2: 120 };
 		if (this.collaterals) {
 			for (const coll of this.collaterals.collaterals) {
-				// Convert from 18 decimals to percentage
+				// Convert 18-decimal ratio to a percentage, keeping 2 decimals.
+				// Dividing by 1e16 in BigInt would truncate a fractional MCR
+				// (e.g. 112.5% -> 112); scale by 1e14 then /100 to preserve it.
 				minCollRatioByBranch[coll.collIndex] =
-					Number(BigInt(coll.minCollRatio) / BigInt(1e16));
+					Number(BigInt(coll.minCollRatio) / 10n ** 14n) / 100;
 			}
 		}
 

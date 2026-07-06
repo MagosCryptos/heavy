@@ -4,7 +4,7 @@
 	interface NavItem {
 		label: string;
 		href: string;
-		icon: 'dashboard' | 'borrow' | 'multiply' | 'earn' | 'stake' | 'account';
+		icon: 'dashboard' | 'borrow' | 'multiply' | 'earn' | 'stake' | 'redeem' | 'account';
 	}
 
 	// A nav item is active when the current path is its section: exact match for
@@ -26,6 +26,7 @@
 		{ label: 'Multiply', href: '/multiply/eth', icon: 'multiply' },
 		{ label: 'Earn', href: '/earn', icon: 'earn' },
 		{ label: 'Stake', href: '/stake', icon: 'stake' },
+		{ label: 'Redeem', href: '/redeem', icon: 'redeem' },
 		{ label: 'Account', href: '/account', icon: 'account' }
 	];
 
@@ -35,7 +36,7 @@
 </script>
 
 <nav class="bottombar">
-	{#each navItems as item}
+	{#each navItems as item (item.href)}
 		<a href={item.href} class="nav-item" class:active={isActive(item.href)}>
 			<span class="icon">
 				{#if item.icon === 'dashboard'}
@@ -66,6 +67,13 @@
 					<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 						<rect x="3" y="11" width="18" height="10" rx="2" />
 						<path d="M7 11V7a5 5 0 0 1 10 0v4" />
+					</svg>
+				{:else if item.icon === 'redeem'}
+					<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+						<polyline points="17 1 21 5 17 9" />
+						<path d="M3 11V9a4 4 0 0 1 4-4h14" />
+						<polyline points="7 23 3 19 7 15" />
+						<path d="M21 13v2a4 4 0 0 1-4 4H3" />
 					</svg>
 				{:else if item.icon === 'account'}
 					<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
