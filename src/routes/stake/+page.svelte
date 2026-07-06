@@ -41,6 +41,11 @@
 			href: '/stake/vote',
 			title: 'Vote',
 			description: 'Allocate voting power across governance initiatives.'
+		},
+		{
+			href: '/stake/bribes',
+			title: 'Claim Bribes',
+			description: 'Claim bribe rewards from initiatives you voted for.'
 		}
 	];
 </script>

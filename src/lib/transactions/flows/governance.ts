@@ -143,28 +143,37 @@ export function getAllocateVotingPowerFlowDefinition(
 export async function getClaimBribesSteps(
 	request: ClaimBribesRequest
 ): Promise<TxStepDefinition[]> {
-	const steps: TxStepDefinition[] = [];
-
-	// Group claims by initiative for batching
+	// The BribeInitiative contract accepts a whole array of epochs per call and
+	// requires it sorted ascending by epoch. Batch each initiative's claims into
+	// a single claimBribes() step (one tx per initiative, not one per epoch).
+	const byInitiative = new Map<Address, ClaimBribesRequest['claims']>();
 	for (const claim of request.claims) {
-		steps.push({
-			id: `claimBribe-${claim.initiative}-${claim.epoch}`,
-			label: `Claim from ${claim.initiative.slice(0, 8)}...`,
-			execute: async () => {
-				const hash = await writeContract(wagmiConfig, {
-					abi: BribeInitiative,
-					address: claim.initiative,
-					functionName: 'claimBribes',
-					args: [
-						[{
-							epoch: claim.epoch,
-							prevLQTYAllocationEpoch: claim.prevLQTYAllocationEpoch,
-							prevTotalLQTYAllocationEpoch: claim.prevTotalLQTYAllocationEpoch
-						}]
-					]
-				});
+		const list = byInitiative.get(claim.initiative) ?? [];
+		list.push(claim);
+		byInitiative.set(claim.initiative, list);
+	}
 
-				return hash;
+	const steps: TxStepDefinition[] = [];
+	for (const [initiative, claims] of byInitiative) {
+		const claimData = claims
+			.slice()
+			.sort((a, b) => (a.epoch < b.epoch ? -1 : a.epoch > b.epoch ? 1 : 0))
+			.map((c) => ({
+				epoch: c.epoch,
+				prevLQTYAllocationEpoch: c.prevLQTYAllocationEpoch,
+				prevTotalLQTYAllocationEpoch: c.prevTotalLQTYAllocationEpoch
+			}));
+
+		steps.push({
+			id: `claimBribe-${initiative}`,
+			label: `Claim from ${initiative.slice(0, 8)}...`,
+			execute: async () => {
+				return writeContract(wagmiConfig, {
+					abi: BribeInitiative,
+					address: initiative,
+					functionName: 'claimBribes',
+					args: [claimData]
+				});
 			}
 		});
 	}

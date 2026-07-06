@@ -10,8 +10,11 @@
 		type ClaimBribesRequest
 	} from '$lib/transactions';
 	import { wagmiConfig } from '$lib/web3';
-	import { readContract } from '@wagmi/core';
+	import { readContracts } from '@wagmi/core';
 	import { BribeInitiative } from '$lib/abi';
+
+	// Match the reference frontend's bribe scan window.
+	const BRIBING_CHECK_EPOCH_LIMIT = 52;
 
 	interface ClaimableBribe {
 		initiative: Address;
@@ -34,20 +37,13 @@
 	// + post-claim refresh) can't clobber fresh results with stale ones.
 	let fetchToken = 0;
 
-	// Get bribe initiatives the user has voted for
-	const userBribeInitiatives = $derived.by(() => {
-		if (!governance.userState) return [];
-
-		return governance.userState.allocations
-			.filter((a) => a.voteLQTY > 0n) // Only "for" votes earn bribes
-			.map((a) => {
-				const initiative = governance.initiatives.find(
-					(i) => i.address.toLowerCase() === a.initiative.toLowerCase()
-				);
-				return initiative;
-			})
-			.filter((i): i is Initiative => i !== undefined && i.isBribeInitiative);
-	});
+	// All bribe initiatives — not just currently-voted ones. The store's
+	// initiatives list already merges historically-voted initiatives, so a bribe
+	// voted for in a past epoch but since reset to 0 still gets scanned (its
+	// unclaimed bribes are found via allocation history below).
+	const bribeInitiatives = $derived(
+		governance.initiatives.filter((i): i is Initiative => i.isBribeInitiative)
+	);
 
 	// Total claimable amounts
 	const totalClaimableBold = $derived(
@@ -71,12 +67,16 @@
 		try {
 			const currentEpoch = governance.governanceState.epoch;
 			const epochStart = governance.governanceState.epochStart;
-			const bribeInitiatives = userBribeInitiatives;
 
-			if (bribeInitiatives.length === 0) {
+			// Only completed epochs are claimable (the current epoch is still open).
+			// Scan up to BRIBING_CHECK_EPOCH_LIMIT completed epochs, like the reference.
+			const completedEpochs = Number(currentEpoch) - 1;
+			if (completedEpochs < 1 || bribeInitiatives.length === 0) {
 				isLoading = false;
 				return;
 			}
+			const epochsToCheck = Math.min(completedEpochs, BRIBING_CHECK_EPOCH_LIMIT);
+			const startEpoch = Math.max(1, completedEpochs - epochsToCheck + 1);
 
 			// The on-chain claim requires, for each claimed epoch, the exact epoch
 			// at which the user's (and the total) allocation was last set at or
@@ -96,48 +96,52 @@
 					await governance.fetchTotalAllocationHistory(initiative.address)
 				).sort((a, b) => b.epoch - a.epoch);
 
-				// Check last few epochs for unclaimed bribes
-				const epochsToCheck = Math.min(Number(currentEpoch), 10);
-
-				for (let e = 1; e <= epochsToCheck; e++) {
-					const epoch = currentEpoch - BigInt(e);
-					if (epoch <= 0n) continue;
-					const epochNum = Number(epoch);
-
-					// Check if already claimed
-					const claimed = await readContract(wagmiConfig, {
+				// One batched multicall per initiative: [claimedBribeAtEpoch,
+				// bribeByEpoch] interleaved across the whole epoch window.
+				const contracts = [];
+				for (let epoch = startEpoch; epoch <= completedEpochs; epoch++) {
+					const e = BigInt(epoch);
+					contracts.push({
 						abi: BribeInitiative,
 						address: initiative.address,
-						functionName: 'claimedBribeAtEpoch',
-						args: [wallet.address as Address, epoch]
+						functionName: 'claimedBribeAtEpoch' as const,
+						args: [wallet.address as Address, e] as const
 					});
+					contracts.push({
+						abi: BribeInitiative,
+						address: initiative.address,
+						functionName: 'bribeByEpoch' as const,
+						args: [e] as const
+					});
+				}
+				const results = await readContracts(wagmiConfig, { allowFailure: false, contracts });
 
+				for (let epoch = startEpoch; epoch <= completedEpochs; epoch++) {
+					const base = (epoch - startEpoch) * 2;
+					const claimed = results[base] as boolean;
 					if (claimed) continue;
 
-					// Get bribe pool + already-claimed voting power for this epoch
-					const bribeData = await readContract(wagmiConfig, {
-						abi: BribeInitiative,
-						address: initiative.address,
-						functionName: 'bribeByEpoch',
-						args: [epoch]
-					}) as [bigint, bigint, bigint];
-
-					const [remainingBold, remainingToken, claimedVotes] = bribeData;
-
+					const [remainingBold, remainingToken, claimedVotes] = results[base + 1] as [
+						bigint,
+						bigint,
+						bigint
+					];
 					// Skip if no bribes available
 					if (remainingBold === 0n && remainingToken === 0n) continue;
 
+					const epochBig = BigInt(epoch);
+
 					// Predecessor allocations active at this epoch (history is desc,
 					// so the first entry with epoch <= this one is the active one).
-					const userAllocation = userAllocs.find((a) => a.epoch <= epochNum);
-					const totalAllocation = totalAllocs.find((a) => a.epoch <= epochNum);
+					const userAllocation = userAllocs.find((a) => a.epoch <= epoch);
+					const totalAllocation = totalAllocs.find((a) => a.epoch <= epoch);
 
 					// Skip if the user didn't have a "for" vote active at this epoch
 					if (!userAllocation || userAllocation.voteLQTY === 0n || !totalAllocation) continue;
 
 					// User's share of the bribe is pro-rata by voting power measured
 					// at the epoch's end: userVp / (totalVp - alreadyClaimedVp).
-					const epochEnd = epochStart - (currentEpoch - epoch) * EPOCH_DURATION + EPOCH_DURATION;
+					const epochEnd = epochStart - (currentEpoch - epochBig) * EPOCH_DURATION + EPOCH_DURATION;
 					const userVp = votingPower(userAllocation.voteLQTY, userAllocation.voteOffset, epochEnd);
 					const totalVp = votingPower(totalAllocation.voteLQTY, totalAllocation.voteOffset, epochEnd);
 					const remainingVp = totalVp - claimedVotes;
@@ -154,7 +158,7 @@
 					newClaimableBribes.push({
 						initiative: initiative.address,
 						initiativeName: initiative.name,
-						epoch,
+						epoch: epochBig,
 						boldAmount,
 						tokenAmount,
 						tokenSymbol: bribe?.tokenSymbol,
@@ -235,12 +239,12 @@
 		}
 	}
 
-	// Refetch whenever the inputs change. Reading userBribeInitiatives tracks
-	// both userState and initiatives, so a late-loading initiatives list also
-	// triggers a refetch (previously it could be missed). The token guard in
-	// fetchClaimableBribes keeps overlapping runs from racing.
+	// Refetch whenever the inputs change. Reading bribeInitiatives tracks the
+	// initiatives list, so a late-loading list also triggers a refetch. The token
+	// guard in fetchClaimableBribes keeps overlapping runs from racing.
 	$effect(() => {
-		void userBribeInitiatives;
+		void bribeInitiatives;
+		void governance.userState;
 		if (wallet.address && governance.governanceState) {
 			fetchClaimableBribes();
 		}

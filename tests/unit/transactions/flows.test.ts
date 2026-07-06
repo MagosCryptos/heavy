@@ -527,4 +527,53 @@ describe('Transaction Flow Steps', () => {
 			}
 		});
 	});
+
+	describe('ClaimBribes steps (batched per initiative)', () => {
+		const INIT_A = '0xaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaA' as const;
+		const INIT_B = '0xBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBb' as const;
+		const account = '0x1234567890123456789012345678901234567890' as const;
+
+		it('batches one initiative\'s epochs into a single ascending claimBribes call', async () => {
+			vi.mocked(writeContract).mockClear();
+			const { getClaimBribesSteps } = await import('$lib/transactions/flows/governance');
+
+			// Deliberately out of order to prove the sort.
+			const steps = await getClaimBribesSteps({
+				flowId: 'claimBribes',
+				account,
+				claims: [
+					{ initiative: INIT_A, epoch: 5n, prevLQTYAllocationEpoch: 4n, prevTotalLQTYAllocationEpoch: 4n },
+					{ initiative: INIT_A, epoch: 2n, prevLQTYAllocationEpoch: 1n, prevTotalLQTYAllocationEpoch: 1n }
+				]
+			});
+
+			expect(steps).toHaveLength(1);
+			await steps[0].execute();
+
+			const call = vi.mocked(writeContract).mock.calls[0][1] as unknown as {
+				functionName: string;
+				address: string;
+				args: [Array<{ epoch: bigint }>];
+			};
+			expect(call.functionName).toBe('claimBribes');
+			expect(call.address).toBe(INIT_A);
+			expect(call.args[0].map((c) => c.epoch)).toEqual([2n, 5n]); // sorted ascending
+		});
+
+		it('emits one step per distinct initiative', async () => {
+			const { getClaimBribesSteps } = await import('$lib/transactions/flows/governance');
+
+			const steps = await getClaimBribesSteps({
+				flowId: 'claimBribes',
+				account,
+				claims: [
+					{ initiative: INIT_A, epoch: 2n, prevLQTYAllocationEpoch: 1n, prevTotalLQTYAllocationEpoch: 1n },
+					{ initiative: INIT_B, epoch: 3n, prevLQTYAllocationEpoch: 2n, prevTotalLQTYAllocationEpoch: 2n }
+				]
+			});
+
+			expect(steps).toHaveLength(2);
+			expect(steps.map((s) => s.id)).toEqual([`claimBribe-${INIT_A}`, `claimBribe-${INIT_B}`]);
+		});
+	});
 });
