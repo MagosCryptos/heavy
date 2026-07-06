@@ -23,30 +23,30 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">33.33% </span>
+                <span class="strong">45% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>4/12</span>
+                <span class='fraction'>9/20</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">25% </span>
+                <span class="strong">30% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>1/4</span>
+                <span class='fraction'>3/10</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">50% </span>
+                <span class="strong">40% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>1/2</span>
+                <span class='fraction'>2/5</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">80% </span>
+                <span class="strong">55.55% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>4/5</span>
+                <span class='fraction'>5/9</span>
             </div>
         
             
@@ -178,7 +178,16 @@
 <a name='L113'></a><a href='#L113'>113</a>
 <a name='L114'></a><a href='#L114'>114</a>
 <a name='L115'></a><a href='#L115'>115</a>
-<a name='L116'></a><a href='#L116'>116</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L116'></a><a href='#L116'>116</a>
+<a name='L117'></a><a href='#L117'>117</a>
+<a name='L118'></a><a href='#L118'>118</a>
+<a name='L119'></a><a href='#L119'>119</a>
+<a name='L120'></a><a href='#L120'>120</a>
+<a name='L121'></a><a href='#L121'>121</a>
+<a name='L122'></a><a href='#L122'>122</a>
+<a name='L123'></a><a href='#L123'>123</a>
+<a name='L124'></a><a href='#L124'>124</a>
+<a name='L125'></a><a href='#L125'>125</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -195,6 +204,13 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">3x</span>
@@ -203,7 +219,9 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">3x</span>
@@ -309,20 +327,29 @@
 	}: Props = $props();
 &nbsp;
 	let visible = $state(false);
+&nbsp;
+	const tooltipId = $props.id();
 &lt;/script&gt;
 &nbsp;
-&lt;!-- svelte-ignore a11y_no_static_element_interactions --&gt;
-&lt;<span class="cstat-no" title="statement not covered" ><span class="cstat-no" title="statement not covered" ><span class="cstat-no" title="statement not covered" ><span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >div</span></span></span></span></span>
+&lt;!--
+	Focusable so keyboard users can reveal the tooltip, and using the bubbling
+	focusin/focusout so focus on a focusable child (e.g. an icon button) counts
+	too. aria-describedby links the trigger to the tooltip text.
+--&gt;
+&lt;!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex (intentional: focusable tooltip trigger) --&gt;
+&lt;<span class="cstat-no" title="statement not covered" ><span class="cstat-no" title="statement not covered" >div</span></span>
 	class="tooltip-wrapper"
-	role="presentation"
+	tabindex="0"
+	aria-describedby={visible<span class="branch-1 cbranch-no" title="branch not covered" > &amp;&amp; text ? <span class="branch-0 cbranch-no" title="branch not covered" >t</span>ooltipId </span>: undefined}
 	onmouseenter={() =&gt; visible = true}
 	onmouseleave={() =&gt; visible = false}
-	onfocus={() =&gt; visible = true}
-	onblur={() =&gt; visible = false}
+	onfocusin<span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >={() =&gt; v</span>isible = true}</span>
+	onfocusout<span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >={() =&gt; v</span>isible = false}</span>
+	onkeydown<span class="fstat-no" title="function not covered" >={(e</span>) =&gt; { if (<span class="cstat-no" title="statement not covered" >e.key === 'Escape'<span class="cstat-no" title="statement not covered" >) visible = false; }</span></span>}
 &gt;
 	{@render children()}
 	{#if visible<span class="cstat-no" title="statement not covered" ><span class="branch-1 cbranch-no" title="branch not covered" > &amp;&amp; text}</span></span>
-		&lt;<span class="cstat-no" title="statement not covered" ><span class="cstat-no" title="statement not covered" >div<span class="cstat-no" title="statement not covered" > class="tooltip {p</span></span>osition}" role="tooltip"&gt;</span>
+		&lt;<span class="cstat-no" title="statement not covered" ><span class="cstat-no" title="statement not covered" ><span class="cstat-no" title="statement not covered" >div<span class="cstat-no" title="statement not covered" > id={t</span></span>ooltipId} class="tooltip {p</span>osition}" role="tooltip"&gt;</span>
 			{text}
 		&lt;/div&gt;
 	{/if}
@@ -415,7 +442,7 @@
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-01-03T08:59:05.626Z
+                at 2026-07-06T13:55:31.778Z
             </div>
         <script src="../../../../prettify.js"></script>
         <script>

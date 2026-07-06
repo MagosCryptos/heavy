@@ -23,30 +23,30 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">82.14% </span>
+                <span class="strong">83.07% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>46/56</span>
+                <span class='fraction'>54/65</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">70% </span>
+                <span class="strong">68.75% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>7/10</span>
+                <span class='fraction'>11/16</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">62.5% </span>
+                <span class="strong">66.66% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>5/8</span>
+                <span class='fraction'>4/6</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">76.66% </span>
+                <span class="strong">78.78% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>23/30</span>
+                <span class='fraction'>26/33</span>
             </div>
         
             
@@ -254,7 +254,14 @@
 <a name='L189'></a><a href='#L189'>189</a>
 <a name='L190'></a><a href='#L190'>190</a>
 <a name='L191'></a><a href='#L191'>191</a>
-<a name='L192'></a><a href='#L192'>192</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L192'></a><a href='#L192'>192</a>
+<a name='L193'></a><a href='#L193'>193</a>
+<a name='L194'></a><a href='#L194'>194</a>
+<a name='L195'></a><a href='#L195'>195</a>
+<a name='L196'></a><a href='#L196'>196</a>
+<a name='L197'></a><a href='#L197'>197</a>
+<a name='L198'></a><a href='#L198'>198</a>
+<a name='L199'></a><a href='#L199'>199</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -282,6 +289,10 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">8x</span>
+<span class="cline-any cline-yes">8x</span>
+<span class="cline-any cline-yes">8x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
@@ -300,12 +311,15 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">8x</span>
 <span class="cline-any cline-yes">8x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">8x</span>
 <span class="cline-any cline-yes">8x</span>
 <span class="cline-any cline-yes">8x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -474,6 +488,10 @@
 		onmax
 	}: Props = $props();
 &nbsp;
+	const uid = $props.id();
+	const inputId = `${uid}-input`;
+	const errorId = `${uid}-error`;
+&nbsp;
 	function <span class="fstat-no" title="function not covered" >handleInput(</span>e: Event) {
 		const target = <span class="cstat-no" title="statement not covered" >e.target </span>as HTMLInputElement;
 <span class="cstat-no" title="statement not covered" >		value = target.value;</span>
@@ -491,18 +509,21 @@
 &nbsp;
 &lt;div class="amount-input" class:has-error={error}&gt;
 	{#if label}
-		&lt;!-- svelte-ignore a11y_label_has_associated_control --&gt;
-		&lt;label class="label"&gt;{label}&lt;/label&gt;
+		&lt;label class="label" for={inputId}&gt;{label}&lt;/label&gt;
 	{/if}
 	&lt;div class="input-container"&gt;
 		&lt;div class="input-row"&gt;
 			&lt;input
+				id={inputId}
 				type="text"
 				inputmode="decimal"
 				class="input"
 				{placeholder}
 				{disabled}
 				{value}
+				aria-label={label ? undefined : symbol}
+				aria-invalid={error ? <span class="branch-0 cbranch-no" title="branch not covered" >'true' </span>: undefined}
+				aria-describedby={error ? <span class="branch-0 cbranch-no" title="branch not covered" >errorId </span>: undefined}
 				oninput={handleInput}
 			/&gt;
 			&lt;div class="token"&gt;
@@ -524,7 +545,7 @@
 		&lt;/div&gt;
 	&lt;/div&gt;
 	{#if <span class="missing-if-branch" title="if path not taken" >I</span>error<span class="cstat-no" title="statement not covered" >}</span>
-		&lt;<span class="cstat-no" title="statement not covered" >span<span class="cstat-no" title="statement not covered" > class="error"&gt;{<span class="cstat-no" title="statement not covered" ><span class="fstat-no" title="function not covered" >e</span></span>rror}</span>&lt;/span&gt;</span>
+		&lt;<span class="cstat-no" title="statement not covered" ><span class="cstat-no" title="statement not covered" >span<span class="cstat-no" title="statement not covered" > class="error" id={e</span></span>rrorId} role="alert"&gt;{<span class="cstat-no" title="statement not covered" >e</span>rror}&lt;/span&gt;</span>
 	{/if}
 &lt;/div&gt;
 &nbsp;
@@ -643,7 +664,7 @@
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-01-03T08:59:05.626Z
+                at 2026-07-06T13:55:31.778Z
             </div>
         <script src="../../../../prettify.js"></script>
         <script>
