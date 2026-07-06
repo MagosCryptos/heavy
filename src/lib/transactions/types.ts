@@ -10,7 +10,11 @@ export interface TxStep {
 	id: string;
 	label: string;
 	status: TxStepStatus;
+	// Mined/real transaction hash (used for the explorer link + receipt wait).
 	txHash?: `0x${string}`;
+	// Unresolved Safe proposal hash (a Safe returns this instead of a mined hash;
+	// resolved to txHash once the multisig transaction executes on-chain).
+	safeTxHash?: `0x${string}`;
 	error?: {
 		name: string;
 		message: string;

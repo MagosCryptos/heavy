@@ -1,0 +1,112 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import type { TxRequest, TxStepDefinition } from '$lib/transactions/types';
+
+const SAFE_TX_HASH = ('0x' + 'a'.repeat(64)) as `0x${string}`;
+const MINED_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
+
+let mockWaitForReceipt: ReturnType<typeof vi.fn>;
+let mockGetReceipt: ReturnType<typeof vi.fn>;
+let mockWaitForSafe: ReturnType<typeof vi.fn>;
+let walletMock: { isSafe: boolean };
+
+const request = { flowId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
+
+function makeDefinition(steps: TxStepDefinition[]) {
+	return { title: 'Test Flow', getSteps: async () => steps, getSuccessMessage: () => 'done' };
+}
+
+async function importContext() {
+	const { txContext } = await import('$lib/transactions/context.svelte');
+	return txContext;
+}
+
+describe('txContext Safe/multisig support', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.resetModules();
+
+		mockWaitForReceipt = vi.fn().mockResolvedValue({ status: 'success' });
+		mockGetReceipt = vi.fn().mockRejectedValue(new Error('receipt not found'));
+		mockWaitForSafe = vi.fn().mockResolvedValue(MINED_HASH);
+		walletMock = { isSafe: false };
+
+		vi.doMock('@wagmi/core', () => ({
+			waitForTransactionReceipt: mockWaitForReceipt,
+			getTransactionReceipt: mockGetReceipt
+		}));
+		vi.doMock('$lib/web3', () => ({ wagmiConfig: {}, waitForSafeTransaction: mockWaitForSafe }));
+		vi.doMock('$lib/stores', () => ({ wallet: walletMock }));
+	});
+
+	it('EOA: waits on the submitted hash and never resolves a Safe tx (regression)', async () => {
+		const txContext = await importContext();
+		const execute = vi.fn().mockResolvedValue(MINED_HASH);
+
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
+
+		expect(txContext.flow?.status).toBe('success');
+		expect(mockWaitForSafe).not.toHaveBeenCalled();
+		expect(mockWaitForReceipt).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({ hash: MINED_HASH })
+		);
+		expect(txContext.flow?.steps[0].txHash).toBe(MINED_HASH);
+		expect(txContext.flow?.steps[0].safeTxHash).toBeUndefined();
+	});
+
+	it('Safe: stores safeTxHash, resolves to the mined hash, waits on that', async () => {
+		walletMock.isSafe = true;
+		const txContext = await importContext();
+		const execute = vi.fn().mockResolvedValue(SAFE_TX_HASH);
+
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
+
+		expect(mockWaitForSafe).toHaveBeenCalledWith(SAFE_TX_HASH);
+		expect(mockWaitForReceipt).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({ hash: MINED_HASH })
+		);
+		expect(txContext.flow?.steps[0].txHash).toBe(MINED_HASH);
+		expect(txContext.flow?.status).toBe('success');
+	});
+
+	it('Safe retry with an already-resolved mined hash does not re-poll the Safe service', async () => {
+		walletMock.isSafe = true;
+		const txContext = await importContext();
+		// First receipt wait fails (after resolution), then succeeds on retry.
+		mockWaitForReceipt.mockRejectedValueOnce(new Error('timeout')).mockResolvedValue({
+			status: 'success'
+		});
+		const execute = vi.fn().mockResolvedValue(SAFE_TX_HASH);
+
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
+		expect(txContext.flow?.status).toBe('error');
+		expect(mockWaitForSafe).toHaveBeenCalledTimes(1);
+		expect(txContext.flow?.steps[0].txHash).toBe(MINED_HASH);
+
+		await txContext.retry();
+		expect(txContext.flow?.status).toBe('success');
+		expect(mockWaitForSafe).toHaveBeenCalledTimes(1); // not re-polled (404-loop guard)
+		expect(execute).toHaveBeenCalledTimes(1); // not resubmitted
+	});
+
+	it('resume of an unresolved Safe proposal re-resolves without resubmitting', async () => {
+		walletMock.isSafe = true;
+		const txContext = await importContext();
+		// Resolution fails the first time, succeeds on resume.
+		mockWaitForSafe.mockRejectedValueOnce(new Error('service down')).mockResolvedValue(MINED_HASH);
+		const execute = vi.fn().mockResolvedValue(SAFE_TX_HASH);
+
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
+		expect(txContext.flow?.status).toBe('error');
+		expect(txContext.flow?.steps[0].safeTxHash).toBe(SAFE_TX_HASH);
+		expect(txContext.flow?.steps[0].txHash).toBeUndefined();
+		expect(execute).toHaveBeenCalledTimes(1);
+
+		await txContext.retry();
+		expect(txContext.flow?.status).toBe('success');
+		expect(execute).toHaveBeenCalledTimes(1); // NOT resubmitted (double-propose guard)
+		expect(mockWaitForSafe).toHaveBeenCalledTimes(2); // re-resolved
+		expect(txContext.flow?.steps[0].txHash).toBe(MINED_HASH);
+	});
+});

@@ -3,12 +3,17 @@ import { txContext } from '$lib/transactions/context.svelte';
 
 // Mock wagmi
 vi.mock('@wagmi/core', () => ({
-	waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+	waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
+	getTransactionReceipt: vi.fn().mockRejectedValue(new Error('receipt not found'))
 }));
 
 vi.mock('$lib/web3', () => ({
-	wagmiConfig: {}
+	wagmiConfig: {},
+	waitForSafeTransaction: vi.fn()
 }));
+
+// EOA by default — Safe behavior is exercised in txContext-safe.test.ts.
+vi.mock('$lib/stores', () => ({ wallet: { isSafe: false } }));
 
 describe('TxContextStore', () => {
 	beforeEach(() => {

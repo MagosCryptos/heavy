@@ -53,7 +53,10 @@ vi.mock('$lib/web3', () => ({
 	getProtocolContract: vi.fn(),
 	BRANCHES: [],
 	getBranch: vi.fn(),
-	PROTOCOL_CONTRACTS: {}
+	PROTOCOL_CONTRACTS: {},
+	// Safe support off (empty URL) so fetchSafeStatus early-returns.
+	SAFE_API_URL: '',
+	getSafeStatus: vi.fn()
 }));
 
 // Mock @wagmi/core

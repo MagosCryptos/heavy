@@ -15,5 +15,8 @@ export {
 	WALLET_CONNECT_PROJECT_ID,
 	KNOWN_DELEGATES_URL,
 	KNOWN_INITIATIVES_URL,
-	LIQUITY_GOVERNANCE_URL
+	LIQUITY_GOVERNANCE_URL,
+	SAFE_API_URL,
+	isSafeSupportEnabled
 } from './env';
+export { getSafeStatus, waitForSafeTransaction, type SafeStatus } from './safe';

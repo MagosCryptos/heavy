@@ -37,7 +37,8 @@ describe('txContext retry', () => {
 			waitForTransactionReceipt: mockWaitForTransactionReceipt,
 			getTransactionReceipt: mockGetTransactionReceipt
 		}));
-		vi.doMock('$lib/web3', () => ({ wagmiConfig: {} }));
+		vi.doMock('$lib/web3', () => ({ wagmiConfig: {}, waitForSafeTransaction: vi.fn() }));
+		vi.doMock('$lib/stores', () => ({ wallet: { isSafe: false } }));
 	});
 
 	it('re-executes the failed step and completes the flow', async () => {

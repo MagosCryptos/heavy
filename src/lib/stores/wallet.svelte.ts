@@ -1,6 +1,6 @@
 import { getAccount, watchAccount, disconnect, getBalance } from '@wagmi/core';
 import type { Address } from '$lib/types';
-import { wagmiConfig, openWalletModal } from '$lib/web3';
+import { wagmiConfig, openWalletModal, getSafeStatus, SAFE_API_URL, type SafeStatus } from '$lib/web3';
 import { createSequenceGuard } from '$lib/utils/sequenceGuard';
 
 // Svelte 5 runes-based wallet store
@@ -16,6 +16,12 @@ class WalletStore {
 	ethBalance = $state<bigint | undefined>(undefined);
 	ethBalanceLoading = $state(false);
 
+	// Safe (multisig) detection. Null for a regular EOA or when Safe support is
+	// disabled (PUBLIC_SAFE_API_URL unset), which keeps isSafe false and EOA
+	// behavior identical.
+	safeStatus = $state<SafeStatus | null>(null);
+	isSafe = $derived(this.safeStatus !== null);
+
 	// Derived state
 	shortAddress = $derived(
 		this.address ? `${this.address.slice(0, 6)}...${this.address.slice(-4)}` : undefined
@@ -30,6 +36,7 @@ class WalletStore {
 	// Latest-wins guard so a slow balance fetch for a prior address can't
 	// overwrite a newer one on rapid account changes.
 	#balanceGuard = createSequenceGuard();
+	#safeGuard = createSequenceGuard();
 
 	constructor() {
 		// Initialize only in browser
@@ -47,15 +54,20 @@ class WalletStore {
 		// may never fire if wagmi reports the account synchronously here.
 		if (account.isConnected && account.address) {
 			this.fetchEthBalance();
+			this.fetchSafeStatus();
 		}
 
 		// Watch for account changes
 		this.unwatch = watchAccount(wagmiConfig, {
 			onChange: (account) => {
 				this.updateFromAccount(account);
-				// Fetch balance when connected
+				// Fetch balance + Safe status when connected
 				if (account.isConnected && account.address) {
 					this.fetchEthBalance();
+					this.fetchSafeStatus();
+				} else {
+					this.#safeGuard.invalidate();
+					this.safeStatus = null;
 				}
 			}
 		});
@@ -83,6 +95,8 @@ class WalletStore {
 		await disconnect(wagmiConfig);
 		this.#balanceGuard.invalidate();
 		this.ethBalance = undefined;
+		this.#safeGuard.invalidate();
+		this.safeStatus = null;
 	}
 
 	/**
@@ -109,6 +123,29 @@ class WalletStore {
 			this.ethBalance = undefined;
 		} finally {
 			if (this.#balanceGuard.isCurrent(token)) this.ethBalanceLoading = false;
+		}
+	}
+
+	/**
+	 * Detect whether the connected account is a Safe (multisig). No-op when Safe
+	 * support is disabled, so isSafe stays false and EOA flows are unaffected.
+	 */
+	async fetchSafeStatus() {
+		if (!SAFE_API_URL || !this.address) {
+			this.#safeGuard.invalidate();
+			this.safeStatus = null;
+			return;
+		}
+
+		const token = this.#safeGuard.next();
+		try {
+			const status = await getSafeStatus(this.address);
+			if (!this.#safeGuard.isCurrent(token)) return;
+			this.safeStatus = status;
+		} catch (error) {
+			if (!this.#safeGuard.isCurrent(token)) return;
+			console.error('Failed to fetch Safe status:', error);
+			this.safeStatus = null;
 		}
 	}
 

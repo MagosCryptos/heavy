@@ -1,7 +1,8 @@
 // Transaction flow context store using Svelte 5 runes
 
 import { getTransactionReceipt, waitForTransactionReceipt } from '@wagmi/core';
-import { wagmiConfig } from '$lib/web3';
+import { wagmiConfig, waitForSafeTransaction } from '$lib/web3';
+import { wallet } from '$lib/stores';
 import type {
 	TxFlowState,
 	TxFlowStatus,
@@ -113,8 +114,12 @@ class TxContextStore {
 				// succeed again (rebuild and resubmit), and a still-pending
 				// transaction must be re-waited — never resubmitted, or a
 				// second transaction could double-spend when the first mines.
+				// txHash always means "mined/real hash"; safeTxHash is an
+				// unresolved Safe proposal (a Safe returns this from execute()).
 				const existingHash = flow.steps[i]?.txHash;
+				const existingSafeTxHash = flow.steps[i]?.safeTxHash;
 				let txHash: `0x${string}` | null = null;
+				let safeTxHash: `0x${string}` | null = null;
 
 				if (existingHash) {
 					const receipt = await getTransactionReceipt(wagmiConfig, {
@@ -127,14 +132,20 @@ class TxContextStore {
 						continue;
 					}
 					if (receipt?.status === 'reverted') {
-						this.updateStep(i, { txHash: undefined });
+						this.updateStep(i, { txHash: undefined, safeTxHash: undefined });
 					} else {
 						txHash = existingHash;
 						this.updateStep(i, { status: 'confirming', txHash });
 					}
+				} else if (existingSafeTxHash) {
+					// A Safe proposal was submitted but not yet resolved to a mined
+					// hash: resume by resolving it below — never resubmit (a second
+					// proposal would double-spend once the first executes).
+					safeTxHash = existingSafeTxHash;
+					this.updateStep(i, { status: 'confirming', safeTxHash });
 				}
 
-				if (txHash === null) {
+				if (txHash === null && safeTxHash === null) {
 					// Update step status to pending
 					this.updateStepStatus(i, 'pending');
 
@@ -142,12 +153,34 @@ class TxContextStore {
 					const submitted = await def.execute();
 					if (this._flow !== flow) return;
 
-					// Update with tx hash and wait for confirmation
-					txHash = submitted;
-					this.updateStep(i, { status: 'confirming', txHash });
+					// A Safe returns a safeTxHash (not a mined hash); an EOA
+					// returns the real transaction hash.
+					if (wallet.isSafe) {
+						safeTxHash = submitted;
+						this.updateStep(i, { status: 'confirming', safeTxHash });
+					} else {
+						txHash = submitted;
+						this.updateStep(i, { status: 'confirming', txHash });
+					}
 				}
 
-				// Wait for transaction receipt
+				// Resolve a Safe proposal to its mined hash before the receipt
+				// wait. Gated on !txHash (not wallet.isSafe) so a resolved Safe
+				// retry doesn't re-poll an already-mined hash into a 404 loop.
+				if (!txHash && safeTxHash) {
+					const mined = await waitForSafeTransaction(safeTxHash);
+					if (this._flow !== flow) return;
+					txHash = mined;
+					this.updateStep(i, { txHash: mined });
+				}
+
+				if (!txHash) {
+					// Unreachable: the submit or the Safe resolution set txHash.
+					// Guard defensively for type narrowing.
+					throw new Error('Transaction hash unavailable');
+				}
+
+				// Wait for transaction receipt (always on a mined hash)
 				await waitForTransactionReceipt(wagmiConfig, {
 					hash: txHash,
 					confirmations: 1
