@@ -4,7 +4,7 @@
 import { readContracts } from '@wagmi/core';
 import type { BranchId, CollateralSymbol } from '$lib/types';
 import { wagmiConfig, getBranchContract, BRANCHES } from '$lib/web3';
-import { BRANCH_CCR, isRecoveryMode } from '$lib/utils/risk';
+import { prices } from './prices.svelte';
 import { createSequenceGuard } from '$lib/utils/sequenceGuard';
 
 export interface BranchSafetyStatus {
@@ -46,14 +46,18 @@ class SafetyModeStore {
 		this.error = null;
 
 		try {
-			// Build contract calls to get TCR for each branch
-			const contracts = BRANCHES.map((branch) => {
+			// TroveManager has no public getTCR(); the protocol only exposes the
+			// internal _getTCR(price). Compute TCR client-side the same way the
+			// on-chain LiquityMath._computeCR and the reference frontend do:
+			// TCR = totalColl * price / totalDebt. Emit 3 reads per branch,
+			// flattened into one multicall.
+			const contracts = BRANCHES.flatMap((branch) => {
 				const troveManager = getBranchContract(branch.id, 'TroveManager');
-				return {
-					...troveManager,
-					functionName: 'getTCR' as const,
-					args: [] as const
-				};
+				return [
+					{ ...troveManager, functionName: 'getEntireBranchColl' as const, args: [] as const },
+					{ ...troveManager, functionName: 'getEntireBranchDebt' as const, args: [] as const },
+					{ ...troveManager, functionName: 'CCR' as const, args: [] as const }
+				];
 			});
 
 			const results = await readContracts(wagmiConfig, {
@@ -66,25 +70,43 @@ class SafetyModeStore {
 
 			for (let i = 0; i < BRANCHES.length; i++) {
 				const branch = BRANCHES[i];
-				const result = results[i];
+				const base = i * 3;
+				const collResult = results[base];
+				const debtResult = results[base + 1];
+				const ccrResult = results[base + 2];
+				const collPriceRaw = prices.getRawPrice(branch.symbol);
 
-				if (result.status === 'success' && result.result !== undefined) {
-					// TCR is returned as 18-decimal value (1e18 = 100%)
-					const tcrRaw = result.result as bigint;
-					const tcr = Number(tcrRaw) / 1e18;
-					const ccr = BRANCH_CCR[branch.id] ?? 1.5;
+				if (
+					collResult.status === 'success' &&
+					collResult.result !== undefined &&
+					debtResult.status === 'success' &&
+					debtResult.result !== undefined &&
+					ccrResult.status === 'success' &&
+					ccrResult.result !== undefined &&
+					collPriceRaw !== undefined
+				) {
+					const totalColl = collResult.result as bigint;
+					const totalDebt = debtResult.result as bigint;
+					const ccrRaw = ccrResult.result as bigint;
+
+					// Compare in bigint (all values are 1e18-scaled) to avoid float
+					// rounding at the TCR≈CCR boundary. Zero debt => infinite ratio.
+					const isBelowCcr = totalDebt > 0n && (totalColl * collPriceRaw) / totalDebt < ccrRaw;
 
 					statuses.push({
 						branchId: branch.id,
 						symbol: branch.symbol,
-						tcr,
-						ccr,
-						isBelowCcr: isRecoveryMode(tcr, branch.id)
+						tcr:
+							totalDebt === 0n
+								? Infinity
+								: Number((totalColl * collPriceRaw) / totalDebt) / 1e18,
+						ccr: Number(ccrRaw) / 1e18,
+						isBelowCcr
 					});
 				} else {
-					// Per-call failure: preserve the last known status so a
-					// branch already in safety mode can't silently flip back on a
-					// transient RPC blip (fail closed).
+					// Per-branch failure (any read failed, or no price yet): preserve
+					// the last known status so a branch already in safety mode can't
+					// silently flip back on a transient RPC blip (fail closed).
 					const prior = previous.find((b) => b.branchId === branch.id);
 					if (prior) statuses.push(prior);
 				}

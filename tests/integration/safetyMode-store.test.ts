@@ -21,18 +21,24 @@ vi.mock('$lib/web3', () => ({
 	]
 }));
 
-// Mock risk utilities
-vi.mock('$lib/utils/risk', () => ({
-	BRANCH_CCR: {
-		0: 1.5, // ETH: 150%
-		1: 1.6, // WSTETH: 160%
-		2: 1.6 // RETH: 160%
-	},
-	isRecoveryMode: (tcr: number, branchId: number) => {
-		const ccrs: Record<number, number> = { 0: 1.5, 1: 1.6, 2: 1.6 };
-		return tcr < (ccrs[branchId] ?? 1.5);
+// Mock prices store (getRawPrice returns 18-dec bigint per symbol). Tests can
+// mutate mockPrices to simulate a missing price. Defaults to $1 = 1e18.
+const { mockPrices } = vi.hoisted(() => ({
+	mockPrices: {
+		ETH: 10n ** 18n,
+		WSTETH: 10n ** 18n,
+		RETH: 10n ** 18n
+	} as Record<string, bigint | undefined>
+}));
+vi.mock('$lib/stores/prices.svelte', () => ({
+	prices: {
+		getRawPrice: (symbol: string) => mockPrices[symbol]
 	}
 }));
+
+const ONE_E18 = 10n ** 18n;
+const ETH_CCR_RAW = 15n * 10n ** 17n; // 1.5e18 (150%)
+const LST_CCR_RAW = 16n * 10n ** 17n; // 1.6e18 (160%)
 
 // TCR values in 18-decimal format
 const TCR_HEALTHY_ETH = BigInt(2e18); // 200% - well above 150% CCR
@@ -42,16 +48,20 @@ const TCR_BELOW_CCR_ETH = BigInt(1.4e18); // 140% - below 150% CCR (safety mode)
 const TCR_BELOW_CCR_WSTETH = BigInt(1.55e18); // 155% - below 160% CCR (safety mode)
 const TCR_AT_EDGE_RETH = BigInt(1.6e18); // 160% - exactly at CCR (not in safety mode)
 
-// Helper to create mock contract results
+// The store now reads [getEntireBranchColl, getEntireBranchDebt, CCR] per branch
+// and computes TCR = coll * price / debt. To hit a target TCR we set
+// coll = targetTcr, debt = 1e18, and price = 1e18 (from the prices mock), which
+// yields TCR == targetTcr; each branch supplies its own CCR read.
 function createMockTcrResults(
 	ethTcr: bigint,
 	wstethTcr: bigint,
 	rethTcr: bigint
 ): { result: bigint; status: 'success' }[] {
+	const ok = (result: bigint) => ({ result, status: 'success' as const });
 	return [
-		{ result: ethTcr, status: 'success' },
-		{ result: wstethTcr, status: 'success' },
-		{ result: rethTcr, status: 'success' }
+		ok(ethTcr), ok(ONE_E18), ok(ETH_CCR_RAW),
+		ok(wstethTcr), ok(ONE_E18), ok(LST_CCR_RAW),
+		ok(rethTcr), ok(ONE_E18), ok(LST_CCR_RAW)
 	];
 }
 
@@ -60,6 +70,10 @@ describe('SafetyModeStore Integration', () => {
 		vi.clearAllMocks();
 		vi.useFakeTimers();
 		vi.resetModules();
+		// Reset prices to the $1 default in case a test simulated a missing price.
+		mockPrices.ETH = ONE_E18;
+		mockPrices.WSTETH = ONE_E18;
+		mockPrices.RETH = ONE_E18;
 	});
 
 	afterEach(() => {
@@ -259,11 +273,13 @@ describe('SafetyModeStore Integration', () => {
 		it('handles partial contract failures', async () => {
 			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
 
-			// First branch succeeds, others fail
+			const fail = () => ({ result: undefined, status: 'failure' as const, error: new Error('Failed') });
+			const ok = (result: bigint) => ({ result, status: 'success' as const });
+			// ETH triple succeeds; WSTETH and RETH triples fail entirely.
 			mockReadContracts.mockResolvedValueOnce([
-				{ result: TCR_HEALTHY_ETH, status: 'success' },
-				{ result: undefined, status: 'failure', error: new Error('Failed') },
-				{ result: undefined, status: 'failure', error: new Error('Failed') }
+				ok(TCR_HEALTHY_ETH), ok(ONE_E18), ok(ETH_CCR_RAW),
+				fail(), fail(), fail(),
+				fail(), fail(), fail()
 			]);
 
 			await safetyMode.fetchSafetyStatus();
@@ -273,7 +289,7 @@ describe('SafetyModeStore Integration', () => {
 			expect(safetyMode.branchStatuses[0].symbol).toBe('ETH');
 		});
 
-		it('calls correct TroveManager contract function', async () => {
+		it('calls the TCR-input reads for each branch', async () => {
 			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
 
 			mockReadContracts.mockResolvedValueOnce(
@@ -283,8 +299,11 @@ describe('SafetyModeStore Integration', () => {
 			await safetyMode.fetchSafetyStatus();
 
 			const callArgs = mockReadContracts.mock.calls[0][1];
-			expect(callArgs.contracts).toHaveLength(3);
-			expect(callArgs.contracts[0].functionName).toBe('getTCR');
+			// 3 reads per branch × 3 branches.
+			expect(callArgs.contracts).toHaveLength(9);
+			expect(callArgs.contracts[0].functionName).toBe('getEntireBranchColl');
+			expect(callArgs.contracts[1].functionName).toBe('getEntireBranchDebt');
+			expect(callArgs.contracts[2].functionName).toBe('CCR');
 			expect(callArgs.allowFailure).toBe(true);
 		});
 	});
@@ -623,6 +642,39 @@ describe('SafetyModeStore Integration', () => {
 			const ethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'ETH');
 			expect(ethStatus?.tcr).toBe(100);
 			expect(ethStatus?.isBelowCcr).toBe(false);
+		});
+
+		it('treats zero debt as an infinite ratio (not in safety mode)', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			const ok = (result: bigint) => ({ result, status: 'success' as const });
+			mockReadContracts.mockResolvedValueOnce([
+				ok(TCR_HEALTHY_ETH), ok(0n), ok(ETH_CCR_RAW), // ETH: zero debt
+				ok(TCR_HEALTHY_WSTETH), ok(ONE_E18), ok(LST_CCR_RAW),
+				ok(TCR_HEALTHY_RETH), ok(ONE_E18), ok(LST_CCR_RAW)
+			]);
+
+			await safetyMode.fetchSafetyStatus();
+
+			const ethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'ETH');
+			expect(ethStatus?.tcr).toBe(Infinity);
+			expect(ethStatus?.isBelowCcr).toBe(false);
+		});
+
+		it('omits a branch (no prior) when its price is unavailable', async () => {
+			const { safetyMode } = await import('$lib/stores/safetyMode.svelte');
+
+			mockPrices.ETH = undefined; // price not yet loaded for ETH
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			// No prior ETH status + no price => ETH omitted; the other two parse.
+			expect(safetyMode.getBranchStatus(0)).toBeUndefined();
+			expect(safetyMode.branchStatuses).toHaveLength(2);
+			expect(safetyMode.isAnySafetyMode).toBe(false);
 		});
 
 		it('handles rapid successive fetches', async () => {
