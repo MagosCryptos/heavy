@@ -5,6 +5,8 @@
 		open?: boolean;
 		title?: string;
 		onclose?: () => void;
+		/** When false, the modal cannot be closed via X, Escape, or backdrop. */
+		dismissible?: boolean;
 		children: Snippet;
 	}
 
@@ -12,6 +14,7 @@
 		open = $bindable(false),
 		title = '',
 		onclose,
+		dismissible = true,
 		children
 	}: Props = $props();
 
@@ -31,6 +34,9 @@
 	});
 
 	function handleClose() {
+		// Blocked while a transaction is mid-flight so a broadcast tx can't be
+		// dismissed (which would lose its hash and enable a duplicate submit).
+		if (!dismissible) return;
 		open = false;
 		onclose?.();
 	}
@@ -61,10 +67,15 @@
 			}
 			const first = focusables[0];
 			const last = focusables[focusables.length - 1];
-			if (e.shiftKey && document.activeElement === first) {
+			const active = document.activeElement as HTMLElement | null;
+			// `active` may be the tabindex="-1" dialog container itself (the initial
+			// focus target) — not in `focusables` — so wrap on either boundary AND
+			// whenever focus isn't inside the list, closing the backward-escape gap.
+			const withinList = active ? Array.prototype.includes.call(focusables, active) : false;
+			if (e.shiftKey && (active === first || !withinList)) {
 				e.preventDefault();
 				last.focus();
-			} else if (!e.shiftKey && document.activeElement === last) {
+			} else if (!e.shiftKey && (active === last || !withinList)) {
 				e.preventDefault();
 				first.focus();
 			}
@@ -90,12 +101,14 @@
 				{#if title}
 					<h2 id={titleId} class="modal-title">{title}</h2>
 				{/if}
-				<button class="close-button" onclick={handleClose} aria-label="Close modal">
-					<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-						<line x1="18" y1="6" x2="6" y2="18" />
-						<line x1="6" y1="6" x2="18" y2="18" />
-					</svg>
-				</button>
+				{#if dismissible}
+					<button class="close-button" onclick={handleClose} aria-label="Close modal">
+						<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+							<line x1="18" y1="6" x2="6" y2="18" />
+							<line x1="6" y1="6" x2="18" y2="18" />
+						</svg>
+					</button>
+				{/if}
 			</div>
 			<div class="modal-content">
 				{@render children()}

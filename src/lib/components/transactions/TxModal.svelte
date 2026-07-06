@@ -41,7 +41,7 @@
 </script>
 
 {#if isOpen && flow}
-	<Modal open={isOpen} title={flow.title} onclose={handleClose}>
+	<Modal open={isOpen} title={flow.title} onclose={handleClose} dismissible={isComplete || hasError}>
 		<div class="tx-modal-content">
 			<!-- Progress Steps -->
 			<TxStepList steps={flow.steps} currentIndex={flow.currentStepIndex} />

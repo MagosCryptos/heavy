@@ -23,6 +23,7 @@ import type {
 import { KNOWN_INITIATIVES_URL, LIQUITY_GOVERNANCE_URL } from '$lib/web3/env';
 import { wagmiConfig, getProtocolContract } from '$lib/web3';
 import { initiativeStatusFromNumber } from '$lib/governance';
+import { createSequenceGuard } from '$lib/utils/sequenceGuard';
 import { readContract, readContracts } from '@wagmi/core';
 import { erc20Abi } from 'viem';
 import type { Abi } from 'viem';
@@ -54,6 +55,10 @@ class GovernanceStore {
 	initiativesLoading = $state(false);
 	statesLoading = $state(false);
 	userStateLoading = $state(false);
+
+	// Latest-wins guard for account-scoped user state, so a slow fetch for a
+	// previous wallet can't overwrite the newly-connected wallet's allocations.
+	#userGuard = createSequenceGuard();
 
 	// Errors
 	initiativesError = $state<Error | null>(null);
@@ -495,6 +500,7 @@ class GovernanceStore {
 
 	// Fetch user's governance state
 	async fetchUserState(account: Address): Promise<void> {
+		const token = this.#userGuard.next();
 		this.userStateLoading = true;
 		this.userStateError = null;
 
@@ -546,6 +552,7 @@ class GovernanceStore {
 				}
 			}
 
+			if (!this.#userGuard.isCurrent(token)) return;
 			this.userState = {
 				unallocatedLQTY,
 				unallocatedOffset,
@@ -556,9 +563,10 @@ class GovernanceStore {
 				allocations
 			};
 		} catch (error) {
+			if (!this.#userGuard.isCurrent(token)) return;
 			this.userStateError = error instanceof Error ? error : new Error('Failed to fetch user state');
 		} finally {
-			this.userStateLoading = false;
+			if (this.#userGuard.isCurrent(token)) this.userStateLoading = false;
 		}
 	}
 
@@ -700,6 +708,7 @@ class GovernanceStore {
 
 	// Reset user state
 	resetUserState(): void {
+		this.#userGuard.invalidate();
 		this.userState = null;
 		this.userStateError = null;
 	}
