@@ -1,4 +1,9 @@
 <script lang="ts">
+	import { protocolStats } from '$lib/stores';
+	import { getRedemptionRisk } from '$lib/utils/risk';
+	import { RiskBadge } from '$lib/components/display';
+	import type { BranchId } from '$lib/types';
+
 	interface Props {
 		value?: string;
 		mode?: 'manual' | 'delegate';
@@ -6,6 +11,10 @@
 		label?: string;
 		error?: string;
 		disabled?: boolean;
+		// Branch + debt drive the redemption-risk pill, the BOLD/year readout and
+		// the "redeemable before you" readout. Optional so existing mounts still work.
+		branchId?: BranchId;
+		debt?: bigint;
 		onchange?: (value: string) => void;
 		onmodechange?: (mode: 'manual' | 'delegate') => void;
 	}
@@ -17,6 +26,8 @@
 		label = 'Interest Rate',
 		error = '',
 		disabled = false,
+		branchId,
+		debt,
 		onchange,
 		onmodechange
 	}: Props = $props();
@@ -25,9 +36,60 @@
 	const inputId = `${uid}-input`;
 	const errorId = `${uid}-error`;
 
+	// Interest-rate brackets back the risk/readouts. Borrow & multiply don't fetch
+	// protocol stats today (only the dashboard does), so trigger a single fetch
+	// when they're missing. Reading getDebtInFront tracks the brackets, so this
+	// re-runs and settles once they load.
+	let fetchTriggered = $state(false);
+	$effect(() => {
+		if (branchId === undefined || fetchTriggered) return;
+		if (protocolStats.getDebtInFront(branchId, 0) === null) {
+			fetchTriggered = true;
+			protocolStats.fetchStats();
+		}
+	});
+
+	const rateNumber = $derived(parseFloat(value));
+	const debtInFrontInputs = $derived(
+		branchId !== undefined && Number.isFinite(rateNumber)
+			? protocolStats.getDebtInFront(branchId, rateNumber)
+			: null
+	);
+	// getRedemptionRisk only ever returns low/medium/high (its declared RiskLevel
+	// is wider); narrow to what RiskBadge accepts.
+	const redemptionRisk = $derived(
+		debtInFrontInputs && debtInFrontInputs.branchTotalDebt > 0n
+			? (getRedemptionRisk(
+					Number(debtInFrontInputs.debtInFront) / 1e18,
+					Number(debtInFrontInputs.branchTotalDebt) / 1e18
+				) as 'low' | 'medium' | 'high')
+			: null
+	);
+	const debtInFrontBold = $derived(
+		debtInFrontInputs ? Number(debtInFrontInputs.debtInFront) / 1e18 : null
+	);
+	const averageRate = $derived(
+		branchId !== undefined ? protocolStats.getAverageInterestRate(branchId) : null
+	);
+	const boldPerYear = $derived(
+		Number.isFinite(rateNumber) && debt !== undefined
+			? (rateNumber / 100) * (Number(debt) / 1e18)
+			: null
+	);
+
+	function fmt(n: number): string {
+		return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+	}
+
 	function handleInput(e: Event) {
 		const target = e.target as HTMLInputElement;
 		value = target.value;
+		onchange?.(value);
+	}
+
+	function applyAverageRate() {
+		if (averageRate === null) return;
+		value = averageRate.toFixed(1);
 		onchange?.(value);
 	}
 
@@ -76,7 +138,32 @@
 			/>
 			<span class="suffix">%</span>
 		</div>
-		<p class="hint">Set your annual interest rate. Higher rates provide more protection from redemptions.</p>
+
+		<div class="rate-meta">
+			{#if averageRate !== null}
+				<button type="button" class="avg-button" {disabled} onclick={applyAverageRate}>
+					avg. {averageRate.toFixed(1)}%
+				</button>
+			{/if}
+			{#if redemptionRisk}
+				<RiskBadge level={redemptionRisk} />
+			{/if}
+		</div>
+
+		{#if boldPerYear !== null || debtInFrontBold !== null}
+			<div class="rate-readouts">
+				{#if boldPerYear !== null}
+					<span class="readout">≈ {fmt(boldPerYear)} BOLD / year</span>
+				{/if}
+				{#if debtInFrontBold !== null}
+					<span class="readout">Redeemable before you: {fmt(debtInFrontBold)} BOLD</span>
+				{/if}
+			</div>
+		{:else}
+			<p class="hint">
+				Set your annual interest rate. Higher rates provide more protection from redemptions.
+			</p>
+		{/if}
 	{:else}
 		<div class="delegate-info">
 			{#if delegateAddress}
@@ -190,6 +277,42 @@
 		font-size: var(--text-sm);
 		color: var(--color-content-alt);
 		margin: 0;
+	}
+
+	.rate-meta {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-8);
+	}
+
+	.avg-button {
+		font-size: var(--text-sm);
+		font-weight: var(--weight-medium);
+		color: var(--color-primary);
+		padding: var(--space-4) var(--space-8);
+		border-radius: var(--radius-sm);
+		transition: background-color var(--transition-fast);
+	}
+
+	.avg-button:hover:not(:disabled) {
+		background-color: var(--color-surface-secondary);
+	}
+
+	.avg-button:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+
+	.rate-readouts {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+	}
+
+	.readout {
+		font-size: var(--text-sm);
+		color: var(--color-content-alt);
 	}
 
 	.delegate-info {

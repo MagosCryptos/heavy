@@ -134,6 +134,14 @@
 	const totalExposure = $derived(parseFloat(depositAmount) * leverageFactor || 0);
 	const flashLoanAmount = $derived(totalExposure - parseFloat(depositAmount) || 0);
 	const borrowAmount = $derived(flashLoanAmount * collateralPrice || 0);
+	// Estimated leveraged debt in wei for the interest-rate BOLD/year readout.
+	const leverageDebtWei = $derived.by(() => {
+		try {
+			return parseEther((borrowAmount || 0).toFixed(6));
+		} catch {
+			return 0n;
+		}
+	});
 
 	// Liquidation price = (debt * minCollRatio) / totalDeposit
 	const liquidationPrice = $derived(
@@ -269,6 +277,8 @@
 		<InterestRateField
 			bind:value={interestRate}
 			bind:mode={interestMode}
+			{branchId}
+			debt={leverageDebtWei}
 		/>
 
 		{#if !hasPrice}

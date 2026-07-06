@@ -113,6 +113,14 @@
 		collateralPrice !== null ? parseFloat(depositAmount) * collateralPrice || 0 : null
 	);
 	const borrowValue = $derived(parseFloat(borrowAmount) || 0);
+	// Debt in wei for the interest-rate readouts; parseEther throws on partial input.
+	const borrowDebtWei = $derived.by(() => {
+		try {
+			return parseEther(borrowAmount || '0');
+		} catch {
+			return 0n;
+		}
+	});
 	const ltv = $derived(
 		depositValue !== null ? (depositValue > 0 ? (borrowValue / depositValue) * 100 : 0) : null
 	);
@@ -271,6 +279,8 @@
 		<InterestRateField
 			bind:value={interestRate}
 			bind:mode={interestMode}
+			{branchId}
+			debt={borrowDebtWei}
 		/>
 
 		<!-- Loan Summary -->

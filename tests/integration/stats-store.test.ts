@@ -605,6 +605,43 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 	});
 
+	describe('getAverageInterestRate', () => {
+		it('returns null before brackets load', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+			expect(protocolStats.getAverageInterestRate(0)).toBe(null);
+		});
+
+		it('returns the debt-weighted mean rate as a percent', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+			await protocolStats.fetchStats();
+
+			// ETH: (0.05*1M + 0.07*500K) / 1.5M = 0.056667 -> 5.6667%
+			expect(protocolStats.getAverageInterestRate(0)).toBeCloseTo(5.6667, 3);
+			// WSTETH: single bracket at 6%.
+			expect(protocolStats.getAverageInterestRate(1)).toBeCloseTo(6.0, 5);
+			// RETH: single bracket at 5.5%.
+			expect(protocolStats.getAverageInterestRate(2)).toBeCloseTo(5.5, 5);
+		});
+
+		it('returns null for a branch with no debt', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+			await protocolStats.fetchStats();
+
+			// No brackets for branch 5.
+			expect(protocolStats.getAverageInterestRate(5)).toBe(null);
+		});
+	});
+
 	describe('getDebtInFront', () => {
 		it('returns null before brackets load', async () => {
 			const { protocolStats } = await import('$lib/stores/stats.svelte');

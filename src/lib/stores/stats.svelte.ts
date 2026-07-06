@@ -121,6 +121,27 @@ class ProtocolStatsStore {
 		return { debtInFront, branchTotalDebt };
 	}
 
+	/**
+	 * Debt-weighted average interest rate for a branch, as a percent (e.g. 6.2),
+	 * or null when bracket data is unavailable or the branch has no debt. Used by
+	 * the "(avg. x%)" one-click helper on the interest-rate field.
+	 */
+	getAverageInterestRate(branchId: number): number | null {
+		if (!this.interestBrackets) return null;
+		let weightedRateTimesDebt = 0; // sum(rateFraction * debt)
+		let totalDebt = 0n;
+		for (const bracket of this.interestBrackets.interestRateBrackets) {
+			if (bracket.collateral.collIndex !== branchId) continue;
+			const debt = BigInt(bracket.totalDebt);
+			if (debt === 0n) continue;
+			const rateFraction = Number(bracket.rate) / 1e18; // 0.055
+			weightedRateTimesDebt += rateFraction * Number(debt);
+			totalDebt += debt;
+		}
+		if (totalDebt === 0n) return null;
+		return (weightedRateTimesDebt / Number(totalDebt)) * 100;
+	}
+
 	// Get formatted debt for a branch
 	getFormattedBranchDebt(collateralSymbol: string): string {
 		const branch = this.getBranchStats(collateralSymbol);

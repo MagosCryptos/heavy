@@ -1,8 +1,26 @@
-import { describe, it, expect, vi } from 'vitest';
-import { mount, unmount } from 'svelte';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { mount, unmount, flushSync } from 'svelte';
 import InterestRateField from '$lib/components/forms/InterestRateField.svelte';
 
+// Mutable stats-store mock so tests can control the risk/avg/readout inputs.
+const { statsMock } = vi.hoisted(() => ({
+	statsMock: {
+		fetchStats: vi.fn(),
+		getDebtInFront: vi.fn(),
+		getAverageInterestRate: vi.fn()
+	}
+}));
+vi.mock('$lib/stores', () => ({ protocolStats: statsMock }));
+
+const WAD = 10n ** 18n;
+
 describe('InterestRateField', () => {
+	beforeEach(() => {
+		statsMock.fetchStats.mockReset();
+		statsMock.getDebtInFront.mockReset().mockReturnValue(null);
+		statsMock.getAverageInterestRate.mockReset().mockReturnValue(null);
+	});
+
 	it('renders with label', () => {
 		const target = document.createElement('div');
 		const component = mount(InterestRateField, {
@@ -119,6 +137,76 @@ describe('InterestRateField', () => {
 
 		const suffix = target.querySelector('.suffix');
 		expect(suffix?.textContent).toBe('%');
+
+		unmount(component);
+	});
+
+	it('does not touch the stats store without a branchId (existing mounts unaffected)', () => {
+		const target = document.createElement('div');
+		const component = mount(InterestRateField, { target, props: { value: '5.5', mode: 'manual' } });
+		expect(statsMock.getDebtInFront).not.toHaveBeenCalled();
+		expect(statsMock.getAverageInterestRate).not.toHaveBeenCalled();
+		expect(target.querySelector('.risk-badge')).toBeFalsy();
+		unmount(component);
+	});
+
+	it('shows the redemption-risk pill and readouts when branch data is available', () => {
+		// 100 in front of 1000 total => 10% => medium redemption risk.
+		statsMock.getDebtInFront.mockReturnValue({ debtInFront: 100n * WAD, branchTotalDebt: 1000n * WAD });
+		statsMock.getAverageInterestRate.mockReturnValue(6.2);
+
+		const target = document.createElement('div');
+		const component = mount(InterestRateField, {
+			target,
+			props: { value: '5.5', mode: 'manual', branchId: 0, debt: 10000n * WAD }
+		});
+
+		expect(target.querySelector('.risk-badge.medium')).toBeTruthy();
+		expect(target.textContent).toContain('Redeemable before you');
+		expect(target.textContent).toContain('BOLD / year');
+		expect(target.querySelector('.avg-button')?.textContent).toContain('6.2%');
+
+		unmount(component);
+	});
+
+	it('avg button applies the average rate and fires onchange', () => {
+		statsMock.getAverageInterestRate.mockReturnValue(6.2);
+		const onchange = vi.fn();
+
+		const target = document.createElement('div');
+		const component = mount(InterestRateField, {
+			target,
+			props: { value: '5.5', mode: 'manual', branchId: 0, onchange }
+		});
+
+		const avgBtn = target.querySelector('.avg-button') as HTMLButtonElement;
+		avgBtn.click();
+		flushSync();
+
+		expect(onchange).toHaveBeenCalledWith('6.2');
+		const input = target.querySelector('input');
+		expect(input?.value).toBe('6.2');
+
+		unmount(component);
+	});
+
+	it('hides the pill/avg and falls back to the hint when brackets and debt are unavailable', () => {
+		statsMock.getDebtInFront.mockReturnValue(null);
+		statsMock.getAverageInterestRate.mockReturnValue(null);
+
+		const target = document.createElement('div');
+		const component = mount(InterestRateField, {
+			target,
+			props: { value: '5.5', mode: 'manual', branchId: 0 }
+		});
+		flushSync();
+
+		expect(target.querySelector('.risk-badge')).toBeFalsy();
+		expect(target.querySelector('.avg-button')).toBeFalsy();
+		// No debt + no brackets => no readouts => static hint shows.
+		expect(target.querySelector('.hint')).toBeTruthy();
+		// Triggered a single stats fetch to try to populate the brackets.
+		expect(statsMock.fetchStats).toHaveBeenCalledTimes(1);
 
 		unmount(component);
 	});
