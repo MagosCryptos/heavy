@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { Screen } from '$lib/components/layout';
 	import {
 		AmountInput,
@@ -31,6 +33,14 @@
 	const BRANCH_IDS: Record<string, BranchId> = { ETH: 0, WSTETH: 1, RETH: 2 };
 	const branchId = $derived(BRANCH_IDS[collateral] ?? 0);
 
+	// An unknown collateral param would otherwise fall through to branch 0 (ETH)
+	// while the form still shows the bogus symbol — redirect to the ETH form.
+	$effect(() => {
+		if (!(collateral in BRANCH_IDS)) {
+			goto(resolve('/borrow/eth'), { replaceState: true });
+		}
+	});
+
 	// Opening a trove reverts on-chain on a shutdown branch
 	const isShutdown = $derived(shutdown.isBranchShutdown(branchId as BranchId));
 
@@ -59,6 +69,9 @@
 			collateralBalance = null;
 			return;
 		}
+		// Clear immediately so a branch/account switch doesn't briefly offer the
+		// previous branch's balance to the Max button until the new fetch lands.
+		collateralBalance = null;
 		let cancelled = false;
 		const request =
 			bid === 0
@@ -219,7 +232,11 @@
 <Screen title="Borrow BOLD" subtitle="Deposit collateral and borrow BOLD stablecoin">
 	<form class="borrow-form" onsubmit={handleSubmit}>
 		<!-- Collateral Selection -->
-		<CollateralSelector value={collateral} label="Select Collateral" />
+		<CollateralSelector
+			value={collateral}
+			label="Select Collateral"
+			onchange={(symbol) => goto(resolve(`/borrow/${symbol.toLowerCase()}`))}
+		/>
 
 		<!-- Deposit Amount -->
 		<AmountInput

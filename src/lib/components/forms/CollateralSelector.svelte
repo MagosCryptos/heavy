@@ -42,12 +42,15 @@
 	const labelId = `${uid}-label`;
 	const optionId = (i: number) => `${uid}-option-${i}`;
 
-	const selectedCollateral = $derived(collaterals.find(c => c.symbol === value));
+	// Match case-insensitively: callers pass canonical uppercase symbols
+	// ('WSTETH'/'RETH') while the display list uses mixed case ('wstETH'/'rETH').
+	const symbolEq = (a?: string, b?: string) => a?.toLowerCase() === b?.toLowerCase();
+	const selectedCollateral = $derived(collaterals.find(c => symbolEq(c.symbol, value)));
 
 	async function open() {
 		if (disabled) return;
 		isOpen = true;
-		const sel = collaterals.findIndex((c) => c.symbol === value);
+		const sel = collaterals.findIndex((c) => symbolEq(c.symbol, value));
 		activeIndex = sel >= 0 ? sel : 0;
 		await tick();
 		optionRefs[activeIndex]?.focus();
@@ -162,9 +165,9 @@
 					bind:this={optionRefs[i]}
 					id={optionId(i)}
 					class="option"
-					class:selected={collateral.symbol === value}
+					class:selected={symbolEq(collateral.symbol, value)}
 					role="option"
-					aria-selected={collateral.symbol === value}
+					aria-selected={symbolEq(collateral.symbol, value)}
 					tabindex={i === activeIndex ? 0 : -1}
 					onclick={() => select(collateral)}
 					onkeydown={(e) => onOptionKeydown(e, i)}

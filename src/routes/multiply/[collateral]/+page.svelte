@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { Screen } from '$lib/components/layout';
 	import {
 		AmountInput,
@@ -32,6 +34,14 @@
 	// Get branch info
 	const branch = $derived(BRANCHES.find(b => b.symbol === collateralParam) ?? BRANCHES[0]);
 	const branchId = $derived(branch.id);
+
+	// An unknown collateral param would otherwise fall through to BRANCHES[0]
+	// (ETH) while the form still shows the bogus symbol — redirect to the ETH form.
+	$effect(() => {
+		if (!BRANCHES.some((b) => b.symbol === collateralParam)) {
+			goto(resolve('/multiply/eth'), { replaceState: true });
+		}
+	});
 
 	// Opening a leveraged trove reverts on-chain on a shutdown branch
 	// (upstream misses this guard; BorrowerOperations enforces it regardless)
@@ -82,6 +92,9 @@
 			collateralBalance = null;
 			return;
 		}
+		// Clear immediately so a branch/account switch doesn't briefly offer the
+		// previous branch's balance to the Max button until the new fetch lands.
+		collateralBalance = null;
 		let cancelled = false;
 		const request =
 			bid === 0
@@ -223,7 +236,11 @@
 <Screen title="Leverage {branch.symbol}" subtitle="Get leveraged exposure to {branch.symbol} using BOLD">
 	<form class="leverage-form" onsubmit={handleSubmit}>
 		<!-- Collateral Selection -->
-		<CollateralSelector value={branch.symbol} label="Select Collateral" />
+		<CollateralSelector
+			value={branch.symbol}
+			label="Select Collateral"
+			onchange={(symbol) => goto(resolve(`/multiply/${symbol.toLowerCase()}`))}
+		/>
 
 		<!-- Deposit Amount -->
 		<AmountInput
