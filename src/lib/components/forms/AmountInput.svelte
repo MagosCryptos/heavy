@@ -29,6 +29,7 @@
 
 	const uid = $props.id();
 	const inputId = `${uid}-input`;
+	const errorId = `${uid}-error`;
 
 	function handleInput(e: Event) {
 		const target = e.target as HTMLInputElement;
@@ -60,6 +61,8 @@
 				{disabled}
 				{value}
 				aria-label={label ? undefined : symbol}
+				aria-invalid={error ? 'true' : undefined}
+				aria-describedby={error ? errorId : undefined}
 				oninput={handleInput}
 			/>
 			<div class="token">
@@ -81,7 +84,7 @@
 		</div>
 	</div>
 	{#if error}
-		<span class="error">{error}</span>
+		<span class="error" id={errorId} role="alert">{error}</span>
 	{/if}
 </div>
 

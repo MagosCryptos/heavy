@@ -296,12 +296,18 @@
 
 		<!-- Advanced Settings -->
 		<div class="advanced-section">
-			<button class="advanced-toggle" onclick={() => (showAdvanced = !showAdvanced)}>
+			<button
+				type="button"
+				class="advanced-toggle"
+				onclick={() => (showAdvanced = !showAdvanced)}
+				aria-expanded={showAdvanced}
+				aria-controls="redeem-advanced-content"
+			>
 				<span>Advanced Settings</span>
 				<span class="toggle-icon">{showAdvanced ? '▲' : '▼'}</span>
 			</button>
 			{#if showAdvanced}
-				<div class="advanced-content">
+				<div class="advanced-content" id="redeem-advanced-content">
 					<div class="setting-row">
 						<div class="setting-info">
 							<span class="setting-label">Max Iterations Per Collateral</span>

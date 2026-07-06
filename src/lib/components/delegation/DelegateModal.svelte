@@ -46,6 +46,14 @@
 		searchValue.trim().startsWith('0x') && searchValue.trim().length >= 10
 	);
 
+	// Clear cached delegates when the branch changes so the previous branch's
+	// results can't be matched (by address) against the new branch's strategy
+	// addresses during the refetch window.
+	$effect(() => {
+		void branchId;
+		loadedDelegates = [];
+	});
+
 	// Load delegates data when modal opens or known delegates change
 	$effect(() => {
 		if (visible && knownDelegatesForBranch.length > 0) {

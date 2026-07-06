@@ -28,11 +28,13 @@
 		riskLevel = 'low',
 		interestRate = 0,
 		apr = 0,
-		href = '#'
+		href = undefined
 	}: Props = $props();
 </script>
 
-<a class="position-card" {href}>
+<!-- Render as a link only when an href is supplied; otherwise a static card
+	 (a bare href="#" would scroll to top on click). -->
+<svelte:element this={href ? 'a' : 'div'} class="position-card" {href}>
 	<div class="header">
 		<div class="type-badge {type}">
 			{#if type === 'borrow'}
@@ -119,7 +121,7 @@
 			</div>
 		{/if}
 	</div>
-</a>
+</svelte:element>
 
 <style>
 	.position-card {

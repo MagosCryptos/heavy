@@ -18,6 +18,11 @@
 
 	let tabRefs = $state<HTMLButtonElement[]>([]);
 
+	// If `active` matches no tab, keep an entry point in the tab order by making
+	// the first tab focusable — otherwise every tab is tabindex="-1" and the
+	// tablist becomes unreachable by keyboard.
+	const hasActiveTab = $derived(tabs.some((t) => t.id === active));
+
 	function selectTab(tabId: string) {
 		active = tabId;
 		onchange?.(tabId);
@@ -45,7 +50,7 @@
 			class:active={tab.id === active}
 			role="tab"
 			aria-selected={tab.id === active}
-			tabindex={tab.id === active ? 0 : -1}
+			tabindex={tab.id === active || (!hasActiveTab && i === 0) ? 0 : -1}
 			bind:this={tabRefs[i]}
 			onclick={() => selectTab(tab.id)}
 			onkeydown={(e) => handleKeydown(e, i)}

@@ -72,9 +72,8 @@
 
 	// Slippage as an 18-dec fraction; the input is clamped well below 100% —
 	// at 100% the floor would be 0 and the flow's guard refuses to submit
-	const slippagePct = $derived(
-		BigInt(Math.round(Math.min(Math.max(slippagePercent || 0, 0.1), 5) * 100)) * 10n ** 14n
-	);
+	const slippageClamped = $derived(Math.min(Math.max(slippagePercent || 0, 0.1), 5));
+	const slippagePct = $derived(BigInt(Math.round(slippageClamped * 100)) * 10n ** 14n);
 
 	// --- Periodic refresh (12s, reference-frontend parity)
 	const REFRESH_MS = 12_000;
@@ -323,7 +322,7 @@
 
 					<div class="summary-row">
 						<span class="summary-label">
-							Minimum received ({slippagePercent}% slippage)
+							Minimum received ({slippageClamped}% slippage)
 						</span>
 						<span class="summary-value">
 							<Amount value={minCollateralDisplay} decimals={6} />

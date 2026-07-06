@@ -32,6 +32,7 @@
 	onmouseleave={() => visible = false}
 	onfocusin={() => visible = true}
 	onfocusout={() => visible = false}
+	onkeydown={(e) => { if (e.key === 'Escape') visible = false; }}
 >
 	{@render children()}
 	{#if visible && text}

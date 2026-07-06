@@ -37,9 +37,10 @@ class PricesStore {
 	 * fetchPrice is state-mutating, so it must run as an eth_call simulation;
 	 * the zero address lets it run without a connected wallet.
 	 */
-	async fetchPrice(branchId: BranchId) {
+	/** Returns true if a price (primary or fallback) was obtained. */
+	async fetchPrice(branchId: BranchId): Promise<boolean> {
 		const branch = BRANCHES[branchId];
-		if (!branch) return;
+		if (!branch) return false;
 
 		const PriceFeed = getBranchContract(branchId, 'PriceFeed');
 
@@ -56,6 +57,7 @@ class PricesStore {
 				...this.prices,
 				[branch.symbol]: price
 			};
+			return true;
 		} catch (e) {
 			// lastGoodPrice never reverts, but can be stale on shutdown branches
 			try {
@@ -68,9 +70,11 @@ class PricesStore {
 					...this.prices,
 					[branch.symbol]: price as bigint
 				};
+				return true;
 			} catch (fallbackError) {
 				console.warn(`Could not fetch price for ${branch.symbol}, keeping previous value`);
 				// Don't clear the price on error, keep the old value
+				return false;
 			}
 		}
 	}
@@ -85,8 +89,18 @@ class PricesStore {
 		this.error = null;
 
 		try {
-			await Promise.all([this.fetchPrice(0), this.fetchPrice(1), this.fetchPrice(2)]);
+			// fetchPrice never rethrows (it falls back to lastGoodPrice), so it
+			// reports success per-branch; surface a real error if any branch had
+			// neither a fresh price nor a usable fallback.
+			const results = await Promise.all([
+				this.fetchPrice(0),
+				this.fetchPrice(1),
+				this.fetchPrice(2)
+			]);
 
+			this.error = results.every((ok) => ok)
+				? null
+				: new Error('Failed to fetch one or more prices');
 			this.lastUpdated = new Date();
 		} catch (e) {
 			this.error = e instanceof Error ? e : new Error('Failed to fetch prices');

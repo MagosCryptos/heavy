@@ -42,6 +42,12 @@ class WalletStore {
 		// Get initial account state
 		const account = getAccount(wagmiConfig);
 		this.updateFromAccount(account);
+		// Fetch the balance for an account already connected at construction
+		// (reconnect) — otherwise balance depends solely on a later onChange that
+		// may never fire if wagmi reports the account synchronously here.
+		if (account.isConnected && account.address) {
+			this.fetchEthBalance();
+		}
 
 		// Watch for account changes
 		this.unwatch = watchAccount(wagmiConfig, {

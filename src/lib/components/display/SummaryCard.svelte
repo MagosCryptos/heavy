@@ -36,7 +36,7 @@
 
 	{#if items.length > 0}
 		<div class="grid columns-{columns}">
-			{#each items as item (item.label)}
+			{#each items as item, i (i)}
 				<div class="item" class:highlight={item.highlight} class:full-width={item.fullWidth}>
 					<span class="item-label">{item.label}</span>
 					<span class="item-value">

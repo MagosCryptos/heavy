@@ -36,12 +36,16 @@
 	}
 
 	let copied = $state(false);
+	let copyTimer: ReturnType<typeof setTimeout> | undefined;
+	// Clear the pending "Copied!" reset if the box unmounts first.
+	$effect(() => () => clearTimeout(copyTimer));
 
 	async function handleCopyAddress() {
 		try {
 			await navigator.clipboard.writeText(delegate.address);
 			copied = true;
-			setTimeout(() => (copied = false), 2000);
+			clearTimeout(copyTimer);
+			copyTimer = setTimeout(() => (copied = false), 2000);
 		} catch (error) {
 			// Rejected on denied permission / insecure context — don't leave the
 			// promise unhandled, and don't falsely signal success.
