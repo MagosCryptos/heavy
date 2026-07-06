@@ -22,7 +22,7 @@
 	import { wagmiConfig, getBranchContract } from '$lib/web3';
 	import { getBalance, readContract } from '@wagmi/core';
 	import { parseEther, formatEther, maxUint256 } from 'viem';
-	import type { BranchId } from '$lib/types';
+	import type { BranchId, Address } from '$lib/types';
 	import { BRANCH_MCR, getLoanDetails } from '$lib/utils/risk';
 	import { meetsMinDebt, isValidInterestRate } from '$lib/validation/position';
 	import { ETH_GAS_COMPENSATION } from '$lib/transactions/constants';
@@ -49,6 +49,7 @@
 	let borrowAmount = $state('');
 	let interestRate = $state('5.5');
 	let interestMode = $state<'manual' | 'delegate'>('manual');
+	let selectedDelegate = $state<Address | null>(null);
 	let isSubmitting = $state(false);
 
 	// Real price from the price feed — without it the risk preview would be
@@ -196,7 +197,10 @@
 		hasPrice &&
 		parseFloat(depositAmount) > 0 &&
 		meetsMinDebt(parseFloat(borrowAmount)) &&
-		isValidInterestRate(parseFloat(interestRate)) &&
+		// Manual mode validates the typed rate; delegate mode requires a selection.
+		(interestMode === 'delegate'
+			? selectedDelegate !== null
+			: isValidInterestRate(parseFloat(interestRate))) &&
 		// Require an explicit acknowledgment for an at-risk open, and block
 		// outright when the position would be liquidatable or underwater
 		(status !== 'at-risk' || acknowledged) &&
@@ -224,7 +228,9 @@
 				collateralAmount: collateralAmountBn,
 				borrowAmount: borrowAmountBn,
 				interestRate: interestRateBn,
-				maxUpfrontFee: maxUint256
+				maxUpfrontFee: maxUint256,
+				batchManager:
+					interestMode === 'delegate' && selectedDelegate ? selectedDelegate : undefined
 			};
 
 			const flowDef = getOpenBorrowFlowDefinition(request);
@@ -281,6 +287,7 @@
 			bind:mode={interestMode}
 			{branchId}
 			debt={borrowDebtWei}
+			onDelegateChange={(address) => (selectedDelegate = address)}
 		/>
 
 		<!-- Loan Summary -->

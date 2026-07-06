@@ -2,7 +2,8 @@
 	import { protocolStats } from '$lib/stores';
 	import { getRedemptionRisk } from '$lib/utils/risk';
 	import { RiskBadge } from '$lib/components/display';
-	import type { BranchId } from '$lib/types';
+	import { DelegateModal } from '$lib/components/delegation';
+	import type { BranchId, Address, Delegate } from '$lib/types';
 
 	interface Props {
 		value?: string;
@@ -15,6 +16,9 @@
 		// the "redeemable before you" readout. Optional so existing mounts still work.
 		branchId?: BranchId;
 		debt?: bigint;
+		// Fired when the user picks a delegate; the parent stores it as the trove's
+		// batchManager for the open transaction.
+		onDelegateChange?: (address: Address) => void;
 		onchange?: (value: string) => void;
 		onmodechange?: (mode: 'manual' | 'delegate') => void;
 	}
@@ -28,9 +32,22 @@
 		disabled = false,
 		branchId,
 		debt,
+		onDelegateChange,
 		onchange,
 		onmodechange
 	}: Props = $props();
+
+	let showDelegateModal = $state(false);
+	let selectedDelegateName = $state<string | null>(null);
+
+	function handleDelegateSelect(delegate: Delegate) {
+		selectedDelegateName = delegate.name;
+		// interestRate is an 18-decimal fraction; /1e16 => percent (0.055e18 -> 5.5).
+		value = String(Number(delegate.interestRate) / 1e16);
+		onchange?.(value);
+		onDelegateChange?.(delegate.address);
+		showDelegateModal = false;
+	}
 
 	const uid = $props.id();
 	const inputId = `${uid}-input`;
@@ -166,10 +183,35 @@
 		{/if}
 	{:else}
 		<div class="delegate-info">
-			{#if delegateAddress}
-				<p class="delegate-address">Managed by: {delegateAddress}</p>
+			{#if selectedDelegateName || delegateAddress}
+				<div class="delegate-selected">
+					<div class="delegate-detail">
+						<span class="delegate-name">{selectedDelegateName ?? 'Delegate'}</span>
+						{#if delegateAddress}
+							<span class="delegate-address">{delegateAddress}</span>
+						{/if}
+						{#if value}
+							<span class="delegate-rate">Rate: {value}%</span>
+						{/if}
+					</div>
+					<button
+						type="button"
+						class="delegate-action"
+						{disabled}
+						onclick={() => (showDelegateModal = true)}
+					>
+						Change
+					</button>
+				</div>
 			{:else}
-				<p class="delegate-placeholder">Select a delegate to manage your interest rate</p>
+				<button
+					type="button"
+					class="delegate-action choose"
+					{disabled}
+					onclick={() => (showDelegateModal = true)}
+				>
+					Choose a delegate
+				</button>
 			{/if}
 		</div>
 	{/if}
@@ -178,6 +220,15 @@
 		<span class="error" id={errorId} role="alert">{error}</span>
 	{/if}
 </div>
+
+{#if branchId !== undefined}
+	<DelegateModal
+		{branchId}
+		visible={showDelegateModal}
+		onClose={() => (showDelegateModal = false)}
+		onSelectDelegate={handleDelegateSelect}
+	/>
+{/if}
 
 <style>
 	.interest-rate-field {
@@ -322,17 +373,55 @@
 		border-radius: var(--radius-lg);
 	}
 
-	.delegate-address {
-		font-size: var(--text-sm);
-		font-family: var(--font-mono);
-		color: var(--color-content);
-		margin: 0;
+	.delegate-selected {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-12);
 	}
 
-	.delegate-placeholder {
+	.delegate-detail {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		min-width: 0;
+	}
+
+	.delegate-name {
 		font-size: var(--text-sm);
+		font-weight: var(--weight-medium);
+		color: var(--color-content);
+	}
+
+	.delegate-address {
+		font-size: var(--text-xs);
+		font-family: var(--font-mono);
 		color: var(--color-content-alt);
-		margin: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.delegate-rate {
+		font-size: var(--text-xs);
+		color: var(--color-content-alt);
+	}
+
+	.delegate-action {
+		font-size: var(--text-sm);
+		font-weight: var(--weight-medium);
+		color: var(--color-primary);
+		white-space: nowrap;
+	}
+
+	.delegate-action.choose {
+		width: 100%;
+		padding: var(--space-8);
+		text-align: center;
+	}
+
+	.delegate-action:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
 	}
 
 	.error {

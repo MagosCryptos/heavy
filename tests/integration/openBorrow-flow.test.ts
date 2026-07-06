@@ -885,4 +885,59 @@ describe('OpenBorrow Flow Integration', () => {
 			expect(steps[0].id).toBe('openTrove');
 		});
 	});
+
+	describe('interest-rate delegation (batchManager)', () => {
+		const ZERO = '0x0000000000000000000000000000000000000000';
+		const DELEGATE = '0xde1e6a7ede1e6a7ede1e6a7ede1e6a7ede1e6a7e' as const;
+
+		beforeEach(() => {
+			mockReadContract
+				.mockResolvedValueOnce(100n) // getSize
+				.mockResolvedValueOnce([123n]) // getApproxHint
+				.mockResolvedValueOnce([50n, 75n]); // findInsertPosition
+		});
+
+		it('passes the delegate as batchManager and forces annualInterestRate 0', async () => {
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const request: OpenBorrowRequest = {
+				flowId: 'openBorrow',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				collateralAmount: 1000000000000000000n,
+				borrowAmount: 2000000000000000000000n,
+				interestRate: 50000000000000000n, // 5% — must be overridden to 0
+				maxUpfrontFee: 100000000000000000000n,
+				batchManager: DELEGATE
+			};
+
+			const steps = await getOpenBorrowSteps(request);
+			await steps[0].execute();
+
+			const call = mockWriteContract.mock.calls[0][1];
+			expect(call.args[0].batchManager).toBe(DELEGATE);
+			expect(call.args[0].annualInterestRate).toBe(0n);
+		});
+
+		it('uses zero batchManager and the manual rate when not delegating', async () => {
+			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+
+			const request: OpenBorrowRequest = {
+				flowId: 'openBorrow',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				collateralAmount: 1000000000000000000n,
+				borrowAmount: 2000000000000000000000n,
+				interestRate: 50000000000000000n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			const steps = await getOpenBorrowSteps(request);
+			await steps[0].execute();
+
+			const call = mockWriteContract.mock.calls[0][1];
+			expect(call.args[0].batchManager).toBe(ZERO);
+			expect(call.args[0].annualInterestRate).toBe(50000000000000000n);
+		});
+	});
 });

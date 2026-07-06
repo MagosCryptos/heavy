@@ -28,6 +28,7 @@
 	} from '$lib/utils/leverage';
 	import { calculateLeverageParams } from '$lib/leverage/quotes';
 	import { parseEther, formatEther, maxUint256 } from 'viem';
+	import type { Address } from '$lib/types';
 
 	const collateralParam = $derived(page.params.collateral?.toUpperCase() ?? 'ETH');
 
@@ -52,6 +53,7 @@
 	let leverageFactor = $state(2.0);
 	let interestRate = $state('5.5');
 	let interestMode = $state<'manual' | 'delegate'>('manual');
+	let selectedDelegate = $state<Address | null>(null);
 	let isSubmitting = $state(false);
 	let isQuoting = $state(false);
 	let quoteError = $state<string | null>(null);
@@ -182,7 +184,9 @@
 		hasPrice &&
 		parseFloat(depositAmount) > 0 &&
 		meetsMinDebt(borrowAmount) &&
-		isValidInterestRate(parseFloat(interestRate)) &&
+		(interestMode === 'delegate'
+			? selectedDelegate !== null
+			: isValidInterestRate(parseFloat(interestRate))) &&
 		leverageFactor >= LEVERAGE_FACTOR_MIN &&
 		leverageFactor <= maxLeverage &&
 		// Require an explicit acknowledgment for an at-risk position, and block
@@ -222,7 +226,9 @@
 				flashLoanAmount: params.flashLoanAmount,
 				boldAmount: params.boldAmount,
 				interestRate: interestRateBn,
-				maxUpfrontFee: maxUint256
+				maxUpfrontFee: maxUint256,
+				batchManager:
+					interestMode === 'delegate' && selectedDelegate ? selectedDelegate : undefined
 			};
 
 			const flowDef = getOpenLeverageFlowDefinition(request);
@@ -279,6 +285,7 @@
 			bind:mode={interestMode}
 			{branchId}
 			debt={leverageDebtWei}
+			onDelegateChange={(address) => (selectedDelegate = address)}
 		/>
 
 		{#if !hasPrice}

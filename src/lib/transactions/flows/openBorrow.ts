@@ -69,6 +69,10 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 	return withOwnerIndexRetry(0, (ownerIndex) => {
 		const ownerIndexBn = BigInt(ownerIndex);
 		const zeroAddress = '0x0000000000000000000000000000000000000000' as Address;
+		// When delegating to a batch manager the protocol requires
+		// annualInterestRate == 0 (the batch's rate applies instead).
+		const batchManager = request.batchManager ?? zeroAddress;
+		const annualInterestRate = request.batchManager ? 0n : request.interestRate;
 
 		// Both branches open through a Zapper. The protocol's _openTrove pulls
 		// ETH_GAS_COMPENSATION in WETH from the caller; each Zapper wraps the raw
@@ -90,8 +94,8 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 						boldAmount: request.borrowAmount,
 						upperHint,
 						lowerHint,
-						annualInterestRate: request.interestRate,
-						batchManager: zeroAddress,
+						annualInterestRate,
+						batchManager,
 						maxUpfrontFee: request.maxUpfrontFee,
 						addManager: zeroAddress,
 						removeManager: zeroAddress,
@@ -117,8 +121,8 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 						boldAmount: request.borrowAmount,
 						upperHint,
 						lowerHint,
-						annualInterestRate: request.interestRate,
-						batchManager: zeroAddress,
+						annualInterestRate,
+						batchManager,
 						maxUpfrontFee: request.maxUpfrontFee,
 						addManager: zeroAddress,
 						removeManager: zeroAddress,

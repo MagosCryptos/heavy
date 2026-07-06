@@ -124,7 +124,8 @@ async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<
 			boldAmount: request.boldAmount,
 			upperHint,
 			lowerHint,
-			annualInterestRate: request.interestRate,
+			// Delegating to a batch manager forces annualInterestRate == 0 on-chain.
+			annualInterestRate: request.batchManager ? 0n : request.interestRate,
 			batchManager: request.batchManager || zeroAddress,
 			maxUpfrontFee: request.maxUpfrontFee,
 			addManager: zapper.address, // Zapper manages the trove

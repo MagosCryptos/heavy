@@ -51,6 +51,9 @@ export interface OpenBorrowRequest extends BaseTxRequest {
 	borrowAmount: bigint;
 	interestRate: bigint;
 	maxUpfrontFee: bigint;
+	// Interest-rate delegate (batch manager). When set, the trove joins the
+	// batch and annualInterestRate is forced to 0 on-chain.
+	batchManager?: Address;
 }
 
 // Adjust existing trove
