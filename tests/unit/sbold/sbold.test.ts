@@ -152,64 +152,6 @@ describe('SBOLD Utilities', () => {
 	});
 });
 
-describe('SBOLD Types', () => {
-	it('should have correct SboldPosition interface shape', () => {
-		// Type test - this will fail at compile time if interface is wrong
-		const position = {
-			owner: '0x1234' as `0x${string}`,
-			sboldBalance: 100n,
-			boldValue: 105n
-		};
-
-		expect(position.owner).toBeDefined();
-		expect(position.sboldBalance).toBeDefined();
-		expect(position.boldValue).toBeDefined();
-	});
-
-	it('should have correct SboldDepositPreview interface shape', () => {
-		const preview = {
-			boldAmount: 100n,
-			sboldAmount: 95n,
-			feeAmount: 5n,
-			isFeeNegligible: false
-		};
-
-		expect(preview.boldAmount).toBeDefined();
-		expect(preview.sboldAmount).toBeDefined();
-		expect(preview.feeAmount).toBeDefined();
-		expect(preview.isFeeNegligible).toBeDefined();
-	});
-
-	it('should have correct SboldRedeemPreview interface shape', () => {
-		const preview = {
-			sboldAmount: 100n,
-			boldAmount: 105n
-		};
-
-		expect(preview.sboldAmount).toBeDefined();
-		expect(preview.boldAmount).toBeDefined();
-	});
-
-	it('should have correct SboldStats interface shape', () => {
-		const stats = {
-			totalSupply: 1000000n,
-			totalBold: 1050000n,
-			sboldRate: 1.05,
-			weights: [
-				{ branchId: 0, weight: 0.5 },
-				{ branchId: 1, weight: 0.3 },
-				{ branchId: 2, weight: 0.2 }
-			]
-		};
-
-		expect(stats.totalSupply).toBeDefined();
-		expect(stats.totalBold).toBeDefined();
-		expect(stats.sboldRate).toBeDefined();
-		expect(stats.weights).toBeDefined();
-		expect(stats.weights.length).toBe(3);
-	});
-});
-
 describe('SBOLD APR Edge Cases', () => {
 	it('should handle very small weights', () => {
 		const poolAprs = [10, 20, 30];
