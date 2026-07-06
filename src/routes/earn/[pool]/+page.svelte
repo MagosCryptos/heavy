@@ -6,7 +6,7 @@
 	import { Screen } from '$lib/components/layout';
 	import { AmountInput } from '$lib/components/forms';
 	import { Amount, TokenAmount } from '$lib/components/display';
-	import { Button, Tabs, TokenIcon } from '$lib/components/ui';
+	import { Button, Tabs, TokenIcon, Checkbox } from '$lib/components/ui';
 	import { TxModal } from '$lib/components/transactions';
 	import { wallet, positions, liquityStats } from '$lib/stores';
 	import {
@@ -14,10 +14,13 @@
 		getEarnDepositFlowDefinition,
 		getEarnWithdrawFlowDefinition,
 		getEarnClaimFlowDefinition,
+		getEarnClaimCollFlowDefinition,
 		getEarnCompoundFlowDefinition,
+		resolveClaimRewards,
 		type EarnDepositRequest,
 		type EarnWithdrawRequest,
 		type EarnClaimRequest,
+		type EarnClaimCollRequest,
 		type EarnCompoundRequest
 	} from '$lib/transactions';
 	import type { BranchId, CollateralSymbol } from '$lib/types';
@@ -56,6 +59,9 @@
 	let depositAmount = $state('');
 	let withdrawAmount = $state('');
 	let isSubmitting = $state(false);
+	// "Also claim rewards" on withdraw (default on). Forced on for a full exit so
+	// the collateral gain isn't stranded in stashedColl.
+	let claimRewardsChecked = $state(true);
 
 	// User's BOLD balance backs the deposit Max button and its ceiling; bumped
 	// after a deposit so Max never serves a stale balance.
@@ -130,6 +136,14 @@
 	);
 	const hasRewards = $derived(poolData.earnedRewards > 0 || poolData.earnedYield > 0);
 
+	// A full exit (withdraw == entire deposit) forces the reward claim, otherwise
+	// the collateral gain is stashed and becomes unclaimable via withdrawFromSP.
+	const withdrawWei = $derived(parseAmount(withdrawAmount));
+	const isFullWithdraw = $derived(withdrawWei > 0n && withdrawWei === (userPosition?.deposit ?? 0n));
+	const effectiveClaimRewards = $derived(
+		resolveClaimRewards(withdrawWei, userPosition?.deposit ?? 0n, claimRewardsChecked)
+	);
+
 	async function handleDeposit() {
 		if (!wallet.address || !isValidDeposit) return;
 
@@ -163,11 +177,12 @@
 				account: wallet.address,
 				branchId,
 				amount: parseEther(withdrawAmount),
-				claimRewards: false
+				claimRewards: effectiveClaimRewards
 			};
 			const flowDef = getEarnWithdrawFlowDefinition(request);
 			await txContext.startFlow(request, flowDef);
 			withdrawAmount = '';
+			claimRewardsChecked = true;
 			positions.fetchEarnPositions();
 		} catch (error) {
 			console.error('Failed to start withdraw flow:', error);
@@ -181,13 +196,25 @@
 
 		isSubmitting = true;
 		try {
-			const request: EarnClaimRequest = {
-				flowId: 'earnClaim',
-				account: wallet.address,
-				branchId
-			};
-			const flowDef = getEarnClaimFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
+			if ((userPosition?.deposit ?? 0n) > 0n) {
+				// Active deposit: withdrawFromSP(0, true) claims coll + yield gains.
+				const request: EarnClaimRequest = {
+					flowId: 'earnClaim',
+					account: wallet.address,
+					branchId
+				};
+				await txContext.startFlow(request, getEarnClaimFlowDefinition(request));
+			} else {
+				// No deposit left: the rewards are stashed collateral from a prior
+				// full exit; withdrawFromSP(0, true) would revert, so recover via
+				// claimAllCollGains().
+				const request: EarnClaimCollRequest = {
+					flowId: 'earnClaimColl',
+					account: wallet.address,
+					branchId
+				};
+				await txContext.startFlow(request, getEarnClaimCollFlowDefinition(request));
+			}
 			positions.fetchEarnPositions();
 		} catch (error) {
 			console.error('Failed to start claim flow:', error);
@@ -268,6 +295,16 @@
 						label="Withdraw Amount"
 						maxValue={userPosition ? formatEther(userPosition.deposit) : ''}
 					/>
+					{#if userPosition && userPosition.deposit > 0n}
+						<Checkbox
+							checked={effectiveClaimRewards}
+							disabled={isFullWithdraw}
+							label={isFullWithdraw
+								? `Claim ${pool} rewards (required on full withdrawal)`
+								: `Also claim ${pool} rewards`}
+							onchange={(c) => (claimRewardsChecked = c)}
+						/>
+					{/if}
 					{#if !wallet.isConnected}
 						<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
 							Connect Wallet

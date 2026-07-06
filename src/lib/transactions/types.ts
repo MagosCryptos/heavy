@@ -93,6 +93,13 @@ export interface EarnCompoundRequest extends BaseTxRequest {
 	branchId: BranchId;
 }
 
+// Recover collateral previously stashed by a withdraw with doClaim=false, once
+// the deposit is 0 (withdrawFromSP(0,true) would revert without a deposit).
+export interface EarnClaimCollRequest extends BaseTxRequest {
+	flowId: 'earnClaimColl';
+	branchId: BranchId;
+}
+
 // Stake LQTY
 export interface StakeLqtyRequest extends BaseTxRequest {
 	flowId: 'stakeLqty';
@@ -261,6 +268,7 @@ export type TxRequest =
 	| EarnWithdrawRequest
 	| EarnClaimRequest
 	| EarnCompoundRequest
+	| EarnClaimCollRequest
 	| StakeLqtyRequest
 	| UnstakeLqtyRequest
 	| ClaimStakingRewardsRequest

@@ -2,10 +2,34 @@
 
 import { writeContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract } from '$lib/web3';
-import type { EarnWithdrawRequest, EarnClaimRequest, EarnCompoundRequest, TxStepDefinition } from '../types';
+import type {
+	EarnWithdrawRequest,
+	EarnClaimRequest,
+	EarnClaimCollRequest,
+	EarnCompoundRequest,
+	TxStepDefinition
+} from '../types';
 
 // Collateral symbols by branch index
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
+
+/**
+ * Decide whether a stability-pool withdraw should claim collateral gains.
+ *
+ * A full exit (withdraw == entire deposit) must force the claim: otherwise the
+ * pending collateral gain is stashed and, with the deposit at 0, becomes
+ * unclaimable via withdrawFromSP (it reverts _requireUserHasDeposit) — the user
+ * would have to fall back to claimAllCollGains(). For partial withdraws the
+ * user's checkbox choice is honored.
+ */
+export function resolveClaimRewards(
+	withdrawWei: bigint,
+	depositWei: bigint,
+	claimChecked: boolean
+): boolean {
+	const isFullWithdraw = withdrawWei > 0n && withdrawWei === depositWei;
+	return isFullWithdraw || claimChecked;
+}
 
 /**
  * Build steps for withdrawing from stability pool
@@ -95,6 +119,52 @@ export function getEarnClaimFlowDefinition(request: EarnClaimRequest) {
 		title: 'Claim Stability Pool Rewards',
 		getSteps: () => getEarnClaimSteps(request),
 		getSuccessMessage: () => `Successfully claimed ${collSymbol} rewards`,
+		getBackLink: () => ({ path: `/earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
+		getSuccessLink: () => ({ path: '/', label: 'View Dashboard' })
+	};
+}
+
+/**
+ * Build steps for recovering stashed collateral via claimAllCollGains().
+ *
+ * Used when the deposit is already 0 (a prior full withdraw left the collateral
+ * gain stashed): withdrawFromSP(0, true) would revert _requireUserHasDeposit,
+ * so the dedicated claimAllCollGains() entrypoint is required.
+ */
+export async function getEarnClaimCollSteps(
+	request: EarnClaimCollRequest
+): Promise<TxStepDefinition[]> {
+	return [
+		{
+			id: 'claimColl',
+			label: 'Claim Collateral',
+			execute: async () => {
+				return executeClaimColl(request);
+			}
+		}
+	];
+}
+
+async function executeClaimColl(request: EarnClaimCollRequest): Promise<`0x${string}`> {
+	const stabilityPool = getBranchContract(request.branchId, 'StabilityPool');
+
+	return writeContract(wagmiConfig, {
+		...stabilityPool,
+		functionName: 'claimAllCollGains',
+		args: []
+	});
+}
+
+/**
+ * Get flow definition for recovering stashed collateral
+ */
+export function getEarnClaimCollFlowDefinition(request: EarnClaimCollRequest) {
+	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Pool';
+
+	return {
+		title: 'Claim Stashed Collateral',
+		getSteps: () => getEarnClaimCollSteps(request),
+		getSuccessMessage: () => `Successfully claimed your stashed ${collSymbol}`,
 		getBackLink: () => ({ path: `/earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
 		getSuccessLink: () => ({ path: '/', label: 'View Dashboard' })
 	};
