@@ -3,6 +3,7 @@
 	import { getRedemptionRisk } from '$lib/utils/risk';
 	import { RiskBadge } from '$lib/components/display';
 	import { DelegateModal } from '$lib/components/delegation';
+	import RateDistributionSlider from './RateDistributionSlider.svelte';
 	import type { BranchId, Address, Delegate } from '$lib/types';
 
 	interface Props {
@@ -155,6 +156,16 @@
 			/>
 			<span class="suffix">%</span>
 		</div>
+
+		{#if branchId !== undefined}
+			<RateDistributionSlider
+				bind:value
+				{branchId}
+				{disabled}
+				risk={redemptionRisk}
+				onchange={(v) => onchange?.(v)}
+			/>
+		{/if}
 
 		<div class="rate-meta">
 			{#if averageRate !== null}

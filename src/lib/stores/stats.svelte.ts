@@ -142,6 +142,20 @@ class ProtocolStatsStore {
 		return (weightedRateTimesDebt / Number(totalDebt)) * 100;
 	}
 
+	/**
+	 * Interest-rate distribution for a branch: the debt in each rate bracket,
+	 * ascending by rate, for the distribution slider. Rates are percents. Returns
+	 * null when brackets are unavailable, or an empty array for a branch with no
+	 * brackets (the caller renders nothing).
+	 */
+	getRateChartData(branchId: number): { rate: number; debt: bigint }[] | null {
+		if (!this.interestBrackets) return null;
+		return this.interestBrackets.interestRateBrackets
+			.filter((bracket) => bracket.collateral.collIndex === branchId)
+			.map((bracket) => ({ rate: Number(bracket.rate) / 1e16, debt: BigInt(bracket.totalDebt) }))
+			.sort((a, b) => a.rate - b.rate);
+	}
+
 	// Get formatted debt for a branch
 	getFormattedBranchDebt(collateralSymbol: string): string {
 		const branch = this.getBranchStats(collateralSymbol);

@@ -642,6 +642,32 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 	});
 
+	describe('getRateChartData', () => {
+		it('returns null before brackets load', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+			expect(protocolStats.getRateChartData(0)).toBe(null);
+		});
+
+		it('returns the branch brackets ascending by rate (percent)', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+			await protocolStats.fetchStats();
+
+			// ETH has two brackets: 5% (1M) and 7% (500K).
+			const eth = protocolStats.getRateChartData(0);
+			expect(eth).toEqual([
+				{ rate: 5, debt: 1_000_000n * 10n ** 18n },
+				{ rate: 7, debt: 500_000n * 10n ** 18n }
+			]);
+			// A branch with no brackets yields an empty array.
+			expect(protocolStats.getRateChartData(5)).toEqual([]);
+		});
+	});
+
 	describe('getDebtInFront', () => {
 		it('returns null before brackets load', async () => {
 			const { protocolStats } = await import('$lib/stores/stats.svelte');

@@ -7,7 +7,8 @@ const { statsMock } = vi.hoisted(() => ({
 	statsMock: {
 		fetchStats: vi.fn(),
 		getDebtInFront: vi.fn(),
-		getAverageInterestRate: vi.fn()
+		getAverageInterestRate: vi.fn(),
+		getRateChartData: vi.fn()
 	}
 }));
 vi.mock('$lib/stores', () => ({ protocolStats: statsMock }));
@@ -19,6 +20,7 @@ describe('InterestRateField', () => {
 		statsMock.fetchStats.mockReset();
 		statsMock.getDebtInFront.mockReset().mockReturnValue(null);
 		statsMock.getAverageInterestRate.mockReset().mockReturnValue(null);
+		statsMock.getRateChartData.mockReset().mockReturnValue([]);
 	});
 
 	it('renders with label', () => {
@@ -165,6 +167,26 @@ describe('InterestRateField', () => {
 		expect(target.textContent).toContain('Redeemable before you');
 		expect(target.textContent).toContain('BOLD / year');
 		expect(target.querySelector('.avg-button')?.textContent).toContain('6.2%');
+
+		unmount(component);
+	});
+
+	it('renders the distribution slider in manual mode when a branch is provided', () => {
+		statsMock.getRateChartData.mockReturnValue([
+			{ rate: 5, debt: 100n * WAD },
+			{ rate: 7, debt: 200n * WAD }
+		]);
+
+		const target = document.createElement('div');
+		const component = mount(InterestRateField, {
+			target,
+			props: { value: '5.5', mode: 'manual', branchId: 0 }
+		});
+
+		const slider = target.querySelector('[role="slider"]');
+		expect(slider).toBeTruthy();
+		expect(slider?.getAttribute('aria-valuenow')).toBe('5.5');
+		expect(target.querySelectorAll('svg .bar').length).toBe(2);
 
 		unmount(component);
 	});
