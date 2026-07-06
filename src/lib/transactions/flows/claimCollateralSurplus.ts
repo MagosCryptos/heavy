@@ -52,12 +52,15 @@ export async function getClaimCollateralSurplusSteps(
 async function executeClaimCollateralSurplus(
 	request: ClaimCollateralSurplusRequest
 ): Promise<`0x${string}`> {
-	const collSurplusPool = getBranchContract(request.branchId, 'CollSurplusPool');
+	// CollSurplusPool.claimColl is gated to BorrowerOperations (a direct EOA call
+	// reverts). Users claim through BorrowerOperations.claimCollateral(), which
+	// forwards to the pool using msg.sender as the claimant.
+	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
 
 	return writeContract(wagmiConfig, {
-		...collSurplusPool,
-		functionName: 'claimColl',
-		args: [request.account]
+		...borrowerOps,
+		functionName: 'claimCollateral',
+		args: []
 	});
 }
 

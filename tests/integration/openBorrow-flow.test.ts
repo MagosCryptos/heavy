@@ -146,18 +146,21 @@ describe('OpenBorrow Flow Integration', () => {
 				expect(steps[0].id).toBe('openTrove');
 			});
 
-			it('checks allowance against BorrowerOperations', async () => {
+			it('checks collateral allowance against the LST zapper', async () => {
 				mockReadContract.mockResolvedValue(0n);
 
 				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
 
 				await getOpenBorrowSteps(wstethRequest);
 
+				// Allowance is checked as [owner, spender]; spender must be the
+				// LeverageLSTZapper (the mock returns 0xLeverageLSTZapper<branch>),
+				// not BorrowerOperations.
 				expect(mockReadContract).toHaveBeenCalledWith(
 					expect.anything(),
 					expect.objectContaining({
 						functionName: 'allowance',
-						args: expect.arrayContaining([MOCK_ACCOUNT])
+						args: [MOCK_ACCOUNT, '0xLeverageLSTZapper1']
 					})
 				);
 			});
@@ -300,7 +303,7 @@ describe('OpenBorrow Flow Integration', () => {
 					.mockResolvedValueOnce([50n, 75n]); // findInsertPosition
 			});
 
-			it('executes openTrove via BorrowerOperations for LST', async () => {
+			it('executes openTrove via the LST zapper', async () => {
 				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
@@ -309,7 +312,7 @@ describe('OpenBorrow Flow Integration', () => {
 				expect(result).toBe(MOCK_TX_HASH);
 			});
 
-			it('calls standard openTrove function for LST', async () => {
+			it('calls openTroveWithRawETH on the LST zapper', async () => {
 				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
@@ -318,31 +321,35 @@ describe('OpenBorrow Flow Integration', () => {
 				expect(mockWriteContract).toHaveBeenCalledWith(
 					expect.anything(),
 					expect.objectContaining({
-						functionName: 'openTrove'
+						functionName: 'openTroveWithRawETH'
 					})
 				);
 			});
 
-			it('does not include value for LST transactions', async () => {
+			it('sends only the ETH gas compensation as value for LST', async () => {
 				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
 				await steps[0].execute();
 
+				// The LST collateral is pulled via transferFrom, so value is only the
+				// gas compensation (not collateral + gas comp as on the ETH branch).
+				const ETH_GAS_COMPENSATION = 37500000000000000n; // 0.0375 ETH
 				const call = mockWriteContract.mock.calls[0][1];
-				expect(call.value).toBeUndefined();
+				expect(call.value).toBe(ETH_GAS_COMPENSATION);
 			});
 
-			it('passes collateral amount in args for LST', async () => {
+			it('passes collateral amount in the struct for LST', async () => {
 				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
 				await steps[0].execute();
 
 				const call = mockWriteContract.mock.calls[0][1];
-				// For LST: args are [owner, ownerIndex, collAmount, boldAmount, ...]
-				expect(call.args[2]).toBe(wstethRequest.collateralAmount);
-				expect(call.args[3]).toBe(wstethRequest.borrowAmount);
+				// For the LST zapper: args[0] is the OpenTroveParams struct with the
+				// real LST amount as collAmount.
+				expect(call.args[0].collAmount).toBe(wstethRequest.collateralAmount);
+				expect(call.args[0].boldAmount).toBe(wstethRequest.borrowAmount);
 			});
 		});
 

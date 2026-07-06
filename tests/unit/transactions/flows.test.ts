@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { writeContract } from '@wagmi/core';
 import type {
 	OpenBorrowRequest,
 	AdjustTroveRequest,
@@ -483,6 +484,31 @@ describe('Transaction Flow Steps', () => {
 			const steps = await getClaimCollateralSurplusSteps(request);
 
 			expect(typeof steps[0].execute).toBe('function');
+		});
+
+		it('claims via BorrowerOperations.claimCollateral(), not CollSurplusPool.claimColl', async () => {
+			vi.mocked(writeContract).mockClear();
+			const { getClaimCollateralSurplusSteps } = await import('$lib/transactions/flows/claimCollateralSurplus');
+
+			const request: ClaimCollateralSurplusRequest = {
+				flowId: 'claimCollateralSurplus',
+				account: '0x1234567890123456789012345678901234567890',
+				branchId: 0 as BranchId
+			};
+
+			const steps = await getClaimCollateralSurplusSteps(request);
+			await steps[0].execute();
+
+			// CollSurplusPool.claimColl is gated to BorrowerOperations, so the claim
+			// must go through BorrowerOperations.claimCollateral() with no args.
+			expect(writeContract).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.objectContaining({
+					address: '0xBorrowerOperations0',
+					functionName: 'claimCollateral',
+					args: []
+				})
+			);
 		});
 
 		it('works for all branch types', async () => {

@@ -253,6 +253,49 @@ describe('AdjustTrove Flow Integration', () => {
 				expect(steps[2].label).toBe('Deposit & Repay');
 			});
 
+			it('ETH deposit + repay approves BOLD to the WETH zapper, not BorrowerOperations', async () => {
+				mockReadContract.mockResolvedValue(0n); // BOLD needs approval
+
+				const request: AdjustTroveRequest = {
+					flowId: 'adjustTrove',
+					account: MOCK_ACCOUNT,
+					branchId: 0, // ETH -> routes through the WETH zapper when adding collateral
+					troveId: MOCK_TROVE_ID,
+					collateralChange: 1000000000000000000n, // +1 ETH
+					debtChange: -500000000000000000000n, // -500 BOLD
+					maxUpfrontFee: 100000000000000000000n
+				};
+
+				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+
+				const steps = await getAdjustTroveSteps(request);
+
+				// ETH branch: no collateral approval (ETH is sent as value), only BOLD.
+				expect(steps.length).toBe(2);
+				expect(steps[0].id).toBe('approveBold');
+				expect(steps[1].id).toBe('adjustTrove');
+
+				// The allowance check + approval spender must be the WETH zapper
+				// (mock returns 0xLeverageWETHZapper0) because adjustTroveWithRawETH
+				// pulls BOLD via transferFrom.
+				expect(mockReadContract).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						functionName: 'allowance',
+						args: [MOCK_ACCOUNT, '0xLeverageWETHZapper0']
+					})
+				);
+
+				await steps[0].execute();
+				expect(mockWriteContract).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						functionName: 'approve',
+						args: ['0xLeverageWETHZapper0', 500000000000000000000n]
+					})
+				);
+			});
+
 			it('handles withdraw + borrow', async () => {
 				const request: AdjustTroveRequest = {
 					flowId: 'adjustTrove',

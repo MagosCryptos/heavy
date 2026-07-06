@@ -205,8 +205,10 @@ describe('Leverage Math Utilities', () => {
 			expect(MAX_LTV_ALLOWED_RATIO).toBeCloseTo(0.9167, 3);
 		});
 
-		it('has correct SLIPPAGE_TOLERANCE', () => {
-			expect(SLIPPAGE_TOLERANCE).toBe(0.05);
+		it('has correct SLIPPAGE_TOLERANCE (0.05%, matching the reference)', () => {
+			// Must be 0.0005, not 0.05 — on open/lever-up the zapper spends the full
+			// quoted BOLD as exact-input debt, so 5% would draw ~5% excess debt.
+			expect(SLIPPAGE_TOLERANCE).toBe(0.0005);
 		});
 
 		it('has correct DECIMAL_PRECISION', () => {

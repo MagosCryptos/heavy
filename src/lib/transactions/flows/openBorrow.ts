@@ -3,7 +3,7 @@
 import { writeContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract, getProtocolContract } from '$lib/web3';
 import { getTroveOperationHints } from '../hints';
-import { needsCollateralApproval, approveCollateralForBorrowing } from '../approvals';
+import { needsCollateralApprovalForZapper, approveCollateralForZapper } from '../approvals';
 import { withOwnerIndexRetry } from '../retry';
 import { ETH_GAS_COMPENSATION } from '../constants';
 import type { OpenBorrowRequest, TxStepDefinition } from '../types';
@@ -19,11 +19,12 @@ export async function getOpenBorrowSteps(request: OpenBorrowRequest): Promise<Tx
 	const steps: TxStepDefinition[] = [];
 	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Collateral';
 
-	// For ETH (branchId 0), we use the Zapper which accepts raw ETH
-	// For LSTs (branchId 1, 2), we need approval first
+	// Both ETH and LST opens route through a Zapper. ETH accepts raw ETH (no
+	// token approval). LST opens go through the LeverageLSTZapper, so the
+	// collateral is approved to the zapper (not BorrowerOperations).
 	if (request.branchId !== 0) {
 		// Check if approval is needed
-		const needsApproval = await needsCollateralApproval(
+		const needsApproval = await needsCollateralApprovalForZapper(
 			request.branchId,
 			request.account,
 			request.collateralAmount
@@ -34,7 +35,7 @@ export async function getOpenBorrowSteps(request: OpenBorrowRequest): Promise<Tx
 				id: 'approve',
 				label: `Approve ${collSymbol}`,
 				execute: async () => {
-					return approveCollateralForBorrowing(request.branchId, request.collateralAmount);
+					return approveCollateralForZapper(request.branchId, request.collateralAmount);
 				}
 			});
 		}
@@ -62,18 +63,20 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 		request.interestRate
 	);
 
-	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
-
 	// Each owner+branch pair needs a unique ownerIndex; a taken index reverts
 	// with TroveExists. Start at 0 and let the helper increment on conflict so
 	// a user can open more than one trove on the same branch.
 	return withOwnerIndexRetry(0, (ownerIndex) => {
 		const ownerIndexBn = BigInt(ownerIndex);
+		const zeroAddress = '0x0000000000000000000000000000000000000000' as Address;
 
-		// For ETH branch, use LeverageWETHZapper
-		// For LST branches, use the standard BorrowerOperations
+		// Both branches open through a Zapper. The protocol's _openTrove pulls
+		// ETH_GAS_COMPENSATION in WETH from the caller; each Zapper wraps the raw
+		// ETH sent as `value` to fund that gas deposit. A direct
+		// BorrowerOperations.openTrove would revert for callers holding no WETH.
 		if (request.branchId === 0) {
-			// ETH branch - use Zapper with raw ETH
+			// ETH branch - WETH zapper: collateral itself is the raw ETH `value`,
+			// so collAmount is 0 and value = collateral + gas compensation.
 			const zapper = getBranchContract(request.branchId, 'LeverageWETHZapper');
 
 			return writeContract(wagmiConfig, {
@@ -88,34 +91,41 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 						upperHint,
 						lowerHint,
 						annualInterestRate: request.interestRate,
-						batchManager: '0x0000000000000000000000000000000000000000' as Address,
+						batchManager: zeroAddress,
 						maxUpfrontFee: request.maxUpfrontFee,
-						addManager: '0x0000000000000000000000000000000000000000' as Address,
-						removeManager: '0x0000000000000000000000000000000000000000' as Address,
-						receiver: '0x0000000000000000000000000000000000000000' as Address
+						addManager: zeroAddress,
+						removeManager: zeroAddress,
+						receiver: zeroAddress
 					}
 				],
 				value: request.collateralAmount + ETH_GAS_COMPENSATION
 			});
 		} else {
-			// LST branch - use standard BorrowerOperations
-			// Note: Gas compensation is handled via WETH for LST branches
+			// LST branch - LST zapper: the LST collateral is pulled via
+			// transferFrom (approved to the zapper above) and passed as collAmount;
+			// value carries only the ETH gas compensation the zapper wraps to WETH.
+			const zapper = getBranchContract(request.branchId, 'LeverageLSTZapper');
+
 			return writeContract(wagmiConfig, {
-				...borrowerOps,
-				functionName: 'openTrove',
+				...zapper,
+				functionName: 'openTroveWithRawETH',
 				args: [
-					request.account, // owner
-					ownerIndexBn, // ownerIndex
-					request.collateralAmount, // collAmount
-					request.borrowAmount, // boldAmount
-					upperHint,
-					lowerHint,
-					request.interestRate, // annualInterestRate
-					request.maxUpfrontFee, // maxUpfrontFee
-					'0x0000000000000000000000000000000000000000' as Address, // addManager
-					'0x0000000000000000000000000000000000000000' as Address, // removeManager
-					'0x0000000000000000000000000000000000000000' as Address // receiver
-				]
+					{
+						owner: request.account,
+						ownerIndex: ownerIndexBn,
+						collAmount: request.collateralAmount,
+						boldAmount: request.borrowAmount,
+						upperHint,
+						lowerHint,
+						annualInterestRate: request.interestRate,
+						batchManager: zeroAddress,
+						maxUpfrontFee: request.maxUpfrontFee,
+						addManager: zeroAddress,
+						removeManager: zeroAddress,
+						receiver: zeroAddress
+					}
+				],
+				value: ETH_GAS_COMPENSATION
 			});
 		}
 	});

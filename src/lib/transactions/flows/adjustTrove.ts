@@ -2,7 +2,14 @@
 
 import { writeContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract } from '$lib/web3';
-import { needsCollateralApproval, approveCollateralForBorrowing, needsBoldApproval, approveBoldForRepayment } from '../approvals';
+import {
+	needsCollateralApproval,
+	approveCollateralForBorrowing,
+	needsBoldApproval,
+	approveBoldForRepayment,
+	needsBoldApprovalForZapper,
+	approveBoldForZapper
+} from '../approvals';
 import type { AdjustTroveRequest, TxStepDefinition } from '../types';
 import type { Address } from '$lib/types';
 
@@ -37,21 +44,26 @@ export async function getAdjustTroveSteps(request: AdjustTroveRequest): Promise<
 		}
 	}
 
-	// If repaying debt, check if BOLD approval is needed
+	// If repaying debt, check if BOLD approval is needed. Only the ETH
+	// deposit-and-repay path routes through the WETH zapper (executeAdjustTrove
+	// below), which pulls BOLD via transferFrom and so needs BOLD approved to the
+	// zapper. Every other repay path goes through BorrowerOperations directly.
 	if (isRepayingDebt) {
 		const repayAmount = -request.debtChange; // Convert negative to positive
-		const needsApproval = await needsBoldApproval(
-			request.branchId,
-			request.account,
-			repayAmount
-		);
+		const usesZapper = request.branchId === 0 && isAddingCollateral;
+
+		const needsApproval = usesZapper
+			? await needsBoldApprovalForZapper(request.branchId, request.account, repayAmount)
+			: await needsBoldApproval(request.branchId, request.account, repayAmount);
 
 		if (needsApproval) {
 			steps.push({
 				id: 'approveBold',
 				label: 'Approve BOLD',
 				execute: async () => {
-					return approveBoldForRepayment(request.branchId, repayAmount);
+					return usesZapper
+						? approveBoldForZapper(request.branchId, repayAmount)
+						: approveBoldForRepayment(request.branchId, repayAmount);
 				}
 			});
 		}

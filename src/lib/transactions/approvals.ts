@@ -147,3 +147,61 @@ export async function approveBoldForRepayment(
 	const borrowerOps = getBranchContract(branchId, 'BorrowerOperations');
 	return approveToken(boldToken.address, borrowerOps.address, amount);
 }
+
+/**
+ * Check if collateral approval is needed for the branch Leverage Zapper.
+ *
+ * LST opens route through the LeverageLSTZapper (which wraps the raw-ETH gas
+ * compensation to WETH and pulls the LST via transferFrom), so the collateral
+ * must be approved to the zapper rather than to BorrowerOperations.
+ */
+export async function needsCollateralApprovalForZapper(
+	branchId: BranchId,
+	owner: Address,
+	amount: bigint
+): Promise<boolean> {
+	const collToken = getBranchContract(branchId, 'CollToken');
+	const zapper = getBranchContract(branchId, 'LeverageLSTZapper');
+	return needsApproval(collToken.address, owner, zapper.address, amount);
+}
+
+/**
+ * Approve collateral token for the branch Leverage Zapper (LST opens/leverage).
+ */
+export async function approveCollateralForZapper(
+	branchId: BranchId,
+	amount: bigint = maxUint256
+): Promise<`0x${string}`> {
+	const collToken = getBranchContract(branchId, 'CollToken');
+	const zapper = getBranchContract(branchId, 'LeverageLSTZapper');
+	return approveToken(collToken.address, zapper.address, amount);
+}
+
+/**
+ * Check if BOLD approval is needed for the branch Leverage Zapper (repayment
+ * routed through the zapper, e.g. an ETH deposit-and-repay adjustment).
+ *
+ * The zapper pulls BOLD via transferFrom, so the allowance must target the
+ * zapper — a direct BorrowerOperations call burns BOLD and needs no allowance.
+ */
+export async function needsBoldApprovalForZapper(
+	branchId: BranchId,
+	owner: Address,
+	amount: bigint
+): Promise<boolean> {
+	const boldToken = getProtocolContract('BoldToken');
+	const zapper = getBranchContract(branchId, 'LeverageWETHZapper');
+	return needsApproval(boldToken.address, owner, zapper.address, amount);
+}
+
+/**
+ * Approve BOLD for the branch Leverage Zapper (repayment routed through it).
+ */
+export async function approveBoldForZapper(
+	branchId: BranchId,
+	amount: bigint = maxUint256
+): Promise<`0x${string}`> {
+	const boldToken = getProtocolContract('BoldToken');
+	const zapper = getBranchContract(branchId, 'LeverageWETHZapper');
+	return approveToken(boldToken.address, zapper.address, amount);
+}

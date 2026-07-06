@@ -5,7 +5,12 @@ export const LEVERAGE_FACTOR_MIN = 1.1;
 export const LEVERAGE_FACTOR_MAX = 11; // Max leverage factor (for UI)
 export const LEVERAGE_FACTOR_PRECISION = 0.1;
 export const MAX_LTV_ALLOWED_RATIO = 0.916666667; // ~91.67% of max LTV allowed when opening
-export const SLIPPAGE_TOLERANCE = 0.05; // 5% slippage tolerance for leverage swaps
+// 0.05% — matches the reference frontend's LEVERAGE_SLIPPAGE_TOLERANCE and the
+// close flow's CLOSE_SLIPPAGE_TOLERANCE. On open/lever-up the zapper spends the
+// full quoted BOLD as exact-input debt, so a looser tolerance draws that much
+// extra debt (understating liquidation risk); on lever-down it is the min-out
+// floor (MEV/sandwich protection).
+export const SLIPPAGE_TOLERANCE = 0.0005;
 
 // Risk thresholds (as ratio of maxLTV)
 export const LTV_RISK = {
