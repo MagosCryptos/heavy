@@ -8,7 +8,12 @@
 		getAllocateVotingPowerFlowDefinition,
 		type AllocateVotingPowerRequest
 	} from '$lib/transactions';
-	import { isInitiativeStatusActive, filterVoteAllocationsForSubmission } from '$lib/governance';
+	import {
+		isInitiativeStatusActive,
+		filterVoteAllocationsForSubmission,
+		cutoffForButtonDisabled,
+		isCutoffIllegalUpvote
+	} from '$lib/governance';
 	import EpochTimer from './EpochTimer.svelte';
 	import InitiativeRow from './InitiativeRow.svelte';
 	import { onMount } from 'svelte';
@@ -68,6 +73,43 @@
 	const totalAllocationPercent = $derived(
 		Object.values(submittableAllocations).reduce((sum, v) => sum + (v?.percentage ?? 0) * 100, 0)
 	);
+
+	// Cutoff period: the protocol only forbids new/increased upvotes; downvotes
+	// and upvote reductions stay legal. Gate per-row against the user's current
+	// on-chain allocation rather than blanket-disabling the whole panel.
+	const isCutoff = $derived(governance.governanceState?.period === 'cutoff');
+
+	// Current on-chain allocations as { vote, share(0..1) }, keyed by initiative.
+	const currentOnchainAllocations = $derived.by(() => {
+		const byInitiative: Record<Address, { vote: Vote; share: number }> = {};
+		const staked = governance.userState?.stakedLQTY ?? 0n;
+		if (staked === 0n) return byInitiative; // guard BigInt division by zero
+		for (const a of governance.userState?.allocations ?? []) {
+			if (a.voteLQTY > 0n) {
+				byInitiative[a.initiative] = { vote: 'for', share: Number((a.voteLQTY * 10000n) / staked) / 10000 };
+			} else if (a.vetoLQTY > 0n) {
+				byInitiative[a.initiative] = { vote: 'against', share: Number((a.vetoLQTY * 10000n) / staked) / 10000 };
+			}
+		}
+		return byInitiative;
+	});
+
+	// Any submittable allocation that is an illegal cutoff upvote blocks submit.
+	const hasCutoffError = $derived.by(() => {
+		if (!isCutoff) return false;
+		for (const [address, allocation] of Object.entries(submittableAllocations)) {
+			if (
+				isCutoffIllegalUpvote(
+					currentOnchainAllocations[address as Address],
+					allocation?.vote ?? null,
+					allocation?.percentage ?? 0
+				)
+			) {
+				return true;
+			}
+		}
+		return false;
+	});
 
 	// Check if we can submit
 	const canSubmit = $derived(
@@ -214,9 +256,10 @@
 		onExpire={() => governance.fetchGovernanceState()}
 	/>
 
-	{#if governance.governanceState?.period === 'cutoff'}
+	{#if isCutoff}
 		<Alert variant="warning" title="Voting Cutoff">
-			The voting cutoff period has begun. You can no longer change your votes for this epoch.
+			The voting cutoff period has begun. You can still downvote initiatives and reduce
+			existing upvotes, but you can no longer add new upvotes or increase existing ones.
 		</Alert>
 	{/if}
 
@@ -256,6 +299,7 @@
 		<div class="initiatives-list">
 			{#each visibleRows as initiative (initiative.address)}
 				{@const userAllocation = voteAllocations[initiative.address]}
+				{@const currentAlloc = currentOnchainAllocations[initiative.address]}
 				<InitiativeRow
 					{initiative}
 					voteTotals={initiative.voteTotals}
@@ -264,7 +308,13 @@
 					userVote={userAllocation?.vote ?? null}
 					userAllocationPercent={Math.round((userAllocation?.percentage ?? 0) * 100)}
 					onVoteChange={(vote, percent) => handleVoteChange(initiative.address, vote, percent)}
-					disabled={governance.governanceState?.period === 'cutoff'}
+					forDisabled={cutoffForButtonDisabled(isCutoff, currentAlloc?.vote ?? null)}
+					cutoffError={isCutoff &&
+						isCutoffIllegalUpvote(
+							currentAlloc,
+							userAllocation?.vote ?? null,
+							userAllocation?.percentage ?? 0
+						)}
 				/>
 			{/each}
 		</div>
@@ -291,7 +341,7 @@
 				<Button
 					variant="primary"
 					onclick={handleSubmit}
-					disabled={!canSubmit || isSubmitting || governance.governanceState?.period === 'cutoff'}
+					disabled={!canSubmit || isSubmitting || hasCutoffError}
 				>
 					{#if isSubmitting}
 						Submitting...

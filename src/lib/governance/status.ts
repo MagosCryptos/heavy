@@ -5,7 +5,7 @@
 // vote allocations may only go to active initiatives, while votes on
 // inactive ones must be reset (never re-submitted).
 
-import type { Address, InitiativeStatus, VoteAllocations } from '$lib/types';
+import type { Address, InitiativeStatus, Vote, VoteAllocations } from '$lib/types';
 
 export function initiativeStatusFromNumber(status: number): InitiativeStatus {
 	const statuses: Record<number, InitiativeStatus> = {
@@ -43,6 +43,33 @@ export const INITIATIVE_STATUS_LABELS: Record<InitiativeStatus, string> = {
 	disabled: 'Disabled',
 	nonexistent: 'Inactive'
 };
+
+/**
+ * During the governance voting cutoff period the protocol forbids CREATING or
+ * INCREASING an upvote ("for"); only downvotes (vetoes) and reductions of an
+ * existing upvote remain allowed. The "For" button must therefore be disabled
+ * during cutoff unless the user already holds a "for" allocation on this
+ * initiative (which they may only reduce or clear).
+ */
+export function cutoffForButtonDisabled(isCutoff: boolean, currentVote: Vote | null): boolean {
+	return isCutoff && currentVote !== 'for';
+}
+
+/**
+ * True when a proposed allocation is an illegal upvote during cutoff — i.e. a
+ * new "for" vote, or an increase of an existing "for" vote above its current
+ * on-chain share. Shares are fractions of the user's stake (0..1). Vetoes and
+ * upvote reductions (proposedShare <= current for-share) are always legal.
+ */
+export function isCutoffIllegalUpvote(
+	current: { vote: Vote | null; share: number } | undefined,
+	proposedVote: Vote | null,
+	proposedShare: number
+): boolean {
+	if (proposedVote !== 'for') return false;
+	const currentForShare = current?.vote === 'for' ? current.share : 0;
+	return proposedShare > currentForShare;
+}
 
 /**
  * Drop vote allocations whose initiative cannot receive votes: submitting

@@ -75,4 +75,29 @@ describe('InitiativeRow', () => {
 		expect(onVoteChange).toHaveBeenCalledWith('for', 10);
 		unmount(component);
 	});
+
+	it('forDisabled disables only the For button, leaving Against and the slider enabled', () => {
+		const component = mountRow({ userVote: 'against', userAllocationPercent: 20, forDisabled: true });
+		flushSync();
+
+		const buttons = Array.from(document.querySelectorAll('button'));
+		const forButton = buttons.find((b) => b.textContent?.trim() === 'For');
+		const againstButton = buttons.find((b) => b.textContent?.trim() === 'Against');
+		const slider = document.querySelector<HTMLInputElement>('input[type="range"]');
+
+		expect(forButton?.disabled).toBe(true);
+		expect(againstButton?.disabled).toBe(false);
+		expect(slider?.disabled).toBe(false);
+		unmount(component);
+	});
+
+	it('renders a cutoff note without disabling the slider when cutoffError is set', () => {
+		const component = mountRow({ userVote: 'for', userAllocationPercent: 30, cutoffError: true });
+		flushSync();
+
+		expect(document.body.textContent).toContain("Upvotes can't be increased during cutoff");
+		const slider = document.querySelector<HTMLInputElement>('input[type="range"]');
+		expect(slider?.disabled).toBe(false);
+		unmount(component);
+	});
 });

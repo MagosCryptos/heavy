@@ -18,7 +18,13 @@
 		userVote?: Vote | null;
 		userAllocationPercent: number;
 		onVoteChange: (vote: Vote | null, percent: number) => void;
-		disabled?: boolean;
+		// During cutoff the "For" button is disabled unless the user already has a
+		// "for" allocation here (they may still reduce it); Against and the slider
+		// stay enabled so downvotes and reductions remain possible.
+		forDisabled?: boolean;
+		// Set when the current allocation is an illegal cutoff upvote (new/increased
+		// "for"): render an inline note without clamping the slider.
+		cutoffError?: boolean;
 		status?: InitiativeStatus;
 	}
 
@@ -29,7 +35,8 @@
 		userVote = null,
 		userAllocationPercent = 0,
 		onVoteChange,
-		disabled = false,
+		forDisabled = false,
+		cutoffError = false,
 		status = undefined
 	}: Props = $props();
 
@@ -128,7 +135,7 @@
 				variant={userVote === 'for' ? 'primary' : 'secondary'}
 				size="sm"
 				onclick={handleVoteFor}
-				disabled={disabled || (!isActive && userVote !== 'for')}
+				disabled={forDisabled || (!isActive && userVote !== 'for')}
 			>
 				For
 			</Button>
@@ -136,7 +143,7 @@
 				variant={userVote === 'against' ? 'primary' : 'secondary'}
 				size="sm"
 				onclick={handleVoteAgainst}
-				disabled={disabled || (!isActive && userVote !== 'against')}
+				disabled={!isActive && userVote !== 'against'}
 			>
 				Against
 			</Button>
@@ -149,10 +156,13 @@
 					max={100}
 					step={1}
 					onchange={handleAllocationChange}
-					disabled={disabled || !isActive}
+					disabled={!isActive}
 				/>
 				<span class="allocation-value">{userAllocationPercent}%</span>
 			</div>
+		{/if}
+		{#if cutoffError}
+			<span class="cutoff-note">Upvotes can't be increased during cutoff</span>
 		{/if}
 	</div>
 </div>
@@ -282,5 +292,10 @@
 		color: var(--color-content-alt);
 		min-width: 40px;
 		text-align: right;
+	}
+
+	.cutoff-note {
+		font-size: var(--text-sm);
+		color: var(--color-warning);
 	}
 </style>
