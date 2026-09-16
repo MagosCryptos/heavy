@@ -1,7 +1,7 @@
 // SBOLD vault transaction flows (deposit and redeem)
 
 import { writeContract, readContract } from '@wagmi/core';
-import { wagmiConfig, getProtocolContract } from '$lib/web3';
+import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
 import { getSboldContract, isSboldEnabled, SBOLD_ADDRESS } from '$lib/sbold';
 import type { SboldDepositRequest, SboldRedeemRequest, TxStepDefinition } from '../types';
 import { maxUint256 } from 'viem';
@@ -32,6 +32,7 @@ export async function needsBoldApprovalForSbold(
  * Approve BOLD for SBOLD vault
  */
 export async function approveBoldForSbold(
+	account: `0x${string}`,
 	amount: bigint,
 	useInfinite: boolean = true
 ): Promise<`0x${string}`> {
@@ -43,6 +44,9 @@ export async function approveBoldForSbold(
 
 	return writeContract(wagmiConfig, {
 		...boldToken,
+		// Pinned: see assertExecutionContext in context.svelte.ts
+		chainId: CHAIN_CONFIG.id,
+		account,
 		functionName: 'approve',
 		args: [SBOLD_ADDRESS, useInfinite ? maxUint256 : amount]
 	});
@@ -64,7 +68,7 @@ export async function getSboldDepositSteps(
 			id: 'approve',
 			label: 'Approve BOLD',
 			execute: async () => {
-				return approveBoldForSbold(request.boldAmount);
+				return approveBoldForSbold(request.account, request.boldAmount);
 			}
 		});
 	}
@@ -89,6 +93,9 @@ async function executeSboldDeposit(request: SboldDepositRequest): Promise<`0x${s
 
 	return writeContract(wagmiConfig, {
 		...sboldContract,
+		// Pinned: see assertExecutionContext in context.svelte.ts
+		chainId: CHAIN_CONFIG.id,
+		account: request.account,
 		functionName: 'deposit',
 		args: [request.boldAmount, request.account]
 	});
@@ -120,6 +127,9 @@ async function executeSboldRedeem(request: SboldRedeemRequest): Promise<`0x${str
 
 	return writeContract(wagmiConfig, {
 		...sboldContract,
+		// Pinned: see assertExecutionContext in context.svelte.ts
+		chainId: CHAIN_CONFIG.id,
+		account: request.account,
 		functionName: 'redeem',
 		args: [request.sboldAmount, request.account, request.account]
 	});

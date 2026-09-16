@@ -1,7 +1,7 @@
 // Adjust Trove flow - modify collateral and/or debt
 
 import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract } from '$lib/web3';
+import { wagmiConfig, getBranchContract, CHAIN_CONFIG } from '$lib/web3';
 import {
 	needsCollateralApproval,
 	approveCollateralForBorrowing,
@@ -38,7 +38,7 @@ export async function getAdjustTroveSteps(request: AdjustTroveRequest): Promise<
 				id: 'approveCollateral',
 				label: `Approve ${collSymbol}`,
 				execute: async () => {
-					return approveCollateralForBorrowing(request.branchId, request.collateralChange);
+					return approveCollateralForBorrowing(request.account, request.branchId, request.collateralChange);
 				}
 			});
 		}
@@ -62,8 +62,8 @@ export async function getAdjustTroveSteps(request: AdjustTroveRequest): Promise<
 				label: 'Approve BOLD',
 				execute: async () => {
 					return usesZapper
-						? approveBoldForZapper(request.branchId, repayAmount)
-						: approveBoldForRepayment(request.branchId, repayAmount);
+						? approveBoldForZapper(request.account, request.branchId, repayAmount)
+						: approveBoldForRepayment(request.account, request.branchId, repayAmount);
 				}
 			});
 		}
@@ -119,6 +119,9 @@ async function executeAdjustTrove(request: AdjustTroveRequest): Promise<`0x${str
 
 		return writeContract(wagmiConfig, {
 			...zapper,
+			// Pinned: see assertExecutionContext in context.svelte.ts
+			chainId: CHAIN_CONFIG.id,
+			account: request.account,
 			functionName: 'adjustTroveWithRawETH',
 			args: [
 				troveIdBn,
@@ -135,6 +138,9 @@ async function executeAdjustTrove(request: AdjustTroveRequest): Promise<`0x${str
 	// Standard adjustment through BorrowerOperations
 	return writeContract(wagmiConfig, {
 		...borrowerOps,
+		// Pinned: see assertExecutionContext in context.svelte.ts
+		chainId: CHAIN_CONFIG.id,
+		account: request.account,
 		functionName: 'adjustTrove',
 		args: [
 			troveIdBn,

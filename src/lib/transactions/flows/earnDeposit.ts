@@ -1,7 +1,7 @@
 // Earn Deposit (Stability Pool deposit) flow
 
 import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, getProtocolContract } from '$lib/web3';
+import { wagmiConfig, getBranchContract, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
 import { needsBoldApprovalForStabilityPool, approveBoldForStabilityPool } from '../approvals';
 import type { EarnDepositRequest, TxStepDefinition } from '../types';
 
@@ -26,7 +26,7 @@ export async function getEarnDepositSteps(request: EarnDepositRequest): Promise<
 			id: 'approve',
 			label: 'Approve BOLD',
 			execute: async () => {
-				return approveBoldForStabilityPool(request.branchId, request.amount);
+				return approveBoldForStabilityPool(request.account, request.branchId, request.amount);
 			}
 		});
 	}
@@ -51,6 +51,9 @@ async function executeDeposit(request: EarnDepositRequest): Promise<`0x${string}
 
 	return writeContract(wagmiConfig, {
 		...stabilityPool,
+		// Pinned: see assertExecutionContext in context.svelte.ts
+		chainId: CHAIN_CONFIG.id,
+		account: request.account,
 		functionName: 'provideToSP',
 		args: [request.amount, false] // doClaim = false (don't claim rewards yet)
 	});

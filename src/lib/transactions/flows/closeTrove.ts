@@ -1,7 +1,7 @@
 // Close Trove flow - repay all debt and withdraw collateral
 
 import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, getProtocolContract } from '$lib/web3';
+import { wagmiConfig, getBranchContract, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
 import { needsApproval, approveBold } from '../approvals';
 import { getLatestTroveData } from '../troveData';
 import type { CloseTroveRequest, TxStepDefinition } from '../types';
@@ -40,7 +40,7 @@ export async function getCloseTroveSteps(request: CloseTroveRequest): Promise<Tx
 			id: 'approveBold',
 			label: 'Approve BOLD',
 			execute: async () => {
-				return approveBold(spender, approveAmount);
+				return approveBold(request.account, spender, approveAmount);
 			}
 		});
 	}
@@ -70,6 +70,9 @@ async function executeCloseTrove(request: CloseTroveRequest): Promise<`0x${strin
 
 		return writeContract(wagmiConfig, {
 			...zapper,
+			// Pinned: see assertExecutionContext in context.svelte.ts
+			chainId: CHAIN_CONFIG.id,
+			account: request.account,
 			functionName: 'closeTroveToRawETH',
 			args: [troveIdBn]
 		});
@@ -78,6 +81,9 @@ async function executeCloseTrove(request: CloseTroveRequest): Promise<`0x${strin
 	// Standard close through BorrowerOperations
 	return writeContract(wagmiConfig, {
 		...borrowerOps,
+		// Pinned: see assertExecutionContext in context.svelte.ts
+		chainId: CHAIN_CONFIG.id,
+		account: request.account,
 		functionName: 'closeTrove',
 		args: [troveIdBn]
 	});

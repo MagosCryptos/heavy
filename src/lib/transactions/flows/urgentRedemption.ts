@@ -6,7 +6,7 @@
 // slippage protection.
 
 import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getProtocolContract, getBranchContract } from '$lib/web3';
+import { wagmiConfig, getProtocolContract, getBranchContract, CHAIN_CONFIG } from '$lib/web3';
 import { needsApproval, approveToken } from '../approvals';
 import type { UrgentRedemptionRequest, TxStepDefinition } from '../types';
 
@@ -46,7 +46,7 @@ export async function getUrgentRedemptionSteps(
 			id: 'approve',
 			label: 'Approve BOLD',
 			execute: async () => {
-				return approveToken(boldToken.address, troveManager.address, request.boldAmount);
+				return approveToken(request.account, boldToken.address, troveManager.address, request.boldAmount);
 			}
 		});
 	}
@@ -57,6 +57,9 @@ export async function getUrgentRedemptionSteps(
 		execute: async () => {
 			return writeContract(wagmiConfig, {
 				...troveManager,
+				// Pinned: see assertExecutionContext in context.svelte.ts
+				chainId: CHAIN_CONFIG.id,
+				account: request.account,
 				functionName: 'urgentRedemption',
 				args: [request.boldAmount, request.troveIds, request.minCollateral]
 			});

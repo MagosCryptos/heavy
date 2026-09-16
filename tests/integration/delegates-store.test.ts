@@ -13,6 +13,7 @@ vi.mock('@wagmi/core', () => ({
 let mockKnownDelegatesUrl = '';
 
 vi.mock('$lib/web3', () => ({
+	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
 	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
 		abi: [],

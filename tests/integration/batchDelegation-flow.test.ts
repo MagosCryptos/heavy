@@ -64,6 +64,7 @@ describe('BatchDelegation Flow Integration', () => {
 		}));
 
 		vi.doMock('$lib/web3', () => ({
+			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			getBranch: vi.fn((branchId: number) => ({ id: branchId, symbol: 'WSTETH' })),
 			getBranchContract: vi.fn((branchId: number, contractName: string) => ({

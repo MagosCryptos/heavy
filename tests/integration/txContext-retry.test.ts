@@ -9,7 +9,22 @@ const MOCK_TX_HASH_2 =
 let mockWaitForTransactionReceipt: ReturnType<typeof vi.fn>;
 let mockGetTransactionReceipt: ReturnType<typeof vi.fn>;
 
-const request = { flowId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
+const ACCOUNT = '0x1234';
+const OTHER_ACCOUNT = '0x5678';
+const CHAIN_ID = 1;
+
+// The context refuses to submit under a different signer or network, so the
+// harness has to present a wallet that matches the request. `notifyContextChange`
+// replays what the wallet store does when the account or chain actually changes.
+let walletMock: {
+	isSafe: boolean;
+	address: string | undefined;
+	chainId: number | undefined;
+	onContextChange: (cb: () => void) => () => void;
+};
+let notifyContextChange: () => void;
+
+const request = { flowId: 'closeTrove', account: ACCOUNT } as unknown as TxRequest;
 
 function makeDefinition(steps: TxStepDefinition[], title = 'Test Flow') {
 	return {
@@ -37,8 +52,24 @@ describe('txContext retry', () => {
 			waitForTransactionReceipt: mockWaitForTransactionReceipt,
 			getTransactionReceipt: mockGetTransactionReceipt
 		}));
-		vi.doMock('$lib/web3', () => ({ wagmiConfig: {}, waitForSafeTransaction: vi.fn() }));
-		vi.doMock('$lib/stores', () => ({ wallet: { isSafe: false } }));
+		const listeners = new Set<() => void>();
+		notifyContextChange = () => listeners.forEach((cb) => cb());
+		walletMock = {
+			isSafe: false,
+			address: ACCOUNT,
+			chainId: CHAIN_ID,
+			onContextChange: (cb) => {
+				listeners.add(cb);
+				return () => listeners.delete(cb);
+			}
+		};
+
+		vi.doMock('$lib/web3', () => ({
+			wagmiConfig: {},
+			waitForSafeTransaction: vi.fn(),
+			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
+		}));
+		vi.doMock('$lib/stores', () => ({ wallet: walletMock }));
 	});
 
 	it('re-executes the failed step and completes the flow', async () => {
@@ -126,6 +157,115 @@ describe('txContext retry', () => {
 
 		expect(execute).toHaveBeenCalledTimes(1);
 		expect(txContext.flow?.status).toBe('success');
+	});
+
+	describe('execution context', () => {
+		// The request names the account its arguments were built for — an open
+		// passes `owner: request.account` — but a write signs with whatever
+		// wallet is connected when it runs. Submitting after a switch would fund
+		// one account's position with another account's collateral.
+		it('refuses to submit after the account changes', async () => {
+			const txContext = await importContext();
+
+			const first = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+			const second = vi.fn().mockResolvedValue(MOCK_TX_HASH_2);
+
+			// Step 1 lands, then the user switches accounts before step 2.
+			mockWaitForTransactionReceipt.mockImplementationOnce(async () => {
+				walletMock.address = OTHER_ACCOUNT;
+				return { status: 'success' };
+			});
+
+			await txContext.startFlow(
+				request,
+				makeDefinition([
+					{ id: 's1', label: 'Step 1', execute: first },
+					{ id: 's2', label: 'Step 2', execute: second }
+				])
+			);
+
+			expect(first).toHaveBeenCalledTimes(1);
+			expect(second).not.toHaveBeenCalled();
+			expect(txContext.flow?.status).toBe('error');
+			expect(txContext.flow?.error).toMatch(/account changed/i);
+		});
+
+		// wagmi passes viem `chain: null` when chainId is omitted, which disables
+		// viem's chain assertion — so nothing downstream would stop a call built
+		// for this deployment's addresses from submitting on another network.
+		it('refuses to submit on the wrong network', async () => {
+			const txContext = await importContext();
+			walletMock.chainId = 999;
+
+			const execute = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+
+			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+
+			expect(execute).not.toHaveBeenCalled();
+			expect(txContext.flow?.status).toBe('error');
+			expect(txContext.flow?.error).toMatch(/wrong network/i);
+		});
+
+		it('refuses to submit once the wallet disconnects', async () => {
+			const txContext = await importContext();
+			walletMock.address = undefined;
+
+			const execute = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+
+			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+
+			expect(execute).not.toHaveBeenCalled();
+			expect(txContext.flow?.error).toMatch(/disconnected/i);
+		});
+
+		// Failing at the next step boundary is too quiet when a step is already
+		// confirming: the modal would look like it was still working.
+		it('stops an in-flight flow the moment the wallet changes', async () => {
+			const txContext = await importContext();
+
+			let resolveReceipt: (v: unknown) => void = () => {};
+			mockWaitForTransactionReceipt.mockImplementationOnce(
+				() => new Promise((r) => (resolveReceipt = r))
+			);
+
+			const execute = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+			const flowPromise = txContext.startFlow(
+				request,
+				makeDefinition([{ id: 's1', label: 'Step 1', execute }])
+			);
+
+			await vi.waitFor(() => expect(execute).toHaveBeenCalled());
+
+			// The wallet changes while the receipt is still pending.
+			walletMock.address = OTHER_ACCOUNT;
+			notifyContextChange();
+
+			expect(txContext.flow?.status).toBe('error');
+			expect(txContext.flow?.error).toMatch(/changed while this transaction was in progress/i);
+
+			// The late receipt must not resurrect the flow as a success.
+            resolveReceipt({ status: 'success' });
+			await flowPromise;
+			expect(txContext.flow?.status).toBe('error');
+		});
+
+		it('reports the outcome so callers can tell success from failure', async () => {
+			const txContext = await importContext();
+
+			const ok = await txContext.startFlow(
+				request,
+				makeDefinition([{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }])
+			);
+			expect(ok).toBe(true);
+
+			txContext.dismiss();
+			mockWaitForTransactionReceipt.mockResolvedValueOnce({ status: 'reverted' });
+			const failed = await txContext.startFlow(
+				request,
+				makeDefinition([{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }])
+			);
+			expect(failed).toBe(false);
+		});
 	});
 
 	// Regression for the fresh-submit path. executeSteps used to discard the

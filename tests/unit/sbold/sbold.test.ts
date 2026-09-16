@@ -19,6 +19,7 @@ vi.mock('@wagmi/core', () => ({
 
 // Mock web3 config
 vi.mock('$lib/web3', () => ({
+	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {}
 }));
 

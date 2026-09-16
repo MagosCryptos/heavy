@@ -7,7 +7,12 @@ const MINED_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
 let mockWaitForReceipt: ReturnType<typeof vi.fn>;
 let mockGetReceipt: ReturnType<typeof vi.fn>;
 let mockWaitForSafe: ReturnType<typeof vi.fn>;
-let walletMock: { isSafe: boolean };
+let walletMock: {
+	isSafe: boolean;
+	address: string | undefined;
+	chainId: number | undefined;
+	onContextChange: (cb: () => void) => () => void;
+};
 
 const request = { flowId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
 
@@ -28,13 +33,17 @@ describe('txContext Safe/multisig support', () => {
 		mockWaitForReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 		mockGetReceipt = vi.fn().mockRejectedValue(new Error('receipt not found'));
 		mockWaitForSafe = vi.fn().mockResolvedValue(MINED_HASH);
-		walletMock = { isSafe: false };
+		walletMock = { isSafe: false, address: '0x1234', chainId: 1, onContextChange: () => () => {} };
 
 		vi.doMock('@wagmi/core', () => ({
 			waitForTransactionReceipt: mockWaitForReceipt,
 			getTransactionReceipt: mockGetReceipt
 		}));
-		vi.doMock('$lib/web3', () => ({ wagmiConfig: {}, waitForSafeTransaction: mockWaitForSafe }));
+		vi.doMock('$lib/web3', () => ({
+			wagmiConfig: {},
+			waitForSafeTransaction: mockWaitForSafe,
+			CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
+		}));
 		vi.doMock('$lib/stores', () => ({ wallet: walletMock }));
 	});
 

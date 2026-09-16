@@ -2,7 +2,7 @@
 
 import { writeContract } from '@wagmi/core';
 import { maxUint256 } from 'viem';
-import { wagmiConfig, getBranchContract, getBranch } from '$lib/web3';
+import { wagmiConfig, getBranchContract, getBranch, CHAIN_CONFIG } from '$lib/web3';
 import { getTroveOperationHints } from '../hints';
 import { predictJoinBatchUpfrontFee, predictRemoveFromBatchUpfrontFee } from '../fees';
 import type {
@@ -65,6 +65,9 @@ async function executeSetBatchManager(request: SetBatchManagerRequest): Promise<
 
 	return writeContract(wagmiConfig, {
 		...borrowerOps,
+		// Pinned: see assertExecutionContext in context.svelte.ts
+		chainId: CHAIN_CONFIG.id,
+		account: request.account,
 		functionName: 'setInterestBatchManager',
 		args: [troveId, request.batchManager, upperHint, lowerHint, withFeeHeadroom(predictedFee)]
 	});
@@ -124,6 +127,9 @@ async function executeSwitchBatchManager(
 
 	return writeContract(wagmiConfig, {
 		...borrowerOps,
+		// Pinned: see assertExecutionContext in context.svelte.ts
+		chainId: CHAIN_CONFIG.id,
+		account: request.account,
 		functionName: 'switchBatchManager',
 		args: [
 			troveId,
@@ -197,6 +203,9 @@ async function executeRemoveFromBatch(request: RemoveFromBatchRequest): Promise<
 
 	return writeContract(wagmiConfig, {
 		...borrowerOps,
+		// Pinned: see assertExecutionContext in context.svelte.ts
+		chainId: CHAIN_CONFIG.id,
+		account: request.account,
 		functionName: 'removeFromBatch',
 		args: [troveId, request.newInterestRate, upperHint, lowerHint, withFeeHeadroom(predictedFee)]
 	});

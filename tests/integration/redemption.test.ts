@@ -15,6 +15,7 @@ vi.mock('@wagmi/core', () => ({
 }));
 
 vi.mock('$lib/web3', () => ({
+	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: { _testId: 'test-config' },
 	getProtocolContract: vi.fn((contractName: string) => ({
 		address: `0x${contractName}Address` as `0x${string}`,

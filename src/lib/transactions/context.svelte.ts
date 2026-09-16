@@ -1,8 +1,9 @@
 // Transaction flow context store using Svelte 5 runes
 
 import { getTransactionReceipt, waitForTransactionReceipt } from '@wagmi/core';
-import { wagmiConfig, waitForSafeTransaction } from '$lib/web3';
+import { wagmiConfig, waitForSafeTransaction, CHAIN_CONFIG } from '$lib/web3';
 import { wallet } from '$lib/stores';
+import type { Address } from '$lib/types';
 import type {
 	TxFlowState,
 	TxFlowStatus,
@@ -20,8 +21,36 @@ class TxContextStore {
 	// Step definitions of the active flow, kept so a failed step can be retried
 	private _stepDefs: TxStepDefinition[] = [];
 
+	// The signer the active flow was built for. Every request names the account
+	// its arguments were prepared for (an open passes `owner: request.account`),
+	// but a write that omits `account` is signed by whatever wallet is connected
+	// when it runs. Pinning it here lets a step refuse to execute under a
+	// different signer instead of mixing one account's funds with another's
+	// parameters.
+	private _signer: Address | null = null;
+
+	// Identifies the current executeSteps run. Flow-object identity alone can't
+	// express "this flow is still on screen but its loop must stop", which is
+	// exactly what a mid-flight wallet change needs.
+	private _runEpoch = 0;
+
+	private _unsubscribeWallet: (() => void) | null = null;
+
 	// Modal visibility
 	isOpen = $state(false);
+
+	constructor() {
+		// Abandon an in-flight flow the moment the signer or network changes.
+		this._unsubscribeWallet = wallet.onContextChange(() => this.onWalletContextChange());
+	}
+
+	/**
+	 * True once this run has been superseded — the flow was dismissed or
+	 * replaced, or a newer run (retry, or a cancellation) claimed the epoch.
+	 */
+	private isStale(flow: TxFlowState, epoch: number): boolean {
+		return this._flow !== flow || this._runEpoch !== epoch;
+	}
 
 	// Derived getters
 	flow = $derived(this._flow);
@@ -48,7 +77,11 @@ class TxContextStore {
 			getBackLink?: (request: T) => { path: string; label: string };
 			getSuccessLink?: (request: T) => { path: string; label: string };
 		}
-	) {
+	): Promise<boolean> {
+		// Pin the signer these steps are being built for. executeSteps refuses
+		// to run a step under any other account (see assertExecutionContext).
+		this._signer = request.account;
+
 		// Build steps from definition
 		const stepDefs = await definition.getSteps(request);
 
@@ -85,24 +118,37 @@ class TxContextStore {
 		// Execute steps sequentially
 		this._stepDefs = activeSteps.map((s) => s.def);
 		await this.executeSteps(this._stepDefs, 0);
+
+		// Report the outcome. A failed flow does not throw — it settles into
+		// `status: 'error'` — so awaiting startFlow says nothing on its own
+		// about whether anything landed on-chain. Callers that refresh state or
+		// clear a form must branch on this.
+		return this.isComplete;
 	}
 
 	/**
 	 * Execute steps in sequence, starting from the given index.
 	 *
-	 * The loop only ever mutates the flow it was started for: after every
-	 * await it re-checks that this._flow is still the same object, so a
-	 * suspended loop (wallet prompt open, receipt pending) cannot hijack a
-	 * newer flow started after a dismiss, and retry() cannot race startFlow.
+	 * The loop only ever mutates the run it was started for: after every await
+	 * it re-checks both that this._flow is the same object and that its epoch is
+	 * still current, so a suspended loop (wallet prompt open, receipt pending)
+	 * cannot hijack a newer flow started after a dismiss, retry() cannot race
+	 * startFlow, and a wallet change can stop it without discarding the flow
+	 * the modal is displaying.
 	 */
 	private async executeSteps(stepDefs: TxStepDefinition[], startIndex: number) {
 		const flow = this._flow;
 		if (!flow) return;
 
+		// Claim this run. Bumping the epoch detaches any loop already running,
+		// and lets onWalletContextChange stop this one without nulling _flow —
+		// the flow object has to survive so the modal can show why it stopped.
+		const epoch = ++this._runEpoch;
+
 		flow.status = 'pending';
 
 		for (let i = startIndex; i < stepDefs.length; i++) {
-			if (this._flow !== flow) return; // Flow was cancelled or replaced
+			if (this.isStale(flow, epoch)) return; // Cancelled, replaced, or wallet changed
 
 			flow.currentStepIndex = i;
 			const def = stepDefs[i];
@@ -125,7 +171,7 @@ class TxContextStore {
 					const receipt = await getTransactionReceipt(wagmiConfig, {
 						hash: existingHash
 					}).catch(() => null);
-					if (this._flow !== flow) return;
+					if (this.isStale(flow, epoch)) return;
 
 					if (receipt?.status === 'success') {
 						this.updateStepStatus(i, 'success');
@@ -146,12 +192,19 @@ class TxContextStore {
 				}
 
 				if (txHash === null && safeTxHash === null) {
+					// Nothing has been submitted for this step yet, so this is the
+					// last point at which refusing costs nothing. Everything about
+					// the step — the owner it names, the collateral it spends, the
+					// addresses it targets — was decided for one account on one
+					// chain, and neither is re-checked by the write itself.
+					this.assertExecutionContext();
+
 					// Update step status to pending
 					this.updateStepStatus(i, 'pending');
 
 					// Execute the step
 					const submitted = await def.execute();
-					if (this._flow !== flow) return;
+					if (this.isStale(flow, epoch)) return;
 
 					// A Safe returns a safeTxHash (not a mined hash); an EOA
 					// returns the real transaction hash.
@@ -169,7 +222,7 @@ class TxContextStore {
 				// retry doesn't re-poll an already-mined hash into a 404 loop.
 				if (!txHash && safeTxHash) {
 					const mined = await waitForSafeTransaction(safeTxHash);
-					if (this._flow !== flow) return;
+					if (this.isStale(flow, epoch)) return;
 					txHash = mined;
 					this.updateStep(i, { txHash: mined });
 				}
@@ -193,7 +246,7 @@ class TxContextStore {
 					hash: txHash,
 					confirmations: 1
 				});
-				if (this._flow !== flow) return;
+				if (this.isStale(flow, epoch)) return;
 
 				if (receipt.status !== 'success') {
 					throw new Error('Transaction reverted on-chain');
@@ -202,7 +255,7 @@ class TxContextStore {
 				// Mark step as success
 				this.updateStepStatus(i, 'success');
 			} catch (e) {
-				if (this._flow !== flow) return;
+				if (this.isStale(flow, epoch)) return;
 
 				const error = e instanceof Error ? e : new Error('Transaction failed');
 
@@ -223,9 +276,63 @@ class TxContextStore {
 		}
 
 		// All steps completed successfully
-		if (this._flow === flow) {
+		if (!this.isStale(flow, epoch)) {
 			flow.status = 'success';
 		}
+	}
+
+	/**
+	 * Refuse to submit unless the wallet is still the one the flow was built
+	 * for, on the chain the app is configured for.
+	 *
+	 * Neither condition is enforced anywhere below this. A write that omits
+	 * `account` is signed by whichever wallet is connected at the time, and
+	 * wagmi passes viem `chain: null` when `chainId` is omitted, which disables
+	 * viem's chain assertion outright — so a call built against this
+	 * deployment's addresses would otherwise submit happily on another network.
+	 * Writes now pass both (defence in depth); this check exists to fail with
+	 * an explanation before the wallet ever prompts.
+	 */
+	private assertExecutionContext() {
+		if (wallet.chainId !== undefined && wallet.chainId !== CHAIN_CONFIG.id) {
+			throw new Error(
+				`Wrong network: switch the wallet to ${CHAIN_CONFIG.name} to continue.`
+			);
+		}
+
+		const connected = wallet.address?.toLowerCase();
+		if (!connected) {
+			throw new Error('Wallet disconnected — reconnect to continue.');
+		}
+		if (this._signer && connected !== this._signer.toLowerCase()) {
+			throw new Error(
+				'Account changed since this transaction was prepared. Dismiss and start again from the new account.'
+			);
+		}
+	}
+
+	/**
+	 * Abandon an in-flight flow when the signer or network changes underneath
+	 * it. The step guard already refuses to submit, but that only speaks at the
+	 * next step boundary; this surfaces the reason immediately rather than
+	 * leaving a modal that appears to still be working.
+	 */
+	private onWalletContextChange() {
+		const flow = this._flow;
+		if (!flow || flow.status === 'success' || flow.status === 'error') return;
+
+		// Detach the running loop first, so it cannot overwrite this error with
+		// a success when its pending await settles.
+		this._runEpoch++;
+
+		const message =
+			'Account or network changed while this transaction was in progress. It was stopped — any transaction already submitted will still complete on-chain.';
+		this.updateStep(flow.currentStepIndex, {
+			status: 'error',
+			error: { name: 'ContextChanged', message }
+		});
+		flow.status = 'error';
+		flow.error = message;
 	}
 
 	/**
@@ -276,8 +383,10 @@ class TxContextStore {
 	close() {
 		this.isOpen = false;
 		if (this._flow && this._flow.status !== 'success' && this._flow.status !== 'error') {
+			this._runEpoch++;
 			this._flow = null;
 			this._stepDefs = [];
+			this._signer = null;
 		}
 	}
 
@@ -286,8 +395,10 @@ class TxContextStore {
 	 */
 	dismiss() {
 		this.isOpen = false;
+		this._runEpoch++;
 		this._flow = null;
 		this._stepDefs = [];
+		this._signer = null;
 	}
 
 	/**

@@ -5,7 +5,7 @@ import type {
 	TxStepDefinition,
 	TxFlowDefinition
 } from '../types';
-import { wagmiConfig, getProtocolContract } from '$lib/web3';
+import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
 import { writeContract, estimateGas } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
 import { BribeInitiative, Governance as GovernanceAbi } from '$lib/abi';
@@ -103,6 +103,9 @@ export async function getAllocateVotingPowerSteps(
 
 			const hash = await writeContract(wagmiConfig, {
 				...Governance,
+				// Pinned: see assertExecutionContext in context.svelte.ts
+				chainId: CHAIN_CONFIG.id,
+				account: request.account,
 				functionName: 'allocateLQTY',
 				args: allocateArgs,
 				gas: estimate + headroom
@@ -169,6 +172,9 @@ export async function getClaimBribesSteps(
 			label: `Claim from ${initiative.slice(0, 8)}...`,
 			execute: async () => {
 				return writeContract(wagmiConfig, {
+					// Pinned: see assertExecutionContext in context.svelte.ts
+					chainId: CHAIN_CONFIG.id,
+					account: request.account,
 					abi: BribeInitiative,
 					address: initiative,
 					functionName: 'claimBribes',

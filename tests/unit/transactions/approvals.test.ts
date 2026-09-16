@@ -12,6 +12,7 @@ vi.mock('@wagmi/core', () => ({
 }));
 
 vi.mock('$lib/web3', () => ({
+	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
 	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
 		address: `0x${contractName}${branchId}` as `0x${string}`,
@@ -35,6 +36,8 @@ import {
 	approveBoldForRepayment,
 	approveBoldForStabilityPool
 } from '$lib/transactions/approvals';
+
+const ACCOUNT = '0xaccount' as `0x${string}`;
 
 describe('Approval Utilities', () => {
 	beforeEach(() => {
@@ -102,7 +105,7 @@ describe('Approval Utilities', () => {
 			const mockHash = '0xhash123' as `0x${string}`;
 			mockWriteContract.mockResolvedValue(mockHash);
 
-			const hash = await approveToken('0xtoken', '0xspender', 1000n);
+			const hash = await approveToken(ACCOUNT, '0xtoken', '0xspender', 1000n);
 
 			expect(mockWriteContract).toHaveBeenCalled();
 			expect(hash).toBe(mockHash);
@@ -117,7 +120,7 @@ describe('Approval Utilities', () => {
 		it('does not wait for a receipt — the transaction context owns that', async () => {
 			mockWriteContract.mockResolvedValue('0xhash123' as `0x${string}`);
 
-			await approveToken('0xtoken', '0xspender', 1000n);
+			await approveToken(ACCOUNT, '0xtoken', '0xspender', 1000n);
 
 			expect(mockWaitForTransactionReceipt).not.toHaveBeenCalled();
 		});
@@ -185,7 +188,7 @@ describe('Approval Utilities', () => {
 			const mockHash = '0xapprove' as `0x${string}`;
 			mockWriteContract.mockResolvedValue(mockHash);
 
-			const hash = await approveCollateralForBorrowing(1, 1000n);
+			const hash = await approveCollateralForBorrowing(ACCOUNT, 1, 1000n);
 
 			expect(mockWriteContract).toHaveBeenCalled();
 			expect(hash).toBe(mockHash);
@@ -197,7 +200,7 @@ describe('Approval Utilities', () => {
 			const mockHash = '0xbold' as `0x${string}`;
 			mockWriteContract.mockResolvedValue(mockHash);
 
-			const hash = await approveBoldForRepayment(0, 5000n);
+			const hash = await approveBoldForRepayment(ACCOUNT, 0, 5000n);
 
 			expect(mockWriteContract).toHaveBeenCalled();
 			expect(hash).toBe(mockHash);
@@ -209,7 +212,7 @@ describe('Approval Utilities', () => {
 			const mockHash = '0xstability' as `0x${string}`;
 			mockWriteContract.mockResolvedValue(mockHash);
 
-			const hash = await approveBoldForStabilityPool(0, 5000n);
+			const hash = await approveBoldForStabilityPool(ACCOUNT, 0, 5000n);
 
 			expect(mockWriteContract).toHaveBeenCalled();
 			expect(hash).toBe(mockHash);

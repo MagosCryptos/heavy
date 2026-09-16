@@ -6,7 +6,7 @@
 // materially worse terms than previewed.
 
 import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getProtocolContract } from '$lib/web3';
+import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
 import { needsApproval, approveToken } from '../approvals';
 import type { RedeemBoldRequest, TxStepDefinition } from '../types';
 
@@ -40,7 +40,7 @@ export async function getRedeemBoldSteps(request: RedeemBoldRequest): Promise<Tx
 			id: 'approve',
 			label: 'Approve BOLD',
 			execute: async () => {
-				return approveToken(boldToken.address, redemptionHelper.address, request.amount);
+				return approveToken(request.account, boldToken.address, redemptionHelper.address, request.amount);
 			}
 		});
 	}
@@ -70,6 +70,9 @@ async function executeRedeem(request: RedeemBoldRequest): Promise<`0x${string}`>
 
 	return writeContract(wagmiConfig, {
 		...redemptionHelper,
+		// Pinned: see assertExecutionContext in context.svelte.ts
+		chainId: CHAIN_CONFIG.id,
+		account: request.account,
 		functionName: 'redeemCollateral',
 		args: [
 			request.amount,

@@ -2,7 +2,7 @@
 
 import { writeContract, readContract } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
-import { wagmiConfig, getProtocolContract } from '$lib/web3';
+import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
 import { Governance as GovernanceAbi } from '$lib/abi';
 import { needsApproval, approveToken } from '../approvals';
 import {
@@ -79,6 +79,9 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxSt
 			execute: async () => {
 				return writeContract(wagmiConfig, {
 					...governance,
+					// Pinned: see assertExecutionContext in context.svelte.ts
+					chainId: CHAIN_CONFIG.id,
+					account: request.account,
 					functionName: 'deployUserProxy'
 				});
 			}
@@ -101,7 +104,7 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxSt
 			id: 'approve',
 			label: 'Approve LQTY',
 			execute: async () => {
-				return approveToken(lqtyToken.address, proxyAddress, request.amount);
+				return approveToken(request.account, lqtyToken.address, proxyAddress, request.amount);
 			}
 		});
 	}
@@ -113,6 +116,9 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxSt
 		execute: async () => {
 			return writeContract(wagmiConfig, {
 				...governance,
+				// Pinned: see assertExecutionContext in context.svelte.ts
+				chainId: CHAIN_CONFIG.id,
+				account: request.account,
 				functionName: 'depositLQTY',
 				args: [request.amount]
 			});
@@ -293,6 +299,9 @@ export async function getUnstakeLqtySteps(request: UnstakeLqtyRequest): Promise<
 				if (nonZeroAllocations.length === 0 || userStates.unallocatedLQTY >= request.amount) {
 					return writeContract(wagmiConfig, {
 						...governance,
+						// Pinned: see assertExecutionContext in context.svelte.ts
+						chainId: CHAIN_CONFIG.id,
+						account: request.account,
 						functionName: 'withdrawLQTY',
 						args: [request.amount]
 					});
@@ -322,6 +331,9 @@ export async function getUnstakeLqtySteps(request: UnstakeLqtyRequest): Promise<
 
 				return writeContract(wagmiConfig, {
 					...governance,
+					// Pinned: see assertExecutionContext in context.svelte.ts
+					chainId: CHAIN_CONFIG.id,
+					account: request.account,
 					functionName: 'multiDelegateCall',
 					args: [inputs]
 				});
@@ -345,6 +357,9 @@ export async function getClaimStakingRewardsSteps(
 			execute: async () => {
 				return writeContract(wagmiConfig, {
 					...governance,
+					// Pinned: see assertExecutionContext in context.svelte.ts
+					chainId: CHAIN_CONFIG.id,
+					account: request.account,
 					functionName: 'claimFromStakingV1',
 					args: [request.account]
 				});

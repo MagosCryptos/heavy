@@ -8,12 +8,15 @@ vi.mock('@wagmi/core', () => ({
 }));
 
 vi.mock('$lib/web3', () => ({
+	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
 	waitForSafeTransaction: vi.fn()
 }));
 
 // EOA by default — Safe behavior is exercised in txContext-safe.test.ts.
-vi.mock('$lib/stores', () => ({ wallet: { isSafe: false } }));
+vi.mock('$lib/stores', () => ({
+	wallet: { isSafe: false, address: '0x1234', chainId: 1, onContextChange: () => () => {} }
+}));
 
 describe('TxContextStore', () => {
 	beforeEach(() => {

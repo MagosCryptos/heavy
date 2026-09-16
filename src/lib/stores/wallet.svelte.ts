@@ -38,6 +38,21 @@ class WalletStore {
 	#balanceGuard = createSequenceGuard();
 	#safeGuard = createSequenceGuard();
 
+	// Subscribers notified when the signer or network actually changes.
+	// Anything holding work prepared for a specific account/chain (an in-flight
+	// transaction flow) needs to abandon it rather than carry it over to a
+	// different wallet — see txContext. A plain callback registry keeps the
+	// dependency one-way (transactions -> stores) with no import cycle.
+	#contextChangeCallbacks = new Set<() => void>();
+
+	/**
+	 * Subscribe to signer/network changes. Returns an unsubscribe function.
+	 */
+	onContextChange(callback: () => void): () => void {
+		this.#contextChangeCallbacks.add(callback);
+		return () => this.#contextChangeCallbacks.delete(callback);
+	}
+
 	constructor() {
 		// Initialize only in browser
 		if (typeof window !== 'undefined') {
@@ -74,11 +89,22 @@ class WalletStore {
 	}
 
 	private updateFromAccount(account: ReturnType<typeof getAccount>) {
+		// Compare before assigning: wagmi fires onChange for status-only
+		// transitions (connecting -> reconnecting) where the signer and network
+		// are unchanged, and those must not abandon an in-flight flow.
+		const signerChanged =
+			this.address?.toLowerCase() !== account.address?.toLowerCase() ||
+			this.chainId !== account.chainId;
+
 		this.address = account.address;
 		this.chainId = account.chainId;
 		this.isConnected = account.isConnected;
 		this.isConnecting = account.isConnecting;
 		this.isReconnecting = account.isReconnecting;
+
+		if (signerChanged) {
+			for (const callback of this.#contextChangeCallbacks) callback();
+		}
 	}
 
 	/**

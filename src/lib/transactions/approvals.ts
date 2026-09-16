@@ -1,7 +1,7 @@
 // Token approval utilities for ERC20 tokens
 
 import { readContract, writeContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, getProtocolContract } from '$lib/web3';
+import { wagmiConfig, getBranchContract, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
 import { erc20Abi, maxUint256 } from 'viem';
 import type { Address, BranchId } from '$lib/types';
 
@@ -51,6 +51,7 @@ export async function needsApproval(
  * @returns Transaction hash (a safeTxHash under a Safe, resolved by the context)
  */
 export async function approveToken(
+	account: Address,
 	tokenAddress: Address,
 	spender: Address,
 	amount: bigint = maxUint256
@@ -58,6 +59,9 @@ export async function approveToken(
 	return writeContract(wagmiConfig, {
 		address: tokenAddress,
 		abi: erc20Abi,
+		// Pinned: see assertExecutionContext in context.svelte.ts
+		chainId: CHAIN_CONFIG.id,
+		account,
 		functionName: 'approve',
 		args: [spender, amount]
 	});
@@ -67,35 +71,38 @@ export async function approveToken(
  * Approve BOLD token for a specific spender
  */
 export async function approveBold(
+	account: Address,
 	spender: Address,
 	amount: bigint = maxUint256
 ): Promise<`0x${string}`> {
 	const boldToken = getProtocolContract('BoldToken');
-	return approveToken(boldToken.address, spender, amount);
+	return approveToken(account, boldToken.address, spender, amount);
 }
 
 /**
  * Approve collateral token for BorrowerOperations
  */
 export async function approveCollateralForBorrowing(
+	account: Address,
 	branchId: BranchId,
 	amount: bigint = maxUint256
 ): Promise<`0x${string}`> {
 	const collToken = getBranchContract(branchId, 'CollToken');
 	const borrowerOps = getBranchContract(branchId, 'BorrowerOperations');
-	return approveToken(collToken.address, borrowerOps.address, amount);
+	return approveToken(account, collToken.address, borrowerOps.address, amount);
 }
 
 /**
  * Approve BOLD for StabilityPool deposits
  */
 export async function approveBoldForStabilityPool(
+	account: Address,
 	branchId: BranchId,
 	amount: bigint = maxUint256
 ): Promise<`0x${string}`> {
 	const boldToken = getProtocolContract('BoldToken');
 	const stabilityPool = getBranchContract(branchId, 'StabilityPool');
-	return approveToken(boldToken.address, stabilityPool.address, amount);
+	return approveToken(account, boldToken.address, stabilityPool.address, amount);
 }
 
 /**
@@ -141,12 +148,13 @@ export async function needsBoldApproval(
  * Approve BOLD for BorrowerOperations (repayment/close trove)
  */
 export async function approveBoldForRepayment(
+	account: Address,
 	branchId: BranchId,
 	amount: bigint = maxUint256
 ): Promise<`0x${string}`> {
 	const boldToken = getProtocolContract('BoldToken');
 	const borrowerOps = getBranchContract(branchId, 'BorrowerOperations');
-	return approveToken(boldToken.address, borrowerOps.address, amount);
+	return approveToken(account, boldToken.address, borrowerOps.address, amount);
 }
 
 /**
@@ -170,12 +178,13 @@ export async function needsCollateralApprovalForZapper(
  * Approve collateral token for the branch Leverage Zapper (LST opens/leverage).
  */
 export async function approveCollateralForZapper(
+	account: Address,
 	branchId: BranchId,
 	amount: bigint = maxUint256
 ): Promise<`0x${string}`> {
 	const collToken = getBranchContract(branchId, 'CollToken');
 	const zapper = getBranchContract(branchId, 'LeverageLSTZapper');
-	return approveToken(collToken.address, zapper.address, amount);
+	return approveToken(account, collToken.address, zapper.address, amount);
 }
 
 /**
@@ -199,10 +208,11 @@ export async function needsBoldApprovalForZapper(
  * Approve BOLD for the branch Leverage Zapper (repayment routed through it).
  */
 export async function approveBoldForZapper(
+	account: Address,
 	branchId: BranchId,
 	amount: bigint = maxUint256
 ): Promise<`0x${string}`> {
 	const boldToken = getProtocolContract('BoldToken');
 	const zapper = getBranchContract(branchId, 'LeverageWETHZapper');
-	return approveToken(boldToken.address, zapper.address, amount);
+	return approveToken(account, boldToken.address, zapper.address, amount);
 }

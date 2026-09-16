@@ -1,7 +1,7 @@
 // Open Borrow Position (Open Trove) flow
 
 import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, getProtocolContract } from '$lib/web3';
+import { wagmiConfig, getBranchContract, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
 import { getTroveOperationHints } from '../hints';
 import { needsCollateralApprovalForZapper, approveCollateralForZapper } from '../approvals';
 import { withOwnerIndexRetry } from '../retry';
@@ -35,7 +35,7 @@ export async function getOpenBorrowSteps(request: OpenBorrowRequest): Promise<Tx
 				id: 'approve',
 				label: `Approve ${collSymbol}`,
 				execute: async () => {
-					return approveCollateralForZapper(request.branchId, request.collateralAmount);
+					return approveCollateralForZapper(request.account, request.branchId, request.collateralAmount);
 				}
 			});
 		}
@@ -85,6 +85,9 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 
 			return writeContract(wagmiConfig, {
 				...zapper,
+				// Pinned: see assertExecutionContext in context.svelte.ts
+				chainId: CHAIN_CONFIG.id,
+				account: request.account,
 				functionName: 'openTroveWithRawETH',
 				args: [
 					{
@@ -112,6 +115,9 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 
 			return writeContract(wagmiConfig, {
 				...zapper,
+				// Pinned: see assertExecutionContext in context.svelte.ts
+				chainId: CHAIN_CONFIG.id,
+				account: request.account,
 				functionName: 'openTroveWithRawETH',
 				args: [
 					{

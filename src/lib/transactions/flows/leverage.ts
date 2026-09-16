@@ -2,7 +2,7 @@
 
 import { writeContract } from '@wagmi/core';
 import { zeroAddress, maxUint256 } from 'viem';
-import { wagmiConfig, getBranchContract, getBranch, getProtocolContract } from '$lib/web3';
+import { wagmiConfig, getBranchContract, getBranch, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
 import { LeverageLSTZapper } from '$lib/abi';
 import type { BranchId } from '$lib/types';
 import { getTroveOperationHints } from '../hints';
@@ -72,7 +72,7 @@ export async function getOpenLeverageSteps(
 				id: 'approveColl',
 				label: `Approve ${branch.symbol}`,
 				execute: async () => {
-					return approveToken(collToken.address, zapper.address, request.collateralAmount);
+					return approveToken(request.account, collToken.address, zapper.address, request.collateralAmount);
 				}
 			});
 		}
@@ -135,6 +135,9 @@ async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<
 
 		return writeContract(wagmiConfig, {
 			...zapper,
+			// Pinned: see assertExecutionContext in context.svelte.ts
+			chainId: CHAIN_CONFIG.id,
+			account: request.account,
 			functionName: 'openLeveragedTroveWithRawETH',
 			args: [params],
 			value: msgValue
@@ -205,6 +208,9 @@ async function executeLeverUp(request: UpdateLeverageRequest): Promise<`0x${stri
 
 	return writeContract(wagmiConfig, {
 		...zapper,
+		// Pinned: see assertExecutionContext in context.svelte.ts
+		chainId: CHAIN_CONFIG.id,
+		account: request.account,
 		functionName: 'leverUpTrove',
 		args: [params]
 	});
@@ -225,6 +231,9 @@ async function executeLeverDown(request: UpdateLeverageRequest): Promise<`0x${st
 
 	return writeContract(wagmiConfig, {
 		...zapper,
+		// Pinned: see assertExecutionContext in context.svelte.ts
+		chainId: CHAIN_CONFIG.id,
+		account: request.account,
 		functionName: 'leverDownTrove',
 		args: [params]
 	});
@@ -274,6 +283,9 @@ async function executeCloseLeveragedTrove(request: CloseLeverageRequest): Promis
 
 	return writeContract(wagmiConfig, {
 		...zapper,
+		// Pinned: see assertExecutionContext in context.svelte.ts
+		chainId: CHAIN_CONFIG.id,
+		account: request.account,
 		functionName: 'closeTroveFromCollateral',
 		args: [troveIdBn, request.flashLoanAmount, request.minCollateralAmount]
 	});

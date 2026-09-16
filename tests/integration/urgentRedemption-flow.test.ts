@@ -26,6 +26,7 @@ describe('Urgent Redemption Flow Integration', () => {
 		}));
 
 		vi.doMock('$lib/web3', () => ({
+			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
 				address: `0x${contractName}${branchId}` as `0x${string}`,
