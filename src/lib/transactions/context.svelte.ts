@@ -13,6 +13,9 @@ import type {
 	TxRequest
 } from './types';
 
+/** What viem reports through onReplaced when a pending transaction is replaced. */
+type TxReplacement = { reason: string; hash: `0x${string}` };
+
 // Svelte 5 runes-based transaction context store
 class TxContextStore {
 	// Current flow state
@@ -204,17 +207,27 @@ class TxContextStore {
 
 					// Execute the step
 					const submitted = await def.execute();
-					if (this.isStale(flow, epoch)) return;
 
+					// Record the hash BEFORE the staleness check, and write it to
+					// the flow this run owns rather than to whatever _flow points
+					// at now. The transaction is already on its way to the chain,
+					// so a wallet change that landed during the await must not
+					// make the app forget about it: a dropped hash leaves the step
+					// looking unsubmitted, and retry() would then send a second
+					// transaction for the same action once the original signer is
+					// reconnected.
+					//
 					// A Safe returns a safeTxHash (not a mined hash); an EOA
 					// returns the real transaction hash.
 					if (wallet.isSafe) {
 						safeTxHash = submitted;
-						this.updateStep(i, { status: 'confirming', safeTxHash });
+						this.updateStepOn(flow, i, { status: 'confirming', safeTxHash });
 					} else {
 						txHash = submitted;
-						this.updateStep(i, { status: 'confirming', txHash });
+						this.updateStepOn(flow, i, { status: 'confirming', txHash });
 					}
+
+					if (this.isStale(flow, epoch)) return;
 				}
 
 				// Resolve a Safe proposal to its mined hash before the receipt
@@ -242,11 +255,51 @@ class TxContextStore {
 				// Throwing here routes it through the same catch as a submit
 				// failure, and retry() then sees the mined-reverted receipt on
 				// the stored hash and rebuilds the step instead of re-waiting.
+				//
+				// It also resolves when the transaction was REPLACED, handing
+				// back the replacement's receipt. A wallet "cancel" is a 0-value
+				// self-transfer on the same nonce, and it succeeds — so without
+				// onReplaced the flow would read a cancellation as this step
+				// having succeeded and move on to the next one. onReplaced is the
+				// only place that distinction is available; the receipt alone
+				// cannot express it.
+				let captured: TxReplacement | null = null;
 				const receipt = await waitForTransactionReceipt(wagmiConfig, {
 					hash: txHash,
-					confirmations: 1
+					confirmations: 1,
+					onReplaced: (r) => {
+						captured = { reason: r.reason, hash: r.transaction.hash };
+					}
 				});
 				if (this.isStale(flow, epoch)) return;
+
+				// Re-read through an annotated local: TypeScript narrows `captured`
+				// to `never` after the initializer because it cannot see the
+				// callback assign to it.
+				const replacement: TxReplacement | null = captured;
+				if (replacement !== null) {
+					const { reason, hash } = replacement;
+
+					// "repriced" is the same transaction re-sent with higher gas:
+					// it still does what the step intended, so follow it. Anything
+					// else ("cancelled", or a genuinely different "replaced"
+					// transaction) did NOT perform this step.
+					if (reason !== 'repriced') {
+						// Clear the stored hash so retry() rebuilds and resubmits
+						// rather than waiting on a transaction that will never do
+						// this step's work.
+						this.updateStepOn(flow, i, { txHash: undefined, safeTxHash: undefined });
+						throw new Error(
+							reason === 'cancelled'
+								? 'Transaction was cancelled from your wallet.'
+								: 'Transaction was replaced by a different one from your wallet.'
+						);
+					}
+
+					// Follow the repriced transaction from here on
+					txHash = hash;
+					this.updateStepOn(flow, i, { txHash });
+				}
 
 				if (receipt.status !== 'success') {
 					throw new Error('Transaction reverted on-chain');
@@ -344,11 +397,23 @@ class TxContextStore {
 	}
 
 	/**
-	 * Update a step with partial data
+	 * Update a step with partial data on the active flow
 	 */
 	private updateStep(index: number, update: Partial<TxStep>) {
-		if (!this._flow || index >= this._flow.steps.length) return;
-		this._flow.steps[index] = { ...this._flow.steps[index], ...update };
+		if (!this._flow) return;
+		this.updateStepOn(this._flow, index, update);
+	}
+
+	/**
+	 * Update a step on a specific flow.
+	 *
+	 * Used where a run must record something about its OWN flow regardless of
+	 * what the store currently points at — notably a just-submitted transaction
+	 * hash, which has to survive the run being superseded.
+	 */
+	private updateStepOn(flow: TxFlowState, index: number, update: Partial<TxStep>) {
+		if (index < 0 || index >= flow.steps.length) return;
+		flow.steps[index] = { ...flow.steps[index], ...update };
 	}
 
 	/**
