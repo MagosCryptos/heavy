@@ -63,6 +63,11 @@ class PositionsStore {
 								...SP,
 								functionName: 'stashedColl',
 								args: [address]
+							},
+							{
+								...SP,
+								functionName: 'deposits',
+								args: [address]
 							}
 						],
 						allowFailure: true
@@ -72,6 +77,8 @@ class PositionsStore {
 						branchId: branch.id as BranchId,
 						symbol: branch.symbol,
 						deposit: (results[0].result as bigint) ?? 0n,
+						// Recorded initialValue — see EarnPosition.initialDeposit
+						initialDeposit: (results[4].result as bigint) ?? 0n,
 						// Claimable collateral = pending gain + previously stashed.
 						// Compounding (withdrawFromSP(0, false)) moves the pending
 						// gain into stashedColl — without it, claimable would

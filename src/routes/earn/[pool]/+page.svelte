@@ -196,8 +196,16 @@
 
 		isSubmitting = true;
 		try {
-			if ((userPosition?.deposit ?? 0n) > 0n) {
-				// Active deposit: withdrawFromSP(0, true) claims coll + yield gains.
+			// Which entrypoint works is decided by the RECORDED deposit
+			// (deposits[user].initialValue), not the compounded one:
+			// withdrawFromSP requires initialValue > 0 and claimAllCollGains
+			// requires initialValue == 0. Liquidations compound a deposit down and
+			// it can round to zero while initialValue is still positive, so
+			// branching on the compounded figure picks claimAllCollGains for a
+			// depositor the contract still considers active — and it reverts.
+			if ((userPosition?.initialDeposit ?? 0n) > 0n) {
+				// Still a recorded depositor: withdrawFromSP(0, true) claims coll
+				// + yield gains.
 				const request: EarnClaimRequest = {
 					flowId: 'earnClaim',
 					account: wallet.address,
@@ -205,9 +213,9 @@
 				};
 				await txContext.startFlow(request, getEarnClaimFlowDefinition(request));
 			} else {
-				// No deposit left: the rewards are stashed collateral from a prior
-				// full exit; withdrawFromSP(0, true) would revert, so recover via
-				// claimAllCollGains().
+				// No recorded deposit: the rewards are stashed collateral from a
+				// prior full exit; withdrawFromSP would revert _requireUserHasDeposit,
+				// so recover via claimAllCollGains().
 				const request: EarnClaimCollRequest = {
 					flowId: 'earnClaimColl',
 					account: wallet.address,

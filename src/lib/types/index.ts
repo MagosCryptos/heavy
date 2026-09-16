@@ -58,7 +58,16 @@ export interface ChainConfig {
 export interface EarnPosition {
 	branchId: BranchId;
 	symbol: CollateralSymbol;
+	/** Compounded deposit — what the user can actually withdraw */
 	deposit: bigint;
+	/**
+	 * The recorded `deposits[user].initialValue`, which is NOT the same as
+	 * `deposit`: liquidations compound the deposit down and it can round to zero
+	 * while this stays positive. The StabilityPool entrypoints gate on THIS —
+	 * withdrawFromSP requires it non-zero, claimAllCollGains requires it zero —
+	 * so any choice between them must read this, not the compounded value.
+	 */
+	initialDeposit: bigint;
 	collGain: bigint;
 	yieldGain: bigint;
 }

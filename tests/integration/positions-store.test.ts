@@ -40,24 +40,28 @@ function createMockContractResults(
 	deposit: bigint,
 	collGain: bigint,
 	yieldGain: bigint,
-	stashedColl: bigint = 0n
+	stashedColl: bigint = 0n,
+	// Defaults to the compounded deposit: for an untouched position the recorded
+	// initialValue and the compounded value agree. They diverge once
+	// liquidations compound the deposit down (see the depleted-deposit test).
+	initialDeposit: bigint = deposit
 ): { result: bigint; status: 'success' }[] {
 	return [
 		{ result: deposit, status: 'success' },
 		{ result: collGain, status: 'success' },
 		{ result: yieldGain, status: 'success' },
-		{ result: stashedColl, status: 'success' }
+		{ result: stashedColl, status: 'success' },
+		{ result: initialDeposit, status: 'success' }
 	];
 }
 
 // Helper to create failed contract results
 function createFailedContractResults(): { result: undefined; status: 'failure'; error: Error }[] {
-	return [
-		{ result: undefined, status: 'failure', error: new Error('Contract call failed') },
-		{ result: undefined, status: 'failure', error: new Error('Contract call failed') },
-		{ result: undefined, status: 'failure', error: new Error('Contract call failed') },
-		{ result: undefined, status: 'failure', error: new Error('Contract call failed') }
-	];
+	return Array.from({ length: 5 }, () => ({
+		result: undefined,
+		status: 'failure' as const,
+		error: new Error('Contract call failed')
+	}));
 }
 
 describe('PositionsStore Integration', () => {
@@ -149,13 +153,14 @@ describe('PositionsStore Integration', () => {
 
 			// Check first call structure (ETH branch)
 			const firstCall = mockReadContracts.mock.calls[0][1];
-			expect(firstCall.contracts).toHaveLength(4);
+			expect(firstCall.contracts).toHaveLength(5);
 
 			// Verify the function names being called
 			expect(firstCall.contracts[0].functionName).toBe('getCompoundedBoldDeposit');
 			expect(firstCall.contracts[1].functionName).toBe('getDepositorCollGain');
 			expect(firstCall.contracts[2].functionName).toBe('getDepositorYieldGainWithPending');
 			expect(firstCall.contracts[3].functionName).toBe('stashedColl');
+			expect(firstCall.contracts[4].functionName).toBe('deposits');
 
 			// Verify the address argument
 			expect(firstCall.contracts[0].args).toEqual([mockWalletAddress]);
@@ -211,6 +216,7 @@ describe('PositionsStore Integration', () => {
 					{ result: 1000n, status: 'success' },
 					{ result: undefined, status: 'failure', error: new Error('Failed') },
 					{ result: 500n, status: 'success' },
+					{ result: undefined, status: 'failure', error: new Error('Failed') },
 					{ result: undefined, status: 'failure', error: new Error('Failed') }
 				])
 				.mockResolvedValueOnce(createMockContractResults(0n, 0n, 0n))
@@ -381,6 +387,39 @@ describe('PositionsStore Integration', () => {
 			// First argument should be the config
 			const callConfig = mockReadContracts.mock.calls[0][0];
 			expect(callConfig).toBeDefined();
+		});
+	});
+
+	describe('depleted deposits', () => {
+		it('reports a zero compounded deposit alongside its non-zero recorded value', async () => {
+			// Liquidations compound a deposit down and it can round to zero while
+			// deposits[user].initialValue stays positive. The StabilityPool gates
+			// on initialValue: withdrawFromSP needs it non-zero, claimAllCollGains
+			// needs it zero — so a caller choosing between them must read this,
+			// and reading the compounded figure picks the reverting one.
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			mockReadContracts.mockResolvedValue(
+				createMockContractResults(0n, 5n * 10n ** 17n, 0n, 0n, 1000n * 10n ** 18n)
+			);
+
+			await positions.fetchEarnPositions();
+
+			const position = positions.getEarnPosition('ETH');
+			expect(position?.deposit).toBe(0n);
+			expect(position?.initialDeposit).toBe(1000n * 10n ** 18n);
+		});
+
+		it('defaults initialDeposit to 0n when the read fails', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('$lib/stores/positions.svelte');
+
+			mockReadContracts.mockResolvedValue(createFailedContractResults());
+
+			await positions.fetchEarnPositions();
+
+			expect(positions.getEarnPosition('ETH')?.initialDeposit).toBe(0n);
 		});
 	});
 
