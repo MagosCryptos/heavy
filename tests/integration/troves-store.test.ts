@@ -12,6 +12,27 @@ vi.mock('$lib/graphql', async (importOriginal) => {
 	};
 });
 
+// Mock on-chain trove reads
+const mockGetLatestTroveData = vi.fn();
+vi.mock('$lib/transactions/troveData', () => ({
+	getLatestTroveData: (...args: unknown[]) => mockGetLatestTroveData(...args)
+}));
+
+function latestTroveData(entireDebt: bigint, entireColl: bigint) {
+	return {
+		entireDebt,
+		entireColl,
+		redistBoldDebtGain: 0n,
+		redistCollGain: 0n,
+		accruedInterest: 0n,
+		recordedDebt: entireDebt,
+		annualInterestRate: 50000000000000000n,
+		weightedRecordedDebt: 0n,
+		accruedBatchManagementFee: 0n,
+		lastInterestRateAdjTime: 0n
+	};
+}
+
 // Mock prices store
 vi.mock('$lib/stores/prices.svelte', () => ({
 	prices: {
@@ -234,6 +255,76 @@ describe('TrovesStore', () => {
 
 			expect(troves.troves[0].interestRate).toBe(50000000000000000n);
 			expect(troves.troves[0].isInBatch).toBe(false);
+		});
+	});
+
+	describe('live on-chain balances', () => {
+		// The subgraph only knows what the last event recorded. Interest accrues
+		// with no event at all, and a liquidation elsewhere on the branch
+		// redistributes debt onto this trove silently — so the indexed figures
+		// drift below the real position and understate risk.
+		beforeEach(() => {
+			troves.clear();
+			mockGetLatestTroveData.mockReset();
+		});
+
+		it('prefers live balances over the indexed ones', async () => {
+			troves.rawTroves = [mockTrove];
+			// Indexed: 10,000 BOLD / 5 ETH. On-chain: interest accrued + a
+			// redistribution landed.
+			mockGetLatestTroveData.mockResolvedValue(
+				latestTroveData(10_500000000000000000000n, 5100000000000000000n)
+			);
+
+			await troves.fetchLiveData();
+
+			expect(troves.troves[0].debt).toBe(10_500000000000000000000n);
+			expect(troves.troves[0].deposit).toBe(5100000000000000000n);
+		});
+
+		it('reads on-chain data per branch and trove', async () => {
+			troves.rawTroves = [mockTrove];
+			mockGetLatestTroveData.mockResolvedValue(latestTroveData(1n, 1n));
+
+			await troves.fetchLiveData();
+
+			expect(mockGetLatestTroveData).toHaveBeenCalledWith(0, BigInt(mockTrove.troveId));
+		});
+
+		it('falls back to indexed values before the reads land', () => {
+			troves.rawTroves = [mockTrove];
+
+			expect(troves.troves[0].debt).toBe(BigInt(mockTrove.debt));
+			expect(troves.troves[0].deposit).toBe(BigInt(mockTrove.deposit));
+		});
+
+		it('keeps the indexed position when the on-chain read fails', async () => {
+			troves.rawTroves = [mockTrove];
+			mockGetLatestTroveData.mockRejectedValue(new Error('rpc down'));
+
+			await troves.fetchLiveData();
+
+			expect(troves.troves[0].debt).toBe(BigInt(mockTrove.debt));
+			expect(troves.error).toBe(null);
+		});
+
+		it('does not read closed troves', async () => {
+			troves.rawTroves = [mockClosedTrove];
+
+			await troves.fetchLiveData();
+
+			expect(mockGetLatestTroveData).not.toHaveBeenCalled();
+		});
+
+		it('clear() drops live balances', async () => {
+			troves.rawTroves = [mockTrove];
+			mockGetLatestTroveData.mockResolvedValue(latestTroveData(1n, 1n));
+			await troves.fetchLiveData();
+
+			troves.clear();
+
+			expect(troves.liveData).toEqual({});
+			expect(troves.liveDataUpdatedAt).toBe(null);
 		});
 	});
 
