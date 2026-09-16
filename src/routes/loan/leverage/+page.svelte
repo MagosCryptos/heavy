@@ -19,6 +19,7 @@
 	import { getBoldAmountForCollateral, getBoldAmountFromCollateral } from '$lib/leverage';
 	import type { CollateralSymbol } from '$lib/types';
 	import { BRANCH_MCR } from '$lib/utils/risk';
+	import { MIN_DEBT_BOLD, meetsMinDebt } from '$lib/validation/position';
 	import { parseEther, maxUint256 } from 'viem';
 
 	// Keep the context object intact — destructuring its getters once would
@@ -65,11 +66,19 @@
 
 	// Projected debt after leverage change
 	const projectedDeposit = $derived(loan.collateralAmount * (targetLeverage / currentLeverage));
-	const projectedDebt = $derived(
+	const rawProjectedDebt = $derived(
 		projectedDeposit > 0
 			? (projectedDeposit - loan.collateralAmount / currentLeverage) * collateralPrice
 			: 0
 	);
+
+	// BorrowerOperations caps a repayment at `entireDebt - MIN_DEBT` instead of
+	// reverting (`if (debtDecrease > maxRepayment) debtDecrease = maxRepayment`),
+	// so a lever-down past the floor silently lands at 2,000 BOLD. Previewing
+	// the unclamped figure promises a debt-free position the transaction will
+	// not deliver — at 1x it reads as exactly 0 debt and 0% LTV.
+	const hitsMinDebtFloor = $derived(isDecreasing && !meetsMinDebt(rawProjectedDebt));
+	const projectedDebt = $derived(hitsMinDebtFloor ? MIN_DEBT_BOLD : rawProjectedDebt);
 
 	// Projected LTV and risk
 	const projectedLtv = $derived(
@@ -92,6 +101,7 @@
 		canAdjust &&
 		hasPrice &&
 		hasSignificantChange &&
+		!hitsMinDebtFloor &&
 		targetLeverage >= 1 &&
 		targetLeverage <= maxLeverage
 	);
@@ -233,6 +243,14 @@
 				</div>
 			</div>
 		</div>
+	{/if}
+
+	{#if hitsMinDebtFloor}
+		<Alert variant="warning" title="Below the minimum debt">
+			An open loan must keep at least {MIN_DEBT_BOLD.toLocaleString()} BOLD of debt, so this
+			target can't be reached. Lower the leverage less, or close the position entirely from
+			the Close Loan tab.
+		</Alert>
 	{/if}
 
 	{#if !wallet.isConnected}
