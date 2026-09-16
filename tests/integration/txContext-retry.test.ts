@@ -128,13 +128,56 @@ describe('txContext retry', () => {
 		expect(txContext.flow?.status).toBe('success');
 	});
 
+	// Regression for the fresh-submit path. executeSteps used to discard the
+	// receipt returned by waitForTransactionReceipt and mark the step
+	// successful unconditionally. Because viem resolves (rather than throws)
+	// on a mined revert, a reverted transaction advanced the flow and ended in
+	// a success message. The retry path checked the status all along; only the
+	// common path did not.
+	it('fails the flow when a newly submitted transaction mines reverted', async () => {
+		const txContext = await importContext();
+
+		mockWaitForTransactionReceipt.mockResolvedValueOnce({ status: 'reverted' });
+
+		const execute = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+
+		expect(txContext.flow?.status).toBe('error');
+		expect(txContext.flow?.steps[0].status).toBe('error');
+		expect(txContext.flow?.error).toMatch(/reverted/i);
+	});
+
+	it('does not run later steps when an earlier one mines reverted', async () => {
+		const txContext = await importContext();
+
+		mockWaitForTransactionReceipt.mockResolvedValueOnce({ status: 'reverted' });
+
+		const first = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		const second = vi.fn().mockResolvedValue(MOCK_TX_HASH_2);
+
+		await txContext.startFlow(
+			request,
+			makeDefinition([
+				{ id: 's1', label: 'Step 1', execute: first },
+				{ id: 's2', label: 'Step 2', execute: second }
+			])
+		);
+
+		expect(first).toHaveBeenCalledTimes(1);
+		expect(second).not.toHaveBeenCalled();
+		expect(txContext.flow?.status).toBe('error');
+	});
+
 	it('re-submits a transaction that mined but reverted', async () => {
 		const txContext = await importContext();
 
-		// First wait fails with the revert error wagmi throws for mined-
-		// reverted transactions; the retry finds the mined-reverted receipt
+		// viem RESOLVES with the receipt for a mined revert — it does not
+		// throw. So the first wait returns status 'reverted' and executeSteps
+		// raises on the status check; the retry then finds the same
+		// mined-reverted receipt on the stored hash and rebuilds the step.
 		mockWaitForTransactionReceipt
-			.mockRejectedValueOnce(new Error('transaction reverted'))
+			.mockResolvedValueOnce({ status: 'reverted' })
 			.mockResolvedValueOnce({ status: 'success' });
 		mockGetTransactionReceipt.mockResolvedValueOnce({ status: 'reverted' });
 

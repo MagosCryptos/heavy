@@ -180,12 +180,24 @@ class TxContextStore {
 					throw new Error('Transaction hash unavailable');
 				}
 
-				// Wait for transaction receipt (always on a mined hash)
-				await waitForTransactionReceipt(wagmiConfig, {
+				// Wait for transaction receipt (always on a mined hash).
+				//
+				// viem RESOLVES with the receipt for a mined revert — it only
+				// rejects on timeout or a replacement it can't follow. So the
+				// status has to be checked explicitly: without this, a reverted
+				// transaction advances the flow and ends in a success message.
+				// Throwing here routes it through the same catch as a submit
+				// failure, and retry() then sees the mined-reverted receipt on
+				// the stored hash and rebuilds the step instead of re-waiting.
+				const receipt = await waitForTransactionReceipt(wagmiConfig, {
 					hash: txHash,
 					confirmations: 1
 				});
 				if (this._flow !== flow) return;
+
+				if (receipt.status !== 'success') {
+					throw new Error('Transaction reverted on-chain');
+				}
 
 				// Mark step as success
 				this.updateStepStatus(i, 'success');
