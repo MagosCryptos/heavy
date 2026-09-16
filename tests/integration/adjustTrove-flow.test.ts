@@ -463,7 +463,10 @@ describe('AdjustTrove Flow Integration', () => {
 				maxUpfrontFee: 100000000000000000000n
 			};
 
-			it('uses BorrowerOperations for ETH withdrawal', async () => {
+			it('withdraws ETH through the zapper so the user is paid in ETH, not WETH', async () => {
+				// The ETH branch's collateral token IS WETH. A direct
+				// BorrowerOperations withdrawal pays out WETH while the whole form
+				// says ETH; only the zapper unwraps on the way out.
 				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
 
 				const steps = await getAdjustTroveSteps(request);
@@ -472,19 +475,20 @@ describe('AdjustTrove Flow Integration', () => {
 				expect(mockWriteContract).toHaveBeenCalledWith(
 					expect.anything(),
 					expect.objectContaining({
-						functionName: 'adjustTrove'
+						functionName: 'adjustTroveWithRawETH',
+						address: '0xLeverageWETHZapper0'
 					})
 				);
 			});
 
-			it('does not include value for withdrawal', async () => {
+			it('sends no ETH along with a withdrawal', async () => {
 				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
 
 				const steps = await getAdjustTroveSteps(request);
 				await steps[0].execute();
 
 				const call = mockWriteContract.mock.calls[0][1];
-				expect(call.value).toBeUndefined();
+				expect(call.value).toBe(0n);
 			});
 
 			it('passes absolute collateral change', async () => {

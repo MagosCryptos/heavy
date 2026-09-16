@@ -62,13 +62,18 @@
 		return troves.troves[0] ?? null;
 	});
 
+	// A redemption that pushed debt under MIN_DEBT leaves the trove zombie: the
+	// protocol treats it as inactive and rejects adjustTrove, so both lever
+	// up/down (which adjust under the flash loan) revert until debt is restored.
+	const isZombie = $derived(userTrove?.isZombie === true);
+
 	// Only leverage-opened troves (the leverage zapper is their manager) can use
 	// the lever up/down flow; adjusting a plain borrow trove reverts. Gate the
 	// tab on the subgraph's mightBeLeveraged flag.
 	const tabs = $derived([
 		{ id: 'colldebt', label: 'Update Loan' },
 		{ id: 'rate', label: 'Interest Rate' },
-		...(userTrove?.mightBeLeveraged ? [{ id: 'leverage', label: 'Leverage' }] : []),
+		...(userTrove?.mightBeLeveraged && !isZombie ? [{ id: 'leverage', label: 'Leverage' }] : []),
 		{ id: 'close', label: 'Close Loan' }
 	]);
 
@@ -216,6 +221,17 @@
 			</div>
 		{/if}
 
+		{#if isZombie && !isShutdown}
+			<div class="zombie-alert">
+				<Alert variant="warning" title="Loan redeemed below the minimum">
+					A redemption took this loan's debt under 2,000 BOLD, so the protocol has marked it
+					inactive. You can still add collateral, borrow, repay or close it — but the
+					interest rate is locked and leverage is unavailable until the debt is back above
+					the minimum.
+				</Alert>
+			</div>
+		{/if}
+
 		<!-- Tab Navigation (hidden on shutdown branches: close is the only action) -->
 		{#if !isShutdown}
 			<div class="tab-container">
@@ -295,7 +311,8 @@
 		color: var(--color-content-alt);
 	}
 
-	.shutdown-alert {
+	.shutdown-alert,
+	.zombie-alert {
 		margin-bottom: var(--space-24);
 	}
 

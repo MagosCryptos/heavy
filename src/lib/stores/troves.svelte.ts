@@ -4,6 +4,7 @@ import {
 	ACTIVE_TROVES_BY_ACCOUNT,
 	BORROWER_INFO,
 	formatTrove,
+	isLiveTroveStatus,
 	calculateCollateralRatio,
 	type Trove,
 	type TrovesByAccountResponse,
@@ -14,7 +15,11 @@ import { prices } from './prices.svelte';
 import { createSequenceGuard } from '$lib/utils/sequenceGuard';
 // Imported by module path, not the $lib/transactions barrel: that barrel pulls
 // in the transaction context, which imports this store.
-import { getLatestTroveData, type LatestTroveData } from '$lib/transactions/troveData';
+import {
+	getLatestTroveData,
+	getTroveIsZombie,
+	type LatestTroveData
+} from '$lib/transactions/troveData';
 import type { BranchId } from '$lib/types';
 
 // Collateral symbols for formatting
@@ -45,6 +50,11 @@ class TrovesStore {
 	// which troves exist; TroveManager.getLatestTroveData is the source of what
 	// they currently hold.
 	liveData = $state<Record<string, LatestTroveData>>({});
+
+	// On-chain zombie flags, keyed the same way. Separate from liveData because
+	// it comes from a different call (getTroveStatus) and a stale/absent entry
+	// must read as "unknown", not "not a zombie".
+	zombieFlags = $state<Record<string, boolean>>({});
 	liveDataUpdatedAt = $state<Date | null>(null);
 
 	// Latest-wins guard: a slow fetchTroves for a previous account must not
@@ -59,7 +69,10 @@ class TrovesStore {
 
 			// Prefer live balances where we have them; fall back to the indexed
 			// ones so the position still renders before the reads land.
-			const live = this.liveData[liveKey(formatted.collateralIndex, formatted.troveId)];
+			const key = liveKey(formatted.collateralIndex, formatted.troveId);
+			formatted.isZombie = this.zombieFlags[key] ?? null;
+
+			const live = this.liveData[key];
 			if (live) {
 				formatted.debt = live.entireDebt;
 				formatted.deposit = live.entireColl;
@@ -83,8 +96,10 @@ class TrovesStore {
 		});
 	});
 
-	// Active troves only
-	activeTroves = $derived(this.troves.filter((t) => t.status === 'active'));
+	// Troves that still exist on-chain. Includes `redeemed`: the subgraph sets
+	// that on any redemption, partial or full, so filtering it out hides loans
+	// that still hold collateral and debt (see isLiveTroveStatus).
+	activeTroves = $derived(this.troves.filter((t) => isLiveTroveStatus(t.status)));
 
 	// Troves grouped by collateral
 	trovesByCollateral = $derived.by(() => {
@@ -151,7 +166,7 @@ class TrovesStore {
 	}
 
 	/**
-	 * Refresh live balances for the currently known active troves.
+	 * Refresh live balances and zombie flags for the currently known loans.
 	 *
 	 * Safe to call after a confirmed transaction: it re-reads on-chain state
 	 * directly, so it does not wait on subgraph indexing.
@@ -160,7 +175,7 @@ class TrovesStore {
 		if (typeof window === 'undefined') return;
 
 		const targets = this.rawTroves
-			.filter((t) => t.status === 'active')
+			.filter((t) => isLiveTroveStatus(t.status))
 			.map((t) => ({
 				branchId: t.collateral.collIndex as BranchId,
 				troveId: t.troveId
@@ -169,26 +184,46 @@ class TrovesStore {
 		const token = this.#liveGuard.next();
 		if (targets.length === 0) {
 			this.liveData = {};
+			this.zombieFlags = {};
 			return;
 		}
 
-		try {
-			const results = await Promise.all(
-				targets.map(async (t) => {
-					const data = await getLatestTroveData(t.branchId, BigInt(t.troveId));
-					return [liveKey(t.branchId, t.troveId), data] as const;
-				})
-			);
+		// Settled, not all-or-nothing: one unreadable trove must not blank the
+		// live figures for every other loan the user holds.
+		const results = await Promise.allSettled(
+			targets.map(async (t) => {
+				const [data, isZombie] = await Promise.all([
+					getLatestTroveData(t.branchId, BigInt(t.troveId)),
+					getTroveIsZombie(t.branchId, BigInt(t.troveId))
+				]);
+				return { key: liveKey(t.branchId, t.troveId), data, isZombie };
+			})
+		);
 
-			if (!this.#liveGuard.isCurrent(token)) return;
-			this.liveData = Object.fromEntries(results);
-			this.liveDataUpdatedAt = new Date();
-		} catch (e) {
-			// Non-fatal: the indexed figures remain on screen. Surfacing an error
-			// here would replace a rendered position with an error state over
-			// what is only a staleness problem.
-			if (!this.#liveGuard.isCurrent(token)) return;
-			console.error('Failed to refresh live trove data:', e);
+		if (!this.#liveGuard.isCurrent(token)) return;
+
+		const liveData: Record<string, LatestTroveData> = {};
+		const zombieFlags: Record<string, boolean> = {};
+		let failures = 0;
+
+		for (const result of results) {
+			if (result.status === 'fulfilled') {
+				liveData[result.value.key] = result.value.data;
+				zombieFlags[result.value.key] = result.value.isZombie;
+			} else {
+				failures++;
+			}
+		}
+
+		this.liveData = liveData;
+		this.zombieFlags = zombieFlags;
+		this.liveDataUpdatedAt = new Date();
+
+		if (failures > 0) {
+			// Non-fatal: the indexed figures remain on screen for the loans that
+			// failed. Surfacing an error would replace a rendered position with
+			// an error state over what is only a staleness problem.
+			console.error(`Failed to refresh live data for ${failures} trove(s)`);
 		}
 	}
 
@@ -248,6 +283,7 @@ class TrovesStore {
 		this.#guard.invalidate();
 		this.#liveGuard.invalidate();
 		this.liveData = {};
+		this.zombieFlags = {};
 		this.liveDataUpdatedAt = null;
 		this.rawTroves = [];
 		this.borrowerInfo = null;

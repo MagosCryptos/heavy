@@ -10,11 +10,24 @@ import {
 	needsBoldApprovalForZapper,
 	approveBoldForZapper
 } from '../approvals';
+import { getLatestTroveData, getTroveIsZombie } from '../troveData';
+import { getTroveOperationHints } from '../hints';
 import type { AdjustTroveRequest, TxStepDefinition } from '../types';
-import type { Address } from '$lib/types';
 
 // Collateral symbols by branch index
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
+
+/**
+ * The ETH branch always routes through the WETH zapper.
+ *
+ * Its collateral token is WETH, so a direct BorrowerOperations call pays a
+ * collateral withdrawal out in WETH while every label in the UI says ETH. The
+ * zapper wraps on the way in and unwraps on the way out, which is the only way
+ * the user gets back what the form promised.
+ */
+function usesZapper(branchId: number): boolean {
+	return branchId === 0;
+}
 
 /**
  * Build steps for adjusting a trove
@@ -24,9 +37,11 @@ export async function getAdjustTroveSteps(request: AdjustTroveRequest): Promise<
 	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Collateral';
 	const isAddingCollateral = request.collateralChange > 0n;
 	const isRepayingDebt = request.debtChange < 0n;
+	const viaZapper = usesZapper(request.branchId);
 
-	// For LST branches, check if approval is needed when adding collateral
-	if (request.branchId !== 0 && isAddingCollateral) {
+	// LST collateral is pulled by BorrowerOperations, which this branch calls
+	// directly, so the allowance targets BorrowerOperations.
+	if (!viaZapper && isAddingCollateral) {
 		const needsApproval = await needsCollateralApproval(
 			request.branchId,
 			request.account,
@@ -44,15 +59,14 @@ export async function getAdjustTroveSteps(request: AdjustTroveRequest): Promise<
 		}
 	}
 
-	// If repaying debt, check if BOLD approval is needed. Only the ETH
-	// deposit-and-repay path routes through the WETH zapper (executeAdjustTrove
-	// below), which pulls BOLD via transferFrom and so needs BOLD approved to the
-	// zapper. Every other repay path goes through BorrowerOperations directly.
+	// A repayment is pulled via transferFrom by whichever contract this flow
+	// calls, so that contract is the spender that must be approved: the zapper
+	// on the ETH branch, BorrowerOperations elsewhere. Approving the other one
+	// makes the adjustment revert.
 	if (isRepayingDebt) {
 		const repayAmount = -request.debtChange; // Convert negative to positive
-		const usesZapper = request.branchId === 0 && isAddingCollateral;
 
-		const needsApproval = usesZapper
+		const needsApproval = viaZapper
 			? await needsBoldApprovalForZapper(request.branchId, request.account, repayAmount)
 			: await needsBoldApproval(request.branchId, request.account, repayAmount);
 
@@ -61,7 +75,7 @@ export async function getAdjustTroveSteps(request: AdjustTroveRequest): Promise<
 				id: 'approveBold',
 				label: 'Approve BOLD',
 				execute: async () => {
-					return usesZapper
+					return viaZapper
 						? approveBoldForZapper(request.account, request.branchId, repayAmount)
 						: approveBoldForRepayment(request.account, request.branchId, repayAmount);
 				}
@@ -102,10 +116,15 @@ function getAdjustLabel(request: AdjustTroveRequest): string {
 }
 
 /**
- * Execute the adjust trove transaction
+ * Execute the adjust trove transaction.
+ *
+ * Zombie state is read here rather than taken from the request: a redemption
+ * can turn a trove zombie between the form rendering and the user signing, and
+ * the two entrypoints are mutually exclusive on-chain — `adjustTrove` reverts
+ * `TroveNotActive` on a zombie, `adjustZombieTrove` reverts `TroveNotZombie`
+ * on a live one.
  */
 async function executeAdjustTrove(request: AdjustTroveRequest): Promise<`0x${string}`> {
-	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
 	const troveIdBn = BigInt(request.troveId);
 
 	const isCollIncrease = request.collateralChange > 0n;
@@ -113,9 +132,46 @@ async function executeAdjustTrove(request: AdjustTroveRequest): Promise<`0x${str
 	const collChange = isCollIncrease ? request.collateralChange : -request.collateralChange;
 	const debtChange = isDebtIncrease ? request.debtChange : -request.debtChange;
 
-	// For ETH branch, use Zapper if adding ETH
-	if (request.branchId === 0 && isCollIncrease) {
+	const isZombie = await getTroveIsZombie(request.branchId, troveIdBn);
+
+	// A zombie trove was removed from SortedTroves when a redemption emptied it,
+	// so re-entry needs hints for its insertion position. Its rate comes from the
+	// chain (already the batch rate for a delegated trove).
+	let upperHint = 0n;
+	let lowerHint = 0n;
+	if (isZombie) {
+		const { annualInterestRate } = await getLatestTroveData(request.branchId, troveIdBn);
+		const hints = await getTroveOperationHints(request.branchId, annualInterestRate);
+		upperHint = hints.upperHint;
+		lowerHint = hints.lowerHint;
+	}
+
+	if (usesZapper(request.branchId)) {
 		const zapper = getBranchContract(request.branchId, 'LeverageWETHZapper');
+		// Raw ETH only funds a deposit; a withdrawal sends nothing and is paid
+		// back out as unwrapped ETH by the zapper.
+		const value = isCollIncrease ? collChange : 0n;
+
+		if (isZombie) {
+			return writeContract(wagmiConfig, {
+				...zapper,
+				// Pinned: see assertExecutionContext in context.svelte.ts
+				chainId: CHAIN_CONFIG.id,
+				account: request.account,
+				functionName: 'adjustZombieTroveWithRawETH',
+				args: [
+					troveIdBn,
+					collChange,
+					isCollIncrease,
+					debtChange,
+					isDebtIncrease,
+					upperHint,
+					lowerHint,
+					request.maxUpfrontFee
+				],
+				value
+			});
+		}
 
 		return writeContract(wagmiConfig, {
 			...zapper,
@@ -131,11 +187,34 @@ async function executeAdjustTrove(request: AdjustTroveRequest): Promise<`0x${str
 				isDebtIncrease,
 				request.maxUpfrontFee
 			],
-			value: collChange
+			value
 		});
 	}
 
-	// Standard adjustment through BorrowerOperations
+	// LST branches: BorrowerOperations directly. The owner is the caller, so
+	// funds are paid to the owner and no zapper wrapping is involved.
+	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
+
+	if (isZombie) {
+		return writeContract(wagmiConfig, {
+			...borrowerOps,
+			// Pinned: see assertExecutionContext in context.svelte.ts
+			chainId: CHAIN_CONFIG.id,
+			account: request.account,
+			functionName: 'adjustZombieTrove',
+			args: [
+				troveIdBn,
+				collChange,
+				isCollIncrease,
+				debtChange,
+				isDebtIncrease,
+				upperHint,
+				lowerHint,
+				request.maxUpfrontFee
+			]
+		});
+	}
+
 	return writeContract(wagmiConfig, {
 		...borrowerOps,
 		// Pinned: see assertExecutionContext in context.svelte.ts

@@ -1,6 +1,20 @@
 // GraphQL response types based on subgraph schema
 
-export type TroveStatus = 'active' | 'closedByOwner' | 'closedByLiquidation' | 'closedByRedemption';
+// Mirrors the subgraph's TroveStatus enum exactly (schema.graphql). These are
+// NOT the contract's Status names — the contract distinguishes closedByOwner /
+// closedByLiquidation / zombie, while the subgraph collapses closures and marks
+// any redemption, partial or full, as `redeemed`. Naming these after the
+// contract is what previously hid partially-redeemed loans from the UI.
+export type TroveStatus = 'active' | 'closed' | 'liquidated' | 'redeemed';
+
+/**
+ * Statuses a trove can hold while it still exists on-chain with collateral and
+ * debt. `redeemed` is set by the subgraph on *any* redemption, including a
+ * partial one that leaves the loan open — so it is a live loan, not a closure.
+ */
+export function isLiveTroveStatus(status: TroveStatus): boolean {
+	return status === 'active' || status === 'redeemed';
+}
 
 export interface Collateral {
 	id: string;
@@ -81,6 +95,13 @@ export interface FormattedTrove {
 	createdAt: Date;
 	updatedAt: Date;
 	mightBeLeveraged: boolean;
+	/**
+	 * True when the on-chain TroveManager reports status `zombie` (4) — a
+	 * redemption pushed the debt under MIN_DEBT. Zombie troves reject
+	 * `adjustTrove` and `adjustTroveInterestRate`; they must go through
+	 * `adjustZombieTrove`. null until the live read lands.
+	 */
+	isZombie: boolean | null;
 }
 
 // Helper to convert subgraph trove to formatted trove
@@ -112,7 +133,9 @@ export function formatTrove(trove: Trove, collateralSymbols: string[]): Formatte
 		batchManager: trove.interestBatch?.batchManager || null,
 		createdAt: new Date(Number(trove.createdAt) * 1000),
 		updatedAt: new Date(Number(trove.updatedAt) * 1000),
-		mightBeLeveraged: trove.mightBeLeveraged
+		mightBeLeveraged: trove.mightBeLeveraged,
+		// Only the chain knows; the subgraph has no zombie state at all
+		isZombie: null
 	};
 }
 

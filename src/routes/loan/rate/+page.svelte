@@ -27,6 +27,12 @@
 	// submit a transaction built from it
 	const hasTrove = $derived(loanContext.trove !== null);
 
+	// A redemption that takes debt under MIN_DEBT leaves the trove zombie, and
+	// BorrowerOperations.adjustTroveInterestRate requires an *active* trove — so
+	// a rate change reverts until the debt is topped back up. null means the
+	// on-chain read hasn't landed yet; only a confirmed true blocks the form.
+	const isZombie = $derived(loanContext.trove?.isZombie === true);
+
 	let interestRate = $state('5.5');
 	let rateMode = $state<'manual' | 'delegate'>('manual');
 	let isSubmitting = $state(false);
@@ -61,7 +67,7 @@
 		wallet.isConnected && selectedDelegate !== null
 	);
 	const isValidChange = $derived(
-		hasTrove && (rateMode === 'manual' ? isValidManualChange : isValidDelegateChange)
+		hasTrove && !isZombie && (rateMode === 'manual' ? isValidManualChange : isValidDelegateChange)
 	);
 
 	function handleDelegateSelect(delegate: Delegate) {
@@ -232,6 +238,14 @@
 				</Button>
 			{/if}
 		</div>
+	{/if}
+
+	{#if isZombie}
+		<Alert variant="warning" title="Interest rate locked">
+			This loan's debt was redeemed below the 2,000 BOLD minimum, so the protocol treats it
+			as inactive and rejects rate changes. Add debt or collateral on the Update Loan tab
+			first, then come back.
+		</Alert>
 	{/if}
 
 	{#if !wallet.isConnected}

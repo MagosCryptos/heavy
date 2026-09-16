@@ -14,8 +14,10 @@ vi.mock('$lib/graphql', async (importOriginal) => {
 
 // Mock on-chain trove reads
 const mockGetLatestTroveData = vi.fn();
+const mockGetTroveIsZombie = vi.fn().mockResolvedValue(false);
 vi.mock('$lib/transactions/troveData', () => ({
-	getLatestTroveData: (...args: unknown[]) => mockGetLatestTroveData(...args)
+	getLatestTroveData: (...args: unknown[]) => mockGetLatestTroveData(...args),
+	getTroveIsZombie: (...args: unknown[]) => mockGetTroveIsZombie(...args)
 }));
 
 function latestTroveData(entireDebt: bigint, entireColl: bigint) {
@@ -78,11 +80,24 @@ const mockClosedTrove: Trove = {
 	...mockTrove,
 	id: '0x456-1',
 	troveId: '67890',
-	status: 'closedByOwner',
+	status: 'closed',
 	closedAt: '1700100000',
 	collateral: {
 		id: '0x1',
 		collIndex: 1 // WSTETH
+	}
+};
+
+// A partial redemption: still open on-chain, still holding collateral and debt
+const mockRedeemedTrove: Trove = {
+	...mockTrove,
+	id: '0x789-2',
+	troveId: '13579',
+	status: 'redeemed',
+	closedAt: null,
+	collateral: {
+		id: '0x2',
+		collIndex: 2 // RETH
 	}
 };
 
@@ -329,7 +344,7 @@ describe('TrovesStore', () => {
 	});
 
 	describe('activeTroves', () => {
-		it('filters to only active troves', async () => {
+		it('excludes closed troves', async () => {
 			const mockResponse: TrovesByAccountResponse = {
 				troves: [mockTrove, mockClosedTrove]
 			};
@@ -340,6 +355,33 @@ describe('TrovesStore', () => {
 			expect(troves.troves).toHaveLength(2);
 			expect(troves.activeTroves).toHaveLength(1);
 			expect(troves.activeTroves[0].status).toBe('active');
+		});
+
+		it('keeps partially-redeemed troves, which are still open loans', async () => {
+			// The subgraph marks a trove `redeemed` on ANY redemption, including a
+			// partial one that leaves collateral and debt in place. Treating that
+			// as a closure hides a live loan from the dashboard and from the live
+			// balance refresh.
+			const mockResponse: TrovesByAccountResponse = {
+				troves: [mockTrove, mockRedeemedTrove, mockClosedTrove]
+			};
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
+
+			await troves.fetchTroves('0xabc123');
+
+			expect(troves.activeTroves).toHaveLength(2);
+			expect(troves.activeTroves.map((t) => t.status).sort()).toEqual(['active', 'redeemed']);
+		});
+
+		it('counts the debt of a redeemed trove in the totals', async () => {
+			const mockResponse: TrovesByAccountResponse = {
+				troves: [mockRedeemedTrove]
+			};
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
+
+			await troves.fetchTroves('0xabc123');
+
+			expect(troves.totalDebt).toBe(BigInt(mockRedeemedTrove.debt));
 		});
 	});
 
