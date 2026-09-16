@@ -2,7 +2,7 @@
 	import { AmountInput } from '$lib/components/forms';
 	import { Amount, RiskBadge } from '$lib/components/display';
 	import { Button, Slider, Alert } from '$lib/components/ui';
-	import { wallet, prices } from '$lib/stores';
+	import { wallet, prices, troves } from '$lib/stores';
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		txContext,
@@ -138,7 +138,11 @@
 				};
 			}
 			const flowDef = getUpdateLeverageFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
+			// Re-read the position on-chain after a confirmed change; the
+			// subgraph would still be serving the pre-transaction figures.
+			if (await txContext.startFlow(request, flowDef)) {
+				await troves.fetchLiveData();
+			}
 		} catch (error) {
 			console.error('Failed to adjust leverage:', error);
 		} finally {

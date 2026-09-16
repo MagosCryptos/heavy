@@ -63,6 +63,10 @@ class TrovesStore {
 			if (live) {
 				formatted.debt = live.entireDebt;
 				formatted.deposit = live.entireColl;
+				// For a batched trove the contract already reports the batch's
+				// rate here, so this stays correct for delegated loans too.
+				formatted.interestRate = live.annualInterestRate;
+				formatted.interestRatePercent = (Number(live.annualInterestRate) / 1e18) * 100;
 			}
 
 			// Calculate collateral ratio if we have price data

@@ -2,7 +2,7 @@
 	import { AmountInput } from '$lib/components/forms';
 	import { Amount, RiskBadge } from '$lib/components/display';
 	import { Button, Tabs, Alert } from '$lib/components/ui';
-	import { wallet, prices } from '$lib/stores';
+	import { wallet, prices, troves } from '$lib/stores';
 	import { getLoanContext } from '../+layout.svelte';
 	import { BRANCH_MCR } from '$lib/utils/risk';
 	import { meetsMinDebt, meetsMcr } from '$lib/validation/position';
@@ -179,11 +179,20 @@
 			};
 
 			const flowDef = getAdjustTroveFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
+			const succeeded = await txContext.startFlow(request, flowDef);
 
-			// Reset form on success
-			collateralAmount = '';
-			debtAmount = '';
+			// startFlow settles into an error state rather than throwing, so the
+			// outcome has to be read from its return value — clearing the form
+			// unconditionally wiped the user's input on a failed transaction.
+			if (succeeded) {
+				collateralAmount = '';
+				debtAmount = '';
+				// Re-read the position on-chain. Leaving the pre-transaction
+				// figures on screen invites a second adjustment computed from
+				// balances that no longer exist; going through the subgraph
+				// instead would show stale data until indexing catches up.
+				await troves.fetchLiveData();
+			}
 		} catch (error) {
 			console.error('Failed to start adjust flow:', error);
 		} finally {

@@ -3,7 +3,7 @@
 	import { Amount } from '$lib/components/display';
 	import { Button, Alert } from '$lib/components/ui';
 	import { DelegateModal } from '$lib/components/delegation';
-	import { wallet } from '$lib/stores';
+	import { wallet, troves } from '$lib/stores';
 	import type { Delegate } from '$lib/types';
 	import {
 		txContext,
@@ -74,6 +74,8 @@
 		if (!wallet.address || !hasTrove) return;
 
 		isSubmitting = true;
+		// Only one branch below runs; each reports whether its flow confirmed.
+		let changed = false;
 		try {
 			if (rateMode === 'delegate' && selectedDelegate && isInBatch) {
 				// Already delegated: setInterestBatchManager reverts for troves
@@ -89,7 +91,7 @@
 				};
 
 				const flowDef = getSwitchBatchManagerFlowDefinition(request);
-				await txContext.startFlow(request, flowDef);
+				changed = await txContext.startFlow(request, flowDef);
 			} else if (rateMode === 'delegate' && selectedDelegate) {
 				// Join batch delegation
 				const request: SetBatchManagerRequest = {
@@ -104,7 +106,7 @@
 				};
 
 				const flowDef = getSetBatchManagerFlowDefinition(request);
-				await txContext.startFlow(request, flowDef);
+				changed = await txContext.startFlow(request, flowDef);
 			} else if (rateMode === 'manual' && isInBatch) {
 				// Remove from batch and set new rate
 				const newInterestRateBn = parseEther((newRate / 100).toString());
@@ -118,7 +120,7 @@
 				};
 
 				const flowDef = getRemoveFromBatchFlowDefinition(request);
-				await txContext.startFlow(request, flowDef);
+				changed = await txContext.startFlow(request, flowDef);
 			} else {
 				// Simple rate adjustment
 				const newInterestRateBn = parseEther((newRate / 100).toString());
@@ -133,8 +135,11 @@
 				};
 
 				const flowDef = getAdjustInterestRateFlowDefinition(request);
-				await txContext.startFlow(request, flowDef);
+				changed = await txContext.startFlow(request, flowDef);
 			}
+			// Re-read the position on-chain after a confirmed change; the
+			// subgraph would still be serving the old rate until it indexes.
+			if (changed) await troves.fetchLiveData();
 		} catch (error) {
 			console.error('Failed to start rate adjustment flow:', error);
 		} finally {
