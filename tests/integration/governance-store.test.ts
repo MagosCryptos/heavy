@@ -60,6 +60,7 @@ global.fetch = mockFetch;
 const INITIATIVE_1 = '0x1111111111111111111111111111111111111111' as `0x${string}`;
 const INITIATIVE_2 = '0x2222222222222222222222222222222222222222' as `0x${string}`;
 const USER_ADDRESS = '0xUserAddress1234567890abcdef1234567890abcd' as `0x${string}`;
+const OTHER_USER_ADDRESS = '0xOtherUser1234567890abcdef1234567890abcd' as `0x${string}`;
 
 describe('GovernanceStore Integration', () => {
 	beforeEach(async () => {
@@ -1035,6 +1036,67 @@ describe('GovernanceStore Integration', () => {
 			expect(governance.initiatives).toHaveLength(1);
 			expect(governance.governanceState).not.toBe(null);
 			expect(governance.initiativeStates[INITIATIVE_1]).toBeDefined();
+		});
+
+		// The inner #userGuard cannot catch this on its own. refresh() awaits
+		// several rounds before reaching fetchUserState, so a slow refresh(A)
+		// gets there *after* refresh(B) has finished — and takes a fresh
+		// #userGuard token precisely because it arrives last, so A's
+		// allocations end up displayed for B.
+		it('a slow earlier refresh does not fetch user state after a newer one', async () => {
+			mockGovernanceUrl = 'https://governance.example.com';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockFetch.mockResolvedValue({ json: () => Promise.resolve({}) });
+			mockReadContracts.mockResolvedValue([]);
+			mockReadContract.mockResolvedValue([0n, 0n, 0n, 0n]);
+
+			const userStateSpy = vi
+				.spyOn(governance, 'fetchUserState')
+				.mockResolvedValue(undefined);
+
+			// Hold the first refresh inside its opening round of requests.
+			let release: () => void = () => {};
+			const gate = new Promise<void>((resolve) => (release = resolve));
+			vi.spyOn(governance, 'fetchGovernanceState').mockImplementationOnce(async () => {
+				await gate;
+			});
+
+			const slow = governance.refresh(OTHER_USER_ADDRESS);
+			const fresh = governance.refresh(USER_ADDRESS);
+			await fresh;
+
+			release();
+			await slow;
+
+			expect(userStateSpy).toHaveBeenCalledTimes(1);
+			expect(userStateSpy).toHaveBeenCalledWith(USER_ADDRESS);
+		});
+
+		it('resetUserState invalidates an in-flight refresh', async () => {
+			mockGovernanceUrl = 'https://governance.example.com';
+			const { governance } = await import('$lib/stores/governance.svelte');
+
+			mockFetch.mockResolvedValue({ json: () => Promise.resolve({}) });
+			mockReadContracts.mockResolvedValue([]);
+			mockReadContract.mockResolvedValue([0n, 0n, 0n, 0n]);
+
+			const userStateSpy = vi
+				.spyOn(governance, 'fetchUserState')
+				.mockResolvedValue(undefined);
+
+			let release: () => void = () => {};
+			const gate = new Promise<void>((resolve) => (release = resolve));
+			vi.spyOn(governance, 'fetchGovernanceState').mockImplementationOnce(async () => {
+				await gate;
+			});
+
+			const pending = governance.refresh(USER_ADDRESS);
+			governance.resetUserState(); // e.g. wallet disconnected
+			release();
+			await pending;
+
+			expect(userStateSpy).not.toHaveBeenCalled();
 		});
 
 		it('fetches user state when account provided', async () => {

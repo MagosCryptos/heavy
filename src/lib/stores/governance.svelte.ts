@@ -60,6 +60,14 @@ class GovernanceStore {
 	// previous wallet can't overwrite the newly-connected wallet's allocations.
 	#userGuard = createSequenceGuard();
 
+	// Latest-wins guard for refresh() as a whole. The inner #userGuard is not
+	// enough on its own: refresh() awaits several rounds of requests before it
+	// reaches fetchUserState, so a slow refresh(A) can call it *after* a later
+	// refresh(B) already finished — taking a fresh #userGuard token and winning
+	// precisely because it started last. The outer guard is claimed up front,
+	// so the late refresh(A) is recognised as stale before it gets there.
+	#refreshGuard = createSequenceGuard();
+
 	// Errors
 	initiativesError = $state<Error | null>(null);
 	statesError = $state<Error | null>(null);
@@ -671,10 +679,13 @@ class GovernanceStore {
 
 	// Full refresh of all governance data
 	async refresh(account?: Address): Promise<void> {
+		const token = this.#refreshGuard.next();
+
 		await Promise.all([
 			this.fetchInitiatives(account),
 			this.fetchGovernanceState()
 		]);
+		if (!this.#refreshGuard.isCurrent(token)) return;
 
 		const addresses = this.initiatives.map((i) => i.address);
 
@@ -683,6 +694,7 @@ class GovernanceStore {
 			this.fetchInitiativeVoteTotals(addresses),
 			this.fetchCurrentEpochBribes()
 		]);
+		if (!this.#refreshGuard.isCurrent(token)) return;
 
 		if (account) {
 			await this.fetchUserState(account);
@@ -708,6 +720,9 @@ class GovernanceStore {
 
 	// Reset user state
 	resetUserState(): void {
+		// Invalidate the refresh too, or a refresh already past its last guard
+		// check repopulates the state this just cleared.
+		this.#refreshGuard.invalidate();
 		this.#userGuard.invalidate();
 		this.userState = null;
 		this.userStateError = null;
