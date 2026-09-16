@@ -86,7 +86,16 @@ export interface FormattedTrove {
 // Helper to convert subgraph trove to formatted trove
 export function formatTrove(trove: Trove, collateralSymbols: string[]): FormattedTrove {
 	const collIndex = trove.collateral.collIndex;
-	const interestRate = BigInt(trove.interestRate);
+
+	// A batched trove's rate is the batch's, and the subgraph deliberately
+	// zeroes Trove.interestRate once it joins one (TroveManager.mapping.ts:
+	// `trove.interestRate = BigInt.zero()` on BatchedTroveUpdated) because the
+	// rate is tracked at batch level. Reading the trove field alone reports
+	// every delegated loan at 0%, which also feeds redemption risk and the
+	// rate comparisons — not just the displayed number.
+	const interestRate = trove.interestBatch
+		? BigInt(trove.interestBatch.annualInterestRate)
+		: BigInt(trove.interestRate);
 
 	return {
 		id: trove.id,

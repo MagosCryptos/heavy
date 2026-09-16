@@ -195,6 +195,48 @@ describe('TrovesStore', () => {
 		});
 	});
 
+	describe('delegated (batched) troves', () => {
+		// The subgraph zeroes Trove.interestRate when a trove joins a batch,
+		// because the rate is then tracked at batch level. Reading the trove
+		// field alone showed every delegated loan at 0% — and fed that 0% into
+		// redemption risk and rate comparison, not just the display.
+		const batchedTrove: Trove = {
+			...mockTrove,
+			id: '0x789-0',
+			troveId: '55555',
+			interestRate: '0',
+			interestBatch: {
+				id: '0:0xbatchmanager',
+				batchManager: '0xbatchmanager',
+				debt: '100000000000000000000000',
+				coll: '50000000000000000000',
+				annualInterestRate: '55000000000000000', // 5.5%
+				annualManagementFee: '1000000000000000'
+			}
+		};
+
+		it('reports the batch rate, not the zeroed trove field', () => {
+			troves.rawTroves = [batchedTrove];
+
+			expect(troves.troves[0].interestRate).toBe(55000000000000000n);
+			expect(troves.troves[0].interestRatePercent).toBeCloseTo(5.5, 6);
+		});
+
+		it('marks the trove as delegated and names the manager', () => {
+			troves.rawTroves = [batchedTrove];
+
+			expect(troves.troves[0].isInBatch).toBe(true);
+			expect(troves.troves[0].batchManager).toBe('0xbatchmanager');
+		});
+
+		it('still reads the trove field for an undelegated trove', () => {
+			troves.rawTroves = [mockTrove];
+
+			expect(troves.troves[0].interestRate).toBe(50000000000000000n);
+			expect(troves.troves[0].isInBatch).toBe(false);
+		});
+	});
+
 	describe('activeTroves', () => {
 		it('filters to only active troves', async () => {
 			const mockResponse: TrovesByAccountResponse = {
