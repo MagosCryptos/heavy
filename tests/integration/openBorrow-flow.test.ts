@@ -385,19 +385,17 @@ describe('OpenBorrow Flow Integration', () => {
 				);
 			});
 
-			it('approval waits for transaction receipt', async () => {
+			it('submits the approval without waiting for a receipt', async () => {
 				const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
-				await steps[0].execute();
 
-				expect(mockWaitForTransactionReceipt).toHaveBeenCalledWith(
-					expect.anything(),
-					expect.objectContaining({
-						hash: MOCK_TX_HASH,
-						confirmations: 1
-					})
-				);
+				// A step only submits and returns — receipt handling belongs to
+				// the transaction context, which resolves a Safe proposal hash
+				// first and checks the receipt status (viem resolves, rather
+				// than throws, on a mined revert).
+				await expect(steps[0].execute()).resolves.toBe(MOCK_TX_HASH);
+				expect(mockWaitForTransactionReceipt).not.toHaveBeenCalled();
 			});
 		});
 	});
@@ -642,18 +640,10 @@ describe('OpenBorrow Flow Integration', () => {
 			await expect(steps[0].execute()).rejects.toThrow('Approval denied');
 		});
 
-		it('throws when approval receipt shows failure', async () => {
-			mockReadContract.mockResolvedValue(0n);
-			mockWriteContract.mockResolvedValue(MOCK_TX_HASH);
-			mockWaitForTransactionReceipt.mockRejectedValue(new Error('Transaction reverted'));
-
-			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
-
-			const wstethRequest = { ...ethRequest, branchId: 1 as BranchId };
-			const steps = await getOpenBorrowSteps(wstethRequest);
-
-			await expect(steps[0].execute()).rejects.toThrow('Transaction reverted');
-		});
+		// A reverted or timed-out approval is no longer the step's concern —
+		// receipt handling moved to the transaction context, covered in
+		// tests/integration/txContext-retry.test.ts ('fails the flow when a
+		// newly submitted transaction mines reverted').
 	});
 
 	describe('edge cases', () => {

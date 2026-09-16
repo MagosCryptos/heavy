@@ -98,19 +98,28 @@ describe('Approval Utilities', () => {
 	});
 
 	describe('approveToken', () => {
-		it('writes approval and waits for receipt', async () => {
+		it('submits the approval and returns the hash', async () => {
 			const mockHash = '0xhash123' as `0x${string}`;
 			mockWriteContract.mockResolvedValue(mockHash);
-			mockWaitForTransactionReceipt.mockResolvedValue({ status: 'success' });
 
 			const hash = await approveToken('0xtoken', '0xspender', 1000n);
 
 			expect(mockWriteContract).toHaveBeenCalled();
-			expect(mockWaitForTransactionReceipt).toHaveBeenCalledWith(
-				expect.anything(),
-				expect.objectContaining({ hash: mockHash })
-			);
 			expect(hash).toBe(mockHash);
+		});
+
+		// Regression: approveToken used to await the receipt on the raw
+		// writeContract hash. Under a Safe that value is a safeTxHash, not a
+		// mined hash, so the wait hung before the transaction context could
+		// resolve it via waitForSafeTransaction — breaking every
+		// approval-dependent flow for Safe users. Receipt handling belongs to
+		// the context alone; a step only submits and returns.
+		it('does not wait for a receipt — the transaction context owns that', async () => {
+			mockWriteContract.mockResolvedValue('0xhash123' as `0x${string}`);
+
+			await approveToken('0xtoken', '0xspender', 1000n);
+
+			expect(mockWaitForTransactionReceipt).not.toHaveBeenCalled();
 		});
 	});
 
@@ -175,7 +184,6 @@ describe('Approval Utilities', () => {
 		it('approves collateral token for BorrowerOperations', async () => {
 			const mockHash = '0xapprove' as `0x${string}`;
 			mockWriteContract.mockResolvedValue(mockHash);
-			mockWaitForTransactionReceipt.mockResolvedValue({ status: 'success' });
 
 			const hash = await approveCollateralForBorrowing(1, 1000n);
 
@@ -188,7 +196,6 @@ describe('Approval Utilities', () => {
 		it('approves BOLD for BorrowerOperations', async () => {
 			const mockHash = '0xbold' as `0x${string}`;
 			mockWriteContract.mockResolvedValue(mockHash);
-			mockWaitForTransactionReceipt.mockResolvedValue({ status: 'success' });
 
 			const hash = await approveBoldForRepayment(0, 5000n);
 
@@ -201,7 +208,6 @@ describe('Approval Utilities', () => {
 		it('approves BOLD for StabilityPool', async () => {
 			const mockHash = '0xstability' as `0x${string}`;
 			mockWriteContract.mockResolvedValue(mockHash);
-			mockWaitForTransactionReceipt.mockResolvedValue({ status: 'success' });
 
 			const hash = await approveBoldForStabilityPool(0, 5000n);
 

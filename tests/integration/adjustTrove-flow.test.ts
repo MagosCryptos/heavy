@@ -597,7 +597,7 @@ describe('AdjustTrove Flow Integration', () => {
 				);
 			});
 
-			it('waits for approval confirmation', async () => {
+			it('submits the approval without waiting for a receipt', async () => {
 				mockReadContract.mockResolvedValue(0n);
 
 				const request: AdjustTroveRequest = {
@@ -615,13 +615,10 @@ describe('AdjustTrove Flow Integration', () => {
 				const steps = await getAdjustTroveSteps(request);
 				await steps[0].execute();
 
-				expect(mockWaitForTransactionReceipt).toHaveBeenCalledWith(
-					expect.anything(),
-					expect.objectContaining({
-						hash: MOCK_TX_HASH,
-						confirmations: 1
-					})
-				);
+				// A step only submits and returns — receipt handling belongs to the
+				// transaction context, which resolves a Safe proposal hash first and
+				// checks the receipt status (viem resolves on a mined revert).
+				expect(mockWaitForTransactionReceipt).not.toHaveBeenCalled();
 			});
 		});
 

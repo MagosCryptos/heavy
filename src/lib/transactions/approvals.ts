@@ -1,6 +1,6 @@
 // Token approval utilities for ERC20 tokens
 
-import { readContract, writeContract, waitForTransactionReceipt } from '@wagmi/core';
+import { readContract, writeContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract, getProtocolContract } from '$lib/web3';
 import { erc20Abi, maxUint256 } from 'viem';
 import type { Address, BranchId } from '$lib/types';
@@ -35,31 +35,32 @@ export async function needsApproval(
 }
 
 /**
- * Approve token spending
+ * Approve token spending.
+ *
+ * Submits only — it must not wait for the receipt. The transaction context is
+ * the single owner of receipt handling, and it does two things this function
+ * cannot: it resolves a Safe proposal hash through waitForSafeTransaction
+ * before waiting (under a Safe, writeContract returns a safeTxHash, not a
+ * mined hash, so waiting on it here hangs), and it checks the receipt status
+ * (viem resolves rather than throws on a mined revert). The context already
+ * awaits each step's receipt before advancing, so step ordering is unchanged.
+ *
  * @param tokenAddress - Token contract address
  * @param spender - Address to approve
  * @param amount - Amount to approve (defaults to max uint256 for infinite approval)
- * @returns Transaction hash
+ * @returns Transaction hash (a safeTxHash under a Safe, resolved by the context)
  */
 export async function approveToken(
 	tokenAddress: Address,
 	spender: Address,
 	amount: bigint = maxUint256
 ): Promise<`0x${string}`> {
-	const hash = await writeContract(wagmiConfig, {
+	return writeContract(wagmiConfig, {
 		address: tokenAddress,
 		abi: erc20Abi,
 		functionName: 'approve',
 		args: [spender, amount]
 	});
-
-	// Wait for confirmation
-	await waitForTransactionReceipt(wagmiConfig, {
-		hash,
-		confirmations: 1
-	});
-
-	return hash;
 }
 
 /**
