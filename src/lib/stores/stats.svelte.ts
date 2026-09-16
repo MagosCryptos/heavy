@@ -13,6 +13,24 @@ import {
 // Collateral symbols for formatting
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
 
+// The subgraph buckets troves into interest-rate brackets 0.1% wide, keyed by
+// the floored rate as an 18-decimal fraction (4.5% => 45000000000000000).
+const BRACKET_STEP_WAD = 10n ** 15n; // 0.1% as an 18-decimal fraction
+// Thousandths of a percent — small enough to stay exact in a double, unlike
+// scaling a percent straight up to 1e18.
+const MILLI_PERCENT_PER_BRACKET = 100;
+
+/**
+ * Floor an annual rate (as a percent, e.g. 5.51) to the start of its bracket,
+ * returned as an 18-decimal fraction (=> 55000000000000000 for 5.5%).
+ */
+export function floorRateToBracket(interestRatePercent: number): bigint {
+	if (!Number.isFinite(interestRatePercent) || interestRatePercent <= 0) return 0n;
+	const milliPercent = Math.round(interestRatePercent * 1000);
+	const bracketIndex = Math.floor(milliPercent / MILLI_PERCENT_PER_BRACKET);
+	return BigInt(bracketIndex) * BRACKET_STEP_WAD;
+}
+
 // Svelte 5 runes-based protocol stats store
 class ProtocolStatsStore {
 	// Raw data from subgraph
@@ -94,9 +112,19 @@ class ProtocolStatsStore {
 	/**
 	 * Redemption-risk inputs for a trove on a branch: the debt "in front" (in
 	 * lower interest-rate brackets, which redemptions consume first) and the
-	 * branch's total debt. Brackets store their rate as an 18-decimal fraction
-	 * floored to 0.1%, so a trove's own bracket is excluded (rate strictly less
-	 * than the trove's). Returns null until bracket data has loaded.
+	 * branch's total debt. Returns null until bracket data has loaded.
+	 *
+	 * The trove's rate is floored to its own bracket before comparing, and that
+	 * bracket is then excluded. Comparing brackets against the *exact* rate
+	 * instead counts the trove's entire own bracket as being in front whenever
+	 * the rate sits above the boundary — at 4.51% on the ETH branch that has
+	 * meant crediting the whole 4.50% bucket, roughly a third of branch debt,
+	 * which is easily enough to move the badge from high risk to low.
+	 *
+	 * Excluding the own bracket wholesale leaves the estimate conservative: the
+	 * portion of that bucket genuinely ahead of the trove goes uncounted, so
+	 * risk is overstated rather than understated. Splitting the bucket exactly
+	 * would need per-trove data the bracket index does not carry.
 	 *
 	 * @param branchId - Collateral branch index (0=ETH, 1=WSTETH, 2=RETH)
 	 * @param interestRatePercent - The trove's annual interest rate as a percent (e.g. 5.5)
@@ -106,6 +134,12 @@ class ProtocolStatsStore {
 		interestRatePercent: number
 	): { debtInFront: bigint; branchTotalDebt: bigint } | null {
 		if (!this.interestBrackets) return null;
+
+		// Floor to the trove's own bracket using integer arithmetic. Doing this
+		// in floating point misplaces boundary rates: 5.5 / 0.1 is 54.999…, so
+		// Math.floor would drop a trove a whole bracket below its own.
+		const flooredRate = floorRateToBracket(interestRatePercent);
+
 		let debtInFront = 0n;
 		let branchTotalDebt = 0n;
 		for (const bracket of this.interestBrackets.interestRateBrackets) {
@@ -113,8 +147,7 @@ class ProtocolStatsStore {
 			const debt = BigInt(bracket.totalDebt);
 			branchTotalDebt += debt;
 			// bracket.rate is an 18-decimal fraction (0.055 => 55000000000000000)
-			const bracketRatePercent = Number(bracket.rate) / 1e16;
-			if (bracketRatePercent < interestRatePercent) {
+			if (BigInt(bracket.rate) < flooredRate) {
 				debtInFront += debt;
 			}
 		}

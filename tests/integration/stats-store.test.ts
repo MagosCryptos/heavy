@@ -705,6 +705,44 @@ describe('ProtocolStatsStore Integration', () => {
 			expect(result?.branchTotalDebt).toBe(1_500_000n * 10n ** 18n);
 		});
 
+		it('does not credit the whole of the trove\'s own bracket to a rate just above it', async () => {
+			// Brackets are 0.1% wide and keyed by their floored rate. Comparing
+			// against the exact rate makes 5.01% count the entire 5.0% bucket as
+			// being in front, including the troves inside it that redeem AFTER
+			// this one. On the live ETH branch the biggest bucket is ~31% of
+			// branch debt, which is enough to flip the risk badge.
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+			await protocolStats.fetchStats();
+
+			// 5.01% floors into the 5.0% bracket, which is its own — so nothing
+			// is in front, exactly as for a trove at 5.00%.
+			expect(protocolStats.getDebtInFront(0, 5.01)?.debtInFront).toBe(0n);
+			expect(protocolStats.getDebtInFront(0, 5.09)?.debtInFront).toBe(0n);
+		});
+
+		it('keeps a boundary rate in its own bracket', async () => {
+			// 5.5 / 0.1 is 54.999… in floating point, so a naive floor would drop
+			// a boundary rate a whole bracket and count its own bucket in front.
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockTroveCountsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.getDebtInFront(0, 5)?.debtInFront).toBe(0n);
+			// One full bracket above the 5% bucket still counts it
+			expect(protocolStats.getDebtInFront(0, 5.1)?.debtInFront).toBe(
+				1_000_000n * 10n ** 18n
+			);
+		});
+
 		it('counts all lower brackets when the rate is above them', async () => {
 			const { protocolStats } = await import('$lib/stores/stats.svelte');
 
