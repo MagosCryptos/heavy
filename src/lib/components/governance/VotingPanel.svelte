@@ -16,7 +16,6 @@
 	} from '$lib/governance';
 	import EpochTimer from './EpochTimer.svelte';
 	import InitiativeRow from './InitiativeRow.svelte';
-	import { onMount } from 'svelte';
 
 	// Local state for vote allocations
 	let voteAllocations = $state<VoteAllocations>({});
@@ -111,20 +110,35 @@
 		return false;
 	});
 
+	// Clearing every allocation is itself a valid submission: allocateLQTY is
+	// called with the on-chain initiatives to reset and no new votes, which
+	// withdraws the user's voting power. Requiring a non-empty allocation set
+	// made "Reset Votes" a dead end — it emptied the form and then disabled the
+	// only button that could push that reset on-chain.
+	const hasOnchainAllocations = $derived(
+		(governance.userState?.allocations ?? []).some((a) => a.voteLQTY > 0n || a.vetoLQTY > 0n)
+	);
+	const isResettingAll = $derived(
+		Object.keys(submittableAllocations).length === 0 && hasOnchainAllocations
+	);
+
 	// Check if we can submit
 	const canSubmit = $derived(
 		wallet.isConnected &&
 		governance.userState &&
 		governance.userState.stakedLQTY > 0n &&
 		totalAllocationPercent <= 100 &&
-		Object.keys(submittableAllocations).length > 0
+		(Object.keys(submittableAllocations).length > 0 || isResettingAll)
 	);
 
-	// Load user's current allocations on mount
-	onMount(() => {
-		if (wallet.address) {
-			governance.refresh(wallet.address as Address);
-		}
+	// Track the connected account, not just the mount. A user who connects (or
+	// switches accounts) after this panel is already on screen would otherwise
+	// be left with no userState — which reads as "no staked LQTY" and disables
+	// voting entirely until a reload.
+	$effect(() => {
+		const address = wallet.address;
+		if (!address) return;
+		governance.refresh(address as Address);
 	});
 
 	// Initialize allocations from user's current state (until the user edits)
@@ -345,6 +359,8 @@
 				>
 					{#if isSubmitting}
 						Submitting...
+					{:else if isResettingAll}
+						Withdraw All Votes
 					{:else}
 						Cast Votes
 					{/if}

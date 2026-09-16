@@ -24,8 +24,16 @@
 	onMount(() => {
 		if (!isSboldEnabled()) {
 			goto(resolve('/earn'));
-			return;
 		}
+	});
+
+	// Vault stats are account-independent; the position is not. Tracking
+	// wallet.address (rather than fetching once on mount) is what makes a
+	// connect-after-load, or an account switch, show the right position instead
+	// of an empty one or the previous account's.
+	$effect(() => {
+		if (!isSboldEnabled()) return;
+		void wallet.address;
 		sbold.fetchAll();
 	});
 
