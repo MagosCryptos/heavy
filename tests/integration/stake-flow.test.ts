@@ -18,6 +18,7 @@ const STATUS_DISABLED = 6;
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockReadContracts: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
+let mockGetBytecode: ReturnType<typeof vi.fn>;
 let mockGraphqlRequest: ReturnType<typeof vi.fn>;
 
 // userStates return: [unallocatedLQTY, unallocatedOffset, allocatedLQTY, allocatedOffset]
@@ -88,12 +89,15 @@ describe('Unstake LQTY Flow Integration', () => {
 		mockReadContract = vi.fn();
 		mockReadContracts = vi.fn();
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		// Default: the staking proxy already exists (a returning staker)
+		mockGetBytecode = vi.fn().mockResolvedValue('0x363d3d37363d34f0');
 		mockGraphqlRequest = vi.fn();
 
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			readContracts: mockReadContracts,
 			writeContract: mockWriteContract,
+			getBytecode: mockGetBytecode,
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 		}));
 

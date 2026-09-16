@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { AmountInput } from '$lib/components/forms';
 	import { Amount, TokenAmount } from '$lib/components/display';
-	import { Button } from '$lib/components/ui';
+	import { Button, Alert } from '$lib/components/ui';
 	import { wallet, governance } from '$lib/stores';
 	import {
 		txContext,
@@ -20,6 +20,11 @@
 
 	let amount = $state('');
 	let isSubmitting = $state(false);
+	// Building a flow reads on-chain preconditions (allowances, whether the
+	// staking proxy exists). Those reads can fail, and startFlow rejects before
+	// the tx modal ever opens — so this is the only place that failure can be
+	// shown at all.
+	let buildError = $state<string | null>(null);
 
 	// User's LQTY wallet balance feeds the stake max
 	let lqtyBalance = $state<bigint | null>(null);
@@ -98,6 +103,7 @@
 		if (!wallet.address || !isValid) return;
 
 		isSubmitting = true;
+		buildError = null;
 		try {
 			if (isStake) {
 				const request: StakeLqtyRequest = {
@@ -125,6 +131,10 @@
 			}
 		} catch (error) {
 			console.error(`Failed to start ${mode} flow:`, error);
+			buildError =
+				error instanceof Error
+					? `Could not prepare the transaction: ${error.message}`
+					: 'Could not prepare the transaction. Check your connection and try again.';
 		} finally {
 			isSubmitting = false;
 		}
@@ -132,6 +142,10 @@
 </script>
 
 <form class="action-form" onsubmit={handleSubmit}>
+	{#if buildError}
+		<Alert variant="error" title="Transaction not started">{buildError}</Alert>
+	{/if}
+
 	<!-- Current Stats -->
 	<div class="stats-row">
 		<div class="stat">

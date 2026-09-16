@@ -1,6 +1,6 @@
 // Stake LQTY flow - deposit/withdraw LQTY to Governance
 
-import { writeContract, readContract } from '@wagmi/core';
+import { writeContract, readContract, getBytecode } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
 import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
 import { Governance as GovernanceAbi } from '$lib/abi';
@@ -23,29 +23,30 @@ import type {
 import type { Address, InitiativeStatus } from '$lib/types';
 
 /**
- * Check if user has deployed a proxy for staking
+ * Check if the user's staking proxy has been deployed.
+ *
+ * Deployment is decided by bytecode presence, never by calling a method on the
+ * proxy. The deployed UserProxy is a minimal clone: it exposes no `owner()`, so
+ * probing with one reverts on a proxy that exists, reads as "not deployed", and
+ * prepends a `deployUserProxy` step that then reverts `UserProxyAlreadyDeployed`
+ * — blocking every user who has staked before.
  */
 async function hasUserProxy(account: Address): Promise<boolean> {
-	const governance = getProtocolContract('Governance');
+	const proxyAddress = await getUserProxyAddress(account);
 
-	try {
-		const proxyAddress = await readContract(wagmiConfig, {
-			...governance,
-			functionName: 'deriveUserProxyAddress',
-			args: [account]
-		});
+	const bytecode = await getBytecode(wagmiConfig, {
+		address: proxyAddress,
+		chainId: CHAIN_CONFIG.id
+	});
 
-		// Check if proxy is deployed by checking bytecode
-		const code = await readContract(wagmiConfig, {
-			address: proxyAddress as Address,
-			abi: [{ type: 'function', name: 'owner', inputs: [], outputs: [{ type: 'address' }] }],
-			functionName: 'owner'
-		}).catch(() => null);
-
-		return code !== null;
-	} catch {
-		return false;
-	}
+	// getBytecode returns undefined for an account with no code; a deployed
+	// clone returns a non-empty hex string.
+	//
+	// A failed read is deliberately not caught. Guessing either way sends the
+	// user into a transaction that reverts — guessing "missing" re-deploys an
+	// existing proxy, guessing "present" stakes without one — so the flow
+	// refuses to be built rather than prompting the wallet on a coin flip.
+	return bytecode !== undefined && bytecode !== '0x';
 }
 
 /**
