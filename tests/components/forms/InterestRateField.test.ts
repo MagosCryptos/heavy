@@ -8,7 +8,12 @@ const { statsMock } = vi.hoisted(() => ({
 		fetchStats: vi.fn(),
 		getDebtInFront: vi.fn(),
 		getAverageInterestRate: vi.fn(),
-		getRateChartData: vi.fn()
+		getRateChartData: vi.fn(),
+			// The field decides whether to fetch from these rather than from a
+			// local "already tried" flag, so they have to be present on the mock.
+			loading: false,
+			lastUpdated: null as Date | null,
+			error: null as Error | null
 	}
 }));
 vi.mock('$lib/stores', () => ({ protocolStats: statsMock }));
@@ -21,6 +26,9 @@ describe('InterestRateField', () => {
 		statsMock.getDebtInFront.mockReset().mockReturnValue(null);
 		statsMock.getAverageInterestRate.mockReset().mockReturnValue(null);
 		statsMock.getRateChartData.mockReset().mockReturnValue([]);
+		statsMock.loading = false;
+		statsMock.lastUpdated = null;
+		statsMock.error = null;
 	});
 
 	it('renders with label', () => {
@@ -232,4 +240,90 @@ describe('InterestRateField', () => {
 
 		unmount(component);
 	});
+
+	it('does not refetch while a stats fetch is already in flight', () => {
+		statsMock.getDebtInFront.mockReturnValue(null);
+		statsMock.loading = true;
+
+		const target = document.createElement('div');
+		const component = mount(InterestRateField, {
+			target,
+			props: { value: '5.5', mode: 'manual', branchId: 0 }
+		});
+		flushSync();
+
+		expect(statsMock.fetchStats).not.toHaveBeenCalled();
+
+		unmount(component);
+	});
+
+	it('does not refetch when a previous fetch already succeeded', () => {
+		// Brackets genuinely empty for this branch, but the store has loaded —
+		// there is nothing to gain from asking again.
+		statsMock.getDebtInFront.mockReturnValue(null);
+		statsMock.lastUpdated = new Date();
+
+		const target = document.createElement('div');
+		const component = mount(InterestRateField, {
+			target,
+			props: { value: '5.5', mode: 'manual', branchId: 0 }
+		});
+		flushSync();
+
+		expect(statsMock.fetchStats).not.toHaveBeenCalled();
+
+		unmount(component);
+	});
+
+	it('surfaces a failed stats fetch and retries on demand instead of latching', () => {
+		// A previous fetch failed. The old code had already latched its local
+		// "tried" flag, so the readouts stayed silently absent for the life of the
+		// page — nothing shown, and no way back.
+		statsMock.getDebtInFront.mockReturnValue(null);
+		statsMock.error = new Error('Subgraph error: request failed');
+
+		const target = document.createElement('div');
+		const component = mount(InterestRateField, {
+			target,
+			props: { value: '5.5', mode: 'manual', branchId: 0 }
+		});
+		flushSync();
+
+		// Does not hammer the failing endpoint on mount...
+		expect(statsMock.fetchStats).not.toHaveBeenCalled();
+		// ...but says so, rather than degrading silently.
+		const error = target.querySelector('.stats-error');
+		expect(error).toBeTruthy();
+		expect(error?.textContent).toContain("couldn't be loaded");
+
+		const retry = target.querySelector('.retry-button') as HTMLButtonElement;
+		expect(retry).toBeTruthy();
+		retry.click();
+		flushSync();
+
+		expect(statsMock.fetchStats).toHaveBeenCalledTimes(1);
+
+		unmount(component);
+	});
+
+	it('shows no stats error while the brackets are usable', () => {
+		statsMock.getDebtInFront.mockReturnValue({
+			debtInFront: 100n * WAD,
+			branchTotalDebt: 1000n * WAD
+		});
+		// A background refresh failed, but the readouts still have what they need.
+		statsMock.error = new Error('Subgraph error: request failed');
+
+		const target = document.createElement('div');
+		const component = mount(InterestRateField, {
+			target,
+			props: { value: '5.5', mode: 'manual', branchId: 0 }
+		});
+		flushSync();
+
+		expect(target.querySelector('.stats-error')).toBeFalsy();
+
+		unmount(component);
+	});
+
 });

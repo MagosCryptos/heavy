@@ -54,18 +54,28 @@
 	const inputId = `${uid}-input`;
 	const errorId = `${uid}-error`;
 
-	// Interest-rate brackets back the risk/readouts. Borrow & multiply don't fetch
-	// protocol stats today (only the dashboard does), so trigger a single fetch
-	// when they're missing. Reading getDebtInFront tracks the brackets, so this
-	// re-runs and settles once they load.
-	let fetchTriggered = $state(false);
+	// Interest-rate brackets back the risk pill, the BOLD/year line and the
+	// "redeemable before you" line. Borrow & multiply don't fetch protocol stats
+	// themselves (only the dashboard does), so kick one off when they're missing.
+	//
+	// Gated on the store's own state rather than a local "already tried" latch.
+	// The latch was set before the request resolved and never cleared, so one
+	// failed fetch — or running with no subgraph configured — left every readout
+	// silently absent for the life of the page, with no error and no way to try
+	// again. fetchStats() clears `error` as it starts, so the retry button below
+	// re-enters this cleanly.
+	const bracketsMissing = $derived(
+		branchId !== undefined && protocolStats.getDebtInFront(branchId, 0) === null
+	);
 	$effect(() => {
-		if (branchId === undefined || fetchTriggered) return;
-		if (protocolStats.getDebtInFront(branchId, 0) === null) {
-			fetchTriggered = true;
-			protocolStats.fetchStats();
-		}
+		if (!bracketsMissing) return;
+		if (protocolStats.loading || protocolStats.lastUpdated || protocolStats.error) return;
+		protocolStats.fetchStats();
 	});
+
+	// Shown only when it is the reason the readouts are missing — a failed
+	// background refresh with usable brackets still in hand is not worth saying.
+	const statsError = $derived(bracketsMissing ? protocolStats.error : null);
 
 	const rateNumber = $derived(parseFloat(value));
 	const debtInFrontInputs = $derived(
@@ -191,6 +201,20 @@
 			<p class="hint">
 				Set your annual interest rate. Higher rates provide more protection from redemptions.
 			</p>
+		{/if}
+
+		{#if statsError}
+			<div class="stats-error" role="status">
+				<span>Redemption-risk data couldn't be loaded.</span>
+				<button
+					type="button"
+					class="retry-button"
+					disabled={protocolStats.loading}
+					onclick={() => protocolStats.fetchStats()}
+				>
+					{protocolStats.loading ? 'Retrying…' : 'Retry'}
+				</button>
+			</div>
 		{/if}
 	{:else}
 		<div class="delegate-info">
@@ -362,6 +386,34 @@
 	}
 
 	.avg-button:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+
+	.stats-error {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-8);
+		font-size: var(--text-sm);
+		color: var(--color-content-alt);
+	}
+
+	.retry-button {
+		font-size: var(--text-sm);
+		font-weight: var(--weight-medium);
+		color: var(--color-primary);
+		padding: var(--space-4) var(--space-8);
+		border-radius: var(--radius-sm);
+		white-space: nowrap;
+		transition: background-color var(--transition-fast);
+	}
+
+	.retry-button:hover:not(:disabled) {
+		background-color: var(--color-surface-secondary);
+	}
+
+	.retry-button:disabled {
 		opacity: 0.6;
 		cursor: not-allowed;
 	}
