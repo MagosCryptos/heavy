@@ -251,14 +251,27 @@
 		quoteError = null;
 
 		try {
-			// Get leverage parameters from quote system
+			// Quote against a snapshot, and submit the snapshot. The quote is a
+			// round trip to the chain, and the inputs stay live across it — so
+			// reading depositBigInt again below would pair the new deposit with
+			// the old flash loan. Shrinking a 2 ETH deposit to 1 ETH under a 2x
+			// quote opens at 3x; at 5x it lands on the MCR.
+			const quotedDeposit = depositBigInt;
+			const quotedLeverage = leverageFactor;
+
 			isQuoting = true;
 			const params = await calculateLeverageParams(
-				depositBigInt,
-				leverageFactor,
+				quotedDeposit,
+				quotedLeverage,
 				branchId
 			);
 			isQuoting = false;
+
+			if (depositBigInt !== quotedDeposit || leverageFactor !== quotedLeverage) {
+				quoteError =
+					'Your deposit or leverage changed while we were quoting. Check the summary and submit again.';
+				return;
+			}
 
 			// Convert interest rate to bigint (5.5% -> 0.055 -> 55000000000000000)
 			const interestRateBn = parseEther((parseFloat(interestRate) / 100).toString());
@@ -269,7 +282,7 @@
 				account: wallet.address,
 				branchId: branchId,
 				ownerIndex: 0, // First trove for this user
-				collateralAmount: depositBigInt,
+				collateralAmount: quotedDeposit,
 				flashLoanAmount: params.flashLoanAmount,
 				boldAmount: params.boldAmount,
 				interestRate: interestRateBn,
@@ -311,12 +324,14 @@
 			secondaryValue={depositValue > 0 ? `$${depositValue.toLocaleString()}` : ''}
 			maxValue={maxCollateral}
 			placeholder="0.00"
+			disabled={isSubmitting}
 		/>
 
 		<!-- Leverage Slider -->
 		<Slider
 			value={leverageFactor}
 			onchange={handleLeverageChange}
+			disabled={isSubmitting}
 			min={LEVERAGE_FACTOR_MIN}
 			max={Math.min(maxLeverage, 5)}
 			step={0.1}
@@ -332,6 +347,7 @@
 			bind:mode={interestMode}
 			{branchId}
 			debt={leverageDebtWei}
+			disabled={isSubmitting}
 			onDelegateChange={(address) => (selectedDelegate = address)}
 		/>
 
