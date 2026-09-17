@@ -80,6 +80,9 @@ class TrovesStore {
 				// rate here, so this stays correct for delegated loans too.
 				formatted.interestRate = live.annualInterestRate;
 				formatted.interestRatePercent = (Number(live.annualInterestRate) / 1e18) * 100;
+				// Drives the rate form's "free until" cooldown readout; the
+				// subgraph has no equivalent field.
+				formatted.lastInterestRateAdjTime = live.lastInterestRateAdjTime;
 			}
 
 			// Calculate collateral ratio if we have price data

@@ -2,7 +2,6 @@
 
 // Constants
 export const LEVERAGE_FACTOR_MIN = 1.1;
-export const LEVERAGE_FACTOR_MAX = 11; // Max leverage factor (for UI)
 export const LEVERAGE_FACTOR_PRECISION = 0.1;
 export const MAX_LTV_ALLOWED_RATIO = 0.916666667; // ~91.67% of max LTV allowed when opening
 // 0.05% — matches the reference frontend's LEVERAGE_SLIPPAGE_TOLERANCE and the
@@ -110,45 +109,6 @@ export function getMaxLeverageFactor(minCollRatio: number): number {
 	const maxLtv = 1 / minCollRatio;
 	const maxLtvAllowed = maxLtv * MAX_LTV_ALLOWED_RATIO;
 	return getLeverageFactorFromLtv(maxLtvAllowed);
-}
-
-/**
- * Calculate the amounts needed for a leveraged position
- *
- * @param initialDeposit - User's initial collateral deposit
- * @param leverageFactor - Desired leverage (e.g., 2.0 = 2x)
- * @param collPrice - Current collateral price in USD
- * @returns The amounts needed for the leveraged position
- */
-export function calculateLeverageAmounts(
-	initialDeposit: number,
-	leverageFactor: number,
-	collPrice: number
-): {
-	totalDeposit: number; // Total collateral after leverage
-	flashLoanAmount: number; // Amount to borrow via flash loan
-	debtAmount: number; // BOLD debt to take on
-	ltv: number; // Resulting LTV
-} {
-	// Total exposure after leverage
-	const totalDeposit = initialDeposit * leverageFactor;
-
-	// Additional collateral needed from flash loan
-	const flashLoanAmount = totalDeposit - initialDeposit;
-
-	// Debt = value of flash loan amount (we swap this much BOLD to repay flash loan)
-	// In practice: borrow BOLD, swap for collateral, use to repay flash loan
-	const debtAmount = flashLoanAmount * collPrice;
-
-	// LTV = debt / (totalDeposit * collPrice)
-	const ltv = debtAmount / (totalDeposit * collPrice);
-
-	return {
-		totalDeposit,
-		flashLoanAmount,
-		debtAmount,
-		ltv
-	};
 }
 
 /**

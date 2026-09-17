@@ -74,13 +74,23 @@
 		return `${((Number(branchStats.interestAccrual1y) / debt) * 100).toFixed(1)}% avg`;
 	}
 
+	// Max LTV is the inverse of the branch's minimum collateral ratio, which the
+	// stats store already reads from the subgraph — hardcoding "90.9%" / "83.3%"
+	// baked in today's parameters and would keep displaying them after a
+	// governance change to an MCR.
+	function formatMaxLtv(symbol: CollateralSymbol): string {
+		const mcrPercent = protocolStats.getBranchStats(symbol)?.minCollRatio;
+		if (!mcrPercent || mcrPercent <= 0) return '—';
+		return `${(100 / (mcrPercent / 100)).toFixed(1)}%`;
+	}
+
 	// Collateral data with real prices and stats
 	const collaterals = $derived([
 		{
 			symbol: 'ETH',
 			name: 'Ethereum',
 			interestRate: formatAvgRate('ETH'),
-			maxLtv: '90.9%',
+			maxLtv: formatMaxLtv('ETH'),
 			price: prices.formattedPrices.ETH,
 			totalDebt: protocolStats.getFormattedBranchDebt('ETH'),
 			activeTroves: protocolStats.getBranchStats('ETH')?.activeTroves ?? 0
@@ -89,7 +99,7 @@
 			symbol: 'WSTETH',
 			name: 'Lido Staked ETH',
 			interestRate: formatAvgRate('WSTETH'),
-			maxLtv: '83.3%',
+			maxLtv: formatMaxLtv('WSTETH'),
 			price: prices.formattedPrices.WSTETH,
 			totalDebt: protocolStats.getFormattedBranchDebt('WSTETH'),
 			activeTroves: protocolStats.getBranchStats('WSTETH')?.activeTroves ?? 0
@@ -98,7 +108,7 @@
 			symbol: 'RETH',
 			name: 'Rocket Pool ETH',
 			interestRate: formatAvgRate('RETH'),
-			maxLtv: '83.3%',
+			maxLtv: formatMaxLtv('RETH'),
 			price: prices.formattedPrices.RETH,
 			totalDebt: protocolStats.getFormattedBranchDebt('RETH'),
 			activeTroves: protocolStats.getBranchStats('RETH')?.activeTroves ?? 0

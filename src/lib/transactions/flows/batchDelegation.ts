@@ -4,22 +4,17 @@ import { writeContract } from '@wagmi/core';
 import { maxUint256 } from 'viem';
 import { wagmiConfig, getBranchContract, getBranch, CHAIN_CONFIG } from '$lib/web3';
 import { getTroveOperationHints } from '../hints';
-import { predictJoinBatchUpfrontFee, predictRemoveFromBatchUpfrontFee } from '../fees';
+import {
+	predictJoinBatchUpfrontFee,
+	predictRemoveFromBatchUpfrontFee,
+	withFeeHeadroom
+} from '../fees';
 import type {
 	SetBatchManagerRequest,
 	SwitchBatchManagerRequest,
 	RemoveFromBatchRequest,
 	TxStepDefinition
 } from '../types';
-
-// Headroom over the predicted upfront fee: the fee keeps accruing with the
-// average interest rate between prediction and transaction inclusion
-const FEE_HEADROOM_NUMERATOR = 110n;
-const FEE_HEADROOM_DENOMINATOR = 100n;
-
-function withFeeHeadroom(predictedFee: bigint): bigint {
-	return (predictedFee * FEE_HEADROOM_NUMERATOR) / FEE_HEADROOM_DENOMINATOR;
-}
 
 // ============================================
 // Set Batch Manager Flow (Join a batch)

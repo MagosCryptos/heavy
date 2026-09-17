@@ -4,6 +4,7 @@
 	import { Button, Alert } from '$lib/components/ui';
 	import { wallet, governance } from '$lib/stores';
 	import {
+		describeFlowStartError,
 		txContext,
 		getStakeLqtyFlowDefinition,
 		getUnstakeLqtyFlowDefinition,
@@ -131,10 +132,7 @@
 			}
 		} catch (error) {
 			console.error(`Failed to start ${mode} flow:`, error);
-			buildError =
-				error instanceof Error
-					? `Could not prepare the transaction: ${error.message}`
-					: 'Could not prepare the transaction. Check your connection and try again.';
+			buildError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
 		}

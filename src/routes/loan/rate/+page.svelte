@@ -7,16 +7,21 @@
 	import type { Delegate } from '$lib/types';
 	import {
 		txContext,
+		describeFlowStartError,
 		getAdjustInterestRateFlowDefinition,
 		getSetBatchManagerFlowDefinition,
 		getSwitchBatchManagerFlowDefinition,
 		getRemoveFromBatchFlowDefinition,
+		predictAdjustInterestRateUpfrontFee,
+		predictJoinBatchUpfrontFee,
+		predictRemoveFromBatchUpfrontFee,
+		secondsUntilRateAdjFree,
 		type AdjustInterestRateRequest,
 		type SetBatchManagerRequest,
 		type SwitchBatchManagerRequest,
 		type RemoveFromBatchRequest
 	} from '$lib/transactions';
-	import { parseEther, maxUint256 } from 'viem';
+	import { parseEther } from 'viem';
 	import { isValidInterestRate } from '$lib/validation/position';
 	import { getLoanContext } from '../+layout.svelte';
 
@@ -36,6 +41,9 @@
 	let interestRate = $state('5.5');
 	let rateMode = $state<'manual' | 'delegate'>('manual');
 	let isSubmitting = $state(false);
+	// Building the batch flows reads on-chain state, and startFlow rejects
+	// before the tx modal exists — so a failure here has nowhere else to show.
+	let startError = $state<string | null>(null);
 	let userEdited = $state(false);
 	let showDelegateModal = $state(false);
 	let selectedDelegate = $state<Delegate | null>(null);
@@ -70,6 +78,91 @@
 		hasTrove && !isZombie && (rateMode === 'manual' ? isValidManualChange : isValidDelegateChange)
 	);
 
+	// Upfront fee
+	//
+	// Every rate change made within INTEREST_RATE_ADJ_COOLDOWN (7 days) of the
+	// previous one is charged an upfront fee of roughly a week's interest on
+	// the *entire* debt — on a large loan that is hundreds of BOLD, and the
+	// protocol gives no warning. Predict it here so the user sees the number
+	// before signing; the flows cap the transaction just above the same
+	// prediction.
+	const cooldownSecondsLeft = $derived(
+		secondsUntilRateAdjFree(loanContext.trove?.lastInterestRateAdjTime ?? null)
+	);
+	const isWithinCooldown = $derived(cooldownSecondsLeft !== null && cooldownSecondsLeft > 0n);
+
+	const cooldownRemaining = $derived.by(() => {
+		if (cooldownSecondsLeft === null || cooldownSecondsLeft === 0n) return null;
+		const total = Number(cooldownSecondsLeft);
+		const days = Math.floor(total / 86400);
+		const hours = Math.floor((total % 86400) / 3600);
+		if (days > 0) return `${days}d ${hours}h`;
+		const minutes = Math.floor((total % 3600) / 60);
+		return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+	});
+
+	// null whenever a prediction isn't available, so it never blocks submission
+	let upfrontFee = $state<bigint | null>(null);
+
+	$effect(() => {
+		const trove = loanContext.trove;
+		// Delegate mode without a pick, or no change worth submitting, has no
+		// fee to quote yet.
+		const quoting =
+			rateMode === 'delegate' ? selectedDelegate !== null : isValidManualChange;
+		if (!trove || isZombie || !quoting) {
+			upfrontFee = null;
+			return;
+		}
+		const bid = loan.branchId;
+		const tid = loan.troveId;
+		const delegate = selectedDelegate;
+		const mode = rateMode;
+		const inBatch = isInBatch;
+		const rate = newRate;
+		let cancelled = false;
+		const timer = setTimeout(() => {
+			let troveIdBn: bigint;
+			try {
+				troveIdBn = BigInt(tid);
+			} catch {
+				if (!cancelled) upfrontFee = null;
+				return;
+			}
+			// Each of the four submit paths has its own predictor — using the
+			// plain one everywhere would misreport the batch cases, which also
+			// carry the manager's accrued management fee.
+			let pending: Promise<bigint>;
+			if (mode === 'delegate' && delegate) {
+				pending = predictJoinBatchUpfrontFee(bid, troveIdBn, delegate.address);
+			} else if (mode === 'manual' && inBatch) {
+				pending = predictRemoveFromBatchUpfrontFee(
+					bid,
+					troveIdBn,
+					parseEther((rate / 100).toString())
+				);
+			} else {
+				pending = predictAdjustInterestRateUpfrontFee(
+					bid,
+					troveIdBn,
+					parseEther((rate / 100).toString())
+				);
+			}
+			pending
+				.then((fee) => {
+					if (!cancelled) upfrontFee = fee;
+				})
+				.catch((error) => {
+					console.error('Failed to predict upfront fee:', error);
+					if (!cancelled) upfrontFee = null;
+				});
+		}, 300);
+		return () => {
+			cancelled = true;
+			clearTimeout(timer);
+		};
+	});
+
 	function handleDelegateSelect(delegate: Delegate) {
 		selectedDelegate = delegate;
 		showDelegateModal = false;
@@ -80,6 +173,7 @@
 		if (!wallet.address || !hasTrove) return;
 
 		isSubmitting = true;
+		startError = null;
 		// Only one branch below runs; each reports whether its flow confirmed.
 		let changed = false;
 		try {
@@ -136,8 +230,7 @@
 					account: wallet.address,
 					branchId: loan.branchId,
 					troveId: loan.troveId,
-					newInterestRate: newInterestRateBn,
-					maxUpfrontFee: maxUint256
+					newInterestRate: newInterestRateBn
 				};
 
 				const flowDef = getAdjustInterestRateFlowDefinition(request);
@@ -148,6 +241,7 @@
 			if (changed) await troves.fetchLiveData();
 		} catch (error) {
 			console.error('Failed to start rate adjustment flow:', error);
+			startError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
 		}
@@ -159,6 +253,10 @@
 </script>
 
 <form class="rate-form" onsubmit={handleSubmit}>
+	{#if startError}
+		<Alert variant="error" title="Transaction not started">{startError}</Alert>
+	{/if}
+
 	<div class="current-rate">
 		<span class="current-label">Current Interest Rate</span>
 		<span class="current-value">
@@ -201,8 +299,40 @@
 					<Amount value={currentDebt} decimals={0} suffix=" BOLD" />
 				</span>
 			</div>
+			<div class="preview-item">
+				<span
+					class="preview-label"
+					title="Charged when the rate is changed within 7 days of the previous change"
+				>
+					Upfront Fee
+				</span>
+				<span class="preview-value">
+					{#if upfrontFee !== null}
+						<Amount value={Number(upfrontFee) / 1e18} decimals={2} suffix=" BOLD" />
+					{:else}
+						—
+					{/if}
+				</span>
+			</div>
 		</div>
 	</div>
+
+	<!--
+		The protocol charges an upfront fee (~7 days of interest on the entire
+		debt) for any rate change made within 7 days of the previous one, and
+		says nothing about it on-chain. Warn while the cooldown is running, and
+		confirm when it isn't.
+	-->
+	{#if isWithinCooldown && !isZombie}
+		<Alert variant="warning" title="This change is not free">
+			The last rate change on this loan was under 7 days ago, so the protocol adds an upfront
+			fee of about a week's interest on your whole debt. Waiting {cooldownRemaining} avoids it.
+		</Alert>
+	{:else if cooldownSecondsLeft === 0n && !isZombie}
+		<Alert variant="success" title="No upfront fee">
+			The last rate change was more than 7 days ago, so this one is free.
+		</Alert>
+	{/if}
 
 	<!-- Info about interest rates -->
 	<Alert variant="info" title="About Interest Rates">

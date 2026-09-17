@@ -6,11 +6,11 @@
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		txContext,
+		describeFlowStartError,
 		getUpdateLeverageFlowDefinition,
 		type UpdateLeverageRequest
 	} from '$lib/transactions';
 	import {
-		LEVERAGE_FACTOR_MIN,
 		getMaxLeverageFactor,
 		getLiquidationRisk,
 		calculateLeverageFromPosition,
@@ -44,6 +44,9 @@
 	// Form state
 	let targetLeverage = $state(2.0);
 	let isSubmitting = $state(false);
+	// The DEX quote that sizes the BOLD leg runs before startFlow opens the tx
+	// modal, so a failed quote has nowhere else to be reported.
+	let startError = $state<string | null>(null);
 	let userAdjusted = $state(false);
 
 	// Track the slider to the current position until the user touches it —
@@ -90,9 +93,18 @@
 
 	// Only positions opened via the leverage zapper can be lever-adjusted; the
 	// zapper is not the manager of a plain borrow trove, so leverUp/DownTrove
-	// would revert. The tab is hidden for non-leverage troves in the layout;
-	// this also guards a direct navigation / reload of this route.
-	const canAdjust = $derived(trove?.mightBeLeveraged ?? false);
+	// would revert.
+	const isLeveraged = $derived(trove?.mightBeLeveraged ?? false);
+
+	// A redemption that pushed debt under MIN_DEBT leaves the trove zombie, and
+	// both lever directions adjust the trove under the flash loan — which
+	// reverts TroveNotActive until the debt is restored.
+	const isZombie = $derived(trove?.isZombie === true);
+
+	// The layout hides this tab for a plain borrow trove and for a zombie one,
+	// but that doesn't cover a direct URL, a reload, or a redemption landing
+	// while the page is already open — so gate submission here too.
+	const canAdjust = $derived(isLeveraged && !isZombie);
 
 	// Validation
 	const hasSignificantChange = $derived(Math.abs(leverageChange) >= 0.1);
@@ -110,6 +122,7 @@
 		if (!wallet.address || !isValidAdjustment || !trove) return;
 
 		isSubmitting = true;
+		startError = null;
 		try {
 			// The zapper flash-loans the collateral delta directly; size the BOLD
 			// leg from a live DEX quote (ExchangeHelpersV2) rather than the oracle
@@ -155,6 +168,7 @@
 			}
 		} catch (error) {
 			console.error('Failed to adjust leverage:', error);
+			startError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
 		}
@@ -162,6 +176,10 @@
 </script>
 
 <div class="leverage-container">
+	{#if startError}
+		<Alert variant="error" title="Transaction not started">{startError}</Alert>
+	{/if}
+
 	<div class="current-leverage">
 		<span class="label">Current Leverage</span>
 		<span class="value">{#if hasPrice}{currentLeverage.toFixed(1)}x{:else}—{/if}</span>
@@ -185,7 +203,13 @@
 		</div>
 	</div>
 
-	{#if trove && !canAdjust}
+	{#if trove && isZombie}
+		<Alert variant="warning" title="Loan redeemed below the minimum">
+			A redemption took this loan's debt under 2,000 BOLD, so the protocol treats it as
+			inactive and rejects the adjustment leverage changes rely on. Add debt or collateral on
+			the Update Loan tab first, then come back.
+		</Alert>
+	{:else if trove && !isLeveraged}
 		<Alert variant="info" title="Not a leveraged position">
 			Leverage adjustments are only available for positions opened through Multiply. Use the
 			Update Loan tab to add or remove collateral and debt on this position.

@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { Screen } from '$lib/components/layout';
 	import { TokenAmount } from '$lib/components/display';
-	import { Button } from '$lib/components/ui';
+	import { Button, Alert } from '$lib/components/ui';
 	import { TxModal } from '$lib/components/transactions';
 	import { wallet } from '$lib/stores';
 	import {
 		txContext,
+		describeFlowStartError,
 		getClaimStakingRewardsFlowDefinition,
 		type ClaimStakingRewardsRequest
 	} from '$lib/transactions';
@@ -13,6 +14,9 @@
 	import { readContract, readContracts } from '@wagmi/core';
 
 	let isSubmitting = $state(false);
+	// startFlow rejects before the tx modal exists when step building fails, so
+	// a preparation failure has nowhere else to be shown.
+	let startError = $state<string | null>(null);
 	let loading = $state(false);
 
 	// Staking rewards accrue in the V1 LQTYStaking contract, held by the
@@ -80,6 +84,7 @@
 		if (!wallet.address || !hasRewards) return;
 
 		isSubmitting = true;
+		startError = null;
 		try {
 			const request: ClaimStakingRewardsRequest = {
 				flowId: 'claimStakingRewards',
@@ -90,6 +95,7 @@
 			await loadRewards();
 		} catch (error) {
 			console.error('Failed to start claim flow:', error);
+			startError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
 		}
@@ -98,6 +104,10 @@
 
 <Screen title="Claim Rewards" subtitle="Claim your earned staking rewards">
 	<div class="claim-panel">
+		{#if startError}
+			<Alert variant="error" title="Transaction not started">{startError}</Alert>
+		{/if}
+
 		<h3>Your Rewards</h3>
 		<div class="rewards-list">
 			<div class="reward-item">

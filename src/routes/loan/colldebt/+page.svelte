@@ -8,6 +8,7 @@
 	import { meetsMinDebt, meetsMcr } from '$lib/validation/position';
 	import {
 		txContext,
+		describeFlowStartError,
 		getAdjustTroveFlowDefinition,
 		predictAdjustTroveUpfrontFee,
 		type AdjustTroveRequest
@@ -26,6 +27,9 @@
 	let collateralAmount = $state('');
 	let debtAmount = $state('');
 	let isSubmitting = $state(false);
+	// Building the flow reads allowances on-chain, and startFlow rejects before
+	// the tx modal exists — so a failure here has nowhere else to be shown.
+	let startError = $state<string | null>(null);
 
 	const modeTabs = [
 		{ id: 'add', label: 'Add' },
@@ -159,6 +163,7 @@
 		if (!wallet.address || !isValidForm) return;
 
 		isSubmitting = true;
+		startError = null;
 		try {
 			// Calculate collateral and debt changes as BigInt
 			// Positive = adding, negative = removing
@@ -195,6 +200,7 @@
 			}
 		} catch (error) {
 			console.error('Failed to start adjust flow:', error);
+			startError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
 		}
@@ -202,6 +208,10 @@
 </script>
 
 <form class="colldebt-form" onsubmit={handleSubmit}>
+	{#if startError}
+		<Alert variant="error" title="Transaction not started">{startError}</Alert>
+	{/if}
+
 	<div class="mode-selector">
 		<Tabs tabs={modeTabs} active={mode} onchange={(id) => mode = id as 'add' | 'remove'} />
 	</div>

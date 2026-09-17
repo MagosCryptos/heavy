@@ -27,8 +27,6 @@ vi.mock('$lib/web3', () => ({
 // Import after mocks
 import {
 	getLatestTroveData,
-	calculateYearlyInterest,
-	formatAccruedInterest,
 	type LatestTroveData
 } from '$lib/transactions/troveData';
 import { getBranchContract } from '$lib/web3';
@@ -132,89 +130,6 @@ describe('Trove Data Utilities', () => {
 
 			expect(result.redistBoldDebtGain).toBe(500000000000000000000n);
 			expect(result.redistCollGain).toBe(250000000000000000n);
-		});
-	});
-
-	describe('calculateYearlyInterest', () => {
-		it('calculates interest correctly for 5% rate', () => {
-			const debt = 10000000000000000000000n; // 10,000 BOLD
-			const rate = 50000000000000000n; // 5%
-
-			const result = calculateYearlyInterest(debt, rate);
-
-			// 10,000 * 0.05 = 500 BOLD
-			expect(result).toBe(500000000000000000000n);
-		});
-
-		it('calculates interest correctly for 1% rate', () => {
-			const debt = 1000000000000000000000n; // 1,000 BOLD
-			const rate = 10000000000000000n; // 1%
-
-			const result = calculateYearlyInterest(debt, rate);
-
-			// 1,000 * 0.01 = 10 BOLD
-			expect(result).toBe(10000000000000000000n);
-		});
-
-		it('calculates interest correctly for high rate (25%)', () => {
-			const debt = 5000000000000000000000n; // 5,000 BOLD
-			const rate = 250000000000000000n; // 25%
-
-			const result = calculateYearlyInterest(debt, rate);
-
-			// 5,000 * 0.25 = 1,250 BOLD
-			expect(result).toBe(1250000000000000000000n);
-		});
-
-		it('returns zero for zero debt', () => {
-			const result = calculateYearlyInterest(0n, 50000000000000000n);
-			expect(result).toBe(0n);
-		});
-
-		it('returns zero for zero rate', () => {
-			const result = calculateYearlyInterest(10000000000000000000000n, 0n);
-			expect(result).toBe(0n);
-		});
-
-		it('handles very small debts', () => {
-			const debt = 1000000000000000n; // 0.001 BOLD
-			const rate = 100000000000000000n; // 10%
-
-			const result = calculateYearlyInterest(debt, rate);
-
-			// 0.001 * 0.10 = 0.0001 BOLD
-			expect(result).toBe(100000000000000n);
-		});
-	});
-
-	describe('formatAccruedInterest', () => {
-		it('formats large interest with 2 decimals', () => {
-			const interest = 12500000000000000000n; // 12.5 BOLD
-			expect(formatAccruedInterest(interest)).toBe('12.50 BOLD');
-		});
-
-		it('formats medium interest with 4 decimals', () => {
-			const interest = 500000000000000000n; // 0.5 BOLD
-			expect(formatAccruedInterest(interest)).toBe('0.5000 BOLD');
-		});
-
-		it('formats small interest with 6 decimals', () => {
-			const interest = 1234000000000000n; // 0.001234 BOLD
-			expect(formatAccruedInterest(interest)).toBe('0.001234 BOLD');
-		});
-
-		it('formats zero interest', () => {
-			expect(formatAccruedInterest(0n)).toBe('0.000000 BOLD');
-		});
-
-		it('formats exactly 1 BOLD', () => {
-			const interest = 1000000000000000000n; // 1 BOLD
-			expect(formatAccruedInterest(interest)).toBe('1.00 BOLD');
-		});
-
-		it('formats exactly 0.01 BOLD', () => {
-			const interest = 10000000000000000n; // 0.01 BOLD
-			expect(formatAccruedInterest(interest)).toBe('0.0100 BOLD');
 		});
 	});
 

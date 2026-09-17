@@ -7,24 +7,42 @@ vi.mock('$lib/graphql', () => ({
 	graphQuery: (...args: unknown[]) => mockGraphqlRequest(...args)
 }));
 
+// Mock readContracts: trove counts now come from TroveManager.getTroveIdsCount()
+// on-chain rather than from counting subgraph rows.
+const mockReadContracts = vi.fn();
+
+vi.mock('@wagmi/core', () => ({
+	readContracts: (...args: unknown[]) => mockReadContracts(...args)
+}));
+
+vi.mock('$lib/web3', () => ({
+	wagmiConfig: {},
+	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
+		abi: [],
+		address: `0x${branchId}${contractName}` as `0x${string}`
+	}))
+}));
+
+/** Shape a getTroveIdsCount() multicall result for the three branches. */
+function troveCountResults(eth: bigint, wsteth: bigint, reth: bigint) {
+	return [{ result: eth }, { result: wsteth }, { result: reth }];
+}
+
 // Mock sample data
 const mockInterestBracketsResponse = {
 	interestRateBrackets: [
 		// ETH brackets
-		{ collateral: { collIndex: 0 }, rate: '50000000000000000', totalDebt: '1000000000000000000000000' }, // 1M BOLD
-		{ collateral: { collIndex: 0 }, rate: '70000000000000000', totalDebt: '500000000000000000000000' }, // 500K BOLD
+		{ id: '0:50000000000000000', collateral: { collIndex: 0 }, rate: '50000000000000000', totalDebt: '1000000000000000000000000' }, // 1M BOLD
+		{ id: '0:70000000000000000', collateral: { collIndex: 0 }, rate: '70000000000000000', totalDebt: '500000000000000000000000' }, // 500K BOLD
 		// WSTETH brackets
-		{ collateral: { collIndex: 1 }, rate: '60000000000000000', totalDebt: '2000000000000000000000000' }, // 2M BOLD
+		{ id: '1:60000000000000000', collateral: { collIndex: 1 }, rate: '60000000000000000', totalDebt: '2000000000000000000000000' }, // 2M BOLD
 		// RETH brackets
-		{ collateral: { collIndex: 2 }, rate: '55000000000000000', totalDebt: '750000000000000000000000' } // 750K BOLD
+		{ id: '2:55000000000000000', collateral: { collIndex: 2 }, rate: '55000000000000000', totalDebt: '750000000000000000000000' } // 750K BOLD
 	]
 };
 
-const mockTroveCountsResponse = {
-	coll0: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }, { id: '5' }], // 5 ETH troves
-	coll1: [{ id: '6' }, { id: '7' }, { id: '8' }], // 3 WSTETH troves
-	coll2: [{ id: '9' }, { id: '10' }] // 2 RETH troves
-};
+// 5 ETH, 3 WSTETH, 2 RETH open troves
+const DEFAULT_TROVE_COUNTS = { eth: 5n, wsteth: 3n, reth: 2n };
 
 const mockCollateralsResponse = {
 	collaterals: [
@@ -39,6 +57,9 @@ describe('ProtocolStatsStore Integration', () => {
 		vi.clearAllMocks();
 		vi.useFakeTimers();
 		vi.resetModules();
+		mockReadContracts.mockResolvedValue(
+			troveCountResults(DEFAULT_TROVE_COUNTS.eth, DEFAULT_TROVE_COUNTS.wsteth, DEFAULT_TROVE_COUNTS.reth)
+		);
 	});
 
 	afterEach(() => {
@@ -73,12 +94,13 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
 
-			expect(mockGraphqlRequest).toHaveBeenCalledTimes(3);
+			// One brackets page (short, so no second page) + collaterals. Trove
+			// counts are an on-chain multicall, not a query.
+			expect(mockGraphqlRequest).toHaveBeenCalledTimes(2);
 		});
 
 		it('sets stats after successful fetch', async () => {
@@ -86,7 +108,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -100,7 +121,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -123,7 +143,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -143,7 +162,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -160,7 +178,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -174,7 +191,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -191,7 +207,6 @@ describe('ProtocolStatsStore Integration', () => {
 				resolveFirst = resolve;
 			});
 			mockGraphqlRequest.mockReturnValueOnce(firstPromise);
-			mockGraphqlRequest.mockResolvedValueOnce(mockTroveCountsResponse);
 			mockGraphqlRequest.mockResolvedValueOnce(mockCollateralsResponse);
 
 			const fetchPromise = protocolStats.fetchStats();
@@ -211,7 +226,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -253,7 +267,6 @@ describe('ProtocolStatsStore Integration', () => {
 			// Second fetch succeeds
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 			await protocolStats.fetchStats();
 
@@ -267,7 +280,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -281,13 +293,12 @@ describe('ProtocolStatsStore Integration', () => {
 
 			const smallDebtResponse = {
 				interestRateBrackets: [
-					{ collateral: { collIndex: 0 }, rate: '50000000000000000', totalDebt: '500000000000000000000000' } // 500K
+					{ id: '0:50000000000000000', collateral: { collIndex: 0 }, rate: '50000000000000000', totalDebt: '500000000000000000000000' } // 500K
 				]
 			};
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(smallDebtResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -300,13 +311,12 @@ describe('ProtocolStatsStore Integration', () => {
 
 			const tinyDebtResponse = {
 				interestRateBrackets: [
-					{ collateral: { collIndex: 0 }, rate: '50000000000000000', totalDebt: '500000000000000000000' } // 500 BOLD
+					{ id: '0:50000000000000000', collateral: { collIndex: 0 }, rate: '50000000000000000', totalDebt: '500000000000000000000' } // 500 BOLD
 				]
 			};
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(tinyDebtResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -327,7 +337,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -350,7 +359,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -366,7 +374,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -380,7 +387,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -394,7 +400,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -415,7 +420,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -449,7 +453,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(emptyBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -461,15 +464,10 @@ describe('ProtocolStatsStore Integration', () => {
 		it('handles empty trove counts', async () => {
 			const { protocolStats } = await import('$lib/stores/stats.svelte');
 
-			const emptyTrovesResponse = {
-				coll0: [],
-				coll1: [],
-				coll2: []
-			};
+			mockReadContracts.mockResolvedValue(troveCountResults(0n, 0n, 0n));
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(emptyTrovesResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -493,7 +491,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(largeDebtResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -509,7 +506,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(emptyCollaterals);
 
 			await protocolStats.fetchStats();
@@ -525,7 +521,6 @@ describe('ProtocolStatsStore Integration', () => {
 			// First fetch
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -534,13 +529,12 @@ describe('ProtocolStatsStore Integration', () => {
 			// Second fetch with different data
 			const updatedBracketsResponse = {
 				interestRateBrackets: [
-					{ collateral: { collIndex: 0 }, rate: '50000000000000000', totalDebt: '5000000000000000000000000' } // 5M BOLD
+					{ id: '0:50000000000000000', collateral: { collIndex: 0 }, rate: '50000000000000000', totalDebt: '5000000000000000000000000' } // 5M BOLD
 				]
 			};
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(updatedBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -554,7 +548,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -570,10 +563,13 @@ describe('ProtocolStatsStore Integration', () => {
 		it('handles rapid successive fetches', async () => {
 			const { protocolStats } = await import('$lib/stores/stats.svelte');
 
-			mockGraphqlRequest
-				.mockResolvedValue(mockInterestBracketsResponse)
-				.mockResolvedValue(mockTroveCountsResponse)
-				.mockResolvedValue(mockCollateralsResponse);
+			// Every call must get a shape-correct payload: chained
+			// mockResolvedValue would hand the collaterals response to the
+			// paginated brackets query too. Only the brackets query passes
+			// variables (the page cursor), so dispatch on that.
+			mockGraphqlRequest.mockImplementation((_query: unknown, variables?: unknown) =>
+				Promise.resolve(variables ? mockInterestBracketsResponse : mockCollateralsResponse)
+			);
 
 			const promises = [
 				protocolStats.fetchStats(),
@@ -592,10 +588,9 @@ describe('ProtocolStatsStore Integration', () => {
 		it('returns null when interestBrackets is missing', async () => {
 			const { protocolStats } = await import('$lib/stores/stats.svelte');
 
-			// Only set troveCounts, not interestBrackets
+			// Only trove counts land, not interestBrackets
 			mockGraphqlRequest
 				.mockResolvedValueOnce(null) // interestBrackets fails/returns null
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -616,7 +611,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 			await protocolStats.fetchStats();
 
@@ -633,7 +627,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 			await protocolStats.fetchStats();
 
@@ -653,7 +646,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 			await protocolStats.fetchStats();
 
@@ -680,7 +672,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 			await protocolStats.fetchStats();
 
@@ -695,7 +686,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 			await protocolStats.fetchStats();
 
@@ -715,7 +705,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 			await protocolStats.fetchStats();
 
@@ -732,7 +721,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 			await protocolStats.fetchStats();
 
@@ -748,7 +736,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 			await protocolStats.fetchStats();
 
@@ -762,7 +749,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
-				.mockResolvedValueOnce(mockTroveCountsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 			await protocolStats.fetchStats();
 
@@ -770,6 +756,138 @@ describe('ProtocolStatsStore Integration', () => {
 			const result = protocolStats.getDebtInFront(1, 10);
 			expect(result?.debtInFront).toBe(2_000_000n * 10n ** 18n);
 			expect(result?.branchTotalDebt).toBe(2_000_000n * 10n ** 18n);
+		});
+	});
+
+	describe('bracket pagination', () => {
+		/** A page of N brackets on one branch, ids ascending from `from`. */
+		function bracketPage(count: number, from: number) {
+			return {
+				interestRateBrackets: Array.from({ length: count }, (_, i) => ({
+					id: `0:${from + i}`,
+					collateral: { collIndex: 0 },
+					rate: String((from + i) * 10 ** 15),
+					totalDebt: '1000000000000000000' // 1 BOLD each
+				}))
+			};
+		}
+
+		// The brackets pages and the collaterals query interleave (page 2 only
+		// fires once page 1 resolves), so dispatch on the cursor rather than on
+		// call order. Only the brackets query passes variables.
+		function serveBracketPages(...pages: { interestRateBrackets: unknown[] }[]) {
+			let next = 0;
+			mockGraphqlRequest.mockImplementation((_query: unknown, variables?: unknown) => {
+				if (!variables) return Promise.resolve(mockCollateralsResponse);
+				return Promise.resolve(pages[next++] ?? { interestRateBrackets: [] });
+			});
+		}
+
+		it('follows the cursor until a page comes back short', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			// A single first:1000 query silently dropped everything past the cap,
+			// which under-reported branch debt and redemption risk with nothing
+			// on screen to say numbers were missing.
+			serveBracketPages(bracketPage(1000, 0), bracketPage(250, 1000));
+
+			await protocolStats.fetchStats();
+
+			// 1250 brackets of 1 BOLD each, not the 1000 a single page would give
+			expect(protocolStats.stats?.totalDebt).toBe(1250n * 10n ** 18n);
+		});
+
+		it('passes the last id of each page as the next cursor', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			serveBracketPages(bracketPage(1000, 0), bracketPage(3, 1000));
+
+			await protocolStats.fetchStats();
+
+			const cursors = mockGraphqlRequest.mock.calls
+				.map(([, variables]) => (variables as { lastId?: string } | undefined)?.lastId)
+				.filter((lastId) => lastId !== undefined);
+			expect(cursors).toEqual(['', '0:999']);
+		});
+
+		it('stops at one page when the first page is short', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			// Brackets page + collaterals only — no speculative second page
+			expect(mockGraphqlRequest).toHaveBeenCalledTimes(2);
+		});
+
+		it('reports a malformed page instead of throwing a TypeError', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest.mockResolvedValue({});
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.error?.message).toContain('interestRateBrackets');
+			expect(protocolStats.stats).toBe(null);
+		});
+	});
+
+	describe('trove counts', () => {
+		it('reads getTroveIdsCount per branch instead of counting subgraph rows', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			expect(mockReadContracts).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.objectContaining({
+					contracts: [
+						expect.objectContaining({ functionName: 'getTroveIdsCount' }),
+						expect.objectContaining({ functionName: 'getTroveIdsCount' }),
+						expect.objectContaining({ functionName: 'getTroveIdsCount' })
+					]
+				})
+			);
+		});
+
+		it('reports counts far above the old 1000-row query cap', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockReadContracts.mockResolvedValue(troveCountResults(4231n, 1180n, 640n));
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.stats?.branches[0].activeTroves).toBe(4231);
+			expect(protocolStats.stats?.totalActiveTroves).toBe(6051);
+		});
+
+		it('treats a branch whose read failed as 0 rather than failing the fetch', async () => {
+			const { protocolStats } = await import('$lib/stores/stats.svelte');
+
+			mockReadContracts.mockResolvedValue([
+				{ result: 10n },
+				{ error: new Error('rpc down') },
+				{ result: 5n }
+			]);
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.error).toBe(null);
+			expect(protocolStats.stats?.branches[1].activeTroves).toBe(0);
+			expect(protocolStats.stats?.totalActiveTroves).toBe(15);
 		});
 	});
 });

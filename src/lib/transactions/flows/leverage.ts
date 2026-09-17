@@ -2,7 +2,7 @@
 
 import { writeContract } from '@wagmi/core';
 import { zeroAddress, maxUint256 } from 'viem';
-import { wagmiConfig, getBranchContract, getBranch, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
+import { wagmiConfig, getBranchContract, getBranch, CHAIN_CONFIG } from '$lib/web3';
 import { LeverageLSTZapper } from '$lib/abi';
 import type { BranchId } from '$lib/types';
 import { getTroveOperationHints } from '../hints';

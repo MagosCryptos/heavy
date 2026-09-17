@@ -11,6 +11,7 @@
 	import { isSboldEnabled, previewSboldDeposit, previewSboldRedeem } from '$lib/sbold';
 	import {
 		txContext,
+		describeFlowStartError,
 		getSboldDepositFlowDefinition,
 		getSboldRedeemFlowDefinition,
 		type SboldDepositRequest,
@@ -41,6 +42,9 @@
 	let depositAmount = $state('');
 	let redeemAmount = $state('');
 	let isSubmitting = $state(false);
+	// startFlow rejects before the tx modal exists when step building fails, so
+	// a preparation failure has nowhere else to be shown.
+	let startError = $state<string | null>(null);
 
 	// User's BOLD balance feeds the deposit Max button; bumped after
 	// deposits/redemptions so Max never serves a stale balance
@@ -174,6 +178,7 @@
 		if (!wallet.address || !isValidDeposit) return;
 
 		isSubmitting = true;
+		startError = null;
 		try {
 			const request: SboldDepositRequest = {
 				flowId: 'sboldDeposit',
@@ -188,6 +193,7 @@
 			sbold.fetchAll();
 		} catch (error) {
 			console.error('Failed to start deposit flow:', error);
+			startError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
 		}
@@ -197,6 +203,7 @@
 		if (!wallet.address || !isValidRedeem) return;
 
 		isSubmitting = true;
+		startError = null;
 		try {
 			const request: SboldRedeemRequest = {
 				flowId: 'sboldRedeem',
@@ -211,6 +218,7 @@
 			sbold.fetchAll();
 		} catch (error) {
 			console.error('Failed to start redeem flow:', error);
+			startError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
 		}
@@ -220,6 +228,10 @@
 
 <Screen title="sBOLD Vault" subtitle="Auto-compounding yield across all stability pools">
 	<div class="sbold-container">
+		{#if startError}
+			<Alert variant="error" title="Transaction not started">{startError}</Alert>
+		{/if}
+
 		<!-- Position Overview -->
 		<div class="position-card">
 			<div class="position-header">

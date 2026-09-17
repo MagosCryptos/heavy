@@ -1,10 +1,13 @@
+import { readContracts } from '@wagmi/core';
 import { graphQuery } from '$lib/graphql';
+import { wagmiConfig, getBranchContract } from '$lib/web3';
+import type { BranchId } from '$lib/types';
 import {
-	INTEREST_RATE_BRACKETS,
-	ACTIVE_TROVES_COUNT,
+	INTEREST_RATE_BRACKETS_PAGE,
+	BRACKETS_PAGE_SIZE,
 	COLLATERALS,
+	type InterestRateBracket,
 	type InterestRateBracketsResponse,
-	type ActiveTrovesCountResponse,
 	type CollateralsResponse,
 	type BranchStats,
 	type ProtocolStats
@@ -21,6 +24,73 @@ const BRACKET_STEP_WAD = 10n ** 15n; // 0.1% as an 18-decimal fraction
 const MILLI_PERCENT_PER_BRACKET = 100;
 
 /**
+ * Fetch every interest-rate bracket carrying debt, following the cursor until
+ * a page comes back short.
+ *
+ * A single `first: 1000` used to silently truncate: the query spans all three
+ * branches, so once the protocol-wide bracket count passes the cap the
+ * highest-rate brackets vanish for every branch at once — under-reporting
+ * total debt, the debt-in-front that drives redemption risk, the debt-weighted
+ * average rate, and the rate-distribution chart, with nothing on screen to say
+ * numbers were missing.
+ */
+export async function fetchAllInterestRateBrackets(): Promise<InterestRateBracket[]> {
+	const all: InterestRateBracket[] = [];
+	let lastId = '';
+
+	// Bounded so a subgraph that keeps returning full pages (an unstable
+	// cursor, a schema change) can't spin forever. 100 pages is 100k brackets —
+	// far past any real deployment.
+	for (let page = 0; page < 100; page++) {
+		const data = await graphQuery<InterestRateBracketsResponse>(INTEREST_RATE_BRACKETS_PAGE, {
+			first: BRACKETS_PAGE_SIZE,
+			lastId
+		});
+		const batch = data?.interestRateBrackets;
+		if (!Array.isArray(batch)) {
+			// A malformed page would otherwise blow up with an opaque TypeError
+			// deep in the spread; say what actually went wrong instead.
+			throw new Error('Subgraph returned no interestRateBrackets array');
+		}
+		all.push(...batch);
+		if (batch.length < BRACKETS_PAGE_SIZE) break;
+		lastId = batch[batch.length - 1].id;
+	}
+
+	return all;
+}
+
+/**
+ * Open-trove count per branch, from TroveManager.getTroveIdsCount().
+ *
+ * TroveIds holds exactly the troves that still exist — `_closeTrove` removes
+ * an id on close and on liquidation, and a redemption-zombied trove stays in
+ * the array — so the count matches what the UI treats as a live loan. Reading
+ * it directly also avoids paging thousands of trove ids out of the subgraph
+ * only to take their length, which capped the displayed figure at 1000.
+ *
+ * A branch whose read fails contributes 0 rather than failing the whole fetch;
+ * the other branches' figures are still worth showing.
+ */
+export async function fetchTroveCounts(): Promise<Record<number, number>> {
+	const branchIds: BranchId[] = [0, 1, 2];
+
+	const results = await readContracts(wagmiConfig, {
+		contracts: branchIds.map((id) => ({
+			...getBranchContract(id, 'TroveManager'),
+			functionName: 'getTroveIdsCount'
+		})),
+		allowFailure: true
+	});
+
+	const counts: Record<number, number> = {};
+	for (const [index, id] of branchIds.entries()) {
+		counts[id] = Number((results[index]?.result as bigint | undefined) ?? 0n);
+	}
+	return counts;
+}
+
+/**
  * Floor an annual rate (as a percent, e.g. 5.51) to the start of its bracket,
  * returned as an 18-decimal fraction (=> 55000000000000000 for 5.5%).
  */
@@ -35,7 +105,10 @@ export function floorRateToBracket(interestRatePercent: number): bigint {
 class ProtocolStatsStore {
 	// Raw data from subgraph
 	private interestBrackets = $state<InterestRateBracketsResponse | null>(null);
-	private troveCounts = $state<ActiveTrovesCountResponse | null>(null);
+	// Open-trove count per branch, read from TroveManager.getTroveIdsCount().
+	// Counting subgraph rows instead meant downloading up to 1000 trove ids per
+	// branch and reporting a number that silently stopped growing at the cap.
+	private troveCounts = $state<Record<number, number> | null>(null);
 	private collaterals = $state<CollateralsResponse | null>(null);
 
 	// Loading and error states
@@ -56,12 +129,8 @@ class ProtocolStatsStore {
 			debtByBranch[idx] = (debtByBranch[idx] || 0n) + BigInt(bracket.totalDebt);
 		}
 
-		// Get trove counts per branch
-		const troveCountByBranch: Record<number, number> = {
-			0: this.troveCounts.coll0.length,
-			1: this.troveCounts.coll1.length,
-			2: this.troveCounts.coll2.length
-		};
+		// Open-trove count per branch, straight from the chain
+		const troveCountByBranch = this.troveCounts;
 
 		// Get min collateral ratios
 		const minCollRatioByBranch: Record<number, number> = { 0: 110, 1: 120, 2: 120 };
@@ -210,14 +279,14 @@ class ProtocolStatsStore {
 
 		try {
 			// Fetch all data in parallel
-			const [bracketsData, trovesData, collateralsData] = await Promise.all([
-				graphQuery<InterestRateBracketsResponse>(INTEREST_RATE_BRACKETS),
-				graphQuery<ActiveTrovesCountResponse>(ACTIVE_TROVES_COUNT),
+			const [brackets, troveCounts, collateralsData] = await Promise.all([
+				fetchAllInterestRateBrackets(),
+				fetchTroveCounts(),
 				graphQuery<CollateralsResponse>(COLLATERALS)
 			]);
 
-			this.interestBrackets = bracketsData;
-			this.troveCounts = trovesData;
+			this.interestBrackets = { interestRateBrackets: brackets };
+			this.troveCounts = troveCounts;
 			this.collaterals = collateralsData;
 			this.lastUpdated = new Date();
 		} catch (e) {

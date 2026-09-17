@@ -13,7 +13,12 @@
 	import { Button, Slider, Alert } from '$lib/components/ui';
 	import { TxModal } from '$lib/components/transactions';
 	import { wallet, prices, shutdown } from '$lib/stores';
-	import { txContext, getOpenLeverageFlowDefinition, type OpenLeverageRequest } from '$lib/transactions';
+	import {
+		txContext,
+		getOpenLeverageFlowDefinition,
+		predictOpenUpfrontFeeFor,
+		type OpenLeverageRequest
+	} from '$lib/transactions';
 	import { BRANCHES, wagmiConfig, getBranchContract } from '$lib/web3';
 	import { getBalance, readContract } from '@wagmi/core';
 	import { BRANCH_MCR, getLoanDetails } from '$lib/utils/risk';
@@ -177,6 +182,48 @@
 	const status = $derived(loanDetails.status);
 	let acknowledged = $state(false);
 
+	// Predicted one-time upfront fee (~7 days of interest, charged on open),
+	// read from HintHelpers — the leveraged debt is the borrowed BOLD, so the
+	// fee is materially larger here than on a plain borrow. Display-only; the
+	// on-chain maxUpfrontFee stays maxUint256, matching the reference. Debounced
+	// so slider drags don't spam the RPC, and null whenever a prediction isn't
+	// available so it never blocks submission.
+	let upfrontFee = $state<bigint | null>(null);
+
+	$effect(() => {
+		const rate = parseFloat(interestRate);
+		const debt = leverageDebtWei;
+		const bid = branchId;
+		// Delegating joins a batch, which the plain predictor doesn't model.
+		const batch = interestMode === 'delegate' ? selectedDelegate : null;
+		if (debt <= 0n || !(rate > 0)) {
+			upfrontFee = null;
+			return;
+		}
+		let cancelled = false;
+		const timer = setTimeout(() => {
+			let rateBn: bigint;
+			try {
+				rateBn = parseEther((rate / 100).toString());
+			} catch {
+				if (!cancelled) upfrontFee = null;
+				return;
+			}
+			predictOpenUpfrontFeeFor(bid, debt, rateBn, batch)
+				.then((fee) => {
+					if (!cancelled) upfrontFee = fee;
+				})
+				.catch((error) => {
+					console.error('Failed to predict upfront fee:', error);
+					if (!cancelled) upfrontFee = null;
+				});
+		}, 300);
+		return () => {
+			cancelled = true;
+			clearTimeout(timer);
+		};
+	});
+
 	// Validation
 	const isValidPosition = $derived(
 		wallet.isConnected &&
@@ -331,6 +378,18 @@
 					<span class="summary-label">Interest Rate</span>
 					<span class="summary-value">
 						<Amount value={parseFloat(interestRate) || 0} decimals={2} suffix="%" />
+					</span>
+				</div>
+				<div class="summary-item">
+					<span class="summary-label" title="One-time fee charged on opening, ~7 days of interest">
+						Upfront Fee
+					</span>
+					<span class="summary-value">
+						{#if upfrontFee !== null}
+							<Amount value={Number(upfrontFee) / 1e18} decimals={2} suffix=" BOLD" />
+						{:else}
+							—
+						{/if}
 					</span>
 				</div>
 				<div class="summary-item">

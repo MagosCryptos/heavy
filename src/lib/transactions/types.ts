@@ -154,7 +154,8 @@ export interface AdjustInterestRateRequest extends BaseTxRequest {
 	branchId: BranchId;
 	troveId: string;
 	newInterestRate: bigint;
-	maxUpfrontFee: bigint;
+	// No maxUpfrontFee: the flow predicts the fee at execution time and caps
+	// the transaction just above it, the same way the batch flows do.
 }
 
 // Open leveraged position (multiply)

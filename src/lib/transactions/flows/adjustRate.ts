@@ -3,6 +3,7 @@
 import { writeContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract, CHAIN_CONFIG } from '$lib/web3';
 import { getTroveOperationHints } from '../hints';
+import { predictAdjustInterestRateUpfrontFee, withFeeHeadroom } from '../fees';
 import type { AdjustInterestRateRequest, TxStepDefinition } from '../types';
 
 // Collateral symbols by branch index
@@ -38,6 +39,18 @@ async function executeAdjustRate(request: AdjustInterestRateRequest): Promise<`0
 		request.newInterestRate
 	);
 
+	// A rate change made within INTEREST_RATE_ADJ_COOLDOWN (7 days) of the
+	// previous one is charged an upfront fee of roughly a week's interest on
+	// the entire debt. The form shows the same prediction before the user
+	// signs, so cap the transaction just above it rather than passing
+	// maxUint256 — an uncapped call would let an unbounded fee through
+	// whatever figure the user agreed to.
+	const predictedFee = await predictAdjustInterestRateUpfrontFee(
+		request.branchId,
+		troveIdBn,
+		request.newInterestRate
+	);
+
 	return writeContract(wagmiConfig, {
 		...borrowerOps,
 		// Pinned: see assertExecutionContext in context.svelte.ts
@@ -49,7 +62,7 @@ async function executeAdjustRate(request: AdjustInterestRateRequest): Promise<`0
 			request.newInterestRate,
 			upperHint,
 			lowerHint,
-			request.maxUpfrontFee
+			withFeeHeadroom(predictedFee)
 		]
 	});
 }

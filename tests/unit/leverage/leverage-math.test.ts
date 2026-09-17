@@ -9,7 +9,6 @@ import {
 	getLtv,
 	getLiquidationRisk,
 	getMaxLeverageFactor,
-	calculateLeverageAmounts,
 	calculateLeverageFromPosition,
 	leverageRatioToCollateralRatio,
 	leverageFactorToBigInt,
@@ -128,24 +127,6 @@ describe('Leverage Math Utilities', () => {
 			const maxLev = getMaxLeverageFactor(1.1);
 			expect(maxLev).toBeGreaterThan(5);
 			expect(maxLev).toBeLessThan(7);
-		});
-	});
-
-	describe('calculateLeverageAmounts', () => {
-		it('calculates amounts for 2x leverage', () => {
-			const result = calculateLeverageAmounts(1, 2, 2500);
-			expect(result.totalDeposit).toBe(2);
-			expect(result.flashLoanAmount).toBe(1);
-			expect(result.debtAmount).toBe(2500);
-			expect(result.ltv).toBeCloseTo(0.5, 2);
-		});
-
-		it('calculates amounts for 3x leverage', () => {
-			const result = calculateLeverageAmounts(1, 3, 2500);
-			expect(result.totalDeposit).toBe(3);
-			expect(result.flashLoanAmount).toBe(2);
-			expect(result.debtAmount).toBe(5000);
-			expect(result.ltv).toBeCloseTo(0.6667, 3);
 		});
 	});
 

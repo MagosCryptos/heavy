@@ -1,11 +1,6 @@
 // Transaction retry utilities
 // Based on Liquity V2 error handling patterns
 
-import { waitForTransactionReceipt } from '@wagmi/core';
-import { wagmiConfig } from '$lib/web3';
-import { verifyBlockNumberIndexation } from '$lib/graphql';
-import { subgraphHealth } from '$lib/stores/subgraphHealth.svelte';
-
 /**
  * Error codes that indicate a TroveExists conflict
  */
@@ -22,22 +17,18 @@ export function isTroveExistsError(error: unknown): boolean {
 }
 
 /**
- * Check if an error is a gas estimation revert error
- */
-export function isGasEstimationRevertError(error: unknown): boolean {
-	const errorStr = String(error);
-	return (
-		errorStr.includes('EstimateGasExecutionError') ||
-		(errorStr.includes('execution reverted') && errorStr.includes('Estimate Gas'))
-	);
-}
-
-/**
  * Execute a function with owner index retry logic
  *
  * When opening a trove, we need a unique owner index. If the index is already taken,
  * we increment and retry. This handles race conditions when multiple troves are
  * being opened simultaneously.
+ *
+ * Only a TroveExists failure is retried. Bumping the index on any revert —
+ * which is what matching gas-estimation failures in general amounted to — makes
+ * the wallet prompt again for something the index cannot fix: an ICR below MCR,
+ * a debt under the floor, an insufficient balance or a leverage quote that has
+ * moved all fail identically at every index, so the user would be asked to sign
+ * the same doomed transaction up to maxRetries times.
  *
  * @param initialOwnerIndex - Starting owner index
  * @param fn - Function to execute that takes the owner index
@@ -55,11 +46,8 @@ export async function withOwnerIndexRetry<T>(
 		try {
 			return await fn(ownerIndex);
 		} catch (error) {
-			// Only retry on specific errors
-			if (
-				(isTroveExistsError(error) || isGasEstimationRevertError(error)) &&
-				attempt < maxRetries - 1
-			) {
+			// Only an index collision is worth another attempt
+			if (isTroveExistsError(error) && attempt < maxRetries - 1) {
 				console.log(`Owner index ${ownerIndex} taken, retrying with ${ownerIndex + 1}...`);
 				ownerIndex++;
 				continue;
@@ -69,86 +57,4 @@ export async function withOwnerIndexRetry<T>(
 	}
 
 	throw new Error('Failed to open trove after maximum retries');
-}
-
-/**
- * Verify a transaction and optionally wait for subgraph indexation
- *
- * @param hash - Transaction hash
- * @param waitForSubgraphIndexation - Whether to wait for subgraph to index the transaction
- * @returns Transaction receipt
- */
-export async function verifyTransaction(
-	hash: `0x${string}`,
-	waitForSubgraphIndexationFlag = true
-): Promise<{ blockNumber: bigint; status: 'success' | 'reverted' }> {
-	// Wait for transaction confirmation
-	const receipt = await waitForTransactionReceipt(wagmiConfig, { hash });
-
-	// Skip subgraph wait if it's down or if explicitly disabled
-	if (waitForSubgraphIndexationFlag && !subgraphHealth.hasError()) {
-		try {
-			await verifyBlockNumberIndexation(receipt.blockNumber);
-		} catch (error) {
-			console.warn('Failed to verify subgraph indexation:', error);
-			// Don't fail the transaction for subgraph issues
-		}
-	}
-
-	return {
-		blockNumber: receipt.blockNumber,
-		status: receipt.status
-	};
-}
-
-/**
- * Execute a function with exponential backoff retry
- *
- * @param fn - Function to execute
- * @param options - Retry options
- * @returns Result of the function
- */
-export async function withRetry<T>(
-	fn: () => Promise<T>,
-	options: {
-		maxAttempts?: number;
-		initialDelayMs?: number;
-		maxDelayMs?: number;
-		shouldRetry?: (error: unknown) => boolean;
-	} = {}
-): Promise<T> {
-	const {
-		maxAttempts = 3,
-		initialDelayMs = 1000,
-		maxDelayMs = 16000,
-		shouldRetry = () => true
-	} = options;
-
-	let lastError: unknown;
-
-	for (let attempt = 0; attempt < maxAttempts; attempt++) {
-		try {
-			return await fn();
-		} catch (error) {
-			lastError = error;
-
-			if (!shouldRetry(error) || attempt === maxAttempts - 1) {
-				throw error;
-			}
-
-			// Exponential backoff
-			const delay = Math.min(initialDelayMs * 2 ** attempt, maxDelayMs);
-			console.log(`Retry attempt ${attempt + 1}/${maxAttempts} after ${delay}ms...`);
-			await new Promise((resolve) => setTimeout(resolve, delay));
-		}
-	}
-
-	throw lastError;
-}
-
-/**
- * Helper to sleep for a specified duration
- */
-export function sleep(ms: number): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, ms));
 }

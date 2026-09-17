@@ -3,7 +3,6 @@ import { protocolStats } from '$lib/stores/stats.svelte';
 import { graphQuery } from '$lib/graphql';
 import type {
 	InterestRateBracketsResponse,
-	ActiveTrovesCountResponse,
 	CollateralsResponse
 } from '$lib/graphql/queries/stats';
 
@@ -16,25 +15,50 @@ vi.mock('$lib/graphql', async (importOriginal) => {
 	};
 });
 
+// Trove counts now come from TroveManager.getTroveIdsCount() on-chain rather
+// than from counting subgraph rows, so they are a multicall, not a query.
+const mockReadContracts = vi.fn();
+
+vi.mock('@wagmi/core', () => ({
+	readContracts: (...args: unknown[]) => mockReadContracts(...args)
+}));
+
+vi.mock('$lib/web3', () => ({
+	wagmiConfig: {},
+	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
+		abi: [],
+		address: `0x${branchId}${contractName}` as `0x${string}`
+	}))
+}));
+
+/** Shape a getTroveIdsCount() multicall result for the three branches. */
+function troveCountResults(eth: bigint, wsteth: bigint, reth: bigint) {
+	return [{ result: eth }, { result: wsteth }, { result: reth }];
+}
+
 // Mock responses
 const mockBracketsResponse: InterestRateBracketsResponse = {
 	interestRateBrackets: [
 		{
+			id: '0:50000000000000000',
 			collateral: { collIndex: 0 },
 			rate: '50000000000000000', // 5%
 			totalDebt: '10000000000000000000000000' // 10M BOLD
 		},
 		{
+			id: '0:60000000000000000',
 			collateral: { collIndex: 0 },
 			rate: '60000000000000000', // 6%
 			totalDebt: '5000000000000000000000000' // 5M BOLD
 		},
 		{
+			id: '1:45000000000000000',
 			collateral: { collIndex: 1 },
 			rate: '45000000000000000', // 4.5%
 			totalDebt: '8000000000000000000000000' // 8M BOLD
 		},
 		{
+			id: '2:55000000000000000',
 			collateral: { collIndex: 2 },
 			rate: '55000000000000000', // 5.5%
 			totalDebt: '3000000000000000000000000' // 3M BOLD
@@ -42,11 +66,8 @@ const mockBracketsResponse: InterestRateBracketsResponse = {
 	]
 };
 
-const mockTrovesCountResponse: ActiveTrovesCountResponse = {
-	coll0: [{ id: '1' }, { id: '2' }, { id: '3' }], // 3 ETH troves
-	coll1: [{ id: '4' }, { id: '5' }], // 2 WSTETH troves
-	coll2: [{ id: '6' }] // 1 RETH trove
-};
+// 3 ETH, 2 WSTETH, 1 RETH open troves
+const DEFAULT_TROVE_COUNTS = [3n, 2n, 1n] as const;
 
 const mockCollateralsResponse: CollateralsResponse = {
 	collaterals: [
@@ -60,6 +81,7 @@ describe('ProtocolStatsStore', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		protocolStats.clear();
+		mockReadContracts.mockResolvedValue(troveCountResults(...DEFAULT_TROVE_COUNTS));
 	});
 
 	afterEach(() => {
@@ -83,12 +105,12 @@ describe('ProtocolStatsStore', () => {
 		it('fetches all stats data in parallel', async () => {
 			vi.mocked(graphQuery)
 				.mockResolvedValueOnce(mockBracketsResponse)
-				.mockResolvedValueOnce(mockTrovesCountResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
 
-			expect(graphQuery).toHaveBeenCalledTimes(3);
+			// One brackets page (short, so no second page) + collaterals
+			expect(graphQuery).toHaveBeenCalledTimes(2);
 			expect(protocolStats.loading).toBe(false);
 			expect(protocolStats.lastUpdated).toBeInstanceOf(Date);
 			expect(protocolStats.stats).not.toBe(null);
@@ -124,7 +146,6 @@ describe('ProtocolStatsStore', () => {
 		beforeEach(async () => {
 			vi.mocked(graphQuery)
 				.mockResolvedValueOnce(mockBracketsResponse)
-				.mockResolvedValueOnce(mockTrovesCountResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -167,7 +188,6 @@ describe('ProtocolStatsStore', () => {
 		it('formats millions correctly', async () => {
 			vi.mocked(graphQuery)
 				.mockResolvedValueOnce(mockBracketsResponse)
-				.mockResolvedValueOnce(mockTrovesCountResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -179,6 +199,7 @@ describe('ProtocolStatsStore', () => {
 			const smallBracketsResponse: InterestRateBracketsResponse = {
 				interestRateBrackets: [
 					{
+						id: '0:50000000000000000',
 						collateral: { collIndex: 0 },
 						rate: '50000000000000000',
 						totalDebt: '500000000000000000000000' // 500K BOLD
@@ -188,7 +209,6 @@ describe('ProtocolStatsStore', () => {
 
 			vi.mocked(graphQuery)
 				.mockResolvedValueOnce(smallBracketsResponse)
-				.mockResolvedValueOnce(mockTrovesCountResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -201,7 +221,6 @@ describe('ProtocolStatsStore', () => {
 		beforeEach(async () => {
 			vi.mocked(graphQuery)
 				.mockResolvedValueOnce(mockBracketsResponse)
-				.mockResolvedValueOnce(mockTrovesCountResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -223,7 +242,6 @@ describe('ProtocolStatsStore', () => {
 		beforeEach(async () => {
 			vi.mocked(graphQuery)
 				.mockResolvedValueOnce(mockBracketsResponse)
-				.mockResolvedValueOnce(mockTrovesCountResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -244,7 +262,6 @@ describe('ProtocolStatsStore', () => {
 		it('resets all state', async () => {
 			vi.mocked(graphQuery)
 				.mockResolvedValueOnce(mockBracketsResponse)
-				.mockResolvedValueOnce(mockTrovesCountResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();

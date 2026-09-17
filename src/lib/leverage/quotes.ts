@@ -162,34 +162,3 @@ export async function calculateLeverageParams(
 		priceImpact
 	};
 }
-
-/**
- * Calculate deleveraging parameters (for reducing leverage)
- *
- * @param collateralToSell - Amount of collateral to sell (in wei)
- * @param branchId - The branch
- * @returns Parameters for the deleveraging operation
- */
-export async function calculateDeleverageParams(
-	collateralToSell: bigint,
-	branchId: BranchId
-): Promise<{
-	flashLoanAmount: bigint;
-	minBoldAmount: bigint;
-	priceImpact: number;
-}> {
-	// Flash loan the collateral we want to sell
-	const flashLoanAmount = collateralToSell;
-
-	// Get minimum BOLD we'll receive (with slippage protection)
-	const minBoldAmount = await getBoldAmountFromCollateral(collateralToSell, branchId, true);
-
-	// Calculate price impact
-	const priceImpact = await calculatePriceImpact(collateralToSell, true, branchId);
-
-	return {
-		flashLoanAmount,
-		minBoldAmount,
-		priceImpact
-	};
-}

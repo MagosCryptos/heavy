@@ -32,6 +32,10 @@ import {
 	predictAdjustInterestRateUpfrontFee,
 	predictJoinBatchUpfrontFee,
 	predictRemoveFromBatchUpfrontFee,
+	predictOpenUpfrontFeeFor,
+	secondsUntilRateAdjFree,
+	withFeeHeadroom,
+	INTEREST_RATE_ADJ_COOLDOWN_SECONDS,
 	formatFeeAsPercentage,
 	formatFeeAmount
 } from '$lib/transactions/fees';
@@ -235,6 +239,89 @@ describe('Upfront Fee Prediction', () => {
 			it('formats zero fee', () => {
 				expect(formatFeeAmount(0n)).toBe('0.0000 BOLD');
 			});
+		});
+	});
+
+	describe('predictOpenUpfrontFeeFor', () => {
+		const BORROWED = 1000n * 10n ** 18n;
+		const RATE = 50000000000000000n; // 5%
+		const BATCH = '0xbatchManager000000000000000000000000000' as `0x${string}`;
+
+		it('uses the plain predictor for a self-managed rate', async () => {
+			mockReadContract.mockResolvedValueOnce(11n);
+
+			const result = await predictOpenUpfrontFeeFor(0, BORROWED, RATE, null);
+
+			expect(result).toBe(11n);
+			expect(mockReadContract).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.objectContaining({
+					functionName: 'predictOpenTroveUpfrontFee',
+					args: [0n, BORROWED, RATE]
+				})
+			);
+		});
+
+		it('uses the batch-aware predictor when joining a batch', async () => {
+			// Joining a batch also carries the manager's accrued management fee,
+			// so quoting it with the plain predictor under-reports the cost.
+			mockReadContract.mockResolvedValueOnce(22n);
+
+			const result = await predictOpenUpfrontFeeFor(2, BORROWED, RATE, BATCH);
+
+			expect(result).toBe(22n);
+			expect(mockReadContract).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.objectContaining({
+					functionName: 'predictOpenTroveAndJoinBatchUpfrontFee',
+					args: [2n, BORROWED, BATCH]
+				})
+			);
+		});
+	});
+
+	describe('secondsUntilRateAdjFree', () => {
+		const NOW = 1_700_000_000n;
+
+		it('is null while the last adjustment time is unknown', () => {
+			// Guessing "free" here would tell the user a fee-charging change costs
+			// nothing; the readout stays blank until the on-chain read lands.
+			expect(secondsUntilRateAdjFree(null, NOW)).toBe(null);
+		});
+
+		it('counts down the remaining cooldown', () => {
+			const lastAdj = NOW - 24n * 60n * 60n; // one day ago
+			expect(secondsUntilRateAdjFree(lastAdj, NOW)).toBe(
+				INTEREST_RATE_ADJ_COOLDOWN_SECONDS - 24n * 60n * 60n
+			);
+		});
+
+		it('is 0 once the cooldown has elapsed', () => {
+			const lastAdj = NOW - INTEREST_RATE_ADJ_COOLDOWN_SECONDS;
+			expect(secondsUntilRateAdjFree(lastAdj, NOW)).toBe(0n);
+		});
+
+		it('is 0 well past the cooldown rather than going negative', () => {
+			const lastAdj = NOW - 100n * 24n * 60n * 60n;
+			expect(secondsUntilRateAdjFree(lastAdj, NOW)).toBe(0n);
+		});
+
+		it('is the full window at the instant of a change', () => {
+			expect(secondsUntilRateAdjFree(NOW, NOW)).toBe(INTEREST_RATE_ADJ_COOLDOWN_SECONDS);
+		});
+	});
+
+	describe('withFeeHeadroom', () => {
+		it('adds 10% over the predicted fee', () => {
+			expect(withFeeHeadroom(1000n)).toBe(1100n);
+		});
+
+		it('keeps zero at zero, so a free change stays capped at free', () => {
+			expect(withFeeHeadroom(0n)).toBe(0n);
+		});
+
+		it('rounds down rather than up on an odd amount', () => {
+			expect(withFeeHeadroom(5n)).toBe(5n); // 5 * 110 / 100 = 5.5 -> 5
 		});
 	});
 

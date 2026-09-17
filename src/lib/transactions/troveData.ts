@@ -77,30 +77,3 @@ export async function getTroveIsZombie(branchId: BranchId, troveId: bigint): Pro
 
 	return Number(status) === TROVE_STATUS_ZOMBIE;
 }
-
-/**
- * Calculate yearly interest projection based on current debt and rate
- * @param debt - Current debt in BOLD (wei, 18 decimals)
- * @param annualRate - Annual interest rate (wei, 18 decimals, e.g., 0.05e18 = 5%)
- * @returns Projected yearly interest in BOLD (wei)
- */
-export function calculateYearlyInterest(debt: bigint, annualRate: bigint): bigint {
-	// interest = debt * rate / 1e18
-	return (debt * annualRate) / BigInt(1e18);
-}
-
-/**
- * Format accrued interest as human-readable string
- * @param interest - Interest in BOLD (wei, 18 decimals)
- * @returns Formatted string (e.g., "12.5 BOLD")
- */
-export function formatAccruedInterest(interest: bigint): string {
-	const amount = Number(interest) / 1e18;
-	if (amount >= 1) {
-		return `${amount.toFixed(2)} BOLD`;
-	}
-	if (amount >= 0.01) {
-		return `${amount.toFixed(4)} BOLD`;
-	}
-	return `${amount.toFixed(6)} BOLD`;
-}

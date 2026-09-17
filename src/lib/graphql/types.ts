@@ -102,6 +102,14 @@ export interface FormattedTrove {
 	 * `adjustZombieTrove`. null until the live read lands.
 	 */
 	isZombie: boolean | null;
+	/**
+	 * Unix seconds of the trove's last interest-rate change, from
+	 * TroveManager.getLatestTroveData. A further change within
+	 * INTEREST_RATE_ADJ_COOLDOWN of it is charged an upfront fee, so the rate
+	 * form needs this to say whether a change is free. The subgraph does not
+	 * index it — null until the live read lands.
+	 */
+	lastInterestRateAdjTime: bigint | null;
 }
 
 // Helper to convert subgraph trove to formatted trove
@@ -135,7 +143,9 @@ export function formatTrove(trove: Trove, collateralSymbols: string[]): Formatte
 		updatedAt: new Date(Number(trove.updatedAt) * 1000),
 		mightBeLeveraged: trove.mightBeLeveraged,
 		// Only the chain knows; the subgraph has no zombie state at all
-		isZombie: null
+		isZombie: null,
+		// Not indexed by the subgraph either — filled from getLatestTroveData
+		lastInterestRateAdjTime: null
 	};
 }
 

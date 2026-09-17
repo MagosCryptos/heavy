@@ -15,8 +15,9 @@
 	import { wallet, prices, shutdown } from '$lib/stores';
 	import {
 		txContext,
+		describeFlowStartError,
 		getOpenBorrowFlowDefinition,
-		predictOpenTroveUpfrontFee,
+		predictOpenUpfrontFeeFor,
 		type OpenBorrowRequest
 	} from '$lib/transactions';
 	import { wagmiConfig, getBranchContract } from '$lib/web3';
@@ -51,6 +52,10 @@
 	let interestMode = $state<'manual' | 'delegate'>('manual');
 	let selectedDelegate = $state<Address | null>(null);
 	let isSubmitting = $state(false);
+	// Building the flow reads on-chain preconditions (the LST allowance), and
+	// startFlow rejects before the tx modal exists — so a failure here has
+	// nowhere else to be shown.
+	let startError = $state<string | null>(null);
 
 	// Real price from the price feed — without it the risk preview would be
 	// fiction, so opening is disabled until a live price is available
@@ -145,6 +150,9 @@
 		const amount = parseFloat(borrowAmount);
 		const rate = parseFloat(interestRate);
 		const bid = branchId;
+		// Delegating joins a batch, which the plain predictor doesn't model —
+		// pass the manager so the batch-aware predictor is used instead.
+		const batch = interestMode === 'delegate' ? selectedDelegate : null;
 		if (!(amount >= 2000) || !(rate > 0)) {
 			upfrontFee = null;
 			return;
@@ -160,7 +168,7 @@
 				if (!cancelled) upfrontFee = null;
 				return;
 			}
-			predictOpenTroveUpfrontFee(bid as BranchId, borrowBn, rateBn)
+			predictOpenUpfrontFeeFor(bid as BranchId, borrowBn, rateBn, batch)
 				.then((fee) => {
 					if (!cancelled) upfrontFee = fee;
 				})
@@ -214,6 +222,7 @@
 		if (!wallet.address || !isValidForm || isShutdown) return;
 
 		isSubmitting = true;
+		startError = null;
 
 		try {
 			// Convert form values to BigInt (18 decimals)
@@ -237,6 +246,7 @@
 			await txContext.startFlow(request, flowDef);
 		} catch (error) {
 			console.error('Failed to start borrow flow:', error);
+			startError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
 		}
@@ -245,6 +255,10 @@
 
 <Screen title="Borrow BOLD" subtitle="Deposit collateral and borrow BOLD stablecoin">
 	<form class="borrow-form" onsubmit={handleSubmit}>
+		{#if startError}
+			<Alert variant="error" title="Transaction not started">{startError}</Alert>
+		{/if}
+
 		<!-- Collateral Selection -->
 		<CollateralSelector
 			value={collateral}

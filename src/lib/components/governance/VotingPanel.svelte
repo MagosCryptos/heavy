@@ -5,6 +5,7 @@
 	import { Amount } from '$lib/components/display';
 	import {
 		txContext,
+		describeFlowStartError,
 		getAllocateVotingPowerFlowDefinition,
 		type AllocateVotingPowerRequest
 	} from '$lib/transactions';
@@ -20,6 +21,9 @@
 	// Local state for vote allocations
 	let voteAllocations = $state<VoteAllocations>({});
 	let isSubmitting = $state(false);
+	// startFlow rejects before the tx modal exists when step building fails, so
+	// a preparation failure has nowhere else to be shown.
+	let startError = $state<string | null>(null);
 
 	// Once the user starts editing, stop re-seeding from userState so a
 	// background governance.refresh() can't wipe in-progress allocations.
@@ -191,6 +195,7 @@
 		if (!wallet.address || !governance.userState) return;
 
 		isSubmitting = true;
+		startError = null;
 
 		try {
 			const stakedLQTY = governance.userState.stakedLQTY;
@@ -251,6 +256,7 @@
 			}
 		} catch (error) {
 			console.error('Failed to submit votes:', error);
+			startError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
 		}
@@ -263,6 +269,10 @@
 </script>
 
 <div class="voting-panel">
+	{#if startError}
+		<Alert variant="error" title="Votes not submitted">{startError}</Alert>
+	{/if}
+
 	<h2 class="panel-title">Governance Voting</h2>
 
 	<EpochTimer

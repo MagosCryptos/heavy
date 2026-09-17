@@ -6,11 +6,12 @@
 	import { Screen } from '$lib/components/layout';
 	import { AmountInput } from '$lib/components/forms';
 	import { Amount, TokenAmount } from '$lib/components/display';
-	import { Button, Tabs, TokenIcon, Checkbox } from '$lib/components/ui';
+	import { Button, Tabs, TokenIcon, Checkbox, Alert } from '$lib/components/ui';
 	import { TxModal } from '$lib/components/transactions';
 	import { wallet, positions, liquityStats } from '$lib/stores';
 	import {
 		txContext,
+		describeFlowStartError,
 		getEarnDepositFlowDefinition,
 		getEarnWithdrawFlowDefinition,
 		getEarnClaimFlowDefinition,
@@ -59,6 +60,10 @@
 	let depositAmount = $state('');
 	let withdrawAmount = $state('');
 	let isSubmitting = $state(false);
+	// Building a flow reads on-chain preconditions (the BOLD allowance for a
+	// deposit), and startFlow rejects before the tx modal exists — so a failure
+	// here has nowhere else to be shown.
+	let startError = $state<string | null>(null);
 	// "Also claim rewards" on withdraw (default on). Forced on for a full exit so
 	// the collateral gain isn't stranded in stashedColl.
 	let claimRewardsChecked = $state(true);
@@ -148,6 +153,7 @@
 		if (!wallet.address || !isValidDeposit) return;
 
 		isSubmitting = true;
+		startError = null;
 		try {
 			const request: EarnDepositRequest = {
 				flowId: 'earnDeposit',
@@ -162,6 +168,7 @@
 			balanceRefresh++;
 		} catch (error) {
 			console.error('Failed to start deposit flow:', error);
+			startError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
 		}
@@ -171,6 +178,7 @@
 		if (!wallet.address || !isValidWithdraw) return;
 
 		isSubmitting = true;
+		startError = null;
 		try {
 			const request: EarnWithdrawRequest = {
 				flowId: 'earnWithdraw',
@@ -186,6 +194,7 @@
 			positions.fetchEarnPositions();
 		} catch (error) {
 			console.error('Failed to start withdraw flow:', error);
+			startError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
 		}
@@ -195,6 +204,7 @@
 		if (!wallet.address || !hasRewards) return;
 
 		isSubmitting = true;
+		startError = null;
 		try {
 			// Which entrypoint works is decided by the RECORDED deposit
 			// (deposits[user].initialValue), not the compounded one:
@@ -226,6 +236,7 @@
 			positions.fetchEarnPositions();
 		} catch (error) {
 			console.error('Failed to start claim flow:', error);
+			startError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
 		}
@@ -235,6 +246,7 @@
 		if (!wallet.address || !hasRewards) return;
 
 		isSubmitting = true;
+		startError = null;
 		try {
 			const request: EarnCompoundRequest = {
 				flowId: 'earnCompound',
@@ -246,6 +258,7 @@
 			positions.fetchEarnPositions();
 		} catch (error) {
 			console.error('Failed to start compound flow:', error);
+			startError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
 		}
@@ -254,6 +267,10 @@
 
 <Screen title="{pool} Stability Pool" subtitle="Deposit BOLD to earn {pool} from liquidations">
 	<div class="pool-container">
+		{#if startError}
+			<Alert variant="error" title="Transaction not started">{startError}</Alert>
+		{/if}
+
 		<div class="pool-stats">
 			<div class="stat-card">
 				<span class="stat-label">Your Deposit</span>

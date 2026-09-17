@@ -1,29 +1,32 @@
 import { gql } from 'graphql-request';
 
-// Query all interest rate brackets to calculate total debt per branch
-export const INTEREST_RATE_BRACKETS = gql`
-	query AllInterestRateBrackets {
-		interestRateBrackets(first: 1000, where: { totalDebt_gt: 0 }, orderBy: rate) {
+/** The Graph's hard ceiling on `first` for a single query. */
+export const BRACKETS_PAGE_SIZE = 1000;
+
+// One page of interest rate brackets.
+//
+// Paginated by `id_gt` rather than `skip`: the bracket count is unbounded in
+// principle (0.1%-wide buckets across 0.5%-250%, on every branch), a single
+// `first: 1000` silently dropped everything past the cap, and `skip` has its
+// own ceiling. Keyset pagination over the id has neither limit, and the id is
+// "collIndex:rateFloored" so ordering by it groups each branch's brackets
+// together in ascending rate order.
+//
+// Callers must loop until a page comes back short — see fetchAllInterestRateBrackets.
+export const INTEREST_RATE_BRACKETS_PAGE = gql`
+	query InterestRateBracketsPage($first: Int!, $lastId: ID!) {
+		interestRateBrackets(
+			first: $first
+			where: { totalDebt_gt: 0, id_gt: $lastId }
+			orderBy: id
+			orderDirection: asc
+		) {
+			id
 			collateral {
 				collIndex
 			}
 			rate
 			totalDebt
-		}
-	}
-`;
-
-// Query to count active troves per collateral
-export const ACTIVE_TROVES_COUNT = gql`
-	query ActiveTrovesCount {
-		coll0: troves(where: { collateral: "0", status: active }, first: 1000) {
-			id
-		}
-		coll1: troves(where: { collateral: "1", status: active }, first: 1000) {
-			id
-		}
-		coll2: troves(where: { collateral: "2", status: active }, first: 1000) {
-			id
 		}
 	}
 `;
@@ -41,6 +44,8 @@ export const COLLATERALS = gql`
 
 // Response types
 export interface InterestRateBracket {
+	/** "collIndex:rateFloored" — the pagination cursor */
+	id: string;
 	collateral: {
 		collIndex: number;
 	};
@@ -50,12 +55,6 @@ export interface InterestRateBracket {
 
 export interface InterestRateBracketsResponse {
 	interestRateBrackets: InterestRateBracket[];
-}
-
-export interface ActiveTrovesCountResponse {
-	coll0: { id: string }[];
-	coll1: { id: string }[];
-	coll2: { id: string }[];
 }
 
 export interface CollateralInfo {
