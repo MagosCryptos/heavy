@@ -1,0 +1,128 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+
+const ACCOUNT_A = '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+const ACCOUNT_B = '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
+
+function subgraphTrove(troveId: string) {
+	return {
+		id: `0:${troveId}`,
+		troveId,
+		borrower: ACCOUNT_A,
+		status: 'active',
+		debt: '1000000000000000000000',
+		deposit: '1000000000000000000',
+		interestRate: '55000000000000000',
+		createdAt: '1700000000',
+		updatedAt: '1700000000',
+		mightBeLeveraged: false,
+		collateral: { collIndex: 0, token: { symbol: 'ETH' } },
+		interestBatch: null
+	};
+}
+
+let mockGraphQuery: ReturnType<typeof vi.fn>;
+
+describe('TrovesStore account switching', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.resetModules();
+
+		mockGraphQuery = vi.fn();
+
+		vi.doMock('$lib/graphql', async (importOriginal) => ({
+			...(await importOriginal<typeof import('$lib/graphql')>()),
+			graphQuery: mockGraphQuery
+		}));
+
+		// Live reads are exercised elsewhere; fetchTroves kicks one off without
+		// awaiting it, so keep it inert here.
+		vi.doMock('$lib/transactions/troveData', () => ({
+			getLatestTroveData: vi.fn().mockRejectedValue(new Error('no live data')),
+			getTroveIsZombie: vi.fn().mockRejectedValue(new Error('no live data'))
+		}));
+
+		vi.doMock('$lib/stores/prices.svelte', () => ({
+			prices: { getRawPrice: () => undefined }
+		}));
+	});
+
+	afterEach(() => {
+		vi.doUnmock('$lib/graphql');
+		vi.doUnmock('$lib/transactions/troveData');
+		vi.doUnmock('$lib/stores/prices.svelte');
+	});
+
+	it('drops the previous account\'s troves before the new query resolves', async () => {
+		const { troves } = await import('$lib/stores/troves.svelte');
+
+		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
+		await troves.fetchTroves(ACCOUNT_A);
+		expect(troves.troves).toHaveLength(1);
+
+		// B's query is still in flight — A's loan must already be gone, because
+		// the loan page would otherwise pair B's signer with A's troveId.
+		let resolveB: (value: unknown) => void = () => {};
+		mockGraphQuery.mockReturnValueOnce(
+			new Promise((resolve) => {
+				resolveB = resolve;
+			})
+		);
+		const pending = troves.fetchTroves(ACCOUNT_B);
+
+		expect(troves.troves).toHaveLength(0);
+
+		resolveB({ troves: [subgraphTrove('222')] });
+		await pending;
+		expect(troves.troves.map((t) => t.troveId)).toEqual(['222']);
+	});
+
+	it('leaves no troves behind when the new account\'s fetch fails', async () => {
+		const { troves } = await import('$lib/stores/troves.svelte');
+
+		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
+		await troves.fetchTroves(ACCOUNT_A);
+		expect(troves.troves).toHaveLength(1);
+
+		mockGraphQuery.mockRejectedValueOnce(new Error('subgraph down'));
+		await troves.fetchTroves(ACCOUNT_B);
+
+		// The old failure mode: error set, previous account's loan still on screen
+		// and still submittable, indefinitely.
+		expect(troves.error).toBeInstanceOf(Error);
+		expect(troves.troves).toHaveLength(0);
+	});
+
+	it('does not blank a rendered position when refetching the same account', async () => {
+		const { troves } = await import('$lib/stores/troves.svelte');
+
+		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
+		await troves.fetchTroves(ACCOUNT_A);
+
+		let resolveAgain: (value: unknown) => void = () => {};
+		mockGraphQuery.mockReturnValueOnce(
+			new Promise((resolve) => {
+				resolveAgain = resolve;
+			})
+		);
+		const pending = troves.fetchTroves(ACCOUNT_A.toLowerCase());
+
+		expect(troves.troves).toHaveLength(1);
+
+		resolveAgain({ troves: [subgraphTrove('111')] });
+		await pending;
+		expect(troves.troves).toHaveLength(1);
+	});
+
+	it('clear() forgets the borrower, so the next fetch starts empty', async () => {
+		const { troves } = await import('$lib/stores/troves.svelte');
+
+		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
+		await troves.fetchTroves(ACCOUNT_A);
+		troves.clear();
+		expect(troves.troves).toHaveLength(0);
+
+		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
+		await troves.fetchTroves(ACCOUNT_A);
+		expect(troves.troves).toHaveLength(1);
+	});
+});

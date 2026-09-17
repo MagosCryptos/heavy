@@ -9,6 +9,7 @@ import {
 	predictRemoveFromBatchUpfrontFee,
 	withFeeHeadroom
 } from '../fees';
+import { assertTroveOwner } from '../troveData';
 import type {
 	SetBatchManagerRequest,
 	SwitchBatchManagerRequest,
@@ -26,6 +27,8 @@ import type {
 export async function getSetBatchManagerSteps(
 	request: SetBatchManagerRequest
 ): Promise<TxStepDefinition[]> {
+	await assertTroveOwner(request.branchId, BigInt(request.troveId), request.account);
+
 	return [
 		{
 			id: 'setBatchManager',
@@ -95,6 +98,8 @@ export function getSetBatchManagerFlowDefinition(request: SetBatchManagerRequest
 export async function getSwitchBatchManagerSteps(
 	request: SwitchBatchManagerRequest
 ): Promise<TxStepDefinition[]> {
+	await assertTroveOwner(request.branchId, BigInt(request.troveId), request.account);
+
 	return [
 		{
 			id: 'switchBatchManager',
@@ -166,6 +171,8 @@ export function getSwitchBatchManagerFlowDefinition(request: SwitchBatchManagerR
 export async function getRemoveFromBatchSteps(
 	request: RemoveFromBatchRequest
 ): Promise<TxStepDefinition[]> {
+	await assertTroveOwner(request.branchId, BigInt(request.troveId), request.account);
+
 	return [
 		{
 			id: 'removeFromBatch',

@@ -3,7 +3,7 @@
 import { writeContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
 import { needsApproval, approveBold } from '../approvals';
-import { getLatestTroveData } from '../troveData';
+import { assertTroveOwner, getLatestTroveData } from '../troveData';
 import type { CloseTroveRequest, TxStepDefinition } from '../types';
 
 // Collateral symbols by branch index
@@ -16,6 +16,8 @@ export async function getCloseTroveSteps(request: CloseTroveRequest): Promise<Tx
 	const steps: TxStepDefinition[] = [];
 
 	const troveIdBn = BigInt(request.troveId);
+
+	await assertTroveOwner(request.branchId, troveIdBn, request.account);
 
 	// Closing burns the entire debt *including interest accrued up to the
 	// closing block* (getLatestTroveData.entireDebt), not the stale recorded

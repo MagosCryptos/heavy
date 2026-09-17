@@ -10,7 +10,7 @@ import {
 	needsBoldApprovalForZapper,
 	approveBoldForZapper
 } from '../approvals';
-import { getLatestTroveData, getTroveIsZombie } from '../troveData';
+import { assertTroveOwner, getLatestTroveData, getTroveIsZombie } from '../troveData';
 import { getTroveOperationHints } from '../hints';
 import type { AdjustTroveRequest, TxStepDefinition } from '../types';
 
@@ -33,6 +33,11 @@ function usesZapper(branchId: number): boolean {
  * Build steps for adjusting a trove
  */
 export async function getAdjustTroveSteps(request: AdjustTroveRequest): Promise<TxStepDefinition[]> {
+	// The troveId comes from whatever the loan page had on screen; the signer is
+	// whoever is connected now. Nothing downstream re-checks that they belong
+	// together, and adding collateral or repaying is permitted to any caller.
+	await assertTroveOwner(request.branchId, BigInt(request.troveId), request.account);
+
 	const steps: TxStepDefinition[] = [];
 	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Collateral';
 	const isAddingCollateral = request.collateralChange > 0n;

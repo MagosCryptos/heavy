@@ -46,6 +46,15 @@ describe('CloseTrove Flow Integration', () => {
 		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 
 		// Mock wagmi
+		// Ownership is asserted by every trove flow before it builds steps (see
+		// assertTroveOwner). These tests cover step composition, so stub it to a
+		// pass — tests/unit/transactions/troveOwnership.test.ts covers the assert
+		// itself and the fact that each flow calls it.
+		vi.doMock('$lib/transactions/troveData', async (importOriginal) => ({
+			...(await importOriginal<typeof import('$lib/transactions/troveData')>()),
+			assertTroveOwner: vi.fn().mockResolvedValue(undefined)
+		}));
+
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			writeContract: mockWriteContract,

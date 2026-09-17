@@ -8,6 +8,7 @@ import type { BranchId } from '$lib/types';
 import { getTroveOperationHints } from '../hints';
 import { needsApproval, approveToken } from '../approvals';
 import { withOwnerIndexRetry } from '../retry';
+import { assertTroveOwner } from '../troveData';
 import { ETH_GAS_COMPENSATION } from '../constants';
 import type {
 	OpenLeverageRequest,
@@ -170,6 +171,8 @@ export function getOpenLeverageFlowDefinition(request: OpenLeverageRequest) {
 export async function getUpdateLeverageSteps(
 	request: UpdateLeverageRequest
 ): Promise<TxStepDefinition[]> {
+	await assertTroveOwner(request.branchId, BigInt(request.troveId), request.account);
+
 	const steps: TxStepDefinition[] = [];
 
 	if (request.direction === 'up') {
@@ -265,6 +268,8 @@ export function getUpdateLeverageFlowDefinition(request: UpdateLeverageRequest) 
 export async function getCloseLeverageSteps(
 	request: CloseLeverageRequest
 ): Promise<TxStepDefinition[]> {
+	await assertTroveOwner(request.branchId, BigInt(request.troveId), request.account);
+
 	return [
 		{
 			id: 'closeLeveragedTrove',

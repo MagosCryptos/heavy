@@ -3,7 +3,7 @@
 
 import { readContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract } from '$lib/web3';
-import type { BranchId } from '$lib/types';
+import type { Address, BranchId } from '$lib/types';
 
 /**
  * Latest trove data from TroveManager.getLatestTroveData
@@ -76,4 +76,47 @@ export async function getTroveIsZombie(branchId: BranchId, troveId: bigint): Pro
 	});
 
 	return Number(status) === TROVE_STATUS_ZOMBIE;
+}
+
+/**
+ * The account that owns a trove, from TroveNFT.ownerOf.
+ */
+export async function getTroveOwner(branchId: BranchId, troveId: bigint): Promise<Address> {
+	const troveNFT = getBranchContract(branchId, 'TroveNFT');
+
+	return (await readContract(wagmiConfig, {
+		...troveNFT,
+		functionName: 'ownerOf',
+		args: [troveId]
+	})) as Address;
+}
+
+/** Thrown by assertTroveOwner; startError.ts renders it without its prefix. */
+export const TROVE_NOT_OWNED_MESSAGE = 'this loan belongs to a different account';
+
+/**
+ * Refuse to build a flow whose troveId does not belong to the signing account.
+ *
+ * Every trove flow pairs an account with a troveId taken from whatever the page
+ * is displaying, and neither the contracts nor the signer re-check that pairing:
+ * BorrowerOperations lets *any* caller add collateral or repay a trove whose
+ * addManager is unset (AddRemoveManagers._requireSenderIsOwnerOrAddManager),
+ * which is exactly how this app opens troves. So a stale trove on screen — an
+ * account switch mid-load, a bookmarked deep link, a restored tab — turns into a
+ * transaction that succeeds and funds someone else's position.
+ *
+ * The store clears across account switches so this should never fire; it is the
+ * backstop that makes "the displayed trove is yours" true at the point where it
+ * starts costing money rather than at the point where it was rendered.
+ */
+export async function assertTroveOwner(
+	branchId: BranchId,
+	troveId: bigint,
+	account: Address
+): Promise<void> {
+	const owner = await getTroveOwner(branchId, troveId);
+
+	if (owner.toLowerCase() !== account.toLowerCase()) {
+		throw new Error(TROVE_NOT_OWNED_MESSAGE);
+	}
 }

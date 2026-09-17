@@ -62,6 +62,12 @@ class TrovesStore {
 	#guard = createSequenceGuard();
 	#liveGuard = createSequenceGuard();
 
+	// The borrower the loaded troves belong to, lowercased. Ordering alone can't
+	// make an account switch safe: until the new account's query lands, the
+	// store still holds the previous account's troves, and the loan page renders
+	// whatever it can find (see fetchTroves).
+	#borrower: string | null = null;
+
 	// Formatted troves with calculated values
 	troves = $derived.by<FormattedTrove[]>(() => {
 		return this.rawTroves.map((trove) => {
@@ -141,6 +147,29 @@ class TrovesStore {
 	 */
 	async fetchTroves(borrower: string, activeOnly = false) {
 		if (typeof window === 'undefined') return;
+
+		// Drop the previous account's troves before the first await, not after
+		// the new ones arrive. The loan page looks its trove up by the coll/trove
+		// params in the URL and submits with whatever the connected wallet is, so
+		// a trove left on screen across a switch pairs the new signer with the old
+		// account's troveId — and BorrowerOperations lets *anyone* add collateral
+		// or repay a trove whose addManager is unset (which is how this app opens
+		// them), so that transaction would succeed and fund the previous account's
+		// position. Clearing here also covers a failed fetch, which otherwise
+		// leaves the stale trove on screen indefinitely.
+		//
+		// Only on a real change of borrower: blanking on every refresh would drop
+		// a rendered position each time the page polls.
+		const key = borrower.toLowerCase();
+		if (this.#borrower !== key) {
+			this.#borrower = key;
+			this.rawTroves = [];
+			this.liveData = {};
+			this.zombieFlags = {};
+			this.liveDataUpdatedAt = null;
+			this.borrowerInfo = null;
+			this.lastUpdated = null;
+		}
 
 		const token = this.#guard.next();
 		this.loading = true;
@@ -285,6 +314,7 @@ class TrovesStore {
 		// after disconnect.
 		this.#guard.invalidate();
 		this.#liveGuard.invalidate();
+		this.#borrower = null;
 		this.liveData = {};
 		this.zombieFlags = {};
 		this.liveDataUpdatedAt = null;

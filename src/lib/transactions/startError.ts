@@ -11,8 +11,20 @@
 // Every call site should catch and surface this, so a failed preparation is
 // as visible as a failed transaction.
 
+import { TROVE_NOT_OWNED_MESSAGE } from './troveData';
+
 export function describeFlowStartError(error: unknown): string {
-	return error instanceof Error && error.message
-		? `Could not prepare the transaction: ${error.message}`
-		: 'Could not prepare the transaction. Check your connection and try again.';
+	if (!(error instanceof Error) || !error.message) {
+		return 'Could not prepare the transaction. Check your connection and try again.';
+	}
+
+	// An ownership mismatch is not a preparation failure the user can retry
+	// their way out of — it means the loan on screen is not theirs (a stale
+	// position left over from another account). Say that instead of wrapping it
+	// in "could not prepare".
+	if (error.message === TROVE_NOT_OWNED_MESSAGE) {
+		return 'This loan belongs to a different account. Reconnect the wallet that owns it, or reload to see this account\'s loans.';
+	}
+
+	return `Could not prepare the transaction: ${error.message}`;
 }

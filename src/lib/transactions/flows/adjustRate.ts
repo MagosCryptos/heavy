@@ -3,6 +3,7 @@
 import { writeContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract, CHAIN_CONFIG } from '$lib/web3';
 import { getTroveOperationHints } from '../hints';
+import { assertTroveOwner } from '../troveData';
 import { predictAdjustInterestRateUpfrontFee, withFeeHeadroom } from '../fees';
 import type { AdjustInterestRateRequest, TxStepDefinition } from '../types';
 
@@ -15,6 +16,8 @@ const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
 export async function getAdjustInterestRateSteps(
 	request: AdjustInterestRateRequest
 ): Promise<TxStepDefinition[]> {
+	await assertTroveOwner(request.branchId, BigInt(request.troveId), request.account);
+
 	return [
 		{
 			id: 'adjustRate',
