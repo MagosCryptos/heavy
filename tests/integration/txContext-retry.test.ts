@@ -371,7 +371,10 @@ describe('txContext retry', () => {
 			request,
 			makeDefinition([{ id: 'a1', label: 'A step', execute: executeA }], 'Flow A')
 		);
-		await Promise.resolve();
+		// Wait until A is actually suspended inside execute (wallet prompt open).
+		// Dismissing before that now cancels A during preparation instead, which
+		// is a different guard — see the preparation-race tests in context.test.
+		while (executeA.mock.calls.length === 0) await Promise.resolve();
 
 		// User dismisses and starts flow B, which completes
 		txContext.dismiss();

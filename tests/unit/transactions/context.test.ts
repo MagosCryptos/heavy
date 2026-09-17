@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { txContext } from '$lib/transactions/context.svelte';
+import type { TxRequest, TxStepDefinition } from '$lib/transactions/types';
 
 // Mock wagmi
 vi.mock('@wagmi/core', () => ({
@@ -92,6 +93,95 @@ describe('TxContextStore', () => {
 
 			// Clean up
 			await flowPromise.catch(() => {}); // Ignore errors from mock
+		});
+	});
+
+	// Building steps is async, and the modal is not open while it happens — so
+	// the user can leave the form and submit somewhere else before the first
+	// build finishes. The slower build must not install its flow over the newer
+	// one and start prompting for a transaction the user walked away from.
+	describe('startFlow preparation races', () => {
+		function deferredDefinition(title: string, execute = vi.fn()) {
+			let release: (steps: TxStepDefinition[]) => void = () => {};
+			const definition = {
+				title,
+				getSteps: () =>
+					new Promise<TxStepDefinition[]>((resolve) => {
+						release = resolve;
+					}),
+				getSuccessMessage: () => 'ok'
+			};
+			const settle = () => release([{ id: 'step1', label: 'Step 1', execute }]);
+			return { definition, settle, execute };
+		}
+
+		// Must match the mocked wallet address, or assertExecutionContext refuses
+		// the step before execute() is reached.
+		const account = '0x1234' as const;
+		const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+		it('a preparation superseded by a newer one never installs its flow', async () => {
+			const slow = deferredDefinition('Slow Flow');
+			const fast = deferredDefinition('Fast Flow');
+
+			const slowPromise = txContext.startFlow(
+				{ flowId: 'adjustTrove', account } as unknown as TxRequest,
+				slow.definition
+			);
+			await tick();
+
+			const fastPromise = txContext.startFlow(
+				{ flowId: 'stakeLqty', account } as unknown as TxRequest,
+				fast.definition
+			);
+			await tick();
+
+			fast.settle();
+			await tick();
+			expect(txContext.flow?.title).toBe('Fast Flow');
+
+			// The slow build finishes last. It must not replace what is on screen.
+			slow.settle();
+			await expect(slowPromise).resolves.toBe(false);
+			expect(txContext.flow?.title).toBe('Fast Flow');
+			expect(slow.execute).not.toHaveBeenCalled();
+
+			await fastPromise.catch(() => {});
+		});
+
+		it('a preparation cancelled by dismiss() does not reopen the modal', async () => {
+			const slow = deferredDefinition('Slow Flow');
+
+			const slowPromise = txContext.startFlow(
+				{ flowId: 'adjustTrove', account } as unknown as TxRequest,
+				slow.definition
+			);
+			await tick();
+
+			txContext.dismiss();
+
+			slow.settle();
+			await expect(slowPromise).resolves.toBe(false);
+
+			expect(txContext.isOpen).toBe(false);
+			expect(txContext.flow).toBe(null);
+			expect(slow.execute).not.toHaveBeenCalled();
+		});
+
+		it('the winning preparation still executes its steps', async () => {
+			const only = deferredDefinition('Only Flow');
+
+			const promise = txContext.startFlow(
+				{ flowId: 'adjustTrove', account } as unknown as TxRequest,
+				only.definition
+			);
+			await tick();
+
+			only.settle();
+			await promise;
+
+			expect(txContext.flow?.title).toBe('Only Flow');
+			expect(only.execute).toHaveBeenCalledTimes(1);
 		});
 	});
 

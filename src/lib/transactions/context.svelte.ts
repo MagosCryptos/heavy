@@ -37,6 +37,12 @@ class TxContextStore {
 	// exactly what a mid-flight wallet change needs.
 	private _runEpoch = 0;
 
+	// Identifies the current startFlow preparation. Building steps is async —
+	// allowance reads, hint lookups, DEX quotes — and there is no flow object to
+	// key off yet, so _runEpoch can't cover it. Without this, a slow preparation
+	// installs its flow over whatever started in the meantime.
+	private _prepEpoch = 0;
+
 	private _unsubscribeWallet: (() => void) | null = null;
 
 	// Modal visibility
@@ -81,17 +87,29 @@ class TxContextStore {
 			getSuccessLink?: (request: T) => { path: string; label: string };
 		}
 	): Promise<boolean> {
+		// Claim this preparation. Anything that started building before now is
+		// superseded and must not install its flow: the modal is not open yet, so
+		// nothing stops the user from navigating to another form and submitting
+		// there while the first build is still reading the chain. If the slower
+		// build won the race it would replace the newer flow, bump the run epoch —
+		// stranding the newer loop after it may already have submitted, with its
+		// hash on a flow object no longer on screen — and then prompt the wallet
+		// for the transaction the user walked away from.
+		const prepEpoch = ++this._prepEpoch;
+
 		// Pin the signer these steps are being built for. executeSteps refuses
 		// to run a step under any other account (see assertExecutionContext).
 		this._signer = request.account;
 
 		// Build steps from definition
 		const stepDefs = await definition.getSteps(request);
+		if (this._prepEpoch !== prepEpoch) return false;
 
 		// Filter out skipped steps
 		const activeSteps: { def: TxStepDefinition; step: TxStep }[] = [];
 		for (const def of stepDefs) {
 			const shouldSkip = def.shouldSkip ? await def.shouldSkip() : false;
+			if (this._prepEpoch !== prepEpoch) return false;
 			if (!shouldSkip) {
 				activeSteps.push({
 					def,
@@ -103,6 +121,10 @@ class TxContextStore {
 				});
 			}
 		}
+
+		// A newer preparation may have run between the last await and here, and
+		// it pinned its own signer. Re-pin ours now that this one has won.
+		this._signer = request.account;
 
 		// Initialize flow state
 		this._flow = {
@@ -449,6 +471,7 @@ class TxContextStore {
 		this.isOpen = false;
 		if (this._flow && this._flow.status !== 'success' && this._flow.status !== 'error') {
 			this._runEpoch++;
+			this._prepEpoch++;
 			this._flow = null;
 			this._stepDefs = [];
 			this._signer = null;
@@ -461,6 +484,7 @@ class TxContextStore {
 	dismiss() {
 		this.isOpen = false;
 		this._runEpoch++;
+		this._prepEpoch++;
 		this._flow = null;
 		this._stepDefs = [];
 		this._signer = null;
