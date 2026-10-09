@@ -15,9 +15,11 @@ vi.mock('$lib/graphql', async (importOriginal) => {
 // Mock on-chain trove reads
 const mockGetLatestTroveData = vi.fn();
 const mockGetTroveIsZombie = vi.fn().mockResolvedValue(false);
+const mockGetTroveBatchManager = vi.fn().mockResolvedValue(null);
 vi.mock('$lib/transactions/troveData', () => ({
 	getLatestTroveData: (...args: unknown[]) => mockGetLatestTroveData(...args),
-	getTroveIsZombie: (...args: unknown[]) => mockGetTroveIsZombie(...args)
+	getTroveIsZombie: (...args: unknown[]) => mockGetTroveIsZombie(...args),
+	getTroveBatchManager: (...args: unknown[]) => mockGetTroveBatchManager(...args)
 }));
 
 function latestTroveData(entireDebt: bigint, entireColl: bigint) {
@@ -340,6 +342,92 @@ describe('TrovesStore', () => {
 
 			expect(troves.liveData).toEqual({});
 			expect(troves.liveDataUpdatedAt).toBe(null);
+		});
+	});
+
+	describe('live batch membership', () => {
+		// The rate form picks its submit path from isInBatch. After a confirmed
+		// join or removal the subgraph keeps reporting the old membership until it
+		// indexes the event, and the post-transaction refresh is fetchLiveData —
+		// so without a live read the next submit takes the wrong path and reverts.
+		const batchedTrove: Trove = {
+			...mockTrove,
+			id: '0x789-0',
+			troveId: '55555',
+			interestRate: '0',
+			interestBatch: {
+				id: '0:0xbatchmanager',
+				batchManager: '0xbatchmanager',
+				debt: '100000000000000000000000',
+				coll: '50000000000000000000',
+				annualInterestRate: '55000000000000000',
+				annualManagementFee: '1000000000000000'
+			}
+		};
+
+		beforeEach(() => {
+			troves.clear();
+			mockGetLatestTroveData.mockReset();
+			mockGetLatestTroveData.mockResolvedValue(latestTroveData(1n, 1n));
+		});
+
+		afterEach(() => {
+			mockGetTroveBatchManager.mockReset();
+			mockGetTroveBatchManager.mockResolvedValue(null);
+		});
+
+		it('reports a removed trove as self-managed while the subgraph still names the batch', async () => {
+			troves.rawTroves = [batchedTrove];
+			mockGetTroveBatchManager.mockResolvedValueOnce(null);
+
+			await troves.fetchLiveData();
+
+			expect(troves.troves[0].isInBatch).toBe(false);
+			expect(troves.troves[0].batchManager).toBe(null);
+		});
+
+		it('reports a newly joined trove as delegated before the subgraph catches up', async () => {
+			troves.rawTroves = [mockTrove];
+			mockGetTroveBatchManager.mockResolvedValueOnce('0xnewmanager');
+
+			await troves.fetchLiveData();
+
+			expect(troves.troves[0].isInBatch).toBe(true);
+			expect(troves.troves[0].batchManager).toBe('0xnewmanager');
+		});
+
+		it('reads membership per branch and trove', async () => {
+			troves.rawTroves = [batchedTrove];
+
+			await troves.fetchLiveData();
+
+			expect(mockGetTroveBatchManager).toHaveBeenCalledWith(0, BigInt(batchedTrove.troveId));
+		});
+
+		it('uses the indexed membership before the read lands', () => {
+			troves.rawTroves = [batchedTrove];
+
+			expect(troves.troves[0].isInBatch).toBe(true);
+			expect(troves.troves[0].batchManager).toBe('0xbatchmanager');
+		});
+
+		it('keeps the indexed membership when the read fails', async () => {
+			troves.rawTroves = [batchedTrove];
+			mockGetTroveBatchManager.mockRejectedValueOnce(new Error('rpc down'));
+
+			await troves.fetchLiveData();
+
+			expect(troves.troves[0].isInBatch).toBe(true);
+			expect(troves.troves[0].batchManager).toBe('0xbatchmanager');
+		});
+
+		it('clear() drops live membership', async () => {
+			troves.rawTroves = [batchedTrove];
+			await troves.fetchLiveData();
+
+			troves.clear();
+
+			expect(troves.batchManagers).toEqual({});
 		});
 	});
 

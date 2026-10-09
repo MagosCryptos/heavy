@@ -27,6 +27,7 @@ vi.mock('$lib/web3', () => ({
 // Import after mocks
 import {
 	getLatestTroveData,
+	getTroveBatchManager,
 	type LatestTroveData
 } from '$lib/transactions/troveData';
 import { getBranchContract } from '$lib/web3';
@@ -130,6 +131,35 @@ describe('Trove Data Utilities', () => {
 
 			expect(result.redistBoldDebtGain).toBe(500000000000000000000n);
 			expect(result.redistCollGain).toBe(250000000000000000n);
+		});
+	});
+
+	describe('getTroveBatchManager', () => {
+		it('reads interestBatchManagerOf from BorrowerOperations', async () => {
+			mockReadContract.mockResolvedValueOnce('0x0000000000000000000000000000000000000000');
+
+			await getTroveBatchManager(2, 777n);
+
+			expect(getBranchContract).toHaveBeenCalledWith(2, 'BorrowerOperations');
+			expect(mockReadContract).toHaveBeenCalledWith(
+				{ _testId: 'test-config' },
+				expect.objectContaining({
+					functionName: 'interestBatchManagerOf',
+					args: [777n]
+				})
+			);
+		});
+
+		it('returns null for a trove that manages its own rate', async () => {
+			mockReadContract.mockResolvedValueOnce('0x0000000000000000000000000000000000000000');
+
+			expect(await getTroveBatchManager(0, 1n)).toBe(null);
+		});
+
+		it('returns the manager lowercased, as the subgraph reports it', async () => {
+			mockReadContract.mockResolvedValueOnce('0xAbCdEf0123456789aBcDeF0123456789AbCdEf01');
+
+			expect(await getTroveBatchManager(0, 1n)).toBe('0xabcdef0123456789abcdef0123456789abcdef01');
 		});
 	});
 

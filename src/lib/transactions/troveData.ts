@@ -5,6 +5,8 @@ import { readContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract } from '$lib/web3';
 import type { Address, BranchId } from '$lib/types';
 
+const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
+
 /**
  * Latest trove data from TroveManager.getLatestTroveData
  */
@@ -89,6 +91,33 @@ export async function getTroveOwner(branchId: BranchId, troveId: bigint): Promis
 		functionName: 'ownerOf',
 		args: [troveId]
 	})) as Address;
+}
+
+/**
+ * The batch manager a trove is delegated to, or null when it manages its own
+ * rate.
+ *
+ * The subgraph indexes this from events, so it stays stale until the join or
+ * removal is indexed — and the rate form picks its submit path from it
+ * (removeFromBatch reverts for a trove not in a batch, and adjustTroveInterest-
+ * Rate reverts for one that is). BorrowerOperations is the live answer.
+ *
+ * Lowercased, as the subgraph and the delegates store report it, so the value
+ * compares the same whichever source supplied it.
+ */
+export async function getTroveBatchManager(
+	branchId: BranchId,
+	troveId: bigint
+): Promise<string | null> {
+	const borrowerOperations = getBranchContract(branchId, 'BorrowerOperations');
+
+	const manager = (await readContract(wagmiConfig, {
+		...borrowerOperations,
+		functionName: 'interestBatchManagerOf',
+		args: [troveId]
+	})) as string;
+
+	return manager && manager !== ZERO_ADDRESS ? manager.toLowerCase() : null;
 }
 
 /** Thrown by assertTroveOwner; startError.ts renders it without its prefix. */

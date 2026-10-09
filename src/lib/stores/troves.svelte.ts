@@ -17,6 +17,7 @@ import { createSequenceGuard } from '$lib/utils/sequenceGuard';
 // in the transaction context, which imports this store.
 import {
 	getLatestTroveData,
+	getTroveBatchManager,
 	getTroveIsZombie,
 	type LatestTroveData
 } from '$lib/transactions/troveData';
@@ -55,6 +56,15 @@ class TrovesStore {
 	// it comes from a different call (getTroveStatus) and a stale/absent entry
 	// must read as "unknown", not "not a zombie".
 	zombieFlags = $state<Record<string, boolean>>({});
+
+	// On-chain batch managers, keyed the same way; null means "manages its own
+	// rate". The subgraph indexes batch membership from events, so after a
+	// confirmed join or removal it keeps reporting the old answer until it
+	// catches up — and the rate form picks its submit path from that answer, so
+	// a stale one sends removeFromBatch for a trove no longer in a batch (or the
+	// plain rate adjustment for one that now is). Both revert. An absent entry
+	// reads as "unknown", so the indexed value is used until the read lands.
+	batchManagers = $state<Record<string, string | null>>({});
 	liveDataUpdatedAt = $state<Date | null>(null);
 
 	// Latest-wins guard: a slow fetchTroves for a previous account must not
@@ -77,6 +87,12 @@ class TrovesStore {
 			// ones so the position still renders before the reads land.
 			const key = liveKey(formatted.collateralIndex, formatted.troveId);
 			formatted.isZombie = this.zombieFlags[key] ?? null;
+
+			if (key in this.batchManagers) {
+				const liveManager = this.batchManagers[key];
+				formatted.batchManager = liveManager;
+				formatted.isInBatch = liveManager !== null;
+			}
 
 			const live = this.liveData[key];
 			if (live) {
@@ -166,6 +182,7 @@ class TrovesStore {
 			this.rawTroves = [];
 			this.liveData = {};
 			this.zombieFlags = {};
+			this.batchManagers = {};
 			this.liveDataUpdatedAt = null;
 			this.borrowerInfo = null;
 			this.lastUpdated = null;
@@ -217,6 +234,7 @@ class TrovesStore {
 		if (targets.length === 0) {
 			this.liveData = {};
 			this.zombieFlags = {};
+			this.batchManagers = {};
 			return;
 		}
 
@@ -224,11 +242,12 @@ class TrovesStore {
 		// live figures for every other loan the user holds.
 		const results = await Promise.allSettled(
 			targets.map(async (t) => {
-				const [data, isZombie] = await Promise.all([
+				const [data, isZombie, batchManager] = await Promise.all([
 					getLatestTroveData(t.branchId, BigInt(t.troveId)),
-					getTroveIsZombie(t.branchId, BigInt(t.troveId))
+					getTroveIsZombie(t.branchId, BigInt(t.troveId)),
+					getTroveBatchManager(t.branchId, BigInt(t.troveId))
 				]);
-				return { key: liveKey(t.branchId, t.troveId), data, isZombie };
+				return { key: liveKey(t.branchId, t.troveId), data, isZombie, batchManager };
 			})
 		);
 
@@ -236,12 +255,14 @@ class TrovesStore {
 
 		const liveData: Record<string, LatestTroveData> = {};
 		const zombieFlags: Record<string, boolean> = {};
+		const batchManagers: Record<string, string | null> = {};
 		let failures = 0;
 
 		for (const result of results) {
 			if (result.status === 'fulfilled') {
 				liveData[result.value.key] = result.value.data;
 				zombieFlags[result.value.key] = result.value.isZombie;
+				batchManagers[result.value.key] = result.value.batchManager;
 			} else {
 				failures++;
 			}
@@ -249,6 +270,7 @@ class TrovesStore {
 
 		this.liveData = liveData;
 		this.zombieFlags = zombieFlags;
+		this.batchManagers = batchManagers;
 		this.liveDataUpdatedAt = new Date();
 
 		if (failures > 0) {
@@ -317,6 +339,7 @@ class TrovesStore {
 		this.#borrower = null;
 		this.liveData = {};
 		this.zombieFlags = {};
+		this.batchManagers = {};
 		this.liveDataUpdatedAt = null;
 		this.rawTroves = [];
 		this.borrowerInfo = null;

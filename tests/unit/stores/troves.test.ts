@@ -38,7 +38,8 @@ describe('TrovesStore account switching', () => {
 		// awaiting it, so keep it inert here.
 		vi.doMock('$lib/transactions/troveData', () => ({
 			getLatestTroveData: vi.fn().mockRejectedValue(new Error('no live data')),
-			getTroveIsZombie: vi.fn().mockRejectedValue(new Error('no live data'))
+			getTroveIsZombie: vi.fn().mockRejectedValue(new Error('no live data')),
+			getTroveBatchManager: vi.fn().mockRejectedValue(new Error('no live data'))
 		}));
 
 		vi.doMock('$lib/stores/prices.svelte', () => ({
