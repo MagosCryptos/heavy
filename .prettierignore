@@ -1,0 +1,19 @@
+# Package Managers
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+bun.lock
+bun.lockb
+
+# Miscellaneous
+/static/
+
+# Liquity V2 source, a git submodule kept as upstream wrote it
+/submodules/
+
+# Contract ABIs. All but SBold.ts are byte-for-byte copies of the reference
+# frontend's (submodules/bold/frontend/app/src/abi), so they still diff cleanly against it
+/src/lib/abi/
+
+# Generated test coverage report
+/coverage/

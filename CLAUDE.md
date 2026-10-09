@@ -23,6 +23,10 @@ bun run preview      # Preview production build
 bun run check        # Run svelte-check once
 bun run check:watch  # Run svelte-check in watch mode
 
+# Formatting (Prettier with prettier-plugin-svelte; there is no ESLint)
+bun run format       # Format the repo in place
+bun run lint         # Check formatting only, writes nothing
+
 # Testing
 bun run test         # Run vitest in watch mode
 bun run test:run     # Run tests once
