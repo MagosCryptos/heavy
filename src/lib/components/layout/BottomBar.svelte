@@ -1,19 +1,21 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
+	import type { Path } from '$app/types';
 
 	interface NavItem {
 		label: string;
-		href: string;
+		path: Path;
 		icon: 'dashboard' | 'borrow' | 'multiply' | 'earn' | 'stake' | 'redeem' | 'account';
 	}
 
 	// A nav item is active when the current path is its section: exact match for
 	// the dashboard, prefix match (e.g. /borrow/eth) for the rest.
-	function isActive(href: string): boolean {
-		const path = page.url.pathname;
-		if (href === '/') return path === '/';
-		const root = '/' + href.split('/')[1];
-		return path === root || path.startsWith(root + '/');
+	function isActive(path: Path): boolean {
+		const current = page.url.pathname;
+		if (path === '') return current === '/';
+		const root = '/' + path.split('/')[0];
+		return current === root || current.startsWith(root + '/');
 	}
 
 	interface Props {
@@ -21,13 +23,13 @@
 	}
 
 	const defaultNavItems: NavItem[] = [
-		{ label: 'Home', href: '/', icon: 'dashboard' },
-		{ label: 'Borrow', href: '/borrow/eth', icon: 'borrow' },
-		{ label: 'Multiply', href: '/multiply/eth', icon: 'multiply' },
-		{ label: 'Earn', href: '/earn', icon: 'earn' },
-		{ label: 'Stake', href: '/stake', icon: 'stake' },
-		{ label: 'Redeem', href: '/redeem', icon: 'redeem' },
-		{ label: 'Account', href: '/account', icon: 'account' }
+		{ label: 'Home', path: '', icon: 'dashboard' },
+		{ label: 'Borrow', path: 'borrow/eth', icon: 'borrow' },
+		{ label: 'Multiply', path: 'multiply/eth', icon: 'multiply' },
+		{ label: 'Earn', path: 'earn', icon: 'earn' },
+		{ label: 'Stake', path: 'stake', icon: 'stake' },
+		{ label: 'Redeem', path: 'redeem', icon: 'redeem' },
+		{ label: 'Account', path: 'account', icon: 'account' }
 	];
 
 	let {
@@ -36,8 +38,8 @@
 </script>
 
 <nav class="bottombar">
-	{#each navItems as item (item.href)}
-		<a href={item.href} class="nav-item" class:active={isActive(item.href)}>
+	{#each navItems as item (item.path)}
+		<a href={resolve(item.path)} class="nav-item" class:active={isActive(item.path)}>
 			<span class="icon">
 				{#if item.icon === 'dashboard'}
 					<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

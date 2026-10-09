@@ -41,7 +41,7 @@
 						? ('medium' as const)
 						: ('high' as const)
 				: ('medium' as const),
-			href: `/loan/colldebt?coll=${t.collateralIndex}&trove=${t.troveId}`
+			href: resolve('loan/colldebt') + `?coll=${t.collateralIndex}&trove=${t.troveId}`
 		}))
 	);
 
@@ -55,7 +55,7 @@
 				depositAmount: Number(p.deposit) / 1e18,
 				earnedAmount: Number(p.collGain) / 1e18,
 				apr: liquityStats.getSpApy(p.symbol as CollateralSymbol) ?? 0,
-				href: `/earn/${p.symbol.toLowerCase()}`
+				href: resolve('/earn/[pool]', { pool: p.symbol.toLowerCase() })
 			}))
 	);
 

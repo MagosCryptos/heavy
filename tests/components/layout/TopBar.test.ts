@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { mount, unmount } from 'svelte';
+import { page } from '$app/state';
 import TopBar from '#lib/components/layout/TopBar.svelte';
 
 describe('TopBar', () => {
@@ -93,5 +94,52 @@ describe('TopBar', () => {
 		expect(button?.textContent).toContain('Connect Wallet');
 
 		unmount(component);
+	});
+
+	describe('links and active section', () => {
+		afterEach(() => {
+			page.url = new URL('http://localhost/');
+		});
+
+		function render(pathname: string) {
+			page.url = new URL(`http://localhost${pathname}`);
+			const target = document.createElement('div');
+			const component = mount(TopBar, { target });
+			const links = Array.from(target.querySelectorAll<HTMLAnchorElement>('.nav-link'));
+			const active = links.filter((l) => l.classList.contains('active'));
+			return { component, links, active };
+		}
+
+		it('points each item at its section', () => {
+			const { component, links } = render('/');
+			expect(links.map((l) => l.getAttribute('href'))).toEqual([
+				'/',
+				'/borrow/eth',
+				'/multiply/eth',
+				'/earn',
+				'/stake',
+				'/redeem',
+				'/account'
+			]);
+			unmount(component);
+		});
+
+		it('marks only Dashboard active on the root', () => {
+			const { component, active } = render('/');
+			expect(active.map((l) => l.getAttribute('href'))).toEqual(['/']);
+			unmount(component);
+		});
+
+		it('marks the section active on a nested page, not the root', () => {
+			const { component, active } = render('/borrow/wsteth');
+			expect(active.map((l) => l.getAttribute('href'))).toEqual(['/borrow/eth']);
+			unmount(component);
+		});
+
+		it('does not mark a section active for a lookalike prefix', () => {
+			const { component, active } = render('/stakeholders');
+			expect(active).toHaveLength(0);
+			unmount(component);
+		});
 	});
 });

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { Screen } from '#lib/components/layout/index.js';
 	import { Amount } from '#lib/components/display/index.js';
 	import { Button, TokenIcon, Alert } from '#lib/components/ui/index.js';
@@ -74,7 +75,7 @@
 <Screen title="Earn Rewards" subtitle="Deposit BOLD to earn liquidation rewards and yield">
 	<div class="pools-grid">
 		{#each pools as pool (pool.symbol)}
-			<a href="/earn/{pool.symbol.toLowerCase()}" class="pool-card">
+			<a href={resolve('/earn/[pool]', { pool: pool.symbol.toLowerCase() })} class="pool-card">
 				<div class="pool-header">
 					<TokenIcon symbol={pool.symbol} size="lg" />
 					<div class="pool-info">
@@ -124,7 +125,7 @@
 
 		<!-- SBOLD Vault (if enabled) -->
 		{#if showSbold}
-			<a href="/earn/sbold" class="pool-card sbold">
+			<a href={resolve('earn/sbold')} class="pool-card sbold">
 				<div class="pool-header">
 					<TokenIcon symbol="BOLD" size="lg" />
 					<div class="pool-info">

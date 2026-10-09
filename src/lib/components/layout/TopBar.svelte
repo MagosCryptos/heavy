@@ -1,20 +1,22 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
+	import type { Path } from '$app/types';
 	import Button from '../ui/Button.svelte';
 	import { wallet } from '#lib/stores/index.js';
 
 	interface NavItem {
 		label: string;
-		href: string;
+		path: Path;
 	}
 
 	// A nav item is active when the current path is its section: exact match for
 	// the dashboard, prefix match (e.g. /borrow/eth) for the rest.
-	function isActive(href: string): boolean {
-		const path = page.url.pathname;
-		if (href === '/') return path === '/';
-		const root = '/' + href.split('/')[1];
-		return path === root || path.startsWith(root + '/');
+	function isActive(path: Path): boolean {
+		const current = page.url.pathname;
+		if (path === '') return current === '/';
+		const root = '/' + path.split('/')[0];
+		return current === root || current.startsWith(root + '/');
 	}
 
 	interface Props {
@@ -22,13 +24,13 @@
 	}
 
 	const defaultNavItems: NavItem[] = [
-		{ label: 'Dashboard', href: '/' },
-		{ label: 'Borrow', href: '/borrow/eth' },
-		{ label: 'Multiply', href: '/multiply/eth' },
-		{ label: 'Earn', href: '/earn' },
-		{ label: 'Stake', href: '/stake' },
-		{ label: 'Redeem', href: '/redeem' },
-		{ label: 'Account', href: '/account' }
+		{ label: 'Dashboard', path: '' },
+		{ label: 'Borrow', path: 'borrow/eth' },
+		{ label: 'Multiply', path: 'multiply/eth' },
+		{ label: 'Earn', path: 'earn' },
+		{ label: 'Stake', path: 'stake' },
+		{ label: 'Redeem', path: 'redeem' },
+		{ label: 'Account', path: 'account' }
 	];
 
 	let { navItems = defaultNavItems }: Props = $props();
@@ -44,13 +46,13 @@
 
 <header class="topbar">
 	<div class="container">
-		<a href="/" class="logo">
+		<a href={resolve('')} class="logo">
 			<span class="logo-text">MagosCryptos</span>
 		</a>
 
 		<nav class="nav">
-			{#each navItems as item (item.href)}
-				<a href={item.href} class="nav-link" class:active={isActive(item.href)}>
+			{#each navItems as item (item.path)}
+				<a href={resolve(item.path)} class="nav-link" class:active={isActive(item.path)}>
 					{item.label}
 				</a>
 			{/each}

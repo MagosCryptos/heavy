@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { Screen } from '#lib/components/layout/index.js';
 	import { AmountInput } from '#lib/components/forms/index.js';
 	import { Amount } from '#lib/components/display/index.js';
@@ -253,7 +254,7 @@
 			{:else}
 				<Alert variant="info" title="No Branches in Shutdown Mode">
 					Shutdown redemptions are only available while a collateral branch is shut down. All
-					branches are currently active — use <a href="/redeem">standard redemptions</a> instead.
+					branches are currently active — use <a href={resolve('redeem')}>standard redemptions</a> instead.
 				</Alert>
 			{/if}
 		{:else}

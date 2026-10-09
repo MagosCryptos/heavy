@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import type { Path } from '$app/types';
 	import { Screen } from '#lib/components/layout/index.js';
 	import { Amount, TokenAmount } from '#lib/components/display/index.js';
 	import { wallet, governance } from '#lib/stores/index.js';
@@ -21,29 +23,29 @@
 
 	// Each action is a real, wired sub-route — the hub links to them so they
 	// are reachable from the primary nav (previously orphaned)
-	const actions = [
+	const actions: { path: Path; title: string; description: string }[] = [
 		{
-			href: '/stake/stake',
+			path: 'stake/stake',
 			title: 'Stake',
 			description: 'Lock LQTY to earn protocol fees and accrue voting power.'
 		},
 		{
-			href: '/stake/unstake',
+			path: 'stake/unstake',
 			title: 'Unstake',
 			description: 'Withdraw staked LQTY back to your wallet.'
 		},
 		{
-			href: '/stake/claim',
+			path: 'stake/claim',
 			title: 'Claim Rewards',
 			description: 'Collect accrued LUSD and ETH staking rewards.'
 		},
 		{
-			href: '/stake/vote',
+			path: 'stake/vote',
 			title: 'Vote',
 			description: 'Allocate voting power across governance initiatives.'
 		},
 		{
-			href: '/stake/bribes',
+			path: 'stake/bribes',
 			title: 'Claim Bribes',
 			description: 'Claim bribe rewards from initiatives you voted for.'
 		}
@@ -64,8 +66,8 @@
 		</div>
 
 		<div class="actions-grid">
-			{#each actions as action}
-				<a class="action-card" href={action.href}>
+			{#each actions as action (action.path)}
+				<a class="action-card" href={resolve(action.path)}>
 					<span class="action-title">{action.title}</span>
 					<span class="action-description">{action.description}</span>
 				</a>
