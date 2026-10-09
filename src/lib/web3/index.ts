@@ -20,3 +20,4 @@ export {
 	isSafeSupportEnabled
 } from './env';
 export { getSafeStatus, waitForSafeTransaction, type SafeStatus } from './safe';
+export { readBoldBalance, readLqtyBalance, readCollateralBalance } from './balances';
