@@ -8,12 +8,7 @@
 		highlight?: boolean;
 	};
 
-	let {
-		label,
-		children,
-		secondary = '',
-		highlight = false
-	}: Props = $props();
+	let { label, children, secondary = '', highlight = false }: Props = $props();
 </script>
 
 <div class="stat-card" class:highlight>

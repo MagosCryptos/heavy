@@ -57,7 +57,8 @@
 				<div class="values">
 					<span class="label">Collateral</span>
 					<span class="value">
-						<Amount value={collateralAmount} decimals={4} /> {collateralSymbol}
+						<Amount value={collateralAmount} decimals={4} />
+						{collateralSymbol}
 					</span>
 				</div>
 			</div>
@@ -92,7 +93,9 @@
 				</div>
 				<div class="stat">
 					<span class="stat-label">Earned</span>
-					<span class="stat-value"><Amount value={earnedAmount} decimals={4} /> {collateralSymbol}</span>
+					<span class="stat-value"
+						><Amount value={earnedAmount} decimals={4} /> {collateralSymbol}</span
+					>
 				</div>
 				<div class="stat">
 					<span class="stat-label">APR</span>
@@ -166,8 +169,8 @@
 	}
 
 	.type-badge.stake {
-		background-color: #F3E8FF;
-		color: #745DDF;
+		background-color: #f3e8ff;
+		color: #745ddf;
 	}
 
 	.content {

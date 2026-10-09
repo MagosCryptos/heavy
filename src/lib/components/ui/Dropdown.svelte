@@ -35,7 +35,7 @@
 	const labelId = `${uid}-label`;
 	const optionId = (i: number) => `${uid}-option-${i}`;
 
-	const selectedOption = $derived(options.find(o => o.value === value));
+	const selectedOption = $derived(options.find((o) => o.value === value));
 
 	async function open() {
 		if (disabled) return;
@@ -132,18 +132,21 @@
 		<span class="value" class:placeholder={!selectedOption}>
 			{selectedOption?.label ?? placeholder}
 		</span>
-		<svg class="chevron" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+		<svg
+			class="chevron"
+			width="16"
+			height="16"
+			viewBox="0 0 16 16"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+		>
 			<polyline points="4,6 8,10 12,6" />
 		</svg>
 	</button>
 
 	{#if isOpen}
-		<div
-			class="menu"
-			role="listbox"
-			id={listboxId}
-			aria-labelledby={label ? labelId : undefined}
-		>
+		<div class="menu" role="listbox" id={listboxId} aria-labelledby={label ? labelId : undefined}>
 			{#each options as option, i (option.value)}
 				<button
 					bind:this={optionRefs[i]}

@@ -39,7 +39,10 @@ vi.mock('#lib/sbold/index.js', () => ({
 	getSboldStats: (...args: unknown[]) => mockGetSboldStats(...args),
 	previewSboldDeposit: (...args: unknown[]) => mockPreviewSboldDeposit(...args),
 	previewSboldRedeem: (...args: unknown[]) => mockPreviewSboldRedeem(...args),
-	calculateSboldApr: (poolAprs: (number | null)[], weights: { branchId: number; weight: number }[]) => {
+	calculateSboldApr: (
+		poolAprs: (number | null)[],
+		weights: { branchId: number; weight: number }[]
+	) => {
 		let weightedSum = 0;
 		let totalWeight = 0;
 		for (const { branchId, weight } of weights) {
@@ -654,11 +657,7 @@ describe('SboldStore Integration', () => {
 			mockGetSboldPosition.mockResolvedValue(mockPosition);
 			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
-			const promises = [
-				sbold.fetchPosition(),
-				sbold.fetchPosition(),
-				sbold.fetchPosition()
-			];
+			const promises = [sbold.fetchPosition(), sbold.fetchPosition(), sbold.fetchPosition()];
 
 			await Promise.all(promises);
 

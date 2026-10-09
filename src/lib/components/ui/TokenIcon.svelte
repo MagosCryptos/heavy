@@ -4,10 +4,7 @@
 		size?: 'sm' | 'md' | 'lg';
 	}
 
-	let {
-		symbol,
-		size = 'md'
-	}: Props = $props();
+	let { symbol, size = 'md' }: Props = $props();
 
 	const sizeMap = {
 		sm: 20,

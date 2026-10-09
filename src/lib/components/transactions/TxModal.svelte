@@ -41,7 +41,12 @@
 </script>
 
 {#if isOpen && flow}
-	<Modal open={isOpen} title={flow.title} onclose={handleClose} dismissible={isComplete || hasError}>
+	<Modal
+		open={isOpen}
+		title={flow.title}
+		onclose={handleClose}
+		dismissible={isComplete || hasError}
+	>
 		<div class="tx-modal-content">
 			<!-- Progress Steps -->
 			<TxStepList steps={flow.steps} currentIndex={flow.currentStepIndex} />
@@ -50,7 +55,9 @@
 			{#if isComplete}
 				<div class="status-message success">
 					<span class="status-icon">✓</span>
-					<span class="status-text">{flow.successMessage ?? 'Transaction completed successfully!'}</span>
+					<span class="status-text"
+						>{flow.successMessage ?? 'Transaction completed successfully!'}</span
+					>
 				</div>
 			{:else if hasError}
 				<div class="status-message error">
@@ -71,26 +78,18 @@
 							{flow.successLink.label}
 						</Button>
 					{/if}
-					<Button variant="secondary" onclick={() => txContext.dismiss()}>
-						Close
-					</Button>
+					<Button variant="secondary" onclick={() => txContext.dismiss()}>Close</Button>
 				{:else if hasError}
-					<Button variant="primary" onclick={handleRetry}>
-						Retry
-					</Button>
+					<Button variant="primary" onclick={handleRetry}>Retry</Button>
 					{#if flow.backLink}
 						<Button variant="secondary" onclick={handleBackAction}>
 							{flow.backLink.label}
 						</Button>
 					{:else}
-						<Button variant="secondary" onclick={() => txContext.dismiss()}>
-							Close
-						</Button>
+						<Button variant="secondary" onclick={() => txContext.dismiss()}>Close</Button>
 					{/if}
 				{:else}
-					<Button variant="secondary" onclick={handleClose} disabled>
-						Cancel
-					</Button>
+					<Button variant="secondary" onclick={handleClose} disabled>Cancel</Button>
 				{/if}
 			</div>
 		</div>

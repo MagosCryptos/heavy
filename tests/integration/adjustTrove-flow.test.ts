@@ -4,7 +4,8 @@ import type { BranchId } from '#lib/types/index.js';
 
 // Mock addresses
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
-const MOCK_TX_HASH = '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
+const MOCK_TX_HASH =
+	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
 const MOCK_TROVE_ID = '12345';
 
 // Mock wagmi functions
@@ -695,7 +696,8 @@ describe('AdjustTrove Flow Integration', () => {
 		};
 
 		it('returns correct title', async () => {
-			const { getAdjustTroveFlowDefinition } = await import('#lib/transactions/flows/adjustTrove.js');
+			const { getAdjustTroveFlowDefinition } =
+				await import('#lib/transactions/flows/adjustTrove.js');
 
 			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
 
@@ -703,7 +705,8 @@ describe('AdjustTrove Flow Integration', () => {
 		});
 
 		it('returns correct success message for ETH', async () => {
-			const { getAdjustTroveFlowDefinition } = await import('#lib/transactions/flows/adjustTrove.js');
+			const { getAdjustTroveFlowDefinition } =
+				await import('#lib/transactions/flows/adjustTrove.js');
 
 			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
 
@@ -711,7 +714,8 @@ describe('AdjustTrove Flow Integration', () => {
 		});
 
 		it('returns correct success message for WSTETH', async () => {
-			const { getAdjustTroveFlowDefinition } = await import('#lib/transactions/flows/adjustTrove.js');
+			const { getAdjustTroveFlowDefinition } =
+				await import('#lib/transactions/flows/adjustTrove.js');
 
 			const wstethRequest = { ...baseRequest, branchId: 1 as BranchId };
 			const flowDef = getAdjustTroveFlowDefinition(wstethRequest);
@@ -720,7 +724,8 @@ describe('AdjustTrove Flow Integration', () => {
 		});
 
 		it('returns correct success message for RETH', async () => {
-			const { getAdjustTroveFlowDefinition } = await import('#lib/transactions/flows/adjustTrove.js');
+			const { getAdjustTroveFlowDefinition } =
+				await import('#lib/transactions/flows/adjustTrove.js');
 
 			const rethRequest = { ...baseRequest, branchId: 2 as BranchId };
 			const flowDef = getAdjustTroveFlowDefinition(rethRequest);
@@ -729,7 +734,8 @@ describe('AdjustTrove Flow Integration', () => {
 		});
 
 		it('returns correct back link', async () => {
-			const { getAdjustTroveFlowDefinition } = await import('#lib/transactions/flows/adjustTrove.js');
+			const { getAdjustTroveFlowDefinition } =
+				await import('#lib/transactions/flows/adjustTrove.js');
 
 			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
 			const backLink = flowDef.getBackLink();
@@ -739,7 +745,8 @@ describe('AdjustTrove Flow Integration', () => {
 		});
 
 		it('returns correct success link', async () => {
-			const { getAdjustTroveFlowDefinition } = await import('#lib/transactions/flows/adjustTrove.js');
+			const { getAdjustTroveFlowDefinition } =
+				await import('#lib/transactions/flows/adjustTrove.js');
 
 			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
 			const successLink = flowDef.getSuccessLink();
@@ -749,7 +756,8 @@ describe('AdjustTrove Flow Integration', () => {
 		});
 
 		it('getSteps returns promise', async () => {
-			const { getAdjustTroveFlowDefinition } = await import('#lib/transactions/flows/adjustTrove.js');
+			const { getAdjustTroveFlowDefinition } =
+				await import('#lib/transactions/flows/adjustTrove.js');
 
 			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
 
@@ -925,15 +933,15 @@ describe('AdjustTrove Flow Integration', () => {
 				mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 
 				// Ownership is asserted by every trove flow before it builds steps (see
-		// assertTroveOwner). These tests cover step composition, so stub it to a
-		// pass — tests/unit/transactions/troveOwnership.test.ts covers the assert
-		// itself and the fact that each flow calls it.
-		vi.doMock('#lib/transactions/troveData.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/transactions/troveData.js')>()),
-			assertTroveOwner: vi.fn().mockResolvedValue(undefined)
-		}));
+				// assertTroveOwner). These tests cover step composition, so stub it to a
+				// pass — tests/unit/transactions/troveOwnership.test.ts covers the assert
+				// itself and the fact that each flow calls it.
+				vi.doMock('#lib/transactions/troveData.js', async (importOriginal) => ({
+					...(await importOriginal<typeof import('#lib/transactions/troveData.js')>()),
+					assertTroveOwner: vi.fn().mockResolvedValue(undefined)
+				}));
 
-		vi.doMock('@wagmi/core', () => ({
+				vi.doMock('@wagmi/core', () => ({
 					readContract: mockReadContract,
 					writeContract: mockWriteContract,
 					waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
@@ -951,7 +959,8 @@ describe('AdjustTrove Flow Integration', () => {
 					}))
 				}));
 
-				const { getAdjustTroveFlowDefinition } = await import('#lib/transactions/flows/adjustTrove.js');
+				const { getAdjustTroveFlowDefinition } =
+					await import('#lib/transactions/flows/adjustTrove.js');
 
 				const request: AdjustTroveRequest = {
 					flowId: 'adjustTrove',
@@ -992,7 +1001,8 @@ describe('AdjustTrove Flow Integration', () => {
 		});
 
 		it('handles max uint256 allowances', async () => {
-			const maxUint256 = 115792089237316195423570985008687907853269984665640564039457584007913129639935n;
+			const maxUint256 =
+				115792089237316195423570985008687907853269984665640564039457584007913129639935n;
 			mockReadContract.mockResolvedValue(maxUint256);
 
 			const request: AdjustTroveRequest = {

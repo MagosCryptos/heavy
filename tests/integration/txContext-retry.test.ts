@@ -244,7 +244,7 @@ describe('txContext retry', () => {
 			expect(txContext.flow?.error).toMatch(/changed while this transaction was in progress/i);
 
 			// The late receipt must not resurrect the flow as a success.
-            resolveReceipt({ status: 'success' });
+			resolveReceipt({ status: 'success' });
 			await flowPromise;
 			expect(txContext.flow?.status).toBe('error');
 		});
@@ -254,7 +254,9 @@ describe('txContext retry', () => {
 
 			const ok = await txContext.startFlow(
 				request,
-				makeDefinition([{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }])
+				makeDefinition([
+					{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
+				])
 			);
 			expect(ok).toBe(true);
 
@@ -262,7 +264,9 @@ describe('txContext retry', () => {
 			mockWaitForTransactionReceipt.mockResolvedValueOnce({ status: 'reverted' });
 			const failed = await txContext.startFlow(
 				request,
-				makeDefinition([{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }])
+				makeDefinition([
+					{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
+				])
 			);
 			expect(failed).toBe(false);
 		});
@@ -364,9 +368,7 @@ describe('txContext retry', () => {
 
 		// Flow A's execute suspends (wallet prompt open)
 		let resolveA!: (hash: `0x${string}`) => void;
-		const executeA = vi.fn(
-			() => new Promise<`0x${string}`>((resolve) => (resolveA = resolve))
-		);
+		const executeA = vi.fn(() => new Promise<`0x${string}`>((resolve) => (resolveA = resolve)));
 		const flowAPromise = txContext.startFlow(
 			request,
 			makeDefinition([{ id: 'a1', label: 'A step', execute: executeA }], 'Flow A')

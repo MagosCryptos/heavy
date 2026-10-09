@@ -18,9 +18,7 @@ export const MAX_INTEREST_RATE_PCT = 250;
 /** Annual interest rate (percent) is within the protocol's [0.5%, 250%] range. */
 export function isValidInterestRate(ratePct: number): boolean {
 	return (
-		Number.isFinite(ratePct) &&
-		ratePct >= MIN_INTEREST_RATE_PCT &&
-		ratePct <= MAX_INTEREST_RATE_PCT
+		Number.isFinite(ratePct) && ratePct >= MIN_INTEREST_RATE_PCT && ratePct <= MAX_INTEREST_RATE_PCT
 	);
 }
 

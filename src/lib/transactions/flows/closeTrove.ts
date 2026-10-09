@@ -1,7 +1,12 @@
 // Close Trove flow - repay all debt and withdraw collateral
 
 import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import {
+	wagmiConfig,
+	getBranchContract,
+	getProtocolContract,
+	CHAIN_CONFIG
+} from '#lib/web3/index.js';
 import { needsApproval, approveBold } from '../approvals';
 import { assertTroveOwner, getLatestTroveData } from '../troveData';
 import type { CloseTroveRequest, TxStepDefinition, TxFlowLink } from '../types';

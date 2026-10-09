@@ -142,15 +142,17 @@
 
 	const simulation = $derived(
 		quote !== null &&
-		quote.amount === parseAmount(redeemAmount) &&
-		quote.iterations === maxIterationsPerCollateral
+			quote.amount === parseAmount(redeemAmount) &&
+			quote.iterations === maxIterationsPerCollateral
 			? quote.result
 			: null
 	);
 
 	const feePercent = $derived(simulation ? redemptionRateToPercent(simulation.feePct) : null);
 	const feeBold = $derived(
-		simulation ? Number(formatEther((simulation.truncatedBold * simulation.feePct) / 10n ** 18n)) : 0
+		simulation
+			? Number(formatEther((simulation.truncatedBold * simulation.feePct) / 10n ** 18n))
+			: 0
 	);
 
 	// When the iteration limit truncates the redemption, cap the submitted
@@ -169,8 +171,7 @@
 	// collateral) when no branch has anything redeemable — distinct from an
 	// iteration-limit cap, which more iterations could raise
 	const nothingRedeemable = $derived(
-		simulation !== null &&
-			(simulation.collRedeemed.length === 0 || simulation.truncatedBold === 0n)
+		simulation !== null && (simulation.collRedeemed.length === 0 || simulation.truncatedBold === 0n)
 	);
 	const truncatedBoldDisplay = $derived(
 		simulation ? Number(formatEther(simulation.truncatedBold)) : 0
@@ -238,7 +239,9 @@
 		} catch (error) {
 			console.error('Failed to start redeem flow:', error);
 			submitError =
-				error instanceof Error ? error.message : 'Failed to start the redemption. Please try again.';
+				error instanceof Error
+					? error.message
+					: 'Failed to start the redemption. Please try again.';
 		} finally {
 			isSubmitting = false;
 		}
@@ -251,9 +254,11 @@
 		{#if shutdown.branchesInShutdown.length > 0}
 			<Alert variant="warning" title="Branch Shutdown Detected">
 				The {shutdown.branchNamesInShutdown}
-				branch{shutdown.branchesInShutdown.length > 1 ? 'es are' : ' is'} shut down. Standard
-				redemptions draw only from active branches. You can
-				<a href={resolve('redeem/shutdown')}>redeem from shutdown branches with a 2% bonus and a 0% fee</a>.
+				branch{shutdown.branchesInShutdown.length > 1 ? 'es are' : ' is'} shut down. Standard redemptions
+				draw only from active branches. You can
+				<a href={resolve('redeem/shutdown')}
+					>redeem from shutdown branches with a 2% bonus and a 0% fee</a
+				>.
 			</Alert>
 		{/if}
 
@@ -268,30 +273,30 @@
 		<!-- Large redemption warning -->
 		{#if isLargeRedemption}
 			<Alert variant="info" title="Large Redemption">
-				For large redemptions, the amount may be capped at {maxIterationsPerCollateral} loans
-				per collateral branch to limit gas costs. You can redeem the remainder in a follow-up transaction.
+				For large redemptions, the amount may be capped at {maxIterationsPerCollateral} loans per collateral
+				branch to limit gas costs. You can redeem the remainder in a follow-up transaction.
 			</Alert>
 		{/if}
 
 		<!-- Truncation notice from the on-chain simulation -->
 		{#if nothingRedeemable}
 			<Alert variant="warning" title="Nothing to Redeem">
-				No collateral can currently be redeemed. Redemptions draw from loans below the
-				redemption threshold; try again later.
+				No collateral can currently be redeemed. Redemptions draw from loans below the redemption
+				threshold; try again later.
 			</Alert>
 		{:else if isTruncated}
 			<Alert variant="info" title="Redemption Will Be Capped">
 				Your redemption will be capped at
-				<Amount value={truncatedBoldDisplay} decimals={2} /> BOLD — the most that can be
-				redeemed right now. Raising the max iterations in advanced settings may increase this;
-				any remainder can be redeemed in a follow-up transaction.
+				<Amount value={truncatedBoldDisplay} decimals={2} /> BOLD — the most that can be redeemed right
+				now. Raising the max iterations in advanced settings may increase this; any remainder can be redeemed
+				in a follow-up transaction.
 			</Alert>
 		{/if}
 
 		{#if simulationState === 'error'}
 			<Alert variant="warning" title="Simulation Unavailable">
-				The redemption preview could not be simulated. Redemptions are disabled until the
-				preview is available, as it provides your slippage protection.
+				The redemption preview could not be simulated. Redemptions are disabled until the preview is
+				available, as it provides your slippage protection.
 			</Alert>
 		{/if}
 
@@ -317,12 +322,7 @@
 							</span>
 						</div>
 						<div class="setting-control">
-							<Slider
-								bind:value={maxIterationsPerCollateral}
-								min={1}
-								max={50}
-								step={1}
-							/>
+							<Slider bind:value={maxIterationsPerCollateral} min={1} max={50} step={1} />
 							<span class="setting-value">{maxIterationsPerCollateral}</span>
 						</div>
 					</div>
@@ -377,9 +377,7 @@
 		{/if}
 
 		{#if !wallet.isConnected}
-			<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
-				Connect Wallet
-			</Button>
+			<Button variant="primary" size="lg" onclick={() => wallet.connect()}>Connect Wallet</Button>
 		{:else}
 			<Button
 				variant="primary"

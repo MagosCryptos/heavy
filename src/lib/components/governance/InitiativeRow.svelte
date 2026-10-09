@@ -54,9 +54,7 @@
 	);
 
 	// Format bribe amounts
-	const formattedBoldBribe = $derived(
-		bribe ? Number(bribe.boldAmount) / 1e18 : 0
-	);
+	const formattedBoldBribe = $derived(bribe ? Number(bribe.boldAmount) / 1e18 : 0);
 	const formattedTokenBribe = $derived(
 		bribe && bribe.tokenAmount ? Number(bribe.tokenAmount) / 1e18 : 0
 	);
@@ -115,7 +113,10 @@
 		<div class="vote-bar">
 			<div class="vote-bar-fill for" style="width: {votePercent}%"></div>
 			<!-- An initiative with no votes shows an empty bar, not a full red one -->
-			<div class="vote-bar-fill against" style="width: {totalLQTY > 0n ? 100 - votePercent : 0}%"></div>
+			<div
+				class="vote-bar-fill against"
+				style="width: {totalLQTY > 0n ? 100 - votePercent : 0}%"
+			></div>
 		</div>
 		<div class="vote-totals">
 			<span class="vote-for">

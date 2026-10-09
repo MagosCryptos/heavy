@@ -3,11 +3,7 @@ import { gql } from 'graphql-request';
 // Query to get all troves for a specific borrower
 export const TROVES_BY_ACCOUNT = gql`
 	query TrovesByAccount($borrower: String!) {
-		troves(
-			where: { borrower: $borrower }
-			orderBy: updatedAt
-			orderDirection: desc
-		) {
+		troves(where: { borrower: $borrower }, orderBy: updatedAt, orderDirection: desc) {
 			id
 			troveId
 			borrower

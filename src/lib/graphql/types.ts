@@ -135,7 +135,7 @@ export function formatTrove(trove: Trove, collateralSymbols: string[]): Formatte
 		deposit: BigInt(trove.deposit),
 		debt: BigInt(trove.debt),
 		interestRate,
-		interestRatePercent: Number(interestRate) / 1e18 * 100,
+		interestRatePercent: (Number(interestRate) / 1e18) * 100,
 		collateralRatio: null, // Set by caller with price data
 		isInBatch: trove.interestBatch !== null,
 		batchManager: trove.interestBatch?.batchManager || null,

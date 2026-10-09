@@ -110,9 +110,15 @@ describe('PositionsStore Integration', () => {
 
 			// Mock readContracts to return data for each branch
 			mockReadContracts
-				.mockResolvedValueOnce(createMockContractResults(1000n * 10n ** 18n, 50n * 10n ** 18n, 25n * 10n ** 18n)) // ETH
-				.mockResolvedValueOnce(createMockContractResults(2000n * 10n ** 18n, 100n * 10n ** 18n, 50n * 10n ** 18n)) // WSTETH
-				.mockResolvedValueOnce(createMockContractResults(500n * 10n ** 18n, 20n * 10n ** 18n, 10n * 10n ** 18n)); // RETH
+				.mockResolvedValueOnce(
+					createMockContractResults(1000n * 10n ** 18n, 50n * 10n ** 18n, 25n * 10n ** 18n)
+				) // ETH
+				.mockResolvedValueOnce(
+					createMockContractResults(2000n * 10n ** 18n, 100n * 10n ** 18n, 50n * 10n ** 18n)
+				) // WSTETH
+				.mockResolvedValueOnce(
+					createMockContractResults(500n * 10n ** 18n, 20n * 10n ** 18n, 10n * 10n ** 18n)
+				); // RETH
 
 			await positions.fetchEarnPositions();
 
@@ -430,7 +436,9 @@ describe('PositionsStore Integration', () => {
 
 			const largeValue = BigInt('999999999999999999999999999999'); // ~1e30
 
-			mockReadContracts.mockResolvedValue(createMockContractResults(largeValue, largeValue, largeValue));
+			mockReadContracts.mockResolvedValue(
+				createMockContractResults(largeValue, largeValue, largeValue)
+			);
 
 			await positions.fetchEarnPositions();
 

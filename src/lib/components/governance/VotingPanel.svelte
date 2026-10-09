@@ -89,9 +89,15 @@
 		if (staked === 0n) return byInitiative; // guard BigInt division by zero
 		for (const a of governance.userState?.allocations ?? []) {
 			if (a.voteLQTY > 0n) {
-				byInitiative[a.initiative] = { vote: 'for', share: Number((a.voteLQTY * 10000n) / staked) / 10000 };
+				byInitiative[a.initiative] = {
+					vote: 'for',
+					share: Number((a.voteLQTY * 10000n) / staked) / 10000
+				};
 			} else if (a.vetoLQTY > 0n) {
-				byInitiative[a.initiative] = { vote: 'against', share: Number((a.vetoLQTY * 10000n) / staked) / 10000 };
+				byInitiative[a.initiative] = {
+					vote: 'against',
+					share: Number((a.vetoLQTY * 10000n) / staked) / 10000
+				};
 			}
 		}
 		return byInitiative;
@@ -129,10 +135,10 @@
 	// Check if we can submit
 	const canSubmit = $derived(
 		wallet.isConnected &&
-		governance.userState &&
-		governance.userState.stakedLQTY > 0n &&
-		totalAllocationPercent <= 100 &&
-		(Object.keys(submittableAllocations).length > 0 || isResettingAll)
+			governance.userState &&
+			governance.userState.stakedLQTY > 0n &&
+			totalAllocationPercent <= 100 &&
+			(Object.keys(submittableAllocations).length > 0 || isResettingAll)
 	);
 
 	// Track the connected account, not just the mount. A user who connects (or
@@ -159,13 +165,13 @@
 					newAllocations[allocation.initiative] = {
 						vote: 'for',
 						value: allocation.voteLQTY,
-						percentage: staked > 0n ? Number(allocation.voteLQTY * 10000n / staked) / 10000 : 0
+						percentage: staked > 0n ? Number((allocation.voteLQTY * 10000n) / staked) / 10000 : 0
 					};
 				} else if (allocation.vetoLQTY > 0n) {
 					newAllocations[allocation.initiative] = {
 						vote: 'against',
 						value: allocation.vetoLQTY,
-						percentage: staked > 0n ? Number(allocation.vetoLQTY * 10000n / staked) / 10000 : 0
+						percentage: staked > 0n ? Number((allocation.vetoLQTY * 10000n) / staked) / 10000 : 0
 					};
 				}
 			}
@@ -282,8 +288,8 @@
 
 	{#if isCutoff}
 		<Alert variant="warning" title="Voting Cutoff">
-			The voting cutoff period has begun. You can still downvote initiatives and reduce
-			existing upvotes, but you can no longer add new upvotes or increase existing ones.
+			The voting cutoff period has begun. You can still downvote initiatives and reduce existing
+			upvotes, but you can no longer add new upvotes or increase existing ones.
 		</Alert>
 	{/if}
 
@@ -316,9 +322,7 @@
 			<span>Loading initiatives...</span>
 		</div>
 	{:else if governance.initiativesError}
-		<Alert variant="error" title="Error">
-			Failed to load initiatives. Please try again.
-		</Alert>
+		<Alert variant="error" title="Error">Failed to load initiatives. Please try again.</Alert>
 	{:else}
 		<div class="initiatives-list">
 			{#each visibleRows as initiative (initiative.address)}
@@ -346,9 +350,7 @@
 
 	<div class="actions">
 		{#if !wallet.isConnected}
-			<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
-				Connect Wallet
-			</Button>
+			<Button variant="primary" size="lg" onclick={() => wallet.connect()}>Connect Wallet</Button>
 		{:else if !governance.userState || governance.userState.stakedLQTY === 0n}
 			<Alert variant="info" title="No Staked LQTY">
 				You need to stake LQTY to participate in governance voting.

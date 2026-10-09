@@ -1,32 +1,32 @@
 :root {
 	/* Colors - Primary */
-	--color-primary: #4B6EF5;
-	--color-primary-hover: #3B5EE5;
-	--color-primary-active: #2B4ED5;
+	--color-primary: #4b6ef5;
+	--color-primary-hover: #3b5ee5;
+	--color-primary-active: #2b4ed5;
 
 	/* Colors - Surfaces */
-	--color-surface: #FFFFFF;
-	--color-surface-secondary: #F5F5F7;
-	--color-surface-tertiary: #EBEBF0;
+	--color-surface: #ffffff;
+	--color-surface-secondary: #f5f5f7;
+	--color-surface-tertiary: #ebebf0;
 
 	/* Colors - Content */
-	--color-content: #1C1C1E;
+	--color-content: #1c1c1e;
 	--color-content-alt: #636366;
-	--color-content-alt2: #8E8E93;
+	--color-content-alt2: #8e8e93;
 
 	/* Colors - Borders */
-	--color-border: #E5E5EA;
-	--color-border-strong: #C7C7CC;
+	--color-border: #e5e5ea;
+	--color-border-strong: #c7c7cc;
 
 	/* Colors - Risk/Status */
-	--color-positive: #30D158;
-	--color-positive-surface: #E8F9ED;
-	--color-warning: #FF9500;
-	--color-warning-surface: #FFF4E5;
-	--color-negative: #FF3B30;
-	--color-negative-surface: #FFEBE9;
-	--color-info: #007AFF;
-	--color-info-surface: #E5F2FF;
+	--color-positive: #30d158;
+	--color-positive-surface: #e8f9ed;
+	--color-warning: #ff9500;
+	--color-warning-surface: #fff4e5;
+	--color-negative: #ff3b30;
+	--color-negative-surface: #ffebe9;
+	--color-info: #007aff;
+	--color-info-surface: #e5f2ff;
 
 	/* Colors - Status aliases (map to canonical risk/status tokens) */
 	--color-error: var(--color-negative);

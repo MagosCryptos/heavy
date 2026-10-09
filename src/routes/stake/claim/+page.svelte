@@ -128,9 +128,7 @@
 
 		<div class="claim-actions">
 			{#if !wallet.isConnected}
-				<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
-					Connect Wallet
-				</Button>
+				<Button variant="primary" size="lg" onclick={() => wallet.connect()}>Connect Wallet</Button>
 			{:else}
 				<Button
 					variant="primary"

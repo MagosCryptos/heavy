@@ -125,9 +125,7 @@ export async function previewSboldDeposit(boldAmount: bigint): Promise<SboldDepo
 
 		const feeAmount = boldAmount - boldMinusFee;
 		const isFeeNegligible =
-			boldAmount > 0n
-				? Number(feeAmount) / Number(boldAmount) < NEGLIGIBLE_FEE_THRESHOLD
-				: true;
+			boldAmount > 0n ? Number(feeAmount) / Number(boldAmount) < NEGLIGIBLE_FEE_THRESHOLD : true;
 
 		return {
 			boldAmount,
@@ -212,8 +210,7 @@ export async function getSboldStats(): Promise<SboldStats | null> {
 		}));
 
 		// Calculate exchange rate
-		const sboldRate =
-			totalSupply > 0n ? Number(totalBold) / Number(totalSupply) : 1;
+		const sboldRate = totalSupply > 0n ? Number(totalBold) / Number(totalSupply) : 1;
 
 		return {
 			totalSupply,

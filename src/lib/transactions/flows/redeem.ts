@@ -40,7 +40,12 @@ export async function getRedeemBoldSteps(request: RedeemBoldRequest): Promise<Tx
 			id: 'approve',
 			label: 'Approve BOLD',
 			execute: async () => {
-				return approveToken(request.account, boldToken.address, redemptionHelper.address, request.amount);
+				return approveToken(
+					request.account,
+					boldToken.address,
+					redemptionHelper.address,
+					request.amount
+				);
 			}
 		});
 	}

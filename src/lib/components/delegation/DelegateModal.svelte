@@ -36,8 +36,9 @@
 		const term = searchValue.toLowerCase();
 		return knownDelegatesForBranch.filter(({ groupName, strategy }) => {
 			const displayName = strategy.name ? `${groupName} - ${strategy.name}` : groupName;
-			return displayName.toLowerCase().includes(term) ||
-				strategy.address.toLowerCase().includes(term);
+			return (
+				displayName.toLowerCase().includes(term) || strategy.address.toLowerCase().includes(term)
+			);
 		});
 	});
 
@@ -77,7 +78,7 @@
 	const customGuard = createSequenceGuard();
 
 	async function loadDelegatesData() {
-		const addresses = knownDelegatesForBranch.map(d => d.strategy.address as Address);
+		const addresses = knownDelegatesForBranch.map((d) => d.strategy.address as Address);
 		if (addresses.length === 0) return;
 
 		const token = listGuard.next();
@@ -97,7 +98,7 @@
 	async function loadCustomDelegate(address: Address) {
 		// Check if it's already a known delegate
 		const isKnown = knownDelegatesForBranch.some(
-			d => d.strategy.address.toLowerCase() === address.toLowerCase()
+			(d) => d.strategy.address.toLowerCase() === address.toLowerCase()
 		);
 		if (isKnown) {
 			customDelegate = null;
@@ -125,24 +126,19 @@
 	}
 
 	function getDelegateForStrategy(strategyAddress: string): Delegate | undefined {
-		return loadedDelegates.find(
-			d => d.address.toLowerCase() === strategyAddress.toLowerCase()
-		);
+		return loadedDelegates.find((d) => d.address.toLowerCase() === strategyAddress.toLowerCase());
 	}
 </script>
 
 <Modal title="Select Interest Rate Delegate" open={visible} onclose={onClose}>
 	<div class="delegate-modal-content">
 		<p class="intro">
-			Delegates manage your interest rate on your behalf. Choose a delegate that matches your risk tolerance.
+			Delegates manage your interest rate on your behalf. Choose a delegate that matches your risk
+			tolerance.
 		</p>
 
 		<div class="search-container">
-			<Input
-				bind:value={searchValue}
-				placeholder="Search by name or address..."
-				type="text"
-			/>
+			<Input bind:value={searchValue} placeholder="Search by name or address..." type="text" />
 		</div>
 
 		<h3 class="section-title">Available Delegates</h3>

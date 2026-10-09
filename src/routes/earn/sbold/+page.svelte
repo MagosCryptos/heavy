@@ -106,14 +106,12 @@
 	// Validation
 	const isValidDeposit = $derived(
 		wallet.isConnected &&
-		depositValue > 0 &&
-		boldBalance !== null &&
-		parseAmount(depositAmount) <= boldBalance
+			depositValue > 0 &&
+			boldBalance !== null &&
+			parseAmount(depositAmount) <= boldBalance
 	);
 	const isValidRedeem = $derived(
-		wallet.isConnected &&
-		redeemValue > 0 &&
-		parseAmount(redeemAmount) <= sbold.sboldBalance
+		wallet.isConnected && redeemValue > 0 && parseAmount(redeemAmount) <= sbold.sboldBalance
 	);
 
 	// Preview deposit when amount changes. Debounced (one RPC per pause, not per
@@ -223,7 +221,6 @@
 			isSubmitting = false;
 		}
 	}
-
 </script>
 
 <Screen title="sBOLD Vault" subtitle="Auto-compounding yield across all stability pools">
@@ -294,8 +291,8 @@
 
 		<!-- Info Alert -->
 		<Alert variant="info" title="Auto-compounding Vault">
-			sBOLD automatically compounds yield from all stability pools. Deposit BOLD to receive
-			sBOLD shares that appreciate in value over time. No manual compounding required.
+			sBOLD automatically compounds yield from all stability pools. Deposit BOLD to receive sBOLD
+			shares that appreciate in value over time. No manual compounding required.
 		</Alert>
 
 		<!-- Action Panel -->

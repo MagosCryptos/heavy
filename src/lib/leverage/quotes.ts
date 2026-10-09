@@ -78,8 +78,8 @@ export async function calculatePriceImpact(
 	const marginalOutput = await quoteExactInput(marginalInput, collToBold, branchId);
 
 	// Calculate exchange rates
-	const bulkRate = (Number(outputAmount) / Number(inputAmount)) || 0;
-	const marginalRate = (Number(marginalOutput) / Number(marginalInput)) || 0;
+	const bulkRate = Number(outputAmount) / Number(inputAmount) || 0;
+	const marginalRate = Number(marginalOutput) / Number(marginalInput) || 0;
 
 	// Price impact = (marginalRate - bulkRate) / marginalRate
 	if (marginalRate === 0) return 0;

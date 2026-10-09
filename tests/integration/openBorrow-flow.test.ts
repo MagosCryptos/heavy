@@ -4,7 +4,8 @@ import type { BranchId } from '#lib/types/index.js';
 
 // Mock addresses
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
-const MOCK_TX_HASH = '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
+const MOCK_TX_HASH =
+	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
 
 // Mock contract addresses
 const MOCK_CONTRACTS = {
@@ -49,7 +50,8 @@ describe('OpenBorrow Flow Integration', () => {
 			getBranchContract: vi.fn((branchId: number, contractName: string) => {
 				const key = `${contractName}${branchId}`;
 				return {
-					address: MOCK_CONTRACTS[key as keyof typeof MOCK_CONTRACTS] || `0x${contractName}${branchId}`,
+					address:
+						MOCK_CONTRACTS[key as keyof typeof MOCK_CONTRACTS] || `0x${contractName}${branchId}`,
 					abi: []
 				};
 			}),
@@ -73,7 +75,8 @@ describe('OpenBorrow Flow Integration', () => {
 				collateralAmount: 1000000000000000000n, // 1 ETH
 				borrowAmount: 2000000000000000000000n, // 2000 BOLD
 				interestRate: 50000000000000000n, // 5%
-				maxUpfrontFee: 115792089237316195423570985008687907853269984665640564039457584007913129639935n
+				maxUpfrontFee:
+					115792089237316195423570985008687907853269984665640564039457584007913129639935n
 			};
 
 			it('returns single step without approval for ETH', async () => {
@@ -117,7 +120,8 @@ describe('OpenBorrow Flow Integration', () => {
 				collateralAmount: 1000000000000000000n, // 1 WSTETH
 				borrowAmount: 2000000000000000000000n, // 2000 BOLD
 				interestRate: 50000000000000000n, // 5%
-				maxUpfrontFee: 115792089237316195423570985008687907853269984665640564039457584007913129639935n
+				maxUpfrontFee:
+					115792089237316195423570985008687907853269984665640564039457584007913129639935n
 			};
 
 			it('returns approval step when allowance is insufficient', async () => {
@@ -175,7 +179,8 @@ describe('OpenBorrow Flow Integration', () => {
 				collateralAmount: 1000000000000000000n, // 1 RETH
 				borrowAmount: 2000000000000000000000n, // 2000 BOLD
 				interestRate: 50000000000000000n, // 5%
-				maxUpfrontFee: 115792089237316195423570985008687907853269984665640564039457584007913129639935n
+				maxUpfrontFee:
+					115792089237316195423570985008687907853269984665640564039457584007913129639935n
 			};
 
 			it('returns approval step when allowance is insufficient', async () => {
@@ -821,7 +826,8 @@ describe('OpenBorrow Flow Integration', () => {
 					.mockResolvedValueOnce([123n])
 					.mockResolvedValueOnce([50n, 75n]);
 
-				const { getOpenBorrowFlowDefinition } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowFlowDefinition } =
+					await import('#lib/transactions/flows/openBorrow.js');
 
 				const request: OpenBorrowRequest = {
 					flowId: 'openBorrow',
@@ -864,7 +870,8 @@ describe('OpenBorrow Flow Integration', () => {
 
 		it('handles max uint256 allowance', async () => {
 			// Max uint256 - infinite approval
-			const maxUint256 = 115792089237316195423570985008687907853269984665640564039457584007913129639935n;
+			const maxUint256 =
+				115792089237316195423570985008687907853269984665640564039457584007913129639935n;
 			mockReadContract.mockResolvedValue(maxUint256);
 
 			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');

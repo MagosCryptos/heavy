@@ -107,8 +107,7 @@
 	const maxCollateral = $derived.by(() => {
 		if (collateralBalance === null) return '';
 		if (branchId === 0) {
-			const usable =
-				collateralBalance > ETH_MAX_RESERVE ? collateralBalance - ETH_MAX_RESERVE : 0n;
+			const usable = collateralBalance > ETH_MAX_RESERVE ? collateralBalance - ETH_MAX_RESERVE : 0n;
 			return formatEther(usable);
 		}
 		return formatEther(collateralBalance);
@@ -130,9 +129,10 @@
 	const ltv = $derived(
 		depositValue !== null ? (depositValue > 0 ? (borrowValue / depositValue) * 100 : 0) : null
 	);
-	const liquidationPrice = $derived(borrowValue > 0 && parseFloat(depositAmount) > 0
-		? (borrowValue * (BRANCH_MCR[branchId] ?? 1.1)) / parseFloat(depositAmount)
-		: 0
+	const liquidationPrice = $derived(
+		borrowValue > 0 && parseFloat(depositAmount) > 0
+			? (borrowValue * (BRANCH_MCR[branchId] ?? 1.1)) / parseFloat(depositAmount)
+			: 0
 	);
 
 	const riskLevel = $derived<'low' | 'medium' | 'high' | 'critical' | null>(
@@ -201,19 +201,19 @@
 	// Validation
 	const isValidForm = $derived(
 		wallet.isConnected &&
-		!isShutdown &&
-		hasPrice &&
-		parseFloat(depositAmount) > 0 &&
-		meetsMinDebt(parseFloat(borrowAmount)) &&
-		// Manual mode validates the typed rate; delegate mode requires a selection.
-		(interestMode === 'delegate'
-			? selectedDelegate !== null
-			: isValidInterestRate(parseFloat(interestRate))) &&
-		// Require an explicit acknowledgment for an at-risk open, and block
-		// outright when the position would be liquidatable or underwater
-		(status !== 'at-risk' || acknowledged) &&
-		status !== 'liquidatable' &&
-		status !== 'underwater'
+			!isShutdown &&
+			hasPrice &&
+			parseFloat(depositAmount) > 0 &&
+			meetsMinDebt(parseFloat(borrowAmount)) &&
+			// Manual mode validates the typed rate; delegate mode requires a selection.
+			(interestMode === 'delegate'
+				? selectedDelegate !== null
+				: isValidInterestRate(parseFloat(interestRate))) &&
+			// Require an explicit acknowledgment for an at-risk open, and block
+			// outright when the position would be liquidatable or underwater
+			(status !== 'at-risk' || acknowledged) &&
+			status !== 'liquidatable' &&
+			status !== 'underwater'
 	);
 
 	async function handleSubmit(e: Event) {
@@ -238,8 +238,7 @@
 				borrowAmount: borrowAmountBn,
 				interestRate: interestRateBn,
 				maxUpfrontFee: maxUint256,
-				batchManager:
-					interestMode === 'delegate' && selectedDelegate ? selectedDelegate : undefined
+				batchManager: interestMode === 'delegate' && selectedDelegate ? selectedDelegate : undefined
 			};
 
 			const flowDef = getOpenBorrowFlowDefinition(request);
@@ -271,7 +270,9 @@
 			bind:value={depositAmount}
 			symbol={collateral}
 			label="Deposit Collateral"
-			secondaryValue={depositValue !== null && depositValue > 0 ? `$${depositValue.toLocaleString()}` : ''}
+			secondaryValue={depositValue !== null && depositValue > 0
+				? `$${depositValue.toLocaleString()}`
+				: ''}
 			maxValue={maxCollateral}
 			placeholder="0.00"
 		/>
@@ -289,9 +290,15 @@
 		<div class="suggestions">
 			<span class="suggestions-label">Suggested amounts:</span>
 			<div class="suggestion-buttons">
-				<button type="button" class="suggestion" onclick={() => borrowAmount = '2000'}>2,000</button>
-				<button type="button" class="suggestion" onclick={() => borrowAmount = '5000'}>5,000</button>
-				<button type="button" class="suggestion" onclick={() => borrowAmount = '10000'}>10,000</button>
+				<button type="button" class="suggestion" onclick={() => (borrowAmount = '2000')}
+					>2,000</button
+				>
+				<button type="button" class="suggestion" onclick={() => (borrowAmount = '5000')}
+					>5,000</button
+				>
+				<button type="button" class="suggestion" onclick={() => (borrowAmount = '10000')}
+					>10,000</button
+				>
 			</div>
 		</div>
 
@@ -353,8 +360,8 @@
 
 		{#if !hasPrice}
 			<Alert variant="warning" title="Price Unavailable">
-				The live collateral price could not be fetched. Borrowing is disabled until it is
-				available, as the risk preview depends on it.
+				The live collateral price could not be fetched. Borrowing is disabled until it is available,
+				as the risk preview depends on it.
 			</Alert>
 		{/if}
 
@@ -374,12 +381,7 @@
 				Connect Wallet
 			</Button>
 		{:else}
-			<Button
-				type="submit"
-				variant="primary"
-				size="lg"
-				disabled={!isValidForm || isSubmitting}
-			>
+			<Button type="submit" variant="primary" size="lg" disabled={!isValidForm || isSubmitting}>
 				{isSubmitting ? 'Processing...' : 'Open Borrow Position'}
 			</Button>
 		{/if}
@@ -463,5 +465,4 @@
 		font-size: var(--text-lg);
 		font-weight: var(--weight-semibold);
 	}
-
 </style>

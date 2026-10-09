@@ -39,7 +39,9 @@
 	// Get current loan values from context
 	// Without a live price the preview math would be fiction — the values
 	// show as unknown and submission is disabled until a price arrives
-	const collateralPrice = $derived(prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null);
+	const collateralPrice = $derived(
+		prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null
+	);
 	const hasPrice = $derived(collateralPrice !== null);
 
 	const currentLoan = $derived({
@@ -58,9 +60,7 @@
 	);
 
 	const newDebt = $derived(
-		mode === 'add'
-			? currentLoan.debt + debtChange
-			: currentLoan.debt - debtChange
+		mode === 'add' ? currentLoan.debt + debtChange : currentLoan.debt - debtChange
 	);
 
 	const newCollateralValue = $derived(
@@ -135,9 +135,7 @@
 	const hasDebtChange = $derived(debtChange > 0);
 	const hasAnyChange = $derived(hasCollateralChange || hasDebtChange);
 
-	const isValidRemoval = $derived(
-		mode !== 'remove' || (newCollateral >= 0 && newDebt >= 0)
-	);
+	const isValidRemoval = $derived(mode !== 'remove' || (newCollateral >= 0 && newDebt >= 0));
 
 	// The resulting position must clear the branch MCR and the 2000 BOLD debt
 	// floor; adjustTrove reverts otherwise (ICR < MCR, or debt below MIN_DEBT).
@@ -145,17 +143,17 @@
 	// invalid here.
 	const isValidResultingPosition = $derived(
 		newCollateralValue !== null &&
-		meetsMinDebt(newDebt) &&
-		meetsMcr(newCollateralValue, newDebt, loan.branchId)
+			meetsMinDebt(newDebt) &&
+			meetsMcr(newCollateralValue, newDebt, loan.branchId)
 	);
 
 	const isValidForm = $derived(
 		wallet.isConnected &&
-		hasTrove &&
-		hasPrice &&
-		hasAnyChange &&
-		isValidRemoval &&
-		isValidResultingPosition
+			hasTrove &&
+			hasPrice &&
+			hasAnyChange &&
+			isValidRemoval &&
+			isValidResultingPosition
 	);
 
 	async function handleSubmit(e: Event) {
@@ -213,7 +211,7 @@
 	{/if}
 
 	<div class="mode-selector">
-		<Tabs tabs={modeTabs} active={mode} onchange={(id) => mode = id as 'add' | 'remove'} />
+		<Tabs tabs={modeTabs} active={mode} onchange={(id) => (mode = id as 'add' | 'remove')} />
 	</div>
 
 	<div class="inputs">
@@ -297,30 +295,21 @@
 
 	{#if !hasPrice}
 		<Alert variant="warning" title="Price Unavailable">
-			The live collateral price could not be fetched. Position changes are disabled until it
-			is available, as the risk preview depends on it.
+			The live collateral price could not be fetched. Position changes are disabled until it is
+			available, as the risk preview depends on it.
 		</Alert>
 	{/if}
 
 	{#if mode === 'remove' && newCollateral < 0}
-		<Alert variant="error">
-			Cannot remove more collateral than you have deposited.
-		</Alert>
+		<Alert variant="error">Cannot remove more collateral than you have deposited.</Alert>
 	{:else if mode === 'remove' && newDebt < 0}
-		<Alert variant="error">
-			Cannot repay more debt than you owe.
-		</Alert>
+		<Alert variant="error">Cannot repay more debt than you owe.</Alert>
 	{:else if !wallet.isConnected}
 		<Button type="button" variant="primary" size="lg" onclick={() => wallet.connect()}>
 			Connect Wallet
 		</Button>
 	{:else}
-		<Button
-			type="submit"
-			variant="primary"
-			size="lg"
-			disabled={!isValidForm || isSubmitting}
-		>
+		<Button type="submit" variant="primary" size="lg" disabled={!isValidForm || isSubmitting}>
 			{isSubmitting ? 'Processing...' : mode === 'add' ? 'Add to Position' : 'Remove from Position'}
 		</Button>
 	{/if}
@@ -380,5 +369,4 @@
 		font-size: var(--text-lg);
 		font-weight: var(--weight-semibold);
 	}
-
 </style>

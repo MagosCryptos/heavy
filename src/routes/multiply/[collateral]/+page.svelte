@@ -38,7 +38,7 @@
 	const collateralParam = $derived(page.params.collateral?.toUpperCase() ?? 'ETH');
 
 	// Get branch info
-	const branch = $derived(BRANCHES.find(b => b.symbol === collateralParam) ?? BRANCHES[0]);
+	const branch = $derived(BRANCHES.find((b) => b.symbol === collateralParam) ?? BRANCHES[0]);
 	const branchId = $derived(branch.id);
 
 	// An unknown collateral param would otherwise fall through to BRANCHES[0]
@@ -130,8 +130,7 @@
 	const maxCollateral = $derived.by(() => {
 		if (collateralBalance === null) return '';
 		if (branchId === 0) {
-			const usable =
-				collateralBalance > ETH_MAX_RESERVE ? collateralBalance - ETH_MAX_RESERVE : 0n;
+			const usable = collateralBalance > ETH_MAX_RESERVE ? collateralBalance - ETH_MAX_RESERVE : 0n;
 			return formatEther(usable);
 		}
 		return formatEther(collateralBalance);
@@ -152,16 +151,12 @@
 
 	// Liquidation price = (debt * minCollRatio) / totalDeposit
 	const liquidationPrice = $derived(
-		borrowAmount > 0 && totalExposure > 0
-			? (borrowAmount * minCollRatio) / totalExposure
-			: 0
+		borrowAmount > 0 && totalExposure > 0 ? (borrowAmount * minCollRatio) / totalExposure : 0
 	);
 
 	// LTV = debt / (totalDeposit * price)
 	const ltv = $derived(
-		totalExposure * collateralPrice > 0
-			? borrowAmount / (totalExposure * collateralPrice)
-			: 0
+		totalExposure * collateralPrice > 0 ? borrowAmount / (totalExposure * collateralPrice) : 0
 	);
 
 	const maxLtv = $derived(1 / minCollRatio);
@@ -227,20 +222,20 @@
 	// Validation
 	const isValidPosition = $derived(
 		wallet.isConnected &&
-		!isShutdown &&
-		hasPrice &&
-		parseFloat(depositAmount) > 0 &&
-		meetsMinDebt(borrowAmount) &&
-		(interestMode === 'delegate'
-			? selectedDelegate !== null
-			: isValidInterestRate(parseFloat(interestRate))) &&
-		leverageFactor >= LEVERAGE_FACTOR_MIN &&
-		leverageFactor <= maxLeverage &&
-		// Require an explicit acknowledgment for an at-risk position, and block
-		// outright when it would be liquidatable or underwater
-		(status !== 'at-risk' || acknowledged) &&
-		status !== 'liquidatable' &&
-		status !== 'underwater'
+			!isShutdown &&
+			hasPrice &&
+			parseFloat(depositAmount) > 0 &&
+			meetsMinDebt(borrowAmount) &&
+			(interestMode === 'delegate'
+				? selectedDelegate !== null
+				: isValidInterestRate(parseFloat(interestRate))) &&
+			leverageFactor >= LEVERAGE_FACTOR_MIN &&
+			leverageFactor <= maxLeverage &&
+			// Require an explicit acknowledgment for an at-risk position, and block
+			// outright when it would be liquidatable or underwater
+			(status !== 'at-risk' || acknowledged) &&
+			status !== 'liquidatable' &&
+			status !== 'underwater'
 	);
 
 	async function handleSubmit(e: Event) {
@@ -260,11 +255,7 @@
 			const quotedLeverage = leverageFactor;
 
 			isQuoting = true;
-			const params = await calculateLeverageParams(
-				quotedDeposit,
-				quotedLeverage,
-				branchId
-			);
+			const params = await calculateLeverageParams(quotedDeposit, quotedLeverage, branchId);
 			isQuoting = false;
 
 			if (depositBigInt !== quotedDeposit || leverageFactor !== quotedLeverage) {
@@ -287,8 +278,7 @@
 				boldAmount: params.boldAmount,
 				interestRate: interestRateBn,
 				maxUpfrontFee: maxUint256,
-				batchManager:
-					interestMode === 'delegate' && selectedDelegate ? selectedDelegate : undefined
+				batchManager: interestMode === 'delegate' && selectedDelegate ? selectedDelegate : undefined
 			};
 
 			const flowDef = getOpenLeverageFlowDefinition(request);
@@ -307,7 +297,10 @@
 	}
 </script>
 
-<Screen title="Leverage {branch.symbol}" subtitle="Get leveraged exposure to {branch.symbol} using BOLD">
+<Screen
+	title="Leverage {branch.symbol}"
+	subtitle="Get leveraged exposure to {branch.symbol} using BOLD"
+>
 	<form class="leverage-form" onsubmit={handleSubmit}>
 		<!-- Collateral Selection -->
 		<CollateralSelector
@@ -353,68 +346,70 @@
 
 		{#if !hasPrice}
 			<Alert variant="warning" title="Price Unavailable">
-				The live collateral price could not be fetched. Opening a leveraged position is
-				disabled until it is available, as all position math depends on it.
+				The live collateral price could not be fetched. Opening a leveraged position is disabled
+				until it is available, as all position math depends on it.
 			</Alert>
 		{/if}
 
 		<!-- Position Summary -->
 		{#if hasPrice}
-		<div class="summary">
-			<h3 class="summary-title">Leveraged Position Summary</h3>
-			<div class="summary-grid">
-				<div class="summary-item highlight">
-					<span class="summary-label">Total Exposure</span>
-					<span class="summary-value">
-						<Amount value={totalExposure} decimals={4} suffix={` ${branch.symbol}`} />
-					</span>
-					<span class="summary-secondary">
-						~$<Amount value={totalExposure * collateralPrice} decimals={0} />
-					</span>
-				</div>
-				<div class="summary-item">
-					<span class="summary-label">Debt</span>
-					<span class="summary-value">
-						<Amount value={borrowAmount} decimals={2} suffix=" BOLD" />
-					</span>
-				</div>
-				<div class="summary-item">
-					<span class="summary-label">Loan to Value (LTV)</span>
-					<span class="summary-value">
-						<Amount value={ltv * 100} decimals={1} suffix="%" />
-					</span>
-				</div>
-				<div class="summary-item">
-					<span class="summary-label">Liquidation Price</span>
-					<span class="summary-value">
-						<Amount value={liquidationPrice} prefix="$" decimals={2} />
-					</span>
-				</div>
-				<div class="summary-item">
-					<span class="summary-label">Interest Rate</span>
-					<span class="summary-value">
-						<Amount value={parseFloat(interestRate) || 0} decimals={2} suffix="%" />
-					</span>
-				</div>
-				<div class="summary-item">
-					<span class="summary-label" title="One-time fee charged on opening, ~7 days of interest">
-						Upfront Fee
-					</span>
-					<span class="summary-value">
-						{#if upfrontFee !== null}
-							<Amount value={Number(upfrontFee) / 1e18} decimals={2} suffix=" BOLD" />
-						{:else}
-							—
-						{/if}
-					</span>
-				</div>
-				<div class="summary-item">
-					<span class="summary-label">Risk Level</span>
-					<RiskBadge level={riskLevel === 'liquidatable' ? 'critical' : riskLevel} showLabel />
+			<div class="summary">
+				<h3 class="summary-title">Leveraged Position Summary</h3>
+				<div class="summary-grid">
+					<div class="summary-item highlight">
+						<span class="summary-label">Total Exposure</span>
+						<span class="summary-value">
+							<Amount value={totalExposure} decimals={4} suffix={` ${branch.symbol}`} />
+						</span>
+						<span class="summary-secondary">
+							~$<Amount value={totalExposure * collateralPrice} decimals={0} />
+						</span>
+					</div>
+					<div class="summary-item">
+						<span class="summary-label">Debt</span>
+						<span class="summary-value">
+							<Amount value={borrowAmount} decimals={2} suffix=" BOLD" />
+						</span>
+					</div>
+					<div class="summary-item">
+						<span class="summary-label">Loan to Value (LTV)</span>
+						<span class="summary-value">
+							<Amount value={ltv * 100} decimals={1} suffix="%" />
+						</span>
+					</div>
+					<div class="summary-item">
+						<span class="summary-label">Liquidation Price</span>
+						<span class="summary-value">
+							<Amount value={liquidationPrice} prefix="$" decimals={2} />
+						</span>
+					</div>
+					<div class="summary-item">
+						<span class="summary-label">Interest Rate</span>
+						<span class="summary-value">
+							<Amount value={parseFloat(interestRate) || 0} decimals={2} suffix="%" />
+						</span>
+					</div>
+					<div class="summary-item">
+						<span
+							class="summary-label"
+							title="One-time fee charged on opening, ~7 days of interest"
+						>
+							Upfront Fee
+						</span>
+						<span class="summary-value">
+							{#if upfrontFee !== null}
+								<Amount value={Number(upfrontFee) / 1e18} decimals={2} suffix=" BOLD" />
+							{:else}
+								—
+							{/if}
+						</span>
+					</div>
+					<div class="summary-item">
+						<span class="summary-label">Risk Level</span>
+						<RiskBadge level={riskLevel === 'liquidatable' ? 'critical' : riskLevel} showLabel />
+					</div>
 				</div>
 			</div>
-		</div>
-
 		{/if}
 
 		<!-- Branch shutdown notice -->
@@ -449,12 +444,7 @@
 				Connect Wallet
 			</Button>
 		{:else}
-			<Button
-				type="submit"
-				variant="primary"
-				size="lg"
-				disabled={!isValidPosition || isSubmitting}
-			>
+			<Button type="submit" variant="primary" size="lg" disabled={!isValidPosition || isSubmitting}>
 				{#if isQuoting}
 					Calculating...
 				{:else if isSubmitting}

@@ -142,10 +142,11 @@ describe('GovernanceStore Integration', () => {
 			const { governance } = await import('#lib/stores/governance.svelte.js');
 
 			mockFetch.mockResolvedValueOnce({
-				json: () => Promise.resolve({
-					[INITIATIVE_1]: { name: 'Initiative One', group: 'Core', url: 'https://one.com' },
-					[INITIATIVE_2]: { name: 'Initiative Two' }
-				})
+				json: () =>
+					Promise.resolve({
+						[INITIATIVE_1]: { name: 'Initiative One', group: 'Core', url: 'https://one.com' },
+						[INITIATIVE_2]: { name: 'Initiative Two' }
+					})
 			});
 
 			const result = await governance.fetchKnownInitiatives();
@@ -183,10 +184,11 @@ describe('GovernanceStore Integration', () => {
 			const { governance } = await import('#lib/stores/governance.svelte.js');
 
 			mockFetch.mockResolvedValueOnce({
-				json: () => Promise.resolve({
-					[INITIATIVE_1]: {},
-					[INITIATIVE_2]: {}
-				})
+				json: () =>
+					Promise.resolve({
+						[INITIATIVE_1]: {},
+						[INITIATIVE_2]: {}
+					})
 			});
 
 			const result = await governance.fetchInitiativeAddresses();
@@ -266,15 +268,16 @@ describe('GovernanceStore Integration', () => {
 			const { governance } = await import('#lib/stores/governance.svelte.js');
 
 			mockFetch.mockResolvedValueOnce({
-				json: () => Promise.resolve({
-					[INITIATIVE_1.toLowerCase()]: {
-						isBribeInitiative: true,
-						bribeToken: '0xBribeToken'
-					},
-					[INITIATIVE_2.toLowerCase()]: {
-						isBribeInitiative: false
-					}
-				})
+				json: () =>
+					Promise.resolve({
+						[INITIATIVE_1.toLowerCase()]: {
+							isBribeInitiative: true,
+							bribeToken: '0xBribeToken'
+						},
+						[INITIATIVE_2.toLowerCase()]: {
+							isBribeInitiative: false
+						}
+					})
 			});
 
 			const result = await governance.checkBribeInitiatives([INITIATIVE_1, INITIATIVE_2]);
@@ -317,25 +320,28 @@ describe('GovernanceStore Integration', () => {
 
 			// Mock fetchRegisteredInitiatives
 			mockFetch.mockResolvedValueOnce({
-				json: () => Promise.resolve({
-					[INITIATIVE_1]: { isBribeInitiative: false },
-					[INITIATIVE_2]: { isBribeInitiative: true, bribeToken: '0xToken' }
-				})
+				json: () =>
+					Promise.resolve({
+						[INITIATIVE_1]: { isBribeInitiative: false },
+						[INITIATIVE_2]: { isBribeInitiative: true, bribeToken: '0xToken' }
+					})
 			});
 
 			// Mock fetchKnownInitiatives
 			mockFetch.mockResolvedValueOnce({
-				json: () => Promise.resolve({
-					[INITIATIVE_1]: { name: 'Known Initiative 1', group: 'Core' }
-				})
+				json: () =>
+					Promise.resolve({
+						[INITIATIVE_1]: { name: 'Known Initiative 1', group: 'Core' }
+					})
 			});
 
 			// Mock checkBribeInitiatives (uses same fetch result)
 			mockFetch.mockResolvedValueOnce({
-				json: () => Promise.resolve({
-					[INITIATIVE_1.toLowerCase()]: { isBribeInitiative: false },
-					[INITIATIVE_2.toLowerCase()]: { isBribeInitiative: true, bribeToken: '0xToken' }
-				})
+				json: () =>
+					Promise.resolve({
+						[INITIATIVE_1.toLowerCase()]: { isBribeInitiative: false },
+						[INITIATIVE_2.toLowerCase()]: { isBribeInitiative: true, bribeToken: '0xToken' }
+					})
 			});
 
 			await governance.fetchInitiatives();
@@ -691,16 +697,17 @@ describe('GovernanceStore Integration', () => {
 			const { governance } = await import('#lib/stores/governance.svelte.js');
 
 			mockFetch.mockResolvedValueOnce({
-				json: () => Promise.resolve([
-					{
-						epoch: 5,
-						initiative: INITIATIVE_1,
-						voteLQTY: '1000',
-						vetoLQTY: '0',
-						voteOffset: '500',
-						vetoOffset: '0'
-					}
-				])
+				json: () =>
+					Promise.resolve([
+						{
+							epoch: 5,
+							initiative: INITIATIVE_1,
+							voteLQTY: '1000',
+							vetoLQTY: '0',
+							voteOffset: '500',
+							vetoOffset: '0'
+						}
+					])
 			});
 
 			const result = await governance.fetchUserAllocationHistory(USER_ADDRESS);
@@ -756,15 +763,16 @@ describe('GovernanceStore Integration', () => {
 			const { governance } = await import('#lib/stores/governance.svelte.js');
 
 			mockFetch.mockResolvedValueOnce({
-				json: () => Promise.resolve([
-					{
-						epoch: 5,
-						voteLQTY: '10000',
-						vetoLQTY: '500',
-						voteOffset: '5000',
-						vetoOffset: '250'
-					}
-				])
+				json: () =>
+					Promise.resolve([
+						{
+							epoch: 5,
+							voteLQTY: '10000',
+							vetoLQTY: '500',
+							voteOffset: '5000',
+							vetoOffset: '250'
+						}
+					])
 			});
 
 			const result = await governance.fetchTotalAllocationHistory(INITIATIVE_1);
@@ -861,7 +869,12 @@ describe('GovernanceStore Integration', () => {
 			const { governance } = await import('#lib/stores/governance.svelte.js');
 
 			governance.initiatives = [
-				{ address: INITIATIVE_1, name: 'Test Initiative', registered: true, isBribeInitiative: false }
+				{
+					address: INITIATIVE_1,
+					name: 'Test Initiative',
+					registered: true,
+					isBribeInitiative: false
+				}
 			];
 			governance.initiativeStates = {
 				[INITIATIVE_1]: {
@@ -965,7 +978,9 @@ describe('GovernanceStore Integration', () => {
 				]
 			};
 
-			const result = governance.getUserVoteForInitiative(INITIATIVE_1.toUpperCase() as `0x${string}`);
+			const result = governance.getUserVoteForInitiative(
+				INITIATIVE_1.toUpperCase() as `0x${string}`
+			);
 
 			expect(result).toBeDefined();
 		});
@@ -1009,9 +1024,10 @@ describe('GovernanceStore Integration', () => {
 			});
 			// Third: checkBribeInitiatives
 			mockFetch.mockResolvedValueOnce({
-				json: () => Promise.resolve({
-					[INITIATIVE_1.toLowerCase()]: { isBribeInitiative: false }
-				})
+				json: () =>
+					Promise.resolve({
+						[INITIATIVE_1.toLowerCase()]: { isBribeInitiative: false }
+					})
 			});
 
 			// Mock contract reads for governance state
@@ -1023,13 +1039,9 @@ describe('GovernanceStore Integration', () => {
 					{ result: 100000n }
 				])
 				// fetchInitiativeStates
-				.mockResolvedValueOnce([
-					{ status: 'success', result: [3, 4n, 1000n] }
-				])
+				.mockResolvedValueOnce([{ status: 'success', result: [3, 4n, 1000n] }])
 				// fetchInitiativeVoteTotals
-				.mockResolvedValueOnce([
-					{ status: 'success', result: [1000n, 500n, 0n, 0n, 0n] }
-				]);
+				.mockResolvedValueOnce([{ status: 'success', result: [1000n, 500n, 0n, 0n, 0n] }]);
 
 			await governance.refresh();
 
@@ -1051,9 +1063,7 @@ describe('GovernanceStore Integration', () => {
 			mockReadContracts.mockResolvedValue([]);
 			mockReadContract.mockResolvedValue([0n, 0n, 0n, 0n]);
 
-			const userStateSpy = vi
-				.spyOn(governance, 'fetchUserState')
-				.mockResolvedValue(undefined);
+			const userStateSpy = vi.spyOn(governance, 'fetchUserState').mockResolvedValue(undefined);
 
 			// Hold the first refresh inside its opening round of requests.
 			let release: () => void = () => {};
@@ -1081,9 +1091,7 @@ describe('GovernanceStore Integration', () => {
 			mockReadContracts.mockResolvedValue([]);
 			mockReadContract.mockResolvedValue([0n, 0n, 0n, 0n]);
 
-			const userStateSpy = vi
-				.spyOn(governance, 'fetchUserState')
-				.mockResolvedValue(undefined);
+			const userStateSpy = vi.spyOn(governance, 'fetchUserState').mockResolvedValue(undefined);
 
 			let release: () => void = () => {};
 			const gate = new Promise<void>((resolve) => (release = resolve));

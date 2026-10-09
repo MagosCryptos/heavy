@@ -23,7 +23,7 @@ export function describeFlowStartError(error: unknown): string {
 	// position left over from another account). Say that instead of wrapping it
 	// in "could not prepare".
 	if (error.message === TROVE_NOT_OWNED_MESSAGE) {
-		return 'This loan belongs to a different account. Reconnect the wallet that owns it, or reload to see this account\'s loans.';
+		return "This loan belongs to a different account. Reconnect the wallet that owns it, or reload to see this account's loans.";
 	}
 
 	return `Could not prepare the transaction: ${error.message}`;

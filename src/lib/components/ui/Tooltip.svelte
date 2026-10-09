@@ -7,11 +7,7 @@
 		children: Snippet;
 	}
 
-	let {
-		text,
-		position = 'top',
-		children
-	}: Props = $props();
+	let { text, position = 'top', children }: Props = $props();
 
 	let visible = $state(false);
 
@@ -28,11 +24,13 @@
 	class="tooltip-wrapper"
 	tabindex="0"
 	aria-describedby={visible && text ? tooltipId : undefined}
-	onmouseenter={() => visible = true}
-	onmouseleave={() => visible = false}
-	onfocusin={() => visible = true}
-	onfocusout={() => visible = false}
-	onkeydown={(e) => { if (e.key === 'Escape') visible = false; }}
+	onmouseenter={() => (visible = true)}
+	onmouseleave={() => (visible = false)}
+	onfocusin={() => (visible = true)}
+	onfocusout={() => (visible = false)}
+	onkeydown={(e) => {
+		if (e.key === 'Escape') visible = false;
+	}}
 >
 	{@render children()}
 	{#if visible && text}

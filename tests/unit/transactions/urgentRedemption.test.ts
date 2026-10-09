@@ -22,13 +22,14 @@ import {
 const ONE = 10n ** 18n;
 const PRICE = 2000n * ONE; // $2000
 
-function trove(
-	troveId: bigint,
-	debt: bigint,
-	coll: bigint,
-	price: bigint = PRICE
-): TroveWithICR {
-	return { troveId, debt, coll, interestRate: 5n * 10n ** 16n, icr: calculateICR(coll, debt, price) };
+function trove(troveId: bigint, debt: bigint, coll: bigint, price: bigint = PRICE): TroveWithICR {
+	return {
+		troveId,
+		debt,
+		coll,
+		interestRate: 5n * 10n ** 16n,
+		icr: calculateICR(coll, debt, price)
+	};
 }
 
 describe('urgent redemption math', () => {

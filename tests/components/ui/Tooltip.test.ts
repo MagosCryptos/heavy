@@ -3,8 +3,7 @@ import { mount, unmount, createRawSnippet } from 'svelte';
 import Tooltip from '#lib/components/ui/Tooltip.svelte';
 
 // Typed children snippet: component tests must pass a real Snippet
-const text = (value: string) =>
-	createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
+const text = (value: string) => createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
 describe('Tooltip', () => {
 	it('renders wrapper element', () => {

@@ -36,8 +36,8 @@
 		<div class="empty">
 			<p class="empty-title">No transaction in progress.</p>
 			<p class="empty-hint">
-				Start a borrow, earn, stake, or redeem action and its progress will appear here and in
-				the transaction dialog.
+				Start a borrow, earn, stake, or redeem action and its progress will appear here and in the
+				transaction dialog.
 			</p>
 			<Button variant="secondary" onclick={() => goto(resolve('/'))}>Back to dashboard</Button>
 		</div>

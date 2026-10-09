@@ -251,8 +251,8 @@
 			/>
 			<p class="repay-hint">
 				{#if repayFromCollateral}
-					Part of your collateral is swapped to BOLD to clear the debt; the rest is returned to
-					you. Required for leveraged positions, which hold no BOLD to repay with.
+					Part of your collateral is swapped to BOLD to clear the debt; the rest is returned to you.
+					Required for leveraged positions, which hold no BOLD to repay with.
 				{:else}
 					The full debt is repaid from the BOLD in your wallet.
 				{/if}
@@ -274,8 +274,8 @@
 
 	<!-- Warning -->
 	<Alert variant="warning" title="Important">
-		This action will close your loan position entirely.
-		You will need to open a new loan if you want to borrow again.
+		This action will close your loan position entirely. You will need to open a new loan if you want
+		to borrow again.
 	</Alert>
 
 	<!-- Confirmation -->
@@ -289,9 +289,7 @@
 	{/if}
 
 	{#if !wallet.isConnected}
-		<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
-			Connect Wallet
-		</Button>
+		<Button variant="primary" size="lg" onclick={() => wallet.connect()}>Connect Wallet</Button>
 	{:else}
 		<Button
 			variant="negative"

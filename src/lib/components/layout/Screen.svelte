@@ -8,12 +8,7 @@
 		actions?: Snippet;
 	}
 
-	let {
-		title = '',
-		subtitle = '',
-		children,
-		actions
-	}: Props = $props();
+	let { title = '', subtitle = '', children, actions }: Props = $props();
 </script>
 
 <main class="screen">

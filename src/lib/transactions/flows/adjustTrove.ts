@@ -32,7 +32,9 @@ function usesZapper(branchId: number): boolean {
 /**
  * Build steps for adjusting a trove
  */
-export async function getAdjustTroveSteps(request: AdjustTroveRequest): Promise<TxStepDefinition[]> {
+export async function getAdjustTroveSteps(
+	request: AdjustTroveRequest
+): Promise<TxStepDefinition[]> {
 	// The troveId comes from whatever the loan page had on screen; the signer is
 	// whoever is connected now. Nothing downstream re-checks that they belong
 	// together, and adding collateral or repaying is permitted to any caller.
@@ -58,7 +60,11 @@ export async function getAdjustTroveSteps(request: AdjustTroveRequest): Promise<
 				id: 'approveCollateral',
 				label: `Approve ${collSymbol}`,
 				execute: async () => {
-					return approveCollateralForBorrowing(request.account, request.branchId, request.collateralChange);
+					return approveCollateralForBorrowing(
+						request.account,
+						request.branchId,
+						request.collateralChange
+					);
 				}
 			});
 		}
@@ -226,14 +232,7 @@ async function executeAdjustTrove(request: AdjustTroveRequest): Promise<`0x${str
 		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'adjustTrove',
-		args: [
-			troveIdBn,
-			collChange,
-			isCollIncrease,
-			debtChange,
-			isDebtIncrease,
-			request.maxUpfrontFee
-		]
+		args: [troveIdBn, collChange, isCollIncrease, debtChange, isDebtIncrease, request.maxUpfrontFee]
 	});
 }
 

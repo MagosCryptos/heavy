@@ -78,9 +78,7 @@ describe('RpcHealthStore Integration', () => {
 
 		it('keeps the previous block number on failure', async () => {
 			const rpcHealth = await importStore();
-			mockGetBlockNumber
-				.mockResolvedValueOnce(123n)
-				.mockRejectedValueOnce(new Error('down'));
+			mockGetBlockNumber.mockResolvedValueOnce(123n).mockRejectedValueOnce(new Error('down'));
 
 			await rpcHealth.checkRpcHealth();
 			await rpcHealth.checkRpcHealth();
@@ -91,9 +89,7 @@ describe('RpcHealthStore Integration', () => {
 
 		it('clears isDown on recovery', async () => {
 			const rpcHealth = await importStore();
-			mockGetBlockNumber
-				.mockRejectedValueOnce(new Error('down'))
-				.mockResolvedValueOnce(456n);
+			mockGetBlockNumber.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce(456n);
 
 			await rpcHealth.checkRpcHealth();
 			expect(rpcHealth.isDown).toBe(true);

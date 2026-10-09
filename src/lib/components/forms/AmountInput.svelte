@@ -77,9 +77,7 @@
 				<span></span>
 			{/if}
 			{#if maxValue}
-				<button type="button" class="max-button" onclick={handleMax} {disabled}>
-					Max
-				</button>
+				<button type="button" class="max-button" onclick={handleMax} {disabled}> Max </button>
 			{/if}
 		</div>
 	</div>

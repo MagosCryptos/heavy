@@ -188,9 +188,7 @@
 				<div class="pool-description">
 					Earn yield on BOLD through Yearn's optimized vault strategies.
 				</div>
-				<Button variant="tertiary" size="sm">
-					View on Yearn ↗
-				</Button>
+				<Button variant="tertiary" size="sm">View on Yearn ↗</Button>
 			</a>
 		{/if}
 	</div>
@@ -274,8 +272,13 @@
 	}
 
 	@keyframes pulse {
-		0%, 100% { opacity: 0.5; }
-		50% { opacity: 1; }
+		0%,
+		100% {
+			opacity: 0.5;
+		}
+		50% {
+			opacity: 1;
+		}
 	}
 
 	/* SBOLD/YBOLD badges */

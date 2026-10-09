@@ -53,7 +53,7 @@ describe('TrovesStore account switching', () => {
 		vi.doUnmock('#lib/stores/prices.svelte.js');
 	});
 
-	it('drops the previous account\'s troves before the new query resolves', async () => {
+	it("drops the previous account's troves before the new query resolves", async () => {
 		const { troves } = await import('#lib/stores/troves.svelte.js');
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
@@ -77,7 +77,7 @@ describe('TrovesStore account switching', () => {
 		expect(troves.troves.map((t) => t.troveId)).toEqual(['222']);
 	});
 
-	it('leaves no troves behind when the new account\'s fetch fails', async () => {
+	it("leaves no troves behind when the new account's fetch fails", async () => {
 		const { troves } = await import('#lib/stores/troves.svelte.js');
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });

@@ -4,7 +4,8 @@ import type { BranchId } from '#lib/types/index.js';
 
 // Mock addresses
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
-const MOCK_TX_HASH = '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
+const MOCK_TX_HASH =
+	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
 const MOCK_TROVE_ID = '12345';
 
 // Mock result of TroveManager.getLatestTroveData() — the close flow approves
@@ -226,7 +227,8 @@ describe('CloseTrove Flow Integration', () => {
 
 			it('skips approval with max uint256 allowance', async () => {
 				const mockDebt = 2000000000000000000000n;
-				const maxUint256 = 115792089237316195423570985008687907853269984665640564039457584007913129639935n;
+				const maxUint256 =
+					115792089237316195423570985008687907853269984665640564039457584007913129639935n;
 				mockReadContract
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(maxUint256);
@@ -686,9 +688,7 @@ describe('CloseTrove Flow Integration', () => {
 		};
 
 		it('handles zero debt trove', async () => {
-			mockReadContract
-				.mockResolvedValueOnce(createMockTroveData(0n))
-				.mockResolvedValueOnce(0n); // No allowance needed for 0 debt
+			mockReadContract.mockResolvedValueOnce(createMockTroveData(0n)).mockResolvedValueOnce(0n); // No allowance needed for 0 debt
 
 			const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
 

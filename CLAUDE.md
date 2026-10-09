@@ -36,7 +36,9 @@ bun run test:run -- tests/unit/transactions/hints.test.ts  # Run single test fil
 ## Architecture
 
 ### State Management (`src/lib/stores/`)
+
 Uses Svelte 5 runes with class-based stores. Each store is a singleton class using `$state` and `$derived` runes:
+
 - `wallet.svelte.ts` - Connection state via wagmi
 - `positions.svelte.ts` - User's earn/loan/stake positions
 - `troves.svelte.ts` - User's trove (loan) data
@@ -49,7 +51,9 @@ Uses Svelte 5 runes with class-based stores. Each store is a singleton class usi
 - `delegates.svelte.ts` - Known delegates information
 
 ### Transaction System (`src/lib/transactions/`)
+
 Multi-step transaction flows with approval handling:
+
 - `types.ts` - Request/response types for all flows (borrow, repay, stake, etc.)
 - `context.svelte.ts` - Global transaction state manager
 - `flows/` - Flow definitions: `openBorrow`, `adjustTrove`, `closeTrove`, `earnDeposit`, `earnWithdraw`, `stake`, `leverage`, `governance`, `sbold`, etc.
@@ -57,15 +61,18 @@ Multi-step transaction flows with approval handling:
 - `approvals.ts` - ERC20 approval checking/execution
 
 ### Web3 Layer (`src/lib/web3/`)
+
 - `appkit.ts` - WalletConnect/Reown modal integration
 - `contracts.ts` - Contract getters with typed ABIs: `getBranchContract(branchId, 'TroveManager')`, `getProtocolContract('Governance')`
 - `config.ts` - Chain configuration from env vars
 - `env.ts` - Branch configs (ETH/WSTETH/RETH) and protocol contract addresses
 
 ### Data Fetching (`src/lib/graphql/`)
+
 GraphQL client for The Graph subgraph queries. Protocol data fetched via `graphql-request`.
 
 ### Components (`src/lib/components/`)
+
 - `ui/` - Base components (Button, Input, Modal, Tabs, Slider, etc.)
 - `forms/` - Form inputs (AmountInput, CollateralSelector, InterestRateField)
 - `layout/` - App shell (TopBar, BottomBar, Screen)
@@ -75,7 +82,9 @@ GraphQL client for The Graph subgraph queries. Protocol data fetched via `graphq
 - `delegation/` - Batch manager delegation
 
 ### Routes (`src/routes/`)
+
 SvelteKit file-based routing:
+
 - `/` - Dashboard with protocol stats
 - `/borrow` - Open new loan
 - `/loan/[id]` - Manage existing loan
@@ -89,18 +98,23 @@ SvelteKit file-based routing:
 - `/transactions` - Transaction history
 
 ### Contract ABIs (`src/lib/abi/`)
+
 TypeScript ABI definitions for all Liquity V2 contracts.
 
 ### SBOLD Utilities (`src/lib/sbold/`)
+
 SBOLD vault integration (K3 Capital managed auto-compounding vault):
+
 - Position fetching and stats
 - Deposit/redeem previews
 - Weighted APR calculation across stability pools
 
 ### Leverage Utilities (`src/lib/leverage/`)
+
 Leverage/multiply position calculations and helpers.
 
 ### Types (`src/lib/types/`)
+
 Core types: `BranchId` (0|1|2), `CollateralSymbol` (ETH|WSTETH|RETH), position interfaces, governance types.
 
 ## Liquity V2 Protocol Architecture
@@ -109,20 +123,21 @@ Reference implementation in `submodules/bold/` (added as git submodule).
 
 ### Core Contracts
 
-| Contract | Purpose |
-|----------|---------|
-| **TroveManager** | Manages troves (CDPs), liquidations, interest rates, batch management |
-| **BorrowerOperations** | User-facing: open/adjust/close troves, collateral deposits |
-| **StabilityPool** | BOLD deposits for liquidation offsets, distributes collateral rewards |
-| **SortedTroves** | Doubly linked list of troves sorted by interest rate (descending) |
-| **ActivePool** | Holds collateral and tracks BOLD debt for active troves |
-| **DefaultPool** | Holds collateral/debt from liquidations pending redistribution |
-| **CollateralRegistry** | Coordinates up to 10 collateral branches, unified BOLD token |
-| **Governance** | LQTY staking, voting power allocation to initiatives |
+| Contract               | Purpose                                                               |
+| ---------------------- | --------------------------------------------------------------------- |
+| **TroveManager**       | Manages troves (CDPs), liquidations, interest rates, batch management |
+| **BorrowerOperations** | User-facing: open/adjust/close troves, collateral deposits            |
+| **StabilityPool**      | BOLD deposits for liquidation offsets, distributes collateral rewards |
+| **SortedTroves**       | Doubly linked list of troves sorted by interest rate (descending)     |
+| **ActivePool**         | Holds collateral and tracks BOLD debt for active troves               |
+| **DefaultPool**        | Holds collateral/debt from liquidations pending redistribution        |
+| **CollateralRegistry** | Coordinates up to 10 collateral branches, unified BOLD token          |
+| **Governance**         | LQTY staking, voting power allocation to initiatives                  |
 
 ### Multi-Collateral Branch System
 
 Each collateral type (ETH, wstETH, rETH) has its own complete contract ecosystem:
+
 - Own TroveManager, BorrowerOperations, StabilityPool, SortedTroves, ActivePool, DefaultPool
 - Per-branch parameters: CCR (150-160%), MCR (110-120%), liquidation penalties (5-20%)
 - Single BOLD stablecoin issued across all branches
@@ -132,6 +147,7 @@ Each collateral type (ETH, wstETH, rETH) has its own complete contract ecosystem
 **Troves**: Collateralized debt positions with individual interest rates (0.5%-250%). Each trove is an NFT. Troves can join "batches" for delegated rate management.
 
 **Liquidations**: Two paths:
+
 1. Stability Pool offset (5% penalty) - BOLD burned, collateral to depositors
 2. Redistribution (10-20% penalty) - debt/collateral spread to remaining troves
 

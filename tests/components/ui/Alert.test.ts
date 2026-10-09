@@ -3,8 +3,7 @@ import { mount, unmount, createRawSnippet } from 'svelte';
 import Alert from '#lib/components/ui/Alert.svelte';
 
 // Typed children snippet: component tests must pass a real Snippet
-const text = (value: string) =>
-	createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
+const text = (value: string) => createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
 describe('Alert', () => {
 	it('renders with info variant by default', () => {

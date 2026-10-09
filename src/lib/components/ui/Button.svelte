@@ -20,12 +20,7 @@
 	}: Props = $props();
 </script>
 
-<button
-	class="button {variant} {size}"
-	{type}
-	{disabled}
-	{onclick}
->
+<button class="button {variant} {size}" {type} {disabled} {onclick}>
 	{@render children()}
 </button>
 

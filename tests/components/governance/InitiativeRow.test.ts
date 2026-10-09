@@ -77,7 +77,11 @@ describe('InitiativeRow', () => {
 	});
 
 	it('forDisabled disables only the For button, leaving Against and the slider enabled', () => {
-		const component = mountRow({ userVote: 'against', userAllocationPercent: 20, forDisabled: true });
+		const component = mountRow({
+			userVote: 'against',
+			userAllocationPercent: 20,
+			forDisabled: true
+		});
 		flushSync();
 
 		const buttons = Array.from(document.querySelectorAll('button'));

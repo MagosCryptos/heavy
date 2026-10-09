@@ -431,7 +431,9 @@ describe('DelegatesStore Integration', () => {
 
 			expect(result).toHaveLength(1);
 			expect(result[0].address).toBe(DELEGATE_1.toLowerCase());
-			expect(result[0].interestRate).toBe(BigInt(mockBatchData.interestBatches[0].annualInterestRate));
+			expect(result[0].interestRate).toBe(
+				BigInt(mockBatchData.interestBatches[0].annualInterestRate)
+			);
 			expect(result[0].fee).toBeCloseTo(0.01, 5); // 1%
 			expect(result[0].boldAmount).toBe(BigInt(mockBatchData.interestBatches[0].debt));
 			expect(result[0].constraints.minInterestRate).toBe(5n * 10n ** 15n);
@@ -655,12 +657,9 @@ describe('DelegatesStore Integration', () => {
 
 			await delegates.fetchDelegates(1, [DELEGATE_1]);
 
-			expect(mockGraphqlRequest).toHaveBeenCalledWith(
-				'INTEREST_BATCHES_QUERY',
-				{
-					ids: [`1:${DELEGATE_1.toLowerCase()}`]
-				}
-			);
+			expect(mockGraphqlRequest).toHaveBeenCalledWith('INTEREST_BATCHES_QUERY', {
+				ids: [`1:${DELEGATE_1.toLowerCase()}`]
+			});
 		});
 	});
 });

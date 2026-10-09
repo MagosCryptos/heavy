@@ -3,7 +3,8 @@ import type { AllocateVotingPowerRequest } from '#lib/transactions/types.js';
 import type { Address } from '#lib/types/index.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
-const MOCK_TX_HASH = '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
+const MOCK_TX_HASH =
+	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
 
 const INIT_A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as Address;
 const INIT_B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as Address;
@@ -184,9 +185,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 			vetoes: [0n]
 		});
 
-		await expect(steps[0]!.execute()).rejects.toThrow(
-			/voting allocations could not be fetched/i
-		);
+		await expect(steps[0]!.execute()).rejects.toThrow(/voting allocations could not be fetched/i);
 		expect(mockWriteContract).not.toHaveBeenCalled();
 	});
 

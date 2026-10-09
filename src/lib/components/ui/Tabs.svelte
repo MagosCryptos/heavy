@@ -10,11 +10,7 @@
 		onchange?: (tabId: string) => void;
 	}
 
-	let {
-		tabs,
-		active = $bindable(tabs[0]?.id ?? ''),
-		onchange
-	}: Props = $props();
+	let { tabs, active = $bindable(tabs[0]?.id ?? ''), onchange }: Props = $props();
 
 	let tabRefs = $state<HTMLButtonElement[]>([]);
 
@@ -33,7 +29,8 @@
 	function handleKeydown(e: KeyboardEvent, index: number) {
 		let next = -1;
 		if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (index + 1) % tabs.length;
-		else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (index - 1 + tabs.length) % tabs.length;
+		else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp')
+			next = (index - 1 + tabs.length) % tabs.length;
 		else if (e.key === 'Home') next = 0;
 		else if (e.key === 'End') next = tabs.length - 1;
 		else return;

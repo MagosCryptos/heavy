@@ -153,10 +153,9 @@ async function fetchUserAllocationHistoryAddresses(account: Address): Promise<st
 		}
 	}
 
-	const data = await graphQuery<UserAllocationHistoryResponse>(
-		USER_ALLOCATION_HISTORY,
-		{ user: account.toLowerCase() }
-	);
+	const data = await graphQuery<UserAllocationHistoryResponse>(USER_ALLOCATION_HISTORY, {
+		user: account.toLowerCase()
+	});
 	return data.governanceAllocations.map((a) => a.initiative.id.toLowerCase());
 }
 

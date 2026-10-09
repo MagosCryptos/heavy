@@ -85,7 +85,8 @@
 				);
 				return {
 					...h,
-					initiativeName: initiative?.name ?? `${h.initiative.slice(0, 8)}...${h.initiative.slice(-6)}`
+					initiativeName:
+						initiative?.name ?? `${h.initiative.slice(0, 8)}...${h.initiative.slice(-6)}`
 				};
 			});
 		} catch (err) {
@@ -191,7 +192,7 @@
 
 		{#if hasMoreEpochs && !showAllEpochs}
 			<div class="show-more">
-				<Button variant="tertiary" size="sm" onclick={() => showAllEpochs = true}>
+				<Button variant="tertiary" size="sm" onclick={() => (showAllEpochs = true)}>
 					Show {epochGroups.length - 5} more epochs
 				</Button>
 			</div>
@@ -199,7 +200,7 @@
 
 		{#if showAllEpochs && hasMoreEpochs}
 			<div class="show-more">
-				<Button variant="tertiary" size="sm" onclick={() => showAllEpochs = false}>
+				<Button variant="tertiary" size="sm" onclick={() => (showAllEpochs = false)}>
 					Show less
 				</Button>
 			</div>

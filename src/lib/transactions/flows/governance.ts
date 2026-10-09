@@ -10,10 +10,7 @@ import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.
 import { writeContract, estimateGas } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
 import { BribeInitiative, Governance as GovernanceAbi } from '#lib/abi/index.js';
-import {
-	getUserAllocatedInitiatives,
-	getInitiativeCandidates
-} from '../governanceData';
+import { getUserAllocatedInitiatives, getInitiativeCandidates } from '../governanceData';
 
 // Minimum gas headroom added on top of the estimate for allocateLQTY:
 // initiative onAfterAllocateLQTY hooks and epoch-boundary snapshot
@@ -69,21 +66,14 @@ export async function getAllocateVotingPowerSteps(
 			if (!candidates.fromRemote) {
 				// Proceeding on caller-provided data alone risks an incomplete
 				// reset list and a reverting transaction
-				throw new Error(
-					'Your voting allocations could not be fetched. Please try again later.'
-				);
+				throw new Error('Your voting allocations could not be fetched. Please try again later.');
 			}
 			const initiativesToReset = await getUserAllocatedInitiatives(
 				request.account,
 				candidates.addresses
 			);
 
-			const allocateArgs = [
-				initiativesToReset,
-				args.initiatives,
-				args.votes,
-				args.vetoes
-			] as const;
+			const allocateArgs = [initiativesToReset, args.initiatives, args.votes, args.vetoes] as const;
 
 			// Estimate first (also surfaces reverts before the wallet), then
 			// top up with headroom — the estimate alone can be too low

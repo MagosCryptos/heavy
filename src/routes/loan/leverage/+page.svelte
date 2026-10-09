@@ -110,12 +110,12 @@
 	const hasSignificantChange = $derived(Math.abs(leverageChange) >= 0.1);
 	const isValidAdjustment = $derived(
 		wallet.isConnected &&
-		canAdjust &&
-		hasPrice &&
-		hasSignificantChange &&
-		!hitsMinDebtFloor &&
-		targetLeverage >= 1 &&
-		targetLeverage <= maxLeverage
+			canAdjust &&
+			hasPrice &&
+			hasSignificantChange &&
+			!hitsMinDebtFloor &&
+			targetLeverage >= 1 &&
+			targetLeverage <= maxLeverage
 	);
 
 	async function handleAdjust() {
@@ -149,7 +149,11 @@
 				};
 			} else {
 				// Sell the flash-loaned collateral for at least this much BOLD (- slippage)
-				const minBoldAmount = await getBoldAmountFromCollateral(flashLoanAmount, loan.branchId, true);
+				const minBoldAmount = await getBoldAmountFromCollateral(
+					flashLoanAmount,
+					loan.branchId,
+					true
+				);
 				request = {
 					flowId: 'updateLeverage',
 					account: wallet.address,
@@ -182,7 +186,9 @@
 
 	<div class="current-leverage">
 		<span class="label">Current Leverage</span>
-		<span class="value">{#if hasPrice}{currentLeverage.toFixed(1)}x{:else}—{/if}</span>
+		<span class="value"
+			>{#if hasPrice}{currentLeverage.toFixed(1)}x{:else}—{/if}</span
+		>
 	</div>
 
 	<div class="leverage-adjust">
@@ -205,21 +211,21 @@
 
 	{#if trove && isZombie}
 		<Alert variant="warning" title="Loan redeemed below the minimum">
-			A redemption took this loan's debt under 2,000 BOLD, so the protocol treats it as
-			inactive and rejects the adjustment leverage changes rely on. Add debt or collateral on
-			the Update Loan tab first, then come back.
+			A redemption took this loan's debt under 2,000 BOLD, so the protocol treats it as inactive and
+			rejects the adjustment leverage changes rely on. Add debt or collateral on the Update Loan tab
+			first, then come back.
 		</Alert>
 	{:else if trove && !isLeveraged}
 		<Alert variant="info" title="Not a leveraged position">
-			Leverage adjustments are only available for positions opened through Multiply. Use the
-			Update Loan tab to add or remove collateral and debt on this position.
+			Leverage adjustments are only available for positions opened through Multiply. Use the Update
+			Loan tab to add or remove collateral and debt on this position.
 		</Alert>
 	{/if}
 
 	{#if !hasPrice}
 		<Alert variant="warning" title="Price Unavailable">
-			The live collateral price could not be fetched. Leverage adjustments are disabled until
-			it is available, as all projections depend on it.
+			The live collateral price could not be fetched. Leverage adjustments are disabled until it is
+			available, as all projections depend on it.
 		</Alert>
 	{/if}
 
@@ -231,13 +237,13 @@
 
 			{#if isIncreasing}
 				<Alert variant="warning" title="Leverage Increase">
-					Increasing leverage will borrow more BOLD and buy additional collateral.
-					This increases your exposure and liquidation risk.
+					Increasing leverage will borrow more BOLD and buy additional collateral. This increases
+					your exposure and liquidation risk.
 				</Alert>
 			{:else}
 				<Alert variant="info" title="Leverage Decrease">
-					Decreasing leverage will sell some collateral to repay BOLD debt.
-					This reduces your exposure and liquidation risk.
+					Decreasing leverage will sell some collateral to repay BOLD debt. This reduces your
+					exposure and liquidation risk.
 				</Alert>
 			{/if}
 
@@ -245,7 +251,8 @@
 				<div class="stat">
 					<span class="stat-label">Projected Collateral</span>
 					<span class="stat-value">
-						<Amount value={projectedDeposit} decimals={4} /> {loan.collateralSymbol}
+						<Amount value={projectedDeposit} decimals={4} />
+						{loan.collateralSymbol}
 					</span>
 				</div>
 				<div class="stat">
@@ -263,7 +270,10 @@
 				<div class="stat">
 					<span class="stat-label">Risk Level</span>
 					<!-- RiskBadge has no 'liquidatable' level — map to its severest -->
-					<RiskBadge level={projectedRisk === 'liquidatable' ? 'critical' : projectedRisk} showLabel />
+					<RiskBadge
+						level={projectedRisk === 'liquidatable' ? 'critical' : projectedRisk}
+						showLabel
+					/>
 				</div>
 			</div>
 		</div>
@@ -271,16 +281,13 @@
 
 	{#if hitsMinDebtFloor}
 		<Alert variant="warning" title="Below the minimum debt">
-			An open loan must keep at least {MIN_DEBT_BOLD.toLocaleString()} BOLD of debt, so this
-			target can't be reached. Lower the leverage less, or close the position entirely from
-			the Close Loan tab.
+			An open loan must keep at least {MIN_DEBT_BOLD.toLocaleString()} BOLD of debt, so this target can't
+			be reached. Lower the leverage less, or close the position entirely from the Close Loan tab.
 		</Alert>
 	{/if}
 
 	{#if !wallet.isConnected}
-		<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
-			Connect Wallet
-		</Button>
+		<Button variant="primary" size="lg" onclick={() => wallet.connect()}>Connect Wallet</Button>
 	{:else}
 		<Button
 			variant="primary"

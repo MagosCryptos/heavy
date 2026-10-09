@@ -66,8 +66,11 @@
 		<span class="selection-totals">
 			{selectedTroves.length} selected
 			{#if selectedTroves.length > 0}
-				· <Amount value={Number(formatEther(totalDebt))} decimals={2} /> BOLD debt
-				· <Amount value={Number(formatEther(totalColl))} decimals={4} /> {symbol}
+				· <Amount value={Number(formatEther(totalDebt))} decimals={2} /> BOLD debt · <Amount
+					value={Number(formatEther(totalColl))}
+					decimals={4}
+				/>
+				{symbol}
 			{/if}
 		</span>
 		<div class="selection-actions">
@@ -114,7 +117,12 @@
 
 	{#if pageCount > 1}
 		<div class="pagination">
-			<Button variant="secondary" size="sm" disabled={safePage === 0} onclick={() => (page = safePage - 1)}>
+			<Button
+				variant="secondary"
+				size="sm"
+				disabled={safePage === 0}
+				onclick={() => (page = safePage - 1)}
+			>
 				Previous
 			</Button>
 			<span class="page-info">Page {safePage + 1} of {pageCount}</span>

@@ -48,11 +48,7 @@ describe('Approval Utilities', () => {
 		it('reads allowance from contract', async () => {
 			mockReadContract.mockResolvedValue(1000000000000000000n);
 
-			const allowance = await getAllowance(
-				'0xtoken',
-				'0xowner',
-				'0xspender'
-			);
+			const allowance = await getAllowance('0xtoken', '0xowner', '0xspender');
 
 			expect(mockReadContract).toHaveBeenCalled();
 			expect(allowance).toBe(1000000000000000000n);
@@ -63,12 +59,7 @@ describe('Approval Utilities', () => {
 		it('returns true when allowance is less than amount', async () => {
 			mockReadContract.mockResolvedValue(500n);
 
-			const needs = await needsApproval(
-				'0xtoken',
-				'0xowner',
-				'0xspender',
-				1000n
-			);
+			const needs = await needsApproval('0xtoken', '0xowner', '0xspender', 1000n);
 
 			expect(needs).toBe(true);
 		});
@@ -76,12 +67,7 @@ describe('Approval Utilities', () => {
 		it('returns false when allowance is sufficient', async () => {
 			mockReadContract.mockResolvedValue(2000n);
 
-			const needs = await needsApproval(
-				'0xtoken',
-				'0xowner',
-				'0xspender',
-				1000n
-			);
+			const needs = await needsApproval('0xtoken', '0xowner', '0xspender', 1000n);
 
 			expect(needs).toBe(false);
 		});
@@ -89,12 +75,7 @@ describe('Approval Utilities', () => {
 		it('returns false when allowance equals amount', async () => {
 			mockReadContract.mockResolvedValue(1000n);
 
-			const needs = await needsApproval(
-				'0xtoken',
-				'0xowner',
-				'0xspender',
-				1000n
-			);
+			const needs = await needsApproval('0xtoken', '0xowner', '0xspender', 1000n);
 
 			expect(needs).toBe(false);
 		});
@@ -143,11 +124,7 @@ describe('Approval Utilities', () => {
 		it('returns false when already approved', async () => {
 			mockReadContract.mockResolvedValue(10000n);
 
-			const needs = await needsCollateralApproval(
-				1,
-				'0xowner',
-				1000n
-			);
+			const needs = await needsCollateralApproval(1, '0xowner', 1000n);
 
 			expect(needs).toBe(false);
 		});
@@ -157,11 +134,7 @@ describe('Approval Utilities', () => {
 		it('checks BOLD allowance for BorrowerOperations', async () => {
 			mockReadContract.mockResolvedValue(0n);
 
-			const needs = await needsBoldApproval(
-				0,
-				'0xowner',
-				5000n
-			);
+			const needs = await needsBoldApproval(0, '0xowner', 5000n);
 
 			expect(mockReadContract).toHaveBeenCalled();
 			expect(needs).toBe(true);
@@ -172,11 +145,7 @@ describe('Approval Utilities', () => {
 		it('checks BOLD allowance for StabilityPool', async () => {
 			mockReadContract.mockResolvedValue(0n);
 
-			const needs = await needsBoldApprovalForStabilityPool(
-				0,
-				'0xowner',
-				5000n
-			);
+			const needs = await needsBoldApprovalForStabilityPool(0, '0xowner', 5000n);
 
 			expect(mockReadContract).toHaveBeenCalled();
 			expect(needs).toBe(true);

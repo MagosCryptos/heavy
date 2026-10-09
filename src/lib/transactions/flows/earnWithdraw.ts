@@ -35,7 +35,9 @@ export function resolveClaimRewards(
 /**
  * Build steps for withdrawing from stability pool
  */
-export async function getEarnWithdrawSteps(request: EarnWithdrawRequest): Promise<TxStepDefinition[]> {
+export async function getEarnWithdrawSteps(
+	request: EarnWithdrawRequest
+): Promise<TxStepDefinition[]> {
 	const steps: TxStepDefinition[] = [];
 
 	// Single step: withdraw (optionally claiming rewards)
@@ -79,7 +81,10 @@ export function getEarnWithdrawFlowDefinition(request: EarnWithdrawRequest) {
 			request.claimRewards
 				? `Successfully withdrew BOLD and claimed ${collSymbol} rewards`
 				: `Successfully withdrew BOLD from ${collSymbol} Stability Pool`,
-		getBackLink: (): TxFlowLink => ({ path: `earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
+		getBackLink: (): TxFlowLink => ({
+			path: `earn/${collSymbol.toLowerCase()}`,
+			label: 'Back to Earn'
+		}),
 		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }
@@ -126,7 +131,10 @@ export function getEarnClaimFlowDefinition(request: EarnClaimRequest) {
 		title: 'Claim Stability Pool Rewards',
 		getSteps: () => getEarnClaimSteps(request),
 		getSuccessMessage: () => `Successfully claimed ${collSymbol} rewards`,
-		getBackLink: (): TxFlowLink => ({ path: `earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
+		getBackLink: (): TxFlowLink => ({
+			path: `earn/${collSymbol.toLowerCase()}`,
+			label: 'Back to Earn'
+		}),
 		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }
@@ -175,7 +183,10 @@ export function getEarnClaimCollFlowDefinition(request: EarnClaimCollRequest) {
 		title: 'Claim Stashed Collateral',
 		getSteps: () => getEarnClaimCollSteps(request),
 		getSuccessMessage: () => `Successfully claimed your stashed ${collSymbol}`,
-		getBackLink: (): TxFlowLink => ({ path: `earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
+		getBackLink: (): TxFlowLink => ({
+			path: `earn/${collSymbol.toLowerCase()}`,
+			label: 'Back to Earn'
+		}),
 		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }
@@ -183,7 +194,9 @@ export function getEarnClaimCollFlowDefinition(request: EarnClaimCollRequest) {
 /**
  * Build steps for compounding BOLD rewards (re-deposit yield without claiming collateral)
  */
-export async function getEarnCompoundSteps(request: EarnCompoundRequest): Promise<TxStepDefinition[]> {
+export async function getEarnCompoundSteps(
+	request: EarnCompoundRequest
+): Promise<TxStepDefinition[]> {
 	return [
 		{
 			id: 'compound',
@@ -223,7 +236,10 @@ export function getEarnCompoundFlowDefinition(request: EarnCompoundRequest) {
 		title: 'Compound BOLD Rewards',
 		getSteps: () => getEarnCompoundSteps(request),
 		getSuccessMessage: () => `Successfully compounded BOLD rewards in ${collSymbol} Stability Pool`,
-		getBackLink: (): TxFlowLink => ({ path: `earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
+		getBackLink: (): TxFlowLink => ({
+			path: `earn/${collSymbol.toLowerCase()}`,
+			label: 'Back to Earn'
+		}),
 		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }

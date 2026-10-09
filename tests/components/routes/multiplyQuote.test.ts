@@ -112,71 +112,79 @@ describe('multiply form: quote / submit consistency', () => {
 		vi.resetModules();
 	});
 
-	it('submits the deposit the quote was built from, not a later edit', async () => {
-		// Hold the quote open so the deposit can be edited mid-flight.
-		let releaseQuote: (params: unknown) => void = () => {};
-		mockCalculateLeverageParams.mockReturnValue(
-			new Promise((resolve) => {
-				releaseQuote = resolve;
-			})
-		);
+	it(
+		'submits the deposit the quote was built from, not a later edit',
+		async () => {
+			// Hold the quote open so the deposit can be edited mid-flight.
+			let releaseQuote: (params: unknown) => void = () => {};
+			mockCalculateLeverageParams.mockReturnValue(
+				new Promise((resolve) => {
+					releaseQuote = resolve;
+				})
+			);
 
-		const target = await mountPage();
+			const target = await mountPage();
 
-		setInput(target, 'input[inputmode="decimal"]', '2');
-		await tick();
+			setInput(target, 'input[inputmode="decimal"]', '2');
+			await tick();
 
-		const form = target.querySelector('form') as HTMLFormElement;
-		form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-		await tick();
+			const form = target.querySelector('form') as HTMLFormElement;
+			form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+			await tick();
 
-		expect(mockCalculateLeverageParams).toHaveBeenCalledWith(
-			10n ** 18n * 2n,
-			expect.any(Number),
-			0
-		);
+			expect(mockCalculateLeverageParams).toHaveBeenCalledWith(
+				10n ** 18n * 2n,
+				expect.any(Number),
+				0
+			);
 
-		// The user shrinks the deposit while the quote is in flight.
-		setInput(target, 'input[inputmode="decimal"]', '1');
-		await tick();
+			// The user shrinks the deposit while the quote is in flight.
+			setInput(target, 'input[inputmode="decimal"]', '1');
+			await tick();
 
-		releaseQuote({
-			flashLoanAmount: 10n ** 18n * 2n,
-			boldAmount: 4000n * 10n ** 18n,
-			totalDeposit: 10n ** 18n * 4n,
-			priceImpact: 0
-		});
-		await tick();
-		await tick();
+			releaseQuote({
+				flashLoanAmount: 10n ** 18n * 2n,
+				boldAmount: 4000n * 10n ** 18n,
+				totalDeposit: 10n ** 18n * 4n,
+				priceImpact: 0
+			});
+			await tick();
+			await tick();
 
-		// Before the fix this started a flow carrying 1 ETH of collateral against
-		// a flash loan quoted for 2 ETH — a 3x position from a 2x request.
-		expect(mockStartFlow).not.toHaveBeenCalled();
-		// ...and the user is told why, rather than the form silently doing nothing.
-		expect(target.textContent).toContain('changed while we were quoting');
-	}, MOUNT_TEST_TIMEOUT);
+			// Before the fix this started a flow carrying 1 ETH of collateral against
+			// a flash loan quoted for 2 ETH — a 3x position from a 2x request.
+			expect(mockStartFlow).not.toHaveBeenCalled();
+			// ...and the user is told why, rather than the form silently doing nothing.
+			expect(target.textContent).toContain('changed while we were quoting');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 
-	it('submits normally when nothing changes during the quote', async () => {
-		mockCalculateLeverageParams.mockResolvedValue({
-			flashLoanAmount: 10n ** 18n * 2n,
-			boldAmount: 4000n * 10n ** 18n,
-			totalDeposit: 10n ** 18n * 4n,
-			priceImpact: 0
-		});
+	it(
+		'submits normally when nothing changes during the quote',
+		async () => {
+			mockCalculateLeverageParams.mockResolvedValue({
+				flashLoanAmount: 10n ** 18n * 2n,
+				boldAmount: 4000n * 10n ** 18n,
+				totalDeposit: 10n ** 18n * 4n,
+				priceImpact: 0
+			});
 
-		const target = await mountPage();
+			const target = await mountPage();
 
-		setInput(target, 'input[inputmode="decimal"]', '2');
-		await tick();
+			setInput(target, 'input[inputmode="decimal"]', '2');
+			await tick();
 
-		const form = target.querySelector('form') as HTMLFormElement;
-		form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-		await tick();
-		await tick();
+			const form = target.querySelector('form') as HTMLFormElement;
+			form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+			await tick();
+			await tick();
 
-		expect(mockStartFlow).toHaveBeenCalledTimes(1);
-		const request = mockStartFlow.mock.calls[0][0];
-		expect(request.collateralAmount).toBe(10n ** 18n * 2n);
-		expect(request.flashLoanAmount).toBe(10n ** 18n * 2n);
-	}, MOUNT_TEST_TIMEOUT);
+			expect(mockStartFlow).toHaveBeenCalledTimes(1);
+			const request = mockStartFlow.mock.calls[0][0];
+			expect(request.collateralAmount).toBe(10n ** 18n * 2n);
+			expect(request.flashLoanAmount).toBe(10n ** 18n * 2n);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 });

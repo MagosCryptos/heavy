@@ -9,11 +9,7 @@
 		children: Snippet;
 	};
 
-	let {
-		variant = 'info',
-		title = '',
-		children
-	}: Props = $props();
+	let { variant = 'info', title = '', children }: Props = $props();
 </script>
 
 <div class="alert {variant}">

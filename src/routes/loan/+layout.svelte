@@ -223,8 +223,8 @@
 		{#if isShutdown}
 			<div class="shutdown-alert">
 				<Alert variant="error" title="Branch Shutdown">
-					The {loan.collateralSymbol} branch is in shutdown mode. Loan adjustments are not
-					available. You can only close your loan.
+					The {loan.collateralSymbol} branch is in shutdown mode. Loan adjustments are not available.
+					You can only close your loan.
 				</Alert>
 			</div>
 		{/if}
@@ -233,9 +233,8 @@
 			<div class="zombie-alert">
 				<Alert variant="warning" title="Loan redeemed below the minimum">
 					A redemption took this loan's debt under 2,000 BOLD, so the protocol has marked it
-					inactive. You can still add collateral, borrow, repay or close it — but the
-					interest rate is locked and leverage is unavailable until the debt is back above
-					the minimum.
+					inactive. You can still add collateral, borrow, repay or close it — but the interest rate
+					is locked and leverage is unavailable until the debt is back above the minimum.
 				</Alert>
 			</div>
 		{/if}

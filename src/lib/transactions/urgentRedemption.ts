@@ -66,10 +66,7 @@ export function addICRToTroves(troves: RedeemableTrove[], price: bigint): TroveW
  * The BOLD value a trove can actually absorb in an urgent redemption:
  * capped by its debt, and by its collateral valued net of the 2% bonus.
  */
-export function effectiveRedeemable(
-	trove: { coll: bigint; debt: bigint },
-	price: bigint
-): bigint {
+export function effectiveRedeemable(trove: { coll: bigint; debt: bigint }, price: bigint): bigint {
 	const collBold = (trove.coll * price) / URGENT_REDEMPTION_BONUS_MULTIPLIER;
 	return trove.debt < collBold ? trove.debt : collBold;
 }

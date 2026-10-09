@@ -3,7 +3,12 @@
 import { writeContract, readContract } from '@wagmi/core';
 import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { getSboldContract, isSboldEnabled, SBOLD_ADDRESS } from '#lib/sbold/index.js';
-import type { SboldDepositRequest, SboldRedeemRequest, TxStepDefinition, TxFlowLink } from '../types';
+import type {
+	SboldDepositRequest,
+	SboldRedeemRequest,
+	TxStepDefinition,
+	TxFlowLink
+} from '../types';
 import { maxUint256 } from 'viem';
 
 /**

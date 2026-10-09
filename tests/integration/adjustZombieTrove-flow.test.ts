@@ -3,7 +3,8 @@ import type { AdjustTroveRequest } from '#lib/transactions/types.js';
 import type { BranchId } from '#lib/types/index.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
-const MOCK_TX_HASH = '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
+const MOCK_TX_HASH =
+	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
 const MOCK_TROVE_ID = '12345';
 
 // TroveManager.Status: 1 = active, 4 = zombie

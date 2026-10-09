@@ -87,7 +87,12 @@ describe('Earn withdraw / claim / recovery flows', () => {
 
 		it('labels the step by whether rewards are claimed', async () => {
 			const { getEarnWithdrawSteps } = await import('#lib/transactions/flows/earnWithdraw.js');
-			const base = { flowId: 'earnWithdraw' as const, account: ACCOUNT, branchId: 0 as BranchId, amount: 1n };
+			const base = {
+				flowId: 'earnWithdraw' as const,
+				account: ACCOUNT,
+				branchId: 0 as BranchId,
+				amount: 1n
+			};
 			const claimSteps = await getEarnWithdrawSteps({ ...base, claimRewards: true });
 			const noClaimSteps = await getEarnWithdrawSteps({ ...base, claimRewards: false });
 			expect(claimSteps[0].label).toBe('Withdraw & Claim Rewards');
@@ -98,7 +103,11 @@ describe('Earn withdraw / claim / recovery flows', () => {
 	describe('claim (active deposit)', () => {
 		it('claims via withdrawFromSP(0, true)', async () => {
 			const { getEarnClaimSteps } = await import('#lib/transactions/flows/earnWithdraw.js');
-			const request: EarnClaimRequest = { flowId: 'earnClaim', account: ACCOUNT, branchId: 2 as BranchId };
+			const request: EarnClaimRequest = {
+				flowId: 'earnClaim',
+				account: ACCOUNT,
+				branchId: 2 as BranchId
+			};
 			const steps = await getEarnClaimSteps(request);
 			await steps[0].execute();
 
@@ -112,7 +121,11 @@ describe('Earn withdraw / claim / recovery flows', () => {
 	describe('claim collateral (no deposit left)', () => {
 		it('recovers stashed collateral via claimAllCollGains()', async () => {
 			const { getEarnClaimCollSteps } = await import('#lib/transactions/flows/earnWithdraw.js');
-			const request: EarnClaimCollRequest = { flowId: 'earnClaimColl', account: ACCOUNT, branchId: 1 as BranchId };
+			const request: EarnClaimCollRequest = {
+				flowId: 'earnClaimColl',
+				account: ACCOUNT,
+				branchId: 1 as BranchId
+			};
 			const steps = await getEarnClaimCollSteps(request);
 
 			expect(steps).toHaveLength(1);
@@ -129,7 +142,11 @@ describe('Earn withdraw / claim / recovery flows', () => {
 	describe('compound (regression: must not claim collateral)', () => {
 		it('compounds via withdrawFromSP(0, false)', async () => {
 			const { getEarnCompoundSteps } = await import('#lib/transactions/flows/earnWithdraw.js');
-			const request: EarnCompoundRequest = { flowId: 'earnCompound', account: ACCOUNT, branchId: 0 as BranchId };
+			const request: EarnCompoundRequest = {
+				flowId: 'earnCompound',
+				account: ACCOUNT,
+				branchId: 0 as BranchId
+			};
 			const steps = await getEarnCompoundSteps(request);
 			await steps[0].execute();
 

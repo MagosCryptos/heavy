@@ -45,7 +45,7 @@
 	// Match case-insensitively: callers pass canonical uppercase symbols
 	// ('WSTETH'/'RETH') while the display list uses mixed case ('wstETH'/'rETH').
 	const symbolEq = (a?: string, b?: string) => a?.toLowerCase() === b?.toLowerCase();
-	const selectedCollateral = $derived(collaterals.find(c => symbolEq(c.symbol, value)));
+	const selectedCollateral = $derived(collaterals.find((c) => symbolEq(c.symbol, value)));
 
 	async function open() {
 		if (disabled) return;
@@ -148,18 +148,21 @@
 				</div>
 			</div>
 		{/if}
-		<svg class="chevron" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
+		<svg
+			class="chevron"
+			width="20"
+			height="20"
+			viewBox="0 0 20 20"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+		>
 			<polyline points="5,8 10,13 15,8" />
 		</svg>
 	</button>
 
 	{#if isOpen}
-		<div
-			class="menu"
-			role="listbox"
-			id={listboxId}
-			aria-labelledby={label ? labelId : undefined}
-		>
+		<div class="menu" role="listbox" id={listboxId} aria-labelledby={label ? labelId : undefined}>
 			{#each collaterals as collateral, i (collateral.symbol)}
 				<button
 					bind:this={optionRefs[i]}

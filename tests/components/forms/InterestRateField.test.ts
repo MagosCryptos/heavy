@@ -9,11 +9,11 @@ const { statsMock } = vi.hoisted(() => ({
 		getDebtInFront: vi.fn(),
 		getAverageInterestRate: vi.fn(),
 		getRateChartData: vi.fn(),
-			// The field decides whether to fetch from these rather than from a
-			// local "already tried" flag, so they have to be present on the mock.
-			loading: false,
-			lastUpdated: null as Date | null,
-			error: null as Error | null
+		// The field decides whether to fetch from these rather than from a
+		// local "already tried" flag, so they have to be present on the mock.
+		loading: false,
+		lastUpdated: null as Date | null,
+		error: null as Error | null
 	}
 }));
 vi.mock('#lib/stores/index.js', () => ({ protocolStats: statsMock }));
@@ -162,7 +162,10 @@ describe('InterestRateField', () => {
 
 	it('shows the redemption-risk pill and readouts when branch data is available', () => {
 		// 100 in front of 1000 total => 10% => medium redemption risk.
-		statsMock.getDebtInFront.mockReturnValue({ debtInFront: 100n * WAD, branchTotalDebt: 1000n * WAD });
+		statsMock.getDebtInFront.mockReturnValue({
+			debtInFront: 100n * WAD,
+			branchTotalDebt: 1000n * WAD
+		});
 		statsMock.getAverageInterestRate.mockReturnValue(6.2);
 
 		const target = document.createElement('div');
@@ -325,5 +328,4 @@ describe('InterestRateField', () => {
 
 		unmount(component);
 	});
-
 });

@@ -17,13 +17,7 @@
 		columns?: 1 | 2 | 3 | 4;
 	};
 
-	let {
-		title,
-		description = '',
-		items = [],
-		children,
-		columns = 2
-	}: Props = $props();
+	let { title, description = '', items = [], children, columns = 2 }: Props = $props();
 </script>
 
 <div class="summary-card">

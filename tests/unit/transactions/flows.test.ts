@@ -207,7 +207,9 @@ describe('Transaction Flow Definitions', () => {
 
 		it('returns correct success message for RETH', () => {
 			const flowDef = getEarnWithdrawFlowDefinition(mockRequest);
-			expect(flowDef.getSuccessMessage()).toBe('Successfully withdrew BOLD from RETH Stability Pool');
+			expect(flowDef.getSuccessMessage()).toBe(
+				'Successfully withdrew BOLD from RETH Stability Pool'
+			);
 		});
 
 		it('returns correct back link', () => {
@@ -259,19 +261,25 @@ describe('Transaction Flow Definitions', () => {
 
 		it('returns correct success message for ETH branch', () => {
 			const flowDef = getEarnCompoundFlowDefinition(mockRequest);
-			expect(flowDef.getSuccessMessage()).toBe('Successfully compounded BOLD rewards in ETH Stability Pool');
+			expect(flowDef.getSuccessMessage()).toBe(
+				'Successfully compounded BOLD rewards in ETH Stability Pool'
+			);
 		});
 
 		it('returns correct success message for WSTETH branch', () => {
 			const request = { ...mockRequest, branchId: 1 as BranchId };
 			const flowDef = getEarnCompoundFlowDefinition(request);
-			expect(flowDef.getSuccessMessage()).toBe('Successfully compounded BOLD rewards in WSTETH Stability Pool');
+			expect(flowDef.getSuccessMessage()).toBe(
+				'Successfully compounded BOLD rewards in WSTETH Stability Pool'
+			);
 		});
 
 		it('returns correct success message for RETH branch', () => {
 			const request = { ...mockRequest, branchId: 2 as BranchId };
 			const flowDef = getEarnCompoundFlowDefinition(request);
-			expect(flowDef.getSuccessMessage()).toBe('Successfully compounded BOLD rewards in RETH Stability Pool');
+			expect(flowDef.getSuccessMessage()).toBe(
+				'Successfully compounded BOLD rewards in RETH Stability Pool'
+			);
 		});
 
 		it('returns correct back link', () => {
@@ -356,7 +364,8 @@ describe('Transaction Flow Steps', () => {
 				collateralAmount: 1000000000000000000n,
 				borrowAmount: 2000000000000000000000n,
 				interestRate: 50000000000000000n,
-				maxUpfrontFee: 115792089237316195423570985008687907853269984665640564039457584007913129639935n
+				maxUpfrontFee:
+					115792089237316195423570985008687907853269984665640564039457584007913129639935n
 			};
 
 			const steps = await getOpenBorrowSteps(request);
@@ -458,7 +467,8 @@ describe('Transaction Flow Steps', () => {
 
 	describe('ClaimCollateralSurplus steps', () => {
 		it('creates claim surplus step', async () => {
-			const { getClaimCollateralSurplusSteps } = await import('#lib/transactions/flows/claimCollateralSurplus.js');
+			const { getClaimCollateralSurplusSteps } =
+				await import('#lib/transactions/flows/claimCollateralSurplus.js');
 
 			const request: ClaimCollateralSurplusRequest = {
 				flowId: 'claimCollateralSurplus',
@@ -474,7 +484,8 @@ describe('Transaction Flow Steps', () => {
 		});
 
 		it('step has executable function', async () => {
-			const { getClaimCollateralSurplusSteps } = await import('#lib/transactions/flows/claimCollateralSurplus.js');
+			const { getClaimCollateralSurplusSteps } =
+				await import('#lib/transactions/flows/claimCollateralSurplus.js');
 
 			const request: ClaimCollateralSurplusRequest = {
 				flowId: 'claimCollateralSurplus',
@@ -489,7 +500,8 @@ describe('Transaction Flow Steps', () => {
 
 		it('claims via BorrowerOperations.claimCollateral(), not CollSurplusPool.claimColl', async () => {
 			vi.mocked(writeContract).mockClear();
-			const { getClaimCollateralSurplusSteps } = await import('#lib/transactions/flows/claimCollateralSurplus.js');
+			const { getClaimCollateralSurplusSteps } =
+				await import('#lib/transactions/flows/claimCollateralSurplus.js');
 
 			const request: ClaimCollateralSurplusRequest = {
 				flowId: 'claimCollateralSurplus',
@@ -513,7 +525,8 @@ describe('Transaction Flow Steps', () => {
 		});
 
 		it('works for all branch types', async () => {
-			const { getClaimCollateralSurplusSteps } = await import('#lib/transactions/flows/claimCollateralSurplus.js');
+			const { getClaimCollateralSurplusSteps } =
+				await import('#lib/transactions/flows/claimCollateralSurplus.js');
 
 			for (const branchId of [0, 1, 2] as BranchId[]) {
 				const request: ClaimCollateralSurplusRequest = {
@@ -534,7 +547,7 @@ describe('Transaction Flow Steps', () => {
 		const INIT_B = '0xBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBb' as const;
 		const account = '0x1234567890123456789012345678901234567890' as const;
 
-		it('batches one initiative\'s epochs into a single ascending claimBribes call', async () => {
+		it("batches one initiative's epochs into a single ascending claimBribes call", async () => {
 			vi.mocked(writeContract).mockClear();
 			const { getClaimBribesSteps } = await import('#lib/transactions/flows/governance.js');
 
@@ -543,8 +556,18 @@ describe('Transaction Flow Steps', () => {
 				flowId: 'claimBribes',
 				account,
 				claims: [
-					{ initiative: INIT_A, epoch: 5n, prevLQTYAllocationEpoch: 4n, prevTotalLQTYAllocationEpoch: 4n },
-					{ initiative: INIT_A, epoch: 2n, prevLQTYAllocationEpoch: 1n, prevTotalLQTYAllocationEpoch: 1n }
+					{
+						initiative: INIT_A,
+						epoch: 5n,
+						prevLQTYAllocationEpoch: 4n,
+						prevTotalLQTYAllocationEpoch: 4n
+					},
+					{
+						initiative: INIT_A,
+						epoch: 2n,
+						prevLQTYAllocationEpoch: 1n,
+						prevTotalLQTYAllocationEpoch: 1n
+					}
 				]
 			});
 
@@ -568,8 +591,18 @@ describe('Transaction Flow Steps', () => {
 				flowId: 'claimBribes',
 				account,
 				claims: [
-					{ initiative: INIT_A, epoch: 2n, prevLQTYAllocationEpoch: 1n, prevTotalLQTYAllocationEpoch: 1n },
-					{ initiative: INIT_B, epoch: 3n, prevLQTYAllocationEpoch: 2n, prevTotalLQTYAllocationEpoch: 2n }
+					{
+						initiative: INIT_A,
+						epoch: 2n,
+						prevLQTYAllocationEpoch: 1n,
+						prevTotalLQTYAllocationEpoch: 1n
+					},
+					{
+						initiative: INIT_B,
+						epoch: 3n,
+						prevLQTYAllocationEpoch: 2n,
+						prevTotalLQTYAllocationEpoch: 2n
+					}
 				]
 			});
 

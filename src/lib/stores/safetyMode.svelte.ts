@@ -97,9 +97,7 @@ class SafetyModeStore {
 						branchId: branch.id,
 						symbol: branch.symbol,
 						tcr:
-							totalDebt === 0n
-								? Infinity
-								: Number((totalColl * collPriceRaw) / totalDebt) / 1e18,
+							totalDebt === 0n ? Infinity : Number((totalColl * collPriceRaw) / totalDebt) / 1e18,
 						ccr: Number(ccrRaw) / 1e18,
 						isBelowCcr
 					});

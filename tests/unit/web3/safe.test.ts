@@ -43,7 +43,12 @@ describe('safe transaction service client', () => {
 
 		it('parses a Safe status on 200', async () => {
 			fetchMock.mockResolvedValueOnce(
-				jsonResponse({ address: SAFE_ADDRESS, threshold: 2, owners: [SAFE_ADDRESS], version: '1.3.0' })
+				jsonResponse({
+					address: SAFE_ADDRESS,
+					threshold: 2,
+					owners: [SAFE_ADDRESS],
+					version: '1.3.0'
+				})
 			);
 			const { getSafeStatus } = await import('#lib/web3/safe.js');
 			const status = await getSafeStatus(SAFE_ADDRESS);

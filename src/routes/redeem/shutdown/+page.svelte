@@ -236,7 +236,9 @@
 		} catch (error) {
 			console.error('Failed to start urgent redemption flow:', error);
 			submitError =
-				error instanceof Error ? error.message : 'Failed to start the redemption. Please try again.';
+				error instanceof Error
+					? error.message
+					: 'Failed to start the redemption. Please try again.';
 		} finally {
 			isSubmitting = false;
 		}
@@ -276,8 +278,8 @@
 
 			{#if trovesState === 'error' && redeemableTroves.length === 0}
 				<Alert variant="warning" title="Troves Unavailable">
-					The redeemable troves of this branch could not be fetched. Redemptions are disabled
-					until the list is available.
+					The redeemable troves of this branch could not be fetched. Redemptions are disabled until
+					the list is available.
 				</Alert>
 			{:else if redeemableTroves.length === 0 && trovesState === 'loading'}
 				<span class="hint">Loading redeemable troves…</span>
@@ -301,7 +303,8 @@
 
 					<div class="summary-row">
 						<span class="summary-label">BOLD redeemed</span>
-						<span class="summary-value"><Amount value={actualBoldDisplay} decimals={2} /> BOLD</span>
+						<span class="summary-value"><Amount value={actualBoldDisplay} decimals={2} /> BOLD</span
+						>
 					</div>
 
 					<div class="summary-row">
@@ -342,13 +345,7 @@
 				<label class="setting">
 					<span class="setting-label">Max slippage</span>
 					<span class="setting-control">
-						<input
-							type="number"
-							min="0.1"
-							max="5"
-							step="0.1"
-							bind:value={slippagePercent}
-						/>
+						<input type="number" min="0.1" max="5" step="0.1" bind:value={slippagePercent} />
 						<span class="setting-unit">%</span>
 					</span>
 				</label>
@@ -380,9 +377,7 @@
 			{/if}
 
 			{#if !wallet.isConnected}
-				<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
-					Connect Wallet
-				</Button>
+				<Button variant="primary" size="lg" onclick={() => wallet.connect()}>Connect Wallet</Button>
 			{:else}
 				<Button
 					variant="primary"

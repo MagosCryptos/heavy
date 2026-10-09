@@ -115,7 +115,13 @@
 		</defs>
 		<rect x="0" y="0" width="100" height="100" fill="url(#rate-risk-gradient)" />
 		{#each bars as bar (bar.rate)}
-			<rect class="bar" x={barX(bar.rate)} y={100 - barHeight(bar.debt)} width="1.2" height={barHeight(bar.debt)} />
+			<rect
+				class="bar"
+				x={barX(bar.rate)}
+				y={100 - barHeight(bar.debt)}
+				width="1.2"
+				height={barHeight(bar.debt)}
+			/>
 		{/each}
 	</svg>
 	<div class="handle {risk ?? ''}" style="left: {handlePct}%"></div>

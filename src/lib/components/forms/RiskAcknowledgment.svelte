@@ -40,16 +40,19 @@
 	</div>
 {:else if showError}
 	<div class="risk-acknowledgment">
-		<Alert variant="error" title={status === 'liquidatable' ? 'Liquidation Risk' : 'Underwater Position'}>
+		<Alert
+			variant="error"
+			title={status === 'liquidatable' ? 'Liquidation Risk' : 'Underwater Position'}
+		>
 			{#if status === 'liquidatable'}
 				<p>
-					This position exceeds the maximum LTV and is at immediate risk of liquidation.
-					Consider adding collateral or repaying debt.
+					This position exceeds the maximum LTV and is at immediate risk of liquidation. Consider
+					adding collateral or repaying debt.
 				</p>
 			{:else}
 				<p>
-					This position is underwater - the debt exceeds the collateral value.
-					The position cannot be created or modified in this state.
+					This position is underwater - the debt exceeds the collateral value. The position cannot
+					be created or modified in this state.
 				</p>
 			{/if}
 		</Alert>

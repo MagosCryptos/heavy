@@ -4,10 +4,7 @@
 		showLabel?: boolean;
 	}
 
-	let {
-		level,
-		showLabel = true
-	}: Props = $props();
+	let { level, showLabel = true }: Props = $props();
 
 	const labels: Record<typeof level, string> = {
 		low: 'Low Risk',

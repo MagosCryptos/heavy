@@ -92,17 +92,13 @@ class GovernanceStore {
 
 	userVotingPower = $derived(
 		this.userState
-			? votingPower(
-					this.userState.stakedLQTY,
-					this.userState.stakedOffset,
-					BigInt(this.nowSec)
-				)
+			? votingPower(this.userState.stakedLQTY, this.userState.stakedOffset, BigInt(this.nowSec))
 			: 0n
 	);
 
 	userVotingPowerShare = $derived(
 		this.totalVotingPower > 0n && this.userVotingPower > 0n
-			? Number(this.userVotingPower * 10000n / this.totalVotingPower) / 10000
+			? Number((this.userVotingPower * 10000n) / this.totalVotingPower) / 10000
 			: 0
 	);
 
@@ -177,9 +173,7 @@ class GovernanceStore {
 		}
 
 		try {
-			const data = await graphQuery<GovernanceGlobalDataResponse>(
-				GOVERNANCE_GLOBAL_DATA
-			);
+			const data = await graphQuery<GovernanceGlobalDataResponse>(GOVERNANCE_GLOBAL_DATA);
 			return data.governanceInitiatives.map((i) => ({
 				address: i.id as Address,
 				registered: true
@@ -198,7 +192,9 @@ class GovernanceStore {
 	}
 
 	// Check if an initiative is a bribe initiative
-	async checkBribeInitiatives(initiatives: Address[]): Promise<Record<Address, { isBribeInitiative: boolean; bribeToken?: Address }>> {
+	async checkBribeInitiatives(
+		initiatives: Address[]
+	): Promise<Record<Address, { isBribeInitiative: boolean; bribeToken?: Address }>> {
 		const results: Record<Address, { isBribeInitiative: boolean; bribeToken?: Address }> = {};
 
 		// Try governance API first
@@ -296,7 +292,8 @@ class GovernanceStore {
 				};
 			});
 		} catch (error) {
-			this.initiativesError = error instanceof Error ? error : new Error('Failed to fetch initiatives');
+			this.initiativesError =
+				error instanceof Error ? error : new Error('Failed to fetch initiatives');
 		} finally {
 			this.initiativesLoading = false;
 		}
@@ -341,7 +338,8 @@ class GovernanceStore {
 				daysLeft
 			};
 		} catch (error) {
-			this.statesError = error instanceof Error ? error : new Error('Failed to fetch governance state');
+			this.statesError =
+				error instanceof Error ? error : new Error('Failed to fetch governance state');
 		} finally {
 			this.statesLoading = false;
 		}
@@ -372,7 +370,11 @@ class GovernanceStore {
 				const result = results[i];
 
 				if (result.status === 'success' && result.result) {
-					const [status, lastEpochClaim, claimableAmount] = result.result as [number, bigint, bigint];
+					const [status, lastEpochClaim, claimableAmount] = result.result as [
+						number,
+						bigint,
+						bigint
+					];
 					states[address] = {
 						address,
 						status: initiativeStatusFromNumber(status),
@@ -461,9 +463,13 @@ class GovernanceStore {
 					functionName: 'symbol' as const
 				}));
 
-			const symbolResults = tokenSymbolContracts.length > 0
-				? await readContracts(wagmiConfig, { contracts: tokenSymbolContracts, allowFailure: true })
-				: [];
+			const symbolResults =
+				tokenSymbolContracts.length > 0
+					? await readContracts(wagmiConfig, {
+							contracts: tokenSymbolContracts,
+							allowFailure: true
+						})
+					: [];
 
 			// Build symbol map
 			const symbolMap: Record<string, string> = {};
@@ -494,7 +500,7 @@ class GovernanceStore {
 						tokenAmount: remainingBribeToken,
 						tokenAddress: initiative.bribeToken,
 						tokenSymbol: initiative.bribeToken
-							? symbolMap[initiative.bribeToken.toLowerCase()] ?? 'Unknown'
+							? (symbolMap[initiative.bribeToken.toLowerCase()] ?? 'Unknown')
 							: undefined
 					};
 				}
@@ -546,7 +552,12 @@ class GovernanceStore {
 				const result = allocationResults[i];
 
 				if (result?.status === 'success' && result.result) {
-					const [voteLQTY, voteOffset, vetoLQTY, vetoOffset] = result.result as [bigint, bigint, bigint, bigint];
+					const [voteLQTY, voteOffset, vetoLQTY, vetoOffset] = result.result as [
+						bigint,
+						bigint,
+						bigint,
+						bigint
+					];
 
 					if (voteLQTY > 0n || vetoLQTY > 0n) {
 						allocations.push({
@@ -572,21 +583,24 @@ class GovernanceStore {
 			};
 		} catch (error) {
 			if (!this.#userGuard.isCurrent(token)) return;
-			this.userStateError = error instanceof Error ? error : new Error('Failed to fetch user state');
+			this.userStateError =
+				error instanceof Error ? error : new Error('Failed to fetch user state');
 		} finally {
 			if (this.#userGuard.isCurrent(token)) this.userStateLoading = false;
 		}
 	}
 
 	// Fetch user's allocation history from subgraph
-	async fetchUserAllocationHistory(account: Address): Promise<Array<{
-		epoch: number;
-		initiative: Address;
-		voteLQTY: bigint;
-		vetoLQTY: bigint;
-		voteOffset: bigint;
-		vetoOffset: bigint;
-	}>> {
+	async fetchUserAllocationHistory(account: Address): Promise<
+		Array<{
+			epoch: number;
+			initiative: Address;
+			voteLQTY: bigint;
+			vetoLQTY: bigint;
+			voteOffset: bigint;
+			vetoOffset: bigint;
+		}>
+	> {
 		// Try governance API first
 		if (LIQUITY_GOVERNANCE_URL) {
 			try {
@@ -595,14 +609,16 @@ class GovernanceStore {
 				);
 				const data = await response.json();
 
-				return data.map((a: any) => ({
-					epoch: a.epoch,
-					initiative: a.initiative as Address,
-					voteLQTY: BigInt(a.voteLQTY),
-					vetoLQTY: BigInt(a.vetoLQTY),
-					voteOffset: BigInt(a.voteOffset),
-					vetoOffset: BigInt(a.vetoOffset)
-				})).sort((a: any, b: any) => b.epoch - a.epoch);
+				return data
+					.map((a: any) => ({
+						epoch: a.epoch,
+						initiative: a.initiative as Address,
+						voteLQTY: BigInt(a.voteLQTY),
+						vetoLQTY: BigInt(a.vetoLQTY),
+						voteOffset: BigInt(a.voteOffset),
+						vetoOffset: BigInt(a.vetoOffset)
+					}))
+					.sort((a: any, b: any) => b.epoch - a.epoch);
 			} catch (error) {
 				console.error('Failed to fetch from governance API:', error);
 			}
@@ -610,10 +626,9 @@ class GovernanceStore {
 
 		// Fall back to subgraph
 		try {
-			const data = await graphQuery<UserAllocationHistoryResponse>(
-				USER_ALLOCATION_HISTORY,
-				{ user: account.toLowerCase() }
-			);
+			const data = await graphQuery<UserAllocationHistoryResponse>(USER_ALLOCATION_HISTORY, {
+				user: account.toLowerCase()
+			});
 
 			return data.governanceAllocations.map((a) => ({
 				epoch: a.epoch,
@@ -630,13 +645,15 @@ class GovernanceStore {
 	}
 
 	// Fetch initiative's total allocation history from subgraph
-	async fetchTotalAllocationHistory(initiative: Address): Promise<Array<{
-		epoch: number;
-		voteLQTY: bigint;
-		vetoLQTY: bigint;
-		voteOffset: bigint;
-		vetoOffset: bigint;
-	}>> {
+	async fetchTotalAllocationHistory(initiative: Address): Promise<
+		Array<{
+			epoch: number;
+			voteLQTY: bigint;
+			vetoLQTY: bigint;
+			voteOffset: bigint;
+			vetoOffset: bigint;
+		}>
+	> {
 		// Try governance API first
 		if (LIQUITY_GOVERNANCE_URL) {
 			try {
@@ -645,13 +662,15 @@ class GovernanceStore {
 				);
 				const data = await response.json();
 
-				return data.map((a: any) => ({
-					epoch: a.epoch,
-					voteLQTY: BigInt(a.voteLQTY),
-					vetoLQTY: BigInt(a.vetoLQTY),
-					voteOffset: BigInt(a.voteOffset),
-					vetoOffset: BigInt(a.vetoOffset)
-				})).sort((a: any, b: any) => b.epoch - a.epoch);
+				return data
+					.map((a: any) => ({
+						epoch: a.epoch,
+						voteLQTY: BigInt(a.voteLQTY),
+						vetoLQTY: BigInt(a.vetoLQTY),
+						voteOffset: BigInt(a.voteOffset),
+						vetoOffset: BigInt(a.vetoOffset)
+					}))
+					.sort((a: any, b: any) => b.epoch - a.epoch);
 			} catch (error) {
 				console.error('Failed to fetch from governance API:', error);
 			}
@@ -659,10 +678,9 @@ class GovernanceStore {
 
 		// Fall back to subgraph
 		try {
-			const data = await graphQuery<TotalAllocationHistoryResponse>(
-				TOTAL_ALLOCATION_HISTORY,
-				{ initiative: initiative.toLowerCase() }
-			);
+			const data = await graphQuery<TotalAllocationHistoryResponse>(TOTAL_ALLOCATION_HISTORY, {
+				initiative: initiative.toLowerCase()
+			});
 
 			return data.governanceAllocations.map((a) => ({
 				epoch: a.epoch,
@@ -681,10 +699,7 @@ class GovernanceStore {
 	async refresh(account?: Address): Promise<void> {
 		const token = this.#refreshGuard.next();
 
-		await Promise.all([
-			this.fetchInitiatives(account),
-			this.fetchGovernanceState()
-		]);
+		await Promise.all([this.fetchInitiatives(account), this.fetchGovernanceState()]);
 		if (!this.#refreshGuard.isCurrent(token)) return;
 
 		const addresses = this.initiatives.map((i) => i.address);

@@ -46,9 +46,7 @@
 	);
 
 	// Total claimable amounts
-	const totalClaimableBold = $derived(
-		claimableBribes.reduce((sum, b) => sum + b.boldAmount, 0n)
-	);
+	const totalClaimableBold = $derived(claimableBribes.reduce((sum, b) => sum + b.boldAmount, 0n));
 	const totalClaimableTokens = $derived(
 		claimableBribes.reduce((sum, b) => sum + b.tokenAmount, 0n)
 	);
@@ -82,8 +80,9 @@
 			// at which the user's (and the total) allocation was last set at or
 			// before that epoch — the "predecessor" allocation epoch. Read it from
 			// allocation history (newest-first) rather than guessing epoch-1.
-			const userHistory = (await governance.fetchUserAllocationHistory(wallet.address as Address))
-				.sort((a, b) => b.epoch - a.epoch);
+			const userHistory = (
+				await governance.fetchUserAllocationHistory(wallet.address as Address)
+			).sort((a, b) => b.epoch - a.epoch);
 
 			const newClaimableBribes: ClaimableBribe[] = [];
 
@@ -92,9 +91,9 @@
 				const userAllocs = userHistory.filter(
 					(a) => a.initiative.toLowerCase() === initiative.address.toLowerCase()
 				);
-				const totalAllocs = (
-					await governance.fetchTotalAllocationHistory(initiative.address)
-				).sort((a, b) => b.epoch - a.epoch);
+				const totalAllocs = (await governance.fetchTotalAllocationHistory(initiative.address)).sort(
+					(a, b) => b.epoch - a.epoch
+				);
 
 				// One batched multicall per initiative: [claimedBribeAtEpoch,
 				// bribeByEpoch] interleaved across the whole epoch window.
@@ -143,7 +142,11 @@
 					// at the epoch's end: userVp / (totalVp - alreadyClaimedVp).
 					const epochEnd = epochStart - (currentEpoch - epochBig) * EPOCH_DURATION + EPOCH_DURATION;
 					const userVp = votingPower(userAllocation.voteLQTY, userAllocation.voteOffset, epochEnd);
-					const totalVp = votingPower(totalAllocation.voteLQTY, totalAllocation.voteOffset, epochEnd);
+					const totalVp = votingPower(
+						totalAllocation.voteLQTY,
+						totalAllocation.voteOffset,
+						epochEnd
+					);
 					const remainingVp = totalVp - claimedVotes;
 					if (remainingVp <= 0n || userVp <= 0n) continue;
 
@@ -218,12 +221,14 @@
 			const request: ClaimBribesRequest = {
 				flowId: 'claimBribes',
 				account: wallet.address as Address,
-				claims: [{
-					initiative: bribe.initiative,
-					epoch: bribe.epoch,
-					prevLQTYAllocationEpoch: bribe.prevLQTYAllocationEpoch,
-					prevTotalLQTYAllocationEpoch: bribe.prevTotalLQTYAllocationEpoch
-				}]
+				claims: [
+					{
+						initiative: bribe.initiative,
+						epoch: bribe.epoch,
+						prevLQTYAllocationEpoch: bribe.prevLQTYAllocationEpoch,
+						prevTotalLQTYAllocationEpoch: bribe.prevTotalLQTYAllocationEpoch
+					}
+				]
 			};
 
 			const flowDef = getClaimBribesFlowDefinition(request);
@@ -262,9 +267,7 @@
 	{:else if error}
 		<Alert variant="error" title="Error">
 			{error}
-			<Button variant="secondary" size="sm" onclick={fetchClaimableBribes}>
-				Retry
-			</Button>
+			<Button variant="secondary" size="sm" onclick={fetchClaimableBribes}>Retry</Button>
 		</Alert>
 	{:else if !wallet.isConnected}
 		<p class="empty-state">Connect wallet to view claimable bribes</p>

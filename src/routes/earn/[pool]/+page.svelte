@@ -114,9 +114,7 @@
 	];
 
 	// Get real position data if available
-	const userPosition = $derived(
-		positions.earnPositions.find((p) => p.symbol === pool)
-	);
+	const userPosition = $derived(positions.earnPositions.find((p) => p.symbol === pool));
 	const poolData = $derived({
 		apr: liquityStats.getSpApy(pool as CollateralSymbol) ?? 0,
 		// Collateral gains are in the pool's collateral; yield gains are BOLD
@@ -128,23 +126,25 @@
 	// Validation
 	const isValidDeposit = $derived(
 		wallet.isConnected &&
-		parseFloat(depositAmount) > 0 &&
-		boldBalance !== null &&
-		parseAmount(depositAmount) <= boldBalance
+			parseFloat(depositAmount) > 0 &&
+			boldBalance !== null &&
+			parseAmount(depositAmount) <= boldBalance
 	);
 	// Compare against the exact on-chain deposit (bigint), not the lossy float
 	// display value — a float Max can round above the true balance and revert.
 	const isValidWithdraw = $derived(
 		wallet.isConnected &&
-		parseAmount(withdrawAmount) > 0n &&
-		parseAmount(withdrawAmount) <= (userPosition?.deposit ?? 0n)
+			parseAmount(withdrawAmount) > 0n &&
+			parseAmount(withdrawAmount) <= (userPosition?.deposit ?? 0n)
 	);
 	const hasRewards = $derived(poolData.earnedRewards > 0 || poolData.earnedYield > 0);
 
 	// A full exit (withdraw == entire deposit) forces the reward claim, otherwise
 	// the collateral gain is stashed and becomes unclaimable via withdrawFromSP.
 	const withdrawWei = $derived(parseAmount(withdrawAmount));
-	const isFullWithdraw = $derived(withdrawWei > 0n && withdrawWei === (userPosition?.deposit ?? 0n));
+	const isFullWithdraw = $derived(
+		withdrawWei > 0n && withdrawWei === (userPosition?.deposit ?? 0n)
+	);
 	const effectiveClaimRewards = $derived(
 		resolveClaimRewards(withdrawWei, userPosition?.deposit ?? 0n, claimRewardsChecked)
 	);
@@ -375,8 +375,8 @@
 						<span class="claim-label">Available to Compound</span>
 						<TokenAmount value={poolData.earnedRewards} symbol={pool} size="lg" />
 						<p>
-							Sell your {pool} rewards for BOLD and deposit back into the stability pool
-							to increase your earning position.
+							Sell your {pool} rewards for BOLD and deposit back into the stability pool to increase your
+							earning position.
 						</p>
 					</div>
 					{#if !wallet.isConnected}

@@ -90,9 +90,8 @@ describe('trove ownership', () => {
 
 		it('throws when the trove belongs to someone else', async () => {
 			stubReads(STRANGER);
-			const { assertTroveOwner, TROVE_NOT_OWNED_MESSAGE } = await import(
-				'#lib/transactions/troveData.js'
-			);
+			const { assertTroveOwner, TROVE_NOT_OWNED_MESSAGE } =
+				await import('#lib/transactions/troveData.js');
 
 			await expect(assertTroveOwner(0, BigInt(TROVE_ID), OWNER)).rejects.toThrow(
 				TROVE_NOT_OWNED_MESSAGE
@@ -148,9 +147,8 @@ describe('trove ownership', () => {
 			{
 				name: 'adjustInterestRate',
 				run: async () => {
-					const { getAdjustInterestRateSteps } = await import(
-						'#lib/transactions/flows/adjustRate.js'
-					);
+					const { getAdjustInterestRateSteps } =
+						await import('#lib/transactions/flows/adjustRate.js');
 					return getAdjustInterestRateSteps({
 						...base,
 						flowId: 'adjustInterestRate',
@@ -161,9 +159,8 @@ describe('trove ownership', () => {
 			{
 				name: 'setBatchManager',
 				run: async () => {
-					const { getSetBatchManagerSteps } = await import(
-						'#lib/transactions/flows/batchDelegation.js'
-					);
+					const { getSetBatchManagerSteps } =
+						await import('#lib/transactions/flows/batchDelegation.js');
 					return getSetBatchManagerSteps({
 						...base,
 						flowId: 'setBatchManager',
@@ -177,9 +174,8 @@ describe('trove ownership', () => {
 			{
 				name: 'switchBatchManager',
 				run: async () => {
-					const { getSwitchBatchManagerSteps } = await import(
-						'#lib/transactions/flows/batchDelegation.js'
-					);
+					const { getSwitchBatchManagerSteps } =
+						await import('#lib/transactions/flows/batchDelegation.js');
 					return getSwitchBatchManagerSteps({
 						...base,
 						flowId: 'switchBatchManager',
@@ -192,9 +188,8 @@ describe('trove ownership', () => {
 			{
 				name: 'removeFromBatch',
 				run: async () => {
-					const { getRemoveFromBatchSteps } = await import(
-						'#lib/transactions/flows/batchDelegation.js'
-					);
+					const { getRemoveFromBatchSteps } =
+						await import('#lib/transactions/flows/batchDelegation.js');
 					return getRemoveFromBatchSteps({
 						...base,
 						flowId: 'removeFromBatch',

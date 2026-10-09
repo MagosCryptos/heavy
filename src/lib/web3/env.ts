@@ -97,7 +97,8 @@ export function isSafeSupportEnabled(): boolean {
 export const SBOLD_ADDRESS = (PUBLIC_CONTRACT_SBOLD || null) as Address | null;
 
 export const YBOLD_ENABLED = PUBLIC_YBOLD_ENABLED === 'true';
-export const YBOLD_URL = PUBLIC_YBOLD_URL || 'https://yearn.fi/v3/1/0x9F4330700a36B29952869fac9b33f45EEdd8A3d8';
+export const YBOLD_URL =
+	PUBLIC_YBOLD_URL || 'https://yearn.fi/v3/1/0x9F4330700a36B29952869fac9b33f45EEdd8A3d8';
 
 // Check if SBOLD is enabled (address is configured)
 export function isSboldEnabled(): boolean {

@@ -3,7 +3,8 @@ import type { RedeemBoldRequest } from '#lib/transactions/types.js';
 import type { Address } from '#lib/types/index.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
-const MOCK_TX_HASH = '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
+const MOCK_TX_HASH =
+	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
 
 const ONE = 10n ** 18n;
 const SLIPPAGE = 10n ** 15n; // 0.1%
@@ -157,9 +158,8 @@ describe('Redeem BOLD Flow Integration', () => {
 		});
 
 		it('ignores wei-level rounding shortfall from the proportional split', async () => {
-			const { getTruncatedAmount, REDEMPTION_TRUNCATION_DUST } = await import(
-				'#lib/transactions/redemption.js'
-			);
+			const { getTruncatedAmount, REDEMPTION_TRUNCATION_DUST } =
+				await import('#lib/transactions/redemption.js');
 			expect(getTruncatedAmount(1000n * ONE, 1000n * ONE - REDEMPTION_TRUNCATION_DUST)).toBeNull();
 		});
 

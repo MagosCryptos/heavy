@@ -5,7 +5,8 @@ import type { UnstakeLqtyRequest } from '#lib/transactions/types.js';
 import type { Address } from '#lib/types/index.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
-const MOCK_TX_HASH = '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
+const MOCK_TX_HASH =
+	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
 
 // Initiative addresses (lowercase, as produced by candidate normalization)
 const INIT_A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as Address;
@@ -311,9 +312,7 @@ describe('Unstake LQTY Flow Integration', () => {
 				.mockResolvedValueOnce([allocation(500n, 0n)])
 				.mockResolvedValueOnce([{ status: 'failure', error: new Error('rpc') }]);
 
-			await expect(executeUnstake(300n)).rejects.toThrow(
-				/Initiative states could not be fetched/
-			);
+			await expect(executeUnstake(300n)).rejects.toThrow(/Initiative states could not be fetched/);
 			expect(mockWriteContract).not.toHaveBeenCalled();
 		});
 	});

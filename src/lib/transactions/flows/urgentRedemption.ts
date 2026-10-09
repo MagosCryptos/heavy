@@ -6,7 +6,12 @@
 // slippage protection.
 
 import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getProtocolContract, getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import {
+	wagmiConfig,
+	getProtocolContract,
+	getBranchContract,
+	CHAIN_CONFIG
+} from '#lib/web3/index.js';
 import { needsApproval, approveToken } from '../approvals';
 import type { UrgentRedemptionRequest, TxStepDefinition, TxFlowLink } from '../types';
 
@@ -46,7 +51,12 @@ export async function getUrgentRedemptionSteps(
 			id: 'approve',
 			label: 'Approve BOLD',
 			execute: async () => {
-				return approveToken(request.account, boldToken.address, troveManager.address, request.boldAmount);
+				return approveToken(
+					request.account,
+					boldToken.address,
+					troveManager.address,
+					request.boldAmount
+				);
 			}
 		});
 	}
@@ -77,7 +87,10 @@ export function getUrgentRedemptionFlowDefinition(request: UrgentRedemptionReque
 		title: 'Shutdown Redemption',
 		getSteps: () => getUrgentRedemptionSteps(request),
 		getSuccessMessage: () => 'Successfully redeemed BOLD with the 2% shutdown bonus',
-		getBackLink: (): TxFlowLink => ({ path: 'redeem/shutdown', label: 'Back to Shutdown Redemption' }),
+		getBackLink: (): TxFlowLink => ({
+			path: 'redeem/shutdown',
+			label: 'Back to Shutdown Redemption'
+		}),
 		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }

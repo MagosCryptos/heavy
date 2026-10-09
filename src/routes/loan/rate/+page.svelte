@@ -103,9 +103,7 @@
 	const isValidManualChange = $derived(
 		wallet.isConnected && isValidInterestRate(manualRate) && (!keepingRate || isInBatch)
 	);
-	const isValidDelegateChange = $derived(
-		wallet.isConnected && selectedDelegate !== null
-	);
+	const isValidDelegateChange = $derived(wallet.isConnected && selectedDelegate !== null);
 	const isValidChange = $derived(
 		hasTrove && !isZombie && (rateMode === 'manual' ? isValidManualChange : isValidDelegateChange)
 	);
@@ -140,8 +138,7 @@
 		const trove = loanContext.trove;
 		// Delegate mode without a pick, or no change worth submitting, has no
 		// fee to quote yet.
-		const quoting =
-			rateMode === 'delegate' ? selectedDelegate !== null : isValidManualChange;
+		const quoting = rateMode === 'delegate' ? selectedDelegate !== null : isValidManualChange;
 		if (!trove || isZombie || !quoting) {
 			upfrontFee = null;
 			return;
@@ -241,11 +238,7 @@
 				changed = await txContext.startFlow(request, flowDef);
 			} else if (rateMode === 'manual' && isInBatch) {
 				// Remove from batch, at a new rate or the batch's current one
-				const newInterestRateBn = removeFromBatchRate(
-					loanContext.trove!,
-					keepingRate,
-					manualRate
-				);
+				const newInterestRateBn = removeFromBatchRate(loanContext.trove!, keepingRate, manualRate);
 
 				const request: RemoveFromBatchRequest = {
 					flowId: 'removeFromBatch',
@@ -403,18 +396,18 @@
 	-->
 	{#if rateMode === 'delegate' && !isZombie}
 		<Alert variant="warning" title="Delegating is not free">
-			Joining or switching a delegate always charges an upfront fee of about a week's interest
-			on your whole debt, regardless of when you last changed your rate.
+			Joining or switching a delegate always charges an upfront fee of about a week's interest on
+			your whole debt, regardless of when you last changed your rate.
 		</Alert>
 	{:else if isInBatch && keepingRate && cooldownSecondsLeft !== null && !isZombie}
 		<Alert variant="success" title="No upfront fee">
-			Leaving your delegate at its current rate is free at any time. The loan keeps the rate
-			it has now, and you manage it yourself from here on.
+			Leaving your delegate at its current rate is free at any time. The loan keeps the rate it has
+			now, and you manage it yourself from here on.
 		</Alert>
 	{:else if isWithinCooldown && !isZombie}
 		<Alert variant="warning" title="This change is not free">
-			The last rate change on this loan was under 7 days ago, so the protocol adds an upfront
-			fee of about a week's interest on your whole debt. Waiting {cooldownRemaining} avoids it.
+			The last rate change on this loan was under 7 days ago, so the protocol adds an upfront fee of
+			about a week's interest on your whole debt. Waiting {cooldownRemaining} avoids it.
 		</Alert>
 	{:else if cooldownSecondsLeft === 0n && !isZombie}
 		<Alert variant="success" title="No upfront fee">
@@ -433,9 +426,9 @@
 
 	{#if isZombie}
 		<Alert variant="warning" title="Interest rate locked">
-			This loan's debt was redeemed below the 2,000 BOLD minimum, so the protocol treats it
-			as inactive and rejects rate changes. Add debt or collateral on the Update Loan tab
-			first, then come back.
+			This loan's debt was redeemed below the 2,000 BOLD minimum, so the protocol treats it as
+			inactive and rejects rate changes. Add debt or collateral on the Update Loan tab first, then
+			come back.
 		</Alert>
 	{/if}
 
@@ -444,12 +437,7 @@
 			Connect Wallet
 		</Button>
 	{:else}
-		<Button
-			type="submit"
-			variant="primary"
-			size="lg"
-			disabled={!isValidChange || isSubmitting}
-		>
+		<Button type="submit" variant="primary" size="lg" disabled={!isValidChange || isSubmitting}>
 			{#if isSubmitting}
 				Processing...
 			{:else if rateMode === 'delegate'}

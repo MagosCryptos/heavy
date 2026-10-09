@@ -60,9 +60,15 @@ function createMockTcrResults(
 ): { result: bigint; status: 'success' }[] {
 	const ok = (result: bigint) => ({ result, status: 'success' as const });
 	return [
-		ok(ethTcr), ok(ONE_E18), ok(ETH_CCR_RAW),
-		ok(wstethTcr), ok(ONE_E18), ok(LST_CCR_RAW),
-		ok(rethTcr), ok(ONE_E18), ok(LST_CCR_RAW)
+		ok(ethTcr),
+		ok(ONE_E18),
+		ok(ETH_CCR_RAW),
+		ok(wstethTcr),
+		ok(ONE_E18),
+		ok(LST_CCR_RAW),
+		ok(rethTcr),
+		ok(ONE_E18),
+		ok(LST_CCR_RAW)
 	];
 }
 
@@ -274,13 +280,23 @@ describe('SafetyModeStore Integration', () => {
 		it('handles partial contract failures', async () => {
 			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
 
-			const fail = () => ({ result: undefined, status: 'failure' as const, error: new Error('Failed') });
+			const fail = () => ({
+				result: undefined,
+				status: 'failure' as const,
+				error: new Error('Failed')
+			});
 			const ok = (result: bigint) => ({ result, status: 'success' as const });
 			// ETH triple succeeds; WSTETH and RETH triples fail entirely.
 			mockReadContracts.mockResolvedValueOnce([
-				ok(TCR_HEALTHY_ETH), ok(ONE_E18), ok(ETH_CCR_RAW),
-				fail(), fail(), fail(),
-				fail(), fail(), fail()
+				ok(TCR_HEALTHY_ETH),
+				ok(ONE_E18),
+				ok(ETH_CCR_RAW),
+				fail(),
+				fail(),
+				fail(),
+				fail(),
+				fail(),
+				fail()
 			]);
 
 			await safetyMode.fetchSafetyStatus();
@@ -623,7 +639,9 @@ describe('SafetyModeStore Integration', () => {
 		it('handles TCR of exactly 0', async () => {
 			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
 
-			mockReadContracts.mockResolvedValueOnce(createMockTcrResults(0n, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH));
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(0n, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
 
 			await safetyMode.fetchSafetyStatus();
 
@@ -650,9 +668,15 @@ describe('SafetyModeStore Integration', () => {
 
 			const ok = (result: bigint) => ({ result, status: 'success' as const });
 			mockReadContracts.mockResolvedValueOnce([
-				ok(TCR_HEALTHY_ETH), ok(0n), ok(ETH_CCR_RAW), // ETH: zero debt
-				ok(TCR_HEALTHY_WSTETH), ok(ONE_E18), ok(LST_CCR_RAW),
-				ok(TCR_HEALTHY_RETH), ok(ONE_E18), ok(LST_CCR_RAW)
+				ok(TCR_HEALTHY_ETH),
+				ok(0n),
+				ok(ETH_CCR_RAW), // ETH: zero debt
+				ok(TCR_HEALTHY_WSTETH),
+				ok(ONE_E18),
+				ok(LST_CCR_RAW),
+				ok(TCR_HEALTHY_RETH),
+				ok(ONE_E18),
+				ok(LST_CCR_RAW)
 			]);
 
 			await safetyMode.fetchSafetyStatus();

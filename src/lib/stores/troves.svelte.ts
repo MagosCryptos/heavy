@@ -142,9 +142,7 @@ class TrovesStore {
 	});
 
 	// Total debt across all troves
-	totalDebt = $derived(
-		this.activeTroves.reduce((sum, t) => sum + t.debt, 0n)
-	);
+	totalDebt = $derived(this.activeTroves.reduce((sum, t) => sum + t.debt, 0n));
 
 	// Total collateral value in USD (if prices available)
 	totalCollateralValue = $derived.by(() => {
@@ -309,9 +307,7 @@ class TrovesStore {
 	 * Get a specific trove by collateral and trove ID
 	 */
 	getTrove(collateralIndex: number, troveId: string): FormattedTrove | undefined {
-		return this.troves.find(
-			(t) => t.collateralIndex === collateralIndex && t.troveId === troveId
-		);
+		return this.troves.find((t) => t.collateralIndex === collateralIndex && t.troveId === troveId);
 	}
 
 	/**

@@ -3,8 +3,7 @@ import { mount, unmount, createRawSnippet } from 'svelte';
 import SummaryCard from '#lib/components/display/SummaryCard.svelte';
 
 // Typed children snippet: component tests must pass a real Snippet
-const text = (value: string) =>
-	createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
+const text = (value: string) => createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
 describe('SummaryCard', () => {
 	it('renders with title', () => {
@@ -81,9 +80,7 @@ describe('SummaryCard', () => {
 			target,
 			props: {
 				title: 'Summary',
-				items: [
-					{ label: 'Test Label', value: text('Value') }
-				]
+				items: [{ label: 'Test Label', value: text('Value') }]
 			}
 		});
 
@@ -99,9 +96,7 @@ describe('SummaryCard', () => {
 			target,
 			props: {
 				title: 'Summary',
-				items: [
-					{ label: 'Highlighted', value: text('Value'), highlight: true }
-				]
+				items: [{ label: 'Highlighted', value: text('Value'), highlight: true }]
 			}
 		});
 
@@ -118,9 +113,7 @@ describe('SummaryCard', () => {
 			props: {
 				title: 'Summary',
 				columns: 3,
-				items: [
-					{ label: 'Item', value: text('Value') }
-				]
+				items: [{ label: 'Item', value: text('Value') }]
 			}
 		});
 
@@ -136,9 +129,7 @@ describe('SummaryCard', () => {
 			target,
 			props: {
 				title: 'Summary',
-				items: [
-					{ label: 'Item', value: text('Value') }
-				]
+				items: [{ label: 'Item', value: text('Value') }]
 			}
 		});
 

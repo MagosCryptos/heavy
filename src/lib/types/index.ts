@@ -135,13 +135,7 @@ export interface VoteAllocation {
 export type VoteAllocations = Record<Address, VoteAllocation>;
 
 export type InitiativeStatus =
-	| 'nonexistent'
-	| 'warmup'
-	| 'skip'
-	| 'claimable'
-	| 'claimed'
-	| 'unregisterable'
-	| 'disabled';
+	'nonexistent' | 'warmup' | 'skip' | 'claimable' | 'claimed' | 'unregisterable' | 'disabled';
 
 export interface Initiative {
 	address: Address;

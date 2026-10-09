@@ -88,10 +88,7 @@ class DelegatesStore {
 
 		for (const group of this.knownDelegates) {
 			for (const strategy of group.strategies) {
-				if (
-					!strategy.hide &&
-					strategy.branches.some((b) => b.toLowerCase() === branchSymbol)
-				) {
+				if (!strategy.hide && strategy.branches.some((b) => b.toLowerCase() === branchSymbol)) {
 					results.push({
 						groupName: group.name,
 						groupUrl: group.url,

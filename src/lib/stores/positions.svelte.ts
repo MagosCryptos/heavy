@@ -18,9 +18,7 @@ class PositionsStore {
 	// Derived state
 	hasAnyEarnPosition = $derived(this.earnPositions.some((p) => p.deposit > 0n));
 
-	totalEarnDeposits = $derived(
-		this.earnPositions.reduce((sum, p) => sum + p.deposit, 0n)
-	);
+	totalEarnDeposits = $derived(this.earnPositions.reduce((sum, p) => sum + p.deposit, 0n));
 
 	/**
 	 * Fetch earn positions for connected wallet
@@ -83,8 +81,7 @@ class PositionsStore {
 						// Compounding (withdrawFromSP(0, false)) moves the pending
 						// gain into stashedColl — without it, claimable would
 						// wrongly show 0 after a compound.
-						collGain:
-							((results[1].result as bigint) ?? 0n) + ((results[3].result as bigint) ?? 0n),
+						collGain: ((results[1].result as bigint) ?? 0n) + ((results[3].result as bigint) ?? 0n),
 						yieldGain: (results[2].result as bigint) ?? 0n
 					};
 				})

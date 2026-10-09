@@ -60,13 +60,7 @@ async function executeAdjustRate(request: AdjustInterestRateRequest): Promise<`0
 		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'adjustTroveInterestRate',
-		args: [
-			troveIdBn,
-			request.newInterestRate,
-			upperHint,
-			lowerHint,
-			withFeeHeadroom(predictedFee)
-		]
+		args: [troveIdBn, request.newInterestRate, upperHint, lowerHint, withFeeHeadroom(predictedFee)]
 	});
 }
 

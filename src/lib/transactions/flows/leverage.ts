@@ -74,7 +74,12 @@ export async function getOpenLeverageSteps(
 				id: 'approveColl',
 				label: `Approve ${branch.symbol}`,
 				execute: async () => {
-					return approveToken(request.account, collToken.address, zapper.address, request.collateralAmount);
+					return approveToken(
+						request.account,
+						collToken.address,
+						zapper.address,
+						request.collateralAmount
+					);
 				}
 			});
 		}
@@ -157,7 +162,10 @@ export function getOpenLeverageFlowDefinition(request: OpenLeverageRequest) {
 		title: 'Open Leveraged Position',
 		getSteps: () => getOpenLeverageSteps(request),
 		getSuccessMessage: () => `Successfully opened leveraged ${collSymbol} position`,
-		getBackLink: (): TxFlowLink => ({ path: `multiply/${collSymbol.toLowerCase()}`, label: 'Back to Multiply' }),
+		getBackLink: (): TxFlowLink => ({
+			path: `multiply/${collSymbol.toLowerCase()}`,
+			label: 'Back to Multiply'
+		}),
 		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }
@@ -253,7 +261,8 @@ export function getUpdateLeverageFlowDefinition(request: UpdateLeverageRequest) 
 	return {
 		title: `${action} Leverage`,
 		getSteps: () => getUpdateLeverageSteps(request),
-		getSuccessMessage: () => `Successfully ${action.toLowerCase()}d leverage on ${collSymbol} position`,
+		getSuccessMessage: () =>
+			`Successfully ${action.toLowerCase()}d leverage on ${collSymbol} position`,
 		getBackLink: (): TxFlowLink => ({ path: `loan`, label: 'Back to Position' }),
 		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};

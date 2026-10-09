@@ -250,7 +250,9 @@ function buildUnstakeInputs(
 /**
  * Build steps for unstaking LQTY
  */
-export async function getUnstakeLqtySteps(request: UnstakeLqtyRequest): Promise<TxStepDefinition[]> {
+export async function getUnstakeLqtySteps(
+	request: UnstakeLqtyRequest
+): Promise<TxStepDefinition[]> {
 	const governance = getProtocolContract('Governance');
 
 	return [

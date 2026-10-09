@@ -32,12 +32,32 @@ function troveCountResults(eth: bigint, wsteth: bigint, reth: bigint) {
 const mockInterestBracketsResponse = {
 	interestRateBrackets: [
 		// ETH brackets
-		{ id: '0:50000000000000000', collateral: { collIndex: 0 }, rate: '50000000000000000', totalDebt: '1000000000000000000000000' }, // 1M BOLD
-		{ id: '0:70000000000000000', collateral: { collIndex: 0 }, rate: '70000000000000000', totalDebt: '500000000000000000000000' }, // 500K BOLD
+		{
+			id: '0:50000000000000000',
+			collateral: { collIndex: 0 },
+			rate: '50000000000000000',
+			totalDebt: '1000000000000000000000000'
+		}, // 1M BOLD
+		{
+			id: '0:70000000000000000',
+			collateral: { collIndex: 0 },
+			rate: '70000000000000000',
+			totalDebt: '500000000000000000000000'
+		}, // 500K BOLD
 		// WSTETH brackets
-		{ id: '1:60000000000000000', collateral: { collIndex: 1 }, rate: '60000000000000000', totalDebt: '2000000000000000000000000' }, // 2M BOLD
+		{
+			id: '1:60000000000000000',
+			collateral: { collIndex: 1 },
+			rate: '60000000000000000',
+			totalDebt: '2000000000000000000000000'
+		}, // 2M BOLD
 		// RETH brackets
-		{ id: '2:55000000000000000', collateral: { collIndex: 2 }, rate: '55000000000000000', totalDebt: '750000000000000000000000' } // 750K BOLD
+		{
+			id: '2:55000000000000000',
+			collateral: { collIndex: 2 },
+			rate: '55000000000000000',
+			totalDebt: '750000000000000000000000'
+		} // 750K BOLD
 	]
 };
 
@@ -58,7 +78,11 @@ describe('ProtocolStatsStore Integration', () => {
 		vi.useFakeTimers();
 		vi.resetModules();
 		mockReadContracts.mockResolvedValue(
-			troveCountResults(DEFAULT_TROVE_COUNTS.eth, DEFAULT_TROVE_COUNTS.wsteth, DEFAULT_TROVE_COUNTS.reth)
+			troveCountResults(
+				DEFAULT_TROVE_COUNTS.eth,
+				DEFAULT_TROVE_COUNTS.wsteth,
+				DEFAULT_TROVE_COUNTS.reth
+			)
 		);
 	});
 
@@ -130,7 +154,9 @@ describe('ProtocolStatsStore Integration', () => {
 			expect(ethBranch?.totalDebt).toBe(1_500_000n * 10n ** 18n);
 
 			// WSTETH: 2M BOLD
-			const wstethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'WSTETH');
+			const wstethBranch = protocolStats.stats?.branches.find(
+				(b) => b.collateralSymbol === 'WSTETH'
+			);
 			expect(wstethBranch?.totalDebt).toBe(2_000_000n * 10n ** 18n);
 
 			// RETH: 750K BOLD
@@ -150,7 +176,9 @@ describe('ProtocolStatsStore Integration', () => {
 			const ethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'ETH');
 			expect(ethBranch?.activeTroves).toBe(5);
 
-			const wstethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'WSTETH');
+			const wstethBranch = protocolStats.stats?.branches.find(
+				(b) => b.collateralSymbol === 'WSTETH'
+			);
 			expect(wstethBranch?.activeTroves).toBe(3);
 
 			const rethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'RETH');
@@ -169,7 +197,9 @@ describe('ProtocolStatsStore Integration', () => {
 			const ethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'ETH');
 			expect(ethBranch?.minCollRatio).toBe(110);
 
-			const wstethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'WSTETH');
+			const wstethBranch = protocolStats.stats?.branches.find(
+				(b) => b.collateralSymbol === 'WSTETH'
+			);
 			expect(wstethBranch?.minCollRatio).toBe(120);
 		});
 
@@ -293,7 +323,12 @@ describe('ProtocolStatsStore Integration', () => {
 
 			const smallDebtResponse = {
 				interestRateBrackets: [
-					{ id: '0:50000000000000000', collateral: { collIndex: 0 }, rate: '50000000000000000', totalDebt: '500000000000000000000000' } // 500K
+					{
+						id: '0:50000000000000000',
+						collateral: { collIndex: 0 },
+						rate: '50000000000000000',
+						totalDebt: '500000000000000000000000'
+					} // 500K
 				]
 			};
 
@@ -311,7 +346,12 @@ describe('ProtocolStatsStore Integration', () => {
 
 			const tinyDebtResponse = {
 				interestRateBrackets: [
-					{ id: '0:50000000000000000', collateral: { collIndex: 0 }, rate: '50000000000000000', totalDebt: '500000000000000000000' } // 500 BOLD
+					{
+						id: '0:50000000000000000',
+						collateral: { collIndex: 0 },
+						rate: '50000000000000000',
+						totalDebt: '500000000000000000000'
+					} // 500 BOLD
 				]
 			};
 
@@ -529,7 +569,12 @@ describe('ProtocolStatsStore Integration', () => {
 			// Second fetch with different data
 			const updatedBracketsResponse = {
 				interestRateBrackets: [
-					{ id: '0:50000000000000000', collateral: { collIndex: 0 }, rate: '50000000000000000', totalDebt: '5000000000000000000000000' } // 5M BOLD
+					{
+						id: '0:50000000000000000',
+						collateral: { collIndex: 0 },
+						rate: '50000000000000000',
+						totalDebt: '5000000000000000000000000'
+					} // 5M BOLD
 				]
 			};
 
@@ -695,7 +740,7 @@ describe('ProtocolStatsStore Integration', () => {
 			expect(result?.branchTotalDebt).toBe(1_500_000n * 10n ** 18n);
 		});
 
-		it('does not credit the whole of the trove\'s own bracket to a rate just above it', async () => {
+		it("does not credit the whole of the trove's own bracket to a rate just above it", async () => {
 			// Brackets are 0.1% wide and keyed by their floored rate. Comparing
 			// against the exact rate makes 5.01% count the entire 5.0% bucket as
 			// being in front, including the troves inside it that redeem AFTER
@@ -726,9 +771,7 @@ describe('ProtocolStatsStore Integration', () => {
 
 			expect(protocolStats.getDebtInFront(0, 5)?.debtInFront).toBe(0n);
 			// One full bracket above the 5% bucket still counts it
-			expect(protocolStats.getDebtInFront(0, 5.1)?.debtInFront).toBe(
-				1_000_000n * 10n ** 18n
-			);
+			expect(protocolStats.getDebtInFront(0, 5.1)?.debtInFront).toBe(1_000_000n * 10n ** 18n);
 		});
 
 		it('counts all lower brackets when the rate is above them', async () => {

@@ -26,7 +26,7 @@ export type LoanStatus = 'healthy' | 'at-risk' | 'liquidatable' | 'underwater' |
  */
 export const REDEMPTION_RISK = {
 	medium: 0.05, // 5% of total debt in front
-	low: 0.60 // 60% of total debt in front
+	low: 0.6 // 60% of total debt in front
 } as const;
 
 /**

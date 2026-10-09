@@ -71,9 +71,7 @@ class TxContextStore {
 	);
 	isComplete = $derived(this._flow?.status === 'success');
 	hasError = $derived(this._flow?.status === 'error');
-	progress = $derived(
-		this._flow ? (this._flow.currentStepIndex + 1) / this._flow.steps.length : 0
-	);
+	progress = $derived(this._flow ? (this._flow.currentStepIndex + 1) / this._flow.steps.length : 0);
 
 	/**
 	 * Start a new transaction flow
@@ -371,9 +369,7 @@ class TxContextStore {
 	 */
 	private assertExecutionContext() {
 		if (wallet.chainId !== undefined && wallet.chainId !== CHAIN_CONFIG.id) {
-			throw new Error(
-				`Wrong network: switch the wallet to ${CHAIN_CONFIG.name} to continue.`
-			);
+			throw new Error(`Wrong network: switch the wallet to ${CHAIN_CONFIG.name} to continue.`);
 		}
 
 		const connected = wallet.address?.toLowerCase();

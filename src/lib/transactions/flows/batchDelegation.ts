@@ -81,7 +81,8 @@ export function getSetBatchManagerFlowDefinition(request: SetBatchManagerRequest
 	return {
 		title: 'Set Interest Rate Delegate',
 		getSteps: () => getSetBatchManagerSteps(request),
-		getSuccessMessage: () => `Successfully delegated interest rate management for ${branch.symbol} position`,
+		getSuccessMessage: () =>
+			`Successfully delegated interest rate management for ${branch.symbol} position`,
 		getBackLink: (): TxFlowLink => ({ path: 'loan', label: 'Back to Position' }),
 		getSuccessLink: (): TxFlowLink => ({ path: 'loan', label: 'View Position' })
 	};

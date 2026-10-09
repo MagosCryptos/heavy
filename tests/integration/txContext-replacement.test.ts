@@ -43,10 +43,12 @@ async function importContext() {
  * only through onReplaced.
  */
 function receiptReplacedBy(reason: string, hash: `0x${string}` = REPLACEMENT_HASH) {
-	return vi.fn().mockImplementation(async (_config: unknown, params: { onReplaced?: OnReplaced }) => {
-		params.onReplaced?.({ reason, transaction: { hash } });
-		return { status: 'success' };
-	});
+	return vi
+		.fn()
+		.mockImplementation(async (_config: unknown, params: { onReplaced?: OnReplaced }) => {
+			params.onReplaced?.({ reason, transaction: { hash } });
+			return { status: 'success' };
+		});
 }
 
 describe('txContext — replaced transactions', () => {
@@ -58,8 +60,7 @@ describe('txContext — replaced transactions', () => {
 		mockGetTransactionReceipt = vi.fn().mockRejectedValue(new Error('receipt not found'));
 
 		vi.doMock('@wagmi/core', () => ({
-			waitForTransactionReceipt: (...args: never[]) =>
-				mockWaitForTransactionReceipt(...args),
+			waitForTransactionReceipt: (...args: never[]) => mockWaitForTransactionReceipt(...args),
 			getTransactionReceipt: mockGetTransactionReceipt
 		}));
 
@@ -167,8 +168,7 @@ describe('txContext — a wallet change must not lose a submitted hash', () => {
 		mockGetTransactionReceipt = vi.fn().mockRejectedValue(new Error('receipt not found'));
 
 		vi.doMock('@wagmi/core', () => ({
-			waitForTransactionReceipt: (...args: never[]) =>
-				mockWaitForTransactionReceipt(...args),
+			waitForTransactionReceipt: (...args: never[]) => mockWaitForTransactionReceipt(...args),
 			getTransactionReceipt: mockGetTransactionReceipt
 		}));
 

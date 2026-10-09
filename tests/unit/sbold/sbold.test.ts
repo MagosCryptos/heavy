@@ -23,11 +23,7 @@ vi.mock('#lib/web3/index.js', () => ({
 }));
 
 // Import after mocks
-import {
-	NEGLIGIBLE_FEE_THRESHOLD,
-	calculateSboldApr,
-	formatSbold
-} from '#lib/sbold/index.js';
+import { NEGLIGIBLE_FEE_THRESHOLD, calculateSboldApr, formatSbold } from '#lib/sbold/index.js';
 
 describe('SBOLD Utilities', () => {
 	beforeEach(() => {

@@ -117,9 +117,7 @@ function previewValue(target: HTMLElement, label: string) {
 }
 
 function clickButton(root: ParentNode, text: string) {
-	const button = [...root.querySelectorAll('button')].find(
-		(el) => el.textContent?.trim() === text
-	);
+	const button = [...root.querySelectorAll('button')].find((el) => el.textContent?.trim() === text);
 	if (!button) throw new Error(`no button "${text}"`);
 	button.click();
 }
@@ -208,72 +206,92 @@ describe('loan rate page', () => {
 	});
 
 	describe('delegate mode', () => {
-		it("summarises the delegate's rate, not the text field's", async () => {
-			const target = await mountPage(makeTrove());
-			await pickDelegate(target);
+		it(
+			"summarises the delegate's rate, not the text field's",
+			async () => {
+				const target = await mountPage(makeTrove());
+				await pickDelegate(target);
 
-			// The text field still holds the seeded 5.5%; the trove will end up
-			// at the delegate's 9%.
-			expect(previewValue(target, 'New Rate (delegate)')).toBe('9.00%');
-			expect(previewValue(target, 'Rate Change')).toBe('+3.50%');
-			expect(previewValue(target, 'Yearly Interest')).toBe('~900.00BOLD');
-			expect(previewValue(target, 'Management Fee')).toBe('0.10%/year');
-		}, MOUNT_TEST_TIMEOUT);
+				// The text field still holds the seeded 5.5%; the trove will end up
+				// at the delegate's 9%.
+				expect(previewValue(target, 'New Rate (delegate)')).toBe('9.00%');
+				expect(previewValue(target, 'Rate Change')).toBe('+3.50%');
+				expect(previewValue(target, 'Yearly Interest')).toBe('~900.00BOLD');
+				expect(previewValue(target, 'Management Fee')).toBe('0.10%/year');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
 
-		it('shows no rate before a delegate is picked', async () => {
-			const target = await mountPage(makeTrove());
-			clickButton(target, 'Delegate');
-			await tick();
+		it(
+			'shows no rate before a delegate is picked',
+			async () => {
+				const target = await mountPage(makeTrove());
+				clickButton(target, 'Delegate');
+				await tick();
 
-			expect(previewValue(target, 'New Rate (delegate)')).toBe('—');
-			expect(previewValue(target, 'Rate Change')).toBe('—');
-		}, MOUNT_TEST_TIMEOUT);
+				expect(previewValue(target, 'New Rate (delegate)')).toBe('—');
+				expect(previewValue(target, 'Rate Change')).toBe('—');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
 
-		it("joins the delegate picked in the field's own picker", async () => {
-			const target = await mountPage(makeTrove());
-			await pickDelegate(target);
+		it(
+			"joins the delegate picked in the field's own picker",
+			async () => {
+				const target = await mountPage(makeTrove());
+				await pickDelegate(target);
 
-			expect(submitButton(target).disabled).toBe(false);
-			target.querySelector('form')!.dispatchEvent(
-				new Event('submit', { bubbles: true, cancelable: true })
-			);
-			await settle();
+				expect(submitButton(target).disabled).toBe(false);
+				target
+					.querySelector('form')!
+					.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+				await settle();
 
-			expect(mockStartFlow).toHaveBeenCalledTimes(1);
-			expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
-				flowId: 'setBatchManager',
-				batchManager: DELEGATE_ADDRESS,
-				minInterestRate: delegate.constraints.minInterestRate,
-				maxInterestRate: delegate.constraints.maxInterestRate,
-				minInterestRateChangePeriod: delegate.constraints.minInterestRateChangePeriod
-			});
-		}, MOUNT_TEST_TIMEOUT);
+				expect(mockStartFlow).toHaveBeenCalledTimes(1);
+				expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+					flowId: 'setBatchManager',
+					batchManager: DELEGATE_ADDRESS,
+					minInterestRate: delegate.constraints.minInterestRate,
+					maxInterestRate: delegate.constraints.maxInterestRate,
+					minInterestRateChangePeriod: delegate.constraints.minInterestRateChangePeriod
+				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
 
-		it('switches to the picked delegate when already in a batch', async () => {
-			const target = await mountPage(
-				makeTrove({ isInBatch: true, batchManager: '0x3333333333333333333333333333333333333333' })
-			);
-			await pickDelegate(target);
+		it(
+			'switches to the picked delegate when already in a batch',
+			async () => {
+				const target = await mountPage(
+					makeTrove({ isInBatch: true, batchManager: '0x3333333333333333333333333333333333333333' })
+				);
+				await pickDelegate(target);
 
-			target.querySelector('form')!.dispatchEvent(
-				new Event('submit', { bubbles: true, cancelable: true })
-			);
-			await settle();
+				target
+					.querySelector('form')!
+					.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+				await settle();
 
-			expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
-				flowId: 'switchBatchManager',
-				newBatchManager: DELEGATE_ADDRESS,
-				newInterestRate: delegate.interestRate
-			});
-		}, MOUNT_TEST_TIMEOUT);
+				expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+					flowId: 'switchBatchManager',
+					newBatchManager: DELEGATE_ADDRESS,
+					newInterestRate: delegate.interestRate
+				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
 
-		it('warns that joining is charged even when the cooldown has run out', async () => {
-			const target = await mountPage(makeTrove());
-			await pickDelegate(target);
+		it(
+			'warns that joining is charged even when the cooldown has run out',
+			async () => {
+				const target = await mountPage(makeTrove());
+				await pickDelegate(target);
 
-			expect(target.textContent).toContain('Delegating is not free');
-			expect(target.textContent).not.toContain('No upfront fee');
-		}, MOUNT_TEST_TIMEOUT);
+				expect(target.textContent).toContain('Delegating is not free');
+				expect(target.textContent).not.toContain('No upfront fee');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
 	});
 
 	describe('leaving a delegate', () => {
@@ -291,84 +309,108 @@ describe('loan rate page', () => {
 			});
 
 		function submit(target: HTMLElement) {
-			target.querySelector('form')!.dispatchEvent(
-				new Event('submit', { bubbles: true, cancelable: true })
-			);
+			target
+				.querySelector('form')!
+				.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 		}
 
-		it("leaves at the batch's exact rate when the rate is unchanged", async () => {
-			const displayed = (Number(batchRate) / 1e18) * 100;
-			// Precondition: re-parsing the displayed rate would miss the batch's
-			// rate, fail the contract's equality test and be charged the fee.
-			expect(parseEther((displayed / 100).toString())).not.toBe(batchRate);
+		it(
+			"leaves at the batch's exact rate when the rate is unchanged",
+			async () => {
+				const displayed = (Number(batchRate) / 1e18) * 100;
+				// Precondition: re-parsing the displayed rate would miss the batch's
+				// rate, fail the contract's equality test and be charged the fee.
+				expect(parseEther((displayed / 100).toString())).not.toBe(batchRate);
 
-			const target = await mountPage(batchedTrove());
-			await tick();
+				const target = await mountPage(batchedTrove());
+				await tick();
 
-			const button = submitButton(target);
-			expect(button.disabled).toBe(false);
-			expect(button.textContent?.trim()).toBe('Remove Delegate');
+				const button = submitButton(target);
+				expect(button.disabled).toBe(false);
+				expect(button.textContent?.trim()).toBe('Remove Delegate');
 
-			submit(target);
-			await settle();
+				submit(target);
+				await settle();
 
-			expect(mockStartFlow).toHaveBeenCalledTimes(1);
-			expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
-				flowId: 'removeFromBatch',
-				newInterestRate: batchRate
-			});
-		}, MOUNT_TEST_TIMEOUT);
+				expect(mockStartFlow).toHaveBeenCalledTimes(1);
+				expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+					flowId: 'removeFromBatch',
+					newInterestRate: batchRate
+				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
 
-		it('quotes the fee for the exact rate it will send', async () => {
-			await mountPage(batchedTrove());
-			// The fee prediction is debounced
-			await new Promise((resolve) => setTimeout(resolve, 350));
+		it(
+			'quotes the fee for the exact rate it will send',
+			async () => {
+				await mountPage(batchedTrove());
+				// The fee prediction is debounced
+				await new Promise((resolve) => setTimeout(resolve, 350));
 
-			expect(mockPredictRemoveFromBatchFee).toHaveBeenCalledWith(0, 123n, batchRate);
-		}, MOUNT_TEST_TIMEOUT);
+				expect(mockPredictRemoveFromBatchFee).toHaveBeenCalledWith(0, 123n, batchRate);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
 
-		it('says the exit is free even inside the cooldown', async () => {
-			const target = await mountPage(batchedTrove());
-			await tick();
+		it(
+			'says the exit is free even inside the cooldown',
+			async () => {
+				const target = await mountPage(batchedTrove());
+				await tick();
 
-			expect(target.textContent).toContain('Leaving your delegate at its current rate is free');
-			expect(target.textContent).not.toContain('This change is not free');
-		}, MOUNT_TEST_TIMEOUT);
+				expect(target.textContent).toContain('Leaving your delegate at its current rate is free');
+				expect(target.textContent).not.toContain('This change is not free');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
 
-		it('sends the entered rate when leaving at a new one', async () => {
-			const target = await mountPage(batchedTrove());
-			setRate(target, '6');
-			await tick();
+		it(
+			'sends the entered rate when leaving at a new one',
+			async () => {
+				const target = await mountPage(batchedTrove());
+				setRate(target, '6');
+				await tick();
 
-			expect(submitButton(target).textContent?.trim()).toBe('Remove Delegate & Set Rate');
-			expect(target.textContent).toContain('This change is not free');
+				expect(submitButton(target).textContent?.trim()).toBe('Remove Delegate & Set Rate');
+				expect(target.textContent).toContain('This change is not free');
 
-			submit(target);
-			await settle();
+				submit(target);
+				await settle();
 
-			expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
-				flowId: 'removeFromBatch',
-				newInterestRate: parseEther('0.06')
-			});
-		}, MOUNT_TEST_TIMEOUT);
+				expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+					flowId: 'removeFromBatch',
+					newInterestRate: parseEther('0.06')
+				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
 
-		it('still requires a change for a trove that is not delegated', async () => {
-			const target = await mountPage(makeTrove());
-			await tick();
+		it(
+			'still requires a change for a trove that is not delegated',
+			async () => {
+				const target = await mountPage(makeTrove());
+				await tick();
 
-			expect(submitButton(target).disabled).toBe(true);
-		}, MOUNT_TEST_TIMEOUT);
+				expect(submitButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
 	});
 
 	describe('manual mode', () => {
-		it('confirms a change is free once the cooldown has run out', async () => {
-			const target = await mountPage(makeTrove());
-			setRate(target, '6');
-			await tick();
+		it(
+			'confirms a change is free once the cooldown has run out',
+			async () => {
+				const target = await mountPage(makeTrove());
+				setRate(target, '6');
+				await tick();
 
-			expect(previewValue(target, 'New Rate')).toBe('6.00%');
-			expect(target.textContent).toContain('No upfront fee');
-			expect(target.textContent).not.toContain('Delegating is not free');
-		}, MOUNT_TEST_TIMEOUT);
+				expect(previewValue(target, 'New Rate')).toBe('6.00%');
+				expect(target.textContent).toContain('No upfront fee');
+				expect(target.textContent).not.toContain('Delegating is not free');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
 	});
 });

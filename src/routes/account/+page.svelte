@@ -59,8 +59,7 @@
 
 			if (isCancelled()) return;
 
-			const toNumber = (value: unknown) =>
-				typeof value === 'bigint' ? Number(value) / 1e18 : 0;
+			const toNumber = (value: unknown) => (typeof value === 'bigint' ? Number(value) / 1e18 : 0);
 
 			balances = [
 				{ symbol: 'ETH', name: 'Ethereum', balance: Number(native.value) / 1e18 },
@@ -403,5 +402,4 @@
 		color: var(--color-content-alt);
 		margin: 0;
 	}
-
 </style>

@@ -15,7 +15,7 @@
 
 	// Format rate as percentage
 	function formatRate(rate: bigint): string {
-		return (Number(rate) / 1e18 * 100).toFixed(2);
+		return ((Number(rate) / 1e18) * 100).toFixed(2);
 	}
 
 	// Format duration in seconds to human readable
@@ -79,12 +79,16 @@
 		<div class="detail-row">
 			<span class="detail-label">Interest rate range</span>
 			<span class="detail-value">
-				{formatRate(delegate.constraints.minInterestRate)}-{formatRate(delegate.constraints.maxInterestRate)}%
+				{formatRate(delegate.constraints.minInterestRate)}-{formatRate(
+					delegate.constraints.maxInterestRate
+				)}%
 			</span>
 		</div>
 		<div class="detail-row">
 			<span class="detail-label">Max. update frequency</span>
-			<span class="detail-value">{formatDuration(delegate.constraints.minInterestRateChangePeriod)}</span>
+			<span class="detail-value"
+				>{formatDuration(delegate.constraints.minInterestRateChangePeriod)}</span
+			>
 		</div>
 		{#if delegate.fee > 0}
 			<div class="detail-row">
@@ -98,11 +102,7 @@
 		<button type="button" class="copy-button" onclick={handleCopyAddress}>
 			{copied ? 'Copied!' : 'Copy address'}
 		</button>
-		<Button
-			variant="primary"
-			size="sm"
-			onclick={() => onSelect(delegate)}
-		>
+		<Button variant="primary" size="sm" onclick={() => onSelect(delegate)}>
 			{selectLabel}
 		</Button>
 	</div>
