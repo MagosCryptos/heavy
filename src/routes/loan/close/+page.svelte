@@ -16,6 +16,7 @@
 	import { quoteExactOutput } from '#lib/leverage/quotes.js';
 	import { applySlippage } from '#lib/utils/leverage.js';
 	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
+	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 
 	// Extra BOLD requested from the collateral swap above the exact debt so a
 	// small price move between quote and execution still covers the debt.
@@ -32,38 +33,17 @@
 
 	// Live on-chain trove state: the close flow repays the ENTIRE debt
 	// (principal + accrued interest + redistribution gains), so the
-	// displayed repay amount comes from the same on-chain read
-	let latestDebt = $state<{
-		entireDebt: bigint;
-		entireColl: bigint;
-		accruedInterest: bigint;
-	} | null>(null);
-
-	$effect(() => {
-		const trove = loanContext.trove;
-		if (!trove) {
-			latestDebt = null;
-			return;
-		}
-		let cancelled = false;
-		getLatestTroveData(trove.collateralIndex as BranchId, BigInt(trove.troveId))
-			.then((data) => {
-				if (!cancelled) {
-					latestDebt = {
-						entireDebt: data.entireDebt,
-						entireColl: data.entireColl,
-						accruedInterest: data.accruedInterest
-					};
-				}
-			})
-			.catch((error) => {
-				console.error('Failed to fetch latest trove debt:', error);
-				if (!cancelled) latestDebt = null;
-			});
-		return () => {
-			cancelled = true;
-		};
-	});
+	// displayed repay amount comes from the same on-chain read. The last read
+	// stays up while a newer one loads.
+	const latestTrove = new AsyncValue(
+		() => {
+			const trove = loanContext.trove;
+			if (!trove) return null;
+			return () => getLatestTroveData(trove.collateralIndex as BranchId, BigInt(trove.troveId));
+		},
+		{ label: 'fetch latest trove debt', keepWhileLoading: true }
+	);
+	const latestDebt = $derived(latestTrove.current);
 
 	// Use real loan data; fall back to the subgraph snapshot until the
 	// on-chain read lands
@@ -95,44 +75,31 @@
 	// (ExchangeHelpersV2 quote for debt + slippage) and the collateral left for
 	// the user (entireColl − flashLoan). 'unviable' means the debt is worth
 	// more collateral than the trove holds, so it cannot be closed this way.
-	let closeQuote = $state<{ flashLoanAmount: bigint; minCollateral: bigint } | null>(null);
-	let quoteState = $state<'idle' | 'loading' | 'error' | 'unviable'>('idle');
-
-	$effect(() => {
-		if (!(repayFromCollateral && hasTrove && latestDebt)) {
-			closeQuote = null;
-			quoteState = 'idle';
-			return;
-		}
-		const debt = latestDebt.entireDebt;
-		const coll = latestDebt.entireColl;
-		const branchId = loanData.branchId;
-		let cancelled = false;
-		quoteState = 'loading';
-		(async () => {
-			try {
+	const quote = new AsyncValue(
+		() => {
+			if (!(repayFromCollateral && hasTrove && latestDebt)) return null;
+			const debt = latestDebt.entireDebt;
+			const coll = latestDebt.entireColl;
+			const branchId = loanData.branchId;
+			return async () => {
 				const outputAmount = applySlippage(debt, CLOSE_SLIPPAGE_TOLERANCE, true);
 				const flashLoanAmount = await quoteExactOutput(outputAmount, true, branchId);
-				if (cancelled) return;
-				if (flashLoanAmount >= coll) {
-					closeQuote = null;
-					quoteState = 'unviable';
-					return;
-				}
-				closeQuote = { flashLoanAmount, minCollateral: coll - flashLoanAmount };
-				quoteState = 'idle';
-			} catch (error) {
-				console.error('Failed to quote collateral-repay close:', error);
-				if (!cancelled) {
-					closeQuote = null;
-					quoteState = 'error';
-				}
-			}
-		})();
-		return () => {
-			cancelled = true;
-		};
-	});
+				if (flashLoanAmount >= coll) return 'unviable' as const;
+				return { flashLoanAmount, minCollateral: coll - flashLoanAmount };
+			};
+		},
+		{ label: 'quote collateral-repay close', keepWhileLoading: true }
+	);
+	const closeQuote = $derived(quote.current === 'unviable' ? null : quote.current);
+	const quoteState = $derived(
+		quote.loading
+			? 'loading'
+			: quote.failed
+				? 'error'
+				: quote.current === 'unviable'
+					? 'unviable'
+					: 'idle'
+	);
 
 	// Collateral the user actually receives back: for a collateral-repay close
 	// some is swapped to clear the debt; otherwise the full deposit is returned.

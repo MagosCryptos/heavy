@@ -22,6 +22,7 @@
 		type RemoveFromBatchRequest
 	} from '#lib/transactions/index.js';
 	import { parseEther } from 'viem';
+	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { isValidInterestRate } from '#lib/validation/position.js';
 	import { getLoanContext } from '../+layout.svelte';
 
@@ -132,66 +133,38 @@
 	});
 
 	// null whenever a prediction isn't available, so it never blocks submission
-	let upfrontFee = $state<bigint | null>(null);
-
-	$effect(() => {
-		const trove = loanContext.trove;
-		// Delegate mode without a pick, or no change worth submitting, has no
-		// fee to quote yet.
-		const quoting = rateMode === 'delegate' ? selectedDelegate !== null : isValidManualChange;
-		if (!trove || isZombie || !quoting) {
-			upfrontFee = null;
-			return;
-		}
-		const bid = loan.branchId;
-		const tid = loan.troveId;
-		const delegate = selectedDelegate;
-		const mode = rateMode;
-		const inBatch = isInBatch;
-		const keep = keepingRate;
-		const rate = manualRate;
-		let cancelled = false;
-		const timer = setTimeout(() => {
-			let troveIdBn: bigint;
-			try {
-				troveIdBn = BigInt(tid);
-			} catch {
-				if (!cancelled) upfrontFee = null;
-				return;
-			}
+	const upfrontFee = new AsyncValue(
+		() => {
+			const trove = loanContext.trove;
+			// Delegate mode without a pick, or no change worth submitting, has no
+			// fee to quote yet.
+			const quoting = rateMode === 'delegate' ? selectedDelegate !== null : isValidManualChange;
+			if (!trove || isZombie || !quoting) return null;
+			const bid = loan.branchId;
+			const tid = loan.troveId;
+			const delegate = selectedDelegate;
 			// Each of the four submit paths has its own predictor — using the
 			// plain one everywhere would misreport the batch cases, which also
-			// carry the manager's accrued management fee.
-			let pending: Promise<bigint>;
-			if (mode === 'delegate' && delegate) {
-				pending = predictJoinBatchUpfrontFee(bid, troveIdBn, delegate.address);
-			} else if (mode === 'manual' && inBatch) {
-				pending = predictRemoveFromBatchUpfrontFee(
-					bid,
-					troveIdBn,
-					removeFromBatchRate(trove, keep, rate)
-				);
-			} else {
-				pending = predictAdjustInterestRateUpfrontFee(
-					bid,
-					troveIdBn,
-					parseEther((rate / 100).toString())
-				);
+			// carry the manager's accrued management fee. The conversions run
+			// inside the load, where a throw is reported as a failed prediction.
+			if (rateMode === 'delegate' && delegate) {
+				return () => predictJoinBatchUpfrontFee(bid, BigInt(tid), delegate.address);
 			}
-			pending
-				.then((fee) => {
-					if (!cancelled) upfrontFee = fee;
-				})
-				.catch((error) => {
-					console.error('Failed to predict upfront fee:', error);
-					if (!cancelled) upfrontFee = null;
-				});
-		}, 300);
-		return () => {
-			cancelled = true;
-			clearTimeout(timer);
-		};
-	});
+			const rate = manualRate;
+			if (isInBatch) {
+				const keep = keepingRate;
+				return () =>
+					predictRemoveFromBatchUpfrontFee(
+						bid,
+						BigInt(tid),
+						removeFromBatchRate(trove, keep, rate)
+					);
+			}
+			return () =>
+				predictAdjustInterestRateUpfrontFee(bid, BigInt(tid), parseEther((rate / 100).toString()));
+		},
+		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
+	);
 
 	function handleDelegateSelect(delegate: Delegate) {
 		selectedDelegate = delegate;
@@ -368,8 +341,8 @@
 					Upfront Fee
 				</span>
 				<span class="preview-value">
-					{#if upfrontFee !== null}
-						<Amount value={Number(upfrontFee) / 1e18} decimals={2} suffix=" BOLD" />
+					{#if upfrontFee.current !== null}
+						<Amount value={Number(upfrontFee.current) / 1e18} decimals={2} suffix=" BOLD" />
 					{:else}
 						—
 					{/if}

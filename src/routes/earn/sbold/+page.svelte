@@ -17,8 +17,8 @@
 		type SboldDepositRequest,
 		type SboldRedeemRequest
 	} from '#lib/transactions/index.js';
-	import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
-	import { readContract } from '@wagmi/core';
+	import { readBoldBalance } from '#lib/web3/index.js';
+	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { parseEther, formatEther } from 'viem';
 
 	// Redirect if SBOLD is not enabled
@@ -46,43 +46,15 @@
 	// a preparation failure has nowhere else to be shown.
 	let startError = $state<string | null>(null);
 
-	// User's BOLD balance feeds the deposit Max button; bumped after
+	// User's BOLD balance feeds the deposit Max button; refreshed after
 	// deposits/redemptions so Max never serves a stale balance
-	let boldBalance = $state<bigint | null>(null);
-	let balanceRefresh = $state(0);
-
-	$effect(() => {
-		void balanceRefresh;
-		const account = wallet.address;
-		if (!account) {
-			boldBalance = null;
-			return;
-		}
-		let cancelled = false;
-		readContract(wagmiConfig, {
-			...getProtocolContract('BoldToken'),
-			functionName: 'balanceOf',
-			args: [account]
-		})
-			.then((balance) => {
-				if (!cancelled) boldBalance = balance as bigint;
-			})
-			.catch((error) => {
-				console.error('Failed to fetch BOLD balance:', error);
-				if (!cancelled) boldBalance = null;
-			});
-		return () => {
-			cancelled = true;
-		};
-	});
-
-	// Preview states
-	let depositPreview = $state<{
-		sboldAmount: bigint;
-		feeAmount: bigint;
-		isFeeNegligible: boolean;
-	} | null>(null);
-	let redeemPreview = $state<{ boldAmount: bigint } | null>(null);
+	const boldBalance = new AsyncValue(
+		() => {
+			const account = wallet.address;
+			return account ? () => readBoldBalance(account) : null;
+		},
+		{ label: 'fetch BOLD balance' }
+	);
 
 	const tabs = [
 		{ id: 'deposit', label: 'Deposit' },
@@ -107,70 +79,30 @@
 	const isValidDeposit = $derived(
 		wallet.isConnected &&
 			depositValue > 0 &&
-			boldBalance !== null &&
-			parseAmount(depositAmount) <= boldBalance
+			boldBalance.current !== null &&
+			parseAmount(depositAmount) <= boldBalance.current
 	);
 	const isValidRedeem = $derived(
 		wallet.isConnected && redeemValue > 0 && parseAmount(redeemAmount) <= sbold.sboldBalance
 	);
 
-	// Preview deposit when amount changes. Debounced (one RPC per pause, not per
-	// keystroke) and cancellation-guarded so a slower earlier request can't
-	// resolve after a newer one and show a stale preview.
-	$effect(() => {
-		const amount = parseAmount(depositAmount);
-		if (depositValue <= 0 || amount === 0n) {
-			depositPreview = null;
-			return;
-		}
-		let cancelled = false;
-		const timer = setTimeout(() => {
-			previewSboldDeposit(amount)
-				.then((preview) => {
-					if (!cancelled && preview) {
-						depositPreview = {
-							sboldAmount: preview.sboldAmount,
-							feeAmount: preview.feeAmount,
-							isFeeNegligible: preview.isFeeNegligible
-						};
-					}
-				})
-				.catch((error) => {
-					console.error('Failed to preview sBOLD deposit:', error);
-					if (!cancelled) depositPreview = null;
-				});
-		}, 300);
-		return () => {
-			cancelled = true;
-			clearTimeout(timer);
-		};
-	});
+	// Previews follow the amount, one RPC per pause in typing rather than per
+	// keystroke. The last preview stays up while the next one loads.
+	const depositPreview = new AsyncValue(
+		() => {
+			const amount = parseAmount(depositAmount);
+			return depositValue > 0 && amount > 0n ? () => previewSboldDeposit(amount) : null;
+		},
+		{ label: 'preview sBOLD deposit', debounce: 300, keepWhileLoading: true }
+	);
 
-	// Preview redeem when amount changes (same debounce + cancellation guard).
-	$effect(() => {
-		const amount = parseAmount(redeemAmount);
-		if (redeemValue <= 0 || amount === 0n) {
-			redeemPreview = null;
-			return;
-		}
-		let cancelled = false;
-		const timer = setTimeout(() => {
-			previewSboldRedeem(amount)
-				.then((preview) => {
-					if (!cancelled && preview) {
-						redeemPreview = { boldAmount: preview.boldAmount };
-					}
-				})
-				.catch((error) => {
-					console.error('Failed to preview sBOLD redeem:', error);
-					if (!cancelled) redeemPreview = null;
-				});
-		}, 300);
-		return () => {
-			cancelled = true;
-			clearTimeout(timer);
-		};
-	});
+	const redeemPreview = new AsyncValue(
+		() => {
+			const amount = parseAmount(redeemAmount);
+			return redeemValue > 0 && amount > 0n ? () => previewSboldRedeem(amount) : null;
+		},
+		{ label: 'preview sBOLD redeem', debounce: 300, keepWhileLoading: true }
+	);
 
 	async function handleDeposit() {
 		if (!wallet.address || !isValidDeposit) return;
@@ -186,8 +118,7 @@
 			const flowDef = getSboldDepositFlowDefinition(request);
 			await txContext.startFlow(request, flowDef);
 			depositAmount = '';
-			depositPreview = null;
-			balanceRefresh += 1;
+			boldBalance.refresh();
 			sbold.fetchAll();
 		} catch (error) {
 			console.error('Failed to start deposit flow:', error);
@@ -211,8 +142,7 @@
 			const flowDef = getSboldRedeemFlowDefinition(request);
 			await txContext.startFlow(request, flowDef);
 			redeemAmount = '';
-			redeemPreview = null;
-			balanceRefresh += 1;
+			boldBalance.refresh();
 			sbold.fetchAll();
 		} catch (error) {
 			console.error('Failed to start redeem flow:', error);
@@ -305,22 +235,22 @@
 						bind:value={depositAmount}
 						symbol="BOLD"
 						label="Deposit Amount"
-						maxValue={boldBalance !== null ? formatEther(boldBalance) : ''}
+						maxValue={boldBalance.current !== null ? formatEther(boldBalance.current) : ''}
 					/>
 
-					{#if depositPreview && depositValue > 0}
+					{#if depositPreview.current && depositValue > 0}
 						<div class="preview">
 							<div class="preview-row">
 								<span class="preview-label">You will receive</span>
 								<span class="preview-value">
-									~<Amount value={Number(depositPreview.sboldAmount) / 1e18} decimals={4} /> sBOLD
+									~<Amount value={Number(depositPreview.current.sboldAmount) / 1e18} decimals={4} /> sBOLD
 								</span>
 							</div>
-							{#if !depositPreview.isFeeNegligible && depositPreview.feeAmount > 0n}
+							{#if !depositPreview.current.isFeeNegligible && depositPreview.current.feeAmount > 0n}
 								<div class="preview-row fee">
 									<span class="preview-label">Entry Fee</span>
 									<span class="preview-value">
-										<Amount value={Number(depositPreview.feeAmount) / 1e18} decimals={4} /> BOLD
+										<Amount value={Number(depositPreview.current.feeAmount) / 1e18} decimals={4} /> BOLD
 									</span>
 								</div>
 							{/if}
@@ -351,12 +281,12 @@
 						maxValue={sbold.sboldBalance > 0n ? formatEther(sbold.sboldBalance) : ''}
 					/>
 
-					{#if redeemPreview && redeemValue > 0}
+					{#if redeemPreview.current && redeemValue > 0}
 						<div class="preview">
 							<div class="preview-row">
 								<span class="preview-label">You will receive</span>
 								<span class="preview-value">
-									<Amount value={Number(redeemPreview.boldAmount) / 1e18} decimals={2} /> BOLD
+									<Amount value={Number(redeemPreview.current.boldAmount) / 1e18} decimals={2} /> BOLD
 								</span>
 							</div>
 						</div>

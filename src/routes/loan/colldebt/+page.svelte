@@ -14,6 +14,7 @@
 		type AdjustTroveRequest
 	} from '#lib/transactions/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
+	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { parseEther, maxUint256 } from 'viem';
 
 	// Get loan context from layout
@@ -95,40 +96,21 @@
 	// read from HintHelpers. Display-only — maxUpfrontFee stays maxUint256,
 	// matching the reference. Only debt increases (mode 'add') incur it; null
 	// whenever unavailable so it never blocks submission.
-	let upfrontFee = $state<bigint | null>(null);
-
-	$effect(() => {
-		if (!(hasTrove && mode === 'add' && debtChange > 0)) {
-			upfrontFee = null;
-			return;
-		}
-		const bid = loan.branchId;
-		const tid = loan.troveId;
-		let cancelled = false;
-		const timer = setTimeout(() => {
+	const upfrontFee = new AsyncValue(
+		() => {
+			if (!(hasTrove && mode === 'add' && debtChange > 0)) return null;
+			const bid = loan.branchId;
+			const tid = loan.troveId;
 			let debtBn: bigint;
-			let troveIdBn: bigint;
 			try {
 				debtBn = parseEther(debtAmount);
-				troveIdBn = BigInt(tid);
 			} catch {
-				if (!cancelled) upfrontFee = null;
-				return;
+				return null;
 			}
-			predictAdjustTroveUpfrontFee(bid, troveIdBn, debtBn)
-				.then((fee) => {
-					if (!cancelled) upfrontFee = fee;
-				})
-				.catch((error) => {
-					console.error('Failed to predict upfront fee:', error);
-					if (!cancelled) upfrontFee = null;
-				});
-		}, 300);
-		return () => {
-			cancelled = true;
-			clearTimeout(timer);
-		};
-	});
+			return () => predictAdjustTroveUpfrontFee(bid, BigInt(tid), debtBn);
+		},
+		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
+	);
 
 	// Validation
 	const hasCollateralChange = $derived(collateralChange > 0);
@@ -252,8 +234,8 @@
 				<div class="preview-item">
 					<span class="preview-label">Upfront Fee</span>
 					<span class="preview-value">
-						{#if upfrontFee !== null}
-							<Amount value={Number(upfrontFee) / 1e18} decimals={2} suffix=" BOLD" />
+						{#if upfrontFee.current !== null}
+							<Amount value={Number(upfrontFee.current) / 1e18} decimals={2} suffix=" BOLD" />
 						{:else}
 							—
 						{/if}

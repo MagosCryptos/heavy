@@ -11,8 +11,8 @@
 		type StakeLqtyRequest,
 		type UnstakeLqtyRequest
 	} from '#lib/transactions/index.js';
-	import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
-	import { readContract } from '@wagmi/core';
+	import { readLqtyBalance } from '#lib/web3/index.js';
+	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import type { Address } from '#lib/types/index.js';
 	import { formatEther, parseEther } from 'viem';
 
@@ -27,47 +27,28 @@
 	// shown at all.
 	let buildError = $state<string | null>(null);
 
-	// User's LQTY wallet balance feeds the stake max
-	let lqtyBalance = $state<bigint | null>(null);
-	// Bumped after a stake/unstake so the wallet-balance effect re-fetches:
-	// wallet.address is unchanged by a stake, so it can't trigger the refetch
-	// on its own and 'Available Balance' would otherwise stay pre-transaction.
-	let refreshNonce = $state(0);
-
 	$effect(() => {
 		if (wallet.address) {
 			governance.refresh(wallet.address as Address);
 		}
 	});
 
-	$effect(() => {
-		void refreshNonce;
-		const account = wallet.address;
-		if (!account) {
-			lqtyBalance = null;
-			return;
-		}
-		let cancelled = false;
-		readContract(wagmiConfig, {
-			...getProtocolContract('LqtyToken'),
-			functionName: 'balanceOf',
-			args: [account]
-		})
-			.then((balance) => {
-				if (!cancelled) lqtyBalance = balance as bigint;
-			})
-			.catch((error) => {
-				console.error('Failed to fetch LQTY balance:', error);
-				if (!cancelled) lqtyBalance = null;
-			});
-		return () => {
-			cancelled = true;
-		};
-	});
+	// User's LQTY wallet balance feeds the stake max. Refreshed after a
+	// stake/unstake: wallet.address is unchanged by a stake, so it can't trigger
+	// the reload on its own and 'Available Balance' would stay pre-transaction.
+	const lqtyBalance = new AsyncValue(
+		() => {
+			const account = wallet.address;
+			return account ? () => readLqtyBalance(account) : null;
+		},
+		{ label: 'fetch LQTY balance' }
+	);
 
 	const stakedLqty = $derived(governance.userState?.stakedLQTY ?? 0n);
 	const stakedNumber = $derived(Number(stakedLqty) / 1e18);
-	const balanceNumber = $derived(lqtyBalance !== null ? Number(lqtyBalance) / 1e18 : 0);
+	const balanceNumber = $derived(
+		lqtyBalance.current !== null ? Number(lqtyBalance.current) / 1e18 : 0
+	);
 
 	function parseAmount(value: string): bigint {
 		try {
@@ -81,8 +62,8 @@
 
 	const maxValue = $derived(
 		isStake
-			? lqtyBalance !== null
-				? formatEther(lqtyBalance)
+			? lqtyBalance.current !== null
+				? formatEther(lqtyBalance.current)
 				: ''
 			: stakedLqty > 0n
 				? formatEther(stakedLqty)
@@ -92,7 +73,9 @@
 	const isValid = $derived(
 		wallet.isConnected &&
 			amountBn > 0n &&
-			(isStake ? lqtyBalance !== null && amountBn <= lqtyBalance : amountBn <= stakedLqty)
+			(isStake
+				? lqtyBalance.current !== null && amountBn <= lqtyBalance.current
+				: amountBn <= stakedLqty)
 	);
 
 	const newStakedNumber = $derived(
@@ -128,7 +111,7 @@
 			if (txContext.isComplete) {
 				amount = '';
 				await governance.refresh(wallet.address as Address);
-				refreshNonce += 1;
+				lqtyBalance.refresh();
 			}
 		} catch (error) {
 			console.error(`Failed to start ${mode} flow:`, error);

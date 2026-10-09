@@ -17,9 +17,9 @@
 		type RedeemBoldRequest,
 		type RedemptionSimulation
 	} from '#lib/transactions/index.js';
-	import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
+	import { readBoldBalance } from '#lib/web3/index.js';
 	import { BRANCHES } from '#lib/web3/env.js';
-	import { readContract } from '@wagmi/core';
+	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { parseEther, formatEther } from 'viem';
 
 	// Display names per collateral symbol (branch order: ETH, WSTETH, RETH)
@@ -53,37 +53,19 @@
 	$effect(() => {
 		const interval = setInterval(() => {
 			refreshTick += 1;
+			boldBalance.refresh();
 		}, QUOTE_REFRESH_MS);
 		return () => clearInterval(interval);
 	});
 
 	// User's BOLD balance gates submission and feeds the Max button
-	let boldBalance = $state<bigint | null>(null);
-
-	$effect(() => {
-		void refreshTick;
-		const account = wallet.address;
-		if (!account) {
-			boldBalance = null;
-			return;
-		}
-		let cancelled = false;
-		readContract(wagmiConfig, {
-			...getProtocolContract('BoldToken'),
-			functionName: 'balanceOf',
-			args: [account]
-		})
-			.then((balance) => {
-				if (!cancelled) boldBalance = balance as bigint;
-			})
-			.catch((error) => {
-				console.error('Failed to fetch BOLD balance:', error);
-				if (!cancelled) boldBalance = null;
-			});
-		return () => {
-			cancelled = true;
-		};
-	});
+	const boldBalance = new AsyncValue(
+		() => {
+			const account = wallet.address;
+			return account ? () => readBoldBalance(account) : null;
+		},
+		{ label: 'fetch BOLD balance' }
+	);
 
 	// Redemption simulation via RedemptionHelper.truncateRedemption:
 	// routing across branches, effective fee, and truncation. The quote
@@ -200,7 +182,7 @@
 	const isLargeRedemption = $derived(redeemValue >= LARGE_REDEMPTION_THRESHOLD);
 
 	const insufficientBalance = $derived(
-		wallet.isConnected && boldBalance !== null && submitAmount > boldBalance
+		wallet.isConnected && boldBalance.current !== null && submitAmount > boldBalance.current
 	);
 
 	// Validation: the simulation provides the slippage floors, so it must
@@ -212,8 +194,8 @@
 			simulation !== null &&
 			simulation.collRedeemed.length > 0 &&
 			submitAmount > 0n &&
-			boldBalance !== null &&
-			submitAmount <= boldBalance
+			boldBalance.current !== null &&
+			submitAmount <= boldBalance.current
 	);
 
 	let submitError = $state('');
@@ -266,7 +248,7 @@
 			bind:value={redeemAmount}
 			symbol="BOLD"
 			label="Redeem Amount"
-			maxValue={boldBalance !== null ? formatEther(boldBalance) : ''}
+			maxValue={boldBalance.current !== null ? formatEther(boldBalance.current) : ''}
 			error={insufficientBalance ? 'Insufficient BOLD balance' : ''}
 		/>
 

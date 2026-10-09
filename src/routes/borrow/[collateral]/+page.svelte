@@ -20,8 +20,8 @@
 		predictOpenUpfrontFeeFor,
 		type OpenBorrowRequest
 	} from '#lib/transactions/index.js';
-	import { wagmiConfig, getBranchContract } from '#lib/web3/index.js';
-	import { getBalance, readContract } from '@wagmi/core';
+	import { readCollateralBalance } from '#lib/web3/index.js';
+	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { parseEther, formatEther, maxUint256 } from 'viem';
 	import type { BranchId, Address } from '#lib/types/index.js';
 	import { BRANCH_MCR, getLoanDetails } from '#lib/utils/risk.js';
@@ -67,50 +67,27 @@
 	// The user's real collateral balance backs the Max button. ETH is the
 	// native balance (opened via the raw-ETH zapper); LSTs are the branch
 	// CollToken. Null (Max hidden) until a balance is known.
-	let collateralBalance = $state<bigint | null>(null);
-	$effect(() => {
-		const account = wallet.address;
-		const bid = branchId;
-		if (!account) {
-			collateralBalance = null;
-			return;
-		}
-		// Clear immediately so a branch/account switch doesn't briefly offer the
-		// previous branch's balance to the Max button until the new fetch lands.
-		collateralBalance = null;
-		let cancelled = false;
-		const request =
-			bid === 0
-				? getBalance(wagmiConfig, { address: account }).then((b) => b.value)
-				: (readContract(wagmiConfig, {
-						...getBranchContract(bid as BranchId, 'CollToken'),
-						functionName: 'balanceOf',
-						args: [account]
-					}) as Promise<bigint>);
-		request
-			.then((balance) => {
-				if (!cancelled) collateralBalance = balance;
-			})
-			.catch((error) => {
-				console.error('Failed to fetch collateral balance:', error);
-				if (!cancelled) collateralBalance = null;
-			});
-		return () => {
-			cancelled = true;
-		};
-	});
+	const collateralBalance = new AsyncValue(
+		() => {
+			const account = wallet.address;
+			const bid = branchId as BranchId;
+			return account ? () => readCollateralBalance(bid, account) : null;
+		},
+		{ label: 'fetch collateral balance' }
+	);
 	// On the ETH branch the deposit is sent as native msg.value alongside the
 	// 0.0375 ETH gas compensation plus tx gas, so Max must leave that headroom
 	// or the open reverts with insufficient funds. LSTs pay gas comp in ETH
 	// separately, so their full CollToken balance is spendable.
 	const ETH_MAX_RESERVE = ETH_GAS_COMPENSATION + parseEther('0.01');
 	const maxCollateral = $derived.by(() => {
-		if (collateralBalance === null) return '';
+		const balance = collateralBalance.current;
+		if (balance === null) return '';
 		if (branchId === 0) {
-			const usable = collateralBalance > ETH_MAX_RESERVE ? collateralBalance - ETH_MAX_RESERVE : 0n;
+			const usable = balance > ETH_MAX_RESERVE ? balance - ETH_MAX_RESERVE : 0n;
 			return formatEther(usable);
 		}
-		return formatEther(collateralBalance);
+		return formatEther(balance);
 	});
 
 	// Calculations
@@ -144,44 +121,20 @@
 	// maxUint256, matching the reference frontend. Debounced so keystrokes
 	// don't spam the RPC, and null whenever a prediction isn't available so it
 	// never blocks submission.
-	let upfrontFee = $state<bigint | null>(null);
-
-	$effect(() => {
-		const amount = parseFloat(borrowAmount);
-		const rate = parseFloat(interestRate);
-		const bid = branchId;
-		// Delegating joins a batch, which the plain predictor doesn't model —
-		// pass the manager so the batch-aware predictor is used instead.
-		const batch = interestMode === 'delegate' ? selectedDelegate : null;
-		if (!(amount >= 2000) || !(rate > 0)) {
-			upfrontFee = null;
-			return;
-		}
-		let cancelled = false;
-		const timer = setTimeout(() => {
-			let borrowBn: bigint;
-			let rateBn: bigint;
-			try {
-				borrowBn = parseEther(borrowAmount);
-				rateBn = parseEther((rate / 100).toString());
-			} catch {
-				if (!cancelled) upfrontFee = null;
-				return;
-			}
-			predictOpenUpfrontFeeFor(bid as BranchId, borrowBn, rateBn, batch)
-				.then((fee) => {
-					if (!cancelled) upfrontFee = fee;
-				})
-				.catch((error) => {
-					console.error('Failed to predict upfront fee:', error);
-					if (!cancelled) upfrontFee = null;
-				});
-		}, 300);
-		return () => {
-			cancelled = true;
-			clearTimeout(timer);
-		};
-	});
+	const upfrontFee = new AsyncValue(
+		() => {
+			const amount = parseFloat(borrowAmount);
+			const rate = parseFloat(interestRate);
+			const debt = borrowDebtWei;
+			const bid = branchId as BranchId;
+			// Delegating joins a batch, which the plain predictor doesn't model —
+			// pass the manager so the batch-aware predictor is used instead.
+			const batch = interestMode === 'delegate' ? selectedDelegate : null;
+			if (!(amount >= 2000) || debt === 0n || !(rate > 0)) return null;
+			return () => predictOpenUpfrontFeeFor(bid, debt, parseEther((rate / 100).toString()), batch);
+		},
+		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
+	);
 
 	// Protocol-correct loan status (healthy / at-risk / liquidatable /
 	// underwater) from the shared risk model — drives the acknowledgment gate
@@ -340,8 +293,8 @@
 				<div class="summary-item">
 					<span class="summary-label">Upfront Fee</span>
 					<span class="summary-value">
-						{#if upfrontFee !== null}
-							<Amount value={Number(upfrontFee) / 1e18} decimals={2} suffix=" BOLD" />
+						{#if upfrontFee.current !== null}
+							<Amount value={Number(upfrontFee.current) / 1e18} decimals={2} suffix=" BOLD" />
 						{:else}
 							—
 						{/if}

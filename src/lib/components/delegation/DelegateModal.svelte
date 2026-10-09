@@ -4,7 +4,7 @@
 	import { delegates } from '#lib/stores/index.js';
 	import { getBranch } from '#lib/web3/index.js';
 	import { isAddress } from 'viem';
-	import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
+	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import DelegateBox from './DelegateBox.svelte';
 
 	interface Props {
@@ -18,10 +18,6 @@
 
 	// Search state
 	let searchValue = $state('');
-	let customDelegate = $state<Delegate | null>(null);
-	let isLoadingCustom = $state(false);
-	let loadedDelegates = $state<Delegate[]>([]);
-	let isLoadingDelegates = $state(false);
 
 	// Get branch info
 	const branch = $derived(getBranch(branchId));
@@ -47,78 +43,38 @@
 		searchValue.trim().startsWith('0x') && searchValue.trim().length >= 10
 	);
 
-	// Clear cached delegates when the branch changes so the previous branch's
-	// results can't be matched (by address) against the new branch's strategy
-	// addresses during the refetch window.
-	$effect(() => {
-		void branchId;
-		loadedDelegates = [];
-	});
+	// On-chain data for the branch's known delegates, loaded while the modal is
+	// open. A branch switch drops the previous branch's results at once, so
+	// they can't be matched (by address) against the new branch's strategies.
+	const delegateData = new AsyncValue(
+		() => {
+			if (!visible) return null;
+			const bid = branchId;
+			const addresses = knownDelegatesForBranch.map((d) => d.strategy.address as Address);
+			return addresses.length > 0 ? () => delegates.fetchDelegates(bid, addresses) : null;
+		},
+		{ label: 'load delegates' }
+	);
+	const loadedDelegates = $derived(delegateData.current ?? []);
+	const isLoadingDelegates = $derived(delegateData.loading);
 
-	// Load delegates data when modal opens or known delegates change
-	$effect(() => {
-		if (visible && knownDelegatesForBranch.length > 0) {
-			loadDelegatesData();
-		}
-	});
-
-	// Load custom delegate when searching for address
-	$effect(() => {
-		if (isSearchingAddress && isAddress(searchValue.trim())) {
-			loadCustomDelegate(searchValue.trim() as Address);
-		} else {
-			customDelegate = null;
-		}
-	});
-
-	// Latest-wins guards: these run from $effects on branchId / searchValue
-	// changes, so an older fetch (e.g. pasting address A then B) must not
-	// resolve last and overwrite the result with the wrong delegate.
-	const listGuard = createSequenceGuard();
-	const customGuard = createSequenceGuard();
-
-	async function loadDelegatesData() {
-		const addresses = knownDelegatesForBranch.map((d) => d.strategy.address as Address);
-		if (addresses.length === 0) return;
-
-		const token = listGuard.next();
-		isLoadingDelegates = true;
-		try {
-			const result = await delegates.fetchDelegates(branchId, addresses);
-			if (!listGuard.isCurrent(token)) return;
-			loadedDelegates = result;
-		} catch (error) {
-			if (!listGuard.isCurrent(token)) return;
-			console.error('Failed to load delegates:', error);
-		} finally {
-			if (listGuard.isCurrent(token)) isLoadingDelegates = false;
-		}
-	}
-
-	async function loadCustomDelegate(address: Address) {
-		// Check if it's already a known delegate
-		const isKnown = knownDelegatesForBranch.some(
-			(d) => d.strategy.address.toLowerCase() === address.toLowerCase()
-		);
-		if (isKnown) {
-			customDelegate = null;
-			return;
-		}
-
-		const token = customGuard.next();
-		isLoadingCustom = true;
-		try {
-			const result = await delegates.fetchDelegate(branchId, address);
-			if (!customGuard.isCurrent(token)) return;
-			customDelegate = result;
-		} catch (error) {
-			if (!customGuard.isCurrent(token)) return;
-			console.error('Failed to load custom delegate:', error);
-			customDelegate = null;
-		} finally {
-			if (customGuard.isCurrent(token)) isLoadingCustom = false;
-		}
-	}
+	// A pasted address that isn't one of the known delegates is looked up on
+	// its own.
+	const customLookup = new AsyncValue(
+		() => {
+			const address = searchValue.trim();
+			if (!isSearchingAddress || !isAddress(address)) return null;
+			const isKnown = knownDelegatesForBranch.some(
+				(d) => d.strategy.address.toLowerCase() === address.toLowerCase()
+			);
+			if (isKnown) return null;
+			const bid = branchId;
+			return () => delegates.fetchDelegate(bid, address);
+		},
+		{ label: 'load custom delegate' }
+	);
+	const customDelegate = $derived(customLookup.current);
+	const isLoadingCustom = $derived(customLookup.loading);
 
 	function handleSelect(delegate: Delegate) {
 		onSelectDelegate(delegate);

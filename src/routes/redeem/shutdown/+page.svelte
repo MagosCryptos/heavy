@@ -18,11 +18,10 @@
 		calculateRedemptionOutput,
 		calculateMinCollateral,
 		MAX_REDEEMABLE_TROVES,
-		type UrgentRedemptionRequest,
-		type RedeemableTrove
+		type UrgentRedemptionRequest
 	} from '#lib/transactions/index.js';
-	import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
-	import { readContract } from '@wagmi/core';
+	import { readBoldBalance } from '#lib/web3/index.js';
+	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { parseEther, formatEther } from 'viem';
 
 	// Display names per collateral symbol
@@ -80,72 +79,39 @@
 
 	// --- Periodic refresh (12s, reference-frontend parity)
 	const REFRESH_MS = 12_000;
-	let refreshTick = $state(0);
 
 	$effect(() => {
 		const interval = setInterval(() => {
-			refreshTick += 1;
+			boldBalance.refresh();
+			redeemable.refresh();
 		}, REFRESH_MS);
 		return () => clearInterval(interval);
 	});
 
 	// --- User's BOLD balance gates submission and feeds the Max button
-	let boldBalance = $state<bigint | null>(null);
+	const boldBalance = new AsyncValue(
+		() => {
+			const account = wallet.address;
+			return account ? () => readBoldBalance(account) : null;
+		},
+		{ label: 'fetch BOLD balance' }
+	);
 
-	$effect(() => {
-		void refreshTick;
-		const account = wallet.address;
-		if (!account) {
-			boldBalance = null;
-			return;
-		}
-		let cancelled = false;
-		readContract(wagmiConfig, {
-			...getProtocolContract('BoldToken'),
-			functionName: 'balanceOf',
-			args: [account]
-		})
-			.then((balance) => {
-				if (!cancelled) boldBalance = balance as bigint;
-			})
-			.catch((error) => {
-				console.error('Failed to fetch BOLD balance:', error);
-				if (!cancelled) boldBalance = null;
-			});
-		return () => {
-			cancelled = true;
-		};
-	});
-
-	// --- Redeemable troves of the active branch (kept until replaced)
-	let redeemableTroves = $state<RedeemableTrove[]>([]);
-	let trovesState = $state<'idle' | 'loading' | 'error'>('idle');
-
-	$effect(() => {
-		void refreshTick;
-		const branchId = activeBranch?.branchId;
-		if (branchId === undefined) {
-			redeemableTroves = [];
-			trovesState = 'idle';
-			return;
-		}
-		let cancelled = false;
-		trovesState = 'loading';
-		fetchRedeemableTroves(branchId)
-			.then((troves) => {
-				if (!cancelled) {
-					redeemableTroves = troves;
-					trovesState = 'idle';
-				}
-			})
-			.catch((error) => {
-				console.error('Failed to fetch redeemable troves:', error);
-				if (!cancelled) trovesState = 'error';
-			});
-		return () => {
-			cancelled = true;
-		};
-	});
+	// --- Redeemable troves of the active branch. A refresh keeps the list
+	// until the new one lands (and keeps it if the refresh fails); a branch
+	// switch clears it, so one branch's troves are never offered for
+	// selection under another branch's tab.
+	const redeemable = new AsyncValue(
+		() => {
+			const branchId = activeBranch?.branchId;
+			return branchId === undefined ? null : () => fetchRedeemableTroves(branchId);
+		},
+		{ label: 'fetch redeemable troves' }
+	);
+	const redeemableTroves = $derived(redeemable.current ?? []);
+	const trovesState = $derived(
+		redeemable.loading ? 'loading' : redeemable.failed ? 'error' : 'idle'
+	);
 
 	// --- Prices: raw bigint for the math, formatted for USD display
 	const rawPrice = $derived(activeBranch ? (prices.getRawPrice(activeBranch.symbol) ?? 0n) : 0n);
@@ -204,7 +170,9 @@
 
 	// --- Validation
 	const insufficientBalance = $derived(
-		wallet.isConnected && boldBalance !== null && selection.actualBoldToRedeem > boldBalance
+		wallet.isConnected &&
+			boldBalance.current !== null &&
+			selection.actualBoldToRedeem > boldBalance.current
 	);
 
 	const isValidRedeem = $derived(
@@ -214,8 +182,8 @@
 			selection.actualBoldToRedeem > 0n &&
 			minCollateral > 0n &&
 			rawPrice > 0n &&
-			boldBalance !== null &&
-			selection.actualBoldToRedeem <= boldBalance
+			boldBalance.current !== null &&
+			selection.actualBoldToRedeem <= boldBalance.current
 	);
 
 	async function handleRedeem() {
@@ -275,7 +243,7 @@
 				bind:value={redeemAmount}
 				symbol="BOLD"
 				label="Redeem Amount"
-				maxValue={boldBalance !== null ? formatEther(boldBalance) : ''}
+				maxValue={boldBalance.current !== null ? formatEther(boldBalance.current) : ''}
 				error={insufficientBalance ? 'Insufficient BOLD balance' : ''}
 			/>
 

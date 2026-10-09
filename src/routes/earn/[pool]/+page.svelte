@@ -25,8 +25,8 @@
 		type EarnCompoundRequest
 	} from '#lib/transactions/index.js';
 	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
-	import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
-	import { readContract } from '@wagmi/core';
+	import { readBoldBalance } from '#lib/web3/index.js';
+	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { parseEther, formatEther } from 'viem';
 
 	const pool = $derived(page.params.pool?.toUpperCase() ?? 'ETH');
@@ -68,34 +68,15 @@
 	// the collateral gain isn't stranded in stashedColl.
 	let claimRewardsChecked = $state(true);
 
-	// User's BOLD balance backs the deposit Max button and its ceiling; bumped
-	// after a deposit so Max never serves a stale balance.
-	let boldBalance = $state<bigint | null>(null);
-	let balanceRefresh = $state(0);
-	$effect(() => {
-		void balanceRefresh;
-		const account = wallet.address;
-		if (!account) {
-			boldBalance = null;
-			return;
-		}
-		let cancelled = false;
-		readContract(wagmiConfig, {
-			...getProtocolContract('BoldToken'),
-			functionName: 'balanceOf',
-			args: [account]
-		})
-			.then((balance) => {
-				if (!cancelled) boldBalance = balance as bigint;
-			})
-			.catch((error) => {
-				console.error('Failed to fetch BOLD balance:', error);
-				if (!cancelled) boldBalance = null;
-			});
-		return () => {
-			cancelled = true;
-		};
-	});
+	// User's BOLD balance backs the deposit Max button and its ceiling;
+	// refreshed after a deposit so Max never serves a stale balance.
+	const boldBalance = new AsyncValue(
+		() => {
+			const account = wallet.address;
+			return account ? () => readBoldBalance(account) : null;
+		},
+		{ label: 'fetch BOLD balance' }
+	);
 
 	// parseEther throws on partial input (e.g. "1."); parse defensively.
 	function parseAmount(value: string): bigint {
@@ -127,8 +108,8 @@
 	const isValidDeposit = $derived(
 		wallet.isConnected &&
 			parseFloat(depositAmount) > 0 &&
-			boldBalance !== null &&
-			parseAmount(depositAmount) <= boldBalance
+			boldBalance.current !== null &&
+			parseAmount(depositAmount) <= boldBalance.current
 	);
 	// Compare against the exact on-chain deposit (bigint), not the lossy float
 	// display value — a float Max can round above the true balance and revert.
@@ -165,7 +146,7 @@
 			await txContext.startFlow(request, flowDef);
 			depositAmount = '';
 			positions.fetchEarnPositions();
-			balanceRefresh++;
+			boldBalance.refresh();
 		} catch (error) {
 			console.error('Failed to start deposit flow:', error);
 			startError = describeFlowStartError(error);
@@ -293,7 +274,7 @@
 				<div class="action-panel">
 					<AmountInput
 						bind:value={depositAmount}
-						maxValue={boldBalance !== null ? formatEther(boldBalance) : ''}
+						maxValue={boldBalance.current !== null ? formatEther(boldBalance.current) : ''}
 						symbol="BOLD"
 						label="Deposit Amount"
 					/>
