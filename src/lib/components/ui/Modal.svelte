@@ -87,7 +87,6 @@
 
 {#if open}
 	<!-- Backdrop is decorative; accessible dismissal is the close button + Escape -->
-	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<div class="modal-backdrop" onclick={handleBackdropClick} role="presentation">
 		<div
 			class="modal"

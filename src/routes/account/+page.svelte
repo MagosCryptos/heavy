@@ -175,7 +175,7 @@
 				<div class="wallet-address">{wallet.shortAddress}</div>
 				<div class="trove-explorer-links">
 					<span class="explorer-hint">Find your loans on:</span>
-					{#each getAllTroveExplorerLinks(wallet.address) as link}
+					{#each getAllTroveExplorerLinks(wallet.address) as link (link.url)}
 						<a href={link.url} target="_blank" rel="noopener noreferrer">{link.name} ↗</a>
 					{/each}
 				</div>

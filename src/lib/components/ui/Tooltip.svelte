@@ -23,7 +23,7 @@
 	focusin/focusout so focus on a focusable child (e.g. an icon button) counts
 	too. aria-describedby links the trigger to the tooltip text.
 -->
-<!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex (intentional: focusable tooltip trigger) -->
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex -->
 <div
 	class="tooltip-wrapper"
 	tabindex="0"
