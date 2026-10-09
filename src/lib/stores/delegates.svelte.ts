@@ -229,32 +229,25 @@ class DelegatesStore {
 			}))
 		});
 
-		const constraints = new Map<
-			string,
-			{
-				minInterestRate: bigint;
-				maxInterestRate: bigint;
-				minInterestRateChangePeriod: bigint;
-			}
-		>();
-
-		addresses.forEach((address, index) => {
-			const result = results[index];
-			if (result.status === 'success' && result.result) {
+		// A plain lookup for fetchDelegates, built once and never changed, so it
+		// is a Map rather than a reactive SvelteMap.
+		return new Map(
+			addresses.flatMap((address, index) => {
+				const result = results[index];
+				if (result.status !== 'success' || !result.result) return [];
 				const data = result.result as {
 					minInterestRate: bigint;
 					maxInterestRate: bigint;
 					minInterestRateChangePeriod: bigint;
 				};
-				constraints.set(address.toLowerCase(), {
+				const constraint = {
 					minInterestRate: data.minInterestRate,
 					maxInterestRate: data.maxInterestRate,
 					minInterestRateChangePeriod: data.minInterestRateChangePeriod
-				});
-			}
-		});
-
-		return constraints;
+				};
+				return [[address.toLowerCase(), constraint] as const];
+			})
+		);
 	}
 
 	/**

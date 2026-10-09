@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SvelteSet } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { Screen } from '#lib/components/layout/index.js';
 	import { AmountInput } from '#lib/components/forms/index.js';
@@ -51,7 +52,7 @@
 	function handleBranchChange(tabId: string) {
 		selectedBranchId = Number(tabId);
 		// Branch switch resets any manual selection
-		selected = new Set();
+		selected.clear();
 		isManualMode = false;
 	}
 
@@ -59,7 +60,8 @@
 	let redeemAmount = $state('');
 	let slippagePercent = $state(1);
 	let isManualMode = $state(false);
-	let selected = $state(new Set<bigint>());
+	// Manual-mode trove picks; the selection table adds and removes in place.
+	const selected = new SvelteSet<bigint>();
 	let isSubmitting = $state(false);
 	let submitError = $state('');
 
@@ -184,13 +186,14 @@
 
 	function enterManualMode() {
 		// Seed the manual selection from the current auto selection
-		selected = new Set(selection.selectedTroves.map((t) => t.troveId));
+		selected.clear();
+		for (const trove of selection.selectedTroves) selected.add(trove.troveId);
 		isManualMode = true;
 	}
 
 	function exitManualMode() {
 		isManualMode = false;
-		selected = new Set();
+		selected.clear();
 	}
 
 	// --- Display values
@@ -231,7 +234,7 @@
 			};
 			await txContext.startFlow(request, getUrgentRedemptionFlowDefinition(request));
 			redeemAmount = '';
-			selected = new Set();
+			selected.clear();
 			isManualMode = false;
 		} catch (error) {
 			console.error('Failed to start urgent redemption flow:', error);
@@ -366,7 +369,6 @@
 					price={rawPrice}
 					symbol={displaySymbol}
 					{selected}
-					onSelectionChange={(next) => (selected = next)}
 				/>
 			{/if}
 

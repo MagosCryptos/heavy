@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { SvelteSet } from 'svelte/reactivity';
 	import { Button, Checkbox } from '#lib/components/ui/index.js';
 	import { Amount } from '#lib/components/display/index.js';
 	import {
@@ -13,11 +14,11 @@
 		troves: TroveWithICR[];
 		price: bigint;
 		symbol: string;
-		selected: Set<bigint>;
-		onSelectionChange: (next: Set<bigint>) => void;
+		/** The picked trove ids, owned by the page and edited here in place. */
+		selected: SvelteSet<bigint>;
 	}
 
-	let { troves, price, symbol, selected, onSelectionChange }: Props = $props();
+	let { troves, price, symbol, selected }: Props = $props();
 
 	const sorted = $derived(sortByRedeemableValue(troves, price));
 
@@ -37,27 +38,17 @@
 	const totalDebt = $derived(selectedTroves.reduce((sum, t) => sum + t.debt, 0n));
 	const totalColl = $derived(selectedTroves.reduce((sum, t) => sum + t.coll, 0n));
 
-	// Selection updates always construct a new Set so reactivity fires
 	function toggle(troveId: bigint) {
-		const next = new Set(selected);
-		if (next.has(troveId)) {
-			next.delete(troveId);
-		} else {
-			next.add(troveId);
-		}
-		onSelectionChange(next);
+		if (selected.has(troveId)) selected.delete(troveId);
+		else selected.add(troveId);
 	}
 
 	function selectPage() {
-		const next = new Set(selected);
-		for (const trove of pageTroves) {
-			next.add(trove.troveId);
-		}
-		onSelectionChange(next);
+		for (const trove of pageTroves) selected.add(trove.troveId);
 	}
 
 	function clearSelection() {
-		onSelectionChange(new Set());
+		selected.clear();
 	}
 </script>
 

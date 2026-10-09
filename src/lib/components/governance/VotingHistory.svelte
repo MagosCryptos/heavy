@@ -27,28 +27,18 @@
 	let error = $state<string | null>(null);
 	let showAllEpochs = $state(false);
 
-	// Group allocations by epoch
+	// Group allocations by epoch, most recent first
 	const epochGroups = $derived.by(() => {
-		const groups: Map<number, EpochGroup> = new Map();
-
-		for (const allocation of allocationHistory) {
-			if (!groups.has(allocation.epoch)) {
-				groups.set(allocation.epoch, {
-					epoch: allocation.epoch,
-					allocations: [],
-					totalVoteLQTY: 0n,
-					totalVetoLQTY: 0n
-				});
-			}
-
-			const group = groups.get(allocation.epoch)!;
-			group.allocations.push(allocation);
-			group.totalVoteLQTY += allocation.voteLQTY;
-			group.totalVetoLQTY += allocation.vetoLQTY;
-		}
-
-		// Sort by epoch descending (most recent first)
-		return Array.from(groups.values()).sort((a, b) => b.epoch - a.epoch);
+		const epochs = [...new Set(allocationHistory.map((a) => a.epoch))].sort((a, b) => b - a);
+		return epochs.map((epoch): EpochGroup => {
+			const allocations = allocationHistory.filter((a) => a.epoch === epoch);
+			return {
+				epoch,
+				allocations,
+				totalVoteLQTY: allocations.reduce((sum, a) => sum + a.voteLQTY, 0n),
+				totalVetoLQTY: allocations.reduce((sum, a) => sum + a.vetoLQTY, 0n)
+			};
+		});
 	});
 
 	// Limit displayed epochs unless "show all" is clicked
