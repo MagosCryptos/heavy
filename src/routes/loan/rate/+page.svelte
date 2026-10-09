@@ -4,6 +4,7 @@
 	import { Button, Alert } from '$lib/components/ui';
 	import { wallet, troves } from '$lib/stores';
 	import type { Delegate } from '$lib/types';
+	import type { FormattedTrove } from '$lib/graphql';
 	import {
 		txContext,
 		describeFlowStartError,
@@ -49,7 +50,9 @@
 	// Use real values from loan context
 	const currentRate = $derived(loan.interestRate);
 	const currentDebt = $derived(loan.debtAmount);
-	const isInBatch = $derived(loan.batchManager && loan.batchManager !== '0x0000000000000000000000000000000000000000');
+	const isInBatch = $derived(
+		Boolean(loan.batchManager) && loan.batchManager !== '0x0000000000000000000000000000000000000000'
+	);
 
 	// The rate the manual paths submit: whatever the text field holds.
 	const manualRate = $derived(parseFloat(interestRate) || 0);
@@ -80,11 +83,25 @@
 		}
 	});
 
+	// Leaving a batch at the batch's own rate is free at any time:
+	// _removeFromBatch charges the upfront fee only when the new rate differs
+	// from the batch's *and* the cooldown is running. So for a batched trove an
+	// unchanged rate is a submission in its own right — it means "leave the
+	// delegate" — and requiring a change pushed users into paying the fee.
+	const keepingRate = $derived(Math.abs(manualRate - currentRate) <= 0.01);
+
+	// The rate removeFromBatch is sent. Keeping the batch's rate has to send it
+	// exactly: currentRate is a lossy Number round-trip of the on-chain value, so
+	// re-parsing the displayed percentage misses the contract's equality test by
+	// a few wei and the fee comes back. getLatestTroveData reports a batched
+	// trove's rate as the batch's, so the trove's own bigint is that value.
+	function removeFromBatchRate(trove: FormattedTrove, keep: boolean, rate: number): bigint {
+		return keep ? trove.interestRate : parseEther((rate / 100).toString());
+	}
+
 	// Validation
 	const isValidManualChange = $derived(
-		wallet.isConnected &&
-			isValidInterestRate(manualRate) &&
-			Math.abs(manualRate - currentRate) > 0.01
+		wallet.isConnected && isValidInterestRate(manualRate) && (!keepingRate || isInBatch)
 	);
 	const isValidDelegateChange = $derived(
 		wallet.isConnected && selectedDelegate !== null
@@ -134,6 +151,7 @@
 		const delegate = selectedDelegate;
 		const mode = rateMode;
 		const inBatch = isInBatch;
+		const keep = keepingRate;
 		const rate = manualRate;
 		let cancelled = false;
 		const timer = setTimeout(() => {
@@ -154,7 +172,7 @@
 				pending = predictRemoveFromBatchUpfrontFee(
 					bid,
 					troveIdBn,
-					parseEther((rate / 100).toString())
+					removeFromBatchRate(trove, keep, rate)
 				);
 			} else {
 				pending = predictAdjustInterestRateUpfrontFee(
@@ -222,8 +240,12 @@
 				const flowDef = getSetBatchManagerFlowDefinition(request);
 				changed = await txContext.startFlow(request, flowDef);
 			} else if (rateMode === 'manual' && isInBatch) {
-				// Remove from batch and set new rate
-				const newInterestRateBn = parseEther((manualRate / 100).toString());
+				// Remove from batch, at a new rate or the batch's current one
+				const newInterestRateBn = removeFromBatchRate(
+					loanContext.trove!,
+					keepingRate,
+					manualRate
+				);
 
 				const request: RemoveFromBatchRequest = {
 					flowId: 'removeFromBatch',
@@ -373,11 +395,21 @@
 		(BorrowerOperations.setInterestBatchManager: "An upfront fee is always
 		charged upon joining a batch"), and switchBatchManager ends in that same
 		join — so in delegate mode the cooldown says nothing about the fee.
+
+		Leaving a batch at its own rate is free regardless of the cooldown. That
+		is only known once the live read has landed (cooldownSecondsLeft is null
+		until then): before it, the rate in hand is the subgraph's, which can
+		trail a recent change by the delegate.
 	-->
 	{#if rateMode === 'delegate' && !isZombie}
 		<Alert variant="warning" title="Delegating is not free">
 			Joining or switching a delegate always charges an upfront fee of about a week's interest
 			on your whole debt, regardless of when you last changed your rate.
+		</Alert>
+	{:else if isInBatch && keepingRate && cooldownSecondsLeft !== null && !isZombie}
+		<Alert variant="success" title="No upfront fee">
+			Leaving your delegate at its current rate is free at any time. The loan keeps the rate
+			it has now, and you manage it yourself from here on.
 		</Alert>
 	{:else if isWithinCooldown && !isZombie}
 		<Alert variant="warning" title="This change is not free">
@@ -423,7 +455,7 @@
 			{:else if rateMode === 'delegate'}
 				{selectedDelegate ? 'Set Delegate' : 'Select a Delegate'}
 			{:else if isInBatch}
-				Remove Delegate & Set Rate
+				{keepingRate ? 'Remove Delegate' : 'Remove Delegate & Set Rate'}
 			{:else}
 				Update Interest Rate
 			{/if}

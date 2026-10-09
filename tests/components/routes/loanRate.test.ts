@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { parseEther } from 'viem';
 import type { FormattedTrove } from '$lib/graphql';
 import type { LoanView } from '$lib/utils/loanView';
 import type { Delegate } from '$lib/types';
@@ -69,6 +70,7 @@ function makeLoan(trove: FormattedTrove): LoanView {
 }
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
+let mockPredictRemoveFromBatchFee: ReturnType<typeof vi.fn>;
 
 let cleanup: (() => void) | null = null;
 
@@ -148,6 +150,7 @@ describe('loan rate page', () => {
 		vi.resetModules();
 
 		mockStartFlow = vi.fn().mockResolvedValue(true);
+		mockPredictRemoveFromBatchFee = vi.fn().mockResolvedValue(0n);
 
 		vi.doMock('$lib/stores', () => ({
 			wallet: {
@@ -190,7 +193,7 @@ describe('loan rate page', () => {
 				txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
 				predictAdjustInterestRateUpfrontFee: vi.fn().mockResolvedValue(0n),
 				predictJoinBatchUpfrontFee: vi.fn().mockResolvedValue(42n * WAD),
-				predictRemoveFromBatchUpfrontFee: vi.fn().mockResolvedValue(0n),
+				predictRemoveFromBatchUpfrontFee: mockPredictRemoveFromBatchFee,
 				getAdjustInterestRateFlowDefinition: vi.fn(flowDefinition),
 				getSetBatchManagerFlowDefinition: vi.fn(flowDefinition),
 				getSwitchBatchManagerFlowDefinition: vi.fn(flowDefinition),
@@ -270,6 +273,90 @@ describe('loan rate page', () => {
 
 			expect(target.textContent).toContain('Delegating is not free');
 			expect(target.textContent).not.toContain('No upfront fee');
+		}, MOUNT_TEST_TIMEOUT);
+	});
+
+	describe('leaving a delegate', () => {
+		// A batch rate whose percentage does not survive a Number round-trip:
+		// parsing the displayed value back gives a different bigint.
+		const batchRate = 55_123456789012345n;
+		const batchedTrove = () =>
+			makeTrove({
+				isInBatch: true,
+				batchManager: '0x3333333333333333333333333333333333333333',
+				interestRate: batchRate,
+				interestRatePercent: (Number(batchRate) / 1e18) * 100,
+				// A day ago: inside the cooldown, where any rate change is charged
+				lastInterestRateAdjTime: BigInt(Math.floor(Date.now() / 1000) - 86400)
+			});
+
+		function submit(target: HTMLElement) {
+			target.querySelector('form')!.dispatchEvent(
+				new Event('submit', { bubbles: true, cancelable: true })
+			);
+		}
+
+		it("leaves at the batch's exact rate when the rate is unchanged", async () => {
+			const displayed = (Number(batchRate) / 1e18) * 100;
+			// Precondition: re-parsing the displayed rate would miss the batch's
+			// rate, fail the contract's equality test and be charged the fee.
+			expect(parseEther((displayed / 100).toString())).not.toBe(batchRate);
+
+			const target = await mountPage(batchedTrove());
+			await tick();
+
+			const button = submitButton(target);
+			expect(button.disabled).toBe(false);
+			expect(button.textContent?.trim()).toBe('Remove Delegate');
+
+			submit(target);
+			await settle();
+
+			expect(mockStartFlow).toHaveBeenCalledTimes(1);
+			expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+				flowId: 'removeFromBatch',
+				newInterestRate: batchRate
+			});
+		}, MOUNT_TEST_TIMEOUT);
+
+		it('quotes the fee for the exact rate it will send', async () => {
+			await mountPage(batchedTrove());
+			// The fee prediction is debounced
+			await new Promise((resolve) => setTimeout(resolve, 350));
+
+			expect(mockPredictRemoveFromBatchFee).toHaveBeenCalledWith(0, 123n, batchRate);
+		}, MOUNT_TEST_TIMEOUT);
+
+		it('says the exit is free even inside the cooldown', async () => {
+			const target = await mountPage(batchedTrove());
+			await tick();
+
+			expect(target.textContent).toContain('Leaving your delegate at its current rate is free');
+			expect(target.textContent).not.toContain('This change is not free');
+		}, MOUNT_TEST_TIMEOUT);
+
+		it('sends the entered rate when leaving at a new one', async () => {
+			const target = await mountPage(batchedTrove());
+			setRate(target, '6');
+			await tick();
+
+			expect(submitButton(target).textContent?.trim()).toBe('Remove Delegate & Set Rate');
+			expect(target.textContent).toContain('This change is not free');
+
+			submit(target);
+			await settle();
+
+			expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+				flowId: 'removeFromBatch',
+				newInterestRate: parseEther('0.06')
+			});
+		}, MOUNT_TEST_TIMEOUT);
+
+		it('still requires a change for a trove that is not delegated', async () => {
+			const target = await mountPage(makeTrove());
+			await tick();
+
+			expect(submitButton(target).disabled).toBe(true);
 		}, MOUNT_TEST_TIMEOUT);
 	});
 
