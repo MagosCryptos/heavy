@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { mount, unmount, createRawSnippet } from 'svelte';
-import Modal from '$lib/components/ui/Modal.svelte';
+import Modal from '#lib/components/ui/Modal.svelte';
 
 // Typed children snippet: component tests must pass a real Snippet
 const text = (value: string) =>

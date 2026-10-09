@@ -1,7 +1,7 @@
 <script lang="ts">
-	import type { Delegate, BranchId } from '$lib/types';
-	import { Amount } from '$lib/components/display';
-	import { Button } from '$lib/components/ui';
+	import type { Delegate, BranchId } from '#lib/types/index.js';
+	import { Amount } from '#lib/components/display/index.js';
+	import { Button } from '#lib/components/ui/index.js';
 
 	interface Props {
 		delegate: Delegate;

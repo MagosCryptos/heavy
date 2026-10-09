@@ -5,11 +5,11 @@
 		InitiativeVoteTotals,
 		InitiativeBribe,
 		Vote
-	} from '$lib/types';
-	import { Amount } from '$lib/components/display';
-	import { Button, Slider } from '$lib/components/ui';
-	import { votingPower } from '$lib/stores/governance.svelte';
-	import { isInitiativeStatusActive, INITIATIVE_STATUS_LABELS } from '$lib/governance';
+	} from '#lib/types/index.js';
+	import { Amount } from '#lib/components/display/index.js';
+	import { Button, Slider } from '#lib/components/ui/index.js';
+	import { votingPower } from '#lib/stores/governance.svelte.js';
+	import { isInitiativeStatusActive, INITIATIVE_STATUS_LABELS } from '#lib/governance/index.js';
 
 	interface Props {
 		initiative: Initiative;

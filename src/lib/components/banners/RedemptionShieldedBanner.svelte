@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { InfoBanner } from '$lib/components/ui';
-	import { pools } from '$lib/stores';
+	import { InfoBanner } from '#lib/components/ui/index.js';
+	import { pools } from '#lib/stores/index.js';
 
 	// Display names per collateral symbol
 	const DISPLAY_SYMBOLS: Record<string, string> = {

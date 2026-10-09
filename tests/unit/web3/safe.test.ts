@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 // Live-getter mock so a test can toggle the configured URL (empty = feature off).
 const state = { url: 'https://safe.example/api' };
-vi.mock('$lib/web3/env', () => ({
+vi.mock('#lib/web3/env.js', () => ({
 	get SAFE_API_URL() {
 		return state.url;
 	}
@@ -37,7 +37,7 @@ describe('safe transaction service client', () => {
 	describe('getSafeStatus', () => {
 		it('returns null for a non-Safe address (404)', async () => {
 			fetchMock.mockResolvedValueOnce(jsonResponse(null, 404));
-			const { getSafeStatus } = await import('$lib/web3/safe');
+			const { getSafeStatus } = await import('#lib/web3/safe.js');
 			expect(await getSafeStatus(SAFE_ADDRESS)).toBeNull();
 		});
 
@@ -45,7 +45,7 @@ describe('safe transaction service client', () => {
 			fetchMock.mockResolvedValueOnce(
 				jsonResponse({ address: SAFE_ADDRESS, threshold: 2, owners: [SAFE_ADDRESS], version: '1.3.0' })
 			);
-			const { getSafeStatus } = await import('$lib/web3/safe');
+			const { getSafeStatus } = await import('#lib/web3/safe.js');
 			const status = await getSafeStatus(SAFE_ADDRESS);
 			expect(status).toEqual({ address: SAFE_ADDRESS, threshold: 2, owners: [SAFE_ADDRESS] });
 			expect(fetchMock).toHaveBeenCalledWith(
@@ -56,19 +56,19 @@ describe('safe transaction service client', () => {
 
 		it('throws on a non-404 error response', async () => {
 			fetchMock.mockResolvedValueOnce(jsonResponse(null, 500));
-			const { getSafeStatus } = await import('$lib/web3/safe');
+			const { getSafeStatus } = await import('#lib/web3/safe.js');
 			await expect(getSafeStatus(SAFE_ADDRESS)).rejects.toThrow();
 		});
 
 		it('throws on a malformed body', async () => {
 			fetchMock.mockResolvedValueOnce(jsonResponse({ address: SAFE_ADDRESS })); // missing threshold/owners
-			const { getSafeStatus } = await import('$lib/web3/safe');
+			const { getSafeStatus } = await import('#lib/web3/safe.js');
 			await expect(getSafeStatus(SAFE_ADDRESS)).rejects.toThrow(/malformed/i);
 		});
 
 		it('is a no-op (null, no fetch) when the URL is unset', async () => {
 			state.url = '';
-			const { getSafeStatus } = await import('$lib/web3/safe');
+			const { getSafeStatus } = await import('#lib/web3/safe.js');
 			expect(await getSafeStatus(SAFE_ADDRESS)).toBeNull();
 			expect(fetchMock).not.toHaveBeenCalled();
 		});
@@ -77,7 +77,7 @@ describe('safe transaction service client', () => {
 	describe('waitForSafeTransaction', () => {
 		it('resolves immediately when the transaction is already executed', async () => {
 			fetchMock.mockResolvedValueOnce(jsonResponse({ transactionHash: MINED_HASH }));
-			const { waitForSafeTransaction } = await import('$lib/web3/safe');
+			const { waitForSafeTransaction } = await import('#lib/web3/safe.js');
 			expect(await waitForSafeTransaction(SAFE_TX_HASH)).toBe(MINED_HASH);
 		});
 
@@ -87,7 +87,7 @@ describe('safe transaction service client', () => {
 				.mockResolvedValueOnce(jsonResponse({ transactionHash: null })) // pending
 				.mockRejectedValueOnce(new Error('network blip')) // transient
 				.mockResolvedValueOnce(jsonResponse({ transactionHash: MINED_HASH })); // executed
-			const { waitForSafeTransaction } = await import('$lib/web3/safe');
+			const { waitForSafeTransaction } = await import('#lib/web3/safe.js');
 
 			const promise = waitForSafeTransaction(SAFE_TX_HASH);
 			// Drain the two 2s poll intervals.
@@ -99,7 +99,7 @@ describe('safe transaction service client', () => {
 
 		it('throws when the URL is unset', async () => {
 			state.url = '';
-			const { waitForSafeTransaction } = await import('$lib/web3/safe');
+			const { waitForSafeTransaction } = await import('#lib/web3/safe.js');
 			await expect(waitForSafeTransaction(SAFE_TX_HASH)).rejects.toThrow(/not configured/i);
 		});
 	});

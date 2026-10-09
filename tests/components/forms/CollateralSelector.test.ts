@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { mount, unmount } from 'svelte';
-import CollateralSelector from '$lib/components/forms/CollateralSelector.svelte';
+import CollateralSelector from '#lib/components/forms/CollateralSelector.svelte';
 
 describe('CollateralSelector', () => {
 	it('renders with label', () => {

@@ -3,7 +3,7 @@
 
 import { readContract, simulateContract } from '@wagmi/core';
 import { zeroAddress } from 'viem';
-import { wagmiConfig, getProtocolContract } from '$lib/web3';
+import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
 
 /**
  * Default max iterations per collateral branch for redemptions.

@@ -1,14 +1,14 @@
 // SBOLD vault utilities
 // External vault managed by K3 Capital for yield-bearing BOLD deposits
 
-import type { Address } from '$lib/types';
-import { SBoldAbi } from '$lib/abi';
-import { SBOLD_ADDRESS, isSboldEnabled, BRANCHES } from '$lib/web3/env';
-import { wagmiConfig } from '$lib/web3';
+import type { Address } from '#lib/types/index.js';
+import { SBoldAbi } from '#lib/abi/index.js';
+import { SBOLD_ADDRESS, isSboldEnabled, BRANCHES } from '#lib/web3/env.js';
+import { wagmiConfig } from '#lib/web3/index.js';
 import { readContract } from '@wagmi/core';
 
 // Re-export config functions
-export { isSboldEnabled, isYboldEnabled, SBOLD_ADDRESS, YBOLD_URL } from '$lib/web3/env';
+export { isSboldEnabled, isYboldEnabled, SBOLD_ADDRESS, YBOLD_URL } from '#lib/web3/env.js';
 
 // Fee threshold - if fee is below this % of deposit, consider it negligible
 export const NEGLIGIBLE_FEE_THRESHOLD = 0.0001; // 0.01%

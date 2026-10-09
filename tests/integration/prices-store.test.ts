@@ -11,7 +11,7 @@ vi.mock('@wagmi/core', () => ({
 }));
 
 // Mock web3 module
-vi.mock('$lib/web3', () => ({
+vi.mock('#lib/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
 	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
@@ -48,7 +48,7 @@ describe('PricesStore Integration', () => {
 
 	describe('initialization', () => {
 		it('starts with undefined prices', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			expect(prices.prices.ETH).toBeUndefined();
 			expect(prices.prices.WSTETH).toBeUndefined();
@@ -56,7 +56,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('starts with correct loading/error state', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			expect(prices.loading).toBe(false);
 			expect(prices.error).toBe(null);
@@ -64,13 +64,13 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('hasAnyPrice is false initially', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			expect(prices.hasAnyPrice).toBe(false);
 		});
 
 		it('formattedPrices are undefined initially', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			expect(prices.formattedPrices.ETH).toBeUndefined();
 			expect(prices.formattedPrices.WSTETH).toBeUndefined();
@@ -80,7 +80,7 @@ describe('PricesStore Integration', () => {
 
 	describe('fetchPrice', () => {
 		it('simulates PriceFeed.fetchPrice with the zero address', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			mockSimulateContract.mockResolvedValueOnce(simResult(ETH_PRICE));
 
@@ -99,7 +99,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('falls back to lastGoodPrice when the fetchPrice simulation fails', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			mockSimulateContract.mockRejectedValueOnce(new Error('RPC rejected simulation'));
 			mockReadContract.mockResolvedValueOnce(ETH_PRICE);
@@ -117,7 +117,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('keeps existing price when both methods fail', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			// Set initial price
 			mockSimulateContract.mockResolvedValueOnce(simResult(ETH_PRICE));
@@ -135,7 +135,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('handles invalid branchId gracefully', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			await prices.fetchPrice(99 as any); // Invalid branch
 
@@ -144,7 +144,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('fetches WSTETH price correctly', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			mockSimulateContract.mockResolvedValueOnce(simResult(WSTETH_PRICE));
 
@@ -154,7 +154,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('fetches RETH price correctly', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			mockSimulateContract.mockResolvedValueOnce(simResult(RETH_PRICE));
 
@@ -166,7 +166,7 @@ describe('PricesStore Integration', () => {
 
 	describe('fetchAllPrices', () => {
 		it('fetches prices for all 3 branches in parallel', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			mockSimulateContract
 				.mockResolvedValueOnce(simResult(ETH_PRICE))
@@ -182,7 +182,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('sets loading state during fetch', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			let resolveFirst: (value: unknown) => void;
 			const firstPromise = new Promise((resolve) => {
@@ -201,7 +201,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('sets lastUpdated after successful fetch', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			const testDate = new Date('2026-01-03T12:00:00Z');
 			vi.setSystemTime(testDate);
@@ -214,7 +214,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('clears error on successful fetch', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			// Force an error state (note: individual fetchPrice errors don't propagate)
 			// We need to test that error is cleared even if it was set previously
@@ -226,7 +226,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('handles partial failures gracefully', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			// Mock based on branch address - all 3 branches simulated in parallel
 			mockSimulateContract.mockImplementation((_config, { address }) => {
@@ -258,7 +258,7 @@ describe('PricesStore Integration', () => {
 
 	describe('derived: formattedPrices', () => {
 		it('converts 18-decimal bigint to number', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			mockSimulateContract.mockResolvedValueOnce(simResult(ETH_PRICE));
 
@@ -268,7 +268,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('handles decimal precision correctly', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			// Price with decimals: $3500.50
 			const priceWithDecimals = 3500_500000000000000000n;
@@ -280,7 +280,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('returns undefined for unfetched prices', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			expect(prices.formattedPrices.WSTETH).toBeUndefined();
 		});
@@ -288,7 +288,7 @@ describe('PricesStore Integration', () => {
 
 	describe('derived: hasAnyPrice', () => {
 		it('returns true when at least one price is loaded', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			mockSimulateContract.mockResolvedValueOnce(simResult(ETH_PRICE));
 
@@ -298,7 +298,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('returns false when no prices are loaded', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			expect(prices.hasAnyPrice).toBe(false);
 		});
@@ -306,7 +306,7 @@ describe('PricesStore Integration', () => {
 
 	describe('getPrice', () => {
 		it('returns formatted price for symbol', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			mockSimulateContract.mockResolvedValueOnce(simResult(WSTETH_PRICE));
 
@@ -316,7 +316,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('returns undefined for unfetched symbol', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			expect(prices.getPrice('RETH')).toBeUndefined();
 		});
@@ -324,7 +324,7 @@ describe('PricesStore Integration', () => {
 
 	describe('getRawPrice', () => {
 		it('returns raw bigint price for symbol', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			mockSimulateContract.mockResolvedValueOnce(simResult(RETH_PRICE));
 
@@ -334,7 +334,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('returns undefined for unfetched symbol', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			expect(prices.getRawPrice('ETH')).toBeUndefined();
 		});
@@ -342,7 +342,7 @@ describe('PricesStore Integration', () => {
 
 	describe('startAutoRefresh', () => {
 		it('fetches prices immediately on start', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			mockSimulateContract.mockResolvedValue(simResult(ETH_PRICE));
 
@@ -353,7 +353,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('fetches prices at specified interval', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			mockSimulateContract.mockResolvedValue(simResult(ETH_PRICE));
 
@@ -375,7 +375,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('returns cleanup function that stops auto-refresh', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			mockSimulateContract.mockResolvedValue(simResult(ETH_PRICE));
 
@@ -395,7 +395,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('uses default interval when not specified', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			mockSimulateContract.mockResolvedValue(simResult(ETH_PRICE));
 
@@ -413,7 +413,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('supports custom interval', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			mockSimulateContract.mockResolvedValue(simResult(ETH_PRICE));
 
@@ -429,7 +429,7 @@ describe('PricesStore Integration', () => {
 
 	describe('edge cases', () => {
 		it('handles zero price correctly', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			mockSimulateContract.mockResolvedValueOnce(simResult(0n));
 
@@ -440,7 +440,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('handles very large prices correctly', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			// Very high price: $100,000
 			const highPrice = 100_000n * 10n ** 18n;
@@ -454,7 +454,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('handles very small prices correctly', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			// Very small price: $0.001
 			const smallPrice = 1n * 10n ** 15n; // 0.001 * 10^18
@@ -467,7 +467,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('updates prices correctly on subsequent fetches', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			// First fetch
 			mockSimulateContract.mockResolvedValueOnce(simResult(ETH_PRICE));
@@ -484,7 +484,7 @@ describe('PricesStore Integration', () => {
 		});
 
 		it('preserves other prices when updating one', async () => {
-			const { prices } = await import('$lib/stores/prices.svelte');
+			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			// Fetch all
 			mockSimulateContract

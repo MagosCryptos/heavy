@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { mount, unmount } from 'svelte';
-import Checkbox from '$lib/components/ui/Checkbox.svelte';
+import Checkbox from '#lib/components/ui/Checkbox.svelte';
 
 describe('Checkbox', () => {
 	it('renders unchecked by default', () => {

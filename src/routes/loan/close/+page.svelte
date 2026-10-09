@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { Amount, TokenAmount } from '$lib/components/display';
-	import { Button, Checkbox, Alert } from '$lib/components/ui';
-	import { wallet, prices } from '$lib/stores';
+	import { Amount, TokenAmount } from '#lib/components/display/index.js';
+	import { Button, Checkbox, Alert } from '#lib/components/ui/index.js';
+	import { wallet, prices } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		txContext,
@@ -12,10 +12,10 @@
 		getLatestTroveData,
 		type CloseTroveRequest,
 		type CloseLeverageRequest
-	} from '$lib/transactions';
-	import { quoteExactOutput } from '$lib/leverage/quotes';
-	import { applySlippage } from '$lib/utils/leverage';
-	import type { BranchId, CollateralSymbol } from '$lib/types';
+	} from '#lib/transactions/index.js';
+	import { quoteExactOutput } from '#lib/leverage/quotes.js';
+	import { applySlippage } from '#lib/utils/leverage.js';
+	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 
 	// Extra BOLD requested from the collateral swap above the exact debt so a
 	// small price move between quote and execution still covers the debt.
@@ -308,7 +308,7 @@
 
 	<p class="alternative">
 		Need to adjust your position instead?
-		<a href={resolve('/loan/colldebt') + page.url.search}>Update your collateral or debt</a>
+		<a href={resolve('loan/colldebt') + page.url.search}>Update your collateral or debt</a>
 	</p>
 </div>
 

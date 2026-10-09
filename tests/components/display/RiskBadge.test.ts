@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mount, unmount } from 'svelte';
-import RiskBadge from '$lib/components/display/RiskBadge.svelte';
+import RiskBadge from '#lib/components/display/RiskBadge.svelte';
 
 describe('RiskBadge', () => {
 	it('renders low risk level', () => {

@@ -1,9 +1,9 @@
 // Earn Deposit (Stability Pool deposit) flow
 
 import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
+import { wagmiConfig, getBranchContract, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { needsBoldApprovalForStabilityPool, approveBoldForStabilityPool } from '../approvals';
-import type { EarnDepositRequest, TxStepDefinition } from '../types';
+import type { EarnDepositRequest, TxStepDefinition, TxFlowLink } from '../types';
 
 // Collateral symbols by branch index
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
@@ -69,7 +69,7 @@ export function getEarnDepositFlowDefinition(request: EarnDepositRequest) {
 		title: 'Deposit to Stability Pool',
 		getSteps: () => getEarnDepositSteps(request),
 		getSuccessMessage: () => `Successfully deposited BOLD to ${collSymbol} Stability Pool`,
-		getBackLink: () => ({ path: `/earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
-		getSuccessLink: () => ({ path: '/', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: `earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }

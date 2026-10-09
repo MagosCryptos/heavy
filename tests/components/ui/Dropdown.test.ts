@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { mount, unmount } from 'svelte';
-import Dropdown from '$lib/components/ui/Dropdown.svelte';
+import Dropdown from '#lib/components/ui/Dropdown.svelte';
 
 describe('Dropdown', () => {
 	const options = [

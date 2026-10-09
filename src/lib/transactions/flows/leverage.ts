@@ -2,9 +2,9 @@
 
 import { writeContract } from '@wagmi/core';
 import { zeroAddress, maxUint256 } from 'viem';
-import { wagmiConfig, getBranchContract, getBranch, CHAIN_CONFIG } from '$lib/web3';
-import { LeverageLSTZapper } from '$lib/abi';
-import type { BranchId } from '$lib/types';
+import { wagmiConfig, getBranchContract, getBranch, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { LeverageLSTZapper } from '#lib/abi/index.js';
+import type { BranchId } from '#lib/types/index.js';
 import { getTroveOperationHints } from '../hints';
 import { needsApproval, approveToken } from '../approvals';
 import { withOwnerIndexRetry } from '../retry';
@@ -14,7 +14,8 @@ import type {
 	OpenLeverageRequest,
 	UpdateLeverageRequest,
 	CloseLeverageRequest,
-	TxStepDefinition
+	TxStepDefinition,
+	TxFlowLink
 } from '../types';
 
 // Collateral symbols by branch index
@@ -156,8 +157,8 @@ export function getOpenLeverageFlowDefinition(request: OpenLeverageRequest) {
 		title: 'Open Leveraged Position',
 		getSteps: () => getOpenLeverageSteps(request),
 		getSuccessMessage: () => `Successfully opened leveraged ${collSymbol} position`,
-		getBackLink: () => ({ path: `/multiply/${collSymbol.toLowerCase()}`, label: 'Back to Multiply' }),
-		getSuccessLink: () => ({ path: '/', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: `multiply/${collSymbol.toLowerCase()}`, label: 'Back to Multiply' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }
 
@@ -253,8 +254,8 @@ export function getUpdateLeverageFlowDefinition(request: UpdateLeverageRequest) 
 		title: `${action} Leverage`,
 		getSteps: () => getUpdateLeverageSteps(request),
 		getSuccessMessage: () => `Successfully ${action.toLowerCase()}d leverage on ${collSymbol} position`,
-		getBackLink: () => ({ path: `/loan`, label: 'Back to Position' }),
-		getSuccessLink: () => ({ path: '/', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: `loan`, label: 'Back to Position' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }
 
@@ -306,7 +307,7 @@ export function getCloseLeverageFlowDefinition(request: CloseLeverageRequest) {
 		title: 'Close Leveraged Position',
 		getSteps: () => getCloseLeverageSteps(request),
 		getSuccessMessage: () => `Successfully closed leveraged ${collSymbol} position`,
-		getBackLink: () => ({ path: `/loan`, label: 'Back to Position' }),
-		getSuccessLink: () => ({ path: '/', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: `loan`, label: 'Back to Position' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }

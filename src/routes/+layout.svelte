@@ -1,12 +1,12 @@
 <script lang="ts">
 	import '../app.css';
-	import favicon from '$lib/assets/favicon.svg';
-	import { AppShell } from '$lib/components/layout';
+	import favicon from '#lib/assets/favicon.svg';
+	import { AppShell } from '#lib/components/layout/index.js';
 	import { onMount } from 'svelte';
 
 	// Initialize Web3 - this imports and runs AppKit setup
-	import { getAppKit } from '$lib/web3/appkit';
-	import { prices, pools, shutdown, safetyMode, rpcHealth, governance } from '$lib/stores';
+	import { getAppKit } from '#lib/web3/appkit.js';
+	import { prices, pools, shutdown, safetyMode, rpcHealth, governance } from '#lib/stores/index.js';
 
 	let { children } = $props();
 

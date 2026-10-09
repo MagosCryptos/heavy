@@ -2,31 +2,31 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Screen } from '$lib/components/layout';
+	import { Screen } from '#lib/components/layout/index.js';
 	import {
 		AmountInput,
 		InterestRateField,
 		CollateralSelector,
 		RiskAcknowledgment
-	} from '$lib/components/forms';
-	import { Amount, RiskBadge } from '$lib/components/display';
-	import { Button, Alert } from '$lib/components/ui';
-	import { TxModal } from '$lib/components/transactions';
-	import { wallet, prices, shutdown } from '$lib/stores';
+	} from '#lib/components/forms/index.js';
+	import { Amount, RiskBadge } from '#lib/components/display/index.js';
+	import { Button, Alert } from '#lib/components/ui/index.js';
+	import { TxModal } from '#lib/components/transactions/index.js';
+	import { wallet, prices, shutdown } from '#lib/stores/index.js';
 	import {
 		txContext,
 		describeFlowStartError,
 		getOpenBorrowFlowDefinition,
 		predictOpenUpfrontFeeFor,
 		type OpenBorrowRequest
-	} from '$lib/transactions';
-	import { wagmiConfig, getBranchContract } from '$lib/web3';
+	} from '#lib/transactions/index.js';
+	import { wagmiConfig, getBranchContract } from '#lib/web3/index.js';
 	import { getBalance, readContract } from '@wagmi/core';
 	import { parseEther, formatEther, maxUint256 } from 'viem';
-	import type { BranchId, Address } from '$lib/types';
-	import { BRANCH_MCR, getLoanDetails } from '$lib/utils/risk';
-	import { meetsMinDebt, isValidInterestRate } from '$lib/validation/position';
-	import { ETH_GAS_COMPENSATION } from '$lib/transactions/constants';
+	import type { BranchId, Address } from '#lib/types/index.js';
+	import { BRANCH_MCR, getLoanDetails } from '#lib/utils/risk.js';
+	import { meetsMinDebt, isValidInterestRate } from '#lib/validation/position.js';
+	import { ETH_GAS_COMPENSATION } from '#lib/transactions/constants.js';
 
 	const collateral = $derived(page.params.collateral?.toUpperCase() ?? 'ETH');
 
@@ -38,7 +38,7 @@
 	// while the form still shows the bogus symbol — redirect to the ETH form.
 	$effect(() => {
 		if (!(collateral in BRANCH_IDS)) {
-			goto(resolve('/borrow/eth'), { replaceState: true });
+			goto(resolve('borrow/eth'), { replace: true });
 		}
 	});
 
@@ -263,7 +263,7 @@
 		<CollateralSelector
 			value={collateral}
 			label="Select Collateral"
-			onchange={(symbol) => goto(resolve(`/borrow/${symbol.toLowerCase()}`))}
+			onchange={(symbol) => goto(resolve(`borrow/${symbol.toLowerCase()}`))}
 		/>
 
 		<!-- Deposit Amount -->

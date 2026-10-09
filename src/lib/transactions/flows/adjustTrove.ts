@@ -1,7 +1,7 @@
 // Adjust Trove flow - modify collateral and/or debt
 
 import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, CHAIN_CONFIG } from '$lib/web3';
+import { wagmiConfig, getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
 import {
 	needsCollateralApproval,
 	approveCollateralForBorrowing,
@@ -12,7 +12,7 @@ import {
 } from '../approvals';
 import { assertTroveOwner, getLatestTroveData, getTroveIsZombie } from '../troveData';
 import { getTroveOperationHints } from '../hints';
-import type { AdjustTroveRequest, TxStepDefinition } from '../types';
+import type { AdjustTroveRequest, TxStepDefinition, TxFlowLink } from '../types';
 
 // Collateral symbols by branch index
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
@@ -247,7 +247,7 @@ export function getAdjustTroveFlowDefinition(request: AdjustTroveRequest) {
 		title: 'Adjust Position',
 		getSteps: () => getAdjustTroveSteps(request),
 		getSuccessMessage: () => `Successfully adjusted your ${collSymbol} position`,
-		getBackLink: () => ({ path: '/loan', label: 'Back to Loan' }),
-		getSuccessLink: () => ({ path: '/', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: 'loan', label: 'Back to Loan' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }

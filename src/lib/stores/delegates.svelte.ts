@@ -1,9 +1,9 @@
 // Delegates store for batch delegation management
 import { readContract, readContracts } from '@wagmi/core';
-import type { Address, BranchId, Delegate, CollateralSymbol } from '$lib/types';
-import { wagmiConfig, getBranchContract, KNOWN_DELEGATES_URL, getBranch } from '$lib/web3';
-import { graphQuery, INTEREST_BATCHES } from '$lib/graphql';
-import type { InterestBatchesResponse } from '$lib/graphql/types';
+import type { Address, BranchId, Delegate, CollateralSymbol } from '#lib/types/index.js';
+import { wagmiConfig, getBranchContract, KNOWN_DELEGATES_URL, getBranch } from '#lib/web3/index.js';
+import { graphQuery, INTEREST_BATCHES } from '#lib/graphql/index.js';
+import type { InterestBatchesResponse } from '#lib/graphql/types.js';
 
 // Schema for known delegates from external URL
 export interface KnownDelegateStrategy {

@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { decodeFunctionData } from 'viem';
 import { Governance as GovernanceAbi } from '../../src/lib/abi/Governance';
-import type { UnstakeLqtyRequest } from '$lib/transactions/types';
-import type { Address } from '$lib/types';
+import type { UnstakeLqtyRequest } from '#lib/transactions/types.js';
+import type { Address } from '#lib/types/index.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const MOCK_TX_HASH = '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
@@ -101,7 +101,7 @@ describe('Unstake LQTY Flow Integration', () => {
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 		}));
 
-		vi.doMock('$lib/web3', () => ({
+		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
@@ -114,11 +114,11 @@ describe('Unstake LQTY Flow Integration', () => {
 			}))
 		}));
 
-		vi.doMock('$lib/web3/env', () => ({
+		vi.doMock('#lib/web3/env.js', () => ({
 			LIQUITY_GOVERNANCE_URL: ''
 		}));
 
-		vi.doMock('$lib/graphql/client', () => ({
+		vi.doMock('#lib/graphql/client.js', () => ({
 			graphQuery: mockGraphqlRequest
 		}));
 	});
@@ -128,7 +128,7 @@ describe('Unstake LQTY Flow Integration', () => {
 	});
 
 	async function executeUnstake(amount: bigint) {
-		const { getUnstakeLqtySteps } = await import('$lib/transactions/flows/stake');
+		const { getUnstakeLqtySteps } = await import('#lib/transactions/flows/stake.js');
 		const request: UnstakeLqtyRequest = {
 			flowId: 'unstakeLqty',
 			account: MOCK_ACCOUNT,
@@ -374,13 +374,13 @@ describe('calculateUnstakingStrategy', () => {
 			writeContract: vi.fn(),
 			waitForTransactionReceipt: vi.fn()
 		}));
-		vi.doMock('$lib/web3', () => ({
+		vi.doMock('#lib/web3/index.js', () => ({
 			wagmiConfig: {},
 			getBranchContract: vi.fn(),
 			getProtocolContract: vi.fn(() => ({ address: '0xGovernance', abi: [] }))
 		}));
-		vi.doMock('$lib/web3/env', () => ({ LIQUITY_GOVERNANCE_URL: '' }));
-		vi.doMock('$lib/graphql/client', () => ({ graphqlClient: { request: vi.fn() } }));
+		vi.doMock('#lib/web3/env', () => ({ LIQUITY_GOVERNANCE_URL: '' }));
+		vi.doMock('#lib/graphql/client.js', () => ({ graphqlClient: { request: vi.fn() } }));
 	});
 
 	afterEach(() => {
@@ -403,13 +403,13 @@ describe('calculateUnstakingStrategy', () => {
 	}
 
 	it('needs nothing when there are no allocations', async () => {
-		const { calculateUnstakingStrategy } = await import('$lib/transactions/flows/stake');
+		const { calculateUnstakingStrategy } = await import('#lib/transactions/flows/stake.js');
 		const strategy = calculateUnstakingStrategy(userStates(500n, 0n), [], 300n, {});
 		expect(strategy).toEqual({ needsReallocation: false, needsResetOnly: false });
 	});
 
 	it('needs nothing when unallocated LQTY covers the amount', async () => {
-		const { calculateUnstakingStrategy } = await import('$lib/transactions/flows/stake');
+		const { calculateUnstakingStrategy } = await import('#lib/transactions/flows/stake.js');
 		const strategy = calculateUnstakingStrategy(
 			userStates(500n, 100n),
 			[alloc(INIT_A, 100n, 0n)],
@@ -420,7 +420,7 @@ describe('calculateUnstakingStrategy', () => {
 	});
 
 	it('needs reset only when no allocated initiative is active', async () => {
-		const { calculateUnstakingStrategy } = await import('$lib/transactions/flows/stake');
+		const { calculateUnstakingStrategy } = await import('#lib/transactions/flows/stake.js');
 		const strategy = calculateUnstakingStrategy(
 			userStates(0n, 500n),
 			[alloc(INIT_A, 500n, 0n)],
@@ -431,7 +431,7 @@ describe('calculateUnstakingStrategy', () => {
 	});
 
 	it('treats an initiative with an unknown status as inactive', async () => {
-		const { calculateUnstakingStrategy } = await import('$lib/transactions/flows/stake');
+		const { calculateUnstakingStrategy } = await import('#lib/transactions/flows/stake.js');
 		const strategy = calculateUnstakingStrategy(
 			userStates(0n, 500n),
 			[alloc(INIT_A, 500n, 0n)],
@@ -442,7 +442,7 @@ describe('calculateUnstakingStrategy', () => {
 	});
 
 	it('scales allocations proportionally and preserves vote direction', async () => {
-		const { calculateUnstakingStrategy } = await import('$lib/transactions/flows/stake');
+		const { calculateUnstakingStrategy } = await import('#lib/transactions/flows/stake.js');
 		const strategy = calculateUnstakingStrategy(
 			userStates(0n, 1000n),
 			[alloc(INIT_A, 600n, 0n), alloc(INIT_B, 0n, 400n)],
@@ -457,7 +457,7 @@ describe('calculateUnstakingStrategy', () => {
 	});
 
 	it('needs reset only when every allocation scales to zero', async () => {
-		const { calculateUnstakingStrategy } = await import('$lib/transactions/flows/stake');
+		const { calculateUnstakingStrategy } = await import('#lib/transactions/flows/stake.js');
 		const strategy = calculateUnstakingStrategy(
 			userStates(0n, 1000n),
 			[alloc(INIT_A, 600n, 0n), alloc(INIT_B, 0n, 400n)],

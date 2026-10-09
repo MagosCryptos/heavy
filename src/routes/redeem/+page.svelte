@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { Screen } from '$lib/components/layout';
-	import { AmountInput } from '$lib/components/forms';
-	import { Amount, TokenAmount } from '$lib/components/display';
-	import { Button, TokenIcon, Alert, Slider } from '$lib/components/ui';
-	import { TxModal } from '$lib/components/transactions';
-	import { wallet, prices, shutdown } from '$lib/stores';
+	import { Screen } from '#lib/components/layout/index.js';
+	import { AmountInput } from '#lib/components/forms/index.js';
+	import { Amount, TokenAmount } from '#lib/components/display/index.js';
+	import { Button, TokenIcon, Alert, Slider } from '#lib/components/ui/index.js';
+	import { TxModal } from '#lib/components/transactions/index.js';
+	import { wallet, prices, shutdown } from '#lib/stores/index.js';
 	import {
 		txContext,
 		getRedeemBoldFlowDefinition,
@@ -15,9 +15,9 @@
 		REDEMPTION_SLIPPAGE_TOLERANCE,
 		type RedeemBoldRequest,
 		type RedemptionSimulation
-	} from '$lib/transactions';
-	import { wagmiConfig, getProtocolContract } from '$lib/web3';
-	import { BRANCHES } from '$lib/web3/env';
+	} from '#lib/transactions/index.js';
+	import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
+	import { BRANCHES } from '#lib/web3/env.js';
 	import { readContract } from '@wagmi/core';
 	import { parseEther, formatEther } from 'viem';
 

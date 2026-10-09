@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { txContext } from '$lib/transactions/context.svelte';
-import type { TxRequest, TxStepDefinition } from '$lib/transactions/types';
+import { txContext } from '#lib/transactions/context.svelte.js';
+import type { TxRequest, TxStepDefinition } from '#lib/transactions/types.js';
 
 // Mock wagmi
 vi.mock('@wagmi/core', () => ({
@@ -8,14 +8,14 @@ vi.mock('@wagmi/core', () => ({
 	getTransactionReceipt: vi.fn().mockRejectedValue(new Error('receipt not found'))
 }));
 
-vi.mock('$lib/web3', () => ({
+vi.mock('#lib/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
 	waitForSafeTransaction: vi.fn()
 }));
 
 // EOA by default — Safe behavior is exercised in txContext-safe.test.ts.
-vi.mock('$lib/stores', () => ({
+vi.mock('#lib/stores/index.js', () => ({
 	wallet: { isSafe: false, address: '0x1234', chainId: 1, onContextChange: () => () => {} }
 }));
 
@@ -76,8 +76,8 @@ describe('TxContextStore', () => {
 					}
 				]),
 				getSuccessMessage: () => 'Success!',
-				getBackLink: () => ({ path: '/back', label: 'Back' }),
-				getSuccessLink: () => ({ path: '/success', label: 'Done' })
+				getBackLink: () => ({ path: 'loan' as const, label: 'Back' }),
+				getSuccessLink: () => ({ path: '' as const, label: 'Done' })
 			};
 
 			// Start the flow (don't await - we just want to check initial state)

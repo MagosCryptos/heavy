@@ -1,9 +1,9 @@
 // SBOLD vault transaction flows (deposit and redeem)
 
 import { writeContract, readContract } from '@wagmi/core';
-import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
-import { getSboldContract, isSboldEnabled, SBOLD_ADDRESS } from '$lib/sbold';
-import type { SboldDepositRequest, SboldRedeemRequest, TxStepDefinition } from '../types';
+import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getSboldContract, isSboldEnabled, SBOLD_ADDRESS } from '#lib/sbold/index.js';
+import type { SboldDepositRequest, SboldRedeemRequest, TxStepDefinition, TxFlowLink } from '../types';
 import { maxUint256 } from 'viem';
 
 /**
@@ -143,8 +143,8 @@ export function getSboldDepositFlowDefinition(request: SboldDepositRequest) {
 		title: 'Deposit BOLD to sBOLD Vault',
 		getSteps: () => getSboldDepositSteps(request),
 		getSuccessMessage: () => 'Successfully deposited BOLD to sBOLD vault',
-		getBackLink: () => ({ path: '/earn/sbold', label: 'Back to sBOLD' }),
-		getSuccessLink: () => ({ path: '/earn/sbold', label: 'View sBOLD Position' })
+		getBackLink: (): TxFlowLink => ({ path: 'earn/sbold', label: 'Back to sBOLD' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'earn/sbold', label: 'View sBOLD Position' })
 	};
 }
 
@@ -156,7 +156,7 @@ export function getSboldRedeemFlowDefinition(request: SboldRedeemRequest) {
 		title: 'Redeem sBOLD for BOLD',
 		getSteps: () => getSboldRedeemSteps(request),
 		getSuccessMessage: () => 'Successfully redeemed sBOLD for BOLD',
-		getBackLink: () => ({ path: '/earn/sbold', label: 'Back to sBOLD' }),
-		getSuccessLink: () => ({ path: '/earn/sbold', label: 'View sBOLD Position' })
+		getBackLink: (): TxFlowLink => ({ path: 'earn/sbold', label: 'Back to sBOLD' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'earn/sbold', label: 'View sBOLD Position' })
 	};
 }

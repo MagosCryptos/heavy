@@ -1,4 +1,4 @@
-import { graphQuery } from '$lib/graphql/client';
+import { graphQuery } from '#lib/graphql/client.js';
 import {
 	GOVERNANCE_GLOBAL_DATA,
 	GOVERNANCE_INITIATIVES_REGISTERED,
@@ -8,7 +8,7 @@ import {
 	type GovernanceInitiativesRegisteredResponse,
 	type UserAllocationHistoryResponse,
 	type TotalAllocationHistoryResponse
-} from '$lib/graphql/queries/governance';
+} from '#lib/graphql/queries/governance.js';
 import type {
 	Address,
 	Initiative,
@@ -19,15 +19,15 @@ import type {
 	GovernanceUserState,
 	UserAllocation,
 	KnownInitiative
-} from '$lib/types';
-import { KNOWN_INITIATIVES_URL, LIQUITY_GOVERNANCE_URL } from '$lib/web3/env';
-import { wagmiConfig, getProtocolContract } from '$lib/web3';
-import { initiativeStatusFromNumber } from '$lib/governance';
-import { createSequenceGuard } from '$lib/utils/sequenceGuard';
+} from '#lib/types/index.js';
+import { KNOWN_INITIATIVES_URL, LIQUITY_GOVERNANCE_URL } from '#lib/web3/env.js';
+import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
+import { initiativeStatusFromNumber } from '#lib/governance/index.js';
+import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import { readContract, readContracts } from '@wagmi/core';
 import { erc20Abi } from 'viem';
 import type { Abi } from 'viem';
-import { BribeInitiative } from '$lib/abi';
+import { BribeInitiative } from '#lib/abi/index.js';
 
 // Constants
 export const EPOCH_DURATION = 604800n; // 7 days in seconds

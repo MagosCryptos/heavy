@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import type { BranchId } from '$lib/types';
+import type { BranchId } from '#lib/types/index.js';
 
 const OWNER = '0x1111111111111111111111111111111111111111' as const;
 const STRANGER = '0x2222222222222222222222222222222222222222' as const;
@@ -53,7 +53,7 @@ describe('trove ownership', () => {
 			waitForTransactionReceipt: vi.fn()
 		}));
 
-		vi.doMock('$lib/web3', () => ({
+		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
@@ -70,20 +70,20 @@ describe('trove ownership', () => {
 
 	afterEach(() => {
 		vi.doUnmock('@wagmi/core');
-		vi.doUnmock('$lib/web3');
+		vi.doUnmock('#lib/web3/index.js');
 	});
 
 	describe('assertTroveOwner', () => {
 		it('resolves when the signer owns the trove', async () => {
 			stubReads(OWNER);
-			const { assertTroveOwner } = await import('$lib/transactions/troveData');
+			const { assertTroveOwner } = await import('#lib/transactions/troveData.js');
 
 			await expect(assertTroveOwner(0, BigInt(TROVE_ID), OWNER)).resolves.toBeUndefined();
 		});
 
 		it('ignores address casing', async () => {
 			stubReads(OWNER.toUpperCase().replace('0X', '0x'));
-			const { assertTroveOwner } = await import('$lib/transactions/troveData');
+			const { assertTroveOwner } = await import('#lib/transactions/troveData.js');
 
 			await expect(assertTroveOwner(0, BigInt(TROVE_ID), OWNER)).resolves.toBeUndefined();
 		});
@@ -91,7 +91,7 @@ describe('trove ownership', () => {
 		it('throws when the trove belongs to someone else', async () => {
 			stubReads(STRANGER);
 			const { assertTroveOwner, TROVE_NOT_OWNED_MESSAGE } = await import(
-				'$lib/transactions/troveData'
+				'#lib/transactions/troveData.js'
 			);
 
 			await expect(assertTroveOwner(0, BigInt(TROVE_ID), OWNER)).rejects.toThrow(
@@ -101,7 +101,7 @@ describe('trove ownership', () => {
 
 		it('reads ownerOf from the branch TroveNFT', async () => {
 			stubReads(OWNER);
-			const { assertTroveOwner } = await import('$lib/transactions/troveData');
+			const { assertTroveOwner } = await import('#lib/transactions/troveData.js');
 
 			await assertTroveOwner(1 as BranchId, BigInt(TROVE_ID), OWNER);
 
@@ -128,7 +128,7 @@ describe('trove ownership', () => {
 			{
 				name: 'adjustTrove',
 				run: async () => {
-					const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+					const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 					return getAdjustTroveSteps({
 						...base,
 						flowId: 'adjustTrove',
@@ -141,7 +141,7 @@ describe('trove ownership', () => {
 			{
 				name: 'closeTrove',
 				run: async () => {
-					const { getCloseTroveSteps } = await import('$lib/transactions/flows/closeTrove');
+					const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
 					return getCloseTroveSteps({ ...base, flowId: 'closeTrove' });
 				}
 			},
@@ -149,7 +149,7 @@ describe('trove ownership', () => {
 				name: 'adjustInterestRate',
 				run: async () => {
 					const { getAdjustInterestRateSteps } = await import(
-						'$lib/transactions/flows/adjustRate'
+						'#lib/transactions/flows/adjustRate.js'
 					);
 					return getAdjustInterestRateSteps({
 						...base,
@@ -162,7 +162,7 @@ describe('trove ownership', () => {
 				name: 'setBatchManager',
 				run: async () => {
 					const { getSetBatchManagerSteps } = await import(
-						'$lib/transactions/flows/batchDelegation'
+						'#lib/transactions/flows/batchDelegation.js'
 					);
 					return getSetBatchManagerSteps({
 						...base,
@@ -178,7 +178,7 @@ describe('trove ownership', () => {
 				name: 'switchBatchManager',
 				run: async () => {
 					const { getSwitchBatchManagerSteps } = await import(
-						'$lib/transactions/flows/batchDelegation'
+						'#lib/transactions/flows/batchDelegation.js'
 					);
 					return getSwitchBatchManagerSteps({
 						...base,
@@ -193,7 +193,7 @@ describe('trove ownership', () => {
 				name: 'removeFromBatch',
 				run: async () => {
 					const { getRemoveFromBatchSteps } = await import(
-						'$lib/transactions/flows/batchDelegation'
+						'#lib/transactions/flows/batchDelegation.js'
 					);
 					return getRemoveFromBatchSteps({
 						...base,
@@ -205,7 +205,7 @@ describe('trove ownership', () => {
 			{
 				name: 'updateLeverage',
 				run: async () => {
-					const { getUpdateLeverageSteps } = await import('$lib/transactions/flows/leverage');
+					const { getUpdateLeverageSteps } = await import('#lib/transactions/flows/leverage.js');
 					return getUpdateLeverageSteps({
 						...base,
 						flowId: 'updateLeverage',
@@ -219,7 +219,7 @@ describe('trove ownership', () => {
 			{
 				name: 'closeLeverage',
 				run: async () => {
-					const { getCloseLeverageSteps } = await import('$lib/transactions/flows/leverage');
+					const { getCloseLeverageSteps } = await import('#lib/transactions/flows/leverage.js');
 					return getCloseLeverageSteps({
 						...base,
 						flowId: 'closeLeverage',
@@ -233,7 +233,7 @@ describe('trove ownership', () => {
 		for (const { name, run } of cases) {
 			it(`${name} rejects`, async () => {
 				stubReads(STRANGER);
-				const { TROVE_NOT_OWNED_MESSAGE } = await import('$lib/transactions/troveData');
+				const { TROVE_NOT_OWNED_MESSAGE } = await import('#lib/transactions/troveData.js');
 
 				await expect(run()).rejects.toThrow(TROVE_NOT_OWNED_MESSAGE);
 			});
@@ -242,8 +242,8 @@ describe('trove ownership', () => {
 
 	describe('describeFlowStartError', () => {
 		it('explains an ownership mismatch instead of wrapping it', async () => {
-			const { describeFlowStartError } = await import('$lib/transactions/startError');
-			const { TROVE_NOT_OWNED_MESSAGE } = await import('$lib/transactions/troveData');
+			const { describeFlowStartError } = await import('#lib/transactions/startError.js');
+			const { TROVE_NOT_OWNED_MESSAGE } = await import('#lib/transactions/troveData.js');
 
 			const message = describeFlowStartError(new Error(TROVE_NOT_OWNED_MESSAGE));
 

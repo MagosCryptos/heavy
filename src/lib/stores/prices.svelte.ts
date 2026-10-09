@@ -1,7 +1,7 @@
 import { readContract, simulateContract } from '@wagmi/core';
 import { zeroAddress } from 'viem';
-import type { BranchId, CollateralSymbol } from '$lib/types';
-import { wagmiConfig, getBranchContract, BRANCHES } from '$lib/web3';
+import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
+import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
 
 // Svelte 5 runes-based prices store
 class PricesStore {

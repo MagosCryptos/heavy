@@ -14,7 +14,7 @@ vi.mock('@wagmi/core', () => ({
 	readContract: (...args: unknown[]) => mockReadContract(...args)
 }));
 
-vi.mock('$lib/web3', () => ({
+vi.mock('#lib/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: { _testId: 'test-config' },
 	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
@@ -29,8 +29,8 @@ import {
 	getLatestTroveData,
 	getTroveBatchManager,
 	type LatestTroveData
-} from '$lib/transactions/troveData';
-import { getBranchContract } from '$lib/web3';
+} from '#lib/transactions/troveData.js';
+import { getBranchContract } from '#lib/web3/index.js';
 
 describe('Trove Data Utilities', () => {
 	beforeEach(() => {

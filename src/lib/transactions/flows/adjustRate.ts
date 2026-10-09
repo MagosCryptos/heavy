@@ -1,11 +1,11 @@
 // Adjust Interest Rate flow
 
 import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, CHAIN_CONFIG } from '$lib/web3';
+import { wagmiConfig, getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { getTroveOperationHints } from '../hints';
 import { assertTroveOwner } from '../troveData';
 import { predictAdjustInterestRateUpfrontFee, withFeeHeadroom } from '../fees';
-import type { AdjustInterestRateRequest, TxStepDefinition } from '../types';
+import type { AdjustInterestRateRequest, TxStepDefinition, TxFlowLink } from '../types';
 
 // Collateral symbols by branch index
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
@@ -80,7 +80,7 @@ export function getAdjustInterestRateFlowDefinition(request: AdjustInterestRateR
 		title: 'Update Interest Rate',
 		getSteps: () => getAdjustInterestRateSteps(request),
 		getSuccessMessage: () => `Successfully updated interest rate on your ${collSymbol} position`,
-		getBackLink: () => ({ path: '/loan/rate', label: 'Back to Rate' }),
-		getSuccessLink: () => ({ path: '/', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: 'loan/rate', label: 'Back to Rate' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }

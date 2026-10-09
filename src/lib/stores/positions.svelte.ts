@@ -1,8 +1,8 @@
 import { readContracts } from '@wagmi/core';
-import type { Address, BranchId, CollateralSymbol, EarnPosition } from '$lib/types';
-import { wagmiConfig, getBranchContract, BRANCHES } from '$lib/web3';
+import type { Address, BranchId, CollateralSymbol, EarnPosition } from '#lib/types/index.js';
+import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
 import { wallet } from './wallet.svelte';
-import { createSequenceGuard } from '$lib/utils/sequenceGuard';
+import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 
 // Svelte 5 runes-based positions store
 class PositionsStore {

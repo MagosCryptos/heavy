@@ -6,8 +6,8 @@
 // and the branch id under its tx-layer name. Values here are display-only
 // precision — never convert them back into on-chain amounts.
 
-import type { FormattedTrove } from '$lib/graphql';
-import type { BranchId } from '$lib/types';
+import type { FormattedTrove } from '#lib/graphql/index.js';
+import type { BranchId } from '#lib/types/index.js';
 import { BRANCH_MCR } from './risk';
 
 export interface LoanView {

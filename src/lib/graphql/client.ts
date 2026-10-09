@@ -1,6 +1,6 @@
 import { GraphQLClient, type RequestDocument, type Variables } from 'graphql-request';
-import { PUBLIC_SUBGRAPH_URL } from '$env/static/public';
-import { subgraphHealth } from '$lib/stores/subgraphHealth.svelte';
+import { PUBLIC_SUBGRAPH_URL } from '$app/env/public';
+import { subgraphHealth } from '#lib/stores/subgraphHealth.svelte.js';
 
 // There is no public keyless BOLD subgraph endpoint — the URL must be a
 // keyed gateway URL supplied via PUBLIC_SUBGRAPH_URL (see .env.example).

@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { Button, Checkbox } from '$lib/components/ui';
-	import { Amount } from '$lib/components/display';
+	import { Button, Checkbox } from '#lib/components/ui/index.js';
+	import { Amount } from '#lib/components/display/index.js';
 	import {
 		sortByRedeemableValue,
 		shortenTroveId,
 		URGENT_REDEMPTION_TROVES_PER_PAGE,
 		type TroveWithICR
-	} from '$lib/transactions';
+	} from '#lib/transactions/index.js';
 	import { formatEther } from 'viem';
 
 	interface Props {

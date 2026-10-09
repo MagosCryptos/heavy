@@ -8,13 +8,13 @@ vi.mock('@wagmi/core', () => ({
 }));
 
 // Mock web3 module
-vi.mock('$lib/web3', () => ({
+vi.mock('#lib/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {}
 }));
 
 async function importStore() {
-	const { rpcHealth } = await import('$lib/stores/rpcHealth.svelte');
+	const { rpcHealth } = await import('#lib/stores/rpcHealth.svelte.js');
 	return rpcHealth;
 }
 

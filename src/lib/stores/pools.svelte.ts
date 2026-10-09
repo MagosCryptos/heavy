@@ -1,7 +1,7 @@
 import { readContracts } from '@wagmi/core';
-import type { BranchId, CollateralSymbol, PoolStats } from '$lib/types';
-import { wagmiConfig, getBranchContract, BRANCHES } from '$lib/web3';
-import { createSequenceGuard } from '$lib/utils/sequenceGuard';
+import type { BranchId, CollateralSymbol, PoolStats } from '#lib/types/index.js';
+import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
+import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 
 // Svelte 5 runes-based pools store
 class PoolsStore {

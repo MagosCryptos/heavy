@@ -60,7 +60,7 @@ describe('multiply form: quote / submit consistency', () => {
 			page: { params: { collateral: 'eth' }, url: new URL('http://localhost/multiply/eth') }
 		}));
 
-		vi.doMock('$lib/stores', () => ({
+		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
 				address: ACCOUNT,
 				isConnected: true,
@@ -84,8 +84,8 @@ describe('multiply form: quote / submit consistency', () => {
 			delegates: { known: [], loading: false, fetchDelegates: vi.fn() }
 		}));
 
-		vi.doMock('$lib/transactions', async (importOriginal) => ({
-			...(await importOriginal<typeof import('$lib/transactions')>()),
+		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
 			predictOpenUpfrontFeeFor: vi.fn().mockResolvedValue(0n),
 			getOpenLeverageFlowDefinition: vi.fn(() => ({
@@ -95,7 +95,7 @@ describe('multiply form: quote / submit consistency', () => {
 			}))
 		}));
 
-		vi.doMock('$lib/leverage/quotes', () => ({
+		vi.doMock('#lib/leverage/quotes.js', () => ({
 			calculateLeverageParams: mockCalculateLeverageParams
 		}));
 

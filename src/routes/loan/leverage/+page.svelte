@@ -1,25 +1,25 @@
 <script lang="ts">
-	import { AmountInput } from '$lib/components/forms';
-	import { Amount, RiskBadge } from '$lib/components/display';
-	import { Button, Slider, Alert } from '$lib/components/ui';
-	import { wallet, prices, troves } from '$lib/stores';
+	import { AmountInput } from '#lib/components/forms/index.js';
+	import { Amount, RiskBadge } from '#lib/components/display/index.js';
+	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
+	import { wallet, prices, troves } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		txContext,
 		describeFlowStartError,
 		getUpdateLeverageFlowDefinition,
 		type UpdateLeverageRequest
-	} from '$lib/transactions';
+	} from '#lib/transactions/index.js';
 	import {
 		getMaxLeverageFactor,
 		getLiquidationRisk,
 		calculateLeverageFromPosition,
 		type RiskLevel
-	} from '$lib/utils/leverage';
-	import { getBoldAmountForCollateral, getBoldAmountFromCollateral } from '$lib/leverage';
-	import type { CollateralSymbol } from '$lib/types';
-	import { BRANCH_MCR } from '$lib/utils/risk';
-	import { MIN_DEBT_BOLD, meetsMinDebt } from '$lib/validation/position';
+	} from '#lib/utils/leverage.js';
+	import { getBoldAmountForCollateral, getBoldAmountFromCollateral } from '#lib/leverage/index.js';
+	import type { CollateralSymbol } from '#lib/types/index.js';
+	import { BRANCH_MCR } from '#lib/utils/risk.js';
+	import { MIN_DEBT_BOLD, meetsMinDebt } from '#lib/validation/position.js';
 	import { parseEther, maxUint256 } from 'viem';
 
 	// Keep the context object intact — destructuring its getters once would

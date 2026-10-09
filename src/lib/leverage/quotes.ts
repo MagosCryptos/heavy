@@ -1,9 +1,9 @@
 // Quote system for leverage swaps using ExchangeHelpersV2
 
 import { readContract } from '@wagmi/core';
-import { wagmiConfig, getProtocolContract, getBranchContract } from '$lib/web3';
-import type { BranchId } from '$lib/types';
-import { SLIPPAGE_TOLERANCE, DECIMAL_PRECISION, applySlippage } from '$lib/utils/leverage';
+import { wagmiConfig, getProtocolContract, getBranchContract } from '#lib/web3/index.js';
+import type { BranchId } from '#lib/types/index.js';
+import { SLIPPAGE_TOLERANCE, DECIMAL_PRECISION, applySlippage } from '#lib/utils/leverage.js';
 
 /**
  * Quote the output amount for swapping a given input amount

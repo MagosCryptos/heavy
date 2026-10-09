@@ -10,9 +10,9 @@ import {
 	type TrovesByAccountResponse,
 	type BorrowerInfoResponse,
 	type FormattedTrove
-} from '$lib/graphql';
+} from '#lib/graphql/index.js';
 import { prices } from './prices.svelte';
-import { createSequenceGuard } from '$lib/utils/sequenceGuard';
+import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 // Imported by module path, not the $lib/transactions barrel: that barrel pulls
 // in the transaction context, which imports this store.
 import {
@@ -20,8 +20,8 @@ import {
 	getTroveBatchManager,
 	getTroveIsZombie,
 	type LatestTroveData
-} from '$lib/transactions/troveData';
-import type { BranchId } from '$lib/types';
+} from '#lib/transactions/troveData.js';
+import type { BranchId } from '#lib/types/index.js';
 
 // Collateral symbols for formatting
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];

@@ -1,13 +1,13 @@
 // Open Borrow Position (Open Trove) flow
 
 import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
+import { wagmiConfig, getBranchContract, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { getTroveOperationHints } from '../hints';
 import { needsCollateralApprovalForZapper, approveCollateralForZapper } from '../approvals';
 import { withOwnerIndexRetry } from '../retry';
 import { ETH_GAS_COMPENSATION } from '../constants';
-import type { OpenBorrowRequest, TxStepDefinition } from '../types';
-import type { Address } from '$lib/types';
+import type { OpenBorrowRequest, TxStepDefinition, TxFlowLink } from '../types';
+import type { Address } from '#lib/types/index.js';
 
 // Collateral symbols by branch index
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
@@ -151,7 +151,7 @@ export function getOpenBorrowFlowDefinition(request: OpenBorrowRequest) {
 		title: 'Open Borrow Position',
 		getSteps: () => getOpenBorrowSteps(request),
 		getSuccessMessage: () => `Successfully opened a ${collSymbol} borrow position`,
-		getBackLink: () => ({ path: `/borrow/${collSymbol.toLowerCase()}`, label: 'Back to Borrow' }),
-		getSuccessLink: () => ({ path: '/', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: `borrow/${collSymbol.toLowerCase()}`, label: 'Back to Borrow' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }

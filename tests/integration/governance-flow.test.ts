@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import type { AllocateVotingPowerRequest } from '$lib/transactions/types';
-import type { Address } from '$lib/types';
+import type { AllocateVotingPowerRequest } from '#lib/transactions/types.js';
+import type { Address } from '#lib/types/index.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const MOCK_TX_HASH = '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
@@ -79,7 +79,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 		}));
 
-		vi.doMock('$lib/web3', () => ({
+		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
@@ -92,11 +92,11 @@ describe('Allocate Voting Power Flow Integration', () => {
 			}))
 		}));
 
-		vi.doMock('$lib/web3/env', () => ({
+		vi.doMock('#lib/web3/env.js', () => ({
 			LIQUITY_GOVERNANCE_URL: ''
 		}));
 
-		vi.doMock('$lib/graphql/client', () => ({
+		vi.doMock('#lib/graphql/client.js', () => ({
 			graphQuery: mockGraphqlRequest
 		}));
 	});
@@ -106,7 +106,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 	});
 
 	async function executeAllocate(overrides: Partial<AllocateVotingPowerRequest> = {}) {
-		const { getAllocateVotingPowerSteps } = await import('$lib/transactions/flows/governance');
+		const { getAllocateVotingPowerSteps } = await import('#lib/transactions/flows/governance.js');
 		const request: AllocateVotingPowerRequest = {
 			flowId: 'allocateVotingPower',
 			account: MOCK_ACCOUNT,
@@ -174,7 +174,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 	it('aborts when remote sources are down instead of risking an incomplete reset list', async () => {
 		mockSubgraph({ fail: true });
 
-		const { getAllocateVotingPowerSteps } = await import('$lib/transactions/flows/governance');
+		const { getAllocateVotingPowerSteps } = await import('#lib/transactions/flows/governance.js');
 		const steps = await getAllocateVotingPowerSteps({
 			flowId: 'allocateVotingPower',
 			account: MOCK_ACCOUNT,
@@ -205,7 +205,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 		mockReadContracts.mockResolvedValueOnce([allocation(0n, 0n)]);
 		mockEstimateGas.mockRejectedValueOnce(new Error('execution reverted'));
 
-		const { getAllocateVotingPowerSteps } = await import('$lib/transactions/flows/governance');
+		const { getAllocateVotingPowerSteps } = await import('#lib/transactions/flows/governance.js');
 		const steps = await getAllocateVotingPowerSteps({
 			flowId: 'allocateVotingPower',
 			account: MOCK_ACCOUNT,
@@ -253,7 +253,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 		mockSubgraph({ globalInitiatives: [INIT_A] });
 		mockReadContracts.mockRejectedValueOnce(new Error('rpc down'));
 
-		const { getAllocateVotingPowerSteps } = await import('$lib/transactions/flows/governance');
+		const { getAllocateVotingPowerSteps } = await import('#lib/transactions/flows/governance.js');
 		const steps = await getAllocateVotingPowerSteps({
 			flowId: 'allocateVotingPower',
 			account: MOCK_ACCOUNT,

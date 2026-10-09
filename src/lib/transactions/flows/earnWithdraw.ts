@@ -1,13 +1,14 @@
 // Earn Withdraw (Stability Pool withdraw) flow
 
 import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, CHAIN_CONFIG } from '$lib/web3';
+import { wagmiConfig, getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
 import type {
 	EarnWithdrawRequest,
 	EarnClaimRequest,
 	EarnClaimCollRequest,
 	EarnCompoundRequest,
-	TxStepDefinition
+	TxStepDefinition,
+	TxFlowLink
 } from '../types';
 
 // Collateral symbols by branch index
@@ -78,8 +79,8 @@ export function getEarnWithdrawFlowDefinition(request: EarnWithdrawRequest) {
 			request.claimRewards
 				? `Successfully withdrew BOLD and claimed ${collSymbol} rewards`
 				: `Successfully withdrew BOLD from ${collSymbol} Stability Pool`,
-		getBackLink: () => ({ path: `/earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
-		getSuccessLink: () => ({ path: '/', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: `earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }
 
@@ -125,8 +126,8 @@ export function getEarnClaimFlowDefinition(request: EarnClaimRequest) {
 		title: 'Claim Stability Pool Rewards',
 		getSteps: () => getEarnClaimSteps(request),
 		getSuccessMessage: () => `Successfully claimed ${collSymbol} rewards`,
-		getBackLink: () => ({ path: `/earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
-		getSuccessLink: () => ({ path: '/', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: `earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }
 
@@ -174,8 +175,8 @@ export function getEarnClaimCollFlowDefinition(request: EarnClaimCollRequest) {
 		title: 'Claim Stashed Collateral',
 		getSteps: () => getEarnClaimCollSteps(request),
 		getSuccessMessage: () => `Successfully claimed your stashed ${collSymbol}`,
-		getBackLink: () => ({ path: `/earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
-		getSuccessLink: () => ({ path: '/', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: `earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }
 
@@ -222,7 +223,7 @@ export function getEarnCompoundFlowDefinition(request: EarnCompoundRequest) {
 		title: 'Compound BOLD Rewards',
 		getSteps: () => getEarnCompoundSteps(request),
 		getSuccessMessage: () => `Successfully compounded BOLD rewards in ${collSymbol} Stability Pool`,
-		getBackLink: () => ({ path: `/earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
-		getSuccessLink: () => ({ path: '/', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: `earn/${collSymbol.toLowerCase()}`, label: 'Back to Earn' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }

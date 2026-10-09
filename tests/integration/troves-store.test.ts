@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { troves } from '$lib/stores/troves.svelte';
-import { graphQuery } from '$lib/graphql';
-import type { Trove, TrovesByAccountResponse } from '$lib/graphql';
+import { troves } from '#lib/stores/troves.svelte.js';
+import { graphQuery } from '#lib/graphql/index.js';
+import type { Trove, TrovesByAccountResponse } from '#lib/graphql/index.js';
 
 // Mock the graphql client
-vi.mock('$lib/graphql', async (importOriginal) => {
-	const original = await importOriginal<typeof import('$lib/graphql')>();
+vi.mock('#lib/graphql/index.js', async (importOriginal) => {
+	const original = await importOriginal<typeof import('#lib/graphql/index.js')>();
 	return {
 		...original,
 		graphQuery: vi.fn()
@@ -16,7 +16,7 @@ vi.mock('$lib/graphql', async (importOriginal) => {
 const mockGetLatestTroveData = vi.fn();
 const mockGetTroveIsZombie = vi.fn().mockResolvedValue(false);
 const mockGetTroveBatchManager = vi.fn().mockResolvedValue(null);
-vi.mock('$lib/transactions/troveData', () => ({
+vi.mock('#lib/transactions/troveData.js', () => ({
 	getLatestTroveData: (...args: unknown[]) => mockGetLatestTroveData(...args),
 	getTroveIsZombie: (...args: unknown[]) => mockGetTroveIsZombie(...args),
 	getTroveBatchManager: (...args: unknown[]) => mockGetTroveBatchManager(...args)
@@ -38,7 +38,7 @@ function latestTroveData(entireDebt: bigint, entireColl: bigint) {
 }
 
 // Mock prices store
-vi.mock('$lib/stores/prices.svelte', () => ({
+vi.mock('#lib/stores/prices.svelte.js', () => ({
 	prices: {
 		getRawPrice: vi.fn((symbol: string) => {
 			const prices: Record<string, bigint> = {
@@ -582,7 +582,7 @@ describe('TrovesStore', () => {
 
 describe('GraphQL integration', () => {
 	it('isSubgraphConfigured returns true when URL is set', async () => {
-		const { isSubgraphConfigured } = await import('$lib/graphql');
+		const { isSubgraphConfigured } = await import('#lib/graphql/index.js');
 		expect(isSubgraphConfigured()).toBe(true);
 	});
 });

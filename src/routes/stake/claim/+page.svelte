@@ -1,16 +1,16 @@
 <script lang="ts">
-	import { Screen } from '$lib/components/layout';
-	import { TokenAmount } from '$lib/components/display';
-	import { Button, Alert } from '$lib/components/ui';
-	import { TxModal } from '$lib/components/transactions';
-	import { wallet } from '$lib/stores';
+	import { Screen } from '#lib/components/layout/index.js';
+	import { TokenAmount } from '#lib/components/display/index.js';
+	import { Button, Alert } from '#lib/components/ui/index.js';
+	import { TxModal } from '#lib/components/transactions/index.js';
+	import { wallet } from '#lib/stores/index.js';
 	import {
 		txContext,
 		describeFlowStartError,
 		getClaimStakingRewardsFlowDefinition,
 		type ClaimStakingRewardsRequest
-	} from '$lib/transactions';
-	import { wagmiConfig, getProtocolContract } from '$lib/web3';
+	} from '#lib/transactions/index.js';
+	import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
 	import { readContract, readContracts } from '@wagmi/core';
 
 	let isSubmitting = $state(false);

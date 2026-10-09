@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { Screen } from '$lib/components/layout';
-	import { ClaimBribesPanel } from '$lib/components/governance';
-	import { TxModal } from '$lib/components/transactions';
-	import { wallet, governance } from '$lib/stores';
-	import type { Address } from '$lib/types';
+	import { Screen } from '#lib/components/layout/index.js';
+	import { ClaimBribesPanel } from '#lib/components/governance/index.js';
+	import { TxModal } from '#lib/components/transactions/index.js';
+	import { wallet, governance } from '#lib/stores/index.js';
+	import type { Address } from '#lib/types/index.js';
 
 	// Keep governance state fresh so the panel can scan for claimable bribes.
 	$effect(() => {

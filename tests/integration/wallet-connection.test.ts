@@ -42,7 +42,7 @@ const { mockAccountState, accountCallbacks, resetMockState } = vi.hoisted(() => 
 });
 
 // Mock the web3 module
-vi.mock('$lib/web3', () => ({
+vi.mock('#lib/web3/index.js', () => ({
 	wagmiConfig: { _testId: 'shared-config' }, // Identifiable config object
 	openWalletModal: vi.fn(),
 	closeWalletModal: vi.fn(),
@@ -122,7 +122,7 @@ describe('Wallet Connection Integration', () => {
 	describe('Wallet Store State Management', () => {
 		it('initializes with disconnected state', async () => {
 			vi.resetModules();
-			const { wallet } = await import('$lib/stores/wallet.svelte');
+			const { wallet } = await import('#lib/stores/wallet.svelte.js');
 
 			expect(wallet.isConnected).toBe(false);
 			expect(wallet.address).toBeUndefined();
@@ -131,7 +131,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('updates state when wallet connects via watchAccount callback', async () => {
 			vi.resetModules();
-			const { wallet } = await import('$lib/stores/wallet.svelte');
+			const { wallet } = await import('#lib/stores/wallet.svelte.js');
 
 			// Verify initial state
 			expect(wallet.isConnected).toBe(false);
@@ -150,7 +150,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('updates state when wallet disconnects', async () => {
 			vi.resetModules();
-			const { wallet } = await import('$lib/stores/wallet.svelte');
+			const { wallet } = await import('#lib/stores/wallet.svelte.js');
 
 			// First connect
 			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');
@@ -168,7 +168,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('tracks connecting state', async () => {
 			vi.resetModules();
-			const { wallet } = await import('$lib/stores/wallet.svelte');
+			const { wallet } = await import('#lib/stores/wallet.svelte.js');
 
 			simulateConnecting();
 			await new Promise((resolve) => setTimeout(resolve, 10));
@@ -179,7 +179,7 @@ describe('Wallet Connection Integration', () => {
 		it('fetches ETH balance after connection', async () => {
 			vi.resetModules();
 			const { getBalance } = await import('@wagmi/core');
-			const { wallet } = await import('$lib/stores/wallet.svelte');
+			const { wallet } = await import('#lib/stores/wallet.svelte.js');
 
 			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');
 			await new Promise((resolve) => setTimeout(resolve, 50));
@@ -191,7 +191,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('clears balance on disconnect', async () => {
 			vi.resetModules();
-			const { wallet } = await import('$lib/stores/wallet.svelte');
+			const { wallet } = await import('#lib/stores/wallet.svelte.js');
 
 			// Connect first
 			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');
@@ -210,7 +210,7 @@ describe('Wallet Connection Integration', () => {
 			vi.resetModules();
 			const { watchAccount } = await import('@wagmi/core');
 
-			await import('$lib/stores/wallet.svelte');
+			await import('#lib/stores/wallet.svelte.js');
 
 			expect(watchAccount).toHaveBeenCalled();
 			expect(accountCallbacks.length).toBeGreaterThan(0);
@@ -219,9 +219,9 @@ describe('Wallet Connection Integration', () => {
 		it('uses the same wagmiConfig for watchAccount that AppKit uses', async () => {
 			vi.resetModules();
 			const { watchAccount } = await import('@wagmi/core');
-			const { wagmiConfig } = await import('$lib/web3');
+			const { wagmiConfig } = await import('#lib/web3/index.js');
 
-			await import('$lib/stores/wallet.svelte');
+			await import('#lib/stores/wallet.svelte.js');
 
 			// This is the critical test - verifies we use the shared config
 			// The bug was: we had our own config, but AppKit used a different one
@@ -234,7 +234,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('responds to account changes from external sources (simulating AppKit)', async () => {
 			vi.resetModules();
-			const { wallet } = await import('$lib/stores/wallet.svelte');
+			const { wallet } = await import('#lib/stores/wallet.svelte.js');
 
 			// This simulates what happens when AppKit connects a wallet:
 			// AppKit updates the wagmiConfig state, which triggers watchAccount callbacks
@@ -254,7 +254,7 @@ describe('Wallet Connection Integration', () => {
 	describe('Edge Cases', () => {
 		it('handles rapid connect/disconnect cycles', async () => {
 			vi.resetModules();
-			const { wallet } = await import('$lib/stores/wallet.svelte');
+			const { wallet } = await import('#lib/stores/wallet.svelte.js');
 
 			// Rapid state changes
 			simulateWalletConnect('0x1111111111111111111111111111111111111111');
@@ -270,7 +270,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('handles address change without disconnect (account switch)', async () => {
 			vi.resetModules();
-			const { wallet } = await import('$lib/stores/wallet.svelte');
+			const { wallet } = await import('#lib/stores/wallet.svelte.js');
 
 			// Connect with first address
 			simulateWalletConnect('0x1111111111111111111111111111111111111111');
@@ -288,7 +288,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('handles chain ID changes', async () => {
 			vi.resetModules();
-			const { wallet } = await import('$lib/stores/wallet.svelte');
+			const { wallet } = await import('#lib/stores/wallet.svelte.js');
 
 			// Connect on chain 1
 			mockAccountState.current = {
@@ -313,7 +313,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('handles reconnecting state', async () => {
 			vi.resetModules();
-			const { wallet } = await import('$lib/stores/wallet.svelte');
+			const { wallet } = await import('#lib/stores/wallet.svelte.js');
 
 			mockAccountState.current = {
 				address: '0x1234567890abcdef1234567890abcdef12345678',
@@ -332,7 +332,7 @@ describe('Wallet Connection Integration', () => {
 	describe('Derived State', () => {
 		it('correctly formats short address', async () => {
 			vi.resetModules();
-			const { wallet } = await import('$lib/stores/wallet.svelte');
+			const { wallet } = await import('#lib/stores/wallet.svelte.js');
 
 			simulateWalletConnect('0xabcdef1234567890abcdef1234567890abcdef12');
 			await new Promise((resolve) => setTimeout(resolve, 10));
@@ -343,7 +343,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('correctly formats ETH balance', async () => {
 			vi.resetModules();
-			const { wallet } = await import('$lib/stores/wallet.svelte');
+			const { wallet } = await import('#lib/stores/wallet.svelte.js');
 
 			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');
 			await new Promise((resolve) => setTimeout(resolve, 50));
@@ -354,7 +354,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('returns undefined for formatted balance when not connected', async () => {
 			vi.resetModules();
-			const { wallet } = await import('$lib/stores/wallet.svelte');
+			const { wallet } = await import('#lib/stores/wallet.svelte.js');
 
 			expect(wallet.formattedEthBalance).toBeUndefined();
 		});

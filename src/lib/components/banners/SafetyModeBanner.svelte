@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { InfoBanner } from '$lib/components/ui';
-	import { safetyMode, shutdown } from '$lib/stores';
+	import { InfoBanner } from '#lib/components/ui/index.js';
+	import { safetyMode, shutdown } from '#lib/stores/index.js';
 
 	// A shutdown branch outranks safety mode: suppress it here so only the
 	// ShutdownModeBanner reports it (upstream priority rule)

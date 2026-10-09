@@ -1,10 +1,10 @@
 // Close Trove flow - repay all debt and withdraw collateral
 
 import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
+import { wagmiConfig, getBranchContract, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { needsApproval, approveBold } from '../approvals';
 import { assertTroveOwner, getLatestTroveData } from '../troveData';
-import type { CloseTroveRequest, TxStepDefinition } from '../types';
+import type { CloseTroveRequest, TxStepDefinition, TxFlowLink } from '../types';
 
 // Collateral symbols by branch index
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
@@ -101,7 +101,7 @@ export function getCloseTroveFlowDefinition(request: CloseTroveRequest) {
 		title: 'Close Position',
 		getSteps: () => getCloseTroveSteps(request),
 		getSuccessMessage: () => `Successfully closed your ${collSymbol} position`,
-		getBackLink: () => ({ path: '/loan', label: 'Back to Loan' }),
-		getSuccessLink: () => ({ path: '/', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: 'loan', label: 'Back to Loan' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }

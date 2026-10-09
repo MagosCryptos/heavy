@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { AdjustTroveRequest } from '$lib/transactions/types';
-import type { BranchId } from '$lib/types';
+import type { AdjustTroveRequest } from '#lib/transactions/types.js';
+import type { BranchId } from '#lib/types/index.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const MOCK_TX_HASH = '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
@@ -32,7 +32,7 @@ function request(overrides: Partial<AdjustTroveRequest> = {}): AdjustTroveReques
 }
 
 async function execute(req: AdjustTroveRequest) {
-	const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+	const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 	const steps = await getAdjustTroveSteps(req);
 	await steps[steps.length - 1]!.execute();
 	return mockWriteContract.mock.calls.at(-1)![1];
@@ -64,8 +64,8 @@ describe('AdjustTrove flow — zombie troves', () => {
 		// assertTroveOwner). These tests cover step composition, so stub it to a
 		// pass — tests/unit/transactions/troveOwnership.test.ts covers the assert
 		// itself and the fact that each flow calls it.
-		vi.doMock('$lib/transactions/troveData', async (importOriginal) => ({
-			...(await importOriginal<typeof import('$lib/transactions/troveData')>()),
+		vi.doMock('#lib/transactions/troveData.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/transactions/troveData.js')>()),
 			assertTroveOwner: vi.fn().mockResolvedValue(undefined)
 		}));
 
@@ -75,7 +75,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 		}));
 
-		vi.doMock('$lib/web3', () => ({
+		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
@@ -88,7 +88,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 			}))
 		}));
 
-		vi.doMock('$lib/transactions/hints', () => ({
+		vi.doMock('#lib/transactions/hints.js', () => ({
 			getTroveOperationHints: vi.fn().mockResolvedValue({
 				upperHint: UPPER_HINT,
 				lowerHint: LOWER_HINT
@@ -158,7 +158,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 	it('reads the status at execution time, not when the form was built', async () => {
 		// A redemption can turn a trove zombie between rendering and signing, and
 		// the two entrypoints are mutually exclusive on-chain.
-		const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+		const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 		const steps = await getAdjustTroveSteps(request());
 
 		troveStatus = STATUS_ZOMBIE; // redemption lands while the modal is open

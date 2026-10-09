@@ -6,9 +6,9 @@
 // materially worse terms than previewed.
 
 import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
+import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { needsApproval, approveToken } from '../approvals';
-import type { RedeemBoldRequest, TxStepDefinition } from '../types';
+import type { RedeemBoldRequest, TxStepDefinition, TxFlowLink } from '../types';
 
 const ONE = 10n ** 18n;
 
@@ -92,7 +92,7 @@ export function getRedeemBoldFlowDefinition(request: RedeemBoldRequest) {
 		title: 'Redeem BOLD',
 		getSteps: () => getRedeemBoldSteps(request),
 		getSuccessMessage: () => 'Successfully redeemed BOLD for collateral',
-		getBackLink: () => ({ path: '/redeem', label: 'Back to Redeem' }),
-		getSuccessLink: () => ({ path: '/', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: 'redeem', label: 'Back to Redeem' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
 	};
 }

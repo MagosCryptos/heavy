@@ -4,8 +4,8 @@ import type {
 	BranchStats,
 	BoldYieldSource,
 	VaultStats
-} from '$lib/types';
-import { LIQUITY_STATS_URL } from '$lib/web3/env';
+} from '#lib/types/index.js';
+import { LIQUITY_STATS_URL } from '#lib/web3/env.js';
 import { parseEther } from 'viem';
 
 // Parse string to bigint with 18 decimals, returns null if invalid

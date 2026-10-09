@@ -1,7 +1,7 @@
 import { readContracts } from '@wagmi/core';
-import { graphQuery } from '$lib/graphql';
-import { wagmiConfig, getBranchContract } from '$lib/web3';
-import type { BranchId } from '$lib/types';
+import { graphQuery } from '#lib/graphql/index.js';
+import { wagmiConfig, getBranchContract } from '#lib/web3/index.js';
+import type { BranchId } from '#lib/types/index.js';
 import {
 	INTEREST_RATE_BRACKETS_PAGE,
 	BRACKETS_PAGE_SIZE,
@@ -11,7 +11,7 @@ import {
 	type CollateralsResponse,
 	type BranchStats,
 	type ProtocolStats
-} from '$lib/graphql/queries/stats';
+} from '#lib/graphql/queries/stats.js';
 
 // Collateral symbols for formatting
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];

@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { Screen } from '$lib/components/layout';
-	import { AmountInput } from '$lib/components/forms';
-	import { Amount } from '$lib/components/display';
-	import { Button, Alert, Tabs } from '$lib/components/ui';
-	import { TxModal } from '$lib/components/transactions';
-	import { TroveSelectionTable } from '$lib/components/redemption';
-	import { wallet, prices, shutdown } from '$lib/stores';
+	import { Screen } from '#lib/components/layout/index.js';
+	import { AmountInput } from '#lib/components/forms/index.js';
+	import { Amount } from '#lib/components/display/index.js';
+	import { Button, Alert, Tabs } from '#lib/components/ui/index.js';
+	import { TxModal } from '#lib/components/transactions/index.js';
+	import { TroveSelectionTable } from '#lib/components/redemption/index.js';
+	import { wallet, prices, shutdown } from '#lib/stores/index.js';
 	import {
 		txContext,
 		getUrgentRedemptionFlowDefinition,
@@ -18,8 +18,8 @@
 		MAX_REDEEMABLE_TROVES,
 		type UrgentRedemptionRequest,
 		type RedeemableTrove
-	} from '$lib/transactions';
-	import { wagmiConfig, getProtocolContract } from '$lib/web3';
+	} from '#lib/transactions/index.js';
+	import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
 	import { readContract } from '@wagmi/core';
 	import { parseEther, formatEther } from 'viem';
 

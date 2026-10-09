@@ -1,6 +1,18 @@
-import type { Address, Branch, BranchId, ChainConfig, CollateralSymbol, ProtocolContracts } from '$lib/types';
-import { env as dynamicEnv } from '$env/dynamic/public';
+import type {
+	Address,
+	Branch,
+	BranchId,
+	ChainConfig,
+	CollateralSymbol,
+	ProtocolContracts
+} from '#lib/types/index.js';
+
 import {
+	PUBLIC_LIQUITY_STATS_URL,
+	PUBLIC_SAFE_API_URL,
+	PUBLIC_CONTRACT_SBOLD,
+	PUBLIC_YBOLD_ENABLED,
+	PUBLIC_YBOLD_URL,
 	PUBLIC_CHAIN_ID,
 	PUBLIC_CHAIN_NAME,
 	PUBLIC_CHAIN_RPC_URL,
@@ -56,7 +68,7 @@ import {
 	PUBLIC_COLL_2_CONTRACT_STABILITY_POOL,
 	PUBLIC_COLL_2_CONTRACT_TROVE_MANAGER,
 	PUBLIC_COLL_2_CONTRACT_TROVE_NFT
-} from '$env/static/public';
+} from '$app/env/public';
 
 // Chain configuration
 export const CHAIN_CONFIG: ChainConfig = {
@@ -72,19 +84,20 @@ export const KNOWN_DELEGATES_URL = PUBLIC_KNOWN_DELEGATES_URL || '';
 export const KNOWN_INITIATIVES_URL = PUBLIC_KNOWN_INITIATIVES_URL || '';
 export const LIQUITY_GOVERNANCE_URL = PUBLIC_LIQUITY_GOVERNANCE_URL || '';
 // Use dynamic env for stats URL since it's optional and may not be in all deployments
-export const LIQUITY_STATS_URL = dynamicEnv.PUBLIC_LIQUITY_STATS_URL || '';
+export const LIQUITY_STATS_URL = PUBLIC_LIQUITY_STATS_URL || '';
 
 // Safe (Gnosis Safe) Transaction Service base URL (optional; chain-specific).
 // When unset, Safe/multisig support is off and EOA behavior is unchanged.
-export const SAFE_API_URL = dynamicEnv.PUBLIC_SAFE_API_URL || '';
+export const SAFE_API_URL = PUBLIC_SAFE_API_URL || '';
 export function isSafeSupportEnabled(): boolean {
 	return SAFE_API_URL !== '';
 }
 
 // SBOLD/YBOLD external vault configuration (optional)
-export const SBOLD_ADDRESS = (dynamicEnv.PUBLIC_CONTRACT_SBOLD || null) as Address | null;
-export const YBOLD_ENABLED = dynamicEnv.PUBLIC_YBOLD_ENABLED === 'true';
-export const YBOLD_URL = dynamicEnv.PUBLIC_YBOLD_URL || 'https://yearn.fi/v3/1/0x9F4330700a36B29952869fac9b33f45EEdd8A3d8';
+export const SBOLD_ADDRESS = (PUBLIC_CONTRACT_SBOLD || null) as Address | null;
+
+export const YBOLD_ENABLED = PUBLIC_YBOLD_ENABLED === 'true';
+export const YBOLD_URL = PUBLIC_YBOLD_URL || 'https://yearn.fi/v3/1/0x9F4330700a36B29952869fac9b33f45EEdd8A3d8';
 
 // Check if SBOLD is enabled (address is configured)
 export function isSboldEnabled(): boolean {

@@ -1,9 +1,9 @@
 <script lang="ts">
-	import type { Address } from '$lib/types';
-	import { governance, wallet } from '$lib/stores';
-	import { Button, Alert, LoadingSpinner } from '$lib/components/ui';
-	import { Amount } from '$lib/components/display';
-	import { createSequenceGuard } from '$lib/utils/sequenceGuard';
+	import type { Address } from '#lib/types/index.js';
+	import { governance, wallet } from '#lib/stores/index.js';
+	import { Button, Alert, LoadingSpinner } from '#lib/components/ui/index.js';
+	import { Amount } from '#lib/components/display/index.js';
+	import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 
 	interface AllocationRecord {
 		epoch: number;

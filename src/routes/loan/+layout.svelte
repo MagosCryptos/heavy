@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	import { setContext, getContext } from 'svelte';
-	import type { FormattedTrove } from '$lib/graphql';
-	import type { LoanView } from '$lib/utils/loanView';
+	import type { FormattedTrove } from '#lib/graphql/index.js';
+	import type { LoanView } from '#lib/utils/loanView.js';
 
 	const LOAN_CONTEXT_KEY = 'loan';
 
@@ -14,15 +14,15 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { base, resolve } from '$app/paths';
-	import { Screen } from '$lib/components/layout';
-	import { Tabs, TokenIcon, Alert, Button, LoadingSpinner } from '$lib/components/ui';
-	import { Amount, RiskBadge, TokenAmount } from '$lib/components/display';
-	import { TxModal } from '$lib/components/transactions';
-	import { troves, prices, shutdown, protocolStats, wallet } from '$lib/stores';
-	import { buildLoanView } from '$lib/utils/loanView';
-	import { getRedemptionRisk } from '$lib/utils/risk';
-	import type { BranchId, CollateralSymbol } from '$lib/types';
+	import { resolve } from '$app/paths';
+	import { Screen } from '#lib/components/layout/index.js';
+	import { Tabs, TokenIcon, Alert, Button, LoadingSpinner } from '#lib/components/ui/index.js';
+	import { Amount, RiskBadge, TokenAmount } from '#lib/components/display/index.js';
+	import { TxModal } from '#lib/components/transactions/index.js';
+	import { troves, prices, shutdown, protocolStats, wallet } from '#lib/stores/index.js';
+	import { buildLoanView } from '#lib/utils/loanView.js';
+	import { getRedemptionRisk } from '#lib/utils/risk.js';
+	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import type { Snippet } from 'svelte';
 
 	let { children }: { children: Snippet } = $props();
@@ -134,13 +134,21 @@
 
 	$effect(() => {
 		if (isShutdown && currentTab !== 'close') {
-			goto(resolve('/loan/close') + page.url.search, { replaceState: true });
+			goto(resolve('loan/close') + page.url.search, { replace: true });
 		}
 	});
 
+	// The tab ids are route segments under /loan; narrowing to them lets
+	// resolve() check the destination is a real route.
+	const LOAN_TABS = ['colldebt', 'rate', 'leverage', 'close'] as const;
+	function isLoanTab(id: string): id is (typeof LOAN_TABS)[number] {
+		return (LOAN_TABS as readonly string[]).includes(id);
+	}
+
 	function handleTabChange(tabId: string) {
+		if (!isLoanTab(tabId)) return;
 		if (isShutdown && tabId !== 'close') return;
-		goto(`${base}/loan/${tabId}${page.url.search}`);
+		goto(resolve(`loan/${tabId}`) + page.url.search);
 	}
 </script>
 
@@ -158,7 +166,7 @@
 	{:else if !userTrove}
 		<div class="loan-state">
 			<p>No loan found for this account.</p>
-			<Button variant="primary" onclick={() => goto(resolve('/borrow/eth'))}>Open a Position</Button>
+			<Button variant="primary" onclick={() => goto(resolve('borrow/eth'))}>Open a Position</Button>
 		</div>
 	{:else}
 		<!-- Loan Overview Card -->

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mount, unmount } from 'svelte';
-import TopBar from '$lib/components/layout/TopBar.svelte';
+import TopBar from '#lib/components/layout/TopBar.svelte';
 
 describe('TopBar', () => {
 	it('renders topbar container', () => {

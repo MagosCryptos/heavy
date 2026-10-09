@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Screen } from '$lib/components/layout';
-	import { Button } from '$lib/components/ui';
+	import { Screen } from '#lib/components/layout/index.js';
+	import { Button } from '#lib/components/ui/index.js';
 </script>
 
 <Screen title="Legacy Positions" subtitle="Migrate your Liquity V1 positions to V2">

@@ -9,14 +9,14 @@ export default defineConfig({
 		environment: 'jsdom',
 		globals: true,
 		setupFiles: ['./tests/setup.ts'],
+		// #lib resolves through the package.json "imports" field, which Vite
+		// reads natively. The $app modules come from the sveltekit() plugin,
+		// which this config doesn't load, so tests alias them to mocks.
 		alias: {
-			$lib: path.resolve('./src/lib'),
-			'$app/stores': path.resolve('./tests/mocks/app-stores.ts'),
 			'$app/state': path.resolve('./tests/mocks/app-state.ts'),
 			'$app/navigation': path.resolve('./tests/mocks/app-navigation.ts'),
 			'$app/paths': path.resolve('./tests/mocks/app-paths.ts'),
-			'$env/static/public': path.resolve('./tests/mocks/env-static-public.ts'),
-			'$env/dynamic/public': path.resolve('./tests/mocks/env-dynamic-public.ts')
+			'$app/env/public': path.resolve('./tests/mocks/app-env-public.ts')
 		}
 	},
 	resolve: {

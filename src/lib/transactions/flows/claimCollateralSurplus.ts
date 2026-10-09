@@ -1,9 +1,9 @@
 // Claim collateral surplus flow - claim collateral from liquidated trove
 
 import { writeContract, readContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, CHAIN_CONFIG } from '$lib/web3';
-import type { ClaimCollateralSurplusRequest, TxStepDefinition } from '../types';
-import type { BranchId } from '$lib/types';
+import { wagmiConfig, getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import type { ClaimCollateralSurplusRequest, TxStepDefinition, TxFlowLink } from '../types';
+import type { BranchId } from '#lib/types/index.js';
 
 // Collateral symbols by branch index
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
@@ -77,7 +77,7 @@ export function getClaimCollateralSurplusFlowDefinition(request: ClaimCollateral
 		title: 'Claim Collateral Surplus',
 		getSteps: () => getClaimCollateralSurplusSteps(request),
 		getSuccessMessage: () => `Successfully claimed your ${collSymbol} surplus`,
-		getBackLink: () => ({ path: '/loan', label: 'Back to Loan' }),
-		getSuccessLink: () => ({ path: '/account', label: 'View Account' })
+		getBackLink: (): TxFlowLink => ({ path: 'loan', label: 'Back to Loan' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'account', label: 'View Account' })
 	};
 }

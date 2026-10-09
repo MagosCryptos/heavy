@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { TxStep } from '$lib/transactions/types';
-	import { LoadingSpinner } from '$lib/components/ui';
+	import type { TxStep } from '#lib/transactions/types.js';
+	import { LoadingSpinner } from '#lib/components/ui/index.js';
 
 	interface Props {
 		steps: TxStep[];

@@ -2,8 +2,8 @@
 // Uses HintHelpers contract to predict fees before transaction execution
 
 import { readContract } from '@wagmi/core';
-import { wagmiConfig, getProtocolContract } from '$lib/web3';
-import type { Address, BranchId } from '$lib/types';
+import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
+import type { Address, BranchId } from '#lib/types/index.js';
 
 /**
  * Predict upfront fee for opening a new trove

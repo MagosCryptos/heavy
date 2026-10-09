@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import Button from '../ui/Button.svelte';
-	import { wallet } from '$lib/stores';
+	import { wallet } from '#lib/stores/index.js';
 
 	interface NavItem {
 		label: string;

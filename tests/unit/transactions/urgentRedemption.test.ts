@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 // The utils module imports wagmi/web3 for fetchRedeemableTroves (tested in
 // the integration suite); stub them so the pure math imports cleanly
 vi.mock('@wagmi/core', () => ({ readContract: vi.fn() }));
-vi.mock('$lib/web3', () => ({ wagmiConfig: {}, getProtocolContract: vi.fn() }));
+vi.mock('#lib/web3/index.js', () => ({ wagmiConfig: {}, getProtocolContract: vi.fn() }));
 
 import {
 	URGENT_REDEMPTION_BONUS_MULTIPLIER,
@@ -17,7 +17,7 @@ import {
 	calculateMinCollateral,
 	shortenTroveId,
 	type TroveWithICR
-} from '$lib/transactions/urgentRedemption';
+} from '#lib/transactions/urgentRedemption.js';
 
 const ONE = 10n ** 18n;
 const PRICE = 2000n * ONE; // $2000

@@ -17,7 +17,7 @@ import {
 	BRANCH_MCR,
 	type LoanStatus,
 	type RiskLevel
-} from '$lib/utils/risk';
+} from '#lib/utils/risk.js';
 
 describe('Risk Utilities', () => {
 	describe('getLoanDetails', () => {

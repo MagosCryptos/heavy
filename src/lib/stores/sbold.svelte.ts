@@ -1,7 +1,7 @@
 // SBOLD vault store
 // Manages SBOLD position and statistics
 
-import type { Address } from '$lib/types';
+import type { Address } from '#lib/types/index.js';
 import {
 	isSboldEnabled,
 	isYboldEnabled,
@@ -16,10 +16,10 @@ import {
 	type SboldStats,
 	type SboldDepositPreview,
 	type SboldRedeemPreview
-} from '$lib/sbold';
+} from '#lib/sbold/index.js';
 import { wallet } from './wallet.svelte';
 import { liquityStats } from './liquityStats.svelte';
-import { createSequenceGuard } from '$lib/utils/sequenceGuard';
+import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 
 // Svelte 5 runes-based SBOLD store
 class SboldStore {

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { TxRequest, TxStepDefinition } from '$lib/transactions/types';
+import type { TxRequest, TxStepDefinition } from '#lib/transactions/types.js';
 
 const SAFE_TX_HASH = ('0x' + 'a'.repeat(64)) as `0x${string}`;
 const MINED_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
@@ -21,7 +21,7 @@ function makeDefinition(steps: TxStepDefinition[]) {
 }
 
 async function importContext() {
-	const { txContext } = await import('$lib/transactions/context.svelte');
+	const { txContext } = await import('#lib/transactions/context.svelte.js');
 	return txContext;
 }
 
@@ -39,12 +39,12 @@ describe('txContext Safe/multisig support', () => {
 			waitForTransactionReceipt: mockWaitForReceipt,
 			getTransactionReceipt: mockGetReceipt
 		}));
-		vi.doMock('$lib/web3', () => ({
+		vi.doMock('#lib/web3/index.js', () => ({
 			wagmiConfig: {},
 			waitForSafeTransaction: mockWaitForSafe,
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 		}));
-		vi.doMock('$lib/stores', () => ({ wallet: walletMock }));
+		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }));
 	});
 
 	it('EOA: waits on the submitted hash and never resolves a Safe tx (regression)', async () => {

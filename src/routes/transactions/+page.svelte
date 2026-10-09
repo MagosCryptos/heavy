@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { Screen } from '$lib/components/layout';
-	import { Button } from '$lib/components/ui';
-	import { TxStepList } from '$lib/components/transactions';
-	import { txContext } from '$lib/transactions';
+	import { Screen } from '#lib/components/layout/index.js';
+	import { Button } from '#lib/components/ui/index.js';
+	import { TxStepList } from '#lib/components/transactions/index.js';
+	import { txContext } from '#lib/transactions/index.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 

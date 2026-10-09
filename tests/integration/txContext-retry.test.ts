@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { TxRequest, TxStepDefinition } from '$lib/transactions/types';
+import type { TxRequest, TxStepDefinition } from '#lib/transactions/types.js';
 
 const MOCK_TX_HASH =
 	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
@@ -35,7 +35,7 @@ function makeDefinition(steps: TxStepDefinition[], title = 'Test Flow') {
 }
 
 async function importContext() {
-	const { txContext } = await import('$lib/transactions/context.svelte');
+	const { txContext } = await import('#lib/transactions/context.svelte.js');
 	return txContext;
 }
 
@@ -64,12 +64,12 @@ describe('txContext retry', () => {
 			}
 		};
 
-		vi.doMock('$lib/web3', () => ({
+		vi.doMock('#lib/web3/index.js', () => ({
 			wagmiConfig: {},
 			waitForSafeTransaction: vi.fn(),
 			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
 		}));
-		vi.doMock('$lib/stores', () => ({ wallet: walletMock }));
+		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }));
 	});
 
 	it('re-executes the failed step and completes the flow', async () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { isTroveExistsError, withOwnerIndexRetry } from '$lib/transactions/retry';
+import { isTroveExistsError, withOwnerIndexRetry } from '#lib/transactions/retry.js';
 
 // The selector BorrowerOperations reverts with when an owner index is taken
 const TROVE_EXISTS_SELECTOR = '0xed58d81a';

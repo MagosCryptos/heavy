@@ -1,20 +1,20 @@
 <script lang="ts">
-	import type { Address, InitiativeStatus, Vote, VoteAllocations } from '$lib/types';
-	import { governance, wallet } from '$lib/stores';
-	import { Button, Alert, LoadingSpinner } from '$lib/components/ui';
-	import { Amount } from '$lib/components/display';
+	import type { Address, InitiativeStatus, Vote, VoteAllocations } from '#lib/types/index.js';
+	import { governance, wallet } from '#lib/stores/index.js';
+	import { Button, Alert, LoadingSpinner } from '#lib/components/ui/index.js';
+	import { Amount } from '#lib/components/display/index.js';
 	import {
 		txContext,
 		describeFlowStartError,
 		getAllocateVotingPowerFlowDefinition,
 		type AllocateVotingPowerRequest
-	} from '$lib/transactions';
+	} from '#lib/transactions/index.js';
 	import {
 		isInitiativeStatusActive,
 		filterVoteAllocationsForSubmission,
 		cutoffForButtonDisabled,
 		isCutoffIllegalUpvote
-	} from '$lib/governance';
+	} from '#lib/governance/index.js';
 	import EpochTimer from './EpochTimer.svelte';
 	import InitiativeRow from './InitiativeRow.svelte';
 

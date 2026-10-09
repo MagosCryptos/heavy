@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mount, unmount, createRawSnippet } from 'svelte';
-import Alert from '$lib/components/ui/Alert.svelte';
+import Alert from '#lib/components/ui/Alert.svelte';
 
 // Typed children snippet: component tests must pass a real Snippet
 const text = (value: string) =>

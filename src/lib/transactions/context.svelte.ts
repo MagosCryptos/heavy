@@ -1,16 +1,17 @@
 // Transaction flow context store using Svelte 5 runes
 
 import { getTransactionReceipt, waitForTransactionReceipt } from '@wagmi/core';
-import { wagmiConfig, waitForSafeTransaction, CHAIN_CONFIG } from '$lib/web3';
-import { wallet } from '$lib/stores';
-import type { Address } from '$lib/types';
+import { wagmiConfig, waitForSafeTransaction, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { wallet } from '#lib/stores/index.js';
+import type { Address } from '#lib/types/index.js';
 import type {
 	TxFlowState,
 	TxFlowStatus,
 	TxStep,
 	TxStepStatus,
 	TxStepDefinition,
-	TxRequest
+	TxRequest,
+	TxFlowLink
 } from './types';
 
 /** What viem reports through onReplaced when a pending transaction is replaced. */
@@ -83,8 +84,8 @@ class TxContextStore {
 			title: string;
 			getSteps: (request: T) => Promise<TxStepDefinition[]>;
 			getSuccessMessage: (request: T) => string;
-			getBackLink?: (request: T) => { path: string; label: string };
-			getSuccessLink?: (request: T) => { path: string; label: string };
+			getBackLink?: (request: T) => TxFlowLink;
+			getSuccessLink?: (request: T) => TxFlowLink;
 		}
 	): Promise<boolean> {
 		// Claim this preparation. Anything that started building before now is

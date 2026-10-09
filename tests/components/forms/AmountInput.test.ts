@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { mount, unmount } from 'svelte';
-import AmountInput from '$lib/components/forms/AmountInput.svelte';
+import AmountInput from '#lib/components/forms/AmountInput.svelte';
 
 describe('AmountInput', () => {
 	it('renders with label', () => {

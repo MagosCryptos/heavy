@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { mount, unmount } from 'svelte';
-import Tabs from '$lib/components/ui/Tabs.svelte';
+import Tabs from '#lib/components/ui/Tabs.svelte';
 
 describe('Tabs', () => {
 	const tabs = [

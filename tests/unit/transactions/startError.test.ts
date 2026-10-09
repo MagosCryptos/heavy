@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { describeFlowStartError } from '$lib/transactions/startError';
+import { describeFlowStartError } from '#lib/transactions/startError.js';
 
 describe('describeFlowStartError', () => {
 	it('surfaces the underlying message', () => {

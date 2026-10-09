@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mount, unmount } from 'svelte';
-import TokenIcon from '$lib/components/ui/TokenIcon.svelte';
+import TokenIcon from '#lib/components/ui/TokenIcon.svelte';
 
 describe('TokenIcon', () => {
 	it('renders with symbol', () => {

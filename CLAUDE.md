@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Heavy is a reimagined frontend for the BOLD stablecoin protocol (Liquity V2), built with SvelteKit 5, TypeScript, and Viem. It enables users to interact with lending, borrowing, staking, and governance features on Ethereum mainnet.
+Heavy is a reimagined frontend for the BOLD stablecoin protocol (Liquity V2), built with SvelteKit 3 (Svelte 5), TypeScript, and Viem. It enables users to interact with lending, borrowing, staking, and governance features on Ethereum mainnet.
 
 The original Liquity V2 protocol source code (liquity/bold) is mounted as a git submodule at `submodules/bold/` for reference.
 
@@ -141,11 +141,13 @@ Each collateral type (ETH, wstETH, rETH) has its own complete contract ecosystem
 
 **Contract Calls**: Use viem's `readContract`/`writeContract` with contracts from `getBranchContract` or `getProtocolContract`.
 
-**Store Access**: Import stores directly: `import { wallet, positions } from '$lib/stores'`. Access state via properties: `wallet.address`, `positions.loans`.
+**Store Access**: Import stores directly: `import { wallet, positions } from '#lib/stores/index.js'`. Access state via properties: `wallet.address`, `positions.loans`.
+
+**Imports**: `src/lib` is reached through the `#lib` subpath import declared in `package.json` (SvelteKit 3 no longer provides `$lib`). Specifiers need the full file path with extension (`#lib/utils/risk.js`, `#lib/stores/index.js`). Kit configuration lives in the `sveltekit()` plugin options in `vite.config.ts`; there is no `svelte.config.js`. Public env vars are declared in `src/env.ts` and imported from `$app/env/public`.
 
 ## Testing
 
-Tests in `tests/` mirror src structure. Uses vitest with jsdom. Mocks in `tests/mocks/` for SvelteKit modules (`$app/stores`, `$env/static/public`).
+Tests in `tests/` mirror src structure. Uses vitest with jsdom. Mocks in `tests/mocks/` for SvelteKit modules (`$app/state`, `$app/navigation`, `$app/paths`, `$app/env/public`), aliased in `vitest.config.ts`.
 
 ## Environment
 

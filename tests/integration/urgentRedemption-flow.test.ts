@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import type { UrgentRedemptionRequest } from '$lib/transactions/types';
-import type { Address } from '$lib/types';
+import type { UrgentRedemptionRequest } from '#lib/transactions/types.js';
+import type { Address } from '#lib/types/index.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const MOCK_TX_HASH = '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
@@ -25,7 +25,7 @@ describe('Urgent Redemption Flow Integration', () => {
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 		}));
 
-		vi.doMock('$lib/web3', () => ({
+		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
@@ -60,7 +60,7 @@ describe('Urgent Redemption Flow Integration', () => {
 			mockReadContract.mockResolvedValueOnce(0n); // allowance
 
 			const { getUrgentRedemptionSteps } = await import(
-				'$lib/transactions/flows/urgentRedemption'
+				'#lib/transactions/flows/urgentRedemption.js'
 			);
 			const steps = await getUrgentRedemptionSteps(baseRequest());
 
@@ -78,7 +78,7 @@ describe('Urgent Redemption Flow Integration', () => {
 			mockReadContract.mockResolvedValueOnce(2000n * ONE);
 
 			const { getUrgentRedemptionSteps } = await import(
-				'$lib/transactions/flows/urgentRedemption'
+				'#lib/transactions/flows/urgentRedemption.js'
 			);
 			const steps = await getUrgentRedemptionSteps(baseRequest());
 
@@ -91,7 +91,7 @@ describe('Urgent Redemption Flow Integration', () => {
 			mockReadContract.mockResolvedValueOnce(2000n * ONE);
 
 			const { getUrgentRedemptionSteps } = await import(
-				'$lib/transactions/flows/urgentRedemption'
+				'#lib/transactions/flows/urgentRedemption.js'
 			);
 			const steps = await getUrgentRedemptionSteps(baseRequest());
 			const hash = await steps.find((s) => s.id === 'urgentRedemption')!.execute();
@@ -111,7 +111,7 @@ describe('Urgent Redemption Flow Integration', () => {
 			['zero collateral floor', { minCollateral: 0n }, /preview unavailable/i]
 		])('rejects on %s before any contract call', async (_label, overrides, message) => {
 			const { getUrgentRedemptionSteps } = await import(
-				'$lib/transactions/flows/urgentRedemption'
+				'#lib/transactions/flows/urgentRedemption.js'
 			);
 
 			await expect(getUrgentRedemptionSteps(baseRequest(overrides))).rejects.toThrow(message);
@@ -128,7 +128,7 @@ describe('Urgent Redemption Flow Integration', () => {
 				{ id: 3n, entireDebt: 500n * ONE, entireColl: 2n * ONE, annualInterestRate: 10n ** 16n }
 			]);
 
-			const { fetchRedeemableTroves } = await import('$lib/transactions/urgentRedemption');
+			const { fetchRedeemableTroves } = await import('#lib/transactions/urgentRedemption.js');
 			const troves = await fetchRedeemableTroves(1);
 
 			const call = mockReadContract.mock.calls[0]![1];
@@ -146,7 +146,7 @@ describe('Urgent Redemption Flow Integration', () => {
 		it('honors a custom trove cap', async () => {
 			mockReadContract.mockResolvedValueOnce([]);
 
-			const { fetchRedeemableTroves } = await import('$lib/transactions/urgentRedemption');
+			const { fetchRedeemableTroves } = await import('#lib/transactions/urgentRedemption.js');
 			await fetchRedeemableTroves(0, 50);
 
 			expect(mockReadContract.mock.calls[0]![1].args).toEqual([0n, -1n, 50n]);

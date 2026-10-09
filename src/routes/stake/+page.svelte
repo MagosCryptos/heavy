@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { Screen } from '$lib/components/layout';
-	import { Amount, TokenAmount } from '$lib/components/display';
-	import { wallet, governance } from '$lib/stores';
-	import type { Address } from '$lib/types';
+	import { Screen } from '#lib/components/layout/index.js';
+	import { Amount, TokenAmount } from '#lib/components/display/index.js';
+	import { wallet, governance } from '#lib/stores/index.js';
+	import type { Address } from '#lib/types/index.js';
 
 	// Real staking stats from the governance store
 	const stakedAmount = $derived(

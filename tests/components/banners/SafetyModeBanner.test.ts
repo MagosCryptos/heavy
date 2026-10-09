@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount, unmount } from 'svelte';
-import SafetyModeBanner from '$lib/components/banners/SafetyModeBanner.svelte';
-import { safetyMode, shutdown } from '$lib/stores';
+import SafetyModeBanner from '#lib/components/banners/SafetyModeBanner.svelte';
+import { safetyMode, shutdown } from '#lib/stores/index.js';
 
 function safetyStatus(branchId: 0 | 1 | 2, symbol: 'ETH' | 'WSTETH' | 'RETH') {
 	return { branchId, symbol, tcr: 1.4, ccr: 1.5, isBelowCcr: true };

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount, unmount, createRawSnippet } from 'svelte';
-import AppShell from '$lib/components/layout/AppShell.svelte';
-import { safetyMode, shutdown, subgraphHealth, rpcHealth } from '$lib/stores';
+import AppShell from '#lib/components/layout/AppShell.svelte';
+import { safetyMode, shutdown, subgraphHealth, rpcHealth } from '#lib/stores/index.js';
 
 const mainContent = createRawSnippet(() => ({ render: () => '<span>Main content</span>' }));
 

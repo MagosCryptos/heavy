@@ -7,7 +7,7 @@ vi.mock('@wagmi/core', () => ({
 	readContract: (...args: unknown[]) => mockReadContract(...args)
 }));
 
-vi.mock('$lib/web3', () => ({
+vi.mock('#lib/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
 	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
@@ -21,7 +21,7 @@ vi.mock('$lib/web3', () => ({
 }));
 
 // Import after mocks
-import { getTroveOperationHints } from '$lib/transactions/hints';
+import { getTroveOperationHints } from '#lib/transactions/hints.js';
 
 describe('Hint Helpers', () => {
 	beforeEach(() => {

@@ -2,10 +2,10 @@
 // Monitors branch TCR vs CCR to detect recovery mode conditions
 
 import { readContracts } from '@wagmi/core';
-import type { BranchId, CollateralSymbol } from '$lib/types';
-import { wagmiConfig, getBranchContract, BRANCHES } from '$lib/web3';
+import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
+import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
 import { prices } from './prices.svelte';
-import { createSequenceGuard } from '$lib/utils/sequenceGuard';
+import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 
 export interface BranchSafetyStatus {
 	branchId: BranchId;

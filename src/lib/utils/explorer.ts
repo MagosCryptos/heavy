@@ -1,6 +1,6 @@
 // External explorer links for troves and addresses
 
-import type { Address } from '$lib/types';
+import type { Address } from '#lib/types/index.js';
 
 // Explorer configurations
 export const TROVE_EXPLORERS = {

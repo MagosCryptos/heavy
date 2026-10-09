@@ -1,10 +1,10 @@
 <script lang="ts">
-	import type { Delegate, BranchId, Address } from '$lib/types';
-	import { Modal, Input } from '$lib/components/ui';
-	import { delegates } from '$lib/stores';
-	import { getBranch } from '$lib/web3';
+	import type { Delegate, BranchId, Address } from '#lib/types/index.js';
+	import { Modal, Input } from '#lib/components/ui/index.js';
+	import { delegates } from '#lib/stores/index.js';
+	import { getBranch } from '#lib/web3/index.js';
 	import { isAddress } from 'viem';
-	import { createSequenceGuard } from '$lib/utils/sequenceGuard';
+	import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 	import DelegateBox from './DelegateBox.svelte';
 
 	interface Props {

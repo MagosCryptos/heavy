@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { InfoBanner } from '$lib/components/ui';
-	import { rpcHealth } from '$lib/stores';
+	import { InfoBanner } from '#lib/components/ui/index.js';
+	import { rpcHealth } from '#lib/stores/index.js';
 
 	// Upstream also offers a "Change RPC URL" action via its data-sources
 	// modal; Heavy has no runtime RPC override (deferred finding #10) — add

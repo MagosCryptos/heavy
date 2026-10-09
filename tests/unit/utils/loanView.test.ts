@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildLoanView } from '$lib/utils/loanView';
-import type { FormattedTrove } from '$lib/graphql';
+import { buildLoanView } from '#lib/utils/loanView.js';
+import type { FormattedTrove } from '#lib/graphql/index.js';
 
 const WAD = 10n ** 18n;
 

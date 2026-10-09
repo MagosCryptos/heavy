@@ -2,7 +2,7 @@
 
 import { writeContract } from '@wagmi/core';
 import { maxUint256 } from 'viem';
-import { wagmiConfig, getBranchContract, getBranch, CHAIN_CONFIG } from '$lib/web3';
+import { wagmiConfig, getBranchContract, getBranch, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { getTroveOperationHints } from '../hints';
 import {
 	predictJoinBatchUpfrontFee,
@@ -14,7 +14,8 @@ import type {
 	SetBatchManagerRequest,
 	SwitchBatchManagerRequest,
 	RemoveFromBatchRequest,
-	TxStepDefinition
+	TxStepDefinition,
+	TxFlowLink
 } from '../types';
 
 // ============================================
@@ -81,8 +82,8 @@ export function getSetBatchManagerFlowDefinition(request: SetBatchManagerRequest
 		title: 'Set Interest Rate Delegate',
 		getSteps: () => getSetBatchManagerSteps(request),
 		getSuccessMessage: () => `Successfully delegated interest rate management for ${branch.symbol} position`,
-		getBackLink: () => ({ path: '/loan', label: 'Back to Position' }),
-		getSuccessLink: () => ({ path: '/loan', label: 'View Position' })
+		getBackLink: (): TxFlowLink => ({ path: 'loan', label: 'Back to Position' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'loan', label: 'View Position' })
 	};
 }
 
@@ -156,8 +157,8 @@ export function getSwitchBatchManagerFlowDefinition(request: SwitchBatchManagerR
 		getSteps: () => getSwitchBatchManagerSteps(request),
 		getSuccessMessage: () =>
 			`Successfully switched interest rate delegate for ${branch.symbol} position`,
-		getBackLink: () => ({ path: '/loan', label: 'Back to Position' }),
-		getSuccessLink: () => ({ path: '/loan', label: 'View Position' })
+		getBackLink: (): TxFlowLink => ({ path: 'loan', label: 'Back to Position' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'loan', label: 'View Position' })
 	};
 }
 
@@ -223,7 +224,7 @@ export function getRemoveFromBatchFlowDefinition(request: RemoveFromBatchRequest
 		title: 'Remove Interest Rate Delegate',
 		getSteps: () => getRemoveFromBatchSteps(request),
 		getSuccessMessage: () => `Successfully removed delegate for ${branch.symbol} position`,
-		getBackLink: () => ({ path: '/loan', label: 'Back to Position' }),
-		getSuccessLink: () => ({ path: '/loan', label: 'View Position' })
+		getBackLink: (): TxFlowLink => ({ path: 'loan', label: 'Back to Position' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'loan', label: 'View Position' })
 	};
 }

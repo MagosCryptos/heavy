@@ -1,9 +1,9 @@
 // Token approval utilities for ERC20 tokens
 
 import { readContract, writeContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
+import { wagmiConfig, getBranchContract, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { erc20Abi, maxUint256 } from 'viem';
-import type { Address, BranchId } from '$lib/types';
+import type { Address, BranchId } from '#lib/types/index.js';
 
 /**
  * Check current allowance for a token

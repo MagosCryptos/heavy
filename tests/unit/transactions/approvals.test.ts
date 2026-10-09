@@ -11,7 +11,7 @@ vi.mock('@wagmi/core', () => ({
 	waitForTransactionReceipt: (...args: unknown[]) => mockWaitForTransactionReceipt(...args)
 }));
 
-vi.mock('$lib/web3', () => ({
+vi.mock('#lib/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
 	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
@@ -35,7 +35,7 @@ import {
 	approveCollateralForBorrowing,
 	approveBoldForRepayment,
 	approveBoldForStabilityPool
-} from '$lib/transactions/approvals';
+} from '#lib/transactions/approvals.js';
 
 const ACCOUNT = '0xaccount' as `0x${string}`;
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { mount, unmount } from 'svelte';
-import Input from '$lib/components/ui/Input.svelte';
+import Input from '#lib/components/ui/Input.svelte';
 
 describe('Input', () => {
 	it('renders with label', () => {

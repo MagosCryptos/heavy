@@ -1,14 +1,15 @@
-import type { Address } from '$lib/types';
+import type { Address } from '#lib/types/index.js';
 import type {
 	AllocateVotingPowerRequest,
 	ClaimBribesRequest,
 	TxStepDefinition,
-	TxFlowDefinition
+	TxFlowDefinition,
+	TxFlowLink
 } from '../types';
-import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
+import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { writeContract, estimateGas } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
-import { BribeInitiative, Governance as GovernanceAbi } from '$lib/abi';
+import { BribeInitiative, Governance as GovernanceAbi } from '#lib/abi/index.js';
 import {
 	getUserAllocatedInitiatives,
 	getInitiativeCandidates
@@ -135,8 +136,8 @@ export function getAllocateVotingPowerFlowDefinition(
 			}
 			return `Successfully allocated votes to ${count} initiative${count === 1 ? '' : 's'}`;
 		},
-		getBackLink: () => ({ path: '/stake', label: 'Back to Staking' }),
-		getSuccessLink: () => ({ path: '/stake', label: 'View Staking' })
+		getBackLink: (): TxFlowLink => ({ path: 'stake', label: 'Back to Staking' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'stake', label: 'View Staking' })
 	};
 }
 
@@ -201,7 +202,7 @@ export function getClaimBribesFlowDefinition(
 			const count = req.claims.length;
 			return `Successfully claimed bribes from ${count} initiative${count === 1 ? '' : 's'}`;
 		},
-		getBackLink: () => ({ path: '/stake', label: 'Back to Staking' }),
-		getSuccessLink: () => ({ path: '/stake', label: 'View Staking' })
+		getBackLink: (): TxFlowLink => ({ path: 'stake', label: 'Back to Staking' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'stake', label: 'View Staking' })
 	};
 }

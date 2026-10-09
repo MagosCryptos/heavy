@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Screen } from '$lib/components/layout';
-	import { Amount } from '$lib/components/display';
-	import { Button, TokenIcon, Alert } from '$lib/components/ui';
-	import { liquityStats, pools as poolsStore, positions, sbold } from '$lib/stores';
-	import { isSboldEnabled, isYboldEnabled, YBOLD_URL } from '$lib/sbold';
-	import type { CollateralSymbol } from '$lib/types';
+	import { Screen } from '#lib/components/layout/index.js';
+	import { Amount } from '#lib/components/display/index.js';
+	import { Button, TokenIcon, Alert } from '#lib/components/ui/index.js';
+	import { liquityStats, pools as poolsStore, positions, sbold } from '#lib/stores/index.js';
+	import { isSboldEnabled, isYboldEnabled, YBOLD_URL } from '#lib/sbold/index.js';
+	import type { CollateralSymbol } from '#lib/types/index.js';
 
 	// Pool configuration
 	const poolConfigs = [

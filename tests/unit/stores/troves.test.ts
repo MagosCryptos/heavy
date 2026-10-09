@@ -29,32 +29,32 @@ describe('TrovesStore account switching', () => {
 
 		mockGraphQuery = vi.fn();
 
-		vi.doMock('$lib/graphql', async (importOriginal) => ({
-			...(await importOriginal<typeof import('$lib/graphql')>()),
+		vi.doMock('#lib/graphql/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/graphql/index.js')>()),
 			graphQuery: mockGraphQuery
 		}));
 
 		// Live reads are exercised elsewhere; fetchTroves kicks one off without
 		// awaiting it, so keep it inert here.
-		vi.doMock('$lib/transactions/troveData', () => ({
+		vi.doMock('#lib/transactions/troveData.js', () => ({
 			getLatestTroveData: vi.fn().mockRejectedValue(new Error('no live data')),
 			getTroveIsZombie: vi.fn().mockRejectedValue(new Error('no live data')),
 			getTroveBatchManager: vi.fn().mockRejectedValue(new Error('no live data'))
 		}));
 
-		vi.doMock('$lib/stores/prices.svelte', () => ({
+		vi.doMock('#lib/stores/prices.svelte.js', () => ({
 			prices: { getRawPrice: () => undefined }
 		}));
 	});
 
 	afterEach(() => {
-		vi.doUnmock('$lib/graphql');
-		vi.doUnmock('$lib/transactions/troveData');
-		vi.doUnmock('$lib/stores/prices.svelte');
+		vi.doUnmock('#lib/graphql/index.js');
+		vi.doUnmock('#lib/transactions/troveData.js');
+		vi.doUnmock('#lib/stores/prices.svelte.js');
 	});
 
 	it('drops the previous account\'s troves before the new query resolves', async () => {
-		const { troves } = await import('$lib/stores/troves.svelte');
+		const { troves } = await import('#lib/stores/troves.svelte.js');
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
 		await troves.fetchTroves(ACCOUNT_A);
@@ -78,7 +78,7 @@ describe('TrovesStore account switching', () => {
 	});
 
 	it('leaves no troves behind when the new account\'s fetch fails', async () => {
-		const { troves } = await import('$lib/stores/troves.svelte');
+		const { troves } = await import('#lib/stores/troves.svelte.js');
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
 		await troves.fetchTroves(ACCOUNT_A);
@@ -94,7 +94,7 @@ describe('TrovesStore account switching', () => {
 	});
 
 	it('does not blank a rendered position when refetching the same account', async () => {
-		const { troves } = await import('$lib/stores/troves.svelte');
+		const { troves } = await import('#lib/stores/troves.svelte.js');
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
 		await troves.fetchTroves(ACCOUNT_A);
@@ -115,7 +115,7 @@ describe('TrovesStore account switching', () => {
 	});
 
 	it('clear() forgets the borrower, so the next fetch starts empty', async () => {
-		const { troves } = await import('$lib/stores/troves.svelte');
+		const { troves } = await import('#lib/stores/troves.svelte.js');
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
 		await troves.fetchTroves(ACCOUNT_A);

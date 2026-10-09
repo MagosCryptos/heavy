@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import type { AdjustInterestRateRequest } from '$lib/transactions/types';
+import type { AdjustInterestRateRequest } from '#lib/transactions/types.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const MOCK_TX_HASH =
@@ -57,8 +57,8 @@ describe('AdjustRate flow', () => {
 		// assertTroveOwner). These tests cover step composition, so stub it to a
 		// pass — tests/unit/transactions/troveOwnership.test.ts covers the assert
 		// itself and the fact that each flow calls it.
-		vi.doMock('$lib/transactions/troveData', async (importOriginal) => ({
-			...(await importOriginal<typeof import('$lib/transactions/troveData')>()),
+		vi.doMock('#lib/transactions/troveData.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/transactions/troveData.js')>()),
 			assertTroveOwner: vi.fn().mockResolvedValue(undefined)
 		}));
 
@@ -67,7 +67,7 @@ describe('AdjustRate flow', () => {
 			writeContract: mockWriteContract
 		}));
 
-		vi.doMock('$lib/web3', () => ({
+		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
@@ -91,7 +91,7 @@ describe('AdjustRate flow', () => {
 		// the user signs, so an uncapped call would let an unbounded fee through
 		// whatever figure they agreed to.
 		stubReads();
-		const { getAdjustInterestRateSteps } = await import('$lib/transactions/flows/adjustRate');
+		const { getAdjustInterestRateSteps } = await import('#lib/transactions/flows/adjustRate.js');
 
 		const steps = await getAdjustInterestRateSteps(request);
 		await steps[0].execute();
@@ -103,7 +103,7 @@ describe('AdjustRate flow', () => {
 
 	it('passes the trove, new rate and hints through unchanged', async () => {
 		stubReads();
-		const { getAdjustInterestRateSteps } = await import('$lib/transactions/flows/adjustRate');
+		const { getAdjustInterestRateSteps } = await import('#lib/transactions/flows/adjustRate.js');
 
 		const steps = await getAdjustInterestRateSteps(request);
 		await steps[0].execute();
@@ -121,7 +121,7 @@ describe('AdjustRate flow', () => {
 		// fee appearing between prediction and inclusion reverts rather than
 		// being paid silently.
 		stubReads(0n);
-		const { getAdjustInterestRateSteps } = await import('$lib/transactions/flows/adjustRate');
+		const { getAdjustInterestRateSteps } = await import('#lib/transactions/flows/adjustRate.js');
 
 		const steps = await getAdjustInterestRateSteps(request);
 		await steps[0].execute();
@@ -140,7 +140,7 @@ describe('AdjustRate flow', () => {
 				return Promise.resolve([11n, 22n]);
 			}
 		);
-		const { getAdjustInterestRateSteps } = await import('$lib/transactions/flows/adjustRate');
+		const { getAdjustInterestRateSteps } = await import('#lib/transactions/flows/adjustRate.js');
 
 		const steps = await getAdjustInterestRateSteps(request);
 

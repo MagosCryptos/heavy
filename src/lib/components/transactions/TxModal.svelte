@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { base } from '$app/paths';
-	import { Modal, Button } from '$lib/components/ui';
-	import { txContext } from '$lib/transactions/context.svelte';
+	import { resolve } from '$app/paths';
+	import { Modal, Button } from '#lib/components/ui/index.js';
+	import { txContext } from '#lib/transactions/context.svelte.js';
 	import TxStepList from './TxStepList.svelte';
 
 	// Reactive bindings to transaction context
@@ -21,14 +21,14 @@
 
 	function handleSuccessAction() {
 		if (flow?.successLink) {
-			goto(base + flow.successLink.path);
+			goto(resolve(flow.successLink.path));
 		}
 		txContext.dismiss();
 	}
 
 	function handleBackAction() {
 		if (flow?.backLink) {
-			goto(base + flow.backLink.path);
+			goto(resolve(flow.backLink.path));
 		}
 		txContext.dismiss();
 	}

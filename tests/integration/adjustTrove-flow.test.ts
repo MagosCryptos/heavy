@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import type { AdjustTroveRequest } from '$lib/transactions/types';
-import type { BranchId } from '$lib/types';
+import type { AdjustTroveRequest } from '#lib/transactions/types.js';
+import type { BranchId } from '#lib/types/index.js';
 
 // Mock addresses
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
@@ -27,8 +27,8 @@ describe('AdjustTrove Flow Integration', () => {
 		// assertTroveOwner). These tests cover step composition, so stub it to a
 		// pass — tests/unit/transactions/troveOwnership.test.ts covers the assert
 		// itself and the fact that each flow calls it.
-		vi.doMock('$lib/transactions/troveData', async (importOriginal) => ({
-			...(await importOriginal<typeof import('$lib/transactions/troveData')>()),
+		vi.doMock('#lib/transactions/troveData.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/transactions/troveData.js')>()),
 			assertTroveOwner: vi.fn().mockResolvedValue(undefined)
 		}));
 
@@ -39,7 +39,7 @@ describe('AdjustTrove Flow Integration', () => {
 		}));
 
 		// Mock web3 module
-		vi.doMock('$lib/web3', () => ({
+		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
@@ -70,7 +70,7 @@ describe('AdjustTrove Flow Integration', () => {
 			};
 
 			it('returns single step for ETH deposit (no approval needed)', async () => {
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(depositRequest);
 
@@ -82,7 +82,7 @@ describe('AdjustTrove Flow Integration', () => {
 			it('returns approval + adjust for WSTETH deposit when allowance insufficient', async () => {
 				mockReadContract.mockResolvedValue(0n); // No allowance
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const wstethRequest = { ...depositRequest, branchId: 1 as BranchId };
 				const steps = await getAdjustTroveSteps(wstethRequest);
@@ -97,7 +97,7 @@ describe('AdjustTrove Flow Integration', () => {
 			it('skips approval for WSTETH when allowance sufficient', async () => {
 				mockReadContract.mockResolvedValue(2000000000000000000n); // Sufficient
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const wstethRequest = { ...depositRequest, branchId: 1 as BranchId };
 				const steps = await getAdjustTroveSteps(wstethRequest);
@@ -119,7 +119,7 @@ describe('AdjustTrove Flow Integration', () => {
 			};
 
 			it('returns single step for withdrawal (no approvals needed)', async () => {
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(withdrawRequest);
 
@@ -129,7 +129,7 @@ describe('AdjustTrove Flow Integration', () => {
 			});
 
 			it('does not check collateral approval for withdrawal', async () => {
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				// WSTETH withdrawal should not need approval
 				const wstethRequest = { ...withdrawRequest, branchId: 1 as BranchId };
@@ -153,7 +153,7 @@ describe('AdjustTrove Flow Integration', () => {
 			};
 
 			it('returns single step for borrowing (no approvals needed)', async () => {
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(borrowRequest);
 
@@ -177,7 +177,7 @@ describe('AdjustTrove Flow Integration', () => {
 			it('returns BOLD approval + adjust when allowance insufficient', async () => {
 				mockReadContract.mockResolvedValue(0n); // No allowance
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(repayRequest);
 
@@ -191,7 +191,7 @@ describe('AdjustTrove Flow Integration', () => {
 			it('skips BOLD approval when allowance sufficient', async () => {
 				mockReadContract.mockResolvedValue(1000000000000000000000n); // Sufficient
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(repayRequest);
 
@@ -202,7 +202,7 @@ describe('AdjustTrove Flow Integration', () => {
 			it('checks BOLD allowance against BorrowerOperations', async () => {
 				mockReadContract.mockResolvedValue(0n);
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				await getAdjustTroveSteps(repayRequest);
 
@@ -228,7 +228,7 @@ describe('AdjustTrove Flow Integration', () => {
 					maxUpfrontFee: 100000000000000000000n
 				};
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 
@@ -250,7 +250,7 @@ describe('AdjustTrove Flow Integration', () => {
 					maxUpfrontFee: 100000000000000000000n
 				};
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 
@@ -276,7 +276,7 @@ describe('AdjustTrove Flow Integration', () => {
 					maxUpfrontFee: 100000000000000000000n
 				};
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 
@@ -317,7 +317,7 @@ describe('AdjustTrove Flow Integration', () => {
 					maxUpfrontFee: 100000000000000000000n
 				};
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 
@@ -338,7 +338,7 @@ describe('AdjustTrove Flow Integration', () => {
 					maxUpfrontFee: 100000000000000000000n
 				};
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 
@@ -361,7 +361,7 @@ describe('AdjustTrove Flow Integration', () => {
 					maxUpfrontFee: 100000000000000000000n
 				};
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 
@@ -394,7 +394,7 @@ describe('AdjustTrove Flow Integration', () => {
 						maxUpfrontFee: 100000000000000000000n
 					};
 
-					const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+					const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 					const steps = await getAdjustTroveSteps(request);
 					const adjustStep = steps.find((s) => s.id === 'adjustTrove');
@@ -418,7 +418,7 @@ describe('AdjustTrove Flow Integration', () => {
 			};
 
 			it('uses Zapper for ETH deposit', async () => {
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 				await steps[0].execute();
@@ -432,7 +432,7 @@ describe('AdjustTrove Flow Integration', () => {
 			});
 
 			it('passes ETH value for deposit', async () => {
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 				await steps[0].execute();
@@ -446,7 +446,7 @@ describe('AdjustTrove Flow Integration', () => {
 			});
 
 			it('passes correct args to Zapper', async () => {
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 				await steps[0].execute();
@@ -476,7 +476,7 @@ describe('AdjustTrove Flow Integration', () => {
 				// The ETH branch's collateral token IS WETH. A direct
 				// BorrowerOperations withdrawal pays out WETH while the whole form
 				// says ETH; only the zapper unwraps on the way out.
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 				await steps[0].execute();
@@ -491,7 +491,7 @@ describe('AdjustTrove Flow Integration', () => {
 			});
 
 			it('sends no ETH along with a withdrawal', async () => {
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 				await steps[0].execute();
@@ -501,7 +501,7 @@ describe('AdjustTrove Flow Integration', () => {
 			});
 
 			it('passes absolute collateral change', async () => {
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 				await steps[0].execute();
@@ -526,7 +526,7 @@ describe('AdjustTrove Flow Integration', () => {
 			it('uses BorrowerOperations for LST deposit', async () => {
 				mockReadContract.mockResolvedValue(2000000000000000000n); // Sufficient allowance
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 				const adjustStep = steps.find((s) => s.id === 'adjustTrove')!;
@@ -543,7 +543,7 @@ describe('AdjustTrove Flow Integration', () => {
 			it('does not include value for LST', async () => {
 				mockReadContract.mockResolvedValue(2000000000000000000n);
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 				const adjustStep = steps.find((s) => s.id === 'adjustTrove')!;
@@ -568,7 +568,7 @@ describe('AdjustTrove Flow Integration', () => {
 					maxUpfrontFee: 100000000000000000000n
 				};
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 				expect(steps[0].id).toBe('approveCollateral');
@@ -596,7 +596,7 @@ describe('AdjustTrove Flow Integration', () => {
 					maxUpfrontFee: 100000000000000000000n
 				};
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 				expect(steps[0].id).toBe('approveBold');
@@ -624,7 +624,7 @@ describe('AdjustTrove Flow Integration', () => {
 					maxUpfrontFee: 100000000000000000000n
 				};
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 				await steps[0].execute();
@@ -648,7 +648,7 @@ describe('AdjustTrove Flow Integration', () => {
 					maxUpfrontFee: 100000000000000000000n
 				};
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 				await steps[0].execute();
@@ -671,7 +671,7 @@ describe('AdjustTrove Flow Integration', () => {
 					maxUpfrontFee: 100000000000000000000n
 				};
 
-				const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
 				await steps[0].execute();
@@ -695,7 +695,7 @@ describe('AdjustTrove Flow Integration', () => {
 		};
 
 		it('returns correct title', async () => {
-			const { getAdjustTroveFlowDefinition } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveFlowDefinition } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
 
@@ -703,7 +703,7 @@ describe('AdjustTrove Flow Integration', () => {
 		});
 
 		it('returns correct success message for ETH', async () => {
-			const { getAdjustTroveFlowDefinition } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveFlowDefinition } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
 
@@ -711,7 +711,7 @@ describe('AdjustTrove Flow Integration', () => {
 		});
 
 		it('returns correct success message for WSTETH', async () => {
-			const { getAdjustTroveFlowDefinition } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveFlowDefinition } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const wstethRequest = { ...baseRequest, branchId: 1 as BranchId };
 			const flowDef = getAdjustTroveFlowDefinition(wstethRequest);
@@ -720,7 +720,7 @@ describe('AdjustTrove Flow Integration', () => {
 		});
 
 		it('returns correct success message for RETH', async () => {
-			const { getAdjustTroveFlowDefinition } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveFlowDefinition } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const rethRequest = { ...baseRequest, branchId: 2 as BranchId };
 			const flowDef = getAdjustTroveFlowDefinition(rethRequest);
@@ -729,27 +729,27 @@ describe('AdjustTrove Flow Integration', () => {
 		});
 
 		it('returns correct back link', async () => {
-			const { getAdjustTroveFlowDefinition } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveFlowDefinition } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
 			const backLink = flowDef.getBackLink();
 
-			expect(backLink.path).toBe('/loan');
+			expect(backLink.path).toBe('loan');
 			expect(backLink.label).toBe('Back to Loan');
 		});
 
 		it('returns correct success link', async () => {
-			const { getAdjustTroveFlowDefinition } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveFlowDefinition } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
 			const successLink = flowDef.getSuccessLink();
 
-			expect(successLink.path).toBe('/');
+			expect(successLink.path).toBe('');
 			expect(successLink.label).toBe('View Dashboard');
 		});
 
 		it('getSteps returns promise', async () => {
-			const { getAdjustTroveFlowDefinition } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveFlowDefinition } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
 
@@ -773,7 +773,7 @@ describe('AdjustTrove Flow Integration', () => {
 		it('throws when writeContract fails', async () => {
 			mockWriteContract.mockRejectedValue(new Error('User rejected'));
 
-			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const steps = await getAdjustTroveSteps(baseRequest);
 
@@ -783,7 +783,7 @@ describe('AdjustTrove Flow Integration', () => {
 		it('throws when collateral approval check fails', async () => {
 			mockReadContract.mockRejectedValue(new Error('RPC error'));
 
-			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const wstethRequest = { ...baseRequest, branchId: 1 as BranchId };
 
@@ -793,7 +793,7 @@ describe('AdjustTrove Flow Integration', () => {
 		it('throws when BOLD approval check fails', async () => {
 			mockReadContract.mockRejectedValue(new Error('Network error'));
 
-			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const repayRequest = { ...baseRequest, collateralChange: 0n, debtChange: -500n };
 
@@ -804,7 +804,7 @@ describe('AdjustTrove Flow Integration', () => {
 			mockReadContract.mockResolvedValue(0n);
 			mockWriteContract.mockRejectedValue(new Error('Approval rejected'));
 
-			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const wstethRequest = { ...baseRequest, branchId: 1 as BranchId };
 			const steps = await getAdjustTroveSteps(wstethRequest);
@@ -816,7 +816,7 @@ describe('AdjustTrove Flow Integration', () => {
 			mockReadContract.mockResolvedValue(0n);
 			mockWriteContract.mockRejectedValue(new Error('BOLD approval failed'));
 
-			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const repayRequest = { ...baseRequest, collateralChange: 0n, debtChange: -500n };
 			const steps = await getAdjustTroveSteps(repayRequest);
@@ -833,7 +833,7 @@ describe('AdjustTrove Flow Integration', () => {
 				.mockResolvedValueOnce(MOCK_TX_HASH) // BOLD approval
 				.mockRejectedValueOnce(new Error('Adjust failed')); // Adjust trove
 
-			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const request: AdjustTroveRequest = {
 				...baseRequest,
@@ -865,7 +865,7 @@ describe('AdjustTrove Flow Integration', () => {
 				maxUpfrontFee: 100000000000000000000n
 			};
 
-			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const steps = await getAdjustTroveSteps(request);
 			await steps[0].execute();
@@ -885,7 +885,7 @@ describe('AdjustTrove Flow Integration', () => {
 				maxUpfrontFee: 100000000000000000000n
 			};
 
-			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const steps = await getAdjustTroveSteps(request);
 			await steps[0].execute();
@@ -905,7 +905,7 @@ describe('AdjustTrove Flow Integration', () => {
 				maxUpfrontFee: 100000000000000000000n
 			};
 
-			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const steps = await getAdjustTroveSteps(request);
 			await steps[0].execute();
@@ -928,8 +928,8 @@ describe('AdjustTrove Flow Integration', () => {
 		// assertTroveOwner). These tests cover step composition, so stub it to a
 		// pass — tests/unit/transactions/troveOwnership.test.ts covers the assert
 		// itself and the fact that each flow calls it.
-		vi.doMock('$lib/transactions/troveData', async (importOriginal) => ({
-			...(await importOriginal<typeof import('$lib/transactions/troveData')>()),
+		vi.doMock('#lib/transactions/troveData.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/transactions/troveData.js')>()),
 			assertTroveOwner: vi.fn().mockResolvedValue(undefined)
 		}));
 
@@ -939,7 +939,7 @@ describe('AdjustTrove Flow Integration', () => {
 					waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 				}));
 
-				vi.doMock('$lib/web3', () => ({
+				vi.doMock('#lib/web3/index.js', () => ({
 					wagmiConfig: {},
 					getBranchContract: vi.fn((branchId: number, contractName: string) => ({
 						address: `0x${contractName}${branchId}` as `0x${string}`,
@@ -951,7 +951,7 @@ describe('AdjustTrove Flow Integration', () => {
 					}))
 				}));
 
-				const { getAdjustTroveFlowDefinition } = await import('$lib/transactions/flows/adjustTrove');
+				const { getAdjustTroveFlowDefinition } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const request: AdjustTroveRequest = {
 					flowId: 'adjustTrove',
@@ -981,7 +981,7 @@ describe('AdjustTrove Flow Integration', () => {
 				maxUpfrontFee: 100000000000000000000n
 			};
 
-			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const steps = await getAdjustTroveSteps(request);
 
@@ -1005,7 +1005,7 @@ describe('AdjustTrove Flow Integration', () => {
 				maxUpfrontFee: 100000000000000000000n
 			};
 
-			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const steps = await getAdjustTroveSteps(request);
 
@@ -1029,7 +1029,7 @@ describe('AdjustTrove Flow Integration', () => {
 				maxUpfrontFee: 100000000000000000000n
 			};
 
-			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const steps = await getAdjustTroveSteps(request);
 
@@ -1050,7 +1050,7 @@ describe('AdjustTrove Flow Integration', () => {
 				maxUpfrontFee: 100000000000000000000n
 			};
 
-			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const steps = await getAdjustTroveSteps(request);
 
@@ -1069,7 +1069,7 @@ describe('AdjustTrove Flow Integration', () => {
 				maxUpfrontFee: 100000000000000000000n
 			};
 
-			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const steps = await getAdjustTroveSteps(request);
 
@@ -1089,7 +1089,7 @@ describe('AdjustTrove Flow Integration', () => {
 				maxUpfrontFee: 100000000000000000000n
 			};
 
-			const { getAdjustTroveSteps } = await import('$lib/transactions/flows/adjustTrove');
+			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const steps = await getAdjustTroveSteps(request);
 

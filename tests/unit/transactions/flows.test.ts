@@ -8,8 +8,8 @@ import type {
 	EarnWithdrawRequest,
 	EarnCompoundRequest,
 	ClaimCollateralSurplusRequest
-} from '$lib/transactions/types';
-import type { BranchId } from '$lib/types';
+} from '#lib/transactions/types.js';
+import type { BranchId } from '#lib/types/index.js';
 
 // Mock wagmi
 vi.mock('@wagmi/core', () => ({
@@ -18,7 +18,7 @@ vi.mock('@wagmi/core', () => ({
 	waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 }));
 
-vi.mock('$lib/web3', () => ({
+vi.mock('#lib/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
 	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
@@ -41,7 +41,7 @@ import {
 	getEarnClaimFlowDefinition,
 	getEarnCompoundFlowDefinition,
 	getClaimCollateralSurplusFlowDefinition
-} from '$lib/transactions/flows';
+} from '#lib/transactions/flows/index.js';
 
 describe('Transaction Flow Definitions', () => {
 	describe('getOpenBorrowFlowDefinition', () => {
@@ -80,14 +80,14 @@ describe('Transaction Flow Definitions', () => {
 		it('returns correct back link', () => {
 			const flowDef = getOpenBorrowFlowDefinition(mockRequest);
 			const backLink = flowDef.getBackLink();
-			expect(backLink.path).toBe('/borrow/eth');
+			expect(backLink.path).toBe('borrow/eth');
 			expect(backLink.label).toBe('Back to Borrow');
 		});
 
 		it('returns correct success link', () => {
 			const flowDef = getOpenBorrowFlowDefinition(mockRequest);
 			const successLink = flowDef.getSuccessLink();
-			expect(successLink.path).toBe('/');
+			expect(successLink.path).toBe('');
 			expect(successLink.label).toBe('View Dashboard');
 		});
 
@@ -121,7 +121,7 @@ describe('Transaction Flow Definitions', () => {
 		it('returns correct back link', () => {
 			const flowDef = getAdjustTroveFlowDefinition(mockRequest);
 			const backLink = flowDef.getBackLink();
-			expect(backLink.path).toBe('/loan');
+			expect(backLink.path).toBe('loan');
 			expect(backLink.label).toBe('Back to Loan');
 		});
 
@@ -152,7 +152,7 @@ describe('Transaction Flow Definitions', () => {
 		it('returns correct back link', () => {
 			const flowDef = getCloseTroveFlowDefinition(mockRequest);
 			const backLink = flowDef.getBackLink();
-			expect(backLink.path).toBe('/loan');
+			expect(backLink.path).toBe('loan');
 		});
 
 		it('has getSteps function', () => {
@@ -182,7 +182,7 @@ describe('Transaction Flow Definitions', () => {
 		it('returns correct back link', () => {
 			const flowDef = getEarnDepositFlowDefinition(mockRequest);
 			const backLink = flowDef.getBackLink();
-			expect(backLink.path).toBe('/earn/eth');
+			expect(backLink.path).toBe('earn/eth');
 		});
 
 		it('has getSteps function', () => {
@@ -213,7 +213,7 @@ describe('Transaction Flow Definitions', () => {
 		it('returns correct back link', () => {
 			const flowDef = getEarnWithdrawFlowDefinition(mockRequest);
 			const backLink = flowDef.getBackLink();
-			expect(backLink.path).toBe('/earn/reth');
+			expect(backLink.path).toBe('earn/reth');
 		});
 
 		it('has getSteps function', () => {
@@ -277,14 +277,14 @@ describe('Transaction Flow Definitions', () => {
 		it('returns correct back link', () => {
 			const flowDef = getEarnCompoundFlowDefinition(mockRequest);
 			const backLink = flowDef.getBackLink();
-			expect(backLink.path).toBe('/earn/eth');
+			expect(backLink.path).toBe('earn/eth');
 			expect(backLink.label).toBe('Back to Earn');
 		});
 
 		it('returns correct success link', () => {
 			const flowDef = getEarnCompoundFlowDefinition(mockRequest);
 			const successLink = flowDef.getSuccessLink();
-			expect(successLink.path).toBe('/');
+			expect(successLink.path).toBe('');
 			expect(successLink.label).toBe('View Dashboard');
 		});
 
@@ -326,14 +326,14 @@ describe('Transaction Flow Definitions', () => {
 		it('returns correct back link', () => {
 			const flowDef = getClaimCollateralSurplusFlowDefinition(mockRequest);
 			const backLink = flowDef.getBackLink();
-			expect(backLink.path).toBe('/loan');
+			expect(backLink.path).toBe('loan');
 			expect(backLink.label).toBe('Back to Loan');
 		});
 
 		it('returns correct success link', () => {
 			const flowDef = getClaimCollateralSurplusFlowDefinition(mockRequest);
 			const successLink = flowDef.getSuccessLink();
-			expect(successLink.path).toBe('/account');
+			expect(successLink.path).toBe('account');
 			expect(successLink.label).toBe('View Account');
 		});
 
@@ -347,7 +347,7 @@ describe('Transaction Flow Definitions', () => {
 describe('Transaction Flow Steps', () => {
 	describe('OpenBorrow steps', () => {
 		it('creates step for ETH without approval', async () => {
-			const { getOpenBorrowSteps } = await import('$lib/transactions/flows/openBorrow');
+			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
 
 			const request: OpenBorrowRequest = {
 				flowId: 'openBorrow',
@@ -370,7 +370,7 @@ describe('Transaction Flow Steps', () => {
 
 	describe('EarnDeposit steps', () => {
 		it('creates steps for stability pool deposit', async () => {
-			const { getEarnDepositSteps } = await import('$lib/transactions/flows/earnDeposit');
+			const { getEarnDepositSteps } = await import('#lib/transactions/flows/earnDeposit.js');
 
 			const request: EarnDepositRequest = {
 				flowId: 'earnDeposit',
@@ -390,7 +390,7 @@ describe('Transaction Flow Steps', () => {
 
 	describe('EarnWithdraw steps', () => {
 		it('creates withdraw step', async () => {
-			const { getEarnWithdrawSteps } = await import('$lib/transactions/flows/earnWithdraw');
+			const { getEarnWithdrawSteps } = await import('#lib/transactions/flows/earnWithdraw.js');
 
 			const request: EarnWithdrawRequest = {
 				flowId: 'earnWithdraw',
@@ -408,7 +408,7 @@ describe('Transaction Flow Steps', () => {
 		});
 
 		it('creates claim step when using getEarnClaimSteps', async () => {
-			const { getEarnClaimSteps } = await import('$lib/transactions/flows/earnWithdraw');
+			const { getEarnClaimSteps } = await import('#lib/transactions/flows/earnWithdraw.js');
 
 			const request = {
 				flowId: 'earnClaim' as const,
@@ -426,7 +426,7 @@ describe('Transaction Flow Steps', () => {
 
 	describe('EarnCompound steps', () => {
 		it('creates compound step', async () => {
-			const { getEarnCompoundSteps } = await import('$lib/transactions/flows/earnWithdraw');
+			const { getEarnCompoundSteps } = await import('#lib/transactions/flows/earnWithdraw.js');
 
 			const request: EarnCompoundRequest = {
 				flowId: 'earnCompound',
@@ -442,7 +442,7 @@ describe('Transaction Flow Steps', () => {
 		});
 
 		it('step has executable function', async () => {
-			const { getEarnCompoundSteps } = await import('$lib/transactions/flows/earnWithdraw');
+			const { getEarnCompoundSteps } = await import('#lib/transactions/flows/earnWithdraw.js');
 
 			const request: EarnCompoundRequest = {
 				flowId: 'earnCompound',
@@ -458,7 +458,7 @@ describe('Transaction Flow Steps', () => {
 
 	describe('ClaimCollateralSurplus steps', () => {
 		it('creates claim surplus step', async () => {
-			const { getClaimCollateralSurplusSteps } = await import('$lib/transactions/flows/claimCollateralSurplus');
+			const { getClaimCollateralSurplusSteps } = await import('#lib/transactions/flows/claimCollateralSurplus.js');
 
 			const request: ClaimCollateralSurplusRequest = {
 				flowId: 'claimCollateralSurplus',
@@ -474,7 +474,7 @@ describe('Transaction Flow Steps', () => {
 		});
 
 		it('step has executable function', async () => {
-			const { getClaimCollateralSurplusSteps } = await import('$lib/transactions/flows/claimCollateralSurplus');
+			const { getClaimCollateralSurplusSteps } = await import('#lib/transactions/flows/claimCollateralSurplus.js');
 
 			const request: ClaimCollateralSurplusRequest = {
 				flowId: 'claimCollateralSurplus',
@@ -489,7 +489,7 @@ describe('Transaction Flow Steps', () => {
 
 		it('claims via BorrowerOperations.claimCollateral(), not CollSurplusPool.claimColl', async () => {
 			vi.mocked(writeContract).mockClear();
-			const { getClaimCollateralSurplusSteps } = await import('$lib/transactions/flows/claimCollateralSurplus');
+			const { getClaimCollateralSurplusSteps } = await import('#lib/transactions/flows/claimCollateralSurplus.js');
 
 			const request: ClaimCollateralSurplusRequest = {
 				flowId: 'claimCollateralSurplus',
@@ -513,7 +513,7 @@ describe('Transaction Flow Steps', () => {
 		});
 
 		it('works for all branch types', async () => {
-			const { getClaimCollateralSurplusSteps } = await import('$lib/transactions/flows/claimCollateralSurplus');
+			const { getClaimCollateralSurplusSteps } = await import('#lib/transactions/flows/claimCollateralSurplus.js');
 
 			for (const branchId of [0, 1, 2] as BranchId[]) {
 				const request: ClaimCollateralSurplusRequest = {
@@ -536,7 +536,7 @@ describe('Transaction Flow Steps', () => {
 
 		it('batches one initiative\'s epochs into a single ascending claimBribes call', async () => {
 			vi.mocked(writeContract).mockClear();
-			const { getClaimBribesSteps } = await import('$lib/transactions/flows/governance');
+			const { getClaimBribesSteps } = await import('#lib/transactions/flows/governance.js');
 
 			// Deliberately out of order to prove the sort.
 			const steps = await getClaimBribesSteps({
@@ -562,7 +562,7 @@ describe('Transaction Flow Steps', () => {
 		});
 
 		it('emits one step per distinct initiative', async () => {
-			const { getClaimBribesSteps } = await import('$lib/transactions/flows/governance');
+			const { getClaimBribesSteps } = await import('#lib/transactions/flows/governance.js');
 
 			const steps = await getClaimBribesSteps({
 				flowId: 'claimBribes',

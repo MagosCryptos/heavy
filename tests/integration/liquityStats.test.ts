@@ -10,7 +10,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // Mock the env module before importing the store
-vi.mock('$lib/web3/env', () => ({
+vi.mock('#lib/web3/env.js', () => ({
 	LIQUITY_STATS_URL: 'https://api.liquity.org/v2/ethereum.json'
 }));
 
@@ -19,7 +19,7 @@ const mockFetch = vi.fn();
 global.fetch = mockFetch;
 
 // Import after mocks
-import { liquityStats } from '$lib/stores/liquityStats.svelte';
+import { liquityStats } from '#lib/stores/liquityStats.svelte.js';
 
 // Sample API response matching real API structure
 const mockApiResponse = {

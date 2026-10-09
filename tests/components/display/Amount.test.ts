@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mount, unmount } from 'svelte';
-import Amount from '$lib/components/display/Amount.svelte';
+import Amount from '#lib/components/display/Amount.svelte';
 
 describe('Amount', () => {
 	it('renders numeric value', () => {

@@ -2,8 +2,8 @@
 // Fetch latest trove data including accrued interest from TroveManager
 
 import { readContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract } from '$lib/web3';
-import type { Address, BranchId } from '$lib/types';
+import { wagmiConfig, getBranchContract } from '#lib/web3/index.js';
+import type { Address, BranchId } from '#lib/types/index.js';
 
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 

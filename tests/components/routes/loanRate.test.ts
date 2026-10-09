@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { parseEther } from 'viem';
-import type { FormattedTrove } from '$lib/graphql';
-import type { LoanView } from '$lib/utils/loanView';
-import type { Delegate } from '$lib/types';
+import type { FormattedTrove } from '#lib/graphql/index.js';
+import type { LoanView } from '#lib/utils/loanView.js';
+import type { Delegate } from '#lib/types/index.js';
 
 /**
  * The rate page has four submit paths (plain adjust, remove from batch, join,
@@ -152,7 +152,7 @@ describe('loan rate page', () => {
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		mockPredictRemoveFromBatchFee = vi.fn().mockResolvedValue(0n);
 
-		vi.doMock('$lib/stores', () => ({
+		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
 				address: ACCOUNT,
 				isConnected: true,
@@ -182,14 +182,14 @@ describe('loan rate page', () => {
 			}
 		}));
 
-		vi.doMock('$lib/transactions', async (importOriginal) => {
+		vi.doMock('#lib/transactions/index.js', async (importOriginal) => {
 			const flowDefinition = () => ({
 				title: 'Rate',
 				getSteps: vi.fn(),
 				getSuccessMessage: () => 'ok'
 			});
 			return {
-				...(await importOriginal<typeof import('$lib/transactions')>()),
+				...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 				txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
 				predictAdjustInterestRateUpfrontFee: vi.fn().mockResolvedValue(0n),
 				predictJoinBatchUpfrontFee: vi.fn().mockResolvedValue(42n * WAD),

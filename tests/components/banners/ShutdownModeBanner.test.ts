@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount, unmount } from 'svelte';
-import ShutdownModeBanner from '$lib/components/banners/ShutdownModeBanner.svelte';
-import { shutdown } from '$lib/stores';
+import ShutdownModeBanner from '#lib/components/banners/ShutdownModeBanner.svelte';
+import { shutdown } from '#lib/stores/index.js';
 
 function shutdownStatus(branchId: 0 | 1 | 2, symbol: 'ETH' | 'WSTETH' | 'RETH') {
 	return { branchId, symbol, shutdownTime: 1750000000, isShutdown: true };

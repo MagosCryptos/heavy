@@ -4,7 +4,7 @@ import type {
 	SetBatchManagerRequest,
 	SwitchBatchManagerRequest,
 	RemoveFromBatchRequest
-} from '$lib/transactions/types';
+} from '#lib/transactions/types.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const MOCK_BATCH_MANAGER = '0x9999999999999999999999999999999999999999' as const;
@@ -61,8 +61,8 @@ describe('BatchDelegation Flow Integration', () => {
 		// assertTroveOwner). These tests cover step composition, so stub it to a
 		// pass — tests/unit/transactions/troveOwnership.test.ts covers the assert
 		// itself and the fact that each flow calls it.
-		vi.doMock('$lib/transactions/troveData', async (importOriginal) => ({
-			...(await importOriginal<typeof import('$lib/transactions/troveData')>()),
+		vi.doMock('#lib/transactions/troveData.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/transactions/troveData.js')>()),
 			assertTroveOwner: vi.fn().mockResolvedValue(undefined)
 		}));
 
@@ -72,7 +72,7 @@ describe('BatchDelegation Flow Integration', () => {
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 		}));
 
-		vi.doMock('$lib/web3', () => ({
+		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			getBranch: vi.fn((branchId: number) => ({ id: branchId, symbol: 'WSTETH' })),
@@ -86,7 +86,7 @@ describe('BatchDelegation Flow Integration', () => {
 			}))
 		}));
 
-		vi.doMock('$lib/transactions/hints', () => ({
+		vi.doMock('#lib/transactions/hints.js', () => ({
 			getTroveOperationHints: vi.fn().mockResolvedValue({ upperHint: 111n, lowerHint: 222n })
 		}));
 	});
@@ -94,7 +94,7 @@ describe('BatchDelegation Flow Integration', () => {
 	describe('setBatchManager (join a batch)', () => {
 		it('calls setInterestBatchManager with exactly the 5 ABI arguments in order', async () => {
 			const { getSetBatchManagerSteps } = await import(
-				'$lib/transactions/flows/batchDelegation'
+				'#lib/transactions/flows/batchDelegation.js'
 			);
 			const steps = await getSetBatchManagerSteps(makeSetRequest());
 			expect(steps).toHaveLength(1);
@@ -117,7 +117,7 @@ describe('BatchDelegation Flow Integration', () => {
 
 		it('predicts the join fee for the right trove and batch', async () => {
 			const { getSetBatchManagerSteps } = await import(
-				'$lib/transactions/flows/batchDelegation'
+				'#lib/transactions/flows/batchDelegation.js'
 			);
 			const steps = await getSetBatchManagerSteps(makeSetRequest());
 			await steps[0].execute();
@@ -132,7 +132,7 @@ describe('BatchDelegation Flow Integration', () => {
 		it('propagates fee-prediction failures instead of submitting', async () => {
 			mockReadContract.mockRejectedValueOnce(new Error('rpc down'));
 			const { getSetBatchManagerSteps } = await import(
-				'$lib/transactions/flows/batchDelegation'
+				'#lib/transactions/flows/batchDelegation.js'
 			);
 			const steps = await getSetBatchManagerSteps(makeSetRequest());
 
@@ -156,7 +156,7 @@ describe('BatchDelegation Flow Integration', () => {
 
 		it('calls switchBatchManager with remove/add hints and unlimited fee', async () => {
 			const { getSwitchBatchManagerSteps } = await import(
-				'$lib/transactions/flows/batchDelegation'
+				'#lib/transactions/flows/batchDelegation.js'
 			);
 			const steps = await getSwitchBatchManagerSteps(makeSwitchRequest());
 			expect(steps).toHaveLength(1);
@@ -180,9 +180,9 @@ describe('BatchDelegation Flow Integration', () => {
 		});
 
 		it('computes hints for both the current and the new rate', async () => {
-			const hints = await import('$lib/transactions/hints');
+			const hints = await import('#lib/transactions/hints.js');
 			const { getSwitchBatchManagerSteps } = await import(
-				'$lib/transactions/flows/batchDelegation'
+				'#lib/transactions/flows/batchDelegation.js'
 			);
 			const steps = await getSwitchBatchManagerSteps(makeSwitchRequest());
 			await steps[0].execute();
@@ -196,7 +196,7 @@ describe('BatchDelegation Flow Integration', () => {
 	describe('removeFromBatch (leave a batch)', () => {
 		it('calls removeFromBatch with the predicted fee plus headroom', async () => {
 			const { getRemoveFromBatchSteps } = await import(
-				'$lib/transactions/flows/batchDelegation'
+				'#lib/transactions/flows/batchDelegation.js'
 			);
 			const steps = await getRemoveFromBatchSteps(makeRemoveRequest());
 			expect(steps).toHaveLength(1);
@@ -218,7 +218,7 @@ describe('BatchDelegation Flow Integration', () => {
 
 		it('predicts the remove fee for the new rate', async () => {
 			const { getRemoveFromBatchSteps } = await import(
-				'$lib/transactions/flows/batchDelegation'
+				'#lib/transactions/flows/batchDelegation.js'
 			);
 			const steps = await getRemoveFromBatchSteps(makeRemoveRequest());
 			await steps[0].execute();

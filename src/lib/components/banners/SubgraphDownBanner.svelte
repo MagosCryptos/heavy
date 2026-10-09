@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { InfoBanner } from '$lib/components/ui';
-	import { subgraphHealth } from '$lib/stores';
+	import { InfoBanner } from '#lib/components/ui/index.js';
+	import { subgraphHealth } from '#lib/stores/index.js';
 </script>
 
 <InfoBanner

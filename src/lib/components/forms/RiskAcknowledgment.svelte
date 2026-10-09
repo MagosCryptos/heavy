@@ -1,7 +1,7 @@
 <script lang="ts">
-	import Checkbox from '$lib/components/ui/Checkbox.svelte';
-	import Alert from '$lib/components/ui/Alert.svelte';
-	import type { LoanStatus } from '$lib/utils/risk';
+	import Checkbox from '#lib/components/ui/Checkbox.svelte';
+	import Alert from '#lib/components/ui/Alert.svelte';
+	import type { LoanStatus } from '#lib/utils/risk.js';
 
 	type Props = {
 		status: LoanStatus;

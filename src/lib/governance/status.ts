@@ -5,7 +5,7 @@
 // vote allocations may only go to active initiatives, while votes on
 // inactive ones must be reset (never re-submitted).
 
-import type { Address, InitiativeStatus, Vote, VoteAllocations } from '$lib/types';
+import type { Address, InitiativeStatus, Vote, VoteAllocations } from '#lib/types/index.js';
 
 export function initiativeStatusFromNumber(status: number): InitiativeStatus {
 	const statuses: Record<number, InitiativeStatus> = {

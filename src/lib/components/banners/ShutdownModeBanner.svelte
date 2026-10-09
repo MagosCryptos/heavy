@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { InfoBanner } from '$lib/components/ui';
-	import { shutdown } from '$lib/stores';
+	import { InfoBanner } from '#lib/components/ui/index.js';
+	import { shutdown } from '#lib/stores/index.js';
 </script>
 
 <InfoBanner

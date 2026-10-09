@@ -1,7 +1,7 @@
 import { getAccount, watchAccount, disconnect, getBalance } from '@wagmi/core';
-import type { Address } from '$lib/types';
-import { wagmiConfig, openWalletModal, getSafeStatus, SAFE_API_URL, type SafeStatus } from '$lib/web3';
-import { createSequenceGuard } from '$lib/utils/sequenceGuard';
+import type { Address } from '#lib/types/index.js';
+import { wagmiConfig, openWalletModal, getSafeStatus, SAFE_API_URL, type SafeStatus } from '#lib/web3/index.js';
+import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 
 // Svelte 5 runes-based wallet store
 class WalletStore {

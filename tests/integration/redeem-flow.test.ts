@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import type { RedeemBoldRequest } from '$lib/transactions/types';
-import type { Address } from '$lib/types';
+import type { RedeemBoldRequest } from '#lib/transactions/types.js';
+import type { Address } from '#lib/types/index.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const MOCK_TX_HASH = '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
@@ -29,7 +29,7 @@ describe('Redeem BOLD Flow Integration', () => {
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 		}));
 
-		vi.doMock('$lib/web3', () => ({
+		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
@@ -64,7 +64,7 @@ describe('Redeem BOLD Flow Integration', () => {
 		it('approves BOLD to the RedemptionHelper when allowance is insufficient', async () => {
 			mockReadContract.mockResolvedValueOnce(0n); // allowance
 
-			const { getRedeemBoldSteps } = await import('$lib/transactions/flows/redeem');
+			const { getRedeemBoldSteps } = await import('#lib/transactions/flows/redeem.js');
 			const steps = await getRedeemBoldSteps(baseRequest());
 
 			expect(steps.map((s) => s.id)).toEqual(['approve', 'redeem']);
@@ -80,7 +80,7 @@ describe('Redeem BOLD Flow Integration', () => {
 		it('skips approval when allowance is sufficient', async () => {
 			mockReadContract.mockResolvedValueOnce(2000n * ONE); // allowance
 
-			const { getRedeemBoldSteps } = await import('$lib/transactions/flows/redeem');
+			const { getRedeemBoldSteps } = await import('#lib/transactions/flows/redeem.js');
 			const steps = await getRedeemBoldSteps(baseRequest());
 
 			expect(steps.map((s) => s.id)).toEqual(['redeem']);
@@ -90,7 +90,7 @@ describe('Redeem BOLD Flow Integration', () => {
 	describe('redeem execution', () => {
 		async function executeRedeem(overrides: Partial<RedeemBoldRequest> = {}) {
 			mockReadContract.mockResolvedValueOnce(2000n * ONE); // allowance sufficient
-			const { getRedeemBoldSteps } = await import('$lib/transactions/flows/redeem');
+			const { getRedeemBoldSteps } = await import('#lib/transactions/flows/redeem.js');
 			const steps = await getRedeemBoldSteps(baseRequest(overrides));
 			const redeemStep = steps.find((s) => s.id === 'redeem')!;
 			const hash = await redeemStep.execute();
@@ -128,7 +128,7 @@ describe('Redeem BOLD Flow Integration', () => {
 		});
 
 		it('refuses to build steps without collateral floors, before any transaction', async () => {
-			const { getRedeemBoldSteps } = await import('$lib/transactions/flows/redeem');
+			const { getRedeemBoldSteps } = await import('#lib/transactions/flows/redeem.js');
 
 			// The guard must fire before the approval step can execute (and
 			// even before the allowance read), so no gas is spent on an
@@ -147,24 +147,24 @@ describe('Redeem BOLD Flow Integration', () => {
 		// amount, so an uncapped request overpays the fee or reverts on the
 		// max-fee check
 		it('caps to truncatedBold when the shortfall exceeds the dust threshold', async () => {
-			const { getTruncatedAmount } = await import('$lib/transactions/redemption');
+			const { getTruncatedAmount } = await import('#lib/transactions/redemption.js');
 			expect(getTruncatedAmount(1000n * ONE, 900n * ONE)).toBe(900n * ONE);
 		});
 
 		it('caps to zero when nothing is redeemable', async () => {
-			const { getTruncatedAmount } = await import('$lib/transactions/redemption');
+			const { getTruncatedAmount } = await import('#lib/transactions/redemption.js');
 			expect(getTruncatedAmount(1000n * ONE, 0n)).toBe(0n);
 		});
 
 		it('ignores wei-level rounding shortfall from the proportional split', async () => {
 			const { getTruncatedAmount, REDEMPTION_TRUNCATION_DUST } = await import(
-				'$lib/transactions/redemption'
+				'#lib/transactions/redemption.js'
 			);
 			expect(getTruncatedAmount(1000n * ONE, 1000n * ONE - REDEMPTION_TRUNCATION_DUST)).toBeNull();
 		});
 
 		it('returns null when nothing was truncated', async () => {
-			const { getTruncatedAmount } = await import('$lib/transactions/redemption');
+			const { getTruncatedAmount } = await import('#lib/transactions/redemption.js');
 			expect(getTruncatedAmount(1000n * ONE, 1000n * ONE)).toBeNull();
 		});
 	});
@@ -183,7 +183,7 @@ describe('Redeem BOLD Flow Integration', () => {
 				]
 			});
 
-			const { simulateRedemption } = await import('$lib/transactions/redemption');
+			const { simulateRedemption } = await import('#lib/transactions/redemption.js');
 			const simulation = await simulateRedemption(1000n * ONE, 25);
 
 			expect(simulation).toEqual({
@@ -203,7 +203,7 @@ describe('Redeem BOLD Flow Integration', () => {
 		it('propagates simulation failures', async () => {
 			mockSimulateContract.mockRejectedValueOnce(new Error('rpc down'));
 
-			const { simulateRedemption } = await import('$lib/transactions/redemption');
+			const { simulateRedemption } = await import('#lib/transactions/redemption.js');
 			await expect(simulateRedemption(1000n * ONE, 25)).rejects.toThrow('rpc down');
 		});
 	});

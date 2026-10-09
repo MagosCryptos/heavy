@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { protocolStats } from '$lib/stores';
-	import type { BranchId } from '$lib/types';
+	import { protocolStats } from '#lib/stores/index.js';
+	import type { BranchId } from '#lib/types/index.js';
 
 	interface Props {
 		value?: string;

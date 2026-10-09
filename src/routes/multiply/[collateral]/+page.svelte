@@ -2,38 +2,38 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Screen } from '$lib/components/layout';
+	import { Screen } from '#lib/components/layout/index.js';
 	import {
 		AmountInput,
 		InterestRateField,
 		CollateralSelector,
 		RiskAcknowledgment
-	} from '$lib/components/forms';
-	import { Amount, RiskBadge, SummaryCard } from '$lib/components/display';
-	import { Button, Slider, Alert } from '$lib/components/ui';
-	import { TxModal } from '$lib/components/transactions';
-	import { wallet, prices, shutdown } from '$lib/stores';
+	} from '#lib/components/forms/index.js';
+	import { Amount, RiskBadge, SummaryCard } from '#lib/components/display/index.js';
+	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
+	import { TxModal } from '#lib/components/transactions/index.js';
+	import { wallet, prices, shutdown } from '#lib/stores/index.js';
 	import {
 		txContext,
 		getOpenLeverageFlowDefinition,
 		predictOpenUpfrontFeeFor,
 		type OpenLeverageRequest
-	} from '$lib/transactions';
-	import { BRANCHES, wagmiConfig, getBranchContract } from '$lib/web3';
+	} from '#lib/transactions/index.js';
+	import { BRANCHES, wagmiConfig, getBranchContract } from '#lib/web3/index.js';
 	import { getBalance, readContract } from '@wagmi/core';
-	import { BRANCH_MCR, getLoanDetails } from '$lib/utils/risk';
-	import { meetsMinDebt, isValidInterestRate } from '$lib/validation/position';
-	import { ETH_GAS_COMPENSATION } from '$lib/transactions/constants';
+	import { BRANCH_MCR, getLoanDetails } from '#lib/utils/risk.js';
+	import { meetsMinDebt, isValidInterestRate } from '#lib/validation/position.js';
+	import { ETH_GAS_COMPENSATION } from '#lib/transactions/constants.js';
 	import {
 		LEVERAGE_FACTOR_MIN,
 		getMaxLeverageFactor,
 		getLiquidationRisk,
 		roundLeverageFactor,
 		type RiskLevel
-	} from '$lib/utils/leverage';
-	import { calculateLeverageParams } from '$lib/leverage/quotes';
+	} from '#lib/utils/leverage.js';
+	import { calculateLeverageParams } from '#lib/leverage/quotes.js';
 	import { parseEther, formatEther, maxUint256 } from 'viem';
-	import type { Address } from '$lib/types';
+	import type { Address } from '#lib/types/index.js';
 
 	const collateralParam = $derived(page.params.collateral?.toUpperCase() ?? 'ETH');
 
@@ -45,7 +45,7 @@
 	// (ETH) while the form still shows the bogus symbol — redirect to the ETH form.
 	$effect(() => {
 		if (!BRANCHES.some((b) => b.symbol === collateralParam)) {
-			goto(resolve('/multiply/eth'), { replaceState: true });
+			goto(resolve('multiply/eth'), { replace: true });
 		}
 	});
 
@@ -313,7 +313,7 @@
 		<CollateralSelector
 			value={branch.symbol}
 			label="Select Collateral"
-			onchange={(symbol) => goto(resolve(`/multiply/${symbol.toLowerCase()}`))}
+			onchange={(symbol) => goto(resolve(`multiply/${symbol.toLowerCase()}`))}
 		/>
 
 		<!-- Deposit Amount -->

@@ -7,7 +7,7 @@
 		SubgraphDownBanner,
 		SafetyModeBanner,
 		ShutdownModeBanner
-	} from '$lib/components/banners';
+	} from '#lib/components/banners/index.js';
 
 	interface Props {
 		children: Snippet;

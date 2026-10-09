@@ -1,6 +1,7 @@
 // Transaction flow types for Web3 operations
 
-import type { Address, BranchId } from '$lib/types';
+import type { Address, BranchId } from '#lib/types/index.js';
+import type { Path } from '$app/types';
 
 // Step status in a transaction flow
 export type TxStepStatus = 'idle' | 'pending' | 'confirming' | 'success' | 'error';
@@ -33,8 +34,8 @@ export interface TxFlowState {
 	status: TxFlowStatus;
 	error?: string;
 	successMessage?: string;
-	backLink?: { path: string; label: string };
-	successLink?: { path: string; label: string };
+	backLink?: TxFlowLink;
+	successLink?: TxFlowLink;
 }
 
 // Flow request types for different operations
@@ -305,6 +306,14 @@ export interface TxStepDefinition {
 	shouldSkip?: () => Promise<boolean>;
 }
 
+// Where a flow's back and success buttons go. The path is typed as an app path,
+// so a link to a route that doesn't exist fails the type check rather than the
+// navigation (goto rejects unknown routes).
+export interface TxFlowLink {
+	path: Path;
+	label: string;
+}
+
 // Flow definition
 export interface TxFlowDefinition<T extends TxRequest = TxRequest> {
 	id: string;
@@ -314,8 +323,8 @@ export interface TxFlowDefinition<T extends TxRequest = TxRequest> {
 	// Success message
 	getSuccessMessage: (request: T) => string;
 	// Links
-	getBackLink?: (request: T) => { path: string; label: string };
-	getSuccessLink?: (request: T) => { path: string; label: string };
+	getBackLink?: (request: T) => TxFlowLink;
+	getSuccessLink?: (request: T) => TxFlowLink;
 }
 
 // Gas settings

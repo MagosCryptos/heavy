@@ -1,7 +1,6 @@
-// Mock for $app/paths — `resolve` is identity here so assertions can match the
-// route string the page asked for.
-export const base = '';
-export const assets = '';
+// Mock for $app/paths, matching SvelteKit 3 with no base path configured: a
+// pathname ('loan/close') resolves to '/loan/close', and a route ID ('/loan')
+// comes back as is. base and assets no longer exist in Kit 3.
 export function resolve(path: string): string {
-	return path;
+	return path.startsWith('/') ? path : `/${path}`;
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
-import InterestRateField from '$lib/components/forms/InterestRateField.svelte';
+import InterestRateField from '#lib/components/forms/InterestRateField.svelte';
 
 // Mutable stats-store mock so tests can control the risk/avg/readout inputs.
 const { statsMock } = vi.hoisted(() => ({
@@ -16,7 +16,7 @@ const { statsMock } = vi.hoisted(() => ({
 			error: null as Error | null
 	}
 }));
-vi.mock('$lib/stores', () => ({ protocolStats: statsMock }));
+vi.mock('#lib/stores/index.js', () => ({ protocolStats: statsMock }));
 
 const WAD = 10n ** 18n;
 

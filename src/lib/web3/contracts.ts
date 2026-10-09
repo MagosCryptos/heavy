@@ -1,5 +1,5 @@
 import { erc20Abi } from 'viem';
-import type { Address, BranchId, CollateralSymbol } from '$lib/types';
+import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { BRANCHES, getBranch, PROTOCOL_CONTRACTS } from './env';
 
 // Import ABIs
@@ -22,7 +22,7 @@ import {
 	StabilityPool,
 	TroveManager,
 	TroveNFT
-} from '$lib/abi';
+} from '#lib/abi/index.js';
 
 // Branch contract ABIs
 const branchAbis = {

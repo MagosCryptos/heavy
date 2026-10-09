@@ -2,8 +2,8 @@
 
 import { writeContract, readContract, getBytecode } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
-import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '$lib/web3';
-import { Governance as GovernanceAbi } from '$lib/abi';
+import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { Governance as GovernanceAbi } from '#lib/abi/index.js';
 import { needsApproval, approveToken } from '../approvals';
 import {
 	getUserStates,
@@ -18,9 +18,10 @@ import type {
 	StakeLqtyRequest,
 	UnstakeLqtyRequest,
 	ClaimStakingRewardsRequest,
-	TxStepDefinition
+	TxStepDefinition,
+	TxFlowLink
 } from '../types';
-import type { Address, InitiativeStatus } from '$lib/types';
+import type { Address, InitiativeStatus } from '#lib/types/index.js';
 
 /**
  * Check if the user's staking proxy has been deployed.
@@ -377,8 +378,8 @@ export function getStakeLqtyFlowDefinition(request: StakeLqtyRequest) {
 		title: 'Stake LQTY',
 		getSteps: () => getStakeLqtySteps(request),
 		getSuccessMessage: () => 'Successfully staked LQTY',
-		getBackLink: () => ({ path: '/stake', label: 'Back to Stake' }),
-		getSuccessLink: () => ({ path: '/stake', label: 'View Stake' })
+		getBackLink: (): TxFlowLink => ({ path: 'stake', label: 'Back to Stake' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'stake', label: 'View Stake' })
 	};
 }
 
@@ -390,8 +391,8 @@ export function getUnstakeLqtyFlowDefinition(request: UnstakeLqtyRequest) {
 		title: 'Unstake LQTY',
 		getSteps: () => getUnstakeLqtySteps(request),
 		getSuccessMessage: () => 'Successfully unstaked LQTY',
-		getBackLink: () => ({ path: '/stake', label: 'Back to Stake' }),
-		getSuccessLink: () => ({ path: '/stake', label: 'View Stake' })
+		getBackLink: (): TxFlowLink => ({ path: 'stake', label: 'Back to Stake' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'stake', label: 'View Stake' })
 	};
 }
 
@@ -403,7 +404,7 @@ export function getClaimStakingRewardsFlowDefinition(request: ClaimStakingReward
 		title: 'Claim Staking Rewards',
 		getSteps: () => getClaimStakingRewardsSteps(request),
 		getSuccessMessage: () => 'Successfully claimed staking rewards',
-		getBackLink: () => ({ path: '/stake', label: 'Back to Stake' }),
-		getSuccessLink: () => ({ path: '/stake', label: 'View Stake' })
+		getBackLink: (): TxFlowLink => ({ path: 'stake', label: 'Back to Stake' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'stake', label: 'View Stake' })
 	};
 }

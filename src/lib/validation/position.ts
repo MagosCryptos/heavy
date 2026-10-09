@@ -6,7 +6,7 @@
 // rate in [0.5%, 250%]. All helpers work in human units (BOLD, USD, percent) —
 // the representation the route pages use.
 
-import { BRANCH_MCR } from '$lib/utils/risk';
+import { BRANCH_MCR } from '#lib/utils/risk.js';
 
 /** Minimum debt an open trove must carry, in BOLD (Constants.sol MIN_DEBT). */
 export const MIN_DEBT_BOLD = 2000;

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mount, unmount } from 'svelte';
-import LoadingSpinner from '$lib/components/ui/LoadingSpinner.svelte';
+import LoadingSpinner from '#lib/components/ui/LoadingSpinner.svelte';
 
 describe('LoadingSpinner', () => {
 	it('renders with default size (md)', () => {

@@ -8,18 +8,18 @@
 // the transaction reverts.
 
 import { readContract, readContracts } from '@wagmi/core';
-import { wagmiConfig, getProtocolContract } from '$lib/web3';
-import { LIQUITY_GOVERNANCE_URL } from '$lib/web3/env';
+import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
+import { LIQUITY_GOVERNANCE_URL } from '#lib/web3/env.js';
 import type { Abi } from 'viem';
-import { graphQuery } from '$lib/graphql/client';
+import { graphQuery } from '#lib/graphql/client.js';
 import {
 	GOVERNANCE_GLOBAL_DATA,
 	USER_ALLOCATION_HISTORY,
 	type GovernanceGlobalDataResponse,
 	type UserAllocationHistoryResponse
-} from '$lib/graphql/queries/governance';
-import { initiativeStatusFromNumber } from '$lib/governance';
-import type { Address, InitiativeStatus } from '$lib/types';
+} from '#lib/graphql/queries/governance.js';
+import { initiativeStatusFromNumber } from '#lib/governance/index.js';
+import type { Address, InitiativeStatus } from '#lib/types/index.js';
 
 export interface GovernanceUserStates {
 	unallocatedLQTY: bigint;
@@ -228,4 +228,4 @@ export async function getInitiativeStatuses(
 
 // The shared status helpers live in $lib/governance; this re-export keeps
 // existing importers (flows/stake.ts) working
-export { isInitiativeStatusActive } from '$lib/governance';
+export { isInitiativeStatusActive } from '#lib/governance/index.js';

@@ -1,4 +1,6 @@
-// Mock for $env/static/public used in tests
+// Mock for $app/env/public used in tests. SvelteKit 3 serves build-time and
+// runtime public variables from this one module; see src/env.ts for which is
+// which.
 export const PUBLIC_CHAIN_ID = '1';
 export const PUBLIC_CHAIN_NAME = 'Ethereum';
 export const PUBLIC_CHAIN_RPC_URL = 'https://ethereum-rpc.publicnode.com';
@@ -69,3 +71,11 @@ export const PUBLIC_KNOWN_DELEGATES_URL = '';
 // Governance URLs (optional)
 export const PUBLIC_KNOWN_INITIATIVES_URL = '';
 export const PUBLIC_LIQUITY_GOVERNANCE_URL = '';
+
+// Runtime (formerly $env/dynamic/public). Unset ones are the empty string, as
+// defineEnvVars in src/env.ts makes them.
+export const PUBLIC_LIQUITY_STATS_URL = 'https://api.liquity.org/v2/ethereum.json';
+export const PUBLIC_SAFE_API_URL = '';
+export const PUBLIC_CONTRACT_SBOLD = '';
+export const PUBLIC_YBOLD_ENABLED = '';
+export const PUBLIC_YBOLD_URL = '';

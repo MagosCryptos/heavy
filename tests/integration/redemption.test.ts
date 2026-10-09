@@ -14,7 +14,7 @@ vi.mock('@wagmi/core', () => ({
 	readContract: (...args: unknown[]) => mockReadContract(...args)
 }));
 
-vi.mock('$lib/web3', () => ({
+vi.mock('#lib/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: { _testId: 'test-config' },
 	getProtocolContract: vi.fn((contractName: string) => ({
@@ -34,8 +34,8 @@ import {
 	formatRedemptionFee,
 	MIN_REDEMPTION_RATE,
 	isMinimumRedemptionRate
-} from '$lib/transactions/redemption';
-import { getProtocolContract } from '$lib/web3';
+} from '#lib/transactions/redemption.js';
+import { getProtocolContract } from '#lib/web3/index.js';
 
 describe('Redemption Utilities', () => {
 	beforeEach(() => {

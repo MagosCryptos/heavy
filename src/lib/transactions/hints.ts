@@ -2,8 +2,8 @@
 // These helpers find the correct position in the sorted trove list
 
 import { readContract } from '@wagmi/core';
-import type { BranchId } from '$lib/types';
-import { wagmiConfig, getBranchContract, getProtocolContract } from '$lib/web3';
+import type { BranchId } from '#lib/types/index.js';
+import { wagmiConfig, getBranchContract, getProtocolContract } from '#lib/web3/index.js';
 
 /**
  * Get hints for trove operations (open, adjust interest rate)

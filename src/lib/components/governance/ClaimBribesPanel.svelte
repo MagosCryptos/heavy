@@ -1,17 +1,17 @@
 <script lang="ts">
-	import type { Address, Initiative, InitiativeBribe } from '$lib/types';
-	import { governance, wallet } from '$lib/stores';
-	import { votingPower, EPOCH_DURATION } from '$lib/stores/governance.svelte';
-	import { Button, Alert, LoadingSpinner } from '$lib/components/ui';
-	import { Amount, TokenAmount } from '$lib/components/display';
+	import type { Address, Initiative, InitiativeBribe } from '#lib/types/index.js';
+	import { governance, wallet } from '#lib/stores/index.js';
+	import { votingPower, EPOCH_DURATION } from '#lib/stores/governance.svelte.js';
+	import { Button, Alert, LoadingSpinner } from '#lib/components/ui/index.js';
+	import { Amount, TokenAmount } from '#lib/components/display/index.js';
 	import {
 		txContext,
 		getClaimBribesFlowDefinition,
 		type ClaimBribesRequest
-	} from '$lib/transactions';
-	import { wagmiConfig } from '$lib/web3';
+	} from '#lib/transactions/index.js';
+	import { wagmiConfig } from '#lib/web3/index.js';
 	import { readContracts } from '@wagmi/core';
-	import { BribeInitiative } from '$lib/abi';
+	import { BribeInitiative } from '#lib/abi/index.js';
 
 	// Match the reference frontend's bribe scan window.
 	const BRIBING_CHECK_EPOCH_LIMIT = 52;

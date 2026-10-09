@@ -3,12 +3,12 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Screen } from '$lib/components/layout';
-	import { AmountInput } from '$lib/components/forms';
-	import { Amount, TokenAmount } from '$lib/components/display';
-	import { Button, Tabs, TokenIcon, Checkbox, Alert } from '$lib/components/ui';
-	import { TxModal } from '$lib/components/transactions';
-	import { wallet, positions, liquityStats } from '$lib/stores';
+	import { Screen } from '#lib/components/layout/index.js';
+	import { AmountInput } from '#lib/components/forms/index.js';
+	import { Amount, TokenAmount } from '#lib/components/display/index.js';
+	import { Button, Tabs, TokenIcon, Checkbox, Alert } from '#lib/components/ui/index.js';
+	import { TxModal } from '#lib/components/transactions/index.js';
+	import { wallet, positions, liquityStats } from '#lib/stores/index.js';
 	import {
 		txContext,
 		describeFlowStartError,
@@ -23,9 +23,9 @@
 		type EarnClaimRequest,
 		type EarnClaimCollRequest,
 		type EarnCompoundRequest
-	} from '$lib/transactions';
-	import type { BranchId, CollateralSymbol } from '$lib/types';
-	import { wagmiConfig, getProtocolContract } from '$lib/web3';
+	} from '#lib/transactions/index.js';
+	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
+	import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
 	import { readContract } from '@wagmi/core';
 	import { parseEther, formatEther } from 'viem';
 
@@ -39,7 +39,7 @@
 	// to the wrong/mislabeled pool. Bounce back to the pool list instead.
 	$effect(() => {
 		if (!(pool in BRANCH_IDS)) {
-			goto(resolve('/earn'), { replaceState: true });
+			goto(resolve('earn'), { replace: true });
 		}
 	});
 

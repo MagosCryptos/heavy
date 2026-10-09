@@ -1,19 +1,19 @@
 <script lang="ts">
-	import { AmountInput } from '$lib/components/forms';
-	import { Amount, RiskBadge } from '$lib/components/display';
-	import { Button, Tabs, Alert } from '$lib/components/ui';
-	import { wallet, prices, troves } from '$lib/stores';
+	import { AmountInput } from '#lib/components/forms/index.js';
+	import { Amount, RiskBadge } from '#lib/components/display/index.js';
+	import { Button, Tabs, Alert } from '#lib/components/ui/index.js';
+	import { wallet, prices, troves } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
-	import { BRANCH_MCR } from '$lib/utils/risk';
-	import { meetsMinDebt, meetsMcr } from '$lib/validation/position';
+	import { BRANCH_MCR } from '#lib/utils/risk.js';
+	import { meetsMinDebt, meetsMcr } from '#lib/validation/position.js';
 	import {
 		txContext,
 		describeFlowStartError,
 		getAdjustTroveFlowDefinition,
 		predictAdjustTroveUpfrontFee,
 		type AdjustTroveRequest
-	} from '$lib/transactions';
-	import type { CollateralSymbol } from '$lib/types';
+	} from '#lib/transactions/index.js';
+	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { parseEther, maxUint256 } from 'viem';
 
 	// Get loan context from layout

@@ -19,7 +19,7 @@ import {
 	MAX_LTV_ALLOWED_RATIO,
 	SLIPPAGE_TOLERANCE,
 	DECIMAL_PRECISION
-} from '$lib/utils/leverage';
+} from '#lib/utils/leverage.js';
 
 describe('Leverage Math Utilities', () => {
 	describe('getLtvFromLeverageFactor', () => {

@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { protocolStats } from '$lib/stores';
-	import { getRedemptionRisk } from '$lib/utils/risk';
-	import { RiskBadge } from '$lib/components/display';
-	import { DelegateModal } from '$lib/components/delegation';
+	import { protocolStats } from '#lib/stores/index.js';
+	import { getRedemptionRisk } from '#lib/utils/risk.js';
+	import { RiskBadge } from '#lib/components/display/index.js';
+	import { DelegateModal } from '#lib/components/delegation/index.js';
 	import RateDistributionSlider from './RateDistributionSlider.svelte';
-	import type { BranchId, Delegate } from '$lib/types';
+	import type { BranchId, Delegate } from '#lib/types/index.js';
 
 	interface Props {
 		value?: string;

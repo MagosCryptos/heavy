@@ -3,12 +3,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Mock environment
-vi.mock('$env/dynamic/public', () => ({
-	env: {
-		PUBLIC_CONTRACT_SBOLD: '0x1234567890123456789012345678901234567890',
-		PUBLIC_YBOLD_ENABLED: 'true',
-		PUBLIC_YBOLD_URL: 'https://yearn.fi/vault'
-	}
+vi.mock('$app/env/public', async (importOriginal) => ({
+	...(await importOriginal<Record<string, string>>()),
+	PUBLIC_CONTRACT_SBOLD: '0x1234567890123456789012345678901234567890',
+	PUBLIC_YBOLD_ENABLED: 'true',
+	PUBLIC_YBOLD_URL: 'https://yearn.fi/vault'
 }));
 
 // Mock wagmi
@@ -18,7 +17,7 @@ vi.mock('@wagmi/core', () => ({
 }));
 
 // Mock web3 config
-vi.mock('$lib/web3', () => ({
+vi.mock('#lib/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {}
 }));
@@ -28,7 +27,7 @@ import {
 	NEGLIGIBLE_FEE_THRESHOLD,
 	calculateSboldApr,
 	formatSbold
-} from '$lib/sbold';
+} from '#lib/sbold/index.js';
 
 describe('SBOLD Utilities', () => {
 	beforeEach(() => {

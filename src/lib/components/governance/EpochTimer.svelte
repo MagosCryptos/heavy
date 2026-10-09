@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { GovernanceState } from '$lib/types';
+	import type { GovernanceState } from '#lib/types/index.js';
 
 	interface Props {
 		governanceState: GovernanceState | null;

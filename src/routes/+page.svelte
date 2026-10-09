@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Screen } from '$lib/components/layout';
-	import { PositionCard, Amount, StatCard } from '$lib/components/display';
-	import { Button, TokenIcon, LoadingSpinner } from '$lib/components/ui';
-	import { RedemptionShieldedBanner } from '$lib/components/banners';
-	import { wallet, positions, prices, pools, troves, protocolStats, liquityStats } from '$lib/stores';
-	import type { CollateralSymbol } from '$lib/types';
+	import { Screen } from '#lib/components/layout/index.js';
+	import { PositionCard, Amount, StatCard } from '#lib/components/display/index.js';
+	import { Button, TokenIcon, LoadingSpinner } from '#lib/components/ui/index.js';
+	import { RedemptionShieldedBanner } from '#lib/components/banners/index.js';
+	import { wallet, positions, prices, pools, troves, protocolStats, liquityStats } from '#lib/stores/index.js';
+	import type { CollateralSymbol } from '#lib/types/index.js';
 
 	// Fetch protocol stats on page load
 	$effect(() => {
@@ -190,7 +190,7 @@
 		{:else}
 			<div class="empty-state">
 				<p>You don't have any positions yet.</p>
-				<Button variant="primary" onclick={() => goto(resolve('/borrow/eth'))}>
+				<Button variant="primary" onclick={() => goto(resolve('borrow/eth'))}>
 					Open a Position
 				</Button>
 			</div>
@@ -260,7 +260,7 @@
 								<Button
 									variant="secondary"
 									size="sm"
-									onclick={() => goto(resolve(`/borrow/${coll.symbol.toLowerCase()}`))}
+									onclick={() => goto(resolve(`borrow/${coll.symbol.toLowerCase()}`))}
 								>
 									Borrow
 								</Button>
@@ -311,7 +311,7 @@
 								<Button
 									variant="secondary"
 									size="sm"
-									onclick={() => goto(resolve(`/earn/${pool.symbol.toLowerCase()}`))}
+									onclick={() => goto(resolve(`earn/${pool.symbol.toLowerCase()}`))}
 								>
 									Deposit
 								</Button>

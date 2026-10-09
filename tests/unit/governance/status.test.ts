@@ -4,8 +4,8 @@ import {
 	isInitiativeStatusActive,
 	INITIATIVE_STATUS_LABELS,
 	filterVoteAllocationsForSubmission
-} from '$lib/governance';
-import type { Address, InitiativeStatus, VoteAllocations } from '$lib/types';
+} from '#lib/governance/index.js';
+import type { Address, InitiativeStatus, VoteAllocations } from '#lib/types/index.js';
 
 const INIT_A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as Address;
 const INIT_B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as Address;

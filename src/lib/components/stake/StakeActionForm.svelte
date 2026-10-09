@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { AmountInput } from '$lib/components/forms';
-	import { Amount, TokenAmount } from '$lib/components/display';
-	import { Button, Alert } from '$lib/components/ui';
-	import { wallet, governance } from '$lib/stores';
+	import { AmountInput } from '#lib/components/forms/index.js';
+	import { Amount, TokenAmount } from '#lib/components/display/index.js';
+	import { Button, Alert } from '#lib/components/ui/index.js';
+	import { wallet, governance } from '#lib/stores/index.js';
 	import {
 		describeFlowStartError,
 		txContext,
@@ -10,10 +10,10 @@
 		getUnstakeLqtyFlowDefinition,
 		type StakeLqtyRequest,
 		type UnstakeLqtyRequest
-	} from '$lib/transactions';
-	import { wagmiConfig, getProtocolContract } from '$lib/web3';
+	} from '#lib/transactions/index.js';
+	import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
 	import { readContract } from '@wagmi/core';
-	import type { Address } from '$lib/types';
+	import type { Address } from '#lib/types/index.js';
 	import { formatEther, parseEther } from 'viem';
 
 	let { mode }: { mode: 'stake' | 'unstake' } = $props();

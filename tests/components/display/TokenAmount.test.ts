@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mount, unmount } from 'svelte';
-import TokenAmount from '$lib/components/display/TokenAmount.svelte';
+import TokenAmount from '#lib/components/display/TokenAmount.svelte';
 
 describe('TokenAmount', () => {
 	it('renders value and symbol', () => {

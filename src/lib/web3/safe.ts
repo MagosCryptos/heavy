@@ -6,7 +6,7 @@
 // unchanged when Safe support is disabled. Validation is hand-rolled (Heavy has
 // no valibot dependency); we only read the fields we use.
 
-import type { Address } from '$lib/types';
+import type { Address } from '#lib/types/index.js';
 import { SAFE_API_URL } from './env';
 
 export interface SafeStatus {

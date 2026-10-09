@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { StakeLqtyRequest } from '$lib/transactions/types';
-import type { Address } from '$lib/types';
+import type { StakeLqtyRequest } from '#lib/transactions/types.js';
+import type { Address } from '#lib/types/index.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const PROXY = '0x15b259757534ae0335afb93d95ac20bce74a1adf' as Address;
@@ -15,7 +15,7 @@ let mockWriteContract: ReturnType<typeof vi.fn>;
 let mockGetBytecode: ReturnType<typeof vi.fn>;
 
 async function buildSteps(amount = 100n * 10n ** 18n) {
-	const { getStakeLqtySteps } = await import('$lib/transactions/flows/stake');
+	const { getStakeLqtySteps } = await import('#lib/transactions/flows/stake.js');
 	const request: StakeLqtyRequest = {
 		flowId: 'stakeLqty',
 		account: MOCK_ACCOUNT,
@@ -49,7 +49,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 		}));
 
-		vi.doMock('$lib/web3', () => ({
+		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			getBranchContract: vi.fn(() => ({ address: '0xbranch' as Address, abi: [] })),
@@ -59,8 +59,8 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			}))
 		}));
 
-		vi.doMock('$lib/web3/env', () => ({ LIQUITY_GOVERNANCE_URL: '' }));
-		vi.doMock('$lib/graphql/client', () => ({ graphQuery: vi.fn() }));
+		vi.doMock('#lib/web3/env', () => ({ LIQUITY_GOVERNANCE_URL: '' }));
+		vi.doMock('#lib/graphql/client.js', () => ({ graphQuery: vi.fn() }));
 	});
 
 	afterEach(() => {

@@ -12,19 +12,19 @@ describe('SubgraphHealthStore Integration', () => {
 
 	describe('initialization', () => {
 		it('starts with null error message', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			expect(subgraphHealth.errorMessage).toBe(null);
 		});
 
 		it('starts with isDown as false', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			expect(subgraphHealth.isDown).toBe(false);
 		});
 
 		it('hasError returns false initially', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			expect(subgraphHealth.hasError()).toBe(false);
 		});
@@ -32,7 +32,7 @@ describe('SubgraphHealthStore Integration', () => {
 
 	describe('setError', () => {
 		it('sets error message', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			subgraphHealth.setError('Subgraph is unavailable');
 
@@ -40,7 +40,7 @@ describe('SubgraphHealthStore Integration', () => {
 		});
 
 		it('sets isDown to true', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			subgraphHealth.setError('Connection failed');
 
@@ -48,7 +48,7 @@ describe('SubgraphHealthStore Integration', () => {
 		});
 
 		it('hasError returns true after error', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			subgraphHealth.setError('Timeout');
 
@@ -56,7 +56,7 @@ describe('SubgraphHealthStore Integration', () => {
 		});
 
 		it('can update error message', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			subgraphHealth.setError('First error');
 			expect(subgraphHealth.errorMessage).toBe('First error');
@@ -66,7 +66,7 @@ describe('SubgraphHealthStore Integration', () => {
 		});
 
 		it('handles empty string error', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			subgraphHealth.setError('');
 
@@ -76,7 +76,7 @@ describe('SubgraphHealthStore Integration', () => {
 		});
 
 		it('handles long error messages', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			const longMessage = 'Error: '.repeat(100) + 'Subgraph indexing failed at block 12345678';
 			subgraphHealth.setError(longMessage);
@@ -87,7 +87,7 @@ describe('SubgraphHealthStore Integration', () => {
 
 	describe('clearError', () => {
 		it('clears error message to null', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			subgraphHealth.setError('Some error');
 			expect(subgraphHealth.errorMessage).not.toBe(null);
@@ -98,7 +98,7 @@ describe('SubgraphHealthStore Integration', () => {
 		});
 
 		it('sets isDown to false', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			subgraphHealth.setError('Error');
 			expect(subgraphHealth.isDown).toBe(true);
@@ -109,7 +109,7 @@ describe('SubgraphHealthStore Integration', () => {
 		});
 
 		it('hasError returns false after clear', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			subgraphHealth.setError('Error');
 			expect(subgraphHealth.hasError()).toBe(true);
@@ -120,7 +120,7 @@ describe('SubgraphHealthStore Integration', () => {
 		});
 
 		it('is idempotent when already clear', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			// Call clearError multiple times when already clear
 			subgraphHealth.clearError();
@@ -132,7 +132,7 @@ describe('SubgraphHealthStore Integration', () => {
 		});
 
 		it('can be called after setError multiple times', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			subgraphHealth.setError('Error 1');
 			subgraphHealth.clearError();
@@ -149,13 +149,13 @@ describe('SubgraphHealthStore Integration', () => {
 
 	describe('hasError', () => {
 		it('returns false when no error', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			expect(subgraphHealth.hasError()).toBe(false);
 		});
 
 		it('returns true when error is set', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			subgraphHealth.setError('Test error');
 
@@ -163,7 +163,7 @@ describe('SubgraphHealthStore Integration', () => {
 		});
 
 		it('returns false after error is cleared', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			subgraphHealth.setError('Test error');
 			subgraphHealth.clearError();
@@ -174,7 +174,7 @@ describe('SubgraphHealthStore Integration', () => {
 
 	describe('derived: isDown', () => {
 		it('reflects error state accurately', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			expect(subgraphHealth.isDown).toBe(false);
 
@@ -191,7 +191,7 @@ describe('SubgraphHealthStore Integration', () => {
 
 	describe('edge cases', () => {
 		it('handles special characters in error message', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			const specialMessage = 'Error: <script>alert("xss")</script> & "quotes" \'single\'';
 			subgraphHealth.setError(specialMessage);
@@ -200,7 +200,7 @@ describe('SubgraphHealthStore Integration', () => {
 		});
 
 		it('handles unicode in error message', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			const unicodeMessage = 'Subgraph error: 失败 ❌ 🚨';
 			subgraphHealth.setError(unicodeMessage);
@@ -209,7 +209,7 @@ describe('SubgraphHealthStore Integration', () => {
 		});
 
 		it('handles newlines in error message', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			const multilineMessage = 'Error occurred:\n- Network timeout\n- Retry failed';
 			subgraphHealth.setError(multilineMessage);
@@ -218,7 +218,7 @@ describe('SubgraphHealthStore Integration', () => {
 		});
 
 		it('maintains state consistency across multiple operations', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			// Simulate a sequence of operations
 			expect(subgraphHealth.isDown).toBe(false);
@@ -243,7 +243,7 @@ describe('SubgraphHealthStore Integration', () => {
 
 	describe('typical usage patterns', () => {
 		it('handles subgraph recovery scenario', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			// Simulate: healthy -> error -> recovery -> healthy
 			expect(subgraphHealth.isDown).toBe(false);
@@ -258,7 +258,7 @@ describe('SubgraphHealthStore Integration', () => {
 		});
 
 		it('handles banner display pattern', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			// Component mounts and checks status
 			const shouldShowBanner = subgraphHealth.isDown;
@@ -276,7 +276,7 @@ describe('SubgraphHealthStore Integration', () => {
 		});
 
 		it('handles fallback indicator pattern', async () => {
-			const { subgraphHealth } = await import('$lib/stores/subgraphHealth.svelte');
+			const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 
 			// Application checks if it should use fallback data source
 			const useFallback = () => subgraphHealth.hasError();

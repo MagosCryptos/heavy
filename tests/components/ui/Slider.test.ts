@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { mount, unmount } from 'svelte';
-import Slider from '$lib/components/ui/Slider.svelte';
+import Slider from '#lib/components/ui/Slider.svelte';
 
 describe('Slider', () => {
 	it('renders range input', () => {

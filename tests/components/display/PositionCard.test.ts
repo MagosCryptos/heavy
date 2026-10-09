@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { mount, unmount } from 'svelte';
-import PositionCard from '$lib/components/display/PositionCard.svelte';
+import PositionCard from '#lib/components/display/PositionCard.svelte';
 
 describe('PositionCard', () => {
 	describe('borrow type', () => {

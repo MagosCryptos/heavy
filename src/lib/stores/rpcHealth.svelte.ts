@@ -3,7 +3,7 @@
 // clears it
 
 import { getBlockNumber } from '@wagmi/core';
-import { wagmiConfig } from '$lib/web3';
+import { wagmiConfig } from '#lib/web3/index.js';
 
 class RpcHealthStore {
 	isDown = $state(false);

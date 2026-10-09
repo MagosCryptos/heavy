@@ -1,19 +1,19 @@
 <script lang="ts">
-	import { Screen } from '$lib/components/layout';
-	import { TokenAmount } from '$lib/components/display';
-	import { Button, TokenIcon, Alert } from '$lib/components/ui';
-	import { TxModal } from '$lib/components/transactions';
-	import { wallet } from '$lib/stores';
+	import { Screen } from '#lib/components/layout/index.js';
+	import { TokenAmount } from '#lib/components/display/index.js';
+	import { Button, TokenIcon, Alert } from '#lib/components/ui/index.js';
+	import { TxModal } from '#lib/components/transactions/index.js';
+	import { wallet } from '#lib/stores/index.js';
 	import {
 		txContext,
 		getClaimCollateralSurplusFlowDefinition,
 		getCollateralSurplus,
 		type ClaimCollateralSurplusRequest
-	} from '$lib/transactions';
-	import { wagmiConfig, getProtocolContract, getBranchContract } from '$lib/web3';
+	} from '#lib/transactions/index.js';
+	import { wagmiConfig, getProtocolContract, getBranchContract } from '#lib/web3/index.js';
 	import { getBalance, readContracts } from '@wagmi/core';
-	import { getAllTroveExplorerLinks } from '$lib/utils/explorer';
-	import type { BranchId } from '$lib/types';
+	import { getAllTroveExplorerLinks } from '#lib/utils/explorer.js';
+	import type { BranchId } from '#lib/types/index.js';
 
 	// Real token balances from the chain
 	let balances = $state<{ symbol: string; name: string; balance: number }[]>([]);

@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { InterestRateField } from '$lib/components/forms';
-	import { Amount } from '$lib/components/display';
-	import { Button, Alert } from '$lib/components/ui';
-	import { wallet, troves } from '$lib/stores';
-	import type { Delegate } from '$lib/types';
-	import type { FormattedTrove } from '$lib/graphql';
+	import { InterestRateField } from '#lib/components/forms/index.js';
+	import { Amount } from '#lib/components/display/index.js';
+	import { Button, Alert } from '#lib/components/ui/index.js';
+	import { wallet, troves } from '#lib/stores/index.js';
+	import type { Delegate } from '#lib/types/index.js';
+	import type { FormattedTrove } from '#lib/graphql/index.js';
 	import {
 		txContext,
 		describeFlowStartError,
@@ -20,9 +20,9 @@
 		type SetBatchManagerRequest,
 		type SwitchBatchManagerRequest,
 		type RemoveFromBatchRequest
-	} from '$lib/transactions';
+	} from '#lib/transactions/index.js';
 	import { parseEther } from 'viem';
-	import { isValidInterestRate } from '$lib/validation/position';
+	import { isValidInterestRate } from '#lib/validation/position.js';
 	import { getLoanContext } from '../+layout.svelte';
 
 	// Get loan context from layout

@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 // Mock wallet store with controllable address
 let mockWalletAddress: `0x${string}` | undefined = undefined;
 
-vi.mock('$lib/stores/wallet.svelte', () => ({
+vi.mock('#lib/stores/wallet.svelte.js', () => ({
 	wallet: {
 		get address() {
 			return mockWalletAddress;
@@ -15,7 +15,7 @@ vi.mock('$lib/stores/wallet.svelte', () => ({
 let mockLiquityStatsLoaded = false;
 const mockGetSpApy = vi.fn();
 
-vi.mock('$lib/stores/liquityStats.svelte', () => ({
+vi.mock('#lib/stores/liquityStats.svelte.js', () => ({
 	liquityStats: {
 		get isLoaded() {
 			return mockLiquityStatsLoaded;
@@ -32,7 +32,7 @@ const mockGetSboldStats = vi.fn();
 const mockPreviewSboldDeposit = vi.fn();
 const mockPreviewSboldRedeem = vi.fn();
 
-vi.mock('$lib/sbold', () => ({
+vi.mock('#lib/sbold/index.js', () => ({
 	isSboldEnabled: () => mockSboldEnabled,
 	isYboldEnabled: () => mockYboldEnabled,
 	getSboldPosition: (...args: unknown[]) => mockGetSboldPosition(...args),
@@ -105,7 +105,7 @@ describe('SboldStore Integration', () => {
 
 	describe('initialization', () => {
 		it('starts with null position', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			expect(sbold.position).toBe(null);
 			expect(sbold.positionLoading).toBe(false);
@@ -113,7 +113,7 @@ describe('SboldStore Integration', () => {
 		});
 
 		it('starts with null stats', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			expect(sbold.stats).toBe(null);
 			expect(sbold.statsLoading).toBe(false);
@@ -121,7 +121,7 @@ describe('SboldStore Integration', () => {
 		});
 
 		it('has correct derived defaults', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			expect(sbold.hasPosition).toBe(false);
 			expect(sbold.sboldRate).toBe(1);
@@ -133,20 +133,20 @@ describe('SboldStore Integration', () => {
 
 		it('reflects isEnabled from config', async () => {
 			mockSboldEnabled = true;
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			expect(sbold.isEnabled).toBe(true);
 		});
 
 		it('reflects isYboldEnabled from config', async () => {
 			mockYboldEnabled = true;
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			expect(sbold.isYboldEnabled).toBe(true);
 		});
 
 		it('has yboldUrl set', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			expect(sbold.yboldUrl).toBe('https://ybold.example.com');
 		});
@@ -155,7 +155,7 @@ describe('SboldStore Integration', () => {
 	describe('fetchPosition', () => {
 		it('clears position when SBOLD is disabled', async () => {
 			mockSboldEnabled = false;
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchPosition();
 
@@ -165,7 +165,7 @@ describe('SboldStore Integration', () => {
 
 		it('clears position when wallet is not connected', async () => {
 			mockWalletAddress = undefined;
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchPosition();
 
@@ -176,7 +176,7 @@ describe('SboldStore Integration', () => {
 		it('fetches position for connected wallet', async () => {
 			mockWalletAddress = USER_ADDRESS;
 			mockGetSboldPosition.mockResolvedValueOnce(mockPosition);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchPosition();
 
@@ -193,7 +193,7 @@ describe('SboldStore Integration', () => {
 				resolvePosition = resolve;
 			});
 			mockGetSboldPosition.mockReturnValueOnce(positionPromise);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			const fetchPromise = sbold.fetchPosition();
 			expect(sbold.positionLoading).toBe(true);
@@ -208,7 +208,7 @@ describe('SboldStore Integration', () => {
 			mockWalletAddress = USER_ADDRESS;
 			const error = new Error('RPC error');
 			mockGetSboldPosition.mockRejectedValueOnce(error);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchPosition();
 
@@ -219,7 +219,7 @@ describe('SboldStore Integration', () => {
 		it('wraps non-Error exceptions', async () => {
 			mockWalletAddress = USER_ADDRESS;
 			mockGetSboldPosition.mockRejectedValueOnce('string error');
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchPosition();
 
@@ -229,7 +229,7 @@ describe('SboldStore Integration', () => {
 
 		it('clears previous error on successful fetch', async () => {
 			mockWalletAddress = USER_ADDRESS;
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			// First fetch fails
 			mockGetSboldPosition.mockRejectedValueOnce(new Error('Failed'));
@@ -247,7 +247,7 @@ describe('SboldStore Integration', () => {
 	describe('fetchStats', () => {
 		it('clears stats when SBOLD is disabled', async () => {
 			mockSboldEnabled = false;
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchStats();
 
@@ -257,7 +257,7 @@ describe('SboldStore Integration', () => {
 
 		it('fetches stats successfully', async () => {
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchStats();
 
@@ -273,7 +273,7 @@ describe('SboldStore Integration', () => {
 				resolveStats = resolve;
 			});
 			mockGetSboldStats.mockReturnValueOnce(statsPromise);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			const fetchPromise = sbold.fetchStats();
 			expect(sbold.statsLoading).toBe(true);
@@ -287,7 +287,7 @@ describe('SboldStore Integration', () => {
 		it('handles errors gracefully', async () => {
 			const error = new Error('Contract error');
 			mockGetSboldStats.mockRejectedValueOnce(error);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchStats();
 
@@ -297,7 +297,7 @@ describe('SboldStore Integration', () => {
 
 		it('wraps non-Error exceptions', async () => {
 			mockGetSboldStats.mockRejectedValueOnce('string error');
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchStats();
 
@@ -306,7 +306,7 @@ describe('SboldStore Integration', () => {
 		});
 
 		it('clears previous error on successful fetch', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			// First fetch fails
 			mockGetSboldStats.mockRejectedValueOnce(new Error('Failed'));
@@ -326,7 +326,7 @@ describe('SboldStore Integration', () => {
 			mockWalletAddress = USER_ADDRESS;
 			mockGetSboldPosition.mockResolvedValueOnce(mockPosition);
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchAll();
 
@@ -340,7 +340,7 @@ describe('SboldStore Integration', () => {
 			mockWalletAddress = USER_ADDRESS;
 			mockGetSboldPosition.mockRejectedValueOnce(new Error('Position error'));
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchAll();
 
@@ -351,7 +351,7 @@ describe('SboldStore Integration', () => {
 
 	describe('derived: hasPosition', () => {
 		it('returns false when position is null', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			expect(sbold.hasPosition).toBe(false);
 		});
@@ -362,7 +362,7 @@ describe('SboldStore Integration', () => {
 				...mockPosition,
 				sboldBalance: 0n
 			});
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchPosition();
 
@@ -372,7 +372,7 @@ describe('SboldStore Integration', () => {
 		it('returns true when sboldBalance is positive', async () => {
 			mockWalletAddress = USER_ADDRESS;
 			mockGetSboldPosition.mockResolvedValueOnce(mockPosition);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchPosition();
 
@@ -382,14 +382,14 @@ describe('SboldStore Integration', () => {
 
 	describe('derived: sboldRate', () => {
 		it('returns 1 when stats is null', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			expect(sbold.sboldRate).toBe(1);
 		});
 
 		it('returns rate from stats', async () => {
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchStats();
 
@@ -399,7 +399,7 @@ describe('SboldStore Integration', () => {
 
 	describe('derived: boldValue and sboldBalance', () => {
 		it('returns 0n when position is null', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			expect(sbold.boldValue).toBe(0n);
 			expect(sbold.sboldBalance).toBe(0n);
@@ -408,7 +408,7 @@ describe('SboldStore Integration', () => {
 		it('returns values from position', async () => {
 			mockWalletAddress = USER_ADDRESS;
 			mockGetSboldPosition.mockResolvedValueOnce(mockPosition);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchPosition();
 
@@ -419,7 +419,7 @@ describe('SboldStore Integration', () => {
 
 	describe('derived: totalBold and totalSupply', () => {
 		it('returns 0n when stats is null', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			expect(sbold.totalBold).toBe(0n);
 			expect(sbold.totalSupply).toBe(0n);
@@ -427,7 +427,7 @@ describe('SboldStore Integration', () => {
 
 		it('returns values from stats', async () => {
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchStats();
 
@@ -438,7 +438,7 @@ describe('SboldStore Integration', () => {
 
 	describe('derived: apr', () => {
 		it('returns 0 when stats is null', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			expect(sbold.apr).toBe(0);
 		});
@@ -446,7 +446,7 @@ describe('SboldStore Integration', () => {
 		it('returns 0 when liquityStats is not loaded', async () => {
 			mockLiquityStatsLoaded = false;
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchStats();
 
@@ -464,7 +464,7 @@ describe('SboldStore Integration', () => {
 				return aprs[symbol] ?? null;
 			});
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchStats();
 
@@ -479,7 +479,7 @@ describe('SboldStore Integration', () => {
 				return null; // Other pools have no data
 			});
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchStats();
 
@@ -491,7 +491,7 @@ describe('SboldStore Integration', () => {
 	describe('previewDeposit', () => {
 		it('returns null when SBOLD is disabled', async () => {
 			mockSboldEnabled = false;
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			const result = await sbold.previewDeposit(100n * 10n ** 18n);
 
@@ -500,7 +500,7 @@ describe('SboldStore Integration', () => {
 		});
 
 		it('returns null for zero amount', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			const result = await sbold.previewDeposit(0n);
 
@@ -510,7 +510,7 @@ describe('SboldStore Integration', () => {
 
 		it('returns deposit preview for valid amount', async () => {
 			mockPreviewSboldDeposit.mockResolvedValueOnce(mockDepositPreview);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			const result = await sbold.previewDeposit(100n * 10n ** 18n);
 
@@ -522,7 +522,7 @@ describe('SboldStore Integration', () => {
 	describe('previewRedeem', () => {
 		it('returns null when SBOLD is disabled', async () => {
 			mockSboldEnabled = false;
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			const result = await sbold.previewRedeem(100n * 10n ** 18n);
 
@@ -531,7 +531,7 @@ describe('SboldStore Integration', () => {
 		});
 
 		it('returns null for zero amount', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			const result = await sbold.previewRedeem(0n);
 
@@ -541,7 +541,7 @@ describe('SboldStore Integration', () => {
 
 		it('returns redeem preview for valid amount', async () => {
 			mockPreviewSboldRedeem.mockResolvedValueOnce(mockRedeemPreview);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			const result = await sbold.previewRedeem(100n * 10n ** 18n);
 
@@ -552,7 +552,7 @@ describe('SboldStore Integration', () => {
 
 	describe('formatSbold', () => {
 		it('formats sBOLD amount with default decimals', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			const result = sbold.formatSbold(1234567890123456789012n); // ~1234.57 sBOLD
 
@@ -560,7 +560,7 @@ describe('SboldStore Integration', () => {
 		});
 
 		it('formats with custom decimals', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			const result = sbold.formatSbold(1000n * 10n ** 18n, 2);
 
@@ -568,7 +568,7 @@ describe('SboldStore Integration', () => {
 		});
 
 		it('handles zero', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			const result = sbold.formatSbold(0n);
 
@@ -578,7 +578,7 @@ describe('SboldStore Integration', () => {
 
 	describe('formatBold', () => {
 		it('formats BOLD amount with default decimals', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			const result = sbold.formatBold(1234567890000000000000n); // ~1234.57 BOLD
 
@@ -586,7 +586,7 @@ describe('SboldStore Integration', () => {
 		});
 
 		it('formats with custom decimals', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			const result = sbold.formatBold(1000n * 10n ** 18n, 4);
 
@@ -596,7 +596,7 @@ describe('SboldStore Integration', () => {
 
 	describe('positionSummary', () => {
 		it('returns null when no position', async () => {
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			expect(sbold.positionSummary).toBe(null);
 		});
@@ -607,7 +607,7 @@ describe('SboldStore Integration', () => {
 				...mockPosition,
 				sboldBalance: 0n
 			});
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchPosition();
 
@@ -618,7 +618,7 @@ describe('SboldStore Integration', () => {
 			mockWalletAddress = USER_ADDRESS;
 			mockGetSboldPosition.mockResolvedValueOnce(mockPosition);
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchPosition();
 			await sbold.fetchStats();
@@ -640,7 +640,7 @@ describe('SboldStore Integration', () => {
 				boldValue: BigInt('1049999999999999999999999999999')
 			};
 			mockGetSboldPosition.mockResolvedValueOnce(largePosition);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchPosition();
 
@@ -652,7 +652,7 @@ describe('SboldStore Integration', () => {
 		it('handles rapid successive fetches', async () => {
 			mockWalletAddress = USER_ADDRESS;
 			mockGetSboldPosition.mockResolvedValue(mockPosition);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			const promises = [
 				sbold.fetchPosition(),
@@ -673,7 +673,7 @@ describe('SboldStore Integration', () => {
 				mockWalletAddress = undefined;
 				return mockPosition;
 			});
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchPosition();
 
@@ -693,7 +693,7 @@ describe('SboldStore Integration', () => {
 				]
 			};
 			mockGetSboldStats.mockResolvedValueOnce(singlePoolStats);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchStats();
 
@@ -712,7 +712,7 @@ describe('SboldStore Integration', () => {
 				]
 			};
 			mockGetSboldStats.mockResolvedValueOnce(zeroWeightStats);
-			const { sbold } = await import('$lib/stores/sbold.svelte');
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
 
 			await sbold.fetchStats();
 
