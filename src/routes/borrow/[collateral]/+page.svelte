@@ -301,7 +301,7 @@
 			bind:mode={interestMode}
 			{branchId}
 			debt={borrowDebtWei}
-			onDelegateChange={(address) => (selectedDelegate = address)}
+			onDelegateChange={(delegate) => (selectedDelegate = delegate.address)}
 		/>
 
 		<!-- Loan Summary -->

@@ -1,0 +1,287 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { FormattedTrove } from '$lib/graphql';
+import type { LoanView } from '$lib/utils/loanView';
+import type { Delegate } from '$lib/types';
+
+/**
+ * The rate page has four submit paths (plain adjust, remove from batch, join,
+ * switch) and a summary that has to describe whichever one will run. These
+ * tests drive it through the real InterestRateField and DelegateModal, with
+ * the flows and fee predictors stubbed.
+ */
+
+const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
+const DELEGATE_ADDRESS = '0x2222222222222222222222222222222222222222' as const;
+const WAD = 10n ** 18n;
+
+const delegate: Delegate = {
+	id: 'steady',
+	address: DELEGATE_ADDRESS,
+	name: 'Steady',
+	interestRate: 90_000000000000000n, // 9%
+	fee: 0.001,
+	boldAmount: 1_000_000n * WAD,
+	constraints: {
+		minInterestRate: 50_000000000000000n,
+		maxInterestRate: 150_000000000000000n,
+		minInterestRateChangePeriod: 3600n
+	}
+};
+
+function makeTrove(overrides: Partial<FormattedTrove> = {}): FormattedTrove {
+	return {
+		id: '0:123',
+		troveId: '123',
+		collateralIndex: 0,
+		collateralSymbol: 'ETH',
+		status: 'active',
+		deposit: 10n * WAD,
+		debt: 10_000n * WAD,
+		interestRate: 55_000000000000000n, // 5.5%
+		interestRatePercent: 5.5,
+		collateralRatio: null,
+		isInBatch: false,
+		batchManager: null,
+		createdAt: new Date(0),
+		updatedAt: new Date(0),
+		mightBeLeveraged: false,
+		isZombie: false,
+		// Long ago, so the plain-adjust cooldown has run out
+		lastInterestRateAdjTime: 0n,
+		...overrides
+	};
+}
+
+function makeLoan(trove: FormattedTrove): LoanView {
+	return {
+		id: trove.id,
+		troveId: trove.troveId,
+		branchId: 0,
+		collateralSymbol: 'ETH',
+		collateralAmount: Number(trove.deposit) / 1e18,
+		debtAmount: Number(trove.debt) / 1e18,
+		interestRate: trove.interestRatePercent,
+		batchManager: trove.batchManager,
+		ltv: 50,
+		liquidationPrice: 1100,
+		riskLevel: 'low'
+	};
+}
+
+let mockStartFlow: ReturnType<typeof vi.fn>;
+
+let cleanup: (() => void) | null = null;
+
+// Mounting a route page pulls the whole form tree.
+const MOUNT_TEST_TIMEOUT = 30_000;
+
+async function mountPage(trove: FormattedTrove) {
+	const { mount, unmount } = await import('svelte');
+	const Page = (await import('../../../src/routes/loan/rate/+page.svelte')).default;
+
+	const target = document.createElement('div');
+	document.body.appendChild(target);
+	const component = mount(Page, {
+		target,
+		props: {},
+		context: new Map([['loan', { trove, loan: makeLoan(trove) }]])
+	});
+
+	cleanup = () => {
+		unmount(component);
+		target.remove();
+		cleanup = null;
+	};
+
+	return target;
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+async function settle() {
+	for (let i = 0; i < 5; i++) await tick();
+}
+
+function compact(text: string | null | undefined) {
+	return (text ?? '').replace(/\s+/g, '');
+}
+
+function previewValue(target: HTMLElement, label: string) {
+	const item = [...target.querySelectorAll('.preview-item')].find(
+		(el) => el.querySelector('.preview-label')?.textContent?.trim() === label
+	);
+	if (!item) throw new Error(`no preview tile labelled ${label}`);
+	return compact(item.querySelector('.preview-value')?.textContent);
+}
+
+function clickButton(root: ParentNode, text: string) {
+	const button = [...root.querySelectorAll('button')].find(
+		(el) => el.textContent?.trim() === text
+	);
+	if (!button) throw new Error(`no button "${text}"`);
+	button.click();
+}
+
+function submitButton(target: HTMLElement) {
+	return target.querySelector('button[type="submit"]') as HTMLButtonElement;
+}
+
+function setRate(target: HTMLElement, value: string) {
+	const input = target.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
+	input.value = value;
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+async function pickDelegate(target: HTMLElement) {
+	clickButton(target, 'Delegate');
+	await tick();
+	clickButton(target, 'Choose a delegate');
+	await settle();
+	// The modal renders the delegate list asynchronously once fetched
+	clickButton(document.body, 'Choose');
+	await settle();
+}
+
+describe('loan rate page', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.resetModules();
+
+		mockStartFlow = vi.fn().mockResolvedValue(true);
+
+		vi.doMock('$lib/stores', () => ({
+			wallet: {
+				address: ACCOUNT,
+				isConnected: true,
+				isSafe: false,
+				chainId: 1,
+				connect: vi.fn(),
+				onContextChange: () => () => {}
+			},
+			troves: { fetchLiveData: vi.fn() },
+			protocolStats: {
+				loading: false,
+				lastUpdated: new Date(),
+				error: null,
+				getDebtInFront: () => null,
+				getAverageInterestRate: () => null,
+				getRateChartData: () => [],
+				fetchStats: vi.fn()
+			},
+			delegates: {
+				knownDelegatesLoading: false,
+				knownDelegatesError: null,
+				getKnownDelegatesForBranch: () => [
+					{ groupName: 'Steady', strategy: { address: DELEGATE_ADDRESS, name: '' } }
+				],
+				fetchDelegates: vi.fn().mockResolvedValue([delegate]),
+				fetchDelegate: vi.fn()
+			}
+		}));
+
+		vi.doMock('$lib/transactions', async (importOriginal) => {
+			const flowDefinition = () => ({
+				title: 'Rate',
+				getSteps: vi.fn(),
+				getSuccessMessage: () => 'ok'
+			});
+			return {
+				...(await importOriginal<typeof import('$lib/transactions')>()),
+				txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
+				predictAdjustInterestRateUpfrontFee: vi.fn().mockResolvedValue(0n),
+				predictJoinBatchUpfrontFee: vi.fn().mockResolvedValue(42n * WAD),
+				predictRemoveFromBatchUpfrontFee: vi.fn().mockResolvedValue(0n),
+				getAdjustInterestRateFlowDefinition: vi.fn(flowDefinition),
+				getSetBatchManagerFlowDefinition: vi.fn(flowDefinition),
+				getSwitchBatchManagerFlowDefinition: vi.fn(flowDefinition),
+				getRemoveFromBatchFlowDefinition: vi.fn(flowDefinition)
+			};
+		});
+	});
+
+	afterEach(() => {
+		cleanup?.();
+		vi.resetModules();
+	});
+
+	describe('delegate mode', () => {
+		it("summarises the delegate's rate, not the text field's", async () => {
+			const target = await mountPage(makeTrove());
+			await pickDelegate(target);
+
+			// The text field still holds the seeded 5.5%; the trove will end up
+			// at the delegate's 9%.
+			expect(previewValue(target, 'New Rate (delegate)')).toBe('9.00%');
+			expect(previewValue(target, 'Rate Change')).toBe('+3.50%');
+			expect(previewValue(target, 'Yearly Interest')).toBe('~900.00BOLD');
+			expect(previewValue(target, 'Management Fee')).toBe('0.10%/year');
+		}, MOUNT_TEST_TIMEOUT);
+
+		it('shows no rate before a delegate is picked', async () => {
+			const target = await mountPage(makeTrove());
+			clickButton(target, 'Delegate');
+			await tick();
+
+			expect(previewValue(target, 'New Rate (delegate)')).toBe('—');
+			expect(previewValue(target, 'Rate Change')).toBe('—');
+		}, MOUNT_TEST_TIMEOUT);
+
+		it("joins the delegate picked in the field's own picker", async () => {
+			const target = await mountPage(makeTrove());
+			await pickDelegate(target);
+
+			expect(submitButton(target).disabled).toBe(false);
+			target.querySelector('form')!.dispatchEvent(
+				new Event('submit', { bubbles: true, cancelable: true })
+			);
+			await settle();
+
+			expect(mockStartFlow).toHaveBeenCalledTimes(1);
+			expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+				flowId: 'setBatchManager',
+				batchManager: DELEGATE_ADDRESS,
+				minInterestRate: delegate.constraints.minInterestRate,
+				maxInterestRate: delegate.constraints.maxInterestRate,
+				minInterestRateChangePeriod: delegate.constraints.minInterestRateChangePeriod
+			});
+		}, MOUNT_TEST_TIMEOUT);
+
+		it('switches to the picked delegate when already in a batch', async () => {
+			const target = await mountPage(
+				makeTrove({ isInBatch: true, batchManager: '0x3333333333333333333333333333333333333333' })
+			);
+			await pickDelegate(target);
+
+			target.querySelector('form')!.dispatchEvent(
+				new Event('submit', { bubbles: true, cancelable: true })
+			);
+			await settle();
+
+			expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+				flowId: 'switchBatchManager',
+				newBatchManager: DELEGATE_ADDRESS,
+				newInterestRate: delegate.interestRate
+			});
+		}, MOUNT_TEST_TIMEOUT);
+
+		it('warns that joining is charged even when the cooldown has run out', async () => {
+			const target = await mountPage(makeTrove());
+			await pickDelegate(target);
+
+			expect(target.textContent).toContain('Delegating is not free');
+			expect(target.textContent).not.toContain('No upfront fee');
+		}, MOUNT_TEST_TIMEOUT);
+	});
+
+	describe('manual mode', () => {
+		it('confirms a change is free once the cooldown has run out', async () => {
+			const target = await mountPage(makeTrove());
+			setRate(target, '6');
+			await tick();
+
+			expect(previewValue(target, 'New Rate')).toBe('6.00%');
+			expect(target.textContent).toContain('No upfront fee');
+			expect(target.textContent).not.toContain('Delegating is not free');
+		}, MOUNT_TEST_TIMEOUT);
+	});
+});

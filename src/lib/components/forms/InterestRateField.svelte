@@ -4,7 +4,7 @@
 	import { RiskBadge } from '$lib/components/display';
 	import { DelegateModal } from '$lib/components/delegation';
 	import RateDistributionSlider from './RateDistributionSlider.svelte';
-	import type { BranchId, Address, Delegate } from '$lib/types';
+	import type { BranchId, Delegate } from '$lib/types';
 
 	interface Props {
 		value?: string;
@@ -17,9 +17,10 @@
 		// the "redeemable before you" readout. Optional so existing mounts still work.
 		branchId?: BranchId;
 		debt?: bigint;
-		// Fired when the user picks a delegate; the parent stores it as the trove's
-		// batchManager for the open transaction.
-		onDelegateChange?: (address: Address) => void;
+		// Fired when the user picks a delegate, with the whole Delegate: opening a
+		// trove needs only its address, but joining or switching a batch also needs
+		// its rate constraints and current rate.
+		onDelegateChange?: (delegate: Delegate) => void;
 		onchange?: (value: string) => void;
 		onmodechange?: (mode: 'manual' | 'delegate') => void;
 	}
@@ -46,7 +47,7 @@
 		// interestRate is an 18-decimal fraction; /1e16 => percent (0.055e18 -> 5.5).
 		value = String(Number(delegate.interestRate) / 1e16);
 		onchange?.(value);
-		onDelegateChange?.(delegate.address);
+		onDelegateChange?.(delegate);
 		showDelegateModal = false;
 	}
 

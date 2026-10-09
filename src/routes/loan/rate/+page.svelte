@@ -2,7 +2,6 @@
 	import { InterestRateField } from '$lib/components/forms';
 	import { Amount } from '$lib/components/display';
 	import { Button, Alert } from '$lib/components/ui';
-	import { DelegateModal } from '$lib/components/delegation';
 	import { wallet, troves } from '$lib/stores';
 	import type { Delegate } from '$lib/types';
 	import {
@@ -45,7 +44,6 @@
 	// before the tx modal exists — so a failure here has nowhere else to show.
 	let startError = $state<string | null>(null);
 	let userEdited = $state(false);
-	let showDelegateModal = $state(false);
 	let selectedDelegate = $state<Delegate | null>(null);
 
 	// Use real values from loan context
@@ -53,10 +51,25 @@
 	const currentDebt = $derived(loan.debtAmount);
 	const isInBatch = $derived(loan.batchManager && loan.batchManager !== '0x0000000000000000000000000000000000000000');
 
-	// Calculate yearly interest
-	const newRate = $derived(parseFloat(interestRate) || 0);
-	const yearlyInterest = $derived((currentDebt * newRate) / 100);
-	const rateChange = $derived(newRate - currentRate);
+	// The rate the manual paths submit: whatever the text field holds.
+	const manualRate = $derived(parseFloat(interestRate) || 0);
+
+	// The rate the trove ends up at. In delegate mode that is the delegate's,
+	// not the text field — which still holds the seeded current rate, or a
+	// manual edit made before switching modes. Summarising from the field showed
+	// a 9% delegate's join fee under a "New Rate" of 5.5%. null until a delegate
+	// is picked, so the summary shows nothing rather than a rate nobody chose.
+	const effectiveRate = $derived(
+		rateMode === 'delegate'
+			? selectedDelegate
+				? Number(selectedDelegate.interestRate) / 1e16
+				: null
+			: manualRate
+	);
+	const rateChange = $derived(effectiveRate === null ? null : effectiveRate - currentRate);
+	const yearlyInterest = $derived(
+		effectiveRate === null ? null : (currentDebt * effectiveRate) / 100
+	);
 
 	// Seed the field with the trove's current rate (once it loads) until the
 	// user edits it, so the preview's rate change starts at 0 instead of a
@@ -69,7 +82,9 @@
 
 	// Validation
 	const isValidManualChange = $derived(
-		wallet.isConnected && isValidInterestRate(newRate) && Math.abs(rateChange) > 0.01
+		wallet.isConnected &&
+			isValidInterestRate(manualRate) &&
+			Math.abs(manualRate - currentRate) > 0.01
 	);
 	const isValidDelegateChange = $derived(
 		wallet.isConnected && selectedDelegate !== null
@@ -119,7 +134,7 @@
 		const delegate = selectedDelegate;
 		const mode = rateMode;
 		const inBatch = isInBatch;
-		const rate = newRate;
+		const rate = manualRate;
 		let cancelled = false;
 		const timer = setTimeout(() => {
 			let troveIdBn: bigint;
@@ -165,7 +180,6 @@
 
 	function handleDelegateSelect(delegate: Delegate) {
 		selectedDelegate = delegate;
-		showDelegateModal = false;
 	}
 
 	async function handleSubmit(e: Event) {
@@ -209,7 +223,7 @@
 				changed = await txContext.startFlow(request, flowDef);
 			} else if (rateMode === 'manual' && isInBatch) {
 				// Remove from batch and set new rate
-				const newInterestRateBn = parseEther((newRate / 100).toString());
+				const newInterestRateBn = parseEther((manualRate / 100).toString());
 
 				const request: RemoveFromBatchRequest = {
 					flowId: 'removeFromBatch',
@@ -223,7 +237,7 @@
 				changed = await txContext.startFlow(request, flowDef);
 			} else {
 				// Simple rate adjustment
-				const newInterestRateBn = parseEther((newRate / 100).toString());
+				const newInterestRateBn = parseEther((manualRate / 100).toString());
 
 				const request: AdjustInterestRateRequest = {
 					flowId: 'adjustInterestRate',
@@ -246,10 +260,6 @@
 			isSubmitting = false;
 		}
 	}
-
-	function openDelegateModal() {
-		showDelegateModal = true;
-	}
 </script>
 
 <form class="rate-form" onsubmit={handleSubmit}>
@@ -264,11 +274,21 @@
 		</span>
 	</div>
 
+	<!--
+		The field owns the delegate picker: it opens the modal for this branch and
+		hands back the whole Delegate, which the batch requests need (constraints
+		for a join, the rate for a switch).
+	-->
 	<InterestRateField
 		bind:value={interestRate}
 		bind:mode={rateMode}
 		label="New Interest Rate"
+		branchId={loan.branchId}
+		debt={loanContext.trove?.debt}
+		delegateAddress={selectedDelegate?.address ?? ''}
+		disabled={isSubmitting}
 		onchange={() => (userEdited = true)}
+		onDelegateChange={handleDelegateSelect}
 	/>
 
 	<!-- Rate Preview -->
@@ -276,23 +296,49 @@
 		<h3 class="preview-title">Rate Change Summary</h3>
 		<div class="preview-grid">
 			<div class="preview-item">
-				<span class="preview-label">New Rate</span>
+				<span class="preview-label">
+					{rateMode === 'delegate' ? 'New Rate (delegate)' : 'New Rate'}
+				</span>
 				<span class="preview-value">
-					<Amount value={newRate} decimals={2} suffix="%" />
+					{#if effectiveRate !== null}
+						<Amount value={effectiveRate} decimals={2} suffix="%" />
+					{:else}
+						—
+					{/if}
 				</span>
 			</div>
 			<div class="preview-item">
 				<span class="preview-label">Rate Change</span>
-				<span class="preview-value" class:positive={rateChange < 0} class:negative={rateChange > 0}>
-					{rateChange >= 0 ? '+' : ''}<Amount value={rateChange} decimals={2} suffix="%" />
+				<span
+					class="preview-value"
+					class:positive={rateChange !== null && rateChange < 0}
+					class:negative={rateChange !== null && rateChange > 0}
+				>
+					{#if rateChange !== null}
+						{rateChange >= 0 ? '+' : ''}<Amount value={rateChange} decimals={2} suffix="%" />
+					{:else}
+						—
+					{/if}
 				</span>
 			</div>
 			<div class="preview-item">
 				<span class="preview-label">Yearly Interest</span>
 				<span class="preview-value">
-					<Amount value={yearlyInterest} decimals={2} prefix="~" suffix=" BOLD" />
+					{#if yearlyInterest !== null}
+						<Amount value={yearlyInterest} decimals={2} prefix="~" suffix=" BOLD" />
+					{:else}
+						—
+					{/if}
 				</span>
 			</div>
+			{#if rateMode === 'delegate' && selectedDelegate}
+				<div class="preview-item">
+					<span class="preview-label">Management Fee</span>
+					<span class="preview-value">
+						<Amount value={selectedDelegate.fee * 100} decimals={2} suffix="% / year" />
+					</span>
+				</div>
+			{/if}
 			<div class="preview-item">
 				<span class="preview-label">Outstanding Debt</span>
 				<span class="preview-value">
@@ -302,7 +348,7 @@
 			<div class="preview-item">
 				<span
 					class="preview-label"
-					title="Charged when the rate is changed within 7 days of the previous change"
+					title="Charged on a rate change within 7 days of the previous one, and on every delegate join or switch"
 				>
 					Upfront Fee
 				</span>
@@ -322,8 +368,18 @@
 		debt) for any rate change made within 7 days of the previous one, and
 		says nothing about it on-chain. Warn while the cooldown is running, and
 		confirm when it isn't.
+
+		Joining a batch is charged regardless of the cooldown
+		(BorrowerOperations.setInterestBatchManager: "An upfront fee is always
+		charged upon joining a batch"), and switchBatchManager ends in that same
+		join — so in delegate mode the cooldown says nothing about the fee.
 	-->
-	{#if isWithinCooldown && !isZombie}
+	{#if rateMode === 'delegate' && !isZombie}
+		<Alert variant="warning" title="Delegating is not free">
+			Joining or switching a delegate always charges an upfront fee of about a week's interest
+			on your whole debt, regardless of when you last changed your rate.
+		</Alert>
+	{:else if isWithinCooldown && !isZombie}
 		<Alert variant="warning" title="This change is not free">
 			The last rate change on this loan was under 7 days ago, so the protocol adds an upfront
 			fee of about a week's interest on your whole debt. Waiting {cooldownRemaining} avoids it.
@@ -342,33 +398,6 @@
 			<li>Delegating rate management lets a batch manager optimize your rate</li>
 		</ul>
 	</Alert>
-
-	<!-- Delegate Selection (when in delegate mode) -->
-	{#if rateMode === 'delegate'}
-		<div class="delegate-selection">
-			{#if selectedDelegate}
-				<div class="selected-delegate">
-					<span class="delegate-label">Selected Delegate</span>
-					<div class="delegate-info">
-						<span class="delegate-name">{selectedDelegate.name}</span>
-						<span class="delegate-rate">
-							{(Number(selectedDelegate.interestRate) / 1e18 * 100).toFixed(2)}%
-							{#if selectedDelegate.fee > 0}
-								+ {(selectedDelegate.fee * 100).toFixed(2)}% fee
-							{/if}
-						</span>
-					</div>
-					<Button variant="secondary" size="sm" onclick={openDelegateModal}>
-						Change Delegate
-					</Button>
-				</div>
-			{:else}
-				<Button variant="secondary" onclick={openDelegateModal}>
-					Select a Delegate
-				</Button>
-			{/if}
-		</div>
-	{/if}
 
 	{#if isZombie}
 		<Alert variant="warning" title="Interest rate locked">
@@ -401,14 +430,6 @@
 		</Button>
 	{/if}
 </form>
-
-<!-- Delegate Selection Modal -->
-<DelegateModal
-	branchId={loan.branchId}
-	visible={showDelegateModal}
-	onClose={() => showDelegateModal = false}
-	onSelectDelegate={handleDelegateSelect}
-/>
 
 <style>
 	.rate-form {
@@ -480,42 +501,5 @@
 
 	.preview-value.negative {
 		color: var(--color-warning);
-	}
-
-	.delegate-selection {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-16);
-	}
-
-	.selected-delegate {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-12);
-		padding: var(--space-16);
-		background-color: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-	}
-
-	.delegate-label {
-		font-size: var(--text-sm);
-		color: var(--color-content-alt);
-	}
-
-	.delegate-info {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-	}
-
-	.delegate-name {
-		font-size: var(--text-lg);
-		font-weight: var(--weight-semibold);
-	}
-
-	.delegate-rate {
-		font-size: var(--text-base);
-		color: var(--color-content-alt);
 	}
 </style>

@@ -348,7 +348,7 @@
 			{branchId}
 			debt={leverageDebtWei}
 			disabled={isSubmitting}
-			onDelegateChange={(address) => (selectedDelegate = address)}
+			onDelegateChange={(delegate) => (selectedDelegate = delegate.address)}
 		/>
 
 		{#if !hasPrice}
