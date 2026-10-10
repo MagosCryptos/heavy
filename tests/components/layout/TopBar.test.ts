@@ -1,8 +1,9 @@
-import { describe, it, expect, afterEach } from 'vitest';
-import { mount, unmount } from 'svelte';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { mount, unmount, flushSync } from 'svelte';
 import { page } from '$app/state';
 import type { RouteId } from '$app/types';
 import TopBar from '#lib/components/layout/TopBar.svelte';
+import { wallet } from '#lib/stores/index.js';
 
 describe('TopBar', () => {
 	it('renders topbar container', () => {
@@ -95,6 +96,31 @@ describe('TopBar', () => {
 		expect(button?.textContent).toContain('Connect Wallet');
 
 		unmount(component);
+	});
+
+	// A click on the address disconnected the wallet at once
+	it('opens the wallet menu, rather than disconnecting, when the address is clicked', () => {
+		const disconnect = vi.spyOn(wallet, 'disconnectWallet').mockResolvedValue();
+		wallet.address = '0x1234567890123456789012345678901234567890';
+		wallet.isConnected = true;
+		try {
+			const target = document.createElement('div');
+			const component = mount(TopBar, { target });
+			flushSync();
+
+			const button = target.querySelector<HTMLButtonElement>('.wallet-button')!;
+			expect(button.textContent).toContain('0x1234...7890');
+			button.click();
+			flushSync();
+
+			expect(disconnect).not.toHaveBeenCalled();
+			expect(button.getAttribute('aria-expanded')).toBe('true');
+			unmount(component);
+		} finally {
+			wallet.isConnected = false;
+			wallet.address = undefined;
+			disconnect.mockRestore();
+		}
 	});
 
 	describe('links and active section', () => {

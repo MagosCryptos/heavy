@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import type { Path } from '$app/types';
 	import Button from '../ui/Button.svelte';
+	import WalletMenu from './WalletMenu.svelte';
 	import { wallet } from '#lib/stores/index.js';
 
 	interface NavItem {
@@ -40,10 +41,6 @@
 	function handleConnect() {
 		wallet.connect();
 	}
-
-	function handleDisconnect() {
-		wallet.disconnectWallet();
-	}
 </script>
 
 <header class="topbar">
@@ -67,12 +64,7 @@
 
 		<div class="actions">
 			{#if wallet.isConnected && wallet.shortAddress}
-				<button class="wallet-button" onclick={handleDisconnect}>
-					<span class="wallet-address">{wallet.shortAddress}</span>
-					{#if wallet.formattedEthBalance}
-						<span class="wallet-balance">{wallet.formattedEthBalance} ETH</span>
-					{/if}
-				</button>
+				<WalletMenu />
 			{:else}
 				<Button
 					variant="primary"
@@ -155,35 +147,6 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-12);
-	}
-
-	.wallet-button {
-		display: flex;
-		align-items: center;
-		gap: var(--space-8);
-		padding: var(--space-8) var(--space-16);
-		background-color: var(--color-surface-secondary);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		cursor: pointer;
-		transition: all var(--transition-fast);
-	}
-
-	.wallet-button:hover {
-		background-color: var(--color-surface);
-		border-color: var(--color-content-alt);
-	}
-
-	.wallet-address {
-		font-family: var(--font-mono);
-		font-size: var(--text-sm);
-		font-weight: var(--weight-medium);
-		color: var(--color-content);
-	}
-
-	.wallet-balance {
-		font-size: var(--text-xs);
-		color: var(--color-content-alt);
 	}
 
 	/* Hide nav on mobile */
