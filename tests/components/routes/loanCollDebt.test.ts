@@ -356,4 +356,20 @@ describe('loan update tab', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+
+	it(
+		'says only that more collateral than the loan holds cannot be removed',
+		async () => {
+			const target = await mountPage();
+			await switchToRemove(target);
+			fill(target, ['11', '']);
+			await tick();
+
+			expect(target.textContent).toContain(
+				'Cannot remove more collateral than you have deposited.'
+			);
+			expect(target.textContent).not.toContain('Underwater Position');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 });

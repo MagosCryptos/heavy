@@ -144,7 +144,10 @@
 	const raisesRisk = $derived(
 		newLtv === null || currentLtv === null ? newDebt > 0 : newLtv > currentLtv
 	);
-	const shownStatus = $derived(status === 'at-risk' && !raisesRisk ? null : status);
+	// Removing more than the loan holds has its own message; it isn't an
+	// "underwater" position
+	const overdrawn = $derived(newCollateral < 0 || newDebt < 0);
+	const shownStatus = $derived(overdrawn || (status === 'at-risk' && !raisesRisk) ? null : status);
 	let acknowledged = $state(false);
 
 	// What the change takes from the wallet: the collateral added (ETH on the
