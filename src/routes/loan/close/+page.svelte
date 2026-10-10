@@ -19,6 +19,8 @@
 	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { readBoldBalance } from '#lib/web3/index.js';
+	import { ETH_GAS_COMPENSATION } from '#lib/transactions/constants.js';
+	import { formatEther } from 'viem';
 	import { formatNumber } from '#lib/utils/format.js';
 
 	// Extra BOLD requested from the collateral swap above the exact debt so a
@@ -155,6 +157,17 @@
 			boldBalance.current < boldNeeded
 	);
 
+	// The 0.0375 ETH gas deposit paid at opening comes back with the
+	// collateral. Closing with BOLD on an LST branch goes through
+	// BorrowerOperations, which returns it as WETH; the collateral-repay
+	// zapper unwraps it to ETH. The ETH branch's route depends on the trove,
+	// so it isn't named there.
+	const gasDepositNote = $derived(
+		loanData.branchId === 0
+			? `plus the ${formatEther(ETH_GAS_COMPENSATION)} ETH gas deposit`
+			: `plus the ${formatEther(ETH_GAS_COMPENSATION)} ETH gas deposit, returned as ${repayFromCollateral ? 'ETH' : 'WETH'}`
+	);
+
 	let confirmed = $state(false);
 	let isSubmitting = $state(false);
 	let closeError = $state('');
@@ -231,6 +244,7 @@
 				{#if repayFromCollateral}
 					<span class="summary-secondary">after swapping collateral to repay the debt</span>
 				{/if}
+				<span class="summary-secondary">{gasDepositNote}</span>
 			</div>
 
 			<div class="summary-item">

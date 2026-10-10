@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { maxUint256 } from 'viem';
 import type {
 	SetBatchManagerRequest,
 	SwitchBatchManagerRequest,
@@ -14,6 +13,8 @@ const MOCK_TROVE_ID = '12345';
 
 const JOIN_FEE = 100n;
 const REMOVE_FEE = 50n;
+// The batch's current rate, between its 4% minimum and 8% maximum
+const BATCH_RATE = 65000000000000000n;
 
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
@@ -54,6 +55,7 @@ describe('BatchDelegation Flow Integration', () => {
 		mockReadContract = vi.fn(async (_config: unknown, params: { functionName: string }) => {
 			if (params.functionName === 'predictJoinBatchInterestRateUpfrontFee') return JOIN_FEE;
 			if (params.functionName === 'predictRemoveFromBatchUpfrontFee') return REMOVE_FEE;
+			if (params.functionName === 'getLatestBatchData') return { annualInterestRate: BATCH_RATE };
 			throw new Error(`Unexpected readContract: ${params.functionName}`);
 		});
 
@@ -124,8 +126,35 @@ describe('BatchDelegation Flow Integration', () => {
 			expect(predictCall![1].args).toEqual([1n, 12345n, MOCK_BATCH_MANAGER]);
 		});
 
+		// Hints for the bottom of the batch's range pointed the insertion at
+		// the wrong place in the list (gas only)
+		it("takes the insertion hints at the batch's current rate", async () => {
+			const hints = await import('#lib/transactions/hints.js');
+			const { getSetBatchManagerSteps } =
+				await import('#lib/transactions/flows/batchDelegation.js');
+			const steps = await getSetBatchManagerSteps(makeSetRequest());
+			await steps[0].execute();
+
+			const batchRead = mockReadContract.mock.calls.find(
+				(c) => c[1].functionName === 'getLatestBatchData'
+			);
+			expect(batchRead![1]).toMatchObject({
+				address: '0xTroveManager1',
+				args: [MOCK_BATCH_MANAGER]
+			});
+			expect(vi.mocked(hints.getTroveOperationHints)).toHaveBeenCalledWith(1, BATCH_RATE);
+		});
+
 		it('propagates fee-prediction failures instead of submitting', async () => {
-			mockReadContract.mockRejectedValueOnce(new Error('rpc down'));
+			const answer = mockReadContract.getMockImplementation() as (
+				config: unknown,
+				params: { functionName: string }
+			) => Promise<unknown>;
+			mockReadContract.mockImplementation(async (config, params) =>
+				params.functionName === 'predictJoinBatchInterestRateUpfrontFee'
+					? Promise.reject(new Error('rpc down'))
+					: answer(config, params)
+			);
 			const { getSetBatchManagerSteps } =
 				await import('#lib/transactions/flows/batchDelegation.js');
 			const steps = await getSetBatchManagerSteps(makeSetRequest());
@@ -148,7 +177,9 @@ describe('BatchDelegation Flow Integration', () => {
 			};
 		}
 
-		it('calls switchBatchManager with remove/add hints and unlimited fee', async () => {
+		// It was uncapped (maxUint256) while a plain join is capped at the
+		// prediction plus 10%. A switch is a free leave and then a join.
+		it('calls switchBatchManager with remove/add hints and the join fee plus headroom', async () => {
 			const { getSwitchBatchManagerSteps } =
 				await import('#lib/transactions/flows/batchDelegation.js');
 			const steps = await getSwitchBatchManagerSteps(makeSwitchRequest());
@@ -161,7 +192,19 @@ describe('BatchDelegation Flow Integration', () => {
 			expect(call.functionName).toBe('switchBatchManager');
 			expect(call.address).toBe('0xBorrowerOperations1');
 			// [troveId, removeUpper, removeLower, newManager, addUpper, addLower, maxUpfrontFee]
-			expect(call.args).toEqual([12345n, 111n, 222n, MOCK_BATCH_MANAGER, 111n, 222n, maxUint256]);
+			expect(call.args).toEqual([
+				12345n,
+				111n,
+				222n,
+				MOCK_BATCH_MANAGER,
+				111n,
+				222n,
+				(JOIN_FEE * 110n) / 100n
+			]);
+			const predictCall = mockReadContract.mock.calls.find(
+				(c) => c[1].functionName === 'predictJoinBatchInterestRateUpfrontFee'
+			);
+			expect(predictCall![1].args).toEqual([1n, 12345n, MOCK_BATCH_MANAGER]);
 		});
 
 		it('computes hints for both the current and the new rate', async () => {

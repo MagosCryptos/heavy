@@ -24,6 +24,23 @@ export interface LatestTroveData {
 }
 
 /**
+ * A batch's current annual interest rate (TroveManager.getLatestBatchData).
+ * The manager moves it within the batch's range, so a trove joining the batch
+ * is inserted at this rate, not at either end of the range.
+ */
+export async function getBatchInterestRate(
+	branchId: BranchId,
+	batchManager: Address
+): Promise<bigint> {
+	const batch = await readContract(wagmiConfig, {
+		...getBranchContract(branchId, 'TroveManager'),
+		functionName: 'getLatestBatchData',
+		args: [batchManager]
+	});
+	return batch.annualInterestRate;
+}
+
+/**
  * Get the latest trove data including accrued interest
  * This provides real-time debt information including interest that has accrued since last update
  */

@@ -233,4 +233,20 @@ describe('close loan tab', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+
+	// BorrowerOperations returns the gas deposit as WETH on an LST branch,
+	// and the summary didn't say so; the collateral-repay zapper unwraps it
+	it(
+		'says the gas deposit comes back as WETH, or as ETH from collateral',
+		async () => {
+			const target = await mountPage();
+			await tick();
+			expect(target.textContent).toContain('plus the 0.0375 ETH gas deposit, returned as WETH');
+
+			target.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[0]!.click();
+			await tick();
+			expect(target.textContent).toContain('plus the 0.0375 ETH gas deposit, returned as ETH');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 });

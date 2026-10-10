@@ -1,6 +1,5 @@
 // Batch delegation flows (join, leave, switch batch managers)
 
-import { maxUint256 } from 'viem';
 import { getBranchContract, getBranch, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { sendChecked } from '../write';
 import { getTroveOperationHints } from '../hints';
@@ -9,7 +8,7 @@ import {
 	predictRemoveFromBatchUpfrontFee,
 	withFeeHeadroom
 } from '../fees';
-import { assertTroveOwner } from '../troveData';
+import { assertTroveOwner, getBatchInterestRate } from '../troveData';
 import type {
 	SetBatchManagerRequest,
 	SwitchBatchManagerRequest,
@@ -47,11 +46,11 @@ async function executeSetBatchManager(request: SetBatchManagerRequest): Promise<
 	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
 	const troveId = BigInt(request.troveId);
 
-	// Get hints for the batch manager's interest rate
-	const { upperHint, lowerHint } = await getTroveOperationHints(
-		request.branchId,
-		request.minInterestRate // Use min rate for hints
-	);
+	// The trove is inserted at the batch's current rate. Hints for the
+	// bottom of the batch's range point the insertion at the wrong place,
+	// which costs gas walking the list.
+	const batchRate = await getBatchInterestRate(request.branchId, request.batchManager);
+	const { upperHint, lowerHint } = await getTroveOperationHints(request.branchId, batchRate);
 
 	// Joining a batch charges an upfront fee when the trove's rate changed
 	// recently — predict it instead of passing 0, which reverts in that case.
@@ -122,10 +121,14 @@ async function executeSwitchBatchManager(
 	const troveId = BigInt(request.troveId);
 
 	// Hints for the trove's current position (old batch rate) and its
-	// insert position in the new batch
-	const [removeHints, addHints] = await Promise.all([
+	// insert position in the new batch. A switch leaves the old batch at its
+	// own rate, which is free, then joins the new one, which always charges
+	// the join fee: so the join prediction, with the same headroom a plain
+	// join gets, caps it.
+	const [removeHints, addHints, predictedFee] = await Promise.all([
 		getTroveOperationHints(request.branchId, request.currentInterestRate),
-		getTroveOperationHints(request.branchId, request.newInterestRate)
+		getTroveOperationHints(request.branchId, request.newInterestRate),
+		predictJoinBatchUpfrontFee(request.branchId, troveId, request.newBatchManager)
 	]);
 
 	return sendChecked({
@@ -141,9 +144,7 @@ async function executeSwitchBatchManager(
 			request.newBatchManager,
 			addHints.upperHint,
 			addHints.lowerHint,
-			// No exact predictor covers the leave+join combination — pass
-			// unlimited like upstream (switchInterestBatchManager, maxUint256)
-			maxUint256
+			withFeeHeadroom(predictedFee)
 		]
 	});
 }
