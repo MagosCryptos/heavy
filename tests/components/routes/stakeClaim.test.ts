@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { computeUserProxyAddress, USER_PROXY_IMPLEMENTATIONS } from '#lib/governance/userProxy.js';
 
 /**
  * The staking-claim page. The proxy stakes with doSendRewards=false, so a
@@ -8,7 +9,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
  */
 
 const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
-const PROXY = '0x2222222222222222222222222222222222222222' as const;
+// The account's CREATE2 proxy under the test env's Governance address
+const PROXY = computeUserProxyAddress(
+	'0x0000000000000000000000000000000000000003',
+	USER_PROXY_IMPLEMENTATIONS[1]!,
+	ACCOUNT
+);
 const LUSD = '0x5f98805A4E8be255a32880FDeC7F6728C6568bA0' as const;
 const WAD = 10n ** 18n;
 

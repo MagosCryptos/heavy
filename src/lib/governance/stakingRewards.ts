@@ -7,10 +7,11 @@
 // gains and the proxy's whole LUSD and ETH balances. Reading only the
 // pending gains showed 0 / 0 after any top-up and disabled Claim.
 
-import { getBalance, readContracts } from '@wagmi/core';
+import { getBalance, readContract, readContracts } from '@wagmi/core';
 import { erc20Abi } from 'viem';
 import type { Address } from '#lib/types/index.js';
 import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
+import { readUserProxyAddress } from '#lib/governance/userProxy.js';
 
 export interface StakingRewards {
 	lusd: bigint;
@@ -18,16 +19,12 @@ export interface StakingRewards {
 }
 
 export async function readStakingRewards(account: Address): Promise<StakingRewards> {
-	const governance = getProtocolContract('Governance');
 	const lqtyStaking = getProtocolContract('LqtyStaking');
 
-	const [proxy, lusdToken] = await readContracts(wagmiConfig, {
-		allowFailure: false,
-		contracts: [
-			{ ...governance, functionName: 'deriveUserProxyAddress', args: [account] },
-			{ ...lqtyStaking, functionName: 'lusdToken' }
-		]
-	});
+	const [proxy, lusdToken] = await Promise.all([
+		readUserProxyAddress(account),
+		readContract(wagmiConfig, { ...lqtyStaking, functionName: 'lusdToken' })
+	]);
 
 	const [[pendingLusd, pendingEth, proxyLusd], proxyEth] = await Promise.all([
 		readContracts(wagmiConfig, {

@@ -23,6 +23,7 @@ import type {
 	TxFlowLink
 } from '../types';
 import type { Address, InitiativeStatus } from '#lib/types/index.js';
+import { readUserProxyAddress } from '#lib/governance/userProxy.js';
 
 /**
  * Check if the user's staking proxy has been deployed.
@@ -34,7 +35,7 @@ import type { Address, InitiativeStatus } from '#lib/types/index.js';
  * — blocking every user who has staked before.
  */
 async function hasUserProxy(account: Address): Promise<boolean> {
-	const proxyAddress = await getUserProxyAddress(account);
+	const proxyAddress = await readUserProxyAddress(account);
 
 	const bytecode = await getBytecode(wagmiConfig, {
 		address: proxyAddress,
@@ -49,19 +50,6 @@ async function hasUserProxy(account: Address): Promise<boolean> {
 	// existing proxy, guessing "present" stakes without one — so the flow
 	// refuses to be built rather than prompting the wallet on a coin flip.
 	return bytecode !== undefined && bytecode !== '0x';
-}
-
-/**
- * Get user's proxy address
- */
-async function getUserProxyAddress(account: Address): Promise<Address> {
-	const governance = getProtocolContract('Governance');
-
-	return readContract(wagmiConfig, {
-		...governance,
-		functionName: 'deriveUserProxyAddress',
-		args: [account]
-	}) as Promise<Address>;
 }
 
 /**
@@ -91,8 +79,9 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxSt
 		});
 	}
 
-	// Get user proxy address for approval
-	const proxyAddress = await getUserProxyAddress(request.account);
+	// The LQTY approval goes to the user's proxy: computed locally and
+	// confirmed by the RPC, never taken from the RPC alone
+	const proxyAddress = await readUserProxyAddress(request.account);
 
 	// Check if LQTY approval is needed
 	const needsLqtyApproval = await needsApproval(

@@ -17,6 +17,7 @@ import {
 	NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE
 } from './troveData';
 import { describeTxError } from './errors';
+import { USER_PROXY_MISMATCH_MESSAGE } from '#lib/governance/userProxy.js';
 
 export function describeFlowStartError(error: unknown): string {
 	if (!(error instanceof Error) || !error.message) {
@@ -37,6 +38,12 @@ export function describeFlowStartError(error: unknown): string {
 		error.message === NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE
 	) {
 		return `${error.message[0]!.toUpperCase()}${error.message.slice(1)}.`;
+	}
+
+	// The RPC named a different staking proxy than the one computed locally:
+	// approving it could hand LQTY to someone else, so nothing is sent
+	if (error.message === USER_PROXY_MISMATCH_MESSAGE) {
+		return 'Staking is blocked: your RPC reported a different governance proxy address than the one computed for your account. Nothing was sent. Try again later, or switch to a different RPC.';
 	}
 
 	return `Could not prepare the transaction: ${describeTxError(error)}`;
