@@ -1,0 +1,153 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { Address } from '#lib/types/index.js';
+
+/**
+ * The sBOLD vault flows: deposit (approve BOLD to the vault if needed, then
+ * ERC-4626 deposit) and redeem (one ERC-4626 redeem, no approval).
+ */
+
+const ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
+const SBOLD = '0x50bd66d59911f5e086ec87ae43c811e0d059dd11' as Address;
+const TX_HASH = `0x${'ab'.repeat(32)}` as const;
+const AMOUNT = 1234n * 10n ** 18n;
+
+let mockReadContract: ReturnType<typeof vi.fn>;
+let mockSimulate: ReturnType<typeof vi.fn>;
+let mockWrite: ReturnType<typeof vi.fn>;
+
+function mockModules(sboldAddress: string) {
+	vi.doMock('$app/env/public', async (importOriginal) => ({
+		...(await importOriginal<Record<string, string>>()),
+		PUBLIC_CONTRACT_SBOLD: sboldAddress
+	}));
+	vi.doMock('@wagmi/core', async (importOriginal) => ({
+		...(await importOriginal<typeof import('@wagmi/core')>()),
+		readContract: mockReadContract,
+		simulateContract: mockSimulate,
+		writeContract: mockWrite,
+		getBlockNumber: vi.fn().mockResolvedValue(0n)
+	}));
+}
+
+function written(call: number) {
+	return mockWrite.mock.calls[call]![1];
+}
+
+describe('sBOLD flows', () => {
+	beforeEach(() => {
+		vi.resetModules();
+		mockReadContract = vi.fn();
+		mockSimulate = vi.fn().mockResolvedValue({ result: undefined, request: {} });
+		mockWrite = vi.fn().mockResolvedValue(TX_HASH);
+		mockModules(SBOLD);
+	});
+
+	afterEach(() => {
+		vi.doUnmock('$app/env/public');
+		vi.doUnmock('@wagmi/core');
+		vi.resetModules();
+	});
+
+	describe('needsBoldApprovalForSbold', () => {
+		it("reads the account's BOLD allowance to the vault", async () => {
+			mockReadContract.mockResolvedValue(AMOUNT - 1n);
+			const { needsBoldApprovalForSbold } = await import('#lib/transactions/flows/sbold.js');
+			const { getProtocolContract } = await import('#lib/web3/index.js');
+
+			expect(await needsBoldApprovalForSbold(ACCOUNT, AMOUNT)).toBe(true);
+			expect(mockReadContract.mock.calls[0]![1]).toMatchObject({
+				address: getProtocolContract('BoldToken').address,
+				functionName: 'allowance',
+				args: [ACCOUNT, SBOLD]
+			});
+		});
+
+		it('is not needed when the allowance covers the amount', async () => {
+			mockReadContract.mockResolvedValue(AMOUNT);
+			const { needsBoldApprovalForSbold } = await import('#lib/transactions/flows/sbold.js');
+
+			expect(await needsBoldApprovalForSbold(ACCOUNT, AMOUNT)).toBe(false);
+		});
+
+		it('is never needed, and reads nothing, when sBOLD is off', async () => {
+			vi.resetModules();
+			mockModules('');
+			const { needsBoldApprovalForSbold } = await import('#lib/transactions/flows/sbold.js');
+
+			expect(await needsBoldApprovalForSbold(ACCOUNT, AMOUNT)).toBe(false);
+			expect(mockReadContract).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('getSboldDepositSteps', () => {
+		const request = { flowId: 'sboldDeposit', account: ACCOUNT, boldAmount: AMOUNT } as const;
+
+		it('approves exactly the deposit amount to the vault, then deposits it', async () => {
+			mockReadContract.mockResolvedValue(0n);
+			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
+			const { getProtocolContract } = await import('#lib/web3/index.js');
+
+			const steps = await getSboldDepositSteps(request);
+			expect(steps.map((s) => s.id)).toEqual(['approve', 'deposit']);
+
+			await steps[0]!.execute();
+			expect(written(0)).toMatchObject({
+				address: getProtocolContract('BoldToken').address,
+				functionName: 'approve',
+				args: [SBOLD, AMOUNT],
+				account: ACCOUNT,
+				chainId: 1
+			});
+
+			await steps[1]!.execute();
+			expect(written(1)).toMatchObject({
+				address: SBOLD,
+				functionName: 'deposit',
+				args: [AMOUNT, ACCOUNT],
+				account: ACCOUNT,
+				chainId: 1
+			});
+		});
+
+		it('skips the approval when the allowance already covers the deposit', async () => {
+			mockReadContract.mockResolvedValue(AMOUNT);
+			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
+
+			const steps = await getSboldDepositSteps(request);
+			expect(steps.map((s) => s.id)).toEqual(['deposit']);
+		});
+
+		it('doesn’t send a deposit the simulation rejects', async () => {
+			mockReadContract.mockResolvedValue(AMOUNT);
+			mockSimulate.mockRejectedValue(new Error('ERC4626ExceededMaxDeposit'));
+			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
+
+			const [step] = await getSboldDepositSteps(request);
+			await expect(step!.execute()).rejects.toThrow('ERC4626ExceededMaxDeposit');
+			expect(mockWrite).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('getSboldRedeemSteps', () => {
+		it('redeems the shares to the account in one step', async () => {
+			const { getSboldRedeemSteps } = await import('#lib/transactions/flows/sbold.js');
+
+			const steps = await getSboldRedeemSteps({
+				flowId: 'sboldRedeem',
+				account: ACCOUNT,
+				sboldAmount: AMOUNT
+			});
+			expect(steps.map((s) => s.id)).toEqual(['redeem']);
+
+			await steps[0]!.execute();
+			expect(written(0)).toMatchObject({
+				address: SBOLD,
+				functionName: 'redeem',
+				args: [AMOUNT, ACCOUNT, ACCOUNT],
+				account: ACCOUNT,
+				chainId: 1
+			});
+			expect(mockSimulate).toHaveBeenCalledBefore(mockWrite);
+		});
+	});
+});

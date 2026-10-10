@@ -8,7 +8,7 @@ import {
 	CHAIN_CONFIG
 } from '#lib/web3/index.js';
 import { sendChecked } from './write';
-import { erc20Abi, maxUint256 } from 'viem';
+import { erc20Abi } from 'viem';
 import type { Address, BranchId } from '#lib/types/index.js';
 
 /**
@@ -53,14 +53,15 @@ export async function needsApproval(
  *
  * @param tokenAddress - Token contract address
  * @param spender - Address to approve
- * @param amount - Amount to approve (defaults to max uint256 for infinite approval)
+ * @param amount - Amount to approve. Required: every approval in the app is for
+ *   the exact amount the next step spends, as upstream does, never unlimited
  * @returns Transaction hash (a safeTxHash under a Safe, resolved by the context)
  */
 export async function approveToken(
 	account: Address,
 	tokenAddress: Address,
 	spender: Address,
-	amount: bigint = maxUint256
+	amount: bigint
 ): Promise<`0x${string}`> {
 	return sendChecked({
 		address: tokenAddress,
@@ -79,7 +80,7 @@ export async function approveToken(
 export async function approveBold(
 	account: Address,
 	spender: Address,
-	amount: bigint = maxUint256
+	amount: bigint
 ): Promise<`0x${string}`> {
 	const boldToken = getProtocolContract('BoldToken');
 	return approveToken(account, boldToken.address, spender, amount);
@@ -91,7 +92,7 @@ export async function approveBold(
 export async function approveCollateralForBorrowing(
 	account: Address,
 	branchId: BranchId,
-	amount: bigint = maxUint256
+	amount: bigint
 ): Promise<`0x${string}`> {
 	const collToken = getBranchContract(branchId, 'CollToken');
 	const borrowerOps = getBranchContract(branchId, 'BorrowerOperations');
@@ -134,7 +135,7 @@ export async function needsCollateralApprovalForZapper(
 export async function approveCollateralForZapper(
 	account: Address,
 	branchId: BranchId,
-	amount: bigint = maxUint256
+	amount: bigint
 ): Promise<`0x${string}`> {
 	const collToken = getBranchContract(branchId, 'CollToken');
 	const zapper = getBranchContract(branchId, 'LeverageLSTZapper');
@@ -164,7 +165,7 @@ export async function needsBoldApprovalForZapper(
 export async function approveBoldForZapper(
 	account: Address,
 	branchId: BranchId,
-	amount: bigint = maxUint256
+	amount: bigint
 ): Promise<`0x${string}`> {
 	const boldToken = getProtocolContract('BoldToken');
 	const zapper = getBranchContract(branchId, 'LeverageWETHZapper');

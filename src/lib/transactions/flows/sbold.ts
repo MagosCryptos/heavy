@@ -10,7 +10,6 @@ import type {
 	TxStepDefinition,
 	TxFlowLink
 } from '../types';
-import { maxUint256 } from 'viem';
 
 /**
  * Check if BOLD approval is needed for SBOLD deposit
@@ -35,12 +34,13 @@ export async function needsBoldApprovalForSbold(
 }
 
 /**
- * Approve BOLD for SBOLD vault
+ * Approve BOLD for SBOLD vault: the exact deposit amount, as upstream does.
+ * This was the one unlimited approval in the app, leaving the vault able to
+ * pull the wallet's whole BOLD balance for good.
  */
 export async function approveBoldForSbold(
 	account: `0x${string}`,
-	amount: bigint,
-	useInfinite: boolean = true
+	amount: bigint
 ): Promise<`0x${string}`> {
 	if (!isSboldEnabled() || !SBOLD_ADDRESS) {
 		throw new Error('SBOLD is not enabled');
@@ -54,7 +54,7 @@ export async function approveBoldForSbold(
 		chainId: CHAIN_CONFIG.id,
 		account,
 		functionName: 'approve',
-		args: [SBOLD_ADDRESS, useInfinite ? maxUint256 : amount]
+		args: [SBOLD_ADDRESS, amount]
 	});
 }
 
