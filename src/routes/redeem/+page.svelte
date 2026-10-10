@@ -7,6 +7,7 @@
 	import { wallet, prices, shutdown } from '#lib/stores/index.js';
 	import {
 		txContext,
+		describeFlowStartError,
 		getRedeemBoldFlowDefinition,
 		simulateRedemption,
 		redemptionRateToPercent,
@@ -201,10 +202,7 @@
 			});
 		} catch (error) {
 			console.error('Failed to start redeem flow:', error);
-			submitError =
-				error instanceof Error
-					? error.message
-					: 'Failed to start the redemption. Please try again.';
+			submitError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
 		}

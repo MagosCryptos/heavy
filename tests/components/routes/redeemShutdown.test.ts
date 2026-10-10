@@ -167,4 +167,25 @@ describe('shutdown redemption page', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+
+	it(
+		'describes a redemption that could not start without the raw transport error',
+		async () => {
+			const { HttpRequestError } = await import('viem');
+			mockStartFlow.mockRejectedValue(
+				new HttpRequestError({ url: 'https://rpc.example/v2/SECRET_KEY', status: 503 })
+			);
+			const target = await mountPage();
+			setAmount(target, '1500');
+			await submit(target);
+
+			await vi.waitFor(() =>
+				expect(target.textContent).toContain(
+					'Could not prepare the transaction: HTTP request failed.'
+				)
+			);
+			expect(target.textContent).not.toContain('SECRET_KEY');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 });

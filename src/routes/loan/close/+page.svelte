@@ -7,6 +7,7 @@
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		txContext,
+		describeFlowStartError,
 		getCloseTroveFlowDefinition,
 		getCloseLeverageFlowDefinition,
 		getLatestTroveData,
@@ -187,13 +188,16 @@
 			if (repayFromCollateral) {
 				// Re-quote at submit time so the flash-loan size reflects the
 				// current pool price, not a stale on-mount reading
-				if (!latestDebt) throw new Error('Loan details are still loading. Please try again.');
+				if (!latestDebt) {
+					closeError = 'Loan details are still loading. Please try again.';
+					return;
+				}
 				const outputAmount = applySlippage(latestDebt.entireDebt, CLOSE_SLIPPAGE_TOLERANCE, true);
 				const flashLoanAmount = await quoteExactOutput(outputAmount, true, loanData.branchId);
 				if (flashLoanAmount >= latestDebt.entireColl) {
-					throw new Error(
-						'This position cannot be closed from its collateral — the debt is worth more than the collateral. Repay with BOLD instead.'
-					);
+					closeError =
+						'This position cannot be closed from its collateral — the debt is worth more than the collateral. Repay with BOLD instead.';
+					return;
 				}
 				const request: CloseLeverageRequest = {
 					flowId: 'closeLeverage',
@@ -217,8 +221,7 @@
 			}
 		} catch (error) {
 			console.error('Failed to start close flow:', error);
-			closeError =
-				error instanceof Error ? error.message : 'Failed to start the close. Please try again.';
+			closeError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
 		}

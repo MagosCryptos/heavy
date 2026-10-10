@@ -65,6 +65,7 @@ const latestTroveData = {
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockGetLatestTroveData: ReturnType<typeof vi.fn>;
+let mockQuoteExactOutput: ReturnType<typeof vi.fn>;
 let boldBalance: bigint;
 let cleanup: (() => void) | null = null;
 
@@ -114,6 +115,7 @@ describe('close loan tab', () => {
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		boldBalance = 50_000n * WAD;
 		mockGetLatestTroveData = vi.fn().mockResolvedValue(latestTroveData);
+		mockQuoteExactOutput = vi.fn().mockResolvedValue(5n * WAD);
 
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
@@ -142,7 +144,7 @@ describe('close loan tab', () => {
 		// The repay-from-collateral path quotes the swap
 		vi.doMock('#lib/leverage/quotes.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/leverage/quotes.js')>()),
-			quoteExactOutput: vi.fn().mockResolvedValue(5n * WAD)
+			quoteExactOutput: mockQuoteExactOutput
 		}));
 
 		vi.doMock('#lib/web3/index.js', async (importOriginal) => ({
@@ -246,6 +248,51 @@ describe('close loan tab', () => {
 			target.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[0]!.click();
 			await tick();
 			expect(target.textContent).toContain('plus the 0.0375 ETH gas deposit, returned as ETH');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The page showed error.message as is: the ownership guard's internal
+	// wording, or a viem error's full text with the RPC URL in it
+	it(
+		'explains a close that could not start instead of showing the raw error',
+		async () => {
+			const { TROVE_NOT_OWNED_MESSAGE } = await import('#lib/transactions/troveData.js');
+			mockStartFlow.mockRejectedValue(new Error(TROVE_NOT_OWNED_MESSAGE));
+			const target = await mountPage();
+			await confirm(target);
+			await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+
+			closeButton(target).click();
+
+			await vi.waitFor(() =>
+				expect(target.textContent).toContain('This loan belongs to a different account')
+			);
+			expect(target.textContent).not.toContain(TROVE_NOT_OWNED_MESSAGE);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The submit re-quotes; a price move since the preview can leave the
+	// collateral short of the debt
+	it(
+		'refuses a collateral close whose submit-time quote needs all the collateral',
+		async () => {
+			const target = await mountPage();
+			target.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[0]!.click();
+			await confirm(target);
+			await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+
+			mockQuoteExactOutput.mockResolvedValue(10n * WAD);
+			closeButton(target).click();
+
+			await vi.waitFor(() =>
+				expect(target.textContent).toContain(
+					'This position cannot be closed from its collateral — the debt is worth more than the collateral. Repay with BOLD instead.'
+				)
+			);
+			expect(target.textContent).not.toContain('Could not prepare');
+			expect(mockStartFlow).not.toHaveBeenCalled();
 		},
 		MOUNT_TEST_TIMEOUT
 	);

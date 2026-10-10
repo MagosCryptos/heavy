@@ -142,4 +142,34 @@ describe('redeem page', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+
+	// error.message of a viem transport error carries the request URL, the
+	// RPC key included, and the request body
+	it(
+		'describes a redemption that could not start without the raw transport error',
+		async () => {
+			const { HttpRequestError } = await import('viem');
+			mockStartFlow.mockRejectedValue(
+				new HttpRequestError({ url: 'https://rpc.example/v2/SECRET_KEY', status: 503 })
+			);
+			mockSimulate.mockResolvedValue({
+				truncatedBold: 100n * WAD,
+				feePct: 5n * 10n ** 15n,
+				collRedeemed: [WAD, 0n, 0n]
+			});
+			const target = await mountPage();
+			setAmount(target, '100');
+			await vi.waitFor(() => expect(redeemButton(target).disabled).toBe(false), { timeout: 3000 });
+
+			redeemButton(target).click();
+
+			await vi.waitFor(() =>
+				expect(target.textContent).toContain(
+					'Could not prepare the transaction: HTTP request failed.'
+				)
+			);
+			expect(target.textContent).not.toContain('SECRET_KEY');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 });
