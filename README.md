@@ -45,6 +45,7 @@ When the app runs under `/ipfs/` or `/ipns/`, it shows a warning banner saying t
 `.env` is read at build time, so each chain needs its own build:
 
 - The chain, RPC, WalletConnect project ID, subgraph and contract addresses are compiled into the JavaScript.
+- The build compares every contract address in `.env` with the protocol's deployment file, `submodules/bold/contracts/addresses/<chainId>.json`, and stops on any mismatch. The submodule must be checked out for this (`git submodule update --init submodules/bold`). A chain without a deployment file, such as a local one, builds with a warning.
 - `PUBLIC_LIQUITY_STATS_URL`, `PUBLIC_SAFE_API_URL`, `PUBLIC_CONTRACT_SBOLD`, `PUBLIC_YBOLD_ENABLED` and `PUBLIC_YBOLD_URL` are written to `build/_app/env.js` instead. The pages load that file at runtime, so you can edit it after the build to change these values for one deployment.
 
 ### Content Security Policy

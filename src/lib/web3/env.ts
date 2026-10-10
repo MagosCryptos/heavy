@@ -1,3 +1,4 @@
+import { isAddress } from 'viem';
 import type {
 	Address,
 	Branch,
@@ -93,8 +94,19 @@ export function isSafeSupportEnabled(): boolean {
 	return SAFE_API_URL !== '';
 }
 
-// SBOLD/YBOLD external vault configuration (optional)
-export const SBOLD_ADDRESS = (PUBLIC_CONTRACT_SBOLD || null) as Address | null;
+// SBOLD/YBOLD external vault configuration (optional). The sBOLD address
+// can be edited in _app/env.js after the build, past the build-time address
+// check, so a value that isn't an address leaves sBOLD off.
+export const SBOLD_ADDRESS = parseSboldAddress(PUBLIC_CONTRACT_SBOLD);
+
+function parseSboldAddress(value: string): Address | null {
+	if (!value) return null;
+	if (!isAddress(value, { strict: false })) {
+		console.error(`PUBLIC_CONTRACT_SBOLD is not an address ("${value}"); sBOLD is off`);
+		return null;
+	}
+	return value as Address;
+}
 
 export const YBOLD_ENABLED = PUBLIC_YBOLD_ENABLED === 'true';
 export const YBOLD_URL =
