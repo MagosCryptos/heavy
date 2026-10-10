@@ -13,6 +13,7 @@
 	} from '#lib/stores/index.js';
 	import { isSboldEnabled, isYboldEnabled, YBOLD_URL } from '#lib/sbold/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
+	import { formatTvl } from '#lib/utils/format.js';
 
 	// Pool configuration
 	const poolConfigs = [
@@ -24,15 +25,6 @@
 	// Feature flags
 	const showSbold = isSboldEnabled();
 	const showYbold = isYboldEnabled();
-
-	// Format TVL as human-readable string
-	function formatTvl(value: bigint | null | undefined): string {
-		if (!value || value === 0n) return '$0';
-		const num = Number(value) / 1e18;
-		if (num >= 1_000_000) return `$${(num / 1_000_000).toFixed(1)}M`;
-		if (num >= 1_000) return `$${(num / 1_000).toFixed(0)}K`;
-		return `$${num.toFixed(0)}`;
-	}
 
 	// Get APY for a pool (using 7-day average if available, otherwise current)
 	function getApy(symbol: CollateralSymbol): number | null {

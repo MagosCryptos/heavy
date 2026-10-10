@@ -10,8 +10,10 @@
 		debtAmount?: number;
 		depositAmount?: number;
 		earnedAmount?: number;
-		ltv?: number;
-		riskLevel?: 'low' | 'medium' | 'high' | 'critical';
+		/** null when unknown (no price) */
+		ltv?: number | null;
+		/** null when unknown (no price) */
+		riskLevel?: 'low' | 'medium' | 'high' | 'critical' | null;
 		interestRate?: number;
 		apr?: number;
 		href?: string;
@@ -69,7 +71,13 @@
 				</div>
 				<div class="stat">
 					<span class="stat-label">LTV</span>
-					<span class="stat-value"><Amount value={ltv} decimals={1} suffix="%" /></span>
+					<span class="stat-value">
+						{#if ltv !== null}
+							<Amount value={ltv} decimals={1} suffix="%" />
+						{:else}
+							—
+						{/if}
+					</span>
 				</div>
 				<div class="stat">
 					<span class="stat-label">Interest</span>

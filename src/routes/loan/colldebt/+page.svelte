@@ -1,10 +1,19 @@
 <script lang="ts">
-	import { AmountInput } from '#lib/components/forms/index.js';
+	import { AmountInput, RiskAcknowledgment } from '#lib/components/forms/index.js';
 	import { Amount, RiskBadge } from '#lib/components/display/index.js';
 	import { Button, Tabs, Alert } from '#lib/components/ui/index.js';
 	import { wallet, prices, troves } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
-	import { BRANCH_MCR, batchCollateralRatioMessage } from '#lib/utils/risk.js';
+	import {
+		getBranchMCR,
+		getLoanDetails,
+		getLiquidationPrice,
+		getLtv,
+		getPositionRisk,
+		toRiskBadgeLevel,
+		requiresRiskAcknowledgment,
+		batchCollateralRatioMessage
+	} from '#lib/utils/risk.js';
 	import {
 		meetsMinDebt,
 		meetsMinCollateralRatio,
@@ -108,30 +117,35 @@
 	const newCollateralValue = $derived(
 		collateralPrice !== null ? newCollateral * collateralPrice : null
 	);
-	const newLtv = $derived(
-		newCollateralValue !== null
-			? newCollateralValue > 0
-				? (newDebt / newCollateralValue) * 100
-				: 0
-			: null
-	);
-	const newLiquidationPrice = $derived(
-		newDebt > 0 && newCollateral > 0
-			? (newDebt * (BRANCH_MCR[loan.branchId] ?? 1.1)) / newCollateral
-			: 0
-	);
+	// LTV in percent; null without a price, or with no collateral left
+	const ltvPercent = (collateral: number, debt: number) => {
+		const fraction = collateralPrice !== null ? getLtv(collateral, debt, collateralPrice) : null;
+		return fraction === null ? null : fraction * 100;
+	};
+	const newLtv = $derived(ltvPercent(newCollateral, newDebt));
+	const mcr = $derived(getBranchMCR(loan.branchId));
+	const newLiquidationPrice = $derived(getLiquidationPrice(newCollateral, newDebt, mcr) ?? 0);
 
-	const riskLevel = $derived<'low' | 'medium' | 'high' | 'critical' | null>(
-		newLtv === null
-			? null
-			: newLtv < 50
-				? 'low'
-				: newLtv < 70
-					? 'medium'
-					: newLtv < 85
-						? 'high'
-						: 'critical'
+	// The same MCR-relative scale as the rest of the app. Withdrawing all the
+	// collateral against debt is liquidatable, not "low".
+	const riskLevel = $derived.by(() => {
+		const risk = getPositionRisk(newCollateral, newDebt, collateralPrice, loan.branchId);
+		return risk === null ? null : toRiskBadgeLevel(risk);
+	});
+
+	// Borrowing or withdrawing into the at-risk zone asks for the same
+	// acknowledgment as opening there. A change that lowers the LTV isn't held
+	// back for it; a position past liquidation is refused either way.
+	const status = $derived(
+		getLoanDetails(newCollateral, newDebt || null, loan.interestRate || null, mcr, collateralPrice)
+			.status
 	);
+	const currentLtv = $derived(ltvPercent(currentLoan.collateral, currentLoan.debt));
+	const raisesRisk = $derived(
+		newLtv === null || currentLtv === null ? newDebt > 0 : newLtv > currentLtv
+	);
+	const shownStatus = $derived(status === 'at-risk' && !raisesRisk ? null : status);
+	let acknowledged = $state(false);
 
 	// What the change takes from the wallet: the collateral added (ETH on the
 	// ETH branch, which the zapper wraps), or the BOLD repaid
@@ -216,6 +230,9 @@
 			!hasInvalidInput &&
 			collateralError === '' &&
 			debtError === '' &&
+			(!requiresRiskAcknowledgment(shownStatus) || acknowledged) &&
+			shownStatus !== 'liquidatable' &&
+			shownStatus !== 'underwater' &&
 			isValidRemoval &&
 			isValidResultingPosition
 	);
@@ -251,6 +268,7 @@
 				onSuccess: () => {
 					collateralAmount = '';
 					debtAmount = '';
+					acknowledged = false;
 					collateralBalance.refresh();
 					boldBalance.refresh();
 					// Re-read the position on-chain. Leaving the pre-transaction
@@ -355,10 +373,9 @@
 		</div>
 	</div>
 
-	{#if newLtv !== null && newLtv > 80}
-		<Alert variant="warning" title="Warning">
-			High LTV ratio. Your position may be at risk of liquidation.
-		</Alert>
+	<!-- Liquidation-risk acknowledgment gate -->
+	{#if hasAnyChange}
+		<RiskAcknowledgment status={shownStatus} bind:acknowledged />
 	{/if}
 
 	{#if belowBatchFloor}

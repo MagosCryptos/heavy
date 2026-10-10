@@ -30,7 +30,15 @@
 	import { BRANCHES, readCollateralBalance } from '#lib/web3/index.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { formatNumber } from '#lib/utils/format.js';
-	import { BRANCH_MCR, getLoanDetails, batchCollateralRatioMessage } from '#lib/utils/risk.js';
+	import {
+		getBranchMCR,
+		getLoanDetails,
+		getLiquidationPrice,
+		getPositionRisk,
+		toRiskBadgeLevel,
+		requiresRiskAcknowledgment,
+		batchCollateralRatioMessage
+	} from '#lib/utils/risk.js';
 	import {
 		meetsMinDebt,
 		meetsMinCollateralRatio,
@@ -45,9 +53,7 @@
 	import {
 		LEVERAGE_FACTOR_MIN,
 		getMaxLeverageFactor,
-		getLiquidationRisk,
-		roundLeverageFactor,
-		type RiskLevel
+		roundLeverageFactor
 	} from '#lib/utils/leverage.js';
 	import {
 		calculateLeverageParams,
@@ -98,7 +104,7 @@
 	const collateralPrice = $derived(livePrice ?? 0);
 
 	// Min collateral ratio per branch (110% ETH, 120% LSTs)
-	const minCollRatio = $derived(BRANCH_MCR[branchId] ?? 1.1);
+	const minCollRatio = $derived(getBranchMCR(branchId));
 	const maxLeverage = $derived(getMaxLeverageFactor(minCollRatio));
 
 	// What the user typed, parsed exactly; null when a field isn't a number.
@@ -239,9 +245,8 @@
 	const debtWei = $derived(borrowedWei + (upfrontFee.current ?? 0n));
 	const debtAmount = $derived(toFloat(debtWei));
 
-	// Liquidation price = (debt * minCollRatio) / totalDeposit
 	const liquidationPrice = $derived(
-		debtAmount > 0 && totalExposure > 0 ? (debtAmount * minCollRatio) / totalExposure : 0
+		getLiquidationPrice(totalExposure, debtAmount, minCollRatio) ?? 0
 	);
 
 	// LTV = debt / (totalDeposit * price)
@@ -249,8 +254,11 @@
 		totalExposure * collateralPrice > 0 ? debtAmount / (totalExposure * collateralPrice) : 0
 	);
 
-	const maxLtv = $derived(1 / minCollRatio);
-	const riskLevel = $derived<RiskLevel>(getLiquidationRisk(ltv, maxLtv));
+	// null without a price, rather than a "low" read off a price of 0
+	const riskLevel = $derived.by(() => {
+		const risk = getPositionRisk(totalExposure, debtAmount, livePrice, branchId);
+		return risk === null ? null : toRiskBadgeLevel(risk);
+	});
 
 	// Protocol-correct loan status for the leveraged position (uses total
 	// exposure as the collateral), driving the acknowledgment gate below and
@@ -295,7 +303,7 @@
 			leverageFactor <= maxLeverage &&
 			// Require an explicit acknowledgment for an at-risk position, and block
 			// outright when it would be liquidatable or underwater
-			(status !== 'at-risk' || acknowledged) &&
+			(!requiresRiskAcknowledgment(status) || acknowledged) &&
 			status !== 'liquidatable' &&
 			status !== 'underwater' &&
 			!belowBatchFloor
@@ -507,7 +515,11 @@
 					</div>
 					<div class="summary-item">
 						<span class="summary-label">Risk Level</span>
-						<RiskBadge level={riskLevel === 'liquidatable' ? 'critical' : riskLevel} showLabel />
+						{#if riskLevel !== null}
+							<RiskBadge level={riskLevel} showLabel />
+						{:else}
+							<span class="summary-value">—</span>
+						{/if}
 					</div>
 				</div>
 			</div>

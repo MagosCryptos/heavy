@@ -7,6 +7,8 @@ import {
 	getBranchMCR,
 	getMinCollateralRatio,
 	batchCollateralRatioMessage,
+	getPositionRisk,
+	toRiskBadgeLevel,
 	getLiquidationProximity,
 	getCollateralBuffer,
 	requiresRiskAcknowledgment,
@@ -100,10 +102,19 @@ describe('Risk Utilities', () => {
 			expect(details.liquidationPrice).toBeNull();
 		});
 
-		it('handles zero deposit', () => {
+		// Debt against no collateral read as no status at all, and the pages
+		// previewed it as "LTV 0%, Low"
+		it('treats debt against zero collateral as liquidatable', () => {
 			const details = getLoanDetails(0, 1000, 0.05, minCollRatio, collPrice);
 
 			expect(details.ltv).toBeNull();
+			expect(details.status).toBe('liquidatable');
+			expect(details.liquidationRisk).toBe('liquidatable');
+		});
+
+		it('has nothing to assess with zero collateral and no debt', () => {
+			const details = getLoanDetails(0, 0, 0.05, minCollRatio, collPrice);
+
 			expect(details.status).toBeNull();
 		});
 
@@ -208,6 +219,34 @@ describe('Risk Utilities', () => {
 				'Loans in a batch need a collateral ratio of at least 120%.'
 			);
 			expect(batchCollateralRatioMessage(1)).toContain('130%');
+		});
+	});
+
+	// One scale for every page: LTV against 1 / MCR. The pages had a fixed
+	// 50/70/85 scale, under which a liquidatable LST trove read "High" and an
+	// ETH trove 2.8 points short of liquidation read "Critical".
+	describe('getPositionRisk', () => {
+		it('rates the LTV against the branch maximum', () => {
+			// wstETH liquidates past 83.3% LTV
+			expect(getPositionRisk(5, 8500, 2020, 1)).toBe('liquidatable'); // 84.2%
+			expect(getPositionRisk(5, 8500, 2100, 1)).toBe('high'); // 81.0%
+			// ETH liquidates past 90.9%
+			expect(getPositionRisk(5, 8500, 1930, 0)).toBe('high'); // 88.1%
+			expect(getPositionRisk(5, 8500, 4000, 0)).toBe('low'); // 42.5%
+		});
+
+		it('calls debt against no collateral liquidatable', () => {
+			expect(getPositionRisk(0, 2000, 2000, 0)).toBe('liquidatable');
+			expect(getPositionRisk(0, 0, 2000, 0)).toBe('low');
+		});
+
+		it('is unknown without a price', () => {
+			expect(getPositionRisk(5, 8500, null, 0)).toBeNull();
+		});
+
+		it("shows liquidatable as the badge's critical", () => {
+			expect(toRiskBadgeLevel('liquidatable')).toBe('critical');
+			expect(toRiskBadgeLevel('high')).toBe('high');
 		});
 	});
 

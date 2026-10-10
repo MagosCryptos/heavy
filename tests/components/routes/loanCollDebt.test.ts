@@ -217,7 +217,9 @@ describe('loan update tab', () => {
 			await tick();
 
 			expect(target.textContent).not.toContain('Loans in a batch');
-			expect(submitButton(target).disabled).toBe(false);
+			// 85% LTV is at risk on ETH, and asks to be acknowledged
+			target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+			await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -274,6 +276,44 @@ describe('loan update tab', () => {
 			fill(target, ['6', '']);
 
 			await vi.waitFor(() => expect(target.textContent).toContain('Insufficient ETH balance'));
+			expect(submitButton(target).disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// Update Loan had no risk gate: it borrowed up to exactly MCR with a
+	// generic alert past 80% LTV, which on wstETH and rETH is already past
+	// the at-risk line
+	it(
+		'asks to acknowledge a borrow into the at-risk zone, and not a repayment',
+		async () => {
+			const target = await mountPage();
+			fill(target, ['', '7000']); // 85% LTV
+			await tick();
+
+			expect(target.textContent).toContain('I understand the liquidation risk');
+			expect(submitButton(target).disabled).toBe(true);
+
+			// From that same loan, a repayment only lowers the risk
+			await switchToRemove(target);
+			fill(target, ['', '100']);
+			await tick();
+			expect(target.textContent).not.toContain('I understand the liquidation risk');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// Withdrawing every coin previewed "LTV 0%" and "Low Risk"
+	it(
+		'calls debt against no collateral critical, with no LTV',
+		async () => {
+			const target = await mountPage();
+			await switchToRemove(target);
+			fill(target, ['10', '']);
+			await tick();
+
+			expect(previewValue(target, 'New LTV')).toBe('—');
+			expect(target.querySelector('.risk-badge')?.textContent).toContain('Critical');
 			expect(submitButton(target).disabled).toBe(true);
 		},
 		MOUNT_TEST_TIMEOUT

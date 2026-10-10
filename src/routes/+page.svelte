@@ -15,6 +15,8 @@
 		liquityStats
 	} from '#lib/stores/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
+	import { buildLoanView } from '#lib/utils/loanView.js';
+	import { formatTvl } from '#lib/utils/format.js';
 
 	// Fetch protocol stats on page load
 	$effect(() => {
@@ -33,24 +35,22 @@
 		}
 	});
 
-	// Map troves to borrow position cards
+	// Map troves to borrow position cards. Without a price, LTV and risk show
+	// as unknown rather than as 0% and a guess.
 	const borrowPositionCards = $derived(
-		troves.activeTroves.map((t) => ({
-			type: 'borrow' as const,
-			collateralSymbol: t.collateralSymbol,
-			collateralAmount: Number(t.deposit) / 1e18,
-			debtAmount: Number(t.debt) / 1e18,
-			interestRate: t.interestRatePercent,
-			ltv: t.collateralRatio ? (100 / t.collateralRatio) * 100 : undefined,
-			riskLevel: t.collateralRatio
-				? t.collateralRatio > 200
-					? ('low' as const)
-					: t.collateralRatio > 150
-						? ('medium' as const)
-						: ('high' as const)
-				: ('medium' as const),
-			href: resolve('loan/colldebt/') + `?coll=${t.collateralIndex}&trove=${t.troveId}`
-		}))
+		troves.activeTroves.map((t) => {
+			const view = buildLoanView(t, prices.getPrice(t.collateralSymbol as CollateralSymbol));
+			return {
+				type: 'borrow' as const,
+				collateralSymbol: t.collateralSymbol,
+				collateralAmount: view.collateralAmount,
+				debtAmount: view.debtAmount,
+				interestRate: view.interestRate,
+				ltv: view.ltv,
+				riskLevel: view.riskLevel,
+				href: resolve('loan/colldebt/') + `?coll=${t.collateralIndex}&trove=${t.troveId}`
+			};
+		})
 	);
 
 	// Map earn positions to PositionCard format
@@ -119,15 +119,6 @@
 			activeTroves: protocolStats.getBranchStats('RETH')?.activeTroves ?? 0
 		}
 	]);
-
-	// Format pool TVL
-	function formatTvl(value: bigint | undefined): string {
-		if (value === undefined || value === 0n) return '-';
-		const num = Number(value) / 1e18;
-		if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
-		if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
-		return num.toFixed(0);
-	}
 
 	// Earn pools with real TVL and APRs
 	const earnPoolsData = $derived([
@@ -322,7 +313,7 @@
 								{#if pools.loading}
 									<LoadingSpinner size="sm" />
 								{:else}
-									${pool.poolSize}
+									{pool.poolSize}
 								{/if}
 							</td>
 							<td>

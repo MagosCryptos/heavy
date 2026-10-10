@@ -284,6 +284,21 @@ describe('borrow form: typed amounts to calldata', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// A deposit of 0 against debt previewed as "Low Risk"
+	it(
+		'calls a loan with no collateral critical',
+		async () => {
+			const target = await mountPage();
+			fill(target, ['0', '2000', '5']);
+			await tick();
+
+			expect(target.querySelector('.risk-badge')?.textContent).toContain('Critical');
+			expect(summaryValue(target, 'Loan to Value')).toBe('—');
+			expect(submitButton(target).disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'flags text that is not a number and keeps the form from submitting',
 		async () => {

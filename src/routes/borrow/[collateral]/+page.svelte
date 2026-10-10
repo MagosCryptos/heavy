@@ -24,7 +24,16 @@
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { parseEther, formatEther, maxUint256 } from 'viem';
 	import type { BranchId, Address } from '#lib/types/index.js';
-	import { BRANCH_MCR, getLoanDetails, batchCollateralRatioMessage } from '#lib/utils/risk.js';
+	import {
+		getBranchMCR,
+		getLoanDetails,
+		getLiquidationPrice,
+		getLtv,
+		getPositionRisk,
+		toRiskBadgeLevel,
+		requiresRiskAcknowledgment,
+		batchCollateralRatioMessage
+	} from '#lib/utils/risk.js';
 	import {
 		meetsMinDebt,
 		meetsMinCollateralRatio,
@@ -165,28 +174,31 @@
 	const debtValue = $derived(
 		borrowValue + (upfrontFee.current === null ? 0 : toFloat(upfrontFee.current))
 	);
-	const ltv = $derived(
-		depositValue !== null ? (depositValue > 0 ? (debtValue / depositValue) * 100 : 0) : null
-	);
-	const liquidationPrice = $derived(
-		debtValue > 0 && depositNumber > 0
-			? (debtValue * (BRANCH_MCR[branchId] ?? 1.1)) / depositNumber
-			: 0
-	);
-
-	const riskLevel = $derived<'low' | 'medium' | 'high' | 'critical' | null>(
-		ltv === null ? null : ltv < 50 ? 'low' : ltv < 70 ? 'medium' : ltv < 85 ? 'high' : 'critical'
-	);
+	// Nothing to assess until a deposit is typed. A deposit of 0 against debt
+	// is liquidatable, not "low".
+	const hasDeposit = $derived(depositWei !== null);
+	const mcr = $derived(getBranchMCR(branchId));
+	const ltv = $derived.by(() => {
+		const fraction =
+			collateralPrice !== null ? getLtv(depositNumber, debtValue, collateralPrice) : null;
+		return fraction === null ? null : fraction * 100;
+	});
+	const liquidationPrice = $derived(getLiquidationPrice(depositNumber, debtValue, mcr) ?? 0);
+	const riskLevel = $derived.by(() => {
+		if (!hasDeposit) return null;
+		const risk = getPositionRisk(depositNumber, debtValue, collateralPrice, branchId);
+		return risk === null ? null : toRiskBadgeLevel(risk);
+	});
 
 	// Protocol-correct loan status (healthy / at-risk / liquidatable /
 	// underwater) from the shared risk model — drives the acknowledgment gate
 	// below and mirrors the reference frontend's agreeToLiquidationRisk flow.
 	const loanDetails = $derived(
 		getLoanDetails(
-			depositNumber || null,
+			hasDeposit ? depositNumber : null,
 			debtValue || null,
 			ratePercent || null,
-			BRANCH_MCR[branchId] ?? 1.1,
+			mcr,
 			collateralPrice
 		)
 	);
@@ -220,7 +232,7 @@
 				: ratePercent !== null && isValidInterestRate(ratePercent)) &&
 			// Require an explicit acknowledgment for an at-risk open, and block
 			// outright when the position would be liquidatable or underwater
-			(status !== 'at-risk' || acknowledged) &&
+			(!requiresRiskAcknowledgment(status) || acknowledged) &&
 			status !== 'liquidatable' &&
 			status !== 'underwater' &&
 			!belowBatchFloor

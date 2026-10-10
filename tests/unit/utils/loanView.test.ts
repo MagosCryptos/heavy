@@ -50,12 +50,13 @@ describe('buildLoanView', () => {
 	});
 
 	it('computes ltv, liquidation price, and risk from the price', () => {
-		// collValue = 5 * 2450 = 12250; ltv = 8500/12250 = 69.39% -> medium
+		// collValue = 5 * 2450 = 12250; ltv = 8500/12250 = 69.39%, which is
+		// 83% of the 83.3% wstETH maximum -> high
 		const view = buildLoanView(makeTrove(), 2450);
 		expect(view.ltv).toBeCloseTo(69.39, 1);
 		// WSTETH branch (index 1) has a 120% MCR
 		expect(view.liquidationPrice).toBeCloseTo((8500 * 1.2) / 5, 6);
-		expect(view.riskLevel).toBe('medium');
+		expect(view.riskLevel).toBe('high');
 	});
 
 	it('uses the branch MCR for the liquidation price (110% ETH, 120% LSTs)', () => {
@@ -65,14 +66,18 @@ describe('buildLoanView', () => {
 		expect(reth.liquidationPrice).toBeCloseTo((8500 * 1.2) / 5, 6);
 	});
 
-	it('maps ltv thresholds to risk levels', () => {
+	// The fixed 50/70/85 scale called a wstETH trove past its 83.3%
+	// liquidation LTV "high", and an ETH trove short of its 90.9% "critical"
+	it('rates risk against the branch maximum LTV', () => {
 		const trove = makeTrove();
 		// price 4000 -> ltv 42.5% -> low
 		expect(buildLoanView(trove, 4000).riskLevel).toBe('low');
 		// price 2100 -> ltv 80.95% -> high
 		expect(buildLoanView(trove, 2100).riskLevel).toBe('high');
-		// price 1900 -> ltv 89.5% -> critical
-		expect(buildLoanView(trove, 1900).riskLevel).toBe('critical');
+		// price 2020 -> ltv 84.2%, past the wstETH maximum -> critical
+		expect(buildLoanView(trove, 2020).riskLevel).toBe('critical');
+		// The same LTV on ETH, whose maximum is 90.9%, is high
+		expect(buildLoanView(makeTrove({ collateralIndex: 0 }), 2020).riskLevel).toBe('high');
 	});
 
 	it('handles a zero-debt trove without dividing by zero', () => {

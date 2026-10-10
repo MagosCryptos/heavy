@@ -11,7 +11,7 @@ import {
 } from './leverage';
 
 // Re-export for convenience
-export { type RiskLevel, getLiquidationRisk, MAX_LTV_ALLOWED_RATIO };
+export { type RiskLevel, getLiquidationRisk, getLiquidationPrice, getLtv, MAX_LTV_ALLOWED_RATIO };
 
 /**
  * Loan status indicating the health of a position
@@ -109,6 +109,9 @@ export function getLoanDetails(
 	// Calculate deposit value in USD
 	const depositUsd = deposit !== null && collPrice !== null ? deposit * collPrice : null;
 
+	// Debt against no collateral can only be liquidated
+	const noCollateral = deposit === 0 && debt !== null && debt > 0;
+
 	// Calculate LTV
 	let ltv: number | null = null;
 	if (debt !== null && depositUsd !== null && depositUsd > 0) {
@@ -119,7 +122,9 @@ export function getLoanDetails(
 
 	// Determine loan status
 	let status: LoanStatus = null;
-	if (ltv === null) {
+	if (noCollateral) {
+		status = 'liquidatable';
+	} else if (ltv === null) {
 		status = null;
 	} else if ((deposit !== null && deposit < 0) || ltv > 1) {
 		status = 'underwater';
@@ -136,7 +141,11 @@ export function getLoanDetails(
 	const maxDebtAllowed = depositUsd !== null && depositUsd > 0 ? depositUsd * maxLtvAllowed : null;
 
 	// Calculate liquidation risk
-	const liquidationRisk = ltv !== null ? getLiquidationRisk(ltv, maxLtv) : null;
+	const liquidationRisk = noCollateral
+		? 'liquidatable'
+		: ltv !== null
+			? getLiquidationRisk(ltv, maxLtv)
+			: null;
 
 	// Calculate leverage factor
 	const leverageFactor = ltv !== null ? getLeverageFactorFromLtv(ltv) : null;
@@ -170,6 +179,30 @@ export function getLoanDetails(
 		leverageFactor,
 		depositPreLeverage
 	};
+}
+
+/**
+ * The liquidation risk of a position, on the one scale every page uses: its
+ * LTV against the branch's maximum, 1 / MCR. Debt against no collateral is
+ * liquidatable. null without a price.
+ */
+export function getPositionRisk(
+	collateral: number,
+	debt: number,
+	price: number | null,
+	branchId: number
+): RiskLevel | null {
+	if (price === null) return null;
+	const value = collateral * price;
+	if (!(value > 0)) return debt > 0 ? 'liquidatable' : 'low';
+	return getLiquidationRisk(debt / value, 1 / getBranchMCR(branchId));
+}
+
+/** What RiskBadge shows; it calls a liquidatable position "critical" */
+export type RiskBadgeLevel = 'low' | 'medium' | 'high' | 'critical';
+
+export function toRiskBadgeLevel(risk: RiskLevel): RiskBadgeLevel {
+	return risk === 'liquidatable' ? 'critical' : risk;
 }
 
 /**

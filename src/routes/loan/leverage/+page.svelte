@@ -11,19 +11,22 @@
 		predictAdjustTroveUpfrontFee,
 		type UpdateLeverageRequest
 	} from '#lib/transactions/index.js';
-	import {
-		getMaxLeverageFactor,
-		getLiquidationRisk,
-		calculateLeverageFromPosition,
-		type RiskLevel
-	} from '#lib/utils/leverage.js';
+	import { getMaxLeverageFactor, calculateLeverageFromPosition } from '#lib/utils/leverage.js';
 	import {
 		quoteLeverageChange,
 		InsufficientLiquidityError,
 		type LeverageChangeQuote
 	} from '#lib/leverage/index.js';
 	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
-	import { BRANCH_MCR, getLoanDetails, batchCollateralRatioMessage } from '#lib/utils/risk.js';
+	import {
+		getBranchMCR,
+		getLoanDetails,
+		getLiquidationPrice,
+		getPositionRisk,
+		toRiskBadgeLevel,
+		requiresRiskAcknowledgment,
+		batchCollateralRatioMessage
+	} from '#lib/utils/risk.js';
 	import {
 		MIN_DEBT_BOLD,
 		meetsMinDebt,
@@ -79,7 +82,7 @@
 	});
 
 	// Min collateral ratio from the shared branch map (default 110%)
-	const minCollRatio = $derived(BRANCH_MCR[loan.branchId] ?? 1.1);
+	const minCollRatio = $derived(getBranchMCR(loan.branchId));
 	const maxLeverage = $derived(getMaxLeverageFactor(minCollRatio));
 
 	// Calculate projected values
@@ -214,9 +217,12 @@
 			? projectedDebt / (projectedDeposit * collateralPrice)
 			: 0
 	);
-	const projectedRisk = $derived<RiskLevel>(getLiquidationRisk(projectedLtv, 1 / minCollRatio));
+	const projectedRisk = $derived.by(() => {
+		const risk = getPositionRisk(projectedDeposit, projectedDebt, livePrice, loan.branchId);
+		return risk === null ? null : toRiskBadgeLevel(risk);
+	});
 	const projectedLiquidationPrice = $derived(
-		projectedDeposit > 0 ? (projectedDebt * minCollRatio) / projectedDeposit : 0
+		getLiquidationPrice(projectedDeposit, projectedDebt, minCollRatio) ?? 0
 	);
 
 	// Levering up asks for the same acknowledgment as opening at that risk,
@@ -262,7 +268,7 @@
 			!hitsMinDebtFloor &&
 			targetLeverage >= 1 &&
 			targetLeverage <= maxLeverage &&
-			(status !== 'at-risk' || acknowledged) &&
+			(!requiresRiskAcknowledgment(status) || acknowledged) &&
 			status !== 'liquidatable' &&
 			status !== 'underwater' &&
 			!belowBatchFloor
@@ -451,11 +457,11 @@
 				</div>
 				<div class="stat">
 					<span class="stat-label">Risk Level</span>
-					<!-- RiskBadge has no 'liquidatable' level — map to its severest -->
-					<RiskBadge
-						level={projectedRisk === 'liquidatable' ? 'critical' : projectedRisk}
-						showLabel
-					/>
+					{#if projectedRisk !== null}
+						<RiskBadge level={projectedRisk} showLabel />
+					{:else}
+						<span class="stat-value">—</span>
+					{/if}
 				</div>
 			</div>
 		</div>

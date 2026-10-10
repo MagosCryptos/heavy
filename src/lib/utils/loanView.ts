@@ -8,7 +8,14 @@
 
 import type { FormattedTrove } from '#lib/graphql/index.js';
 import type { BranchId } from '#lib/types/index.js';
-import { BRANCH_MCR } from './risk';
+import {
+	getBranchMCR,
+	getLiquidationPrice,
+	getLtv,
+	getPositionRisk,
+	toRiskBadgeLevel,
+	type RiskBadgeLevel
+} from './risk';
 
 export interface LoanView {
 	/** Composite subgraph id — display/lookup only, not BigInt-parseable */
@@ -22,11 +29,11 @@ export interface LoanView {
 	/** Percent, e.g. 5.5 for 5.5% */
 	interestRate: number;
 	batchManager: string | null;
-	/** null while no live price is available — never a guessed value */
+	/** null while no live price is available, or with no collateral — never a guessed value */
 	ltv: number | null;
 	liquidationPrice: number;
 	/** null while no live price is available */
-	riskLevel: 'low' | 'medium' | 'high' | 'critical' | null;
+	riskLevel: RiskBadgeLevel | null;
 }
 
 export function buildLoanView(trove: FormattedTrove, price: number | undefined): LoanView {
@@ -34,20 +41,15 @@ export function buildLoanView(trove: FormattedTrove, price: number | undefined):
 	const debtAmount = Number(trove.debt) / 1e18;
 	// Without a live price, LTV and risk are unknown — surface that rather
 	// than computing misleading numbers from a placeholder price
-	const collateralValue = price !== undefined ? collateralAmount * price : null;
-	const ltv =
-		collateralValue !== null && collateralValue > 0
-			? (debtAmount / collateralValue) * 100
-			: collateralValue !== null
-				? 0
-				: null;
+	const ltvFraction = price !== undefined ? getLtv(collateralAmount, debtAmount, price) : null;
+	const ltv = ltvFraction === null ? null : ltvFraction * 100;
 	// Liquidation threshold is the branch MCR (110% ETH, 120% LSTs) —
 	// price-independent
-	const mcr = BRANCH_MCR[trove.collateralIndex] ?? 1.1;
 	const liquidationPrice =
-		debtAmount > 0 && collateralAmount > 0 ? (debtAmount * mcr) / collateralAmount : 0;
-	const riskLevel: LoanView['riskLevel'] =
-		ltv === null ? null : ltv < 50 ? 'low' : ltv < 70 ? 'medium' : ltv < 85 ? 'high' : 'critical';
+		getLiquidationPrice(collateralAmount, debtAmount, getBranchMCR(trove.collateralIndex)) ?? 0;
+	// The same MCR-relative scale as every other page
+	const risk = getPositionRisk(collateralAmount, debtAmount, price ?? null, trove.collateralIndex);
+	const riskLevel = risk === null ? null : toRiskBadgeLevel(risk);
 
 	return {
 		id: trove.id,
