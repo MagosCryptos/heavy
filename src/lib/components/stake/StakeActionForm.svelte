@@ -12,6 +12,11 @@
 		type UnstakeLqtyRequest
 	} from '#lib/transactions/index.js';
 	import { readLqtyBalance } from '#lib/web3/index.js';
+	import {
+		exceedsBalance,
+		insufficientBalanceMessage,
+		exceedsPositionMessage
+	} from '#lib/validation/balance.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import type { Address } from '#lib/types/index.js';
 	import { formatEther } from 'viem';
@@ -68,6 +73,17 @@
 				: ''
 			: stakedLqty > 0n
 				? formatEther(stakedLqty)
+				: ''
+	);
+
+	// Said in the field, rather than leaving the button disabled with no reason
+	const amountError = $derived(
+		isStake
+			? exceedsBalance(amountBn, lqtyBalance.current)
+				? insufficientBalanceMessage('LQTY')
+				: ''
+			: exceedsBalance(amountBn, stakedLqty)
+				? exceedsPositionMessage('stake')
 				: ''
 	);
 
@@ -152,7 +168,7 @@
 		label={isStake ? 'Amount to Stake' : 'Amount to Unstake'}
 		{maxValue}
 		placeholder="0.00"
-		error={isInvalidNumber(amount) ? INVALID_NUMBER_MESSAGE : ''}
+		error={isInvalidNumber(amount) ? INVALID_NUMBER_MESSAGE : amountError}
 	/>
 
 	<!-- Preview -->

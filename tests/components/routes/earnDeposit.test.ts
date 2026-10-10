@@ -138,6 +138,22 @@ describe('earn pool page: deposit amount', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The button disabled itself with no reason given
+	it(
+		'says when the deposit is more than the wallet holds',
+		async () => {
+			const target = await mountPage();
+			await settle();
+
+			setDeposit(target, '10000.01');
+			await tick();
+
+			expect(target.textContent).toContain('Insufficient BOLD balance');
+			expect(depositButton(target).disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// The page cleared the field after any flow, failed ones included (backlog
 	// 1.1), and refreshed nothing after one that succeeded through Retry
 	it(

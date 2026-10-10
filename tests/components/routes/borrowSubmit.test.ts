@@ -27,6 +27,9 @@ const delegate: Delegate = {
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockPredictFee: ReturnType<typeof vi.fn>;
+let collateral = 'eth';
+// The wallet's ETH; on the ETH branch the collateral balance is 100 ETH
+let ethBalance: bigint | undefined;
 let cleanup: (() => void) | null = null;
 
 // Mounting a route page pulls the whole form tree.
@@ -95,9 +98,18 @@ describe('borrow form: typed amounts to calldata', () => {
 
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		mockPredictFee = vi.fn().mockResolvedValue(0n);
+		collateral = 'eth';
+		ethBalance = undefined;
 
 		vi.doMock('$app/state', () => ({
-			page: { params: { collateral: 'eth' }, url: new URL('http://localhost/borrow/eth') }
+			page: {
+				params: {
+					get collateral() {
+						return collateral;
+					}
+				},
+				url: new URL('http://localhost/borrow/eth')
+			}
 		}));
 
 		vi.doMock('#lib/stores/index.js', () => ({
@@ -107,9 +119,12 @@ describe('borrow form: typed amounts to calldata', () => {
 				isSafe: false,
 				chainId: 1,
 				connect: vi.fn(),
-				onContextChange: () => () => {}
+				onContextChange: () => () => {},
+				get ethBalance() {
+					return ethBalance;
+				}
 			},
-			prices: { formattedPrices: { ETH: 2500 } },
+			prices: { formattedPrices: { ETH: 2500, WSTETH: 3000 } },
 			shutdown: { isBranchShutdown: () => false },
 			protocolStats: {
 				loading: false,
@@ -223,6 +238,47 @@ describe('borrow form: typed amounts to calldata', () => {
 			expect(target.textContent).toContain(
 				'Loans in a batch need a collateral ratio of at least 120%.'
 			);
+			expect(submitButton(target).disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The open sends the collateral and the 0.0375 ETH gas deposit as ETH. The
+	// form refused neither, and the open reverted.
+	it(
+		'says when the deposit, or the deposit with the gas deposit, is more than the wallet holds',
+		async () => {
+			const target = await mountPage();
+			fill(target, ['100', '2000', '5']);
+			await vi.waitFor(() =>
+				expect(target.textContent).toContain('also takes a 0.0375 ETH gas deposit')
+			);
+			expect(submitButton(target).disabled).toBe(true);
+
+			fill(target, ['100.5', '2000', '5']);
+			await tick();
+			expect(target.textContent).toContain('Insufficient ETH balance');
+			expect(submitButton(target).disabled).toBe(true);
+
+			fill(target, ['99.9', '2000', '5']);
+			await tick();
+			expect(submitButton(target).disabled).toBe(false);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// An LST open pulls the token but sends the gas deposit as ETH; without
+	// it the approval mined and the open reverted
+	it(
+		'asks for the gas deposit in ETH on an LST branch',
+		async () => {
+			collateral = 'wsteth';
+			ethBalance = 10n ** 16n; // 0.01 ETH
+			const target = await mountPage();
+			fill(target, ['1', '2000', '5']);
+			await tick();
+
+			expect(target.textContent).toContain('Not enough ETH');
 			expect(submitButton(target).disabled).toBe(true);
 		},
 		MOUNT_TEST_TIMEOUT

@@ -377,6 +377,19 @@ describe('multiply form: preview and submit from the quote', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The wallet holds 100 ETH; the open reverted on anything more
+	it(
+		'says when the deposit is more than the wallet holds',
+		async () => {
+			const target = await mountPage();
+			setInput(deposit(target), '150');
+
+			await vi.waitFor(() => expect(target.textContent).toContain('Insufficient ETH balance'));
+			expect(submitButton(target).disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'flags a deposit that is not a number and does not quote it',
 		async () => {

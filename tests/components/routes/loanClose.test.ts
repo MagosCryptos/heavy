@@ -1,0 +1,200 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { FormattedTrove } from '#lib/graphql/index.js';
+import type { LoanView } from '#lib/utils/loanView.js';
+
+/**
+ * The Close Loan tab. Repaying from the wallet burns the entire debt as of
+ * the block the close lands in, so the wallet has to hold it.
+ */
+
+const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
+const WAD = 10n ** 18n;
+
+function makeTrove(overrides: Partial<FormattedTrove> = {}): FormattedTrove {
+	return {
+		id: '1:123',
+		troveId: '123',
+		collateralIndex: 1,
+		collateralSymbol: 'WSTETH',
+		status: 'active',
+		deposit: 10n * WAD,
+		debt: 10_000n * WAD,
+		interestRate: 55_000000000000000n,
+		interestRatePercent: 5.5,
+		collateralRatio: null,
+		isInBatch: false,
+		batchManager: null,
+		createdAt: new Date(0),
+		updatedAt: new Date(0),
+		mightBeLeveraged: false,
+		isZombie: false,
+		lastInterestRateAdjTime: 0n,
+		...overrides
+	};
+}
+
+function makeLoan(trove: FormattedTrove): LoanView {
+	return {
+		id: trove.id,
+		troveId: trove.troveId,
+		branchId: 1,
+		collateralSymbol: 'WSTETH',
+		collateralAmount: Number(trove.deposit) / 1e18,
+		debtAmount: Number(trove.debt) / 1e18,
+		interestRate: trove.interestRatePercent,
+		batchManager: trove.batchManager,
+		ltv: 50,
+		liquidationPrice: 1100,
+		riskLevel: 'low'
+	};
+}
+
+// The live debt: 10,000 BOLD recorded plus 20 of interest
+const latestTroveData = {
+	entireDebt: 10_020n * WAD,
+	entireColl: 10n * WAD,
+	redistBoldDebtGain: 0n,
+	redistCollGain: 0n,
+	accruedInterest: 20n * WAD,
+	recordedDebt: 10_000n * WAD,
+	annualInterestRate: 55_000000000000000n,
+	weightedRecordedDebt: 0n,
+	accruedBatchManagementFee: 0n,
+	lastInterestRateAdjTime: 0n
+};
+
+let mockStartFlow: ReturnType<typeof vi.fn>;
+let boldBalance: bigint;
+let cleanup: (() => void) | null = null;
+
+// Mounting a route page pulls the whole form tree.
+const MOUNT_TEST_TIMEOUT = 30_000;
+
+async function mountPage(trove = makeTrove()) {
+	const { mount, unmount } = await import('svelte');
+	const Page = (await import('../../../src/routes/loan/close/+page.svelte')).default;
+
+	const target = document.createElement('div');
+	document.body.appendChild(target);
+	const component = mount(Page, {
+		target,
+		props: {},
+		context: new Map([['loan', { trove, loan: makeLoan(trove) }]])
+	});
+
+	cleanup = () => {
+		unmount(component);
+		target.remove();
+		cleanup = null;
+	};
+
+	return target;
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function closeButton(target: HTMLElement) {
+	return [...target.querySelectorAll('button')].find((el) =>
+		el.textContent?.includes('Close Loan & Withdraw Collateral')
+	) as HTMLButtonElement;
+}
+
+// The second checkbox; the first picks the repay method
+async function confirm(target: HTMLElement) {
+	target.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1]!.click();
+	await tick();
+}
+
+describe('close loan tab', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.resetModules();
+
+		mockStartFlow = vi.fn().mockResolvedValue(true);
+		boldBalance = 50_000n * WAD;
+
+		vi.doMock('#lib/stores/index.js', () => ({
+			wallet: {
+				address: ACCOUNT,
+				isConnected: true,
+				isSafe: false,
+				chainId: 1,
+				connect: vi.fn(),
+				onContextChange: () => () => {}
+			},
+			prices: { getPrice: () => 2000 },
+			troves: { fetchLiveData: vi.fn() }
+		}));
+
+		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
+			getLatestTroveData: vi.fn().mockResolvedValue(latestTroveData),
+			getCloseTroveFlowDefinition: vi.fn(() => ({
+				title: 'Close',
+				getSteps: vi.fn(),
+				getSuccessMessage: () => 'ok'
+			}))
+		}));
+
+		// The repay-from-collateral path quotes the swap
+		vi.doMock('#lib/leverage/quotes.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/leverage/quotes.js')>()),
+			quoteExactOutput: vi.fn().mockResolvedValue(5n * WAD)
+		}));
+
+		vi.doMock('#lib/web3/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/web3/index.js')>()),
+			readBoldBalance: vi.fn(async () => boldBalance)
+		}));
+	});
+
+	afterEach(() => {
+		cleanup?.();
+		vi.resetModules();
+	});
+
+	// Closing burns the entire debt plus whatever interest accrues before it
+	// lands. The page never read the balance, and the close reverted (on the
+	// ETH branch, after its approval had mined).
+	it(
+		'asks the wallet for the debt plus 0.1% before closing with BOLD',
+		async () => {
+			// 10,020 owed; 10,030.02 needed with the buffer
+			boldBalance = 10_030n * WAD;
+			const target = await mountPage();
+			await confirm(target);
+
+			await vi.waitFor(() => expect(target.textContent).toContain('Insufficient BOLD balance'));
+			expect(target.textContent).toContain('10,030.02 BOLD');
+			expect(closeButton(target).disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'closes once the wallet holds the debt and the buffer',
+		async () => {
+			boldBalance = 10_031n * WAD;
+			const target = await mountPage();
+			await confirm(target);
+
+			await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+			expect(target.textContent).not.toContain('Insufficient BOLD balance');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'needs no BOLD to repay from collateral',
+		async () => {
+			boldBalance = 0n;
+			const target = await mountPage(makeTrove({ mightBeLeveraged: true }));
+			await confirm(target);
+			await tick();
+
+			expect(target.textContent).not.toContain('Insufficient BOLD balance');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});

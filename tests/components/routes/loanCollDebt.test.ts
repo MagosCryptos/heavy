@@ -52,6 +52,8 @@ function makeLoan(trove: FormattedTrove): LoanView {
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockPredictFee: ReturnType<typeof vi.fn>;
+let boldBalance: bigint;
+let collateralBalance: bigint;
 let cleanup: (() => void) | null = null;
 
 // Mounting a route page pulls the whole form tree.
@@ -105,6 +107,24 @@ function submitButton(target: HTMLElement) {
 	return target.querySelector('button[type="submit"]') as HTMLButtonElement;
 }
 
+function inputs(target: HTMLElement) {
+	return [...target.querySelectorAll<HTMLInputElement>('input[inputmode="decimal"]')];
+}
+
+async function switchToRemove(target: HTMLElement) {
+	[...target.querySelectorAll('button')].find((el) => el.textContent?.trim() === 'Remove')!.click();
+	await tick();
+}
+
+// The Max button of the repay field, the second one in Remove mode
+async function clickRepayMax(target: HTMLElement) {
+	const max = [...target.querySelectorAll('button')].filter(
+		(el) => el.textContent?.trim() === 'Max'
+	);
+	max.at(-1)!.click();
+	await tick();
+}
+
 describe('loan update tab', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -112,6 +132,14 @@ describe('loan update tab', () => {
 
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		mockPredictFee = vi.fn().mockResolvedValue(0n);
+		boldBalance = 50_000n * WAD;
+		collateralBalance = 5n * WAD;
+
+		vi.doMock('#lib/web3/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/web3/index.js')>()),
+			readBoldBalance: vi.fn(async () => boldBalance),
+			readCollateralBalance: vi.fn(async () => collateralBalance)
+		}));
 
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
@@ -190,6 +218,63 @@ describe('loan update tab', () => {
 
 			expect(target.textContent).not.toContain('Loans in a batch');
 			expect(submitButton(target).disabled).toBe(false);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The approval mined and the repayment reverted; the button gave no reason
+	it(
+		'says when a repayment is more than the wallet holds',
+		async () => {
+			boldBalance = 5000n * WAD;
+			const target = await mountPage();
+			await switchToRemove(target);
+			fill(target, ['', '6000']);
+
+			await vi.waitFor(() => expect(target.textContent).toContain('Insufficient BOLD balance'));
+			expect(submitButton(target).disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// Max filled the whole debt, which leaves 0, under the minimum debt; the
+	// form refused it without saying why
+	it(
+		'offers to repay down to the minimum debt, or what the wallet holds',
+		async () => {
+			const target = await mountPage();
+			await switchToRemove(target);
+			await vi.waitFor(async () => {
+				await clickRepayMax(target);
+				expect(inputs(target)[1]!.value).toBe('8000');
+			});
+			expect(submitButton(target).disabled).toBe(false);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'caps the repay Max at the BOLD in the wallet',
+		async () => {
+			boldBalance = 5000n * WAD;
+			const target = await mountPage();
+			await switchToRemove(target);
+			await vi.waitFor(async () => {
+				await clickRepayMax(target);
+				expect(inputs(target)[1]!.value).toBe('5000');
+			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'says when added collateral is more than the wallet holds',
+		async () => {
+			const target = await mountPage();
+			fill(target, ['6', '']);
+
+			await vi.waitFor(() => expect(target.textContent).toContain('Insufficient ETH balance'));
+			expect(submitButton(target).disabled).toBe(true);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

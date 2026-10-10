@@ -15,8 +15,11 @@
 	} from '#lib/transactions/index.js';
 	import { quoteExactOutput } from '#lib/leverage/quotes.js';
 	import { applySlippage } from '#lib/utils/leverage.js';
+	import { toFloat } from '#lib/utils/decimal.js';
 	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { readBoldBalance } from '#lib/web3/index.js';
+	import { formatNumber } from '#lib/utils/format.js';
 
 	// Extra BOLD requested from the collateral swap above the exact debt so a
 	// small price move between quote and execution still covers the debt.
@@ -112,13 +115,35 @@
 		collateralPrice !== null ? collateralToReceive * collateralPrice : null
 	);
 
+	// Repaying from the wallet burns the entire debt as of the block the close
+	// lands in. Interest keeps adding to it until then, so the wallet needs a
+	// little more than the debt on screen: 0.1%, days of interest at usual
+	// rates. Short of it, an ETH-branch close would pay for its approval and
+	// then revert.
+	const boldBalance = new AsyncValue(
+		() => {
+			const account = wallet.address;
+			return account && hasTrove && !repayFromCollateral ? () => readBoldBalance(account) : null;
+		},
+		{ label: 'fetch BOLD balance' }
+	);
+	const boldNeeded = $derived(
+		latestDebt !== null ? latestDebt.entireDebt + latestDebt.entireDebt / 1000n : null
+	);
+	const boldShort = $derived(
+		!repayFromCollateral &&
+			boldNeeded !== null &&
+			boldBalance.current !== null &&
+			boldBalance.current < boldNeeded
+	);
+
 	let confirmed = $state(false);
 	let isSubmitting = $state(false);
 	let closeError = $state('');
 
 	async function handleClose(e: Event) {
 		e.preventDefault();
-		if (!wallet.address || !confirmed || !hasTrove) return;
+		if (!wallet.address || !confirmed || !hasTrove || boldShort) return;
 
 		// Re-read the loan on-chain once it is closed, Retry included. The
 		// subgraph keeps listing it as active until it indexes the close, and
@@ -244,6 +269,14 @@
 		{/if}
 	{/if}
 
+	{#if boldShort && boldNeeded !== null && boldBalance.current !== null}
+		<Alert variant="error" title="Insufficient BOLD balance">
+			Closing repays the whole debt, and interest adds to it until the transaction lands, so keep
+			0.1% more than the debt: {formatNumber(toFloat(boldNeeded))} BOLD. Your wallet holds
+			{formatNumber(toFloat(boldBalance.current))} BOLD. Or repay from collateral instead.
+		</Alert>
+	{/if}
+
 	<!-- Warning -->
 	<Alert variant="warning" title="Important">
 		This action will close your loan position entirely. You will need to open a new loan if you want
@@ -269,6 +302,7 @@
 			disabled={!confirmed ||
 				isSubmitting ||
 				!hasTrove ||
+				boldShort ||
 				(repayFromCollateral && (quoteState !== 'idle' || closeQuote === null))}
 			onclick={handleClose}
 		>

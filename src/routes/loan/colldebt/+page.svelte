@@ -5,7 +5,13 @@
 	import { wallet, prices, troves } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import { BRANCH_MCR, batchCollateralRatioMessage } from '#lib/utils/risk.js';
-	import { meetsMinDebt, meetsMinCollateralRatio } from '#lib/validation/position.js';
+	import {
+		meetsMinDebt,
+		meetsMinCollateralRatio,
+		MIN_DEBT_BOLD
+	} from '#lib/validation/position.js';
+	import { exceedsBalance, insufficientBalanceMessage } from '#lib/validation/balance.js';
+	import { readBoldBalance, readCollateralBalance } from '#lib/web3/index.js';
 	import {
 		txContext,
 		describeFlowStartError,
@@ -15,7 +21,7 @@
 	} from '#lib/transactions/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
-	import { formatEther, maxUint256 } from 'viem';
+	import { formatEther, maxUint256, parseEther } from 'viem';
 	import {
 		parseDecimal,
 		toFloat,
@@ -127,6 +133,53 @@
 						: 'critical'
 	);
 
+	// What the change takes from the wallet: the collateral added (ETH on the
+	// ETH branch, which the zapper wraps), or the BOLD repaid
+	const collateralBalance = new AsyncValue(
+		() => {
+			const account = wallet.address;
+			const bid = loan.branchId;
+			return account && hasTrove && mode === 'add'
+				? () => readCollateralBalance(bid, account)
+				: null;
+		},
+		{ label: 'fetch collateral balance' }
+	);
+	const boldBalance = new AsyncValue(
+		() => {
+			const account = wallet.address;
+			return account && hasTrove && mode === 'remove' ? () => readBoldBalance(account) : null;
+		},
+		{ label: 'fetch BOLD balance' }
+	);
+
+	const collateralError = $derived.by(() => {
+		if (isInvalidNumber(collateralAmount)) return INVALID_NUMBER_MESSAGE;
+		if (mode === 'add' && exceedsBalance(collateralWei, collateralBalance.current)) {
+			return insufficientBalanceMessage(loan.collateralSymbol);
+		}
+		return '';
+	});
+	const debtError = $derived.by(() => {
+		if (isInvalidNumber(debtAmount)) return INVALID_NUMBER_MESSAGE;
+		if (mode === 'remove' && exceedsBalance(debtWei, boldBalance.current)) {
+			return insufficientBalanceMessage('BOLD');
+		}
+		return '';
+	});
+
+	// The most that can be repaid here: the loan keeps at least the minimum
+	// debt (repaying it all is closing), and no more than the wallet holds.
+	// A full-debt Max left 0 debt, which the form refused without saying why.
+	const MIN_DEBT_WEI = parseEther(String(MIN_DEBT_BOLD));
+	const maxRepay = $derived.by(() => {
+		const trove = loanContext.trove;
+		if (!trove || trove.debt <= MIN_DEBT_WEI) return '';
+		const repayable = trove.debt - MIN_DEBT_WEI;
+		const balance = boldBalance.current;
+		return formatEther(balance !== null && balance < repayable ? balance : repayable);
+	});
+
 	// Validation
 	const hasCollateralChange = $derived(collateralChange > 0);
 	const hasDebtChange = $derived(debtChange > 0);
@@ -161,6 +214,8 @@
 			hasPrice &&
 			hasAnyChange &&
 			!hasInvalidInput &&
+			collateralError === '' &&
+			debtError === '' &&
 			isValidRemoval &&
 			isValidResultingPosition
 	);
@@ -196,6 +251,8 @@
 				onSuccess: () => {
 					collateralAmount = '';
 					debtAmount = '';
+					collateralBalance.refresh();
+					boldBalance.refresh();
 					// Re-read the position on-chain. Leaving the pre-transaction
 					// figures on screen invites a second adjustment computed from
 					// balances that no longer exist; going through the subgraph
@@ -230,18 +287,16 @@
 				? formatEther(loanContext.trove.deposit)
 				: undefined}
 			placeholder="0.00"
-			error={isInvalidNumber(collateralAmount) ? INVALID_NUMBER_MESSAGE : ''}
+			error={collateralError}
 		/>
 
 		<AmountInput
 			bind:value={debtAmount}
 			symbol="BOLD"
 			label={mode === 'add' ? 'Borrow More' : 'Repay Debt'}
-			maxValue={mode === 'remove' && loanContext.trove
-				? formatEther(loanContext.trove.debt)
-				: undefined}
+			maxValue={mode === 'remove' ? maxRepay : undefined}
 			placeholder="0.00"
-			error={isInvalidNumber(debtAmount) ? INVALID_NUMBER_MESSAGE : ''}
+			error={debtError}
 		/>
 	</div>
 

@@ -38,6 +38,11 @@
 	} from '#lib/validation/position.js';
 	import { ETH_GAS_COMPENSATION } from '#lib/transactions/constants.js';
 	import {
+		exceedsBalance,
+		insufficientBalanceMessage,
+		GAS_DEPOSIT_MESSAGE
+	} from '#lib/validation/balance.js';
+	import {
 		LEVERAGE_FACTOR_MIN,
 		getMaxLeverageFactor,
 		getLiquidationRisk,
@@ -131,6 +136,23 @@
 		}
 		return formatEther(balance);
 	});
+
+	// The open spends the collateral and a 0.0375 ETH gas deposit. On the ETH
+	// branch both come out of the ETH balance; an LST open pulls the token
+	// and sends the gas deposit as ETH. Short of either, an LST approval
+	// would mine and the open would then revert.
+	const depositError = $derived.by(() => {
+		if (isInvalidNumber(depositAmount)) return INVALID_NUMBER_MESSAGE;
+		const balance = collateralBalance.current;
+		if (exceedsBalance(depositWei, balance)) return insufficientBalanceMessage(branch.symbol);
+		if (branchId === 0 && depositWei !== null && depositWei > 0n) {
+			if (exceedsBalance(depositWei + ETH_GAS_COMPENSATION, balance)) return GAS_DEPOSIT_MESSAGE;
+		}
+		return '';
+	});
+	const lacksGasDeposit = $derived(
+		branchId !== 0 && wallet.ethBalance !== undefined && wallet.ethBalance < ETH_GAS_COMPENSATION
+	);
 
 	// The DEX quote for the swap that buys the flash-loaned collateral, taken
 	// as the user types. The trove borrows exactly the quoted BOLD, which is
@@ -262,6 +284,8 @@
 			hasPrice &&
 			depositWei !== null &&
 			depositWei > 0n &&
+			depositError === '' &&
+			!lacksGasDeposit &&
 			currentQuote !== null &&
 			meetsMinDebt(debtAmount) &&
 			(interestMode === 'delegate'
@@ -364,7 +388,7 @@
 			maxValue={maxCollateral}
 			placeholder="0.00"
 			disabled={isSubmitting}
-			error={isInvalidNumber(depositAmount) ? INVALID_NUMBER_MESSAGE : ''}
+			error={depositError}
 		/>
 
 		<!-- Leverage Slider -->
@@ -393,6 +417,10 @@
 				: ''}
 			onDelegateChange={(delegate) => (selectedDelegate = delegate.address)}
 		/>
+
+		{#if lacksGasDeposit}
+			<Alert variant="error" title="Not enough ETH">{GAS_DEPOSIT_MESSAGE}</Alert>
+		{/if}
 
 		{#if !hasPrice}
 			<Alert variant="warning" title="Price Unavailable">

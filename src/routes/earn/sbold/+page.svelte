@@ -17,6 +17,7 @@
 		type SboldRedeemRequest
 	} from '#lib/transactions/index.js';
 	import { readBoldBalance } from '#lib/web3/index.js';
+	import { exceedsBalance, insufficientBalanceMessage } from '#lib/validation/balance.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { formatEther } from 'viem';
 	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
@@ -233,7 +234,11 @@
 						symbol="BOLD"
 						label="Deposit Amount"
 						maxValue={boldBalance.current !== null ? formatEther(boldBalance.current) : ''}
-						error={isInvalidNumber(depositAmount) ? INVALID_NUMBER_MESSAGE : ''}
+						error={isInvalidNumber(depositAmount)
+							? INVALID_NUMBER_MESSAGE
+							: exceedsBalance(depositWei, boldBalance.current)
+								? insufficientBalanceMessage('BOLD')
+								: ''}
 					/>
 
 					{#if depositPreview.current && depositWei > 0n}
@@ -277,7 +282,11 @@
 						symbol="sBOLD"
 						label="Redeem Amount"
 						maxValue={sbold.sboldBalance > 0n ? formatEther(sbold.sboldBalance) : ''}
-						error={isInvalidNumber(redeemAmount) ? INVALID_NUMBER_MESSAGE : ''}
+						error={isInvalidNumber(redeemAmount)
+							? INVALID_NUMBER_MESSAGE
+							: exceedsBalance(redeemWei, sbold.sboldBalance)
+								? insufficientBalanceMessage('sBOLD')
+								: ''}
 					/>
 
 					{#if redeemPreview.current && redeemWei > 0n}
