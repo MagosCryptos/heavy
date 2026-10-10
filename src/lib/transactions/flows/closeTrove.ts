@@ -20,42 +20,36 @@ export async function getCloseTroveSteps(request: CloseTroveRequest): Promise<Tx
 
 	await assertTroveOwner(request.branchId, troveIdBn, request.account);
 
-	// Closing burns the entire debt *including interest accrued up to the
-	// closing block* (getLatestTroveData.entireDebt), not the stale recorded
-	// Troves.debt. Approve entireDebt + 10% headroom so the extra interest that
-	// accrues between now and mining can't leave the allowance short.
-	const { entireDebt } = await getLatestTroveData(request.branchId, troveIdBn);
-	const approveAmount = entireDebt + entireDebt / 10n;
-
 	// The ETH branch closes through the zapper, which pays the collateral out
 	// as raw ETH, but only for troves whose receiver it is (the ones it
-	// opened). Any other ETH-branch trove closes on BorrowerOperations, which
-	// pays out WETH and burns the BOLD without an allowance.
+	// opened). Any other trove closes on BorrowerOperations, which pays out the
+	// branch's collateral token (WETH on the ETH branch).
 	const zapper = getBranchContract(request.branchId, 'LeverageWETHZapper');
 	const viaZapper =
 		request.branchId === 0 &&
 		(await isZapperTroveReceiver(request.branchId, troveIdBn, zapper.address));
 	const paysWeth = request.branchId === 0 && !viaZapper;
 
-	// The contract that pulls BOLD to repay is the spender that must be
-	// approved: the zapper on the ETH branch (closeTroveToRawETH), otherwise
-	// BorrowerOperations. Approving the wrong one makes the close revert.
-	const boldToken = getProtocolContract('BoldToken');
-	const spender = viaZapper
-		? zapper.address
-		: getBranchContract(request.branchId, 'BorrowerOperations').address;
+	// BorrowerOperations burns the debt from the caller (BorrowerOperations.sol
+	// :743), which needs no allowance. The zapper pulls it with transferFrom
+	// first, so it must be approved for the entire debt *including interest
+	// accrued up to the closing block* (getLatestTroveData.entireDebt), not the
+	// stale recorded Troves.debt. 10% headroom covers the interest that accrues
+	// between now and mining.
+	if (viaZapper) {
+		const { entireDebt } = await getLatestTroveData(request.branchId, troveIdBn);
+		const approveAmount = entireDebt + entireDebt / 10n;
+		const boldToken = getProtocolContract('BoldToken');
 
-	const needsBold =
-		!paysWeth && (await needsApproval(boldToken.address, request.account, spender, approveAmount));
-
-	if (needsBold) {
-		steps.push({
-			id: 'approveBold',
-			label: 'Approve BOLD',
-			execute: async () => {
-				return approveBold(request.account, spender, approveAmount);
-			}
-		});
+		if (await needsApproval(boldToken.address, request.account, zapper.address, approveAmount)) {
+			steps.push({
+				id: 'approveBold',
+				label: 'Approve BOLD',
+				execute: async () => {
+					return approveBold(request.account, zapper.address, approveAmount);
+				}
+			});
+		}
 	}
 
 	// Close trove step

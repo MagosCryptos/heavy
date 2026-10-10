@@ -5,9 +5,8 @@
 // minCollateral floor derived from the preview the user accepted is the
 // slippage protection.
 
-import { getProtocolContract, getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { sendChecked } from '../write';
-import { needsApproval, approveToken } from '../approvals';
 import type { UrgentRedemptionRequest, TxStepDefinition, TxFlowLink } from '../types';
 
 /**
@@ -16,7 +15,7 @@ import type { UrgentRedemptionRequest, TxStepDefinition, TxFlowLink } from '../t
 export async function getUrgentRedemptionSteps(
 	request: UrgentRedemptionRequest
 ): Promise<TxStepDefinition[]> {
-	// Refuse before any transaction (including the approval) is sent
+	// Refuse before any transaction is sent
 	if (request.troveIds.length === 0) {
 		throw new Error('No troves selected for redemption.');
 	}
@@ -28,33 +27,10 @@ export async function getUrgentRedemptionSteps(
 		throw new Error('Redemption preview unavailable. Please try again.');
 	}
 
+	// No approval: the TroveManager burns the BOLD from the caller
+	// (TroveManager.sol:931), which needs no allowance
 	const steps: TxStepDefinition[] = [];
 	const troveManager = getBranchContract(request.branchId, 'TroveManager');
-	const boldToken = getProtocolContract('BoldToken');
-
-	// The branch TroveManager is the spender (upstream parity; the burn
-	// itself needs no allowance, so this is defense-in-depth, not a gate)
-	const needsBoldApproval = await needsApproval(
-		boldToken.address,
-		request.account,
-		troveManager.address,
-		request.boldAmount
-	);
-
-	if (needsBoldApproval) {
-		steps.push({
-			id: 'approve',
-			label: 'Approve BOLD',
-			execute: async () => {
-				return approveToken(
-					request.account,
-					boldToken.address,
-					troveManager.address,
-					request.boldAmount
-				);
-			}
-		});
-	}
 
 	steps.push({
 		id: 'urgentRedemption',

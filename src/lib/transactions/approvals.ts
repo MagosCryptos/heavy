@@ -99,19 +99,6 @@ export async function approveCollateralForBorrowing(
 }
 
 /**
- * Approve BOLD for StabilityPool deposits
- */
-export async function approveBoldForStabilityPool(
-	account: Address,
-	branchId: BranchId,
-	amount: bigint = maxUint256
-): Promise<`0x${string}`> {
-	const boldToken = getProtocolContract('BoldToken');
-	const stabilityPool = getBranchContract(branchId, 'StabilityPool');
-	return approveToken(account, boldToken.address, stabilityPool.address, amount);
-}
-
-/**
  * Check if collateral approval is needed for borrowing
  */
 export async function needsCollateralApproval(
@@ -122,45 +109,6 @@ export async function needsCollateralApproval(
 	const collToken = getBranchContract(branchId, 'CollToken');
 	const borrowerOps = getBranchContract(branchId, 'BorrowerOperations');
 	return needsApproval(collToken.address, owner, borrowerOps.address, amount);
-}
-
-/**
- * Check if BOLD approval is needed for stability pool
- */
-export async function needsBoldApprovalForStabilityPool(
-	branchId: BranchId,
-	owner: Address,
-	amount: bigint
-): Promise<boolean> {
-	const boldToken = getProtocolContract('BoldToken');
-	const stabilityPool = getBranchContract(branchId, 'StabilityPool');
-	return needsApproval(boldToken.address, owner, stabilityPool.address, amount);
-}
-
-/**
- * Check if BOLD approval is needed for BorrowerOperations (repayment)
- */
-export async function needsBoldApproval(
-	branchId: BranchId,
-	owner: Address,
-	amount: bigint
-): Promise<boolean> {
-	const boldToken = getProtocolContract('BoldToken');
-	const borrowerOps = getBranchContract(branchId, 'BorrowerOperations');
-	return needsApproval(boldToken.address, owner, borrowerOps.address, amount);
-}
-
-/**
- * Approve BOLD for BorrowerOperations (repayment/close trove)
- */
-export async function approveBoldForRepayment(
-	account: Address,
-	branchId: BranchId,
-	amount: bigint = maxUint256
-): Promise<`0x${string}`> {
-	const boldToken = getProtocolContract('BoldToken');
-	const borrowerOps = getBranchContract(branchId, 'BorrowerOperations');
-	return approveToken(account, boldToken.address, borrowerOps.address, amount);
 }
 
 /**

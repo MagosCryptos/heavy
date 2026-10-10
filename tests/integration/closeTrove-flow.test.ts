@@ -248,35 +248,49 @@ describe('CloseTrove Flow Integration', () => {
 				expect(steps[0].id).toBe('closeTrove');
 			});
 
-			// The spender must be the contract that pulls the BOLD: the zapper on
-			// the ETH branch (closeTroveToRawETH), BorrowerOperations elsewhere.
-			it.each([
-				[0, '0xLeverageWETHZapper0'],
-				[1, '0xBorrowerOperations1'],
-				[2, '0xBorrowerOperations2']
-			] as const)(
-				'checks the allowance granted to the right spender on branch %i',
-				async (branchId, spender) => {
-					const mockDebt = 2000000000000000000000n;
-					mockReadContract
-						.mockResolvedValueOnce(createMockTroveData(mockDebt))
-						.mockResolvedValueOnce(0n);
+			// closeTroveToRawETH pulls the BOLD with transferFrom, so the zapper is
+			// the spender
+			it('checks the allowance granted to the WETH zapper on the ETH branch', async () => {
+				const mockDebt = 2000000000000000000000n;
+				mockReadContract
+					.mockResolvedValueOnce(createMockTroveData(mockDebt))
+					.mockResolvedValueOnce(0n);
 
-					const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
 
-					await getCloseTroveSteps({ ...baseRequest, branchId });
+				const steps = await getCloseTroveSteps(baseRequest);
 
-					// Second call should be allowance check
-					expect(mockReadContract).toHaveBeenNthCalledWith(
-						2,
-						expect.anything(),
-						expect.objectContaining({
-							functionName: 'allowance',
-							args: [MOCK_ACCOUNT, spender]
-						})
-					);
-				}
-			);
+				expect(mockReadContract).toHaveBeenNthCalledWith(
+					2,
+					expect.anything(),
+					expect.objectContaining({
+						address: '0xBoldToken',
+						functionName: 'allowance',
+						args: [MOCK_ACCOUNT, '0xLeverageWETHZapper0']
+					})
+				);
+				await steps[0].execute();
+				expect(mockWriteContract.mock.calls[0][1]).toMatchObject({
+					functionName: 'approve',
+					args: ['0xLeverageWETHZapper0', approvalNeeded(mockDebt)]
+				});
+			});
+
+			// BorrowerOperations burns the debt from the caller, so an approval
+			// only costs the user a transaction
+			it.each([1, 2] as const)('closes LST branch %i with no BOLD approval', async (branchId) => {
+				mockReadContract.mockResolvedValue(0n);
+
+				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+
+				const steps = await getCloseTroveSteps({ ...baseRequest, branchId });
+
+				expect(steps.map((step) => step.id)).toEqual(['closeTrove']);
+				expect(mockReadContract).not.toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({ address: '0xBoldToken' })
+				);
+			});
 		});
 
 		describe('branch routing', () => {

@@ -5,8 +5,6 @@ import { sendChecked } from '../write';
 import {
 	needsCollateralApproval,
 	approveCollateralForBorrowing,
-	needsBoldApproval,
-	approveBoldForRepayment,
 	needsBoldApprovalForZapper,
 	approveBoldForZapper
 } from '../approvals';
@@ -93,25 +91,18 @@ export async function getAdjustTroveSteps(
 		}
 	}
 
-	// A repayment is pulled via transferFrom by whichever contract this flow
-	// calls, so that contract is the spender that must be approved: the zapper
-	// on the ETH branch, BorrowerOperations elsewhere. Approving the other one
-	// makes the adjustment revert.
-	if (isRepayingDebt) {
+	// Only the zapper pulls a repayment, with transferFrom, so only the zapper
+	// needs an allowance. BorrowerOperations burns the BOLD from the caller
+	// (BorrowerOperations.sol:1285), which needs none.
+	if (viaZapper && isRepayingDebt) {
 		const repayAmount = -request.debtChange; // Convert negative to positive
 
-		const needsApproval = viaZapper
-			? await needsBoldApprovalForZapper(request.branchId, request.account, repayAmount)
-			: await needsBoldApproval(request.branchId, request.account, repayAmount);
-
-		if (needsApproval) {
+		if (await needsBoldApprovalForZapper(request.branchId, request.account, repayAmount)) {
 			steps.push({
 				id: 'approveBold',
 				label: 'Approve BOLD',
 				execute: async () => {
-					return viaZapper
-						? approveBoldForZapper(request.account, request.branchId, repayAmount)
-						: approveBoldForRepayment(request.account, request.branchId, repayAmount);
+					return approveBoldForZapper(request.account, request.branchId, repayAmount);
 				}
 			});
 		}

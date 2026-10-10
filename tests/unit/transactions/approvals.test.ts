@@ -33,11 +33,7 @@ import {
 	needsApproval,
 	approveToken,
 	needsCollateralApproval,
-	needsBoldApproval,
-	needsBoldApprovalForStabilityPool,
-	approveCollateralForBorrowing,
-	approveBoldForRepayment,
-	approveBoldForStabilityPool
+	approveCollateralForBorrowing
 } from '#lib/transactions/approvals.js';
 
 const ACCOUNT = '0xaccount' as `0x${string}`;
@@ -133,58 +129,12 @@ describe('Approval Utilities', () => {
 		});
 	});
 
-	describe('needsBoldApproval', () => {
-		it('checks BOLD allowance for BorrowerOperations', async () => {
-			mockReadContract.mockResolvedValue(0n);
-
-			const needs = await needsBoldApproval(0, '0xowner', 5000n);
-
-			expect(mockReadContract).toHaveBeenCalled();
-			expect(needs).toBe(true);
-		});
-	});
-
-	describe('needsBoldApprovalForStabilityPool', () => {
-		it('checks BOLD allowance for StabilityPool', async () => {
-			mockReadContract.mockResolvedValue(0n);
-
-			const needs = await needsBoldApprovalForStabilityPool(0, '0xowner', 5000n);
-
-			expect(mockReadContract).toHaveBeenCalled();
-			expect(needs).toBe(true);
-		});
-	});
-
 	describe('approveCollateralForBorrowing', () => {
 		it('approves collateral token for BorrowerOperations', async () => {
 			const mockHash = '0xapprove' as `0x${string}`;
 			mockWriteContract.mockResolvedValue(mockHash);
 
 			const hash = await approveCollateralForBorrowing(ACCOUNT, 1, 1000n);
-
-			expect(mockWriteContract).toHaveBeenCalled();
-			expect(hash).toBe(mockHash);
-		});
-	});
-
-	describe('approveBoldForRepayment', () => {
-		it('approves BOLD for BorrowerOperations', async () => {
-			const mockHash = '0xbold' as `0x${string}`;
-			mockWriteContract.mockResolvedValue(mockHash);
-
-			const hash = await approveBoldForRepayment(ACCOUNT, 0, 5000n);
-
-			expect(mockWriteContract).toHaveBeenCalled();
-			expect(hash).toBe(mockHash);
-		});
-	});
-
-	describe('approveBoldForStabilityPool', () => {
-		it('approves BOLD for StabilityPool', async () => {
-			const mockHash = '0xstability' as `0x${string}`;
-			mockWriteContract.mockResolvedValue(mockHash);
-
-			const hash = await approveBoldForStabilityPool(ACCOUNT, 0, 5000n);
 
 			expect(mockWriteContract).toHaveBeenCalled();
 			expect(hash).toBe(mockHash);

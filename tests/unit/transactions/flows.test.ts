@@ -393,22 +393,33 @@ describe('Transaction Flow Steps', () => {
 	});
 
 	describe('EarnDeposit steps', () => {
-		it('creates steps for stability pool deposit', async () => {
+		// provideToSP moves the BOLD with sendToPool, which checks no allowance,
+		// so a deposit from an account that approved nothing is one transaction
+		it('deposits to the branch stability pool with no approval', async () => {
+			const { readContract } = await import('@wagmi/core');
+			vi.mocked(readContract).mockResolvedValue(0n);
 			const { getEarnDepositSteps } = await import('#lib/transactions/flows/earnDeposit.js');
 
 			const request: EarnDepositRequest = {
 				flowId: 'earnDeposit',
 				account: '0x1234567890123456789012345678901234567890',
-				branchId: 0,
+				branchId: 2,
 				amount: 5000000000000000000000n
 			};
 
 			const steps = await getEarnDepositSteps(request);
 
-			// Should have at least the deposit step
-			expect(steps.length).toBeGreaterThanOrEqual(1);
-			expect(steps[steps.length - 1].id).toBe('deposit');
-			expect(steps[steps.length - 1].label).toBe('Deposit to Stability Pool');
+			expect(steps.map((step) => step.id)).toEqual(['deposit']);
+			expect(steps[0].label).toBe('Deposit to Stability Pool');
+
+			vi.mocked(writeContract).mockClear();
+			await steps[0].execute();
+			expect(vi.mocked(writeContract).mock.calls[0][1]).toMatchObject({
+				address: '0xStabilityPool2',
+				functionName: 'provideToSP',
+				account: request.account,
+				args: [5000000000000000000000n, false]
+			});
 		});
 	});
 

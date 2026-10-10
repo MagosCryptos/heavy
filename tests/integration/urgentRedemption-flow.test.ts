@@ -59,39 +59,21 @@ describe('Urgent Redemption Flow Integration', () => {
 		};
 	}
 
-	describe('approval', () => {
-		it('approves BOLD to the branch TroveManager when allowance is insufficient', async () => {
-			mockReadContract.mockResolvedValueOnce(0n); // allowance
+	// The TroveManager burns the BOLD from the caller (TroveManager.sol:931),
+	// so an approval only costs the user a transaction
+	it('redeems with no BOLD approval', async () => {
+		mockReadContract.mockResolvedValue(0n); // no allowance at all
 
-			const { getUrgentRedemptionSteps } =
-				await import('#lib/transactions/flows/urgentRedemption.js');
-			const steps = await getUrgentRedemptionSteps(baseRequest());
+		const { getUrgentRedemptionSteps } =
+			await import('#lib/transactions/flows/urgentRedemption.js');
+		const steps = await getUrgentRedemptionSteps(baseRequest());
 
-			expect(steps.map((s) => s.id)).toEqual(['approve', 'urgentRedemption']);
-
-			await steps[0]!.execute();
-			const approveCall = mockWriteContract.mock.calls[0]![1];
-			expect(approveCall.functionName).toBe('approve');
-			// Spender is the BRANCH TroveManager, not RedemptionHelper/CollateralRegistry
-			expect(approveCall.args[0]).toBe('0xTroveManager1');
-			expect(approveCall.args[1]).toBe(1000n * ONE);
-		});
-
-		it('skips approval when allowance is sufficient', async () => {
-			mockReadContract.mockResolvedValueOnce(2000n * ONE);
-
-			const { getUrgentRedemptionSteps } =
-				await import('#lib/transactions/flows/urgentRedemption.js');
-			const steps = await getUrgentRedemptionSteps(baseRequest());
-
-			expect(steps.map((s) => s.id)).toEqual(['urgentRedemption']);
-		});
+		expect(steps.map((s) => s.id)).toEqual(['urgentRedemption']);
+		expect(mockReadContract).not.toHaveBeenCalled();
 	});
 
 	describe('execution', () => {
 		it('calls TroveManager.urgentRedemption with amount, trove ids, and floor', async () => {
-			mockReadContract.mockResolvedValueOnce(2000n * ONE);
-
 			const { getUrgentRedemptionSteps } =
 				await import('#lib/transactions/flows/urgentRedemption.js');
 			const steps = await getUrgentRedemptionSteps(baseRequest());

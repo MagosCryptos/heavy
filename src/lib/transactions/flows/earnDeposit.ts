@@ -1,8 +1,7 @@
 // Earn Deposit (Stability Pool deposit) flow
 
-import { getBranchContract, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { sendChecked } from '../write';
-import { needsBoldApprovalForStabilityPool, approveBoldForStabilityPool } from '../approvals';
 import type { EarnDepositRequest, TxStepDefinition, TxFlowLink } from '../types';
 
 // Collateral symbols by branch index
@@ -14,24 +13,10 @@ const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
 export async function getEarnDepositSteps(
 	request: EarnDepositRequest
 ): Promise<TxStepDefinition[]> {
+	// No approval: provideToSP moves the BOLD with boldToken.sendToPool, which
+	// only the pool may call and which checks no allowance (StabilityPool.sol
+	// :254, BoldToken.sol:78)
 	const steps: TxStepDefinition[] = [];
-
-	// Check if BOLD approval is needed
-	const needsApproval = await needsBoldApprovalForStabilityPool(
-		request.branchId,
-		request.account,
-		request.amount
-	);
-
-	if (needsApproval) {
-		steps.push({
-			id: 'approve',
-			label: 'Approve BOLD',
-			execute: async () => {
-				return approveBoldForStabilityPool(request.account, request.branchId, request.amount);
-			}
-		});
-	}
 
 	// Deposit step
 	steps.push({
