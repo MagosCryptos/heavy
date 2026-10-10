@@ -43,6 +43,9 @@ export interface TxFlowState {
 	// submission returns a proposal hash, which must not be waited on as if it
 	// were a mined one.
 	viaSafe: boolean;
+	// The Safe's address when viaSafe: only its ExecutionSuccess event for a
+	// step's safeTxHash confirms that step
+	safe?: `0x${string}`;
 	// What the user confirms before step 1, when the flow asked for a review
 	review?: TxReviewItem[];
 	error?: string;

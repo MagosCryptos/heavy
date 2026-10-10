@@ -2,6 +2,11 @@
 
 import { getTransactionReceipt, waitForTransactionReceipt } from '@wagmi/core';
 import { wagmiConfig, waitForSafeTransaction, CHAIN_CONFIG } from '#lib/web3/index.js';
+import {
+	findSafeExecution,
+	SAFE_EXECUTION_FAILED_MESSAGE,
+	SAFE_EXECUTION_MISSING_MESSAGE
+} from '#lib/web3/safeExecution.js';
 import { wallet } from '#lib/stores/index.js';
 import type { Address } from '#lib/types/index.js';
 import type {
@@ -206,6 +211,7 @@ class TxContextStore {
 			currentStepIndex: 0,
 			status: options.review ? 'review' : 'idle',
 			viaSafe,
+			safe: viaSafe ? request.account : undefined,
 			review: options.review,
 			successMessage: definition.getSuccessMessage(request),
 			backLink: definition.getBackLink?.(request),
@@ -283,11 +289,23 @@ class TxContextStore {
 					}).catch(() => null);
 					if (this.isStale(flow, epoch)) return;
 
-					if (receipt?.status === 'success') {
+					// A resolved Safe step counts only if the Safe's own event
+					// says it executed (see web3/safeExecution.ts)
+					const execution =
+						receipt?.status === 'success' && existingSafeTxHash && flow.safe
+							? findSafeExecution(receipt.logs, flow.safe, existingSafeTxHash)
+							: 'success';
+
+					if (receipt?.status === 'success' && execution === 'success') {
 						this.updateStepStatus(i, 'success');
 						continue;
 					}
-					if (receipt?.status === 'reverted') {
+					if (execution === 'missing') {
+						// The service named the wrong transaction: resolve the
+						// proposal again rather than resubmit it
+						safeTxHash = existingSafeTxHash ?? null;
+						this.updateStep(i, { status: 'confirming', txHash: undefined });
+					} else if (receipt?.status === 'reverted' || execution === 'failure') {
 						this.updateStep(i, { txHash: undefined, safeTxHash: undefined });
 					} else {
 						txHash = existingHash;
@@ -416,6 +434,24 @@ class TxContextStore {
 
 				if (receipt.status !== 'success') {
 					throw new Error('Transaction reverted on-chain');
+				}
+
+				// The proposal this step resolved: this run's, or the stored one
+				// when a retry re-waits an already-resolved hash
+				const proposal = safeTxHash ?? existingSafeTxHash;
+				if (proposal && flow.safe) {
+					const execution = findSafeExecution(receipt.logs, flow.safe, proposal);
+					if (execution === 'failure') {
+						// The Safe used up this proposal, so retry() builds a new one
+						this.updateStepOn(flow, i, { txHash: undefined, safeTxHash: undefined });
+						throw new Error(SAFE_EXECUTION_FAILED_MESSAGE);
+					}
+					if (execution === 'missing') {
+						// Keep the proposal: retry() resolves it again, and never
+						// resubmits it
+						this.updateStepOn(flow, i, { txHash: undefined });
+						throw new Error(SAFE_EXECUTION_MISSING_MESSAGE);
+					}
 				}
 
 				// The next step is simulated before it is sent, and must see the
