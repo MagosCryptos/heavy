@@ -174,6 +174,22 @@ describe('TrovesStore', () => {
 			expect(troves.loading).toBe(false);
 		});
 
+		// A's query landing after B's put A's loans on B's screen, where a
+		// repay or top-up would fund A's trove
+		it('ignores an earlier account’s query that lands after the current one’s', async () => {
+			let releaseA!: (value: TrovesByAccountResponse) => void;
+			vi.mocked(graphQuery)
+				.mockReturnValueOnce(new Promise((resolve) => (releaseA = resolve)))
+				.mockResolvedValueOnce({ troves: [{ ...mockTrove, id: 'b-1', troveId: '2' }] });
+
+			const fetchA = troves.fetchTroves('0xaaa');
+			await troves.fetchTroves('0xbbb');
+			releaseA({ troves: [{ ...mockTrove, id: 'a-1', troveId: '1' }] });
+			await fetchA;
+
+			expect(troves.rawTroves.map((t) => t.id)).toEqual(['b-1']);
+		});
+
 		it('handles fetch errors gracefully', async () => {
 			const error = new Error('Network error');
 			vi.mocked(graphQuery).mockRejectedValueOnce(error);

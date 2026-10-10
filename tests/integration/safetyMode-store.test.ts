@@ -204,6 +204,25 @@ describe('SafetyModeStore Integration', () => {
 			expect(rethStatus?.isBelowCcr).toBe(false); // At CCR, not below
 		});
 
+		// A slow poll landing after a newer one flipped the banner back
+		it('ignores an earlier poll that lands after a newer one', async () => {
+			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+
+			let releaseFirst!: (value: unknown) => void;
+			mockReadContracts
+				.mockReturnValueOnce(new Promise((resolve) => (releaseFirst = resolve)))
+				.mockResolvedValueOnce(
+					createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+				);
+
+			const first = safetyMode.fetchSafetyStatus();
+			await safetyMode.fetchSafetyStatus();
+			releaseFirst(createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH));
+			await first;
+
+			expect(safetyMode.isBranchInSafetyMode(0)).toBe(true);
+		});
+
 		it('sets loading state during fetch', async () => {
 			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
 

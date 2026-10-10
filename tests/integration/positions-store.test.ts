@@ -174,6 +174,32 @@ describe('PositionsStore Integration', () => {
 			expect(firstCall.contracts[2].args).toEqual([mockWalletAddress]);
 		});
 
+		// A's reads landing after B's showed A's deposits for B
+		it('ignores an earlier account’s reads that land after the current one’s', async () => {
+			const A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+			const B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+			const { positions } = await import('#lib/stores/positions.svelte.js');
+
+			const pendingA: (() => void)[] = [];
+			mockReadContracts.mockImplementation(
+				(_config, { contracts }: { contracts: { args: unknown[] }[] }) =>
+					contracts[0]!.args[0] === A
+						? new Promise((resolve) =>
+								pendingA.push(() => resolve(createMockContractResults(111n, 0n, 0n)))
+							)
+						: Promise.resolve(createMockContractResults(222n, 0n, 0n))
+			);
+
+			mockWalletAddress = A;
+			const fetchA = positions.fetchEarnPositions();
+			mockWalletAddress = B;
+			await positions.fetchEarnPositions();
+			pendingA.forEach((release) => release());
+			await fetchA;
+
+			expect(positions.getEarnPosition('ETH')?.deposit).toBe(222n);
+		});
+
 		it('sets loading state during fetch', async () => {
 			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
 			const { positions } = await import('#lib/stores/positions.svelte.js');

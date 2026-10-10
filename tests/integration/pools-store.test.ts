@@ -143,6 +143,28 @@ describe('PoolsStore Integration', () => {
 			expect(firstCall.allowFailure).toBe(true);
 		});
 
+		// A slow poll landing after a newer one reverted the stats
+		it('ignores an earlier poll that lands after a newer one', async () => {
+			const { pools } = await import('#lib/stores/pools.svelte.js');
+
+			const pendingFirst: (() => void)[] = [];
+			let calls = 0;
+			mockReadContracts.mockImplementation(() =>
+				++calls <= 3
+					? new Promise((resolve) =>
+							pendingFirst.push(() => resolve(createMockPoolResults(1n, 1n)))
+						)
+					: Promise.resolve(createMockPoolResults(ETH_DEPOSITS, ETH_COLL))
+			);
+
+			const first = pools.fetchPoolStats();
+			await pools.fetchPoolStats();
+			pendingFirst.forEach((release) => release());
+			await first;
+
+			expect(pools.getPool('ETH')?.totalDeposits).toBe(ETH_DEPOSITS);
+		});
+
 		it('sets loading state during fetch', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 

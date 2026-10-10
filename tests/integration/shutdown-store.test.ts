@@ -69,6 +69,23 @@ describe('ShutdownStore Integration', () => {
 	});
 
 	describe('fetchShutdownStatus', () => {
+		// A slow poll landing after a newer one reopened a shut-down branch
+		it('ignores an earlier poll that lands after a newer one', async () => {
+			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+
+			let releaseFirst!: (value: unknown) => void;
+			mockReadContracts
+				.mockReturnValueOnce(new Promise((resolve) => (releaseFirst = resolve)))
+				.mockResolvedValueOnce(shutdownResults(SHUTDOWN_TIMESTAMP, 0n, 0n));
+
+			const first = shutdown.fetchShutdownStatus();
+			await shutdown.fetchShutdownStatus();
+			releaseFirst(shutdownResults(0n, 0n, 0n));
+			await first;
+
+			expect(shutdown.isBranchShutdown(0)).toBe(true);
+		});
+
 		it('parses all-active branches (shutdownTime 0)', async () => {
 			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
 

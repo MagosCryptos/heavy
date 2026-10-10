@@ -176,6 +176,25 @@ describe('SboldStore Integration', () => {
 			expect(mockGetSboldPosition).not.toHaveBeenCalled();
 		});
 
+		// A's position landing after B's showed A's sBOLD for B
+		it('ignores an earlier account’s position that lands after the current one’s', async () => {
+			const B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
+			let releaseA!: (value: typeof mockPosition) => void;
+			mockGetSboldPosition
+				.mockReturnValueOnce(new Promise((resolve) => (releaseA = resolve)))
+				.mockResolvedValueOnce({ ...mockPosition, owner: B, sboldBalance: 2n });
+			const { sbold } = await import('#lib/stores/sbold.svelte.js');
+
+			mockWalletAddress = USER_ADDRESS;
+			const fetchA = sbold.fetchPosition();
+			mockWalletAddress = B;
+			await sbold.fetchPosition();
+			releaseA(mockPosition);
+			await fetchA;
+
+			expect(sbold.position?.owner).toBe(B);
+		});
+
 		it('fetches position for connected wallet', async () => {
 			mockWalletAddress = USER_ADDRESS;
 			mockGetSboldPosition.mockResolvedValueOnce(mockPosition);

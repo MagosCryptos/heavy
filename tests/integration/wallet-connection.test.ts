@@ -286,6 +286,35 @@ describe('Wallet Connection Integration', () => {
 			expect(wallet.shortAddress).toBe('0x2222...2222');
 		});
 
+		// A's balance landing after B's showed A's ETH for B
+		it('ignores the previous account’s balance when it lands after the current one’s', async () => {
+			vi.resetModules();
+			const A = '0x1111111111111111111111111111111111111111';
+			const B = '0x2222222222222222222222222222222222222222';
+			const { getBalance } = await import('@wagmi/core');
+			const balanceMock = vi.mocked(getBalance);
+			const defaultBalance = balanceMock.getMockImplementation()!;
+			let releaseA!: (value: { value: bigint }) => void;
+			balanceMock.mockImplementation(((_config: unknown, { address }: { address: string }) =>
+				address === A
+					? new Promise((resolve) => (releaseA = resolve))
+					: Promise.resolve({ value: 2n })) as unknown as typeof getBalance);
+			try {
+				const { wallet } = await import('#lib/stores/wallet.svelte.js');
+
+				simulateWalletConnect(A);
+				await new Promise((resolve) => setTimeout(resolve, 10));
+				simulateWalletConnect(B);
+				await new Promise((resolve) => setTimeout(resolve, 10));
+				releaseA({ value: 1n });
+				await new Promise((resolve) => setTimeout(resolve, 10));
+
+				expect(wallet.ethBalance).toBe(2n);
+			} finally {
+				balanceMock.mockImplementation(defaultBalance);
+			}
+		});
+
 		it('handles chain ID changes', async () => {
 			vi.resetModules();
 			const { wallet } = await import('#lib/stores/wallet.svelte.js');
