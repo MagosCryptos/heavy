@@ -51,7 +51,7 @@
 			<div class="step-content">
 				<span class="step-label">{step.label}</span>
 				{#if step.status === 'confirming'}
-					<span class="step-subtitle">Waiting for confirmation...</span>
+					<span class="step-subtitle">Waiting for confirmation…</span>
 				{:else if step.status === 'error'}
 					<!-- The reason is shown once, in the modal's status message -->
 					<span class="step-error-message">Failed</span>

@@ -111,6 +111,12 @@ class TxContextStore {
 	);
 
 	/**
+	 * The current step's transaction has been sent and is waiting to be mined.
+	 * Until then a running flow is waiting on the wallet.
+	 */
+	isMining = $derived(this._flow?.status === 'pending' && !!this.currentStep?.txHash);
+
+	/**
 	 * Start a new transaction flow
 	 */
 	async startFlow<T extends TxRequest>(

@@ -12,6 +12,7 @@
 	const isComplete = $derived(txContext.isComplete);
 	const hasError = $derived(txContext.hasError);
 	const isSafeQueued = $derived(txContext.isSafeQueued);
+	const isMining = $derived(txContext.isMining);
 
 	function handleClose() {
 		if (isComplete || hasError) {
@@ -64,9 +65,13 @@
 						signed.</span
 					>
 				</div>
+			{:else if isMining}
+				<div class="status-message pending">
+					<span class="status-text">Waiting for confirmation…</span>
+				</div>
 			{:else}
 				<div class="status-message pending">
-					<span class="status-text">Please confirm the transaction in your wallet</span>
+					<span class="status-text">Confirm in your wallet</span>
 				</div>
 			{/if}
 
