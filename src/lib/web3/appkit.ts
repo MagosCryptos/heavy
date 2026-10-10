@@ -1,3 +1,8 @@
+// The wallet connection stack: AppKit, its wagmi adapter and, through them,
+// WalletConnect and the Coinbase/Base SDKs. Most of the app's JavaScript is
+// here, so nothing imports this module statically: walletStack.ts loads it on
+// demand.
+
 import { createAppKit } from '@reown/appkit';
 import { WagmiAdapter } from '@reown/appkit-adapter-wagmi';
 import type { AppKitNetwork } from '@reown/appkit/networks';
@@ -11,22 +16,6 @@ import { asset } from '$app/paths';
 // Type-only cast; do NOT dedupe/pin viem for this — changing installed deps
 // carries runtime risk.
 const appKitChain = chain as unknown as AppKitNetwork;
-
-// Create the Wagmi adapter for AppKit
-// This adapter creates its own wagmiConfig internally which we must use.
-// Reads go to PUBLIC_CHAIN_RPC_URL. Without an explicit transport, AppKit puts
-// its own RPC (rpc.walletconnect.org, metered against our project ID) in front
-// of the configured one on every chain it supports, mainnet and Sepolia
-// included, so all reads went there and failed over only when it rejected
-// them. AppKit still adds its RPC behind this transport as the fallback.
-const wagmiAdapter = new WagmiAdapter({
-	projectId: WALLET_CONNECT_PROJECT_ID,
-	networks: [appKitChain],
-	transports: { [chain.id]: http(CHAIN_CONFIG.rpcUrl) }
-});
-
-// Export the wagmiConfig from the adapter - this is the one that gets updated when wallet connects
-export const wagmiConfig = wagmiAdapter.wagmiConfig;
 
 /**
  * What wallets show for the app in their connection prompt. The icon URL
@@ -43,36 +32,33 @@ export function getAppMetadata() {
 	};
 }
 
-// Create AppKit instance (only in browser)
-let appKitInstance: ReturnType<typeof createAppKit> | null = null;
+/**
+ * Create the adapter and AppKit. The adapter makes its own wagmi config, which
+ * holds the wallet connection; the app signs through it and reads through the
+ * plain config in config.ts. Its transport is the configured RPC, which the
+ * adapter backs with WalletConnect's RPC, as the read config does.
+ */
+export function createWalletStack() {
+	const wagmiAdapter = new WagmiAdapter({
+		projectId: WALLET_CONNECT_PROJECT_ID,
+		networks: [appKitChain],
+		transports: { [chain.id]: http(CHAIN_CONFIG.rpcUrl) }
+	});
 
-export function getAppKit() {
-	if (typeof window === 'undefined') {
-		return null;
-	}
+	const appKit = WALLET_CONNECT_PROJECT_ID
+		? createAppKit({
+				adapters: [wagmiAdapter],
+				projectId: WALLET_CONNECT_PROJECT_ID,
+				networks: [appKitChain],
+				metadata: getAppMetadata(),
+				themeMode: 'light',
+				features: {
+					analytics: false,
+					email: false,
+					socials: false
+				}
+			})
+		: null;
 
-	if (!appKitInstance && WALLET_CONNECT_PROJECT_ID) {
-		appKitInstance = createAppKit({
-			adapters: [wagmiAdapter],
-			projectId: WALLET_CONNECT_PROJECT_ID,
-			networks: [appKitChain],
-			metadata: getAppMetadata(),
-			themeMode: 'light',
-			features: {
-				analytics: false,
-				email: false,
-				socials: false
-			}
-		});
-	}
-
-	return appKitInstance;
-}
-
-// Helper to open the wallet modal
-export function openWalletModal() {
-	const appKit = getAppKit();
-	if (appKit) {
-		appKit.open();
-	}
+	return { config: wagmiAdapter.wagmiConfig, appKit };
 }

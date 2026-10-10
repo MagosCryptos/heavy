@@ -9,6 +9,9 @@ import {
 } from '@wagmi/core';
 import type { Abi, ContractFunctionArgs, ContractFunctionName } from 'viem';
 import { wagmiConfig } from '#lib/web3/index.js';
+// By module path: tests that mock the web3 barrel whole still get the real,
+// unloaded stack here, and writes then go to their mocked wagmiConfig
+import { loadedWalletConfig } from '#lib/web3/walletStack.js';
 import { withProtocolErrors } from './errors';
 
 type AppConfig = typeof wagmiConfig;
@@ -73,7 +76,10 @@ export async function sendChecked<
 		abi: withProtocolErrors(parameters.abi)
 	} as Parameters<typeof simulateContract>[1]);
 
-	// The signature above is writeContract's own, so this hands over the very
-	// parameters the caller's types were checked against
-	return writeContract(wagmiConfig, parameters as never);
+	// Signed through the wallet's own config, which holds the connection. It
+	// has loaded by now, since the account came from it; without it the read
+	// config answers, and it has no connector to sign with. The signature
+	// above is writeContract's own, so this hands over the very parameters the
+	// caller's types were checked against.
+	return writeContract(loadedWalletConfig() ?? wagmiConfig, parameters as never);
 }

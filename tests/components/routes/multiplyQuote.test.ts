@@ -173,7 +173,8 @@ describe('multiply form: preview and submit from the quote', () => {
 			calculateLeverageParams: mockCalculateLeverageParams
 		}));
 
-		vi.doMock('@wagmi/core', () => ({
+		vi.doMock('@wagmi/core', async (importOriginal) => ({
+			...(await importOriginal<typeof import('@wagmi/core')>()),
 			getBalance: vi.fn().mockResolvedValue({ value: 10n ** 20n }),
 			readContract: vi.fn().mockResolvedValue(10n ** 20n),
 			writeContract: vi.fn(),

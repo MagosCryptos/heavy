@@ -15,6 +15,10 @@ vi.mock('#lib/web3/index.js', () => ({
 	wagmiConfig: { mock: 'config' }
 }));
 
+// The wallet stack's config, null until it loads
+let walletConfig: object | null = null;
+vi.mock('#lib/web3/walletStack.js', () => ({ loadedWalletConfig: () => walletConfig }));
+
 import { sendChecked, noteMinedBlock, resetMinedBlock } from '#lib/transactions/write.js';
 import { LeverageWETHZapper } from '#lib/abi/LeverageWETHZapper.js';
 
@@ -26,7 +30,7 @@ function params() {
 	return {
 		address: ZAPPER,
 		abi: LeverageWETHZapper,
-		chainId: 1 as const,
+		chainId: 1,
 		account: ACCOUNT,
 		functionName: 'closeTroveToRawETH' as const,
 		args: [123n] as const
@@ -35,6 +39,7 @@ function params() {
 
 describe('sendChecked', () => {
 	beforeEach(() => {
+		walletConfig = null;
 		resetMinedBlock();
 		mockSimulateContract.mockReset().mockResolvedValue({ result: undefined, request: {} });
 		mockWriteContract.mockReset().mockResolvedValue(HASH);
@@ -62,6 +67,17 @@ describe('sendChecked', () => {
 		expect(mockSimulateContract.mock.invocationCallOrder[0]).toBeLessThan(
 			mockWriteContract.mock.invocationCallOrder[0]!
 		);
+	});
+
+	// The read config has no connector to sign with; the connection lives in
+	// the wallet stack's config, which loads on demand
+	it('signs through the wallet config and simulates on the read config', async () => {
+		walletConfig = { mock: 'wallet' };
+
+		await sendChecked(params());
+
+		expect(mockSimulateContract.mock.calls[0]![0]).toEqual({ mock: 'config' });
+		expect(mockWriteContract.mock.calls[0]![0]).toEqual({ mock: 'wallet' });
 	});
 
 	it('never prompts the wallet when the simulation reverts', async () => {

@@ -1,6 +1,11 @@
 // Web3 configuration and utilities
-export { chain, CHAIN_CONFIG } from './config';
-export { wagmiConfig, getAppKit, openWalletModal } from './appkit';
+export { chain, CHAIN_CONFIG, wagmiConfig } from './config';
+export {
+	loadWalletStack,
+	rememberedConnection,
+	hasAuthorizedInjectedWallet,
+	type WalletStack
+} from './walletStack';
 export {
 	getBranchContract,
 	getProtocolContract,

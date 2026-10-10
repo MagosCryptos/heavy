@@ -3,10 +3,8 @@
 	import { AppShell, FramedNotice } from '#lib/components/layout/index.js';
 	import { onMount } from 'svelte';
 	import { isFramed } from '#lib/utils/frame.js';
-
-	// Initialize Web3 - this imports and runs AppKit setup
-	import { getAppKit } from '#lib/web3/appkit.js';
 	import {
+		wallet,
 		prices,
 		pools,
 		shutdown,
@@ -26,8 +24,8 @@
 	onMount(() => {
 		if (framed) return;
 
-		// Initialize AppKit for wallet connection
-		getAppKit();
+		// Reconnect a remembered wallet; AppKit itself loads on demand
+		wallet.start();
 
 		// Start fetching prices, pool stats, and branch status monitors
 		const stopPrices = prices.startAutoRefresh(30000); // 30 seconds

@@ -20,7 +20,8 @@ const { account, accountCallbacks } = vi.hoisted(() => ({
 	accountCallbacks: [] as Array<(a: unknown) => void>
 }));
 
-vi.mock('@wagmi/core', () => ({
+vi.mock('@wagmi/core', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@wagmi/core')>()),
 	getAccount: vi.fn(() => account.current),
 	watchAccount: vi.fn((_config, options) => {
 		accountCallbacks.push(options.onChange);
@@ -30,6 +31,14 @@ vi.mock('@wagmi/core', () => ({
 	getBalance: vi.fn(() => new Promise(() => {})),
 	readContract: vi.fn(() => new Promise(() => {})),
 	readContracts: vi.fn(() => new Promise(() => {}))
+}));
+
+// The wallet's own config comes from the on-demand stack
+vi.mock('#lib/web3/walletStack.js', () => ({
+	loadWalletStack: async () => ({ config: {}, appKit: null }),
+	loadedWalletConfig: () => null,
+	rememberedConnection: () => 'connected',
+	hasAuthorizedInjectedWallet: async () => false
 }));
 
 function switchTo(address: `0x${string}` | undefined) {
@@ -48,6 +57,7 @@ const B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
 
 async function loadStoresFor(address: `0x${string}`) {
 	const stores = await import('#lib/stores/index.js');
+	await stores.wallet.start();
 	const stop = stores.watchAccountData();
 	switchTo(address);
 

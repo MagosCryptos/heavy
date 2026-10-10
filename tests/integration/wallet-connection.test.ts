@@ -4,10 +4,11 @@
  * These tests verify that:
  * 1. The wallet store correctly responds to watchAccount callbacks
  * 2. State updates propagate correctly when wallets connect/disconnect
- * 3. The same wagmiConfig is used by both the store and AppKit
+ * 3. The store follows AppKit's own wagmi config, which holds the connection,
+ *    and loads it only on Connect or for a remembered connection
  *
- * This catches the bug where we had two separate wagmiConfig instances,
- * causing the store to not update when AppKit connected a wallet.
+ * Reads go through a separate plain config. A store that watched that one
+ * would never see AppKit connect a wallet.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
@@ -41,11 +42,27 @@ const { mockAccountState, accountCallbacks, resetMockState } = vi.hoisted(() => 
 	};
 });
 
+// The on-demand wallet stack: AppKit's config, which holds the connection
+const { stack, walletLoad } = vi.hoisted(() => ({
+	stack: { config: { _testId: 'wallet-config' }, appKit: { open: vi.fn() } },
+	walletLoad: {
+		remembered: 'connected' as 'connected' | 'disconnected' | null,
+		injected: false,
+		fail: false,
+		calls: 0
+	}
+}));
+
 // Mock the web3 module
 vi.mock('#lib/web3/index.js', () => ({
-	wagmiConfig: { _testId: 'shared-config' }, // Identifiable config object
-	openWalletModal: vi.fn(),
-	getAppKit: vi.fn(() => null),
+	wagmiConfig: { _testId: 'read-config' }, // Identifiable config object
+	loadWalletStack: vi.fn(async () => {
+		walletLoad.calls += 1;
+		if (walletLoad.fail) throw new Error('chunk failed');
+		return stack;
+	}),
+	rememberedConnection: () => walletLoad.remembered,
+	hasAuthorizedInjectedWallet: async () => walletLoad.injected,
 	chain: { id: 1, name: 'Ethereum' },
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	getBranchContract: vi.fn(),
@@ -57,6 +74,14 @@ vi.mock('#lib/web3/index.js', () => ({
 	SAFE_API_URL: '',
 	getSafeStatus: vi.fn()
 }));
+
+// The store as the root layout starts it, for a browser that remembers a
+// connection unless a test says otherwise
+async function loadWallet() {
+	const { wallet } = await import('#lib/stores/wallet.svelte.js');
+	await wallet.start();
+	return wallet;
+}
 
 // Mock @wagmi/core
 vi.mock('@wagmi/core', () => ({
@@ -112,6 +137,7 @@ describe('Wallet Connection Integration', () => {
 	beforeEach(() => {
 		resetMockState();
 		vi.clearAllMocks();
+		Object.assign(walletLoad, { remembered: 'connected', injected: false, fail: false, calls: 0 });
 	});
 
 	afterEach(() => {
@@ -121,7 +147,7 @@ describe('Wallet Connection Integration', () => {
 	describe('Wallet Store State Management', () => {
 		it('initializes with disconnected state', async () => {
 			vi.resetModules();
-			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const wallet = await loadWallet();
 
 			expect(wallet.isConnected).toBe(false);
 			expect(wallet.address).toBeUndefined();
@@ -130,7 +156,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('updates state when wallet connects via watchAccount callback', async () => {
 			vi.resetModules();
-			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const wallet = await loadWallet();
 
 			// Verify initial state
 			expect(wallet.isConnected).toBe(false);
@@ -149,7 +175,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('updates state when wallet disconnects', async () => {
 			vi.resetModules();
-			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const wallet = await loadWallet();
 
 			// First connect
 			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');
@@ -167,7 +193,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('tracks connecting state', async () => {
 			vi.resetModules();
-			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const wallet = await loadWallet();
 
 			simulateConnecting();
 			await new Promise((resolve) => setTimeout(resolve, 10));
@@ -178,7 +204,7 @@ describe('Wallet Connection Integration', () => {
 		it('fetches ETH balance after connection', async () => {
 			vi.resetModules();
 			const { getBalance } = await import('@wagmi/core');
-			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const wallet = await loadWallet();
 
 			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');
 			await new Promise((resolve) => setTimeout(resolve, 50));
@@ -190,7 +216,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('clears balance on disconnect', async () => {
 			vi.resetModules();
-			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const wallet = await loadWallet();
 
 			// Connect first
 			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');
@@ -204,36 +230,131 @@ describe('Wallet Connection Integration', () => {
 		});
 	});
 
+	// AppKit and its adapter are most of the app's JavaScript; they load on
+	// Connect, or at startup for a connection the browser remembers
+	describe('loading the wallet stack on demand', () => {
+		it('loads nothing at start for a browser with no remembered connection', async () => {
+			vi.resetModules();
+			walletLoad.remembered = null;
+			const { watchAccount } = await import('@wagmi/core');
+
+			const wallet = await loadWallet();
+
+			expect(walletLoad.calls).toBe(0);
+			expect(watchAccount).not.toHaveBeenCalled();
+			expect(wallet.isReconnecting).toBe(false);
+		});
+
+		// AppKit used to connect such a wallet without a click
+		it('loads the stack at start for an injected wallet that authorized the site', async () => {
+			vi.resetModules();
+			walletLoad.remembered = null;
+			walletLoad.injected = true;
+			const { watchAccount } = await import('@wagmi/core');
+
+			await loadWallet();
+
+			expect(walletLoad.calls).toBe(1);
+			expect(vi.mocked(watchAccount).mock.calls[0]![0]).toBe(stack.config);
+		});
+
+		// The wallet still authorizes the site, but the user disconnected
+		it('loads nothing at start after a disconnect', async () => {
+			vi.resetModules();
+			walletLoad.remembered = 'disconnected';
+			walletLoad.injected = true;
+
+			await loadWallet();
+
+			expect(walletLoad.calls).toBe(0);
+		});
+
+		it('shows a remembered connection as reconnecting while the stack loads', async () => {
+			vi.resetModules();
+			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+
+			const started = wallet.start();
+			expect(wallet.isReconnecting).toBe(true);
+
+			// The wallet's config then reports for itself (here: not connected)
+			await started;
+			expect(wallet.isReconnecting).toBe(false);
+		});
+
+		it('loads the stack on Connect, follows it and opens the modal', async () => {
+			vi.resetModules();
+			walletLoad.remembered = null;
+			const { watchAccount } = await import('@wagmi/core');
+			const wallet = await loadWallet();
+
+			const connecting = wallet.connect();
+			expect(wallet.isConnecting).toBe(true);
+			await connecting;
+
+			expect(wallet.isConnecting).toBe(false);
+			expect(stack.appKit.open).toHaveBeenCalledTimes(1);
+			expect(vi.mocked(watchAccount).mock.calls[0]![0]).toBe(stack.config);
+
+			await wallet.connect();
+			expect(walletLoad.calls).toBe(1);
+			expect(stack.appKit.open).toHaveBeenCalledTimes(2);
+		});
+
+		it('leaves Connect usable after a failed load', async () => {
+			vi.resetModules();
+			walletLoad.remembered = null;
+			walletLoad.fail = true;
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			const wallet = await loadWallet();
+
+			await wallet.connect();
+			expect(wallet.isConnecting).toBe(false);
+			expect(stack.appKit.open).not.toHaveBeenCalled();
+
+			walletLoad.fail = false;
+			await wallet.connect();
+			expect(walletLoad.calls).toBe(2);
+			expect(stack.appKit.open).toHaveBeenCalledTimes(1);
+		});
+
+		it("disconnects through AppKit's config", async () => {
+			vi.resetModules();
+			const { disconnect } = await import('@wagmi/core');
+			const wallet = await loadWallet();
+			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');
+
+			await wallet.disconnectWallet();
+
+			expect(disconnect).toHaveBeenCalledWith(stack.config);
+		});
+	});
+
 	describe('watchAccount Integration (Critical - catches the dual-config bug)', () => {
-		it('registers watchAccount callback on store initialization', async () => {
+		it('follows the account once started with a remembered connection', async () => {
 			vi.resetModules();
 			const { watchAccount } = await import('@wagmi/core');
 
-			await import('#lib/stores/wallet.svelte.js');
+			await loadWallet();
 
 			expect(watchAccount).toHaveBeenCalled();
 			expect(accountCallbacks.length).toBeGreaterThan(0);
 		});
 
-		it('uses the same wagmiConfig for watchAccount that AppKit uses', async () => {
+		it("watches AppKit's config, never the read config", async () => {
 			vi.resetModules();
-			const { watchAccount } = await import('@wagmi/core');
-			const { wagmiConfig } = await import('#lib/web3/index.js');
+			const { watchAccount, getAccount } = await import('@wagmi/core');
 
-			await import('#lib/stores/wallet.svelte.js');
+			await loadWallet();
 
-			// This is the critical test - verifies we use the shared config
-			// The bug was: we had our own config, but AppKit used a different one
-			expect(watchAccount).toHaveBeenCalledWith(wagmiConfig, expect.any(Object));
-
-			// Verify it's the specific config we expect (has our test marker)
-			const callArgs = vi.mocked(watchAccount).mock.calls[0];
-			expect(callArgs[0]).toBe(wagmiConfig);
+			// The read config has no connectors: watching it, the store would
+			// never see AppKit connect a wallet
+			expect(vi.mocked(watchAccount).mock.calls[0]![0]).toBe(stack.config);
+			expect(vi.mocked(getAccount).mock.calls[0]![0]).toBe(stack.config);
 		});
 
 		it('responds to account changes from external sources (simulating AppKit)', async () => {
 			vi.resetModules();
-			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const wallet = await loadWallet();
 
 			// This simulates what happens when AppKit connects a wallet:
 			// AppKit updates the wagmiConfig state, which triggers watchAccount callbacks
@@ -253,7 +374,7 @@ describe('Wallet Connection Integration', () => {
 	describe('Edge Cases', () => {
 		it('handles rapid connect/disconnect cycles', async () => {
 			vi.resetModules();
-			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const wallet = await loadWallet();
 
 			// Rapid state changes
 			simulateWalletConnect('0x1111111111111111111111111111111111111111');
@@ -269,7 +390,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('handles address change without disconnect (account switch)', async () => {
 			vi.resetModules();
-			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const wallet = await loadWallet();
 
 			// Connect with first address
 			simulateWalletConnect('0x1111111111111111111111111111111111111111');
@@ -299,7 +420,7 @@ describe('Wallet Connection Integration', () => {
 					? new Promise((resolve) => (releaseA = resolve))
 					: Promise.resolve({ value: 2n })) as unknown as typeof getBalance);
 			try {
-				const { wallet } = await import('#lib/stores/wallet.svelte.js');
+				const wallet = await loadWallet();
 
 				simulateWalletConnect(A);
 				await new Promise((resolve) => setTimeout(resolve, 10));
@@ -316,7 +437,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('handles chain ID changes', async () => {
 			vi.resetModules();
-			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const wallet = await loadWallet();
 
 			// Connect on chain 1
 			mockAccountState.current = {
@@ -341,7 +462,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('handles reconnecting state', async () => {
 			vi.resetModules();
-			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const wallet = await loadWallet();
 
 			mockAccountState.current = {
 				address: '0x1234567890abcdef1234567890abcdef12345678',
@@ -363,7 +484,7 @@ describe('Wallet Connection Integration', () => {
 	describe('account change subscribers', () => {
 		it('are called on connect, switch and disconnect, but not on a network switch', async () => {
 			vi.resetModules();
-			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const wallet = await loadWallet();
 			const onAccountChange = vi.fn();
 			wallet.onAccountChange(onAccountChange);
 
@@ -384,7 +505,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('see the new address when called', async () => {
 			vi.resetModules();
-			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const wallet = await loadWallet();
 			const seen: (string | undefined)[] = [];
 			wallet.onAccountChange(() => seen.push(wallet.address));
 
@@ -397,7 +518,7 @@ describe('Wallet Connection Integration', () => {
 	describe('Derived State', () => {
 		it('correctly formats short address', async () => {
 			vi.resetModules();
-			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const wallet = await loadWallet();
 
 			simulateWalletConnect('0xabcdef1234567890abcdef1234567890abcdef12');
 			await new Promise((resolve) => setTimeout(resolve, 10));
@@ -408,7 +529,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('correctly formats ETH balance', async () => {
 			vi.resetModules();
-			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const wallet = await loadWallet();
 
 			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');
 			await new Promise((resolve) => setTimeout(resolve, 50));
@@ -419,7 +540,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('returns undefined for formatted balance when not connected', async () => {
 			vi.resetModules();
-			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const wallet = await loadWallet();
 
 			expect(wallet.formattedEthBalance).toBeUndefined();
 		});

@@ -65,9 +65,9 @@ Multi-step transaction flows with approval handling:
 
 ### Web3 Layer (`src/lib/web3/`)
 
-- `appkit.ts` - WalletConnect/Reown modal integration
+- `appkit.ts` - The wallet stack: AppKit, its wagmi adapter (whose config holds the connection), WalletConnect and the Coinbase/Base SDKs. Never import it statically: `walletStack.ts` loads it on demand (on Connect, or at startup for a remembered connection)
 - `contracts.ts` - Contract getters with typed ABIs: `getBranchContract(branchId, 'TroveManager')`, `getProtocolContract('Governance')`
-- `config.ts` - Chain configuration from env vars
+- `config.ts` - Chain configuration from env vars, and `wagmiConfig`: the plain config every read, simulation and receipt wait uses (no connectors, no storage)
 - `env.ts` - Branch configs (ETH/WSTETH/RETH) and protocol contract addresses
 - `balances.ts` - Wallet balance readers (BOLD, LQTY, collateral)
 - `safe.ts` - Safe Transaction Service client (off unless `PUBLIC_SAFE_API_URL` is set)
@@ -165,7 +165,7 @@ Each collateral type (ETH, wstETH, rETH) has its own complete contract ecosystem
 
 **Branch System**: Protocol has 3 collateral branches (ETH=0, WSTETH=1, RETH=2). Use `getBranchContract(branchId, contractName)` for branch-specific contracts.
 
-**Contract Calls**: Read with wagmi's `readContract`/`readContracts`, using contracts from `getBranchContract` or `getProtocolContract`. Write with `sendChecked` (`#lib/transactions/write.ts`), never `writeContract` directly. It simulates the call first, so a revert comes back as a decoded error before the wallet prompts; wagmi 3's `writeContract` doesn't simulate. Show failures with `describeTxError`, not `error.message`.
+**Contract Calls**: Read with wagmi's `readContract`/`readContracts`, using contracts from `getBranchContract` or `getProtocolContract`. Write with `sendChecked` (`#lib/transactions/write.ts`), never `writeContract` directly. It simulates the call first on the read config and signs through the wallet stack's config, so a revert comes back as a decoded error before the wallet prompts; wagmi 3's `writeContract` doesn't simulate. Show failures with `describeTxError`, not `error.message`.
 
 **Store Access**: Import stores directly: `import { wallet, positions } from '#lib/stores/index.js'`. Access state via properties: `wallet.address`, `positions.loans`.
 

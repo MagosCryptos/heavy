@@ -9,8 +9,7 @@ import {
 	multicall3Abi,
 	type Hex
 } from 'viem';
-import { chain } from '#lib/web3/config.js';
-import { wagmiConfig } from '#lib/web3/appkit.js';
+import { chain, wagmiConfig } from '#lib/web3/config.js';
 
 const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11';
 const TOKEN = '0x6B175474E89094C44Da98b954EedeAC495271d0F';
@@ -65,5 +64,27 @@ describe('chain', () => {
 	it('reaches the app’s wagmi config', () => {
 		const client = getClient(wagmiConfig, { chainId: chain.id });
 		expect(client?.chain.contracts?.multicall3?.address).toBe(MULTICALL3);
+	});
+});
+
+describe('wagmiConfig (reads)', () => {
+	it('reads from the configured RPC first, with WalletConnect’s RPC as the fallback', async () => {
+		const { CHAIN_CONFIG } = await import('#lib/web3/env.js');
+		const client = getClient(wagmiConfig, { chainId: chain.id });
+		const transports = (client?.transport as { transports?: { value?: { url?: string } }[] })
+			.transports;
+		const urls = transports?.map((t) => t.value?.url);
+
+		expect(urls?.[0]).toBe(CHAIN_CONFIG.rpcUrl);
+		expect(urls?.[1]).toMatch(/^https:\/\/rpc\.walletconnect\.org\/v1\/\?chainId=eip155%3A1&/);
+		expect(urls).toHaveLength(2);
+	});
+
+	// Both configs default to the same localStorage key: a read config that
+	// stored its state would overwrite the connection the wallet config
+	// remembers, and a returning user would come back disconnected
+	it('stores nothing and has no connectors', () => {
+		expect(wagmiConfig.storage).toBeNull();
+		expect(wagmiConfig.connectors).toEqual([]);
 	});
 });

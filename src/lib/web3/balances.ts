@@ -2,7 +2,7 @@
 
 import { getBalance, readContract } from '@wagmi/core';
 import type { Address, BranchId } from '#lib/types/index.js';
-import { wagmiConfig } from './appkit';
+import { wagmiConfig } from './config';
 import { getBranchContract, getProtocolContract } from './contracts';
 
 /** An account's BOLD balance. */

@@ -2,10 +2,13 @@ import { getAccount, watchAccount, disconnect, getBalance } from '@wagmi/core';
 import type { Address } from '#lib/types/index.js';
 import {
 	wagmiConfig,
-	openWalletModal,
+	loadWalletStack,
+	rememberedConnection,
+	hasAuthorizedInjectedWallet,
 	getSafeStatus,
 	SAFE_API_URL,
-	type SafeStatus
+	type SafeStatus,
+	type WalletStack
 } from '#lib/web3/index.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 
@@ -71,20 +74,50 @@ class WalletStore {
 		return () => this.#accountChangeCallbacks.delete(callback);
 	}
 
-	constructor() {
-		// Initialize only in browser
-		if (typeof window !== 'undefined') {
-			this.init();
+	// The wallet stack (AppKit and its wagmi config), loaded on first use
+	#stack: Promise<WalletStack | null> | null = null;
+
+	/**
+	 * Called once by the root layout. A connection the browser remembers loads
+	 * the wallet stack now, so AppKit reconnects it. With nothing remembered, so
+	 * does an injected wallet that already authorized this site, which AppKit
+	 * connected without a click; after a disconnect, nothing does. Otherwise
+	 * the stack waits for Connect. Resolves once the store follows the wallet's
+	 * account, or when there is nothing to reconnect.
+	 */
+	async start(): Promise<void> {
+		const remembered = rememberedConnection();
+		if (remembered === 'connected') {
+			this.isReconnecting = true;
+			await this.attach();
+		} else if (remembered === null && (await hasAuthorizedInjectedWallet())) {
+			await this.attach();
 		}
 	}
 
-	private init() {
-		// Get initial account state
-		const account = getAccount(wagmiConfig);
+	/** Load the wallet stack, once, and follow the account in its config */
+	private attach(): Promise<WalletStack | null> {
+		this.#stack ??= loadWalletStack().then(
+			(stack) => {
+				this.follow(stack);
+				return stack;
+			},
+			(error: unknown) => {
+				console.error('Failed to load the wallet connection:', error);
+				this.#stack = null;
+				this.isConnecting = false;
+				this.isReconnecting = false;
+				return null;
+			}
+		);
+		return this.#stack;
+	}
+
+	private follow(stack: WalletStack) {
+		const account = getAccount(stack.config);
 		this.updateFromAccount(account);
-		// Fetch the balance for an account already connected at construction
-		// (reconnect) — otherwise balance depends solely on a later onChange that
-		// may never fire if wagmi reports the account synchronously here.
+		// Fetch the balance for an account the config already reports (a
+		// reconnect): a later onChange may never fire for it.
 		if (account.isConnected && account.address) {
 			this.fetchEthBalance();
 			this.fetchSafeStatus();
@@ -92,7 +125,7 @@ class WalletStore {
 
 		// Watch for account changes, for the app's lifetime (the store is a
 		// singleton)
-		watchAccount(wagmiConfig, {
+		watchAccount(stack.config, {
 			onChange: (account) => {
 				this.updateFromAccount(account);
 				// Fetch balance + Safe status when connected
@@ -129,17 +162,23 @@ class WalletStore {
 	}
 
 	/**
-	 * Open the wallet connection modal
+	 * Open the wallet connection modal, loading the wallet stack first if needed
 	 */
-	connect() {
-		openWalletModal();
+	async connect() {
+		// The button says "Connecting..." while the stack loads; from there the
+		// modal shows its own progress
+		this.isConnecting = true;
+		const stack = await this.attach();
+		this.isConnecting = false;
+		stack?.appKit?.open();
 	}
 
 	/**
 	 * Disconnect the wallet
 	 */
 	async disconnectWallet() {
-		await disconnect(wagmiConfig);
+		const stack = await this.#stack;
+		if (stack) await disconnect(stack.config);
 		this.#balanceGuard.invalidate();
 		this.ethBalance = undefined;
 		this.#safeGuard.invalidate();

@@ -7,13 +7,8 @@ import { mount, unmount, createRawSnippet, flushSync } from 'svelte';
  */
 
 let framed = false;
-const getAppKit = vi.fn();
 
 vi.mock('#lib/utils/frame.js', () => ({ isFramed: () => framed }));
-vi.mock('#lib/web3/appkit.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/web3/appkit.js')>()),
-	getAppKit: () => getAppKit()
-}));
 
 const page = createRawSnippet(() => ({ render: () => '<p class="page">Dashboard</p>' }));
 
@@ -21,6 +16,8 @@ async function render() {
 	const stores = await import('#lib/stores/index.js');
 	const stop = () => {};
 	const starts = [
+		// Reconnects a remembered wallet, loading AppKit
+		vi.spyOn(stores.wallet, 'start').mockResolvedValue(),
 		vi.spyOn(stores.prices, 'startAutoRefresh').mockReturnValue(stop),
 		vi.spyOn(stores.pools, 'startAutoRefresh').mockReturnValue(stop),
 		vi.spyOn(stores.shutdown, 'startAutoRefresh').mockReturnValue(stop),
@@ -38,7 +35,6 @@ async function render() {
 describe('root layout', () => {
 	beforeEach(() => {
 		framed = false;
-		getAppKit.mockClear();
 	});
 
 	afterEach(() => {
@@ -51,7 +47,6 @@ describe('root layout', () => {
 		expect(target.querySelector('.app-shell')).toBeTruthy();
 		expect(target.querySelector('.page')).toBeTruthy();
 		expect(target.querySelector('.framed-notice')).toBeNull();
-		expect(getAppKit).toHaveBeenCalledOnce();
 		for (const start of starts) expect(start).toHaveBeenCalled();
 
 		unmount(component);
@@ -66,7 +61,6 @@ describe('root layout', () => {
 		const link = target.querySelector<HTMLAnchorElement>('.framed-notice a');
 		expect(link?.getAttribute('href')).toBe(window.location.href);
 		expect(link?.target).toBe('_blank');
-		expect(getAppKit).not.toHaveBeenCalled();
 		for (const start of starts) expect(start).not.toHaveBeenCalled();
 
 		unmount(component);
