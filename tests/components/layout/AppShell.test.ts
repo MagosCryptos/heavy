@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mount, unmount, createRawSnippet } from 'svelte';
+import { mount, unmount, createRawSnippet, flushSync } from 'svelte';
 import AppShell from '#lib/components/layout/AppShell.svelte';
 import { safetyMode, shutdown, subgraphHealth, rpcHealth } from '#lib/stores/index.js';
+import { txContext } from '#lib/transactions/context.svelte.js';
 
 const mainContent = createRawSnippet(() => ({ render: () => '<span>Main content</span>' }));
 
@@ -153,6 +154,32 @@ describe('AppShell', () => {
 		expect(banners[2]?.textContent).toContain('Safety Mode');
 		expect(banners[3]?.textContent).toContain('Shutdown Mode');
 
+		unmount(component);
+	});
+
+	// Each page mounted its own modal, so leaving the page mid-flow (browser
+	// Back, say) left the flow running with nothing on screen, and the
+	// wallet then prompted for step 2 with no context
+	it('shows the transaction modal itself, whatever page is inside it', async () => {
+		const target = document.createElement('div');
+		const component = mount(AppShell, {
+			target,
+			props: { children: mainContent }
+		});
+
+		await txContext.startFlow(
+			{ flowId: 'test', account: '0x1111111111111111111111111111111111111111' } as never,
+			{
+				title: 'Test flow',
+				getSteps: async () => [{ id: 's1', label: 'Step 1', execute: async () => '0x' as const }],
+				getSuccessMessage: () => 'done'
+			}
+		);
+		flushSync();
+
+		expect(target.querySelector('[role="dialog"]')?.textContent).toContain('Test flow');
+
+		txContext.dismiss();
 		unmount(component);
 	});
 });

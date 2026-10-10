@@ -2,7 +2,6 @@
 	import { Screen } from '#lib/components/layout/index.js';
 	import { TokenAmount } from '#lib/components/display/index.js';
 	import { Button, TokenIcon, Alert } from '#lib/components/ui/index.js';
-	import { TxModal } from '#lib/components/transactions/index.js';
 	import { wallet } from '#lib/stores/index.js';
 	import {
 		txContext,
@@ -250,9 +249,6 @@
 			</div>
 		</div>
 	</div>
-
-	<!-- Transaction Modal -->
-	<TxModal />
 </Screen>
 
 <style>

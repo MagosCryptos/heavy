@@ -6,7 +6,6 @@
 	import { AmountInput } from '#lib/components/forms/index.js';
 	import { Amount, TokenAmount } from '#lib/components/display/index.js';
 	import { Button, Tabs, TokenIcon, Alert } from '#lib/components/ui/index.js';
-	import { TxModal } from '#lib/components/transactions/index.js';
 	import { wallet, sbold } from '#lib/stores/index.js';
 	import { isSboldEnabled, previewSboldDeposit, previewSboldRedeem } from '#lib/sbold/index.js';
 	import {
@@ -310,9 +309,6 @@
 			{/if}
 		</div>
 	</div>
-
-	<!-- Transaction Modal -->
-	<TxModal />
 </Screen>
 
 <style>

@@ -2,7 +2,6 @@
 	import { Screen } from '#lib/components/layout/index.js';
 	import { TokenAmount } from '#lib/components/display/index.js';
 	import { Button, Alert } from '#lib/components/ui/index.js';
-	import { TxModal } from '#lib/components/transactions/index.js';
 	import { wallet } from '#lib/stores/index.js';
 	import {
 		txContext,
@@ -141,8 +140,6 @@
 			<p class="claim-note">Rewards will be sent to your connected wallet</p>
 		</div>
 	</div>
-
-	<TxModal />
 </Screen>
 
 <style>

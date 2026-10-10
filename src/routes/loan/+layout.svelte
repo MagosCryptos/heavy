@@ -18,7 +18,6 @@
 	import { Screen } from '#lib/components/layout/index.js';
 	import { Tabs, TokenIcon, Alert, Button, LoadingSpinner } from '#lib/components/ui/index.js';
 	import { Amount, RiskBadge, TokenAmount } from '#lib/components/display/index.js';
-	import { TxModal } from '#lib/components/transactions/index.js';
 	import { troves, prices, shutdown, protocolStats, wallet } from '#lib/stores/index.js';
 	import { buildLoanView } from '#lib/utils/loanView.js';
 	import { getRedemptionRisk } from '#lib/utils/risk.js';
@@ -252,9 +251,6 @@
 		<div class="tab-content">
 			{@render children()}
 		</div>
-
-		<!-- Transaction Modal -->
-		<TxModal />
 	{/if}
 </Screen>
 

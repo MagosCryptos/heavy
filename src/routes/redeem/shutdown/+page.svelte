@@ -5,7 +5,6 @@
 	import { AmountInput } from '#lib/components/forms/index.js';
 	import { Amount } from '#lib/components/display/index.js';
 	import { Button, Alert, Tabs } from '#lib/components/ui/index.js';
-	import { TxModal } from '#lib/components/transactions/index.js';
 	import { TroveSelectionTable } from '#lib/components/redemption/index.js';
 	import { wallet, prices, shutdown } from '#lib/stores/index.js';
 	import {
@@ -376,8 +375,6 @@
 				</Button>
 			{/if}
 		{/if}
-
-		<TxModal />
 	</div>
 </Screen>
 

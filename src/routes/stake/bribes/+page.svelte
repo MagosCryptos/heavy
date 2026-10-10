@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { Screen } from '#lib/components/layout/index.js';
 	import { ClaimBribesPanel } from '#lib/components/governance/index.js';
-	import { TxModal } from '#lib/components/transactions/index.js';
 	import { wallet, governance } from '#lib/stores/index.js';
 	import type { Address } from '#lib/types/index.js';
 
@@ -20,8 +19,6 @@
 	<div class="bribes-container">
 		<ClaimBribesPanel />
 	</div>
-
-	<TxModal />
 </Screen>
 
 <style>

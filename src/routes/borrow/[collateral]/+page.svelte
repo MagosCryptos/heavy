@@ -12,7 +12,6 @@
 	} from '#lib/components/forms/index.js';
 	import { Amount, RiskBadge } from '#lib/components/display/index.js';
 	import { Button, Alert } from '#lib/components/ui/index.js';
-	import { TxModal } from '#lib/components/transactions/index.js';
 	import { wallet, prices, shutdown, liquityStats } from '#lib/stores/index.js';
 	import {
 		txContext,
@@ -365,9 +364,6 @@
 			</Button>
 		{/if}
 	</form>
-
-	<!-- Transaction Modal -->
-	<TxModal />
 </Screen>
 
 <style>

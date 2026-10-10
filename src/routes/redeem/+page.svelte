@@ -4,7 +4,6 @@
 	import { AmountInput } from '#lib/components/forms/index.js';
 	import { Amount, TokenAmount } from '#lib/components/display/index.js';
 	import { Button, TokenIcon, Alert, Slider } from '#lib/components/ui/index.js';
-	import { TxModal } from '#lib/components/transactions/index.js';
 	import { wallet, prices, shutdown } from '#lib/stores/index.js';
 	import {
 		txContext,
@@ -389,9 +388,6 @@
 			</Button>
 		{/if}
 	</div>
-
-	<!-- Transaction Modal -->
-	<TxModal />
 </Screen>
 
 <style>

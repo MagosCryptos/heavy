@@ -8,6 +8,7 @@
 		SafetyModeBanner,
 		ShutdownModeBanner
 	} from '#lib/components/banners/index.js';
+	import { TxModal } from '#lib/components/transactions/index.js';
 
 	interface Props {
 		children: Snippet;
@@ -28,6 +29,9 @@
 		{@render children()}
 	</div>
 	<BottomBar />
+	<!-- One modal for the whole app: a flow keeps running when the user
+	     navigates, Back included, so it has to stay on screen wherever they go -->
+	<TxModal />
 </div>
 
 <style>
