@@ -66,6 +66,11 @@ class GovernanceStore {
 	// The account userState belongs to, lowercased
 	#userAccount: string | null = null;
 
+	// Latest-wins guard for the initiative list. Which initiatives are
+	// visible depends on the account (ones it voted on stay listed), so a
+	// slow fetch for the previous account mustn't land over the current one.
+	#initiativesGuard = createSequenceGuard();
+
 	// Latest-wins guard for refresh() as a whole. The inner #userGuard is not
 	// enough on its own: refresh() awaits several rounds of requests before it
 	// reaches fetchUserState, so a slow refresh(A) can call it *after* a later
@@ -264,6 +269,7 @@ class GovernanceStore {
 	// useVisibleInitiatives) — an unregistered initiative with the user's
 	// votes must stay visible so those votes can be cleared.
 	async fetchInitiatives(account?: Address): Promise<void> {
+		const token = this.#initiativesGuard.next();
 		this.initiativesLoading = true;
 		this.initiativesError = null;
 
@@ -280,6 +286,7 @@ class GovernanceStore {
 
 			const bribeInfo = await this.checkBribeInitiatives(visible.map((i) => i.address));
 
+			if (!this.#initiativesGuard.isCurrent(token)) return;
 			this.initiatives = visible.map(({ address, registered }) => {
 				const known = knownInitiatives[address.toLowerCase()];
 				const bribe = bribeInfo[address];
@@ -295,10 +302,11 @@ class GovernanceStore {
 				};
 			});
 		} catch (error) {
+			if (!this.#initiativesGuard.isCurrent(token)) return;
 			this.initiativesError =
 				error instanceof Error ? error : new Error('Failed to fetch initiatives');
 		} finally {
-			this.initiativesLoading = false;
+			if (this.#initiativesGuard.isCurrent(token)) this.initiativesLoading = false;
 		}
 	}
 

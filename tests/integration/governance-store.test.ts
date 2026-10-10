@@ -320,6 +320,28 @@ describe('GovernanceStore Integration', () => {
 	});
 
 	describe('fetchInitiatives', () => {
+		// The list had no guard: a slow fetch for the previous account landed
+		// over the current one's, with the wrong voted-on initiatives listed
+		it('ignores an earlier fetch that lands after a later one', async () => {
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+
+			let releaseFirst!: (value: unknown) => void;
+			mockGraphqlRequest
+				.mockReturnValueOnce(new Promise((resolve) => (releaseFirst = resolve)))
+				.mockResolvedValueOnce({ governanceInitiatives: [{ id: INITIATIVE_2, registered: true }] });
+			mockReadContracts.mockResolvedValue([
+				{ status: 'failure', error: new Error('not a bribe initiative') }
+			]);
+
+			const first = governance.fetchInitiatives();
+			await governance.fetchInitiatives();
+			releaseFirst({ governanceInitiatives: [{ id: INITIATIVE_1, registered: true }] });
+			await first;
+
+			expect(governance.initiatives.map((i) => i.address)).toEqual([INITIATIVE_2]);
+			expect(governance.initiativesLoading).toBe(false);
+		});
+
 		it('combines registered and known initiatives', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
 			mockKnownInitiativesUrl = 'https://known.example.com';
