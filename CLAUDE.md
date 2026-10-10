@@ -8,7 +8,7 @@ Heavy is a reimagined frontend for the BOLD stablecoin protocol (Liquity V2), bu
 
 The original Liquity V2 protocol source code (liquity/bold) is mounted as a git submodule at `submodules/bold/` for reference.
 
-Development plans are stored in `.claude/plans/` directory.
+Development plans are stored in `.claude/plans/` directory (gitignored, so local only). Open work is tracked in `.claude/plans/backlog-2026-10.md`.
 
 ## Commands
 
@@ -49,6 +49,9 @@ Uses Svelte 5 runes with class-based stores. Each store is a singleton class usi
 - `prices.svelte.ts` - Token prices
 - `stats.svelte.ts` - Protocol-wide statistics
 - `delegates.svelte.ts` - Known delegates information
+- `shutdown.svelte.ts` - Per-branch shutdown detection (`TroveManager.shutdownTime`)
+- `safetyMode.svelte.ts` - Per-branch TCR vs CCR (recovery-mode) detection
+- `rpcHealth.svelte.ts` / `subgraphHealth.svelte.ts` - Data-source health behind the RPC/subgraph-down banners
 
 ### Transaction System (`src/lib/transactions/`)
 
@@ -66,6 +69,8 @@ Multi-step transaction flows with approval handling:
 - `contracts.ts` - Contract getters with typed ABIs: `getBranchContract(branchId, 'TroveManager')`, `getProtocolContract('Governance')`
 - `config.ts` - Chain configuration from env vars
 - `env.ts` - Branch configs (ETH/WSTETH/RETH) and protocol contract addresses
+- `balances.ts` - Wallet balance readers (BOLD, LQTY, collateral)
+- `safe.ts` - Safe Transaction Service client (off unless `PUBLIC_SAFE_API_URL` is set)
 
 ### Data Fetching (`src/lib/graphql/`)
 
@@ -80,22 +85,23 @@ GraphQL client for The Graph subgraph queries. Protocol data fetched via `graphq
 - `transactions/` - Transaction UI (TxModal, TxStepList)
 - `governance/` - Voting components
 - `delegation/` - Batch manager delegation
+- `banners/` - Shutdown, safety-mode, redemption-shielded and data-source banners
+- `redemption/`, `stake/` - Redeem trove selection, stake action form
 
 ### Routes (`src/routes/`)
 
 SvelteKit file-based routing:
 
 - `/` - Dashboard with protocol stats
-- `/borrow` - Open new loan
-- `/loan/[id]` - Manage existing loan
-- `/earn` - Stability pool deposits
-- `/earn/sbold` - SBOLD auto-compounding vault
-- `/stake` - LQTY staking
-- `/multiply` - Leveraged positions
-- `/redeem` - BOLD redemptions
-- `/account` - User portfolio
-- `/legacy` - V1 migration interface
-- `/transactions` - Transaction history
+- `/borrow/[collateral]` - Open new loan (`eth`, `wsteth`, `reth`)
+- `/loan` - Manage existing loan, picked by query params (`?coll=&trove=` or `?id=`); tabs `/loan/colldebt`, `/loan/rate`, `/loan/leverage`, `/loan/close`
+- `/earn` - Stability pool overview; `/earn/[pool]` deposit/withdraw/claim; `/earn/sbold` SBOLD vault
+- `/stake` - LQTY staking hub; `/stake/stake`, `/stake/unstake`, `/stake/claim`, `/stake/vote`, `/stake/bribes`
+- `/multiply/[collateral]` - Leveraged positions
+- `/redeem` - BOLD redemptions; `/redeem/shutdown` urgent redemption on a shut-down branch
+- `/account` - Connected wallet's positions
+- `/legacy` - V1 migration (empty stub, not linked from nav)
+- `/transactions` - Current flow status (not linked from nav)
 
 ### Contract ABIs (`src/lib/abi/`)
 
