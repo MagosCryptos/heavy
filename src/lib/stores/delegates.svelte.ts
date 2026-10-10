@@ -1,10 +1,12 @@
 // Delegates store for batch delegation management
 import { readContract, readContracts } from '@wagmi/core';
+import { isAddress } from 'viem';
 import type { Address, BranchId, Delegate, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract, KNOWN_DELEGATES_URL, getBranch } from '#lib/web3/index.js';
 import { graphQuery, INTEREST_BATCHES } from '#lib/graphql/index.js';
 import type { InterestBatchesResponse } from '#lib/graphql/types.js';
 import { expectArray, fetchJson } from '#lib/utils/fetchJson.js';
+import { httpsUrl } from '#lib/utils/safeUrl.js';
 
 // Schema for known delegates from external URL
 export interface KnownDelegateStrategy {
@@ -16,11 +18,47 @@ export interface KnownDelegateStrategy {
 
 export interface KnownDelegateGroup {
 	name: string;
-	url: string;
+	/** https: only; dropped otherwise, since it becomes a link */
+	url?: string;
 	strategies: KnownDelegateStrategy[];
 }
 
 export type KnownDelegates = KnownDelegateGroup[];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
+}
+
+function parseStrategy(value: unknown): KnownDelegateStrategy | null {
+	if (!isRecord(value)) return null;
+	const { name, address, branches, hide } = value;
+	// The address goes into contract reads and subgraph ids
+	if (typeof address !== 'string' || !isAddress(address, { strict: false })) return null;
+	if (!Array.isArray(branches) || !branches.every((b) => typeof b === 'string')) return null;
+	return {
+		name: typeof name === 'string' ? name : '',
+		address,
+		branches,
+		...(typeof hide === 'boolean' && { hide })
+	};
+}
+
+/**
+ * The validate hook for the known delegates list: keeps well-formed groups
+ * and strategies, drops a strategy whose address isn't one, and drops a
+ * group link that isn't https:.
+ */
+export function parseKnownDelegates(data: unknown): KnownDelegates {
+	return expectArray(data).flatMap((value) => {
+		if (!isRecord(value) || typeof value.name !== 'string' || !Array.isArray(value.strategies)) {
+			return [];
+		}
+		const strategies = value.strategies
+			.map(parseStrategy)
+			.filter((s): s is KnownDelegateStrategy => s !== null);
+		return [{ name: value.name, url: httpsUrl(value.url), strategies }];
+	});
+}
 
 // Helper to shorten address for display
 function shortenAddress(address: string, chars = 4): string {
@@ -55,8 +93,7 @@ class DelegatesStore {
 		this.knownDelegatesError = null;
 
 		try {
-			const data = await fetchJson(KNOWN_DELEGATES_URL, { validate: expectArray });
-			this.knownDelegates = data as KnownDelegates;
+			this.knownDelegates = await fetchJson(KNOWN_DELEGATES_URL, { validate: parseKnownDelegates });
 		} catch (error) {
 			this.knownDelegatesError = error instanceof Error ? error.message : 'Failed to fetch';
 			this.knownDelegates = null;
@@ -70,7 +107,7 @@ class DelegatesStore {
 	 */
 	getKnownDelegatesForBranch(branchId: BranchId): Array<{
 		groupName: string;
-		groupUrl: string;
+		groupUrl?: string;
 		strategy: KnownDelegateStrategy;
 	}> {
 		if (!this.knownDelegates) return [];
@@ -79,7 +116,7 @@ class DelegatesStore {
 		const branchSymbol = branch.symbol.toLowerCase();
 		const results: Array<{
 			groupName: string;
-			groupUrl: string;
+			groupUrl?: string;
 			strategy: KnownDelegateStrategy;
 		}> = [];
 

@@ -2,6 +2,7 @@
 	import type { Delegate, BranchId } from '#lib/types/index.js';
 	import { Amount } from '#lib/components/display/index.js';
 	import { Button } from '#lib/components/ui/index.js';
+	import { httpsUrl } from '#lib/utils/safeUrl.js';
 
 	interface Props {
 		delegate: Delegate;
@@ -12,6 +13,9 @@
 	}
 
 	let { delegate, branchId, onSelect, selectLabel = 'Select', url }: Props = $props();
+
+	// The link comes from the external delegates list
+	const link = $derived(httpsUrl(url));
 
 	// Format rate as percentage
 	function formatRate(rate: bigint): string {
@@ -57,8 +61,8 @@
 <div class="delegate-box">
 	<div class="delegate-header">
 		<div class="delegate-name">
-			{#if url}
-				<a href={url} target="_blank" rel="noopener noreferrer" class="delegate-link">
+			{#if link}
+				<a href={link} target="_blank" rel="noopener noreferrer" class="delegate-link">
 					{delegate.name}
 					<span class="external-icon">↗</span>
 				</a>

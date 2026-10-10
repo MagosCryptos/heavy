@@ -169,6 +169,25 @@ describe('GovernanceStore Integration', () => {
 			});
 		});
 
+		it('drops an initiative link that is not https', async () => {
+			mockKnownInitiativesUrl = 'https://example.com/initiatives.json';
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+
+			mockFetch.mockResolvedValueOnce({
+				ok: true,
+				json: () =>
+					Promise.resolve({
+						[INITIATIVE_1]: { name: 'One', url: 'javascript:alert(document.cookie)' },
+						[INITIATIVE_2]: { name: 'Two', url: 'http://two.example' }
+					})
+			});
+
+			const result = await governance.fetchKnownInitiatives();
+
+			expect(result[INITIATIVE_1.toLowerCase()].url).toBeUndefined();
+			expect(result[INITIATIVE_2.toLowerCase()].url).toBeUndefined();
+		});
+
 		it('handles fetch errors gracefully', async () => {
 			mockKnownInitiativesUrl = 'https://example.com/initiatives.json';
 			const { governance } = await import('#lib/stores/governance.svelte.js');

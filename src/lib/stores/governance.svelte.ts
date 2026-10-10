@@ -27,6 +27,7 @@ import { requireResults } from '#lib/web3/results.js';
 import { governancePeriodAt, initiativeStatusFromNumber } from '#lib/governance/index.js';
 import { fetchApiInitiatives } from '#lib/governance/api.js';
 import { expectArray, expectRecord, fetchJson } from '#lib/utils/fetchJson.js';
+import { httpsUrl } from '#lib/utils/safeUrl.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import { readContract, readContracts } from '@wagmi/core';
 import { erc20Abi } from 'viem';
@@ -153,7 +154,8 @@ class GovernanceStore {
 					address: address as Address,
 					name: typedInfo.name,
 					group: typedInfo.group,
-					url: typedInfo.url ?? undefined
+					// It becomes a link, so https: only
+					url: httpsUrl(typedInfo.url)
 				};
 			}
 			return knownInitiatives;

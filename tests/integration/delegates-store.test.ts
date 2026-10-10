@@ -150,6 +150,47 @@ describe('DelegatesStore Integration', () => {
 			expect(delegates.knownDelegatesError).toBe(null);
 		});
 
+		it('drops a group link that is not https and a strategy whose address is not one', async () => {
+			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
+			const { delegates } = await import('#lib/stores/delegates.svelte.js');
+
+			mockFetch.mockResolvedValueOnce({
+				ok: true,
+				json: () =>
+					Promise.resolve([
+						{
+							name: 'Evil',
+							url: 'javascript:alert(document.cookie)',
+							strategies: [
+								{ name: 'Fine', address: DELEGATE_1, branches: ['ETH'] },
+								{ name: 'Bad', address: 'not-an-address', branches: ['ETH'] },
+								{ name: 'Worse', address: DELEGATE_2, branches: 'ETH' }
+							]
+						},
+						{ name: 'No strategies', url: 'https://ok.example' },
+						'junk'
+					])
+			});
+
+			await delegates.fetchKnownDelegates();
+
+			expect(delegates.knownDelegatesError).toBe(null);
+			expect(delegates.knownDelegates).toEqual([
+				{
+					name: 'Evil',
+					url: undefined,
+					strategies: [{ name: 'Fine', address: DELEGATE_1, branches: ['ETH'] }]
+				}
+			]);
+			expect(delegates.getKnownDelegatesForBranch(0)).toEqual([
+				{
+					groupName: 'Evil',
+					groupUrl: undefined,
+					strategy: { name: 'Fine', address: DELEGATE_1, branches: ['ETH'] }
+				}
+			]);
+		});
+
 		it('sets null when URL is not configured', async () => {
 			mockKnownDelegatesUrl = '';
 			const { delegates } = await import('#lib/stores/delegates.svelte.js');
