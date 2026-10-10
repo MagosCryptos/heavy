@@ -24,6 +24,7 @@ vi.mock('@wagmi/core', () => ({
 vi.mock('#lib/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
+	getBranch: (branchId: number) => ({ symbol: ['ETH', 'WSTETH', 'RETH'][branchId] }),
 	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
 		address: `0x${contractName}${branchId}` as `0x${string}`,
 		abi: []
@@ -43,7 +44,13 @@ import {
 	getEarnWithdrawFlowDefinition,
 	getEarnClaimFlowDefinition,
 	getEarnCompoundFlowDefinition,
-	getClaimCollateralSurplusFlowDefinition
+	getClaimCollateralSurplusFlowDefinition,
+	getAdjustInterestRateFlowDefinition,
+	getSetBatchManagerFlowDefinition,
+	getSwitchBatchManagerFlowDefinition,
+	getRemoveFromBatchFlowDefinition,
+	getUpdateLeverageFlowDefinition,
+	getCloseLeverageFlowDefinition
 } from '#lib/transactions/flows/index.js';
 
 describe('Transaction Flow Definitions', () => {
@@ -123,9 +130,11 @@ describe('Transaction Flow Definitions', () => {
 
 		it('returns correct back link', () => {
 			const flowDef = getAdjustTroveFlowDefinition(mockRequest);
-			const backLink = flowDef.getBackLink();
-			expect(backLink.path).toBe('loan/');
-			expect(backLink.label).toBe('Back to Loan');
+			expect(flowDef.getBackLink()).toEqual({
+				path: 'loan/colldebt/',
+				search: '?coll=0&trove=123',
+				label: 'Back to Loan'
+			});
 		});
 
 		it('has getSteps function', () => {
@@ -154,8 +163,11 @@ describe('Transaction Flow Definitions', () => {
 
 		it('returns correct back link', () => {
 			const flowDef = getCloseTroveFlowDefinition(mockRequest);
-			const backLink = flowDef.getBackLink();
-			expect(backLink.path).toBe('loan/');
+			expect(flowDef.getBackLink()).toEqual({
+				path: 'loan/close/',
+				search: '?coll=1&trove=456',
+				label: 'Back to Loan'
+			});
 		});
 
 		it('has getSteps function', () => {
@@ -337,8 +349,8 @@ describe('Transaction Flow Definitions', () => {
 		it('returns correct back link', () => {
 			const flowDef = getClaimCollateralSurplusFlowDefinition(mockRequest);
 			const backLink = flowDef.getBackLink();
-			expect(backLink.path).toBe('loan/');
-			expect(backLink.label).toBe('Back to Loan');
+			expect(backLink.path).toBe('account/');
+			expect(backLink.label).toBe('Back to Account');
 		});
 
 		it('returns correct success link', () => {
@@ -611,6 +623,96 @@ describe('Transaction Flow Steps', () => {
 
 			expect(steps).toHaveLength(2);
 			expect(steps.map((s) => s.id)).toEqual([`claimBribe-${INIT_A}`, `claimBribe-${INIT_B}`]);
+		});
+	});
+
+	// These links were a bare 'loan/', and /loan without params showed the
+	// account's first-listed loan: another one, or one already closed
+	describe('loan flows link back to the same loan', () => {
+		const loan = {
+			account: '0x1234567890123456789012345678901234567890' as const,
+			branchId: 2 as BranchId,
+			troveId: '789'
+		};
+		const search = '?coll=2&trove=789';
+
+		it.each([
+			[
+				'adjustInterestRate',
+				() =>
+					getAdjustInterestRateFlowDefinition({
+						...loan,
+						flowId: 'adjustInterestRate',
+						newInterestRate: 1n
+					}),
+				'loan/rate/'
+			],
+			[
+				'setBatchManager',
+				() =>
+					getSetBatchManagerFlowDefinition({
+						...loan,
+						flowId: 'setBatchManager',
+						batchManager: '0x00000000000000000000000000000000000000b1',
+						minInterestRate: 0n,
+						maxInterestRate: 0n,
+						minInterestRateChangePeriod: 0n
+					}),
+				'loan/rate/'
+			],
+			[
+				'switchBatchManager',
+				() =>
+					getSwitchBatchManagerFlowDefinition({
+						...loan,
+						flowId: 'switchBatchManager',
+						newBatchManager: '0x00000000000000000000000000000000000000b1',
+						currentInterestRate: 1n,
+						newInterestRate: 1n
+					}),
+				'loan/rate/'
+			],
+			[
+				'removeFromBatch',
+				() =>
+					getRemoveFromBatchFlowDefinition({
+						...loan,
+						flowId: 'removeFromBatch',
+						newInterestRate: 1n
+					}),
+				'loan/rate/'
+			],
+			[
+				'updateLeverage',
+				() =>
+					getUpdateLeverageFlowDefinition({
+						...loan,
+						flowId: 'updateLeverage',
+						direction: 'up',
+						flashLoanAmount: 1n,
+						boldAmount: 1n,
+						maxUpfrontFee: 1n
+					}),
+				'loan/leverage/'
+			],
+			[
+				'closeLeverage',
+				() =>
+					getCloseLeverageFlowDefinition({
+						...loan,
+						flowId: 'closeLeverage',
+						flashLoanAmount: 1n,
+						minCollateralAmount: 1n
+					}),
+				'loan/close/'
+			]
+		])('%s', (_name, definition, backPath) => {
+			const flowDef = definition();
+			expect(flowDef.getBackLink()).toMatchObject({ path: backPath, search });
+			const successLink = flowDef.getSuccessLink();
+			// A link into /loan always names the loan; the dashboard needs no params
+			if (successLink.path.startsWith('loan/')) expect(successLink.search).toBe(search);
+			else expect(successLink.path).toBe('/');
 		});
 	});
 });

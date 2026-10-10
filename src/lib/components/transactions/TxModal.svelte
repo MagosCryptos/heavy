@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { Modal, Button } from '#lib/components/ui/index.js';
 	import { txContext } from '#lib/transactions/context.svelte.js';
+	import type { TxFlowLink } from '#lib/transactions/types.js';
 	import TxStepList from './TxStepList.svelte';
 
 	// Reactive bindings to transaction context
@@ -19,17 +20,8 @@
 		}
 	}
 
-	function handleSuccessAction() {
-		if (flow?.successLink) {
-			goto(resolve(flow.successLink.path));
-		}
-		txContext.dismiss();
-	}
-
-	function handleBackAction() {
-		if (flow?.backLink) {
-			goto(resolve(flow.backLink.path));
-		}
+	function follow(link: TxFlowLink | undefined) {
+		if (link) goto(resolve(link.path) + (link.search ?? ''));
 		txContext.dismiss();
 	}
 
@@ -74,7 +66,7 @@
 			<div class="tx-modal-actions">
 				{#if isComplete}
 					{#if flow.successLink}
-						<Button variant="primary" onclick={handleSuccessAction}>
+						<Button variant="primary" onclick={() => follow(flow.successLink)}>
 							{flow.successLink.label}
 						</Button>
 					{/if}
@@ -82,7 +74,7 @@
 				{:else if hasError}
 					<Button variant="primary" onclick={handleRetry}>Retry</Button>
 					{#if flow.backLink}
-						<Button variant="secondary" onclick={handleBackAction}>
+						<Button variant="secondary" onclick={() => follow(flow.backLink)}>
 							{flow.backLink.label}
 						</Button>
 					{:else}

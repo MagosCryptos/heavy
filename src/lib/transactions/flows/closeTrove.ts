@@ -5,6 +5,7 @@ import { sendChecked } from '../write';
 import { needsApproval, approveBold } from '../approvals';
 import { assertTroveOwner, getLatestTroveData, isZapperTroveReceiver } from '../troveData';
 import type { CloseTroveRequest, TxStepDefinition, TxFlowLink } from '../types';
+import { loanLink } from '../links';
 
 // Collateral symbols by branch index
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
@@ -114,7 +115,7 @@ export function getCloseTroveFlowDefinition(request: CloseTroveRequest) {
 		title: 'Close Position',
 		getSteps: () => getCloseTroveSteps(request),
 		getSuccessMessage: () => `Successfully closed your ${collSymbol} position`,
-		getBackLink: (): TxFlowLink => ({ path: 'loan/', label: 'Back to Loan' }),
+		getBackLink: (): TxFlowLink => loanLink('loan/close/', request, 'Back to Loan'),
 		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }

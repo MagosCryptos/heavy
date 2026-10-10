@@ -814,7 +814,8 @@ describe('AdjustTrove Flow Integration', () => {
 			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
 			const backLink = flowDef.getBackLink();
 
-			expect(backLink.path).toBe('loan/');
+			expect(backLink.path).toBe('loan/colldebt/');
+			expect(backLink.search).toBe(`?coll=0&trove=${MOCK_TROVE_ID}`);
 			expect(backLink.label).toBe('Back to Loan');
 		});
 

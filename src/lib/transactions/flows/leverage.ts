@@ -22,6 +22,7 @@ import type {
 	TxStepDefinition,
 	TxFlowLink
 } from '../types';
+import { loanLink } from '../links';
 
 // Collateral symbols by branch index
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
@@ -284,7 +285,7 @@ export function getUpdateLeverageFlowDefinition(request: UpdateLeverageRequest) 
 		getSteps: () => getUpdateLeverageSteps(request),
 		getSuccessMessage: () =>
 			`Successfully ${action.toLowerCase()}d leverage on ${collSymbol} position`,
-		getBackLink: (): TxFlowLink => ({ path: 'loan/', label: 'Back to Position' }),
+		getBackLink: (): TxFlowLink => loanLink('loan/leverage/', request, 'Back to Position'),
 		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }
@@ -338,7 +339,7 @@ export function getCloseLeverageFlowDefinition(request: CloseLeverageRequest) {
 		title: 'Close Leveraged Position',
 		getSteps: () => getCloseLeverageSteps(request),
 		getSuccessMessage: () => `Successfully closed leveraged ${collSymbol} position`,
-		getBackLink: (): TxFlowLink => ({ path: 'loan/', label: 'Back to Position' }),
+		getBackLink: (): TxFlowLink => loanLink('loan/close/', request, 'Back to Position'),
 		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }

@@ -310,6 +310,8 @@ export interface TxStepDefinition {
 // navigation (goto rejects unknown routes).
 export interface TxFlowLink {
 	path: Path;
+	// Query string appended to the resolved path, like '?coll=0&trove=1'
+	search?: `?${string}`;
 	label: string;
 }
 

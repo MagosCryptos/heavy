@@ -6,6 +6,7 @@ import { getTroveOperationHints } from '../hints';
 import { assertTroveOwner } from '../troveData';
 import { predictAdjustInterestRateUpfrontFee, withFeeHeadroom } from '../fees';
 import type { AdjustInterestRateRequest, TxStepDefinition, TxFlowLink } from '../types';
+import { loanLink } from '../links';
 
 // Collateral symbols by branch index
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
@@ -74,7 +75,7 @@ export function getAdjustInterestRateFlowDefinition(request: AdjustInterestRateR
 		title: 'Update Interest Rate',
 		getSteps: () => getAdjustInterestRateSteps(request),
 		getSuccessMessage: () => `Successfully updated interest rate on your ${collSymbol} position`,
-		getBackLink: (): TxFlowLink => ({ path: 'loan/rate/', label: 'Back to Rate' }),
+		getBackLink: (): TxFlowLink => loanLink('loan/rate/', request, 'Back to Rate'),
 		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }

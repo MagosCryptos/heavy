@@ -606,7 +606,8 @@ describe('CloseTrove Flow Integration', () => {
 			const flowDef = getCloseTroveFlowDefinition(baseRequest);
 			const backLink = flowDef.getBackLink();
 
-			expect(backLink.path).toBe('loan/');
+			expect(backLink.path).toBe('loan/close/');
+			expect(backLink.search).toBe(`?coll=0&trove=${MOCK_TROVE_ID}`);
 			expect(backLink.label).toBe('Back to Loan');
 		});
 

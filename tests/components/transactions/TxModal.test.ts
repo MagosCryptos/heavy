@@ -1,0 +1,54 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { mount, unmount, flushSync } from 'svelte';
+import { goto } from '$app/navigation';
+import TxModal from '#lib/components/transactions/TxModal.svelte';
+import { txContext } from '#lib/transactions/context.svelte.js';
+import { getCloseTroveFlowDefinition } from '#lib/transactions/flows/closeTrove.js';
+import type { CloseTroveRequest } from '#lib/transactions/types.js';
+
+const request: CloseTroveRequest = {
+	flowId: 'closeTrove',
+	account: '0x1111111111111111111111111111111111111111',
+	branchId: 1,
+	troveId: '456'
+};
+
+let component: ReturnType<typeof mount> | null = null;
+
+function button(target: HTMLElement, label: string) {
+	return [...target.querySelectorAll('button')].find(
+		(el) => el.textContent?.trim() === label
+	) as HTMLButtonElement;
+}
+
+describe('TxModal links', () => {
+	beforeEach(() => {
+		vi.mocked(goto).mockClear();
+	});
+
+	afterEach(() => {
+		txContext.dismiss();
+		if (component) unmount(component);
+		component = null;
+	});
+
+	// The back link was a bare 'loan/', and /loan without params showed the
+	// account's first-listed loan: another one, or a closed one
+	it('takes the user back to the same loan', async () => {
+		const target = document.createElement('div');
+		component = mount(TxModal, { target });
+
+		// The real definition's labels and links, with steps that fail at once
+		// (no wallet is connected), so the modal offers the back link
+		const definition = {
+			...getCloseTroveFlowDefinition(request),
+			getSteps: async () => [{ id: 's1', label: 'Close', execute: async () => '0x' as const }]
+		};
+		await txContext.startFlow(request, definition);
+		flushSync();
+
+		button(target, 'Back to Loan').click();
+
+		expect(goto).toHaveBeenCalledWith('/loan/close/?coll=1&trove=456');
+	});
+});

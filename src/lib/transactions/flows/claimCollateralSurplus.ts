@@ -78,7 +78,8 @@ export function getClaimCollateralSurplusFlowDefinition(request: ClaimCollateral
 		title: 'Claim Collateral Surplus',
 		getSteps: () => getClaimCollateralSurplusSteps(request),
 		getSuccessMessage: () => `Successfully claimed your ${collSymbol} surplus`,
-		getBackLink: (): TxFlowLink => ({ path: 'loan/', label: 'Back to Loan' }),
+		// Claimed from the account page; the loan it came from is closed
+		getBackLink: (): TxFlowLink => ({ path: 'account/', label: 'Back to Account' }),
 		getSuccessLink: (): TxFlowLink => ({ path: 'account/', label: 'View Account' })
 	};
 }

@@ -19,6 +19,7 @@ import {
 } from '../troveData';
 import { getTroveOperationHints } from '../hints';
 import type { AdjustTroveRequest, TxStepDefinition, TxFlowLink } from '../types';
+import { loanLink } from '../links';
 
 // Collateral symbols by branch index
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
@@ -275,7 +276,7 @@ export function getAdjustTroveFlowDefinition(request: AdjustTroveRequest) {
 		title: 'Adjust Position',
 		getSteps: () => getAdjustTroveSteps(request),
 		getSuccessMessage: () => `Successfully adjusted your ${collSymbol} position`,
-		getBackLink: (): TxFlowLink => ({ path: 'loan/', label: 'Back to Loan' }),
+		getBackLink: (): TxFlowLink => loanLink('loan/colldebt/', request, 'Back to Loan'),
 		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }
