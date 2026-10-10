@@ -16,7 +16,7 @@ Development plans are stored in `.claude/plans/` directory.
 # Development
 bun install          # Install dependencies
 bun run dev          # Start dev server (port 5173)
-bun run build        # Production build
+bun run build        # Static production build into build/
 bun run preview      # Preview production build
 
 # Type checking
@@ -164,6 +164,8 @@ Each collateral type (ETH, wstETH, rETH) has its own complete contract ecosystem
 **Store Access**: Import stores directly: `import { wallet, positions } from '#lib/stores/index.js'`. Access state via properties: `wallet.address`, `positions.loans`.
 
 **Async Values**: A balance, fee preview or quote that a component loads from reactive inputs is an `AsyncValue` (`#lib/utils/asyncValue.svelte.js`), not a hand-written `$effect`. It handles debouncing, stale responses and failures; read it as `.current`. Wallet balances come from `readBoldBalance` / `readLqtyBalance` / `readCollateralBalance` in `#lib/web3/index.js`.
+
+**Static Deployment**: The app ships as static files through `adapter-static`, with no server. The root `src/routes/+layout.ts` sets `ssr = false`, `prerender = true` and `trailingSlash = 'always'`. Because of the trailing-slash setting, a pathname passed to `resolve()` or used as a `TxFlowLink.path` ends in a slash (`resolve('loan/close/')`), and the dashboard is `'/'`; the typed `Path` rejects other forms. A route with a parameter lists its pages in an `entries()` export in its `+page.ts`. To tell which page is showing, compare `page.route.id`, not `page.url.pathname`: on an IPFS gateway the pathname starts with `/ipfs/<cid>`. See the README's Deploying section.
 
 **Imports**: `src/lib` is reached through the `#lib` subpath import declared in `package.json` (SvelteKit 3 no longer provides `$lib`). Specifiers need the full file path with extension (`#lib/utils/risk.js`, `#lib/stores/index.js`). Kit configuration lives in the `sveltekit()` plugin options in `vite.config.ts`; there is no `svelte.config.js`. Public env vars are declared in `src/env.ts` and imported from `$app/env/public`.
 
