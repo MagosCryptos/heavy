@@ -9,6 +9,13 @@ export default defineConfig({
 		environment: 'jsdom',
 		globals: true,
 		setupFiles: ['./tests/setup.ts'],
+		// Without an include list, coverage counts only files some test
+		// imports, so untested pages vanish from the report, and it counts
+		// the test mocks too.
+		coverage: {
+			include: ['src/**/*.{ts,svelte}'],
+			exclude: ['src/lib/abi/**', 'src/**/*.d.ts']
+		},
 		// #lib resolves through the package.json "imports" field, which Vite
 		// reads natively. The $app modules come from the sveltekit() plugin,
 		// which this config doesn't load, so tests alias them to mocks.
