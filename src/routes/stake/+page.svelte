@@ -25,27 +25,27 @@
 	// are reachable from the primary nav (previously orphaned)
 	const actions: { path: Path; title: string; description: string }[] = [
 		{
-			path: 'stake/stake',
+			path: 'stake/stake/',
 			title: 'Stake',
 			description: 'Lock LQTY to earn protocol fees and accrue voting power.'
 		},
 		{
-			path: 'stake/unstake',
+			path: 'stake/unstake/',
 			title: 'Unstake',
 			description: 'Withdraw staked LQTY back to your wallet.'
 		},
 		{
-			path: 'stake/claim',
+			path: 'stake/claim/',
 			title: 'Claim Rewards',
 			description: 'Collect accrued LUSD and ETH staking rewards.'
 		},
 		{
-			path: 'stake/vote',
+			path: 'stake/vote/',
 			title: 'Vote',
 			description: 'Allocate voting power across governance initiatives.'
 		},
 		{
-			path: 'stake/bribes',
+			path: 'stake/bribes/',
 			title: 'Claim Bribes',
 			description: 'Claim bribe rewards from initiatives you voted for.'
 		}

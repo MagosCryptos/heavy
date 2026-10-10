@@ -125,7 +125,7 @@
 
 		<!-- SBOLD Vault (if enabled) -->
 		{#if showSbold}
-			<a href={resolve('earn/sbold')} class="pool-card sbold">
+			<a href={resolve('earn/sbold/')} class="pool-card sbold">
 				<div class="pool-header">
 					<TokenIcon symbol="BOLD" size="lg" />
 					<div class="pool-info">

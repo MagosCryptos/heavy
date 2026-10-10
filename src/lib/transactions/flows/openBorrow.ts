@@ -161,9 +161,9 @@ export function getOpenBorrowFlowDefinition(request: OpenBorrowRequest) {
 		getSteps: () => getOpenBorrowSteps(request),
 		getSuccessMessage: () => `Successfully opened a ${collSymbol} borrow position`,
 		getBackLink: (): TxFlowLink => ({
-			path: `borrow/${collSymbol.toLowerCase()}`,
+			path: `borrow/${collSymbol.toLowerCase()}/`,
 			label: 'Back to Borrow'
 		}),
-		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
+		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }

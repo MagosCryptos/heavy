@@ -380,8 +380,8 @@ export function getStakeLqtyFlowDefinition(request: StakeLqtyRequest) {
 		title: 'Stake LQTY',
 		getSteps: () => getStakeLqtySteps(request),
 		getSuccessMessage: () => 'Successfully staked LQTY',
-		getBackLink: (): TxFlowLink => ({ path: 'stake', label: 'Back to Stake' }),
-		getSuccessLink: (): TxFlowLink => ({ path: 'stake', label: 'View Stake' })
+		getBackLink: (): TxFlowLink => ({ path: 'stake/', label: 'Back to Stake' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'stake/', label: 'View Stake' })
 	};
 }
 
@@ -393,8 +393,8 @@ export function getUnstakeLqtyFlowDefinition(request: UnstakeLqtyRequest) {
 		title: 'Unstake LQTY',
 		getSteps: () => getUnstakeLqtySteps(request),
 		getSuccessMessage: () => 'Successfully unstaked LQTY',
-		getBackLink: (): TxFlowLink => ({ path: 'stake', label: 'Back to Stake' }),
-		getSuccessLink: (): TxFlowLink => ({ path: 'stake', label: 'View Stake' })
+		getBackLink: (): TxFlowLink => ({ path: 'stake/', label: 'Back to Stake' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'stake/', label: 'View Stake' })
 	};
 }
 
@@ -406,7 +406,7 @@ export function getClaimStakingRewardsFlowDefinition(request: ClaimStakingReward
 		title: 'Claim Staking Rewards',
 		getSteps: () => getClaimStakingRewardsSteps(request),
 		getSuccessMessage: () => 'Successfully claimed staking rewards',
-		getBackLink: (): TxFlowLink => ({ path: 'stake', label: 'Back to Stake' }),
-		getSuccessLink: (): TxFlowLink => ({ path: 'stake', label: 'View Stake' })
+		getBackLink: (): TxFlowLink => ({ path: 'stake/', label: 'Back to Stake' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'stake/', label: 'View Stake' })
 	};
 }

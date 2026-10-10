@@ -38,7 +38,7 @@
 	// while the form still shows the bogus symbol — redirect to the ETH form.
 	$effect(() => {
 		if (!(collateral in BRANCH_IDS)) {
-			goto(resolve('borrow/eth'), { replace: true });
+			goto(resolve('borrow/eth/'), { replace: true });
 		}
 	});
 
@@ -215,7 +215,7 @@
 		<CollateralSelector
 			value={collateral}
 			label="Select Collateral"
-			onchange={(symbol) => goto(resolve(`borrow/${symbol.toLowerCase()}`))}
+			onchange={(symbol) => goto(resolve(`borrow/${symbol.toLowerCase()}/`))}
 		/>
 
 		<!-- Deposit Amount -->

@@ -246,7 +246,7 @@ export function getAdjustTroveFlowDefinition(request: AdjustTroveRequest) {
 		title: 'Adjust Position',
 		getSteps: () => getAdjustTroveSteps(request),
 		getSuccessMessage: () => `Successfully adjusted your ${collSymbol} position`,
-		getBackLink: (): TxFlowLink => ({ path: 'loan', label: 'Back to Loan' }),
-		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: 'loan/', label: 'Back to Loan' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }

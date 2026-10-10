@@ -39,7 +39,7 @@
 	// to the wrong/mislabeled pool. Bounce back to the pool list instead.
 	$effect(() => {
 		if (!(pool in BRANCH_IDS)) {
-			goto(resolve('earn'), { replace: true });
+			goto(resolve('earn/'), { replace: true });
 		}
 	});
 

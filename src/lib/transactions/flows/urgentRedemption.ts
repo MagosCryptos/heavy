@@ -88,9 +88,9 @@ export function getUrgentRedemptionFlowDefinition(request: UrgentRedemptionReque
 		getSteps: () => getUrgentRedemptionSteps(request),
 		getSuccessMessage: () => 'Successfully redeemed BOLD with the 2% shutdown bonus',
 		getBackLink: (): TxFlowLink => ({
-			path: 'redeem/shutdown',
+			path: 'redeem/shutdown/',
 			label: 'Back to Shutdown Redemption'
 		}),
-		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
+		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }

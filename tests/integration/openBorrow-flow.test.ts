@@ -551,7 +551,7 @@ describe('OpenBorrow Flow Integration', () => {
 			const flowDef = getOpenBorrowFlowDefinition(ethRequest);
 			const backLink = flowDef.getBackLink();
 
-			expect(backLink.path).toBe('borrow/eth');
+			expect(backLink.path).toBe('borrow/eth/');
 			expect(backLink.label).toBe('Back to Borrow');
 		});
 
@@ -562,7 +562,7 @@ describe('OpenBorrow Flow Integration', () => {
 			const flowDef = getOpenBorrowFlowDefinition(wstethRequest);
 			const backLink = flowDef.getBackLink();
 
-			expect(backLink.path).toBe('borrow/wsteth');
+			expect(backLink.path).toBe('borrow/wsteth/');
 		});
 
 		it('returns correct success link', async () => {
@@ -571,7 +571,7 @@ describe('OpenBorrow Flow Integration', () => {
 			const flowDef = getOpenBorrowFlowDefinition(ethRequest);
 			const successLink = flowDef.getSuccessLink();
 
-			expect(successLink.path).toBe('');
+			expect(successLink.path).toBe('/');
 			expect(successLink.label).toBe('View Dashboard');
 		});
 

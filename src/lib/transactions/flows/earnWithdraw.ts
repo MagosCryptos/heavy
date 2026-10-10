@@ -82,10 +82,10 @@ export function getEarnWithdrawFlowDefinition(request: EarnWithdrawRequest) {
 				? `Successfully withdrew BOLD and claimed ${collSymbol} rewards`
 				: `Successfully withdrew BOLD from ${collSymbol} Stability Pool`,
 		getBackLink: (): TxFlowLink => ({
-			path: `earn/${collSymbol.toLowerCase()}`,
+			path: `earn/${collSymbol.toLowerCase()}/`,
 			label: 'Back to Earn'
 		}),
-		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
+		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }
 
@@ -132,10 +132,10 @@ export function getEarnClaimFlowDefinition(request: EarnClaimRequest) {
 		getSteps: () => getEarnClaimSteps(request),
 		getSuccessMessage: () => `Successfully claimed ${collSymbol} rewards`,
 		getBackLink: (): TxFlowLink => ({
-			path: `earn/${collSymbol.toLowerCase()}`,
+			path: `earn/${collSymbol.toLowerCase()}/`,
 			label: 'Back to Earn'
 		}),
-		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
+		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }
 
@@ -184,10 +184,10 @@ export function getEarnClaimCollFlowDefinition(request: EarnClaimCollRequest) {
 		getSteps: () => getEarnClaimCollSteps(request),
 		getSuccessMessage: () => `Successfully claimed your stashed ${collSymbol}`,
 		getBackLink: (): TxFlowLink => ({
-			path: `earn/${collSymbol.toLowerCase()}`,
+			path: `earn/${collSymbol.toLowerCase()}/`,
 			label: 'Back to Earn'
 		}),
-		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
+		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }
 
@@ -237,9 +237,9 @@ export function getEarnCompoundFlowDefinition(request: EarnCompoundRequest) {
 		getSteps: () => getEarnCompoundSteps(request),
 		getSuccessMessage: () => `Successfully compounded BOLD rewards in ${collSymbol} Stability Pool`,
 		getBackLink: (): TxFlowLink => ({
-			path: `earn/${collSymbol.toLowerCase()}`,
+			path: `earn/${collSymbol.toLowerCase()}/`,
 			label: 'Back to Earn'
 		}),
-		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
+		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }

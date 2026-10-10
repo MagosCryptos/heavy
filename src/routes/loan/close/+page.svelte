@@ -273,7 +273,7 @@
 
 	<p class="alternative">
 		Need to adjust your position instead?
-		<a href={resolve('loan/colldebt') + page.url.search}>Update your collateral or debt</a>
+		<a href={resolve('loan/colldebt/') + page.url.search}>Update your collateral or debt</a>
 	</p>
 </div>
 

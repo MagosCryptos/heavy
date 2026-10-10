@@ -106,7 +106,7 @@ export function getCloseTroveFlowDefinition(request: CloseTroveRequest) {
 		title: 'Close Position',
 		getSteps: () => getCloseTroveSteps(request),
 		getSuccessMessage: () => `Successfully closed your ${collSymbol} position`,
-		getBackLink: (): TxFlowLink => ({ path: 'loan', label: 'Back to Loan' }),
-		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: 'loan/', label: 'Back to Loan' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }

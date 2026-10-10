@@ -49,7 +49,7 @@
 						? ('medium' as const)
 						: ('high' as const)
 				: ('medium' as const),
-			href: resolve('loan/colldebt') + `?coll=${t.collateralIndex}&trove=${t.troveId}`
+			href: resolve('loan/colldebt/') + `?coll=${t.collateralIndex}&trove=${t.troveId}`
 		}))
 	);
 
@@ -196,7 +196,7 @@
 		{:else}
 			<div class="empty-state">
 				<p>You don't have any positions yet.</p>
-				<Button variant="primary" onclick={() => goto(resolve('borrow/eth'))}>
+				<Button variant="primary" onclick={() => goto(resolve('borrow/eth/'))}>
 					Open a Position
 				</Button>
 			</div>
@@ -281,7 +281,7 @@
 								<Button
 									variant="secondary"
 									size="sm"
-									onclick={() => goto(resolve(`borrow/${coll.symbol.toLowerCase()}`))}
+									onclick={() => goto(resolve(`borrow/${coll.symbol.toLowerCase()}/`))}
 								>
 									Borrow
 								</Button>
@@ -332,7 +332,7 @@
 								<Button
 									variant="secondary"
 									size="sm"
-									onclick={() => goto(resolve(`earn/${pool.symbol.toLowerCase()}`))}
+									onclick={() => goto(resolve(`earn/${pool.symbol.toLowerCase()}/`))}
 								>
 									Deposit
 								</Button>

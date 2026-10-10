@@ -74,7 +74,7 @@ export function getAdjustInterestRateFlowDefinition(request: AdjustInterestRateR
 		title: 'Update Interest Rate',
 		getSteps: () => getAdjustInterestRateSteps(request),
 		getSuccessMessage: () => `Successfully updated interest rate on your ${collSymbol} position`,
-		getBackLink: (): TxFlowLink => ({ path: 'loan/rate', label: 'Back to Rate' }),
-		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: 'loan/rate/', label: 'Back to Rate' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }

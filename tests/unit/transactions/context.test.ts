@@ -76,8 +76,8 @@ describe('TxContextStore', () => {
 					}
 				]),
 				getSuccessMessage: () => 'Success!',
-				getBackLink: () => ({ path: 'loan' as const, label: 'Back' }),
-				getSuccessLink: () => ({ path: '' as const, label: 'Done' })
+				getBackLink: () => ({ path: 'loan/' as const, label: 'Back' }),
+				getSuccessLink: () => ({ path: '/' as const, label: 'Done' })
 			};
 
 			// Start the flow (don't await - we just want to check initial state)

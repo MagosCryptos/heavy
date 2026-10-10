@@ -1,4 +1,4 @@
-import adapter from '@sveltejs/adapter-auto';
+import adapter from '@sveltejs/adapter-static';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
@@ -10,10 +10,11 @@ export default defineConfig({
 			// for more information about preprocessors
 			preprocess: vitePreprocess(),
 
-			// adapter-auto only supports some environments, see https://svelte.dev/docs/kit/adapter-auto for a list.
-			// If your environment is not supported, or you settled on a specific environment, switch out the adapter.
-			// See https://svelte.dev/docs/kit/adapters for more information about adapters.
-			adapter: adapter()
+			// The app ships as static files in build/ (see the page options in
+			// src/routes/+layout.ts). Every known route is prerendered; 404.html is
+			// an app shell for any other URL, which hosts serve for missing paths,
+			// so the app's own error page renders there.
+			adapter: adapter({ fallback: '404.html' })
 		})
 	]
 });

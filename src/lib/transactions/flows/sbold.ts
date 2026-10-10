@@ -148,8 +148,8 @@ export function getSboldDepositFlowDefinition(request: SboldDepositRequest) {
 		title: 'Deposit BOLD to sBOLD Vault',
 		getSteps: () => getSboldDepositSteps(request),
 		getSuccessMessage: () => 'Successfully deposited BOLD to sBOLD vault',
-		getBackLink: (): TxFlowLink => ({ path: 'earn/sbold', label: 'Back to sBOLD' }),
-		getSuccessLink: (): TxFlowLink => ({ path: 'earn/sbold', label: 'View sBOLD Position' })
+		getBackLink: (): TxFlowLink => ({ path: 'earn/sbold/', label: 'Back to sBOLD' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'earn/sbold/', label: 'View sBOLD Position' })
 	};
 }
 
@@ -161,7 +161,7 @@ export function getSboldRedeemFlowDefinition(request: SboldRedeemRequest) {
 		title: 'Redeem sBOLD for BOLD',
 		getSteps: () => getSboldRedeemSteps(request),
 		getSuccessMessage: () => 'Successfully redeemed sBOLD for BOLD',
-		getBackLink: (): TxFlowLink => ({ path: 'earn/sbold', label: 'Back to sBOLD' }),
-		getSuccessLink: (): TxFlowLink => ({ path: 'earn/sbold', label: 'View sBOLD Position' })
+		getBackLink: (): TxFlowLink => ({ path: 'earn/sbold/', label: 'Back to sBOLD' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'earn/sbold/', label: 'View sBOLD Position' })
 	};
 }

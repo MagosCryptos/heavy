@@ -97,7 +97,7 @@ export function getRedeemBoldFlowDefinition(request: RedeemBoldRequest) {
 		title: 'Redeem BOLD',
 		getSteps: () => getRedeemBoldSteps(request),
 		getSuccessMessage: () => 'Successfully redeemed BOLD for collateral',
-		getBackLink: (): TxFlowLink => ({ path: 'redeem', label: 'Back to Redeem' }),
-		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: 'redeem/', label: 'Back to Redeem' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }

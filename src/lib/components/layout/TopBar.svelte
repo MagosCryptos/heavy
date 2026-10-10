@@ -10,13 +10,15 @@
 		path: Path;
 	}
 
-	// A nav item is active when the current path is its section: exact match for
-	// the dashboard, prefix match (e.g. /borrow/eth) for the rest.
+	// A nav item is active when the current route is in its section: exact match
+	// for the dashboard, first segment (e.g. /borrow/[collateral]) for the rest.
+	// The route ID, unlike the pathname, doesn't carry the hosting prefix (an IPFS
+	// gateway serves the app under /ipfs/<cid>/) or the trailing slash.
 	function isActive(path: Path): boolean {
-		const current = page.url.pathname;
-		if (path === '') return current === '/';
-		const root = '/' + path.split('/')[0];
-		return current === root || current.startsWith(root + '/');
+		const routeId = page.route.id;
+		if (path === '/') return routeId === '/';
+		const section = '/' + path.split('/')[0];
+		return routeId === section || !!routeId?.startsWith(section + '/');
 	}
 
 	interface Props {
@@ -24,13 +26,13 @@
 	}
 
 	const defaultNavItems: NavItem[] = [
-		{ label: 'Dashboard', path: '' },
-		{ label: 'Borrow', path: 'borrow/eth' },
-		{ label: 'Multiply', path: 'multiply/eth' },
-		{ label: 'Earn', path: 'earn' },
-		{ label: 'Stake', path: 'stake' },
-		{ label: 'Redeem', path: 'redeem' },
-		{ label: 'Account', path: 'account' }
+		{ label: 'Dashboard', path: '/' },
+		{ label: 'Borrow', path: 'borrow/eth/' },
+		{ label: 'Multiply', path: 'multiply/eth/' },
+		{ label: 'Earn', path: 'earn/' },
+		{ label: 'Stake', path: 'stake/' },
+		{ label: 'Redeem', path: 'redeem/' },
+		{ label: 'Account', path: 'account/' }
 	];
 
 	let { navItems = defaultNavItems }: Props = $props();
@@ -46,7 +48,7 @@
 
 <header class="topbar">
 	<div class="container">
-		<a href={resolve('')} class="logo">
+		<a href={resolve('/')} class="logo">
 			<span class="logo-text">MagosCryptos</span>
 		</a>
 

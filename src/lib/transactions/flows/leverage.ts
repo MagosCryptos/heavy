@@ -163,10 +163,10 @@ export function getOpenLeverageFlowDefinition(request: OpenLeverageRequest) {
 		getSteps: () => getOpenLeverageSteps(request),
 		getSuccessMessage: () => `Successfully opened leveraged ${collSymbol} position`,
 		getBackLink: (): TxFlowLink => ({
-			path: `multiply/${collSymbol.toLowerCase()}`,
+			path: `multiply/${collSymbol.toLowerCase()}/`,
 			label: 'Back to Multiply'
 		}),
-		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
+		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }
 
@@ -263,8 +263,8 @@ export function getUpdateLeverageFlowDefinition(request: UpdateLeverageRequest) 
 		getSteps: () => getUpdateLeverageSteps(request),
 		getSuccessMessage: () =>
 			`Successfully ${action.toLowerCase()}d leverage on ${collSymbol} position`,
-		getBackLink: (): TxFlowLink => ({ path: `loan`, label: 'Back to Position' }),
-		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: 'loan/', label: 'Back to Position' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }
 
@@ -316,7 +316,7 @@ export function getCloseLeverageFlowDefinition(request: CloseLeverageRequest) {
 		title: 'Close Leveraged Position',
 		getSteps: () => getCloseLeverageSteps(request),
 		getSuccessMessage: () => `Successfully closed leveraged ${collSymbol} position`,
-		getBackLink: (): TxFlowLink => ({ path: `loan`, label: 'Back to Position' }),
-		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
+		getBackLink: (): TxFlowLink => ({ path: 'loan/', label: 'Back to Position' }),
+		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }

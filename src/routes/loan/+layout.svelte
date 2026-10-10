@@ -47,8 +47,9 @@
 	const troveParam = $derived(page.url.searchParams.get('trove'));
 	const troveId = $derived(page.url.searchParams.get('id'));
 
-	// Get current tab from URL
-	const currentTab = $derived(page.url.pathname.split('/').pop() || 'colldebt');
+	// Get current tab from URL. Paths end in a slash (trailingSlash in the root
+	// +layout.ts), so the tab is the last non-empty segment
+	const currentTab = $derived(page.url.pathname.split('/').filter(Boolean).pop() || 'colldebt');
 
 	// Get actual trove data from store (by coll+trove params, by ID, or first)
 	const userTrove = $derived.by(() => {
@@ -134,7 +135,7 @@
 
 	$effect(() => {
 		if (isShutdown && currentTab !== 'close') {
-			goto(resolve('loan/close') + page.url.search, { replace: true });
+			goto(resolve('loan/close/') + page.url.search, { replace: true });
 		}
 	});
 
@@ -148,7 +149,7 @@
 	function handleTabChange(tabId: string) {
 		if (!isLoanTab(tabId)) return;
 		if (isShutdown && tabId !== 'close') return;
-		goto(resolve(`loan/${tabId}`) + page.url.search);
+		goto(resolve(`loan/${tabId}/`) + page.url.search);
 	}
 </script>
 
@@ -166,7 +167,8 @@
 	{:else if !userTrove}
 		<div class="loan-state">
 			<p>No loan found for this account.</p>
-			<Button variant="primary" onclick={() => goto(resolve('borrow/eth'))}>Open a Position</Button>
+			<Button variant="primary" onclick={() => goto(resolve('borrow/eth/'))}>Open a Position</Button
+			>
 		</div>
 	{:else}
 		<!-- Loan Overview Card -->

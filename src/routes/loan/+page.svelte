@@ -7,7 +7,7 @@
 	// Redirect to colldebt tab by default, preserving the ?coll=..&trove=..
 	// selector so a deep link / reload of /loan doesn't drop to the first trove.
 	onMount(() => {
-		goto(resolve('loan/colldebt') + page.url.search, { replace: true });
+		goto(resolve('loan/colldebt/') + page.url.search, { replace: true });
 	});
 </script>
 

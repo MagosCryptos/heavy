@@ -80,14 +80,14 @@ describe('Transaction Flow Definitions', () => {
 		it('returns correct back link', () => {
 			const flowDef = getOpenBorrowFlowDefinition(mockRequest);
 			const backLink = flowDef.getBackLink();
-			expect(backLink.path).toBe('borrow/eth');
+			expect(backLink.path).toBe('borrow/eth/');
 			expect(backLink.label).toBe('Back to Borrow');
 		});
 
 		it('returns correct success link', () => {
 			const flowDef = getOpenBorrowFlowDefinition(mockRequest);
 			const successLink = flowDef.getSuccessLink();
-			expect(successLink.path).toBe('');
+			expect(successLink.path).toBe('/');
 			expect(successLink.label).toBe('View Dashboard');
 		});
 
@@ -121,7 +121,7 @@ describe('Transaction Flow Definitions', () => {
 		it('returns correct back link', () => {
 			const flowDef = getAdjustTroveFlowDefinition(mockRequest);
 			const backLink = flowDef.getBackLink();
-			expect(backLink.path).toBe('loan');
+			expect(backLink.path).toBe('loan/');
 			expect(backLink.label).toBe('Back to Loan');
 		});
 
@@ -152,7 +152,7 @@ describe('Transaction Flow Definitions', () => {
 		it('returns correct back link', () => {
 			const flowDef = getCloseTroveFlowDefinition(mockRequest);
 			const backLink = flowDef.getBackLink();
-			expect(backLink.path).toBe('loan');
+			expect(backLink.path).toBe('loan/');
 		});
 
 		it('has getSteps function', () => {
@@ -182,7 +182,7 @@ describe('Transaction Flow Definitions', () => {
 		it('returns correct back link', () => {
 			const flowDef = getEarnDepositFlowDefinition(mockRequest);
 			const backLink = flowDef.getBackLink();
-			expect(backLink.path).toBe('earn/eth');
+			expect(backLink.path).toBe('earn/eth/');
 		});
 
 		it('has getSteps function', () => {
@@ -215,7 +215,7 @@ describe('Transaction Flow Definitions', () => {
 		it('returns correct back link', () => {
 			const flowDef = getEarnWithdrawFlowDefinition(mockRequest);
 			const backLink = flowDef.getBackLink();
-			expect(backLink.path).toBe('earn/reth');
+			expect(backLink.path).toBe('earn/reth/');
 		});
 
 		it('has getSteps function', () => {
@@ -285,14 +285,14 @@ describe('Transaction Flow Definitions', () => {
 		it('returns correct back link', () => {
 			const flowDef = getEarnCompoundFlowDefinition(mockRequest);
 			const backLink = flowDef.getBackLink();
-			expect(backLink.path).toBe('earn/eth');
+			expect(backLink.path).toBe('earn/eth/');
 			expect(backLink.label).toBe('Back to Earn');
 		});
 
 		it('returns correct success link', () => {
 			const flowDef = getEarnCompoundFlowDefinition(mockRequest);
 			const successLink = flowDef.getSuccessLink();
-			expect(successLink.path).toBe('');
+			expect(successLink.path).toBe('/');
 			expect(successLink.label).toBe('View Dashboard');
 		});
 
@@ -334,14 +334,14 @@ describe('Transaction Flow Definitions', () => {
 		it('returns correct back link', () => {
 			const flowDef = getClaimCollateralSurplusFlowDefinition(mockRequest);
 			const backLink = flowDef.getBackLink();
-			expect(backLink.path).toBe('loan');
+			expect(backLink.path).toBe('loan/');
 			expect(backLink.label).toBe('Back to Loan');
 		});
 
 		it('returns correct success link', () => {
 			const flowDef = getClaimCollateralSurplusFlowDefinition(mockRequest);
 			const successLink = flowDef.getSuccessLink();
-			expect(successLink.path).toBe('account');
+			expect(successLink.path).toBe('account/');
 			expect(successLink.label).toBe('View Account');
 		});
 

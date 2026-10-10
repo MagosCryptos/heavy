@@ -740,7 +740,7 @@ describe('AdjustTrove Flow Integration', () => {
 			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
 			const backLink = flowDef.getBackLink();
 
-			expect(backLink.path).toBe('loan');
+			expect(backLink.path).toBe('loan/');
 			expect(backLink.label).toBe('Back to Loan');
 		});
 
@@ -751,7 +751,7 @@ describe('AdjustTrove Flow Integration', () => {
 			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
 			const successLink = flowDef.getSuccessLink();
 
-			expect(successLink.path).toBe('');
+			expect(successLink.path).toBe('/');
 			expect(successLink.label).toBe('View Dashboard');
 		});
 

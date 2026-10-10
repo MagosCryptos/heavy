@@ -227,7 +227,7 @@
 			{:else}
 				<Alert variant="info" title="No Branches in Shutdown Mode">
 					Shutdown redemptions are only available while a collateral branch is shut down. All
-					branches are currently active — use <a href={resolve('redeem')}>standard redemptions</a> instead.
+					branches are currently active — use <a href={resolve('redeem/')}>standard redemptions</a> instead.
 				</Alert>
 			{/if}
 		{:else}

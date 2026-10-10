@@ -126,8 +126,8 @@ export function getAllocateVotingPowerFlowDefinition(
 			}
 			return `Successfully allocated votes to ${count} initiative${count === 1 ? '' : 's'}`;
 		},
-		getBackLink: (): TxFlowLink => ({ path: 'stake', label: 'Back to Staking' }),
-		getSuccessLink: (): TxFlowLink => ({ path: 'stake', label: 'View Staking' })
+		getBackLink: (): TxFlowLink => ({ path: 'stake/', label: 'Back to Staking' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'stake/', label: 'View Staking' })
 	};
 }
 
@@ -192,7 +192,7 @@ export function getClaimBribesFlowDefinition(
 			const count = req.claims.length;
 			return `Successfully claimed bribes from ${count} initiative${count === 1 ? '' : 's'}`;
 		},
-		getBackLink: (): TxFlowLink => ({ path: 'stake', label: 'Back to Staking' }),
-		getSuccessLink: (): TxFlowLink => ({ path: 'stake', label: 'View Staking' })
+		getBackLink: (): TxFlowLink => ({ path: 'stake/', label: 'Back to Staking' }),
+		getSuccessLink: (): TxFlowLink => ({ path: 'stake/', label: 'View Staking' })
 	};
 }

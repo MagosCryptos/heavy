@@ -24,7 +24,7 @@
 	// Redirect if SBOLD is not enabled
 	onMount(() => {
 		if (!isSboldEnabled()) {
-			goto(resolve('earn'));
+			goto(resolve('earn/'));
 		}
 	});
 

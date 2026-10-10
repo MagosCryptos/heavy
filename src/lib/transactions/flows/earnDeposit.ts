@@ -77,9 +77,9 @@ export function getEarnDepositFlowDefinition(request: EarnDepositRequest) {
 		getSteps: () => getEarnDepositSteps(request),
 		getSuccessMessage: () => `Successfully deposited BOLD to ${collSymbol} Stability Pool`,
 		getBackLink: (): TxFlowLink => ({
-			path: `earn/${collSymbol.toLowerCase()}`,
+			path: `earn/${collSymbol.toLowerCase()}/`,
 			label: 'Back to Earn'
 		}),
-		getSuccessLink: (): TxFlowLink => ({ path: '', label: 'View Dashboard' })
+		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
 	};
 }

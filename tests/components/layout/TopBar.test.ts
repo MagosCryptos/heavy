@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { mount, unmount } from 'svelte';
 import { page } from '$app/state';
+import type { RouteId } from '$app/types';
 import TopBar from '#lib/components/layout/TopBar.svelte';
 
 describe('TopBar', () => {
@@ -99,10 +100,12 @@ describe('TopBar', () => {
 	describe('links and active section', () => {
 		afterEach(() => {
 			page.url = new URL('http://localhost/');
+			page.route = { id: '/' };
 		});
 
-		function render(pathname: string) {
+		function render(pathname: string, routeId: RouteId | null) {
 			page.url = new URL(`http://localhost${pathname}`);
+			page.route = { id: routeId };
 			const target = document.createElement('div');
 			const component = mount(TopBar, { target });
 			const links = Array.from(target.querySelectorAll<HTMLAnchorElement>('.nav-link'));
@@ -111,33 +114,39 @@ describe('TopBar', () => {
 		}
 
 		it('points each item at its section', () => {
-			const { component, links } = render('/');
+			const { component, links } = render('/', '/');
 			expect(links.map((l) => l.getAttribute('href'))).toEqual([
 				'/',
-				'/borrow/eth',
-				'/multiply/eth',
-				'/earn',
-				'/stake',
-				'/redeem',
-				'/account'
+				'/borrow/eth/',
+				'/multiply/eth/',
+				'/earn/',
+				'/stake/',
+				'/redeem/',
+				'/account/'
 			]);
 			unmount(component);
 		});
 
 		it('marks only Dashboard active on the root', () => {
-			const { component, active } = render('/');
+			const { component, active } = render('/', '/');
 			expect(active.map((l) => l.getAttribute('href'))).toEqual(['/']);
 			unmount(component);
 		});
 
 		it('marks the section active on a nested page, not the root', () => {
-			const { component, active } = render('/borrow/wsteth');
-			expect(active.map((l) => l.getAttribute('href'))).toEqual(['/borrow/eth']);
+			const { component, active } = render('/borrow/wsteth/', '/borrow/[collateral]');
+			expect(active.map((l) => l.getAttribute('href'))).toEqual(['/borrow/eth/']);
 			unmount(component);
 		});
 
-		it('does not mark a section active for a lookalike prefix', () => {
-			const { component, active } = render('/stakeholders');
+		it('marks the section active when the app is served under a path prefix', () => {
+			const { component, active } = render('/ipfs/bafy/earn/eth/', '/earn/[pool]');
+			expect(active.map((l) => l.getAttribute('href'))).toEqual(['/earn/']);
+			unmount(component);
+		});
+
+		it('marks nothing active on a URL that matches no route', () => {
+			const { component, active } = render('/stakeholders/', null);
 			expect(active).toHaveLength(0);
 			unmount(component);
 		});
