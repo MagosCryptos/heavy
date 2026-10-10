@@ -52,8 +52,9 @@
 				<span class="step-label">{step.label}</span>
 				{#if step.status === 'confirming'}
 					<span class="step-subtitle">Waiting for confirmation...</span>
-				{:else if step.status === 'error' && step.error}
-					<span class="step-error-message">{step.error.message}</span>
+				{:else if step.status === 'error'}
+					<!-- The reason is shown once, in the modal's status message -->
+					<span class="step-error-message">Failed</span>
 				{:else if step.txHash}
 					<a
 						href="https://etherscan.io/tx/{step.txHash}"

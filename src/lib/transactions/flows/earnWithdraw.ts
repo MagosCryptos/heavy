@@ -1,7 +1,7 @@
 // Earn Withdraw (Stability Pool withdraw) flow
 
-import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { sendChecked } from '../write';
 import type {
 	EarnWithdrawRequest,
 	EarnClaimRequest,
@@ -58,7 +58,7 @@ export async function getEarnWithdrawSteps(
 async function executeWithdraw(request: EarnWithdrawRequest): Promise<`0x${string}`> {
 	const stabilityPool = getBranchContract(request.branchId, 'StabilityPool');
 
-	return writeContract(wagmiConfig, {
+	return sendChecked({
 		...stabilityPool,
 		// Pinned: see assertExecutionContext in context.svelte.ts
 		chainId: CHAIN_CONFIG.id,
@@ -111,7 +111,7 @@ async function executeClaim(request: EarnClaimRequest): Promise<`0x${string}`> {
 	const stabilityPool = getBranchContract(request.branchId, 'StabilityPool');
 
 	// Withdraw 0 BOLD with claim = true to just claim rewards
-	return writeContract(wagmiConfig, {
+	return sendChecked({
 		...stabilityPool,
 		// Pinned: see assertExecutionContext in context.svelte.ts
 		chainId: CHAIN_CONFIG.id,
@@ -163,7 +163,7 @@ export async function getEarnClaimCollSteps(
 async function executeClaimColl(request: EarnClaimCollRequest): Promise<`0x${string}`> {
 	const stabilityPool = getBranchContract(request.branchId, 'StabilityPool');
 
-	return writeContract(wagmiConfig, {
+	return sendChecked({
 		...stabilityPool,
 		// Pinned: see assertExecutionContext in context.svelte.ts
 		chainId: CHAIN_CONFIG.id,
@@ -216,7 +216,7 @@ async function executeCompound(request: EarnCompoundRequest): Promise<`0x${strin
 	const stabilityPool = getBranchContract(request.branchId, 'StabilityPool');
 
 	// Withdraw 0 BOLD with claim = false to compound BOLD yield without claiming collateral
-	return writeContract(wagmiConfig, {
+	return sendChecked({
 		...stabilityPool,
 		// Pinned: see assertExecutionContext in context.svelte.ts
 		chainId: CHAIN_CONFIG.id,

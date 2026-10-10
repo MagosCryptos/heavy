@@ -1,0 +1,114 @@
+import { describe, it, expect } from 'vitest';
+import {
+	ContractFunctionExecutionError,
+	ContractFunctionRevertedError,
+	UserRejectedRequestError,
+	decodeErrorResult,
+	encodeErrorResult,
+	type Abi
+} from 'viem';
+import { describeTxError, withProtocolErrors } from '#lib/transactions/errors.js';
+import { LeverageWETHZapper } from '#lib/abi/LeverageWETHZapper.js';
+import { Governance } from '#lib/abi/Governance.js';
+
+const ZAPPER = '0xdccbd7a365aee086aa3b4ede8afe895b20770ae3' as const;
+const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
+// TroveExists() selector
+const TROVE_EXISTS = '0xed58d81a' as const;
+
+// What wagmi's simulate/write throws: the call details wrapping a cause
+function executionError(cause: Error, abi: Abi = LeverageWETHZapper as Abi) {
+	return new ContractFunctionExecutionError(cause as never, {
+		abi,
+		args: [{ owner: ACCOUNT, ownerIndex: 0n, collAmount: 0n, boldAmount: 2000n * 10n ** 18n }],
+		contractAddress: ZAPPER,
+		functionName: 'openTroveWithRawETH',
+		sender: ACCOUNT
+	});
+}
+
+function revert(data: `0x${string}`, abi: Abi) {
+	return executionError(
+		new ContractFunctionRevertedError({ abi, data, functionName: 'openTroveWithRawETH' }),
+		abi
+	);
+}
+
+describe('withProtocolErrors', () => {
+	it('lets a zapper ABI name a BorrowerOperations revert', () => {
+		// The zapper ABI alone declares only its own four errors
+		expect(() => decodeErrorResult({ abi: LeverageWETHZapper, data: TROVE_EXISTS })).toThrow();
+
+		const decoded = decodeErrorResult({
+			abi: withProtocolErrors(LeverageWETHZapper),
+			data: TROVE_EXISTS
+		});
+		expect(decoded.errorName).toBe('TroveExists');
+	});
+
+	it('does not duplicate errors the ABI already declares', () => {
+		const merged = withProtocolErrors(LeverageWETHZapper);
+		const names = merged.filter((item) => item.type === 'error').map((item) => item.name);
+		expect(names.filter((name) => name === 'NotBorrower')).toHaveLength(1);
+	});
+});
+
+describe('describeTxError', () => {
+	it('reduces a wallet rejection to one short sentence', () => {
+		const error = executionError(
+			new UserRejectedRequestError(new Error('User rejected the request.'))
+		);
+		// The raw message carries the request, the call and the docs link
+		expect(error.message.length).toBeGreaterThan(500);
+
+		expect(describeTxError(error)).toBe('Rejected in your wallet.');
+	});
+
+	it('names a custom-error revert that bubbled up through the zapper', () => {
+		const error = revert(TROVE_EXISTS, withProtocolErrors(LeverageWETHZapper));
+
+		expect(describeTxError(error)).toBe('A loan with this ID already exists for your account.');
+	});
+
+	it('rewords a known revert string', () => {
+		const data = encodeErrorResult({
+			abi: [{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }],
+			errorName: 'Error',
+			args: ['Governance: voting nothing']
+		});
+		const error = revert(data, Governance as Abi);
+
+		expect(describeTxError(error)).toBe('A vote must give some LQTY to every initiative it lists.');
+	});
+
+	it('quotes an unknown revert string', () => {
+		const data = encodeErrorResult({
+			abi: [{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }],
+			errorName: 'Error',
+			args: ['WZ: Wrong coll branch']
+		});
+
+		expect(describeTxError(revert(data, LeverageWETHZapper as Abi))).toBe(
+			'The transaction would fail: WZ: Wrong coll branch'
+		);
+	});
+
+	it('names a decoded error it has no wording for', () => {
+		const abi = withProtocolErrors(LeverageWETHZapper);
+		const data = encodeErrorResult({ abi, errorName: 'BatchSharesRatioTooLow' });
+
+		expect(describeTxError(revert(data, abi))).toBe(
+			'The transaction would fail (BatchSharesRatioTooLow).'
+		);
+	});
+
+	it('passes a plain Error message through', () => {
+		expect(describeTxError(new Error('Transaction reverted on-chain'))).toBe(
+			'Transaction reverted on-chain'
+		);
+	});
+
+	it('falls back for a non-Error', () => {
+		expect(describeTxError('boom')).toBe('Transaction failed.');
+	});
+});

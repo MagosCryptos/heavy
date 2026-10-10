@@ -98,6 +98,9 @@ describe('Unstake LQTY Flow Integration', () => {
 			readContract: mockReadContract,
 			readContracts: mockReadContracts,
 			writeContract: mockWriteContract,
+			// sendChecked simulates every write first; these pass it through
+			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
+			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBytecode: mockGetBytecode,
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 		}));
@@ -371,6 +374,9 @@ describe('calculateUnstakingStrategy', () => {
 			readContract: vi.fn(),
 			readContracts: vi.fn(),
 			writeContract: vi.fn(),
+			// sendChecked simulates every write first; these pass it through
+			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
+			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			waitForTransactionReceipt: vi.fn()
 		}));
 		vi.doMock('#lib/web3/index.js', () => ({

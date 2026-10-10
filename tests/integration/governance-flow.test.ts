@@ -76,6 +76,9 @@ describe('Allocate Voting Power Flow Integration', () => {
 			readContract: mockReadContract,
 			readContracts: mockReadContracts,
 			writeContract: mockWriteContract,
+			// sendChecked simulates every write first; these pass it through
+			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
+			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			estimateGas: mockEstimateGas,
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 		}));

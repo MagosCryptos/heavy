@@ -12,6 +12,7 @@
 // as visible as a failed transaction.
 
 import { TROVE_NOT_OWNED_MESSAGE } from './troveData';
+import { describeTxError } from './errors';
 
 export function describeFlowStartError(error: unknown): string {
 	if (!(error instanceof Error) || !error.message) {
@@ -26,5 +27,5 @@ export function describeFlowStartError(error: unknown): string {
 		return "This loan belongs to a different account. Reconnect the wallet that owns it, or reload to see this account's loans.";
 	}
 
-	return `Could not prepare the transaction: ${error.message}`;
+	return `Could not prepare the transaction: ${describeTxError(error)}`;
 }

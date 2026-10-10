@@ -1,0 +1,121 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { decodeErrorResult, type Abi } from 'viem';
+
+const mockSimulateContract = vi.fn();
+const mockWriteContract = vi.fn();
+const mockGetBlockNumber = vi.fn();
+
+vi.mock('@wagmi/core', () => ({
+	simulateContract: (...args: unknown[]) => mockSimulateContract(...args),
+	writeContract: (...args: unknown[]) => mockWriteContract(...args),
+	getBlockNumber: (...args: unknown[]) => mockGetBlockNumber(...args)
+}));
+
+vi.mock('#lib/web3/index.js', () => ({
+	wagmiConfig: { mock: 'config' }
+}));
+
+import { sendChecked, noteMinedBlock, resetMinedBlock } from '#lib/transactions/write.js';
+import { LeverageWETHZapper } from '#lib/abi/LeverageWETHZapper.js';
+
+const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
+const ZAPPER = '0xdccbd7a365aee086aa3b4ede8afe895b20770ae3' as const;
+const HASH = `0x${'ab'.repeat(32)}` as const;
+
+function params() {
+	return {
+		address: ZAPPER,
+		abi: LeverageWETHZapper,
+		chainId: 1 as const,
+		account: ACCOUNT,
+		functionName: 'closeTroveToRawETH' as const,
+		args: [123n] as const
+	};
+}
+
+describe('sendChecked', () => {
+	beforeEach(() => {
+		resetMinedBlock();
+		mockSimulateContract.mockReset().mockResolvedValue({ result: undefined, request: {} });
+		mockWriteContract.mockReset().mockResolvedValue(HASH);
+		mockGetBlockNumber.mockReset().mockResolvedValue(0n);
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('simulates from the sending account, then submits the same parameters', async () => {
+		const p = params();
+
+		await expect(sendChecked(p)).resolves.toBe(HASH);
+
+		const [, simulated] = mockSimulateContract.mock.calls[0]!;
+		expect(simulated).toMatchObject({
+			address: ZAPPER,
+			account: ACCOUNT,
+			chainId: 1,
+			functionName: 'closeTroveToRawETH',
+			args: [123n]
+		});
+		expect(mockWriteContract).toHaveBeenCalledWith({ mock: 'config' }, p);
+		expect(mockSimulateContract.mock.invocationCallOrder[0]).toBeLessThan(
+			mockWriteContract.mock.invocationCallOrder[0]!
+		);
+	});
+
+	it('never prompts the wallet when the simulation reverts', async () => {
+		const revert = new Error('execution reverted: TroveExists()');
+		mockSimulateContract.mockRejectedValueOnce(revert);
+
+		await expect(sendChecked(params())).rejects.toBe(revert);
+		expect(mockWriteContract).not.toHaveBeenCalled();
+	});
+
+	it('simulates with the protocol errors added to the ABI', async () => {
+		await sendChecked(params());
+
+		const [, simulated] = mockSimulateContract.mock.calls[0]!;
+		// The zapper ABI can't name TroveExists; the simulated one can
+		const decoded = decodeErrorResult({ abi: simulated.abi as Abi, data: '0xed58d81a' });
+		expect(decoded.errorName).toBe('TroveExists');
+		// The wallet still gets the caller's own ABI
+		expect(mockWriteContract.mock.calls[0]![1].abi).toBe(LeverageWETHZapper);
+	});
+
+	it('does not poll the block number before any step has been mined', async () => {
+		await sendChecked(params());
+		expect(mockGetBlockNumber).not.toHaveBeenCalled();
+	});
+
+	it('waits until reads have caught up to the last mined step', async () => {
+		vi.useFakeTimers();
+		noteMinedBlock(100n);
+		mockGetBlockNumber
+			.mockResolvedValueOnce(98n)
+			.mockResolvedValueOnce(99n)
+			.mockResolvedValue(100n);
+
+		const sent = sendChecked(params());
+		await vi.advanceTimersByTimeAsync(0);
+		expect(mockSimulateContract).not.toHaveBeenCalled();
+
+		await vi.advanceTimersByTimeAsync(2_000);
+		await sent;
+
+		expect(mockGetBlockNumber).toHaveBeenCalledTimes(3);
+		expect(mockSimulateContract).toHaveBeenCalledTimes(1);
+	});
+
+	it('gives up waiting after the timeout and lets the simulation decide', async () => {
+		vi.useFakeTimers();
+		noteMinedBlock(100n);
+		mockGetBlockNumber.mockResolvedValue(99n);
+
+		const sent = sendChecked(params());
+		await vi.advanceTimersByTimeAsync(13_000);
+		await sent;
+
+		expect(mockSimulateContract).toHaveBeenCalledTimes(1);
+	});
+});

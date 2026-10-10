@@ -1,12 +1,7 @@
 // Close Trove flow - repay all debt and withdraw collateral
 
-import { writeContract } from '@wagmi/core';
-import {
-	wagmiConfig,
-	getBranchContract,
-	getProtocolContract,
-	CHAIN_CONFIG
-} from '#lib/web3/index.js';
+import { getBranchContract, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { sendChecked } from '../write';
 import { needsApproval, approveBold } from '../approvals';
 import { assertTroveOwner, getLatestTroveData } from '../troveData';
 import type { CloseTroveRequest, TxStepDefinition, TxFlowLink } from '../types';
@@ -75,7 +70,7 @@ async function executeCloseTrove(request: CloseTroveRequest): Promise<`0x${strin
 	if (request.branchId === 0) {
 		const zapper = getBranchContract(request.branchId, 'LeverageWETHZapper');
 
-		return writeContract(wagmiConfig, {
+		return sendChecked({
 			...zapper,
 			// Pinned: see assertExecutionContext in context.svelte.ts
 			chainId: CHAIN_CONFIG.id,
@@ -86,7 +81,7 @@ async function executeCloseTrove(request: CloseTroveRequest): Promise<`0x${strin
 	}
 
 	// Standard close through BorrowerOperations
-	return writeContract(wagmiConfig, {
+	return sendChecked({
 		...borrowerOps,
 		// Pinned: see assertExecutionContext in context.svelte.ts
 		chainId: CHAIN_CONFIG.id,

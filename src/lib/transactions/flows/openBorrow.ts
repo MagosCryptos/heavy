@@ -1,12 +1,7 @@
 // Open Borrow Position (Open Trove) flow
 
-import { writeContract } from '@wagmi/core';
-import {
-	wagmiConfig,
-	getBranchContract,
-	getProtocolContract,
-	CHAIN_CONFIG
-} from '#lib/web3/index.js';
+import { getBranchContract, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { sendChecked } from '../write';
 import { getTroveOperationHints } from '../hints';
 import { needsCollateralApprovalForZapper, approveCollateralForZapper } from '../approvals';
 import { withOwnerIndexRetry } from '../retry';
@@ -92,7 +87,7 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 			// so collAmount is 0 and value = collateral + gas compensation.
 			const zapper = getBranchContract(request.branchId, 'LeverageWETHZapper');
 
-			return writeContract(wagmiConfig, {
+			return sendChecked({
 				...zapper,
 				// Pinned: see assertExecutionContext in context.svelte.ts
 				chainId: CHAIN_CONFIG.id,
@@ -122,7 +117,7 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 			// value carries only the ETH gas compensation the zapper wraps to WETH.
 			const zapper = getBranchContract(request.branchId, 'LeverageLSTZapper');
 
-			return writeContract(wagmiConfig, {
+			return sendChecked({
 				...zapper,
 				// Pinned: see assertExecutionContext in context.svelte.ts
 				chainId: CHAIN_CONFIG.id,

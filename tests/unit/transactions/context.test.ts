@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { ContractFunctionExecutionError, UserRejectedRequestError } from 'viem';
+import { waitForTransactionReceipt } from '@wagmi/core';
 import { txContext } from '#lib/transactions/context.svelte.js';
 import type { TxRequest, TxStepDefinition } from '#lib/transactions/types.js';
+
+const { mockNoteMinedBlock } = vi.hoisted(() => ({ mockNoteMinedBlock: vi.fn() }));
+vi.mock('#lib/transactions/write.js', () => ({ noteMinedBlock: mockNoteMinedBlock }));
 
 // Mock wagmi
 vi.mock('@wagmi/core', () => ({
@@ -182,6 +187,55 @@ describe('TxContextStore', () => {
 
 			expect(txContext.flow?.title).toBe('Only Flow');
 			expect(only.execute).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	describe('step outcomes', () => {
+		const account = '0x1234' as const;
+
+		function definitionWith(steps: TxStepDefinition[]) {
+			return {
+				title: 'Test Flow',
+				getSteps: vi.fn().mockResolvedValue(steps),
+				getSuccessMessage: () => 'ok'
+			};
+		}
+
+		it('reports a wallet rejection as one sentence, not the viem dump', async () => {
+			const rejection = new ContractFunctionExecutionError(
+				new UserRejectedRequestError(new Error('User rejected the request.')),
+				{
+					abi: [],
+					args: [1n],
+					contractAddress: '0x1234567890123456789012345678901234567890',
+					functionName: 'closeTroveToRawETH',
+					sender: '0x1234567890123456789012345678901234567890'
+				}
+			);
+			const definition = definitionWith([
+				{ id: 'step1', label: 'Step 1', execute: vi.fn().mockRejectedValue(rejection) }
+			]);
+
+			const succeeded = await txContext.startFlow({ flowId: 'testFlow', account }, definition);
+
+			expect(succeeded).toBe(false);
+			expect(txContext.flow?.error).toBe('Rejected in your wallet.');
+			expect(txContext.flow?.steps[0]?.error?.message).toBe('Rejected in your wallet.');
+		});
+
+		it("records each mined step's block for the next step's simulation", async () => {
+			vi.mocked(waitForTransactionReceipt)
+				.mockResolvedValueOnce({ status: 'success', blockNumber: 77n } as never)
+				.mockResolvedValueOnce({ status: 'success', blockNumber: 78n } as never);
+			mockNoteMinedBlock.mockClear();
+			const definition = definitionWith([
+				{ id: 'approve', label: 'Approve', execute: vi.fn().mockResolvedValue('0xaa') },
+				{ id: 'open', label: 'Open', execute: vi.fn().mockResolvedValue('0xbb') }
+			]);
+
+			await txContext.startFlow({ flowId: 'testFlow', account }, definition);
+
+			expect(mockNoteMinedBlock.mock.calls).toEqual([[77n], [78n]]);
 		});
 	});
 

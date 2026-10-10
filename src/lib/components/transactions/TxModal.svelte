@@ -142,6 +142,9 @@
 
 	.status-text {
 		font-size: var(--text-sm);
+		/* A reason can quote an address or a long revert string */
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 
 	.tx-modal-actions {

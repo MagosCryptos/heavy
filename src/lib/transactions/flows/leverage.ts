@@ -1,8 +1,8 @@
 // Leverage position flows (open, update, close)
 
-import { writeContract } from '@wagmi/core';
 import { zeroAddress, maxUint256 } from 'viem';
-import { wagmiConfig, getBranchContract, getBranch, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranchContract, getBranch, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { sendChecked } from '../write';
 import { LeverageLSTZapper } from '#lib/abi/index.js';
 import type { BranchId } from '#lib/types/index.js';
 import { getTroveOperationHints } from '../hints';
@@ -140,7 +140,7 @@ async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<
 			receiver: zapper.address
 		};
 
-		return writeContract(wagmiConfig, {
+		return sendChecked({
 			...zapper,
 			// Pinned: see assertExecutionContext in context.svelte.ts
 			chainId: CHAIN_CONFIG.id,
@@ -218,7 +218,7 @@ async function executeLeverUp(request: UpdateLeverageRequest): Promise<`0x${stri
 		maxUpfrontFee: request.maxUpfrontFee ?? maxUint256
 	};
 
-	return writeContract(wagmiConfig, {
+	return sendChecked({
 		...zapper,
 		// Pinned: see assertExecutionContext in context.svelte.ts
 		chainId: CHAIN_CONFIG.id,
@@ -241,7 +241,7 @@ async function executeLeverDown(request: UpdateLeverageRequest): Promise<`0x${st
 		minBoldAmount: request.minBoldAmount || 0n
 	};
 
-	return writeContract(wagmiConfig, {
+	return sendChecked({
 		...zapper,
 		// Pinned: see assertExecutionContext in context.svelte.ts
 		chainId: CHAIN_CONFIG.id,
@@ -296,7 +296,7 @@ async function executeCloseLeveragedTrove(request: CloseLeverageRequest): Promis
 	const zapper = getLeverageZapper(request.branchId);
 	const troveIdBn = BigInt(request.troveId);
 
-	return writeContract(wagmiConfig, {
+	return sendChecked({
 		...zapper,
 		// Pinned: see assertExecutionContext in context.svelte.ts
 		chainId: CHAIN_CONFIG.id,

@@ -1,0 +1,79 @@
+// Submitting contract writes: simulate first, then hand to the wallet
+
+import {
+	getBlockNumber,
+	simulateContract,
+	writeContract,
+	type WriteContractParameters,
+	type WriteContractReturnType
+} from '@wagmi/core';
+import type { Abi, ContractFunctionArgs, ContractFunctionName } from 'viem';
+import { wagmiConfig } from '#lib/web3/index.js';
+import { withProtocolErrors } from './errors';
+
+type AppConfig = typeof wagmiConfig;
+
+// Highest block a flow step has been seen mined in. A step that follows an
+// approval must be simulated against state that includes it.
+let minimumBlock = 0n;
+
+const BLOCK_WAIT_TIMEOUT_MS = 12_000;
+const BLOCK_POLL_INTERVAL_MS = 1_000;
+
+/**
+ * Record the block a step's transaction was mined in, so the next simulation
+ * waits until the read RPC has caught up to it.
+ */
+export function noteMinedBlock(blockNumber: bigint): void {
+	if (blockNumber > minimumBlock) minimumBlock = blockNumber;
+}
+
+/** For tests: forget recorded blocks. */
+export function resetMinedBlock(): void {
+	minimumBlock = 0n;
+}
+
+async function waitForReadsToReach(target: bigint): Promise<void> {
+	if (target === 0n) return;
+	const deadline = Date.now() + BLOCK_WAIT_TIMEOUT_MS;
+	for (;;) {
+		const head = await getBlockNumber(wagmiConfig, { cacheTime: 0 });
+		if (head >= target || Date.now() >= deadline) return;
+		await new Promise((resolve) => setTimeout(resolve, BLOCK_POLL_INTERVAL_MS));
+	}
+}
+
+/**
+ * Simulate a contract write from the sending account, then submit it.
+ *
+ * Neither wagmi's writeContract nor viem's wallet path simulates or estimates
+ * gas before handing the request to the wallet, so without this a write that
+ * will revert reaches the user as a wallet prompt (at best with a "may fail"
+ * warning) and the app never learns why. Simulating first turns the revert
+ * into a decoded error before any prompt: a TroveExists can be retried at the
+ * next owner index, and every other revert can be explained.
+ *
+ * The parameters are passed to writeContract unchanged, so the wallet signs
+ * exactly what was simulated. Gas is left to the wallet's own estimate.
+ */
+export async function sendChecked<
+	const abi extends Abi | readonly unknown[],
+	functionName extends ContractFunctionName<abi, 'nonpayable' | 'payable'>,
+	args extends ContractFunctionArgs<abi, 'nonpayable' | 'payable', functionName>,
+	chainId extends AppConfig['chains'][number]['id']
+>(
+	parameters: WriteContractParameters<abi, functionName, args, AppConfig, chainId>
+): Promise<WriteContractReturnType> {
+	await waitForReadsToReach(minimumBlock);
+
+	// The simulation decodes with the protocol's errors added, since reverts
+	// from BorrowerOperations bubble up through the zappers unchanged.
+	await simulateContract(wagmiConfig, {
+		...parameters,
+		abi: withProtocolErrors(parameters.abi)
+	} as Parameters<typeof simulateContract>[1]);
+
+	// The signature above is writeContract's own, so this hands over the very
+	// parameters the caller's types were checked against
+	return writeContract(wagmiConfig, parameters as never);
+}

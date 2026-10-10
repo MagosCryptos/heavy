@@ -1,7 +1,7 @@
 // Adjust Trove flow - modify collateral and/or debt
 
-import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { sendChecked } from '../write';
 import {
 	needsCollateralApproval,
 	approveCollateralForBorrowing,
@@ -164,7 +164,7 @@ async function executeAdjustTrove(request: AdjustTroveRequest): Promise<`0x${str
 		const value = isCollIncrease ? collChange : 0n;
 
 		if (isZombie) {
-			return writeContract(wagmiConfig, {
+			return sendChecked({
 				...zapper,
 				// Pinned: see assertExecutionContext in context.svelte.ts
 				chainId: CHAIN_CONFIG.id,
@@ -184,7 +184,7 @@ async function executeAdjustTrove(request: AdjustTroveRequest): Promise<`0x${str
 			});
 		}
 
-		return writeContract(wagmiConfig, {
+		return sendChecked({
 			...zapper,
 			// Pinned: see assertExecutionContext in context.svelte.ts
 			chainId: CHAIN_CONFIG.id,
@@ -207,7 +207,7 @@ async function executeAdjustTrove(request: AdjustTroveRequest): Promise<`0x${str
 	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
 
 	if (isZombie) {
-		return writeContract(wagmiConfig, {
+		return sendChecked({
 			...borrowerOps,
 			// Pinned: see assertExecutionContext in context.svelte.ts
 			chainId: CHAIN_CONFIG.id,
@@ -226,7 +226,7 @@ async function executeAdjustTrove(request: AdjustTroveRequest): Promise<`0x${str
 		});
 	}
 
-	return writeContract(wagmiConfig, {
+	return sendChecked({
 		...borrowerOps,
 		// Pinned: see assertExecutionContext in context.svelte.ts
 		chainId: CHAIN_CONFIG.id,

@@ -6,6 +6,8 @@ export * from './approvals';
 export * from './flows';
 export * from './fees';
 export * from './startError';
+export { describeTxError } from './errors';
+export { sendChecked } from './write';
 export * from './troveData';
 export * from './redemption';
 export * from './urgentRedemption';

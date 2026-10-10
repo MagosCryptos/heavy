@@ -8,6 +8,9 @@ const mockWaitForTransactionReceipt = vi.fn();
 vi.mock('@wagmi/core', () => ({
 	readContract: (...args: unknown[]) => mockReadContract(...args),
 	writeContract: (...args: unknown[]) => mockWriteContract(...args),
+	// sendChecked simulates every write first; these pass it through
+	simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
+	getBlockNumber: vi.fn().mockResolvedValue(0n),
 	waitForTransactionReceipt: (...args: unknown[]) => mockWaitForTransactionReceipt(...args)
 }));
 

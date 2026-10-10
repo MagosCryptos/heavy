@@ -13,6 +13,8 @@ import type {
 	TxRequest,
 	TxFlowLink
 } from './types';
+import { noteMinedBlock } from './write';
+import { describeTxError } from './errors';
 
 /** What viem reports through onReplaced when a pending transaction is replaced. */
 type TxReplacement = { reason: string; hash: `0x${string}` };
@@ -326,25 +328,31 @@ class TxContextStore {
 					throw new Error('Transaction reverted on-chain');
 				}
 
+				// The next step is simulated before it is sent, and must see the
+				// state this one left behind (an approval, typically)
+				noteMinedBlock(receipt.blockNumber);
+
 				// Mark step as success
 				this.updateStepStatus(i, 'success');
 			} catch (e) {
 				if (this.isStale(flow, epoch)) return;
 
-				const error = e instanceof Error ? e : new Error('Transaction failed');
+				// A viem error's message carries the calldata and the whole
+				// contract call; show one readable sentence instead
+				const message = describeTxError(e);
 
 				// Mark step as error
 				this.updateStep(i, {
 					status: 'error',
 					error: {
-						name: error.name,
-						message: error.message
+						name: e instanceof Error ? e.name : 'Error',
+						message
 					}
 				});
 
 				// Mark flow as error
 				flow.status = 'error';
-				flow.error = error.message;
+				flow.error = message;
 				return;
 			}
 		}

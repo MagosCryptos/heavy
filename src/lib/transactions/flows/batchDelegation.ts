@@ -1,8 +1,8 @@
 // Batch delegation flows (join, leave, switch batch managers)
 
-import { writeContract } from '@wagmi/core';
 import { maxUint256 } from 'viem';
-import { wagmiConfig, getBranchContract, getBranch, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranchContract, getBranch, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { sendChecked } from '../write';
 import { getTroveOperationHints } from '../hints';
 import {
 	predictJoinBatchUpfrontFee,
@@ -62,7 +62,7 @@ async function executeSetBatchManager(request: SetBatchManagerRequest): Promise<
 		request.batchManager
 	);
 
-	return writeContract(wagmiConfig, {
+	return sendChecked({
 		...borrowerOps,
 		// Pinned: see assertExecutionContext in context.svelte.ts
 		chainId: CHAIN_CONFIG.id,
@@ -127,7 +127,7 @@ async function executeSwitchBatchManager(
 		getTroveOperationHints(request.branchId, request.newInterestRate)
 	]);
 
-	return writeContract(wagmiConfig, {
+	return sendChecked({
 		...borrowerOps,
 		// Pinned: see assertExecutionContext in context.svelte.ts
 		chainId: CHAIN_CONFIG.id,
@@ -205,7 +205,7 @@ async function executeRemoveFromBatch(request: RemoveFromBatchRequest): Promise<
 		request.newInterestRate
 	);
 
-	return writeContract(wagmiConfig, {
+	return sendChecked({
 		...borrowerOps,
 		// Pinned: see assertExecutionContext in context.svelte.ts
 		chainId: CHAIN_CONFIG.id,

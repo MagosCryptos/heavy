@@ -5,13 +5,8 @@
 // minCollateral floor derived from the preview the user accepted is the
 // slippage protection.
 
-import { writeContract } from '@wagmi/core';
-import {
-	wagmiConfig,
-	getProtocolContract,
-	getBranchContract,
-	CHAIN_CONFIG
-} from '#lib/web3/index.js';
+import { getProtocolContract, getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { sendChecked } from '../write';
 import { needsApproval, approveToken } from '../approvals';
 import type { UrgentRedemptionRequest, TxStepDefinition, TxFlowLink } from '../types';
 
@@ -65,7 +60,7 @@ export async function getUrgentRedemptionSteps(
 		id: 'urgentRedemption',
 		label: 'Redeem from shutdown branch',
 		execute: async () => {
-			return writeContract(wagmiConfig, {
+			return sendChecked({
 				...troveManager,
 				// Pinned: see assertExecutionContext in context.svelte.ts
 				chainId: CHAIN_CONFIG.id,

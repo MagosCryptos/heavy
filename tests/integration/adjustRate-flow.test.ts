@@ -64,7 +64,10 @@ describe('AdjustRate flow', () => {
 
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
-			writeContract: mockWriteContract
+			writeContract: mockWriteContract,
+			// sendChecked simulates every write first; these pass it through
+			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
+			getBlockNumber: vi.fn().mockResolvedValue(0n)
 		}));
 
 		vi.doMock('#lib/web3/index.js', () => ({

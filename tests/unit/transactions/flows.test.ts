@@ -15,6 +15,9 @@ import type { BranchId } from '#lib/types/index.js';
 vi.mock('@wagmi/core', () => ({
 	readContract: vi.fn(),
 	writeContract: vi.fn().mockResolvedValue('0xmockhash' as `0x${string}`),
+	// sendChecked simulates every write first; these pass it through
+	simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
+	getBlockNumber: vi.fn().mockResolvedValue(0n),
 	waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 }));
 

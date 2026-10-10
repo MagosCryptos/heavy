@@ -59,6 +59,9 @@ describe('CloseTrove Flow Integration', () => {
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			writeContract: mockWriteContract,
+			// sendChecked simulates every write first; these pass it through
+			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
+			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			waitForTransactionReceipt: mockWaitForTransactionReceipt
 		}));
 

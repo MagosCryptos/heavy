@@ -5,8 +5,8 @@
 // the simulation the user accepted, so the transaction cannot be filled at
 // materially worse terms than previewed.
 
-import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { sendChecked } from '../write';
 import { needsApproval, approveToken } from '../approvals';
 import type { RedeemBoldRequest, TxStepDefinition, TxFlowLink } from '../types';
 
@@ -73,7 +73,7 @@ async function executeRedeem(request: RedeemBoldRequest): Promise<`0x${string}`>
 		(coll) => (coll * (ONE - request.slippageTolerance)) / ONE
 	);
 
-	return writeContract(wagmiConfig, {
+	return sendChecked({
 		...redemptionHelper,
 		// Pinned: see assertExecutionContext in context.svelte.ts
 		chainId: CHAIN_CONFIG.id,

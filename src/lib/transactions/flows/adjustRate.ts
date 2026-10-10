@@ -1,7 +1,7 @@
 // Adjust Interest Rate flow
 
-import { writeContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { sendChecked } from '../write';
 import { getTroveOperationHints } from '../hints';
 import { assertTroveOwner } from '../troveData';
 import { predictAdjustInterestRateUpfrontFee, withFeeHeadroom } from '../fees';
@@ -54,7 +54,7 @@ async function executeAdjustRate(request: AdjustInterestRateRequest): Promise<`0
 		request.newInterestRate
 	);
 
-	return writeContract(wagmiConfig, {
+	return sendChecked({
 		...borrowerOps,
 		// Pinned: see assertExecutionContext in context.svelte.ts
 		chainId: CHAIN_CONFIG.id,

@@ -1,12 +1,13 @@
 // Token approval utilities for ERC20 tokens
 
-import { readContract, writeContract } from '@wagmi/core';
+import { readContract } from '@wagmi/core';
 import {
 	wagmiConfig,
 	getBranchContract,
 	getProtocolContract,
 	CHAIN_CONFIG
 } from '#lib/web3/index.js';
+import { sendChecked } from './write';
 import { erc20Abi, maxUint256 } from 'viem';
 import type { Address, BranchId } from '#lib/types/index.js';
 
@@ -61,7 +62,7 @@ export async function approveToken(
 	spender: Address,
 	amount: bigint = maxUint256
 ): Promise<`0x${string}`> {
-	return writeContract(wagmiConfig, {
+	return sendChecked({
 		address: tokenAddress,
 		abi: erc20Abi,
 		// Pinned: see assertExecutionContext in context.svelte.ts
