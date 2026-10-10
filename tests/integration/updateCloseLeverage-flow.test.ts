@@ -1,0 +1,174 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { maxUint256 } from 'viem';
+import type { UpdateLeverageRequest, CloseLeverageRequest } from '#lib/transactions/types.js';
+
+/**
+ * Lever up, lever down and close-from-collateral: the zapper, entrypoint and
+ * arguments each sends. These had tests for the ownership and receiver guards
+ * only (troveOwnership.test.ts, zapperReceiver.test.ts).
+ */
+
+const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
+const TX_HASH = `0x${'ab'.repeat(32)}` as const;
+const SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
+const TROVE_ID = '0x2a';
+const WAD = 10n ** 18n;
+
+let mockReadContract: ReturnType<typeof vi.fn>;
+let mockWriteContract: ReturnType<typeof vi.fn>;
+
+const leverUp: UpdateLeverageRequest = {
+	flowId: 'updateLeverage',
+	account: ACCOUNT,
+	branchId: 0,
+	troveId: TROVE_ID,
+	direction: 'up',
+	flashLoanAmount: 2n * WAD,
+	boldAmount: 5000n * WAD,
+	maxUpfrontFee: 30n * WAD
+};
+
+const leverDown: UpdateLeverageRequest = {
+	flowId: 'updateLeverage',
+	account: ACCOUNT,
+	branchId: 0,
+	troveId: TROVE_ID,
+	direction: 'down',
+	flashLoanAmount: WAD,
+	minBoldAmount: 1900n * WAD
+};
+
+const close: CloseLeverageRequest = {
+	flowId: 'closeLeverage',
+	account: ACCOUNT,
+	branchId: 0,
+	troveId: TROVE_ID,
+	flashLoanAmount: 3n * WAD,
+	minCollateralAmount: 7n * WAD
+};
+
+describe('Update and close leverage flows', () => {
+	beforeEach(() => {
+		vi.resetModules();
+
+		// The trove is the account's, and the branch's leverage zapper is its
+		// receiver, as for any trove a zapper opened
+		mockReadContract = vi.fn(async (_config, { functionName, address }) => {
+			if (functionName === 'ownerOf') return ACCOUNT;
+			if (functionName === 'removeManagerReceiverOf') {
+				const branch = address.slice(-1);
+				const zapper = branch === '0' ? 'LeverageWETHZapper' : 'LeverageLSTZapper';
+				return [`0x${zapper}${branch}`, `0x${zapper}${branch}`];
+			}
+			throw new Error(`unexpected read: ${functionName}`);
+		});
+		mockWriteContract = vi.fn().mockResolvedValue(TX_HASH);
+
+		vi.doMock('@wagmi/core', () => ({
+			readContract: mockReadContract,
+			writeContract: mockWriteContract,
+			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
+			getBlockNumber: vi.fn().mockResolvedValue(0n)
+		}));
+
+		vi.doMock('#lib/web3/index.js', () => ({
+			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
+			wagmiConfig: {},
+			getBranch: (branchId: number) => ({ symbol: SYMBOLS[branchId] }),
+			getBranchContract: (branchId: number, name: string) => ({
+				address: `0x${name}${branchId}`,
+				abi: []
+			}),
+			getProtocolContract: (name: string) => ({ address: `0x${name}`, abi: [] })
+		}));
+	});
+
+	afterEach(() => {
+		vi.resetModules();
+	});
+
+	async function run(request: UpdateLeverageRequest | CloseLeverageRequest) {
+		const flows = await import('#lib/transactions/flows/leverage.js');
+		const steps =
+			request.flowId === 'closeLeverage'
+				? await flows.getCloseLeverageSteps(request)
+				: await flows.getUpdateLeverageSteps(request);
+		for (const step of steps) await step.execute();
+		return { steps: steps.map((step) => step.id), call: mockWriteContract.mock.calls[0]![1] };
+	}
+
+	// The flash loan funds the swap, so no step needs an approval
+	it('levers up through the branch zapper in one step, borrowing the quoted BOLD', async () => {
+		const { steps, call } = await run(leverUp);
+
+		expect(steps).toEqual(['leverUpTrove']);
+		expect(call).toMatchObject({
+			address: '0xLeverageWETHZapper0',
+			chainId: 1,
+			account: ACCOUNT,
+			functionName: 'leverUpTrove'
+		});
+		expect(call.args).toEqual([
+			{
+				troveId: 42n,
+				flashLoanAmount: 2n * WAD,
+				boldAmount: 5000n * WAD,
+				maxUpfrontFee: 30n * WAD
+			}
+		]);
+		expect(call.value).toBeUndefined();
+	});
+
+	it('levers up on an LST branch through its LST zapper', async () => {
+		const { call } = await run({ ...leverUp, branchId: 2 });
+
+		expect(call.address).toBe('0xLeverageLSTZapper2');
+	});
+
+	// Lever-up always adds debt, so a 0 cap reverts with UpfrontFeeTooHigh
+	it('leaves the upfront fee uncapped when the request names no cap', async () => {
+		const { call } = await run({ ...leverUp, maxUpfrontFee: undefined });
+
+		expect(call.args[0].maxUpfrontFee).toBe(maxUint256);
+	});
+
+	it('levers down selling the flash-loaned collateral for at least the quoted BOLD', async () => {
+		const { steps, call } = await run({ ...leverDown, branchId: 1 });
+
+		expect(steps).toEqual(['leverDownTrove']);
+		expect(call).toMatchObject({
+			address: '0xLeverageLSTZapper1',
+			functionName: 'leverDownTrove'
+		});
+		expect(call.args).toEqual([{ troveId: 42n, flashLoanAmount: WAD, minBoldAmount: 1900n * WAD }]);
+	});
+
+	it('closes from collateral with the flash loan and the collateral floor', async () => {
+		const { steps, call } = await run(close);
+
+		expect(steps).toEqual(['closeLeveragedTrove']);
+		expect(call).toMatchObject({
+			address: '0xLeverageWETHZapper0',
+			account: ACCOUNT,
+			functionName: 'closeTroveFromCollateral'
+		});
+		expect(call.args).toEqual([42n, 3n * WAD, 7n * WAD]);
+	});
+
+	it('names the action and links back to the position', async () => {
+		const flows = await import('#lib/transactions/flows/leverage.js');
+
+		const up = flows.getUpdateLeverageFlowDefinition({ ...leverUp, branchId: 1 });
+		const down = flows.getUpdateLeverageFlowDefinition(leverDown);
+		const closing = flows.getCloseLeverageFlowDefinition(close);
+
+		expect([up.title, down.title, closing.title]).toEqual([
+			'Increase Leverage',
+			'Decrease Leverage',
+			'Close Leveraged Position'
+		]);
+		expect(up.getSuccessMessage()).toBe('Successfully increased leverage on WSTETH position');
+		expect(up.getBackLink().path).toBe('loan/leverage/');
+		expect(closing.getBackLink().path).toBe('loan/close/');
+	});
+});
