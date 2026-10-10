@@ -1,0 +1,7 @@
+# Netlify and Cloudflare Pages read this file. A <meta> CSP can't set
+# frame-ancestors, so the refusal to be framed is sent as headers here.
+# Hosts that ignore this file fall back to the frame check in
+# src/routes/+layout.svelte.
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY

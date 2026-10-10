@@ -30,6 +30,7 @@ Heavy has no server: every page reads the wallet, the RPC and the subgraph from 
 - Every route is prerendered as `<route>/index.html`, and URLs end in a slash (`/earn/`), so deep links work without rewrite rules. Hosts redirect `/earn` to `/earn/` on their own.
 - `build/404.html` is an app shell for every other URL, so unknown paths show the app's own error page. Netlify, Cloudflare Pages and GitHub Pages serve it automatically; on nginx, add `error_page 404 /404.html;`. It loads its scripts from the domain root, so it only works when the app is served from the root.
 - The prerendered pages load their scripts by relative path, so the site also works under an IPFS gateway's `/ipfs/<cid>/` prefix. Unknown paths there get the gateway's 404 page instead of the app's.
+- Heavy refuses to run inside another site's frame, so it can't be overlaid for clickjacking. Netlify and Cloudflare Pages read `build/_headers`, which sends `frame-ancestors 'none'` and `X-Frame-Options: DENY`. On nginx, add `add_header Content-Security-Policy "frame-ancestors 'none'" always;` and `add_header X-Frame-Options DENY always;`. Where headers can't be set (IPFS, GitHub Pages), the app checks for itself: inside a frame it shows only a link that opens it in its own tab.
 
 ### IPFS: use a subdomain gateway or DNSLink
 

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import '../app.css';
-	import { AppShell } from '#lib/components/layout/index.js';
+	import { AppShell, FramedNotice } from '#lib/components/layout/index.js';
 	import { onMount } from 'svelte';
+	import { isFramed } from '#lib/utils/frame.js';
 
 	// Initialize Web3 - this imports and runs AppKit setup
 	import { getAppKit } from '#lib/web3/appkit.js';
@@ -17,8 +18,14 @@
 
 	let { children } = $props();
 
+	// Inside another site's frame the app could be overlaid for clickjacking,
+	// so it shows only a link out, and starts nothing
+	const framed = isFramed();
+
 	// Initialize Web3 on mount (browser only)
 	onMount(() => {
+		if (framed) return;
+
 		// Initialize AppKit for wallet connection
 		getAppKit();
 
@@ -49,6 +56,10 @@
 	<title>MagosCryptos - Liquity V2</title>
 </svelte:head>
 
-<AppShell>
-	{@render children()}
-</AppShell>
+{#if framed}
+	<FramedNotice />
+{:else}
+	<AppShell>
+		{@render children()}
+	</AppShell>
+{/if}
