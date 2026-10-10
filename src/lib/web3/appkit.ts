@@ -4,6 +4,7 @@ import type { AppKitNetwork } from '@reown/appkit/networks';
 import { http } from 'viem';
 import { chain, CHAIN_CONFIG } from './config';
 import { WALLET_CONNECT_PROJECT_ID } from './env';
+import { asset } from '$app/paths';
 
 // @reown/appkit-common bundles its own copy of viem, so our Chain and its
 // AppKitNetwork are structurally identical but nominally distinct types.
@@ -27,13 +28,20 @@ const wagmiAdapter = new WagmiAdapter({
 // Export the wagmiConfig from the adapter - this is the one that gets updated when wallet connects
 export const wagmiConfig = wagmiAdapter.wagmiConfig;
 
-// Metadata for the app
-const metadata = {
-	name: 'MagosCryptos',
-	description: 'Liquity V2 Interface - Borrow BOLD stablecoins against ETH and LSTs',
-	url: typeof window !== 'undefined' ? window.location.origin : 'https://magoscryptos.com',
-	icons: ['/favicon.svg']
-};
+/**
+ * What wallets show for the app in their connection prompt. The icon URL
+ * must be absolute, since the wallet fetches it from its own context, and
+ * must carry the base path so it also resolves under an IPFS gateway prefix.
+ */
+export function getAppMetadata() {
+	const here = typeof window !== 'undefined' ? window.location.href : 'https://magoscryptos.com/';
+	return {
+		name: 'MagosCryptos',
+		description: 'Liquity V2 Interface - Borrow BOLD stablecoins against ETH and LSTs',
+		url: new URL(here).origin,
+		icons: [new URL(asset('favicon.svg'), here).href]
+	};
+}
 
 // Create AppKit instance (only in browser)
 let appKitInstance: ReturnType<typeof createAppKit> | null = null;
@@ -48,7 +56,7 @@ export function getAppKit() {
 			adapters: [wagmiAdapter],
 			projectId: WALLET_CONNECT_PROJECT_ID,
 			networks: [appKitChain],
-			metadata,
+			metadata: getAppMetadata(),
 			themeMode: 'light',
 			features: {
 				analytics: false,

@@ -4,3 +4,8 @@
 export function resolve(path: string): string {
 	return path.startsWith('/') ? path : `/${path}`;
 }
+
+// A file in static/, served from the root when no base path is configured
+export function asset(file: string): string {
+	return `/${file.replace(/^\//, '')}`;
+}

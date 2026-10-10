@@ -1,6 +1,5 @@
 <script lang="ts">
 	import '../app.css';
-	import favicon from '#lib/assets/favicon.svg';
 	import { AppShell } from '#lib/components/layout/index.js';
 	import { onMount } from 'svelte';
 
@@ -35,7 +34,6 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
 	<title>MagosCryptos - Liquity V2</title>
 </svelte:head>
 
