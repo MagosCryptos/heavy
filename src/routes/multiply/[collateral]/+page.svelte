@@ -39,9 +39,13 @@
 		roundLeverageFactor,
 		type RiskLevel
 	} from '#lib/utils/leverage.js';
-	import { calculateLeverageParams } from '#lib/leverage/quotes.js';
+	import {
+		calculateLeverageParams,
+		InsufficientLiquidityError,
+		type LeverageQuote
+	} from '#lib/leverage/quotes.js';
 	import { parseEther, formatEther, maxUint256 } from 'viem';
-	import type { Address } from '#lib/types/index.js';
+	import type { Address, BranchId } from '#lib/types/index.js';
 
 	const collateralParam = $derived(page.params.collateral?.toUpperCase() ?? 'ETH');
 
@@ -72,8 +76,9 @@
 	let interestMode = $state<'manual' | 'delegate'>('manual');
 	let selectedDelegate = $state<Address | null>(null);
 	let isSubmitting = $state(false);
-	let isQuoting = $state(false);
-	let quoteError = $state<string | null>(null);
+	// startFlow builds the steps before the modal opens, so a failure there
+	// has nowhere else to be reported
+	let startError = $state<string | null>(null);
 
 	// Get real price from store (number — bigint would crash the float math
 	// below). Without a live price the position math is fiction, so opening
@@ -122,27 +127,99 @@
 		return formatEther(balance);
 	});
 
+	// The DEX quote for the swap that buys the flash-loaned collateral, taken
+	// as the user types. The trove borrows exactly the quoted BOLD, which is
+	// not the oracle value of that collateral: the pool's price and depth set
+	// it. Live, wstETH 5 at 4.2x quoted 1% over the oracle, enough to cross
+	// into at-risk with the preview still saying healthy. Each quote carries
+	// the inputs it was taken for, and only one that still matches the form
+	// is submitted.
+	type FormQuote = LeverageQuote & { deposit: bigint; leverage: number; branchId: BranchId };
+	const quote = new AsyncValue<FormQuote>(
+		() => {
+			const deposit = depositWei;
+			const leverage = leverageFactor;
+			const bid = branchId;
+			if (deposit === null || deposit <= 0n || isShutdown) return null;
+			if (leverage < LEVERAGE_FACTOR_MIN || leverage > maxLeverage) return null;
+			return async () => ({
+				...(await calculateLeverageParams(deposit, leverage, bid)),
+				deposit,
+				leverage,
+				branchId: bid
+			});
+		},
+		{ label: 'quote the leverage swap', debounce: 400 }
+	);
+
+	// The quote is padded by 0.05% slippage, which a moving pool uses up in
+	// minutes; a stale one fails its simulation at submit
+	const QUOTE_REFRESH_MS = 30_000;
+	$effect(() => {
+		const timer = setInterval(() => quote.refresh(), QUOTE_REFRESH_MS);
+		return () => clearInterval(timer);
+	});
+
+	const currentQuote = $derived.by(() => {
+		const q = quote.current;
+		return q &&
+			q.deposit === depositBigInt &&
+			q.leverage === leverageFactor &&
+			q.branchId === branchId
+			? q
+			: null;
+	});
+	const noLiquidity = $derived(quote.error instanceof InsufficientLiquidityError);
+	const quoteUnavailable = $derived(quote.failed && quote.current === null && !noLiquidity);
+	// The oracle figures stand in until the quote is in
+	const isEstimate = $derived(currentQuote === null);
+
 	// Leverage calculations
-	const totalExposure = $derived(depositNumber * leverageFactor);
-	const flashLoanAmount = $derived(totalExposure - depositNumber);
-	const borrowAmount = $derived(flashLoanAmount * collateralPrice || 0);
-	// Estimated leveraged debt in wei for the interest-rate BOLD/year readout.
-	const leverageDebtWei = $derived.by(() => {
+	const totalExposure = $derived(
+		currentQuote ? toFloat(currentQuote.totalDeposit) : depositNumber * leverageFactor
+	);
+	// What the swap borrows, before the upfront fee
+	const borrowedWei = $derived.by(() => {
+		if (currentQuote) return currentQuote.boldAmount;
 		try {
-			return parseEther((borrowAmount || 0).toFixed(6));
+			return parseEther(((totalExposure - depositNumber) * collateralPrice || 0).toFixed(6));
 		} catch {
 			return 0n;
 		}
 	});
 
+	// Predicted one-time upfront fee (~7 days of interest, charged on open),
+	// read from HintHelpers — the leveraged debt is the borrowed BOLD, so the
+	// fee is materially larger here than on a plain borrow. Display-only; the
+	// on-chain maxUpfrontFee stays maxUint256, matching the reference. Debounced
+	// so slider drags don't spam the RPC, and null whenever a prediction isn't
+	// available so it never blocks submission.
+	const upfrontFee = new AsyncValue(
+		() => {
+			const rate = rateFraction;
+			const debt = borrowedWei;
+			const bid = branchId;
+			// Delegating joins a batch, which the plain predictor doesn't model.
+			const batch = interestMode === 'delegate' ? selectedDelegate : null;
+			if (debt <= 0n || rate === null || rate === 0n) return null;
+			return () => predictOpenUpfrontFeeFor(bid, debt, rate, batch);
+		},
+		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
+	);
+
+	// The trove's debt: the borrowed BOLD plus the upfront fee, which is what
+	// the protocol checks the minimum debt and the collateral ratio against
+	const debtWei = $derived(borrowedWei + (upfrontFee.current ?? 0n));
+	const debtAmount = $derived(toFloat(debtWei));
+
 	// Liquidation price = (debt * minCollRatio) / totalDeposit
 	const liquidationPrice = $derived(
-		borrowAmount > 0 && totalExposure > 0 ? (borrowAmount * minCollRatio) / totalExposure : 0
+		debtAmount > 0 && totalExposure > 0 ? (debtAmount * minCollRatio) / totalExposure : 0
 	);
 
 	// LTV = debt / (totalDeposit * price)
 	const ltv = $derived(
-		totalExposure * collateralPrice > 0 ? borrowAmount / (totalExposure * collateralPrice) : 0
+		totalExposure * collateralPrice > 0 ? debtAmount / (totalExposure * collateralPrice) : 0
 	);
 
 	const maxLtv = $derived(1 / minCollRatio);
@@ -154,7 +231,7 @@
 	const loanDetails = $derived(
 		getLoanDetails(
 			totalExposure || null,
-			borrowAmount || null,
+			debtAmount || null,
 			ratePercent || null,
 			minCollRatio,
 			livePrice
@@ -163,25 +240,6 @@
 	const status = $derived(loanDetails.status);
 	let acknowledged = $state(false);
 
-	// Predicted one-time upfront fee (~7 days of interest, charged on open),
-	// read from HintHelpers — the leveraged debt is the borrowed BOLD, so the
-	// fee is materially larger here than on a plain borrow. Display-only; the
-	// on-chain maxUpfrontFee stays maxUint256, matching the reference. Debounced
-	// so slider drags don't spam the RPC, and null whenever a prediction isn't
-	// available so it never blocks submission.
-	const upfrontFee = new AsyncValue(
-		() => {
-			const rate = rateFraction;
-			const debt = leverageDebtWei;
-			const bid = branchId;
-			// Delegating joins a batch, which the plain predictor doesn't model.
-			const batch = interestMode === 'delegate' ? selectedDelegate : null;
-			if (debt <= 0n || rate === null || rate === 0n) return null;
-			return () => predictOpenUpfrontFeeFor(bid, debt, rate, batch);
-		},
-		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
-	);
-
 	// Validation
 	const isValidPosition = $derived(
 		wallet.isConnected &&
@@ -189,7 +247,8 @@
 			hasPrice &&
 			depositWei !== null &&
 			depositWei > 0n &&
-			meetsMinDebt(borrowAmount) &&
+			currentQuote !== null &&
+			meetsMinDebt(debtAmount) &&
 			(interestMode === 'delegate'
 				? selectedDelegate !== null
 				: ratePercent !== null && isValidInterestRate(ratePercent)) &&
@@ -204,30 +263,17 @@
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
-		if (!wallet.address || !isValidPosition || isShutdown) return;
+		// The quote the summary shows, which was taken for the deposit and
+		// leverage on screen. Its deposit and flash loan travel together: a
+		// deposit paired with another deposit's flash loan opens at a leverage
+		// nobody asked for.
+		const q = currentQuote;
+		if (!wallet.address || !isValidPosition || isShutdown || !q) return;
 
 		isSubmitting = true;
-		quoteError = null;
+		startError = null;
 
 		try {
-			// Quote against a snapshot, and submit the snapshot. The quote is a
-			// round trip to the chain, and the inputs stay live across it — so
-			// reading depositBigInt again below would pair the new deposit with
-			// the old flash loan. Shrinking a 2 ETH deposit to 1 ETH under a 2x
-			// quote opens at 3x; at 5x it lands on the MCR.
-			const quotedDeposit = depositBigInt;
-			const quotedLeverage = leverageFactor;
-
-			isQuoting = true;
-			const params = await calculateLeverageParams(quotedDeposit, quotedLeverage, branchId);
-			isQuoting = false;
-
-			if (depositBigInt !== quotedDeposit || leverageFactor !== quotedLeverage) {
-				quoteError =
-					'Your deposit or leverage changed while we were quoting. Check the summary and submit again.';
-				return;
-			}
-
 			// Exact, from the typed percent (manual mode was validated above).
 			// Delegating, the flow sends a zero rate on-chain and uses this one
 			// only to seed the insertion hints.
@@ -238,9 +284,9 @@
 				flowId: 'openLeverage',
 				account: wallet.address,
 				branchId: branchId,
-				collateralAmount: quotedDeposit,
-				flashLoanAmount: params.flashLoanAmount,
-				boldAmount: params.boldAmount,
+				collateralAmount: q.deposit,
+				flashLoanAmount: q.flashLoanAmount,
+				boldAmount: q.boldAmount,
 				interestRate: interestRateBn,
 				maxUpfrontFee: maxUint256,
 				batchManager: interestMode === 'delegate' && selectedDelegate ? selectedDelegate : undefined
@@ -258,10 +304,9 @@
 			});
 		} catch (error) {
 			console.error('Failed to start leverage flow:', error);
-			quoteError = describeFlowStartError(error);
+			startError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
-			isQuoting = false;
 		}
 	}
 
@@ -313,7 +358,7 @@
 			bind:value={interestRate}
 			bind:mode={interestMode}
 			{branchId}
-			debt={leverageDebtWei}
+			debt={debtWei}
 			disabled={isSubmitting}
 			error={interestMode === 'manual' && isInvalidNumber(interestRate, 16)
 				? INVALID_NUMBER_MESSAGE
@@ -332,6 +377,12 @@
 		{#if hasPrice}
 			<div class="summary">
 				<h3 class="summary-title">Leveraged Position Summary</h3>
+				{#if isEstimate && depositBigInt > 0n}
+					<p class="summary-note">
+						Estimated at the oracle price until the swap is quoted. The position borrows what the
+						exchange quotes.
+					</p>
+				{/if}
 				<div class="summary-grid">
 					<div class="summary-item highlight">
 						<span class="summary-label">Total Exposure</span>
@@ -343,9 +394,11 @@
 						</span>
 					</div>
 					<div class="summary-item">
-						<span class="summary-label">Debt</span>
+						<span class="summary-label" title="The BOLD the swap borrows, plus the upfront fee">
+							Debt{#if isEstimate}&nbsp;(estimate){/if}
+						</span>
 						<span class="summary-value">
-							<Amount value={borrowAmount} decimals={2} suffix=" BOLD" />
+							<Amount value={debtAmount} decimals={2} suffix=" BOLD" />
 						</span>
 					</div>
 					<div class="summary-item">
@@ -382,6 +435,21 @@
 						</span>
 					</div>
 					<div class="summary-item">
+						<span
+							class="summary-label"
+							title="How much worse the swap's rate is than for a small trade"
+						>
+							Price Impact
+						</span>
+						<span class="summary-value">
+							{#if currentQuote}
+								<Amount value={currentQuote.priceImpact * 100} decimals={2} suffix="%" />
+							{:else}
+								—
+							{/if}
+						</span>
+					</div>
+					<div class="summary-item">
 						<span class="summary-label">Risk Level</span>
 						<RiskBadge level={riskLevel === 'liquidatable' ? 'critical' : riskLevel} showLabel />
 					</div>
@@ -396,11 +464,20 @@
 			</Alert>
 		{/if}
 
-		<!-- Quote Error -->
-		{#if quoteError}
-			<Alert variant="error" title="Quote Error">
-				{quoteError}
+		{#if noLiquidity}
+			<Alert variant="error" title="Not enough liquidity">
+				Not enough liquidity for this size. The exchange can't fill the swap, so lower the deposit
+				or the leverage.
 			</Alert>
+		{:else if quoteUnavailable}
+			<Alert variant="warning" title="Quote unavailable">
+				The swap couldn't be quoted, so the position can't be opened yet. The quote is retried every
+				30 seconds.
+			</Alert>
+		{/if}
+
+		{#if startError}
+			<Alert variant="error" title="Transaction not started">{startError}</Alert>
 		{/if}
 
 		<!-- Liquidation-risk acknowledgment gate -->
@@ -422,10 +499,10 @@
 			</Button>
 		{:else}
 			<Button type="submit" variant="primary" size="lg" disabled={!isValidPosition || isSubmitting}>
-				{#if isQuoting}
-					Calculating...
-				{:else if isSubmitting}
+				{#if isSubmitting}
 					Processing...
+				{:else if quote.loading && !currentQuote}
+					Quoting...
 				{:else}
 					Open Leveraged Position
 				{/if}
@@ -456,6 +533,12 @@
 		font-size: var(--text-lg);
 		font-weight: var(--weight-semibold);
 		margin: 0;
+	}
+
+	.summary-note {
+		margin: 0;
+		font-size: var(--text-sm);
+		color: var(--color-content-alt);
 	}
 
 	.summary-grid {

@@ -1,18 +1,19 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { flushSync } from 'svelte';
 
 /**
- * The multiply form quotes the flash loan against the deposit on screen, and
- * the quote is a round trip to the chain. If the deposit is edited during it,
- * pairing the new deposit with the old quote opens a position at a leverage
- * nobody asked for — a 2 ETH/5x quote submitted with 1 ETH lands on the MCR.
- *
- * These tests drive the page's submit path with a quote we can hold open.
+ * The multiply form quotes the swap as the user types and previews the
+ * position from that quote: the trove borrows exactly the quoted BOLD, which
+ * the oracle value of the flash loan only approximates. Submit sends the
+ * quote on screen, and only while it still matches the form.
  */
 
 const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
+const E18 = 10n ** 18n;
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockCalculateLeverageParams: ReturnType<typeof vi.fn>;
+let collateral = 'eth';
 
 // Unmounting has to happen even when a test fails or times out: a page left
 // mounted keeps its effects running into the next test.
@@ -21,6 +22,9 @@ let cleanup: (() => void) | null = null;
 // Mounting this page is heavy (it pulls the whole form tree), and a 5s default
 // is tight once the rest of the suite is competing for the worker.
 const MOUNT_TEST_TIMEOUT = 30_000;
+
+// The quote waits for typing to pause (400 ms)
+const QUOTE_WAIT = { timeout: 3000 };
 
 async function mountPage() {
 	const { mount, unmount } = await import('svelte');
@@ -39,25 +43,53 @@ async function mountPage() {
 	return target;
 }
 
-function setInput(target: HTMLElement, selector: string, value: string) {
-	const input = target.querySelector(selector) as HTMLInputElement;
-	if (!input) throw new Error(`no element for ${selector}`);
+function setInput(input: HTMLInputElement | null, value: string) {
+	if (!input) throw new Error('no input');
 	input.value = value;
 	input.dispatchEvent(new Event('input', { bubbles: true }));
+	flushSync();
+}
+
+function deposit(target: HTMLElement) {
+	return target.querySelector<HTMLInputElement>('input[inputmode="decimal"]');
+}
+
+function submitButton(target: HTMLElement) {
+	return target.querySelector('button[type="submit"]') as HTMLButtonElement;
+}
+
+function submit(target: HTMLElement) {
+	const form = target.querySelector('form') as HTMLFormElement;
+	form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+}
+
+function summaryValue(target: HTMLElement, label: string) {
+	const item = [...target.querySelectorAll('.summary-item')].find((el) =>
+		el.querySelector('.summary-label')?.textContent?.trim().startsWith(label)
+	);
+	return item?.querySelector('.summary-value')?.textContent?.replace(/\s+/g, ' ').trim();
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-describe('multiply form: quote / submit consistency', () => {
+describe('multiply form: preview and submit from the quote', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.resetModules();
 
+		collateral = 'eth';
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		mockCalculateLeverageParams = vi.fn();
 
 		vi.doMock('$app/state', () => ({
-			page: { params: { collateral: 'eth' }, url: new URL('http://localhost/multiply/eth') }
+			page: {
+				params: {
+					get collateral() {
+						return collateral;
+					}
+				},
+				url: new URL('http://localhost/multiply/eth')
+			}
 		}));
 
 		vi.doMock('#lib/stores/index.js', () => ({
@@ -96,7 +128,8 @@ describe('multiply form: quote / submit consistency', () => {
 			}))
 		}));
 
-		vi.doMock('#lib/leverage/quotes.js', () => ({
+		vi.doMock('#lib/leverage/quotes.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/leverage/quotes.js')>()),
 			calculateLeverageParams: mockCalculateLeverageParams
 		}));
 
@@ -113,78 +146,117 @@ describe('multiply form: quote / submit consistency', () => {
 		vi.resetModules();
 	});
 
+	// Live, wstETH 5 at 4.2x previewed 49,718.85 BOLD and "healthy" at the
+	// oracle price, and signed 50,146.55 BOLD, which is at-risk. The
+	// acknowledgment was skipped.
 	it(
-		'submits the deposit the quote was built from, not a later edit',
+		'previews the debt the quote borrows, and asks to acknowledge the risk it brings',
 		async () => {
-			// Hold the quote open so the deposit can be edited mid-flight.
-			let releaseQuote: (params: unknown) => void = () => {};
-			mockCalculateLeverageParams.mockReturnValue(
-				new Promise((resolve) => {
-					releaseQuote = resolve;
-				})
-			);
-
-			const target = await mountPage();
-
-			setInput(target, 'input[inputmode="decimal"]', '2');
-			await tick();
-
-			const form = target.querySelector('form') as HTMLFormElement;
-			form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-			await tick();
-
-			expect(mockCalculateLeverageParams).toHaveBeenCalledWith(
-				10n ** 18n * 2n,
-				expect.any(Number),
-				0
-			);
-
-			// The user shrinks the deposit while the quote is in flight.
-			setInput(target, 'input[inputmode="decimal"]', '1');
-			await tick();
-
-			releaseQuote({
-				flashLoanAmount: 10n ** 18n * 2n,
-				boldAmount: 4000n * 10n ** 18n,
-				totalDeposit: 10n ** 18n * 4n,
-				priceImpact: 0
-			});
-			await tick();
-			await tick();
-
-			// Before the fix this started a flow carrying 1 ETH of collateral against
-			// a flash loan quoted for 2 ETH — a 3x position from a 2x request.
-			expect(mockStartFlow).not.toHaveBeenCalled();
-			// ...and the user is told why, rather than the form silently doing nothing.
-			expect(target.textContent).toContain('changed while we were quoting');
-		},
-		MOUNT_TEST_TIMEOUT
-	);
-
-	it(
-		'submits normally when nothing changes during the quote',
-		async () => {
+			collateral = 'wsteth';
+			// 16 wstETH flash loan, 32,000 BOLD at the oracle: LTV 76.19%, under
+			// the 76.39% limit. The exchange quotes 0.9% more: LTV 76.88%.
+			const quotedBold = (32_000n * E18 * 1009n) / 1000n;
 			mockCalculateLeverageParams.mockResolvedValue({
-				flashLoanAmount: 10n ** 18n * 2n,
-				boldAmount: 4000n * 10n ** 18n,
-				totalDeposit: 10n ** 18n * 4n,
-				priceImpact: 0
+				flashLoanAmount: 16n * E18,
+				boldAmount: quotedBold,
+				totalDeposit: 21n * E18,
+				priceImpact: 0.004
 			});
 
 			const target = await mountPage();
+			setInput(deposit(target), '5');
+			setInput(target.querySelector('input[type="range"]'), '4.2');
 
-			setInput(target, 'input[inputmode="decimal"]', '2');
-			await tick();
+			await vi.waitFor(
+				() => expect(summaryValue(target, 'Debt')).toBe('32,288.00 BOLD'),
+				QUOTE_WAIT
+			);
+			expect(mockCalculateLeverageParams).toHaveBeenLastCalledWith(5n * E18, 4.2, 1);
+			expect(summaryValue(target, 'Price Impact')).toBe('0.40 %');
+			expect(target.textContent).toContain('I understand the liquidation risk');
+			expect(submitButton(target).disabled).toBe(true);
 
-			const form = target.querySelector('form') as HTMLFormElement;
-			form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-			await tick();
+			target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+			await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+
+			const quotes = mockCalculateLeverageParams.mock.calls.length;
+			submit(target);
 			await tick();
 
 			expect(mockStartFlow).toHaveBeenCalledTimes(1);
 			const request = mockStartFlow.mock.calls[0][0];
-			expect(request.collateralAmount).toBe(10n ** 18n * 2n);
-			expect(request.flashLoanAmount).toBe(10n ** 18n * 2n);
+			expect(request.collateralAmount).toBe(5n * E18);
+			expect(request.flashLoanAmount).toBe(16n * E18);
+			expect(request.boldAmount).toBe(quotedBold);
+			// The quote on screen is the one sent; submit doesn't quote again
+			expect(mockCalculateLeverageParams.mock.calls.length).toBe(quotes);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// rETH quotes revert from a 50 rETH flash loan, and the page showed a valid
+	// summary until submit
+	it(
+		"says when the exchange can't fill the size, and can't be submitted",
+		async () => {
+			// The class the page sees: modules are reset for every test
+			const { InsufficientLiquidityError } = await import('#lib/leverage/quotes.js');
+			mockCalculateLeverageParams.mockRejectedValue(new InsufficientLiquidityError());
+
+			const target = await mountPage();
+			setInput(deposit(target), '50');
+
+			await vi.waitFor(
+				() => expect(target.textContent).toContain('Not enough liquidity for this size'),
+				QUOTE_WAIT
+			);
+			expect(submitButton(target).disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// A 2 ETH/5x quote submitted with 1 ETH lands on the MCR
+	it(
+		'never submits a quote taken for a deposit that has since changed',
+		async () => {
+			let releaseFirst: (quote: unknown) => void = () => {};
+			mockCalculateLeverageParams
+				.mockImplementationOnce(() => new Promise((resolve) => (releaseFirst = resolve)))
+				.mockResolvedValueOnce({
+					flashLoanAmount: E18,
+					boldAmount: 2000n * E18,
+					totalDeposit: 2n * E18,
+					priceImpact: 0
+				});
+
+			const target = await mountPage();
+			setInput(deposit(target), '2');
+			await vi.waitFor(
+				() => expect(mockCalculateLeverageParams).toHaveBeenCalledTimes(1),
+				QUOTE_WAIT
+			);
+
+			// The user shrinks the deposit while the first quote is in flight
+			setInput(deposit(target), '1');
+			await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false), QUOTE_WAIT);
+			expect(mockCalculateLeverageParams).toHaveBeenLastCalledWith(E18, 2, 0);
+
+			// The quote for 2 ETH lands late
+			releaseFirst({
+				flashLoanAmount: 2n * E18,
+				boldAmount: 4000n * E18,
+				totalDeposit: 4n * E18,
+				priceImpact: 0
+			});
+			await tick();
+
+			submit(target);
+			await tick();
+
+			const request = mockStartFlow.mock.calls[0][0];
+			expect(request.collateralAmount).toBe(E18);
+			expect(request.flashLoanAmount).toBe(E18);
+			expect(request.boldAmount).toBe(2000n * E18);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -195,35 +267,25 @@ describe('multiply form: quote / submit consistency', () => {
 			// parseFloat('1,5') is 1 and parseEther('1,5') throws, so the old form
 			// previewed 1 ETH and quoted a deposit of 0
 			mockCalculateLeverageParams.mockResolvedValue({
-				flashLoanAmount: 10n ** 18n,
-				boldAmount: 3000n * 10n ** 18n,
-				totalDeposit: 25n * 10n ** 17n,
+				flashLoanAmount: 15n * 10n ** 17n,
+				boldAmount: 3000n * E18,
+				totalDeposit: 3n * E18,
 				priceImpact: 0
 			});
 
 			const target = await mountPage();
-			const [deposit, rate] = target.querySelectorAll<HTMLInputElement>(
+			const [depositInput, rate] = target.querySelectorAll<HTMLInputElement>(
 				'input[inputmode="decimal"]'
 			);
-			for (const [input, value] of [
-				[deposit!, '1,5'],
-				[rate!, '5,6']
-			] as const) {
-				input.value = value;
-				input.dispatchEvent(new Event('input', { bubbles: true }));
-			}
+			setInput(depositInput!, '1,5');
+			setInput(rate!, '5,6');
+
+			await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false), QUOTE_WAIT);
+			expect(mockCalculateLeverageParams).toHaveBeenLastCalledWith(15n * 10n ** 17n, 2, 0);
+
+			submit(target);
 			await tick();
 
-			const form = target.querySelector('form') as HTMLFormElement;
-			form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-			await tick();
-			await tick();
-
-			expect(mockCalculateLeverageParams).toHaveBeenCalledWith(
-				15n * 10n ** 17n,
-				expect.any(Number),
-				0
-			);
 			const request = mockStartFlow.mock.calls[0][0];
 			expect(request.collateralAmount).toBe(15n * 10n ** 17n);
 			expect(request.interestRate).toBe(56n * 10n ** 15n);
@@ -236,14 +298,13 @@ describe('multiply form: quote / submit consistency', () => {
 		async () => {
 			const target = await mountPage();
 
-			setInput(target, 'input[inputmode="decimal"]', '1abc');
-			await tick();
+			setInput(deposit(target), '1abc');
+			await vi.waitFor(() => expect(target.textContent).toContain('Enter a number'));
 
-			expect(target.textContent).toContain('Enter a number');
-			const form = target.querySelector('form') as HTMLFormElement;
-			form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-			await tick();
+			// Past the quote's debounce
+			await new Promise((resolve) => setTimeout(resolve, 600));
 			expect(mockCalculateLeverageParams).not.toHaveBeenCalled();
+			expect(submitButton(target).disabled).toBe(true);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
