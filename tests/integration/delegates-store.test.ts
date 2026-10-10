@@ -142,7 +142,9 @@ describe('DelegatesStore Integration', () => {
 
 			await delegates.fetchKnownDelegates();
 
-			expect(mockFetch).toHaveBeenCalledWith(mockKnownDelegatesUrl);
+			expect(mockFetch).toHaveBeenCalledWith(mockKnownDelegatesUrl, {
+				signal: expect.any(AbortSignal)
+			});
 			expect(delegates.knownDelegates).toEqual(mockKnownDelegatesData);
 			expect(delegates.knownDelegatesLoading).toBe(false);
 			expect(delegates.knownDelegatesError).toBe(null);

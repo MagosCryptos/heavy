@@ -1,6 +1,7 @@
 import { GraphQLClient, type RequestDocument, type Variables } from 'graphql-request';
 import { PUBLIC_SUBGRAPH_URL } from '$app/env/public';
 import { subgraphHealth } from '#lib/stores/subgraphHealth.svelte.js';
+import { FETCH_TIMEOUT_MS } from '#lib/utils/fetchJson.js';
 
 // There is no public keyless BOLD subgraph endpoint — the URL must be a
 // keyed gateway URL supplied via PUBLIC_SUBGRAPH_URL (see .env.example).
@@ -8,8 +9,11 @@ import { subgraphHealth } from '#lib/stores/subgraphHealth.svelte.js';
 // querying a dead endpoint.
 const SUBGRAPH_URL = PUBLIC_SUBGRAPH_URL || '';
 
-// Create GraphQL client for subgraph queries
-export const graphqlClient = new GraphQLClient(SUBGRAPH_URL);
+// Create GraphQL client for subgraph queries. Each request times out, or a
+// hung gateway left the loading state up for good.
+export const graphqlClient = new GraphQLClient(SUBGRAPH_URL, {
+	fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
+});
 
 // Helper to check if subgraph is configured
 export function isSubgraphConfigured(): boolean {

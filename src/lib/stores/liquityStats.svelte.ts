@@ -6,6 +6,7 @@ import type {
 	VaultStats
 } from '#lib/types/index.js';
 import { LIQUITY_STATS_URL } from '#lib/web3/env.js';
+import { fetchJson } from '#lib/utils/fetchJson.js';
 import { parseEther } from 'viem';
 
 // Parse string to bigint with 18 decimals, returns null if invalid
@@ -246,12 +247,7 @@ class LiquityStatsStore {
 		this.error = null;
 
 		try {
-			const response = await fetch(LIQUITY_STATS_URL);
-			if (!response.ok) {
-				throw new Error(`Failed to fetch stats: ${response.status}`);
-			}
-
-			const raw: RawStatsResponse = await response.json();
+			const raw = await fetchJson<RawStatsResponse>(LIQUITY_STATS_URL);
 			this.stats = transformStats(raw);
 			this.lastUpdated = new Date();
 		} catch (e) {

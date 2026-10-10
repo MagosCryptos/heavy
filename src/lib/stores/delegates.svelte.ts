@@ -4,6 +4,7 @@ import type { Address, BranchId, Delegate, CollateralSymbol } from '#lib/types/i
 import { wagmiConfig, getBranchContract, KNOWN_DELEGATES_URL, getBranch } from '#lib/web3/index.js';
 import { graphQuery, INTEREST_BATCHES } from '#lib/graphql/index.js';
 import type { InterestBatchesResponse } from '#lib/graphql/types.js';
+import { expectArray, fetchJson } from '#lib/utils/fetchJson.js';
 
 // Schema for known delegates from external URL
 export interface KnownDelegateStrategy {
@@ -54,11 +55,7 @@ class DelegatesStore {
 		this.knownDelegatesError = null;
 
 		try {
-			const response = await fetch(KNOWN_DELEGATES_URL);
-			if (!response.ok) {
-				throw new Error(`HTTP ${response.status}`);
-			}
-			const data = await response.json();
+			const data = await fetchJson(KNOWN_DELEGATES_URL, { validate: expectArray });
 			this.knownDelegates = data as KnownDelegates;
 		} catch (error) {
 			this.knownDelegatesError = error instanceof Error ? error.message : 'Failed to fetch';

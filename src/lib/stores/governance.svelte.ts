@@ -24,6 +24,8 @@ import { KNOWN_INITIATIVES_URL, LIQUITY_GOVERNANCE_URL } from '#lib/web3/env.js'
 import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
 import { requireResults } from '#lib/web3/results.js';
 import { initiativeStatusFromNumber } from '#lib/governance/index.js';
+import { fetchApiInitiatives } from '#lib/governance/api.js';
+import { expectArray, expectRecord, fetchJson } from '#lib/utils/fetchJson.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import { readContract, readContracts } from '@wagmi/core';
 import { erc20Abi } from 'viem';
@@ -124,8 +126,7 @@ class GovernanceStore {
 		if (!KNOWN_INITIATIVES_URL) return {};
 
 		try {
-			const response = await fetch(KNOWN_INITIATIVES_URL);
-			const data = await response.json();
+			const data = await fetchJson(KNOWN_INITIATIVES_URL, { validate: expectRecord });
 
 			const knownInitiatives: Record<string, KnownInitiative> = {};
 			for (const [address, info] of Object.entries(data)) {
@@ -149,8 +150,7 @@ class GovernanceStore {
 		// Try governance API first (curated list: everything it lists is registered)
 		if (LIQUITY_GOVERNANCE_URL) {
 			try {
-				const response = await fetch(`${LIQUITY_GOVERNANCE_URL}/initiatives.json`);
-				const data = await response.json();
+				const data = await fetchApiInitiatives();
 				return Object.keys(data).map((address) => ({
 					address: address as Address,
 					registered: true
@@ -204,8 +204,7 @@ class GovernanceStore {
 		// Try governance API first
 		if (LIQUITY_GOVERNANCE_URL) {
 			try {
-				const response = await fetch(`${LIQUITY_GOVERNANCE_URL}/initiatives.json`);
-				const data = await response.json();
+				const data = await fetchApiInitiatives();
 
 				for (const address of initiatives) {
 					const info = data[address.toLowerCase()];
@@ -627,10 +626,10 @@ class GovernanceStore {
 		// Try governance API first
 		if (LIQUITY_GOVERNANCE_URL) {
 			try {
-				const response = await fetch(
-					`${LIQUITY_GOVERNANCE_URL}/allocation/user/${account.toLowerCase()}.json`
+				const data = await fetchJson(
+					`${LIQUITY_GOVERNANCE_URL}/allocation/user/${account.toLowerCase()}.json`,
+					{ validate: expectArray }
 				);
-				const data = await response.json();
 
 				return data
 					.map((a: any) => ({
@@ -680,10 +679,10 @@ class GovernanceStore {
 		// Try governance API first
 		if (LIQUITY_GOVERNANCE_URL) {
 			try {
-				const response = await fetch(
-					`${LIQUITY_GOVERNANCE_URL}/allocation/total/${initiative.toLowerCase()}.json`
+				const data = await fetchJson(
+					`${LIQUITY_GOVERNANCE_URL}/allocation/total/${initiative.toLowerCase()}.json`,
+					{ validate: expectArray }
 				);
-				const data = await response.json();
 
 				return data
 					.map((a: any) => ({

@@ -19,6 +19,8 @@ import {
 	type UserAllocationHistoryResponse
 } from '#lib/graphql/queries/governance.js';
 import { initiativeStatusFromNumber } from '#lib/governance/index.js';
+import { fetchApiInitiatives } from '#lib/governance/api.js';
+import { expectArray, fetchJson } from '#lib/utils/fetchJson.js';
 import type { Address, InitiativeStatus } from '#lib/types/index.js';
 
 export interface GovernanceUserStates {
@@ -130,24 +132,18 @@ async function fetchApiInitiativeAddresses(): Promise<string[]> {
 	if (!LIQUITY_GOVERNANCE_URL) {
 		throw new Error('governance API not configured');
 	}
-	const response = await fetch(`${LIQUITY_GOVERNANCE_URL}/initiatives.json`);
-	if (!response.ok) {
-		throw new Error(`governance API responded with ${response.status}`);
-	}
-	const data = (await response.json()) as Record<string, unknown>;
+	const data = await fetchApiInitiatives();
 	return Object.keys(data).map((address) => address.toLowerCase());
 }
 
 async function fetchUserAllocationHistoryAddresses(account: Address): Promise<string[]> {
 	if (LIQUITY_GOVERNANCE_URL) {
 		try {
-			const response = await fetch(
-				`${LIQUITY_GOVERNANCE_URL}/allocation/user/${account.toLowerCase()}.json`
-			);
-			if (response.ok) {
-				const data = (await response.json()) as Array<{ initiative: string }>;
-				return data.map((a) => a.initiative.toLowerCase());
-			}
+			const data = (await fetchJson(
+				`${LIQUITY_GOVERNANCE_URL}/allocation/user/${account.toLowerCase()}.json`,
+				{ validate: expectArray }
+			)) as Array<{ initiative: string }>;
+			return data.map((a) => a.initiative.toLowerCase());
 		} catch {
 			// fall through to subgraph
 		}
