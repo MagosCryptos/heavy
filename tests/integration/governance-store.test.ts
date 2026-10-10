@@ -689,6 +689,68 @@ describe('GovernanceStore Integration', () => {
 			expect(governance.userStateError).toBeInstanceOf(Error);
 			expect(governance.userStateLoading).toBe(false);
 		});
+
+		// The user state was never cleared: after a switch from A to B the
+		// stake page showed A's stake until B's arrived (or for good, if B's
+		// read failed), and the vote form sized B's votes from A's stake.
+		describe('on an account switch', () => {
+			const STAKE_A = 900n * 10n ** 18n;
+			const STAKE_B = 40n * 10n ** 18n;
+
+			async function loadedFor(account: `0x${string}`, staked: bigint) {
+				const { governance } = await import('#lib/stores/governance.svelte.js');
+				governance.initiatives = [];
+				mockReadContract.mockResolvedValueOnce([staked, 0n, 0n, 0n]);
+				mockReadContracts.mockResolvedValueOnce([]);
+				await governance.fetchUserState(account);
+				expect(governance.userState?.stakedLQTY).toBe(staked);
+				return governance;
+			}
+
+			it("drops the previous account's stake as soon as the new fetch starts", async () => {
+				const governance = await loadedFor(USER_ADDRESS, STAKE_A);
+
+				mockReadContract.mockReturnValueOnce(new Promise(() => {}));
+				void governance.fetchUserState(OTHER_USER_ADDRESS);
+
+				expect(governance.userState).toBe(null);
+			});
+
+			it("never shows the previous account's stake when the new one fails to load", async () => {
+				const governance = await loadedFor(USER_ADDRESS, STAKE_A);
+
+				mockReadContract.mockRejectedValueOnce(new Error('RPC error'));
+				await governance.fetchUserState(OTHER_USER_ADDRESS);
+
+				expect(governance.userState).toBe(null);
+				expect(governance.userStateError).toBeInstanceOf(Error);
+			});
+
+			it("ignores the previous account's response when it lands late", async () => {
+				const { governance } = await import('#lib/stores/governance.svelte.js');
+				governance.initiatives = [];
+				let resolveA!: (value: unknown) => void;
+				mockReadContract.mockReturnValueOnce(new Promise((resolve) => (resolveA = resolve)));
+				const fetchA = governance.fetchUserState(USER_ADDRESS);
+
+				mockReadContract.mockResolvedValueOnce([STAKE_B, 0n, 0n, 0n]);
+				mockReadContracts.mockResolvedValue([]);
+				await governance.fetchUserState(OTHER_USER_ADDRESS);
+				resolveA([STAKE_A, 0n, 0n, 0n]);
+				await fetchA;
+
+				expect(governance.userState?.stakedLQTY).toBe(STAKE_B);
+			});
+
+			it('keeps the stake on screen while the same account refreshes', async () => {
+				const governance = await loadedFor(USER_ADDRESS, STAKE_A);
+
+				mockReadContract.mockReturnValueOnce(new Promise(() => {}));
+				void governance.fetchUserState(USER_ADDRESS);
+
+				expect(governance.userState?.stakedLQTY).toBe(STAKE_A);
+			});
+		});
 	});
 
 	describe('fetchUserAllocationHistory', () => {
@@ -1005,6 +1067,18 @@ describe('GovernanceStore Integration', () => {
 
 			expect(governance.userState).toBe(null);
 			expect(governance.userStateError).toBe(null);
+		});
+
+		it('stops the loading state of the fetch it cancels', async () => {
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+			governance.initiatives = [];
+			mockReadContract.mockReturnValueOnce(new Promise(() => {}));
+			void governance.fetchUserState(USER_ADDRESS);
+			expect(governance.userStateLoading).toBe(true);
+
+			governance.resetUserState();
+
+			expect(governance.userStateLoading).toBe(false);
 		});
 	});
 

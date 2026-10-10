@@ -5,7 +5,15 @@
 
 	// Initialize Web3 - this imports and runs AppKit setup
 	import { getAppKit } from '#lib/web3/appkit.js';
-	import { prices, pools, shutdown, safetyMode, rpcHealth, governance } from '#lib/stores/index.js';
+	import {
+		prices,
+		pools,
+		shutdown,
+		safetyMode,
+		rpcHealth,
+		governance,
+		watchAccountData
+	} from '#lib/stores/index.js';
 
 	let { children } = $props();
 
@@ -21,6 +29,9 @@
 		const stopSafetyMode = safetyMode.startAutoRefresh(30000); // 30 seconds
 		const stopRpcHealth = rpcHealth.startAutoRefresh(10000); // 10 seconds, upstream parity
 		const stopGovClock = governance.startClock(); // 1s tick so voting power stays live
+		// Drop the previous account's loans, deposits and stake on a switch or
+		// disconnect, before any page shows them for the new one
+		const stopAccountData = watchAccountData();
 
 		return () => {
 			stopPrices();
@@ -29,6 +40,7 @@
 			stopSafetyMode();
 			stopRpcHealth();
 			stopGovClock();
+			stopAccountData();
 		};
 	});
 </script>

@@ -124,6 +124,11 @@
 </script>
 
 <form class="action-form" onsubmit={handleSubmit}>
+	{#if governance.userStateError}
+		<Alert variant="error" title="Stake unavailable">
+			Couldn't load your staked LQTY. Refresh the page to try again.
+		</Alert>
+	{/if}
 	{#if buildError}
 		<Alert variant="error" title="Transaction not started">{buildError}</Alert>
 	{/if}

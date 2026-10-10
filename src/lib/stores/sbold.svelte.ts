@@ -109,6 +109,16 @@ class SboldStore {
 	}
 
 	/**
+	 * Drop the account's position, on an account change
+	 */
+	clearPosition() {
+		this.#positionGuard.invalidate();
+		this.position = null;
+		this.positionLoading = false;
+		this.positionError = null;
+	}
+
+	/**
 	 * Fetch SBOLD vault statistics
 	 */
 	async fetchStats() {

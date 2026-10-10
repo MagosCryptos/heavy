@@ -3,6 +3,7 @@
 	import type { Path } from '$app/types';
 	import { Screen } from '#lib/components/layout/index.js';
 	import { Amount, TokenAmount } from '#lib/components/display/index.js';
+	import { Alert } from '#lib/components/ui/index.js';
 	import { wallet, governance } from '#lib/stores/index.js';
 	import type { Address } from '#lib/types/index.js';
 
@@ -54,6 +55,12 @@
 
 <Screen title="Stake LQTY" subtitle="Stake LQTY to earn protocol fees and vote on governance">
 	<div class="stake-container">
+		{#if governance.userStateError}
+			<!-- Without this the cards read as a stake of 0 -->
+			<Alert variant="error" title="Stake unavailable">
+				Couldn't load your staked LQTY. Refresh the page to try again.
+			</Alert>
+		{/if}
 		<div class="stake-stats">
 			<div class="stat-card">
 				<span class="stat-label">Your Stake</span>

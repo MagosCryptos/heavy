@@ -51,12 +51,26 @@ class WalletStore {
 	// dependency one-way (transactions -> stores) with no import cycle.
 	#contextChangeCallbacks = new Set<() => void>();
 
+	// Subscribers notified when the account changes, disconnects included, but
+	// not on a network switch: what the app reads per account comes from the
+	// configured chain, whatever network the wallet is on.
+	#accountChangeCallbacks = new Set<() => void>();
+
 	/**
 	 * Subscribe to signer/network changes. Returns an unsubscribe function.
 	 */
 	onContextChange(callback: () => void): () => void {
 		this.#contextChangeCallbacks.add(callback);
 		return () => this.#contextChangeCallbacks.delete(callback);
+	}
+
+	/**
+	 * Subscribe to account changes, called before any effect sees the new
+	 * address. Returns an unsubscribe function.
+	 */
+	onAccountChange(callback: () => void): () => void {
+		this.#accountChangeCallbacks.add(callback);
+		return () => this.#accountChangeCallbacks.delete(callback);
 	}
 
 	constructor() {
@@ -98,9 +112,8 @@ class WalletStore {
 		// Compare before assigning: wagmi fires onChange for status-only
 		// transitions (connecting -> reconnecting) where the signer and network
 		// are unchanged, and those must not abandon an in-flight flow.
-		const signerChanged =
-			this.address?.toLowerCase() !== account.address?.toLowerCase() ||
-			this.chainId !== account.chainId;
+		const accountChanged = this.address?.toLowerCase() !== account.address?.toLowerCase();
+		const signerChanged = accountChanged || this.chainId !== account.chainId;
 
 		this.address = account.address;
 		this.chainId = account.chainId;
@@ -110,6 +123,9 @@ class WalletStore {
 
 		if (signerChanged) {
 			for (const callback of this.#contextChangeCallbacks) callback();
+		}
+		if (accountChanged) {
+			for (const callback of this.#accountChangeCallbacks) callback();
 		}
 	}
 

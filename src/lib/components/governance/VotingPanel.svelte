@@ -356,6 +356,10 @@
 	<div class="actions">
 		{#if !wallet.isConnected}
 			<Button variant="primary" size="lg" onclick={() => wallet.connect()}>Connect Wallet</Button>
+		{:else if governance.userStateError}
+			<Alert variant="error" title="Stake unavailable">
+				Couldn't load your staked LQTY. Refresh the page to try again.
+			</Alert>
 		{:else if !governance.userState || governance.userState.stakedLQTY === 0n}
 			<Alert variant="info" title="No Staked LQTY">
 				You need to stake LQTY to participate in governance voting.

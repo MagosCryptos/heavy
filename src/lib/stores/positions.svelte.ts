@@ -109,8 +109,10 @@ class PositionsStore {
 	 * Clear all positions (e.g., on disconnect)
 	 */
 	clear() {
+		// The cancelled fetch's finally no longer resets the flag
 		this.#guard.invalidate();
 		this.earnPositions = [];
+		this.earnLoading = false;
 		this.earnError = null;
 	}
 }

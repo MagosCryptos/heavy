@@ -4,7 +4,13 @@
 	import { Screen } from '#lib/components/layout/index.js';
 	import { Amount } from '#lib/components/display/index.js';
 	import { Button, TokenIcon, Alert } from '#lib/components/ui/index.js';
-	import { liquityStats, pools as poolsStore, positions, sbold } from '#lib/stores/index.js';
+	import {
+		liquityStats,
+		pools as poolsStore,
+		positions,
+		sbold,
+		wallet
+	} from '#lib/stores/index.js';
 	import { isSboldEnabled, isYboldEnabled, YBOLD_URL } from '#lib/sbold/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 
@@ -60,15 +66,18 @@
 	// Loading state
 	const isLoading = $derived(liquityStats.loading || poolsStore.loading);
 
+	// Pool stats don't depend on the wallet
 	onMount(() => {
-		// Fetch stats data
 		liquityStats.fetchStats();
 		poolsStore.fetchPoolStats();
+	});
+
+	// The deposits do. Fetching on mount only kept the previous account's
+	// deposits on screen after a switch, and showed none after a connect.
+	$effect(() => {
+		if (!wallet.address) return;
 		positions.fetchEarnPositions();
-		// Fetch SBOLD data if enabled
-		if (showSbold) {
-			sbold.fetchAll();
-		}
+		if (showSbold) sbold.fetchAll();
 	});
 </script>
 

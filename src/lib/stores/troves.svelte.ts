@@ -358,6 +358,8 @@ class TrovesStore {
 		this.liveDataUpdatedAt = null;
 		this.rawTroves = [];
 		this.borrowerInfo = null;
+		// The cancelled fetch's finally no longer resets the flag
+		this.loading = false;
 		this.error = null;
 		this.lastUpdated = null;
 	}
