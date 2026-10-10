@@ -1,16 +1,17 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 /**
- * The redeem page's "Nothing to Redeem" notice. It blamed "loans below the
- * redemption threshold"; the cause is branch-level: CollateralRegistry only
- * redeems from branches that aren't shut down and whose TCR is above the
- * shutdown threshold.
+ * The redeem page: its "Nothing to Redeem" notice, and the request it builds
+ * from the simulation (redemptionQuote.ts holds the rules; these tests check
+ * the page uses them).
  */
 
 const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
 const WAD = 10n ** 18n;
 
 let cleanup: (() => void) | null = null;
+let mockSimulate: ReturnType<typeof vi.fn>;
+let mockStartFlow: ReturnType<typeof vi.fn>;
 const MOUNT_TEST_TIMEOUT = 30_000;
 
 async function mountPage() {
@@ -27,6 +28,12 @@ async function mountPage() {
 	return target;
 }
 
+function redeemButton(target: HTMLElement) {
+	return [...target.querySelectorAll('button')].find(
+		(el) => el.textContent?.trim() === 'Redeem BOLD'
+	) as HTMLButtonElement;
+}
+
 function setAmount(target: HTMLElement, value: string) {
 	const input = target.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
 	input.value = value;
@@ -36,6 +43,12 @@ function setAmount(target: HTMLElement, value: string) {
 describe('redeem page', () => {
 	beforeEach(() => {
 		vi.resetModules();
+		mockStartFlow = vi.fn().mockResolvedValue(true);
+		mockSimulate = vi.fn().mockResolvedValue({
+			truncatedBold: 0n,
+			feePct: 5n * 10n ** 15n,
+			collRedeemed: [0n, 0n, 0n]
+		});
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
 				address: ACCOUNT,
@@ -50,12 +63,8 @@ describe('redeem page', () => {
 		}));
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
-			txContext: { startFlow: vi.fn().mockResolvedValue(true), isOpen: false, flow: null },
-			simulateRedemption: vi.fn().mockResolvedValue({
-				truncatedBold: 0n,
-				feePct: 5n * 10n ** 15n,
-				collRedeemed: [0n, 0n, 0n]
-			})
+			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
+			simulateRedemption: mockSimulate
 		}));
 		vi.doMock('#lib/web3/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/web3/index.js')>()),
@@ -81,6 +90,55 @@ describe('redeem page', () => {
 			expect(text).toContain("Redemptions only draw from branches that aren't shut down");
 			expect(text).toContain('above the shutdown threshold');
 			expect(text).not.toContain('loans below the redemption threshold');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// 100 wei is within the truncation dust allowance, so the page kept the
+	// request whole and enabled the button under its own notice
+	it(
+		'keeps the button disabled when nothing is redeemable, even for a dust amount',
+		async () => {
+			const target = await mountPage();
+			setAmount(target, '0.0000000000000001');
+
+			await vi.waitFor(() => expect(target.textContent).toContain('Nothing to Redeem'), {
+				timeout: 3000
+			});
+			expect(redeemButton(target).disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'submits the capped amount with the simulation it was quoted under',
+		async () => {
+			const collRedeemed = [WAD / 10n, 2n * WAD, 0n];
+			mockSimulate.mockResolvedValue({
+				truncatedBold: 600n * WAD,
+				feePct: 7n * 10n ** 15n,
+				collRedeemed
+			});
+			const target = await mountPage();
+			setAmount(target, '800');
+
+			await vi.waitFor(() => expect(target.textContent).toContain('Redemption Will Be Capped'), {
+				timeout: 3000
+			});
+			expect(mockSimulate).toHaveBeenLastCalledWith(800n * WAD, 25);
+			await vi.waitFor(() => expect(redeemButton(target).disabled).toBe(false));
+			redeemButton(target).click();
+
+			await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
+			expect(mockStartFlow.mock.calls[0][0]).toEqual({
+				flowId: 'redeemBold',
+				account: ACCOUNT,
+				amount: 600n * WAD,
+				maxIterationsPerCollateral: 25,
+				feePct: 7n * 10n ** 15n,
+				collRedeemed,
+				slippageTolerance: 10n ** 15n
+			});
 		},
 		MOUNT_TEST_TIMEOUT
 	);

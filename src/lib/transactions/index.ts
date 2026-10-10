@@ -10,6 +10,7 @@ export { describeTxError } from './errors';
 export { sendChecked } from './write';
 export * from './troveData';
 export * from './redemption';
+export * from './redemptionQuote';
 export * from './urgentRedemption';
 export * from './retry';
 export { findFreeOwnerIndex, getZapperTroveId } from './ownerIndex';

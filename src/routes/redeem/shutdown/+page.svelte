@@ -13,9 +13,13 @@
 		fetchRedeemableTroves,
 		addICRToTroves,
 		selectOptimalTroves,
-		effectiveRedeemable,
+		selectTrovesById,
 		calculateRedemptionOutput,
 		calculateMinCollateral,
+		clampUrgentSlippage,
+		URGENT_SLIPPAGE_DEFAULT_PERCENT,
+		URGENT_SLIPPAGE_MIN_PERCENT,
+		URGENT_SLIPPAGE_MAX_PERCENT,
 		MAX_REDEEMABLE_TROVES,
 		type UrgentRedemptionRequest
 	} from '#lib/transactions/index.js';
@@ -61,7 +65,7 @@
 
 	// --- Form state
 	let redeemAmount = $state('');
-	let slippagePercent = $state(1);
+	let slippagePercent = $state(URGENT_SLIPPAGE_DEFAULT_PERCENT);
 	let isManualMode = $state(false);
 	// Manual-mode trove picks; the selection table adds and removes in place.
 	const selected = new SvelteSet<bigint>();
@@ -74,10 +78,7 @@
 		return parseDecimal(value) ?? 0n;
 	}
 
-	// Slippage as an 18-dec fraction; the input is clamped well below 100% —
-	// at 100% the floor would be 0 and the flow's guard refuses to submit
-	const slippageClamped = $derived(Math.min(Math.max(slippagePercent || 0, 0.1), 5));
-	const slippagePct = $derived(BigInt(Math.round(slippageClamped * 100)) * 10n ** 14n);
+	const slippage = $derived(clampUrgentSlippage(slippagePercent));
 
 	// --- Periodic refresh (12s, reference-frontend parity)
 	const REFRESH_MS = 12_000;
@@ -122,34 +123,16 @@
 	const trovesWithICR = $derived(addICRToTroves(redeemableTroves, rawPrice));
 	const requestedAmount = $derived(parseAmount(redeemAmount));
 
-	const selection = $derived.by(() => {
-		if (!isManualMode) {
-			return selectOptimalTroves(trovesWithICR, requestedAmount, rawPrice);
-		}
-		// Manual mode: totals recomputed from the checked troves
-		const selectedTroves = trovesWithICR.filter((t) => selected.has(t.troveId));
-		let totalDebt = 0n;
-		let totalColl = 0n;
-		let totalRedeemable = 0n;
-		for (const trove of selectedTroves) {
-			totalDebt += trove.debt;
-			totalColl += trove.coll;
-			totalRedeemable += effectiveRedeemable(trove, rawPrice);
-		}
-		const isAmountCapped = totalRedeemable < requestedAmount;
-		return {
-			selectedTroves,
-			totalDebt,
-			totalColl,
-			actualBoldToRedeem: isAmountCapped ? totalRedeemable : requestedAmount,
-			isAmountCapped
-		};
-	});
+	const selection = $derived(
+		isManualMode
+			? selectTrovesById(trovesWithICR, selected, requestedAmount, rawPrice)
+			: selectOptimalTroves(trovesWithICR, requestedAmount, rawPrice)
+	);
 
 	const output = $derived(
 		calculateRedemptionOutput(selection.selectedTroves, selection.actualBoldToRedeem, rawPrice)
 	);
-	const minCollateral = $derived(calculateMinCollateral(output.collateral, slippagePct));
+	const minCollateral = $derived(calculateMinCollateral(output.collateral, slippage.fraction));
 
 	function enterManualMode() {
 		// Seed the manual selection from the current auto selection
@@ -307,7 +290,7 @@
 
 					<div class="summary-row">
 						<span class="summary-label">
-							Minimum received ({slippageClamped}% slippage)
+							Minimum received ({slippage.percent}% slippage)
 						</span>
 						<span class="summary-value">
 							<Amount value={minCollateralDisplay} decimals={6} />
@@ -332,7 +315,13 @@
 				<label class="setting">
 					<span class="setting-label">Max slippage</span>
 					<span class="setting-control">
-						<input type="number" min="0.1" max="5" step="0.1" bind:value={slippagePercent} />
+						<input
+							type="number"
+							min={URGENT_SLIPPAGE_MIN_PERCENT}
+							max={URGENT_SLIPPAGE_MAX_PERCENT}
+							step="0.1"
+							bind:value={slippagePercent}
+						/>
 						<span class="setting-unit">%</span>
 					</span>
 				</label>

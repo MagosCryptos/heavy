@@ -17,9 +17,6 @@ export const URGENT_REDEMPTION_BONUS = 2n * 10n ** 16n;
 /** 1 + bonus = 1.02, 18 decimals */
 export const URGENT_REDEMPTION_BONUS_MULTIPLIER = ONE + URGENT_REDEMPTION_BONUS;
 
-/** Default slippage on the expected collateral: 1%, 18 decimals */
-export const URGENT_REDEMPTION_DEFAULT_SLIPPAGE = 10n ** 16n;
-
 /** Troves shown per page in the manual selection table */
 export const URGENT_REDEMPTION_TROVES_PER_PAGE = 20;
 
@@ -82,27 +79,16 @@ export function sortByRedeemableValue<T extends { coll: bigint; debt: bigint }>(
 	});
 }
 
-/**
- * Greedily select the most redeemable troves until the requested amount is
- * covered. When the whole set covers less, the amount is capped to what the
- * selection can absorb (isAmountCapped).
- */
-export function selectOptimalTroves(
-	troves: TroveWithICR[],
+/** Totals for a set of troves, and the BOLD they can absorb of boldAmount */
+function summariseSelection(
+	selectedTroves: TroveWithICR[],
 	boldAmount: bigint,
 	price: bigint
 ): TroveSelectionResult {
-	const validTroves = troves.filter((trove) => trove.debt > 0n);
-	const sortedTroves = sortByRedeemableValue(validTroves, price);
-
-	const selectedTroves: TroveWithICR[] = [];
 	let totalDebt = 0n;
 	let totalColl = 0n;
 	let totalRedeemable = 0n;
-
-	for (const trove of sortedTroves) {
-		if (totalRedeemable >= boldAmount) break;
-		selectedTroves.push(trove);
+	for (const trove of selectedTroves) {
 		totalDebt += trove.debt;
 		totalColl += trove.coll;
 		totalRedeemable += effectiveRedeemable(trove, price);
@@ -117,6 +103,47 @@ export function selectOptimalTroves(
 		actualBoldToRedeem: isAmountCapped ? totalRedeemable : boldAmount,
 		isAmountCapped
 	};
+}
+
+/**
+ * Greedily select the most redeemable troves until the requested amount is
+ * covered. When the whole set covers less, the amount is capped to what the
+ * selection can absorb (isAmountCapped).
+ */
+export function selectOptimalTroves(
+	troves: TroveWithICR[],
+	boldAmount: bigint,
+	price: bigint
+): TroveSelectionResult {
+	const validTroves = troves.filter((trove) => trove.debt > 0n);
+	const sortedTroves = sortByRedeemableValue(validTroves, price);
+
+	const selectedTroves: TroveWithICR[] = [];
+	let covered = 0n;
+	for (const trove of sortedTroves) {
+		if (covered >= boldAmount) break;
+		selectedTroves.push(trove);
+		covered += effectiveRedeemable(trove, price);
+	}
+
+	return summariseSelection(selectedTroves, boldAmount, price);
+}
+
+/**
+ * The troves the user ticked, in list order. The amount is capped, as in
+ * selectOptimalTroves, when they can absorb less than requested.
+ */
+export function selectTrovesById(
+	troves: TroveWithICR[],
+	troveIds: ReadonlySet<bigint>,
+	boldAmount: bigint,
+	price: bigint
+): TroveSelectionResult {
+	return summariseSelection(
+		troves.filter((trove) => troveIds.has(trove.troveId)),
+		boldAmount,
+		price
+	);
 }
 
 /**
@@ -160,6 +187,28 @@ export function calculateRedemptionOutput(
 		collateralWithoutBonus,
 		bonus: totalCollateral - collateralWithoutBonus
 	};
+}
+
+/** The slippage field's range, in percent. At 100% the floor would be 0, which the flow refuses. */
+export const URGENT_SLIPPAGE_MIN_PERCENT = 0.1;
+export const URGENT_SLIPPAGE_MAX_PERCENT = 5;
+/** The slippage field's starting value, in percent */
+export const URGENT_SLIPPAGE_DEFAULT_PERCENT = 1;
+
+/**
+ * The slippage field's value clamped to its range, in percent (to show) and
+ * as an 18-decimal fraction, to 0.01%. An empty or non-numeric field counts
+ * as the minimum.
+ */
+export function clampUrgentSlippage(percent: number | null | undefined): {
+	percent: number;
+	fraction: bigint;
+} {
+	const clamped = Math.min(
+		Math.max(Number.isFinite(percent) ? (percent as number) : 0, URGENT_SLIPPAGE_MIN_PERCENT),
+		URGENT_SLIPPAGE_MAX_PERCENT
+	);
+	return { percent: clamped, fraction: BigInt(Math.round(clamped * 100)) * 10n ** 14n };
 }
 
 /** Slippage floor: expectedColl * (1 - slippagePct) */

@@ -7,14 +7,16 @@ vi.mock('#lib/web3/index.js', () => ({ wagmiConfig: {}, getProtocolContract: vi.
 
 import {
 	URGENT_REDEMPTION_BONUS_MULTIPLIER,
-	URGENT_REDEMPTION_DEFAULT_SLIPPAGE,
+	URGENT_SLIPPAGE_DEFAULT_PERCENT,
 	calculateICR,
 	addICRToTroves,
 	effectiveRedeemable,
 	sortByRedeemableValue,
 	selectOptimalTroves,
+	selectTrovesById,
 	calculateRedemptionOutput,
 	calculateMinCollateral,
+	clampUrgentSlippage,
 	shortenTroveId,
 	type TroveWithICR
 } from '#lib/transactions/urgentRedemption.js';
@@ -109,6 +111,63 @@ describe('urgent redemption math', () => {
 		});
 	});
 
+	// Moved out of the shutdown redeem page, where the manual-mode totals were
+	// computed inline and untested
+	describe('selectTrovesById', () => {
+		const troves = [
+			trove(1n, 1000n * ONE, ONE), // debt-limited: absorbs 1000
+			trove(2n, 3000n * ONE, ONE), // collateral-limited: absorbs 2000/1.02
+			trove(3n, 500n * ONE, ONE)
+		];
+
+		it('totals only the ticked troves, in list order', () => {
+			const result = selectTrovesById(troves, new Set([3n, 1n]), 1200n * ONE, PRICE);
+
+			expect(result.selectedTroves.map((t) => t.troveId)).toEqual([1n, 3n]);
+			expect(result.totalDebt).toBe(1500n * ONE);
+			expect(result.totalColl).toBe(2n * ONE);
+			expect(result.actualBoldToRedeem).toBe(1200n * ONE);
+			expect(result.isAmountCapped).toBe(false);
+		});
+
+		it('caps the amount at what the ticked troves can absorb, net of the bonus', () => {
+			const result = selectTrovesById(troves, new Set([2n]), 2500n * ONE, PRICE);
+
+			expect(result.actualBoldToRedeem).toBe((ONE * PRICE) / URGENT_REDEMPTION_BONUS_MULTIPLIER);
+			expect(result.isAmountCapped).toBe(true);
+		});
+
+		it('selects nothing and redeems nothing when no trove is ticked', () => {
+			const result = selectTrovesById(troves, new Set(), 100n * ONE, PRICE);
+
+			expect(result.selectedTroves).toEqual([]);
+			expect(result.actualBoldToRedeem).toBe(0n);
+			expect(result.isAmountCapped).toBe(true);
+		});
+	});
+
+	describe('clampUrgentSlippage', () => {
+		it('converts percent to an 18-decimal fraction', () => {
+			expect(clampUrgentSlippage(1)).toEqual({ percent: 1, fraction: 10n ** 16n });
+			expect(clampUrgentSlippage(2.5)).toEqual({ percent: 2.5, fraction: 25n * 10n ** 15n });
+			expect(clampUrgentSlippage(0.15).fraction).toBe(15n * 10n ** 14n);
+		});
+
+		it('keeps the value inside 0.1–5%', () => {
+			expect(clampUrgentSlippage(0)).toEqual({ percent: 0.1, fraction: 10n ** 15n });
+			expect(clampUrgentSlippage(-3).percent).toBe(0.1);
+			expect(clampUrgentSlippage(100)).toEqual({ percent: 5, fraction: 5n * 10n ** 16n });
+		});
+
+		// A cleared number input binds as null (or NaN): take the minimum, never
+		// a zero or 100% floor
+		it('treats an empty or non-numeric field as the minimum', () => {
+			expect(clampUrgentSlippage(null).fraction).toBe(10n ** 15n);
+			expect(clampUrgentSlippage(undefined).fraction).toBe(10n ** 15n);
+			expect(clampUrgentSlippage(Number.NaN).fraction).toBe(10n ** 15n);
+		});
+	});
+
 	describe('calculateRedemptionOutput', () => {
 		it('prices a partial redemption of a debt-covered trove at bold*1.02/price', () => {
 			const selected = [trove(1n, 2000n * ONE, 10n * ONE)];
@@ -152,9 +211,8 @@ describe('urgent redemption math', () => {
 
 	describe('calculateMinCollateral', () => {
 		it('applies the default 1% slippage', () => {
-			expect(calculateMinCollateral(ONE, URGENT_REDEMPTION_DEFAULT_SLIPPAGE)).toBe(
-				(99n * ONE) / 100n
-			);
+			const { fraction } = clampUrgentSlippage(URGENT_SLIPPAGE_DEFAULT_PERCENT);
+			expect(calculateMinCollateral(ONE, fraction)).toBe((99n * ONE) / 100n);
 		});
 
 		it('applies a custom slippage', () => {

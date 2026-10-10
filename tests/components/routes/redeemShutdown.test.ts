@@ -1,0 +1,170 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+
+/**
+ * The shutdown (urgent) redemption page, which had no tests. It picks the
+ * troves, the BOLD amount and the collateral floor the transaction signs.
+ * The rules live in urgentRedemption.ts; these tests check the request the
+ * page builds from what the user typed and ticked.
+ */
+
+const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
+const WAD = 10n ** 18n;
+const PRICE = 2000n * WAD;
+
+// At $2000: A absorbs its 1,000 debt, B its 3,000 debt
+const TROVE_A = { troveId: 0xaaaan, debt: 1000n * WAD, coll: WAD, interestRate: 5n * 10n ** 16n };
+const TROVE_B = {
+	troveId: 0xbbbbn,
+	debt: 3000n * WAD,
+	coll: 2n * WAD,
+	interestRate: 6n * 10n ** 16n
+};
+
+// 1,500 BOLD at $2000 with the 2% bonus
+const EXPECTED_COLL = (1500n * WAD * 102n) / 100n / 2000n;
+
+let cleanup: (() => void) | null = null;
+let mockStartFlow: ReturnType<typeof vi.fn>;
+const MOUNT_TEST_TIMEOUT = 30_000;
+
+async function mountPage() {
+	const { mount, unmount } = await import('svelte');
+	const Page = (await import('../../../src/routes/redeem/shutdown/+page.svelte')).default;
+	const target = document.createElement('div');
+	document.body.appendChild(target);
+	const component = mount(Page, { target, props: {} });
+	cleanup = () => {
+		unmount(component);
+		target.remove();
+		cleanup = null;
+	};
+	return target;
+}
+
+function setAmount(target: HTMLElement, value: string) {
+	const input = target.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
+	input.value = value;
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function setSlippage(target: HTMLElement, value: string) {
+	const input = target.querySelector('input[type="number"]') as HTMLInputElement;
+	input.value = value;
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function redeemButton(target: HTMLElement) {
+	return [...target.querySelectorAll('button')].find(
+		(el) => el.textContent?.trim() === 'Redeem BOLD'
+	) as HTMLButtonElement;
+}
+
+async function submit(target: HTMLElement) {
+	await vi.waitFor(() => expect(redeemButton(target).disabled).toBe(false));
+	redeemButton(target).click();
+	await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
+	return mockStartFlow.mock.calls[0][0];
+}
+
+describe('shutdown redemption page', () => {
+	beforeEach(() => {
+		vi.resetModules();
+		mockStartFlow = vi.fn().mockResolvedValue(true);
+		vi.doMock('#lib/stores/index.js', () => ({
+			wallet: {
+				address: ACCOUNT,
+				isConnected: true,
+				isSafe: false,
+				chainId: 1,
+				connect: vi.fn(),
+				onContextChange: () => () => {}
+			},
+			prices: { getPrice: () => 2000, getRawPrice: () => PRICE },
+			shutdown: {
+				branchesInShutdown: [{ branchId: 1, symbol: 'WSTETH' }],
+				branchStatuses: [],
+				loading: false
+			}
+		}));
+		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
+			fetchRedeemableTroves: vi.fn().mockResolvedValue([TROVE_A, TROVE_B])
+		}));
+		vi.doMock('#lib/web3/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/web3/index.js')>()),
+			readBoldBalance: vi.fn().mockResolvedValue(10_000n * WAD)
+		}));
+	});
+
+	afterEach(() => {
+		cleanup?.();
+		vi.resetModules();
+	});
+
+	it(
+		'redeems against the most redeemable trove with a 1% collateral floor',
+		async () => {
+			const target = await mountPage();
+			setAmount(target, '1500');
+
+			expect(await submit(target)).toEqual({
+				flowId: 'urgentRedemption',
+				account: ACCOUNT,
+				branchId: 1,
+				boldAmount: 1500n * WAD,
+				troveIds: [TROVE_B.troveId],
+				minCollateral: (EXPECTED_COLL * 99n) / 100n
+			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'uses the slippage typed, and the 0.1% minimum when the field is cleared',
+		async () => {
+			const target = await mountPage();
+			setAmount(target, '1500');
+			setSlippage(target, '2');
+			await vi.waitFor(() =>
+				expect(target.textContent).toContain('Minimum received (2% slippage)')
+			);
+			setSlippage(target, '');
+			await vi.waitFor(() =>
+				expect(target.textContent).toContain('Minimum received (0.1% slippage)')
+			);
+
+			expect((await submit(target)).minCollateral).toBe((EXPECTED_COLL * 999n) / 1000n);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'redeems against the ticked troves in manual mode',
+		async () => {
+			const target = await mountPage();
+			setAmount(target, '1500');
+			await vi.waitFor(() => expect(target.textContent).toContain('Troves redeemed against'));
+
+			// Manual mode starts from the automatic pick (B); tick A as well
+			const manual = [...target.querySelectorAll('label')]
+				.find((el) => el.textContent?.includes('Select troves manually'))!
+				.querySelector('input') as HTMLInputElement;
+			manual.click();
+			const tickA = await vi.waitFor(() => {
+				const input = target.querySelector<HTMLInputElement>(
+					'input[aria-label="Select trove 0x0000…aaaa"]'
+				);
+				if (!input) throw new Error('trove A is not listed yet');
+				return input;
+			});
+			tickA.click();
+
+			const request = await submit(target);
+			expect(request.troveIds).toEqual([TROVE_A.troveId, TROVE_B.troveId]);
+			expect(request.boldAmount).toBe(1500n * WAD);
+			expect(request.minCollateral).toBe((EXPECTED_COLL * 99n) / 100n);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});

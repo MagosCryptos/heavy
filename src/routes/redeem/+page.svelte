@@ -10,11 +10,13 @@
 		getRedeemBoldFlowDefinition,
 		simulateRedemption,
 		redemptionRateToPercent,
-		getTruncatedAmount,
+		simulationFor,
+		planRedemption,
+		canSubmitRedemption,
 		REDEMPTION_MAX_ITERATIONS_PER_COLL,
 		REDEMPTION_SLIPPAGE_TOLERANCE,
 		type RedeemBoldRequest,
-		type RedemptionSimulation
+		type RedemptionQuote
 	} from '#lib/transactions/index.js';
 	import { readBoldBalance } from '#lib/web3/index.js';
 	import { BRANCHES } from '#lib/web3/env.js';
@@ -76,12 +78,7 @@
 	// records the inputs it was computed for; `simulation` only exposes it
 	// while those inputs are still current, so a submit can never pair a new
 	// amount with floors and fee from an older simulation.
-	interface Quote {
-		amount: bigint;
-		iterations: number;
-		result: RedemptionSimulation;
-	}
-	let quote = $state<Quote | null>(null);
+	let quote = $state<RedemptionQuote | null>(null);
 	let simulationState = $state<'idle' | 'loading' | 'error'>('idle');
 	let simulationSeq = 0;
 	let appliedSeq = 0;
@@ -111,7 +108,7 @@
 					iterations === maxIterationsPerCollateral
 				) {
 					appliedSeq = seq;
-					quote = { amount, iterations, result };
+					quote = { amount, iterations, simulation: result };
 					simulationState = 'idle';
 				}
 			} catch (error) {
@@ -127,38 +124,19 @@
 	});
 
 	const simulation = $derived(
-		quote !== null &&
-			quote.amount === parseAmount(redeemAmount) &&
-			quote.iterations === maxIterationsPerCollateral
-			? quote.result
-			: null
+		simulationFor(quote, parseAmount(redeemAmount), maxIterationsPerCollateral)
+	);
+	// The amount sent (capped when the iteration limit truncates), and whether
+	// anything is redeemable at all
+	const plan = $derived(
+		simulation !== null ? planRedemption(parseAmount(redeemAmount), simulation) : null
 	);
 
 	const feePercent = $derived(simulation ? redemptionRateToPercent(simulation.feePct) : null);
-	const feeBold = $derived(
-		simulation
-			? Number(formatEther((simulation.truncatedBold * simulation.feePct) / 10n ** 18n))
-			: 0
-	);
-
-	// When the iteration limit truncates the redemption, cap the submitted
-	// amount at truncatedBold — the simulated fee and floors are only valid
-	// for that amount, and on-chain the fee rate is charged on the ATTEMPTED
-	// amount. The dust threshold absorbs wei-level rounding.
-	const truncatedAmount = $derived(
-		simulation !== null
-			? getTruncatedAmount(parseAmount(redeemAmount), simulation.truncatedBold)
-			: null
-	);
-	const isTruncated = $derived(truncatedAmount !== null);
-	const submitAmount = $derived(truncatedAmount ?? parseAmount(redeemAmount));
-
-	// truncateRedemption returns truncatedBold = 0 (with empty or all-zero
-	// collateral) when no branch has anything redeemable — distinct from an
-	// iteration-limit cap, which more iterations could raise
-	const nothingRedeemable = $derived(
-		simulation !== null && (simulation.collRedeemed.length === 0 || simulation.truncatedBold === 0n)
-	);
+	const feeBold = $derived(plan ? Number(formatEther(plan.feeBold)) : 0);
+	const isTruncated = $derived(plan?.isTruncated ?? false);
+	const submitAmount = $derived(plan?.submitAmount ?? parseAmount(redeemAmount));
+	const nothingRedeemable = $derived(plan?.nothingRedeemable ?? false);
 	const truncatedBoldDisplay = $derived(
 		simulation ? Number(formatEther(simulation.truncatedBold)) : 0
 	);
@@ -194,12 +172,7 @@
 	// submitted, it must have found something redeemable, and the user must
 	// hold the BOLD being sent
 	const isValidRedeem = $derived(
-		wallet.isConnected &&
-			simulation !== null &&
-			simulation.collRedeemed.length > 0 &&
-			submitAmount > 0n &&
-			boldBalance.current !== null &&
-			submitAmount <= boldBalance.current
+		wallet.isConnected && plan !== null && canSubmitRedemption(plan, boldBalance.current)
 	);
 
 	let submitError = $state('');
