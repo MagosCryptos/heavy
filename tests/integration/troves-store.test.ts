@@ -14,11 +14,13 @@ vi.mock('#lib/graphql/index.js', async (importOriginal) => {
 
 // Mock on-chain trove reads
 const mockGetLatestTroveData = vi.fn();
-const mockGetTroveIsZombie = vi.fn().mockResolvedValue(false);
+// TroveManager.Status: 1 active, 2 closedByOwner, 3 closedByLiquidation, 4 zombie
+const mockGetTroveStatus = vi.fn().mockResolvedValue(1);
 const mockGetTroveBatchManager = vi.fn().mockResolvedValue(null);
-vi.mock('#lib/transactions/troveData.js', () => ({
+vi.mock('#lib/transactions/troveData.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/transactions/troveData.js')>()),
 	getLatestTroveData: (...args: unknown[]) => mockGetLatestTroveData(...args),
-	getTroveIsZombie: (...args: unknown[]) => mockGetTroveIsZombie(...args),
+	getTroveStatus: (...args: unknown[]) => mockGetTroveStatus(...args),
 	getTroveBatchManager: (...args: unknown[]) => mockGetTroveBatchManager(...args)
 }));
 
@@ -342,6 +344,69 @@ describe('TrovesStore', () => {
 
 			expect(troves.liveData).toEqual({});
 			expect(troves.liveDataUpdatedAt).toBe(null);
+		});
+	});
+
+	// After a close confirms, the subgraph keeps listing the trove as active
+	// until it indexes the event. The loan page re-read it on-chain and still
+	// showed it open, with its adjust tabs.
+	describe('live trove status', () => {
+		beforeEach(() => {
+			troves.clear();
+			mockGetLatestTroveData.mockReset().mockResolvedValue(latestTroveData(0n, 0n));
+			mockGetTroveStatus.mockReset().mockResolvedValue(1);
+		});
+
+		it('reports a trove the chain has closed as closed before the subgraph does', async () => {
+			troves.rawTroves = [mockTrove];
+			mockGetTroveStatus.mockResolvedValue(2);
+
+			await troves.fetchLiveData();
+
+			expect(troves.troves[0].status).toBe('closed');
+			expect(troves.activeTroves).toHaveLength(0);
+		});
+
+		it('reports a trove the chain has liquidated as liquidated', async () => {
+			troves.rawTroves = [mockTrove];
+			mockGetTroveStatus.mockResolvedValue(3);
+
+			await troves.fetchLiveData();
+
+			expect(troves.troves[0].status).toBe('liquidated');
+			expect(troves.activeTroves).toHaveLength(0);
+		});
+
+		it('keeps an open trove open, and flags a zombie one', async () => {
+			troves.rawTroves = [mockTrove];
+			mockGetTroveStatus.mockResolvedValue(4);
+
+			await troves.fetchLiveData();
+
+			expect(troves.troves[0].status).toBe('active');
+			expect(troves.troves[0].isZombie).toBe(true);
+			expect(troves.activeTroves).toHaveLength(1);
+		});
+
+		it('keeps the indexed status when the status read fails', async () => {
+			troves.rawTroves = [mockTrove];
+			mockGetTroveStatus.mockRejectedValue(new Error('rpc down'));
+
+			await troves.fetchLiveData();
+
+			expect(troves.troves[0].status).toBe('active');
+			expect(troves.troves[0].isZombie).toBe(null);
+		});
+
+		it('clear() forgets what the chain reported', async () => {
+			troves.rawTroves = [mockTrove];
+			mockGetTroveStatus.mockResolvedValue(2);
+			await troves.fetchLiveData();
+
+			troves.clear();
+			troves.rawTroves = [mockTrove];
+
+			expect(troves.troves[0].status).toBe('active');
 		});
 	});
 

@@ -20,6 +20,7 @@
 	import { Amount, RiskBadge, TokenAmount } from '#lib/components/display/index.js';
 	import { troves, prices, shutdown, protocolStats, wallet } from '#lib/stores/index.js';
 	import { buildLoanView } from '#lib/utils/loanView.js';
+	import { isLiveTroveStatus } from '#lib/graphql/index.js';
 	import { getRedemptionRisk } from '#lib/utils/risk.js';
 	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import type { Snippet } from 'svelte';
@@ -58,9 +59,16 @@
 		if (troveId) {
 			return troves.troves.find((t) => t.id === troveId) ?? null;
 		}
-		// Default to first trove if no ID specified
-		return troves.troves[0] ?? null;
+		// No loan named: the first open one. The list is sorted by last update,
+		// so its first entry is often a loan that was just closed.
+		return troves.activeTroves[0] ?? null;
 	});
+
+	// A link can name a loan that has since been closed or liquidated, and
+	// the close tab lands here once its transaction confirms
+	const closedStatus = $derived(
+		userTrove && !isLiveTroveStatus(userTrove.status) ? userTrove.status : null
+	);
 
 	// A redemption that pushed debt under MIN_DEBT leaves the trove zombie: the
 	// protocol treats it as inactive and rejects adjustTrove, so both lever
@@ -168,6 +176,11 @@
 			<p>No loan found for this account.</p>
 			<Button variant="primary" onclick={() => goto(resolve('borrow/eth/'))}>Open a Position</Button
 			>
+		</div>
+	{:else if closedStatus}
+		<div class="loan-state">
+			<p>{closedStatus === 'liquidated' ? 'This loan was liquidated.' : 'This loan is closed.'}</p>
+			<Button variant="primary" onclick={() => goto(resolve('account/'))}>View Account</Button>
 		</div>
 	{:else}
 		<!-- Loan Overview Card -->

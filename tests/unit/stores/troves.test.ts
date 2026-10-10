@@ -36,9 +36,10 @@ describe('TrovesStore account switching', () => {
 
 		// Live reads are exercised elsewhere; fetchTroves kicks one off without
 		// awaiting it, so keep it inert here.
-		vi.doMock('#lib/transactions/troveData.js', () => ({
+		vi.doMock('#lib/transactions/troveData.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/transactions/troveData.js')>()),
 			getLatestTroveData: vi.fn().mockRejectedValue(new Error('no live data')),
-			getTroveIsZombie: vi.fn().mockRejectedValue(new Error('no live data')),
+			getTroveStatus: vi.fn().mockRejectedValue(new Error('no live data')),
 			getTroveBatchManager: vi.fn().mockRejectedValue(new Error('no live data'))
 		}));
 

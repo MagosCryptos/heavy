@@ -58,7 +58,22 @@ export async function getLatestTroveData(
  * TroveManager.Status enum (ITroveManager.sol):
  *   0 nonExistent, 1 active, 2 closedByOwner, 3 closedByLiquidation, 4 zombie
  */
+export const TROVE_STATUS_CLOSED_BY_OWNER = 2;
+export const TROVE_STATUS_CLOSED_BY_LIQUIDATION = 3;
 export const TROVE_STATUS_ZOMBIE = 4;
+
+/** A trove's TroveManager.Status, as the number above. */
+export async function getTroveStatus(branchId: BranchId, troveId: bigint): Promise<number> {
+	const troveManager = getBranchContract(branchId, 'TroveManager');
+
+	const status = await readContract(wagmiConfig, {
+		...troveManager,
+		functionName: 'getTroveStatus',
+		args: [troveId]
+	});
+
+	return Number(status);
+}
 
 /**
  * Whether a trove is in the on-chain `zombie` state.
@@ -69,15 +84,7 @@ export const TROVE_STATUS_ZOMBIE = 4;
  * has no zombie state at all, so this can only come from the chain.
  */
 export async function getTroveIsZombie(branchId: BranchId, troveId: bigint): Promise<boolean> {
-	const troveManager = getBranchContract(branchId, 'TroveManager');
-
-	const status = await readContract(wagmiConfig, {
-		...troveManager,
-		functionName: 'getTroveStatus',
-		args: [troveId]
-	});
-
-	return Number(status) === TROVE_STATUS_ZOMBIE;
+	return (await getTroveStatus(branchId, troveId)) === TROVE_STATUS_ZOMBIE;
 }
 
 /**

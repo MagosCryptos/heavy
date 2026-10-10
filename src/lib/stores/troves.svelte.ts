@@ -5,6 +5,7 @@ import {
 	BORROWER_INFO,
 	formatTrove,
 	isLiveTroveStatus,
+	type TroveStatus,
 	calculateCollateralRatio,
 	type Trove,
 	type TrovesByAccountResponse,
@@ -18,7 +19,10 @@ import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import {
 	getLatestTroveData,
 	getTroveBatchManager,
-	getTroveIsZombie,
+	getTroveStatus,
+	TROVE_STATUS_CLOSED_BY_OWNER,
+	TROVE_STATUS_CLOSED_BY_LIQUIDATION,
+	TROVE_STATUS_ZOMBIE,
 	type LatestTroveData
 } from '#lib/transactions/troveData.js';
 import type { BranchId } from '#lib/types/index.js';
@@ -57,6 +61,12 @@ class TrovesStore {
 	// must read as "unknown", not "not a zombie".
 	zombieFlags = $state<Record<string, boolean>>({});
 
+	// Troves the chain reports closed, keyed the same way, as the subgraph
+	// status they will get. The subgraph lists a trove as active until it
+	// indexes the close, and in the meantime the loan page went on offering
+	// to adjust it and counted it among the account's open loans.
+	closedOnChain = $state<Record<string, TroveStatus>>({});
+
 	// On-chain batch managers, keyed the same way; null means "manages its own
 	// rate". The subgraph indexes batch membership from events, so after a
 	// confirmed join or removal it keeps reporting the old answer until it
@@ -87,6 +97,7 @@ class TrovesStore {
 			// ones so the position still renders before the reads land.
 			const key = liveKey(formatted.collateralIndex, formatted.troveId);
 			formatted.isZombie = this.zombieFlags[key] ?? null;
+			formatted.status = this.closedOnChain[key] ?? formatted.status;
 
 			if (key in this.batchManagers) {
 				const liveManager = this.batchManagers[key];
@@ -180,6 +191,7 @@ class TrovesStore {
 			this.rawTroves = [];
 			this.liveData = {};
 			this.zombieFlags = {};
+			this.closedOnChain = {};
 			this.batchManagers = {};
 			this.liveDataUpdatedAt = null;
 			this.borrowerInfo = null;
@@ -232,6 +244,7 @@ class TrovesStore {
 		if (targets.length === 0) {
 			this.liveData = {};
 			this.zombieFlags = {};
+			this.closedOnChain = {};
 			this.batchManagers = {};
 			return;
 		}
@@ -240,12 +253,12 @@ class TrovesStore {
 		// live figures for every other loan the user holds.
 		const results = await Promise.allSettled(
 			targets.map(async (t) => {
-				const [data, isZombie, batchManager] = await Promise.all([
+				const [data, status, batchManager] = await Promise.all([
 					getLatestTroveData(t.branchId, BigInt(t.troveId)),
-					getTroveIsZombie(t.branchId, BigInt(t.troveId)),
+					getTroveStatus(t.branchId, BigInt(t.troveId)),
 					getTroveBatchManager(t.branchId, BigInt(t.troveId))
 				]);
-				return { key: liveKey(t.branchId, t.troveId), data, isZombie, batchManager };
+				return { key: liveKey(t.branchId, t.troveId), data, status, batchManager };
 			})
 		);
 
@@ -253,14 +266,18 @@ class TrovesStore {
 
 		const liveData: Record<string, LatestTroveData> = {};
 		const zombieFlags: Record<string, boolean> = {};
+		const closedOnChain: Record<string, TroveStatus> = {};
 		const batchManagers: Record<string, string | null> = {};
 		let failures = 0;
 
 		for (const result of results) {
 			if (result.status === 'fulfilled') {
-				liveData[result.value.key] = result.value.data;
-				zombieFlags[result.value.key] = result.value.isZombie;
-				batchManagers[result.value.key] = result.value.batchManager;
+				const { key, status } = result.value;
+				liveData[key] = result.value.data;
+				zombieFlags[key] = status === TROVE_STATUS_ZOMBIE;
+				if (status === TROVE_STATUS_CLOSED_BY_OWNER) closedOnChain[key] = 'closed';
+				if (status === TROVE_STATUS_CLOSED_BY_LIQUIDATION) closedOnChain[key] = 'liquidated';
+				batchManagers[key] = result.value.batchManager;
 			} else {
 				failures++;
 			}
@@ -268,6 +285,7 @@ class TrovesStore {
 
 		this.liveData = liveData;
 		this.zombieFlags = zombieFlags;
+		this.closedOnChain = closedOnChain;
 		this.batchManagers = batchManagers;
 		this.liveDataUpdatedAt = new Date();
 
@@ -335,6 +353,7 @@ class TrovesStore {
 		this.#borrower = null;
 		this.liveData = {};
 		this.zombieFlags = {};
+		this.closedOnChain = {};
 		this.batchManagers = {};
 		this.liveDataUpdatedAt = null;
 		this.rawTroves = [];
