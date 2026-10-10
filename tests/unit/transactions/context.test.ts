@@ -244,14 +244,4 @@ describe('TxContextStore', () => {
 			expect(mockNoteMinedBlock.mock.calls).toEqual([[77n], [78n]]);
 		});
 	});
-
-	describe('clearError', () => {
-		it('clears error state from flow', () => {
-			// Manually set up error state for testing
-			txContext.isOpen = true;
-
-			// The flow would be set internally, but we can test the method exists
-			expect(typeof txContext.clearError).toBe('function');
-		});
-	});
 });

@@ -4,7 +4,7 @@
 	import Amount from './Amount.svelte';
 
 	interface Props {
-		type: 'borrow' | 'earn' | 'stake';
+		type: 'borrow' | 'earn';
 		collateralSymbol?: string;
 		collateralAmount?: number;
 		debtAmount?: number;
@@ -40,13 +40,7 @@
 <svelte:element this={href ? 'a' : 'div'} class="position-card" {href}>
 	<div class="header">
 		<div class="type-badge {type}">
-			{#if type === 'borrow'}
-				Borrow Position
-			{:else if type === 'earn'}
-				Earn Position
-			{:else}
-				Staking
-			{/if}
+			{type === 'borrow' ? 'Borrow Position' : 'Earn Position'}
 		</div>
 		{#if type === 'borrow' && riskLevel}
 			<RiskBadge level={riskLevel} kind="liquidation" showLabel={false} />
@@ -85,7 +79,7 @@
 					<span class="stat-value"><Amount value={interestRate} decimals={2} suffix="%" /></span>
 				</div>
 			</div>
-		{:else if type === 'earn'}
+		{:else}
 			<div class="collateral">
 				<TokenIcon symbol={collateralSymbol} size="lg" />
 				<div class="values">
@@ -111,26 +105,6 @@
 					<span class="stat-value">
 						{#if apr === null}—{:else}<Amount value={apr} decimals={2} suffix="%" />{/if}
 					</span>
-				</div>
-			</div>
-		{:else}
-			<div class="collateral">
-				<TokenIcon symbol="LQTY" size="lg" />
-				<div class="values">
-					<span class="label">Staked</span>
-					<span class="value">
-						<Amount value={depositAmount} decimals={2} /> LQTY
-					</span>
-				</div>
-			</div>
-			<div class="stats">
-				<div class="stat">
-					<span class="stat-label">Voting Power</span>
-					<span class="stat-value"><Amount value={depositAmount} decimals={0} /></span>
-				</div>
-				<div class="stat">
-					<span class="stat-label">Earned</span>
-					<span class="stat-value"><Amount value={earnedAmount} decimals={2} /> BOLD</span>
 				</div>
 			</div>
 		{/if}
@@ -177,11 +151,6 @@
 	.type-badge.earn {
 		background-color: var(--color-positive-surface);
 		color: var(--color-positive);
-	}
-
-	.type-badge.stake {
-		background-color: #f3e8ff;
-		color: #745ddf;
 	}
 
 	.content {

@@ -76,11 +76,3 @@ export function openWalletModal() {
 		appKit.open();
 	}
 }
-
-// Helper to close the wallet modal
-export function closeWalletModal() {
-	const appKit = getAppKit();
-	if (appKit) {
-		appKit.close();
-	}
-}

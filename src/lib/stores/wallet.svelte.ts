@@ -37,8 +37,6 @@ class WalletStore {
 		this.ethBalance !== undefined ? (Number(this.ethBalance) / 1e18).toFixed(4) : undefined
 	);
 
-	private unwatch: (() => void) | undefined;
-
 	// Latest-wins guard so a slow balance fetch for a prior address can't
 	// overwrite a newer one on rapid account changes.
 	#balanceGuard = createSequenceGuard();
@@ -92,8 +90,9 @@ class WalletStore {
 			this.fetchSafeStatus();
 		}
 
-		// Watch for account changes
-		this.unwatch = watchAccount(wagmiConfig, {
+		// Watch for account changes, for the app's lifetime (the store is a
+		// singleton)
+		watchAccount(wagmiConfig, {
 			onChange: (account) => {
 				this.updateFromAccount(account);
 				// Fetch balance + Safe status when connected
@@ -194,15 +193,6 @@ class WalletStore {
 			if (!this.#safeGuard.isCurrent(token)) return;
 			console.error('Failed to fetch Safe status:', error);
 			this.safeStatus = null;
-		}
-	}
-
-	/**
-	 * Cleanup - call when component unmounts
-	 */
-	destroy() {
-		if (this.unwatch) {
-			this.unwatch();
 		}
 	}
 }

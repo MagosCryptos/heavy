@@ -134,30 +134,6 @@ export async function predictRemoveFromBatchUpfrontFee(
 	});
 }
 
-/**
- * Format fee as percentage of debt
- * @param fee - Fee in BOLD (wei)
- * @param debt - Debt in BOLD (wei)
- * @returns Fee as percentage (e.g., 0.5 for 0.5%)
- */
-export function formatFeeAsPercentage(fee: bigint, debt: bigint): number {
-	if (debt === 0n) return 0;
-	return (Number(fee) / Number(debt)) * 100;
-}
-
-/**
- * Format fee as human-readable BOLD amount
- * @param fee - Fee in BOLD (wei, 18 decimals)
- * @returns Formatted string (e.g., "12.5 BOLD")
- */
-export function formatFeeAmount(fee: bigint): string {
-	const amount = Number(fee) / 1e18;
-	if (amount >= 1) {
-		return `${amount.toFixed(2)} BOLD`;
-	}
-	return `${amount.toFixed(4)} BOLD`;
-}
-
 // ============================================
 // Upfront fee cooldown
 // ============================================

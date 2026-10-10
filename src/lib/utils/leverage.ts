@@ -20,15 +20,6 @@ export const LTV_RISK = {
 export type RiskLevel = 'low' | 'medium' | 'high' | 'liquidatable';
 
 /**
- * Get LTV from leverage factor
- * Formula: LTV = (leverage - 1) / leverage
- */
-export function getLtvFromLeverageFactor(leverageFactor: number): number | null {
-	if (leverageFactor <= 0) return null;
-	return (leverageFactor - 1) / leverageFactor;
-}
-
-/**
  * Get leverage factor from LTV
  * Formula: leverage = 1 / (1 - LTV)
  */
@@ -42,30 +33,6 @@ export function getLeverageFactorFromLtv(ltv: number): number {
  */
 export function roundLeverageFactor(leverageFactor: number): number {
 	return Math.round(leverageFactor / LEVERAGE_FACTOR_PRECISION) * LEVERAGE_FACTOR_PRECISION;
-}
-
-/**
- * Get leverage factor from liquidation price
- */
-export function getLeverageFactorFromLiquidationPrice(
-	liquidationPrice: number,
-	collPrice: number,
-	minCollRatio: number
-): number | null {
-	const collPriceRatio = collPrice * minCollRatio;
-	if (liquidationPrice >= collPriceRatio) return null;
-	return collPriceRatio / (collPriceRatio - liquidationPrice);
-}
-
-/**
- * Get liquidation price from leverage factor
- */
-export function getLiquidationPriceFromLeverage(
-	leverage: number,
-	collPrice: number,
-	minCollRatio: number
-): number {
-	return ((leverage - 1) * minCollRatio * collPrice) / leverage;
 }
 
 /**
@@ -138,20 +105,6 @@ export function leverageRatioToCollateralRatio(leverageRatio: number): number {
  * Bigint versions for contract interactions
  */
 export const DECIMAL_PRECISION = 10n ** 18n;
-
-/**
- * Convert leverage factor (e.g., 2.5) to bigint with 18 decimals
- */
-export function leverageFactorToBigInt(factor: number): bigint {
-	return BigInt(Math.round(factor * 1e18));
-}
-
-/**
- * Convert bigint with 18 decimals to number
- */
-export function bigIntToNumber(value: bigint, decimals: number = 18): number {
-	return Number(value) / 10 ** decimals;
-}
 
 /**
  * Apply slippage to an amount (increase for output, decrease for input)

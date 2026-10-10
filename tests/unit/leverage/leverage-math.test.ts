@@ -1,18 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
-	getLtvFromLeverageFactor,
 	getLeverageFactorFromLtv,
 	roundLeverageFactor,
-	getLeverageFactorFromLiquidationPrice,
-	getLiquidationPriceFromLeverage,
 	getLiquidationPrice,
 	getLtv,
 	getLiquidationRisk,
 	getMaxLeverageFactor,
 	calculateLeverageFromPosition,
 	leverageRatioToCollateralRatio,
-	leverageFactorToBigInt,
-	bigIntToNumber,
 	applySlippage,
 	LEVERAGE_FACTOR_MIN,
 	LEVERAGE_FACTOR_PRECISION,
@@ -22,28 +17,6 @@ import {
 } from '#lib/utils/leverage.js';
 
 describe('Leverage Math Utilities', () => {
-	describe('getLtvFromLeverageFactor', () => {
-		it('returns null for invalid leverage factor', () => {
-			expect(getLtvFromLeverageFactor(0)).toBeNull();
-			expect(getLtvFromLeverageFactor(-1)).toBeNull();
-		});
-
-		it('calculates LTV correctly for leverage 2x', () => {
-			// LTV = (2 - 1) / 2 = 0.5 = 50%
-			expect(getLtvFromLeverageFactor(2)).toBe(0.5);
-		});
-
-		it('calculates LTV correctly for leverage 3x', () => {
-			// LTV = (3 - 1) / 3 = 0.6666...
-			expect(getLtvFromLeverageFactor(3)).toBeCloseTo(0.6667, 3);
-		});
-
-		it('calculates LTV correctly for leverage 1.1x', () => {
-			// LTV = (1.1 - 1) / 1.1 = 0.0909...
-			expect(getLtvFromLeverageFactor(1.1)).toBeCloseTo(0.0909, 3);
-		});
-	});
-
 	describe('getLeverageFactorFromLtv', () => {
 		it('returns 1 for 0% LTV', () => {
 			expect(getLeverageFactorFromLtv(0)).toBe(1);
@@ -146,16 +119,6 @@ describe('Leverage Math Utilities', () => {
 		it('converts 3x leverage to 150% collateral ratio', () => {
 			// CR = 3 / (3 - 1) = 1.5
 			expect(leverageRatioToCollateralRatio(3)).toBe(1.5);
-		});
-	});
-
-	describe('bigint conversions', () => {
-		it('converts leverage factor to bigint', () => {
-			expect(leverageFactorToBigInt(2.5)).toBe(2500000000000000000n);
-		});
-
-		it('converts bigint to number', () => {
-			expect(bigIntToNumber(2500000000000000000n)).toBe(2.5);
 		});
 	});
 

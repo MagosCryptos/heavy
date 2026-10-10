@@ -28,19 +28,6 @@ export const TROVE_EXPLORERS = {
 export type ExplorerType = keyof typeof TROVE_EXPLORERS;
 
 /**
- * Get trove explorer URL for an owner address
- */
-export function getTroveExplorerUrl(
-	address: Address,
-	explorer: ExplorerType = 'defiExplore'
-): string {
-	if (explorer === 'defiExplore') {
-		return TROVE_EXPLORERS.defiExplore.getOwnerUrl(address);
-	}
-	return TROVE_EXPLORERS.rails.getTrovesUrl(address);
-}
-
-/**
  * Get all trove explorer links for an address
  */
 export function getAllTroveExplorerLinks(address: Address): Array<{

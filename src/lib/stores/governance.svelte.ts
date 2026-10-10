@@ -780,13 +780,6 @@ class GovernanceStore {
 		}));
 	}
 
-	// Get user's vote for an initiative
-	getUserVoteForInitiative(initiative: Address): UserAllocation | undefined {
-		return this.userState?.allocations.find(
-			(a) => a.initiative.toLowerCase() === initiative.toLowerCase()
-		);
-	}
-
 	// Reset user state
 	resetUserState(): void {
 		// Invalidate the refresh too, or a refresh already past its last guard

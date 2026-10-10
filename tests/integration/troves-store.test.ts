@@ -654,7 +654,6 @@ describe('TrovesStore', () => {
 			troves.clear();
 
 			expect(troves.rawTroves).toEqual([]);
-			expect(troves.borrowerInfo).toBe(null);
 			expect(troves.error).toBe(null);
 			expect(troves.lastUpdated).toBe(null);
 		});

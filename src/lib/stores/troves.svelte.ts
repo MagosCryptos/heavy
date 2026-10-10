@@ -2,14 +2,12 @@ import {
 	graphQuery,
 	TROVES_BY_ACCOUNT,
 	ACTIVE_TROVES_BY_ACCOUNT,
-	BORROWER_INFO,
 	formatTrove,
 	isLiveTroveStatus,
 	type TroveStatus,
 	calculateCollateralRatio,
 	type Trove,
 	type TrovesByAccountResponse,
-	type BorrowerInfoResponse,
 	type FormattedTrove
 } from '#lib/graphql/index.js';
 import { prices } from './prices.svelte';
@@ -41,9 +39,6 @@ class TrovesStore {
 	loading = $state(false);
 	error = $state<Error | null>(null);
 	lastUpdated = $state<Date | null>(null);
-
-	// Borrower info
-	borrowerInfo = $state<{ troves: number; trovesByCollateral: number[] } | null>(null);
 
 	// Live on-chain balances, keyed `${collIndex}:${troveId}`.
 	//
@@ -194,7 +189,6 @@ class TrovesStore {
 			this.closedOnChain = {};
 			this.batchManagers = {};
 			this.liveDataUpdatedAt = null;
-			this.borrowerInfo = null;
 			this.lastUpdated = null;
 		}
 
@@ -298,30 +292,6 @@ class TrovesStore {
 	}
 
 	/**
-	 * Fetch borrower info (trove counts)
-	 */
-	async fetchBorrowerInfo(borrower: string) {
-		if (typeof window === 'undefined') return;
-
-		try {
-			const data = await graphQuery<BorrowerInfoResponse>(BORROWER_INFO, {
-				id: borrower.toLowerCase()
-			});
-
-			if (data.borrowerInfo) {
-				this.borrowerInfo = {
-					troves: data.borrowerInfo.troves,
-					trovesByCollateral: data.borrowerInfo.trovesByCollateral
-				};
-			} else {
-				this.borrowerInfo = { troves: 0, trovesByCollateral: [0, 0, 0] };
-			}
-		} catch (e) {
-			console.error('Failed to fetch borrower info:', e);
-		}
-	}
-
-	/**
 	 * Get a specific trove by collateral and trove ID
 	 */
 	getTrove(collateralIndex: number, troveId: string): FormattedTrove | undefined {
@@ -357,7 +327,6 @@ class TrovesStore {
 		this.batchManagers = {};
 		this.liveDataUpdatedAt = null;
 		this.rawTroves = [];
-		this.borrowerInfo = null;
 		// The cancelled fetch's finally no longer resets the flag
 		this.loading = false;
 		this.error = null;

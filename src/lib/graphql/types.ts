@@ -59,23 +59,9 @@ export interface Trove {
 	mightBeLeveraged: boolean;
 }
 
-export interface BorrowerInfo {
-	id: string;
-	troves: number;
-	trovesByCollateral: number[];
-}
-
 // Query response types
 export interface TrovesByAccountResponse {
 	troves: Trove[];
-}
-
-export interface TroveByIdResponse {
-	trove: Trove | null;
-}
-
-export interface BorrowerInfoResponse {
-	borrowerInfo: BorrowerInfo | null;
 }
 
 // Formatted types for UI consumption

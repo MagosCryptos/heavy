@@ -35,9 +35,7 @@ import {
 	predictOpenUpfrontFeeFor,
 	secondsUntilRateAdjFree,
 	withFeeHeadroom,
-	INTEREST_RATE_ADJ_COOLDOWN_SECONDS,
-	formatFeeAsPercentage,
-	formatFeeAmount
+	INTEREST_RATE_ADJ_COOLDOWN_SECONDS
 } from '#lib/transactions/fees.js';
 import { getProtocolContract } from '#lib/web3/index.js';
 
@@ -192,53 +190,6 @@ describe('Upfront Fee Prediction', () => {
 					args: [1n, 777n, newRate]
 				})
 			);
-		});
-	});
-
-	describe('Formatting Utilities', () => {
-		describe('formatFeeAsPercentage', () => {
-			it('calculates fee as percentage of debt', () => {
-				const fee = 5000000000000000000n; // 5 BOLD
-				const debt = 1000000000000000000000n; // 1000 BOLD
-
-				const result = formatFeeAsPercentage(fee, debt);
-
-				expect(result).toBe(0.5); // 0.5%
-			});
-
-			it('returns 0 for zero debt', () => {
-				expect(formatFeeAsPercentage(100n, 0n)).toBe(0);
-			});
-
-			it('handles small fees', () => {
-				const fee = 1000000000000000n; // 0.001 BOLD
-				const debt = 1000000000000000000000n; // 1000 BOLD
-
-				const result = formatFeeAsPercentage(fee, debt);
-
-				expect(result).toBeCloseTo(0.0001, 6);
-			});
-		});
-
-		describe('formatFeeAmount', () => {
-			it('formats large fees with 2 decimals', () => {
-				const fee = 12500000000000000000n; // 12.5 BOLD
-				expect(formatFeeAmount(fee)).toBe('12.50 BOLD');
-			});
-
-			it('formats small fees with 4 decimals', () => {
-				const fee = 500000000000000000n; // 0.5 BOLD
-				expect(formatFeeAmount(fee)).toBe('0.5000 BOLD');
-			});
-
-			it('formats very small fees', () => {
-				const fee = 1234000000000000n; // 0.001234 BOLD
-				expect(formatFeeAmount(fee)).toBe('0.0012 BOLD');
-			});
-
-			it('formats zero fee', () => {
-				expect(formatFeeAmount(0n)).toBe('0.0000 BOLD');
-			});
 		});
 	});
 

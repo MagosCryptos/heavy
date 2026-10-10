@@ -45,7 +45,6 @@ const { mockAccountState, accountCallbacks, resetMockState } = vi.hoisted(() => 
 vi.mock('#lib/web3/index.js', () => ({
 	wagmiConfig: { _testId: 'shared-config' }, // Identifiable config object
 	openWalletModal: vi.fn(),
-	closeWalletModal: vi.fn(),
 	getAppKit: vi.fn(() => null),
 	chain: { id: 1, name: 'Ethereum' },
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },

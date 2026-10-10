@@ -343,7 +343,3 @@ export interface TxFlowDefinition<T extends TxRequest = TxRequest> {
 	getBackLink?: (request: T) => TxFlowLink;
 	getSuccessLink?: (request: T) => TxFlowLink;
 }
-
-// Gas settings
-export const GAS_HEADROOM = 50000n; // Extra gas buffer
-export const GAS_HEADROOM_PERCENT = 20n; // 20% extra gas

@@ -10,7 +10,7 @@
 		CollateralSelector,
 		RiskAcknowledgment
 	} from '#lib/components/forms/index.js';
-	import { Amount, RiskBadge, SummaryCard } from '#lib/components/display/index.js';
+	import { Amount, RiskBadge } from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
 	import { wallet, prices, shutdown, liquityStats } from '#lib/stores/index.js';
 	import {

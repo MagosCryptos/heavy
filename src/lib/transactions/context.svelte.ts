@@ -11,7 +11,6 @@ import { wallet } from '#lib/stores/index.js';
 import type { Address } from '#lib/types/index.js';
 import type {
 	TxFlowState,
-	TxFlowStatus,
 	TxStep,
 	TxStepStatus,
 	TxStepDefinition,
@@ -82,14 +81,13 @@ class TxContextStore {
 	// dismissed or replaced before that
 	private _settleReview: ((confirmed: boolean) => void) | null = null;
 
-	private _unsubscribeWallet: (() => void) | null = null;
-
 	// Modal visibility
 	isOpen = $state(false);
 
 	constructor() {
-		// Abandon an in-flight flow the moment the signer or network changes.
-		this._unsubscribeWallet = wallet.onContextChange(() => this.onWalletContextChange());
+		// Abandon an in-flight flow the moment the signer or network changes,
+		// for the app's lifetime (the context is a singleton)
+		wallet.onContextChange(() => this.onWalletContextChange());
 	}
 
 	/**
@@ -634,23 +632,6 @@ class TxContextStore {
 		this._stepDefs = [];
 		this._onSuccess = undefined;
 		this._signer = null;
-	}
-
-	/**
-	 * Clear any error and allow retry
-	 */
-	clearError() {
-		if (this._flow && this._flow.status === 'error') {
-			this._flow.status = 'idle';
-			this._flow.error = undefined;
-			// Reset current step to idle
-			if (this._flow.currentStepIndex >= 0) {
-				this.updateStep(this._flow.currentStepIndex, {
-					status: 'idle',
-					error: undefined
-				});
-			}
-		}
 	}
 }
 

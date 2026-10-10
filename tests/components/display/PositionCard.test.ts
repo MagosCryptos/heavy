@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { mount, unmount } from 'svelte';
 import PositionCard from '#lib/components/display/PositionCard.svelte';
 
@@ -92,41 +92,6 @@ describe('PositionCard', () => {
 
 			expect(stats.APR).toBe('—');
 			done();
-		});
-	});
-
-	describe('stake type', () => {
-		it('displays staked amount', () => {
-			const target = document.createElement('div');
-			const component = mount(PositionCard, {
-				target,
-				props: {
-					type: 'stake',
-					depositAmount: 25000,
-					earnedAmount: 500
-				}
-			});
-
-			expect(target.textContent).toContain('Staked');
-			expect(target.textContent).toContain('LQTY');
-
-			unmount(component);
-		});
-
-		it('displays voting power', () => {
-			const target = document.createElement('div');
-			const component = mount(PositionCard, {
-				target,
-				props: {
-					type: 'stake',
-					depositAmount: 25000,
-					earnedAmount: 500
-				}
-			});
-
-			expect(target.textContent).toContain('Voting Power');
-
-			unmount(component);
 		});
 	});
 

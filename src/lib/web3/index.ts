@@ -1,6 +1,6 @@
 // Web3 configuration and utilities
 export { chain, CHAIN_CONFIG } from './config';
-export { wagmiConfig, getAppKit, openWalletModal, closeWalletModal } from './appkit';
+export { wagmiConfig, getAppKit, openWalletModal } from './appkit';
 export {
 	getBranchContract,
 	getProtocolContract,
@@ -16,8 +16,7 @@ export {
 	KNOWN_DELEGATES_URL,
 	KNOWN_INITIATIVES_URL,
 	LIQUITY_GOVERNANCE_URL,
-	SAFE_API_URL,
-	isSafeSupportEnabled
+	SAFE_API_URL
 } from './env';
 export { getSafeStatus, waitForSafeTransaction, type SafeStatus } from './safe';
 export { readBoldBalance, readLqtyBalance, readCollateralBalance } from './balances';
