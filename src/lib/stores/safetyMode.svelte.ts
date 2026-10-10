@@ -1,6 +1,7 @@
 // Safety mode detection store
 // Monitors branch TCR vs CCR to detect recovery mode conditions
 
+import { untrack } from 'svelte';
 import { readContracts } from '@wagmi/core';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
@@ -149,8 +150,25 @@ class SafetyModeStore {
 			this.fetchSafetyStatus();
 		}, intervalMs);
 
+		// A branch without a price is skipped, and prices usually land after
+		// the first fetch here, which left the banner off for up to a whole
+		// interval. Check again as soon as a branch first gets a price.
+		const pricedBranches = () =>
+			BRANCHES.filter((branch) => prices.getRawPrice(branch.symbol) !== undefined).length;
+		let priced = untrack(pricedBranches);
+		const stopWatching = $effect.root(() => {
+			$effect(() => {
+				const count = pricedBranches();
+				if (count > priced) untrack(() => this.fetchSafetyStatus());
+				priced = count;
+			});
+		});
+
 		// Return cleanup function
-		return () => clearInterval(interval);
+		return () => {
+			clearInterval(interval);
+			stopWatching();
+		};
 	}
 }
 

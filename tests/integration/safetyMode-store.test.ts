@@ -556,6 +556,44 @@ describe('SafetyModeStore Integration', () => {
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 		});
 
+		// A branch without a price is skipped, and prices load after the first
+		// fetch, so the banner stayed off until the next 30 s tick
+		it('checks again as soon as prices first load', async () => {
+			const { createReactiveState } = await import('../mocks/reactiveState.svelte.js');
+			const loaded = createReactiveState<Record<string, bigint | undefined>>({
+				ETH: undefined,
+				WSTETH: undefined,
+				RETH: undefined
+			});
+			vi.doMock('#lib/stores/prices.svelte.js', () => ({
+				prices: { getRawPrice: (symbol: string) => loaded[symbol] }
+			}));
+			try {
+				const { flushSync } = await import('svelte');
+				const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+
+				mockReadContracts.mockResolvedValue(
+					createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+				);
+				const stop = safetyMode.startAutoRefresh(30000);
+				await vi.advanceTimersByTimeAsync(0);
+				expect(safetyMode.isAnySafetyMode).toBe(false);
+
+				loaded.ETH = ONE_E18;
+				flushSync();
+				await vi.advanceTimersByTimeAsync(0);
+
+				expect(mockReadContracts).toHaveBeenCalledTimes(2);
+				expect(safetyMode.isBranchInSafetyMode(0)).toBe(true);
+				stop();
+			} finally {
+				// The file-wide mock, for the tests after this one
+				vi.doMock('#lib/stores/prices.svelte.js', () => ({
+					prices: { getRawPrice: (symbol: string) => mockPrices[symbol] }
+				}));
+			}
+		});
+
 		it('fetches at specified interval', async () => {
 			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
 
