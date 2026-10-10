@@ -126,10 +126,11 @@
 				branchId
 			};
 			const flowDef = getClaimCollateralSurplusFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
-			// Reload surplus after claim; discard the response if the account
-			// switched while the claim + reload were in flight.
-			await loadSurplusBalances(() => wallet.address !== account);
+			await txContext.startFlow(request, flowDef, {
+				// Discard the reload if the account switches while it is in
+				// flight
+				onSuccess: () => loadSurplusBalances(() => wallet.address !== account)
+			});
 		} catch (error) {
 			console.error('Failed to claim surplus:', error);
 		} finally {

@@ -21,6 +21,7 @@ let walletMock: {
 	address: string | undefined;
 	chainId: number | undefined;
 	onContextChange: (cb: () => void) => () => void;
+	fetchEthBalance: () => Promise<void>;
 };
 let notifyContextChange: () => void;
 
@@ -61,7 +62,8 @@ describe('txContext retry', () => {
 			onContextChange: (cb) => {
 				listeners.add(cb);
 				return () => listeners.delete(cb);
-			}
+			},
+			fetchEthBalance: vi.fn()
 		};
 
 		vi.doMock('#lib/web3/index.js', () => ({
@@ -269,6 +271,107 @@ describe('txContext retry', () => {
 				])
 			);
 			expect(failed).toBe(false);
+		});
+	});
+
+	// Pages used to refresh and clear their form on startFlow's return value,
+	// which is already false when a flow completes through Retry: the header
+	// kept the pre-transaction figures and the form still held the amount,
+	// inviting a duplicate.
+	describe('success callback', () => {
+		it('runs once when the flow completes through retry', async () => {
+			const txContext = await importContext();
+			const onSuccess = vi.fn();
+			const execute = vi
+				.fn()
+				.mockRejectedValueOnce(new Error('user rejected'))
+				.mockResolvedValueOnce(MOCK_TX_HASH);
+
+			const firstRun = await txContext.startFlow(
+				request,
+				makeDefinition([{ id: 's1', label: 'Step 1', execute }]),
+				{ onSuccess }
+			);
+			expect(firstRun).toBe(false);
+			expect(onSuccess).not.toHaveBeenCalled();
+
+			await txContext.retry();
+
+			expect(txContext.flow?.status).toBe('success');
+			expect(onSuccess).toHaveBeenCalledTimes(1);
+		});
+
+		it('never runs for a flow that fails and is not retried', async () => {
+			const txContext = await importContext();
+			const onSuccess = vi.fn();
+
+			await txContext.startFlow(
+				request,
+				makeDefinition([
+					{ id: 's1', label: 'Step 1', execute: vi.fn().mockRejectedValue(new Error('nope')) }
+				]),
+				{ onSuccess }
+			);
+			txContext.dismiss();
+
+			expect(onSuccess).not.toHaveBeenCalled();
+		});
+
+		it('never runs for a flow dismissed before its receipt arrived', async () => {
+			const txContext = await importContext();
+			const onSuccess = vi.fn();
+			let resolveReceipt!: (r: { status: string }) => void;
+			mockWaitForTransactionReceipt.mockReturnValueOnce(
+				new Promise((resolve) => (resolveReceipt = resolve))
+			);
+
+			const flowPromise = txContext.startFlow(
+				request,
+				makeDefinition([
+					{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
+				]),
+				{ onSuccess }
+			);
+			await vi.waitFor(() => expect(mockWaitForTransactionReceipt).toHaveBeenCalled());
+			txContext.dismiss();
+			resolveReceipt({ status: 'success' });
+			await flowPromise;
+
+			expect(onSuccess).not.toHaveBeenCalled();
+		});
+
+		it('keeps the flow successful when the callback throws', async () => {
+			const txContext = await importContext();
+			const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+			const ok = await txContext.startFlow(
+				request,
+				makeDefinition([
+					{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
+				]),
+				{
+					onSuccess: () => {
+						throw new Error('refresh failed');
+					}
+				}
+			);
+
+			expect(ok).toBe(true);
+			expect(txContext.flow?.status).toBe('success');
+			consoleError.mockRestore();
+		});
+
+		it('refreshes the ETH balance once a transaction mines', async () => {
+			const txContext = await importContext();
+
+			await txContext.startFlow(
+				request,
+				makeDefinition([
+					{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
+				])
+			);
+
+			expect(walletMock.fetchEthBalance).toHaveBeenCalledTimes(1);
 		});
 	});
 

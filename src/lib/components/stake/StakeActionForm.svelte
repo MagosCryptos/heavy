@@ -87,32 +87,32 @@
 		e.preventDefault();
 		if (!wallet.address || !isValid) return;
 
+		const account = wallet.address;
+		// Also after a completion through Retry; a failed flow keeps the
+		// amount so the user can retry
+		const onSuccess = () => {
+			amount = '';
+			governance.refresh(account);
+			lqtyBalance.refresh();
+		};
+
 		isSubmitting = true;
 		buildError = null;
 		try {
 			if (isStake) {
 				const request: StakeLqtyRequest = {
 					flowId: 'stakeLqty',
-					account: wallet.address,
+					account,
 					amount: amountBn
 				};
-				await txContext.startFlow(request, getStakeLqtyFlowDefinition(request));
+				await txContext.startFlow(request, getStakeLqtyFlowDefinition(request), { onSuccess });
 			} else {
 				const request: UnstakeLqtyRequest = {
 					flowId: 'unstakeLqty',
-					account: wallet.address,
+					account,
 					amount: amountBn
 				};
-				await txContext.startFlow(request, getUnstakeLqtyFlowDefinition(request));
-			}
-			// startFlow resolves even when a step fails (the context records the
-			// error on the flow rather than throwing), so only treat the form as
-			// done when the flow actually succeeded — otherwise keep the amount
-			// so the user can retry.
-			if (txContext.isComplete) {
-				amount = '';
-				await governance.refresh(wallet.address as Address);
-				lqtyBalance.refresh();
+				await txContext.startFlow(request, getUnstakeLqtyFlowDefinition(request), { onSuccess });
 			}
 		} catch (error) {
 			console.error(`Failed to start ${mode} flow:`, error);

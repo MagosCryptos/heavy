@@ -248,7 +248,15 @@
 			};
 
 			const flowDef = getOpenLeverageFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
+			await txContext.startFlow(request, flowDef, {
+				// The deposit stayed in the form after the position opened, one
+				// click away from opening a second one
+				onSuccess: () => {
+					depositAmount = '';
+					acknowledged = false;
+					collateralBalance.refresh();
+				}
+			});
 		} catch (error) {
 			console.error('Failed to start leverage flow:', error);
 			quoteError = describeFlowStartError(error);

@@ -165,11 +165,16 @@
 				};
 			}
 			const flowDef = getUpdateLeverageFlowDefinition(request);
-			// Re-read the position on-chain after a confirmed change; the
-			// subgraph would still be serving the pre-transaction figures.
-			if (await txContext.startFlow(request, flowDef)) {
-				await troves.fetchLiveData();
-			}
+			await txContext.startFlow(request, flowDef, {
+				// Re-read the position on-chain after a confirmed change, Retry
+				// included; the subgraph would still be serving the
+				// pre-transaction figures. The slider then follows the new
+				// leverage again.
+				onSuccess: () => {
+					userAdjusted = false;
+					return troves.fetchLiveData();
+				}
+			});
 		} catch (error) {
 			console.error('Failed to adjust leverage:', error);
 			startError = describeFlowStartError(error);

@@ -108,10 +108,13 @@
 				boldAmount: depositWei
 			};
 			const flowDef = getSboldDepositFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
-			depositAmount = '';
-			boldBalance.refresh();
-			sbold.fetchAll();
+			await txContext.startFlow(request, flowDef, {
+				onSuccess: () => {
+					depositAmount = '';
+					boldBalance.refresh();
+					sbold.fetchAll();
+				}
+			});
 		} catch (error) {
 			console.error('Failed to start deposit flow:', error);
 			startError = describeFlowStartError(error);
@@ -132,10 +135,13 @@
 				sboldAmount: redeemWei
 			};
 			const flowDef = getSboldRedeemFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
-			redeemAmount = '';
-			boldBalance.refresh();
-			sbold.fetchAll();
+			await txContext.startFlow(request, flowDef, {
+				onSuccess: () => {
+					redeemAmount = '';
+					boldBalance.refresh();
+					sbold.fetchAll();
+				}
+			});
 		} catch (error) {
 			console.error('Failed to start redeem flow:', error);
 			startError = describeFlowStartError(error);

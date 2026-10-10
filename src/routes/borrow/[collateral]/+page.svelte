@@ -207,7 +207,16 @@
 			};
 
 			const flowDef = getOpenBorrowFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
+			await txContext.startFlow(request, flowDef, {
+				// The amounts stayed in the form after the loan opened, one click
+				// away from opening a second one
+				onSuccess: () => {
+					depositAmount = '';
+					borrowAmount = '';
+					acknowledged = false;
+					collateralBalance.refresh();
+				}
+			});
 		} catch (error) {
 			console.error('Failed to start borrow flow:', error);
 			startError = describeFlowStartError(error);

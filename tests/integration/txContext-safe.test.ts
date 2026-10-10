@@ -12,6 +12,7 @@ let walletMock: {
 	address: string | undefined;
 	chainId: number | undefined;
 	onContextChange: (cb: () => void) => () => void;
+	fetchEthBalance: () => Promise<void>;
 };
 
 const request = { flowId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
@@ -33,7 +34,13 @@ describe('txContext Safe/multisig support', () => {
 		mockWaitForReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 		mockGetReceipt = vi.fn().mockRejectedValue(new Error('receipt not found'));
 		mockWaitForSafe = vi.fn().mockResolvedValue(MINED_HASH);
-		walletMock = { isSafe: false, address: '0x1234', chainId: 1, onContextChange: () => () => {} };
+		walletMock = {
+			isSafe: false,
+			address: '0x1234',
+			chainId: 1,
+			onContextChange: () => () => {},
+			fetchEthBalance: vi.fn()
+		};
 
 		vi.doMock('@wagmi/core', () => ({
 			waitForTransactionReceipt: mockWaitForReceipt,

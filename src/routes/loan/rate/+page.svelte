@@ -199,10 +199,14 @@
 		e.preventDefault();
 		if (!wallet.address || !hasTrove) return;
 
+		// Re-read the position on-chain after a confirmed change, Retry
+		// included; the subgraph would still be serving the old rate and batch
+		// manager until it indexes, and the stale batch manager picks the wrong
+		// flow on the next submit.
+		const onSuccess = () => troves.fetchLiveData();
+
 		isSubmitting = true;
 		startError = null;
-		// Only one branch below runs; each reports whether its flow confirmed.
-		let changed = false;
 		try {
 			if (rateMode === 'delegate' && selectedDelegate && isInBatch) {
 				// Already delegated: setInterestBatchManager reverts for troves
@@ -218,7 +222,7 @@
 				};
 
 				const flowDef = getSwitchBatchManagerFlowDefinition(request);
-				changed = await txContext.startFlow(request, flowDef);
+				await txContext.startFlow(request, flowDef, { onSuccess });
 			} else if (rateMode === 'delegate' && selectedDelegate) {
 				// Join batch delegation
 				const request: SetBatchManagerRequest = {
@@ -233,7 +237,7 @@
 				};
 
 				const flowDef = getSetBatchManagerFlowDefinition(request);
-				changed = await txContext.startFlow(request, flowDef);
+				await txContext.startFlow(request, flowDef, { onSuccess });
 			} else if (rateMode === 'manual' && isInBatch) {
 				// Remove from batch, at a new rate or the batch's current one
 				const newInterestRateBn = removeFromBatchRate(
@@ -251,7 +255,7 @@
 				};
 
 				const flowDef = getRemoveFromBatchFlowDefinition(request);
-				changed = await txContext.startFlow(request, flowDef);
+				await txContext.startFlow(request, flowDef, { onSuccess });
 			} else {
 				// Simple rate adjustment, at exactly the typed rate
 				const newInterestRateBn = manualRateFraction!;
@@ -265,11 +269,8 @@
 				};
 
 				const flowDef = getAdjustInterestRateFlowDefinition(request);
-				changed = await txContext.startFlow(request, flowDef);
+				await txContext.startFlow(request, flowDef, { onSuccess });
 			}
-			// Re-read the position on-chain after a confirmed change; the
-			// subgraph would still be serving the old rate until it indexes.
-			if (changed) await troves.fetchLiveData();
 		} catch (error) {
 			console.error('Failed to start rate adjustment flow:', error);
 			startError = describeFlowStartError(error);

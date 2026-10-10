@@ -19,6 +19,18 @@ import { describeTxError } from './errors';
 /** What viem reports through onReplaced when a pending transaction is replaced. */
 type TxReplacement = { reason: string; hash: `0x${string}` };
 
+/** What a caller can attach to a flow when it starts it. */
+export interface StartFlowOptions {
+	/**
+	 * Runs once, when the flow completes. That includes a completion through
+	 * retry(), after startFlow has already returned false, so a form reset and
+	 * the refresh of whatever the transaction changed belong here rather than
+	 * after `await startFlow(…)`. It also runs after the page that started the
+	 * flow has been left, since the modal outlives it.
+	 */
+	onSuccess?: () => unknown;
+}
+
 // Svelte 5 runes-based transaction context store
 class TxContextStore {
 	// Current flow state
@@ -26,6 +38,9 @@ class TxContextStore {
 
 	// Step definitions of the active flow, kept so a failed step can be retried
 	private _stepDefs: TxStepDefinition[] = [];
+
+	// The active flow's success callback, kept for the same reason
+	private _onSuccess: (() => unknown) | undefined;
 
 	// The signer the active flow was built for. Every request names the account
 	// its arguments were prepared for (an open passes `owner: request.account`),
@@ -86,7 +101,8 @@ class TxContextStore {
 			getSuccessMessage: (request: T) => string;
 			getBackLink?: (request: T) => TxFlowLink;
 			getSuccessLink?: (request: T) => TxFlowLink;
-		}
+		},
+		options: StartFlowOptions = {}
 	): Promise<boolean> {
 		// Claim this preparation. Anything that started building before now is
 		// superseded and must not install its flow: the modal is not open yet, so
@@ -143,12 +159,13 @@ class TxContextStore {
 
 		// Execute steps sequentially
 		this._stepDefs = activeSteps.map((s) => s.def);
+		this._onSuccess = options.onSuccess;
 		await this.executeSteps(this._stepDefs, 0);
 
-		// Report the outcome. A failed flow does not throw — it settles into
-		// `status: 'error'` — so awaiting startFlow says nothing on its own
-		// about whether anything landed on-chain. Callers that refresh state or
-		// clear a form must branch on this.
+		// Report the outcome of this first run. A failed flow does not throw —
+		// it settles into `status: 'error'` — and it can still complete later
+		// through retry(), so a caller that refreshes state or clears a form
+		// passes `onSuccess` instead of branching on this.
 		return this.isComplete;
 	}
 
@@ -165,6 +182,7 @@ class TxContextStore {
 	private async executeSteps(stepDefs: TxStepDefinition[], startIndex: number) {
 		const flow = this._flow;
 		if (!flow) return;
+		const onSuccess = this._onSuccess;
 
 		// Claim this run. Bumping the epoch detaches any loop already running,
 		// and lets onWalletContextChange stop this one without nulling _flow —
@@ -296,6 +314,10 @@ class TxContextStore {
 				});
 				if (this.isStale(flow, epoch)) return;
 
+				// Mined either way, so gas was spent: the balance in the top bar
+				// is out of date
+				void wallet.fetchEthBalance();
+
 				// Re-read through an annotated local: TypeScript narrows `captured`
 				// to `never` after the initializer because it cannot see the
 				// callback assign to it.
@@ -358,9 +380,9 @@ class TxContextStore {
 		}
 
 		// All steps completed successfully
-		if (!this.isStale(flow, epoch)) {
-			flow.status = 'success';
-		}
+		if (this.isStale(flow, epoch)) return;
+		flow.status = 'success';
+		runSuccessCallback(onSuccess);
 	}
 
 	/**
@@ -479,6 +501,7 @@ class TxContextStore {
 			this._prepEpoch++;
 			this._flow = null;
 			this._stepDefs = [];
+			this._onSuccess = undefined;
 			this._signer = null;
 		}
 	}
@@ -492,6 +515,7 @@ class TxContextStore {
 		this._prepEpoch++;
 		this._flow = null;
 		this._stepDefs = [];
+		this._onSuccess = undefined;
 		this._signer = null;
 	}
 
@@ -510,6 +534,23 @@ class TxContextStore {
 				});
 			}
 		}
+	}
+}
+
+/**
+ * Run a flow's success callback without letting it affect the flow: the
+ * transaction has landed, and a refresh that throws must not turn that into
+ * an error on screen.
+ */
+function runSuccessCallback(onSuccess: (() => unknown) | undefined) {
+	if (!onSuccess) return;
+	try {
+		const result = onSuccess();
+		if (result instanceof Promise) {
+			result.catch((e) => console.error('Flow success callback failed:', e));
+		}
+	} catch (e) {
+		console.error('Flow success callback failed:', e);
 	}
 }
 

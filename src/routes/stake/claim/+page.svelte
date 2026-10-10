@@ -91,8 +91,7 @@
 				account: wallet.address
 			};
 			const flowDef = getClaimStakingRewardsFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
-			await loadRewards();
+			await txContext.startFlow(request, flowDef, { onSuccess: loadRewards });
 		} catch (error) {
 			console.error('Failed to start claim flow:', error);
 			startError = describeFlowStartError(error);

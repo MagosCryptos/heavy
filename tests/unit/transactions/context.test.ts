@@ -21,7 +21,13 @@ vi.mock('#lib/web3/index.js', () => ({
 
 // EOA by default — Safe behavior is exercised in txContext-safe.test.ts.
 vi.mock('#lib/stores/index.js', () => ({
-	wallet: { isSafe: false, address: '0x1234', chainId: 1, onContextChange: () => () => {} }
+	wallet: {
+		isSafe: false,
+		address: '0x1234',
+		chainId: 1,
+		onContextChange: () => () => {},
+		fetchEthBalance: vi.fn()
+	}
 }));
 
 describe('TxContextStore', () => {

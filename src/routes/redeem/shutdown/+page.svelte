@@ -202,10 +202,15 @@
 				troveIds: selection.selectedTroves.map((t) => t.troveId),
 				minCollateral
 			};
-			await txContext.startFlow(request, getUrgentRedemptionFlowDefinition(request));
-			redeemAmount = '';
-			selected.clear();
-			isManualMode = false;
+			await txContext.startFlow(request, getUrgentRedemptionFlowDefinition(request), {
+				onSuccess: () => {
+					redeemAmount = '';
+					selected.clear();
+					isManualMode = false;
+					boldBalance.refresh();
+					redeemable.refresh();
+				}
+			});
 		} catch (error) {
 			console.error('Failed to start urgent redemption flow:', error);
 			submitError =

@@ -140,10 +140,13 @@
 				amount: depositWei
 			};
 			const flowDef = getEarnDepositFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
-			depositAmount = '';
-			positions.fetchEarnPositions();
-			boldBalance.refresh();
+			await txContext.startFlow(request, flowDef, {
+				onSuccess: () => {
+					depositAmount = '';
+					positions.fetchEarnPositions();
+					boldBalance.refresh();
+				}
+			});
 		} catch (error) {
 			console.error('Failed to start deposit flow:', error);
 			startError = describeFlowStartError(error);
@@ -166,10 +169,14 @@
 				claimRewards: effectiveClaimRewards
 			};
 			const flowDef = getEarnWithdrawFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
-			withdrawAmount = '';
-			claimRewardsChecked = true;
-			positions.fetchEarnPositions();
+			await txContext.startFlow(request, flowDef, {
+				onSuccess: () => {
+					withdrawAmount = '';
+					claimRewardsChecked = true;
+					positions.fetchEarnPositions();
+					boldBalance.refresh();
+				}
+			});
 		} catch (error) {
 			console.error('Failed to start withdraw flow:', error);
 			startError = describeFlowStartError(error);
@@ -180,6 +187,7 @@
 
 	async function handleClaim() {
 		if (!wallet.address || !hasRewards) return;
+		const onSuccess = () => positions.fetchEarnPositions();
 
 		isSubmitting = true;
 		startError = null;
@@ -199,7 +207,7 @@
 					account: wallet.address,
 					branchId
 				};
-				await txContext.startFlow(request, getEarnClaimFlowDefinition(request));
+				await txContext.startFlow(request, getEarnClaimFlowDefinition(request), { onSuccess });
 			} else {
 				// No recorded deposit: the rewards are stashed collateral from a
 				// prior full exit; withdrawFromSP would revert _requireUserHasDeposit,
@@ -209,9 +217,10 @@
 					account: wallet.address,
 					branchId
 				};
-				await txContext.startFlow(request, getEarnClaimCollFlowDefinition(request));
+				await txContext.startFlow(request, getEarnClaimCollFlowDefinition(request), {
+					onSuccess
+				});
 			}
-			positions.fetchEarnPositions();
 		} catch (error) {
 			console.error('Failed to start claim flow:', error);
 			startError = describeFlowStartError(error);
@@ -232,8 +241,9 @@
 				branchId
 			};
 			const flowDef = getEarnCompoundFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
-			positions.fetchEarnPositions();
+			await txContext.startFlow(request, flowDef, {
+				onSuccess: () => positions.fetchEarnPositions()
+			});
 		} catch (error) {
 			console.error('Failed to start compound flow:', error);
 			startError = describeFlowStartError(error);

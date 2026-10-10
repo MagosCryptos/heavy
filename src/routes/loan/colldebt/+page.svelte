@@ -173,20 +173,19 @@
 			};
 
 			const flowDef = getAdjustTroveFlowDefinition(request);
-			const succeeded = await txContext.startFlow(request, flowDef);
-
-			// startFlow settles into an error state rather than throwing, so the
-			// outcome has to be read from its return value — clearing the form
-			// unconditionally wiped the user's input on a failed transaction.
-			if (succeeded) {
-				collateralAmount = '';
-				debtAmount = '';
-				// Re-read the position on-chain. Leaving the pre-transaction
-				// figures on screen invites a second adjustment computed from
-				// balances that no longer exist; going through the subgraph
-				// instead would show stale data until indexing catches up.
-				await troves.fetchLiveData();
-			}
+			// Only once the flow succeeds, Retry included: a failed flow keeps
+			// the user's input
+			await txContext.startFlow(request, flowDef, {
+				onSuccess: () => {
+					collateralAmount = '';
+					debtAmount = '';
+					// Re-read the position on-chain. Leaving the pre-transaction
+					// figures on screen invites a second adjustment computed from
+					// balances that no longer exist; going through the subgraph
+					// instead would show stale data until indexing catches up.
+					return troves.fetchLiveData();
+				}
+			});
 		} catch (error) {
 			console.error('Failed to start adjust flow:', error);
 			startError = describeFlowStartError(error);

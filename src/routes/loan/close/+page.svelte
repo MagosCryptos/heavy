@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { Amount, TokenAmount } from '#lib/components/display/index.js';
 	import { Button, Checkbox, Alert } from '#lib/components/ui/index.js';
-	import { wallet, prices } from '#lib/stores/index.js';
+	import { wallet, prices, troves } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		txContext,
@@ -120,6 +120,11 @@
 		e.preventDefault();
 		if (!wallet.address || !confirmed || !hasTrove) return;
 
+		// Re-read the loan on-chain once it is closed, Retry included. The
+		// subgraph keeps listing it as active until it indexes the close, and
+		// the loan page would go on offering to adjust it.
+		const onSuccess = () => troves.fetchLiveData();
+
 		isSubmitting = true;
 		closeError = '';
 		try {
@@ -143,7 +148,7 @@
 					minCollateralAmount: latestDebt.entireColl - flashLoanAmount
 				};
 				const flowDef = getCloseLeverageFlowDefinition(request);
-				await txContext.startFlow(request, flowDef);
+				await txContext.startFlow(request, flowDef, { onSuccess });
 			} else {
 				const request: CloseTroveRequest = {
 					flowId: 'closeTrove',
@@ -152,7 +157,7 @@
 					troveId: loanData.troveId
 				};
 				const flowDef = getCloseTroveFlowDefinition(request);
-				await txContext.startFlow(request, flowDef);
+				await txContext.startFlow(request, flowDef, { onSuccess });
 			}
 		} catch (error) {
 			console.error('Failed to start close flow:', error);

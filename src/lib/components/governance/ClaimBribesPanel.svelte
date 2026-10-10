@@ -200,10 +200,7 @@
 			};
 
 			const flowDef = getClaimBribesFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
-
-			// Refresh claimable bribes after claiming
-			await fetchClaimableBribes();
+			await txContext.startFlow(request, flowDef, { onSuccess: fetchClaimableBribes });
 		} catch (err) {
 			console.error('Failed to claim bribes:', err);
 			error = 'Failed to claim bribes';
@@ -232,10 +229,7 @@
 			};
 
 			const flowDef = getClaimBribesFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
-
-			// Refresh claimable bribes after claiming
-			await fetchClaimableBribes();
+			await txContext.startFlow(request, flowDef, { onSuccess: fetchClaimableBribes });
 		} catch (err) {
 			console.error('Failed to claim bribe:', err);
 			error = 'Failed to claim bribe';

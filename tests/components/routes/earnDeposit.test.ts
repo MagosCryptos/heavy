@@ -10,6 +10,7 @@ const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
 const BOLD_BALANCE = 10_000n * 10n ** 18n;
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
+let mockFetchEarnPositions: ReturnType<typeof vi.fn>;
 let cleanup: (() => void) | null = null;
 
 // Mounting a route page pulls the whole form tree.
@@ -44,6 +45,10 @@ function setDeposit(target: HTMLElement, value: string) {
 	input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+function depositInput(target: HTMLElement) {
+	return target.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
+}
+
 function depositButton(target: HTMLElement) {
 	return [...target.querySelectorAll('button')].find(
 		(el) => el.textContent?.trim() === 'Deposit BOLD'
@@ -56,6 +61,7 @@ describe('earn pool page: deposit amount', () => {
 		vi.resetModules();
 
 		mockStartFlow = vi.fn().mockResolvedValue(true);
+		mockFetchEarnPositions = vi.fn();
 
 		vi.doMock('$app/state', () => ({
 			page: { params: { pool: 'eth' }, url: new URL('http://localhost/earn/eth') }
@@ -70,7 +76,7 @@ describe('earn pool page: deposit amount', () => {
 				connect: vi.fn(),
 				onContextChange: () => () => {}
 			},
-			positions: { earnPositions: [], fetchEarnPositions: vi.fn() },
+			positions: { earnPositions: [], fetchEarnPositions: mockFetchEarnPositions },
 			liquityStats: { fetchStats: vi.fn(), getSpApy: () => null }
 		}));
 
@@ -128,6 +134,36 @@ describe('earn pool page: deposit amount', () => {
 				branchId: 0,
 				amount: 250075n * 10n ** 16n
 			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The page cleared the field after any flow, failed ones included (backlog
+	// 1.1), and refreshed nothing after one that succeeded through Retry
+	it(
+		'keeps the amount when the flow fails, and clears it once the flow succeeds',
+		async () => {
+			// A failed first run: startFlow resolves false and the success
+			// callback has not run; Retry may still complete it later
+			mockStartFlow.mockResolvedValue(false);
+			const target = await mountPage();
+			await settle();
+
+			setDeposit(target, '100');
+			await tick();
+			depositButton(target).click();
+			await settle();
+
+			expect(depositInput(target).value).toBe('100');
+			expect(mockFetchEarnPositions).toHaveBeenCalledTimes(1); // the mount's
+
+			// Retry succeeds: the context runs the callback the page passed
+			const [, , options] = mockStartFlow.mock.calls[0]!;
+			options.onSuccess();
+			await tick();
+
+			expect(depositInput(target).value).toBe('');
+			expect(mockFetchEarnPositions).toHaveBeenCalledTimes(2);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

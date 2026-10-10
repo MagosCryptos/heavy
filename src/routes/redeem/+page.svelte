@@ -221,8 +221,12 @@
 				slippageTolerance: REDEMPTION_SLIPPAGE_TOLERANCE
 			};
 			const flowDef = getRedeemBoldFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
-			redeemAmount = '';
+			await txContext.startFlow(request, flowDef, {
+				onSuccess: () => {
+					redeemAmount = '';
+					boldBalance.refresh();
+				}
+			});
 		} catch (error) {
 			console.error('Failed to start redeem flow:', error);
 			submitError =

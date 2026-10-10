@@ -256,16 +256,15 @@
 			};
 
 			const flowDef = getAllocateVotingPowerFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
-
-			// Refresh user state after the flow
-			await governance.fetchUserState(wallet.address as Address);
-
-			// Only re-seed the form from on-chain state after a successful vote;
-			// on failure keep the user's edits so they can retry.
-			if (txContext.isComplete) {
-				userEdited = false;
-			}
+			const account = request.account;
+			await txContext.startFlow(request, flowDef, {
+				// Re-seed the form from the new on-chain state. On failure the
+				// user's edits stay, so they can retry.
+				onSuccess: async () => {
+					await governance.fetchUserState(account);
+					userEdited = false;
+				}
+			});
 		} catch (error) {
 			console.error('Failed to submit votes:', error);
 			startError = describeFlowStartError(error);
