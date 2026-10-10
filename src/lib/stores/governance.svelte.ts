@@ -22,6 +22,7 @@ import type {
 } from '#lib/types/index.js';
 import { KNOWN_INITIATIVES_URL, LIQUITY_GOVERNANCE_URL } from '#lib/web3/env.js';
 import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
+import { requireResults } from '#lib/web3/results.js';
 import { initiativeStatusFromNumber } from '#lib/governance/index.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import { readContract, readContracts } from '@wagmi/core';
@@ -310,19 +311,20 @@ class GovernanceStore {
 		try {
 			const Governance = getProtocolContract('Governance');
 
-			const results = await readContracts(wagmiConfig, {
-				contracts: [
-					{ ...Governance, functionName: 'epoch' },
-					{ ...Governance, functionName: 'epochStart' },
-					{ ...Governance, functionName: 'globalState' },
-					{ ...Governance, functionName: 'secondsWithinEpoch' }
-				]
-			});
-
-			const epoch = (results[0].result as bigint) ?? 0n;
-			const epochStart = (results[1].result as bigint) ?? 0n;
-			const globalState = results[2].result as [bigint, bigint] | undefined;
-			const secondsWithinEpoch = (results[3].result as bigint) ?? 0n;
+			// A failed read throws here. It used to become epoch 0 in the
+			// voting period with no counted votes, which switched the cutoff
+			// guard off.
+			const [epoch, epochStart, globalState, secondsWithinEpoch] = requireResults(
+				await readContracts(wagmiConfig, {
+					contracts: [
+						{ ...Governance, functionName: 'epoch' },
+						{ ...Governance, functionName: 'epochStart' },
+						{ ...Governance, functionName: 'globalState' },
+						{ ...Governance, functionName: 'secondsWithinEpoch' }
+					]
+				}),
+				'governance state'
+			);
 
 			const epochEnd = epochStart + EPOCH_DURATION;
 			const cutoffStart = epochStart + EPOCH_VOTING_CUTOFF;
@@ -335,8 +337,8 @@ class GovernanceStore {
 				epochStart,
 				epochEnd,
 				period,
-				countedVoteLQTY: globalState?.[0] ?? 0n,
-				countedVoteOffset: globalState?.[1] ?? 0n,
+				countedVoteLQTY: globalState[0],
+				countedVoteOffset: globalState[1],
 				secondsLeft,
 				daysLeft
 			};
@@ -545,18 +547,23 @@ class GovernanceStore {
 			const [unallocatedLQTY, unallocatedOffset, allocatedLQTY, allocatedOffset] =
 				userStateResult as [bigint, bigint, bigint, bigint];
 
-			// Fetch allocations for each initiative
-			const allocationResults = await readContracts(wagmiConfig, {
-				// abi widened to break viem's excessively deep type instantiation
-				// over the mapped spread; results are cast explicitly below
-				contracts: initiatives.map((address) => ({
-					address: Governance.address,
-					abi: Governance.abi as Abi,
-					functionName: 'lqtyAllocatedByUserToInitiative',
-					args: [account, address]
-				})),
-				allowFailure: true
-			});
+			// Fetch allocations for each initiative. A failed read throws: an
+			// allocation left out looks unallocated, and a vote sized from
+			// that leaves it out of the reset list.
+			const allocationResults = requireResults(
+				await readContracts(wagmiConfig, {
+					// abi widened to break viem's excessively deep type instantiation
+					// over the mapped spread; results are cast explicitly below
+					contracts: initiatives.map((address) => ({
+						address: Governance.address,
+						abi: Governance.abi as Abi,
+						functionName: 'lqtyAllocatedByUserToInitiative',
+						args: [account, address]
+					})),
+					allowFailure: true
+				}),
+				'vote allocations'
+			);
 
 			const allocations: UserAllocation[] = [];
 
@@ -564,8 +571,8 @@ class GovernanceStore {
 				const initiative = initiatives[i]!;
 				const result = allocationResults[i];
 
-				if (result?.status === 'success' && result.result) {
-					const [voteLQTY, voteOffset, vetoLQTY, vetoOffset] = result.result as [
+				if (result) {
+					const [voteLQTY, voteOffset, vetoLQTY, vetoOffset] = result as [
 						bigint,
 						bigint,
 						bigint,

@@ -464,10 +464,10 @@ describe('GovernanceStore Integration', () => {
 			const epochStart = now - 100000n; // 100k seconds into epoch
 
 			mockReadContracts.mockResolvedValueOnce([
-				{ result: 5n }, // epoch
-				{ result: epochStart }, // epochStart
-				{ result: [1000n * 10n ** 18n, 500n * 10n ** 18n] }, // globalState [countedVoteLQTY, countedVoteOffset]
-				{ result: 100000n } // secondsWithinEpoch
+				{ status: 'success', result: 5n }, // epoch
+				{ status: 'success', result: epochStart }, // epochStart
+				{ status: 'success', result: [1000n * 10n ** 18n, 500n * 10n ** 18n] }, // globalState [countedVoteLQTY, countedVoteOffset]
+				{ status: 'success', result: 100000n } // secondsWithinEpoch
 			]);
 
 			await governance.fetchGovernanceState();
@@ -483,10 +483,10 @@ describe('GovernanceStore Integration', () => {
 			const { governance } = await import('#lib/stores/governance.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce([
-				{ result: 5n },
-				{ result: 1700000000n },
-				{ result: [0n, 0n] },
-				{ result: 600000n } // > 518400 = in cutoff
+				{ status: 'success', result: 5n },
+				{ status: 'success', result: 1700000000n },
+				{ status: 'success', result: [0n, 0n] },
+				{ status: 'success', result: 600000n } // > 518400 = in cutoff
 			]);
 
 			await governance.fetchGovernanceState();
@@ -506,21 +506,60 @@ describe('GovernanceStore Integration', () => {
 			const fetchPromise = governance.fetchGovernanceState();
 			expect(governance.statesLoading).toBe(true);
 
-			resolveRequest!([{ result: 0n }, { result: 0n }, { result: [0n, 0n] }, { result: 0n }]);
+			resolveRequest!([
+				{ status: 'success', result: 0n },
+				{ status: 'success', result: 0n },
+				{ status: 'success', result: [0n, 0n] },
+				{ status: 'success', result: 0n }
+			]);
 			await fetchPromise;
 
 			expect(governance.statesLoading).toBe(false);
 		});
 
-		it('handles errors gracefully', async () => {
+		// readContracts allows failure by default, so a failed read comes back
+		// as a failure entry, never a rejection. The old test mocked a
+		// rejection and passed while the store turned the failure into epoch
+		// 0 in the voting period, which switched the cutoff guard off.
+		it('reports a failed read instead of reading it as zero', async () => {
 			const { governance } = await import('#lib/stores/governance.svelte.js');
 
-			mockReadContracts.mockRejectedValueOnce(new Error('RPC error'));
+			mockReadContracts.mockResolvedValueOnce([
+				{ status: 'failure', error: new Error('429 Too Many Requests') },
+				{ status: 'success', result: 1700000000n },
+				{ status: 'success', result: [0n, 0n] },
+				{ status: 'success', result: 600000n }
+			]);
 
 			await governance.fetchGovernanceState();
 
-			expect(governance.statesError).toBeInstanceOf(Error);
+			expect(governance.governanceState).toBeNull();
+			expect(governance.statesError?.message).toBe('Failed to read governance state');
 			expect(governance.statesLoading).toBe(false);
+		});
+
+		it('keeps the last good state when a later read fails', async () => {
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+
+			mockReadContracts.mockResolvedValueOnce([
+				{ status: 'success', result: 5n },
+				{ status: 'success', result: 1700000000n },
+				{ status: 'success', result: [0n, 0n] },
+				{ status: 'success', result: 600000n }
+			]);
+			await governance.fetchGovernanceState();
+
+			mockReadContracts.mockResolvedValueOnce([
+				{ status: 'success', result: 5n },
+				{ status: 'success', result: 1700000000n },
+				{ status: 'success', result: [0n, 0n] },
+				{ status: 'failure', error: new Error('timeout') }
+			]);
+			await governance.fetchGovernanceState();
+
+			expect(governance.governanceState?.epoch).toBe(5n);
+			expect(governance.governanceState?.period).toBe('cutoff');
+			expect(governance.statesError).toBeInstanceOf(Error);
 		});
 	});
 
@@ -688,6 +727,28 @@ describe('GovernanceStore Integration', () => {
 
 			expect(governance.userStateError).toBeInstanceOf(Error);
 			expect(governance.userStateLoading).toBe(false);
+		});
+
+		// A failed allocation read was skipped, so the initiative looked
+		// unallocated, and a vote sized from that state left it out of the
+		// reset list
+		it('reports a failed allocation read instead of leaving it out', async () => {
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+
+			governance.initiatives = [
+				{ address: INITIATIVE_1, name: 'Test', registered: true, isBribeInitiative: false },
+				{ address: INITIATIVE_2, name: 'Test2', registered: true, isBribeInitiative: false }
+			];
+			mockReadContract.mockResolvedValueOnce([0n, 0n, 1000n, 500n]);
+			mockReadContracts.mockResolvedValueOnce([
+				{ status: 'success', result: [800n, 400n, 0n, 0n] },
+				{ status: 'failure', error: new Error('429 Too Many Requests') }
+			]);
+
+			await governance.fetchUserState(USER_ADDRESS);
+
+			expect(governance.userState).toBeNull();
+			expect(governance.userStateError?.message).toBe('Failed to read vote allocations');
 		});
 
 		// The user state was never cleared: after a switch from A to B the
@@ -1107,10 +1168,10 @@ describe('GovernanceStore Integration', () => {
 			// Mock contract reads for governance state
 			mockReadContracts
 				.mockResolvedValueOnce([
-					{ result: 5n },
-					{ result: 1700000000n },
-					{ result: [1000n, 500n] },
-					{ result: 100000n }
+					{ status: 'success', result: 5n },
+					{ status: 'success', result: 1700000000n },
+					{ status: 'success', result: [1000n, 500n] },
+					{ status: 'success', result: 100000n }
 				])
 				// fetchInitiativeStates
 				.mockResolvedValueOnce([{ status: 'success', result: [3, 4n, 1000n] }])
