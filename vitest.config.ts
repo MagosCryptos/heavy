@@ -7,6 +7,10 @@ export default defineConfig({
 	test: {
 		include: ['src/**/*.{test,spec}.{js,ts}', 'tests/**/*.{test,spec}.{js,ts}'],
 		environment: 'jsdom',
+		// The default forks pool builds a fresh jsdom for each of the ~80
+		// files, which was over half the run time. vmThreads keeps per-file
+		// isolation in a VM context and runs the suite about 3x faster.
+		pool: 'vmThreads',
 		globals: true,
 		setupFiles: ['./tests/setup.ts'],
 		// Without an include list, coverage counts only files some test
