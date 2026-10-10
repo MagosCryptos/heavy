@@ -13,6 +13,7 @@
 	const hasError = $derived(txContext.hasError);
 	const isSafeQueued = $derived(txContext.isSafeQueued);
 	const isMining = $derived(txContext.isMining);
+	const isReview = $derived(txContext.isReview);
 
 	function handleClose() {
 		if (isComplete || hasError) {
@@ -39,9 +40,20 @@
 		open={isOpen}
 		title={flow.title}
 		onclose={handleClose}
-		dismissible={isComplete || hasError || isSafeQueued}
+		dismissible={isComplete || hasError || isSafeQueued || isReview}
 	>
 		<div class="tx-modal-content">
+			{#if isReview && flow.review}
+				<dl class="review">
+					{#each flow.review as item (item.label)}
+						<div class="review-row">
+							<dt>{item.label}</dt>
+							<dd>{item.value}</dd>
+						</div>
+					{/each}
+				</dl>
+			{/if}
+
 			<!-- Progress Steps -->
 			<TxStepList steps={flow.steps} currentIndex={flow.currentStepIndex} />
 
@@ -57,6 +69,10 @@
 				<div class="status-message error">
 					<span class="status-icon">✕</span>
 					<span class="status-text">{flow.error ?? 'Transaction failed'}</span>
+				</div>
+			{:else if isReview}
+				<div class="status-message pending">
+					<span class="status-text">Check these figures. Nothing is sent until you confirm.</span>
 				</div>
 			{:else if isSafeQueued}
 				<div class="status-message pending">
@@ -93,6 +109,9 @@
 					{:else}
 						<Button variant="secondary" onclick={() => txContext.dismiss()}>Close</Button>
 					{/if}
+				{:else if isReview}
+					<Button variant="primary" onclick={() => txContext.confirm()}>Confirm</Button>
+					<Button variant="secondary" onclick={handleClose}>Cancel</Button>
 				{:else if isSafeQueued}
 					<Button variant="secondary" onclick={handleClose}>Close</Button>
 				{:else}
@@ -109,6 +128,34 @@
 		flex-direction: column;
 		gap: var(--space-24);
 		padding: var(--space-16) 0;
+	}
+
+	.review {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-8);
+		margin: 0;
+		padding: var(--space-16);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+	}
+
+	.review-row {
+		display: flex;
+		justify-content: space-between;
+		gap: var(--space-16);
+		font-size: var(--text-sm);
+	}
+
+	.review-row dt {
+		color: var(--color-content-alt);
+	}
+
+	.review-row dd {
+		margin: 0;
+		font-weight: var(--weight-medium);
+		text-align: right;
+		overflow-wrap: anywhere;
 	}
 
 	.status-message {

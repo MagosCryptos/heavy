@@ -27,6 +27,7 @@
 	import { MIN_DEBT_BOLD, meetsMinDebt } from '#lib/validation/position.js';
 	import { parseDecimal, toFloat } from '#lib/utils/decimal.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { formatNumber } from '#lib/utils/format.js';
 	import { maxUint256 } from 'viem';
 
 	const E18 = 10n ** 18n;
@@ -210,6 +211,9 @@
 			: 0
 	);
 	const projectedRisk = $derived<RiskLevel>(getLiquidationRisk(projectedLtv, 1 / minCollRatio));
+	const projectedLiquidationPrice = $derived(
+		projectedDeposit > 0 ? (projectedDebt * minCollRatio) / projectedDeposit : 0
+	);
 
 	// Levering up asks for the same acknowledgment as opening at that risk,
 	// and is blocked past the liquidation threshold. Levering down only
@@ -277,7 +281,24 @@
 							minBoldAmount: q.boldAmount
 						};
 			const flowDef = getUpdateLeverageFlowDefinition(request);
+			const symbol = loan.collateralSymbol;
 			await txContext.startFlow(request, flowDef, {
+				// The figures this quote signs, once more before the wallet. A
+				// lever down repays at least the quoted BOLD, so its debt is a
+				// ceiling.
+				review: [
+					{
+						label: 'Collateral',
+						value: `${formatNumber(loan.collateralAmount, 4)} → ${formatNumber(projectedDeposit, 4)} ${symbol}`
+					},
+					{
+						label: q.direction === 'up' ? 'Debt' : 'Debt, at most',
+						value: `${formatNumber(loan.debtAmount)} → ${formatNumber(projectedDebt)} BOLD`
+					},
+					{ label: 'Price impact', value: `${formatNumber(q.priceImpact * 100)}%` },
+					{ label: 'Loan to value', value: `${formatNumber(projectedLtv * 100, 1)}%` },
+					{ label: 'Liquidation price', value: `$${formatNumber(projectedLiquidationPrice)}` }
+				],
 				// Re-read the position on-chain after a confirmed change, Retry
 				// included; the subgraph would still be serving the
 				// pre-transaction figures. The slider then follows the new

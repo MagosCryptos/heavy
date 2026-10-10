@@ -11,7 +11,8 @@ import type {
 	TxStepStatus,
 	TxStepDefinition,
 	TxRequest,
-	TxFlowLink
+	TxFlowLink,
+	TxReviewItem
 } from './types';
 import { noteMinedBlock } from './write';
 import { describeTxError } from './errors';
@@ -29,6 +30,12 @@ export interface StartFlowOptions {
 	 * flow has been left, since the modal outlives it.
 	 */
 	onSuccess?: () => unknown;
+	/**
+	 * A summary to confirm before step 1. The modal shows it with Confirm and
+	 * Cancel, and nothing is sent until Confirm. For figures the user should
+	 * see once more as they will be signed: a quoted debt, a price impact.
+	 */
+	review?: TxReviewItem[];
 }
 
 // Svelte 5 runes-based transaction context store
@@ -66,6 +73,10 @@ class TxContextStore {
 	// superseded during it would otherwise keep polling until the page closed.
 	private _runAbort: AbortController | null = null;
 
+	// Settles a flow waiting on its review: true on Confirm, false when it is
+	// dismissed or replaced before that
+	private _settleReview: ((confirmed: boolean) => void) | null = null;
+
 	private _unsubscribeWallet: (() => void) | null = null;
 
 	// Modal visibility
@@ -89,6 +100,13 @@ class TxContextStore {
 		this._runEpoch++;
 		this._runAbort?.abort();
 		this._runAbort = null;
+		this.settleReview(false);
+	}
+
+	private settleReview(confirmed: boolean) {
+		const settle = this._settleReview;
+		this._settleReview = null;
+		settle?.(confirmed);
 	}
 
 	// Derived getters
@@ -109,6 +127,9 @@ class TxContextStore {
 	isSafeQueued = $derived(
 		this._flow?.status === 'pending' && !!this.currentStep?.safeTxHash && !this.currentStep.txHash
 	);
+
+	/** Showing the flow's summary, waiting for Confirm before step 1 */
+	isReview = $derived(this._flow?.status === 'review');
 
 	/**
 	 * The current step's transaction has been sent and is waiting to be mined.
@@ -174,24 +195,34 @@ class TxContextStore {
 		// it pinned its own signer. Re-pin ours now that this one has won.
 		this._signer = request.account;
 
+		// A flow still waiting on its review is replaced, not confirmed
+		this.settleReview(false);
+
 		// Initialize flow state
 		this._flow = {
 			id: request.flowId,
 			title: definition.title,
 			steps: activeSteps.map((s) => s.step),
 			currentStepIndex: 0,
-			status: 'idle',
+			status: options.review ? 'review' : 'idle',
 			viaSafe,
+			review: options.review,
 			successMessage: definition.getSuccessMessage(request),
 			backLink: definition.getBackLink?.(request),
 			successLink: definition.getSuccessLink?.(request)
 		};
+		const flow = this._flow;
 
 		this.isOpen = true;
-
-		// Execute steps sequentially
 		this._stepDefs = activeSteps.map((s) => s.def);
 		this._onSuccess = options.onSuccess;
+
+		if (options.review) {
+			const confirmed = await new Promise<boolean>((settle) => (this._settleReview = settle));
+			if (!confirmed || this._flow !== flow) return false;
+		}
+
+		// Execute steps sequentially
 		await this.executeSteps(this._stepDefs, 0);
 
 		// Report the outcome of this first run. A failed flow does not throw —
@@ -460,6 +491,12 @@ class TxContextStore {
 		const flow = this._flow;
 		if (!flow || flow.status === 'success' || flow.status === 'error') return;
 
+		// Nothing has been sent, and the summary describes the old account
+		if (flow.status === 'review') {
+			this.dismiss();
+			return;
+		}
+
 		// Detach the running loop first, so it cannot overwrite this error with
 		// a success when its pending await settles.
 		this.stopRun();
@@ -519,6 +556,11 @@ class TxContextStore {
 		this.updateStep(resumeIndex, { status: 'idle', error: undefined });
 
 		await this.executeSteps(this._stepDefs, resumeIndex);
+	}
+
+	/** Start the steps of a flow waiting on its review */
+	confirm() {
+		if (this._flow?.status === 'review') this.settleReview(true);
 	}
 
 	/**

@@ -14,6 +14,7 @@
 	const hasError = $derived(txContext.hasError);
 	const isSafeQueued = $derived(txContext.isSafeQueued);
 	const isMining = $derived(txContext.isMining);
+	const isReview = $derived(txContext.isReview);
 </script>
 
 <Screen title="Transaction" subtitle={flow?.title ?? 'No active transaction'}>
@@ -26,6 +27,8 @@
 			{:else if hasError}
 				<div class="status error">{flow.error ?? 'Transaction failed.'}</div>
 				<Button variant="primary" onclick={() => txContext.retry()}>Retry</Button>
+			{:else if isReview}
+				<div class="status pending">Check the figures in the transaction dialog, then confirm.</div>
 			{:else if isSafeQueued}
 				<div class="status pending">
 					Queued in your Safe. The transaction will execute once signed.

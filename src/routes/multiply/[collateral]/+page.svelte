@@ -29,6 +29,7 @@
 	} from '#lib/utils/decimal.js';
 	import { BRANCHES, readCollateralBalance } from '#lib/web3/index.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { formatNumber } from '#lib/utils/format.js';
 	import { BRANCH_MCR, getLoanDetails } from '#lib/utils/risk.js';
 	import { meetsMinDebt, isValidInterestRate } from '#lib/validation/position.js';
 	import { ETH_GAS_COMPENSATION } from '#lib/transactions/constants.js';
@@ -294,6 +295,18 @@
 
 			const flowDef = getOpenLeverageFlowDefinition(request);
 			await txContext.startFlow(request, flowDef, {
+				// The figures this quote signs, once more before the wallet
+				review: [
+					{ label: 'Deposit', value: `${formatNumber(toFloat(q.deposit), 4)} ${branch.symbol}` },
+					{
+						label: 'Total collateral',
+						value: `${formatNumber(toFloat(q.totalDeposit), 4)} ${branch.symbol}`
+					},
+					{ label: 'Debt', value: `${formatNumber(debtAmount)} BOLD` },
+					{ label: 'Price impact', value: `${formatNumber(q.priceImpact * 100)}%` },
+					{ label: 'Loan to value', value: `${formatNumber(ltv * 100, 1)}%` },
+					{ label: 'Liquidation price', value: `$${formatNumber(liquidationPrice)}` }
+				],
 				// The deposit stayed in the form after the position opened, one
 				// click away from opening a second one
 				onSuccess: () => {

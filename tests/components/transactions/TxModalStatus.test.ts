@@ -47,12 +47,19 @@ function statusText(target: HTMLElement) {
 	return target.querySelector('.status-message')?.textContent?.trim();
 }
 
-function start(execute: () => Promise<`0x${string}`>) {
-	void txContext.startFlow(request, {
-		title: 'Close Loan',
-		getSteps: async () => [{ id: 's1', label: 'Close', execute }],
-		getSuccessMessage: () => 'done'
-	});
+function start(
+	execute: () => Promise<`0x${string}`>,
+	options: Parameters<typeof txContext.startFlow>[2] = {}
+) {
+	void txContext.startFlow(
+		request,
+		{
+			title: 'Close Loan',
+			getSteps: async () => [{ id: 's1', label: 'Close', execute }],
+			getSuccessMessage: () => 'done'
+		},
+		options
+	);
 }
 
 describe('TxModal while a flow is running', () => {
@@ -83,6 +90,39 @@ describe('TxModal while a flow is running', () => {
 		flushSync();
 
 		expect(statusText(target)).toBe('Waiting for confirmation…');
+	});
+
+	// Multiply and leverage signed a DEX-quoted debt nobody was shown again
+	it('shows the review first, and starts the steps on Confirm', async () => {
+		const target = document.createElement('div');
+		component = mount(TxModal, { target });
+
+		const execute = vi.fn(() => new Promise<`0x${string}`>(() => {}));
+		start(execute, {
+			review: [
+				{ label: 'Debt', value: '32,288.00 BOLD' },
+				{ label: 'Price impact', value: '0.40%' }
+			]
+		});
+		await vi.waitFor(() => expect(txContext.isReview).toBe(true));
+		flushSync();
+
+		const rows = [...target.querySelectorAll('.review-row')].map((row) =>
+			[...row.children].map((cell) => cell.textContent?.trim())
+		);
+		expect(rows).toEqual([
+			['Debt', '32,288.00 BOLD'],
+			['Price impact', '0.40%']
+		]);
+		expect(button(target, 'Cancel')?.disabled).toBe(false);
+		expect(execute).not.toHaveBeenCalled();
+
+		button(target, 'Confirm')?.click();
+		await vi.waitFor(() => expect(execute).toHaveBeenCalled());
+		flushSync();
+
+		expect(target.querySelector('.review')).toBeNull();
+		expect(statusText(target)).toBe('Confirm in your wallet');
 	});
 
 	// Cancel stayed disabled while the flow was pending, so a Safe user

@@ -188,6 +188,15 @@ describe('multiply form: preview and submit from the quote', () => {
 			expect(request.collateralAmount).toBe(5n * E18);
 			expect(request.flashLoanAmount).toBe(16n * E18);
 			expect(request.boldAmount).toBe(quotedBold);
+			// ...and shown once more before the wallet
+			expect(mockStartFlow.mock.calls[0][2].review).toEqual([
+				{ label: 'Deposit', value: '5.0000 WSTETH' },
+				{ label: 'Total collateral', value: '21.0000 WSTETH' },
+				{ label: 'Debt', value: '32,288.00 BOLD' },
+				{ label: 'Price impact', value: '0.40%' },
+				{ label: 'Loan to value', value: '76.9%' },
+				{ label: 'Liquidation price', value: '$1,845.03' }
+			]);
 			// The quote on screen is the one sent; submit doesn't quote again
 			expect(mockCalculateLeverageParams.mock.calls.length).toBe(quotes);
 		},

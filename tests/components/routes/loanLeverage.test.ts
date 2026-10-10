@@ -188,6 +188,13 @@ describe('loan leverage page', () => {
 				flashLoanAmount: 19n * E18,
 				boldAmount: quotedBold
 			});
+			expect(mockStartFlow.mock.calls[0][2].review).toEqual([
+				{ label: 'Collateral', value: '10.0000 → 29.0000 ETH' },
+				{ label: 'Debt', value: '10,000.00 → 48,380.00 BOLD' },
+				{ label: 'Price impact', value: '0.60%' },
+				{ label: 'Loan to value', value: '83.4%' },
+				{ label: 'Liquidation price', value: '$1,835.10' }
+			]);
 			expect(mockQuoteLeverageChange.mock.calls.length).toBe(quotes);
 		},
 		MOUNT_TEST_TIMEOUT

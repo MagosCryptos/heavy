@@ -23,7 +23,14 @@ export interface TxStep {
 }
 
 // Overall flow status
-export type TxFlowStatus = 'idle' | 'pending' | 'success' | 'error';
+// 'review': showing its summary, waiting for the user to confirm step 1
+export type TxFlowStatus = 'idle' | 'review' | 'pending' | 'success' | 'error';
+
+/** One line of the summary a flow shows before step 1 */
+export interface TxReviewItem {
+	label: string;
+	value: string;
+}
 
 // Transaction flow state
 export interface TxFlowState {
@@ -36,6 +43,8 @@ export interface TxFlowState {
 	// submission returns a proposal hash, which must not be waited on as if it
 	// were a mined one.
 	viaSafe: boolean;
+	// What the user confirms before step 1, when the flow asked for a review
+	review?: TxReviewItem[];
 	error?: string;
 	successMessage?: string;
 	backLink?: TxFlowLink;
