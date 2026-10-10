@@ -1,10 +1,12 @@
 <script lang="ts">
 	interface Props {
 		level: 'low' | 'medium' | 'high' | 'critical';
+		/** Which risk this is, where a page shows more than one: "Low liquidation risk" */
+		kind?: 'liquidation' | 'redemption';
 		showLabel?: boolean;
 	}
 
-	let { level, showLabel = true }: Props = $props();
+	let { level, kind, showLabel = true }: Props = $props();
 
 	const labels: Record<typeof level, string> = {
 		low: 'Low Risk',
@@ -12,13 +14,20 @@
 		high: 'High Risk',
 		critical: 'Critical'
 	};
+	const levelNames: Record<typeof level, string> = {
+		low: 'Low',
+		medium: 'Medium',
+		high: 'High',
+		critical: 'Critical'
+	};
+	const text = $derived(kind ? `${levelNames[level]} ${kind} risk` : labels[level]);
 </script>
 
 <div class="risk-badge {level}">
 	<span class="dot" aria-hidden="true"></span>
 	<!-- Without a visible label the level is still read out: the dot's colour
 	     alone carries nothing for a screen reader or a colour-blind reader -->
-	<span class={showLabel ? 'label' : 'visually-hidden'}>{labels[level]}</span>
+	<span class={showLabel ? 'label' : 'visually-hidden'}>{text}</span>
 </div>
 
 <style>

@@ -381,7 +381,7 @@
 			<div class="preview-item">
 				<span class="preview-label">Risk Level</span>
 				{#if riskLevel !== null}
-					<RiskBadge level={riskLevel} />
+					<RiskBadge level={riskLevel} kind="liquidation" />
 				{:else}
 					<span class="preview-value">—</span>
 				{/if}

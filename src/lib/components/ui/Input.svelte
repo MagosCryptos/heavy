@@ -4,6 +4,8 @@
 		type?: 'text' | 'number' | 'email' | 'password';
 		placeholder?: string;
 		label?: string;
+		/** The accessible name when there is no visible label */
+		ariaLabel?: string;
 		error?: string;
 		disabled?: boolean;
 		readonly?: boolean;
@@ -17,6 +19,7 @@
 		type = 'text',
 		placeholder = '',
 		label = '',
+		ariaLabel = '',
 		error = '',
 		disabled = false,
 		readonly = false,
@@ -40,6 +43,7 @@
 		class="input"
 		{type}
 		{placeholder}
+		aria-label={label ? undefined : ariaLabel || undefined}
 		{disabled}
 		{readonly}
 		bind:value

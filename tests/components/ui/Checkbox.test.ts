@@ -81,4 +81,13 @@ describe('Checkbox', () => {
 
 		unmount(component);
 	});
+
+	it('takes an accessible name when there is no visible label', () => {
+		const target = document.createElement('div');
+		const component = mount(Checkbox, { target, props: { ariaLabel: 'Select trove 0x1' } });
+
+		expect(target.querySelector('input')?.getAttribute('aria-label')).toBe('Select trove 0x1');
+
+		unmount(component);
+	});
 });

@@ -385,7 +385,7 @@
 				<div class="summary-item">
 					<span class="summary-label">Risk Level</span>
 					{#if riskLevel !== null}
-						<RiskBadge level={riskLevel} />
+						<RiskBadge level={riskLevel} kind="liquidation" />
 					{:else}
 						<span class="summary-value">—</span>
 					{/if}

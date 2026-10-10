@@ -204,7 +204,7 @@
 					</div>
 				</div>
 				{#if loan.riskLevel !== null}
-					<RiskBadge level={loan.riskLevel} showLabel />
+					<RiskBadge level={loan.riskLevel} kind="liquidation" />
 				{/if}
 			</div>
 
@@ -236,7 +236,7 @@
 						</span>
 						<RiskBadge
 							level={redemptionRisk === 'liquidatable' ? 'critical' : redemptionRisk}
-							showLabel
+							kind="redemption"
 						/>
 					</div>
 				{/if}

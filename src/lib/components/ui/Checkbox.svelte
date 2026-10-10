@@ -2,11 +2,19 @@
 	type Props = {
 		checked?: boolean;
 		label?: string;
+		/** The accessible name when there is no visible label */
+		ariaLabel?: string;
 		disabled?: boolean;
 		onchange?: (checked: boolean) => void;
 	};
 
-	let { checked = $bindable(false), label = '', disabled = false, onchange }: Props = $props();
+	let {
+		checked = $bindable(false),
+		label = '',
+		ariaLabel = '',
+		disabled = false,
+		onchange
+	}: Props = $props();
 
 	// `bind:checked` already updates `checked`; just forward the new value.
 	function handleChange() {
@@ -15,7 +23,13 @@
 </script>
 
 <label class="checkbox" class:disabled>
-	<input type="checkbox" bind:checked {disabled} onchange={handleChange} />
+	<input
+		type="checkbox"
+		bind:checked
+		aria-label={label ? undefined : ariaLabel || undefined}
+		{disabled}
+		onchange={handleChange}
+	/>
 	<span class="checkmark"></span>
 	{#if label}
 		<span class="label">{label}</span>

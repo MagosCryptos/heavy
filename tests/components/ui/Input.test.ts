@@ -101,4 +101,13 @@ describe('Input', () => {
 
 		unmount(component);
 	});
+
+	it('takes an accessible name when there is no visible label', () => {
+		const target = document.createElement('div');
+		const component = mount(Input, { target, props: { ariaLabel: 'Search delegates' } });
+
+		expect(target.querySelector('input')?.getAttribute('aria-label')).toBe('Search delegates');
+
+		unmount(component);
+	});
 });

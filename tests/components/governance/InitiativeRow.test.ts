@@ -164,4 +164,14 @@ describe('InitiativeRow', () => {
 		expect(document.querySelector('.vote-bar')?.getAttribute('aria-hidden')).toBe('true');
 		unmount(component);
 	});
+
+	it('names the allocation slider after the vote and the initiative', () => {
+		const component = mountRow({ userVote: 'against', userAllocationPercent: 40 });
+		flushSync();
+
+		const slider = document.querySelector('input[type="range"]');
+		expect(slider?.getAttribute('aria-label')).toBe('Share of your votes against Test Initiative');
+		expect(slider?.getAttribute('aria-valuetext')).toBe('40%');
+		unmount(component);
+	});
 });

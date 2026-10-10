@@ -157,6 +157,8 @@
 			<div class="allocation-slider">
 				<Slider
 					value={userAllocationPercent}
+					ariaLabel="Share of your votes {userVote === 'for' ? 'for' : 'against'} {initiative.name}"
+					valueText="{userAllocationPercent}%"
 					min={0}
 					max={100}
 					step={1}

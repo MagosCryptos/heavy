@@ -94,7 +94,12 @@
 		</p>
 
 		<div class="search-container">
-			<Input bind:value={searchValue} placeholder="Search by name or address..." type="text" />
+			<Input
+				bind:value={searchValue}
+				ariaLabel="Search delegates by name or address"
+				placeholder="Search by name or address..."
+				type="text"
+			/>
 		</div>
 
 		<h3 class="section-title">Available Delegates</h3>

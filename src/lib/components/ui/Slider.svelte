@@ -5,7 +5,11 @@
 		max?: number;
 		step?: number;
 		label?: string;
+		/** The accessible name when there is no visible label */
+		ariaLabel?: string;
 		valueLabel?: string;
+		/** What a screen reader says for the value, when there is no valueLabel */
+		valueText?: string;
 		showRange?: boolean;
 		minLabel?: string;
 		maxLabel?: string;
@@ -19,7 +23,9 @@
 		max = 100,
 		step = 1,
 		label = '',
+		ariaLabel = '',
 		valueLabel = '',
+		valueText = '',
 		showRange = true,
 		minLabel = '',
 		maxLabel = '',
@@ -61,8 +67,8 @@
 		{disabled}
 		{value}
 		aria-labelledby={label ? labelId : undefined}
-		aria-label={label ? undefined : 'Slider'}
-		aria-valuetext={valueLabel || undefined}
+		aria-label={label ? undefined : ariaLabel || undefined}
+		aria-valuetext={valueLabel || valueText || undefined}
 		oninput={handleInput}
 	/>
 

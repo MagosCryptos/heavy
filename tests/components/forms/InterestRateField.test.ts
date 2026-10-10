@@ -174,7 +174,9 @@ describe('InterestRateField', () => {
 			props: { value: '5.5', mode: 'manual', branchId: 0, debt: 10000n * WAD }
 		});
 
-		expect(target.querySelector('.risk-badge.medium')).toBeTruthy();
+		expect(target.querySelector('.risk-badge.medium')?.textContent?.trim()).toBe(
+			'Medium redemption risk'
+		);
 		expect(target.textContent).toContain('Redeemable before you');
 		expect(target.textContent).toContain('BOLD / year');
 		expect(target.querySelector('.avg-button')?.textContent).toContain('6.2%');

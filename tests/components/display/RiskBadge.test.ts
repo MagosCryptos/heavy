@@ -109,4 +109,18 @@ describe('RiskBadge', () => {
 
 		unmount(component);
 	});
+
+	// The borrow page showed two identical "Low Risk" badges, one for
+	// liquidation and one for redemption
+	it('says which risk it is', () => {
+		const target = document.createElement('div');
+		const a = mount(RiskBadge, { target, props: { level: 'low', kind: 'liquidation' } });
+		const b = mount(RiskBadge, { target, props: { level: 'high', kind: 'redemption' } });
+
+		const labels = [...target.querySelectorAll('.label')].map((el) => el.textContent);
+		expect(labels).toEqual(['Low liquidation risk', 'High redemption risk']);
+
+		unmount(a);
+		unmount(b);
+	});
 });

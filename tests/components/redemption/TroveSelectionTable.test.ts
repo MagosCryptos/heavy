@@ -78,4 +78,13 @@ describe('TroveSelectionTable', () => {
 		flushSync();
 		expect(totals()).toContain('0 selected');
 	});
+
+	// Each checkbox was announced only as "checkbox"
+	it('names each checkbox after its trove', () => {
+		const { rows } = render();
+		const names = rows().map((row) =>
+			row.querySelector('input[type="checkbox"]')?.getAttribute('aria-label')
+		);
+		expect(names).toEqual(['Select trove 0x0000…0002', 'Select trove 0x0000…0001']);
+	});
 });

@@ -363,6 +363,8 @@
 		</div>
 		<Slider
 			bind:value={targetLeverage}
+			ariaLabel="Target leverage"
+			valueText="{targetLeverage.toFixed(1)}x"
 			onchange={() => (userAdjusted = true)}
 			min={1}
 			max={maxLeverage}
@@ -456,7 +458,7 @@
 				<div class="stat">
 					<span class="stat-label">Risk Level</span>
 					{#if projectedRisk !== null}
-						<RiskBadge level={projectedRisk} showLabel />
+						<RiskBadge level={projectedRisk} kind="liquidation" />
 					{:else}
 						<span class="stat-value">—</span>
 					{/if}

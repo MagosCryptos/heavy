@@ -120,4 +120,35 @@ describe('Slider', () => {
 
 		unmount(component);
 	});
+
+	// Sliders without a visible label were announced as "Slider"
+	it('takes its accessible name and value text from props when there is no visible label', () => {
+		const target = document.createElement('div');
+		const component = mount(Slider, {
+			target,
+			props: {
+				value: 2.5,
+				min: 1,
+				max: 5,
+				step: 0.1,
+				ariaLabel: 'Target leverage',
+				valueText: '2.5x'
+			}
+		});
+
+		const input = target.querySelector('input[type="range"]');
+		expect(input?.getAttribute('aria-label')).toBe('Target leverage');
+		expect(input?.getAttribute('aria-valuetext')).toBe('2.5x');
+
+		unmount(component);
+	});
+
+	it('is not named "Slider" when nothing names it', () => {
+		const target = document.createElement('div');
+		const component = mount(Slider, { target });
+
+		expect(target.querySelector('input')?.getAttribute('aria-label')).toBeNull();
+
+		unmount(component);
+	});
 });

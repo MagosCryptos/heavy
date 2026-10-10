@@ -191,7 +191,7 @@
 				</button>
 			{/if}
 			{#if redemptionRisk}
-				<RiskBadge level={redemptionRisk} />
+				<RiskBadge level={redemptionRisk} kind="redemption" />
 			{/if}
 		</div>
 

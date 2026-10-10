@@ -316,7 +316,13 @@
 							</span>
 						</div>
 						<div class="setting-control">
-							<Slider bind:value={maxIterationsPerCollateral} min={1} max={50} step={1} />
+							<Slider
+								bind:value={maxIterationsPerCollateral}
+								ariaLabel="Max iterations per collateral"
+								min={1}
+								max={50}
+								step={1}
+							/>
 							<span class="setting-value">{maxIterationsPerCollateral}</span>
 						</div>
 					</div>

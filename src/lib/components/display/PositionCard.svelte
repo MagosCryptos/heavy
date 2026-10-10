@@ -49,7 +49,7 @@
 			{/if}
 		</div>
 		{#if type === 'borrow' && riskLevel}
-			<RiskBadge level={riskLevel} showLabel={false} />
+			<RiskBadge level={riskLevel} kind="liquidation" showLabel={false} />
 		{/if}
 	</div>
 

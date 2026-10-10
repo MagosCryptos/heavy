@@ -74,7 +74,7 @@
 		<table>
 			<thead>
 				<tr>
-					<th></th>
+					<th><span class="visually-hidden">Select</span></th>
 					<th>Trove</th>
 					<th>Collateral</th>
 					<th>Debt</th>
@@ -87,6 +87,7 @@
 						<td onclick={(e) => e.stopPropagation()}>
 							<Checkbox
 								checked={selected.has(trove.troveId)}
+								ariaLabel="Select trove {shortenTroveId(trove.troveId)}"
 								onchange={() => toggle(trove.troveId)}
 							/>
 						</td>
