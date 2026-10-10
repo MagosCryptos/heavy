@@ -312,4 +312,16 @@
 		font-size: var(--text-sm);
 		color: var(--color-warning);
 	}
+
+	/* Three columns overflowed a phone screen by about 250px */
+	@media (max-width: 640px) {
+		.initiative-row {
+			grid-template-columns: 1fr;
+			align-items: stretch;
+		}
+
+		.vote-controls {
+			min-width: 0;
+		}
+	}
 </style>

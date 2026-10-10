@@ -206,4 +206,11 @@
 	.item.danger {
 		color: var(--color-error);
 	}
+
+	/* With the balance, the button pushed a 375px page sideways */
+	@media (max-width: 480px) {
+		.wallet-balance {
+			display: none;
+		}
+	}
 </style>

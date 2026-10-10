@@ -335,6 +335,7 @@
 
 	.input-container:focus-within {
 		border-color: var(--color-primary);
+		box-shadow: 0 0 0 1px var(--color-primary);
 	}
 
 	.has-error .input-container {

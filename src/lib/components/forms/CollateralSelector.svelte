@@ -251,6 +251,10 @@
 		border-color: var(--color-primary);
 	}
 
+	.trigger:focus-visible {
+		box-shadow: 0 0 0 1px var(--color-primary);
+	}
+
 	.trigger:disabled {
 		opacity: 0.7;
 		cursor: not-allowed;

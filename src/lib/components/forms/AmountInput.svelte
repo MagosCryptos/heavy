@@ -110,8 +110,11 @@
 		transition: border-color var(--transition-fast);
 	}
 
+	/* The 1px border plus a 1px ring: a border colour change alone was too
+	   faint to see where focus is */
 	.input-container:focus-within {
 		border-color: var(--color-primary);
+		box-shadow: 0 0 0 1px var(--color-primary);
 	}
 
 	.has-error .input-container {

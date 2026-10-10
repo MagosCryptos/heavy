@@ -203,7 +203,7 @@
 	.trigger:focus {
 		outline: none;
 		border-color: var(--color-primary);
-		box-shadow: 0 0 0 3px rgba(75, 110, 245, 0.1);
+		box-shadow: 0 0 0 1px var(--color-primary);
 	}
 
 	.trigger:disabled {

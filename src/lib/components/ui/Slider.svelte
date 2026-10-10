@@ -160,6 +160,11 @@
 		outline-offset: 2px;
 	}
 
+	.slider:focus-visible::-moz-range-thumb {
+		outline: 2px solid var(--color-primary);
+		outline-offset: 2px;
+	}
+
 	.slider-range {
 		display: flex;
 		justify-content: space-between;
