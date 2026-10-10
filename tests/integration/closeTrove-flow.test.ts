@@ -241,26 +241,35 @@ describe('CloseTrove Flow Integration', () => {
 				expect(steps[0].id).toBe('closeTrove');
 			});
 
-			it('checks allowance against BorrowerOperations', async () => {
-				const mockDebt = 2000000000000000000000n;
-				mockReadContract
-					.mockResolvedValueOnce(createMockTroveData(mockDebt))
-					.mockResolvedValueOnce(0n);
+			// The spender must be the contract that pulls the BOLD: the zapper on
+			// the ETH branch (closeTroveToRawETH), BorrowerOperations elsewhere.
+			it.each([
+				[0, '0xLeverageWETHZapper0'],
+				[1, '0xBorrowerOperations1'],
+				[2, '0xBorrowerOperations2']
+			] as const)(
+				'checks the allowance granted to the right spender on branch %i',
+				async (branchId, spender) => {
+					const mockDebt = 2000000000000000000000n;
+					mockReadContract
+						.mockResolvedValueOnce(createMockTroveData(mockDebt))
+						.mockResolvedValueOnce(0n);
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+					const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
 
-				await getCloseTroveSteps(baseRequest);
+					await getCloseTroveSteps({ ...baseRequest, branchId });
 
-				// Second call should be allowance check
-				expect(mockReadContract).toHaveBeenNthCalledWith(
-					2,
-					expect.anything(),
-					expect.objectContaining({
-						functionName: 'allowance',
-						args: expect.arrayContaining([MOCK_ACCOUNT])
-					})
-				);
-			});
+					// Second call should be allowance check
+					expect(mockReadContract).toHaveBeenNthCalledWith(
+						2,
+						expect.anything(),
+						expect.objectContaining({
+							functionName: 'allowance',
+							args: [MOCK_ACCOUNT, spender]
+						})
+					);
+				}
+			);
 		});
 
 		describe('branch routing', () => {
@@ -864,6 +873,7 @@ describe('CloseTrove Flow Integration', () => {
 			// approveBold -> writeContract(approve, [spender, amount])
 			const call = mockWriteContract.mock.calls[0][1];
 			expect(call.functionName).toBe('approve');
+			expect(call.args[0]).toBe('0xLeverageWETHZapper0');
 			expect(call.args[1]).toBe(approvalNeeded(specificDebt));
 		});
 
