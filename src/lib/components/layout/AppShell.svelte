@@ -3,6 +3,7 @@
 	import TopBar from './TopBar.svelte';
 	import BottomBar from './BottomBar.svelte';
 	import {
+		IpfsPathBanner,
 		RpcDownBanner,
 		SubgraphDownBanner,
 		SafetyModeBanner,
@@ -19,7 +20,9 @@
 
 <div class="app-shell">
 	<!-- Global status banners; each renders nothing while inactive.
-	     RPC-down first: it is the most fundamental failure -->
+	     The IPFS path warning first, since it is about connecting at all;
+	     then RPC-down: it is the most fundamental failure -->
+	<IpfsPathBanner />
 	<RpcDownBanner />
 	<SubgraphDownBanner />
 	<SafetyModeBanner />

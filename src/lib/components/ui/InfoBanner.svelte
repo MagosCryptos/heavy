@@ -8,9 +8,19 @@
 		linkLabel?: string;
 		linkHref?: string;
 		variant?: 'warning' | 'error' | 'info' | 'success';
+		/** Shows a close button that calls this */
+		onDismiss?: () => void;
 	}
 
-	let { show, icon, message, linkLabel, linkHref, variant = 'warning' }: Props = $props();
+	let {
+		show,
+		icon,
+		message,
+		linkLabel,
+		linkHref,
+		variant = 'warning',
+		onDismiss
+	}: Props = $props();
 </script>
 
 {#if show}
@@ -35,6 +45,9 @@
 			<a href={linkHref} target="_blank" rel="noopener noreferrer" class="link">
 				{linkLabel}
 			</a>
+		{/if}
+		{#if onDismiss}
+			<button type="button" class="dismiss" aria-label="Dismiss" onclick={onDismiss}>×</button>
 		{/if}
 	</div>
 {/if}
@@ -87,6 +100,21 @@
 	}
 
 	.link:hover {
+		opacity: 0.8;
+	}
+
+	.dismiss {
+		flex-shrink: 0;
+		padding: 0 var(--space-4);
+		font-size: var(--text-lg);
+		line-height: 1;
+		color: inherit;
+		background: none;
+		border: none;
+		cursor: pointer;
+	}
+
+	.dismiss:hover {
 		opacity: 0.8;
 	}
 </style>

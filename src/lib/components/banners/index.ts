@@ -3,3 +3,4 @@ export { default as SubgraphDownBanner } from './SubgraphDownBanner.svelte';
 export { default as ShutdownModeBanner } from './ShutdownModeBanner.svelte';
 export { default as RedemptionShieldedBanner } from './RedemptionShieldedBanner.svelte';
 export { default as RpcDownBanner } from './RpcDownBanner.svelte';
+export { default as IpfsPathBanner } from './IpfsPathBanner.svelte';

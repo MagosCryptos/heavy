@@ -31,6 +31,14 @@ Heavy has no server: every page reads the wallet, the RPC and the subgraph from 
 - `build/404.html` is an app shell for every other URL, so unknown paths show the app's own error page. Netlify, Cloudflare Pages and GitHub Pages serve it automatically; on nginx, add `error_page 404 /404.html;`. It loads its scripts from the domain root, so it only works when the app is served from the root.
 - The prerendered pages load their scripts by relative path, so the site also works under an IPFS gateway's `/ipfs/<cid>/` prefix. Unknown paths there get the gateway's 404 page instead of the app's.
 
+### IPFS: use a subdomain gateway or DNSLink
+
+Link to an IPFS copy of Heavy as `https://<cid>.ipfs.<gateway>/` (a subdomain gateway such as `dweb.link`, with a CIDv1 in base32) or through a DNSLink domain. Don't link to a path gateway URL like `https://<gateway>/ipfs/<cid>/`.
+
+A path gateway serves every site it hosts from the same origin. They all share one `localStorage` and IndexedDB, and one set of wallet "connected site" permissions. Any other page on that gateway can read the WalletConnect session keys Heavy stores, and can ask an injected wallet for the accounts already granted to Heavy, without a prompt. Its signing requests then show the same site name as Heavy's. A subdomain gateway or a DNSLink domain gives Heavy an origin of its own.
+
+When the app runs under `/ipfs/` or `/ipns/`, it shows a warning banner saying this, which the user can dismiss.
+
 ### Configuration
 
 `.env` is read at build time, so each chain needs its own build:
