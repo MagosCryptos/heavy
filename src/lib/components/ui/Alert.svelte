@@ -12,7 +12,8 @@
 	let { variant = 'info', title = '', children }: Props = $props();
 </script>
 
-<div class="alert {variant}">
+<!-- An error interrupts (role="alert"); the others are announced politely -->
+<div class="alert {variant}" role={variant === 'error' ? 'alert' : 'status'}>
 	{#if title}
 		<strong class="alert-title">{title}</strong>
 	{/if}

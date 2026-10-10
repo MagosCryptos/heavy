@@ -21,16 +21,44 @@
 	const titleId = $props.id();
 
 	let modalEl = $state<HTMLElement>();
+	let backdropEl = $state<HTMLElement>();
 	let previouslyFocused: HTMLElement | null = null;
 
-	// Move focus into the dialog on open and restore it to the trigger on close,
-	// so keyboard/screen-reader users aren't stranded behind the modal.
-	$effect(() => {
-		if (open) {
-			previouslyFocused = document.activeElement as HTMLElement | null;
-			modalEl?.focus();
-			return () => previouslyFocused?.focus?.();
+	// aria-modal alone doesn't stop the page behind from being clicked, focused
+	// or read. While open, everything outside the modal is made inert: each
+	// ancestor's other children, up to <body>. The modal isn't moved, so it
+	// can stay where it is in the component tree. Elements that were already
+	// inert are left as they were.
+	function makeOutsideInert(el: HTMLElement): () => void {
+		const changed: Element[] = [];
+		for (let node: Element = el; node.parentElement && node !== document.body;) {
+			const parent: Element = node.parentElement;
+			for (const sibling of parent.children) {
+				if (sibling === node || sibling.hasAttribute('inert')) continue;
+				if (sibling.tagName === 'SCRIPT' || sibling.tagName === 'STYLE') continue;
+				// AppKit's own modal lives in <body>; the wallet UI stays usable
+				if (/^(W3M|APPKIT)-/.test(sibling.tagName)) continue;
+				sibling.setAttribute('inert', '');
+				changed.push(sibling);
+			}
+			node = parent;
 		}
+		return () => changed.forEach((sibling) => sibling.removeAttribute('inert'));
+	}
+
+	// Move focus into the dialog on open and restore it to the trigger on close,
+	// so keyboard/screen-reader users aren't stranded behind the modal. One
+	// effect, so the page stops being inert before focus goes back to it: an
+	// inert element can't take focus.
+	$effect(() => {
+		if (!open) return;
+		previouslyFocused = document.activeElement as HTMLElement | null;
+		const restoreOutside = backdropEl ? makeOutsideInert(backdropEl) : () => {};
+		modalEl?.focus();
+		return () => {
+			restoreOutside();
+			previouslyFocused?.focus?.();
+		};
 	});
 
 	function handleClose() {
@@ -87,7 +115,12 @@
 
 {#if open}
 	<!-- Backdrop is decorative; accessible dismissal is the close button + Escape -->
-	<div class="modal-backdrop" onclick={handleBackdropClick} role="presentation">
+	<div
+		class="modal-backdrop"
+		bind:this={backdropEl}
+		onclick={handleBackdropClick}
+		role="presentation"
+	>
 		<div
 			class="modal"
 			bind:this={modalEl}

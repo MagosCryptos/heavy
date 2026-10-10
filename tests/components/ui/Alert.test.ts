@@ -115,4 +115,24 @@ describe('Alert', () => {
 
 		unmount(component);
 	});
+
+	it('interrupts for an error and is polite otherwise', () => {
+		const target = document.createElement('div');
+		const error = mount(Alert, { target, props: { variant: 'error', children: text('Failed') } });
+		const warning = mount(Alert, {
+			target,
+			props: { variant: 'warning', children: text('Careful') }
+		});
+		const info = mount(Alert, { target, props: { children: text('Note') } });
+
+		expect([...target.querySelectorAll('.alert')].map((el) => el.getAttribute('role'))).toEqual([
+			'alert',
+			'status',
+			'status'
+		]);
+
+		unmount(error);
+		unmount(warning);
+		unmount(info);
+	});
 });
