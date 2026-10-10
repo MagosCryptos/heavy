@@ -47,6 +47,9 @@
 	const displaySymbol = $derived(
 		activeBranch ? (DISPLAY_SYMBOLS[activeBranch.symbol] ?? activeBranch.symbol) : ''
 	);
+	// The ETH branch's collateral token is WETH, and urgent redemption sends
+	// it as-is, so the payout is WETH rather than native ETH
+	const payoutSymbol = $derived(activeBranch?.symbol === 'ETH' ? 'WETH' : displaySymbol);
 
 	function handleBranchChange(tabId: string) {
 		selectedBranchId = Number(tabId);
@@ -282,7 +285,7 @@
 						<span class="summary-label">You will receive</span>
 						<span class="summary-value">
 							<Amount value={collateralDisplay} decimals={6} />
-							{displaySymbol}
+							{payoutSymbol}
 							<span class="summary-usd">${(collateralDisplay * usdPrice).toFixed(2)}</span>
 						</span>
 					</div>
@@ -291,7 +294,7 @@
 						<span class="summary-label">Included 2% bonus</span>
 						<span class="summary-value">
 							<Amount value={bonusDisplay} decimals={6} />
-							{displaySymbol}
+							{payoutSymbol}
 						</span>
 					</div>
 
@@ -301,7 +304,7 @@
 						</span>
 						<span class="summary-value">
 							<Amount value={minCollateralDisplay} decimals={6} />
-							{displaySymbol}
+							{payoutSymbol}
 						</span>
 					</div>
 
@@ -309,6 +312,12 @@
 						<span class="summary-label">Troves redeemed against</span>
 						<span class="summary-value">{selection.selectedTroves.length}</span>
 					</div>
+
+					{#if payoutSymbol === 'WETH'}
+						<span class="summary-note">
+							WETH is wrapped ether: an ERC-20 token worth the same as ETH.
+						</span>
+					{/if}
 				</div>
 			{/if}
 
@@ -411,6 +420,11 @@
 	.summary-usd {
 		margin-left: var(--space-8);
 		font-size: var(--text-sm);
+		color: var(--color-content-alt);
+	}
+
+	.summary-note {
+		font-size: var(--text-xs);
 		color: var(--color-content-alt);
 	}
 

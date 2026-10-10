@@ -22,9 +22,11 @@
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { parseEther, formatEther } from 'viem';
 
-	// Display names per collateral symbol (branch order: ETH, WSTETH, RETH)
-	const DISPLAY_SYMBOLS: Record<string, string> = {
-		ETH: 'ETH',
+	// Names of the tokens a redemption pays out, per collateral symbol. The
+	// ETH branch's collateral token is WETH, and redemptions transfer that
+	// token as-is: nothing unwraps it to native ETH.
+	const PAYOUT_SYMBOLS: Record<string, string> = {
+		ETH: 'WETH',
 		WSTETH: 'wstETH',
 		RETH: 'rETH'
 	};
@@ -166,7 +168,7 @@
 					const amount = Number(formatEther(simulation!.collRedeemed[i] ?? 0n));
 					const price = prices.getPrice(branch.symbol) ?? 0;
 					return {
-						symbol: DISPLAY_SYMBOLS[branch.symbol] ?? branch.symbol,
+						symbol: PAYOUT_SYMBOLS[branch.symbol] ?? branch.symbol,
 						amount,
 						value: amount * price
 					};
@@ -335,6 +337,11 @@
 								</div>
 							</div>
 						{/each}
+						{#if collateralReceived.some((coll) => coll.symbol === 'WETH')}
+							<span class="breakdown-note">
+								WETH is wrapped ether: an ERC-20 token worth the same as ETH.
+							</span>
+						{/if}
 					</div>
 
 					<div class="summary-row">
@@ -408,6 +415,11 @@
 
 	.breakdown-label {
 		font-size: var(--text-sm);
+		color: var(--color-content-alt);
+	}
+
+	.breakdown-note {
+		font-size: var(--text-xs);
 		color: var(--color-content-alt);
 	}
 
