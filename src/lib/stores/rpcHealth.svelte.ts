@@ -4,6 +4,7 @@
 
 import { getBlockNumber } from '@wagmi/core';
 import { wagmiConfig } from '#lib/web3/index.js';
+import { poll } from '#lib/utils/poll.js';
 
 class RpcHealthStore {
 	isDown = $state(false);
@@ -52,13 +53,13 @@ class RpcHealthStore {
 		// Check immediately
 		this.checkRpcHealth();
 
-		// Set up interval
-		const interval = setInterval(() => {
+		// Set up interval, paused while the tab is hidden
+		const stopPolling = poll(() => {
 			this.checkRpcHealth();
 		}, intervalMs);
 
 		// Return cleanup function
-		return () => clearInterval(interval);
+		return stopPolling;
 	}
 }
 

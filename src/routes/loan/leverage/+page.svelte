@@ -36,6 +36,7 @@
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import { maxUint256 } from 'viem';
+	import { poll } from '#lib/utils/poll.js';
 
 	const E18 = 10n ** 18n;
 
@@ -153,10 +154,7 @@
 	// The quote is padded by 0.05% slippage, which a moving pool uses up in
 	// minutes; a stale one fails its simulation at submit
 	const QUOTE_REFRESH_MS = 30_000;
-	$effect(() => {
-		const timer = setInterval(() => quote.refresh(), QUOTE_REFRESH_MS);
-		return () => clearInterval(timer);
-	});
+	$effect(() => poll(() => quote.refresh(), QUOTE_REFRESH_MS));
 
 	const currentQuote = $derived.by(() => {
 		const q = quote.current;

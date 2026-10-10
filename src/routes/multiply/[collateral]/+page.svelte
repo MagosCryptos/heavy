@@ -62,6 +62,7 @@
 	} from '#lib/leverage/quotes.js';
 	import { parseEther, formatEther, maxUint256 } from 'viem';
 	import type { Address, BranchId } from '#lib/types/index.js';
+	import { poll } from '#lib/utils/poll.js';
 
 	const collateralParam = $derived(page.params.collateral?.toUpperCase() ?? 'ETH');
 
@@ -188,10 +189,7 @@
 	// The quote is padded by 0.05% slippage, which a moving pool uses up in
 	// minutes; a stale one fails its simulation at submit
 	const QUOTE_REFRESH_MS = 30_000;
-	$effect(() => {
-		const timer = setInterval(() => quote.refresh(), QUOTE_REFRESH_MS);
-		return () => clearInterval(timer);
-	});
+	$effect(() => poll(() => quote.refresh(), QUOTE_REFRESH_MS));
 
 	const currentQuote = $derived.by(() => {
 		const q = quote.current;

@@ -7,6 +7,7 @@ import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
 import { prices } from './prices.svelte';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
+import { poll } from '#lib/utils/poll.js';
 
 export interface BranchSafetyStatus {
 	branchId: BranchId;
@@ -145,8 +146,8 @@ class SafetyModeStore {
 		// Fetch immediately
 		this.fetchSafetyStatus();
 
-		// Set up interval
-		const interval = setInterval(() => {
+		// Set up interval, paused while the tab is hidden
+		const stopPolling = poll(() => {
 			this.fetchSafetyStatus();
 		}, intervalMs);
 
@@ -166,7 +167,7 @@ class SafetyModeStore {
 
 		// Return cleanup function
 		return () => {
-			clearInterval(interval);
+			stopPolling();
 			stopWatching();
 		};
 	}

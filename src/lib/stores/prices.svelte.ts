@@ -2,6 +2,7 @@ import { readContract, simulateContract } from '@wagmi/core';
 import { zeroAddress } from 'viem';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
+import { poll } from '#lib/utils/poll.js';
 
 // Svelte 5 runes-based prices store
 class PricesStore {
@@ -151,13 +152,13 @@ class PricesStore {
 		// Fetch immediately
 		this.fetchAllPrices();
 
-		// Set up interval
-		const interval = setInterval(() => {
+		// Set up interval, paused while the tab is hidden
+		const stopPolling = poll(() => {
 			this.fetchAllPrices();
 		}, intervalMs);
 
 		// Return cleanup function
-		return () => clearInterval(interval);
+		return stopPolling;
 	}
 }
 

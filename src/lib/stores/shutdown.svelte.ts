@@ -7,6 +7,7 @@ import { readContracts } from '@wagmi/core';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
+import { poll } from '#lib/utils/poll.js';
 
 export interface BranchShutdownStatus {
 	branchId: BranchId;
@@ -121,13 +122,13 @@ class ShutdownStore {
 		// Fetch immediately
 		this.fetchShutdownStatus();
 
-		// Set up interval
-		const interval = setInterval(() => {
+		// Set up interval, paused while the tab is hidden
+		const stopPolling = poll(() => {
 			this.fetchShutdownStatus();
 		}, intervalMs);
 
 		// Return cleanup function
-		return () => clearInterval(interval);
+		return stopPolling;
 	}
 }
 

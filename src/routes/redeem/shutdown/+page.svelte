@@ -23,6 +23,7 @@
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { formatEther } from 'viem';
 	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
+	import { poll } from '#lib/utils/poll.js';
 
 	// Display names per collateral symbol
 	const DISPLAY_SYMBOLS: Record<string, string> = {
@@ -81,13 +82,12 @@
 	// --- Periodic refresh (12s, reference-frontend parity)
 	const REFRESH_MS = 12_000;
 
-	$effect(() => {
-		const interval = setInterval(() => {
+	$effect(() =>
+		poll(() => {
 			boldBalance.refresh();
 			redeemable.refresh();
-		}, REFRESH_MS);
-		return () => clearInterval(interval);
-	});
+		}, REFRESH_MS)
+	);
 
 	// --- User's BOLD balance gates submission and feeds the Max button
 	const boldBalance = new AsyncValue(

@@ -26,6 +26,7 @@
 		isInvalidNumber,
 		INVALID_NUMBER_MESSAGE
 	} from '#lib/utils/decimal.js';
+	import { poll } from '#lib/utils/poll.js';
 
 	// Names of the tokens a redemption pays out, per collateral symbol. The
 	// ETH branch's collateral token is WETH, and redemptions transfer that
@@ -54,13 +55,12 @@
 	const QUOTE_REFRESH_MS = 12_000;
 	let refreshTick = $state(0);
 
-	$effect(() => {
-		const interval = setInterval(() => {
+	$effect(() =>
+		poll(() => {
 			refreshTick += 1;
 			boldBalance.refresh();
-		}, QUOTE_REFRESH_MS);
-		return () => clearInterval(interval);
-	});
+		}, QUOTE_REFRESH_MS)
+	);
 
 	// User's BOLD balance gates submission and feeds the Max button
 	const boldBalance = new AsyncValue(

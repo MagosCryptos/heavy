@@ -3,6 +3,7 @@ import type { BranchId, CollateralSymbol, PoolStats } from '#lib/types/index.js'
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import { requireResults } from '#lib/web3/results.js';
+import { poll } from '#lib/utils/poll.js';
 
 // Svelte 5 runes-based pools store
 class PoolsStore {
@@ -122,13 +123,13 @@ class PoolsStore {
 		// Fetch immediately
 		this.fetchPoolStats();
 
-		// Set up interval
-		const interval = setInterval(() => {
+		// Set up interval, paused while the tab is hidden
+		const stopPolling = poll(() => {
 			this.fetchPoolStats();
 		}, intervalMs);
 
 		// Return cleanup function
-		return () => clearInterval(interval);
+		return stopPolling;
 	}
 }
 

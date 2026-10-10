@@ -387,6 +387,26 @@ describe('PricesStore Integration', () => {
 			expect(mockSimulateContract).toHaveBeenCalledTimes(3);
 		});
 
+		// Every open tab polled in the background for pages nobody was viewing
+		it('skips refreshes while the tab is hidden', async () => {
+			const { prices } = await import('#lib/stores/prices.svelte.js');
+			mockSimulateContract.mockResolvedValue(simResult(ETH_PRICE));
+			let hidden = true;
+			Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+			try {
+				const stop = prices.startAutoRefresh(30000);
+				await vi.advanceTimersByTimeAsync(90000);
+				expect(mockSimulateContract).toHaveBeenCalledTimes(3);
+
+				hidden = false;
+				document.dispatchEvent(new Event('visibilitychange'));
+				expect(mockSimulateContract).toHaveBeenCalledTimes(6);
+				stop();
+			} finally {
+				Reflect.deleteProperty(document, 'hidden');
+			}
+		});
+
 		it('fetches prices at specified interval', async () => {
 			const { prices } = await import('#lib/stores/prices.svelte.js');
 
