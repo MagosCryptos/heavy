@@ -54,8 +54,26 @@
 		collateralSymbol: loanData.collateralSymbol,
 		collateralAmount: loanData.collateralAmount,
 		debtAmount: loanData.debtAmount,
-		interestRate: loanData.interestRate,
-		accruedInterest: latestDebt !== null ? Number(latestDebt.accruedInterest) / 1e18 : 0
+		interestRate: loanData.interestRate
+	});
+
+	// What the entire debt is made of. The contract adds exactly these four
+	// (TroveManager._getLatestTroveData), so the rows sum to the total. The
+	// page used to show the entire debt as "Principal" and add the interest
+	// on top, counting the interest twice.
+	const debtBreakdown = $derived.by(() => {
+		if (latestDebt === null) return null;
+		const rows = [
+			{ label: 'Recorded Debt', value: latestDebt.recordedDebt },
+			{ label: 'Accrued Interest', value: latestDebt.accruedInterest }
+		];
+		if (latestDebt.accruedBatchManagementFee > 0n) {
+			rows.push({ label: 'Batch Management Fee', value: latestDebt.accruedBatchManagementFee });
+		}
+		if (latestDebt.redistBoldDebtGain > 0n) {
+			rows.push({ label: 'Redistributed Debt', value: latestDebt.redistBoldDebtGain });
+		}
+		return rows;
 	});
 
 	const totalDebt = $derived(
@@ -223,14 +241,12 @@
 
 		<div class="breakdown">
 			<h4 class="breakdown-title">Debt Breakdown</h4>
-			<div class="breakdown-item">
-				<span>Principal</span>
-				<span><Amount value={loan.debtAmount} decimals={2} suffix=" BOLD" /></span>
-			</div>
-			<div class="breakdown-item">
-				<span>Accrued Interest</span>
-				<span><Amount value={loan.accruedInterest} decimals={2} suffix=" BOLD" /></span>
-			</div>
+			{#each debtBreakdown ?? [] as row (row.label)}
+				<div class="breakdown-item">
+					<span>{row.label}</span>
+					<span><Amount value={toFloat(row.value)} decimals={2} suffix=" BOLD" /></span>
+				</div>
+			{/each}
 			<div class="breakdown-item total">
 				<span>Total</span>
 				<span><Amount value={totalDebt} decimals={2} suffix=" BOLD" /></span>

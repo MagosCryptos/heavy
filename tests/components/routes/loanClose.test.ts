@@ -64,6 +64,7 @@ const latestTroveData = {
 };
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
+let mockGetLatestTroveData: ReturnType<typeof vi.fn>;
 let boldBalance: bigint;
 let cleanup: (() => void) | null = null;
 
@@ -112,6 +113,7 @@ describe('close loan tab', () => {
 
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		boldBalance = 50_000n * WAD;
+		mockGetLatestTroveData = vi.fn().mockResolvedValue(latestTroveData);
 
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
@@ -129,7 +131,7 @@ describe('close loan tab', () => {
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
-			getLatestTroveData: vi.fn().mockResolvedValue(latestTroveData),
+			getLatestTroveData: mockGetLatestTroveData,
 			getCloseTroveFlowDefinition: vi.fn(() => ({
 				title: 'Close',
 				getSteps: vi.fn(),
@@ -194,6 +196,40 @@ describe('close loan tab', () => {
 			await tick();
 
 			expect(target.textContent).not.toContain('Insufficient BOLD balance');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The page showed the entire debt as "Principal" and added the interest
+	// on top, so the rows came to more than the total
+	it(
+		'breaks the debt down into parts that add up to the total',
+		async () => {
+			// A batched loan: 10,000 recorded + 20 interest + 5 management fee
+			// + 3 redistributed = 10,028
+			mockGetLatestTroveData.mockResolvedValue({
+				...latestTroveData,
+				entireDebt: 10_028n * WAD,
+				accruedBatchManagementFee: 5n * WAD,
+				redistBoldDebtGain: 3n * WAD
+			});
+			// The loan store overlays the live entire debt onto the trove
+			const target = await mountPage(makeTrove({ debt: 10_028n * WAD, isInBatch: true }));
+
+			const rows = () =>
+				[...target.querySelectorAll('.breakdown-item')].map((row) =>
+					[...row.querySelectorAll('span')].map((span) =>
+						span.textContent?.replace(/\s+/g, ' ').trim()
+					)
+				);
+			await vi.waitFor(() => expect(rows()).toHaveLength(5));
+			expect(rows().map(([label, value]) => [label, value?.split(' ')[0]])).toEqual([
+				['Recorded Debt', '10,000.00'],
+				['Accrued Interest', '20.00'],
+				['Batch Management Fee', '5.00'],
+				['Redistributed Debt', '3.00'],
+				['Total', '10,028.00']
+			]);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

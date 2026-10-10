@@ -204,6 +204,19 @@
 	// A trove in a batch is held to MCR + BCR after any adjustment
 	const isInBatch = $derived(loanContext.trove?.isInBatch === true);
 
+	// A redemption left the debt under the minimum. Every adjustment has to
+	// bring it back over (adding collateral alone, or repaying, reverts), so
+	// the only ways out are borrowing or closing.
+	const isZombie = $derived(loanContext.trove?.isZombie === true);
+	// Said next to the disabled button rather than left for the user to guess
+	const minDebtMessage = $derived(
+		hasAnyChange && newDebt >= 0 && !meetsMinDebt(newDebt)
+			? isZombie
+				? `Borrow enough to bring the debt back to at least ${MIN_DEBT_BOLD.toLocaleString('en-US')} BOLD, or close the loan.`
+				: `A loan keeps at least ${MIN_DEBT_BOLD.toLocaleString('en-US')} BOLD of debt. To repay all of it, close the loan.`
+			: null
+	);
+
 	// The resulting position must clear the branch MCR (MCR + BCR in a batch)
 	// and the 2000 BOLD debt floor; adjustTrove reverts otherwise. A full
 	// repay must go through Close, so a sub-floor remaining debt is invalid
@@ -376,6 +389,10 @@
 	<!-- Liquidation-risk acknowledgment gate -->
 	{#if hasAnyChange}
 		<RiskAcknowledgment status={shownStatus} bind:acknowledged />
+	{/if}
+
+	{#if minDebtMessage}
+		<Alert variant="error" title="Below the minimum debt">{minDebtMessage}</Alert>
 	{/if}
 
 	{#if belowBatchFloor}

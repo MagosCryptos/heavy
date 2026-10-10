@@ -461,8 +461,8 @@
 	{#if isZombie}
 		<Alert variant="warning" title="Interest rate locked">
 			This loan's debt was redeemed below the 2,000 BOLD minimum, so the protocol treats it as
-			inactive and rejects rate changes. Add debt or collateral on the Update Loan tab first, then
-			come back.
+			inactive and rejects rate changes. On the Update Loan tab, borrow enough to bring the debt
+			back to at least 2,000 BOLD, or close the loan.
 		</Alert>
 	{/if}
 

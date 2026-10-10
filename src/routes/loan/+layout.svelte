@@ -247,8 +247,8 @@
 			<div class="zombie-alert">
 				<Alert variant="warning" title="Loan redeemed below the minimum">
 					A redemption took this loan's debt under 2,000 BOLD, so the protocol has marked it
-					inactive. You can still add collateral, borrow, repay or close it — but the interest rate
-					is locked and leverage is unavailable until the debt is back above the minimum.
+					inactive. Borrow enough to bring the debt back to at least 2,000 BOLD, or close the loan.
+					Until then the interest rate is locked and leverage is unavailable.
 				</Alert>
 			</div>
 		{/if}

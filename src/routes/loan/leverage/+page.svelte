@@ -379,8 +379,8 @@
 	{#if trove && isZombie}
 		<Alert variant="warning" title="Loan redeemed below the minimum">
 			A redemption took this loan's debt under 2,000 BOLD, so the protocol treats it as inactive and
-			rejects the adjustment leverage changes rely on. Add debt or collateral on the Update Loan tab
-			first, then come back.
+			rejects the adjustment leverage changes rely on. On the Update Loan tab, borrow enough to
+			bring the debt back to at least 2,000 BOLD, or close the loan.
 		</Alert>
 	{:else if trove && !isLeveraged}
 		<Alert variant="info" title="Not a leveraged position">

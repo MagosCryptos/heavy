@@ -42,6 +42,16 @@ const openReth = makeTrove({
 	deposit: 7n * WAD
 });
 
+// A redemption took its debt under the minimum
+const zombieWsteth = makeTrove({
+	id: '1:3',
+	troveId: '3',
+	collateralIndex: 1,
+	collateralSymbol: 'WSTETH',
+	debt: 1500n * WAD,
+	isZombie: true
+});
+
 let cleanup: (() => void) | null = null;
 
 // Mounting a route layout pulls the whole component tree.
@@ -74,7 +84,7 @@ describe('/loan: which loan it shows', () => {
 	beforeEach(() => {
 		vi.resetModules();
 
-		const all = [closedEth, openReth];
+		const all = [closedEth, openReth, zombieWsteth];
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
 				address: '0x1111111111111111111111111111111111111111',
@@ -107,6 +117,21 @@ describe('/loan: which loan it shows', () => {
 
 			expect(target.textContent).toContain('RETH');
 			expect(target.querySelector('.tab-body')).not.toBeNull();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// It said "add collateral, borrow, repay", and adding collateral or
+	// repaying reverts until the debt is back to the minimum
+	it(
+		'tells a zombie loan to borrow back to the minimum, or close',
+		async () => {
+			const target = await mountLayout('?coll=1&trove=3');
+
+			expect(target.textContent).toContain(
+				'Borrow enough to bring the debt back to at least 2,000 BOLD, or close the loan.'
+			);
+			expect(target.textContent).not.toContain('add collateral, borrow, repay');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

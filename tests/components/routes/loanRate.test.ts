@@ -316,6 +316,22 @@ describe('loan rate page', () => {
 		);
 	});
 
+	// "Add debt or collateral" both revert on a zombie loan; only borrowing
+	// back over the minimum, or closing, gets out of it
+	it(
+		'tells a zombie loan to borrow back to the minimum, or close',
+		async () => {
+			const target = await mountPage(makeTrove({ debt: 1500n * WAD, isZombie: true }));
+			await tick();
+
+			expect(target.textContent?.replace(/\s+/g, ' ')).toContain(
+				'borrow enough to bring the debt back to at least 2,000 BOLD, or close the loan'
+			);
+			expect(target.textContent).not.toContain('Add debt or collateral');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	describe('leaving a delegate', () => {
 		// A batch rate whose percentage does not survive a Number round-trip:
 		// parsing the displayed value back gives a different bigint.

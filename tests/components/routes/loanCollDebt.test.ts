@@ -318,4 +318,42 @@ describe('loan update tab', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+
+	// Adding collateral or repaying a zombie loan reverts until the debt is
+	// back to the minimum; the page said "add collateral / repay" and then
+	// disabled the button with no reason
+	it(
+		'tells a zombie loan to borrow back to the minimum, or close',
+		async () => {
+			const target = await mountPage(makeTrove({ debt: 1500n * WAD, isZombie: true }));
+			fill(target, ['1', '']);
+			await tick();
+
+			expect(target.textContent).toContain(
+				'Borrow enough to bring the debt back to at least 2,000 BOLD, or close the loan.'
+			);
+			expect(submitButton(target).disabled).toBe(true);
+
+			fill(target, ['1', '600']);
+			await tick();
+			expect(target.textContent).not.toContain('Below the minimum debt');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'says why a repayment past the minimum debt is refused',
+		async () => {
+			const target = await mountPage();
+			await switchToRemove(target);
+			fill(target, ['', '8500']);
+			await tick();
+
+			expect(target.textContent).toContain(
+				'A loan keeps at least 2,000 BOLD of debt. To repay all of it, close the loan.'
+			);
+			expect(submitButton(target).disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 });
