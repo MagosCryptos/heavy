@@ -6,7 +6,7 @@
 		InitiativeBribe,
 		Vote
 	} from '#lib/types/index.js';
-	import { Amount } from '#lib/components/display/index.js';
+	import { Amount, TokenLabel } from '#lib/components/display/index.js';
 	import { Button, Slider } from '#lib/components/ui/index.js';
 	import { votingPower } from '#lib/stores/governance.svelte.js';
 	import { isInitiativeStatusActive, INITIATIVE_STATUS_LABELS } from '#lib/governance/index.js';
@@ -100,9 +100,10 @@
 						<Amount value={formattedBoldBribe} decimals={2} suffix=" BOLD" />
 					</span>
 				{/if}
-				{#if formattedTokenBribe > 0 && bribe.tokenSymbol}
+				{#if formattedTokenBribe > 0}
 					<span class="bribe-amount">
-						<Amount value={formattedTokenBribe} decimals={2} suffix={` ${bribe.tokenSymbol}`} />
+						<Amount value={formattedTokenBribe} decimals={2} />
+						<TokenLabel symbol={bribe.tokenSymbol} address={bribe.tokenAddress} />
 					</span>
 				{/if}
 			</div>

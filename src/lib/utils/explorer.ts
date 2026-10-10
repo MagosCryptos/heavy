@@ -1,6 +1,13 @@
 // External explorer links for troves and addresses
 
 import type { Address } from '#lib/types/index.js';
+import { CHAIN_CONFIG } from '#lib/web3/env.js';
+
+/** The chain's block explorer page for a token or account */
+export function getAddressExplorerUrl(address: Address): string {
+	const base = CHAIN_CONFIG.blockExplorer?.url ?? 'https://etherscan.io';
+	return `${base.replace(/\/$/, '')}/address/${address}`;
+}
 
 // Explorer configurations
 export const TROVE_EXPLORERS = {

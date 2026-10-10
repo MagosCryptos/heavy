@@ -36,6 +36,7 @@ let store: {
 
 let mockReadContracts: ReturnType<typeof vi.fn>;
 let mockUserHistory: ReturnType<typeof vi.fn>;
+let mockTotalHistory: ReturnType<typeof vi.fn>;
 let cleanup: (() => void) | null = null;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -80,6 +81,7 @@ describe('ClaimBribesPanel scan', () => {
 			contracts.map((_, i) => (i % 2 === 0 ? false : [0n, 0n, 0n]))
 		);
 		mockUserHistory = vi.fn(async () => []);
+		mockTotalHistory = vi.fn(async () => []);
 
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
 			...(await importOriginal<typeof import('@wagmi/core')>()),
@@ -101,7 +103,7 @@ describe('ClaimBribesPanel scan', () => {
 				},
 				initiativeBribes: {},
 				fetchUserAllocationHistory: mockUserHistory,
-				fetchTotalAllocationHistory: vi.fn(async () => [])
+				fetchTotalAllocationHistory: mockTotalHistory
 			}
 		}));
 	});
@@ -151,6 +153,52 @@ describe('ClaimBribesPanel scan', () => {
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 			// The reads that went out are the new epoch's: completed epochs end at 10
 			expect(lastEpochRead(mockReadContracts.mock.calls[0]!)).toBe(10n);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+	// Each initiative pays its own token, and the summary added them all into
+	// one "Total Tokens" number
+	it(
+		'lists each bribe token by address, without summing different tokens',
+		async () => {
+			const TOKEN_A = '0x00000000000000000000000000000000000000aa' as const;
+			const TOKEN_B = '0x00000000000000000000000000000000000000bb' as const;
+			const OTHER = '0x3333333333333333333333333333333333333333' as const;
+			store.initiatives = [
+				{ ...initiative, bribeToken: TOKEN_A },
+				{ ...initiative, address: OTHER, name: 'Other bribes', bribeToken: TOKEN_B }
+			];
+			// The user's 1 LQTY and the initiative's 2 at every epoch: half of what's left
+			mockUserHistory.mockImplementation(async () => [
+				{
+					epoch: 1,
+					initiative: INITIATIVE,
+					voteLQTY: 1n,
+					vetoLQTY: 0n,
+					voteOffset: 0n,
+					vetoOffset: 0n
+				},
+				{ epoch: 1, initiative: OTHER, voteLQTY: 1n, vetoLQTY: 0n, voteOffset: 0n, vetoOffset: 0n }
+			]);
+			mockTotalHistory.mockImplementation(async () => [
+				{ epoch: 1, voteLQTY: 2n, vetoLQTY: 0n, voteOffset: 0n, vetoOffset: 0n }
+			]);
+			// Only the last completed epoch has a bribe: 10 tokens left
+			mockReadContracts.mockImplementation(async (_config, { contracts }) =>
+				contracts.map((_: unknown, i: number) =>
+					i % 2 === 0
+						? false
+						: i === contracts.length - 1
+							? [0n, 10n * 10n ** 18n, 0n]
+							: [0n, 0n, 0n]
+				)
+			);
+			const { target } = await mountPanel();
+
+			await vi.waitFor(() => expect(target.querySelectorAll('.bribe-item')).toHaveLength(2));
+			const links = [...target.querySelectorAll<HTMLAnchorElement>('.bribe-item a.token-address')];
+			expect(links.map((a) => a.title)).toEqual([TOKEN_A, TOKEN_B]);
+			expect(target.querySelector('.bribes-summary')?.textContent).not.toContain('Total Tokens');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

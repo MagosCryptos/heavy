@@ -29,6 +29,45 @@ describe('InitiativeRow', () => {
 		});
 	}
 
+	// A token's own symbol() can claim to be any token; the address says which
+	it('names a bribe token by its address as well as its symbol', () => {
+		const token = '0x00000000000000000000000000000000000000aa' as const;
+		const component = mountRow({
+			initiative: { ...initiative, isBribeInitiative: true, bribeToken: token },
+			bribe: {
+				address: initiative.address,
+				boldAmount: 0n,
+				tokenAmount: 25n * 10n ** 18n,
+				tokenAddress: token,
+				tokenSymbol: 'USDC'
+			}
+		});
+		flushSync();
+
+		const link = document.querySelector<HTMLAnchorElement>('.bribe-info a.token-address');
+		expect(document.querySelector('.bribe-info')?.textContent).toContain('USDC');
+		expect(link?.href).toBe(`https://etherscan.io/address/${token}`);
+		expect(link?.textContent).toBe('0x0000…00aa');
+		unmount(component);
+	});
+
+	it('still shows a token bribe whose symbol couldn’t be read', () => {
+		const token = '0x00000000000000000000000000000000000000aa' as const;
+		const component = mountRow({
+			initiative: { ...initiative, isBribeInitiative: true, bribeToken: token },
+			bribe: {
+				address: initiative.address,
+				boldAmount: 0n,
+				tokenAmount: 25n * 10n ** 18n,
+				tokenAddress: token
+			}
+		});
+		flushSync();
+
+		expect(document.querySelector('.bribe-info')?.textContent).toContain('Unknown token');
+		unmount(component);
+	});
+
 	it('reports the numeric slider value through onVoteChange', () => {
 		const onVoteChange = vi.fn();
 		const component = mountRow({ userVote: 'for', userAllocationPercent: 10, onVoteChange });

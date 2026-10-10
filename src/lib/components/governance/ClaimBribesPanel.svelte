@@ -4,7 +4,7 @@
 	import { governance, wallet } from '#lib/stores/index.js';
 	import { votingPower, EPOCH_DURATION } from '#lib/stores/governance.svelte.js';
 	import { Button, Alert, LoadingSpinner } from '#lib/components/ui/index.js';
-	import { Amount, TokenAmount } from '#lib/components/display/index.js';
+	import { Amount, TokenAmount, TokenLabel } from '#lib/components/display/index.js';
 	import {
 		txContext,
 		getClaimBribesFlowDefinition,
@@ -24,6 +24,7 @@
 		boldAmount: bigint;
 		tokenAmount: bigint;
 		tokenSymbol?: string;
+		tokenAddress?: Address;
 		prevLQTYAllocationEpoch: bigint;
 		prevTotalLQTYAllocationEpoch: bigint;
 	}
@@ -59,11 +60,9 @@
 			: null
 	);
 
-	// Total claimable amounts
+	// Total claimable BOLD. Bribe tokens differ per initiative, so they have
+	// no total: one summed every token's amount into a single number.
 	const totalClaimableBold = $derived(claimableBribes.reduce((sum, b) => sum + b.boldAmount, 0n));
-	const totalClaimableTokens = $derived(
-		claimableBribes.reduce((sum, b) => sum + b.tokenAmount, 0n)
-	);
 
 	// Check if user has any claimable bribes
 	const hasClaimableBribes = $derived(claimableBribes.length > 0);
@@ -187,6 +186,7 @@
 						boldAmount,
 						tokenAmount,
 						tokenSymbol: bribe?.tokenSymbol,
+						tokenAddress: initiative.bribeToken,
 						prevLQTYAllocationEpoch: BigInt(userAllocation.epoch),
 						prevTotalLQTYAllocationEpoch: BigInt(totalAllocation.epoch)
 					});
@@ -291,12 +291,6 @@
 				<span class="summary-label">Total BOLD</span>
 				<TokenAmount value={Number(totalClaimableBold) / 1e18} symbol="BOLD" />
 			</div>
-			{#if totalClaimableTokens > 0n}
-				<div class="summary-item">
-					<span class="summary-label">Total Tokens</span>
-					<Amount value={Number(totalClaimableTokens) / 1e18} decimals={4} />
-				</div>
-			{/if}
 		</div>
 
 		<div class="bribes-list">
@@ -313,7 +307,7 @@
 						{#if bribe.tokenAmount > 0n}
 							<span class="token-amount">
 								<Amount value={Number(bribe.tokenAmount) / 1e18} decimals={4} />
-								{bribe.tokenSymbol ?? 'tokens'}
+								<TokenLabel symbol={bribe.tokenSymbol} address={bribe.tokenAddress} />
 							</span>
 						{/if}
 					</div>
