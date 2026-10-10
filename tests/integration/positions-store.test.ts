@@ -212,30 +212,29 @@ describe('PositionsStore Integration', () => {
 			expect(positions.earnPositions).toEqual([]);
 		});
 
-		it('handles partial contract failures with allowFailure', async () => {
+		// A failed read became 0n: a zero gain on screen, and a zero
+		// initialValue, which picks claimAllCollGains for a live deposit
+		it('reports a partial failure and keeps the last good positions', async () => {
 			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
 			const { positions } = await import('#lib/stores/positions.svelte.js');
 
-			// First branch has some failed calls - should default to 0n
+			mockReadContracts.mockResolvedValue(createMockContractResults(1000n, 300n, 500n));
+			await positions.fetchEarnPositions();
+
 			mockReadContracts
 				.mockResolvedValueOnce([
 					{ result: 1000n, status: 'success' },
 					{ result: undefined, status: 'failure', error: new Error('Failed') },
 					{ result: 500n, status: 'success' },
-					{ result: undefined, status: 'failure', error: new Error('Failed') },
-					{ result: undefined, status: 'failure', error: new Error('Failed') }
+					{ result: 0n, status: 'success' },
+					{ result: 1000n, status: 'success' }
 				])
 				.mockResolvedValueOnce(createMockContractResults(0n, 0n, 0n))
 				.mockResolvedValueOnce(createMockContractResults(0n, 0n, 0n));
-
 			await positions.fetchEarnPositions();
 
-			// Should still have positions, with failed values defaulting to 0n
-			expect(positions.earnPositions).toHaveLength(3);
-			const ethPosition = positions.earnPositions[0];
-			expect(ethPosition.deposit).toBe(1000n);
-			expect(ethPosition.collGain).toBe(0n); // Failed, defaults to 0n
-			expect(ethPosition.yieldGain).toBe(500n);
+			expect(positions.earnError?.message).toBe('Failed to read ETH stability pool deposit');
+			expect(positions.getEarnPosition('ETH')?.collGain).toBe(300n);
 		});
 
 		it('includes stashed collateral in the claimable collGain', async () => {
@@ -417,7 +416,7 @@ describe('PositionsStore Integration', () => {
 			expect(position?.initialDeposit).toBe(1000n * 10n ** 18n);
 		});
 
-		it('defaults initialDeposit to 0n when the read fails', async () => {
+		it('has no position, rather than a zero one, when the read fails', async () => {
 			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
 			const { positions } = await import('#lib/stores/positions.svelte.js');
 
@@ -425,7 +424,8 @@ describe('PositionsStore Integration', () => {
 
 			await positions.fetchEarnPositions();
 
-			expect(positions.getEarnPosition('ETH')?.initialDeposit).toBe(0n);
+			expect(positions.getEarnPosition('ETH')).toBeUndefined();
+			expect(positions.earnError).toBeInstanceOf(Error);
 		});
 	});
 

@@ -12,8 +12,18 @@ class PricesStore {
 		RETH: undefined
 	});
 
+	// Prices that aren't the oracle's current one: the lastGoodPrice
+	// fallback, or a previous price kept when no read worked. They looked the
+	// same as a fresh price.
+	stale = $state<Record<CollateralSymbol, boolean>>({
+		ETH: false,
+		WSTETH: false,
+		RETH: false
+	});
+
 	loading = $state(false);
 	error = $state<Error | null>(null);
+	// When every price was last fresh
 	lastUpdated = $state<Date | null>(null);
 
 	// Derived formatted prices (as numbers)
@@ -36,11 +46,13 @@ class PricesStore {
 	 * the lastGoodPrice storage slot stays frozen at its shutdown-time value.
 	 * fetchPrice is state-mutating, so it must run as an eth_call simulation;
 	 * the zero address lets it run without a connected wallet.
+	 *
+	 * Returns whether the price came from the oracle (fresh), the fallback
+	 * (stale), or neither.
 	 */
-	/** Returns true if a price (primary or fallback) was obtained. */
-	async fetchPrice(branchId: BranchId): Promise<boolean> {
+	async fetchPrice(branchId: BranchId): Promise<'fresh' | 'stale' | 'failed'> {
 		const branch = BRANCHES[branchId];
-		if (!branch) return false;
+		if (!branch) return 'failed';
 
 		const PriceFeed = getBranchContract(branchId, 'PriceFeed');
 
@@ -57,7 +69,8 @@ class PricesStore {
 				...this.prices,
 				[branch.symbol]: price
 			};
-			return true;
+			this.stale[branch.symbol] = false;
+			return 'fresh';
 		} catch (e) {
 			// lastGoodPrice never reverts, but can be stale on shutdown branches
 			try {
@@ -70,11 +83,13 @@ class PricesStore {
 					...this.prices,
 					[branch.symbol]: price as bigint
 				};
-				return true;
+				this.stale[branch.symbol] = true;
+				return 'stale';
 			} catch (fallbackError) {
 				console.warn(`Could not fetch price for ${branch.symbol}, keeping previous value`);
 				// Don't clear the price on error, keep the old value
-				return false;
+				this.stale[branch.symbol] = true;
+				return 'failed';
 			}
 		}
 	}
@@ -90,7 +105,7 @@ class PricesStore {
 
 		try {
 			// fetchPrice never rethrows (it falls back to lastGoodPrice), so it
-			// reports success per-branch; surface a real error if any branch had
+			// reports per branch; surface a real error if any branch had
 			// neither a fresh price nor a usable fallback.
 			const results = await Promise.all([
 				this.fetchPrice(0),
@@ -98,10 +113,10 @@ class PricesStore {
 				this.fetchPrice(2)
 			]);
 
-			this.error = results.every((ok) => ok)
-				? null
-				: new Error('Failed to fetch one or more prices');
-			this.lastUpdated = new Date();
+			this.error = results.includes('failed')
+				? new Error('Failed to fetch one or more prices')
+				: null;
+			if (results.every((result) => result === 'fresh')) this.lastUpdated = new Date();
 		} catch (e) {
 			this.error = e instanceof Error ? e : new Error('Failed to fetch prices');
 			console.error('Failed to fetch prices:', e);
@@ -115,6 +130,11 @@ class PricesStore {
 	 */
 	getPrice(symbol: CollateralSymbol): number | undefined {
 		return this.formattedPrices[symbol];
+	}
+
+	/** Whether the symbol's price isn't the oracle's current one */
+	isStale(symbol: CollateralSymbol): boolean {
+		return this.stale[symbol];
 	}
 
 	/**

@@ -92,10 +92,8 @@ export interface PoolStats {
 	symbol: CollateralSymbol;
 	totalDeposits: bigint;
 	collBalance: bigint;
-	// Entire branch debt (BorrowerOperations.getEntireBranchDebt); null when
-	// the read failed — a 0n default would false-flag the branch as
-	// redemption-shielded (0n >= 0n)
-	branchDebt: bigint | null;
+	// Entire branch debt (BorrowerOperations.getEntireBranchDebt)
+	branchDebt: bigint;
 }
 
 // Batch delegation types

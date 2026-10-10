@@ -62,7 +62,7 @@
 				collateralSymbol: p.symbol,
 				depositAmount: Number(p.deposit) / 1e18,
 				earnedAmount: Number(p.collGain) / 1e18,
-				apr: liquityStats.getSpApy(p.symbol as CollateralSymbol) ?? 0,
+				apr: liquityStats.getSpApy(p.symbol as CollateralSymbol),
 				href: resolve('/earn/[pool]', { pool: p.symbol.toLowerCase() })
 			}))
 	);
@@ -125,22 +125,22 @@
 		{
 			symbol: 'ETH',
 			name: 'ETH Stability Pool',
-			apr: liquityStats.getSpApy('ETH') ?? 0,
-			aprWeekly: liquityStats.getSpApy7d('ETH') ?? 0,
+			apr: liquityStats.getSpApy('ETH'),
+			aprWeekly: liquityStats.getSpApy7d('ETH'),
 			poolSize: formatTvl(pools.getPool('ETH')?.totalDeposits)
 		},
 		{
 			symbol: 'WSTETH',
 			name: 'wstETH Stability Pool',
-			apr: liquityStats.getSpApy('WSTETH') ?? 0,
-			aprWeekly: liquityStats.getSpApy7d('WSTETH') ?? 0,
+			apr: liquityStats.getSpApy('WSTETH'),
+			aprWeekly: liquityStats.getSpApy7d('WSTETH'),
 			poolSize: formatTvl(pools.getPool('WSTETH')?.totalDeposits)
 		},
 		{
 			symbol: 'RETH',
 			name: 'rETH Stability Pool',
-			apr: liquityStats.getSpApy('RETH') ?? 0,
-			aprWeekly: liquityStats.getSpApy7d('RETH') ?? 0,
+			apr: liquityStats.getSpApy('RETH'),
+			aprWeekly: liquityStats.getSpApy7d('RETH'),
 			poolSize: formatTvl(pools.getPool('RETH')?.totalDeposits)
 		}
 	]);
@@ -250,6 +250,14 @@
 							<td>
 								{#if coll.price !== undefined}
 									${coll.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+									{#if prices.isStale(coll.symbol as CollateralSymbol)}
+										<span
+											class="stale-price"
+											title="The oracle couldn't be read. This is the last price the protocol recorded."
+										>
+											last recorded
+										</span>
+									{/if}
 								{:else if prices.loading}
 									<LoadingSpinner size="sm" />
 								{:else}
@@ -307,8 +315,20 @@
 									<span class="pool-name">{pool.name}</span>
 								</div>
 							</td>
-							<td class="apr"><Amount value={pool.apr} decimals={1} suffix="%" /></td>
-							<td><Amount value={pool.aprWeekly} decimals={1} suffix="%" /></td>
+							<td class="apr">
+								{#if pool.apr === null}
+									—
+								{:else}
+									<Amount value={pool.apr} decimals={1} suffix="%" />
+								{/if}
+							</td>
+							<td>
+								{#if pool.aprWeekly === null}
+									—
+								{:else}
+									<Amount value={pool.aprWeekly} decimals={1} suffix="%" />
+								{/if}
+							</td>
 							<td>
 								{#if pools.loading}
 									<LoadingSpinner size="sm" />
@@ -353,6 +373,13 @@
 		font-size: var(--text-xs);
 		font-weight: var(--weight-medium);
 		color: var(--color-positive);
+		white-space: nowrap;
+	}
+
+	.stale-price {
+		display: block;
+		font-size: var(--text-xs);
+		color: var(--color-warning);
 		white-space: nowrap;
 	}
 

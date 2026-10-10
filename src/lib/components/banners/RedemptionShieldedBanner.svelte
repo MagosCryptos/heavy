@@ -27,7 +27,6 @@
 	const headroom = $derived.by(() => {
 		if (shielded.length !== 1) return '';
 		const pool = shielded[0];
-		if (pool.branchDebt === null) return '';
 		return compactFormat.format(Number(pool.totalDeposits - pool.branchDebt) / 1e18);
 	});
 </script>

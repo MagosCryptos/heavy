@@ -116,6 +116,20 @@ describe('PricesStore Integration', () => {
 			expect(prices.prices.ETH).toBe(ETH_PRICE);
 		});
 
+		// A fallback price looked the same as a fresh one
+		it('flags a lastGoodPrice fallback as stale until a fresh price comes', async () => {
+			const { prices } = await import('#lib/stores/prices.svelte.js');
+
+			mockSimulateContract.mockRejectedValueOnce(new Error('RPC rejected simulation'));
+			mockReadContract.mockResolvedValueOnce(ETH_PRICE);
+			expect(await prices.fetchPrice(0)).toBe('stale');
+			expect(prices.isStale('ETH')).toBe(true);
+
+			mockSimulateContract.mockResolvedValueOnce(simResult(ETH_PRICE));
+			expect(await prices.fetchPrice(0)).toBe('fresh');
+			expect(prices.isStale('ETH')).toBe(false);
+		});
+
 		it('keeps existing price when both methods fail', async () => {
 			const { prices } = await import('#lib/stores/prices.svelte.js');
 
@@ -211,6 +225,27 @@ describe('PricesStore Integration', () => {
 			await prices.fetchAllPrices();
 
 			expect(prices.lastUpdated).toEqual(testDate);
+		});
+
+		it('keeps lastUpdated when a price had to fall back', async () => {
+			const { prices } = await import('#lib/stores/prices.svelte.js');
+
+			vi.setSystemTime(new Date('2026-01-03T12:00:00Z'));
+			mockSimulateContract.mockResolvedValue(simResult(ETH_PRICE));
+			await prices.fetchAllPrices();
+
+			vi.setSystemTime(new Date('2026-01-03T12:00:30Z'));
+			mockSimulateContract.mockImplementation((_config, { address }) =>
+				address?.includes('1PriceFeed')
+					? Promise.reject(new Error('Failed'))
+					: Promise.resolve(simResult(ETH_PRICE))
+			);
+			mockReadContract.mockResolvedValue(ETH_PRICE);
+			await prices.fetchAllPrices();
+
+			expect(prices.lastUpdated).toEqual(new Date('2026-01-03T12:00:00Z'));
+			expect(prices.isStale('WSTETH')).toBe(true);
+			expect(prices.error).toBeNull();
 		});
 
 		it('clears error on successful fetch', async () => {

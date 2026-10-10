@@ -15,7 +15,8 @@
 	import type { BranchId } from '#lib/types/index.js';
 
 	// Real token balances from the chain
-	let balances = $state<{ symbol: string; name: string; balance: number }[]>([]);
+	// A balance is null when its read failed; it shows as "—", not 0
+	let balances = $state<{ symbol: string; name: string; balance: number | null }[]>([]);
 	let loadingBalances = $state(false);
 
 	async function loadBalances(isCancelled: () => boolean = () => false) {
@@ -58,14 +59,15 @@
 
 			if (isCancelled()) return;
 
-			const toNumber = (value: unknown) => (typeof value === 'bigint' ? Number(value) / 1e18 : 0);
+			const toNumber = (read: (typeof erc20s)[number]) =>
+				read.status === 'success' ? Number(read.result) / 1e18 : null;
 
 			balances = [
 				{ symbol: 'ETH', name: 'Ethereum', balance: Number(native.value) / 1e18 },
-				{ symbol: 'wstETH', name: 'Lido Staked ETH', balance: toNumber(erc20s[0].result) },
-				{ symbol: 'rETH', name: 'Rocket Pool ETH', balance: toNumber(erc20s[1].result) },
-				{ symbol: 'BOLD', name: 'BOLD Stablecoin', balance: toNumber(erc20s[2].result) },
-				{ symbol: 'LQTY', name: 'LQTY Token', balance: toNumber(erc20s[3].result) }
+				{ symbol: 'wstETH', name: 'Lido Staked ETH', balance: toNumber(erc20s[0]) },
+				{ symbol: 'rETH', name: 'Rocket Pool ETH', balance: toNumber(erc20s[1]) },
+				{ symbol: 'BOLD', name: 'BOLD Stablecoin', balance: toNumber(erc20s[2]) },
+				{ symbol: 'LQTY', name: 'LQTY Token', balance: toNumber(erc20s[3]) }
 			];
 		} catch (error) {
 			console.error('Failed to load token balances:', error);
@@ -243,7 +245,11 @@
 								<span class="token-symbol">{token.symbol}</span>
 							</div>
 						</div>
-						<TokenAmount value={token.balance} symbol={token.symbol} showIcon={false} />
+						{#if token.balance === null}
+							<span class="balance-unknown">—</span>
+						{:else}
+							<TokenAmount value={token.balance} symbol={token.symbol} showIcon={false} />
+						{/if}
 					</div>
 				{/each}
 			</div>
@@ -398,5 +404,9 @@
 	.balances-empty {
 		color: var(--color-content-alt);
 		margin: 0;
+	}
+
+	.balance-unknown {
+		color: var(--color-content-alt);
 	}
 </style>

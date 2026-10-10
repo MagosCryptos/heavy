@@ -15,7 +15,8 @@
 		/** null when unknown (no price) */
 		riskLevel?: 'low' | 'medium' | 'high' | 'critical' | null;
 		interestRate?: number;
-		apr?: number;
+		/** null when unknown (no stats) */
+		apr?: number | null;
 		href?: string;
 	}
 
@@ -107,7 +108,9 @@
 				</div>
 				<div class="stat">
 					<span class="stat-label">APR</span>
-					<span class="stat-value"><Amount value={apr} decimals={2} suffix="%" /></span>
+					<span class="stat-value">
+						{#if apr === null}—{:else}<Amount value={apr} decimals={2} suffix="%" />{/if}
+					</span>
 				</div>
 			</div>
 		{:else}

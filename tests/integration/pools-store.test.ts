@@ -187,26 +187,25 @@ describe('PoolsStore Integration', () => {
 			expect(pools.loading).toBe(false);
 		});
 
-		it('handles partial contract failures with allowFailure', async () => {
+		// A failed read became 0n, which showed an empty pool
+		it('reports a partial failure and keeps the last good stats', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
-			// First call has partial failure
+			mockReadContracts.mockResolvedValue(createMockPoolResults(ETH_DEPOSITS, ETH_COLL));
+			await pools.fetchPoolStats();
+
 			mockReadContracts
 				.mockResolvedValueOnce([
 					{ result: ETH_DEPOSITS, status: 'success' },
 					{ result: undefined, status: 'failure', error: new Error('Failed') },
-					{ result: undefined, status: 'failure', error: new Error('Failed') }
+					{ result: 0n, status: 'success' }
 				])
 				.mockResolvedValueOnce(createMockPoolResults(WSTETH_DEPOSITS, WSTETH_COLL))
 				.mockResolvedValueOnce(createMockPoolResults(RETH_DEPOSITS, RETH_COLL));
-
 			await pools.fetchPoolStats();
 
-			// Should still have pools, with failed value defaulting to 0n
-			expect(pools.pools).toHaveLength(3);
-			const ethPool = pools.pools[0];
-			expect(ethPool.totalDeposits).toBe(ETH_DEPOSITS);
-			expect(ethPool.collBalance).toBe(0n); // Failed, defaults to 0n
+			expect(pools.error?.message).toBe('Failed to read ETH pool stats');
+			expect(pools.getPool('ETH')?.collBalance).toBe(ETH_COLL);
 		});
 
 		it('clears previous error on successful fetch', async () => {
@@ -322,9 +321,8 @@ describe('PoolsStore Integration', () => {
 
 			await pools.fetchPoolStats();
 
-			// 0n deposits >= 0n debt would false-flag — a failed read maps to
-			// null and is excluded
-			expect(pools.pools[0].branchDebt).toBeNull();
+			// 0n deposits >= 0n debt would false-flag; a failed read loads no stats
+			expect(pools.getPool('ETH')).toBeUndefined();
 			expect(pools.isBranchShielded('ETH')).toBe(false);
 		});
 

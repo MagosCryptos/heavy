@@ -2,6 +2,7 @@ import { readContracts } from '@wagmi/core';
 import type { BranchId, CollateralSymbol, PoolStats } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
+import { requireResults } from '#lib/web3/results.js';
 
 // Svelte 5 runes-based pools store
 class PoolsStore {
@@ -24,10 +25,8 @@ class PoolsStore {
 
 	// Branches whose stability pool covers the entire branch debt: a
 	// redemption there is fully offset, so borrowers are shielded from it
-	// (upstream parity: inclusive >=; failed debt reads are never shielded)
-	shieldedBranches = $derived(
-		this.pools.filter((p) => p.branchDebt !== null && p.totalDeposits >= p.branchDebt)
-	);
+	// (upstream parity: inclusive >=)
+	shieldedBranches = $derived(this.pools.filter((p) => p.totalDeposits >= p.branchDebt));
 
 	/**
 	 * Fetch pool stats for all branches
@@ -45,30 +44,36 @@ class PoolsStore {
 					const SP = getBranchContract(branch.id as BranchId, 'StabilityPool');
 					const BO = getBranchContract(branch.id as BranchId, 'BorrowerOperations');
 
-					const results = await readContracts(wagmiConfig, {
-						contracts: [
-							{
-								...SP,
-								functionName: 'getTotalBoldDeposits'
-							},
-							{
-								...SP,
-								functionName: 'getCollBalance'
-							},
-							{
-								...BO,
-								functionName: 'getEntireBranchDebt'
-							}
-						],
-						allowFailure: true
-					});
+					// A failed read throws, and the last good stats stay. A zero
+					// in its place showed an empty pool, and a zero debt marked
+					// the branch shielded.
+					const [totalDeposits, collBalance, branchDebt] = requireResults(
+						await readContracts(wagmiConfig, {
+							contracts: [
+								{
+									...SP,
+									functionName: 'getTotalBoldDeposits'
+								},
+								{
+									...SP,
+									functionName: 'getCollBalance'
+								},
+								{
+									...BO,
+									functionName: 'getEntireBranchDebt'
+								}
+							],
+							allowFailure: true
+						}),
+						`${branch.symbol} pool stats`
+					);
 
 					return {
 						branchId: branch.id as BranchId,
 						symbol: branch.symbol,
-						totalDeposits: (results[0].result as bigint) ?? 0n,
-						collBalance: (results[1].result as bigint) ?? 0n,
-						branchDebt: (results[2].result as bigint) ?? null
+						totalDeposits,
+						collBalance,
+						branchDebt
 					};
 				})
 			);

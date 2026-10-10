@@ -3,6 +3,7 @@ import type { Address, BranchId, CollateralSymbol, EarnPosition } from '#lib/typ
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
 import { wallet } from './wallet.svelte';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
+import { requireResults } from '#lib/web3/results.js';
 
 // Svelte 5 runes-based positions store
 class PositionsStore {
@@ -40,49 +41,55 @@ class PositionsStore {
 				BRANCHES.map(async (branch) => {
 					const SP = getBranchContract(branch.id as BranchId, 'StabilityPool');
 
-					const results = await readContracts(wagmiConfig, {
-						contracts: [
-							{
-								...SP,
-								functionName: 'getCompoundedBoldDeposit',
-								args: [address]
-							},
-							{
-								...SP,
-								functionName: 'getDepositorCollGain',
-								args: [address]
-							},
-							{
-								...SP,
-								functionName: 'getDepositorYieldGainWithPending',
-								args: [address]
-							},
-							{
-								...SP,
-								functionName: 'stashedColl',
-								args: [address]
-							},
-							{
-								...SP,
-								functionName: 'deposits',
-								args: [address]
-							}
-						],
-						allowFailure: true
-					});
+					// A failed read throws, rather than showing a zero deposit or
+					// gain, and a zero initialValue picked claimAllCollGains
+					// for a deposit that still has one
+					const [deposit, collGain, yieldGain, stashedColl, initialDeposit] = requireResults(
+						await readContracts(wagmiConfig, {
+							contracts: [
+								{
+									...SP,
+									functionName: 'getCompoundedBoldDeposit',
+									args: [address]
+								},
+								{
+									...SP,
+									functionName: 'getDepositorCollGain',
+									args: [address]
+								},
+								{
+									...SP,
+									functionName: 'getDepositorYieldGainWithPending',
+									args: [address]
+								},
+								{
+									...SP,
+									functionName: 'stashedColl',
+									args: [address]
+								},
+								{
+									...SP,
+									functionName: 'deposits',
+									args: [address]
+								}
+							],
+							allowFailure: true
+						}),
+						`${branch.symbol} stability pool deposit`
+					);
 
 					return {
 						branchId: branch.id as BranchId,
 						symbol: branch.symbol,
-						deposit: (results[0].result as bigint) ?? 0n,
+						deposit,
 						// Recorded initialValue — see EarnPosition.initialDeposit
-						initialDeposit: (results[4].result as bigint) ?? 0n,
+						initialDeposit,
 						// Claimable collateral = pending gain + previously stashed.
 						// Compounding (withdrawFromSP(0, false)) moves the pending
 						// gain into stashedColl — without it, claimable would
 						// wrongly show 0 after a compound.
-						collGain: ((results[1].result as bigint) ?? 0n) + ((results[3].result as bigint) ?? 0n),
-						yieldGain: (results[2].result as bigint) ?? 0n
+						collGain: collGain + stashedColl,
+						yieldGain
 					};
 				})
 			);

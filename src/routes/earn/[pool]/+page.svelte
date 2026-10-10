@@ -97,7 +97,8 @@
 	// Get real position data if available
 	const userPosition = $derived(positions.earnPositions.find((p) => p.symbol === pool));
 	const poolData = $derived({
-		apr: liquityStats.getSpApy(pool as CollateralSymbol) ?? 0,
+		// null when the stats API has no figure; shown as "—", not 0%
+		apr: liquityStats.getSpApy(pool as CollateralSymbol),
 		// Collateral gains are in the pool's collateral; yield gains are BOLD
 		yourDeposit: userPosition ? Number(userPosition.deposit) / 1e18 : 0,
 		earnedRewards: userPosition ? Number(userPosition.collGain) / 1e18 : 0,
@@ -266,15 +267,30 @@
 		<div class="pool-stats">
 			<div class="stat-card">
 				<span class="stat-label">Your Deposit</span>
-				<TokenAmount value={poolData.yourDeposit} symbol="BOLD" size="lg" />
+				<!-- No position means not loaded or not readable, which isn't a zero -->
+				{#if userPosition}
+					<TokenAmount value={poolData.yourDeposit} symbol="BOLD" size="lg" />
+				{:else}
+					<span class="unknown">—</span>
+				{/if}
 			</div>
 			<div class="stat-card">
 				<span class="stat-label">Earned Rewards</span>
-				<TokenAmount value={poolData.earnedRewards} symbol={pool} size="lg" />
+				{#if userPosition}
+					<TokenAmount value={poolData.earnedRewards} symbol={pool} size="lg" />
+				{:else}
+					<span class="unknown">—</span>
+				{/if}
 			</div>
 			<div class="stat-card">
 				<span class="stat-label">Pool APR</span>
-				<span class="apr"><Amount value={poolData.apr} decimals={1} suffix="%" size="lg" /></span>
+				<span class="apr">
+					{#if poolData.apr === null}
+						—
+					{:else}
+						<Amount value={poolData.apr} decimals={1} suffix="%" size="lg" />
+					{/if}
+				</span>
 			</div>
 		</div>
 
@@ -434,6 +450,11 @@
 		font-size: var(--text-xl);
 		font-weight: var(--weight-bold);
 		color: var(--color-positive);
+	}
+
+	.unknown {
+		font-size: var(--text-xl);
+		color: var(--color-content-alt);
 	}
 
 	.pool-actions {

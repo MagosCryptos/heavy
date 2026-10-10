@@ -101,6 +101,22 @@ describe('earn pool page: deposit amount', () => {
 		vi.resetModules();
 	});
 
+	// With no stats figure the APR showed "0.0%", and with no position read
+	// the deposit and rewards showed zero
+	it(
+		'shows an unknown APR, deposit and rewards as "—", not zero',
+		async () => {
+			const target = await mountPage();
+			await settle();
+
+			const cards = [...target.querySelectorAll('.stat-card')].map((card) =>
+				card.textContent?.replace(/\s+/g, ' ').trim()
+			);
+			expect(cards).toEqual(['Your Deposit —', 'Earned Rewards —', 'Pool APR —']);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'refuses text that is not a number instead of failing at submit',
 		async () => {

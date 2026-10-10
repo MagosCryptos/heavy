@@ -33,6 +33,7 @@ const trove: FormattedTrove = {
 };
 
 let price: number | undefined;
+let stale: string[] = [];
 let cleanup: (() => void) | null = null;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -71,6 +72,7 @@ describe('dashboard loan cards', () => {
 	beforeEach(() => {
 		vi.resetModules();
 		price = undefined;
+		stale = [];
 
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
@@ -87,8 +89,11 @@ describe('dashboard loan cards', () => {
 			},
 			prices: {
 				loading: false,
-				formattedPrices: {},
-				getPrice: () => price
+				get formattedPrices() {
+					return { ETH: price, WSTETH: price, RETH: price };
+				},
+				getPrice: () => price,
+				isStale: (symbol: string) => stale.includes(symbol)
 			},
 			pools: {
 				getPool: () => undefined,
@@ -130,6 +135,38 @@ describe('dashboard loan cards', () => {
 
 			expect(ltv(card)).toBe('—');
 			expect(card.querySelector('.risk-badge')).toBeNull();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// A lastGoodPrice fallback looked the same as the oracle's current price
+	it(
+		'marks a price that is the last one recorded, not the oracle’s current one',
+		async () => {
+			price = 2000;
+			stale = ['WSTETH'];
+			const target = await mountPage();
+
+			const rows = [...target.querySelectorAll('tbody tr')].map((row) =>
+				row.textContent?.replace(/\s+/g, ' ')
+			);
+			expect(rows.filter((row) => row?.includes('last recorded'))).toHaveLength(1);
+			expect(rows.find((row) => row?.includes('Lido Staked ETH'))).toContain('last recorded');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// With no stats figure the pool table showed "0.0%"
+	it(
+		'shows a pool APR the stats don’t have as "—"',
+		async () => {
+			const target = await mountPage();
+
+			const row = [...target.querySelectorAll('tbody tr')].find((el) =>
+				el.textContent?.includes('ETH Stability Pool')
+			);
+			const cells = [...row!.querySelectorAll('td')].map((td) => td.textContent?.trim());
+			expect(cells.slice(1, 3)).toEqual(['—', '—']);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
