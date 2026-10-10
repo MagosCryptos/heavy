@@ -1,0 +1,132 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+
+/**
+ * The staking-claim page. The proxy stakes with doSendRewards=false, so a
+ * stake top-up moves the pending V1 gains into the proxy, and the claim pays
+ * those too. The page read only the pending gains: after any top-up it
+ * showed 0 / 0 and kept Claim disabled.
+ */
+
+const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
+const PROXY = '0x2222222222222222222222222222222222222222' as const;
+const LUSD = '0x5f98805A4E8be255a32880FDeC7F6728C6568bA0' as const;
+const WAD = 10n ** 18n;
+
+let reads: Record<string, unknown>;
+let proxyEth: bigint;
+let failReads = false;
+let cleanup: (() => void) | null = null;
+
+const MOUNT_TEST_TIMEOUT = 30_000;
+
+function answer(contract: { functionName: string }) {
+	if (failReads) throw new Error('429 Too Many Requests');
+	if (!(contract.functionName in reads)) throw new Error(`unexpected ${contract.functionName}`);
+	return reads[contract.functionName];
+}
+
+async function mountPage() {
+	const { mount, unmount } = await import('svelte');
+	const Page = (await import('../../../src/routes/stake/claim/+page.svelte')).default;
+	const target = document.createElement('div');
+	document.body.appendChild(target);
+	const component = mount(Page, { target, props: {} });
+	cleanup = () => {
+		unmount(component);
+		target.remove();
+		cleanup = null;
+	};
+	return target;
+}
+
+function rewardRows(target: HTMLElement) {
+	return [...target.querySelectorAll('.reward-item')].map((row) =>
+		row.textContent?.replace(/\s+/g, ' ').trim()
+	);
+}
+
+function claimButton(target: HTMLElement) {
+	return [...target.querySelectorAll('button')].find((b) =>
+		b.textContent?.includes('Claim All Rewards')
+	) as HTMLButtonElement;
+}
+
+describe('stake claim page', () => {
+	beforeEach(() => {
+		vi.resetModules();
+		failReads = false;
+		proxyEth = WAD / 10n;
+		reads = {
+			deriveUserProxyAddress: PROXY,
+			lusdToken: LUSD,
+			getPendingLUSDGain: 0n,
+			getPendingETHGain: 0n,
+			balanceOf: 5n * WAD
+		};
+
+		vi.doMock('#lib/stores/index.js', () => ({
+			wallet: {
+				address: ACCOUNT,
+				isConnected: true,
+				connect: vi.fn(),
+				onContextChange: () => () => {}
+			}
+		}));
+
+		vi.doMock('@wagmi/core', async (importOriginal) => ({
+			...(await importOriginal<typeof import('@wagmi/core')>()),
+			readContract: vi.fn(async (_config, contract) => answer(contract)),
+			readContracts: vi.fn(async (_config, { contracts }) => contracts.map(answer)),
+			getBalance: vi.fn(async (_config, { address }) => {
+				if (failReads) throw new Error('429 Too Many Requests');
+				return { value: address === PROXY ? proxyEth : 0n };
+			})
+		}));
+	});
+
+	afterEach(() => {
+		cleanup?.();
+		vi.resetModules();
+	});
+
+	it(
+		'counts the LUSD and ETH already in the proxy, and lets them be claimed',
+		async () => {
+			const target = await mountPage();
+
+			await vi.waitFor(() => expect(claimButton(target).disabled).toBe(false));
+			const [lusd, eth] = rewardRows(target);
+			expect(lusd).toContain('5.00');
+			expect(eth).toContain('0.1');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'adds the pending gains to the proxy balances',
+		async () => {
+			reads.getPendingLUSDGain = 2n * WAD;
+			reads.getPendingETHGain = WAD / 5n;
+			const target = await mountPage();
+
+			await vi.waitFor(() => expect(claimButton(target).disabled).toBe(false));
+			const [lusd, eth] = rewardRows(target);
+			expect(lusd).toContain('7.00');
+			expect(eth).toContain('0.3');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'shows rewards it couldn’t read as unknown, not zero',
+		async () => {
+			failReads = true;
+			const target = await mountPage();
+
+			await vi.waitFor(() => expect(target.textContent).toContain("Couldn't load your rewards"));
+			expect(rewardRows(target).every((row) => row?.endsWith('—'))).toBe(true);
+			expect(claimButton(target).disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});

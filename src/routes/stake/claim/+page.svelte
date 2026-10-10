@@ -9,8 +9,7 @@
 		getClaimStakingRewardsFlowDefinition,
 		type ClaimStakingRewardsRequest
 	} from '#lib/transactions/index.js';
-	import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
-	import { readContract, readContracts } from '@wagmi/core';
+	import { readStakingRewards, type StakingRewards } from '#lib/governance/stakingRewards.js';
 
 	let isSubmitting = $state(false);
 	// startFlow rejects before the tx modal exists when step building fails, so
@@ -20,41 +19,29 @@
 
 	// Staking rewards accrue in the V1 LQTYStaking contract, held by the
 	// user's governance proxy: LUSD from V1 borrowing fees, ETH from V1
-	// redemption fees
-	let pendingLusd = $state(0n);
-	let pendingEth = $state(0n);
+	// redemption fees. Gains already moved into the proxy count too. null
+	// until read, or when the read failed.
+	let rewards = $state<StakingRewards | null>(null);
+	let loadFailed = $state(false);
 
 	async function loadRewards(isCancelled: () => boolean = () => false) {
 		const account = wallet.address;
 		if (!account) {
-			if (!isCancelled()) {
-				pendingLusd = 0n;
-				pendingEth = 0n;
-			}
+			if (!isCancelled()) rewards = null;
 			return;
 		}
 
 		loading = true;
+		loadFailed = false;
 		try {
-			const proxy = await readContract(wagmiConfig, {
-				...getProtocolContract('Governance'),
-				functionName: 'deriveUserProxyAddress',
-				args: [account]
-			});
-
-			const lqtyStaking = getProtocolContract('LqtyStaking');
-			const [lusd, eth] = await readContracts(wagmiConfig, {
-				allowFailure: false,
-				contracts: [
-					{ ...lqtyStaking, functionName: 'getPendingLUSDGain', args: [proxy] },
-					{ ...lqtyStaking, functionName: 'getPendingETHGain', args: [proxy] }
-				]
-			});
+			const next = await readStakingRewards(account);
 			if (isCancelled()) return;
-			pendingLusd = lusd as bigint;
-			pendingEth = eth as bigint;
+			rewards = next;
 		} catch (error) {
+			if (isCancelled()) return;
 			console.error('Failed to load staking rewards:', error);
+			rewards = null;
+			loadFailed = true;
 		} finally {
 			if (!isCancelled()) loading = false;
 		}
@@ -64,9 +51,9 @@
 	// or disconnects before it resolves, so a stale response can't show
 	// another wallet's rewards.
 	$effect(() => {
+		rewards = null;
+		loadFailed = false;
 		if (!(wallet.isConnected && wallet.address)) {
-			pendingLusd = 0n;
-			pendingEth = 0n;
 			loading = false;
 			return;
 		}
@@ -77,7 +64,7 @@
 		};
 	});
 
-	const hasRewards = $derived(pendingLusd > 0n || pendingEth > 0n);
+	const hasRewards = $derived(rewards !== null && (rewards.lusd > 0n || rewards.eth > 0n));
 
 	async function handleClaim() {
 		if (!wallet.address || !hasRewards) return;
@@ -106,6 +93,12 @@
 			<Alert variant="error" title="Transaction not started">{startError}</Alert>
 		{/if}
 
+		{#if loadFailed}
+			<Alert variant="error" title="Couldn't load your rewards">
+				<Button variant="secondary" size="sm" onclick={() => loadRewards()}>Retry</Button>
+			</Alert>
+		{/if}
+
 		<h3>Your Rewards</h3>
 		<div class="rewards-list">
 			<div class="reward-item">
@@ -113,14 +106,27 @@
 					<span class="reward-label">LUSD Rewards</span>
 					<span class="reward-description">From V1 borrowing fees</span>
 				</div>
-				<TokenAmount value={Number(pendingLusd) / 1e18} symbol="LUSD" size="lg" showIcon={false} />
+				{#if rewards}
+					<TokenAmount
+						value={Number(rewards.lusd) / 1e18}
+						symbol="LUSD"
+						size="lg"
+						showIcon={false}
+					/>
+				{:else}
+					<span class="reward-unknown">—</span>
+				{/if}
 			</div>
 			<div class="reward-item">
 				<div class="reward-info">
 					<span class="reward-label">ETH Rewards</span>
 					<span class="reward-description">From V1 redemption fees</span>
 				</div>
-				<TokenAmount value={Number(pendingEth) / 1e18} symbol="ETH" size="lg" showIcon={false} />
+				{#if rewards}
+					<TokenAmount value={Number(rewards.eth) / 1e18} symbol="ETH" size="lg" showIcon={false} />
+				{:else}
+					<span class="reward-unknown">—</span>
+				{/if}
 			</div>
 		</div>
 
@@ -184,6 +190,11 @@
 
 	.reward-description {
 		font-size: var(--text-sm);
+		color: var(--color-content-alt);
+	}
+
+	.reward-unknown {
+		font-size: var(--text-xl);
 		color: var(--color-content-alt);
 	}
 
