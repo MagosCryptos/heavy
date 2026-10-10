@@ -21,7 +21,13 @@
 		type SwitchBatchManagerRequest,
 		type RemoveFromBatchRequest
 	} from '#lib/transactions/index.js';
-	import { parseEther } from 'viem';
+	import {
+		parseRatePercent,
+		formatRatePercent,
+		toFloat,
+		isInvalidNumber,
+		INVALID_NUMBER_MESSAGE
+	} from '#lib/utils/decimal.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { isValidInterestRate } from '#lib/validation/position.js';
 	import { getLoanContext } from '../+layout.svelte';
@@ -55,8 +61,11 @@
 		Boolean(loan.batchManager) && loan.batchManager !== '0x0000000000000000000000000000000000000000'
 	);
 
-	// The rate the manual paths submit: whatever the text field holds.
-	const manualRate = $derived(parseFloat(interestRate) || 0);
+	// The rate the manual paths submit: whatever the text field holds, parsed
+	// exactly (null when it isn't a number). manualRate is its percent, for
+	// display and the bounds check.
+	const manualRateFraction = $derived(parseRatePercent(interestRate));
+	const manualRate = $derived(manualRateFraction === null ? 0 : toFloat(manualRateFraction, 16));
 
 	// The rate the trove ends up at. In delegate mode that is the delegate's,
 	// not the text field — which still holds the seeded current rate, or a
@@ -78,9 +87,12 @@
 	// Seed the field with the trove's current rate (once it loads) until the
 	// user edits it, so the preview's rate change starts at 0 instead of a
 	// misleading default like 5.5%.
+	// Rounded to hundredths of a percent; keepingRate below treats anything
+	// that close to the current rate as unchanged.
 	$effect(() => {
-		if (!userEdited && currentRate > 0) {
-			interestRate = String(currentRate);
+		const rate = loanContext.trove?.interestRate;
+		if (!userEdited && rate !== undefined && rate > 0n) {
+			interestRate = formatRatePercent(rate, 2);
 		}
 	});
 
@@ -89,20 +101,33 @@
 	// from the batch's *and* the cooldown is running. So for a batched trove an
 	// unchanged rate is a submission in its own right — it means "leave the
 	// delegate" — and requiring a change pushed users into paying the fee.
-	const keepingRate = $derived(Math.abs(manualRate - currentRate) <= 0.01);
+	//
+	// "Unchanged" means within half a hundredth of a percentage point of the
+	// on-chain rate, the most the two-decimal seed above can differ from it.
+	// A 0.01-point change is a change.
+	const KEEP_RATE_TOLERANCE = 5n * 10n ** 13n;
+	const keepingRate = $derived.by(() => {
+		const current = loanContext.trove?.interestRate;
+		if (manualRateFraction === null || current === undefined) return false;
+		const difference = manualRateFraction - current;
+		return (difference < 0n ? -difference : difference) <= KEEP_RATE_TOLERANCE;
+	});
 
 	// The rate removeFromBatch is sent. Keeping the batch's rate has to send it
 	// exactly: currentRate is a lossy Number round-trip of the on-chain value, so
 	// re-parsing the displayed percentage misses the contract's equality test by
 	// a few wei and the fee comes back. getLatestTroveData reports a batched
 	// trove's rate as the batch's, so the trove's own bigint is that value.
-	function removeFromBatchRate(trove: FormattedTrove, keep: boolean, rate: number): bigint {
-		return keep ? trove.interestRate : parseEther((rate / 100).toString());
+	function removeFromBatchRate(trove: FormattedTrove, keep: boolean, rate: bigint): bigint {
+		return keep ? trove.interestRate : rate;
 	}
 
 	// Validation
 	const isValidManualChange = $derived(
-		wallet.isConnected && isValidInterestRate(manualRate) && (!keepingRate || isInBatch)
+		wallet.isConnected &&
+			manualRateFraction !== null &&
+			isValidInterestRate(manualRate) &&
+			(!keepingRate || isInBatch)
 	);
 	const isValidDelegateChange = $derived(wallet.isConnected && selectedDelegate !== null);
 	const isValidChange = $derived(
@@ -150,7 +175,8 @@
 			if (rateMode === 'delegate' && delegate) {
 				return () => predictJoinBatchUpfrontFee(bid, BigInt(tid), delegate.address);
 			}
-			const rate = manualRate;
+			const rate = manualRateFraction;
+			if (rate === null) return null;
 			if (isInBatch) {
 				const keep = keepingRate;
 				return () =>
@@ -160,8 +186,7 @@
 						removeFromBatchRate(trove, keep, rate)
 					);
 			}
-			return () =>
-				predictAdjustInterestRateUpfrontFee(bid, BigInt(tid), parseEther((rate / 100).toString()));
+			return () => predictAdjustInterestRateUpfrontFee(bid, BigInt(tid), rate);
 		},
 		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
 	);
@@ -211,7 +236,11 @@
 				changed = await txContext.startFlow(request, flowDef);
 			} else if (rateMode === 'manual' && isInBatch) {
 				// Remove from batch, at a new rate or the batch's current one
-				const newInterestRateBn = removeFromBatchRate(loanContext.trove!, keepingRate, manualRate);
+				const newInterestRateBn = removeFromBatchRate(
+					loanContext.trove!,
+					keepingRate,
+					manualRateFraction!
+				);
 
 				const request: RemoveFromBatchRequest = {
 					flowId: 'removeFromBatch',
@@ -224,8 +253,8 @@
 				const flowDef = getRemoveFromBatchFlowDefinition(request);
 				changed = await txContext.startFlow(request, flowDef);
 			} else {
-				// Simple rate adjustment
-				const newInterestRateBn = parseEther((manualRate / 100).toString());
+				// Simple rate adjustment, at exactly the typed rate
+				const newInterestRateBn = manualRateFraction!;
 
 				const request: AdjustInterestRateRequest = {
 					flowId: 'adjustInterestRate',
@@ -275,6 +304,7 @@
 		debt={loanContext.trove?.debt}
 		delegateAddress={selectedDelegate?.address ?? ''}
 		disabled={isSubmitting}
+		error={rateMode === 'manual' && isInvalidNumber(interestRate, 16) ? INVALID_NUMBER_MESSAGE : ''}
 		onchange={() => (userEdited = true)}
 		onDelegateChange={handleDelegateSelect}
 	/>

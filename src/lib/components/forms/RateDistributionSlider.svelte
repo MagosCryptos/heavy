@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { parseRatePercent, toFloat } from '#lib/utils/decimal.js';
 	import { protocolStats } from '#lib/stores/index.js';
 	import type { BranchId } from '#lib/types/index.js';
 
@@ -30,8 +31,9 @@
 	const maxDebt = $derived(bars.reduce((m, b) => (b.debt > m ? b.debt : m), 0n));
 
 	const currentRate = $derived.by(() => {
-		const n = parseFloat(value);
-		return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min;
+		const rate = parseRatePercent(value);
+		if (rate === null) return min;
+		return Math.min(max, Math.max(min, toFloat(rate, 16)));
 	});
 	const handlePct = $derived(((currentRate - min) / (max - min)) * 100);
 

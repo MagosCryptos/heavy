@@ -398,6 +398,72 @@ describe('loan rate page', () => {
 		);
 	});
 
+	describe('exact rates', () => {
+		function submit(target: HTMLElement) {
+			target
+				.querySelector('form')!
+				.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+		}
+
+		function rateInput(target: HTMLElement) {
+			return target.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
+		}
+
+		it.each([
+			// parseEther((5.6 / 100).toString()) sent 55999999999999994
+			['5.6', 56_000000000000000n],
+			// parseFloat('4,5') read 4
+			['4,5', 45_000000000000000n],
+			// a 0.01-point change used to count as "unchanged" and was refused
+			['5.51', 55_100000000000000n]
+		])(
+			'submits a rate of %s percent as exactly %s',
+			async (typed, expected) => {
+				const target = await mountPage(makeTrove());
+				setRate(target, typed);
+				await tick();
+
+				expect(submitButton(target).disabled).toBe(false);
+				submit(target);
+				await settle();
+
+				expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+					flowId: 'adjustInterestRate',
+					newInterestRate: expected
+				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'seeds the field with the current rate, without float noise',
+			async () => {
+				// (Number(7e16) / 1e18) * 100 is 7.000000000000001
+				const target = await mountPage(
+					makeTrove({ interestRate: 70_000000000000000n, interestRatePercent: 7.000000000000001 })
+				);
+				await tick();
+
+				expect(rateInput(target).value).toBe('7');
+				expect(submitButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'flags a rate that is not a number and refuses to submit it',
+			async () => {
+				const target = await mountPage(makeTrove());
+				setRate(target, '6abc');
+				await tick();
+
+				expect(target.textContent).toContain('Enter a number');
+				expect(submitButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
 	describe('manual mode', () => {
 		it(
 			'confirms a change is free once the cooldown has run out',

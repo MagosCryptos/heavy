@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { protocolStats } from '#lib/stores/index.js';
 	import { getRedemptionRisk } from '#lib/utils/risk.js';
+	import { parseRatePercent, toFloat } from '#lib/utils/decimal.js';
 	import { RiskBadge } from '#lib/components/display/index.js';
 	import { DelegateModal } from '#lib/components/delegation/index.js';
 	import RateDistributionSlider from './RateDistributionSlider.svelte';
@@ -78,7 +79,12 @@
 	// background refresh with usable brackets still in hand is not worth saying.
 	const statsError = $derived(bracketsMissing ? protocolStats.error : null);
 
-	const rateNumber = $derived(parseFloat(value));
+	// The typed percent ("4,5" included); NaN when it isn't a number, which
+	// the readouts below treat as no rate
+	const rateNumber = $derived.by(() => {
+		const rate = parseRatePercent(value);
+		return rate === null ? NaN : toFloat(rate, 16);
+	});
 	const debtInFrontInputs = $derived(
 		branchId !== undefined && Number.isFinite(rateNumber)
 			? protocolStats.getDebtInFront(branchId, rateNumber)
