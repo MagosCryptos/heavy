@@ -10,7 +10,13 @@ import {
 	needsBoldApprovalForZapper,
 	approveBoldForZapper
 } from '../approvals';
-import { assertTroveOwner, getLatestTroveData, getTroveIsZombie } from '../troveData';
+import {
+	assertTroveOwner,
+	getLatestTroveData,
+	getTroveIsZombie,
+	isZapperTroveReceiver,
+	NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE
+} from '../troveData';
 import { getTroveOperationHints } from '../hints';
 import type { AdjustTroveRequest, TxStepDefinition, TxFlowLink } from '../types';
 
@@ -18,15 +24,31 @@ import type { AdjustTroveRequest, TxStepDefinition, TxFlowLink } from '../types'
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
 
 /**
- * The ETH branch always routes through the WETH zapper.
+ * Whether this change goes through the WETH zapper.
  *
- * Its collateral token is WETH, so a direct BorrowerOperations call pays a
- * collateral withdrawal out in WETH while every label in the UI says ETH. The
- * zapper wraps on the way in and unwraps on the way out, which is the only way
- * the user gets back what the form promised.
+ * The ETH branch's collateral token is WETH. The zapper wraps raw ETH on the
+ * way in and unwraps it on the way out, so the user deals in ETH as the form
+ * says. But a change that pays out (withdrawing collateral or borrowing) only
+ * works through the zapper when the zapper is the trove's receiver, which it
+ * is for troves it opened. A trove opened directly on BorrowerOperations gets
+ * such a change from BorrowerOperations instead, and its collateral comes
+ * back as WETH. Adding ETH while borrowing can't be done that way: the
+ * contract would pull WETH, not ETH.
  */
-function usesZapper(branchId: number): boolean {
-	return branchId === 0;
+async function routesThroughZapper(request: AdjustTroveRequest): Promise<boolean> {
+	if (request.branchId !== 0) return false;
+
+	const paysOut = request.collateralChange < 0n || request.debtChange > 0n;
+	if (!paysOut) return true;
+
+	const zapper = getBranchContract(request.branchId, 'LeverageWETHZapper');
+	if (await isZapperTroveReceiver(request.branchId, BigInt(request.troveId), zapper.address)) {
+		return true;
+	}
+	if (request.collateralChange > 0n) {
+		throw new Error(NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE);
+	}
+	return false;
 }
 
 /**
@@ -44,7 +66,7 @@ export async function getAdjustTroveSteps(
 	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Collateral';
 	const isAddingCollateral = request.collateralChange > 0n;
 	const isRepayingDebt = request.debtChange < 0n;
-	const viaZapper = usesZapper(request.branchId);
+	const viaZapper = await routesThroughZapper(request);
 
 	// LST collateral is pulled by BorrowerOperations, which this branch calls
 	// directly, so the allowance targets BorrowerOperations.
@@ -95,11 +117,14 @@ export async function getAdjustTroveSteps(
 	}
 
 	// Adjust trove step
+	// Off the zapper, the ETH branch pays collateral out as WETH
+	const paysWeth = request.branchId === 0 && !viaZapper && request.collateralChange < 0n;
+
 	steps.push({
 		id: 'adjustTrove',
-		label: getAdjustLabel(request),
+		label: paysWeth ? `${getAdjustLabel(request)} (as WETH)` : getAdjustLabel(request),
 		execute: async () => {
-			return executeAdjustTrove(request);
+			return executeAdjustTrove(request, viaZapper);
 		}
 	});
 
@@ -135,7 +160,10 @@ function getAdjustLabel(request: AdjustTroveRequest): string {
  * `TroveNotActive` on a zombie, `adjustZombieTrove` reverts `TroveNotZombie`
  * on a live one.
  */
-async function executeAdjustTrove(request: AdjustTroveRequest): Promise<`0x${string}`> {
+async function executeAdjustTrove(
+	request: AdjustTroveRequest,
+	viaZapper: boolean
+): Promise<`0x${string}`> {
 	const troveIdBn = BigInt(request.troveId);
 
 	const isCollIncrease = request.collateralChange > 0n;
@@ -157,7 +185,7 @@ async function executeAdjustTrove(request: AdjustTroveRequest): Promise<`0x${str
 		lowerHint = hints.lowerHint;
 	}
 
-	if (usesZapper(request.branchId)) {
+	if (viaZapper) {
 		const zapper = getBranchContract(request.branchId, 'LeverageWETHZapper');
 		// Raw ETH only funds a deposit; a withdrawal sends nothing and is paid
 		// back out as unwrapped ETH by the zapper.
@@ -202,8 +230,9 @@ async function executeAdjustTrove(request: AdjustTroveRequest): Promise<`0x${str
 		});
 	}
 
-	// LST branches: BorrowerOperations directly. The owner is the caller, so
-	// funds are paid to the owner and no zapper wrapping is involved.
+	// LST branches, and ETH-branch troves the zapper can't pay out from:
+	// BorrowerOperations directly. The owner is the caller, so funds are paid
+	// to the owner and no zapper wrapping is involved.
 	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
 
 	if (isZombie) {

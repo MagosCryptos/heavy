@@ -3,7 +3,7 @@
 import { getBranchContract, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { sendChecked } from '../write';
 import { needsApproval, approveBold } from '../approvals';
-import { assertTroveOwner, getLatestTroveData } from '../troveData';
+import { assertTroveOwner, getLatestTroveData, isZapperTroveReceiver } from '../troveData';
 import type { CloseTroveRequest, TxStepDefinition, TxFlowLink } from '../types';
 
 // Collateral symbols by branch index
@@ -26,16 +26,26 @@ export async function getCloseTroveSteps(request: CloseTroveRequest): Promise<Tx
 	const { entireDebt } = await getLatestTroveData(request.branchId, troveIdBn);
 	const approveAmount = entireDebt + entireDebt / 10n;
 
+	// The ETH branch closes through the zapper, which pays the collateral out
+	// as raw ETH, but only for troves whose receiver it is (the ones it
+	// opened). Any other ETH-branch trove closes on BorrowerOperations, which
+	// pays out WETH and burns the BOLD without an allowance.
+	const zapper = getBranchContract(request.branchId, 'LeverageWETHZapper');
+	const viaZapper =
+		request.branchId === 0 &&
+		(await isZapperTroveReceiver(request.branchId, troveIdBn, zapper.address));
+	const paysWeth = request.branchId === 0 && !viaZapper;
+
 	// The contract that pulls BOLD to repay is the spender that must be
 	// approved: the zapper on the ETH branch (closeTroveToRawETH), otherwise
 	// BorrowerOperations. Approving the wrong one makes the close revert.
 	const boldToken = getProtocolContract('BoldToken');
-	const spender =
-		request.branchId === 0
-			? getBranchContract(request.branchId, 'LeverageWETHZapper').address
-			: getBranchContract(request.branchId, 'BorrowerOperations').address;
+	const spender = viaZapper
+		? zapper.address
+		: getBranchContract(request.branchId, 'BorrowerOperations').address;
 
-	const needsBold = await needsApproval(boldToken.address, request.account, spender, approveAmount);
+	const needsBold =
+		!paysWeth && (await needsApproval(boldToken.address, request.account, spender, approveAmount));
 
 	if (needsBold) {
 		steps.push({
@@ -50,9 +60,9 @@ export async function getCloseTroveSteps(request: CloseTroveRequest): Promise<Tx
 	// Close trove step
 	steps.push({
 		id: 'closeTrove',
-		label: 'Close Position',
+		label: paysWeth ? 'Close Position (collateral as WETH)' : 'Close Position',
 		execute: async () => {
-			return executeCloseTrove(request);
+			return executeCloseTrove(request, viaZapper);
 		}
 	});
 
@@ -62,12 +72,15 @@ export async function getCloseTroveSteps(request: CloseTroveRequest): Promise<Tx
 /**
  * Execute the close trove transaction
  */
-async function executeCloseTrove(request: CloseTroveRequest): Promise<`0x${string}`> {
+async function executeCloseTrove(
+	request: CloseTroveRequest,
+	viaZapper: boolean
+): Promise<`0x${string}`> {
 	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
 	const troveIdBn = BigInt(request.troveId);
 
-	// For ETH branch, use Zapper to receive raw ETH
-	if (request.branchId === 0) {
+	// The zapper unwraps the WETH collateral and pays it out as raw ETH
+	if (viaZapper) {
 		const zapper = getBranchContract(request.branchId, 'LeverageWETHZapper');
 
 		return sendChecked({

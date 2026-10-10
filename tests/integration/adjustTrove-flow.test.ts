@@ -11,6 +11,7 @@ const MOCK_TROVE_ID = '12345';
 // Mock wagmi functions
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
+let mockIsZapperTroveReceiver: ReturnType<typeof vi.fn>;
 let mockWaitForTransactionReceipt: ReturnType<typeof vi.fn>;
 
 describe('AdjustTrove Flow Integration', () => {
@@ -21,6 +22,7 @@ describe('AdjustTrove Flow Integration', () => {
 		// Reset mock functions
 		mockReadContract = vi.fn();
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		mockIsZapperTroveReceiver = vi.fn().mockResolvedValue(true);
 		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 
 		// Mock wagmi
@@ -30,7 +32,9 @@ describe('AdjustTrove Flow Integration', () => {
 		// itself and the fact that each flow calls it.
 		vi.doMock('#lib/transactions/troveData.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/troveData.js')>()),
-			assertTroveOwner: vi.fn().mockResolvedValue(undefined)
+			assertTroveOwner: vi.fn().mockResolvedValue(undefined),
+			// The ETH zapper is the receiver of the troves it opened
+			isZapperTroveReceiver: mockIsZapperTroveReceiver
 		}));
 
 		vi.doMock('@wagmi/core', () => ({
@@ -516,6 +520,73 @@ describe('AdjustTrove Flow Integration', () => {
 			});
 		});
 
+		describe('ETH-branch trove the zapper is not the receiver of', () => {
+			// A trove opened directly on BorrowerOperations (a Safe, a script)
+			// has no receiver, and the zapper refuses to pay out from it
+			const base: AdjustTroveRequest = {
+				flowId: 'adjustTrove',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				troveId: MOCK_TROVE_ID,
+				collateralChange: 0n,
+				debtChange: 0n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			beforeEach(() => {
+				mockIsZapperTroveReceiver.mockResolvedValue(false);
+			});
+
+			it('withdraws collateral from BorrowerOperations, paid as WETH', async () => {
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
+
+				const steps = await getAdjustTroveSteps({ ...base, collateralChange: -(10n ** 17n) });
+				await steps[steps.length - 1].execute();
+
+				expect(mockIsZapperTroveReceiver).toHaveBeenCalledWith(
+					0,
+					BigInt(MOCK_TROVE_ID),
+					'0xLeverageWETHZapper0'
+				);
+				const call = mockWriteContract.mock.calls.at(-1)![1];
+				expect(call.address).toBe('0xBorrowerOperations0');
+				expect(call.functionName).toBe('adjustTrove');
+				expect(call.value).toBeUndefined();
+				expect(steps[steps.length - 1].label).toBe('Withdraw Collateral (as WETH)');
+			});
+
+			it('borrows more from BorrowerOperations', async () => {
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
+
+				const steps = await getAdjustTroveSteps({ ...base, debtChange: 500n * 10n ** 18n });
+				await steps[steps.length - 1].execute();
+
+				const call = mockWriteContract.mock.calls.at(-1)![1];
+				expect(call.address).toBe('0xBorrowerOperations0');
+				expect(call.args.slice(3, 5)).toEqual([500n * 10n ** 18n, true]);
+			});
+
+			it('refuses to add ETH and borrow in one step', async () => {
+				// Directly, BorrowerOperations would pull WETH rather than ETH
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
+
+				await expect(
+					getAdjustTroveSteps({ ...base, collateralChange: 10n ** 18n, debtChange: 10n ** 21n })
+				).rejects.toThrow(/adding ETH and borrowing can't happen in one transaction/);
+				expect(mockWriteContract).not.toHaveBeenCalled();
+			});
+
+			it('still adds ETH through the zapper, which needs no receiver for that', async () => {
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
+
+				const steps = await getAdjustTroveSteps({ ...base, collateralChange: 10n ** 18n });
+				await steps[steps.length - 1].execute();
+
+				expect(mockIsZapperTroveReceiver).not.toHaveBeenCalled();
+				expect(mockWriteContract.mock.calls.at(-1)![1].address).toBe('0xLeverageWETHZapper0');
+			});
+		});
+
 		describe('LST branch', () => {
 			const request: AdjustTroveRequest = {
 				flowId: 'adjustTrove',
@@ -941,7 +1012,8 @@ describe('AdjustTrove Flow Integration', () => {
 				// itself and the fact that each flow calls it.
 				vi.doMock('#lib/transactions/troveData.js', async (importOriginal) => ({
 					...(await importOriginal<typeof import('#lib/transactions/troveData.js')>()),
-					assertTroveOwner: vi.fn().mockResolvedValue(undefined)
+					assertTroveOwner: vi.fn().mockResolvedValue(undefined),
+					isZapperTroveReceiver: mockIsZapperTroveReceiver
 				}));
 
 				vi.doMock('@wagmi/core', () => ({

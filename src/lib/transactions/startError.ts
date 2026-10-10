@@ -11,7 +11,11 @@
 // Every call site should catch and surface this, so a failed preparation is
 // as visible as a failed transaction.
 
-import { TROVE_NOT_OWNED_MESSAGE } from './troveData';
+import {
+	TROVE_NOT_OWNED_MESSAGE,
+	NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE,
+	NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE
+} from './troveData';
 import { describeTxError } from './errors';
 
 export function describeFlowStartError(error: unknown): string {
@@ -25,6 +29,14 @@ export function describeFlowStartError(error: unknown): string {
 	// in "could not prepare".
 	if (error.message === TROVE_NOT_OWNED_MESSAGE) {
 		return "This loan belongs to a different account. Reconnect the wallet that owns it, or reload to see this account's loans.";
+	}
+
+	// Refusals that already explain themselves and what to do instead
+	if (
+		error.message === NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE ||
+		error.message === NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE
+	) {
+		return `${error.message[0]!.toUpperCase()}${error.message.slice(1)}.`;
 	}
 
 	return `Could not prepare the transaction: ${describeTxError(error)}`;

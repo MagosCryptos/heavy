@@ -9,7 +9,11 @@ import { getTroveOperationHints } from '../hints';
 import { needsApproval, approveToken } from '../approvals';
 import { withOwnerIndexRetry } from '../retry';
 import { findFreeOwnerIndex } from '../ownerIndex';
-import { assertTroveOwner } from '../troveData';
+import {
+	assertTroveOwner,
+	isZapperTroveReceiver,
+	NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE
+} from '../troveData';
 import { ETH_GAS_COMPENSATION } from '../constants';
 import type {
 	OpenLeverageRequest,
@@ -43,6 +47,19 @@ function getLeverageZapper(branchId: BranchId) {
 		address: zapper.address,
 		abi: zapper.abi as typeof LeverageLSTZapper
 	};
+}
+
+/**
+ * Lever up, lever down and close-from-collateral all pay out through the
+ * zapper, which the contract only allows when the zapper is the trove's
+ * receiver (true for troves a zapper opened). Refuse before building steps
+ * rather than let the transaction revert.
+ */
+async function assertZapperIsReceiver(branchId: BranchId, troveId: bigint): Promise<void> {
+	const zapper = getLeverageZapper(branchId);
+	if (!(await isZapperTroveReceiver(branchId, troveId, zapper.address))) {
+		throw new Error(NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE);
+	}
 }
 
 // ============================================
@@ -184,6 +201,7 @@ export async function getUpdateLeverageSteps(
 	request: UpdateLeverageRequest
 ): Promise<TxStepDefinition[]> {
 	await assertTroveOwner(request.branchId, BigInt(request.troveId), request.account);
+	await assertZapperIsReceiver(request.branchId, BigInt(request.troveId));
 
 	const steps: TxStepDefinition[] = [];
 
@@ -282,6 +300,7 @@ export async function getCloseLeverageSteps(
 	request: CloseLeverageRequest
 ): Promise<TxStepDefinition[]> {
 	await assertTroveOwner(request.branchId, BigInt(request.troveId), request.account);
+	await assertZapperIsReceiver(request.branchId, BigInt(request.troveId));
 
 	return [
 		{

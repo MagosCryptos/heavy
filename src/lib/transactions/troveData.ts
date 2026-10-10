@@ -149,3 +149,32 @@ export async function assertTroveOwner(
 		throw new Error(TROVE_NOT_OWNED_MESSAGE);
 	}
 }
+
+/**
+ * Whether a zapper may act as the payout side of a trove.
+ *
+ * Zapper calls that pay anything out (withdrawing collateral, borrowing,
+ * closing, levering) require the zapper to be the trove's BorrowerOperations
+ * receiver (BaseZapper._requireZapperIsReceiver). A zapper sets itself as
+ * receiver on the troves it opens; a trove opened directly on
+ * BorrowerOperations, by a Safe or a script for instance, has none.
+ */
+export async function isZapperTroveReceiver(
+	branchId: BranchId,
+	troveId: bigint,
+	zapper: Address
+): Promise<boolean> {
+	const borrowerOps = getBranchContract(branchId, 'BorrowerOperations');
+	const [, receiver] = (await readContract(wagmiConfig, {
+		...borrowerOps,
+		functionName: 'removeManagerReceiverOf',
+		args: [troveId]
+	})) as readonly [Address, Address];
+	return receiver.toLowerCase() === zapper.toLowerCase();
+}
+
+export const NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE =
+	"this loan wasn't opened through the app's zapper, so leverage changes aren't available for it. Use Update Loan to change it directly";
+
+export const NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE =
+	"this loan wasn't opened through the app's ETH zapper, so adding ETH and borrowing can't happen in one transaction. Add the ETH first, then borrow in a second change";

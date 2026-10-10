@@ -34,6 +34,7 @@ function approvalNeeded(debt: bigint): bigint {
 // Mock wagmi functions
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
+let mockIsZapperTroveReceiver: ReturnType<typeof vi.fn>;
 let mockWaitForTransactionReceipt: ReturnType<typeof vi.fn>;
 
 describe('CloseTrove Flow Integration', () => {
@@ -44,6 +45,7 @@ describe('CloseTrove Flow Integration', () => {
 		// Reset mock functions
 		mockReadContract = vi.fn();
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		mockIsZapperTroveReceiver = vi.fn().mockResolvedValue(true);
 		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 
 		// Mock wagmi
@@ -53,7 +55,9 @@ describe('CloseTrove Flow Integration', () => {
 		// itself and the fact that each flow calls it.
 		vi.doMock('#lib/transactions/troveData.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/troveData.js')>()),
-			assertTroveOwner: vi.fn().mockResolvedValue(undefined)
+			assertTroveOwner: vi.fn().mockResolvedValue(undefined),
+			// The ETH zapper is the receiver of the troves it opened
+			isZapperTroveReceiver: mockIsZapperTroveReceiver
 		}));
 
 		vi.doMock('@wagmi/core', () => ({
@@ -368,6 +372,29 @@ describe('CloseTrove Flow Integration', () => {
 						functionName: 'closeTroveToRawETH'
 					})
 				);
+			});
+
+			it('closes on BorrowerOperations, with no approval, when the zapper is not the receiver', async () => {
+				// The zapper refuses to close a trove it isn't the receiver of;
+				// BorrowerOperations burns the BOLD itself and pays out WETH
+				mockIsZapperTroveReceiver.mockResolvedValue(false);
+				mockReadContract.mockResolvedValueOnce(createMockTroveData(1000000000000000000000n));
+
+				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+
+				const steps = await getCloseTroveSteps(ethRequest);
+				expect(steps.map((s) => s.id)).toEqual(['closeTrove']);
+				expect(steps[0].label).toBe('Close Position (collateral as WETH)');
+				await steps[0].execute();
+
+				expect(mockIsZapperTroveReceiver).toHaveBeenCalledWith(
+					0,
+					BigInt(MOCK_TROVE_ID),
+					'0xLeverageWETHZapper0'
+				);
+				const call = mockWriteContract.mock.calls[0][1];
+				expect(call.address).toBe('0xBorrowerOperations0');
+				expect(call.functionName).toBe('closeTrove');
 			});
 
 			it('passes troveId to Zapper', async () => {
