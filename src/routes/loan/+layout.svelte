@@ -41,6 +41,10 @@
 		if (wallet.address) troves.fetchTroves(wallet.address);
 	});
 
+	function retryTroves() {
+		if (wallet.address) troves.fetchTroves(wallet.address);
+	}
+
 	// Trove lookup params: dashboard links use ?coll=<index>&trove=<troveId>,
 	// older links use ?id=<composite subgraph id>
 	const collParam = $derived(page.url.searchParams.get('coll'));
@@ -170,6 +174,12 @@
 		<div class="loan-state">
 			<LoadingSpinner size="lg" />
 			<span>Loading your loan…</span>
+		</div>
+	{:else if !userTrove && troves.error}
+		<!-- A failed subgraph query isn't "no loan" -->
+		<div class="loan-state">
+			<p>Your loans couldn't be loaded.</p>
+			<Button variant="primary" onclick={retryTroves}>Retry</Button>
 		</div>
 	{:else if !userTrove}
 		<div class="loan-state">

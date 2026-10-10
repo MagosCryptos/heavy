@@ -110,6 +110,43 @@ describe('/loan: which loan it shows', () => {
 		vi.resetModules();
 	});
 
+	// A failed subgraph query rendered as "No loan found for this account"
+	it(
+		'says the loans couldn’t be loaded, with a retry, when the query fails',
+		async () => {
+			const fetchTroves = vi.fn();
+			vi.doMock('#lib/stores/index.js', () => ({
+				wallet: {
+					address: '0x1111111111111111111111111111111111111111',
+					isConnected: true,
+					onContextChange: () => () => {}
+				},
+				troves: {
+					troves: [],
+					activeTroves: [],
+					loading: false,
+					error: new Error('subgraph unavailable'),
+					fetchTroves,
+					getTrove: () => undefined
+				},
+				prices: { getPrice: () => 3000 },
+				shutdown: { isBranchShutdown: () => false },
+				protocolStats: { lastUpdated: new Date(), fetchStats: vi.fn(), getDebtInFront: () => null }
+			}));
+			const target = await mountLayout('');
+
+			expect(target.textContent).toContain("Your loans couldn't be loaded.");
+			expect(target.textContent).not.toContain('No loan found');
+
+			fetchTroves.mockClear();
+			[...target.querySelectorAll('button')]
+				.find((b) => b.textContent?.trim() === 'Retry')!
+				.click();
+			expect(fetchTroves).toHaveBeenCalledWith('0x1111111111111111111111111111111111111111');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'shows the open loan when the link names none, not the closed one listed first',
 		async () => {

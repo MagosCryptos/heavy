@@ -34,6 +34,8 @@ const trove: FormattedTrove = {
 
 let price: number | undefined;
 let stale: string[] = [];
+let trovesError: Error | null = null;
+let activeTroves: FormattedTrove[] = [];
 let cleanup: (() => void) | null = null;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -73,6 +75,8 @@ describe('dashboard loan cards', () => {
 		vi.resetModules();
 		price = undefined;
 		stale = [];
+		trovesError = null;
+		activeTroves = [trove];
 
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
@@ -101,7 +105,12 @@ describe('dashboard loan cards', () => {
 				shieldedBranches: []
 			},
 			troves: {
-				activeTroves: [trove],
+				get activeTroves() {
+					return activeTroves;
+				},
+				get error() {
+					return trovesError;
+				},
 				loading: false,
 				fetchTroves: vi.fn(),
 				clear: vi.fn()
@@ -152,6 +161,20 @@ describe('dashboard loan cards', () => {
 			);
 			expect(rows.filter((row) => row?.includes('last recorded'))).toHaveLength(1);
 			expect(rows.find((row) => row?.includes('Lido Staked ETH'))).toContain('last recorded');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// A failed subgraph query rendered as "You don't have any positions yet"
+	it(
+		'says the loans couldn’t be loaded instead of saying there are none',
+		async () => {
+			trovesError = new Error('subgraph unavailable');
+			activeTroves = [];
+			const target = await mountPage();
+
+			expect(target.textContent).toContain("Your loans couldn't be loaded");
+			expect(target.textContent).not.toContain("You don't have any positions yet");
 		},
 		MOUNT_TEST_TIMEOUT
 	);

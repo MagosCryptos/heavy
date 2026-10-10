@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { Screen } from '#lib/components/layout/index.js';
 	import { PositionCard, Amount, StatCard } from '#lib/components/display/index.js';
-	import { Button, TokenIcon, LoadingSpinner } from '#lib/components/ui/index.js';
+	import { Alert, Button, TokenIcon, LoadingSpinner } from '#lib/components/ui/index.js';
 	import { RedemptionShieldedBanner } from '#lib/components/banners/index.js';
 	import {
 		wallet,
@@ -72,6 +72,20 @@
 
 	// Check if user has any positions
 	const hasPositions = $derived(borrowPositionCards.length > 0 || earnPositionCards.length > 0);
+
+	// What couldn't be loaded. A failed read isn't "no positions", and the
+	// cards that did load may be only some of them.
+	const positionsError = $derived(
+		[troves.error && 'loans', positions.earnError && 'stability pool deposits']
+			.filter(Boolean)
+			.join(' and ')
+	);
+
+	function retryPositions() {
+		if (!wallet.address) return;
+		if (troves.error) troves.fetchTroves(wallet.address);
+		if (positions.earnError) positions.fetchEarnPositions();
+	}
 
 	// Debt-weighted average branch interest rate from the stats API
 	function formatAvgRate(symbol: CollateralSymbol): string {
@@ -172,22 +186,32 @@
 			<div class="loading-state">
 				<LoadingSpinner label="Loading positions..." />
 			</div>
-		{:else if hasPositions}
-			<div class="positions-grid">
-				{#each borrowPositionCards as position (position.href)}
-					<PositionCard {...position} />
-				{/each}
-				{#each earnPositionCards as position (position.href)}
-					<PositionCard {...position} />
-				{/each}
-			</div>
 		{:else}
-			<div class="empty-state">
-				<p>You don't have any positions yet.</p>
-				<Button variant="primary" onclick={() => goto(resolve('borrow/eth/'))}>
-					Open a Position
-				</Button>
-			</div>
+			{#if positionsError}
+				<div class="positions-error">
+					<Alert variant="error" title="Couldn't load your positions">
+						Your {positionsError} couldn't be loaded, so this list may be incomplete.
+					</Alert>
+					<Button variant="secondary" size="sm" onclick={retryPositions}>Retry</Button>
+				</div>
+			{/if}
+			{#if hasPositions}
+				<div class="positions-grid">
+					{#each borrowPositionCards as position (position.href)}
+						<PositionCard {...position} />
+					{/each}
+					{#each earnPositionCards as position (position.href)}
+						<PositionCard {...position} />
+					{/each}
+				</div>
+			{:else if !positionsError}
+				<div class="empty-state">
+					<p>You don't have any positions yet.</p>
+					<Button variant="primary" onclick={() => goto(resolve('borrow/eth/'))}>
+						Open a Position
+					</Button>
+				</div>
+			{/if}
 		{/if}
 	</section>
 
@@ -405,6 +429,14 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
 		gap: var(--space-16);
+	}
+
+	.positions-error {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-8);
+		margin-bottom: var(--space-16);
 	}
 
 	.empty-state,
