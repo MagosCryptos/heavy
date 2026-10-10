@@ -34,7 +34,11 @@ interface RawBranchStats {
 	interest_accrual_1y: string;
 	interest_pending: string;
 	batch_management_fees_pending: string;
+	// Interest and batch fees accrued but not yet applied: ~100 BOLD, not
+	// the branch debt. The branch debt is `debt`.
 	debt_pending: string;
+	debt?: string;
+	interest_rate_avg?: string;
 	coll_value: string;
 	sp_apy: string;
 	sp_apy_avg_1d?: string;
@@ -96,6 +100,8 @@ function transformStats(raw: RawStatsResponse): LiquityStats {
 			interestPending: parseBigint(branch.interest_pending),
 			batchManagementFeesPending: parseBigint(branch.batch_management_fees_pending),
 			debtPending: parseBigint(branch.debt_pending),
+			debt: parseBigint(branch.debt),
+			interestRateAvg: parseBigint(branch.interest_rate_avg),
 			collValue: parseBigint(branch.coll_value),
 			spApy: parseBigint(branch.sp_apy),
 			spApyAvg1d: parseBigint(branch.sp_apy_avg_1d),
@@ -196,6 +202,16 @@ class LiquityStatsStore {
 		const branch = this.stats?.branch[symbol];
 		if (!branch?.spApyAvg7d) return null;
 		return Number(branch.spApyAvg7d) / 1e16;
+	}
+
+	/**
+	 * Debt-weighted average borrow rate of a branch as a percentage
+	 * (e.g. 3.41 for 3.41%)
+	 */
+	getAvgInterestRate(symbol: CollateralSymbol): number | null {
+		const rate = this.stats?.branch[symbol]?.interestRateAvg;
+		if (rate === null || rate === undefined) return null;
+		return Number(rate) / 1e16;
 	}
 
 	/**

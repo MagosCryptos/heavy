@@ -220,6 +220,8 @@ export interface BranchStats {
 	interestPending: bigint | null;
 	batchManagementFeesPending: bigint | null;
 	debtPending: bigint | null;
+	debt: bigint | null;
+	interestRateAvg: bigint | null;
 	collValue: bigint | null;
 	spApy: bigint | null;
 	spApyAvg1d: bigint | null;

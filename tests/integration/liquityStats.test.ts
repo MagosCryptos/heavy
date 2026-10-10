@@ -24,7 +24,7 @@ import { liquityStats } from '#lib/stores/liquityStats.svelte.js';
 // Sample API response matching real API structure
 const mockApiResponse = {
 	total_bold_supply: '50000000', // 50M BOLD
-	total_debt_pending: '45000000', // 45M BOLD
+	total_debt_pending: '680', // pending interest + batch fees, not debt
 	total_coll_value: '100000000', // 100M USD
 	total_sp_deposits: '20000000', // 20M BOLD
 	total_value_locked: '150000000', // 150M USD
@@ -43,7 +43,11 @@ const mockApiResponse = {
 			interest_accrual_1y: '400000', // 400K BOLD
 			interest_pending: '50000', // 50K BOLD
 			batch_management_fees_pending: '5000', // 5K BOLD
-			debt_pending: '15000000', // 15M BOLD
+			// debt_pending is interest and batch fees not yet applied (tens of
+			// BOLD live), not the branch debt; that is `debt`
+			debt_pending: '64',
+			debt: '12000000', // 12M BOLD
+			interest_rate_avg: '0.034', // 3.4%
 			coll_value: '30000000', // 30M USD
 			sp_apy: '0.075', // 7.5%
 			sp_apy_avg_1d: '0.072', // 7.2%
@@ -58,7 +62,9 @@ const mockApiResponse = {
 			interest_accrual_1y: '300000',
 			interest_pending: '30000',
 			batch_management_fees_pending: '3000',
-			debt_pending: '10000000',
+			debt_pending: '125',
+			debt: '21000000',
+			interest_rate_avg: '0.0252',
 			coll_value: '17500000',
 			sp_apy: '0.065', // 6.5%
 			sp_apy_avg_7d: '0.068', // 6.8%
@@ -72,7 +78,7 @@ const mockApiResponse = {
 			interest_accrual_1y: '250000',
 			interest_pending: '25000',
 			batch_management_fees_pending: '2500',
-			debt_pending: '8000000',
+			debt_pending: '561',
 			coll_value: '9600000',
 			sp_apy: '0.055', // 5.5%
 			value_locked: '30000000'
@@ -301,6 +307,34 @@ describe('LiquityStats Store', () => {
 			// RETH doesn't have sp_apy_avg_7d in mock
 			const apy = liquityStats.getSpApy7d('RETH');
 			expect(apy).toBeNull();
+		});
+	});
+
+	describe('getAvgInterestRate', () => {
+		beforeEach(async () => {
+			mockFetch.mockResolvedValueOnce({
+				ok: true,
+				json: () => Promise.resolve(mockApiResponse)
+			});
+			await liquityStats.fetchStats();
+		});
+
+		it('returns the branch average borrow rate as a percentage', () => {
+			// The dashboard once divided interest_accrual_1y by debt_pending,
+			// which is pending interest rather than debt: 400000 / 64 showed
+			// "625000.0% avg" for a 3.4% branch.
+			expect(liquityStats.getAvgInterestRate('ETH')).toBeCloseTo(3.4, 10);
+			expect(liquityStats.getAvgInterestRate('WSTETH')).toBeCloseTo(2.52, 10);
+		});
+
+		it('returns null when the API omits the average', () => {
+			// RETH has no interest_rate_avg in the mock
+			expect(liquityStats.getAvgInterestRate('RETH')).toBeNull();
+		});
+
+		it('returns null when stats not loaded', () => {
+			liquityStats.stats = null;
+			expect(liquityStats.getAvgInterestRate('ETH')).toBeNull();
 		});
 	});
 

@@ -73,13 +73,10 @@
 	// Check if user has any positions
 	const hasPositions = $derived(borrowPositionCards.length > 0 || earnPositionCards.length > 0);
 
-	// Average branch interest rate from the stats API (accrual over debt)
+	// Debt-weighted average branch interest rate from the stats API
 	function formatAvgRate(symbol: CollateralSymbol): string {
-		const branchStats = liquityStats.stats?.branch[symbol];
-		if (!branchStats?.interestAccrual1y || !branchStats.debtPending) return '—';
-		const debt = Number(branchStats.debtPending);
-		if (debt <= 0) return '—';
-		return `${((Number(branchStats.interestAccrual1y) / debt) * 100).toFixed(1)}% avg`;
+		const rate = liquityStats.getAvgInterestRate(symbol);
+		return rate === null ? '—' : `${rate.toFixed(1)}% avg`;
 	}
 
 	// Max LTV is the inverse of the branch's minimum collateral ratio, which the
