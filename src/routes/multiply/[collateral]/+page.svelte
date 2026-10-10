@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -12,7 +13,7 @@
 	import { Amount, RiskBadge, SummaryCard } from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
 	import { TxModal } from '#lib/components/transactions/index.js';
-	import { wallet, prices, shutdown } from '#lib/stores/index.js';
+	import { wallet, prices, shutdown, liquityStats } from '#lib/stores/index.js';
 	import {
 		txContext,
 		getOpenLeverageFlowDefinition,
@@ -52,6 +53,10 @@
 	// Opening a leveraged trove reverts on-chain on a shutdown branch
 	// (upstream misses this guard; BorrowerOperations enforces it regardless)
 	const isShutdown = $derived(shutdown.isBranchShutdown(branchId));
+
+	// The collateral picker shows each branch's average rate from the stats
+	// API, which only the dashboard loads on its own
+	onMount(() => liquityStats.ensureLoaded());
 
 	// Form state
 	let depositAmount = $state('');

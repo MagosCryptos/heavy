@@ -81,7 +81,8 @@ describe('multiply form: quote / submit consistency', () => {
 				getBrackets: () => [],
 				fetchStats: vi.fn()
 			},
-			delegates: { known: [], loading: false, fetchDelegates: vi.fn() }
+			delegates: { known: [], loading: false, fetchDelegates: vi.fn() },
+			liquityStats: { ensureLoaded: vi.fn(), getAvgInterestRate: () => null }
 		}));
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({

@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import TokenIcon from '../ui/TokenIcon.svelte';
+	import { liquityStats } from '#lib/stores/index.js';
+	import type { CollateralSymbol } from '#lib/types/index.js';
 
 	interface Collateral {
 		symbol: string;
 		name: string;
-		apr?: string;
+		// Average borrow rate on the branch, e.g. "3.4%"
+		avgRate?: string;
 		maxLtv?: string;
 	}
 
@@ -18,18 +21,28 @@
 	}
 
 	const defaultCollaterals: Collateral[] = [
-		{ symbol: 'ETH', name: 'Ethereum', apr: '5.2%', maxLtv: '90.9%' },
-		{ symbol: 'rETH', name: 'Rocket Pool ETH', apr: '4.8%', maxLtv: '83.3%' },
-		{ symbol: 'wstETH', name: 'Lido Staked ETH', apr: '4.5%', maxLtv: '83.3%' }
+		{ symbol: 'ETH', name: 'Ethereum', maxLtv: '90.9%' },
+		{ symbol: 'rETH', name: 'Rocket Pool ETH', maxLtv: '83.3%' },
+		{ symbol: 'wstETH', name: 'Lido Staked ETH', maxLtv: '83.3%' }
 	];
 
 	let {
-		collaterals = defaultCollaterals,
+		collaterals: collateralsProp,
 		value = $bindable('ETH'),
 		label = 'Collateral',
 		disabled = false,
 		onchange
 	}: Props = $props();
+
+	// Without a list from the caller, each branch shows its live average
+	// borrow rate from the stats API, and nothing until that has loaded
+	const collaterals = $derived(
+		collateralsProp ??
+			defaultCollaterals.map((c) => {
+				const rate = liquityStats.getAvgInterestRate(c.symbol.toUpperCase() as CollateralSymbol);
+				return rate === null ? c : { ...c, avgRate: `${rate.toFixed(1)}%` };
+			})
+	);
 
 	let isOpen = $state(false);
 	let buttonRef = $state<HTMLButtonElement>();
@@ -181,10 +194,10 @@
 							<span class="option-name">{collateral.name}</span>
 							<span class="option-symbol">{collateral.symbol}</span>
 						</div>
-						{#if collateral.apr || collateral.maxLtv}
+						{#if collateral.avgRate || collateral.maxLtv}
 							<div class="option-meta">
-								{#if collateral.apr}
-									<span>APR: {collateral.apr}</span>
+								{#if collateral.avgRate}
+									<span>Avg rate: {collateral.avgRate}</span>
 								{/if}
 								{#if collateral.maxLtv}
 									<span>Max LTV: {collateral.maxLtv}</span>

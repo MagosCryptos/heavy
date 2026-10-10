@@ -222,6 +222,16 @@ class LiquityStatsStore {
 	}
 
 	/**
+	 * Fetch the stats unless they are loaded, loading, or failed already.
+	 * Only the dashboard fetches them on its own; pages that show a figure
+	 * from them call this so a direct visit still gets it.
+	 */
+	ensureLoaded(): void {
+		if (this.stats || this.loading || this.error) return;
+		void this.fetchStats();
+	}
+
+	/**
 	 * Fetch stats from Liquity API
 	 */
 	async fetchStats(): Promise<void> {

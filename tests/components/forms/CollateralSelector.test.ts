@@ -1,6 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
-import { mount, unmount } from 'svelte';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { mount, unmount, flushSync } from 'svelte';
 import CollateralSelector from '#lib/components/forms/CollateralSelector.svelte';
+import { liquityStats } from '#lib/stores/index.js';
+import type { BranchStats, LiquityStats } from '#lib/types/index.js';
 
 describe('CollateralSelector', () => {
 	it('renders with label', () => {
@@ -129,5 +131,54 @@ describe('CollateralSelector', () => {
 		expect(trigger?.disabled).toBe(true);
 
 		unmount(component);
+	});
+
+	describe('average rate', () => {
+		afterEach(() => {
+			liquityStats.stats = null;
+		});
+
+		function openOptions(target: HTMLElement): string[] {
+			target.querySelector<HTMLButtonElement>('.trigger')!.click();
+			flushSync();
+			return [...target.querySelectorAll('.option-meta')].map((el) => el.textContent ?? '');
+		}
+
+		it('shows no rate until the stats have loaded', () => {
+			// The picker used to show hardcoded "APR: 5.2% / 4.8% / 4.5%" figures
+			const target = document.createElement('div');
+			const component = mount(CollateralSelector, { target, props: { value: 'ETH' } });
+
+			const metas = openOptions(target);
+			expect(metas).toHaveLength(3);
+			for (const meta of metas) {
+				expect(meta).not.toMatch(/APR|rate/i);
+			}
+
+			unmount(component);
+		});
+
+		it("shows each branch's live average borrow rate", () => {
+			const branch = (rate: string | null) =>
+				({ interestRateAvg: rate === null ? null : BigInt(rate) }) as BranchStats;
+			liquityStats.stats = {
+				branch: {
+					ETH: branch('34110998770071738'), // 3.41%
+					WSTETH: branch('25225370702621225'), // 2.52%
+					RETH: branch(null)
+				}
+			} as unknown as LiquityStats;
+
+			const target = document.createElement('div');
+			const component = mount(CollateralSelector, { target, props: { value: 'ETH' } });
+
+			// Options are ETH, rETH, wstETH
+			const [eth, reth, wsteth] = openOptions(target);
+			expect(eth).toContain('Avg rate: 3.4%');
+			expect(reth).not.toContain('rate');
+			expect(wsteth).toContain('Avg rate: 2.5%');
+
+			unmount(component);
+		});
 	});
 });
