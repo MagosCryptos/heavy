@@ -150,11 +150,11 @@
 	// Track the connected account, not just the mount. A user who connects (or
 	// switches accounts) after this panel is already on screen would otherwise
 	// be left with no userState — which reads as "no staked LQTY" and disables
-	// voting entirely until a reload.
+	// voting entirely until a reload. Without a wallet the epoch and the
+	// initiatives still load; the page waited on an address before, and showed
+	// "Loading governance state..." for good.
 	$effect(() => {
-		const address = wallet.address;
-		if (!address) return;
-		governance.refresh(address as Address);
+		governance.refresh(wallet.address as Address | undefined);
 	});
 
 	// Initialize allocations from user's current state (until the user edits)
@@ -286,10 +286,18 @@
 
 	<h2 class="panel-title">Governance Voting</h2>
 
-	<EpochTimer
-		governanceState={governance.governanceState}
-		onExpire={() => governance.fetchGovernanceState()}
-	/>
+	{#if !governance.governanceState && governance.statesError}
+		<Alert variant="error" title="Couldn't load the governance epoch">
+			<Button variant="secondary" size="sm" onclick={() => governance.fetchGovernanceState()}
+				>Retry</Button
+			>
+		</Alert>
+	{:else}
+		<EpochTimer
+			governanceState={governance.governanceState}
+			onExpire={() => governance.fetchGovernanceState()}
+		/>
+	{/if}
 
 	{#if isCutoff}
 		<Alert variant="warning" title="Voting Cutoff">
@@ -359,6 +367,7 @@
 
 	<div class="actions">
 		{#if !wallet.isConnected}
+			<p class="connect-note">Connect a wallet to vote.</p>
 			<Button variant="primary" size="lg" onclick={() => wallet.connect()}>Connect Wallet</Button>
 		{:else if governance.userStateError}
 			<Alert variant="error" title="Stake unavailable">
@@ -454,7 +463,14 @@
 
 	.actions {
 		display: flex;
-		justify-content: center;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-12);
+	}
+
+	.connect-note {
+		margin: 0;
+		color: var(--color-content-alt);
 	}
 
 	.action-buttons {
