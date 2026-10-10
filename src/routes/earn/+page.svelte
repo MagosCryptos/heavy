@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { Screen } from '#lib/components/layout/index.js';
 	import { Amount } from '#lib/components/display/index.js';
-	import { Button, TokenIcon, Alert } from '#lib/components/ui/index.js';
+	import { TokenIcon, Alert } from '#lib/components/ui/index.js';
 	import {
 		liquityStats,
 		pools as poolsStore,
@@ -118,9 +118,10 @@
 						</span>
 					</div>
 				</div>
-				<Button variant="secondary" size="sm">
+				<!-- Styled like a button, but the card is the link: one focus stop per card -->
+				<span class="card-action secondary">
 					{pool.yourDeposit > 0n ? 'Manage' : 'Deposit'}
-				</Button>
+				</span>
 			</a>
 		{/each}
 
@@ -169,9 +170,9 @@
 						</span>
 					</div>
 				</div>
-				<Button variant="secondary" size="sm">
+				<span class="card-action secondary">
 					{sbold.hasPosition ? 'Manage' : 'Deposit'}
-				</Button>
+				</span>
 			</a>
 		{/if}
 
@@ -189,7 +190,7 @@
 				<div class="pool-description">
 					Earn yield on BOLD through Yearn's optimized vault strategies.
 				</div>
-				<Button variant="tertiary" size="sm">View on Yearn ↗</Button>
+				<span class="card-action tertiary">View on Yearn ↗</span>
 			</a>
 		{/if}
 	</div>
@@ -218,6 +219,28 @@
 	.pool-card:hover {
 		border-color: var(--color-primary);
 		box-shadow: var(--shadow-md);
+	}
+
+	/* Matches Button's small secondary/tertiary look */
+	.card-action {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 32px;
+		padding: var(--space-4) var(--space-12);
+		font-size: var(--text-sm);
+		font-weight: var(--weight-medium);
+		border-radius: var(--radius-md);
+		white-space: nowrap;
+	}
+
+	.card-action.secondary {
+		background-color: var(--color-surface-secondary);
+		color: var(--color-content);
+	}
+
+	.card-action.tertiary {
+		color: var(--color-primary);
 	}
 
 	.pool-header {

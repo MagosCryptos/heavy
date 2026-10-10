@@ -80,4 +80,20 @@ describe('earn overview: deposits follow the account', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+
+	// Each card was a link with a Button inside: two focus stops for one
+	// action, and a button nested in a link is invalid HTML
+	it(
+		'gives each pool card one focus stop',
+		async () => {
+			await mountPage();
+			const cards = [...document.querySelectorAll<HTMLAnchorElement>('a.pool-card')];
+			expect(cards.length).toBeGreaterThan(0);
+			for (const card of cards) {
+				expect(card.querySelectorAll('button, a, input, [tabindex]')).toHaveLength(0);
+				expect(card.querySelector('.card-action')?.textContent?.trim()).toBe('Deposit');
+			}
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 });
