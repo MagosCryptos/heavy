@@ -107,5 +107,50 @@ describe('safe transaction service client', () => {
 			const { waitForSafeTransaction } = await import('#lib/web3/safe.js');
 			await expect(waitForSafeTransaction(SAFE_TX_HASH)).rejects.toThrow(/not configured/i);
 		});
+
+		// A dismissed flow went on polling every 2 seconds until the page closed
+		it('stops polling once the signal aborts', async () => {
+			vi.useFakeTimers();
+			fetchMock.mockImplementation(async () => jsonResponse({ transactionHash: null }));
+			const { waitForSafeTransaction } = await import('#lib/web3/safe.js');
+
+			const controller = new AbortController();
+			const outcome = waitForSafeTransaction(SAFE_TX_HASH, controller.signal).then(
+				() => 'resolved',
+				(e: unknown) => e
+			);
+			await vi.advanceTimersByTimeAsync(2000);
+			expect(fetchMock).toHaveBeenCalledTimes(2);
+
+			const reason = new Error('dismissed');
+			controller.abort(reason);
+			await vi.advanceTimersByTimeAsync(10000);
+
+			expect(fetchMock).toHaveBeenCalledTimes(2);
+			expect(await outcome).toBe(reason);
+			vi.useRealTimers();
+		});
+
+		it('cancels the request in flight when the signal aborts', async () => {
+			// Like the real fetch: hangs until its own signal aborts
+			fetchMock.mockImplementation(
+				(_url: string, init: RequestInit) =>
+					new Promise((_resolve, reject) => {
+						init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+					})
+			);
+			const { waitForSafeTransaction } = await import('#lib/web3/safe.js');
+
+			const controller = new AbortController();
+			const outcome = waitForSafeTransaction(SAFE_TX_HASH, controller.signal).then(
+				() => 'resolved',
+				(e: unknown) => e
+			);
+			const reason = new Error('dismissed');
+			controller.abort(reason);
+
+			expect(await outcome).toBe(reason);
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+		});
 	});
 });

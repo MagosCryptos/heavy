@@ -7,6 +7,7 @@ const MINED_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
 let mockWaitForReceipt: ReturnType<typeof vi.fn>;
 let mockGetReceipt: ReturnType<typeof vi.fn>;
 let mockWaitForSafe: ReturnType<typeof vi.fn>;
+let notifyContextChange: () => void;
 let walletMock: {
 	isSafe: boolean;
 	address: string | undefined;
@@ -26,6 +27,19 @@ async function importContext() {
 	return txContext;
 }
 
+/**
+ * Start a Safe flow whose proposal never executes, and return the signal the
+ * poll was given once the flow is waiting on it
+ */
+async function startQueuedFlow(txContext: Awaited<ReturnType<typeof importContext>>) {
+	walletMock.isSafe = true;
+	mockWaitForSafe.mockImplementation(() => new Promise(() => {}));
+	const execute = vi.fn().mockResolvedValue(SAFE_TX_HASH);
+	void txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
+	await vi.waitFor(() => expect(mockWaitForSafe).toHaveBeenCalled());
+	return mockWaitForSafe.mock.calls[0][1] as AbortSignal | undefined;
+}
+
 describe('txContext Safe/multisig support', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -34,11 +48,16 @@ describe('txContext Safe/multisig support', () => {
 		mockWaitForReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 		mockGetReceipt = vi.fn().mockRejectedValue(new Error('receipt not found'));
 		mockWaitForSafe = vi.fn().mockResolvedValue(MINED_HASH);
+		const listeners = new Set<() => void>();
+		notifyContextChange = () => listeners.forEach((cb) => cb());
 		walletMock = {
 			isSafe: false,
 			address: '0x1234',
 			chainId: 1,
-			onContextChange: () => () => {},
+			onContextChange: (cb) => {
+				listeners.add(cb);
+				return () => listeners.delete(cb);
+			},
 			fetchEthBalance: vi.fn()
 		};
 
@@ -77,7 +96,7 @@ describe('txContext Safe/multisig support', () => {
 
 		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
 
-		expect(mockWaitForSafe).toHaveBeenCalledWith(SAFE_TX_HASH);
+		expect(mockWaitForSafe).toHaveBeenCalledWith(SAFE_TX_HASH, expect.any(AbortSignal));
 		expect(mockWaitForReceipt).toHaveBeenCalledWith(
 			expect.anything(),
 			expect.objectContaining({ hash: MINED_HASH })
@@ -124,5 +143,50 @@ describe('txContext Safe/multisig support', () => {
 		expect(execute).toHaveBeenCalledTimes(1); // NOT resubmitted (double-propose guard)
 		expect(mockWaitForSafe).toHaveBeenCalledTimes(2); // re-resolved
 		expect(txContext.flow?.steps[0].txHash).toBe(MINED_HASH);
+	});
+
+	// A Safe user waiting on co-signers was stuck until a reload, and the
+	// poll outlived any dismissal
+	it('a queued Safe proposal can be dismissed, which stops the poll', async () => {
+		const txContext = await importContext();
+		const signal = await startQueuedFlow(txContext);
+
+		expect(txContext.isSafeQueued).toBe(true);
+		expect(signal?.aborted).toBe(false);
+
+		txContext.dismiss();
+
+		expect(signal?.aborted).toBe(true);
+		expect(txContext.flow).toBeNull();
+	});
+
+	it('a wallet change stops the poll of a queued Safe proposal', async () => {
+		const txContext = await importContext();
+		const signal = await startQueuedFlow(txContext);
+
+		notifyContextChange();
+
+		expect(signal?.aborted).toBe(true);
+		expect(txContext.flow?.status).toBe('error');
+		// Kept, so a retry from the same Safe resumes the poll instead of proposing again
+		expect(txContext.flow?.steps[0].safeTxHash).toBe(SAFE_TX_HASH);
+	});
+
+	// wallet.isSafe keeps the previous account's value until the next
+	// account's detection returns, so a read after the wallet prompt can
+	// describe a different account than the one that signed
+	it('reads isSafe once, when the flow starts', async () => {
+		walletMock.isSafe = true;
+		const txContext = await importContext();
+		const execute = vi.fn(async () => {
+			walletMock.isSafe = false;
+			return SAFE_TX_HASH;
+		});
+
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
+
+		expect(mockWaitForSafe).toHaveBeenCalledWith(SAFE_TX_HASH, expect.any(AbortSignal));
+		expect(txContext.flow?.steps[0].txHash).toBe(MINED_HASH);
+		expect(txContext.flow?.status).toBe('success');
 	});
 });

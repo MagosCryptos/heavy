@@ -11,6 +11,7 @@
 	const isOpen = $derived(txContext.isOpen);
 	const isComplete = $derived(txContext.isComplete);
 	const hasError = $derived(txContext.hasError);
+	const isSafeQueued = $derived(txContext.isSafeQueued);
 
 	function handleClose() {
 		if (isComplete || hasError) {
@@ -37,7 +38,7 @@
 		open={isOpen}
 		title={flow.title}
 		onclose={handleClose}
-		dismissible={isComplete || hasError}
+		dismissible={isComplete || hasError || isSafeQueued}
 	>
 		<div class="tx-modal-content">
 			<!-- Progress Steps -->
@@ -55,6 +56,13 @@
 				<div class="status-message error">
 					<span class="status-icon">✕</span>
 					<span class="status-text">{flow.error ?? 'Transaction failed'}</span>
+				</div>
+			{:else if isSafeQueued}
+				<div class="status-message pending">
+					<span class="status-text"
+						>Queued in your Safe. You can close this; the transaction will still execute once
+						signed.</span
+					>
 				</div>
 			{:else}
 				<div class="status-message pending">
@@ -80,6 +88,8 @@
 					{:else}
 						<Button variant="secondary" onclick={() => txContext.dismiss()}>Close</Button>
 					{/if}
+				{:else if isSafeQueued}
+					<Button variant="secondary" onclick={handleClose}>Close</Button>
 				{:else}
 					<Button variant="secondary" onclick={handleClose} disabled>Cancel</Button>
 				{/if}

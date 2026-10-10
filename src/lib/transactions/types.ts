@@ -32,6 +32,10 @@ export interface TxFlowState {
 	steps: TxStep[];
 	currentStepIndex: number;
 	status: TxFlowStatus;
+	// Whether the signer is a Safe, read once when the flow started. A Safe
+	// submission returns a proposal hash, which must not be waited on as if it
+	// were a mined one.
+	viaSafe: boolean;
 	error?: string;
 	successMessage?: string;
 	backLink?: TxFlowLink;

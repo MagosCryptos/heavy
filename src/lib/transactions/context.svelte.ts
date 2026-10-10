@@ -61,6 +61,11 @@ class TxContextStore {
 	// installs its flow over whatever started in the meantime.
 	private _prepEpoch = 0;
 
+	// Cancels the current run's Safe poll. Every other await in a run ends on
+	// its own, but the poll waits for co-signers with no timeout, so a run
+	// superseded during it would otherwise keep polling until the page closed.
+	private _runAbort: AbortController | null = null;
+
 	private _unsubscribeWallet: (() => void) | null = null;
 
 	// Modal visibility
@@ -79,6 +84,13 @@ class TxContextStore {
 		return this._flow !== flow || this._runEpoch !== epoch;
 	}
 
+	/** Detach the running loop, if any, and stop its Safe poll */
+	private stopRun() {
+		this._runEpoch++;
+		this._runAbort?.abort();
+		this._runAbort = null;
+	}
+
 	// Derived getters
 	flow = $derived(this._flow);
 	currentStep = $derived(
@@ -89,6 +101,14 @@ class TxContextStore {
 	isComplete = $derived(this._flow?.status === 'success');
 	hasError = $derived(this._flow?.status === 'error');
 	progress = $derived(this._flow ? (this._flow.currentStepIndex + 1) / this._flow.steps.length : 0);
+
+	/**
+	 * The current step is a Safe proposal waiting for its co-signers, which can
+	 * take days. The modal can be closed then: the proposal stays in the Safe.
+	 */
+	isSafeQueued = $derived(
+		this._flow?.status === 'pending' && !!this.currentStep?.safeTxHash && !this.currentStep.txHash
+	);
 
 	/**
 	 * Start a new transaction flow
@@ -117,6 +137,11 @@ class TxContextStore {
 		// Pin the signer these steps are being built for. executeSteps refuses
 		// to run a step under any other account (see assertExecutionContext).
 		this._signer = request.account;
+
+		// Read once, for the same account. Read after a submission's await, it
+		// can already describe the next account: wallet.isSafe keeps the old
+		// account's value until the new one's detection returns.
+		const viaSafe = wallet.isSafe;
 
 		// Build steps from definition
 		const stepDefs = await definition.getSteps(request);
@@ -150,6 +175,7 @@ class TxContextStore {
 			steps: activeSteps.map((s) => s.step),
 			currentStepIndex: 0,
 			status: 'idle',
+			viaSafe,
 			successMessage: definition.getSuccessMessage(request),
 			backLink: definition.getBackLink?.(request),
 			successLink: definition.getSuccessLink?.(request)
@@ -187,7 +213,10 @@ class TxContextStore {
 		// Claim this run. Bumping the epoch detaches any loop already running,
 		// and lets onWalletContextChange stop this one without nulling _flow —
 		// the flow object has to survive so the modal can show why it stopped.
-		const epoch = ++this._runEpoch;
+		this.stopRun();
+		const epoch = this._runEpoch;
+		const abort = new AbortController();
+		this._runAbort = abort;
 
 		flow.status = 'pending';
 
@@ -260,7 +289,7 @@ class TxContextStore {
 					//
 					// A Safe returns a safeTxHash (not a mined hash); an EOA
 					// returns the real transaction hash.
-					if (wallet.isSafe) {
+					if (flow.viaSafe) {
 						safeTxHash = submitted;
 						this.updateStepOn(flow, i, { status: 'confirming', safeTxHash });
 					} else {
@@ -272,10 +301,12 @@ class TxContextStore {
 				}
 
 				// Resolve a Safe proposal to its mined hash before the receipt
-				// wait. Gated on !txHash (not wallet.isSafe) so a resolved Safe
+				// wait. Gated on !txHash (not flow.viaSafe) so a resolved Safe
 				// retry doesn't re-poll an already-mined hash into a 404 loop.
+				// Every abort comes with an epoch bump, so the rejection lands
+				// in the catch below as a stale run.
 				if (!txHash && safeTxHash) {
-					const mined = await waitForSafeTransaction(safeTxHash);
+					const mined = await waitForSafeTransaction(safeTxHash, abort.signal);
 					if (this.isStale(flow, epoch)) return;
 					txHash = mined;
 					this.updateStep(i, { txHash: mined });
@@ -425,7 +456,7 @@ class TxContextStore {
 
 		// Detach the running loop first, so it cannot overwrite this error with
 		// a success when its pending await settles.
-		this._runEpoch++;
+		this.stopRun();
 
 		const message =
 			'Account or network changed while this transaction was in progress. It was stopped — any transaction already submitted will still complete on-chain.';
@@ -491,13 +522,15 @@ class TxContextStore {
 	 * executeSteps loop bails at its next `this._flow` guard, so no further
 	 * step prompts the wallet after the user dismisses the modal. (A
 	 * transaction already submitted on-chain can't be recalled, but no new one
-	 * is sent.) A finished flow — success or error — has no loop running, so
-	 * this just hides it.
+	 * is sent.) That includes a flow waiting on a Safe proposal: its poll
+	 * stops, and the proposal stays in the Safe to execute once signed. A
+	 * finished flow — success or error — has no loop running, so this just
+	 * hides it.
 	 */
 	close() {
 		this.isOpen = false;
 		if (this._flow && this._flow.status !== 'success' && this._flow.status !== 'error') {
-			this._runEpoch++;
+			this.stopRun();
 			this._prepEpoch++;
 			this._flow = null;
 			this._stepDefs = [];
@@ -511,7 +544,7 @@ class TxContextStore {
 	 */
 	dismiss() {
 		this.isOpen = false;
-		this._runEpoch++;
+		this.stopRun();
 		this._prepEpoch++;
 		this._flow = null;
 		this._stepDefs = [];
