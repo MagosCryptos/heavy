@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { GovernanceState } from '#lib/types/index.js';
+	import { governancePeriodAt } from '#lib/governance/index.js';
 
 	interface Props {
 		governanceState: GovernanceState | null;
@@ -54,9 +55,11 @@
 		}
 	});
 
-	const periodLabel = $derived(
-		governanceState?.period === 'cutoff' ? 'Voting Cutoff' : 'Voting Period'
+	// From the clock, so the label turns at day 6 without a refetch
+	const period = $derived(
+		governanceState ? governancePeriodAt(governanceState.epochStart, nowSec) : null
 	);
+	const periodLabel = $derived(period === 'cutoff' ? 'Voting Cutoff' : 'Voting Period');
 </script>
 
 {#if governanceState}
@@ -67,7 +70,7 @@
 		</div>
 		<div class="timer-info">
 			<span class="timer-label">{periodLabel}</span>
-			<span class="timer-value" class:cutoff={governanceState.period === 'cutoff'}>
+			<span class="timer-value" class:cutoff={period === 'cutoff'}>
 				{timeRemaining}
 			</span>
 		</div>

@@ -5,7 +5,13 @@
 // vote allocations may only go to active initiatives, while votes on
 // inactive ones must be reset (never re-submitted).
 
-import type { Address, InitiativeStatus, Vote, VoteAllocations } from '#lib/types/index.js';
+import type {
+	Address,
+	GovernancePeriod,
+	InitiativeStatus,
+	Vote,
+	VoteAllocations
+} from '#lib/types/index.js';
 
 export function initiativeStatusFromNumber(status: number): InitiativeStatus {
 	const statuses: Record<number, InitiativeStatus> = {
@@ -43,6 +49,19 @@ export const INITIATIVE_STATUS_LABELS: Record<InitiativeStatus, string> = {
 	disabled: 'Disabled',
 	nonexistent: 'Inactive'
 };
+
+/** Seconds into an epoch after which upvotes are refused: 6 of its 7 days */
+export const EPOCH_VOTING_CUTOFF = 518_400n;
+
+/**
+ * The epoch's period at `nowSec`: voting for its first 6 days, then the
+ * cutoff, as Governance checks it (`secondsWithinEpoch() > EPOCH_VOTING_CUTOFF`).
+ * It comes from the clock, not a fetch: a period read once kept a page left
+ * open across day 6 in voting, with the cutoff guard off.
+ */
+export function governancePeriodAt(epochStart: bigint, nowSec: number): GovernancePeriod {
+	return BigInt(nowSec) - epochStart > EPOCH_VOTING_CUTOFF ? 'cutoff' : 'voting';
+}
 
 /**
  * During the governance voting cutoff period the protocol forbids CREATING or

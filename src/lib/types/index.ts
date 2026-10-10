@@ -190,15 +190,14 @@ export interface GovernanceUserState {
 
 export type GovernancePeriod = 'voting' | 'cutoff';
 
+// The period (voting or cutoff) isn't part of it: it changes with the clock,
+// so governance.period derives it from epochStart
 export interface GovernanceState {
 	epoch: bigint;
 	epochStart: bigint;
 	epochEnd: bigint;
-	period: GovernancePeriod;
 	countedVoteLQTY: bigint;
 	countedVoteOffset: bigint;
-	secondsLeft: number;
-	daysLeft: number;
 }
 
 export interface KnownInitiative {

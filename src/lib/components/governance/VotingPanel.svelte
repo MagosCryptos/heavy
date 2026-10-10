@@ -80,7 +80,7 @@
 	// Cutoff period: the protocol only forbids new/increased upvotes; downvotes
 	// and upvote reductions stay legal. Gate per-row against the user's current
 	// on-chain allocation rather than blanket-disabling the whole panel.
-	const isCutoff = $derived(governance.governanceState?.period === 'cutoff');
+	const isCutoff = $derived(governance.period === 'cutoff');
 
 	// Current on-chain allocations as { vote, share(0..1) }, keyed by initiative.
 	const currentOnchainAllocations = $derived.by(() => {

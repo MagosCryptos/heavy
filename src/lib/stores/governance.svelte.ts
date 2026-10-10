@@ -15,6 +15,7 @@ import type {
 	InitiativeState,
 	InitiativeVoteTotals,
 	InitiativeBribe,
+	GovernancePeriod,
 	GovernanceState,
 	GovernanceUserState,
 	UserAllocation,
@@ -23,7 +24,7 @@ import type {
 import { KNOWN_INITIATIVES_URL, LIQUITY_GOVERNANCE_URL } from '#lib/web3/env.js';
 import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
 import { requireResults } from '#lib/web3/results.js';
-import { initiativeStatusFromNumber } from '#lib/governance/index.js';
+import { governancePeriodAt, initiativeStatusFromNumber } from '#lib/governance/index.js';
 import { fetchApiInitiatives } from '#lib/governance/api.js';
 import { expectArray, expectRecord, fetchJson } from '#lib/utils/fetchJson.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
@@ -34,7 +35,6 @@ import { BribeInitiative } from '#lib/abi/index.js';
 
 // Constants
 export const EPOCH_DURATION = 604800n; // 7 days in seconds
-const EPOCH_VOTING_CUTOFF = 518400n; // 6 days in seconds (cutoff starts after 6 days)
 
 // Calculate voting power: votingPower(t) = lqty * t - offset
 export function votingPower(
@@ -89,6 +89,11 @@ class GovernanceStore {
 	// values measured at the SAME instant (previously each read Date.now()
 	// independently). Advanced by startClock(); wired from the root layout.
 	nowSec = $state(Math.floor(Date.now() / 1000));
+
+	// Voting or cutoff, by the live clock
+	period = $derived<GovernancePeriod | null>(
+		this.governanceState ? governancePeriodAt(this.governanceState.epochStart, this.nowSec) : null
+	);
 
 	// Derived values
 	totalVotingPower = $derived(
@@ -321,33 +326,23 @@ class GovernanceStore {
 			// A failed read throws here. It used to become epoch 0 in the
 			// voting period with no counted votes, which switched the cutoff
 			// guard off.
-			const [epoch, epochStart, globalState, secondsWithinEpoch] = requireResults(
+			const [epoch, epochStart, globalState] = requireResults(
 				await readContracts(wagmiConfig, {
 					contracts: [
 						{ ...Governance, functionName: 'epoch' },
 						{ ...Governance, functionName: 'epochStart' },
-						{ ...Governance, functionName: 'globalState' },
-						{ ...Governance, functionName: 'secondsWithinEpoch' }
+						{ ...Governance, functionName: 'globalState' }
 					]
 				}),
 				'governance state'
 			);
 
-			const epochEnd = epochStart + EPOCH_DURATION;
-			const cutoffStart = epochStart + EPOCH_VOTING_CUTOFF;
-			const period = secondsWithinEpoch > EPOCH_VOTING_CUTOFF ? 'cutoff' : 'voting';
-			const secondsLeft = Number(EPOCH_DURATION - secondsWithinEpoch);
-			const daysLeft = secondsLeft / (24 * 60 * 60);
-
 			this.governanceState = {
 				epoch,
 				epochStart,
-				epochEnd,
-				period,
+				epochEnd: epochStart + EPOCH_DURATION,
 				countedVoteLQTY: globalState[0],
-				countedVoteOffset: globalState[1],
-				secondsLeft,
-				daysLeft
+				countedVoteOffset: globalState[1]
 			};
 		} catch (error) {
 			this.statesError =

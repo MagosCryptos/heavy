@@ -16,11 +16,8 @@ function governanceState(epoch: bigint): GovernanceState {
 		epoch,
 		epochStart: 1_700_000_000n,
 		epochEnd: 1_700_604_800n,
-		period: 'voting',
 		countedVoteLQTY: 0n,
-		countedVoteOffset: 0n,
-		secondsLeft: 0,
-		daysLeft: 0
+		countedVoteOffset: 0n
 	};
 }
 

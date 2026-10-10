@@ -490,8 +490,7 @@ describe('GovernanceStore Integration', () => {
 			mockReadContracts.mockResolvedValueOnce([
 				{ status: 'success', result: 5n }, // epoch
 				{ status: 'success', result: epochStart }, // epochStart
-				{ status: 'success', result: [1000n * 10n ** 18n, 500n * 10n ** 18n] }, // globalState [countedVoteLQTY, countedVoteOffset]
-				{ status: 'success', result: 100000n } // secondsWithinEpoch
+				{ status: 'success', result: [1000n * 10n ** 18n, 500n * 10n ** 18n] } // globalState [countedVoteLQTY, countedVoteOffset]
 			]);
 
 			await governance.fetchGovernanceState();
@@ -500,22 +499,36 @@ describe('GovernanceStore Integration', () => {
 			expect(governance.governanceState?.epoch).toBe(5n);
 			expect(governance.governanceState?.countedVoteLQTY).toBe(1000n * 10n ** 18n);
 			expect(governance.governanceState?.countedVoteOffset).toBe(500n * 10n ** 18n);
-			expect(governance.governanceState?.period).toBe('voting'); // 100000 < 518400 (cutoff)
+			expect(governance.governanceState?.epochEnd).toBe(epochStart + 604800n);
+			expect(governance.period).toBe('voting'); // 100000 < 518400 (cutoff)
 		});
 
-		it('correctly identifies cutoff period', async () => {
-			const { governance } = await import('#lib/stores/governance.svelte.js');
+		// The period was read once per fetch, so a page left open across day 6
+		// kept voting open and the cutoff guard off
+		it('turns to the cutoff when the clock crosses day 6, without a refetch', async () => {
+			vi.useFakeTimers();
+			try {
+				const { governance } = await import('#lib/stores/governance.svelte.js');
+				const now = Math.floor(Date.now() / 1000);
+				// 10 s before the cutoff
+				const epochStart = BigInt(now) - 518400n + 10n;
+				mockReadContracts.mockResolvedValueOnce([
+					{ status: 'success', result: 5n },
+					{ status: 'success', result: epochStart },
+					{ status: 'success', result: [0n, 0n] }
+				]);
+				await governance.fetchGovernanceState();
+				const stop = governance.startClock();
+				expect(governance.period).toBe('voting');
 
-			mockReadContracts.mockResolvedValueOnce([
-				{ status: 'success', result: 5n },
-				{ status: 'success', result: 1700000000n },
-				{ status: 'success', result: [0n, 0n] },
-				{ status: 'success', result: 600000n } // > 518400 = in cutoff
-			]);
+				vi.advanceTimersByTime(11_000);
 
-			await governance.fetchGovernanceState();
-
-			expect(governance.governanceState?.period).toBe('cutoff');
+				expect(governance.period).toBe('cutoff');
+				expect(mockReadContracts).toHaveBeenCalledTimes(1);
+				stop();
+			} finally {
+				vi.useRealTimers();
+			}
 		});
 
 		it('sets loading state during fetch', async () => {
@@ -533,8 +546,7 @@ describe('GovernanceStore Integration', () => {
 			resolveRequest!([
 				{ status: 'success', result: 0n },
 				{ status: 'success', result: 0n },
-				{ status: 'success', result: [0n, 0n] },
-				{ status: 'success', result: 0n }
+				{ status: 'success', result: [0n, 0n] }
 			]);
 			await fetchPromise;
 
@@ -551,8 +563,7 @@ describe('GovernanceStore Integration', () => {
 			mockReadContracts.mockResolvedValueOnce([
 				{ status: 'failure', error: new Error('429 Too Many Requests') },
 				{ status: 'success', result: 1700000000n },
-				{ status: 'success', result: [0n, 0n] },
-				{ status: 'success', result: 600000n }
+				{ status: 'success', result: [0n, 0n] }
 			]);
 
 			await governance.fetchGovernanceState();
@@ -568,21 +579,19 @@ describe('GovernanceStore Integration', () => {
 			mockReadContracts.mockResolvedValueOnce([
 				{ status: 'success', result: 5n },
 				{ status: 'success', result: 1700000000n },
-				{ status: 'success', result: [0n, 0n] },
-				{ status: 'success', result: 600000n }
+				{ status: 'success', result: [7n, 3n] }
 			]);
 			await governance.fetchGovernanceState();
 
 			mockReadContracts.mockResolvedValueOnce([
-				{ status: 'success', result: 5n },
-				{ status: 'success', result: 1700000000n },
-				{ status: 'success', result: [0n, 0n] },
+				{ status: 'success', result: 6n },
+				{ status: 'success', result: 1700604800n },
 				{ status: 'failure', error: new Error('timeout') }
 			]);
 			await governance.fetchGovernanceState();
 
 			expect(governance.governanceState?.epoch).toBe(5n);
-			expect(governance.governanceState?.period).toBe('cutoff');
+			expect(governance.governanceState?.countedVoteLQTY).toBe(7n);
 			expect(governance.statesError).toBeInstanceOf(Error);
 		});
 	});
@@ -967,11 +976,8 @@ describe('GovernanceStore Integration', () => {
 				epoch: 5n,
 				epochStart: 1700000000n,
 				epochEnd: 1700604800n,
-				period: 'voting',
 				countedVoteLQTY: 1000n * 10n ** 18n,
-				countedVoteOffset: 500n * 10n ** 18n,
-				secondsLeft: 100000,
-				daysLeft: 1.16
+				countedVoteOffset: 500n * 10n ** 18n
 			};
 
 			// totalVotingPower uses current timestamp
@@ -1190,8 +1196,7 @@ describe('GovernanceStore Integration', () => {
 				.mockResolvedValueOnce([
 					{ status: 'success', result: 5n },
 					{ status: 'success', result: 1700000000n },
-					{ status: 'success', result: [1000n, 500n] },
-					{ status: 'success', result: 100000n }
+					{ status: 'success', result: [1000n, 500n] }
 				])
 				// fetchInitiativeStates
 				.mockResolvedValueOnce([{ status: 'success', result: [3, 4n, 1000n] }])
