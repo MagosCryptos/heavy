@@ -165,7 +165,7 @@ Each collateral type (ETH, wstETH, rETH) has its own complete contract ecosystem
 
 **Branch System**: Protocol has 3 collateral branches (ETH=0, WSTETH=1, RETH=2). Use `getBranchContract(branchId, contractName)` for branch-specific contracts.
 
-**Contract Calls**: Use viem's `readContract`/`writeContract` with contracts from `getBranchContract` or `getProtocolContract`.
+**Contract Calls**: Read with wagmi's `readContract`/`readContracts`, using contracts from `getBranchContract` or `getProtocolContract`. Write with `sendChecked` (`#lib/transactions/write.ts`), never `writeContract` directly. It simulates the call first, so a revert comes back as a decoded error before the wallet prompts; wagmi 3's `writeContract` doesn't simulate. Show failures with `describeTxError`, not `error.message`.
 
 **Store Access**: Import stores directly: `import { wallet, positions } from '#lib/stores/index.js'`. Access state via properties: `wallet.address`, `positions.loans`.
 
