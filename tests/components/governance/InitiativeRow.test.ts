@@ -143,4 +143,25 @@ describe('InitiativeRow', () => {
 		expect(slider?.disabled).toBe(false);
 		unmount(component);
 	});
+
+	// For and Against were told apart by green and red alone
+	it('labels the for and against totals in text', () => {
+		const component = mountRow({
+			voteTotals: {
+				address: initiative.address,
+				voteLQTY: 1500n * 10n ** 18n,
+				voteOffset: 0n,
+				vetoLQTY: 300n * 10n ** 18n,
+				vetoOffset: 0n
+			}
+		});
+		flushSync();
+
+		const totals = [...document.querySelectorAll('.vote-totals > span')].map((el) =>
+			el.textContent?.replace(/\s+/g, ' ').trim()
+		);
+		expect(totals).toEqual(['For 1,500 LQTY', 'Against 300 LQTY']);
+		expect(document.querySelector('.vote-bar')?.getAttribute('aria-hidden')).toBe('true');
+		unmount(component);
+	});
 });

@@ -92,6 +92,29 @@ describe('TxModal while a flow is running', () => {
 		expect(statusText(target)).toBe('Waiting for confirmation…');
 	});
 
+	// The status changed silently for a screen reader: there was no live region
+	it('announces each status change from one live region', async () => {
+		const target = document.createElement('div');
+		component = mount(TxModal, { target });
+
+		let sign!: (hash: `0x${string}`) => void;
+		const execute = vi.fn(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
+		start(execute);
+		await vi.waitFor(() => expect(execute).toHaveBeenCalled());
+		flushSync();
+
+		const region = target.querySelector('[role="status"][aria-live="polite"]');
+		expect(region?.textContent?.trim()).toBe('Confirm in your wallet');
+
+		sign(TX_HASH);
+		await vi.waitFor(() => expect(txContext.isMining).toBe(true));
+		flushSync();
+
+		// The same node, so the change is announced rather than a new region appearing
+		expect(target.querySelector('[role="status"][aria-live="polite"]')).toBe(region);
+		expect(region?.textContent?.trim()).toBe('Waiting for confirmation…');
+	});
+
 	// Multiply and leverage signed a DEX-quoted debt nobody was shown again
 	it('shows the review first, and starts the steps on Confirm', async () => {
 		const target = document.createElement('div');

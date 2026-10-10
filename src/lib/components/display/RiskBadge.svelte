@@ -15,10 +15,10 @@
 </script>
 
 <div class="risk-badge {level}">
-	<span class="dot"></span>
-	{#if showLabel}
-		<span class="label">{labels[level]}</span>
-	{/if}
+	<span class="dot" aria-hidden="true"></span>
+	<!-- Without a visible label the level is still read out: the dot's colour
+	     alone carries nothing for a screen reader or a colour-blind reader -->
+	<span class={showLabel ? 'label' : 'visually-hidden'}>{labels[level]}</span>
 </div>
 
 <style>

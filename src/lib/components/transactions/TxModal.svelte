@@ -57,39 +57,42 @@
 			<!-- Progress Steps -->
 			<TxStepList steps={flow.steps} currentIndex={flow.currentStepIndex} />
 
-			<!-- Status Messages -->
-			{#if isComplete}
-				<div class="status-message success">
-					<span class="status-icon">✓</span>
-					<span class="status-text"
-						>{flow.successMessage ?? 'Transaction completed successfully!'}</span
-					>
-				</div>
-			{:else if hasError}
-				<div class="status-message error">
-					<span class="status-icon">✕</span>
-					<span class="status-text">{flow.error ?? 'Transaction failed'}</span>
-				</div>
-			{:else if isReview}
-				<div class="status-message pending">
-					<span class="status-text">Check these figures. Nothing is sent until you confirm.</span>
-				</div>
-			{:else if isSafeQueued}
-				<div class="status-message pending">
-					<span class="status-text"
-						>Queued in your Safe. You can close this; the transaction will still execute once
-						signed.</span
-					>
-				</div>
-			{:else if isMining}
-				<div class="status-message pending">
-					<span class="status-text">Waiting for confirmation…</span>
-				</div>
-			{:else}
-				<div class="status-message pending">
-					<span class="status-text">Confirm in your wallet</span>
-				</div>
-			{/if}
+			<!-- Status Messages. The region stays in the DOM while the modal is
+			     open, so a screen reader announces each change of status -->
+			<div class="status-region" role="status" aria-live="polite" aria-atomic="true">
+				{#if isComplete}
+					<div class="status-message success">
+						<span class="status-icon" aria-hidden="true">✓</span>
+						<span class="status-text"
+							>{flow.successMessage ?? 'Transaction completed successfully!'}</span
+						>
+					</div>
+				{:else if hasError}
+					<div class="status-message error">
+						<span class="status-icon" aria-hidden="true">✕</span>
+						<span class="status-text">{flow.error ?? 'Transaction failed'}</span>
+					</div>
+				{:else if isReview}
+					<div class="status-message pending">
+						<span class="status-text">Check these figures. Nothing is sent until you confirm.</span>
+					</div>
+				{:else if isSafeQueued}
+					<div class="status-message pending">
+						<span class="status-text"
+							>Queued in your Safe. You can close this; the transaction will still execute once
+							signed.</span
+						>
+					</div>
+				{:else if isMining}
+					<div class="status-message pending">
+						<span class="status-text">Waiting for confirmation…</span>
+					</div>
+				{:else}
+					<div class="status-message pending">
+						<span class="status-text">Confirm in your wallet</span>
+					</div>
+				{/if}
+			</div>
 
 			<!-- Actions -->
 			<div class="tx-modal-actions">

@@ -96,4 +96,17 @@ describe('RiskBadge', () => {
 
 		unmount(component);
 	});
+
+	// The dashboard shows the badge as a bare coloured dot
+	it('still names the level when the label is hidden', () => {
+		const target = document.createElement('div');
+		const component = mount(RiskBadge, { target, props: { level: 'high', showLabel: false } });
+
+		const hidden = target.querySelector('.visually-hidden');
+		expect(hidden?.textContent).toBe('High Risk');
+		expect(target.querySelector('.label')).toBeNull();
+		expect(target.querySelector('.dot')?.getAttribute('aria-hidden')).toBe('true');
+
+		unmount(component);
+	});
 });

@@ -111,7 +111,8 @@
 	</div>
 
 	<div class="vote-stats">
-		<div class="vote-bar">
+		<!-- The totals below carry the same figures in text -->
+		<div class="vote-bar" aria-hidden="true">
 			<div class="vote-bar-fill for" style="width: {votePercent}%"></div>
 			<!-- An initiative with no votes shows an empty bar, not a full red one -->
 			<div
@@ -121,9 +122,11 @@
 		</div>
 		<div class="vote-totals">
 			<span class="vote-for">
+				<span class="vote-total-label">For</span>
 				<Amount value={Number(totalVoteLQTY) / 1e18} decimals={0} suffix=" LQTY" />
 			</span>
 			<span class="vote-against">
+				<span class="vote-total-label">Against</span>
 				<Amount value={Number(totalVetoLQTY) / 1e18} decimals={0} suffix=" LQTY" />
 			</span>
 		</div>
@@ -269,6 +272,11 @@
 
 	.vote-against {
 		color: var(--color-error);
+	}
+
+	.vote-total-label {
+		margin-right: var(--space-4);
+		font-weight: var(--weight-medium);
 	}
 
 	.vote-controls {
