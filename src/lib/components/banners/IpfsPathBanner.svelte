@@ -38,9 +38,9 @@
 		</svg>
 	{/snippet}
 	{#snippet message()}
-		This copy of Heavy is served from a shared IPFS gateway path. Every other site on {host} shares its
-		storage and wallet permissions, so one of them could reuse your wallet connection, with requests that
-		look like they come from Heavy. Open Heavy from a subdomain gateway or its own domain before connecting
-		a wallet.
+		This copy of MagosCryptos is served from a shared IPFS gateway path. Every other site on {host}
+		shares its storage and wallet permissions, so one of them could reuse your wallet connection, with
+		requests that look like they come from MagosCryptos. Open MagosCryptos from a subdomain gateway or
+		its own domain before connecting a wallet.
 	{/snippet}
 </InfoBanner>

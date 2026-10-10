@@ -4,9 +4,9 @@
 </script>
 
 <main class="framed-notice">
-	<h1>Heavy can't run inside another site</h1>
+	<h1>MagosCryptos can't run inside another site</h1>
 	<p>To keep your wallet safe, it only works in its own tab.</p>
-	<a {href} target="_blank" rel="noopener noreferrer">Open Heavy in a new tab</a>
+	<a {href} target="_blank" rel="noopener noreferrer">Open MagosCryptos in a new tab</a>
 </main>
 
 <style>
