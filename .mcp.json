@@ -2,7 +2,7 @@
 	"mcpServers": {
 		"svelte": {
 			"command": "bunx",
-			"args": ["svelte-mcp"]
+			"args": ["-p", "@sveltejs/mcp", "svelte-mcp"]
 		}
 	}
 }
