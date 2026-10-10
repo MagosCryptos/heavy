@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { Delegate } from '#lib/types/index.js';
 
 /**
  * The borrow form turns typed text into the open's calldata. These tests
@@ -7,8 +8,25 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
  */
 
 const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
+const DELEGATE_ADDRESS = '0x2222222222222222222222222222222222222222' as const;
+const WAD = 10n ** 18n;
+
+const delegate: Delegate = {
+	id: 'steady',
+	address: DELEGATE_ADDRESS,
+	name: 'Steady',
+	interestRate: 50_000000000000000n, // 5%
+	fee: 0.001,
+	boldAmount: 1_000_000n * WAD,
+	constraints: {
+		minInterestRate: 10_000000000000000n,
+		maxInterestRate: 150_000000000000000n,
+		minInterestRateChangePeriod: 3600n
+	}
+};
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
+let mockPredictFee: ReturnType<typeof vi.fn>;
 let cleanup: (() => void) | null = null;
 
 // Mounting a route page pulls the whole form tree.
@@ -47,12 +65,36 @@ function submitButton(target: HTMLElement) {
 	return target.querySelector('button[type="submit"]') as HTMLButtonElement;
 }
 
+function clickButton(root: ParentNode, text: string) {
+	const button = [...root.querySelectorAll('button')].find((el) => el.textContent?.trim() === text);
+	if (!button) throw new Error(`no button "${text}"`);
+	button.click();
+}
+
+async function pickDelegate(target: HTMLElement) {
+	clickButton(target, 'Delegate');
+	await tick();
+	clickButton(target, 'Choose a delegate');
+	for (let i = 0; i < 5; i++) await tick();
+	// The modal renders the delegate list once it is fetched
+	clickButton(document.body, 'Choose');
+	for (let i = 0; i < 5; i++) await tick();
+}
+
+function summaryValue(target: HTMLElement, label: string) {
+	const item = [...target.querySelectorAll('.summary-item')].find((el) =>
+		el.querySelector('.summary-label')?.textContent?.trim().startsWith(label)
+	);
+	return item?.querySelector('.summary-value')?.textContent?.replace(/\s+/g, '');
+}
+
 describe('borrow form: typed amounts to calldata', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.resetModules();
 
 		mockStartFlow = vi.fn().mockResolvedValue(true);
+		mockPredictFee = vi.fn().mockResolvedValue(0n);
 
 		vi.doMock('$app/state', () => ({
 			page: { params: { collateral: 'eth' }, url: new URL('http://localhost/borrow/eth') }
@@ -79,14 +121,22 @@ describe('borrow form: typed amounts to calldata', () => {
 				getBrackets: () => [],
 				fetchStats: vi.fn()
 			},
-			delegates: { known: [], loading: false, fetchDelegates: vi.fn() },
+			delegates: {
+				knownDelegatesLoading: false,
+				knownDelegatesError: null,
+				getKnownDelegatesForBranch: () => [
+					{ groupName: 'Steady', strategy: { address: DELEGATE_ADDRESS, name: '' } }
+				],
+				fetchDelegates: vi.fn().mockResolvedValue([delegate]),
+				fetchDelegate: vi.fn()
+			},
 			liquityStats: { ensureLoaded: vi.fn(), getAvgInterestRate: () => null }
 		}));
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
-			predictOpenUpfrontFeeFor: vi.fn().mockResolvedValue(0n),
+			predictOpenUpfrontFeeFor: mockPredictFee,
 			getOpenBorrowFlowDefinition: vi.fn(() => ({
 				title: 'Open',
 				getSteps: vi.fn(),
@@ -131,6 +181,49 @@ describe('borrow form: typed amounts to calldata', () => {
 				borrowAmount: 20005n * 10n ** 17n,
 				interestRate: 56n * 10n ** 15n
 			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The trove's debt is the borrowed BOLD plus the fee, and the protocol
+	// checks the collateral ratio against that
+	it(
+		'counts the upfront fee in the LTV',
+		async () => {
+			mockPredictFee.mockResolvedValue(100n * WAD);
+			const target = await mountPage();
+			// $2,500 of collateral against 2,000 BOLD and a 100 BOLD fee
+			fill(target, ['1', '2000', '5']);
+
+			await vi.waitFor(() => expect(summaryValue(target, 'Upfront Fee')).toBe('100.00BOLD'), {
+				timeout: 2000
+			});
+			expect(summaryValue(target, 'Loan to Value')).toBe('84.0%');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// A batch needs MCR + BCR, 120% on ETH; the open reverts
+	// ICRBelowMCRPlusBCR under it. Liquidation is still at 110%.
+	it(
+		'refuses a delegated open under 120%, which a manual rate may open',
+		async () => {
+			const target = await mountPage();
+			// $2,500 against 2,157 BOLD: 115.9%
+			fill(target, ['1', '2157', '5']);
+			await tick();
+
+			// Manually it is only at risk
+			target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+			await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+			expect(target.textContent).not.toContain('Loans in a batch');
+
+			await pickDelegate(target);
+
+			expect(target.textContent).toContain(
+				'Loans in a batch need a collateral ratio of at least 120%.'
+			);
+			expect(submitButton(target).disabled).toBe(true);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

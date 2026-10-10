@@ -50,6 +50,19 @@ export const BRANCH_MCR: Record<number, number> = {
 };
 
 /**
+ * Branch BCR (Batch Collateral Ratio) values
+ * A trove in a batch must keep MCR + BCR after every operation: opening into
+ * a batch, joining or switching one, and any adjustment while in one
+ * (BorrowerOperations.sol:357,1180,1429). It is still liquidated at MCR.
+ * Immutable on-chain, like MCR.
+ */
+export const BRANCH_BCR: Record<number, number> = {
+	0: 0.1, // ETH: 10%
+	1: 0.1, // WSTETH: 10%
+	2: 0.1 // RETH: 10%
+};
+
+/**
  * Comprehensive loan details for risk assessment
  */
 export interface LoanDetails {
@@ -206,6 +219,22 @@ export function getBranchCCR(branchId: number): number {
  */
 export function getBranchMCR(branchId: number): number {
 	return BRANCH_MCR[branchId] ?? 1.1;
+}
+
+/**
+ * The lowest collateral ratio an operation may leave a trove at: the branch
+ * MCR, plus BCR for a trove in a batch. Liquidation is at MCR either way.
+ */
+export function getMinCollateralRatio(branchId: number, inBatch: boolean): number {
+	const ratio = getBranchMCR(branchId) + (inBatch ? (BRANCH_BCR[branchId] ?? 0.1) : 0);
+	// 1.1 + 0.1 is 1.2000000000000002 in floating point
+	return Math.round(ratio * 1000) / 1000;
+}
+
+/** Why a batched position below MCR + BCR can't be submitted */
+export function batchCollateralRatioMessage(branchId: number): string {
+	const percent = Math.round(getMinCollateralRatio(branchId, true) * 100);
+	return `Loans in a batch need a collateral ratio of at least ${percent}%.`;
 }
 
 /**

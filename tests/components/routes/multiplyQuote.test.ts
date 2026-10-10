@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
+import type { Delegate } from '#lib/types/index.js';
 
 /**
  * The multiply form quotes the swap as the user types and previews the
@@ -9,7 +10,22 @@ import { flushSync } from 'svelte';
  */
 
 const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
+const DELEGATE_ADDRESS = '0x2222222222222222222222222222222222222222' as const;
 const E18 = 10n ** 18n;
+
+const delegate: Delegate = {
+	id: 'steady',
+	address: DELEGATE_ADDRESS,
+	name: 'Steady',
+	interestRate: 50_000000000000000n, // 5%
+	fee: 0.001,
+	boldAmount: 1_000_000n * E18,
+	constraints: {
+		minInterestRate: 10_000000000000000n,
+		maxInterestRate: 150_000000000000000n,
+		minInterestRateChangePeriod: 3600n
+	}
+};
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockCalculateLeverageParams: ReturnType<typeof vi.fn>;
@@ -72,6 +88,22 @@ function summaryValue(target: HTMLElement, label: string) {
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+function clickButton(root: ParentNode, text: string) {
+	const button = [...root.querySelectorAll('button')].find((el) => el.textContent?.trim() === text);
+	if (!button) throw new Error(`no button "${text}"`);
+	button.click();
+}
+
+async function pickDelegate(target: HTMLElement) {
+	clickButton(target, 'Delegate');
+	await tick();
+	clickButton(target, 'Choose a delegate');
+	for (let i = 0; i < 5; i++) await tick();
+	// The modal renders the delegate list once it is fetched
+	clickButton(document.body, 'Choose');
+	for (let i = 0; i < 5; i++) await tick();
+}
+
 describe('multiply form: preview and submit from the quote', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -113,7 +145,15 @@ describe('multiply form: preview and submit from the quote', () => {
 				getBrackets: () => [],
 				fetchStats: vi.fn()
 			},
-			delegates: { known: [], loading: false, fetchDelegates: vi.fn() },
+			delegates: {
+				knownDelegatesLoading: false,
+				knownDelegatesError: null,
+				getKnownDelegatesForBranch: () => [
+					{ groupName: 'Steady', strategy: { address: DELEGATE_ADDRESS, name: '' } }
+				],
+				fetchDelegates: vi.fn().mockResolvedValue([delegate]),
+				fetchDelegate: vi.fn()
+			},
 			liquityStats: { ensureLoaded: vi.fn(), getAvgInterestRate: () => null }
 		}));
 
@@ -199,6 +239,41 @@ describe('multiply form: preview and submit from the quote', () => {
 			]);
 			// The quote on screen is the one sent; submit doesn't quote again
 			expect(mockCalculateLeverageParams.mock.calls.length).toBe(quotes);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// A batch needs MCR + BCR, 130% on wstETH, and the open reverts
+	// ICRBelowMCRPlusBCR under it. The slider stops short, but the quote
+	// can carry the debt past it.
+	it(
+		'refuses a delegated open the quote puts under 130%',
+		async () => {
+			collateral = 'wsteth';
+			// 21 wstETH ($42,000) against 32,400 BOLD: 129.6%, at risk
+			mockCalculateLeverageParams.mockResolvedValue({
+				flashLoanAmount: 16n * E18,
+				boldAmount: 32_400n * E18,
+				totalDeposit: 21n * E18,
+				priceImpact: 0.004
+			});
+
+			const target = await mountPage();
+			setInput(deposit(target), '5');
+			setInput(target.querySelector('input[type="range"]'), '4.2');
+			await vi.waitFor(
+				() => expect(summaryValue(target, 'Debt')).toBe('32,400.00 BOLD'),
+				QUOTE_WAIT
+			);
+			target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+			await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+
+			await pickDelegate(target);
+
+			expect(target.textContent).toContain(
+				'Loans in a batch need a collateral ratio of at least 130%.'
+			);
+			expect(submitButton(target).disabled).toBe(true);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

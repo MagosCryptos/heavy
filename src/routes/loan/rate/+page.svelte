@@ -2,8 +2,8 @@
 	import { InterestRateField } from '#lib/components/forms/index.js';
 	import { Amount } from '#lib/components/display/index.js';
 	import { Button, Alert } from '#lib/components/ui/index.js';
-	import { wallet, troves } from '#lib/stores/index.js';
-	import type { Delegate } from '#lib/types/index.js';
+	import { wallet, troves, prices } from '#lib/stores/index.js';
+	import type { CollateralSymbol, Delegate } from '#lib/types/index.js';
 	import type { FormattedTrove } from '#lib/graphql/index.js';
 	import {
 		txContext,
@@ -29,7 +29,8 @@
 		INVALID_NUMBER_MESSAGE
 	} from '#lib/utils/decimal.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
-	import { isValidInterestRate } from '#lib/validation/position.js';
+	import { isValidInterestRate, meetsMinCollateralRatio } from '#lib/validation/position.js';
+	import { batchCollateralRatioMessage } from '#lib/utils/risk.js';
 	import { getLoanContext } from '../+layout.svelte';
 
 	// Get loan context from layout
@@ -129,10 +130,6 @@
 			isValidInterestRate(manualRate) &&
 			(!keepingRate || isInBatch)
 	);
-	const isValidDelegateChange = $derived(wallet.isConnected && selectedDelegate !== null);
-	const isValidChange = $derived(
-		hasTrove && !isZombie && (rateMode === 'manual' ? isValidManualChange : isValidDelegateChange)
-	);
 
 	// Upfront fee
 	//
@@ -189,6 +186,32 @@
 			return () => predictAdjustInterestRateUpfrontFee(bid, BigInt(tid), rate);
 		},
 		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
+	);
+
+	// Joining or switching a batch charges the upfront fee and then needs
+	// MCR + BCR on the debt with it (BorrowerOperations._applyUpfrontFee), so a
+	// loan that is fine on its own can be refused. Without a price it isn't
+	// judged here; the transaction's simulation still catches it.
+	const collateralPrice = $derived(
+		prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null
+	);
+	const belowBatchFloor = $derived(
+		rateMode === 'delegate' &&
+			selectedDelegate !== null &&
+			collateralPrice !== null &&
+			!meetsMinCollateralRatio(
+				loan.collateralAmount * collateralPrice,
+				currentDebt + (upfrontFee.current === null ? 0 : toFloat(upfrontFee.current)),
+				loan.branchId,
+				true
+			)
+	);
+
+	const isValidDelegateChange = $derived(
+		wallet.isConnected && selectedDelegate !== null && !belowBatchFloor
+	);
+	const isValidChange = $derived(
+		hasTrove && !isZombie && (rateMode === 'manual' ? isValidManualChange : isValidDelegateChange)
 	);
 
 	function handleDelegateSelect(delegate: Delegate) {
@@ -398,6 +421,13 @@
 		until then): before it, the rate in hand is the subgraph's, which can
 		trail a recent change by the delegate.
 	-->
+	{#if belowBatchFloor}
+		<Alert variant="error" title="Not enough collateral for a batch">
+			{batchCollateralRatioMessage(loan.branchId)} Add collateral or repay debt on the Update Loan tab
+			first.
+		</Alert>
+	{/if}
+
 	{#if rateMode === 'delegate' && !isZombie}
 		<Alert variant="warning" title="Delegating is not free">
 			Joining or switching a delegate always charges an upfront fee of about a week's interest on

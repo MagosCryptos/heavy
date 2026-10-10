@@ -71,6 +71,8 @@ function makeLoan(trove: FormattedTrove): LoanView {
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockPredictRemoveFromBatchFee: ReturnType<typeof vi.fn>;
+// The ETH price: 10 ETH against 10,000 BOLD is a 200% collateral ratio at 2,000
+let ethPrice = 2000;
 
 let cleanup: (() => void) | null = null;
 
@@ -149,6 +151,7 @@ describe('loan rate page', () => {
 
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		mockPredictRemoveFromBatchFee = vi.fn().mockResolvedValue(0n);
+		ethPrice = 2000;
 
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
@@ -160,6 +163,7 @@ describe('loan rate page', () => {
 				onContextChange: () => () => {}
 			},
 			troves: { fetchLiveData: vi.fn() },
+			prices: { getPrice: () => ethPrice },
 			protocolStats: {
 				loading: false,
 				lastUpdated: new Date(),
@@ -277,6 +281,24 @@ describe('loan rate page', () => {
 					newBatchManager: DELEGATE_ADDRESS,
 					newInterestRate: delegate.interestRate
 				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// Joining charges the fee, then needs MCR + BCR: 120% on ETH. At 1,165
+		// the loan is at 116.5%, 116.0% with the 42 BOLD fee: fine on its own,
+		// refused by a batch with ICRBelowMCRPlusBCR.
+		it(
+			'refuses a join that would leave the loan under MCR + BCR',
+			async () => {
+				ethPrice = 1165;
+				const target = await mountPage(makeTrove());
+				await pickDelegate(target);
+
+				expect(target.textContent).toContain(
+					'Loans in a batch need a collateral ratio of at least 120%.'
+				);
+				expect(submitButton(target).disabled).toBe(true);
 			},
 			MOUNT_TEST_TIMEOUT
 		);

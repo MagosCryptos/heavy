@@ -4,8 +4,8 @@
 	import { Button, Tabs, Alert } from '#lib/components/ui/index.js';
 	import { wallet, prices, troves } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
-	import { BRANCH_MCR } from '#lib/utils/risk.js';
-	import { meetsMinDebt, meetsMcr } from '#lib/validation/position.js';
+	import { BRANCH_MCR, batchCollateralRatioMessage } from '#lib/utils/risk.js';
+	import { meetsMinDebt, meetsMinCollateralRatio } from '#lib/validation/position.js';
 	import {
 		txContext,
 		describeFlowStartError,
@@ -74,8 +74,29 @@
 			: currentLoan.collateral - collateralChange
 	);
 
+	// Predicted one-time upfront fee for a debt increase (~7 days of interest),
+	// read from HintHelpers. Display-only — maxUpfrontFee stays maxUint256,
+	// matching the reference. Only debt increases (mode 'add') incur it; null
+	// whenever unavailable so it never blocks submission.
+	const upfrontFee = new AsyncValue(
+		() => {
+			const debtBn = debtWei;
+			if (!(hasTrove && mode === 'add' && debtBn !== null && debtBn > 0n)) return null;
+			const bid = loan.branchId;
+			const tid = loan.troveId;
+			return () => predictAdjustTroveUpfrontFee(bid, BigInt(tid), debtBn);
+		},
+		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
+	);
+
+	// A debt increase also adds the upfront fee, and the protocol checks the
+	// collateral ratio against the debt with it
 	const newDebt = $derived(
-		mode === 'add' ? currentLoan.debt + debtChange : currentLoan.debt - debtChange
+		mode === 'add'
+			? currentLoan.debt +
+					debtChange +
+					(upfrontFee.current === null ? 0 : toFloat(upfrontFee.current))
+			: currentLoan.debt - debtChange
 	);
 
 	const newCollateralValue = $derived(
@@ -106,21 +127,6 @@
 						: 'critical'
 	);
 
-	// Predicted one-time upfront fee for a debt increase (~7 days of interest),
-	// read from HintHelpers. Display-only — maxUpfrontFee stays maxUint256,
-	// matching the reference. Only debt increases (mode 'add') incur it; null
-	// whenever unavailable so it never blocks submission.
-	const upfrontFee = new AsyncValue(
-		() => {
-			const debtBn = debtWei;
-			if (!(hasTrove && mode === 'add' && debtBn !== null && debtBn > 0n)) return null;
-			const bid = loan.branchId;
-			const tid = loan.troveId;
-			return () => predictAdjustTroveUpfrontFee(bid, BigInt(tid), debtBn);
-		},
-		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
-	);
-
 	// Validation
 	const hasCollateralChange = $derived(collateralChange > 0);
 	const hasDebtChange = $derived(debtChange > 0);
@@ -128,14 +134,25 @@
 
 	const isValidRemoval = $derived(mode !== 'remove' || (newCollateral >= 0 && newDebt >= 0));
 
-	// The resulting position must clear the branch MCR and the 2000 BOLD debt
-	// floor; adjustTrove reverts otherwise (ICR < MCR, or debt below MIN_DEBT).
-	// A full repay must go through Close, so a sub-floor remaining debt is
-	// invalid here.
-	const isValidResultingPosition = $derived(
+	// A trove in a batch is held to MCR + BCR after any adjustment
+	const isInBatch = $derived(loanContext.trove?.isInBatch === true);
+
+	// The resulting position must clear the branch MCR (MCR + BCR in a batch)
+	// and the 2000 BOLD debt floor; adjustTrove reverts otherwise. A full
+	// repay must go through Close, so a sub-floor remaining debt is invalid
+	// here.
+	const meetsCollateralRatio = $derived(
 		newCollateralValue !== null &&
-			meetsMinDebt(newDebt) &&
-			meetsMcr(newCollateralValue, newDebt, loan.branchId)
+			meetsMinCollateralRatio(newCollateralValue, newDebt, loan.branchId, isInBatch)
+	);
+	const isValidResultingPosition = $derived(meetsMinDebt(newDebt) && meetsCollateralRatio);
+	// Above MCR but under the batch's extra margin: the generic risk copy
+	// doesn't explain the block
+	const belowBatchFloor = $derived(
+		isInBatch &&
+			newCollateralValue !== null &&
+			!meetsCollateralRatio &&
+			meetsMinCollateralRatio(newCollateralValue, newDebt, loan.branchId)
 	);
 
 	const isValidForm = $derived(
@@ -286,6 +303,12 @@
 	{#if newLtv !== null && newLtv > 80}
 		<Alert variant="warning" title="Warning">
 			High LTV ratio. Your position may be at risk of liquidation.
+		</Alert>
+	{/if}
+
+	{#if belowBatchFloor}
+		<Alert variant="error" title="Not enough collateral for a batch">
+			{batchCollateralRatioMessage(loan.branchId)}
 		</Alert>
 	{/if}
 

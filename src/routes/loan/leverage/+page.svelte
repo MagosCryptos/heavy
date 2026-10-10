@@ -23,8 +23,12 @@
 		type LeverageChangeQuote
 	} from '#lib/leverage/index.js';
 	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
-	import { BRANCH_MCR, getLoanDetails } from '#lib/utils/risk.js';
-	import { MIN_DEBT_BOLD, meetsMinDebt } from '#lib/validation/position.js';
+	import { BRANCH_MCR, getLoanDetails, batchCollateralRatioMessage } from '#lib/utils/risk.js';
+	import {
+		MIN_DEBT_BOLD,
+		meetsMinDebt,
+		meetsMinCollateralRatio
+	} from '#lib/validation/position.js';
 	import { parseDecimal, toFloat } from '#lib/utils/decimal.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { formatNumber } from '#lib/utils/format.js';
@@ -231,6 +235,23 @@
 	);
 	let acknowledged = $state(false);
 
+	// A trove in a batch is held to MCR + BCR after any adjustment, in either
+	// direction. The slider's maximum already stops at or under it (the 91.67%
+	// at-risk cap), but the quote and the fee can carry the debt past it.
+	const isInBatch = $derived(trove?.isInBatch === true);
+	const belowBatchFloor = $derived(
+		isInBatch &&
+			hasPrice &&
+			hasSignificantChange &&
+			projectedDebt > 0 &&
+			!meetsMinCollateralRatio(
+				projectedDeposit * collateralPrice,
+				projectedDebt,
+				loan.branchId,
+				true
+			)
+	);
+
 	// Validation
 	const isValidAdjustment = $derived(
 		wallet.isConnected &&
@@ -243,7 +264,8 @@
 			targetLeverage <= maxLeverage &&
 			(status !== 'at-risk' || acknowledged) &&
 			status !== 'liquidatable' &&
-			status !== 'underwater'
+			status !== 'underwater' &&
+			!belowBatchFloor
 	);
 
 	async function handleAdjust() {
@@ -454,6 +476,12 @@
 	<!-- Liquidation-risk acknowledgment gate -->
 	{#if hasSignificantChange}
 		<RiskAcknowledgment {status} bind:acknowledged />
+	{/if}
+
+	{#if belowBatchFloor && status !== 'liquidatable' && status !== 'underwater'}
+		<Alert variant="error" title="Not enough collateral for a batch">
+			{batchCollateralRatioMessage(loan.branchId)}
+		</Alert>
 	{/if}
 
 	{#if hitsMinDebtFloor}

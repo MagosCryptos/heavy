@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
 	isValidInterestRate,
 	meetsMinDebt,
-	meetsMcr,
+	meetsMinCollateralRatio,
 	MIN_DEBT_BOLD,
 	MIN_INTEREST_RATE_PCT,
 	MAX_INTEREST_RATE_PCT
@@ -33,23 +33,31 @@ describe('meetsMinDebt', () => {
 	});
 });
 
-describe('meetsMcr', () => {
+describe('meetsMinCollateralRatio', () => {
 	it('treats a debt-free position as always safe', () => {
-		expect(meetsMcr(0, 0, 0)).toBe(true);
-		expect(meetsMcr(0, -5, 0)).toBe(true);
+		expect(meetsMinCollateralRatio(0, 0, 0)).toBe(true);
+		expect(meetsMinCollateralRatio(0, -5, 0)).toBe(true);
 	});
 
 	it('rejects non-positive collateral against real debt', () => {
-		expect(meetsMcr(0, 2000, 0)).toBe(false);
-		expect(meetsMcr(-100, 2000, 0)).toBe(false);
+		expect(meetsMinCollateralRatio(0, 2000, 0)).toBe(false);
+		expect(meetsMinCollateralRatio(-100, 2000, 0)).toBe(false);
 	});
 
 	it('checks collateral value / debt against the branch MCR (ETH = 110%)', () => {
 		// ratio exactly at MCR passes
-		expect(meetsMcr(2200, 2000, 0)).toBe(true);
+		expect(meetsMinCollateralRatio(2200, 2000, 0)).toBe(true);
 		// just below MCR fails
-		expect(meetsMcr(2199, 2000, 0)).toBe(false);
+		expect(meetsMinCollateralRatio(2199, 2000, 0)).toBe(false);
 		// well above MCR passes
-		expect(meetsMcr(4000, 2000, 0)).toBe(true);
+		expect(meetsMinCollateralRatio(4000, 2000, 0)).toBe(true);
+	});
+
+	// BorrowerOperations reverts ICRBelowMCRPlusBCR under MCR + BCR (10%)
+	it('asks a trove in a batch for MCR + BCR', () => {
+		expect(meetsMinCollateralRatio(2318, 2000, 0, true)).toBe(false); // 115.9%
+		expect(meetsMinCollateralRatio(2400, 2000, 0, true)).toBe(true); // 120%
+		expect(meetsMinCollateralRatio(2599, 2000, 1, true)).toBe(false);
+		expect(meetsMinCollateralRatio(2600, 2000, 2, true)).toBe(true); // 130%
 	});
 });

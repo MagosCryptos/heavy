@@ -6,7 +6,7 @@
 // rate in [0.5%, 250%]. All helpers work in human units (BOLD, USD, percent) —
 // the representation the route pages use.
 
-import { BRANCH_MCR } from '#lib/utils/risk.js';
+import { getMinCollateralRatio } from '#lib/utils/risk.js';
 
 /** Minimum debt an open trove must carry, in BOLD (Constants.sol MIN_DEBT). */
 export const MIN_DEBT_BOLD = 2000;
@@ -28,12 +28,18 @@ export function meetsMinDebt(debtBold: number): boolean {
 }
 
 /**
- * The resulting position sits at or above the branch's minimum collateral
- * ratio: collateralValueUsd / debtBold >= MCR. A position with no debt is
- * trivially safe; non-positive collateral against debt is not.
+ * The resulting position sits at or above the lowest collateral ratio the
+ * protocol lets it reach: collateralValueUsd / debtBold >= MCR, or MCR + BCR
+ * for a trove in a batch. A position with no debt is trivially safe;
+ * non-positive collateral against debt is not.
  */
-export function meetsMcr(collValueUsd: number, debtBold: number, branchId: number): boolean {
+export function meetsMinCollateralRatio(
+	collValueUsd: number,
+	debtBold: number,
+	branchId: number,
+	inBatch = false
+): boolean {
 	if (debtBold <= 0) return true;
 	if (!(collValueUsd > 0)) return false;
-	return collValueUsd / debtBold >= (BRANCH_MCR[branchId] ?? 1.1);
+	return collValueUsd / debtBold >= getMinCollateralRatio(branchId, inBatch);
 }

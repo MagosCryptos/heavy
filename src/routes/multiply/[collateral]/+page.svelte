@@ -30,8 +30,12 @@
 	import { BRANCHES, readCollateralBalance } from '#lib/web3/index.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { formatNumber } from '#lib/utils/format.js';
-	import { BRANCH_MCR, getLoanDetails } from '#lib/utils/risk.js';
-	import { meetsMinDebt, isValidInterestRate } from '#lib/validation/position.js';
+	import { BRANCH_MCR, getLoanDetails, batchCollateralRatioMessage } from '#lib/utils/risk.js';
+	import {
+		meetsMinDebt,
+		meetsMinCollateralRatio,
+		isValidInterestRate
+	} from '#lib/validation/position.js';
 	import { ETH_GAS_COMPENSATION } from '#lib/transactions/constants.js';
 	import {
 		LEVERAGE_FACTOR_MIN,
@@ -241,6 +245,16 @@
 	const status = $derived(loanDetails.status);
 	let acknowledged = $state(false);
 
+	// Delegating opens the trove into a batch, which the protocol holds to
+	// MCR + BCR (ICRBelowMCRPlusBCR). The slider stops short of it, but the
+	// quote and the fee can carry the debt past it.
+	const belowBatchFloor = $derived(
+		interestMode === 'delegate' &&
+			hasPrice &&
+			debtAmount > 0 &&
+			!meetsMinCollateralRatio(totalExposure * collateralPrice, debtAmount, branchId, true)
+	);
+
 	// Validation
 	const isValidPosition = $derived(
 		wallet.isConnected &&
@@ -259,7 +273,8 @@
 			// outright when it would be liquidatable or underwater
 			(status !== 'at-risk' || acknowledged) &&
 			status !== 'liquidatable' &&
-			status !== 'underwater'
+			status !== 'underwater' &&
+			!belowBatchFloor
 	);
 
 	async function handleSubmit(e: Event) {
@@ -495,6 +510,12 @@
 
 		<!-- Liquidation-risk acknowledgment gate -->
 		<RiskAcknowledgment {status} bind:acknowledged />
+
+		{#if belowBatchFloor && status !== 'liquidatable' && status !== 'underwater'}
+			<Alert variant="error" title="Not enough collateral for a batch">
+				{batchCollateralRatioMessage(branchId)}
+			</Alert>
+		{/if}
 
 		<!-- Info -->
 		<Alert variant="info" title="How Leverage Works">

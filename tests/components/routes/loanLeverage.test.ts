@@ -14,7 +14,7 @@ const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
 const E18 = 10n ** 18n;
 
 // 10 ETH against 10,000 BOLD at $2,000: 2x
-function makeTrove(): FormattedTrove {
+function makeTrove(overrides: Partial<FormattedTrove> = {}): FormattedTrove {
 	return {
 		id: '0:123',
 		troveId: '123',
@@ -32,7 +32,8 @@ function makeTrove(): FormattedTrove {
 		updatedAt: new Date(0),
 		mightBeLeveraged: true,
 		isZombie: false,
-		lastInterestRateAdjTime: 0n
+		lastInterestRateAdjTime: 0n,
+		...overrides
 	};
 }
 
@@ -62,11 +63,10 @@ const MOUNT_TEST_TIMEOUT = 30_000;
 // The quote waits for the slider to rest (400 ms)
 const QUOTE_WAIT = { timeout: 3000 };
 
-async function mountPage() {
+async function mountPage(trove = makeTrove()) {
 	const { mount, unmount } = await import('svelte');
 	const Page = (await import('../../../src/routes/loan/leverage/+page.svelte')).default;
 
-	const trove = makeTrove();
 	const target = document.createElement('div');
 	document.body.appendChild(target);
 	const component = mount(Page, {
@@ -196,6 +196,36 @@ describe('loan leverage page', () => {
 				{ label: 'Liquidation price', value: '$1,835.10' }
 			]);
 			expect(mockQuoteLeverageChange.mock.calls.length).toBe(quotes);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The same 5.8x lever up on a trove in a batch: 119.9% is under the
+	// batch's MCR + BCR (120% on ETH), and the adjustment reverts
+	// ICRBelowMCRPlusBCR
+	it(
+		'refuses a lever up that leaves a batched trove under 120%',
+		async () => {
+			mockQuoteLeverageChange.mockResolvedValue({
+				boldAmount: (38_000n * E18 * 101n) / 100n,
+				priceImpact: 0.006
+			});
+
+			const target = await mountPage(
+				makeTrove({ isInBatch: true, batchManager: '0x3333333333333333333333333333333333333333' })
+			);
+			setLeverage(target, '5.8');
+			await vi.waitFor(
+				() => expect(stat(target, 'Projected Debt')).toBe('48,380.00 BOLD'),
+				QUOTE_WAIT
+			);
+			target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+			await tick();
+
+			expect(target.textContent).toContain(
+				'Loans in a batch need a collateral ratio of at least 120%.'
+			);
+			expect(adjustButton(target).disabled).toBe(true);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

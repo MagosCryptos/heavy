@@ -5,6 +5,8 @@ import {
 	isRecoveryMode,
 	getBranchCCR,
 	getBranchMCR,
+	getMinCollateralRatio,
+	batchCollateralRatioMessage,
 	getLiquidationProximity,
 	getCollateralBuffer,
 	requiresRiskAcknowledgment,
@@ -189,6 +191,23 @@ describe('Risk Utilities', () => {
 
 		it('returns default for unknown branch', () => {
 			expect(getBranchMCR(99)).toBe(1.1);
+		});
+	});
+
+	// BorrowerOperations.BCR() is 0.1 on all three branches (read 2026-10-10)
+	describe('getMinCollateralRatio', () => {
+		it('is MCR outside a batch and MCR + 10% in one', () => {
+			expect(getMinCollateralRatio(0, false)).toBe(1.1);
+			expect(getMinCollateralRatio(0, true)).toBe(1.2);
+			expect(getMinCollateralRatio(1, true)).toBe(1.3);
+			expect(getMinCollateralRatio(2, true)).toBe(1.3);
+		});
+
+		it('says what a batch needs', () => {
+			expect(batchCollateralRatioMessage(0)).toBe(
+				'Loans in a batch need a collateral ratio of at least 120%.'
+			);
+			expect(batchCollateralRatioMessage(1)).toContain('130%');
 		});
 	});
 

@@ -24,8 +24,12 @@
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { parseEther, formatEther, maxUint256 } from 'viem';
 	import type { BranchId, Address } from '#lib/types/index.js';
-	import { BRANCH_MCR, getLoanDetails } from '#lib/utils/risk.js';
-	import { meetsMinDebt, isValidInterestRate } from '#lib/validation/position.js';
+	import { BRANCH_MCR, getLoanDetails, batchCollateralRatioMessage } from '#lib/utils/risk.js';
+	import {
+		meetsMinDebt,
+		meetsMinCollateralRatio,
+		isValidInterestRate
+	} from '#lib/validation/position.js';
 	import { ETH_GAS_COMPENSATION } from '#lib/transactions/constants.js';
 	import {
 		parseDecimal,
@@ -114,18 +118,6 @@
 	const depositValue = $derived(collateralPrice !== null ? depositNumber * collateralPrice : null);
 	// Debt in wei for the interest-rate readouts
 	const borrowDebtWei = $derived(borrowWei ?? 0n);
-	const ltv = $derived(
-		depositValue !== null ? (depositValue > 0 ? (borrowValue / depositValue) * 100 : 0) : null
-	);
-	const liquidationPrice = $derived(
-		borrowValue > 0 && depositNumber > 0
-			? (borrowValue * (BRANCH_MCR[branchId] ?? 1.1)) / depositNumber
-			: 0
-	);
-
-	const riskLevel = $derived<'low' | 'medium' | 'high' | 'critical' | null>(
-		ltv === null ? null : ltv < 50 ? 'low' : ltv < 70 ? 'medium' : ltv < 85 ? 'high' : 'critical'
-	);
 
 	// Predicted one-time upfront fee (~7 days of interest, charged on open),
 	// read from HintHelpers. Display-only — the on-chain maxUpfrontFee stays
@@ -146,13 +138,31 @@
 		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
 	);
 
+	// The trove's debt: the borrowed BOLD plus the upfront fee, which is what
+	// the protocol checks the collateral ratio against
+	const debtValue = $derived(
+		borrowValue + (upfrontFee.current === null ? 0 : toFloat(upfrontFee.current))
+	);
+	const ltv = $derived(
+		depositValue !== null ? (depositValue > 0 ? (debtValue / depositValue) * 100 : 0) : null
+	);
+	const liquidationPrice = $derived(
+		debtValue > 0 && depositNumber > 0
+			? (debtValue * (BRANCH_MCR[branchId] ?? 1.1)) / depositNumber
+			: 0
+	);
+
+	const riskLevel = $derived<'low' | 'medium' | 'high' | 'critical' | null>(
+		ltv === null ? null : ltv < 50 ? 'low' : ltv < 70 ? 'medium' : ltv < 85 ? 'high' : 'critical'
+	);
+
 	// Protocol-correct loan status (healthy / at-risk / liquidatable /
 	// underwater) from the shared risk model — drives the acknowledgment gate
 	// below and mirrors the reference frontend's agreeToLiquidationRisk flow.
 	const loanDetails = $derived(
 		getLoanDetails(
 			depositNumber || null,
-			borrowValue || null,
+			debtValue || null,
 			ratePercent || null,
 			BRANCH_MCR[branchId] ?? 1.1,
 			collateralPrice
@@ -160,6 +170,16 @@
 	);
 	const status = $derived(loanDetails.status);
 	let acknowledged = $state(false);
+
+	// Delegating opens the trove into a batch, which the protocol holds to
+	// MCR + BCR rather than MCR (ICRBelowMCRPlusBCR). Liquidation is still at
+	// MCR, so this is a floor of its own, not a risk level.
+	const belowBatchFloor = $derived(
+		interestMode === 'delegate' &&
+			depositValue !== null &&
+			debtValue > 0 &&
+			!meetsMinCollateralRatio(depositValue, debtValue, branchId, true)
+	);
 
 	// Validation
 	const isValidForm = $derived(
@@ -178,7 +198,8 @@
 			// outright when the position would be liquidatable or underwater
 			(status !== 'at-risk' || acknowledged) &&
 			status !== 'liquidatable' &&
-			status !== 'underwater'
+			status !== 'underwater' &&
+			!belowBatchFloor
 	);
 
 	async function handleSubmit(e: Event) {
@@ -352,6 +373,12 @@
 
 		<!-- Liquidation-risk acknowledgment gate -->
 		<RiskAcknowledgment {status} bind:acknowledged />
+
+		{#if belowBatchFloor && status !== 'liquidatable' && status !== 'underwater'}
+			<Alert variant="error" title="Not enough collateral for a batch">
+				{batchCollateralRatioMessage(branchId)}
+			</Alert>
+		{/if}
 
 		<!-- Submit Button -->
 		{#if !wallet.isConnected}
