@@ -163,7 +163,6 @@ export interface AdjustInterestRateRequest extends BaseTxRequest {
 export interface OpenLeverageRequest extends BaseTxRequest {
 	flowId: 'openLeverage';
 	branchId: BranchId;
-	ownerIndex: number; // For deterministic trove ID
 	collateralAmount: bigint; // Initial deposit
 	flashLoanAmount: bigint; // Amount to borrow via flash loan
 	boldAmount: bigint; // BOLD to swap for collateral

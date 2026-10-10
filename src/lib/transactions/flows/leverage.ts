@@ -8,6 +8,7 @@ import type { BranchId } from '#lib/types/index.js';
 import { getTroveOperationHints } from '../hints';
 import { needsApproval, approveToken } from '../approvals';
 import { withOwnerIndexRetry } from '../retry';
+import { findFreeOwnerIndex } from '../ownerIndex';
 import { assertTroveOwner } from '../troveData';
 import { ETH_GAS_COMPENSATION } from '../constants';
 import type {
@@ -118,11 +119,13 @@ async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<
 		? request.collateralAmount + ETH_GAS_COMPENSATION
 		: ETH_GAS_COMPENSATION;
 
-	// Each owner+branch pair needs a unique ownerIndex; a taken index reverts
-	// with TroveExists. Start at the requested index and let the helper
-	// increment on conflict so a user who already holds a trove on this branch
-	// (e.g. a plain borrow at index 0) can still open a leveraged one.
-	return withOwnerIndexRetry(request.ownerIndex, (ownerIndex) => {
+	// Each owner needs an unused ownerIndex on the branch's zapper, which is
+	// also the one plain borrows open through; a taken one reverts with
+	// TroveExists. Start at the first index never used, and keep the retry for
+	// an index taken between that read and submission.
+	const firstFree = await findFreeOwnerIndex(request.branchId, zapper.address, request.account);
+
+	return withOwnerIndexRetry(firstFree, (ownerIndex) => {
 		const params = {
 			owner: request.account,
 			ownerIndex: BigInt(ownerIndex),

@@ -25,6 +25,16 @@ const MOCK_CONTRACTS = {
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
 let mockWaitForTransactionReceipt: ReturnType<typeof vi.fn>;
+let mockFindFreeOwnerIndex: ReturnType<typeof vi.fn>;
+
+// The flow asks ownerIndex.ts for the first unused index; its derivation and
+// on-chain reads are covered in tests/unit/transactions/ownerIndex.test.ts
+function mockOwnerIndex() {
+	mockFindFreeOwnerIndex = vi.fn().mockResolvedValue(0);
+	vi.doMock('#lib/transactions/ownerIndex.js', () => ({
+		findFreeOwnerIndex: mockFindFreeOwnerIndex
+	}));
+}
 
 describe('OpenBorrow Flow Integration', () => {
 	beforeEach(async () => {
@@ -63,6 +73,10 @@ describe('OpenBorrow Flow Integration', () => {
 				abi: []
 			}))
 		}));
+	});
+
+	beforeEach(() => {
+		mockOwnerIndex();
 	});
 
 	afterEach(() => {
@@ -290,6 +304,56 @@ describe('OpenBorrow Flow Integration', () => {
 					maxUpfrontFee: ethRequest.maxUpfrontFee
 				});
 			});
+		});
+
+		describe('owner index', () => {
+			const ethRequest: OpenBorrowRequest = {
+				flowId: 'openBorrow',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				collateralAmount: 1000000000000000000n,
+				borrowAmount: 2000000000000000000000n,
+				interestRate: 50000000000000000n,
+				maxUpfrontFee: 100000000000000000000n
+			};
+
+			beforeEach(() => {
+				mockReadContract.mockImplementation(async (_config, { functionName }) => {
+					if (functionName === 'allowance') return 10n ** 30n;
+					if (functionName === 'getSize') return 100n;
+					if (functionName === 'getApproxHint') return [123n, 0n, 0n];
+					if (functionName === 'findInsertPosition') return [50n, 75n];
+					throw new Error(`unexpected read: ${functionName}`);
+				});
+			});
+
+			it('opens at the first index the account has never used', async () => {
+				// An account holding (or having closed) a trove at index 0 would
+				// revert with TroveExists there
+				mockFindFreeOwnerIndex.mockResolvedValue(3);
+				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+
+				const steps = await getOpenBorrowSteps(ethRequest);
+				await steps[0].execute();
+
+				expect(mockWriteContract.mock.calls[0][1].args[0].ownerIndex).toBe(3n);
+			});
+
+			it.each([
+				[0, MOCK_CONTRACTS.LeverageWETHZapper0],
+				[1, '0xLeverageLSTZapper1'],
+				[2, '0xLeverageLSTZapper2']
+			] as const)(
+				'looks up indexes on the zapper that opens it (branch %i)',
+				async (branchId, zapper) => {
+					const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+
+					const steps = await getOpenBorrowSteps({ ...ethRequest, branchId });
+					await steps[steps.length - 1].execute();
+
+					expect(mockFindFreeOwnerIndex).toHaveBeenCalledWith(branchId, zapper, MOCK_ACCOUNT);
+				}
+			);
 		});
 
 		describe('LST branch execution', () => {
@@ -820,6 +884,8 @@ describe('OpenBorrow Flow Integration', () => {
 						abi: []
 					}))
 				}));
+
+				mockOwnerIndex();
 
 				// Mock allowance for LST branches
 				if (branches[i] !== 0) {

@@ -231,7 +231,6 @@
 				flowId: 'openLeverage',
 				account: wallet.address,
 				branchId: branchId,
-				ownerIndex: 0, // First trove for this user
 				collateralAmount: quotedDeposit,
 				flashLoanAmount: params.flashLoanAmount,
 				boldAmount: params.boldAmount,

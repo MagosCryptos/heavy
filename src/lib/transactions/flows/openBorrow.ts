@@ -5,6 +5,7 @@ import { sendChecked } from '../write';
 import { getTroveOperationHints } from '../hints';
 import { needsCollateralApprovalForZapper, approveCollateralForZapper } from '../approvals';
 import { withOwnerIndexRetry } from '../retry';
+import { findFreeOwnerIndex } from '../ownerIndex';
 import { ETH_GAS_COMPENSATION } from '../constants';
 import type { OpenBorrowRequest, TxStepDefinition, TxFlowLink } from '../types';
 import type { Address } from '#lib/types/index.js';
@@ -67,10 +68,17 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 		request.interestRate
 	);
 
-	// Each owner+branch pair needs a unique ownerIndex; a taken index reverts
-	// with TroveExists. Start at 0 and let the helper increment on conflict so
-	// a user can open more than one trove on the same branch.
-	return withOwnerIndexRetry(0, (ownerIndex) => {
+	// Each owner needs an unused ownerIndex on the branch's zapper; a taken
+	// one reverts with TroveExists. Start at the first index never used, and
+	// keep the retry for an index taken between that read and submission
+	// (the pre-flight simulation reports TroveExists before the wallet).
+	const zapperAddress =
+		request.branchId === 0
+			? getBranchContract(request.branchId, 'LeverageWETHZapper').address
+			: getBranchContract(request.branchId, 'LeverageLSTZapper').address;
+	const firstFree = await findFreeOwnerIndex(request.branchId, zapperAddress, request.account);
+
+	return withOwnerIndexRetry(firstFree, (ownerIndex) => {
 		const ownerIndexBn = BigInt(ownerIndex);
 		const zeroAddress = '0x0000000000000000000000000000000000000000' as Address;
 		// When delegating to a batch manager the protocol requires

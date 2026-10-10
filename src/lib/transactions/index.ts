@@ -12,3 +12,4 @@ export * from './troveData';
 export * from './redemption';
 export * from './urgentRedemption';
 export * from './retry';
+export { findFreeOwnerIndex, getZapperTroveId } from './ownerIndex';

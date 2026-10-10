@@ -1,0 +1,126 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import type { OpenLeverageRequest } from '#lib/transactions/types.js';
+
+const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
+const TX_HASH = `0x${'ab'.repeat(32)}` as const;
+const ETH_GAS_COMPENSATION = 37500000000000000n;
+const SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
+
+let mockReadContract: ReturnType<typeof vi.fn>;
+let mockWriteContract: ReturnType<typeof vi.fn>;
+let mockFindFreeOwnerIndex: ReturnType<typeof vi.fn>;
+
+const baseRequest: OpenLeverageRequest = {
+	flowId: 'openLeverage',
+	account: ACCOUNT,
+	branchId: 0,
+	collateralAmount: 10n ** 18n, // 1 ETH deposit
+	flashLoanAmount: 2n * 10n ** 18n,
+	boldAmount: 5000n * 10n ** 18n,
+	interestRate: 5n * 10n ** 16n, // 5%
+	maxUpfrontFee: 10n ** 30n
+};
+
+describe('Open Leverage Flow', () => {
+	beforeEach(() => {
+		vi.resetModules();
+
+		mockReadContract = vi.fn(async (_config, { functionName }) => {
+			if (functionName === 'allowance') return 10n ** 30n;
+			if (functionName === 'getSize') return 100n;
+			if (functionName === 'getApproxHint') return [123n, 0n, 0n];
+			if (functionName === 'findInsertPosition') return [50n, 75n];
+			throw new Error(`unexpected read: ${functionName}`);
+		});
+		mockWriteContract = vi.fn().mockResolvedValue(TX_HASH);
+		mockFindFreeOwnerIndex = vi.fn().mockResolvedValue(0);
+
+		vi.doMock('@wagmi/core', () => ({
+			readContract: mockReadContract,
+			writeContract: mockWriteContract,
+			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
+			getBlockNumber: vi.fn().mockResolvedValue(0n)
+		}));
+
+		vi.doMock('#lib/web3/index.js', () => ({
+			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
+			wagmiConfig: {},
+			getBranch: (branchId: number) => ({ symbol: SYMBOLS[branchId] }),
+			getBranchContract: (branchId: number, name: string) => ({
+				address: `0x${name}${branchId}`,
+				abi: []
+			}),
+			getProtocolContract: (name: string) => ({ address: `0x${name}`, abi: [] })
+		}));
+
+		vi.doMock('#lib/transactions/ownerIndex.js', () => ({
+			findFreeOwnerIndex: mockFindFreeOwnerIndex
+		}));
+	});
+
+	afterEach(() => {
+		vi.resetModules();
+	});
+
+	async function open(request: OpenLeverageRequest) {
+		const { getOpenLeverageSteps } = await import('#lib/transactions/flows/leverage.js');
+		const steps = await getOpenLeverageSteps(request);
+		await steps[steps.length - 1]!.execute();
+		return mockWriteContract.mock.calls[0]![1];
+	}
+
+	it('opens at the first index the account has never used', async () => {
+		// A plain borrow on this branch already took index 0, through the same
+		// zapper, so starting there reverts with TroveExists
+		mockFindFreeOwnerIndex.mockResolvedValue(1);
+
+		const call = await open(baseRequest);
+
+		expect(mockFindFreeOwnerIndex).toHaveBeenCalledWith(0, '0xLeverageWETHZapper0', ACCOUNT);
+		expect(call.args[0].ownerIndex).toBe(1n);
+	});
+
+	it('sends the deposit plus gas compensation as value on the ETH branch', async () => {
+		const call = await open(baseRequest);
+
+		expect(call.address).toBe('0xLeverageWETHZapper0');
+		expect(call.functionName).toBe('openLeveragedTroveWithRawETH');
+		expect(call.value).toBe(baseRequest.collateralAmount + ETH_GAS_COMPENSATION);
+		expect(call.args[0]).toMatchObject({
+			owner: ACCOUNT,
+			collAmount: baseRequest.collateralAmount,
+			flashLoanAmount: baseRequest.flashLoanAmount,
+			boldAmount: baseRequest.boldAmount,
+			upperHint: 50n,
+			lowerHint: 75n,
+			annualInterestRate: baseRequest.interestRate,
+			maxUpfrontFee: baseRequest.maxUpfrontFee
+		});
+	});
+
+	it('sends only the gas compensation as value on an LST branch', async () => {
+		const call = await open({ ...baseRequest, branchId: 1 });
+
+		expect(call.address).toBe('0xLeverageLSTZapper1');
+		expect(call.value).toBe(ETH_GAS_COMPENSATION);
+		expect(mockFindFreeOwnerIndex).toHaveBeenCalledWith(1, '0xLeverageLSTZapper1', ACCOUNT);
+	});
+
+	it('makes the zapper the manager and receiver, so later lever and close calls work', async () => {
+		const call = await open(baseRequest);
+
+		expect(call.args[0]).toMatchObject({
+			addManager: '0xLeverageWETHZapper0',
+			removeManager: '0xLeverageWETHZapper0',
+			receiver: '0xLeverageWETHZapper0'
+		});
+	});
+
+	it('zeroes the rate when delegating to a batch manager', async () => {
+		const manager = '0x00000000000000000000000000000000000000b1' as const;
+
+		const call = await open({ ...baseRequest, batchManager: manager });
+
+		expect(call.args[0]).toMatchObject({ annualInterestRate: 0n, batchManager: manager });
+	});
+});
