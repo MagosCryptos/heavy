@@ -53,6 +53,9 @@
 	const uid = $props.id();
 	const listboxId = `${uid}-listbox`;
 	const labelId = `${uid}-label`;
+	// The trigger's name is the label plus the selected collateral: with the
+	// label alone, the value was never announced
+	const valueId = `${uid}-value`;
 	const optionId = (i: number) => `${uid}-option-${i}`;
 
 	// Match case-insensitively: callers pass canonical uppercase symbols
@@ -150,12 +153,12 @@
 		aria-haspopup="listbox"
 		aria-expanded={isOpen}
 		aria-controls={isOpen ? listboxId : undefined}
-		aria-labelledby={label ? labelId : undefined}
+		aria-labelledby={label ? `${labelId} ${valueId}` : undefined}
 	>
 		{#if selectedCollateral}
 			<div class="selected">
 				<TokenIcon symbol={selectedCollateral.symbol} size="md" />
-				<div class="info">
+				<div class="info" id={valueId}>
 					<span class="name">{selectedCollateral.name}</span>
 					<span class="symbol">{selectedCollateral.symbol}</span>
 				</div>

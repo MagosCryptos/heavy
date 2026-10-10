@@ -127,6 +127,21 @@ describe('TopBar', () => {
 			unmount(component);
 		});
 
+		// The active section was shown by colour alone
+		it('tells a screen reader which section is current', () => {
+			const { component, links } = render('/earn/', '/earn');
+			expect(links.map((l) => l.getAttribute('aria-current'))).toEqual([
+				null,
+				null,
+				null,
+				'page',
+				null,
+				null,
+				null
+			]);
+			unmount(component);
+		});
+
 		it('marks only Dashboard active on the root', () => {
 			const { component, active } = render('/', '/');
 			expect(active.map((l) => l.getAttribute('href'))).toEqual(['/']);

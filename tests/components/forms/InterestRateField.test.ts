@@ -65,6 +65,25 @@ describe('InterestRateField', () => {
 		unmount(component);
 	});
 
+	it('says which mode is on', () => {
+		const target = document.createElement('div');
+		const component = mount(InterestRateField, {
+			target,
+			props: { value: '5.5', mode: 'delegate', branchId: 0 }
+		});
+
+		const pressed = [...target.querySelectorAll('.mode-button')].map((b) => [
+			b.textContent?.trim(),
+			b.getAttribute('aria-pressed')
+		]);
+		expect(pressed).toEqual([
+			['Manual', 'false'],
+			['Delegate', 'true']
+		]);
+
+		unmount(component);
+	});
+
 	it('marks manual mode as active', () => {
 		const target = document.createElement('div');
 		const component = mount(InterestRateField, {

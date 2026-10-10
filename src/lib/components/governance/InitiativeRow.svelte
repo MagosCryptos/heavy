@@ -138,6 +138,7 @@
 			     stays enabled so users can remove votes from dead initiatives -->
 			<Button
 				variant={userVote === 'for' ? 'primary' : 'secondary'}
+				pressed={userVote === 'for'}
 				size="sm"
 				onclick={handleVoteFor}
 				disabled={forDisabled || (!isActive && userVote !== 'for')}
@@ -146,6 +147,7 @@
 			</Button>
 			<Button
 				variant={userVote === 'against' ? 'primary' : 'secondary'}
+				pressed={userVote === 'against'}
 				size="sm"
 				onclick={handleVoteAgainst}
 				disabled={!isActive && userVote !== 'against'}

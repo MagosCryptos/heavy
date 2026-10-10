@@ -39,7 +39,12 @@
 
 <nav class="bottombar">
 	{#each navItems as item (item.path)}
-		<a href={resolve(item.path)} class="nav-item" class:active={isActive(item.path)}>
+		<a
+			href={resolve(item.path)}
+			class="nav-item"
+			class:active={isActive(item.path)}
+			aria-current={isActive(item.path) ? 'page' : undefined}
+		>
 			<span class="icon">
 				{#if item.icon === 'dashboard'}
 					<svg

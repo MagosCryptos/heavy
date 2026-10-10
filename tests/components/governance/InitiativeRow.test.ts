@@ -174,4 +174,19 @@ describe('InitiativeRow', () => {
 		expect(slider?.getAttribute('aria-valuetext')).toBe('40%');
 		unmount(component);
 	});
+
+	it('says which vote is pressed', () => {
+		const component = mountRow({ userVote: 'for', userAllocationPercent: 20 });
+		flushSync();
+
+		const pressed = [...document.querySelectorAll('.vote-buttons button')].map((b) => [
+			b.textContent?.trim(),
+			b.getAttribute('aria-pressed')
+		]);
+		expect(pressed).toEqual([
+			['For', 'true'],
+			['Against', 'false']
+		]);
+		unmount(component);
+	});
 });

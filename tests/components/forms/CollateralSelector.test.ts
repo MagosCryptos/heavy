@@ -181,4 +181,24 @@ describe('CollateralSelector', () => {
 			unmount(component);
 		});
 	});
+
+	// The trigger was named by its label only, so the selected collateral was
+	// never announced
+	it('announces the label and the selected collateral', () => {
+		const target = document.createElement('div');
+		const component = mount(CollateralSelector, {
+			target,
+			props: { value: 'ETH', label: 'Collateral' }
+		});
+
+		const trigger = target.querySelector('.trigger')!;
+		const name = trigger
+			.getAttribute('aria-labelledby')!
+			.split(' ')
+			.map((id) => target.querySelector(`[id="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim())
+			.join(' ');
+		expect(name).toBe('Collateral Ethereum ETH');
+
+		unmount(component);
+	});
 });

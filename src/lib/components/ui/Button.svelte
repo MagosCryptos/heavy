@@ -6,6 +6,8 @@
 		size?: 'sm' | 'md' | 'lg';
 		disabled?: boolean;
 		type?: 'button' | 'submit' | 'reset';
+		/** For a toggle: whether it is on (aria-pressed). Leave unset on a plain button */
+		pressed?: boolean;
 		onclick?: (event: MouseEvent) => void;
 		children: Snippet;
 	}
@@ -15,12 +17,13 @@
 		size = 'md',
 		disabled = false,
 		type = 'button',
+		pressed,
 		onclick,
 		children
 	}: Props = $props();
 </script>
 
-<button class="button {variant} {size}" {type} {disabled} {onclick}>
+<button class="button {variant} {size}" {type} {disabled} aria-pressed={pressed} {onclick}>
 	{@render children()}
 </button>
 

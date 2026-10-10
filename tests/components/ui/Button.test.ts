@@ -118,4 +118,19 @@ describe('Button', () => {
 			unmount(component);
 		}
 	});
+
+	it('reports a toggle state only when given one', () => {
+		const target = document.createElement('div');
+		const on = mount(Button, { target, props: { pressed: true, children: text('For') } });
+		const off = mount(Button, { target, props: { pressed: false, children: text('Against') } });
+		const plain = mount(Button, { target, props: { children: text('Submit') } });
+
+		expect(
+			[...target.querySelectorAll('button')].map((b) => b.getAttribute('aria-pressed'))
+		).toEqual(['true', 'false', null]);
+
+		unmount(on);
+		unmount(off);
+		unmount(plain);
+	});
 });

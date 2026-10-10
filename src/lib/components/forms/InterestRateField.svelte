@@ -142,6 +142,7 @@
 				type="button"
 				class="mode-button"
 				class:active={mode === 'manual'}
+				aria-pressed={mode === 'manual'}
 				onclick={() => setMode('manual')}
 			>
 				Manual
@@ -150,6 +151,7 @@
 				type="button"
 				class="mode-button"
 				class:active={mode === 'delegate'}
+				aria-pressed={mode === 'delegate'}
 				onclick={() => setMode('delegate')}
 			>
 				Delegate
