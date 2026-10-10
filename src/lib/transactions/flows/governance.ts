@@ -28,12 +28,22 @@ function buildAllocationArgs(request: AllocateVotingPowerRequest): {
 	vetoes: bigint[];
 } {
 	// Amounts are computed at the UI level (from percentage allocations) and
-	// passed through as raw LQTY, so there is nothing to transform here.
-	return {
-		initiatives: request.initiatives,
-		votes: [...request.votes],
-		vetoes: [...request.vetoes]
-	};
+	// passed through as raw LQTY. An entry with neither votes nor vetoes is
+	// dropped: allocateLQTY reverts the whole call with "Governance: voting
+	// nothing" on it, and a slider dragged to 0% (or a dust share that floors
+	// to 0) means "no allocation", which the reset list already covers.
+	const initiatives: Address[] = [];
+	const votes: bigint[] = [];
+	const vetoes: bigint[] = [];
+	request.initiatives.forEach((initiative, i) => {
+		const vote = request.votes[i] ?? 0n;
+		const veto = request.vetoes[i] ?? 0n;
+		if (vote === 0n && veto === 0n) return;
+		initiatives.push(initiative);
+		votes.push(vote);
+		vetoes.push(veto);
+	});
+	return { initiatives, votes, vetoes };
 }
 
 /**

@@ -128,9 +128,15 @@
 	const hasOnchainAllocations = $derived(
 		(governance.userState?.allocations ?? []).some((a) => a.voteLQTY > 0n || a.vetoLQTY > 0n)
 	);
-	const isResettingAll = $derived(
-		Object.keys(submittableAllocations).length === 0 && hasOnchainAllocations
+	// Rows that allocate something. A row left at 0% (or a share below the
+	// 0.01% the submit maths resolves) is dropped from the vote args, so it
+	// must not count as something to submit.
+	const nonZeroAllocationCount = $derived(
+		Object.values(submittableAllocations).filter(
+			(a) => a?.vote && Math.floor(a.percentage * 10000) > 0
+		).length
 	);
+	const isResettingAll = $derived(nonZeroAllocationCount === 0 && hasOnchainAllocations);
 
 	// Check if we can submit
 	const canSubmit = $derived(
@@ -138,7 +144,7 @@
 			governance.userState &&
 			governance.userState.stakedLQTY > 0n &&
 			totalAllocationPercent <= 100 &&
-			(Object.keys(submittableAllocations).length > 0 || isResettingAll)
+			(nonZeroAllocationCount > 0 || isResettingAll)
 	);
 
 	// Track the connected account, not just the mount. A user who connects (or

@@ -248,6 +248,23 @@ describe('Allocate Voting Power Flow Integration', () => {
 		expect(call.args).toEqual([[INIT_A], [], [], []]);
 	});
 
+	it('drops entries with neither votes nor vetoes, which allocateLQTY rejects as "voting nothing"', async () => {
+		mockSubgraph({ globalInitiatives: [INIT_A, INIT_B, INIT_C] });
+		mockReadContracts.mockResolvedValueOnce([
+			allocation(0n, 0n),
+			allocation(0n, 0n),
+			allocation(0n, 0n)
+		]);
+
+		const call = await executeAllocate({
+			initiatives: [INIT_A, INIT_B, INIT_C],
+			votes: [100n, 0n, 0n],
+			vetoes: [0n, 0n, 50n]
+		});
+
+		expect(call.args).toEqual([[], [INIT_A, INIT_C], [100n, 0n], [0n, 50n]]);
+	});
+
 	it('propagates on-chain allocation read failures instead of sending a partial reset list', async () => {
 		mockSubgraph({ globalInitiatives: [INIT_A] });
 		mockReadContracts.mockRejectedValueOnce(new Error('rpc down'));
