@@ -119,6 +119,9 @@
 			parseAmount(withdrawAmount) <= (userPosition?.deposit ?? 0n)
 	);
 	const hasRewards = $derived(poolData.earnedRewards > 0 || poolData.earnedYield > 0);
+	// Compounding folds the BOLD yield into the deposit; collateral gains are
+	// stashed, not sold, so only yield makes the action do anything
+	const hasYield = $derived(poolData.earnedYield > 0);
 
 	// A full exit (withdraw == entire deposit) forces the reward claim, otherwise
 	// the collateral gain is stashed and becomes unclaimable via withdrawFromSP.
@@ -224,7 +227,7 @@
 	}
 
 	async function handleCompound() {
-		if (!wallet.address || !hasRewards) return;
+		if (!wallet.address || !hasYield) return;
 
 		isSubmitting = true;
 		startError = null;
@@ -354,10 +357,10 @@
 				<div class="action-panel">
 					<div class="compound-info">
 						<span class="claim-label">Available to Compound</span>
-						<TokenAmount value={poolData.earnedRewards} symbol={pool} size="lg" />
+						<TokenAmount value={poolData.earnedYield} symbol="BOLD" size="lg" />
 						<p>
-							Sell your {pool} rewards for BOLD and deposit back into the stability pool to increase your
-							earning position.
+							Add your BOLD yield to your deposit so it earns too. Your {pool} gains stay in the pool
+							and can be claimed at any time.
 						</p>
 					</div>
 					{#if !wallet.isConnected}
@@ -369,7 +372,7 @@
 							variant="primary"
 							size="lg"
 							onclick={handleCompound}
-							disabled={!hasRewards || isSubmitting}
+							disabled={!hasYield || isSubmitting}
 						>
 							{isSubmitting ? 'Processing...' : 'Compound Rewards'}
 						</Button>
