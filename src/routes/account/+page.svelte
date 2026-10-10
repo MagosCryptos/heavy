@@ -7,6 +7,7 @@
 		txContext,
 		getClaimCollateralSurplusFlowDefinition,
 		getCollateralSurplus,
+		describeFlowStartError,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
 	import { wagmiConfig, getProtocolContract, getBranchContract } from '#lib/web3/index.js';
@@ -86,7 +87,13 @@
 
 	let surplusBalances = $state<{ branchId: BranchId; symbol: string; amount: bigint }[]>([]);
 	let loadingSurplus = $state(false);
+	// A failed read hid the section, so collateral the user could claim
+	// simply wasn't there
+	let surplusLoadFailed = $state(false);
 	let isSubmitting = $state(false);
+	// startFlow rejects before the tx modal exists when step building fails,
+	// so a preparation failure has nowhere else to be shown
+	let claimStartError = $state<string | null>(null);
 
 	const hasSurplus = $derived(surplusBalances.some((s) => s.amount > 0n));
 
@@ -98,6 +105,7 @@
 		}
 
 		loadingSurplus = true;
+		surplusLoadFailed = false;
 		try {
 			const results = await Promise.all(
 				BRANCHES.map(async (branch) => {
@@ -109,7 +117,10 @@
 			surplusBalances = results.filter((r) => r.amount > 0n);
 		} catch (error) {
 			console.error('Failed to load surplus balances:', error);
-			if (!isCancelled()) surplusBalances = [];
+			if (!isCancelled()) {
+				surplusBalances = [];
+				surplusLoadFailed = true;
+			}
 		} finally {
 			if (!isCancelled()) loadingSurplus = false;
 		}
@@ -120,6 +131,7 @@
 
 		const account = wallet.address;
 		isSubmitting = true;
+		claimStartError = null;
 		try {
 			const request: ClaimCollateralSurplusRequest = {
 				flowId: 'claimCollateralSurplus',
@@ -134,6 +146,7 @@
 			});
 		} catch (error) {
 			console.error('Failed to claim surplus:', error);
+			claimStartError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
 		}
@@ -148,8 +161,11 @@
 			surplusBalances = [];
 			loadingBalances = false;
 			loadingSurplus = false;
+			surplusLoadFailed = false;
+			claimStartError = null;
 			return;
 		}
+		claimStartError = null;
 		let cancelled = false;
 		const isCancelled = () => cancelled;
 		loadSurplusBalances(isCancelled);
@@ -186,12 +202,23 @@
 		</div>
 
 		<!-- Collateral Surplus Section -->
-		{#if wallet.isConnected && (hasSurplus || loadingSurplus)}
+		{#if wallet.isConnected && (hasSurplus || loadingSurplus || surplusLoadFailed)}
 			<div class="surplus-section">
 				<h2 class="section-title">Claimable Collateral</h2>
-				<Alert variant="info" title="Liquidation Surplus">
-					You have collateral remaining from liquidated positions that can be claimed.
-				</Alert>
+				{#if surplusLoadFailed}
+					<Alert variant="error" title="Couldn't load claimable collateral">
+						<Button variant="secondary" size="sm" onclick={() => loadSurplusBalances()}
+							>Retry</Button
+						>
+					</Alert>
+				{:else}
+					<Alert variant="info" title="Liquidation Surplus">
+						You have collateral remaining from liquidated positions that can be claimed.
+					</Alert>
+				{/if}
+				{#if claimStartError}
+					<Alert variant="error" title="Transaction not started">{claimStartError}</Alert>
+				{/if}
 				{#if loadingSurplus}
 					<div class="loading">Loading surplus balances...</div>
 				{:else}

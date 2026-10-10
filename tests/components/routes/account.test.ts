@@ -8,6 +8,8 @@ const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
 const WAD = 10n ** 18n;
 
 let cleanup: (() => void) | null = null;
+let getCollateralSurplus: ReturnType<typeof vi.fn<(branchId: number) => Promise<bigint>>>;
+let startFlow: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
 
@@ -37,6 +39,8 @@ function balanceRows(target: HTMLElement) {
 describe('account page balances', () => {
 	beforeEach(() => {
 		vi.resetModules();
+		getCollateralSurplus = vi.fn<(branchId: number) => Promise<bigint>>().mockResolvedValue(0n);
+		startFlow = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
 
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
@@ -50,7 +54,8 @@ describe('account page balances', () => {
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
-			getCollateralSurplus: vi.fn().mockResolvedValue(0n)
+			getCollateralSurplus: (branchId: number) => getCollateralSurplus(branchId),
+			txContext: { startFlow: () => startFlow() }
 		}));
 
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
@@ -81,6 +86,55 @@ describe('account page balances', () => {
 			expect(rows.rETH).not.toMatch(/\d/);
 			expect(rows.wstETH).toContain('3');
 			expect(rows.LQTY).toMatch(/0(\.0+)? LQTY$/);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// A claim whose preparation failed only went to the console
+	it(
+		'says why a surplus claim didn’t start',
+		async () => {
+			getCollateralSurplus.mockImplementation(async (branchId: number) =>
+				branchId === 1 ? WAD / 2n : 0n
+			);
+			startFlow.mockRejectedValue(new Error('RPC unavailable'));
+			const target = await mountPage();
+
+			const claim = await vi.waitFor(() => {
+				const button = [...target.querySelectorAll('button')].find(
+					(b) => b.textContent?.trim() === 'Claim'
+				);
+				expect(button).toBeTruthy();
+				return button!;
+			});
+			claim.click();
+
+			await vi.waitFor(() => expect(target.textContent).toContain('Transaction not started'));
+			expect(target.textContent).toContain('Could not prepare the transaction: RPC unavailable');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// A failed read hid the section, so claimable collateral just wasn't shown
+	it(
+		'says when claimable collateral couldn’t be loaded, and retries',
+		async () => {
+			getCollateralSurplus.mockRejectedValue(new Error('429 Too Many Requests'));
+			const target = await mountPage();
+
+			await vi.waitFor(() =>
+				expect(target.textContent).toContain("Couldn't load claimable collateral")
+			);
+
+			getCollateralSurplus.mockImplementation(async (branchId: number) =>
+				branchId === 0 ? WAD : 0n
+			);
+			[...target.querySelectorAll('button')]
+				.find((b) => b.textContent?.trim() === 'Retry')!
+				.click();
+
+			await vi.waitFor(() => expect(target.querySelector('.surplus-item')).toBeTruthy());
+			expect(target.textContent).not.toContain("Couldn't load claimable collateral");
 		},
 		MOUNT_TEST_TIMEOUT
 	);

@@ -274,9 +274,13 @@
 
 		<!-- Truncation notice from the on-chain simulation -->
 		{#if nothingRedeemable}
+			<!-- CollateralRegistry redeems only from branches that aren't shut down
+			     and whose TCR is at or above the shutdown threshold (SCR)
+			     (TroveManager.getUnbackedPortionPriceAndRedeemability) -->
 			<Alert variant="warning" title="Nothing to Redeem">
-				No collateral can currently be redeemed. Redemptions draw from loans below the redemption
-				threshold; try again later.
+				No collateral can be redeemed right now. Redemptions only draw from branches that aren't
+				shut down and whose total collateral ratio is above the shutdown threshold, and no branch
+				meets that at the moment.
 			</Alert>
 		{:else if isTruncated}
 			<Alert variant="info" title="Redemption Will Be Capped">
