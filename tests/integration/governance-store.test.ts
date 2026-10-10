@@ -968,34 +968,58 @@ describe('GovernanceStore Integration', () => {
 	});
 
 	describe('derived values', () => {
-		it('calculates totalVotingPower from governanceState', async () => {
-			const { governance, votingPower } = await import('#lib/stores/governance.svelte.js');
+		// Voting power is lqty * t - offset; with offset = lqty * t0 it is
+		// lqty * (t - t0). At NOW, 4,000 LQTY staked 1,000 s ago in all, of which
+		// 3,000 has voted, and this user's 100 staked 1,000 s ago.
+		const NOW = 1_800_000_000;
+		const age = (lqty: bigint) => lqty * BigInt(NOW - 1000);
+		const LQTY = 10n ** 18n;
+		const userState = {
+			unallocatedLQTY: 100n * LQTY,
+			unallocatedOffset: age(100n * LQTY),
+			allocatedLQTY: 0n,
+			allocatedOffset: 0n,
+			stakedLQTY: 100n * LQTY,
+			stakedOffset: age(100n * LQTY),
+			allocations: []
+		};
 
-			// Set governance state directly for testing derived values
+		// Counted votes leave out the 1,000 LQTY that hasn't voted, which
+		// gave 100 / 3,000 = 3.33% for a stake of 100 / 4,000 = 2.5%
+		it('shares voting power out of all staked LQTY, not just the counted votes', async () => {
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+			mockGraphqlRequest.mockResolvedValueOnce({
+				governanceInitiatives: [],
+				governanceVotingPower: {
+					allocatedLQTY: String(3000n * LQTY),
+					allocatedOffset: String(age(3000n * LQTY)),
+					unallocatedLQTY: String(1000n * LQTY),
+					unallocatedOffset: String(age(1000n * LQTY))
+				}
+			});
+			await governance.fetchTotalStake();
 			governance.governanceState = {
 				epoch: 5n,
 				epochStart: 1700000000n,
 				epochEnd: 1700604800n,
-				countedVoteLQTY: 1000n * 10n ** 18n,
-				countedVoteOffset: 500n * 10n ** 18n
+				countedVoteLQTY: 3000n * LQTY,
+				countedVoteOffset: age(3000n * LQTY)
 			};
+			governance.userState = userState;
+			governance.nowSec = NOW;
 
-			// totalVotingPower uses current timestamp
-			const now = BigInt(Math.floor(Date.now() / 1000));
-			const expected = votingPower(
-				governance.governanceState.countedVoteLQTY,
-				governance.governanceState.countedVoteOffset,
-				now
-			);
-
-			// Should be close (within 1 second of calculation)
-			expect(governance.totalVotingPower).toBeGreaterThan(0n);
+			expect(governance.userVotingPowerShare).toBe(0.025);
 		});
 
-		it('returns 0n for totalVotingPower when no governance state', async () => {
+		it('leaves the share unknown until the total stake loads', async () => {
 			const { governance } = await import('#lib/stores/governance.svelte.js');
+			mockGraphqlRequest.mockRejectedValueOnce(new Error('subgraph down'));
+			await governance.fetchTotalStake();
+			governance.userState = userState;
+			governance.nowSec = NOW;
 
-			expect(governance.totalVotingPower).toBe(0n);
+			expect(governance.totalStake).toBeNull();
+			expect(governance.userVotingPowerShare).toBeNull();
 		});
 
 		it('calculates userVotingPower from userState', async () => {

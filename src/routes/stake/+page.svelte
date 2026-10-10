@@ -11,9 +11,6 @@
 	const stakedAmount = $derived(
 		governance.userState ? Number(governance.userState.stakedLQTY) / 1e18 : 0
 	);
-	const votingPower = $derived(
-		governance.userVotingPower > 0n ? Number(governance.userVotingPower) / 1e18 : 0
-	);
 
 	// Keep governance state fresh for the stats and voting power
 	$effect(() => {
@@ -67,8 +64,21 @@
 				<TokenAmount value={stakedAmount} symbol="LQTY" size="lg" />
 			</div>
 			<div class="stat-card">
+				<!-- A share of all staked voting power, as upstream shows it; the raw
+					 figure was LQTY·seconds, which means nothing to read -->
 				<span class="stat-label">Voting Power</span>
-				<span class="voting-power"><Amount value={votingPower} decimals={0} size="lg" /></span>
+				<span class="voting-power">
+					{#if governance.userVotingPowerShare === null}
+						—
+					{:else}
+						<Amount
+							value={governance.userVotingPowerShare * 100}
+							decimals={2}
+							suffix="%"
+							size="lg"
+						/>
+					{/if}
+				</span>
 			</div>
 		</div>
 

@@ -36,6 +36,9 @@ import { BribeInitiative } from '#lib/abi/index.js';
 // Constants
 export const EPOCH_DURATION = 604800n; // 7 days in seconds
 
+// Precision of the voting-power share: shown to 4 decimals of a percent
+const SHARE_SCALE = 10n ** 12n;
+
 // Calculate voting power: votingPower(t) = lqty * t - offset
 export function votingPower(
 	stakedLQTY: bigint,
@@ -53,6 +56,11 @@ class GovernanceStore {
 	initiativeBribes = $state<Record<Address, InitiativeBribe>>({});
 	governanceState = $state<GovernanceState | null>(null);
 	userState = $state<GovernanceUserState | null>(null);
+
+	// All staked LQTY and its offset, allocated or not, from the subgraph's
+	// governanceVotingPower "total". A share of voting power is a share of
+	// this, as upstream has it.
+	totalStake = $state<{ lqty: bigint; offset: bigint } | null>(null);
 
 	// Loading states
 	initiativesLoading = $state(false);
@@ -96,14 +104,10 @@ class GovernanceStore {
 	);
 
 	// Derived values
-	totalVotingPower = $derived(
-		this.governanceState
-			? votingPower(
-					this.governanceState.countedVoteLQTY,
-					this.governanceState.countedVoteOffset,
-					BigInt(this.nowSec)
-				)
-			: 0n
+	totalStakedVotingPower = $derived(
+		this.totalStake
+			? votingPower(this.totalStake.lqty, this.totalStake.offset, BigInt(this.nowSec))
+			: null
 	);
 
 	userVotingPower = $derived(
@@ -112,11 +116,15 @@ class GovernanceStore {
 			: 0n
 	);
 
-	userVotingPowerShare = $derived(
-		this.totalVotingPower > 0n && this.userVotingPower > 0n
-			? Number((this.userVotingPower * 10000n) / this.totalVotingPower) / 10000
-			: 0
-	);
+	// The user's share of all staked voting power, or null while either side
+	// is unknown. It divided by the counted votes, which leave out every
+	// staker who hasn't voted: every share read about a third too high, and
+	// a non-voter's could pass 100%.
+	userVotingPowerShare = $derived.by((): number | null => {
+		const total = this.totalStakedVotingPower;
+		if (!this.userState || total === null || total <= 0n) return null;
+		return Number((this.userVotingPower * SHARE_SCALE) / total) / Number(SHARE_SCALE);
+	});
 
 	/**
 	 * Start a 1s clock that advances `nowSec` so voting power ticks live.
@@ -312,6 +320,21 @@ class GovernanceStore {
 				error instanceof Error ? error : new Error('Failed to fetch initiatives');
 		} finally {
 			if (this.#initiativesGuard.isCurrent(token)) this.initiativesLoading = false;
+		}
+	}
+
+	// Fetch all staked LQTY from the subgraph. A failure keeps the last total.
+	async fetchTotalStake(): Promise<void> {
+		try {
+			const data = await graphQuery<GovernanceGlobalDataResponse>(GOVERNANCE_GLOBAL_DATA);
+			const total = data.governanceVotingPower;
+			if (!total) return;
+			this.totalStake = {
+				lqty: BigInt(total.allocatedLQTY) + BigInt(total.unallocatedLQTY),
+				offset: BigInt(total.allocatedOffset) + BigInt(total.unallocatedOffset)
+			};
+		} catch (error) {
+			console.error('Failed to fetch total staked LQTY:', error);
 		}
 	}
 
@@ -724,7 +747,11 @@ class GovernanceStore {
 	async refresh(account?: Address): Promise<void> {
 		const token = this.#refreshGuard.next();
 
-		await Promise.all([this.fetchInitiatives(account), this.fetchGovernanceState()]);
+		await Promise.all([
+			this.fetchInitiatives(account),
+			this.fetchGovernanceState(),
+			this.fetchTotalStake()
+		]);
 		if (!this.#refreshGuard.isCurrent(token)) return;
 
 		const addresses = this.initiatives.map((i) => i.address);

@@ -309,7 +309,11 @@
 			<div class="stat">
 				<span class="stat-label">Voting Power Share</span>
 				<span class="stat-value">
-					<Amount value={governance.userVotingPowerShare * 100} decimals={4} suffix="%" />
+					{#if governance.userVotingPowerShare === null}
+						—
+					{:else}
+						<Amount value={governance.userVotingPowerShare * 100} decimals={4} suffix="%" />
+					{/if}
 				</span>
 			</div>
 			<div class="stat">
