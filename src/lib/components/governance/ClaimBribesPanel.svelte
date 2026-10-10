@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { Address, Initiative, InitiativeBribe } from '#lib/types/index.js';
 	import { governance, wallet } from '#lib/stores/index.js';
 	import { votingPower, EPOCH_DURATION } from '#lib/stores/governance.svelte.js';
@@ -32,10 +33,10 @@
 	let isClaiming = $state(false);
 	let error = $state<string | null>(null);
 
-	// Monotonic id of the latest fetch. A slower earlier run that settles after
-	// a newer one is ignored, so overlapping fetches (mount + userState changes
-	// + post-claim refresh) can't clobber fresh results with stale ones.
-	let fetchToken = 0;
+	// The scan in flight. A new scan aborts it, so a superseded scan stops
+	// sending reads instead of finishing in the background, and its results
+	// can't land over a newer scan's.
+	let scan: AbortController | null = null;
 
 	// All bribe initiatives — not just currently-voted ones. The store's
 	// initiatives list already merges historically-voted initiatives, so a bribe
@@ -43,6 +44,19 @@
 	// unclaimed bribes are found via allocation history below).
 	const bribeInitiatives = $derived(
 		governance.initiatives.filter((i): i is Initiative => i.isBribeInitiative)
+	);
+
+	// What a scan depends on, as one string. The store replaces its objects on
+	// every refresh with equal contents, and an effect on the objects
+	// themselves started the scan over 3–4 times per visit.
+	const scanKey = $derived(
+		wallet.address && governance.governanceState
+			? [
+					governance.governanceState.epoch,
+					wallet.address.toLowerCase(),
+					...bribeInitiatives.map((i) => i.address.toLowerCase()).sort()
+				].join(':')
+			: null
 	);
 
 	// Total claimable amounts
@@ -57,7 +71,10 @@
 	async function fetchClaimableBribes() {
 		if (!wallet.address || !governance.governanceState) return;
 
-		const token = ++fetchToken;
+		scan?.abort();
+		const controller = new AbortController();
+		scan = controller;
+		const { signal } = controller;
 		isLoading = true;
 		error = null;
 		claimableBribes = [];
@@ -80,20 +97,24 @@
 			// at which the user's (and the total) allocation was last set at or
 			// before that epoch — the "predecessor" allocation epoch. Read it from
 			// allocation history (newest-first) rather than guessing epoch-1.
-			const userHistory = (
-				await governance.fetchUserAllocationHistory(wallet.address as Address)
-			).sort((a, b) => b.epoch - a.epoch);
+			const account = wallet.address as Address;
+			const initiatives = bribeInitiatives;
+			const userHistory = (await governance.fetchUserAllocationHistory(account)).sort(
+				(a, b) => b.epoch - a.epoch
+			);
+			if (signal.aborted) return;
 
 			const newClaimableBribes: ClaimableBribe[] = [];
 
 			// Check past epochs for each bribe initiative
-			for (const initiative of bribeInitiatives) {
+			for (const initiative of initiatives) {
 				const userAllocs = userHistory.filter(
 					(a) => a.initiative.toLowerCase() === initiative.address.toLowerCase()
 				);
 				const totalAllocs = (await governance.fetchTotalAllocationHistory(initiative.address)).sort(
 					(a, b) => b.epoch - a.epoch
 				);
+				if (signal.aborted) return;
 
 				// One batched multicall per initiative: [claimedBribeAtEpoch,
 				// bribeByEpoch] interleaved across the whole epoch window.
@@ -104,7 +125,7 @@
 						abi: BribeInitiative,
 						address: initiative.address,
 						functionName: 'claimedBribeAtEpoch' as const,
-						args: [wallet.address as Address, e] as const
+						args: [account, e] as const
 					});
 					contracts.push({
 						abi: BribeInitiative,
@@ -114,6 +135,7 @@
 					});
 				}
 				const results = await readContracts(wagmiConfig, { allowFailure: false, contracts });
+				if (signal.aborted) return;
 
 				for (let epoch = startEpoch; epoch <= completedEpochs; epoch++) {
 					const base = (epoch - startEpoch) * 2;
@@ -171,14 +193,13 @@
 				}
 			}
 
-			if (token !== fetchToken) return; // superseded by a newer fetch
 			claimableBribes = newClaimableBribes;
 		} catch (err) {
-			if (token !== fetchToken) return;
+			if (signal.aborted) return;
 			console.error('Failed to fetch claimable bribes:', err);
 			error = 'Failed to load claimable bribes';
 		} finally {
-			if (token === fetchToken) isLoading = false;
+			if (!signal.aborted) isLoading = false;
 		}
 	}
 
@@ -238,15 +259,12 @@
 		}
 	}
 
-	// Refetch whenever the inputs change. Reading bribeInitiatives tracks the
-	// initiatives list, so a late-loading list also triggers a refetch. The token
-	// guard in fetchClaimableBribes keeps overlapping runs from racing.
+	// Scan when the epoch, the account or the set of bribe initiatives changes,
+	// and stop a scan still running when the panel goes away
 	$effect(() => {
-		void bribeInitiatives;
-		void governance.userState;
-		if (wallet.address && governance.governanceState) {
-			fetchClaimableBribes();
-		}
+		if (scanKey === null) return;
+		untrack(fetchClaimableBribes);
+		return () => scan?.abort();
 	});
 </script>
 

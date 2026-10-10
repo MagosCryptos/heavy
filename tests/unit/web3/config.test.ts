@@ -1,0 +1,69 @@
+import { describe, it, expect } from 'vitest';
+import { createConfig, getClient, readContracts } from '@wagmi/core';
+import {
+	custom,
+	decodeFunctionData,
+	encodeAbiParameters,
+	encodeFunctionResult,
+	erc20Abi,
+	multicall3Abi,
+	type Hex
+} from 'viem';
+import { chain } from '#lib/web3/config.js';
+import { wagmiConfig } from '#lib/web3/appkit.js';
+
+const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11';
+const TOKEN = '0x6B175474E89094C44Da98b954EedeAC495271d0F';
+const ONE = encodeAbiParameters([{ type: 'uint256' }], [1n]);
+
+/**
+ * A transport that counts eth_calls. A call to Multicall3 gets one success per
+ * aggregated call; any other call gets a single uint256.
+ */
+function countingTransport() {
+	const calls: { to: string }[] = [];
+	const transport = custom({
+		async request({ method, params }) {
+			if (method === 'eth_chainId') return `0x${chain.id.toString(16)}`;
+			if (method !== 'eth_call') throw new Error(`unexpected ${method}`);
+			const [{ to, data }] = params as [{ to: string; data: Hex }];
+			calls.push({ to });
+			if (to.toLowerCase() !== MULTICALL3.toLowerCase()) return ONE;
+			const { args } = decodeFunctionData({ abi: multicall3Abi, data });
+			const batch = args[0] as readonly unknown[];
+			return encodeFunctionResult({
+				abi: multicall3Abi,
+				functionName: 'aggregate3',
+				result: batch.map(() => ({ success: true, returnData: ONE }))
+			});
+		}
+	});
+	return { calls, transport };
+}
+
+describe('chain', () => {
+	// Without multicall3 on the chain, wagmi's readContracts fell back to one
+	// eth_call per contract call: the bribe scan alone was 104 requests per
+	// initiative, and the app idled at about 54 requests a minute
+	it('batches a readContracts into one eth_call', async () => {
+		const { calls, transport } = countingTransport();
+		const config = createConfig({ chains: [chain], transports: { [chain.id]: transport } });
+
+		const results = await readContracts(config, {
+			allowFailure: false,
+			contracts: [0, 1, 2].map(() => ({
+				address: TOKEN,
+				abi: erc20Abi,
+				functionName: 'totalSupply' as const
+			}))
+		});
+
+		expect(results).toEqual([1n, 1n, 1n]);
+		expect(calls).toEqual([{ to: MULTICALL3 }]);
+	});
+
+	it('reaches the app’s wagmi config', () => {
+		const client = getClient(wagmiConfig, { chainId: chain.id });
+		expect(client?.chain.contracts?.multicall3?.address).toBe(MULTICALL3);
+	});
+});
