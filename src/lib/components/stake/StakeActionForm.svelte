@@ -14,7 +14,13 @@
 	import { readLqtyBalance } from '#lib/web3/index.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import type { Address } from '#lib/types/index.js';
-	import { formatEther, parseEther } from 'viem';
+	import { formatEther } from 'viem';
+	import {
+		parseDecimal,
+		toFloat,
+		isInvalidNumber,
+		INVALID_NUMBER_MESSAGE
+	} from '#lib/utils/decimal.js';
 
 	let { mode }: { mode: 'stake' | 'unstake' } = $props();
 	const isStake = $derived(mode === 'stake');
@@ -50,15 +56,10 @@
 		lqtyBalance.current !== null ? Number(lqtyBalance.current) / 1e18 : 0
 	);
 
-	function parseAmount(value: string): bigint {
-		try {
-			return parseEther(value);
-		} catch {
-			return 0n;
-		}
-	}
-	const amountBn = $derived(parseAmount(amount));
-	const amountNumber = $derived(parseFloat(amount) || 0);
+	// What the user typed, parsed exactly; 0 when it isn't a number (the
+	// field shows why, and isValid below refuses 0)
+	const amountBn = $derived(parseDecimal(amount) ?? 0n);
+	const amountNumber = $derived(toFloat(amountBn));
 
 	const maxValue = $derived(
 		isStake
@@ -146,6 +147,7 @@
 		label={isStake ? 'Amount to Stake' : 'Amount to Unstake'}
 		{maxValue}
 		placeholder="0.00"
+		error={isInvalidNumber(amount) ? INVALID_NUMBER_MESSAGE : ''}
 	/>
 
 	<!-- Preview -->

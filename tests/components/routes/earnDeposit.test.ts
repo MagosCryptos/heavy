@@ -1,0 +1,134 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+
+/**
+ * The stability-pool deposit form. "1abc" used to pass its parseFloat > 0
+ * check and its balance check (which read malformed text as 0n), and then
+ * parseEther threw at submit.
+ */
+
+const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
+const BOLD_BALANCE = 10_000n * 10n ** 18n;
+
+let mockStartFlow: ReturnType<typeof vi.fn>;
+let cleanup: (() => void) | null = null;
+
+// Mounting a route page pulls the whole form tree.
+const MOUNT_TEST_TIMEOUT = 30_000;
+
+async function mountPage() {
+	const { mount, unmount } = await import('svelte');
+	const Page = (await import('../../../src/routes/earn/[pool]/+page.svelte')).default;
+
+	const target = document.createElement('div');
+	document.body.appendChild(target);
+	const component = mount(Page, { target, props: {} });
+
+	cleanup = () => {
+		unmount(component);
+		target.remove();
+		cleanup = null;
+	};
+
+	return target;
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+async function settle() {
+	for (let i = 0; i < 5; i++) await tick();
+}
+
+function setDeposit(target: HTMLElement, value: string) {
+	const input = target.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
+	input.value = value;
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function depositButton(target: HTMLElement) {
+	return [...target.querySelectorAll('button')].find(
+		(el) => el.textContent?.trim() === 'Deposit BOLD'
+	) as HTMLButtonElement;
+}
+
+describe('earn pool page: deposit amount', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.resetModules();
+
+		mockStartFlow = vi.fn().mockResolvedValue(true);
+
+		vi.doMock('$app/state', () => ({
+			page: { params: { pool: 'eth' }, url: new URL('http://localhost/earn/eth') }
+		}));
+
+		vi.doMock('#lib/stores/index.js', () => ({
+			wallet: {
+				address: ACCOUNT,
+				isConnected: true,
+				isSafe: false,
+				chainId: 1,
+				connect: vi.fn(),
+				onContextChange: () => () => {}
+			},
+			positions: { earnPositions: [], fetchEarnPositions: vi.fn() },
+			liquityStats: { fetchStats: vi.fn(), getSpApy: () => null }
+		}));
+
+		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
+			getEarnDepositFlowDefinition: vi.fn(() => ({
+				title: 'Deposit',
+				getSteps: vi.fn(),
+				getSuccessMessage: () => 'ok'
+			}))
+		}));
+
+		vi.doMock('#lib/web3/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/web3/index.js')>()),
+			readBoldBalance: vi.fn().mockResolvedValue(BOLD_BALANCE)
+		}));
+	});
+
+	afterEach(() => {
+		cleanup?.();
+		vi.resetModules();
+	});
+
+	it(
+		'refuses text that is not a number instead of failing at submit',
+		async () => {
+			const target = await mountPage();
+			await settle();
+
+			setDeposit(target, '1abc');
+			await tick();
+
+			expect(target.textContent).toContain('Enter a number');
+			expect(depositButton(target).disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'deposits exactly the amount typed, with a comma decimal',
+		async () => {
+			const target = await mountPage();
+			await settle();
+
+			setDeposit(target, '2500,75');
+			await tick();
+
+			expect(depositButton(target).disabled).toBe(false);
+			depositButton(target).click();
+			await settle();
+
+			expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+				flowId: 'earnDeposit',
+				branchId: 0,
+				amount: 250075n * 10n ** 16n
+			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});

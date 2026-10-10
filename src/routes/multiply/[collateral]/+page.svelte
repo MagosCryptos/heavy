@@ -16,10 +16,18 @@
 	import { wallet, prices, shutdown, liquityStats } from '#lib/stores/index.js';
 	import {
 		txContext,
+		describeFlowStartError,
 		getOpenLeverageFlowDefinition,
 		predictOpenUpfrontFeeFor,
 		type OpenLeverageRequest
 	} from '#lib/transactions/index.js';
+	import {
+		parseDecimal,
+		parseRatePercent,
+		toFloat,
+		isInvalidNumber,
+		INVALID_NUMBER_MESSAGE
+	} from '#lib/utils/decimal.js';
 	import { BRANCHES, readCollateralBalance } from '#lib/web3/index.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { BRANCH_MCR, getLoanDetails } from '#lib/utils/risk.js';
@@ -79,19 +87,16 @@
 	const minCollRatio = $derived(BRANCH_MCR[branchId] ?? 1.1);
 	const maxLeverage = $derived(getMaxLeverageFactor(minCollRatio));
 
+	// What the user typed, parsed exactly; null when a field isn't a number.
+	// Validation and calldata use these; the floats below are for display.
+	const depositWei = $derived(parseDecimal(depositAmount));
+	const depositBigInt = $derived(depositWei ?? 0n);
+	const depositNumber = $derived(toFloat(depositBigInt));
+	const rateFraction = $derived(parseRatePercent(interestRate));
+	const ratePercent = $derived(rateFraction === null ? null : toFloat(rateFraction, 16));
+
 	// Derived values
-	const depositValue = $derived(parseFloat(depositAmount) * collateralPrice || 0);
-	// parseEther throws on malformed input (extra decimals, thousands separators);
-	// guard it so a mid-typing value can't throw inside the reactive graph and
-	// blank the page. Invalid input reads as 0n and is caught by validation.
-	const depositBigInt = $derived.by(() => {
-		if (!depositAmount) return 0n;
-		try {
-			return parseEther(depositAmount);
-		} catch {
-			return 0n;
-		}
-	});
+	const depositValue = $derived(depositNumber * collateralPrice);
 
 	// Real collateral balance backs the Max button: native ETH on branch 0
 	// (opened via the raw-ETH zapper), the branch CollToken otherwise. Null
@@ -119,8 +124,8 @@
 	});
 
 	// Leverage calculations
-	const totalExposure = $derived(parseFloat(depositAmount) * leverageFactor || 0);
-	const flashLoanAmount = $derived(totalExposure - parseFloat(depositAmount) || 0);
+	const totalExposure = $derived(depositNumber * leverageFactor);
+	const flashLoanAmount = $derived(totalExposure - depositNumber);
 	const borrowAmount = $derived(flashLoanAmount * collateralPrice || 0);
 	// Estimated leveraged debt in wei for the interest-rate BOLD/year readout.
 	const leverageDebtWei = $derived.by(() => {
@@ -151,7 +156,7 @@
 		getLoanDetails(
 			totalExposure || null,
 			borrowAmount || null,
-			parseFloat(interestRate) || null,
+			ratePercent || null,
 			minCollRatio,
 			livePrice
 		)
@@ -167,13 +172,13 @@
 	// available so it never blocks submission.
 	const upfrontFee = new AsyncValue(
 		() => {
-			const rate = parseFloat(interestRate);
+			const rate = rateFraction;
 			const debt = leverageDebtWei;
 			const bid = branchId;
 			// Delegating joins a batch, which the plain predictor doesn't model.
 			const batch = interestMode === 'delegate' ? selectedDelegate : null;
-			if (debt <= 0n || !(rate > 0)) return null;
-			return () => predictOpenUpfrontFeeFor(bid, debt, parseEther((rate / 100).toString()), batch);
+			if (debt <= 0n || rate === null || rate === 0n) return null;
+			return () => predictOpenUpfrontFeeFor(bid, debt, rate, batch);
 		},
 		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
 	);
@@ -183,11 +188,12 @@
 		wallet.isConnected &&
 			!isShutdown &&
 			hasPrice &&
-			parseFloat(depositAmount) > 0 &&
+			depositWei !== null &&
+			depositWei > 0n &&
 			meetsMinDebt(borrowAmount) &&
 			(interestMode === 'delegate'
 				? selectedDelegate !== null
-				: isValidInterestRate(parseFloat(interestRate))) &&
+				: ratePercent !== null && isValidInterestRate(ratePercent)) &&
 			leverageFactor >= LEVERAGE_FACTOR_MIN &&
 			leverageFactor <= maxLeverage &&
 			// Require an explicit acknowledgment for an at-risk position, and block
@@ -223,8 +229,10 @@
 				return;
 			}
 
-			// Convert interest rate to bigint (5.5% -> 0.055 -> 55000000000000000)
-			const interestRateBn = parseEther((parseFloat(interestRate) / 100).toString());
+			// Exact, from the typed percent (manual mode was validated above).
+			// Delegating, the flow sends a zero rate on-chain and uses this one
+			// only to seed the insertion hints.
+			const interestRateBn = rateFraction ?? 0n;
 
 			// Build request
 			const request: OpenLeverageRequest = {
@@ -243,7 +251,7 @@
 			await txContext.startFlow(request, flowDef);
 		} catch (error) {
 			console.error('Failed to start leverage flow:', error);
-			quoteError = error instanceof Error ? error.message : 'Failed to calculate leverage';
+			quoteError = describeFlowStartError(error);
 		} finally {
 			isSubmitting = false;
 			isQuoting = false;
@@ -276,6 +284,7 @@
 			maxValue={maxCollateral}
 			placeholder="0.00"
 			disabled={isSubmitting}
+			error={isInvalidNumber(depositAmount) ? INVALID_NUMBER_MESSAGE : ''}
 		/>
 
 		<!-- Leverage Slider -->
@@ -299,6 +308,9 @@
 			{branchId}
 			debt={leverageDebtWei}
 			disabled={isSubmitting}
+			error={interestMode === 'manual' && isInvalidNumber(interestRate, 16)
+				? INVALID_NUMBER_MESSAGE
+				: ''}
 			onDelegateChange={(delegate) => (selectedDelegate = delegate.address)}
 		/>
 
@@ -344,7 +356,7 @@
 					<div class="summary-item">
 						<span class="summary-label">Interest Rate</span>
 						<span class="summary-value">
-							<Amount value={parseFloat(interestRate) || 0} decimals={2} suffix="%" />
+							<Amount value={ratePercent ?? 0} decimals={2} suffix="%" />
 						</span>
 					</div>
 					<div class="summary-item">

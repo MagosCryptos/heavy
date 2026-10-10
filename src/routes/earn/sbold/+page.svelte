@@ -19,7 +19,8 @@
 	} from '#lib/transactions/index.js';
 	import { readBoldBalance } from '#lib/web3/index.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
-	import { parseEther, formatEther } from 'viem';
+	import { formatEther } from 'viem';
+	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 
 	// Redirect if SBOLD is not enabled
 	onMount(() => {
@@ -61,45 +62,36 @@
 		{ id: 'redeem', label: 'Redeem' }
 	];
 
-	// Parsed amounts
-	const depositValue = $derived(parseFloat(depositAmount) || 0);
-	const redeemValue = $derived(parseFloat(redeemAmount) || 0);
-
-	// parseEther throws on partial input (e.g. "1."), which would break the
-	// reactive graph if called inside a $derived — parse defensively instead.
-	function parseAmount(value: string): bigint {
-		try {
-			return parseEther(value);
-		} catch {
-			return 0n;
-		}
-	}
+	// What the user typed, parsed exactly; 0 when it isn't a number (the
+	// field shows why, and nothing below accepts 0)
+	const depositWei = $derived(parseDecimal(depositAmount) ?? 0n);
+	const redeemWei = $derived(parseDecimal(redeemAmount) ?? 0n);
 
 	// Validation
 	const isValidDeposit = $derived(
 		wallet.isConnected &&
-			depositValue > 0 &&
+			depositWei > 0n &&
 			boldBalance.current !== null &&
-			parseAmount(depositAmount) <= boldBalance.current
+			depositWei <= boldBalance.current
 	);
 	const isValidRedeem = $derived(
-		wallet.isConnected && redeemValue > 0 && parseAmount(redeemAmount) <= sbold.sboldBalance
+		wallet.isConnected && redeemWei > 0n && redeemWei <= sbold.sboldBalance
 	);
 
 	// Previews follow the amount, one RPC per pause in typing rather than per
 	// keystroke. The last preview stays up while the next one loads.
 	const depositPreview = new AsyncValue(
 		() => {
-			const amount = parseAmount(depositAmount);
-			return depositValue > 0 && amount > 0n ? () => previewSboldDeposit(amount) : null;
+			const amount = depositWei;
+			return amount > 0n ? () => previewSboldDeposit(amount) : null;
 		},
 		{ label: 'preview sBOLD deposit', debounce: 300, keepWhileLoading: true }
 	);
 
 	const redeemPreview = new AsyncValue(
 		() => {
-			const amount = parseAmount(redeemAmount);
-			return redeemValue > 0 && amount > 0n ? () => previewSboldRedeem(amount) : null;
+			const amount = redeemWei;
+			return amount > 0n ? () => previewSboldRedeem(amount) : null;
 		},
 		{ label: 'preview sBOLD redeem', debounce: 300, keepWhileLoading: true }
 	);
@@ -113,7 +105,7 @@
 			const request: SboldDepositRequest = {
 				flowId: 'sboldDeposit',
 				account: wallet.address,
-				boldAmount: parseEther(depositAmount)
+				boldAmount: depositWei
 			};
 			const flowDef = getSboldDepositFlowDefinition(request);
 			await txContext.startFlow(request, flowDef);
@@ -137,7 +129,7 @@
 			const request: SboldRedeemRequest = {
 				flowId: 'sboldRedeem',
 				account: wallet.address,
-				sboldAmount: parseEther(redeemAmount)
+				sboldAmount: redeemWei
 			};
 			const flowDef = getSboldRedeemFlowDefinition(request);
 			await txContext.startFlow(request, flowDef);
@@ -236,9 +228,10 @@
 						symbol="BOLD"
 						label="Deposit Amount"
 						maxValue={boldBalance.current !== null ? formatEther(boldBalance.current) : ''}
+						error={isInvalidNumber(depositAmount) ? INVALID_NUMBER_MESSAGE : ''}
 					/>
 
-					{#if depositPreview.current && depositValue > 0}
+					{#if depositPreview.current && depositWei > 0n}
 						<div class="preview">
 							<div class="preview-row">
 								<span class="preview-label">You will receive</span>
@@ -279,9 +272,10 @@
 						symbol="sBOLD"
 						label="Redeem Amount"
 						maxValue={sbold.sboldBalance > 0n ? formatEther(sbold.sboldBalance) : ''}
+						error={isInvalidNumber(redeemAmount) ? INVALID_NUMBER_MESSAGE : ''}
 					/>
 
-					{#if redeemPreview.current && redeemValue > 0}
+					{#if redeemPreview.current && redeemWei > 0n}
 						<div class="preview">
 							<div class="preview-row">
 								<span class="preview-label">You will receive</span>

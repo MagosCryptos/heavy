@@ -28,6 +28,13 @@
 	import { BRANCH_MCR, getLoanDetails } from '#lib/utils/risk.js';
 	import { meetsMinDebt, isValidInterestRate } from '#lib/validation/position.js';
 	import { ETH_GAS_COMPENSATION } from '#lib/transactions/constants.js';
+	import {
+		parseDecimal,
+		parseRatePercent,
+		toFloat,
+		isInvalidNumber,
+		INVALID_NUMBER_MESSAGE
+	} from '#lib/utils/decimal.js';
 
 	const collateral = $derived(page.params.collateral?.toUpperCase() ?? 'ETH');
 
@@ -95,25 +102,25 @@
 		return formatEther(balance);
 	});
 
+	// What the user typed, parsed exactly; null when a field isn't a number.
+	// Validation and calldata use these; the floats below are for display.
+	const depositWei = $derived(parseDecimal(depositAmount));
+	const borrowWei = $derived(parseDecimal(borrowAmount));
+	const rateFraction = $derived(parseRatePercent(interestRate));
+	const depositNumber = $derived(depositWei === null ? 0 : toFloat(depositWei));
+	const borrowValue = $derived(borrowWei === null ? 0 : toFloat(borrowWei));
+	const ratePercent = $derived(rateFraction === null ? null : toFloat(rateFraction, 16));
+
 	// Calculations
-	const depositValue = $derived(
-		collateralPrice !== null ? parseFloat(depositAmount) * collateralPrice || 0 : null
-	);
-	const borrowValue = $derived(parseFloat(borrowAmount) || 0);
-	// Debt in wei for the interest-rate readouts; parseEther throws on partial input.
-	const borrowDebtWei = $derived.by(() => {
-		try {
-			return parseEther(borrowAmount || '0');
-		} catch {
-			return 0n;
-		}
-	});
+	const depositValue = $derived(collateralPrice !== null ? depositNumber * collateralPrice : null);
+	// Debt in wei for the interest-rate readouts
+	const borrowDebtWei = $derived(borrowWei ?? 0n);
 	const ltv = $derived(
 		depositValue !== null ? (depositValue > 0 ? (borrowValue / depositValue) * 100 : 0) : null
 	);
 	const liquidationPrice = $derived(
-		borrowValue > 0 && parseFloat(depositAmount) > 0
-			? (borrowValue * (BRANCH_MCR[branchId] ?? 1.1)) / parseFloat(depositAmount)
+		borrowValue > 0 && depositNumber > 0
+			? (borrowValue * (BRANCH_MCR[branchId] ?? 1.1)) / depositNumber
 			: 0
 	);
 
@@ -128,15 +135,14 @@
 	// never blocks submission.
 	const upfrontFee = new AsyncValue(
 		() => {
-			const amount = parseFloat(borrowAmount);
-			const rate = parseFloat(interestRate);
 			const debt = borrowDebtWei;
+			const rate = rateFraction;
 			const bid = branchId as BranchId;
 			// Delegating joins a batch, which the plain predictor doesn't model —
 			// pass the manager so the batch-aware predictor is used instead.
 			const batch = interestMode === 'delegate' ? selectedDelegate : null;
-			if (!(amount >= 2000) || debt === 0n || !(rate > 0)) return null;
-			return () => predictOpenUpfrontFeeFor(bid, debt, parseEther((rate / 100).toString()), batch);
+			if (!meetsMinDebt(borrowValue) || rate === null || rate === 0n) return null;
+			return () => predictOpenUpfrontFeeFor(bid, debt, rate, batch);
 		},
 		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
 	);
@@ -146,9 +152,9 @@
 	// below and mirrors the reference frontend's agreeToLiquidationRisk flow.
 	const loanDetails = $derived(
 		getLoanDetails(
-			parseFloat(depositAmount) || null,
+			depositNumber || null,
 			borrowValue || null,
-			parseFloat(interestRate) || null,
+			ratePercent || null,
 			BRANCH_MCR[branchId] ?? 1.1,
 			collateralPrice
 		)
@@ -161,12 +167,14 @@
 		wallet.isConnected &&
 			!isShutdown &&
 			hasPrice &&
-			parseFloat(depositAmount) > 0 &&
-			meetsMinDebt(parseFloat(borrowAmount)) &&
+			depositWei !== null &&
+			depositWei > 0n &&
+			borrowWei !== null &&
+			meetsMinDebt(borrowValue) &&
 			// Manual mode validates the typed rate; delegate mode requires a selection.
 			(interestMode === 'delegate'
 				? selectedDelegate !== null
-				: isValidInterestRate(parseFloat(interestRate))) &&
+				: ratePercent !== null && isValidInterestRate(ratePercent)) &&
 			// Require an explicit acknowledgment for an at-risk open, and block
 			// outright when the position would be liquidatable or underwater
 			(status !== 'at-risk' || acknowledged) &&
@@ -178,22 +186,21 @@
 		e.preventDefault();
 
 		if (!wallet.address || !isValidForm || isShutdown) return;
+		if (depositWei === null || borrowWei === null) return;
+		// Manual mode was validated above. Delegating, the flow sends a zero
+		// rate on-chain and uses this one only to seed the insertion hints.
+		const interestRateBn = rateFraction ?? 0n;
 
 		isSubmitting = true;
 		startError = null;
 
 		try {
-			// Convert form values to BigInt (18 decimals)
-			const collateralAmountBn = parseEther(depositAmount);
-			const borrowAmountBn = parseEther(borrowAmount);
-			const interestRateBn = parseEther((parseFloat(interestRate) / 100).toString()); // Convert % to decimal
-
 			const request: OpenBorrowRequest = {
 				flowId: 'openBorrow',
 				account: wallet.address,
 				branchId,
-				collateralAmount: collateralAmountBn,
-				borrowAmount: borrowAmountBn,
+				collateralAmount: depositWei,
+				borrowAmount: borrowWei,
 				interestRate: interestRateBn,
 				maxUpfrontFee: maxUint256,
 				batchManager: interestMode === 'delegate' && selectedDelegate ? selectedDelegate : undefined
@@ -233,6 +240,7 @@
 				: ''}
 			maxValue={maxCollateral}
 			placeholder="0.00"
+			error={isInvalidNumber(depositAmount) ? INVALID_NUMBER_MESSAGE : ''}
 		/>
 
 		<!-- Borrow Amount -->
@@ -242,6 +250,7 @@
 			label="Borrow BOLD"
 			secondaryValue=""
 			placeholder="0.00"
+			error={isInvalidNumber(borrowAmount) ? INVALID_NUMBER_MESSAGE : ''}
 		/>
 
 		<!-- Quick Amount Suggestions -->
@@ -266,6 +275,9 @@
 			bind:mode={interestMode}
 			{branchId}
 			debt={borrowDebtWei}
+			error={interestMode === 'manual' && isInvalidNumber(interestRate, 16)
+				? INVALID_NUMBER_MESSAGE
+				: ''}
 			onDelegateChange={(delegate) => (selectedDelegate = delegate.address)}
 		/>
 
@@ -292,7 +304,7 @@
 				<div class="summary-item">
 					<span class="summary-label">Interest Rate</span>
 					<span class="summary-value">
-						<Amount value={parseFloat(interestRate) || 0} decimals={2} suffix="%" />
+						<Amount value={ratePercent ?? 0} decimals={2} suffix="%" />
 					</span>
 				</div>
 				<div class="summary-item">

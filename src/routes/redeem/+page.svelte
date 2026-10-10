@@ -20,7 +20,13 @@
 	import { readBoldBalance } from '#lib/web3/index.js';
 	import { BRANCHES } from '#lib/web3/env.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
-	import { parseEther, formatEther } from 'viem';
+	import { formatEther } from 'viem';
+	import {
+		parseDecimal,
+		toFloat,
+		isInvalidNumber,
+		INVALID_NUMBER_MESSAGE
+	} from '#lib/utils/decimal.js';
 
 	// Names of the tokens a redemption pays out, per collateral symbol. The
 	// ETH branch's collateral token is WETH, and redemptions transfer that
@@ -36,15 +42,12 @@
 	let isSubmitting = $state(false);
 	let showAdvanced = $state(false);
 
-	const redeemValue = $derived(parseFloat(redeemAmount) || 0);
-
+	// What the user typed, parsed exactly; 0 when it isn't a number (the
+	// field shows why, and nothing below accepts 0)
 	function parseAmount(value: string): bigint {
-		try {
-			return parseEther(value);
-		} catch {
-			return 0n;
-		}
+		return parseDecimal(value) ?? 0n;
 	}
+	const redeemValue = $derived(toFloat(parseAmount(redeemAmount)));
 
 	// The quote (simulation + balance) is refreshed while the page is open so
 	// a delayed submit doesn't carry a stale fee/floors; matches the reference
@@ -251,7 +254,11 @@
 			symbol="BOLD"
 			label="Redeem Amount"
 			maxValue={boldBalance.current !== null ? formatEther(boldBalance.current) : ''}
-			error={insufficientBalance ? 'Insufficient BOLD balance' : ''}
+			error={isInvalidNumber(redeemAmount)
+				? INVALID_NUMBER_MESSAGE
+				: insufficientBalance
+					? 'Insufficient BOLD balance'
+					: ''}
 		/>
 
 		<!-- Large redemption warning -->

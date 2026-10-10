@@ -27,7 +27,8 @@
 	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import { readBoldBalance } from '#lib/web3/index.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
-	import { parseEther, formatEther } from 'viem';
+	import { formatEther } from 'viem';
+	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 
 	const pool = $derived(page.params.pool?.toUpperCase() ?? 'ETH');
 
@@ -78,14 +79,9 @@
 		{ label: 'fetch BOLD balance' }
 	);
 
-	// parseEther throws on partial input (e.g. "1."); parse defensively.
-	function parseAmount(value: string): bigint {
-		try {
-			return parseEther(value);
-		} catch {
-			return 0n;
-		}
-	}
+	// What the user typed, parsed exactly; null when it isn't a number
+	const depositWei = $derived(parseDecimal(depositAmount));
+	const withdrawWei = $derived(parseDecimal(withdrawAmount) ?? 0n);
 
 	const tabs = [
 		{ id: 'deposit', label: 'Deposit' },
@@ -107,16 +103,15 @@
 	// Validation
 	const isValidDeposit = $derived(
 		wallet.isConnected &&
-			parseFloat(depositAmount) > 0 &&
+			depositWei !== null &&
+			depositWei > 0n &&
 			boldBalance.current !== null &&
-			parseAmount(depositAmount) <= boldBalance.current
+			depositWei <= boldBalance.current
 	);
 	// Compare against the exact on-chain deposit (bigint), not the lossy float
 	// display value — a float Max can round above the true balance and revert.
 	const isValidWithdraw = $derived(
-		wallet.isConnected &&
-			parseAmount(withdrawAmount) > 0n &&
-			parseAmount(withdrawAmount) <= (userPosition?.deposit ?? 0n)
+		wallet.isConnected && withdrawWei > 0n && withdrawWei <= (userPosition?.deposit ?? 0n)
 	);
 	const hasRewards = $derived(poolData.earnedRewards > 0 || poolData.earnedYield > 0);
 	// Compounding folds the BOLD yield into the deposit; collateral gains are
@@ -125,7 +120,6 @@
 
 	// A full exit (withdraw == entire deposit) forces the reward claim, otherwise
 	// the collateral gain is stashed and becomes unclaimable via withdrawFromSP.
-	const withdrawWei = $derived(parseAmount(withdrawAmount));
 	const isFullWithdraw = $derived(
 		withdrawWei > 0n && withdrawWei === (userPosition?.deposit ?? 0n)
 	);
@@ -134,7 +128,7 @@
 	);
 
 	async function handleDeposit() {
-		if (!wallet.address || !isValidDeposit) return;
+		if (!wallet.address || !isValidDeposit || depositWei === null) return;
 
 		isSubmitting = true;
 		startError = null;
@@ -143,7 +137,7 @@
 				flowId: 'earnDeposit',
 				account: wallet.address,
 				branchId,
-				amount: parseEther(depositAmount)
+				amount: depositWei
 			};
 			const flowDef = getEarnDepositFlowDefinition(request);
 			await txContext.startFlow(request, flowDef);
@@ -168,7 +162,7 @@
 				flowId: 'earnWithdraw',
 				account: wallet.address,
 				branchId,
-				amount: parseEther(withdrawAmount),
+				amount: withdrawWei,
 				claimRewards: effectiveClaimRewards
 			};
 			const flowDef = getEarnWithdrawFlowDefinition(request);
@@ -280,6 +274,7 @@
 						maxValue={boldBalance.current !== null ? formatEther(boldBalance.current) : ''}
 						symbol="BOLD"
 						label="Deposit Amount"
+						error={isInvalidNumber(depositAmount) ? INVALID_NUMBER_MESSAGE : ''}
 					/>
 					{#if !wallet.isConnected}
 						<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
@@ -303,6 +298,7 @@
 						symbol="BOLD"
 						label="Withdraw Amount"
 						maxValue={userPosition ? formatEther(userPosition.deposit) : ''}
+						error={isInvalidNumber(withdrawAmount) ? INVALID_NUMBER_MESSAGE : ''}
 					/>
 					{#if userPosition && userPosition.deposit > 0n}
 						<Checkbox

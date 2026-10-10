@@ -22,7 +22,8 @@
 	} from '#lib/transactions/index.js';
 	import { readBoldBalance } from '#lib/web3/index.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
-	import { parseEther, formatEther } from 'viem';
+	import { formatEther } from 'viem';
+	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 
 	// Display names per collateral symbol
 	const DISPLAY_SYMBOLS: Record<string, string> = {
@@ -67,12 +68,10 @@
 	let isSubmitting = $state(false);
 	let submitError = $state('');
 
+	// What the user typed, parsed exactly; 0 when it isn't a number (the
+	// field shows why, and nothing below accepts 0)
 	function parseAmount(value: string): bigint {
-		try {
-			return parseEther(value);
-		} catch {
-			return 0n;
-		}
+		return parseDecimal(value) ?? 0n;
 	}
 
 	// Slippage as an 18-dec fraction; the input is clamped well below 100% —
@@ -247,7 +246,11 @@
 				symbol="BOLD"
 				label="Redeem Amount"
 				maxValue={boldBalance.current !== null ? formatEther(boldBalance.current) : ''}
-				error={insufficientBalance ? 'Insufficient BOLD balance' : ''}
+				error={isInvalidNumber(redeemAmount)
+					? INVALID_NUMBER_MESSAGE
+					: insufficientBalance
+						? 'Insufficient BOLD balance'
+						: ''}
 			/>
 
 			{#if trovesState === 'error' && redeemableTroves.length === 0}

@@ -188,4 +188,63 @@ describe('multiply form: quote / submit consistency', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+
+	it(
+		'reads comma decimals exactly in the deposit and the rate',
+		async () => {
+			// parseFloat('1,5') is 1 and parseEther('1,5') throws, so the old form
+			// previewed 1 ETH and quoted a deposit of 0
+			mockCalculateLeverageParams.mockResolvedValue({
+				flashLoanAmount: 10n ** 18n,
+				boldAmount: 3000n * 10n ** 18n,
+				totalDeposit: 25n * 10n ** 17n,
+				priceImpact: 0
+			});
+
+			const target = await mountPage();
+			const [deposit, rate] = target.querySelectorAll<HTMLInputElement>(
+				'input[inputmode="decimal"]'
+			);
+			for (const [input, value] of [
+				[deposit!, '1,5'],
+				[rate!, '5,6']
+			] as const) {
+				input.value = value;
+				input.dispatchEvent(new Event('input', { bubbles: true }));
+			}
+			await tick();
+
+			const form = target.querySelector('form') as HTMLFormElement;
+			form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+			await tick();
+			await tick();
+
+			expect(mockCalculateLeverageParams).toHaveBeenCalledWith(
+				15n * 10n ** 17n,
+				expect.any(Number),
+				0
+			);
+			const request = mockStartFlow.mock.calls[0][0];
+			expect(request.collateralAmount).toBe(15n * 10n ** 17n);
+			expect(request.interestRate).toBe(56n * 10n ** 15n);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'flags a deposit that is not a number and does not quote it',
+		async () => {
+			const target = await mountPage();
+
+			setInput(target, 'input[inputmode="decimal"]', '1abc');
+			await tick();
+
+			expect(target.textContent).toContain('Enter a number');
+			const form = target.querySelector('form') as HTMLFormElement;
+			form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+			await tick();
+			expect(mockCalculateLeverageParams).not.toHaveBeenCalled();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 });

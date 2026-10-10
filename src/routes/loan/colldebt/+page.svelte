@@ -15,7 +15,13 @@
 	} from '#lib/transactions/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
-	import { parseEther, maxUint256 } from 'viem';
+	import { formatEther, maxUint256 } from 'viem';
+	import {
+		parseDecimal,
+		toFloat,
+		isInvalidNumber,
+		INVALID_NUMBER_MESSAGE
+	} from '#lib/utils/decimal.js';
 
 	// Get loan context from layout
 	const loanContext = getLoanContext();
@@ -50,9 +56,17 @@
 		debt: loan.debtAmount
 	});
 
+	// What the user typed, parsed exactly; null when a field isn't a number.
+	// The transaction uses these; the floats below drive the preview.
+	const collateralWei = $derived(parseDecimal(collateralAmount));
+	const debtWei = $derived(parseDecimal(debtAmount));
+	const hasInvalidInput = $derived(
+		isInvalidNumber(collateralAmount) || isInvalidNumber(debtAmount)
+	);
+
 	// Calculate new values
-	const collateralChange = $derived(parseFloat(collateralAmount) || 0);
-	const debtChange = $derived(parseFloat(debtAmount) || 0);
+	const collateralChange = $derived(collateralWei === null ? 0 : toFloat(collateralWei));
+	const debtChange = $derived(debtWei === null ? 0 : toFloat(debtWei));
 
 	const newCollateral = $derived(
 		mode === 'add'
@@ -98,15 +112,10 @@
 	// whenever unavailable so it never blocks submission.
 	const upfrontFee = new AsyncValue(
 		() => {
-			if (!(hasTrove && mode === 'add' && debtChange > 0)) return null;
+			const debtBn = debtWei;
+			if (!(hasTrove && mode === 'add' && debtBn !== null && debtBn > 0n)) return null;
 			const bid = loan.branchId;
 			const tid = loan.troveId;
-			let debtBn: bigint;
-			try {
-				debtBn = parseEther(debtAmount);
-			} catch {
-				return null;
-			}
 			return () => predictAdjustTroveUpfrontFee(bid, BigInt(tid), debtBn);
 		},
 		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
@@ -134,6 +143,7 @@
 			hasTrove &&
 			hasPrice &&
 			hasAnyChange &&
+			!hasInvalidInput &&
 			isValidRemoval &&
 			isValidResultingPosition
 	);
@@ -145,10 +155,9 @@
 		isSubmitting = true;
 		startError = null;
 		try {
-			// Calculate collateral and debt changes as BigInt
-			// Positive = adding, negative = removing
-			const collChangeAmount = parseEther(collateralAmount || '0');
-			const debtChangeAmount = parseEther(debtAmount || '0');
+			// Exact changes as typed; positive = adding, negative = removing
+			const collChangeAmount = collateralWei ?? 0n;
+			const debtChangeAmount = debtWei ?? 0n;
 
 			const collateralChangeBn = mode === 'add' ? collChangeAmount : -collChangeAmount;
 			const debtChangeBn = mode === 'add' ? debtChangeAmount : -debtChangeAmount;
@@ -201,16 +210,22 @@
 			bind:value={collateralAmount}
 			symbol={loan.collateralSymbol}
 			label={mode === 'add' ? 'Add Collateral' : 'Remove Collateral'}
-			maxValue={mode === 'remove' ? String(loan.collateralAmount) : undefined}
+			maxValue={mode === 'remove' && loanContext.trove
+				? formatEther(loanContext.trove.deposit)
+				: undefined}
 			placeholder="0.00"
+			error={isInvalidNumber(collateralAmount) ? INVALID_NUMBER_MESSAGE : ''}
 		/>
 
 		<AmountInput
 			bind:value={debtAmount}
 			symbol="BOLD"
 			label={mode === 'add' ? 'Borrow More' : 'Repay Debt'}
-			maxValue={mode === 'remove' ? String(loan.debtAmount) : undefined}
+			maxValue={mode === 'remove' && loanContext.trove
+				? formatEther(loanContext.trove.debt)
+				: undefined}
 			placeholder="0.00"
+			error={isInvalidNumber(debtAmount) ? INVALID_NUMBER_MESSAGE : ''}
 		/>
 	</div>
 
