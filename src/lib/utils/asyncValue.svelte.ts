@@ -37,6 +37,8 @@ export class AsyncValue<T> {
 	current = $state<T | null>(null);
 	loading = $state(false);
 	failed = $state(false);
+	/** Why the last load failed, so a page can tell one failure from another */
+	error = $state.raw<unknown>(null);
 	#refreshes = $state(0);
 
 	constructor(source: () => (() => Promise<T>) | null, options: AsyncValueOptions) {
@@ -54,12 +56,14 @@ export class AsyncValue<T> {
 				this.current = null;
 				this.loading = false;
 				this.failed = false;
+				this.error = null;
 				return;
 			}
 
 			if (!isRefresh && !options.keepWhileLoading) this.current = null;
 			this.loading = true;
 			this.failed = false;
+			this.error = null;
 
 			let cancelled = false;
 			const run = () => {
@@ -80,6 +84,7 @@ export class AsyncValue<T> {
 							if (!isRefresh) this.current = null;
 							this.loading = false;
 							this.failed = true;
+							this.error = error;
 						}
 					);
 			};

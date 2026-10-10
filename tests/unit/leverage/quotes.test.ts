@@ -1,0 +1,138 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import {
+	ContractFunctionExecutionError,
+	ContractFunctionRevertedError,
+	HttpRequestError
+} from 'viem';
+
+const COLL_TOKEN = '0x00000000000000000000000000000000000000c1';
+const E18 = 10n ** 18n;
+
+const readContract = vi.fn();
+vi.mock('@wagmi/core', () => ({ readContract: (...args: unknown[]) => readContract(...args) }));
+vi.mock('#lib/web3/index.js', () => ({
+	wagmiConfig: {},
+	getProtocolContract: () => ({ address: '0x00000000000000000000000000000000000000e1', abi: [] }),
+	getBranchContract: () => ({ address: COLL_TOKEN, abi: [] })
+}));
+
+const {
+	calculateLeverageParams,
+	quoteLeverageChange,
+	calculatePriceImpact,
+	InsufficientLiquidityError
+} = await import('#lib/leverage/quotes.js');
+
+type Call = { functionName: string; args: [bigint, boolean, string] };
+
+/** Answer each quote from `rate`: output per unit of input, both directions */
+function quoteAt(rate: (amount: bigint, collToBold: boolean) => bigint) {
+	readContract.mockImplementation(async (_config: unknown, { functionName, args }: Call) => {
+		const [amount, collToBold] = args;
+		if (functionName === 'quoteExactInput') return rate(amount, collToBold);
+		// Exact output: the input that buys `amount`, at the inverse rate
+		return (amount * amount) / rate(amount, collToBold);
+	});
+}
+
+function calls(): Call[] {
+	return readContract.mock.calls.map((c) => {
+		const { functionName, args } = c[1] as Call;
+		return { functionName, args };
+	});
+}
+
+/** Within a millionth of a percent */
+function expectClose(actual: bigint, expected: bigint) {
+	const diff = actual > expected ? actual - expected : expected - actual;
+	expect(diff <= expected / 10n ** 8n).toBe(true);
+}
+
+// A revert as viem reports it from readContract: ExchangeHelpersV2 on a size
+// its pools can't fill ("Unexpected error", seen live on rETH)
+function revert() {
+	return new ContractFunctionExecutionError(
+		new ContractFunctionRevertedError({
+			abi: [],
+			functionName: 'quoteExactOutput',
+			message: 'Unexpected error'
+		}),
+		{ abi: [], functionName: 'quoteExactOutput', args: [] }
+	);
+}
+
+describe('leverage quotes', () => {
+	beforeEach(() => {
+		readContract.mockReset();
+	});
+
+	describe('calculateLeverageParams', () => {
+		it('flash-loans exactly the leverage asked for, and borrows the quoted BOLD plus slippage', async () => {
+			// 3,000 BOLD per unit of collateral
+			quoteAt((amount, collToBold) => (collToBold ? amount * 3000n : amount / 3000n));
+
+			const quote = await calculateLeverageParams(E18, 2.3, 1);
+
+			// 2.3 * 1e18 is 2299999999999999744 in floating point
+			expect(quote.flashLoanAmount).toBe(13n * 10n ** 17n);
+			expect(quote.totalDeposit).toBe(23n * 10n ** 17n);
+			expect(calls()[0]).toEqual({
+				functionName: 'quoteExactOutput',
+				args: [13n * 10n ** 17n, false, COLL_TOKEN]
+			});
+			// 1.3 collateral for 3,900 BOLD, padded up by the 0.05% slippage
+			expectClose(quote.boldAmount, (3900n * E18 * 10005n) / 10000n);
+		});
+
+		it('reports a quote that reverts as not enough liquidity', async () => {
+			readContract.mockRejectedValue(revert());
+
+			const failure = calculateLeverageParams(50n * E18, 3, 2);
+
+			await expect(failure).rejects.toBeInstanceOf(InsufficientLiquidityError);
+			await expect(failure).rejects.toThrow('Not enough liquidity for this size.');
+		});
+
+		it('passes any other failure through unchanged', async () => {
+			const down = new HttpRequestError({ url: 'https://rpc.example' });
+			readContract.mockRejectedValue(down);
+
+			await expect(calculateLeverageParams(E18, 2, 0)).rejects.toBe(down);
+		});
+	});
+
+	describe('quoteLeverageChange', () => {
+		beforeEach(() => {
+			quoteAt((amount, collToBold) => (collToBold ? amount * 3000n : amount / 3000n));
+		});
+
+		it('levering up borrows enough BOLD to buy the collateral, plus slippage', async () => {
+			const quote = await quoteLeverageChange('up', 2n * E18, 1);
+
+			expect(calls()[0]).toEqual({
+				functionName: 'quoteExactOutput',
+				args: [2n * E18, false, COLL_TOKEN]
+			});
+			expectClose(quote.boldAmount, (6000n * E18 * 10005n) / 10000n);
+		});
+
+		it('levering down repays at least what selling the collateral returns, less slippage', async () => {
+			const quote = await quoteLeverageChange('down', 2n * E18, 1);
+
+			expect(calls()[0]).toEqual({
+				functionName: 'quoteExactInput',
+				args: [2n * E18, true, COLL_TOKEN]
+			});
+			expectClose(quote.boldAmount, (6000n * E18 * 9995n) / 10000n);
+		});
+	});
+
+	describe('calculatePriceImpact', () => {
+		it('compares the rate for the whole amount with the rate for a small slice', async () => {
+			// The whole amount gets 1% less per unit than a thousandth of it
+			quoteAt((amount) => (amount >= 1000n * E18 ? (amount * 99n) / 100n : amount));
+
+			expect(await calculatePriceImpact(1000n * E18, false, 1)).toBeCloseTo(0.01, 10);
+		});
+	});
+});

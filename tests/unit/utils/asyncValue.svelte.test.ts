@@ -146,6 +146,26 @@ describe('AsyncValue', () => {
 		expect(errorSpy).toHaveBeenCalledWith('Failed to load test value:', expect.any(Error));
 	});
 
+	// The leverage quote reports a size the exchange can't fill differently
+	// from the RPC being down, and needs the error to tell them apart
+	it('keeps the error of a failed load until the next load starts', async () => {
+		const rpcDown = new Error('rpc down');
+		const { value, set } = create((n) =>
+			n === 2 ? () => Promise.reject(rpcDown) : () => Promise.resolve(n)
+		);
+		await settle();
+		expect(value.error).toBeNull();
+
+		set(2);
+		await settle();
+		expect(value.error).toBe(rpcDown);
+
+		set(3);
+		expect(value.error).toBeNull();
+		await settle();
+		expect(value.current).toBe(3);
+	});
+
 	it('treats a load that throws synchronously as a failure', async () => {
 		const { value } = create(() => () => {
 			throw new Error('bad input');

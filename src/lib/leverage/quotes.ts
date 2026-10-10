@@ -1,9 +1,52 @@
 // Quote system for leverage swaps using ExchangeHelpersV2
 
 import { readContract } from '@wagmi/core';
+import { BaseError, ContractFunctionRevertedError } from 'viem';
 import { wagmiConfig, getProtocolContract, getBranchContract } from '#lib/web3/index.js';
 import type { BranchId } from '#lib/types/index.js';
 import { SLIPPAGE_TOLERANCE, DECIMAL_PRECISION, applySlippage } from '#lib/utils/leverage.js';
+
+/**
+ * The exchange can't fill a swap this size. ExchangeHelpersV2 reverts when a
+ * quote goes past what its pools can fill (on rETH, a flash loan of 50 rETH
+ * was enough), and the swap itself would revert the same way on-chain.
+ */
+export class InsufficientLiquidityError extends Error {
+	constructor(options?: ErrorOptions) {
+		super('Not enough liquidity for this size.', options);
+		this.name = 'InsufficientLiquidityError';
+	}
+}
+
+/**
+ * Read a quote, reporting a revert as InsufficientLiquidityError. Any other
+ * failure (the RPC being down, say) is rethrown as it is, since telling the
+ * user to shrink the position wouldn't help.
+ */
+async function readQuote(
+	functionName: 'quoteExactInput' | 'quoteExactOutput',
+	amount: bigint,
+	collToBold: boolean,
+	branchId: BranchId
+): Promise<bigint> {
+	const exchangeHelpers = getProtocolContract('ExchangeHelpersV2');
+	const collToken = getBranchContract(branchId, 'CollToken');
+	try {
+		return await readContract(wagmiConfig, {
+			...exchangeHelpers,
+			functionName,
+			args: [amount, collToBold, collToken.address]
+		});
+	} catch (error) {
+		if (
+			error instanceof BaseError &&
+			error.walk((e) => e instanceof ContractFunctionRevertedError)
+		) {
+			throw new InsufficientLiquidityError({ cause: error });
+		}
+		throw error;
+	}
+}
 
 /**
  * Quote the output amount for swapping a given input amount
@@ -18,16 +61,7 @@ export async function quoteExactInput(
 	collToBold: boolean,
 	branchId: BranchId
 ): Promise<bigint> {
-	const exchangeHelpers = getProtocolContract('ExchangeHelpersV2');
-	const collToken = getBranchContract(branchId, 'CollToken');
-
-	const outputAmount = await readContract(wagmiConfig, {
-		...exchangeHelpers,
-		functionName: 'quoteExactInput',
-		args: [inputAmount, collToBold, collToken.address]
-	});
-
-	return outputAmount;
+	return readQuote('quoteExactInput', inputAmount, collToBold, branchId);
 }
 
 /**
@@ -43,16 +77,7 @@ export async function quoteExactOutput(
 	collToBold: boolean,
 	branchId: BranchId
 ): Promise<bigint> {
-	const exchangeHelpers = getProtocolContract('ExchangeHelpersV2');
-	const collToken = getBranchContract(branchId, 'CollToken');
-
-	const inputAmount = await readContract(wagmiConfig, {
-		...exchangeHelpers,
-		functionName: 'quoteExactOutput',
-		args: [outputAmount, collToBold, collToken.address]
-	});
-
-	return inputAmount;
+	return readQuote('quoteExactOutput', outputAmount, collToBold, branchId);
 }
 
 /**
@@ -126,6 +151,27 @@ export async function getBoldAmountFromCollateral(
 	return boldAmount;
 }
 
+/** What opening a leveraged position takes, from a live DEX quote */
+export interface LeverageQuote {
+	/** Collateral flash-loaned on top of the deposit */
+	flashLoanAmount: bigint;
+	/** BOLD borrowed to buy it back, slippage included: the trove's debt before the upfront fee */
+	boldAmount: bigint;
+	/** Deposit plus flash loan: the trove's collateral */
+	totalDeposit: bigint;
+	/** As a fraction, e.g. 0.01 = 1% */
+	priceImpact: number;
+}
+
+/**
+ * A leverage factor as an 18-decimal bigint. The factor moves in steps of
+ * 0.1, and `factor * 1e18` misses those (3.3 * 1e18 is 3299999999999999744),
+ * so scale to 6 decimals in floating point, where they are exact.
+ */
+function leverageToBigInt(leverageFactor: number): bigint {
+	return BigInt(Math.round(leverageFactor * 1e6)) * 10n ** 12n;
+}
+
 /**
  * Calculate leverage position parameters
  *
@@ -138,15 +184,9 @@ export async function calculateLeverageParams(
 	initialDeposit: bigint,
 	leverageFactor: number,
 	branchId: BranchId
-): Promise<{
-	flashLoanAmount: bigint;
-	boldAmount: bigint;
-	totalDeposit: bigint;
-	priceImpact: number;
-}> {
+): Promise<LeverageQuote> {
 	// Calculate flash loan amount (additional collateral needed)
-	const leverageFactorBn = BigInt(Math.round(leverageFactor * 1e18));
-	const totalDeposit = (initialDeposit * leverageFactorBn) / DECIMAL_PRECISION;
+	const totalDeposit = (initialDeposit * leverageToBigInt(leverageFactor)) / DECIMAL_PRECISION;
 	const flashLoanAmount = totalDeposit - initialDeposit;
 
 	// Get BOLD amount needed to buy the flash loan collateral (with slippage)
@@ -161,4 +201,35 @@ export async function calculateLeverageParams(
 		totalDeposit,
 		priceImpact
 	};
+}
+
+/** The swap that moves an open leveraged position by `flashLoanAmount` of collateral */
+export interface LeverageChangeQuote {
+	/**
+	 * Lever up: the BOLD borrowed to buy the collateral, slippage included.
+	 * Lever down: the least BOLD that selling it may return, slippage taken off.
+	 * Either way, what the debt moves by in the worst case.
+	 */
+	boldAmount: bigint;
+	/** As a fraction, e.g. 0.01 = 1% */
+	priceImpact: number;
+}
+
+/**
+ * Quote a lever up (borrow BOLD, buy collateral) or a lever down (sell
+ * collateral, repay BOLD) of `flashLoanAmount` of collateral
+ */
+export async function quoteLeverageChange(
+	direction: 'up' | 'down',
+	flashLoanAmount: bigint,
+	branchId: BranchId
+): Promise<LeverageChangeQuote> {
+	if (direction === 'up') {
+		const boldAmount = await getBoldAmountForCollateral(flashLoanAmount, branchId, true);
+		const priceImpact = await calculatePriceImpact(boldAmount, false, branchId);
+		return { boldAmount, priceImpact };
+	}
+	const boldAmount = await getBoldAmountFromCollateral(flashLoanAmount, branchId, true);
+	const priceImpact = await calculatePriceImpact(flashLoanAmount, true, branchId);
+	return { boldAmount, priceImpact };
 }
