@@ -67,36 +67,6 @@ describe('RiskBadge', () => {
 		unmount(component);
 	});
 
-	it('has correct base class', () => {
-		const target = document.createElement('div');
-		const component = mount(RiskBadge, {
-			target,
-			props: {
-				level: 'low'
-			}
-		});
-
-		const badge = target.querySelector('.risk-badge');
-		expect(badge).toBeTruthy();
-
-		unmount(component);
-	});
-
-	it('renders dot indicator', () => {
-		const target = document.createElement('div');
-		const component = mount(RiskBadge, {
-			target,
-			props: {
-				level: 'low'
-			}
-		});
-
-		const dot = target.querySelector('.dot');
-		expect(dot).toBeTruthy();
-
-		unmount(component);
-	});
-
 	// The dashboard shows the badge as a bare coloured dot
 	it('still names the level when the label is hidden', () => {
 		const target = document.createElement('div');

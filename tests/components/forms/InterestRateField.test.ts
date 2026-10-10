@@ -66,56 +66,21 @@ describe('InterestRateField', () => {
 	});
 
 	it('says which mode is on', () => {
-		const target = document.createElement('div');
-		const component = mount(InterestRateField, {
-			target,
-			props: { value: '5.5', mode: 'delegate', branchId: 0 }
-		});
+		const pressedIn = (mode: 'manual' | 'delegate') => {
+			const target = document.createElement('div');
+			const component = mount(InterestRateField, {
+				target,
+				props: { value: '5.5', mode, branchId: 0 }
+			});
+			const pressed = [...target.querySelectorAll('.mode-button')].map((b) =>
+				b.getAttribute('aria-pressed')
+			);
+			unmount(component);
+			return pressed;
+		};
 
-		const pressed = [...target.querySelectorAll('.mode-button')].map((b) => [
-			b.textContent?.trim(),
-			b.getAttribute('aria-pressed')
-		]);
-		expect(pressed).toEqual([
-			['Manual', 'false'],
-			['Delegate', 'true']
-		]);
-
-		unmount(component);
-	});
-
-	it('marks manual mode as active', () => {
-		const target = document.createElement('div');
-		const component = mount(InterestRateField, {
-			target,
-			props: {
-				value: '5.5',
-				mode: 'manual'
-			}
-		});
-
-		const buttons = target.querySelectorAll('.mode-button');
-		expect(buttons[0].classList.contains('active')).toBe(true);
-		expect(buttons[1].classList.contains('active')).toBe(false);
-
-		unmount(component);
-	});
-
-	it('marks delegate mode as active', () => {
-		const target = document.createElement('div');
-		const component = mount(InterestRateField, {
-			target,
-			props: {
-				value: '5.5',
-				mode: 'delegate'
-			}
-		});
-
-		const buttons = target.querySelectorAll('.mode-button');
-		expect(buttons[0].classList.contains('active')).toBe(false);
-		expect(buttons[1].classList.contains('active')).toBe(true);
-
-		unmount(component);
+		expect(pressedIn('manual')).toEqual(['true', 'false']);
+		expect(pressedIn('delegate')).toEqual(['false', 'true']);
 	});
 
 	it('renders input in manual mode', () => {

@@ -106,14 +106,6 @@ describe('OpenBorrow Flow Integration', () => {
 				expect(steps[0].label).toBe('Open Position');
 			});
 
-			it('step has execute function', async () => {
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
-
-				const steps = await getOpenBorrowSteps(ethRequest);
-
-				expect(typeof steps[0].execute).toBe('function');
-			});
-
 			it('does not check allowance for ETH', async () => {
 				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
 
@@ -640,16 +632,6 @@ describe('OpenBorrow Flow Integration', () => {
 
 			expect(successLink.path).toBe('/');
 			expect(successLink.label).toBe('View Dashboard');
-		});
-
-		it('getSteps function returns promise', async () => {
-			const { getOpenBorrowFlowDefinition } = await import('#lib/transactions/flows/openBorrow.js');
-
-			const flowDef = getOpenBorrowFlowDefinition(ethRequest);
-
-			expect(typeof flowDef.getSteps).toBe('function');
-			const stepsPromise = flowDef.getSteps();
-			expect(stepsPromise instanceof Promise).toBe(true);
 		});
 	});
 

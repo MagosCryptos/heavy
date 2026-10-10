@@ -2,214 +2,100 @@ import { describe, it, expect, vi } from 'vitest';
 import { mount, unmount } from 'svelte';
 import PositionCard from '#lib/components/display/PositionCard.svelte';
 
+type Props = Record<string, unknown>;
+
+function render(props: Props) {
+	const target = document.createElement('div');
+	const component = mount(PositionCard, { target, props: props as never });
+	const stats = Object.fromEntries(
+		[...target.querySelectorAll('.values, .stat')].map((row) => [
+			row.querySelector('.label, .stat-label')?.textContent?.trim(),
+			row
+				.querySelector('.value, .stat-value')
+				?.textContent?.replace(/\s+/g, ' ')
+				.replace(' %', '%') // Amount's suffix is a separate span
+				.trim()
+		])
+	);
+	return { target, stats, done: () => unmount(component) };
+}
+
+const borrow = {
+	type: 'borrow',
+	collateralSymbol: 'WSTETH',
+	collateralAmount: 5.25,
+	debtAmount: 10_000,
+	ltv: 61.27,
+	interestRate: 5.5,
+	riskLevel: 'medium'
+};
+
+const earn = {
+	type: 'earn',
+	collateralSymbol: 'RETH',
+	depositAmount: 5000,
+	apr: 8.5,
+	earnedAmount: 0.125
+};
+
 describe('PositionCard', () => {
 	describe('borrow type', () => {
-		it('renders borrow position', () => {
-			const target = document.createElement('div');
-			const component = mount(PositionCard, {
-				target,
-				props: {
-					type: 'borrow',
-					collateralSymbol: 'ETH',
-					collateralAmount: 5.0,
-					debtAmount: 10000,
-					interestRate: 5.5,
-					riskLevel: 'low'
-				}
+		it('shows the collateral, debt, LTV and rate', () => {
+			const { target, stats, done } = render(borrow);
+
+			expect(target.querySelector('.type-badge')?.textContent?.trim()).toBe('Borrow Position');
+			expect(stats).toEqual({
+				Collateral: '5.2500 WSTETH',
+				Debt: '10,000.00 BOLD',
+				LTV: '61.3%',
+				Interest: '5.50%'
 			});
-
-			const card = target.querySelector('.position-card');
-			expect(card).toBeTruthy();
-
-			const typeBadge = target.querySelector('.type-badge.borrow');
-			expect(typeBadge).toBeTruthy();
-
-			unmount(component);
+			done();
 		});
 
-		it('displays collateral information', () => {
-			const target = document.createElement('div');
-			const component = mount(PositionCard, {
-				target,
-				props: {
-					type: 'borrow',
-					collateralSymbol: 'ETH',
-					collateralAmount: 5.0,
-					debtAmount: 10000,
-					interestRate: 5.5,
-					riskLevel: 'low'
-				}
-			});
+		it('names the liquidation risk for screen readers', () => {
+			const { target, done } = render(borrow);
 
-			expect(target.textContent).toContain('ETH');
-			expect(target.textContent).toContain('Collateral');
-
-			unmount(component);
+			expect(target.querySelector('.risk-badge')?.textContent?.trim()).toBe(
+				'Medium liquidation risk'
+			);
+			done();
 		});
 
-		it('displays debt amount', () => {
-			const target = document.createElement('div');
-			const component = mount(PositionCard, {
-				target,
-				props: {
-					type: 'borrow',
-					collateralSymbol: 'ETH',
-					collateralAmount: 5.0,
-					debtAmount: 10000,
-					interestRate: 5.5,
-					riskLevel: 'low'
-				}
-			});
+		// No price: neither figure can be computed, and zero would read as safe
+		it('shows an unknown LTV as "—" and no risk badge', () => {
+			const { target, stats, done } = render({ ...borrow, ltv: null, riskLevel: null });
 
-			expect(target.textContent).toContain('Debt');
-			expect(target.textContent).toContain('BOLD');
-
-			unmount(component);
-		});
-
-		it('displays interest rate', () => {
-			const target = document.createElement('div');
-			const component = mount(PositionCard, {
-				target,
-				props: {
-					type: 'borrow',
-					collateralSymbol: 'ETH',
-					collateralAmount: 5.0,
-					debtAmount: 10000,
-					interestRate: 5.5,
-					riskLevel: 'low'
-				}
-			});
-
-			expect(target.textContent).toContain('Interest');
-			expect(target.textContent).toContain('%');
-
-			unmount(component);
-		});
-
-		it('displays risk badge', () => {
-			const target = document.createElement('div');
-			const component = mount(PositionCard, {
-				target,
-				props: {
-					type: 'borrow',
-					collateralSymbol: 'ETH',
-					collateralAmount: 5.0,
-					debtAmount: 10000,
-					interestRate: 5.5,
-					riskLevel: 'high'
-				}
-			});
-
-			const riskBadge = target.querySelector('.risk-badge');
-			expect(riskBadge).toBeTruthy();
-			expect(riskBadge?.classList.contains('high')).toBe(true);
-
-			unmount(component);
+			expect(stats.LTV).toBe('—');
+			expect(target.querySelector('.risk-badge')).toBeNull();
+			done();
 		});
 	});
 
 	describe('earn type', () => {
-		it('renders earn position', () => {
-			const target = document.createElement('div');
-			const component = mount(PositionCard, {
-				target,
-				props: {
-					type: 'earn',
-					collateralSymbol: 'ETH',
-					depositAmount: 5000,
-					apr: 8.5,
-					earnedAmount: 125
-				}
+		it('shows the deposit, pool, gains and APR', () => {
+			const { target, stats, done } = render(earn);
+
+			expect(target.querySelector('.type-badge')?.textContent?.trim()).toBe('Earn Position');
+			expect(stats).toEqual({
+				Deposited: '5,000.00 BOLD',
+				Pool: 'RETH',
+				Earned: '0.1250 RETH',
+				APR: '8.50%'
 			});
-
-			const card = target.querySelector('.position-card');
-			expect(card).toBeTruthy();
-
-			const typeBadge = target.querySelector('.type-badge.earn');
-			expect(typeBadge).toBeTruthy();
-
-			unmount(component);
+			expect(target.querySelector('.risk-badge')).toBeNull();
+			done();
 		});
 
-		it('displays pool information', () => {
-			const target = document.createElement('div');
-			const component = mount(PositionCard, {
-				target,
-				props: {
-					type: 'earn',
-					collateralSymbol: 'ETH',
-					depositAmount: 5000,
-					apr: 8.5,
-					earnedAmount: 125
-				}
-			});
+		it('shows an unknown APR as "—", not 0%', () => {
+			const { stats, done } = render({ ...earn, apr: null });
 
-			expect(target.textContent).toContain('ETH');
-			expect(target.textContent).toContain('Deposited');
-
-			unmount(component);
-		});
-
-		it('displays APR', () => {
-			const target = document.createElement('div');
-			const component = mount(PositionCard, {
-				target,
-				props: {
-					type: 'earn',
-					collateralSymbol: 'ETH',
-					depositAmount: 5000,
-					apr: 8.5,
-					earnedAmount: 125
-				}
-			});
-
-			expect(target.textContent).toContain('APR');
-			expect(target.textContent).toContain('%');
-
-			unmount(component);
-		});
-
-		it('displays earned amount', () => {
-			const target = document.createElement('div');
-			const component = mount(PositionCard, {
-				target,
-				props: {
-					type: 'earn',
-					collateralSymbol: 'ETH',
-					depositAmount: 5000,
-					apr: 8.5,
-					earnedAmount: 125
-				}
-			});
-
-			expect(target.textContent).toContain('Earned');
-
-			unmount(component);
+			expect(stats.APR).toBe('—');
+			done();
 		});
 	});
 
 	describe('stake type', () => {
-		it('renders stake position', () => {
-			const target = document.createElement('div');
-			const component = mount(PositionCard, {
-				target,
-				props: {
-					type: 'stake',
-					depositAmount: 25000,
-					earnedAmount: 500
-				}
-			});
-
-			const card = target.querySelector('.position-card');
-			expect(card).toBeTruthy();
-
-			const typeBadge = target.querySelector('.type-badge.stake');
-			expect(typeBadge).toBeTruthy();
-
-			unmount(component);
-		});
-
 		it('displays staked amount', () => {
 			const target = document.createElement('div');
 			const component = mount(PositionCard, {
@@ -244,25 +130,15 @@ describe('PositionCard', () => {
 		});
 	});
 
-	it('is rendered as a link', () => {
-		const target = document.createElement('div');
-		const component = mount(PositionCard, {
-			target,
-			props: {
-				type: 'borrow',
-				collateralSymbol: 'ETH',
-				collateralAmount: 5.0,
-				debtAmount: 10000,
-				interestRate: 5.5,
-				riskLevel: 'low',
-				href: '/loan/123'
-			}
-		});
+	it('is a link only when given an href', () => {
+		const linked = render({ ...borrow, href: '/loan/?coll=1&trove=123' });
+		expect(linked.target.querySelector('a.position-card')?.getAttribute('href')).toBe(
+			'/loan/?coll=1&trove=123'
+		);
+		linked.done();
 
-		const link = target.querySelector('a.position-card');
-		expect(link).toBeTruthy();
-		expect(link?.getAttribute('href')).toBe('/loan/123');
-
-		unmount(component);
+		const plain = render(borrow);
+		expect(plain.target.querySelector('a')).toBeNull();
+		plain.done();
 	});
 });

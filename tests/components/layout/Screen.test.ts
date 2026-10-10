@@ -55,50 +55,12 @@ describe('Screen', () => {
 		unmount(component);
 	});
 
-	it('renders screen container', () => {
+	it('renders the page content, with no header without a title or actions', () => {
 		const target = document.createElement('div');
-		const component = mount(Screen, {
-			target,
-			props: {
-				title: 'Test Screen',
-				children: text('Content')
-			}
-		});
+		const component = mount(Screen, { target, props: { children: text('Content') } });
 
-		const screen = target.querySelector('.screen');
-		expect(screen).toBeTruthy();
-
-		unmount(component);
-	});
-
-	it('renders header section when title is provided', () => {
-		const target = document.createElement('div');
-		const component = mount(Screen, {
-			target,
-			props: {
-				title: 'Test Screen',
-				children: text('Content')
-			}
-		});
-
-		const header = target.querySelector('.header');
-		expect(header).toBeTruthy();
-
-		unmount(component);
-	});
-
-	it('renders content section', () => {
-		const target = document.createElement('div');
-		const component = mount(Screen, {
-			target,
-			props: {
-				title: 'Test Screen',
-				children: text('Content')
-			}
-		});
-
-		const content = target.querySelector('.content');
-		expect(content).toBeTruthy();
+		expect(target.querySelector('.content')?.textContent).toBe('Content');
+		expect(target.querySelector('.header')).toBeNull();
 
 		unmount(component);
 	});

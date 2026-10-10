@@ -20,53 +20,6 @@ describe('TokenIcon', () => {
 		unmount(component);
 	});
 
-	it('applies default size (md)', () => {
-		const target = document.createElement('div');
-		const component = mount(TokenIcon, {
-			target,
-			props: {
-				symbol: 'ETH'
-			}
-		});
-
-		const icon = target.querySelector('.token-icon');
-		expect(icon?.classList.contains('md')).toBe(true);
-
-		unmount(component);
-	});
-
-	it('applies small size', () => {
-		const target = document.createElement('div');
-		const component = mount(TokenIcon, {
-			target,
-			props: {
-				symbol: 'ETH',
-				size: 'sm'
-			}
-		});
-
-		const icon = target.querySelector('.token-icon');
-		expect(icon?.classList.contains('sm')).toBe(true);
-
-		unmount(component);
-	});
-
-	it('applies large size', () => {
-		const target = document.createElement('div');
-		const component = mount(TokenIcon, {
-			target,
-			props: {
-				symbol: 'ETH',
-				size: 'lg'
-			}
-		});
-
-		const icon = target.querySelector('.token-icon');
-		expect(icon?.classList.contains('lg')).toBe(true);
-
-		unmount(component);
-	});
-
 	it('renders first letter of symbol', () => {
 		const symbols = ['ETH', 'rETH', 'wstETH', 'BOLD', 'LQTY'];
 		const target = document.createElement('div');

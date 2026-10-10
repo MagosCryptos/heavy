@@ -5,80 +5,26 @@ import type { RouteId } from '$app/types';
 import TopBar from '#lib/components/layout/TopBar.svelte';
 import { wallet } from '#lib/stores/index.js';
 
+const NAV_LABELS = ['Dashboard', 'Borrow', 'Multiply', 'Earn', 'Stake', 'Redeem', 'Account'];
+
 describe('TopBar', () => {
-	it('renders topbar container', () => {
+	it('links the logo to the dashboard', () => {
 		const target = document.createElement('div');
 		const component = mount(TopBar, { target });
 
-		const topbar = target.querySelector('.topbar');
-		expect(topbar).toBeTruthy();
+		const logo = target.querySelector('a.logo');
+		expect(logo?.getAttribute('href')).toBe('/');
+		expect(logo?.textContent?.trim()).toBe('MagosCryptos');
 
 		unmount(component);
 	});
 
-	it('renders logo', () => {
+	it('labels each section', () => {
 		const target = document.createElement('div');
 		const component = mount(TopBar, { target });
 
-		const logo = target.querySelector('.logo');
-		expect(logo).toBeTruthy();
-
-		unmount(component);
-	});
-
-	it('renders navigation links', () => {
-		const target = document.createElement('div');
-		const component = mount(TopBar, { target });
-
-		const nav = target.querySelector('.nav');
-		expect(nav).toBeTruthy();
-
-		const links = target.querySelectorAll('.nav-link');
-		expect(links.length).toBeGreaterThan(0);
-
-		unmount(component);
-	});
-
-	it('contains Dashboard link', () => {
-		const target = document.createElement('div');
-		const component = mount(TopBar, { target });
-
-		const links = target.querySelectorAll('.nav-link');
-		const texts = Array.from(links).map((l) => l.textContent?.trim());
-		expect(texts).toContain('Dashboard');
-
-		unmount(component);
-	});
-
-	it('contains Borrow link', () => {
-		const target = document.createElement('div');
-		const component = mount(TopBar, { target });
-
-		const links = target.querySelectorAll('.nav-link');
-		const texts = Array.from(links).map((l) => l.textContent?.trim());
-		expect(texts).toContain('Borrow');
-
-		unmount(component);
-	});
-
-	it('contains Earn link', () => {
-		const target = document.createElement('div');
-		const component = mount(TopBar, { target });
-
-		const links = target.querySelectorAll('.nav-link');
-		const texts = Array.from(links).map((l) => l.textContent?.trim());
-		expect(texts).toContain('Earn');
-
-		unmount(component);
-	});
-
-	it('contains Stake link', () => {
-		const target = document.createElement('div');
-		const component = mount(TopBar, { target });
-
-		const links = target.querySelectorAll('.nav-link');
-		const texts = Array.from(links).map((l) => l.textContent?.trim());
-		expect(texts).toContain('Stake');
+		const labels = [...target.querySelectorAll('.nav .nav-link')].map((l) => l.textContent?.trim());
+		expect(labels).toEqual(NAV_LABELS);
 
 		unmount(component);
 	});

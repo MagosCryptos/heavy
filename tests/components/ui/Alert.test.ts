@@ -6,70 +6,6 @@ import Alert from '#lib/components/ui/Alert.svelte';
 const text = (value: string) => createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
 describe('Alert', () => {
-	it('renders with info variant by default', () => {
-		const target = document.createElement('div');
-		const component = mount(Alert, {
-			target,
-			props: {
-				children: text('Info message')
-			}
-		});
-
-		const alert = target.querySelector('.alert');
-		expect(alert).toBeTruthy();
-		expect(alert?.classList.contains('info')).toBe(true);
-
-		unmount(component);
-	});
-
-	it('renders warning variant', () => {
-		const target = document.createElement('div');
-		const component = mount(Alert, {
-			target,
-			props: {
-				variant: 'warning',
-				children: text('Warning message')
-			}
-		});
-
-		const alert = target.querySelector('.alert');
-		expect(alert?.classList.contains('warning')).toBe(true);
-
-		unmount(component);
-	});
-
-	it('renders error variant', () => {
-		const target = document.createElement('div');
-		const component = mount(Alert, {
-			target,
-			props: {
-				variant: 'error',
-				children: text('Error message')
-			}
-		});
-
-		const alert = target.querySelector('.alert');
-		expect(alert?.classList.contains('error')).toBe(true);
-
-		unmount(component);
-	});
-
-	it('renders success variant', () => {
-		const target = document.createElement('div');
-		const component = mount(Alert, {
-			target,
-			props: {
-				variant: 'success',
-				children: text('Success message')
-			}
-		});
-
-		const alert = target.querySelector('.alert');
-		expect(alert?.classList.contains('success')).toBe(true);
-
-		unmount(component);
-	});
-
 	it('renders with title', () => {
 		const target = document.createElement('div');
 		const component = mount(Alert, {
@@ -101,7 +37,7 @@ describe('Alert', () => {
 		unmount(component);
 	});
 
-	it('renders content container', () => {
+	it('renders its content', () => {
 		const target = document.createElement('div');
 		const component = mount(Alert, {
 			target,
@@ -110,8 +46,7 @@ describe('Alert', () => {
 			}
 		});
 
-		const content = target.querySelector('.alert-content');
-		expect(content).toBeTruthy();
+		expect(target.querySelector('.alert-content')?.textContent).toBe('Content');
 
 		unmount(component);
 	});

@@ -62,26 +62,6 @@ describe('Checkbox', () => {
 		unmount(component);
 	});
 
-	it('has checkmark element', () => {
-		const target = document.createElement('div');
-		const component = mount(Checkbox, { target });
-
-		const checkmark = target.querySelector('.checkmark');
-		expect(checkmark).toBeTruthy();
-
-		unmount(component);
-	});
-
-	it('renders container with checkbox class', () => {
-		const target = document.createElement('div');
-		const component = mount(Checkbox, { target });
-
-		const container = target.querySelector('.checkbox');
-		expect(container).toBeTruthy();
-
-		unmount(component);
-	});
-
 	it('takes an accessible name when there is no visible label', () => {
 		const target = document.createElement('div');
 		const component = mount(Checkbox, { target, props: { ariaLabel: 'Select trove 0x1' } });

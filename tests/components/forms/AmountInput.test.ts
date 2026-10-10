@@ -121,20 +121,4 @@ describe('AmountInput', () => {
 
 		unmount(component);
 	});
-
-	it('renders token icon', () => {
-		const target = document.createElement('div');
-		const component = mount(AmountInput, {
-			target,
-			props: {
-				symbol: 'ETH',
-				value: ''
-			}
-		});
-
-		const tokenIcon = target.querySelector('.token-icon');
-		expect(tokenIcon).toBeTruthy();
-
-		unmount(component);
-	});
 });

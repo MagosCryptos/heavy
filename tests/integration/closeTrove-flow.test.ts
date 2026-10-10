@@ -634,22 +634,6 @@ describe('CloseTrove Flow Integration', () => {
 			expect(successLink.path).toBe('/');
 			expect(successLink.label).toBe('View Dashboard');
 		});
-
-		it('getSteps returns function that returns promise', async () => {
-			const mockDebt = 1000000000000000000000n;
-			mockReadContract
-				.mockResolvedValueOnce(createMockTroveData(mockDebt))
-				.mockResolvedValueOnce(mockDebt * 2n);
-
-			const { getCloseTroveFlowDefinition } = await import('#lib/transactions/flows/closeTrove.js');
-
-			const flowDef = getCloseTroveFlowDefinition(baseRequest);
-
-			expect(typeof flowDef.getSteps).toBe('function');
-			// Must await the promise to avoid unhandled rejection
-			const steps = await flowDef.getSteps();
-			expect(Array.isArray(steps)).toBe(true);
-		});
 	});
 
 	describe('error handling', () => {

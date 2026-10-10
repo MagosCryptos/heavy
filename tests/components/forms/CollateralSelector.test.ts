@@ -39,21 +39,6 @@ describe('CollateralSelector', () => {
 		unmount(component);
 	});
 
-	it('renders container with correct class', () => {
-		const target = document.createElement('div');
-		const component = mount(CollateralSelector, {
-			target,
-			props: {
-				value: 'ETH'
-			}
-		});
-
-		const container = target.querySelector('.collateral-selector');
-		expect(container).toBeTruthy();
-
-		unmount(component);
-	});
-
 	it('displays selected collateral symbol', () => {
 		const target = document.createElement('div');
 		const component = mount(CollateralSelector, {
@@ -82,21 +67,6 @@ describe('CollateralSelector', () => {
 
 		const name = target.querySelector('.name');
 		expect(name?.textContent).toBe('Lido Staked ETH');
-
-		unmount(component);
-	});
-
-	it('renders token icon for selected collateral', () => {
-		const target = document.createElement('div');
-		const component = mount(CollateralSelector, {
-			target,
-			props: {
-				value: 'ETH'
-			}
-		});
-
-		const icon = target.querySelector('.token-icon');
-		expect(icon).toBeTruthy();
 
 		unmount(component);
 	});

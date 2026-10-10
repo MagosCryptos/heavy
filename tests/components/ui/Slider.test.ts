@@ -3,16 +3,6 @@ import { mount, unmount } from 'svelte';
 import Slider from '#lib/components/ui/Slider.svelte';
 
 describe('Slider', () => {
-	it('renders range input', () => {
-		const target = document.createElement('div');
-		const component = mount(Slider, { target });
-
-		const input = target.querySelector('input[type="range"]');
-		expect(input).toBeTruthy();
-
-		unmount(component);
-	});
-
 	it('renders with label', () => {
 		const target = document.createElement('div');
 		const component = mount(Slider, {
@@ -107,16 +97,6 @@ describe('Slider', () => {
 
 		const container = target.querySelector('.slider-container');
 		expect(container?.classList.contains('disabled')).toBe(true);
-
-		unmount(component);
-	});
-
-	it('renders container with slider-container class', () => {
-		const target = document.createElement('div');
-		const component = mount(Slider, { target });
-
-		const container = target.querySelector('.slider-container');
-		expect(container).toBeTruthy();
 
 		unmount(component);
 	});

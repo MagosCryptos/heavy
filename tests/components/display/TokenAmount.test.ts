@@ -19,37 +19,18 @@ describe('TokenAmount', () => {
 		unmount(component);
 	});
 
-	it('renders token icon by default', () => {
+	it('shows the token icon unless showIcon is false', () => {
 		const target = document.createElement('div');
-		const component = mount(TokenAmount, {
+		const shown = mount(TokenAmount, { target, props: { value: 100, symbol: 'BOLD' } });
+		expect(target.querySelectorAll('.token-icon')).toHaveLength(1);
+		unmount(shown);
+
+		const hidden = mount(TokenAmount, {
 			target,
-			props: {
-				value: 100,
-				symbol: 'BOLD'
-			}
+			props: { value: 100, symbol: 'BOLD', showIcon: false }
 		});
-
-		const icon = target.querySelector('.token-icon');
-		expect(icon).toBeTruthy();
-
-		unmount(component);
-	});
-
-	it('hides token icon when showIcon is false', () => {
-		const target = document.createElement('div');
-		const component = mount(TokenAmount, {
-			target,
-			props: {
-				value: 100,
-				symbol: 'BOLD',
-				showIcon: false
-			}
-		});
-
-		const icon = target.querySelector('.token-icon');
-		expect(icon).toBeFalsy();
-
-		unmount(component);
+		expect(target.querySelectorAll('.token-icon')).toHaveLength(0);
+		unmount(hidden);
 	});
 
 	it('applies decimals formatting', () => {
@@ -68,22 +49,6 @@ describe('TokenAmount', () => {
 		unmount(component);
 	});
 
-	it('renders container with correct class', () => {
-		const target = document.createElement('div');
-		const component = mount(TokenAmount, {
-			target,
-			props: {
-				value: 50,
-				symbol: 'LQTY'
-			}
-		});
-
-		const container = target.querySelector('.token-amount');
-		expect(container).toBeTruthy();
-
-		unmount(component);
-	});
-
 	it('displays symbol text', () => {
 		const target = document.createElement('div');
 		const component = mount(TokenAmount, {
@@ -94,10 +59,8 @@ describe('TokenAmount', () => {
 			}
 		});
 
-		// Check that the symbol appears in the main section
-		const main = target.querySelector('.main');
-		expect(main).toBeTruthy();
-		expect(main?.textContent).toContain('LQTY');
+		expect(target.querySelector('.main')?.textContent).toContain('25,000');
+		expect(target.querySelector('.main')?.textContent).toContain('LQTY');
 
 		unmount(component);
 	});

@@ -862,17 +862,6 @@ describe('AdjustTrove Flow Integration', () => {
 			expect(successLink.path).toBe('/');
 			expect(successLink.label).toBe('View Dashboard');
 		});
-
-		it('getSteps returns promise', async () => {
-			const { getAdjustTroveFlowDefinition } =
-				await import('#lib/transactions/flows/adjustTrove.js');
-
-			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
-
-			expect(typeof flowDef.getSteps).toBe('function');
-			const stepsPromise = flowDef.getSteps();
-			expect(stepsPromise instanceof Promise).toBe(true);
-		});
 	});
 
 	describe('error handling', () => {

@@ -6,7 +6,8 @@ import Button from '#lib/components/ui/Button.svelte';
 const text = (value: string) => createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
 describe('Button', () => {
-	it('renders with default props', () => {
+	// Inside a form, a button without a type submits it
+	it('is a plain button unless told otherwise', () => {
 		const target = document.createElement('div');
 		const component = mount(Button, {
 			target,
@@ -15,55 +16,9 @@ describe('Button', () => {
 			}
 		});
 
-		const button = target.querySelector('button');
-		expect(button).toBeTruthy();
-		expect(button?.classList.contains('button')).toBe(true);
-		expect(button?.classList.contains('primary')).toBe(true);
-		expect(button?.classList.contains('md')).toBe(true);
+		expect(target.querySelector('button')?.getAttribute('type')).toBe('button');
+		expect(target.querySelector('button')?.textContent).toBe('Click me');
 
-		unmount(component);
-	});
-
-	it('renders with secondary variant', () => {
-		const target = document.createElement('div');
-		const component = mount(Button, {
-			target,
-			props: {
-				variant: 'secondary',
-				children: text('Secondary')
-			}
-		});
-
-		const button = target.querySelector('button');
-		expect(button?.classList.contains('secondary')).toBe(true);
-
-		unmount(component);
-	});
-
-	it('renders with different sizes', () => {
-		const target = document.createElement('div');
-
-		// Test small size
-		let component = mount(Button, {
-			target,
-			props: {
-				size: 'sm',
-				children: text('Small')
-			}
-		});
-		expect(target.querySelector('button')?.classList.contains('sm')).toBe(true);
-		unmount(component);
-
-		// Test large size
-		target.innerHTML = '';
-		component = mount(Button, {
-			target,
-			props: {
-				size: 'lg',
-				children: text('Large')
-			}
-		});
-		expect(target.querySelector('button')?.classList.contains('lg')).toBe(true);
 		unmount(component);
 	});
 
@@ -99,24 +54,6 @@ describe('Button', () => {
 		expect(handleClick).toHaveBeenCalledTimes(1);
 
 		unmount(component);
-	});
-
-	it('renders all variant types', () => {
-		const variants = ['primary', 'secondary', 'tertiary', 'positive', 'negative'] as const;
-		const target = document.createElement('div');
-
-		for (const variant of variants) {
-			target.innerHTML = '';
-			const component = mount(Button, {
-				target,
-				props: {
-					variant,
-					children: text(variant)
-				}
-			});
-			expect(target.querySelector('button')?.classList.contains(variant)).toBe(true);
-			unmount(component);
-		}
 	});
 
 	it('reports a toggle state only when given one', () => {

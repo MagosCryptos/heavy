@@ -17,67 +17,18 @@ describe('AppShell', () => {
 	beforeEach(resetBannerStores);
 	afterEach(resetBannerStores);
 
-	it('renders app-shell container', () => {
+	it('renders the page between the top bar and the bottom bar', () => {
 		const target = document.createElement('div');
 		const component = mount(AppShell, {
 			target,
 			props: { children: mainContent }
 		});
 
-		const shell = target.querySelector('.app-shell');
-		expect(shell).toBeTruthy();
-
-		unmount(component);
-	});
-
-	it('renders TopBar component', () => {
-		const target = document.createElement('div');
-		const component = mount(AppShell, {
-			target,
-			props: { children: mainContent }
-		});
-
-		const topbar = target.querySelector('.topbar');
-		expect(topbar).toBeTruthy();
-
-		unmount(component);
-	});
-
-	it('renders BottomBar component', () => {
-		const target = document.createElement('div');
-		const component = mount(AppShell, {
-			target,
-			props: { children: mainContent }
-		});
-
-		const bottombar = target.querySelector('.bottombar');
-		expect(bottombar).toBeTruthy();
-
-		unmount(component);
-	});
-
-	it('renders main content area', () => {
-		const target = document.createElement('div');
-		const component = mount(AppShell, {
-			target,
-			props: { children: mainContent }
-		});
-
-		const main = target.querySelector('.main');
-		expect(main).toBeTruthy();
-
-		unmount(component);
-	});
-
-	it('has correct layout structure', () => {
-		const target = document.createElement('div');
-		const component = mount(AppShell, {
-			target,
-			props: { children: mainContent }
-		});
-
-		const shell = target.querySelector('.app-shell');
-		expect(shell?.children.length).toBeGreaterThanOrEqual(2);
+		const order = [...target.querySelectorAll('.topbar, .main, .bottombar')].map(
+			(el) => el.classList[0]
+		);
+		expect(order).toEqual(['topbar', 'main', 'bottombar']);
+		expect(target.querySelector('.main')?.textContent).toContain('Main content');
 
 		unmount(component);
 	});

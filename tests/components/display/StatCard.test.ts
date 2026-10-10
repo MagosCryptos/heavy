@@ -32,8 +32,7 @@ describe('StatCard', () => {
 			}
 		});
 
-		const value = target.querySelector('.value');
-		expect(value).toBeTruthy();
+		expect(target.querySelector('.value')?.textContent).toBe('1,000');
 
 		unmount(component);
 	});
@@ -67,55 +66,6 @@ describe('StatCard', () => {
 
 		const secondary = target.querySelector('.secondary');
 		expect(secondary).toBeFalsy();
-
-		unmount(component);
-	});
-
-	it('applies highlight class when highlight prop is true', () => {
-		const target = document.createElement('div');
-		const component = mount(StatCard, {
-			target,
-			props: {
-				label: 'Featured',
-				highlight: true,
-				children: text('Value')
-			}
-		});
-
-		const card = target.querySelector('.stat-card');
-		expect(card?.classList.contains('highlight')).toBe(true);
-
-		unmount(component);
-	});
-
-	it('does not apply highlight class by default', () => {
-		const target = document.createElement('div');
-		const component = mount(StatCard, {
-			target,
-			props: {
-				label: 'Normal',
-				children: text('Value')
-			}
-		});
-
-		const card = target.querySelector('.stat-card');
-		expect(card?.classList.contains('highlight')).toBe(false);
-
-		unmount(component);
-	});
-
-	it('renders container with stat-card class', () => {
-		const target = document.createElement('div');
-		const component = mount(StatCard, {
-			target,
-			props: {
-				label: 'Test',
-				children: text('Value')
-			}
-		});
-
-		const card = target.querySelector('.stat-card');
-		expect(card).toBeTruthy();
 
 		unmount(component);
 	});

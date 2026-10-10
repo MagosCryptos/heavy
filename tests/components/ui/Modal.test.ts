@@ -44,23 +44,6 @@ describe('Modal', () => {
 		unmount(component);
 	});
 
-	it('renders close button', () => {
-		const target = document.createElement('div');
-		const component = mount(Modal, {
-			target,
-			props: {
-				open: true,
-				title: 'Closable Modal',
-				children: text('Modal content')
-			}
-		});
-
-		const closeButton = target.querySelector('.close-button');
-		expect(closeButton).toBeTruthy();
-
-		unmount(component);
-	});
-
 	it('calls onclose when close button is clicked', () => {
 		const target = document.createElement('div');
 		const handleClose = vi.fn();

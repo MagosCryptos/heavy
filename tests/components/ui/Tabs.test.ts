@@ -43,7 +43,7 @@ describe('Tabs', () => {
 		unmount(component);
 	});
 
-	it('marks active tab correctly', () => {
+	it('tells a screen reader which tab is selected', () => {
 		const target = document.createElement('div');
 		const component = mount(Tabs, {
 			target,
@@ -53,10 +53,10 @@ describe('Tabs', () => {
 			}
 		});
 
-		const tabButtons = target.querySelectorAll('.tab');
-		expect(tabButtons[0].classList.contains('active')).toBe(false);
-		expect(tabButtons[1].classList.contains('active')).toBe(true);
-		expect(tabButtons[2].classList.contains('active')).toBe(false);
+		const selected = [...target.querySelectorAll('[role="tab"]')].map((tab) =>
+			tab.getAttribute('aria-selected')
+		);
+		expect(selected).toEqual(['false', 'true', 'false']);
 
 		unmount(component);
 	});
@@ -78,22 +78,6 @@ describe('Tabs', () => {
 
 		expect(handleChange).toHaveBeenCalledTimes(1);
 		expect(handleChange).toHaveBeenCalledWith('tab2');
-
-		unmount(component);
-	});
-
-	it('renders tabs container', () => {
-		const target = document.createElement('div');
-		const component = mount(Tabs, {
-			target,
-			props: {
-				tabs,
-				active: 'tab1'
-			}
-		});
-
-		const container = target.querySelector('.tabs');
-		expect(container).toBeTruthy();
 
 		unmount(component);
 	});
