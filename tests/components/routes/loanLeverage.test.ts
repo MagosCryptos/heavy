@@ -1,0 +1,287 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { flushSync } from 'svelte';
+import type { FormattedTrove } from '#lib/graphql/index.js';
+import type { LoanView } from '#lib/utils/loanView.js';
+
+/**
+ * The loan leverage tab sizes the flash loan from the trove's exact amounts,
+ * quotes the swap as the slider moves, and previews the position from that
+ * quote. Submit sends the quote on screen, which was taken for this loan
+ * and this change.
+ */
+
+const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
+const E18 = 10n ** 18n;
+
+// 10 ETH against 10,000 BOLD at $2,000: 2x
+function makeTrove(): FormattedTrove {
+	return {
+		id: '0:123',
+		troveId: '123',
+		collateralIndex: 0,
+		collateralSymbol: 'ETH',
+		status: 'active',
+		deposit: 10n * E18,
+		debt: 10_000n * E18,
+		interestRate: 55_000000000000000n,
+		interestRatePercent: 5.5,
+		collateralRatio: null,
+		isInBatch: false,
+		batchManager: null,
+		createdAt: new Date(0),
+		updatedAt: new Date(0),
+		mightBeLeveraged: true,
+		isZombie: false,
+		lastInterestRateAdjTime: 0n
+	};
+}
+
+function makeLoan(trove: FormattedTrove): LoanView {
+	return {
+		id: trove.id,
+		troveId: trove.troveId,
+		branchId: 0,
+		collateralSymbol: 'ETH',
+		collateralAmount: Number(trove.deposit) / 1e18,
+		debtAmount: Number(trove.debt) / 1e18,
+		interestRate: trove.interestRatePercent,
+		batchManager: null,
+		ltv: 50,
+		liquidationPrice: 1100,
+		riskLevel: 'low'
+	};
+}
+
+let mockStartFlow: ReturnType<typeof vi.fn>;
+let mockQuoteLeverageChange: ReturnType<typeof vi.fn>;
+
+let cleanup: (() => void) | null = null;
+
+const MOUNT_TEST_TIMEOUT = 30_000;
+
+// The quote waits for the slider to rest (400 ms)
+const QUOTE_WAIT = { timeout: 3000 };
+
+async function mountPage() {
+	const { mount, unmount } = await import('svelte');
+	const Page = (await import('../../../src/routes/loan/leverage/+page.svelte')).default;
+
+	const trove = makeTrove();
+	const target = document.createElement('div');
+	document.body.appendChild(target);
+	const component = mount(Page, {
+		target,
+		props: {},
+		context: new Map([['loan', { trove, loan: makeLoan(trove) }]])
+	});
+
+	cleanup = () => {
+		unmount(component);
+		target.remove();
+		cleanup = null;
+	};
+
+	return target;
+}
+
+function setLeverage(target: HTMLElement, value: string) {
+	const slider = target.querySelector<HTMLInputElement>('input[type="range"]')!;
+	slider.value = value;
+	slider.dispatchEvent(new Event('input', { bubbles: true }));
+	flushSync();
+}
+
+function adjustButton(target: HTMLElement) {
+	return [...target.querySelectorAll('button')].find((el) =>
+		/^(Increase|Decrease) to|^Adjust Leverage|^Quoting/.test(el.textContent?.trim() ?? '')
+	) as HTMLButtonElement;
+}
+
+function stat(target: HTMLElement, label: string) {
+	const item = [...target.querySelectorAll('.stat')].find((el) =>
+		el.querySelector('.stat-label')?.textContent?.trim().startsWith(label)
+	);
+	return item?.querySelector('.stat-value')?.textContent?.replace(/\s+/g, ' ').trim();
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe('loan leverage page', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.resetModules();
+
+		mockStartFlow = vi.fn().mockResolvedValue(true);
+		mockQuoteLeverageChange = vi.fn();
+
+		vi.doMock('#lib/stores/index.js', () => ({
+			wallet: {
+				address: ACCOUNT,
+				isConnected: true,
+				isSafe: false,
+				chainId: 1,
+				connect: vi.fn(),
+				onContextChange: () => () => {}
+			},
+			prices: { getPrice: () => 2000 },
+			troves: { fetchLiveData: vi.fn() }
+		}));
+
+		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
+			predictAdjustTroveUpfrontFee: vi.fn().mockResolvedValue(0n),
+			getUpdateLeverageFlowDefinition: vi.fn(() => ({
+				title: 'Leverage',
+				getSteps: vi.fn(),
+				getSuccessMessage: () => 'ok'
+			}))
+		}));
+
+		vi.doMock('#lib/leverage/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/leverage/index.js')>()),
+			quoteLeverageChange: mockQuoteLeverageChange
+		}));
+	});
+
+	afterEach(() => {
+		cleanup?.();
+		vi.resetModules();
+	});
+
+	// The tab previewed at the oracle price and had no acknowledgment gate,
+	// so a lever-up the quote put past the limit went through unannounced
+	it(
+		'previews the debt the quote adds, and asks to acknowledge the risk it brings',
+		async () => {
+			// 2x to 5.8x: 19 ETH more, 38,000 BOLD at the oracle, LTV 82.76%, under
+			// the 83.33% limit. The exchange quotes 1% more: LTV 83.41%.
+			const quotedBold = (38_000n * E18 * 101n) / 100n;
+			mockQuoteLeverageChange.mockResolvedValue({ boldAmount: quotedBold, priceImpact: 0.006 });
+
+			const target = await mountPage();
+			setLeverage(target, '5.8');
+
+			await vi.waitFor(
+				() => expect(stat(target, 'Projected Debt')).toBe('48,380.00 BOLD'),
+				QUOTE_WAIT
+			);
+			expect(mockQuoteLeverageChange).toHaveBeenLastCalledWith('up', 19n * E18, 0);
+			expect(stat(target, 'Price Impact')).toBe('0.60 %');
+			expect(target.textContent).toContain('I understand the liquidation risk');
+			expect(adjustButton(target).disabled).toBe(true);
+
+			target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+			await vi.waitFor(() => expect(adjustButton(target).disabled).toBe(false));
+
+			const quotes = mockQuoteLeverageChange.mock.calls.length;
+			adjustButton(target).click();
+			await tick();
+
+			expect(mockStartFlow).toHaveBeenCalledTimes(1);
+			const request = mockStartFlow.mock.calls[0][0];
+			expect(request).toMatchObject({
+				account: ACCOUNT,
+				branchId: 0,
+				troveId: '123',
+				direction: 'up',
+				flashLoanAmount: 19n * E18,
+				boldAmount: quotedBold
+			});
+			expect(mockQuoteLeverageChange.mock.calls.length).toBe(quotes);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// parseEther((11.5 - 10).toFixed(18)) is 1.499999999999998224 ETH
+	it(
+		'sizes the flash loan exactly',
+		async () => {
+			mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 3000n * E18, priceImpact: 0 });
+
+			const target = await mountPage();
+			setLeverage(target, '2.3');
+
+			await vi.waitFor(() => expect(mockQuoteLeverageChange).toHaveBeenCalled(), QUOTE_WAIT);
+			expect(mockQuoteLeverageChange).toHaveBeenLastCalledWith('up', 15n * 10n ** 17n, 0);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'levers down to at least the quoted BOLD, without asking about risk',
+		async () => {
+			// 2x to 1.5x: sell 2.5 ETH, which returns at least 4,990 BOLD
+			mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 4990n * E18, priceImpact: 0 });
+
+			const target = await mountPage();
+			setLeverage(target, '1.5');
+
+			await vi.waitFor(() => expect(adjustButton(target).disabled).toBe(false), QUOTE_WAIT);
+			expect(stat(target, 'Projected Debt')).toBe('5,010.00 BOLD');
+			expect(target.textContent).not.toContain('I understand the liquidation risk');
+
+			adjustButton(target).click();
+			await tick();
+
+			expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+				direction: 'down',
+				flashLoanAmount: 25n * 10n ** 17n,
+				minBoldAmount: 4990n * E18
+			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		"says when the exchange can't fill the change, and can't be submitted",
+		async () => {
+			// The class the page sees: modules are reset for every test
+			const { InsufficientLiquidityError } = await import('#lib/leverage/index.js');
+			mockQuoteLeverageChange.mockRejectedValue(new InsufficientLiquidityError());
+
+			const target = await mountPage();
+			setLeverage(target, '4');
+
+			await vi.waitFor(
+				() => expect(target.textContent).toContain('Not enough liquidity for this size'),
+				QUOTE_WAIT
+			);
+			expect(adjustButton(target).disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The tab read the wallet and the loan after awaiting its quote, so a
+	// change during the quote paired one target's flash loan with another
+	it(
+		'never submits a quote taken for a target that has since changed',
+		async () => {
+			let releaseFirst: (quote: unknown) => void = () => {};
+			mockQuoteLeverageChange
+				.mockImplementationOnce(() => new Promise((resolve) => (releaseFirst = resolve)))
+				.mockResolvedValueOnce({ boldAmount: 10_000n * E18, priceImpact: 0 });
+
+			const target = await mountPage();
+			setLeverage(target, '4');
+			await vi.waitFor(() => expect(mockQuoteLeverageChange).toHaveBeenCalledTimes(1), QUOTE_WAIT);
+
+			// The user settles on 3x while the 4x quote is in flight
+			setLeverage(target, '3');
+			await vi.waitFor(() => expect(adjustButton(target).disabled).toBe(false), QUOTE_WAIT);
+
+			releaseFirst({ boldAmount: 20_000n * E18, priceImpact: 0 });
+			await tick();
+
+			adjustButton(target).click();
+			await tick();
+
+			expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+				direction: 'up',
+				flashLoanAmount: 5n * E18,
+				boldAmount: 10_000n * E18
+			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});

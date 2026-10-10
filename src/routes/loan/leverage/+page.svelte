@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { AmountInput } from '#lib/components/forms/index.js';
+	import { RiskAcknowledgment } from '#lib/components/forms/index.js';
 	import { Amount, RiskBadge } from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
 	import { wallet, prices, troves } from '#lib/stores/index.js';
@@ -8,6 +8,7 @@
 		txContext,
 		describeFlowStartError,
 		getUpdateLeverageFlowDefinition,
+		predictAdjustTroveUpfrontFee,
 		type UpdateLeverageRequest
 	} from '#lib/transactions/index.js';
 	import {
@@ -16,11 +17,19 @@
 		calculateLeverageFromPosition,
 		type RiskLevel
 	} from '#lib/utils/leverage.js';
-	import { getBoldAmountForCollateral, getBoldAmountFromCollateral } from '#lib/leverage/index.js';
-	import type { CollateralSymbol } from '#lib/types/index.js';
-	import { BRANCH_MCR } from '#lib/utils/risk.js';
+	import {
+		quoteLeverageChange,
+		InsufficientLiquidityError,
+		type LeverageChangeQuote
+	} from '#lib/leverage/index.js';
+	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
+	import { BRANCH_MCR, getLoanDetails } from '#lib/utils/risk.js';
 	import { MIN_DEBT_BOLD, meetsMinDebt } from '#lib/validation/position.js';
-	import { parseEther, maxUint256 } from 'viem';
+	import { parseDecimal, toFloat } from '#lib/utils/decimal.js';
+	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { maxUint256 } from 'viem';
+
+	const E18 = 10n ** 18n;
 
 	// Keep the context object intact — destructuring its getters once would
 	// freeze trove/loan at mount time, before troves load
@@ -34,6 +43,12 @@
 	const hasPrice = $derived(livePrice !== null);
 	const collateralPrice = $derived(livePrice ?? 0);
 
+	// The position in wei, from the trove itself rather than the display
+	// floats, and the price as an 18-decimal bigint, to size the flash loan
+	const collWei = $derived(trove?.deposit ?? 0n);
+	const debtWei = $derived(trove?.debt ?? 0n);
+	const priceWei = $derived(livePrice === null ? null : parseDecimal(String(livePrice)));
+
 	// Current position values
 	const currentLeverage = $derived(
 		hasPrice && loan.collateralAmount > 0 && loan.debtAmount > 0
@@ -44,8 +59,8 @@
 	// Form state
 	let targetLeverage = $state(2.0);
 	let isSubmitting = $state(false);
-	// The DEX quote that sizes the BOLD leg runs before startFlow opens the tx
-	// modal, so a failed quote has nowhere else to be reported.
+	// startFlow builds the steps before the modal opens, so a failure there
+	// has nowhere else to be reported
 	let startError = $state<string | null>(null);
 	let userAdjusted = $state(false);
 
@@ -66,14 +81,119 @@
 	const leverageChange = $derived(targetLeverage - currentLeverage);
 	const isIncreasing = $derived(leverageChange > 0);
 	const isDecreasing = $derived(leverageChange < 0);
+	const direction = $derived<'up' | 'down'>(isIncreasing ? 'up' : 'down');
 
-	// Projected debt after leverage change
-	const projectedDeposit = $derived(loan.collateralAmount * (targetLeverage / currentLeverage));
-	const rawProjectedDebt = $derived(
-		projectedDeposit > 0
-			? (projectedDeposit - loan.collateralAmount / currentLeverage) * collateralPrice
-			: 0
+	// The collateral to flash-loan and swap. The target keeps the position's
+	// equity (collateral value less debt) at the oracle price, so the target
+	// collateral is leverage × equity / price. The slider moves in 0.1 steps,
+	// which scale to bigint exactly through tenths.
+	const flashLoanAmount = $derived.by(() => {
+		if (priceWei === null || priceWei === 0n) return 0n;
+		const equity = (collWei * priceWei) / E18 - debtWei;
+		if (equity <= 0n) return 0n;
+		const leverage = BigInt(Math.round(targetLeverage * 10)) * 10n ** 17n;
+		const targetColl = (leverage * equity) / priceWei;
+		return targetColl > collWei ? targetColl - collWei : collWei - targetColl;
+	});
+
+	// Only positions opened via the leverage zapper can be lever-adjusted; the
+	// zapper is not the manager of a plain borrow trove, so leverUp/DownTrove
+	// would revert.
+	const isLeveraged = $derived(trove?.mightBeLeveraged ?? false);
+
+	// A redemption that pushed debt under MIN_DEBT leaves the trove zombie, and
+	// both lever directions adjust the trove under the flash loan — which
+	// reverts TroveNotActive until the debt is restored.
+	const isZombie = $derived(trove?.isZombie === true);
+
+	// The layout hides this tab for a plain borrow trove and for a zombie one,
+	// but that doesn't cover a direct URL, a reload, or a redemption landing
+	// while the page is already open — so gate submission here too.
+	const canAdjust = $derived(isLeveraged && !isZombie);
+
+	const hasSignificantChange = $derived(Math.abs(leverageChange) >= 0.1);
+
+	// The DEX quote for the swap, taken as the slider moves. The debt moves by
+	// the quoted BOLD, not by the oracle value of the collateral: the pool's
+	// price and depth decide it. Each quote carries the loan and the change it
+	// was taken for, and only one that still matches is submitted, so nothing
+	// read after an await can pair one loan's flash loan with another's.
+	type FormQuote = LeverageChangeQuote & {
+		branchId: BranchId;
+		troveId: string;
+		direction: 'up' | 'down';
+		flashLoanAmount: bigint;
+	};
+	const quote = new AsyncValue<FormQuote>(
+		() => {
+			const bid = loan.branchId;
+			const tid = loan.troveId;
+			const dir = direction;
+			const amount = flashLoanAmount;
+			if (!canAdjust || !hasSignificantChange || amount === 0n) return null;
+			return async () => ({
+				...(await quoteLeverageChange(dir, amount, bid)),
+				branchId: bid,
+				troveId: tid,
+				direction: dir,
+				flashLoanAmount: amount
+			});
+		},
+		{ label: 'quote the leverage swap', debounce: 400 }
 	);
+
+	// The quote is padded by 0.05% slippage, which a moving pool uses up in
+	// minutes; a stale one fails its simulation at submit
+	const QUOTE_REFRESH_MS = 30_000;
+	$effect(() => {
+		const timer = setInterval(() => quote.refresh(), QUOTE_REFRESH_MS);
+		return () => clearInterval(timer);
+	});
+
+	const currentQuote = $derived.by(() => {
+		const q = quote.current;
+		return q &&
+			q.branchId === loan.branchId &&
+			q.troveId === loan.troveId &&
+			q.direction === direction &&
+			q.flashLoanAmount === flashLoanAmount
+			? q
+			: null;
+	});
+	const noLiquidity = $derived(quote.error instanceof InsufficientLiquidityError);
+	const quoteUnavailable = $derived(quote.failed && quote.current === null && !noLiquidity);
+	// The oracle figures stand in until the quote is in
+	const isEstimate = $derived(currentQuote === null);
+
+	// Levering up adds debt, which is charged an upfront fee
+	const upfrontFee = new AsyncValue(
+		() => {
+			const q = currentQuote;
+			if (!q || q.direction !== 'up') return null;
+			const { branchId: bid, troveId: tid, boldAmount } = q;
+			return () => predictAdjustTroveUpfrontFee(bid, BigInt(tid), boldAmount);
+		},
+		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
+	);
+
+	// Where the position lands. Levering up borrows the quoted BOLD plus the
+	// fee; levering down repays at least the quoted BOLD, so this is the most
+	// debt it can leave.
+	const projectedCollWei = $derived(
+		isIncreasing ? collWei + flashLoanAmount : collWei - flashLoanAmount
+	);
+	const rawProjectedDebtWei = $derived.by(() => {
+		if (currentQuote) {
+			return currentQuote.direction === 'up'
+				? debtWei + currentQuote.boldAmount + (upfrontFee.current ?? 0n)
+				: debtWei - currentQuote.boldAmount;
+		}
+		if (priceWei === null) return debtWei;
+		const value = (flashLoanAmount * priceWei) / E18;
+		return isIncreasing ? debtWei + value : debtWei - value;
+	});
+	const projectedDeposit = $derived(toFloat(projectedCollWei));
+	const rawProjectedDebt = $derived(toFloat(rawProjectedDebtWei));
 
 	// BorrowerOperations caps a repayment at `entireDebt - MIN_DEBT` instead of
 	// reverting (`if (debtDecrease > maxRepayment) debtDecrease = maxRepayment`),
@@ -91,79 +211,71 @@
 	);
 	const projectedRisk = $derived<RiskLevel>(getLiquidationRisk(projectedLtv, 1 / minCollRatio));
 
-	// Only positions opened via the leverage zapper can be lever-adjusted; the
-	// zapper is not the manager of a plain borrow trove, so leverUp/DownTrove
-	// would revert.
-	const isLeveraged = $derived(trove?.mightBeLeveraged ?? false);
-
-	// A redemption that pushed debt under MIN_DEBT leaves the trove zombie, and
-	// both lever directions adjust the trove under the flash loan — which
-	// reverts TroveNotActive until the debt is restored.
-	const isZombie = $derived(trove?.isZombie === true);
-
-	// The layout hides this tab for a plain borrow trove and for a zombie one,
-	// but that doesn't cover a direct URL, a reload, or a redemption landing
-	// while the page is already open — so gate submission here too.
-	const canAdjust = $derived(isLeveraged && !isZombie);
+	// Levering up asks for the same acknowledgment as opening at that risk,
+	// and is blocked past the liquidation threshold. Levering down only
+	// lowers the risk, so it is never held back for it.
+	const status = $derived(
+		isIncreasing
+			? getLoanDetails(
+					projectedDeposit || null,
+					projectedDebt || null,
+					loan.interestRate || null,
+					minCollRatio,
+					livePrice
+				).status
+			: null
+	);
+	let acknowledged = $state(false);
 
 	// Validation
-	const hasSignificantChange = $derived(Math.abs(leverageChange) >= 0.1);
 	const isValidAdjustment = $derived(
 		wallet.isConnected &&
 			canAdjust &&
 			hasPrice &&
 			hasSignificantChange &&
+			currentQuote !== null &&
 			!hitsMinDebtFloor &&
 			targetLeverage >= 1 &&
-			targetLeverage <= maxLeverage
+			targetLeverage <= maxLeverage &&
+			(status !== 'at-risk' || acknowledged) &&
+			status !== 'liquidatable' &&
+			status !== 'underwater'
 	);
 
 	async function handleAdjust() {
-		if (!wallet.address || !isValidAdjustment || !trove) return;
+		// The quote on screen, taken for this loan and this change. There is
+		// no await between reading it and starting the flow.
+		const q = currentQuote;
+		if (!wallet.address || !isValidAdjustment || !trove || !q) return;
 
 		isSubmitting = true;
 		startError = null;
 		try {
-			// The zapper flash-loans the collateral delta directly; size the BOLD
-			// leg from a live DEX quote (ExchangeHelpersV2) rather than the oracle
-			// price, so an AMM that has drifted from the oracle can't make the
-			// swap revert or over/under-borrow. The quote helpers apply slippage.
-			const collateralDelta = Math.abs(projectedDeposit - loan.collateralAmount);
-			const flashLoanAmount = parseEther(collateralDelta.toFixed(18));
-
-			let request: UpdateLeverageRequest;
-			if (isIncreasing) {
-				// Borrow enough BOLD to buy the flash-loaned collateral (+ slippage)
-				const boldAmount = await getBoldAmountForCollateral(flashLoanAmount, loan.branchId, true);
-				request = {
-					flowId: 'updateLeverage',
-					account: wallet.address,
-					branchId: loan.branchId,
-					troveId: loan.troveId,
-					direction: 'up',
-					flashLoanAmount,
-					boldAmount,
-					// Upstream parity (MAX_UPFRONT_FEE): a fixed cap causes
-					// spurious UpfrontFeeTooHigh reverts on large adjustments
-					maxUpfrontFee: maxUint256
-				};
-			} else {
-				// Sell the flash-loaned collateral for at least this much BOLD (- slippage)
-				const minBoldAmount = await getBoldAmountFromCollateral(
-					flashLoanAmount,
-					loan.branchId,
-					true
-				);
-				request = {
-					flowId: 'updateLeverage',
-					account: wallet.address,
-					branchId: loan.branchId,
-					troveId: loan.troveId,
-					direction: 'down',
-					flashLoanAmount,
-					minBoldAmount
-				};
-			}
+			const request: UpdateLeverageRequest =
+				q.direction === 'up'
+					? {
+							flowId: 'updateLeverage',
+							account: wallet.address,
+							branchId: q.branchId,
+							troveId: q.troveId,
+							direction: 'up',
+							flashLoanAmount: q.flashLoanAmount,
+							// Borrow enough BOLD to buy the flash-loaned collateral
+							boldAmount: q.boldAmount,
+							// Upstream parity (MAX_UPFRONT_FEE): a fixed cap causes
+							// spurious UpfrontFeeTooHigh reverts on large adjustments
+							maxUpfrontFee: maxUint256
+						}
+					: {
+							flowId: 'updateLeverage',
+							account: wallet.address,
+							branchId: q.branchId,
+							troveId: q.troveId,
+							direction: 'down',
+							flashLoanAmount: q.flashLoanAmount,
+							// Sell the flash-loaned collateral for at least this much BOLD
+							minBoldAmount: q.boldAmount
+						};
 			const flowDef = getUpdateLeverageFlowDefinition(request);
 			await txContext.startFlow(request, flowDef, {
 				// Re-read the position on-chain after a confirmed change, Retry
@@ -172,6 +284,7 @@
 				// leverage again.
 				onSuccess: () => {
 					userAdjusted = false;
+					acknowledged = false;
 					return troves.fetchLiveData();
 				}
 			});
@@ -252,6 +365,13 @@
 				</Alert>
 			{/if}
 
+			{#if isEstimate}
+				<p class="projection-note">
+					Estimated at the oracle price until the swap is quoted. The change uses what the exchange
+					quotes.
+				</p>
+			{/if}
+
 			<div class="projection-stats">
 				<div class="stat">
 					<span class="stat-label">Projected Collateral</span>
@@ -261,7 +381,9 @@
 					</span>
 				</div>
 				<div class="stat">
-					<span class="stat-label">Projected Debt</span>
+					<span class="stat-label">
+						Projected Debt{#if isEstimate}&nbsp;(estimate){/if}
+					</span>
 					<span class="stat-value">
 						<Amount value={projectedDebt} decimals={2} /> BOLD
 					</span>
@@ -270,6 +392,18 @@
 					<span class="stat-label">Projected LTV</span>
 					<span class="stat-value">
 						<Amount value={projectedLtv * 100} decimals={1} suffix="%" />
+					</span>
+				</div>
+				<div class="stat">
+					<span class="stat-label" title="How much worse the swap's rate is than for a small trade">
+						Price Impact
+					</span>
+					<span class="stat-value">
+						{#if currentQuote}
+							<Amount value={currentQuote.priceImpact * 100} decimals={2} suffix="%" />
+						{:else}
+							—
+						{/if}
 					</span>
 				</div>
 				<div class="stat">
@@ -282,6 +416,23 @@
 				</div>
 			</div>
 		</div>
+	{/if}
+
+	{#if noLiquidity && hasSignificantChange}
+		<Alert variant="error" title="Not enough liquidity">
+			Not enough liquidity for this size. The exchange can't fill the swap, so choose a smaller
+			change.
+		</Alert>
+	{:else if quoteUnavailable && hasSignificantChange}
+		<Alert variant="warning" title="Quote unavailable">
+			The swap couldn't be quoted, so the change can't be made yet. The quote is retried every 30
+			seconds.
+		</Alert>
+	{/if}
+
+	<!-- Liquidation-risk acknowledgment gate -->
+	{#if hasSignificantChange}
+		<RiskAcknowledgment {status} bind:acknowledged />
 	{/if}
 
 	{#if hitsMinDebtFloor}
@@ -302,6 +453,8 @@
 		>
 			{#if isSubmitting}
 				Processing...
+			{:else if hasSignificantChange && quote.loading && !currentQuote}
+				Quoting...
 			{:else if !hasSignificantChange}
 				Adjust Leverage
 			{:else if isIncreasing}
@@ -383,6 +536,12 @@
 		margin: 0;
 		font-size: var(--text-lg);
 		font-weight: var(--weight-semibold);
+	}
+
+	.projection-note {
+		margin: 0;
+		font-size: var(--text-sm);
+		color: var(--color-content-alt);
 	}
 
 	.projection-stats {
