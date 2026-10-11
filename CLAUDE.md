@@ -115,6 +115,8 @@ SBOLD vault integration (K3 Capital managed auto-compounding vault):
 - Deposit/redeem previews
 - Weighted APR calculation across stability pools
 
+A read returns null only when sBOLD is off (`PUBLIC_CONTRACT_SBOLD` unset); a failed read throws. The `sbold` store keeps the last figures it read and sets `positionError`/`statsError`, and a figure it hasn't read is null, never a stand-in such as a rate of 1.
+
 ### Leverage Utilities (`src/lib/leverage/`)
 
 Leverage/multiply position calculations and helpers.

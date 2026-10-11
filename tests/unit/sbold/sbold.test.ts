@@ -23,7 +23,15 @@ vi.mock('#lib/web3/index.js', () => ({
 }));
 
 // Import after mocks
-import { NEGLIGIBLE_FEE_THRESHOLD, calculateSboldApr, formatSbold } from '#lib/sbold/index.js';
+import {
+	NEGLIGIBLE_FEE_THRESHOLD,
+	calculateSboldApr,
+	formatSbold,
+	getSboldPosition,
+	getSboldStats,
+	previewSboldDeposit,
+	previewSboldRedeem
+} from '#lib/sbold/index.js';
 
 describe('SBOLD Utilities', () => {
 	beforeEach(() => {
@@ -186,5 +194,107 @@ describe('SBOLD APR Edge Cases', () => {
 		// Should only use pools 0 and 1
 		const result = calculateSboldApr(poolAprs, weights);
 		expect(result).toBe(15); // (10*0.5 + 20*0.5) / 1 = 15
+	});
+});
+
+// The reads returned null on a failed read too, which callers took for
+// sBOLD being off
+describe('SBOLD vault reads', () => {
+	const ACCOUNT = '0x00000000000000000000000000000000000000aa' as const;
+	const SP = '0x00000000000000000000000000000000000000bb';
+	const E18 = 10n ** 18n;
+
+	/** Answer each contract function from `answers` */
+	function answer(answers: Record<string, unknown>) {
+		mockReadContract.mockImplementation(
+			async (
+				_config: unknown,
+				{ functionName, args }: { functionName: string; args?: unknown[] }
+			) => {
+				const value = answers[functionName];
+				return typeof value === 'function' ? value(args) : value;
+			}
+		);
+	}
+
+	beforeEach(() => {
+		mockReadContract.mockReset();
+	});
+
+	it("reads the account's shares and their BOLD value", async () => {
+		answer({ balanceOf: 10n * E18, maxWithdraw: 11n * E18 });
+		expect(await getSboldPosition(ACCOUNT)).toEqual({
+			owner: ACCOUNT,
+			sboldBalance: 10n * E18,
+			boldValue: 11n * E18
+		});
+	});
+
+	it("reads the vault's supply, BOLD, rate and pool weights", async () => {
+		answer({
+			totalSupply: 2n * E18,
+			calcFragments: [3n * E18, 1n, 1n, 1n],
+			sps: ([branch]: [bigint]) => [SP, [5000n, 3000n, 2000n][Number(branch)]]
+		});
+		expect(await getSboldStats()).toEqual({
+			totalSupply: 2n * E18,
+			totalBold: 3n * E18,
+			sboldRate: 1.5,
+			weights: [
+				{ branchId: 0, weight: 0.5 },
+				{ branchId: 1, weight: 0.3 },
+				{ branchId: 2, weight: 0.2 }
+			]
+		});
+	});
+
+	it("previews a deposit's shares and entry fee", async () => {
+		answer({ previewDeposit: 95n * E18, convertToAssets: 99n * E18 });
+		expect(await previewSboldDeposit(100n * E18)).toEqual({
+			boldAmount: 100n * E18,
+			sboldAmount: 95n * E18,
+			feeAmount: 1n * E18,
+			isFeeNegligible: false
+		});
+	});
+
+	it("previews a redemption's BOLD", async () => {
+		answer({ previewRedeem: 105n * E18 });
+		expect(await previewSboldRedeem(100n * E18)).toEqual({
+			sboldAmount: 100n * E18,
+			boldAmount: 105n * E18
+		});
+	});
+
+	it('previews nothing for a zero amount, without reading', async () => {
+		expect(await previewSboldDeposit(0n)).toBeNull();
+		expect(await previewSboldRedeem(0n)).toBeNull();
+		expect(mockReadContract).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['getSboldPosition', () => getSboldPosition(ACCOUNT)],
+		['getSboldStats', () => getSboldStats()],
+		['previewSboldDeposit', () => previewSboldDeposit(10n)],
+		['previewSboldRedeem', () => previewSboldRedeem(10n)]
+	])('%s throws when the RPC fails', async (_name, read) => {
+		mockReadContract.mockRejectedValue(new Error('fetch failed'));
+		await expect(read()).rejects.toThrow('fetch failed');
+	});
+
+	it('returns null when sBOLD is off, without reading', async () => {
+		vi.resetModules();
+		vi.doMock('$app/env/public', async (importOriginal) => ({
+			...(await importOriginal<Record<string, string>>()),
+			PUBLIC_CONTRACT_SBOLD: ''
+		}));
+		const off = await import('#lib/sbold/index.js');
+
+		expect(await off.getSboldPosition(ACCOUNT)).toBeNull();
+		expect(await off.getSboldStats()).toBeNull();
+		expect(await off.previewSboldDeposit(10n)).toBeNull();
+		expect(await off.previewSboldRedeem(10n)).toBeNull();
+		expect(mockReadContract).not.toHaveBeenCalled();
+		vi.doUnmock('$app/env/public');
 	});
 });

@@ -1,5 +1,8 @@
 // SBOLD vault store
-// Manages SBOLD position and statistics
+// Manages SBOLD position and statistics. A failed read keeps what the last
+// one got and sets positionError or statsError. Nothing stands in for a
+// figure that wasn't read: the rate, the TVL and the account's balances are
+// null until they are.
 
 import type { Address } from '#lib/types/index.js';
 import {
@@ -7,15 +10,10 @@ import {
 	isYboldEnabled,
 	getSboldPosition,
 	getSboldStats,
-	getSboldRate,
-	previewSboldDeposit,
-	previewSboldRedeem,
 	calculateSboldApr,
 	YBOLD_URL,
 	type SboldPosition,
-	type SboldStats,
-	type SboldDepositPreview,
-	type SboldRedeemPreview
+	type SboldStats
 } from '#lib/sbold/index.js';
 import { wallet } from './wallet.svelte';
 import { liquityStats } from './liquityStats.svelte';
@@ -44,19 +42,24 @@ class SboldStore {
 
 	hasPosition = $derived(this.position !== null && this.position.sboldBalance > 0n);
 
-	// Exchange rate
-	sboldRate = $derived(this.stats?.sboldRate ?? 1);
+	// A read failed and nothing read earlier stands in for it, so the page
+	// shows why its figures are missing
+	positionUnavailable = $derived(this.positionError !== null && this.position === null);
+	statsUnavailable = $derived(this.statsError !== null && this.stats === null);
+
+	// Exchange rate (BOLD per sBOLD)
+	sboldRate = $derived(this.stats?.sboldRate ?? null);
 
 	// User's BOLD value in vault
-	boldValue = $derived(this.position?.boldValue ?? 0n);
+	boldValue = $derived(this.position?.boldValue ?? null);
 
 	// User's sBOLD balance
-	sboldBalance = $derived(this.position?.sboldBalance ?? 0n);
+	sboldBalance = $derived(this.position?.sboldBalance ?? null);
 
 	// Calculate weighted APR from stability pool APRs
 	apr = $derived.by(() => {
 		if (!this.stats || !liquityStats.isLoaded) {
-			return 0;
+			return null;
 		}
 
 		// Get APRs for each stability pool
@@ -70,10 +73,7 @@ class SboldStore {
 	});
 
 	// Total BOLD in vault
-	totalBold = $derived(this.stats?.totalBold ?? 0n);
-
-	// Total sBOLD supply
-	totalSupply = $derived(this.stats?.totalSupply ?? 0n);
+	totalBold = $derived(this.stats?.totalBold ?? null);
 
 	/**
 	 * Fetch user's SBOLD position
@@ -101,6 +101,8 @@ class SboldStore {
 			this.position = position;
 		} catch (e) {
 			if (!this.#positionGuard.isCurrent(token)) return;
+			// The last position stays: it is this account's, since an account
+			// change clears it (clearPosition)
 			this.positionError = e instanceof Error ? e : new Error('Failed to fetch SBOLD position');
 			console.error('Failed to fetch SBOLD position:', e);
 		} finally {
@@ -133,6 +135,7 @@ class SboldStore {
 		try {
 			this.stats = await getSboldStats();
 		} catch (e) {
+			// The last stats stay
 			this.statsError = e instanceof Error ? e : new Error('Failed to fetch SBOLD stats');
 			console.error('Failed to fetch SBOLD stats:', e);
 		} finally {
@@ -145,62 +148,6 @@ class SboldStore {
 	 */
 	async fetchAll() {
 		await Promise.all([this.fetchPosition(), this.fetchStats()]);
-	}
-
-	/**
-	 * Preview deposit (BOLD → sBOLD)
-	 */
-	async previewDeposit(boldAmount: bigint): Promise<SboldDepositPreview | null> {
-		if (!isSboldEnabled() || boldAmount === 0n) {
-			return null;
-		}
-		return previewSboldDeposit(boldAmount);
-	}
-
-	/**
-	 * Preview redeem (sBOLD → BOLD)
-	 */
-	async previewRedeem(sboldAmount: bigint): Promise<SboldRedeemPreview | null> {
-		if (!isSboldEnabled() || sboldAmount === 0n) {
-			return null;
-		}
-		return previewSboldRedeem(sboldAmount);
-	}
-
-	/**
-	 * Format sBOLD balance for display
-	 */
-	formatSbold(amount: bigint, decimals = 4): string {
-		const value = Number(amount) / 1e18;
-		return value.toLocaleString(undefined, {
-			minimumFractionDigits: decimals,
-			maximumFractionDigits: decimals
-		});
-	}
-
-	/**
-	 * Format BOLD value for display
-	 */
-	formatBold(amount: bigint, decimals = 2): string {
-		const value = Number(amount) / 1e18;
-		return value.toLocaleString(undefined, {
-			minimumFractionDigits: decimals,
-			maximumFractionDigits: decimals
-		});
-	}
-
-	/**
-	 * Get formatted position summary
-	 */
-	get positionSummary() {
-		if (!this.hasPosition || !this.position) {
-			return null;
-		}
-		return {
-			sboldBalance: this.formatSbold(this.position.sboldBalance),
-			boldValue: this.formatBold(this.position.boldValue),
-			rate: this.sboldRate.toFixed(4)
-		};
 	}
 }
 

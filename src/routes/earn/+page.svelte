@@ -58,10 +58,12 @@
 	// Loading state
 	const isLoading = $derived(liquityStats.loading || poolsStore.loading);
 
-	// Pool stats don't depend on the wallet
+	// Pool and vault stats don't depend on the wallet. The vault's used to
+	// load only with one connected, and its TVL showed $0 until then.
 	onMount(() => {
 		liquityStats.fetchStats();
 		poolsStore.fetchPoolStats();
+		if (showSbold) sbold.fetchStats();
 	});
 
 	// The deposits do. Fetching on mount only kept the previous account's
@@ -69,7 +71,7 @@
 	$effect(() => {
 		if (!wallet.address) return;
 		positions.fetchEarnPositions();
-		if (showSbold) sbold.fetchAll();
+		if (showSbold) sbold.fetchPosition();
 	});
 </script>
 
@@ -140,10 +142,10 @@
 					<div class="stat">
 						<span class="stat-label">APR (weighted avg)</span>
 						<span class="stat-value apr">
-							{#if sbold.statsLoading}
-								<span class="loading">...</span>
-							{:else if sbold.apr > 0}
+							{#if sbold.apr !== null && sbold.apr > 0}
 								<Amount value={sbold.apr} decimals={1} suffix="%" />
+							{:else if sbold.statsLoading}
+								<span class="loading">...</span>
 							{:else}
 								—
 							{/if}
@@ -152,10 +154,12 @@
 					<div class="stat">
 						<span class="stat-label">TVL</span>
 						<span class="stat-value">
-							{#if sbold.statsLoading}
+							{#if sbold.totalBold !== null}
+								{formatTvl(sbold.totalBold)}
+							{:else if sbold.statsLoading}
 								<span class="loading">...</span>
 							{:else}
-								{formatTvl(sbold.totalBold)}
+								—
 							{/if}
 						</span>
 					</div>
@@ -170,6 +174,12 @@
 						</span>
 					</div>
 				</div>
+				{#if sbold.statsUnavailable}
+					<span class="load-note">Couldn't load the vault's figures.</span>
+				{/if}
+				{#if sbold.positionUnavailable}
+					<span class="load-note">Couldn't load your deposit.</span>
+				{/if}
 				<span class="card-action secondary">
 					{sbold.hasPosition ? 'Manage' : 'Deposit'}
 				</span>
@@ -288,6 +298,11 @@
 	.stat-value.apr {
 		color: var(--color-positive);
 		font-weight: var(--weight-semibold);
+	}
+
+	.load-note {
+		font-size: var(--text-sm);
+		color: var(--color-negative);
 	}
 
 	.loading {

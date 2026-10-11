@@ -1,5 +1,9 @@
 // SBOLD vault utilities
 // External vault managed by K3 Capital for yield-bearing BOLD deposits
+//
+// A read returns null only when sBOLD is off (or, for a preview, for a zero
+// amount). A failed read throws, so a caller can tell the vault being off
+// from the RPC failing.
 
 import type { Address } from '#lib/types/index.js';
 import { SBoldAbi } from '#lib/abi/index.js';
@@ -72,30 +76,24 @@ export async function getSboldPosition(account: Address): Promise<SboldPosition 
 	}
 
 	const contract = getSboldContract();
+	const [sboldBalance, boldValue] = await Promise.all([
+		readContract(wagmiConfig, {
+			...contract,
+			functionName: 'balanceOf',
+			args: [account]
+		}),
+		readContract(wagmiConfig, {
+			...contract,
+			functionName: 'maxWithdraw',
+			args: [account]
+		})
+	]);
 
-	try {
-		const [sboldBalance, boldValue] = await Promise.all([
-			readContract(wagmiConfig, {
-				...contract,
-				functionName: 'balanceOf',
-				args: [account]
-			}),
-			readContract(wagmiConfig, {
-				...contract,
-				functionName: 'maxWithdraw',
-				args: [account]
-			})
-		]);
-
-		return {
-			owner: account,
-			sboldBalance,
-			boldValue
-		};
-	} catch (error) {
-		console.error('Failed to fetch SBOLD position:', error);
-		return null;
-	}
+	return {
+		owner: account,
+		sboldBalance,
+		boldValue
+	};
 }
 
 /**
@@ -108,35 +106,30 @@ export async function previewSboldDeposit(boldAmount: bigint): Promise<SboldDepo
 
 	const contract = getSboldContract();
 
-	try {
-		// Get shares from deposit
-		const sboldAmount = await readContract(wagmiConfig, {
-			...contract,
-			functionName: 'previewDeposit',
-			args: [boldAmount]
-		});
+	// Get shares from deposit
+	const sboldAmount = await readContract(wagmiConfig, {
+		...contract,
+		functionName: 'previewDeposit',
+		args: [boldAmount]
+	});
 
-		// Calculate the BOLD value of those shares to find the fee
-		const boldMinusFee = await readContract(wagmiConfig, {
-			...contract,
-			functionName: 'convertToAssets',
-			args: [sboldAmount]
-		});
+	// Calculate the BOLD value of those shares to find the fee
+	const boldMinusFee = await readContract(wagmiConfig, {
+		...contract,
+		functionName: 'convertToAssets',
+		args: [sboldAmount]
+	});
 
-		const feeAmount = boldAmount - boldMinusFee;
-		const isFeeNegligible =
-			boldAmount > 0n ? Number(feeAmount) / Number(boldAmount) < NEGLIGIBLE_FEE_THRESHOLD : true;
+	const feeAmount = boldAmount - boldMinusFee;
+	const isFeeNegligible =
+		boldAmount > 0n ? Number(feeAmount) / Number(boldAmount) < NEGLIGIBLE_FEE_THRESHOLD : true;
 
-		return {
-			boldAmount,
-			sboldAmount,
-			feeAmount,
-			isFeeNegligible
-		};
-	} catch (error) {
-		console.error('Failed to preview SBOLD deposit:', error);
-		return null;
-	}
+	return {
+		boldAmount,
+		sboldAmount,
+		feeAmount,
+		isFeeNegligible
+	};
 }
 
 /**
@@ -147,23 +140,16 @@ export async function previewSboldRedeem(sboldAmount: bigint): Promise<SboldRede
 		return null;
 	}
 
-	const contract = getSboldContract();
+	const boldAmount = await readContract(wagmiConfig, {
+		...getSboldContract(),
+		functionName: 'previewRedeem',
+		args: [sboldAmount]
+	});
 
-	try {
-		const boldAmount = await readContract(wagmiConfig, {
-			...contract,
-			functionName: 'previewRedeem',
-			args: [sboldAmount]
-		});
-
-		return {
-			sboldAmount,
-			boldAmount
-		};
-	} catch (error) {
-		console.error('Failed to preview SBOLD redeem:', error);
-		return null;
-	}
+	return {
+		sboldAmount,
+		boldAmount
+	};
 }
 
 /**
@@ -176,75 +162,47 @@ export async function getSboldStats(): Promise<SboldStats | null> {
 
 	const contract = getSboldContract();
 
-	try {
-		// Fetch total supply and fragments
-		const [totalSupply, fragments] = await Promise.all([
-			readContract(wagmiConfig, {
-				...contract,
-				functionName: 'totalSupply'
-			}),
-			readContract(wagmiConfig, {
-				...contract,
-				functionName: 'calcFragments'
-			})
-		]);
+	// Fetch total supply and fragments
+	const [totalSupply, fragments] = await Promise.all([
+		readContract(wagmiConfig, {
+			...contract,
+			functionName: 'totalSupply'
+		}),
+		readContract(wagmiConfig, {
+			...contract,
+			functionName: 'calcFragments'
+		})
+	]);
 
-		const totalBold = fragments[0]; // First element is totalBold
+	const totalBold = fragments[0]; // First element is totalBold
 
-		// Fetch weights for each branch
-		const branchCount = BRANCHES.length;
-		const weightPromises = Array.from({ length: branchCount }, (_, i) =>
+	// Fetch weights for each branch
+	const branchCount = BRANCHES.length;
+	const spsResults = await Promise.all(
+		Array.from({ length: branchCount }, (_, i) =>
 			readContract(wagmiConfig, {
 				...contract,
 				functionName: 'sps',
 				args: [BigInt(i)]
 			})
-		);
+		)
+	);
 
-		const spsResults = await Promise.all(weightPromises);
+	const weights = spsResults.map(([_, weight], index) => ({
+		branchId: index,
+		// Weight is in basis points (100_00 = 100%)
+		weight: Number(weight) / 100_00
+	}));
 
-		const weights = spsResults.map(([_, weight], index) => ({
-			branchId: index,
-			// Weight is in basis points (100_00 = 100%)
-			weight: Number(weight) / 100_00
-		}));
+	// Calculate exchange rate
+	const sboldRate = totalSupply > 0n ? Number(totalBold) / Number(totalSupply) : 1;
 
-		// Calculate exchange rate
-		const sboldRate = totalSupply > 0n ? Number(totalBold) / Number(totalSupply) : 1;
-
-		return {
-			totalSupply,
-			totalBold,
-			sboldRate,
-			weights
-		};
-	} catch (error) {
-		console.error('Failed to fetch SBOLD stats:', error);
-		return null;
-	}
-}
-
-/**
- * Get current sBOLD exchange rate
- */
-export async function getSboldRate(): Promise<number | null> {
-	if (!isSboldEnabled() || !SBOLD_ADDRESS) {
-		return null;
-	}
-
-	const contract = getSboldContract();
-
-	try {
-		const rate = await readContract(wagmiConfig, {
-			...contract,
-			functionName: 'getSBoldRate'
-		});
-		// Rate is in 18 decimals
-		return Number(rate) / 1e18;
-	} catch (error) {
-		console.error('Failed to fetch SBOLD rate:', error);
-		return null;
-	}
+	return {
+		totalSupply,
+		totalBold,
+		sboldRate,
+		weights
+	};
 }
 
 /**

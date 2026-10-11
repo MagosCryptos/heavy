@@ -75,7 +75,22 @@
 			depositWei <= boldBalance.current
 	);
 	const isValidRedeem = $derived(
-		wallet.isConnected && redeemWei > 0n && redeemWei <= sbold.sboldBalance
+		wallet.isConnected &&
+			redeemWei > 0n &&
+			sbold.sboldBalance !== null &&
+			redeemWei <= sbold.sboldBalance
+	);
+
+	// What a failed read left off the page; the figures it would have filled
+	// show as "—"
+	const loadError = $derived(
+		sbold.positionUnavailable && sbold.statsUnavailable
+			? "Couldn't load your sBOLD position or the vault's figures"
+			: sbold.positionUnavailable
+				? "Couldn't load your sBOLD position"
+				: sbold.statsUnavailable
+					? "Couldn't load the vault's figures"
+					: null
 	);
 
 	// Previews follow the amount, one RPC per pause in typing rather than per
@@ -157,6 +172,12 @@
 			<Alert variant="error" title="Transaction not started">{startError}</Alert>
 		{/if}
 
+		{#if loadError}
+			<Alert variant="error" title={loadError}>
+				<Button variant="secondary" size="sm" onclick={() => sbold.fetchAll()}>Retry</Button>
+			</Alert>
+		{/if}
+
 		<!-- Position Overview -->
 		<div class="position-card">
 			<div class="position-header">
@@ -171,10 +192,10 @@
 				<div class="stat">
 					<span class="stat-label">sBOLD Balance</span>
 					<span class="stat-value">
-						{#if sbold.positionLoading}
-							<span class="loading">...</span>
-						{:else if sbold.hasPosition}
+						{#if sbold.hasPosition}
 							<Amount value={Number(sbold.sboldBalance) / 1e18} decimals={4} /> sBOLD
+						{:else if sbold.positionLoading}
+							<span class="loading">...</span>
 						{:else}
 							—
 						{/if}
@@ -183,10 +204,10 @@
 				<div class="stat">
 					<span class="stat-label">BOLD Value</span>
 					<span class="stat-value">
-						{#if sbold.positionLoading}
-							<span class="loading">...</span>
-						{:else if sbold.hasPosition}
+						{#if sbold.hasPosition}
 							<Amount value={Number(sbold.boldValue) / 1e18} decimals={2} /> BOLD
+						{:else if sbold.positionLoading}
+							<span class="loading">...</span>
 						{:else}
 							—
 						{/if}
@@ -195,20 +216,22 @@
 				<div class="stat">
 					<span class="stat-label">Exchange Rate</span>
 					<span class="stat-value">
-						{#if sbold.statsLoading}
+						{#if sbold.sboldRate !== null}
+							1 sBOLD = <Amount value={sbold.sboldRate} decimals={4} /> BOLD
+						{:else if sbold.statsLoading}
 							<span class="loading">...</span>
 						{:else}
-							1 sBOLD = <Amount value={sbold.sboldRate} decimals={4} /> BOLD
+							—
 						{/if}
 					</span>
 				</div>
 				<div class="stat">
 					<span class="stat-label">Current APR</span>
 					<span class="stat-value apr">
-						{#if sbold.statsLoading}
-							<span class="loading">...</span>
-						{:else if sbold.apr > 0}
+						{#if sbold.apr !== null && sbold.apr > 0}
 							<Amount value={sbold.apr} decimals={1} suffix="%" />
+						{:else if sbold.statsLoading}
+							<span class="loading">...</span>
 						{:else}
 							—
 						{/if}
@@ -241,7 +264,14 @@
 								: ''}
 					/>
 
-					{#if depositPreview.current && depositWei > 0n}
+					{#if depositPreview.failed && depositWei > 0n}
+						<div class="preview">
+							<div class="preview-row">
+								<span class="preview-label">You will receive</span>
+								<span class="preview-value">Preview unavailable</span>
+							</div>
+						</div>
+					{:else if depositPreview.current && depositWei > 0n}
 						<div class="preview">
 							<div class="preview-row">
 								<span class="preview-label">You will receive</span>
@@ -281,7 +311,7 @@
 						bind:value={redeemAmount}
 						symbol="sBOLD"
 						label="Redeem Amount"
-						maxValue={sbold.sboldBalance > 0n ? formatEther(sbold.sboldBalance) : ''}
+						maxValue={sbold.sboldBalance ? formatEther(sbold.sboldBalance) : ''}
 						error={isInvalidNumber(redeemAmount)
 							? INVALID_NUMBER_MESSAGE
 							: exceedsBalance(redeemWei, sbold.sboldBalance)
@@ -289,7 +319,14 @@
 								: ''}
 					/>
 
-					{#if redeemPreview.current && redeemWei > 0n}
+					{#if redeemPreview.failed && redeemWei > 0n}
+						<div class="preview">
+							<div class="preview-row">
+								<span class="preview-label">You will receive</span>
+								<span class="preview-value">Preview unavailable</span>
+							</div>
+						</div>
+					{:else if redeemPreview.current && redeemWei > 0n}
 						<div class="preview">
 							<div class="preview-row">
 								<span class="preview-label">You will receive</span>
