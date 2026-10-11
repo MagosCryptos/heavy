@@ -72,7 +72,7 @@ let cleanup: (() => void) | null = null;
 // Mounting a route page pulls the whole form tree.
 const MOUNT_TEST_TIMEOUT = 30_000;
 
-async function mountPage(trove = makeTrove()) {
+async function mountPage(trove = makeTrove(), context: Record<string, unknown> = {}) {
 	const { mount, unmount } = await import('svelte');
 	const Page = (await import('../../../src/routes/loan/close/+page.svelte')).default;
 
@@ -81,7 +81,9 @@ async function mountPage(trove = makeTrove()) {
 	const component = mount(Page, {
 		target,
 		props: {},
-		context: new Map([['loan', { trove, loan: makeLoan(trove) }]])
+		context: new Map([
+			['loan', { trove, loan: makeLoan(trove), mode: 'borrow', leverable: true, ...context }]
+		])
 	});
 
 	cleanup = () => {
@@ -192,11 +194,36 @@ describe('close loan tab', () => {
 		'needs no BOLD to repay from collateral',
 		async () => {
 			boldBalance = 0n;
-			const target = await mountPage(makeTrove({ mightBeLeveraged: true }));
+			const target = await mountPage(makeTrove(), { mode: 'multiply' });
 			await confirm(target);
 			await tick();
 
 			expect(target.textContent).not.toContain('Insufficient BOLD balance');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The default followed the subgraph's mightBeLeveraged flag, whatever the
+	// loan was shown as
+	it(
+		'repays from collateral by default for a multiply position, from the wallet for a loan',
+		async () => {
+			const repayToggle = (target: HTMLElement) =>
+				target.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[0]!;
+
+			const multiply = await mountPage(makeTrove(), { mode: 'multiply' });
+			expect(repayToggle(multiply).checked).toBe(true);
+			cleanup?.();
+
+			const flaggedLoan = await mountPage(makeTrove({ mightBeLeveraged: true }), {
+				mode: 'borrow'
+			});
+			expect(repayToggle(flaggedLoan).checked).toBe(false);
+			cleanup?.();
+
+			// The zapper can't close it from collateral
+			const notLeverable = await mountPage(makeTrove(), { mode: 'multiply', leverable: false });
+			expect(repayToggle(notLeverable).checked).toBe(false);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

@@ -2,12 +2,20 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { onMount } from 'svelte';
+	import { getLoanContext } from './+layout.svelte';
 
-	// Redirect to colldebt tab by default, preserving the ?coll=..&trove=..
-	// selector so a deep link / reload of /loan doesn't drop to the first trove.
-	onMount(() => {
-		goto(resolve('loan/colldebt/') + page.url.search, { replace: true });
+	// Open the loan's default tab: Leverage for a multiply position, else
+	// Update Loan. The layout renders this page only once a live loan is
+	// loaded. Keep the ?coll=..&trove=.. selector, so a deep link or a reload
+	// of /loan doesn't drop to the first trove.
+	const ctx = getLoanContext();
+	let redirected = false;
+
+	$effect(() => {
+		const tab = ctx.defaultTab;
+		if (tab === null || redirected) return;
+		redirected = true;
+		goto(resolve(`loan/${tab}/`) + page.url.search, { replace: true });
 	});
 </script>
 

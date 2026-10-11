@@ -367,4 +367,71 @@ describe('/loan: which loan it shows', () => {
 			MOUNT_TEST_TIMEOUT
 		);
 	});
+	describe('borrow and multiply views', () => {
+		const label = (target: HTMLElement) =>
+			target.querySelector('.collateral-label')?.textContent?.trim();
+		const toggle = (target: HTMLElement, text: string) =>
+			[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === text);
+
+		beforeEach(() => localStorage.clear());
+
+		// 10 ETH against 10,000 BOLD at $3,000: 1.5x, 6.6667 ETH of equity
+		it(
+			'shows a loan the subgraph flags as leveraged as a multiply position',
+			async () => {
+				const target = await mountLayout('?coll=0&trove=5');
+				const header = target.querySelector('.collateral-details')!.textContent!;
+
+				expect(label(target)).toBe('Multiply · Net value');
+				expect(header.replace(/\s+/g, ' ')).toContain('6.6667');
+				expect(target.querySelector('.leverage-factor')?.textContent).toBe('1.5x');
+				expect(target.textContent).toContain('Exposure');
+				expect(toggle(target, 'Show as BOLD loan')).toBeDefined();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'switches view, and remembers the choice for this loan',
+			async () => {
+				const target = await mountLayout('?coll=2&trove=2');
+				expect(label(target)).toBe('BOLD loan · Collateral');
+				expect(target.textContent).not.toContain('Exposure');
+
+				toggle(target, 'Show as Multiply position')!.click();
+				const { flushSync } = await import('svelte');
+				flushSync();
+				expect(label(target)).toBe('Multiply · Net value');
+				cleanup?.();
+
+				const remounted = await mountLayout('?coll=2&trove=2');
+				expect(label(remounted)).toBe('Multiply · Net value');
+				expect(toggle(remounted, 'Show as BOLD loan')).toBeDefined();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'keeps working when the browser refuses storage',
+			async () => {
+				const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+					throw new DOMException('denied', 'SecurityError');
+				});
+				const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+					throw new DOMException('denied', 'SecurityError');
+				});
+				try {
+					const target = await mountLayout('?coll=2&trove=2');
+					toggle(target, 'Show as Multiply position')!.click();
+					const { flushSync } = await import('svelte');
+					flushSync();
+					expect(label(target)).toBe('Multiply · Net value');
+				} finally {
+					setItem.mockRestore();
+					getItem.mockRestore();
+				}
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 });

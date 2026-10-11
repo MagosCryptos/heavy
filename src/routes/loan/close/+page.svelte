@@ -89,11 +89,12 @@
 	// A leveraged trove holds no BOLD to repay with, so the plain closeTrove
 	// path (which pulls BOLD from the wallet) is unusable for it. Offer a
 	// "repay from collateral" close that flash-loans collateral, swaps it to
-	// BOLD to clear the debt, and returns the rest — defaulting on for troves
-	// the subgraph flags as leveraged, mirroring the reference frontend.
-	const isLeveraged = $derived(loanContext.trove?.mightBeLeveraged ?? false);
+	// BOLD to clear the debt, and returns the rest — defaulting on for a loan
+	// shown as a multiply position, as the reference frontend does, when the
+	// zapper can act on it.
+	const isMultiply = $derived(loanContext.mode === 'multiply' && loanContext.leverable === true);
 	let repayOverride = $state<boolean | null>(null);
-	const repayFromCollateral = $derived(repayOverride ?? isLeveraged);
+	const repayFromCollateral = $derived(repayOverride ?? isMultiply);
 
 	// Live quote for the collateral-repay path: the collateral to flash-loan
 	// (ExchangeHelpersV2 quote for debt + slippage) and the collateral left for

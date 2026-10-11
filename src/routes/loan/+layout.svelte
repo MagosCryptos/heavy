@@ -2,6 +2,7 @@
 	import { setContext, getContext } from 'svelte';
 	import type { FormattedTrove } from '#lib/graphql/index.js';
 	import type { LoanView } from '#lib/utils/loanView.js';
+	import type { LoanMode } from '#lib/utils/loanMode.js';
 
 	const LOAN_CONTEXT_KEY = 'loan';
 
@@ -13,6 +14,10 @@
 		/** The leverable read failed, and the subgraph doesn't flag the loan */
 		leverableFailed: boolean;
 		retryLeverable: () => void;
+		/** Shown as a BOLD loan or as a Multiply position (display only) */
+		mode: LoanMode;
+		/** The tab /loan opens on; null while that isn't known yet */
+		defaultTab: 'colldebt' | 'leverage' | null;
 	}
 
 	export function getLoanContext(): LoanContext {
@@ -31,7 +36,8 @@
 	import { troves, prices, shutdown, protocolStats, wallet } from '#lib/stores/index.js';
 	import { buildLoanView } from '#lib/utils/loanView.js';
 	import { isLiveTroveStatus } from '#lib/graphql/index.js';
-	import { getRedemptionRisk } from '#lib/utils/risk.js';
+	import { getBranchMCR, getLoanDetails, getRedemptionRisk } from '#lib/utils/risk.js';
+	import { readLoanMode, writeLoanMode } from '#lib/utils/loanMode.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import {
 		txContext,
@@ -162,6 +168,35 @@
 	);
 	const leverable = $derived(canLever.current ?? (userTrove?.mightBeLeveraged ? true : null));
 
+	// Borrow or multiply view, as upstream's loan screen has: the choice made
+	// for this loan, else the subgraph's guess from how it was opened
+	let chosenModes = $state<Record<string, LoanMode>>({});
+	const modeKey = $derived(userTrove ? `${userTrove.collateralIndex}:${userTrove.troveId}` : null);
+	const mode = $derived.by<LoanMode>(() => {
+		if (!userTrove || modeKey === null) return 'borrow';
+		return (
+			chosenModes[modeKey] ??
+			readLoanMode(userTrove.collateralIndex, userTrove.troveId) ??
+			(userTrove.mightBeLeveraged ? 'multiply' : 'borrow')
+		);
+	});
+
+	function toggleMode() {
+		if (!userTrove || modeKey === null) return;
+		const next: LoanMode = mode === 'multiply' ? 'borrow' : 'multiply';
+		chosenModes[modeKey] = next;
+		writeLoanMode(userTrove.collateralIndex, userTrove.troveId, next);
+	}
+
+	// A multiply position opens on its Leverage tab, once the zapper is known
+	// to be able to lever it
+	const defaultTab = $derived.by<'colldebt' | 'leverage' | null>(() => {
+		if (mode !== 'multiply' || isZombie) return 'colldebt';
+		if (leverable === true) return 'leverage';
+		if (leverable === false || canLever.failed) return 'colldebt';
+		return null;
+	});
+
 	const tabs = $derived([
 		{ id: 'colldebt', label: 'Update Loan' },
 		{ id: 'rate', label: 'Interest Rate' },
@@ -209,8 +244,31 @@
 		get leverableFailed() {
 			return canLever.failed && leverable === null;
 		},
-		retryLeverable: () => canLever.refresh()
+		retryLeverable: () => canLever.refresh(),
+		get mode() {
+			return mode;
+		},
+		get defaultTab() {
+			return defaultTab;
+		}
 	} satisfies LoanContext);
+
+	// What the multiply view shows: the equity in collateral terms and the
+	// leverage (upstream's "Net value"), with the collateral as exposure
+	const loanDetails = $derived(
+		getLoanDetails(
+			loan.collateralAmount,
+			loan.debtAmount,
+			loan.interestRate,
+			getBranchMCR(loan.branchId),
+			prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null
+		)
+	);
+	const leverageFactor = $derived(
+		loanDetails.leverageFactor !== null && Number.isFinite(loanDetails.leverageFactor)
+			? loanDetails.leverageFactor
+			: null
+	);
 
 	// Redemption risk: how exposed this trove is to BOLD redemptions, which
 	// consume the lowest interest-rate troves first. Null until bracket data
@@ -314,8 +372,26 @@
 				<div class="collateral-info">
 					<TokenIcon symbol={loan.collateralSymbol} size="lg" />
 					<div class="collateral-details">
-						<span class="collateral-label">Collateral</span>
-						<TokenAmount value={loan.collateralAmount} symbol={loan.collateralSymbol} size="lg" />
+						{#if mode === 'multiply'}
+							<span class="collateral-label">Multiply · Net value</span>
+							<div class="net-value">
+								{#if loanDetails.depositPreLeverage !== null}
+									<TokenAmount
+										value={loanDetails.depositPreLeverage}
+										symbol={loan.collateralSymbol}
+										size="lg"
+									/>
+								{:else}
+									<span>—</span>
+								{/if}
+								{#if leverageFactor !== null}
+									<span class="leverage-factor">{leverageFactor.toFixed(1)}x</span>
+								{/if}
+							</div>
+						{:else}
+							<span class="collateral-label">BOLD loan · Collateral</span>
+							<TokenAmount value={loan.collateralAmount} symbol={loan.collateralSymbol} size="lg" />
+						{/if}
 					</div>
 				</div>
 				{#if loan.riskLevel !== null}
@@ -324,6 +400,12 @@
 			</div>
 
 			<div class="loan-stats">
+				{#if mode === 'multiply'}
+					<div class="stat">
+						<span class="stat-label">Exposure</span>
+						<TokenAmount value={loan.collateralAmount} symbol={loan.collateralSymbol} />
+					</div>
+				{/if}
 				<div class="stat">
 					<span class="stat-label">Debt</span>
 					<TokenAmount value={loan.debtAmount} symbol="BOLD" />
@@ -355,6 +437,12 @@
 						/>
 					</div>
 				{/if}
+			</div>
+
+			<div class="loan-mode">
+				<Button variant="tertiary" size="sm" onclick={toggleMode}>
+					{mode === 'multiply' ? 'Show as BOLD loan' : 'Show as Multiply position'}
+				</Button>
 			</div>
 		</div>
 
@@ -452,6 +540,22 @@
 	.collateral-label {
 		font-size: var(--text-sm);
 		color: var(--color-content-alt);
+	}
+
+	.net-value {
+		display: flex;
+		align-items: baseline;
+		gap: var(--space-12);
+	}
+
+	.leverage-factor {
+		font-size: var(--text-lg);
+		font-weight: var(--weight-medium);
+	}
+
+	.loan-mode {
+		display: flex;
+		justify-content: flex-end;
 	}
 
 	.loan-stats {
