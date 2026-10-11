@@ -333,6 +333,21 @@ describe('loan leverage page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The slider printed its own bounds under the page's range labels: "1"
+	// and "6.000000010909091"
+	it(
+		'labels the range once, rounded',
+		async () => {
+			const target = await mountPage();
+			const text = target.textContent!.replace(/\s+/g, ' ');
+
+			expect(text).toContain('6.0x (Max)');
+			expect(text).not.toContain('6.0000000');
+			expect(target.querySelector('.slider-range')).toBeNull();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// $2,000 at 110%: 3x liquidates at $1,466.67; the limit is the opening one
 	it(
 		'sets the target leverage from a typed liquidation price',

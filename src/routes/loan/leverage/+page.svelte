@@ -369,6 +369,7 @@
 			min={1}
 			max={maxLeverage}
 			step={0.1}
+			showRange={false}
 		/>
 		<div class="leverage-range">
 			<span>1x (No leverage)</span>
