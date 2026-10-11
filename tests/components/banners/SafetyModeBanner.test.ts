@@ -36,6 +36,8 @@ describe('SafetyModeBanner', () => {
 		const banner = target.querySelector('.info-banner');
 		expect(banner).toBeTruthy();
 		expect(banner?.textContent).toContain('ETH branch is in Safety Mode');
+		// The one-line label narrow screens show instead of the message
+		expect(target.querySelector('.link-label-mobile')?.textContent).toBe('Safety Mode active');
 
 		unmount(component);
 	});

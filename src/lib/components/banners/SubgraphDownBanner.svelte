@@ -7,6 +7,7 @@
 	show={subgraphHealth.isDown}
 	variant="info"
 	linkLabel="Learn more"
+	linkLabelMobile="Some data temporarily unavailable"
 	linkHref="https://docs.liquity.org/v2-faq/borrowing-and-liquidations#what-happens-when-the-graph-is-down"
 >
 	{#snippet icon()}
@@ -27,6 +28,6 @@
 		</svg>
 	{/snippet}
 	{#snippet message()}
-		Some data is not currently available (The Graph). Functionality might be limited.
+		Some data is currently unavailable (The Graph), functionality might be limited.
 	{/snippet}
 </InfoBanner>

@@ -14,6 +14,7 @@
 	show={visibleBranches.length > 0}
 	variant="error"
 	linkLabel="Learn more"
+	linkLabelMobile="Safety Mode active"
 	linkHref="https://docs.liquity.org/v2-faq/borrowing-and-liquidations#what-is-safety-mode"
 >
 	{#snippet icon()}

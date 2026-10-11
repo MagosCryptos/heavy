@@ -7,6 +7,7 @@
 	show={shutdown.isAnyShutdown}
 	variant="error"
 	linkLabel="Learn more"
+	linkLabelMobile="Shutdown Mode active"
 	linkHref="https://docs.liquity.org/v2-faq/borrowing-and-liquidations#what-is-shutdown-mode"
 >
 	{#snippet icon()}

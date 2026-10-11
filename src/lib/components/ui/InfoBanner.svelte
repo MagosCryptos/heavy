@@ -6,6 +6,8 @@
 		icon?: Snippet;
 		message: Snippet;
 		linkLabel?: string;
+		/** Shown instead of the message and linkLabel on narrow screens, on one line */
+		linkLabelMobile?: string;
 		linkHref?: string;
 		variant?: 'warning' | 'error' | 'info' | 'success';
 		/** Shows a close button that calls this */
@@ -17,6 +19,7 @@
 		icon,
 		message,
 		linkLabel,
+		linkLabelMobile,
 		linkHref,
 		variant = 'warning',
 		onDismiss
@@ -30,6 +33,7 @@
 		class:error={variant === 'error'}
 		class:info={variant === 'info'}
 		class:success={variant === 'success'}
+		class:compact={!!(linkLabelMobile && linkLabel && linkHref)}
 		role={variant === 'error' ? 'alert' : 'status'}
 		aria-live={variant === 'error' ? 'assertive' : 'polite'}
 	>
@@ -43,7 +47,12 @@
 		</span>
 		{#if linkLabel && linkHref}
 			<a href={linkHref} target="_blank" rel="noopener noreferrer" class="link">
-				{linkLabel}
+				{#if linkLabelMobile}
+					<span class="link-label">{linkLabel}</span>
+					<span class="link-label-mobile">{linkLabelMobile}</span>
+				{:else}
+					{linkLabel}
+				{/if}
 			</a>
 		{/if}
 		{#if onDismiss}
@@ -101,6 +110,22 @@
 
 	.link:hover {
 		opacity: 0.8;
+	}
+
+	.link-label-mobile {
+		display: none;
+	}
+
+	@media (max-width: 640px) {
+		.compact .message,
+		.compact .link-label {
+			display: none;
+		}
+
+		.compact .link-label-mobile {
+			display: inline;
+			white-space: nowrap;
+		}
 	}
 
 	.dismiss {

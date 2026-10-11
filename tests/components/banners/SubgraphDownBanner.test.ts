@@ -33,6 +33,14 @@ describe('SubgraphDownBanner', () => {
 		expect(target.querySelector('a.link')?.getAttribute('href')).toContain(
 			'#what-happens-when-the-graph-is-down'
 		);
+		// Upstream's wording, word for word
+		expect(target.querySelector('.message')?.textContent?.trim()).toBe(
+			'Some data is currently unavailable (The Graph), functionality might be limited.'
+		);
+		// The one-line label narrow screens show instead of the message
+		expect(target.querySelector('.link-label-mobile')?.textContent).toBe(
+			'Some data temporarily unavailable'
+		);
 
 		unmount(component);
 	});

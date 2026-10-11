@@ -38,6 +38,8 @@ describe('ShutdownModeBanner', () => {
 		expect(target.querySelector('a.link')?.getAttribute('href')).toContain(
 			'#what-is-shutdown-mode'
 		);
+		// The one-line label narrow screens show instead of the message
+		expect(target.querySelector('.link-label-mobile')?.textContent).toBe('Shutdown Mode active');
 
 		unmount(component);
 	});
