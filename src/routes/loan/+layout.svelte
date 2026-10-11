@@ -521,8 +521,10 @@
 
 	.loan-header {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: space-between;
 		align-items: center;
+		gap: var(--space-12);
 	}
 
 	.collateral-info {
@@ -544,6 +546,7 @@
 
 	.net-value {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: baseline;
 		gap: var(--space-12);
 	}
