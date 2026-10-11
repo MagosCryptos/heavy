@@ -52,7 +52,21 @@ const zombieWsteth = makeTrove({
 	isZombie: true
 });
 
+const liquidatedWsteth = makeTrove({
+	id: '1:4',
+	troveId: '4',
+	collateralIndex: 1,
+	collateralSymbol: 'WSTETH',
+	status: 'liquidated',
+	deposit: 0n,
+	debt: 0n
+});
+
+const ACCOUNT = '0x1111111111111111111111111111111111111111';
+
 let cleanup: (() => void) | null = null;
+let readSurplus: ReturnType<typeof vi.fn>;
+let startFlow: ReturnType<typeof vi.fn>;
 
 // Mounting a route layout pulls the whole component tree.
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -84,7 +98,7 @@ describe('/loan: which loan it shows', () => {
 	beforeEach(() => {
 		vi.resetModules();
 
-		const all = [closedEth, openReth, zombieWsteth];
+		const all = [closedEth, openReth, zombieWsteth, liquidatedWsteth];
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
 				address: '0x1111111111111111111111111111111111111111',
@@ -102,6 +116,14 @@ describe('/loan: which loan it shows', () => {
 			prices: { getPrice: () => 3000 },
 			shutdown: { isBranchShutdown: () => false },
 			protocolStats: { lastUpdated: new Date(), fetchStats: vi.fn(), getDebtInFront: () => null }
+		}));
+
+		readSurplus = vi.fn().mockResolvedValue(0n);
+		startFlow = vi.fn().mockResolvedValue(true);
+		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+			getCollateralSurplus: readSurplus,
+			txContext: { startFlow, isOpen: false, flow: null }
 		}));
 	});
 
@@ -191,6 +213,81 @@ describe('/loan: which loan it shows', () => {
 
 			expect(target.textContent).toContain('RETH');
 			expect(target.querySelector('.tab-body')).not.toBeNull();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+	// The surplus could only be claimed from /account; the loan page said
+	// "This loan was liquidated." and nothing else
+	it(
+		"offers to claim what's left of a liquidated loan's collateral",
+		async () => {
+			readSurplus.mockResolvedValue(WAD / 2n);
+			const target = await mountLayout('?coll=1&trove=4');
+
+			const claim = await vi.waitFor(() => {
+				const button = [...target.querySelectorAll('button')].find(
+					(b) => b.textContent?.trim() === 'Claim remaining collateral'
+				);
+				if (!button) throw new Error('no claim button yet');
+				return button;
+			});
+			expect(readSurplus).toHaveBeenCalledWith(1, ACCOUNT);
+			const surplus = target.querySelector('.surplus')!.textContent!.replace(/\s+/g, ' ');
+			expect(surplus).toContain('0.5');
+			expect(surplus).toContain('WSTETH');
+
+			claim.click();
+			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+			expect(startFlow.mock.calls[0][0]).toEqual({
+				flowId: 'claimCollateralSurplus',
+				account: ACCOUNT,
+				branchId: 1
+			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'offers no claim when the liquidation left nothing over',
+		async () => {
+			const target = await mountLayout('?coll=1&trove=4');
+
+			await vi.waitFor(() => expect(readSurplus).toHaveBeenCalledWith(1, ACCOUNT));
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			expect(target.textContent).toContain('This loan was liquidated.');
+			expect(target.textContent).not.toContain('Claim remaining collateral');
+			expect(target.textContent).not.toContain("Couldn't check");
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		"says when it couldn't check for a surplus, and retries",
+		async () => {
+			readSurplus.mockRejectedValueOnce(new Error('fetch failed'));
+			const target = await mountLayout('?coll=1&trove=4');
+
+			await vi.waitFor(() =>
+				expect(target.textContent).toContain(
+					"Couldn't check for collateral left over from the liquidation."
+				)
+			);
+			readSurplus.mockResolvedValue(WAD);
+			[...target.querySelectorAll('button')]
+				.find((b) => b.textContent?.trim() === 'Retry')!
+				.click();
+			await vi.waitFor(() => expect(target.textContent).toContain('Claim remaining collateral'));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'reads no surplus for a loan that was closed, not liquidated',
+		async () => {
+			await mountLayout('?coll=0&trove=1');
+			await new Promise((resolve) => setTimeout(resolve, 0));
+
+			expect(readSurplus).not.toHaveBeenCalled();
 		},
 		MOUNT_TEST_TIMEOUT
 	);

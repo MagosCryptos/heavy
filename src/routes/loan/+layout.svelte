@@ -22,6 +22,15 @@
 	import { buildLoanView } from '#lib/utils/loanView.js';
 	import { isLiveTroveStatus } from '#lib/graphql/index.js';
 	import { getRedemptionRisk } from '#lib/utils/risk.js';
+	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import {
+		txContext,
+		getClaimCollateralSurplusFlowDefinition,
+		getCollateralSurplus,
+		describeFlowStartError,
+		type ClaimCollateralSurplusRequest
+	} from '#lib/transactions/index.js';
+	import { formatEther } from 'viem';
 	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import type { Snippet } from 'svelte';
 
@@ -73,6 +82,48 @@
 	const closedStatus = $derived(
 		userTrove && !isLiveTroveStatus(userTrove.status) ? userTrove.status : null
 	);
+
+	// A liquidation can leave collateral over, held for the owner per branch.
+	// It could only be claimed from /account; upstream offers it here.
+	const surplusBranch = $derived(
+		closedStatus === 'liquidated' && userTrove ? (userTrove.collateralIndex as BranchId) : null
+	);
+	const surplus = new AsyncValue(
+		() => {
+			const account = wallet.address;
+			const branchId = surplusBranch;
+			return account && branchId !== null ? () => getCollateralSurplus(branchId, account) : null;
+		},
+		{ label: 'read collateral surplus' }
+	);
+	// The ETH branch holds and pays out WETH
+	const surplusSymbol = $derived(
+		userTrove?.collateralSymbol === 'ETH' ? 'WETH' : (userTrove?.collateralSymbol ?? '')
+	);
+	let isClaiming = $state(false);
+	let claimStartError = $state<string | null>(null);
+
+	async function claimSurplus() {
+		const account = wallet.address;
+		if (!account || surplusBranch === null) return;
+		isClaiming = true;
+		claimStartError = null;
+		try {
+			const request: ClaimCollateralSurplusRequest = {
+				flowId: 'claimCollateralSurplus',
+				account,
+				branchId: surplusBranch
+			};
+			await txContext.startFlow(request, getClaimCollateralSurplusFlowDefinition(request), {
+				onSuccess: () => surplus.refresh()
+			});
+		} catch (error) {
+			console.error('Failed to claim surplus:', error);
+			claimStartError = describeFlowStartError(error);
+		} finally {
+			isClaiming = false;
+		}
+	}
 
 	// A redemption that pushed debt under MIN_DEBT leaves the trove zombie: the
 	// protocol treats it as inactive and rejects adjustTrove, so both lever
@@ -190,7 +241,35 @@
 	{:else if closedStatus}
 		<div class="loan-state">
 			<p>{closedStatus === 'liquidated' ? 'This loan was liquidated.' : 'This loan is closed.'}</p>
-			<Button variant="primary" onclick={() => goto(resolve('account/'))}>View Account</Button>
+			{#if closedStatus === 'liquidated'}
+				{#if surplus.current !== null && surplus.current > 0n}
+					<div class="surplus">
+						<span class="stat-label">Remaining collateral</span>
+						<TokenAmount
+							value={Number(formatEther(surplus.current))}
+							symbol={surplusSymbol}
+							size="lg"
+						/>
+						<p class="surplus-note">
+							Collateral left over after the liquidation can be claimed back. If several of your
+							loans on this branch were liquidated, this claims what is left of all of them.
+						</p>
+						{#if claimStartError}
+							<Alert variant="error">{claimStartError}</Alert>
+						{/if}
+						<Button variant="primary" onclick={claimSurplus} disabled={isClaiming}>
+							Claim remaining collateral
+						</Button>
+					</div>
+				{:else if surplus.failed}
+					<p>Couldn't check for collateral left over from the liquidation.</p>
+					<Button variant="secondary" size="sm" onclick={() => surplus.refresh()}>Retry</Button>
+				{/if}
+			{/if}
+			<Button
+				variant={surplus.current ? 'secondary' : 'primary'}
+				onclick={() => goto(resolve('account/'))}>View Account</Button
+			>
 		</div>
 	{:else}
 		<!-- Loan Overview Card -->
@@ -286,6 +365,23 @@
 		padding: var(--space-48) var(--space-24);
 		color: var(--color-content-alt);
 		text-align: center;
+	}
+
+	.surplus {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-12);
+		max-width: 420px;
+		padding: var(--space-24);
+		background-color: var(--color-surface);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+	}
+
+	.surplus-note {
+		margin: 0;
+		font-size: var(--text-sm);
 	}
 
 	.loan-card {
