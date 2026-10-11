@@ -5,13 +5,15 @@
 	import { Button } from '#lib/components/ui/index.js';
 </script>
 
-<Screen title="Legacy Positions" subtitle="Migrate your Liquity V1 positions to V2">
+<Screen title="Legacy Positions" subtitle="The earlier Liquity V2 deployment">
 	<div class="legacy-container">
 		<div class="empty-state">
-			<p>No Liquity V1 positions were found for this wallet.</p>
-			<p class="hint">
-				Migrating V1 troves and LQTY staking is not yet available in this interface.
+			<!-- Nothing is read yet, so never claim there is nothing to manage -->
+			<p>
+				Positions on the earlier Liquity V2 deployment (its loans, Stability Pool deposits and
+				staked LQTY) can't be managed here yet.
 			</p>
+			<p class="hint">This page doesn't check whether this wallet has any.</p>
 			<Button variant="primary" onclick={() => goto(resolve('/'))}>Go to Dashboard</Button>
 		</div>
 	</div>
