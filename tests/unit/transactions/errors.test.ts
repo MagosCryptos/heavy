@@ -70,6 +70,17 @@ describe('describeTxError', () => {
 		expect(describeTxError(error)).toBe('A loan with this ID already exists for your account.');
 	});
 
+	// It used to say "That repays more than the loan owes", which is the
+	// opposite: the repayment is too small for the collateral taken out
+	it('explains the below-critical-ratio rule behind a repayment that is too small', () => {
+		const abi = withProtocolErrors(LeverageWETHZapper);
+		const data = encodeErrorResult({ abi, errorName: 'RepaymentNotMatchingCollWithdrawal' });
+
+		expect(describeTxError(revert(data, abi))).toBe(
+			'The branch is below its critical collateral ratio, so withdrawing collateral needs a repayment worth at least as much.'
+		);
+	});
+
 	it('rewords a known revert string', () => {
 		const data = encodeErrorResult({
 			abi: [{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }],

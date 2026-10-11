@@ -85,7 +85,8 @@ const CUSTOM_ERROR_MESSAGES: Record<string, string> = {
 	UpfrontFeeTooHigh: 'The upfront fee rose above the limit set for this transaction. Try again.',
 	NotEnoughBoldBalance: 'Not enough BOLD in the wallet.',
 	CollWithdrawalTooHigh: 'That is more collateral than the loan holds.',
-	RepaymentNotMatchingCollWithdrawal: 'That repays more than the loan owes.',
+	RepaymentNotMatchingCollWithdrawal:
+		'The branch is below its critical collateral ratio, so withdrawing collateral needs a repayment worth at least as much.',
 	TroveNotActive: 'This loan is not active.',
 	TroveNotOpen: 'This loan is not open.',
 	TroveInBatch: 'This loan is in a batch. Leave the batch first.',
