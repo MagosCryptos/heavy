@@ -358,9 +358,9 @@ describe('multiply form: preview and submit from the quote', () => {
 			});
 
 			const target = await mountPage();
-			const [depositInput, rate] = target.querySelectorAll<HTMLInputElement>(
-				'input[inputmode="decimal"]'
-			);
+			const [depositInput, rate] = [
+				...target.querySelectorAll<HTMLInputElement>('input[inputmode="decimal"]')
+			].filter((input) => !input.closest('.liquidation-price'));
 			setInput(depositInput!, '1,5');
 			setInput(rate!, '5,6');
 
@@ -405,4 +405,79 @@ describe('multiply form: preview and submit from the quote', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+	describe('leverage bounds and the liquidation-price field', () => {
+		const sliderValue = (target: HTMLElement) =>
+			target.querySelector('.slider-value')?.textContent?.trim();
+		const liquidationField = (target: HTMLElement) =>
+			target.querySelector<HTMLInputElement>('.liquidation-price input')!;
+
+		// The slider stopped at 5x, though ETH's opening limit is 6x
+		it(
+			"reaches ETH's 6.0x opening limit",
+			async () => {
+				const target = await mountPage();
+				const slider = target.querySelector<HTMLInputElement>('input[type="range"]')!;
+
+				expect(Number(slider.max)).toBeCloseTo(6, 6);
+				setInput(slider, slider.max);
+				await vi.waitFor(() => expect(sliderValue(target)).toBe('6.0x'));
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'keeps the LST limit at 4.2x',
+			async () => {
+				collateral = 'wsteth';
+				const target = await mountPage();
+				const slider = target.querySelector<HTMLInputElement>('input[type="range"]')!;
+
+				expect(Number(slider.max)).toBeCloseTo(4.235, 3);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// $2,000 at 110%: 3x liquidates at $1,466.67, and 2x (the default) at $1,100
+		it(
+			'sets the leverage from a typed liquidation price',
+			async () => {
+				const target = await mountPage();
+				const field = liquidationField(target);
+				expect(field.value).toBe('1100.00');
+
+				field.dispatchEvent(new FocusEvent('focus'));
+				setInput(field, '1466.67');
+				await vi.waitFor(() => expect(sliderValue(target)).toBe('3.0x'));
+
+				// No leverage gets past price × MCR, so it asks for the most
+				setInput(field, '2500');
+				await vi.waitFor(() => expect(sliderValue(target)).toBe('6.0x'));
+
+				// Too low for the 1.1x minimum
+				setInput(field, '10');
+				await vi.waitFor(() => expect(sliderValue(target)).toBe('1.1x'));
+				// What was typed stays while the field has focus
+				expect(field.value).toBe('10');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			"shows the previewed position's liquidation price when not being typed in",
+			async () => {
+				mockCalculateLeverageParams.mockResolvedValue({
+					flashLoanAmount: E18,
+					boldAmount: 2200n * E18,
+					totalDeposit: 2n * E18,
+					priceImpact: 0
+				});
+				const target = await mountPage();
+				setInput(deposit(target), '1');
+
+				// 2,200 BOLD × 110% over 2 ETH
+				await vi.waitFor(() => expect(liquidationField(target).value).toBe('1210.00'), QUOTE_WAIT);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 });

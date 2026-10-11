@@ -8,7 +8,8 @@
 		AmountInput,
 		InterestRateField,
 		CollateralSelector,
-		RiskAcknowledgment
+		RiskAcknowledgment,
+		LiquidationPriceInput
 	} from '#lib/components/forms/index.js';
 	import { Amount, RiskBadge } from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
@@ -53,6 +54,7 @@
 	import {
 		LEVERAGE_FACTOR_MIN,
 		getMaxLeverageFactor,
+		getLiquidationPriceFromLeverage,
 		roundLeverageFactor
 	} from '#lib/utils/leverage.js';
 	import {
@@ -246,6 +248,15 @@
 	const liquidationPrice = $derived(
 		getLiquidationPrice(totalExposure, debtAmount, minCollRatio) ?? 0
 	);
+	// What the liquidation-price field shows: the previewed position's, or,
+	// before a deposit is typed, the one the chosen leverage implies
+	const fieldLiquidationPrice = $derived(
+		!hasPrice
+			? null
+			: depositBigInt > 0n
+				? liquidationPrice
+				: getLiquidationPriceFromLeverage(leverageFactor, collateralPrice, minCollRatio)
+	);
 
 	// LTV = debt / (totalDeposit * price)
 	const ltv = $derived(
@@ -403,12 +414,21 @@
 			onchange={handleLeverageChange}
 			disabled={isSubmitting}
 			min={LEVERAGE_FACTOR_MIN}
-			max={Math.min(maxLeverage, 5)}
+			max={maxLeverage}
 			step={0.1}
 			label="Leverage"
 			valueLabel="{leverageFactor.toFixed(1)}x"
 			minLabel="{LEVERAGE_FACTOR_MIN}x"
-			maxLabel="{Math.min(maxLeverage, 5).toFixed(1)}x"
+			maxLabel="{maxLeverage.toFixed(1)}x"
+		/>
+		<LiquidationPriceInput
+			liquidationPrice={fieldLiquidationPrice}
+			collPrice={livePrice}
+			{minCollRatio}
+			minLeverage={LEVERAGE_FACTOR_MIN}
+			{maxLeverage}
+			onleverage={(value) => (leverageFactor = value)}
+			disabled={isSubmitting}
 		/>
 
 		<!-- Interest Rate -->

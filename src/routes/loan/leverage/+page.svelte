@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { RiskAcknowledgment } from '#lib/components/forms/index.js';
+	import { RiskAcknowledgment, LiquidationPriceInput } from '#lib/components/forms/index.js';
 	import { Amount, RiskBadge } from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
 	import { wallet, prices, troves } from '#lib/stores/index.js';
@@ -374,6 +374,19 @@
 			<span>1x (No leverage)</span>
 			<span>{maxLeverage.toFixed(1)}x (Max)</span>
 		</div>
+		<LiquidationPriceInput
+			liquidationPrice={hasPrice && projectedLiquidationPrice > 0
+				? projectedLiquidationPrice
+				: null}
+			collPrice={livePrice}
+			{minCollRatio}
+			minLeverage={1}
+			{maxLeverage}
+			onleverage={(value) => {
+				targetLeverage = value;
+				userAdjusted = true;
+			}}
+		/>
 	</div>
 
 	{#if trove && isZombie}

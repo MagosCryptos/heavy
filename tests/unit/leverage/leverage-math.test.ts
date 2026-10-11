@@ -3,6 +3,8 @@ import {
 	getLeverageFactorFromLtv,
 	roundLeverageFactor,
 	getLiquidationPrice,
+	getLeverageFactorFromLiquidationPrice,
+	getLiquidationPriceFromLeverage,
 	getLtv,
 	getLiquidationRisk,
 	getMaxLeverageFactor,
@@ -57,6 +59,35 @@ describe('Leverage Math Utilities', () => {
 			// deposit = 10 ETH, debt = 10000 BOLD, minCollRatio = 1.1
 			// liquidationPrice = (10000 * 1.1) / 10 = 1100
 			expect(getLiquidationPrice(10, 10000, 1.1)).toBe(1100);
+		});
+	});
+
+	describe('getLeverageFactorFromLiquidationPrice', () => {
+		it('inverts the liquidation price at a leverage', () => {
+			// $2,000 at 110%: 3x liquidates at 2,200 × 2/3
+			expect(getLeverageFactorFromLiquidationPrice(2200 * (2 / 3), 2000, 1.1)).toBeCloseTo(3, 12);
+			// 1x has no debt, so no liquidation price above 0
+			expect(getLeverageFactorFromLiquidationPrice(0, 2000, 1.1)).toBe(1);
+		});
+
+		it('agrees with the liquidation price of the position it implies', () => {
+			// 5 ETH at 4x is 20 ETH against 15 ETH × $2,500 of debt
+			const liquidation = getLiquidationPrice(20, 15 * 2500, 1.1)!;
+			expect(getLeverageFactorFromLiquidationPrice(liquidation, 2500, 1.1)).toBeCloseTo(4, 12);
+			expect(getLiquidationPriceFromLeverage(4, 2500, 1.1)).toBeCloseTo(liquidation, 9);
+		});
+
+		it('is null where no leverage reaches: at or above price × MCR, or without a price', () => {
+			expect(getLeverageFactorFromLiquidationPrice(2200, 2000, 1.1)).toBeNull();
+			expect(getLeverageFactorFromLiquidationPrice(2500, 2000, 1.1)).toBeNull();
+			expect(getLeverageFactorFromLiquidationPrice(1000, 0, 1.1)).toBeNull();
+		});
+	});
+
+	describe('getLiquidationPriceFromLeverage', () => {
+		it('is null without leverage or a price', () => {
+			expect(getLiquidationPriceFromLeverage(1, 2000, 1.1)).toBeNull();
+			expect(getLiquidationPriceFromLeverage(3, 0, 1.1)).toBeNull();
 		});
 	});
 

@@ -333,6 +333,27 @@ describe('loan leverage page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// $2,000 at 110%: 3x liquidates at $1,466.67; the limit is the opening one
+	it(
+		'sets the target leverage from a typed liquidation price',
+		async () => {
+			mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 10_000n * E18, priceImpact: 0 });
+			const target = await mountPage();
+			const field = target.querySelector<HTMLInputElement>('.liquidation-price input')!;
+			const targetValue = () => target.querySelector('.adjust-header .value')?.textContent?.trim();
+
+			field.dispatchEvent(new FocusEvent('focus'));
+			field.value = '1466.67';
+			field.dispatchEvent(new Event('input', { bubbles: true }));
+			await vi.waitFor(() => expect(targetValue()).toBe('3.0x'));
+
+			field.value = '2500';
+			field.dispatchEvent(new Event('input', { bubbles: true }));
+			await vi.waitFor(() => expect(targetValue()).toBe('6.0x'));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		"says when the exchange can't fill the change, and can't be submitted",
 		async () => {

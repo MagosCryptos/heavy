@@ -49,6 +49,34 @@ export function getLiquidationPrice(
 }
 
 /**
+ * The leverage at which a position liquidates at `liquidationPrice`, for a
+ * collateral price and MCR. The liquidation price is debt × MCR / coll, and
+ * at leverage L the debt is coll × price × (1 − 1/L), so
+ * L = price × MCR / (price × MCR − liquidationPrice). Null when no leverage
+ * gets there: at or above price × MCR the position is liquidatable already.
+ * (Upstream liquity-math.ts getLeverageFactorFromLiquidationPrice.)
+ */
+export function getLeverageFactorFromLiquidationPrice(
+	liquidationPrice: number,
+	collPrice: number,
+	minCollRatio: number
+): number | null {
+	const threshold = collPrice * minCollRatio;
+	if (!(threshold > 0) || liquidationPrice >= threshold) return null;
+	return threshold / (threshold - liquidationPrice);
+}
+
+/** The liquidation price at leverage L: price × MCR × (1 − 1/L) */
+export function getLiquidationPriceFromLeverage(
+	leverage: number,
+	collPrice: number,
+	minCollRatio: number
+): number | null {
+	if (!(leverage > 1) || !(collPrice > 0)) return null;
+	return collPrice * minCollRatio * (1 - 1 / leverage);
+}
+
+/**
  * Get LTV (Loan-to-Value ratio)
  */
 export function getLtv(deposit: number, debt: number, collPrice: number): number | null {
