@@ -31,7 +31,8 @@ export {
 	getUpdateLeverageSteps,
 	getUpdateLeverageFlowDefinition,
 	getCloseLeverageSteps,
-	getCloseLeverageFlowDefinition
+	getCloseLeverageFlowDefinition,
+	isLeverageZapperReceiver
 } from './leverage';
 export {
 	getSetBatchManagerSteps,

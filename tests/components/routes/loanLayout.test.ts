@@ -62,10 +62,14 @@ const liquidatedWsteth = makeTrove({
 	debt: 0n
 });
 
+// Opened through the leverage zapper, with the subgraph flag set
+const flaggedEth = makeTrove({ id: '0:5', troveId: '5', mightBeLeveraged: true });
+
 const ACCOUNT = '0x1111111111111111111111111111111111111111';
 
 let cleanup: (() => void) | null = null;
 let readSurplus: ReturnType<typeof vi.fn>;
+let readLeverable: ReturnType<typeof vi.fn>;
 let startFlow: ReturnType<typeof vi.fn>;
 
 // Mounting a route layout pulls the whole component tree.
@@ -98,7 +102,7 @@ describe('/loan: which loan it shows', () => {
 	beforeEach(() => {
 		vi.resetModules();
 
-		const all = [closedEth, openReth, zombieWsteth, liquidatedWsteth];
+		const all = [closedEth, openReth, zombieWsteth, liquidatedWsteth, flaggedEth];
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
 				address: '0x1111111111111111111111111111111111111111',
@@ -119,10 +123,12 @@ describe('/loan: which loan it shows', () => {
 		}));
 
 		readSurplus = vi.fn().mockResolvedValue(0n);
+		readLeverable = vi.fn().mockResolvedValue(false);
 		startFlow = vi.fn().mockResolvedValue(true);
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			getCollateralSurplus: readSurplus,
+			isLeverageZapperReceiver: readLeverable,
 			txContext: { startFlow, isOpen: false, flow: null }
 		}));
 	});
@@ -291,4 +297,74 @@ describe('/loan: which loan it shows', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+	describe('the Leverage tab', () => {
+		const tabNames = (target: HTMLElement) =>
+			[...target.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim());
+
+		// It needed the subgraph's mightBeLeveraged flag, which 23 of 40 recent
+		// zapper-opened loans lacked
+		it(
+			'shows for an unflagged loan whose receiver is the leverage zapper',
+			async () => {
+				readLeverable.mockResolvedValue(true);
+				const target = await mountLayout('?coll=2&trove=2');
+
+				await vi.waitFor(() => expect(tabNames(target)).toContain('Leverage'));
+				expect(readLeverable).toHaveBeenCalledWith(2, 2n);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'hides for a loan the zapper is not the receiver of, even a flagged one',
+			async () => {
+				const target = await mountLayout('?coll=0&trove=5');
+				// The flag stands in until the read lands
+				expect(tabNames(target)).toContain('Leverage');
+
+				await vi.waitFor(() => expect(tabNames(target)).not.toContain('Leverage'));
+				expect(tabNames(target)).toEqual(['Update Loan', 'Interest Rate', 'Close Loan']);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'falls back to the flag when the read fails',
+			async () => {
+				readLeverable.mockRejectedValue(new Error('fetch failed'));
+				const target = await mountLayout('?coll=0&trove=5');
+				await vi.waitFor(() => expect(readLeverable).toHaveBeenCalled());
+				await new Promise((resolve) => setTimeout(resolve, 0));
+
+				expect(tabNames(target)).toContain('Leverage');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'hides for an unflagged loan when the read fails',
+			async () => {
+				readLeverable.mockRejectedValue(new Error('fetch failed'));
+				const target = await mountLayout('?coll=2&trove=2');
+				await vi.waitFor(() => expect(readLeverable).toHaveBeenCalled());
+				await new Promise((resolve) => setTimeout(resolve, 0));
+
+				expect(tabNames(target)).not.toContain('Leverage');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'hides for a zombie loan the zapper could lever',
+			async () => {
+				readLeverable.mockResolvedValue(true);
+				const target = await mountLayout('?coll=1&trove=3');
+				await vi.waitFor(() => expect(readLeverable).toHaveBeenCalled());
+				await new Promise((resolve) => setTimeout(resolve, 0));
+
+				expect(tabNames(target)).not.toContain('Leverage');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 });

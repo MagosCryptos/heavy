@@ -51,14 +51,21 @@ function getLeverageZapper(branchId: BranchId) {
 }
 
 /**
- * Lever up, lever down and close-from-collateral all pay out through the
- * zapper, which the contract only allows when the zapper is the trove's
- * receiver (true for troves a zapper opened). Refuse before building steps
- * rather than let the transaction revert.
+ * Whether the branch's leverage zapper can lever, or close from collateral,
+ * this trove. All three pay out through the zapper, which the contract only
+ * allows when the zapper is the trove's receiver: true for every trove a
+ * zapper opened, whether or not the subgraph flags it mightBeLeveraged.
  */
+export async function isLeverageZapperReceiver(
+	branchId: BranchId,
+	troveId: bigint
+): Promise<boolean> {
+	return isZapperTroveReceiver(branchId, troveId, getLeverageZapper(branchId).address);
+}
+
+/** Refuse before building steps rather than let the transaction revert */
 async function assertZapperIsReceiver(branchId: BranchId, troveId: bigint): Promise<void> {
-	const zapper = getLeverageZapper(branchId);
-	if (!(await isZapperTroveReceiver(branchId, troveId, zapper.address))) {
+	if (!(await isLeverageZapperReceiver(branchId, troveId))) {
 		throw new Error(NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE);
 	}
 }

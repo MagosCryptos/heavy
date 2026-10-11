@@ -63,7 +63,7 @@ const MOUNT_TEST_TIMEOUT = 30_000;
 // The quote waits for the slider to rest (400 ms)
 const QUOTE_WAIT = { timeout: 3000 };
 
-async function mountPage(trove = makeTrove()) {
+async function mountPage(trove = makeTrove(), context: Record<string, unknown> = {}) {
 	const { mount, unmount } = await import('svelte');
 	const Page = (await import('../../../src/routes/loan/leverage/+page.svelte')).default;
 
@@ -72,7 +72,19 @@ async function mountPage(trove = makeTrove()) {
 	const component = mount(Page, {
 		target,
 		props: {},
-		context: new Map([['loan', { trove, loan: makeLoan(trove) }]])
+		context: new Map([
+			[
+				'loan',
+				{
+					trove,
+					loan: makeLoan(trove),
+					leverable: true,
+					leverableFailed: false,
+					retryLeverable: vi.fn(),
+					...context
+				}
+			]
+		])
 	});
 
 	cleanup = () => {
@@ -265,6 +277,58 @@ describe('loan leverage page', () => {
 				flashLoanAmount: 25n * 10n ** 17n,
 				minBoldAmount: 4990n * E18
 			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The page took the subgraph's mightBeLeveraged flag as the rule, and 23
+	// of 40 recent loans without it had the zapper as receiver
+	it(
+		'levers a loan the zapper can act on, whether or not the subgraph flags it',
+		async () => {
+			mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 4990n * E18, priceImpact: 0 });
+
+			const target = await mountPage(makeTrove({ mightBeLeveraged: false }));
+			setLeverage(target, '1.5');
+
+			await vi.waitFor(() => expect(adjustButton(target).disabled).toBe(false), QUOTE_WAIT);
+			expect(target.textContent).not.toContain('Leverage not available');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		"says leverage isn't available for a loan the zapper can't act on",
+		async () => {
+			const target = await mountPage(makeTrove(), { leverable: false });
+			setLeverage(target, '1.5');
+			await new Promise((resolve) => setTimeout(resolve, 600));
+
+			expect(target.textContent).toContain('Leverage not available for this loan');
+			expect(mockQuoteLeverageChange).not.toHaveBeenCalled();
+			expect(adjustButton(target).disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		"says when it couldn't check the loan, and retries",
+		async () => {
+			const retryLeverable = vi.fn();
+			const target = await mountPage(makeTrove({ mightBeLeveraged: false }), {
+				leverable: null,
+				leverableFailed: true,
+				retryLeverable
+			});
+
+			expect(target.textContent).toContain(
+				"Couldn't check whether the leverage zapper can act on this loan."
+			);
+			expect(adjustButton(target).disabled).toBe(true);
+			[...target.querySelectorAll('button')]
+				.find((b) => b.textContent?.trim() === 'Retry')!
+				.click();
+			expect(retryLeverable).toHaveBeenCalledTimes(1);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

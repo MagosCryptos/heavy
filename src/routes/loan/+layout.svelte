@@ -5,7 +5,17 @@
 
 	const LOAN_CONTEXT_KEY = 'loan';
 
-	export function getLoanContext(): { trove: FormattedTrove | null; loan: LoanView } {
+	export interface LoanContext {
+		trove: FormattedTrove | null;
+		loan: LoanView;
+		/** Whether the leverage zapper can lever this loan; null while unknown */
+		leverable: boolean | null;
+		/** The leverable read failed, and the subgraph doesn't flag the loan */
+		leverableFailed: boolean;
+		retryLeverable: () => void;
+	}
+
+	export function getLoanContext(): LoanContext {
 		return getContext(LOAN_CONTEXT_KEY);
 	}
 </script>
@@ -28,6 +38,7 @@
 		getClaimCollateralSurplusFlowDefinition,
 		getCollateralSurplus,
 		describeFlowStartError,
+		isLeverageZapperReceiver,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
 	import { formatEther } from 'viem';
@@ -130,13 +141,31 @@
 	// up/down (which adjust under the flash loan) revert until debt is restored.
 	const isZombie = $derived(userTrove?.isZombie === true);
 
-	// Only leverage-opened troves (the leverage zapper is their manager) can use
-	// the lever up/down flow; adjusting a plain borrow trove reverts. Gate the
-	// tab on the subgraph's mightBeLeveraged flag.
+	// Lever up and down go through the leverage zapper, which can only act on
+	// a trove whose receiver it is. That is every trove a zapper opened, every
+	// loan this app opens included, not just the ones the subgraph flags
+	// mightBeLeveraged; a trove opened directly on BorrowerOperations has no
+	// receiver. Until the read lands, or if it fails, the flag stands in.
+	const leverBranch = $derived(
+		userTrove && !closedStatus ? (userTrove.collateralIndex as BranchId) : null
+	);
+	const leverTroveId = $derived(userTrove && !closedStatus ? userTrove.troveId : null);
+	const canLever = new AsyncValue(
+		() => {
+			const branchId = leverBranch;
+			const troveId = leverTroveId;
+			return branchId !== null && troveId !== null
+				? () => isLeverageZapperReceiver(branchId, BigInt(troveId))
+				: null;
+		},
+		{ label: 'read whether the leverage zapper can lever the trove' }
+	);
+	const leverable = $derived(canLever.current ?? (userTrove?.mightBeLeveraged ? true : null));
+
 	const tabs = $derived([
 		{ id: 'colldebt', label: 'Update Loan' },
 		{ id: 'rate', label: 'Interest Rate' },
-		...(userTrove?.mightBeLeveraged && !isZombie ? [{ id: 'leverage', label: 'Leverage' }] : []),
+		...(leverable === true && !isZombie ? [{ id: 'leverage', label: 'Leverage' }] : []),
 		{ id: 'close', label: 'Close Loan' }
 	]);
 
@@ -173,8 +202,15 @@
 		},
 		get loan() {
 			return loan;
-		}
-	});
+		},
+		get leverable() {
+			return leverable;
+		},
+		get leverableFailed() {
+			return canLever.failed && leverable === null;
+		},
+		retryLeverable: () => canLever.refresh()
+	} satisfies LoanContext);
 
 	// Redemption risk: how exposed this trove is to BOLD redemptions, which
 	// consume the lowest interest-rate troves first. Null until bracket data

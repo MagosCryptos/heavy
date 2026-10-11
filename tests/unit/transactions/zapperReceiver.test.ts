@@ -51,6 +51,23 @@ describe('zapper receiver checks', () => {
 		vi.resetModules();
 	});
 
+	// What the loan page decides its Leverage tab with
+	describe('isLeverageZapperReceiver', () => {
+		it("compares the receiver with the branch's leverage zapper", async () => {
+			const { isLeverageZapperReceiver } = await import('#lib/transactions/flows/leverage.js');
+
+			stubReads('0xLeverageWETHZapper0');
+			await expect(isLeverageZapperReceiver(0, 1n)).resolves.toBe(true);
+			stubReads('0xLeverageLSTZapper2');
+			await expect(isLeverageZapperReceiver(2, 1n)).resolves.toBe(true);
+			// The LST zapper is no receiver on the ETH branch, nor is the zero address
+			stubReads('0xLeverageLSTZapper0');
+			await expect(isLeverageZapperReceiver(0, 1n)).resolves.toBe(false);
+			stubReads(ZERO);
+			await expect(isLeverageZapperReceiver(1, 1n)).resolves.toBe(false);
+		});
+	});
+
 	describe('isZapperTroveReceiver', () => {
 		it("reads the trove's receiver from the branch's BorrowerOperations", async () => {
 			stubReads('0xLeverageWETHZapper0');

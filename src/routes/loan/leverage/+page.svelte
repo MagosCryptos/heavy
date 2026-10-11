@@ -105,20 +105,20 @@
 		return targetColl > collWei ? targetColl - collWei : collWei - targetColl;
 	});
 
-	// Only positions opened via the leverage zapper can be lever-adjusted; the
-	// zapper is not the manager of a plain borrow trove, so leverUp/DownTrove
-	// would revert.
-	const isLeveraged = $derived(trove?.mightBeLeveraged ?? false);
+	// Only a trove whose receiver is the leverage zapper can be levered (the
+	// layout reads it); leverUp/DownTrove revert for any other
+	const leverable = $derived(ctx.leverable);
 
 	// A redemption that pushed debt under MIN_DEBT leaves the trove zombie, and
 	// both lever directions adjust the trove under the flash loan — which
 	// reverts TroveNotActive until the debt is restored.
 	const isZombie = $derived(trove?.isZombie === true);
 
-	// The layout hides this tab for a plain borrow trove and for a zombie one,
-	// but that doesn't cover a direct URL, a reload, or a redemption landing
-	// while the page is already open — so gate submission here too.
-	const canAdjust = $derived(isLeveraged && !isZombie);
+	// The layout hides this tab for a trove the zapper can't lever and for a
+	// zombie one, but that doesn't cover a direct URL, a reload, or a
+	// redemption landing while the page is already open — so gate submission
+	// here too.
+	const canAdjust = $derived(leverable === true && !isZombie);
 
 	const hasSignificantChange = $derived(Math.abs(leverageChange) >= 0.1);
 
@@ -382,10 +382,16 @@
 			rejects the adjustment leverage changes rely on. On the Update Loan tab, borrow enough to
 			bring the debt back to at least 2,000 BOLD, or close the loan.
 		</Alert>
-	{:else if trove && !isLeveraged}
-		<Alert variant="info" title="Not a leveraged position">
-			Leverage adjustments are only available for positions opened through Multiply. Use the Update
-			Loan tab to add or remove collateral and debt on this position.
+	{:else if trove && leverable === false}
+		<Alert variant="info" title="Leverage not available for this loan">
+			Leverage changes go through the app's leverage zapper, which can only act on loans a zapper
+			opened. This one was opened another way, directly on the protocol for instance. Use the Update
+			Loan tab to add or remove collateral and debt.
+		</Alert>
+	{:else if trove && ctx.leverableFailed}
+		<Alert variant="warning" title="Couldn't check this loan">
+			Couldn't check whether the leverage zapper can act on this loan.
+			<Button variant="secondary" size="sm" onclick={() => ctx.retryLeverable()}>Retry</Button>
 		</Alert>
 	{/if}
 
