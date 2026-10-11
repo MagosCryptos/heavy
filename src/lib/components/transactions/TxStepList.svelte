@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { TxStep } from '#lib/transactions/types.js';
 	import { LoadingSpinner } from '#lib/components/ui/index.js';
+	import { getTxExplorerUrl } from '#lib/utils/explorer.js';
 
 	interface Props {
 		steps: TxStep[];
@@ -57,7 +58,7 @@
 					<span class="step-error-message">Failed</span>
 				{:else if step.txHash}
 					<a
-						href="https://etherscan.io/tx/{step.txHash}"
+						href={getTxExplorerUrl(step.txHash)}
 						target="_blank"
 						rel="noopener noreferrer"
 						class="step-tx-link"

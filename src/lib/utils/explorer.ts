@@ -3,10 +3,18 @@
 import type { Address } from '#lib/types/index.js';
 import { CHAIN_CONFIG } from '#lib/web3/env.js';
 
+function explorerBase(): string {
+	return (CHAIN_CONFIG.blockExplorer?.url ?? 'https://etherscan.io').replace(/\/$/, '');
+}
+
 /** The chain's block explorer page for a token or account */
 export function getAddressExplorerUrl(address: Address): string {
-	const base = CHAIN_CONFIG.blockExplorer?.url ?? 'https://etherscan.io';
-	return `${base.replace(/\/$/, '')}/address/${address}`;
+	return `${explorerBase()}/address/${address}`;
+}
+
+/** The chain's block explorer page for a transaction */
+export function getTxExplorerUrl(hash: `0x${string}`): string {
+	return `${explorerBase()}/tx/${hash}`;
 }
 
 // Explorer configurations
