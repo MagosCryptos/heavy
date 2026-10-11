@@ -30,9 +30,7 @@ vi.mock('#lib/web3/index.js', () => ({
 		{ id: 0, symbol: 'ETH', name: 'Wrapped ETH' },
 		{ id: 1, symbol: 'WSTETH', name: 'Wrapped stETH' },
 		{ id: 2, symbol: 'RETH', name: 'Rocket Pool ETH' }
-	],
-	SAFE_API_URL: '',
-	getSafeStatus: vi.fn()
+	]
 }));
 
 // Helper to create mock contract results

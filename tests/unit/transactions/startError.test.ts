@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { describeFlowStartError } from '#lib/transactions/startError.js';
+import { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } from '#lib/web3/safeMessages.js';
 
 describe('describeFlowStartError', () => {
 	it('surfaces the underlying message', () => {
@@ -27,4 +28,12 @@ describe('describeFlowStartError', () => {
 			'Could not prepare the transaction. Check your connection and try again.'
 		);
 	});
+
+	// They say that nothing was sent and what to do, so no prefix
+	it.each([SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE])(
+		'shows a Safe check refusal as it is: %s',
+		(message) => {
+			expect(describeFlowStartError(new Error(message))).toBe(message);
+		}
+	);
 });

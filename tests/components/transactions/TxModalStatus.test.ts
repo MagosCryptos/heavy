@@ -9,12 +9,12 @@ const SAFE_TX_HASH = ('0x' + 'a'.repeat(64)) as `0x${string}`;
 // never execute
 const mocks = vi.hoisted(() => ({
 	wallet: {
-		isSafe: false,
 		address: '0x1234',
 		chainId: 1,
 		onContextChange: () => () => {},
 		fetchEthBalance: () => Promise.resolve()
 	},
+	safe: false,
 	waitForReceipt: () => new Promise<never>(() => {}),
 	waitForSafe: (_hash: string, _signal?: AbortSignal) => new Promise<never>(() => {})
 }));
@@ -27,6 +27,7 @@ vi.mock('@wagmi/core', () => ({
 vi.mock('#lib/web3/index.js', () => ({
 	wagmiConfig: {},
 	waitForSafeTransaction: (...args: Parameters<typeof mocks.waitForSafe>) => waitForSafe(...args),
+	isSafeAccount: async () => mocks.safe,
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 }));
 vi.mock('#lib/stores/index.js', () => ({ wallet: mocks.wallet }));
@@ -67,7 +68,7 @@ describe('TxModal while a flow is running', () => {
 		txContext.dismiss();
 		if (component) unmount(component);
 		component = null;
-		mocks.wallet.isSafe = false;
+		mocks.safe = false;
 		waitForSafe.mockClear();
 	});
 
@@ -151,7 +152,7 @@ describe('TxModal while a flow is running', () => {
 	// Cancel stayed disabled while the flow was pending, so a Safe user
 	// waiting days for co-signers could only leave by reloading the page
 	it('can be closed while a Safe proposal is queued, which stops the poll', async () => {
-		mocks.wallet.isSafe = true;
+		mocks.safe = true;
 		const target = document.createElement('div');
 		component = mount(TxModal, { target });
 

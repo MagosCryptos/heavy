@@ -15,7 +15,6 @@ type OnReplaced = (r: { reason: string; transaction: { hash: `0x${string}` } }) 
 let mockWaitForTransactionReceipt: (...args: never[]) => unknown;
 let mockGetTransactionReceipt: ReturnType<typeof vi.fn>;
 let walletMock: {
-	isSafe: boolean;
 	address: string | undefined;
 	chainId: number | undefined;
 	onContextChange: (cb: () => void) => () => void;
@@ -68,7 +67,6 @@ describe('txContext — replaced transactions', () => {
 		const listeners = new Set<() => void>();
 		notifyContextChange = () => listeners.forEach((cb) => cb());
 		walletMock = {
-			isSafe: false,
 			address: ACCOUNT,
 			chainId: CHAIN_ID,
 			onContextChange: (cb) => {
@@ -81,6 +79,7 @@ describe('txContext — replaced transactions', () => {
 		vi.doMock('#lib/web3/index.js', () => ({
 			wagmiConfig: {},
 			waitForSafeTransaction: vi.fn(),
+			isSafeAccount: vi.fn().mockResolvedValue(false),
 			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
 		}));
 		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }));
@@ -177,7 +176,6 @@ describe('txContext — a wallet change must not lose a submitted hash', () => {
 		const listeners = new Set<() => void>();
 		notifyContextChange = () => listeners.forEach((cb) => cb());
 		walletMock = {
-			isSafe: false,
 			address: ACCOUNT,
 			chainId: CHAIN_ID,
 			onContextChange: (cb) => {
@@ -190,6 +188,7 @@ describe('txContext — a wallet change must not lose a submitted hash', () => {
 		vi.doMock('#lib/web3/index.js', () => ({
 			wagmiConfig: {},
 			waitForSafeTransaction: vi.fn(),
+			isSafeAccount: vi.fn().mockResolvedValue(false),
 			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
 		}));
 		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }));

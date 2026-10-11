@@ -17,7 +17,6 @@ const CHAIN_ID = 1;
 // harness has to present a wallet that matches the request. `notifyContextChange`
 // replays what the wallet store does when the account or chain actually changes.
 let walletMock: {
-	isSafe: boolean;
 	address: string | undefined;
 	chainId: number | undefined;
 	onContextChange: (cb: () => void) => () => void;
@@ -56,7 +55,6 @@ describe('txContext retry', () => {
 		const listeners = new Set<() => void>();
 		notifyContextChange = () => listeners.forEach((cb) => cb());
 		walletMock = {
-			isSafe: false,
 			address: ACCOUNT,
 			chainId: CHAIN_ID,
 			onContextChange: (cb) => {
@@ -69,6 +67,7 @@ describe('txContext retry', () => {
 		vi.doMock('#lib/web3/index.js', () => ({
 			wagmiConfig: {},
 			waitForSafeTransaction: vi.fn(),
+			isSafeAccount: vi.fn().mockResolvedValue(false),
 			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
 		}));
 		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }));

@@ -16,13 +16,13 @@ vi.mock('@wagmi/core', () => ({
 vi.mock('#lib/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
-	waitForSafeTransaction: vi.fn()
+	waitForSafeTransaction: vi.fn(),
+	// EOA by default — Safe behavior is exercised in txContext-safe.test.ts.
+	isSafeAccount: vi.fn().mockResolvedValue(false)
 }));
 
-// EOA by default — Safe behavior is exercised in txContext-safe.test.ts.
 vi.mock('#lib/stores/index.js', () => ({
 	wallet: {
-		isSafe: false,
 		address: '0x1234',
 		chainId: 1,
 		onContextChange: () => () => {},

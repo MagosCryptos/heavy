@@ -70,7 +70,7 @@ Multi-step transaction flows with approval handling:
 - `config.ts` - Chain configuration from env vars, and `wagmiConfig`: the plain config every read, simulation and receipt wait uses (no connectors, no storage)
 - `env.ts` - Branch configs (ETH/WSTETH/RETH) and protocol contract addresses
 - `balances.ts` - Wallet balance readers (BOLD, LQTY, collateral)
-- `safe.ts` - Safe Transaction Service client (off unless `PUBLIC_SAFE_API_URL` is set)
+- `safe.ts` - Safe detection from the chain (`isSafeAccount`, read by `txContext.startFlow`), and the Safe Transaction Service client that follows a Safe's proposals. Without `PUBLIC_SAFE_API_URL`, a Safe's transactions are refused
 
 ### Data Fetching (`src/lib/graphql/`)
 

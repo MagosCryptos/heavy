@@ -20,8 +20,8 @@ export {
 	WALLET_CONNECT_PROJECT_ID,
 	KNOWN_DELEGATES_URL,
 	KNOWN_INITIATIVES_URL,
-	LIQUITY_GOVERNANCE_URL,
-	SAFE_API_URL
+	LIQUITY_GOVERNANCE_URL
 } from './env';
-export { getSafeStatus, waitForSafeTransaction, type SafeStatus } from './safe';
+export { isSafeAccount, waitForSafeTransaction } from './safe';
+export { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } from './safeMessages';
 export { readBoldBalance, readLqtyBalance, readCollateralBalance } from './balances';

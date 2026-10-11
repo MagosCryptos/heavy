@@ -1,18 +1,105 @@
-// Safe (Gnosis Safe) Transaction Service client
+// Safe (Gnosis Safe) support.
 //
-// Off-chain REST calls used to (1) detect whether a connected account is a Safe
-// and (2) resolve a proposed safeTxHash to its mined transaction hash. Both are
-// no-ops / throw clearly when PUBLIC_SAFE_API_URL is unset, so EOA behavior is
-// unchanged when Safe support is disabled. Validation is hand-rolled (Heavy has
-// no valibot dependency); we only read the fields we use.
+// Whether the account is a Safe decides what its wallet's answer to a
+// transaction means: a Safe returns the hash of a proposal its owners still
+// have to sign, any other wallet the hash of a transaction. isSafeAccount
+// reads that from the chain. The Safe Transaction Service, off unless
+// PUBLIC_SAFE_API_URL is set, resolves a proposal to the transaction that
+// executed it. Validation is hand-rolled (Heavy has no valibot dependency);
+// we only read the fields we use.
 
+import { call, getBytecode } from '@wagmi/core';
+import { decodeFunctionResult, encodeFunctionData, multicall3Abi, parseAbi } from 'viem';
 import type { Address } from '#lib/types/index.js';
+import { chain, wagmiConfig } from './config';
 import { SAFE_API_URL } from './env';
+import { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } from './safeMessages';
 
-export interface SafeStatus {
-	address: Address;
-	threshold: number;
-	owners: Address[];
+const safeAbi = parseAbi([
+	'function getThreshold() view returns (uint256)',
+	'function getOwners() view returns (address[])'
+]);
+
+// An EOA delegating to a contract under EIP-7702 has code too: 0xef0100 and
+// the contract's address. It still signs its own transactions.
+const DELEGATION_PREFIX = '0xef0100';
+const DELEGATION_LENGTH = 2 + 2 * 23;
+
+/**
+ * Whether the code at `address` answers getThreshold and getOwners as a Safe
+ * does. Both calls go through Multicall3, so the EVM decides whether they
+ * fail: a node error rejects instead of reading as "not a Safe" (viem
+ * reports an internal RPC error as a revert).
+ */
+async function readIsSafe(address: Address): Promise<boolean> {
+	const code = await getBytecode(wagmiConfig, { address });
+	if (!code || code === '0x') return false;
+	if (code.startsWith(DELEGATION_PREFIX) && code.length === DELEGATION_LENGTH) return false;
+
+	const multicall3 = chain.contracts?.multicall3?.address;
+	if (!multicall3) throw new Error('No Multicall3 address for this chain');
+	const { data } = await call(wagmiConfig, {
+		to: multicall3,
+		data: encodeFunctionData({
+			abi: multicall3Abi,
+			functionName: 'aggregate3',
+			args: [
+				[
+					{
+						target: address,
+						allowFailure: true,
+						callData: encodeFunctionData({ abi: safeAbi, functionName: 'getThreshold' })
+					},
+					{
+						target: address,
+						allowFailure: true,
+						callData: encodeFunctionData({ abi: safeAbi, functionName: 'getOwners' })
+					}
+				]
+			]
+		})
+	});
+	const [threshold, owners] = decodeFunctionResult({
+		abi: multicall3Abi,
+		functionName: 'aggregate3',
+		data: data ?? '0x'
+	});
+	if (!threshold?.success || !owners?.success) return false;
+	try {
+		const required = decodeFunctionResult({
+			abi: safeAbi,
+			functionName: 'getThreshold',
+			data: threshold.returnData
+		});
+		const signers = decodeFunctionResult({
+			abi: safeAbi,
+			functionName: 'getOwners',
+			data: owners.returnData
+		});
+		return required >= 1n && BigInt(signers.length) >= required;
+	} catch {
+		// It answered, but not with what a Safe returns (a fallback that
+		// returns nothing, for one)
+		return false;
+	}
+}
+
+/**
+ * Whether transactions from `address` go through a Safe, read from the chain.
+ * Throws rather than guess when the chain can't be read: a Safe taken for an
+ * ordinary wallet has its proposal hash waited on as a transaction, and Retry
+ * proposes the transaction again. Also throws for a Safe when no Safe
+ * Transaction Service is set up, since nothing could follow its proposals.
+ */
+export async function isSafeAccount(address: Address): Promise<boolean> {
+	let safe: boolean;
+	try {
+		safe = await readIsSafe(address);
+	} catch (error) {
+		throw new Error(SAFE_CHECK_FAILED_MESSAGE, { cause: error });
+	}
+	if (safe && !SAFE_API_URL) throw new Error(SAFE_UNSUPPORTED_MESSAGE);
+	return safe;
 }
 
 const FETCH_TIMEOUT_MS = 10000;
@@ -55,37 +142,6 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 		}, ms);
 		signal?.addEventListener('abort', onAbort, { once: true });
 	});
-}
-
-/**
- * Return Safe metadata if `address` is a Safe on the configured service, or null
- * if it is a regular EOA (404) or Safe support is disabled. Throws on other
- * non-2xx responses or a malformed body.
- */
-export async function getSafeStatus(address: Address): Promise<SafeStatus | null> {
-	if (!SAFE_API_URL) return null;
-
-	const res = await safeApiCall(`/safes/${address}`);
-	if (res.status === 404) return null; // not a Safe — a regular EOA
-	if (!res.ok) throw new Error(`Safe status request failed: ${res.status}`);
-
-	const data = (await res.json()) as {
-		address?: unknown;
-		threshold?: unknown;
-		owners?: unknown;
-	};
-	if (
-		typeof data.address !== 'string' ||
-		typeof data.threshold !== 'number' ||
-		!Array.isArray(data.owners)
-	) {
-		throw new Error('Malformed Safe status response');
-	}
-	return {
-		address: data.address as Address,
-		threshold: data.threshold,
-		owners: data.owners as Address[]
-	};
 }
 
 /**

@@ -88,7 +88,8 @@ export const LIQUITY_GOVERNANCE_URL = PUBLIC_LIQUITY_GOVERNANCE_URL || '';
 export const LIQUITY_STATS_URL = PUBLIC_LIQUITY_STATS_URL || '';
 
 // Safe (Gnosis Safe) Transaction Service base URL (optional; chain-specific).
-// When unset, Safe/multisig support is off and EOA behavior is unchanged.
+// When unset, a Safe's transactions are refused: nothing could follow its
+// proposals to the transactions that execute them (see safe.ts).
 export const SAFE_API_URL = PUBLIC_SAFE_API_URL || '';
 
 // SBOLD/YBOLD external vault configuration (optional). The sBOLD address

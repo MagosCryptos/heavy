@@ -69,10 +69,7 @@ vi.mock('#lib/web3/index.js', () => ({
 	getProtocolContract: vi.fn(),
 	BRANCHES: [],
 	getBranch: vi.fn(),
-	PROTOCOL_CONTRACTS: {},
-	// Safe support off (empty URL) so fetchSafeStatus early-returns.
-	SAFE_API_URL: '',
-	getSafeStatus: vi.fn()
+	PROTOCOL_CONTRACTS: {}
 }));
 
 // The store as the root layout starts it, for a browser that remembers a

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { decodeFunctionData, encodeFunctionResult, multicall3Abi, parseAbi, type Hex } from 'viem';
 
 // Live-getter mock so a test can toggle the configured URL (empty = feature off).
 const state = { url: 'https://safe.example/api' };
@@ -8,9 +9,20 @@ vi.mock('#lib/web3/env.js', () => ({
 	}
 }));
 
+const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11';
+vi.mock('#lib/web3/config.js', () => ({
+	wagmiConfig: { id: 'read-config' },
+	chain: { contracts: { multicall3: { address: MULTICALL3 } } }
+}));
+
+const chainMock = vi.hoisted(() => ({ getBytecode: vi.fn(), call: vi.fn() }));
+vi.mock('@wagmi/core', () => chainMock);
+
 const SAFE_ADDRESS = '0x1234567890123456789012345678901234567890' as const;
 const SAFE_TX_HASH = ('0x' + 'a'.repeat(64)) as `0x${string}`;
 const MINED_HASH = '0x' + '1'.repeat(64);
+const { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } =
+	await import('#lib/web3/safeMessages.js');
 
 function jsonResponse(body: unknown, status = 200): Response {
 	return {
@@ -22,7 +34,42 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 let fetchMock: ReturnType<typeof vi.fn>;
 
-describe('safe transaction service client', () => {
+const safeAbi = parseAbi([
+	'function getThreshold() view returns (uint256)',
+	'function getOwners() view returns (address[])'
+]);
+const OWNER_A = '0x000000000000000000000000000000000000000a';
+const OWNER_B = '0x000000000000000000000000000000000000000b';
+const SAFE_PROXY_CODE = '0x608060405273ffffffffffffffffffffffffffffffffffffffff600054167fa619486e';
+// An EOA delegating under EIP-7702: 0xef0100 and the delegate's address
+const DELEGATED_EOA_CODE = '0xef01005a7fc11397e9a8ad41bf10bf13f22b0a63f96f6d';
+
+type Answer = { success: boolean; returnData: Hex };
+const threshold = (n: bigint): Answer => ({
+	success: true,
+	returnData: encodeFunctionResult({ abi: safeAbi, functionName: 'getThreshold', result: n })
+});
+const owners = (list: `0x${string}`[]): Answer => ({
+	success: true,
+	returnData: encodeFunctionResult({ abi: safeAbi, functionName: 'getOwners', result: list })
+});
+// A revert whose data would read as an answer: only the success flag tells
+// them apart
+const reverting = (answer: Answer): Answer => ({ ...answer, success: false });
+const empty: Answer = { success: true, returnData: '0x' };
+
+/** Multicall3's answer to an aggregate3 of getThreshold and getOwners */
+function aggregate3(first: Answer, second: Answer) {
+	return {
+		data: encodeFunctionResult({
+			abi: multicall3Abi,
+			functionName: 'aggregate3',
+			result: [first, second]
+		})
+	};
+}
+
+describe('Safe support', () => {
 	beforeEach(() => {
 		vi.resetModules();
 		state.url = 'https://safe.example/api';
@@ -34,48 +81,99 @@ describe('safe transaction service client', () => {
 		vi.unstubAllGlobals();
 	});
 
-	describe('getSafeStatus', () => {
-		it('returns null for a non-Safe address (404)', async () => {
-			fetchMock.mockResolvedValueOnce(jsonResponse(null, 404));
-			const { getSafeStatus } = await import('#lib/web3/safe.js');
-			expect(await getSafeStatus(SAFE_ADDRESS)).toBeNull();
+	describe('isSafeAccount', () => {
+		beforeEach(() => {
+			chainMock.getBytecode.mockReset();
+			chainMock.call.mockReset();
 		});
 
-		it('parses a Safe status on 200', async () => {
-			fetchMock.mockResolvedValueOnce(
-				jsonResponse({
-					address: SAFE_ADDRESS,
-					threshold: 2,
-					owners: [SAFE_ADDRESS],
-					version: '1.3.0'
-				})
+		async function isSafeAccount(address = SAFE_ADDRESS) {
+			const safe = await import('#lib/web3/safe.js');
+			return safe.isSafeAccount(address);
+		}
+
+		it('takes an account with no code for an ordinary wallet, without calling it', async () => {
+			chainMock.getBytecode.mockResolvedValue(undefined);
+			expect(await isSafeAccount()).toBe(false);
+			expect(chainMock.getBytecode).toHaveBeenCalledWith(
+				{ id: 'read-config' },
+				{ address: SAFE_ADDRESS }
 			);
-			const { getSafeStatus } = await import('#lib/web3/safe.js');
-			const status = await getSafeStatus(SAFE_ADDRESS);
-			expect(status).toEqual({ address: SAFE_ADDRESS, threshold: 2, owners: [SAFE_ADDRESS] });
-			expect(fetchMock).toHaveBeenCalledWith(
-				`https://safe.example/api/v1/safes/${SAFE_ADDRESS}`,
-				expect.objectContaining({ method: 'GET' })
-			);
+			expect(chainMock.call).not.toHaveBeenCalled();
 		});
 
-		it('throws on a non-404 error response', async () => {
-			fetchMock.mockResolvedValueOnce(jsonResponse(null, 500));
-			const { getSafeStatus } = await import('#lib/web3/safe.js');
-			await expect(getSafeStatus(SAFE_ADDRESS)).rejects.toThrow();
+		// It signs its own transactions; its delegate's code may even be a Safe's
+		it('takes an EIP-7702 delegated EOA for an ordinary wallet', async () => {
+			chainMock.getBytecode.mockResolvedValue(DELEGATED_EOA_CODE);
+			expect(await isSafeAccount()).toBe(false);
+			expect(chainMock.call).not.toHaveBeenCalled();
 		});
 
-		it('throws on a malformed body', async () => {
-			fetchMock.mockResolvedValueOnce(jsonResponse({ address: SAFE_ADDRESS })); // missing threshold/owners
-			const { getSafeStatus } = await import('#lib/web3/safe.js');
-			await expect(getSafeStatus(SAFE_ADDRESS)).rejects.toThrow(/malformed/i);
+		it("asks the account's code for its threshold and owners through Multicall3", async () => {
+			chainMock.getBytecode.mockResolvedValue(SAFE_PROXY_CODE);
+			chainMock.call.mockResolvedValue(aggregate3(threshold(2n), owners([OWNER_A, OWNER_B])));
+
+			expect(await isSafeAccount()).toBe(true);
+
+			const [config, request] = chainMock.call.mock.calls[0]!;
+			expect(config).toEqual({ id: 'read-config' });
+			expect(request.to).toBe(MULTICALL3);
+			const { functionName, args } = decodeFunctionData({ abi: multicall3Abi, data: request.data });
+			expect(functionName).toBe('aggregate3');
+			const calls = args![0] as readonly { target: string; allowFailure: boolean; callData: Hex }[];
+			expect(calls.map((c) => [c.target, c.allowFailure])).toEqual([
+				[SAFE_ADDRESS, true],
+				[SAFE_ADDRESS, true]
+			]);
+			expect(
+				calls.map((c) => decodeFunctionData({ abi: safeAbi, data: c.callData }).functionName)
+			).toEqual(['getThreshold', 'getOwners']);
 		});
 
-		it('is a no-op (null, no fetch) when the URL is unset', async () => {
+		it.each([
+			['getThreshold reverts', aggregate3(reverting(threshold(1n)), owners([OWNER_A]))],
+			['getOwners reverts', aggregate3(threshold(1n), reverting(owners([OWNER_A])))],
+			// A contract whose fallback accepts any call and returns nothing
+			['both return nothing', aggregate3(empty, empty)],
+			['the threshold is zero', aggregate3(threshold(0n), owners([OWNER_A]))],
+			['the threshold exceeds the owners', aggregate3(threshold(2n), owners([OWNER_A]))]
+		])('takes a contract for an ordinary wallet when %s', async (_case, answer) => {
+			chainMock.getBytecode.mockResolvedValue(SAFE_PROXY_CODE);
+			chainMock.call.mockResolvedValue(answer);
+			expect(await isSafeAccount()).toBe(false);
+		});
+
+		// viem reports an internal RPC error as a revert, so a revert of the
+		// call itself must not read as "not a Safe"
+		it('throws when the Multicall3 call fails, instead of guessing', async () => {
+			chainMock.getBytecode.mockResolvedValue(SAFE_PROXY_CODE);
+			chainMock.call.mockRejectedValue(new Error('internal error'));
+			await expect(isSafeAccount()).rejects.toThrow(SAFE_CHECK_FAILED_MESSAGE);
+		});
+
+		it('throws when Multicall3 returns nothing', async () => {
+			chainMock.getBytecode.mockResolvedValue(SAFE_PROXY_CODE);
+			chainMock.call.mockResolvedValue({ data: undefined });
+			await expect(isSafeAccount()).rejects.toThrow(SAFE_CHECK_FAILED_MESSAGE);
+		});
+
+		it("throws when the account's code can't be read", async () => {
+			chainMock.getBytecode.mockRejectedValue(new Error('fetch failed'));
+			await expect(isSafeAccount()).rejects.toThrow(SAFE_CHECK_FAILED_MESSAGE);
+		});
+
+		// Nothing could follow its proposals to the transactions that execute them
+		it('refuses a Safe when no Safe Transaction Service is set up', async () => {
 			state.url = '';
-			const { getSafeStatus } = await import('#lib/web3/safe.js');
-			expect(await getSafeStatus(SAFE_ADDRESS)).toBeNull();
-			expect(fetchMock).not.toHaveBeenCalled();
+			chainMock.getBytecode.mockResolvedValue(SAFE_PROXY_CODE);
+			chainMock.call.mockResolvedValue(aggregate3(threshold(1n), owners([OWNER_A])));
+			await expect(isSafeAccount()).rejects.toThrow(SAFE_UNSUPPORTED_MESSAGE);
+		});
+
+		it('still takes an ordinary wallet for one with no Safe Transaction Service', async () => {
+			state.url = '';
+			chainMock.getBytecode.mockResolvedValue(undefined);
+			expect(await isSafeAccount()).toBe(false);
 		});
 	});
 

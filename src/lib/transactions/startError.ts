@@ -18,6 +18,7 @@ import {
 } from './troveData';
 import { describeTxError } from './errors';
 import { USER_PROXY_MISMATCH_MESSAGE } from '#lib/governance/userProxy.js';
+import { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } from '#lib/web3/safeMessages.js';
 
 export function describeFlowStartError(error: unknown): string {
 	if (!(error instanceof Error) || !error.message) {
@@ -38,6 +39,11 @@ export function describeFlowStartError(error: unknown): string {
 		error.message === NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE
 	) {
 		return `${error.message[0]!.toUpperCase()}${error.message.slice(1)}.`;
+	}
+
+	// The Safe check refuses whole sentences, nothing to add
+	if (error.message === SAFE_CHECK_FAILED_MESSAGE || error.message === SAFE_UNSUPPORTED_MESSAGE) {
+		return error.message;
 	}
 
 	// The RPC named a different staking proxy than the one computed locally:

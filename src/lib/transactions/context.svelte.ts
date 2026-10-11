@@ -1,7 +1,12 @@
 // Transaction flow context store using Svelte 5 runes
 
 import { getTransactionReceipt, waitForTransactionReceipt } from '@wagmi/core';
-import { wagmiConfig, waitForSafeTransaction, CHAIN_CONFIG } from '#lib/web3/index.js';
+import {
+	wagmiConfig,
+	waitForSafeTransaction,
+	isSafeAccount,
+	CHAIN_CONFIG
+} from '#lib/web3/index.js';
 import {
 	findSafeExecution,
 	SAFE_EXECUTION_FAILED_MESSAGE,
@@ -168,13 +173,14 @@ class TxContextStore {
 		// to run a step under any other account (see assertExecutionContext).
 		this._signer = request.account;
 
-		// Read once, for the same account. Read after a submission's await, it
-		// can already describe the next account: wallet.isSafe keeps the old
-		// account's value until the new one's detection returns.
-		const viaSafe = wallet.isSafe;
-
-		// Build steps from definition
-		const stepDefs = await definition.getSteps(request);
+		// Build the steps, and read from the chain whether the account is a
+		// Safe: that decides whether the wallet's answer is a transaction hash
+		// or a Safe proposal. It's read for this request's account, once, and a
+		// failed read rejects here, before anything is sent.
+		const [stepDefs, viaSafe] = await Promise.all([
+			definition.getSteps(request),
+			isSafeAccount(request.account)
+		]);
 		if (this._prepEpoch !== prepEpoch) return false;
 
 		// Filter out skipped steps

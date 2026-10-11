@@ -157,7 +157,6 @@ describe('loan rate page', () => {
 			wallet: {
 				address: ACCOUNT,
 				isConnected: true,
-				isSafe: false,
 				chainId: 1,
 				connect: vi.fn(),
 				onContextChange: () => () => {}

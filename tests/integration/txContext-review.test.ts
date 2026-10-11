@@ -44,11 +44,11 @@ describe('txContext review before signing', () => {
 		vi.doMock('#lib/web3/index.js', () => ({
 			wagmiConfig: {},
 			waitForSafeTransaction: vi.fn(),
+			isSafeAccount: vi.fn().mockResolvedValue(false),
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 		}));
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
-				isSafe: false,
 				address: '0x1234',
 				chainId: 1,
 				onContextChange: (cb: () => void) => {

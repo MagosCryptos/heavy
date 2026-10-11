@@ -13,7 +13,6 @@ export function createReactiveWallet(initial?: `0x${string}`) {
 		get isConnected() {
 			return address !== undefined;
 		},
-		isSafe: false,
 		chainId: 1,
 		connect: () => {},
 		onContextChange: () => () => {},

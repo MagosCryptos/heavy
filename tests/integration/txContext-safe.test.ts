@@ -21,9 +21,9 @@ const executedReceipt = { status: 'success', logs: [executionLog(EXECUTION_SUCCE
 let mockWaitForReceipt: ReturnType<typeof vi.fn>;
 let mockGetReceipt: ReturnType<typeof vi.fn>;
 let mockWaitForSafe: ReturnType<typeof vi.fn>;
+let mockIsSafeAccount: ReturnType<typeof vi.fn>;
 let notifyContextChange: () => void;
 let walletMock: {
-	isSafe: boolean;
 	address: string | undefined;
 	chainId: number | undefined;
 	onContextChange: (cb: () => void) => () => void;
@@ -46,7 +46,7 @@ async function importContext() {
  * poll was given once the flow is waiting on it
  */
 async function startQueuedFlow(txContext: Awaited<ReturnType<typeof importContext>>) {
-	walletMock.isSafe = true;
+	mockIsSafeAccount.mockResolvedValue(true);
 	mockWaitForSafe.mockImplementation(() => new Promise(() => {}));
 	const execute = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 	void txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
@@ -64,8 +64,8 @@ describe('txContext Safe/multisig support', () => {
 		mockWaitForSafe = vi.fn().mockResolvedValue(MINED_HASH);
 		const listeners = new Set<() => void>();
 		notifyContextChange = () => listeners.forEach((cb) => cb());
+		mockIsSafeAccount = vi.fn().mockResolvedValue(false);
 		walletMock = {
-			isSafe: false,
 			address: SAFE,
 			chainId: 1,
 			onContextChange: (cb) => {
@@ -82,6 +82,7 @@ describe('txContext Safe/multisig support', () => {
 		vi.doMock('#lib/web3/index.js', () => ({
 			wagmiConfig: {},
 			waitForSafeTransaction: mockWaitForSafe,
+			isSafeAccount: mockIsSafeAccount,
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 		}));
 		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }));
@@ -104,7 +105,7 @@ describe('txContext Safe/multisig support', () => {
 	});
 
 	it('Safe: stores safeTxHash, resolves to the mined hash, waits on that', async () => {
-		walletMock.isSafe = true;
+		mockIsSafeAccount.mockResolvedValue(true);
 		const txContext = await importContext();
 		const execute = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
@@ -120,7 +121,7 @@ describe('txContext Safe/multisig support', () => {
 	});
 
 	it('Safe retry with an already-resolved mined hash does not re-poll the Safe service', async () => {
-		walletMock.isSafe = true;
+		mockIsSafeAccount.mockResolvedValue(true);
 		const txContext = await importContext();
 		// First receipt wait fails (after resolution), then succeeds on retry.
 		mockWaitForReceipt
@@ -140,7 +141,7 @@ describe('txContext Safe/multisig support', () => {
 	});
 
 	it('resume of an unresolved Safe proposal re-resolves without resubmitting', async () => {
-		walletMock.isSafe = true;
+		mockIsSafeAccount.mockResolvedValue(true);
 		const txContext = await importContext();
 		// Resolution fails the first time, succeeds on resume.
 		mockWaitForSafe.mockRejectedValueOnce(new Error('service down')).mockResolvedValue(MINED_HASH);
@@ -186,22 +187,39 @@ describe('txContext Safe/multisig support', () => {
 		expect(txContext.flow?.steps[0].safeTxHash).toBe(SAFE_TX_HASH);
 	});
 
-	// wallet.isSafe keeps the previous account's value until the next
-	// account's detection returns, so a read after the wallet prompt can
-	// describe a different account than the one that signed
-	it('reads isSafe once, when the flow starts', async () => {
-		walletMock.isSafe = true;
+	it("asks whether the request's account is a Safe, once, when the flow starts", async () => {
+		mockIsSafeAccount.mockResolvedValue(true);
+		// The wallet has moved on to another account by the time the flow starts
+		walletMock.address = OTHER_SAFE;
 		const txContext = await importContext();
-		const execute = vi.fn(async () => {
-			walletMock.isSafe = false;
-			return SAFE_TX_HASH;
-		});
+		const execute = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
 		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
 
-		expect(mockWaitForSafe).toHaveBeenCalledWith(SAFE_TX_HASH, expect.any(AbortSignal));
-		expect(txContext.flow?.steps[0].txHash).toBe(MINED_HASH);
-		expect(txContext.flow?.status).toBe('success');
+		expect(mockIsSafeAccount).toHaveBeenCalledTimes(1);
+		expect(mockIsSafeAccount).toHaveBeenCalledWith(SAFE);
+		expect(txContext.flow?.viaSafe).toBe(true);
+		expect(txContext.flow?.safe).toBe(SAFE);
+	});
+
+	// A failed detection used to count as an ordinary wallet: the Safe's
+	// proposal hash was waited on as a transaction, and Retry proposed the
+	// same transaction again
+	it("refuses to start when it can't tell whether the account is a Safe", async () => {
+		const failure = new Error(
+			"Couldn't check whether this account is a Safe, so nothing was sent. Check your connection and try again."
+		);
+		mockIsSafeAccount.mockRejectedValue(failure);
+		const txContext = await importContext();
+		const execute = vi.fn().mockResolvedValue(SAFE_TX_HASH);
+
+		await expect(
+			txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]))
+		).rejects.toBe(failure);
+
+		expect(execute).not.toHaveBeenCalled();
+		expect(txContext.flow).toBeNull();
+		expect(txContext.isOpen).toBe(false);
 	});
 
 	// The Transaction Service's answer used to be trusted as is: any
@@ -209,7 +227,7 @@ describe('txContext Safe/multisig support', () => {
 	// execution in which the call inside the Safe failed
 	describe('checking the execution on chain', () => {
 		it('accepts a Safe 1.3.0 event, with the hash in the data', async () => {
-			walletMock.isSafe = true;
+			mockIsSafeAccount.mockResolvedValue(true);
 			mockWaitForReceipt.mockResolvedValue({
 				status: 'success',
 				logs: [
@@ -234,7 +252,7 @@ describe('txContext Safe/multisig support', () => {
 		])(
 			'refuses a mined hash with %s, and resolves the proposal again on retry',
 			async (_case, logs) => {
-				walletMock.isSafe = true;
+				mockIsSafeAccount.mockResolvedValue(true);
 				mockWaitForReceipt.mockResolvedValueOnce({ status: 'success', logs });
 				const txContext = await importContext();
 				const execute = vi.fn().mockResolvedValue(SAFE_TX_HASH);
@@ -256,7 +274,7 @@ describe('txContext Safe/multisig support', () => {
 		);
 
 		it('fails a step whose call failed inside the Safe, and proposes it again on retry', async () => {
-			walletMock.isSafe = true;
+			mockIsSafeAccount.mockResolvedValue(true);
 			mockWaitForReceipt.mockResolvedValueOnce({
 				status: 'success',
 				logs: [executionLog(EXECUTION_FAILURE)]
@@ -278,7 +296,7 @@ describe('txContext Safe/multisig support', () => {
 		});
 
 		it('checks the event on retry of an already-mined step too', async () => {
-			walletMock.isSafe = true;
+			mockIsSafeAccount.mockResolvedValue(true);
 			// The first receipt wait times out; on retry the stored hash has mined,
 			// but not as this Safe transaction
 			mockWaitForReceipt.mockRejectedValueOnce(new Error('timeout'));
