@@ -25,6 +25,7 @@ const EXPECTED_COLL = (1500n * WAD * 102n) / 100n / 2000n;
 
 let cleanup: (() => void) | null = null;
 let mockStartFlow: ReturnType<typeof vi.fn>;
+let prices: Record<string, unknown>;
 const MOUNT_TEST_TIMEOUT = 30_000;
 
 async function mountPage() {
@@ -70,6 +71,7 @@ describe('shutdown redemption page', () => {
 	beforeEach(() => {
 		vi.resetModules();
 		mockStartFlow = vi.fn().mockResolvedValue(true);
+		prices = { getRawPrice: () => PRICE, loading: false };
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
 				address: ACCOUNT,
@@ -78,7 +80,7 @@ describe('shutdown redemption page', () => {
 				connect: vi.fn(),
 				onContextChange: () => () => {}
 			},
-			prices: { getPrice: () => 2000, getRawPrice: () => PRICE },
+			prices,
 			shutdown: {
 				branchesInShutdown: [{ branchId: 1, symbol: 'WSTETH' }],
 				branchStatuses: [],
@@ -115,6 +117,36 @@ describe('shutdown redemption page', () => {
 				troveIds: [TROVE_B.troveId],
 				minCollateral: (EXPECTED_COLL * 99n) / 100n
 			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'quotes the USD value of the collateral at the branch price',
+		async () => {
+			const target = await mountPage();
+			setAmount(target, '1500');
+
+			await vi.waitFor(() => expect(target.textContent).toContain('Redemption Summary'));
+			// 0.765 wstETH at $2000
+			expect(target.querySelector('.summary-usd')?.textContent?.trim()).toBe('$1530.00');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// Without a price every trove absorbed nothing: "Only 0 BOLD can be
+	// redeemed", and a summary receiving 0 for $0.00
+	it(
+		"says the price couldn't be loaded instead of quoting without it",
+		async () => {
+			prices.getRawPrice = () => undefined;
+			const target = await mountPage();
+			setAmount(target, '1500');
+
+			await vi.waitFor(() => expect(target.textContent).toContain('Price Unavailable'));
+			expect(target.textContent).not.toContain('Amount Capped');
+			expect(target.textContent).not.toContain('Redemption Summary');
+			expect(redeemButton(target).disabled).toBe(true);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

@@ -116,9 +116,10 @@
 		redeemable.loading ? 'loading' : redeemable.failed ? 'error' : 'idle'
 	);
 
-	// --- Prices: raw bigint for the math, formatted for USD display
+	// --- Price: raw bigint for the math, a number for USD display. 0n while
+	// unknown, and nothing is quoted then
 	const rawPrice = $derived(activeBranch ? (prices.getRawPrice(activeBranch.symbol) ?? 0n) : 0n);
-	const usdPrice = $derived(activeBranch ? (prices.getPrice(activeBranch.symbol) ?? 0) : 0);
+	const usdPrice = $derived(Number(formatEther(rawPrice)));
 
 	// --- Selection math
 	const trovesWithICR = $derived(addICRToTroves(redeemableTroves, rawPrice));
@@ -251,7 +252,18 @@
 				</Alert>
 			{/if}
 
-			{#if selection.isAmountCapped && requestedAmount > 0n && redeemableTroves.length > 0}
+			{#if rawPrice === 0n && activeBranch !== null && redeemableTroves.length > 0}
+				<!-- Without a price every trove absorbs nothing, which read as
+				     "only 0 BOLD can be redeemed" and $0.00 received -->
+				{#if prices.loading}
+					<span class="hint">Loading the {displaySymbol} price…</span>
+				{:else}
+					<Alert variant="warning" title="Price Unavailable">
+						The {displaySymbol} price could not be loaded, so the redemption can't be quoted. Redemptions
+						are disabled until it loads.
+					</Alert>
+				{/if}
+			{:else if selection.isAmountCapped && requestedAmount > 0n && redeemableTroves.length > 0}
 				<Alert variant="info" title="Amount Capped">
 					Only <Amount value={actualBoldDisplay} decimals={2} /> BOLD can be redeemed against the
 					{redeemableTroves.length} redeemable troves currently fetched (up to
@@ -259,7 +271,7 @@
 				</Alert>
 			{/if}
 
-			{#if requestedAmount > 0n && selection.selectedTroves.length > 0}
+			{#if requestedAmount > 0n && selection.selectedTroves.length > 0 && rawPrice > 0n}
 				<div class="summary">
 					<h3 class="summary-title">Redemption Summary</h3>
 

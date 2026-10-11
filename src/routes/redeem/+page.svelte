@@ -147,17 +147,20 @@
 			? []
 			: BRANCHES.map((branch, i) => {
 					const amount = Number(formatEther(simulation!.collRedeemed[i] ?? 0n));
-					const price = prices.getPrice(branch.symbol) ?? 0;
+					const price = prices.getPrice(branch.symbol);
 					return {
 						symbol: PAYOUT_SYMBOLS[branch.symbol] ?? branch.symbol,
 						amount,
-						value: amount * price
+						// No dollar figure without a price, rather than $0.00
+						value: amount === 0 ? 0 : price === undefined ? null : amount * price
 					};
 				})
 	);
 
 	const totalReceivedValue = $derived(
-		collateralReceived.reduce((sum, coll) => sum + coll.value, 0)
+		collateralReceived.some((coll) => coll.value === null)
+			? null
+			: collateralReceived.reduce((sum, coll) => sum + (coll.value ?? 0), 0)
 	);
 
 	// Large redemption warning threshold (100,000 BOLD)
@@ -324,7 +327,9 @@
 								</div>
 								<div class="collateral-amounts">
 									<span class="collateral-amount"><Amount value={coll.amount} decimals={6} /></span>
-									<span class="collateral-value">${coll.value.toFixed(2)}</span>
+									<span class="collateral-value">
+										{coll.value === null ? '—' : `$${coll.value.toFixed(2)}`}
+									</span>
 								</div>
 							</div>
 						{/each}
@@ -344,7 +349,13 @@
 
 					<div class="summary-row total">
 						<span class="summary-label">Value Received</span>
-						<span class="summary-value">$<Amount value={totalReceivedValue} decimals={2} /></span>
+						<span class="summary-value">
+							{#if totalReceivedValue === null}
+								—
+							{:else}
+								$<Amount value={totalReceivedValue} decimals={2} />
+							{/if}
+						</span>
 					</div>
 				{/if}
 			</div>

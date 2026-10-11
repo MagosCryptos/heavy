@@ -12,6 +12,7 @@ const WAD = 10n ** 18n;
 let cleanup: (() => void) | null = null;
 let mockSimulate: ReturnType<typeof vi.fn>;
 let mockStartFlow: ReturnType<typeof vi.fn>;
+let getPrice: ReturnType<typeof vi.fn>;
 const MOUNT_TEST_TIMEOUT = 30_000;
 
 async function mountPage() {
@@ -44,6 +45,7 @@ describe('redeem page', () => {
 	beforeEach(() => {
 		vi.resetModules();
 		mockStartFlow = vi.fn().mockResolvedValue(true);
+		getPrice = vi.fn(() => 2000);
 		mockSimulate = vi.fn().mockResolvedValue({
 			truncatedBold: 0n,
 			feePct: 5n * 10n ** 15n,
@@ -57,7 +59,7 @@ describe('redeem page', () => {
 				connect: vi.fn(),
 				onContextChange: () => () => {}
 			},
-			prices: { getPrice: () => 2000 },
+			prices: { getPrice },
 			shutdown: { branchesInShutdown: [], branchNamesInShutdown: '' }
 		}));
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
@@ -138,6 +140,35 @@ describe('redeem page', () => {
 				collRedeemed,
 				slippageTolerance: 10n ** 15n
 			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// An unknown price counted as 0, so the coin and the total read $0.00
+	it(
+		"shows no dollar figure for a coin whose price isn't known, nor for the total",
+		async () => {
+			getPrice.mockImplementation((symbol: string) => (symbol === 'WSTETH' ? undefined : 2000));
+			mockSimulate.mockResolvedValue({
+				truncatedBold: 100n * WAD,
+				feePct: 5n * 10n ** 15n,
+				collRedeemed: [WAD / 100n, WAD / 50n, 0n]
+			});
+			const target = await mountPage();
+			setAmount(target, '100');
+
+			await vi.waitFor(() => expect(target.textContent).toContain('You will receive'), {
+				timeout: 3000
+			});
+			const values = Object.fromEntries(
+				[...target.querySelectorAll('.collateral-item')].map((item) => [
+					item.querySelector('.collateral-symbol')?.textContent?.trim(),
+					item.querySelector('.collateral-value')?.textContent?.trim()
+				])
+			);
+			expect(values).toEqual({ WETH: '$20.00', wstETH: '—', rETH: '$0.00' });
+			const total = target.querySelector('.summary-row.total .summary-value');
+			expect(total?.textContent?.trim()).toBe('—');
 		},
 		MOUNT_TEST_TIMEOUT
 	);
