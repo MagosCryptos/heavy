@@ -1,9 +1,16 @@
 import { gql } from 'graphql-request';
 
-// Query to get all troves for a specific borrower
+// All of an account's troves. Closing or liquidating a trove burns its NFT,
+// so the subgraph moves the owner to previousOwner and sets borrower to the
+// zero address: a liquidated trove, with collateral left to claim, is only
+// found by previousOwner (as upstream queries it)
 export const TROVES_BY_ACCOUNT = gql`
 	query TrovesByAccount($borrower: String!) {
-		troves(where: { borrower: $borrower }, orderBy: updatedAt, orderDirection: desc) {
+		troves(
+			where: { or: [{ borrower: $borrower }, { previousOwner: $borrower, status: liquidated }] }
+			orderBy: updatedAt
+			orderDirection: desc
+		) {
 			id
 			troveId
 			borrower

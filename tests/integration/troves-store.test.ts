@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { troves } from '#lib/stores/troves.svelte.js';
 import { graphQuery } from '#lib/graphql/index.js';
 import type { Trove, TrovesByAccountResponse } from '#lib/graphql/index.js';
+import { parse, print } from 'graphql';
 
 // Mock the graphql client
 vi.mock('#lib/graphql/index.js', async (importOriginal) => {
@@ -145,6 +146,20 @@ describe('TrovesStore', () => {
 			expect(troves.rawTroves).toHaveLength(1);
 			expect(troves.loading).toBe(false);
 			expect(troves.lastUpdated).toBeInstanceOf(Date);
+		});
+
+		// A burned trove's owner moves to previousOwner, so the account's
+		// liquidated troves, surplus and all, never came back
+		it('asks for the troves the account lost to liquidation too', async () => {
+			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [] });
+
+			await troves.fetchTroves('0xabc123');
+
+			const document = parse(vi.mocked(graphQuery).mock.calls.at(-1)![0] as string);
+			const where = print(document).replace(/\s+/g, ' ');
+			expect(where).toContain(
+				'where: {or: [{borrower: $borrower}, {previousOwner: $borrower, status: liquidated}]}'
+			);
 		});
 
 		it('lowercases borrower address before query', async () => {
