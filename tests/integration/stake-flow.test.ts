@@ -410,7 +410,7 @@ describe('calculateUnstakingStrategy', () => {
 	it('needs nothing when there are no allocations', async () => {
 		const { calculateUnstakingStrategy } = await import('#lib/transactions/flows/stake.js');
 		const strategy = calculateUnstakingStrategy(userStates(500n, 0n), [], 300n, {});
-		expect(strategy).toEqual({ needsReallocation: false, needsResetOnly: false });
+		expect(strategy).toEqual({ kind: 'withdraw' });
 	});
 
 	it('needs nothing when unallocated LQTY covers the amount', async () => {
@@ -421,7 +421,7 @@ describe('calculateUnstakingStrategy', () => {
 			300n,
 			{ [INIT_A]: 'claimable' }
 		);
-		expect(strategy).toEqual({ needsReallocation: false, needsResetOnly: false });
+		expect(strategy).toEqual({ kind: 'withdraw' });
 	});
 
 	it('needs reset only when no allocated initiative is active', async () => {
@@ -432,7 +432,7 @@ describe('calculateUnstakingStrategy', () => {
 			300n,
 			{ [INIT_A]: 'disabled' }
 		);
-		expect(strategy).toEqual({ needsReallocation: false, needsResetOnly: true });
+		expect(strategy).toEqual({ kind: 'reset' });
 	});
 
 	it('treats an initiative with an unknown status as inactive', async () => {
@@ -443,7 +443,7 @@ describe('calculateUnstakingStrategy', () => {
 			300n,
 			{}
 		);
-		expect(strategy).toEqual({ needsReallocation: false, needsResetOnly: true });
+		expect(strategy).toEqual({ kind: 'reset' });
 	});
 
 	it('scales allocations proportionally and preserves vote direction', async () => {
@@ -454,10 +454,12 @@ describe('calculateUnstakingStrategy', () => {
 			750n, // remaining 250, active total 1000 -> scale by 1/4
 			{ [INIT_A]: 'claimable', [INIT_B]: 'claimable' }
 		);
-		expect(strategy.needsReallocation).toBe(true);
-		expect(strategy.newAllocations).toEqual({
-			[INIT_A]: { amount: 150n, vote: 'for' },
-			[INIT_B]: { amount: 100n, vote: 'against' }
+		expect(strategy).toEqual({
+			kind: 'reallocate',
+			allocations: {
+				[INIT_A]: { amount: 150n, vote: 'for' },
+				[INIT_B]: { amount: 100n, vote: 'against' }
+			}
 		});
 	});
 
@@ -469,6 +471,6 @@ describe('calculateUnstakingStrategy', () => {
 			999n, // remaining 1 -> both scale to 0
 			{ [INIT_A]: 'claimable', [INIT_B]: 'claimable' }
 		);
-		expect(strategy).toEqual({ needsReallocation: false, needsResetOnly: true });
+		expect(strategy).toEqual({ kind: 'reset' });
 	});
 });

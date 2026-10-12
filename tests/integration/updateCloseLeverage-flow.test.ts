@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { maxUint256 } from 'viem';
 import type { UpdateLeverageRequest, CloseLeverageRequest } from '#lib/transactions/types.js';
 
 /**
@@ -123,13 +122,6 @@ describe('Update and close leverage flows', () => {
 		const { call } = await run({ ...leverUp, branchId: 2 });
 
 		expect(call.address).toBe('0xLeverageLSTZapper2');
-	});
-
-	// Lever-up always adds debt, so a 0 cap reverts with UpfrontFeeTooHigh
-	it('leaves the upfront fee uncapped when the request names no cap', async () => {
-		const { call } = await run({ ...leverUp, maxUpfrontFee: undefined });
-
-		expect(call.args[0].maxUpfrontFee).toBe(maxUint256);
 	});
 
 	it('levers down selling the flash-loaned collateral for at least the quoted BOLD', async () => {

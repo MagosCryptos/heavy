@@ -188,17 +188,30 @@ export interface OpenLeverageRequest extends BaseTxRequest {
 	maxUpfrontFee: bigint;
 }
 
-// Update leveraged position (lever up/down)
-export interface UpdateLeverageRequest extends BaseTxRequest {
+// Update leveraged position (lever up/down). Each direction carries exactly
+// the amounts its zapper call takes, so neither can be built without them.
+interface UpdateLeverageBase extends BaseTxRequest {
 	flowId: 'updateLeverage';
 	branchId: BranchId;
 	troveId: string;
-	direction: 'up' | 'down';
 	flashLoanAmount: bigint;
-	boldAmount?: bigint; // For lever up: BOLD to borrow
-	minBoldAmount?: bigint; // For lever down: min BOLD to receive
-	maxUpfrontFee?: bigint; // For lever up
 }
+
+export interface LeverUpRequest extends UpdateLeverageBase {
+	direction: 'up';
+	/** BOLD to borrow, to buy the flash-loaned collateral */
+	boldAmount: bigint;
+	/** The most the added debt's upfront fee may be */
+	maxUpfrontFee: bigint;
+}
+
+export interface LeverDownRequest extends UpdateLeverageBase {
+	direction: 'down';
+	/** The least BOLD the flash-loaned collateral must sell for */
+	minBoldAmount: bigint;
+}
+
+export type UpdateLeverageRequest = LeverUpRequest | LeverDownRequest;
 
 // Close leveraged position to collateral
 export interface CloseLeverageRequest extends BaseTxRequest {

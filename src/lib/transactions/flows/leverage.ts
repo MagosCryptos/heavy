@@ -1,6 +1,6 @@
 // Leverage position flows (open, update, close)
 
-import { zeroAddress, maxUint256 } from 'viem';
+import { zeroAddress } from 'viem';
 import { getBranchContract, getBranch, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
@@ -19,6 +19,8 @@ import { ETH_GAS_COMPENSATION } from '../constants';
 import type {
 	OpenLeverageRequest,
 	UpdateLeverageRequest,
+	LeverUpRequest,
+	LeverDownRequest,
 	CloseLeverageRequest,
 	TxStepDefinition,
 	TxFlowLink
@@ -231,18 +233,15 @@ export async function getUpdateLeverageSteps(
 /**
  * Execute lever up (increase leverage)
  */
-async function executeLeverUp(request: UpdateLeverageRequest): Promise<`0x${string}`> {
+async function executeLeverUp(request: LeverUpRequest): Promise<`0x${string}`> {
 	const zapper = getLeverageZapper(request.branchId);
 	const troveIdBn = BigInt(request.troveId);
 
 	const params = {
 		troveId: troveIdBn,
 		flashLoanAmount: request.flashLoanAmount,
-		boldAmount: request.boldAmount || 0n,
-		// Lever-up always increases debt and so incurs an upfront fee; a 0
-		// cap would revert with UpfrontFeeTooHigh. Default to no cap (matches
-		// the adjust flow, which passes maxUint256) when the caller omits it.
-		maxUpfrontFee: request.maxUpfrontFee ?? maxUint256
+		boldAmount: request.boldAmount,
+		maxUpfrontFee: request.maxUpfrontFee
 	};
 
 	return sendChecked({
@@ -258,14 +257,14 @@ async function executeLeverUp(request: UpdateLeverageRequest): Promise<`0x${stri
 /**
  * Execute lever down (decrease leverage)
  */
-async function executeLeverDown(request: UpdateLeverageRequest): Promise<`0x${string}`> {
+async function executeLeverDown(request: LeverDownRequest): Promise<`0x${string}`> {
 	const zapper = getLeverageZapper(request.branchId);
 	const troveIdBn = BigInt(request.troveId);
 
 	const params = {
 		troveId: troveIdBn,
 		flashLoanAmount: request.flashLoanAmount,
-		minBoldAmount: request.minBoldAmount || 0n
+		minBoldAmount: request.minBoldAmount
 	};
 
 	return sendChecked({

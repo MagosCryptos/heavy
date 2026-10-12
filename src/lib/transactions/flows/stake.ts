@@ -171,11 +171,17 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxSt
 	return steps;
 }
 
-export interface UnstakingStrategy {
-	needsReallocation: boolean;
-	needsResetOnly: boolean;
-	newAllocations?: Record<Address, { amount: bigint; vote: 'for' | 'against' }>;
-}
+/** How a partial unstake treats the account's votes */
+export type UnstakingStrategy =
+	/** Unallocated LQTY covers it: just withdraw */
+	| { kind: 'withdraw' }
+	/** Reset every vote, then withdraw */
+	| { kind: 'reset' }
+	/** Reset, vote again with what may stay, scaled to the remaining stake, then withdraw */
+	| {
+			kind: 'reallocate';
+			allocations: Record<Address, { amount: bigint; vote: 'for' | 'against' }>;
+	  };
 
 /**
  * Decide how a partial unstake must handle existing vote allocations.
@@ -193,7 +199,7 @@ export function calculateUnstakingStrategy(
 	const remainingStakedLQTY = stakedLQTY - unstakeAmount;
 
 	if (nonZeroAllocations.length === 0 || unallocatedLQTY >= unstakeAmount) {
-		return { needsReallocation: false, needsResetOnly: false };
+		return { kind: 'withdraw' };
 	}
 
 	const activeAllocations = nonZeroAllocations.filter((allocation) => {
@@ -202,7 +208,7 @@ export function calculateUnstakingStrategy(
 	});
 
 	if (activeAllocations.length === 0) {
-		return { needsReallocation: false, needsResetOnly: true };
+		return { kind: 'reset' };
 	}
 
 	const activeAllocatedTotal = activeAllocations.reduce(
@@ -228,10 +234,10 @@ export function calculateUnstakingStrategy(
 	}
 
 	if (Object.keys(newAllocations).length === 0) {
-		return { needsReallocation: false, needsResetOnly: true };
+		return { kind: 'reset' };
 	}
 
-	return { needsReallocation: true, needsResetOnly: false, newAllocations };
+	return { kind: 'reallocate', allocations: newAllocations };
 }
 
 /**
@@ -239,14 +245,13 @@ export function calculateUnstakingStrategy(
  * re-allocates votes as needed, then withdraws.
  */
 function buildUnstakeInputs(
-	strategy: UnstakingStrategy | null,
+	strategy: UnstakingStrategy,
 	allocatedInitiatives: Address[],
 	unstakeAmount: bigint
 ): `0x${string}`[] {
 	const inputs: `0x${string}`[] = [];
 
-	if (strategy === null || strategy.needsResetOnly) {
-		// Full unstake, or partial where no allocation may be kept
+	if (strategy.kind === 'reset') {
 		inputs.push(
 			encodeFunctionData({
 				abi: GovernanceAbi,
@@ -254,13 +259,13 @@ function buildUnstakeInputs(
 				args: [allocatedInitiatives, true]
 			})
 		);
-	} else if (strategy.needsReallocation && strategy.newAllocations) {
-		const initiativeAddresses = Object.keys(strategy.newAllocations) as Address[];
+	} else if (strategy.kind === 'reallocate') {
+		const initiativeAddresses = Object.keys(strategy.allocations) as Address[];
 		const votes = initiativeAddresses.map(() => 0n);
 		const vetoes = initiativeAddresses.map(() => 0n);
 
 		for (const [index, address] of initiativeAddresses.entries()) {
-			const allocation = strategy.newAllocations[address]!;
+			const allocation = strategy.allocations[address]!;
 			if (allocation.vote === 'for') {
 				votes[index] = allocation.amount;
 			} else {
@@ -355,7 +360,8 @@ export async function getUnstakeLqtySteps(
 				const allocatedInitiatives = nonZeroAllocations.map(({ initiative }) => initiative);
 				const isFullUnstake = request.amount === userStates.stakedLQTY;
 
-				let strategy: UnstakingStrategy | null = null;
+				// A full unstake resets every vote; nothing may stay
+				let strategy: UnstakingStrategy = { kind: 'reset' };
 				if (!isFullUnstake) {
 					const statuses = await getInitiativeStatuses(allocatedInitiatives);
 					if (allocatedInitiatives.some((address) => !(address in statuses))) {
