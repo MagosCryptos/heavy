@@ -22,7 +22,7 @@ export {
 	KNOWN_INITIATIVES_URL,
 	LIQUITY_GOVERNANCE_URL
 } from './env';
-export { isSafeAccount, waitForSafeTransaction } from './safe';
+export { isSafeAccount, isPlainAccount, waitForSafeTransaction } from './safe';
 export { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } from './safeMessages';
 export {
 	readBoldBalance,

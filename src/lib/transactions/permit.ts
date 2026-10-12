@@ -1,0 +1,139 @@
+// EIP-2612 permits: an allowance signed in the wallet and spent by the same
+// transaction that needs it, in place of an approval transaction
+
+import { getBlock, readContracts, signTypedData } from '@wagmi/core';
+import { BaseError, parseSignature, size, type Hex } from 'viem';
+import { Erc2612 } from '#lib/abi/index.js';
+import { wagmiConfig, CHAIN_CONFIG } from '#lib/web3/index.js';
+// By module path, as write.ts does: the wallet's config signs
+import { loadedWalletConfig } from '#lib/web3/walletStack.js';
+import type { Address } from '#lib/types/index.js';
+
+/** How long a permit stays valid, from the latest block: one day, as upstream. */
+export const PERMIT_LIFETIME = 24n * 60n * 60n;
+
+/** The signed part of a permit, as a contract's PermitParams takes it. */
+export interface PermitSignature {
+	deadline: bigint;
+	v: number;
+	r: Hex;
+	s: Hex;
+}
+
+/**
+ * The EIP-712 typed data of a permit. The domain is the one LQTY's
+ * domainSeparator() hashes: its name, version "1", the chain and the token.
+ */
+export function permitTypedData(permit: {
+	token: Address;
+	name: string;
+	owner: Address;
+	spender: Address;
+	value: bigint;
+	nonce: bigint;
+	deadline: bigint;
+}) {
+	return {
+		domain: {
+			name: permit.name,
+			version: '1',
+			chainId: CHAIN_CONFIG.id,
+			verifyingContract: permit.token
+		},
+		types: {
+			Permit: [
+				{ name: 'owner', type: 'address' },
+				{ name: 'spender', type: 'address' },
+				{ name: 'value', type: 'uint256' },
+				{ name: 'nonce', type: 'uint256' },
+				{ name: 'deadline', type: 'uint256' }
+			]
+		},
+		primaryType: 'Permit',
+		message: {
+			owner: permit.owner,
+			spender: permit.spender,
+			value: permit.value,
+			nonce: permit.nonce,
+			deadline: permit.deadline
+		}
+	} as const;
+}
+
+// Accounts whose wallet couldn't sign a permit the token accepts. Their
+// next flow approves in a transaction instead.
+const unsigned = new Set<string>();
+
+/** Whether a flow should ask this account's wallet for a permit. */
+export function walletSignsPermits(account: Address): boolean {
+	return !unsigned.has(account.toLowerCase());
+}
+
+/** For tests: forget the wallets that couldn't sign. */
+export function resetPermitWallets(): void {
+	unsigned.clear();
+}
+
+// A wallet that has no eth_signTypedData_v4
+function isUnsupportedMethod(error: unknown): boolean {
+	const code = (error as { code?: unknown }).code;
+	return code === 4200 || code === -32601 || code === -32004;
+}
+
+function unavailable(account: Address, name: string): Error {
+	unsigned.add(account.toLowerCase());
+	return new Error(
+		`Your wallet can't sign a permit ${name} accepts. Close this and start over: you'll approve ${name} in a transaction instead.`
+	);
+}
+
+/**
+ * Ask the wallet to sign a permit letting `spender` take `value` of `token`
+ * from `account`. The token's name and the account's nonce come from the
+ * chain; the deadline is a day after the latest block.
+ *
+ * Refuses a signature that isn't 65 bytes: a smart wallet answers with an
+ * ERC-1271 or ERC-6492 signature, and a permit checked with ecrecover never
+ * accepts it. The account is then remembered, so the next flow approves in a
+ * transaction.
+ */
+export async function signPermit({
+	account,
+	token,
+	spender,
+	value
+}: {
+	account: Address;
+	token: Address;
+	spender: Address;
+	value: bigint;
+}): Promise<PermitSignature> {
+	const [block, [name, nonce]] = await Promise.all([
+		getBlock(wagmiConfig),
+		readContracts(wagmiConfig, {
+			allowFailure: false,
+			contracts: [
+				{ address: token, abi: Erc2612, functionName: 'name' },
+				{ address: token, abi: Erc2612, functionName: 'nonces', args: [account] }
+			]
+		})
+	]);
+	const deadline = block.timestamp + PERMIT_LIFETIME;
+
+	let signature: Hex;
+	try {
+		signature = await signTypedData(loadedWalletConfig() ?? wagmiConfig, {
+			account,
+			...permitTypedData({ token, name, owner: account, spender, value, nonce, deadline })
+		});
+	} catch (error) {
+		if (error instanceof BaseError && error.walk(isUnsupportedMethod)) {
+			throw unavailable(account, name);
+		}
+		throw error;
+	}
+	if (size(signature) !== 65) throw unavailable(account, name);
+
+	const { r, s, yParity } = parseSignature(signature);
+	return { deadline, v: 27 + yParity, r, s };
+}

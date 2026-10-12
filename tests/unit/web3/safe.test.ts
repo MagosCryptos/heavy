@@ -177,6 +177,42 @@ describe('Safe support', () => {
 		});
 	});
 
+	// Decides whether staking asks for a permit, which only a key's own
+	// signature passes
+	describe('isPlainAccount', () => {
+		beforeEach(() => {
+			chainMock.getBytecode.mockReset();
+		});
+
+		async function isPlainAccount() {
+			const safe = await import('#lib/web3/safe.js');
+			return safe.isPlainAccount(SAFE_ADDRESS);
+		}
+
+		it('takes an account with no code, or an EIP-7702 delegation, for a plain one', async () => {
+			for (const code of [undefined, '0x', DELEGATED_EOA_CODE]) {
+				chainMock.getBytecode.mockResolvedValue(code);
+				expect(await isPlainAccount()).toBe(true);
+			}
+			expect(chainMock.getBytecode).toHaveBeenCalledWith(
+				{ id: 'read-config' },
+				{ address: SAFE_ADDRESS }
+			);
+		});
+
+		it('takes an account with contract code for a contract, even one that starts like a delegation', async () => {
+			for (const code of [SAFE_PROXY_CODE, `${DELEGATED_EOA_CODE}00`]) {
+				chainMock.getBytecode.mockResolvedValue(code);
+				expect(await isPlainAccount()).toBe(false);
+			}
+		});
+
+		it("throws when the code can't be read", async () => {
+			chainMock.getBytecode.mockRejectedValue(new Error('RPC unavailable'));
+			await expect(isPlainAccount()).rejects.toThrow('RPC unavailable');
+		});
+	});
+
 	describe('waitForSafeTransaction', () => {
 		it('resolves immediately when the transaction is already executed', async () => {
 			fetchMock.mockResolvedValueOnce(jsonResponse({ transactionHash: MINED_HASH }));

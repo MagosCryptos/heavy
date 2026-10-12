@@ -15,12 +15,25 @@ const ROGUE = '0x9999999999999999999999999999999999999999' as Address;
 const MOCK_TX_HASH =
 	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
 
+const PERMIT = {
+	deadline: 1_760_086_400n,
+	v: 28,
+	r: `0x${'11'.repeat(32)}`,
+	s: `0x${'22'.repeat(32)}`
+};
+
 // Runtime bytecode of a deployed minimal-proxy clone. The real UserProxy is a
 // clone of exactly this shape: it forwards everything and exposes no getters.
 const CLONE_BYTECODE =
 	'0x363d3d373d3d3d363d73bebebebebebebebebebebebebebebebebebebebe5af43d82803e903d91602b57fd5bf3';
 
 let reportedProxy: Address;
+// Whether the account signs with its own key (isPlainAccount), and whether
+// its wallet has already failed to sign a permit
+let plainAccount: boolean;
+let signsPermits: boolean;
+let mockSignPermit: ReturnType<typeof vi.fn>;
+let mockSendChecked: ReturnType<typeof vi.fn>;
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
 let mockGetBytecode: ReturnType<typeof vi.fn>;
@@ -40,6 +53,8 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		vi.clearAllMocks();
 		vi.resetModules();
 		reportedProxy = PROXY;
+		plainAccount = false;
+		signsPermits = true;
 
 		// wagmi actions take (config, params)
 		mockReadContract = vi
@@ -68,8 +83,17 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			getProtocolContract: vi.fn((name: string) => ({
 				address: name === 'Governance' ? GOVERNANCE : (`0x${name}` as Address),
 				abi: []
-			}))
+			})),
+			isPlainAccount: vi.fn(async () => plainAccount)
 		}));
+
+		mockSignPermit = vi.fn().mockResolvedValue(PERMIT);
+		vi.doMock('#lib/transactions/permit.js', () => ({
+			signPermit: mockSignPermit,
+			walletSignsPermits: () => signsPermits
+		}));
+		mockSendChecked = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		vi.doMock('#lib/transactions/write.js', () => ({ sendChecked: mockSendChecked }));
 
 		vi.doMock('#lib/web3/env', () => ({ LIQUITY_GOVERNANCE_URL: '' }));
 		vi.doMock('#lib/graphql/client.js', () => ({ graphQuery: vi.fn() }));
@@ -149,7 +173,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		);
 	});
 
-	it('approves LQTY to the computed proxy', async () => {
+	it('approves LQTY to the computed proxy for a contract account', async () => {
 		mockGetBytecode.mockResolvedValue(CLONE_BYTECODE);
 		mockReadContract.mockImplementation(
 			async (_config: unknown, params: { functionName: string }) => {
@@ -166,5 +190,85 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			(c) => c[1].functionName === 'allowance'
 		);
 		expect(allowanceRead?.[1].args).toEqual([MOCK_ACCOUNT, PROXY]);
+	});
+	// Decision P11: a plain account signs a permit and stakes in one
+	// transaction; depositLQTYViaPermit deploys the proxy itself
+	describe('with a permit', () => {
+		const noAllowance = () =>
+			mockReadContract.mockImplementation(
+				async (_config: unknown, params: { functionName: string }) => {
+					if (params.functionName === 'deriveUserProxyAddress') return reportedProxy;
+					if (params.functionName === 'allowance') return 0n;
+					throw new Error(`unexpected read: ${params.functionName}`);
+				}
+			);
+
+		it('signs and stakes in one step for a plain account, with no approval or proxy deploy', async () => {
+			plainAccount = true;
+			mockGetBytecode.mockResolvedValue(undefined);
+			noAllowance();
+
+			const steps = await buildSteps(250n * 10n ** 18n);
+			expect(steps.map((s) => [s.id, s.label])).toEqual([['signAndStake', 'Sign & stake']]);
+			expect(mockSignPermit).not.toHaveBeenCalled();
+
+			await steps[0]!.execute();
+			expect(mockSignPermit).toHaveBeenCalledWith({
+				account: MOCK_ACCOUNT,
+				token: '0xLqtyToken',
+				spender: PROXY,
+				value: 250n * 10n ** 18n
+			});
+			expect(mockSendChecked).toHaveBeenCalledTimes(1);
+			expect(mockSendChecked.mock.calls[0]![0]).toMatchObject({
+				address: GOVERNANCE,
+				chainId: 1,
+				account: MOCK_ACCOUNT,
+				functionName: 'depositLQTYViaPermit',
+				args: [
+					250n * 10n ** 18n,
+					{ owner: MOCK_ACCOUNT, spender: PROXY, value: 250n * 10n ** 18n, ...PERMIT }
+				]
+			});
+		});
+
+		it('sends nothing when the wallet refuses to sign', async () => {
+			plainAccount = true;
+			mockGetBytecode.mockResolvedValue(CLONE_BYTECODE);
+			noAllowance();
+			mockSignPermit.mockRejectedValue(new Error('Rejected'));
+
+			const [step] = await buildSteps();
+			await expect(step!.execute()).rejects.toThrow('Rejected');
+			expect(mockSendChecked).not.toHaveBeenCalled();
+		});
+
+		it('deploys, approves and stakes for a Safe or other contract account', async () => {
+			plainAccount = false;
+			mockGetBytecode.mockResolvedValue(undefined);
+			noAllowance();
+
+			const steps = await buildSteps();
+			expect(steps.map((s) => s.id)).toEqual(['deployProxy', 'approve', 'stake']);
+		});
+
+		it("approves in a transaction once the wallet couldn't sign a permit", async () => {
+			plainAccount = true;
+			signsPermits = false;
+			mockGetBytecode.mockResolvedValue(CLONE_BYTECODE);
+			noAllowance();
+
+			const steps = await buildSteps();
+			expect(steps.map((s) => s.id)).toEqual(['approve', 'stake']);
+		});
+
+		it('asks for no permit when the allowance already covers the stake', async () => {
+			plainAccount = true;
+			mockGetBytecode.mockResolvedValue(undefined);
+
+			const steps = await buildSteps();
+			expect(steps.map((s) => s.id)).toEqual(['deployProxy', 'stake']);
+			expect(mockSignPermit).not.toHaveBeenCalled();
+		});
 	});
 });

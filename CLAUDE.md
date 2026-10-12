@@ -63,6 +63,7 @@ Multi-step transaction flows with approval handling:
 - `flows/` - Flow definitions: `openBorrow`, `adjustTrove`, `closeTrove`, `earnDeposit`, `earnWithdraw`, `stake`, `leverage`, `governance`, `sbold`, etc.
 - `hints.ts` - Sorted trove hint calculations for insertions
 - `approvals.ts` - ERC20 approval checking/execution
+- `permit.ts` - EIP-2612 permit signing. Staking LQTY from a plain account (no code, or an EIP-7702 delegation: `isPlainAccount` in `web3/safe.ts`) is one "Sign & stake" step, `depositLQTYViaPermit`; other accounts, and a wallet whose signature LQTY can't check, deploy the proxy, approve and stake
 
 ### Web3 Layer (`src/lib/web3/`)
 

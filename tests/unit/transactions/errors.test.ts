@@ -92,6 +92,34 @@ describe('describeTxError', () => {
 		expect(describeTxError(error)).toBe('A vote must give some LQTY to every initiative it lists.');
 	});
 
+	// The user proxy ignores a permit LQTY rejected, so the stake fails on
+	// the allowance the permit was to set
+	it('says a permit was rejected when a permit stake fails on the allowance, and only then', () => {
+		const data = encodeErrorResult({
+			abi: [{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }],
+			errorName: 'Error',
+			args: ['ERC20: transfer amount exceeds allowance']
+		});
+		const call = (functionName: string) =>
+			new ContractFunctionExecutionError(
+				new ContractFunctionRevertedError({ abi: Governance as Abi, data, functionName }),
+				{
+					abi: Governance as Abi,
+					args: [],
+					contractAddress: ZAPPER,
+					functionName,
+					sender: ACCOUNT
+				}
+			);
+
+		expect(describeTxError(call('depositLQTYViaPermit'))).toBe(
+			"The permit signature wasn't accepted."
+		);
+		expect(describeTxError(call('depositLQTY'))).toBe(
+			'The transaction would fail: ERC20: transfer amount exceeds allowance'
+		);
+	});
+
 	it('quotes an unknown revert string', () => {
 		const data = encodeErrorResult({
 			abi: [{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }],

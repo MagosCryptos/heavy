@@ -1,6 +1,12 @@
 // Decoding and describing transaction failures
 
-import { BaseError, ContractFunctionRevertedError, UserRejectedRequestError, type Abi } from 'viem';
+import {
+	BaseError,
+	ContractFunctionExecutionError,
+	ContractFunctionRevertedError,
+	UserRejectedRequestError,
+	type Abi
+} from 'viem';
 import { BorrowerOperations } from '#lib/abi/BorrowerOperations.js';
 import { TroveManager } from '#lib/abi/TroveManager.js';
 import { Governance } from '#lib/abi/Governance.js';
@@ -120,6 +126,15 @@ const REVERT_REASON_MESSAGES: Record<string, string> = {
 		'The swap returned less collateral than required. Try again.'
 };
 
+// Revert strings that mean something else on one call, by function name
+const CALL_REVERT_MESSAGES: Record<string, Record<string, string>> = {
+	// The user proxy ignores a permit LQTY rejects (a wrong signer, spender,
+	// nonce or deadline), and the stake then fails on the allowance
+	depositLQTYViaPermit: {
+		'ERC20: transfer amount exceeds allowance': "The permit signature wasn't accepted."
+	}
+};
+
 function isUserRejection(error: unknown): boolean {
 	if (error instanceof UserRejectedRequestError) return true;
 	const code = (error as { code?: unknown }).code;
@@ -144,8 +159,15 @@ export function describeTxError(error: unknown): string {
 				return CUSTOM_ERROR_MESSAGES[name];
 			}
 			if (revert.reason) {
+				const call = error.walk((e) => e instanceof ContractFunctionExecutionError);
+				const callMessage =
+					call instanceof ContractFunctionExecutionError
+						? CALL_REVERT_MESSAGES[call.functionName]?.[revert.reason]
+						: undefined;
 				return (
-					REVERT_REASON_MESSAGES[revert.reason] ?? `The transaction would fail: ${revert.reason}`
+					callMessage ??
+					REVERT_REASON_MESSAGES[revert.reason] ??
+					`The transaction would fail: ${revert.reason}`
 				);
 			}
 			if (name && name !== 'Error') return `The transaction would fail (${name}).`;

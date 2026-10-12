@@ -25,6 +25,21 @@ const safeAbi = parseAbi([
 const DELEGATION_PREFIX = '0xef0100';
 const DELEGATION_LENGTH = 2 + 2 * 23;
 
+function isDelegation(code: string): boolean {
+	return code.startsWith(DELEGATION_PREFIX) && code.length === DELEGATION_LENGTH;
+}
+
+/**
+ * Whether `address` signs with its own key: it has no code, or it is an EOA
+ * delegating under EIP-7702. A token's permit checks a signature with
+ * ecrecover, which only such an account's signature passes. Throws when the
+ * code can't be read.
+ */
+export async function isPlainAccount(address: Address): Promise<boolean> {
+	const code = await getBytecode(wagmiConfig, { address });
+	return !code || code === '0x' || isDelegation(code);
+}
+
 /**
  * Whether the code at `address` answers getThreshold and getOwners as a Safe
  * does. Both calls go through Multicall3, so the EVM decides whether they
@@ -34,7 +49,7 @@ const DELEGATION_LENGTH = 2 + 2 * 23;
 async function readIsSafe(address: Address): Promise<boolean> {
 	const code = await getBytecode(wagmiConfig, { address });
 	if (!code || code === '0x') return false;
-	if (code.startsWith(DELEGATION_PREFIX) && code.length === DELEGATION_LENGTH) return false;
+	if (isDelegation(code)) return false;
 
 	const multicall3 = chain.contracts?.multicall3?.address;
 	if (!multicall3) throw new Error('No Multicall3 address for this chain');

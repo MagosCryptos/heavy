@@ -2,10 +2,11 @@
 
 import { readContract, getBytecode } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
-import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { wagmiConfig, getProtocolContract, isPlainAccount, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { sendChecked } from '../write';
 import { Governance as GovernanceAbi } from '#lib/abi/index.js';
 import { needsApproval, approveToken } from '../approvals';
+import { signPermit, walletSignsPermits } from '../permit';
 import {
 	getUserStates,
 	getUserAllocations,
@@ -53,7 +54,21 @@ async function hasUserProxy(account: Address): Promise<boolean> {
 }
 
 /**
- * Build steps for staking LQTY
+ * Whether to stake with a permit: the account signs with its own key (see
+ * isPlainAccount), and its wallet hasn't already failed to sign one.
+ */
+async function canStakeViaPermit(account: Address): Promise<boolean> {
+	return walletSignsPermits(account) && (await isPlainAccount(account));
+}
+
+/**
+ * Build steps for staking LQTY.
+ *
+ * When the proxy needs an allowance, a plain account signs a permit and
+ * stakes in one transaction: depositLQTYViaPermit deploys the proxy if it
+ * isn't there, applies the permit and stakes. Any other account (a Safe, a
+ * smart wallet) deploys the proxy, approves the exact amount and stakes,
+ * one transaction each (decision P11).
  */
 export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxStepDefinition[]> {
 	const steps: TxStepDefinition[] = [];
@@ -62,6 +77,54 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxSt
 
 	// Check if user proxy exists
 	const hasProxy = await hasUserProxy(request.account);
+
+	// The LQTY allowance goes to the user's proxy: computed locally and
+	// confirmed by the RPC, never taken from the RPC alone
+	const proxyAddress = await readUserProxyAddress(request.account);
+
+	// Check if LQTY approval is needed
+	const needsLqtyApproval = await needsApproval(
+		lqtyToken.address,
+		request.account,
+		proxyAddress,
+		request.amount
+	);
+
+	if (needsLqtyApproval && (await canStakeViaPermit(request.account))) {
+		return [
+			{
+				id: 'signAndStake',
+				label: 'Sign & stake',
+				execute: async () => {
+					const permit = await signPermit({
+						account: request.account,
+						token: lqtyToken.address,
+						spender: proxyAddress,
+						value: request.amount
+					});
+					// The proxy ignores a permit LQTY rejects, and the stake
+					// then fails on the allowance: the simulation catches that
+					// before the wallet prompts (see describeTxError)
+					return sendChecked({
+						...governance,
+						// Pinned: see assertExecutionContext in context.svelte.ts
+						chainId: CHAIN_CONFIG.id,
+						account: request.account,
+						functionName: 'depositLQTYViaPermit',
+						args: [
+							request.amount,
+							{
+								owner: request.account,
+								spender: proxyAddress,
+								value: request.amount,
+								...permit
+							}
+						]
+					});
+				}
+			}
+		];
+	}
 
 	if (!hasProxy) {
 		steps.push({
@@ -78,18 +141,6 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxSt
 			}
 		});
 	}
-
-	// The LQTY approval goes to the user's proxy: computed locally and
-	// confirmed by the RPC, never taken from the RPC alone
-	const proxyAddress = await readUserProxyAddress(request.account);
-
-	// Check if LQTY approval is needed
-	const needsLqtyApproval = await needsApproval(
-		lqtyToken.address,
-		request.account,
-		proxyAddress,
-		request.amount
-	);
 
 	if (needsLqtyApproval) {
 		steps.push({
