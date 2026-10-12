@@ -10,6 +10,8 @@
 		ShutdownModeBanner
 	} from '#lib/components/banners/index.js';
 	import { TxModal } from '#lib/components/transactions/index.js';
+	import DataSourcesModal from './DataSourcesModal.svelte';
+	import { dataSources } from '#lib/stores/index.js';
 
 	interface Props {
 		children: Snippet;
@@ -31,10 +33,20 @@
 	<div class="main">
 		{@render children()}
 	</div>
+	<!-- Moves into the About modal with Phase 9 -->
+	<footer class="app-footer">
+		<button type="button" class="footer-link" onclick={() => dataSources.openModal()}>
+			Data sources
+			{#if dataSources.isCustom}
+				<span class="custom-badge">custom</span>
+			{/if}
+		</button>
+	</footer>
 	<BottomBar />
 	<!-- One modal for the whole app: a flow keeps running when the user
 	     navigates, Back included, so it has to stay on screen wherever they go -->
 	<TxModal />
+	<DataSourcesModal />
 </div>
 
 <style>
@@ -47,5 +59,46 @@
 	.main {
 		flex: 1;
 		background-color: var(--color-surface-secondary);
+	}
+
+	.app-footer {
+		display: flex;
+		justify-content: center;
+		padding: var(--space-16);
+		background-color: var(--color-surface-secondary);
+		border-top: 1px solid var(--color-border);
+	}
+
+	/* Clear of the fixed bottom bar */
+	@media (max-width: 768px) {
+		.app-footer {
+			padding-bottom: calc(var(--space-16) + 80px);
+		}
+	}
+
+	.footer-link {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-8);
+		padding: var(--space-4) var(--space-8);
+		font-size: var(--text-sm);
+		color: var(--color-content-alt);
+		background: none;
+		border: none;
+		border-radius: var(--radius-md);
+		cursor: pointer;
+	}
+
+	.footer-link:hover {
+		color: var(--color-content);
+	}
+
+	.custom-badge {
+		padding: 0 var(--space-8);
+		font-size: var(--text-xs);
+		font-weight: var(--weight-medium);
+		color: var(--color-warning);
+		background-color: var(--color-warning-bg);
+		border-radius: var(--radius-md);
 	}
 </style>

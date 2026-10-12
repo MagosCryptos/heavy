@@ -67,5 +67,8 @@ export const variables = defineEnvVars({
 	PUBLIC_COLL_2_CONTRACT_STABILITY_POOL: { public: true, static: true },
 	PUBLIC_COLL_2_CONTRACT_TROVE_MANAGER: { public: true, static: true },
 	PUBLIC_COLL_2_CONTRACT_TROVE_NFT: { public: true, static: true },
-	PUBLIC_SUBGRAPH_URL: { public: true, static: true }
+	PUBLIC_SUBGRAPH_URL: { public: true, static: true },
+	// 'true' lets the Data sources modal take an RPC or subgraph on any https
+	// host, and adds https: to the CSP's connect-src (see src/config/csp.ts)
+	PUBLIC_DATA_SOURCES_ANY_HOST: { public: true, static: true, schema: (input) => input ?? '' }
 });

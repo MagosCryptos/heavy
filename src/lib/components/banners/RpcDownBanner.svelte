@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { InfoBanner } from '#lib/components/ui/index.js';
-	import { rpcHealth } from '#lib/stores/index.js';
-
-	// Upstream also offers a "Change RPC URL" action via its data-sources
-	// modal; Heavy has no runtime RPC override (deferred finding #10) — add
-	// that action here when #10 lands.
+	import { dataSources, rpcHealth } from '#lib/stores/index.js';
 </script>
 
-<InfoBanner show={rpcHealth.isDown} variant="error">
+<InfoBanner
+	show={rpcHealth.isDown}
+	variant="error"
+	actionLabel="Change RPC"
+	onAction={() => dataSources.openModal()}
+>
 	{#snippet icon()}
 		<svg
 			xmlns="http://www.w3.org/2000/svg"

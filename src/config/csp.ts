@@ -17,6 +17,7 @@ import { existsSync } from 'fs';
 import { resolve } from 'path';
 import { pathToFileURL } from 'url';
 import type { Config } from '@sveltejs/kit/vite';
+import { rpcOverrideSources } from './rpcAllowList.ts';
 
 type CspDirectives = NonNullable<NonNullable<Config['csp']>['directives']>;
 
@@ -135,6 +136,10 @@ export function cspDirectives(
 		...new Set([
 			...fetchOrigins,
 			...DEFAULT_FETCH_ORIGINS,
+			// The RPCs a user may switch to in the Data sources modal, or any
+			// https host when the build allows any
+			...rpcOverrideSources(),
+			...(env.PUBLIC_DATA_SOURCES_ANY_HOST === 'true' ? ['https:'] : []),
 			...WALLETCONNECT_CONNECT,
 			...COINBASE_CONNECT
 		])

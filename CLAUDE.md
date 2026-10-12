@@ -71,6 +71,7 @@ Multi-step transaction flows with approval handling:
 - `env.ts` - Branch configs (ETH/WSTETH/RETH) and protocol contract addresses
 - `balances.ts` - Wallet balance readers (BOLD, LQTY, collateral)
 - `safe.ts` - Safe detection from the chain (`isSafeAccount`, read by `txContext.startFlow`), and the Safe Transaction Service client that follows a Safe's proposals. Without `PUBLIC_SAFE_API_URL`, a Safe's transactions are refused
+- `dataSourceOverride.ts` - A user's own RPC and subgraph from the Data sources modal, kept in localStorage and applied at load (`CHAIN_CONFIG.rpcUrl`, the graphql client). An RPC must be on the hosts in `src/config/rpcAllowList.ts`, which the CSP allows too, and serve this chain; a subgraph must share the configured one's origin
 
 ### Data Fetching (`src/lib/graphql/`)
 
@@ -116,6 +117,10 @@ SBOLD vault integration (K3 Capital managed auto-compounding vault):
 - Weighted APR calculation across stability pools
 
 A read returns null only when sBOLD is off (`PUBLIC_CONTRACT_SBOLD` unset); a failed read throws. The `sbold` store keeps the last figures it read and sets `positionError`/`statsError`, and a figure it hasn't read is null, never a stand-in such as a rate of 1.
+
+### Chain-only Trove Listing (`src/lib/troves/`)
+
+When the subgraph fails, the `troves` store lists the account's troves from the chain (`chainIndex.ts`: owner-index scan, then a sorted-list scan if the TroveNFT balance isn't accounted for) and sets `source: 'chain'` and `unlistedCount`. `lookup.ts` finds a trove by a typed id; only one the account holds is added.
 
 ### Leverage Utilities (`src/lib/leverage/`)
 

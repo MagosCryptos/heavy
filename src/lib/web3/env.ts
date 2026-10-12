@@ -71,12 +71,16 @@ import {
 	PUBLIC_COLL_2_CONTRACT_TROVE_MANAGER,
 	PUBLIC_COLL_2_CONTRACT_TROVE_NFT
 } from '$app/env/public';
+import { readRpcOverride } from './dataSourceOverride';
+
+// The build's RPC, which a user's own (Data sources modal) replaces
+export const DEFAULT_RPC_URL = PUBLIC_CHAIN_RPC_URL || 'https://cloudflare-eth.com';
 
 // Chain configuration
 export const CHAIN_CONFIG: ChainConfig = {
 	id: parseInt(PUBLIC_CHAIN_ID || '1', 10),
 	name: PUBLIC_CHAIN_NAME || 'Ethereum',
-	rpcUrl: PUBLIC_CHAIN_RPC_URL || 'https://cloudflare-eth.com',
+	rpcUrl: readRpcOverride() ?? DEFAULT_RPC_URL,
 	blockExplorer: parseBlockExplorer(PUBLIC_CHAIN_BLOCK_EXPLORER || ''),
 	currency: parseCurrency(PUBLIC_CHAIN_CURRENCY || 'Ether|ETH|18')
 };

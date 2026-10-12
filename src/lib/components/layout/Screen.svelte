@@ -39,14 +39,8 @@
 		width: 100%;
 		max-width: var(--content-max-width);
 		margin: 0 auto;
+		/* The app footer below keeps the page clear of the mobile bottom bar */
 		padding: var(--space-32) var(--space-24);
-		padding-bottom: calc(var(--space-32) + 80px); /* Account for mobile bottom bar */
-	}
-
-	@media (min-width: 769px) {
-		.screen {
-			padding-bottom: var(--space-32);
-		}
 	}
 
 	.header {

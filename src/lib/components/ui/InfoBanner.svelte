@@ -9,6 +9,9 @@
 		/** Shown instead of the message and linkLabel on narrow screens, on one line */
 		linkLabelMobile?: string;
 		linkHref?: string;
+		/** A button after the message, for an action in the app */
+		actionLabel?: string;
+		onAction?: () => void;
 		variant?: 'warning' | 'error' | 'info' | 'success';
 		/** Shows a close button that calls this */
 		onDismiss?: () => void;
@@ -21,6 +24,8 @@
 		linkLabel,
 		linkLabelMobile,
 		linkHref,
+		actionLabel,
+		onAction,
 		variant = 'warning',
 		onDismiss
 	}: Props = $props();
@@ -54,6 +59,9 @@
 					{linkLabel}
 				{/if}
 			</a>
+		{/if}
+		{#if actionLabel && onAction}
+			<button type="button" class="link action" onclick={onAction}>{actionLabel}</button>
 		{/if}
 		{#if onDismiss}
 			<button type="button" class="dismiss" aria-label="Dismiss" onclick={onDismiss}>×</button>
@@ -110,6 +118,16 @@
 
 	.link:hover {
 		opacity: 0.8;
+	}
+
+	.action {
+		padding: 0;
+		font: inherit;
+		font-weight: var(--weight-medium);
+		color: inherit;
+		background: none;
+		border: none;
+		cursor: pointer;
 	}
 
 	.link-label-mobile {

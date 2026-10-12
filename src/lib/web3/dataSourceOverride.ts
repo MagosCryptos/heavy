@@ -1,0 +1,160 @@
+// A user's own RPC and subgraph, set in the Data sources modal and kept in
+// localStorage (upstream's data-sources-override.ts). They apply at load:
+// web3/env.ts reads the RPC into CHAIN_CONFIG, so the read config, its
+// WalletConnect fallback and AppKit all use it, and graphql/client.ts reads
+// the subgraph. Saving reloads the page.
+//
+// Upstream saves any http(s) URL. Here an RPC must be https, on the hosts the
+// page's CSP allows (config/rpcAllowList.ts), and answer eth_chainId with
+// this chain's id; a subgraph must be on the configured subgraph's origin and
+// answer like the BOLD subgraph. A build with PUBLIC_DATA_SOURCES_ANY_HOST
+// takes any https host for both. A stored value is checked again at load,
+// so one a later build no longer allows is ignored.
+
+import { PUBLIC_DATA_SOURCES_ANY_HOST, PUBLIC_SUBGRAPH_URL } from '$app/env/public';
+import { isAllowedRpcHost } from '../../config/rpcAllowList.js';
+import { FETCH_TIMEOUT_MS } from '#lib/utils/fetchJson.js';
+
+const RPC_KEY = 'heavy:rpc-override';
+const SUBGRAPH_KEY = 'heavy:subgraph-override';
+
+export const ANY_HOST = PUBLIC_DATA_SOURCES_ANY_HOST === 'true';
+
+export type UrlCheck = { ok: true; url: string } | { ok: false; error: string };
+
+function parseHttps(text: string): URL | null {
+	try {
+		const url = new URL(text.trim());
+		return url.protocol === 'https:' ? url : null;
+	} catch {
+		return null;
+	}
+}
+
+/** The origin of the subgraph the build is configured with, or null */
+export function configuredSubgraphOrigin(): string | null {
+	try {
+		return PUBLIC_SUBGRAPH_URL ? new URL(PUBLIC_SUBGRAPH_URL).origin : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Whether `text` is an RPC URL the page may use, before asking it anything */
+export function checkRpcUrl(text: string): UrlCheck {
+	const url = parseHttps(text);
+	if (!url) return { ok: false, error: 'Enter an https:// URL.' };
+	// fetch refuses a URL with credentials in it
+	if (url.username || url.password) {
+		return { ok: false, error: 'Leave the user name and password out of the URL.' };
+	}
+	if (!ANY_HOST) {
+		// The CSP allows these hosts on the default port only
+		if (url.port !== '') return { ok: false, error: 'Use the provider’s URL without a port.' };
+		if (!isAllowedRpcHost(url.hostname)) {
+			return {
+				ok: false,
+				error: 'This app can’t reach that host. Use one of the providers below.'
+			};
+		}
+	}
+	return { ok: true, url: url.href };
+}
+
+/** Whether `text` is a subgraph URL the page may use, before asking it anything */
+export function checkSubgraphUrl(text: string): UrlCheck {
+	const url = parseHttps(text);
+	if (!url) return { ok: false, error: 'Enter an https:// URL.' };
+	if (url.username || url.password) {
+		return { ok: false, error: 'Leave the user name and password out of the URL.' };
+	}
+	const origin = configuredSubgraphOrigin();
+	if (!ANY_HOST && url.origin !== origin) {
+		return {
+			ok: false,
+			error: origin
+				? `The subgraph has to be on ${origin}, like the app’s own.`
+				: 'This build doesn’t take a custom subgraph.'
+		};
+	}
+	return { ok: true, url: url.href };
+}
+
+async function postJson(url: string, body: unknown): Promise<unknown> {
+	const response = await fetch(url, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify(body),
+		signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
+	});
+	if (!response.ok) throw new Error(`HTTP ${response.status}`);
+	return response.json();
+}
+
+/** Why the RPC at `url` won't do, or null when it serves `chainId` */
+export async function verifyRpc(url: string, chainId: number): Promise<string | null> {
+	let answer: unknown;
+	try {
+		answer = await postJson(url, { jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] });
+	} catch {
+		return 'That RPC didn’t answer. Check the URL and its key.';
+	}
+	const result = (answer as { result?: unknown } | null)?.result;
+	if (typeof result !== 'string' || !/^0x[0-9a-f]+$/i.test(result)) {
+		return 'That URL doesn’t answer like an Ethereum RPC.';
+	}
+	const served = Number(BigInt(result));
+	return served === chainId ? null : `That RPC serves chain ${served}, not chain ${chainId}.`;
+}
+
+/** Why the subgraph at `url` won't do, or null when it answers like BOLD's */
+export async function verifySubgraph(url: string): Promise<string | null> {
+	let answer: unknown;
+	try {
+		answer = await postJson(url, { query: '{ collaterals(first: 1) { id } }' });
+	} catch {
+		return 'That subgraph didn’t answer. Check the URL and its key.';
+	}
+	const collaterals = (answer as { data?: { collaterals?: unknown } } | null)?.data?.collaterals;
+	return Array.isArray(collaterals) ? null : 'That URL doesn’t answer like the BOLD subgraph.';
+}
+
+function read(key: string): string | null {
+	try {
+		return typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
+	} catch {
+		return null;
+	}
+}
+
+function write(key: string, value: string | null) {
+	try {
+		if (value === null) localStorage.removeItem(key);
+		else localStorage.setItem(key, value);
+	} catch {
+		// Storage blocked: the override can't be kept
+	}
+}
+
+/** The stored RPC override, if it is still one this build allows */
+export function readRpcOverride(): string | null {
+	const stored = read(RPC_KEY);
+	return stored !== null && checkRpcUrl(stored).ok ? stored : null;
+}
+
+/** The stored subgraph override, if it is still one this build allows */
+export function readSubgraphOverride(): string | null {
+	const stored = read(SUBGRAPH_KEY);
+	return stored !== null && checkSubgraphUrl(stored).ok ? stored : null;
+}
+
+/** Store the overrides (null clears one); they apply from the next load */
+export function writeDataSources(sources: { rpc: string | null; subgraph: string | null }) {
+	write(RPC_KEY, sources.rpc);
+	write(SUBGRAPH_KEY, sources.subgraph);
+}
+
+/** Reload so the overrides take effect; a function so tests can replace it */
+export function reloadPage() {
+	window.location.reload();
+}

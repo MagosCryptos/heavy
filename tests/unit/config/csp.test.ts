@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { cspDirectives, telemetryScriptHashes, urlOrigin } from '../../../src/config/csp.ts';
+import { RPC_OVERRIDE_HOSTS } from '../../../src/config/rpcAllowList.ts';
+import { checkRpcUrl } from '#lib/web3/dataSourceOverride.js';
 
 const ENV = {
 	PUBLIC_CHAIN_RPC_URL: 'https://rpc.example.org/eth',
@@ -101,6 +103,55 @@ describe('cspDirectives', () => {
 			PUBLIC_LIQUITY_GOVERNANCE_URL: 'https://api.liquity.org/v2/governance'
 		})['connect-src']!;
 		expect(connect.filter((s: string) => s === 'https://api.liquity.org')).toHaveLength(1);
+	});
+});
+
+// Whether a connect-src source lets the page fetch `url`: the parts of CSP's
+// source matching that apply to these sources. A host-source without a port
+// matches the scheme's default port only; '*.' matches subdomains only.
+function matchesSource(url: URL, source: string): boolean {
+	if (/^[a-z][a-z0-9+.-]*:$/.test(source)) return url.protocol === source;
+	const match = /^(https|wss|http|ws):\/\/(\*\.)?([^/:]+)(?::(\d+))?$/.exec(source);
+	if (!match) return false;
+	const [, scheme, wildcard, host, port] = match;
+	if (url.protocol !== `${scheme}:`) return false;
+	if (wildcard ? !url.hostname.endsWith(`.${host}`) : url.hostname !== host) return false;
+	const defaultPort = scheme === 'https' || scheme === 'wss' ? '443' : '80';
+	return (port ?? defaultPort) === (url.port || defaultPort);
+}
+
+const allowedBy = (connect: string[], url: string) =>
+	connect.some((source) => matchesSource(new URL(url), source));
+
+describe('the RPC override check and the CSP', () => {
+	// One URL per allow-list entry, plus near misses on each side
+	const candidates = [
+		...RPC_OVERRIDE_HOSTS.map((host) => `https://${host.replace('*', 'node-1')}/v2/KEY`),
+		'https://eth.drpc.org:443/',
+		'https://eth.drpc.org:8545/',
+		'http://eth.drpc.org/',
+		'https://g.alchemy.com/v2/KEY',
+		'https://a.b.g.alchemy.com/',
+		'https://eth-mainnet.g.alchemy.com.attacker.example/',
+		'https://rpc.attacker.example/',
+		'https://user:pw@eth.drpc.org/'
+	];
+
+	// A saved RPC the CSP blocks would fail every read until it's cleared
+	it('lets the page fetch every RPC the check accepts', () => {
+		const connect = cspDirectives({})['connect-src']! as string[];
+		const accepted = candidates.filter((url) => checkRpcUrl(url).ok);
+
+		expect(accepted.length).toBeGreaterThan(RPC_OVERRIDE_HOSTS.length);
+		for (const url of accepted) expect(allowedBy(connect, url), url).toBe(true);
+		expect(allowedBy(connect, 'https://rpc.attacker.example/')).toBe(false);
+	});
+
+	it('allows any https host only in a build that asks for it', () => {
+		expect(cspDirectives({})['connect-src']).not.toContain('https:');
+		const connect = cspDirectives({ PUBLIC_DATA_SOURCES_ANY_HOST: 'true' })['connect-src']!;
+		expect(connect).toContain('https:');
+		expect(allowedBy(connect as string[], 'https://node.example.org:8545/rpc')).toBe(true);
 	});
 });
 

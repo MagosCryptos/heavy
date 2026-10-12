@@ -2,12 +2,14 @@ import { GraphQLClient, type RequestDocument, type Variables } from 'graphql-req
 import { PUBLIC_SUBGRAPH_URL } from '$app/env/public';
 import { subgraphHealth } from '#lib/stores/subgraphHealth.svelte.js';
 import { FETCH_TIMEOUT_MS } from '#lib/utils/fetchJson.js';
+import { readSubgraphOverride } from '#lib/web3/dataSourceOverride.js';
 
 // There is no public keyless BOLD subgraph endpoint — the URL must be a
-// keyed gateway URL supplied via PUBLIC_SUBGRAPH_URL (see .env.example).
+// keyed gateway URL supplied via PUBLIC_SUBGRAPH_URL (see .env.example), or
+// a user's own on the same gateway (the Data sources modal).
 // No fallback: an unconfigured subgraph fails fast and visibly instead of
 // querying a dead endpoint.
-const SUBGRAPH_URL = PUBLIC_SUBGRAPH_URL || '';
+const SUBGRAPH_URL = readSubgraphOverride() ?? (PUBLIC_SUBGRAPH_URL || '');
 
 // Create GraphQL client for subgraph queries. Each request times out, or a
 // hung gateway left the loading state up for good.
@@ -17,7 +19,7 @@ export const graphqlClient = new GraphQLClient(SUBGRAPH_URL, {
 
 // Helper to check if subgraph is configured
 export function isSubgraphConfigured(): boolean {
-	return !!PUBLIC_SUBGRAPH_URL;
+	return !!SUBGRAPH_URL;
 }
 
 const NOT_CONFIGURED_MESSAGE =

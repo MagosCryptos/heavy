@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, unmount, createRawSnippet, flushSync } from 'svelte';
 import AppShell from '#lib/components/layout/AppShell.svelte';
 import { safetyMode, shutdown, subgraphHealth, rpcHealth } from '#lib/stores/index.js';
@@ -139,5 +139,83 @@ describe('AppShell', () => {
 
 		txContext.dismiss();
 		unmount(component);
+	});
+});
+
+describe('AppShell: data sources', () => {
+	afterEach(() => {
+		localStorage.clear();
+		resetBannerStores();
+		vi.resetModules();
+	});
+
+	// Each import after a reset, so the store reads the stored overrides
+	// afresh and shares the shell's Svelte runtime
+	async function mountFresh() {
+		vi.resetModules();
+		const svelte = await import('svelte');
+		const Shell = (await import('#lib/components/layout/AppShell.svelte')).default;
+		const stores = await import('#lib/stores/index.js');
+		const target = document.createElement('div');
+		document.body.appendChild(target);
+		const component = svelte.mount(Shell, {
+			target,
+			props: { children: svelte.createRawSnippet(() => ({ render: () => '<span>x</span>' })) }
+		});
+		svelte.flushSync();
+		return {
+			target,
+			stores,
+			flushSync: svelte.flushSync,
+			unmount: () => {
+				svelte.unmount(component);
+				target.remove();
+			}
+		};
+	}
+
+	const dialog = (target: HTMLElement) =>
+		[...target.querySelectorAll('[role="dialog"]')].find((el) =>
+			el.textContent?.includes('Data Sources')
+		);
+
+	it('opens the Data sources modal from the footer', async () => {
+		const { target, flushSync, unmount } = await mountFresh();
+		const link = target.querySelector<HTMLButtonElement>('.app-footer button')!;
+		expect(link.textContent?.trim()).toBe('Data sources');
+		expect(dialog(target)).toBeUndefined();
+
+		link.click();
+		flushSync();
+
+		expect(dialog(target)).toBeDefined();
+		unmount();
+	});
+
+	it('marks the footer link while a custom RPC is in use', async () => {
+		localStorage.setItem('heavy:rpc-override', 'https://eth.drpc.org/');
+		const { target, unmount } = await mountFresh();
+
+		expect(target.querySelector('.app-footer')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+			'Data sources custom'
+		);
+		unmount();
+	});
+
+	// Upstream offers it there; Heavy's banner had only a TODO
+	it('opens the modal from the RPC banner', async () => {
+		const { target, stores, flushSync, unmount } = await mountFresh();
+		stores.rpcHealth.isDown = true;
+		flushSync();
+
+		const button = [...target.querySelectorAll<HTMLButtonElement>('.info-banner button')].find(
+			(b) => b.textContent?.trim() === 'Change RPC'
+		)!;
+		button.click();
+		flushSync();
+
+		expect(dialog(target)).toBeDefined();
+		stores.rpcHealth.isDown = false;
+		unmount();
 	});
 });

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createConfig, getClient, readContracts } from '@wagmi/core';
 import {
 	custom,
@@ -86,5 +86,43 @@ describe('wagmiConfig (reads)', () => {
 	it('stores nothing and has no connectors', () => {
 		expect(wagmiConfig.storage).toBeNull();
 		expect(wagmiConfig.connectors).toEqual([]);
+	});
+});
+
+describe('a stored RPC override', () => {
+	afterEach(() => {
+		localStorage.clear();
+		vi.resetModules();
+	});
+
+	async function readUrls() {
+		vi.resetModules();
+		const config = await import('#lib/web3/config.js');
+		const client = getClient(config.wagmiConfig, { chainId: config.chain.id });
+		const transports = (client?.transport as { transports?: { value?: { url?: string } }[] })
+			.transports;
+		return {
+			urls: transports?.map((t) => t.value?.url),
+			chainRpc: config.chain.rpcUrls.default.http[0]
+		};
+	}
+
+	// The Data sources modal stores it and reloads; reads must then go to it
+	it('replaces the configured RPC at load, keeping WalletConnect’s behind it', async () => {
+		localStorage.setItem('heavy:rpc-override', 'https://eth-mainnet.g.alchemy.com/v2/KEY');
+
+		const { urls, chainRpc } = await readUrls();
+
+		expect(urls?.[0]).toBe('https://eth-mainnet.g.alchemy.com/v2/KEY');
+		expect(urls?.[1]).toMatch(/^https:\/\/rpc\.walletconnect\.org\/v1\//);
+		expect(chainRpc).toBe('https://eth-mainnet.g.alchemy.com/v2/KEY');
+	});
+
+	it('is ignored when this build doesn’t allow it', async () => {
+		localStorage.setItem('heavy:rpc-override', 'https://rpc.attacker.example/');
+
+		const { urls } = await readUrls();
+
+		expect(urls?.[0]).toBe('https://ethereum-rpc.publicnode.com');
 	});
 });
