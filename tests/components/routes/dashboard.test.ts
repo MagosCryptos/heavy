@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { FormattedTrove } from '#lib/graphql/index.js';
+import type { LiquityStats } from '#lib/types/index.js';
 
 /**
  * The dashboard's loan cards rate risk on the same MCR-relative scale as
@@ -36,6 +37,10 @@ let price: number | undefined;
 let stale: string[] = [];
 let trovesError: Error | null = null;
 let activeTroves: FormattedTrove[] = [];
+let stats: Partial<LiquityStats> | null = null;
+let sboldOn = false;
+let yboldOn = false;
+let sbold: Record<string, unknown> = {};
 let cleanup: (() => void) | null = null;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -70,73 +75,91 @@ function ltv(card: Element) {
 	return stat?.querySelector('.stat-value')?.textContent?.replace(/\s+/g, '');
 }
 
+beforeEach(() => {
+	vi.resetModules();
+	price = undefined;
+	stale = [];
+	trovesError = null;
+	activeTroves = [trove];
+	stats = null;
+	sboldOn = false;
+	yboldOn = false;
+	sbold = {
+		fetchStats: vi.fn(),
+		apr: null,
+		totalBold: null,
+		statsLoading: false
+	};
+
+	vi.doMock('#lib/sbold/index.js', async (importOriginal) => ({
+		...(await importOriginal<typeof import('#lib/sbold/index.js')>()),
+		isSboldEnabled: () => sboldOn,
+		isYboldEnabled: () => yboldOn
+	}));
+	vi.doMock('#lib/stores/index.js', () => ({
+		wallet: {
+			address: ACCOUNT,
+			isConnected: true,
+			connect: vi.fn(),
+			onContextChange: () => () => {}
+		},
+		positions: {
+			earnPositions: [],
+			earnLoading: false,
+			fetchEarnPositions: vi.fn(),
+			clear: vi.fn()
+		},
+		prices: {
+			loading: false,
+			get formattedPrices() {
+				return { ETH: price, WSTETH: price, RETH: price };
+			},
+			getPrice: () => price,
+			isStale: (symbol: string) => stale.includes(symbol)
+		},
+		pools: {
+			getPool: () => undefined,
+			isBranchShielded: () => false,
+			shieldedBranches: []
+		},
+		troves: {
+			get activeTroves() {
+				return activeTroves;
+			},
+			get error() {
+				return trovesError;
+			},
+			loading: false,
+			fetchTroves: vi.fn(),
+			clear: vi.fn()
+		},
+		protocolStats: {
+			loading: false,
+			stats: null,
+			formattedTotalDebt: null,
+			fetchStats: vi.fn(),
+			getBranchStats: () => null,
+			getFormattedBranchDebt: () => null
+		},
+		liquityStats: {
+			get stats() {
+				return stats;
+			},
+			fetchStats: vi.fn(),
+			getAvgInterestRate: () => null,
+			getSpApy: () => null,
+			getSpApy7d: () => null
+		},
+		sbold
+	}));
+});
+
+afterEach(() => {
+	cleanup?.();
+	vi.resetModules();
+});
+
 describe('dashboard loan cards', () => {
-	beforeEach(() => {
-		vi.resetModules();
-		price = undefined;
-		stale = [];
-		trovesError = null;
-		activeTroves = [trove];
-
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet: {
-				address: ACCOUNT,
-				isConnected: true,
-				connect: vi.fn(),
-				onContextChange: () => () => {}
-			},
-			positions: {
-				earnPositions: [],
-				earnLoading: false,
-				fetchEarnPositions: vi.fn(),
-				clear: vi.fn()
-			},
-			prices: {
-				loading: false,
-				get formattedPrices() {
-					return { ETH: price, WSTETH: price, RETH: price };
-				},
-				getPrice: () => price,
-				isStale: (symbol: string) => stale.includes(symbol)
-			},
-			pools: {
-				getPool: () => undefined,
-				isBranchShielded: () => false,
-				shieldedBranches: []
-			},
-			troves: {
-				get activeTroves() {
-					return activeTroves;
-				},
-				get error() {
-					return trovesError;
-				},
-				loading: false,
-				fetchTroves: vi.fn(),
-				clear: vi.fn()
-			},
-			protocolStats: {
-				loading: false,
-				stats: null,
-				formattedTotalDebt: null,
-				fetchStats: vi.fn(),
-				getBranchStats: () => null,
-				getFormattedBranchDebt: () => null
-			},
-			liquityStats: {
-				fetchStats: vi.fn(),
-				getAvgInterestRate: () => null,
-				getSpApy: () => null,
-				getSpApy7d: () => null
-			}
-		}));
-	});
-
-	afterEach(() => {
-		cleanup?.();
-		vi.resetModules();
-	});
-
 	it(
 		'shows LTV and risk as unknown without a price',
 		async () => {
@@ -203,6 +226,137 @@ describe('dashboard loan cards', () => {
 
 			expect(ltv(card)).toBe('84.2%');
 			expect(card.querySelector('.risk-badge')?.classList.contains('critical')).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});
+
+describe('dashboard earn table: vaults and external yield', () => {
+	const vault = (link: string, weeklyApr: bigint | null, tvl: bigint | null) => ({
+		protocol: 'p',
+		asset: 'a',
+		link,
+		weeklyApr,
+		totalApr: '',
+		tvl
+	});
+
+	// Stats API figures are 1e18 fractions and token amounts
+	const API_STATS: Partial<LiquityStats> = {
+		sBOLD: vault('https://liquity.app/earn/sbold', 45_983_022_630_911_925n, 3_822_330n * WAD),
+		yBOLD: vault(
+			'https://yearn.fi/v3/1/0xyBOLD-from-api',
+			47_538_000_000_000_000n,
+			6_775_790n * WAD
+		),
+		boldYield: [
+			{
+				protocol: 'Uniswap v4',
+				asset: 'BOLD/USDC',
+				link: 'https://app.merkl.xyz/opportunity',
+				weeklyApr: 68_750_474_483_697_660n,
+				tvl: 4_296_801n * WAD
+			},
+			{
+				protocol: 'Curve',
+				asset: 'BOLD/LUSD',
+				link: 'javascript:alert(1)',
+				weeklyApr: null,
+				tvl: null
+			}
+		]
+	};
+
+	function row(target: HTMLElement, name: string) {
+		const found = [...target.querySelectorAll('tbody tr')].find((el) =>
+			el.textContent?.includes(name)
+		);
+		if (!found) throw new Error(`no row for ${name}`);
+		return found;
+	}
+
+	function cells(el: Element) {
+		return [...el.querySelectorAll('td')].map((td) => td.textContent?.replace(/\s+/g, '').trim());
+	}
+
+	it(
+		'shows no vault rows and no external yield while those are off or empty',
+		async () => {
+			const target = await mountPage();
+
+			expect(target.textContent).not.toContain('sBOLD Vault');
+			expect(target.textContent).not.toContain('yBOLD Vault');
+			expect(target.textContent).not.toContain('Top External Yield');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'shows sBOLD with its weighted APR and on-chain TVL, and the weekly APR from the API',
+		async () => {
+			sboldOn = true;
+			stats = API_STATS;
+			Object.assign(sbold, { apr: 6.2, totalBold: 2_500_000n * WAD });
+			const target = await mountPage();
+
+			expect(sbold.fetchStats).toHaveBeenCalled();
+			const sboldRow = row(target, 'sBOLD Vault');
+			expect(cells(sboldRow).slice(1, 4)).toEqual(['6.2%', '4.6%', '$2.5M']);
+			expect(target.textContent).not.toContain('yBOLD Vault');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'shows yBOLD with the API figures, linked to the API link',
+		async () => {
+			yboldOn = true;
+			stats = API_STATS;
+			const target = await mountPage();
+
+			const yboldRow = row(target, 'yBOLD Vault');
+			expect(cells(yboldRow).slice(1, 4)).toEqual(['—', '4.8%', '$6.8M']);
+			expect(yboldRow.querySelector('a')?.getAttribute('href')).toBe(
+				'https://yearn.fi/v3/1/0xyBOLD-from-api'
+			);
+			expect(target.textContent).not.toContain('sBOLD Vault');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'shows the vault figures it lacks as "—", and the configured yBOLD page for a bad link',
+		async () => {
+			sboldOn = true;
+			yboldOn = true;
+			stats = { yBOLD: vault('javascript:alert(1)', null, null) };
+			const target = await mountPage();
+
+			expect(cells(row(target, 'sBOLD Vault')).slice(1, 4)).toEqual(['—', '—', '—']);
+			const yboldRow = row(target, 'yBOLD Vault');
+			expect(cells(yboldRow).slice(1, 4)).toEqual(['—', '—', '—']);
+			expect(yboldRow.querySelector('a')?.getAttribute('href')).toBe(
+				'https://yearn.fi/v3/1/0x9F4330700a36B29952869fac9b33f45EEdd8A3d8'
+			);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'lists the external yield sources, linking only the https ones',
+		async () => {
+			stats = API_STATS;
+			const target = await mountPage();
+
+			expect(target.textContent).toContain('Top External Yield');
+			const uniswap = row(target, 'Uniswap v4 BOLD/USDC');
+			expect(cells(uniswap).slice(1, 3)).toEqual(['6.9%', '$4.3M']);
+			expect(uniswap.querySelector('a')?.getAttribute('href')).toBe(
+				'https://app.merkl.xyz/opportunity'
+			);
+			const curve = row(target, 'Curve BOLD/LUSD');
+			expect(cells(curve).slice(1, 3)).toEqual(['—', '—']);
+			expect(curve.querySelector('a')).toBeNull();
 		},
 		MOUNT_TEST_TIMEOUT
 	);

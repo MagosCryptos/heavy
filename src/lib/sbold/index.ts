@@ -7,12 +7,21 @@
 
 import type { Address } from '#lib/types/index.js';
 import { SBoldAbi } from '#lib/abi/index.js';
-import { SBOLD_ADDRESS, isSboldEnabled, BRANCHES } from '#lib/web3/env.js';
+import { SBOLD_ADDRESS, isSboldEnabled, BRANCHES, YBOLD_URL } from '#lib/web3/env.js';
+import { httpsUrl } from '#lib/utils/safeUrl.js';
 import { wagmiConfig } from '#lib/web3/index.js';
 import { readContract } from '@wagmi/core';
 
 // Re-export config functions
 export { isSboldEnabled, isYboldEnabled, SBOLD_ADDRESS, YBOLD_URL } from '#lib/web3/env.js';
+
+/**
+ * Where a yBOLD link goes: the Liquity API's link when it is https, otherwise
+ * the configured Yearn page
+ */
+export function yboldLink(apiLink: string | null | undefined): string {
+	return httpsUrl(apiLink) ?? YBOLD_URL;
+}
 
 // Fee threshold - if fee is below this % of deposit, consider it negligible
 export const NEGLIGIBLE_FEE_THRESHOLD = 0.0001; // 0.01%

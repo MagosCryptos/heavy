@@ -12,16 +12,23 @@
 		pools,
 		troves,
 		protocolStats,
-		liquityStats
+		liquityStats,
+		sbold
 	} from '#lib/stores/index.js';
+	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/sbold/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { buildLoanView } from '#lib/utils/loanView.js';
 	import { formatTvl } from '#lib/utils/format.js';
+	import { httpsUrl } from '#lib/utils/safeUrl.js';
+
+	const showSbold = isSboldEnabled();
+	const showYbold = isYboldEnabled();
 
 	// Fetch protocol stats on page load
 	$effect(() => {
 		protocolStats.fetchStats();
 		liquityStats.fetchStats();
+		if (showSbold) sbold.fetchStats();
 	});
 
 	// Fetch user positions when wallet connects
@@ -158,6 +165,20 @@
 			poolSize: formatTvl(pools.getPool('RETH')?.totalDeposits)
 		}
 	]);
+
+	// The vaults' weekly APRs and yBOLD's TVL come from the stats API; sBOLD's
+	// TVL and weighted APR from the vault itself, as on the earn page
+	const sboldApi = $derived(liquityStats.stats?.sBOLD ?? null);
+	const yboldApi = $derived(liquityStats.stats?.yBOLD ?? null);
+
+	// Other places BOLD earns, as the stats API lists them. Its links are
+	// external JSON, so only https ones become links.
+	const yieldSources = $derived(
+		(liquityStats.stats?.boldYield ?? []).map((source) => ({
+			...source,
+			link: httpsUrl(source.link)
+		}))
+	);
 </script>
 
 <Screen title="Dashboard">
@@ -371,10 +392,125 @@
 							</td>
 						</tr>
 					{/each}
+					{#if showSbold}
+						<tr>
+							<td>
+								<div class="collateral-cell">
+									<TokenIcon symbol="BOLD" size="sm" />
+									<div class="collateral-info">
+										<span class="collateral-name">sBOLD Vault</span>
+										<span class="collateral-symbol">K3 Capital</span>
+									</div>
+								</div>
+							</td>
+							<td class="apr">
+								{#if sbold.apr !== null && sbold.apr > 0}
+									<Amount value={sbold.apr} decimals={1} suffix="%" />
+								{:else}
+									—
+								{/if}
+							</td>
+							<td>
+								<Amount value={sboldApi?.weeklyApr ?? null} units={16} decimals={1} suffix="%" />
+							</td>
+							<td>
+								{#if sbold.totalBold === null && sbold.statsLoading}
+									<LoadingSpinner size="sm" />
+								{:else}
+									{formatTvl(sbold.totalBold)}
+								{/if}
+							</td>
+							<td>
+								<Button variant="secondary" size="sm" onclick={() => goto(resolve('earn/sbold/'))}>
+									Deposit
+								</Button>
+							</td>
+						</tr>
+					{/if}
+					{#if showYbold}
+						<tr>
+							<td>
+								<div class="collateral-cell">
+									<TokenIcon symbol="BOLD" size="sm" />
+									<div class="collateral-info">
+										<span class="collateral-name">yBOLD Vault</span>
+										<span class="collateral-symbol">Yearn</span>
+									</div>
+								</div>
+							</td>
+							<td class="apr">—</td>
+							<td>
+								<Amount value={yboldApi?.weeklyApr ?? null} units={16} decimals={1} suffix="%" />
+							</td>
+							<td>{formatTvl(yboldApi?.tvl)}</td>
+							<td>
+								<a
+									class="row-link"
+									href={yboldLink(yboldApi?.link)}
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									Yearn ↗
+								</a>
+							</td>
+						</tr>
+					{/if}
 				</tbody>
 			</table>
 		</div>
 	</section>
+
+	{#if yieldSources.length > 0}
+		<section class="section">
+			<div class="section-header">
+				<h2 class="section-title">Top External Yield</h2>
+				<p class="section-subtitle">Earn on BOLD outside Liquity</p>
+			</div>
+			<div class="table-container">
+				<table class="table yield-table">
+					<thead>
+						<tr>
+							<th>Source</th>
+							<th><abbr title="Annual Percentage Rate over the last 7 days">7d APR</abbr></th>
+							<th>TVL</th>
+							<th></th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each yieldSources as source, i (i)}
+							<tr>
+								<td class="pool-name">{source.protocol} {source.asset}</td>
+								<td class="apr">
+									<Amount value={source.weeklyApr} units={16} decimals={1} suffix="%" />
+								</td>
+								<td>{formatTvl(source.tvl)}</td>
+								<td>
+									{#if source.link}
+										<a
+											class="row-link"
+											href={source.link}
+											target="_blank"
+											rel="noopener noreferrer"
+										>
+											Visit ↗
+										</a>
+									{/if}
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+			<a
+				class="more-link"
+				href="https://dune.com/liquity/liquity-v2-yields"
+				target="_blank"
+				rel="noopener noreferrer"
+			>
+				All yield sources on Dune ↗
+			</a>
+		</section>
+	{/if}
 </Screen>
 
 <style>
@@ -523,6 +659,40 @@
 	.apr {
 		font-weight: var(--weight-semibold);
 		color: var(--color-positive);
+	}
+
+	/* Matches Button's small secondary look, for links that leave the app */
+	.row-link {
+		display: inline-flex;
+		align-items: center;
+		height: 32px;
+		padding: var(--space-4) var(--space-12);
+		font-size: var(--text-sm);
+		font-weight: var(--weight-medium);
+		color: var(--color-content);
+		background-color: var(--color-surface-secondary);
+		border-radius: var(--radius-md);
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.row-link:hover {
+		background-color: var(--color-surface-tertiary);
+	}
+
+	.yield-table abbr {
+		text-decoration: none;
+	}
+
+	.more-link {
+		align-self: flex-start;
+		font-size: var(--text-sm);
+		color: var(--color-primary);
+		text-decoration: none;
+	}
+
+	.more-link:hover {
+		text-decoration: underline;
 	}
 
 	@media (max-width: 768px) {
