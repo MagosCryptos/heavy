@@ -25,6 +25,7 @@
 		type UrgentRedemptionRequest
 	} from '#lib/transactions/index.js';
 	import { readBoldBalance } from '#lib/web3/index.js';
+	import { isWethBranch } from '#lib/web3/env.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { formatEther } from 'viem';
 	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
@@ -55,7 +56,9 @@
 	);
 	// The ETH branch's collateral token is WETH, and urgent redemption sends
 	// it as-is, so the payout is WETH rather than native ETH
-	const payoutSymbol = $derived(activeBranch?.symbol === 'ETH' ? 'WETH' : displaySymbol);
+	const payoutSymbol = $derived(
+		activeBranch && isWethBranch(activeBranch.branchId) ? 'WETH' : displaySymbol
+	);
 
 	function handleBranchChange(tabId: string) {
 		selectedBranchId = Number(tabId);

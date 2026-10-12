@@ -25,6 +25,7 @@
 	} from '#lib/transactions/index.js';
 	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import { readBoldBalance } from '#lib/web3/index.js';
+	import { findBranch } from '#lib/web3/env.js';
 	import {
 		exceedsBalance,
 		insufficientBalanceMessage,
@@ -37,14 +38,12 @@
 
 	const pool = $derived(page.params.pool?.toUpperCase() ?? 'ETH');
 
-	// Map pool symbol to branch ID
-	const BRANCH_IDS: Record<string, BranchId> = { ETH: 0, WSTETH: 1, RETH: 2 };
-	const branchId = $derived(BRANCH_IDS[pool] ?? 0);
+	const branchId = $derived(findBranch(pool)?.id ?? 0);
 
 	// An unknown pool param would silently render branch 0 (ETH) — funds routed
 	// to the wrong/mislabeled pool. Bounce back to the pool list instead.
 	$effect(() => {
-		if (!(pool in BRANCH_IDS)) {
+		if (!findBranch(pool)) {
 			goto(resolve('earn/'), { replace: true });
 		}
 	});

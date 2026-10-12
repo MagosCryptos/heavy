@@ -1,6 +1,7 @@
 // Adjust Trove flow - modify collateral and/or debt
 
 import { getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranch, isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import {
 	needsCollateralApproval,
@@ -20,7 +21,6 @@ import type { AdjustTroveRequest, TxStepDefinition, TxFlowLink } from '../types'
 import { loanLink } from '../links';
 
 // Collateral symbols by branch index
-const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
 
 /**
  * Whether this change goes through the WETH zapper.
@@ -35,7 +35,7 @@ const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
  * contract would pull WETH, not ETH.
  */
 async function routesThroughZapper(request: AdjustTroveRequest): Promise<boolean> {
-	if (request.branchId !== 0) return false;
+	if (!isWethBranch(request.branchId)) return false;
 
 	const paysOut = request.collateralChange < 0n || request.debtChange > 0n;
 	if (!paysOut) return true;
@@ -62,7 +62,7 @@ export async function getAdjustTroveSteps(
 	await assertTroveOwner(request.branchId, BigInt(request.troveId), request.account);
 
 	const steps: TxStepDefinition[] = [];
-	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Collateral';
+	const collSymbol = getBranch(request.branchId).symbol;
 	const isAddingCollateral = request.collateralChange > 0n;
 	const isRepayingDebt = request.debtChange < 0n;
 	const viaZapper = await routesThroughZapper(request);
@@ -110,7 +110,7 @@ export async function getAdjustTroveSteps(
 
 	// Adjust trove step
 	// Off the zapper, the ETH branch pays collateral out as WETH
-	const paysWeth = request.branchId === 0 && !viaZapper && request.collateralChange < 0n;
+	const paysWeth = isWethBranch(request.branchId) && !viaZapper && request.collateralChange < 0n;
 
 	steps.push({
 		id: 'adjustTrove',
@@ -261,7 +261,7 @@ async function executeAdjustTrove(
  * Get flow definition for adjusting a trove
  */
 export function getAdjustTroveFlowDefinition(request: AdjustTroveRequest) {
-	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Collateral';
+	const collSymbol = getBranch(request.branchId).symbol;
 
 	return {
 		title: 'Adjust Position',

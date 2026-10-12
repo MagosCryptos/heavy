@@ -1,6 +1,7 @@
 // Close Trove flow - repay all debt and withdraw collateral
 
 import { getBranchContract, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranch, isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import { needsApproval, approveBold } from '../approvals';
 import { assertTroveOwner, getLatestTroveData, isZapperTroveReceiver } from '../troveData';
@@ -8,7 +9,6 @@ import type { CloseTroveRequest, TxStepDefinition, TxFlowLink } from '../types';
 import { loanLink } from '../links';
 
 // Collateral symbols by branch index
-const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
 
 /**
  * Build steps for closing a trove
@@ -26,9 +26,9 @@ export async function getCloseTroveSteps(request: CloseTroveRequest): Promise<Tx
 	// branch's collateral token (WETH on the ETH branch).
 	const zapper = getBranchContract(request.branchId, 'LeverageWETHZapper');
 	const viaZapper =
-		request.branchId === 0 &&
+		isWethBranch(request.branchId) &&
 		(await isZapperTroveReceiver(request.branchId, troveIdBn, zapper.address));
-	const paysWeth = request.branchId === 0 && !viaZapper;
+	const paysWeth = isWethBranch(request.branchId) && !viaZapper;
 
 	// BorrowerOperations burns the debt from the caller (BorrowerOperations.sol
 	// :743), which needs no allowance. The zapper pulls it with transferFrom
@@ -103,7 +103,7 @@ async function executeCloseTrove(
  * Get flow definition for closing a trove
  */
 export function getCloseTroveFlowDefinition(request: CloseTroveRequest) {
-	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Collateral';
+	const collSymbol = getBranch(request.branchId).symbol;
 
 	return {
 		title: 'Close Position',

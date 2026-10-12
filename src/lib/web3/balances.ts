@@ -4,6 +4,7 @@ import { getBalance, readContract, readContracts } from '@wagmi/core';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { wagmiConfig } from './config';
 import { getBranchContract, getProtocolContract } from './contracts';
+import { isWethBranch } from './env';
 
 /** An account's BOLD balance. */
 export async function readBoldBalance(account: Address): Promise<bigint> {
@@ -29,7 +30,7 @@ export async function readLqtyBalance(account: Address): Promise<bigint> {
  * the LST branches.
  */
 export async function readCollateralBalance(branchId: BranchId, account: Address): Promise<bigint> {
-	if (branchId === 0) return (await getBalance(wagmiConfig, { address: account })).value;
+	if (isWethBranch(branchId)) return (await getBalance(wagmiConfig, { address: account })).value;
 	return readContract(wagmiConfig, {
 		...getBranchContract(branchId, 'CollToken'),
 		functionName: 'balanceOf',

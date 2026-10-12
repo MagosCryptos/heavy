@@ -1,6 +1,7 @@
 // Earn Withdraw (Stability Pool withdraw) flow
 
 import { getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import type {
 	EarnWithdrawRequest,
@@ -12,7 +13,6 @@ import type {
 } from '../types';
 
 // Collateral symbols by branch index
-const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
 
 /**
  * Decide whether a stability-pool withdraw should claim collateral gains.
@@ -72,7 +72,7 @@ async function executeWithdraw(request: EarnWithdrawRequest): Promise<`0x${strin
  * Get flow definition for earn withdraw
  */
 export function getEarnWithdrawFlowDefinition(request: EarnWithdrawRequest) {
-	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Pool';
+	const collSymbol = getBranch(request.branchId).symbol;
 
 	return {
 		title: 'Withdraw from Stability Pool',
@@ -125,7 +125,7 @@ async function executeClaim(request: EarnClaimRequest): Promise<`0x${string}`> {
  * Get flow definition for claiming rewards
  */
 export function getEarnClaimFlowDefinition(request: EarnClaimRequest) {
-	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Pool';
+	const collSymbol = getBranch(request.branchId).symbol;
 
 	return {
 		title: 'Claim Stability Pool Rewards',
@@ -177,7 +177,7 @@ async function executeClaimColl(request: EarnClaimCollRequest): Promise<`0x${str
  * Get flow definition for recovering stashed collateral
  */
 export function getEarnClaimCollFlowDefinition(request: EarnClaimCollRequest) {
-	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Pool';
+	const collSymbol = getBranch(request.branchId).symbol;
 
 	return {
 		title: 'Claim Stashed Collateral',
@@ -230,7 +230,7 @@ async function executeCompound(request: EarnCompoundRequest): Promise<`0x${strin
  * Get flow definition for compounding BOLD rewards
  */
 export function getEarnCompoundFlowDefinition(request: EarnCompoundRequest) {
-	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Pool';
+	const collSymbol = getBranch(request.branchId).symbol;
 
 	return {
 		title: 'Compound BOLD Rewards',

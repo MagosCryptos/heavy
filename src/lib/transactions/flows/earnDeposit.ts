@@ -1,11 +1,11 @@
 // Earn Deposit (Stability Pool deposit) flow
 
 import { getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import type { EarnDepositRequest, TxStepDefinition, TxFlowLink } from '../types';
 
 // Collateral symbols by branch index
-const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
 
 /**
  * Build steps for depositing to stability pool
@@ -50,7 +50,7 @@ async function executeDeposit(request: EarnDepositRequest): Promise<`0x${string}
  * Get flow definition for earn deposit
  */
 export function getEarnDepositFlowDefinition(request: EarnDepositRequest) {
-	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Pool';
+	const collSymbol = getBranch(request.branchId).symbol;
 
 	return {
 		title: 'Deposit to Stability Pool',

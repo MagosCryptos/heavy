@@ -49,6 +49,7 @@
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
 	import { getAddressExplorerUrl, getTroveNftExplorerUrl } from '#lib/utils/explorer.js';
+	import { isWethBranch } from '#lib/web3/env.js';
 	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import type { Snippet } from 'svelte';
 
@@ -141,7 +142,9 @@
 	);
 	// The ETH branch holds and pays out WETH
 	const surplusSymbol = $derived(
-		userTrove?.collateralSymbol === 'ETH' ? 'WETH' : (userTrove?.collateralSymbol ?? '')
+		surplusBranch !== null && isWethBranch(surplusBranch)
+			? 'WETH'
+			: (userTrove?.collateralSymbol ?? '')
 	);
 	let isClaiming = $state(false);
 	let claimStartError = $state<string | null>(null);

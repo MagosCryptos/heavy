@@ -232,6 +232,24 @@ export function getBranch(idOrSymbol: BranchId | CollateralSymbol): Branch {
 	return branch;
 }
 
+/** The branch with this symbol (any case, as in a URL), if there is one */
+export function findBranch(symbol: string): Branch | undefined {
+	const wanted = symbol.toUpperCase();
+	return BRANCHES.find((b) => b.symbol === wanted);
+}
+
+/**
+ * Whether the branch's collateral is WETH. Its loans take and return native
+ * ETH through the WETH zapper, its collateral balance is the account's ETH,
+ * and BorrowerOperations pays it out as WETH. The one place that decides
+ * it: by the collateral token, not by a branch id or symbol.
+ */
+export function isWethBranch(branchId: BranchId): boolean {
+	return (
+		getBranch(branchId).contracts.COLL_TOKEN.toLowerCase() === PROTOCOL_CONTRACTS.WETH.toLowerCase()
+	);
+}
+
 // Parse block explorer string: "Name|URL"
 function parseBlockExplorer(value: string): { name: string; url: string } | undefined {
 	if (!value) return undefined;

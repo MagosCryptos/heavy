@@ -2,12 +2,12 @@
 
 import { readContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import type { ClaimCollateralSurplusRequest, TxStepDefinition, TxFlowLink } from '../types';
 import type { BranchId } from '#lib/types/index.js';
 
 // Collateral symbols by branch index
-const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
 
 /**
  * Get the claimable collateral surplus for an account in a specific branch
@@ -72,7 +72,7 @@ async function executeClaimCollateralSurplus(
  * Get flow definition for claiming collateral surplus
  */
 export function getClaimCollateralSurplusFlowDefinition(request: ClaimCollateralSurplusRequest) {
-	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Collateral';
+	const collSymbol = getBranch(request.branchId).symbol;
 
 	return {
 		title: 'Claim Collateral Surplus',

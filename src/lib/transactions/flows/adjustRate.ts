@@ -1,6 +1,7 @@
 // Adjust Interest Rate flow
 
 import { getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import { getTroveOperationHints } from '../hints';
 import { assertTroveOwner } from '../troveData';
@@ -9,7 +10,6 @@ import type { AdjustInterestRateRequest, TxStepDefinition, TxFlowLink } from '..
 import { loanLink } from '../links';
 
 // Collateral symbols by branch index
-const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
 
 /**
  * Build steps for adjusting interest rate
@@ -69,7 +69,7 @@ async function executeAdjustRate(request: AdjustInterestRateRequest): Promise<`0
  * Get flow definition for adjusting interest rate
  */
 export function getAdjustInterestRateFlowDefinition(request: AdjustInterestRateRequest) {
-	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Collateral';
+	const collSymbol = getBranch(request.branchId).symbol;
 
 	return {
 		title: 'Update Interest Rate',

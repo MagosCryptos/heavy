@@ -19,11 +19,12 @@ import {
 	TROVE_STATUS_ZOMBIE,
 	type LatestTroveData
 } from '#lib/transactions/troveData.js';
+import { BRANCHES } from '#lib/web3/env.js';
 import type { BranchId } from '#lib/types/index.js';
 import type { OwnerTrove, OwnerTroves } from './chainIndex';
 
 // Collateral symbols by branch, for formatting
-export const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
+export const COLLATERAL_SYMBOLS = BRANCHES.map((branch) => branch.symbol);
 
 export const liveKey = (collIndex: number, troveId: string) => `${collIndex}:${troveId}`;
 

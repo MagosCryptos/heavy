@@ -1,6 +1,7 @@
 import { readContracts } from '@wagmi/core';
 import { graphQuery } from '#lib/graphql/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/web3/index.js';
+import { BRANCHES } from '#lib/web3/env.js';
 import type { BranchId } from '#lib/types/index.js';
 import {
 	INTEREST_RATE_BRACKETS_PAGE,
@@ -12,9 +13,6 @@ import {
 	type BranchStats,
 	type ProtocolStats
 } from '#lib/graphql/queries/stats.js';
-
-// Collateral symbols for formatting
-const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
 
 // The subgraph buckets troves into interest-rate brackets 0.1% wide, keyed by
 // the floored rate as an 18-decimal fraction (4.5% => 45000000000000000).
@@ -73,7 +71,7 @@ export async function fetchAllInterestRateBrackets(): Promise<InterestRateBracke
  * the other branches' figures are still worth showing.
  */
 export async function fetchTroveCounts(): Promise<Record<number, number>> {
-	const branchIds: BranchId[] = [0, 1, 2];
+	const branchIds: BranchId[] = BRANCHES.map((branch) => branch.id);
 
 	const results = await readContracts(wagmiConfig, {
 		contracts: branchIds.map((id) => ({
@@ -144,9 +142,9 @@ class ProtocolStatsStore {
 		}
 
 		// Build branch stats
-		const branches: BranchStats[] = [0, 1, 2].map((idx) => ({
+		const branches: BranchStats[] = BRANCHES.map(({ id: idx, symbol }) => ({
 			collateralIndex: idx,
-			collateralSymbol: COLLATERAL_SYMBOLS[idx] || 'UNKNOWN',
+			collateralSymbol: symbol,
 			totalDebt: debtByBranch[idx] || 0n,
 			activeTroves: troveCountByBranch[idx] || 0,
 			minCollRatio: minCollRatioByBranch[idx] || 110

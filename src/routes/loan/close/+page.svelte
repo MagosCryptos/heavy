@@ -20,6 +20,7 @@
 	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { readBoldBalance } from '#lib/web3/index.js';
+	import { isWethBranch } from '#lib/web3/env.js';
 	import { ETH_GAS_COMPENSATION } from '#lib/transactions/constants.js';
 	import { formatEther } from 'viem';
 	import { formatNumber } from '#lib/utils/format.js';
@@ -165,7 +166,7 @@
 	// zapper unwraps it to ETH. The ETH branch's route depends on the trove,
 	// so it isn't named there.
 	const gasDepositNote = $derived(
-		loanData.branchId === 0
+		isWethBranch(loanData.branchId)
 			? `plus the ${formatEther(ETH_GAS_COMPENSATION)} ETH gas deposit`
 			: `plus the ${formatEther(ETH_GAS_COMPENSATION)} ETH gas deposit, returned as ${repayFromCollateral ? 'ETH' : 'WETH'}`
 	);

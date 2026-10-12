@@ -22,6 +22,7 @@
 		type OpenBorrowRequest
 	} from '#lib/transactions/index.js';
 	import { readCollateralBalance } from '#lib/web3/index.js';
+	import { findBranch, isWethBranch } from '#lib/web3/env.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { parseEther, formatEther, maxUint256 } from 'viem';
 	import type { BranchId, Address } from '#lib/types/index.js';
@@ -57,14 +58,14 @@
 
 	const collateral = $derived(page.params.collateral?.toUpperCase() ?? 'ETH');
 
-	// Map collateral symbol to branch ID
-	const BRANCH_IDS: Record<string, BranchId> = { ETH: 0, WSTETH: 1, RETH: 2 };
-	const branchId = $derived(BRANCH_IDS[collateral] ?? 0);
+	const branchId = $derived(findBranch(collateral)?.id ?? 0);
+	// Native ETH in and out, through the WETH zapper
+	const wethBranch = $derived(isWethBranch(branchId));
 
 	// An unknown collateral param would otherwise fall through to branch 0 (ETH)
 	// while the form still shows the bogus symbol — redirect to the ETH form.
 	$effect(() => {
-		if (!(collateral in BRANCH_IDS)) {
+		if (!findBranch(collateral)) {
 			goto(resolve('borrow/eth/'), { replace: true });
 		}
 	});
@@ -114,7 +115,7 @@
 	const maxCollateral = $derived.by(() => {
 		const balance = collateralBalance.current;
 		if (balance === null) return '';
-		if (branchId === 0) {
+		if (wethBranch) {
 			const usable = balance > ETH_MAX_RESERVE ? balance - ETH_MAX_RESERVE : 0n;
 			return formatEther(usable);
 		}
@@ -129,13 +130,13 @@
 		if (isInvalidNumber(depositAmount)) return INVALID_NUMBER_MESSAGE;
 		const balance = collateralBalance.current;
 		if (exceedsBalance(depositWei, balance)) return insufficientBalanceMessage(collateral);
-		if (branchId === 0 && depositWei !== null && depositWei > 0n) {
+		if (wethBranch && depositWei !== null && depositWei > 0n) {
 			if (exceedsBalance(depositWei + ETH_GAS_COMPENSATION, balance)) return GAS_DEPOSIT_MESSAGE;
 		}
 		return '';
 	});
 	const lacksGasDeposit = $derived(
-		branchId !== 0 && wallet.ethBalance !== undefined && wallet.ethBalance < ETH_GAS_COMPENSATION
+		!wethBranch && wallet.ethBalance !== undefined && wallet.ethBalance < ETH_GAS_COMPENSATION
 	);
 
 	// What the user typed, parsed exactly; null when a field isn't a number.

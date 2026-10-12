@@ -1,6 +1,7 @@
 // Open Borrow Position (Open Trove) flow
 
 import { getBranchContract, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranch, isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import { getTroveOperationHints } from '../hints';
 import { needsCollateralApprovalForZapper, approveCollateralForZapper } from '../approvals';
@@ -11,19 +12,18 @@ import type { OpenBorrowRequest, TxStepDefinition, TxFlowLink } from '../types';
 import type { Address } from '#lib/types/index.js';
 
 // Collateral symbols by branch index
-const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
 
 /**
  * Build steps for opening a borrow position
  */
 export async function getOpenBorrowSteps(request: OpenBorrowRequest): Promise<TxStepDefinition[]> {
 	const steps: TxStepDefinition[] = [];
-	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Collateral';
+	const collSymbol = getBranch(request.branchId).symbol;
 
 	// Both ETH and LST opens route through a Zapper. ETH accepts raw ETH (no
 	// token approval). LST opens go through the LeverageLSTZapper, so the
 	// collateral is approved to the zapper (not BorrowerOperations).
-	if (request.branchId !== 0) {
+	if (!isWethBranch(request.branchId)) {
 		// Check if approval is needed
 		const needsApproval = await needsCollateralApprovalForZapper(
 			request.branchId,
@@ -72,10 +72,9 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 	// one reverts with TroveExists. Start at the first index never used, and
 	// keep the retry for an index taken between that read and submission
 	// (the pre-flight simulation reports TroveExists before the wallet).
-	const zapperAddress =
-		request.branchId === 0
-			? getBranchContract(request.branchId, 'LeverageWETHZapper').address
-			: getBranchContract(request.branchId, 'LeverageLSTZapper').address;
+	const zapperAddress = isWethBranch(request.branchId)
+		? getBranchContract(request.branchId, 'LeverageWETHZapper').address
+		: getBranchContract(request.branchId, 'LeverageLSTZapper').address;
 	const firstFree = await findFreeOwnerIndex(request.branchId, zapperAddress, request.account);
 
 	return withOwnerIndexRetry(firstFree, (ownerIndex) => {
@@ -90,7 +89,7 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 		// ETH_GAS_COMPENSATION in WETH from the caller; each Zapper wraps the raw
 		// ETH sent as `value` to fund that gas deposit. A direct
 		// BorrowerOperations.openTrove would revert for callers holding no WETH.
-		if (request.branchId === 0) {
+		if (isWethBranch(request.branchId)) {
 			// ETH branch - WETH zapper: collateral itself is the raw ETH `value`,
 			// so collAmount is 0 and value = collateral + gas compensation.
 			const zapper = getBranchContract(request.branchId, 'LeverageWETHZapper');
@@ -157,7 +156,7 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
  * Get flow definition for opening a borrow position
  */
 export function getOpenBorrowFlowDefinition(request: OpenBorrowRequest) {
-	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Collateral';
+	const collSymbol = getBranch(request.branchId).symbol;
 
 	return {
 		title: 'Open Borrow Position',

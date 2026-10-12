@@ -2,6 +2,7 @@
 
 import { zeroAddress, maxUint256 } from 'viem';
 import { getBranchContract, getBranch, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import { LeverageLSTZapper } from '#lib/abi/index.js';
 import type { BranchId } from '#lib/types/index.js';
@@ -25,7 +26,6 @@ import type {
 import { loanLink } from '../links';
 
 // Collateral symbols by branch index
-const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
 
 /**
  * Get the appropriate leverage zapper for a branch
@@ -33,8 +33,7 @@ const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
  * - Branch 1, 2 (LSTs): LeverageLSTZapper
  */
 function getLeverageZapper(branchId: BranchId) {
-	const branch = getBranch(branchId);
-	const isEthBranch = branch.symbol === 'ETH';
+	const isEthBranch = isWethBranch(branchId);
 
 	const zapper = isEthBranch
 		? getBranchContract(branchId, 'LeverageWETHZapper')
@@ -82,7 +81,7 @@ export async function getOpenLeverageSteps(
 ): Promise<TxStepDefinition[]> {
 	const steps: TxStepDefinition[] = [];
 	const branch = getBranch(request.branchId);
-	const isEthBranch = branch.symbol === 'ETH';
+	const isEthBranch = isWethBranch(request.branchId);
 	const zapper = getLeverageZapper(request.branchId);
 
 	// For LST branches, check if approval is needed
@@ -127,8 +126,7 @@ export async function getOpenLeverageSteps(
  * Execute the open leveraged trove transaction
  */
 async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<`0x${string}`> {
-	const branch = getBranch(request.branchId);
-	const isEthBranch = branch.symbol === 'ETH';
+	const isEthBranch = isWethBranch(request.branchId);
 	const zapper = getLeverageZapper(request.branchId);
 
 	// Get hints for the interest rate position
@@ -184,7 +182,7 @@ async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<
  * Get flow definition for opening leveraged position
  */
 export function getOpenLeverageFlowDefinition(request: OpenLeverageRequest) {
-	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Collateral';
+	const collSymbol = getBranch(request.branchId).symbol;
 
 	return {
 		title: 'Open Leveraged Position',
@@ -284,7 +282,7 @@ async function executeLeverDown(request: UpdateLeverageRequest): Promise<`0x${st
  * Get flow definition for updating leverage
  */
 export function getUpdateLeverageFlowDefinition(request: UpdateLeverageRequest) {
-	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Collateral';
+	const collSymbol = getBranch(request.branchId).symbol;
 	const action = request.direction === 'up' ? 'Increase' : 'Decrease';
 
 	return {
@@ -340,7 +338,7 @@ async function executeCloseLeveragedTrove(request: CloseLeverageRequest): Promis
  * Get flow definition for closing leveraged position
  */
 export function getCloseLeverageFlowDefinition(request: CloseLeverageRequest) {
-	const collSymbol = COLLATERAL_SYMBOLS[request.branchId] || 'Collateral';
+	const collSymbol = getBranch(request.branchId).symbol;
 
 	return {
 		title: 'Close Leveraged Position',

@@ -30,6 +30,7 @@
 		INVALID_NUMBER_MESSAGE
 	} from '#lib/utils/decimal.js';
 	import { BRANCHES, readCollateralBalance } from '#lib/web3/index.js';
+	import { findBranch, isWethBranch } from '#lib/web3/env.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import {
@@ -71,13 +72,15 @@
 	const collateralParam = $derived(page.params.collateral?.toUpperCase() ?? 'ETH');
 
 	// Get branch info
-	const branch = $derived(BRANCHES.find((b) => b.symbol === collateralParam) ?? BRANCHES[0]);
+	const branch = $derived(findBranch(collateralParam) ?? BRANCHES[0]!);
 	const branchId = $derived(branch.id);
+	// Native ETH in and out, through the WETH zapper
+	const wethBranch = $derived(isWethBranch(branchId));
 
 	// An unknown collateral param would otherwise fall through to BRANCHES[0]
 	// (ETH) while the form still shows the bogus symbol — redirect to the ETH form.
 	$effect(() => {
-		if (!BRANCHES.some((b) => b.symbol === collateralParam)) {
+		if (!findBranch(collateralParam)) {
 			goto(resolve('multiply/eth/'), { replace: true });
 		}
 	});
@@ -141,7 +144,7 @@
 	const maxCollateral = $derived.by(() => {
 		const balance = collateralBalance.current;
 		if (balance === null) return '';
-		if (branchId === 0) {
+		if (wethBranch) {
 			const usable = balance > ETH_MAX_RESERVE ? balance - ETH_MAX_RESERVE : 0n;
 			return formatEther(usable);
 		}
@@ -156,13 +159,13 @@
 		if (isInvalidNumber(depositAmount)) return INVALID_NUMBER_MESSAGE;
 		const balance = collateralBalance.current;
 		if (exceedsBalance(depositWei, balance)) return insufficientBalanceMessage(branch.symbol);
-		if (branchId === 0 && depositWei !== null && depositWei > 0n) {
+		if (wethBranch && depositWei !== null && depositWei > 0n) {
 			if (exceedsBalance(depositWei + ETH_GAS_COMPENSATION, balance)) return GAS_DEPOSIT_MESSAGE;
 		}
 		return '';
 	});
 	const lacksGasDeposit = $derived(
-		branchId !== 0 && wallet.ethBalance !== undefined && wallet.ethBalance < ETH_GAS_COMPENSATION
+		!wethBranch && wallet.ethBalance !== undefined && wallet.ethBalance < ETH_GAS_COMPENSATION
 	);
 
 	// The DEX quote for the swap that buys the flash-loaned collateral, taken
