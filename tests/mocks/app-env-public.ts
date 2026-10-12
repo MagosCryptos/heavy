@@ -86,3 +86,4 @@ export const PUBLIC_SAFE_API_URL = '';
 export const PUBLIC_CONTRACT_SBOLD = '';
 export const PUBLIC_YBOLD_ENABLED = '';
 export const PUBLIC_YBOLD_URL = '';
+export const PUBLIC_AIRDROP_VAULTS_URL = '';

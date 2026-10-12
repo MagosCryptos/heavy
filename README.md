@@ -46,10 +46,10 @@ When the app runs under `/ipfs/` or `/ipns/`, it shows a warning banner saying t
 
 - The chain, RPC, WalletConnect project ID, subgraph and contract addresses are compiled into the JavaScript.
 - The build compares every contract address in `.env` with the protocol's deployment file, `submodules/bold/contracts/addresses/<chainId>.json`, and stops on any mismatch. The submodule must be checked out for this (`git submodule update --init submodules/bold`). A chain without a deployment file, such as a local one, builds with a warning.
-- `PUBLIC_LIQUITY_STATS_URL`, `PUBLIC_SAFE_API_URL`, `PUBLIC_CONTRACT_SBOLD`, `PUBLIC_YBOLD_ENABLED` and `PUBLIC_YBOLD_URL` are written to `build/_app/env.js` instead. The pages load that file at runtime, so you can edit it after the build to change these values for one deployment.
+- `PUBLIC_LIQUITY_STATS_URL`, `PUBLIC_SAFE_API_URL`, `PUBLIC_CONTRACT_SBOLD`, `PUBLIC_YBOLD_ENABLED`, `PUBLIC_YBOLD_URL` and `PUBLIC_AIRDROP_VAULTS_URL` are written to `build/_app/env.js` instead. The pages load that file at runtime, so you can edit it after the build to change these values for one deployment.
 
 ### Content Security Policy
 
-Every page carries a Content Security Policy in a `<meta>` tag, built from `src/config/csp.ts`. Scripts run only from the app's own files. Network requests can go only to the hosts in the build's `.env` (RPC, subgraph, Liquity API, Safe service), plus WalletConnect/Reown and the Coinbase connectors, including their telemetry endpoints. Only the origins go into the policy, never the paths.
+Every page carries a Content Security Policy in a `<meta>` tag, built from `src/config/csp.ts`. Scripts run only from the app's own files. Network requests can go only to the hosts in the build's `.env` (RPC, subgraph, Liquity API, Safe service, airdrop vault list), plus WalletConnect/Reown and the Coinbase connectors, including their telemetry endpoints. Images load only from the app's own files, wallet icons and the airdrop vault list's host. Only the origins go into the policy, never the paths.
 
-So if you point `PUBLIC_LIQUITY_STATS_URL` or `PUBLIC_SAFE_API_URL` in `_app/env.js` at a host that isn't `api.liquity.org` or `safe-transaction-mainnet.safe.global`, rebuild. Otherwise the browser blocks the requests. If a wallet library update adds a host, the browser console names the blocked URL. Add the host in `src/config/csp.ts`.
+So if you point `PUBLIC_LIQUITY_STATS_URL`, `PUBLIC_SAFE_API_URL` or `PUBLIC_AIRDROP_VAULTS_URL` in `_app/env.js` at a host that isn't `api.liquity.org` or `safe-transaction-mainnet.safe.global`, rebuild. Otherwise the browser blocks the requests. If a wallet library update adds a host, the browser console names the blocked URL. Add the host in `src/config/csp.ts`.

@@ -20,6 +20,8 @@
 	import { buildLoanView } from '#lib/utils/loanView.js';
 	import { formatTvl } from '#lib/utils/format.js';
 	import { httpsUrl } from '#lib/utils/safeUrl.js';
+	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { fetchAirdropVaults, isAirdropVaultsEnabled } from '#lib/earn/airdropVaults.js';
 
 	const showSbold = isSboldEnabled();
 	const showYbold = isYboldEnabled();
@@ -170,6 +172,13 @@
 	// TVL and weighted APR from the vault itself, as on the earn page
 	const sboldApi = $derived(liquityStats.stats?.sBOLD ?? null);
 	const yboldApi = $derived(liquityStats.stats?.yBOLD ?? null);
+
+	// Partner vaults with airdrop rewards, listed under the earn table; none
+	// when the list is off, empty or couldn't be loaded
+	const airdropVaults = new AsyncValue(
+		() => (isAirdropVaultsEnabled() ? () => fetchAirdropVaults() : null),
+		{ label: 'fetch airdrop vaults' }
+	);
 
 	// Other places BOLD earns, as the stats API lists them. Its links are
 	// external JSON, so only https ones become links.
@@ -458,6 +467,29 @@
 				</tbody>
 			</table>
 		</div>
+		{#if airdropVaults.current?.length}
+			<ul class="airdrop-vaults" aria-label="Airdrop vaults">
+				{#each airdropVaults.current as vault, i (i)}
+					<li class="airdrop-vault">
+						<span class="airdrop-vault-name">
+							{#if vault.icon}
+								<img src={vault.icon} alt="" width="18" height="18" />
+							{/if}
+							{vault.name}
+						</span>
+						<a
+							class="row-link"
+							href={vault.link}
+							target="_blank"
+							rel="noopener noreferrer"
+							title="Earn on {vault.name}"
+						>
+							Earn ↗
+						</a>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 	</section>
 
 	{#if yieldSources.length > 0}
@@ -678,6 +710,42 @@
 
 	.row-link:hover {
 		background-color: var(--color-surface-tertiary);
+	}
+
+	.airdrop-vaults {
+		display: flex;
+		flex-direction: column;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		background-color: var(--color-surface-secondary);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+	}
+
+	.airdrop-vault {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-16);
+		padding: var(--space-8) var(--space-16);
+	}
+
+	.airdrop-vault + .airdrop-vault {
+		border-top: 1px solid var(--color-border);
+	}
+
+	.airdrop-vault-name {
+		display: flex;
+		align-items: center;
+		gap: var(--space-8);
+		min-width: 0;
+		font-size: var(--text-sm);
+		font-weight: var(--weight-medium);
+	}
+
+	.airdrop-vault-name img {
+		flex-shrink: 0;
 	}
 
 	.yield-table abbr {

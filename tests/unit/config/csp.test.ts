@@ -68,6 +68,33 @@ describe('cspDirectives', () => {
 		expect(csp['base-uri']).toEqual(['self']);
 	});
 
+	// The airdrop vault icons load from their list's origin
+	it('lets images load from the airdrop vault list origin, and fetches the list', () => {
+		const csp = cspDirectives({
+			PUBLIC_AIRDROP_VAULTS_URL: 'https://vaults.example.com/v2/airdrop-vaults/ethereum.json'
+		});
+		expect(csp['img-src']).toEqual([
+			'self',
+			'data:',
+			'blob:',
+			'https://vaults.example.com',
+			'https://api.liquity.org'
+		]);
+		expect(csp['connect-src']).toContain('https://vaults.example.com');
+	});
+
+	it('lets images load from the Liquity API even when the list is unset, and nowhere else', () => {
+		expect(cspDirectives({})['img-src']).toEqual([
+			'self',
+			'data:',
+			'blob:',
+			'https://api.liquity.org'
+		]);
+		expect(
+			cspDirectives({ PUBLIC_AIRDROP_VAULTS_URL: 'https://api.liquity.org/v2/x.json' })['img-src']
+		).toEqual(['self', 'data:', 'blob:', 'https://api.liquity.org']);
+	});
+
 	it('lists each origin once', () => {
 		const connect = cspDirectives({
 			PUBLIC_KNOWN_DELEGATES_URL: 'https://api.liquity.org/v2/known-delegates/ethereum.json',

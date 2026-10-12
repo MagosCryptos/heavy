@@ -14,6 +14,7 @@ import {
 	PUBLIC_CONTRACT_SBOLD,
 	PUBLIC_YBOLD_ENABLED,
 	PUBLIC_YBOLD_URL,
+	PUBLIC_AIRDROP_VAULTS_URL,
 	PUBLIC_CHAIN_ID,
 	PUBLIC_CHAIN_NAME,
 	PUBLIC_CHAIN_RPC_URL,
@@ -109,6 +110,10 @@ function parseSboldAddress(value: string): Address | null {
 export const YBOLD_ENABLED = PUBLIC_YBOLD_ENABLED === 'true';
 export const YBOLD_URL =
 	PUBLIC_YBOLD_URL || 'https://yearn.fi/v3/1/0x9F4330700a36B29952869fac9b33f45EEdd8A3d8';
+
+// Partner vaults with airdrop rewards, listed under the dashboard's earn
+// table (optional; empty leaves them off). See earn/airdropVaults.ts.
+export const AIRDROP_VAULTS_URL = PUBLIC_AIRDROP_VAULTS_URL || '';
 
 // Check if SBOLD is enabled (address is configured)
 export function isSboldEnabled(): boolean {

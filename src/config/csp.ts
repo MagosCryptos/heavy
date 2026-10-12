@@ -5,9 +5,10 @@
 // handled by static/_headers and the frame check in src/app.html.
 //
 // Build-time only: vite.config.ts calls this with the build's .env. The
-// connect-src hosts come from that .env, so a deployment that points
-// PUBLIC_LIQUITY_STATS_URL or PUBLIC_SAFE_API_URL at another host in
-// _app/env.js after the build needs a rebuild (see the README).
+// connect-src and img-src hosts come from that .env, so a deployment that
+// points PUBLIC_LIQUITY_STATS_URL, PUBLIC_SAFE_API_URL or
+// PUBLIC_AIRDROP_VAULTS_URL at another host in _app/env.js after the build
+// needs a rebuild (see the README).
 
 // Unprefixed Node imports: the only Node types installed are v12, through
 // Vite, which predate the node: prefix.
@@ -27,7 +28,8 @@ const FETCHED_URL_VARS = [
 	'PUBLIC_KNOWN_INITIATIVES_URL',
 	'PUBLIC_LIQUITY_GOVERNANCE_URL',
 	'PUBLIC_LIQUITY_STATS_URL',
-	'PUBLIC_SAFE_API_URL'
+	'PUBLIC_SAFE_API_URL',
+	'PUBLIC_AIRDROP_VAULTS_URL'
 ] as const;
 
 /**
@@ -40,6 +42,13 @@ const DEFAULT_FETCH_ORIGINS = [
 	'https://api.liquity.org',
 	'https://safe-transaction-mainnet.safe.global'
 ];
+
+/**
+ * The airdrop vaults' icons load from the origin of their list, which by
+ * default is the Liquity API (see earn/airdropVaults.ts); allowed even when
+ * unset, so the list can be turned on in _app/env.js without a rebuild.
+ */
+const DEFAULT_IMAGE_ORIGINS = ['https://api.liquity.org'];
 
 /**
  * WalletConnect/Reown, after Reown's published CSP, less the hosts for
@@ -115,6 +124,13 @@ export function cspDirectives(
 	const fetchOrigins = FETCHED_URL_VARS.map((name) => urlOrigin(env[name])).filter(
 		(origin): origin is string => origin !== null
 	);
+	const images = [
+		...new Set(
+			[urlOrigin(env.PUBLIC_AIRDROP_VAULTS_URL), ...DEFAULT_IMAGE_ORIGINS].filter(
+				(origin): origin is string => origin !== null
+			)
+		)
+	];
 	const connect = [
 		...new Set([
 			...fetchOrigins,
@@ -132,7 +148,7 @@ export function cspDirectives(
 		// the wallet modal doesn't work. Scripts stay strict.
 		'style-src': ['self', 'unsafe-inline'],
 		// Wallet icons arrive as data: URIs (EIP-6963) or blob: URLs (AppKit)
-		'img-src': ['self', 'data:', 'blob:'],
+		'img-src': ['self', 'data:', 'blob:', ...(images as Source[])],
 		'font-src': ['self', 'https://fonts.reown.com'],
 		'connect-src': ['self', ...(connect as Source[])],
 		'frame-src': WALLETCONNECT_FRAMES as Source[],

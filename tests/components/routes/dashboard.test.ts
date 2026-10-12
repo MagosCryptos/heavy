@@ -41,6 +41,8 @@ let stats: Partial<LiquityStats> | null = null;
 let sboldOn = false;
 let yboldOn = false;
 let sbold: Record<string, unknown> = {};
+let airdropOn = false;
+let fetchAirdropVaults: ReturnType<typeof vi.fn>;
 let cleanup: (() => void) | null = null;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -91,6 +93,12 @@ beforeEach(() => {
 		statsLoading: false
 	};
 
+	airdropOn = false;
+	fetchAirdropVaults = vi.fn().mockResolvedValue([]);
+	vi.doMock('#lib/earn/airdropVaults.js', () => ({
+		isAirdropVaultsEnabled: () => airdropOn,
+		fetchAirdropVaults
+	}));
 	vi.doMock('#lib/sbold/index.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/sbold/index.js')>()),
 		isSboldEnabled: () => sboldOn,
@@ -357,6 +365,72 @@ describe('dashboard earn table: vaults and external yield', () => {
 			const curve = row(target, 'Curve BOLD/LUSD');
 			expect(cells(curve).slice(1, 3)).toEqual(['—', '—']);
 			expect(curve.querySelector('a')).toBeNull();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});
+
+describe('dashboard earn table: airdrop vaults', () => {
+	const IPOR = 'https://app.ipor.io/fusion/ethereum/0xb9e806e8f2d94c015ffefa90cd24ecce18f1663c';
+
+	it(
+		'lists the vaults under the earn table, with their icons and links',
+		async () => {
+			airdropOn = true;
+			fetchAirdropVaults.mockResolvedValue([
+				{
+					name: 'IPOR Liquity ETH Carry',
+					link: IPOR,
+					icon: 'https://api.liquity.org/v2/airdrop-vaults/icons/ipor.svg'
+				},
+				{ name: 'No Icon Vault', link: 'https://vault.example/', icon: null }
+			]);
+			const target = await mountPage();
+
+			await vi.waitFor(() => expect(target.querySelectorAll('.airdrop-vault')).toHaveLength(2));
+			const [ipor, plain] = target.querySelectorAll('.airdrop-vault');
+			expect(ipor.textContent).toContain('IPOR Liquity ETH Carry');
+			expect(ipor.querySelector('img')?.getAttribute('src')).toBe(
+				'https://api.liquity.org/v2/airdrop-vaults/icons/ipor.svg'
+			);
+			expect(ipor.querySelector('a')?.getAttribute('href')).toBe(IPOR);
+			expect(plain.querySelector('img')).toBeNull();
+			// Right after the earn table, inside its section
+			const earnTable = [...target.querySelectorAll('.table-container')].find((el) =>
+				el.textContent?.includes('ETH Stability Pool')
+			);
+			expect(earnTable?.nextElementSibling?.classList.contains('airdrop-vaults')).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'fetches nothing while the list is off',
+		async () => {
+			const target = await mountPage();
+			await Promise.resolve();
+
+			expect(fetchAirdropVaults).not.toHaveBeenCalled();
+			expect(target.querySelector('.airdrop-vaults')).toBeNull();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it.each([
+		['is empty', () => fetchAirdropVaults.mockResolvedValue([])],
+		['couldn’t be loaded', () => fetchAirdropVaults.mockRejectedValue(new Error('HTTP 503'))]
+	])(
+		'shows nothing when the list %s',
+		async (_, setUp) => {
+			airdropOn = true;
+			setUp();
+			const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+			const target = await mountPage();
+
+			await vi.waitFor(() => expect(fetchAirdropVaults).toHaveBeenCalled());
+			await new Promise((r) => setTimeout(r, 0));
+			expect(target.querySelector('.airdrop-vaults')).toBeNull();
+			consoleError.mockRestore();
 		},
 		MOUNT_TEST_TIMEOUT
 	);

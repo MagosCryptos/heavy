@@ -11,6 +11,7 @@ export const variables = defineEnvVars({
 	PUBLIC_CONTRACT_SBOLD: { public: true, schema: (input) => input ?? '' },
 	PUBLIC_YBOLD_ENABLED: { public: true, schema: (input) => input ?? '' },
 	PUBLIC_YBOLD_URL: { public: true, schema: (input) => input ?? '' },
+	PUBLIC_AIRDROP_VAULTS_URL: { public: true, schema: (input) => input ?? '' },
 	PUBLIC_CHAIN_ID: { public: true, static: true },
 	PUBLIC_CHAIN_NAME: { public: true, static: true },
 	PUBLIC_CHAIN_RPC_URL: { public: true, static: true },
