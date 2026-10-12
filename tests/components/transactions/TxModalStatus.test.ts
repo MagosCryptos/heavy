@@ -161,6 +161,15 @@ describe('TxModal while a flow is running', () => {
 		flushSync();
 
 		expect(statusText(target)).toContain('Queued in your Safe');
+		// Upstream links the proposal in the Safe app, with Sepolia's prefix
+		// hardcoded; on mainnet it's eth:
+		const link = target.querySelector<HTMLAnchorElement>('.status-message a')!;
+		expect([link.textContent?.trim(), link.href, link.target, link.rel]).toEqual([
+			'Open it in the Safe app ↗',
+			`https://app.safe.global/transactions/tx?id=multisig_0x1234_${SAFE_TX_HASH}&safe=eth:0x1234`,
+			'_blank',
+			'noopener noreferrer'
+		]);
 		const close = button(target, 'Close');
 		expect(close?.disabled).toBe(false);
 

@@ -4,6 +4,7 @@
 	import { Modal, Button } from '#lib/components/ui/index.js';
 	import { txContext } from '#lib/transactions/context.svelte.js';
 	import type { TxFlowLink } from '#lib/transactions/types.js';
+	import { getSafeTxUrl } from '#lib/utils/explorer.js';
 	import TxStepList from './TxStepList.svelte';
 
 	// Reactive bindings to transaction context
@@ -14,6 +15,12 @@
 	const isSafeQueued = $derived(txContext.isSafeQueued);
 	const isMining = $derived(txContext.isMining);
 	const isReview = $derived(txContext.isReview);
+
+	// The queued proposal in the Safe app, where its co-signers sign it
+	const safeTxUrl = $derived.by(() => {
+		const safeTxHash = txContext.currentStep?.safeTxHash;
+		return isSafeQueued && flow?.safe && safeTxHash ? getSafeTxUrl(flow.safe, safeTxHash) : null;
+	});
 
 	function handleClose() {
 		if (isComplete || hasError) {
@@ -77,11 +84,16 @@
 						<span class="status-text">Check these figures. Nothing is sent until you confirm.</span>
 					</div>
 				{:else if isSafeQueued}
-					<div class="status-message pending">
+					<div class="status-message pending safe-queued">
 						<span class="status-text"
 							>Queued in your Safe. You can close this; the transaction will still execute once
 							signed.</span
 						>
+						{#if safeTxUrl}
+							<a class="safe-link" href={safeTxUrl} target="_blank" rel="noopener noreferrer"
+								>Open it in the Safe app ↗</a
+							>
+						{/if}
 					</div>
 				{:else if isMining}
 					<div class="status-message pending">
@@ -167,6 +179,17 @@
 		gap: var(--space-12);
 		padding: var(--space-16);
 		border-radius: var(--radius-md);
+	}
+
+	.status-message.safe-queued {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-8);
+	}
+
+	.safe-link {
+		font-size: var(--text-sm);
+		color: var(--color-primary);
 	}
 
 	.status-message.success {
