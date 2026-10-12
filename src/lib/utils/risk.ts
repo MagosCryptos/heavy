@@ -30,16 +30,6 @@ export const REDEMPTION_RISK = {
 } as const;
 
 /**
- * Branch CCR (Critical Collateral Ratio) values
- * When system TCR falls below CCR, recovery mode is activated
- */
-export const BRANCH_CCR: Record<number, number> = {
-	0: 1.5, // ETH: 150%
-	1: 1.6, // WSTETH: 160%
-	2: 1.6 // RETH: 160%
-};
-
-/**
  * Branch MCR (Minimum Collateral Ratio) values
  * Individual troves must maintain CR above MCR to avoid liquidation
  */
@@ -226,25 +216,6 @@ export function getRedemptionRisk(debtInFront: number, totalDebt: number): RiskL
 		return 'medium';
 	}
 	return 'high';
-}
-
-/**
- * Check if system is in recovery mode (TCR below CCR)
- *
- * @param tcr - Total Collateral Ratio of the system (e.g., 1.5 for 150%)
- * @param branchId - Branch index (0=ETH, 1=WSTETH, 2=RETH)
- * @returns True if system is in recovery mode
- */
-export function isRecoveryMode(tcr: number, branchId: number): boolean {
-	const ccr = BRANCH_CCR[branchId] ?? 1.5;
-	return tcr < ccr;
-}
-
-/**
- * Get the CCR for a branch
- */
-export function getBranchCCR(branchId: number): number {
-	return BRANCH_CCR[branchId] ?? 1.5;
 }
 
 /**

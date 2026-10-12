@@ -2,8 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
 	getLoanDetails,
 	getRedemptionRisk,
-	isRecoveryMode,
-	getBranchCCR,
 	getBranchMCR,
 	getMinCollateralRatio,
 	batchCollateralRatioMessage,
@@ -17,7 +15,6 @@ import {
 	getRiskColorClass,
 	getStatusColorClass,
 	REDEMPTION_RISK,
-	BRANCH_CCR,
 	BRANCH_MCR,
 	type LoanStatus,
 	type RiskLevel
@@ -161,35 +158,6 @@ describe('Risk Utilities', () => {
 			// Exactly at 5% threshold
 			expect(getRedemptionRisk(50001, totalDebt)).toBe('medium');
 			expect(getRedemptionRisk(49999, totalDebt)).toBe('high');
-		});
-	});
-
-	describe('isRecoveryMode', () => {
-		it('returns false when TCR above CCR', () => {
-			expect(isRecoveryMode(1.6, 0)).toBe(false); // ETH CCR is 150%
-			expect(isRecoveryMode(1.7, 1)).toBe(false); // WSTETH CCR is 160%
-		});
-
-		it('returns true when TCR below CCR', () => {
-			expect(isRecoveryMode(1.4, 0)).toBe(true); // ETH CCR is 150%
-			expect(isRecoveryMode(1.55, 1)).toBe(true); // WSTETH CCR is 160%
-		});
-
-		it('returns true exactly at CCR', () => {
-			// TCR at CCR is considered recovery mode
-			expect(isRecoveryMode(1.49, 0)).toBe(true);
-		});
-	});
-
-	describe('getBranchCCR', () => {
-		it('returns correct CCR for each branch', () => {
-			expect(getBranchCCR(0)).toBe(1.5); // ETH: 150%
-			expect(getBranchCCR(1)).toBe(1.6); // WSTETH: 160%
-			expect(getBranchCCR(2)).toBe(1.6); // RETH: 160%
-		});
-
-		it('returns default for unknown branch', () => {
-			expect(getBranchCCR(99)).toBe(1.5);
 		});
 	});
 
@@ -356,12 +324,6 @@ describe('Risk Utilities', () => {
 		it('has correct redemption risk thresholds', () => {
 			expect(REDEMPTION_RISK.medium).toBe(0.05);
 			expect(REDEMPTION_RISK.low).toBe(0.6);
-		});
-
-		it('has correct branch CCR values', () => {
-			expect(BRANCH_CCR[0]).toBe(1.5);
-			expect(BRANCH_CCR[1]).toBe(1.6);
-			expect(BRANCH_CCR[2]).toBe(1.6);
 		});
 
 		it('has correct branch MCR values', () => {
