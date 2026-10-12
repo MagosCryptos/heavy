@@ -1,9 +1,7 @@
-import { readContracts } from '@wagmi/core';
-import type { Address, BranchId, CollateralSymbol, EarnPosition } from '#lib/types/index.js';
-import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
+import type { CollateralSymbol, EarnPosition } from '#lib/types/index.js';
 import { wallet } from './wallet.svelte';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
-import { requireResults } from '#lib/web3/results.js';
+import { readEarnPositions } from '#lib/earn/positions.js';
 
 // Svelte 5 runes-based positions store
 class PositionsStore {
@@ -37,62 +35,7 @@ class PositionsStore {
 		this.earnError = null;
 
 		try {
-			const positions = await Promise.all(
-				BRANCHES.map(async (branch) => {
-					const SP = getBranchContract(branch.id as BranchId, 'StabilityPool');
-
-					// A failed read throws, rather than showing a zero deposit or
-					// gain, and a zero initialValue picked claimAllCollGains
-					// for a deposit that still has one
-					const [deposit, collGain, yieldGain, stashedColl, initialDeposit] = requireResults(
-						await readContracts(wagmiConfig, {
-							contracts: [
-								{
-									...SP,
-									functionName: 'getCompoundedBoldDeposit',
-									args: [address]
-								},
-								{
-									...SP,
-									functionName: 'getDepositorCollGain',
-									args: [address]
-								},
-								{
-									...SP,
-									functionName: 'getDepositorYieldGainWithPending',
-									args: [address]
-								},
-								{
-									...SP,
-									functionName: 'stashedColl',
-									args: [address]
-								},
-								{
-									...SP,
-									functionName: 'deposits',
-									args: [address]
-								}
-							],
-							allowFailure: true
-						}),
-						`${branch.symbol} stability pool deposit`
-					);
-
-					return {
-						branchId: branch.id as BranchId,
-						symbol: branch.symbol,
-						deposit,
-						// Recorded initialValue — see EarnPosition.initialDeposit
-						initialDeposit,
-						// Claimable collateral = pending gain + previously stashed.
-						// Compounding (withdrawFromSP(0, false)) moves the pending
-						// gain into stashedColl — without it, claimable would
-						// wrongly show 0 after a compound.
-						collGain: collGain + stashedColl,
-						yieldGain
-					};
-				})
-			);
+			const positions = await readEarnPositions(address);
 
 			if (!this.#guard.isCurrent(token)) return;
 			this.earnPositions = positions;

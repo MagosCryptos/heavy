@@ -1,0 +1,142 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import type { Trove } from '#lib/graphql/index.js';
+
+/**
+ * Any account's troves, for the account page. The page used the troves
+ * store, which holds the connected account's: a viewed account there would
+ * be what the loan page acts on.
+ */
+
+const VIEWED = '0xAbCdEf0123456789aBcDeF0123456789aBcDeF01' as const;
+const WAD = 10n ** 18n;
+
+const graphQuery = vi.fn();
+vi.mock('#lib/graphql/index.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/graphql/index.js')>()),
+	graphQuery: (...args: unknown[]) => graphQuery(...args)
+}));
+
+const getLatestTroveData = vi.fn();
+// TroveManager.Status: 1 active, 2 closedByOwner, 3 closedByLiquidation, 4 zombie
+const getTroveStatus = vi.fn();
+const getTroveBatchManager = vi.fn();
+vi.mock('#lib/transactions/troveData.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/transactions/troveData.js')>()),
+	getLatestTroveData: (...args: unknown[]) => getLatestTroveData(...args),
+	getTroveStatus: (...args: unknown[]) => getTroveStatus(...args),
+	getTroveBatchManager: (...args: unknown[]) => getTroveBatchManager(...args)
+}));
+
+const findOwnerTroves = vi.fn();
+vi.mock('#lib/troves/chainIndex.js', () => ({
+	findOwnerTroves: (...args: unknown[]) => findOwnerTroves(...args)
+}));
+
+const { readAccountTroves } = await import('#lib/troves/accountTroves.js');
+
+function live(entireDebt: bigint, entireColl: bigint, rate = 5n * 10n ** 16n) {
+	return {
+		entireDebt,
+		entireColl,
+		redistBoldDebtGain: 0n,
+		redistCollGain: 0n,
+		accruedInterest: 0n,
+		recordedDebt: entireDebt,
+		annualInterestRate: rate,
+		weightedRecordedDebt: 0n,
+		accruedBatchManagementFee: 0n,
+		lastInterestRateAdjTime: 0n
+	};
+}
+
+function indexed(troveId: string, collIndex: number, status: Trove['status']): Trove {
+	return {
+		id: `${collIndex}:${troveId}`,
+		troveId,
+		borrower: status === 'liquidated' ? '0x0000000000000000000000000000000000000000' : VIEWED,
+		status,
+		collateral: { id: String(collIndex), collIndex },
+		deposit: (2n * WAD).toString(),
+		debt: (3000n * WAD).toString(),
+		stake: '0',
+		interestRate: (4n * 10n ** 16n).toString(),
+		interestBatch: null,
+		createdAt: '1700000000',
+		updatedAt: '1700000000',
+		closedAt: status === 'liquidated' ? '1700100000' : null,
+		mightBeLeveraged: false
+	};
+}
+
+beforeEach(() => {
+	graphQuery.mockReset();
+	getLatestTroveData.mockReset();
+	getTroveStatus.mockReset().mockResolvedValue(1);
+	getTroveBatchManager.mockReset().mockResolvedValue(null);
+	findOwnerTroves.mockReset();
+	vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+describe('readAccountTroves', () => {
+	it("asks the subgraph for the viewed account's troves and lays the chain's figures over them", async () => {
+		graphQuery.mockResolvedValue({
+			troves: [indexed('0xa1', 0, 'active'), indexed('0xb2', 1, 'liquidated')]
+		});
+		getLatestTroveData.mockResolvedValue(live(3100n * WAD, 2n * WAD));
+		getTroveStatus.mockResolvedValue(4);
+
+		const result = await readAccountTroves(VIEWED);
+
+		expect(graphQuery).toHaveBeenCalledWith(expect.anything(), {
+			borrower: VIEWED.toLowerCase()
+		});
+		expect(result.source).toBe('subgraph');
+		expect(result.unlistedCount).toBe(0);
+		const [open, liquidated] = result.troves;
+		expect(open).toMatchObject({ troveId: '0xa1', debt: 3100n * WAD, isZombie: true });
+		// A liquidated trove isn't read live, and keeps its indexed figures
+		expect(getLatestTroveData).toHaveBeenCalledTimes(1);
+		expect(getLatestTroveData).toHaveBeenCalledWith(0, 0xa1n);
+		expect(liquidated).toMatchObject({ status: 'liquidated', debt: 3000n * WAD, isZombie: null });
+	});
+
+	it('keeps the indexed figures for a trove whose live read fails', async () => {
+		graphQuery.mockResolvedValue({ troves: [indexed('0xa1', 0, 'active')] });
+		getLatestTroveData.mockRejectedValue(new Error('429'));
+
+		const { troves } = await readAccountTroves(VIEWED);
+
+		expect(troves[0]).toMatchObject({ debt: 3000n * WAD, isZombie: null });
+	});
+
+	it('lists them from the chain when the subgraph fails, counting the ones it missed', async () => {
+		graphQuery.mockRejectedValue(new Error('subgraph down'));
+		findOwnerTroves.mockResolvedValue({
+			troves: [
+				{ branchId: 0, troveId: 0xa1n },
+				{ branchId: 2, troveId: 0xc3n }
+			],
+			missingByBranch: { 0: 1, 1: 0, 2: 0 }
+		});
+		getLatestTroveData.mockImplementation(async (branchId: number) => {
+			if (branchId === 2) throw new Error('429');
+			return live(1000n * WAD, WAD);
+		});
+
+		const result = await readAccountTroves(VIEWED);
+
+		expect(findOwnerTroves).toHaveBeenCalledWith(VIEWED);
+		expect(result.source).toBe('chain');
+		expect(result.troves).toHaveLength(1);
+		expect(result.troves[0]).toMatchObject({ troveId: '0xa1', debt: 1000n * WAD });
+		// One the scans missed, and one that couldn't be read
+		expect(result.unlistedCount).toBe(2);
+	});
+
+	it("throws the subgraph's error when the chain can't list them either", async () => {
+		graphQuery.mockRejectedValue(new Error('subgraph down'));
+		findOwnerTroves.mockRejectedValue(new Error('rpc down'));
+
+		await expect(readAccountTroves(VIEWED)).rejects.toThrow('subgraph down');
+	});
+});

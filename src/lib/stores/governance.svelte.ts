@@ -18,7 +18,6 @@ import type {
 	GovernancePeriod,
 	GovernanceState,
 	GovernanceUserState,
-	UserAllocation,
 	KnownInitiative
 } from '#lib/types/index.js';
 import { KNOWN_INITIATIVES_URL, LIQUITY_GOVERNANCE_URL } from '#lib/web3/env.js';
@@ -29,25 +28,20 @@ import { fetchApiInitiatives } from '#lib/governance/api.js';
 import { expectArray, expectRecord, fetchJson } from '#lib/utils/fetchJson.js';
 import { httpsUrl } from '#lib/utils/safeUrl.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
-import { readContract, readContracts } from '@wagmi/core';
+import { readContracts } from '@wagmi/core';
 import { erc20Abi } from 'viem';
-import type { Abi } from 'viem';
 import { BribeInitiative } from '#lib/abi/index.js';
+import {
+	readGovernanceUserState,
+	votingPower,
+	votingPowerShare
+} from '#lib/governance/userState.js';
 
 // Constants
 export const EPOCH_DURATION = 604800n; // 7 days in seconds
 
-// Precision of the voting-power share: shown to 4 decimals of a percent
-const SHARE_SCALE = 10n ** 12n;
-
-// Calculate voting power: votingPower(t) = lqty * t - offset
-export function votingPower(
-	stakedLQTY: bigint,
-	offset: bigint,
-	timestampInSeconds: bigint
-): bigint {
-	return stakedLQTY * timestampInSeconds - offset;
-}
+// Re-exported: governance components read it from here
+export { votingPower };
 
 class GovernanceStore {
 	// State
@@ -122,9 +116,8 @@ class GovernanceStore {
 	// staker who hasn't voted: every share read about a third too high, and
 	// a non-voter's could pass 100%.
 	userVotingPowerShare = $derived.by((): number | null => {
-		const total = this.totalStakedVotingPower;
-		if (!this.userState || total === null || total <= 0n) return null;
-		return Number((this.userVotingPower * SHARE_SCALE) / total) / Number(SHARE_SCALE);
+		if (!this.userState || !this.totalStake) return null;
+		return votingPowerShare(this.userState, this.totalStake, BigInt(this.nowSec));
 	});
 
 	/**
@@ -561,73 +554,12 @@ class GovernanceStore {
 		this.userStateError = null;
 
 		try {
-			const Governance = getProtocolContract('Governance');
-			const initiatives = this.initiatives.map((i) => i.address);
-
-			// Fetch user state
-			const userStateResult = await readContract(wagmiConfig, {
-				...Governance,
-				functionName: 'userStates',
-				args: [account]
-			});
-
-			const [unallocatedLQTY, unallocatedOffset, allocatedLQTY, allocatedOffset] =
-				userStateResult as [bigint, bigint, bigint, bigint];
-
-			// Fetch allocations for each initiative. A failed read throws: an
-			// allocation left out looks unallocated, and a vote sized from
-			// that leaves it out of the reset list.
-			const allocationResults = requireResults(
-				await readContracts(wagmiConfig, {
-					// abi widened to break viem's excessively deep type instantiation
-					// over the mapped spread; results are cast explicitly below
-					contracts: initiatives.map((address) => ({
-						address: Governance.address,
-						abi: Governance.abi as Abi,
-						functionName: 'lqtyAllocatedByUserToInitiative',
-						args: [account, address]
-					})),
-					allowFailure: true
-				}),
-				'vote allocations'
+			const userState = await readGovernanceUserState(
+				account,
+				this.initiatives.map((i) => i.address)
 			);
-
-			const allocations: UserAllocation[] = [];
-
-			for (let i = 0; i < initiatives.length; i++) {
-				const initiative = initiatives[i]!;
-				const result = allocationResults[i];
-
-				if (result) {
-					const [voteLQTY, voteOffset, vetoLQTY, vetoOffset] = result as [
-						bigint,
-						bigint,
-						bigint,
-						bigint
-					];
-
-					if (voteLQTY > 0n || vetoLQTY > 0n) {
-						allocations.push({
-							initiative,
-							voteLQTY,
-							voteOffset,
-							vetoLQTY,
-							vetoOffset
-						});
-					}
-				}
-			}
-
 			if (!this.#userGuard.isCurrent(token)) return;
-			this.userState = {
-				unallocatedLQTY,
-				unallocatedOffset,
-				allocatedLQTY,
-				allocatedOffset,
-				stakedLQTY: allocatedLQTY + unallocatedLQTY,
-				stakedOffset: allocatedOffset + unallocatedOffset,
-				allocations
-			};
+			this.userState = userState;
 		} catch (error) {
 			if (!this.#userGuard.isCurrent(token)) return;
 			// A stake from before the failure may no longer be true, and votes

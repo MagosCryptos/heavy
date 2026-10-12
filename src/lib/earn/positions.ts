@@ -1,0 +1,69 @@
+// An account's stability-pool deposits, one per branch
+
+import { readContracts } from '@wagmi/core';
+import type { Address, BranchId, EarnPosition } from '#lib/types/index.js';
+import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
+import { requireResults } from '#lib/web3/results.js';
+
+/**
+ * The account's deposit and gains in each branch's stability pool, zero
+ * where it has none. A failed read throws, rather than showing a zero
+ * deposit or gain.
+ */
+export async function readEarnPositions(account: Address): Promise<EarnPosition[]> {
+	return Promise.all(
+		BRANCHES.map(async (branch) => {
+			const SP = getBranchContract(branch.id as BranchId, 'StabilityPool');
+
+			// A zero initialValue picked claimAllCollGains for a deposit that
+			// still has one
+			const [deposit, collGain, yieldGain, stashedColl, initialDeposit] = requireResults(
+				await readContracts(wagmiConfig, {
+					contracts: [
+						{
+							...SP,
+							functionName: 'getCompoundedBoldDeposit',
+							args: [account]
+						},
+						{
+							...SP,
+							functionName: 'getDepositorCollGain',
+							args: [account]
+						},
+						{
+							...SP,
+							functionName: 'getDepositorYieldGainWithPending',
+							args: [account]
+						},
+						{
+							...SP,
+							functionName: 'stashedColl',
+							args: [account]
+						},
+						{
+							...SP,
+							functionName: 'deposits',
+							args: [account]
+						}
+					],
+					allowFailure: true
+				}),
+				`${branch.symbol} stability pool deposit`
+			);
+
+			return {
+				branchId: branch.id as BranchId,
+				symbol: branch.symbol,
+				deposit,
+				// Recorded initialValue — see EarnPosition.initialDeposit
+				initialDeposit,
+				// Claimable collateral = pending gain + previously stashed.
+				// Compounding (withdrawFromSP(0, false)) moves the pending gain
+				// into stashedColl — without it, claimable would wrongly show 0
+				// after a compound.
+				collGain: collGain + stashedColl,
+				yieldGain
+			};
+		})
+	);
+}
