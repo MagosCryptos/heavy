@@ -5,6 +5,7 @@
 	import { PositionCard, Amount, StatCard } from '#lib/components/display/index.js';
 	import { Alert, Button, TokenIcon, LoadingSpinner } from '#lib/components/ui/index.js';
 	import { RedemptionShieldedBanner } from '#lib/components/banners/index.js';
+	import { ChainListedLoans } from '#lib/components/loans/index.js';
 	import {
 		wallet,
 		positions,
@@ -225,6 +226,7 @@
 					<Button variant="secondary" size="sm" onclick={retryPositions}>Retry</Button>
 				</div>
 			{/if}
+			<ChainListedLoans />
 			{#if hasPositions}
 				<div class="positions-grid">
 					{#each borrowPositionCards as position (position.href)}
@@ -234,7 +236,7 @@
 						<PositionCard {...position} />
 					{/each}
 				</div>
-			{:else if !positionsError}
+			{:else if !positionsError && !(troves.source === 'chain' && troves.unlistedCount > 0)}
 				<div class="empty-state">
 					<p>You don't have any positions yet.</p>
 					<Button variant="primary" onclick={() => goto(resolve('borrow/eth/'))}>

@@ -26,13 +26,14 @@
 </script>
 
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { Screen } from '#lib/components/layout/index.js';
 	import { Tabs, TokenIcon, Alert, Button, LoadingSpinner } from '#lib/components/ui/index.js';
 	import { Amount, RiskBadge, TokenAmount } from '#lib/components/display/index.js';
+	import { ChainListedLoans } from '#lib/components/loans/index.js';
 	import { troves, prices, shutdown, protocolStats, wallet } from '#lib/stores/index.js';
 	import { buildLoanView } from '#lib/utils/loanView.js';
 	import { isLiveTroveStatus } from '#lib/graphql/index.js';
@@ -92,6 +93,31 @@
 		// so its first entry is often a loan that was just closed.
 		return troves.activeTroves[0] ?? null;
 	});
+
+	// While the list comes from the chain, a loan the link names that the
+	// chain's listing missed is looked up by its id; addTrove adds it only
+	// if the account holds it
+	let urlLookupPending = $state(false);
+	let urlLookupKey: string | null = null;
+	$effect(() => {
+		if (troves.source !== 'chain' || troves.loading || userTrove) return;
+		if (collParam === null || troveParam === null) return;
+		const key = `${collParam}:${troveParam}`;
+		if (urlLookupKey === key) return;
+		urlLookupKey = key;
+		const id = troveParam;
+		untrack(() => {
+			urlLookupPending = true;
+			troves
+				.addTrove(id)
+				.catch((error) => console.error('Failed to look up the linked loan:', error))
+				.finally(() => (urlLookupPending = false));
+		});
+	});
+
+	function openAddedLoan(branchId: BranchId, id: string) {
+		goto(resolve('loan/colldebt/') + `?coll=${branchId}&trove=${id}`);
+	}
 
 	// A link can name a loan that has since been closed or liquidated, and
 	// the close tab lands here once its transaction confirms
@@ -314,7 +340,7 @@
 			<p>Connect your wallet to manage your loan.</p>
 			<Button variant="primary" onclick={() => wallet.connect()}>Connect Wallet</Button>
 		</div>
-	{:else if !userTrove && troves.loading}
+	{:else if !userTrove && (troves.loading || urlLookupPending)}
 		<div class="loan-state">
 			<LoadingSpinner size="lg" />
 			<span>Loading your loan…</span>
@@ -324,6 +350,15 @@
 		<div class="loan-state">
 			<p>Your loans couldn't be loaded.</p>
 			<Button variant="primary" onclick={retryTroves}>Retry</Button>
+		</div>
+	{:else if !userTrove && troves.source === 'chain'}
+		<div class="loan-state">
+			<p>
+				{collParam !== null && troveParam !== null
+					? "This loan isn't among the ones found on the chain for this account."
+					: 'No loan was found on the chain for this account.'}
+			</p>
+			<ChainListedLoans onadded={openAddedLoan} />
 		</div>
 	{:else if !userTrove}
 		<div class="loan-state">

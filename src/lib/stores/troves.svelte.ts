@@ -23,12 +23,61 @@ import {
 	TROVE_STATUS_ZOMBIE,
 	type LatestTroveData
 } from '#lib/transactions/troveData.js';
-import type { BranchId } from '#lib/types/index.js';
+import type { Address, BranchId } from '#lib/types/index.js';
+import { findOwnerTroves, type OwnerTrove } from '#lib/troves/chainIndex.js';
+import { findTroveById, type TroveLookup } from '#lib/troves/lookup.js';
 
 // Collateral symbols for formatting
 const COLLATERAL_SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
 
 const liveKey = (collIndex: number, troveId: string) => `${collIndex}:${troveId}`;
+
+// The subgraph writes a trove id as minimal hex
+const troveIdHex = (troveId: bigint) => `0x${troveId.toString(16)}`;
+
+interface LiveRead {
+	branchId: BranchId;
+	troveId: string;
+	key: string;
+	data: LatestTroveData;
+	status: number;
+	batchManager: string | null;
+}
+
+/**
+ * A trove found on the chain, in the subgraph's shape, with the figures of
+ * its first live read standing in for the indexed ones
+ */
+function chainTrove(read: LiveRead, borrower: string): Trove {
+	const rate = read.data.annualInterestRate.toString();
+	return {
+		id: read.key,
+		troveId: read.troveId,
+		borrower,
+		status: 'active',
+		collateral: { id: String(read.branchId), collIndex: read.branchId },
+		deposit: read.data.entireColl.toString(),
+		debt: read.data.entireDebt.toString(),
+		stake: '0',
+		interestRate: read.batchManager ? '0' : rate,
+		interestBatch: read.batchManager
+			? {
+					id: `${read.branchId}:${read.batchManager}`,
+					batchManager: read.batchManager,
+					debt: '0',
+					coll: '0',
+					annualInterestRate: rate,
+					annualManagementFee: '0'
+				}
+			: null,
+		createdAt: '0',
+		updatedAt: '0',
+		closedAt: null,
+		// Only the subgraph knows how a trove was opened; whether it can be
+		// levered is read from its receiver either way
+		mightBeLeveraged: false
+	};
+}
 
 // Svelte 5 runes-based troves store
 class TrovesStore {
@@ -71,6 +120,15 @@ class TrovesStore {
 	// reads as "unknown", so the indexed value is used until the read lands.
 	batchManagers = $state<Record<string, string | null>>({});
 	liveDataUpdatedAt = $state<Date | null>(null);
+
+	// Where the list came from. When the subgraph fails, the account's troves
+	// are looked up on the chain (troves/chainIndex.ts), which can miss some:
+	// unlistedCount says how many, and addTrove takes one by id.
+	source = $state<'subgraph' | 'chain'>('subgraph');
+	unlistedCount = $state(0);
+
+	// Troves added by id for the current borrower, kept across refetches
+	#manual: OwnerTrove[] = [];
 
 	// Latest-wins guard: a slow fetchTroves for a previous account must not
 	// overwrite a newer one (wallet A→B switch fires two concurrent fetches).
@@ -190,6 +248,9 @@ class TrovesStore {
 			this.batchManagers = {};
 			this.liveDataUpdatedAt = null;
 			this.lastUpdated = null;
+			this.source = 'subgraph';
+			this.unlistedCount = 0;
+			this.#manual = [];
 		}
 
 		const token = this.#guard.next();
@@ -204,6 +265,8 @@ class TrovesStore {
 
 			if (!this.#guard.isCurrent(token)) return; // superseded by a newer fetch
 			this.rawTroves = data.troves;
+			this.source = 'subgraph';
+			this.unlistedCount = 0;
 			this.lastUpdated = new Date();
 
 			// Deliberately not awaited: the indexed position renders immediately
@@ -211,8 +274,16 @@ class TrovesStore {
 			void this.fetchLiveData();
 		} catch (e) {
 			if (!this.#guard.isCurrent(token)) return;
-			this.error = e instanceof Error ? e : new Error('Failed to fetch troves');
 			console.error('Failed to fetch troves:', e);
+			// The subgraph is only the index; the chain can list most troves
+			// on its own
+			try {
+				await this.#fetchFromChain(borrower, token);
+			} catch (chainError) {
+				if (!this.#guard.isCurrent(token)) return;
+				console.error('Failed to list troves from the chain:', chainError);
+				this.error = e instanceof Error ? e : new Error('Failed to fetch troves');
+			}
 		} finally {
 			if (this.#guard.isCurrent(token)) this.loading = false;
 		}
@@ -243,21 +314,32 @@ class TrovesStore {
 			return;
 		}
 
-		// Settled, not all-or-nothing: one unreadable trove must not blank the
-		// live figures for every other loan the user holds.
-		const results = await Promise.allSettled(
+		const results = await this.#readLive(targets);
+		if (!this.#liveGuard.isCurrent(token)) return;
+		this.#applyLive(results);
+	}
+
+	/**
+	 * The live figures, status and batch manager of each trove. Settled, not
+	 * all-or-nothing: one unreadable trove must not blank the live figures for
+	 * every other loan the user holds.
+	 */
+	async #readLive(
+		targets: { branchId: BranchId; troveId: string }[]
+	): Promise<PromiseSettledResult<LiveRead>[]> {
+		return Promise.allSettled(
 			targets.map(async (t) => {
 				const [data, status, batchManager] = await Promise.all([
 					getLatestTroveData(t.branchId, BigInt(t.troveId)),
 					getTroveStatus(t.branchId, BigInt(t.troveId)),
 					getTroveBatchManager(t.branchId, BigInt(t.troveId))
 				]);
-				return { key: liveKey(t.branchId, t.troveId), data, status, batchManager };
+				return { ...t, key: liveKey(t.branchId, t.troveId), data, status, batchManager };
 			})
 		);
+	}
 
-		if (!this.#liveGuard.isCurrent(token)) return;
-
+	#applyLive(results: PromiseSettledResult<LiveRead>[]) {
 		const liveData: Record<string, LatestTroveData> = {};
 		const zombieFlags: Record<string, boolean> = {};
 		const closedOnChain: Record<string, TroveStatus> = {};
@@ -292,6 +374,75 @@ class TrovesStore {
 	}
 
 	/**
+	 * The borrower's troves as the chain lists them, plus any added by id.
+	 * Each row starts from its trove's live read, which then stands in for
+	 * the indexed figures; a trove that can't be read is counted unlisted.
+	 */
+	async #fetchFromChain(borrower: string, token: number) {
+		const { troves: found, missingByBranch } = await findOwnerTroves(borrower as Address);
+		if (!this.#guard.isCurrent(token)) return;
+
+		const foundKeys = new Set(found.map((t) => liveKey(t.branchId, troveIdHex(t.troveId))));
+		const manual = this.#manual.filter(
+			(t) => !foundKeys.has(liveKey(t.branchId, troveIdHex(t.troveId)))
+		);
+		// The ones added by hand are among the troves the scans missed
+		let unlisted = 0;
+		for (const [branchId, missing] of Object.entries(missingByBranch)) {
+			const added = manual.filter((t) => t.branchId === Number(branchId)).length;
+			unlisted += Math.max(0, missing - added);
+		}
+
+		const liveToken = this.#liveGuard.next();
+		const results = await this.#readLive(
+			[...found, ...manual].map((t) => ({ branchId: t.branchId, troveId: troveIdHex(t.troveId) }))
+		);
+		if (!this.#guard.isCurrent(token) || !this.#liveGuard.isCurrent(liveToken)) return;
+
+		const rows: Trove[] = [];
+		for (const result of results) {
+			if (result.status === 'fulfilled')
+				rows.push(chainTrove(result.value, borrower.toLowerCase()));
+			else unlisted++;
+		}
+		this.rawTroves = rows;
+		this.source = 'chain';
+		this.unlistedCount = unlisted;
+		this.lastUpdated = new Date();
+		this.#applyLive(results.filter((r) => r.status === 'fulfilled'));
+	}
+
+	/**
+	 * Add one of the borrower's troves by id, for one the chain-only listing
+	 * missed. Only a live trove whose NFT the borrower holds is added: anyone
+	 * can top up or repay a trove, so a stranger's must never show as theirs.
+	 * Throws when the chain can't be read.
+	 */
+	async addTrove(idText: string): Promise<TroveLookup> {
+		const borrower = this.#borrower;
+		if (!borrower) return { kind: 'notFound' };
+		const lookup = await findTroveById(idText, borrower as Address);
+		if (lookup.kind !== 'found' || this.#borrower !== borrower) return lookup;
+
+		const { branchId, troveId } = lookup;
+		const key = liveKey(branchId, troveIdHex(troveId));
+		if (this.rawTroves.some((t) => liveKey(t.collateral.collIndex, t.troveId) === key)) {
+			return lookup;
+		}
+		const [read] = await this.#readLive([{ branchId, troveId: troveIdHex(troveId) }]);
+		if (read.status === 'rejected') throw read.reason;
+		if (this.#borrower !== borrower) return lookup;
+
+		this.#manual.push({ branchId, troveId });
+		this.rawTroves = [...this.rawTroves, chainTrove(read.value, borrower)];
+		this.liveData = { ...this.liveData, [key]: read.value.data };
+		this.zombieFlags = { ...this.zombieFlags, [key]: read.value.status === TROVE_STATUS_ZOMBIE };
+		this.batchManagers = { ...this.batchManagers, [key]: read.value.batchManager };
+		if (this.unlistedCount > 0) this.unlistedCount--;
+		return lookup;
+	}
+
+	/**
 	 * Get a specific trove by collateral and trove ID
 	 */
 	getTrove(collateralIndex: number, troveId: string): FormattedTrove | undefined {
@@ -321,6 +472,9 @@ class TrovesStore {
 		this.#guard.invalidate();
 		this.#liveGuard.invalidate();
 		this.#borrower = null;
+		this.source = 'subgraph';
+		this.unlistedCount = 0;
+		this.#manual = [];
 		this.liveData = {};
 		this.zombieFlags = {};
 		this.closedOnChain = {};

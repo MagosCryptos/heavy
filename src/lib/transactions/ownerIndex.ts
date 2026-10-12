@@ -34,6 +34,22 @@ export function getZapperTroveId(zapper: Address, owner: Address, ownerIndex: bi
 }
 
 /**
+ * The id of the trove `owner` opens at `ownerIndex` by calling
+ * BorrowerOperations itself (keccak(caller, owner, index), the caller being
+ * the owner).
+ */
+export function getDirectTroveId(owner: Address, ownerIndex: bigint): bigint {
+	return BigInt(
+		keccak256(
+			encodeAbiParameters(
+				[{ type: 'address' }, { type: 'address' }, { type: 'uint256' }],
+				[owner, owner, ownerIndex]
+			)
+		)
+	);
+}
+
+/**
  * The lowest owner index whose trove id has never been used on this branch.
  *
  * Any status but nonExistent makes the open revert with TroveExists, a

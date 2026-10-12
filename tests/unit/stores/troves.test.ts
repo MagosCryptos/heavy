@@ -46,12 +46,18 @@ describe('TrovesStore account switching', () => {
 		vi.doMock('#lib/stores/prices.svelte.js', () => ({
 			prices: { getRawPrice: () => undefined }
 		}));
+
+		// The chain-only listing a subgraph failure falls back on fails too
+		vi.doMock('#lib/troves/chainIndex.js', () => ({
+			findOwnerTroves: vi.fn().mockRejectedValue(new Error('RPC unavailable'))
+		}));
 	});
 
 	afterEach(() => {
 		vi.doUnmock('#lib/graphql/index.js');
 		vi.doUnmock('#lib/transactions/troveData.js');
 		vi.doUnmock('#lib/stores/prices.svelte.js');
+		vi.doUnmock('#lib/troves/chainIndex.js');
 	});
 
 	it("drops the previous account's troves before the new query resolves", async () => {

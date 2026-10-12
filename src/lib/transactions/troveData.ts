@@ -75,6 +75,7 @@ export async function getLatestTroveData(
  * TroveManager.Status enum (ITroveManager.sol):
  *   0 nonExistent, 1 active, 2 closedByOwner, 3 closedByLiquidation, 4 zombie
  */
+export const TROVE_STATUS_ACTIVE = 1;
 export const TROVE_STATUS_CLOSED_BY_OWNER = 2;
 export const TROVE_STATUS_CLOSED_BY_LIQUIDATION = 3;
 export const TROVE_STATUS_ZOMBIE = 4;

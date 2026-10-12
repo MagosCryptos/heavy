@@ -38,6 +38,8 @@ let stale: string[] = [];
 let trovesError: Error | null = null;
 let activeTroves: FormattedTrove[] = [];
 let stats: Partial<LiquityStats> | null = null;
+let trovesSource: 'subgraph' | 'chain' = 'subgraph';
+let unlistedCount = 0;
 let sboldOn = false;
 let yboldOn = false;
 let sbold: Record<string, unknown> = {};
@@ -84,6 +86,8 @@ beforeEach(() => {
 	trovesError = null;
 	activeTroves = [trove];
 	stats = null;
+	trovesSource = 'subgraph';
+	unlistedCount = 0;
 	sboldOn = false;
 	yboldOn = false;
 	sbold = {
@@ -137,6 +141,13 @@ beforeEach(() => {
 			get error() {
 				return trovesError;
 			},
+			get source() {
+				return trovesSource;
+			},
+			get unlistedCount() {
+				return unlistedCount;
+			},
+			addTrove: vi.fn(),
 			loading: false,
 			fetchTroves: vi.fn(),
 			clear: vi.fn()
@@ -205,6 +216,22 @@ describe('dashboard loan cards', () => {
 			const target = await mountPage();
 
 			expect(target.textContent).toContain("Your loans couldn't be loaded");
+			expect(target.textContent).not.toContain("You don't have any positions yet");
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The chain's listing can miss loans: "no positions" would be wrong
+	it(
+		'says the loans come from the chain, and not that there are none, while some are unlisted',
+		async () => {
+			activeTroves = [];
+			trovesSource = 'chain';
+			unlistedCount = 1;
+			const target = await mountPage();
+
+			expect(target.textContent).toContain('Loans listed from the chain');
+			expect(target.textContent).toContain("One of them couldn't be listed.");
 			expect(target.textContent).not.toContain("You don't have any positions yet");
 		},
 		MOUNT_TEST_TIMEOUT

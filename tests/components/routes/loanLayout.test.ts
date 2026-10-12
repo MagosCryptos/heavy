@@ -435,3 +435,66 @@ describe('/loan: which loan it shows', () => {
 		);
 	});
 });
+
+describe('/loan: loans listed from the chain', () => {
+	let addTrove: ReturnType<typeof vi.fn>;
+
+	beforeEach(() => {
+		vi.resetModules();
+		addTrove = vi.fn().mockResolvedValue({ kind: 'notYours' });
+		vi.doMock('#lib/stores/index.js', () => ({
+			wallet: { address: ACCOUNT, isConnected: true, onContextChange: () => () => {} },
+			troves: {
+				troves: [],
+				activeTroves: [],
+				loading: false,
+				error: null,
+				source: 'chain',
+				unlistedCount: 1,
+				fetchTroves: vi.fn(),
+				getTrove: () => undefined,
+				addTrove
+			},
+			prices: { getPrice: () => 3000 },
+			shutdown: { isBranchShutdown: () => false },
+			protocolStats: { lastUpdated: new Date(), fetchStats: vi.fn(), getDebtInFront: () => null }
+		}));
+	});
+
+	afterEach(() => {
+		cleanup?.();
+		vi.resetModules();
+	});
+
+	// The chain's listing misses some troves; a link to one said "No loan found"
+	it(
+		'looks up the loan a link names that the listing missed, once',
+		async () => {
+			const target = await mountLayout('?coll=2&trove=0x123');
+
+			expect(addTrove).toHaveBeenCalledTimes(1);
+			expect(addTrove).toHaveBeenCalledWith('0x123');
+			await vi.waitFor(() =>
+				expect(target.textContent).toContain(
+					"This loan isn't among the ones found on the chain for this account."
+				)
+			);
+			expect(target.textContent).not.toContain('No loan found');
+			expect(target.querySelector('form input')).not.toBeNull();
+			expect(addTrove).toHaveBeenCalledTimes(1);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'offers the loan-id field without looking anything up when the link names no loan',
+		async () => {
+			const target = await mountLayout('');
+
+			expect(addTrove).not.toHaveBeenCalled();
+			expect(target.textContent).toContain('No loan was found on the chain for this account.');
+			expect(target.textContent).toContain("One of them couldn't be listed.");
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});

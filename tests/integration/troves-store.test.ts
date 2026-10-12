@@ -25,6 +25,17 @@ vi.mock('#lib/transactions/troveData.js', async (importOriginal) => ({
 	getTroveBatchManager: (...args: unknown[]) => mockGetTroveBatchManager(...args)
 }));
 
+// The chain-only listing, used when the subgraph fails. By default it fails
+// too, so a subgraph error stays an error.
+const mockFindOwnerTroves = vi.fn();
+vi.mock('#lib/troves/chainIndex.js', () => ({
+	findOwnerTroves: (...args: unknown[]) => mockFindOwnerTroves(...args)
+}));
+const mockFindTroveById = vi.fn();
+vi.mock('#lib/troves/lookup.js', () => ({
+	findTroveById: (...args: unknown[]) => mockFindTroveById(...args)
+}));
+
 function latestTroveData(entireDebt: bigint, entireColl: bigint) {
 	return {
 		entireDebt,
@@ -109,6 +120,7 @@ const mockRedeemedTrove: Trove = {
 describe('TrovesStore', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mockFindOwnerTroves.mockRejectedValue(new Error('RPC unavailable'));
 		troves.clear();
 	});
 
@@ -671,6 +683,158 @@ describe('TrovesStore', () => {
 			expect(troves.rawTroves).toEqual([]);
 			expect(troves.error).toBe(null);
 			expect(troves.lastUpdated).toBe(null);
+		});
+	});
+});
+
+describe('TrovesStore: listing from the chain when the subgraph fails', () => {
+	const OWNER = '0x00000000000000000000000000000000000000aa';
+	const WSTETH_TROVE = 0xabcn;
+	const RETH_TROVE = 0x0123n;
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		troves.clear();
+		vi.mocked(graphQuery).mockRejectedValue(new Error('subgraph unavailable'));
+		mockGetTroveStatus.mockResolvedValue(1);
+		mockGetTroveBatchManager.mockResolvedValue(null);
+		mockGetLatestTroveData.mockResolvedValue(latestTroveData(9000n * 10n ** 18n, 4n * 10n ** 18n));
+		mockFindOwnerTroves.mockResolvedValue({
+			troves: [{ branchId: 1, troveId: WSTETH_TROVE }],
+			missingByBranch: { 0: 0, 1: 0, 2: 2 }
+		});
+	});
+
+	afterEach(() => {
+		troves.clear();
+		vi.mocked(graphQuery).mockReset();
+	});
+
+	// It only set an error, and the account's loans vanished
+	it('lists the troves the chain finds, with their live figures, and counts the rest', async () => {
+		await troves.fetchTroves(OWNER);
+
+		expect(mockFindOwnerTroves).toHaveBeenCalledWith(OWNER);
+		expect(troves.error).toBeNull();
+		expect(troves.source).toBe('chain');
+		expect(troves.unlistedCount).toBe(2);
+		expect(troves.activeTroves).toHaveLength(1);
+		const [trove] = troves.activeTroves;
+		expect(trove).toMatchObject({
+			id: '1:0xabc',
+			troveId: '0xabc',
+			collateralSymbol: 'WSTETH',
+			debt: 9000n * 10n ** 18n,
+			deposit: 4n * 10n ** 18n,
+			mightBeLeveraged: false
+		});
+		expect(troves.getTrove(1, '0xabc')).toBe(trove);
+	});
+
+	it('keeps the first read’s figures when a later live read fails', async () => {
+		await troves.fetchTroves(OWNER);
+		mockGetLatestTroveData.mockRejectedValue(new Error('RPC unavailable'));
+
+		await troves.fetchLiveData();
+
+		expect(troves.activeTroves[0].debt).toBe(9000n * 10n ** 18n);
+	});
+
+	it('reads a delegated trove’s batch and flags a zombie', async () => {
+		mockGetTroveBatchManager.mockResolvedValue('0x00000000000000000000000000000000000000dd');
+		mockGetTroveStatus.mockResolvedValue(4);
+
+		await troves.fetchTroves(OWNER);
+
+		expect(troves.activeTroves[0]).toMatchObject({
+			isInBatch: true,
+			batchManager: '0x00000000000000000000000000000000000000dd',
+			interestRate: 50000000000000000n,
+			isZombie: true
+		});
+	});
+
+	it('counts a trove it found but couldn’t read as unlisted', async () => {
+		mockFindOwnerTroves.mockResolvedValue({
+			troves: [
+				{ branchId: 1, troveId: WSTETH_TROVE },
+				{ branchId: 2, troveId: RETH_TROVE }
+			],
+			missingByBranch: { 0: 0, 1: 0, 2: 0 }
+		});
+		mockGetLatestTroveData.mockImplementation(async (branchId: number) => {
+			if (branchId === 2) throw new Error('RPC unavailable');
+			return latestTroveData(9000n * 10n ** 18n, 4n * 10n ** 18n);
+		});
+
+		await troves.fetchTroves(OWNER);
+
+		expect(troves.activeTroves.map((t) => t.id)).toEqual(['1:0xabc']);
+		expect(troves.unlistedCount).toBe(1);
+	});
+
+	it('reports the subgraph error when the chain can’t list them either', async () => {
+		mockFindOwnerTroves.mockRejectedValue(new Error('RPC unavailable'));
+
+		await troves.fetchTroves(OWNER);
+
+		expect(troves.error?.message).toBe('subgraph unavailable');
+		expect(troves.source).toBe('subgraph');
+	});
+
+	it('goes back to the subgraph’s list once it answers', async () => {
+		await troves.fetchTroves(OWNER);
+		vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [mockTrove] });
+
+		await troves.fetchTroves(OWNER);
+
+		expect(troves.source).toBe('subgraph');
+		expect(troves.unlistedCount).toBe(0);
+		expect(troves.rawTroves.map((t) => t.id)).toEqual([mockTrove.id]);
+	});
+
+	describe('addTrove', () => {
+		const found = { kind: 'found', branchId: 2, troveId: RETH_TROVE };
+
+		it('adds a trove the borrower holds, and keeps it across a refetch', async () => {
+			await troves.fetchTroves(OWNER);
+			mockFindTroveById.mockResolvedValue(found);
+
+			expect(await troves.addTrove('0x123')).toEqual(found);
+
+			expect(mockFindTroveById).toHaveBeenCalledWith('0x123', OWNER);
+			expect(troves.getTrove(2, '0x123')?.debt).toBe(9000n * 10n ** 18n);
+			expect(troves.unlistedCount).toBe(1);
+
+			await troves.fetchTroves(OWNER);
+			expect(troves.activeTroves.map((t) => t.id)).toEqual(['1:0xabc', '2:0x123']);
+			expect(troves.unlistedCount).toBe(1);
+		});
+
+		it.each([
+			[{ kind: 'notYours' }],
+			[{ kind: 'notFound' }],
+			[{ kind: 'closed' }],
+			[{ kind: 'invalid' }]
+		])('adds nothing for %j', async (lookup) => {
+			await troves.fetchTroves(OWNER);
+			mockFindTroveById.mockResolvedValue(lookup);
+
+			expect(await troves.addTrove('0x123')).toEqual(lookup);
+
+			expect(troves.activeTroves.map((t) => t.id)).toEqual(['1:0xabc']);
+			expect(troves.unlistedCount).toBe(2);
+		});
+
+		it('forgets the troves added by hand on an account switch', async () => {
+			await troves.fetchTroves(OWNER);
+			mockFindTroveById.mockResolvedValue(found);
+			await troves.addTrove('0x123');
+
+			await troves.fetchTroves('0x00000000000000000000000000000000000000bb');
+			await troves.fetchTroves(OWNER);
+
+			expect(troves.activeTroves.map((t) => t.id)).toEqual(['1:0xabc']);
 		});
 	});
 });
