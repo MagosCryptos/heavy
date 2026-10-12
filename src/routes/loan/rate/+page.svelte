@@ -1,9 +1,16 @@
 <script lang="ts">
 	import { InterestRateField } from '#lib/components/forms/index.js';
-	import { Amount } from '#lib/components/display/index.js';
+	import { Amount, RiskBadge, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Alert } from '#lib/components/ui/index.js';
-	import { wallet, troves, prices, safetyMode } from '#lib/stores/index.js';
-	import type { CollateralSymbol, Delegate } from '#lib/types/index.js';
+	import {
+		wallet,
+		troves,
+		prices,
+		safetyMode,
+		protocolStats,
+		delegates
+	} from '#lib/stores/index.js';
+	import type { Address, CollateralSymbol, Delegate } from '#lib/types/index.js';
 	import type { FormattedTrove } from '#lib/graphql/index.js';
 	import {
 		txContext,
@@ -31,7 +38,8 @@
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { ccrRestriction } from '#lib/utils/ccr.js';
 	import { isValidInterestRate, meetsMinCollateralRatio } from '#lib/validation/position.js';
-	import { batchCollateralRatioMessage } from '#lib/utils/risk.js';
+	import { batchCollateralRatioMessage, getRedemptionRisk } from '#lib/utils/risk.js';
+	import type { BranchId } from '#lib/types/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 
 	// Get loan context from layout
@@ -81,10 +89,48 @@
 				: null
 			: manualRate
 	);
-	const rateChange = $derived(effectiveRate === null ? null : effectiveRate - currentRate);
-	const yearlyInterest = $derived(
-		effectiveRate === null ? null : (currentDebt * effectiveRate) / 100
+	// The rates before and after as exact 1e18 fractions, for the preview
+	const currentRateFraction = $derived(loanContext.trove?.interestRate ?? null);
+	const newRateFraction = $derived(
+		rateMode === 'delegate' ? (selectedDelegate?.interestRate ?? null) : manualRateFraction
 	);
+	const debtWei = $derived(loanContext.trove?.debt ?? null);
+	const yearlyInterestAt = (rate: bigint | null) =>
+		rate === null || debtWei === null ? null : (debtWei * rate) / 10n ** 18n;
+
+	// Debt redeemed before this loan, and what that means for redemption risk,
+	// at a rate. The brackets hold the loan's own debt at its current rate, so
+	// at a higher bracket that debt would count as ahead of itself: it moves
+	// with the loan, so it is taken out.
+	function redemptionExposure(ratePercent: number | null) {
+		if (ratePercent === null) return null;
+		const inputs = protocolStats.getDebtInFront(loan.branchId, ratePercent);
+		if (inputs === null || inputs.branchTotalDebt === 0n) return null;
+		let debtInFront = inputs.debtInFront;
+		const current = protocolStats.getDebtInFront(loan.branchId, currentRate);
+		if (current && debtWei !== null && debtInFront > current.debtInFront) {
+			debtInFront = debtInFront > debtWei ? debtInFront - debtWei : 0n;
+		}
+		const risk = getRedemptionRisk(toFloat(debtInFront), toFloat(inputs.branchTotalDebt)) as
+			'low' | 'medium' | 'high';
+		return { debtInFront, risk };
+	}
+	const currentExposure = $derived(redemptionExposure(currentRate));
+	const newExposure = $derived(redemptionExposure(effectiveRate));
+
+	// The management fee of the delegate the loan is with now, for the fee
+	// row: joining, switching or leaving changes it
+	const currentDelegate = new AsyncValue(
+		() => {
+			const manager = loan.batchManager;
+			const bid = loan.branchId as BranchId;
+			return isInBatch && manager ? () => delegates.fetchDelegate(bid, manager as Address) : null;
+		},
+		{ label: 'fetch the current delegate' }
+	);
+	const currentFee = $derived(isInBatch ? (currentDelegate.current?.fee ?? null) : 0);
+	const newFee = $derived(rateMode === 'delegate' ? (selectedDelegate?.fee ?? null) : 0);
+	const showsFee = $derived(isInBatch || rateMode === 'delegate');
 
 	// Seed the field with the trove's current rate (once it loads) until the
 	// user edits it, so the preview's rate change starts at 0 instead of a
@@ -365,76 +411,83 @@
 	/>
 
 	<!-- Rate Preview -->
-	<div class="preview">
-		<h3 class="preview-title">Rate Change Summary</h3>
-		<div class="preview-grid">
-			<div class="preview-item">
-				<span class="preview-label">
-					{rateMode === 'delegate' ? 'New Rate (delegate)' : 'New Rate'}
-				</span>
-				<span class="preview-value">
-					{#if effectiveRate !== null}
-						<Amount value={effectiveRate} decimals={2} suffix="%" />
-					{:else}
-						—
-					{/if}
-				</span>
-			</div>
-			<div class="preview-item">
-				<span class="preview-label">Rate Change</span>
-				<span
-					class="preview-value"
-					class:positive={rateChange !== null && rateChange < 0}
-					class:negative={rateChange !== null && rateChange > 0}
-				>
-					{#if rateChange !== null}
-						{rateChange >= 0 ? '+' : ''}<Amount value={rateChange} decimals={2} suffix="%" />
-					{:else}
-						—
-					{/if}
-				</span>
-			</div>
-			<div class="preview-item">
-				<span class="preview-label">Yearly Interest</span>
-				<span class="preview-value">
-					{#if yearlyInterest !== null}
-						<Amount value={yearlyInterest} decimals={2} prefix="~" suffix=" BOLD" />
-					{:else}
-						—
-					{/if}
-				</span>
-			</div>
-			{#if rateMode === 'delegate' && selectedDelegate}
-				<div class="preview-item">
-					<span class="preview-label">Management Fee</span>
-					<span class="preview-value">
-						<Amount value={selectedDelegate.fee * 100} decimals={2} suffix="% / year" />
-					</span>
-				</div>
-			{/if}
-			<div class="preview-item">
-				<span class="preview-label">Outstanding Debt</span>
-				<span class="preview-value">
-					<Amount value={currentDebt} decimals={0} suffix=" BOLD" />
-				</span>
-			</div>
-			<div class="preview-item">
-				<span
-					class="preview-label"
-					title="Charged on a rate change within 7 days of the previous one, and on every delegate join or switch"
-				>
-					Upfront Fee
-				</span>
-				<span class="preview-value">
-					{#if upfrontFee.current !== null}
-						<Amount value={upfrontFee.current} decimals={2} suffix=" BOLD" />
-					{:else}
-						—
-					{/if}
-				</span>
-			</div>
-		</div>
-	</div>
+	<UpdateBox title="Rate Change Summary">
+		<ValueUpdate label={rateMode === 'delegate' ? 'Interest Rate (delegate)' : 'Interest Rate'}>
+			{#snippet before()}
+				<Amount value={currentRateFraction ?? currentRate} units={16} decimals={2} suffix="%" />
+			{/snippet}
+			{#snippet after()}
+				<Amount value={newRateFraction} units={16} decimals={2} suffix="%" />
+			{/snippet}
+		</ValueUpdate>
+		<ValueUpdate label="Yearly Interest">
+			{#snippet before()}
+				<Amount
+					value={yearlyInterestAt(currentRateFraction)}
+					decimals={2}
+					prefix="~"
+					suffix=" BOLD"
+				/>
+			{/snippet}
+			{#snippet after()}
+				<Amount value={yearlyInterestAt(newRateFraction)} decimals={2} prefix="~" suffix=" BOLD" />
+			{/snippet}
+		</ValueUpdate>
+		<ValueUpdate
+			label="Debt in Front"
+			title="Debt at lower rates, redeemed before this loan (estimated from rate brackets)"
+		>
+			{#snippet before()}
+				<Amount value={currentExposure?.debtInFront ?? null} decimals={0} suffix=" BOLD" />
+			{/snippet}
+			{#snippet after()}
+				<Amount value={newExposure?.debtInFront ?? null} decimals={0} suffix=" BOLD" />
+			{/snippet}
+		</ValueUpdate>
+		<ValueUpdate label="Redemption Risk">
+			{#snippet before()}
+				{#if currentExposure}
+					<RiskBadge level={currentExposure.risk} kind="redemption" />
+				{:else}
+					—
+				{/if}
+			{/snippet}
+			{#snippet after()}
+				{#if newExposure}
+					<RiskBadge level={newExposure.risk} kind="redemption" />
+				{:else}
+					—
+				{/if}
+			{/snippet}
+		</ValueUpdate>
+		{#if showsFee}
+			<ValueUpdate label="Management Fee">
+				{#snippet before()}
+					<Amount
+						value={currentFee === null ? null : currentFee * 100}
+						decimals={2}
+						suffix="% / year"
+					/>
+				{/snippet}
+				{#snippet after()}
+					<Amount value={newFee === null ? null : newFee * 100} decimals={2} suffix="% / year" />
+				{/snippet}
+			</ValueUpdate>
+		{/if}
+		<ValueUpdate label="Outstanding Debt">
+			{#snippet after()}
+				<Amount value={debtWei ?? currentDebt} decimals={0} suffix=" BOLD" />
+			{/snippet}
+		</ValueUpdate>
+		<ValueUpdate
+			label="Upfront Fee"
+			title="Charged on a rate change within 7 days of the previous one, and on every delegate join or switch"
+		>
+			{#snippet after()}
+				<Amount value={upfrontFee.current} decimals={2} suffix=" BOLD" />
+			{/snippet}
+		</ValueUpdate>
+	</UpdateBox>
 
 	<!--
 		The protocol charges an upfront fee (~7 days of interest on the entire
@@ -547,51 +600,5 @@
 	.current-value {
 		font-size: var(--text-xl);
 		font-weight: var(--weight-bold);
-	}
-
-	.preview {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-16);
-		padding: var(--space-24);
-		background-color: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-	}
-
-	.preview-title {
-		font-size: var(--text-lg);
-		font-weight: var(--weight-semibold);
-		margin: 0;
-	}
-
-	.preview-grid {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: var(--space-16);
-	}
-
-	.preview-item {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-	}
-
-	.preview-label {
-		font-size: var(--text-sm);
-		color: var(--color-content-alt);
-	}
-
-	.preview-value {
-		font-size: var(--text-lg);
-		font-weight: var(--weight-semibold);
-	}
-
-	.preview-value.positive {
-		color: var(--color-success);
-	}
-
-	.preview-value.negative {
-		color: var(--color-warning);
 	}
 </style>

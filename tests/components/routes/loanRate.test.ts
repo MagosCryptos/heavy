@@ -76,6 +76,8 @@ let mockPredictRemoveFromBatchFee: ReturnType<typeof vi.fn>;
 let ethPrice = 2000;
 // The branch's totals in the safety-mode store; null = never read
 let branchTotals: BranchTotals | null;
+// Rate brackets for debt in front, in percent and BOLD; null = not loaded
+let brackets: { rate: number; debt: bigint }[] | null;
 
 let cleanup: (() => void) | null = null;
 
@@ -113,12 +115,13 @@ function compact(text: string | null | undefined) {
 	return (text ?? '').replace(/\s+/g, '');
 }
 
-function previewValue(target: HTMLElement, label: string) {
-	const item = [...target.querySelectorAll('.preview-item')].find(
-		(el) => el.querySelector('.preview-label')?.textContent?.trim() === label
+// A row of the before → after box: its value after the change, or before it
+function previewValue(target: HTMLElement, label: string, part: 'after' | 'before' = 'after') {
+	const row = [...target.querySelectorAll('.value-update')].find(
+		(el) => el.querySelector('.label')?.textContent?.trim() === label
 	);
-	if (!item) throw new Error(`no preview tile labelled ${label}`);
-	return compact(item.querySelector('.preview-value')?.textContent);
+	if (!row) throw new Error(`no preview row labelled ${label}`);
+	return compact(row.querySelector(`.${part}`)?.textContent);
 }
 
 function clickButton(root: ParentNode, text: string) {
@@ -156,6 +159,7 @@ describe('loan rate page', () => {
 		mockPredictRemoveFromBatchFee = vi.fn().mockResolvedValue(0n);
 		ethPrice = 2000;
 		branchTotals = null;
+		brackets = null;
 
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
@@ -172,7 +176,12 @@ describe('loan rate page', () => {
 				loading: false,
 				lastUpdated: new Date(),
 				error: null,
-				getDebtInFront: () => null,
+				// As the stats store does: the debt of brackets under the rate
+				getDebtInFront: (_branch: number, rate: number) =>
+					brackets && {
+						debtInFront: brackets.filter((b) => b.rate < rate).reduce((sum, b) => sum + b.debt, 0n),
+						branchTotalDebt: brackets.reduce((sum, b) => sum + b.debt, 0n)
+					},
 				getAverageInterestRate: () => null,
 				getRateChartData: () => [],
 				fetchStats: vi.fn()
@@ -184,7 +193,7 @@ describe('loan rate page', () => {
 					{ groupName: 'Steady', strategy: { address: DELEGATE_ADDRESS, name: '' } }
 				],
 				fetchDelegates: vi.fn().mockResolvedValue([delegate]),
-				fetchDelegate: vi.fn()
+				fetchDelegate: vi.fn().mockResolvedValue(delegate)
 			}
 		}));
 
@@ -222,9 +231,12 @@ describe('loan rate page', () => {
 
 				// The text field still holds the seeded 5.5%; the trove will end up
 				// at the delegate's 9%.
-				expect(previewValue(target, 'New Rate (delegate)')).toBe('9.00%');
-				expect(previewValue(target, 'Rate Change')).toBe('+3.50%');
+				expect(previewValue(target, 'Interest Rate (delegate)', 'before')).toBe('5.50%');
+				expect(previewValue(target, 'Interest Rate (delegate)')).toBe('9.00%');
+				expect(previewValue(target, 'Yearly Interest', 'before')).toBe('~550.00BOLD');
 				expect(previewValue(target, 'Yearly Interest')).toBe('~900.00BOLD');
+				// Not in a batch yet: no fee before
+				expect(previewValue(target, 'Management Fee', 'before')).toBe('0.00%/year');
 				expect(previewValue(target, 'Management Fee')).toBe('0.10%/year');
 			},
 			MOUNT_TEST_TIMEOUT
@@ -237,8 +249,8 @@ describe('loan rate page', () => {
 				clickButton(target, 'Delegate');
 				await tick();
 
-				expect(previewValue(target, 'New Rate (delegate)')).toBe('—');
-				expect(previewValue(target, 'Rate Change')).toBe('—');
+				expect(previewValue(target, 'Interest Rate (delegate)')).toBe('—');
+				expect(previewValue(target, 'Yearly Interest')).toBe('—');
 			},
 			MOUNT_TEST_TIMEOUT
 		);
@@ -355,6 +367,18 @@ describe('loan rate page', () => {
 				.querySelector('form')!
 				.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 		}
+
+		it(
+			"shows the delegate's management fee going to none",
+			async () => {
+				const target = await mountPage(batchedTrove());
+				await vi.waitFor(() =>
+					expect(previewValue(target, 'Management Fee', 'before')).toBe('0.10%/year')
+				);
+				expect(previewValue(target, 'Management Fee')).toBe('0.00%/year');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
 
 		it(
 			"leaves at the batch's exact rate when the rate is unchanged",
@@ -506,6 +530,31 @@ describe('loan rate page', () => {
 		);
 	});
 
+	// The summary showed only the new rate and its yearly interest; the
+	// redemption risk a rate change is mostly about wasn't in it
+	it(
+		'shows the debt in front and redemption risk at the current rate and the new one',
+		async () => {
+			// 1M BOLD under 4%, 2M at 5.5% (this loan's 10,000 among it), 3M at 7%
+			brackets = [
+				{ rate: 3, debt: 1_000_000n * WAD },
+				{ rate: 5.5, debt: 2_000_000n * WAD },
+				{ rate: 7, debt: 3_000_000n * WAD }
+			];
+			const target = await mountPage(makeTrove());
+			setRate(target, '8');
+			await vi.waitFor(() => expect(previewValue(target, 'Interest Rate')).toBe('8.00%'));
+
+			expect(previewValue(target, 'Debt in Front', 'before')).toBe('1,000,000BOLD');
+			// Everything is ahead now, except the loan's own debt, which moves with it
+			expect(previewValue(target, 'Debt in Front')).toBe('5,990,000BOLD');
+			expect(previewValue(target, 'Redemption Risk', 'before')).toContain('Medium');
+			expect(previewValue(target, 'Redemption Risk')).toContain('Low');
+			expect(previewValue(target, 'Yearly Interest')).toBe('~800.00BOLD');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	describe('manual mode', () => {
 		it(
 			'confirms a change is free once the cooldown has run out',
@@ -514,7 +563,7 @@ describe('loan rate page', () => {
 				setRate(target, '6');
 				await tick();
 
-				expect(previewValue(target, 'New Rate')).toBe('6.00%');
+				expect(previewValue(target, 'Interest Rate')).toBe('6.00%');
 				expect(target.textContent).toContain('No upfront fee');
 				expect(target.textContent).not.toContain('Delegating is not free');
 			},
