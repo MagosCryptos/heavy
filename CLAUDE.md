@@ -73,7 +73,7 @@ Multi-step transaction flows with approval handling:
 - `env.ts` - Branch configs (ETH/WSTETH/RETH) and protocol contract addresses
 - `balances.ts` - Wallet balance readers (BOLD, LQTY, collateral)
 - `safe.ts` - Safe detection from the chain (`isSafeAccount`, read by `txContext.startFlow`), and the Safe Transaction Service client that follows a Safe's proposals. Without `PUBLIC_SAFE_API_URL`, a Safe's transactions are refused
-- `dataSourceOverride.ts` - A user's own RPC and subgraph from the Data sources modal, kept in localStorage and applied at load (`CHAIN_CONFIG.rpcUrl`, the graphql client). An RPC must be on the hosts in `src/config/rpcAllowList.ts`, which the CSP allows too, and serve this chain; a subgraph must share the configured one's origin
+- `dataSourceOverride.ts` - A user's own RPC and subgraph from the Data sources modal (opened from About, or the RPC-down banner), kept in localStorage and applied at load (`CHAIN_CONFIG.rpcUrl`, the graphql client). An RPC must be on the hosts in `src/config/rpcAllowList.ts`, which the CSP allows too, and serve this chain; a subgraph must share the configured one's origin
 
 ### Data Fetching (`src/lib/graphql/`)
 
@@ -83,7 +83,7 @@ GraphQL client for The Graph subgraph queries. Protocol data fetched via `graphq
 
 - `ui/` - Base components (Button, Input, Modal, Tabs, Slider, etc.)
 - `forms/` - Form inputs (AmountInput, CollateralSelector, InterestRateField)
-- `layout/` - App shell (TopBar, BottomBar, Screen)
+- `layout/` - App shell (TopBar, BottomBar, Screen), and the footer's About modal: the build, its data sources and every configured contract, with URLs shown and copied by origin only (`#lib/about/environment.ts`), since they carry API keys
 - `display/` - Data display (Amount, TokenAmount, StatCard, PositionCard)
 - `transactions/` - Transaction UI (TxModal, TxStepList)
 - `governance/` - Voting components
@@ -188,7 +188,7 @@ Each collateral type (ETH, wstETH, rETH) has its own complete contract ecosystem
 
 **Static Deployment**: The app ships as static files through `adapter-static`, with no server. The root `src/routes/+layout.ts` sets `ssr = false`, `prerender = true` and `trailingSlash = 'always'`. Because of the trailing-slash setting, a pathname passed to `resolve()` or used as a `TxFlowLink.path` ends in a slash (`resolve('loan/close/')`), and the dashboard is `'/'`; the typed `Path` rejects other forms. A route with a parameter lists its pages in an `entries()` export in its `+page.ts`. To tell which page is showing, compare `page.route.id`, not `page.url.pathname`: on an IPFS gateway the pathname starts with `/ipfs/<cid>`. See the README's Deploying section.
 
-**Imports**: `src/lib` is reached through the `#lib` subpath import declared in `package.json` (SvelteKit 3 no longer provides `$lib`). Specifiers need the full file path with extension (`#lib/utils/risk.js`, `#lib/stores/index.js`). Kit configuration lives in the `sveltekit()` plugin options in `vite.config.ts`; there is no `svelte.config.js`. Public env vars are declared in `src/env.ts` and imported from `$app/env/public`.
+**Imports**: `src/lib` is reached through the `#lib` subpath import declared in `package.json` (SvelteKit 3 no longer provides `$lib`). Specifiers need the full file path with extension (`#lib/utils/risk.js`, `#lib/stores/index.js`). Kit configuration lives in the `sveltekit()` plugin options in `vite.config.ts`; there is no `svelte.config.js`. Public env vars are declared in `src/env.ts` and imported from `$app/env/public`. `__BUILD_INFO__` (version, app commit, the submodule's pinned contracts commit) is inlined by `vite.config.ts` from `src/config/buildInfo.ts`; `vitest.config.ts` defines a fixed one for tests.
 
 ## Testing
 
