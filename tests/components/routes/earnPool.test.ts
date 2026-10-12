@@ -16,6 +16,8 @@ let mockFetchEarnPositions: ReturnType<typeof vi.fn>;
 let mockGoto: ReturnType<typeof vi.fn>;
 let poolParam: string;
 let earnPositions: EarnPosition[];
+// The pool's total BOLD deposits; null = not loaded
+let poolTotal: bigint | null;
 let cleanup: (() => void) | null = null;
 
 // Mounting a route page pulls the whole form tree.
@@ -80,6 +82,7 @@ beforeEach(() => {
 	mockGoto = vi.fn();
 	poolParam = 'eth';
 	earnPositions = [];
+	poolTotal = 100_000n * WAD;
 
 	vi.doMock('$app/state', () => ({
 		page: { params: { pool: poolParam }, url: new URL(`http://localhost/earn/${poolParam}`) }
@@ -100,7 +103,8 @@ beforeEach(() => {
 			},
 			fetchEarnPositions: mockFetchEarnPositions
 		},
-		liquityStats: { fetchStats: vi.fn(), getSpApy: () => null }
+		liquityStats: { fetchStats: vi.fn(), getSpApy: () => null },
+		pools: { getPool: () => (poolTotal === null ? undefined : { totalDeposits: poolTotal }) }
 	}));
 
 	vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
@@ -412,6 +416,49 @@ describe('earn pool page: unknown pool', () => {
 			await settle();
 
 			expect(mockGoto).toHaveBeenCalledWith('/earn/', { replace: true });
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});
+
+// There was no preview: what a deposit or withdrawal did to the position and
+// its share of the pool was left to work out
+describe('earn pool page: before → after', () => {
+	function row(target: HTMLElement, label: string, part: 'before' | 'after') {
+		const el = [...target.querySelectorAll('.value-update')].find(
+			(r) => r.querySelector('.label')?.textContent?.trim() === label
+		);
+		return el?.querySelector(`.${part}`)?.textContent?.replace(/\s+/g, '');
+	}
+
+	it(
+		'shows the deposit and pool share a deposit leaves, yield folded in',
+		async () => {
+			// 1,000 BOLD with 3 of unpaid yield, in a 100,000 BOLD pool
+			earnPositions = [position({ deposit: 1000n * WAD })];
+			const target = await mountPage();
+			setDeposit(target, '500');
+
+			await vi.waitFor(() => expect(row(target, 'Your Deposit', 'after')).toBe('1,503.00BOLD'));
+			expect(row(target, 'Your Deposit', 'before')).toBe('1,000.00BOLD');
+			expect(row(target, 'Pool Share', 'before')).toBe('1.00%');
+			// 1,503 of 100,503
+			expect(row(target, 'Pool Share', 'after')).toBe('1.50%');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'shows what a withdrawal leaves, the yield paid out when it claims',
+		async () => {
+			earnPositions = [position({ deposit: 1000n * WAD })];
+			const target = await mountPage();
+			await openTab(target, 'Withdraw');
+			setDeposit(target, '400');
+
+			// Claiming is on by default: 600 of 99,600
+			await vi.waitFor(() => expect(row(target, 'Your Deposit', 'after')).toBe('600.00BOLD'));
+			expect(row(target, 'Pool Share', 'after')).toBe('0.60%');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

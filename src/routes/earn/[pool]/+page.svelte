@@ -5,9 +5,9 @@
 	import { resolve } from '$app/paths';
 	import { Screen } from '#lib/components/layout/index.js';
 	import { AmountInput } from '#lib/components/forms/index.js';
-	import { Amount, TokenAmount } from '#lib/components/display/index.js';
+	import { Amount, TokenAmount, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Tabs, TokenIcon, Checkbox, Alert } from '#lib/components/ui/index.js';
-	import { wallet, positions, liquityStats } from '#lib/stores/index.js';
+	import { wallet, positions, liquityStats, pools } from '#lib/stores/index.js';
 	import {
 		txContext,
 		describeFlowStartError,
@@ -31,6 +31,7 @@
 		exceedsPositionMessage
 	} from '#lib/validation/balance.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { previewSpChange, poolShare } from '#lib/utils/stabilityPool.js';
 	import { formatEther } from 'viem';
 	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 
@@ -131,6 +132,27 @@
 	const effectiveClaimRewards = $derived(
 		resolveClaimRewards(withdrawWei, userPosition?.deposit ?? 0n, claimRewardsChecked)
 	);
+
+	// The deposit and pool share before and after the change on screen. The
+	// deposit folds the unpaid BOLD yield in, and so does a withdrawal that
+	// doesn't claim (utils/stabilityPool.ts).
+	const poolTotal = $derived(pools.getPool(pool as CollateralSymbol)?.totalDeposits ?? null);
+	const preview = $derived.by(() => {
+		if (!userPosition || poolTotal === null) return null;
+		const after =
+			activeTab === 'deposit'
+				? previewSpChange(userPosition, poolTotal, { kind: 'deposit', amount: depositWei ?? 0n })
+				: previewSpChange(userPosition, poolTotal, {
+						kind: 'withdraw',
+						amount: withdrawWei,
+						claim: effectiveClaimRewards
+					});
+		return {
+			share: poolShare(userPosition.deposit, poolTotal),
+			newDeposit: after.deposit,
+			newShare: poolShare(after.deposit, after.poolTotal)
+		};
+	});
 
 	async function handleDeposit() {
 		if (!wallet.address || !isValidDeposit || depositWei === null) return;
@@ -258,6 +280,27 @@
 	}
 </script>
 
+{#snippet positionUpdate()}
+	<UpdateBox>
+		<ValueUpdate label="Your Deposit">
+			{#snippet before()}
+				<Amount value={userPosition?.deposit ?? null} decimals={2} suffix=" BOLD" />
+			{/snippet}
+			{#snippet after()}
+				<Amount value={preview?.newDeposit ?? null} decimals={2} suffix=" BOLD" />
+			{/snippet}
+		</ValueUpdate>
+		<ValueUpdate label="Pool Share">
+			{#snippet before()}
+				<Amount value={preview?.share ?? null} units={16} decimals={2} suffix="%" />
+			{/snippet}
+			{#snippet after()}
+				<Amount value={preview?.newShare ?? null} units={16} decimals={2} suffix="%" />
+			{/snippet}
+		</ValueUpdate>
+	</UpdateBox>
+{/snippet}
+
 <Screen title="{pool} Stability Pool" subtitle="Deposit BOLD to earn {pool} from liquidations">
 	<div class="pool-container">
 		{#if startError}
@@ -310,6 +353,9 @@
 								? insufficientBalanceMessage('BOLD')
 								: ''}
 					/>
+					{#if userPosition}
+						{@render positionUpdate()}
+					{/if}
 					{#if !wallet.isConnected}
 						<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
 							Connect Wallet
@@ -347,6 +393,9 @@
 								: `Also claim ${pool} rewards`}
 							onchange={(c) => (claimRewardsChecked = c)}
 						/>
+					{/if}
+					{#if userPosition}
+						{@render positionUpdate()}
 					{/if}
 					{#if !wallet.isConnected}
 						<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
