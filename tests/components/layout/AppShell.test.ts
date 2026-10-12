@@ -174,20 +174,31 @@ describe('AppShell: data sources', () => {
 		};
 	}
 
-	const dialog = (target: HTMLElement) =>
-		[...target.querySelectorAll('[role="dialog"]')].find((el) =>
-			el.textContent?.includes('Data Sources')
+	const dialogTitled = (target: HTMLElement, title: string) =>
+		[...target.querySelectorAll('[role="dialog"]')].find(
+			(el) => el.querySelector('.modal-title')?.textContent?.trim() === title
 		);
+	const dialog = (target: HTMLElement) => dialogTitled(target, 'Data Sources');
 
-	it('opens the Data sources modal from the footer', async () => {
+	// The data sources moved into the About modal (decision P12)
+	it('opens About from the footer, and the Data sources modal from there', async () => {
 		const { target, flushSync, unmount } = await mountFresh();
 		const link = target.querySelector<HTMLButtonElement>('.app-footer button')!;
-		expect(link.textContent?.trim()).toBe('Data sources');
-		expect(dialog(target)).toBeUndefined();
+		expect(link.textContent?.trim()).toBe('About');
+		expect(dialogTitled(target, 'About Heavy')).toBeUndefined();
 
 		link.click();
 		flushSync();
+		const about = dialogTitled(target, 'About Heavy')!;
+		expect(about).toBeDefined();
+		expect(dialog(target)).toBeUndefined();
 
+		[...about.querySelectorAll<HTMLButtonElement>('button')]
+			.find((b) => b.textContent?.trim() === 'Change data sources')!
+			.click();
+		flushSync();
+
+		expect(dialogTitled(target, 'About Heavy')).toBeUndefined();
 		expect(dialog(target)).toBeDefined();
 		unmount();
 	});
@@ -197,7 +208,7 @@ describe('AppShell: data sources', () => {
 		const { target, unmount } = await mountFresh();
 
 		expect(target.querySelector('.app-footer')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-			'Data sources custom'
+			'About custom data sources'
 		);
 		unmount();
 	});

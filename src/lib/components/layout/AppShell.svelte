@@ -14,6 +14,7 @@
 	} from '#lib/components/banners/index.js';
 	import { TxModal } from '#lib/components/transactions/index.js';
 	import DataSourcesModal from './DataSourcesModal.svelte';
+	import AboutModal from './AboutModal.svelte';
 	import { dataSources } from '#lib/stores/index.js';
 
 	interface Props {
@@ -21,6 +22,8 @@
 	}
 
 	let { children }: Props = $props();
+
+	let aboutOpen = $state(false);
 </script>
 
 <div class="app-shell">
@@ -40,12 +43,13 @@
 	<div class="main">
 		{@render children()}
 	</div>
-	<!-- Moves into the About modal with Phase 9 -->
+	<!-- On phones too, above the fixed bottom bar. The data sources are
+	     changed from the About modal (and from the RPC-down banner) -->
 	<footer class="app-footer">
-		<button type="button" class="footer-link" onclick={() => dataSources.openModal()}>
-			Data sources
+		<button type="button" class="footer-link" onclick={() => (aboutOpen = true)}>
+			About
 			{#if dataSources.isCustom}
-				<span class="custom-badge">custom</span>
+				<span class="custom-badge">custom data sources</span>
 			{/if}
 		</button>
 	</footer>
@@ -53,6 +57,7 @@
 	<!-- One modal for the whole app: a flow keeps running when the user
 	     navigates, Back included, so it has to stay on screen wherever they go -->
 	<TxModal />
+	<AboutModal bind:open={aboutOpen} />
 	<DataSourcesModal />
 </div>
 

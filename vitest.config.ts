@@ -4,6 +4,13 @@ import path from 'path';
 
 export default defineConfig({
 	plugins: [svelte()],
+	define: {
+		__BUILD_INFO__: JSON.stringify({
+			version: '0.0.1',
+			appCommit: '5b39091',
+			contractsCommit: 'c8a5a4ee2e9dc024905856b6698a77d849c68c7e'
+		})
+	},
 	test: {
 		include: ['src/**/*.{test,spec}.{js,ts}', 'tests/**/*.{test,spec}.{js,ts}'],
 		environment: 'jsdom',

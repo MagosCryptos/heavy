@@ -4,10 +4,13 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig, loadEnv } from 'vite';
 import { cspDirectives, telemetryScriptHashes } from './src/config/csp.ts';
 import { contractAddressCheck } from './src/config/addresses.ts';
+import { readBuildInfo } from './src/config/buildInfo.ts';
 
 export default defineConfig(async ({ mode }) => {
 	const env = loadEnv(mode, process.cwd(), 'PUBLIC_');
 	return {
+		// The version and commits the About modal shows
+		define: { __BUILD_INFO__: JSON.stringify(readBuildInfo()) },
 		plugins: [
 			// Stops the build if a contract address in .env isn't the protocol's
 			contractAddressCheck(env),
