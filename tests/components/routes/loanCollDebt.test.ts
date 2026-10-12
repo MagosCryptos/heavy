@@ -98,12 +98,13 @@ function fill(target: HTMLElement, values: [string, string]) {
 	});
 }
 
-function previewValue(target: HTMLElement, label: string) {
-	const item = [...target.querySelectorAll('.preview-item')].find(
-		(el) => el.querySelector('.preview-label')?.textContent?.trim() === label
+// A row of the before → after box: its value after the change, or before it
+function previewValue(target: HTMLElement, label: string, part: 'after' | 'before' = 'after') {
+	const row = [...target.querySelectorAll('.value-update')].find(
+		(el) => el.querySelector('.label')?.textContent?.trim() === label
 	);
-	if (!item) throw new Error(`no preview tile labelled ${label}`);
-	return item.querySelector('.preview-value')?.textContent?.replace(/\s+/g, '');
+	if (!row) throw new Error(`no preview row labelled ${label}`);
+	return row.querySelector(`.${part}`)?.textContent?.replace(/\s+/g, '');
 }
 
 function submitButton(target: HTMLElement) {
@@ -188,8 +189,8 @@ describe('loan update tab', () => {
 				() => expect(previewValue(target, 'Upfront Fee')).toBe('100.00BOLD'),
 				FEE_WAIT
 			);
-			expect(previewValue(target, 'New Debt')).toBe('11,100.00BOLD');
-			expect(previewValue(target, 'New LTV')).toBe('55.5%');
+			expect(previewValue(target, 'Debt')).toBe('11,100.00BOLD');
+			expect(previewValue(target, 'LTV')).toBe('55.5%');
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -316,8 +317,8 @@ describe('loan update tab', () => {
 			fill(target, ['10', '']);
 			await tick();
 
-			expect(previewValue(target, 'New LTV')).toBe('—');
-			expect(target.querySelector('.risk-badge')?.textContent).toContain('Critical');
+			expect(previewValue(target, 'LTV')).toBe('—');
+			expect(target.querySelector('.after .risk-badge')?.textContent).toContain('Critical');
 			expect(submitButton(target).disabled).toBe(true);
 		},
 		MOUNT_TEST_TIMEOUT
@@ -439,4 +440,35 @@ describe('loan update tab', () => {
 			MOUNT_TEST_TIMEOUT
 		);
 	});
+	// The preview showed only the new figures, so a change's effect had to
+	// be worked out against the loan card above
+	it(
+		'shows each figure before and after the change, collateral and debt exactly',
+		async () => {
+			const target = await mountPage(
+				makeTrove({ deposit: 10n * WAD + 1n, debt: 10_000n * WAD + 4_000_000_000_000_000n })
+			);
+			await switchToRemove(target);
+			fill(target, ['1', '2000']);
+
+			await vi.waitFor(() => expect(previewValue(target, 'Collateral')).toBe('9.0000ETH'));
+			expect(previewValue(target, 'Collateral', 'before')).toBe('10.0000ETH');
+			// Every digit of the result on hover
+			const after = (label: string) =>
+				[...target.querySelectorAll('.value-update')]
+					.find((el) => el.querySelector('.label')?.textContent === label)!
+					.querySelector<HTMLElement>('.after .amount')!;
+			expect(after('Collateral').title).toBe('9.000000000000000001 ETH');
+			expect(previewValue(target, 'Debt', 'before')).toBe('10,000.00BOLD');
+			expect(previewValue(target, 'Debt')).toBe('8,000.00BOLD');
+			expect(after('Debt').title).toBe('8,000.004 BOLD');
+			// 10 ETH at $2,000 against 10,000 BOLD, then 9 ETH against 8,000
+			expect(previewValue(target, 'LTV', 'before')).toBe('50.0%');
+			expect(previewValue(target, 'LTV')).toBe('44.4%');
+			expect(previewValue(target, 'Liquidation Price', 'before')).toBe('$1,100');
+			expect(previewValue(target, 'Liquidation Price')).toBe('$978');
+			expect(previewValue(target, 'Risk Level', 'before')).not.toBe('');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 });

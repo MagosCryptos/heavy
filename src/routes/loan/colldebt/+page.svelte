@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { AmountInput, RiskAcknowledgment } from '#lib/components/forms/index.js';
-	import { Amount, RiskBadge } from '#lib/components/display/index.js';
+	import { Amount, RiskBadge, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Tabs, Alert } from '#lib/components/ui/index.js';
 	import { wallet, prices, troves, safetyMode } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
@@ -125,12 +125,41 @@
 	};
 	const newLtv = $derived(ltvPercent(newCollateral, newDebt));
 	const mcr = $derived(getBranchMCR(loan.branchId));
-	const newLiquidationPrice = $derived(getLiquidationPrice(newCollateral, newDebt, mcr) ?? 0);
+	const newLiquidationPrice = $derived(getLiquidationPrice(newCollateral, newDebt, mcr));
+	const currentLiquidationPrice = $derived(
+		getLiquidationPrice(currentLoan.collateral, currentLoan.debt, mcr)
+	);
+
+	// The position before and after, exact from the trove's own amounts. The
+	// placeholder shown before a trove loads has only the display floats.
+	const currentCollateralValue = $derived(loanContext.trove?.deposit ?? currentLoan.collateral);
+	const currentDebtValue = $derived(loanContext.trove?.debt ?? currentLoan.debt);
+	const newCollateralValueExact = $derived.by(() => {
+		const trove = loanContext.trove;
+		if (!trove) return newCollateral;
+		const change = collateralWei ?? 0n;
+		return mode === 'add' ? trove.deposit + change : trove.deposit - change;
+	});
+	const newDebtValueExact = $derived.by(() => {
+		const trove = loanContext.trove;
+		if (!trove) return newDebt;
+		const change = debtWei ?? 0n;
+		return mode === 'add' ? trove.debt + change + (upfrontFee.current ?? 0n) : trove.debt - change;
+	});
 
 	// The same MCR-relative scale as the rest of the app. Withdrawing all the
 	// collateral against debt is liquidatable, not "low".
 	const riskLevel = $derived.by(() => {
 		const risk = getPositionRisk(newCollateral, newDebt, collateralPrice, loan.branchId);
+		return risk === null ? null : toRiskBadgeLevel(risk);
+	});
+	const currentRiskLevel = $derived.by(() => {
+		const risk = getPositionRisk(
+			currentLoan.collateral,
+			currentLoan.debt,
+			collateralPrice,
+			loan.branchId
+		);
 		return risk === null ? null : toRiskBadgeLevel(risk);
 	});
 
@@ -357,59 +386,66 @@
 	</div>
 
 	<!-- Updated Loan Preview -->
-	<div class="preview">
-		<h3 class="preview-title">Updated Loan Position</h3>
-		<div class="preview-grid">
-			<div class="preview-item">
-				<span class="preview-label">New Collateral</span>
-				<span class="preview-value">
-					<Amount value={newCollateral} decimals={4} suffix={' ' + loan.collateralSymbol} />
-				</span>
-			</div>
-			<div class="preview-item">
-				<span class="preview-label">New Debt</span>
-				<span class="preview-value">
-					<Amount value={newDebt} decimals={2} suffix=" BOLD" />
-				</span>
-			</div>
-			{#if mode === 'add'}
-				<div class="preview-item">
-					<span class="preview-label">Upfront Fee</span>
-					<span class="preview-value">
-						{#if upfrontFee.current !== null}
-							<Amount value={upfrontFee.current} decimals={2} suffix=" BOLD" />
-						{:else}
-							—
-						{/if}
-					</span>
-				</div>
-			{/if}
-			<div class="preview-item">
-				<span class="preview-label">New LTV</span>
-				<span class="preview-value">
-					{#if newLtv !== null}
-						<Amount value={newLtv} decimals={1} suffix="%" />
-					{:else}
-						—
-					{/if}
-				</span>
-			</div>
-			<div class="preview-item">
-				<span class="preview-label">Liquidation Price</span>
-				<span class="preview-value">
-					<Amount value={newLiquidationPrice} prefix="$" decimals={0} />
-				</span>
-			</div>
-			<div class="preview-item">
-				<span class="preview-label">Risk Level</span>
+	<UpdateBox title="Updated Loan Position">
+		<ValueUpdate label="Collateral">
+			{#snippet before()}
+				<Amount value={currentCollateralValue} decimals={4} suffix={' ' + loan.collateralSymbol} />
+			{/snippet}
+			{#snippet after()}
+				<Amount value={newCollateralValueExact} decimals={4} suffix={' ' + loan.collateralSymbol} />
+			{/snippet}
+		</ValueUpdate>
+		<ValueUpdate label="Debt">
+			{#snippet before()}
+				<Amount value={currentDebtValue} decimals={2} suffix=" BOLD" />
+			{/snippet}
+			{#snippet after()}
+				<Amount value={newDebtValueExact} decimals={2} suffix=" BOLD" />
+			{/snippet}
+		</ValueUpdate>
+		{#if mode === 'add'}
+			<ValueUpdate
+				label="Upfront Fee"
+				title="Charged once on borrowing more: about 7 days of interest"
+			>
+				{#snippet after()}
+					<Amount value={upfrontFee.current} decimals={2} suffix=" BOLD" />
+				{/snippet}
+			</ValueUpdate>
+		{/if}
+		<ValueUpdate label="LTV">
+			{#snippet before()}
+				<Amount value={currentLtv} decimals={1} suffix="%" />
+			{/snippet}
+			{#snippet after()}
+				<Amount value={newLtv} decimals={1} suffix="%" />
+			{/snippet}
+		</ValueUpdate>
+		<ValueUpdate label="Liquidation Price">
+			{#snippet before()}
+				<Amount value={currentLiquidationPrice} prefix="$" decimals={0} />
+			{/snippet}
+			{#snippet after()}
+				<Amount value={newLiquidationPrice} prefix="$" decimals={0} />
+			{/snippet}
+		</ValueUpdate>
+		<ValueUpdate label="Risk Level">
+			{#snippet before()}
+				{#if currentRiskLevel !== null}
+					<RiskBadge level={currentRiskLevel} kind="liquidation" />
+				{:else}
+					—
+				{/if}
+			{/snippet}
+			{#snippet after()}
 				{#if riskLevel !== null}
 					<RiskBadge level={riskLevel} kind="liquidation" />
 				{:else}
-					<span class="preview-value">—</span>
+					—
 				{/if}
-			</div>
-		</div>
-	</div>
+			{/snippet}
+		</ValueUpdate>
+	</UpdateBox>
 
 	<!-- Liquidation-risk acknowledgment gate -->
 	{#if hasAnyChange}
@@ -467,43 +503,5 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-16);
-	}
-
-	.preview {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-16);
-		padding: var(--space-24);
-		background-color: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-	}
-
-	.preview-title {
-		font-size: var(--text-lg);
-		font-weight: var(--weight-semibold);
-		margin: 0;
-	}
-
-	.preview-grid {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: var(--space-16);
-	}
-
-	.preview-item {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-	}
-
-	.preview-label {
-		font-size: var(--text-sm);
-		color: var(--color-content-alt);
-	}
-
-	.preview-value {
-		font-size: var(--text-lg);
-		font-weight: var(--weight-semibold);
 	}
 </style>
