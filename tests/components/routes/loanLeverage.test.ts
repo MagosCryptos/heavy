@@ -112,11 +112,12 @@ function adjustButton(target: HTMLElement) {
 	) as HTMLButtonElement;
 }
 
-function stat(target: HTMLElement, label: string) {
-	const item = [...target.querySelectorAll('.stat')].find((el) =>
-		el.querySelector('.stat-label')?.textContent?.trim().startsWith(label)
+// A row of the before → after preview: its value after the change, or before it
+function stat(target: HTMLElement, label: string, part: 'after' | 'before' = 'after') {
+	const row = [...target.querySelectorAll('.value-update')].find((el) =>
+		el.querySelector('.label')?.textContent?.trim().startsWith(label)
 	);
-	return item?.querySelector('.stat-value')?.textContent?.replace(/\s+/g, ' ').trim();
+	return row?.querySelector(`.${part}`)?.textContent?.replace(/\s+/g, ' ').trim();
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -178,10 +179,7 @@ describe('loan leverage page', () => {
 			const target = await mountPage();
 			setLeverage(target, '5.8');
 
-			await vi.waitFor(
-				() => expect(stat(target, 'Projected Debt')).toBe('48,380.00 BOLD'),
-				QUOTE_WAIT
-			);
+			await vi.waitFor(() => expect(stat(target, 'Debt')).toBe('48,380.00 BOLD'), QUOTE_WAIT);
 			expect(mockQuoteLeverageChange).toHaveBeenLastCalledWith('up', 19n * E18, 0);
 			expect(stat(target, 'Price Impact')).toBe('0.60 %');
 			expect(target.textContent).toContain('I understand the liquidation risk');
@@ -216,6 +214,31 @@ describe('loan leverage page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The tab showed only projected figures, and the liquidation price only
+	// in the review before the wallet
+	it(
+		'shows leverage, collateral, debt, LTV and liquidation price before and after',
+		async () => {
+			// 2x to 3x: buy 5 ETH with 10,100 BOLD
+			mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 10_100n * E18, priceImpact: 0.002 });
+			const target = await mountPage();
+			setLeverage(target, '3');
+
+			await vi.waitFor(() => expect(stat(target, 'Debt')).toBe('20,100.00 BOLD'), QUOTE_WAIT);
+			expect(stat(target, 'Leverage', 'before')).toBe('2.0 x');
+			expect(stat(target, 'Leverage')).toBe('3.0 x');
+			expect(stat(target, 'Collateral', 'before')).toBe('10.0000 ETH');
+			expect(stat(target, 'Collateral')).toBe('15.0000 ETH');
+			expect(stat(target, 'Debt', 'before')).toBe('10,000.00 BOLD');
+			expect(stat(target, 'LTV', 'before')).toBe('50.0 %');
+			expect(stat(target, 'LTV')).toBe('67.0 %');
+			// 10,000 × 1.1 / 10 and 20,100 × 1.1 / 15
+			expect(stat(target, 'Liquidation Price', 'before')).toBe('$ 1,100.00');
+			expect(stat(target, 'Liquidation Price')).toBe('$ 1,474.00');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// The same 5.8x lever up on a trove in a batch: 119.9% is under the
 	// batch's MCR + BCR (120% on ETH), and the adjustment reverts
 	// ICRBelowMCRPlusBCR
@@ -231,10 +254,7 @@ describe('loan leverage page', () => {
 				makeTrove({ isInBatch: true, batchManager: '0x3333333333333333333333333333333333333333' })
 			);
 			setLeverage(target, '5.8');
-			await vi.waitFor(
-				() => expect(stat(target, 'Projected Debt')).toBe('48,380.00 BOLD'),
-				QUOTE_WAIT
-			);
+			await vi.waitFor(() => expect(stat(target, 'Debt')).toBe('48,380.00 BOLD'), QUOTE_WAIT);
 			target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
 			await tick();
 
@@ -271,7 +291,7 @@ describe('loan leverage page', () => {
 			setLeverage(target, '1.5');
 
 			await vi.waitFor(() => expect(adjustButton(target).disabled).toBe(false), QUOTE_WAIT);
-			expect(stat(target, 'Projected Debt')).toBe('5,010.00 BOLD');
+			expect(stat(target, 'Debt')).toBe('5,010.00 BOLD');
 			expect(target.textContent).not.toContain('I understand the liquidation risk');
 
 			adjustButton(target).click();

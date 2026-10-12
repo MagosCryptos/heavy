@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { RiskAcknowledgment, LiquidationPriceInput } from '#lib/components/forms/index.js';
-	import { Amount, RiskBadge } from '#lib/components/display/index.js';
+	import { Amount, RiskBadge, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
 	import { wallet, prices, troves, safetyMode } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
@@ -223,6 +223,22 @@
 	const projectedLiquidationPrice = $derived(
 		getLiquidationPrice(projectedDeposit, projectedDebt, minCollRatio) ?? 0
 	);
+	// The debt the preview shows: exact, or the floor a lever down stops at
+	const projectedDebtValue = $derived(hitsMinDebtFloor ? MIN_DEBT_BOLD : rawProjectedDebtWei);
+
+	// Where the position stands now, for the before side of the preview
+	const currentLtv = $derived(
+		hasPrice && loan.collateralAmount > 0
+			? loan.debtAmount / (loan.collateralAmount * collateralPrice)
+			: null
+	);
+	const currentLiquidationPrice = $derived(
+		getLiquidationPrice(loan.collateralAmount, loan.debtAmount, minCollRatio)
+	);
+	const currentRisk = $derived.by(() => {
+		const risk = getPositionRisk(loan.collateralAmount, loan.debtAmount, livePrice, loan.branchId);
+		return risk === null ? null : toRiskBadgeLevel(risk);
+	});
 
 	// Levering up asks for the same acknowledgment as opening at that risk,
 	// and is blocked past the liquidation threshold. Levering down only
@@ -468,48 +484,77 @@
 				</p>
 			{/if}
 
-			<div class="projection-stats">
-				<div class="stat">
-					<span class="stat-label">Projected Collateral</span>
-					<span class="stat-value">
-						<Amount value={projectedDeposit} decimals={4} />
-						{loan.collateralSymbol}
-					</span>
-				</div>
-				<div class="stat">
-					<span class="stat-label">
-						Projected Debt{#if isEstimate}&nbsp;(estimate){/if}
-					</span>
-					<span class="stat-value">
-						<Amount value={projectedDebt} decimals={2} /> BOLD
-					</span>
-				</div>
-				<div class="stat">
-					<span class="stat-label">Projected LTV</span>
-					<span class="stat-value">
+			<div class="projection-rows">
+				<ValueUpdate label="Leverage">
+					{#snippet before()}
+						<Amount value={currentLeverage} decimals={1} suffix="x" />
+					{/snippet}
+					{#snippet after()}
+						<Amount value={targetLeverage} decimals={1} suffix="x" />
+					{/snippet}
+				</ValueUpdate>
+				<ValueUpdate label="Collateral">
+					{#snippet before()}
+						<Amount value={collWei} decimals={4} suffix={' ' + loan.collateralSymbol} />
+					{/snippet}
+					{#snippet after()}
+						<Amount value={projectedCollWei} decimals={4} suffix={' ' + loan.collateralSymbol} />
+					{/snippet}
+				</ValueUpdate>
+				<ValueUpdate
+					label={isEstimate ? 'Debt (estimate)' : isDecreasing ? 'Debt, at most' : 'Debt'}
+				>
+					{#snippet before()}
+						<Amount value={debtWei} decimals={2} suffix=" BOLD" />
+					{/snippet}
+					{#snippet after()}
+						<Amount value={projectedDebtValue} decimals={2} suffix=" BOLD" />
+					{/snippet}
+				</ValueUpdate>
+				<ValueUpdate label="LTV">
+					{#snippet before()}
+						<Amount value={currentLtv === null ? null : currentLtv * 100} decimals={1} suffix="%" />
+					{/snippet}
+					{#snippet after()}
 						<Amount value={projectedLtv * 100} decimals={1} suffix="%" />
-					</span>
-				</div>
-				<div class="stat">
-					<span class="stat-label" title="How much worse the swap's rate is than for a small trade">
-						Price Impact
-					</span>
-					<span class="stat-value">
-						{#if currentQuote}
-							<Amount value={currentQuote.priceImpact * 100} decimals={2} suffix="%" />
+					{/snippet}
+				</ValueUpdate>
+				<ValueUpdate label="Liquidation Price">
+					{#snippet before()}
+						<Amount value={currentLiquidationPrice} prefix="$" decimals={2} />
+					{/snippet}
+					{#snippet after()}
+						<Amount value={projectedLiquidationPrice} prefix="$" decimals={2} />
+					{/snippet}
+				</ValueUpdate>
+				<ValueUpdate label="Risk Level">
+					{#snippet before()}
+						{#if currentRisk !== null}
+							<RiskBadge level={currentRisk} kind="liquidation" />
 						{:else}
 							—
 						{/if}
-					</span>
-				</div>
-				<div class="stat">
-					<span class="stat-label">Risk Level</span>
-					{#if projectedRisk !== null}
-						<RiskBadge level={projectedRisk} kind="liquidation" />
-					{:else}
-						<span class="stat-value">—</span>
-					{/if}
-				</div>
+					{/snippet}
+					{#snippet after()}
+						{#if projectedRisk !== null}
+							<RiskBadge level={projectedRisk} kind="liquidation" />
+						{:else}
+							—
+						{/if}
+					{/snippet}
+				</ValueUpdate>
+				<ValueUpdate
+					label="Price Impact"
+					title="How much worse the swap's rate is than for a small trade"
+				>
+					{#snippet after()}
+						<Amount
+							value={currentQuote ? currentQuote.priceImpact * 100 : null}
+							decimals={2}
+							suffix="%"
+						/>
+					{/snippet}
+				</ValueUpdate>
 			</div>
 		</div>
 	{/if}
@@ -650,24 +695,9 @@
 		color: var(--color-content-alt);
 	}
 
-	.projection-stats {
-		display: grid;
-		grid-template-columns: repeat(2, 1fr);
-		gap: var(--space-16);
-	}
-
-	.stat {
+	.projection-rows {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-4);
-	}
-
-	.stat-label {
-		font-size: var(--text-sm);
-		color: var(--color-content-alt);
-	}
-
-	.stat-value {
-		font-weight: var(--weight-medium);
+		gap: var(--space-12);
 	}
 </style>
