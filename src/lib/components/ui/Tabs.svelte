@@ -86,4 +86,11 @@
 		color: var(--color-content);
 		box-shadow: var(--shadow-sm);
 	}
+
+	/* Four tabs ("Compound" the longest) overran a 390px screen by 2px */
+	@media (max-width: 640px) {
+		.tab {
+			padding-inline: var(--space-4);
+		}
+	}
 </style>

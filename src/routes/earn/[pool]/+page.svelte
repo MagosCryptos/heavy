@@ -480,6 +480,13 @@
 		gap: var(--space-16);
 	}
 
+	/* Three cards of a token amount don't fit side by side on a phone */
+	@media (max-width: 640px) {
+		.pool-stats {
+			grid-template-columns: 1fr;
+		}
+	}
+
 	.stat-card {
 		display: flex;
 		flex-direction: column;
