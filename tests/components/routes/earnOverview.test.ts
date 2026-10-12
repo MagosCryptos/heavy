@@ -186,3 +186,86 @@ describe('earn overview: the sBOLD card', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 });
+
+describe('earn overview: the yBOLD card', () => {
+	let stats: { branch: Record<string, unknown>; yBOLD: Record<string, unknown> | null } | null;
+
+	beforeEach(async () => {
+		vi.resetModules();
+		const { createReactiveWallet } = await import('../../mocks/reactiveWallet.svelte.js');
+		wallet = createReactiveWallet(undefined);
+		stats = null;
+		vi.doMock('#lib/stores/index.js', () => ({
+			wallet,
+			positions: { fetchEarnPositions: vi.fn(), getEarnPosition: () => undefined },
+			liquityStats: {
+				loading: false,
+				get stats() {
+					return stats;
+				},
+				fetchStats: vi.fn(),
+				getSpApy: () => null,
+				getSpApy7d: () => null
+			},
+			pools: { loading: false, fetchPoolStats: vi.fn(), getPool: () => undefined },
+			sbold: { isEnabled: false }
+		}));
+		vi.doMock('#lib/sbold/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/sbold/index.js')>()),
+			isYboldEnabled: () => true
+		}));
+	});
+
+	afterEach(() => {
+		cleanup?.();
+		vi.resetModules();
+	});
+
+	function card() {
+		return document.querySelector<HTMLAnchorElement>('a.pool-card.ybold')!;
+	}
+
+	function statValue(label: string) {
+		const stat = [...card().querySelectorAll('.stat')].find(
+			(el) => el.querySelector('.stat-label')?.textContent?.trim() === label
+		);
+		return stat?.querySelector('.stat-value')?.textContent?.replace(/\s+/g, '').trim();
+	}
+
+	// It showed a description only, and linked the configured page whatever
+	// the API said
+	it(
+		"shows the API's weekly APR and TVL, linked to the API's link",
+		async () => {
+			stats = {
+				branch: {},
+				yBOLD: {
+					link: 'https://yearn.fi/v3/1/0xfrom-api',
+					weeklyApr: 47_538_000_000_000_000n,
+					tvl: 6_775_790n * 10n ** 18n
+				}
+			};
+			await mountPage();
+
+			expect(statValue('APR (7d)')).toBe('4.8%');
+			expect(statValue('TVL')).toBe('$6.8M');
+			expect(card().getAttribute('href')).toBe('https://yearn.fi/v3/1/0xfrom-api');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'shows — without the figures, and the configured page for a link that isn’t https',
+		async () => {
+			stats = { branch: {}, yBOLD: { link: 'javascript:alert(1)', weeklyApr: null, tvl: null } };
+			await mountPage();
+
+			expect(statValue('APR (7d)')).toBe('—');
+			expect(statValue('TVL')).toBe('—');
+			expect(card().getAttribute('href')).toBe(
+				'https://yearn.fi/v3/1/0x9F4330700a36B29952869fac9b33f45EEdd8A3d8'
+			);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});

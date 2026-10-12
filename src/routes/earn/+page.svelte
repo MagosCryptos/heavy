@@ -11,7 +11,7 @@
 		sbold,
 		wallet
 	} from '#lib/stores/index.js';
-	import { isSboldEnabled, isYboldEnabled, YBOLD_URL } from '#lib/sbold/index.js';
+	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/sbold/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { formatTvl } from '#lib/utils/format.js';
 
@@ -57,6 +57,9 @@
 
 	// Loading state
 	const isLoading = $derived(liquityStats.loading || poolsStore.loading);
+
+	// yBOLD's figures and link, from the stats API
+	const ybold = $derived(liquityStats.stats?.yBOLD ?? null);
 
 	// Pool and vault stats don't depend on the wallet. The vault's used to
 	// load only with one connected, and its TVL showed $0 until then.
@@ -188,7 +191,12 @@
 
 		<!-- YBOLD Info (if enabled) -->
 		{#if showYbold}
-			<a href={YBOLD_URL} target="_blank" rel="noopener noreferrer" class="pool-card ybold">
+			<a
+				href={yboldLink(ybold?.link)}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="pool-card ybold"
+			>
 				<div class="pool-header">
 					<TokenIcon symbol="BOLD" size="lg" />
 					<div class="pool-info">
@@ -199,6 +207,28 @@
 				</div>
 				<div class="pool-description">
 					Earn yield on BOLD through Yearn's optimized vault strategies.
+				</div>
+				<div class="pool-stats">
+					<div class="stat">
+						<span class="stat-label">APR (7d)</span>
+						<span class="stat-value apr">
+							{#if ybold === null && liquityStats.loading}
+								<span class="loading">...</span>
+							{:else}
+								<Amount value={ybold?.weeklyApr ?? null} units={16} decimals={1} suffix="%" />
+							{/if}
+						</span>
+					</div>
+					<div class="stat">
+						<span class="stat-label">TVL</span>
+						<span class="stat-value">
+							{#if ybold === null && liquityStats.loading}
+								<span class="loading">...</span>
+							{:else}
+								{formatTvl(ybold?.tvl)}
+							{/if}
+						</span>
+					</div>
 				</div>
 				<span class="card-action tertiary">View on Yearn ↗</span>
 			</a>
