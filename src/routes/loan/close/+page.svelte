@@ -414,6 +414,13 @@
 		gap: var(--space-8);
 	}
 
+	/* Two columns of a seven-digit debt don't fit on a phone */
+	@media (max-width: 640px) {
+		.summary-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+
 	.summary-label {
 		font-size: var(--text-sm);
 		color: var(--color-content-alt);
