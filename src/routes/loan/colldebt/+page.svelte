@@ -2,7 +2,7 @@
 	import { AmountInput, RiskAcknowledgment } from '#lib/components/forms/index.js';
 	import { Amount, RiskBadge } from '#lib/components/display/index.js';
 	import { Button, Tabs, Alert } from '#lib/components/ui/index.js';
-	import { wallet, prices, troves } from '#lib/stores/index.js';
+	import { wallet, prices, troves, safetyMode } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		getBranchMCR,
@@ -30,6 +30,7 @@
 	} from '#lib/transactions/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { ccrRestriction } from '#lib/utils/ccr.js';
 	import { formatEther, maxUint256, parseEther } from 'viem';
 	import {
 		parseDecimal,
@@ -238,6 +239,26 @@
 			meetsMinCollateralRatio(newCollateralValue, newDebt, loan.branchId)
 	);
 
+	// The branch's collateral-ratio rules (BorrowerOperations :1409). In Safety
+	// Mode, borrowing more only if it brings the branch back to CCR, and a
+	// withdrawal only with a repayment worth as much; otherwise, nothing that
+	// pushes the branch under CCR.
+	const ccrBlock = $derived(
+		hasTrove && hasAnyChange && !hasInvalidInput
+			? ccrRestriction(
+					'adjust',
+					safetyMode.getBranchTotals(loan.branchId),
+					mode === 'add'
+						? {
+								collIncrease: collateralWei ?? 0n,
+								debtIncrease: debtWei ?? 0n,
+								upfrontFee: upfrontFee.current ?? 0n
+							}
+						: { collDecrease: collateralWei ?? 0n, debtDecrease: debtWei ?? 0n }
+				)
+			: null
+	);
+
 	const isValidForm = $derived(
 		wallet.isConnected &&
 			hasTrove &&
@@ -250,7 +271,8 @@
 			shownStatus !== 'liquidatable' &&
 			shownStatus !== 'underwater' &&
 			isValidRemoval &&
-			isValidResultingPosition
+			isValidResultingPosition &&
+			ccrBlock === null
 	);
 
 	async function handleSubmit(e: Event) {
@@ -396,6 +418,10 @@
 
 	{#if minDebtMessage}
 		<Alert variant="error" title="Below the minimum debt">{minDebtMessage}</Alert>
+	{/if}
+
+	{#if ccrBlock}
+		<Alert variant="error" title="Branch collateral ratio too low">{ccrBlock.message}</Alert>
 	{/if}
 
 	{#if belowBatchFloor}

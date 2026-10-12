@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { FormattedTrove } from '#lib/graphql/index.js';
 import type { LoanView } from '#lib/utils/loanView.js';
+import type { BranchTotals } from '#lib/utils/ccr.js';
 
 /**
  * The Update Loan tab previews the position a collateral or debt change
@@ -54,6 +55,8 @@ let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockPredictFee: ReturnType<typeof vi.fn>;
 let boldBalance: bigint;
 let collateralBalance: bigint;
+// The branch's totals in the safety-mode store; null = never read
+let branchTotals: BranchTotals | null;
 let cleanup: (() => void) | null = null;
 
 // Mounting a route page pulls the whole form tree.
@@ -134,6 +137,7 @@ describe('loan update tab', () => {
 		mockPredictFee = vi.fn().mockResolvedValue(0n);
 		boldBalance = 50_000n * WAD;
 		collateralBalance = 5n * WAD;
+		branchTotals = null;
 
 		vi.doMock('#lib/web3/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/web3/index.js')>()),
@@ -150,7 +154,8 @@ describe('loan update tab', () => {
 				onContextChange: () => () => {}
 			},
 			prices: { getPrice: () => 2000 },
-			troves: { fetchLiveData: vi.fn() }
+			troves: { fetchLiveData: vi.fn() },
+			safetyMode: { getBranchTotals: () => branchTotals }
 		}));
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
@@ -371,4 +376,67 @@ describe('loan update tab', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+	// In Safety Mode, BorrowerOperations takes borrowing only if it brings
+	// the branch back to CCR, and a withdrawal only with a repayment worth as
+	// much at the oracle price (:1409). Both went to the simulation.
+	describe('below the critical collateral ratio', () => {
+		// 1,000 ETH at $2,000 against 1.4M BOLD: 142.8%, under 150%
+		const belowCcr: BranchTotals = {
+			totalColl: 1000n * WAD,
+			totalDebt: 1_400_000n * WAD,
+			price: 2000n * WAD,
+			ccr: 15n * 10n ** 17n
+		};
+
+		it(
+			'refuses a withdrawal without a matching repayment, and says how much to repay',
+			async () => {
+				branchTotals = belowCcr;
+				const target = await mountPage();
+				await switchToRemove(target);
+				fill(target, ['1', '']);
+				await vi.waitFor(() =>
+					expect(target.textContent).toContain('Branch collateral ratio too low')
+				);
+				expect(target.textContent).toContain('repay at least 2,000.00 BOLD');
+				expect(submitButton(target).disabled).toBe(true);
+
+				fill(target, ['1', '2000']);
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				expect(target.textContent).not.toContain('Branch collateral ratio too low');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'allows the same withdrawal when the branch is above CCR',
+			async () => {
+				branchTotals = { ...belowCcr, totalDebt: 1_200_000n * WAD };
+				const target = await mountPage();
+				await switchToRemove(target);
+				fill(target, ['1', '']);
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				expect(target.textContent).not.toContain('Branch collateral ratio too low');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'refuses to borrow more, and allows adding collateral alone',
+			async () => {
+				branchTotals = belowCcr;
+				const target = await mountPage();
+				fill(target, ['1', '1000']);
+				await vi.waitFor(() =>
+					expect(target.textContent).toContain('Borrowing more is allowed only')
+				);
+				expect(submitButton(target).disabled).toBe(true);
+
+				fill(target, ['1', '']);
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				expect(target.textContent).not.toContain('Branch collateral ratio too low');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 });
