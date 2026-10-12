@@ -349,6 +349,26 @@ describe('borrow form: typed amounts to calldata', () => {
 	// Below CCR, a new loan has to bring the branch back to CCR
 	// (BorrowerOperations :360). The open reverted TCRBelowCCR; on an LST
 	// branch, only after the approval was mined.
+	// Upstream's "Redemptions in a nutshell", after the interest rate it
+	// explains
+	it(
+		'explains redemptions right after the interest rate',
+		async () => {
+			const target = await mountPage();
+			const box = target.querySelector('.redemption-info')!;
+
+			expect(box.querySelector('h3')?.textContent).toBe('Redemptions in a nutshell');
+			expect(box.previousElementSibling?.classList.contains('interest-rate-field')).toBe(true);
+			const link = box.querySelector('a')!;
+			expect([link.href, link.target, link.rel]).toEqual([
+				'https://docs.liquity.org/v2-faq/redemptions-and-delegation',
+				'_blank',
+				'noopener noreferrer'
+			]);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	describe('below the critical collateral ratio', () => {
 		// 1,000 ETH at $2,500 against 1.75M BOLD: 142.8%, under 150%
 		const belowCcr: BranchTotals = {

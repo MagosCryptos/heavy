@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { Screen } from '#lib/components/layout/index.js';
+	import { RedemptionInfo } from '#lib/components/redemption/index.js';
 	import {
 		AmountInput,
 		InterestRateField,
@@ -360,6 +361,8 @@
 				: ''}
 			onDelegateChange={(delegate) => (selectedDelegate = delegate.address)}
 		/>
+
+		<RedemptionInfo />
 
 		<!-- Loan Summary -->
 		<div class="summary">

@@ -410,6 +410,26 @@ describe('multiply form: preview and submit from the quote', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+	// Upstream's "Redemptions in a nutshell", after the interest rate it
+	// explains
+	it(
+		'explains redemptions right after the interest rate',
+		async () => {
+			const target = await mountPage();
+			const box = target.querySelector('.redemption-info')!;
+
+			expect(box.querySelector('h3')?.textContent).toBe('Redemptions in a nutshell');
+			expect(box.previousElementSibling?.classList.contains('interest-rate-field')).toBe(true);
+			const link = box.querySelector('a')!;
+			expect([link.href, link.target, link.rel]).toEqual([
+				'https://docs.liquity.org/v2-faq/redemptions-and-delegation',
+				'_blank',
+				'noopener noreferrer'
+			]);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	describe('leverage bounds and the liquidation-price field', () => {
 		const sliderValue = (target: HTMLElement) =>
 			target.querySelector('.slider-value')?.textContent?.trim();
