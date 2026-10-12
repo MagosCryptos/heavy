@@ -7,7 +7,9 @@
 		RpcDownBanner,
 		SubgraphDownBanner,
 		SafetyModeBanner,
-		ShutdownModeBanner
+		ShutdownModeBanner,
+		V1StakingBanner,
+		V1StabilityPoolBanner
 	} from '#lib/components/banners/index.js';
 	import { TxModal } from '#lib/components/transactions/index.js';
 	import DataSourcesModal from './DataSourcesModal.svelte';
@@ -23,9 +25,12 @@
 <div class="app-shell">
 	<!-- Global status banners; each renders nothing while inactive.
 	     The IPFS path warning first, since it is about connecting at all;
-	     then RPC-down: it is the most fundamental failure -->
+	     then RPC-down: it is the most fundamental failure. Then what the
+	     account still holds in Liquity V1, in upstream's order -->
 	<IpfsPathBanner />
 	<RpcDownBanner />
+	<V1StakingBanner />
+	<V1StabilityPoolBanner />
 	<SubgraphDownBanner />
 	<SafetyModeBanner />
 	<ShutdownModeBanner />
