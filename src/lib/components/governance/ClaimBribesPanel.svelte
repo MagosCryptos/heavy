@@ -289,7 +289,7 @@
 		<div class="bribes-summary">
 			<div class="summary-item">
 				<span class="summary-label">Total BOLD</span>
-				<TokenAmount value={Number(totalClaimableBold) / 1e18} symbol="BOLD" />
+				<TokenAmount value={totalClaimableBold} symbol="BOLD" />
 			</div>
 		</div>
 
@@ -302,11 +302,11 @@
 					</div>
 					<div class="bribe-amounts">
 						{#if bribe.boldAmount > 0n}
-							<TokenAmount value={Number(bribe.boldAmount) / 1e18} symbol="BOLD" size="sm" />
+							<TokenAmount value={bribe.boldAmount} symbol="BOLD" size="sm" />
 						{/if}
 						{#if bribe.tokenAmount > 0n}
 							<span class="token-amount">
-								<Amount value={Number(bribe.tokenAmount) / 1e18} decimals={4} />
+								<Amount value={bribe.tokenAmount} decimals={4} />
 								<TokenLabel symbol={bribe.tokenSymbol} address={bribe.tokenAddress} />
 							</span>
 						{/if}

@@ -113,7 +113,7 @@
 						<span class="stat-label">Your Deposit</span>
 						<span class="stat-value">
 							{#if pool.yourDeposit > 0n}
-								<Amount value={Number(pool.yourDeposit) / 1e18} decimals={2} /> BOLD
+								<Amount value={pool.yourDeposit} decimals={2} /> BOLD
 							{:else}
 								—
 							{/if}
@@ -167,7 +167,7 @@
 						<span class="stat-label">Your Deposit</span>
 						<span class="stat-value">
 							{#if sbold.hasPosition}
-								<Amount value={Number(sbold.boldValue) / 1e18} decimals={2} /> BOLD
+								<Amount value={sbold.boldValue} decimals={2} /> BOLD
 							{:else}
 								—
 							{/if}

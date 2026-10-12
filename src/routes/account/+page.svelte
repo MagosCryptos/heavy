@@ -233,11 +233,7 @@
 									</div>
 								</div>
 								<div class="surplus-actions">
-									<TokenAmount
-										value={Number(surplus.amount) / 1e18}
-										symbol={surplus.symbol}
-										showIcon={false}
-									/>
+									<TokenAmount value={surplus.amount} symbol={surplus.symbol} showIcon={false} />
 									<Button
 										variant="primary"
 										size="sm"

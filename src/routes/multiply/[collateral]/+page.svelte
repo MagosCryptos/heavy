@@ -521,7 +521,7 @@
 					<div class="summary-item">
 						<span class="summary-label">Interest Rate</span>
 						<span class="summary-value">
-							<Amount value={ratePercent ?? 0} decimals={2} suffix="%" />
+							<Amount value={rateFraction} units={16} decimals={2} suffix="%" />
 						</span>
 					</div>
 					<div class="summary-item">
@@ -533,7 +533,7 @@
 						</span>
 						<span class="summary-value">
 							{#if upfrontFee.current !== null}
-								<Amount value={Number(upfrontFee.current) / 1e18} decimals={2} suffix=" BOLD" />
+								<Amount value={upfrontFee.current} decimals={2} suffix=" BOLD" />
 							{:else}
 								—
 							{/if}

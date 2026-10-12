@@ -107,12 +107,7 @@
 					<span class="reward-description">From V1 borrowing fees</span>
 				</div>
 				{#if rewards}
-					<TokenAmount
-						value={Number(rewards.lusd) / 1e18}
-						symbol="LUSD"
-						size="lg"
-						showIcon={false}
-					/>
+					<TokenAmount value={rewards.lusd} symbol="LUSD" size="lg" showIcon={false} />
 				{:else}
 					<span class="reward-unknown">—</span>
 				{/if}
@@ -123,7 +118,7 @@
 					<span class="reward-description">From V1 redemption fees</span>
 				</div>
 				{#if rewards}
-					<TokenAmount value={Number(rewards.eth) / 1e18} symbol="ETH" size="lg" showIcon={false} />
+					<TokenAmount value={rewards.eth} symbol="ETH" size="lg" showIcon={false} />
 				{:else}
 					<span class="reward-unknown">—</span>
 				{/if}

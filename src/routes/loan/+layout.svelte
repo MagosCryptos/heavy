@@ -47,7 +47,6 @@
 		isLeverageZapperReceiver,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
-	import { formatEther } from 'viem';
 	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import type { Snippet } from 'svelte';
 
@@ -339,11 +338,7 @@
 				{#if surplus.current !== null && surplus.current > 0n}
 					<div class="surplus">
 						<span class="stat-label">Remaining collateral</span>
-						<TokenAmount
-							value={Number(formatEther(surplus.current))}
-							symbol={surplusSymbol}
-							size="lg"
-						/>
+						<TokenAmount value={surplus.current} symbol={surplusSymbol} size="lg" />
 						<p class="surplus-note">
 							Collateral left over after the liquidation can be claimed back. If several of your
 							loans on this branch were liquidated, this claims what is left of all of them.

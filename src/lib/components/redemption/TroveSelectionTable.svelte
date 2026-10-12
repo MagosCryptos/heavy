@@ -8,7 +8,6 @@
 		URGENT_REDEMPTION_TROVES_PER_PAGE,
 		type TroveWithICR
 	} from '#lib/transactions/index.js';
-	import { formatEther } from 'viem';
 
 	interface Props {
 		troves: TroveWithICR[];
@@ -57,8 +56,8 @@
 		<span class="selection-totals">
 			{selectedTroves.length} selected
 			{#if selectedTroves.length > 0}
-				· <Amount value={Number(formatEther(totalDebt))} decimals={2} /> BOLD debt · <Amount
-					value={Number(formatEther(totalColl))}
+				· <Amount value={totalDebt} decimals={2} /> BOLD debt · <Amount
+					value={totalColl}
 					decimals={4}
 				/>
 				{symbol}
@@ -94,9 +93,9 @@
 						<td class="trove-id" title={`0x${trove.troveId.toString(16).padStart(64, '0')}`}>
 							{shortenTroveId(trove.troveId)}
 						</td>
-						<td><Amount value={Number(formatEther(trove.coll))} decimals={4} /> {symbol}</td>
-						<td><Amount value={Number(formatEther(trove.debt))} decimals={2} /> BOLD</td>
-						<td><Amount value={Number(trove.icr) / 1e16} decimals={1} suffix="%" /></td>
+						<td><Amount value={trove.coll} decimals={4} /> {symbol}</td>
+						<td><Amount value={trove.debt} decimals={2} /> BOLD</td>
+						<td><Amount value={trove.icr} units={16} decimals={1} suffix="%" /></td>
 					</tr>
 				{:else}
 					<tr>

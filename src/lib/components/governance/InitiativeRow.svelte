@@ -123,11 +123,11 @@
 		<div class="vote-totals">
 			<span class="vote-for">
 				<span class="vote-total-label">For</span>
-				<Amount value={Number(totalVoteLQTY) / 1e18} decimals={0} suffix=" LQTY" />
+				<Amount value={totalVoteLQTY} decimals={0} suffix=" LQTY" />
 			</span>
 			<span class="vote-against">
 				<span class="vote-total-label">Against</span>
-				<Amount value={Number(totalVetoLQTY) / 1e18} decimals={0} suffix=" LQTY" />
+				<Amount value={totalVetoLQTY} decimals={0} suffix=" LQTY" />
 			</span>
 		</div>
 	</div>

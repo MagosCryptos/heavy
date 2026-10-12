@@ -271,6 +271,31 @@ describe('close loan tab', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The rows went through floats: interest under a cent read 0.00, and
+	// nothing showed the exact amount the close burns
+	it(
+		'shows interest under a cent as <0.01, and the exact total on hover',
+		async () => {
+			mockGetLatestTroveData.mockResolvedValue({
+				...latestTroveData,
+				entireDebt: 10_000n * WAD + 4_000_000_000_000_001n,
+				accruedInterest: 4_000_000_000_000_001n
+			});
+			const target = await mountPage();
+
+			const row = (label: string) =>
+				[...target.querySelectorAll('.breakdown-item')].find((el) =>
+					el.textContent?.includes(label)
+				);
+			await vi.waitFor(() => expect(row('Accrued Interest')).toBeTruthy());
+			expect(row('Accrued Interest')!.textContent!.replace(/\s+/g, '')).toContain('<0.01BOLD');
+			expect(row('Total')!.querySelector<HTMLElement>('.amount')!.title).toBe(
+				'10,000.004000000000000001 BOLD'
+			);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// BorrowerOperations returns the gas deposit as WETH on an LST branch,
 	// and the summary didn't say so; the collateral-repay zapper unwraps it
 	it(

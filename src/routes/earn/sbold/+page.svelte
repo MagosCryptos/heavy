@@ -193,7 +193,7 @@
 					<span class="stat-label">sBOLD Balance</span>
 					<span class="stat-value">
 						{#if sbold.hasPosition}
-							<Amount value={Number(sbold.sboldBalance) / 1e18} decimals={4} /> sBOLD
+							<Amount value={sbold.sboldBalance} decimals={4} /> sBOLD
 						{:else if sbold.positionLoading}
 							<span class="loading">...</span>
 						{:else}
@@ -205,7 +205,7 @@
 					<span class="stat-label">BOLD Value</span>
 					<span class="stat-value">
 						{#if sbold.hasPosition}
-							<Amount value={Number(sbold.boldValue) / 1e18} decimals={2} /> BOLD
+							<Amount value={sbold.boldValue} decimals={2} /> BOLD
 						{:else if sbold.positionLoading}
 							<span class="loading">...</span>
 						{:else}
@@ -276,14 +276,14 @@
 							<div class="preview-row">
 								<span class="preview-label">You will receive</span>
 								<span class="preview-value">
-									~<Amount value={Number(depositPreview.current.sboldAmount) / 1e18} decimals={4} /> sBOLD
+									~<Amount value={depositPreview.current.sboldAmount} decimals={4} /> sBOLD
 								</span>
 							</div>
 							{#if !depositPreview.current.isFeeNegligible && depositPreview.current.feeAmount > 0n}
 								<div class="preview-row fee">
 									<span class="preview-label">Entry Fee</span>
 									<span class="preview-value">
-										<Amount value={Number(depositPreview.current.feeAmount) / 1e18} decimals={4} /> BOLD
+										<Amount value={depositPreview.current.feeAmount} decimals={4} /> BOLD
 									</span>
 								</div>
 							{/if}
@@ -331,7 +331,7 @@
 							<div class="preview-row">
 								<span class="preview-label">You will receive</span>
 								<span class="preview-value">
-									<Amount value={Number(redeemPreview.current.boldAmount) / 1e18} decimals={2} /> BOLD
+									<Amount value={redeemPreview.current.boldAmount} decimals={2} /> BOLD
 								</span>
 							</div>
 						</div>

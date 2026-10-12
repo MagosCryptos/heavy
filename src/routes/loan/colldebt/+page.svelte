@@ -377,7 +377,7 @@
 					<span class="preview-label">Upfront Fee</span>
 					<span class="preview-value">
 						{#if upfrontFee.current !== null}
-							<Amount value={Number(upfrontFee.current) / 1e18} decimals={2} suffix=" BOLD" />
+							<Amount value={upfrontFee.current} decimals={2} suffix=" BOLD" />
 						{:else}
 							—
 						{/if}

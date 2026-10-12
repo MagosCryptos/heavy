@@ -80,9 +80,8 @@
 		return rows;
 	});
 
-	const totalDebt = $derived(
-		latestDebt !== null ? Number(latestDebt.entireDebt) / 1e18 : loan.debtAmount
-	);
+	// Exact once the on-chain read lands, so the breakdown rows add up to it
+	const totalDebt = $derived(latestDebt !== null ? latestDebt.entireDebt : loan.debtAmount);
 	// Price only decorates the USD estimate — closing itself never needs it
 	const collateralPrice = $derived(
 		prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null
@@ -278,7 +277,7 @@
 			{#each debtBreakdown ?? [] as row (row.label)}
 				<div class="breakdown-item">
 					<span>{row.label}</span>
-					<span><Amount value={toFloat(row.value)} decimals={2} suffix=" BOLD" /></span>
+					<span><Amount value={row.value} decimals={2} suffix=" BOLD" /></span>
 				</div>
 			{/each}
 			<div class="breakdown-item total">

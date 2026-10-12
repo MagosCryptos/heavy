@@ -223,6 +223,36 @@ describe('borrow form: typed amounts to calldata', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The summary showed an unreadable rate as 0.00%, a rate nobody typed
+	it(
+		'shows an unreadable rate as unknown, not 0.00%',
+		async () => {
+			const target = await mountPage();
+			fill(target, ['1', '2000', '5.x']);
+			await tick();
+			expect(summaryValue(target, 'Interest Rate')).toBe('—');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// A fee under a cent read 0.00 BOLD, the same as no fee
+	it(
+		'shows a fee under a cent as <0.01, with every digit on hover',
+		async () => {
+			mockPredictFee.mockResolvedValue(4_123_456_789_000_000n);
+			const target = await mountPage();
+			fill(target, ['1', '2000', '5']);
+			await vi.waitFor(() => expect(summaryValue(target, 'Upfront Fee')).toBe('<0.01BOLD'), {
+				timeout: 2000
+			});
+			const fee = [...target.querySelectorAll('.summary-item')]
+				.find((el) => el.textContent?.includes('Upfront Fee'))!
+				.querySelector<HTMLElement>('.amount')!;
+			expect(fee.title).toBe('0.004123456789 BOLD');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// A batch needs MCR + BCR, 120% on ETH; the open reverts
 	// ICRBelowMCRPlusBCR under it. Liquidation is still at 110%.
 	it(
