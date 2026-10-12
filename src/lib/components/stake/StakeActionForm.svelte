@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { AmountInput } from '#lib/components/forms/index.js';
-	import { Amount, TokenAmount } from '#lib/components/display/index.js';
+	import { Amount, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Alert } from '#lib/components/ui/index.js';
 	import { wallet, governance } from '#lib/stores/index.js';
 	import {
@@ -20,12 +20,7 @@
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import type { Address } from '#lib/types/index.js';
 	import { formatEther } from 'viem';
-	import {
-		parseDecimal,
-		toFloat,
-		isInvalidNumber,
-		INVALID_NUMBER_MESSAGE
-	} from '#lib/utils/decimal.js';
+	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 
 	let { mode }: { mode: 'stake' | 'unstake' } = $props();
 	const isStake = $derived(mode === 'stake');
@@ -56,15 +51,10 @@
 	);
 
 	const stakedLqty = $derived(governance.userState?.stakedLQTY ?? 0n);
-	const stakedNumber = $derived(Number(stakedLqty) / 1e18);
-	const balanceNumber = $derived(
-		lqtyBalance.current !== null ? Number(lqtyBalance.current) / 1e18 : 0
-	);
 
 	// What the user typed, parsed exactly; 0 when it isn't a number (the
 	// field shows why, and isValid below refuses 0)
 	const amountBn = $derived(parseDecimal(amount) ?? 0n);
-	const amountNumber = $derived(toFloat(amountBn));
 
 	const maxValue = $derived(
 		isStake
@@ -95,9 +85,20 @@
 				: amountBn <= stakedLqty)
 	);
 
-	const newStakedNumber = $derived(
-		isStake ? stakedNumber + amountNumber : Math.max(0, stakedNumber - amountNumber)
-	);
+	// The stake and the wallet's LQTY before and after, exact; an unread
+	// figure shows as "—" rather than 0
+	const knownStake = $derived(governance.userState?.stakedLQTY ?? null);
+	const newStake = $derived.by(() => {
+		if (knownStake === null) return null;
+		if (isStake) return knownStake + amountBn;
+		return knownStake > amountBn ? knownStake - amountBn : 0n;
+	});
+	const newWalletBalance = $derived.by(() => {
+		const balance = lqtyBalance.current;
+		if (balance === null) return null;
+		if (isStake) return balance > amountBn ? balance - amountBn : 0n;
+		return balance + (knownStake !== null && amountBn > knownStake ? knownStake : amountBn);
+	});
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
@@ -149,18 +150,6 @@
 		<Alert variant="error" title="Transaction not started">{buildError}</Alert>
 	{/if}
 
-	<!-- Current Stats -->
-	<div class="stats-row">
-		<div class="stat">
-			<span class="stat-label">Currently Staked</span>
-			<TokenAmount value={stakedNumber} symbol="LQTY" />
-		</div>
-		<div class="stat">
-			<span class="stat-label">Available Balance</span>
-			<TokenAmount value={balanceNumber} symbol="LQTY" />
-		</div>
-	</div>
-
 	<!-- Amount Input -->
 	<AmountInput
 		bind:value={amount}
@@ -172,18 +161,25 @@
 	/>
 
 	<!-- Preview -->
-	<div class="preview">
-		<h3 class="preview-title">After {isStake ? 'Staking' : 'Unstaking'}</h3>
-		<div class="preview-grid">
-			<div class="preview-item">
-				<span class="preview-label">New Staked Balance</span>
-				<span class="preview-value">
-					<Amount value={newStakedNumber} decimals={2} suffix=" LQTY" />
-				</span>
-			</div>
-		</div>
+	<UpdateBox title={isStake ? 'After Staking' : 'After Unstaking'}>
+		<ValueUpdate label="Staked">
+			{#snippet before()}
+				<Amount value={knownStake} decimals={2} suffix=" LQTY" />
+			{/snippet}
+			{#snippet after()}
+				<Amount value={newStake} decimals={2} suffix=" LQTY" />
+			{/snippet}
+		</ValueUpdate>
+		<ValueUpdate label="In Wallet">
+			{#snippet before()}
+				<Amount value={lqtyBalance.current} decimals={2} suffix=" LQTY" />
+			{/snippet}
+			{#snippet after()}
+				<Amount value={newWalletBalance} decimals={2} suffix=" LQTY" />
+			{/snippet}
+		</ValueUpdate>
 		<p class="preview-note">Voting power accrues over time in proportion to your stake.</p>
-	</div>
+	</UpdateBox>
 
 	{#if !wallet.isConnected}
 		<Button type="button" variant="primary" size="lg" onclick={() => wallet.connect()}>
@@ -207,64 +203,6 @@
 		flex-direction: column;
 		gap: var(--space-24);
 		max-width: 480px;
-	}
-
-	.stats-row {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: var(--space-16);
-	}
-
-	.stat {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-		padding: var(--space-12);
-		background-color: var(--color-surface);
-		border-radius: var(--radius-md);
-	}
-
-	.stat-label {
-		font-size: var(--text-sm);
-		color: var(--color-content-alt);
-	}
-
-	.preview {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-12);
-		padding: var(--space-16);
-		background-color: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-	}
-
-	.preview-title {
-		font-size: var(--text-sm);
-		font-weight: var(--weight-semibold);
-		margin: 0;
-		color: var(--color-content-alt);
-	}
-
-	.preview-grid {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: var(--space-12);
-	}
-
-	.preview-item {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-	}
-
-	.preview-label {
-		font-size: var(--text-sm);
-		color: var(--color-content-alt);
-	}
-
-	.preview-value {
-		font-weight: var(--weight-semibold);
 	}
 
 	.preview-note {

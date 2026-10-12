@@ -106,4 +106,39 @@ describe('StakeActionForm', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+	// "Currently Staked" sat above the field and "New Staked Balance" below
+	// it, and the wallet's LQTY after the change wasn't shown
+	describe('before → after', () => {
+		function row(target: HTMLElement, label: string, part: 'before' | 'after') {
+			const el = [...target.querySelectorAll('.value-update')].find(
+				(r) => r.querySelector('.label')?.textContent?.trim() === label
+			);
+			return el?.querySelector(`.${part}`)?.textContent?.replace(/\s+/g, '');
+		}
+
+		it(
+			'shows the stake and the wallet before and after staking',
+			async () => {
+				const target = await mountForm('stake');
+				setAmount(target, '200');
+				await vi.waitFor(() => expect(row(target, 'In Wallet', 'after')).toBe('800.00LQTY'));
+				expect(row(target, 'In Wallet', 'before')).toBe('1,000.00LQTY');
+				expect(row(target, 'Staked', 'before')).toBe('300.00LQTY');
+				expect(row(target, 'Staked', 'after')).toBe('500.00LQTY');
+				expect(target.textContent).not.toContain('Currently Staked');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'shows them before and after unstaking',
+			async () => {
+				const target = await mountForm('unstake');
+				setAmount(target, '100');
+				await vi.waitFor(() => expect(row(target, 'In Wallet', 'after')).toBe('1,100.00LQTY'));
+				expect(row(target, 'Staked', 'after')).toBe('200.00LQTY');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 });
