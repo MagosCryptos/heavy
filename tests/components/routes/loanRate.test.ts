@@ -581,9 +581,10 @@ describe('loan rate page', () => {
 			price: 2000n * WAD,
 			ccr: 15n * 10n ** 17n
 		};
-		// A day ago: inside the 7-day cooldown
+		// 23 hours ago: inside the 7-day cooldown, with 6 days and an hour left,
+		// so the "6d" the page prints doesn't hang on the clock's next second
 		const recentlyAdjusted = () =>
-			makeTrove({ lastInterestRateAdjTime: BigInt(Math.floor(Date.now() / 1000) - 86400) });
+			makeTrove({ lastInterestRateAdjTime: BigInt(Math.floor(Date.now() / 1000) - 23 * 3600) });
 
 		it(
 			'refuses a rate change inside the cooldown, and says when it is free',
