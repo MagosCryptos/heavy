@@ -172,6 +172,12 @@
 	// up/down (which adjust under the flash loan) revert until debt is restored.
 	const isZombie = $derived(userTrove?.isZombie === true);
 
+	// Redemptions since the owner's last change to the loan (upstream's
+	// redeemed-loan notice), from the subgraph
+	const redemptions = $derived(userTrove?.redemptions ?? null);
+	const formatDay = (date: Date) =>
+		date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+
 	// Lever up and down go through the leverage zapper, which can only act on
 	// a trove whose receiver it is. That is every trove a zapper opened, every
 	// loan this app opens included, not just the ones the subgraph flags
@@ -486,6 +492,30 @@
 			</div>
 		{/if}
 
+		{#if redemptions && !isShutdown}
+			<div class="redemption-alert">
+				<Alert
+					variant="info"
+					title={userTrove?.debt === 0n ? 'Loan fully redeemed' : 'Loan partially redeemed'}
+				>
+					<p>
+						{redemptions.count}
+						{redemptions.count === 1 ? 'redemption' : 'redemptions'} since your last change to this loan,
+						on
+						<time datetime={redemptions.since.toISOString()}>{formatDay(redemptions.since)}</time>:
+						<Amount value={redemptions.debt} /> BOLD repaid in exchange for
+						<Amount value={redemptions.coll} decimals={4} />
+						{loan.collateralSymbol}.
+					</p>
+					<p>
+						When BOLD trades under $1, anyone can redeem it for collateral, starting with the loans
+						with the lowest interest rates. A redemption lowers a loan's debt and collateral by the
+						same value.
+					</p>
+				</Alert>
+			</div>
+		{/if}
+
 		{#if isZombie && !isShutdown}
 			<div class="zombie-alert">
 				<Alert variant="warning" title="Loan redeemed below the minimum">
@@ -609,8 +639,17 @@
 	}
 
 	.shutdown-alert,
+	.redemption-alert,
 	.zombie-alert {
 		margin-bottom: var(--space-24);
+	}
+
+	.redemption-alert p {
+		margin: 0;
+	}
+
+	.redemption-alert p + p {
+		margin-top: var(--space-8);
 	}
 
 	.tab-container {

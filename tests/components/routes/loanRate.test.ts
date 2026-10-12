@@ -50,6 +50,7 @@ function makeTrove(overrides: Partial<FormattedTrove> = {}): FormattedTrove {
 		isZombie: false,
 		// Long ago, so the plain-adjust cooldown has run out
 		lastInterestRateAdjTime: 0n,
+		redemptions: null,
 		...overrides
 	};
 }

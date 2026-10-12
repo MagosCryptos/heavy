@@ -57,6 +57,13 @@ export interface Trove {
 	updatedAt: string;
 	closedAt: string | null;
 	mightBeLeveraged: boolean;
+	// Redemptions since the owner last acted on the trove, which the subgraph
+	// counts from that action (TroveManager.mapping.ts). Only the account
+	// query asks for them; a trove listed from the chain has none.
+	lastUserActionAt?: string;
+	redemptionCount?: number;
+	redeemedColl?: string;
+	redeemedDebt?: string;
 }
 
 // Query response types
@@ -96,6 +103,33 @@ export interface FormattedTrove {
 	 * index it — null until the live read lands.
 	 */
 	lastInterestRateAdjTime: bigint | null;
+	/**
+	 * The redemptions since the owner last changed the loan, as upstream
+	 * shows them on a redeemed loan; null when there were none or the
+	 * subgraph didn't say.
+	 */
+	redemptions: TroveRedemptions | null;
+}
+
+export interface TroveRedemptions {
+	count: number;
+	/** The owner's last change to the loan, which the count starts from */
+	since: Date;
+	/** Debt they repaid, and the collateral they took for it */
+	debt: bigint;
+	coll: bigint;
+}
+
+function readRedemptions(trove: Trove): TroveRedemptions | null {
+	if (trove.status !== 'redeemed' || !trove.redemptionCount || !trove.lastUserActionAt) {
+		return null;
+	}
+	return {
+		count: trove.redemptionCount,
+		since: new Date(Number(trove.lastUserActionAt) * 1000),
+		debt: BigInt(trove.redeemedDebt ?? 0),
+		coll: BigInt(trove.redeemedColl ?? 0)
+	};
 }
 
 // Helper to convert subgraph trove to formatted trove
@@ -131,7 +165,8 @@ export function formatTrove(trove: Trove, collateralSymbols: string[]): Formatte
 		// Only the chain knows; the subgraph has no zombie state at all
 		isZombie: null,
 		// Not indexed by the subgraph either — filled from getLatestTroveData
-		lastInterestRateAdjTime: null
+		lastInterestRateAdjTime: null,
+		redemptions: readRedemptions(trove)
 	};
 }
 

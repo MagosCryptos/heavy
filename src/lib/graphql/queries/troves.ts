@@ -33,6 +33,10 @@ export const TROVES_BY_ACCOUNT = gql`
 			updatedAt
 			closedAt
 			mightBeLeveraged
+			lastUserActionAt
+			redemptionCount
+			redeemedColl
+			redeemedDebt
 		}
 	}
 `;

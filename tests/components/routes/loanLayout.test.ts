@@ -28,6 +28,7 @@ function makeTrove(overrides: Partial<FormattedTrove>): FormattedTrove {
 		mightBeLeveraged: false,
 		isZombie: false,
 		lastInterestRateAdjTime: 0n,
+		redemptions: null,
 		...overrides
 	};
 }
@@ -64,6 +65,31 @@ const liquidatedWsteth = makeTrove({
 
 // Opened through the leverage zapper, with the subgraph flag set
 const flaggedEth = makeTrove({ id: '0:5', troveId: '5', mightBeLeveraged: true });
+
+// Redeemed three times since its owner last changed it, at midday UTC so
+// the date reads the same in any time zone
+const REDEEMED_SINCE = new Date(Date.UTC(2026, 9, 5, 12));
+const redeemedReth = makeTrove({
+	id: '2:6',
+	troveId: '6',
+	collateralIndex: 2,
+	collateralSymbol: 'RETH',
+	status: 'redeemed',
+	redemptions: {
+		count: 3,
+		since: REDEEMED_SINCE,
+		debt: 12345n * (WAD / 10n),
+		coll: 4n * (WAD / 10n)
+	}
+});
+const fullyRedeemedEth = makeTrove({
+	id: '0:7',
+	troveId: '7',
+	status: 'redeemed',
+	debt: 0n,
+	isZombie: true,
+	redemptions: { count: 1, since: REDEEMED_SINCE, debt: 2000n * WAD, coll: WAD / 2n }
+});
 
 const ACCOUNT = '0x1111111111111111111111111111111111111111';
 
@@ -102,7 +128,15 @@ describe('/loan: which loan it shows', () => {
 	beforeEach(() => {
 		vi.resetModules();
 
-		const all = [closedEth, openReth, zombieWsteth, liquidatedWsteth, flaggedEth];
+		const all = [
+			closedEth,
+			openReth,
+			zombieWsteth,
+			liquidatedWsteth,
+			flaggedEth,
+			redeemedReth,
+			fullyRedeemedEth
+		];
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
 				address: '0x1111111111111111111111111111111111111111',
@@ -182,6 +216,49 @@ describe('/loan: which loan it shows', () => {
 
 			expect(target.textContent).toContain('RETH');
 			expect(target.querySelector('.tab-body')).not.toBeNull();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// Upstream says how often a loan was redeemed since its owner last
+	// changed it; Heavy said nothing short of a zombie
+	it(
+		'says how many redemptions a loan has had since its owner last changed it',
+		async () => {
+			const target = await mountLayout('?coll=2&trove=6');
+			const notice = target.querySelector('.redemption-alert')!;
+			const text = notice.textContent!.replace(/\s+/g, ' ');
+
+			expect(text).toContain('Loan partially redeemed');
+			expect(text).toContain(
+				'3 redemptions since your last change to this loan, on Oct 5, 2026: 1,234.50 BOLD repaid in exchange for 0.4000 RETH.'
+			);
+			expect(notice.querySelector('time')?.getAttribute('datetime')).toBe(
+				REDEEMED_SINCE.toISOString()
+			);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'calls a loan with no debt left fully redeemed, next to the zombie notice',
+		async () => {
+			const target = await mountLayout('?coll=0&trove=7');
+			const text = target.querySelector('.redemption-alert')!.textContent!.replace(/\s+/g, ' ');
+
+			expect(text).toContain('Loan fully redeemed');
+			expect(text).toContain('1 redemption since your last change');
+			expect(target.querySelector('.zombie-alert')).not.toBeNull();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'says nothing of redemptions on a loan without any',
+		async () => {
+			const target = await mountLayout('?coll=1&trove=3');
+
+			expect(target.querySelector('.redemption-alert')).toBeNull();
 		},
 		MOUNT_TEST_TIMEOUT
 	);

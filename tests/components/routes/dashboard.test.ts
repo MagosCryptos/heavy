@@ -30,7 +30,8 @@ const trove: FormattedTrove = {
 	updatedAt: new Date(0),
 	mightBeLeveraged: false,
 	isZombie: false,
-	lastInterestRateAdjTime: 0n
+	lastInterestRateAdjTime: 0n,
+	redemptions: null
 };
 
 let price: number | undefined;
