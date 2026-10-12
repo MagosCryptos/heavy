@@ -19,6 +19,7 @@ let legacy: {
 	fetch: ReturnType<typeof vi.fn>;
 };
 let enabled: boolean;
+let startFlow: ReturnType<typeof vi.fn<(...args: unknown[]) => Promise<unknown>>>;
 let cleanup: (() => void) | null = null;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -69,7 +70,12 @@ beforeEach(async () => {
 	wallet = createReactiveWallet(ACCOUNT);
 	legacy = { positions: null, hasAny: false, loading: false, error: null, fetch: vi.fn() };
 	enabled = true;
+	startFlow = vi.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue(true);
 	vi.doMock('#lib/stores/index.js', () => ({ wallet, legacy }));
+	vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
+		...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+		txContext: { startFlow: (...args: unknown[]) => startFlow(...args) }
+	}));
 	vi.doMock('#lib/web3/env.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/web3/env.js')>()),
 		isLegacyCheckEnabled: () => enabled
@@ -188,6 +194,100 @@ describe('legacy page', () => {
 				"This deployment doesn't check for Liquity V2-Legacy positions."
 			);
 			expect(legacy.fetch).not.toHaveBeenCalled();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'closes a loan that can close, and not one that can’t',
+		async () => {
+			legacy.hasAny = true;
+			legacy.positions = positions({
+				troves: [
+					trove({
+						branchId: 0,
+						troveId: 0x65e4n,
+						close: { kind: 'zapper', zapper: '0xd929c1927988625f834b9a39b562018cf6daeda5' }
+					}),
+					trove({ branchId: 2, troveId: 0x2d4an, debt: 1746n * WAD, close: { kind: 'lastTrove' } })
+				]
+			});
+			const target = await mountPage();
+			const [eth, reth] = [...target.querySelectorAll<HTMLElement>('.row.loan')];
+			const closeOf = (row: HTMLElement) => row.querySelector<HTMLButtonElement>('button')!;
+
+			expect(closeOf(reth!).disabled).toBe(true);
+			closeOf(eth!).click();
+
+			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+			const [request, definition, options] = startFlow.mock.calls[0]! as [
+				unknown,
+				{ title: string },
+				{ onSuccess: () => void }
+			];
+			expect(request).toEqual({
+				flowId: 'legacyCloseTrove',
+				account: ACCOUNT,
+				branchId: 0,
+				troveId: '0x65e4'
+			});
+			expect(definition.title).toBe('Close Legacy Loan');
+			// A confirmed close reads the positions again
+			options.onSuccess();
+			expect(legacy.fetch).toHaveBeenLastCalledWith(ACCOUNT);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'withdraws every deposit, and unstakes unless votes sit on an unknown initiative',
+		async () => {
+			legacy.hasAny = true;
+			legacy.positions = positions({
+				spDeposits: [
+					{ branchId: 1, deposit: WAD, collGain: 0n, yieldGain: 0n },
+					{ branchId: 2, deposit: WAD, collGain: 0n, yieldGain: 0n }
+				],
+				stake: { staked: WAD, allocated: WAD, votedInitiatives: [], allocationsKnown: false }
+			});
+			const target = await mountPage();
+			const button = (label: string) =>
+				[...target.querySelectorAll<HTMLButtonElement>('button')].find(
+					(b) => b.textContent?.trim() === label
+				)!;
+
+			expect(button('Unstake all').disabled).toBe(true);
+			expect(text(target)).toContain(
+				'Some of this stake votes on an initiative this app doesn’t know, so it can’t reset the votes to unstake it.'
+			);
+			button('Withdraw all').click();
+			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+			expect(startFlow.mock.calls[0]![0]).toEqual({
+				flowId: 'legacyEarnWithdraw',
+				account: ACCOUNT,
+				branchIds: [1, 2]
+			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'says why a flow didn’t start',
+		async () => {
+			legacy.hasAny = true;
+			legacy.positions = positions({
+				stake: { staked: WAD, allocated: 0n, votedInitiatives: [], allocationsKnown: true }
+			});
+			const { LegacyRefusal } = await import('#lib/legacy/positions.js');
+			startFlow.mockRejectedValue(new LegacyRefusal('There is no legacy LQTY left to unstake.'));
+			const target = await mountPage();
+
+			[...target.querySelectorAll<HTMLButtonElement>('button')]
+				.find((b) => b.textContent?.trim() === 'Unstake all')!
+				.click();
+
+			await vi.waitFor(() => expect(text(target)).toContain('Transaction not started'));
+			expect(text(target)).toContain('There is no legacy LQTY left to unstake.');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

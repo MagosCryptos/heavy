@@ -19,6 +19,7 @@ import {
 import { describeTxError } from './errors';
 import { USER_PROXY_MISMATCH_MESSAGE } from '#lib/governance/userProxy.js';
 import { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } from '#lib/web3/safeMessages.js';
+import { LegacyRefusal } from '#lib/legacy/positions.js';
 
 export function describeFlowStartError(error: unknown): string {
 	if (!(error instanceof Error) || !error.message) {
@@ -41,8 +42,12 @@ export function describeFlowStartError(error: unknown): string {
 		return `${error.message[0]!.toUpperCase()}${error.message.slice(1)}.`;
 	}
 
-	// The Safe check refuses whole sentences, nothing to add
-	if (error.message === SAFE_CHECK_FAILED_MESSAGE || error.message === SAFE_UNSUPPORTED_MESSAGE) {
+	// The Safe check and the legacy flows refuse in whole sentences, nothing to add
+	if (
+		error instanceof LegacyRefusal ||
+		error.message === SAFE_CHECK_FAILED_MESSAGE ||
+		error.message === SAFE_UNSUPPORTED_MESSAGE
+	) {
 		return error.message;
 	}
 

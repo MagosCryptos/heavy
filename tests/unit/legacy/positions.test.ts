@@ -126,7 +126,12 @@ beforeEach(() => {
 			]
 		],
 		shutdownTime: [0n, 0n, 0n],
-		sp: [noSp, { deposit: 3648n * WAD, collGain: WAD / 100n, yieldGain: 5n * WAD }, noSp],
+		// wstETH: a deposit; rETH: used up by liquidations, with gains left
+		sp: [
+			noSp,
+			{ deposit: 3648n * WAD, collGain: WAD / 100n, yieldGain: 5n * WAD },
+			{ deposit: 0n, collGain: WAD / 50n, yieldGain: 9n * WAD }
+		],
 		bold: 12n * WAD,
 		userStates: [100n * WAD, 0n, 50n * WAD, 0n],
 		allocations: { [LEGACY.INITIATIVES[1]]: [30n * WAD, 0n, 20n * WAD, 0n, 3n] }
@@ -159,7 +164,8 @@ describe('readLegacyPositions', () => {
 		const positions = await readLegacyPositions(ACCOUNT);
 
 		expect(positions.spDeposits).toEqual([
-			{ branchId: 1, deposit: 3648n * WAD, collGain: WAD / 100n, yieldGain: 5n * WAD }
+			{ branchId: 1, deposit: 3648n * WAD, collGain: WAD / 100n, yieldGain: 5n * WAD },
+			{ branchId: 2, deposit: 0n, collGain: WAD / 50n, yieldGain: 9n * WAD }
 		]);
 		expect(positions.stake).toEqual({
 			staked: 150n * WAD,

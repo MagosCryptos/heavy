@@ -2,6 +2,7 @@
 
 import type { Address, BranchId } from '#lib/types/index.js';
 import type { Path } from '$app/types';
+import type { LegacyBranchId } from '../../config/legacy.js';
 
 // Step status in a transaction flow
 export type TxStepStatus = 'idle' | 'pending' | 'confirming' | 'success' | 'error';
@@ -309,7 +310,27 @@ export type TxRequest =
 	| ClaimBribesRequest
 	| ClaimCollateralSurplusRequest
 	| SboldDepositRequest
-	| SboldRedeemRequest;
+	| SboldRedeemRequest
+	| LegacyCloseTroveRequest
+	| LegacyEarnWithdrawRequest
+	| LegacyUnstakeRequest;
+
+// V2-Legacy (src/config/legacy.ts): close a loan, withdraw the Stability
+// Pool deposits, unstake the LQTY
+export interface LegacyCloseTroveRequest extends BaseTxRequest {
+	flowId: 'legacyCloseTrove';
+	branchId: LegacyBranchId;
+	troveId: string;
+}
+
+export interface LegacyEarnWithdrawRequest extends BaseTxRequest {
+	flowId: 'legacyEarnWithdraw';
+	branchIds: LegacyBranchId[];
+}
+
+export interface LegacyUnstakeRequest extends BaseTxRequest {
+	flowId: 'legacyUnstake';
+}
 
 // Step definition for building flows
 export interface TxStepDefinition {

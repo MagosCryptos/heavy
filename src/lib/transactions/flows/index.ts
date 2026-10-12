@@ -61,3 +61,12 @@ export {
 	needsBoldApprovalForSbold,
 	approveBoldForSbold
 } from './sbold';
+export {
+	getLegacyCloseTroveSteps,
+	getLegacyCloseTroveFlowDefinition,
+	getLegacyEarnWithdrawSteps,
+	getLegacyEarnWithdrawFlowDefinition,
+	getLegacyUnstakeSteps,
+	getLegacyUnstakeFlowDefinition,
+	legacyUnstakeCalls
+} from './legacy';

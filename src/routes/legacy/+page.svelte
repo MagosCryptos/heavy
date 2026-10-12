@@ -4,8 +4,17 @@
 	import { Alert, Button, LoadingSpinner, TokenIcon } from '#lib/components/ui/index.js';
 	import { wallet, legacy } from '#lib/stores/index.js';
 	import { isLegacyCheckEnabled } from '#lib/web3/env.js';
+	import {
+		txContext,
+		describeFlowStartError,
+		getLegacyCloseTroveFlowDefinition,
+		getLegacyEarnWithdrawFlowDefinition,
+		getLegacyUnstakeFlowDefinition,
+		type TxRequest
+	} from '#lib/transactions/index.js';
+	import { legacyCloseBlocker, type LegacyTrove } from '#lib/legacy/positions.js';
 	import { LEGACY } from '../../config/legacy.js';
-	import type { LegacyTrove } from '#lib/legacy/positions.js';
+	import type { Address } from '#lib/types/index.js';
 
 	const enabled = isLegacyCheckEnabled();
 
@@ -19,16 +28,80 @@
 	const branchName = (branchId: number) => LEGACY.BRANCHES[branchId]!.name;
 	const branchSymbol = (branchId: number) => LEGACY.BRANCHES[branchId]!.symbol;
 
-	// Why a loan can't be closed from here, if it can't
-	function closeBlocker(trove: LegacyTrove): string | null {
-		switch (trove.close.kind) {
-			case 'lastTrove':
-				return `This is the last loan on the legacy ${branchName(trove.branchId)} branch. The protocol doesn't close a branch's last loan unless the branch has shut down.`;
-			case 'unknownManager':
-				return 'This loan was opened through a contract this app doesn’t know, so it can’t close it.';
-			default:
-				return null;
+	const intro = $derived(
+		!positions && legacy.loading
+			? 'Looking for your Liquity V2-Legacy positions…'
+			: legacy.hasAny
+				? "You have positions on Liquity V2-Legacy. They aren't part of Liquity V2, and you can withdraw them from here at any time."
+				: positions
+					? "You don't have any positions on Liquity V2-Legacy."
+					: null
+	);
+
+	const closeBlocker = (trove: LegacyTrove) =>
+		legacyCloseBlocker(trove, positions?.boldBalance ?? 0n);
+
+	const UNSTAKE_BLOCKER =
+		'Some of this stake votes on an initiative this app doesn\u2019t know, so it can\u2019t reset the votes to unstake it.';
+
+	// The action whose flow is being prepared, and why the last one didn't start
+	let starting = $state<string | null>(null);
+	let startError = $state<{ account: Address; message: string } | null>(null);
+	const startErrorMessage = $derived(
+		startError && wallet.address && startError.account === wallet.address
+			? startError.message
+			: null
+	);
+
+	async function start<T extends TxRequest>(
+		key: string,
+		request: T,
+		definition: Parameters<typeof txContext.startFlow<T>>[1]
+	) {
+		const account = request.account;
+		starting = key;
+		startError = null;
+		try {
+			await txContext.startFlow(request, definition, {
+				onSuccess: () => legacy.fetch(account)
+			});
+		} catch (error) {
+			console.error('Failed to start legacy flow:', error);
+			startError = { account, message: describeFlowStartError(error) };
+		} finally {
+			starting = null;
 		}
+	}
+
+	function closeLoan(trove: LegacyTrove) {
+		if (!wallet.address) return;
+		const request = {
+			flowId: 'legacyCloseTrove' as const,
+			account: wallet.address,
+			branchId: trove.branchId,
+			troveId: `0x${trove.troveId.toString(16)}`
+		};
+		start(
+			`close:${trove.branchId}:${trove.troveId}`,
+			request,
+			getLegacyCloseTroveFlowDefinition(request)
+		);
+	}
+
+	function withdrawDeposits() {
+		if (!wallet.address || !positions) return;
+		const request = {
+			flowId: 'legacyEarnWithdraw' as const,
+			account: wallet.address,
+			branchIds: positions.spDeposits.map((d) => d.branchId)
+		};
+		start('withdraw', request, getLegacyEarnWithdrawFlowDefinition(request));
+	}
+
+	function unstake() {
+		if (!wallet.address) return;
+		const request = { flowId: 'legacyUnstake' as const, account: wallet.address };
+		start('unstake', request, getLegacyUnstakeFlowDefinition(request));
 	}
 </script>
 
@@ -42,16 +115,13 @@
 				<Button variant="primary" onclick={() => wallet.connect()}>Connect Wallet</Button>
 			</div>
 		{:else}
-			<Alert variant="info">
-				{#if !positions && legacy.loading}
-					Looking for your Liquity V2-Legacy positions…
-				{:else if legacy.hasAny}
-					You have positions on Liquity V2-Legacy. They aren't part of Liquity V2, and you can
-					withdraw them from here at any time.
-				{:else if positions}
-					You don't have any positions on Liquity V2-Legacy.
-				{/if}
-			</Alert>
+			{#if intro}
+				<Alert variant="info">{intro}</Alert>
+			{/if}
+
+			{#if startErrorMessage}
+				<Alert variant="error" title="Transaction not started">{startErrorMessage}</Alert>
+			{/if}
 
 			{#if legacy.error}
 				<Alert variant="error" title="Couldn't read your legacy positions">
@@ -105,6 +175,18 @@
 									{#if blocker}
 										<p class="blocker">{blocker}</p>
 									{/if}
+									<div class="row-actions">
+										<Button
+											variant="primary"
+											size="sm"
+											disabled={blocker !== null || starting !== null}
+											onclick={() => closeLoan(trove)}
+										>
+											{starting === `close:${trove.branchId}:${trove.troveId}`
+												? 'Preparing…'
+												: 'Close loan'}
+										</Button>
+									</div>
 								</li>
 							{/each}
 						</ul>
@@ -159,6 +241,16 @@
 								</li>
 							{/each}
 						</ul>
+						<div class="section-actions">
+							<Button
+								variant="primary"
+								size="sm"
+								disabled={starting !== null}
+								onclick={withdrawDeposits}
+							>
+								{starting === 'withdraw' ? 'Preparing…' : 'Withdraw all'}
+							</Button>
+						</div>
 					{/if}
 				</section>
 
@@ -189,6 +281,19 @@
 								</div>
 							</li>
 						</ul>
+						{#if !positions.stake.allocationsKnown}
+							<p class="blocker">{UNSTAKE_BLOCKER}</p>
+						{/if}
+						<div class="section-actions">
+							<Button
+								variant="primary"
+								size="sm"
+								disabled={!positions.stake.allocationsKnown || starting !== null}
+								onclick={unstake}
+							>
+								{starting === 'unstake' ? 'Preparing…' : 'Unstake all'}
+							</Button>
+						</div>
 					{/if}
 				</section>
 			{/if}
@@ -309,6 +414,12 @@
 		flex-direction: column;
 		margin: 0;
 		font-weight: var(--weight-medium);
+	}
+
+	.row-actions,
+	.section-actions {
+		display: flex;
+		justify-content: flex-end;
 	}
 
 	.blocker {

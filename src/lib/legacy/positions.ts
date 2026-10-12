@@ -16,6 +16,7 @@ import {
 import { LEGACY, type LegacyBranchId } from '../../config/legacy.js';
 import { wagmiConfig } from '#lib/web3/index.js';
 import { requireResults } from '#lib/web3/results.js';
+import { formatAmount } from '#lib/utils/format.js';
 import type { Address } from '#lib/types/index.js';
 
 export interface LegacyBranchState {
@@ -203,7 +204,8 @@ export async function readLegacyPositions(account: Address): Promise<LegacyPosit
 			collGain: first[i * perBranch + 3] as bigint,
 			yieldGain: first[i * perBranch + 4] as bigint
 		}))
-		.filter((d) => d.deposit > 0n);
+		// A deposit liquidations used up can still hold gains to claim
+		.filter((d) => d.deposit > 0n || d.collGain > 0n || d.yieldGain > 0n);
 
 	const rest = first.slice(branchIds.length * perBranch);
 	const boldBalance = rest[0] as bigint;
@@ -287,4 +289,89 @@ async function readTroves(account: Address, branches: LegacyBranchState[]): Prom
 			};
 		})
 		.filter((t) => t.debt > 0n || t.coll > 0n);
+}
+
+/** A whole-sentence reason a legacy flow won't start, shown as it is */
+export class LegacyRefusal extends Error {}
+
+/** Why a legacy trove can't be closed from here, or null when it can */
+export function legacyCloseBlocker(
+	trove: Pick<LegacyTrove, 'branchId' | 'debt' | 'close'>,
+	boldBalance: bigint
+): string | null {
+	switch (trove.close.kind) {
+		case 'lastTrove':
+			return `This is the last loan on the legacy ${LEGACY.BRANCHES[trove.branchId].name} branch. The protocol doesn't close a branch's last loan unless the branch has shut down.`;
+		case 'unknownManager':
+			return 'This loan was opened through a contract this app doesn\u2019t know, so it can\u2019t close it.';
+	}
+	if (boldBalance < trove.debt) {
+		return `Closing it repays ${formatAmount(trove.debt)} legacy BOLD, and this account has ${formatAmount(boldBalance)}.`;
+	}
+	return null;
+}
+
+export interface LegacyCloseState {
+	trove: LegacyTrove;
+	owner: Address;
+	boldBalance: bigint;
+	borrowerOperations: Address;
+}
+
+/** One legacy trove as a close needs it, read afresh */
+export async function readLegacyClose(
+	branchId: LegacyBranchId,
+	troveId: bigint,
+	account: Address
+): Promise<LegacyCloseState> {
+	const contracts = (await readBranchContracts())[branchId]!;
+	const tm = LEGACY.BRANCHES[branchId].TROVE_MANAGER;
+	const [count, shutdownTime, owner, data, status, managerReceiver, boldBalance] = await read(
+		[
+			{ address: tm, abi: TroveManager as Abi, functionName: 'getTroveIdsCount' },
+			{ address: tm, abi: TroveManager as Abi, functionName: 'shutdownTime' },
+			{
+				address: contracts.troveNFT,
+				abi: TroveNFT as Abi,
+				functionName: 'ownerOf',
+				args: [troveId]
+			},
+			{
+				address: tm,
+				abi: TroveManager as Abi,
+				functionName: 'getLatestTroveData',
+				args: [troveId]
+			},
+			{ address: tm, abi: TroveManager as Abi, functionName: 'getTroveStatus', args: [troveId] },
+			{
+				address: contracts.borrowerOperations,
+				abi: BorrowerOperations as Abi,
+				functionName: 'removeManagerReceiverOf',
+				args: [troveId]
+			},
+			{
+				address: LEGACY.BOLD_TOKEN,
+				abi: erc20Abi as Abi,
+				functionName: 'balanceOf',
+				args: [account]
+			}
+		],
+		'legacy loan'
+	);
+	const [removeManager, receiver] = managerReceiver as readonly [Address, Address];
+	const { entireDebt, entireColl } = data as { entireDebt: bigint; entireColl: bigint };
+	const branch = { troveCount: count as bigint, shutDown: (shutdownTime as bigint) > 0n };
+	return {
+		trove: {
+			branchId,
+			troveId,
+			debt: entireDebt,
+			coll: entireColl,
+			status: Number(status),
+			close: legacyCloseRoute(branchId, branch, removeManager, receiver)
+		},
+		owner: owner as Address,
+		boldBalance: boldBalance as bigint,
+		borrowerOperations: contracts.borrowerOperations
+	};
 }
