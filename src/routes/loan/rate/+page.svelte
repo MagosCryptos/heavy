@@ -447,14 +447,14 @@
 		<ValueUpdate label="Redemption Risk">
 			{#snippet before()}
 				{#if currentExposure}
-					<RiskBadge level={currentExposure.risk} kind="redemption" />
+					<RiskBadge level={currentExposure.risk} kind="redemption" brief />
 				{:else}
 					—
 				{/if}
 			{/snippet}
 			{#snippet after()}
 				{#if newExposure}
-					<RiskBadge level={newExposure.risk} kind="redemption" />
+					<RiskBadge level={newExposure.risk} kind="redemption" brief />
 				{:else}
 					—
 				{/if}

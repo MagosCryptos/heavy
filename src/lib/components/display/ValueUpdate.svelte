@@ -20,10 +20,16 @@
 	<span class="values">
 		{#if before}
 			<span class="before">{@render before()}</span>
-			<span class="arrow" aria-hidden="true">→</span>
-			<span class="visually-hidden">to</span>
 		{/if}
-		<span class="after">{@render after()}</span>
+		<!-- The arrow stays with the value it points to, so a narrow row wraps
+		     before it rather than leaving it at the end of a line -->
+		<span class="to-after">
+			{#if before}
+				<span class="arrow" aria-hidden="true">→</span>
+				<span class="visually-hidden">to</span>
+			{/if}
+			<span class="after">{@render after()}</span>
+		</span>
 	</span>
 </div>
 
@@ -53,6 +59,12 @@
 
 	.before {
 		color: var(--color-content-alt);
+	}
+
+	.to-after {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-8);
 	}
 
 	.arrow {

@@ -530,14 +530,14 @@
 				<ValueUpdate label="Risk Level">
 					{#snippet before()}
 						{#if currentRisk !== null}
-							<RiskBadge level={currentRisk} kind="liquidation" />
+							<RiskBadge level={currentRisk} kind="liquidation" brief />
 						{:else}
 							—
 						{/if}
 					{/snippet}
 					{#snippet after()}
 						{#if projectedRisk !== null}
-							<RiskBadge level={projectedRisk} kind="liquidation" />
+							<RiskBadge level={projectedRisk} kind="liquidation" brief />
 						{:else}
 							—
 						{/if}

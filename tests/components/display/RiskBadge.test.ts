@@ -93,4 +93,16 @@ describe('RiskBadge', () => {
 		unmount(a);
 		unmount(b);
 	});
+	// Before → after rows repeated "Low liquidation risk" twice under a
+	// "Risk Level" label, and the second badge wrapped to its own line
+	it('shows only the level when brief, and still reads out the risk', () => {
+		const target = document.createElement('div');
+		const component = mount(RiskBadge, {
+			target,
+			props: { level: 'low', kind: 'liquidation', brief: true }
+		});
+		expect(target.querySelector('.label')?.textContent).toBe('Low');
+		expect(target.querySelector('.visually-hidden')?.textContent).toBe('liquidation risk');
+		unmount(component);
+	});
 });

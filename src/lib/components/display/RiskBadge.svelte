@@ -4,9 +4,11 @@
 		/** Which risk this is, where a page shows more than one: "Low liquidation risk" */
 		kind?: 'liquidation' | 'redemption';
 		showLabel?: boolean;
+		/** Show only the level ("Low"), where a label beside it names the risk; the rest is still read out */
+		brief?: boolean;
 	}
 
-	let { level, kind, showLabel = true }: Props = $props();
+	let { level, kind, showLabel = true, brief = false }: Props = $props();
 
 	const labels: Record<typeof level, string> = {
 		low: 'Low Risk',
@@ -21,13 +23,20 @@
 		critical: 'Critical'
 	};
 	const text = $derived(kind ? `${levelNames[level]} ${kind} risk` : labels[level]);
+	// What a brief badge leaves out of sight
+	const briefRest = $derived(kind ? `${kind} risk` : 'risk');
 </script>
 
 <div class="risk-badge {level}">
 	<span class="dot" aria-hidden="true"></span>
 	<!-- Without a visible label the level is still read out: the dot's colour
 	     alone carries nothing for a screen reader or a colour-blind reader -->
-	<span class={showLabel ? 'label' : 'visually-hidden'}>{text}</span>
+	{#if brief && showLabel}
+		<span class="label">{levelNames[level]}</span>
+		<span class="visually-hidden">{briefRest}</span>
+	{:else}
+		<span class={showLabel ? 'label' : 'visually-hidden'}>{text}</span>
+	{/if}
 </div>
 
 <style>
