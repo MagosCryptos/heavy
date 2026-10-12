@@ -48,7 +48,8 @@
 		isLeverageZapperReceiver,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
-	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
+	import { getAddressExplorerUrl, getTroveNftExplorerUrl } from '#lib/utils/explorer.js';
+	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import type { Snippet } from 'svelte';
 
 	let { children }: { children: Snippet } = $props();
@@ -211,6 +212,31 @@
 			(userTrove.mightBeLeveraged ? 'multiply' : 'borrow')
 		);
 	});
+
+	// Upstream's loan card menu: a public link, the owner and the trove NFT.
+	// /loan only shows the connected account's loans, so the link anyone
+	// can open is the owner's account page, which lists this loan.
+	let linkCopied = $state(false);
+	let linkCopiedTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function publicLink(owner: Address): string {
+		return new URL(`${resolve('account/')}?address=${owner}`, window.location.href).href;
+	}
+
+	async function copyPublicLink() {
+		if (!wallet.address) return;
+		try {
+			await navigator.clipboard.writeText(publicLink(wallet.address));
+			linkCopied = true;
+			clearTimeout(linkCopiedTimer);
+			linkCopiedTimer = setTimeout(() => (linkCopied = false), 2000);
+		} catch (error) {
+			// Denied permission or an insecure context: don't claim it worked
+			console.error('Failed to copy the public link:', error);
+		}
+	}
+
+	const shortAddress = (address: Address) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 
 	function toggleMode() {
 		if (!userTrove || modeKey === null) return;
@@ -476,6 +502,28 @@
 			</div>
 
 			<div class="loan-mode">
+				<div class="loan-links">
+					{#if wallet.address}
+						<button
+							type="button"
+							class="loan-link"
+							title="A link to this account's positions, which anyone can open"
+							onclick={copyPublicLink}>{linkCopied ? 'Copied' : 'Copy public link'}</button
+						>
+						<a
+							class="loan-link"
+							href={getAddressExplorerUrl(wallet.address)}
+							target="_blank"
+							rel="noopener noreferrer">Owner {shortAddress(wallet.address)} ↗</a
+						>
+					{/if}
+					<a
+						class="loan-link"
+						href={getTroveNftExplorerUrl(loan.branchId, loan.troveId)}
+						target="_blank"
+						rel="noopener noreferrer">NFT ↗</a
+					>
+				</div>
 				<Button variant="tertiary" size="sm" onclick={toggleMode}>
 					{mode === 'multiply' ? 'Show as BOLD loan' : 'Show as Multiply position'}
 				</Button>
@@ -618,7 +666,33 @@
 
 	.loan-mode {
 		display: flex;
-		justify-content: flex-end;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-8);
+	}
+
+	.loan-links {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-4) var(--space-12);
+	}
+
+	.loan-link {
+		padding: 0;
+		font: inherit;
+		font-size: var(--text-sm);
+		color: var(--color-content-alt);
+		text-decoration: none;
+		background: none;
+		border: none;
+		cursor: pointer;
+	}
+
+	.loan-link:hover {
+		color: var(--color-content);
+		text-decoration: underline;
 	}
 
 	.loan-stats {

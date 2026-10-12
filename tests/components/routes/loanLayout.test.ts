@@ -253,6 +253,49 @@ describe('/loan: which loan it shows', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// Upstream's loan card menu. /loan shows only the connected account's
+	// loans, so the link anyone can open is the owner's account page
+	it(
+		'links the owner and the trove NFT on the explorer, and copies a public link',
+		async () => {
+			const written: string[] = [];
+			Object.defineProperty(navigator, 'clipboard', {
+				configurable: true,
+				value: { writeText: async (value: string) => void written.push(value) }
+			});
+			const { BRANCHES } = await import('#lib/web3/env.js');
+			const target = await mountLayout('?coll=2&trove=6');
+			const links = [...target.querySelectorAll<HTMLAnchorElement>('.loan-links a')];
+
+			expect(links.map((a) => [a.textContent?.trim(), a.href, a.target, a.rel])).toEqual([
+				[
+					'Owner 0x1111…1111 ↗',
+					`https://etherscan.io/address/${ACCOUNT}`,
+					'_blank',
+					'noopener noreferrer'
+				],
+				[
+					'NFT ↗',
+					`https://etherscan.io/nft/${BRANCHES[2]!.contracts.TROVE_NFT}/6`,
+					'_blank',
+					'noopener noreferrer'
+				]
+			]);
+
+			const copy = target.querySelector<HTMLButtonElement>('.loan-links button')!;
+			expect(copy.textContent?.trim()).toBe('Copy public link');
+			copy.click();
+			await vi.waitFor(() => expect(written).toHaveLength(1));
+			expect(written[0]).toBe(`${window.location.origin}/account/?address=${ACCOUNT}`);
+			const { flushSync } = await import('svelte');
+			await vi.waitFor(() => {
+				flushSync();
+				expect(copy.textContent?.trim()).toBe('Copied');
+			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'says nothing of redemptions on a loan without any',
 		async () => {
