@@ -11,6 +11,7 @@ const WAD = 10n ** 18n;
 let cleanup: (() => void) | null = null;
 let sbold: Record<string, unknown>;
 let previewDeposit: ReturnType<typeof vi.fn>;
+let previewRedeem: ReturnType<typeof vi.fn>;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
 
@@ -77,6 +78,8 @@ describe('sBOLD page', () => {
 			isFeeNegligible: true
 		});
 
+		previewRedeem = vi.fn().mockResolvedValue({ boldAmount: 0n });
+
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
 				address: ACCOUNT,
@@ -92,7 +95,7 @@ describe('sBOLD page', () => {
 			...(await importOriginal<typeof import('#lib/sbold/index.js')>()),
 			isSboldEnabled: () => true,
 			previewSboldDeposit: previewDeposit,
-			previewSboldRedeem: vi.fn().mockResolvedValue({ boldAmount: 0n })
+			previewSboldRedeem: previewRedeem
 		}));
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
@@ -195,4 +198,52 @@ describe('sBOLD page', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+	// The preview said what the deposit or redemption returns, not what the
+	// position becomes
+	describe('before → after', () => {
+		function row(target: HTMLElement, label: string, part: 'before' | 'after') {
+			const el = [...target.querySelectorAll('.value-update')].find(
+				(r) => r.querySelector('.label')?.textContent?.trim() === label
+			);
+			return el?.querySelector(`.${part}`)?.textContent?.replace(/\s+/g, '');
+		}
+
+		it(
+			'shows the sBOLD balance and BOLD value a deposit leaves',
+			async () => {
+				// 11 BOLD in, 0.1 of fee: 9.9 sBOLD at 1.1
+				previewDeposit.mockResolvedValue({
+					boldAmount: 11n * WAD,
+					sboldAmount: 99n * 10n ** 17n,
+					feeAmount: 10n ** 17n,
+					isFeeNegligible: false
+				});
+				const target = await mountPage();
+				setAmount(target, '11');
+
+				await vi.waitFor(() => expect(row(target, 'sBOLD Balance', 'after')).toBe('~49.9000sBOLD'));
+				expect(row(target, 'sBOLD Balance', 'before')).toBe('40.0000sBOLD');
+				expect(row(target, 'BOLD Value', 'before')).toBe('44.00BOLD');
+				expect(row(target, 'BOLD Value', 'after')).toBe('~54.90BOLD');
+				expect(row(target, 'Entry Fee', 'after')).toBe('0.1000BOLD');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'shows what a redemption leaves',
+			async () => {
+				previewRedeem.mockResolvedValue({ sboldAmount: 10n * WAD, boldAmount: 11n * WAD });
+				const target = await mountPage();
+				button(target, 'Redeem').click();
+				await tick();
+				setAmount(target, '10');
+
+				await vi.waitFor(() => expect(row(target, 'sBOLD Balance', 'after')).toBe('30.0000sBOLD'));
+				expect(row(target, 'BOLD Value', 'after')).toBe('~33.00BOLD');
+				expect(row(target, 'You will receive', 'after')).toBe('11.00BOLD');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 });

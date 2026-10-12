@@ -4,7 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { Screen } from '#lib/components/layout/index.js';
 	import { AmountInput } from '#lib/components/forms/index.js';
-	import { Amount, TokenAmount } from '#lib/components/display/index.js';
+	import { Amount, TokenAmount, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Tabs, TokenIcon, Alert } from '#lib/components/ui/index.js';
 	import { wallet, sbold } from '#lib/stores/index.js';
 	import { isSboldEnabled, previewSboldDeposit, previewSboldRedeem } from '#lib/sbold/index.js';
@@ -272,22 +272,51 @@
 							</div>
 						</div>
 					{:else if depositPreview.current && depositWei > 0n}
-						<div class="preview">
-							<div class="preview-row">
-								<span class="preview-label">You will receive</span>
-								<span class="preview-value">
-									~<Amount value={depositPreview.current.sboldAmount} decimals={4} /> sBOLD
-								</span>
-							</div>
-							{#if !depositPreview.current.isFeeNegligible && depositPreview.current.feeAmount > 0n}
-								<div class="preview-row fee">
-									<span class="preview-label">Entry Fee</span>
-									<span class="preview-value">
-										<Amount value={depositPreview.current.feeAmount} decimals={4} /> BOLD
-									</span>
-								</div>
+						{@const preview = depositPreview.current}
+						<UpdateBox>
+							<ValueUpdate label="You will receive">
+								{#snippet after()}
+									<Amount value={preview.sboldAmount} decimals={4} prefix="~" suffix=" sBOLD" />
+								{/snippet}
+							</ValueUpdate>
+							{#if !preview.isFeeNegligible && preview.feeAmount > 0n}
+								<ValueUpdate label="Entry Fee">
+									{#snippet after()}
+										<Amount value={preview.feeAmount} decimals={4} suffix=" BOLD" />
+									{/snippet}
+								</ValueUpdate>
 							{/if}
-						</div>
+							<ValueUpdate label="sBOLD Balance">
+								{#snippet before()}
+									<Amount value={sbold.sboldBalance} decimals={4} suffix=" sBOLD" />
+								{/snippet}
+								{#snippet after()}
+									<Amount
+										value={sbold.sboldBalance === null
+											? null
+											: sbold.sboldBalance + preview.sboldAmount}
+										decimals={4}
+										prefix="~"
+										suffix=" sBOLD"
+									/>
+								{/snippet}
+							</ValueUpdate>
+							<ValueUpdate label="BOLD Value">
+								{#snippet before()}
+									<Amount value={sbold.boldValue} decimals={2} suffix=" BOLD" />
+								{/snippet}
+								{#snippet after()}
+									<Amount
+										value={sbold.boldValue === null
+											? null
+											: sbold.boldValue + preview.boldAmount - preview.feeAmount}
+										decimals={2}
+										prefix="~"
+										suffix=" BOLD"
+									/>
+								{/snippet}
+							</ValueUpdate>
+						</UpdateBox>
 					{/if}
 
 					{#if !wallet.isConnected}
@@ -327,14 +356,41 @@
 							</div>
 						</div>
 					{:else if redeemPreview.current && redeemWei > 0n}
-						<div class="preview">
-							<div class="preview-row">
-								<span class="preview-label">You will receive</span>
-								<span class="preview-value">
-									<Amount value={redeemPreview.current.boldAmount} decimals={2} /> BOLD
-								</span>
-							</div>
-						</div>
+						{@const preview = redeemPreview.current}
+						<UpdateBox>
+							<ValueUpdate label="You will receive">
+								{#snippet after()}
+									<Amount value={preview.boldAmount} decimals={2} suffix=" BOLD" />
+								{/snippet}
+							</ValueUpdate>
+							<ValueUpdate label="sBOLD Balance">
+								{#snippet before()}
+									<Amount value={sbold.sboldBalance} decimals={4} suffix=" sBOLD" />
+								{/snippet}
+								{#snippet after()}
+									<Amount
+										value={sbold.sboldBalance === null
+											? null
+											: sbold.sboldBalance - preview.sboldAmount}
+										decimals={4}
+										suffix=" sBOLD"
+									/>
+								{/snippet}
+							</ValueUpdate>
+							<ValueUpdate label="BOLD Value">
+								{#snippet before()}
+									<Amount value={sbold.boldValue} decimals={2} suffix=" BOLD" />
+								{/snippet}
+								{#snippet after()}
+									<Amount
+										value={sbold.boldValue === null ? null : sbold.boldValue - preview.boldAmount}
+										decimals={2}
+										prefix="~"
+										suffix=" BOLD"
+									/>
+								{/snippet}
+							</ValueUpdate>
+						</UpdateBox>
 					{/if}
 
 					{#if !wallet.isConnected}
@@ -455,11 +511,6 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-	}
-
-	.preview-row.fee {
-		color: var(--color-content-alt);
-		font-size: var(--text-sm);
 	}
 
 	.preview-label {
