@@ -14,3 +14,7 @@ bun.lockb
 # Contract ABIs. All but SBold.ts are byte-for-byte copies of the reference
 # frontend's (submodules/bold/frontend/app/src/abi), so they still diff cleanly against it
 /src/lib/abi/
+
+# Playwright's output
+/tests/e2e/test-results
+/tests/e2e/playwright-report

@@ -23,6 +23,15 @@ bun run build
 
 The site is written to `build/` as static files. You can preview it with `bun run preview`.
 
+## Testing
+
+```sh
+bun run test:run   # unit, component and integration tests (vitest, jsdom)
+bun run e2e        # browser tests against build/ (Playwright)
+```
+
+`bun run e2e` needs a fresh `bun run build`, Google Chrome installed (it runs the system Chrome, so nothing is downloaded) and the `.env` RPC and subgraph reachable. It serves `build/` at the root and under `/ipfs/bafytest/`, as an IPFS path gateway would, and runs every test at both. Each page loads without an uncaught error or a CSP violation. A test wallet, announced to the app over EIP-6963, records each transaction instead of sending it; tests that need funds give a fresh key a balance through `eth_call` state overrides on the app's RPC requests. Nothing reaches the chain.
+
 ## Deploying
 
 Heavy has no server: every page reads the wallet, the RPC and the subgraph from the browser. Any static file host can serve `build/` as it is, for example Netlify, Cloudflare Pages, GitHub Pages, S3, nginx or an IPFS gateway.
