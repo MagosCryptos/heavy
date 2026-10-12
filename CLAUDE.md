@@ -52,6 +52,7 @@ Uses Svelte 5 runes with class-based stores. Each store is a singleton class usi
 - `shutdown.svelte.ts` - Per-branch shutdown detection (`TroveManager.shutdownTime`)
 - `safetyMode.svelte.ts` - Per-branch TCR vs CCR (recovery-mode) detection
 - `rpcHealth.svelte.ts` / `subgraphHealth.svelte.ts` - Data-source health behind the RPC/subgraph-down banners
+- `legacy.svelte.ts` - The connected account's V2-Legacy positions, behind the legacy banner and `/legacy`
 
 ### Transaction System (`src/lib/transactions/`)
 
@@ -101,7 +102,7 @@ SvelteKit file-based routing:
 - `/multiply/[collateral]` - Leveraged positions
 - `/redeem` - BOLD redemptions; `/redeem/shutdown` urgent redemption on a shut-down branch
 - `/account` - Balances and every position of the connected wallet, or of any account named by `?address=`; read through per-address readers (`readAccountTroves`, `readEarnPositions`, `readGovernanceUserState`), never the account stores
-- `/legacy` - V1 migration (empty stub, not linked from nav)
+- `/legacy` - V2-Legacy positions (the first V2 deployment): close loans, withdraw deposits, unstake LQTY; reached from its banner, not the nav
 - `/transactions` - Current flow status (not linked from nav)
 
 ### Contract ABIs (`src/lib/abi/`)
@@ -121,6 +122,10 @@ A read returns null only when sBOLD is off (`PUBLIC_CONTRACT_SBOLD` unset); a fa
 ### Chain-only Trove Listing (`src/lib/troves/`)
 
 When the subgraph fails, the `troves` store lists the account's troves from the chain (`chainIndex.ts`: owner-index scan, then a sorted-list scan if the TroveNFT balance isn't accounted for) and sets `source: 'chain'` and `unlistedCount`. `lookup.ts` finds a trove by a typed id; only one the account holds is added.
+
+### Legacy (`src/lib/legacy/`, `src/config/legacy.ts`)
+
+V2-Legacy is the first V2 deployment, with its own BOLD, governance and branches; its addresses are in `src/config/legacy.ts`, pinned against the submodule. `positions.ts` reads an account's troves (enumerated on chain), deposits and stake, and gives each trove its close route: the zapper that is its remove manager, BorrowerOperations when it has none, or a refusal (unknown manager, or a branch's last trove, which the protocol won't close before shutdown). `flows/legacy.ts` closes, withdraws and unstakes. `v1.ts` reads what an account still has in Liquity V1, for two info banners. `PUBLIC_LEGACY_CHECK=false` turns the legacy check off.
 
 ### Leverage Utilities (`src/lib/leverage/`)
 
