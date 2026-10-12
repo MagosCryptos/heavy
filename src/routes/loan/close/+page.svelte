@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { Amount, TokenAmount } from '#lib/components/display/index.js';
 	import { Button, Checkbox, Alert } from '#lib/components/ui/index.js';
-	import { wallet, prices, troves } from '#lib/stores/index.js';
+	import { wallet, prices, troves, safetyMode, shutdown } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		txContext,
@@ -23,6 +23,7 @@
 	import { ETH_GAS_COMPENSATION } from '#lib/transactions/constants.js';
 	import { formatEther } from 'viem';
 	import { formatNumber } from '#lib/utils/format.js';
+	import { ccrRestriction } from '#lib/utils/ccr.js';
 
 	// Extra BOLD requested from the collateral swap above the exact debt so a
 	// small price move between quote and execution still covers the debt.
@@ -170,13 +171,28 @@
 			: `plus the ${formatEther(ETH_GAS_COMPENSATION)} ETH gas deposit, returned as ${repayFromCollateral ? 'ETH' : 'WETH'}`
 	);
 
+	// closeTrove requires the branch to stay at CCR or above once the loan's
+	// collateral and debt leave it, unless the branch is shut down (:722). In
+	// Safety Mode that refuses closing any loan whose ratio is above the
+	// branch's. Closing from collateral ends in the same closeTrove.
+	const ccrBlock = $derived(
+		latestDebt === null
+			? null
+			: ccrRestriction(
+					'close',
+					safetyMode.getBranchTotals(loanData.branchId),
+					{ collDecrease: latestDebt.entireColl, debtDecrease: latestDebt.entireDebt },
+					{ shutDown: shutdown.isBranchShutdown(loanData.branchId) }
+				)
+	);
+
 	let confirmed = $state(false);
 	let isSubmitting = $state(false);
 	let closeError = $state('');
 
 	async function handleClose(e: Event) {
 		e.preventDefault();
-		if (!wallet.address || !confirmed || !hasTrove || boldShort) return;
+		if (!wallet.address || !confirmed || !hasTrove || boldShort || ccrBlock) return;
 
 		// Re-read the loan on-chain once it is closed, Retry included. The
 		// subgraph keeps listing it as active until it indexes the close, and
@@ -311,6 +327,10 @@
 		</Alert>
 	{/if}
 
+	{#if ccrBlock}
+		<Alert variant="error" title="Branch collateral ratio too low">{ccrBlock.message}</Alert>
+	{/if}
+
 	<!-- Warning -->
 	<Alert variant="warning" title="Important">
 		This action will close your loan position entirely. You will need to open a new loan if you want
@@ -337,6 +357,7 @@
 				isSubmitting ||
 				!hasTrove ||
 				boldShort ||
+				ccrBlock !== null ||
 				(repayFromCollateral && (quoteState !== 'idle' || closeQuote === null))}
 			onclick={handleClose}
 		>

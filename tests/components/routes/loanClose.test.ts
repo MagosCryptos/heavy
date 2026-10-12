@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { FormattedTrove } from '#lib/graphql/index.js';
+import type { BranchTotals } from '#lib/utils/ccr.js';
 import type { LoanView } from '#lib/utils/loanView.js';
 
 /**
@@ -67,6 +68,10 @@ let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockGetLatestTroveData: ReturnType<typeof vi.fn>;
 let mockQuoteExactOutput: ReturnType<typeof vi.fn>;
 let boldBalance: bigint;
+// The branch's totals in the safety-mode store (null = never read), and
+// whether it is shut down
+let branchTotals: BranchTotals | null;
+let isShutdown: boolean;
 let cleanup: (() => void) | null = null;
 
 // Mounting a route page pulls the whole form tree.
@@ -116,6 +121,8 @@ describe('close loan tab', () => {
 
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		boldBalance = 50_000n * WAD;
+		branchTotals = null;
+		isShutdown = false;
 		mockGetLatestTroveData = vi.fn().mockResolvedValue(latestTroveData);
 		mockQuoteExactOutput = vi.fn().mockResolvedValue(5n * WAD);
 
@@ -128,7 +135,9 @@ describe('close loan tab', () => {
 				onContextChange: () => () => {}
 			},
 			prices: { getPrice: () => 2000 },
-			troves: { fetchLiveData: vi.fn() }
+			troves: { fetchLiveData: vi.fn() },
+			safetyMode: { getBranchTotals: () => branchTotals },
+			shutdown: { isBranchShutdown: () => isShutdown }
 		}));
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
@@ -322,4 +331,61 @@ describe('close loan tab', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+	// closeTrove requires the branch to stay at CCR or above once the loan
+	// leaves it, unless the branch is shut down (:722). Upstream lets it
+	// revert; Heavy refuses it with the reason (P5).
+	describe('below the critical collateral ratio', () => {
+		// 1,000 ETH at $2,000 against 1.4M BOLD: 142.8%, under 150%. The loan,
+		// at 199.6%, is above it, so closing lowers the branch further.
+		const belowCcr: BranchTotals = {
+			totalColl: 1000n * WAD,
+			totalDebt: 1_400_000n * WAD,
+			price: 2000n * WAD,
+			ccr: 15n * 10n ** 17n
+		};
+
+		it(
+			'refuses to close, and says what is still possible',
+			async () => {
+				branchTotals = belowCcr;
+				const target = await mountPage();
+				await vi.waitFor(() =>
+					expect(target.textContent).toContain('Branch collateral ratio too low')
+				);
+				expect(target.textContent).toContain(
+					'A loan can be closed only if the branch stays at 150% or more, and closing this one would leave it at 142.4%.'
+				);
+				await confirm(target);
+				expect(closeButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'closes on a shut-down branch, which skips the check',
+			async () => {
+				branchTotals = belowCcr;
+				isShutdown = true;
+				const target = await mountPage();
+				await vi.waitFor(() => expect(mockGetLatestTroveData).toHaveBeenCalled());
+				await confirm(target);
+				await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+				expect(target.textContent).not.toContain('Branch collateral ratio too low');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'closes when the branch is above CCR',
+			async () => {
+				branchTotals = { ...belowCcr, totalDebt: 1_200_000n * WAD };
+				const target = await mountPage();
+				await vi.waitFor(() => expect(mockGetLatestTroveData).toHaveBeenCalled());
+				await confirm(target);
+				await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+				expect(target.textContent).not.toContain('Branch collateral ratio too low');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 });
