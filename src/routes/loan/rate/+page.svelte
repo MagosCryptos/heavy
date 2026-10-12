@@ -2,7 +2,7 @@
 	import { InterestRateField } from '#lib/components/forms/index.js';
 	import { Amount } from '#lib/components/display/index.js';
 	import { Button, Alert } from '#lib/components/ui/index.js';
-	import { wallet, troves, prices } from '#lib/stores/index.js';
+	import { wallet, troves, prices, safetyMode } from '#lib/stores/index.js';
 	import type { CollateralSymbol, Delegate } from '#lib/types/index.js';
 	import type { FormattedTrove } from '#lib/graphql/index.js';
 	import {
@@ -29,6 +29,7 @@
 		INVALID_NUMBER_MESSAGE
 	} from '#lib/utils/decimal.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { ccrRestriction } from '#lib/utils/ccr.js';
 	import { isValidInterestRate, meetsMinCollateralRatio } from '#lib/validation/position.js';
 	import { batchCollateralRatioMessage } from '#lib/utils/risk.js';
 	import { getLoanContext } from '../+layout.svelte';
@@ -207,11 +208,41 @@
 			)
 	);
 
+	// The changes that charge the upfront fee, and with it BorrowerOperations'
+	// check that the branch ends at CCR or above (_applyUpfrontFee :1186):
+	// joining or switching a delegate, always; a manual change inside the
+	// cooldown, unless it leaves a batch at the batch's own rate. In Safety
+	// Mode every one of them reverts; otherwise, one whose fee would push the
+	// branch under CCR. An unknown cooldown doesn't block.
+	const chargesFee = $derived(
+		rateMode === 'delegate'
+			? selectedDelegate !== null
+			: isValidManualChange && isWithinCooldown && !(isInBatch && keepingRate)
+	);
+	const ccrBlock = $derived(
+		hasTrove && !isZombie && chargesFee
+			? ccrRestriction('fee', safetyMode.getBranchTotals(loan.branchId), {
+					upfrontFee: upfrontFee.current ?? 0n
+				})
+			: null
+	);
+	// What is still possible without the fee
+	const ccrHint = $derived(
+		rateMode === 'delegate'
+			? 'Joining or switching a delegate always charges one.'
+			: isInBatch
+				? `Leaving your delegate at its current rate is free, and so is any rate in ${cooldownRemaining}.`
+				: `The rate can be changed without a fee in ${cooldownRemaining}.`
+	);
+
 	const isValidDelegateChange = $derived(
 		wallet.isConnected && selectedDelegate !== null && !belowBatchFloor
 	);
 	const isValidChange = $derived(
-		hasTrove && !isZombie && (rateMode === 'manual' ? isValidManualChange : isValidDelegateChange)
+		hasTrove &&
+			!isZombie &&
+			(rateMode === 'manual' ? isValidManualChange : isValidDelegateChange) &&
+			ccrBlock === null
 	);
 
 	function handleDelegateSelect(delegate: Delegate) {
@@ -425,6 +456,13 @@
 		<Alert variant="error" title="Not enough collateral for a batch">
 			{batchCollateralRatioMessage(loan.branchId)} Add collateral or repay debt on the Update Loan tab
 			first.
+		</Alert>
+	{/if}
+
+	{#if ccrBlock}
+		<Alert variant="error" title="Branch collateral ratio too low">
+			{ccrBlock.message}
+			{ccrHint}
 		</Alert>
 	{/if}
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { parseEther } from 'viem';
 import type { FormattedTrove } from '#lib/graphql/index.js';
+import type { BranchTotals } from '#lib/utils/ccr.js';
 import type { LoanView } from '#lib/utils/loanView.js';
 import type { Delegate } from '#lib/types/index.js';
 
@@ -73,6 +74,8 @@ let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockPredictRemoveFromBatchFee: ReturnType<typeof vi.fn>;
 // The ETH price: 10 ETH against 10,000 BOLD is a 200% collateral ratio at 2,000
 let ethPrice = 2000;
+// The branch's totals in the safety-mode store; null = never read
+let branchTotals: BranchTotals | null;
 
 let cleanup: (() => void) | null = null;
 
@@ -152,6 +155,7 @@ describe('loan rate page', () => {
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		mockPredictRemoveFromBatchFee = vi.fn().mockResolvedValue(0n);
 		ethPrice = 2000;
+		branchTotals = null;
 
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
@@ -163,6 +167,7 @@ describe('loan rate page', () => {
 			},
 			troves: { fetchLiveData: vi.fn() },
 			prices: { getPrice: () => ethPrice },
+			safetyMode: { getBranchTotals: () => branchTotals },
 			protocolStats: {
 				loading: false,
 				lastUpdated: new Date(),
@@ -512,6 +517,98 @@ describe('loan rate page', () => {
 				expect(previewValue(target, 'New Rate')).toBe('6.00%');
 				expect(target.textContent).toContain('No upfront fee');
 				expect(target.textContent).not.toContain('Delegating is not free');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+	// Every change that charges the upfront fee also needs the branch to end
+	// at CCR or above (_applyUpfrontFee), so in Safety Mode it reverts: a
+	// rate change inside the cooldown, and any delegate join or switch
+	describe('below the critical collateral ratio', () => {
+		// 1,000 ETH at $2,000 against 1.4M BOLD: 142.8%, under 150%
+		const belowCcr: BranchTotals = {
+			totalColl: 1000n * WAD,
+			totalDebt: 1_400_000n * WAD,
+			price: 2000n * WAD,
+			ccr: 15n * 10n ** 17n
+		};
+		// A day ago: inside the 7-day cooldown
+		const recentlyAdjusted = () =>
+			makeTrove({ lastInterestRateAdjTime: BigInt(Math.floor(Date.now() / 1000) - 86400) });
+
+		it(
+			'refuses a rate change inside the cooldown, and says when it is free',
+			async () => {
+				branchTotals = belowCcr;
+				const target = await mountPage(recentlyAdjusted());
+				setRate(target, '7');
+				await vi.waitFor(() =>
+					expect(target.textContent).toContain('Branch collateral ratio too low')
+				);
+				expect(target.textContent).toContain("isn't allowed until the branch is back at 150%");
+				expect(target.textContent).toContain('The rate can be changed without a fee in 6d');
+				expect(submitButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'allows the same change above CCR, and a change after the cooldown below it',
+			async () => {
+				branchTotals = { ...belowCcr, totalDebt: 1_200_000n * WAD };
+				const above = await mountPage(recentlyAdjusted());
+				setRate(above, '7');
+				await vi.waitFor(() => expect(submitButton(above).disabled).toBe(false));
+				expect(above.textContent).not.toContain('Branch collateral ratio too low');
+				cleanup?.();
+
+				// lastInterestRateAdjTime 0: the cooldown ended long ago
+				branchTotals = belowCcr;
+				const free = await mountPage(makeTrove());
+				setRate(free, '7');
+				await vi.waitFor(() => expect(submitButton(free).disabled).toBe(false));
+				expect(free.textContent).not.toContain('Branch collateral ratio too low');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'refuses joining a delegate, which always charges the fee',
+			async () => {
+				branchTotals = belowCcr;
+				const target = await mountPage(makeTrove());
+				await pickDelegate(target);
+				await vi.waitFor(() =>
+					expect(target.textContent).toContain(
+						'Joining or switching a delegate always charges one.'
+					)
+				);
+				expect(submitButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			"allows leaving a delegate at the batch's rate inside the cooldown",
+			async () => {
+				branchTotals = belowCcr;
+				const target = await mountPage(
+					makeTrove({
+						isInBatch: true,
+						batchManager: '0x3333333333333333333333333333333333333333',
+						lastInterestRateAdjTime: BigInt(Math.floor(Date.now() / 1000) - 86400)
+					})
+				);
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				expect(submitButton(target).textContent?.trim()).toBe('Remove Delegate');
+				expect(target.textContent).not.toContain('Branch collateral ratio too low');
+
+				// At another rate, the cooldown charges the fee
+				setRate(target, '7');
+				await vi.waitFor(() =>
+					expect(target.textContent).toContain('Leaving your delegate at its current rate is free')
+				);
+				expect(submitButton(target).disabled).toBe(true);
 			},
 			MOUNT_TEST_TIMEOUT
 		);
