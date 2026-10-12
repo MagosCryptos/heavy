@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Delegate } from '#lib/types/index.js';
+import type { BranchTotals } from '#lib/utils/ccr.js';
 
 /**
  * The borrow form turns typed text into the open's calldata. These tests
@@ -30,6 +31,8 @@ let mockPredictFee: ReturnType<typeof vi.fn>;
 let collateral = 'eth';
 // The wallet's ETH; on the ETH branch the collateral balance is 100 ETH
 let ethBalance: bigint | undefined;
+// The ETH branch's totals in the safety-mode store; null = never read
+let branchTotals: BranchTotals | null;
 let cleanup: (() => void) | null = null;
 
 // Mounting a route page pulls the whole form tree.
@@ -100,6 +103,7 @@ describe('borrow form: typed amounts to calldata', () => {
 		mockPredictFee = vi.fn().mockResolvedValue(0n);
 		collateral = 'eth';
 		ethBalance = undefined;
+		branchTotals = null;
 
 		vi.doMock('$app/state', () => ({
 			page: {
@@ -125,6 +129,7 @@ describe('borrow form: typed amounts to calldata', () => {
 			},
 			prices: { formattedPrices: { ETH: 2500, WSTETH: 3000 } },
 			shutdown: { isBranchShutdown: () => false },
+			safetyMode: { getBranchTotals: () => branchTotals },
 			protocolStats: {
 				loading: false,
 				lastUpdated: new Date(),
@@ -311,4 +316,49 @@ describe('borrow form: typed amounts to calldata', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+	// Below CCR, a new loan has to bring the branch back to CCR
+	// (BorrowerOperations :360). The open reverted TCRBelowCCR; on an LST
+	// branch, only after the approval was mined.
+	describe('below the critical collateral ratio', () => {
+		// 1,000 ETH at $2,500 against 1.75M BOLD: 142.8%, under 150%
+		const belowCcr: BranchTotals = {
+			totalColl: 1000n * WAD,
+			totalDebt: 1_750_000n * WAD,
+			price: 2500n * WAD,
+			ccr: 15n * 10n ** 17n
+		};
+
+		it(
+			'refuses a loan that leaves the branch under CCR, and allows one that restores it',
+			async () => {
+				branchTotals = belowCcr;
+				const target = await mountPage();
+				fill(target, ['1', '2000', '5']);
+				await vi.waitFor(() =>
+					expect(target.textContent).toContain('Branch collateral ratio too low')
+				);
+				expect(target.textContent).toContain('This branch is in Safety Mode');
+				expect(target.textContent).toContain('would leave it at 142.8%');
+				expect(submitButton(target).disabled).toBe(true);
+
+				// 90 ETH more lifts the branch to 155.5%
+				fill(target, ['90', '2000', '5']);
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				expect(target.textContent).not.toContain('Branch collateral ratio too low');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'leaves the same loan alone when the branch is above CCR',
+			async () => {
+				branchTotals = { ...belowCcr, totalDebt: 1_500_000n * WAD };
+				const target = await mountPage();
+				fill(target, ['1', '2000', '5']);
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				expect(target.textContent).not.toContain('Branch collateral ratio too low');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 });

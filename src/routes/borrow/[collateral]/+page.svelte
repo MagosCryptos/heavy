@@ -12,7 +12,7 @@
 	} from '#lib/components/forms/index.js';
 	import { Amount, RiskBadge } from '#lib/components/display/index.js';
 	import { Button, Alert } from '#lib/components/ui/index.js';
-	import { wallet, prices, shutdown, liquityStats } from '#lib/stores/index.js';
+	import { wallet, prices, shutdown, liquityStats, safetyMode } from '#lib/stores/index.js';
 	import {
 		txContext,
 		describeFlowStartError,
@@ -40,6 +40,7 @@
 		isValidInterestRate
 	} from '#lib/validation/position.js';
 	import { ETH_GAS_COMPENSATION } from '#lib/transactions/constants.js';
+	import { ccrRestriction } from '#lib/utils/ccr.js';
 	import {
 		exceedsBalance,
 		insufficientBalanceMessage,
@@ -215,6 +216,19 @@
 			!meetsMinCollateralRatio(depositValue, debtValue, branchId, true)
 	);
 
+	// A new loan must leave the branch's collateral ratio at CCR or above, in
+	// Safety Mode too (BorrowerOperations :360). Without a fee prediction yet,
+	// the loan is judged without it; the simulation is the backstop.
+	const ccrBlock = $derived(
+		depositWei !== null && depositWei > 0n && borrowWei !== null && borrowWei > 0n
+			? ccrRestriction('open', safetyMode.getBranchTotals(branchId), {
+					collIncrease: depositWei,
+					debtIncrease: borrowWei,
+					upfrontFee: upfrontFee.current ?? 0n
+				})
+			: null
+	);
+
 	// Validation
 	const isValidForm = $derived(
 		wallet.isConnected &&
@@ -235,7 +249,8 @@
 			(!requiresRiskAcknowledgment(status) || acknowledged) &&
 			status !== 'liquidatable' &&
 			status !== 'underwater' &&
-			!belowBatchFloor
+			!belowBatchFloor &&
+			ccrBlock === null
 	);
 
 	async function handleSubmit(e: Event) {
@@ -409,6 +424,10 @@
 			<Alert variant="error" title="Branch Shutdown">
 				The {collateral} branch is in shutdown mode. New loans cannot be opened on this branch.
 			</Alert>
+		{/if}
+
+		{#if ccrBlock}
+			<Alert variant="error" title="Branch collateral ratio too low">{ccrBlock.message}</Alert>
 		{/if}
 
 		<!-- Liquidation-risk acknowledgment gate -->

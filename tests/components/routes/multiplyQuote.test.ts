@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Delegate } from '#lib/types/index.js';
+import type { BranchTotals } from '#lib/utils/ccr.js';
 
 /**
  * The multiply form quotes the swap as the user types and previews the
@@ -30,6 +31,8 @@ const delegate: Delegate = {
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockCalculateLeverageParams: ReturnType<typeof vi.fn>;
 let collateral = 'eth';
+// The branch's totals in the safety-mode store; null = never read
+let branchTotals: BranchTotals | null;
 
 // Unmounting has to happen even when a test fails or times out: a page left
 // mounted keeps its effects running into the next test.
@@ -110,6 +113,7 @@ describe('multiply form: preview and submit from the quote', () => {
 		vi.resetModules();
 
 		collateral = 'eth';
+		branchTotals = null;
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		mockCalculateLeverageParams = vi.fn();
 
@@ -134,6 +138,7 @@ describe('multiply form: preview and submit from the quote', () => {
 			},
 			prices: { getPrice: () => 2000 },
 			shutdown: { isBranchShutdown: () => false },
+			safetyMode: { getBranchTotals: () => branchTotals },
 			protocolStats: {
 				loading: false,
 				lastUpdated: new Date(),
@@ -476,6 +481,62 @@ describe('multiply form: preview and submit from the quote', () => {
 
 				// 2,200 BOLD × 110% over 2 ETH
 				await vi.waitFor(() => expect(liquidationField(target).value).toBe('1210.00'), QUOTE_WAIT);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+	// Below CCR, a new position has to bring the branch back to CCR
+	// (BorrowerOperations :360); the open reverted TCRBelowCCR
+	describe('below the critical collateral ratio', () => {
+		// 1,000 ETH at $2,000 against 1.4M BOLD: 142.8%, under 150%
+		const belowCcr: BranchTotals = {
+			totalColl: 1000n * E18,
+			totalDebt: 1_400_000n * E18,
+			price: 2000n * E18,
+			ccr: 15n * 10n ** 17n
+		};
+
+		function quoteTwoX() {
+			// 5 ETH at 2x: 10 ETH of collateral against 10,000 BOLD
+			mockCalculateLeverageParams.mockResolvedValue({
+				flashLoanAmount: 5n * E18,
+				boldAmount: 10_000n * E18,
+				totalDeposit: 10n * E18,
+				priceImpact: 0.001
+			});
+		}
+
+		it(
+			'refuses a position that leaves the branch under CCR',
+			async () => {
+				branchTotals = belowCcr;
+				quoteTwoX();
+				const target = await mountPage();
+				setInput(deposit(target), '5');
+				setInput(target.querySelector('input[type="range"]'), '2');
+
+				await vi.waitFor(
+					() => expect(summaryValue(target, 'Debt')).toBe('10,000.00 BOLD'),
+					QUOTE_WAIT
+				);
+				expect(target.textContent).toContain('Branch collateral ratio too low');
+				expect(target.textContent).toContain('would leave it at 143.2%');
+				expect(submitButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'leaves the same position alone when the branch is above CCR',
+			async () => {
+				branchTotals = { ...belowCcr, totalDebt: 1_200_000n * E18 };
+				quoteTwoX();
+				const target = await mountPage();
+				setInput(deposit(target), '5');
+				setInput(target.querySelector('input[type="range"]'), '2');
+
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false), QUOTE_WAIT);
+				expect(target.textContent).not.toContain('Branch collateral ratio too low');
 			},
 			MOUNT_TEST_TIMEOUT
 		);

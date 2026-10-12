@@ -13,7 +13,7 @@
 	} from '#lib/components/forms/index.js';
 	import { Amount, RiskBadge } from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
-	import { wallet, prices, shutdown, liquityStats } from '#lib/stores/index.js';
+	import { wallet, prices, shutdown, liquityStats, safetyMode } from '#lib/stores/index.js';
 	import {
 		txContext,
 		describeFlowStartError,
@@ -46,6 +46,7 @@
 		isValidInterestRate
 	} from '#lib/validation/position.js';
 	import { ETH_GAS_COMPENSATION } from '#lib/transactions/constants.js';
+	import { ccrRestriction } from '#lib/utils/ccr.js';
 	import {
 		exceedsBalance,
 		insufficientBalanceMessage,
@@ -294,6 +295,27 @@
 			!meetsMinCollateralRatio(totalExposure * collateralPrice, debtAmount, branchId, true)
 	);
 
+	// A new position must leave the branch's collateral ratio at CCR or above,
+	// in Safety Mode too (BorrowerOperations :360). Its collateral is the
+	// deposit plus the flash-loaned collateral; until the quote is in, the
+	// oracle estimate stands in, as it does in the summary.
+	const ccrBlock = $derived.by(() => {
+		if (depositWei === null || depositWei <= 0n || borrowedWei <= 0n) return null;
+		let collIncrease: bigint;
+		try {
+			collIncrease = currentQuote
+				? currentQuote.totalDeposit
+				: parseEther(totalExposure.toFixed(18));
+		} catch {
+			return null;
+		}
+		return ccrRestriction('open', safetyMode.getBranchTotals(branchId), {
+			collIncrease,
+			debtIncrease: borrowedWei,
+			upfrontFee: upfrontFee.current ?? 0n
+		});
+	});
+
 	// Validation
 	const isValidPosition = $derived(
 		wallet.isConnected &&
@@ -315,7 +337,8 @@
 			(!requiresRiskAcknowledgment(status) || acknowledged) &&
 			status !== 'liquidatable' &&
 			status !== 'underwater' &&
-			!belowBatchFloor
+			!belowBatchFloor &&
+			ccrBlock === null
 	);
 
 	async function handleSubmit(e: Event) {
@@ -564,6 +587,10 @@
 
 		{#if startError}
 			<Alert variant="error" title="Transaction not started">{startError}</Alert>
+		{/if}
+
+		{#if ccrBlock}
+			<Alert variant="error" title="Branch collateral ratio too low">{ccrBlock.message}</Alert>
 		{/if}
 
 		<!-- Liquidation-risk acknowledgment gate -->
