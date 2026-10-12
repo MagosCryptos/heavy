@@ -1,6 +1,13 @@
 <script lang="ts">
+	import { formatAmountParts, formatFullAmount } from '#lib/utils/format.js';
+
 	interface Props {
-		value: number | string;
+		/**
+		 * A bigint is formatted exactly, from `units` decimals (18 for tokens);
+		 * pass it raw rather than converting it first. null shows "—".
+		 */
+		value: bigint | number | null | undefined;
+		units?: number;
 		decimals?: number;
 		prefix?: string;
 		suffix?: string;
@@ -10,6 +17,7 @@
 
 	let {
 		value,
+		units = 18,
 		decimals = 2,
 		prefix = '',
 		suffix = '',
@@ -17,37 +25,30 @@
 		size = 'md'
 	}: Props = $props();
 
-	const numValue = $derived(typeof value === 'string' ? parseFloat(value) : value);
-
-	const formattedValue = $derived.by(() => {
-		if (isNaN(numValue)) return '—';
-
-		if (compact) {
-			// Compare on magnitude so large negatives compact too, and honor the
-			// `decimals` prop rather than a hardcoded 2.
-			const abs = Math.abs(numValue);
-			if (abs >= 1_000_000_000) {
-				return (numValue / 1_000_000_000).toFixed(decimals) + 'B';
-			}
-			if (abs >= 1_000_000) {
-				return (numValue / 1_000_000).toFixed(decimals) + 'M';
-			}
-			if (abs >= 1_000) {
-				return (numValue / 1_000).toFixed(decimals) + 'K';
-			}
-		}
-
-		return numValue.toLocaleString('en-US', {
-			minimumFractionDigits: decimals,
-			maximumFractionDigits: decimals
-		});
-	});
+	const parts = $derived(
+		value === null || value === undefined
+			? null
+			: formatAmountParts(value, { decimals, units, compact })
+	);
+	// A positive value that rounds to zero reads "<0.01" (or "<$0.01")
+	const shownPrefix = $derived(parts?.dust && prefix ? `<${prefix}` : prefix);
+	const shownValue = $derived(
+		parts === null ? '—' : parts.dust && !prefix ? `<${parts.text}` : parts.text
+	);
+	// Every digit of a bigint, for the hover
+	const title = $derived(
+		typeof value === 'bigint' ? `${prefix}${formatFullAmount(value, units)}${suffix}` : undefined
+	);
 </script>
 
-<span class="amount {size}">
-	{#if prefix}<span class="prefix">{prefix}</span>{/if}
-	<span class="value">{formattedValue}</span>
-	{#if suffix}<span class="suffix">{suffix}</span>{/if}
+<span class="amount {size}" {title}>
+	{#if parts === null}
+		<span class="value">—</span>
+	{:else}
+		{#if shownPrefix}<span class="prefix">{shownPrefix}</span>{/if}
+		<span class="value">{shownValue}</span>
+		{#if suffix}<span class="suffix">{suffix}</span>{/if}
+	{/if}
 </span>
 
 <style>

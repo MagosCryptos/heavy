@@ -3,7 +3,9 @@
 	import Amount from './Amount.svelte';
 
 	interface Props {
-		value: number | string;
+		/** A raw bigint (with `units` decimals) is formatted exactly; see Amount */
+		value: bigint | number | null | undefined;
+		units?: number;
 		symbol: string;
 		decimals?: number;
 		showIcon?: boolean;
@@ -13,6 +15,7 @@
 
 	let {
 		value,
+		units = 18,
 		symbol,
 		decimals = 4,
 		showIcon = true,
@@ -28,7 +31,7 @@
 		{#if showIcon}
 			<TokenIcon {symbol} size={iconSize} />
 		{/if}
-		<Amount {value} {decimals} {size} />
+		<Amount {value} {units} {decimals} {size} />
 		<span class="symbol">{symbol}</span>
 	</div>
 	{#if secondaryValue}
