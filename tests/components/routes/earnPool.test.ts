@@ -14,6 +14,7 @@ const BOLD_BALANCE = 10_000n * WAD;
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockFetchEarnPositions: ReturnType<typeof vi.fn>;
 let mockGoto: ReturnType<typeof vi.fn>;
+let mockReadBoldBalance: ReturnType<typeof vi.fn>;
 let poolParam: string;
 let earnPositions: EarnPosition[];
 // The pool's total BOLD deposits; null = not loaded
@@ -80,6 +81,7 @@ beforeEach(() => {
 	mockStartFlow = vi.fn().mockResolvedValue(true);
 	mockFetchEarnPositions = vi.fn();
 	mockGoto = vi.fn();
+	mockReadBoldBalance = vi.fn().mockResolvedValue(BOLD_BALANCE);
 	poolParam = 'eth';
 	earnPositions = [];
 	poolTotal = 100_000n * WAD;
@@ -119,7 +121,7 @@ beforeEach(() => {
 
 	vi.doMock('#lib/web3/index.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/web3/index.js')>()),
-		readBoldBalance: vi.fn().mockResolvedValue(BOLD_BALANCE)
+		readBoldBalance: mockReadBoldBalance
 	}));
 });
 
@@ -339,6 +341,15 @@ describe('earn pool page: claim and compound', () => {
 				account: ACCOUNT,
 				branchId: 0
 			});
+
+			// The claim pays the BOLD yield into the wallet: once confirmed,
+			// the deposit and the wallet balance are read again
+			const reads = mockReadBoldBalance.mock.calls.length;
+			const [, , options] = mockStartFlow.mock.calls[0]!;
+			options.onSuccess();
+			await settle();
+			expect(mockFetchEarnPositions).toHaveBeenCalledTimes(2);
+			expect(mockReadBoldBalance.mock.calls.length).toBe(reads + 1);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

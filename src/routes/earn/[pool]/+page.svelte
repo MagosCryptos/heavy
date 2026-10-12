@@ -213,7 +213,12 @@
 
 	async function handleClaim() {
 		if (!wallet.address || !hasRewards) return;
-		const onSuccess = () => positions.fetchEarnPositions();
+		// A claim pays the BOLD yield into the wallet, which the deposit
+		// tab's balance and Max show
+		const onSuccess = () => {
+			positions.fetchEarnPositions();
+			boldBalance.refresh();
+		};
 
 		isSubmitting = true;
 		startError = null;
