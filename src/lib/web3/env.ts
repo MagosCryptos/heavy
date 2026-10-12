@@ -15,6 +15,7 @@ import {
 	PUBLIC_YBOLD_ENABLED,
 	PUBLIC_YBOLD_URL,
 	PUBLIC_AIRDROP_VAULTS_URL,
+	PUBLIC_LEGACY_CHECK,
 	PUBLIC_CHAIN_ID,
 	PUBLIC_CHAIN_NAME,
 	PUBLIC_CHAIN_RPC_URL,
@@ -119,9 +120,19 @@ export const YBOLD_URL =
 // table (optional; empty leaves them off). See earn/airdropVaults.ts.
 export const AIRDROP_VAULTS_URL = PUBLIC_AIRDROP_VAULTS_URL || '';
 
+// Whether to look for the account's positions on Liquity V2-Legacy (on by
+// default, as upstream; 'false' turns it off). Mainnet only: the legacy
+// contracts in src/config/legacy.ts are mainnet's.
+export const LEGACY_CHECK = PUBLIC_LEGACY_CHECK !== 'false';
+
 // Check if SBOLD is enabled (address is configured)
 export function isSboldEnabled(): boolean {
 	return SBOLD_ADDRESS !== null;
+}
+
+// Check for V2-Legacy positions
+export function isLegacyCheckEnabled(): boolean {
+	return LEGACY_CHECK && CHAIN_CONFIG.id === 1;
 }
 
 // Check if YBOLD is enabled

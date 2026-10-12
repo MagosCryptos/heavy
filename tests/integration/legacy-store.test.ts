@@ -1,0 +1,92 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import type { LegacyPositions } from '#lib/legacy/positions.js';
+
+/** The connected account's V2-Legacy positions, behind the banner and /legacy */
+
+const A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as const;
+const B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
+
+const readLegacyPositions = vi.fn<(account: string) => Promise<LegacyPositions>>();
+vi.mock('#lib/legacy/positions.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/legacy/positions.js')>()),
+	readLegacyPositions: (account: string) => readLegacyPositions(account)
+}));
+let enabled = true;
+vi.mock('#lib/web3/env.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/web3/env.js')>()),
+	isLegacyCheckEnabled: () => enabled
+}));
+
+const { legacy } = await import('#lib/stores/legacy.svelte.js');
+
+function positions(staked: bigint): LegacyPositions {
+	return {
+		branches: [],
+		troves: [],
+		spDeposits: [],
+		stake: { staked, allocated: 0n, votedInitiatives: [], allocationsKnown: true },
+		boldBalance: 0n
+	};
+}
+
+beforeEach(() => {
+	legacy.clear();
+	readLegacyPositions.mockReset();
+	enabled = true;
+	vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+describe('legacy store', () => {
+	it("holds the account's positions, and whether it has any", async () => {
+		readLegacyPositions.mockResolvedValue(positions(5n));
+		await legacy.fetch(A);
+
+		expect(readLegacyPositions).toHaveBeenCalledWith(A);
+		expect(legacy.hasAny).toBe(true);
+
+		readLegacyPositions.mockResolvedValue(positions(0n));
+		await legacy.fetch(A);
+		expect(legacy.hasAny).toBe(false);
+	});
+
+	it("doesn't let a slow read for the previous account land over the current one", async () => {
+		let resolveA: (p: LegacyPositions) => void = () => {};
+		readLegacyPositions.mockImplementation((account) =>
+			account === A
+				? new Promise((resolve) => (resolveA = resolve))
+				: Promise.resolve(positions(0n))
+		);
+		const slow = legacy.fetch(A);
+		await legacy.fetch(B);
+		resolveA(positions(5n));
+		await slow;
+
+		expect(legacy.hasAny).toBe(false);
+		expect(legacy.loading).toBe(false);
+	});
+
+	it("drops another account's positions as soon as it starts reading", async () => {
+		readLegacyPositions.mockResolvedValue(positions(5n));
+		await legacy.fetch(A);
+		readLegacyPositions.mockReturnValue(new Promise(() => {}));
+		void legacy.fetch(B);
+
+		expect(legacy.positions).toBe(null);
+		expect(legacy.loading).toBe(true);
+	});
+
+	it('says when the read failed', async () => {
+		readLegacyPositions.mockRejectedValue(new Error('429'));
+		await legacy.fetch(A);
+
+		expect(legacy.error?.message).toBe('429');
+		expect(legacy.positions).toBe(null);
+	});
+
+	it('reads nothing when the check is off', async () => {
+		enabled = false;
+		await legacy.fetch(A);
+
+		expect(readLegacyPositions).not.toHaveBeenCalled();
+	});
+});

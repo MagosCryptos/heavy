@@ -15,3 +15,4 @@ export { subgraphHealth } from './subgraphHealth.svelte';
 export { rpcHealth } from './rpcHealth.svelte';
 export { clearAccountData, watchAccountData } from './accountData';
 export { dataSources } from './dataSources.svelte';
+export { legacy } from './legacy.svelte';

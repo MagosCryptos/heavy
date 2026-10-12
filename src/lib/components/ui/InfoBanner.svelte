@@ -9,6 +9,8 @@
 		/** Shown instead of the message and linkLabel on narrow screens, on one line */
 		linkLabelMobile?: string;
 		linkHref?: string;
+		/** false for a link within the app, which opens in place */
+		linkExternal?: boolean;
 		/** A button after the message, for an action in the app */
 		actionLabel?: string;
 		onAction?: () => void;
@@ -24,6 +26,7 @@
 		linkLabel,
 		linkLabelMobile,
 		linkHref,
+		linkExternal = true,
 		actionLabel,
 		onAction,
 		variant = 'warning',
@@ -51,7 +54,12 @@
 			{@render message()}
 		</span>
 		{#if linkLabel && linkHref}
-			<a href={linkHref} target="_blank" rel="noopener noreferrer" class="link">
+			<a
+				href={linkHref}
+				target={linkExternal ? '_blank' : undefined}
+				rel={linkExternal ? 'noopener noreferrer' : undefined}
+				class="link"
+			>
 				{#if linkLabelMobile}
 					<span class="link-label">{linkLabel}</span>
 					<span class="link-label-mobile">{linkLabelMobile}</span>

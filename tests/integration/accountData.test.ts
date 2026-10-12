@@ -80,6 +80,13 @@ async function loadStoresFor(address: `0x${string}`) {
 		sboldBalance: 7n,
 		boldValue: 7n
 	} as typeof stores.sbold.position;
+	stores.legacy.positions = {
+		branches: [],
+		troves: [],
+		spDeposits: [],
+		stake: { staked: 5n, allocated: 0n, votedInitiatives: [], allocationsKnown: true },
+		boldBalance: 0n
+	};
 	return { ...stores, stop };
 }
 
@@ -91,7 +98,7 @@ describe('account data across a wallet change', () => {
 	});
 
 	it("drops the previous account's stake, deposits and loans on a switch", async () => {
-		const { governance, positions, sbold, troves, stop } = await loadStoresFor(A);
+		const { governance, positions, sbold, troves, legacy, stop } = await loadStoresFor(A);
 
 		switchTo(B);
 
@@ -99,6 +106,7 @@ describe('account data across a wallet change', () => {
 		expect(positions.earnPositions).toEqual([]);
 		expect(sbold.position).toBe(null);
 		expect(troves.troves).toEqual([]);
+		expect(legacy.positions).toBe(null);
 		stop();
 	});
 
