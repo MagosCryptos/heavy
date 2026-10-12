@@ -86,7 +86,14 @@ describe('AppShell', () => {
 		rpcHealth.isDown = true;
 		subgraphHealth.setError('fetch failed');
 		safetyMode.branchStatuses = [
-			{ branchId: 1, symbol: 'WSTETH', tcr: 1.4, ccr: 1.6, isBelowCcr: true }
+			{
+				branchId: 1,
+				symbol: 'WSTETH',
+				tcr: 1.4,
+				ccr: 1.6,
+				isBelowCcr: true,
+				totals: { totalColl: 14n, totalDebt: 10n, price: 10n ** 18n, ccr: 16n * 10n ** 17n }
+			}
 		];
 		shutdown.branchStatuses = [
 			{ branchId: 0, symbol: 'ETH', shutdownTime: 1750000000, isShutdown: true }

@@ -8,6 +8,7 @@ import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
 import { prices } from './prices.svelte';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import { poll } from '#lib/utils/poll.js';
+import { getTcr, isBelowCcr, type BranchTotals } from '#lib/utils/ccr.js';
 
 export interface BranchSafetyStatus {
 	branchId: BranchId;
@@ -15,6 +16,8 @@ export interface BranchSafetyStatus {
 	tcr: number; // Total Collateral Ratio as decimal (e.g., 1.5 for 150%)
 	ccr: number; // Critical Collateral Ratio
 	isBelowCcr: boolean;
+	/** The raw figures the ratios came from, for projecting a change (utils/ccr.ts) */
+	totals: BranchTotals;
 }
 
 class SafetyModeStore {
@@ -87,21 +90,23 @@ class SafetyModeStore {
 					ccrResult.result !== undefined &&
 					collPriceRaw !== undefined
 				) {
-					const totalColl = collResult.result as bigint;
-					const totalDebt = debtResult.result as bigint;
-					const ccrRaw = ccrResult.result as bigint;
-
-					// Compare in bigint (all values are 1e18-scaled) to avoid float
-					// rounding at the TCR≈CCR boundary. Zero debt => infinite ratio.
-					const isBelowCcr = totalDebt > 0n && (totalColl * collPriceRaw) / totalDebt < ccrRaw;
+					const totals: BranchTotals = {
+						totalColl: collResult.result as bigint,
+						totalDebt: debtResult.result as bigint,
+						price: collPriceRaw,
+						ccr: ccrResult.result as bigint
+					};
+					const tcr = getTcr(totals);
 
 					statuses.push({
 						branchId: branch.id,
 						symbol: branch.symbol,
-						tcr:
-							totalDebt === 0n ? Infinity : Number((totalColl * collPriceRaw) / totalDebt) / 1e18,
-						ccr: Number(ccrRaw) / 1e18,
-						isBelowCcr
+						// Zero debt => infinite ratio
+						tcr: totals.totalDebt === 0n ? Infinity : Number(tcr) / 1e18,
+						ccr: Number(totals.ccr) / 1e18,
+						// Compared in bigint, so a TCR at CCR isn't judged by float rounding
+						isBelowCcr: isBelowCcr(totals),
+						totals
 					});
 				} else {
 					// Per-branch failure (any read failed, or no price yet): preserve
@@ -129,6 +134,11 @@ class SafetyModeStore {
 	 */
 	getBranchStatus(branchId: BranchId): BranchSafetyStatus | undefined {
 		return this.branchStatuses.find((b) => b.branchId === branchId);
+	}
+
+	/** The branch's last read totals, or null before the first good read */
+	getBranchTotals(branchId: BranchId): BranchTotals | null {
+		return this.getBranchStatus(branchId)?.totals ?? null;
 	}
 
 	/**

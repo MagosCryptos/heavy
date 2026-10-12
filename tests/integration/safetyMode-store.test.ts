@@ -122,6 +122,39 @@ describe('SafetyModeStore Integration', () => {
 	});
 
 	describe('fetchSafetyStatus', () => {
+		it('keeps the raw totals, CCR and price each ratio came from', async () => {
+			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			mockPrices.WSTETH = 3000n * ONE_E18;
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			// Projections need the figures themselves, not the rounded float TCR
+			expect(safetyMode.getBranchTotals(1)).toEqual({
+				totalColl: TCR_HEALTHY_WSTETH,
+				totalDebt: ONE_E18,
+				price: 3000n * ONE_E18,
+				ccr: LST_CCR_RAW
+			});
+			expect(safetyMode.getBranchTotals(0)?.ccr).toBe(ETH_CCR_RAW);
+		});
+
+		it('has no totals for a branch it has never read', async () => {
+			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			mockPrices.RETH = undefined;
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.getBranchTotals(2)).toBeNull();
+		});
+
 		it('fetches TCR for all 3 branches', async () => {
 			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
 

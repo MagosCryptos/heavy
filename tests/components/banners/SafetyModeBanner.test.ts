@@ -4,7 +4,8 @@ import SafetyModeBanner from '#lib/components/banners/SafetyModeBanner.svelte';
 import { safetyMode, shutdown } from '#lib/stores/index.js';
 
 function safetyStatus(branchId: 0 | 1 | 2, symbol: 'ETH' | 'WSTETH' | 'RETH') {
-	return { branchId, symbol, tcr: 1.4, ccr: 1.5, isBelowCcr: true };
+	const totals = { totalColl: 14n, totalDebt: 10n, price: 10n ** 18n, ccr: 15n * 10n ** 17n };
+	return { branchId, symbol, tcr: 1.4, ccr: 1.5, isBelowCcr: true, totals };
 }
 
 describe('SafetyModeBanner', () => {
