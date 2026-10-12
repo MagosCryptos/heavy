@@ -108,6 +108,33 @@ describe('stake claim page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// Once the claim is confirmed the proxy holds nothing more: the page reads
+	// the rewards again rather than showing the claimed amounts
+	it(
+		'reads the rewards again once the claim is confirmed',
+		async () => {
+			const startFlow = vi.fn().mockResolvedValue(true);
+			vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
+				...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+				txContext: { startFlow, isOpen: false, flow: null }
+			}));
+			const target = await mountPage();
+			await vi.waitFor(() => expect(claimButton(target).disabled).toBe(false));
+			claimButton(target).click();
+			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+
+			reads.balanceOf = 0n;
+			proxyEth = 0n;
+			startFlow.mock.calls[0]![2].onSuccess();
+
+			await vi.waitFor(() => expect(claimButton(target).disabled).toBe(true));
+			const [lusd, eth] = rewardRows(target);
+			expect(lusd).toContain('0.00');
+			expect(eth).toContain('0');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'adds the pending gains to the proxy balances',
 		async () => {

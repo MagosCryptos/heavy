@@ -114,6 +114,32 @@ describe('sBOLD page', () => {
 		vi.resetModules();
 	});
 
+	// A confirmed deposit spends BOLD and changes the vault and the position
+	it(
+		'clears the amount and reads the BOLD balance and the vault again once a deposit is confirmed',
+		async () => {
+			const target = await mountPage();
+			setAmount(target, '10');
+			await vi.waitFor(() => expect(button(target, 'Deposit BOLD').disabled).toBe(false));
+			button(target, 'Deposit BOLD').click();
+
+			const { txContext } = await import('#lib/transactions/index.js');
+			const startFlow = vi.mocked(txContext.startFlow);
+			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+			const web3 = await import('#lib/web3/index.js');
+			const reads = vi.mocked(web3.readBoldBalance).mock.calls.length;
+			(sbold.fetchAll as ReturnType<typeof vi.fn>).mockClear();
+			startFlow.mock.calls[0]![2]!.onSuccess!();
+
+			await vi.waitFor(() =>
+				expect(vi.mocked(web3.readBoldBalance).mock.calls.length).toBe(reads + 1)
+			);
+			expect(sbold.fetchAll).toHaveBeenCalledTimes(1);
+			expect(target.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!.value).toBe('');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'says when a deposit is more than the wallet holds',
 		async () => {

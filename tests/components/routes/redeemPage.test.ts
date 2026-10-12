@@ -112,6 +112,34 @@ describe('redeem page', () => {
 	);
 
 	it(
+		'clears the amount and reads the BOLD balance again once the redemption is confirmed',
+		async () => {
+			mockSimulate.mockResolvedValue({
+				truncatedBold: 800n * WAD,
+				feePct: 7n * 10n ** 15n,
+				collRedeemed: [WAD / 10n, 0n, 0n]
+			});
+			const target = await mountPage();
+			setAmount(target, '800');
+			await vi.waitFor(() => expect(redeemButton(target).disabled).toBe(false), {
+				timeout: 3000
+			});
+			redeemButton(target).click();
+			await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
+
+			const web3 = await import('#lib/web3/index.js');
+			const reads = vi.mocked(web3.readBoldBalance).mock.calls.length;
+			mockStartFlow.mock.calls[0][2].onSuccess();
+
+			await vi.waitFor(() =>
+				expect(vi.mocked(web3.readBoldBalance).mock.calls.length).toBe(reads + 1)
+			);
+			expect(target.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!.value).toBe('');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
 		'submits the capped amount with the simulation it was quoted under',
 		async () => {
 			const collRedeemed = [WAD / 10n, 2n * WAD, 0n];

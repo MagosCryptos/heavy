@@ -179,6 +179,33 @@ describe('loan update tab', () => {
 
 	// The debt grows by the fee too, and the protocol checks the collateral
 	// ratio against the debt with it
+	// What a confirmed update changes on this page: the form, the collateral
+	// balance it spent (Add reads no BOLD balance), and the loan's figures
+	it(
+		'clears the form and reads the balance and the loan again once the update is confirmed',
+		async () => {
+			const target = await mountPage();
+			fill(target, ['1', '']);
+			await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+			target
+				.querySelector('form')!
+				.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+			await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
+
+			const web3 = await import('#lib/web3/index.js');
+			const { troves } = await import('#lib/stores/index.js');
+			const reads = vi.mocked(web3.readCollateralBalance).mock.calls.length;
+			mockStartFlow.mock.calls[0]![2].onSuccess();
+
+			await vi.waitFor(() =>
+				expect(vi.mocked(web3.readCollateralBalance).mock.calls.length).toBe(reads + 1)
+			);
+			expect(troves.fetchLiveData).toHaveBeenCalledTimes(1);
+			expect(inputs(target).map((input) => input.value)).toEqual(['', '']);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'counts the upfront fee in the new debt and LTV',
 		async () => {

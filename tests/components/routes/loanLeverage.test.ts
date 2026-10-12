@@ -167,6 +167,30 @@ describe('loan leverage page', () => {
 		vi.resetModules();
 	});
 
+	it(
+		"reads the loan's figures again once a leverage change is confirmed",
+		async () => {
+			mockQuoteLeverageChange.mockResolvedValue({
+				boldAmount: (38_000n * E18 * 101n) / 100n,
+				priceImpact: 0.006
+			});
+			const target = await mountPage();
+			setLeverage(target, '5.8');
+			await vi.waitFor(() => expect(stat(target, 'Debt')).toBe('48,380.00 BOLD'), QUOTE_WAIT);
+			target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+			await vi.waitFor(() => expect(adjustButton(target).disabled).toBe(false));
+			adjustButton(target).click();
+			await tick();
+			expect(mockStartFlow).toHaveBeenCalledTimes(1);
+
+			const { troves } = await import('#lib/stores/index.js');
+			expect(troves.fetchLiveData).not.toHaveBeenCalled();
+			await mockStartFlow.mock.calls[0][2].onSuccess();
+			expect(troves.fetchLiveData).toHaveBeenCalledTimes(1);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// The tab previewed at the oracle price and had no acknowledgment gate,
 	// so a lever-up the quote put past the limit went through unannounced
 	it(

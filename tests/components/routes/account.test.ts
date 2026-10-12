@@ -26,7 +26,7 @@ let stores: {
 };
 let readTokenBalances: Reader;
 let getCollateralSurplus: ReturnType<typeof vi.fn<(branchId: number) => Promise<bigint>>>;
-let startFlow: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
+let startFlow: ReturnType<typeof vi.fn<(...args: unknown[]) => Promise<boolean>>>;
 let readAccountTroves: Reader;
 let readEarnPositions: Reader;
 let readGovernanceUserState: Reader;
@@ -117,7 +117,7 @@ beforeEach(async () => {
 		{ symbol: 'LQTY', name: 'LQTY Token', balance: 0n }
 	]);
 	getCollateralSurplus = vi.fn<(branchId: number) => Promise<bigint>>().mockResolvedValue(0n);
-	startFlow = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+	startFlow = vi.fn<(...args: unknown[]) => Promise<boolean>>().mockResolvedValue(true);
 	readAccountTroves = reader().mockResolvedValue({
 		troves: [trove('0xa1', 0, 'active')],
 		source: 'subgraph',
@@ -169,7 +169,7 @@ beforeEach(async () => {
 	vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 		getCollateralSurplus: (branchId: number) => getCollateralSurplus(branchId),
-		txContext: { startFlow: () => startFlow() }
+		txContext: { startFlow: (...args: unknown[]) => startFlow(...args) }
 	}));
 	vi.doMock('#lib/troves/accountTroves.js', () => ({
 		readAccountTroves: (...args: unknown[]) => readAccountTroves(...args)
@@ -358,6 +358,30 @@ describe('account page: the connected wallet', () => {
 
 			await vi.waitFor(() => expect(target.textContent).toContain('Loans listed from the chain'));
 			expect(target.textContent).toContain("2 of them couldn't be listed.");
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'reads the claimable collateral again once a claim is confirmed',
+		async () => {
+			getCollateralSurplus.mockImplementation(async (branchId: number) =>
+				branchId === 1 ? WAD / 2n : 0n
+			);
+			const { target } = await mountPage();
+			const claim = await vi.waitFor(() => {
+				const found = button(target, 'Claim');
+				expect(found).toBeTruthy();
+				return found!;
+			});
+			claim.click();
+			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+
+			getCollateralSurplus.mockResolvedValue(0n);
+			const options = startFlow.mock.calls[0]![2] as { onSuccess: () => void };
+			options.onSuccess();
+
+			await vi.waitFor(() => expect(target.querySelector('.surplus-item')).toBeNull());
 		},
 		MOUNT_TEST_TIMEOUT
 	);

@@ -369,6 +369,11 @@ describe('/loan: which loan it shows', () => {
 				account: ACCOUNT,
 				branchId: 1
 			});
+
+			// Once the claim is confirmed, the surplus is read again
+			const reads = readSurplus.mock.calls.length;
+			startFlow.mock.calls[0][2].onSuccess();
+			await vi.waitFor(() => expect(readSurplus.mock.calls.length).toBe(reads + 1));
 		},
 		MOUNT_TEST_TIMEOUT
 	);

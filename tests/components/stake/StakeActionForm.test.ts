@@ -94,6 +94,35 @@ describe('StakeActionForm', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// A confirmed stake or unstake moves LQTY between the wallet and the stake
+	it.each(['stake', 'unstake'] as const)(
+		'clears the amount and reads the stake and the wallet again once a %s is confirmed',
+		async (mode) => {
+			const target = await mountForm(mode);
+			setAmount(target, '100');
+			await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+			target
+				.querySelector('form')!
+				.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+			const { txContext } = await import('#lib/transactions/index.js');
+			const startFlow = vi.mocked(txContext.startFlow);
+			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+			const { governance } = await import('#lib/stores/index.js');
+			const web3 = await import('#lib/web3/index.js');
+			const reads = vi.mocked(web3.readLqtyBalance).mock.calls.length;
+			vi.mocked(governance.refresh).mockClear();
+			startFlow.mock.calls[0]![2]!.onSuccess!();
+
+			await vi.waitFor(() =>
+				expect(vi.mocked(web3.readLqtyBalance).mock.calls.length).toBe(reads + 1)
+			);
+			expect(governance.refresh).toHaveBeenCalledWith(ACCOUNT);
+			expect(target.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!.value).toBe('');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'says when an unstake is more than the stake',
 		async () => {

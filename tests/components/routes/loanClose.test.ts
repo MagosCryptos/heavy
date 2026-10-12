@@ -297,6 +297,23 @@ describe('close loan tab', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	it(
+		"reads the loan's figures again once the close is confirmed",
+		async () => {
+			const target = await mountPage();
+			await confirm(target);
+			await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+			closeButton(target).click();
+			await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
+
+			const { troves } = await import('#lib/stores/index.js');
+			expect(troves.fetchLiveData).not.toHaveBeenCalled();
+			mockStartFlow.mock.calls[0]![2].onSuccess();
+			expect(troves.fetchLiveData).toHaveBeenCalledTimes(1);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// BorrowerOperations returns the gas deposit as WETH on an LST branch,
 	// and the summary didn't say so; the collateral-repay zapper unwraps it
 	it(

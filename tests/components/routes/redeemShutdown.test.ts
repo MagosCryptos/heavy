@@ -103,6 +103,31 @@ describe('shutdown redemption page', () => {
 		vi.resetModules();
 	});
 
+	// A confirmed redemption spends BOLD and changes the troves it redeemed
+	it(
+		'clears the amount and reads the BOLD balance and the troves again once confirmed',
+		async () => {
+			const target = await mountPage();
+			setAmount(target, '1500');
+			await submit(target);
+
+			const web3 = await import('#lib/web3/index.js');
+			const tx = await import('#lib/transactions/index.js');
+			const reads = [
+				vi.mocked(web3.readBoldBalance).mock.calls.length,
+				vi.mocked(tx.fetchRedeemableTroves).mock.calls.length
+			];
+			mockStartFlow.mock.calls[0][2].onSuccess();
+
+			await vi.waitFor(() => {
+				expect(vi.mocked(web3.readBoldBalance).mock.calls.length).toBe(reads[0]! + 1);
+				expect(vi.mocked(tx.fetchRedeemableTroves).mock.calls.length).toBe(reads[1]! + 1);
+			});
+			expect(target.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!.value).toBe('');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'redeems against the most redeemable trove with a 1% collateral floor',
 		async () => {

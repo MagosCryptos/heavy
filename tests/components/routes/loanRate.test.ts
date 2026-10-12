@@ -257,6 +257,25 @@ describe('loan rate page', () => {
 		);
 
 		it(
+			"reads the loan's figures again once a rate change is confirmed",
+			async () => {
+				const target = await mountPage(makeTrove());
+				await pickDelegate(target);
+				target
+					.querySelector('form')!
+					.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+				await settle();
+				expect(mockStartFlow).toHaveBeenCalledTimes(1);
+
+				const { troves } = await import('#lib/stores/index.js');
+				expect(troves.fetchLiveData).not.toHaveBeenCalled();
+				mockStartFlow.mock.calls[0][2].onSuccess();
+				expect(troves.fetchLiveData).toHaveBeenCalledTimes(1);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
 			"joins the delegate picked in the field's own picker",
 			async () => {
 				const target = await mountPage(makeTrove());

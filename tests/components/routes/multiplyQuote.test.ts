@@ -248,6 +248,43 @@ describe('multiply form: preview and submit from the quote', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// What a confirmed open changes on this page: the deposit field, and the
+	// collateral balance it spent
+	it(
+		'clears the deposit and reads the collateral balance again once the open is confirmed',
+		async () => {
+			collateral = 'wsteth';
+			mockCalculateLeverageParams.mockResolvedValue({
+				flashLoanAmount: 16n * E18,
+				boldAmount: (32_000n * E18 * 1009n) / 1000n,
+				totalDeposit: 21n * E18,
+				priceImpact: 0.004
+			});
+			const target = await mountPage();
+			setInput(deposit(target), '5');
+			setInput(target.querySelector('input[type="range"]'), '4.2');
+			await vi.waitFor(
+				() => expect(summaryValue(target, 'Debt')).toBe('32,288.00 BOLD'),
+				QUOTE_WAIT
+			);
+			target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+			await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+			submit(target);
+			await tick();
+			expect(mockStartFlow).toHaveBeenCalledTimes(1);
+
+			const { readContract } = await import('@wagmi/core');
+			const reads = vi.mocked(readContract).mock.calls.length;
+			mockStartFlow.mock.calls[0][2].onSuccess();
+
+			await vi.waitFor(() =>
+				expect(vi.mocked(readContract).mock.calls.length).toBeGreaterThan(reads)
+			);
+			expect(deposit(target)!.value).toBe('');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// A batch needs MCR + BCR, 130% on wstETH, and the open reverts
 	// ICRBelowMCRPlusBCR under it. The slider stops short, but the quote
 	// can carry the debt past it.

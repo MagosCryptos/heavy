@@ -102,3 +102,78 @@ describe('VotingPanel without a wallet', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 });
+
+describe('VotingPanel with a stake', () => {
+	const ACCOUNT = '0x1111111111111111111111111111111111111111';
+	const INITIATIVE = '0x2222222222222222222222222222222222222222';
+	let fetchUserState: ReturnType<typeof vi.fn>;
+	let startFlow: ReturnType<typeof vi.fn>;
+
+	beforeEach(() => {
+		vi.resetModules();
+		fetchUserState = vi.fn().mockResolvedValue(undefined);
+		startFlow = vi.fn().mockResolvedValue(true);
+		const initiative = { address: INITIATIVE, name: 'Some initiative' };
+		vi.doMock('#lib/stores/index.js', () => ({
+			wallet: {
+				address: ACCOUNT,
+				isConnected: true,
+				connect: vi.fn(),
+				onContextChange: () => () => {}
+			},
+			governance: {
+				governanceState: STATE,
+				statesError: null,
+				period: 'voting',
+				// Half the stake already votes for the initiative
+				userState: {
+					stakedLQTY: 100n,
+					allocations: [{ initiative: INITIATIVE, voteLQTY: 50n, vetoLQTY: 0n }]
+				},
+				userStateError: null,
+				userVotingPowerShare: null,
+				initiatives: [initiative],
+				initiativeStates: { [INITIATIVE]: { status: 'claimable' } },
+				initiativesLoading: false,
+				initiativesError: null,
+				getInitiativesWithData: () => [{ ...initiative, state: { status: 'claimable' } }],
+				refresh: vi.fn(),
+				fetchGovernanceState: vi.fn(),
+				fetchUserState
+			}
+		}));
+		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+			txContext: { startFlow, isOpen: false, flow: null }
+		}));
+	});
+
+	afterEach(() => {
+		cleanup?.();
+		vi.resetModules();
+	});
+
+	// The form is seeded from the stake's votes until the user edits it; a
+	// confirmed vote must read them again, or the form keeps the old ones
+	it(
+		"reads the stake's votes again once a vote is confirmed",
+		async () => {
+			const target = await mountPanel();
+			const cast = [...target.querySelectorAll('button')].find(
+				(b) => b.textContent?.trim() === 'Cast Votes'
+			)!;
+			await vi.waitFor(() => expect(cast.disabled).toBe(false));
+			cast.click();
+			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+			expect(startFlow.mock.calls[0]![0]).toMatchObject({
+				flowId: 'allocateVotingPower',
+				initiatives: [INITIATIVE],
+				votes: [50n]
+			});
+
+			await startFlow.mock.calls[0]![2].onSuccess();
+			expect(fetchUserState).toHaveBeenCalledWith(ACCOUNT);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});

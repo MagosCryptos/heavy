@@ -205,6 +205,33 @@ describe('borrow form: typed amounts to calldata', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// What a confirmed open changes on this page: the form, and the
+	// collateral it spent
+	it(
+		'clears the form and reads the collateral balance again once the open is confirmed',
+		async () => {
+			const target = await mountPage();
+			fill(target, ['1', '2000', '5']);
+			await tick();
+			target
+				.querySelector('form')!
+				.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+			await tick();
+			await tick();
+			expect(mockStartFlow).toHaveBeenCalledTimes(1);
+
+			const { getBalance } = await import('@wagmi/core');
+			const reads = vi.mocked(getBalance).mock.calls.length;
+			const [, , options] = mockStartFlow.mock.calls[0]!;
+			options.onSuccess();
+
+			await vi.waitFor(() => expect(vi.mocked(getBalance).mock.calls.length).toBe(reads + 1));
+			const inputs = target.querySelectorAll<HTMLInputElement>('input[inputmode="decimal"]');
+			expect([inputs[0]!.value, inputs[1]!.value]).toEqual(['', '']);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// The trove's debt is the borrowed BOLD plus the fee, and the protocol
 	// checks the collateral ratio against that
 	it(
