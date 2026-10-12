@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { FormattedTrove } from '#lib/graphql/index.js';
 import type { LoanView } from '#lib/utils/loanView.js';
+import type { BranchTotals } from '#lib/utils/ccr.js';
 
 /**
  * The loan leverage tab sizes the flash loan from the trove's exact amounts,
@@ -55,6 +56,8 @@ function makeLoan(trove: FormattedTrove): LoanView {
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockQuoteLeverageChange: ReturnType<typeof vi.fn>;
+// The branch's totals in the safety-mode store; null = never read
+let branchTotals: BranchTotals | null;
 
 let cleanup: (() => void) | null = null;
 
@@ -125,6 +128,7 @@ describe('loan leverage page', () => {
 
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		mockQuoteLeverageChange = vi.fn();
+		branchTotals = null;
 
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
@@ -135,7 +139,8 @@ describe('loan leverage page', () => {
 				onContextChange: () => () => {}
 			},
 			prices: { getPrice: () => 2000 },
-			troves: { fetchLiveData: vi.fn() }
+			troves: { fetchLiveData: vi.fn() },
+			safetyMode: { getBranchTotals: () => branchTotals }
 		}));
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
@@ -435,4 +440,77 @@ describe('loan leverage page', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+	// In Safety Mode, a lever up borrows, which BorrowerOperations refuses
+	// unless it brings the branch back to CCR; a lever down sells collateral,
+	// and is refused unless the sale returns its oracle value (:1409). Both
+	// went to the simulation.
+	describe('below the critical collateral ratio', () => {
+		// 1,000 ETH at $2,000 against 1.4M BOLD: 142.8%, under 150%
+		const belowCcr: BranchTotals = {
+			totalColl: 1000n * E18,
+			totalDebt: 1_400_000n * E18,
+			price: 2000n * E18,
+			ccr: 15n * 10n ** 17n
+		};
+
+		it(
+			'refuses a lever up, and allows it when the branch is above CCR',
+			async () => {
+				// 2x to 2.5x: buy 2.5 ETH with 5,025 BOLD
+				mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 5025n * E18, priceImpact: 0 });
+				branchTotals = belowCcr;
+				const target = await mountPage();
+				setLeverage(target, '2.5');
+
+				await vi.waitFor(
+					() => expect(target.textContent).toContain('Borrowing more is allowed only'),
+					QUOTE_WAIT
+				);
+				expect(adjustButton(target).disabled).toBe(true);
+
+				cleanup?.();
+				branchTotals = { ...belowCcr, totalDebt: 1_200_000n * E18 };
+				const above = await mountPage();
+				setLeverage(above, '2.5');
+				await vi.waitFor(() => expect(adjustButton(above).disabled).toBe(false), QUOTE_WAIT);
+				expect(above.textContent).not.toContain('Branch collateral ratio too low');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			"refuses a lever down whose swap returns less than the collateral's oracle value",
+			async () => {
+				// 2x to 1.5x: sell 2.5 ETH, $5,000 at the oracle, for at least 4,990 BOLD
+				mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 4990n * E18, priceImpact: 0 });
+				branchTotals = belowCcr;
+				const target = await mountPage();
+				setLeverage(target, '1.5');
+
+				await vi.waitFor(
+					() => expect(target.textContent).toContain('Branch collateral ratio too low'),
+					QUOTE_WAIT
+				);
+				expect(target.textContent).toContain(
+					'oracle value, 5,000.00 BOLD here, and this swap is quoted at 4,990.00 BOLD'
+				);
+				expect(adjustButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'allows a lever down whose swap returns the oracle value',
+			async () => {
+				mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 5000n * E18, priceImpact: 0 });
+				branchTotals = belowCcr;
+				const target = await mountPage();
+				setLeverage(target, '1.5');
+
+				await vi.waitFor(() => expect(adjustButton(target).disabled).toBe(false), QUOTE_WAIT);
+				expect(target.textContent).not.toContain('Branch collateral ratio too low');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 });

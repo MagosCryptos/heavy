@@ -139,6 +139,20 @@ describe('ccrRestriction', () => {
 			expect(restriction?.code).toBe('withdraw');
 		});
 
+		it('words a lever down as a sale, with the quoted return', () => {
+			const restriction = ccrRestriction(
+				'adjust',
+				below,
+				{ collDecrease: E18, debtDecrease: 1990n * E18 },
+				{ swap: true }
+			);
+			expect(restriction?.code).toBe('withdraw');
+			expect(restriction?.message).toContain(
+				"the sale returns at least the collateral's oracle value, 2,000.00 BOLD here, and this swap is quoted at 1,990.00 BOLD"
+			);
+			expect(restriction?.message).not.toContain('Withdrawing collateral');
+		});
+
 		it('in normal mode, allows anything that keeps the branch on CCR or above', () => {
 			expect(ccrRestriction('adjust', normal, { debtIncrease: 100_000n * E18 })).toBeNull();
 			// A withdrawal with no repayment is fine in normal mode

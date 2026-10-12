@@ -2,7 +2,7 @@
 	import { RiskAcknowledgment, LiquidationPriceInput } from '#lib/components/forms/index.js';
 	import { Amount, RiskBadge } from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
-	import { wallet, prices, troves } from '#lib/stores/index.js';
+	import { wallet, prices, troves, safetyMode } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		txContext,
@@ -34,6 +34,7 @@
 	} from '#lib/validation/position.js';
 	import { parseDecimal, toFloat } from '#lib/utils/decimal.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { ccrRestriction } from '#lib/utils/ccr.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import { maxUint256 } from 'viem';
 	import { poll } from '#lib/utils/poll.js';
@@ -256,6 +257,31 @@
 			)
 	);
 
+	// The branch's collateral-ratio rules, judged on the quote (:1409). In
+	// Safety Mode a lever up borrows, which is refused unless it brings the
+	// branch back to CCR (it never does: the new debt is worth about as much
+	// as the collateral it buys). A lever down sells collateral to repay, and
+	// is refused unless the sale returns at least the collateral's oracle
+	// value; it is judged on the quote's least return, the worst case the
+	// contract can see. In normal mode, nothing may push the branch under CCR.
+	const ccrBlock = $derived.by(() => {
+		const q = currentQuote;
+		if (!q || !hasSignificantChange) return null;
+		const totals = safetyMode.getBranchTotals(loan.branchId);
+		return q.direction === 'up'
+			? ccrRestriction('adjust', totals, {
+					collIncrease: q.flashLoanAmount,
+					debtIncrease: q.boldAmount,
+					upfrontFee: upfrontFee.current ?? 0n
+				})
+			: ccrRestriction(
+					'adjust',
+					totals,
+					{ collDecrease: q.flashLoanAmount, debtDecrease: q.boldAmount },
+					{ swap: true }
+				);
+	});
+
 	// Validation
 	const isValidAdjustment = $derived(
 		wallet.isConnected &&
@@ -269,7 +295,8 @@
 			(!requiresRiskAcknowledgment(status) || acknowledged) &&
 			status !== 'liquidatable' &&
 			status !== 'underwater' &&
-			!belowBatchFloor
+			!belowBatchFloor &&
+			ccrBlock === null
 	);
 
 	async function handleAdjust() {
@@ -508,6 +535,10 @@
 		<Alert variant="error" title="Not enough collateral for a batch">
 			{batchCollateralRatioMessage(loan.branchId)}
 		</Alert>
+	{/if}
+
+	{#if ccrBlock}
+		<Alert variant="error" title="Branch collateral ratio too low">{ccrBlock.message}</Alert>
 	{/if}
 
 	{#if hitsMinDebtFloor}

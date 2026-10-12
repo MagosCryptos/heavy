@@ -7,6 +7,7 @@
 // mined for a step that would revert).
 
 import { formatNumber } from './format.js';
+import { toFloat } from './decimal.js';
 
 const DECIMAL_PRECISION = 10n ** 18n;
 /** LiquityMath._computeCR's ratio for zero debt */
@@ -90,12 +91,14 @@ function safetyMode(totals: BranchTotals): string {
  * collateral ratio, or null when it wouldn't. Unknown totals never block:
  * the simulation is the backstop. A shut-down branch skips the close check,
  * as the contract does (opening and adjusting are refused there anyway).
+ * `swap` words a withdrawal as a lever down: the collateral decrease is sold
+ * and the debt decrease is what the sale returns.
  */
 export function ccrRestriction(
 	operation: CcrOperation,
 	totals: BranchTotals | null | undefined,
 	change: TroveChange,
-	options: { shutDown?: boolean } = {}
+	options: { shutDown?: boolean; swap?: boolean } = {}
 ): CcrRestriction | null {
 	if (!totals) return null;
 	const below = isBelowCcr(totals);
@@ -133,9 +136,12 @@ export function ccrRestriction(
 			if ((change.debtDecrease ?? 0n) * DECIMAL_PRECISION < collValue) {
 				// Rounded up to the cent, so repaying the figure shown is enough
 				const cents = (collValue + 10n ** 34n - 1n) / 10n ** 34n;
+				const value = formatNumber(Number(cents) / 100);
 				return {
 					code: 'withdraw',
-					message: `${safetyMode(totals)} Withdrawing collateral needs a repayment worth at least as much at the oracle price: repay at least ${formatNumber(Number(cents) / 100)} BOLD with this withdrawal.`
+					message: options.swap
+						? `${safetyMode(totals)} Selling collateral to repay is allowed only when the sale returns at least the collateral's oracle value, ${value} BOLD here, and this swap is quoted at ${formatNumber(toFloat(change.debtDecrease ?? 0n))} BOLD after slippage.`
+						: `${safetyMode(totals)} Withdrawing collateral needs a repayment worth at least as much at the oracle price: repay at least ${value} BOLD with this withdrawal.`
 				};
 			}
 			return null;
