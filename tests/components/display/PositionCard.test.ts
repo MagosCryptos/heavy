@@ -106,4 +106,67 @@ describe('PositionCard', () => {
 		expect(plain.target.querySelector('a')).toBeNull();
 		plain.done();
 	});
+
+	describe('stake type', () => {
+		const stake = {
+			type: 'stake',
+			staked: 1234n * 10n ** 18n,
+			votingPowerShare: 0.42,
+			rewards: { lusd: 12n * 10n ** 18n, eth: 10n ** 16n }
+		};
+
+		it('shows the stake, its voting power and rewards', () => {
+			const { target, stats, done } = render(stake);
+
+			expect(target.querySelector('.type-badge')?.textContent?.trim()).toBe('LQTY Stake');
+			expect(stats).toEqual({
+				Staked: '1,234.00 LQTY',
+				'Voting power': '0.42%',
+				Rewards: '12.00 LUSD · 0.0100 ETH'
+			});
+			done();
+		});
+
+		it('shows unknown voting power and rewards as "—"', () => {
+			const { stats, done } = render({ ...stake, votingPowerShare: null, rewards: null });
+
+			expect(stats['Voting power']).toBe('—');
+			expect(stats.Rewards).toBe('—');
+			done();
+		});
+	});
+
+	it('shows an sBOLD deposit and its shares', () => {
+		const { target, stats, done } = render({
+			type: 'sbold',
+			boldValue: 100n * 10n ** 18n,
+			shares: 90n * 10n ** 18n
+		});
+
+		expect(target.querySelector('.type-badge')?.textContent?.trim()).toBe('sBOLD Deposit');
+		expect(stats).toEqual({ Deposited: '100.00 BOLD', Shares: '90.00 sBOLD' });
+		done();
+	});
+
+	it('shows a status tag beside the type', () => {
+		const { target, done } = render({ ...borrow, tag: 'Redeemed' });
+
+		expect(target.querySelector('.tag')?.textContent?.trim()).toBe('Redeemed');
+		done();
+	});
+
+	// Another account's loan links to the explorer
+	it('opens an external link in a new tab, without an opener', () => {
+		const { target, done } = render({
+			...borrow,
+			href: 'https://etherscan.io/nft/0x1/2',
+			external: true
+		});
+
+		const link = target.querySelector('a.position-card');
+		expect(link?.getAttribute('target')).toBe('_blank');
+		expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+		expect(target.querySelector('.external')?.textContent?.trim()).toBe('Explorer ↗');
+		done();
+	});
 });

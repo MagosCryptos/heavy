@@ -1,7 +1,7 @@
 // External explorer links for troves and addresses
 
-import type { Address } from '#lib/types/index.js';
-import { CHAIN_CONFIG } from '#lib/web3/env.js';
+import type { Address, BranchId } from '#lib/types/index.js';
+import { CHAIN_CONFIG, getBranch } from '#lib/web3/env.js';
 
 function explorerBase(): string {
 	return (CHAIN_CONFIG.blockExplorer?.url ?? 'https://etherscan.io').replace(/\/$/, '');
@@ -10,6 +10,11 @@ function explorerBase(): string {
 /** The chain's block explorer page for a token or account */
 export function getAddressExplorerUrl(address: Address): string {
 	return `${explorerBase()}/address/${address}`;
+}
+
+/** The chain's block explorer page for a trove's NFT, as upstream links it */
+export function getTroveNftExplorerUrl(branchId: BranchId, troveId: string | bigint): string {
+	return `${explorerBase()}/nft/${getBranch(branchId).contracts.TROVE_NFT}/${BigInt(troveId)}`;
 }
 
 /** The chain's block explorer page for a transaction */

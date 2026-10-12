@@ -24,4 +24,10 @@ export {
 } from './env';
 export { isSafeAccount, waitForSafeTransaction } from './safe';
 export { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } from './safeMessages';
-export { readBoldBalance, readLqtyBalance, readCollateralBalance } from './balances';
+export {
+	readBoldBalance,
+	readLqtyBalance,
+	readCollateralBalance,
+	readTokenBalances,
+	type TokenBalance
+} from './balances';

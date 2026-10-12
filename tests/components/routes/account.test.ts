@@ -1,30 +1,86 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
 
 /**
- * The account page's token balances. A failed read showed as a zero balance.
+ * The account page: balances and every position, for the connected wallet
+ * or any account a link names (?address=). It showed the connected
+ * wallet's balances and surplus only; a failed balance read showed as 0.
  */
 
-const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
+const OWN = '0x1111111111111111111111111111111111111111' as const;
+const OTHER = '0x52908400098527886E0F7030069857D2E4169EE7' as const;
+const SWITCHED = '0x3333333333333333333333333333333333333333' as const;
 const WAD = 10n ** 18n;
+const TROVE_NFT_ETH = '0x000000000000000000000000000000000000001a';
+
+// A reader the page calls with the account it shows
+const reader = () => vi.fn<(...args: unknown[]) => Promise<unknown>>();
+type Reader = ReturnType<typeof reader>;
 
 let cleanup: (() => void) | null = null;
+let wallet: ReturnType<typeof createReactiveWallet> & { disconnectWallet: () => void };
+let stores: {
+	troves: { fetchTroves: ReturnType<typeof vi.fn> };
+	positions: { fetchEarnPositions: ReturnType<typeof vi.fn> };
+	governance: Record<string, unknown> & { fetchUserState: ReturnType<typeof vi.fn> };
+};
+let readTokenBalances: Reader;
 let getCollateralSurplus: ReturnType<typeof vi.fn<(branchId: number) => Promise<bigint>>>;
 let startFlow: ReturnType<typeof vi.fn<() => Promise<boolean>>>;
+let readAccountTroves: Reader;
+let readEarnPositions: Reader;
+let readGovernanceUserState: Reader;
+let readStakingRewards: Reader;
+let getSboldPosition: Reader;
+let goto: ReturnType<typeof vi.fn>;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
 
-async function mountPage() {
-	const { mount, unmount } = await import('svelte');
+function trove(troveId: string, collIndex: number, status: string, extra = {}) {
+	return {
+		id: `${collIndex}:${troveId}`,
+		troveId,
+		collateralIndex: collIndex,
+		collateralSymbol: ['ETH', 'WSTETH', 'RETH'][collIndex],
+		status,
+		deposit: 2n * WAD,
+		debt: 3000n * WAD,
+		interestRate: 5n * 10n ** 16n,
+		interestRatePercent: 5,
+		collateralRatio: null,
+		isInBatch: false,
+		batchManager: null,
+		createdAt: new Date(0),
+		updatedAt: new Date(0),
+		mightBeLeveraged: false,
+		isZombie: false,
+		lastInterestRateAdjTime: null,
+		...extra
+	};
+}
+
+function earn(symbol: string, branchId: number, deposit: bigint, collGain = 0n) {
+	return { branchId, symbol, deposit, initialDeposit: deposit, collGain, yieldGain: 0n };
+}
+
+async function mountPage(search = '') {
+	vi.doMock('$app/state', () => ({
+		page: { url: new URL(`http://localhost/account/${search}`), params: {} }
+	}));
+	const { mount, unmount, flushSync } = await import('svelte');
 	const Page = (await import('../../../src/routes/account/+page.svelte')).default;
+	goto = (await import('$app/navigation')).goto as ReturnType<typeof vi.fn>;
+	goto.mockClear();
 	const target = document.createElement('div');
 	document.body.appendChild(target);
 	const component = mount(Page, { target, props: {} });
+	flushSync();
 	cleanup = () => {
 		unmount(component);
 		target.remove();
 		cleanup = null;
 	};
-	return target;
+	return { target, flushSync };
 }
 
 function balanceRows(target: HTMLElement) {
@@ -36,49 +92,115 @@ function balanceRows(target: HTMLElement) {
 	);
 }
 
-describe('account page balances', () => {
-	beforeEach(() => {
-		vi.resetModules();
-		getCollateralSurplus = vi.fn<(branchId: number) => Promise<bigint>>().mockResolvedValue(0n);
-		startFlow = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+function cards(target: HTMLElement) {
+	return [...target.querySelectorAll<HTMLElement>('.position-card')];
+}
 
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet: {
-				address: ACCOUNT,
-				isConnected: true,
-				shortAddress: '0x1111…1111',
-				connect: vi.fn(),
-				onContextChange: () => () => {}
-			}
-		}));
+function button(target: HTMLElement, label: string) {
+	return [...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+}
 
-		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
-			getCollateralSurplus: (branchId: number) => getCollateralSurplus(branchId),
-			txContext: { startFlow: () => startFlow() }
-		}));
+function text(el: Element | null | undefined) {
+	return el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+}
 
-		vi.doMock('@wagmi/core', async (importOriginal) => ({
-			...(await importOriginal<typeof import('@wagmi/core')>()),
-			getBalance: vi.fn().mockResolvedValue({ value: 2n * WAD }),
-			readContracts: vi.fn().mockResolvedValue([
-				{ status: 'success', result: 3n * WAD },
-				{ status: 'failure', error: new Error('429 Too Many Requests') },
-				{ status: 'success', result: 1500n * WAD },
-				{ status: 'success', result: 0n }
-			])
-		}));
+beforeEach(async () => {
+	vi.resetModules();
+	const { createReactiveWallet } = await import('../../mocks/reactiveWallet.svelte.js');
+	wallet = Object.assign(createReactiveWallet(OWN), { disconnectWallet: vi.fn() });
+
+	readTokenBalances = reader().mockResolvedValue([
+		{ symbol: 'ETH', name: 'Ethereum', balance: 2n * WAD },
+		{ symbol: 'wstETH', name: 'Lido Staked ETH', balance: 3n * WAD },
+		{ symbol: 'rETH', name: 'Rocket Pool ETH', balance: null },
+		{ symbol: 'BOLD', name: 'BOLD Stablecoin', balance: 1500n * WAD },
+		{ symbol: 'LQTY', name: 'LQTY Token', balance: 0n }
+	]);
+	getCollateralSurplus = vi.fn<(branchId: number) => Promise<bigint>>().mockResolvedValue(0n);
+	startFlow = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+	readAccountTroves = reader().mockResolvedValue({
+		troves: [trove('0xa1', 0, 'active')],
+		source: 'subgraph',
+		unlistedCount: 0
+	});
+	readEarnPositions = reader().mockResolvedValue([
+		earn('ETH', 0, 0n),
+		earn('WSTETH', 1, 400n * WAD),
+		earn('RETH', 2, 0n, WAD / 10n)
+	]);
+	readGovernanceUserState = reader().mockResolvedValue({
+		unallocatedLQTY: 10n * WAD,
+		unallocatedOffset: 0n,
+		allocatedLQTY: 0n,
+		allocatedOffset: 0n,
+		stakedLQTY: 10n * WAD,
+		stakedOffset: 0n,
+		allocations: []
+	});
+	readStakingRewards = reader().mockResolvedValue({ lusd: 12n * WAD, eth: WAD / 100n });
+	getSboldPosition = reader().mockResolvedValue({
+		owner: OWN,
+		sboldBalance: 90n * WAD,
+		boldValue: 100n * WAD
 	});
 
-	afterEach(() => {
-		cleanup?.();
-		vi.resetModules();
-	});
+	stores = {
+		troves: { fetchTroves: vi.fn() },
+		positions: { fetchEarnPositions: vi.fn() },
+		governance: {
+			// 10 of 40 LQTY staked since t=0
+			totalStake: { lqty: 40n * WAD, offset: 0n },
+			nowSec: 1000,
+			fetchTotalStake: vi.fn(),
+			fetchUserState: vi.fn()
+		}
+	};
 
+	vi.doMock('#lib/stores/index.js', () => ({
+		wallet,
+		prices: { getPrice: () => 3000 },
+		liquityStats: { fetchStats: vi.fn(), getSpApy: () => 5 },
+		...stores
+	}));
+	vi.doMock('#lib/web3/index.js', async (importOriginal) => ({
+		...(await importOriginal<typeof import('#lib/web3/index.js')>()),
+		readTokenBalances: (...args: unknown[]) => readTokenBalances(...args)
+	}));
+	vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
+		...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+		getCollateralSurplus: (branchId: number) => getCollateralSurplus(branchId),
+		txContext: { startFlow: () => startFlow() }
+	}));
+	vi.doMock('#lib/troves/accountTroves.js', () => ({
+		readAccountTroves: (...args: unknown[]) => readAccountTroves(...args)
+	}));
+	vi.doMock('#lib/earn/positions.js', () => ({
+		readEarnPositions: (...args: unknown[]) => readEarnPositions(...args)
+	}));
+	vi.doMock('#lib/governance/userState.js', async (importOriginal) => ({
+		...(await importOriginal<typeof import('#lib/governance/userState.js')>()),
+		readGovernanceUserState: (...args: unknown[]) => readGovernanceUserState(...args)
+	}));
+	vi.doMock('#lib/governance/stakingRewards.js', () => ({
+		readStakingRewards: (...args: unknown[]) => readStakingRewards(...args)
+	}));
+	vi.doMock('#lib/sbold/index.js', async (importOriginal) => ({
+		...(await importOriginal<typeof import('#lib/sbold/index.js')>()),
+		isSboldEnabled: () => true,
+		getSboldPosition: (...args: unknown[]) => getSboldPosition(...args)
+	}));
+});
+
+afterEach(() => {
+	cleanup?.();
+	vi.resetModules();
+});
+
+describe('account page: the connected wallet', () => {
 	it(
 		'shows a balance it couldn’t read as "—", not 0',
 		async () => {
-			const target = await mountPage();
+			const { target } = await mountPage();
 			await vi.waitFor(() => expect(Object.keys(balanceRows(target))).toHaveLength(5));
 
 			const rows = balanceRows(target);
@@ -86,6 +208,156 @@ describe('account page balances', () => {
 			expect(rows.rETH).not.toMatch(/\d/);
 			expect(rows.wstETH).toContain('3');
 			expect(rows.LQTY).toMatch(/0(\.0+)? LQTY$/);
+			expect(readTokenBalances).toHaveBeenCalledWith(OWN);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// It listed no positions at all (P8)
+	it(
+		'lists every position: loans, deposits, the stake and sBOLD',
+		async () => {
+			const { target } = await mountPage();
+			await vi.waitFor(() => expect(cards(target)).toHaveLength(5));
+
+			for (const read of [readAccountTroves, readEarnPositions, getSboldPosition]) {
+				expect(read).toHaveBeenCalledWith(OWN);
+			}
+			expect(readGovernanceUserState).toHaveBeenCalledWith(OWN, []);
+
+			const [loan, wsteth, reth, stake, sbold] = cards(target);
+			// A loan of one's own opens its loan page
+			expect(loan.getAttribute('href')).toBe('/loan/colldebt/?coll=0&trove=0xa1');
+			expect(loan.getAttribute('target')).toBeNull();
+			expect(text(wsteth)).toContain('400.00 BOLD');
+			// A deposit liquidations used up, with gains left to claim
+			expect(text(reth)).toContain('0.1000 RETH');
+			expect(text(stake)).toContain('10.00 LQTY');
+			expect(text(stake)).toMatch(/Voting power 25\.00 ?%/);
+			expect(text(stake)).toContain('12.00 LUSD');
+			expect(stake.getAttribute('href')).toBe('/stake/');
+			expect(text(sbold)).toContain('100.00 BOLD');
+			expect(text(sbold)).toContain('90.00 sBOLD');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The page must not load an account into the stores: the loan page acts
+	// on the troves store, and a wallet switch clears them
+	it(
+		'leaves the account stores alone',
+		async () => {
+			const { target } = await mountPage(`?address=${OTHER}`);
+			await vi.waitFor(() => expect(cards(target).length).toBeGreaterThan(0));
+
+			expect(stores.troves.fetchTroves).not.toHaveBeenCalled();
+			expect(stores.positions.fetchEarnPositions).not.toHaveBeenCalled();
+			expect(stores.governance.fetchUserState).not.toHaveBeenCalled();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'reloads for the new account on a wallet switch',
+		async () => {
+			const { target, flushSync } = await mountPage();
+			await vi.waitFor(() => expect(cards(target)).toHaveLength(5));
+
+			await vi.waitFor(() => expect(Object.keys(balanceRows(target))).toHaveLength(5));
+
+			readAccountTroves.mockReturnValue(new Promise(() => {}));
+			readTokenBalances.mockReturnValue(new Promise(() => {}));
+			wallet.address = SWITCHED;
+			flushSync();
+
+			await vi.waitFor(() => expect(readAccountTroves).toHaveBeenLastCalledWith(SWITCHED));
+			expect(readTokenBalances).toHaveBeenLastCalledWith(SWITCHED);
+			// The previous account's cards and balances aren't left on screen
+			// meanwhile
+			expect(cards(target)).toHaveLength(0);
+			expect(balanceRows(target)).toEqual({});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// It showed the stake's rewards as unknown ("—") until they landed
+	it(
+		'waits for the staking rewards before showing the positions',
+		async () => {
+			let resolveRewards: (value: unknown) => void = () => {};
+			readStakingRewards.mockReturnValue(new Promise((resolve) => (resolveRewards = resolve)));
+			const { target } = await mountPage();
+			await vi.waitFor(() => expect(readAccountTroves).toHaveBeenCalled());
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			expect(cards(target)).toHaveLength(0);
+
+			resolveRewards({ lusd: 12n * WAD, eth: 0n });
+			await vi.waitFor(() => expect(cards(target)).toHaveLength(5));
+			expect(text(cards(target)[3])).toContain('12.00 LUSD');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'marks a loan redeemed below the minimum, and lists liquidated ones apart',
+		async () => {
+			readAccountTroves.mockResolvedValue({
+				troves: [
+					trove('0xa1', 0, 'redeemed', { isZombie: true }),
+					trove('0xb2', 1, 'liquidated'),
+					trove('0xc3', 2, 'closed')
+				],
+				source: 'subgraph',
+				unlistedCount: 0
+			});
+			const { target } = await mountPage();
+			await vi.waitFor(() => expect(target.querySelector('.liquidated')).toBeTruthy());
+
+			const loans = cards(target).filter((c) => text(c).includes('Borrow Position'));
+			expect(loans).toHaveLength(1);
+			expect(text(loans[0])).toContain('Redeemed below minimum');
+			const liquidated = [...target.querySelectorAll('.liquidated li')];
+			expect(liquidated).toHaveLength(1);
+			expect(text(liquidated[0])).toContain('WSTETH loan');
+			expect(liquidated[0].querySelector('a')?.getAttribute('href')).toBe(
+				'/loan/colldebt/?coll=1&trove=0xb2'
+			);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'says which positions couldn’t be loaded, and retries them',
+		async () => {
+			readAccountTroves.mockRejectedValue(new Error('subgraph and RPC down'));
+			const { target } = await mountPage();
+
+			await vi.waitFor(() => expect(target.textContent).toContain("Couldn't load every position"));
+			expect(target.textContent).toContain('The loans couldn');
+			// The ones that loaded are still shown
+			expect(cards(target)).toHaveLength(4);
+
+			readAccountTroves.mockResolvedValue({
+				troves: [trove('0xa1', 0, 'active')],
+				source: 'subgraph',
+				unlistedCount: 0
+			});
+			button(target, 'Retry')!.click();
+
+			await vi.waitFor(() => expect(cards(target)).toHaveLength(5));
+			expect(target.textContent).not.toContain("Couldn't load every position");
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'says how many loans a chain listing missed',
+		async () => {
+			readAccountTroves.mockResolvedValue({ troves: [], source: 'chain', unlistedCount: 2 });
+			const { target } = await mountPage();
+
+			await vi.waitFor(() => expect(target.textContent).toContain('Loans listed from the chain'));
+			expect(target.textContent).toContain("2 of them couldn't be listed.");
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -98,14 +370,12 @@ describe('account page balances', () => {
 				branchId === 1 ? WAD / 2n : 0n
 			);
 			startFlow.mockRejectedValue(new Error('RPC unavailable'));
-			const target = await mountPage();
+			const { target } = await mountPage();
 
 			const claim = await vi.waitFor(() => {
-				const button = [...target.querySelectorAll('button')].find(
-					(b) => b.textContent?.trim() === 'Claim'
-				);
-				expect(button).toBeTruthy();
-				return button!;
+				const found = button(target, 'Claim');
+				expect(found).toBeTruthy();
+				return found!;
 			});
 			claim.click();
 
@@ -120,7 +390,7 @@ describe('account page balances', () => {
 		'says when claimable collateral couldn’t be loaded, and retries',
 		async () => {
 			getCollateralSurplus.mockRejectedValue(new Error('429 Too Many Requests'));
-			const target = await mountPage();
+			const { target } = await mountPage();
 
 			await vi.waitFor(() =>
 				expect(target.textContent).toContain("Couldn't load claimable collateral")
@@ -129,12 +399,134 @@ describe('account page balances', () => {
 			getCollateralSurplus.mockImplementation(async (branchId: number) =>
 				branchId === 0 ? WAD : 0n
 			);
-			[...target.querySelectorAll('button')]
-				.find((b) => b.textContent?.trim() === 'Retry')!
-				.click();
+			target.querySelector<HTMLButtonElement>('.surplus-section button')!.click();
 
 			await vi.waitFor(() => expect(target.querySelector('.surplus-item')).toBeTruthy());
 			expect(target.textContent).not.toContain("Couldn't load claimable collateral");
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});
+
+describe('account page: an account a link names', () => {
+	it(
+		'reads everything for that account, and leaves acting on it to its owner',
+		async () => {
+			getCollateralSurplus.mockImplementation(async (branchId: number) =>
+				branchId === 0 ? WAD : 0n
+			);
+			const { target } = await mountPage(`?address=${OTHER.toLowerCase()}`);
+			await vi.waitFor(() => expect(cards(target)).toHaveLength(5));
+			await vi.waitFor(() => expect(target.querySelector('.surplus-item')).toBeTruthy());
+
+			for (const read of [
+				readTokenBalances,
+				readAccountTroves,
+				readEarnPositions,
+				getSboldPosition
+			]) {
+				expect(read).toHaveBeenCalledWith(OTHER);
+			}
+			expect(target.querySelector('.wallet-address')?.getAttribute('title')).toBe(OTHER);
+			expect(text(target)).toContain('Only its owner can claim it.');
+			expect(button(target, 'Claim')).toBeUndefined();
+			expect(button(target, 'Disconnect')).toBeUndefined();
+
+			// Its loan links to the trove's NFT on the explorer, not the loan
+			// page, which acts for the connected wallet
+			const [loan, wsteth, , stake, sbold] = cards(target);
+			expect(loan.getAttribute('href')).toBe(`https://etherscan.io/nft/${TROVE_NFT_ETH}/161`);
+			expect(loan.getAttribute('target')).toBe('_blank');
+			expect(loan.getAttribute('rel')).toBe('noopener noreferrer');
+			for (const card of [wsteth, stake, sbold]) expect(card.tagName).toBe('DIV');
+
+			expect(target.querySelector('.own-account-link')?.getAttribute('href')).toBe('/account/');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'keeps showing that account when the wallet switches',
+		async () => {
+			const { target, flushSync } = await mountPage(`?address=${OTHER}`);
+			await vi.waitFor(() => expect(cards(target)).toHaveLength(5));
+			const reads = readAccountTroves.mock.calls.length;
+
+			wallet.address = SWITCHED;
+			flushSync();
+			wallet.address = undefined;
+			flushSync();
+			// A reload would start in a microtask
+			await new Promise((resolve) => setTimeout(resolve, 0));
+
+			expect(readAccountTroves).toHaveBeenCalledTimes(reads);
+			expect(cards(target)).toHaveLength(5);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'is one’s own when it names the connected wallet',
+		async () => {
+			const { target } = await mountPage(`?address=${OWN}`);
+			await vi.waitFor(() => expect(cards(target)).toHaveLength(5));
+
+			expect(button(target, 'Disconnect')).toBeTruthy();
+			expect(cards(target)[0].getAttribute('href')).toBe('/loan/colldebt/?coll=0&trove=0xa1');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'is shown without a wallet connected',
+		async () => {
+			wallet.address = undefined;
+			const { target } = await mountPage(`?a=${OTHER}`);
+
+			await vi.waitFor(() => expect(cards(target)).toHaveLength(5));
+			expect(readAccountTroves).toHaveBeenCalledWith(OTHER);
+			expect(button(target, 'Connect Wallet')).toBeUndefined();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'says when the address isn’t one, and reads nothing',
+		async () => {
+			// A mixed-case address whose checksum doesn't match
+			const { target } = await mountPage(`?address=${OTHER.replace('E7', 'e7')}`);
+
+			expect(target.textContent).toContain('Not an account address');
+			expect(readAccountTroves).not.toHaveBeenCalled();
+			expect(readTokenBalances).not.toHaveBeenCalled();
+			expect(cards(target)).toHaveLength(0);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});
+
+describe('account page: viewing another account', () => {
+	it(
+		'opens the address typed, and refuses one that isn’t an address',
+		async () => {
+			const { target, flushSync } = await mountPage();
+			const input = target.querySelector<HTMLInputElement>('.view-account input')!;
+			const form = target.querySelector<HTMLFormElement>('.view-account')!;
+
+			input.value = '0x1234';
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+			form.requestSubmit();
+			flushSync();
+			expect(target.textContent).toContain('Enter an account address: 0x and 40 hex digits.');
+			expect(goto).not.toHaveBeenCalled();
+
+			input.value = ` ${OTHER.toLowerCase()} `;
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+			form.requestSubmit();
+			flushSync();
+			expect(goto).toHaveBeenCalledWith(`/account/?address=${OTHER}`);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

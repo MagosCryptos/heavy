@@ -100,7 +100,7 @@ SvelteKit file-based routing:
 - `/stake` - LQTY staking hub; `/stake/stake`, `/stake/unstake`, `/stake/claim`, `/stake/vote`, `/stake/bribes`
 - `/multiply/[collateral]` - Leveraged positions
 - `/redeem` - BOLD redemptions; `/redeem/shutdown` urgent redemption on a shut-down branch
-- `/account` - Connected wallet's positions
+- `/account` - Balances and every position of the connected wallet, or of any account named by `?address=`; read through per-address readers (`readAccountTroves`, `readEarnPositions`, `readGovernanceUserState`), never the account stores
 - `/legacy` - V1 migration (empty stub, not linked from nav)
 - `/transactions` - Current flow status (not linked from nav)
 
