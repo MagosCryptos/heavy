@@ -53,7 +53,8 @@ const DEFAULT_IMAGE_ORIGINS = ['https://api.liquity.org'];
 
 /**
  * WalletConnect/Reown, after Reown's published CSP, less the hosts for
- * features turned off in appkit.ts (swaps, on-ramp, notify, socials).
+ * features turned off in appkit.ts (swaps, on-ramp, send, activity, email,
+ * socials, analytics).
  * pulse is WalletConnect's telemetry, left on by choice.
  */
 const WALLETCONNECT_CONNECT = [

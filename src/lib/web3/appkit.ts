@@ -52,7 +52,19 @@ export function createWalletStack() {
 				networks: [appKitChain],
 				metadata: getAppMetadata(),
 				themeMode: 'light',
+				// The app uses AppKit to connect a wallet, and nothing else. Every
+				// feature is on unless switched off here (Reown's project config
+				// leaves swaps, on-ramp and activity to these flags), and the
+				// account modal would offer Swap, Fund wallet, Send, Receive and
+				// Activity. A swap's calldata comes from Reown's backend and is
+				// signed under this origin, outside sendChecked and the
+				// transaction modal.
 				features: {
+					swaps: false,
+					onramp: false,
+					send: false,
+					receive: false,
+					history: false,
 					analytics: false,
 					email: false,
 					socials: false
