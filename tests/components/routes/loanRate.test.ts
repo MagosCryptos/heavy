@@ -50,6 +50,7 @@ function makeTrove(overrides: Partial<FormattedTrove> = {}): FormattedTrove {
 		isZombie: false,
 		// Long ago, so the plain-adjust cooldown has run out
 		lastInterestRateAdjTime: 0n,
+		figures: 'live',
 		redemptions: null,
 		...overrides
 	};
@@ -85,7 +86,7 @@ let cleanup: (() => void) | null = null;
 // Mounting a route page pulls the whole form tree.
 const MOUNT_TEST_TIMEOUT = 30_000;
 
-async function mountPage(trove: FormattedTrove) {
+async function mountPage(trove: FormattedTrove, context: Record<string, unknown> = {}) {
 	const { mount, unmount } = await import('svelte');
 	const Page = (await import('../../../src/routes/loan/rate/+page.svelte')).default;
 
@@ -94,7 +95,7 @@ async function mountPage(trove: FormattedTrove) {
 	const component = mount(Page, {
 		target,
 		props: {},
-		context: new Map([['loan', { trove, loan: makeLoan(trove) }]])
+		context: new Map([['loan', { trove, loan: makeLoan(trove), liveFigures: true, ...context }]])
 	});
 
 	cleanup = () => {
@@ -271,6 +272,22 @@ describe('loan rate page', () => {
 				expect(troves.fetchLiveData).not.toHaveBeenCalled();
 				mockStartFlow.mock.calls[0][2].onSuccess();
 				expect(troves.fetchLiveData).toHaveBeenCalledTimes(1);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// The fee preview and the checks ran on the subgraph's debt
+		it(
+			'waits for the loan’s on-chain figures before it can be submitted',
+			async () => {
+				const stale = await mountPage(makeTrove(), { liveFigures: false });
+				await pickDelegate(stale);
+				expect(submitButton(stale).disabled).toBe(true);
+				cleanup?.();
+
+				const live = await mountPage(makeTrove());
+				await pickDelegate(live);
+				expect(submitButton(live).disabled).toBe(false);
 			},
 			MOUNT_TEST_TIMEOUT
 		);

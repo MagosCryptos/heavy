@@ -301,6 +301,8 @@
 	// Validation
 	const isValidAdjustment = $derived(
 		wallet.isConnected &&
+			// The flash loan is sized from the loan's debt and collateral
+			ctx.liveFigures &&
 			canAdjust &&
 			hasPrice &&
 			hasSignificantChange &&

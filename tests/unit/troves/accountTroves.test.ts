@@ -93,11 +93,21 @@ describe('readAccountTroves', () => {
 		expect(result.source).toBe('subgraph');
 		expect(result.unlistedCount).toBe(0);
 		const [open, liquidated] = result.troves;
-		expect(open).toMatchObject({ troveId: '0xa1', debt: 3100n * WAD, isZombie: true });
+		expect(open).toMatchObject({
+			troveId: '0xa1',
+			debt: 3100n * WAD,
+			isZombie: true,
+			figures: 'live'
+		});
 		// A liquidated trove isn't read live, and keeps its indexed figures
 		expect(getLatestTroveData).toHaveBeenCalledTimes(1);
 		expect(getLatestTroveData).toHaveBeenCalledWith(0, 0xa1n);
-		expect(liquidated).toMatchObject({ status: 'liquidated', debt: 3000n * WAD, isZombie: null });
+		expect(liquidated).toMatchObject({
+			status: 'liquidated',
+			debt: 3000n * WAD,
+			isZombie: null,
+			figures: 'indexed'
+		});
 	});
 
 	it('keeps the indexed figures for a trove whose live read fails', async () => {
@@ -106,7 +116,7 @@ describe('readAccountTroves', () => {
 
 		const { troves } = await readAccountTroves(VIEWED);
 
-		expect(troves[0]).toMatchObject({ debt: 3000n * WAD, isZombie: null });
+		expect(troves[0]).toMatchObject({ debt: 3000n * WAD, isZombie: null, figures: 'failed' });
 	});
 
 	it('lists them from the chain when the subgraph fails, counting the ones it missed', async () => {

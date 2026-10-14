@@ -46,6 +46,8 @@ export interface LiveState {
 	zombieFlags: Record<string, boolean>;
 	closedOnChain: Record<string, TroveStatus>;
 	batchManagers: Record<string, string | null>;
+	/** Troves whose latest read failed */
+	liveFailed: Record<string, boolean>;
 }
 
 /**
@@ -68,13 +70,24 @@ export function readLive(
 	);
 }
 
-/** The reads that landed, as a LiveState, and how many failed */
+/**
+ * The reads that landed, as a LiveState, and how many failed. `targets` are
+ * what was read, in the order of `results`: a failed read names no trove,
+ * so the trove it was for is taken from its place in the list.
+ */
 export function liveState(
-	results: PromiseSettledResult<LiveRead>[]
+	results: PromiseSettledResult<LiveRead>[],
+	targets: { branchId: BranchId; troveId: string }[]
 ): LiveState & { failures: number } {
-	const state: LiveState = { liveData: {}, zombieFlags: {}, closedOnChain: {}, batchManagers: {} };
+	const state: LiveState = {
+		liveData: {},
+		zombieFlags: {},
+		closedOnChain: {},
+		batchManagers: {},
+		liveFailed: {}
+	};
 	let failures = 0;
-	for (const result of results) {
+	for (const [i, result] of results.entries()) {
 		if (result.status === 'fulfilled') {
 			const { key, status } = result.value;
 			state.liveData[key] = result.value.data;
@@ -84,6 +97,8 @@ export function liveState(
 			state.batchManagers[key] = result.value.batchManager;
 		} else {
 			failures++;
+			const target = targets[i];
+			if (target) state.liveFailed[liveKey(target.branchId, target.troveId)] = true;
 		}
 	}
 	return { ...state, failures };
@@ -108,6 +123,7 @@ export function formatLive(trove: Trove, state: LiveState): FormattedTrove {
 	}
 
 	const live = state.liveData[key];
+	formatted.figures = state.liveFailed[key] ? 'failed' : live ? 'live' : 'indexed';
 	if (live) {
 		formatted.debt = live.entireDebt;
 		formatted.deposit = live.entireColl;

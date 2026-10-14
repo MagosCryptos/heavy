@@ -34,6 +34,7 @@ function makeTrove(overrides: Partial<FormattedTrove> = {}): FormattedTrove {
 		mightBeLeveraged: true,
 		isZombie: false,
 		lastInterestRateAdjTime: 0n,
+		figures: 'live',
 		redemptions: null,
 		...overrides
 	};
@@ -85,6 +86,7 @@ async function mountPage(trove = makeTrove(), context: Record<string, unknown> =
 					leverable: true,
 					leverableFailed: false,
 					retryLeverable: vi.fn(),
+					liveFigures: true,
 					...context
 				}
 			]
@@ -166,6 +168,34 @@ describe('loan leverage page', () => {
 		cleanup?.();
 		vi.resetModules();
 	});
+
+	// The flash loan is sized from the loan's debt and collateral, which were
+	// the subgraph's when an on-chain refresh had failed
+	it(
+		'waits for the loan’s on-chain figures before a leverage change can be submitted',
+		async () => {
+			mockQuoteLeverageChange.mockResolvedValue({
+				boldAmount: (38_000n * E18 * 101n) / 100n,
+				priceImpact: 0.006
+			});
+			const change = async (target: HTMLElement) => {
+				setLeverage(target, '5.8');
+				await vi.waitFor(() => expect(stat(target, 'Debt')).toBe('48,380.00 BOLD'), QUOTE_WAIT);
+				target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+			};
+
+			const stale = await mountPage(makeTrove(), { liveFigures: false });
+			await change(stale);
+			await tick();
+			expect(adjustButton(stale).disabled).toBe(true);
+			cleanup?.();
+
+			const live = await mountPage();
+			await change(live);
+			await vi.waitFor(() => expect(adjustButton(live).disabled).toBe(false));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 
 	it(
 		"reads the loan's figures again once a leverage change is confirmed",

@@ -30,6 +30,7 @@ function makeTrove(overrides: Partial<FormattedTrove> = {}): FormattedTrove {
 		mightBeLeveraged: false,
 		isZombie: false,
 		lastInterestRateAdjTime: 0n,
+		figures: 'live',
 		redemptions: null,
 		...overrides
 	};

@@ -104,6 +104,16 @@ export interface FormattedTrove {
 	 */
 	lastInterestRateAdjTime: bigint | null;
 	/**
+	 * Where `debt`, `deposit` and the rate come from, for a trove that still
+	 * exists. 'indexed': the subgraph's, which lag the chain (interest accrues
+	 * and redistributions land with no event), so they understate the debt;
+	 * no on-chain read has landed for this trove. 'live': TroveManager's, as
+	 * of the last refresh. 'failed': the last refresh failed for this trove,
+	 * so the figures are from an earlier read, or the subgraph's. Anything
+	 * that sizes or checks a transaction from them needs 'live'.
+	 */
+	figures: 'indexed' | 'live' | 'failed';
+	/**
 	 * The redemptions since the owner last changed the loan, as upstream
 	 * shows them on a redeemed loan; null when there were none or the
 	 * subgraph didn't say.
@@ -166,6 +176,7 @@ export function formatTrove(trove: Trove, collateralSymbols: string[]): Formatte
 		isZombie: null,
 		// Not indexed by the subgraph either — filled from getLatestTroveData
 		lastInterestRateAdjTime: null,
+		figures: 'indexed',
 		redemptions: readRedemptions(trove)
 	};
 }

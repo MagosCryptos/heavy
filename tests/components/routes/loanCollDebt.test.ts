@@ -31,6 +31,7 @@ function makeTrove(overrides: Partial<FormattedTrove> = {}): FormattedTrove {
 		mightBeLeveraged: false,
 		isZombie: false,
 		lastInterestRateAdjTime: 0n,
+		figures: 'live',
 		redemptions: null,
 		...overrides
 	};
@@ -66,7 +67,7 @@ const MOUNT_TEST_TIMEOUT = 30_000;
 // The fee prediction waits for typing to pause (300 ms)
 const FEE_WAIT = { timeout: 2000 };
 
-async function mountPage(trove = makeTrove()) {
+async function mountPage(trove = makeTrove(), context: Record<string, unknown> = {}) {
 	const { mount, unmount } = await import('svelte');
 	const Page = (await import('../../../src/routes/loan/colldebt/+page.svelte')).default;
 
@@ -75,7 +76,7 @@ async function mountPage(trove = makeTrove()) {
 	const component = mount(Page, {
 		target,
 		props: {},
-		context: new Map([['loan', { trove, loan: makeLoan(trove) }]])
+		context: new Map([['loan', { trove, loan: makeLoan(trove), liveFigures: true, ...context }]])
 	});
 
 	cleanup = () => {
@@ -176,6 +177,24 @@ describe('loan update tab', () => {
 		cleanup?.();
 		vi.resetModules();
 	});
+
+	// An on-chain refresh had failed, so the position, the collateral-ratio
+	// check and Max repay ran on the subgraph's figures
+	it(
+		'waits for the loan’s on-chain figures before it can be submitted',
+		async () => {
+			const stale = await mountPage(makeTrove(), { liveFigures: false });
+			fill(stale, ['1', '']);
+			await tick();
+			expect(submitButton(stale).disabled).toBe(true);
+			cleanup?.();
+
+			const live = await mountPage();
+			fill(live, ['1', '']);
+			await vi.waitFor(() => expect(submitButton(live).disabled).toBe(false));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 
 	// The debt grows by the fee too, and the protocol checks the collateral
 	// ratio against the debt with it

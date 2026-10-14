@@ -46,12 +46,11 @@ export async function readAccountTroves(account: Address): Promise<AccountTroves
 		}
 	}
 
-	const results = await readLive(
-		indexed
-			.filter((t) => isLiveTroveStatus(t.status))
-			.map((t) => ({ branchId: t.collateral.collIndex as BranchId, troveId: t.troveId }))
-	);
-	const state = liveState(results);
+	const targets = indexed
+		.filter((t) => isLiveTroveStatus(t.status))
+		.map((t) => ({ branchId: t.collateral.collIndex as BranchId, troveId: t.troveId }));
+	const results = await readLive(targets);
+	const state = liveState(results, targets);
 	// A trove that couldn't be read keeps its indexed figures
 	if (state.failures > 0) console.error(`Failed to read ${state.failures} trove(s) live`);
 	return {
@@ -65,7 +64,7 @@ async function readFromChain(account: Address): Promise<AccountTroves> {
 	const { targets, unlisted } = chainTargets(await findOwnerTroves(account), []);
 	const results = await readLive(targets);
 	const { rows, failures } = chainRows(results, account);
-	const state = liveState(results);
+	const state = liveState(results, targets);
 	return {
 		troves: rows.map((row) => formatLive(row, state)),
 		source: 'chain',

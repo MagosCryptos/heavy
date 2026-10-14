@@ -291,6 +291,8 @@
 	const isValidForm = $derived(
 		wallet.isConnected &&
 			hasTrove &&
+			// The checks above run on the loan's debt and collateral
+			loanContext.liveFigures &&
 			hasPrice &&
 			hasAnyChange &&
 			!hasInvalidInput &&

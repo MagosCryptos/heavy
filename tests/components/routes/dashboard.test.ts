@@ -31,6 +31,7 @@ const trove: FormattedTrove = {
 	mightBeLeveraged: false,
 	isZombie: false,
 	lastInterestRateAdjTime: 0n,
+	figures: 'live',
 	redemptions: null
 };
 

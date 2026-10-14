@@ -286,6 +286,8 @@
 	);
 	const isValidChange = $derived(
 		hasTrove &&
+			// The fee preview and the checks run on the loan's debt
+			loanContext.liveFigures &&
 			!isZombie &&
 			(rateMode === 'manual' ? isValidManualChange : isValidDelegateChange) &&
 			ccrBlock === null

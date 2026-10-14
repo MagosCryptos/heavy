@@ -14,6 +14,12 @@
 		/** The leverable read failed, and the subgraph doesn't flag the loan */
 		leverableFailed: boolean;
 		retryLeverable: () => void;
+		/**
+		 * Whether the loan's debt and collateral are from the last on-chain
+		 * read, rather than the subgraph's (which lag) or an older read. What
+		 * sizes or checks a transaction from them waits for this.
+		 */
+		liveFigures: boolean;
 		/** Shown as a BOLD loan or as a Multiply position (display only) */
 		mode: LoanMode;
 		/** The tab /loan opens on; null while that isn't known yet */
@@ -305,6 +311,9 @@
 			return canLever.failed && leverable === null;
 		},
 		retryLeverable: () => canLever.refresh(),
+		get liveFigures() {
+			return userTrove?.figures === 'live';
+		},
 		get mode() {
 			return mode;
 		},
@@ -567,6 +576,20 @@
 			</div>
 		{/if}
 
+		{#if userTrove?.figures === 'failed'}
+			<div class="figures-alert">
+				<Alert variant="warning" title="Couldn’t refresh this loan’s on-chain figures">
+					<p>
+						The debt and collateral shown may be out of date. Changes to the loan that depend on
+						them are paused until they load.
+					</p>
+					<Button variant="secondary" size="sm" onclick={() => troves.fetchLiveData()}>
+						Retry
+					</Button>
+				</Alert>
+			</div>
+		{/if}
+
 		{#if isZombie && !isShutdown}
 			<div class="zombie-alert">
 				<Alert variant="warning" title="Loan redeemed below the minimum">
@@ -717,8 +740,13 @@
 
 	.shutdown-alert,
 	.redemption-alert,
+	.figures-alert,
 	.zombie-alert {
 		margin-bottom: var(--space-24);
+	}
+
+	.figures-alert p {
+		margin-bottom: var(--space-12);
 	}
 
 	.redemption-alert p {

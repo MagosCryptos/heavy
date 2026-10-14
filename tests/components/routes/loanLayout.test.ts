@@ -28,6 +28,7 @@ function makeTrove(overrides: Partial<FormattedTrove>): FormattedTrove {
 		mightBeLeveraged: false,
 		isZombie: false,
 		lastInterestRateAdjTime: 0n,
+		figures: 'live',
 		redemptions: null,
 		...overrides
 	};
@@ -63,6 +64,10 @@ const liquidatedWsteth = makeTrove({
 	debt: 0n
 });
 
+// The last on-chain refresh failed for it, and one that has not landed yet
+const failedEth = makeTrove({ id: '0:8', troveId: '8', figures: 'failed' });
+const indexedEth = makeTrove({ id: '0:9', troveId: '9', figures: 'indexed' });
+
 // Opened through the leverage zapper, with the subgraph flag set
 const flaggedEth = makeTrove({ id: '0:5', troveId: '5', mightBeLeveraged: true });
 
@@ -97,6 +102,7 @@ let cleanup: (() => void) | null = null;
 let readSurplus: ReturnType<typeof vi.fn>;
 let readLeverable: ReturnType<typeof vi.fn>;
 let startFlow: ReturnType<typeof vi.fn>;
+let fetchLiveData: ReturnType<typeof vi.fn>;
 
 // Mounting a route layout pulls the whole component tree.
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -135,8 +141,11 @@ describe('/loan: which loan it shows', () => {
 			liquidatedWsteth,
 			flaggedEth,
 			redeemedReth,
-			fullyRedeemedEth
+			fullyRedeemedEth,
+			failedEth,
+			indexedEth
 		];
+		fetchLiveData = vi.fn();
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
 				address: '0x1111111111111111111111111111111111111111',
@@ -148,6 +157,7 @@ describe('/loan: which loan it shows', () => {
 				activeTroves: [openReth],
 				loading: false,
 				fetchTroves: vi.fn(),
+				fetchLiveData,
 				getTrove: (coll: number, id: string) =>
 					all.find((t) => t.collateralIndex === coll && t.troveId === id)
 			},
@@ -292,6 +302,35 @@ describe('/loan: which loan it shows', () => {
 				flushSync();
 				expect(copy.textContent?.trim()).toBe('Copied');
 			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// A failed refresh left the loan on figures that may be a repayment or a
+	// redemption old, with nothing to say so
+	it(
+		'warns when the last on-chain refresh failed, and retries it',
+		async () => {
+			const target = await mountLayout('?coll=0&trove=8');
+
+			const alert = target.querySelector('.figures-alert');
+			expect(alert?.textContent).toContain('Couldn’t refresh this loan’s on-chain figures');
+			[...alert!.querySelectorAll('button')]
+				.find((b) => b.textContent?.trim() === 'Retry')!
+				.click();
+
+			expect(fetchLiveData).toHaveBeenCalledTimes(1);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'does not warn when the figures are live, or still loading',
+		async () => {
+			expect((await mountLayout('?coll=2&trove=2')).querySelector('.figures-alert')).toBeNull();
+			cleanup?.();
+
+			expect((await mountLayout('?coll=0&trove=9')).querySelector('.figures-alert')).toBeNull();
 		},
 		MOUNT_TEST_TIMEOUT
 	);

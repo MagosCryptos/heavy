@@ -370,6 +370,108 @@ describe('TrovesStore', () => {
 			expect(troves.error).toBe(null);
 		});
 
+		// The loan page sized a flash loan, checked the MCR and capped Max repay
+		// from these figures; the indexed ones can be a repayment or a
+		// redemption behind (up to 10% on the live branches)
+		describe('figures', () => {
+			it("says where a trove's figures come from: indexed, then live", async () => {
+				troves.rawTroves = [mockTrove];
+				expect(troves.troves[0].figures).toBe('indexed');
+
+				mockGetLatestTroveData.mockResolvedValue(
+					latestTroveData(10_500n * 10n ** 18n, 5n * 10n ** 18n)
+				);
+				await troves.fetchLiveData();
+
+				expect(troves.troves[0].figures).toBe('live');
+				expect(troves.liveDataUpdatedAt).toBeInstanceOf(Date);
+			});
+
+			it('says failed when the first read fails, and shows the indexed figures', async () => {
+				troves.rawTroves = [mockTrove];
+				mockGetLatestTroveData.mockRejectedValue(new Error('rpc down'));
+
+				await troves.fetchLiveData();
+
+				expect(troves.troves[0].figures).toBe('failed');
+				expect(troves.troves[0].debt).toBe(BigInt(mockTrove.debt));
+				expect(troves.liveDataUpdatedAt).toBe(null);
+			});
+
+			// The post-transaction refresh got a 429: the loan page went back to
+			// the subgraph's numbers, from before the repayment it was refreshing
+			it('keeps the last live figures when a refresh fails, and says they are failed', async () => {
+				troves.rawTroves = [mockTrove];
+				mockGetLatestTroveData.mockResolvedValue(
+					latestTroveData(10_500n * 10n ** 18n, 5n * 10n ** 18n)
+				);
+				await troves.fetchLiveData();
+				mockGetLatestTroveData.mockRejectedValue(new Error('429'));
+
+				await troves.fetchLiveData();
+
+				expect(troves.troves[0].debt).toBe(10_500n * 10n ** 18n);
+				expect(troves.troves[0].figures).toBe('failed');
+			});
+
+			it('says live again once a read lands', async () => {
+				troves.rawTroves = [mockTrove];
+				mockGetLatestTroveData.mockRejectedValue(new Error('429'));
+				await troves.fetchLiveData();
+				mockGetLatestTroveData.mockResolvedValue(
+					latestTroveData(9_000n * 10n ** 18n, 5n * 10n ** 18n)
+				);
+
+				await troves.fetchLiveData();
+
+				expect(troves.troves[0].figures).toBe('live');
+				expect(troves.troves[0].debt).toBe(9_000n * 10n ** 18n);
+			});
+
+			it('judges each trove on its own read', async () => {
+				const second: Trove = { ...mockTrove, id: '0x456-0', troveId: '67890' };
+				troves.rawTroves = [mockTrove, second];
+				mockGetLatestTroveData.mockResolvedValue(
+					latestTroveData(10_500n * 10n ** 18n, 5n * 10n ** 18n)
+				);
+				await troves.fetchLiveData();
+				mockGetLatestTroveData.mockImplementation(async (_branch: number, id: bigint) => {
+					if (id === 67890n) throw new Error('rpc down');
+					return latestTroveData(11_000n * 10n ** 18n, 5n * 10n ** 18n);
+				});
+
+				await troves.fetchLiveData();
+
+				const [first, other] = troves.troves;
+				expect([first.figures, first.debt]).toEqual(['live', 11_000n * 10n ** 18n]);
+				expect([other.figures, other.debt]).toEqual(['failed', 10_500n * 10n ** 18n]);
+			});
+
+			// The chain said it was closed; the subgraph still lists it active
+			it('keeps a close the chain reported when the next refresh fails', async () => {
+				troves.rawTroves = [mockTrove];
+				mockGetLatestTroveData.mockResolvedValue(latestTroveData(0n, 0n));
+				mockGetTroveStatus.mockResolvedValue(2);
+				await troves.fetchLiveData();
+				expect(troves.troves[0].status).toBe('closed');
+				mockGetLatestTroveData.mockRejectedValue(new Error('429'));
+
+				await troves.fetchLiveData();
+
+				expect(troves.troves[0].status).toBe('closed');
+			});
+
+			it('is forgotten with the rest on clear()', async () => {
+				troves.rawTroves = [mockTrove];
+				mockGetLatestTroveData.mockRejectedValue(new Error('429'));
+				await troves.fetchLiveData();
+
+				troves.clear();
+
+				expect(troves.liveFailed).toEqual({});
+			});
+		});
+
 		it('does not read closed troves', async () => {
 			troves.rawTroves = [mockClosedTrove];
 

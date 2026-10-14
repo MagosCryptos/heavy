@@ -69,6 +69,13 @@ class TrovesStore {
 	// plain rate adjustment for one that now is). Both revert. An absent entry
 	// reads as "unknown", so the indexed value is used until the read lands.
 	batchManagers = $state<Record<string, string | null>>({});
+
+	// Troves whose latest live read failed, keyed the same way. Their entries
+	// above are from an earlier read (or absent), so the position's `figures`
+	// say 'failed' rather than 'live' until a read lands again.
+	liveFailed = $state<Record<string, boolean>>({});
+
+	// When every live read of the last refresh landed
 	liveDataUpdatedAt = $state<Date | null>(null);
 
 	// Where the list came from. When the subgraph fails, the account's troves
@@ -173,6 +180,7 @@ class TrovesStore {
 			this.zombieFlags = {};
 			this.closedOnChain = {};
 			this.batchManagers = {};
+			this.liveFailed = {};
 			this.liveDataUpdatedAt = null;
 			this.lastUpdated = null;
 			this.source = 'subgraph';
@@ -238,26 +246,43 @@ class TrovesStore {
 			this.zombieFlags = {};
 			this.closedOnChain = {};
 			this.batchManagers = {};
+			this.liveFailed = {};
 			return;
 		}
 
 		const results = await readLive(targets);
 		if (!this.#liveGuard.isCurrent(token)) return;
-		this.#applyLive(results);
+		this.#applyLive(results, targets);
 	}
 
-	#applyLive(results: PromiseSettledResult<LiveRead>[]) {
-		const { failures, ...state } = liveState(results);
-		this.liveData = state.liveData;
-		this.zombieFlags = state.zombieFlags;
-		this.closedOnChain = state.closedOnChain;
-		this.batchManagers = state.batchManagers;
-		this.liveDataUpdatedAt = new Date();
+	#applyLive(
+		results: PromiseSettledResult<LiveRead>[],
+		targets: { branchId: BranchId; troveId: string }[]
+	) {
+		const { failures, ...state } = liveState(results, targets);
+		// A trove whose read failed keeps what it had. Its last live figures
+		// are closer to the chain than the subgraph's, and `liveFailed` makes
+		// the position say they are old: dropping them would send it back to
+		// the indexed ones, which can be a whole redemption or repayment
+		// behind.
+		const keepFailed = <T>(previous: Record<string, T>, next: Record<string, T>) => {
+			const merged = { ...next };
+			for (const key of Object.keys(state.liveFailed)) {
+				if (key in previous) merged[key] = previous[key]!;
+			}
+			return merged;
+		};
+		this.liveData = keepFailed(this.liveData, state.liveData);
+		this.zombieFlags = keepFailed(this.zombieFlags, state.zombieFlags);
+		this.closedOnChain = keepFailed(this.closedOnChain, state.closedOnChain);
+		this.batchManagers = keepFailed(this.batchManagers, state.batchManagers);
+		this.liveFailed = state.liveFailed;
+		if (failures === 0) this.liveDataUpdatedAt = new Date();
 
 		if (failures > 0) {
-			// Non-fatal: the indexed figures remain on screen for the loans that
-			// failed. Surfacing an error would replace a rendered position with
-			// an error state over what is only a staleness problem.
+			// Not an error state: the position stays on screen, marked
+			// `figures: 'failed'`, and what acts on its figures waits for a
+			// read to land.
 			console.error(`Failed to refresh live data for ${failures} trove(s)`);
 		}
 	}
@@ -281,7 +306,7 @@ class TrovesStore {
 		this.source = 'chain';
 		this.unlistedCount = unlisted + failures;
 		this.lastUpdated = new Date();
-		this.#applyLive(results.filter((r) => r.status === 'fulfilled'));
+		this.#applyLive(results, targets);
 	}
 
 	/**
@@ -307,6 +332,7 @@ class TrovesStore {
 
 		this.#manual.push({ branchId, troveId });
 		this.rawTroves = [...this.rawTroves, chainTrove(read.value, borrower)];
+		this.liveFailed = { ...this.liveFailed, [key]: false };
 		this.liveData = { ...this.liveData, [key]: read.value.data };
 		this.zombieFlags = { ...this.zombieFlags, [key]: read.value.status === TROVE_STATUS_ZOMBIE };
 		this.batchManagers = { ...this.batchManagers, [key]: read.value.batchManager };
@@ -351,6 +377,7 @@ class TrovesStore {
 		this.zombieFlags = {};
 		this.closedOnChain = {};
 		this.batchManagers = {};
+		this.liveFailed = {};
 		this.liveDataUpdatedAt = null;
 		this.rawTroves = [];
 		// The cancelled fetch's finally no longer resets the flag
