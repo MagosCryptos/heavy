@@ -121,8 +121,7 @@
 			interestRate: formatAvgRate('ETH'),
 			maxLtv: formatMaxLtv('ETH'),
 			price: prices.formattedPrices.ETH,
-			totalDebt: protocolStats.getFormattedBranchDebt('ETH'),
-			activeTroves: protocolStats.getBranchStats('ETH')?.activeTroves ?? 0
+			totalDebt: protocolStats.getFormattedBranchDebt('ETH')
 		},
 		{
 			symbol: 'WSTETH',
@@ -130,8 +129,7 @@
 			interestRate: formatAvgRate('WSTETH'),
 			maxLtv: formatMaxLtv('WSTETH'),
 			price: prices.formattedPrices.WSTETH,
-			totalDebt: protocolStats.getFormattedBranchDebt('WSTETH'),
-			activeTroves: protocolStats.getBranchStats('WSTETH')?.activeTroves ?? 0
+			totalDebt: protocolStats.getFormattedBranchDebt('WSTETH')
 		},
 		{
 			symbol: 'RETH',
@@ -139,8 +137,7 @@
 			interestRate: formatAvgRate('RETH'),
 			maxLtv: formatMaxLtv('RETH'),
 			price: prices.formattedPrices.RETH,
-			totalDebt: protocolStats.getFormattedBranchDebt('RETH'),
-			activeTroves: protocolStats.getBranchStats('RETH')?.activeTroves ?? 0
+			totalDebt: protocolStats.getFormattedBranchDebt('RETH')
 		}
 	]);
 

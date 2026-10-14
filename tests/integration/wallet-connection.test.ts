@@ -432,6 +432,64 @@ describe('Wallet Connection Integration', () => {
 			}
 		});
 
+		// The balance feeds the gas checks on the borrow and multiply pages:
+		// until B's landed, A's ETH stood for B's
+		it('drops the previous account’s balance at once on a switch', async () => {
+			vi.resetModules();
+			const A = '0x1111111111111111111111111111111111111111';
+			const B = '0x2222222222222222222222222222222222222222';
+			const { getBalance } = await import('@wagmi/core');
+			const balanceMock = vi.mocked(getBalance);
+			const defaultBalance = balanceMock.getMockImplementation()!;
+			let releaseB!: (value: { value: bigint }) => void;
+			balanceMock.mockImplementation(((_config: unknown, { address }: { address: string }) =>
+				address === B
+					? new Promise((resolve) => (releaseB = resolve))
+					: Promise.resolve({ value: 1n })) as unknown as typeof getBalance);
+			try {
+				const wallet = await loadWallet();
+				simulateWalletConnect(A);
+				await new Promise((resolve) => setTimeout(resolve, 10));
+				expect(wallet.ethBalance).toBe(1n);
+
+				simulateWalletConnect(B);
+				await new Promise((resolve) => setTimeout(resolve, 10));
+				expect(wallet.ethBalance).toBeUndefined();
+
+				releaseB({ value: 2n });
+				await new Promise((resolve) => setTimeout(resolve, 10));
+				expect(wallet.ethBalance).toBe(2n);
+			} finally {
+				balanceMock.mockImplementation(defaultBalance);
+			}
+		});
+
+		it('keeps the balance through a network switch, which is the same account', async () => {
+			vi.resetModules();
+			const wallet = await loadWallet();
+			simulateWalletConnect('0x1111111111111111111111111111111111111111');
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			expect(wallet.ethBalance).toBe(1000000000000000000n);
+
+			mockAccountState.current = { ...mockAccountState.current, chainId: 10 };
+			accountCallbacks.forEach((cb) => cb(mockAccountState.current));
+
+			expect(wallet.ethBalance).toBe(1000000000000000000n);
+		});
+
+		it('clears the balance when the wallet itself disconnects', async () => {
+			vi.resetModules();
+			const wallet = await loadWallet();
+			simulateWalletConnect('0x1111111111111111111111111111111111111111');
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			expect(wallet.ethBalance).toBe(1000000000000000000n);
+
+			simulateWalletDisconnect();
+			await new Promise((resolve) => setTimeout(resolve, 10));
+
+			expect(wallet.ethBalance).toBeUndefined();
+		});
+
 		it('handles chain ID changes', async () => {
 			vi.resetModules();
 			const wallet = await loadWallet();

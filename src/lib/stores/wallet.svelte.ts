@@ -133,6 +133,15 @@ class WalletStore {
 		this.isConnecting = account.isConnecting;
 		this.isReconnecting = account.isReconnecting;
 
+		if (accountChanged) {
+			// The previous account's ETH is not this one's. The balance gates
+			// the gas checks on the borrow and multiply pages, so it goes at
+			// once rather than when the new account's lands (a disconnect from
+			// the wallet itself never fetches one).
+			this.#balanceGuard.invalidate();
+			this.ethBalance = undefined;
+			this.ethBalanceLoading = false;
+		}
 		if (signerChanged) {
 			for (const callback of this.#contextChangeCallbacks) callback();
 		}

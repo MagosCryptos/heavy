@@ -67,10 +67,11 @@ export async function fetchAllInterestRateBrackets(): Promise<InterestRateBracke
  * it directly also avoids paging thousands of trove ids out of the subgraph
  * only to take their length, which capped the displayed figure at 1000.
  *
- * A branch whose read fails contributes 0 rather than failing the whole fetch;
- * the other branches' figures are still worth showing.
+ * A branch whose read fails is null (unknown) rather than failing the whole
+ * fetch: the other branches' figures are still worth showing, and 0 would be
+ * a count.
  */
-export async function fetchTroveCounts(): Promise<Record<number, number>> {
+export async function fetchTroveCounts(): Promise<Record<number, number | null>> {
 	const branchIds: BranchId[] = BRANCHES.map((branch) => branch.id);
 
 	const results = await readContracts(wagmiConfig, {
@@ -81,9 +82,10 @@ export async function fetchTroveCounts(): Promise<Record<number, number>> {
 		allowFailure: true
 	});
 
-	const counts: Record<number, number> = {};
+	const counts: Record<number, number | null> = {};
 	for (const [index, id] of branchIds.entries()) {
-		counts[id] = Number((results[index]?.result as bigint | undefined) ?? 0n);
+		const count = results[index]?.result as bigint | undefined;
+		counts[id] = count === undefined ? null : Number(count);
 	}
 	return counts;
 }
@@ -106,7 +108,7 @@ class ProtocolStatsStore {
 	// Open-trove count per branch, read from TroveManager.getTroveIdsCount().
 	// Counting subgraph rows instead meant downloading up to 1000 trove ids per
 	// branch and reporting a number that silently stopped growing at the cap.
-	private troveCounts = $state<Record<number, number> | null>(null);
+	private troveCounts = $state<Record<number, number | null> | null>(null);
 	private collaterals = $state<CollateralsResponse | null>(null);
 
 	// Loading and error states
@@ -146,13 +148,16 @@ class ProtocolStatsStore {
 			collateralIndex: idx,
 			collateralSymbol: symbol,
 			totalDebt: debtByBranch[idx] || 0n,
-			activeTroves: troveCountByBranch[idx] || 0,
+			activeTroves: troveCountByBranch[idx] ?? null,
 			minCollRatio: minCollRatioByBranch[idx] || 110
 		}));
 
 		// Calculate totals
 		const totalDebt = branches.reduce((sum, b) => sum + b.totalDebt, 0n);
-		const totalActiveTroves = branches.reduce((sum, b) => sum + b.activeTroves, 0);
+		// A total over a branch that couldn't be counted is unknown
+		const totalActiveTroves = branches.every((b) => b.activeTroves !== null)
+			? branches.reduce((sum, b) => sum + (b.activeTroves ?? 0), 0)
+			: null;
 
 		return {
 			branches,

@@ -914,7 +914,9 @@ describe('ProtocolStatsStore Integration', () => {
 			expect(protocolStats.stats?.totalActiveTroves).toBe(6051);
 		});
 
-		it('treats a branch whose read failed as 0 rather than failing the fetch', async () => {
+		// A count that couldn't be read is not a count of 0, and a total over it
+		// is not a total
+		it('leaves a branch whose count could not be read unknown, without failing the fetch', async () => {
 			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
 
 			mockReadContracts.mockResolvedValue([
@@ -929,8 +931,10 @@ describe('ProtocolStatsStore Integration', () => {
 			await protocolStats.fetchStats();
 
 			expect(protocolStats.error).toBe(null);
-			expect(protocolStats.stats?.branches[1].activeTroves).toBe(0);
-			expect(protocolStats.stats?.totalActiveTroves).toBe(15);
+			expect(protocolStats.stats?.branches.map((b) => b.activeTroves)).toEqual([10, null, 5]);
+			expect(protocolStats.stats?.totalActiveTroves).toBe(null);
+			// The rest of the stats are unaffected
+			expect(protocolStats.stats?.totalDebt).toBeGreaterThan(0n);
 		});
 	});
 });

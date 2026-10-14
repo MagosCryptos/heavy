@@ -72,12 +72,14 @@ export interface BranchStats {
 	collateralIndex: number;
 	collateralSymbol: string;
 	totalDebt: bigint;
-	activeTroves: number;
+	/** null when the branch's count could not be read */
+	activeTroves: number | null;
 	minCollRatio: number; // As percentage (e.g., 110 for 110%)
 }
 
 export interface ProtocolStats {
 	branches: BranchStats[];
 	totalDebt: bigint;
-	totalActiveTroves: number;
+	/** null when any branch's count could not be read */
+	totalActiveTroves: number | null;
 }
