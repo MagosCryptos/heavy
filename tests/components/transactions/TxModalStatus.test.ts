@@ -181,3 +181,83 @@ describe('TxModal while a flow is running', () => {
 		expect(target.querySelector('[role="dialog"]')).toBeNull();
 	});
 });
+
+// A transaction in flight can't be dismissed: the modal would lose its hash
+// and the user could submit the same flow again. The guard is
+// dismissible={…} on the modal in TxModal.svelte.
+describe('TxModal dismissal', () => {
+	afterEach(() => {
+		txContext.dismiss();
+		if (component) unmount(component);
+		component = null;
+	});
+
+	function pressEscape() {
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+	}
+
+	function expectStillOpen(target: HTMLElement) {
+		pressEscape();
+		target.querySelector<HTMLElement>('.modal-backdrop')?.click();
+		flushSync();
+
+		expect(txContext.isOpen).toBe(true);
+		expect(txContext.flow).not.toBeNull();
+		expect(target.querySelector('.modal-backdrop')).toBeTruthy();
+		expect(target.querySelector('.close-button')).toBeNull();
+		expect(button(target, 'Cancel')?.disabled).toBe(true);
+	}
+
+	it('stays open on Escape and a backdrop click while the wallet is asked, and once the transaction is sent', async () => {
+		const target = document.createElement('div');
+		component = mount(TxModal, { target });
+
+		let sign!: (hash: `0x${string}`) => void;
+		const execute = vi.fn(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
+		start(execute);
+		await vi.waitFor(() => expect(execute).toHaveBeenCalled());
+		flushSync();
+		expect(statusText(target)).toBe('Confirm in your wallet');
+		expectStillOpen(target);
+
+		sign(TX_HASH);
+		await vi.waitFor(() => expect(txContext.isMining).toBe(true));
+		flushSync();
+		expect(statusText(target)).toBe('Waiting for confirmation…');
+		expectStillOpen(target);
+	});
+
+	it('closes on Escape after a failure', async () => {
+		const target = document.createElement('div');
+		component = mount(TxModal, { target });
+
+		start(async () => {
+			throw new Error('rejected');
+		});
+		await vi.waitFor(() => expect(txContext.hasError).toBe(true));
+		flushSync();
+		expect(target.querySelector('.close-button')).toBeTruthy();
+
+		pressEscape();
+		flushSync();
+
+		expect(txContext.isOpen).toBe(false);
+		expect(txContext.flow).toBeNull();
+	});
+
+	it('closes on Escape from the review, without sending anything', async () => {
+		const target = document.createElement('div');
+		component = mount(TxModal, { target });
+
+		const execute = vi.fn(() => new Promise<`0x${string}`>(() => {}));
+		start(execute, { review: [{ label: 'Debt', value: '1.00 BOLD' }] });
+		await vi.waitFor(() => expect(txContext.isReview).toBe(true));
+		flushSync();
+
+		pressEscape();
+		flushSync();
+
+		expect(txContext.isOpen).toBe(false);
+		expect(execute).not.toHaveBeenCalled();
+	});
+});

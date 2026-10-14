@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { mount, unmount, createRawSnippet } from 'svelte';
+import { mount, unmount, flushSync, createRawSnippet } from 'svelte';
 import Modal from '#lib/components/ui/Modal.svelte';
 import { createReactiveState } from '../../mocks/reactiveState.svelte.js';
 
@@ -171,5 +171,148 @@ describe('Modal', () => {
 			expect(header.hasAttribute('inert')).toBe(false);
 			for (const el of [header, aside, appKit, main]) el.remove();
 		});
+	});
+});
+
+function press(key: string, init: KeyboardEventInit = {}) {
+	const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+	window.dispatchEvent(event);
+	return event;
+}
+
+describe('Modal dismissal', () => {
+	// The transaction modal passes dismissible={false} while a transaction is
+	// mid-flight: closing it then would lose the hash and let the user
+	// submit the same flow again
+	it('ignores Escape and a click on the backdrop, and has no close button, when it is not dismissible', () => {
+		const target = document.createElement('div');
+		const onclose = vi.fn();
+		const component = mount(Modal, {
+			target,
+			props: { open: true, dismissible: false, title: 'Sending', onclose, children: text('...') }
+		});
+		flushSync();
+
+		press('Escape');
+		target.querySelector<HTMLElement>('.modal-backdrop')!.click();
+		flushSync();
+
+		expect(onclose).not.toHaveBeenCalled();
+		expect(target.querySelector('.modal-backdrop')).toBeTruthy();
+		expect(target.querySelector('.close-button')).toBeNull();
+
+		unmount(component);
+	});
+
+	it('closes on Escape when it is dismissible', () => {
+		const target = document.createElement('div');
+		const onclose = vi.fn();
+		const component = mount(Modal, {
+			target,
+			props: { open: true, title: 'Dialog', onclose, children: text('...') }
+		});
+		flushSync();
+
+		press('Escape');
+
+		expect(onclose).toHaveBeenCalledTimes(1);
+
+		unmount(component);
+	});
+
+	it('does not react to Escape while it is closed', () => {
+		const target = document.createElement('div');
+		const onclose = vi.fn();
+		const component = mount(Modal, {
+			target,
+			props: { open: false, title: 'Dialog', onclose, children: text('...') }
+		});
+		flushSync();
+
+		press('Escape');
+
+		expect(onclose).not.toHaveBeenCalled();
+
+		unmount(component);
+	});
+});
+
+describe('Modal focus', () => {
+	function open() {
+		const target = document.createElement('div');
+		document.body.appendChild(target);
+		const children = createRawSnippet(() => ({
+			render: () =>
+				'<span><button id="first-in">One</button><button id="last-in">Two</button></span>'
+		}));
+		const component = mount(Modal, { target, props: { open: true, title: 'Dialog', children } });
+		flushSync();
+		const buttons = [...target.querySelectorAll<HTMLElement>('.modal button')];
+		return {
+			// The close button comes first in the dialog
+			first: buttons[0],
+			last: buttons[buttons.length - 1],
+			close() {
+				unmount(component);
+				target.remove();
+			}
+		};
+	}
+
+	it('moves into the dialog when it opens', () => {
+		const target = document.createElement('div');
+		document.body.appendChild(target);
+		const component = mount(Modal, {
+			target,
+			props: { open: true, title: 'Dialog', children: text('...') }
+		});
+		flushSync();
+
+		expect(document.activeElement).toBe(target.querySelector('.modal'));
+
+		unmount(component);
+		target.remove();
+	});
+
+	it('wraps Tab from the last control to the first, and Shift+Tab the other way', () => {
+		const { first, last, close } = open();
+		expect(last.id).toBe('last-in');
+		expect(first.classList.contains('close-button')).toBe(true);
+
+		last.focus();
+		const forward = press('Tab');
+		expect(forward.defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(first);
+
+		const backward = press('Tab', { shiftKey: true });
+		expect(backward.defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(last);
+
+		close();
+	});
+
+	it('leaves Tab alone between the ends', () => {
+		const { first, close } = open();
+		first.focus();
+
+		const forward = press('Tab');
+
+		expect(forward.defaultPrevented).toBe(false);
+
+		close();
+	});
+
+	it('brings focus back inside when it was on the dialog itself and the user presses Shift+Tab', () => {
+		const { last, close } = open();
+		// Focus starts on the dialog container, which is not one of the controls
+		const dialog = document.querySelector<HTMLElement>('.modal')!;
+		dialog.focus();
+
+		const backward = press('Tab', { shiftKey: true });
+
+		expect(backward.defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(last);
+
+		close();
 	});
 });
