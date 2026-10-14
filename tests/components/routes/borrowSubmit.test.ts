@@ -33,6 +33,7 @@ let collateral = 'eth';
 let ethBalance: bigint | undefined;
 // The ETH branch's totals in the safety-mode store; null = never read
 let branchTotals: BranchTotals | null;
+let priceIsStale = false;
 let cleanup: (() => void) | null = null;
 
 // Mounting a route page pulls the whole form tree.
@@ -127,7 +128,7 @@ describe('borrow form: typed amounts to calldata', () => {
 					return ethBalance;
 				}
 			},
-			prices: { formattedPrices: { ETH: 2500, WSTETH: 3000 } },
+			prices: { formattedPrices: { ETH: 2500, WSTETH: 3000 }, isStale: () => priceIsStale },
 			shutdown: { isBranchShutdown: () => false },
 			safetyMode: { getBranchTotals: () => branchTotals },
 			protocolStats: {
@@ -175,6 +176,7 @@ describe('borrow form: typed amounts to calldata', () => {
 	afterEach(() => {
 		cleanup?.();
 		vi.resetModules();
+		priceIsStale = false;
 	});
 
 	it(
@@ -201,6 +203,26 @@ describe('borrow form: typed amounts to calldata', () => {
 				borrowAmount: 20005n * 10n ** 17n,
 				interestRate: 56n * 10n ** 15n
 			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// Only the dashboard said a price wasn't the oracle's current one
+	it(
+		'marks the liquidation price when the price is the last one recorded',
+		async () => {
+			const liquidationPrice = (target: HTMLElement) =>
+				[...target.querySelectorAll('.summary-item')]
+					.find(
+						(el) => el.querySelector('.summary-label')?.textContent?.trim() === 'Liquidation Price'
+					)
+					?.textContent?.replace(/\s+/g, ' ');
+
+			expect(liquidationPrice(await mountPage())).not.toContain('last recorded');
+			cleanup?.();
+
+			priceIsStale = true;
+			expect(liquidationPrice(await mountPage())).toContain('last recorded');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

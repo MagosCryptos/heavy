@@ -11,7 +11,7 @@
 		CollateralSelector,
 		RiskAcknowledgment
 	} from '#lib/components/forms/index.js';
-	import { Amount, RiskBadge } from '#lib/components/display/index.js';
+	import { Amount, RiskBadge, StalePriceNote } from '#lib/components/display/index.js';
 	import { Button, Alert } from '#lib/components/ui/index.js';
 	import { wallet, prices, shutdown, liquityStats, safetyMode } from '#lib/stores/index.js';
 	import {
@@ -25,7 +25,7 @@
 	import { findBranch, isWethBranch } from '#lib/web3/env.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { parseEther, formatEther, maxUint256 } from 'viem';
-	import type { BranchId, Address } from '#lib/types/index.js';
+	import type { BranchId, Address, CollateralSymbol } from '#lib/types/index.js';
 	import {
 		getBranchMCR,
 		getLoanDetails,
@@ -383,6 +383,7 @@
 					<span class="summary-label">Liquidation Price</span>
 					<span class="summary-value">
 						<Amount value={liquidationPrice} prefix="$" decimals={2} />
+						<StalePriceNote symbol={collateral as CollateralSymbol} />
 					</span>
 				</div>
 				<div class="summary-item">

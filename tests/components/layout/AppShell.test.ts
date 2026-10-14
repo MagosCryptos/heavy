@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, unmount, createRawSnippet, flushSync } from 'svelte';
 import AppShell from '#lib/components/layout/AppShell.svelte';
-import { safetyMode, shutdown, subgraphHealth, rpcHealth } from '#lib/stores/index.js';
+import { safetyMode, shutdown, subgraphHealth, rpcHealth, prices } from '#lib/stores/index.js';
 import { txContext } from '#lib/transactions/context.svelte.js';
 
 const mainContent = createRawSnippet(() => ({ render: () => '<span>Main content</span>' }));
@@ -11,6 +11,7 @@ function resetBannerStores() {
 	shutdown.branchStatuses = [];
 	subgraphHealth.clearError();
 	rpcHealth.isDown = false;
+	prices.oracleFailed = { ETH: false, WSTETH: false, RETH: false };
 }
 
 describe('AppShell', () => {
@@ -111,6 +112,33 @@ describe('AppShell', () => {
 		expect(banners[1]?.textContent).toContain('The Graph');
 		expect(banners[2]?.textContent).toContain('Safety Mode');
 		expect(banners[3]?.textContent).toContain('Shutdown Mode');
+
+		unmount(component);
+	});
+
+	// An oracle failure is the sooner danger: borrowing on the branch already
+	// reverts, ahead of what Safety Mode or a shutdown will say
+	it('shows an oracle failure after the data-source banners and before safety mode', () => {
+		subgraphHealth.setError('fetch failed');
+		prices.oracleFailed = { ETH: false, WSTETH: false, RETH: true };
+		safetyMode.branchStatuses = [
+			{
+				branchId: 1,
+				symbol: 'WSTETH',
+				tcr: 1.4,
+				ccr: 1.6,
+				isBelowCcr: true,
+				totals: { totalColl: 14n, totalDebt: 10n, price: 10n ** 18n, ccr: 16n * 10n ** 17n }
+			}
+		];
+
+		const target = document.createElement('div');
+		const component = mount(AppShell, { target, props: { children: mainContent } });
+
+		const banners = [...target.querySelectorAll('.info-banner')];
+		expect(
+			banners.map((b) => /The Graph|oracle failure|Safety Mode/i.exec(b.textContent ?? '')?.[0])
+		).toEqual(['The Graph', 'oracle failure', 'Safety Mode']);
 
 		unmount(component);
 	});

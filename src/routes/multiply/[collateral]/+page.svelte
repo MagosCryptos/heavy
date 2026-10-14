@@ -12,7 +12,7 @@
 		RiskAcknowledgment,
 		LiquidationPriceInput
 	} from '#lib/components/forms/index.js';
-	import { Amount, RiskBadge } from '#lib/components/display/index.js';
+	import { Amount, RiskBadge, StalePriceNote } from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
 	import { wallet, prices, shutdown, liquityStats, safetyMode } from '#lib/stores/index.js';
 	import {
@@ -522,6 +522,7 @@
 						<span class="summary-label">Liquidation Price</span>
 						<span class="summary-value">
 							<Amount value={liquidationPrice} prefix="$" decimals={2} />
+							<StalePriceNote symbol={branch.symbol} />
 						</span>
 					</div>
 					<div class="summary-item">

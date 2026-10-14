@@ -38,7 +38,7 @@
 	import { resolve } from '$app/paths';
 	import { Screen } from '#lib/components/layout/index.js';
 	import { Tabs, TokenIcon, Alert, Button, LoadingSpinner } from '#lib/components/ui/index.js';
-	import { Amount, RiskBadge, TokenAmount } from '#lib/components/display/index.js';
+	import { Amount, RiskBadge, StalePriceNote, TokenAmount } from '#lib/components/display/index.js';
 	import { ChainListedLoans } from '#lib/components/loans/index.js';
 	import { troves, prices, shutdown, protocolStats, wallet } from '#lib/stores/index.js';
 	import { buildLoanView } from '#lib/utils/loanView.js';
@@ -499,6 +499,7 @@
 				<div class="stat">
 					<span class="stat-label">Liquidation Price</span>
 					<Amount value={loan.liquidationPrice} prefix="$" decimals={0} />
+					<StalePriceNote symbol={loan.collateralSymbol as CollateralSymbol} />
 				</div>
 				{#if redemptionRisk !== null}
 					<div class="stat">

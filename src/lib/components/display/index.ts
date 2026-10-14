@@ -6,3 +6,4 @@ export { default as TokenAmount } from './TokenAmount.svelte';
 export { default as TokenLabel } from './TokenLabel.svelte';
 export { default as UpdateBox } from './UpdateBox.svelte';
 export { default as ValueUpdate } from './ValueUpdate.svelte';
+export { default as StalePriceNote } from './StalePriceNote.svelte';

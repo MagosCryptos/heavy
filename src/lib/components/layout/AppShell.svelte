@@ -6,6 +6,7 @@
 		IpfsPathBanner,
 		RpcDownBanner,
 		SubgraphDownBanner,
+		OracleFailureBanner,
 		SafetyModeBanner,
 		ShutdownModeBanner,
 		V1StakingBanner,
@@ -37,6 +38,7 @@
 	<V1StabilityPoolBanner />
 	<LegacyPositionsBanner />
 	<SubgraphDownBanner />
+	<OracleFailureBanner />
 	<SafetyModeBanner />
 	<ShutdownModeBanner />
 	<TopBar />

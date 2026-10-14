@@ -130,6 +130,63 @@ describe('PricesStore Integration', () => {
 			expect(prices.isStale('ETH')).toBe(false);
 		});
 
+		// A branch's oracle failing makes fetchPrice shut the branch down and
+		// return (lastGoodPrice, true). The simulation can't persist the
+		// shutdown, so until a transaction that accepts the flag lands the
+		// branch isn't shut down, the price is a frozen one, and every
+		// BorrowerOperations write that fetches it reverts NewOracleFailureDetected
+		it('flags a detected oracle failure, and treats its price as stale', async () => {
+			mockSimulateContract.mockResolvedValue({ result: [ETH_PRICE, true] });
+			const { prices } = await import('#lib/stores/prices.svelte.js');
+
+			const outcome = await prices.fetchPrice(0);
+
+			expect(outcome).toBe('stale');
+			expect(prices.hasOracleFailure('ETH')).toBe(true);
+			expect(prices.isStale('ETH')).toBe(true);
+			expect(prices.getPrice('ETH')).toBe(3500);
+			expect(prices.symbolsWithOracleFailure).toEqual(['ETH']);
+		});
+
+		it('clears the flag once the oracle answers again', async () => {
+			mockSimulateContract.mockResolvedValueOnce({ result: [ETH_PRICE, true] });
+			const { prices } = await import('#lib/stores/prices.svelte.js');
+			await prices.fetchPrice(0);
+
+			mockSimulateContract.mockResolvedValueOnce(simResult(ETH_PRICE));
+			const outcome = await prices.fetchPrice(0);
+
+			expect(outcome).toBe('fresh');
+			expect(prices.hasOracleFailure('ETH')).toBe(false);
+			expect(prices.isStale('ETH')).toBe(false);
+			expect(prices.symbolsWithOracleFailure).toEqual([]);
+		});
+
+		it('does not call a branch failed when its price could not be read at all', async () => {
+			mockSimulateContract.mockRejectedValue(new Error('simulation failed'));
+			mockReadContract.mockRejectedValue(new Error('rpc down'));
+			const { prices } = await import('#lib/stores/prices.svelte.js');
+
+			await prices.fetchPrice(0);
+
+			expect(prices.hasOracleFailure('ETH')).toBe(false);
+		});
+
+		it('does not fail fetchAllPrices for a detected oracle failure, which is a price', async () => {
+			mockSimulateContract
+				.mockResolvedValueOnce({ result: [ETH_PRICE, true] })
+				.mockResolvedValueOnce(simResult(WSTETH_PRICE))
+				.mockResolvedValueOnce(simResult(RETH_PRICE));
+			const { prices } = await import('#lib/stores/prices.svelte.js');
+
+			await prices.fetchAllPrices();
+
+			expect(prices.error).toBe(null);
+			expect(prices.symbolsWithOracleFailure).toEqual(['ETH']);
+			// A stale price isn't "every price was fresh"
+			expect(prices.lastUpdated).toBe(null);
+		});
+
 		it('keeps existing price when both methods fail', async () => {
 			const { prices } = await import('#lib/stores/prices.svelte.js');
 

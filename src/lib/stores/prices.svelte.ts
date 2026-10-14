@@ -22,6 +22,18 @@ class PricesStore {
 		RETH: false
 	});
 
+	// Branches whose latest fetchPrice reported a new oracle failure. That call
+	// shuts the branch down and returns (lastGoodPrice, true), but a simulation
+	// can't persist the shutdown: until a transaction that accepts the flag
+	// lands, the branch isn't shut down (shutdownTime is 0), its price is a
+	// frozen one, and every BorrowerOperations write that fetches it reverts
+	// with NewOracleFailureDetected.
+	oracleFailed = $state<Record<CollateralSymbol, boolean>>({
+		ETH: false,
+		WSTETH: false,
+		RETH: false
+	});
+
 	loading = $state(false);
 	error = $state<Error | null>(null);
 	// When every price was last fresh
@@ -33,6 +45,11 @@ class PricesStore {
 		WSTETH: this.prices.WSTETH !== undefined ? Number(this.prices.WSTETH) / 1e18 : undefined,
 		RETH: this.prices.RETH !== undefined ? Number(this.prices.RETH) / 1e18 : undefined
 	});
+
+	// The branches with a detected oracle failure, in branch order
+	symbolsWithOracleFailure = $derived(
+		BRANCHES.map((branch) => branch.symbol).filter((symbol) => this.oracleFailed[symbol])
+	);
 
 	// Check if any price is loaded
 	hasAnyPrice = $derived(
@@ -64,14 +81,16 @@ class PricesStore {
 				account: zeroAddress
 			});
 			// fetchPrice returns (price, newOracleFailureDetected)
-			const [price] = result as unknown as [bigint, boolean];
+			const [price, oracleFailure] = result as unknown as [bigint, boolean];
 
 			this.prices = {
 				...this.prices,
 				[branch.symbol]: price
 			};
-			this.stale[branch.symbol] = false;
-			return 'fresh';
+			// After a failure the price is lastGoodPrice, not the oracle's
+			this.oracleFailed[branch.symbol] = oracleFailure;
+			this.stale[branch.symbol] = oracleFailure;
+			return oracleFailure ? 'stale' : 'fresh';
 		} catch (e) {
 			// lastGoodPrice never reverts, but can be stale on shutdown branches
 			try {
@@ -136,6 +155,11 @@ class PricesStore {
 	/** Whether the symbol's price isn't the oracle's current one */
 	isStale(symbol: CollateralSymbol): boolean {
 		return this.stale[symbol];
+	}
+
+	/** Whether the branch's oracle failed and it has yet to be shut down */
+	hasOracleFailure(symbol: CollateralSymbol): boolean {
+		return this.oracleFailed[symbol];
 	}
 
 	/**

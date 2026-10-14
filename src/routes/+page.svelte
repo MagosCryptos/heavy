@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { Screen } from '#lib/components/layout/index.js';
-	import { PositionCard, Amount, StatCard } from '#lib/components/display/index.js';
+	import { PositionCard, Amount, StatCard, StalePriceNote } from '#lib/components/display/index.js';
 	import { Alert, Button, TokenIcon, LoadingSpinner } from '#lib/components/ui/index.js';
 	import { RedemptionShieldedBanner } from '#lib/components/banners/index.js';
 	import { ChainListedLoans } from '#lib/components/loans/index.js';
@@ -306,14 +306,7 @@
 							<td>
 								{#if coll.price !== undefined}
 									${coll.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-									{#if prices.isStale(coll.symbol as CollateralSymbol)}
-										<span
-											class="stale-price"
-											title="The oracle couldn't be read. This is the last price the protocol recorded."
-										>
-											last recorded
-										</span>
-									{/if}
+									<StalePriceNote symbol={coll.symbol as CollateralSymbol} />
 								{:else if prices.loading}
 									<LoadingSpinner size="sm" />
 								{:else}
@@ -567,13 +560,6 @@
 		font-size: var(--text-xs);
 		font-weight: var(--weight-medium);
 		color: var(--color-positive);
-		white-space: nowrap;
-	}
-
-	.stale-price {
-		display: block;
-		font-size: var(--text-xs);
-		color: var(--color-warning);
 		white-space: nowrap;
 	}
 

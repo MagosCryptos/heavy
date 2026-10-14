@@ -98,6 +98,7 @@ const fullyRedeemedEth = makeTrove({
 
 const ACCOUNT = '0x1111111111111111111111111111111111111111';
 
+let priceIsStale = false;
 let cleanup: (() => void) | null = null;
 let readSurplus: ReturnType<typeof vi.fn>;
 let readLeverable: ReturnType<typeof vi.fn>;
@@ -161,7 +162,7 @@ describe('/loan: which loan it shows', () => {
 				getTrove: (coll: number, id: string) =>
 					all.find((t) => t.collateralIndex === coll && t.troveId === id)
 			},
-			prices: { getPrice: () => 3000 },
+			prices: { getPrice: () => 3000, isStale: () => priceIsStale },
 			shutdown: { isBranchShutdown: () => false },
 			protocolStats: { lastUpdated: new Date(), fetchStats: vi.fn(), getDebtInFront: () => null }
 		}));
@@ -180,6 +181,7 @@ describe('/loan: which loan it shows', () => {
 	afterEach(() => {
 		cleanup?.();
 		vi.resetModules();
+		priceIsStale = false;
 	});
 
 	// A failed subgraph query rendered as "No loan found for this account"
@@ -201,7 +203,7 @@ describe('/loan: which loan it shows', () => {
 					fetchTroves,
 					getTrove: () => undefined
 				},
-				prices: { getPrice: () => 3000 },
+				prices: { getPrice: () => 3000, isStale: () => priceIsStale },
 				shutdown: { isBranchShutdown: () => false },
 				protocolStats: { lastUpdated: new Date(), fetchStats: vi.fn(), getDebtInFront: () => null }
 			}));
@@ -302,6 +304,25 @@ describe('/loan: which loan it shows', () => {
 				flushSync();
 				expect(copy.textContent?.trim()).toBe('Copied');
 			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'marks the liquidation price when the price is the last one recorded',
+		async () => {
+			const liquidationPrice = (target: HTMLElement) =>
+				[...target.querySelectorAll('.stat')]
+					.find(
+						(el) => el.querySelector('.stat-label')?.textContent?.trim() === 'Liquidation Price'
+					)
+					?.textContent?.replace(/\s+/g, ' ');
+
+			expect(liquidationPrice(await mountLayout('?coll=2&trove=2'))).not.toContain('last recorded');
+			cleanup?.();
+
+			priceIsStale = true;
+			expect(liquidationPrice(await mountLayout('?coll=2&trove=2'))).toContain('last recorded');
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -619,7 +640,7 @@ describe('/loan: loans listed from the chain', () => {
 				getTrove: () => undefined,
 				addTrove
 			},
-			prices: { getPrice: () => 3000 },
+			prices: { getPrice: () => 3000, isStale: () => priceIsStale },
 			shutdown: { isBranchShutdown: () => false },
 			protocolStats: { lastUpdated: new Date(), fetchStats: vi.fn(), getDebtInFront: () => null }
 		}));
@@ -628,6 +649,7 @@ describe('/loan: loans listed from the chain', () => {
 	afterEach(() => {
 		cleanup?.();
 		vi.resetModules();
+		priceIsStale = false;
 	});
 
 	// The chain's listing misses some troves; a link to one said "No loan found"

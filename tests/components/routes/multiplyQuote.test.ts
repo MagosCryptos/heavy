@@ -36,6 +36,7 @@ let branchTotals: BranchTotals | null;
 
 // Unmounting has to happen even when a test fails or times out: a page left
 // mounted keeps its effects running into the next test.
+let priceIsStale = false;
 let cleanup: (() => void) | null = null;
 
 // Mounting this page is heavy (it pulls the whole form tree), and a 5s default
@@ -136,7 +137,7 @@ describe('multiply form: preview and submit from the quote', () => {
 				connect: vi.fn(),
 				onContextChange: () => () => {}
 			},
-			prices: { getPrice: () => 2000 },
+			prices: { getPrice: () => 2000, isStale: () => priceIsStale },
 			shutdown: { isBranchShutdown: () => false },
 			safetyMode: { getBranchTotals: () => branchTotals },
 			protocolStats: {
@@ -189,7 +190,28 @@ describe('multiply form: preview and submit from the quote', () => {
 	afterEach(() => {
 		cleanup?.();
 		vi.resetModules();
+		priceIsStale = false;
 	});
+
+	it(
+		'marks the liquidation price when the price is the last one recorded',
+		async () => {
+			const open = async () => {
+				const target = await mountPage();
+				setInput(deposit(target), '5');
+				setInput(target.querySelector('input[type="range"]'), '2');
+				await vi.waitFor(() => expect(summaryValue(target, 'Liquidation Price')).toBeTruthy());
+				return summaryValue(target, 'Liquidation Price');
+			};
+
+			expect(await open()).not.toContain('last recorded');
+			cleanup?.();
+
+			priceIsStale = true;
+			expect(await open()).toContain('last recorded');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 
 	// Live, wstETH 5 at 4.2x previewed 49,718.85 BOLD and "healthy" at the
 	// oracle price, and signed 50,146.55 BOLD, which is at-risk. The
