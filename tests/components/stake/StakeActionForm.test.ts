@@ -9,6 +9,8 @@ const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
 const WAD = 10n ** 18n;
 
 let cleanup: (() => void) | null = null;
+let userStateError: Error | null;
+let fetchUserState: ReturnType<typeof vi.fn>;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
 
@@ -45,6 +47,8 @@ describe('StakeActionForm', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.resetModules();
+		userStateError = null;
+		fetchUserState = vi.fn();
 
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
@@ -57,7 +61,10 @@ describe('StakeActionForm', () => {
 			governance: {
 				refresh: vi.fn(),
 				userState: { stakedLQTY: 300n * WAD },
-				userStateError: null
+				get userStateError() {
+					return userStateError;
+				},
+				fetchUserState
 			}
 		}));
 
@@ -76,6 +83,22 @@ describe('StakeActionForm', () => {
 		cleanup?.();
 		vi.resetModules();
 	});
+
+	it(
+		'says the stake couldn’t be loaded, and reads it again on Retry',
+		async () => {
+			userStateError = new Error('rpc down');
+			const target = await mountForm('stake');
+
+			expect(target.textContent).toContain('Couldn’t load your staked LQTY.');
+			[...target.querySelectorAll('button')]
+				.find((b) => b.textContent?.trim() === 'Retry')!
+				.click();
+
+			expect(fetchUserState).toHaveBeenCalledWith(ACCOUNT);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 
 	it(
 		'says when a stake is more than the wallet holds',

@@ -17,6 +17,7 @@ let mockGoto: ReturnType<typeof vi.fn>;
 let mockReadBoldBalance: ReturnType<typeof vi.fn>;
 let poolParam: string;
 let earnPositions: EarnPosition[];
+let earnError: Error | null;
 // The pool's total BOLD deposits; null = not loaded
 let poolTotal: bigint | null;
 let cleanup: (() => void) | null = null;
@@ -84,6 +85,7 @@ beforeEach(() => {
 	mockReadBoldBalance = vi.fn().mockResolvedValue(BOLD_BALANCE);
 	poolParam = 'eth';
 	earnPositions = [];
+	earnError = null;
 	poolTotal = 100_000n * WAD;
 
 	vi.doMock('$app/state', () => ({
@@ -102,6 +104,9 @@ beforeEach(() => {
 		positions: {
 			get earnPositions() {
 				return earnPositions;
+			},
+			get earnError() {
+				return earnError;
 			},
 			fetchEarnPositions: mockFetchEarnPositions
 		},
@@ -324,6 +329,56 @@ describe('earn pool page: withdraw', () => {
 });
 
 describe('earn pool page: claim and compound', () => {
+	// No position read means not loaded or not readable: the Claim and Compound
+	// tabs showed "0.00" and the top cards showed "—"
+	it(
+		'shows "—" on the Claim and Compound tabs while the position is unread',
+		async () => {
+			earnPositions = [];
+			const target = await mountPage();
+			await settle();
+
+			await openTab(target, 'Claim');
+			expect(target.querySelector('.claim-info')?.textContent).toContain('—');
+			expect(target.querySelector('.claim-info')?.textContent).not.toMatch(/0\.00/);
+
+			await openTab(target, 'Compound');
+			expect(target.querySelector('.compound-info')?.textContent).toContain('—');
+			expect(target.querySelector('.compound-info')?.textContent).not.toMatch(/0\.00/);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'shows the amounts on those tabs once the position is read',
+		async () => {
+			earnPositions = [position({ yieldGain: 5n * WAD })];
+			const target = await mountPage();
+			await settle();
+
+			await openTab(target, 'Claim');
+			expect(target.querySelector('.claim-info')?.textContent).not.toContain('—');
+			expect(target.querySelector('.claim-info')?.textContent).toContain('5.00');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'says the deposits couldn’t be loaded, and reads them again on Retry',
+		async () => {
+			earnError = new Error('rpc down');
+			const target = await mountPage();
+			await settle();
+
+			expect(target.textContent).toContain('Couldn’t load your stability pool deposits');
+			const reads = mockFetchEarnPositions.mock.calls.length;
+			button(target, 'Retry').click();
+
+			expect(mockFetchEarnPositions.mock.calls.length).toBe(reads + 1);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'claims through withdrawFromSP while a deposit is recorded',
 		async () => {

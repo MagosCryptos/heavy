@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { Screen } from '#lib/components/layout/index.js';
 	import { Amount } from '#lib/components/display/index.js';
+	import { EarnPositionsError } from '#lib/components/earn/index.js';
 	import { TokenIcon, Alert } from '#lib/components/ui/index.js';
 	import {
 		liquityStats,
@@ -79,6 +80,7 @@
 </script>
 
 <Screen title="Earn Rewards" subtitle="Deposit BOLD to earn liquidation rewards and yield">
+	<EarnPositionsError />
 	<div class="pools-grid">
 		{#each pools as pool (pool.symbol)}
 			<a href={resolve('/earn/[pool]', { pool: pool.symbol.toLowerCase() })} class="pool-card">

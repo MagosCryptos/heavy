@@ -3,14 +3,13 @@
 	import type { Path } from '$app/types';
 	import { Screen } from '#lib/components/layout/index.js';
 	import { Amount, TokenAmount } from '#lib/components/display/index.js';
-	import { Alert } from '#lib/components/ui/index.js';
+	import StakeStateError from '#lib/components/stake/StakeStateError.svelte';
 	import { wallet, governance } from '#lib/stores/index.js';
 	import type { Address } from '#lib/types/index.js';
 
-	// Real staking stats from the governance store
-	const stakedAmount = $derived(
-		governance.userState ? Number(governance.userState.stakedLQTY) / 1e18 : 0
-	);
+	// The stake as the governance store read it; null until it has been, which
+	// the card shows as "—" and not as a stake of 0
+	const staked = $derived(governance.userState?.stakedLQTY ?? null);
 
 	// Keep governance state fresh for the stats and voting power
 	$effect(() => {
@@ -52,16 +51,12 @@
 
 <Screen title="Stake LQTY" subtitle="Stake LQTY to earn protocol fees and vote on governance">
 	<div class="stake-container">
-		{#if governance.userStateError}
-			<!-- Without this the cards read as a stake of 0 -->
-			<Alert variant="error" title="Stake unavailable">
-				Couldn't load your staked LQTY. Refresh the page to try again.
-			</Alert>
-		{/if}
+		<!-- Without this the cards read as a stake of 0 -->
+		<StakeStateError />
 		<div class="stake-stats">
 			<div class="stat-card">
 				<span class="stat-label">Your Stake</span>
-				<TokenAmount value={stakedAmount} symbol="LQTY" size="lg" />
+				<TokenAmount value={staked} symbol="LQTY" size="lg" />
 			</div>
 			<div class="stat-card">
 				<!-- A share of all staked voting power, as upstream shows it; the raw

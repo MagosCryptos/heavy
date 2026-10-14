@@ -6,6 +6,7 @@
 	import { Screen } from '#lib/components/layout/index.js';
 	import { AmountInput } from '#lib/components/forms/index.js';
 	import { Amount, TokenAmount, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
+	import { EarnPositionsError } from '#lib/components/earn/index.js';
 	import { Button, Tabs, TokenIcon, Checkbox, Alert } from '#lib/components/ui/index.js';
 	import { wallet, positions, liquityStats, pools } from '#lib/stores/index.js';
 	import {
@@ -310,6 +311,7 @@
 		{#if startError}
 			<Alert variant="error" title="Transaction not started">{startError}</Alert>
 		{/if}
+		<EarnPositionsError />
 
 		<div class="pool-stats">
 			<div class="stat-card">
@@ -420,9 +422,14 @@
 				<div class="action-panel">
 					<div class="claim-info">
 						<span class="claim-label">Available to Claim</span>
-						<TokenAmount value={poolData.earnedRewards} symbol={pool} size="lg" />
-						{#if poolData.earnedYield > 0}
-							<TokenAmount value={poolData.earnedYield} symbol="BOLD" size="lg" />
+						<!-- No position means not loaded or not readable, which isn't a zero -->
+						{#if userPosition}
+							<TokenAmount value={poolData.earnedRewards} symbol={pool} size="lg" />
+							{#if poolData.earnedYield > 0}
+								<TokenAmount value={poolData.earnedYield} symbol="BOLD" size="lg" />
+							{/if}
+						{:else}
+							<span class="unknown">—</span>
 						{/if}
 					</div>
 					{#if !wallet.isConnected}
@@ -444,7 +451,11 @@
 				<div class="action-panel">
 					<div class="compound-info">
 						<span class="claim-label">Available to Compound</span>
-						<TokenAmount value={poolData.earnedYield} symbol="BOLD" size="lg" />
+						{#if userPosition}
+							<TokenAmount value={poolData.earnedYield} symbol="BOLD" size="lg" />
+						{:else}
+							<span class="unknown">—</span>
+						{/if}
 						<p>
 							Add your BOLD yield to your deposit so it earns too. Your {pool} gains stay in the pool
 							and can be claimed at any time.

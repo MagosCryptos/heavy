@@ -12,6 +12,7 @@ const B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
 
 let wallet: ReturnType<typeof createReactiveWallet>;
 let fetchEarnPositions: ReturnType<typeof vi.fn>;
+let earnError: Error | null;
 let cleanup: (() => void) | null = null;
 
 // Mounting a route page pulls the whole component tree.
@@ -40,9 +41,16 @@ describe('earn overview: deposits follow the account', () => {
 		const { createReactiveWallet } = await import('../../mocks/reactiveWallet.svelte.js');
 		wallet = createReactiveWallet(A);
 		fetchEarnPositions = vi.fn();
+		earnError = null;
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet,
-			positions: { fetchEarnPositions, getEarnPosition: () => undefined },
+			positions: {
+				get earnError() {
+					return earnError;
+				},
+				fetchEarnPositions,
+				getEarnPosition: () => undefined
+			},
 			liquityStats: {
 				loading: false,
 				stats: null,
@@ -77,6 +85,24 @@ describe('earn overview: deposits follow the account', () => {
 			wallet.address = A;
 			flushSync();
 			expect(fetchEarnPositions).toHaveBeenCalledTimes(3);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// A deposit that couldn't be read looked like no deposit: "—" and "Deposit"
+	it(
+		'says the deposits couldn’t be loaded, and reads them again on Retry',
+		async () => {
+			earnError = new Error('rpc down');
+			await mountPage();
+			expect(document.body.textContent).toContain('Couldn’t load your stability pool deposits');
+
+			const reads = fetchEarnPositions.mock.calls.length;
+			[...document.querySelectorAll('button')]
+				.find((b) => b.textContent?.trim() === 'Retry')!
+				.click();
+
+			expect(fetchEarnPositions.mock.calls.length).toBe(reads + 1);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

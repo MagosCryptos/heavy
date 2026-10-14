@@ -15,6 +15,7 @@
 		cutoffForButtonDisabled,
 		isCutoffIllegalUpvote
 	} from '#lib/governance/index.js';
+	import StakeStateError from '../stake/StakeStateError.svelte';
 	import EpochTimer from './EpochTimer.svelte';
 	import InitiativeRow from './InitiativeRow.svelte';
 
@@ -386,9 +387,7 @@
 			<p class="connect-note">Connect a wallet to vote.</p>
 			<Button variant="primary" size="lg" onclick={() => wallet.connect()}>Connect Wallet</Button>
 		{:else if governance.userStateError}
-			<Alert variant="error" title="Stake unavailable">
-				Couldn't load your staked LQTY. Refresh the page to try again.
-			</Alert>
+			<StakeStateError />
 		{:else if !governance.userState || governance.userState.stakedLQTY === 0n}
 			<Alert variant="info" title="No Staked LQTY">
 				You need to stake LQTY to participate in governance voting.

@@ -2,6 +2,7 @@
 	import { AmountInput } from '#lib/components/forms/index.js';
 	import { Amount, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Alert } from '#lib/components/ui/index.js';
+	import StakeStateError from './StakeStateError.svelte';
 	import { wallet, governance } from '#lib/stores/index.js';
 	import {
 		describeFlowStartError,
@@ -141,11 +142,7 @@
 </script>
 
 <form class="action-form" onsubmit={handleSubmit}>
-	{#if governance.userStateError}
-		<Alert variant="error" title="Stake unavailable">
-			Couldn't load your staked LQTY. Refresh the page to try again.
-		</Alert>
-	{/if}
+	<StakeStateError />
 	{#if buildError}
 		<Alert variant="error" title="Transaction not started">{buildError}</Alert>
 	{/if}

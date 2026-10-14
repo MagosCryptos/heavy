@@ -151,11 +151,13 @@ describe('VotingPanel with a stake', () => {
 	const INITIATIVE = '0x2222222222222222222222222222222222222222';
 	let fetchUserState: ReturnType<typeof vi.fn>;
 	let startFlow: ReturnType<typeof vi.fn>;
+	let userStateError: Error | null;
 
 	beforeEach(() => {
 		vi.resetModules();
 		fetchUserState = vi.fn().mockResolvedValue(undefined);
 		startFlow = vi.fn().mockResolvedValue(true);
+		userStateError = null;
 		const initiative = { address: INITIATIVE, name: 'Some initiative' };
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
@@ -173,7 +175,9 @@ describe('VotingPanel with a stake', () => {
 					stakedLQTY: 100n,
 					allocations: [{ initiative: INITIATIVE, voteLQTY: 50n, vetoLQTY: 0n }]
 				},
-				userStateError: null,
+				get userStateError() {
+					return userStateError;
+				},
 				userVotingPowerShare: null,
 				initiatives: [initiative],
 				initiativeStates: { [INITIATIVE]: { status: 'claimable' } },
@@ -195,6 +199,22 @@ describe('VotingPanel with a stake', () => {
 		cleanup?.();
 		vi.resetModules();
 	});
+
+	it(
+		'says the stake couldn’t be loaded, and reads it again on Retry',
+		async () => {
+			userStateError = new Error('rpc down');
+			const target = await mountPanel();
+
+			expect(target.textContent).toContain('Couldn’t load your staked LQTY.');
+			[...target.querySelectorAll('button')]
+				.find((b) => b.textContent?.trim() === 'Retry')!
+				.click();
+
+			expect(fetchUserState).toHaveBeenCalledWith(ACCOUNT);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 
 	// The form is seeded from the stake's votes until the user edits it; a
 	// confirmed vote must read them again, or the form keeps the old ones
