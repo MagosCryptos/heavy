@@ -43,6 +43,17 @@ export const EPOCH_DURATION = 604800n; // 7 days in seconds
 // Re-exported: governance components read it from here
 export { votingPower };
 
+// A row of the governance API's allocation history. initiative is only in a
+// user's; the numbers are decimal strings.
+interface ApiAllocation {
+	epoch: number;
+	initiative?: string;
+	voteLQTY: string;
+	vetoLQTY: string;
+	voteOffset: string;
+	vetoOffset: string;
+}
+
 class GovernanceStore {
 	// State
 	initiatives = $state<Initiative[]>([]);
@@ -196,8 +207,9 @@ class GovernanceStore {
 				registered: true
 			}));
 		} catch (error) {
+			// Not "no initiatives": every source failed
 			console.error('Failed to fetch from subgraph:', error);
-			return [];
+			throw error;
 		}
 	}
 
@@ -263,10 +275,9 @@ class GovernanceStore {
 				}
 			}
 		} catch (error) {
+			// Not "none is a bribe initiative": that would hide every bribe
 			console.error('Failed to check bribe initiatives:', error);
-			for (const address of initiatives) {
-				results[address] = { isBribeInitiative: false };
-			}
+			throw error;
 		}
 
 		return results;
@@ -591,8 +602,8 @@ class GovernanceStore {
 					{ validate: expectArray }
 				);
 
-				return data
-					.map((a: any) => ({
+				return (data as ApiAllocation[])
+					.map((a) => ({
 						epoch: a.epoch,
 						initiative: a.initiative as Address,
 						voteLQTY: BigInt(a.voteLQTY),
@@ -600,7 +611,7 @@ class GovernanceStore {
 						voteOffset: BigInt(a.voteOffset),
 						vetoOffset: BigInt(a.vetoOffset)
 					}))
-					.sort((a: any, b: any) => b.epoch - a.epoch);
+					.sort((a, b) => b.epoch - a.epoch);
 			} catch (error) {
 				console.error('Failed to fetch from governance API:', error);
 			}
@@ -621,8 +632,9 @@ class GovernanceStore {
 				vetoOffset: BigInt(a.vetoOffset)
 			}));
 		} catch (error) {
+			// Not "never voted": that would hide every bribe the account can claim
 			console.error('Failed to fetch user allocation history:', error);
-			return [];
+			throw error;
 		}
 	}
 
@@ -644,15 +656,15 @@ class GovernanceStore {
 					{ validate: expectArray }
 				);
 
-				return data
-					.map((a: any) => ({
+				return (data as ApiAllocation[])
+					.map((a) => ({
 						epoch: a.epoch,
 						voteLQTY: BigInt(a.voteLQTY),
 						vetoLQTY: BigInt(a.vetoLQTY),
 						voteOffset: BigInt(a.voteOffset),
 						vetoOffset: BigInt(a.vetoOffset)
 					}))
-					.sort((a: any, b: any) => b.epoch - a.epoch);
+					.sort((a, b) => b.epoch - a.epoch);
 			} catch (error) {
 				console.error('Failed to fetch from governance API:', error);
 			}
@@ -672,8 +684,9 @@ class GovernanceStore {
 				vetoOffset: BigInt(a.vetoOffset)
 			}));
 		} catch (error) {
+			// Not "nobody voted": the bribe share can't be worked out
 			console.error('Failed to fetch total allocation history:', error);
-			return [];
+			throw error;
 		}
 	}
 

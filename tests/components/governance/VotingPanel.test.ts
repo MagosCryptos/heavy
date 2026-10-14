@@ -18,6 +18,8 @@ const STATE: GovernanceState = {
 let refresh: ReturnType<typeof vi.fn>;
 let governanceState: GovernanceState | null;
 let statesError: Error | null;
+let initiativesError: Error | null;
+let initiatives: { address: string; name: string }[];
 let cleanup: (() => void) | null = null;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -43,6 +45,8 @@ describe('VotingPanel without a wallet', () => {
 		refresh = vi.fn();
 		governanceState = STATE;
 		statesError = null;
+		initiativesError = null;
+		initiatives = [];
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
 				address: undefined,
@@ -61,11 +65,16 @@ describe('VotingPanel without a wallet', () => {
 				userState: null,
 				userStateError: null,
 				userVotingPowerShare: null,
-				initiatives: [],
+				get initiatives() {
+					return initiatives;
+				},
 				initiativeStates: {},
 				initiativesLoading: false,
-				initiativesError: null,
-				getInitiativesWithData: () => [],
+				get initiativesError() {
+					return initiativesError;
+				},
+				getInitiativesWithData: () =>
+					initiatives.map((initiative) => ({ ...initiative, state: { status: 'claimable' } })),
 				refresh,
 				fetchGovernanceState: vi.fn()
 			}
@@ -85,6 +94,40 @@ describe('VotingPanel without a wallet', () => {
 			expect(refresh).toHaveBeenCalledWith(undefined);
 			expect(target.querySelector('.epoch-number')?.textContent).toBe('5');
 			expect(target.textContent).toContain('Connect a wallet to vote.');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// Every source failing used to leave an empty list and no message
+	it(
+		'says the initiatives couldn’t be loaded, and retries them',
+		async () => {
+			initiativesError = new Error('Fetch failed');
+			const target = await mountPanel();
+
+			expect(target.textContent).toContain('Couldn’t load the initiatives');
+			expect(refresh).toHaveBeenCalledTimes(1);
+			[...target.querySelectorAll('button')]
+				.find((b) => b.textContent?.trim() === 'Retry')!
+				.click();
+
+			expect(refresh).toHaveBeenCalledTimes(2);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'keeps the last list under a warning when a refresh fails',
+		async () => {
+			initiatives = [
+				{ address: '0x2222222222222222222222222222222222222222', name: 'Some initiative' }
+			];
+			initiativesError = new Error('Fetch failed');
+			const target = await mountPanel();
+
+			expect(target.textContent).toContain('Couldn’t refresh the initiatives');
+			expect(target.textContent).toContain('may be out of date');
+			expect(target.textContent).toContain('Some initiative');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

@@ -273,7 +273,9 @@ describe('GovernanceStore Integration', () => {
 			expect(result).toEqual([{ address: INITIATIVE_1, registered: true }]);
 		});
 
-		it('returns empty array when the API and both subgraph queries fail', async () => {
+		// "No initiatives" is a different answer from "couldn't ask": the vote
+		// page showed an empty list and no message
+		it('throws when the API and both subgraph queries fail', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
 			const { governance } = await import('#lib/stores/governance.svelte.js');
 
@@ -281,9 +283,16 @@ describe('GovernanceStore Integration', () => {
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
 
-			const result = await governance.fetchInitiativeAddresses();
+			await expect(governance.fetchInitiativeAddresses()).rejects.toThrow('Subgraph error');
+		});
 
-			expect(result).toEqual([]);
+		it('returns an empty list when a source answers with none', async () => {
+			mockGovernanceUrl = '';
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+
+			mockGraphqlRequest.mockResolvedValueOnce({ governanceInitiatives: [] });
+
+			expect(await governance.fetchInitiativeAddresses()).toEqual([]);
 		});
 	});
 
@@ -335,6 +344,19 @@ describe('GovernanceStore Integration', () => {
 			expect(result[INITIATIVE_2]).toEqual({
 				isBribeInitiative: false
 			});
+		});
+	});
+
+	describe('checkBribeInitiatives when the multicall fails', () => {
+		// Every initiative was marked "not a bribe initiative", and the bribes
+		// panel then offered nothing to claim from any of them
+		it('throws rather than saying none is a bribe initiative', async () => {
+			mockGovernanceUrl = '';
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+
+			mockReadContracts.mockRejectedValueOnce(new Error('rpc down'));
+
+			await expect(governance.checkBribeInitiatives([INITIATIVE_1])).rejects.toThrow('rpc down');
 		});
 	});
 
@@ -420,22 +442,63 @@ describe('GovernanceStore Integration', () => {
 			expect(governance.initiativesLoading).toBe(false);
 		});
 
-		it('returns empty initiatives when data sources fail (graceful degradation)', async () => {
+		// The error alert on the vote page was wired to initiativesError, which
+		// nothing could set: a failed fetch looked like a page with no initiatives
+		it('says so when every source fails', async () => {
 			mockGovernanceUrl = '';
 			const { governance } = await import('#lib/stores/governance.svelte.js');
 
-			// fetchInitiativeAddresses catches errors internally and returns []
-			// (registered query, then the id-only fallback)
+			// The registered query, then the id-only fallback
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Fetch failed'));
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Fetch failed'));
 
 			await governance.fetchInitiatives();
 
-			// Store handles errors gracefully - returns empty rather than error
 			expect(governance.initiatives).toEqual([]);
 			expect(governance.initiativesLoading).toBe(false);
-			// No error set because internal methods handle errors gracefully
+			expect(governance.initiativesError?.message).toBe('Fetch failed');
+		});
+
+		it('keeps the last list when a later fetch fails, and clears the error once one succeeds', async () => {
+			mockGovernanceUrl = '';
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+			mockGraphqlRequest.mockResolvedValueOnce({
+				governanceInitiatives: [{ id: INITIATIVE_1, registered: true }]
+			});
+			mockReadContracts.mockResolvedValueOnce([{ status: 'failure' }]);
+			await governance.fetchInitiatives();
+			expect(governance.initiatives).toHaveLength(1);
+
+			mockGraphqlRequest.mockRejectedValue(new Error('Fetch failed'));
+			await governance.fetchInitiatives();
+
+			expect(governance.initiatives).toHaveLength(1);
+			expect(governance.initiativesError?.message).toBe('Fetch failed');
+
+			mockGraphqlRequest.mockReset();
+			mockGraphqlRequest.mockResolvedValueOnce({
+				governanceInitiatives: [{ id: INITIATIVE_1, registered: true }]
+			});
+			mockReadContracts.mockResolvedValueOnce([{ status: 'failure' }]);
+			await governance.fetchInitiatives();
+
 			expect(governance.initiativesError).toBe(null);
+		});
+
+		// Without the voted-on set an unregistered initiative with the user's
+		// votes would be hidden, and the votes could not be cleared
+		it('says so when the account’s voting history can’t be read', async () => {
+			mockGovernanceUrl = '';
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+			mockGraphqlRequest.mockImplementation(async (query: unknown) => {
+				if (String(query).includes('USER_ALLOCATION_HISTORY')) throw new Error('history down');
+				return { governanceInitiatives: [{ id: INITIATIVE_1, registered: true }] };
+			});
+
+			await governance.fetchInitiatives(USER_ADDRESS);
+
+			expect(governance.initiatives).toEqual([]);
+			expect(governance.initiativesError?.message).toBe('history down');
 		});
 
 		it('hides unregistered initiatives from the visible list', async () => {
@@ -921,20 +984,42 @@ describe('GovernanceStore Integration', () => {
 			expect(result[0].initiative).toBe(INITIATIVE_1);
 		});
 
-		it('returns empty array on complete failure', async () => {
+		// An empty history means "never voted": the bribes panel said "No bribes
+		// available to claim" to a voter whose history it couldn't read
+		it('throws on complete failure', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
 			const { governance } = await import('#lib/stores/governance.svelte.js');
 
 			mockFetch.mockRejectedValueOnce(new Error('API error'));
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
 
-			const result = await governance.fetchUserAllocationHistory(USER_ADDRESS);
+			await expect(governance.fetchUserAllocationHistory(USER_ADDRESS)).rejects.toThrow(
+				'Subgraph error'
+			);
+		});
 
-			expect(result).toEqual([]);
+		it('returns an empty history for an account that never voted', async () => {
+			mockGovernanceUrl = '';
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+			mockGraphqlRequest.mockResolvedValueOnce({ governanceAllocations: [] });
+
+			expect(await governance.fetchUserAllocationHistory(USER_ADDRESS)).toEqual([]);
 		});
 	});
 
 	describe('fetchTotalAllocationHistory', () => {
+		it('throws on complete failure', async () => {
+			mockGovernanceUrl = 'https://governance.example.com';
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+
+			mockFetch.mockRejectedValueOnce(new Error('API error'));
+			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
+
+			await expect(governance.fetchTotalAllocationHistory(INITIATIVE_1)).rejects.toThrow(
+				'Subgraph error'
+			);
+		});
+
 		it('fetches from governance API when available', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
 			const { governance } = await import('#lib/stores/governance.svelte.js');

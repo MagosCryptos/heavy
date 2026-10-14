@@ -273,6 +273,10 @@
 		}
 	}
 
+	function retryInitiatives() {
+		governance.refresh(wallet.address as Address | undefined);
+	}
+
 	function handleResetVotes() {
 		voteAllocations = {};
 		userEdited = true; // stay cleared; don't let the seed effect repopulate
@@ -338,9 +342,21 @@
 			<LoadingSpinner size="lg" />
 			<span>Loading initiatives...</span>
 		</div>
-	{:else if governance.initiativesError}
-		<Alert variant="error" title="Error">Failed to load initiatives. Please try again.</Alert>
+	{:else if governance.initiativesError && governance.initiatives.length === 0}
+		<Alert variant="error" title="Couldn’t load the initiatives">
+			<p>Every source failed. Try again in a moment.</p>
+			<Button variant="secondary" size="sm" onclick={retryInitiatives}>Retry</Button>
+		</Alert>
 	{:else}
+		<!-- A failed refresh leaves the last list in place -->
+		{#if governance.initiativesError}
+			<div class="stale-alert">
+				<Alert variant="warning" title="Couldn’t refresh the initiatives">
+					<p>The list is from the last time it loaded and may be out of date.</p>
+					<Button variant="secondary" size="sm" onclick={retryInitiatives}>Retry</Button>
+				</Alert>
+			</div>
+		{/if}
 		<div class="initiatives-list">
 			{#each visibleRows as initiative (initiative.address)}
 				{@const userAllocation = voteAllocations[initiative.address]}
@@ -453,6 +469,10 @@
 		gap: var(--space-16);
 		padding: var(--space-32);
 		color: var(--color-content-alt);
+	}
+
+	.stale-alert {
+		margin-bottom: var(--space-12);
 	}
 
 	.initiatives-list {

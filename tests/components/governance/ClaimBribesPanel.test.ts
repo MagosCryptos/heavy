@@ -132,6 +132,44 @@ describe('ClaimBribesPanel scan', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// An empty history means "never voted", so a history that couldn't be
+	// read said "No bribes available to claim" to a voter who had some
+	it(
+		'says the bribes couldn’t be loaded when the voting history can’t be read, and rescans on Retry',
+		async () => {
+			mockUserHistory.mockRejectedValueOnce(new Error('history down'));
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			const { target } = await mountPanel();
+
+			await vi.waitFor(() =>
+				expect(target.textContent).toContain('Failed to load claimable bribes')
+			);
+			expect(target.textContent).not.toContain('No bribes available to claim');
+
+			[...target.querySelectorAll('button')]
+				.find((b) => b.textContent?.trim() === 'Retry')!
+				.click();
+			await vi.waitFor(() => expect(mockUserHistory).toHaveBeenCalledTimes(2));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'says the bribes couldn’t be loaded when an initiative’s total allocations can’t be read',
+		async () => {
+			mockUserHistory.mockResolvedValue([]);
+			mockTotalHistory.mockRejectedValueOnce(new Error('totals down'));
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			const { target } = await mountPanel();
+
+			await vi.waitFor(() =>
+				expect(target.textContent).toContain('Failed to load claimable bribes')
+			);
+			expect(target.textContent).not.toContain('No bribes available to claim');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'stops a superseded scan before it sends its reads',
 		async () => {
