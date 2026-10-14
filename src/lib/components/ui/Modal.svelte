@@ -134,7 +134,7 @@
 					<h2 id={titleId} class="modal-title">{title}</h2>
 				{/if}
 				{#if dismissible}
-					<button class="close-button" onclick={handleClose} aria-label="Close modal">
+					<button type="button" class="close-button" onclick={handleClose} aria-label="Close modal">
 						<svg
 							width="24"
 							height="24"

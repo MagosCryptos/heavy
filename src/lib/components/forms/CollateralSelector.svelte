@@ -144,6 +144,7 @@
 		<span class="label" id={labelId}>{label}</span>
 	{/if}
 	<button
+		type="button"
 		bind:this={buttonRef}
 		class="trigger"
 		class:open={isOpen}
@@ -181,6 +182,7 @@
 		<div class="menu" role="listbox" id={listboxId} aria-labelledby={label ? labelId : undefined}>
 			{#each collaterals as collateral, i (collateral.symbol)}
 				<button
+					type="button"
 					bind:this={optionRefs[i]}
 					id={optionId(i)}
 					class="option"
