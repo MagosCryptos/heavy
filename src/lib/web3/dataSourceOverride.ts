@@ -91,7 +91,37 @@ async function postJson(url: string, body: unknown): Promise<unknown> {
 	return response.json();
 }
 
-/** Why the RPC at `url` won't do, or null when it serves `chainId` */
+function rpcResult(answer: unknown): unknown {
+	return (answer as { result?: unknown } | null)?.result;
+}
+
+/**
+ * Whether the RPC at `url` serves the reads the app makes: the latest block,
+ * and a contract call. The identity precompile (0x…04) returns its input on
+ * every chain, so the call needs no contract address.
+ */
+async function servesReads(url: string): Promise<boolean> {
+	const echo = '0x1234';
+	try {
+		const head = rpcResult(
+			await postJson(url, { jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] })
+		);
+		if (typeof head !== 'string' || !/^0x[0-9a-f]+$/i.test(head)) return false;
+		const called = rpcResult(
+			await postJson(url, {
+				jsonrpc: '2.0',
+				id: 1,
+				method: 'eth_call',
+				params: [{ to: '0x0000000000000000000000000000000000000004', data: echo }, 'latest']
+			})
+		);
+		return called === echo;
+	} catch {
+		return false;
+	}
+}
+
+/** Why the RPC at `url` won't do, or null when it serves `chainId` and the app's reads */
 export async function verifyRpc(url: string, chainId: number): Promise<string | null> {
 	let answer: unknown;
 	try {
@@ -99,12 +129,18 @@ export async function verifyRpc(url: string, chainId: number): Promise<string | 
 	} catch {
 		return 'That RPC didn’t answer. Check the URL and its key.';
 	}
-	const result = (answer as { result?: unknown } | null)?.result;
+	const result = rpcResult(answer);
 	if (typeof result !== 'string' || !/^0x[0-9a-f]+$/i.test(result)) {
 		return 'That URL doesn’t answer like an Ethereum RPC.';
 	}
 	const served = Number(BigInt(result));
-	return served === chainId ? null : `That RPC serves chain ${served}, not chain ${chainId}.`;
+	if (served !== chainId) return `That RPC serves chain ${served}, not chain ${chainId}.`;
+	// A provider can serve the chain id and still refuse what the app reads:
+	// Flashbots' RPC refuses eth_call, and Cloudflare's gateway errors on the
+	// block number and on calls
+	return (await servesReads(url))
+		? null
+		: 'That RPC answers, but not the reads this app makes (eth_blockNumber and eth_call). Use another provider.';
 }
 
 /** Why the subgraph at `url` won't do, or null when it answers like BOLD's */

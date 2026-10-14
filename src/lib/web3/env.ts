@@ -75,7 +75,7 @@ import {
 import { readRpcOverride } from './dataSourceOverride';
 
 // The build's RPC, which a user's own (Data sources modal) replaces
-export const DEFAULT_RPC_URL = PUBLIC_CHAIN_RPC_URL || 'https://cloudflare-eth.com';
+export const DEFAULT_RPC_URL = PUBLIC_CHAIN_RPC_URL || 'https://ethereum-rpc.publicnode.com';
 
 // Chain configuration
 export const CHAIN_CONFIG: ChainConfig = {

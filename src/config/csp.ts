@@ -39,7 +39,7 @@ const FETCHED_URL_VARS = [
  * Safe support can be turned on in _app/env.js without a rebuild.
  */
 const DEFAULT_FETCH_ORIGINS = [
-	'https://cloudflare-eth.com',
+	'https://ethereum-rpc.publicnode.com',
 	'https://api.liquity.org',
 	'https://safe-transaction-mainnet.safe.global'
 ];

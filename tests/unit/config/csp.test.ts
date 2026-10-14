@@ -44,7 +44,7 @@ describe('cspDirectives', () => {
 		expect(connect).toEqual(
 			expect.arrayContaining([
 				'https://api.liquity.org',
-				'https://cloudflare-eth.com',
+				'https://ethereum-rpc.publicnode.com',
 				'https://safe-transaction-mainnet.safe.global'
 			])
 		);

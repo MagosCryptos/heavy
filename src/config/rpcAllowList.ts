@@ -8,8 +8,6 @@
 export const RPC_OVERRIDE_HOSTS = [
 	'*.publicnode.com',
 	'eth.drpc.org',
-	'rpc.flashbots.net',
-	'cloudflare-eth.com',
 	'mainnet.gateway.tenderly.co',
 	'*.g.alchemy.com',
 	'*.infura.io',
@@ -17,8 +15,7 @@ export const RPC_OVERRIDE_HOSTS = [
 ] as const;
 
 /** The providers behind RPC_OVERRIDE_HOSTS, for the modal */
-export const RPC_OVERRIDE_PROVIDERS =
-	'Alchemy, Infura, QuickNode, PublicNode, dRPC, Flashbots, Cloudflare or Tenderly';
+export const RPC_OVERRIDE_PROVIDERS = 'Alchemy, Infura, QuickNode, PublicNode, dRPC or Tenderly';
 
 /** The CSP sources for RPC_OVERRIDE_HOSTS: https on the default port */
 export function rpcOverrideSources(): `https://${string}`[] {
