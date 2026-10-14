@@ -218,11 +218,12 @@ export async function getSboldStats(): Promise<SboldStats | null> {
  * Calculate weighted APR for SBOLD based on stability pool APRs
  * @param poolAprs - APRs for each stability pool (0=ETH, 1=WSTETH, 2=RETH)
  * @param weights - Weight allocation for each pool (from getSboldStats)
+ * @returns null when no pool with weight has a figure: unknown, not 0%
  */
 export function calculateSboldApr(
 	poolAprs: (number | null)[],
 	weights: { branchId: number; weight: number }[]
-): number {
+): number | null {
 	let weightedSum = 0;
 	let totalWeight = 0;
 
@@ -234,7 +235,7 @@ export function calculateSboldApr(
 		}
 	}
 
-	return totalWeight > 0 ? weightedSum / totalWeight : 0;
+	return totalWeight > 0 ? weightedSum / totalWeight : null;
 }
 
 /**

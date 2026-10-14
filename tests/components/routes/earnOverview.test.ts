@@ -193,6 +193,22 @@ describe('earn overview: the sBOLD card', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The card hid an APR of 0 with the missing ones
+	it(
+		'shows an APR of 0%, and — only when there is no figure',
+		async () => {
+			sbold.apr = 0;
+			await mountPage();
+			expect(statValue('APR (weighted avg)')).toBe('0.0 %');
+			cleanup?.();
+
+			sbold.apr = null;
+			await mountPage();
+			expect(statValue('APR (weighted avg)')).toBe('—');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		"shows — and says so when the figures couldn't be loaded",
 		async () => {

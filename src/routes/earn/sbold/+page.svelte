@@ -228,7 +228,7 @@
 				<div class="stat">
 					<span class="stat-label">Current APR</span>
 					<span class="stat-value apr">
-						{#if sbold.apr !== null && sbold.apr > 0}
+						{#if sbold.apr !== null}
 							<Amount value={sbold.apr} decimals={1} suffix="%" />
 						{:else if sbold.statsLoading}
 							<span class="loading">...</span>

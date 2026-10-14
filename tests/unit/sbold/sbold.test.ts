@@ -81,8 +81,9 @@ describe('SBOLD Utilities', () => {
 				{ branchId: 2, weight: 0.2 }
 			];
 
+			// No pool has a figure: unknown, which is not an APR of 0
 			const result = calculateSboldApr(poolAprs, weights);
-			expect(result).toBe(0);
+			expect(result).toBeNull();
 		});
 
 		it('should handle zero weights', () => {
@@ -94,7 +95,16 @@ describe('SBOLD Utilities', () => {
 			];
 
 			const result = calculateSboldApr(poolAprs, weights);
-			expect(result).toBe(0);
+			expect(result).toBeNull();
+		});
+
+		it('is 0 when the pools really pay 0', () => {
+			const weights = [
+				{ branchId: 0, weight: 0.5 },
+				{ branchId: 1, weight: 0.5 }
+			];
+
+			expect(calculateSboldApr([0, 0], weights)).toBe(0);
 		});
 
 		it('should handle single pool weight', () => {

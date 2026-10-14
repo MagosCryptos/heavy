@@ -254,6 +254,47 @@ describe('LiquityStats Store', () => {
 		});
 	});
 
+	// Only the dashboard fetches the stats on its own; the other pages ask for
+	// them. An error used to end that for good, until a reload.
+	describe('ensureLoaded', () => {
+		const ok = () => ({ ok: true, json: () => Promise.resolve(mockApiResponse) });
+
+		beforeEach(() => {
+			vi.useFakeTimers({ toFake: ['Date'] });
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		it('fetches once, and not again while loaded', async () => {
+			mockFetch.mockResolvedValue(ok());
+
+			liquityStats.ensureLoaded();
+			await vi.waitFor(() => expect(liquityStats.isLoaded).toBe(true));
+			liquityStats.ensureLoaded();
+
+			expect(mockFetch).toHaveBeenCalledTimes(1);
+		});
+
+		it('tries again after a failure, but not at once', async () => {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			mockFetch.mockRejectedValueOnce(new Error('down')).mockResolvedValue(ok());
+
+			liquityStats.ensureLoaded();
+			await vi.waitFor(() => expect(liquityStats.error).not.toBeNull());
+			liquityStats.ensureLoaded();
+			expect(mockFetch).toHaveBeenCalledTimes(1);
+
+			vi.advanceTimersByTime(31_000);
+			liquityStats.ensureLoaded();
+			await vi.waitFor(() => expect(liquityStats.isLoaded).toBe(true));
+
+			expect(mockFetch).toHaveBeenCalledTimes(2);
+			expect(liquityStats.error).toBeNull();
+		});
+	});
+
 	describe('getSpApy', () => {
 		beforeEach(async () => {
 			mockFetch.mockResolvedValueOnce({
@@ -281,6 +322,21 @@ describe('LiquityStats Store', () => {
 		it('returns null when stats not loaded', () => {
 			liquityStats.stats = null;
 			expect(liquityStats.getSpApy('ETH')).toBeNull();
+		});
+
+		// !0n is true: a pool that pays nothing read as "no figure", and
+		// dropped out of the sBOLD APR as though it had no data
+		it('returns 0 for a pool whose APY really is 0', () => {
+			const stats = liquityStats.stats!;
+			liquityStats.stats = {
+				...stats,
+				maxSpApy: 0n,
+				branch: { ...stats.branch, ETH: { ...stats.branch.ETH, spApy: 0n, spApyAvg7d: 0n } }
+			};
+
+			expect(liquityStats.getSpApy('ETH')).toBe(0);
+			expect(liquityStats.getSpApy7d('ETH')).toBe(0);
+			expect(liquityStats.maxSpApyPercent).toBe(0);
 		});
 	});
 

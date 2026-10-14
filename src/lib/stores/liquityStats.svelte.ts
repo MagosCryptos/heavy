@@ -164,12 +164,18 @@ function transformStats(raw: RawStatsResponse): LiquityStats {
 	};
 }
 
+// How long after a failed fetch ensureLoaded tries again
+const RETRY_AFTER_MS = 30_000;
+
 // Svelte 5 runes-based liquity stats store
 class LiquityStatsStore {
 	stats = $state<LiquityStats | null>(null);
 	loading = $state(false);
 	error = $state<Error | null>(null);
 	lastUpdated = $state<Date | null>(null);
+
+	// When the last fetch failed, for ensureLoaded to try again after a while
+	#failedAt: number | null = null;
 
 	// Check if stats URL is configured
 	get isConfigured(): boolean {
@@ -183,7 +189,8 @@ class LiquityStatsStore {
 
 	// Get max SP APY as percentage (e.g., 8.5 for 8.5%)
 	get maxSpApyPercent(): number | null {
-		if (!this.stats?.maxSpApy) return null;
+		// Not `!maxSpApy`: 0n is a figure, which that would read as none
+		if (this.stats?.maxSpApy == null) return null;
 		return Number(this.stats.maxSpApy) / 1e16; // Convert from 18 decimals to percentage
 	}
 
@@ -192,7 +199,7 @@ class LiquityStatsStore {
 	 */
 	getSpApy(symbol: CollateralSymbol): number | null {
 		const branch = this.stats?.branch[symbol];
-		if (!branch?.spApy) return null;
+		if (branch?.spApy == null) return null;
 		return Number(branch.spApy) / 1e16;
 	}
 
@@ -201,7 +208,7 @@ class LiquityStatsStore {
 	 */
 	getSpApy7d(symbol: CollateralSymbol): number | null {
 		const branch = this.stats?.branch[symbol];
-		if (!branch?.spApyAvg7d) return null;
+		if (branch?.spApyAvg7d == null) return null;
 		return Number(branch.spApyAvg7d) / 1e16;
 	}
 
@@ -223,12 +230,18 @@ class LiquityStatsStore {
 	}
 
 	/**
-	 * Fetch the stats unless they are loaded, loading, or failed already.
+	 * Fetch the stats unless they are loaded or loading, or failed lately.
 	 * Only the dashboard fetches them on its own; pages that show a figure
-	 * from them call this so a direct visit still gets it.
+	 * from them call this so a direct visit still gets it. A failure is tried
+	 * again once RETRY_AFTER_MS has passed, so it doesn't last until a reload;
+	 * an unconfigured URL is not one that fixes itself.
 	 */
 	ensureLoaded(): void {
-		if (this.stats || this.loading || this.error) return;
+		if (this.stats || this.loading) return;
+		if (this.error) {
+			const retryable = this.#failedAt !== null && Date.now() - this.#failedAt >= RETRY_AFTER_MS;
+			if (!retryable) return;
+		}
 		void this.fetchStats();
 	}
 
@@ -250,7 +263,9 @@ class LiquityStatsStore {
 			const raw = await fetchJson<RawStatsResponse>(LIQUITY_STATS_URL);
 			this.stats = transformStats(raw);
 			this.lastUpdated = new Date();
+			this.#failedAt = null;
 		} catch (e) {
+			this.#failedAt = Date.now();
 			this.error = e instanceof Error ? e : new Error('Failed to fetch liquity stats');
 			console.error('Failed to fetch liquity stats:', e);
 		} finally {
