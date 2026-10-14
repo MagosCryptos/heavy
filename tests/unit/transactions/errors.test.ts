@@ -120,6 +120,58 @@ describe('describeTxError', () => {
 		);
 	});
 
+	// Each of these used to show as "would fail (Name)"
+	it.each([
+		['BatchManagerNotNew', undefined, 'The loan is already with that batch manager.'],
+		['InterestRateNotNew', undefined, 'The new rate is the same as the current one.'],
+		['TroveWithZeroDebt', undefined, 'This loan has no debt.'],
+		[
+			'DelegateInterestRateChangePeriodNotPassed',
+			undefined,
+			"This loan's interest manager changed its rate too recently. Try again once its cooldown has passed."
+		],
+		[
+			'MinCollNotReached',
+			[1n],
+			'The redemption would return less collateral than the minimum set for it. Prices or fees moved. Try again.'
+		]
+	])('words the %s revert', (errorName, args, message) => {
+		const abi = withProtocolErrors(LeverageWETHZapper);
+		const data = encodeErrorResult({ abi, errorName, args } as never);
+
+		expect(describeTxError(revert(data, abi))).toBe(message);
+	});
+
+	// A zapper close checks the loan's collateral after the part sold to repay
+	// it, not what the swap returned: the swap's minimum is enforced by the
+	// router, and the two "Not enough BOLD obtained" requires are commented
+	// out in the zappers. "Try again" repeated the same failure.
+	it.each(['WZ', 'GCZ'])('says what %s: Not enough collateral received means', (prefix) => {
+		const data = encodeErrorResult({
+			abi: [{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }],
+			errorName: 'Error',
+			args: [`${prefix}: Not enough collateral received`]
+		});
+
+		expect(describeTxError(revert(data, LeverageWETHZapper as Abi))).toBe(
+			'After repaying from collateral, the loan would keep less collateral than the minimum set for this transaction. The loan has changed since it was quoted. Start again.'
+		);
+	});
+
+	// The router's own revert string, when a swap returns less than the zapper
+	// asked for
+	it('says a swap fell short of its minimum', () => {
+		const data = encodeErrorResult({
+			abi: [{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }],
+			errorName: 'Error',
+			args: ['Too little received']
+		});
+
+		expect(describeTxError(revert(data, LeverageWETHZapper as Abi))).toBe(
+			'The swap would return less than the minimum set for this transaction. The price moved since it was quoted. Start again for a new quote.'
+		);
+	});
+
 	it('quotes an unknown revert string', () => {
 		const data = encodeErrorResult({
 			abi: [{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }],

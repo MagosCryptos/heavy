@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { GovernanceState, Initiative } from '#lib/types/index.js';
+import { SAFE_UNSUPPORTED_MESSAGE } from '#lib/web3/safeMessages.js';
 
 /**
  * The bribe scan reads two values per epoch for up to 52 epochs per bribe
@@ -249,6 +250,58 @@ describe('ClaimBribesPanel scan', () => {
 			const scans = mockUserHistory.mock.calls.length;
 			await startFlow.mock.calls[0]![2].onSuccess();
 			expect(mockUserHistory.mock.calls.length).toBe(scans + 1);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// A Safe user without a Safe Transaction Service got "Failed to claim
+	// bribes" and no reason, the only flow start that didn't say why
+	it(
+		'says why a claim could not start',
+		async () => {
+			const startFlow = vi.fn().mockRejectedValue(new Error(SAFE_UNSUPPORTED_MESSAGE));
+			vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
+				...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+				txContext: { startFlow, isOpen: false, flow: null }
+			}));
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			store.initiatives = [
+				{ ...initiative, bribeToken: '0x00000000000000000000000000000000000000aa' }
+			];
+			mockUserHistory.mockImplementation(async () => [
+				{
+					epoch: 1,
+					initiative: INITIATIVE,
+					voteLQTY: 1n,
+					vetoLQTY: 0n,
+					voteOffset: 0n,
+					vetoOffset: 0n
+				}
+			]);
+			mockTotalHistory.mockImplementation(async () => [
+				{ epoch: 1, voteLQTY: 2n, vetoLQTY: 0n, voteOffset: 0n, vetoOffset: 0n }
+			]);
+			mockReadContracts.mockImplementation(async (_config, { contracts }) =>
+				contracts.map((_: unknown, i: number) =>
+					i % 2 === 0
+						? false
+						: i === contracts.length - 1
+							? [0n, 10n * 10n ** 18n, 0n]
+							: [0n, 0n, 0n]
+				)
+			);
+			const { target } = await mountPanel();
+			await vi.waitFor(() => expect(target.querySelectorAll('.bribe-item')).toHaveLength(1));
+
+			[...target.querySelectorAll('button')]
+				.find((b) => b.textContent?.trim() === 'Claim All Bribes')!
+				.click();
+
+			await vi.waitFor(() =>
+				expect(target.querySelector('[role="alert"]')?.textContent).toContain(
+					SAFE_UNSUPPORTED_MESSAGE
+				)
+			);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

@@ -107,23 +107,34 @@ const CUSTOM_ERROR_MESSAGES: Record<string, string> = {
 	NewOracleFailureDetected:
 		'A price oracle failed during this transaction, so the branch is shutting down.',
 	ZeroAdjustment: 'There is nothing to change.',
+	BatchManagerNotNew: 'The loan is already with that batch manager.',
+	InterestRateNotNew: 'The new rate is the same as the current one.',
+	TroveWithZeroDebt: 'This loan has no debt.',
+	DelegateInterestRateChangePeriodNotPassed:
+		"This loan's interest manager changed its rate too recently. Try again once its cooldown has passed.",
+	MinCollNotReached:
+		'The redemption would return less collateral than the minimum set for it. Prices or fees moved. Try again.',
 	ERC20InsufficientBalance: 'Not enough tokens in the wallet.',
 	ERC20InsufficientAllowance: 'The token approval is too low. Approve the token and try again.'
 };
+
+const NOT_ENOUGH_COLLATERAL_LEFT =
+	'After repaying from collateral, the loan would keep less collateral than the minimum set for this transaction. The loan has changed since it was quoted. Start again.';
 
 // Revert strings (require messages) worth rewording
 const REVERT_REASON_MESSAGES: Record<string, string> = {
 	'BZ: Zapper is not receiver for this trove':
 		"This loan wasn't opened through the app's ETH zapper, so the zapper can't pay out from it.",
 	'Governance: voting nothing': 'A vote must give some LQTY to every initiative it lists.',
-	'WZ: Not enough BOLD obtained to repay':
-		'The collateral swap returned too little BOLD. Try again, or reduce the amount.',
-	'GCZ: Not enough BOLD obtained to repay':
-		'The collateral swap returned too little BOLD. Try again, or reduce the amount.',
-	'WZ: Not enough collateral received':
-		'The swap returned less collateral than required. Try again.',
-	'GCZ: Not enough collateral received':
-		'The swap returned less collateral than required. Try again.'
+	// A zapper close checks what the loan keeps after the part sold to repay
+	// it (entireColl - flashLoanAmount against the minimum), not the swap's
+	// output: the swap's minimum is enforced by the router, and the zappers'
+	// "Not enough BOLD obtained to repay" requires are commented out
+	'WZ: Not enough collateral received': NOT_ENOUGH_COLLATERAL_LEFT,
+	'GCZ: Not enough collateral received': NOT_ENOUGH_COLLATERAL_LEFT,
+	// The router's own revert, when a swap returns less than the zapper asked for
+	'Too little received':
+		'The swap would return less than the minimum set for this transaction. The price moved since it was quoted. Start again for a new quote.'
 };
 
 // Revert strings that mean something else on one call, by function name
