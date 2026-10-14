@@ -51,6 +51,10 @@ describe('TrovesStore account switching', () => {
 		vi.doMock('#lib/troves/chainIndex.js', () => ({
 			findOwnerTroves: vi.fn().mockRejectedValue(new Error('RPC unavailable'))
 		}));
+		// And the chain has no loans the subgraph lacks
+		vi.doMock('#lib/troves/unindexed.js', () => ({
+			findUnindexed: vi.fn().mockResolvedValue({ rows: [], reads: [], missing: 0 })
+		}));
 	});
 
 	afterEach(() => {
@@ -58,6 +62,7 @@ describe('TrovesStore account switching', () => {
 		vi.doUnmock('#lib/transactions/troveData.js');
 		vi.doUnmock('#lib/stores/prices.svelte.js');
 		vi.doUnmock('#lib/troves/chainIndex.js');
+		vi.doUnmock('#lib/troves/unindexed.js');
 	});
 
 	it("drops the previous account's troves before the new query resolves", async () => {

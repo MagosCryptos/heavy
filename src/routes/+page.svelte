@@ -236,7 +236,7 @@
 						<PositionCard {...position} />
 					{/each}
 				</div>
-			{:else if !positionsError && !(troves.source === 'chain' && troves.unlistedCount > 0)}
+			{:else if !positionsError && troves.unlistedCount === 0}
 				<div class="empty-state">
 					<p>You don't have any positions yet.</p>
 					<Button variant="primary" onclick={() => goto(resolve('borrow/eth/'))}>

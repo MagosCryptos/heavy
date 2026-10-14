@@ -28,6 +28,7 @@ import {
 	troveIdHex,
 	type LiveRead
 } from '#lib/troves/live.js';
+import { findUnindexed, type Unindexed } from '#lib/troves/unindexed.js';
 
 // Svelte 5 runes-based troves store
 class TrovesStore {
@@ -84,8 +85,16 @@ class TrovesStore {
 	source = $state<'subgraph' | 'chain'>('subgraph');
 	unlistedCount = $state(0);
 
+	// Loans the subgraph answered without, found on the chain (troves/
+	// unindexed.ts): ones it hasn't indexed yet. They are in `troves` already.
+	unindexedCount = $state(0);
+
 	// Troves added by id for the current borrower, kept across refetches
 	#manual: OwnerTrove[] = [];
+
+	// The loans the chain supplied that the subgraph lacked, as of the last
+	// check, kept so that a refresh doesn't drop them while it runs again
+	#unindexed: Trove[] = [];
 
 	// Latest-wins guard: a slow fetchTroves for a previous account must not
 	// overwrite a newer one (wallet A→B switch fires two concurrent fetches).
@@ -185,7 +194,9 @@ class TrovesStore {
 			this.lastUpdated = null;
 			this.source = 'subgraph';
 			this.unlistedCount = 0;
+			this.unindexedCount = 0;
 			this.#manual = [];
+			this.#unindexed = [];
 		}
 
 		const token = this.#guard.next();
@@ -199,14 +210,36 @@ class TrovesStore {
 			});
 
 			if (!this.#guard.isCurrent(token)) return; // superseded by a newer fetch
-			this.rawTroves = data.troves;
+			// The subgraph's loans render at once, with any the chain supplied
+			// last time that it still lacks, so a refresh doesn't drop them
+			const indexedKeys = new Set(
+				data.troves.map((t) => liveKey(t.collateral.collIndex, t.troveId))
+			);
+			const carried = this.#unindexed.filter(
+				(t) => !indexedKeys.has(liveKey(t.collateral.collIndex, t.troveId))
+			);
+			this.rawTroves = [...data.troves, ...carried];
 			this.source = 'subgraph';
-			this.unlistedCount = 0;
 			this.lastUpdated = new Date();
 
 			// Deliberately not awaited: the indexed position renders immediately
 			// and the live figures replace it when the reads land.
 			void this.fetchLiveData();
+
+			// The subgraph runs behind the chain and is the only thing that said
+			// which loans exist: a list shorter than what the account holds is
+			// completed from the chain. Awaited, so `loading` covers it and an
+			// empty list isn't taken for "no loans" meanwhile.
+			const unindexed = await this.#findUnindexed(borrower, data.troves);
+			if (!this.#guard.isCurrent(token)) return;
+			this.#unindexed = unindexed.rows;
+			this.unlistedCount = unindexed.missing;
+			this.unindexedCount = unindexed.rows.length;
+			if (unindexed.rows.length > 0 || carried.length > 0) {
+				this.rawTroves = [...data.troves, ...unindexed.rows];
+				// Their rows start from a live read; the next one covers them all
+				if (unindexed.rows.some((t) => !carried.includes(t))) void this.fetchLiveData();
+			}
 		} catch (e) {
 			if (!this.#guard.isCurrent(token)) return;
 			console.error('Failed to fetch troves:', e);
@@ -221,6 +254,16 @@ class TrovesStore {
 			}
 		} finally {
 			if (this.#guard.isCurrent(token)) this.loading = false;
+		}
+	}
+
+	/** What the chain holds for the borrower beyond the subgraph's list; nothing when it can't be read */
+	async #findUnindexed(borrower: string, indexed: Trove[]): Promise<Unindexed> {
+		try {
+			return await findUnindexed(borrower as Address, indexed, this.#manual);
+		} catch (error) {
+			console.error('Failed to check the chain for loans the subgraph lacks:', error);
+			return { rows: [], reads: [], missing: 0 };
 		}
 	}
 
@@ -305,6 +348,7 @@ class TrovesStore {
 		this.rawTroves = rows;
 		this.source = 'chain';
 		this.unlistedCount = unlisted + failures;
+		this.unindexedCount = 0;
 		this.lastUpdated = new Date();
 		this.#applyLive(results, targets);
 	}
@@ -372,7 +416,9 @@ class TrovesStore {
 		this.#borrower = null;
 		this.source = 'subgraph';
 		this.unlistedCount = 0;
+		this.unindexedCount = 0;
 		this.#manual = [];
+		this.#unindexed = [];
 		this.liveData = {};
 		this.zombieFlags = {};
 		this.closedOnChain = {};

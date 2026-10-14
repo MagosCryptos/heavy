@@ -59,6 +59,7 @@ vi.mock('#lib/troves/chainIndex.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/troves/chainIndex.js')>()),
 	findOwnerTroves: vi.fn(hold('chain'))
 }));
+vi.mock('#lib/troves/unindexed.js', () => ({ findUnindexed: vi.fn(hold('unindexed')) }));
 vi.mock('#lib/earn/positions.js', () => ({ readEarnPositions: vi.fn(hold('earn')) }));
 vi.mock('#lib/governance/userState.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/governance/userState.js')>()),

@@ -23,6 +23,9 @@ async function mountNotice(onadded?: (branchId: number, troveId: string) => void
 	return target;
 }
 
+// The notice's sentences are built from several template parts
+const noticeText = (target: HTMLElement) => target.textContent?.replace(/\s+/g, ' ').trim();
+
 function submit(target: HTMLElement, text: string) {
 	const input = target.querySelector('input')!;
 	input.value = text;
@@ -32,7 +35,7 @@ function submit(target: HTMLElement, text: string) {
 
 beforeEach(() => {
 	vi.resetModules();
-	troves = { source: 'chain', unlistedCount: 2, addTrove: vi.fn() };
+	troves = { source: 'chain', unlistedCount: 2, unindexedCount: 0, addTrove: vi.fn() };
 	vi.doMock('#lib/stores/index.js', () => ({ troves }));
 });
 
@@ -42,8 +45,9 @@ afterEach(() => {
 });
 
 describe('ChainListedLoans', () => {
-	it('shows nothing while the list comes from the subgraph', async () => {
+	it('shows nothing while the list comes from the subgraph and is complete', async () => {
 		troves.source = 'subgraph';
+		troves.unlistedCount = 0;
 		const target = await mountNotice();
 		expect(target.textContent?.trim()).toBe('');
 	});
@@ -54,6 +58,52 @@ describe('ChainListedLoans', () => {
 		expect(target.textContent).toContain('your loans were looked up on the chain');
 		expect(target.textContent).not.toContain("couldn't be listed");
 		expect(target.querySelector('form')).toBeNull();
+	});
+
+	// A loan opened a minute ago is missing from the subgraph's answer
+	describe('when the subgraph is behind the chain', () => {
+		beforeEach(() => {
+			troves.source = 'subgraph';
+			troves.unlistedCount = 0;
+		});
+
+		it('says which loans were read from the chain', async () => {
+			troves.unindexedCount = 1;
+			const one = await mountNotice();
+			expect(noticeText(one)).toContain('The subgraph is behind the chain');
+			expect(noticeText(one)).toContain(
+				'One of your loans isn’t in it yet, so it was read from the chain.'
+			);
+			expect(one.querySelector('form')).toBeNull();
+			cleanup?.();
+
+			troves.unindexedCount = 3;
+			const three = await mountNotice();
+			expect(noticeText(three)).toContain(
+				'3 of your loans aren’t in it yet, so they were read from the chain.'
+			);
+		});
+
+		it('offers the loan-id field for the ones the chain couldn’t list either', async () => {
+			troves.unindexedCount = 1;
+			troves.unlistedCount = 2;
+			const target = await mountNotice();
+
+			expect(noticeText(target)).toContain(
+				'2 more couldn’t be listed. Enter a loan’s ID to add it.'
+			);
+			expect(target.querySelector('form')).not.toBeNull();
+		});
+
+		it('says so when only some could not be listed', async () => {
+			troves.unlistedCount = 1;
+			const target = await mountNotice();
+
+			expect(noticeText(target)).toContain(
+				'One more couldn’t be listed. Enter a loan’s ID to add it.'
+			);
+			expect(noticeText(target)).not.toContain('read from the chain');
+		});
 	});
 
 	it('adds a loan by id and hands its branch and id on', async () => {

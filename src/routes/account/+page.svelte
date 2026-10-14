@@ -227,6 +227,7 @@
 	}
 
 	const unlistedCount = $derived(loans.current?.unlistedCount ?? 0);
+	const unindexedCount = $derived(loans.current?.unindexedCount ?? 0);
 
 	// Another account, by its address
 	let addressInput = $state('');
@@ -357,6 +358,17 @@
 								{unlistedCount === 1
 									? "One of them couldn't be listed."
 									: `${unlistedCount} of them couldn't be listed.`}
+							{/if}
+						</Alert>
+					{/if}
+					{#if loans.current?.source !== 'chain' && (unindexedCount > 0 || unlistedCount > 0)}
+						<Alert variant="info" title="The subgraph is behind the chain">
+							{#if unindexedCount > 0}
+								{unindexedCount === 1 ? 'One loan isn’t' : `${unindexedCount} loans aren’t`} in it yet,
+								so {unindexedCount === 1 ? 'it was' : 'they were'} read from the chain.
+							{/if}
+							{#if unlistedCount > 0}
+								{unlistedCount === 1 ? 'One more' : `${unlistedCount} more`} couldn’t be listed.
 							{/if}
 						</Alert>
 					{/if}

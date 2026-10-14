@@ -31,6 +31,12 @@ const mockFindOwnerTroves = vi.fn();
 vi.mock('#lib/troves/chainIndex.js', () => ({
 	findOwnerTroves: (...args: unknown[]) => mockFindOwnerTroves(...args)
 }));
+// Loans the subgraph lacks, found on the chain (troves/unindexed.ts); by
+// default there are none
+const mockFindUnindexed = vi.fn();
+vi.mock('#lib/troves/unindexed.js', () => ({
+	findUnindexed: (...args: unknown[]) => mockFindUnindexed(...args)
+}));
 const mockFindTroveById = vi.fn();
 vi.mock('#lib/troves/lookup.js', () => ({
 	findTroveById: (...args: unknown[]) => mockFindTroveById(...args)
@@ -120,7 +126,13 @@ const mockRedeemedTrove: Trove = {
 describe('TrovesStore', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		// What a test set stays set otherwise, and a live read that lands during
+		// a later test would apply it: a trove another test closed on the chain
+		mockGetTroveStatus.mockReset().mockResolvedValue(1);
+		mockGetTroveBatchManager.mockReset().mockResolvedValue(null);
+		mockGetLatestTroveData.mockReset().mockRejectedValue(new Error('not mocked'));
 		mockFindOwnerTroves.mockRejectedValue(new Error('RPC unavailable'));
+		mockFindUnindexed.mockResolvedValue({ rows: [], reads: [], missing: 0 });
 		troves.clear();
 	});
 
@@ -638,6 +650,103 @@ describe('TrovesStore', () => {
 			troves.clear();
 
 			expect(troves.batchManagers).toEqual({});
+		});
+	});
+
+	// The subgraph is the index of which loans exist and runs behind the chain.
+	// A loan opened a minute ago was missing from its answer, and the
+	// dashboard said "You don't have any positions yet" with an Open button
+	describe('loans the subgraph lacks', () => {
+		const unindexedTrove: Trove = { ...mockTrove, id: '0:777', troveId: '777' };
+		const found = (rows: Trove[], missing = 0) => ({ rows, reads: [], missing });
+
+		it('adds the loans the chain holds that the subgraph hasn’t indexed', async () => {
+			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [mockTrove] });
+			mockFindUnindexed.mockResolvedValue(found([unindexedTrove]));
+
+			await troves.fetchTroves('0xabc123');
+
+			expect(mockFindUnindexed).toHaveBeenCalledWith('0xabc123', [mockTrove], []);
+			expect(troves.troves.map((t) => t.troveId)).toEqual([mockTrove.troveId, '777']);
+			expect(troves.source).toBe('subgraph');
+			expect(troves.unindexedCount).toBe(1);
+			expect(troves.unlistedCount).toBe(0);
+		});
+
+		it('counts the loans that nothing lists', async () => {
+			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [mockTrove] });
+			mockFindUnindexed.mockResolvedValue(found([], 2));
+
+			await troves.fetchTroves('0xabc123');
+
+			expect(troves.troves).toHaveLength(1);
+			expect(troves.unindexedCount).toBe(0);
+			expect(troves.unlistedCount).toBe(2);
+		});
+
+		// The reads behind the check can take a while: the list must not wait
+		it('shows the subgraph’s loans while the chain is checked, and stays loading until then', async () => {
+			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [mockTrove] });
+			let finish!: (value: ReturnType<typeof found>) => void;
+			mockFindUnindexed.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+
+			const fetching = troves.fetchTroves('0xabc123');
+			await vi.waitFor(() => expect(troves.troves).toHaveLength(1));
+			expect(troves.loading).toBe(true);
+
+			finish(found([unindexedTrove]));
+			await fetching;
+
+			expect(troves.troves).toHaveLength(2);
+			expect(troves.loading).toBe(false);
+		});
+
+		it('keeps them through a refresh while it checks again, and drops them once the subgraph lists them', async () => {
+			vi.mocked(graphQuery).mockResolvedValue({ troves: [mockTrove] });
+			mockFindUnindexed.mockResolvedValue(found([unindexedTrove]));
+			await troves.fetchTroves('0xabc123');
+
+			let finish!: (value: ReturnType<typeof found>) => void;
+			mockFindUnindexed.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+			const refreshing = troves.fetchTroves('0xabc123');
+			await vi.waitFor(() => expect(mockFindUnindexed).toHaveBeenCalledTimes(2));
+			expect(troves.troves.map((t) => t.troveId)).toEqual([mockTrove.troveId, '777']);
+
+			// The subgraph has caught up
+			finish(found([]));
+			await refreshing;
+			vi.mocked(graphQuery).mockResolvedValue({ troves: [mockTrove, unindexedTrove] });
+			mockFindUnindexed.mockResolvedValue(found([]));
+			await troves.fetchTroves('0xabc123');
+
+			expect(troves.troves.map((t) => t.troveId)).toEqual([mockTrove.troveId, '777']);
+			expect(troves.unindexedCount).toBe(0);
+		});
+
+		it('leaves the subgraph’s answer as it was when the chain can’t be read', async () => {
+			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [mockTrove] });
+			mockFindUnindexed.mockRejectedValue(new Error('rpc down'));
+
+			await troves.fetchTroves('0xabc123');
+
+			expect(troves.troves).toHaveLength(1);
+			expect(troves.error).toBe(null);
+			expect(troves.unindexedCount).toBe(0);
+		});
+
+		it('forgets them for another account and on clear()', async () => {
+			vi.mocked(graphQuery).mockResolvedValue({ troves: [mockTrove] });
+			mockFindUnindexed.mockResolvedValue(found([unindexedTrove]));
+			await troves.fetchTroves('0xabc123');
+
+			mockFindUnindexed.mockResolvedValue(found([]));
+			await troves.fetchTroves('0xdef456');
+			expect(troves.troves.map((t) => t.troveId)).toEqual([mockTrove.troveId]);
+
+			mockFindUnindexed.mockResolvedValue(found([unindexedTrove]));
+			await troves.fetchTroves('0xdef456');
+			troves.clear();
+			expect(troves.unindexedCount).toBe(0);
 		});
 	});
 

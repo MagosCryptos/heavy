@@ -363,6 +363,28 @@ describe('account page: the connected wallet', () => {
 	);
 
 	it(
+		'says how many loans the subgraph hadn’t indexed, which the chain supplied',
+		async () => {
+			readAccountTroves.mockResolvedValue({
+				troves: [],
+				source: 'subgraph',
+				unlistedCount: 1,
+				unindexedCount: 2
+			});
+			const { target } = await mountPage();
+
+			await vi.waitFor(() =>
+				expect(target.textContent).toContain('The subgraph is behind the chain')
+			);
+			const text = target.textContent?.replace(/\s+/g, ' ');
+			expect(text).toContain('2 loans aren’t in it yet, so they were read from the chain.');
+			expect(text).toContain('One more couldn’t be listed.');
+			expect(text).not.toContain("You don't have any open positions");
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
 		'reads the claimable collateral again once a claim is confirmed',
 		async () => {
 			getCollateralSurplus.mockImplementation(async (branchId: number) =>

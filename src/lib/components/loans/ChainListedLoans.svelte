@@ -5,7 +5,9 @@
 	import type { BranchId } from '#lib/types/index.js';
 
 	// Shown while the account's loans come from the chain because the
-	// subgraph failed (troves.source). The chain can miss some; a loan's id
+	// subgraph failed (troves.source), and while the subgraph is behind the
+	// chain: it answered without loans the account holds, which were read from
+	// the chain (troves.unindexedCount). The chain can miss some; a loan's id
 	// adds it.
 	let { onadded }: { onadded?: (branchId: BranchId, troveId: string) => void } = $props();
 
@@ -41,16 +43,33 @@
 	}
 </script>
 
-{#if troves.source === 'chain'}
+{#if troves.source === 'chain' || troves.unindexedCount > 0 || troves.unlistedCount > 0}
 	<div class="chain-listed">
-		<Alert variant="warning" title="Loans listed from the chain">
-			The subgraph isn't answering, so your loans were looked up on the chain.
-			{#if troves.unlistedCount > 0}
-				{troves.unlistedCount === 1
-					? "One of them couldn't be listed."
-					: `${troves.unlistedCount} of them couldn't be listed.`} Enter a loan's ID to add it.
-			{/if}
-		</Alert>
+		{#if troves.source === 'chain'}
+			<Alert variant="warning" title="Loans listed from the chain">
+				The subgraph isn't answering, so your loans were looked up on the chain.
+				{#if troves.unlistedCount > 0}
+					{troves.unlistedCount === 1
+						? "One of them couldn't be listed."
+						: `${troves.unlistedCount} of them couldn't be listed.`} Enter a loan's ID to add it.
+				{/if}
+			</Alert>
+		{:else}
+			<Alert variant="info" title="The subgraph is behind the chain">
+				{#if troves.unindexedCount > 0}
+					{troves.unindexedCount === 1
+						? 'One of your loans isn’t'
+						: `${troves.unindexedCount} of your loans aren’t`} in it yet, so {troves.unindexedCount ===
+					1
+						? 'it was'
+						: 'they were'} read from the chain.
+				{/if}
+				{#if troves.unlistedCount > 0}
+					{troves.unlistedCount === 1 ? 'One more' : `${troves.unlistedCount} more`} couldn’t be listed.
+					Enter a loan’s ID to add it.
+				{/if}
+			</Alert>
+		{/if}
 		{#if troves.unlistedCount > 0}
 			<form class="add-loan" onsubmit={add}>
 				<Input label="Loan ID" placeholder="0x…" bind:value={idText} {error} />

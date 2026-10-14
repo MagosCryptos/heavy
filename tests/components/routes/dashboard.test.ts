@@ -42,6 +42,7 @@ let activeTroves: FormattedTrove[] = [];
 let stats: Partial<LiquityStats> | null = null;
 let trovesSource: 'subgraph' | 'chain' = 'subgraph';
 let unlistedCount = 0;
+let unindexedCount = 0;
 let sboldOn = false;
 let yboldOn = false;
 let sbold: Record<string, unknown> = {};
@@ -90,6 +91,7 @@ beforeEach(() => {
 	stats = null;
 	trovesSource = 'subgraph';
 	unlistedCount = 0;
+	unindexedCount = 0;
 	sboldOn = false;
 	yboldOn = false;
 	sbold = {
@@ -148,6 +150,9 @@ beforeEach(() => {
 			},
 			get unlistedCount() {
 				return unlistedCount;
+			},
+			get unindexedCount() {
+				return unindexedCount;
 			},
 			addTrove: vi.fn(),
 			loading: false,
@@ -234,6 +239,23 @@ describe('dashboard loan cards', () => {
 
 			expect(target.textContent).toContain('Loans listed from the chain');
 			expect(target.textContent).toContain("One of them couldn't be listed.");
+			expect(target.textContent).not.toContain("You don't have any positions yet");
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The subgraph runs behind the chain: a loan opened a minute ago is not in
+	// its answer, and the page said "You don't have any positions yet" with an
+	// Open button
+	it(
+		'says the subgraph is behind, and not that there are none, while the chain holds loans it lacks',
+		async () => {
+			activeTroves = [];
+			trovesSource = 'subgraph';
+			unlistedCount = 1;
+			const target = await mountPage();
+
+			expect(target.textContent).toContain('The subgraph is behind the chain');
 			expect(target.textContent).not.toContain("You don't have any positions yet");
 		},
 		MOUNT_TEST_TIMEOUT

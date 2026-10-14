@@ -11,14 +11,17 @@ import {
 import type { Address, BranchId } from '#lib/types/index.js';
 import { findOwnerTroves } from './chainIndex';
 import { chainRows, chainTargets, formatLive, liveState, readLive } from './live';
+import { findUnindexed, type Unindexed } from './unindexed';
 
 export interface AccountTroves {
 	/** Live figures laid over the subgraph's; collateralRatio is left null */
 	troves: FormattedTrove[];
 	/** 'chain' when the subgraph failed and the chain listed them */
 	source: 'subgraph' | 'chain';
-	/** How many a chain listing missed */
+	/** How many neither the subgraph nor the chain scans listed */
 	unlistedCount: number;
+	/** How many the subgraph hadn't indexed, which the chain supplied (in `troves`) */
+	unindexedCount: number;
 }
 
 /**
@@ -46,6 +49,15 @@ export async function readAccountTroves(account: Address): Promise<AccountTroves
 		}
 	}
 
+	// The subgraph runs behind the chain: complete a list that is short of
+	// what the account holds
+	let unindexed: Unindexed = { rows: [], reads: [], missing: 0 };
+	try {
+		unindexed = await findUnindexed(account, indexed);
+	} catch (error) {
+		console.error('Failed to check the chain for loans the subgraph lacks:', error);
+	}
+
 	const targets = indexed
 		.filter((t) => isLiveTroveStatus(t.status))
 		.map((t) => ({ branchId: t.collateral.collIndex as BranchId, troveId: t.troveId }));
@@ -53,10 +65,23 @@ export async function readAccountTroves(account: Address): Promise<AccountTroves
 	const state = liveState(results, targets);
 	// A trove that couldn't be read keeps its indexed figures
 	if (state.failures > 0) console.error(`Failed to read ${state.failures} trove(s) live`);
+	// The ones the chain supplied were just read: lay those reads over them too
+	const supplied = liveState(
+		unindexed.reads.map((value) => ({ status: 'fulfilled' as const, value })),
+		unindexed.reads
+	);
+	const combined = {
+		liveData: { ...state.liveData, ...supplied.liveData },
+		zombieFlags: { ...state.zombieFlags, ...supplied.zombieFlags },
+		closedOnChain: { ...state.closedOnChain, ...supplied.closedOnChain },
+		batchManagers: { ...state.batchManagers, ...supplied.batchManagers },
+		liveFailed: state.liveFailed
+	};
 	return {
-		troves: indexed.map((t) => formatLive(t, state)),
+		troves: [...indexed, ...unindexed.rows].map((t) => formatLive(t, combined)),
 		source: 'subgraph',
-		unlistedCount: 0
+		unlistedCount: unindexed.missing,
+		unindexedCount: unindexed.rows.length
 	};
 }
 
@@ -68,6 +93,7 @@ async function readFromChain(account: Address): Promise<AccountTroves> {
 	return {
 		troves: rows.map((row) => formatLive(row, state)),
 		source: 'chain',
-		unlistedCount: unlisted + failures
+		unlistedCount: unlisted + failures,
+		unindexedCount: 0
 	};
 }
