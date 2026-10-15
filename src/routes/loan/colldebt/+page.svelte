@@ -6,6 +6,7 @@
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		getBranchMCR,
+		getMinCollateralRatio,
 		getLoanDetails,
 		getLiquidationPrice,
 		getLtv,
@@ -227,6 +228,25 @@
 		return formatEther(balance !== null && balance < repayable ? balance : repayable);
 	});
 
+	// The most collateral that can leave: what keeps the loan at its minimum
+	// collateral ratio (MCR, plus BCR in a batch), with 0.1% to spare for a price
+	// that moves before the withdrawal lands, after the repayment typed beside
+	// it. The whole deposit is withdrawable only when no debt is left, and the
+	// loan keeps some. Max used to be the whole deposit, which the ratio check
+	// then refused. Nothing is offered without a price to measure by.
+	const WAD = 10n ** 18n;
+	const maxRemoval = $derived.by(() => {
+		const trove = loanContext.trove;
+		const price = prices.getRawPrice(loan.collateralSymbol as CollateralSymbol);
+		if (!trove || price === undefined || price === 0n) return '';
+		const remainingDebt = trove.debt - (debtWei ?? 0n);
+		if (remainingDebt <= 0n) return formatEther(trove.deposit);
+		const ratioMilli = BigInt(Math.round(getMinCollateralRatio(loan.branchId, isInBatch) * 1000));
+		const scale = 1_000n * 1_000n * price;
+		const required = (remainingDebt * ratioMilli * 1_001n * WAD + scale - 1n) / scale;
+		return trove.deposit > required ? formatEther(trove.deposit - required) : '';
+	});
+
 	// Validation
 	const hasCollateralChange = $derived(collateralChange > 0);
 	const hasDebtChange = $derived(debtChange > 0);
@@ -380,9 +400,7 @@
 			bind:value={collateralAmount}
 			symbol={loan.collateralSymbol}
 			label={mode === 'add' ? 'Add Collateral' : 'Remove Collateral'}
-			maxValue={mode === 'remove' && loanContext.trove
-				? formatEther(loanContext.trove.deposit)
-				: undefined}
+			maxValue={mode === 'remove' ? maxRemoval : undefined}
 			placeholder="0.00"
 			error={collateralError}
 		/>

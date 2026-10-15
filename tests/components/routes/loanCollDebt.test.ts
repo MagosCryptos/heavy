@@ -121,6 +121,12 @@ async function switchToRemove(target: HTMLElement) {
 	await tick();
 }
 
+// The Max button of the collateral field, the first one in Remove mode
+async function clickCollateralMax(target: HTMLElement) {
+	[...target.querySelectorAll('button')].find((el) => el.textContent?.trim() === 'Max')!.click();
+	await tick();
+}
+
 // The Max button of the repay field, the second one in Remove mode
 async function clickRepayMax(target: HTMLElement) {
 	const max = [...target.querySelectorAll('button')].filter(
@@ -155,7 +161,7 @@ describe('loan update tab', () => {
 				connect: vi.fn(),
 				onContextChange: () => () => {}
 			},
-			prices: { getPrice: () => 2000 },
+			prices: { getPrice: () => 2000, getRawPrice: () => 2000n * WAD },
 			troves: { fetchLiveData: vi.fn() },
 			safetyMode: { getBranchTotals: () => branchTotals }
 		}));
@@ -289,6 +295,83 @@ describe('loan update tab', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+
+	// Max on Remove filled the whole deposit, which the collateral-ratio check
+	// then refused
+	describe('Max when removing collateral', () => {
+		it(
+			'is what keeps the loan at its minimum collateral ratio, and the form accepts it',
+			async () => {
+				// 10,000 BOLD at 110% and $2,000 needs 5.5 ETH, and 0.1% more to spare
+				const target = await mountPage();
+				await switchToRemove(target);
+				await clickCollateralMax(target);
+
+				expect(inputs(target)[0]!.value).toBe('4.4945');
+				// 90.8% LTV is at risk on ETH, and asks to be acknowledged
+				await vi.waitFor(() => expect(target.querySelector('input[type="checkbox"]')).toBeTruthy());
+				target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+
+				// Past the 4.5 that leaves exactly 110% it is under the minimum, and refused
+				fill(target, ['4.6', '']);
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(true));
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'grows with the repayment typed beside it',
+			async () => {
+				const target = await mountPage();
+				await switchToRemove(target);
+				fill(target, ['', '2000']);
+				await tick();
+				await clickCollateralMax(target);
+
+				// 8,000 BOLD left needs 4.4044 ETH
+				expect(inputs(target)[0]!.value).toBe('5.5956');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'is held to MCR + BCR in a batch',
+			async () => {
+				const target = await mountPage(makeTrove({ isInBatch: true }));
+				await switchToRemove(target);
+				await clickCollateralMax(target);
+
+				// 120% of 10,000 BOLD at $2,000 is 6 ETH, and 0.1% more
+				expect(inputs(target)[0]!.value).toBe('3.994');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'is not offered when nothing can leave, or without a price',
+			async () => {
+				// 10 ETH against 19,000 BOLD at $2,000 is under the 110% minimum
+				const underwater = await mountPage(makeTrove({ debt: 19_000n * WAD }));
+				await switchToRemove(underwater);
+				expect(
+					[...underwater.querySelectorAll('button')].filter(
+						(el) => el.textContent?.trim() === 'Max'
+					)
+				).toHaveLength(1); // the repay field's only
+				cleanup?.();
+
+				const { prices } = await import('#lib/stores/index.js');
+				(prices as unknown as { getRawPrice: () => undefined }).getRawPrice = () => undefined;
+				const unpriced = await mountPage();
+				await switchToRemove(unpriced);
+				expect(
+					[...unpriced.querySelectorAll('button')].filter((el) => el.textContent?.trim() === 'Max')
+				).toHaveLength(1);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 
 	// Max filled the whole debt, which leaves 0, under the minimum debt; the
 	// form refused it without saying why
