@@ -421,6 +421,48 @@ describe('close loan tab', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// A close can't be undone: the review before the wallet says what leaves
+	// and what comes back
+	describe('the review before the wallet', () => {
+		it(
+			'says the debt repaid from the wallet and the collateral and gas deposit returned',
+			async () => {
+				const target = await mountPage();
+				await confirm(target);
+				await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+				closeButton(target).click();
+				await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
+
+				expect(mockStartFlow.mock.calls[0]![2].review).toEqual([
+					{ label: 'Debt repaid', value: '10,020.00 BOLD, from your wallet' },
+					{ label: 'Collateral returned', value: '10.0000 WSTETH' },
+					{ label: 'Gas deposit returned', value: '0.0375 ETH, returned as WETH' }
+				]);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'says what is sold to repay the debt, and the least that comes back',
+			async () => {
+				// The quote sells 5 of the 10 WSTETH
+				const target = await mountPage(makeTrove(), { mode: 'multiply' });
+				await confirm(target);
+				await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+				closeButton(target).click();
+				await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
+
+				expect(mockStartFlow.mock.calls[0]![2].review).toEqual([
+					{ label: 'Debt repaid', value: '10,020.00 BOLD' },
+					{ label: 'Collateral sold to repay it', value: '5.0000 WSTETH' },
+					{ label: 'Collateral returned (at least)', value: '5.0000 WSTETH' },
+					{ label: 'Gas deposit returned', value: '0.0375 ETH, returned as ETH' }
+				]);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
 	// The submit re-quotes; a price move since the preview can leave the
 	// collateral short of the debt
 	it(

@@ -174,6 +174,14 @@
 			: `plus the ${formatEther(ETH_GAS_COMPENSATION)} ETH gas deposit, returned as ${repayFromCollateral ? 'ETH' : 'WETH'}`
 	);
 
+	// What the review before the wallet says is returned beside the collateral
+	const gasDepositReview = $derived(
+		isWethBranch(loanData.branchId)
+			? `${formatEther(ETH_GAS_COMPENSATION)} ETH`
+			: `${formatEther(ETH_GAS_COMPENSATION)} ETH, returned as ${repayFromCollateral ? 'ETH' : 'WETH'}`
+	);
+	const amountOf = (wei: bigint, places: number) => formatNumber(toFloat(wei), places);
+
 	// closeTrove requires the branch to stay at CCR or above once the loan's
 	// collateral and debt leave it, unless the branch is shut down (:722). In
 	// Safety Mode that refuses closing any loan whose ratio is above the
@@ -241,7 +249,23 @@
 					minCollateralAmount: latest.entireColl - flashLoanAmount
 				};
 				const flowDef = getCloseLeverageFlowDefinition(request);
-				await txContext.startFlow(request, flowDef, { onSuccess });
+				const symbol = loan.collateralSymbol;
+				await txContext.startFlow(request, flowDef, {
+					onSuccess,
+					// A close can't be undone: what leaves and what comes back, once more
+					review: [
+						{ label: 'Debt repaid', value: `${amountOf(latest.entireDebt, 2)} BOLD` },
+						{
+							label: 'Collateral sold to repay it',
+							value: `${amountOf(flashLoanAmount, 4)} ${symbol}`
+						},
+						{
+							label: 'Collateral returned (at least)',
+							value: `${amountOf(latest.entireColl - flashLoanAmount, 4)} ${symbol}`
+						},
+						{ label: 'Gas deposit returned', value: gasDepositReview }
+					]
+				});
 			} else {
 				// The close burns the whole debt from the wallet. On the ETH branch
 				// the approval is mined first, so a wallet that has fallen short
@@ -260,7 +284,18 @@
 					troveId: loanData.troveId
 				};
 				const flowDef = getCloseTroveFlowDefinition(request);
-				await txContext.startFlow(request, flowDef, { onSuccess });
+				const symbol = loan.collateralSymbol;
+				await txContext.startFlow(request, flowDef, {
+					onSuccess,
+					review: [
+						{
+							label: 'Debt repaid',
+							value: `${amountOf(latest.entireDebt, 2)} BOLD, from your wallet`
+						},
+						{ label: 'Collateral returned', value: `${amountOf(latest.entireColl, 4)} ${symbol}` },
+						{ label: 'Gas deposit returned', value: gasDepositReview }
+					]
+				});
 			}
 		} catch (error) {
 			console.error('Failed to start close flow:', error);
