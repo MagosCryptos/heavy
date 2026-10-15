@@ -25,9 +25,20 @@
 	let { children }: Props = $props();
 
 	let aboutOpen = $state(false);
+
+	// Focus the page's <main> (each Screen's) without a history entry or the
+	// router's own focus reset; the href is the fallback
+	function skipToContent(e: MouseEvent) {
+		const main = document.getElementById('main-content');
+		if (!main) return;
+		e.preventDefault();
+		main.focus();
+	}
 </script>
 
 <div class="app-shell">
+	<!-- First in the tab order: past the banners and the top bar, to the page -->
+	<a class="skip-link" href="#main-content" onclick={skipToContent}>Skip to content</a>
 	<!-- Global status banners; each renders nothing while inactive.
 	     The IPFS path warning first, since it is about connecting at all;
 	     then RPC-down: it is the most fundamental failure. Then what the
@@ -68,6 +79,25 @@
 		min-height: 100vh;
 		display: flex;
 		flex-direction: column;
+	}
+
+	/* Off screen until it takes focus */
+	.skip-link {
+		position: fixed;
+		top: var(--space-8);
+		left: var(--space-8);
+		z-index: calc(var(--z-modal) + 1);
+		padding: var(--space-8) var(--space-16);
+		font-weight: var(--weight-medium);
+		color: white;
+		background-color: var(--color-primary-active);
+		border-radius: var(--radius-md);
+		transform: translateY(-200%);
+	}
+
+	.skip-link:focus {
+		transform: none;
+		text-decoration: none;
 	}
 
 	.main {

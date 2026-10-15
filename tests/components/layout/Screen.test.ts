@@ -55,6 +55,18 @@ describe('Screen', () => {
 		unmount(component);
 	});
 
+	// The skip link's target: focusable by script, not in the tab order
+	it('is the skip link’s target', () => {
+		const target = document.createElement('div');
+		const component = mount(Screen, { target, props: { children: text('Content') } });
+
+		const main = target.querySelector('main')!;
+		expect(main.id).toBe('main-content');
+		expect(main.getAttribute('tabindex')).toBe('-1');
+
+		unmount(component);
+	});
+
 	it('renders the page content, with no header without a title or actions', () => {
 		const target = document.createElement('div');
 		const component = mount(Screen, { target, props: { children: text('Content') } });

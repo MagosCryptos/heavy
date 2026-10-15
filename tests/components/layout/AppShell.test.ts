@@ -34,6 +34,47 @@ describe('AppShell', () => {
 		unmount(component);
 	});
 
+	// A keyboard user tabbed through every banner and the top bar to reach a page
+	describe('the skip link', () => {
+		const withMain = createRawSnippet(() => ({
+			render: () => '<main id="main-content" tabindex="-1">Main content</main>'
+		}));
+
+		it('is the first thing in the page, and goes to the page’s main', () => {
+			const target = document.createElement('div');
+			document.body.appendChild(target);
+			const component = mount(AppShell, { target, props: { children: withMain } });
+			flushSync();
+
+			const focusables = target.querySelectorAll('a[href], button');
+			const link = target.querySelector<HTMLAnchorElement>('.skip-link')!;
+			expect(focusables[0]).toBe(link);
+			expect(link.textContent?.trim()).toBe('Skip to content');
+			expect(link.getAttribute('href')).toBe('#main-content');
+
+			const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+			link.dispatchEvent(click);
+			expect(document.activeElement).toBe(target.querySelector('#main-content'));
+			expect(click.defaultPrevented).toBe(true);
+
+			unmount(component);
+			target.remove();
+		});
+
+		it('leaves the click to the browser when the page has no main', () => {
+			const target = document.createElement('div');
+			document.body.appendChild(target);
+			const component = mount(AppShell, { target, props: { children: mainContent } });
+
+			const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+			target.querySelector('.skip-link')!.dispatchEvent(click);
+			expect(click.defaultPrevented).toBe(false);
+
+			unmount(component);
+			target.remove();
+		});
+	});
+
 	it('renders no banners when all stores are inactive', () => {
 		const target = document.createElement('div');
 		const component = mount(AppShell, {

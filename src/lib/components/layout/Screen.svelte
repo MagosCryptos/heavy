@@ -20,7 +20,7 @@
 	<title>{tabTitle}</title>
 </svelte:head>
 
-<main class="screen">
+<main class="screen" id="main-content" tabindex="-1">
 	{#if title || actions}
 		<div class="header">
 			<div class="titles">
@@ -44,6 +44,11 @@
 </main>
 
 <style>
+	/* Focused by the skip link; not a control, so no ring */
+	.screen:focus {
+		outline: none;
+	}
+
 	.screen {
 		width: 100%;
 		max-width: var(--content-max-width);
