@@ -9,6 +9,7 @@
 		txContext,
 		getStakeLqtyFlowDefinition,
 		getUnstakeLqtyFlowDefinition,
+		unstakeVoteEffect,
 		type StakeLqtyRequest,
 		type UnstakeLqtyRequest
 	} from '#lib/transactions/index.js';
@@ -19,9 +20,15 @@
 		exceedsPositionMessage
 	} from '#lib/validation/balance.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
-	import type { Address } from '#lib/types/index.js';
+	import type { Address, InitiativeStatus } from '#lib/types/index.js';
 	import { formatEther } from 'viem';
-	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
+	import {
+		parseDecimal,
+		toFloat,
+		isInvalidNumber,
+		INVALID_NUMBER_MESSAGE
+	} from '#lib/utils/decimal.js';
+	import { formatNumber } from '#lib/utils/format.js';
 
 	let { mode }: { mode: 'stake' | 'unstake' } = $props();
 	const isStake = $derived(mode === 'stake');
@@ -101,6 +108,30 @@
 		return balance + (knownStake !== null && amountBn > knownStake ? knownStake : amountBn);
 	});
 
+	// What unstaking this much does to the votes, from what the stores hold: the
+	// flow decides again from the chain when it runs
+	const voteEffect = $derived.by(() => {
+		const state = governance.userState;
+		if (isStake || !state || amountBn === 0n || amountBn > state.stakedLQTY) return 'none';
+		const statuses = Object.fromEntries(
+			Object.entries(governance.initiativeStates).map(([address, s]) => [address, s.status])
+		) as Record<Address, InitiativeStatus>;
+		return unstakeVoteEffect(state, statuses, amountBn);
+	});
+	const VOTES_NOTE = {
+		none: '',
+		reset: 'It also resets all your votes.',
+		recast:
+			'It also resets your votes and casts them again on the initiatives still open, scaled to the stake that remains.',
+		unknown: 'If it takes more than your unallocated LQTY, it also resets your votes.'
+	} as const;
+	const VOTES_REVIEW = {
+		none: null,
+		reset: 'Reset',
+		recast: 'Reset, then cast again on the initiatives still open',
+		unknown: 'Reset if the amount is more than your unallocated LQTY'
+	} as const;
+
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
 		if (!wallet.address || !isValid) return;
@@ -130,7 +161,19 @@
 					account,
 					amount: amountBn
 				};
-				await txContext.startFlow(request, getUnstakeLqtyFlowDefinition(request), { onSuccess });
+				const votes = VOTES_REVIEW[voteEffect];
+				await txContext.startFlow(request, getUnstakeLqtyFlowDefinition(request), {
+					onSuccess,
+					// What it does besides moving the LQTY
+					review: [
+						{ label: 'Unstake', value: `${formatNumber(toFloat(amountBn), 4)} LQTY` },
+						...(newStake === null
+							? []
+							: [{ label: 'Staked after', value: `${formatNumber(toFloat(newStake), 4)} LQTY` }]),
+						{ label: 'Rewards', value: 'Accrued LUSD and ETH are paid out to you' },
+						...(votes === null ? [] : [{ label: 'Votes', value: votes }])
+					]
+				});
 			}
 		} catch (error) {
 			console.error(`Failed to start ${mode} flow:`, error);
@@ -175,7 +218,13 @@
 				<Amount value={newWalletBalance} decimals={2} suffix=" LQTY" />
 			{/snippet}
 		</ValueUpdate>
-		<p class="preview-note">Voting power accrues over time in proportion to your stake.</p>
+		{#if isStake}
+			<p class="preview-note">Voting power accrues over time in proportion to your stake.</p>
+		{:else}
+			<p class="preview-note">
+				Unstaking pays out the LUSD and ETH rewards accrued to your stake. {VOTES_NOTE[voteEffect]}
+			</p>
+		{/if}
 	</UpdateBox>
 
 	{#if !wallet.isConnected}

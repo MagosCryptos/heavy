@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { decodeFunctionData } from 'viem';
 import { Governance as GovernanceAbi } from '../../src/lib/abi/Governance';
 import type { UnstakeLqtyRequest } from '#lib/transactions/types.js';
-import type { Address } from '#lib/types/index.js';
+import type { Address, InitiativeStatus } from '#lib/types/index.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const MOCK_TX_HASH =
@@ -472,5 +472,57 @@ describe('calculateUnstakingStrategy', () => {
 			{ [INIT_A]: 'claimable', [INIT_B]: 'claimable' }
 		);
 		expect(strategy).toEqual({ kind: 'reset' });
+	});
+
+	// What the form tells the user before the wallet: the same decision, from
+	// the stores' figures
+	describe('unstakeVoteEffect', () => {
+		const withAllocations = (unallocated: bigint, allocations: ReturnType<typeof alloc>[]) => ({
+			...userStates(
+				unallocated,
+				allocations.reduce((sum, a) => sum + a.voteLQTY + a.vetoLQTY, 0n)
+			),
+			allocations
+		});
+		const open = { [INIT_A]: 'claimable', [INIT_B]: 'claimable' } as Record<
+			Address,
+			InitiativeStatus
+		>;
+
+		it('leaves the votes alone when there are none, or unallocated LQTY covers it', async () => {
+			const { unstakeVoteEffect } = await import('#lib/transactions/flows/stake.js');
+
+			expect(unstakeVoteEffect(withAllocations(500n, []), open, 300n)).toBe('none');
+			expect(unstakeVoteEffect(withAllocations(300n, [alloc(INIT_A, 700n, 0n)]), open, 300n)).toBe(
+				'none'
+			);
+		});
+
+		it('resets every vote on a full unstake', async () => {
+			const { unstakeVoteEffect } = await import('#lib/transactions/flows/stake.js');
+
+			expect(unstakeVoteEffect(withAllocations(0n, [alloc(INIT_A, 700n, 0n)]), open, 700n)).toBe(
+				'reset'
+			);
+		});
+
+		it('casts them again on the initiatives still open', async () => {
+			const { unstakeVoteEffect } = await import('#lib/transactions/flows/stake.js');
+			const state = withAllocations(0n, [alloc(INIT_A, 600n, 0n), alloc(INIT_B, 0n, 400n)]);
+
+			expect(unstakeVoteEffect(state, open, 500n)).toBe('recast');
+			// Every initiative closed: nothing to cast again on
+			expect(unstakeVoteEffect(state, { [INIT_A]: 'disabled', [INIT_B]: 'disabled' }, 500n)).toBe(
+				'reset'
+			);
+		});
+
+		it('does not claim to know while the initiatives’ states are unread', async () => {
+			const { unstakeVoteEffect } = await import('#lib/transactions/flows/stake.js');
+
+			expect(unstakeVoteEffect(withAllocations(0n, [alloc(INIT_A, 700n, 0n)]), {}, 300n)).toBe(
+				'unknown'
+			);
+		});
 	});
 });

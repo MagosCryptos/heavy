@@ -10,6 +10,18 @@ const WAD = 10n ** 18n;
 
 let cleanup: (() => void) | null = null;
 let userStateError: Error | null;
+let userState: {
+	stakedLQTY: bigint;
+	unallocatedLQTY: bigint;
+	allocations: {
+		initiative: string;
+		voteLQTY: bigint;
+		vetoLQTY: bigint;
+		voteOffset: bigint;
+		vetoOffset: bigint;
+	}[];
+};
+let initiativeStates: Record<string, { status: string }>;
 let fetchUserState: ReturnType<typeof vi.fn>;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -49,6 +61,8 @@ describe('StakeActionForm', () => {
 		vi.resetModules();
 		userStateError = null;
 		fetchUserState = vi.fn();
+		userState = { stakedLQTY: 300n * WAD, unallocatedLQTY: 300n * WAD, allocations: [] };
+		initiativeStates = {};
 
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
@@ -60,7 +74,12 @@ describe('StakeActionForm', () => {
 			},
 			governance: {
 				refresh: vi.fn(),
-				userState: { stakedLQTY: 300n * WAD },
+				get userState() {
+					return userState;
+				},
+				get initiativeStates() {
+					return initiativeStates;
+				},
 				get userStateError() {
 					return userStateError;
 				},
@@ -189,6 +208,136 @@ describe('StakeActionForm', () => {
 				setAmount(target, '100');
 				await vi.waitFor(() => expect(row(target, 'In Wallet', 'after')).toBe('1,100.00LQTY'));
 				expect(row(target, 'Staked', 'after')).toBe('200.00LQTY');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
+	// Unstaking more than the unallocated LQTY resets the votes, and always
+	// pays out the rewards accrued to the stake; the form only said that
+	// voting power accrues over time, for both
+	describe('what unstaking does besides moving the LQTY', () => {
+		const A = '0x00000000000000000000000000000000000000a1';
+		const B = '0x00000000000000000000000000000000000000a2';
+		const allocation = (initiative: string, vote: bigint) => ({
+			initiative,
+			voteLQTY: vote,
+			vetoLQTY: 0n,
+			voteOffset: 0n,
+			vetoOffset: 0n
+		});
+		const note = (target: HTMLElement) => target.querySelector('.preview-note')?.textContent;
+
+		async function unstake(amount: string) {
+			const target = await mountForm('unstake');
+			setAmount(target, amount);
+			await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+			return target;
+		}
+
+		it(
+			'pays out the rewards, and leaves the votes alone when unallocated LQTY covers it',
+			async () => {
+				userState = {
+					stakedLQTY: 300n * WAD,
+					unallocatedLQTY: 200n * WAD,
+					allocations: [allocation(A, 100n * WAD)]
+				};
+				const target = await unstake('150');
+
+				expect(note(target)).toContain('pays out the LUSD and ETH rewards');
+				expect(note(target)).not.toContain('votes');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'says when the votes are reset',
+			async () => {
+				userState = {
+					stakedLQTY: 300n * WAD,
+					unallocatedLQTY: 0n,
+					allocations: [allocation(A, 300n * WAD)]
+				};
+				// A full unstake clears every vote
+				const target = await unstake('300');
+
+				expect(note(target)).toContain('It also resets all your votes.');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'says when the votes are cast again on what is still open',
+			async () => {
+				userState = {
+					stakedLQTY: 300n * WAD,
+					unallocatedLQTY: 0n,
+					allocations: [allocation(A, 200n * WAD), allocation(B, 100n * WAD)]
+				};
+				initiativeStates = { [A]: { status: 'claimable' }, [B]: { status: 'claimable' } };
+				const target = await unstake('100');
+
+				expect(note(target)).toContain('casts them again on the initiatives still open');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'says what could happen while the initiatives’ states are unread',
+			async () => {
+				userState = {
+					stakedLQTY: 300n * WAD,
+					unallocatedLQTY: 0n,
+					allocations: [allocation(A, 300n * WAD)]
+				};
+				const target = await unstake('100');
+
+				expect(note(target)).toContain('more than your unallocated LQTY');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'puts the same in the review before the wallet',
+			async () => {
+				userState = {
+					stakedLQTY: 300n * WAD,
+					unallocatedLQTY: 0n,
+					allocations: [allocation(A, 300n * WAD)]
+				};
+				const target = await unstake('300');
+				target
+					.querySelector('form')!
+					.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+				const { txContext } = await import('#lib/transactions/index.js');
+				const startFlow = vi.mocked(txContext.startFlow);
+				await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+				expect(startFlow.mock.calls[0]![2]!.review).toEqual([
+					{ label: 'Unstake', value: '300.0000 LQTY' },
+					{ label: 'Staked after', value: '0.0000 LQTY' },
+					{ label: 'Rewards', value: 'Accrued LUSD and ETH are paid out to you' },
+					{ label: 'Votes', value: 'Reset' }
+				]);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'asks for no review when staking',
+			async () => {
+				const target = await mountForm('stake');
+				setAmount(target, '100');
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				target
+					.querySelector('form')!
+					.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+				const { txContext } = await import('#lib/transactions/index.js');
+				const startFlow = vi.mocked(txContext.startFlow);
+				await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+				expect(startFlow.mock.calls[0]![2]!.review).toBeUndefined();
 			},
 			MOUNT_TEST_TIMEOUT
 		);

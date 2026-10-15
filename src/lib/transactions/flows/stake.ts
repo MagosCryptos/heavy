@@ -240,6 +240,31 @@ export function calculateUnstakingStrategy(
 	return { kind: 'reallocate', allocations: newAllocations };
 }
 
+/** What unstaking `amount` does to the account's votes, for the form to say before it is sent */
+export type UnstakeVoteEffect = 'none' | 'reset' | 'recast' | 'unknown';
+
+/**
+ * The same decision the unstake step makes, from what the stores already
+ * hold: 'none' when no vote is touched, 'reset' when every vote is cleared,
+ * 'recast' when they are cleared and cast again on the initiatives still open
+ * (scaled to what remains), and 'unknown' when the initiatives' states haven't
+ * loaded, so the answer could be either.
+ */
+export function unstakeVoteEffect(
+	userState: GovernanceUserStates & { allocations: OnchainUserAllocation[] },
+	statuses: Record<Address, InitiativeStatus>,
+	amount: bigint
+): UnstakeVoteEffect {
+	const allocated = userState.allocations.filter((a) => a.voteLQTY + a.vetoLQTY > 0n);
+	// Withdrawing draws from unallocated LQTY first
+	if (allocated.length === 0 || userState.unallocatedLQTY >= amount) return 'none';
+	// A full unstake resets every vote; nothing may stay
+	if (amount >= userState.stakedLQTY) return 'reset';
+	if (allocated.some((a) => !(a.initiative in statuses))) return 'unknown';
+	const strategy = calculateUnstakingStrategy(userState, allocated, amount, statuses);
+	return strategy.kind === 'reallocate' ? 'recast' : strategy.kind === 'reset' ? 'reset' : 'none';
+}
+
 /**
  * Build the calldata sequence for a multiDelegateCall that resets or
  * re-allocates votes as needed, then withdraws.

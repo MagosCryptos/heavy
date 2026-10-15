@@ -19,6 +19,8 @@ export {
 	getStakeLqtyFlowDefinition,
 	getUnstakeLqtySteps,
 	getUnstakeLqtyFlowDefinition,
+	unstakeVoteEffect,
+	type UnstakeVoteEffect,
 	getClaimStakingRewardsSteps,
 	getClaimStakingRewardsFlowDefinition
 } from './stake';
