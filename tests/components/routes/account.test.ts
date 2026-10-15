@@ -47,7 +47,6 @@ function trove(troveId: string, collIndex: number, status: string, extra = {}) {
 		debt: 3000n * WAD,
 		interestRate: 5n * 10n ** 16n,
 		interestRatePercent: 5,
-		collateralRatio: null,
 		isInBatch: false,
 		batchManager: null,
 		createdAt: new Date(0),

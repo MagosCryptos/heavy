@@ -277,17 +277,6 @@ describe('TrovesStore', () => {
 			// 5% = 50000000000000000 / 1e18 * 100
 			expect(troves.troves[0].interestRatePercent).toBeCloseTo(5, 1);
 		});
-
-		it('calculates collateral ratio when price available', async () => {
-			const mockResponse: TrovesByAccountResponse = { troves: [mockTrove] };
-			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
-
-			await troves.fetchTroves('0xabc123');
-
-			// 5 ETH * $3500 / 10,000 BOLD = 175%
-			const cr = troves.troves[0].collateralRatio;
-			expect(cr).toBeCloseTo(175, 0);
-		});
 	});
 
 	describe('delegated (batched) troves', () => {

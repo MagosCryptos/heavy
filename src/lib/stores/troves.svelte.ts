@@ -4,7 +4,6 @@ import {
 	ACTIVE_TROVES_BY_ACCOUNT,
 	isLiveTroveStatus,
 	type TroveStatus,
-	calculateCollateralRatio,
 	type Trove,
 	type TrovesByAccountResponse,
 	type FormattedTrove
@@ -107,26 +106,11 @@ class TrovesStore {
 	// whatever it can find (see fetchTroves).
 	#borrower: string | null = null;
 
-	// Formatted troves with calculated values
-	troves = $derived.by<FormattedTrove[]>(() => {
-		return this.rawTroves.map((trove) => {
-			// Live figures where they have landed; the indexed ones until then,
-			// so the position still renders before the reads land
-			const formatted = formatLive(trove, this);
-
-			// Calculate collateral ratio if we have price data
-			const price = prices.getRawPrice(formatted.collateralSymbol as 'ETH' | 'WSTETH' | 'RETH');
-			if (price !== undefined) {
-				formatted.collateralRatio = calculateCollateralRatio(
-					formatted.deposit,
-					formatted.debt,
-					price
-				);
-			}
-
-			return formatted;
-		});
-	});
+	// Live figures where they have landed; the indexed ones until then, so the
+	// position still renders before the reads land
+	troves = $derived.by<FormattedTrove[]>(() =>
+		this.rawTroves.map((trove) => formatLive(trove, this))
+	);
 
 	// Troves that still exist on-chain. Includes `redeemed`: the subgraph sets
 	// that on any redemption, partial or full, so filtering it out hides loans

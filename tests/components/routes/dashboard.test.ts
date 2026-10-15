@@ -23,7 +23,6 @@ const trove: FormattedTrove = {
 	debt: 8500n * WAD,
 	interestRate: 55_000000000000000n,
 	interestRatePercent: 5.5,
-	collateralRatio: null,
 	isInBatch: false,
 	batchManager: null,
 	createdAt: new Date(0),

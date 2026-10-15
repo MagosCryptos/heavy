@@ -14,7 +14,7 @@ import { chainRows, chainTargets, formatLive, liveState, readLive } from './live
 import { findUnindexed, type Unindexed } from './unindexed';
 
 export interface AccountTroves {
-	/** Live figures laid over the subgraph's; collateralRatio is left null */
+	/** Live figures laid over the subgraph's */
 	troves: FormattedTrove[];
 	/** 'chain' when the subgraph failed and the chain listed them */
 	source: 'subgraph' | 'chain';

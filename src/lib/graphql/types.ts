@@ -82,7 +82,6 @@ export interface FormattedTrove {
 	debt: bigint;
 	interestRate: bigint;
 	interestRatePercent: number;
-	collateralRatio: number | null; // Calculated with price
 	isInBatch: boolean;
 	batchManager: string | null;
 	createdAt: Date;
@@ -166,7 +165,6 @@ export function formatTrove(trove: Trove, collateralSymbols: string[]): Formatte
 		debt: BigInt(trove.debt),
 		interestRate,
 		interestRatePercent: (Number(interestRate) / 1e18) * 100,
-		collateralRatio: null, // Set by caller with price data
 		isInBatch: trove.interestBatch !== null,
 		batchManager: trove.interestBatch?.batchManager || null,
 		createdAt: new Date(Number(trove.createdAt) * 1000),
@@ -179,17 +177,4 @@ export function formatTrove(trove: Trove, collateralSymbols: string[]): Formatte
 		figures: 'indexed',
 		redemptions: readRedemptions(trove)
 	};
-}
-
-// Calculate collateral ratio given price
-export function calculateCollateralRatio(
-	deposit: bigint,
-	debt: bigint,
-	price: bigint
-): number | null {
-	if (debt === 0n) return null;
-	// CR = (deposit * price) / debt
-	// All values in 18 decimals, result as percentage
-	const collValue = (deposit * price) / BigInt(1e18);
-	return Number((collValue * BigInt(100)) / debt);
 }

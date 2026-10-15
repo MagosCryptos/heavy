@@ -41,7 +41,6 @@ function makeTrove(overrides: Partial<FormattedTrove> = {}): FormattedTrove {
 		debt: 10_000n * WAD,
 		interestRate: 55_000000000000000n, // 5.5%
 		interestRatePercent: 5.5,
-		collateralRatio: null,
 		isInBatch: false,
 		batchManager: null,
 		createdAt: new Date(0),
