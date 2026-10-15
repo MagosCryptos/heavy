@@ -26,7 +26,6 @@ function makeTrove(overrides: Partial<FormattedTrove> = {}): FormattedTrove {
 		debt: 10_000n * E18,
 		interestRate: 55_000000000000000n,
 		interestRatePercent: 5.5,
-		collateralRatio: null,
 		isInBatch: false,
 		batchManager: null,
 		createdAt: new Date(0),
@@ -142,7 +141,7 @@ describe('loan leverage page', () => {
 				connect: vi.fn(),
 				onContextChange: () => () => {}
 			},
-			prices: { getPrice: () => 2000 },
+			prices: { getPrice: () => 2000, getRawPrice: () => 2000n * E18 },
 			troves: { fetchLiveData: vi.fn() },
 			safetyMode: { getBranchTotals: () => branchTotals }
 		}));
@@ -217,6 +216,29 @@ describe('loan leverage page', () => {
 			expect(troves.fetchLiveData).not.toHaveBeenCalled();
 			await mockStartFlow.mock.calls[0][2].onSuccess();
 			expect(troves.fetchLiveData).toHaveBeenCalledTimes(1);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The flash loan was sized from the price rebuilt out of its display
+	// float, which has 17 significant digits to the oracle's 22
+	it(
+		'sizes the flash loan from the oracle’s exact price',
+		async () => {
+			const RAW_PRICE = 2_000_123_456_789_012_345_678n;
+			const { prices } = await import('#lib/stores/index.js');
+			prices.getPrice = () => Number(RAW_PRICE) / 1e18;
+			prices.getRawPrice = () => RAW_PRICE;
+			mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 38_000n * E18, priceImpact: 0 });
+
+			const target = await mountPage();
+			setLeverage(target, '5.8');
+			await vi.waitFor(() => expect(mockQuoteLeverageChange).toHaveBeenCalled(), QUOTE_WAIT);
+
+			// 5.8 × the equity at that price, less the 10 ETH it holds
+			const equity = (10n * E18 * RAW_PRICE) / E18 - 10_000n * E18;
+			const flashLoan = (58n * 10n ** 17n * equity) / RAW_PRICE - 10n * E18;
+			expect(mockQuoteLeverageChange).toHaveBeenLastCalledWith('up', flashLoan, 0);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

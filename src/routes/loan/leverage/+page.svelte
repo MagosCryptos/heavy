@@ -32,7 +32,7 @@
 		meetsMinDebt,
 		meetsMinCollateralRatio
 	} from '#lib/validation/position.js';
-	import { parseDecimal, toFloat } from '#lib/utils/decimal.js';
+	import { toFloat } from '#lib/utils/decimal.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { ccrRestriction } from '#lib/utils/ccr.js';
 	import { formatNumber } from '#lib/utils/format.js';
@@ -54,10 +54,11 @@
 	const collateralPrice = $derived(livePrice ?? 0);
 
 	// The position in wei, from the trove itself rather than the display
-	// floats, and the price as an 18-decimal bigint, to size the flash loan
+	// floats, and the oracle's price as it was read (18 decimals, not rebuilt
+	// from the display float), to size the flash loan
 	const collWei = $derived(trove?.deposit ?? 0n);
 	const debtWei = $derived(trove?.debt ?? 0n);
-	const priceWei = $derived(livePrice === null ? null : parseDecimal(String(livePrice)));
+	const priceWei = $derived(prices.getRawPrice(loan.collateralSymbol as CollateralSymbol) ?? null);
 
 	// Current position values
 	const currentLeverage = $derived(
