@@ -192,10 +192,16 @@
 	<!-- Protocol Stats Section -->
 	<section class="stats-section">
 		<StatCard label="Total BOLD Minted">
-			{protocolStats.loading ? '…' : `$${protocolStats.formattedTotalDebt ?? '-'}`}
+			{#if protocolStats.loading}
+				…
+			{:else if protocolStats.formattedTotalDebt === null}
+				—
+			{:else}
+				${protocolStats.formattedTotalDebt}
+			{/if}
 		</StatCard>
 		<StatCard label="Active Troves">
-			{protocolStats.loading ? '…' : (protocolStats.stats?.totalActiveTroves?.toString() ?? '-')}
+			{protocolStats.loading ? '…' : (protocolStats.stats?.totalActiveTroves?.toString() ?? '—')}
 		</StatCard>
 		<StatCard label="Collateral Types" secondary="ETH, wstETH, rETH">3</StatCard>
 	</section>

@@ -207,6 +207,21 @@ describe('borrow form: typed amounts to calldata', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// An empty form showed a liquidation price of $0.00
+	it(
+		'shows — for the liquidation price until there is a deposit and a debt',
+		async () => {
+			const target = await mountPage();
+			expect(summaryValue(target, 'Liquidation Price')).toBe('—');
+
+			// 2,000 BOLD against 1 ETH at the 110% minimum: $2,200
+			fill(target, ['1', '2000', '5']);
+			await tick();
+			expect(summaryValue(target, 'Liquidation Price')).toBe('$2,200.00');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// Only the dashboard said a price wasn't the oracle's current one
 	it(
 		'marks the liquidation price when the price is the last one recorded',

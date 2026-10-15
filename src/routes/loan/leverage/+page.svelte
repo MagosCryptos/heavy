@@ -222,7 +222,7 @@
 		return risk === null ? null : toRiskBadgeLevel(risk);
 	});
 	const projectedLiquidationPrice = $derived(
-		getLiquidationPrice(projectedDeposit, projectedDebt, minCollRatio) ?? 0
+		getLiquidationPrice(projectedDeposit, projectedDebt, minCollRatio)
 	);
 	// The debt the preview shows: exact, or the floor a lever down stops at
 	const projectedDebtValue = $derived(hitsMinDebtFloor ? MIN_DEBT_BOLD : rawProjectedDebtWei);
@@ -369,7 +369,13 @@
 					},
 					{ label: 'Price impact', value: `${formatNumber(q.priceImpact * 100)}%` },
 					{ label: 'Loan to value', value: `${formatNumber(projectedLtv * 100, 1)}%` },
-					{ label: 'Liquidation price', value: `$${formatNumber(projectedLiquidationPrice)}` }
+					{
+						label: 'Liquidation price',
+						value:
+							projectedLiquidationPrice === null
+								? '—'
+								: `$${formatNumber(projectedLiquidationPrice)}`
+					}
 				],
 				// Re-read the position on-chain after a confirmed change, Retry
 				// included; the subgraph would still be serving the
@@ -422,9 +428,7 @@
 			<span>{maxLeverage.toFixed(1)}x (Max)</span>
 		</div>
 		<LiquidationPriceInput
-			liquidationPrice={hasPrice && projectedLiquidationPrice > 0
-				? projectedLiquidationPrice
-				: null}
+			liquidationPrice={hasPrice ? projectedLiquidationPrice : null}
 			collPrice={livePrice}
 			{minCollRatio}
 			minLeverage={1}

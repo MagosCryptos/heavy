@@ -250,9 +250,8 @@
 	const debtWei = $derived(borrowedWei + (upfrontFee.current ?? 0n));
 	const debtAmount = $derived(toFloat(debtWei));
 
-	const liquidationPrice = $derived(
-		getLiquidationPrice(totalExposure, debtAmount, minCollRatio) ?? 0
-	);
+	// null without a deposit and a debt: shown as —, not as a price of $0.00
+	const liquidationPrice = $derived(getLiquidationPrice(totalExposure, debtAmount, minCollRatio));
 	// What the liquidation-price field shows: the previewed position's, or,
 	// before a deposit is typed, the one the chosen leverage implies
 	const fieldLiquidationPrice = $derived(
@@ -388,7 +387,10 @@
 					{ label: 'Debt', value: `${formatNumber(debtAmount)} BOLD` },
 					{ label: 'Price impact', value: `${formatNumber(q.priceImpact * 100)}%` },
 					{ label: 'Loan to value', value: `${formatNumber(ltv * 100, 1)}%` },
-					{ label: 'Liquidation price', value: `$${formatNumber(liquidationPrice)}` }
+					{
+						label: 'Liquidation price',
+						value: liquidationPrice === null ? '—' : `$${formatNumber(liquidationPrice)}`
+					}
 				],
 				// The deposit stayed in the form after the position opened, one
 				// click away from opening a second one

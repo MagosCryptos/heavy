@@ -186,7 +186,8 @@
 			collateralPrice !== null ? getLtv(depositNumber, debtValue, collateralPrice) : null;
 		return fraction === null ? null : fraction * 100;
 	});
-	const liquidationPrice = $derived(getLiquidationPrice(depositNumber, debtValue, mcr) ?? 0);
+	// null without a deposit and a debt: shown as —, not as a price of $0.00
+	const liquidationPrice = $derived(getLiquidationPrice(depositNumber, debtValue, mcr));
 	const riskLevel = $derived.by(() => {
 		if (!hasDeposit) return null;
 		const risk = getPositionRisk(depositNumber, debtValue, collateralPrice, branchId);

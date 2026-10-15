@@ -184,6 +184,25 @@ afterEach(() => {
 	vi.resetModules();
 });
 
+// "$-" and "-" read as a value, and as the dashboard's own placeholder
+describe('dashboard protocol totals', () => {
+	it(
+		'shows — for totals that haven’t been read',
+		async () => {
+			const target = await mountPage();
+			const stat = (label: string) =>
+				[...target.querySelectorAll('.stat-card')]
+					.find((el) => el.querySelector('.label')?.textContent?.trim() === label)
+					?.querySelector('.value')
+					?.textContent?.replace(/\s+/g, '');
+
+			expect(stat('Total BOLD Minted')).toBe('—');
+			expect(stat('Active Troves')).toBe('—');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});
+
 describe('dashboard loan cards', () => {
 	it(
 		'shows LTV and risk as unknown without a price',

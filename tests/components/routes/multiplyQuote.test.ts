@@ -193,6 +193,17 @@ describe('multiply form: preview and submit from the quote', () => {
 		priceIsStale = false;
 	});
 
+	// An empty form showed a liquidation price of $0.00
+	it(
+		'shows — for the liquidation price until a deposit is typed',
+		async () => {
+			const target = await mountPage();
+
+			expect(summaryValue(target, 'Liquidation Price')).toBe('—');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'marks the liquidation price when the price is the last one recorded',
 		async () => {
