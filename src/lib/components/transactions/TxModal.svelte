@@ -103,6 +103,11 @@
 					<div class="status-message pending">
 						<span class="status-text">Confirm in your wallet</span>
 					</div>
+					<!-- Cancel is off while the wallet is asked, so a request it never answers
+					     leaves only the page itself to get out of -->
+					<p class="status-hint">
+						If no prompt appears, reload the page. Nothing is sent until you confirm.
+					</p>
 				{/if}
 			</div>
 
@@ -148,6 +153,12 @@
 		flex-direction: column;
 		gap: var(--space-24);
 		padding: var(--space-16) 0;
+	}
+
+	.status-hint {
+		margin: 0;
+		font-size: var(--text-sm);
+		color: var(--color-content-alt);
 	}
 
 	.review {

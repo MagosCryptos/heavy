@@ -98,6 +98,27 @@ describe('TxModal while a flow is running', () => {
 		expect(statusText(target)).toBe('Waiting for confirmation…');
 	});
 
+	// Cancel is disabled while the wallet is asked, and a prompt that never
+	// shows left the page inert with no word on how to get out
+	it('says how to get out when no wallet prompt appears, until the transaction is sent', async () => {
+		const target = document.createElement('div');
+		component = mount(TxModal, { target });
+
+		let sign!: (hash: `0x${string}`) => void;
+		start(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
+		await vi.waitFor(() => expect(txContext.currentStep?.status).toBe('pending'));
+		flushSync();
+
+		expect(target.querySelector('.status-hint')?.textContent).toContain(
+			'If no prompt appears, reload the page.'
+		);
+
+		sign(TX_HASH);
+		await vi.waitFor(() => expect(txContext.isMining).toBe(true));
+		flushSync();
+		expect(target.querySelector('.status-hint')).toBeNull();
+	});
+
 	// The status changed silently for a screen reader: there was no live region
 	it('announces each status change from one live region', async () => {
 		const target = document.createElement('div');
@@ -110,7 +131,7 @@ describe('TxModal while a flow is running', () => {
 		flushSync();
 
 		const region = target.querySelector('[role="status"][aria-live="polite"]');
-		expect(region?.textContent?.trim()).toBe('Confirm in your wallet');
+		expect(region?.textContent?.trim()).toMatch(/^Confirm in your wallet/);
 
 		sign(TX_HASH);
 		await vi.waitFor(() => expect(txContext.isMining).toBe(true));

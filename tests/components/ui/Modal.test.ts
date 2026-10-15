@@ -84,6 +84,32 @@ describe('Modal', () => {
 		unmount(component);
 	});
 
+	// Selecting the text of a field and letting go over the backdrop closed the
+	// modal and lost what was typed in it (an RPC URL, say)
+	it('stays open when a press starts in the dialog and ends on the backdrop', () => {
+		const target = document.createElement('div');
+		const handleClose = vi.fn();
+		const component = mount(Modal, {
+			target,
+			props: { open: true, title: 'Test Modal', onclose: handleClose, children: text('Content') }
+		});
+		const backdrop = target.querySelector('.modal-backdrop') as HTMLDivElement;
+		const dialog = target.querySelector('.modal') as HTMLDivElement;
+
+		// The browser delivers this click to the backdrop, which holds both ends
+		dialog.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+		backdrop.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+		backdrop.click();
+		expect(handleClose).not.toHaveBeenCalled();
+
+		// The next click that starts on the backdrop still closes it
+		backdrop.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+		backdrop.click();
+		expect(handleClose).toHaveBeenCalledTimes(1);
+
+		unmount(component);
+	});
+
 	it('does not close when modal content is clicked', () => {
 		const target = document.createElement('div');
 		const handleClose = vi.fn();

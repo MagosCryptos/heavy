@@ -69,8 +69,19 @@
 		onclose?.();
 	}
 
+	// A drag that starts in the dialog (selecting the text of a field, say) and
+	// ends on the backdrop gets its click on the backdrop, the nearest element
+	// holding both ends. It closed the modal and lost what was typed in it.
+	let pressStartedInDialog = false;
+
+	function handleBackdropPress(e: MouseEvent) {
+		pressStartedInDialog = e.target !== e.currentTarget;
+	}
+
 	function handleBackdropClick(e: MouseEvent) {
-		if (e.target === e.currentTarget) {
+		const fromDialog = pressStartedInDialog;
+		pressStartedInDialog = false;
+		if (e.target === e.currentTarget && !fromDialog) {
 			handleClose();
 		}
 	}
@@ -118,6 +129,7 @@
 	<div
 		class="modal-backdrop"
 		bind:this={backdropEl}
+		onmousedown={handleBackdropPress}
 		onclick={handleBackdropClick}
 		role="presentation"
 	>
