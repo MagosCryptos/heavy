@@ -238,6 +238,76 @@ describe('close loan tab', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// With repay-from-collateral the figure is what's left after the swap, which
+	// only a quote says. It showed the whole deposit while the quote loaded,
+	// failed, or found the position can't be closed this way.
+	describe('collateral to receive when repaying from collateral', () => {
+		const received = (target: HTMLElement) =>
+			[...target.querySelectorAll('.summary-item')]
+				.find(
+					(el) =>
+						el.querySelector('.summary-label')?.textContent?.trim() === 'Collateral to Receive'
+				)
+				?.querySelector('.token-amount .main')
+				?.textContent?.replace(/\s+/g, ' ')
+				.trim();
+
+		it(
+			'shows — while the swap is being quoted',
+			async () => {
+				mockQuoteExactOutput.mockReturnValue(new Promise(() => {}));
+				const target = await mountPage(makeTrove(), { mode: 'multiply' });
+				await vi.waitFor(() => expect(mockQuoteExactOutput).toHaveBeenCalled());
+
+				expect(received(target)).toContain('—');
+				expect(received(target)).not.toContain('10');
+				expect(target.textContent).not.toContain('~$20,000');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'shows — when the quote failed',
+			async () => {
+				vi.spyOn(console, 'error').mockImplementation(() => {});
+				mockQuoteExactOutput.mockRejectedValue(new Error('pool down'));
+				const target = await mountPage(makeTrove(), { mode: 'multiply' });
+				await vi.waitFor(() => expect(target.textContent).toContain('Quote Unavailable'));
+
+				expect(received(target)).toContain('—');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'shows — when the debt is worth more than the collateral',
+			async () => {
+				mockQuoteExactOutput.mockResolvedValue(10n * WAD);
+				const target = await mountPage(makeTrove(), { mode: 'multiply' });
+				await vi.waitFor(() =>
+					expect(target.textContent).toContain('Cannot Close From Collateral')
+				);
+
+				expect(received(target)).toContain('—');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'shows what the quote leaves, and the whole deposit when repaying with BOLD',
+			async () => {
+				// The quote sells 5 of the 10 WSTETH
+				const target = await mountPage(makeTrove(), { mode: 'multiply' });
+				await vi.waitFor(() => expect(received(target)).toContain('5.0000'));
+				cleanup?.();
+
+				const withBold = await mountPage(makeTrove(), { mode: 'borrow' });
+				expect(received(withBold)).toContain('10.0000');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
 	// The page showed the entire debt as "Principal" and added the interest
 	// on top, so the rows came to more than the total
 	it(

@@ -129,14 +129,17 @@
 	);
 
 	// Collateral the user actually receives back: for a collateral-repay close
-	// some is swapped to clear the debt; otherwise the full deposit is returned.
-	const collateralToReceive = $derived(
-		repayFromCollateral && closeQuote !== null
-			? Number(closeQuote.minCollateral) / 1e18
-			: loan.collateralAmount
-	);
+	// some is swapped to clear the debt, which only a quote says how much (null
+	// while it loads, and when it failed or the position can't be closed this
+	// way); otherwise the full deposit is returned.
+	const collateralToReceive = $derived.by(() => {
+		if (!repayFromCollateral) return loan.collateralAmount;
+		return closeQuote === null ? null : Number(closeQuote.minCollateral) / 1e18;
+	});
 	const collateralToReceiveValue = $derived(
-		collateralPrice !== null ? collateralToReceive * collateralPrice : null
+		collateralToReceive !== null && collateralPrice !== null
+			? collateralToReceive * collateralPrice
+			: null
 	);
 
 	// Repaying from the wallet burns the entire debt as of the block the close
