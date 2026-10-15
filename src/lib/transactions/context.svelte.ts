@@ -24,7 +24,7 @@ import type {
 	TxReviewItem
 } from './types';
 import { isSimulationRevert, noteMinedBlock } from './write';
-import { describeTxError } from './errors';
+import { describeTxError, QuoteMovedError } from './errors';
 
 /** What viem reports through onReplaced when a pending transaction is replaced. */
 type TxReplacement = { reason: string; hash: `0x${string}` };
@@ -475,7 +475,8 @@ class TxContextStore {
 				// A step built from a quote reverting in its simulation means the
 				// terms no longer hold. Sending the same ones again would revert
 				// the same way, so say it must be started again.
-				const needsRestart = def.quoteBound === true && isSimulationRevert(e);
+				const needsRestart =
+					e instanceof QuoteMovedError || (def.quoteBound === true && isSimulationRevert(e));
 				if (needsRestart) {
 					message +=
 						' This step was built from a quote taken when you started. Start again for a fresh one.';

@@ -190,3 +190,15 @@ export function describeTxError(error: unknown): string {
 	if (error instanceof Error && error.message) return error.message;
 	return 'Transaction failed.';
 }
+
+/**
+ * What a flow throws, before it asks the wallet, when the terms it was shown
+ * no longer hold. Retrying sends the same terms again, so the modal offers a
+ * fresh start instead.
+ */
+export class QuoteMovedError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = 'QuoteMovedError';
+	}
+}

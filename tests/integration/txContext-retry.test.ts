@@ -219,6 +219,23 @@ describe('txContext retry', () => {
 			expect(txContext.flow?.status).toBe('success');
 		});
 
+		// Raised by a step that checked its terms against the chain before asking
+		// the wallet; sending the same ones again would only raise it again
+		it('needs a fresh start when a step finds its terms have moved', async () => {
+			const txContext = await importContext();
+			const { QuoteMovedError } = await import('#lib/transactions/errors.js');
+			const execute = vi
+				.fn()
+				.mockRejectedValue(new QuoteMovedError('The vault would now pay less.'));
+
+			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Redeem', execute }]));
+
+			expect(txContext.flow?.needsRestart).toBe(true);
+			expect(txContext.flow?.error).toContain('The vault would now pay less.');
+			await txContext.retry();
+			expect(execute).toHaveBeenCalledTimes(1);
+		});
+
 		it('is retried like any step when it carries no quote', async () => {
 			const txContext = await importContext();
 			mockSimulateContract.mockRejectedValueOnce(revert());

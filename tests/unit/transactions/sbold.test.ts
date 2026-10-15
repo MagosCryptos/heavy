@@ -10,8 +10,23 @@ const ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const SBOLD = '0x50bd66d59911f5e086ec87ae43c811e0d059dd11' as Address;
 const TX_HASH = `0x${'ab'.repeat(32)}` as const;
 const AMOUNT = 1234n * 10n ** 18n;
+// What the form previewed for AMOUNT: sBOLD shares at 1.1 BOLD each
+const SHARES = 1121n * 10n ** 18n;
 
 let mockReadContract: ReturnType<typeof vi.fn>;
+
+/** The vault answers its allowance and previews as given */
+function vaultAnswers(answers: {
+	allowance?: bigint;
+	previewDeposit?: bigint;
+	previewRedeem?: bigint;
+}) {
+	mockReadContract.mockImplementation(async (_config, { functionName }) => {
+		const answer = answers[functionName as keyof typeof answers];
+		if (answer === undefined) throw new Error(`unexpected read: ${functionName}`);
+		return answer;
+	});
+}
 let mockSimulate: ReturnType<typeof vi.fn>;
 let mockWrite: ReturnType<typeof vi.fn>;
 
@@ -80,10 +95,15 @@ describe('sBOLD flows', () => {
 	});
 
 	describe('getSboldDepositSteps', () => {
-		const request = { flowId: 'sboldDeposit', account: ACCOUNT, boldAmount: AMOUNT } as const;
+		const request = {
+			flowId: 'sboldDeposit',
+			account: ACCOUNT,
+			boldAmount: AMOUNT,
+			expectedSbold: SHARES
+		} as const;
 
 		it('approves exactly the deposit amount to the vault, then deposits it', async () => {
-			mockReadContract.mockResolvedValue(0n);
+			vaultAnswers({ allowance: 0n, previewDeposit: SHARES });
 			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
 			const { getProtocolContract } = await import('#lib/web3/index.js');
 
@@ -110,7 +130,7 @@ describe('sBOLD flows', () => {
 		});
 
 		it('skips the approval when the allowance already covers the deposit', async () => {
-			mockReadContract.mockResolvedValue(AMOUNT);
+			vaultAnswers({ allowance: AMOUNT });
 			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
 
 			const steps = await getSboldDepositSteps(request);
@@ -118,7 +138,7 @@ describe('sBOLD flows', () => {
 		});
 
 		it('doesn’t send a deposit the simulation rejects', async () => {
-			mockReadContract.mockResolvedValue(AMOUNT);
+			vaultAnswers({ allowance: AMOUNT, previewDeposit: SHARES });
 			mockSimulate.mockRejectedValue(new Error('ERC4626ExceededMaxDeposit'));
 			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
 
@@ -128,14 +148,83 @@ describe('sBOLD flows', () => {
 		});
 	});
 
+	// The vault takes no minimum out, so the step checks what it would give now
+	// against what the form showed
+	describe('a deposit whose share price moved', () => {
+		const request = {
+			flowId: 'sboldDeposit',
+			account: ACCOUNT,
+			boldAmount: AMOUNT,
+			expectedSbold: SHARES
+		} as const;
+		const floor = (SHARES * 9950n) / 10000n; // 0.5% under what was shown
+
+		async function deposit(previewDeposit: bigint) {
+			vaultAnswers({ allowance: AMOUNT, previewDeposit });
+			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
+			const [step] = await getSboldDepositSteps(request);
+			return step!.execute();
+		}
+
+		it('sends it at exactly 0.5% under what was shown', async () => {
+			await expect(deposit(floor)).resolves.toBe(TX_HASH);
+		});
+
+		it('refuses one wei below that, before the simulation and the wallet', async () => {
+			const { QuoteMovedError } = await import('#lib/transactions/errors.js');
+
+			await expect(deposit(floor - 1n)).rejects.toBeInstanceOf(QuoteMovedError);
+			await expect(deposit(floor - 1n)).rejects.toThrow('would now mint');
+			expect(mockSimulate).not.toHaveBeenCalled();
+			expect(mockWrite).not.toHaveBeenCalled();
+		});
+
+		it('sends it when the vault gives more than was shown', async () => {
+			await expect(deposit(SHARES * 2n)).resolves.toBe(TX_HASH);
+		});
+	});
+
+	describe('a redemption whose share price moved', () => {
+		const BOLD_OUT = 1358n * 10n ** 18n;
+		const request = {
+			flowId: 'sboldRedeem',
+			account: ACCOUNT,
+			sboldAmount: AMOUNT,
+			expectedBold: BOLD_OUT
+		} as const;
+		const floor = (BOLD_OUT * 9950n) / 10000n;
+
+		async function redeem(previewRedeem: bigint) {
+			vaultAnswers({ previewRedeem });
+			const { getSboldRedeemSteps } = await import('#lib/transactions/flows/sbold.js');
+			const [step] = await getSboldRedeemSteps(request);
+			return step!.execute();
+		}
+
+		it('sends it at exactly 0.5% under what was shown', async () => {
+			await expect(redeem(floor)).resolves.toBe(TX_HASH);
+		});
+
+		it('refuses one wei below that, before the simulation and the wallet', async () => {
+			const { QuoteMovedError } = await import('#lib/transactions/errors.js');
+
+			await expect(redeem(floor - 1n)).rejects.toBeInstanceOf(QuoteMovedError);
+			await expect(redeem(floor - 1n)).rejects.toThrow('would now pay');
+			expect(mockSimulate).not.toHaveBeenCalled();
+			expect(mockWrite).not.toHaveBeenCalled();
+		});
+	});
+
 	describe('getSboldRedeemSteps', () => {
 		it('redeems the shares to the account in one step', async () => {
+			vaultAnswers({ previewRedeem: AMOUNT });
 			const { getSboldRedeemSteps } = await import('#lib/transactions/flows/sbold.js');
 
 			const steps = await getSboldRedeemSteps({
 				flowId: 'sboldRedeem',
 				account: ACCOUNT,
-				sboldAmount: AMOUNT
+				sboldAmount: AMOUNT,
+				expectedBold: AMOUNT
 			});
 			expect(steps.map((s) => s.id)).toEqual(['redeem']);
 

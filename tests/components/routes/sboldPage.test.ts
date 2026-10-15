@@ -72,13 +72,18 @@ describe('sBOLD page', () => {
 			sboldRate: 1.1,
 			apr: 5
 		};
-		previewDeposit = vi.fn().mockResolvedValue({
-			sboldAmount: 0n,
+		// The vault's rate: 1.1 BOLD a share
+		previewDeposit = vi.fn(async (boldAmount: bigint) => ({
+			boldAmount,
+			sboldAmount: (boldAmount * 10n) / 11n,
 			feeAmount: 0n,
 			isFeeNegligible: true
-		});
+		}));
 
-		previewRedeem = vi.fn().mockResolvedValue({ boldAmount: 0n });
+		previewRedeem = vi.fn(async (sboldAmount: bigint) => ({
+			sboldAmount,
+			boldAmount: (sboldAmount * 11n) / 10n
+		}));
 
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
@@ -212,6 +217,89 @@ describe('sBOLD page', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+
+	// The vault takes no minimum out, so the flow holds the figure the form
+	// showed and refuses a send that would fall short of it
+	describe('what the flow is held to', () => {
+		const flowRequest = async () => {
+			const { txContext } = await import('#lib/transactions/index.js');
+			const startFlow = vi.mocked(txContext.startFlow);
+			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+			return startFlow.mock.calls[0]![0];
+		};
+
+		it(
+			'sends the deposit with the sBOLD it previewed',
+			async () => {
+				const target = await mountPage();
+				setAmount(target, '11');
+				await vi.waitFor(() => expect(button(target, 'Deposit BOLD').disabled).toBe(false));
+				button(target, 'Deposit BOLD').click();
+
+				expect(await flowRequest()).toMatchObject({
+					flowId: 'sboldDeposit',
+					boldAmount: 11n * WAD,
+					expectedSbold: 10n * WAD
+				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'sends the redemption with the BOLD it previewed',
+			async () => {
+				const target = await mountPage();
+				button(target, 'Redeem').click();
+				await tick();
+				setAmount(target, '10');
+				await vi.waitFor(() => expect(button(target, 'Redeem sBOLD').disabled).toBe(false));
+				button(target, 'Redeem sBOLD').click();
+
+				expect(await flowRequest()).toMatchObject({
+					flowId: 'sboldRedeem',
+					sboldAmount: 10n * WAD,
+					expectedBold: 11n * WAD
+				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'holds the deposit until the preview for this amount is in, and without one',
+			async () => {
+				previewDeposit.mockImplementation(() => new Promise(() => {}));
+				const target = await mountPage();
+				setAmount(target, '10');
+				await vi.waitFor(() => expect(previewDeposit).toHaveBeenCalled());
+				expect(button(target, 'Deposit BOLD').disabled).toBe(true);
+				cleanup?.();
+
+				previewDeposit.mockRejectedValue(new Error('fetch failed'));
+				const failed = await mountPage();
+				setAmount(failed, '10');
+				await vi.waitFor(() => expect(failed.textContent).toContain('Preview unavailable'));
+				expect(button(failed, 'Deposit BOLD').disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// The last preview stays up while the next loads, for another amount
+		it(
+			'holds the deposit while the preview on screen is for another amount',
+			async () => {
+				const target = await mountPage();
+				setAmount(target, '10');
+				await vi.waitFor(() => expect(button(target, 'Deposit BOLD').disabled).toBe(false));
+
+				previewDeposit.mockImplementation(() => new Promise(() => {}));
+				setAmount(target, '12');
+				await vi.waitFor(() => expect(previewDeposit).toHaveBeenCalledTimes(2));
+
+				expect(button(target, 'Deposit BOLD').disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 
 	it(
 		'says when a deposit preview fails',

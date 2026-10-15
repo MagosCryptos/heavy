@@ -3,13 +3,24 @@
 import { readContract } from '@wagmi/core';
 import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { sendChecked } from '../write';
-import { getSboldContract, isSboldEnabled, SBOLD_ADDRESS } from '#lib/sbold/index.js';
+import { QuoteMovedError } from '../errors';
+import { formatSbold, getSboldContract, isSboldEnabled, SBOLD_ADDRESS } from '#lib/sbold/index.js';
 import type {
 	SboldDepositRequest,
 	SboldRedeemRequest,
 	TxStepDefinition,
 	TxFlowLink
 } from '../types';
+
+// The vault's deposit and redeem take no minimum out. What the user was shown
+// is checked against the vault's own preview as the step starts, so a share
+// price that moved since (or was moved, around the transaction) is refused
+// rather than accepted at any rate.
+const MAX_SHORTFALL_BPS = 50n; // 0.5%
+
+function belowTolerance(now: bigint, shown: bigint): boolean {
+	return now < (shown * (10_000n - MAX_SHORTFALL_BPS)) / 10_000n;
+}
 
 /**
  * Check if BOLD approval is needed for SBOLD deposit
@@ -97,6 +108,17 @@ export async function getSboldDepositSteps(
 async function executeSboldDeposit(request: SboldDepositRequest): Promise<`0x${string}`> {
 	const sboldContract = getSboldContract();
 
+	const shares = await readContract(wagmiConfig, {
+		...sboldContract,
+		functionName: 'previewDeposit',
+		args: [request.boldAmount]
+	});
+	if (belowTolerance(shares, request.expectedSbold)) {
+		throw new QuoteMovedError(
+			`The vault would now mint ${formatSbold(shares)} sBOLD for this deposit, not the ~${formatSbold(request.expectedSbold)} you were shown.`
+		);
+	}
+
 	return sendChecked({
 		...sboldContract,
 		// Pinned: see assertExecutionContext in context.svelte.ts
@@ -130,6 +152,17 @@ export async function getSboldRedeemSteps(
  */
 async function executeSboldRedeem(request: SboldRedeemRequest): Promise<`0x${string}`> {
 	const sboldContract = getSboldContract();
+
+	const assets = await readContract(wagmiConfig, {
+		...sboldContract,
+		functionName: 'previewRedeem',
+		args: [request.sboldAmount]
+	});
+	if (belowTolerance(assets, request.expectedBold)) {
+		throw new QuoteMovedError(
+			`The vault would now pay ${formatSbold(assets)} BOLD for these shares, not the ~${formatSbold(request.expectedBold)} you were shown.`
+		);
+	}
 
 	return sendChecked({
 		...sboldContract,

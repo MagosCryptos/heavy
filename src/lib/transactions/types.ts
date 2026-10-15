@@ -292,12 +292,17 @@ export interface ClaimCollateralSurplusRequest extends BaseTxRequest {
 export interface SboldDepositRequest extends BaseTxRequest {
 	flowId: 'sboldDeposit';
 	boldAmount: bigint; // BOLD to deposit
+	// The sBOLD the form previewed for boldAmount. The vault takes no minimum,
+	// so the flow refuses to deposit if it would now mint under 0.5% less.
+	expectedSbold: bigint;
 }
 
 // Redeem sBOLD for BOLD
 export interface SboldRedeemRequest extends BaseTxRequest {
 	flowId: 'sboldRedeem';
 	sboldAmount: bigint; // sBOLD shares to redeem
+	// The BOLD the form previewed for sboldAmount; refused if it would now pay under 0.5% less
+	expectedBold: bigint;
 }
 
 // Union of all request types

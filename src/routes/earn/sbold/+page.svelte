@@ -67,32 +67,6 @@
 	const depositWei = $derived(parseDecimal(depositAmount) ?? 0n);
 	const redeemWei = $derived(parseDecimal(redeemAmount) ?? 0n);
 
-	// Validation
-	const isValidDeposit = $derived(
-		wallet.isConnected &&
-			depositWei > 0n &&
-			boldBalance.current !== null &&
-			depositWei <= boldBalance.current
-	);
-	const isValidRedeem = $derived(
-		wallet.isConnected &&
-			redeemWei > 0n &&
-			sbold.sboldBalance !== null &&
-			redeemWei <= sbold.sboldBalance
-	);
-
-	// What a failed read left off the page; the figures it would have filled
-	// show as "—"
-	const loadError = $derived(
-		sbold.positionUnavailable && sbold.statsUnavailable
-			? "Couldn't load your sBOLD position or the vault's figures"
-			: sbold.positionUnavailable
-				? "Couldn't load your sBOLD position"
-				: sbold.statsUnavailable
-					? "Couldn't load the vault's figures"
-					: null
-	);
-
 	// Previews follow the amount, one RPC per pause in typing rather than per
 	// keystroke. The last preview stays up while the next one loads.
 	const depositPreview = new AsyncValue(
@@ -111,8 +85,39 @@
 		{ label: 'preview sBOLD redeem', debounce: 300, keepWhileLoading: true }
 	);
 
+	// Validation
+	// Needs a preview of this very amount, since the flow checks what the vault
+	// gives at send time against it
+	const isValidDeposit = $derived(
+		wallet.isConnected &&
+			depositWei > 0n &&
+			boldBalance.current !== null &&
+			depositWei <= boldBalance.current &&
+			depositPreview.current?.boldAmount === depositWei
+	);
+	const isValidRedeem = $derived(
+		wallet.isConnected &&
+			redeemWei > 0n &&
+			sbold.sboldBalance !== null &&
+			redeemWei <= sbold.sboldBalance &&
+			redeemPreview.current?.sboldAmount === redeemWei
+	);
+
+	// What a failed read left off the page; the figures it would have filled
+	// show as "—"
+	const loadError = $derived(
+		sbold.positionUnavailable && sbold.statsUnavailable
+			? "Couldn't load your sBOLD position or the vault's figures"
+			: sbold.positionUnavailable
+				? "Couldn't load your sBOLD position"
+				: sbold.statsUnavailable
+					? "Couldn't load the vault's figures"
+					: null
+	);
+
 	async function handleDeposit() {
-		if (!wallet.address || !isValidDeposit) return;
+		const preview = depositPreview.current;
+		if (!wallet.address || !isValidDeposit || !preview) return;
 
 		isSubmitting = true;
 		startError = null;
@@ -120,7 +125,8 @@
 			const request: SboldDepositRequest = {
 				flowId: 'sboldDeposit',
 				account: wallet.address,
-				boldAmount: depositWei
+				boldAmount: depositWei,
+				expectedSbold: preview.sboldAmount
 			};
 			const flowDef = getSboldDepositFlowDefinition(request);
 			await txContext.startFlow(request, flowDef, {
@@ -139,7 +145,8 @@
 	}
 
 	async function handleRedeem() {
-		if (!wallet.address || !isValidRedeem) return;
+		const preview = redeemPreview.current;
+		if (!wallet.address || !isValidRedeem || !preview) return;
 
 		isSubmitting = true;
 		startError = null;
@@ -147,7 +154,8 @@
 			const request: SboldRedeemRequest = {
 				flowId: 'sboldRedeem',
 				account: wallet.address,
-				sboldAmount: redeemWei
+				sboldAmount: redeemWei,
+				expectedBold: preview.boldAmount
 			};
 			const flowDef = getSboldRedeemFlowDefinition(request);
 			await txContext.startFlow(request, flowDef, {
