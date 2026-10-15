@@ -30,7 +30,12 @@
 	const bars = $derived(protocolStats.getRateChartData(branchId) ?? []);
 	const maxDebt = $derived(bars.reduce((m, b) => (b.debt > m ? b.debt : m), 0n));
 
+	// Where a touch or pen is held, not yet the rate: a swipe that starts on the
+	// slider to scroll the page would otherwise have set it where it landed
+	let pending = $state<number | null>(null);
+
 	const currentRate = $derived.by(() => {
+		if (pending !== null) return pending;
 		const rate = parseRatePercent(value);
 		if (rate === null) return min;
 		return Math.min(max, Math.max(min, toFloat(rate, 16)));
@@ -60,19 +65,34 @@
 		onchange?.(value);
 	}
 
+	// A mouse sets the rate as it goes. A touch (or pen) only previews it and
+	// sets it on release: the browser takes a vertical swipe for scrolling
+	// (touch-action: pan-y) and cancels the pointer, which drops the preview.
+	function move(e: PointerEvent) {
+		const rate = rateFromClientX(e.clientX);
+		if (e.pointerType === 'mouse') commit(rate);
+		else pending = step < 1 ? Number(rate.toFixed(1)) : Math.round(rate);
+	}
+
 	function onPointerDown(e: PointerEvent) {
 		if (disabled) return;
 		dragging = true;
 		track.setPointerCapture(e.pointerId);
-		commit(rateFromClientX(e.clientX));
+		move(e);
 	}
 	function onPointerMove(e: PointerEvent) {
 		if (!dragging || disabled) return;
-		commit(rateFromClientX(e.clientX));
+		move(e);
 	}
 	function onPointerUp(e: PointerEvent) {
 		dragging = false;
+		if (pending !== null) commit(pending);
+		pending = null;
 		if (track.hasPointerCapture(e.pointerId)) track.releasePointerCapture(e.pointerId);
+	}
+	function onPointerCancel() {
+		dragging = false;
+		pending = null;
 	}
 	function onKeydown(e: KeyboardEvent) {
 		if (disabled) return;
@@ -103,6 +123,7 @@
 	onpointerdown={onPointerDown}
 	onpointermove={onPointerMove}
 	onpointerup={onPointerUp}
+	onpointercancel={onPointerCancel}
 	onkeydown={onKeydown}
 >
 	<svg class="chart" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -137,7 +158,8 @@
 		border-radius: var(--radius-md);
 		overflow: hidden;
 		cursor: pointer;
-		touch-action: none;
+		/* A vertical swipe scrolls the page; only a sideways drag moves the handle */
+		touch-action: pan-y;
 		background-color: var(--color-surface-secondary);
 		border: 1px solid var(--color-border);
 	}
