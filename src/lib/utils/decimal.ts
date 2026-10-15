@@ -52,6 +52,21 @@ export function formatRatePercent(rate: bigint, places?: number): string {
 	return formatUnits(((rate + unit / 2n) / unit) * unit, 16);
 }
 
+/**
+ * How an amount is read, when the text could mean something else. A comma is
+ * a decimal point here (phones offer no other), and a separator followed by
+ * exactly three digits looks like a thousands separator in many places, so
+ * "1,000" and "1.000" are both 1, not a thousand: a silent 1000x short. The
+ * reading is what the field will send, in plain digits; null for text that
+ * can't be misread, or isn't a number.
+ */
+export function ambiguousReading(input: string, decimals = 18): string | null {
+	const text = input.trim();
+	if (!text.includes(',') && !/\.\d{3}$/.test(text)) return null;
+	const value = parseDecimal(text, decimals);
+	return value === null ? null : formatUnits(value, decimals);
+}
+
 /** True when a field holds text that isn't a number (empty is not an error). */
 export function isInvalidNumber(input: string, decimals = 18): boolean {
 	return input.trim() !== '' && parseDecimal(input, decimals) === null;

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import TokenIcon from '../ui/TokenIcon.svelte';
+	import { ambiguousReading } from '#lib/utils/decimal.js';
 
 	interface Props {
 		value?: string;
@@ -30,6 +31,10 @@
 	const uid = $props.id();
 	const inputId = `${uid}-input`;
 	const errorId = `${uid}-error`;
+	const readingId = `${uid}-reading`;
+
+	// "1,000" is 1, not a thousand: say how the text is read
+	const reading = $derived(error ? null : ambiguousReading(value));
 
 	function handleInput(e: Event) {
 		const target = e.target as HTMLInputElement;
@@ -62,7 +67,7 @@
 				{value}
 				aria-label={label ? undefined : symbol}
 				aria-invalid={error ? 'true' : undefined}
-				aria-describedby={error ? errorId : undefined}
+				aria-describedby={error ? errorId : reading ? readingId : undefined}
 				oninput={handleInput}
 			/>
 			<div class="token">
@@ -81,6 +86,9 @@
 			{/if}
 		</div>
 	</div>
+	{#if reading}
+		<span class="reading" id={readingId}>Reads as {reading} {symbol}</span>
+	{/if}
 	{#if error}
 		<span class="error" id={errorId} role="alert">{error}</span>
 	{/if}
@@ -115,6 +123,11 @@
 	.input-container:focus-within {
 		border-color: var(--color-primary);
 		box-shadow: 0 0 0 1px var(--color-primary);
+	}
+
+	.reading {
+		font-size: var(--text-sm);
+		color: var(--color-content-alt);
 	}
 
 	.has-error .input-container {

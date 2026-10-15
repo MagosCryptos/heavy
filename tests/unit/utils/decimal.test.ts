@@ -5,6 +5,7 @@ import {
 	parseRatePercent,
 	formatRatePercent,
 	isInvalidNumber,
+	ambiguousReading,
 	toFloat
 } from '#lib/utils/decimal.js';
 
@@ -115,6 +116,40 @@ describe('isInvalidNumber', () => {
 		expect(isInvalidNumber('')).toBe(false);
 		expect(isInvalidNumber('  ')).toBe(false);
 		expect(isInvalidNumber('1,5')).toBe(false);
+	});
+});
+
+describe('ambiguousReading', () => {
+	// "1,000" is 1.000 here, a silent 1000x short of what many readers mean
+	it('says how a separator followed by three digits is read', () => {
+		expect(ambiguousReading('1,000')).toBe('1');
+		expect(ambiguousReading('12,345')).toBe('12.345');
+		expect(ambiguousReading('1.000')).toBe('1');
+		expect(ambiguousReading(' 2.500 ')).toBe('2.5');
+	});
+
+	it('confirms a comma used as the decimal point', () => {
+		expect(ambiguousReading('4,5')).toBe('4.5');
+		expect(ambiguousReading('0,25')).toBe('0.25');
+	});
+
+	it('stays quiet for text that reads as it looks', () => {
+		expect(ambiguousReading('1')).toBeNull();
+		expect(ambiguousReading('1000')).toBeNull();
+		expect(ambiguousReading('1.5')).toBeNull();
+		expect(ambiguousReading('0.25')).toBeNull();
+		expect(ambiguousReading('1.')).toBeNull();
+		expect(ambiguousReading('')).toBeNull();
+	});
+
+	it('stays quiet for text that is not a number', () => {
+		expect(ambiguousReading('1,000,000')).toBeNull();
+		expect(ambiguousReading('1,5abc')).toBeNull();
+	});
+
+	it('reads at the field’s own precision', () => {
+		expect(ambiguousReading('5,5', 16)).toBe('5.5');
+		expect(ambiguousReading('1.00001', 4)).toBeNull();
 	});
 });
 

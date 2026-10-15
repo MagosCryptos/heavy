@@ -121,4 +121,38 @@ describe('AmountInput', () => {
 
 		unmount(component);
 	});
+
+	// "1,000" is 1.000, which the field sends as 1
+	describe('how the text is read', () => {
+		const hint = (value: string, error = '') => {
+			const target = document.createElement('div');
+			const component = mount(AmountInput, { target, props: { symbol: 'WETH', value, error } });
+			const reading = target.querySelector('.reading');
+			const input = target.querySelector('input')!;
+			const result = {
+				text: reading?.textContent?.trim() ?? null,
+				described: input.getAttribute('aria-describedby'),
+				id: reading?.id ?? null
+			};
+			unmount(component);
+			return result;
+		};
+
+		it('says how a thousands-looking amount is read', () => {
+			const shown = hint('1,000');
+			expect(shown.text).toBe('Reads as 1 WETH');
+			expect(shown.described).toBe(shown.id);
+			expect(hint('12.345').text).toBe('Reads as 12.345 WETH');
+		});
+
+		it('says nothing for an amount that reads as it looks', () => {
+			expect(hint('1').text).toBeNull();
+			expect(hint('1.5').text).toBeNull();
+			expect(hint('1').described).toBeNull();
+		});
+
+		it('leaves the field’s own error to speak alone', () => {
+			expect(hint('1,000', 'Insufficient WETH balance').text).toBeNull();
+		});
+	});
 });
