@@ -274,6 +274,18 @@
 		}
 	}
 
+	// The countdown crossed zero. The epoch's start is on the chain, so the
+	// timer fires until a read answers with the new epoch; only that answer
+	// refreshes the rest, which is the old epoch's too: initiative states,
+	// vote totals, bribes and the account's allocations.
+	async function refreshOnEpochRoll() {
+		const epoch = governance.governanceState?.epoch;
+		await governance.fetchGovernanceState();
+		if (governance.governanceState?.epoch !== epoch) {
+			await governance.refresh(wallet.address as Address | undefined);
+		}
+	}
+
 	function retryInitiatives() {
 		governance.refresh(wallet.address as Address | undefined);
 	}
@@ -298,10 +310,7 @@
 			>
 		</Alert>
 	{:else}
-		<EpochTimer
-			governanceState={governance.governanceState}
-			onExpire={() => governance.fetchGovernanceState()}
-		/>
+		<EpochTimer governanceState={governance.governanceState} onExpire={refreshOnEpochRoll} />
 	{/if}
 
 	{#if isCutoff}

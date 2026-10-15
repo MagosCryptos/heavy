@@ -16,6 +16,7 @@ const STATE: GovernanceState = {
 };
 
 let refresh: ReturnType<typeof vi.fn>;
+let fetchGovernanceState: ReturnType<typeof vi.fn>;
 let governanceState: GovernanceState | null;
 let statesError: Error | null;
 let initiativesError: Error | null;
@@ -43,6 +44,7 @@ describe('VotingPanel without a wallet', () => {
 	beforeEach(() => {
 		vi.resetModules();
 		refresh = vi.fn();
+		fetchGovernanceState = vi.fn();
 		governanceState = STATE;
 		statesError = null;
 		initiativesError = null;
@@ -76,7 +78,7 @@ describe('VotingPanel without a wallet', () => {
 				getInitiativesWithData: () =>
 					initiatives.map((initiative) => ({ ...initiative, state: { status: 'claimable' } })),
 				refresh,
-				fetchGovernanceState: vi.fn()
+				fetchGovernanceState
 			}
 		}));
 	});
@@ -85,6 +87,46 @@ describe('VotingPanel without a wallet', () => {
 		cleanup?.();
 		vi.resetModules();
 	});
+
+	// The epoch ended an hour ago, by the clock
+	const ROLLED: GovernanceState = {
+		...STATE,
+		epoch: 4n,
+		epochStart: STATE.epochStart - 604800n,
+		epochEnd: STATE.epochStart
+	};
+
+	// Only the epoch was read again at the roll: the initiatives' states, the
+	// vote totals and the bribes went on showing the old epoch's
+	it(
+		'refreshes all of governance once the epoch has rolled',
+		async () => {
+			governanceState = ROLLED;
+			fetchGovernanceState.mockImplementation(async () => {
+				governanceState = STATE;
+			});
+			await mountPanel();
+
+			await vi.waitFor(() => expect(fetchGovernanceState).toHaveBeenCalledTimes(1));
+			await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
+			expect(refresh).toHaveBeenLastCalledWith(undefined);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The chain's clock can be behind the page's; the timer asks again
+	it(
+		'reads only the epoch while the chain still answers with the old one',
+		async () => {
+			governanceState = ROLLED;
+			await mountPanel();
+
+			await vi.waitFor(() => expect(fetchGovernanceState).toHaveBeenCalledTimes(1));
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			expect(refresh).toHaveBeenCalledTimes(1);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 
 	it(
 		'loads governance with no account, and asks for a wallet to vote',
