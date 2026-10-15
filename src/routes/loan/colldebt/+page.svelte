@@ -362,10 +362,20 @@
 	{/if}
 
 	<div class="mode-selector">
-		<Tabs tabs={modeTabs} active={mode} onchange={(id) => (mode = id as 'add' | 'remove')} />
+		<Tabs
+			tabs={modeTabs}
+			active={mode}
+			onchange={(id) => (mode = id as 'add' | 'remove')}
+			panelId="colldebt-panel"
+		/>
 	</div>
 
-	<div class="inputs">
+	<div
+		class="inputs"
+		id="colldebt-panel"
+		role="tabpanel"
+		aria-labelledby="colldebt-panel-tab-{mode}"
+	>
 		<AmountInput
 			bind:value={collateralAmount}
 			symbol={loan.collateralSymbol}

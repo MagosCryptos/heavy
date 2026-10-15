@@ -619,12 +619,17 @@
 		<!-- Tab Navigation (hidden on shutdown branches: close is the only action) -->
 		{#if !isShutdown}
 			<div class="tab-container">
-				<Tabs {tabs} active={currentTab} onchange={handleTabChange} />
+				<Tabs {tabs} active={currentTab} onchange={handleTabChange} panelId="loan-panel" />
 			</div>
 		{/if}
 
 		<!-- Tab Content -->
-		<div class="tab-content">
+		<div
+			class="tab-content"
+			id="loan-panel"
+			role={isShutdown ? undefined : 'tabpanel'}
+			aria-labelledby={isShutdown ? undefined : `loan-panel-tab-${currentTab}`}
+		>
 			{@render children()}
 		</div>
 	{/if}

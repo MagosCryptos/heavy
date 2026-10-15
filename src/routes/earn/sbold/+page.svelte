@@ -256,10 +256,15 @@
 
 		<!-- Action Panel -->
 		<div class="action-panel">
-			<Tabs {tabs} bind:active={activeTab} />
+			<Tabs {tabs} bind:active={activeTab} panelId="sbold-panel" />
 
 			{#if activeTab === 'deposit'}
-				<div class="action-content">
+				<div
+					class="action-content"
+					id="sbold-panel"
+					role="tabpanel"
+					aria-labelledby="sbold-panel-tab-{activeTab}"
+				>
 					<AmountInput
 						bind:value={depositAmount}
 						symbol="BOLD"
@@ -343,7 +348,12 @@
 					{/if}
 				</div>
 			{:else if activeTab === 'redeem'}
-				<div class="action-content">
+				<div
+					class="action-content"
+					id="sbold-panel"
+					role="tabpanel"
+					aria-labelledby="sbold-panel-tab-{activeTab}"
+				>
 					<AmountInput
 						bind:value={redeemAmount}
 						symbol="sBOLD"

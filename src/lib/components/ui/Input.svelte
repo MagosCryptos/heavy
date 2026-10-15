@@ -32,6 +32,7 @@
 	// so the label's `for` keeps matching the input after hydration.
 	const uid = $props.id();
 	const inputId = $derived(id || uid);
+	const errorId = $derived(`${inputId}-error`);
 </script>
 
 <div class="input-wrapper" class:has-error={error}>
@@ -44,6 +45,8 @@
 		{type}
 		{placeholder}
 		aria-label={label ? undefined : ariaLabel || undefined}
+		aria-invalid={error ? 'true' : undefined}
+		aria-describedby={error ? errorId : undefined}
 		{disabled}
 		{readonly}
 		bind:value
@@ -51,7 +54,7 @@
 		{onchange}
 	/>
 	{#if error}
-		<span class="error">{error}</span>
+		<span class="error" id={errorId} role="alert">{error}</span>
 	{/if}
 </div>
 

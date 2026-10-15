@@ -134,48 +134,60 @@ describe('Tabs keyboard', () => {
 		target = null;
 	});
 
-	it('moves to the next tab and focuses it, wrapping from the last to the first', () => {
+	// Selecting on every arrow press ran a tab that navigates, or loads, once per
+	// key; Enter and Space select the tab in focus
+	it('moves focus to the next tab without selecting it, wrapping from the last to the first', () => {
 		const { onchange, buttons } = setup('tab2');
 
 		press(buttons[1], 'ArrowRight');
-		expect(onchange).toHaveBeenLastCalledWith('tab3');
 		expect(document.activeElement).toBe(buttons[2]);
-
 		press(buttons[2], 'ArrowRight');
-		expect(onchange).toHaveBeenLastCalledWith('tab1');
 		expect(document.activeElement).toBe(buttons[0]);
+
+		expect(onchange).not.toHaveBeenCalled();
+		expect(buttons.map((b) => b.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
 	});
 
-	it('moves to the previous tab, wrapping from the first to the last', () => {
+	it('moves focus to the previous tab, wrapping from the first to the last', () => {
 		const { onchange, buttons } = setup('tab2');
 
 		press(buttons[1], 'ArrowLeft');
-		expect(onchange).toHaveBeenLastCalledWith('tab1');
 		expect(document.activeElement).toBe(buttons[0]);
-
 		press(buttons[0], 'ArrowLeft');
-		expect(onchange).toHaveBeenLastCalledWith('tab3');
 		expect(document.activeElement).toBe(buttons[2]);
+
+		expect(onchange).not.toHaveBeenCalled();
 	});
 
 	it('treats Down like Right and Up like Left', () => {
-		const { onchange, buttons } = setup('tab1');
+		const { buttons } = setup('tab1');
 
 		press(buttons[0], 'ArrowDown');
-		expect(onchange).toHaveBeenLastCalledWith('tab2');
+		expect(document.activeElement).toBe(buttons[1]);
 		press(buttons[1], 'ArrowUp');
-		expect(onchange).toHaveBeenLastCalledWith('tab1');
+		expect(document.activeElement).toBe(buttons[0]);
 	});
 
 	it('jumps to the ends with Home and End, and stops the page scrolling', () => {
 		const { onchange, buttons } = setup('tab2');
 
 		const end = press(buttons[1], 'End');
-		expect(onchange).toHaveBeenLastCalledWith('tab3');
+		expect(document.activeElement).toBe(buttons[2]);
 		expect(end.defaultPrevented).toBe(true);
 
 		press(buttons[2], 'Home');
-		expect(onchange).toHaveBeenLastCalledWith('tab1');
+		expect(document.activeElement).toBe(buttons[0]);
+		expect(onchange).not.toHaveBeenCalled();
+	});
+
+	it('selects the tab in focus when it is activated', () => {
+		const { onchange, buttons } = setup('tab1');
+
+		press(buttons[0], 'ArrowRight');
+		(document.activeElement as HTMLButtonElement).click(); // Enter or Space on a button
+
+		expect(onchange).toHaveBeenCalledTimes(1);
+		expect(onchange).toHaveBeenCalledWith('tab2');
 	});
 
 	it('leaves other keys alone', () => {
@@ -199,5 +211,34 @@ describe('Tabs keyboard', () => {
 		const { buttons } = setup('nowhere');
 
 		expect(buttons.map((b) => b.tabIndex)).toEqual([0, -1, -1]);
+	});
+});
+
+describe('Tabs and their panel', () => {
+	const tabs = [
+		{ id: 'deposit', label: 'Deposit' },
+		{ id: 'withdraw', label: 'Withdraw' }
+	];
+
+	it('names the panel each tab controls, and gives each tab the id the panel is labelled by', () => {
+		const target = document.createElement('div');
+		const component = mount(Tabs, { target, props: { tabs, active: 'deposit', panelId: 'pool' } });
+
+		const buttons = [...target.querySelectorAll('[role="tab"]')];
+		expect(buttons.map((b) => b.id)).toEqual(['pool-tab-deposit', 'pool-tab-withdraw']);
+		expect(buttons.every((b) => b.getAttribute('aria-controls') === 'pool')).toBe(true);
+
+		unmount(component);
+	});
+
+	it('adds neither without a panel', () => {
+		const target = document.createElement('div');
+		const component = mount(Tabs, { target, props: { tabs, active: 'deposit' } });
+
+		const button = target.querySelector('[role="tab"]')!;
+		expect(button.hasAttribute('aria-controls')).toBe(false);
+		expect(button.hasAttribute('id')).toBe(false);
+
+		unmount(component);
 	});
 });

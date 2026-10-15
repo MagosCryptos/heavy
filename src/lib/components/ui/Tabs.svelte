@@ -8,9 +8,15 @@
 		tabs: Tab[];
 		active?: string;
 		onchange?: (tabId: string) => void;
+		/**
+		 * The id of the element that shows the active tab's content. It carries
+		 * role="tabpanel" and aria-labelledby="{panelId}-tab-{active tab id}",
+		 * which is the id each tab is given here.
+		 */
+		panelId?: string;
 	}
 
-	let { tabs, active = $bindable(tabs[0]?.id ?? ''), onchange }: Props = $props();
+	let { tabs, active = $bindable(tabs[0]?.id ?? ''), onchange, panelId }: Props = $props();
 
 	let tabRefs = $state<HTMLButtonElement[]>([]);
 
@@ -24,8 +30,11 @@
 		onchange?.(tabId);
 	}
 
-	// Arrow keys move between tabs (roving tabindex: only the active tab is a
-	// tab stop), Home/End jump to the ends. Matches the WAI-ARIA tablist pattern.
+	// Arrow keys move focus between tabs (roving tabindex: only the active tab is
+	// a tab stop), Home/End jump to the ends, and Enter or Space (a button's own
+	// click) selects the one in focus: the WAI-ARIA tablist pattern with manual
+	// activation. Selecting on every arrow press made a tab that navigates, or
+	// loads, run once per key.
 	function handleKeydown(e: KeyboardEvent, index: number) {
 		let next = -1;
 		if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (index + 1) % tabs.length;
@@ -35,7 +44,6 @@
 		else if (e.key === 'End') next = tabs.length - 1;
 		else return;
 		e.preventDefault();
-		selectTab(tabs[next].id);
 		tabRefs[next]?.focus();
 	}
 </script>
@@ -47,6 +55,8 @@
 			class="tab"
 			class:active={tab.id === active}
 			role="tab"
+			id={panelId ? `${panelId}-tab-${tab.id}` : undefined}
+			aria-controls={panelId}
 			aria-selected={tab.id === active}
 			tabindex={tab.id === active || (!hasActiveTab && i === 0) ? 0 : -1}
 			bind:this={tabRefs[i]}

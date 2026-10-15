@@ -344,10 +344,15 @@
 		</div>
 
 		<div class="pool-actions">
-			<Tabs {tabs} bind:active={activeTab} />
+			<Tabs {tabs} bind:active={activeTab} panelId="pool-panel" />
 
 			{#if activeTab === 'deposit'}
-				<div class="action-panel">
+				<div
+					class="action-panel"
+					id="pool-panel"
+					role="tabpanel"
+					aria-labelledby="pool-panel-tab-{activeTab}"
+				>
 					<AmountInput
 						bind:value={depositAmount}
 						maxValue={boldBalance.current !== null ? formatEther(boldBalance.current) : ''}
@@ -378,7 +383,12 @@
 					{/if}
 				</div>
 			{:else if activeTab === 'withdraw'}
-				<div class="action-panel">
+				<div
+					class="action-panel"
+					id="pool-panel"
+					role="tabpanel"
+					aria-labelledby="pool-panel-tab-{activeTab}"
+				>
 					<AmountInput
 						bind:value={withdrawAmount}
 						symbol="BOLD"
@@ -419,7 +429,12 @@
 					{/if}
 				</div>
 			{:else if activeTab === 'claim'}
-				<div class="action-panel">
+				<div
+					class="action-panel"
+					id="pool-panel"
+					role="tabpanel"
+					aria-labelledby="pool-panel-tab-{activeTab}"
+				>
 					<div class="claim-info">
 						<span class="claim-label">Available to Claim</span>
 						<!-- No position means not loaded or not readable, which isn't a zero -->
@@ -448,7 +463,12 @@
 					{/if}
 				</div>
 			{:else if activeTab === 'compound'}
-				<div class="action-panel">
+				<div
+					class="action-panel"
+					id="pool-panel"
+					role="tabpanel"
+					aria-labelledby="pool-panel-tab-{activeTab}"
+				>
 					<div class="compound-info">
 						<span class="claim-label">Available to Compound</span>
 						{#if userPosition}

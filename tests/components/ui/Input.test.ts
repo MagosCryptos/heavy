@@ -70,6 +70,35 @@ describe('Input', () => {
 		unmount(component);
 	});
 
+	// The error was a bare span: a screen reader never said it, nor tied it to the field
+	it('announces its error and ties it to the field', () => {
+		const target = document.createElement('div');
+		const component = mount(Input, {
+			target,
+			props: { error: 'Enter a valid URL', value: 'nope' }
+		});
+
+		const input = target.querySelector('input')!;
+		const error = target.querySelector('.error')!;
+		expect(error.getAttribute('role')).toBe('alert');
+		expect(error.id).not.toBe('');
+		expect(input.getAttribute('aria-describedby')).toBe(error.id);
+		expect(input.getAttribute('aria-invalid')).toBe('true');
+
+		unmount(component);
+	});
+
+	it('marks no error on a field without one', () => {
+		const target = document.createElement('div');
+		const component = mount(Input, { target, props: { value: '' } });
+
+		const input = target.querySelector('input')!;
+		expect(input.hasAttribute('aria-describedby')).toBe(false);
+		expect(input.hasAttribute('aria-invalid')).toBe(false);
+
+		unmount(component);
+	});
+
 	it('can be disabled', () => {
 		const target = document.createElement('div');
 		const component = mount(Input, {
