@@ -34,6 +34,10 @@
 	let isLoading = $state(false);
 	let isClaiming = $state(false);
 	let error = $state<string | null>(null);
+	// Why a claim could not start. Apart from `error`, which is the scan's and
+	// replaces the list: the bribes found are still there to claim, and the
+	// retry is pressing Claim again, not scanning again.
+	let startError = $state<string | null>(null);
 
 	// The scan in flight. A new scan aborts it, so a superseded scan stops
 	// sending reads instead of finishing in the background, and its results
@@ -77,6 +81,7 @@
 		const { signal } = controller;
 		isLoading = true;
 		error = null;
+		startError = null;
 		claimableBribes = [];
 
 		try {
@@ -208,6 +213,7 @@
 		if (!wallet.address || claimableBribes.length === 0) return;
 
 		isClaiming = true;
+		startError = null;
 
 		try {
 			const request: ClaimBribesRequest = {
@@ -225,7 +231,7 @@
 			await txContext.startFlow(request, flowDef, { onSuccess: fetchClaimableBribes });
 		} catch (err) {
 			console.error('Failed to claim bribes:', err);
-			error = describeFlowStartError(err);
+			startError = describeFlowStartError(err);
 		} finally {
 			isClaiming = false;
 		}
@@ -235,6 +241,7 @@
 		if (!wallet.address) return;
 
 		isClaiming = true;
+		startError = null;
 
 		try {
 			const request: ClaimBribesRequest = {
@@ -254,7 +261,7 @@
 			await txContext.startFlow(request, flowDef, { onSuccess: fetchClaimableBribes });
 		} catch (err) {
 			console.error('Failed to claim bribe:', err);
-			error = describeFlowStartError(err);
+			startError = describeFlowStartError(err);
 		} finally {
 			isClaiming = false;
 		}
@@ -270,6 +277,7 @@
 				scan?.abort();
 				isLoading = false;
 				error = null;
+				startError = null;
 				claimableBribes = [];
 			});
 			return;
@@ -297,6 +305,9 @@
 	{:else if !hasClaimableBribes}
 		<p class="empty-state">No bribes available to claim</p>
 	{:else}
+		{#if startError}
+			<Alert variant="error" title="Claim not started">{startError}</Alert>
+		{/if}
 		<div class="bribes-summary">
 			<div class="summary-item">
 				<span class="summary-label">Total BOLD</span>

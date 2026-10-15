@@ -380,6 +380,17 @@ describe('ClaimBribesPanel scan', () => {
 					SAFE_UNSUPPORTED_MESSAGE
 				)
 			);
+
+			// The bribes stay to claim: a start failure isn't a failed scan, so the
+			// list isn't replaced and Retry doesn't scan again
+			expect(target.querySelectorAll('.bribe-item')).toHaveLength(1);
+			expect(target.textContent).not.toContain('Failed to load claimable bribes');
+			const scans = mockUserHistory.mock.calls.length;
+			[...target.querySelectorAll('button')]
+				.find((b) => b.textContent?.trim() === 'Claim All Bribes')!
+				.click();
+			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(2));
+			expect(mockUserHistory.mock.calls.length).toBe(scans);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
