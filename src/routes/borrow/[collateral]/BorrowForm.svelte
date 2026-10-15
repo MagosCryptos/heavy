@@ -299,7 +299,11 @@
 	}
 </script>
 
-<Screen title="Borrow BOLD" subtitle="Deposit collateral and borrow BOLD stablecoin">
+<Screen
+	title="Borrow BOLD"
+	documentTitle="Borrow BOLD with {collateral}"
+	subtitle="Deposit collateral and borrow BOLD stablecoin"
+>
 	<form class="borrow-form" onsubmit={handleSubmit}>
 		{#if startError}
 			<Alert variant="error" title="Transaction not started">{startError}</Alert>

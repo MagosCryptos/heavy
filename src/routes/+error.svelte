@@ -8,10 +8,6 @@
 	const notFound = $derived(page.status === 404);
 </script>
 
-<svelte:head>
-	<title>{notFound ? 'Page not found' : 'Something went wrong'} - MagosCryptos</title>
-</svelte:head>
-
 <Screen title={notFound ? 'Page not found' : 'Something went wrong'}>
 	<div class="error-state">
 		{#if notFound}

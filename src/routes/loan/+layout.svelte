@@ -263,12 +263,23 @@
 		return null;
 	});
 
-	const tabs = $derived([
-		{ id: 'colldebt', label: 'Update Loan' },
-		{ id: 'rate', label: 'Interest Rate' },
-		...(leverable === true && !isZombie ? [{ id: 'leverage', label: 'Leverage' }] : []),
-		{ id: 'close', label: 'Close Loan' }
-	]);
+	const TAB_LABELS: Record<string, string> = {
+		colldebt: 'Update Loan',
+		rate: 'Interest Rate',
+		leverage: 'Leverage',
+		close: 'Close Loan'
+	};
+	const tabs = $derived(
+		['colldebt', 'rate', ...(leverable === true && !isZombie ? ['leverage'] : []), 'close'].map(
+			(id) => ({ id, label: TAB_LABELS[id]! })
+		)
+	);
+
+	// Each tab is its own page: say which in the browser's tab, whether or not
+	// this loan has the tab
+	const tabTitle = $derived(
+		TAB_LABELS[currentTab] ? `${TAB_LABELS[currentTab]} - Manage Loan` : 'Manage Loan'
+	);
 
 	// Loan view for the current trove. The placeholder branch below is a typed
 	// fallback only — the template never renders loan data unless `userTrove`
@@ -378,7 +389,11 @@
 	}
 </script>
 
-<Screen title="Manage Loan" subtitle="Adjust collateral, debt, interest rate, or close your loan">
+<Screen
+	title="Manage Loan"
+	documentTitle={tabTitle}
+	subtitle="Adjust collateral, debt, interest rate, or close your loan"
+>
 	{#if !wallet.isConnected}
 		<div class="loan-state">
 			<p>Connect your wallet to manage your loan.</p>

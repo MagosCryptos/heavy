@@ -49,7 +49,11 @@
 	];
 </script>
 
-<Screen title="Stake LQTY" subtitle="Stake LQTY to earn protocol fees and vote on governance">
+<Screen
+	title="Stake LQTY"
+	documentTitle="Staking"
+	subtitle="Stake LQTY to earn protocol fees and vote on governance"
+>
 	<div class="stake-container">
 		<!-- Without this the cards read as a stake of 0 -->
 		<StakeStateError />

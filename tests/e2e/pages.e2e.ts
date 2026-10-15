@@ -33,6 +33,27 @@ for (const path of PATHS) {
 	});
 }
 
+// One static <title> named every page the same in the tab, the history and a
+// bookmark. Each page's heading names it, and the pages that share a heading
+// (the loan tabs, one borrow form per collateral) say which they are.
+test('gives every page its own title', async ({ watched: page }) => {
+	test.setTimeout(180_000);
+	const titles = new Map<string, string>();
+	// A page with a query string is the same page: one title per pathname
+	for (const path of PATHS.filter((path) => !path.includes('?'))) {
+		await page.goto(path);
+		await expect(page.locator('h1').first()).not.toBeEmpty();
+		const title = await page.title();
+		expect(title, `/${path}`).toMatch(/ - MagosCryptos$/);
+		// By where it ended up: sBOLD's page, with sBOLD off, shows the earn page
+		titles.set(new URL(page.url()).pathname, title);
+	}
+	const byTitle = new Map<string, string[]>();
+	for (const [path, title] of titles) byTitle.set(title, [...(byTitle.get(title) ?? []), path]);
+	const shared = [...byTitle].filter(([, paths]) => paths.length > 1);
+	expect(shared).toEqual([]);
+});
+
 test('shows the not-found page for an unknown path', async ({ watched: page }, testInfo) => {
 	// 404.html can't load its assets under a path prefix (README, Deploying)
 	test.skip(testInfo.project.name === 'ipfs', 'known: 404.html under a path prefix');

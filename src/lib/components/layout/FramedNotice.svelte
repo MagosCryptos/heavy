@@ -3,6 +3,10 @@
 	const href = window.location.href;
 </script>
 
+<svelte:head>
+	<title>MagosCryptos - Liquity V2</title>
+</svelte:head>
+
 <main class="framed-notice">
 	<h1>MagosCryptos can't run inside another site</h1>
 	<p>To keep your wallet safe, it only works in its own tab.</p>

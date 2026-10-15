@@ -3,13 +3,22 @@
 
 	interface Props {
 		title?: string;
+		/** The browser tab's title, when the heading alone doesn't tell the pages apart */
+		documentTitle?: string;
 		subtitle?: string;
 		children: Snippet;
 		actions?: Snippet;
 	}
 
-	let { title = '', subtitle = '', children, actions }: Props = $props();
+	let { title = '', documentTitle = '', subtitle = '', children, actions }: Props = $props();
+
+	// Every page names its tab, history entry and bookmark by its heading
+	const tabTitle = $derived([documentTitle || title, 'MagosCryptos'].filter(Boolean).join(' - '));
 </script>
+
+<svelte:head>
+	<title>{tabTitle}</title>
+</svelte:head>
 
 <main class="screen">
 	{#if title || actions}

@@ -50,10 +50,8 @@
 	});
 </script>
 
-<svelte:head>
-	<title>MagosCryptos - Liquity V2</title>
-</svelte:head>
-
+<!-- Each page's Screen names the tab; a second <title> here would come first in
+     the document and win -->
 {#if framed}
 	<FramedNotice />
 {:else}
