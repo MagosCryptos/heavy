@@ -25,6 +25,7 @@
 	import { formatEther } from 'viem';
 	import { formatNumber } from '#lib/utils/format.js';
 	import { ccrRestriction } from '#lib/utils/ccr.js';
+	import { poll } from '#lib/utils/poll.js';
 
 	// Extra BOLD requested from the collateral swap above the exact debt so a
 	// small price move between quote and execution still covers the debt.
@@ -150,9 +151,8 @@
 		},
 		{ label: 'fetch BOLD balance' }
 	);
-	const boldNeeded = $derived(
-		latestDebt !== null ? latestDebt.entireDebt + latestDebt.entireDebt / 1000n : null
-	);
+	const withBuffer = (debt: bigint) => debt + debt / 1000n;
+	const boldNeeded = $derived(latestDebt !== null ? withBuffer(latestDebt.entireDebt) : null);
 	const boldShort = $derived(
 		!repayFromCollateral &&
 			boldNeeded !== null &&
@@ -186,6 +186,16 @@
 				)
 	);
 
+	// Interest adds to the debt every block, so a page left open drifts from
+	// what a close would repay. Submitting reads it again either way.
+	const REFRESH_MS = 30_000;
+	$effect(() =>
+		poll(() => {
+			latestTrove.refresh();
+			boldBalance.refresh();
+		}, REFRESH_MS)
+	);
+
 	let confirmed = $state(false);
 	let isSubmitting = $state(false);
 	let closeError = $state('');
@@ -202,16 +212,19 @@
 		isSubmitting = true;
 		closeError = '';
 		try {
+			// Build the request from the chain as it is now, not as the page read
+			// it. Interest, a redemption or a redistribution since then change the
+			// debt and the collateral, and the buffers on the swap (0.05%) and on
+			// the wallet (0.1%) don't cover days of interest.
+			const latest = await getLatestTroveData(loanData.branchId, BigInt(loanData.troveId));
+			latestTrove.refresh();
+
 			if (repayFromCollateral) {
 				// Re-quote at submit time so the flash-loan size reflects the
 				// current pool price, not a stale on-mount reading
-				if (!latestDebt) {
-					closeError = 'Loan details are still loading. Please try again.';
-					return;
-				}
-				const outputAmount = applySlippage(latestDebt.entireDebt, CLOSE_SLIPPAGE_TOLERANCE, true);
+				const outputAmount = applySlippage(latest.entireDebt, CLOSE_SLIPPAGE_TOLERANCE, true);
 				const flashLoanAmount = await quoteExactOutput(outputAmount, true, loanData.branchId);
-				if (flashLoanAmount >= latestDebt.entireColl) {
+				if (flashLoanAmount >= latest.entireColl) {
 					closeError =
 						'This position cannot be closed from its collateral — the debt is worth more than the collateral. Repay with BOLD instead.';
 					return;
@@ -222,11 +235,21 @@
 					branchId: loanData.branchId,
 					troveId: loanData.troveId,
 					flashLoanAmount,
-					minCollateralAmount: latestDebt.entireColl - flashLoanAmount
+					minCollateralAmount: latest.entireColl - flashLoanAmount
 				};
 				const flowDef = getCloseLeverageFlowDefinition(request);
 				await txContext.startFlow(request, flowDef, { onSuccess });
 			} else {
+				// The close burns the whole debt from the wallet. On the ETH branch
+				// the approval is mined first, so a wallet that has fallen short
+				// since the page read it would pay for the approval and then revert.
+				const balance = await readBoldBalance(wallet.address);
+				if (balance < withBuffer(latest.entireDebt)) {
+					boldBalance.refresh();
+					closeError =
+						'Your wallet no longer holds enough BOLD to close this loan: it needs the debt as it is now, plus 0.1% for the interest until the transaction lands. The figures above are up to date. Top up, or repay from collateral.';
+					return;
+				}
 				const request: CloseTroveRequest = {
 					flowId: 'closeTrove',
 					account: wallet.address,

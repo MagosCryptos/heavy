@@ -374,6 +374,124 @@ describe('close loan tab', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+	// The page read the trove once, when it opened. Days of interest, or a
+	// redemption, since then moved the debt and the collateral the request used
+	describe('what the close is built from', () => {
+		const CHANGED = { ...latestTroveData, entireDebt: 10_080n * WAD, entireColl: 9n * WAD };
+
+		it(
+			'reads the trove again at submit and sizes the collateral close from it',
+			async () => {
+				const { applySlippage } = await import('#lib/utils/leverage.js');
+				const target = await mountPage(makeTrove(), { mode: 'multiply' });
+				await confirm(target);
+				await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+
+				mockGetLatestTroveData.mockResolvedValue(CHANGED);
+				closeButton(target).click();
+				await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
+
+				// The swap is quoted for the debt now, and the floor is what remains of
+				// the collateral now (the mocked quote sells 5 of it)
+				expect(mockQuoteExactOutput).toHaveBeenLastCalledWith(
+					applySlippage(10_080n * WAD, 0.0005, true),
+					true,
+					1
+				);
+				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
+					flowId: 'closeLeverage',
+					flashLoanAmount: 5n * WAD,
+					minCollateralAmount: 4n * WAD
+				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'checks the wallet against the debt now, not the debt the page opened with',
+			async () => {
+				// Enough for 10,020 and its buffer, short of 10,080 and its buffer
+				boldBalance = 10_040n * WAD;
+				const target = await mountPage();
+				await confirm(target);
+				await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+
+				mockGetLatestTroveData.mockResolvedValue(CHANGED);
+				closeButton(target).click();
+
+				await vi.waitFor(() =>
+					expect(target.textContent).toContain('no longer holds enough BOLD to close this loan')
+				);
+				expect(mockStartFlow).not.toHaveBeenCalled();
+				// And the gate above follows: the figures were read again
+				await vi.waitFor(() => expect(target.textContent).toContain('Insufficient BOLD balance'));
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'checks the wallet balance again at submit, not only when the page opened',
+			async () => {
+				const target = await mountPage();
+				await confirm(target);
+				await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+
+				// Spent since the page read it
+				boldBalance = 100n * WAD;
+				closeButton(target).click();
+
+				await vi.waitFor(() =>
+					expect(target.textContent).toContain('no longer holds enough BOLD to close this loan')
+				);
+				expect(mockStartFlow).not.toHaveBeenCalled();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'closes with BOLD once the fresh reads still cover it',
+			async () => {
+				const target = await mountPage();
+				await confirm(target);
+				await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+
+				closeButton(target).click();
+
+				await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
+				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
+					flowId: 'closeTrove',
+					branchId: 1,
+					troveId: '123'
+				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'keeps the figures on screen current while the page is open',
+			async () => {
+				// Only the interval is faked: the page registers it when it mounts
+				vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+				try {
+					await mountPage();
+					await tick();
+					await tick();
+					const reads = mockGetLatestTroveData.mock.calls.length;
+					expect(reads).toBe(1);
+
+					vi.advanceTimersByTime(30_000);
+					await tick();
+
+					expect(mockGetLatestTroveData.mock.calls.length).toBe(reads + 1);
+				} finally {
+					cleanup?.();
+					vi.useRealTimers();
+				}
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
 	// closeTrove requires the branch to stay at CCR or above once the loan
 	// leaves it, unless the branch is shut down (:722). Upstream lets it
 	// revert; Heavy refuses it with the reason (P5).
