@@ -5,6 +5,8 @@ const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const TX_HASH = `0x${'ab'.repeat(32)}` as const;
 const ETH_GAS_COMPENSATION = 37500000000000000n;
 const SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
+// The batch's current rate, which BorrowerOperations inserts a joining trove at
+const BATCH_RATE = 70000000000000000n;
 
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
@@ -30,6 +32,7 @@ describe('Open Leverage Flow', () => {
 			if (functionName === 'getSize') return 100n;
 			if (functionName === 'getApproxHint') return [123n, 0n, 0n];
 			if (functionName === 'findInsertPosition') return [50n, 75n];
+			if (functionName === 'getLatestBatchData') return { annualInterestRate: BATCH_RATE };
 			throw new Error(`unexpected read: ${functionName}`);
 		});
 		mockWriteContract = vi.fn().mockResolvedValue(TX_HASH);
@@ -128,6 +131,22 @@ describe('Open Leverage Flow', () => {
 			removeManager: '0xLeverageWETHZapper0',
 			receiver: '0xLeverageWETHZapper0'
 		});
+	});
+
+	it('seeds the insertion hints with the batch’s rate when delegating, the form’s otherwise', async () => {
+		const manager = '0x00000000000000000000000000000000000000b1' as const;
+		const hintRates = () =>
+			mockReadContract.mock.calls
+				.map(([, call]) => call)
+				.filter((call) => call.functionName === 'findInsertPosition')
+				.map((call) => call.args[0]);
+
+		await open({ ...baseRequest, batchManager: manager });
+		expect(hintRates()).toEqual([BATCH_RATE]);
+
+		mockReadContract.mockClear();
+		await open(baseRequest);
+		expect(hintRates()).toEqual([baseRequest.interestRate]);
 	});
 
 	it('zeroes the rate when delegating to a batch manager', async () => {

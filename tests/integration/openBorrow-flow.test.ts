@@ -942,11 +942,38 @@ describe('OpenBorrow Flow Integration', () => {
 		const ZERO = '0x0000000000000000000000000000000000000000';
 		const DELEGATE = '0xde1e6a7ede1e6a7ede1e6a7ede1e6a7ede1e6a7e' as const;
 
+		// The batch's current rate, which BorrowerOperations inserts the trove at
+		const BATCH_RATE = 70000000000000000n;
+
 		beforeEach(() => {
-			mockReadContract
-				.mockResolvedValueOnce(100n) // getSize
-				.mockResolvedValueOnce([123n]) // getApproxHint
-				.mockResolvedValueOnce([50n, 75n]); // findInsertPosition
+			mockReadContract.mockImplementation(async (_config, { functionName }) => {
+				if (functionName === 'getLatestBatchData') return { annualInterestRate: BATCH_RATE };
+				if (functionName === 'getSize') return 100n;
+				if (functionName === 'getApproxHint') return [123n];
+				if (functionName === 'findInsertPosition') return [50n, 75n];
+				throw new Error(`unexpected read: ${functionName}`);
+			});
+		});
+
+		it('seeds the insertion hints with the batch’s rate, not the one on the form', async () => {
+			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const steps = await getOpenBorrowSteps({
+				flowId: 'openBorrow',
+				account: MOCK_ACCOUNT,
+				branchId: 0,
+				collateralAmount: 1000000000000000000n,
+				borrowAmount: 2000000000000000000000n,
+				interestRate: 50000000000000000n, // 5%, the form's
+				maxUpfrontFee: 100000000000000000000n,
+				batchManager: DELEGATE
+			});
+			await steps[0].execute();
+
+			const readOf = (name: string) =>
+				mockReadContract.mock.calls.map(([, call]) => call).find((c) => c.functionName === name);
+			// getApproxHint(branch, rate, trials, seed); findInsertPosition(rate, prev, next)
+			expect(readOf('getApproxHint').args[1]).toBe(BATCH_RATE);
+			expect(readOf('findInsertPosition').args[0]).toBe(BATCH_RATE);
 		});
 
 		it('passes the delegate as batchManager and forces annualInterestRate 0', async () => {

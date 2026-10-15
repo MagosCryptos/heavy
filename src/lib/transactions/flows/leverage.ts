@@ -6,7 +6,7 @@ import { isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import { LeverageLSTZapper } from '#lib/abi/index.js';
 import type { BranchId } from '#lib/types/index.js';
-import { getTroveOperationHints } from '../hints';
+import { getOpenTroveHints } from '../hints';
 import { needsApproval, approveToken } from '../approvals';
 import { withOwnerIndexRetry } from '../retry';
 import { findFreeOwnerIndex } from '../ownerIndex';
@@ -133,9 +133,10 @@ async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<
 	const zapper = getLeverageZapper(request.branchId);
 
 	// Get hints for the interest rate position
-	const { upperHint, lowerHint } = await getTroveOperationHints(
+	const { upperHint, lowerHint } = await getOpenTroveHints(
 		request.branchId,
-		request.interestRate
+		request.interestRate,
+		request.batchManager
 	);
 
 	// Calculate msg.value

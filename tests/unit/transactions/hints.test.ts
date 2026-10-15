@@ -11,6 +11,8 @@ const RATE = 55n * 10n ** 15n; // 5.5%
 const APPROX = 0x1234n;
 const UPPER = 0xaaaan;
 const LOWER = 0xbbbbn;
+const BATCH_RATE = 7n * 10n ** 16n; // 7%, the batch manager's
+const MANAGER = '0x00000000000000000000000000000000000000b1' as const;
 
 let size: bigint;
 const mockReadContract = vi.fn();
@@ -28,7 +30,7 @@ vi.mock('#lib/web3/index.js', () => ({
 	getProtocolContract: (contractName: string) => ({ address: `0x${contractName}`, abi: [] })
 }));
 
-import { getTroveOperationHints } from '#lib/transactions/hints.js';
+import { getOpenTroveHints, getTroveOperationHints } from '#lib/transactions/hints.js';
 
 /** Each read as [contract address, function, args] */
 function reads() {
@@ -47,6 +49,7 @@ describe('getTroveOperationHints', () => {
 			if (functionName === 'getSize') return size;
 			if (functionName === 'getApproxHint') return [APPROX, 7n, 99n];
 			if (functionName === 'findInsertPosition') return [UPPER, LOWER];
+			if (functionName === 'getLatestBatchData') return { annualInterestRate: BATCH_RATE };
 			throw new Error(`unexpected read: ${functionName}`);
 		});
 	});
@@ -84,6 +87,42 @@ describe('getTroveOperationHints', () => {
 			['0xSortedTroves0', 'getSize', undefined],
 			['0xHintHelpers', 'getApproxHint', 0n],
 			['0xSortedTroves0', 'findInsertPosition', RATE]
+		]);
+	});
+});
+
+// A trove joining a batch is inserted at the batch's rate, whatever the form holds
+describe('getOpenTroveHints', () => {
+	beforeEach(() => {
+		mockReadContract.mockReset();
+		mockReadContract.mockImplementation(async (_config, { functionName }) => {
+			if (functionName === 'getSize') return 100n;
+			if (functionName === 'getApproxHint') return [APPROX, 7n, 99n];
+			if (functionName === 'findInsertPosition') return [UPPER, LOWER];
+			if (functionName === 'getLatestBatchData') return { annualInterestRate: BATCH_RATE };
+			throw new Error(`unexpected read: ${functionName}`);
+		});
+	});
+
+	it('hints at the rate the trove sets when it joins no batch', async () => {
+		const hints = await getOpenTroveHints(1, RATE);
+
+		expect(reads()).toEqual([
+			['0xSortedTroves1', 'getSize', undefined],
+			['0xHintHelpers', 'getApproxHint', [1n, RATE, 100n, 42n]],
+			['0xSortedTroves1', 'findInsertPosition', [RATE, APPROX, APPROX]]
+		]);
+		expect(hints).toEqual({ upperHint: UPPER, lowerHint: LOWER });
+	});
+
+	it('hints at the batch’s own rate, read from the branch’s TroveManager', async () => {
+		await getOpenTroveHints(1, RATE, MANAGER);
+
+		expect(reads()).toEqual([
+			['0xTroveManager1', 'getLatestBatchData', [MANAGER]],
+			['0xSortedTroves1', 'getSize', undefined],
+			['0xHintHelpers', 'getApproxHint', [1n, BATCH_RATE, 100n, 42n]],
+			['0xSortedTroves1', 'findInsertPosition', [BATCH_RATE, APPROX, APPROX]]
 		]);
 	});
 });

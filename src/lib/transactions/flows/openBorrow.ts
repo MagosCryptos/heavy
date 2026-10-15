@@ -3,7 +3,7 @@
 import { getBranchContract, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { getBranch, isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
-import { getTroveOperationHints } from '../hints';
+import { getOpenTroveHints } from '../hints';
 import { needsCollateralApprovalForZapper, approveCollateralForZapper } from '../approvals';
 import { withOwnerIndexRetry } from '../retry';
 import { findFreeOwnerIndex } from '../ownerIndex';
@@ -63,9 +63,10 @@ export async function getOpenBorrowSteps(request: OpenBorrowRequest): Promise<Tx
  */
 async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string}`> {
 	// Get hints for sorted trove insertion
-	const { upperHint, lowerHint } = await getTroveOperationHints(
+	const { upperHint, lowerHint } = await getOpenTroveHints(
 		request.branchId,
-		request.interestRate
+		request.interestRate,
+		request.batchManager
 	);
 
 	// Each owner needs an unused ownerIndex on the branch's zapper; a taken

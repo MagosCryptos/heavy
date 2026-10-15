@@ -261,7 +261,7 @@
 		if (!wallet.address || !isValidForm || isShutdown) return;
 		if (depositWei === null || borrowWei === null) return;
 		// Manual mode was validated above. Delegating, the flow sends a zero
-		// rate on-chain and uses this one only to seed the insertion hints.
+		// rate on-chain and takes the batch's own for the insertion hints.
 		const interestRateBn = rateFraction ?? 0n;
 
 		isSubmitting = true;

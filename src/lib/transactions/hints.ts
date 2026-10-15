@@ -3,7 +3,9 @@
 
 import { readContract } from '@wagmi/core';
 import type { BranchId } from '#lib/types/index.js';
+import type { Address } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract, getProtocolContract } from '#lib/web3/index.js';
+import { getBatchInterestRate } from './troveData';
 
 /**
  * Get hints for trove operations (open, adjust interest rate)
@@ -42,4 +44,18 @@ export async function getTroveOperationHints(
 	});
 
 	return { upperHint, lowerHint };
+}
+
+/**
+ * Hints for opening a trove. One that joins a batch is inserted at the batch's
+ * own rate (BorrowerOperations passes `batch.annualInterestRate`), whatever
+ * rate the form holds, so the hints are looked up at that one.
+ */
+export async function getOpenTroveHints(
+	branchId: BranchId,
+	interestRate: bigint,
+	batchManager?: Address
+): Promise<{ upperHint: bigint; lowerHint: bigint }> {
+	const rate = batchManager ? await getBatchInterestRate(branchId, batchManager) : interestRate;
+	return getTroveOperationHints(branchId, rate);
 }

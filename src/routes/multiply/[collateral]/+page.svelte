@@ -359,8 +359,8 @@
 
 		try {
 			// Exact, from the typed percent (manual mode was validated above).
-			// Delegating, the flow sends a zero rate on-chain and uses this one
-			// only to seed the insertion hints.
+			// Delegating, the flow sends a zero rate on-chain and takes the
+			// batch's own for the insertion hints.
 			const interestRateBn = rateFraction ?? 0n;
 
 			// Build request
