@@ -263,7 +263,17 @@
 	// Scan when the epoch, the account or the set of bribe initiatives changes,
 	// and stop a scan still running when the panel goes away
 	$effect(() => {
-		if (scanKey === null) return;
+		if (scanKey === null) {
+			// No account to scan for. The scan cut short here never reaches its
+			// `finally`, so the spinner and the last account's results go now.
+			untrack(() => {
+				scan?.abort();
+				isLoading = false;
+				error = null;
+				claimableBribes = [];
+			});
+			return;
+		}
 		untrack(fetchClaimableBribes);
 		return () => scan?.abort();
 	});

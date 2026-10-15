@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { GovernanceState, Initiative } from '#lib/types/index.js';
 import { SAFE_UNSUPPORTED_MESSAGE } from '#lib/web3/safeMessages.js';
+import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
 
 /**
  * The bribe scan reads two values per epoch for up to 52 epochs per bribe
@@ -35,6 +36,7 @@ let store: {
 	userState: object | null;
 };
 
+let wallet: ReturnType<typeof createReactiveWallet>;
 let mockReadContracts: ReturnType<typeof vi.fn>;
 let mockUserHistory: ReturnType<typeof vi.fn>;
 let mockTotalHistory: ReturnType<typeof vi.fn>;
@@ -89,7 +91,7 @@ describe('ClaimBribesPanel scan', () => {
 			readContracts: mockReadContracts
 		}));
 
-		const wallet = createReactiveWallet(ACCOUNT);
+		wallet = createReactiveWallet(ACCOUNT);
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet,
 			governance: {
@@ -166,6 +168,44 @@ describe('ClaimBribesPanel scan', () => {
 				expect(target.textContent).toContain('Failed to load claimable bribes')
 			);
 			expect(target.textContent).not.toContain('No bribes available to claim');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// A scan cut short by the disconnect never reached its `finally`, and the
+	// spinner stayed where "Connect wallet" belongs
+	it(
+		'asks to connect, not to wait, when the wallet disconnects mid-scan',
+		async () => {
+			mockUserHistory.mockImplementationOnce(() => new Promise(() => {}));
+			const { target, flushSync } = await mountPanel();
+			await vi.waitFor(() => expect(mockUserHistory).toHaveBeenCalledTimes(1));
+			expect(target.textContent).toContain('Checking for claimable bribes');
+
+			wallet.address = undefined;
+			flushSync();
+
+			expect(target.textContent).toContain('Connect wallet to view claimable bribes');
+			expect(target.textContent).not.toContain('Checking for claimable bribes');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'drops the previous account’s bribes and error on a disconnect',
+		async () => {
+			mockUserHistory.mockRejectedValueOnce(new Error('history down'));
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			const { target, flushSync } = await mountPanel();
+			await vi.waitFor(() =>
+				expect(target.textContent).toContain('Failed to load claimable bribes')
+			);
+
+			wallet.address = undefined;
+			flushSync();
+
+			expect(target.textContent).not.toContain('Failed to load claimable bribes');
+			expect(target.textContent).toContain('Connect wallet to view claimable bribes');
 		},
 		MOUNT_TEST_TIMEOUT
 	);
