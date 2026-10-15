@@ -44,3 +44,19 @@ test('opens an ETH loan through the WETH zapper, with the collateral as value', 
 		annualInterestRate: 5n * 10n ** 16n
 	});
 });
+
+// SvelteKit reuses the page when only the collateral changes, which kept the
+// previous branch's form on screen
+test('starts the borrow form over when the collateral changes', async ({ watched: page }) => {
+	await page.goto('borrow/eth/');
+	const collateral = page.locator('input[inputmode="decimal"]').first();
+	await collateral.fill('10');
+	await expect(collateral).toHaveValue('10');
+
+	await page.locator('.collateral-selector .trigger').click();
+	await page.getByRole('option', { name: /wstETH/ }).click();
+
+	await expect(page).toHaveURL(/borrow\/wsteth\/$/);
+	await expect(page.locator('input[inputmode="decimal"]').first()).toHaveValue('');
+	await expect(page.locator('.collateral-selector .trigger .info .symbol')).toHaveText('wstETH');
+});
