@@ -591,6 +591,90 @@ describe('loan rate page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// A change that charges the upfront fee shows it in a review before the
+	// wallet; one that is free asks for nothing more
+	describe('the review before a change that charges a fee', () => {
+		const submit = (target: HTMLElement) =>
+			target
+				.querySelector('form')!
+				.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+		const recentlyAdjusted = () =>
+			makeTrove({ lastInterestRateAdjTime: BigInt(Math.floor(Date.now() / 1000) - 23 * 3600) });
+
+		it(
+			'shows the rate and the fee for a manual change inside the cooldown',
+			async () => {
+				const flows = await import('#lib/transactions/index.js');
+				vi.mocked(flows.predictAdjustInterestRateUpfrontFee).mockResolvedValue(12n * WAD);
+				const target = await mountPage(recentlyAdjusted());
+				setRate(target, '7');
+				await vi.waitFor(() => expect(target.textContent).toContain('12.00'));
+				submit(target);
+				await settle();
+
+				expect(mockStartFlow.mock.calls[0][2].review).toEqual([
+					{ label: 'Interest rate', value: '5.50% → 7.00%' },
+					{ label: 'Upfront fee', value: '12.00 BOLD, added to your debt' }
+				]);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'says so when the fee is not yet predicted',
+			async () => {
+				const flows = await import('#lib/transactions/index.js');
+				vi.mocked(flows.predictAdjustInterestRateUpfrontFee).mockRejectedValue(new Error('rpc'));
+				vi.spyOn(console, 'error').mockImplementation(() => {});
+				const target = await mountPage(recentlyAdjusted());
+				setRate(target, '7');
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				submit(target);
+				await settle();
+
+				expect(mockStartFlow.mock.calls[0][2].review).toContainEqual({
+					label: 'Upfront fee',
+					value: 'About a week of interest on your whole debt'
+				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'names the delegate, and the fee, for a join',
+			async () => {
+				const target = await mountPage(makeTrove());
+				await pickDelegate(target);
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				await vi.waitFor(() => expect(target.textContent).toContain('42.00'));
+				submit(target);
+				await settle();
+
+				expect(mockStartFlow.mock.calls[0][2].review).toEqual([
+					{ label: 'Delegate', value: 'Steady' },
+					{ label: 'Interest rate', value: '5.50% → 9.00%' },
+					{ label: 'Upfront fee', value: '42.00 BOLD, added to your debt' }
+				]);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'asks for no review when the change is free',
+			async () => {
+				const target = await mountPage(makeTrove());
+				setRate(target, '7');
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				submit(target);
+				await settle();
+
+				expect(mockStartFlow).toHaveBeenCalledTimes(1);
+				expect(mockStartFlow.mock.calls[0][2].review).toBeUndefined();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
 	describe('manual mode', () => {
 		it(
 			'confirms a change is free once the cooldown has run out',

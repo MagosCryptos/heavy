@@ -37,6 +37,7 @@
 	} from '#lib/utils/decimal.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { ccrRestriction } from '#lib/utils/ccr.js';
+	import { formatNumber } from '#lib/utils/format.js';
 	import { isValidInterestRate, meetsMinCollateralRatio } from '#lib/validation/position.js';
 	import { batchCollateralRatioMessage, getRedemptionRisk } from '#lib/utils/risk.js';
 	import type { BranchId } from '#lib/types/index.js';
@@ -281,6 +282,30 @@
 				: `The rate can be changed without a fee in ${cooldownRemaining}.`
 	);
 
+	// What a change that charges the upfront fee shows before the wallet: the
+	// fee is hundreds of BOLD on a large loan, and the protocol says nothing of
+	// it on-chain. A free change asks for no extra confirmation.
+	const feeReview = $derived.by(() => {
+		if (!chargesFee || effectiveRate === null) return undefined;
+		const fee = upfrontFee.current;
+		return [
+			...(rateMode === 'delegate' && selectedDelegate
+				? [{ label: 'Delegate', value: selectedDelegate.name }]
+				: []),
+			{
+				label: 'Interest rate',
+				value: `${formatNumber(currentRate, 2)}% → ${formatNumber(effectiveRate, 2)}%`
+			},
+			{
+				label: 'Upfront fee',
+				value:
+					fee === null
+						? 'About a week of interest on your whole debt'
+						: `${formatNumber(toFloat(fee), 2)} BOLD, added to your debt`
+			}
+		];
+	});
+
 	const isValidDelegateChange = $derived(
 		wallet.isConnected && selectedDelegate !== null && !belowBatchFloor
 	);
@@ -324,7 +349,7 @@
 				};
 
 				const flowDef = getSwitchBatchManagerFlowDefinition(request);
-				await txContext.startFlow(request, flowDef, { onSuccess });
+				await txContext.startFlow(request, flowDef, { onSuccess, review: feeReview });
 			} else if (rateMode === 'delegate' && selectedDelegate) {
 				// Join batch delegation
 				const request: SetBatchManagerRequest = {
@@ -339,7 +364,7 @@
 				};
 
 				const flowDef = getSetBatchManagerFlowDefinition(request);
-				await txContext.startFlow(request, flowDef, { onSuccess });
+				await txContext.startFlow(request, flowDef, { onSuccess, review: feeReview });
 			} else if (rateMode === 'manual' && isInBatch) {
 				// Remove from batch, at a new rate or the batch's current one
 				const newInterestRateBn = removeFromBatchRate(
@@ -357,7 +382,7 @@
 				};
 
 				const flowDef = getRemoveFromBatchFlowDefinition(request);
-				await txContext.startFlow(request, flowDef, { onSuccess });
+				await txContext.startFlow(request, flowDef, { onSuccess, review: feeReview });
 			} else {
 				// Simple rate adjustment, at exactly the typed rate
 				const newInterestRateBn = manualRateFraction!;
@@ -371,7 +396,7 @@
 				};
 
 				const flowDef = getAdjustInterestRateFlowDefinition(request);
-				await txContext.startFlow(request, flowDef, { onSuccess });
+				await txContext.startFlow(request, flowDef, { onSuccess, review: feeReview });
 			}
 		} catch (error) {
 			console.error('Failed to start rate adjustment flow:', error);
