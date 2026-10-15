@@ -2,6 +2,8 @@
 	import { tick } from 'svelte';
 	import TokenIcon from '../ui/TokenIcon.svelte';
 	import { liquityStats } from '#lib/stores/index.js';
+	import { findBranch } from '#lib/web3/env.js';
+	import { getBranchMCR } from '#lib/utils/risk.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 
 	interface Collateral {
@@ -21,10 +23,17 @@
 	}
 
 	const defaultCollaterals: Collateral[] = [
-		{ symbol: 'ETH', name: 'Ethereum', maxLtv: '90.9%' },
-		{ symbol: 'rETH', name: 'Rocket Pool ETH', maxLtv: '83.3%' },
-		{ symbol: 'wstETH', name: 'Lido Staked ETH', maxLtv: '83.3%' }
+		{ symbol: 'ETH', name: 'Ethereum' },
+		{ symbol: 'rETH', name: 'Rocket Pool ETH' },
+		{ symbol: 'wstETH', name: 'Lido Staked ETH' }
 	];
+
+	// What a loan can borrow against its collateral before it is liquidated: the
+	// reciprocal of the branch's minimum collateral ratio
+	function maxLtvOf(symbol: string): string | undefined {
+		const branch = findBranch(symbol.toUpperCase());
+		return branch ? `${(100 / getBranchMCR(branch.id)).toFixed(1)}%` : undefined;
+	}
 
 	let {
 		collaterals: collateralsProp,
@@ -39,8 +48,9 @@
 	const collaterals = $derived(
 		collateralsProp ??
 			defaultCollaterals.map((c) => {
+				const withLtv = { ...c, maxLtv: maxLtvOf(c.symbol) };
 				const rate = liquityStats.getAvgInterestRate(c.symbol.toUpperCase() as CollateralSymbol);
-				return rate === null ? c : { ...c, avgRate: `${rate.toFixed(1)}%` };
+				return rate === null ? withLtv : { ...withLtv, avgRate: `${rate.toFixed(1)}%` };
 			})
 	);
 
