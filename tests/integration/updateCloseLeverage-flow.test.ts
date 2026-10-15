@@ -147,6 +147,25 @@ describe('Update and close leverage flows', () => {
 		expect(call.args).toEqual([42n, 3n * WAD, 7n * WAD]);
 	});
 
+	// Each sends the flash loan and the swap's floor or BOLD as quoted
+	it('binds every lever and close step to its quote', async () => {
+		const bound = [];
+		for (const request of [leverUp, leverDown, close]) {
+			const flows = await import('#lib/transactions/flows/leverage.js');
+			const steps =
+				request.flowId === 'closeLeverage'
+					? await flows.getCloseLeverageSteps(request)
+					: await flows.getUpdateLeverageSteps(request);
+			bound.push(steps.map((s) => [s.id, s.quoteBound === true]));
+		}
+
+		expect(bound).toEqual([
+			[['leverUpTrove', true]],
+			[['leverDownTrove', true]],
+			[['closeLeveragedTrove', true]]
+		]);
+	});
+
 	it('names the action and links back to the position', async () => {
 		const flows = await import('#lib/transactions/flows/leverage.js');
 

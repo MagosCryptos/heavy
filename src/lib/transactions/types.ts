@@ -49,6 +49,9 @@ export interface TxFlowState {
 	safe?: `0x${string}`;
 	// What the user confirms before step 1, when the flow asked for a review
 	review?: TxReviewItem[];
+	// The failed step is quote-bound and its simulation reverted: Retry would
+	// send the same stale terms, so the flow must be started again
+	needsRestart?: boolean;
 	error?: string;
 	successMessage?: string;
 	backLink?: TxFlowLink;
@@ -353,6 +356,11 @@ export interface TxStepDefinition {
 	execute: () => Promise<`0x${string}`>;
 	// Optional: check if step should be skipped
 	shouldSkip?: () => Promise<boolean>;
+	// The step sends terms fixed when the flow was built, from a DEX quote or a
+	// redemption preview (a minimum out, a flash-loan size). Once its simulation
+	// reverts, sending the same terms again can't succeed, so the flow offers
+	// "Start again" for a fresh quote in place of Retry.
+	quoteBound?: boolean;
 }
 
 // Where a flow's back and success buttons go. The path is typed as an app path,

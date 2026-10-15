@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
+import { BaseError, ContractFunctionRevertedError } from 'viem';
 import type { TxRequest } from '#lib/transactions/types.js';
 
 const TX_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
@@ -16,13 +17,17 @@ const mocks = vi.hoisted(() => ({
 	},
 	safe: false,
 	waitForReceipt: () => new Promise<never>(() => {}),
+	simulate: (..._args: unknown[]) => Promise.resolve(),
 	waitForSafe: (_hash: string, _signal?: AbortSignal) => new Promise<never>(() => {})
 }));
 const waitForSafe = vi.fn(mocks.waitForSafe);
 
 vi.mock('@wagmi/core', () => ({
 	waitForTransactionReceipt: mocks.waitForReceipt,
-	getTransactionReceipt: vi.fn()
+	getTransactionReceipt: vi.fn(),
+	simulateContract: (...args: unknown[]) => mocks.simulate(...args),
+	writeContract: vi.fn(),
+	getBlockNumber: vi.fn().mockResolvedValue(0n)
 }));
 vi.mock('#lib/web3/index.js', () => ({
 	wagmiConfig: {},
@@ -259,5 +264,79 @@ describe('TxModal dismissal', () => {
 
 		expect(txContext.isOpen).toBe(false);
 		expect(execute).not.toHaveBeenCalled();
+	});
+});
+
+describe('TxModal after a step built from a quote reverts', () => {
+	afterEach(() => {
+		txContext.dismiss();
+		if (component) unmount(component);
+		component = null;
+		mocks.simulate = () => Promise.resolve();
+	});
+
+	// The same terms would revert again, so the modal offered a Retry that
+	// could only fail. Through the real sendChecked, whose simulation reverts.
+	async function failQuotedStep(simulationError: Error) {
+		mocks.simulate = () => Promise.reject(simulationError);
+		const { sendChecked } = await import('#lib/transactions/write.js');
+		void txContext.startFlow(request, {
+			title: 'Increase Leverage',
+			getSteps: async () => [
+				{
+					id: 's1',
+					label: 'Increase Leverage',
+					quoteBound: true,
+					execute: () =>
+						sendChecked({
+							address: '0x0000000000000000000000000000000000000001',
+							abi: [],
+							chainId: 1,
+							account: '0x1234',
+							functionName: 'leverUpTrove',
+							args: []
+						} as never)
+				}
+			],
+			getSuccessMessage: () => 'done',
+			getBackLink: () => ({ path: 'loan/leverage/', label: 'Back to Position' })
+		});
+		await vi.waitFor(() => expect(txContext.hasError).toBe(true));
+		flushSync();
+	}
+
+	it('offers Start again in place of Retry, and closing the modal keeps the page', async () => {
+		const target = document.createElement('div');
+		component = mount(TxModal, { target });
+
+		await failQuotedStep(
+			new BaseError('The contract function reverted', {
+				cause: new ContractFunctionRevertedError({
+					abi: [],
+					functionName: 'leverUpTrove',
+					message: 'Too little received'
+				})
+			})
+		);
+
+		expect(statusText(target)).toContain('Start again for a fresh one.');
+		expect(button(target, 'Retry')).toBeUndefined();
+		expect(button(target, 'Back to Position')).toBeTruthy();
+
+		button(target, 'Start again')!.click();
+		flushSync();
+
+		expect(txContext.isOpen).toBe(false);
+		expect(txContext.flow).toBeNull();
+	});
+
+	it('still offers Retry when the simulation could not run', async () => {
+		const target = document.createElement('div');
+		component = mount(TxModal, { target });
+
+		await failQuotedStep(new BaseError('HTTP request failed'));
+
+		expect(button(target, 'Retry')).toBeTruthy();
+		expect(button(target, 'Start again')).toBeUndefined();
 	});
 });

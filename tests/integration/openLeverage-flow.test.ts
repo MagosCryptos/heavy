@@ -69,6 +69,20 @@ describe('Open Leverage Flow', () => {
 		return mockWriteContract.mock.calls[0]![1];
 	}
 
+	// The flash loan and the BOLD are the DEX quote's: the open step can't be
+	// retried once they revert, the approval before it can
+	it('binds the open to its quote, and not the approval before it', async () => {
+		mockReadContract.mockResolvedValueOnce(0n); // allowance
+		const { getOpenLeverageSteps } = await import('#lib/transactions/flows/leverage.js');
+
+		const steps = await getOpenLeverageSteps({ ...baseRequest, branchId: 2 });
+
+		expect(steps.map((s) => [s.id, s.quoteBound === true])).toEqual([
+			['approveColl', false],
+			['openLeveragedTrove', true]
+		]);
+	});
+
 	it('opens at the first index the account has never used', async () => {
 		// A plain borrow on this branch already took index 0, through the same
 		// zapper, so starting there reverts with TroveExists

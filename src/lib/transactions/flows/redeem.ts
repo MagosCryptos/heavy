@@ -54,6 +54,8 @@ export async function getRedeemBoldSteps(request: RedeemBoldRequest): Promise<Tx
 	steps.push({
 		id: 'redeem',
 		label: 'Redeem BOLD',
+		// The fee and the floors are the preview's
+		quoteBound: true,
 		execute: async () => {
 			return executeRedeem(request);
 		}

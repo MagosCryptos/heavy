@@ -116,12 +116,17 @@
 					{/if}
 					<Button variant="secondary" onclick={() => txContext.dismiss()}>Close</Button>
 				{:else if hasError}
-					<Button variant="primary" onclick={handleRetry}>Retry</Button>
+					{#if flow.needsRestart}
+						<!-- The form behind the modal keeps its inputs and takes a fresh quote -->
+						<Button variant="primary" onclick={() => txContext.dismiss()}>Start again</Button>
+					{:else}
+						<Button variant="primary" onclick={handleRetry}>Retry</Button>
+					{/if}
 					{#if flow.backLink}
 						<Button variant="secondary" onclick={() => follow(flow.backLink)}>
 							{flow.backLink.label}
 						</Button>
-					{:else}
+					{:else if !flow.needsRestart}
 						<Button variant="secondary" onclick={() => txContext.dismiss()}>Close</Button>
 					{/if}
 				{:else if isReview}

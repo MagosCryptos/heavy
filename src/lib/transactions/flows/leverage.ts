@@ -116,6 +116,7 @@ export async function getOpenLeverageSteps(
 	steps.push({
 		id: 'openLeveragedTrove',
 		label: 'Open Leveraged Position',
+		quoteBound: true,
 		execute: async () => {
 			return executeOpenLeveragedTrove(request);
 		}
@@ -217,12 +218,14 @@ export async function getUpdateLeverageSteps(
 		steps.push({
 			id: 'leverUpTrove',
 			label: 'Increase Leverage',
+			quoteBound: true,
 			execute: async () => executeLeverUp(request)
 		});
 	} else {
 		steps.push({
 			id: 'leverDownTrove',
 			label: 'Decrease Leverage',
+			quoteBound: true,
 			execute: async () => executeLeverDown(request)
 		});
 	}
@@ -311,6 +314,7 @@ export async function getCloseLeverageSteps(
 		{
 			id: 'closeLeveragedTrove',
 			label: 'Close Leveraged Position',
+			quoteBound: true,
 			execute: async () => executeCloseLeveragedTrove(request)
 		}
 	];

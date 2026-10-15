@@ -35,6 +35,8 @@ export async function getUrgentRedemptionSteps(
 	steps.push({
 		id: 'urgentRedemption',
 		label: 'Redeem from shutdown branch',
+		// The floor is the preview's
+		quoteBound: true,
 		execute: async () => {
 			return sendChecked({
 				...troveManager,

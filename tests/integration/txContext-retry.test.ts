@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { BaseError, ContractFunctionRevertedError } from 'viem';
 import type { TxRequest, TxStepDefinition } from '#lib/transactions/types.js';
 
 const MOCK_TX_HASH =
@@ -8,6 +9,8 @@ const MOCK_TX_HASH_2 =
 
 let mockWaitForTransactionReceipt: ReturnType<typeof vi.fn>;
 let mockGetTransactionReceipt: ReturnType<typeof vi.fn>;
+let mockSimulateContract: ReturnType<typeof vi.fn>;
+let mockWriteContract: ReturnType<typeof vi.fn>;
 
 const ACCOUNT = '0x1234';
 const OTHER_ACCOUNT = '0x5678';
@@ -48,9 +51,15 @@ describe('txContext retry', () => {
 		// Default: transaction not found yet (still pending)
 		mockGetTransactionReceipt = vi.fn().mockRejectedValue(new Error('receipt not found'));
 
+		mockSimulateContract = vi.fn().mockResolvedValue({ result: undefined, request: {} });
+		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+
 		vi.doMock('@wagmi/core', () => ({
 			waitForTransactionReceipt: mockWaitForTransactionReceipt,
-			getTransactionReceipt: mockGetTransactionReceipt
+			getTransactionReceipt: mockGetTransactionReceipt,
+			simulateContract: mockSimulateContract,
+			writeContract: mockWriteContract,
+			getBlockNumber: vi.fn().mockResolvedValue(0n)
 		}));
 		const listeners = new Set<() => void>();
 		notifyContextChange = () => listeners.forEach((cb) => cb());
@@ -144,6 +153,86 @@ describe('txContext retry', () => {
 			expect.objectContaining({ hash: MOCK_TX_HASH })
 		);
 		expect(txContext.flow?.status).toBe('success');
+	});
+
+	// A step built from a DEX quote or a redemption preview sends terms fixed
+	// when the flow was built. Retry sent the same ones, so the user could
+	// only repeat a revert, and had to find "start over" for themselves.
+	describe('a quote-bound step', () => {
+		const revert = () =>
+			new BaseError('The contract function reverted', {
+				cause: new ContractFunctionRevertedError({
+					abi: [],
+					functionName: 'leverUpTrove',
+					message: 'Too little received'
+				})
+			});
+
+		// Through the real sendChecked, whose simulation is the one that reverts
+		async function sendQuoted() {
+			const { sendChecked } = await import('#lib/transactions/write.js');
+			return sendChecked({
+				address: '0x0000000000000000000000000000000000000001',
+				abi: [],
+				chainId: CHAIN_ID,
+				account: ACCOUNT,
+				functionName: 'leverUpTrove',
+				args: []
+			} as never);
+		}
+
+		it('needs a fresh start, not a retry, once its simulation reverts', async () => {
+			const txContext = await importContext();
+			mockSimulateContract.mockRejectedValue(revert());
+			const execute = vi.fn(sendQuoted);
+
+			await txContext.startFlow(
+				request,
+				makeDefinition([{ id: 's1', label: 'Lever up', execute, quoteBound: true }])
+			);
+
+			expect(txContext.flow?.status).toBe('error');
+			expect(txContext.flow?.needsRestart).toBe(true);
+			expect(txContext.flow?.error).toContain('Start again');
+
+			await txContext.retry();
+
+			// Nothing was simulated, let alone sent, a second time
+			expect(execute).toHaveBeenCalledTimes(1);
+			expect(mockSimulateContract).toHaveBeenCalledTimes(1);
+			expect(txContext.flow?.status).toBe('error');
+		});
+
+		it('can still be retried when it failed for another reason', async () => {
+			const txContext = await importContext();
+			mockSimulateContract.mockRejectedValueOnce(new BaseError('HTTP request failed'));
+
+			await txContext.startFlow(
+				request,
+				makeDefinition([{ id: 's1', label: 'Lever up', execute: sendQuoted, quoteBound: true }])
+			);
+			expect(txContext.flow?.status).toBe('error');
+			expect(txContext.flow?.needsRestart).toBe(false);
+
+			await txContext.retry();
+
+			expect(txContext.flow?.status).toBe('success');
+		});
+
+		it('is retried like any step when it carries no quote', async () => {
+			const txContext = await importContext();
+			mockSimulateContract.mockRejectedValueOnce(revert());
+
+			await txContext.startFlow(
+				request,
+				makeDefinition([{ id: 's1', label: 'Stake', execute: sendQuoted }])
+			);
+			expect(txContext.flow?.needsRestart).toBe(false);
+
+			await txContext.retry();
+
+			expect(txContext.flow?.status).toBe('success');
+		});
 	});
 
 	it('is a no-op when the flow has not failed', async () => {

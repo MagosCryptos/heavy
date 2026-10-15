@@ -7,7 +7,13 @@ import {
 	type WriteContractParameters,
 	type WriteContractReturnType
 } from '@wagmi/core';
-import type { Abi, ContractFunctionArgs, ContractFunctionName } from 'viem';
+import {
+	BaseError,
+	ContractFunctionRevertedError,
+	type Abi,
+	type ContractFunctionArgs,
+	type ContractFunctionName
+} from 'viem';
 import { wagmiConfig } from '#lib/web3/index.js';
 // By module path: tests that mock the web3 barrel whole still get the real,
 // unloaded stack here, and writes then go to their mocked wagmiConfig
@@ -22,6 +28,16 @@ let minimumBlock = 0n;
 
 const BLOCK_WAIT_TIMEOUT_MS = 12_000;
 const BLOCK_POLL_INTERVAL_MS = 1_000;
+
+// Errors from a simulation that reverted. A failed simulation is not always a
+// revert (the RPC can be down), and only a revert says the call as built won't
+// succeed.
+const simulationReverts = new WeakSet<object>();
+
+/** Whether `error` is the revert of a `sendChecked` simulation, so before the wallet was asked */
+export function isSimulationRevert(error: unknown): boolean {
+	return typeof error === 'object' && error !== null && simulationReverts.has(error);
+}
 
 /**
  * Record the block a step's transaction was mined in, so the next simulation
@@ -71,10 +87,20 @@ export async function sendChecked<
 
 	// The simulation decodes with the protocol's errors added, since reverts
 	// from BorrowerOperations bubble up through the zappers unchanged.
-	await simulateContract(wagmiConfig, {
-		...parameters,
-		abi: withProtocolErrors(parameters.abi)
-	} as Parameters<typeof simulateContract>[1]);
+	try {
+		await simulateContract(wagmiConfig, {
+			...parameters,
+			abi: withProtocolErrors(parameters.abi)
+		} as Parameters<typeof simulateContract>[1]);
+	} catch (error) {
+		if (
+			error instanceof BaseError &&
+			error.walk((e) => e instanceof ContractFunctionRevertedError)
+		) {
+			simulationReverts.add(error);
+		}
+		throw error;
+	}
 
 	// Signed through the wallet's own config, which holds the connection. It
 	// has loaded by now, since the account came from it; without it the read

@@ -23,7 +23,7 @@ import type {
 	TxFlowLink,
 	TxReviewItem
 } from './types';
-import { noteMinedBlock } from './write';
+import { isSimulationRevert, noteMinedBlock } from './write';
 import { describeTxError } from './errors';
 
 /** What viem reports through onReplaced when a pending transaction is replaced. */
@@ -266,6 +266,7 @@ class TxContextStore {
 		this._runAbort = abort;
 
 		flow.status = 'pending';
+		flow.needsRestart = false;
 
 		for (let i = startIndex; i < stepDefs.length; i++) {
 			if (this.isStale(flow, epoch)) return; // Cancelled, replaced, or wallet changed
@@ -469,7 +470,16 @@ class TxContextStore {
 
 				// A viem error's message carries the calldata and the whole
 				// contract call; show one readable sentence instead
-				const message = describeTxError(e);
+				let message = describeTxError(e);
+
+				// A step built from a quote reverting in its simulation means the
+				// terms no longer hold. Sending the same ones again would revert
+				// the same way, so say it must be started again.
+				const needsRestart = def.quoteBound === true && isSimulationRevert(e);
+				if (needsRestart) {
+					message +=
+						' This step was built from a quote taken when you started. Start again for a fresh one.';
+				}
 
 				// Mark step as error
 				this.updateStep(i, {
@@ -483,6 +493,7 @@ class TxContextStore {
 				// Mark flow as error
 				flow.status = 'error';
 				flow.error = message;
+				flow.needsRestart = needsRestart;
 				return;
 			}
 		}
@@ -586,6 +597,8 @@ class TxContextStore {
 	 */
 	async retry() {
 		if (!this._flow || this._flow.status !== 'error') return;
+		// Its terms are spent: a retry would send them again
+		if (this._flow.needsRestart) return;
 
 		const resumeIndex = this._flow.currentStepIndex;
 		if (resumeIndex < 0 || resumeIndex >= this._stepDefs.length) return;

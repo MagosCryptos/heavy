@@ -78,6 +78,19 @@ describe('Redeem BOLD Flow Integration', () => {
 			expect(approveCall.args[1]).toBe(1000n * ONE);
 		});
 
+		// The fee and the floors are the preview's; the approval isn't tied to any
+		it('binds the redemption to its preview, and not the approval before it', async () => {
+			mockReadContract.mockResolvedValueOnce(0n); // allowance
+
+			const { getRedeemBoldSteps } = await import('#lib/transactions/flows/redeem.js');
+			const steps = await getRedeemBoldSteps(baseRequest());
+
+			expect(steps.map((s) => [s.id, s.quoteBound === true])).toEqual([
+				['approve', false],
+				['redeem', true]
+			]);
+		});
+
 		it('skips approval when allowance is sufficient', async () => {
 			mockReadContract.mockResolvedValueOnce(2000n * ONE); // allowance
 

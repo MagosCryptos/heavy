@@ -72,6 +72,14 @@ describe('Urgent Redemption Flow Integration', () => {
 		expect(mockReadContract).not.toHaveBeenCalled();
 	});
 
+	it('binds the redemption to the floor of its preview', async () => {
+		const { getUrgentRedemptionSteps } =
+			await import('#lib/transactions/flows/urgentRedemption.js');
+		const steps = await getUrgentRedemptionSteps(baseRequest());
+
+		expect(steps.map((s) => [s.id, s.quoteBound === true])).toEqual([['urgentRedemption', true]]);
+	});
+
 	describe('execution', () => {
 		it('calls TroveManager.urgentRedemption with amount, trove ids, and floor', async () => {
 			const { getUrgentRedemptionSteps } =

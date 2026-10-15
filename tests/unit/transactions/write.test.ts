@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { decodeErrorResult, type Abi } from 'viem';
+import { BaseError, ContractFunctionRevertedError, decodeErrorResult, type Abi } from 'viem';
 
 const mockSimulateContract = vi.fn();
 const mockWriteContract = vi.fn();
@@ -19,7 +19,12 @@ vi.mock('#lib/web3/index.js', () => ({
 let walletConfig: object | null = null;
 vi.mock('#lib/web3/walletStack.js', () => ({ loadedWalletConfig: () => walletConfig }));
 
-import { sendChecked, noteMinedBlock, resetMinedBlock } from '#lib/transactions/write.js';
+import {
+	sendChecked,
+	isSimulationRevert,
+	noteMinedBlock,
+	resetMinedBlock
+} from '#lib/transactions/write.js';
 import { LeverageWETHZapper } from '#lib/abi/LeverageWETHZapper.js';
 
 const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
@@ -97,6 +102,53 @@ describe('sendChecked', () => {
 		expect(decoded.errorName).toBe('TroveExists');
 		// The wallet still gets the caller's own ABI
 		expect(mockWriteContract.mock.calls[0]![1].abi).toBe(LeverageWETHZapper);
+	});
+
+	// A quote-bound step can't be sent again once its terms revert, but an RPC
+	// that is down, or a wallet that declines, says nothing about the terms
+	describe('what counts as a simulation revert', () => {
+		const revert = () =>
+			new BaseError('The contract function reverted', {
+				cause: new ContractFunctionRevertedError({
+					abi: [],
+					functionName: 'closeTroveToRawETH',
+					message: 'Too little received'
+				})
+			});
+
+		it('marks the error of a simulation that reverted', async () => {
+			const error = revert();
+			mockSimulateContract.mockRejectedValueOnce(error);
+
+			await expect(sendChecked(params())).rejects.toBe(error);
+			expect(isSimulationRevert(error)).toBe(true);
+		});
+
+		it('does not mark a simulation that failed to run', async () => {
+			const down = new BaseError('HTTP request failed');
+			mockSimulateContract.mockRejectedValueOnce(down);
+			await expect(sendChecked(params())).rejects.toBe(down);
+			expect(isSimulationRevert(down)).toBe(false);
+
+			const plain = new Error('fetch failed');
+			mockSimulateContract.mockRejectedValueOnce(plain);
+			await expect(sendChecked(params())).rejects.toBe(plain);
+			expect(isSimulationRevert(plain)).toBe(false);
+		});
+
+		it('does not mark a failure of the wallet after a passing simulation', async () => {
+			const declined = new Error('User rejected the request');
+			mockWriteContract.mockRejectedValueOnce(declined);
+
+			await expect(sendChecked(params())).rejects.toBe(declined);
+			expect(isSimulationRevert(declined)).toBe(false);
+		});
+
+		it('does not mark what was never thrown by a simulation', () => {
+			expect(isSimulationRevert(revert())).toBe(false);
+			expect(isSimulationRevert(null)).toBe(false);
+			expect(isSimulationRevert('reverted')).toBe(false);
+		});
 	});
 
 	it('does not poll the block number before any step has been mined', async () => {
