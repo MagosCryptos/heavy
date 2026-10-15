@@ -41,10 +41,12 @@
 		debtAmount = 0,
 		depositAmount = 0,
 		earnedAmount = 0,
-		ltv = 0,
-		riskLevel = 'low',
+		// Unknown until a page says: a default of 0% LTV, "low" risk or 0% APR
+		// would read as a position known to be safe
+		ltv = null,
+		riskLevel = null,
 		interestRate = 0,
-		apr = 0,
+		apr = null,
 		staked = 0n,
 		votingPowerShare = null,
 		rewards = null,
@@ -80,7 +82,7 @@
 			{/if}
 		</div>
 		{#if type === 'borrow' && riskLevel}
-			<RiskBadge level={riskLevel} kind="liquidation" showLabel={false} />
+			<RiskBadge level={riskLevel} kind="liquidation" brief />
 		{/if}
 		{#if href && external}
 			<span class="external">Explorer ↗</span>

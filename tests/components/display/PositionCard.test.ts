@@ -62,6 +62,30 @@ describe('PositionCard', () => {
 			done();
 		});
 
+		// The pill was a colour, with its word only for a screen reader
+		it('says the liquidation risk in words on the card', () => {
+			const { target, done } = render(borrow);
+
+			expect(target.querySelector('.risk-badge .label')?.textContent?.trim()).toBe('Medium');
+			done();
+		});
+
+		// A page that gives no LTV or risk had them read as 0% and "Low risk"
+		it('leaves LTV and risk unknown unless the page gives them', () => {
+			const { type, collateralSymbol, collateralAmount, debtAmount, interestRate } = borrow;
+			const { target, stats, done } = render({
+				type,
+				collateralSymbol,
+				collateralAmount,
+				debtAmount,
+				interestRate
+			});
+
+			expect(stats.LTV).toBe('—');
+			expect(target.querySelector('.risk-badge')).toBeNull();
+			done();
+		});
+
 		// No price: neither figure can be computed, and zero would read as safe
 		it('shows an unknown LTV as "—" and no risk badge', () => {
 			const { target, stats, done } = render({ ...borrow, ltv: null, riskLevel: null });
@@ -89,6 +113,14 @@ describe('PositionCard', () => {
 
 		it('shows an unknown APR as "—", not 0%', () => {
 			const { stats, done } = render({ ...earn, apr: null });
+
+			expect(stats.APR).toBe('—');
+			done();
+		});
+
+		it('leaves the APR unknown unless the page gives one', () => {
+			const { apr: _apr, ...withoutApr } = earn;
+			const { stats, done } = render(withoutApr);
 
 			expect(stats.APR).toBe('—');
 			done();
