@@ -12,6 +12,13 @@ import type { Address } from '#lib/types/index.js';
 /** How long a permit stays valid, from the latest block: one day, as upstream. */
 export const PERMIT_LIFETIME = 24n * 60n * 60n;
 
+/**
+ * How far the latest block's timestamp may be ahead of this device's clock
+ * before it isn't believed (seconds). The RPC reports the block, so a
+ * hostile one could name any time, and the deadline is built from it.
+ */
+export const MAX_BLOCK_LEAD = 10n * 60n;
+
 /** The signed part of a permit, as a contract's PermitParams takes it. */
 export interface PermitSignature {
 	deadline: bigint;
@@ -90,7 +97,8 @@ function unavailable(account: Address, name: string): Error {
 /**
  * Ask the wallet to sign a permit letting `spender` take `value` of `token`
  * from `account`. The token's name and the account's nonce come from the
- * chain; the deadline is a day after the latest block.
+ * chain; the deadline is a day after the latest block, or after this device's
+ * clock when the block claims to be more than ten minutes ahead of it.
  *
  * Refuses a signature that isn't 65 bytes: a smart wallet answers with an
  * ERC-1271 or ERC-6492 signature, and a permit checked with ecrecover never
@@ -118,7 +126,9 @@ export async function signPermit({
 			]
 		})
 	]);
-	const deadline = block.timestamp + PERMIT_LIFETIME;
+	const now = BigInt(Math.floor(Date.now() / 1000));
+	const deadline =
+		(block.timestamp > now + MAX_BLOCK_LEAD ? now : block.timestamp) + PERMIT_LIFETIME;
 
 	let signature: Hex;
 	try {

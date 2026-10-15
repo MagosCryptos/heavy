@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
 	UnsupportedProviderMethodError,
 	UserRejectedRequestError,
@@ -32,8 +32,14 @@ vi.mock('@wagmi/core', () => wagmi);
 vi.mock('#lib/web3/index.js', () => ({ wagmiConfig: { id: 'read' }, CHAIN_CONFIG: { id: 1 } }));
 vi.mock('#lib/web3/walletStack.js', () => ({ loadedWalletConfig: () => ({ id: 'wallet' }) }));
 
-const { signPermit, permitTypedData, walletSignsPermits, resetPermitWallets, PERMIT_LIFETIME } =
-	await import('#lib/transactions/permit.js');
+const {
+	signPermit,
+	permitTypedData,
+	walletSignsPermits,
+	resetPermitWallets,
+	PERMIT_LIFETIME,
+	MAX_BLOCK_LEAD
+} = await import('#lib/transactions/permit.js');
 
 const sign = () =>
 	signPermit({ account: owner.address, token: LQTY, spender: PROXY, value: VALUE });
@@ -45,7 +51,10 @@ function walletSigns(encode: (signature: Hex) => Hex = (s) => s) {
 	);
 }
 
+// This device's clock reads the block's time, unless a test moves it
 beforeEach(() => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(Number(BLOCK_TIME) * 1000);
 	resetPermitWallets();
 	wagmi.getBlock.mockReset().mockResolvedValue({ timestamp: BLOCK_TIME });
 	wagmi.readContracts.mockReset().mockResolvedValue(['LQTY', NONCE]);
@@ -53,7 +62,45 @@ beforeEach(() => {
 	walletSigns();
 });
 
+afterEach(() => {
+	vi.useRealTimers();
+});
+
 describe('signPermit', () => {
+	// The RPC reports the block, so a hostile one could name any time and have
+	// the deadline built from it
+	describe('the deadline', () => {
+		const deadlineFor = async (blockTimestamp: bigint) => {
+			wagmi.getBlock.mockResolvedValue({ timestamp: blockTimestamp });
+			return (await sign()).deadline;
+		};
+
+		it('is a day after the device clock when the block is a year ahead of it', async () => {
+			const yearAhead = BLOCK_TIME + 365n * 86_400n;
+
+			expect(await deadlineFor(yearAhead)).toBe(BLOCK_TIME + PERMIT_LIFETIME);
+			expect(wagmi.signTypedData.mock.calls[0]![1].message.deadline).toBe(
+				BLOCK_TIME + PERMIT_LIFETIME
+			);
+		});
+
+		it('follows the block while it is within ten minutes ahead of the clock', async () => {
+			expect(await deadlineFor(BLOCK_TIME + MAX_BLOCK_LEAD)).toBe(
+				BLOCK_TIME + MAX_BLOCK_LEAD + PERMIT_LIFETIME
+			);
+		});
+
+		it('follows the device clock from one second past that', async () => {
+			expect(await deadlineFor(BLOCK_TIME + MAX_BLOCK_LEAD + 1n)).toBe(
+				BLOCK_TIME + PERMIT_LIFETIME
+			);
+		});
+
+		it('follows a block behind the clock, as before', async () => {
+			expect(await deadlineFor(BLOCK_TIME - 5n)).toBe(BLOCK_TIME - 5n + PERMIT_LIFETIME);
+		});
+	});
+
 	it("signs a permit that recovers to the owner, under LQTY's domain, for a day", async () => {
 		const permit = await sign();
 
