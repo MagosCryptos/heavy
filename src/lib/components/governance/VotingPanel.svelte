@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { Address, InitiativeStatus, Vote, VoteAllocations } from '#lib/types/index.js';
 	import { governance, wallet } from '#lib/stores/index.js';
 	import { Button, Alert, LoadingSpinner } from '#lib/components/ui/index.js';
@@ -71,11 +72,14 @@
 		filterVoteAllocationsForSubmission(voteAllocations, initiativeStatuses)
 	);
 
-	// Total percentage over the SUBMITTABLE set only. Inactive allocations are
+	// Total over the SUBMITTABLE set only, in basis points: integers add up
+	// exactly, where percentages as floats made a 14/55/31 split come to
+	// 100.00000000000001 and disabled the button. Inactive allocations are
 	// cleared on-chain by the flow, so they must not count against the 100% cap
 	// (otherwise "Cast Votes" is wrongly disabled) nor trigger the over-100 warning.
-	const totalAllocationPercent = $derived(
-		Object.values(submittableAllocations).reduce((sum, v) => sum + (v?.percentage ?? 0) * 100, 0)
+	const FULL_STAKE_BPS = 10_000;
+	const totalAllocationBps = $derived(
+		Object.values(submittableAllocations).reduce((sum, v) => sum + (v?.basisPoints ?? 0), 0)
 	);
 
 	// Cutoff period: the protocol only forbids new/increased upvotes; downvotes
@@ -83,22 +87,20 @@
 	// on-chain allocation rather than blanket-disabling the whole panel.
 	const isCutoff = $derived(governance.period === 'cutoff');
 
-	// Current on-chain allocations as { vote, share(0..1) }, keyed by initiative.
+	// An amount of the stake in basis points, rounded down
+	const toBps = (amount: bigint, staked: bigint) =>
+		staked > 0n ? Number((amount * 10_000n) / staked) : 0;
+
+	// Current on-chain allocations as { vote, share in basis points }, keyed by initiative.
 	const currentOnchainAllocations = $derived.by(() => {
 		const byInitiative: Record<Address, { vote: Vote; share: number }> = {};
 		const staked = governance.userState?.stakedLQTY ?? 0n;
 		if (staked === 0n) return byInitiative; // guard BigInt division by zero
 		for (const a of governance.userState?.allocations ?? []) {
 			if (a.voteLQTY > 0n) {
-				byInitiative[a.initiative] = {
-					vote: 'for',
-					share: Number((a.voteLQTY * 10000n) / staked) / 10000
-				};
+				byInitiative[a.initiative] = { vote: 'for', share: toBps(a.voteLQTY, staked) };
 			} else if (a.vetoLQTY > 0n) {
-				byInitiative[a.initiative] = {
-					vote: 'against',
-					share: Number((a.vetoLQTY * 10000n) / staked) / 10000
-				};
+				byInitiative[a.initiative] = { vote: 'against', share: toBps(a.vetoLQTY, staked) };
 			}
 		}
 		return byInitiative;
@@ -112,7 +114,7 @@
 				isCutoffIllegalUpvote(
 					currentOnchainAllocations[address as Address],
 					allocation?.vote ?? null,
-					allocation?.percentage ?? 0
+					allocation?.basisPoints ?? 0
 				)
 			) {
 				return true;
@@ -129,13 +131,10 @@
 	const hasOnchainAllocations = $derived(
 		(governance.userState?.allocations ?? []).some((a) => a.voteLQTY > 0n || a.vetoLQTY > 0n)
 	);
-	// Rows that allocate something. A row left at 0% (or a share below the
-	// 0.01% the submit maths resolves) is dropped from the vote args, so it
-	// must not count as something to submit.
+	// Rows that allocate something. A row left at 0% is dropped from the vote
+	// args, so it must not count as something to submit.
 	const nonZeroAllocationCount = $derived(
-		Object.values(submittableAllocations).filter(
-			(a) => a?.vote && Math.floor(a.percentage * 10000) > 0
-		).length
+		Object.values(submittableAllocations).filter((a) => a?.vote && a.basisPoints > 0).length
 	);
 	const isResettingAll = $derived(nonZeroAllocationCount === 0 && hasOnchainAllocations);
 
@@ -144,7 +143,7 @@
 		wallet.isConnected &&
 			governance.userState &&
 			governance.userState.stakedLQTY > 0n &&
-			totalAllocationPercent <= 100 &&
+			totalAllocationBps <= FULL_STAKE_BPS &&
 			(nonZeroAllocationCount > 0 || isResettingAll)
 	);
 
@@ -156,6 +155,22 @@
 	// "Loading governance state..." for good.
 	$effect(() => {
 		governance.refresh(wallet.address as Address | undefined);
+	});
+
+	// What was edited belongs to the account it was edited as. The next one's
+	// own votes seed the form once they arrive (the store drops the previous
+	// account's stake at once); an edit kept across the switch would be sized
+	// from the new account's stake.
+	let editedAs = wallet.address?.toLowerCase();
+	$effect(() => {
+		const account = wallet.address?.toLowerCase();
+		untrack(() => {
+			if (account === editedAs) return;
+			editedAs = account;
+			voteAllocations = {};
+			userEdited = false;
+			startError = null;
+		});
 	});
 
 	// Initialize allocations from user's current state (until the user edits)
@@ -172,13 +187,13 @@
 					newAllocations[allocation.initiative] = {
 						vote: 'for',
 						value: allocation.voteLQTY,
-						percentage: staked > 0n ? Number((allocation.voteLQTY * 10000n) / staked) / 10000 : 0
+						basisPoints: toBps(allocation.voteLQTY, staked)
 					};
 				} else if (allocation.vetoLQTY > 0n) {
 					newAllocations[allocation.initiative] = {
 						vote: 'against',
 						value: allocation.vetoLQTY,
-						percentage: staked > 0n ? Number((allocation.vetoLQTY * 10000n) / staked) / 10000 : 0
+						basisPoints: toBps(allocation.vetoLQTY, staked)
 					};
 				}
 			}
@@ -198,7 +213,7 @@
 				[initiative]: {
 					vote,
 					value: 0n, // Will be calculated on submit
-					percentage: percent / 100
+					basisPoints: Math.round(percent * 100)
 				}
 			};
 		}
@@ -236,7 +251,7 @@
 				// stake (a few wei of dust may go unallocated, which is harmless).
 				// Partial allocations (total < 100%) must NOT dump the unallocated
 				// remainder onto the last initiative.
-				const amount = (stakedLQTY * BigInt(Math.floor(allocation.percentage * 10000))) / 10000n;
+				const amount = (stakedLQTY * BigInt(allocation.basisPoints)) / 10_000n;
 
 				if (allocation.vote === 'for') {
 					votes.push(amount);
@@ -340,8 +355,8 @@
 			</div>
 			<div class="stat">
 				<span class="stat-label">Allocated</span>
-				<span class="stat-value" class:warning={totalAllocationPercent > 100}>
-					{totalAllocationPercent.toFixed(1)}%
+				<span class="stat-value" class:warning={totalAllocationBps > FULL_STAKE_BPS}>
+					{(totalAllocationBps / 100).toFixed(1)}%
 				</span>
 			</div>
 		</div>
@@ -377,14 +392,14 @@
 					bribe={initiative.bribe}
 					status={initiative.state?.status}
 					userVote={userAllocation?.vote ?? null}
-					userAllocationPercent={Math.round((userAllocation?.percentage ?? 0) * 100)}
+					userAllocationPercent={Math.round((userAllocation?.basisPoints ?? 0) / 100)}
 					onVoteChange={(vote, percent) => handleVoteChange(initiative.address, vote, percent)}
 					forDisabled={cutoffForButtonDisabled(isCutoff, currentAlloc?.vote ?? null)}
 					cutoffError={isCutoff &&
 						isCutoffIllegalUpvote(
 							currentAlloc,
 							userAllocation?.vote ?? null,
-							userAllocation?.percentage ?? 0
+							userAllocation?.basisPoints ?? 0
 						)}
 				/>
 			{/each}

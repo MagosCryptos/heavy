@@ -127,7 +127,7 @@ export type Vote = 'for' | 'against';
 export interface VoteAllocation {
 	vote: Vote | null;
 	value: bigint; // Voting power allocated (LQTY amount)
-	percentage: number; // As decimal (0.5 = 50%)
+	basisPoints: number; // Share of the stake as an integer, 0 to 10000 (5000 = 50%)
 }
 
 export type VoteAllocations = Record<Address, VoteAllocation>;

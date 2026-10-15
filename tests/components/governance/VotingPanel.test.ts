@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { flushSync } from 'svelte';
 import type { GovernanceState } from '#lib/types/index.js';
 
 /**
@@ -278,6 +279,159 @@ describe('VotingPanel with a stake', () => {
 
 			await startFlow.mock.calls[0]![2].onSuccess();
 			expect(fetchUserState).toHaveBeenCalledWith(ACCOUNT);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});
+
+describe('VotingPanel allocations', () => {
+	const A = '0x1111111111111111111111111111111111111111';
+	const B = '0x3333333333333333333333333333333333333333';
+	const INITIATIVES = [
+		{ address: '0x00000000000000000000000000000000000000a1', name: 'Alpha' },
+		{ address: '0x00000000000000000000000000000000000000a2', name: 'Beta' },
+		{ address: '0x00000000000000000000000000000000000000a3', name: 'Gamma' }
+	] as const;
+	const WAD = 10n ** 18n;
+
+	type UserState = {
+		stakedLQTY: bigint;
+		allocations: { initiative: string; voteLQTY: bigint; vetoLQTY: bigint }[];
+	};
+	let wallet: ReturnType<
+		typeof import('../../mocks/reactiveWallet.svelte.js').createReactiveWallet
+	>;
+	let store: { userState: UserState | null };
+	let startFlow: ReturnType<typeof vi.fn>;
+
+	const allocation = (index: number, voteLQTY: bigint) => ({
+		initiative: INITIATIVES[index]!.address,
+		voteLQTY,
+		vetoLQTY: 0n
+	});
+
+	beforeEach(async () => {
+		vi.resetModules();
+		// Imported after the reset, so the panel's effects can track them
+		const { createReactiveWallet } = await import('../../mocks/reactiveWallet.svelte.js');
+		const { createReactiveState } = await import('../../mocks/reactiveState.svelte.js');
+		wallet = createReactiveWallet(A);
+		store = createReactiveState({ userState: null as UserState | null });
+		startFlow = vi.fn().mockResolvedValue(true);
+		vi.doMock('#lib/stores/index.js', () => ({
+			wallet,
+			governance: {
+				governanceState: STATE,
+				statesError: null,
+				period: 'voting',
+				get userState() {
+					return store.userState;
+				},
+				userStateError: null,
+				userVotingPowerShare: null,
+				initiatives: INITIATIVES,
+				initiativeStates: Object.fromEntries(
+					INITIATIVES.map((i) => [i.address, { status: 'claimable' }])
+				),
+				initiativesLoading: false,
+				initiativesError: null,
+				getInitiativesWithData: () =>
+					INITIATIVES.map((i) => ({ ...i, state: { status: 'claimable' } })),
+				refresh: vi.fn(),
+				fetchGovernanceState: vi.fn(),
+				fetchUserState: vi.fn()
+			}
+		}));
+		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+			txContext: { startFlow, isOpen: false, flow: null }
+		}));
+	});
+
+	afterEach(() => {
+		cleanup?.();
+		vi.resetModules();
+	});
+
+	const castButton = (target: HTMLElement) =>
+		[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Cast Votes')!;
+	const allocated = (target: HTMLElement) =>
+		[...target.querySelectorAll('.stat')]
+			.find((el) => el.querySelector('.stat-label')?.textContent?.trim() === 'Allocated')
+			?.querySelector('.stat-value')
+			?.textContent?.trim();
+	const sliderValues = (target: HTMLElement) =>
+		[...target.querySelectorAll<HTMLInputElement>('input[type="range"]')].map((s) => s.value);
+
+	// Percentages as floats summed to 100.00000000000001 for this split
+	it(
+		'casts a full allocation of 14%, 55% and 31%',
+		async () => {
+			store.userState = {
+				stakedLQTY: 100n * WAD,
+				allocations: [allocation(0, 14n * WAD), allocation(1, 55n * WAD), allocation(2, 31n * WAD)]
+			};
+			const target = await mountPanel();
+			await vi.waitFor(() => expect(allocated(target)).toBe('100.0%'));
+
+			expect(castButton(target).disabled).toBe(false);
+			castButton(target).click();
+			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+			expect(startFlow.mock.calls[0]![0].votes).toEqual([14n * WAD, 55n * WAD, 31n * WAD]);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// floor(0.57 * 10000) is 5699
+	it(
+		'sends exactly the share the slider says',
+		async () => {
+			store.userState = { stakedLQTY: 100n * WAD, allocations: [] };
+			const target = await mountPanel();
+			[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'For')!.click();
+			await vi.waitFor(() => expect(target.querySelector('input[type="range"]')).toBeTruthy());
+			const slider = target.querySelector<HTMLInputElement>('input[type="range"]')!;
+			slider.value = '57';
+			slider.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+			await vi.waitFor(() => expect(castButton(target).disabled).toBe(false));
+
+			castButton(target).click();
+			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+			expect(startFlow.mock.calls[0]![0].votes).toEqual([57n * WAD]);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The edits were the first account's; the second's votes never reseeded
+	it(
+		'starts from the new account’s votes after a switch, not the first one’s edits',
+		async () => {
+			store.userState = {
+				stakedLQTY: 100n * WAD,
+				allocations: [allocation(0, 50n * WAD)]
+			};
+			const target = await mountPanel();
+			await vi.waitFor(() => expect(sliderValues(target)).toEqual(['50']));
+			// A edits: the share is cut to 10%
+			const slider = target.querySelector<HTMLInputElement>('input[type="range"]')!;
+			slider.value = '10';
+			slider.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+			await vi.waitFor(() => expect(sliderValues(target)).toEqual(['10']));
+
+			// B connects: the store drops A's stake at once, then reads B's
+			store.userState = null;
+			wallet.address = B as `0x${string}`;
+			flushSync();
+			store.userState = {
+				stakedLQTY: 200n * WAD,
+				allocations: [allocation(1, 80n * WAD)]
+			};
+			flushSync();
+
+			await vi.waitFor(() => expect(sliderValues(target)).toEqual(['40']));
+			expect(target.textContent).toContain('Beta');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

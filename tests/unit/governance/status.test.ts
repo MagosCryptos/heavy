@@ -67,9 +67,9 @@ describe('governance status helpers', () => {
 
 	describe('filterVoteAllocationsForSubmission', () => {
 		const allocations: VoteAllocations = {
-			[INIT_A]: { vote: 'for', value: 50n, percentage: 0.5 },
-			[INIT_B]: { vote: 'for', value: 30n, percentage: 0.3 },
-			[INIT_C]: { vote: 'against', value: 20n, percentage: 0.2 }
+			[INIT_A]: { vote: 'for', value: 50n, basisPoints: 5000 },
+			[INIT_B]: { vote: 'for', value: 30n, basisPoints: 3000 },
+			[INIT_C]: { vote: 'against', value: 20n, basisPoints: 2000 }
 		};
 
 		it('keeps allocations on active initiatives and drops inactive ones', () => {

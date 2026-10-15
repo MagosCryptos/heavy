@@ -77,8 +77,9 @@ export function cutoffForButtonDisabled(isCutoff: boolean, currentVote: Vote | n
 /**
  * True when a proposed allocation is an illegal upvote during cutoff — i.e. a
  * new "for" vote, or an increase of an existing "for" vote above its current
- * on-chain share. Shares are fractions of the user's stake (0..1). Vetoes and
- * upvote reductions (proposedShare <= current for-share) are always legal.
+ * on-chain share. Shares are in basis points of the user's stake (0..10000),
+ * as integers. Vetoes and upvote reductions (proposedShare <= current
+ * for-share) are always legal.
  */
 export function isCutoffIllegalUpvote(
 	current: { vote: Vote | null; share: number } | undefined,
