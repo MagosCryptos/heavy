@@ -556,7 +556,7 @@
 		gap: var(--space-4);
 		font-size: var(--text-xs);
 		font-weight: var(--weight-medium);
-		color: var(--color-positive);
+		color: var(--color-positive-text);
 		white-space: nowrap;
 	}
 
@@ -675,7 +675,7 @@
 
 	.apr {
 		font-weight: var(--weight-semibold);
-		color: var(--color-positive);
+		color: var(--color-positive-text);
 	}
 
 	/* Matches Button's small secondary look, for links that leave the app */

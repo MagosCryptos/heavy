@@ -220,7 +220,7 @@
 
 	.initiative-status {
 		font-size: var(--text-sm);
-		color: var(--color-warning);
+		color: var(--color-warning-text);
 		background-color: var(--color-warning-bg);
 		padding: var(--space-2) var(--space-8);
 		border-radius: var(--radius-full);
@@ -238,7 +238,7 @@
 	}
 
 	.bribe-amount {
-		color: var(--color-success);
+		color: var(--color-success-text);
 		font-weight: var(--weight-medium);
 	}
 
@@ -271,11 +271,11 @@
 	}
 
 	.vote-for {
-		color: var(--color-success);
+		color: var(--color-success-text);
 	}
 
 	.vote-against {
-		color: var(--color-error);
+		color: var(--color-error-text);
 	}
 
 	.vote-total-label {
@@ -310,7 +310,7 @@
 
 	.cutoff-note {
 		font-size: var(--text-sm);
-		color: var(--color-warning);
+		color: var(--color-warning-text);
 	}
 
 	/* Three columns overflowed a phone screen by about 250px */

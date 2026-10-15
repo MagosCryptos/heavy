@@ -21,7 +21,7 @@
 	.stale-price {
 		display: block;
 		font-size: var(--text-xs);
-		color: var(--color-warning);
+		color: var(--color-warning-text);
 		white-space: nowrap;
 	}
 </style>

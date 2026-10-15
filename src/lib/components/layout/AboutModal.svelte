@@ -250,7 +250,7 @@
 		padding: 0 var(--space-8);
 		font-family: var(--font-sans);
 		font-weight: var(--weight-medium);
-		color: var(--color-warning);
+		color: var(--color-warning-text);
 		background-color: var(--color-warning-bg);
 		border-radius: var(--radius-md);
 	}

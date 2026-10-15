@@ -97,7 +97,7 @@
 	}
 
 	.positive {
-		background-color: var(--color-positive);
+		background-color: var(--color-positive-text);
 		color: white;
 	}
 
@@ -106,7 +106,7 @@
 	}
 
 	.negative {
-		background-color: var(--color-negative);
+		background-color: var(--color-negative-text);
 		color: white;
 	}
 

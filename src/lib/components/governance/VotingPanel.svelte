@@ -482,7 +482,7 @@
 	}
 
 	.stat-value.warning {
-		color: var(--color-error);
+		color: var(--color-error-text);
 	}
 
 	.loading-state {

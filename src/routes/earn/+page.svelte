@@ -328,13 +328,13 @@
 	}
 
 	.stat-value.apr {
-		color: var(--color-positive);
+		color: var(--color-positive-text);
 		font-weight: var(--weight-semibold);
 	}
 
 	.load-note {
 		font-size: var(--text-sm);
-		color: var(--color-negative);
+		color: var(--color-negative-text);
 	}
 
 	.loading {
@@ -364,7 +364,7 @@
 
 	.badge.external {
 		background-color: var(--color-info-bg);
-		color: var(--color-info);
+		color: var(--color-info-text);
 	}
 
 	/* YBOLD description */

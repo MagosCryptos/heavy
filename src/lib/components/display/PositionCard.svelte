@@ -230,7 +230,7 @@
 		font-weight: var(--weight-medium);
 		padding: var(--space-4) var(--space-8);
 		border-radius: var(--radius-full);
-		color: var(--color-warning);
+		color: var(--color-warning-text);
 		background-color: var(--color-warning-bg);
 	}
 
@@ -249,13 +249,13 @@
 
 	.type-badge.borrow {
 		background-color: var(--color-info-surface);
-		color: var(--color-info);
+		color: var(--color-info-text);
 	}
 
 	.type-badge.earn,
 	.type-badge.sbold {
 		background-color: var(--color-positive-surface);
-		color: var(--color-positive);
+		color: var(--color-positive-text);
 	}
 
 	.type-badge.stake {

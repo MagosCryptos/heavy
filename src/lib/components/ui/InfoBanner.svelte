@@ -89,22 +89,38 @@
 
 	.info-banner.warning {
 		background-color: var(--color-warning-bg);
-		color: var(--color-warning);
+		color: var(--color-content);
+	}
+
+	.info-banner.warning .icon {
+		color: var(--color-warning-text);
 	}
 
 	.info-banner.error {
 		background-color: var(--color-negative-bg);
-		color: var(--color-negative);
+		color: var(--color-content);
+	}
+
+	.info-banner.error .icon {
+		color: var(--color-negative-text);
 	}
 
 	.info-banner.info {
 		background-color: var(--color-info-bg);
-		color: var(--color-info);
+		color: var(--color-content);
+	}
+
+	.info-banner.info .icon {
+		color: var(--color-info-text);
 	}
 
 	.info-banner.success {
 		background-color: var(--color-positive-surface);
-		color: var(--color-positive);
+		color: var(--color-content);
+	}
+
+	.info-banner.success .icon {
+		color: var(--color-positive-text);
 	}
 
 	.icon {

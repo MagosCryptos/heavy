@@ -218,7 +218,7 @@
 	}
 
 	.error-state {
-		color: var(--color-error);
+		color: var(--color-error-text);
 	}
 
 	.footer {

@@ -118,10 +118,10 @@
 	.timer-value {
 		font-size: var(--text-xl);
 		font-weight: var(--weight-semibold);
-		color: var(--color-success);
+		color: var(--color-success-text);
 	}
 
 	.timer-value.cutoff {
-		color: var(--color-warning);
+		color: var(--color-warning-text);
 	}
 </style>

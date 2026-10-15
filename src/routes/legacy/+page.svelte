@@ -386,7 +386,7 @@
 		padding: var(--space-4) var(--space-8);
 		font-size: var(--text-xs);
 		font-weight: var(--weight-medium);
-		color: var(--color-warning);
+		color: var(--color-warning-text);
 		background-color: var(--color-warning-bg);
 		border-radius: var(--radius-full);
 	}

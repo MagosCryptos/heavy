@@ -58,7 +58,7 @@
 
 	.low {
 		background-color: var(--color-positive-surface);
-		color: var(--color-positive);
+		color: var(--color-positive-text);
 	}
 
 	.low .dot {
@@ -67,7 +67,7 @@
 
 	.medium {
 		background-color: var(--color-warning-surface);
-		color: var(--color-warning);
+		color: var(--color-warning-text);
 	}
 
 	.medium .dot {
@@ -76,7 +76,7 @@
 
 	.high {
 		background-color: var(--color-negative-surface);
-		color: var(--color-negative);
+		color: var(--color-negative-text);
 	}
 
 	.high .dot {
@@ -84,7 +84,7 @@
 	}
 
 	.critical {
-		background-color: var(--color-negative);
+		background-color: var(--color-negative-text);
 		color: white;
 	}
 

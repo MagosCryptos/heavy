@@ -124,7 +124,7 @@
 
 	.step-error-message {
 		font-size: var(--text-sm);
-		color: var(--color-negative);
+		color: var(--color-negative-text);
 	}
 
 	.step-tx-link {
@@ -150,8 +150,8 @@
 
 	/* Step states */
 	.step-success .step-indicator {
-		background-color: var(--color-positive);
-		border-color: var(--color-positive);
+		background-color: var(--color-positive-text);
+		border-color: var(--color-positive-text);
 	}
 
 	.step-success .step-number {
@@ -159,8 +159,8 @@
 	}
 
 	.step-error .step-indicator {
-		background-color: var(--color-negative);
-		border-color: var(--color-negative);
+		background-color: var(--color-negative-text);
+		border-color: var(--color-negative-text);
 	}
 
 	.step-error .step-number {

@@ -520,7 +520,7 @@
 	.apr {
 		font-size: var(--text-xl);
 		font-weight: var(--weight-bold);
-		color: var(--color-positive);
+		color: var(--color-positive-text);
 	}
 
 	.unknown {

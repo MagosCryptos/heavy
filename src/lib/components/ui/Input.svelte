@@ -114,6 +114,6 @@
 
 	.error {
 		font-size: var(--text-sm);
-		color: var(--color-negative);
+		color: var(--color-negative-text);
 	}
 </style>

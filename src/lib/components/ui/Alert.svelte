@@ -57,27 +57,43 @@
 	.alert.info {
 		background-color: var(--color-info-surface);
 		border: 1px solid var(--color-info);
-		color: var(--color-info);
+		color: var(--color-content);
+	}
+
+	.alert.info .alert-title {
+		color: var(--color-info-text);
 	}
 
 	/* Warning variant */
 	.alert.warning {
 		background-color: var(--color-warning-surface);
 		border: 1px solid var(--color-warning);
-		color: var(--color-warning);
+		color: var(--color-content);
+	}
+
+	.alert.warning .alert-title {
+		color: var(--color-warning-text);
 	}
 
 	/* Error variant */
 	.alert.error {
 		background-color: var(--color-error-surface);
 		border: 1px solid var(--color-error);
-		color: var(--color-error);
+		color: var(--color-content);
+	}
+
+	.alert.error .alert-title {
+		color: var(--color-error-text);
 	}
 
 	/* Success variant */
 	.alert.success {
 		background-color: var(--color-success-surface);
 		border: 1px solid var(--color-success);
-		color: var(--color-success);
+		color: var(--color-content);
+	}
+
+	.alert.success .alert-title {
+		color: var(--color-success-text);
 	}
 </style>

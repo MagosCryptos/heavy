@@ -204,7 +204,7 @@
 	}
 
 	.item.danger {
-		color: var(--color-error);
+		color: var(--color-error-text);
 	}
 
 	/* With the balance, the button pushed a 375px page sideways */

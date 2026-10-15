@@ -482,7 +482,7 @@
 	}
 
 	.stat-value.apr {
-		color: var(--color-positive);
+		color: var(--color-positive-text);
 		font-weight: var(--weight-semibold);
 	}
 

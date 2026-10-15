@@ -218,11 +218,11 @@
 	}
 
 	.status-message.success .status-icon {
-		color: var(--color-positive);
+		color: var(--color-positive-text);
 	}
 
 	.status-message.error .status-icon {
-		color: var(--color-negative);
+		color: var(--color-negative-text);
 	}
 
 	.status-text {
