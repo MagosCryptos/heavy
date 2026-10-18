@@ -23,6 +23,9 @@ bun run preview      # Preview production build
 bun run check        # Run svelte-check once
 bun run check:watch  # Run svelte-check in watch mode
 
+# All the gates in turn: check, lint, test:run, build. Run before merging
+bun run verify
+
 # Formatting (Prettier with prettier-plugin-svelte; there is no ESLint)
 bun run format       # Format the repo in place
 bun run lint         # Check formatting only, writes nothing

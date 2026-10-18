@@ -4,7 +4,7 @@ A frontend for the BOLD stablecoin protocol (Liquity V2), built with SvelteKit a
 
 ## Developing
 
-Once you've installed dependencies with `bun install` and copied `.env.example` to `.env`, start a development server:
+You need Bun 1.4.2 or newer and Node 22.22.2, 24.15.0 or newer (the tools run on Node; it is developed on Node 24.20). Install exactly what `bun.lock` records with `bun install --frozen-lockfile`, and copy `.env.example` to `.env`. `bunfig.toml` keeps `bun install` and `bun add` from taking a version less than 7 days old. For a security fix that can't wait, pass `--minimum-release-age 0`. Then start a development server:
 
 ```sh
 bun run dev
@@ -26,6 +26,7 @@ The site is written to `build/` as static files. You can preview it with `bun ru
 ## Testing
 
 ```sh
+bun run verify     # check, lint, test:run and build in turn: run this before merging
 bun run test:run   # unit, component and integration tests (vitest, jsdom)
 bun run e2e        # browser tests against build/ (Playwright)
 ```

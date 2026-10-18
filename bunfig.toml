@@ -1,0 +1,6 @@
+[install]
+# Don't install a version published in the last 7 days (seconds): a release
+# that turns out to be compromised is usually pulled within days. A security
+# fix that can't wait: bun add <package>@<version> --minimum-release-age 0, or
+# list the package under minimumReleaseAgeExcludes.
+minimumReleaseAge = 604800
