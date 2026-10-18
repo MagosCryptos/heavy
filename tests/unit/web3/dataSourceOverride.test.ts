@@ -1,9 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
 	checkRpcUrl,
+	checkStoredRpc,
 	checkSubgraphUrl,
+	dropRpcOverride,
+	MAX_STORED_RPC_HEAD_AGE_S,
 	readRpcOverride,
 	readSubgraphOverride,
+	takeDroppedRpcReason,
 	verifyRpc,
 	verifySubgraph,
 	writeDataSources
@@ -250,6 +254,7 @@ describe('verifyRpc and verifySubgraph', () => {
 describe('stored overrides', () => {
 	afterEach(() => {
 		localStorage.clear();
+		history.replaceState(null, '', '/');
 	});
 
 	it('keeps and clears both', () => {
@@ -268,5 +273,126 @@ describe('stored overrides', () => {
 		localStorage.setItem('heavy:subgraph-override', 'https://subgraph.attacker.example/');
 		expect(readRpcOverride()).toBeNull();
 		expect(readSubgraphOverride()).toBeNull();
+	});
+});
+
+// Every site a path gateway serves shares one origin, so another one can write
+// the keys this app reads
+describe('stored overrides on a shared gateway path', () => {
+	beforeEach(() => {
+		writeDataSources({ rpc: 'https://eth.drpc.org/', subgraph: OWN_SUBGRAPH });
+	});
+
+	afterEach(() => {
+		localStorage.clear();
+		history.replaceState(null, '', '/');
+	});
+
+	it.each(['/ipfs/bafytest/', '/ipfs/bafytest/earn/', '/ipns/heavy.example/'])(
+		'ignores both at %s',
+		(path) => {
+			history.replaceState(null, '', path);
+			expect(readRpcOverride()).toBeNull();
+			expect(readSubgraphOverride()).toBeNull();
+		}
+	);
+
+	it.each(['/', '/earn/', '/ipfsx/bafytest/'])('uses both at %s', (path) => {
+		history.replaceState(null, '', path);
+		expect(readRpcOverride()).toBe('https://eth.drpc.org/');
+		expect(readSubgraphOverride()).toBe(OWN_SUBGRAPH);
+	});
+});
+
+describe('checkStoredRpc', () => {
+	const NOW_MS = 1_800_000_000_000;
+	const NOW_S = NOW_MS / 1000;
+	let fetchMock: ReturnType<typeof vi.fn>;
+	const serve = (chainId: string | undefined, block: unknown) =>
+		fetchMock.mockImplementation(async (_url: string, init: { body: string }) => {
+			const { method } = JSON.parse(init.body);
+			const result = method === 'eth_chainId' ? chainId : block;
+			return { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id: 1, result }) };
+		});
+	const blockAged = (seconds: number) => ({ timestamp: `0x${(NOW_S - seconds).toString(16)}` });
+
+	beforeEach(() => {
+		fetchMock = vi.fn();
+		vi.stubGlobal('fetch', fetchMock);
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('accepts an RPC for this chain whose latest block is fresh', async () => {
+		serve('0x1', blockAged(12));
+		expect(await checkStoredRpc('https://eth.drpc.org/', 1, NOW_MS)).toBeNull();
+
+		const requests = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body));
+		expect(requests.map((r) => [r.method, r.params])).toEqual([
+			['eth_chainId', []],
+			['eth_getBlockByNumber', ['latest', false]]
+		]);
+	});
+
+	// *.infura.io and *.g.alchemy.com serve Sepolia too, and the health check
+	// only asks for a block number
+	it('refuses an RPC for another chain', async () => {
+		serve('0xaa36a7', blockAged(12));
+		expect(await checkStoredRpc('https://sepolia.infura.io/', 1, NOW_MS)).toBe(
+			'It serves chain 11155111, not chain 1.'
+		);
+	});
+
+	it('refuses an RPC whose latest block is old, and accepts one just inside the limit', async () => {
+		serve('0x1', blockAged(3 * 3600));
+		expect(await checkStoredRpc('https://eth.drpc.org/', 1, NOW_MS)).toBe(
+			'Its latest block is 180 minutes old.'
+		);
+
+		serve('0x1', blockAged(MAX_STORED_RPC_HEAD_AGE_S));
+		expect(await checkStoredRpc('https://eth.drpc.org/', 1, NOW_MS)).toBeNull();
+		serve('0x1', blockAged(MAX_STORED_RPC_HEAD_AGE_S + 1));
+		expect(await checkStoredRpc('https://eth.drpc.org/', 1, NOW_MS)).not.toBeNull();
+	});
+
+	// The RPC-down banner is for these; a flaky connection must not erase the setting
+	it.each([
+		['does not answer', () => fetchMock.mockRejectedValue(new TypeError('offline'))],
+		['answers HTTP 503', () => fetchMock.mockResolvedValue({ ok: false, status: 503 })],
+		['gives no chain id', () => serve(undefined, blockAged(12))],
+		['gives no block', () => serve('0x1', null)],
+		['gives a block without a timestamp', () => serve('0x1', {})]
+	])('leaves an RPC that %s to the RPC-down banner', async (_name, setUp) => {
+		setUp();
+		expect(await checkStoredRpc('https://eth.drpc.org/', 1, NOW_MS)).toBeNull();
+	});
+});
+
+describe('dropRpcOverride', () => {
+	afterEach(() => {
+		localStorage.clear();
+		sessionStorage.clear();
+		vi.restoreAllMocks();
+	});
+
+	it('removes the stored RPC and leaves the reason for the next load, once', () => {
+		writeDataSources({ rpc: 'https://eth.drpc.org/', subgraph: OWN_SUBGRAPH });
+
+		expect(dropRpcOverride('It serves chain 11155111, not chain 1.')).toBe(true);
+
+		expect(readRpcOverride()).toBeNull();
+		expect(readSubgraphOverride()).toBe(OWN_SUBGRAPH);
+		expect(takeDroppedRpcReason()).toBe('It serves chain 11155111, not chain 1.');
+		expect(takeDroppedRpcReason()).toBeNull();
+	});
+
+	// A reload then would check the same RPC again, and loop
+	it('says so when the key could not be removed', () => {
+		writeDataSources({ rpc: 'https://eth.drpc.org/', subgraph: null });
+		vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {});
+
+		expect(dropRpcOverride('It serves chain 11155111, not chain 1.')).toBe(false);
 	});
 });

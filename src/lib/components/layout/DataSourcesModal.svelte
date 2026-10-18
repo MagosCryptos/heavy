@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Alert, Button, Input, Modal } from '#lib/components/ui/index.js';
+	import { onSharedGatewayPath } from '#lib/utils/gatewayPath.js';
 	import { dataSources } from '#lib/stores/index.js';
 	import { CHAIN_CONFIG, DEFAULT_RPC_URL } from '#lib/web3/env.js';
 	import {
@@ -19,6 +20,8 @@
 	let rpcError = $state('');
 	let subgraphError = $state('');
 	let checking = $state(false);
+	// Another site on a shared gateway path could write what is saved here, so it is not used
+	const sharedPath = onSharedGatewayPath();
 
 	// Hosts only: the URLs can carry API keys
 	const defaultRpcHost = (() => {
@@ -87,6 +90,13 @@
 			The app reads the chain through its RPC and lists positions from a subgraph. If either is
 			failing, or you'd rather use your own, enter its URL here. It's kept in this browser.
 		</p>
+		{#if sharedPath}
+			<Alert variant="warning" title="Not available on this address">
+				This copy is served from a shared IPFS gateway path, where other sites could change what's
+				saved here. Open it from a subdomain gateway or its own domain to use your own RPC or
+				subgraph.
+			</Alert>
+		{/if}
 		<Alert variant="warning" title="Only use an RPC you trust">
 			Everything the app shows comes through the RPC: balances, prices, quotes and fees, and the
 			check run before each transaction. A malicious RPC can show false figures and make a harmful
@@ -127,7 +137,7 @@
 			<Button
 				type="submit"
 				variant="primary"
-				disabled={checking || (!rpcChanged && !subgraphChanged)}
+				disabled={checking || sharedPath || (!rpcChanged && !subgraphChanged)}
 			>
 				{checking ? 'Checking…' : onlyClearing ? 'Reset & Reload' : 'Save & Reload'}
 			</Button>

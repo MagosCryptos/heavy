@@ -73,6 +73,23 @@ afterEach(() => {
 });
 
 describe('DataSourcesModal', () => {
+	// Another site on the gateway's origin could write what is saved
+	it('does not save on a shared gateway path, and says why', async () => {
+		history.replaceState(null, '', '/ipfs/bafytest/');
+		try {
+			const { target, flushSync } = await mountModal();
+			type(target, 'RPC URL', 'https://eth.drpc.org/');
+			flushSync();
+
+			expect(submitButton(target).disabled).toBe(true);
+			expect(target.textContent?.replace(/\s+/g, ' ')).toContain(
+				'This copy is served from a shared IPFS gateway path'
+			);
+		} finally {
+			history.replaceState(null, '', '/');
+		}
+	});
+
 	it('warns that a malicious RPC can lie', async () => {
 		const { target } = await mountModal();
 		const text = target.textContent?.replace(/\s+/g, ' ');

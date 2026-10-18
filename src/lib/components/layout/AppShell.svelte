@@ -5,6 +5,7 @@
 	import {
 		IpfsPathBanner,
 		RpcDownBanner,
+		RpcOverrideDroppedBanner,
 		SubgraphDownBanner,
 		OracleFailureBanner,
 		SafetyModeBanner,
@@ -45,6 +46,7 @@
 	     account still holds in Liquity V1 and V2-Legacy, in upstream's order -->
 	<IpfsPathBanner />
 	<RpcDownBanner />
+	<RpcOverrideDroppedBanner />
 	<V1StakingBanner />
 	<V1StabilityPoolBanner />
 	<LegacyPositionsBanner />

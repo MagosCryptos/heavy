@@ -23,6 +23,8 @@ async function render() {
 		vi.spyOn(stores.shutdown, 'startAutoRefresh').mockReturnValue(stop),
 		vi.spyOn(stores.safetyMode, 'startAutoRefresh').mockReturnValue(stop),
 		vi.spyOn(stores.rpcHealth, 'startAutoRefresh').mockReturnValue(stop),
+		// Drops a stored RPC for another chain or far behind, and reloads
+		vi.spyOn(stores.dataSources, 'verifyStoredRpc').mockResolvedValue(),
 		vi.spyOn(stores.governance, 'startClock').mockReturnValue(stop)
 	];
 	const { default: Layout } = await import('../../../src/routes/+layout.svelte');

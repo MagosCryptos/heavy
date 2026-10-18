@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { InfoBanner } from '#lib/components/ui/index.js';
+	import { onSharedGatewayPath } from '#lib/utils/gatewayPath.js';
 
 	// On a path gateway (gateway.example/ipfs/<cid>/) every site the gateway
 	// serves shares one origin: one localStorage and one set of wallet
@@ -7,9 +8,10 @@
 	// WalletConnect session keys, or ask an injected wallet for the accounts
 	// already granted here. Subdomain gateways and DNSLink give each site its
 	// own origin. The dismissal isn't stored, since storage on this origin is
-	// exactly what other sites can write.
+	// exactly what other sites can write. For the same reason a custom RPC or
+	// subgraph saved here isn't used (web3/dataSourceOverride.ts).
 	const host = window.location.host;
-	const onPathGateway = /^\/ip[fn]s\//.test(window.location.pathname);
+	const onPathGateway = onSharedGatewayPath();
 	let dismissed = $state(false);
 </script>
 

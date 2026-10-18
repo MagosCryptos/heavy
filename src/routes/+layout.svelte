@@ -10,6 +10,7 @@
 		shutdown,
 		safetyMode,
 		rpcHealth,
+		dataSources,
 		governance,
 		watchAccountData
 	} from '#lib/stores/index.js';
@@ -33,6 +34,8 @@
 		const stopShutdown = shutdown.startAutoRefresh(12000); // 12 seconds, upstream parity
 		const stopSafetyMode = safetyMode.startAutoRefresh(30000); // 30 seconds
 		const stopRpcHealth = rpcHealth.startAutoRefresh(10000); // 10 seconds, upstream parity
+		// A stored RPC for another chain or far behind is dropped, and the page reloads
+		dataSources.verifyStoredRpc();
 		const stopGovClock = governance.startClock(); // 1s tick so voting power stays live
 		// Drop the previous account's loans, deposits and stake on a switch or
 		// disconnect, before any page shows them for the new one

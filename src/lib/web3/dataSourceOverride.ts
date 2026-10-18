@@ -17,6 +17,7 @@
 import { PUBLIC_DATA_SOURCES_ANY_HOST, PUBLIC_SUBGRAPH_URL } from '$app/env/public';
 import { isAllowedRpcHost } from '../../config/rpcAllowList.js';
 import { FETCH_TIMEOUT_MS } from '#lib/utils/fetchJson.js';
+import { onSharedGatewayPath } from '#lib/utils/gatewayPath.js';
 
 const RPC_KEY = 'heavy:rpc-override';
 const SUBGRAPH_KEY = 'heavy:subgraph-override';
@@ -175,6 +176,48 @@ export async function verifyRpc(url: string, chainId: number): Promise<string | 
 		: 'That RPC answers, but not the reads this app makes (eth_blockNumber and eth_call). Use another provider.';
 }
 
+/** How far behind the clock a stored RPC's latest block may be at boot (a frozen or lagging RPC shows old figures as current) */
+export const MAX_STORED_RPC_HEAD_AGE_S = 30 * 60;
+
+/**
+ * Why a stored RPC should not be used, or null. Only definite evidence
+ * counts: a chain id that isn't `chainId`, or a latest block older than
+ * MAX_STORED_RPC_HEAD_AGE_S. An RPC that doesn't answer is left to the
+ * RPC-down banner, since a flaky connection mustn't erase the setting. (A
+ * saved RPC was checked when it was saved; this is for one that changed since,
+ * or was written by another site on a shared origin.)
+ */
+export async function checkStoredRpc(
+	url: string,
+	chainId: number,
+	nowMs: number = Date.now()
+): Promise<string | null> {
+	try {
+		const id = rpcResult(
+			await postJson(url, { jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] })
+		);
+		if (typeof id === 'string' && /^0x[0-9a-f]+$/i.test(id) && Number(BigInt(id)) !== chainId) {
+			return `It serves chain ${Number(BigInt(id))}, not chain ${chainId}.`;
+		}
+		const head = rpcResult(
+			await postJson(url, {
+				jsonrpc: '2.0',
+				id: 1,
+				method: 'eth_getBlockByNumber',
+				params: ['latest', false]
+			})
+		) as { timestamp?: unknown } | null | undefined;
+		const stamp = head?.timestamp;
+		if (typeof stamp !== 'string' || !/^0x[0-9a-f]+$/i.test(stamp)) return null;
+		const ageS = Math.floor(nowMs / 1000) - Number(BigInt(stamp));
+		return ageS > MAX_STORED_RPC_HEAD_AGE_S
+			? `Its latest block is ${Math.round(ageS / 60)} minutes old.`
+			: null;
+	} catch {
+		return null;
+	}
+}
+
 /** Why the subgraph at `url` won't do, or null when it answers like BOLD's */
 export async function verifySubgraph(url: string): Promise<string | null> {
 	let answer: unknown;
@@ -204,16 +247,49 @@ function write(key: string, value: string | null) {
 	}
 }
 
-/** The stored RPC override, if it is still one this build allows */
+/**
+ * The stored RPC override, if it is still one this build allows. None applies
+ * on a shared gateway path: another site on that origin can write the key.
+ */
 export function readRpcOverride(): string | null {
+	if (onSharedGatewayPath()) return null;
 	const stored = read(RPC_KEY);
 	return stored !== null && checkRpcUrl(stored).ok ? stored : null;
 }
 
-/** The stored subgraph override, if it is still one this build allows */
+/** The stored subgraph override, if it is still one this build allows (and not on a shared gateway path) */
 export function readSubgraphOverride(): string | null {
+	if (onSharedGatewayPath()) return null;
 	const stored = read(SUBGRAPH_KEY);
 	return stored !== null && checkSubgraphUrl(stored).ok ? stored : null;
+}
+
+const DROPPED_KEY = 'heavy:rpc-override-dropped';
+
+/**
+ * Remove the stored RPC after `checkStoredRpc` found a problem, and leave the
+ * reason for the next load to show. False when the key could not be removed,
+ * where reloading would only repeat the check.
+ */
+export function dropRpcOverride(reason: string): boolean {
+	write(RPC_KEY, null);
+	try {
+		sessionStorage.setItem(DROPPED_KEY, reason);
+	} catch {
+		// No notice then; the app's RPC is back in use all the same
+	}
+	return read(RPC_KEY) === null;
+}
+
+/** Why the last load removed the stored RPC, once; null if it didn't */
+export function takeDroppedRpcReason(): string | null {
+	try {
+		const reason = sessionStorage.getItem(DROPPED_KEY);
+		sessionStorage.removeItem(DROPPED_KEY);
+		return reason;
+	} catch {
+		return null;
+	}
 }
 
 /** Store the overrides (null clears one); they apply from the next load */
