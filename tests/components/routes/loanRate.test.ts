@@ -3,7 +3,7 @@ import { parseEther } from 'viem';
 import type { FormattedTrove } from '#lib/graphql/index.js';
 import type { BranchTotals } from '#lib/utils/ccr.js';
 import type { LoanView } from '#lib/troves/loanView.js';
-import type { Delegate } from '#lib/types/index.js';
+import type { BranchId, Delegate } from '#lib/types/index.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
@@ -60,8 +60,8 @@ function makeLoan(trove: FormattedTrove): LoanView {
 	return {
 		id: trove.id,
 		troveId: trove.troveId,
-		branchId: 0,
-		collateralSymbol: 'ETH',
+		branchId: trove.collateralIndex as BranchId,
+		collateralSymbol: trove.collateralSymbol,
 		collateralAmount: Number(trove.deposit) / 1e18,
 		debtAmount: Number(trove.debt) / 1e18,
 		interestRate: trove.interestRatePercent,
@@ -75,7 +75,7 @@ function makeLoan(trove: FormattedTrove): LoanView {
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockPredictRemoveFromBatchFee: ReturnType<typeof vi.fn>;
 // The ETH price: 10 ETH against 10,000 BOLD is a 200% collateral ratio at 2,000
-let ethPrice = 2000;
+let ethPrice: number | null = 2000;
 // The branch's totals in the safety-mode store; null = never read
 let branchTotals: BranchTotals | null;
 // Rate brackets for debt in front, in percent and BOLD; null = not loaded
@@ -358,6 +358,82 @@ describe('loan rate page', () => {
 					'Loans in a batch need a collateral ratio of at least 120%.'
 				);
 				expect(submitButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// A loan at 116.5% is fine for a plain rate change; only a batch asks for
+		// 120%, so the batch's warning is about the delegate path alone
+		// wstETH loans start at MCR 120%, so a batch's minimum there is 130%
+		it(
+			'holds a join to the minimum of its own branch',
+			async () => {
+				// $12,650 against 10,042 BOLD with the fee: 126%, over 120% and under 130%
+				ethPrice = 1265;
+				const target = await mountPage(
+					makeTrove({ collateralIndex: 1, collateralSymbol: 'WSTETH' })
+				);
+				await pickDelegate(target);
+
+				expect(target.textContent).toContain(
+					'Loans in a batch need a collateral ratio of at least 130%.'
+				);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'does not call a loan under MCR + BCR short of a batch it is not joining',
+			async () => {
+				ethPrice = 1165;
+				const target = await mountPage(makeTrove());
+
+				expect(target.textContent).not.toContain('Loans in a batch need');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// The delegate stays picked behind the field when the user goes back to
+		// typing a rate, which joins no batch
+		it(
+			'takes the batch minimum back when the user returns to a typed rate',
+			async () => {
+				ethPrice = 1165;
+				const target = await mountPage(makeTrove());
+				await pickDelegate(target);
+				expect(target.textContent).toContain('Loans in a batch need');
+
+				clickButton(target, 'Manual');
+				await tick();
+
+				expect(target.textContent).not.toContain('Loans in a batch need');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'says nothing of the batch minimum until a delegate is picked',
+			async () => {
+				ethPrice = 1165;
+				const target = await mountPage(makeTrove());
+				clickButton(target, 'Delegate');
+				await tick();
+
+				expect(target.textContent).not.toContain('Loans in a batch need');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// Without a price the collateral can't be valued; the simulation is the
+		// judge, and the page doesn't call the loan short on a guess
+		it(
+			'does not judge the batch minimum without a price',
+			async () => {
+				ethPrice = null;
+				const target = await mountPage(makeTrove());
+				await pickDelegate(target);
+
+				expect(target.textContent).not.toContain('Loans in a batch need');
 			},
 			MOUNT_TEST_TIMEOUT
 		);

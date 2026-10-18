@@ -1,0 +1,240 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { flushSync } from 'svelte';
+import { MatchedQuote } from '#lib/leverage/matchedQuote.svelte.js';
+import { InsufficientLiquidityError } from '#lib/leverage/quotes.js';
+
+/**
+ * The quote the multiply and loan leverage forms take as they change
+ * (backlog N45): current only while the inputs it was taken for still match
+ * the form, so nothing read after an await pairs one input's flash loan with
+ * another's.
+ */
+
+function deferred<T>() {
+	let resolve!: (value: T) => void;
+	let reject!: (error: unknown) => void;
+	const promise = new Promise<T>((res, rej) => {
+		resolve = res;
+		reject = rej;
+	});
+	return { promise, resolve, reject };
+}
+
+describe('MatchedQuote', () => {
+	let destroy: (() => void) | undefined;
+	let errorSpy: ReturnType<typeof vi.spyOn>;
+
+	// What the form says; the quote is for whatever it holds
+	const form = $state({ amount: 1n, leverage: 2, wanted: true });
+	const take = vi.fn<(inputs: { amount: bigint; leverage: number }) => Promise<{ bold: bigint }>>();
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		form.amount = 1n;
+		form.leverage = 2;
+		form.wanted = true;
+		take.mockReset();
+		take.mockImplementation(async ({ amount }) => ({ bold: amount * 10_000n }));
+	});
+
+	afterEach(() => {
+		destroy?.();
+		destroy = undefined;
+		errorSpy.mockRestore();
+		vi.useRealTimers();
+	});
+
+	function create() {
+		let quote!: MatchedQuote<{ amount: bigint; leverage: number }, { bold: bigint }>;
+		destroy = $effect.root(() => {
+			quote = new MatchedQuote({
+				inputs: () => ({ amount: form.amount, leverage: form.leverage }),
+				wanted: () => form.wanted,
+				take
+			});
+		});
+		flushSync();
+		return quote;
+	}
+
+	const change = (changes: Partial<typeof form>) => {
+		Object.assign(form, changes);
+		flushSync();
+	};
+
+	it('takes the quote once the inputs have rested for 400 ms', async () => {
+		const quote = create();
+		expect(quote.loading).toBe(true);
+
+		await vi.advanceTimersByTimeAsync(399);
+		expect(take).not.toHaveBeenCalled();
+		expect(quote.current).toBe(null);
+
+		await vi.advanceTimersByTimeAsync(1);
+		expect(take).toHaveBeenCalledWith({ amount: 1n, leverage: 2 });
+		expect(quote.loading).toBe(false);
+	});
+
+	it('carries the inputs it was taken for', async () => {
+		const quote = create();
+		await vi.advanceTimersByTimeAsync(400);
+
+		expect(quote.current).toEqual({ bold: 10_000n, amount: 1n, leverage: 2 });
+	});
+
+	// The form changed under a quote already on screen
+	it('is not current for inputs other than the ones it was taken for', async () => {
+		const quote = create();
+		await vi.advanceTimersByTimeAsync(400);
+		expect(quote.current).not.toBe(null);
+
+		change({ leverage: 3 });
+		expect(quote.current).toBe(null);
+		await vi.advanceTimersByTimeAsync(400);
+		expect(quote.current).toEqual({ bold: 10_000n, amount: 1n, leverage: 3 });
+	});
+
+	// The quote is dropped when the form's effect next runs, a moment after
+	// the change; what is read in between must not pair it with other inputs
+	it('is not current in the moment after the form changed, before the quote is dropped', async () => {
+		const quote = create();
+		await vi.advanceTimersByTimeAsync(400);
+		expect(quote.current).not.toBe(null);
+
+		form.leverage = 3;
+		expect(quote.current).toBe(null);
+		form.leverage = 2;
+		form.amount = 2n;
+		expect(quote.current).toBe(null);
+	});
+
+	it('looks at every input', async () => {
+		const quote = create();
+		await vi.advanceTimersByTimeAsync(400);
+
+		change({ amount: 2n });
+		expect(quote.current).toBe(null);
+	});
+
+	// The first quote is slow, the form moves on, and the first arrives last
+	it('never shows a quote that lands after the inputs changed', async () => {
+		const first = deferred<{ bold: bigint }>();
+		take.mockReturnValueOnce(first.promise);
+		const quote = create();
+		await vi.advanceTimersByTimeAsync(400);
+		expect(take).toHaveBeenCalledTimes(1);
+
+		change({ amount: 2n });
+		await vi.advanceTimersByTimeAsync(400);
+		expect(quote.current).toEqual({ bold: 20_000n, amount: 2n, leverage: 2 });
+
+		first.resolve({ bold: 99n });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(quote.current).toEqual({ bold: 20_000n, amount: 2n, leverage: 2 });
+	});
+
+	describe('when the inputs are not wanted', () => {
+		it('takes no quote', async () => {
+			form.wanted = false;
+			const quote = create();
+			await vi.advanceTimersByTimeAsync(1000);
+
+			expect(take).not.toHaveBeenCalled();
+			expect(quote.current).toBe(null);
+			expect(quote.loading).toBe(false);
+		});
+
+		it('drops the quote it had, and takes another when they are wanted again', async () => {
+			const quote = create();
+			await vi.advanceTimersByTimeAsync(400);
+			expect(quote.current).not.toBe(null);
+
+			change({ wanted: false });
+			expect(quote.current).toBe(null);
+
+			change({ wanted: true });
+			await vi.advanceTimersByTimeAsync(400);
+			expect(take).toHaveBeenCalledTimes(2);
+			expect(quote.current).not.toBe(null);
+		});
+	});
+
+	describe('when the quote fails', () => {
+		it('says the exchange can’t fill a swap this size', async () => {
+			take.mockRejectedValue(new InsufficientLiquidityError());
+			const quote = create();
+			await vi.advanceTimersByTimeAsync(400);
+
+			expect(quote.current).toBe(null);
+			expect(quote.noLiquidity).toBe(true);
+			expect(quote.unavailable).toBe(false);
+		});
+
+		it('says the swap couldn’t be quoted, for any other failure', async () => {
+			take.mockRejectedValue(new Error('rpc down'));
+			const quote = create();
+			await vi.advanceTimersByTimeAsync(400);
+
+			expect(quote.current).toBe(null);
+			expect(quote.noLiquidity).toBe(false);
+			expect(quote.unavailable).toBe(true);
+		});
+
+		it('says nothing is wrong while the quote is still being taken', () => {
+			const quote = create();
+
+			expect(quote.loading).toBe(true);
+			expect(quote.noLiquidity).toBe(false);
+			expect(quote.unavailable).toBe(false);
+		});
+
+		it('says neither of a quote that worked', async () => {
+			const quote = create();
+			await vi.advanceTimersByTimeAsync(400);
+
+			expect(quote.noLiquidity).toBe(false);
+			expect(quote.unavailable).toBe(false);
+		});
+	});
+
+	describe('keeping up with the pool', () => {
+		it('takes the quote again every 30 seconds, keeping the old one meanwhile', async () => {
+			const quote = create();
+			await vi.advanceTimersByTimeAsync(400);
+			const reload = deferred<{ bold: bigint }>();
+			take.mockReturnValueOnce(reload.promise);
+
+			await vi.advanceTimersByTimeAsync(30_000);
+			expect(take).toHaveBeenCalledTimes(2);
+			expect(quote.current).toEqual({ bold: 10_000n, amount: 1n, leverage: 2 });
+
+			reload.resolve({ bold: 10_100n });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(quote.current).toEqual({ bold: 10_100n, amount: 1n, leverage: 2 });
+		});
+
+		it('keeps the quote it has when the reload fails', async () => {
+			const quote = create();
+			await vi.advanceTimersByTimeAsync(400);
+			take.mockRejectedValueOnce(new Error('rpc down'));
+
+			await vi.advanceTimersByTimeAsync(30_000);
+
+			expect(take).toHaveBeenCalledTimes(2);
+			expect(quote.current).toEqual({ bold: 10_000n, amount: 1n, leverage: 2 });
+			// There is a quote to go on with, so the swap is not unavailable
+			expect(quote.unavailable).toBe(false);
+		});
+
+		it('stops reloading once the form is gone', async () => {
+			create();
+			await vi.advanceTimersByTimeAsync(400);
+			destroy?.();
+			destroy = undefined;
+
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(take).toHaveBeenCalledTimes(1);
+		});
+	});
+});

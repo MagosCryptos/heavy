@@ -13,7 +13,7 @@
 		getLtv,
 		getPositionRisk,
 		toRiskBadgeLevel,
-		requiresRiskAcknowledgment,
+		riskAllowsSubmit,
 		batchCollateralRatioMessage
 	} from '#lib/utils/risk.js';
 	import {
@@ -316,9 +316,7 @@
 			!hasInvalidInput &&
 			collateralError === '' &&
 			debtError === '' &&
-			(!requiresRiskAcknowledgment(shownStatus) || acknowledged) &&
-			shownStatus !== 'liquidatable' &&
-			shownStatus !== 'underwater' &&
+			riskAllowsSubmit(shownStatus, acknowledged) &&
 			isValidRemoval &&
 			isValidResultingPosition &&
 			ccrBlock === null

@@ -8,6 +8,8 @@ import {
 	getPositionRisk,
 	toRiskBadgeLevel,
 	requiresRiskAcknowledgment,
+	isPastLiquidation,
+	riskAllowsSubmit,
 	REDEMPTION_RISK,
 	BRANCH_MCR
 } from '#lib/utils/risk.js';
@@ -220,6 +222,43 @@ describe('Risk Utilities', () => {
 			expect(requiresRiskAcknowledgment('liquidatable')).toBe(false);
 			expect(requiresRiskAcknowledgment('underwater')).toBe(false);
 			expect(requiresRiskAcknowledgment(null)).toBe(false);
+		});
+	});
+
+	describe('isPastLiquidation', () => {
+		it('is true once the position would be liquidated', () => {
+			expect(isPastLiquidation('liquidatable')).toBe(true);
+			expect(isPastLiquidation('underwater')).toBe(true);
+		});
+
+		it('is false for the rest', () => {
+			expect(isPastLiquidation('healthy')).toBe(false);
+			expect(isPastLiquidation('at-risk')).toBe(false);
+			expect(isPastLiquidation(null)).toBe(false);
+		});
+	});
+
+	describe('riskAllowsSubmit', () => {
+		it('lets a healthy position, or one with no status yet, through', () => {
+			expect(riskAllowsSubmit('healthy', false)).toBe(true);
+			expect(riskAllowsSubmit(null, false)).toBe(true);
+		});
+
+		it('holds an at-risk one until it is acknowledged', () => {
+			expect(riskAllowsSubmit('at-risk', false)).toBe(false);
+			expect(riskAllowsSubmit('at-risk', true)).toBe(true);
+		});
+
+		// An acknowledgment left ticked can't carry a position over the line
+		it('refuses one past liquidation, acknowledged or not', () => {
+			for (const status of ['liquidatable', 'underwater'] as const) {
+				expect(riskAllowsSubmit(status, false)).toBe(false);
+				expect(riskAllowsSubmit(status, true)).toBe(false);
+			}
+		});
+
+		it('does not need an acknowledgment of a healthy position', () => {
+			expect(riskAllowsSubmit('healthy', true)).toBe(true);
 		});
 	});
 

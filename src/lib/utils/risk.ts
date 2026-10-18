@@ -247,3 +247,19 @@ export function batchCollateralRatioMessage(branchId: number): string {
 export function requiresRiskAcknowledgment(status: LoanStatus): boolean {
 	return status === 'at-risk';
 }
+
+/**
+ * Past the liquidation threshold: the position would be liquidated at once,
+ * so a form refuses it rather than asking for an acknowledgment.
+ */
+export function isPastLiquidation(status: LoanStatus): boolean {
+	return status === 'liquidatable' || status === 'underwater';
+}
+
+/**
+ * Whether the position's risk lets a form submit: an at-risk one needs the
+ * user's acknowledgment, and one past liquidation is refused outright.
+ */
+export function riskAllowsSubmit(status: LoanStatus, acknowledged: boolean): boolean {
+	return !isPastLiquidation(status) && (!requiresRiskAcknowledgment(status) || acknowledged);
+}

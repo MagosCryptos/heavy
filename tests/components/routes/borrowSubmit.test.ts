@@ -631,6 +631,47 @@ describe('borrow form: typed amounts to calldata', () => {
 				MOUNT_TEST_TIMEOUT
 			);
 
+			// The field says why, beside the disabled button
+			it(
+				'says why a typed rate is refused',
+				async () => {
+					const target = await mountPage();
+					fill(target, ['1', '2000', '5.x']);
+					await tick();
+
+					expect(target.textContent).toContain('Enter a number');
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'opens into the delegate’s batch, and into none with a typed rate',
+				async () => {
+					const submitForm = (target: HTMLElement) =>
+						target
+							.querySelector('form')!
+							.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+					const manual = await mountPage();
+					fill(manual, ['1', '2000', '5']);
+					await tick();
+					submitForm(manual);
+					await tick();
+					expect(mockStartFlow.mock.calls[0][0].batchManager).toBeUndefined();
+					cleanup?.();
+
+					const delegated = await mountPage();
+					fill(delegated, ['1', '2000', '5']);
+					await tick();
+					await pickDelegate(delegated);
+					await vi.waitFor(() => expect(submitButton(delegated).disabled).toBe(false));
+					submitForm(delegated);
+					await tick();
+					expect(mockStartFlow.mock.calls[1][0].batchManager).toBe(DELEGATE_ADDRESS);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
 			it(
 				'wants a delegate picked once Delegate is chosen, and then lets it open',
 				async () => {
@@ -665,6 +706,56 @@ describe('borrow form: typed amounts to calldata', () => {
 							DELEGATE_ADDRESS
 						)
 					);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+		});
+
+		// The batch's minimum is what a delegated open falls short of; past
+		// liquidation it is the risk that is said, and without a price nothing is
+		describe('the batch minimum', () => {
+			it(
+				'is not blamed for a loan that is already liquidatable',
+				async () => {
+					const target = await mountPage();
+					// $2,500 against 2,400 BOLD: 104%, under the 110% minimum
+					fill(target, ['1', '2400', '5']);
+					await tick();
+					await pickDelegate(target);
+
+					expect(target.textContent).not.toContain('Loans in a batch');
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			// wstETH loans start at MCR 120%, so a batch's minimum there is 130%
+			it(
+				'is the branch’s own',
+				async () => {
+					collateral = 'wsteth';
+					const target = await mountPage();
+					// $3,000 against 2,400 BOLD: 125%, over 120% and under 130%
+					fill(target, ['1', '2400', '5']);
+					await tick();
+					await pickDelegate(target);
+
+					expect(target.textContent).toContain(
+						'Loans in a batch need a collateral ratio of at least 130%.'
+					);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'is not judged without a price',
+				async () => {
+					priceMissing = true;
+					const target = await mountPage();
+					fill(target, ['1', '2000', '5']);
+					await tick();
+					await pickDelegate(target);
+
+					expect(target.textContent).not.toContain('Loans in a batch');
 				},
 				MOUNT_TEST_TIMEOUT
 			);

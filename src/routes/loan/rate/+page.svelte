@@ -39,7 +39,7 @@
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { ccrRestriction } from '#lib/utils/ccr.js';
 	import { formatNumber } from '#lib/utils/format.js';
-	import { isValidInterestRate, meetsMinCollateralRatio } from '#lib/validation/position.js';
+	import { isValidInterestRate, isBelowBatchFloor } from '#lib/validation/position.js';
 	import { batchCollateralRatioMessage, getRedemptionRisk } from '#lib/utils/risk.js';
 	import type { BranchId } from '#lib/types/index.js';
 	import { getLoanContext } from '../+layout.svelte';
@@ -242,15 +242,12 @@
 		prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null
 	);
 	const belowBatchFloor = $derived(
-		rateMode === 'delegate' &&
-			selectedDelegate !== null &&
-			collateralPrice !== null &&
-			!meetsMinCollateralRatio(
-				loan.collateralAmount * collateralPrice,
-				currentDebt + (upfrontFee.current === null ? 0 : toFloat(upfrontFee.current)),
-				loan.branchId,
-				true
-			)
+		isBelowBatchFloor(
+			rateMode === 'delegate' && selectedDelegate !== null,
+			collateralPrice === null ? null : loan.collateralAmount * collateralPrice,
+			currentDebt + (upfrontFee.current === null ? 0 : toFloat(upfrontFee.current)),
+			loan.branchId
+		)
 	);
 
 	// The changes that charge the upfront fee, and with it BorrowerOperations'

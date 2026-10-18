@@ -596,6 +596,45 @@ describe('multiply form: preview and submit from the quote', () => {
 				MOUNT_TEST_TIMEOUT
 			);
 
+			// The field says why, beside the disabled button
+			it(
+				'says why a typed rate is refused',
+				async () => {
+					const target = await ready();
+					await open(target);
+
+					const rateInput = [
+						...target.querySelectorAll<HTMLInputElement>('input[inputmode="decimal"]')
+					].at(-1)!;
+					setInput(rateInput, '5.x');
+					await tick();
+
+					expect(target.textContent).toContain('Enter a number');
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'opens into the delegate’s batch, and into none with a typed rate',
+				async () => {
+					const manual = await ready();
+					await open(manual);
+					submit(manual);
+					await tick();
+					expect(mockStartFlow.mock.calls[0][0].batchManager).toBeUndefined();
+					cleanup?.();
+
+					const delegated = await ready();
+					await open(delegated);
+					await pickDelegate(delegated);
+					await open(delegated);
+					submit(delegated);
+					await tick();
+					expect(mockStartFlow.mock.calls[1][0].batchManager).toBe(DELEGATE_ADDRESS);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
 			it(
 				'wants a delegate picked once Delegate is chosen, and then lets it open',
 				async () => {
@@ -634,16 +673,82 @@ describe('multiply form: preview and submit from the quote', () => {
 			);
 		});
 
+		describe('the swap quote', () => {
+			it(
+				'says Quoting on the button until the quote arrives',
+				async () => {
+					let release!: (quote: ReturnType<typeof quoted>) => void;
+					mockCalculateLeverageParams.mockReturnValue(
+						new Promise((resolve) => (release = resolve))
+					);
+					const target = await mountPage();
+					setInput(deposit(target), '5');
+					setInput(target.querySelector('input[type="range"]'), '2');
+					await vi.waitFor(
+						() => expect(submitButton(target).textContent).toContain('Quoting...'),
+						QUOTE_WAIT
+					);
+					expect(submitButton(target).disabled).toBe(true);
+
+					release(quoted());
+					await open(target);
+					expect(submitButton(target).textContent).toContain('Open Leveraged Position');
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'says when the swap cannot be quoted, and stays closed',
+				async () => {
+					const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+					mockCalculateLeverageParams.mockRejectedValue(new Error('rpc down'));
+					const target = await mountPage();
+					setInput(deposit(target), '5');
+					setInput(target.querySelector('input[type="range"]'), '2');
+
+					await vi.waitFor(
+						() => expect(target.textContent).toContain('Quote unavailable'),
+						QUOTE_WAIT
+					);
+					expect(submitButton(target).disabled).toBe(true);
+					logged.mockRestore();
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+		});
+
 		describe('what the page does not know', () => {
 			it(
 				'cannot open on a shut-down branch',
 				async () => {
 					isShutdown = true;
 					const target = await ready();
-					await tick();
+					// Past the 400 ms the quote waits for typing to pause
+					await new Promise((resolve) => setTimeout(resolve, 600));
 
 					// No quote is taken for a shut-down branch either
+					expect(mockCalculateLeverageParams).not.toHaveBeenCalled();
 					expect(submitButton(target).disabled).toBe(true);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			// Past liquidation it is the risk that is said, not the batch minimum
+			it(
+				'does not blame the batch for a position that is already liquidatable',
+				async () => {
+					// 10 ETH ($20,000) against 21,000 BOLD: 95%, under the 110% minimum
+					mockCalculateLeverageParams.mockResolvedValue(quoted({ boldAmount: 21_000n * E18 }));
+					const target = await mountPage();
+					setInput(deposit(target), '5');
+					setInput(target.querySelector('input[type="range"]'), '2');
+					await vi.waitFor(
+						() => expect(summaryValue(target, 'Debt')).toBe('21,000.00 BOLD'),
+						QUOTE_WAIT
+					);
+					await pickDelegate(target);
+
+					expect(target.textContent).not.toContain('Not enough collateral for a batch');
 				},
 				MOUNT_TEST_TIMEOUT
 			);

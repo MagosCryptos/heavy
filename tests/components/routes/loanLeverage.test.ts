@@ -3,6 +3,7 @@ import { flushSync } from 'svelte';
 import type { FormattedTrove } from '#lib/graphql/index.js';
 import type { LoanView } from '#lib/troves/loanView.js';
 import type { BranchTotals } from '#lib/utils/ccr.js';
+import type { BranchId } from '#lib/types/index.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
@@ -44,8 +45,8 @@ function makeLoan(trove: FormattedTrove): LoanView {
 	return {
 		id: trove.id,
 		troveId: trove.troveId,
-		branchId: 0,
-		collateralSymbol: 'ETH',
+		branchId: trove.collateralIndex as BranchId,
+		collateralSymbol: trove.collateralSymbol,
 		collateralAmount: Number(trove.deposit) / 1e18,
 		debtAmount: Number(trove.debt) / 1e18,
 		interestRate: trove.interestRatePercent,
@@ -58,6 +59,9 @@ function makeLoan(trove: FormattedTrove): LoanView {
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockQuoteLeverageChange: ReturnType<typeof vi.fn>;
+// The ETH price (null = none); the oracle's raw price is read apart from it
+let livePrice: number | null;
+let rawPrice: bigint | null;
 // The branch's totals in the safety-mode store; null = never read
 let branchTotals: BranchTotals | null;
 
@@ -133,6 +137,8 @@ describe('loan leverage page', () => {
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		mockQuoteLeverageChange = vi.fn();
 		branchTotals = null;
+		livePrice = 2000;
+		rawPrice = 2000n * E18;
 
 		vi.doMock(
 			'#lib/stores/index.js',
@@ -145,7 +151,7 @@ describe('loan leverage page', () => {
 						connect: vi.fn(),
 						onContextChange: () => () => {}
 					},
-					prices: { getPrice: () => 2000, getRawPrice: () => 2000n * E18 },
+					prices: { getPrice: () => livePrice, getRawPrice: () => rawPrice },
 					troves: { fetchLiveData: vi.fn() },
 					safetyMode: { getBranchTotals: () => branchTotals }
 				}) satisfies StoresMock
@@ -624,6 +630,204 @@ describe('loan leverage page', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+	// What holds a lever up back, each pinned on its own (backlog N45: the
+	// gates are about to move out of the page). 10 ETH against 10,000 BOLD at
+	// $2,000, levered to 3x: 15 ETH ($30,000) against 10,000 BOLD plus the quote.
+	describe('what holds a lever up back', () => {
+		const BATCH_ALERT = 'Not enough collateral for a batch';
+		const batched = () =>
+			makeTrove({ isInBatch: true, batchManager: '0x3333333333333333333333333333333333333333' });
+		const levered = async (trove: FormattedTrove, bold: bigint) => {
+			mockQuoteLeverageChange.mockResolvedValue({ boldAmount: bold * E18, priceImpact: 0 });
+			const target = await mountPage(trove);
+			setLeverage(target, '3');
+			await vi.waitFor(
+				() =>
+					expect(stat(target, 'Debt')).toBe(`${(10_000n + bold).toLocaleString('en-US')}.00 BOLD`),
+				QUOTE_WAIT
+			);
+			return target;
+		};
+
+		it(
+			'can be opened by acknowledging an at-risk result',
+			async () => {
+				// 85%: over the 83.3% line, under the 90.9% one
+				const target = await levered(makeTrove(), 15_500n);
+				expect(adjustButton(target).disabled).toBe(true);
+
+				target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+				await vi.waitFor(() => expect(adjustButton(target).disabled).toBe(false));
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// 28,000 BOLD against $30,000: 107%, under the 110% minimum
+		it(
+			'refuses a lever up that ends liquidatable, with no acknowledgment to give',
+			async () => {
+				const target = await levered(makeTrove(), 18_000n);
+
+				expect(target.querySelector('input[type="checkbox"]')).toBeNull();
+				await tick();
+				expect(adjustButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// 25,500 BOLD against $30,000: 117.6%, over MCR but under a batch's 120%
+		it(
+			'refuses a batched lever up under MCR + BCR, acknowledged or not',
+			async () => {
+				const target = await levered(batched(), 15_500n);
+
+				expect(target.textContent).toContain(BATCH_ALERT);
+				target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+				await tick();
+				expect(adjustButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// wstETH loans start at MCR 120%, so a batch's minimum there is 130%
+		it(
+			'holds a batched lever up to the minimum of its own branch',
+			async () => {
+				// $30,000 against 24,000 BOLD: 125%, over 120% and under 130%
+				const target = await levered(
+					makeTrove({
+						collateralIndex: 1,
+						collateralSymbol: 'WSTETH',
+						isInBatch: true,
+						batchManager: '0x3333333333333333333333333333333333333333'
+					}),
+					14_000n
+				);
+
+				expect(target.textContent).toContain(BATCH_ALERT);
+				expect(target.textContent).toContain('at least 130%');
+				// The quote is for that branch's pool
+				expect(mockQuoteLeverageChange).toHaveBeenCalledWith('up', 5n * E18, 1);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'leaves the batch minimum to a loan that is in a batch',
+			async () => {
+				const target = await levered(makeTrove(), 15_500n);
+
+				expect(target.textContent).not.toContain(BATCH_ALERT);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// Past liquidation it is the risk that is said, not the batch
+		it(
+			'does not blame the batch for a lever up that ends liquidatable',
+			async () => {
+				const target = await levered(batched(), 18_000n);
+
+				expect(target.textContent).not.toContain(BATCH_ALERT);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'does not judge the batch minimum without a price',
+			async () => {
+				livePrice = null;
+				mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 15_500n * E18, priceImpact: 0 });
+				const target = await mountPage(batched());
+				setLeverage(target, '3');
+				await vi.waitFor(() => expect(mockQuoteLeverageChange).toHaveBeenCalled(), QUOTE_WAIT);
+				await tick();
+
+				expect(target.textContent).not.toContain(BATCH_ALERT);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// 10 ETH against 17,400 BOLD is 114.9%, under a batch's 120%: the loan
+		// is already there, and a slider left where it started changes nothing
+		it(
+			'says nothing of the batch minimum while the target is the current leverage',
+			async () => {
+				const target = await mountPage(
+					makeTrove({
+						isInBatch: true,
+						batchManager: '0x3333333333333333333333333333333333333333',
+						debt: 17_400n * E18
+					})
+				);
+				await tick();
+
+				expect(target.textContent).not.toContain(BATCH_ALERT);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
+	describe('the swap quote', () => {
+		// A slider that has not moved asks the exchange for nothing. At 10,300
+		// BOLD the position is 2.06x and the slider rests at 2.1x: a flash loan
+		// of 0.185 ETH, but a change too small to make.
+		it(
+			'is not taken for a target that is the current leverage',
+			async () => {
+				await mountPage(makeTrove({ debt: 10_300n * E18 }));
+				await new Promise((resolve) => setTimeout(resolve, 600));
+
+				expect(mockQuoteLeverageChange).not.toHaveBeenCalled();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// Without the oracle's own price there is no flash loan to size
+		it(
+			'is not taken when the flash loan cannot be sized',
+			async () => {
+				rawPrice = null;
+				const target = await mountPage();
+				setLeverage(target, '3');
+				await new Promise((resolve) => setTimeout(resolve, 600));
+
+				expect(mockQuoteLeverageChange).not.toHaveBeenCalled();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'is not taken for a loan the zapper cannot lever',
+			async () => {
+				const target = await mountPage(makeTrove(), { leverable: false });
+				setLeverage(target, '3');
+				await new Promise((resolve) => setTimeout(resolve, 600));
+
+				expect(mockQuoteLeverageChange).not.toHaveBeenCalled();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'says when the swap cannot be quoted, and stays closed',
+			async () => {
+				const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+				mockQuoteLeverageChange.mockRejectedValue(new Error('rpc down'));
+				const target = await mountPage();
+				setLeverage(target, '3');
+
+				await vi.waitFor(
+					() => expect(target.textContent).toContain("The swap couldn't be quoted"),
+					QUOTE_WAIT
+				);
+				expect(adjustButton(target).disabled).toBe(true);
+				logged.mockRestore();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
 	// In Safety Mode, a lever up borrows, which BorrowerOperations refuses
 	// unless it brings the branch back to CCR; a lever down sells collateral,
 	// and is refused unless the sale returns its oracle value (:1409). Both

@@ -3,6 +3,7 @@ import {
 	isValidInterestRate,
 	meetsMinDebt,
 	meetsMinCollateralRatio,
+	isBelowBatchFloor,
 	MIN_DEBT_BOLD,
 	MIN_INTEREST_RATE_PCT,
 	MAX_INTEREST_RATE_PCT
@@ -59,5 +60,30 @@ describe('meetsMinCollateralRatio', () => {
 		expect(meetsMinCollateralRatio(2400, 2000, 0, true)).toBe(true); // 120%
 		expect(meetsMinCollateralRatio(2599, 2000, 1, true)).toBe(false);
 		expect(meetsMinCollateralRatio(2600, 2000, 2, true)).toBe(true); // 130%
+	});
+});
+
+describe('isBelowBatchFloor', () => {
+	// ETH: MCR 110%, so a batch asks for 120%
+	it('is true under MCR + BCR in a batch, though above MCR', () => {
+		expect(isBelowBatchFloor(true, 2318, 2000, 0)).toBe(true); // 115.9%
+		expect(isBelowBatchFloor(true, 2400, 2000, 0)).toBe(false); // 120%
+	});
+
+	it('is about the batch only', () => {
+		expect(isBelowBatchFloor(false, 2318, 2000, 0)).toBe(false);
+	});
+
+	it('uses the branch’s own minimum', () => {
+		expect(isBelowBatchFloor(true, 2599, 2000, 1)).toBe(true);
+		expect(isBelowBatchFloor(true, 2600, 2000, 1)).toBe(false);
+	});
+
+	it('is not judged without a collateral value', () => {
+		expect(isBelowBatchFloor(true, null, 2000, 0)).toBe(false);
+	});
+
+	it('is false for a position with no debt', () => {
+		expect(isBelowBatchFloor(true, 0, 0, 0)).toBe(false);
 	});
 });

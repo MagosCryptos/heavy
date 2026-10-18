@@ -25,6 +25,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 	validation: ['utils'],
 	about: ['types', 'web3'],
 	leverage: ['types', 'utils', 'web3'],
+	forms: ['stores', 'types', 'utils', 'validation', 'web3'],
 	earn: ['types', 'utils', 'web3'],
 	governance: ['types', 'utils', 'web3'],
 	sbold: ['abi', 'types', 'utils', 'web3'],

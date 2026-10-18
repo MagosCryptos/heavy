@@ -21,11 +21,11 @@
 		predictOpenUpfrontFeeFor,
 		type OpenBorrowRequest
 	} from '#lib/transactions/index.js';
-	import { readCollateralBalance } from '#lib/web3/index.js';
-	import { findBranch, isWethBranch } from '#lib/web3/env.js';
+	import { CollateralDeposit, RateChoice } from '#lib/forms/openLoan.svelte.js';
+	import { findBranch } from '#lib/web3/env.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
-	import { parseEther, formatEther, maxUint256 } from 'viem';
-	import type { BranchId, Address, CollateralSymbol } from '#lib/types/index.js';
+	import { maxUint256 } from 'viem';
+	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import {
 		getBranchMCR,
 		getLoanDetails,
@@ -33,24 +33,15 @@
 		getLtv,
 		getPositionRisk,
 		toRiskBadgeLevel,
-		requiresRiskAcknowledgment,
+		riskAllowsSubmit,
+		isPastLiquidation,
 		batchCollateralRatioMessage
 	} from '#lib/utils/risk.js';
-	import {
-		meetsMinDebt,
-		meetsMinCollateralRatio,
-		isValidInterestRate
-	} from '#lib/validation/position.js';
-	import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol.js';
+	import { meetsMinDebt, isBelowBatchFloor } from '#lib/validation/position.js';
 	import { ccrRestriction } from '#lib/utils/ccr.js';
-	import {
-		exceedsBalance,
-		insufficientBalanceMessage,
-		GAS_DEPOSIT_MESSAGE
-	} from '#lib/validation/balance.js';
+	import { GAS_DEPOSIT_MESSAGE } from '#lib/validation/balance.js';
 	import {
 		parseDecimal,
-		parseRatePercent,
 		toFloat,
 		isInvalidNumber,
 		INVALID_NUMBER_MESSAGE
@@ -59,8 +50,6 @@
 	const collateral = $derived(page.params.collateral?.toUpperCase() ?? 'ETH');
 
 	const branchId = $derived(findBranch(collateral)?.id ?? 0);
-	// Native ETH in and out, through the WETH zapper
-	const wethBranch = $derived(isWethBranch(branchId));
 
 	// An unknown collateral param would otherwise fall through to branch 0 (ETH)
 	// while the form still shows the bogus symbol — redirect to the ETH form.
@@ -78,11 +67,9 @@
 	onMount(() => liquityStats.ensureLoaded());
 
 	// Form state
-	let depositAmount = $state('');
+	const deposit = new CollateralDeposit({ branchId: () => branchId, symbol: () => collateral });
 	let borrowAmount = $state('');
-	let interestRate = $state('5.5');
-	let interestMode = $state<'manual' | 'delegate'>('manual');
-	let selectedDelegate = $state<Address | null>(null);
+	const rate = new RateChoice();
 	const submit = new FlowAction();
 
 	// Real price from the price feed — without it the risk preview would be
@@ -92,60 +79,13 @@
 	);
 	const hasPrice = $derived(collateralPrice !== null);
 
-	// The user's real collateral balance backs the Max button. ETH is the
-	// native balance (opened via the raw-ETH zapper); LSTs are the branch
-	// CollToken. Null (Max hidden) until a balance is known.
-	const collateralBalance = new AsyncValue(
-		() => {
-			const account = wallet.address;
-			const bid = branchId as BranchId;
-			return account ? () => readCollateralBalance(bid, account) : null;
-		},
-		{ label: 'fetch collateral balance' }
-	);
-	// On the ETH branch the deposit is sent as native msg.value alongside the
-	// 0.0375 ETH gas compensation plus tx gas, so Max must leave that headroom
-	// or the open reverts with insufficient funds. LSTs pay gas comp in ETH
-	// separately, so their full CollToken balance is spendable.
-	const ETH_MAX_RESERVE = ETH_GAS_COMPENSATION + parseEther('0.01');
-	const maxCollateral = $derived.by(() => {
-		const balance = collateralBalance.current;
-		if (balance === null) return '';
-		if (wethBranch) {
-			const usable = balance > ETH_MAX_RESERVE ? balance - ETH_MAX_RESERVE : 0n;
-			return formatEther(usable);
-		}
-		return formatEther(balance);
-	});
-
-	// The open spends the collateral and a 0.0375 ETH gas deposit. On the ETH
-	// branch both come out of the ETH balance; an LST open pulls the token
-	// and sends the gas deposit as ETH. Short of either, an LST approval
-	// would mine and the open would then revert.
-	const depositError = $derived.by(() => {
-		if (isInvalidNumber(depositAmount)) return INVALID_NUMBER_MESSAGE;
-		const balance = collateralBalance.current;
-		if (exceedsBalance(depositWei, balance)) return insufficientBalanceMessage(collateral);
-		if (wethBranch && depositWei !== null && depositWei > 0n) {
-			if (exceedsBalance(depositWei + ETH_GAS_COMPENSATION, balance)) return GAS_DEPOSIT_MESSAGE;
-		}
-		return '';
-	});
-	const lacksGasDeposit = $derived(
-		!wethBranch && wallet.ethBalance !== undefined && wallet.ethBalance < ETH_GAS_COMPENSATION
-	);
-
 	// What the user typed, parsed exactly; null when a field isn't a number.
 	// Validation and calldata use these; the floats below are for display.
-	const depositWei = $derived(parseDecimal(depositAmount));
 	const borrowWei = $derived(parseDecimal(borrowAmount));
-	const rateFraction = $derived(parseRatePercent(interestRate));
-	const depositNumber = $derived(depositWei === null ? 0 : toFloat(depositWei));
 	const borrowValue = $derived(borrowWei === null ? 0 : toFloat(borrowWei));
-	const ratePercent = $derived(rateFraction === null ? null : toFloat(rateFraction, 16));
 
 	// Calculations
-	const depositValue = $derived(collateralPrice !== null ? depositNumber * collateralPrice : null);
+	const depositValue = $derived(collateralPrice !== null ? deposit.number * collateralPrice : null);
 	// Debt in wei for the interest-rate readouts
 	const borrowDebtWei = $derived(borrowWei ?? 0n);
 
@@ -157,13 +97,13 @@
 	const upfrontFee = new AsyncValue(
 		() => {
 			const debt = borrowDebtWei;
-			const rate = rateFraction;
+			const fraction = rate.fraction;
 			const bid = branchId as BranchId;
 			// Delegating joins a batch, which the plain predictor doesn't model —
 			// pass the manager so the batch-aware predictor is used instead.
-			const batch = interestMode === 'delegate' ? selectedDelegate : null;
-			if (!meetsMinDebt(borrowValue) || rate === null || rate === 0n) return null;
-			return () => predictOpenUpfrontFeeFor(bid, debt, rate, batch);
+			const batch = rate.batchManager;
+			if (!meetsMinDebt(borrowValue) || fraction === null || fraction === 0n) return null;
+			return () => predictOpenUpfrontFeeFor(bid, debt, fraction, batch);
 		},
 		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
 	);
@@ -175,18 +115,18 @@
 	);
 	// Nothing to assess until a deposit is typed. A deposit of 0 against debt
 	// is liquidatable, not "low".
-	const hasDeposit = $derived(depositWei !== null);
+	const hasDeposit = $derived(deposit.wei !== null);
 	const mcr = $derived(getBranchMCR(branchId));
 	const ltv = $derived.by(() => {
 		const fraction =
-			collateralPrice !== null ? getLtv(depositNumber, debtValue, collateralPrice) : null;
+			collateralPrice !== null ? getLtv(deposit.number, debtValue, collateralPrice) : null;
 		return fraction === null ? null : fraction * 100;
 	});
 	// null without a deposit and a debt: shown as —, not as a price of $0.00
-	const liquidationPrice = $derived(getLiquidationPrice(depositNumber, debtValue, mcr));
+	const liquidationPrice = $derived(getLiquidationPrice(deposit.number, debtValue, mcr));
 	const riskLevel = $derived.by(() => {
 		if (!hasDeposit) return null;
-		const risk = getPositionRisk(depositNumber, debtValue, collateralPrice, branchId);
+		const risk = getPositionRisk(deposit.number, debtValue, collateralPrice, branchId);
 		return risk === null ? null : toRiskBadgeLevel(risk);
 	});
 
@@ -195,9 +135,9 @@
 	// below and mirrors the reference frontend's agreeToLiquidationRisk flow.
 	const loanDetails = $derived(
 		getLoanDetails(
-			hasDeposit ? depositNumber : null,
+			hasDeposit ? deposit.number : null,
 			debtValue || null,
-			ratePercent || null,
+			rate.percent || null,
 			mcr,
 			collateralPrice
 		)
@@ -209,19 +149,16 @@
 	// MCR + BCR rather than MCR (ICRBelowMCRPlusBCR). Liquidation is still at
 	// MCR, so this is a floor of its own, not a risk level.
 	const belowBatchFloor = $derived(
-		interestMode === 'delegate' &&
-			depositValue !== null &&
-			debtValue > 0 &&
-			!meetsMinCollateralRatio(depositValue, debtValue, branchId, true)
+		isBelowBatchFloor(rate.mode === 'delegate', depositValue, debtValue, branchId)
 	);
 
 	// A new loan must leave the branch's collateral ratio at CCR or above, in
 	// Safety Mode too (BorrowerOperations :360). Without a fee prediction yet,
 	// the loan is judged without it; the simulation is the backstop.
 	const ccrBlock = $derived(
-		depositWei !== null && depositWei > 0n && borrowWei !== null && borrowWei > 0n
+		deposit.wei !== null && deposit.wei > 0n && borrowWei !== null && borrowWei > 0n
 			? ccrRestriction('open', safetyMode.getBranchTotals(branchId), {
-					collIncrease: depositWei,
+					collIncrease: deposit.wei,
 					debtIncrease: borrowWei,
 					upfrontFee: upfrontFee.current ?? 0n
 				})
@@ -233,21 +170,17 @@
 		wallet.isConnected &&
 			!isShutdown &&
 			hasPrice &&
-			depositWei !== null &&
-			depositWei > 0n &&
-			depositError === '' &&
-			!lacksGasDeposit &&
+			deposit.wei !== null &&
+			deposit.wei > 0n &&
+			deposit.error === '' &&
+			!deposit.lacksGasDeposit &&
 			borrowWei !== null &&
 			meetsMinDebt(borrowValue) &&
 			// Manual mode validates the typed rate; delegate mode requires a selection.
-			(interestMode === 'delegate'
-				? selectedDelegate !== null
-				: ratePercent !== null && isValidInterestRate(ratePercent)) &&
+			rate.isValid &&
 			// Require an explicit acknowledgment for an at-risk open, and block
 			// outright when the position would be liquidatable or underwater
-			(!requiresRiskAcknowledgment(status) || acknowledged) &&
-			status !== 'liquidatable' &&
-			status !== 'underwater' &&
+			riskAllowsSubmit(status, acknowledged) &&
 			!belowBatchFloor &&
 			ccrBlock === null
 	);
@@ -257,21 +190,22 @@
 
 		const account = wallet.address;
 		if (!account || !isValidForm || isShutdown) return;
-		if (depositWei === null || borrowWei === null) return;
+		const collateralAmount = deposit.wei;
+		if (collateralAmount === null || borrowWei === null) return;
 		// Manual mode was validated above. Delegating, the flow sends a zero
 		// rate on-chain and takes the batch's own for the insertion hints.
-		const interestRateBn = rateFraction ?? 0n;
+		const interestRateBn = rate.fraction ?? 0n;
 
 		await submit.run('borrow', async () => {
 			const request: OpenBorrowRequest = {
 				flowId: 'openBorrow',
 				account,
 				branchId,
-				collateralAmount: depositWei,
+				collateralAmount,
 				borrowAmount: borrowWei,
 				interestRate: interestRateBn,
 				maxUpfrontFee: maxUint256,
-				batchManager: interestMode === 'delegate' && selectedDelegate ? selectedDelegate : undefined
+				batchManager: rate.batchManager ?? undefined
 			};
 
 			const flowDef = getOpenBorrowFlowDefinition(request);
@@ -279,10 +213,9 @@
 				// The amounts stayed in the form after the loan opened, one click
 				// away from opening a second one
 				onSuccess: () => {
-					depositAmount = '';
+					deposit.reset();
 					borrowAmount = '';
 					acknowledged = false;
-					collateralBalance.refresh();
 				}
 			});
 		});
@@ -308,15 +241,15 @@
 
 		<!-- Deposit Amount -->
 		<AmountInput
-			bind:value={depositAmount}
+			bind:value={deposit.amount}
 			symbol={collateral}
 			label="Deposit Collateral"
 			secondaryValue={depositValue !== null && depositValue > 0
 				? `$${depositValue.toLocaleString()}`
 				: ''}
-			maxValue={maxCollateral}
+			maxValue={deposit.max}
 			placeholder="0.00"
-			error={depositError}
+			error={deposit.error}
 		/>
 
 		<!-- Borrow Amount -->
@@ -347,14 +280,12 @@
 
 		<!-- Interest Rate -->
 		<InterestRateField
-			bind:value={interestRate}
-			bind:mode={interestMode}
+			bind:value={rate.text}
+			bind:mode={rate.mode}
 			{branchId}
 			debt={borrowDebtWei}
-			error={interestMode === 'manual' && isInvalidNumber(interestRate, 16)
-				? INVALID_NUMBER_MESSAGE
-				: ''}
-			onDelegateChange={(delegate) => (selectedDelegate = delegate.address)}
+			error={rate.error}
+			onDelegateChange={(delegate) => (rate.delegate = delegate.address)}
 		/>
 
 		<RedemptionInfo />
@@ -383,7 +314,7 @@
 				<div class="summary-item">
 					<span class="summary-label">Interest Rate</span>
 					<span class="summary-value">
-						<Amount value={rateFraction} units={16} decimals={2} suffix="%" />
+						<Amount value={rate.fraction} units={16} decimals={2} suffix="%" />
 					</span>
 				</div>
 				<div class="summary-item">
@@ -407,7 +338,7 @@
 			</div>
 		</div>
 
-		{#if lacksGasDeposit}
+		{#if deposit.lacksGasDeposit}
 			<Alert variant="error" title="Not enough ETH">{GAS_DEPOSIT_MESSAGE}</Alert>
 		{/if}
 
@@ -432,7 +363,7 @@
 		<!-- Liquidation-risk acknowledgment gate -->
 		<RiskAcknowledgment {status} bind:acknowledged />
 
-		{#if belowBatchFloor && status !== 'liquidatable' && status !== 'underwater'}
+		{#if belowBatchFloor && !isPastLiquidation(status)}
 			<Alert variant="error" title="Not enough collateral for a batch">
 				{batchCollateralRatioMessage(branchId)}
 			</Alert>

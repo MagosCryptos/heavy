@@ -13,32 +13,25 @@
 		type UpdateLeverageRequest
 	} from '#lib/transactions/index.js';
 	import { getMaxLeverageFactor, calculateLeverageFromPosition } from '#lib/utils/leverage.js';
-	import {
-		quoteLeverageChange,
-		InsufficientLiquidityError,
-		type LeverageChangeQuote
-	} from '#lib/leverage/index.js';
-	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
+	import { quoteLeverageChange } from '#lib/leverage/index.js';
+	import { MatchedQuote } from '#lib/leverage/matchedQuote.svelte.js';
+	import type { CollateralSymbol } from '#lib/types/index.js';
 	import {
 		getBranchMCR,
 		getLoanDetails,
 		getLiquidationPrice,
 		getPositionRisk,
 		toRiskBadgeLevel,
-		requiresRiskAcknowledgment,
+		riskAllowsSubmit,
+		isPastLiquidation,
 		batchCollateralRatioMessage
 	} from '#lib/utils/risk.js';
-	import {
-		MIN_DEBT_BOLD,
-		meetsMinDebt,
-		meetsMinCollateralRatio
-	} from '#lib/validation/position.js';
+	import { MIN_DEBT_BOLD, meetsMinDebt, isBelowBatchFloor } from '#lib/validation/position.js';
 	import { toFloat } from '#lib/utils/decimal.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { ccrRestriction } from '#lib/utils/ccr.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import { maxUint256 } from 'viem';
-	import { poll } from '#lib/utils/poll.js';
 
 	const E18 = 10n ** 18n;
 
@@ -127,47 +120,18 @@
 	// price and depth decide it. Each quote carries the loan and the change it
 	// was taken for, and only one that still matches is submitted, so nothing
 	// read after an await can pair one loan's flash loan with another's.
-	type FormQuote = LeverageChangeQuote & {
-		branchId: BranchId;
-		troveId: string;
-		direction: 'up' | 'down';
-		flashLoanAmount: bigint;
-	};
-	const quote = new AsyncValue<FormQuote>(
-		() => {
-			const bid = loan.branchId;
-			const tid = loan.troveId;
-			const dir = direction;
-			const amount = flashLoanAmount;
-			if (!canAdjust || !hasSignificantChange || amount === 0n) return null;
-			return async () => ({
-				...(await quoteLeverageChange(dir, amount, bid)),
-				branchId: bid,
-				troveId: tid,
-				direction: dir,
-				flashLoanAmount: amount
-			});
-		},
-		{ label: 'quote the leverage swap', debounce: 400 }
-	);
-
-	// The quote is padded by 0.05% slippage, which a moving pool uses up in
-	// minutes; a stale one fails its simulation at submit
-	const QUOTE_REFRESH_MS = 30_000;
-	$effect(() => poll(() => quote.refresh(), QUOTE_REFRESH_MS));
-
-	const currentQuote = $derived.by(() => {
-		const q = quote.current;
-		return q &&
-			q.branchId === loan.branchId &&
-			q.troveId === loan.troveId &&
-			q.direction === direction &&
-			q.flashLoanAmount === flashLoanAmount
-			? q
-			: null;
+	const quote = new MatchedQuote({
+		inputs: () => ({
+			branchId: loan.branchId,
+			troveId: loan.troveId,
+			direction,
+			flashLoanAmount
+		}),
+		wanted: () => canAdjust && hasSignificantChange && flashLoanAmount !== 0n,
+		take: ({ direction: dir, flashLoanAmount: amount, branchId: bid }) =>
+			quoteLeverageChange(dir, amount, bid)
 	});
-	const noLiquidity = $derived(quote.error instanceof InsufficientLiquidityError);
-	const quoteUnavailable = $derived(quote.failed && quote.current === null && !noLiquidity);
+	const currentQuote = $derived(quote.current);
 	// The oracle figures stand in until the quote is in
 	const isEstimate = $derived(currentQuote === null);
 
@@ -260,16 +224,12 @@
 	// at-risk cap), but the quote and the fee can carry the debt past it.
 	const isInBatch = $derived(trove?.isInBatch === true);
 	const belowBatchFloor = $derived(
-		isInBatch &&
-			hasPrice &&
-			hasSignificantChange &&
-			projectedDebt > 0 &&
-			!meetsMinCollateralRatio(
-				projectedDeposit * collateralPrice,
-				projectedDebt,
-				loan.branchId,
-				true
-			)
+		isBelowBatchFloor(
+			isInBatch && hasSignificantChange,
+			hasPrice ? projectedDeposit * collateralPrice : null,
+			projectedDebt,
+			loan.branchId
+		)
 	);
 
 	// The branch's collateral-ratio rules, judged on the quote (:1409). In
@@ -309,9 +269,7 @@
 			!hitsMinDebtFloor &&
 			targetLeverage >= 1 &&
 			targetLeverage <= maxLeverage &&
-			(!requiresRiskAcknowledgment(status) || acknowledged) &&
-			status !== 'liquidatable' &&
-			status !== 'underwater' &&
+			riskAllowsSubmit(status, acknowledged) &&
 			!belowBatchFloor &&
 			ccrBlock === null
 	);
@@ -558,12 +516,12 @@
 		</div>
 	{/if}
 
-	{#if noLiquidity && hasSignificantChange}
+	{#if quote.noLiquidity && hasSignificantChange}
 		<Alert variant="error" title="Not enough liquidity">
 			Not enough liquidity for this size. The exchange can't fill the swap, so choose a smaller
 			change.
 		</Alert>
-	{:else if quoteUnavailable && hasSignificantChange}
+	{:else if quote.unavailable && hasSignificantChange}
 		<Alert variant="warning" title="Quote unavailable">
 			The swap couldn't be quoted, so the change can't be made yet. The quote is retried every 30
 			seconds.
@@ -575,7 +533,7 @@
 		<RiskAcknowledgment {status} bind:acknowledged />
 	{/if}
 
-	{#if belowBatchFloor && status !== 'liquidatable' && status !== 'underwater'}
+	{#if belowBatchFloor && !isPastLiquidation(status)}
 		<Alert variant="error" title="Not enough collateral for a batch">
 			{batchCollateralRatioMessage(loan.branchId)}
 		</Alert>

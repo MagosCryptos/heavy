@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Checkbox from '#lib/components/ui/Checkbox.svelte';
 	import Alert from '#lib/components/ui/Alert.svelte';
-	import type { LoanStatus } from '#lib/utils/risk.js';
+	import { isPastLiquidation, type LoanStatus } from '#lib/utils/risk.js';
 
 	type Props = {
 		status: LoanStatus;
@@ -12,7 +12,7 @@
 	let { status, acknowledged = $bindable(false), onchange }: Props = $props();
 
 	const showWarning = $derived(status === 'at-risk');
-	const showError = $derived(status === 'liquidatable' || status === 'underwater');
+	const showError = $derived(isPastLiquidation(status));
 
 	// When the position is no longer at-risk the checkbox unmounts but the
 	// bindable stays true; reset it so a position that later re-enters at-risk

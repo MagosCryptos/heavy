@@ -43,3 +43,21 @@ export function meetsMinCollateralRatio(
 	if (!(collValueUsd > 0)) return false;
 	return collValueUsd / debtBold >= getMinCollateralRatio(branchId, inBatch);
 }
+
+/**
+ * A position in or joining a batch, left under MCR + BCR by the debt and
+ * collateral it is about to have. Without a collateral value (no price) it
+ * isn't judged; the transaction's simulation still catches it.
+ */
+export function isBelowBatchFloor(
+	inBatch: boolean,
+	collValueUsd: number | null,
+	debtBold: number,
+	branchId: number
+): boolean {
+	return (
+		inBatch &&
+		collValueUsd !== null &&
+		!meetsMinCollateralRatio(collValueUsd, debtBold, branchId, true)
+	);
+}
