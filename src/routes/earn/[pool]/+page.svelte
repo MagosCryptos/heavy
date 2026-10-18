@@ -32,13 +32,13 @@
 	} from '#lib/transactions/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { readBoldBalance } from '#lib/web3/index.js';
+	import { walletValue } from '#lib/forms/walletValue.svelte.js';
 	import { findBranch } from '#lib/web3/env.js';
 	import {
 		exceedsBalance,
 		insufficientBalanceMessage,
 		exceedsPositionMessage
 	} from '#lib/validation/balance.js';
-	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { previewSpChange, poolShare } from '#lib/utils/stabilityPool.js';
 	import { formatEther } from 'viem';
 	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
@@ -78,13 +78,7 @@
 
 	// User's BOLD balance backs the deposit Max button and its ceiling;
 	// refreshed after a deposit so Max never serves a stale balance.
-	const boldBalance = new AsyncValue(
-		() => {
-			const account = wallet.address;
-			return account ? () => readBoldBalance(account) : null;
-		},
-		{ label: 'fetch BOLD balance' }
-	);
+	const boldBalance = walletValue('fetch BOLD balance', readBoldBalance);
 
 	// What the user typed, parsed exactly; null when it isn't a number
 	const depositWei = $derived(parseDecimal(depositAmount));

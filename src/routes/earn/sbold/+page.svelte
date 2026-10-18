@@ -17,6 +17,7 @@
 		type SboldRedeemRequest
 	} from '#lib/transactions/index.js';
 	import { readBoldBalance } from '#lib/web3/index.js';
+	import { walletValue } from '#lib/forms/walletValue.svelte.js';
 	import { exceedsBalance, insufficientBalanceMessage } from '#lib/validation/balance.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { formatEther } from 'viem';
@@ -46,13 +47,7 @@
 
 	// User's BOLD balance feeds the deposit Max button; refreshed after
 	// deposits/redemptions so Max never serves a stale balance
-	const boldBalance = new AsyncValue(
-		() => {
-			const account = wallet.address;
-			return account ? () => readBoldBalance(account) : null;
-		},
-		{ label: 'fetch BOLD balance' }
-	);
+	const boldBalance = walletValue('fetch BOLD balance', readBoldBalance);
 
 	const tabs = [
 		{ id: 'deposit', label: 'Deposit' },

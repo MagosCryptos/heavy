@@ -1,19 +1,12 @@
 <script lang="ts">
 	import { Icon, InfoBanner } from '#lib/components/ui/index.js';
-	import { wallet } from '#lib/stores/index.js';
 	import { readV1Stake } from '#lib/legacy/v1.js';
-	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { walletValue } from '#lib/forms/walletValue.svelte.js';
 	import { formatAmount } from '#lib/utils/format.js';
 
 	// LQTY still staked in Liquity V1 earns no voting power or bribes (upstream
 	// V1StakingBanner); it is withdrawn from V1's own frontends
-	const stake = new AsyncValue(
-		() => {
-			const account = wallet.address;
-			return account ? () => readV1Stake(account) : null;
-		},
-		{ label: 'read V1 LQTY stake' }
-	);
+	const stake = walletValue('read V1 LQTY stake', readV1Stake);
 	const amount = $derived(formatAmount(stake.current));
 </script>
 

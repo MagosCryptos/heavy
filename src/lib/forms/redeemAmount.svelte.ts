@@ -5,7 +5,7 @@
 import { formatEther } from 'viem';
 import { wallet } from '#lib/stores/index.js';
 import { readBoldBalance } from '#lib/web3/index.js';
-import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+import { walletValue } from './walletValue.svelte.js';
 import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 import { insufficientBalanceMessage } from '#lib/validation/balance.js';
 
@@ -15,13 +15,7 @@ export class RedeemAmount {
 	/** That, parsed exactly; 0 when it isn't a number (the field shows why, and nothing accepts 0) */
 	readonly amount = $derived(parseDecimal(this.text) ?? 0n);
 	/** The wallet's BOLD balance, which gates the redemption and feeds Max; null until it is read */
-	readonly balance = new AsyncValue(
-		() => {
-			const account = wallet.address;
-			return account ? () => readBoldBalance(account) : null;
-		},
-		{ label: 'fetch BOLD balance' }
-	);
+	readonly balance = walletValue('fetch BOLD balance', readBoldBalance);
 	/** What Max fills in; empty, which hides Max, until the balance is known */
 	readonly max = $derived(this.balance.current !== null ? formatEther(this.balance.current) : '');
 

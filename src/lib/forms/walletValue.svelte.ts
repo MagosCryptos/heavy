@@ -1,0 +1,21 @@
+// A value read for the connected wallet's account: a balance, a position, a
+// stake. Null until it is read, and when there is no account to read it for.
+// Six components each wrote this out. Create during component initialisation.
+
+import { wallet } from '#lib/stores/index.js';
+import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+import type { Address } from '#lib/types/index.js';
+
+/** `label` is what a failure is logged as: `Failed to <label>:` */
+export function walletValue<T>(
+	label: string,
+	read: (account: Address) => Promise<T>
+): AsyncValue<T> {
+	return new AsyncValue<T>(
+		() => {
+			const account = wallet.address;
+			return account ? () => read(account) : null;
+		},
+		{ label }
+	);
+}
