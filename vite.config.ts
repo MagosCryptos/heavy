@@ -4,13 +4,15 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig, loadEnv } from 'vite';
 import { cspDirectives, telemetryScriptHashes } from './src/config/csp.ts';
 import { contractAddressCheck } from './src/config/addresses.ts';
-import { readBuildInfo } from './src/config/buildInfo.ts';
+import { buildVersionName, readBuildInfo } from './src/config/buildInfo.ts';
 
 export default defineConfig(async ({ mode }) => {
 	const env = loadEnv(mode, process.cwd(), 'PUBLIC_');
+	const buildInfo = readBuildInfo();
+	const versionName = buildVersionName(buildInfo);
 	return {
 		// The version and commits the About modal shows
-		define: { __BUILD_INFO__: JSON.stringify(readBuildInfo()) },
+		define: { __BUILD_INFO__: JSON.stringify(buildInfo) },
 		plugins: [
 			// Stops the build if a contract address in .env isn't the protocol's
 			contractAddressCheck(env),
@@ -24,6 +26,10 @@ export default defineConfig(async ({ mode }) => {
 				// an app shell for any other URL, which hosts serve for missing paths,
 				// so the app's own error page renders there.
 				adapter: adapter({ fallback: '404.html' }),
+
+				// The same commit builds to the same files (and IPFS CID): see
+				// buildVersionName
+				...(versionName ? { version: { name: versionName } } : {}),
 
 				// A <meta> CSP in every page: see src/config/csp.ts
 				csp: {

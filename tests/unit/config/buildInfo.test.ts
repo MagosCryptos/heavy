@@ -3,7 +3,7 @@ import { execFileSync } from 'child_process';
 import { mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { readBuildInfo } from '../../../src/config/buildInfo.ts';
+import { buildVersionName, readBuildInfo } from '../../../src/config/buildInfo.ts';
 
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 
@@ -33,5 +33,20 @@ describe('readBuildInfo', () => {
 			unlinkSync(join(dir, 'package.json'));
 			rmdirSync(dir);
 		}
+	});
+});
+
+// Kit stamps the build's time into every page and _app/version.json unless it
+// is given a name, so the same commit builds to different HTML. Check the
+// whole thing with two builds and `diff -r` (README, Deploying).
+describe('buildVersionName', () => {
+	it('is the app’s commit, the same for every build of it', () => {
+		const { appCommit } = readBuildInfo();
+		expect(buildVersionName({ appCommit })).toBe(appCommit);
+		expect(buildVersionName({ appCommit })).toBe(buildVersionName({ appCommit }));
+	});
+
+	it('leaves Kit’s own name outside a git checkout, where nothing else tells builds apart', () => {
+		expect(buildVersionName({ appCommit: null })).toBeUndefined();
 	});
 });

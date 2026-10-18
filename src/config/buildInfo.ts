@@ -23,6 +23,17 @@ function git(root: string, args: string[]): string | null {
 	}
 }
 
+/**
+ * SvelteKit's version name, which lands in every prerendered page and in
+ * _app/version.json. Left to itself Kit uses the build's timestamp, so the
+ * same commit gives HTML that differs build to build, and a different IPFS
+ * CID. The app's commit names the build instead; undefined (Kit's default)
+ * outside a git checkout, where nothing else tells two builds apart.
+ */
+export function buildVersionName(info: Pick<BuildInfo, 'appCommit'>): string | undefined {
+	return info.appCommit ?? undefined;
+}
+
 export function readBuildInfo(root = process.cwd()): BuildInfo {
 	const { version } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as {
 		version: string;
