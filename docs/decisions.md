@@ -1,0 +1,42 @@
+# Decisions
+
+Things that look like bugs or gaps and are not: the choice was made, and a review or a new contributor shouldn't "fix" them. Each says where the code is and why. Change one only with the reason in hand, and update this file.
+
+## Protocol values
+
+- **MCR and BCR are hardcoded** in `src/lib/utils/risk.ts`. They are immutable on-chain and match `Constants.sol` in the pinned protocol source. CCR is not hardcoded: safety mode and the forms' CCR rules read it from the chain. If it ever matters, `BorrowerOperations.MCR()` and `BCR()` are public reads.
+- **`maxUpfrontFee` is `maxUint256`** on borrow, multiply, update loan and leverage. That is parity with the reference UI; the review found no profitable attack. The rate and batch flows cap it at the predicted fee plus headroom (`withFeeHeadroom`).
+- **Debt in front and the average rate are approximations** from 0.1% rate brackets (`src/lib/stores/stats.svelte.ts`). The `DebtInFrontHelper` precision is deferred; its ABI exists but isn't registered.
+- **The governance epoch is `currentEpoch - 1`**, not fetched from `latest_completed_epoch.json`.
+- **`/redeem` values collateral at the market price** (`fetchPrice`), not the redemption price (`fetchRedemptionPrice`), which overstates what the redeemer gets by tens of basis points at most (rETH most; ETH not at all). There is no profit/loss row.
+- **The governance cutoff and bribe-claim epoch rules** were checked only against the reference frontend: the V2-gov source isn't in the submodule.
+
+## Data and sources
+
+- **There is no keyless BOLD subgraph.** The gateway key is compiled into the client bundle by design. Whether to restrict it to domains is the operator's call (`.env.example` says how); reviews shouldn't flag it.
+- **A custom RPC or subgraph** (the Data sources modal) is limited to the hosts the CSP allows, and a subgraph to the app's own subgraph id (`src/lib/web3/dataSourceOverride.ts`). None applies on a shared IPFS gateway path, and a stored RPC is checked against the chain at boot. Transactions re-read chain data, so a wrong subgraph can mislead a display, not a signature.
+- **The RPC-down banner shows after a single failed poll**, by design.
+- **The wallet address goes to the governance API in a URL path** (`/allocation/user/<address>.json`), with the subgraph as the fallback. The About modal lists every service that receives it.
+- **A Safe's transactions are refused** without `PUBLIC_SAFE_API_URL`: nothing could follow its proposals to the transaction that executes them.
+
+## Security posture
+
+- **WalletConnect and Coinbase/Base SDK telemetry stay on.** The CSP allows `pulse.walletconnect.org` and `cca-lite.coinbase.com` and hashes the SDKs' inline telemetry script (`src/config/csp.ts`). Keep those when tightening it.
+- **The CSP keeps `style-src 'unsafe-inline'`.** With `'self'` alone, Kit's page shell, Svelte's style attributes and AppKit's injected `<style>` elements broke the wallet modal. Scripts stay strict.
+- **No VPN detection or sanctions blocking** (the reference UI's `Blocking` component). Don't port it as a parity gap.
+- **The Safe poll has no timeout.** A Safe transaction can wait on its other signers for as long as it takes.
+
+## Forms and flows
+
+- **Mixed-direction Update Loan** (deposit and repay, or withdraw and borrow, in one step) isn't offered. The tabs pair directions (Add means add collateral and borrow, Remove means withdraw and repay), so the "Deposit & Repay" and "Withdraw & Borrow" labels in `src/lib/transactions/flows/adjustTrove.ts` are unreachable. A product gap, not a bug.
+- **A step bound to a quote can't be retried** (`quoteBound`): the quote has moved, so the flow offers "Start again". Retrying the old request could sign a stale quote.
+- **Cancel stays disabled while the wallet is asked**; the modal says what to do if no prompt appears. Dismissing early risks an untracked transaction if the wallet signs later.
+- **"1,000" is read as one** (a comma or a dot followed by three digits), and the form shows the value it parsed ("Reads as 1 WETH"). Rejecting it was the alternative.
+- **Unknown renders "—", never 0.** A read that failed throws, and the store keeps its last good value plus an error field.
+
+## Tooling and scope
+
+- **No ESLint.** `svelte-check` and strict TypeScript cover most of it; `bun run lint` is Prettier only.
+- **No dark mode and no i18n.**
+- **The brand colours** white on `--color-primary` (4.33:1) and `--color-content-alt2` (3.26:1) miss WCAG AA; they are a design call, left alone. Status text uses the darker `--color-*-text` tokens (`tests/unit/architecture/statusColors.test.ts`).
+- **No remote and no CI yet.** `bun run verify` is the gate until there is one.

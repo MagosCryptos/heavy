@@ -10,6 +10,8 @@ The original Liquity V2 protocol source code (liquity/bold) is mounted as a git 
 
 Development plans are stored in `.claude/plans/` directory (gitignored, so local only). Open work is tracked in `.claude/plans/backlog-2026-10.md`.
 
+Choices that look like bugs but are deliberate (hardcoded MCR/BCR, `maxUpfrontFee`, the CSP's `unsafe-inline` styles, and so on) are in `docs/decisions.md`: read it before "fixing" one.
+
 ## Commands
 
 ```bash
