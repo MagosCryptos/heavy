@@ -188,6 +188,21 @@ describe('shutdown redemption page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The list is the whole branch now, not the first 200 of it
+	it(
+		'says how many troves it could use when the amount is more than they hold',
+		async () => {
+			const target = await mountPage();
+			setAmount(target, '5000');
+
+			await vi.waitFor(() => expect(target.textContent).toContain('Amount Capped'));
+			const text = target.textContent!.replace(/\s+/g, ' ');
+			expect(text).toContain('against the 2 redeemable troves of this branch');
+			expect(text).not.toContain('up to');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'uses the slippage typed, and the 0.1% minimum when the field is cleared',
 		async () => {

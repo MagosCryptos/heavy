@@ -5,8 +5,8 @@
 // TroveManager.urgentRedemption. These helpers port the reference frontend's
 // urgent-redemption-utils to truncating bigint math (18 decimals).
 
-import { readContract } from '@wagmi/core';
-import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
+import { readContract, readContracts } from '@wagmi/core';
+import { wagmiConfig, getBranchContract, getProtocolContract } from '#lib/web3/index.js';
 import type { BranchId } from '#lib/types/index.js';
 
 const ONE = 10n ** 18n;
@@ -20,8 +20,12 @@ export const URGENT_REDEMPTION_BONUS_MULTIPLIER = ONE + URGENT_REDEMPTION_BONUS;
 /** Troves shown per page in the manual selection table */
 export const URGENT_REDEMPTION_TROVES_PER_PAGE = 20;
 
-/** Maximum troves fetched per branch (reference-frontend parity) */
-export const MAX_REDEEMABLE_TROVES = 200;
+/**
+ * Troves MultiTroveGetter is asked for in one call: it reads each on chain, so
+ * a call is bounded by gas. 200 is what the reference frontend asks for in
+ * all; here it is the size of a page.
+ */
+export const REDEEMABLE_TROVES_PAGE_SIZE = 200;
 
 export interface RedeemableTrove {
 	troveId: bigint;
@@ -223,27 +227,87 @@ export function shortenTroveId(id: bigint): string {
 }
 
 /**
- * Fetch the redeemable troves of a branch via MultiTroveGetter, most
- * troves-per-call capped at the reference frontend's 200.
+ * Every trove of a branch an urgent redemption can take BOLD from.
+ *
+ * MultiTroveGetter lists the troves in SortedTroves, and a page of it is
+ * bounded, so the whole list is read a page at a time. A zombie trove (one a
+ * redemption left under the minimum debt) is not in SortedTroves, though
+ * `urgentRedemption` accepts it as long as it still owes something, so the
+ * troves TroveManager holds that the list lacks are read as well. Those are
+ * zombies, or a trove opened between the two reads: either is redeemable.
+ * On mainnet on 2026-10-19, 45 troves were zombies, all with no debt left,
+ * which `urgentRedemption` skips and this leaves out.
  */
 export async function fetchRedeemableTroves(
 	branchId: BranchId,
-	maxTroves = MAX_REDEEMABLE_TROVES
+	pageSize = REDEEMABLE_TROVES_PAGE_SIZE
 ): Promise<RedeemableTrove[]> {
+	const troveManager = getBranchContract(branchId, 'TroveManager');
 	const multiTroveGetter = getProtocolContract('MultiTroveGetter');
 
-	const troves = await readContract(wagmiConfig, {
-		...multiTroveGetter,
-		functionName: 'getMultipleSortedTroves',
-		args: [BigInt(branchId), -1n, BigInt(maxTroves)]
-	});
+	// Every trove the branch has is in this count, listed or not, so it bounds
+	// the paging, and says whether any trove is missing from the list
+	const total = Number(
+		await readContract(wagmiConfig, { ...troveManager, functionName: 'getTroveIdsCount' })
+	);
 
-	return troves
-		.filter((t) => t.entireDebt > 0n)
-		.map((t) => ({
-			troveId: t.id,
-			debt: t.entireDebt,
-			coll: t.entireColl,
-			interestRate: t.annualInterestRate
-		}));
+	// From the tail, the lowest interest rate first. A negative start index
+	// counts from the tail: -1 is the tail itself, -(n + 1) the n-th trove from it
+	const listed = [];
+	for (let offset = 0; offset < total; offset += pageSize) {
+		const page = await readContract(wagmiConfig, {
+			...multiTroveGetter,
+			functionName: 'getMultipleSortedTroves',
+			args: [BigInt(branchId), -BigInt(offset) - 1n, BigInt(pageSize)]
+		});
+		listed.push(...page);
+		if (page.length < pageSize) break;
+	}
+
+	const troves = listed.map((t) => ({
+		troveId: t.id,
+		debt: t.entireDebt,
+		coll: t.entireColl,
+		interestRate: t.annualInterestRate
+	}));
+	if (listed.length < total) {
+		troves.push(...(await readUnlistedTroves(branchId, total, new Set(listed.map((t) => t.id)))));
+	}
+
+	return troves.filter((t) => t.debt > 0n);
+}
+
+/** The troves among the branch's `total` that `listed` (SortedTroves' ids) lacks */
+async function readUnlistedTroves(
+	branchId: BranchId,
+	total: number,
+	listed: ReadonlySet<bigint>
+): Promise<RedeemableTrove[]> {
+	const troveManager = getBranchContract(branchId, 'TroveManager');
+
+	const ids = await readContracts(wagmiConfig, {
+		allowFailure: false,
+		contracts: Array.from({ length: total }, (_, index) => ({
+			...troveManager,
+			functionName: 'getTroveFromTroveIdsArray' as const,
+			args: [BigInt(index)] as const
+		}))
+	});
+	const unlisted = ids.filter((id) => !listed.has(id));
+	if (unlisted.length === 0) return [];
+
+	const data = await readContracts(wagmiConfig, {
+		allowFailure: false,
+		contracts: unlisted.map((id) => ({
+			...troveManager,
+			functionName: 'getLatestTroveData' as const,
+			args: [id] as const
+		}))
+	});
+	return unlisted.map((troveId, index) => ({
+		troveId,
+		debt: data[index]!.entireDebt,
+		coll: data[index]!.entireColl,
+		interestRate: data[index]!.annualInterestRate
+	}));
 }

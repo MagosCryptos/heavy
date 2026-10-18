@@ -21,7 +21,6 @@
 		URGENT_SLIPPAGE_DEFAULT_PERCENT,
 		URGENT_SLIPPAGE_MIN_PERCENT,
 		URGENT_SLIPPAGE_MAX_PERCENT,
-		MAX_REDEEMABLE_TROVES,
 		type UrgentRedemptionRequest
 	} from '#lib/transactions/index.js';
 	import { RedeemAmount } from '#lib/forms/redeemAmount.svelte.js';
@@ -235,8 +234,8 @@
 			{:else if selection.isAmountCapped && requestedAmount > 0n && redeemableTroves.length > 0}
 				<Alert variant="info" title="Amount Capped">
 					Only <Amount value={actualBoldDisplay} decimals={2} /> BOLD can be redeemed against the
-					{redeemableTroves.length} redeemable troves currently fetched (up to
-					{MAX_REDEEMABLE_TROVES}). The remainder can be redeemed in a follow-up transaction.
+					{redeemableTroves.length} redeemable troves of this branch. The remainder can be redeemed in
+					a follow-up transaction.
 				</Alert>
 			{/if}
 
