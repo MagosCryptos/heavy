@@ -1,6 +1,11 @@
 import { createConfig, type CreateConnectorFn } from '@wagmi/core';
 import { fallback, http, type Chain, type Transport } from 'viem';
-import { CHAIN_CONFIG, WALLET_CONNECT_PROJECT_ID } from './env';
+import {
+	CHAIN_CONFIG,
+	WALLET_CONNECT_PROJECT_ID,
+	WALLETCONNECT_RPC_ORIGIN,
+	hasWalletConnectReadFallback
+} from './env';
 
 // Multicall3 sits at the same address on mainnet and nearly every other
 // chain. Without it on the chain object, viem has nothing to batch through
@@ -38,9 +43,6 @@ export const chain: Chain = {
 	}
 };
 
-// Chains WalletConnect's RPC serves, of the ones this app is deployed to
-const WALLETCONNECT_RPC_CHAINS = [1, 11155111];
-
 /**
  * Reads go to PUBLIC_CHAIN_RPC_URL, with WalletConnect's RPC behind it as the
  * fallback, the transport AppKit's adapter used to build. Without the
@@ -49,10 +51,8 @@ const WALLETCONNECT_RPC_CHAINS = [1, 11155111];
  */
 export function readTransport(): Transport {
 	const primary = http(CHAIN_CONFIG.rpcUrl);
-	if (!WALLET_CONNECT_PROJECT_ID || !WALLETCONNECT_RPC_CHAINS.includes(CHAIN_CONFIG.id)) {
-		return primary;
-	}
-	const url = new URL('https://rpc.walletconnect.org/v1/');
+	if (!hasWalletConnectReadFallback()) return primary;
+	const url = new URL('/v1/', WALLETCONNECT_RPC_ORIGIN);
 	url.searchParams.set('chainId', `eip155:${CHAIN_CONFIG.id}`);
 	url.searchParams.set('projectId', WALLET_CONNECT_PROJECT_ID);
 	return fallback([primary, http(url.toString())]);

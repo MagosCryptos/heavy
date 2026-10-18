@@ -88,6 +88,16 @@ export const CHAIN_CONFIG: ChainConfig = {
 };
 
 export const WALLET_CONNECT_PROJECT_ID = PUBLIC_WALLET_CONNECT_PROJECT_ID || '';
+
+// Reads fall back to WalletConnect's RPC (config.ts readTransport) on the
+// chains it serves, of the ones this app is deployed to
+export const WALLETCONNECT_RPC_ORIGIN = 'https://rpc.walletconnect.org';
+const WALLETCONNECT_RPC_CHAINS = [1, 11155111];
+
+/** Whether reads fall back to WalletConnect's RPC when the configured one fails */
+export function hasWalletConnectReadFallback(): boolean {
+	return !!WALLET_CONNECT_PROJECT_ID && WALLETCONNECT_RPC_CHAINS.includes(CHAIN_CONFIG.id);
+}
 export const KNOWN_DELEGATES_URL = PUBLIC_KNOWN_DELEGATES_URL || '';
 export const KNOWN_INITIATIVES_URL = PUBLIC_KNOWN_INITIATIVES_URL || '';
 export const LIQUITY_GOVERNANCE_URL = PUBLIC_LIQUITY_GOVERNANCE_URL || '';

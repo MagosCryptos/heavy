@@ -15,6 +15,8 @@ import {
 	PROTOCOL_CONTRACTS,
 	SAFE_API_URL,
 	SBOLD_ADDRESS,
+	WALLETCONNECT_RPC_ORIGIN,
+	hasWalletConnectReadFallback,
 	isLegacyCheckEnabled,
 	isYboldEnabled
 } from '#lib/web3/env.js';
@@ -35,6 +37,8 @@ export interface AboutEnvironment {
 		customRpc: boolean;
 		customSubgraph: boolean;
 	};
+	/** The services that are sent a wallet address, by origin, and what for */
+	addressRecipients: { name: string; origin: string; what: string }[];
 	config: Record<string, ConfigValue>;
 	contracts: Record<string, Address>;
 	branches: { symbol: CollateralSymbol; contracts: Record<string, Address> }[];
@@ -55,9 +59,51 @@ export function contractsCommitUrl(commit: string): string {
 	return `https://github.com/liquity/bold/tree/${commit}`;
 }
 
+/**
+ * Where a wallet address goes: the RPC and subgraph in every read, the
+ * governance API in a URL path (/allocation/user/<address>.json, on the vote,
+ * unstake and bribes pages), and WalletConnect's RPC when it takes over the
+ * reads. The Safe service is asked for a transaction by hash, not an address.
+ */
+function addressRecipients(rpc: string | null, subgraph: string | null) {
+	const recipients: AboutEnvironment['addressRecipients'] = [];
+	if (rpc) {
+		recipients.push({
+			name: 'RPC',
+			origin: rpc,
+			what: 'every read: your balances, positions and the checks before a transaction'
+		});
+	}
+	if (subgraph) {
+		recipients.push({
+			name: 'Subgraph',
+			origin: subgraph,
+			what: 'looks up your loans, deposits, delegations and votes by address'
+		});
+	}
+	const governanceApi = urlOrigin(LIQUITY_GOVERNANCE_URL);
+	if (governanceApi) {
+		recipients.push({
+			name: 'Liquity governance API',
+			origin: governanceApi,
+			what: 'your address is in the request URL on the vote, unstake and bribes pages; the subgraph answers if it fails'
+		});
+	}
+	if (hasWalletConnectReadFallback()) {
+		recipients.push({
+			name: 'WalletConnect RPC',
+			origin: WALLETCONNECT_RPC_ORIGIN,
+			what: 'the same reads, only while the RPC above fails'
+		});
+	}
+	return recipients;
+}
+
 export function aboutEnvironment(): AboutEnvironment {
 	const rpcOverride = readRpcOverride();
 	const subgraphOverride = readSubgraphOverride();
+	const rpc = urlOrigin(CHAIN_CONFIG.rpcUrl);
+	const subgraph = urlOrigin(subgraphOverride ?? PUBLIC_SUBGRAPH_URL);
 	return {
 		version: __BUILD_INFO__.version,
 		appCommit: __BUILD_INFO__.appCommit,
@@ -68,11 +114,12 @@ export function aboutEnvironment(): AboutEnvironment {
 			explorer: CHAIN_CONFIG.blockExplorer ? urlOrigin(CHAIN_CONFIG.blockExplorer.url) : null
 		},
 		dataSources: {
-			rpc: urlOrigin(CHAIN_CONFIG.rpcUrl),
-			subgraph: urlOrigin(subgraphOverride ?? PUBLIC_SUBGRAPH_URL),
+			rpc,
+			subgraph,
 			customRpc: rpcOverride !== null,
 			customSubgraph: subgraphOverride !== null
 		},
+		addressRecipients: addressRecipients(rpc, subgraph),
 		config: {
 			'Liquity stats API': urlOrigin(LIQUITY_STATS_URL),
 			'Liquity governance API': urlOrigin(LIQUITY_GOVERNANCE_URL),

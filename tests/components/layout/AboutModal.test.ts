@@ -151,4 +151,46 @@ describe('AboutModal', () => {
 		expect(rowValue(target, 'sBOLD')).toBe('Off');
 		expect(rowValue(target, 'Airdrop vaults')).toBe('Not set');
 	});
+
+	// The governance API gets the address in the URL path, so it is named
+	// (the subgraph is the fallback for it)
+	describe('where the address goes', () => {
+		const recipients = (target: HTMLElement) =>
+			[...target.querySelectorAll('.recipients li')].map((li) => text(li));
+
+		it('names the RPC, the subgraph, the governance API and WalletConnect, by origin', async () => {
+			env.PUBLIC_LIQUITY_GOVERNANCE_URL = 'https://api.liquity.org/v2/governance?key=GOVKEY';
+			const { target } = await mountModal();
+
+			const list = recipients(target);
+			expect(list).toHaveLength(4);
+			expect(list[0]).toContain('RPC https://rpc.example');
+			expect(list[1]).toContain('Subgraph https://gateway.thegraph.com');
+			expect(list[2]).toContain('Liquity governance API https://api.liquity.org');
+			expect(list[2]).toContain('your address is in the request URL');
+			expect(list[2]).toContain('vote, unstake and bribes pages');
+			expect(list[3]).toContain('WalletConnect RPC https://rpc.walletconnect.org');
+			for (const key of ['SECRETKEY', 'SUBKEY', 'GOVKEY']) {
+				expect(target.innerHTML).not.toContain(key);
+			}
+		});
+
+		it('leaves out what is not configured', async () => {
+			env.PUBLIC_WALLET_CONNECT_PROJECT_ID = '';
+			const { target } = await mountModal();
+
+			expect(recipients(target).map((r) => r.split(' ')[0])).toEqual(['RPC', 'Subgraph']);
+		});
+
+		it('is in the copy as well', async () => {
+			env.PUBLIC_LIQUITY_GOVERNANCE_URL = 'https://api.liquity.org/v2/governance';
+			const { target } = await mountModal();
+
+			[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Copy')!.click();
+			await vi.waitFor(() => expect(clipboard).toHaveLength(1));
+			expect(
+				JSON.parse(clipboard[0]!).addressRecipients.map((r: { name: string }) => r.name)
+			).toEqual(['RPC', 'Subgraph', 'Liquity governance API', 'WalletConnect RPC']);
+		});
+	});
 });

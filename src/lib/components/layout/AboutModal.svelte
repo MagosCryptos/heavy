@@ -134,6 +134,23 @@
 		</section>
 
 		<section>
+			<h3 class="section-title">Where your address goes</h3>
+			<p class="note">
+				Once you connect a wallet, or look up an account, these services are sent its address. There
+				is no server of ours in between.
+			</p>
+			<ul class="recipients">
+				{#each env.addressRecipients as recipient (recipient.name)}
+					<li>
+						<span class="recipient-name">{recipient.name}</span>
+						<span class="mono">{recipient.origin}</span>
+						<span class="recipient-what">{recipient.what}</span>
+					</li>
+				{/each}
+			</ul>
+		</section>
+
+		<section>
 			<div class="section-head">
 				<h3 class="section-title">Build environment</h3>
 				<Button variant="secondary" size="sm" onclick={copyEnvironment}>
@@ -189,6 +206,32 @@
 	.section-actions {
 		display: flex;
 		justify-content: flex-end;
+	}
+
+	.recipients {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-8);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: var(--text-sm);
+	}
+
+	.recipients li {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-4) var(--space-8);
+		overflow-wrap: anywhere;
+	}
+
+	.recipient-name {
+		font-weight: var(--weight-medium);
+	}
+
+	.recipient-what {
+		flex-basis: 100%;
+		color: var(--color-content-alt);
 	}
 
 	.note {
