@@ -28,6 +28,7 @@ The site is written to `build/` as static files. You can preview it with `bun ru
 ```sh
 bun run verify     # check, lint, test:run and build in turn: run this before merging
 bun run test:run   # unit, component and integration tests (vitest, jsdom)
+bun run test:coverage  # the same, with a v8 coverage report over src/
 bun run e2e        # browser tests against build/ (Playwright)
 ```
 
