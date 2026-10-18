@@ -1,17 +1,12 @@
 // Transaction flow context store using Svelte 5 runes
 
-import { getTransactionReceipt, waitForTransactionReceipt } from '@wagmi/core';
+import { getTransactionReceipt } from '@wagmi/core';
 import {
 	wagmiConfig,
 	waitForSafeTransaction,
 	isSafeAccount,
 	CHAIN_CONFIG
 } from '#lib/web3/index.js';
-import {
-	findSafeExecution,
-	SAFE_EXECUTION_FAILED_MESSAGE,
-	SAFE_EXECUTION_MISSING_MESSAGE
-} from '#lib/web3/safeExecution.js';
 import { wallet } from '#lib/stores/index.js';
 import type { Address } from '#lib/types/index.js';
 import type {
@@ -25,9 +20,8 @@ import type {
 } from './types';
 import { isSimulationRevert, noteMinedBlock } from './write';
 import { describeTxError, QuoteMovedError } from './errors';
-
-/** What viem reports through onReplaced when a pending transaction is replaced. */
-type TxReplacement = { reason: string; hash: `0x${string}` };
+import { awaitMined, judgeReplacement } from './mining';
+import { reconcileStoredHash, judgeSafeExecution } from './stepResume';
 
 /** What a caller can attach to a flow when it starts it. */
 export interface StartFlowOptions {
@@ -275,196 +269,7 @@ class TxContextStore {
 			const def = stepDefs[i];
 
 			try {
-				// A step keeps its txHash once submitted. On a re-run, check
-				// what happened to that transaction before deciding: a mined
-				// success completes the step, a mined revert can never
-				// succeed again (rebuild and resubmit), and a still-pending
-				// transaction must be re-waited — never resubmitted, or a
-				// second transaction could double-spend when the first mines.
-				// txHash always means "mined/real hash"; safeTxHash is an
-				// unresolved Safe proposal (a Safe returns this from execute()).
-				const existingHash = flow.steps[i]?.txHash;
-				const existingSafeTxHash = flow.steps[i]?.safeTxHash;
-				let txHash: `0x${string}` | null = null;
-				let safeTxHash: `0x${string}` | null = null;
-
-				if (existingHash) {
-					const receipt = await getTransactionReceipt(wagmiConfig, {
-						hash: existingHash
-					}).catch(() => null);
-					if (this.isStale(flow, epoch)) return;
-
-					// A resolved Safe step counts only if the Safe's own event
-					// says it executed (see web3/safeExecution.ts)
-					const execution =
-						receipt?.status === 'success' && existingSafeTxHash && flow.safe
-							? findSafeExecution(receipt.logs, flow.safe, existingSafeTxHash)
-							: 'success';
-
-					if (receipt?.status === 'success' && execution === 'success') {
-						this.updateStepStatus(i, 'success');
-						continue;
-					}
-					if (execution === 'missing') {
-						// The service named the wrong transaction: resolve the
-						// proposal again rather than resubmit it
-						safeTxHash = existingSafeTxHash ?? null;
-						this.updateStep(i, { status: 'confirming', txHash: undefined });
-					} else if (receipt?.status === 'reverted' || execution === 'failure') {
-						this.updateStep(i, { txHash: undefined, safeTxHash: undefined });
-					} else {
-						txHash = existingHash;
-						this.updateStep(i, { status: 'confirming', txHash });
-					}
-				} else if (existingSafeTxHash) {
-					// A Safe proposal was submitted but not yet resolved to a mined
-					// hash: resume by resolving it below — never resubmit (a second
-					// proposal would double-spend once the first executes).
-					safeTxHash = existingSafeTxHash;
-					this.updateStep(i, { status: 'confirming', safeTxHash });
-				}
-
-				if (txHash === null && safeTxHash === null) {
-					// Nothing has been submitted for this step yet, so this is the
-					// last point at which refusing costs nothing. Everything about
-					// the step — the owner it names, the collateral it spends, the
-					// addresses it targets — was decided for one account on one
-					// chain, and neither is re-checked by the write itself.
-					this.assertExecutionContext();
-
-					// Update step status to pending
-					this.updateStepStatus(i, 'pending');
-
-					// Execute the step
-					const submitted = await def.execute();
-
-					// Record the hash BEFORE the staleness check, and write it to
-					// the flow this run owns rather than to whatever _flow points
-					// at now. The transaction is already on its way to the chain,
-					// so a wallet change that landed during the await must not
-					// make the app forget about it: a dropped hash leaves the step
-					// looking unsubmitted, and retry() would then send a second
-					// transaction for the same action once the original signer is
-					// reconnected.
-					//
-					// A Safe returns a safeTxHash (not a mined hash); an EOA
-					// returns the real transaction hash.
-					if (flow.viaSafe) {
-						safeTxHash = submitted;
-						this.updateStepOn(flow, i, { status: 'confirming', safeTxHash });
-					} else {
-						txHash = submitted;
-						this.updateStepOn(flow, i, { status: 'confirming', txHash });
-					}
-
-					if (this.isStale(flow, epoch)) return;
-				}
-
-				// Resolve a Safe proposal to its mined hash before the receipt
-				// wait. Gated on !txHash (not flow.viaSafe) so a resolved Safe
-				// retry doesn't re-poll an already-mined hash into a 404 loop.
-				// Every abort comes with an epoch bump, so the rejection lands
-				// in the catch below as a stale run.
-				if (!txHash && safeTxHash) {
-					const mined = await waitForSafeTransaction(safeTxHash, abort.signal);
-					if (this.isStale(flow, epoch)) return;
-					txHash = mined;
-					this.updateStep(i, { txHash: mined });
-				}
-
-				if (!txHash) {
-					// Unreachable: the submit or the Safe resolution set txHash.
-					// Guard defensively for type narrowing.
-					throw new Error('Transaction hash unavailable');
-				}
-
-				// Wait for transaction receipt (always on a mined hash).
-				//
-				// viem RESOLVES with the receipt for a mined revert — it only
-				// rejects on timeout or a replacement it can't follow. So the
-				// status has to be checked explicitly: without this, a reverted
-				// transaction advances the flow and ends in a success message.
-				// Throwing here routes it through the same catch as a submit
-				// failure, and retry() then sees the mined-reverted receipt on
-				// the stored hash and rebuilds the step instead of re-waiting.
-				//
-				// It also resolves when the transaction was REPLACED, handing
-				// back the replacement's receipt. A wallet "cancel" is a 0-value
-				// self-transfer on the same nonce, and it succeeds — so without
-				// onReplaced the flow would read a cancellation as this step
-				// having succeeded and move on to the next one. onReplaced is the
-				// only place that distinction is available; the receipt alone
-				// cannot express it.
-				let captured: TxReplacement | null = null;
-				const receipt = await waitForTransactionReceipt(wagmiConfig, {
-					hash: txHash,
-					confirmations: 1,
-					onReplaced: (r) => {
-						captured = { reason: r.reason, hash: r.transaction.hash };
-					}
-				});
-				if (this.isStale(flow, epoch)) return;
-
-				// Mined either way, so gas was spent: the balance in the top bar
-				// is out of date
-				void wallet.fetchEthBalance();
-
-				// Re-read through an annotated local: TypeScript narrows `captured`
-				// to `never` after the initializer because it cannot see the
-				// callback assign to it.
-				const replacement: TxReplacement | null = captured;
-				if (replacement !== null) {
-					const { reason, hash } = replacement;
-
-					// "repriced" is the same transaction re-sent with higher gas:
-					// it still does what the step intended, so follow it. Anything
-					// else ("cancelled", or a genuinely different "replaced"
-					// transaction) did NOT perform this step.
-					if (reason !== 'repriced') {
-						// Clear the stored hash so retry() rebuilds and resubmits
-						// rather than waiting on a transaction that will never do
-						// this step's work.
-						this.updateStepOn(flow, i, { txHash: undefined, safeTxHash: undefined });
-						throw new Error(
-							reason === 'cancelled'
-								? 'Transaction was cancelled from your wallet.'
-								: 'Transaction was replaced by a different one from your wallet.'
-						);
-					}
-
-					// Follow the repriced transaction from here on
-					txHash = hash;
-					this.updateStepOn(flow, i, { txHash });
-				}
-
-				if (receipt.status !== 'success') {
-					throw new Error('Transaction reverted on-chain');
-				}
-
-				// The proposal this step resolved: this run's, or the stored one
-				// when a retry re-waits an already-resolved hash
-				const proposal = safeTxHash ?? existingSafeTxHash;
-				if (proposal && flow.safe) {
-					const execution = findSafeExecution(receipt.logs, flow.safe, proposal);
-					if (execution === 'failure') {
-						// The Safe used up this proposal, so retry() builds a new one
-						this.updateStepOn(flow, i, { txHash: undefined, safeTxHash: undefined });
-						throw new Error(SAFE_EXECUTION_FAILED_MESSAGE);
-					}
-					if (execution === 'missing') {
-						// Keep the proposal: retry() resolves it again, and never
-						// resubmits it
-						this.updateStepOn(flow, i, { txHash: undefined });
-						throw new Error(SAFE_EXECUTION_MISSING_MESSAGE);
-					}
-				}
-
-				// The next step is simulated before it is sent, and must see the
-				// state this one left behind (an approval, typically)
-				noteMinedBlock(receipt.blockNumber);
-
-				// Mark step as success
-				this.updateStepStatus(i, 'success');
+				if ((await this.runStep(flow, epoch, abort, i, def)) === 'superseded') return;
 			} catch (e) {
 				if (this.isStale(flow, epoch)) return;
 
@@ -503,6 +308,201 @@ class TxContextStore {
 		if (this.isStale(flow, epoch)) return;
 		flow.status = 'success';
 		runSuccessCallback(onSuccess);
+	}
+
+	/**
+	 * Take one step to success: pick up what an earlier run left behind,
+	 * otherwise submit it, then see it through to a mined, successful
+	 * transaction. 'superseded' means this run was replaced or stopped at an
+	 * await and must touch nothing more; a failure throws, for the loop to
+	 * record.
+	 */
+	private async runStep(
+		flow: TxFlowState,
+		epoch: number,
+		abort: AbortController,
+		i: number,
+		def: TxStepDefinition
+	): Promise<'done' | 'superseded'> {
+		// What an earlier run stored, as it was before this one touched it
+		const existingHash = flow.steps[i]?.txHash;
+		const existingSafeTxHash = flow.steps[i]?.safeTxHash;
+
+		const resumed = await this.resumeStep(flow, epoch, i, existingHash, existingSafeTxHash);
+		if (resumed === 'superseded' || resumed === 'done') return resumed;
+		let { txHash, safeTxHash } = resumed;
+
+		if (txHash === null && safeTxHash === null) {
+			const submitted = await this.submitStep(flow, epoch, def, i);
+			if (submitted === 'superseded') return submitted;
+			({ txHash, safeTxHash } = submitted);
+		}
+
+		// Resolve a Safe proposal to its mined hash before the receipt
+		// wait. Gated on !txHash (not flow.viaSafe) so a resolved Safe
+		// retry doesn't re-poll an already-mined hash into a 404 loop.
+		// Every abort comes with an epoch bump, so the rejection lands
+		// in the catch of the loop as a stale run.
+		if (!txHash && safeTxHash) {
+			const mined = await waitForSafeTransaction(safeTxHash, abort.signal);
+			if (this.isStale(flow, epoch)) return 'superseded';
+			txHash = mined;
+			this.updateStep(i, { txHash: mined });
+		}
+
+		if (!txHash) {
+			// Unreachable: the submit or the Safe resolution set txHash.
+			// Guard defensively for type narrowing.
+			throw new Error('Transaction hash unavailable');
+		}
+
+		// A mined revert has to be checked for explicitly (see awaitMined).
+		// Throwing routes it through the same catch as a submit failure, and
+		// retry() then sees the mined-reverted receipt on the stored hash and
+		// rebuilds the step instead of re-waiting.
+		const { receipt, replacement } = await awaitMined(txHash);
+		if (this.isStale(flow, epoch)) return 'superseded';
+
+		// Mined either way, so gas was spent: the balance in the top bar
+		// is out of date
+		void wallet.fetchEthBalance();
+
+		if (replacement !== null) {
+			const verdict = judgeReplacement(replacement);
+			if (verdict.kind === 'abandon') {
+				// Clear the stored hash so retry() rebuilds and resubmits
+				// rather than waiting on a transaction that will never do
+				// this step's work.
+				this.updateStepOn(flow, i, { txHash: undefined, safeTxHash: undefined });
+				throw new Error(verdict.message);
+			}
+
+			// Follow the repriced transaction from here on
+			this.updateStepOn(flow, i, { txHash: verdict.hash });
+		}
+
+		if (receipt.status !== 'success') {
+			throw new Error('Transaction reverted on-chain');
+		}
+
+		// The proposal this step resolved: this run's, or the stored one
+		// when a retry re-waits an already-resolved hash
+		const proposal = safeTxHash ?? existingSafeTxHash;
+		if (proposal && flow.safe) {
+			const problem = judgeSafeExecution(receipt.logs, flow.safe, proposal);
+			if (problem) {
+				this.updateStepOn(flow, i, problem.forget);
+				throw new Error(problem.message);
+			}
+		}
+
+		// The next step is simulated before it is sent, and must see the
+		// state this one left behind (an approval, typically)
+		noteMinedBlock(receipt.blockNumber);
+
+		// Mark step as success
+		this.updateStepStatus(i, 'success');
+		return 'done';
+	}
+
+	/**
+	 * A step keeps its hashes once submitted. On a re-run, check what happened
+	 * to that transaction before deciding (see reconcileStoredHash): a mined
+	 * success completes the step, a mined revert can never succeed again
+	 * (rebuild and resubmit), and a still-pending transaction must be
+	 * re-waited — never resubmitted, or a second transaction could
+	 * double-spend when the first mines. An unresolved Safe proposal is
+	 * resolved, never proposed again.
+	 */
+	private async resumeStep(
+		flow: TxFlowState,
+		epoch: number,
+		i: number,
+		existingHash: `0x${string}` | undefined,
+		existingSafeTxHash: `0x${string}` | undefined
+	): Promise<
+		'done' | 'superseded' | { txHash: `0x${string}` | null; safeTxHash: `0x${string}` | null }
+	> {
+		let receipt: Awaited<ReturnType<typeof getTransactionReceipt>> | null = null;
+		if (existingHash) {
+			receipt = await getTransactionReceipt(wagmiConfig, {
+				hash: existingHash
+			}).catch(() => null);
+			if (this.isStale(flow, epoch)) return 'superseded';
+		}
+
+		const decision = reconcileStoredHash(
+			{ txHash: existingHash, safeTxHash: existingSafeTxHash },
+			receipt,
+			flow.safe
+		);
+		switch (decision.kind) {
+			case 'complete':
+				this.updateStepStatus(i, 'success');
+				return 'done';
+			case 'resolveAgain':
+				// The service named the wrong transaction: resolve the
+				// proposal again rather than resubmit it
+				this.updateStep(i, { status: 'confirming', txHash: undefined });
+				return { txHash: null, safeTxHash: decision.safeTxHash };
+			case 'rebuild':
+				this.updateStep(i, { txHash: undefined, safeTxHash: undefined });
+				return { txHash: null, safeTxHash: null };
+			case 'rewait':
+				this.updateStep(i, { status: 'confirming', txHash: decision.txHash });
+				return { txHash: decision.txHash, safeTxHash: null };
+			case 'resolveProposal':
+				this.updateStep(i, { status: 'confirming', safeTxHash: decision.safeTxHash });
+				return { txHash: null, safeTxHash: decision.safeTxHash };
+			case 'submit':
+				return { txHash: null, safeTxHash: null };
+		}
+	}
+
+	/**
+	 * Send a step that has never been sent. Returns the hash it came back
+	 * with: a Safe's is a proposal, an account's the transaction itself.
+	 */
+	private async submitStep(
+		flow: TxFlowState,
+		epoch: number,
+		def: TxStepDefinition,
+		i: number
+	): Promise<'superseded' | { txHash: `0x${string}` | null; safeTxHash: `0x${string}` | null }> {
+		// Nothing has been submitted for this step yet, so this is the
+		// last point at which refusing costs nothing. Everything about
+		// the step — the owner it names, the collateral it spends, the
+		// addresses it targets — was decided for one account on one
+		// chain, and neither is re-checked by the write itself.
+		this.assertExecutionContext();
+
+		// Update step status to pending
+		this.updateStepStatus(i, 'pending');
+
+		// Execute the step
+		const submitted = await def.execute();
+
+		// Record the hash BEFORE the staleness check, and write it to
+		// the flow this run owns rather than to whatever _flow points
+		// at now. The transaction is already on its way to the chain,
+		// so a wallet change that landed during the await must not
+		// make the app forget about it: a dropped hash leaves the step
+		// looking unsubmitted, and retry() would then send a second
+		// transaction for the same action once the original signer is
+		// reconnected.
+		//
+		// A Safe returns a safeTxHash (not a mined hash); an EOA
+		// returns the real transaction hash.
+		if (flow.viaSafe) {
+			this.updateStepOn(flow, i, { status: 'confirming', safeTxHash: submitted });
+		} else {
+			this.updateStepOn(flow, i, { status: 'confirming', txHash: submitted });
+		}
+
+		if (this.isStale(flow, epoch)) return 'superseded';
+		return flow.viaSafe
+			? { txHash: null, safeTxHash: submitted }
+			: { txHash: submitted, safeTxHash: null };
 	}
 
 	/**
