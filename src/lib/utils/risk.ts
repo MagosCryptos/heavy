@@ -8,7 +8,7 @@ import {
 	getLiquidationRisk,
 	MAX_LTV_ALLOWED_RATIO,
 	type RiskLevel
-} from './leverage';
+} from './leverage.js';
 
 // Re-export for convenience
 export { type RiskLevel, getLiquidationRisk, getLiquidationPrice, getLtv, MAX_LTV_ALLOWED_RATIO };
@@ -82,16 +82,25 @@ export interface LoanDetails {
 	depositPreLeverage: number | null;
 }
 
+export interface LoanDetailsInputs {
+	deposit: number | null;
+	debt: number | null;
+	interestRate: number | null;
+	/** The branch's MCR as a ratio: 1.1 for 110% */
+	minCollRatio: number;
+	collPrice: number | null;
+}
+
 /**
  * Get comprehensive loan details for risk assessment
  */
-export function getLoanDetails(
-	deposit: number | null,
-	debt: number | null,
-	interestRate: number | null,
-	minCollRatio: number, // e.g., 1.1 for 110%
-	collPrice: number | null
-): LoanDetails {
+export function getLoanDetails({
+	deposit,
+	debt,
+	interestRate,
+	minCollRatio,
+	collPrice
+}: LoanDetailsInputs): LoanDetails {
 	// Calculate max LTV from min collateral ratio
 	const maxLtv = 1 / minCollRatio;
 	const maxLtvAllowed = maxLtv * MAX_LTV_ALLOWED_RATIO;
@@ -219,10 +228,21 @@ export function getRedemptionRisk(debtInFront: number, totalDebt: number): RiskL
 }
 
 /**
+ * A branch's entry in a ratio table. A branch the table lacks throws: a
+ * guessed ratio would pass for the real one in every check built on it
+ * (liquidation price, risk badges, what a form lets through).
+ */
+function branchRatio(table: Record<number, number>, branchId: number, name: string): number {
+	const ratio = table[branchId];
+	if (ratio === undefined) throw new Error(`No ${name} is known for branch ${branchId}`);
+	return ratio;
+}
+
+/**
  * Get the MCR for a branch
  */
 export function getBranchMCR(branchId: number): number {
-	return BRANCH_MCR[branchId] ?? 1.1;
+	return branchRatio(BRANCH_MCR, branchId, 'MCR');
 }
 
 /**
@@ -230,7 +250,7 @@ export function getBranchMCR(branchId: number): number {
  * MCR, plus BCR for a trove in a batch. Liquidation is at MCR either way.
  */
 export function getMinCollateralRatio(branchId: number, inBatch: boolean): number {
-	const ratio = getBranchMCR(branchId) + (inBatch ? (BRANCH_BCR[branchId] ?? 0.1) : 0);
+	const ratio = getBranchMCR(branchId) + (inBatch ? branchRatio(BRANCH_BCR, branchId, 'BCR') : 0);
 	// 1.1 + 0.1 is 1.2000000000000002 in floating point
 	return Math.round(ratio * 1000) / 1000;
 }

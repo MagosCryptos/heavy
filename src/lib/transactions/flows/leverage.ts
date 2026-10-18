@@ -3,12 +3,12 @@
 import { zeroAddress } from 'viem';
 import { getBranchContract, getBranch } from '#lib/web3/index.js';
 import { isWethBranch } from '#lib/web3/env.js';
-import { sendChecked } from '../write';
+import { sendChecked } from '../write.js';
 import { LeverageLSTZapper } from '#lib/abi/index.js';
 import type { BranchId } from '#lib/types/index.js';
-import { getOpenTroveHints } from '../hints';
-import { needsApproval, approveToken } from '../approvals';
-import { withOwnerIndexRetry } from '../retry';
+import { getOpenTroveHints } from '../hints.js';
+import { needsApproval, approveToken } from '../approvals.js';
+import { withOwnerIndexRetry } from '../retry.js';
 import { findFreeOwnerIndex } from '#lib/troves/ownerIndex.js';
 import {
 	assertTroveOwner,
@@ -24,8 +24,8 @@ import type {
 	CloseLeverageRequest,
 	TxStepDefinition,
 	TxFlowLink
-} from '../types';
-import { loanLink } from '../links';
+} from '../types.js';
+import { loanLink } from '../links.js';
 
 /**
  * Get the appropriate leverage zapper for a branch

@@ -68,6 +68,7 @@
 	} from '#lib/transactions/index.js';
 	import { getAddressExplorerUrl, getTroveNftExplorerUrl } from '#lib/web3/explorer.js';
 	import { isWethBranch } from '#lib/web3/env.js';
+	import { shortAddress } from '#lib/utils/format.js';
 	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import type { Snippet } from 'svelte';
 
@@ -234,8 +235,6 @@
 		}
 	}
 
-	const shortAddress = (address: Address) => `${address.slice(0, 6)}…${address.slice(-4)}`;
-
 	function toggleMode() {
 		if (!userTrove || modeKey === null) return;
 		const next: LoanMode = mode === 'multiply' ? 'borrow' : 'multiply';
@@ -306,13 +305,13 @@
 	// leverage (upstream's "Net value"), with the collateral as exposure
 	const loanDetails = $derived(
 		loan
-			? getLoanDetails(
-					loan.collateralAmount,
-					loan.debtAmount,
-					loan.interestRate,
-					getBranchMCR(loan.branchId),
-					prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null
-				)
+			? getLoanDetails({
+					deposit: loan.collateralAmount,
+					debt: loan.debtAmount,
+					interestRate: loan.interestRate,
+					minCollRatio: getBranchMCR(loan.branchId),
+					collPrice: prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null
+				})
 			: null
 	);
 	const leverageFactor = $derived(

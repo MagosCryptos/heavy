@@ -1,13 +1,13 @@
 // Batch delegation flows (join, leave, switch batch managers)
 
 import { getBranchContract, getBranch } from '#lib/web3/index.js';
-import { sendChecked } from '../write';
-import { getTroveOperationHints } from '../hints';
+import { sendChecked } from '../write.js';
+import { getTroveOperationHints } from '../hints.js';
 import {
 	predictJoinBatchUpfrontFee,
 	predictRemoveFromBatchUpfrontFee,
 	withFeeHeadroom
-} from '../fees';
+} from '../fees.js';
 import { assertTroveOwner, getBatchInterestRate } from '#lib/troves/troveData.js';
 import type {
 	SetBatchManagerRequest,
@@ -15,8 +15,8 @@ import type {
 	RemoveFromBatchRequest,
 	TxStepDefinition,
 	TxFlowLink
-} from '../types';
-import { loanLink } from '../links';
+} from '../types.js';
+import { loanLink } from '../links.js';
 
 // ============================================
 // Set Batch Manager Flow (Join a batch)

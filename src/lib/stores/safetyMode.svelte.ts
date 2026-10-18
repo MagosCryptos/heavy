@@ -5,7 +5,7 @@ import { untrack } from 'svelte';
 import { readContracts } from '@wagmi/core';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
-import { prices } from './prices.svelte';
+import { prices } from './prices.svelte.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import { poll } from '#lib/utils/poll.js';
 import { getTcr, isBelowCcr, type BranchTotals } from '#lib/utils/ccr.js';

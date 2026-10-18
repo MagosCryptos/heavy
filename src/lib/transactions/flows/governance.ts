@@ -5,13 +5,13 @@ import type {
 	TxStepDefinition,
 	TxFlowDefinition,
 	TxFlowLink
-} from '../types';
+} from '../types.js';
 import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
-import { sendChecked } from '../write';
+import { sendChecked } from '../write.js';
 import { estimateGas } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
 import { BribeInitiative, Governance as GovernanceAbi } from '#lib/abi/index.js';
-import { getUserAllocatedInitiatives, getInitiativeCandidates } from '../governanceData';
+import { getUserAllocatedInitiatives, getInitiativeCandidates } from '../governanceData.js';
 
 // Minimum gas headroom added on top of the estimate for allocateLQTY:
 // initiative onAfterAllocateLQTY hooks and epoch-boundary snapshot

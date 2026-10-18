@@ -2,7 +2,7 @@
 
 import { getBranchContract } from '#lib/web3/index.js';
 import { getBranch } from '#lib/web3/env.js';
-import { sendChecked } from '../write';
+import { sendChecked } from '../write.js';
 import type {
 	EarnWithdrawRequest,
 	EarnClaimRequest,
@@ -10,7 +10,7 @@ import type {
 	EarnCompoundRequest,
 	TxStepDefinition,
 	TxFlowLink
-} from '../types';
+} from '../types.js';
 
 /**
  * Decide whether a stability-pool withdraw should claim collateral gains.

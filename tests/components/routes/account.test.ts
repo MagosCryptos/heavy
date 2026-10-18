@@ -10,6 +10,7 @@ import type { StoresMock } from '../../mocks/storesMock.js';
 
 const OWN = '0x1111111111111111111111111111111111111111' as const;
 const OTHER = '0x52908400098527886E0F7030069857D2E4169EE7' as const;
+const LIQUIDATED_ID = '0x1b2c3d4e5f60718293';
 const SWITCHED = '0x3333333333333333333333333333333333333333' as const;
 const WAD = 10n ** 18n;
 const TROVE_NFT_ETH = '0x000000000000000000000000000000000000001a';
@@ -308,7 +309,7 @@ describe('account page: the connected wallet', () => {
 			readAccountTroves.mockResolvedValue({
 				troves: [
 					trove('0xa1', 0, 'redeemed', { isZombie: true }),
-					trove('0xb2', 1, 'liquidated'),
+					trove(LIQUIDATED_ID, 1, 'liquidated'),
 					trove('0xc3', 2, 'closed')
 				],
 				source: 'subgraph',
@@ -322,9 +323,9 @@ describe('account page: the connected wallet', () => {
 			expect(text(loans[0])).toContain('Redeemed below minimum');
 			const liquidated = [...target.querySelectorAll('.liquidated li')];
 			expect(liquidated).toHaveLength(1);
-			expect(text(liquidated[0])).toContain('WSTETH loan');
+			expect(text(liquidated[0])).toContain('WSTETH loan 0x1b2c…8293');
 			expect(liquidated[0].querySelector('a')?.getAttribute('href')).toBe(
-				'/loan/colldebt/?coll=1&trove=0xb2'
+				`/loan/colldebt/?coll=1&trove=${LIQUIDATED_ID}`
 			);
 		},
 		MOUNT_TEST_TIMEOUT
@@ -519,6 +520,7 @@ describe('account page: an account a link names', () => {
 				expect(read).toHaveBeenCalledWith(OTHER);
 			}
 			expect(target.querySelector('.wallet-address')?.getAttribute('title')).toBe(OTHER);
+			expect(text(target.querySelector('.wallet-address')!)).toBe('0x5290…9EE7');
 			expect(text(target)).toContain('Only its owner can claim it.');
 			expect(button(target, 'Claim')).toBeUndefined();
 			expect(button(target, 'Disconnect')).toBeUndefined();

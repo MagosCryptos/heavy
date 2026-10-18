@@ -8,8 +8,8 @@
 
 import { formatNumber } from './format.js';
 import { toFloat } from './decimal.js';
+import { DECIMAL_PRECISION } from './leverage.js';
 
-const DECIMAL_PRECISION = 10n ** 18n;
 /** LiquityMath._computeCR's ratio for zero debt */
 const MAX_CR = 2n ** 256n - 1n;
 

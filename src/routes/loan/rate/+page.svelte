@@ -65,9 +65,7 @@
 	// Use real values from loan context
 	const currentRate = $derived(loan.interestRate);
 	const currentDebt = $derived(loan.debtAmount);
-	const isInBatch = $derived(
-		Boolean(loan.batchManager) && loan.batchManager !== '0x0000000000000000000000000000000000000000'
-	);
+	const isInBatch = $derived(Boolean(loan.batchManager));
 
 	// The rate the manual paths submit: whatever the text field holds, parsed
 	// exactly (null when it isn't a number). manualRate is its percent, for

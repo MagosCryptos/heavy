@@ -1,15 +1,15 @@
 // Open Borrow Position (Open Trove) flow
 
+import { zeroAddress } from 'viem';
 import { getBranchContract } from '#lib/web3/index.js';
 import { getBranch, isWethBranch } from '#lib/web3/env.js';
-import { sendChecked } from '../write';
-import { getOpenTroveHints } from '../hints';
-import { needsCollateralApprovalForZapper, approveCollateralForZapper } from '../approvals';
-import { withOwnerIndexRetry } from '../retry';
+import { sendChecked } from '../write.js';
+import { getOpenTroveHints } from '../hints.js';
+import { needsCollateralApprovalForZapper, approveCollateralForZapper } from '../approvals.js';
+import { withOwnerIndexRetry } from '../retry.js';
 import { findFreeOwnerIndex } from '#lib/troves/ownerIndex.js';
 import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol.js';
-import type { OpenBorrowRequest, TxStepDefinition, TxFlowLink } from '../types';
-import type { Address } from '#lib/types/index.js';
+import type { OpenBorrowRequest, TxStepDefinition, TxFlowLink } from '../types.js';
 
 /**
  * Build steps for opening a borrow position
@@ -78,7 +78,6 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 
 	return withOwnerIndexRetry(firstFree, (ownerIndex) => {
 		const ownerIndexBn = BigInt(ownerIndex);
-		const zeroAddress = '0x0000000000000000000000000000000000000000' as Address;
 		// When delegating to a batch manager the protocol requires
 		// annualInterestRate == 0 (the batch's rate applies instead).
 		const batchManager = request.batchManager ?? zeroAddress;

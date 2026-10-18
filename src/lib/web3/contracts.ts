@@ -1,11 +1,11 @@
 import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
-import { BRANCHES, getBranch, PROTOCOL_CONTRACTS } from './env';
+import { BRANCHES, getBranch, PROTOCOL_CONTRACTS } from './env.js';
 import {
 	branchAbis,
 	protocolAbis,
 	type BranchContractName,
 	type ProtocolContractName
-} from './abis';
+} from './abis.js';
 
 export type { BranchContractName, ProtocolContractName };
 

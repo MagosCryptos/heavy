@@ -183,13 +183,13 @@
 	// exposure as the collateral), driving the acknowledgment gate below and
 	// mirroring the reference LeverageScreen's agreeToLiquidationRisk flow.
 	const loanDetails = $derived(
-		getLoanDetails(
-			totalExposure || null,
-			debtAmount || null,
-			rate.percent || null,
+		getLoanDetails({
+			deposit: totalExposure || null,
+			debt: debtAmount || null,
+			interestRate: rate.percent || null,
 			minCollRatio,
-			livePrice
-		)
+			collPrice: livePrice
+		})
 	);
 	const status = $derived(loanDetails.status);
 	let acknowledged = $state(false);

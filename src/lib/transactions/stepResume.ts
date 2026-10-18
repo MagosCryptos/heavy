@@ -14,7 +14,7 @@ import {
 	SAFE_EXECUTION_FAILED_MESSAGE,
 	SAFE_EXECUTION_MISSING_MESSAGE
 } from '#lib/web3/safeExecution.js';
-import type { TxStep } from './types';
+import type { TxStep } from './types.js';
 
 type Hash = `0x${string}`;
 

@@ -2,7 +2,7 @@
 
 import { readContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract, getProtocolContract } from '#lib/web3/index.js';
-import { sendChecked } from './write';
+import { sendChecked } from './write.js';
 import { erc20Abi } from 'viem';
 import type { Address, BranchId } from '#lib/types/index.js';
 

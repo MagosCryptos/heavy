@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Address } from '#lib/types/index.js';
 	import { getAddressExplorerUrl } from '#lib/web3/explorer.js';
+	import { shortAddress } from '#lib/utils/format.js';
 
 	// A token named by its own symbol() alone can pass for another: anyone
 	// can deploy a token whose symbol reads "USDC". The address, linked to the
@@ -21,7 +22,7 @@
 			href={getAddressExplorerUrl(address)}
 			target="_blank"
 			rel="noopener noreferrer"
-			title={address}>{address.slice(0, 6)}…{address.slice(-4)}</a
+			title={address}>{shortAddress(address)}</a
 		>
 	{/if}
 </span>

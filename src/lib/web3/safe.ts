@@ -11,9 +11,9 @@
 import { call, getBytecode } from '@wagmi/core';
 import { decodeFunctionResult, encodeFunctionData, multicall3Abi, parseAbi } from 'viem';
 import type { Address } from '#lib/types/index.js';
-import { chain, wagmiConfig } from './config';
-import { SAFE_API_URL } from './env';
-import { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } from './safeMessages';
+import { chain, wagmiConfig } from './config.js';
+import { SAFE_API_URL } from './env.js';
+import { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } from './safeMessages.js';
 
 const safeAbi = parseAbi([
 	'function getThreshold() view returns (uint256)',

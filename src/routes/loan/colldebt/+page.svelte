@@ -166,8 +166,13 @@
 	// acknowledgment as opening there. A change that lowers the LTV isn't held
 	// back for it; a position past liquidation is refused either way.
 	const status = $derived(
-		getLoanDetails(newCollateral, newDebt || null, loan.interestRate || null, mcr, collateralPrice)
-			.status
+		getLoanDetails({
+			deposit: newCollateral,
+			debt: newDebt || null,
+			interestRate: loan.interestRate || null,
+			minCollRatio: mcr,
+			collPrice: collateralPrice
+		}).status
 	);
 	const currentLtv = $derived(ltvPercent(currentLoan.collateral, currentLoan.debt));
 	const raisesRisk = $derived(

@@ -134,13 +134,13 @@
 	// underwater) from the shared risk model — drives the acknowledgment gate
 	// below and mirrors the reference frontend's agreeToLiquidationRisk flow.
 	const loanDetails = $derived(
-		getLoanDetails(
-			hasDeposit ? deposit.number : null,
-			debtValue || null,
-			rate.percent || null,
-			mcr,
-			collateralPrice
-		)
+		getLoanDetails({
+			deposit: hasDeposit ? deposit.number : null,
+			debt: debtValue || null,
+			interestRate: rate.percent || null,
+			minCollRatio: mcr,
+			collPrice: collateralPrice
+		})
 	);
 	const status = $derived(loanDetails.status);
 	let acknowledged = $state(false);

@@ -1,7 +1,7 @@
 // Links from the transaction modal back into the app
 
 import type { BranchId } from '#lib/types/index.js';
-import type { TxFlowLink } from './types';
+import type { TxFlowLink } from './types.js';
 
 type LoanPath = 'loan/' | 'loan/colldebt/' | 'loan/rate/' | 'loan/leverage/' | 'loan/close/';
 

@@ -17,15 +17,15 @@ import { LEGACY } from '../../../config/legacy.js';
 import { wagmiConfig } from '#lib/web3/index.js';
 import { requireResults } from '#lib/web3/results.js';
 import { LegacyRefusal, legacyCloseBlocker, readLegacyClose } from '#lib/legacy/positions.js';
-import { sendChecked } from '../write';
-import { approveToken, needsApproval } from '../approvals';
+import { sendChecked } from '../write.js';
+import { approveToken, needsApproval } from '../approvals.js';
 import type {
 	LegacyCloseTroveRequest,
 	LegacyEarnWithdrawRequest,
 	LegacyUnstakeRequest,
 	TxFlowLink,
 	TxStepDefinition
-} from '../types';
+} from '../types.js';
 
 const legacyLink = (label: string): TxFlowLink => ({ path: 'legacy/', label });
 

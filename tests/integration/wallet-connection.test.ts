@@ -167,7 +167,7 @@ describe('Wallet Connection Integration', () => {
 
 			expect(wallet.isConnected).toBe(true);
 			expect(wallet.address).toBe('0x1234567890abcdef1234567890abcdef12345678');
-			expect(wallet.shortAddress).toBe('0x1234...5678');
+			expect(wallet.shortAddress).toBe('0x1234…5678');
 		});
 
 		it('updates state when wallet disconnects', async () => {
@@ -364,7 +364,7 @@ describe('Wallet Connection Integration', () => {
 			// Our store should have updated - this would fail with the dual-config bug
 			expect(wallet.isConnected).toBe(true);
 			expect(wallet.address).toBe('0xabcdef1234567890abcdef1234567890abcdef12');
-			expect(wallet.shortAddress).toBe('0xabcd...ef12');
+			expect(wallet.shortAddress).toBe('0xabcd…ef12');
 		});
 	});
 
@@ -400,7 +400,7 @@ describe('Wallet Connection Integration', () => {
 
 			expect(wallet.isConnected).toBe(true);
 			expect(wallet.address).toBe('0x2222222222222222222222222222222222222222');
-			expect(wallet.shortAddress).toBe('0x2222...2222');
+			expect(wallet.shortAddress).toBe('0x2222…2222');
 		});
 
 		// A's balance landing after B's showed A's ETH for B
@@ -579,7 +579,7 @@ describe('Wallet Connection Integration', () => {
 			await new Promise((resolve) => setTimeout(resolve, 10));
 
 			// First 6 chars + ... + last 4 chars
-			expect(wallet.shortAddress).toBe('0xabcd...ef12');
+			expect(wallet.shortAddress).toBe('0xabcd…ef12');
 		});
 
 		it('correctly formats ETH balance', async () => {

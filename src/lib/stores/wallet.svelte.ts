@@ -8,6 +8,7 @@ import {
 	type WalletStack
 } from '#lib/web3/index.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
+import { shortAddress as short } from '#lib/utils/format.js';
 
 // Svelte 5 runes-based wallet store
 class WalletStore {
@@ -23,9 +24,7 @@ class WalletStore {
 	ethBalanceLoading = $state(false);
 
 	// Derived state
-	shortAddress = $derived(
-		this.address ? `${this.address.slice(0, 6)}...${this.address.slice(-4)}` : undefined
-	);
+	shortAddress = $derived(this.address ? short(this.address) : undefined);
 
 	formattedEthBalance = $derived(
 		this.ethBalance !== undefined ? (Number(this.ethBalance) / 1e18).toFixed(4) : undefined

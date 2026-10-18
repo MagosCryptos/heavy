@@ -10,7 +10,7 @@ import {
 	type TrovesByAccountResponse
 } from '#lib/graphql/index.js';
 import type { Address } from '#lib/types/index.js';
-import { findOwnerTroves } from './chainIndex';
+import { findOwnerTroves } from './chainIndex.js';
 import {
 	chainRows,
 	chainTargets,
@@ -18,8 +18,8 @@ import {
 	knownBranchTroves,
 	liveState,
 	readLive
-} from './live';
-import { findUnindexed, type Unindexed } from './unindexed';
+} from './live.js';
+import { findUnindexed, type Unindexed } from './unindexed.js';
 
 export interface AccountTroves {
 	/** Live figures laid over the subgraph's */

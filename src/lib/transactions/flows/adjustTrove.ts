@@ -2,13 +2,13 @@
 
 import { getBranchContract } from '#lib/web3/index.js';
 import { getBranch, isWethBranch } from '#lib/web3/env.js';
-import { sendChecked } from '../write';
+import { sendChecked } from '../write.js';
 import {
 	needsCollateralApproval,
 	approveCollateralForBorrowing,
 	needsBoldApprovalForZapper,
 	approveBoldForZapper
-} from '../approvals';
+} from '../approvals.js';
 import {
 	assertTroveOwner,
 	getLatestTroveData,
@@ -16,9 +16,9 @@ import {
 	isZapperTroveReceiver,
 	NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE
 } from '#lib/troves/troveData.js';
-import { getTroveOperationHints } from '../hints';
-import type { AdjustTroveRequest, TxStepDefinition, TxFlowLink } from '../types';
-import { loanLink } from '../links';
+import { getTroveOperationHints } from '../hints.js';
+import type { AdjustTroveRequest, TxStepDefinition, TxFlowLink } from '../types.js';
+import { loanLink } from '../links.js';
 
 /**
  * Whether this change goes through the WETH zapper.

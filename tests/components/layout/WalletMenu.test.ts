@@ -9,7 +9,7 @@ import { mount, unmount, flushSync, tick } from 'svelte';
 const ADDRESS = '0x1234567890123456789012345678901234567890';
 const wallet = vi.hoisted(() => ({
 	address: '0x1234567890123456789012345678901234567890' as string | undefined,
-	shortAddress: '0x1234...7890',
+	shortAddress: '0x1234…7890',
 	formattedEthBalance: '1.2345',
 	disconnectWallet: vi.fn()
 }));

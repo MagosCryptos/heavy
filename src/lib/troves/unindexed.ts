@@ -9,8 +9,8 @@ import { readContracts } from '@wagmi/core';
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
 import { isLiveTroveStatus, type Trove } from '#lib/graphql/index.js';
 import type { Address } from '#lib/types/index.js';
-import { findOwnerTroves, type OwnerTrove, type OwnerTroves } from './chainIndex';
-import { chainTargets, chainTrove, liveKey, readLive, troveIdHex, type LiveRead } from './live';
+import { findOwnerTroves, type OwnerTrove, type OwnerTroves } from './chainIndex.js';
+import { chainTargets, chainTrove, liveKey, readLive, troveIdHex, type LiveRead } from './live.js';
 
 export interface Unindexed {
 	/** The loans found on the chain that the subgraph lacks, in its shape */

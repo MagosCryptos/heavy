@@ -29,7 +29,7 @@ import {
 	type LiveRead
 } from '#lib/troves/live.js';
 import { findUnindexed, type Unindexed } from '#lib/troves/unindexed.js';
-import { registerAccountStore } from './accountStores';
+import { registerAccountStore } from './accountStores.js';
 
 // Svelte 5 runes-based troves store
 class TrovesStore {

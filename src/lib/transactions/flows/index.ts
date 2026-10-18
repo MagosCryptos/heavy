@@ -1,8 +1,8 @@
 // Transaction flow exports
-export { getOpenBorrowSteps, getOpenBorrowFlowDefinition } from './openBorrow';
-export { getAdjustTroveSteps, getAdjustTroveFlowDefinition } from './adjustTrove';
-export { getCloseTroveSteps, getCloseTroveFlowDefinition } from './closeTrove';
-export { getEarnDepositSteps, getEarnDepositFlowDefinition } from './earnDeposit';
+export { getOpenBorrowSteps, getOpenBorrowFlowDefinition } from './openBorrow.js';
+export { getAdjustTroveSteps, getAdjustTroveFlowDefinition } from './adjustTrove.js';
+export { getCloseTroveSteps, getCloseTroveFlowDefinition } from './closeTrove.js';
+export { getEarnDepositSteps, getEarnDepositFlowDefinition } from './earnDeposit.js';
 export {
 	getEarnWithdrawSteps,
 	getEarnWithdrawFlowDefinition,
@@ -13,7 +13,7 @@ export {
 	getEarnCompoundSteps,
 	getEarnCompoundFlowDefinition,
 	resolveClaimRewards
-} from './earnWithdraw';
+} from './earnWithdraw.js';
 export {
 	getStakeLqtySteps,
 	getStakeLqtyFlowDefinition,
@@ -23,10 +23,10 @@ export {
 	type UnstakeVoteEffect,
 	getClaimStakingRewardsSteps,
 	getClaimStakingRewardsFlowDefinition
-} from './stake';
-export { getRedeemBoldSteps, getRedeemBoldFlowDefinition } from './redeem';
-export { getUrgentRedemptionSteps, getUrgentRedemptionFlowDefinition } from './urgentRedemption';
-export { getAdjustInterestRateSteps, getAdjustInterestRateFlowDefinition } from './adjustRate';
+} from './stake.js';
+export { getRedeemBoldSteps, getRedeemBoldFlowDefinition } from './redeem.js';
+export { getUrgentRedemptionSteps, getUrgentRedemptionFlowDefinition } from './urgentRedemption.js';
+export { getAdjustInterestRateSteps, getAdjustInterestRateFlowDefinition } from './adjustRate.js';
 export {
 	getOpenLeverageSteps,
 	getOpenLeverageFlowDefinition,
@@ -35,7 +35,7 @@ export {
 	getCloseLeverageSteps,
 	getCloseLeverageFlowDefinition,
 	isLeverageZapperReceiver
-} from './leverage';
+} from './leverage.js';
 export {
 	getSetBatchManagerSteps,
 	getSetBatchManagerFlowDefinition,
@@ -43,18 +43,18 @@ export {
 	getSwitchBatchManagerFlowDefinition,
 	getRemoveFromBatchSteps,
 	getRemoveFromBatchFlowDefinition
-} from './batchDelegation';
+} from './batchDelegation.js';
 export {
 	getAllocateVotingPowerSteps,
 	getAllocateVotingPowerFlowDefinition,
 	getClaimBribesSteps,
 	getClaimBribesFlowDefinition
-} from './governance';
+} from './governance.js';
 export {
 	getClaimCollateralSurplusSteps,
 	getClaimCollateralSurplusFlowDefinition,
 	getCollateralSurplus
-} from './claimCollateralSurplus';
+} from './claimCollateralSurplus.js';
 export {
 	getSboldDepositSteps,
 	getSboldDepositFlowDefinition,
@@ -62,7 +62,7 @@ export {
 	getSboldRedeemFlowDefinition,
 	needsBoldApprovalForSbold,
 	approveBoldForSbold
-} from './sbold';
+} from './sbold.js';
 export {
 	getLegacyCloseTroveSteps,
 	getLegacyCloseTroveFlowDefinition,
@@ -71,4 +71,4 @@ export {
 	getLegacyUnstakeSteps,
 	getLegacyUnstakeFlowDefinition,
 	legacyUnstakeCalls
-} from './legacy';
+} from './legacy.js';

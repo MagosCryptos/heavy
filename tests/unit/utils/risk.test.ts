@@ -11,8 +11,10 @@ import {
 	isPastLiquidation,
 	riskAllowsSubmit,
 	REDEMPTION_RISK,
-	BRANCH_MCR
+	BRANCH_MCR,
+	BRANCH_BCR
 } from '#lib/utils/risk.js';
+import { BRANCHES } from '#lib/web3/env.js';
 
 describe('Risk Utilities', () => {
 	describe('getLoanDetails', () => {
@@ -22,7 +24,13 @@ describe('Risk Utilities', () => {
 		it('returns healthy status for safe position', () => {
 			const deposit = 10; // 10 ETH
 			const debt = 10000; // $10,000 BOLD = ~33% LTV
-			const details = getLoanDetails(deposit, debt, 0.05, minCollRatio, collPrice);
+			const details = getLoanDetails({
+				deposit: deposit,
+				debt: debt,
+				interestRate: 0.05,
+				minCollRatio,
+				collPrice: collPrice
+			});
 
 			expect(details.status).toBe('healthy');
 			expect(details.ltv).toBeCloseTo(0.333, 2); // ~33% LTV
@@ -34,7 +42,13 @@ describe('Risk Utilities', () => {
 			// maxLTV = 1/1.1 = ~90.9%, maxLTVAllowed = 90.9% * 0.9167 = ~83.3%
 			// debt/depositUsd > 83.3% triggers at-risk
 			const debt = 26000; // ~86.7% LTV
-			const details = getLoanDetails(deposit, debt, 0.05, minCollRatio, collPrice);
+			const details = getLoanDetails({
+				deposit: deposit,
+				debt: debt,
+				interestRate: 0.05,
+				minCollRatio,
+				collPrice: collPrice
+			});
 
 			expect(details.status).toBe('at-risk');
 			expect(details.liquidationRisk).toBe('high');
@@ -43,7 +57,13 @@ describe('Risk Utilities', () => {
 		it('returns liquidatable status when above max LTV', () => {
 			const deposit = 10; // 10 ETH = $30,000
 			const debt = 28000; // ~93.3% LTV, above maxLTV (90.9%)
-			const details = getLoanDetails(deposit, debt, 0.05, minCollRatio, collPrice);
+			const details = getLoanDetails({
+				deposit: deposit,
+				debt: debt,
+				interestRate: 0.05,
+				minCollRatio,
+				collPrice: collPrice
+			});
 
 			expect(details.status).toBe('liquidatable');
 			expect(details.liquidationRisk).toBe('liquidatable');
@@ -52,7 +72,13 @@ describe('Risk Utilities', () => {
 		it('returns underwater status when LTV > 100%', () => {
 			const deposit = 10; // 10 ETH = $30,000
 			const debt = 35000; // 116.7% LTV
-			const details = getLoanDetails(deposit, debt, 0.05, minCollRatio, collPrice);
+			const details = getLoanDetails({
+				deposit: deposit,
+				debt: debt,
+				interestRate: 0.05,
+				minCollRatio,
+				collPrice: collPrice
+			});
 
 			expect(details.status).toBe('underwater');
 		});
@@ -60,7 +86,13 @@ describe('Risk Utilities', () => {
 		it('calculates liquidation price correctly', () => {
 			const deposit = 10; // 10 ETH
 			const debt = 20000; // $20,000 BOLD
-			const details = getLoanDetails(deposit, debt, 0.05, minCollRatio, collPrice);
+			const details = getLoanDetails({
+				deposit: deposit,
+				debt: debt,
+				interestRate: 0.05,
+				minCollRatio,
+				collPrice: collPrice
+			});
 
 			// liquidationPrice = (debt * minCollRatio) / deposit
 			// = (20000 * 1.1) / 10 = $2,200
@@ -69,7 +101,13 @@ describe('Risk Utilities', () => {
 
 		it('calculates max debt correctly', () => {
 			const deposit = 10; // 10 ETH = $30,000
-			const details = getLoanDetails(deposit, 0, 0.05, minCollRatio, collPrice);
+			const details = getLoanDetails({
+				deposit: deposit,
+				debt: 0,
+				interestRate: 0.05,
+				minCollRatio,
+				collPrice: collPrice
+			});
 
 			// maxDebt = depositUsd * maxLTV = 30000 * (1/1.1) = ~27,272.73
 			expect(details.maxDebt).toBeCloseTo(27272.73, 0);
@@ -78,14 +116,26 @@ describe('Risk Utilities', () => {
 		it('calculates leverage factor correctly', () => {
 			const deposit = 10; // 10 ETH = $30,000
 			const debt = 15000; // 50% LTV
-			const details = getLoanDetails(deposit, debt, 0.05, minCollRatio, collPrice);
+			const details = getLoanDetails({
+				deposit: deposit,
+				debt: debt,
+				interestRate: 0.05,
+				minCollRatio,
+				collPrice: collPrice
+			});
 
 			// leverageFactor = 1 / (1 - LTV) = 1 / (1 - 0.5) = 2
 			expect(details.leverageFactor).toBeCloseTo(2, 2);
 		});
 
 		it('handles null inputs', () => {
-			const details = getLoanDetails(null, null, null, minCollRatio, null);
+			const details = getLoanDetails({
+				deposit: null,
+				debt: null,
+				interestRate: null,
+				minCollRatio,
+				collPrice: null
+			});
 
 			expect(details.status).toBeNull();
 			expect(details.ltv).toBeNull();
@@ -96,7 +146,13 @@ describe('Risk Utilities', () => {
 		// Debt against no collateral read as no status at all, and the pages
 		// previewed it as "LTV 0%, Low"
 		it('treats debt against zero collateral as liquidatable', () => {
-			const details = getLoanDetails(0, 1000, 0.05, minCollRatio, collPrice);
+			const details = getLoanDetails({
+				deposit: 0,
+				debt: 1000,
+				interestRate: 0.05,
+				minCollRatio,
+				collPrice: collPrice
+			});
 
 			expect(details.ltv).toBeNull();
 			expect(details.status).toBe('liquidatable');
@@ -104,13 +160,25 @@ describe('Risk Utilities', () => {
 		});
 
 		it('has nothing to assess with zero collateral and no debt', () => {
-			const details = getLoanDetails(0, 0, 0.05, minCollRatio, collPrice);
+			const details = getLoanDetails({
+				deposit: 0,
+				debt: 0,
+				interestRate: 0.05,
+				minCollRatio,
+				collPrice: collPrice
+			});
 
 			expect(details.status).toBeNull();
 		});
 
 		it('handles negative deposit', () => {
-			const details = getLoanDetails(-1, 1000, 0.05, minCollRatio, collPrice);
+			const details = getLoanDetails({
+				deposit: -1,
+				debt: 1000,
+				interestRate: 0.05,
+				minCollRatio,
+				collPrice: collPrice
+			});
 
 			expect(details.status).toBe('underwater');
 		});
@@ -162,13 +230,21 @@ describe('Risk Utilities', () => {
 			expect(getBranchMCR(2)).toBe(1.2); // RETH: 120%
 		});
 
-		it('returns default for unknown branch', () => {
-			expect(getBranchMCR(99)).toBe(1.1);
+		// A guessed ratio passed for the real one in every check built on it
+		it('refuses a branch it has no MCR for, rather than guessing one', () => {
+			expect(() => getBranchMCR(99)).toThrow('No MCR is known for branch 99');
+			expect(() => getBranchMCR(-1)).toThrow('branch -1');
+			expect(() => getBranchMCR(NaN)).toThrow('branch NaN');
 		});
 	});
 
 	// BorrowerOperations.BCR() is 0.1 on all three branches (read 2026-10-10)
 	describe('getMinCollateralRatio', () => {
+		it('refuses a branch with no BCR in a batch, and with no MCR outside one', () => {
+			expect(() => getMinCollateralRatio(99, true)).toThrow('branch 99');
+			expect(() => getMinCollateralRatio(99, false)).toThrow('No MCR is known for branch 99');
+		});
+
 		it('is MCR outside a batch and MCR + 10% in one', () => {
 			expect(getMinCollateralRatio(0, false)).toBe(1.1);
 			expect(getMinCollateralRatio(0, true)).toBe(1.2);
@@ -272,6 +348,15 @@ describe('Risk Utilities', () => {
 			expect(BRANCH_MCR[0]).toBe(1.1);
 			expect(BRANCH_MCR[1]).toBe(1.2);
 			expect(BRANCH_MCR[2]).toBe(1.2);
+		});
+
+		// The lookups refuse a branch the tables lack, so a branch added to
+		// the deployment without its ratios fails here, not in a form
+		it('has an MCR and a BCR for every branch of the deployment, and for no other', () => {
+			const ids = BRANCHES.map((branch) => String(branch.id));
+
+			expect(Object.keys(BRANCH_MCR)).toEqual(ids);
+			expect(Object.keys(BRANCH_BCR)).toEqual(ids);
 		});
 	});
 });

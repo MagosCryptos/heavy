@@ -2,10 +2,9 @@
 // Fetch latest trove data including accrued interest from TroveManager
 
 import { readContract } from '@wagmi/core';
+import { zeroAddress } from 'viem';
 import { wagmiConfig, getBranchContract } from '#lib/web3/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
-
-const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 
 /**
  * Latest trove data from TroveManager.getLatestTroveData
@@ -142,7 +141,7 @@ export async function getTroveBatchManager(
 		args: [troveId]
 	})) as string;
 
-	return manager && manager !== ZERO_ADDRESS ? manager.toLowerCase() : null;
+	return manager && manager !== zeroAddress ? manager.toLowerCase() : null;
 }
 
 /** Thrown by assertTroveOwner; startError.ts renders it without its prefix. */

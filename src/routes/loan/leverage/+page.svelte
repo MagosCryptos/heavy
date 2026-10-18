@@ -208,13 +208,13 @@
 	// lowers the risk, so it is never held back for it.
 	const status = $derived(
 		isIncreasing
-			? getLoanDetails(
-					projectedDeposit || null,
-					projectedDebt || null,
-					loan.interestRate || null,
+			? getLoanDetails({
+					deposit: projectedDeposit || null,
+					debt: projectedDebt || null,
+					interestRate: loan.interestRate || null,
 					minCollRatio,
-					livePrice
-				).status
+					collPrice: livePrice
+				}).status
 			: null
 	);
 	let acknowledged = $state(false);

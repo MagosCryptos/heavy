@@ -2,8 +2,8 @@
 
 import { getBranchContract } from '#lib/web3/index.js';
 import { getBranch } from '#lib/web3/env.js';
-import { sendChecked } from '../write';
-import type { EarnDepositRequest, TxStepDefinition, TxFlowLink } from '../types';
+import { sendChecked } from '../write.js';
+import type { EarnDepositRequest, TxStepDefinition, TxFlowLink } from '../types.js';
 
 /**
  * Build steps for depositing to stability pool

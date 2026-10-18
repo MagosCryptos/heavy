@@ -3,10 +3,10 @@
 import { getBytecode } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
 import { wagmiConfig, getProtocolContract, isPlainAccount, CHAIN_CONFIG } from '#lib/web3/index.js';
-import { sendChecked } from '../write';
+import { sendChecked } from '../write.js';
 import { Governance as GovernanceAbi } from '#lib/abi/index.js';
-import { needsApproval, approveToken } from '../approvals';
-import { signPermit, walletSignsPermits } from '../permit';
+import { needsApproval, approveToken } from '../approvals.js';
+import { signPermit, walletSignsPermits } from '../permit.js';
 import {
 	getUserStates,
 	getUserAllocations,
@@ -15,14 +15,14 @@ import {
 	isInitiativeStatusActive,
 	type GovernanceUserStates,
 	type OnchainUserAllocation
-} from '../governanceData';
+} from '../governanceData.js';
 import type {
 	StakeLqtyRequest,
 	UnstakeLqtyRequest,
 	ClaimStakingRewardsRequest,
 	TxStepDefinition,
 	TxFlowLink
-} from '../types';
+} from '../types.js';
 import type { Address, InitiativeStatus } from '#lib/types/index.js';
 import { readUserProxyAddress } from '#lib/governance/userProxy.js';
 

@@ -7,6 +7,7 @@ import { graphQuery, INTEREST_BATCHES } from '#lib/graphql/index.js';
 import type { InterestBatchesResponse } from '#lib/graphql/types.js';
 import { expectArray, fetchJson } from '#lib/utils/fetchJson.js';
 import { httpsUrl } from '#lib/utils/safeUrl.js';
+import { shortAddress } from '#lib/utils/format.js';
 
 // Schema for known delegates from external URL
 export interface KnownDelegateStrategy {
@@ -58,11 +59,6 @@ export function parseKnownDelegates(data: unknown): KnownDelegates {
 			.filter((s): s is KnownDelegateStrategy => s !== null);
 		return [{ name: value.name, url: httpsUrl(value.url), strategies }];
 	});
-}
-
-// Helper to shorten address for display
-function shortenAddress(address: string, chars = 4): string {
-	return `${address.slice(0, chars + 2)}...${address.slice(-chars)}`;
 }
 
 class DelegatesStore {
@@ -307,7 +303,7 @@ class DelegatesStore {
 			const delegate: Delegate = {
 				id: `${branchId}:${addr}`,
 				address: addr,
-				name: this.getDelegateDisplayName(addr) ?? shortenAddress(addr),
+				name: this.getDelegateDisplayName(addr) ?? shortAddress(addr),
 				interestRate: batch.interestRate,
 				fee: Number(batch.fee) / 1e18,
 				boldAmount: batch.debt,

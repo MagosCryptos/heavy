@@ -3,8 +3,8 @@
 import { readContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract } from '#lib/web3/index.js';
 import { getBranch } from '#lib/web3/env.js';
-import { sendChecked } from '../write';
-import type { ClaimCollateralSurplusRequest, TxStepDefinition, TxFlowLink } from '../types';
+import { sendChecked } from '../write.js';
+import type { ClaimCollateralSurplusRequest, TxStepDefinition, TxFlowLink } from '../types.js';
 import type { BranchId } from '#lib/types/index.js';
 
 /**

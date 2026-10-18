@@ -2,9 +2,9 @@
 
 import { getBalance, readContract, readContracts } from '@wagmi/core';
 import type { Address, BranchId } from '#lib/types/index.js';
-import { wagmiConfig } from './config';
-import { getBranchContract, getProtocolContract } from './contracts';
-import { isWethBranch } from './env';
+import { wagmiConfig } from './config.js';
+import { getBranchContract, getProtocolContract } from './contracts.js';
+import { isWethBranch } from './env.js';
 
 /** An account's BOLD balance. */
 export async function readBoldBalance(account: Address): Promise<bigint> {

@@ -55,7 +55,7 @@ describe('TopBar', () => {
 			flushSync();
 
 			const button = target.querySelector<HTMLButtonElement>('.wallet-button')!;
-			expect(button.textContent).toContain('0x1234...7890');
+			expect(button.textContent).toContain('0x1234…7890');
 			button.click();
 			flushSync();
 

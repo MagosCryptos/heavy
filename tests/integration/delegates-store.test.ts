@@ -578,8 +578,8 @@ describe('DelegatesStore Integration', () => {
 
 			const result = await delegates.fetchDelegates(0, [DELEGATE_1]);
 
-			// Should be shortened address like "0x1111...1111"
-			expect(result[0].name).toMatch(/^0x[a-f0-9]+\.\.\.+[a-f0-9]+$/i);
+			// Should be shortened address like "0x1111…1111"
+			expect(result[0].name).toMatch(/^0x[a-f0-9]+…[a-f0-9]+$/i);
 		});
 
 		it('skips delegates without constraints', async () => {

@@ -25,6 +25,7 @@
 	import { buildLoanView } from '#lib/troves/loanView.js';
 	import { getAllTroveExplorerLinks, getTroveNftExplorerUrl } from '#lib/web3/explorer.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { shortAddress } from '#lib/utils/format.js';
 	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 
 	// ?address= (or upstream's ?a=) names the account to show; without it,
@@ -46,8 +47,6 @@
 	const isOwn = $derived(
 		account !== null && connected !== null && isAddressEqual(account, connected)
 	);
-
-	const shortAddress = (address: string) => `${address.slice(0, 6)}...${address.slice(-4)}`;
 
 	// Each section loads for the account shown, and clears when it changes
 	function forAccount<T>(load: (account: Address) => Promise<T>, enabled = true) {

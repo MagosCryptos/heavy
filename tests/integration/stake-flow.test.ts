@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { decodeFunctionData } from 'viem';
-import { Governance as GovernanceAbi } from '../../src/lib/abi/Governance';
+import { Governance as GovernanceAbi } from '../../src/lib/abi/Governance.js';
 import type { UnstakeLqtyRequest } from '#lib/transactions/types.js';
 import type { Address, InitiativeStatus } from '#lib/types/index.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';

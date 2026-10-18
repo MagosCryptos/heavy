@@ -21,7 +21,7 @@ import {
 } from '#lib/troves/troveData.js';
 import { BRANCHES, toBranchId } from '#lib/web3/env.js';
 import type { BranchId } from '#lib/types/index.js';
-import type { OwnerTrove, OwnerTroves } from './chainIndex';
+import type { OwnerTrove, OwnerTroves } from './chainIndex.js';
 
 // Collateral symbols by branch, for formatting
 export const COLLATERAL_SYMBOLS = BRANCHES.map((branch) => branch.symbol);

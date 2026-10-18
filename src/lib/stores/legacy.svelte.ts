@@ -9,7 +9,7 @@ import {
 } from '#lib/legacy/positions.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import type { Address } from '#lib/types/index.js';
-import { registerAccountStore } from './accountStores';
+import { registerAccountStore } from './accountStores.js';
 
 class LegacyStore {
 	positions = $state<LegacyPositions | null>(null);

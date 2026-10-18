@@ -7,7 +7,7 @@
 // string, set them around a try/catch, log, and describe the failure with
 // describeFlowStartError; this is that, written once.
 
-import { describeFlowStartError } from './startError';
+import { describeFlowStartError } from './startError.js';
 
 export class FlowAction {
 	/** A start is running, wallet prompts included: disable the submit button */

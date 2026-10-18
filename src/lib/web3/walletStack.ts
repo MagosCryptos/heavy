@@ -5,7 +5,7 @@
 // connection comes back.
 
 import type { Config } from '@wagmi/core';
-import type { createWalletStack } from './appkit';
+import type { createWalletStack } from './appkit.js';
 
 export type WalletStack = ReturnType<typeof createWalletStack>;
 
@@ -14,7 +14,7 @@ let loading: Promise<WalletStack> | null = null;
 
 /** The stack, loading it on the first call. A failed load is tried again on the next call. */
 export function loadWalletStack(): Promise<WalletStack> {
-	loading ??= import('./appkit')
+	loading ??= import('./appkit.js')
 		.then((module) => (stack = module.createWalletStack()))
 		.catch((error: unknown) => {
 			loading = null;

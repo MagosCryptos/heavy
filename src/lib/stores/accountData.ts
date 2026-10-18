@@ -1,7 +1,7 @@
 // What the stores hold for one account, dropped when another takes over
 
-import { wallet } from './wallet.svelte';
-import { clearAccountStores } from './accountStores';
+import { wallet } from './wallet.svelte.js';
+import { clearAccountStores } from './accountStores.js';
 
 /**
  * Drop everything the stores hold for the connected account: loans,

@@ -73,7 +73,7 @@ import {
 	PUBLIC_COLL_2_CONTRACT_TROVE_MANAGER,
 	PUBLIC_COLL_2_CONTRACT_TROVE_NFT
 } from '$app/env/public';
-import { readRpcOverride } from './dataSourceOverride';
+import { readRpcOverride } from './dataSourceOverride.js';
 
 // The build's RPC, which a user's own (Data sources modal) replaces
 export const DEFAULT_RPC_URL = PUBLIC_CHAIN_RPC_URL || 'https://ethereum-rpc.publicnode.com';

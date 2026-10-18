@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { dirname, join, normalize } from 'path';
+import { sources, specifiers } from './sources';
 
 /**
  * Which directory of src/lib may import which (backlog N42). Ten directories
@@ -50,19 +51,6 @@ const MAY_IMPORT: Record<string, string[]> = {
 const UNRESTRICTED = new Set(['components']);
 
 const LIB = 'src/lib';
-
-function sources(dir: string): string[] {
-	return readdirSync(dir).flatMap((name) => {
-		const path = join(dir, name);
-		if (statSync(path).isDirectory()) return sources(path);
-		return /\.(ts|svelte)$/.test(name) ? [path] : [];
-	});
-}
-
-function specifiers(source: string): string[] {
-	const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-	return [...code.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((match) => match[1]!);
-}
 
 /** The src/lib directory (or 'config') a specifier reaches from `file`, or null for a package */
 function targetOf(file: string, specifier: string): string | null {

@@ -1,5 +1,10 @@
 import { formatUnits } from 'viem';
 
+/** An address (or any long hex id) where there is little room: its first six characters and last four */
+export function shortAddress(address: string): string {
+	return `${address.slice(0, 6)}…${address.slice(-4)}`;
+}
+
 /**
  * A number the way the summaries show it (the Amount component's format):
  * en-US digit grouping and a fixed number of decimals

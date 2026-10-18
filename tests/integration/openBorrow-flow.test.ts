@@ -4,6 +4,7 @@ import type { BranchId } from '#lib/types/index.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
 // Mock addresses
+const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000' as const;
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const MOCK_TX_HASH =
 	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
@@ -272,6 +273,44 @@ describe('OpenBorrow Flow Integration', () => {
 					maxUpfrontFee: ethRequest.maxUpfrontFee
 				});
 			});
+
+			// Opened with no add manager, remove manager or receiver: BorrowerOperations
+			// then lets anyone add collateral or repay, and pays out to the owner
+			it('sets no manager and no receiver, and joins no batch', async () => {
+				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+
+				const steps = await getOpenBorrowSteps(ethRequest);
+				await steps[0].execute();
+
+				expect(mockWriteContract.mock.calls[0][1].args[0]).toMatchObject({
+					batchManager: ZERO_ADDRESS,
+					addManager: ZERO_ADDRESS,
+					removeManager: ZERO_ADDRESS,
+					receiver: ZERO_ADDRESS
+				});
+			});
+
+			// The protocol requires a zero rate when the batch's rate applies
+			it('joins the batch manager asked for, at no rate of its own', async () => {
+				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const manager = '0x00000000000000000000000000000000000000aa' as const;
+
+				// The hints are looked up at the batch's own rate, which is read first
+				mockReadContract
+					.mockReset()
+					.mockResolvedValueOnce({ annualInterestRate: 40n * 10n ** 15n })
+					.mockResolvedValueOnce(100n)
+					.mockResolvedValueOnce([123n])
+					.mockResolvedValueOnce([50n, 75n]);
+
+				const steps = await getOpenBorrowSteps({ ...ethRequest, batchManager: manager });
+				await steps[0].execute();
+
+				expect(mockWriteContract.mock.calls[0][1].args[0]).toMatchObject({
+					batchManager: manager,
+					annualInterestRate: 0n
+				});
+			});
 		});
 
 		describe('owner index', () => {
@@ -391,6 +430,41 @@ describe('OpenBorrow Flow Integration', () => {
 				// real LST amount as collAmount.
 				expect(call.args[0].collAmount).toBe(wstethRequest.collateralAmount);
 				expect(call.args[0].boldAmount).toBe(wstethRequest.borrowAmount);
+			});
+
+			it('sets no manager and no receiver, and joins no batch', async () => {
+				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+
+				const steps = await getOpenBorrowSteps(wstethRequest);
+				await steps[0].execute();
+
+				expect(mockWriteContract.mock.calls[0][1].args[0]).toMatchObject({
+					batchManager: ZERO_ADDRESS,
+					addManager: ZERO_ADDRESS,
+					removeManager: ZERO_ADDRESS,
+					receiver: ZERO_ADDRESS
+				});
+			});
+
+			it('joins the batch manager asked for, at no rate of its own', async () => {
+				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const manager = '0x00000000000000000000000000000000000000aa' as const;
+
+				mockReadContract
+					.mockReset()
+					.mockResolvedValueOnce(2000000000000000000n) // allowance
+					.mockResolvedValueOnce({ annualInterestRate: 40n * 10n ** 15n })
+					.mockResolvedValueOnce(100n)
+					.mockResolvedValueOnce([123n])
+					.mockResolvedValueOnce([50n, 75n]);
+
+				const steps = await getOpenBorrowSteps({ ...wstethRequest, batchManager: manager });
+				await steps[0].execute();
+
+				expect(mockWriteContract.mock.calls[0][1].args[0]).toMatchObject({
+					batchManager: manager,
+					annualInterestRate: 0n
+				});
 			});
 		});
 

@@ -2,15 +2,15 @@
 
 import { getBranchContract, getProtocolContract } from '#lib/web3/index.js';
 import { getBranch, isWethBranch } from '#lib/web3/env.js';
-import { sendChecked } from '../write';
-import { needsApproval, approveBold } from '../approvals';
+import { sendChecked } from '../write.js';
+import { needsApproval, approveBold } from '../approvals.js';
 import {
 	assertTroveOwner,
 	getLatestTroveData,
 	isZapperTroveReceiver
 } from '#lib/troves/troveData.js';
-import type { CloseTroveRequest, TxStepDefinition, TxFlowLink } from '../types';
-import { loanLink } from '../links';
+import type { CloseTroveRequest, TxStepDefinition, TxFlowLink } from '../types.js';
+import { loanLink } from '../links.js';
 
 /**
  * Build steps for closing a trove

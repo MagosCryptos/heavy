@@ -17,11 +17,11 @@ import type {
 	TxRequest,
 	TxFlowLink,
 	TxReviewItem
-} from './types';
-import { isSimulationRevert, noteMinedBlock } from './write';
-import { describeTxError, QuoteMovedError } from './errors';
-import { awaitMined, judgeReplacement } from './mining';
-import { reconcileStoredHash, judgeSafeExecution } from './stepResume';
+} from './types.js';
+import { isSimulationRevert, noteMinedBlock } from './write.js';
+import { describeTxError, QuoteMovedError } from './errors.js';
+import { awaitMined, judgeReplacement } from './mining.js';
+import { reconcileStoredHash, judgeSafeExecution } from './stepResume.js';
 
 /** What a caller can attach to a flow when it starts it. */
 export interface StartFlowOptions {

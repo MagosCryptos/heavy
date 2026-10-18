@@ -5,7 +5,7 @@ import {
 	WALLET_CONNECT_PROJECT_ID,
 	WALLETCONNECT_RPC_ORIGIN,
 	hasWalletConnectReadFallback
-} from './env';
+} from './env.js';
 
 // Multicall3 sits at the same address on mainnet and nearly every other
 // chain. Without it on the chain object, viem has nothing to batch through

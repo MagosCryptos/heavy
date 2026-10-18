@@ -1,11 +1,11 @@
 // Web3 configuration and utilities
-export { chain, CHAIN_CONFIG, wagmiConfig } from './config';
+export { chain, CHAIN_CONFIG, wagmiConfig } from './config.js';
 export {
 	loadWalletStack,
 	rememberedConnection,
 	hasAuthorizedInjectedWallet,
 	type WalletStack
-} from './walletStack';
+} from './walletStack.js';
 export {
 	getBranchContract,
 	getProtocolContract,
@@ -15,7 +15,7 @@ export {
 	type BranchContractName,
 	type ProtocolContractName,
 	type Contract
-} from './contracts';
+} from './contracts.js';
 export {
 	WALLET_CONNECT_PROJECT_ID,
 	KNOWN_DELEGATES_URL,
@@ -24,13 +24,13 @@ export {
 	findBranch,
 	toBranchId,
 	isWethBranch
-} from './env';
-export { isSafeAccount, isPlainAccount, waitForSafeTransaction } from './safe';
-export { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } from './safeMessages';
+} from './env.js';
+export { isSafeAccount, isPlainAccount, waitForSafeTransaction } from './safe.js';
+export { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } from './safeMessages.js';
 export {
 	readBoldBalance,
 	readLqtyBalance,
 	readCollateralBalance,
 	readTokenBalances,
 	type TokenBalance
-} from './balances';
+} from './balances.js';

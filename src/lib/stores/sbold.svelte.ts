@@ -14,10 +14,10 @@ import {
 	type SboldPosition,
 	type SboldStats
 } from '#lib/sbold/index.js';
-import { wallet } from './wallet.svelte';
-import { liquityStats } from './liquityStats.svelte';
+import { wallet } from './wallet.svelte.js';
+import { liquityStats } from './liquityStats.svelte.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
-import { registerAccountStore } from './accountStores';
+import { registerAccountStore } from './accountStores.js';
 
 // Svelte 5 runes-based SBOLD store
 class SboldStore {

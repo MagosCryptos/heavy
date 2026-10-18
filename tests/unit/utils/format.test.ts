@@ -4,7 +4,8 @@ import {
 	formatTvl,
 	formatAmount,
 	formatAmountParts,
-	formatFullAmount
+	formatFullAmount,
+	shortAddress
 } from '#lib/utils/format.js';
 
 const WAD = 10n ** 18n;
@@ -90,5 +91,17 @@ describe('formatFullAmount', () => {
 		expect(formatFullAmount(2_000n * WAD)).toBe('2,000');
 		expect(formatFullAmount(-1n)).toBe('-0.000000000000000001');
 		expect(formatFullAmount(55_000000000000000n, 16)).toBe('5.5');
+	});
+});
+
+describe('shortAddress', () => {
+	it('keeps the first six characters and the last four, joined by an ellipsis', () => {
+		expect(shortAddress('0x1234567890123456789012345678901234567890')).toBe('0x1234…7890');
+		expect(shortAddress('0xAbCdEf0123456789aBcDeF0123456789aBcDeF01')).toBe('0xAbCd…eF01');
+	});
+
+	// A trove id is hex too
+	it('shortens a trove id the same way', () => {
+		expect(shortAddress('0x6a5f2f8b3c1d9e07')).toBe('0x6a5f…9e07');
 	});
 });

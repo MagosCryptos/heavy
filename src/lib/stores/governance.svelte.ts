@@ -26,7 +26,7 @@ import {
 	votingPowerShare
 } from '#lib/governance/userState.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
-import { registerAccountStore } from './accountStores';
+import { registerAccountStore } from './accountStores.js';
 
 // Initiatives the user has ever allocated to (lowercased): these stay
 // visible even when unregistered so the votes can still be cleared

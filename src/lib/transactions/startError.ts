@@ -16,7 +16,7 @@ import {
 	NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE,
 	NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE
 } from '#lib/troves/troveData.js';
-import { describeTxError } from './errors';
+import { describeTxError } from './errors.js';
 import { USER_PROXY_MISMATCH_MESSAGE } from '#lib/governance/userProxy.js';
 import { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } from '#lib/web3/safeMessages.js';
 import { LegacyRefusal } from '#lib/legacy/positions.js';

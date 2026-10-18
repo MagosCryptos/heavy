@@ -1,8 +1,8 @@
 import type { CollateralSymbol, EarnPosition } from '#lib/types/index.js';
-import { wallet } from './wallet.svelte';
+import { wallet } from './wallet.svelte.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import { readEarnPositions } from '#lib/earn/positions.js';
-import { registerAccountStore } from './accountStores';
+import { registerAccountStore } from './accountStores.js';
 
 // Svelte 5 runes-based positions store
 class PositionsStore {
