@@ -14,7 +14,7 @@ import {
 	StabilityPool
 } from '#lib/abi/index.js';
 import { LEGACY } from '../../../config/legacy.js';
-import { CHAIN_CONFIG, wagmiConfig } from '#lib/web3/index.js';
+import { wagmiConfig } from '#lib/web3/index.js';
 import { requireResults } from '#lib/web3/results.js';
 import { LegacyRefusal, legacyCloseBlocker, readLegacyClose } from '#lib/legacy/positions.js';
 import { sendChecked } from '../write';
@@ -65,8 +65,6 @@ export async function getLegacyCloseTroveSteps(
 				sendChecked({
 					address: zapper,
 					abi: request.branchId === 0 ? LeverageWETHZapper : LeverageLSTZapper,
-					// Pinned: see assertExecutionContext in context.svelte.ts
-					chainId: CHAIN_CONFIG.id,
 					account: request.account,
 					functionName: 'closeTroveToRawETH',
 					args: [troveId]
@@ -84,7 +82,6 @@ export async function getLegacyCloseTroveSteps(
 			sendChecked({
 				address: borrowerOperations,
 				abi: BorrowerOperations,
-				chainId: CHAIN_CONFIG.id,
 				account: request.account,
 				functionName: 'closeTrove',
 				args: [troveId]
@@ -148,7 +145,6 @@ export async function getLegacyEarnWithdrawSteps(
 				sendChecked({
 					address: LEGACY.BRANCHES[branchId].STABILITY_POOL,
 					abi: StabilityPool,
-					chainId: CHAIN_CONFIG.id,
 					account: request.account,
 					functionName: 'withdrawFromSP',
 					args: [deposit, true]
@@ -231,7 +227,6 @@ export async function getLegacyUnstakeSteps(
 				sendChecked({
 					address: LEGACY.GOVERNANCE,
 					abi: Governance,
-					chainId: CHAIN_CONFIG.id,
 					account: request.account,
 					functionName: 'multiDelegateCall',
 					args: [legacyUnstakeCalls(votedInitiatives, staked)]

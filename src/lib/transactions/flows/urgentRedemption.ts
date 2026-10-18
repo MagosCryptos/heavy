@@ -5,7 +5,7 @@
 // minCollateral floor derived from the preview the user accepted is the
 // slippage protection.
 
-import { getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranchContract } from '#lib/web3/index.js';
 import { sendChecked } from '../write';
 import type { UrgentRedemptionRequest, TxStepDefinition, TxFlowLink } from '../types';
 
@@ -40,8 +40,6 @@ export async function getUrgentRedemptionSteps(
 		execute: async () => {
 			return sendChecked({
 				...troveManager,
-				// Pinned: see assertExecutionContext in context.svelte.ts
-				chainId: CHAIN_CONFIG.id,
 				account: request.account,
 				functionName: 'urgentRedemption',
 				args: [request.boldAmount, request.troveIds, request.minCollateral]

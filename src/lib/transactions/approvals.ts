@@ -1,12 +1,7 @@
 // Token approval utilities for ERC20 tokens
 
 import { readContract } from '@wagmi/core';
-import {
-	wagmiConfig,
-	getBranchContract,
-	getProtocolContract,
-	CHAIN_CONFIG
-} from '#lib/web3/index.js';
+import { wagmiConfig, getBranchContract, getProtocolContract } from '#lib/web3/index.js';
 import { sendChecked } from './write';
 import { erc20Abi } from 'viem';
 import type { Address, BranchId } from '#lib/types/index.js';
@@ -66,8 +61,6 @@ export async function approveToken(
 	return sendChecked({
 		address: tokenAddress,
 		abi: erc20Abi,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account,
 		functionName: 'approve',
 		args: [spender, amount]

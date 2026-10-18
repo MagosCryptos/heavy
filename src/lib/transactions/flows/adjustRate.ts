@@ -1,6 +1,6 @@
 // Adjust Interest Rate flow
 
-import { getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranchContract } from '#lib/web3/index.js';
 import { getBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import { getTroveOperationHints } from '../hints';
@@ -55,8 +55,6 @@ async function executeAdjustRate(request: AdjustInterestRateRequest): Promise<`0
 
 	return sendChecked({
 		...borrowerOps,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'adjustTroveInterestRate',
 		args: [troveIdBn, request.newInterestRate, upperHint, lowerHint, withFeeHeadroom(predictedFee)]

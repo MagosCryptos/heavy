@@ -1,7 +1,7 @@
 // SBOLD vault transaction flows (deposit and redeem)
 
 import { readContract } from '@wagmi/core';
-import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
 import { sendChecked } from '../write';
 import { QuoteMovedError } from '../errors';
 import { formatSbold, getSboldContract, isSboldEnabled, SBOLD_ADDRESS } from '#lib/sbold/index.js';
@@ -61,8 +61,6 @@ export async function approveBoldForSbold(
 
 	return sendChecked({
 		...boldToken,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account,
 		functionName: 'approve',
 		args: [SBOLD_ADDRESS, amount]
@@ -121,8 +119,6 @@ async function executeSboldDeposit(request: SboldDepositRequest): Promise<`0x${s
 
 	return sendChecked({
 		...sboldContract,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'deposit',
 		args: [request.boldAmount, request.account]
@@ -166,8 +162,6 @@ async function executeSboldRedeem(request: SboldRedeemRequest): Promise<`0x${str
 
 	return sendChecked({
 		...sboldContract,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'redeem',
 		args: [request.sboldAmount, request.account, request.account]

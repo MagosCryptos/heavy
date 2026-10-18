@@ -14,7 +14,7 @@ import {
 	type ContractFunctionArgs,
 	type ContractFunctionName
 } from 'viem';
-import { wagmiConfig } from '#lib/web3/index.js';
+import { CHAIN_CONFIG, wagmiConfig } from '#lib/web3/index.js';
 // By module path: tests that mock the web3 barrel whole still get the real,
 // unloaded stack here, and writes then go to their mocked wagmiConfig
 import { loadedWalletConfig } from '#lib/web3/walletStack.js';
@@ -72,7 +72,11 @@ async function waitForReadsToReach(target: bigint): Promise<void> {
  * into a decoded error before any prompt: a TroveExists can be retried at the
  * next owner index, and every other revert can be explained.
  *
- * The parameters are passed to writeContract unchanged, so the wallet signs
+ * The write is pinned to the configured chain, whatever the caller named:
+ * wagmi passes viem `chain: null` when `chainId` is omitted, which disables
+ * viem's check that the wallet is on that chain, so a call built from this
+ * deployment's addresses would otherwise submit on another network.
+ * Simulation and submission get the same parameters, so the wallet signs
  * exactly what was simulated. Gas is left to the wallet's own estimate.
  */
 export async function sendChecked<
@@ -81,8 +85,9 @@ export async function sendChecked<
 	args extends ContractFunctionArgs<abi, 'nonpayable' | 'payable', functionName>,
 	chainId extends AppConfig['chains'][number]['id']
 >(
-	parameters: WriteContractParameters<abi, functionName, args, AppConfig, chainId>
+	named: WriteContractParameters<abi, functionName, args, AppConfig, chainId>
 ): Promise<WriteContractReturnType> {
+	const parameters = { ...named, chainId: CHAIN_CONFIG.id } as typeof named;
 	await waitForReadsToReach(minimumBlock);
 
 	// The simulation decodes with the protocol's errors added, since reverts

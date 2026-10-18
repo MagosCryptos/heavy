@@ -5,7 +5,7 @@
 // the simulation the user accepted, so the transaction cannot be filled at
 // materially worse terms than previewed.
 
-import { getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getProtocolContract } from '#lib/web3/index.js';
 import { sendChecked } from '../write';
 import { needsApproval, approveToken } from '../approvals';
 import type { RedeemBoldRequest, TxStepDefinition, TxFlowLink } from '../types';
@@ -77,8 +77,6 @@ async function executeRedeem(request: RedeemBoldRequest): Promise<`0x${string}`>
 
 	return sendChecked({
 		...redemptionHelper,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'redeemCollateral',
 		args: [

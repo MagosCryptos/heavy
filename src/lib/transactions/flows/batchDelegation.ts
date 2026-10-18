@@ -1,6 +1,6 @@
 // Batch delegation flows (join, leave, switch batch managers)
 
-import { getBranchContract, getBranch, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranchContract, getBranch } from '#lib/web3/index.js';
 import { sendChecked } from '../write';
 import { getTroveOperationHints } from '../hints';
 import {
@@ -64,8 +64,6 @@ async function executeSetBatchManager(request: SetBatchManagerRequest): Promise<
 
 	return sendChecked({
 		...borrowerOps,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'setInterestBatchManager',
 		args: [troveId, request.batchManager, upperHint, lowerHint, withFeeHeadroom(predictedFee)]
@@ -133,8 +131,6 @@ async function executeSwitchBatchManager(
 
 	return sendChecked({
 		...borrowerOps,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'switchBatchManager',
 		args: [
@@ -209,8 +205,6 @@ async function executeRemoveFromBatch(request: RemoveFromBatchRequest): Promise<
 
 	return sendChecked({
 		...borrowerOps,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'removeFromBatch',
 		args: [troveId, request.newInterestRate, upperHint, lowerHint, withFeeHeadroom(predictedFee)]

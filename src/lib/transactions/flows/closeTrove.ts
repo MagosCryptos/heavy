@@ -1,6 +1,6 @@
 // Close Trove flow - repay all debt and withdraw collateral
 
-import { getBranchContract, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranchContract, getProtocolContract } from '#lib/web3/index.js';
 import { getBranch, isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import { needsApproval, approveBold } from '../approvals';
@@ -82,8 +82,6 @@ async function executeCloseTrove(
 
 		return sendChecked({
 			...zapper,
-			// Pinned: see assertExecutionContext in context.svelte.ts
-			chainId: CHAIN_CONFIG.id,
 			account: request.account,
 			functionName: 'closeTroveToRawETH',
 			args: [troveIdBn]
@@ -93,8 +91,6 @@ async function executeCloseTrove(
 	// Standard close through BorrowerOperations
 	return sendChecked({
 		...borrowerOps,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'closeTrove',
 		args: [troveIdBn]

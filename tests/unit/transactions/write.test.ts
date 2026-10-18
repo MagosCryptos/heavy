@@ -12,6 +12,7 @@ vi.mock('@wagmi/core', () => ({
 }));
 
 vi.mock('#lib/web3/index.js', () => ({
+	CHAIN_CONFIG: { id: 1 },
 	wagmiConfig: { mock: 'config' }
 }));
 
@@ -72,6 +73,25 @@ describe('sendChecked', () => {
 		expect(mockSimulateContract.mock.invocationCallOrder[0]).toBeLessThan(
 			mockWriteContract.mock.invocationCallOrder[0]!
 		);
+	});
+
+	// viem checks the wallet's chain against `chainId`, and wagmi passes it
+	// `chain: null` when there is none: a write that named no chain would go
+	// out on whichever the wallet is on. Every caller used to name it.
+	it('pins the configured chain on a write that names none', async () => {
+		const { chainId: _named, ...unnamed } = params();
+
+		await sendChecked(unnamed);
+
+		expect(mockSimulateContract.mock.calls[0]![1]).toMatchObject({ chainId: 1 });
+		expect(mockWriteContract.mock.calls[0]![1]).toMatchObject({ chainId: 1 });
+	});
+
+	it('does not let a write name another chain', async () => {
+		await sendChecked({ ...params(), chainId: 137 } as unknown as ReturnType<typeof params>);
+
+		expect(mockSimulateContract.mock.calls[0]![1]).toMatchObject({ chainId: 1 });
+		expect(mockWriteContract.mock.calls[0]![1]).toMatchObject({ chainId: 1 });
 	});
 
 	// The read config has no connector to sign with; the connection lives in

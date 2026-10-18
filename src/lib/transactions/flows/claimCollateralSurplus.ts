@@ -1,7 +1,7 @@
 // Claim collateral surplus flow - claim collateral from liquidated trove
 
 import { readContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { wagmiConfig, getBranchContract } from '#lib/web3/index.js';
 import { getBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import type { ClaimCollateralSurplusRequest, TxStepDefinition, TxFlowLink } from '../types';
@@ -58,8 +58,6 @@ async function executeClaimCollateralSurplus(
 
 	return sendChecked({
 		...borrowerOps,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'claimCollateral',
 		args: []

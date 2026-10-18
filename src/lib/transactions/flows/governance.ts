@@ -6,7 +6,7 @@ import type {
 	TxFlowDefinition,
 	TxFlowLink
 } from '../types';
-import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
 import { sendChecked } from '../write';
 import { estimateGas } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
@@ -105,8 +105,6 @@ export async function getAllocateVotingPowerSteps(
 
 			const hash = await sendChecked({
 				...Governance,
-				// Pinned: see assertExecutionContext in context.svelte.ts
-				chainId: CHAIN_CONFIG.id,
 				account: request.account,
 				functionName: 'allocateLQTY',
 				args: allocateArgs,
@@ -174,8 +172,6 @@ export async function getClaimBribesSteps(
 			label: `Claim from ${initiative.slice(0, 8)}...`,
 			execute: async () => {
 				return sendChecked({
-					// Pinned: see assertExecutionContext in context.svelte.ts
-					chainId: CHAIN_CONFIG.id,
 					account: request.account,
 					abi: BribeInitiative,
 					address: initiative,

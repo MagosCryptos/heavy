@@ -107,8 +107,6 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxSt
 					// before the wallet prompts (see describeTxError)
 					return sendChecked({
 						...governance,
-						// Pinned: see assertExecutionContext in context.svelte.ts
-						chainId: CHAIN_CONFIG.id,
 						account: request.account,
 						functionName: 'depositLQTYViaPermit',
 						args: [
@@ -133,8 +131,6 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxSt
 			execute: async () => {
 				return sendChecked({
 					...governance,
-					// Pinned: see assertExecutionContext in context.svelte.ts
-					chainId: CHAIN_CONFIG.id,
 					account: request.account,
 					functionName: 'deployUserProxy'
 				});
@@ -159,8 +155,6 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxSt
 		execute: async () => {
 			return sendChecked({
 				...governance,
-				// Pinned: see assertExecutionContext in context.svelte.ts
-				chainId: CHAIN_CONFIG.id,
 				account: request.account,
 				functionName: 'depositLQTY',
 				args: [request.amount]
@@ -374,8 +368,6 @@ export async function getUnstakeLqtySteps(
 				if (nonZeroAllocations.length === 0 || userStates.unallocatedLQTY >= request.amount) {
 					return sendChecked({
 						...governance,
-						// Pinned: see assertExecutionContext in context.svelte.ts
-						chainId: CHAIN_CONFIG.id,
 						account: request.account,
 						functionName: 'withdrawLQTY',
 						args: [request.amount]
@@ -407,8 +399,6 @@ export async function getUnstakeLqtySteps(
 
 				return sendChecked({
 					...governance,
-					// Pinned: see assertExecutionContext in context.svelte.ts
-					chainId: CHAIN_CONFIG.id,
 					account: request.account,
 					functionName: 'multiDelegateCall',
 					args: [inputs]
@@ -433,8 +423,6 @@ export async function getClaimStakingRewardsSteps(
 			execute: async () => {
 				return sendChecked({
 					...governance,
-					// Pinned: see assertExecutionContext in context.svelte.ts
-					chainId: CHAIN_CONFIG.id,
 					account: request.account,
 					functionName: 'claimFromStakingV1',
 					args: [request.account]

@@ -1,6 +1,6 @@
 // Adjust Trove flow - modify collateral and/or debt
 
-import { getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranchContract } from '#lib/web3/index.js';
 import { getBranch, isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import {
@@ -184,8 +184,6 @@ async function executeAdjustTrove(
 		if (isZombie) {
 			return sendChecked({
 				...zapper,
-				// Pinned: see assertExecutionContext in context.svelte.ts
-				chainId: CHAIN_CONFIG.id,
 				account: request.account,
 				functionName: 'adjustZombieTroveWithRawETH',
 				args: [
@@ -204,8 +202,6 @@ async function executeAdjustTrove(
 
 		return sendChecked({
 			...zapper,
-			// Pinned: see assertExecutionContext in context.svelte.ts
-			chainId: CHAIN_CONFIG.id,
 			account: request.account,
 			functionName: 'adjustTroveWithRawETH',
 			args: [
@@ -228,8 +224,6 @@ async function executeAdjustTrove(
 	if (isZombie) {
 		return sendChecked({
 			...borrowerOps,
-			// Pinned: see assertExecutionContext in context.svelte.ts
-			chainId: CHAIN_CONFIG.id,
 			account: request.account,
 			functionName: 'adjustZombieTrove',
 			args: [
@@ -247,8 +241,6 @@ async function executeAdjustTrove(
 
 	return sendChecked({
 		...borrowerOps,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'adjustTrove',
 		args: [troveIdBn, collChange, isCollIncrease, debtChange, isDebtIncrease, request.maxUpfrontFee]

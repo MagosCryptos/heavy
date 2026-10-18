@@ -1,6 +1,6 @@
 // Open Borrow Position (Open Trove) flow
 
-import { getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranchContract } from '#lib/web3/index.js';
 import { getBranch, isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import { getOpenTroveHints } from '../hints';
@@ -95,8 +95,6 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 
 			return sendChecked({
 				...zapper,
-				// Pinned: see assertExecutionContext in context.svelte.ts
-				chainId: CHAIN_CONFIG.id,
 				account: request.account,
 				functionName: 'openTroveWithRawETH',
 				args: [
@@ -125,8 +123,6 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 
 			return sendChecked({
 				...zapper,
-				// Pinned: see assertExecutionContext in context.svelte.ts
-				chainId: CHAIN_CONFIG.id,
 				account: request.account,
 				functionName: 'openTroveWithRawETH',
 				args: [

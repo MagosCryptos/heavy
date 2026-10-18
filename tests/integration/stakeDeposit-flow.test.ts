@@ -231,7 +231,6 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			expect(mockSendChecked).toHaveBeenCalledTimes(1);
 			expect(mockSendChecked.mock.calls[0]![0]).toMatchObject({
 				address: GOVERNANCE,
-				chainId: 1,
 				account: MOCK_ACCOUNT,
 				functionName: 'depositLQTYViaPermit',
 				args: [

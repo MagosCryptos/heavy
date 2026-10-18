@@ -509,13 +509,12 @@ class TxContextStore {
 	 * Refuse to submit unless the wallet is still the one the flow was built
 	 * for, on the chain the app is configured for.
 	 *
-	 * Neither condition is enforced anywhere below this. A write that omits
-	 * `account` is signed by whichever wallet is connected at the time, and
-	 * wagmi passes viem `chain: null` when `chainId` is omitted, which disables
-	 * viem's chain assertion outright — so a call built against this
-	 * deployment's addresses would otherwise submit happily on another network.
-	 * Writes now pass both (defence in depth); this check exists to fail with
-	 * an explanation before the wallet ever prompts.
+	 * A write that omits `account` is signed by whichever wallet is connected
+	 * at the time, so each passes it. The chain is pinned by `sendChecked`
+	 * (wagmi passes viem `chain: null` when `chainId` is omitted, which
+	 * disables viem's chain assertion outright). Both are defence in depth;
+	 * this check exists to fail with an explanation before the wallet ever
+	 * prompts.
 	 */
 	private assertExecutionContext() {
 		if (wallet.chainId !== undefined && wallet.chainId !== CHAIN_CONFIG.id) {

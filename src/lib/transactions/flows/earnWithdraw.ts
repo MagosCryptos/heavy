@@ -1,6 +1,6 @@
 // Earn Withdraw (Stability Pool withdraw) flow
 
-import { getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranchContract } from '#lib/web3/index.js';
 import { getBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import type {
@@ -58,8 +58,6 @@ async function executeWithdraw(request: EarnWithdrawRequest): Promise<`0x${strin
 
 	return sendChecked({
 		...stabilityPool,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'withdrawFromSP',
 		args: [request.amount, request.claimRewards]
@@ -111,8 +109,6 @@ async function executeClaim(request: EarnClaimRequest): Promise<`0x${string}`> {
 	// Withdraw 0 BOLD with claim = true to just claim rewards
 	return sendChecked({
 		...stabilityPool,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'withdrawFromSP',
 		args: [0n, true]
@@ -163,8 +159,6 @@ async function executeClaimColl(request: EarnClaimCollRequest): Promise<`0x${str
 
 	return sendChecked({
 		...stabilityPool,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'claimAllCollGains',
 		args: []
@@ -216,8 +210,6 @@ async function executeCompound(request: EarnCompoundRequest): Promise<`0x${strin
 	// Withdraw 0 BOLD with claim = false to compound BOLD yield without claiming collateral
 	return sendChecked({
 		...stabilityPool,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'withdrawFromSP',
 		args: [0n, false]

@@ -1,7 +1,7 @@
 // Leverage position flows (open, update, close)
 
 import { zeroAddress } from 'viem';
-import { getBranchContract, getBranch, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranchContract, getBranch } from '#lib/web3/index.js';
 import { isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import { LeverageLSTZapper } from '#lib/abi/index.js';
@@ -170,8 +170,6 @@ async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<
 
 		return sendChecked({
 			...zapper,
-			// Pinned: see assertExecutionContext in context.svelte.ts
-			chainId: CHAIN_CONFIG.id,
 			account: request.account,
 			functionName: 'openLeveragedTroveWithRawETH',
 			args: [params],
@@ -248,8 +246,6 @@ async function executeLeverUp(request: LeverUpRequest): Promise<`0x${string}`> {
 
 	return sendChecked({
 		...zapper,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'leverUpTrove',
 		args: [params]
@@ -271,8 +267,6 @@ async function executeLeverDown(request: LeverDownRequest): Promise<`0x${string}
 
 	return sendChecked({
 		...zapper,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'leverDownTrove',
 		args: [params]
@@ -328,8 +322,6 @@ async function executeCloseLeveragedTrove(request: CloseLeverageRequest): Promis
 
 	return sendChecked({
 		...zapper,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'closeTroveFromCollateral',
 		args: [troveIdBn, request.flashLoanAmount, request.minCollateralAmount]

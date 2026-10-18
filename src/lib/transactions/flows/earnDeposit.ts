@@ -1,6 +1,6 @@
 // Earn Deposit (Stability Pool deposit) flow
 
-import { getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranchContract } from '#lib/web3/index.js';
 import { getBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import type { EarnDepositRequest, TxStepDefinition, TxFlowLink } from '../types';
@@ -36,8 +36,6 @@ async function executeDeposit(request: EarnDepositRequest): Promise<`0x${string}
 
 	return sendChecked({
 		...stabilityPool,
-		// Pinned: see assertExecutionContext in context.svelte.ts
-		chainId: CHAIN_CONFIG.id,
 		account: request.account,
 		functionName: 'provideToSP',
 		args: [request.amount, false] // doClaim = false (don't claim rewards yet)
