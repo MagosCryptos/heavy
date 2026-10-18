@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Screen } from '#lib/components/layout/index.js';
+	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { AmountInput } from '#lib/components/forms/index.js';
 	import { Amount, TokenAmount, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { EarnPositionsError } from '#lib/components/earn/index.js';
@@ -11,7 +11,7 @@
 	import { wallet, positions, liquityStats, pools } from '#lib/stores/index.js';
 	import {
 		txContext,
-		describeFlowStartError,
+		FlowAction,
 		getEarnDepositFlowDefinition,
 		getEarnWithdrawFlowDefinition,
 		getEarnClaimFlowDefinition,
@@ -65,11 +65,7 @@
 	let activeTab = $state('deposit');
 	let depositAmount = $state('');
 	let withdrawAmount = $state('');
-	let isSubmitting = $state(false);
-	// Building a flow reads on-chain preconditions (the BOLD allowance for a
-	// deposit), and startFlow rejects before the tx modal exists — so a failure
-	// here has nowhere else to be shown.
-	let startError = $state<string | null>(null);
+	const submit = new FlowAction();
 	// "Also claim rewards" on withdraw (default on). Forced on for a full exit so
 	// the collateral gain isn't stranded in stashedColl.
 	let claimRewardsChecked = $state(true);
@@ -155,14 +151,13 @@
 	});
 
 	async function handleDeposit() {
-		if (!wallet.address || !isValidDeposit || depositWei === null) return;
+		const account = wallet.address;
+		if (!account || !isValidDeposit || depositWei === null) return;
 
-		isSubmitting = true;
-		startError = null;
-		try {
+		await submit.run('deposit', async () => {
 			const request: EarnDepositRequest = {
 				flowId: 'earnDeposit',
-				account: wallet.address,
+				account,
 				branchId,
 				amount: depositWei
 			};
@@ -174,23 +169,17 @@
 					boldBalance.refresh();
 				}
 			});
-		} catch (error) {
-			console.error('Failed to start deposit flow:', error);
-			startError = describeFlowStartError(error);
-		} finally {
-			isSubmitting = false;
-		}
+		});
 	}
 
 	async function handleWithdraw() {
-		if (!wallet.address || !isValidWithdraw) return;
+		const account = wallet.address;
+		if (!account || !isValidWithdraw) return;
 
-		isSubmitting = true;
-		startError = null;
-		try {
+		await submit.run('withdraw', async () => {
 			const request: EarnWithdrawRequest = {
 				flowId: 'earnWithdraw',
-				account: wallet.address,
+				account,
 				branchId,
 				amount: withdrawWei,
 				claimRewards: effectiveClaimRewards
@@ -204,16 +193,12 @@
 					boldBalance.refresh();
 				}
 			});
-		} catch (error) {
-			console.error('Failed to start withdraw flow:', error);
-			startError = describeFlowStartError(error);
-		} finally {
-			isSubmitting = false;
-		}
+		});
 	}
 
 	async function handleClaim() {
-		if (!wallet.address || !hasRewards) return;
+		const account = wallet.address;
+		if (!account || !hasRewards) return;
 		// A claim pays the BOLD yield into the wallet, which the deposit
 		// tab's balance and Max show
 		const onSuccess = () => {
@@ -221,9 +206,7 @@
 			boldBalance.refresh();
 		};
 
-		isSubmitting = true;
-		startError = null;
-		try {
+		await submit.run('claim', async () => {
 			// Which entrypoint works is decided by the RECORDED deposit
 			// (deposits[user].initialValue), not the compounded one:
 			// withdrawFromSP requires initialValue > 0 and claimAllCollGains
@@ -236,7 +219,7 @@
 				// + yield gains.
 				const request: EarnClaimRequest = {
 					flowId: 'earnClaim',
-					account: wallet.address,
+					account,
 					branchId
 				};
 				await txContext.startFlow(request, getEarnClaimFlowDefinition(request), { onSuccess });
@@ -246,42 +229,31 @@
 				// so recover via claimAllCollGains().
 				const request: EarnClaimCollRequest = {
 					flowId: 'earnClaimColl',
-					account: wallet.address,
+					account,
 					branchId
 				};
 				await txContext.startFlow(request, getEarnClaimCollFlowDefinition(request), {
 					onSuccess
 				});
 			}
-		} catch (error) {
-			console.error('Failed to start claim flow:', error);
-			startError = describeFlowStartError(error);
-		} finally {
-			isSubmitting = false;
-		}
+		});
 	}
 
 	async function handleCompound() {
-		if (!wallet.address || !hasYield) return;
+		const account = wallet.address;
+		if (!account || !hasYield) return;
 
-		isSubmitting = true;
-		startError = null;
-		try {
+		await submit.run('compound', async () => {
 			const request: EarnCompoundRequest = {
 				flowId: 'earnCompound',
-				account: wallet.address,
+				account,
 				branchId
 			};
 			const flowDef = getEarnCompoundFlowDefinition(request);
 			await txContext.startFlow(request, flowDef, {
 				onSuccess: () => positions.fetchEarnPositions()
 			});
-		} catch (error) {
-			console.error('Failed to start compound flow:', error);
-			startError = describeFlowStartError(error);
-		} finally {
-			isSubmitting = false;
-		}
+		});
 	}
 </script>
 
@@ -308,8 +280,8 @@
 
 <Screen title="{pool} Stability Pool" subtitle="Deposit BOLD to earn {pool} from liquidations">
 	<div class="pool-container">
-		{#if startError}
-			<Alert variant="error" title="Transaction not started">{startError}</Alert>
+		{#if submit.error}
+			<Alert variant="error" title="Transaction not started">{submit.error}</Alert>
 		{/if}
 		<EarnPositionsError />
 
@@ -368,17 +340,15 @@
 						{@render positionUpdate()}
 					{/if}
 					{#if !wallet.isConnected}
-						<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
-							Connect Wallet
-						</Button>
+						<ConnectWalletButton />
 					{:else}
 						<Button
 							variant="primary"
 							size="lg"
 							onclick={handleDeposit}
-							disabled={!isValidDeposit || isSubmitting}
+							disabled={!isValidDeposit || submit.isSubmitting}
 						>
-							{isSubmitting ? 'Processing...' : 'Deposit BOLD'}
+							{submit.isSubmitting ? 'Processing...' : 'Deposit BOLD'}
 						</Button>
 					{/if}
 				</div>
@@ -414,17 +384,15 @@
 						{@render positionUpdate()}
 					{/if}
 					{#if !wallet.isConnected}
-						<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
-							Connect Wallet
-						</Button>
+						<ConnectWalletButton />
 					{:else}
 						<Button
 							variant="primary"
 							size="lg"
 							onclick={handleWithdraw}
-							disabled={!isValidWithdraw || isSubmitting}
+							disabled={!isValidWithdraw || submit.isSubmitting}
 						>
-							{isSubmitting ? 'Processing...' : 'Withdraw BOLD'}
+							{submit.isSubmitting ? 'Processing...' : 'Withdraw BOLD'}
 						</Button>
 					{/if}
 				</div>
@@ -448,17 +416,15 @@
 						{/if}
 					</div>
 					{#if !wallet.isConnected}
-						<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
-							Connect Wallet
-						</Button>
+						<ConnectWalletButton />
 					{:else}
 						<Button
 							variant="primary"
 							size="lg"
 							onclick={handleClaim}
-							disabled={!hasRewards || isSubmitting}
+							disabled={!hasRewards || submit.isSubmitting}
 						>
-							{isSubmitting ? 'Processing...' : 'Claim Rewards'}
+							{submit.isSubmitting ? 'Processing...' : 'Claim Rewards'}
 						</Button>
 					{/if}
 				</div>
@@ -482,17 +448,15 @@
 						</p>
 					</div>
 					{#if !wallet.isConnected}
-						<Button variant="primary" size="lg" onclick={() => wallet.connect()}>
-							Connect Wallet
-						</Button>
+						<ConnectWalletButton />
 					{:else}
 						<Button
 							variant="primary"
 							size="lg"
 							onclick={handleCompound}
-							disabled={!hasYield || isSubmitting}
+							disabled={!hasYield || submit.isSubmitting}
 						>
-							{isSubmitting ? 'Processing...' : 'Compound Rewards'}
+							{submit.isSubmitting ? 'Processing...' : 'Compound Rewards'}
 						</Button>
 					{/if}
 				</div>

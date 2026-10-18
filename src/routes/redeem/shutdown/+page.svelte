@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { SvelteSet } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
-	import { Screen } from '#lib/components/layout/index.js';
+	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { AmountInput } from '#lib/components/forms/index.js';
 	import { Amount } from '#lib/components/display/index.js';
 	import { Button, Alert, Tabs } from '#lib/components/ui/index.js';
@@ -9,7 +9,7 @@
 	import { wallet, prices, shutdown } from '#lib/stores/index.js';
 	import {
 		txContext,
-		describeFlowStartError,
+		FlowAction,
 		getUrgentRedemptionFlowDefinition,
 		fetchRedeemableTroves,
 		addICRToTroves,
@@ -73,8 +73,7 @@
 	let isManualMode = $state(false);
 	// Manual-mode trove picks; the selection table adds and removes in place.
 	const selected = new SvelteSet<bigint>();
-	let isSubmitting = $state(false);
-	let submitError = $state('');
+	const submit = new FlowAction();
 
 	// What the user typed, parsed exactly; 0 when it isn't a number (the
 	// field shows why, and nothing below accepts 0)
@@ -176,14 +175,13 @@
 	);
 
 	async function handleRedeem() {
-		if (!wallet.address || !isValidRedeem || !activeBranch) return;
+		const account = wallet.address;
+		if (!account || !isValidRedeem || !activeBranch) return;
 
-		isSubmitting = true;
-		submitError = '';
-		try {
+		await submit.run('urgent redemption', async () => {
 			const request: UrgentRedemptionRequest = {
 				flowId: 'urgentRedemption',
-				account: wallet.address,
+				account,
 				branchId: activeBranch.branchId,
 				boldAmount: selection.actualBoldToRedeem,
 				troveIds: selection.selectedTroves.map((t) => t.troveId),
@@ -198,12 +196,7 @@
 					redeemable.refresh();
 				}
 			});
-		} catch (error) {
-			console.error('Failed to start urgent redemption flow:', error);
-			submitError = describeFlowStartError(error);
-		} finally {
-			isSubmitting = false;
-		}
+		});
 	}
 </script>
 
@@ -358,22 +351,22 @@
 				/>
 			{/if}
 
-			{#if submitError}
+			{#if submit.error}
 				<Alert variant="error" title="Redemption Not Started">
-					{submitError}
+					{submit.error}
 				</Alert>
 			{/if}
 
 			{#if !wallet.isConnected}
-				<Button variant="primary" size="lg" onclick={() => wallet.connect()}>Connect Wallet</Button>
+				<ConnectWalletButton />
 			{:else}
 				<Button
 					variant="primary"
 					size="lg"
-					disabled={!isValidRedeem || isSubmitting}
+					disabled={!isValidRedeem || submit.isSubmitting}
 					onclick={handleRedeem}
 				>
-					{isSubmitting ? 'Processing...' : 'Redeem BOLD'}
+					{submit.isSubmitting ? 'Processing...' : 'Redeem BOLD'}
 				</Button>
 			{/if}
 		{/if}

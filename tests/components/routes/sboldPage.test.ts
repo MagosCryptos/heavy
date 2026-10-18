@@ -319,6 +319,79 @@ describe('sBOLD page', () => {
 	);
 	// The preview said what the deposit or redemption returns, not what the
 	// position becomes
+	// startFlow builds the steps before the modal opens, so a failure there has
+	// no transaction UI to show it; and until it returns a second click would
+	// start a second flow
+	describe('starting a flow', () => {
+		const actions = [
+			{
+				name: 'deposit',
+				label: 'Deposit BOLD',
+				prepare: async (target: HTMLElement) => setAmount(target, '10')
+			},
+			{
+				name: 'redeem',
+				label: 'Redeem sBOLD',
+				prepare: async (target: HTMLElement) => {
+					button(target, 'Redeem').click();
+					await tick();
+					setAmount(target, '10');
+				}
+			}
+		];
+
+		async function start(action: (typeof actions)[number]) {
+			const { txContext } = await import('#lib/transactions/index.js');
+			const startFlow = vi.mocked(txContext.startFlow);
+			const target = await mountPage();
+			await action.prepare(target);
+			await vi.waitFor(() => expect(button(target, action.label).disabled).toBe(false));
+			return { target, startFlow };
+		}
+
+		it.each(actions)(
+			'says why the $name could not be prepared, and goes again',
+			async (action) => {
+				const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+				const { txContext } = await import('#lib/transactions/index.js');
+				vi.mocked(txContext.startFlow).mockRejectedValueOnce(new Error('allowance read failed'));
+				const { target, startFlow } = await start(action);
+
+				button(target, action.label).click();
+				await vi.waitFor(() => expect(target.textContent).toContain('Transaction not started'));
+				expect(target.textContent).toContain(
+					'Could not prepare the transaction: allowance read failed'
+				);
+				expect(button(target, action.label).disabled).toBe(false);
+
+				button(target, action.label).click();
+				await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(2));
+				await vi.waitFor(() => expect(target.textContent).not.toContain('Transaction not started'));
+				logged.mockRestore();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it.each(actions)(
+			'disables the $name button and says Processing while the flow starts',
+			async (action) => {
+				let release!: (started: boolean) => void;
+				const { txContext } = await import('#lib/transactions/index.js');
+				vi.mocked(txContext.startFlow).mockReturnValueOnce(
+					new Promise<boolean>((resolve) => (release = resolve))
+				);
+				const { target } = await start(action);
+
+				button(target, action.label).click();
+				await vi.waitFor(() => expect(button(target, 'Processing...')?.disabled).toBe(true));
+
+				release(true);
+				await vi.waitFor(() => expect(button(target, action.label)?.disabled).toBe(false));
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
 	describe('before → after', () => {
 		function row(target: HTMLElement, label: string, part: 'before' | 'after') {
 			const el = [...target.querySelectorAll('.value-update')].find(

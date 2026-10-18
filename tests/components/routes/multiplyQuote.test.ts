@@ -322,6 +322,73 @@ describe('multiply form: preview and submit from the quote', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// startFlow builds the steps before the modal opens (the LST allowance,
+	// the swap), so a failure there has no transaction UI to show it; and until
+	// it returns a second click would start a second flow
+	describe('starting the flow', () => {
+		async function ready() {
+			collateral = 'wsteth';
+			mockCalculateLeverageParams.mockResolvedValue({
+				flashLoanAmount: 16n * E18,
+				boldAmount: (32_000n * E18 * 1009n) / 1000n,
+				totalDeposit: 21n * E18,
+				priceImpact: 0.004
+			});
+			const target = await mountPage();
+			setInput(deposit(target), '5');
+			setInput(target.querySelector('input[type="range"]'), '4.2');
+			await vi.waitFor(
+				() => expect(summaryValue(target, 'Debt')).toBe('32,288.00 BOLD'),
+				QUOTE_WAIT
+			);
+			target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+			await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+			return target;
+		}
+
+		it(
+			'says why the flow could not be prepared, and submits again',
+			async () => {
+				const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+				mockStartFlow.mockRejectedValueOnce(new Error('swap quote failed'));
+				const target = await ready();
+
+				submit(target);
+				await vi.waitFor(() => expect(target.textContent).toContain('Transaction not started'));
+				expect(target.textContent).toContain(
+					'Could not prepare the transaction: swap quote failed'
+				);
+				expect(submitButton(target).disabled).toBe(false);
+
+				submit(target);
+				await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(2));
+				await vi.waitFor(() => expect(target.textContent).not.toContain('Transaction not started'));
+				logged.mockRestore();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'disables the button and says Processing while the flow starts',
+			async () => {
+				let release!: (started: boolean) => void;
+				mockStartFlow.mockReturnValueOnce(new Promise<boolean>((resolve) => (release = resolve)));
+				const target = await ready();
+
+				submit(target);
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(true));
+				expect(submitButton(target).textContent).toContain('Processing...');
+				// The fields hold still too: a changed deposit mid-flow is not the one quoted
+				expect(deposit(target)!.disabled).toBe(true);
+
+				release(true);
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				expect(deposit(target)!.disabled).toBe(false);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
 	// A batch needs MCR + BCR, 130% on wstETH, and the open reverts
 	// ICRBelowMCRPlusBCR under it. The slider stops short, but the quote
 	// can carry the debt past it.

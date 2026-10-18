@@ -5,3 +5,4 @@ export { default as Screen } from './Screen.svelte';
 export { default as FramedNotice } from './FramedNotice.svelte';
 export { default as WalletMenu } from './WalletMenu.svelte';
 export { default as DataSourcesModal } from './DataSourcesModal.svelte';
+export { default as ConnectWalletButton } from './ConnectWalletButton.svelte';

@@ -682,6 +682,65 @@ describe('loan rate page', () => {
 		);
 	});
 
+	// startFlow builds the steps before the modal opens, so a failure there has
+	// no transaction UI to show it; and until it returns a second click would
+	// start a second flow
+	describe('starting the flow', () => {
+		async function ready() {
+			const target = await mountPage(makeTrove());
+			setRate(target, '5.6');
+			await tick();
+			expect(submitButton(target).disabled).toBe(false);
+			return target;
+		}
+
+		it(
+			'says why the flow could not be prepared, and goes again',
+			async () => {
+				const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+				mockStartFlow.mockRejectedValueOnce(new Error('allowance read failed'));
+				const target = await ready();
+
+				target
+					.querySelector('form')!
+					.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+				await vi.waitFor(() => expect(target.textContent).toContain('Transaction not started'));
+				expect(target.textContent).toContain(
+					'Could not prepare the transaction: allowance read failed'
+				);
+				expect(submitButton(target).disabled).toBe(false);
+
+				target
+					.querySelector('form')!
+					.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+				await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(2));
+				await vi.waitFor(() => expect(target.textContent).not.toContain('Transaction not started'));
+				logged.mockRestore();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'disables the button and says Processing while the flow starts',
+			async () => {
+				let release!: (started: boolean) => void;
+				mockStartFlow.mockReturnValueOnce(new Promise<boolean>((resolve) => (release = resolve)));
+				const target = await ready();
+
+				target
+					.querySelector('form')!
+					.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(true));
+				expect(submitButton(target).textContent).toContain('Processing...');
+
+				release(true);
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				expect(submitButton(target).textContent).toContain('Update Interest Rate');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
 	describe('manual mode', () => {
 		it(
 			'confirms a change is free once the cooldown has run out',

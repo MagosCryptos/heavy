@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Screen } from '#lib/components/layout/index.js';
+	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { PositionCard, Amount, StatCard, StalePriceNote } from '#lib/components/display/index.js';
 	import { Alert, Button, TokenIcon, LoadingSpinner } from '#lib/components/ui/index.js';
 	import { RedemptionShieldedBanner } from '#lib/components/banners/index.js';
@@ -214,7 +214,7 @@
 		{#if !wallet.isConnected}
 			<div class="empty-state">
 				<p>Connect your wallet to view your positions</p>
-				<Button variant="primary" onclick={() => wallet.connect()}>Connect Wallet</Button>
+				<ConnectWalletButton size="md" />
 			</div>
 		{:else if isLoadingPositions}
 			<div class="loading-state">

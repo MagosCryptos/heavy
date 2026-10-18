@@ -430,6 +430,53 @@ describe('close loan tab', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	it(
+		'says why the close could not be prepared, and goes again',
+		async () => {
+			const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+			mockStartFlow.mockRejectedValueOnce(new Error('allowance read failed'));
+			const target = await mountPage();
+			await confirm(target);
+			await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+
+			closeButton(target).click();
+			await vi.waitFor(() =>
+				expect(target.textContent).toContain(
+					'Could not prepare the transaction: allowance read failed'
+				)
+			);
+			expect(closeButton(target).disabled).toBe(false);
+
+			closeButton(target).click();
+			await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(2));
+			await vi.waitFor(() => expect(target.textContent).not.toContain('Could not prepare'));
+			logged.mockRestore();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'disables the button and says Processing while the flow starts',
+		async () => {
+			let release!: (started: boolean) => void;
+			mockStartFlow.mockReturnValueOnce(new Promise<boolean>((resolve) => (release = resolve)));
+			const target = await mountPage();
+			await confirm(target);
+			await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+
+			closeButton(target).click();
+			const processing = () =>
+				[...target.querySelectorAll('button')].find(
+					(b) => b.textContent?.trim() === 'Processing...'
+				);
+			await vi.waitFor(() => expect(processing()?.disabled).toBe(true));
+
+			release(true);
+			await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// A close can't be undone: the review before the wallet says what leaves
 	// and what comes back
 	describe('the review before the wallet', () => {

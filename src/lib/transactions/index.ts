@@ -12,3 +12,4 @@ export * from './redemption';
 export * from './redemptionQuote';
 export * from './urgentRedemption';
 export * from './retry';
+export { FlowAction } from './flowAction.svelte';

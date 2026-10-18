@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Screen } from '#lib/components/layout/index.js';
+	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { RedemptionInfo } from '#lib/components/redemption/index.js';
 	import {
 		AmountInput,
@@ -17,7 +17,7 @@
 	import { wallet, prices, shutdown, liquityStats, safetyMode } from '#lib/stores/index.js';
 	import {
 		txContext,
-		describeFlowStartError,
+		FlowAction,
 		getOpenLeverageFlowDefinition,
 		predictOpenUpfrontFeeFor,
 		type OpenLeverageRequest
@@ -99,10 +99,7 @@
 	let interestRate = $state('5.5');
 	let interestMode = $state<'manual' | 'delegate'>('manual');
 	let selectedDelegate = $state<Address | null>(null);
-	let isSubmitting = $state(false);
-	// startFlow builds the steps before the modal opens, so a failure there
-	// has nowhere else to be reported
-	let startError = $state<string | null>(null);
+	const submit = new FlowAction();
 
 	// Get real price from store (number — bigint would crash the float math
 	// below). Without a live price the position math is fiction, so opening
@@ -351,12 +348,10 @@
 		// deposit paired with another deposit's flash loan opens at a leverage
 		// nobody asked for.
 		const q = currentQuote;
-		if (!wallet.address || !isValidPosition || isShutdown || !q) return;
+		const account = wallet.address;
+		if (!account || !isValidPosition || isShutdown || !q) return;
 
-		isSubmitting = true;
-		startError = null;
-
-		try {
+		await submit.run('leverage', async () => {
 			// Exact, from the typed percent (manual mode was validated above).
 			// Delegating, the flow sends a zero rate on-chain and takes the
 			// batch's own for the insertion hints.
@@ -365,7 +360,7 @@
 			// Build request
 			const request: OpenLeverageRequest = {
 				flowId: 'openLeverage',
-				account: wallet.address,
+				account,
 				branchId: branchId,
 				collateralAmount: q.deposit,
 				flashLoanAmount: q.flashLoanAmount,
@@ -400,12 +395,7 @@
 					collateralBalance.refresh();
 				}
 			});
-		} catch (error) {
-			console.error('Failed to start leverage flow:', error);
-			startError = describeFlowStartError(error);
-		} finally {
-			isSubmitting = false;
-		}
+		});
 	}
 
 	function handleLeverageChange(value: number) {
@@ -433,7 +423,7 @@
 			secondaryValue={depositValue > 0 ? `$${depositValue.toLocaleString()}` : ''}
 			maxValue={maxCollateral}
 			placeholder="0.00"
-			disabled={isSubmitting}
+			disabled={submit.isSubmitting}
 			error={depositError}
 		/>
 
@@ -441,7 +431,7 @@
 		<Slider
 			value={leverageFactor}
 			onchange={handleLeverageChange}
-			disabled={isSubmitting}
+			disabled={submit.isSubmitting}
 			min={LEVERAGE_FACTOR_MIN}
 			max={maxLeverage}
 			step={0.1}
@@ -457,7 +447,7 @@
 			minLeverage={LEVERAGE_FACTOR_MIN}
 			{maxLeverage}
 			onleverage={(value) => (leverageFactor = value)}
-			disabled={isSubmitting}
+			disabled={submit.isSubmitting}
 		/>
 
 		<!-- Interest Rate -->
@@ -466,7 +456,7 @@
 			bind:mode={interestMode}
 			{branchId}
 			debt={debtWei}
-			disabled={isSubmitting}
+			disabled={submit.isSubmitting}
 			error={interestMode === 'manual' && isInvalidNumber(interestRate, 16)
 				? INVALID_NUMBER_MESSAGE
 				: ''}
@@ -594,8 +584,8 @@
 			</Alert>
 		{/if}
 
-		{#if startError}
-			<Alert variant="error" title="Transaction not started">{startError}</Alert>
+		{#if submit.error}
+			<Alert variant="error" title="Transaction not started">{submit.error}</Alert>
 		{/if}
 
 		{#if ccrBlock}
@@ -622,12 +612,15 @@
 
 		<!-- Submit Button -->
 		{#if !wallet.isConnected}
-			<Button type="button" variant="primary" size="lg" onclick={() => wallet.connect()}>
-				Connect Wallet
-			</Button>
+			<ConnectWalletButton />
 		{:else}
-			<Button type="submit" variant="primary" size="lg" disabled={!isValidPosition || isSubmitting}>
-				{#if isSubmitting}
+			<Button
+				type="submit"
+				variant="primary"
+				size="lg"
+				disabled={!isValidPosition || submit.isSubmitting}
+			>
+				{#if submit.isSubmitting}
 					Processing...
 				{:else if quote.loading && !currentQuote}
 					Quoting...

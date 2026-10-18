@@ -1,20 +1,17 @@
 <script lang="ts">
-	import { Screen } from '#lib/components/layout/index.js';
+	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { TokenAmount } from '#lib/components/display/index.js';
 	import { Button, Alert } from '#lib/components/ui/index.js';
 	import { wallet } from '#lib/stores/index.js';
 	import {
 		txContext,
-		describeFlowStartError,
+		FlowAction,
 		getClaimStakingRewardsFlowDefinition,
 		type ClaimStakingRewardsRequest
 	} from '#lib/transactions/index.js';
 	import { readStakingRewards, type StakingRewards } from '#lib/governance/stakingRewards.js';
 
-	let isSubmitting = $state(false);
-	// startFlow rejects before the tx modal exists when step building fails, so
-	// a preparation failure has nowhere else to be shown.
-	let startError = $state<string | null>(null);
+	const submit = new FlowAction();
 	let loading = $state(false);
 
 	// Staking rewards accrue in the V1 LQTYStaking contract, held by the
@@ -67,30 +64,24 @@
 	const hasRewards = $derived(rewards !== null && (rewards.lusd > 0n || rewards.eth > 0n));
 
 	async function handleClaim() {
-		if (!wallet.address || !hasRewards) return;
+		const account = wallet.address;
+		if (!account || !hasRewards) return;
 
-		isSubmitting = true;
-		startError = null;
-		try {
+		await submit.run('claim', async () => {
 			const request: ClaimStakingRewardsRequest = {
 				flowId: 'claimStakingRewards',
-				account: wallet.address
+				account
 			};
 			const flowDef = getClaimStakingRewardsFlowDefinition(request);
 			await txContext.startFlow(request, flowDef, { onSuccess: loadRewards });
-		} catch (error) {
-			console.error('Failed to start claim flow:', error);
-			startError = describeFlowStartError(error);
-		} finally {
-			isSubmitting = false;
-		}
+		});
 	}
 </script>
 
 <Screen title="Claim Rewards" subtitle="Claim your earned staking rewards">
 	<div class="claim-panel">
-		{#if startError}
-			<Alert variant="error" title="Transaction not started">{startError}</Alert>
+		{#if submit.error}
+			<Alert variant="error" title="Transaction not started">{submit.error}</Alert>
 		{/if}
 
 		{#if loadFailed}
@@ -127,15 +118,15 @@
 
 		<div class="claim-actions">
 			{#if !wallet.isConnected}
-				<Button variant="primary" size="lg" onclick={() => wallet.connect()}>Connect Wallet</Button>
+				<ConnectWalletButton />
 			{:else}
 				<Button
 					variant="primary"
 					size="lg"
 					onclick={handleClaim}
-					disabled={!hasRewards || isSubmitting || loading}
+					disabled={!hasRewards || submit.isSubmitting || loading}
 				>
-					{isSubmitting ? 'Processing...' : 'Claim All Rewards'}
+					{submit.isSubmitting ? 'Processing...' : 'Claim All Rewards'}
 				</Button>
 			{/if}
 			<p class="claim-note">Rewards will be sent to your connected wallet</p>

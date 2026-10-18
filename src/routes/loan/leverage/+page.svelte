@@ -2,11 +2,12 @@
 	import { RiskAcknowledgment, LiquidationPriceInput } from '#lib/components/forms/index.js';
 	import { Amount, RiskBadge, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
+	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { wallet, prices, troves, safetyMode } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		txContext,
-		describeFlowStartError,
+		FlowAction,
 		getUpdateLeverageFlowDefinition,
 		predictAdjustTroveUpfrontFee,
 		type UpdateLeverageRequest
@@ -69,10 +70,7 @@
 
 	// Form state
 	let targetLeverage = $state(2.0);
-	let isSubmitting = $state(false);
-	// startFlow builds the steps before the modal opens, so a failure there
-	// has nowhere else to be reported
-	let startError = $state<string | null>(null);
+	const submit = new FlowAction();
 	let userAdjusted = $state(false);
 
 	// Track the slider to the current position until the user touches it —
@@ -322,16 +320,15 @@
 		// The quote on screen, taken for this loan and this change. There is
 		// no await between reading it and starting the flow.
 		const q = currentQuote;
-		if (!wallet.address || !isValidAdjustment || !trove || !q) return;
+		const account = wallet.address;
+		if (!account || !isValidAdjustment || !trove || !q) return;
 
-		isSubmitting = true;
-		startError = null;
-		try {
+		await submit.run('adjust leverage', async () => {
 			const request: UpdateLeverageRequest =
 				q.direction === 'up'
 					? {
 							flowId: 'updateLeverage',
-							account: wallet.address,
+							account,
 							branchId: q.branchId,
 							troveId: q.troveId,
 							direction: 'up',
@@ -344,7 +341,7 @@
 						}
 					: {
 							flowId: 'updateLeverage',
-							account: wallet.address,
+							account,
 							branchId: q.branchId,
 							troveId: q.troveId,
 							direction: 'down',
@@ -387,18 +384,13 @@
 					return troves.fetchLiveData();
 				}
 			});
-		} catch (error) {
-			console.error('Failed to adjust leverage:', error);
-			startError = describeFlowStartError(error);
-		} finally {
-			isSubmitting = false;
-		}
+		});
 	}
 </script>
 
 <div class="leverage-container">
-	{#if startError}
-		<Alert variant="error" title="Transaction not started">{startError}</Alert>
+	{#if submit.error}
+		<Alert variant="error" title="Transaction not started">{submit.error}</Alert>
 	{/if}
 
 	<div class="current-leverage">
@@ -601,15 +593,15 @@
 	{/if}
 
 	{#if !wallet.isConnected}
-		<Button variant="primary" size="lg" onclick={() => wallet.connect()}>Connect Wallet</Button>
+		<ConnectWalletButton />
 	{:else}
 		<Button
 			variant="primary"
 			size="lg"
-			disabled={!isValidAdjustment || isSubmitting}
+			disabled={!isValidAdjustment || submit.isSubmitting}
 			onclick={handleAdjust}
 		>
-			{#if isSubmitting}
+			{#if submit.isSubmitting}
 				Processing...
 			{:else if hasSignificantChange && quote.loading && !currentQuote}
 				Quoting...

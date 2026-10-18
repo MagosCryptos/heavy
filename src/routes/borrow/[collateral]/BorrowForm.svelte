@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Screen } from '#lib/components/layout/index.js';
+	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { RedemptionInfo } from '#lib/components/redemption/index.js';
 	import {
 		AmountInput,
@@ -16,7 +16,7 @@
 	import { wallet, prices, shutdown, liquityStats, safetyMode } from '#lib/stores/index.js';
 	import {
 		txContext,
-		describeFlowStartError,
+		FlowAction,
 		getOpenBorrowFlowDefinition,
 		predictOpenUpfrontFeeFor,
 		type OpenBorrowRequest
@@ -83,11 +83,7 @@
 	let interestRate = $state('5.5');
 	let interestMode = $state<'manual' | 'delegate'>('manual');
 	let selectedDelegate = $state<Address | null>(null);
-	let isSubmitting = $state(false);
-	// Building the flow reads on-chain preconditions (the LST allowance), and
-	// startFlow rejects before the tx modal exists — so a failure here has
-	// nowhere else to be shown.
-	let startError = $state<string | null>(null);
+	const submit = new FlowAction();
 
 	// Real price from the price feed — without it the risk preview would be
 	// fiction, so opening is disabled until a live price is available
@@ -259,19 +255,17 @@
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
 
-		if (!wallet.address || !isValidForm || isShutdown) return;
+		const account = wallet.address;
+		if (!account || !isValidForm || isShutdown) return;
 		if (depositWei === null || borrowWei === null) return;
 		// Manual mode was validated above. Delegating, the flow sends a zero
 		// rate on-chain and takes the batch's own for the insertion hints.
 		const interestRateBn = rateFraction ?? 0n;
 
-		isSubmitting = true;
-		startError = null;
-
-		try {
+		await submit.run('borrow', async () => {
 			const request: OpenBorrowRequest = {
 				flowId: 'openBorrow',
-				account: wallet.address,
+				account,
 				branchId,
 				collateralAmount: depositWei,
 				borrowAmount: borrowWei,
@@ -291,12 +285,7 @@
 					collateralBalance.refresh();
 				}
 			});
-		} catch (error) {
-			console.error('Failed to start borrow flow:', error);
-			startError = describeFlowStartError(error);
-		} finally {
-			isSubmitting = false;
-		}
+		});
 	}
 </script>
 
@@ -306,8 +295,8 @@
 	subtitle="Deposit collateral and borrow BOLD stablecoin"
 >
 	<form class="borrow-form" onsubmit={handleSubmit}>
-		{#if startError}
-			<Alert variant="error" title="Transaction not started">{startError}</Alert>
+		{#if submit.error}
+			<Alert variant="error" title="Transaction not started">{submit.error}</Alert>
 		{/if}
 
 		<!-- Collateral Selection -->
@@ -451,12 +440,15 @@
 
 		<!-- Submit Button -->
 		{#if !wallet.isConnected}
-			<Button type="button" variant="primary" size="lg" onclick={() => wallet.connect()}>
-				Connect Wallet
-			</Button>
+			<ConnectWalletButton />
 		{:else}
-			<Button type="submit" variant="primary" size="lg" disabled={!isValidForm || isSubmitting}>
-				{isSubmitting ? 'Processing...' : 'Open Borrow Position'}
+			<Button
+				type="submit"
+				variant="primary"
+				size="lg"
+				disabled={!isValidForm || submit.isSubmitting}
+			>
+				{submit.isSubmitting ? 'Processing...' : 'Open Borrow Position'}
 			</Button>
 		{/if}
 	</form>

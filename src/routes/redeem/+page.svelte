@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { Screen } from '#lib/components/layout/index.js';
+	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { AmountInput } from '#lib/components/forms/index.js';
 	import { Amount } from '#lib/components/display/index.js';
 	import { Button, TokenIcon, Alert, Slider } from '#lib/components/ui/index.js';
 	import { wallet, prices, shutdown } from '#lib/stores/index.js';
 	import {
 		txContext,
-		describeFlowStartError,
+		FlowAction,
 		getRedeemBoldFlowDefinition,
 		simulateRedemption,
 		redemptionRateToPercent,
@@ -42,7 +42,7 @@
 
 	let redeemAmount = $state('');
 	let maxIterationsPerCollateral = $state(REDEMPTION_MAX_ITERATIONS_PER_COLL);
-	let isSubmitting = $state(false);
+	const submit = new FlowAction();
 	let showAdvanced = $state(false);
 
 	// What the user typed, parsed exactly; 0 when it isn't a number (the
@@ -179,17 +179,14 @@
 		wallet.isConnected && plan !== null && canSubmitRedemption(plan, boldBalance.current)
 	);
 
-	let submitError = $state('');
-
 	async function handleRedeem() {
-		if (!wallet.address || !isValidRedeem || !simulation) return;
+		const account = wallet.address;
+		if (!account || !isValidRedeem || !simulation) return;
 
-		isSubmitting = true;
-		submitError = '';
-		try {
+		await submit.run('redeem', async () => {
 			const request: RedeemBoldRequest = {
 				flowId: 'redeemBold',
-				account: wallet.address,
+				account,
 				amount: submitAmount,
 				maxIterationsPerCollateral,
 				feePct: simulation.feePct,
@@ -203,12 +200,7 @@
 					boldBalance.refresh();
 				}
 			});
-		} catch (error) {
-			console.error('Failed to start redeem flow:', error);
-			submitError = describeFlowStartError(error);
-		} finally {
-			isSubmitting = false;
-		}
+		});
 	}
 </script>
 
@@ -361,22 +353,22 @@
 			</div>
 		{/if}
 
-		{#if submitError}
+		{#if submit.error}
 			<Alert variant="error" title="Redemption Not Started">
-				{submitError}
+				{submit.error}
 			</Alert>
 		{/if}
 
 		{#if !wallet.isConnected}
-			<Button variant="primary" size="lg" onclick={() => wallet.connect()}>Connect Wallet</Button>
+			<ConnectWalletButton />
 		{:else}
 			<Button
 				variant="primary"
 				size="lg"
-				disabled={!isValidRedeem || isSubmitting}
+				disabled={!isValidRedeem || submit.isSubmitting}
 				onclick={handleRedeem}
 			>
-				{isSubmitting ? 'Processing...' : 'Redeem BOLD'}
+				{submit.isSubmitting ? 'Processing...' : 'Redeem BOLD'}
 			</Button>
 		{/if}
 	</div>

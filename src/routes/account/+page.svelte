@@ -4,7 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { getAddress, isAddress, isAddressEqual } from 'viem';
-	import { Screen } from '#lib/components/layout/index.js';
+	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { PositionCard, TokenAmount } from '#lib/components/display/index.js';
 	import { Alert, Button, Input, LoadingSpinner, TokenIcon } from '#lib/components/ui/index.js';
 	import { wallet, prices, liquityStats, governance } from '#lib/stores/index.js';
@@ -12,7 +12,7 @@
 		txContext,
 		getClaimCollateralSurplusFlowDefinition,
 		getCollateralSurplus,
-		describeFlowStartError,
+		FlowAction,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
 	import { BRANCHES, readTokenBalances } from '#lib/web3/index.js';
@@ -94,22 +94,19 @@
 	}
 
 	const surplusList = $derived(surplus.current ?? []);
-	let isSubmitting = $state(false);
-	// startFlow rejects before the tx modal exists when step building fails,
-	// so a preparation failure has nowhere else to be shown. Kept with the
-	// account it was for, so it goes when another is shown.
-	let claimStartFailure = $state<{ account: Address; message: string } | null>(null);
+	const submit = new FlowAction();
+	// The account a claim was started for: its failure goes when another is shown
+	let claimedFor = $state<Address | null>(null);
 	const claimStartError = $derived(
-		claimStartFailure && account && isAddressEqual(claimStartFailure.account, account)
-			? claimStartFailure.message
+		submit.error && claimedFor && account && isAddressEqual(claimedFor, account)
+			? submit.error
 			: null
 	);
 
 	async function handleClaimSurplus(branchId: BranchId) {
 		if (!isOwn || !connected) return;
-		isSubmitting = true;
-		claimStartFailure = null;
-		try {
+		claimedFor = connected;
+		await submit.run('claim surplus', async () => {
 			const request: ClaimCollateralSurplusRequest = {
 				flowId: 'claimCollateralSurplus',
 				account: connected,
@@ -118,12 +115,7 @@
 			await txContext.startFlow(request, getClaimCollateralSurplusFlowDefinition(request), {
 				onSuccess: () => surplus.refresh()
 			});
-		} catch (error) {
-			console.error('Failed to claim surplus:', error);
-			claimStartFailure = { account: connected, message: describeFlowStartError(error) };
-		} finally {
-			isSubmitting = false;
-		}
+		});
 	}
 
 	// Positions. A loan of the connected account's opens its loan page; any
@@ -273,7 +265,7 @@
 					{/each}
 				</div>
 			{:else}
-				<Button variant="primary" onclick={() => wallet.connect()}>Connect Wallet</Button>
+				<ConnectWalletButton size="md" />
 			{/if}
 			{#if addressParam !== null && !isOwn && connected}
 				<a class="own-account-link" href={resolve('account/')}>Back to your account</a>
@@ -322,9 +314,9 @@
 												variant="primary"
 												size="sm"
 												onclick={() => handleClaimSurplus(item.branchId)}
-												disabled={isSubmitting}
+												disabled={submit.isSubmitting}
 											>
-												{isSubmitting ? 'Claiming...' : 'Claim'}
+												{submit.isSubmitting ? 'Claiming...' : 'Claim'}
 											</Button>
 										{/if}
 									</div>

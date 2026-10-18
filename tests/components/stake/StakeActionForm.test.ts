@@ -179,6 +179,66 @@ describe('StakeActionForm', () => {
 	);
 	// "Currently Staked" sat above the field and "New Staked Balance" below
 	// it, and the wallet's LQTY after the change wasn't shown
+	// startFlow builds the steps before the modal opens (the staking proxy
+	// probe, the allowance), so a failure there has no transaction UI to show
+	// it; and until it returns a second click would start a second flow
+	describe.each(['stake', 'unstake'] as const)('starting a %s', (mode) => {
+		const label = mode === 'stake' ? 'Stake LQTY' : 'Unstake LQTY';
+
+		async function ready(startFlow: ReturnType<typeof vi.fn>) {
+			vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
+				...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+				txContext: { startFlow, isOpen: false, flow: null }
+			}));
+			const target = await mountForm(mode);
+			setAmount(target, '10');
+			await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+			return target;
+		}
+
+		it(
+			'says why it could not be prepared, and goes again',
+			async () => {
+				const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+				const startFlow = vi.fn().mockRejectedValueOnce(new Error('proxy probe failed'));
+				const target = await ready(startFlow);
+
+				submitButton(target).click();
+				await vi.waitFor(() => expect(target.textContent).toContain('Transaction not started'));
+				expect(target.textContent).toContain(
+					'Could not prepare the transaction: proxy probe failed'
+				);
+				expect(submitButton(target).disabled).toBe(false);
+
+				submitButton(target).click();
+				await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(2));
+				await vi.waitFor(() => expect(target.textContent).not.toContain('Transaction not started'));
+				logged.mockRestore();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'disables the button and says Processing while the flow starts',
+			async () => {
+				let release!: (started: boolean) => void;
+				const startFlow = vi
+					.fn()
+					.mockReturnValueOnce(new Promise<boolean>((resolve) => (release = resolve)));
+				const target = await ready(startFlow);
+
+				submitButton(target).click();
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(true));
+				expect(submitButton(target).textContent).toContain('Processing...');
+
+				release(true);
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				expect(submitButton(target).textContent).toContain(label);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
 	describe('before → after', () => {
 		function row(target: HTMLElement, label: string, part: 'before' | 'after') {
 			const el = [...target.querySelectorAll('.value-update')].find(

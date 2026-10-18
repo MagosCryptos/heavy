@@ -225,6 +225,88 @@ describe('loan leverage page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// startFlow builds the steps before the modal opens, so a failure there has
+	// no transaction UI to show it; and until it returns a second click would
+	// start a second flow
+	describe('starting the flow', () => {
+		async function ready() {
+			mockQuoteLeverageChange.mockResolvedValue({
+				boldAmount: (38_000n * E18 * 101n) / 100n,
+				priceImpact: 0.006
+			});
+			const target = await mountPage();
+			setLeverage(target, '5.8');
+			await vi.waitFor(() => expect(stat(target, 'Debt')).toBe('48,380.00 BOLD'), QUOTE_WAIT);
+			target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+			await vi.waitFor(() => expect(adjustButton(target).disabled).toBe(false));
+			return target;
+		}
+
+		it(
+			'says why the flow could not be prepared, and goes again',
+			async () => {
+				const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+				mockStartFlow.mockRejectedValueOnce(new Error('allowance read failed'));
+				const target = await ready();
+
+				adjustButton(target).click();
+				await vi.waitFor(() => expect(target.textContent).toContain('Transaction not started'));
+				expect(target.textContent).toContain(
+					'Could not prepare the transaction: allowance read failed'
+				);
+				expect(
+					[...target.querySelectorAll('button')].find((el) =>
+						/^(Processing|Increase to)/.test(el.textContent?.trim() ?? '')
+					)!.disabled
+				).toBe(false);
+
+				adjustButton(target).click();
+				await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(2));
+				await vi.waitFor(() => expect(target.textContent).not.toContain('Transaction not started'));
+				logged.mockRestore();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'disables the button and says Processing while the flow starts',
+			async () => {
+				let release!: (started: boolean) => void;
+				mockStartFlow.mockReturnValueOnce(new Promise<boolean>((resolve) => (release = resolve)));
+				const target = await ready();
+
+				adjustButton(target).click();
+				await vi.waitFor(() =>
+					expect(
+						[...target.querySelectorAll('button')].find((el) =>
+							/^(Processing|Increase to)/.test(el.textContent?.trim() ?? '')
+						)!.disabled
+					).toBe(true)
+				);
+				expect(
+					[...target.querySelectorAll('button')].find((el) =>
+						/^(Processing|Increase to)/.test(el.textContent?.trim() ?? '')
+					)!.textContent
+				).toContain('Processing...');
+
+				release(true);
+				await vi.waitFor(() =>
+					expect(
+						[...target.querySelectorAll('button')].find((el) =>
+							/^(Processing|Increase to)/.test(el.textContent?.trim() ?? '')
+						)!.disabled
+					).toBe(false)
+				);
+				expect(
+					[...target.querySelectorAll('button')].find((el) =>
+						/^(Processing|Increase to)/.test(el.textContent?.trim() ?? '')
+					)!.textContent
+				).toContain('Increase to');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
 	// The flash loan was sized from the price rebuilt out of its display
 	// float, which has 17 significant digits to the oracle's 22
 	it(

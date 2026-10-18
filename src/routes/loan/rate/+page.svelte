@@ -2,6 +2,7 @@
 	import { InterestRateField } from '#lib/components/forms/index.js';
 	import { Amount, RiskBadge, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Alert } from '#lib/components/ui/index.js';
+	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import {
 		wallet,
 		troves,
@@ -14,7 +15,7 @@
 	import type { FormattedTrove } from '#lib/graphql/index.js';
 	import {
 		txContext,
-		describeFlowStartError,
+		FlowAction,
 		getAdjustInterestRateFlowDefinition,
 		getSetBatchManagerFlowDefinition,
 		getSwitchBatchManagerFlowDefinition,
@@ -58,10 +59,7 @@
 
 	let interestRate = $state('5.5');
 	let rateMode = $state<'manual' | 'delegate'>('manual');
-	let isSubmitting = $state(false);
-	// Building the batch flows reads on-chain state, and startFlow rejects
-	// before the tx modal exists — so a failure here has nowhere else to show.
-	let startError = $state<string | null>(null);
+	const submit = new FlowAction();
 	let userEdited = $state(false);
 	let selectedDelegate = $state<Delegate | null>(null);
 
@@ -324,7 +322,8 @@
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
-		if (!wallet.address || !hasTrove) return;
+		const account = wallet.address;
+		if (!account || !hasTrove) return;
 
 		// Re-read the position on-chain after a confirmed change, Retry
 		// included; the subgraph would still be serving the old rate and batch
@@ -332,15 +331,13 @@
 		// flow on the next submit.
 		const onSuccess = () => troves.fetchLiveData();
 
-		isSubmitting = true;
-		startError = null;
-		try {
+		await submit.run('rate adjustment', async () => {
 			if (rateMode === 'delegate' && selectedDelegate && isInBatch) {
 				// Already delegated: setInterestBatchManager reverts for troves
 				// in a batch — switching delegates goes through switchBatchManager
 				const request: SwitchBatchManagerRequest = {
 					flowId: 'switchBatchManager',
-					account: wallet.address,
+					account,
 					branchId: loan.branchId,
 					troveId: loan.troveId,
 					newBatchManager: selectedDelegate.address,
@@ -354,7 +351,7 @@
 				// Join batch delegation
 				const request: SetBatchManagerRequest = {
 					flowId: 'setBatchManager',
-					account: wallet.address,
+					account,
 					branchId: loan.branchId,
 					troveId: loan.troveId,
 					batchManager: selectedDelegate.address,
@@ -375,7 +372,7 @@
 
 				const request: RemoveFromBatchRequest = {
 					flowId: 'removeFromBatch',
-					account: wallet.address,
+					account,
 					branchId: loan.branchId,
 					troveId: loan.troveId,
 					newInterestRate: newInterestRateBn
@@ -389,7 +386,7 @@
 
 				const request: AdjustInterestRateRequest = {
 					flowId: 'adjustInterestRate',
-					account: wallet.address,
+					account,
 					branchId: loan.branchId,
 					troveId: loan.troveId,
 					newInterestRate: newInterestRateBn
@@ -398,18 +395,13 @@
 				const flowDef = getAdjustInterestRateFlowDefinition(request);
 				await txContext.startFlow(request, flowDef, { onSuccess, review: feeReview });
 			}
-		} catch (error) {
-			console.error('Failed to start rate adjustment flow:', error);
-			startError = describeFlowStartError(error);
-		} finally {
-			isSubmitting = false;
-		}
+		});
 	}
 </script>
 
 <form class="rate-form" onsubmit={handleSubmit}>
-	{#if startError}
-		<Alert variant="error" title="Transaction not started">{startError}</Alert>
+	{#if submit.error}
+		<Alert variant="error" title="Transaction not started">{submit.error}</Alert>
 	{/if}
 
 	<div class="current-rate">
@@ -431,7 +423,7 @@
 		branchId={loan.branchId}
 		debt={loanContext.trove?.debt}
 		delegateAddress={selectedDelegate?.address ?? ''}
-		disabled={isSubmitting}
+		disabled={submit.isSubmitting}
 		error={rateMode === 'manual' && isInvalidNumber(interestRate, 16) ? INVALID_NUMBER_MESSAGE : ''}
 		onchange={() => (userEdited = true)}
 		onDelegateChange={handleDelegateSelect}
@@ -585,12 +577,15 @@
 	{/if}
 
 	{#if !wallet.isConnected}
-		<Button type="button" variant="primary" size="lg" onclick={() => wallet.connect()}>
-			Connect Wallet
-		</Button>
+		<ConnectWalletButton />
 	{:else}
-		<Button type="submit" variant="primary" size="lg" disabled={!isValidChange || isSubmitting}>
-			{#if isSubmitting}
+		<Button
+			type="submit"
+			variant="primary"
+			size="lg"
+			disabled={!isValidChange || submit.isSubmitting}
+		>
+			{#if submit.isSubmitting}
 				Processing...
 			{:else if rateMode === 'delegate'}
 				{selectedDelegate ? 'Set Delegate' : 'Select a Delegate'}

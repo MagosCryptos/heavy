@@ -292,4 +292,54 @@ describe('legacy page', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+	// Until startFlow returns, a second click would start a second flow
+	it(
+		'labels the action being prepared and holds the others',
+		async () => {
+			legacy.hasAny = true;
+			legacy.positions = positions({
+				spDeposits: [{ branchId: 1, deposit: WAD, collGain: 0n, yieldGain: 0n }],
+				stake: { staked: WAD, allocated: 0n, votedInitiatives: [], allocationsKnown: true }
+			});
+			let release!: (started: boolean) => void;
+			startFlow.mockReturnValueOnce(new Promise<boolean>((resolve) => (release = resolve)));
+			const target = await mountPage();
+			const button = (label: string) =>
+				[...target.querySelectorAll<HTMLButtonElement>('button')].find(
+					(b) => b.textContent?.trim() === label
+				);
+
+			button('Withdraw all')!.click();
+			await vi.waitFor(() => expect(button('Preparing…')?.disabled).toBe(true));
+			expect(button('Unstake all')!.disabled).toBe(true);
+
+			release(true);
+			await vi.waitFor(() => expect(button('Withdraw all')?.disabled).toBe(false));
+			expect(button('Unstake all')!.disabled).toBe(false);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+	// The alert is about the account whose action it was
+	it(
+		'forgets a flow that didn’t start when another account connects',
+		async () => {
+			legacy.hasAny = true;
+			legacy.positions = positions({
+				stake: { staked: WAD, allocated: 0n, votedInitiatives: [], allocationsKnown: true }
+			});
+			startFlow.mockRejectedValue(new Error('RPC unavailable'));
+			const { flushSync } = await import('svelte');
+			const target = await mountPage();
+			[...target.querySelectorAll<HTMLButtonElement>('button')]
+				.find((b) => b.textContent?.trim() === 'Unstake all')!
+				.click();
+			await vi.waitFor(() => expect(text(target)).toContain('Transaction not started'));
+
+			wallet.address = '0x3333333333333333333333333333333333333333';
+			flushSync();
+
+			await vi.waitFor(() => expect(text(target)).not.toContain('Transaction not started'));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 });

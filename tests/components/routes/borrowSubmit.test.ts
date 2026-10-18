@@ -211,6 +211,60 @@ describe('borrow form: typed amounts to calldata', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// Until startFlow returns the wallet may be prompting; a second click would
+	// start a second flow
+	it(
+		'disables the button and says Processing while the flow starts',
+		async () => {
+			let release!: (started: boolean) => void;
+			mockStartFlow.mockReturnValueOnce(new Promise<boolean>((resolve) => (release = resolve)));
+			const target = await mountPage();
+			fill(target, ['1', '2000', '5.6']);
+			await tick();
+
+			target
+				.querySelector('form')!
+				.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+			await vi.waitFor(() => expect(submitButton(target).disabled).toBe(true));
+			expect(submitButton(target).textContent).toContain('Processing...');
+
+			release(true);
+			await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+			expect(submitButton(target).textContent).toContain('Open Borrow Position');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// startFlow builds the steps before the modal opens, so a failure there has
+	// no transaction UI to show it
+	it(
+		'says why when the flow cannot be prepared, and submits again',
+		async () => {
+			const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+			mockStartFlow.mockRejectedValueOnce(new Error('allowance read failed'));
+			const target = await mountPage();
+			fill(target, ['1', '2000', '5.6']);
+			await tick();
+			const submit = () =>
+				target
+					.querySelector('form')!
+					.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+			submit();
+			await vi.waitFor(() => expect(target.textContent).toContain('Transaction not started'));
+			expect(target.textContent).toContain(
+				'Could not prepare the transaction: allowance read failed'
+			);
+			expect(submitButton(target).disabled).toBe(false);
+
+			submit();
+			await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(2));
+			await vi.waitFor(() => expect(target.textContent).not.toContain('Transaction not started'));
+			logged.mockRestore();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// An empty form showed a liquidation price of $0.00
 	it(
 		'shows — for the liquidation price until there is a deposit and a debt',

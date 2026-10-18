@@ -8,7 +8,7 @@
 	import {
 		txContext,
 		getClaimBribesFlowDefinition,
-		describeFlowStartError,
+		FlowAction,
 		type ClaimBribesRequest
 	} from '#lib/transactions/index.js';
 	import { wagmiConfig } from '#lib/web3/index.js';
@@ -32,12 +32,8 @@
 
 	let claimableBribes = $state<ClaimableBribe[]>([]);
 	let isLoading = $state(false);
-	let isClaiming = $state(false);
+	const submit = new FlowAction();
 	let error = $state<string | null>(null);
-	// Why a claim could not start. Apart from `error`, which is the scan's and
-	// replaces the list: the bribes found are still there to claim, and the
-	// retry is pressing Claim again, not scanning again.
-	let startError = $state<string | null>(null);
 
 	// The scan in flight. A new scan aborts it, so a superseded scan stops
 	// sending reads instead of finishing in the background, and its results
@@ -81,7 +77,7 @@
 		const { signal } = controller;
 		isLoading = true;
 		error = null;
-		startError = null;
+		submit.clear();
 		claimableBribes = [];
 
 		try {
@@ -210,15 +206,13 @@
 	}
 
 	async function handleClaimAll() {
-		if (!wallet.address || claimableBribes.length === 0) return;
+		const account = wallet.address;
+		if (!account || claimableBribes.length === 0) return;
 
-		isClaiming = true;
-		startError = null;
-
-		try {
+		await submit.run('claim bribes', async () => {
 			const request: ClaimBribesRequest = {
 				flowId: 'claimBribes',
-				account: wallet.address as Address,
+				account,
 				claims: claimableBribes.map((b) => ({
 					initiative: b.initiative,
 					epoch: b.epoch,
@@ -229,24 +223,17 @@
 
 			const flowDef = getClaimBribesFlowDefinition(request);
 			await txContext.startFlow(request, flowDef, { onSuccess: fetchClaimableBribes });
-		} catch (err) {
-			console.error('Failed to claim bribes:', err);
-			startError = describeFlowStartError(err);
-		} finally {
-			isClaiming = false;
-		}
+		});
 	}
 
 	async function handleClaimSingle(bribe: ClaimableBribe) {
-		if (!wallet.address) return;
+		const account = wallet.address;
+		if (!account) return;
 
-		isClaiming = true;
-		startError = null;
-
-		try {
+		await submit.run('claim bribe', async () => {
 			const request: ClaimBribesRequest = {
 				flowId: 'claimBribes',
-				account: wallet.address as Address,
+				account,
 				claims: [
 					{
 						initiative: bribe.initiative,
@@ -259,12 +246,7 @@
 
 			const flowDef = getClaimBribesFlowDefinition(request);
 			await txContext.startFlow(request, flowDef, { onSuccess: fetchClaimableBribes });
-		} catch (err) {
-			console.error('Failed to claim bribe:', err);
-			startError = describeFlowStartError(err);
-		} finally {
-			isClaiming = false;
-		}
+		});
 	}
 
 	// Scan when the epoch, the account or the set of bribe initiatives changes,
@@ -277,7 +259,7 @@
 				scan?.abort();
 				isLoading = false;
 				error = null;
-				startError = null;
+				submit.clear();
 				claimableBribes = [];
 			});
 			return;
@@ -305,8 +287,8 @@
 	{:else if !hasClaimableBribes}
 		<p class="empty-state">No bribes available to claim</p>
 	{:else}
-		{#if startError}
-			<Alert variant="error" title="Claim not started">{startError}</Alert>
+		{#if submit.error}
+			<Alert variant="error" title="Claim not started">{submit.error}</Alert>
 		{/if}
 		<div class="bribes-summary">
 			<div class="summary-item">
@@ -337,7 +319,7 @@
 						variant="secondary"
 						size="sm"
 						onclick={() => handleClaimSingle(bribe)}
-						disabled={isClaiming}
+						disabled={submit.isSubmitting}
 					>
 						Claim
 					</Button>
@@ -350,9 +332,9 @@
 				variant="primary"
 				size="lg"
 				onclick={handleClaimAll}
-				disabled={isClaiming || !hasClaimableBribes}
+				disabled={submit.isSubmitting || !hasClaimableBribes}
 			>
-				{#if isClaiming}
+				{#if submit.isSubmitting}
 					Claiming...
 				{:else}
 					Claim All Bribes

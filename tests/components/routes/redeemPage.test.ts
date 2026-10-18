@@ -235,4 +235,31 @@ describe('redeem page', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+	// Until startFlow returns, a second click would start a second flow
+	it(
+		'disables the button and says Processing while the flow starts',
+		async () => {
+			let release!: (started: boolean) => void;
+			mockStartFlow.mockReturnValueOnce(new Promise<boolean>((resolve) => (release = resolve)));
+			mockSimulate.mockResolvedValue({
+				truncatedBold: 100n * WAD,
+				feePct: 5n * 10n ** 15n,
+				collRedeemed: [WAD, 0n, 0n]
+			});
+			const target = await mountPage();
+			setAmount(target, '100');
+			await vi.waitFor(() => expect(redeemButton(target).disabled).toBe(false), { timeout: 3000 });
+
+			redeemButton(target).click();
+			const processing = () =>
+				[...target.querySelectorAll('button')].find(
+					(b) => b.textContent?.trim() === 'Processing...'
+				);
+			await vi.waitFor(() => expect(processing()?.disabled).toBe(true));
+
+			release(true);
+			await vi.waitFor(() => expect(redeemButton(target)?.disabled).toBe(false));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 });

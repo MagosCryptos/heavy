@@ -476,6 +476,92 @@ describe('earn pool page: claim and compound', () => {
 	);
 });
 
+// startFlow builds the steps before the modal opens, so a failure there has no
+// transaction UI to show it; and until it returns a second click would start a
+// second flow. One flag and one alert serve the four actions.
+describe('earn pool page: starting a flow', () => {
+	const actions = [
+		{
+			name: 'deposit',
+			label: 'Deposit BOLD',
+			prepare: async (target: HTMLElement) => {
+				setDeposit(target, '100');
+				await tick();
+			}
+		},
+		{
+			name: 'withdraw',
+			label: 'Withdraw BOLD',
+			prepare: async (target: HTMLElement) => {
+				await openTab(target, 'Withdraw');
+				setDeposit(target, '250');
+				await tick();
+			}
+		},
+		{
+			name: 'claim',
+			label: 'Claim Rewards',
+			prepare: async (target: HTMLElement) => {
+				await openTab(target, 'Claim');
+			}
+		},
+		{
+			name: 'compound',
+			label: 'Compound Rewards',
+			prepare: async (target: HTMLElement) => {
+				await openTab(target, 'Compound');
+			}
+		}
+	];
+
+	// Claiming and withdrawing need a position, which is read as the page mounts
+	async function start(action: (typeof actions)[number]) {
+		earnPositions = action.name === 'deposit' ? [] : [position()];
+		const target = await mountPage();
+		await settle();
+		await action.prepare(target);
+		return target;
+	}
+
+	it.each(actions)(
+		'says why the $name could not be prepared, and goes again',
+		async (action) => {
+			const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+			mockStartFlow.mockRejectedValueOnce(new Error('allowance read failed'));
+			const target = await start(action);
+
+			button(target, action.label).click();
+			await vi.waitFor(() => expect(target.textContent).toContain('Transaction not started'));
+			expect(target.textContent).toContain(
+				'Could not prepare the transaction: allowance read failed'
+			);
+			expect(button(target, action.label).disabled).toBe(false);
+
+			button(target, action.label).click();
+			await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(2));
+			await vi.waitFor(() => expect(target.textContent).not.toContain('Transaction not started'));
+			logged.mockRestore();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it.each(actions)(
+		'disables the $name button and says Processing while the flow starts',
+		async (action) => {
+			let release!: (started: boolean) => void;
+			mockStartFlow.mockReturnValueOnce(new Promise<boolean>((resolve) => (release = resolve)));
+			const target = await start(action);
+
+			button(target, action.label).click();
+			await vi.waitFor(() => expect(button(target, 'Processing...')?.disabled).toBe(true));
+
+			release(true);
+			await vi.waitFor(() => expect(button(target, action.label)?.disabled).toBe(false));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});
+
 describe('earn pool page: unknown pool', () => {
 	// Branch 0 was the fallback, so a mistyped link would show the ETH pool
 	// under another name

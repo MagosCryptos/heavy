@@ -140,6 +140,66 @@ describe('stake claim page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// startFlow builds the steps before the modal opens, so a failure there has
+	// no transaction UI to show it; and until it returns a second click would
+	// start a second flow
+	describe('starting the flow', () => {
+		async function ready(startFlow: ReturnType<typeof vi.fn>) {
+			vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
+				...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+				txContext: { startFlow, isOpen: false, flow: null }
+			}));
+			reads.getPendingLUSDGain = WAD;
+			const target = await mountPage();
+			await vi.waitFor(() => expect(claimButton(target).disabled).toBe(false));
+			return target;
+		}
+
+		it(
+			'says why the claim could not be prepared, and goes again',
+			async () => {
+				const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+				const startFlow = vi.fn().mockRejectedValueOnce(new Error('proxy read failed'));
+				const target = await ready(startFlow);
+
+				claimButton(target).click();
+				await vi.waitFor(() => expect(target.textContent).toContain('Transaction not started'));
+				expect(target.textContent).toContain(
+					'Could not prepare the transaction: proxy read failed'
+				);
+				expect(claimButton(target).disabled).toBe(false);
+
+				claimButton(target).click();
+				await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(2));
+				await vi.waitFor(() => expect(target.textContent).not.toContain('Transaction not started'));
+				logged.mockRestore();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'disables the button and says Processing while the flow starts',
+			async () => {
+				let release!: (started: boolean) => void;
+				const startFlow = vi
+					.fn()
+					.mockReturnValueOnce(new Promise<boolean>((resolve) => (release = resolve)));
+				const target = await ready(startFlow);
+
+				claimButton(target).click();
+				const processing = () =>
+					[...target.querySelectorAll('button')].find(
+						(b) => b.textContent?.trim() === 'Processing...'
+					);
+				await vi.waitFor(() => expect(processing()?.disabled).toBe(true));
+
+				release(true);
+				await vi.waitFor(() => expect(claimButton(target).disabled).toBe(false));
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
 	it(
 		'adds the pending gains to the proxy balances',
 		async () => {

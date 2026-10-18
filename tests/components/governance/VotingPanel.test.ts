@@ -259,6 +259,57 @@ describe('VotingPanel with a stake', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// startFlow builds the steps before the modal opens (it reads the
+	// account's allocations), so a failure there has no transaction UI to show
+	// it; and until it returns a second click would start a second flow
+	describe('while the votes are cast', () => {
+		const buttonLabelled = (target: HTMLElement, text: string) =>
+			[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
+
+		it(
+			'says why the votes could not be prepared, and casts again',
+			async () => {
+				vi.spyOn(console, 'error').mockImplementation(() => {});
+				startFlow.mockRejectedValueOnce(new Error('allocations unreadable'));
+				const target = await mountPanel();
+				await vi.waitFor(() => expect(buttonLabelled(target, 'Cast Votes').disabled).toBe(false));
+
+				buttonLabelled(target, 'Cast Votes').click();
+				await vi.waitFor(() => expect(target.textContent).toContain('Votes not submitted'));
+				expect(target.textContent).toContain(
+					'Could not prepare the transaction: allocations unreadable'
+				);
+				expect(buttonLabelled(target, 'Cast Votes').disabled).toBe(false);
+
+				buttonLabelled(target, 'Cast Votes').click();
+				await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(2));
+				await vi.waitFor(() => expect(target.textContent).not.toContain('Votes not submitted'));
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'holds the vote and reset buttons, and says Submitting',
+			async () => {
+				let release!: (started: boolean) => void;
+				startFlow.mockReturnValueOnce(new Promise<boolean>((resolve) => (release = resolve)));
+				const target = await mountPanel();
+				await vi.waitFor(() => expect(buttonLabelled(target, 'Cast Votes').disabled).toBe(false));
+
+				buttonLabelled(target, 'Cast Votes').click();
+				await vi.waitFor(() =>
+					expect(buttonLabelled(target, 'Submitting...')?.disabled).toBe(true)
+				);
+				expect(buttonLabelled(target, 'Reset Votes').disabled).toBe(true);
+
+				release(true);
+				await vi.waitFor(() => expect(buttonLabelled(target, 'Cast Votes')?.disabled).toBe(false));
+				expect(buttonLabelled(target, 'Reset Votes').disabled).toBe(false);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
 	// The form is seeded from the stake's votes until the user edits it; a
 	// confirmed vote must read them again, or the form keeps the old ones
 	it(
@@ -399,6 +450,30 @@ describe('VotingPanel allocations', () => {
 			castButton(target).click();
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 			expect(startFlow.mock.calls[0]![0].votes).toEqual([57n * WAD]);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The alert was about the first account's votes
+	it(
+		'forgets a start failure when the account switches',
+		async () => {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			startFlow.mockRejectedValueOnce(new Error('allocations unreadable'));
+			store.userState = {
+				stakedLQTY: 100n * WAD,
+				allocations: [allocation(0, 50n * WAD)]
+			};
+			const target = await mountPanel();
+			await vi.waitFor(() => expect(castButton(target).disabled).toBe(false));
+			castButton(target).click();
+			await vi.waitFor(() => expect(target.textContent).toContain('Votes not submitted'));
+
+			store.userState = null;
+			wallet.address = B as `0x${string}`;
+			flushSync();
+
+			await vi.waitFor(() => expect(target.textContent).not.toContain('Votes not submitted'));
 		},
 		MOUNT_TEST_TIMEOUT
 	);

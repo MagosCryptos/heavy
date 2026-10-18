@@ -2,10 +2,11 @@
 	import { AmountInput } from '#lib/components/forms/index.js';
 	import { Amount, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Alert } from '#lib/components/ui/index.js';
+	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import StakeStateError from './StakeStateError.svelte';
 	import { wallet, governance } from '#lib/stores/index.js';
 	import {
-		describeFlowStartError,
+		FlowAction,
 		txContext,
 		getStakeLqtyFlowDefinition,
 		getUnstakeLqtyFlowDefinition,
@@ -34,12 +35,7 @@
 	const isStake = $derived(mode === 'stake');
 
 	let amount = $state('');
-	let isSubmitting = $state(false);
-	// Building a flow reads on-chain preconditions (allowances, whether the
-	// staking proxy exists). Those reads can fail, and startFlow rejects before
-	// the tx modal ever opens — so this is the only place that failure can be
-	// shown at all.
-	let buildError = $state<string | null>(null);
+	const submit = new FlowAction();
 
 	$effect(() => {
 		if (wallet.address) {
@@ -145,9 +141,7 @@
 			lqtyBalance.refresh();
 		};
 
-		isSubmitting = true;
-		buildError = null;
-		try {
+		await submit.run(mode, async () => {
 			if (isStake) {
 				const request: StakeLqtyRequest = {
 					flowId: 'stakeLqty',
@@ -175,19 +169,14 @@
 					]
 				});
 			}
-		} catch (error) {
-			console.error(`Failed to start ${mode} flow:`, error);
-			buildError = describeFlowStartError(error);
-		} finally {
-			isSubmitting = false;
-		}
+		});
 	}
 </script>
 
 <form class="action-form" onsubmit={handleSubmit}>
 	<StakeStateError />
-	{#if buildError}
-		<Alert variant="error" title="Transaction not started">{buildError}</Alert>
+	{#if submit.error}
+		<Alert variant="error" title="Transaction not started">{submit.error}</Alert>
 	{/if}
 
 	<!-- Amount Input -->
@@ -228,17 +217,15 @@
 	</UpdateBox>
 
 	{#if !wallet.isConnected}
-		<Button type="button" variant="primary" size="lg" onclick={() => wallet.connect()}>
-			Connect Wallet
-		</Button>
+		<ConnectWalletButton />
 	{:else}
 		<Button
 			type="submit"
 			variant={isStake ? 'primary' : 'secondary'}
 			size="lg"
-			disabled={!isValid || isSubmitting}
+			disabled={!isValid || submit.isSubmitting}
 		>
-			{isSubmitting ? 'Processing...' : isStake ? 'Stake LQTY' : 'Unstake LQTY'}
+			{submit.isSubmitting ? 'Processing...' : isStake ? 'Stake LQTY' : 'Unstake LQTY'}
 		</Button>
 	{/if}
 </form>

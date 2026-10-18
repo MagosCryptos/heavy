@@ -2,6 +2,7 @@
 	import { AmountInput, RiskAcknowledgment } from '#lib/components/forms/index.js';
 	import { Amount, RiskBadge, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Tabs, Alert } from '#lib/components/ui/index.js';
+	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { wallet, prices, troves, safetyMode } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import {
@@ -24,7 +25,7 @@
 	import { readBoldBalance, readCollateralBalance } from '#lib/web3/index.js';
 	import {
 		txContext,
-		describeFlowStartError,
+		FlowAction,
 		getAdjustTroveFlowDefinition,
 		predictAdjustTroveUpfrontFee,
 		type AdjustTroveRequest
@@ -50,10 +51,7 @@
 	let mode = $state<'add' | 'remove'>('add');
 	let collateralAmount = $state('');
 	let debtAmount = $state('');
-	let isSubmitting = $state(false);
-	// Building the flow reads allowances on-chain, and startFlow rejects before
-	// the tx modal exists — so a failure here has nowhere else to be shown.
-	let startError = $state<string | null>(null);
+	const submit = new FlowAction();
 
 	const modeTabs = [
 		{ id: 'add', label: 'Add' },
@@ -328,11 +326,10 @@
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
-		if (!wallet.address || !isValidForm) return;
+		const account = wallet.address;
+		if (!account || !isValidForm) return;
 
-		isSubmitting = true;
-		startError = null;
-		try {
+		await submit.run('adjust', async () => {
 			// Exact changes as typed; positive = adding, negative = removing
 			const collChangeAmount = collateralWei ?? 0n;
 			const debtChangeAmount = debtWei ?? 0n;
@@ -342,7 +339,7 @@
 
 			const request: AdjustTroveRequest = {
 				flowId: 'adjustTrove',
-				account: wallet.address,
+				account,
 				branchId: loan.branchId,
 				troveId: loan.troveId,
 				collateralChange: collateralChangeBn,
@@ -367,18 +364,13 @@
 					return troves.fetchLiveData();
 				}
 			});
-		} catch (error) {
-			console.error('Failed to start adjust flow:', error);
-			startError = describeFlowStartError(error);
-		} finally {
-			isSubmitting = false;
-		}
+		});
 	}
 </script>
 
 <form class="colldebt-form" onsubmit={handleSubmit}>
-	{#if startError}
-		<Alert variant="error" title="Transaction not started">{startError}</Alert>
+	{#if submit.error}
+		<Alert variant="error" title="Transaction not started">{submit.error}</Alert>
 	{/if}
 
 	<div class="mode-selector">
@@ -508,12 +500,19 @@
 	{:else if mode === 'remove' && newDebt < 0}
 		<Alert variant="error">Cannot repay more debt than you owe.</Alert>
 	{:else if !wallet.isConnected}
-		<Button type="button" variant="primary" size="lg" onclick={() => wallet.connect()}>
-			Connect Wallet
-		</Button>
+		<ConnectWalletButton />
 	{:else}
-		<Button type="submit" variant="primary" size="lg" disabled={!isValidForm || isSubmitting}>
-			{isSubmitting ? 'Processing...' : mode === 'add' ? 'Add to Position' : 'Remove from Position'}
+		<Button
+			type="submit"
+			variant="primary"
+			size="lg"
+			disabled={!isValidForm || submit.isSubmitting}
+		>
+			{submit.isSubmitting
+				? 'Processing...'
+				: mode === 'add'
+					? 'Add to Position'
+					: 'Remove from Position'}
 		</Button>
 	{/if}
 </form>

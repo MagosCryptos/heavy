@@ -3,11 +3,12 @@
 	import { resolve } from '$app/paths';
 	import { Amount, TokenAmount } from '#lib/components/display/index.js';
 	import { Button, Checkbox, Alert } from '#lib/components/ui/index.js';
+	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { wallet, prices, troves, safetyMode, shutdown } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		txContext,
-		describeFlowStartError,
+		FlowAction,
 		getCloseTroveFlowDefinition,
 		getCloseLeverageFlowDefinition,
 		type CloseTroveRequest,
@@ -208,21 +209,22 @@
 	);
 
 	let confirmed = $state(false);
-	let isSubmitting = $state(false);
+	const submit = new FlowAction();
+	// What the page itself refuses; a start that fails is submit.error
 	let closeError = $state('');
 
 	async function handleClose(e: Event) {
 		e.preventDefault();
-		if (!wallet.address || !confirmed || !hasTrove || boldShort || ccrBlock) return;
+		const account = wallet.address;
+		if (!account || !confirmed || !hasTrove || boldShort || ccrBlock) return;
 
 		// Re-read the loan on-chain once it is closed, Retry included. The
 		// subgraph keeps listing it as active until it indexes the close, and
 		// the loan page would go on offering to adjust it.
 		const onSuccess = () => troves.fetchLiveData();
 
-		isSubmitting = true;
 		closeError = '';
-		try {
+		await submit.run('close', async () => {
 			// Build the request from the chain as it is now, not as the page read
 			// it. Interest, a redemption or a redistribution since then change the
 			// debt and the collateral, and the buffers on the swap (0.05%) and on
@@ -242,7 +244,7 @@
 				}
 				const request: CloseLeverageRequest = {
 					flowId: 'closeLeverage',
-					account: wallet.address,
+					account,
 					branchId: loanData.branchId,
 					troveId: loanData.troveId,
 					flashLoanAmount,
@@ -270,7 +272,7 @@
 				// The close burns the whole debt from the wallet. On the ETH branch
 				// the approval is mined first, so a wallet that has fallen short
 				// since the page read it would pay for the approval and then revert.
-				const balance = await readBoldBalance(wallet.address);
+				const balance = await readBoldBalance(account);
 				if (balance < withBuffer(latest.entireDebt)) {
 					boldBalance.refresh();
 					closeError =
@@ -279,7 +281,7 @@
 				}
 				const request: CloseTroveRequest = {
 					flowId: 'closeTrove',
-					account: wallet.address,
+					account,
 					branchId: loanData.branchId,
 					troveId: loanData.troveId
 				};
@@ -297,12 +299,7 @@
 					]
 				});
 			}
-		} catch (error) {
-			console.error('Failed to start close flow:', error);
-			closeError = describeFlowStartError(error);
-		} finally {
-			isSubmitting = false;
-		}
+		});
 	}
 </script>
 
@@ -404,25 +401,25 @@
 		label="I understand that this will close my loan and return my collateral"
 	/>
 
-	{#if closeError}
-		<Alert variant="error" title="Error">{closeError}</Alert>
+	{#if closeError || submit.error}
+		<Alert variant="error" title="Error">{closeError || submit.error}</Alert>
 	{/if}
 
 	{#if !wallet.isConnected}
-		<Button variant="primary" size="lg" onclick={() => wallet.connect()}>Connect Wallet</Button>
+		<ConnectWalletButton />
 	{:else}
 		<Button
 			variant="negative"
 			size="lg"
 			disabled={!confirmed ||
-				isSubmitting ||
+				submit.isSubmitting ||
 				!hasTrove ||
 				boldShort ||
 				ccrBlock !== null ||
 				(repayFromCollateral && (quoteState !== 'idle' || closeQuote === null))}
 			onclick={handleClose}
 		>
-			{isSubmitting ? 'Processing...' : 'Close Loan & Withdraw Collateral'}
+			{submit.isSubmitting ? 'Processing...' : 'Close Loan & Withdraw Collateral'}
 		</Button>
 	{/if}
 

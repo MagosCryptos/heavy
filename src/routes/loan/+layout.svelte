@@ -36,7 +36,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Screen } from '#lib/components/layout/index.js';
+	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { Tabs, TokenIcon, Alert, Button, LoadingSpinner } from '#lib/components/ui/index.js';
 	import { Amount, RiskBadge, StalePriceNote, TokenAmount } from '#lib/components/display/index.js';
 	import { ChainListedLoans } from '#lib/components/loans/index.js';
@@ -50,7 +50,7 @@
 		txContext,
 		getClaimCollateralSurplusFlowDefinition,
 		getCollateralSurplus,
-		describeFlowStartError,
+		FlowAction,
 		isLeverageZapperReceiver,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
@@ -152,15 +152,12 @@
 			? 'WETH'
 			: (userTrove?.collateralSymbol ?? '')
 	);
-	let isClaiming = $state(false);
-	let claimStartError = $state<string | null>(null);
+	const submit = new FlowAction();
 
 	async function claimSurplus() {
 		const account = wallet.address;
 		if (!account || surplusBranch === null) return;
-		isClaiming = true;
-		claimStartError = null;
-		try {
+		await submit.run('claim surplus', async () => {
 			const request: ClaimCollateralSurplusRequest = {
 				flowId: 'claimCollateralSurplus',
 				account,
@@ -169,12 +166,7 @@
 			await txContext.startFlow(request, getClaimCollateralSurplusFlowDefinition(request), {
 				onSuccess: () => surplus.refresh()
 			});
-		} catch (error) {
-			console.error('Failed to claim surplus:', error);
-			claimStartError = describeFlowStartError(error);
-		} finally {
-			isClaiming = false;
-		}
+		});
 	}
 
 	// A redemption that pushed debt under MIN_DEBT leaves the trove zombie: the
@@ -397,7 +389,7 @@
 	{#if !wallet.isConnected}
 		<div class="loan-state">
 			<p>Connect your wallet to manage your loan.</p>
-			<Button variant="primary" onclick={() => wallet.connect()}>Connect Wallet</Button>
+			<ConnectWalletButton size="md" />
 		</div>
 	{:else if !userTrove && (troves.loading || urlLookupPending)}
 		<div class="loan-state">
@@ -437,10 +429,10 @@
 							Collateral left over after the liquidation can be claimed back. If several of your
 							loans on this branch were liquidated, this claims what is left of all of them.
 						</p>
-						{#if claimStartError}
-							<Alert variant="error">{claimStartError}</Alert>
+						{#if submit.error}
+							<Alert variant="error">{submit.error}</Alert>
 						{/if}
-						<Button variant="primary" onclick={claimSurplus} disabled={isClaiming}>
+						<Button variant="primary" onclick={claimSurplus} disabled={submit.isSubmitting}>
 							Claim remaining collateral
 						</Button>
 					</div>

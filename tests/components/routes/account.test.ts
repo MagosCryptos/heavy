@@ -435,6 +435,47 @@ describe('account page: the connected wallet', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	it(
+		'holds the claim button while the claim starts',
+		async () => {
+			getCollateralSurplus.mockImplementation(async (branchId: number) =>
+				branchId === 1 ? WAD / 2n : 0n
+			);
+			let release!: (started: boolean) => void;
+			startFlow.mockReturnValueOnce(new Promise<boolean>((resolve) => (release = resolve)));
+			const { target } = await mountPage();
+			await vi.waitFor(() => expect(button(target, 'Claim')).toBeTruthy());
+
+			button(target, 'Claim')!.click();
+			await vi.waitFor(() => expect(button(target, 'Claiming...')?.disabled).toBe(true));
+
+			release(true);
+			await vi.waitFor(() => expect(button(target, 'Claim')?.disabled).toBe(false));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The alert is about the account whose claim it was
+	it(
+		'forgets a surplus claim that didn’t start when another account is shown',
+		async () => {
+			getCollateralSurplus.mockImplementation(async (branchId: number) =>
+				branchId === 1 ? WAD / 2n : 0n
+			);
+			startFlow.mockRejectedValue(new Error('RPC unavailable'));
+			const { target, flushSync } = await mountPage();
+			await vi.waitFor(() => expect(button(target, 'Claim')).toBeTruthy());
+			button(target, 'Claim')!.click();
+			await vi.waitFor(() => expect(target.textContent).toContain('Transaction not started'));
+
+			wallet.address = OTHER as `0x${string}`;
+			flushSync();
+
+			await vi.waitFor(() => expect(target.textContent).not.toContain('Transaction not started'));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// A failed read hid the section, so claimable collateral just wasn't shown
 	it(
 		'says when claimable collateral couldn’t be loaded, and retries',

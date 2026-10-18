@@ -394,4 +394,103 @@ describe('ClaimBribesPanel scan', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+	describe('while a claim starts', () => {
+		async function mountWithOneBribe(startFlow: ReturnType<typeof vi.fn>) {
+			vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
+				...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+				txContext: { startFlow, isOpen: false, flow: null }
+			}));
+			store.initiatives = [
+				{ ...initiative, bribeToken: '0x00000000000000000000000000000000000000aa' }
+			];
+			mockUserHistory.mockImplementation(async () => [
+				{
+					epoch: 1,
+					initiative: INITIATIVE,
+					voteLQTY: 1n,
+					vetoLQTY: 0n,
+					voteOffset: 0n,
+					vetoOffset: 0n
+				}
+			]);
+			mockTotalHistory.mockImplementation(async () => [
+				{ epoch: 1, voteLQTY: 2n, vetoLQTY: 0n, voteOffset: 0n, vetoOffset: 0n }
+			]);
+			mockReadContracts.mockImplementation(async (_config, { contracts }) =>
+				contracts.map((_: unknown, i: number) =>
+					i % 2 === 0
+						? false
+						: i === contracts.length - 1
+							? [0n, 10n * 10n ** 18n, 0n]
+							: [0n, 0n, 0n]
+				)
+			);
+			const { target } = await mountPanel();
+			await vi.waitFor(() => expect(target.querySelectorAll('.bribe-item')).toHaveLength(1));
+			return target;
+		}
+
+		const button = (target: HTMLElement, text: string) =>
+			[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === text);
+
+		it(
+			'says why a single bribe could not be claimed, and claims again',
+			async () => {
+				vi.spyOn(console, 'error').mockImplementation(() => {});
+				const startFlow = vi.fn().mockRejectedValueOnce(new Error('proof read failed'));
+				const target = await mountWithOneBribe(startFlow);
+
+				button(target, 'Claim')!.click();
+				await vi.waitFor(() => expect(target.textContent).toContain('Claim not started'));
+				expect(target.textContent).toContain(
+					'Could not prepare the transaction: proof read failed'
+				);
+
+				button(target, 'Claim')!.click();
+				await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(2));
+				await vi.waitFor(() => expect(target.textContent).not.toContain('Claim not started'));
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// The alert belonged to the last account's claim
+		it(
+			'forgets a start failure when the account changes',
+			async () => {
+				vi.spyOn(console, 'error').mockImplementation(() => {});
+				const startFlow = vi.fn().mockRejectedValueOnce(new Error('proof read failed'));
+				const target = await mountWithOneBribe(startFlow);
+				button(target, 'Claim All Bribes')!.click();
+				await vi.waitFor(() => expect(target.textContent).toContain('Claim not started'));
+
+				const scans = mockUserHistory.mock.calls.length;
+				wallet.address = '0x3333333333333333333333333333333333333333';
+				await vi.waitFor(() => expect(mockUserHistory.mock.calls.length).toBe(scans + 1));
+				await vi.waitFor(() => expect(target.querySelectorAll('.bribe-item')).toHaveLength(1));
+
+				expect(target.textContent).not.toContain('Claim not started');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it.each(['Claim All Bribes', 'Claim'])(
+			'holds every claim button while "%s" starts',
+			async (clicked) => {
+				let release!: (started: boolean) => void;
+				const startFlow = vi
+					.fn()
+					.mockReturnValueOnce(new Promise<boolean>((resolve) => (release = resolve)));
+				const target = await mountWithOneBribe(startFlow);
+
+				button(target, clicked)!.click();
+				await vi.waitFor(() => expect(button(target, 'Claiming...')?.disabled).toBe(true));
+				expect(button(target, 'Claim')?.disabled).toBe(true);
+
+				release(true);
+				await vi.waitFor(() => expect(button(target, 'Claim All Bribes')?.disabled).toBe(false));
+				expect(button(target, 'Claim')?.disabled).toBe(false);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 });

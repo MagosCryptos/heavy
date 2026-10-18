@@ -3,10 +3,11 @@
 	import type { Address, InitiativeStatus, Vote, VoteAllocations } from '#lib/types/index.js';
 	import { governance, wallet } from '#lib/stores/index.js';
 	import { Button, Alert, LoadingSpinner } from '#lib/components/ui/index.js';
+	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { Amount } from '#lib/components/display/index.js';
 	import {
 		txContext,
-		describeFlowStartError,
+		FlowAction,
 		getAllocateVotingPowerFlowDefinition,
 		type AllocateVotingPowerRequest
 	} from '#lib/transactions/index.js';
@@ -22,10 +23,7 @@
 
 	// Local state for vote allocations
 	let voteAllocations = $state<VoteAllocations>({});
-	let isSubmitting = $state(false);
-	// startFlow rejects before the tx modal exists when step building fails, so
-	// a preparation failure has nowhere else to be shown.
-	let startError = $state<string | null>(null);
+	const submit = new FlowAction();
 
 	// Once the user starts editing, stop re-seeding from userState so a
 	// background governance.refresh() can't wipe in-progress allocations.
@@ -169,7 +167,7 @@
 			editedAs = account;
 			voteAllocations = {};
 			userEdited = false;
-			startError = null;
+			submit.clear();
 		});
 	});
 
@@ -220,13 +218,12 @@
 	}
 
 	async function handleSubmit() {
-		if (!wallet.address || !governance.userState) return;
+		const account = wallet.address;
+		const userState = governance.userState;
+		if (!account || !userState) return;
 
-		isSubmitting = true;
-		startError = null;
-
-		try {
-			const stakedLQTY = governance.userState.stakedLQTY;
+		await submit.run('vote', async () => {
+			const stakedLQTY = userState.stakedLQTY;
 
 			// Build initiatives, votes, and vetoes arrays
 			const initiatives: Address[] = [];
@@ -234,7 +231,7 @@
 			const vetoes: bigint[] = [];
 
 			// Get current allocations to reset
-			const initiativesToReset = governance.userState.allocations.map((a) => a.initiative);
+			const initiativesToReset = userState.allocations.map((a) => a.initiative);
 
 			// Calculate LQTY amounts from percentages, over the submittable
 			// allocations only — inactive initiatives revert allocateLQTY
@@ -264,7 +261,7 @@
 
 			const request: AllocateVotingPowerRequest = {
 				flowId: 'allocateVotingPower',
-				account: wallet.address as Address,
+				account,
 				initiativesToReset,
 				initiatives,
 				votes,
@@ -272,7 +269,6 @@
 			};
 
 			const flowDef = getAllocateVotingPowerFlowDefinition(request);
-			const account = request.account;
 			await txContext.startFlow(request, flowDef, {
 				// Re-seed the form from the new on-chain state. On failure the
 				// user's edits stay, so they can retry.
@@ -281,12 +277,7 @@
 					userEdited = false;
 				}
 			});
-		} catch (error) {
-			console.error('Failed to submit votes:', error);
-			startError = describeFlowStartError(error);
-		} finally {
-			isSubmitting = false;
-		}
+		});
 	}
 
 	// The countdown crossed zero. The epoch's start is on the chain, so the
@@ -312,8 +303,8 @@
 </script>
 
 <div class="voting-panel">
-	{#if startError}
-		<Alert variant="error" title="Votes not submitted">{startError}</Alert>
+	{#if submit.error}
+		<Alert variant="error" title="Votes not submitted">{submit.error}</Alert>
 	{/if}
 
 	<h2 class="panel-title">Governance Voting</h2>
@@ -409,7 +400,7 @@
 	<div class="actions">
 		{#if !wallet.isConnected}
 			<p class="connect-note">Connect a wallet to vote.</p>
-			<Button variant="primary" size="lg" onclick={() => wallet.connect()}>Connect Wallet</Button>
+			<ConnectWalletButton />
 		{:else if governance.userStateError}
 			<StakeStateError />
 		{:else if !governance.userState || governance.userState.stakedLQTY === 0n}
@@ -421,16 +412,16 @@
 				<Button
 					variant="secondary"
 					onclick={handleResetVotes}
-					disabled={Object.keys(voteAllocations).length === 0 || isSubmitting}
+					disabled={Object.keys(voteAllocations).length === 0 || submit.isSubmitting}
 				>
 					Reset Votes
 				</Button>
 				<Button
 					variant="primary"
 					onclick={handleSubmit}
-					disabled={!canSubmit || isSubmitting || hasCutoffError}
+					disabled={!canSubmit || submit.isSubmitting || hasCutoffError}
 				>
-					{#if isSubmitting}
+					{#if submit.isSubmitting}
 						Submitting...
 					{:else if isResettingAll}
 						Withdraw All Votes

@@ -454,6 +454,61 @@ describe('/loan: which loan it shows', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// startFlow builds the steps before the modal opens, so a failure there has
+	// no transaction UI to show it; and until it returns a second click would
+	// start a second flow
+	describe('starting the surplus claim', () => {
+		async function mountClaimable() {
+			readSurplus.mockResolvedValue(WAD / 2n);
+			const target = await mountLayout('?coll=1&trove=4');
+			await vi.waitFor(() => expect(claimButton(target)).toBeDefined());
+			return target;
+		}
+		const claimButton = (target: HTMLElement) =>
+			[...target.querySelectorAll('button')].find(
+				(b) => b.textContent?.trim() === 'Claim remaining collateral'
+			);
+
+		it(
+			'says why the claim could not be prepared, and claims again',
+			async () => {
+				const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+				startFlow.mockRejectedValueOnce(new Error('registry read failed'));
+				const target = await mountClaimable();
+
+				claimButton(target)!.click();
+				await vi.waitFor(() =>
+					expect(target.textContent).toContain(
+						'Could not prepare the transaction: registry read failed'
+					)
+				);
+				expect(claimButton(target)!.disabled).toBe(false);
+
+				claimButton(target)!.click();
+				await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(2));
+				await vi.waitFor(() => expect(target.textContent).not.toContain('Could not prepare'));
+				logged.mockRestore();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'disables the claim while the flow starts',
+			async () => {
+				let release!: (started: boolean) => void;
+				startFlow.mockReturnValueOnce(new Promise<boolean>((resolve) => (release = resolve)));
+				const target = await mountClaimable();
+
+				claimButton(target)!.click();
+				await vi.waitFor(() => expect(claimButton(target)!.disabled).toBe(true));
+
+				release(true);
+				await vi.waitFor(() => expect(claimButton(target)!.disabled).toBe(false));
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
 	it(
 		'offers no claim when the liquidation left nothing over',
 		async () => {

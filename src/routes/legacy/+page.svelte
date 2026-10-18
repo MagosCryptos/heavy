@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { Screen } from '#lib/components/layout/index.js';
+	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { TokenAmount } from '#lib/components/display/index.js';
 	import { Alert, Button, LoadingSpinner, TokenIcon } from '#lib/components/ui/index.js';
 	import { wallet, legacy } from '#lib/stores/index.js';
 	import { isLegacyCheckEnabled } from '#lib/web3/env.js';
 	import {
 		txContext,
-		describeFlowStartError,
+		FlowAction,
 		getLegacyCloseTroveFlowDefinition,
 		getLegacyEarnWithdrawFlowDefinition,
 		getLegacyUnstakeFlowDefinition,
@@ -44,13 +44,13 @@
 	const UNSTAKE_BLOCKER =
 		'Some of this stake votes on an initiative this app doesn\u2019t know, so it can\u2019t reset the votes to unstake it.';
 
-	// The action whose flow is being prepared, and why the last one didn't start
+	// The action whose flow is being prepared, and why the last one didn't
+	// start, for the account it was started for
+	const submit = new FlowAction();
 	let starting = $state<string | null>(null);
-	let startError = $state<{ account: Address; message: string } | null>(null);
+	let startedFor = $state<Address | null>(null);
 	const startErrorMessage = $derived(
-		startError && wallet.address && startError.account === wallet.address
-			? startError.message
-			: null
+		submit.error && wallet.address && startedFor === wallet.address ? submit.error : null
 	);
 
 	async function start<T extends TxRequest>(
@@ -60,17 +60,13 @@
 	) {
 		const account = request.account;
 		starting = key;
-		startError = null;
-		try {
-			await txContext.startFlow(request, definition, {
+		startedFor = account;
+		await submit.run('legacy', () =>
+			txContext.startFlow(request, definition, {
 				onSuccess: () => legacy.fetch(account)
-			});
-		} catch (error) {
-			console.error('Failed to start legacy flow:', error);
-			startError = { account, message: describeFlowStartError(error) };
-		} finally {
-			starting = null;
-		}
+			})
+		);
+		starting = null;
 	}
 
 	function closeLoan(trove: LegacyTrove) {
@@ -112,7 +108,7 @@
 		{:else if !wallet.address}
 			<div class="connect">
 				<p class="note">Connect a wallet to check it for Liquity V2-Legacy positions.</p>
-				<Button variant="primary" onclick={() => wallet.connect()}>Connect Wallet</Button>
+				<ConnectWalletButton size="md" />
 			</div>
 		{:else}
 			{#if intro}
