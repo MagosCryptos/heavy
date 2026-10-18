@@ -238,6 +238,58 @@ describe('the legacy branches’ BorrowerOperations and TroveNFT', () => {
 	});
 });
 
+describe('readLegacyClose', () => {
+	it("reads the trove's figures, its owner and the account's legacy BOLD", async () => {
+		const state = await readLegacyClose(2, 0x2d4an, ACCOUNT);
+
+		expect(state).toEqual({
+			trove: {
+				branchId: 2,
+				troveId: 0x2d4an,
+				debt: 1746n * WAD,
+				coll: WAD,
+				status: 4,
+				close: { kind: 'lastTrove' }
+			},
+			owner: ACCOUNT,
+			boldBalance: 12n * WAD,
+			borrowerOperations: LEGACY.BRANCHES[2].BORROWER_OPERATIONS
+		});
+	});
+
+	it("names the trove's owner, not the account asking", async () => {
+		const state = await readLegacyClose(0, 0xec52n, ACCOUNT);
+
+		expect(state.owner).toBe(OTHER);
+	});
+
+	it('closes through the zapper that is its manager when the branch has other troves', async () => {
+		const state = await readLegacyClose(0, 0x65e4n, ACCOUNT);
+
+		expect(state.trove.close).toEqual({ kind: 'zapper', zapper: D929.toLowerCase() });
+	});
+
+	it("refuses a branch's only trove while the branch is running", async () => {
+		const state = await readLegacyClose(1, 0xbc7fn, OTHER);
+
+		expect(state.trove.close).toEqual({ kind: 'lastTrove' });
+	});
+
+	it('closes the only trove of a shut-down branch on BorrowerOperations', async () => {
+		chain.shutdownTime[1] = 1_700_000_000n;
+
+		const state = await readLegacyClose(1, 0xbc7fn, OTHER);
+
+		expect(state.trove.close).toEqual({ kind: 'borrowerOperations' });
+	});
+
+	it('throws when a read fails, rather than closing on a guess', async () => {
+		chain.fail = 'getLatestTroveData';
+
+		await expect(readLegacyClose(2, 0x2d4an, ACCOUNT)).rejects.toThrow();
+	});
+});
+
 describe('legacyCloseRoute', () => {
 	const open = { troveCount: 2n, shutDown: false };
 	const eth = LEGACY.BRANCHES[0];
