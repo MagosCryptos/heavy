@@ -17,6 +17,7 @@ import {
 import { wallet } from './wallet.svelte';
 import { liquityStats } from './liquityStats.svelte';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
+import { registerAccountStore } from './accountStores';
 
 // Svelte 5 runes-based SBOLD store
 class SboldStore {
@@ -152,3 +153,4 @@ class SboldStore {
 
 // Export singleton instance
 export const sbold = new SboldStore();
+registerAccountStore(sbold, () => sbold.clearPosition());

@@ -60,6 +60,8 @@ Uses Svelte 5 runes with class-based stores. Each store is a singleton class usi
 - `rpcHealth.svelte.ts` / `subgraphHealth.svelte.ts` - Data-source health behind the RPC/subgraph-down banners
 - `legacy.svelte.ts` - The connected account's V2-Legacy positions, behind the legacy banner and `/legacy`
 
+A store that holds the connected account's data registers how to drop it where it is created (`registerAccountStore` in `accountStores.ts`), so `clearAccountData` empties it on an account change; `tests/unit/stores/accountStores.test.ts` fails for a store with a `clear` that did not.
+
 ### Transaction System (`src/lib/transactions/`)
 
 Multi-step transaction flows with approval handling:

@@ -9,6 +9,7 @@ import {
 } from '#lib/legacy/positions.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import type { Address } from '#lib/types/index.js';
+import { registerAccountStore } from './accountStores';
 
 class LegacyStore {
 	positions = $state<LegacyPositions | null>(null);
@@ -57,3 +58,4 @@ class LegacyStore {
 }
 
 export const legacy = new LegacyStore();
+registerAccountStore(legacy, () => legacy.clear());

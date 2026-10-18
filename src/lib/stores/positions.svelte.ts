@@ -2,6 +2,7 @@ import type { CollateralSymbol, EarnPosition } from '#lib/types/index.js';
 import { wallet } from './wallet.svelte';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import { readEarnPositions } from '#lib/earn/positions.js';
+import { registerAccountStore } from './accountStores';
 
 // Svelte 5 runes-based positions store
 class PositionsStore {
@@ -69,3 +70,4 @@ class PositionsStore {
 
 // Export singleton instance
 export const positions = new PositionsStore();
+registerAccountStore(positions, () => positions.clear());
