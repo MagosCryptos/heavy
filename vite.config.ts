@@ -13,6 +13,15 @@ export default defineConfig(async ({ mode }) => {
 	return {
 		// The version and commits the About modal shows
 		define: { __BUILD_INFO__: JSON.stringify(buildInfo) },
+		build: {
+			// The wallet stack (AppKit, WalletConnect, the Coinbase SDK) is one
+			// 687 kB chunk (182 kB gzipped), loaded on Connect or for a remembered
+			// connection and not by the first page (web3/walletStack.ts). Vite
+			// warns at 500 kB on every build, which the stack's size makes
+			// permanent. 700 keeps the warning for any other chunk (the next
+			// largest is 473 kB) and for the stack growing past what it is now.
+			chunkSizeWarningLimit: 700
+		},
 		plugins: [
 			// Stops the build if a contract address in .env isn't the protocol's
 			contractAddressCheck(env),

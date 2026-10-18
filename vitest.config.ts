@@ -3,8 +3,12 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import path from 'path';
 
 export default defineConfig({
-	plugins: [svelte()],
+	// The app's config is vite.config.ts, which this one doesn't extend; without
+	// configFile: false the plugin looks for a svelte.config.js (Kit 3 has none)
+	// and prints "no Svelte config found" on every run
+	plugins: [svelte({ configFile: false })],
 	define: {
+		// Fixed, so no test depends on the checkout it runs in
 		__BUILD_INFO__: JSON.stringify({
 			version: '0.0.1',
 			appCommit: '5b39091',
