@@ -54,7 +54,7 @@ Uses Svelte 5 runes with class-based stores. Each store is a singleton class usi
 - `sbold.svelte.ts` - SBOLD vault position and stats
 - `liquityStats.svelte.ts` - Liquity Stats API data (APRs, TVL)
 - `prices.svelte.ts` - Token prices
-- `stats.svelte.ts` - Protocol-wide statistics
+- `stats.svelte.ts` - Protocol-wide statistics: each branch's debt and trove count come from TroveManager (the subgraph's brackets hold debt as last recorded, a fraction of a percent short), and the brackets serve the debt in front, the average rate and the rate chart
 - `delegates.svelte.ts` - Known delegates information
 - `shutdown.svelte.ts` - Per-branch shutdown detection (`TroveManager.shutdownTime`)
 - `safetyMode.svelte.ts` - Per-branch TCR vs CCR (recovery-mode) detection
@@ -117,7 +117,7 @@ SvelteKit file-based routing:
 - `/earn` - Stability pool overview; `/earn/[pool]` deposit/withdraw/claim; `/earn/sbold` SBOLD vault
 - `/stake` - LQTY staking hub; `/stake/stake`, `/stake/unstake`, `/stake/claim`, `/stake/vote`, `/stake/bribes`
 - `/multiply/[collateral]` - Leveraged positions
-- `/redeem` - BOLD redemptions; `/redeem/shutdown` urgent redemption on a shut-down branch
+- `/redeem` - BOLD redemptions; `/redeem/shutdown` urgent redemption on a shut-down branch, offering every trove of it (the getter is paged, and troves outside `SortedTroves` that still owe something are added)
 - `/account` - Balances and every position of the connected wallet, or of any account named by `?address=`; read through per-address readers (`readAccountTroves`, `readEarnPositions`, `readGovernanceUserState`), never the account stores
 - `/legacy` - V2-Legacy positions (the first V2 deployment): close loans, withdraw deposits, unstake LQTY; reached from its banner, not the nav
 - `/transactions` - Current flow status (not linked from nav)
@@ -132,7 +132,7 @@ SBOLD vault integration (K3 Capital managed auto-compounding vault):
 
 - Position fetching and stats
 - Deposit/redeem previews
-- Weighted APR calculation across stability pools
+- Weighted APR across stability pools: each pool's 1-day average APR, weighted by the vault's split. The vault lists its pools by its own slot, so a weight goes to the branch whose stability pool the vault names, and a pool that is none of ours fails the stats read
 
 A read returns null only when sBOLD is off (`PUBLIC_CONTRACT_SBOLD` unset); a failed read throws. K3's vault address is pinned in `src/config/sbold.ts` for chain 1: the build refuses another address there, and the app leaves sBOLD off if `_app/env.js` is edited to one. The `sbold` store keeps the last figures it read and sets `positionError`/`statsError`, and a figure it hasn't read is null, never a stand-in such as a rate of 1.
 
