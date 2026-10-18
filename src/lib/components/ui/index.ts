@@ -1,6 +1,7 @@
 export { default as Alert } from './Alert.svelte';
 export { default as Button } from './Button.svelte';
 export { default as Checkbox } from './Checkbox.svelte';
+export { default as Icon, type IconName } from './Icon.svelte';
 export { default as InfoBanner } from './InfoBanner.svelte';
 export { default as Input } from './Input.svelte';
 export { default as LoadingSpinner } from './LoadingSpinner.svelte';

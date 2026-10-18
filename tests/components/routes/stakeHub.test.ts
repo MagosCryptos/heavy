@@ -33,7 +33,7 @@ async function mountPage() {
 
 function votingPowerCard(target: HTMLElement) {
 	const card = [...target.querySelectorAll('.stat-card')].find(
-		(el) => el.querySelector('.stat-label')?.textContent?.trim() === 'Voting Power'
+		(el) => el.querySelector('.label')?.textContent?.trim() === 'Voting Power'
 	);
 	return card?.querySelector('.voting-power')?.textContent?.replace(/\s+/g, '');
 }
@@ -95,7 +95,7 @@ describe('/stake voting power', () => {
 
 	function stakeCard(target: HTMLElement) {
 		const card = [...target.querySelectorAll('.stat-card')].find(
-			(el) => el.querySelector('.stat-label')?.textContent?.trim() === 'Your Stake'
+			(el) => el.querySelector('.label')?.textContent?.trim() === 'Your Stake'
 		);
 		return card?.textContent?.replace(/\s+/g, ' ');
 	}

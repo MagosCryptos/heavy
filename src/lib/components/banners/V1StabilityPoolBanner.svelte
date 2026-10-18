@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { InfoBanner } from '#lib/components/ui/index.js';
+	import { Icon, InfoBanner } from '#lib/components/ui/index.js';
 	import { wallet } from '#lib/stores/index.js';
 	import { readV1StabilityPoolLqtyGain, V1_SP_LQTY_GAIN_THRESHOLD } from '#lib/legacy/v1.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
@@ -25,21 +25,7 @@
 	linkHref="https://docs.liquity.org/v2-faq/lqty-staking"
 >
 	{#snippet icon()}
-		<svg
-			xmlns="http://www.w3.org/2000/svg"
-			width="16"
-			height="16"
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-			stroke-linecap="round"
-			stroke-linejoin="round"
-		>
-			<circle cx="12" cy="12" r="10" />
-			<path d="M12 16v-4" />
-			<path d="M12 8h.01" />
-		</svg>
+		<Icon name="info" />
 	{/snippet}
 	{#snippet message()}
 		You have {amount} unclaimed LQTY in the Liquity V1 Stability Pool.

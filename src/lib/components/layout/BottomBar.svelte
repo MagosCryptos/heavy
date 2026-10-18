@@ -2,11 +2,15 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import type { Path } from '$app/types';
+	import { Icon, type IconName } from '#lib/components/ui/index.js';
 
 	interface NavItem {
 		label: string;
 		path: Path;
-		icon: 'dashboard' | 'borrow' | 'multiply' | 'earn' | 'stake' | 'redeem' | 'account';
+		icon: Extract<
+			IconName,
+			'dashboard' | 'borrow' | 'multiply' | 'earn' | 'stake' | 'redeem' | 'account'
+		>;
 	}
 
 	// A nav item is active when the current route is in its section: exact match
@@ -46,97 +50,7 @@
 			aria-current={isActive(item.path) ? 'page' : undefined}
 		>
 			<span class="icon">
-				{#if item.icon === 'dashboard'}
-					<svg
-						width="24"
-						height="24"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-					>
-						<rect x="3" y="3" width="7" height="7" rx="1" />
-						<rect x="14" y="3" width="7" height="7" rx="1" />
-						<rect x="3" y="14" width="7" height="7" rx="1" />
-						<rect x="14" y="14" width="7" height="7" rx="1" />
-					</svg>
-				{:else if item.icon === 'borrow'}
-					<svg
-						width="24"
-						height="24"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-					>
-						<circle cx="12" cy="12" r="9" />
-						<line x1="12" y1="8" x2="12" y2="16" />
-						<line x1="8" y1="12" x2="16" y2="12" />
-					</svg>
-				{:else if item.icon === 'multiply'}
-					<svg
-						width="24"
-						height="24"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-					>
-						<polygon points="12 2 2 7 12 12 22 7 12 2" />
-						<polyline points="2 17 12 22 22 17" />
-						<polyline points="2 12 12 17 22 12" />
-					</svg>
-				{:else if item.icon === 'earn'}
-					<svg
-						width="24"
-						height="24"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-					>
-						<polyline points="22,7 13.5,15.5 8.5,10.5 2,17" />
-						<polyline points="16,7 22,7 22,13" />
-					</svg>
-				{:else if item.icon === 'stake'}
-					<svg
-						width="24"
-						height="24"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-					>
-						<rect x="3" y="11" width="18" height="10" rx="2" />
-						<path d="M7 11V7a5 5 0 0 1 10 0v4" />
-					</svg>
-				{:else if item.icon === 'redeem'}
-					<svg
-						width="24"
-						height="24"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-					>
-						<polyline points="17 1 21 5 17 9" />
-						<path d="M3 11V9a4 4 0 0 1 4-4h14" />
-						<polyline points="7 23 3 19 7 15" />
-						<path d="M21 13v2a4 4 0 0 1-4 4H3" />
-					</svg>
-				{:else if item.icon === 'account'}
-					<svg
-						width="24"
-						height="24"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-					>
-						<circle cx="12" cy="8" r="4" />
-						<path d="M4 20c0-4 4-6 8-6s8 2 8 6" />
-					</svg>
-				{/if}
+				<Icon name={item.icon} size={24} />
 			</span>
 			<span class="label">{item.label}</span>
 		</a>

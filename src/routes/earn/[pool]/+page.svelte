@@ -5,7 +5,13 @@
 	import { resolve } from '$app/paths';
 	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { AmountInput } from '#lib/components/forms/index.js';
-	import { Amount, TokenAmount, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
+	import {
+		Amount,
+		StatCard,
+		TokenAmount,
+		UpdateBox,
+		ValueUpdate
+	} from '#lib/components/display/index.js';
 	import { EarnPositionsError } from '#lib/components/earn/index.js';
 	import { Button, Tabs, Checkbox, Alert } from '#lib/components/ui/index.js';
 	import { wallet, positions, liquityStats, pools } from '#lib/stores/index.js';
@@ -286,25 +292,22 @@
 		<EarnPositionsError />
 
 		<div class="pool-stats">
-			<div class="stat-card">
-				<span class="stat-label">Your Deposit</span>
+			<StatCard label="Your Deposit">
 				<!-- No position means not loaded or not readable, which isn't a zero -->
 				{#if userPosition}
 					<TokenAmount value={poolData.yourDeposit} symbol="BOLD" size="lg" />
 				{:else}
 					<span class="unknown">—</span>
 				{/if}
-			</div>
-			<div class="stat-card">
-				<span class="stat-label">Earned Rewards</span>
+			</StatCard>
+			<StatCard label="Earned Rewards">
 				{#if userPosition}
 					<TokenAmount value={poolData.earnedRewards} symbol={pool} size="lg" />
 				{:else}
 					<span class="unknown">—</span>
 				{/if}
-			</div>
-			<div class="stat-card">
-				<span class="stat-label">Pool APR</span>
+			</StatCard>
+			<StatCard label="Pool APR">
 				<span class="apr">
 					{#if poolData.apr === null}
 						—
@@ -312,7 +315,7 @@
 						<Amount value={poolData.apr} decimals={1} suffix="%" size="lg" />
 					{/if}
 				</span>
-			</div>
+			</StatCard>
 		</div>
 
 		<div class="pool-actions">
@@ -486,21 +489,6 @@
 		}
 	}
 
-	.stat-card {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-8);
-		padding: var(--space-16);
-		background-color: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-	}
-
-	.stat-label {
-		font-size: var(--text-sm);
-		color: var(--color-content-alt);
-	}
-
 	.apr {
 		font-size: var(--text-xl);
 		font-weight: var(--weight-bold);
@@ -509,6 +497,7 @@
 
 	.unknown {
 		font-size: var(--text-xl);
+		font-weight: var(--weight-normal);
 		color: var(--color-content-alt);
 	}
 

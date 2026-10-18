@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 	import type { Path } from '$app/types';
 	import { Screen } from '#lib/components/layout/index.js';
-	import { Amount, TokenAmount } from '#lib/components/display/index.js';
+	import { Amount, StatCard, TokenAmount } from '#lib/components/display/index.js';
 	import StakeStateError from '#lib/components/stake/StakeStateError.svelte';
 	import { wallet, governance } from '#lib/stores/index.js';
 	import type { Address } from '#lib/types/index.js';
@@ -58,14 +58,12 @@
 		<!-- Without this the cards read as a stake of 0 -->
 		<StakeStateError />
 		<div class="stake-stats">
-			<div class="stat-card">
-				<span class="stat-label">Your Stake</span>
+			<StatCard label="Your Stake">
 				<TokenAmount value={staked} symbol="LQTY" size="lg" />
-			</div>
-			<div class="stat-card">
+			</StatCard>
+			<StatCard label="Voting Power">
 				<!-- A share of all staked voting power, as upstream shows it; the raw
 					 figure was LQTY·seconds, which means nothing to read -->
-				<span class="stat-label">Voting Power</span>
 				<span class="voting-power">
 					{#if governance.userVotingPowerShare === null}
 						—
@@ -78,7 +76,7 @@
 						/>
 					{/if}
 				</span>
-			</div>
+			</StatCard>
 		</div>
 
 		<div class="actions-grid">
@@ -108,21 +106,6 @@
 		display: grid;
 		grid-template-columns: repeat(2, 1fr);
 		gap: var(--space-16);
-	}
-
-	.stat-card {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-8);
-		padding: var(--space-16);
-		background-color: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-	}
-
-	.stat-label {
-		font-size: var(--text-sm);
-		color: var(--color-content-alt);
 	}
 
 	.voting-power {

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import TokenIcon from '../ui/TokenIcon.svelte';
+	import Icon from '../ui/Icon.svelte';
 	import { liquityStats } from '#lib/stores/index.js';
 	import { findBranch } from '#lib/web3/env.js';
 	import { getBranchMCR } from '#lib/utils/risk.js';
@@ -175,17 +176,7 @@
 				</div>
 			</div>
 		{/if}
-		<svg
-			class="chevron"
-			width="20"
-			height="20"
-			viewBox="0 0 20 20"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="2"
-		>
-			<polyline points="5,8 10,13 15,8" />
-		</svg>
+		<span class="chevron"><Icon name="chevron-down" size={20} /></span>
 	</button>
 
 	{#if isOpen}
@@ -300,6 +291,7 @@
 	}
 
 	.chevron {
+		display: flex;
 		color: var(--color-content-alt);
 		transition: transform var(--transition-fast);
 	}
