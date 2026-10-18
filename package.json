@@ -24,7 +24,7 @@
 		"verify": "bun run check && bun run lint && bun run test:run && bun run build"
 	},
 	"devDependencies": {
-		"@playwright/test": "1.56.1",
+		"@playwright/test": "1.64.0",
 		"@sveltejs/adapter-static": "^4.0.0",
 		"@sveltejs/kit": "^3.0.1",
 		"@sveltejs/mcp": "^0.1.26",
