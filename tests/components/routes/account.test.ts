@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
+import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
  * The account page: balances and every position, for the connected wallet
@@ -155,12 +156,16 @@ beforeEach(async () => {
 		}
 	};
 
-	vi.doMock('#lib/stores/index.js', () => ({
-		wallet,
-		prices: { getPrice: () => 3000 },
-		liquityStats: { fetchStats: vi.fn(), getSpApy: () => 5 },
-		...stores
-	}));
+	vi.doMock(
+		'#lib/stores/index.js',
+		() =>
+			({
+				wallet,
+				prices: { getPrice: () => 3000 },
+				liquityStats: { fetchStats: vi.fn(), getSpApy: () => 5 },
+				...stores
+			}) satisfies StoresMock
+	);
 	vi.doMock('#lib/web3/index.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/web3/index.js')>()),
 		readTokenBalances: (...args: unknown[]) => readTokenBalances(...args)

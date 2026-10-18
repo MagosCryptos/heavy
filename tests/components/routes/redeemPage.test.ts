@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
  * The redeem page: its "Nothing to Redeem" notice, and the request it builds
@@ -51,17 +52,21 @@ describe('redeem page', () => {
 			feePct: 5n * 10n ** 15n,
 			collRedeemed: [0n, 0n, 0n]
 		});
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet: {
-				address: ACCOUNT,
-				isConnected: true,
-				chainId: 1,
-				connect: vi.fn(),
-				onContextChange: () => () => {}
-			},
-			prices: { getPrice },
-			shutdown: { branchesInShutdown: [], branchNamesInShutdown: '' }
-		}));
+		vi.doMock(
+			'#lib/stores/index.js',
+			() =>
+				({
+					wallet: {
+						address: ACCOUNT,
+						isConnected: true,
+						chainId: 1,
+						connect: vi.fn(),
+						onContextChange: () => () => {}
+					},
+					prices: { getPrice },
+					shutdown: { branchesInShutdown: [], branchNamesInShutdown: '' }
+				}) satisfies StoresMock
+		);
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },

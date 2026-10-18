@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { FormattedTrove } from '#lib/graphql/index.js';
 import type { BranchTotals } from '#lib/utils/ccr.js';
 import type { LoanView } from '#lib/utils/loanView.js';
+import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
  * The Close Loan tab. Repaying from the wallet burns the entire debt as of
@@ -127,19 +128,23 @@ describe('close loan tab', () => {
 		mockGetLatestTroveData = vi.fn().mockResolvedValue(latestTroveData);
 		mockQuoteExactOutput = vi.fn().mockResolvedValue(5n * WAD);
 
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet: {
-				address: ACCOUNT,
-				isConnected: true,
-				chainId: 1,
-				connect: vi.fn(),
-				onContextChange: () => () => {}
-			},
-			prices: { getPrice: () => 2000 },
-			troves: { fetchLiveData: vi.fn() },
-			safetyMode: { getBranchTotals: () => branchTotals },
-			shutdown: { isBranchShutdown: () => isShutdown }
-		}));
+		vi.doMock(
+			'#lib/stores/index.js',
+			() =>
+				({
+					wallet: {
+						address: ACCOUNT,
+						isConnected: true,
+						chainId: 1,
+						connect: vi.fn(),
+						onContextChange: () => () => {}
+					},
+					prices: { getPrice: () => 2000 },
+					troves: { fetchLiveData: vi.fn() },
+					safetyMode: { getBranchTotals: () => branchTotals },
+					shutdown: { isBranchShutdown: () => isShutdown }
+				}) satisfies StoresMock
+		);
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),

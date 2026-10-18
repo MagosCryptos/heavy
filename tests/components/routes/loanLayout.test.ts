@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { FormattedTrove } from '#lib/graphql/index.js';
+import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
  * Which loan /loan shows. The account's troves come sorted by last update,
@@ -146,25 +147,33 @@ describe('/loan: which loan it shows', () => {
 			indexedEth
 		];
 		fetchLiveData = vi.fn();
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet: {
-				address: '0x1111111111111111111111111111111111111111',
-				isConnected: true,
-				onContextChange: () => () => {}
-			},
-			troves: {
-				troves: all,
-				activeTroves: [openReth],
-				loading: false,
-				fetchTroves: vi.fn(),
-				fetchLiveData,
-				getTrove: (coll: number, id: string) =>
-					all.find((t) => t.collateralIndex === coll && t.troveId === id)
-			},
-			prices: { getPrice: () => 3000, isStale: () => priceIsStale },
-			shutdown: { isBranchShutdown: () => false },
-			protocolStats: { lastUpdated: new Date(), fetchStats: vi.fn(), getDebtInFront: () => null }
-		}));
+		vi.doMock(
+			'#lib/stores/index.js',
+			() =>
+				({
+					wallet: {
+						address: '0x1111111111111111111111111111111111111111',
+						isConnected: true,
+						onContextChange: () => () => {}
+					},
+					troves: {
+						troves: all,
+						activeTroves: [openReth],
+						loading: false,
+						fetchTroves: vi.fn(),
+						fetchLiveData,
+						getTrove: (coll: number, id: string) =>
+							all.find((t) => t.collateralIndex === coll && t.troveId === id)
+					},
+					prices: { getPrice: () => 3000, isStale: () => priceIsStale },
+					shutdown: { isBranchShutdown: () => false },
+					protocolStats: {
+						lastUpdated: new Date(),
+						fetchStats: vi.fn(),
+						getDebtInFront: () => null
+					}
+				}) satisfies StoresMock
+		);
 
 		readSurplus = vi.fn().mockResolvedValue(0n);
 		readLeverable = vi.fn().mockResolvedValue(false);
@@ -188,24 +197,32 @@ describe('/loan: which loan it shows', () => {
 		'says the loans couldn’t be loaded, with a retry, when the query fails',
 		async () => {
 			const fetchTroves = vi.fn();
-			vi.doMock('#lib/stores/index.js', () => ({
-				wallet: {
-					address: '0x1111111111111111111111111111111111111111',
-					isConnected: true,
-					onContextChange: () => () => {}
-				},
-				troves: {
-					troves: [],
-					activeTroves: [],
-					loading: false,
-					error: new Error('subgraph unavailable'),
-					fetchTroves,
-					getTrove: () => undefined
-				},
-				prices: { getPrice: () => 3000, isStale: () => priceIsStale },
-				shutdown: { isBranchShutdown: () => false },
-				protocolStats: { lastUpdated: new Date(), fetchStats: vi.fn(), getDebtInFront: () => null }
-			}));
+			vi.doMock(
+				'#lib/stores/index.js',
+				() =>
+					({
+						wallet: {
+							address: '0x1111111111111111111111111111111111111111',
+							isConnected: true,
+							onContextChange: () => () => {}
+						},
+						troves: {
+							troves: [],
+							activeTroves: [],
+							loading: false,
+							error: new Error('subgraph unavailable'),
+							fetchTroves,
+							getTrove: () => undefined
+						},
+						prices: { getPrice: () => 3000, isStale: () => priceIsStale },
+						shutdown: { isBranchShutdown: () => false },
+						protocolStats: {
+							lastUpdated: new Date(),
+							fetchStats: vi.fn(),
+							getDebtInFront: () => null
+						}
+					}) satisfies StoresMock
+			);
 			const target = await mountLayout('');
 
 			expect(target.textContent).toContain("Your loans couldn't be loaded.");
@@ -626,23 +643,31 @@ describe('/loan: loans listed from the chain', () => {
 	beforeEach(() => {
 		vi.resetModules();
 		addTrove = vi.fn().mockResolvedValue({ kind: 'notYours' });
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet: { address: ACCOUNT, isConnected: true, onContextChange: () => () => {} },
-			troves: {
-				troves: [],
-				activeTroves: [],
-				loading: false,
-				error: null,
-				source: 'chain',
-				unlistedCount: 1,
-				fetchTroves: vi.fn(),
-				getTrove: () => undefined,
-				addTrove
-			},
-			prices: { getPrice: () => 3000, isStale: () => priceIsStale },
-			shutdown: { isBranchShutdown: () => false },
-			protocolStats: { lastUpdated: new Date(), fetchStats: vi.fn(), getDebtInFront: () => null }
-		}));
+		vi.doMock(
+			'#lib/stores/index.js',
+			() =>
+				({
+					wallet: { address: ACCOUNT, isConnected: true, onContextChange: () => () => {} },
+					troves: {
+						troves: [],
+						activeTroves: [],
+						loading: false,
+						error: null,
+						source: 'chain',
+						unlistedCount: 1,
+						fetchTroves: vi.fn(),
+						getTrove: () => undefined,
+						addTrove
+					},
+					prices: { getPrice: () => 3000, isStale: () => priceIsStale },
+					shutdown: { isBranchShutdown: () => false },
+					protocolStats: {
+						lastUpdated: new Date(),
+						fetchStats: vi.fn(),
+						getDebtInFront: () => null
+					}
+				}) satisfies StoresMock
+		);
 	});
 
 	afterEach(() => {

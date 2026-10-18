@@ -3,6 +3,7 @@ import { flushSync } from 'svelte';
 import type { FormattedTrove } from '#lib/graphql/index.js';
 import type { LoanView } from '#lib/utils/loanView.js';
 import type { BranchTotals } from '#lib/utils/ccr.js';
+import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
  * The loan leverage tab sizes the flash loan from the trove's exact amounts,
@@ -133,18 +134,22 @@ describe('loan leverage page', () => {
 		mockQuoteLeverageChange = vi.fn();
 		branchTotals = null;
 
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet: {
-				address: ACCOUNT,
-				isConnected: true,
-				chainId: 1,
-				connect: vi.fn(),
-				onContextChange: () => () => {}
-			},
-			prices: { getPrice: () => 2000, getRawPrice: () => 2000n * E18 },
-			troves: { fetchLiveData: vi.fn() },
-			safetyMode: { getBranchTotals: () => branchTotals }
-		}));
+		vi.doMock(
+			'#lib/stores/index.js',
+			() =>
+				({
+					wallet: {
+						address: ACCOUNT,
+						isConnected: true,
+						chainId: 1,
+						connect: vi.fn(),
+						onContextChange: () => () => {}
+					},
+					prices: { getPrice: () => 2000, getRawPrice: () => 2000n * E18 },
+					troves: { fetchLiveData: vi.fn() },
+					safetyMode: { getBranchTotals: () => branchTotals }
+				}) satisfies StoresMock
+		);
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),

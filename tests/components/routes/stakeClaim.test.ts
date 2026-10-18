@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { computeUserProxyAddress, USER_PROXY_IMPLEMENTATIONS } from '#lib/governance/userProxy.js';
+import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
  * The staking-claim page. The proxy stakes with doSendRewards=false, so a
@@ -70,14 +71,18 @@ describe('stake claim page', () => {
 			balanceOf: 5n * WAD
 		};
 
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet: {
-				address: ACCOUNT,
-				isConnected: true,
-				connect: vi.fn(),
-				onContextChange: () => () => {}
-			}
-		}));
+		vi.doMock(
+			'#lib/stores/index.js',
+			() =>
+				({
+					wallet: {
+						address: ACCOUNT,
+						isConnected: true,
+						connect: vi.fn(),
+						onContextChange: () => () => {}
+					}
+				}) satisfies StoresMock
+		);
 
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
 			...(await importOriginal<typeof import('@wagmi/core')>()),

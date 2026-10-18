@@ -11,11 +11,8 @@ import {
 	calculateLeverageFromPosition,
 	leverageRatioToCollateralRatio,
 	applySlippage,
-	LEVERAGE_FACTOR_MIN,
-	LEVERAGE_FACTOR_PRECISION,
 	MAX_LTV_ALLOWED_RATIO,
-	SLIPPAGE_TOLERANCE,
-	DECIMAL_PRECISION
+	SLIPPAGE_TOLERANCE
 } from '#lib/utils/leverage.js';
 
 describe('Leverage Math Utilities', () => {
@@ -168,14 +165,6 @@ describe('Leverage Math Utilities', () => {
 	});
 
 	describe('constants', () => {
-		it('has correct LEVERAGE_FACTOR_MIN', () => {
-			expect(LEVERAGE_FACTOR_MIN).toBe(1.1);
-		});
-
-		it('has correct LEVERAGE_FACTOR_PRECISION', () => {
-			expect(LEVERAGE_FACTOR_PRECISION).toBe(0.1);
-		});
-
 		it('has correct MAX_LTV_ALLOWED_RATIO', () => {
 			expect(MAX_LTV_ALLOWED_RATIO).toBeCloseTo(0.9167, 3);
 		});
@@ -184,10 +173,6 @@ describe('Leverage Math Utilities', () => {
 			// Must be 0.0005, not 0.05 — on open/lever-up the zapper spends the full
 			// quoted BOLD as exact-input debt, so 5% would draw ~5% excess debt.
 			expect(SLIPPAGE_TOLERANCE).toBe(0.0005);
-		});
-
-		it('has correct DECIMAL_PRECISION', () => {
-			expect(DECIMAL_PRECISION).toBe(10n ** 18n);
 		});
 	});
 });

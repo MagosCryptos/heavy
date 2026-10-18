@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it } from 'vitest';
 import type { UpdateLeverageRequest } from '#lib/transactions/types.js';
 import type { UnstakingStrategy } from '#lib/transactions/flows/stake.js';
 
@@ -46,6 +46,7 @@ describe('request and strategy types', () => {
 		// @ts-expect-error the old shape, which could reset and reallocate at once
 		const both: UnstakingStrategy = { needsReallocation: true, needsResetOnly: true };
 
-		expect([up, down, uncapped, unbounded, mixed, reallocate, empty, both]).toHaveLength(8);
+		// Nothing to assert when it runs: the checks are the lines above
+		void [up, down, uncapped, unbounded, mixed, reallocate, empty, both];
 	});
 });

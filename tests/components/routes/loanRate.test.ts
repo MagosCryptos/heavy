@@ -4,6 +4,7 @@ import type { FormattedTrove } from '#lib/graphql/index.js';
 import type { BranchTotals } from '#lib/utils/ccr.js';
 import type { LoanView } from '#lib/utils/loanView.js';
 import type { Delegate } from '#lib/types/index.js';
+import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
  * The rate page has four submit paths (plain adjust, remove from batch, join,
@@ -162,41 +163,47 @@ describe('loan rate page', () => {
 		branchTotals = null;
 		brackets = null;
 
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet: {
-				address: ACCOUNT,
-				isConnected: true,
-				chainId: 1,
-				connect: vi.fn(),
-				onContextChange: () => () => {}
-			},
-			troves: { fetchLiveData: vi.fn() },
-			prices: { getPrice: () => ethPrice },
-			safetyMode: { getBranchTotals: () => branchTotals },
-			protocolStats: {
-				loading: false,
-				lastUpdated: new Date(),
-				error: null,
-				// As the stats store does: the debt of brackets under the rate
-				getDebtInFront: (_branch: number, rate: number) =>
-					brackets && {
-						debtInFront: brackets.filter((b) => b.rate < rate).reduce((sum, b) => sum + b.debt, 0n),
-						branchTotalDebt: brackets.reduce((sum, b) => sum + b.debt, 0n)
+		vi.doMock(
+			'#lib/stores/index.js',
+			() =>
+				({
+					wallet: {
+						address: ACCOUNT,
+						isConnected: true,
+						chainId: 1,
+						connect: vi.fn(),
+						onContextChange: () => () => {}
 					},
-				getAverageInterestRate: () => null,
-				getRateChartData: () => [],
-				fetchStats: vi.fn()
-			},
-			delegates: {
-				knownDelegatesLoading: false,
-				knownDelegatesError: null,
-				getKnownDelegatesForBranch: () => [
-					{ groupName: 'Steady', strategy: { address: DELEGATE_ADDRESS, name: '' } }
-				],
-				fetchDelegates: vi.fn().mockResolvedValue([delegate]),
-				fetchDelegate: vi.fn().mockResolvedValue(delegate)
-			}
-		}));
+					troves: { fetchLiveData: vi.fn() },
+					prices: { getPrice: () => ethPrice },
+					safetyMode: { getBranchTotals: () => branchTotals },
+					protocolStats: {
+						loading: false,
+						lastUpdated: new Date(),
+						error: null,
+						// As the stats store does: the debt of brackets under the rate
+						getDebtInFront: (_branch: number, rate: number) =>
+							brackets && {
+								debtInFront: brackets
+									.filter((b) => b.rate < rate)
+									.reduce((sum, b) => sum + b.debt, 0n),
+								branchTotalDebt: brackets.reduce((sum, b) => sum + b.debt, 0n)
+							},
+						getAverageInterestRate: () => null,
+						getRateChartData: () => [],
+						fetchStats: vi.fn()
+					},
+					delegates: {
+						knownDelegatesLoading: false,
+						knownDelegatesError: null,
+						getKnownDelegatesForBranch: () => [
+							{ groupName: 'Steady', strategy: { address: DELEGATE_ADDRESS, name: '' } }
+						],
+						fetchDelegates: vi.fn().mockResolvedValue([delegate]),
+						fetchDelegate: vi.fn().mockResolvedValue(delegate)
+					}
+				}) satisfies StoresMock
+		);
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => {
 			const flowDefinition = () => ({

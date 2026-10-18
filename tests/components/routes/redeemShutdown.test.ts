@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
  * The shutdown (urgent) redemption page, which had no tests. It picks the
@@ -72,21 +73,25 @@ describe('shutdown redemption page', () => {
 		vi.resetModules();
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		prices = { getRawPrice: () => PRICE, loading: false };
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet: {
-				address: ACCOUNT,
-				isConnected: true,
-				chainId: 1,
-				connect: vi.fn(),
-				onContextChange: () => () => {}
-			},
-			prices,
-			shutdown: {
-				branchesInShutdown: [{ branchId: 1, symbol: 'WSTETH' }],
-				branchStatuses: [],
-				loading: false
-			}
-		}));
+		vi.doMock(
+			'#lib/stores/index.js',
+			() =>
+				({
+					wallet: {
+						address: ACCOUNT,
+						isConnected: true,
+						chainId: 1,
+						connect: vi.fn(),
+						onContextChange: () => () => {}
+					},
+					prices,
+					shutdown: {
+						branchesInShutdown: [{ branchId: 1, symbol: 'WSTETH' }],
+						branchStatuses: [],
+						loading: false
+					}
+				}) satisfies StoresMock
+		);
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },

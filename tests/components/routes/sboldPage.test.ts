@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
  * The sBOLD page says why an amount can't be sent, rather than disabling
@@ -85,16 +86,20 @@ describe('sBOLD page', () => {
 			boldAmount: (sboldAmount * 11n) / 10n
 		}));
 
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet: {
-				address: ACCOUNT,
-				isConnected: true,
-				chainId: 1,
-				connect: vi.fn(),
-				onContextChange: () => () => {}
-			},
-			sbold
-		}));
+		vi.doMock(
+			'#lib/stores/index.js',
+			() =>
+				({
+					wallet: {
+						address: ACCOUNT,
+						isConnected: true,
+						chainId: 1,
+						connect: vi.fn(),
+						onContextChange: () => () => {}
+					},
+					sbold
+				}) satisfies StoresMock
+		);
 
 		vi.doMock('#lib/sbold/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/sbold/index.js')>()),

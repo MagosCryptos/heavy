@@ -25,7 +25,6 @@ vi.mock('#lib/web3/index.js', () => ({
 
 // Import after mocks
 import {
-	NEGLIGIBLE_FEE_THRESHOLD,
 	calculateSboldApr,
 	formatSbold,
 	getSboldPosition,
@@ -37,12 +36,6 @@ import {
 describe('SBOLD Utilities', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-	});
-
-	describe('NEGLIGIBLE_FEE_THRESHOLD', () => {
-		it('should be 0.01%', () => {
-			expect(NEGLIGIBLE_FEE_THRESHOLD).toBe(0.0001);
-		});
 	});
 
 	describe('calculateSboldApr', () => {
@@ -189,9 +182,8 @@ describe('SBOLD APR Edge Cases', () => {
 			{ branchId: 2, weight: 0.34 }
 		];
 
-		const result = calculateSboldApr(poolAprs, weights);
-		expect(result).toBeGreaterThan(100);
-		expect(result).toBeLessThan(300);
+		// (100 * 0.33 + 200 * 0.33 + 300 * 0.34) / 1 = 33 + 66 + 102
+		expect(calculateSboldApr(poolAprs, weights)).toBeCloseTo(201, 6);
 	});
 
 	it('should handle mismatched array lengths gracefully', () => {
@@ -267,6 +259,19 @@ describe('SBOLD vault reads', () => {
 			feeAmount: 1n * E18,
 			isFeeNegligible: false
 		});
+	});
+
+	// The page shows the entry fee unless it is under 0.01% of the deposit
+	it.each([
+		['no fee', 0n, true],
+		['a fee a little under 0.01%', E18 - 10n ** 15n, true],
+		['a fee of exactly 0.01%', E18, false],
+		['a fee a little over 0.01%', E18 + 10n ** 15n, false]
+	])('previews %s as negligible: %s', async (_name, fee, negligible) => {
+		const deposit = 10_000n * E18;
+		answer({ previewDeposit: deposit, convertToAssets: deposit - fee });
+
+		expect((await previewSboldDeposit(deposit))?.isFeeNegligible).toBe(negligible);
 	});
 
 	it("previews a redemption's BOLD", async () => {

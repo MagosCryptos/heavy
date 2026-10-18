@@ -13,7 +13,7 @@ for (const path of PAGES) {
 		await page.goto(path);
 		await expect(page.locator('h1').first()).not.toBeEmpty();
 		// Let the cards and their data render
-		await page.waitForTimeout(1500);
+		await page.waitForLoadState('networkidle');
 
 		const { scroll, client } = await page.evaluate(() => ({
 			scroll: document.documentElement.scrollWidth,

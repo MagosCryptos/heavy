@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
  * The /stake hub's Voting Power card. It showed the raw voting power, which
@@ -44,24 +45,28 @@ describe('/stake voting power', () => {
 		userState = { stakedLQTY: 100n * 10n ** 18n };
 		userStateError = null;
 		fetchUserState = vi.fn();
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet: { address: ACCOUNT, isConnected: true, onContextChange: () => () => {} },
-			governance: {
-				get userState() {
-					return userState;
-				},
-				get userStateError() {
-					return userStateError;
-				},
-				fetchUserState,
-				// About 2.7e12 LQTY·seconds over 1e18 for 100 LQTY a year old
-				userVotingPower: 100n * 31_536_000n * 10n ** 18n,
-				get userVotingPowerShare() {
-					return share;
-				},
-				refresh: vi.fn()
-			}
-		}));
+		vi.doMock(
+			'#lib/stores/index.js',
+			() =>
+				({
+					wallet: { address: ACCOUNT, isConnected: true, onContextChange: () => () => {} },
+					governance: {
+						get userState() {
+							return userState;
+						},
+						get userStateError() {
+							return userStateError;
+						},
+						fetchUserState,
+						// About 2.7e12 LQTY·seconds over 1e18 for 100 LQTY a year old
+						userVotingPower: 100n * 31_536_000n * 10n ** 18n,
+						get userVotingPowerShare() {
+							return share;
+						},
+						refresh: vi.fn()
+					}
+				}) satisfies StoresMock
+		);
 	});
 
 	afterEach(() => {

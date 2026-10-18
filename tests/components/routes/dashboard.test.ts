@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { FormattedTrove } from '#lib/graphql/index.js';
 import type { LiquityStats } from '#lib/types/index.js';
+import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
  * The dashboard's loan cards rate risk on the same MCR-relative scale as
@@ -111,72 +112,76 @@ beforeEach(() => {
 		isSboldEnabled: () => sboldOn,
 		isYboldEnabled: () => yboldOn
 	}));
-	vi.doMock('#lib/stores/index.js', () => ({
-		wallet: {
-			address: ACCOUNT,
-			isConnected: true,
-			connect: vi.fn(),
-			onContextChange: () => () => {}
-		},
-		positions: {
-			earnPositions: [],
-			earnLoading: false,
-			fetchEarnPositions: vi.fn(),
-			clear: vi.fn()
-		},
-		prices: {
-			loading: false,
-			get formattedPrices() {
-				return { ETH: price, WSTETH: price, RETH: price };
-			},
-			getPrice: () => price,
-			isStale: (symbol: string) => stale.includes(symbol)
-		},
-		pools: {
-			getPool: () => undefined,
-			isBranchShielded: () => false,
-			shieldedBranches: []
-		},
-		troves: {
-			get activeTroves() {
-				return activeTroves;
-			},
-			get error() {
-				return trovesError;
-			},
-			get source() {
-				return trovesSource;
-			},
-			get unlistedCount() {
-				return unlistedCount;
-			},
-			get unindexedCount() {
-				return unindexedCount;
-			},
-			addTrove: vi.fn(),
-			loading: false,
-			fetchTroves: vi.fn(),
-			clear: vi.fn()
-		},
-		protocolStats: {
-			loading: false,
-			stats: null,
-			formattedTotalDebt: null,
-			fetchStats: vi.fn(),
-			getBranchStats: () => null,
-			getFormattedBranchDebt: () => null
-		},
-		liquityStats: {
-			get stats() {
-				return stats;
-			},
-			fetchStats: vi.fn(),
-			getAvgInterestRate: () => null,
-			getSpApy: () => null,
-			getSpApy7d: () => null
-		},
-		sbold
-	}));
+	vi.doMock(
+		'#lib/stores/index.js',
+		() =>
+			({
+				wallet: {
+					address: ACCOUNT,
+					isConnected: true,
+					connect: vi.fn(),
+					onContextChange: () => () => {}
+				},
+				positions: {
+					earnPositions: [],
+					earnLoading: false,
+					fetchEarnPositions: vi.fn(),
+					clear: vi.fn()
+				},
+				prices: {
+					loading: false,
+					get formattedPrices() {
+						return { ETH: price, WSTETH: price, RETH: price };
+					},
+					getPrice: () => price,
+					isStale: (symbol: string) => stale.includes(symbol)
+				},
+				pools: {
+					getPool: () => undefined,
+					isBranchShielded: () => false,
+					shieldedBranches: []
+				},
+				troves: {
+					get activeTroves() {
+						return activeTroves;
+					},
+					get error() {
+						return trovesError;
+					},
+					get source() {
+						return trovesSource;
+					},
+					get unlistedCount() {
+						return unlistedCount;
+					},
+					get unindexedCount() {
+						return unindexedCount;
+					},
+					addTrove: vi.fn(),
+					loading: false,
+					fetchTroves: vi.fn(),
+					clear: vi.fn()
+				},
+				protocolStats: {
+					loading: false,
+					stats: null,
+					formattedTotalDebt: null,
+					fetchStats: vi.fn(),
+					getBranchStats: () => null,
+					getFormattedBranchDebt: () => null
+				},
+				liquityStats: {
+					get stats() {
+						return stats;
+					},
+					fetchStats: vi.fn(),
+					getAvgInterestRate: () => null,
+					getSpApy: () => null,
+					getSpApy7d: () => null
+				},
+				sbold
+			}) satisfies StoresMock
+	);
 });
 
 afterEach(() => {

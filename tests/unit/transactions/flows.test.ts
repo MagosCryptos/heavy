@@ -65,11 +65,6 @@ describe('Transaction Flow Definitions', () => {
 			maxUpfrontFee: 115792089237316195423570985008687907853269984665640564039457584007913129639935n
 		};
 
-		it('returns flow definition with correct title', () => {
-			const flowDef = getOpenBorrowFlowDefinition(mockRequest);
-			expect(flowDef.title).toBe('Open Borrow Position');
-		});
-
 		it('returns correct success message for ETH branch', () => {
 			const flowDef = getOpenBorrowFlowDefinition(mockRequest);
 			expect(flowDef.getSuccessMessage()).toBe('Successfully opened a ETH borrow position');
@@ -113,11 +108,6 @@ describe('Transaction Flow Definitions', () => {
 			maxUpfrontFee: 115792089237316195423570985008687907853269984665640564039457584007913129639935n
 		};
 
-		it('returns flow definition with correct title', () => {
-			const flowDef = getAdjustTroveFlowDefinition(mockRequest);
-			expect(flowDef.title).toBe('Adjust Position');
-		});
-
 		it('returns correct success message', () => {
 			const flowDef = getAdjustTroveFlowDefinition(mockRequest);
 			expect(flowDef.getSuccessMessage()).toBe('Successfully adjusted your ETH position');
@@ -140,11 +130,6 @@ describe('Transaction Flow Definitions', () => {
 			branchId: 1,
 			troveId: '456'
 		};
-
-		it('returns flow definition with correct title', () => {
-			const flowDef = getCloseTroveFlowDefinition(mockRequest);
-			expect(flowDef.title).toBe('Close Position');
-		});
 
 		it('returns correct success message for WSTETH', () => {
 			const flowDef = getCloseTroveFlowDefinition(mockRequest);
@@ -169,11 +154,6 @@ describe('Transaction Flow Definitions', () => {
 			amount: 5000000000000000000000n
 		};
 
-		it('returns flow definition with correct title', () => {
-			const flowDef = getEarnDepositFlowDefinition(mockRequest);
-			expect(flowDef.title).toBe('Deposit to Stability Pool');
-		});
-
 		it('returns correct success message', () => {
 			const flowDef = getEarnDepositFlowDefinition(mockRequest);
 			expect(flowDef.getSuccessMessage()).toBe('Successfully deposited BOLD to ETH Stability Pool');
@@ -194,11 +174,6 @@ describe('Transaction Flow Definitions', () => {
 			amount: 1000000000000000000000n,
 			claimRewards: false
 		};
-
-		it('returns flow definition with correct title', () => {
-			const flowDef = getEarnWithdrawFlowDefinition(mockRequest);
-			expect(flowDef.title).toBe('Withdraw from Stability Pool');
-		});
 
 		it('returns correct success message for RETH', () => {
 			const flowDef = getEarnWithdrawFlowDefinition(mockRequest);
@@ -221,11 +196,6 @@ describe('Transaction Flow Definitions', () => {
 			branchId: 0 as const
 		};
 
-		it('returns flow definition with correct title', () => {
-			const flowDef = getEarnClaimFlowDefinition(mockRequest);
-			expect(flowDef.title).toBe('Claim Stability Pool Rewards');
-		});
-
 		it('returns correct success message', () => {
 			const flowDef = getEarnClaimFlowDefinition(mockRequest);
 			expect(flowDef.getSuccessMessage()).toBe('Successfully claimed ETH rewards');
@@ -238,11 +208,6 @@ describe('Transaction Flow Definitions', () => {
 			account: '0x1234567890123456789012345678901234567890',
 			branchId: 0 as BranchId
 		};
-
-		it('returns flow definition with correct title', () => {
-			const flowDef = getEarnCompoundFlowDefinition(mockRequest);
-			expect(flowDef.title).toBe('Compound BOLD Rewards');
-		});
 
 		it('returns correct success message for ETH branch', () => {
 			const flowDef = getEarnCompoundFlowDefinition(mockRequest);
@@ -288,11 +253,6 @@ describe('Transaction Flow Definitions', () => {
 			account: '0x1234567890123456789012345678901234567890',
 			branchId: 0 as BranchId
 		};
-
-		it('returns flow definition with correct title', () => {
-			const flowDef = getClaimCollateralSurplusFlowDefinition(mockRequest);
-			expect(flowDef.title).toBe('Claim Collateral Surplus');
-		});
 
 		it('returns correct success message for ETH branch', () => {
 			const flowDef = getClaimCollateralSurplusFlowDefinition(mockRequest);

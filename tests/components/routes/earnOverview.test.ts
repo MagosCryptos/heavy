@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
+import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
  * The earn overview fetched the user's deposits on mount only: after an
@@ -42,25 +43,29 @@ describe('earn overview: deposits follow the account', () => {
 		wallet = createReactiveWallet(A);
 		fetchEarnPositions = vi.fn();
 		earnError = null;
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet,
-			positions: {
-				get earnError() {
-					return earnError;
-				},
-				fetchEarnPositions,
-				getEarnPosition: () => undefined
-			},
-			liquityStats: {
-				loading: false,
-				stats: null,
-				fetchStats: vi.fn(),
-				getSpApy: () => null,
-				getSpApy7d: () => null
-			},
-			pools: { loading: false, fetchPoolStats: vi.fn(), getPool: () => undefined },
-			sbold: { isEnabled: false }
-		}));
+		vi.doMock(
+			'#lib/stores/index.js',
+			() =>
+				({
+					wallet,
+					positions: {
+						get earnError() {
+							return earnError;
+						},
+						fetchEarnPositions,
+						getEarnPosition: () => undefined
+					},
+					liquityStats: {
+						loading: false,
+						stats: null,
+						fetchStats: vi.fn(),
+						getSpApy: () => null,
+						getSpApy7d: () => null
+					},
+					pools: { loading: false, fetchPoolStats: vi.fn(), getPool: () => undefined },
+					sbold: { isEnabled: false }
+				}) satisfies StoresMock
+		);
 	});
 
 	afterEach(() => {
@@ -142,19 +147,23 @@ describe('earn overview: the sBOLD card', () => {
 			boldValue: null,
 			apr: 6.2
 		};
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet,
-			positions: { fetchEarnPositions: vi.fn(), getEarnPosition: () => undefined },
-			liquityStats: {
-				loading: false,
-				stats: null,
-				fetchStats: vi.fn(),
-				getSpApy: () => null,
-				getSpApy7d: () => null
-			},
-			pools: { loading: false, fetchPoolStats: vi.fn(), getPool: () => undefined },
-			sbold
-		}));
+		vi.doMock(
+			'#lib/stores/index.js',
+			() =>
+				({
+					wallet,
+					positions: { fetchEarnPositions: vi.fn(), getEarnPosition: () => undefined },
+					liquityStats: {
+						loading: false,
+						stats: null,
+						fetchStats: vi.fn(),
+						getSpApy: () => null,
+						getSpApy7d: () => null
+					},
+					pools: { loading: false, fetchPoolStats: vi.fn(), getPool: () => undefined },
+					sbold
+				}) satisfies StoresMock
+		);
 		vi.doMock('#lib/sbold/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/sbold/index.js')>()),
 			isSboldEnabled: () => true
@@ -237,21 +246,25 @@ describe('earn overview: the yBOLD card', () => {
 		const { createReactiveWallet } = await import('../../mocks/reactiveWallet.svelte.js');
 		wallet = createReactiveWallet(undefined);
 		stats = null;
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet,
-			positions: { fetchEarnPositions: vi.fn(), getEarnPosition: () => undefined },
-			liquityStats: {
-				loading: false,
-				get stats() {
-					return stats;
-				},
-				fetchStats: vi.fn(),
-				getSpApy: () => null,
-				getSpApy7d: () => null
-			},
-			pools: { loading: false, fetchPoolStats: vi.fn(), getPool: () => undefined },
-			sbold: { isEnabled: false }
-		}));
+		vi.doMock(
+			'#lib/stores/index.js',
+			() =>
+				({
+					wallet,
+					positions: { fetchEarnPositions: vi.fn(), getEarnPosition: () => undefined },
+					liquityStats: {
+						loading: false,
+						get stats() {
+							return stats;
+						},
+						fetchStats: vi.fn(),
+						getSpApy: () => null,
+						getSpApy7d: () => null
+					},
+					pools: { loading: false, fetchPoolStats: vi.fn(), getPool: () => undefined },
+					sbold: { isEnabled: false }
+				}) satisfies StoresMock
+		);
 		vi.doMock('#lib/sbold/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/sbold/index.js')>()),
 			isYboldEnabled: () => true

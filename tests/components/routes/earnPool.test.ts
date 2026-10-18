@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { EarnPosition } from '#lib/types/index.js';
+import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
  * The stability-pool page: deposit, withdraw, claim and compound. Each picks
@@ -93,26 +94,30 @@ beforeEach(() => {
 	}));
 	vi.doMock('$app/navigation', () => ({ goto: mockGoto }));
 
-	vi.doMock('#lib/stores/index.js', () => ({
-		wallet: {
-			address: ACCOUNT,
-			isConnected: true,
-			chainId: 1,
-			connect: vi.fn(),
-			onContextChange: () => () => {}
-		},
-		positions: {
-			get earnPositions() {
-				return earnPositions;
-			},
-			get earnError() {
-				return earnError;
-			},
-			fetchEarnPositions: mockFetchEarnPositions
-		},
-		liquityStats: { fetchStats: vi.fn(), getSpApy: () => null },
-		pools: { getPool: () => (poolTotal === null ? undefined : { totalDeposits: poolTotal }) }
-	}));
+	vi.doMock(
+		'#lib/stores/index.js',
+		() =>
+			({
+				wallet: {
+					address: ACCOUNT,
+					isConnected: true,
+					chainId: 1,
+					connect: vi.fn(),
+					onContextChange: () => () => {}
+				},
+				positions: {
+					get earnPositions() {
+						return earnPositions;
+					},
+					get earnError() {
+						return earnError;
+					},
+					fetchEarnPositions: mockFetchEarnPositions
+				},
+				liquityStats: { fetchStats: vi.fn(), getSpApy: () => null },
+				pools: { getPool: () => (poolTotal === null ? undefined : { totalDeposits: poolTotal }) }
+			}) satisfies StoresMock
+	);
 
 	vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/transactions/index.js')>()),

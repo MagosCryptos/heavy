@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Delegate } from '#lib/types/index.js';
 import type { BranchTotals } from '#lib/utils/ccr.js';
+import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
  * The multiply form quotes the swap as the user types and previews the
@@ -129,38 +130,41 @@ describe('multiply form: preview and submit from the quote', () => {
 			}
 		}));
 
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet: {
-				address: ACCOUNT,
-				isConnected: true,
-				chainId: 1,
-				connect: vi.fn(),
-				onContextChange: () => () => {}
-			},
-			prices: { getPrice: () => 2000, isStale: () => priceIsStale },
-			shutdown: { isBranchShutdown: () => false },
-			safetyMode: { getBranchTotals: () => branchTotals },
-			protocolStats: {
-				loading: false,
-				lastUpdated: new Date(),
-				error: null,
-				getDebtInFront: () => null,
-				getAverageInterestRate: () => null,
-				getRateChartData: () => [],
-				getBrackets: () => [],
-				fetchStats: vi.fn()
-			},
-			delegates: {
-				knownDelegatesLoading: false,
-				knownDelegatesError: null,
-				getKnownDelegatesForBranch: () => [
-					{ groupName: 'Steady', strategy: { address: DELEGATE_ADDRESS, name: '' } }
-				],
-				fetchDelegates: vi.fn().mockResolvedValue([delegate]),
-				fetchDelegate: vi.fn()
-			},
-			liquityStats: { ensureLoaded: vi.fn(), getAvgInterestRate: () => null }
-		}));
+		vi.doMock(
+			'#lib/stores/index.js',
+			() =>
+				({
+					wallet: {
+						address: ACCOUNT,
+						isConnected: true,
+						chainId: 1,
+						connect: vi.fn(),
+						onContextChange: () => () => {}
+					},
+					prices: { getPrice: () => 2000, isStale: () => priceIsStale },
+					shutdown: { isBranchShutdown: () => false },
+					safetyMode: { getBranchTotals: () => branchTotals },
+					protocolStats: {
+						loading: false,
+						lastUpdated: new Date(),
+						error: null,
+						getDebtInFront: () => null,
+						getAverageInterestRate: () => null,
+						getRateChartData: () => [],
+						fetchStats: vi.fn()
+					},
+					delegates: {
+						knownDelegatesLoading: false,
+						knownDelegatesError: null,
+						getKnownDelegatesForBranch: () => [
+							{ groupName: 'Steady', strategy: { address: DELEGATE_ADDRESS, name: '' } }
+						],
+						fetchDelegates: vi.fn().mockResolvedValue([delegate]),
+						fetchDelegate: vi.fn()
+					},
+					liquityStats: { ensureLoaded: vi.fn(), getAvgInterestRate: () => null }
+				}) satisfies StoresMock
+		);
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),

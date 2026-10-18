@@ -29,7 +29,7 @@ for (const path of PATHS) {
 		await expect(page.locator('h1').first()).not.toBeEmpty();
 		await expect(page).not.toHaveTitle(/not found|went wrong/i);
 		// Let the page's first reads land, so an error they throw is caught
-		await page.waitForTimeout(1000);
+		await page.waitForLoadState('networkidle');
 	});
 }
 

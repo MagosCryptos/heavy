@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
 import type { LegacyPositions, LegacyTrove } from '#lib/legacy/positions.js';
+import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
  * /legacy: the account's positions on Liquity V2-Legacy. It read nothing
@@ -71,7 +72,7 @@ beforeEach(async () => {
 	legacy = { positions: null, hasAny: false, loading: false, error: null, fetch: vi.fn() };
 	enabled = true;
 	startFlow = vi.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue(true);
-	vi.doMock('#lib/stores/index.js', () => ({ wallet, legacy }));
+	vi.doMock('#lib/stores/index.js', () => ({ wallet, legacy }) satisfies StoresMock);
 	vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 		txContext: { startFlow: (...args: unknown[]) => startFlow(...args) }
