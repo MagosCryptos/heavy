@@ -117,36 +117,12 @@ async function read(contracts: Call[], label: string): Promise<unknown[]> {
 	return requireResults(await readContracts(wagmiConfig, { contracts, allowFailure: true }), label);
 }
 
-let branchContracts: Promise<{ borrowerOperations: Address; troveNFT: Address }[]> | null = null;
-
-/** Each legacy branch's BorrowerOperations and TroveNFT, read from its TroveManager once */
-function readBranchContracts() {
-	branchContracts ??= read(
-		LEGACY.BRANCHES.flatMap((b) => [
-			{ address: b.TROVE_MANAGER, abi: TroveManager as Abi, functionName: 'borrowerOperations' },
-			{ address: b.TROVE_MANAGER, abi: TroveManager as Abi, functionName: 'troveNFT' }
-		]),
-		'legacy branch contracts'
-	)
-		.then((r) =>
-			LEGACY.BRANCHES.map((_, i) => ({
-				borrowerOperations: r[2 * i] as Address,
-				troveNFT: r[2 * i + 1] as Address
-			}))
-		)
-		.catch((error) => {
-			branchContracts = null;
-			throw error;
-		});
-	return branchContracts;
-}
-
 /**
  * Everything the account holds on V2-Legacy. A failed read throws, rather
  * than showing a position as absent.
  */
 export async function readLegacyPositions(account: Address): Promise<LegacyPositions> {
-	const contracts = await readBranchContracts();
+	const contracts = LEGACY.BRANCHES;
 	const branchIds = LEGACY.BRANCHES.map((_, i) => i as LegacyBranchId);
 
 	// Per branch: trove count, shutdown, and the account's deposit and gains;
@@ -193,7 +169,8 @@ export async function readLegacyPositions(account: Address): Promise<LegacyPosit
 	);
 
 	const branches: LegacyBranchState[] = branchIds.map((i) => ({
-		...contracts[i]!,
+		borrowerOperations: contracts[i]!.BORROWER_OPERATIONS,
+		troveNFT: contracts[i]!.TROVE_NFT,
 		troveCount: first[i * perBranch] as bigint,
 		shutDown: (first[i * perBranch + 1] as bigint) > 0n
 	}));
@@ -324,14 +301,13 @@ export async function readLegacyClose(
 	troveId: bigint,
 	account: Address
 ): Promise<LegacyCloseState> {
-	const contracts = (await readBranchContracts())[branchId]!;
-	const tm = LEGACY.BRANCHES[branchId].TROVE_MANAGER;
+	const { TROVE_MANAGER: tm, TROVE_NFT, BORROWER_OPERATIONS } = LEGACY.BRANCHES[branchId];
 	const [count, shutdownTime, owner, data, status, managerReceiver, boldBalance] = await read(
 		[
 			{ address: tm, abi: TroveManager as Abi, functionName: 'getTroveIdsCount' },
 			{ address: tm, abi: TroveManager as Abi, functionName: 'shutdownTime' },
 			{
-				address: contracts.troveNFT,
+				address: TROVE_NFT,
 				abi: TroveNFT as Abi,
 				functionName: 'ownerOf',
 				args: [troveId]
@@ -344,7 +320,7 @@ export async function readLegacyClose(
 			},
 			{ address: tm, abi: TroveManager as Abi, functionName: 'getTroveStatus', args: [troveId] },
 			{
-				address: contracts.borrowerOperations,
+				address: BORROWER_OPERATIONS,
 				abi: BorrowerOperations as Abi,
 				functionName: 'removeManagerReceiverOf',
 				args: [troveId]
@@ -372,6 +348,6 @@ export async function readLegacyClose(
 		},
 		owner: owner as Address,
 		boldBalance: boldBalance as bigint,
-		borrowerOperations: contracts.borrowerOperations
+		borrowerOperations: BORROWER_OPERATIONS
 	};
 }

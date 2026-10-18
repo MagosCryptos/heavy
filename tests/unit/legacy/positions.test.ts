@@ -34,8 +34,9 @@ let chain: {
 	fail?: string;
 };
 
-const bo = (b: number) => `0x00000000000000000000000000000000000b0${b}00`.slice(0, 42);
-const nft = (b: number) => `0x0000000000000000000000000000000000ff0${b}00`.slice(0, 42);
+// The branches' BorrowerOperations and TroveNFT are pinned in config, not read
+const bo = (b: number) => LEGACY.BRANCHES[b]!.BORROWER_OPERATIONS;
+const nft = (b: number) => LEGACY.BRANCHES[b]!.TROVE_NFT;
 const branchOf = (address: string, key: 'TROVE_MANAGER' | 'STABILITY_POOL') =>
 	LEGACY.BRANCHES.findIndex((b) => b[key].toLowerCase() === address.toLowerCase());
 
@@ -46,10 +47,6 @@ function answer(c: { address: string; functionName: string; args?: readonly unkn
 	const boBranch = [0, 1, 2].find((b) => bo(b) === c.address);
 	const find = (branch: number, id: unknown) => chain.troves[branch]!.find((t) => t.id === id)!;
 	switch (c.functionName) {
-		case 'borrowerOperations':
-			return bo(tm);
-		case 'troveNFT':
-			return nft(tm);
 		case 'getTroveIdsCount':
 			return BigInt(chain.troves[tm]!.length);
 		case 'shutdownTime':
@@ -97,7 +94,7 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 	readContracts: (...args: Parameters<typeof readContracts>) => readContracts(...args)
 }));
 
-const { readLegacyPositions, legacyCloseRoute, hasLegacyPositions } =
+const { readLegacyPositions, readLegacyClose, legacyCloseRoute, hasLegacyPositions } =
 	await import('#lib/legacy/positions.js');
 
 const noSp = { deposit: 0n, collGain: 0n, yieldGain: 0n };
@@ -199,6 +196,45 @@ describe('readLegacyPositions', () => {
 		chain.fail = 'ownerOf';
 
 		await expect(readLegacyPositions(ACCOUNT)).rejects.toThrow();
+	});
+});
+
+// Owners are read from the TroveNFT and managers from the BorrowerOperations
+// the config pins; a TroveManager is not asked which they are, since a close is
+// sent to that BorrowerOperations
+describe('the legacy branches’ BorrowerOperations and TroveNFT', () => {
+	const asked = () =>
+		readContracts.mock.calls.flatMap(([, { contracts }]) =>
+			(contracts as { address: string; functionName: string }[]).map((c) => [
+				c.functionName,
+				c.address.toLowerCase()
+			])
+		);
+
+	it('are not read from the TroveManagers', async () => {
+		await readLegacyPositions(ACCOUNT);
+		await readLegacyClose(2, 0x2d4an, ACCOUNT);
+
+		expect(
+			asked().filter(([name]) => name === 'borrowerOperations' || name === 'troveNFT')
+		).toEqual([]);
+	});
+
+	it('are the ones the positions read owners and managers from', async () => {
+		await readLegacyPositions(ACCOUNT);
+
+		expect(asked()).toContainEqual(['ownerOf', nft(0).toLowerCase()]);
+		expect(asked()).toContainEqual(['ownerOf', nft(2).toLowerCase()]);
+		expect(asked()).toContainEqual(['removeManagerReceiverOf', bo(0).toLowerCase()]);
+		expect(asked()).toContainEqual(['removeManagerReceiverOf', bo(2).toLowerCase()]);
+	});
+
+	it('are what a close reads from, and sends to, for a trove with no manager', async () => {
+		const state = await readLegacyClose(1, 0xbc7fn, OTHER);
+
+		expect(state.borrowerOperations).toBe(LEGACY.BRANCHES[1].BORROWER_OPERATIONS);
+		expect(asked()).toContainEqual(['ownerOf', nft(1).toLowerCase()]);
+		expect(asked()).toContainEqual(['removeManagerReceiverOf', bo(1).toLowerCase()]);
 	});
 });
 
