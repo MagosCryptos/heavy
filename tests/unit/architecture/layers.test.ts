@@ -21,7 +21,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 	styles: [],
 	utils: [],
 	web3: ['abi', 'types', 'utils'],
-	graphql: ['utils', 'web3'],
+	graphql: ['types', 'utils', 'web3'],
 	validation: ['utils'],
 	about: ['types', 'web3'],
 	leverage: ['types', 'utils', 'web3'],

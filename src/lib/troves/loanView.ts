@@ -54,7 +54,7 @@ export function buildLoanView(trove: FormattedTrove, price: number | undefined):
 	return {
 		id: trove.id,
 		troveId: trove.troveId,
-		branchId: trove.collateralIndex as BranchId,
+		branchId: trove.collateralIndex,
 		collateralSymbol: trove.collateralSymbol,
 		collateralAmount,
 		debtAmount,

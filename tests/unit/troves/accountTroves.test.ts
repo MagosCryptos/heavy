@@ -117,6 +117,22 @@ describe('readAccountTroves', () => {
 		});
 	});
 
+	// A subgraph that is not this deployment's can list a loan on a branch the
+	// app has no contracts for: it can't be read or acted on, and must not
+	// take the account's other loans down with it
+	it('leaves out a loan on a branch this deployment lacks, and lists the rest', async () => {
+		graphQuery.mockResolvedValue({
+			troves: [indexed('0xc3', 5, 'active'), indexed('0xa1', 0, 'active')]
+		});
+		getLatestTroveData.mockResolvedValue(live(3100n * WAD, 2n * WAD));
+
+		const { troves } = await readAccountTroves(VIEWED);
+
+		expect(troves.map((t) => t.troveId)).toEqual(['0xa1']);
+		expect(getLatestTroveData).toHaveBeenCalledTimes(1);
+		expect(console.error).toHaveBeenCalledWith(expect.stringContaining('5:0xc3'));
+	});
+
 	it('keeps the indexed figures for a trove whose live read fails', async () => {
 		graphQuery.mockResolvedValue({ troves: [indexed('0xa1', 0, 'active')] });
 		getLatestTroveData.mockRejectedValue(new Error('429'));

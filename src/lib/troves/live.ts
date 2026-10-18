@@ -19,7 +19,7 @@ import {
 	TROVE_STATUS_ZOMBIE,
 	type LatestTroveData
 } from '#lib/troves/troveData.js';
-import { BRANCHES } from '#lib/web3/env.js';
+import { BRANCHES, toBranchId } from '#lib/web3/env.js';
 import type { BranchId } from '#lib/types/index.js';
 import type { OwnerTrove, OwnerTroves } from './chainIndex';
 
@@ -105,37 +105,54 @@ export function liveState(
 }
 
 /**
+ * The rows on a branch this deployment has. A row on another can only come
+ * from a subgraph that isn't this deployment's, and can't be acted on, so it
+ * is left out (and logged) rather than shown as a loan that fails when
+ * opened.
+ */
+export function knownBranchTroves(rows: Trove[]): Trove[] {
+	return rows.filter((row) => {
+		if (toBranchId(row.collateral.collIndex) !== null) return true;
+		console.error(
+			`Left out trove ${row.id}: collateral index ${row.collateral.collIndex} is not a branch of this deployment`
+		);
+		return false;
+	});
+}
+
+/**
  * A trove as the subgraph records it, with what the chain says laid over
  * it. A trove the chain hasn't been read for keeps its indexed figures, and
  * isZombie stays null ("unknown"). The collateral ratio is left to the
  * caller, which has the price.
  */
 export function formatLive(trove: Trove, state: LiveState): FormattedTrove {
-	const formatted = formatTrove(trove, COLLATERAL_SYMBOLS);
-	const key = liveKey(formatted.collateralIndex, formatted.troveId);
-	formatted.isZombie = state.zombieFlags[key] ?? null;
-	formatted.status = state.closedOnChain[key] ?? formatted.status;
-
-	if (key in state.batchManagers) {
-		const liveManager = state.batchManagers[key];
-		formatted.batchManager = liveManager;
-		formatted.isInBatch = liveManager !== null;
-	}
-
+	const indexed = formatTrove(trove, COLLATERAL_SYMBOLS);
+	const key = liveKey(indexed.collateralIndex, indexed.troveId);
 	const live = state.liveData[key];
-	formatted.figures = state.liveFailed[key] ? 'failed' : live ? 'live' : 'indexed';
-	if (live) {
-		formatted.debt = live.entireDebt;
-		formatted.deposit = live.entireColl;
-		// For a batched trove the contract already reports the batch's rate
-		// here, so this stays correct for delegated loans too.
-		formatted.interestRate = live.annualInterestRate;
-		formatted.interestRatePercent = (Number(live.annualInterestRate) / 1e18) * 100;
-		// Drives the rate form's "free until" cooldown readout; the subgraph
-		// has no equivalent field.
-		formatted.lastInterestRateAdjTime = live.lastInterestRateAdjTime;
-	}
-	return formatted;
+	const liveManager = state.batchManagers[key];
+
+	return {
+		...indexed,
+		isZombie: state.zombieFlags[key] ?? null,
+		status: state.closedOnChain[key] ?? indexed.status,
+		...(key in state.batchManagers && {
+			batchManager: liveManager,
+			isInBatch: liveManager !== null
+		}),
+		figures: state.liveFailed[key] ? 'failed' : live ? 'live' : 'indexed',
+		...(live && {
+			debt: live.entireDebt,
+			deposit: live.entireColl,
+			// For a batched trove the contract already reports the batch's rate
+			// here, so this stays correct for delegated loans too.
+			interestRate: live.annualInterestRate,
+			interestRatePercent: (Number(live.annualInterestRate) / 1e18) * 100,
+			// Drives the rate form's "free until" cooldown readout; the subgraph
+			// has no equivalent field.
+			lastInterestRateAdjTime: live.lastInterestRateAdjTime
+		})
+	};
 }
 
 /**

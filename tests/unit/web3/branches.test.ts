@@ -24,6 +24,23 @@ describe('findBranch', () => {
 	});
 });
 
+describe('toBranchId', () => {
+	it('is the id of each branch of the deployment', async () => {
+		const { toBranchId } = await import('#lib/web3/env.js');
+
+		expect([0, 1, 2].map(toBranchId)).toEqual([0, 1, 2]);
+	});
+
+	// What the subgraph or a URL says is a number, not a branch
+	it('is null for a number that is no branch', async () => {
+		const { toBranchId } = await import('#lib/web3/env.js');
+
+		for (const value of [3, 7, -1, 0.5, 1.5, NaN, Infinity]) {
+			expect(toBranchId(value)).toBeNull();
+		}
+	});
+});
+
 describe('isWethBranch', () => {
 	it('is the ETH branch on this deployment, whose collateral is WETH', async () => {
 		const { isWethBranch } = await import('#lib/web3/env.js');

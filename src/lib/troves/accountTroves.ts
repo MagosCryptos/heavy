@@ -5,12 +5,20 @@ import {
 	graphQuery,
 	isLiveTroveStatus,
 	TROVES_BY_ACCOUNT,
+	troveBranch,
 	type FormattedTrove,
 	type TrovesByAccountResponse
 } from '#lib/graphql/index.js';
-import type { Address, BranchId } from '#lib/types/index.js';
+import type { Address } from '#lib/types/index.js';
 import { findOwnerTroves } from './chainIndex';
-import { chainRows, chainTargets, formatLive, liveState, readLive } from './live';
+import {
+	chainRows,
+	chainTargets,
+	formatLive,
+	knownBranchTroves,
+	liveState,
+	readLive
+} from './live';
 import { findUnindexed, type Unindexed } from './unindexed';
 
 export interface AccountTroves {
@@ -34,11 +42,13 @@ export interface AccountTroves {
 export async function readAccountTroves(account: Address): Promise<AccountTroves> {
 	let indexed: TrovesByAccountResponse['troves'];
 	try {
-		indexed = (
-			await graphQuery<TrovesByAccountResponse>(TROVES_BY_ACCOUNT, {
-				borrower: account.toLowerCase()
-			})
-		).troves;
+		indexed = knownBranchTroves(
+			(
+				await graphQuery<TrovesByAccountResponse>(TROVES_BY_ACCOUNT, {
+					borrower: account.toLowerCase()
+				})
+			).troves
+		);
 	} catch (subgraphError) {
 		console.error('Failed to fetch troves:', subgraphError);
 		try {
@@ -60,7 +70,7 @@ export async function readAccountTroves(account: Address): Promise<AccountTroves
 
 	const targets = indexed
 		.filter((t) => isLiveTroveStatus(t.status))
-		.map((t) => ({ branchId: t.collateral.collIndex as BranchId, troveId: t.troveId }));
+		.map((t) => ({ branchId: troveBranch(t), troveId: t.troveId }));
 	const results = await readLive(targets);
 	const state = liveState(results, targets);
 	// A trove that couldn't be read keeps its indexed figures

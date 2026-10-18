@@ -18,7 +18,7 @@
 	import { quoteExactOutput } from '#lib/leverage/quotes.js';
 	import { applySlippage } from '#lib/utils/leverage.js';
 	import { toFloat } from '#lib/utils/decimal.js';
-	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
+	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { readBoldBalance } from '#lib/web3/index.js';
 	import { isWethBranch } from '#lib/web3/env.js';
@@ -49,7 +49,7 @@
 		() => {
 			const trove = loanContext.trove;
 			if (!trove) return null;
-			return () => getLatestTroveData(trove.collateralIndex as BranchId, BigInt(trove.troveId));
+			return () => getLatestTroveData(trove.collateralIndex, BigInt(trove.troveId));
 		},
 		{ label: 'fetch latest trove debt', keepWhileLoading: true }
 	);

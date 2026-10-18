@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatTrove, TROVES_BY_ACCOUNT, type Trove } from '#lib/graphql/index.js';
+import { formatTrove, troveBranch, TROVES_BY_ACCOUNT, type Trove } from '#lib/graphql/index.js';
 
 const WAD = 10n ** 18n;
 
@@ -73,5 +73,19 @@ describe('formatTrove: redemptions', () => {
 		for (const field of ['lastUserActionAt', 'redemptionCount', 'redeemedColl', 'redeemedDebt']) {
 			expect(TROVES_BY_ACCOUNT).toContain(field);
 		}
+	});
+});
+
+describe('troveBranch', () => {
+	it('is the branch the subgraph puts the trove on', () => {
+		expect(troveBranch(trove({ collateral: { id: '0', collIndex: 0 } }))).toBe(0);
+		expect(troveBranch(trove({ collateral: { id: '2', collIndex: 2 } }))).toBe(2);
+	});
+
+	it('refuses a trove on a branch this deployment lacks, naming it', () => {
+		const stranger = trove({ id: '4:0x6', collateral: { id: '4', collIndex: 4 } });
+
+		expect(() => troveBranch(stranger)).toThrow('Trove 4:0x6 is on collateral index 4');
+		expect(() => formatTrove(stranger, ['ETH', 'WSTETH', 'RETH'])).toThrow('collateral index 4');
 	});
 });

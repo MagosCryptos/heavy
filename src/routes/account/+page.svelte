@@ -127,7 +127,7 @@
 	function loanHref(trove: FormattedTrove) {
 		return isOwn
 			? resolve('loan/colldebt/') + `?coll=${trove.collateralIndex}&trove=${trove.troveId}`
-			: getTroveNftExplorerUrl(trove.collateralIndex as BranchId, trove.troveId);
+			: getTroveNftExplorerUrl(trove.collateralIndex, trove.troveId);
 	}
 
 	const loanCards = $derived(

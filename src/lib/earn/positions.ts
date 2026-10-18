@@ -1,7 +1,7 @@
 // An account's stability-pool deposits, one per branch
 
 import { readContracts } from '@wagmi/core';
-import type { Address, BranchId, EarnPosition } from '#lib/types/index.js';
+import type { Address, EarnPosition } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
 import { requireResults } from '#lib/web3/results.js';
 
@@ -13,7 +13,7 @@ import { requireResults } from '#lib/web3/results.js';
 export async function readEarnPositions(account: Address): Promise<EarnPosition[]> {
 	return Promise.all(
 		BRANCHES.map(async (branch) => {
-			const SP = getBranchContract(branch.id as BranchId, 'StabilityPool');
+			const SP = getBranchContract(branch.id, 'StabilityPool');
 
 			// A zero initialValue picked claimAllCollGains for a deposit that
 			// still has one
@@ -52,7 +52,7 @@ export async function readEarnPositions(account: Address): Promise<EarnPosition[
 			);
 
 			return {
-				branchId: branch.id as BranchId,
+				branchId: branch.id,
 				symbol: branch.symbol,
 				deposit,
 				// Recorded initialValue — see EarnPosition.initialDeposit

@@ -41,7 +41,6 @@
 	import { formatNumber } from '#lib/utils/format.js';
 	import { isValidInterestRate, isBelowBatchFloor } from '#lib/validation/position.js';
 	import { batchCollateralRatioMessage, getRedemptionRisk } from '#lib/utils/risk.js';
-	import type { BranchId } from '#lib/types/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 
 	// Get loan context from layout
@@ -122,7 +121,7 @@
 	const currentDelegate = new AsyncValue(
 		() => {
 			const manager = loan.batchManager;
-			const bid = loan.branchId as BranchId;
+			const bid = loan.branchId;
 			return isInBatch && manager ? () => delegates.fetchDelegate(bid, manager as Address) : null;
 		},
 		{ label: 'fetch the current delegate' }

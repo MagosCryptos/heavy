@@ -3,6 +3,7 @@ import {
 	TROVES_BY_ACCOUNT,
 	ACTIVE_TROVES_BY_ACCOUNT,
 	isLiveTroveStatus,
+	troveBranch,
 	type TroveStatus,
 	type Trove,
 	type TrovesByAccountResponse,
@@ -20,6 +21,7 @@ import {
 	chainTargets,
 	chainTrove,
 	formatLive,
+	knownBranchTroves,
 	liveKey,
 	liveState,
 	readLive,
@@ -162,9 +164,10 @@ class TrovesStore {
 
 		try {
 			const query = activeOnly ? ACTIVE_TROVES_BY_ACCOUNT : TROVES_BY_ACCOUNT;
-			const data = await graphQuery<TrovesByAccountResponse>(query, {
+			const response = await graphQuery<TrovesByAccountResponse>(query, {
 				borrower: borrower.toLowerCase()
 			});
+			const data = { troves: knownBranchTroves(response.troves) };
 
 			if (!this.#guard.isCurrent(token)) return; // superseded by a newer fetch
 			// The subgraph's loans render at once, with any the chain supplied
@@ -236,7 +239,7 @@ class TrovesStore {
 		const targets = this.rawTroves
 			.filter((t) => isLiveTroveStatus(t.status))
 			.map((t) => ({
-				branchId: t.collateral.collIndex as BranchId,
+				branchId: troveBranch(t),
 				troveId: t.troveId
 			}));
 

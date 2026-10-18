@@ -25,7 +25,7 @@
 	import { findBranch } from '#lib/web3/env.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { maxUint256 } from 'viem';
-	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
+	import type { CollateralSymbol } from '#lib/types/index.js';
 	import {
 		getBranchMCR,
 		getLoanDetails,
@@ -60,7 +60,7 @@
 	});
 
 	// Opening a trove reverts on-chain on a shutdown branch
-	const isShutdown = $derived(shutdown.isBranchShutdown(branchId as BranchId));
+	const isShutdown = $derived(shutdown.isBranchShutdown(branchId));
 
 	// The collateral picker shows each branch's average rate from the stats
 	// API, which only the dashboard loads on its own
@@ -98,7 +98,7 @@
 		() => {
 			const debt = borrowDebtWei;
 			const fraction = rate.fraction;
-			const bid = branchId as BranchId;
+			const bid = branchId;
 			// Delegating joins a batch, which the plain predictor doesn't model —
 			// pass the manager so the batch-aware predictor is used instead.
 			const batch = rate.batchManager;

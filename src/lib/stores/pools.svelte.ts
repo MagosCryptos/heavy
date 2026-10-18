@@ -1,5 +1,5 @@
 import { readContracts } from '@wagmi/core';
-import type { BranchId, CollateralSymbol, PoolStats } from '#lib/types/index.js';
+import type { CollateralSymbol, PoolStats } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import { requireResults } from '#lib/web3/results.js';
@@ -42,8 +42,8 @@ class PoolsStore {
 		try {
 			const stats = await Promise.all(
 				BRANCHES.map(async (branch) => {
-					const SP = getBranchContract(branch.id as BranchId, 'StabilityPool');
-					const BO = getBranchContract(branch.id as BranchId, 'BorrowerOperations');
+					const SP = getBranchContract(branch.id, 'StabilityPool');
+					const BO = getBranchContract(branch.id, 'BorrowerOperations');
 
 					// A failed read throws, and the last good stats stay. A zero
 					// in its place showed an empty pool, and a zero debt marked
@@ -70,7 +70,7 @@ class PoolsStore {
 					);
 
 					return {
-						branchId: branch.id as BranchId,
+						branchId: branch.id,
 						symbol: branch.symbol,
 						totalDeposits,
 						collBalance,

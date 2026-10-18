@@ -183,7 +183,7 @@ const COLL_TOKEN_IDS: Record<number, CollateralSymbol> = {
 // Branch contracts (3 collateral types: ETH, WSTETH, RETH)
 export const BRANCHES: Branch[] = [
 	{
-		id: 0 as BranchId,
+		id: 0,
 		symbol: COLL_TOKEN_IDS[0],
 		name: 'Wrapped ETH',
 		contracts: {
@@ -201,7 +201,7 @@ export const BRANCHES: Branch[] = [
 		}
 	},
 	{
-		id: 1 as BranchId,
+		id: 1,
 		symbol: COLL_TOKEN_IDS[1],
 		name: 'Wrapped stETH',
 		contracts: {
@@ -219,7 +219,7 @@ export const BRANCHES: Branch[] = [
 		}
 	},
 	{
-		id: 2 as BranchId,
+		id: 2,
 		symbol: COLL_TOKEN_IDS[2],
 		name: 'Rocket Pool ETH',
 		contracts: {
@@ -249,6 +249,11 @@ export function getBranch(idOrSymbol: BranchId | CollateralSymbol): Branch {
 		throw new Error(`Invalid branch: ${idOrSymbol}`);
 	}
 	return branch;
+}
+
+/** The branch with this id, for a number from outside (the subgraph's collateral index, a URL): null when the deployment has none */
+export function toBranchId(value: number): BranchId | null {
+	return BRANCHES.find((b) => b.id === value)?.id ?? null;
 }
 
 /** The branch with this symbol (any case, as in a URL), if there is one */

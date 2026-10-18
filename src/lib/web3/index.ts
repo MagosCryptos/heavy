@@ -22,6 +22,7 @@ export {
 	KNOWN_INITIATIVES_URL,
 	LIQUITY_GOVERNANCE_URL,
 	findBranch,
+	toBranchId,
 	isWethBranch
 } from './env';
 export { isSafeAccount, isPlainAccount, waitForSafeTransaction } from './safe';

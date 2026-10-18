@@ -135,7 +135,7 @@
 	// A liquidation can leave collateral over, held for the owner per branch.
 	// It could only be claimed from /account; upstream offers it here.
 	const surplusBranch = $derived(
-		closedStatus === 'liquidated' && userTrove ? (userTrove.collateralIndex as BranchId) : null
+		closedStatus === 'liquidated' && userTrove ? userTrove.collateralIndex : null
 	);
 	const surplus = new AsyncValue(
 		() => {
@@ -184,9 +184,7 @@
 	// loan this app opens included, not just the ones the subgraph flags
 	// mightBeLeveraged; a trove opened directly on BorrowerOperations has no
 	// receiver. Until the read lands, or if it fails, the flag stands in.
-	const leverBranch = $derived(
-		userTrove && !closedStatus ? (userTrove.collateralIndex as BranchId) : null
-	);
+	const leverBranch = $derived(userTrove && !closedStatus ? userTrove.collateralIndex : null);
 	const leverTroveId = $derived(userTrove && !closedStatus ? userTrove.troveId : null);
 	const canLever = new AsyncValue(
 		() => {
@@ -342,7 +340,7 @@
 	// when a real trove is loaded — never for the mock fallback, or an ETH
 	// shutdown would redirect users viewing the placeholder before data loads
 	const isShutdown = $derived(
-		userTrove ? shutdown.isBranchShutdown(userTrove.collateralIndex as BranchId) : false
+		userTrove ? shutdown.isBranchShutdown(userTrove.collateralIndex) : false
 	);
 
 	$effect(() => {

@@ -172,6 +172,22 @@ describe('TrovesStore', () => {
 			expect(troves.lastUpdated).toBeInstanceOf(Date);
 		});
 
+		// A subgraph that is not this deployment's can list a loan on a branch the
+		// app has no contracts for; the account's other loans still show
+		it('leaves out a loan on a branch this deployment lacks', async () => {
+			const stranger: Trove = { ...mockTrove, id: '9:0x9', collateral: { id: '9', collIndex: 9 } };
+			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [stranger, mockTrove] });
+			const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+			await troves.fetchTroves('0xabc123');
+
+			expect(troves.rawTroves).toEqual([mockTrove]);
+			expect(troves.troves.map((t) => t.troveId)).toEqual([mockTrove.troveId]);
+			expect(troves.error).toBeNull();
+			expect(logged).toHaveBeenCalledWith(expect.stringContaining('9:0x9'));
+			logged.mockRestore();
+		});
+
 		// A burned trove's owner moves to previousOwner, so the account's
 		// liquidated troves, surplus and all, never came back
 		it('asks for the troves the account lost to liquidation too', async () => {

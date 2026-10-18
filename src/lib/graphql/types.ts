@@ -1,5 +1,8 @@
 // GraphQL response types based on subgraph schema
 
+import type { BranchId } from '#lib/types/index.js';
+import { toBranchId } from '#lib/web3/env.js';
+
 // Mirrors the subgraph's TroveStatus enum exactly (schema.graphql). These are
 // NOT the contract's Status names — the contract distinguishes closedByOwner /
 // closedByLiquidation / zombie, while the subgraph collapses closures and marks
@@ -75,7 +78,7 @@ export interface TrovesByAccountResponse {
 export interface FormattedTrove {
 	id: string;
 	troveId: string;
-	collateralIndex: number;
+	collateralIndex: BranchId;
 	collateralSymbol: string;
 	status: TroveStatus;
 	deposit: bigint;
@@ -141,9 +144,26 @@ function readRedemptions(trove: Trove): TroveRedemptions | null {
 	};
 }
 
+/**
+ * The branch a subgraph trove is on. Throws for one this deployment has no
+ * branch for: the subgraph is configured for the deployment, so that is a
+ * wrong subgraph, and nothing can be done with such a loan (there are no
+ * contracts for it). The troves stores drop those rows as they arrive
+ * (knownBranchTroves).
+ */
+export function troveBranch(trove: Trove): BranchId {
+	const branchId = toBranchId(trove.collateral.collIndex);
+	if (branchId === null) {
+		throw new Error(
+			`Trove ${trove.id} is on collateral index ${trove.collateral.collIndex}, which this deployment has no branch for`
+		);
+	}
+	return branchId;
+}
+
 // Helper to convert subgraph trove to formatted trove
 export function formatTrove(trove: Trove, collateralSymbols: string[]): FormattedTrove {
-	const collIndex = trove.collateral.collIndex;
+	const collIndex = troveBranch(trove);
 
 	// A batched trove's rate is the batch's, and the subgraph deliberately
 	// zeroes Trove.interestRate once it joins one (TroveManager.mapping.ts:
