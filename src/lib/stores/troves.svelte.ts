@@ -341,13 +341,6 @@ class TrovesStore {
 	}
 
 	/**
-	 * Get a specific trove by collateral and trove ID
-	 */
-	getTrove(collateralIndex: number, troveId: string): FormattedTrove | undefined {
-		return this.troves.find((t) => t.collateralIndex === collateralIndex && t.troveId === troveId);
-	}
-
-	/**
 	 * Get active trove for a specific collateral (assumes one per collateral)
 	 */
 	getActiveTroveByCollateral(collateralSymbol: string): FormattedTrove | undefined {

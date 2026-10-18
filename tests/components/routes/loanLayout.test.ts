@@ -161,9 +161,7 @@ describe('/loan: which loan it shows', () => {
 						activeTroves: [openReth],
 						loading: false,
 						fetchTroves: vi.fn(),
-						fetchLiveData,
-						getTrove: (coll: number, id: string) =>
-							all.find((t) => t.collateralIndex === coll && t.troveId === id)
+						fetchLiveData
 					},
 					prices: { getPrice: () => 3000, isStale: () => priceIsStale },
 					shutdown: { isBranchShutdown: () => false },
@@ -211,8 +209,7 @@ describe('/loan: which loan it shows', () => {
 							activeTroves: [],
 							loading: false,
 							error: new Error('subgraph unavailable'),
-							fetchTroves,
-							getTrove: () => undefined
+							fetchTroves
 						},
 						prices: { getPrice: () => 3000, isStale: () => priceIsStale },
 						shutdown: { isBranchShutdown: () => false },
@@ -711,7 +708,6 @@ describe('/loan: loans listed from the chain', () => {
 						source: 'chain',
 						unlistedCount: 1,
 						fetchTroves: vi.fn(),
-						getTrove: () => undefined,
 						addTrove
 					},
 					prices: { getPrice: () => 3000, isStale: () => priceIsStale },

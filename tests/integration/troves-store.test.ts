@@ -801,29 +801,6 @@ describe('TrovesStore', () => {
 		});
 	});
 
-	describe('getTrove', () => {
-		it('finds trove by collateral index and trove ID', async () => {
-			const mockResponse: TrovesByAccountResponse = { troves: [mockTrove] };
-			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
-
-			await troves.fetchTroves('0xabc123');
-
-			const found = troves.getTrove(0, '12345');
-			expect(found).toBeDefined();
-			expect(found?.troveId).toBe('12345');
-		});
-
-		it('returns undefined for non-existent trove', async () => {
-			const mockResponse: TrovesByAccountResponse = { troves: [mockTrove] };
-			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
-
-			await troves.fetchTroves('0xabc123');
-
-			expect(troves.getTrove(0, 'nonexistent')).toBeUndefined();
-			expect(troves.getTrove(99, '12345')).toBeUndefined();
-		});
-	});
-
 	describe('getActiveTroveByCollateral', () => {
 		it('finds active trove by collateral symbol', async () => {
 			const mockResponse: TrovesByAccountResponse = { troves: [mockTrove] };
@@ -928,7 +905,7 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 			deposit: 4n * 10n ** 18n,
 			mightBeLeveraged: false
 		});
-		expect(troves.getTrove(1, '0xabc')).toBe(trove);
+		expect(troves.troves.find((t) => t.collateralIndex === 1 && t.troveId === '0xabc')).toBe(trove);
 	});
 
 	it('keeps the first read’s figures when a later live read fails', async () => {
@@ -1003,7 +980,9 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 			expect(await troves.addTrove('0x123')).toEqual(found);
 
 			expect(mockFindTroveById).toHaveBeenCalledWith('0x123', OWNER);
-			expect(troves.getTrove(2, '0x123')?.debt).toBe(9000n * 10n ** 18n);
+			expect(
+				troves.troves.find((t) => t.collateralIndex === 2 && t.troveId === '0x123')?.debt
+			).toBe(9000n * 10n ** 18n);
 			expect(troves.unlistedCount).toBe(1);
 
 			await troves.fetchTroves(OWNER);

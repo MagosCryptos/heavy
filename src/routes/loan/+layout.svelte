@@ -42,6 +42,18 @@
 	import { ChainListedLoans } from '#lib/components/loans/index.js';
 	import { troves, prices, shutdown, protocolStats, wallet } from '#lib/stores/index.js';
 	import { buildLoanView } from '#lib/troves/loanView.js';
+	import {
+		loanLinkOf,
+		namesLoanByTrove,
+		selectLoan,
+		linkedLoanToLookUp,
+		loanModeFor,
+		loanTabOf,
+		loanTabTitle,
+		loanTabs,
+		defaultLoanTab,
+		TAB_LABELS
+	} from '#lib/troves/loanRoute.js';
 	import { isLiveTroveStatus } from '#lib/graphql/index.js';
 	import { getBranchMCR, getLoanDetails, getRedemptionRisk } from '#lib/utils/risk.js';
 	import { readLoanMode, writeLoanMode } from '#lib/utils/loanMode.js';
@@ -79,28 +91,12 @@
 		if (wallet.address) troves.fetchTroves(wallet.address);
 	}
 
-	// Trove lookup params: dashboard links use ?coll=<index>&trove=<troveId>,
-	// older links use ?id=<composite subgraph id>
-	const collParam = $derived(page.url.searchParams.get('coll'));
-	const troveParam = $derived(page.url.searchParams.get('trove'));
-	const troveId = $derived(page.url.searchParams.get('id'));
-
-	// Get current tab from URL. Paths end in a slash (trailingSlash in the root
-	// +layout.ts), so the tab is the last non-empty segment
-	const currentTab = $derived(page.url.pathname.split('/').filter(Boolean).pop() || 'colldebt');
-
-	// Get actual trove data from store (by coll+trove params, by ID, or first)
-	const userTrove = $derived.by(() => {
-		if (collParam !== null && troveParam !== null) {
-			return troves.getTrove(Number(collParam), troveParam) ?? null;
-		}
-		if (troveId) {
-			return troves.troves.find((t) => t.id === troveId) ?? null;
-		}
-		// No loan named: the first open one. The list is sorted by last update,
-		// so its first entry is often a loan that was just closed.
-		return troves.activeTroves[0] ?? null;
-	});
+	// The loan the link names (what /loan routes decide from it is in
+	// troves/loanRoute.ts); the tab comes from the path, whose last segment
+	// names it (trailingSlash in the root +layout.ts)
+	const link = $derived(loanLinkOf(page.url.searchParams));
+	const currentTab = $derived(loanTabOf(page.url.pathname));
+	const userTrove = $derived(selectLoan(troves.troves, link));
 
 	// While the list comes from the chain, a loan the link names that the
 	// chain's listing missed is looked up by its id; addTrove adds it only
@@ -108,16 +104,19 @@
 	let urlLookupPending = $state(false);
 	let urlLookupKey: string | null = null;
 	$effect(() => {
-		if (troves.source !== 'chain' || troves.loading || userTrove) return;
-		if (collParam === null || troveParam === null) return;
-		const key = `${collParam}:${troveParam}`;
-		if (urlLookupKey === key) return;
-		urlLookupKey = key;
-		const id = troveParam;
+		const lookup = linkedLoanToLookUp({
+			source: troves.source,
+			loading: troves.loading,
+			selected: userTrove,
+			link,
+			lastKey: urlLookupKey
+		});
+		if (!lookup) return;
+		urlLookupKey = lookup.key;
 		untrack(() => {
 			urlLookupPending = true;
 			troves
-				.addTrove(id)
+				.addTrove(lookup.troveId)
 				.catch((error) => console.error('Failed to look up the linked loan:', error))
 				.finally(() => (urlLookupPending = false));
 		});
@@ -207,10 +206,10 @@
 	const modeKey = $derived(userTrove ? `${userTrove.collateralIndex}:${userTrove.troveId}` : null);
 	const mode = $derived.by<LoanMode>(() => {
 		if (!userTrove || modeKey === null) return 'borrow';
-		return (
-			chosenModes[modeKey] ??
-			readLoanMode(userTrove.collateralIndex, userTrove.troveId) ??
-			(userTrove.mightBeLeveraged ? 'multiply' : 'borrow')
+		return loanModeFor(
+			chosenModes[modeKey],
+			readLoanMode(userTrove.collateralIndex, userTrove.troveId),
+			userTrove.mightBeLeveraged
 		);
 	});
 
@@ -248,56 +247,36 @@
 
 	// A multiply position opens on its Leverage tab, once the zapper is known
 	// to be able to lever it
-	const defaultTab = $derived.by<'colldebt' | 'leverage' | null>(() => {
-		if (mode !== 'multiply' || isZombie) return 'colldebt';
-		if (leverable === true) return 'leverage';
-		if (leverable === false || canLever.failed) return 'colldebt';
-		return null;
-	});
-
-	const TAB_LABELS: Record<string, string> = {
-		colldebt: 'Update Loan',
-		rate: 'Interest Rate',
-		leverage: 'Leverage',
-		close: 'Close Loan'
-	};
-	const tabs = $derived(
-		['colldebt', 'rate', ...(leverable === true && !isZombie ? ['leverage'] : []), 'close'].map(
-			(id) => ({ id, label: TAB_LABELS[id]! })
-		)
+	const defaultTab = $derived(
+		defaultLoanTab({ mode, isZombie, leverable, leverableFailed: canLever.failed })
 	);
+
+	const tabs = $derived(loanTabs(leverable, isZombie).map((id) => ({ id, label: TAB_LABELS[id] })));
 
 	// Each tab is its own page: say which in the browser's tab, whether or not
 	// this loan has the tab
-	const tabTitle = $derived(
-		TAB_LABELS[currentTab] ? `${TAB_LABELS[currentTab]} - Manage Loan` : 'Manage Loan'
-	);
+	const tabTitle = $derived(loanTabTitle(currentTab));
 
-	// Loan view for the current trove. The placeholder branch below is a typed
-	// fallback only — the template never renders loan data unless `userTrove`
-	// exists (see the connect / loading / not-found gating), so users never see
-	// these numbers; child routes only mount when a real trove is loaded.
-	const loan = $derived.by<LoanView>(() => {
-		if (userTrove) {
-			return buildLoanView(
-				userTrove,
-				prices.getPrice(userTrove.collateralSymbol as CollateralSymbol)
-			);
-		}
-		return {
-			id: '0',
-			troveId: '0',
-			branchId: 0,
-			collateralSymbol: 'ETH',
-			collateralAmount: 5.0,
-			debtAmount: 8500,
-			interestRate: 5.5,
-			batchManager: null,
-			ltv: 69.4,
-			liquidationPrice: 1870,
-			riskLevel: 'medium'
-		};
+	// The loan as the pages show it. Null with no loan loaded, and then the
+	// template renders none of it: the child routes only mount for a loan.
+	const loan = $derived.by<LoanView | null>(() => {
+		if (!userTrove) return null;
+		return buildLoanView(
+			userTrove,
+			prices.getPrice(userTrove.collateralSymbol as CollateralSymbol)
+		);
 	});
+
+	// The children read the loan from the context. When it goes (the wallet
+	// disconnects, say) they are unmounted, but one may read it once more on
+	// the way out, so that read gets the last loan rather than an error.
+	let lastLoan: LoanView | null = null;
+	function loadedLoan(): LoanView {
+		const current = loan ?? lastLoan;
+		if (!current) throw new Error('The loan was read before one was loaded');
+		lastLoan = current;
+		return current;
+	}
 
 	// Provide loan context to child routes
 	setContext(LOAN_CONTEXT_KEY, {
@@ -305,7 +284,7 @@
 			return userTrove;
 		},
 		get loan() {
-			return loan;
+			return loadedLoan();
 		},
 		get leverable() {
 			return leverable;
@@ -328,16 +307,20 @@
 	// What the multiply view shows: the equity in collateral terms and the
 	// leverage (upstream's "Net value"), with the collateral as exposure
 	const loanDetails = $derived(
-		getLoanDetails(
-			loan.collateralAmount,
-			loan.debtAmount,
-			loan.interestRate,
-			getBranchMCR(loan.branchId),
-			prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null
-		)
+		loan
+			? getLoanDetails(
+					loan.collateralAmount,
+					loan.debtAmount,
+					loan.interestRate,
+					getBranchMCR(loan.branchId),
+					prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null
+				)
+			: null
 	);
 	const leverageFactor = $derived(
-		loanDetails.leverageFactor !== null && Number.isFinite(loanDetails.leverageFactor)
+		loanDetails?.leverageFactor !== null &&
+			loanDetails?.leverageFactor !== undefined &&
+			Number.isFinite(loanDetails.leverageFactor)
 			? loanDetails.leverageFactor
 			: null
 	);
@@ -346,6 +329,7 @@
 	// consume the lowest interest-rate troves first. Null until bracket data
 	// loads or when the branch has no debt.
 	const redemptionRisk = $derived.by(() => {
+		if (!loan) return null;
 		const inputs = protocolStats.getDebtInFront(loan.branchId, loan.interestRate);
 		if (inputs === null || inputs.branchTotalDebt === 0n) return null;
 		return getRedemptionRisk(
@@ -405,7 +389,7 @@
 	{:else if !userTrove && troves.source === 'chain'}
 		<div class="loan-state">
 			<p>
-				{collParam !== null && troveParam !== null
+				{namesLoanByTrove(link)
 					? "This loan isn't among the ones found on the chain for this account."
 					: 'No loan was found on the chain for this account.'}
 			</p>
@@ -446,7 +430,7 @@
 				onclick={() => goto(resolve('account/'))}>View Account</Button
 			>
 		</div>
-	{:else}
+	{:else if loan && loanDetails}
 		<!-- Loan Overview Card -->
 		<div class="loan-card">
 			<div class="loan-header">
