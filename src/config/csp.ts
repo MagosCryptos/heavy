@@ -2,7 +2,8 @@
 // a <meta> tag. A meta CSP works on any static host and on IPFS, where no
 // headers can be set. Kit's hash mode adds the hash of its own inline
 // bootstrap script. frame-ancestors can't be set from a meta tag; framing is
-// handled by static/_headers and the frame check in src/app.html.
+// handled by static/_headers and the frame check in src/routes/+layout.svelte
+// (utils/frame.ts).
 //
 // Build-time only: vite.config.ts calls this with the build's .env. The
 // connect-src and img-src hosts come from that .env, so a deployment that

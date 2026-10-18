@@ -1,7 +1,12 @@
 # Netlify and Cloudflare Pages read this file. A <meta> CSP can't set
 # frame-ancestors, so the refusal to be framed is sent as headers here.
 # Hosts that ignore this file fall back to the frame check in
-# src/routes/+layout.svelte.
+# src/routes/+layout.svelte. The other two headers have no fallback:
+# no-referrer keeps the page's address (which can carry ?address=) out of
+# what other sites are sent, and nosniff stops a browser from running a file as
+# another type.
 /*
   Content-Security-Policy: frame-ancestors 'none'
   X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
