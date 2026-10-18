@@ -1,14 +1,3 @@
-import { graphQuery } from '#lib/graphql/client.js';
-import {
-	GOVERNANCE_GLOBAL_DATA,
-	GOVERNANCE_INITIATIVES_REGISTERED,
-	USER_ALLOCATION_HISTORY,
-	TOTAL_ALLOCATION_HISTORY,
-	type GovernanceGlobalDataResponse,
-	type GovernanceInitiativesRegisteredResponse,
-	type UserAllocationHistoryResponse,
-	type TotalAllocationHistoryResponse
-} from '#lib/graphql/queries/governance.js';
 import type {
 	Address,
 	Initiative,
@@ -17,41 +6,32 @@ import type {
 	InitiativeBribe,
 	GovernancePeriod,
 	GovernanceState,
-	GovernanceUserState,
-	KnownInitiative
+	GovernanceUserState
 } from '#lib/types/index.js';
-import { KNOWN_INITIATIVES_URL, LIQUITY_GOVERNANCE_URL } from '#lib/web3/env.js';
-import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
-import { requireResults } from '#lib/web3/results.js';
-import { governancePeriodAt, initiativeStatusFromNumber } from '#lib/governance/index.js';
-import { fetchApiInitiatives } from '#lib/governance/api.js';
-import { expectArray, expectRecord, fetchJson } from '#lib/utils/fetchJson.js';
-import { httpsUrl } from '#lib/utils/safeUrl.js';
-import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
-import { readContracts } from '@wagmi/core';
-import { erc20Abi } from 'viem';
-import { BribeInitiative } from '#lib/abi/index.js';
+import { governancePeriodAt } from '#lib/governance/index.js';
+import {
+	checkBribeInitiatives,
+	fetchInitiativeAddresses,
+	fetchKnownInitiatives,
+	fetchTotalStake,
+	fetchUserAllocationHistory,
+	readCurrentEpochBribes,
+	readGovernanceState,
+	readInitiativeStates,
+	readInitiativeVoteTotals
+} from '#lib/governance/readers.js';
 import {
 	readGovernanceUserState,
 	votingPower,
 	votingPowerShare
 } from '#lib/governance/userState.js';
+import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 
-// Constants
-export const EPOCH_DURATION = 604800n; // 7 days in seconds
-
-// Re-exported: governance components read it from here
-export { votingPower };
-
-// A row of the governance API's allocation history. initiative is only in a
-// user's; the numbers are decimal strings.
-interface ApiAllocation {
-	epoch: number;
-	initiative?: string;
-	voteLQTY: string;
-	vetoLQTY: string;
-	voteOffset: string;
-	vetoOffset: string;
+// Initiatives the user has ever allocated to (lowercased): these stay
+// visible even when unregistered so the votes can still be cleared
+async function userVotedInitiatives(account: Address): Promise<Set<string>> {
+	const history = await fetchUserAllocationHistory(account);
+	return new Set(history.map((a) => a.initiative.toLowerCase()));
 }
 
 class GovernanceStore {
@@ -138,145 +118,6 @@ class GovernanceStore {
 		return () => clearInterval(interval);
 	}
 
-	// Fetch known initiatives from external URL
-	async fetchKnownInitiatives(): Promise<Record<string, KnownInitiative>> {
-		if (!KNOWN_INITIATIVES_URL) return {};
-
-		try {
-			const data = await fetchJson(KNOWN_INITIATIVES_URL, { validate: expectRecord });
-
-			const knownInitiatives: Record<string, KnownInitiative> = {};
-			for (const [address, info] of Object.entries(data)) {
-				const typedInfo = info as { name: string; group?: string; url?: string };
-				knownInitiatives[address.toLowerCase()] = {
-					address: address as Address,
-					name: typedInfo.name,
-					group: typedInfo.group,
-					// It becomes a link, so https: only
-					url: httpsUrl(typedInfo.url)
-				};
-			}
-			return knownInitiatives;
-		} catch (error) {
-			console.error('Failed to fetch known initiatives:', error);
-			return {};
-		}
-	}
-
-	// Fetch initiative addresses with their registration flag
-	async fetchInitiativeAddresses(): Promise<Array<{ address: Address; registered: boolean }>> {
-		// Try governance API first (curated list: everything it lists is registered)
-		if (LIQUITY_GOVERNANCE_URL) {
-			try {
-				const data = await fetchApiInitiatives();
-				return Object.keys(data).map((address) => ({
-					address: address as Address,
-					registered: true
-				}));
-			} catch (error) {
-				console.error('Failed to fetch from governance API:', error);
-			}
-		}
-
-		// Fall back to subgraph, with registration flags
-		try {
-			const data = await graphQuery<GovernanceInitiativesRegisteredResponse>(
-				GOVERNANCE_INITIATIVES_REGISTERED
-			);
-			return data.governanceInitiatives.map((i) => ({
-				address: i.id as Address,
-				registered: i.registered
-			}));
-		} catch (error) {
-			// Older subgraph deployments predate the `registered` field — fall
-			// back to the id-only query and treat everything as registered
-			// (fail open to visible) rather than hiding all initiatives
-			console.error('Failed to fetch registration flags from subgraph:', error);
-		}
-
-		try {
-			const data = await graphQuery<GovernanceGlobalDataResponse>(GOVERNANCE_GLOBAL_DATA);
-			return data.governanceInitiatives.map((i) => ({
-				address: i.id as Address,
-				registered: true
-			}));
-		} catch (error) {
-			// Not "no initiatives": every source failed
-			console.error('Failed to fetch from subgraph:', error);
-			throw error;
-		}
-	}
-
-	// Initiatives the user has ever allocated to (lowercased): these stay
-	// visible even when unregistered so the votes can still be cleared
-	async fetchUserVotedInitiatives(account: Address): Promise<Set<string>> {
-		const history = await this.fetchUserAllocationHistory(account);
-		return new Set(history.map((a) => a.initiative.toLowerCase()));
-	}
-
-	// Check if an initiative is a bribe initiative
-	async checkBribeInitiatives(
-		initiatives: Address[]
-	): Promise<Record<Address, { isBribeInitiative: boolean; bribeToken?: Address }>> {
-		const results: Record<Address, { isBribeInitiative: boolean; bribeToken?: Address }> = {};
-
-		// Try governance API first
-		if (LIQUITY_GOVERNANCE_URL) {
-			try {
-				const data = await fetchApiInitiatives();
-
-				for (const address of initiatives) {
-					const info = data[address.toLowerCase()];
-					if (info) {
-						results[address] = {
-							isBribeInitiative: info.isBribeInitiative ?? false,
-							bribeToken: info.bribeToken as Address | undefined
-						};
-					} else {
-						results[address] = { isBribeInitiative: false };
-					}
-				}
-				return results;
-			} catch (error) {
-				console.error('Failed to fetch from governance API:', error);
-			}
-		}
-
-		// Fall back to multicall
-		try {
-			const contracts = initiatives.map((address) => ({
-				abi: BribeInitiative,
-				address,
-				functionName: 'bribeToken' as const
-			}));
-
-			const bribeTokenResults = await readContracts(wagmiConfig, {
-				contracts,
-				allowFailure: true
-			});
-
-			for (let i = 0; i < initiatives.length; i++) {
-				const address = initiatives[i]!;
-				const result = bribeTokenResults[i];
-
-				if (result.status === 'success' && result.result) {
-					results[address] = {
-						isBribeInitiative: true,
-						bribeToken: result.result as Address
-					};
-				} else {
-					results[address] = { isBribeInitiative: false };
-				}
-			}
-		} catch (error) {
-			// Not "none is a bribe initiative": that would hide every bribe
-			console.error('Failed to check bribe initiatives:', error);
-			throw error;
-		}
-
-		return results;
-	}
-
 	// Fetch all initiatives with their metadata. Visible initiatives are the
 	// registered ones plus any the user has voted on (upstream
 	// useVisibleInitiatives) — an unregistered initiative with the user's
@@ -288,16 +129,16 @@ class GovernanceStore {
 
 		try {
 			const [initiativeAddresses, knownInitiatives, userVoted] = await Promise.all([
-				this.fetchInitiativeAddresses(),
-				this.fetchKnownInitiatives(),
-				account ? this.fetchUserVotedInitiatives(account) : Promise.resolve(new Set<string>())
+				fetchInitiativeAddresses(),
+				fetchKnownInitiatives(),
+				account ? userVotedInitiatives(account) : Promise.resolve(new Set<string>())
 			]);
 
 			const visible = initiativeAddresses.filter(
 				(i) => i.registered || userVoted.has(i.address.toLowerCase())
 			);
 
-			const bribeInfo = await this.checkBribeInitiatives(visible.map((i) => i.address));
+			const bribeInfo = await checkBribeInitiatives(visible.map((i) => i.address));
 
 			if (!this.#initiativesGuard.isCurrent(token)) return;
 			this.initiatives = visible.map(({ address, registered }) => {
@@ -326,13 +167,8 @@ class GovernanceStore {
 	// Fetch all staked LQTY from the subgraph. A failure keeps the last total.
 	async fetchTotalStake(): Promise<void> {
 		try {
-			const data = await graphQuery<GovernanceGlobalDataResponse>(GOVERNANCE_GLOBAL_DATA);
-			const total = data.governanceVotingPower;
-			if (!total) return;
-			this.totalStake = {
-				lqty: BigInt(total.allocatedLQTY) + BigInt(total.unallocatedLQTY),
-				offset: BigInt(total.allocatedOffset) + BigInt(total.unallocatedOffset)
-			};
+			const total = await fetchTotalStake();
+			if (total) this.totalStake = total;
 		} catch (error) {
 			console.error('Failed to fetch total staked LQTY:', error);
 		}
@@ -344,29 +180,7 @@ class GovernanceStore {
 		this.statesError = null;
 
 		try {
-			const Governance = getProtocolContract('Governance');
-
-			// A failed read throws here. It used to become epoch 0 in the
-			// voting period with no counted votes, which switched the cutoff
-			// guard off.
-			const [epoch, epochStart, globalState] = requireResults(
-				await readContracts(wagmiConfig, {
-					contracts: [
-						{ ...Governance, functionName: 'epoch' },
-						{ ...Governance, functionName: 'epochStart' },
-						{ ...Governance, functionName: 'globalState' }
-					]
-				}),
-				'governance state'
-			);
-
-			this.governanceState = {
-				epoch,
-				epochStart,
-				epochEnd: epochStart + EPOCH_DURATION,
-				countedVoteLQTY: globalState[0],
-				countedVoteOffset: globalState[1]
-			};
+			this.governanceState = await readGovernanceState();
 		} catch (error) {
 			this.statesError =
 				error instanceof Error ? error : new Error('Failed to fetch governance state');
@@ -380,41 +194,7 @@ class GovernanceStore {
 		if (initiatives.length === 0) return;
 
 		try {
-			const Governance = getProtocolContract('Governance');
-
-			const contracts = initiatives.map((address) => ({
-				...Governance,
-				functionName: 'getInitiativeState' as const,
-				args: [address] as const
-			}));
-
-			const results = await readContracts(wagmiConfig, {
-				contracts,
-				allowFailure: true
-			});
-
-			const states: Record<Address, InitiativeState> = {};
-
-			for (let i = 0; i < initiatives.length; i++) {
-				const address = initiatives[i]!;
-				const result = results[i];
-
-				if (result.status === 'success' && result.result) {
-					const [status, lastEpochClaim, claimableAmount] = result.result as [
-						number,
-						bigint,
-						bigint
-					];
-					states[address] = {
-						address,
-						status: initiativeStatusFromNumber(status),
-						lastEpochClaim,
-						claimableAmount
-					};
-				}
-			}
-
-			this.initiativeStates = states;
+			this.initiativeStates = await readInitiativeStates(initiatives);
 		} catch (error) {
 			console.error('Failed to fetch initiative states:', error);
 		}
@@ -425,39 +205,7 @@ class GovernanceStore {
 		if (initiatives.length === 0) return;
 
 		try {
-			const Governance = getProtocolContract('Governance');
-
-			const contracts = initiatives.map((address) => ({
-				...Governance,
-				functionName: 'initiativeStates' as const,
-				args: [address] as const
-			}));
-
-			const results = await readContracts(wagmiConfig, {
-				contracts,
-				allowFailure: true
-			});
-
-			const totals: Record<Address, InitiativeVoteTotals> = {};
-
-			for (let i = 0; i < initiatives.length; i++) {
-				const address = initiatives[i]!;
-				const result = results[i];
-
-				if (result?.status === 'success' && result.result) {
-					const data = result.result as unknown as [bigint, bigint, bigint, bigint, bigint];
-					const [voteLQTY, voteOffset, vetoLQTY, vetoOffset] = data;
-					totals[address] = {
-						address,
-						voteLQTY,
-						voteOffset,
-						vetoLQTY,
-						vetoOffset
-					};
-				}
-			}
-
-			this.initiativeVoteTotals = totals;
+			this.initiativeVoteTotals = await readInitiativeVoteTotals(initiatives);
 		} catch (error) {
 			console.error('Failed to fetch initiative vote totals:', error);
 		}
@@ -471,72 +219,10 @@ class GovernanceStore {
 		if (bribeInitiatives.length === 0) return;
 
 		try {
-			const epoch = this.governanceState.epoch;
-
-			// Get bribe amounts
-			const bribeResults = await readContracts(wagmiConfig, {
-				contracts: bribeInitiatives.map(({ address }) => ({
-					abi: BribeInitiative,
-					address,
-					functionName: 'bribeByEpoch',
-					args: [epoch]
-				})),
-				allowFailure: true
-			});
-
-			// Get token symbols
-			const tokenSymbolContracts = bribeInitiatives
-				.filter((i) => i.bribeToken)
-				.map(({ bribeToken }) => ({
-					abi: erc20Abi,
-					address: bribeToken!,
-					functionName: 'symbol' as const
-				}));
-
-			const symbolResults =
-				tokenSymbolContracts.length > 0
-					? await readContracts(wagmiConfig, {
-							contracts: tokenSymbolContracts,
-							allowFailure: true
-						})
-					: [];
-
-			// Build symbol map
-			const symbolMap: Record<string, string> = {};
-			let symbolIndex = 0;
-			for (const initiative of bribeInitiatives) {
-				if (initiative.bribeToken) {
-					const result = symbolResults[symbolIndex];
-					if (result?.status === 'success') {
-						symbolMap[initiative.bribeToken.toLowerCase()] = result.result as string;
-					}
-					symbolIndex++;
-				}
-			}
-
-			const bribes: Record<Address, InitiativeBribe> = {};
-
-			for (let i = 0; i < bribeInitiatives.length; i++) {
-				const initiative = bribeInitiatives[i]!;
-				const result = bribeResults[i];
-
-				if (result?.status === 'success' && result.result) {
-					const data = result.result as unknown as [bigint, bigint, bigint];
-					const [remainingBold, remainingBribeToken] = data;
-
-					bribes[initiative.address] = {
-						address: initiative.address,
-						boldAmount: remainingBold,
-						tokenAmount: remainingBribeToken,
-						tokenAddress: initiative.bribeToken,
-						tokenSymbol: initiative.bribeToken
-							? (symbolMap[initiative.bribeToken.toLowerCase()] ?? 'Unknown')
-							: undefined
-					};
-				}
-			}
-
-			this.initiativeBribes = bribes;
+			this.initiativeBribes = await readCurrentEpochBribes(
+				bribeInitiatives,
+				this.governanceState.epoch
+			);
 		} catch (error) {
 			console.error('Failed to fetch current epoch bribes:', error);
 		}
@@ -574,113 +260,6 @@ class GovernanceStore {
 				error instanceof Error ? error : new Error('Failed to fetch user state');
 		} finally {
 			if (this.#userGuard.isCurrent(token)) this.userStateLoading = false;
-		}
-	}
-
-	// Fetch user's allocation history from subgraph
-	async fetchUserAllocationHistory(account: Address): Promise<
-		Array<{
-			epoch: number;
-			initiative: Address;
-			voteLQTY: bigint;
-			vetoLQTY: bigint;
-			voteOffset: bigint;
-			vetoOffset: bigint;
-		}>
-	> {
-		// Try governance API first
-		if (LIQUITY_GOVERNANCE_URL) {
-			try {
-				const data = await fetchJson(
-					`${LIQUITY_GOVERNANCE_URL}/allocation/user/${account.toLowerCase()}.json`,
-					{ validate: expectArray }
-				);
-
-				return (data as ApiAllocation[])
-					.map((a) => ({
-						epoch: a.epoch,
-						initiative: a.initiative as Address,
-						voteLQTY: BigInt(a.voteLQTY),
-						vetoLQTY: BigInt(a.vetoLQTY),
-						voteOffset: BigInt(a.voteOffset),
-						vetoOffset: BigInt(a.vetoOffset)
-					}))
-					.sort((a, b) => b.epoch - a.epoch);
-			} catch (error) {
-				console.error('Failed to fetch from governance API:', error);
-			}
-		}
-
-		// Fall back to subgraph
-		try {
-			const data = await graphQuery<UserAllocationHistoryResponse>(USER_ALLOCATION_HISTORY, {
-				user: account.toLowerCase()
-			});
-
-			return data.governanceAllocations.map((a) => ({
-				epoch: a.epoch,
-				initiative: a.initiative.id as Address,
-				voteLQTY: BigInt(a.voteLQTY),
-				vetoLQTY: BigInt(a.vetoLQTY),
-				voteOffset: BigInt(a.voteOffset),
-				vetoOffset: BigInt(a.vetoOffset)
-			}));
-		} catch (error) {
-			// Not "never voted": that would hide every bribe the account can claim
-			console.error('Failed to fetch user allocation history:', error);
-			throw error;
-		}
-	}
-
-	// Fetch initiative's total allocation history from subgraph
-	async fetchTotalAllocationHistory(initiative: Address): Promise<
-		Array<{
-			epoch: number;
-			voteLQTY: bigint;
-			vetoLQTY: bigint;
-			voteOffset: bigint;
-			vetoOffset: bigint;
-		}>
-	> {
-		// Try governance API first
-		if (LIQUITY_GOVERNANCE_URL) {
-			try {
-				const data = await fetchJson(
-					`${LIQUITY_GOVERNANCE_URL}/allocation/total/${initiative.toLowerCase()}.json`,
-					{ validate: expectArray }
-				);
-
-				return (data as ApiAllocation[])
-					.map((a) => ({
-						epoch: a.epoch,
-						voteLQTY: BigInt(a.voteLQTY),
-						vetoLQTY: BigInt(a.vetoLQTY),
-						voteOffset: BigInt(a.voteOffset),
-						vetoOffset: BigInt(a.vetoOffset)
-					}))
-					.sort((a, b) => b.epoch - a.epoch);
-			} catch (error) {
-				console.error('Failed to fetch from governance API:', error);
-			}
-		}
-
-		// Fall back to subgraph
-		try {
-			const data = await graphQuery<TotalAllocationHistoryResponse>(TOTAL_ALLOCATION_HISTORY, {
-				initiative: initiative.toLowerCase()
-			});
-
-			return data.governanceAllocations.map((a) => ({
-				epoch: a.epoch,
-				voteLQTY: BigInt(a.voteLQTY),
-				vetoLQTY: BigInt(a.vetoLQTY),
-				voteOffset: BigInt(a.voteOffset),
-				vetoOffset: BigInt(a.vetoOffset)
-			}));
-		} catch (error) {
-			// Not "nobody voted": the bribe share can't be worked out
-			console.error('Failed to fetch total allocation history:', error);
-			throw error;
 		}
 	}
 

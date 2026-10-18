@@ -50,6 +50,9 @@ export const INITIATIVE_STATUS_LABELS: Record<InitiativeStatus, string> = {
 	nonexistent: 'Inactive'
 };
 
+/** Seconds in an epoch: 7 days */
+export const EPOCH_DURATION = 604_800n;
+
 /** Seconds into an epoch after which upvotes are refused: 6 of its 7 days */
 export const EPOCH_VOTING_CUTOFF = 518_400n;
 

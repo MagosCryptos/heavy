@@ -104,10 +104,12 @@ describe('ClaimBribesPanel scan', () => {
 				get userState() {
 					return store.userState;
 				},
-				initiativeBribes: {},
-				fetchUserAllocationHistory: mockUserHistory,
-				fetchTotalAllocationHistory: mockTotalHistory
+				initiativeBribes: {}
 			}
+		}));
+		vi.doMock('#lib/governance/readers.js', () => ({
+			fetchUserAllocationHistory: mockUserHistory,
+			fetchTotalAllocationHistory: mockTotalHistory
 		}));
 	});
 
