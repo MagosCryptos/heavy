@@ -220,7 +220,3 @@ export async function getInitiativeStatuses(
 	}
 	return statuses;
 }
-
-// The shared status helpers live in $lib/governance; this re-export keeps
-// existing importers (flows/stake.ts) working
-export { isInitiativeStatusActive } from '#lib/governance/index.js';

@@ -36,6 +36,7 @@ bun run lint         # Check formatting only, writes nothing
 bun run test         # Run vitest in watch mode
 bun run test:run     # Run tests once
 bun run test:run -- tests/unit/transactions/hints.test.ts  # Run single test file
+bun run test:coverage  # Run once with a v8 coverage report over src/ (untested files show up too)
 bun run e2e          # Browser tests against build/ (Playwright; run bun run build first)
 ```
 
@@ -59,16 +60,19 @@ Uses Svelte 5 runes with class-based stores. Each store is a singleton class usi
 - `safetyMode.svelte.ts` - Per-branch TCR vs CCR (recovery-mode) detection
 - `rpcHealth.svelte.ts` / `subgraphHealth.svelte.ts` - Data-source health behind the RPC/subgraph-down banners
 - `legacy.svelte.ts` - The connected account's V2-Legacy positions, behind the legacy banner and `/legacy`
+- `dataSources.svelte.ts` - The RPC and subgraph overrides in effect (read once: saving them reloads the page), and `verifyStoredRpc`, which the root layout calls at boot to drop a stored RPC that serves another chain or is behind
 
-A store that holds the connected account's data registers how to drop it where it is created (`registerAccountStore` in `accountStores.ts`), so `clearAccountData` empties it on an account change; `tests/unit/stores/accountStores.test.ts` fails for a store with a `clear` that did not.
+A store that holds the connected account's data registers how to drop it where it is created (`registerAccountStore` in `accountStores.ts`), so `clearAccountData` (`accountData.ts`, run by `watchAccountData` when the account changes or disconnects) empties it; `tests/unit/stores/accountStores.test.ts` fails for a store with a `clear` that did not. Pages fetch the new account's data themselves: there is no store-level refetch.
 
 ### Transaction System (`src/lib/transactions/`)
 
 Multi-step transaction flows with approval handling:
 
 - `types.ts` - Request/response types for all flows (borrow, repay, stake, etc.)
-- `context.svelte.ts` - Global transaction state manager
+- `context.svelte.ts` - Global transaction state manager. `executeSteps` is `runStep`, `resumeStep` and `submitStep`; the decisions are pure functions with their own tests: what to do with a step that already has a transaction and what a Safe's execution receipt means (`stepResume.ts`, with `findSafeExecution` in `web3/safeExecution.ts`), and whether a replacement still does the step's work (`judgeReplacement` in `mining.ts`, which also waits for the receipt)
 - `flows/` - Flow definitions: `openBorrow`, `adjustTrove`, `closeTrove`, `earnDeposit`, `earnWithdraw`, `stake`, `leverage`, `governance`, `sbold`, etc.
+- `write.ts` - `sendChecked`; `errors.ts` / `startError.ts` - `describeTxError` and `describeFlowStartError`, which turn a revert or a failure to build the steps into text
+- `flowAction.svelte.ts` - `FlowAction`: a form's submit (see Key Patterns)
 - `hints.ts` - Sorted trove hint calculations for insertions
 - `approvals.ts` - ERC20 approval checking/execution
 - `permit.ts` - EIP-2612 permit signing. Staking LQTY from a plain account (no code, or an EIP-7702 delegation: `isPlainAccount` in `web3/safe.ts`) is one "Sign & stake" step, `depositLQTYViaPermit`; other accounts, and a wallet whose signature LQTY can't check, deploy the proxy, approve and stake
@@ -78,10 +82,13 @@ Multi-step transaction flows with approval handling:
 - `appkit.ts` - The wallet stack: AppKit, its wagmi adapter (whose config holds the connection), WalletConnect and the Coinbase/Base SDKs. Never import it statically: `walletStack.ts` loads it on demand (on Connect, or at startup for a remembered connection)
 - `contracts.ts` - Contract getters with typed ABIs: `getBranchContract(branchId, 'TroveManager')`, `getProtocolContract('Governance')`
 - `config.ts` - Chain configuration from env vars, and `wagmiConfig`: the plain config every read, simulation and receipt wait uses (no connectors, no storage)
-- `env.ts` - Branch configs (ETH/WSTETH/RETH) and protocol contract addresses
+- `env.ts` - Branch configs (ETH/WSTETH/RETH), protocol contract addresses, `toBranchId`. The three branches are one list (`BRANCHES`); a fourth would also touch the env var declarations, the MCR/BCR tables in `utils/risk.ts` (a branch missing from them throws, it doesn't default) and the dashboard's hand-listed symbols. `tests/unit/architecture/branchRegistry.test.ts` fails on a symbol list, a symbol-to-id map or a test for branch 0 written anywhere else
+- `abis.ts` - Each contract's ABI by the name `getBranchContract` / `getProtocolContract` take, apart from `env.ts` so tests can read them without the build's addresses
 - `balances.ts` - Wallet balance readers (BOLD, LQTY, collateral)
-- `safe.ts` - Safe detection from the chain (`isSafeAccount`, read by `txContext.startFlow`), and the Safe Transaction Service client that follows a Safe's proposals. Without `PUBLIC_SAFE_API_URL`, a Safe's transactions are refused
-- `dataSourceOverride.ts` - A user's own RPC and subgraph from the Data sources modal (opened from About, or the RPC-down banner), kept in localStorage and applied at load (`CHAIN_CONFIG.rpcUrl`, the graphql client). An RPC must be on the hosts in `src/config/rpcAllowList.ts`, which the CSP allows too, and serve this chain; a subgraph must share the configured one's origin
+- `results.ts` - `requireResults`: `readContracts` returns `{status: 'failure'}` instead of throwing, so a batch whose result matters passes through it, and a failed read throws rather than becoming a zero
+- `explorer.ts` - Block-explorer links for addresses, troves and transactions
+- `safe.ts` - Safe detection from the chain (`isSafeAccount`, read by `txContext.startFlow`), and the Safe Transaction Service client that follows a Safe's proposals. Without `PUBLIC_SAFE_API_URL`, a Safe's transactions are refused. `safeExecution.ts` judges a receipt against a Safe transaction (only an `ExecutionSuccess` for this `safeTxHash` from the user's own Safe confirms a step; the service's answer alone doesn't); `safeMessages.ts` holds the refusal texts apart from `safe.ts`, which loads wagmi
+- `dataSourceOverride.ts` - A user's own RPC and subgraph from the Data sources modal (opened from About, or the RPC-down banner), kept in localStorage and applied at load (`CHAIN_CONFIG.rpcUrl`, the graphql client). An RPC must be on the hosts in `src/config/rpcAllowList.ts`, which the CSP allows too, and serve this chain (checked again at each load: `checkStoredRpc` also wants a recent head); a subgraph must be the configured one's host and subgraph id, only the key may differ. Neither applies on a shared gateway path (`utils/gatewayPath.ts`: `/ipfs/`, `/ipns/`)
 
 ### Data Fetching (`src/lib/graphql/`)
 
@@ -89,15 +96,16 @@ GraphQL client for The Graph subgraph queries. Protocol data fetched via `graphq
 
 ### Components (`src/lib/components/`)
 
-- `ui/` - Base components (Button, Input, Modal, Tabs, Slider, etc.)
-- `forms/` - Form inputs (AmountInput, CollateralSelector, InterestRateField)
-- `layout/` - App shell (TopBar, BottomBar, Screen), and the footer's About modal: the build, its data sources and every configured contract, with URLs shown and copied by origin only (`#lib/about/environment.ts`), since they carry API keys
-- `display/` - Data display (Amount, TokenAmount, StatCard, PositionCard)
+- `ui/` - Base components (Button, Input, Modal, Tabs, Slider, etc.). `Icon` draws every icon: a new inline `<svg>` elsewhere fails `tests/unit/architecture/icons.test.ts`
+- `forms/` - Form inputs (AmountInput, CollateralSelector, InterestRateField). The models behind the forms are in `src/lib/forms/` (below)
+- `layout/` - App shell (AppShell, TopBar, BottomBar, Screen, WalletMenu, ConnectWalletButton, FramedNotice, which replaces the app inside another site's frame), the Data sources modal (DataSourcesModal), and the footer's About modal: the build, its data sources, the services that receive the wallet address, and every configured contract, with URLs shown and copied by origin only (`#lib/about/environment.ts`), since they carry API keys
+- `display/` - Data display (Amount, TokenAmount, PositionCard, RiskBadge). `StatCard` is the label-and-value card; it was drawn on three pages before
 - `transactions/` - Transaction UI (TxModal, TxStepList)
 - `governance/` - Voting components
 - `delegation/` - Batch manager delegation
-- `banners/` - Shutdown, safety-mode, redemption-shielded and data-source banners
-- `redemption/`, `stake/` - Redeem trove selection, stake action form
+- `banners/` - Shutdown, safety-mode, oracle-failure, redemption-shielded, data-source, IPFS-path, legacy and Liquity V1 banners
+- `loans/` - `ChainListedLoans`, shown when loans came from the chain because the subgraph failed or is behind it, with a field to add a missing one by id
+- `earn/`, `redemption/`, `stake/` - Load-failure alerts, redeem trove selection, stake action form
 
 ### Routes (`src/routes/`)
 
@@ -126,15 +134,29 @@ SBOLD vault integration (K3 Capital managed auto-compounding vault):
 - Deposit/redeem previews
 - Weighted APR calculation across stability pools
 
-A read returns null only when sBOLD is off (`PUBLIC_CONTRACT_SBOLD` unset); a failed read throws. The `sbold` store keeps the last figures it read and sets `positionError`/`statsError`, and a figure it hasn't read is null, never a stand-in such as a rate of 1.
+A read returns null only when sBOLD is off (`PUBLIC_CONTRACT_SBOLD` unset); a failed read throws. K3's vault address is pinned in `src/config/sbold.ts` for chain 1: the build refuses another address there, and the app leaves sBOLD off if `_app/env.js` is edited to one. The `sbold` store keeps the last figures it read and sets `positionError`/`statsError`, and a figure it hasn't read is null, never a stand-in such as a rate of 1.
 
-### Chain-only Trove Listing (`src/lib/troves/`)
+### Troves (`src/lib/troves/`)
 
-When the subgraph fails, the `troves` store lists the account's troves from the chain (`chainIndex.ts`: owner-index scan, then a sorted-list scan if the TroveNFT balance isn't accounted for) and sets `source: 'chain'` and `unlistedCount`. `lookup.ts` finds a trove by a typed id; only one the account holds is added.
+The subgraph says which troves exist and the chain says what they hold now. `live.ts` lays the chain's figures over a subgraph row (`formatLive`, which builds a new loan rather than editing the row): `FormattedTrove.figures` is `'indexed'`, `'live'` or `'failed'`, so a page that sizes or gates on debt or collateral (`loan/colldebt`, `rate`, `leverage`) waits for the loan context's `liveFigures` and the layout offers a retry, instead of acting on figures that aged or whose re-read failed. `FormattedTrove.collateralIndex` is a `BranchId`, parsed once from the row (`troveBranch`); a row on a branch this deployment lacks is left out and logged (`knownBranchTroves`).
+
+The subgraph can be behind the chain: `unindexed.ts` compares the listed count with the TroveNFT balance and completes a short list from the chain (`unindexedCount`). When the subgraph fails, the `troves` store lists the account's troves from the chain (`chainIndex.ts`: owner-index scan, then a sorted-list scan if the TroveNFT balance isn't accounted for) and sets `source: 'chain'` and `unlistedCount`. `lookup.ts` finds a trove by a typed id; only one the account holds is added. `troveData.ts` reads a trove from TroveManager and BorrowerOperations and holds `assertTroveOwner`, which the flows that act on a trove (rate, adjust, close, batch delegation, leverage) run before they build a step.
+
+`accountTroves.ts` lists any account's troves for `/account`. `loanView.ts` is the display model of the loan pages, and `loanRoute.ts` is what `loan/+layout.svelte` decides from the URL and the account's troves (which loan, whether to look a linked one up on the chain, borrow or multiply mode, the tabs and the one to open on), tested apart from the markup.
+
+### Other `src/lib` modules
+
+- `forms/` - Models shared by the form pages (`*.svelte.ts`, created while a component initialises): `CollateralDeposit` and `RateChoice` (what `borrow` and `multiply` share to open a loan), `RedeemAmount`, and `walletValue`, the `AsyncValue` of a wallet's balance or position that returns null with no account. The limits they apply are in `validation/` (`position.ts` for MIN_DEBT, rates and the batch floor; `balance.ts` for what the wallet allows) and `utils/risk.ts`
+- `governance/` - What governance reads and computes outside the `governance` store: `readers.ts` (each returns what it read and throws when it can't), `userState.ts` (one account's state, read by the store and by `/account`), `bribes.ts` (the bribe scan and its pro-rata arithmetic), `userProxy.ts`, `api.ts`, `status.ts`, plus `votingPower` and `EPOCH_DURATION`
+- `earn/` - An account's stability-pool deposits (`positions.ts`) and the partner vaults with airdrop rewards (`airdropVaults.ts`)
+- `leverage/` - Calculations and swap quotes; `matchedQuote.svelte.ts` is a quote that carries the inputs it was taken for and is the form's current one only while they still match the screen
+- `about/` - What the About modal lists (`environment.ts`)
+- `utils/` - Pure helpers (`risk.ts`, `format.ts`, `decimal.ts`, `asyncValue.svelte.ts`, `gatewayPath.ts`, `loanMode.ts`...). A `utils` file imports no other `src/lib` directory
+- `src/config/` - Read by `vite.config.ts` in Node as well as by the app, so it imports nothing from `src/lib`: `csp.ts` (the Content Security Policy), `addresses.ts` (the build's check of every contract address against the submodule's deployment file), `buildInfo.ts` (`__BUILD_INFO__` and the version name), `rpcAllowList.ts`, `legacy.ts`, `sbold.ts`
 
 ### Legacy (`src/lib/legacy/`, `src/config/legacy.ts`)
 
-V2-Legacy is the first V2 deployment, with its own BOLD, governance and branches; its addresses are in `src/config/legacy.ts`, pinned against the submodule. `positions.ts` reads an account's troves (enumerated on chain), deposits and stake, and gives each trove its close route: the zapper that is its remove manager, BorrowerOperations when it has none, or a refusal (unknown manager, or a branch's last trove, which the protocol won't close before shutdown). `flows/legacy.ts` closes, withdraws and unstakes. `v1.ts` reads what an account still has in Liquity V1, for two info banners. `PUBLIC_LEGACY_CHECK=false` turns the legacy check off.
+V2-Legacy is the first V2 deployment, with its own BOLD, governance and branches; its addresses are in `src/config/legacy.ts`, pinned against the submodule, each branch's BorrowerOperations and TroveNFT too (a close goes to the pinned address, never one the TroveManager reports). `positions.ts` reads an account's troves (enumerated on chain), deposits and stake, and gives each trove its close route: the zapper that is its remove manager, BorrowerOperations when it has none, or a refusal (unknown manager, or a branch's last trove, which the protocol won't close before shutdown). `flows/legacy.ts` closes, withdraws and unstakes. `v1.ts` reads what an account still has in Liquity V1, for two info banners. `PUBLIC_LEGACY_CHECK=false` turns the legacy check off.
 
 ### Leverage Utilities (`src/lib/leverage/`)
 
@@ -192,18 +214,30 @@ Each collateral type (ETH, wstETH, rETH) has its own complete contract ecosystem
 
 **Async Values**: A balance, fee preview or quote that a component loads from reactive inputs is an `AsyncValue` (`#lib/utils/asyncValue.svelte.js`), not a hand-written `$effect`. It handles debouncing, stale responses and failures; read it as `.current`. Wallet balances come from `readBoldBalance` / `readLqtyBalance` / `readCollateralBalance` in `#lib/web3/index.js`.
 
+**Submitting a Form**: A form's submit is a `FlowAction` (`#lib/transactions/index.js`): `const submit = new FlowAction()`, then `await submit.run('deposit', () => txContext.startFlow(...))`, and the page shows `submit.error` in an Alert and disables its button on `submit.isSubmitting`. `run` never rejects (it logs, and sets `error` through `describeFlowStartError`) and only the newest run writes the state. Don't write an `isSubmitting` flag and a try/catch by hand. Where the submit button would be for a disconnected wallet, render `ConnectWalletButton` (`#lib/components/layout/index.js`).
+
+**Flow Steps**: A step whose request carries terms from a DEX quote or a redemption preview (a minimum out, a flash-loan size) is `quoteBound: true`: once its simulation reverts, retrying the same terms can't succeed, so the modal offers "Start again", not Retry. The flows that change one of the user's own troves (rate, adjust, close, delegation, leverage) call `assertTroveOwner` before they build a step: a stale trove on screen would otherwise turn into a transaction that funds someone else's position.
+
 **Typed Numbers**: Parse what users type with `parseDecimal` (amounts) and `parseRatePercent` (rates, percent to the 1e18 fraction) from `#lib/utils/decimal.js`, never `parseFloat` or `parseEther`. They are exact, accept ',' as the decimal separator, and return null for malformed text, which the form shows with `INVALID_NUMBER_MESSAGE`. Use `toFloat` only for display maths.
 
 **Static Deployment**: The app ships as static files through `adapter-static`, with no server. The root `src/routes/+layout.ts` sets `ssr = false`, `prerender = true` and `trailingSlash = 'always'`. Because of the trailing-slash setting, a pathname passed to `resolve()` or used as a `TxFlowLink.path` ends in a slash (`resolve('loan/close/')`), and the dashboard is `'/'`; the typed `Path` rejects other forms. A route with a parameter lists its pages in an `entries()` export in its `+page.ts`. To tell which page is showing, compare `page.route.id`, not `page.url.pathname`: on an IPFS gateway the pathname starts with `/ipfs/<cid>`. See the README's Deploying section.
+
+**Buttons**: Every raw `<button>` in a `.svelte` file has a `type`: without one it submits the form around it, and the collateral picker, the tabs and a modal's close button once started a flow that way. `ui/Button` defaults to `type="button"`. `tests/unit/architecture/buttonTypes.test.ts` fails on a bare `<button>`.
+
+**Layers**: Which `src/lib` directory may import which is the table in `tests/unit/architecture/layers.test.ts`, read bottom up (`utils` imports no other directory; `web3` only `abi`, `types` and `utils`; `stores` and `transactions` sit above the domain modules; `components` reach everything). The test fails on an import outside the table, and on an allowed edge nothing uses, so adding a directory or an edge is a deliberate edit of the table. The reason it exists: `transactions/index.ts` re-exports `txContext`, which imports the stores, so a domain module importing that barrel would close a cycle. Keep a shared helper in the lowest directory that can hold it (`troves/troveData.ts` is not in `transactions/` for that reason).
 
 **Imports**: `src/lib` is reached through the `#lib` subpath import declared in `package.json` (SvelteKit 3 no longer provides `$lib`). Specifiers need the full file path with extension (`#lib/utils/risk.js`, `#lib/stores/index.js`), relative ones too (`./chainIndex.js`; `./wallet.svelte.js` for a runes module), which `tests/unit/architecture/imports.test.ts` enforces. `src/config` is the exception: Node reads it as well, so it names `.ts`. Kit configuration lives in the `sveltekit()` plugin options in `vite.config.ts`; there is no `svelte.config.js`. Public env vars are declared in `src/env.ts` and imported from `$app/env/public`. `__BUILD_INFO__` (version, app commit, the submodule's pinned contracts commit) is inlined by `vite.config.ts` from `src/config/buildInfo.ts`; `vitest.config.ts` defines a fixed one for tests.
 
 ## Testing
 
-Tests in `tests/` mirror src structure. Uses vitest with jsdom. Mocks in `tests/mocks/` for SvelteKit modules (`$app/state`, `$app/navigation`, `$app/paths`, `$app/env/public`), aliased in `vitest.config.ts`.
+Uses vitest with jsdom. `tests/unit/` mirrors `src/lib` by directory, loosely (`tests/unit/architecture/` holds the repo-wide guards: layers, imports, branch registry, button types, icons, grid tracks, status colours). `tests/components/` mirrors `src/lib/components`, with the route tests under `tests/components/routes/` named by page. `tests/integration/` is flat, by topic: `<flow>-flow.test.ts` runs a flow's steps with mocked contract calls, `<store>-store.test.ts` drives a store, `txContext-*.test.ts` the transaction context. Mocks in `tests/mocks/` for SvelteKit modules (`$app/state`, `$app/navigation`, `$app/paths`, `$app/env/public`), aliased in `vitest.config.ts`.
+
+Flow tests stub the contract getters and `sendChecked`, but not the ABIs: `tests/mocks/realAbis.ts` hands back the real ABI (`web3/abis.ts`, which loads without the build's addresses) under placeholder addresses and encodes every mocked write against it, so a wrong function name, argument count or type fails the test. A route test that replaces `#lib/stores/index.js` types the replacement with `StoresMock` (`tests/mocks/storesMock.ts`), so a member that doesn't exist, or a renamed one, fails `bun run check` instead of mocking nothing. `tsconfig.json` has `noUnusedLocals` and `noUnusedParameters` on: dead code fails `bun run check`.
+
+A new test must be able to fail: prove it by breaking the code it covers and watching it fail, and don't write tests that echo a constant or a label.
 
 Browser tests live in `tests/e2e/` (`*.e2e.ts`, Playwright, `bun run e2e` after `bun run build`). They run every test at the root and under `/ipfs/bafytest/` against the `.env` RPC; `fixtures.ts` holds the EIP-6963 test wallet (records transactions, never sends; signs typed data with a local key when given one), `overrideState` (state overrides on every `eth_call`, and overridden `eth_getBalance` answers) and the `watched` page, which fails a test on an uncaught error or a CSP violation.
 
 ## Environment
 
-Copy `.env.example` to `.env`. Required: `PUBLIC_WALLET_CONNECT_PROJECT_ID`. Chain config and contract addresses are preconfigured for Ethereum mainnet.
+Copy `.env.example` to `.env`; it carries the Ethereum mainnet chain config and contract addresses. A variable `src/env.ts` declares without a default must be defined or the build stops with `env_invalid`, but a value may be empty, and three are empty in the example: `PUBLIC_WALLET_CONNECT_PROJECT_ID` (empty, reads work but AppKit isn't created, so no wallet can connect, and the read fallback to WalletConnect's RPC is off), `PUBLIC_SUBGRAPH_URL` (empty, the app runs on chain reads and a banner says the data is degraded) and `PUBLIC_CHAIN_RPC_URL` (empty, a public RPC is used). The README's Deploying section lists which values are compiled in and which `_app/env.js` supplies at runtime. The toolchain (Bun 1.4.2, Node 22.22.2 / 24.15.0 or newer) is in `package.json` `engines`.

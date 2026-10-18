@@ -8,8 +8,6 @@ import {
 	type Trove,
 	type TroveStatus
 } from '#lib/graphql/index.js';
-// By module path, not the $lib/transactions barrel: that barrel pulls in the
-// transaction context, which imports the troves store.
 import {
 	getLatestTroveData,
 	getTroveBatchManager,

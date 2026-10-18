@@ -10,8 +10,6 @@ import {
 	type FormattedTrove
 } from '#lib/graphql/index.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
-// By module path, not the $lib/transactions barrel: that barrel pulls in the
-// transaction context, which imports this store.
 import { TROVE_STATUS_ZOMBIE, type LatestTroveData } from '#lib/troves/troveData.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { findOwnerTroves, type OwnerTrove } from '#lib/troves/chainIndex.js';

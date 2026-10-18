@@ -12,7 +12,6 @@ import {
 	getUserAllocations,
 	getInitiativeCandidates,
 	getInitiativeStatuses,
-	isInitiativeStatusActive,
 	type GovernanceUserStates,
 	type OnchainUserAllocation
 } from '../governanceData.js';
@@ -24,6 +23,7 @@ import type {
 	TxFlowLink
 } from '../types.js';
 import type { Address, InitiativeStatus } from '#lib/types/index.js';
+import { isInitiativeStatusActive } from '#lib/governance/index.js';
 import { readUserProxyAddress } from '#lib/governance/userProxy.js';
 
 /**
