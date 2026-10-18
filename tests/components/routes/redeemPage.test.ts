@@ -14,6 +14,9 @@ let cleanup: (() => void) | null = null;
 let mockSimulate: ReturnType<typeof vi.fn>;
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let getPrice: ReturnType<typeof vi.fn>;
+// Whether the wallet is connected, and how its BOLD balance reads
+let connected: boolean;
+let readBalance: () => Promise<bigint>;
 const MOUNT_TEST_TIMEOUT = 30_000;
 
 async function mountPage() {
@@ -45,6 +48,8 @@ function setAmount(target: HTMLElement, value: string) {
 describe('redeem page', () => {
 	beforeEach(() => {
 		vi.resetModules();
+		connected = true;
+		readBalance = () => Promise.resolve(1000n * WAD);
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		getPrice = vi.fn(() => 2000);
 		mockSimulate = vi.fn().mockResolvedValue({
@@ -58,7 +63,9 @@ describe('redeem page', () => {
 				({
 					wallet: {
 						address: ACCOUNT,
-						isConnected: true,
+						get isConnected() {
+							return connected;
+						},
 						chainId: 1,
 						connect: vi.fn(),
 						onContextChange: () => () => {}
@@ -74,7 +81,7 @@ describe('redeem page', () => {
 		}));
 		vi.doMock('#lib/web3/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/web3/index.js')>()),
-			readBoldBalance: vi.fn().mockResolvedValue(1000n * WAD)
+			readBoldBalance: vi.fn(() => readBalance())
 		}));
 	});
 
@@ -262,4 +269,173 @@ describe('redeem page', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+	// What the amount field says, and what it lets through
+	describe('the amount field', () => {
+		const maxButton = (target: HTMLElement) =>
+			[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Max');
+		const redeemable = (amount: bigint) =>
+			mockSimulate.mockResolvedValue({
+				truncatedBold: amount,
+				feePct: 5n * 10n ** 15n,
+				collRedeemed: [WAD, 0n, 0n]
+			});
+
+		it(
+			'says when the amount is not a number, and simulates nothing',
+			async () => {
+				const target = await mountPage();
+				setAmount(target, '1.x');
+				await new Promise((resolve) => setTimeout(resolve, 600));
+
+				expect(target.textContent).toContain('Enter a number');
+				expect(mockSimulate).not.toHaveBeenCalled();
+				expect(redeemButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'fills in the BOLD balance for Max',
+			async () => {
+				const target = await mountPage();
+				await vi.waitFor(() => expect(maxButton(target)).toBeDefined());
+				maxButton(target)!.click();
+
+				await vi.waitFor(() =>
+					expect(target.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!.value).toBe(
+						'1000'
+					)
+				);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'says when the wallet holds less than the amount, and will not redeem it',
+			async () => {
+				redeemable(1500n * WAD);
+				const target = await mountPage();
+				setAmount(target, '1500');
+
+				await vi.waitFor(() => expect(target.textContent).toContain('Insufficient BOLD balance'));
+				await vi.waitFor(() => expect(mockSimulate).toHaveBeenCalled());
+				await new Promise((resolve) => setTimeout(resolve, 100));
+				expect(redeemButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// The simulation takes a moment; the shortfall doesn't wait for it
+		it(
+			'says when the wallet holds less than the amount before the simulation is in',
+			async () => {
+				mockSimulate.mockReturnValue(new Promise(() => {}));
+				const target = await mountPage();
+				setAmount(target, '1500');
+
+				await vi.waitFor(() => expect(target.textContent).toContain('Insufficient BOLD balance'));
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// A simulation that answers for an amount already typed over is not the
+		// answer awaited: the page is still simulating the new amount
+		it(
+			'keeps simulating when the answer is for an amount that has been typed over',
+			async () => {
+				let answerFirst!: (simulation: unknown) => void;
+				mockSimulate
+					.mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)))
+					.mockReturnValueOnce(new Promise(() => {}));
+				const target = await mountPage();
+				setAmount(target, '100');
+				await vi.waitFor(() => expect(mockSimulate).toHaveBeenCalledTimes(1), { timeout: 3000 });
+				setAmount(target, '200');
+				await vi.waitFor(() => expect(mockSimulate).toHaveBeenCalledTimes(2), { timeout: 3000 });
+				expect(target.textContent).toContain('Simulating redemption');
+
+				answerFirst({
+					truncatedBold: 100n * WAD,
+					feePct: 5n * 10n ** 15n,
+					collRedeemed: [WAD, 0n, 0n]
+				});
+				await new Promise((resolve) => setTimeout(resolve, 50));
+
+				expect(target.textContent).toContain('Simulating redemption');
+				expect(target.textContent).not.toContain('Preview unavailable');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'takes an amount equal to the balance',
+			async () => {
+				redeemable(1000n * WAD);
+				const target = await mountPage();
+				await vi.waitFor(() => expect(maxButton(target)).toBeDefined());
+				setAmount(target, '1000');
+
+				await vi.waitFor(() => expect(redeemButton(target).disabled).toBe(false), {
+					timeout: 3000
+				});
+				expect(target.textContent).not.toContain('Insufficient BOLD balance');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'does not judge the amount before the balance is read',
+			async () => {
+				readBalance = () => new Promise(() => {});
+				const target = await mountPage();
+				setAmount(target, '1500');
+				await new Promise((resolve) => setTimeout(resolve, 100));
+
+				expect(target.textContent).not.toContain('Insufficient BOLD balance');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'does not judge the amount for a wallet that is not connected',
+			async () => {
+				connected = false;
+				const target = await mountPage();
+				const web3 = await import('#lib/web3/index.js');
+				await vi.waitFor(() => expect(vi.mocked(web3.readBoldBalance)).toHaveBeenCalled());
+				setAmount(target, '1500');
+				await new Promise((resolve) => setTimeout(resolve, 100));
+
+				expect(target.textContent).not.toContain('Insufficient BOLD balance');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// The quote and the balance go stale in a page left open; both are read
+		// again every 12 seconds
+		it(
+			'reads the BOLD balance and simulates again every 12 seconds',
+			async () => {
+				vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+				try {
+					redeemable(100n * WAD);
+					const target = await mountPage();
+					setAmount(target, '100');
+					const web3 = await import('#lib/web3/index.js');
+					await vi.waitFor(() => expect(mockSimulate).toHaveBeenCalledTimes(1), { timeout: 3000 });
+					const reads = vi.mocked(web3.readBoldBalance).mock.calls.length;
+
+					vi.advanceTimersByTime(12_000);
+
+					await vi.waitFor(() => {
+						expect(vi.mocked(web3.readBoldBalance).mock.calls.length).toBe(reads + 1);
+						expect(mockSimulate).toHaveBeenCalledTimes(2);
+					});
+				} finally {
+					vi.useRealTimers();
+				}
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 });

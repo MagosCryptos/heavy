@@ -24,11 +24,10 @@
 		MAX_REDEEMABLE_TROVES,
 		type UrgentRedemptionRequest
 	} from '#lib/transactions/index.js';
-	import { readBoldBalance } from '#lib/web3/index.js';
+	import { RedeemAmount } from '#lib/forms/redeemAmount.svelte.js';
 	import { isWethBranch } from '#lib/web3/env.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { formatEther } from 'viem';
-	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 	import { poll } from '#lib/utils/poll.js';
 
 	// Display names per collateral symbol
@@ -68,18 +67,12 @@
 	}
 
 	// --- Form state
-	let redeemAmount = $state('');
+	const redeemInput = new RedeemAmount();
 	let slippagePercent = $state(URGENT_SLIPPAGE_DEFAULT_PERCENT);
 	let isManualMode = $state(false);
 	// Manual-mode trove picks; the selection table adds and removes in place.
 	const selected = new SvelteSet<bigint>();
 	const submit = new FlowAction();
-
-	// What the user typed, parsed exactly; 0 when it isn't a number (the
-	// field shows why, and nothing below accepts 0)
-	function parseAmount(value: string): bigint {
-		return parseDecimal(value) ?? 0n;
-	}
 
 	const slippage = $derived(clampUrgentSlippage(slippagePercent));
 
@@ -88,18 +81,9 @@
 
 	$effect(() =>
 		poll(() => {
-			boldBalance.refresh();
+			redeemInput.balance.refresh();
 			redeemable.refresh();
 		}, REFRESH_MS)
-	);
-
-	// --- User's BOLD balance gates submission and feeds the Max button
-	const boldBalance = new AsyncValue(
-		() => {
-			const account = wallet.address;
-			return account ? () => readBoldBalance(account) : null;
-		},
-		{ label: 'fetch BOLD balance' }
 	);
 
 	// --- Redeemable troves of the active branch. A refresh keeps the list
@@ -125,7 +109,7 @@
 
 	// --- Selection math
 	const trovesWithICR = $derived(addICRToTroves(redeemableTroves, rawPrice));
-	const requestedAmount = $derived(parseAmount(redeemAmount));
+	const requestedAmount = $derived(redeemInput.amount);
 
 	const selection = $derived(
 		isManualMode
@@ -157,12 +141,6 @@
 	const minCollateralDisplay = $derived(Number(formatEther(minCollateral)));
 
 	// --- Validation
-	const insufficientBalance = $derived(
-		wallet.isConnected &&
-			boldBalance.current !== null &&
-			selection.actualBoldToRedeem > boldBalance.current
-	);
-
 	const isValidRedeem = $derived(
 		wallet.isConnected &&
 			activeBranch !== null &&
@@ -170,8 +148,8 @@
 			selection.actualBoldToRedeem > 0n &&
 			minCollateral > 0n &&
 			rawPrice > 0n &&
-			boldBalance.current !== null &&
-			selection.actualBoldToRedeem <= boldBalance.current
+			redeemInput.balance.current !== null &&
+			selection.actualBoldToRedeem <= redeemInput.balance.current
 	);
 
 	async function handleRedeem() {
@@ -189,10 +167,9 @@
 			};
 			await txContext.startFlow(request, getUrgentRedemptionFlowDefinition(request), {
 				onSuccess: () => {
-					redeemAmount = '';
+					redeemInput.reset();
 					selected.clear();
 					isManualMode = false;
-					boldBalance.refresh();
 					redeemable.refresh();
 				}
 			});
@@ -224,15 +201,11 @@
 			{/if}
 
 			<AmountInput
-				bind:value={redeemAmount}
+				bind:value={redeemInput.text}
 				symbol="BOLD"
 				label="Redeem Amount"
-				maxValue={boldBalance.current !== null ? formatEther(boldBalance.current) : ''}
-				error={isInvalidNumber(redeemAmount)
-					? INVALID_NUMBER_MESSAGE
-					: insufficientBalance
-						? 'Insufficient BOLD balance'
-						: ''}
+				maxValue={redeemInput.max}
+				error={redeemInput.error(selection.actualBoldToRedeem)}
 			/>
 
 			{#if trovesState === 'error' && redeemableTroves.length === 0}

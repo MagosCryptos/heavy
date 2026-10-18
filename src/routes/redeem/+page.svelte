@@ -19,16 +19,10 @@
 		type RedeemBoldRequest,
 		type RedemptionQuote
 	} from '#lib/transactions/index.js';
-	import { readBoldBalance } from '#lib/web3/index.js';
+	import { RedeemAmount } from '#lib/forms/redeemAmount.svelte.js';
 	import { BRANCHES } from '#lib/web3/env.js';
-	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { formatEther } from 'viem';
-	import {
-		parseDecimal,
-		toFloat,
-		isInvalidNumber,
-		INVALID_NUMBER_MESSAGE
-	} from '#lib/utils/decimal.js';
+	import { toFloat } from '#lib/utils/decimal.js';
 	import { poll } from '#lib/utils/poll.js';
 
 	// Names of the tokens a redemption pays out, per collateral symbol. The
@@ -40,17 +34,12 @@
 		RETH: 'rETH'
 	};
 
-	let redeemAmount = $state('');
+	const redeemInput = new RedeemAmount();
 	let maxIterationsPerCollateral = $state(REDEMPTION_MAX_ITERATIONS_PER_COLL);
 	const submit = new FlowAction();
 	let showAdvanced = $state(false);
 
-	// What the user typed, parsed exactly; 0 when it isn't a number (the
-	// field shows why, and nothing below accepts 0)
-	function parseAmount(value: string): bigint {
-		return parseDecimal(value) ?? 0n;
-	}
-	const redeemValue = $derived(toFloat(parseAmount(redeemAmount)));
+	const redeemValue = $derived(toFloat(redeemInput.amount));
 
 	// The quote (simulation + balance) is refreshed while the page is open so
 	// a delayed submit doesn't carry a stale fee/floors; matches the reference
@@ -61,17 +50,8 @@
 	$effect(() =>
 		poll(() => {
 			refreshTick += 1;
-			boldBalance.refresh();
+			redeemInput.balance.refresh();
 		}, QUOTE_REFRESH_MS)
-	);
-
-	// User's BOLD balance gates submission and feeds the Max button
-	const boldBalance = new AsyncValue(
-		() => {
-			const account = wallet.address;
-			return account ? () => readBoldBalance(account) : null;
-		},
-		{ label: 'fetch BOLD balance' }
 	);
 
 	// Redemption simulation via RedemptionHelper.truncateRedemption:
@@ -86,7 +66,7 @@
 
 	$effect(() => {
 		void refreshTick;
-		const amount = parseAmount(redeemAmount);
+		const amount = redeemInput.amount;
 		const iterations = maxIterationsPerCollateral;
 		const seq = ++simulationSeq;
 
@@ -105,7 +85,7 @@
 				// outlive the next 12s refresh tick and remain perfectly valid
 				if (
 					seq > appliedSeq &&
-					amount === parseAmount(redeemAmount) &&
+					amount === redeemInput.amount &&
 					iterations === maxIterationsPerCollateral
 				) {
 					appliedSeq = seq;
@@ -124,19 +104,17 @@
 		return () => clearTimeout(timer);
 	});
 
-	const simulation = $derived(
-		simulationFor(quote, parseAmount(redeemAmount), maxIterationsPerCollateral)
-	);
+	const simulation = $derived(simulationFor(quote, redeemInput.amount, maxIterationsPerCollateral));
 	// The amount sent (capped when the iteration limit truncates), and whether
 	// anything is redeemable at all
 	const plan = $derived(
-		simulation !== null ? planRedemption(parseAmount(redeemAmount), simulation) : null
+		simulation !== null ? planRedemption(redeemInput.amount, simulation) : null
 	);
 
 	const feePercent = $derived(simulation ? redemptionRateToPercent(simulation.feePct) : null);
 	const feeBold = $derived(plan ? Number(formatEther(plan.feeBold)) : 0);
 	const isTruncated = $derived(plan?.isTruncated ?? false);
-	const submitAmount = $derived(plan?.submitAmount ?? parseAmount(redeemAmount));
+	const submitAmount = $derived(plan?.submitAmount ?? redeemInput.amount);
 	const nothingRedeemable = $derived(plan?.nothingRedeemable ?? false);
 	const truncatedBoldDisplay = $derived(
 		simulation ? Number(formatEther(simulation.truncatedBold)) : 0
@@ -167,16 +145,12 @@
 	const LARGE_REDEMPTION_THRESHOLD = 100000;
 	const isLargeRedemption = $derived(redeemValue >= LARGE_REDEMPTION_THRESHOLD);
 
-	const insufficientBalance = $derived(
-		wallet.isConnected && boldBalance.current !== null && submitAmount > boldBalance.current
-	);
-
 	// Validation: the simulation provides the slippage floors, so it must
 	// have loaded (for the current inputs) before a redemption can be
 	// submitted, it must have found something redeemable, and the user must
 	// hold the BOLD being sent
 	const isValidRedeem = $derived(
-		wallet.isConnected && plan !== null && canSubmitRedemption(plan, boldBalance.current)
+		wallet.isConnected && plan !== null && canSubmitRedemption(plan, redeemInput.balance.current)
 	);
 
 	async function handleRedeem() {
@@ -196,8 +170,7 @@
 			const flowDef = getRedeemBoldFlowDefinition(request);
 			await txContext.startFlow(request, flowDef, {
 				onSuccess: () => {
-					redeemAmount = '';
-					boldBalance.refresh();
+					redeemInput.reset();
 				}
 			});
 		});
@@ -219,15 +192,11 @@
 		{/if}
 
 		<AmountInput
-			bind:value={redeemAmount}
+			bind:value={redeemInput.text}
 			symbol="BOLD"
 			label="Redeem Amount"
-			maxValue={boldBalance.current !== null ? formatEther(boldBalance.current) : ''}
-			error={isInvalidNumber(redeemAmount)
-				? INVALID_NUMBER_MESSAGE
-				: insufficientBalance
-					? 'Insufficient BOLD balance'
-					: ''}
+			maxValue={redeemInput.max}
+			error={redeemInput.error(submitAmount)}
 		/>
 
 		<!-- Large redemption warning -->
