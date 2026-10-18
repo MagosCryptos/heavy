@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { writeContract } from '@wagmi/core';
+import { readContract, writeContract } from '@wagmi/core';
 import type {
 	OpenBorrowRequest,
 	AdjustTroveRequest,
@@ -50,7 +50,9 @@ import {
 	getSwitchBatchManagerFlowDefinition,
 	getRemoveFromBatchFlowDefinition,
 	getUpdateLeverageFlowDefinition,
-	getCloseLeverageFlowDefinition
+	getCloseLeverageFlowDefinition,
+	getAllocateVotingPowerFlowDefinition,
+	getClaimBribesFlowDefinition
 } from '#lib/transactions/flows/index.js';
 
 describe('Transaction Flow Definitions', () => {
@@ -287,6 +289,55 @@ describe('Transaction Flow Definitions', () => {
 	});
 });
 
+describe('governance flow success messages', () => {
+	const account = '0x1234567890123456789012345678901234567890' as const;
+	const initiatives = [
+		'0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+		'0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+	] as const;
+
+	const votes = (count: number) => {
+		const request = {
+			flowId: 'allocateVotingPower' as const,
+			account,
+			initiativesToReset: [],
+			initiatives: initiatives.slice(0, count),
+			votes: initiatives.slice(0, count).map(() => 1n),
+			vetoes: initiatives.slice(0, count).map(() => 0n)
+		};
+		return getAllocateVotingPowerFlowDefinition(request).getSuccessMessage(request);
+	};
+
+	it.each([
+		[0, 'Successfully reset all vote allocations'],
+		[1, 'Successfully allocated votes to 1 initiative'],
+		[2, 'Successfully allocated votes to 2 initiatives']
+	])('says what a vote on %i initiatives did', (count, message) => {
+		expect(votes(count)).toBe(message);
+	});
+
+	const bribes = (count: number) => {
+		const request = {
+			flowId: 'claimBribes' as const,
+			account,
+			claims: Array.from({ length: count }, () => ({
+				initiative: initiatives[0],
+				epoch: 1n,
+				prevLQTYAllocationEpoch: 0n,
+				prevTotalLQTYAllocationEpoch: 0n
+			}))
+		};
+		return getClaimBribesFlowDefinition(request).getSuccessMessage(request);
+	};
+
+	it.each([
+		[1, 'Successfully claimed bribes from 1 initiative'],
+		[3, 'Successfully claimed bribes from 3 initiatives']
+	])('says what claiming %i bribes did', (count, message) => {
+		expect(bribes(count)).toBe(message);
+	});
+});
+
 describe('Transaction Flow Steps', () => {
 	describe('OpenBorrow steps', () => {
 		it('creates step for ETH without approval', async () => {
@@ -462,6 +513,32 @@ describe('Transaction Flow Steps', () => {
 					functionName: 'claimCollateral'
 				});
 			}
+		});
+	});
+
+	describe('getCollateralSurplus', () => {
+		it("reads the account's surplus from the branch's CollSurplusPool", async () => {
+			const { getCollateralSurplus } =
+				await import('#lib/transactions/flows/claimCollateralSurplus.js');
+			const account = '0x1234567890123456789012345678901234567890';
+			vi.mocked(readContract).mockResolvedValueOnce(5n * 10n ** 17n);
+
+			expect(await getCollateralSurplus(2, account)).toBe(5n * 10n ** 17n);
+			expect(vi.mocked(readContract).mock.calls.at(-1)?.[1]).toMatchObject({
+				address: contractAddress('CollSurplusPool', 2),
+				functionName: 'getCollateral',
+				args: [account]
+			});
+		});
+
+		it('lets a failed read through, rather than reading it as no surplus', async () => {
+			const { getCollateralSurplus } =
+				await import('#lib/transactions/flows/claimCollateralSurplus.js');
+			vi.mocked(readContract).mockRejectedValueOnce(new Error('429'));
+
+			await expect(
+				getCollateralSurplus(0, '0x1234567890123456789012345678901234567890')
+			).rejects.toThrow('429');
 		});
 	});
 

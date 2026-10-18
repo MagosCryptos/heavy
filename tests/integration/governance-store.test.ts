@@ -726,6 +726,146 @@ describe('GovernanceStore Integration', () => {
 		});
 	});
 
+	describe('fetchCurrentEpochBribes', () => {
+		const WAD = 10n ** 18n;
+		const TOKEN_1 = '0xAAAAaaaaAAAAaaaaAAAAaaaaAAAAaaaaAAAAaaaa' as `0x${string}`;
+		const TOKEN_2 = '0xBBBBbbbbBBBBbbbbBBBBbbbbBBBBbbbbBBBBbbbb' as `0x${string}`;
+		const bribeInitiative = (address: `0x${string}`, bribeToken?: `0x${string}`) => ({
+			address,
+			name: address,
+			registered: true,
+			isBribeInitiative: true,
+			bribeToken
+		});
+
+		async function storeWith(initiatives: ReturnType<typeof bribeInitiative>[]) {
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+			governance.governanceState = {
+				epoch: 7n,
+				epochStart: 0n,
+				epochEnd: 604800n,
+				countedVoteLQTY: 0n,
+				countedVoteOffset: 0n
+			};
+			governance.initiatives = [
+				...initiatives,
+				{ address: INITIATIVE_2, name: 'Not a bribe', registered: true, isBribeInitiative: false }
+			];
+			return governance;
+		}
+
+		it("reads each bribe initiative's bribe for the epoch, with its token's symbol", async () => {
+			const governance = await storeWith([
+				bribeInitiative(INITIATIVE_1, TOKEN_1),
+				bribeInitiative('0x3333333333333333333333333333333333333333', TOKEN_2)
+			]);
+			mockReadContracts
+				.mockResolvedValueOnce([
+					{ status: 'success', result: [5n * WAD, 40n * WAD, 7n] },
+					{ status: 'success', result: [1n * WAD, 2n * WAD, 7n] }
+				])
+				.mockResolvedValueOnce([
+					{ status: 'success', result: 'WETH' },
+					{ status: 'success', result: 'USDC' }
+				]);
+
+			await governance.fetchCurrentEpochBribes();
+
+			const bribeCall = mockReadContracts.mock.calls[0]![1].contracts;
+			expect(
+				bribeCall.map((c: { functionName: string; args: unknown[] }) => [c.functionName, c.args])
+			).toEqual([
+				['bribeByEpoch', [7n]],
+				['bribeByEpoch', [7n]]
+			]);
+			expect(governance.initiativeBribes).toEqual({
+				[INITIATIVE_1]: {
+					address: INITIATIVE_1,
+					boldAmount: 5n * WAD,
+					tokenAmount: 40n * WAD,
+					tokenAddress: TOKEN_1,
+					tokenSymbol: 'WETH'
+				},
+				'0x3333333333333333333333333333333333333333': {
+					address: '0x3333333333333333333333333333333333333333',
+					boldAmount: 1n * WAD,
+					tokenAmount: 2n * WAD,
+					tokenAddress: TOKEN_2,
+					tokenSymbol: 'USDC'
+				}
+			});
+		});
+
+		it('calls a token whose symbol cannot be read Unknown, and a bribe with no token has none', async () => {
+			const governance = await storeWith([
+				bribeInitiative(INITIATIVE_1, TOKEN_1),
+				bribeInitiative('0x3333333333333333333333333333333333333333')
+			]);
+			mockReadContracts
+				.mockResolvedValueOnce([
+					{ status: 'success', result: [5n * WAD, 40n * WAD, 7n] },
+					{ status: 'success', result: [3n * WAD, 0n, 7n] }
+				])
+				.mockResolvedValueOnce([{ status: 'failure', error: new Error('no symbol()') }]);
+
+			await governance.fetchCurrentEpochBribes();
+
+			expect(governance.initiativeBribes[INITIATIVE_1]?.tokenSymbol).toBe('Unknown');
+			const tokenless = governance.initiativeBribes['0x3333333333333333333333333333333333333333'];
+			expect(tokenless?.boldAmount).toBe(3n * WAD);
+			expect(tokenless?.tokenAddress).toBeUndefined();
+			expect(tokenless?.tokenSymbol).toBeUndefined();
+		});
+
+		it('leaves out an initiative whose bribe could not be read', async () => {
+			const governance = await storeWith([
+				bribeInitiative(INITIATIVE_1),
+				bribeInitiative('0x3333333333333333333333333333333333333333')
+			]);
+			mockReadContracts.mockResolvedValueOnce([
+				{ status: 'failure', error: new Error('reverted') },
+				{ status: 'success', result: [3n * WAD, 0n, 7n] }
+			]);
+
+			await governance.fetchCurrentEpochBribes();
+
+			expect(Object.keys(governance.initiativeBribes)).toEqual([
+				'0x3333333333333333333333333333333333333333'
+			]);
+		});
+
+		it('reads nothing, and reports nothing, without an epoch or a bribe initiative', async () => {
+			const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+			const governance = await storeWith([]);
+			await governance.fetchCurrentEpochBribes();
+
+			governance.governanceState = null;
+			governance.initiatives = [bribeInitiative(INITIATIVE_1)];
+			await governance.fetchCurrentEpochBribes();
+
+			expect(mockReadContracts).not.toHaveBeenCalled();
+			expect(consoleError).not.toHaveBeenCalled();
+			consoleError.mockRestore();
+		});
+
+		it('keeps the bribes it had when a read throws', async () => {
+			const governance = await storeWith([bribeInitiative(INITIATIVE_1)]);
+			mockReadContracts.mockResolvedValueOnce([{ status: 'success', result: [5n * WAD, 0n, 7n] }]);
+			await governance.fetchCurrentEpochBribes();
+			const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+			mockReadContracts.mockRejectedValueOnce(new Error('rpc down'));
+
+			await governance.fetchCurrentEpochBribes();
+
+			expect(governance.initiativeBribes[INITIATIVE_1]?.boldAmount).toBe(5n * WAD);
+			expect(consoleError).toHaveBeenCalledWith(
+				'Failed to fetch current epoch bribes:',
+				expect.any(Error)
+			);
+			consoleError.mockRestore();
+		});
+	});
+
 	describe('fetchInitiativeVoteTotals', () => {
 		it('fetches vote totals for all initiatives', async () => {
 			const { governance } = await import('#lib/stores/governance.svelte.js');

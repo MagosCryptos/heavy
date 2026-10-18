@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 /**
  * The account page's balances, for any account. A token whose read failed
@@ -9,14 +9,87 @@ const VIEWED = '0x5555555555555555555555555555555555555555' as const;
 const WAD = 10n ** 18n;
 
 const getBalance = vi.fn();
+const readContract = vi.fn();
 const readContracts = vi.fn();
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@wagmi/core')>()),
 	getBalance: (...args: unknown[]) => getBalance(...args),
+	readContract: (...args: unknown[]) => readContract(...args),
 	readContracts: (...args: unknown[]) => readContracts(...args)
 }));
 
-const { readTokenBalances } = await import('#lib/web3/balances.js');
+const { readBoldBalance, readLqtyBalance, readCollateralBalance, readTokenBalances } =
+	await import('#lib/web3/balances.js');
+const { getBranchContract, getProtocolContract } = await import('#lib/web3/contracts.js');
+
+beforeEach(() => {
+	getBalance.mockReset();
+	readContract.mockReset();
+	readContracts.mockReset();
+});
+
+describe('single balances', () => {
+	it("reads the account's BOLD from the BOLD token", async () => {
+		readContract.mockResolvedValue(7n * WAD);
+
+		expect(await readBoldBalance(VIEWED)).toBe(7n * WAD);
+		expect(readContract).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				address: getProtocolContract('BoldToken').address,
+				functionName: 'balanceOf',
+				args: [VIEWED]
+			})
+		);
+	});
+
+	it("reads the account's LQTY from the LQTY token", async () => {
+		readContract.mockResolvedValue(9n * WAD);
+
+		expect(await readLqtyBalance(VIEWED)).toBe(9n * WAD);
+		expect(readContract).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				address: getProtocolContract('LqtyToken').address,
+				functionName: 'balanceOf',
+				args: [VIEWED]
+			})
+		);
+	});
+
+	// The ETH branch is opened through the raw-ETH zapper
+	it('reads native ETH as the ETH branch collateral', async () => {
+		getBalance.mockResolvedValue({ value: 3n * WAD });
+
+		expect(await readCollateralBalance(0, VIEWED)).toBe(3n * WAD);
+		expect(getBalance).toHaveBeenCalledWith(expect.anything(), { address: VIEWED });
+		expect(readContract).not.toHaveBeenCalled();
+	});
+
+	it.each([1, 2] as const)(
+		"reads a liquid staking branch's collateral token (%i)",
+		async (branch) => {
+			readContract.mockResolvedValue(4n * WAD);
+
+			expect(await readCollateralBalance(branch, VIEWED)).toBe(4n * WAD);
+			expect(readContract).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.objectContaining({
+					address: getBranchContract(branch, 'CollToken').address,
+					functionName: 'balanceOf',
+					args: [VIEWED]
+				})
+			);
+			expect(getBalance).not.toHaveBeenCalled();
+		}
+	);
+
+	it('does not read a failed balance as zero', async () => {
+		readContract.mockRejectedValue(new Error('429'));
+
+		await expect(readBoldBalance(VIEWED)).rejects.toThrow('429');
+	});
+});
 
 describe('readTokenBalances', () => {
 	it("reads the account's tokens in one multicall, and a failed one is null", async () => {

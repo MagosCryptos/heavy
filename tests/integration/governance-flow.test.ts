@@ -262,6 +262,45 @@ describe('Allocate Voting Power Flow Integration', () => {
 		expect(call.args).toEqual([[], [INIT_A, INIT_C], [100n, 0n], [0n, 50n]]);
 	});
 
+	// B has neither a vote nor a veto, so it is dropped; the missing entry for C
+	// counts as none
+	it.each([
+		[
+			'votes',
+			{ votes: [100n], vetoes: [0n, 0n, 25n] },
+			[
+				[100n, 0n],
+				[0n, 25n]
+			]
+		],
+		[
+			'vetoes',
+			{ votes: [100n, 0n, 30n], vetoes: [0n] },
+			[
+				[100n, 30n],
+				[0n, 0n]
+			]
+		]
+	] as const)(
+		'counts an entry missing from a shorter list of %s as none',
+		async (_name, lists, [votes, vetoes]) => {
+			mockSubgraph({ globalInitiatives: [INIT_A, INIT_B, INIT_C] });
+			mockReadContracts.mockResolvedValueOnce([
+				allocation(0n, 0n),
+				allocation(0n, 0n),
+				allocation(0n, 0n)
+			]);
+
+			const call = await executeAllocate({
+				initiatives: [INIT_A, INIT_B, INIT_C],
+				votes: [...lists.votes],
+				vetoes: [...lists.vetoes]
+			});
+
+			expect(call.args).toEqual([[], [INIT_A, INIT_C], votes, vetoes]);
+		}
+	);
+
 	it('propagates on-chain allocation read failures instead of sending a partial reset list', async () => {
 		mockSubgraph({ globalInitiatives: [INIT_A] });
 		mockReadContracts.mockRejectedValueOnce(new Error('rpc down'));
