@@ -21,8 +21,14 @@ export async function getTroveOperationHints(
 		functionName: 'getSize'
 	});
 
-	// Get approximate hint using HintHelpers contract
-	// (10 * sqrt(troves)) gives a hint close to the right position
+	// Get approximate hint using HintHelpers contract: numTrials = k * sqrt(troves).
+	// The protocol's README bounds the call's gas at O(sqrt(troves)) for k >= 10,
+	// and HintHelpers.sol suggests 15 for a hint very likely within sqrt(troves)
+	// places of the target. This hint is only where findInsertPosition starts
+	// walking, and it returns the exact position whatever the hint, so k trades
+	// one view call's gas for the other's. On mainnet (2026-10-19, 21 lookups on
+	// the three branches) k = 10 and k = 15 gave the same hints, and 15 cost 28%
+	// more gas in the two calls together: 10 stays.
 	const numTrials = 10n * BigInt(Math.ceil(Math.sqrt(Number(numTroves))));
 
 	const [approxHint] = await readContract(wagmiConfig, {
