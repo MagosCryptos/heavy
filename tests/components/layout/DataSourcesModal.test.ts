@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
  * reloads. Upstream saved any http(s) URL as typed.
  */
 
-const OWN_SUBGRAPH = 'https://api.studio.thegraph.com/query/1/bold-mine/version/latest';
+const OWN_SUBGRAPH = 'https://gateway.thegraph.com/api/my-key/subgraphs/id/BoldSubgraphId';
 
 let dataSources: { open: boolean; rpcOverride: string | null; subgraphOverride: string | null };
 let verifyRpc: ReturnType<typeof vi.fn>;
@@ -124,6 +124,32 @@ describe('DataSourcesModal', () => {
 		);
 		expect(writeDataSources).not.toHaveBeenCalled();
 		expect(reloadPage).not.toHaveBeenCalled();
+	});
+
+	it('refuses another subgraph on the app’s gateway, without asking it anything', async () => {
+		const { target, flushSync } = await mountModal();
+		const field = type(
+			target,
+			'Subgraph URL',
+			'https://gateway.thegraph.com/api/my-key/subgraphs/id/AnotherSubgraphId'
+		);
+		flushSync();
+
+		submitButton(target).click();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		flushSync();
+
+		expect(field.textContent).toContain('That is a different subgraph.');
+		expect(verifySubgraph).not.toHaveBeenCalled();
+		expect(writeDataSources).not.toHaveBeenCalled();
+		expect(reloadPage).not.toHaveBeenCalled();
+	});
+
+	it('says the subgraph has to be the app’s own, with the user’s key', async () => {
+		const { target } = await mountModal();
+		expect(target.textContent?.replace(/\s+/g, ' ')).toContain(
+			'Yours has to be the app’s subgraph on https://gateway.thegraph.com, with your own key.'
+		);
 	});
 
 	it('checks a subgraph on the app’s gateway and keeps the stored RPC as it is', async () => {

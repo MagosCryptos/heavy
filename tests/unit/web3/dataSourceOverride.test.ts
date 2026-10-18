@@ -9,8 +9,8 @@ import {
 	writeDataSources
 } from '#lib/web3/dataSourceOverride.js';
 
-// The test env's subgraph: https://api.studio.thegraph.com/query/42403/bold/version/latest
-const OWN_SUBGRAPH = 'https://api.studio.thegraph.com/query/1/bold-mine/version/latest';
+// The test env's subgraph: https://gateway.thegraph.com/api/test-key/subgraphs/id/BoldSubgraphId
+const OWN_SUBGRAPH = 'https://gateway.thegraph.com/api/my-key/subgraphs/id/BoldSubgraphId';
 
 const ACCEPTED_RPCS = [
 	'https://ethereum-rpc.publicnode.com',
@@ -50,17 +50,64 @@ describe('checkRpcUrl', () => {
 });
 
 describe('checkSubgraphUrl', () => {
-	it('accepts a subgraph on the configured one’s origin', () => {
+	it('accepts the configured subgraph with the user’s own key', () => {
 		expect(checkSubgraphUrl(` ${OWN_SUBGRAPH} `)).toEqual({ ok: true, url: OWN_SUBGRAPH });
 	});
 
 	it.each([
-		['https://subgraph.attacker.example/bold', 'has to be on https://api.studio.thegraph.com'],
-		['http://api.studio.thegraph.com/query/1/bold', 'Enter an https:// URL.'],
-		['https://api.studio.thegraph.com:8443/query/1/bold', 'has to be on']
+		['a trailing slash', `${OWN_SUBGRAPH}/`],
+		['no key in the path', 'https://gateway.thegraph.com/api/subgraphs/id/BoldSubgraphId']
+	])('accepts the configured subgraph with %s', (_name, url) => {
+		expect(checkSubgraphUrl(url).ok).toBe(true);
+	});
+
+	it.each([
+		['https://subgraph.attacker.example/bold', 'has to be on https://gateway.thegraph.com'],
+		['http://gateway.thegraph.com/api/k/subgraphs/id/BoldSubgraphId', 'Enter an https:// URL.'],
+		['https://gateway.thegraph.com:8443/api/k/subgraphs/id/BoldSubgraphId', 'has to be on']
 	])('refuses %s', (url, error) => {
 		const result = checkSubgraphUrl(url);
 		expect(!result.ok && result.error).toContain(error);
+	});
+
+	// The gateway serves every published subgraph: the origin alone let a
+	// hostile copy that lists other troves, delegates and rates be saved
+	it.each([
+		['another subgraph id', 'https://gateway.thegraph.com/api/my-key/subgraphs/id/AnotherId'],
+		[
+			'a deployment of that name',
+			'https://gateway.thegraph.com/api/k/deployments/id/BoldSubgraphId'
+		],
+		['the id as a key', 'https://gateway.thegraph.com/api/BoldSubgraphId/subgraphs/id/AnotherId'],
+		['a longer id', 'https://gateway.thegraph.com/api/k/subgraphs/id/BoldSubgraphIdX'],
+		['a path after the id', 'https://gateway.thegraph.com/api/k/subgraphs/id/BoldSubgraphId/more'],
+		['no id at all', 'https://gateway.thegraph.com/api/my-key'],
+		// Dot segments resolve before the check
+		['a dot segment', 'https://gateway.thegraph.com/api/k/subgraphs/id/BoldSubgraphId/../AnotherId']
+	])('refuses %s on the configured origin', (_name, url) => {
+		const result = checkSubgraphUrl(url);
+		expect(result.ok).toBe(false);
+		expect(!result.ok && result.error).toContain('different subgraph');
+	});
+
+	it('pins the whole path of a URL that has no key to change', async () => {
+		vi.resetModules();
+		vi.doMock('$app/env/public', async (importOriginal) => ({
+			...(await importOriginal<Record<string, string>>()),
+			PUBLIC_SUBGRAPH_URL: 'https://api.studio.thegraph.com/query/42403/bold/version/latest'
+		}));
+		try {
+			const m = await import('#lib/web3/dataSourceOverride.js');
+			expect(
+				m.checkSubgraphUrl('https://api.studio.thegraph.com/query/42403/bold/version/latest').ok
+			).toBe(true);
+			expect(
+				m.checkSubgraphUrl('https://api.studio.thegraph.com/query/1/bold-mine/version/latest').ok
+			).toBe(false);
+		} finally {
+			vi.doUnmock('$app/env/public');
+			vi.resetModules();
+		}
 	});
 });
 

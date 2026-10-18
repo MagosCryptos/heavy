@@ -8,7 +8,7 @@ export const PUBLIC_CHAIN_BLOCK_EXPLORER = 'Etherscan|https://etherscan.io';
 export const PUBLIC_CHAIN_CURRENCY = 'Ether|ETH|18';
 export const PUBLIC_WALLET_CONNECT_PROJECT_ID = 'test-project-id';
 export const PUBLIC_SUBGRAPH_URL =
-	'https://api.studio.thegraph.com/query/42403/bold/version/latest';
+	'https://gateway.thegraph.com/api/test-key/subgraphs/id/BoldSubgraphId';
 export const PUBLIC_DATA_SOURCES_ANY_HOST = '';
 
 // Protocol contracts (mock addresses)

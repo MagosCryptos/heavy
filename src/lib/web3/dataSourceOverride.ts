@@ -6,10 +6,13 @@
 //
 // Upstream saves any http(s) URL. Here an RPC must be https, on the hosts the
 // page's CSP allows (config/rpcAllowList.ts), and answer eth_chainId with
-// this chain's id; a subgraph must be on the configured subgraph's origin and
-// answer like the BOLD subgraph. A build with PUBLIC_DATA_SOURCES_ANY_HOST
-// takes any https host for both. A stored value is checked again at load,
-// so one a later build no longer allows is ignored.
+// this chain's id; a subgraph must be the configured subgraph (its id) on the
+// configured origin, with the user's own key, and answer like the BOLD
+// subgraph. A build with PUBLIC_DATA_SOURCES_ANY_HOST takes any https host for
+// both. A stored value is checked again at load, so one a later build no
+// longer allows is ignored, and none applies on a shared IPFS gateway path,
+// where another site can write this origin's storage. A stored RPC is also
+// checked against the chain at boot (dataSources store).
 
 import { PUBLIC_DATA_SOURCES_ANY_HOST, PUBLIC_SUBGRAPH_URL } from '$app/env/public';
 import { isAllowedRpcHost } from '../../config/rpcAllowList.js';
@@ -35,6 +38,27 @@ function parseHttps(text: string): URL | null {
 export function configuredSubgraphOrigin(): string | null {
 	try {
 		return PUBLIC_SUBGRAPH_URL ? new URL(PUBLIC_SUBGRAPH_URL).origin : null;
+	} catch {
+		return null;
+	}
+}
+
+// The Graph's gateway serves anyone's published subgraph on one origin:
+// /api/<key>/subgraphs/id/<id> (or /deployments/id/<Qm…>, or no key when it is
+// sent in a header). What names the subgraph is the part after the key, so a
+// user may change the key but not the id. Any other URL shape (a Studio query
+// URL) has no key to change, and its whole path names it.
+const GATEWAY_PATH = /^\/api\/(?:[^/]+\/)?((?:subgraphs|deployments)\/id\/[^/]+)\/?$/;
+
+/** What names the subgraph at `url`: its id on the gateway, else its path */
+export function subgraphIdentity(url: URL): string {
+	return GATEWAY_PATH.exec(url.pathname)?.[1] ?? url.pathname;
+}
+
+/** The identity of the subgraph the build is configured with, or null */
+export function configuredSubgraphIdentity(): string | null {
+	try {
+		return PUBLIC_SUBGRAPH_URL ? subgraphIdentity(new URL(PUBLIC_SUBGRAPH_URL)) : null;
 	} catch {
 		return null;
 	}
@@ -75,6 +99,14 @@ export function checkSubgraphUrl(text: string): UrlCheck {
 			error: origin
 				? `The subgraph has to be on ${origin}, like the app’s own.`
 				: 'This build doesn’t take a custom subgraph.'
+		};
+	}
+	// The gateway serves every published subgraph, so the origin alone would
+	// let a copy that lists other troves, delegates and rates stand in
+	if (!ANY_HOST && subgraphIdentity(url) !== configuredSubgraphIdentity()) {
+		return {
+			ok: false,
+			error: 'That is a different subgraph. Use the app’s own subgraph, with your key.'
 		};
 	}
 	return { ok: true, url: url.href };

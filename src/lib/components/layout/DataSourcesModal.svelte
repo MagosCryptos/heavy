@@ -115,7 +115,7 @@
 			<p class="hint">
 				{dataSources.subgraphOverride ? 'Using your subgraph.' : "Using the app's subgraph."}
 				{#if !ANY_HOST && subgraphOrigin}
-					Yours has to be on {subgraphOrigin}, with your own key.
+					Yours has to be the app’s subgraph on {subgraphOrigin}, with your own key.
 				{/if}
 			</p>
 		</div>
