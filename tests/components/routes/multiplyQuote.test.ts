@@ -31,6 +31,11 @@ const delegate: Delegate = {
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockCalculateLeverageParams: ReturnType<typeof vi.fn>;
+let mockPredictFee: ReturnType<typeof vi.fn>;
+// The collateral's live price (null = none) and the wallet's ETH, for the gates
+let livePrice: number | null;
+let isShutdown: boolean;
+let ethBalance: bigint | undefined;
 let collateral = 'eth';
 // The branch's totals in the safety-mode store; null = never read
 let branchTotals: BranchTotals | null;
@@ -118,6 +123,10 @@ describe('multiply form: preview and submit from the quote', () => {
 		branchTotals = null;
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		mockCalculateLeverageParams = vi.fn();
+		mockPredictFee = vi.fn().mockResolvedValue(0n);
+		livePrice = 2000;
+		isShutdown = false;
+		ethBalance = undefined;
 
 		vi.doMock('$app/state', () => ({
 			page: {
@@ -139,10 +148,13 @@ describe('multiply form: preview and submit from the quote', () => {
 						isConnected: true,
 						chainId: 1,
 						connect: vi.fn(),
-						onContextChange: () => () => {}
+						onContextChange: () => () => {},
+						get ethBalance() {
+							return ethBalance;
+						}
 					},
-					prices: { getPrice: () => 2000, isStale: () => priceIsStale },
-					shutdown: { isBranchShutdown: () => false },
+					prices: { getPrice: () => livePrice, isStale: () => priceIsStale },
+					shutdown: { isBranchShutdown: () => isShutdown },
 					safetyMode: { getBranchTotals: () => branchTotals },
 					protocolStats: {
 						loading: false,
@@ -169,7 +181,7 @@ describe('multiply form: preview and submit from the quote', () => {
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
-			predictOpenUpfrontFeeFor: vi.fn().mockResolvedValue(0n),
+			predictOpenUpfrontFeeFor: mockPredictFee,
 			getOpenLeverageFlowDefinition: vi.fn(() => ({
 				title: 'Open',
 				getSteps: vi.fn(),
@@ -384,6 +396,339 @@ describe('multiply form: preview and submit from the quote', () => {
 				release(true);
 				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
 				expect(deposit(target)!.disabled).toBe(false);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
+	// What decides whether the position can be opened, each pinned on its own
+	// (backlog N45: the logic is about to move out of the page)
+	describe('what lets the position be opened', () => {
+		// 5 ETH at 2x on a $2,000 oracle: 10 ETH against 10,000 BOLD, 200%
+		const quoted = (overrides: Partial<{ boldAmount: bigint }> = {}) => ({
+			flashLoanAmount: 5n * E18,
+			boldAmount: 10_000n * E18,
+			totalDeposit: 10n * E18,
+			priceImpact: 0.001,
+			...overrides
+		});
+
+		async function ready(deposit_ = '5') {
+			mockCalculateLeverageParams.mockResolvedValue(quoted());
+			const target = await mountPage();
+			setInput(deposit(target), deposit_);
+			setInput(target.querySelector('input[type="range"]'), '2');
+			return target;
+		}
+		const open = async (target: HTMLElement) =>
+			vi.waitFor(() => expect(submitButton(target).disabled).toBe(false), QUOTE_WAIT);
+		// The quote is taken once typing pauses; a button disabled before it
+		// arrives says nothing about the gate under test. The debt row is no
+		// sign of it (the oracle estimate gives the same figure), the price
+		// impact is.
+		const quoteLanded = (target: HTMLElement) =>
+			vi.waitFor(() => expect(summaryValue(target, 'Price Impact')).toBe('0.10 %'), QUOTE_WAIT);
+		const maxButton = (target: HTMLElement) =>
+			[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Max')!;
+
+		it(
+			'can be opened when nothing is wrong',
+			async () => {
+				await open(await ready());
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		describe('Max', () => {
+			it(
+				'leaves the gas deposit and some for gas on the ETH branch',
+				async () => {
+					const target = await mountPage();
+					await vi.waitFor(() => expect(maxButton(target)).toBeDefined());
+
+					maxButton(target).click();
+					await tick();
+
+					// 100 ETH, less the 0.0375 ETH gas deposit and 0.01 ETH for gas
+					expect(deposit(target)!.value).toBe('99.9525');
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'is the whole token balance on an LST branch',
+				async () => {
+					collateral = 'wsteth';
+					const target = await mountPage();
+					await vi.waitFor(() => expect(maxButton(target)).toBeDefined());
+
+					maxButton(target).click();
+					await tick();
+
+					expect(deposit(target)!.value).toBe('100');
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+		});
+
+		describe('the deposit', () => {
+			it(
+				'must leave room for the gas deposit on the ETH branch',
+				async () => {
+					const target = await ready('100');
+					await vi.waitFor(() =>
+						expect(target.textContent).toContain('also takes a 0.0375 ETH gas deposit')
+					);
+					await quoteLanded(target);
+					expect(submitButton(target).disabled).toBe(true);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'must not be more than the wallet holds',
+				async () => {
+					const target = await ready('100.5');
+					await vi.waitFor(() => expect(target.textContent).toContain('Insufficient ETH balance'));
+					await quoteLanded(target);
+					expect(submitButton(target).disabled).toBe(true);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'needs the gas deposit in ETH on top of the token on an LST branch',
+				async () => {
+					collateral = 'wsteth';
+					ethBalance = 10n ** 16n; // 0.01 ETH
+					const target = await ready();
+					await vi.waitFor(() => expect(target.textContent).toContain('Not enough ETH'));
+					await quoteLanded(target);
+					expect(submitButton(target).disabled).toBe(true);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+		});
+
+		describe('the branch of the page', () => {
+			it(
+				'reads the LST balance as a token, not the wallet’s ETH',
+				async () => {
+					collateral = 'wsteth';
+					await mountPage();
+					const { getBalance, readContract } = await import('@wagmi/core');
+
+					await vi.waitFor(() =>
+						expect(vi.mocked(readContract)).toHaveBeenCalledWith(
+							expect.anything(),
+							expect.objectContaining({ functionName: 'balanceOf' })
+						)
+					);
+					expect(vi.mocked(getBalance)).not.toHaveBeenCalled();
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'predicts the upfront fee on that branch',
+				async () => {
+					collateral = 'reth';
+					await ready();
+
+					await vi.waitFor(() => expect(mockPredictFee).toHaveBeenCalled(), QUOTE_WAIT);
+					expect(mockPredictFee.mock.calls[0]![0]).toBe(2);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'sends an unknown collateral to the ETH form',
+				async () => {
+					collateral = 'doge';
+					await mountPage();
+					const { goto } = await import('$app/navigation');
+
+					await vi.waitFor(() =>
+						expect(vi.mocked(goto)).toHaveBeenCalledWith('/multiply/eth/', { replace: true })
+					);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+		});
+
+		describe('risk', () => {
+			it(
+				'never opens a position that is already liquidatable',
+				async () => {
+					// 10 ETH ($20,000) against 21,000 BOLD: 95%, under the 110% minimum
+					mockCalculateLeverageParams.mockResolvedValue(quoted({ boldAmount: 21_000n * E18 }));
+					const target = await mountPage();
+					setInput(deposit(target), '5');
+					setInput(target.querySelector('input[type="range"]'), '2');
+					await vi.waitFor(
+						() => expect(summaryValue(target, 'Debt')).toBe('21,000.00 BOLD'),
+						QUOTE_WAIT
+					);
+
+					expect(target.querySelector('input[type="checkbox"]')).toBeNull();
+					expect(submitButton(target).disabled).toBe(true);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+		});
+
+		describe('the rate', () => {
+			// After the deposit and the liquidation price
+			const rateInput = (target: HTMLElement) =>
+				[...target.querySelectorAll<HTMLInputElement>('input[inputmode="decimal"]')].at(-1)!;
+
+			it.each(['0', '0.1', '251', '5.x'])(
+				'refuses a typed rate of %s',
+				async (rate) => {
+					const target = await ready();
+					await open(target);
+
+					setInput(rateInput(target), rate);
+					await tick();
+
+					expect(submitButton(target).disabled).toBe(true);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'wants a delegate picked once Delegate is chosen, and then lets it open',
+				async () => {
+					const target = await ready();
+					await open(target);
+
+					clickButton(target, 'Delegate');
+					await tick();
+					expect(submitButton(target).disabled).toBe(true);
+
+					await pickDelegate(target);
+					await open(target);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'predicts the fee for the delegate’s batch, not a plain rate',
+				async () => {
+					const target = await ready();
+					await open(target);
+					await pickDelegate(target);
+
+					await vi.waitFor(
+						() =>
+							expect(mockPredictFee).toHaveBeenCalledWith(
+								0,
+								10_000n * E18,
+								50_000000000000000n,
+								DELEGATE_ADDRESS
+							),
+						QUOTE_WAIT
+					);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+		});
+
+		describe('what the page does not know', () => {
+			it(
+				'cannot open on a shut-down branch',
+				async () => {
+					isShutdown = true;
+					const target = await ready();
+					await tick();
+
+					// No quote is taken for a shut-down branch either
+					expect(submitButton(target).disabled).toBe(true);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			// Without a price the collateral is worth nothing to the page, which is
+			// no shortfall against the batch's minimum
+			it(
+				'does not call a missing price a shortfall for a delegated open',
+				async () => {
+					livePrice = null;
+					const target = await ready();
+					await pickDelegate(target);
+					await vi.waitFor(
+						() => expect(mockCalculateLeverageParams).toHaveBeenCalled(),
+						QUOTE_WAIT
+					);
+					await tick();
+
+					expect(target.textContent).toContain('Price Unavailable');
+					expect(target.textContent).not.toContain('Not enough collateral for a batch');
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'cannot open without a live price',
+				async () => {
+					livePrice = null;
+					const target = await ready();
+					// The summary is hidden without a price; the quote still lands
+					await vi.waitFor(
+						() => expect(mockCalculateLeverageParams).toHaveBeenCalled(),
+						QUOTE_WAIT
+					);
+					await tick();
+
+					expect(submitButton(target).disabled).toBe(true);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+		});
+
+		// A figure that flickers to a dash on every change reads as a failure
+		it(
+			'keeps the last upfront fee on screen while the next one is predicted',
+			async () => {
+				mockPredictFee.mockResolvedValueOnce(100n * E18);
+				const target = await ready();
+				await vi.waitFor(
+					() => expect(summaryValue(target, 'Upfront Fee')).toBe('100.00 BOLD'),
+					QUOTE_WAIT
+				);
+
+				mockPredictFee.mockReturnValueOnce(new Promise(() => {}));
+				mockCalculateLeverageParams.mockResolvedValue(quoted({ boldAmount: 10_500n * E18 }));
+				setInput(deposit(target), '5.1');
+				await vi.waitFor(() => expect(mockPredictFee).toHaveBeenCalledTimes(2), QUOTE_WAIT);
+
+				expect(summaryValue(target, 'Upfront Fee')).toBe('100.00 BOLD');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// The branch is judged with the fee the position will be charged
+		it(
+			'counts the upfront fee when it checks the branch’s collateral ratio',
+			async () => {
+				// 1,000 ETH at $2,000 against 1,336,000 BOLD: 149.7%. This position adds
+				// 10 ETH against 10,000 BOLD and leaves 150.07%: just over. A 1,000 BOLD
+				// fee takes it to 149.96%.
+				branchTotals = {
+					totalColl: 1000n * E18,
+					totalDebt: 1_336_000n * E18,
+					price: 2000n * E18,
+					ccr: 15n * 10n ** 17n
+				};
+				mockPredictFee.mockResolvedValue(1000n * E18);
+				const target = await ready();
+
+				await vi.waitFor(
+					() => expect(target.textContent).toContain('Branch collateral ratio too low'),
+					QUOTE_WAIT
+				);
+				await quoteLanded(target);
+				expect(submitButton(target).disabled).toBe(true);
 			},
 			MOUNT_TEST_TIMEOUT
 		);

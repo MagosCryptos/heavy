@@ -35,6 +35,8 @@ let ethBalance: bigint | undefined;
 // The ETH branch's totals in the safety-mode store; null = never read
 let branchTotals: BranchTotals | null;
 let priceIsStale = false;
+let isShutdown = false;
+let priceMissing = false;
 let cleanup: (() => void) | null = null;
 
 // Mounting a route page pulls the whole form tree.
@@ -106,6 +108,8 @@ describe('borrow form: typed amounts to calldata', () => {
 		collateral = 'eth';
 		ethBalance = undefined;
 		branchTotals = null;
+		isShutdown = false;
+		priceMissing = false;
 
 		vi.doMock('$app/state', () => ({
 			page: {
@@ -132,8 +136,11 @@ describe('borrow form: typed amounts to calldata', () => {
 							return ethBalance;
 						}
 					},
-					prices: { formattedPrices: { ETH: 2500, WSTETH: 3000 }, isStale: () => priceIsStale },
-					shutdown: { isBranchShutdown: () => false },
+					prices: {
+						formattedPrices: priceMissing ? {} : { ETH: 2500, WSTETH: 3000 },
+						isStale: () => priceIsStale
+					},
+					shutdown: { isBranchShutdown: () => isShutdown },
 					safetyMode: { getBranchTotals: () => branchTotals },
 					protocolStats: {
 						loading: false,
@@ -490,6 +497,252 @@ describe('borrow form: typed amounts to calldata', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+
+	// What decides whether Open is offered, each pinned on its own (backlog
+	// N45: the logic is about to move out of the page)
+	describe('what lets the loan be opened', () => {
+		const maxButton = (target: HTMLElement) =>
+			[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Max')!;
+		const depositInput = (target: HTMLElement) =>
+			target.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!;
+		const acknowledge = (target: HTMLElement) =>
+			target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+
+		describe('Max', () => {
+			it(
+				'leaves the gas deposit and some for gas on the ETH branch',
+				async () => {
+					const target = await mountPage();
+					await vi.waitFor(() => expect(maxButton(target)).toBeDefined());
+
+					maxButton(target).click();
+					await tick();
+
+					// 100 ETH, less the 0.0375 ETH gas deposit and 0.01 ETH for gas
+					expect(depositInput(target).value).toBe('99.9525');
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'is the whole token balance on an LST branch',
+				async () => {
+					collateral = 'wsteth';
+					const target = await mountPage();
+					await vi.waitFor(() => expect(maxButton(target)).toBeDefined());
+
+					maxButton(target).click();
+					await tick();
+
+					expect(depositInput(target).value).toBe('100');
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+		});
+
+		describe('the branch of the page', () => {
+			it(
+				'reads the LST balance as a token, not the wallet’s ETH',
+				async () => {
+					collateral = 'wsteth';
+					await mountPage();
+					const { getBalance, readContract } = await import('@wagmi/core');
+
+					await vi.waitFor(() =>
+						expect(vi.mocked(readContract)).toHaveBeenCalledWith(
+							expect.anything(),
+							expect.objectContaining({ functionName: 'balanceOf' })
+						)
+					);
+					expect(vi.mocked(getBalance)).not.toHaveBeenCalled();
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'predicts the upfront fee on that branch',
+				async () => {
+					collateral = 'reth';
+					const target = await mountPage();
+					fill(target, ['1', '2000', '5']);
+
+					await vi.waitFor(() => expect(mockPredictFee).toHaveBeenCalled(), { timeout: 2000 });
+					expect(mockPredictFee.mock.calls[0]![0]).toBe(2);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'sends an unknown collateral to the ETH form',
+				async () => {
+					collateral = 'doge';
+					await mountPage();
+					const { goto } = await import('$app/navigation');
+
+					await vi.waitFor(() =>
+						expect(vi.mocked(goto)).toHaveBeenCalledWith('/borrow/eth/', { replace: true })
+					);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+		});
+
+		describe('risk', () => {
+			it(
+				'needs the risk acknowledged for a loan that is only at risk',
+				async () => {
+					const target = await mountPage();
+					// $2,500 against 2,157 BOLD: 115.9%, over the 110% minimum
+					fill(target, ['1', '2157', '5']);
+					await tick();
+					expect(submitButton(target).disabled).toBe(true);
+
+					acknowledge(target);
+					await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'never opens a loan that is already liquidatable, and has nothing to acknowledge',
+				async () => {
+					const target = await mountPage();
+					// $2,500 against 2,400 BOLD: 104%, under the 110% minimum
+					fill(target, ['1', '2400', '5']);
+					await tick();
+
+					expect(target.querySelector('input[type="checkbox"]')).toBeNull();
+					expect(submitButton(target).disabled).toBe(true);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+		});
+
+		describe('the rate', () => {
+			it.each(['0', '0.1', '251', '5.x'])(
+				'refuses a typed rate of %s',
+				async (rate) => {
+					const target = await mountPage();
+					fill(target, ['1', '2000', rate]);
+					await tick();
+
+					expect(submitButton(target).disabled).toBe(true);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'wants a delegate picked once Delegate is chosen, and then lets it open',
+				async () => {
+					const target = await mountPage();
+					fill(target, ['1', '2000', '5']);
+					await tick();
+					expect(submitButton(target).disabled).toBe(false);
+
+					clickButton(target, 'Delegate');
+					await tick();
+					expect(submitButton(target).disabled).toBe(true);
+
+					await pickDelegate(target);
+					await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'predicts the fee for the delegate’s batch, not a plain rate',
+				async () => {
+					const target = await mountPage();
+					fill(target, ['1', '2000', '5']);
+					await tick();
+					await pickDelegate(target);
+
+					await vi.waitFor(() =>
+						expect(mockPredictFee).toHaveBeenCalledWith(
+							0,
+							2000n * WAD,
+							50_000000000000000n,
+							DELEGATE_ADDRESS
+						)
+					);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+		});
+
+		describe('what the page does not know', () => {
+			it(
+				'cannot open on a shut-down branch',
+				async () => {
+					isShutdown = true;
+					const target = await mountPage();
+					fill(target, ['1', '2000', '5']);
+					await tick();
+
+					expect(submitButton(target).disabled).toBe(true);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
+				'cannot open without a live price',
+				async () => {
+					priceMissing = true;
+					const target = await mountPage();
+					fill(target, ['1', '2000', '5']);
+					await tick();
+
+					expect(submitButton(target).disabled).toBe(true);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+		});
+
+		// A figure that flickers to a dash on every keystroke reads as a failure
+		it(
+			'keeps the last upfront fee on screen while the next one is predicted',
+			async () => {
+				mockPredictFee.mockResolvedValueOnce(100n * WAD);
+				const target = await mountPage();
+				fill(target, ['1', '2000', '5']);
+				await vi.waitFor(() => expect(summaryValue(target, 'Upfront Fee')).toBe('100.00BOLD'), {
+					timeout: 2000
+				});
+
+				mockPredictFee.mockReturnValueOnce(new Promise(() => {}));
+				fill(target, ['1', '2100', '5']);
+				await vi.waitFor(() => expect(mockPredictFee).toHaveBeenCalledTimes(2), { timeout: 2000 });
+
+				expect(summaryValue(target, 'Upfront Fee')).toBe('100.00BOLD');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// The branch is judged with the fee the loan will be charged
+		it(
+			'counts the upfront fee when it checks the branch’s collateral ratio',
+			async () => {
+				// 1,000 ETH at $2,500 against 1,666,000 BOLD: 150.06%. This loan, 1 ETH
+				// against 2,000 BOLD, leaves 150.03%: just over. A 1,000 BOLD fee takes it
+				// to 149.94%.
+				branchTotals = {
+					totalColl: 1000n * WAD,
+					totalDebt: 1_666_000n * WAD,
+					price: 2500n * WAD,
+					ccr: 15n * 10n ** 17n
+				};
+				mockPredictFee.mockResolvedValue(1000n * WAD);
+				const target = await mountPage();
+				fill(target, ['1', '2000', '5']);
+
+				await vi.waitFor(() =>
+					expect(target.textContent).toContain('Branch collateral ratio too low')
+				);
+				expect(submitButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 
 	describe('below the critical collateral ratio', () => {
 		// 1,000 ETH at $2,500 against 1.75M BOLD: 142.8%, under 150%
