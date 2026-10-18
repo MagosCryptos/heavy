@@ -4,7 +4,7 @@
 	import { Screen } from '#lib/components/layout/index.js';
 	import { Amount } from '#lib/components/display/index.js';
 	import { EarnPositionsError } from '#lib/components/earn/index.js';
-	import { TokenIcon, Alert } from '#lib/components/ui/index.js';
+	import { TokenIcon } from '#lib/components/ui/index.js';
 	import {
 		liquityStats,
 		pools as poolsStore,

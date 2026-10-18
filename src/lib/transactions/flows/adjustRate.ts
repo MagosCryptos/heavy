@@ -9,8 +9,6 @@ import { predictAdjustInterestRateUpfrontFee, withFeeHeadroom } from '../fees';
 import type { AdjustInterestRateRequest, TxStepDefinition, TxFlowLink } from '../types';
 import { loanLink } from '../links';
 
-// Collateral symbols by branch index
-
 /**
  * Build steps for adjusting interest rate
  */

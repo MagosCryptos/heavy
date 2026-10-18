@@ -1,18 +1,16 @@
 <script lang="ts">
-	import type { Delegate, BranchId } from '#lib/types/index.js';
-	import { Amount } from '#lib/components/display/index.js';
+	import type { Delegate } from '#lib/types/index.js';
 	import { Button } from '#lib/components/ui/index.js';
 	import { httpsUrl } from '#lib/utils/safeUrl.js';
 
 	interface Props {
 		delegate: Delegate;
-		branchId: BranchId;
 		onSelect: (delegate: Delegate) => void;
 		selectLabel?: string;
 		url?: string;
 	}
 
-	let { delegate, branchId, onSelect, selectLabel = 'Select', url }: Props = $props();
+	let { delegate, onSelect, selectLabel = 'Select', url }: Props = $props();
 
 	// The link comes from the external delegates list
 	const link = $derived(httpsUrl(url));

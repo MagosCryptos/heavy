@@ -12,8 +12,6 @@ import type {
 	TxFlowLink
 } from '../types';
 
-// Collateral symbols by branch index
-
 /**
  * Decide whether a stability-pool withdraw should claim collateral gains.
  *

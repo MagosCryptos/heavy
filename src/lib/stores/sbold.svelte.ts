@@ -4,7 +4,6 @@
 // figure that wasn't read: the rate, the TVL and the account's balances are
 // null until they are.
 
-import type { Address } from '#lib/types/index.js';
 import {
 	isSboldEnabled,
 	isYboldEnabled,

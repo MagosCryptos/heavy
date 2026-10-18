@@ -7,17 +7,9 @@ import {
 	batchCollateralRatioMessage,
 	getPositionRisk,
 	toRiskBadgeLevel,
-	getLiquidationProximity,
-	getCollateralBuffer,
 	requiresRiskAcknowledgment,
-	formatRiskLevel,
-	formatLoanStatus,
-	getRiskColorClass,
-	getStatusColorClass,
 	REDEMPTION_RISK,
-	BRANCH_MCR,
-	type LoanStatus,
-	type RiskLevel
+	BRANCH_MCR
 } from '#lib/utils/risk.js';
 
 describe('Risk Utilities', () => {
@@ -218,49 +210,6 @@ describe('Risk Utilities', () => {
 		});
 	});
 
-	describe('getLiquidationProximity', () => {
-		it('returns 0 for safe position', () => {
-			expect(getLiquidationProximity(0, 0.9)).toBe(0);
-		});
-
-		it('returns 1 at liquidation threshold', () => {
-			expect(getLiquidationProximity(0.9, 0.9)).toBe(1);
-		});
-
-		it('returns proportional value', () => {
-			expect(getLiquidationProximity(0.45, 0.9)).toBeCloseTo(0.5, 2);
-		});
-
-		it('caps at 1 when above max', () => {
-			expect(getLiquidationProximity(1.0, 0.9)).toBe(1);
-		});
-	});
-
-	describe('getCollateralBuffer', () => {
-		it('calculates buffer correctly', () => {
-			const currentPrice = 3000;
-			const liquidationPrice = 2250;
-			// Buffer = (3000 - 2250) / 3000 = 0.25 (25%)
-			expect(getCollateralBuffer(currentPrice, liquidationPrice)).toBeCloseTo(0.25, 2);
-		});
-
-		it('returns 0 when at liquidation price', () => {
-			expect(getCollateralBuffer(2000, 2000)).toBe(0);
-		});
-
-		it('returns 0 when below liquidation price', () => {
-			expect(getCollateralBuffer(2000, 2500)).toBe(0);
-		});
-
-		it('returns null for null liquidation price', () => {
-			expect(getCollateralBuffer(3000, null)).toBeNull();
-		});
-
-		it('returns null for zero current price', () => {
-			expect(getCollateralBuffer(0, 2000)).toBeNull();
-		});
-	});
-
 	describe('requiresRiskAcknowledgment', () => {
 		it('returns true for at-risk status', () => {
 			expect(requiresRiskAcknowledgment('at-risk')).toBe(true);
@@ -271,52 +220,6 @@ describe('Risk Utilities', () => {
 			expect(requiresRiskAcknowledgment('liquidatable')).toBe(false);
 			expect(requiresRiskAcknowledgment('underwater')).toBe(false);
 			expect(requiresRiskAcknowledgment(null)).toBe(false);
-		});
-	});
-
-	describe('formatRiskLevel', () => {
-		it('capitalizes risk level', () => {
-			expect(formatRiskLevel('low')).toBe('Low');
-			expect(formatRiskLevel('medium')).toBe('Medium');
-			expect(formatRiskLevel('high')).toBe('High');
-			expect(formatRiskLevel('liquidatable')).toBe('Liquidatable');
-		});
-
-		it('returns N/A for null', () => {
-			expect(formatRiskLevel(null)).toBe('N/A');
-		});
-	});
-
-	describe('formatLoanStatus', () => {
-		it('formats status correctly', () => {
-			expect(formatLoanStatus('healthy')).toBe('Healthy');
-			expect(formatLoanStatus('at-risk')).toBe('At Risk');
-			expect(formatLoanStatus('liquidatable')).toBe('Liquidatable');
-			expect(formatLoanStatus('underwater')).toBe('Underwater');
-		});
-
-		it('returns Unknown for null', () => {
-			expect(formatLoanStatus(null)).toBe('Unknown');
-		});
-	});
-
-	describe('getRiskColorClass', () => {
-		it('returns correct color classes', () => {
-			expect(getRiskColorClass('low')).toBe('text-positive');
-			expect(getRiskColorClass('medium')).toBe('text-warning');
-			expect(getRiskColorClass('high')).toBe('text-negative');
-			expect(getRiskColorClass('liquidatable')).toBe('text-negative');
-			expect(getRiskColorClass(null)).toBe('text-muted');
-		});
-	});
-
-	describe('getStatusColorClass', () => {
-		it('returns correct color classes', () => {
-			expect(getStatusColorClass('healthy')).toBe('text-positive');
-			expect(getStatusColorClass('at-risk')).toBe('text-warning');
-			expect(getStatusColorClass('liquidatable')).toBe('text-negative');
-			expect(getStatusColorClass('underwater')).toBe('text-negative');
-			expect(getStatusColorClass(null)).toBe('text-muted');
 		});
 	});
 

@@ -4,7 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { Screen } from '#lib/components/layout/index.js';
 	import { AmountInput } from '#lib/components/forms/index.js';
-	import { Amount, TokenAmount, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
+	import { Amount, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Tabs, TokenIcon, Alert } from '#lib/components/ui/index.js';
 	import { wallet, sbold } from '#lib/stores/index.js';
 	import { isSboldEnabled, previewSboldDeposit, previewSboldRedeem } from '#lib/sbold/index.js';

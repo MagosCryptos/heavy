@@ -9,7 +9,6 @@ import {
 	getLiquidationRisk,
 	getMaxLeverageFactor,
 	calculateLeverageFromPosition,
-	leverageRatioToCollateralRatio,
 	applySlippage,
 	MAX_LTV_ALLOWED_RATIO,
 	SLIPPAGE_TOLERANCE
@@ -135,18 +134,6 @@ describe('Leverage Math Utilities', () => {
 		it('calculates leverage factor from position', () => {
 			// 10 ETH at $2500 = $25000 collateral, $12500 debt = 2x leverage
 			expect(calculateLeverageFromPosition(10, 12500, 2500)).toBe(2);
-		});
-	});
-
-	describe('leverageRatioToCollateralRatio', () => {
-		it('converts 2x leverage to 200% collateral ratio', () => {
-			// CR = 2 / (2 - 1) = 2
-			expect(leverageRatioToCollateralRatio(2)).toBe(2);
-		});
-
-		it('converts 3x leverage to 150% collateral ratio', () => {
-			// CR = 3 / (3 - 1) = 1.5
-			expect(leverageRatioToCollateralRatio(3)).toBe(1.5);
 		});
 	});
 

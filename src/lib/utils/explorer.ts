@@ -52,8 +52,6 @@ export const TROVE_EXPLORERS = {
 	}
 } as const;
 
-export type ExplorerType = keyof typeof TROVE_EXPLORERS;
-
 /**
  * Get all trove explorer links for an address
  */

@@ -242,85 +242,8 @@ export function batchCollateralRatioMessage(branchId: number): string {
 }
 
 /**
- * Calculate how close a position is to liquidation
- * Returns a value between 0 (safe) and 1 (at liquidation threshold)
- */
-export function getLiquidationProximity(ltv: number, maxLtv: number): number {
-	if (ltv <= 0) return 0;
-	if (ltv >= maxLtv) return 1;
-	return ltv / maxLtv;
-}
-
-/**
- * Calculate the collateral buffer (how much collateral can drop before liquidation)
- *
- * @param currentPrice - Current collateral price
- * @param liquidationPrice - Price at which position gets liquidated
- * @returns Buffer as a percentage (e.g., 0.25 means 25% buffer)
- */
-export function getCollateralBuffer(
-	currentPrice: number,
-	liquidationPrice: number | null
-): number | null {
-	if (liquidationPrice === null || currentPrice <= 0) return null;
-	if (liquidationPrice >= currentPrice) return 0; // Already at or past liquidation
-	return (currentPrice - liquidationPrice) / currentPrice;
-}
-
-/**
  * Check if a loan is at-risk and requires user acknowledgment
  */
 export function requiresRiskAcknowledgment(status: LoanStatus): boolean {
 	return status === 'at-risk';
-}
-
-/**
- * Format risk level for display
- */
-export function formatRiskLevel(risk: RiskLevel | null): string {
-	if (risk === null) return 'N/A';
-	return risk.charAt(0).toUpperCase() + risk.slice(1);
-}
-
-/**
- * Format loan status for display
- */
-export function formatLoanStatus(status: LoanStatus): string {
-	if (status === null) return 'Unknown';
-	if (status === 'at-risk') return 'At Risk';
-	return status.charAt(0).toUpperCase() + status.slice(1);
-}
-
-/**
- * Get color class for risk level (for UI styling)
- */
-export function getRiskColorClass(risk: RiskLevel | null): string {
-	switch (risk) {
-		case 'low':
-			return 'text-positive';
-		case 'medium':
-			return 'text-warning';
-		case 'high':
-		case 'liquidatable':
-			return 'text-negative';
-		default:
-			return 'text-muted';
-	}
-}
-
-/**
- * Get color class for loan status
- */
-export function getStatusColorClass(status: LoanStatus): string {
-	switch (status) {
-		case 'healthy':
-			return 'text-positive';
-		case 'at-risk':
-			return 'text-warning';
-		case 'liquidatable':
-		case 'underwater':
-			return 'text-negative';
-		default:
-			return 'text-muted';
-	}
 }

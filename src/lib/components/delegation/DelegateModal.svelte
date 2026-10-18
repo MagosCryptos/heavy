@@ -2,7 +2,6 @@
 	import type { Delegate, BranchId, Address } from '#lib/types/index.js';
 	import { Modal, Input } from '#lib/components/ui/index.js';
 	import { delegates } from '#lib/stores/index.js';
-	import { getBranch } from '#lib/web3/index.js';
 	import { isAddress } from 'viem';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import DelegateBox from './DelegateBox.svelte';
@@ -18,9 +17,6 @@
 
 	// Search state
 	let searchValue = $state('');
-
-	// Get branch info
-	const branch = $derived(getBranch(branchId));
 
 	// Get known delegates for this branch
 	const knownDelegatesForBranch = $derived(delegates.getKnownDelegatesForBranch(branchId));
@@ -108,12 +104,7 @@
 			{#if customDelegate && isSearchingAddress}
 				<div class="custom-delegate-section">
 					<span class="section-label">Custom Delegate</span>
-					<DelegateBox
-						delegate={customDelegate}
-						{branchId}
-						onSelect={handleSelect}
-						selectLabel="Choose"
-					/>
+					<DelegateBox delegate={customDelegate} onSelect={handleSelect} selectLabel="Choose" />
 				</div>
 			{/if}
 
@@ -139,7 +130,6 @@
 					{:else if delegate}
 						<DelegateBox
 							delegate={{ ...delegate, name: displayName }}
-							{branchId}
 							onSelect={handleSelect}
 							selectLabel="Choose"
 							url={groupUrl}

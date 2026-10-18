@@ -122,14 +122,6 @@ export function calculateLeverageFromPosition(
 }
 
 /**
- * Convert leverage ratio to collateral ratio (same as contract function)
- * Formula: CR = leverage / (leverage - 1)
- */
-export function leverageRatioToCollateralRatio(leverageRatio: number): number {
-	return leverageRatio / (leverageRatio - 1);
-}
-
-/**
  * Bigint versions for contract interactions
  */
 export const DECIMAL_PRECISION = 10n ** 18n;

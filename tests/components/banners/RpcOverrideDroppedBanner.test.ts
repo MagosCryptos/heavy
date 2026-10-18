@@ -25,15 +25,13 @@ describe('RpcOverrideDroppedBanner', () => {
 	});
 
 	it('is hidden when the last load removed no RPC', async () => {
-		const { target, component, unmount, flushSync } = await render(null);
+		const { target, component, unmount } = await render(null);
 		expect(target.querySelector('.info-banner')).toBeNull();
 		unmount(component);
 	});
 
 	it('says why the RPC was removed and that the app’s own is back', async () => {
-		const { target, component, unmount, flushSync } = await render(
-			'It serves chain 11155111, not chain 1.'
-		);
+		const { target, component, unmount } = await render('It serves chain 11155111, not chain 1.');
 		const text = target.querySelector('.info-banner')?.textContent?.replace(/\s+/g, ' ');
 		expect(text).toContain('Your own RPC was removed: It serves chain 11155111, not chain 1.');
 		expect(text).toContain("The app's RPC is in use again.");

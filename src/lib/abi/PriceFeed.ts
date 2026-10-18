@@ -22,22 +22,10 @@ export const PriceFeed = [{
   "stateMutability": "nonpayable",
 }, {
   "type": "function",
-  "name": "getPrice",
-  "inputs": [],
-  "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
-  "stateMutability": "view",
-}, {
-  "type": "function",
   "name": "lastGoodPrice",
   "inputs": [],
   "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
   "stateMutability": "view",
-}, {
-  "type": "function",
-  "name": "setPrice",
-  "inputs": [{ "name": "price", "type": "uint256", "internalType": "uint256" }],
-  "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
-  "stateMutability": "nonpayable",
 }, {
   "type": "event",
   "name": "LastGoodPriceUpdated",

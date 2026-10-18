@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import type { Address, Initiative, InitiativeBribe } from '#lib/types/index.js';
+	import type { Address, Initiative } from '#lib/types/index.js';
 	import { governance, wallet } from '#lib/stores/index.js';
 	import { votingPower, EPOCH_DURATION } from '#lib/stores/governance.svelte.js';
 	import { Button, Alert, LoadingSpinner } from '#lib/components/ui/index.js';

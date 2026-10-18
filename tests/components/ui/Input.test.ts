@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { mount, unmount } from 'svelte';
 import Input from '#lib/components/ui/Input.svelte';
 

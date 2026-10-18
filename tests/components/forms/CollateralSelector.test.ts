@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import CollateralSelector from '#lib/components/forms/CollateralSelector.svelte';
 import { liquityStats } from '#lib/stores/index.js';

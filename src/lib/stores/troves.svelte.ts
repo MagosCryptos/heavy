@@ -8,7 +8,6 @@ import {
 	type TrovesByAccountResponse,
 	type FormattedTrove
 } from '#lib/graphql/index.js';
-import { prices } from './prices.svelte';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 // By module path, not the $lib/transactions barrel: that barrel pulls in the
 // transaction context, which imports this store.
@@ -117,35 +116,8 @@ class TrovesStore {
 	// that still hold collateral and debt (see isLiveTroveStatus).
 	activeTroves = $derived(this.troves.filter((t) => isLiveTroveStatus(t.status)));
 
-	// Troves grouped by collateral
-	trovesByCollateral = $derived.by(() => {
-		const grouped: Record<string, FormattedTrove[]> = {
-			ETH: [],
-			WSTETH: [],
-			RETH: []
-		};
-		for (const trove of this.troves) {
-			if (grouped[trove.collateralSymbol]) {
-				grouped[trove.collateralSymbol].push(trove);
-			}
-		}
-		return grouped;
-	});
-
 	// Total debt across all troves
 	totalDebt = $derived(this.activeTroves.reduce((sum, t) => sum + t.debt, 0n));
-
-	// Total collateral value in USD (if prices available)
-	totalCollateralValue = $derived.by(() => {
-		let total = 0n;
-		for (const trove of this.activeTroves) {
-			const price = prices.getRawPrice(trove.collateralSymbol as 'ETH' | 'WSTETH' | 'RETH');
-			if (price !== undefined) {
-				total += (trove.deposit * price) / BigInt(1e18);
-			}
-		}
-		return total;
-	});
 
 	/**
 	 * Fetch all troves for a specific borrower address

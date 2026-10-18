@@ -8,7 +8,6 @@
 	} from '#lib/types/index.js';
 	import { Amount, TokenLabel } from '#lib/components/display/index.js';
 	import { Button, Slider } from '#lib/components/ui/index.js';
-	import { votingPower } from '#lib/stores/governance.svelte.js';
 	import { isInitiativeStatusActive, INITIATIVE_STATUS_LABELS } from '#lib/governance/index.js';
 
 	interface Props {

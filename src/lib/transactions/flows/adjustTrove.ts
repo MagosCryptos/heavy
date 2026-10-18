@@ -20,8 +20,6 @@ import { getTroveOperationHints } from '../hints';
 import type { AdjustTroveRequest, TxStepDefinition, TxFlowLink } from '../types';
 import { loanLink } from '../links';
 
-// Collateral symbols by branch index
-
 /**
  * Whether this change goes through the WETH zapper.
  *

@@ -27,8 +27,6 @@ import type {
 } from '../types';
 import { loanLink } from '../links';
 
-// Collateral symbols by branch index
-
 /**
  * Get the appropriate leverage zapper for a branch
  * - Branch 0 (ETH): LeverageWETHZapper

@@ -8,8 +8,6 @@ import { assertTroveOwner, getLatestTroveData, isZapperTroveReceiver } from '../
 import type { CloseTroveRequest, TxStepDefinition, TxFlowLink } from '../types';
 import { loanLink } from '../links';
 
-// Collateral symbols by branch index
-
 /**
  * Build steps for closing a trove
  */

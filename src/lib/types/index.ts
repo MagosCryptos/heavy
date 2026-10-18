@@ -72,21 +72,6 @@ export interface EarnPosition {
 	yieldGain: bigint;
 }
 
-export interface LoanPosition {
-	branchId: BranchId;
-	symbol: CollateralSymbol;
-	troveId: bigint;
-	collateral: bigint;
-	debt: bigint;
-	interestRate: bigint;
-}
-
-export interface StakePosition {
-	stakedLqty: bigint;
-	unclaimedBold: bigint;
-	unclaimedEth: bigint;
-}
-
 export interface PoolStats {
 	branchId: BranchId;
 	symbol: CollateralSymbol;
@@ -111,14 +96,6 @@ export interface Delegate {
 	fee: number; // Management fee as decimal (e.g., 0.01 = 1%)
 	boldAmount: bigint; // Total BOLD managed
 	constraints: InterestRateChangeConstraints;
-}
-
-export interface KnownDelegate {
-	address: Address;
-	name: string;
-	description?: string;
-	website?: string;
-	branches: BranchId[]; // Which branches this delegate operates on
 }
 
 // Governance types

@@ -110,12 +110,6 @@ class GovernanceStore {
 	);
 
 	// Derived values
-	totalStakedVotingPower = $derived(
-		this.totalStake
-			? votingPower(this.totalStake.lqty, this.totalStake.offset, BigInt(this.nowSec))
-			: null
-	);
-
 	userVotingPower = $derived(
 		this.userState
 			? votingPower(this.userState.stakedLQTY, this.userState.stakedOffset, BigInt(this.nowSec))

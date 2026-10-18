@@ -7,7 +7,7 @@
 	import { AmountInput } from '#lib/components/forms/index.js';
 	import { Amount, TokenAmount, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { EarnPositionsError } from '#lib/components/earn/index.js';
-	import { Button, Tabs, TokenIcon, Checkbox, Alert } from '#lib/components/ui/index.js';
+	import { Button, Tabs, Checkbox, Alert } from '#lib/components/ui/index.js';
 	import { wallet, positions, liquityStats, pools } from '#lib/stores/index.js';
 	import {
 		txContext,
@@ -24,7 +24,7 @@
 		type EarnClaimCollRequest,
 		type EarnCompoundRequest
 	} from '#lib/transactions/index.js';
-	import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
+	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { readBoldBalance } from '#lib/web3/index.js';
 	import { findBranch } from '#lib/web3/env.js';
 	import {

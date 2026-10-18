@@ -1,7 +1,7 @@
 // Delegates store for batch delegation management
-import { readContract, readContracts } from '@wagmi/core';
+import { readContracts } from '@wagmi/core';
 import { isAddress } from 'viem';
-import type { Address, BranchId, Delegate, CollateralSymbol } from '#lib/types/index.js';
+import type { Address, BranchId, Delegate } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract, KNOWN_DELEGATES_URL, getBranch } from '#lib/web3/index.js';
 import { graphQuery, INTEREST_BATCHES } from '#lib/graphql/index.js';
 import type { InterestBatchesResponse } from '#lib/graphql/types.js';

@@ -1,6 +1,6 @@
 // Open Borrow Position (Open Trove) flow
 
-import { getBranchContract, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { getBranch, isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import { getOpenTroveHints } from '../hints';
@@ -10,8 +10,6 @@ import { findFreeOwnerIndex } from '../ownerIndex';
 import { ETH_GAS_COMPENSATION } from '../constants';
 import type { OpenBorrowRequest, TxStepDefinition, TxFlowLink } from '../types';
 import type { Address } from '#lib/types/index.js';
-
-// Collateral symbols by branch index
 
 /**
  * Build steps for opening a borrow position

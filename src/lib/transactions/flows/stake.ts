@@ -1,6 +1,6 @@
 // Stake LQTY flow - deposit/withdraw LQTY to Governance
 
-import { readContract, getBytecode } from '@wagmi/core';
+import { getBytecode } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
 import { wagmiConfig, getProtocolContract, isPlainAccount, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { sendChecked } from '../write';

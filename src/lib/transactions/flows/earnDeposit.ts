@@ -5,8 +5,6 @@ import { getBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import type { EarnDepositRequest, TxStepDefinition, TxFlowLink } from '../types';
 
-// Collateral symbols by branch index
-
 /**
  * Build steps for depositing to stability pool
  */

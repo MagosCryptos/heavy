@@ -25,11 +25,7 @@ vi.mock('#lib/web3/index.js', () => ({
 }));
 
 // Import after mocks
-import {
-	getLatestTroveData,
-	getTroveBatchManager,
-	type LatestTroveData
-} from '#lib/transactions/troveData.js';
+import { getLatestTroveData, getTroveBatchManager } from '#lib/transactions/troveData.js';
 import { getBranchContract } from '#lib/web3/index.js';
 
 describe('Trove Data Utilities', () => {

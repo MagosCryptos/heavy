@@ -7,8 +7,6 @@ import { sendChecked } from '../write';
 import type { ClaimCollateralSurplusRequest, TxStepDefinition, TxFlowLink } from '../types';
 import type { BranchId } from '#lib/types/index.js';
 
-// Collateral symbols by branch index
-
 /**
  * Get the claimable collateral surplus for an account in a specific branch
  */
