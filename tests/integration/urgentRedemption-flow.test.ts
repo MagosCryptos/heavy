@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import type { UrgentRedemptionRequest } from '#lib/transactions/types.js';
 import type { Address } from '#lib/types/index.js';
+import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const MOCK_TX_HASH =
@@ -22,7 +23,7 @@ describe('Urgent Redemption Flow Integration', () => {
 
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
-			writeContract: mockWriteContract,
+			writeContract: encodingWrite(mockWriteContract),
 			// sendChecked simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
@@ -32,14 +33,7 @@ describe('Urgent Redemption Flow Integration', () => {
 		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
-			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
-				address: `0x${contractName}${branchId}` as `0x${string}`,
-				abi: []
-			})),
-			getProtocolContract: vi.fn((contractName: string) => ({
-				address: `0x${contractName}` as `0x${string}`,
-				abi: []
-			}))
+			...placeholderContracts()
 		}));
 	});
 
@@ -89,7 +83,7 @@ describe('Urgent Redemption Flow Integration', () => {
 
 			expect(hash).toBe(MOCK_TX_HASH);
 			const call = mockWriteContract.mock.calls.at(-1)![1];
-			expect(call.address).toBe('0xTroveManager1');
+			expect(call.address).toBe(contractAddress('TroveManager', 1));
 			expect(call.functionName).toBe('urgentRedemption');
 			expect(call.args).toEqual([1000n * ONE, TROVE_IDS, (99n * ONE) / 100n]);
 		});
@@ -122,7 +116,7 @@ describe('Urgent Redemption Flow Integration', () => {
 			const troves = await fetchRedeemableTroves(1);
 
 			const call = mockReadContract.mock.calls[0]![1];
-			expect(call.address).toBe('0xMultiTroveGetter');
+			expect(call.address).toBe(contractAddress('MultiTroveGetter'));
 			expect(call.functionName).toBe('getMultipleSortedTroves');
 			expect(call.args).toEqual([1n, -1n, 200n]);
 

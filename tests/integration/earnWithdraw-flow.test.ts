@@ -8,21 +8,24 @@ import type {
 } from '#lib/transactions/types.js';
 import type { BranchId } from '#lib/types/index.js';
 
-vi.mock('@wagmi/core', () => ({
-	writeContract: vi.fn().mockResolvedValue('0xmockhash' as `0x${string}`),
-	// sendChecked simulates every write first; these pass it through
-	simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
-	getBlockNumber: vi.fn().mockResolvedValue(0n)
-}));
+vi.mock('@wagmi/core', async () => {
+	const { encodingWrite } = await import('../mocks/realAbis.js');
+	return {
+		writeContract: vi.fn(encodingWrite(async () => '0xmockhash' as `0x${string}`)),
+		// sendChecked simulates every write first; these pass it through
+		simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
+		getBlockNumber: vi.fn().mockResolvedValue(0n)
+	};
+});
 
-vi.mock('#lib/web3/index.js', () => ({
-	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-	wagmiConfig: {},
-	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
-		address: `0x${contractName}${branchId}` as `0x${string}`,
-		abi: []
-	}))
-}));
+vi.mock('#lib/web3/index.js', async () => {
+	const { placeholderContracts } = await import('../mocks/realAbis.js');
+	return {
+		CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
+		wagmiConfig: {},
+		getBranchContract: placeholderContracts().getBranchContract
+	};
+});
 
 const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 

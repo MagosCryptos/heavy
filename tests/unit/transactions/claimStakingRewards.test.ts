@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Address } from '#lib/types/index.js';
+import { encodingWrite } from '../../mocks/realAbis.js';
 
 /**
  * Claiming V1 staking rewards: one Governance.claimFromStakingV1 call, which
@@ -20,7 +21,7 @@ describe('getClaimStakingRewardsSteps', () => {
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
 			...(await importOriginal<typeof import('@wagmi/core')>()),
 			simulateContract: mockSimulate,
-			writeContract: mockWrite,
+			writeContract: encodingWrite(mockWrite),
 			getBlockNumber: vi.fn().mockResolvedValue(0n)
 		}));
 	});

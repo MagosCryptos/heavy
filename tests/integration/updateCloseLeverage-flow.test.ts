@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import type { UpdateLeverageRequest, CloseLeverageRequest } from '#lib/transactions/types.js';
+import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
 /**
  * Lever up, lever down and close-from-collateral: the zapper, entrypoint and
@@ -57,7 +58,7 @@ describe('Update and close leverage flows', () => {
 			if (functionName === 'removeManagerReceiverOf') {
 				const branch = address.slice(-1);
 				const zapper = branch === '0' ? 'LeverageWETHZapper' : 'LeverageLSTZapper';
-				return [`0x${zapper}${branch}`, `0x${zapper}${branch}`];
+				return [contractAddress(zapper, Number(branch)), contractAddress(zapper, Number(branch))];
 			}
 			throw new Error(`unexpected read: ${functionName}`);
 		});
@@ -65,7 +66,7 @@ describe('Update and close leverage flows', () => {
 
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
-			writeContract: mockWriteContract,
+			writeContract: encodingWrite(mockWriteContract),
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n)
 		}));
@@ -74,11 +75,7 @@ describe('Update and close leverage flows', () => {
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			getBranch: (branchId: number) => ({ symbol: SYMBOLS[branchId] }),
-			getBranchContract: (branchId: number, name: string) => ({
-				address: `0x${name}${branchId}`,
-				abi: []
-			}),
-			getProtocolContract: (name: string) => ({ address: `0x${name}`, abi: [] })
+			...placeholderContracts()
 		}));
 	});
 
@@ -102,7 +99,7 @@ describe('Update and close leverage flows', () => {
 
 		expect(steps).toEqual(['leverUpTrove']);
 		expect(call).toMatchObject({
-			address: '0xLeverageWETHZapper0',
+			address: contractAddress('LeverageWETHZapper', 0),
 			chainId: 1,
 			account: ACCOUNT,
 			functionName: 'leverUpTrove'
@@ -121,7 +118,7 @@ describe('Update and close leverage flows', () => {
 	it('levers up on an LST branch through its LST zapper', async () => {
 		const { call } = await run({ ...leverUp, branchId: 2 });
 
-		expect(call.address).toBe('0xLeverageLSTZapper2');
+		expect(call.address).toBe(contractAddress('LeverageLSTZapper', 2));
 	});
 
 	it('levers down selling the flash-loaned collateral for at least the quoted BOLD', async () => {
@@ -129,7 +126,7 @@ describe('Update and close leverage flows', () => {
 
 		expect(steps).toEqual(['leverDownTrove']);
 		expect(call).toMatchObject({
-			address: '0xLeverageLSTZapper1',
+			address: contractAddress('LeverageLSTZapper', 1),
 			functionName: 'leverDownTrove'
 		});
 		expect(call.args).toEqual([{ troveId: 42n, flashLoanAmount: WAD, minBoldAmount: 1900n * WAD }]);
@@ -140,7 +137,7 @@ describe('Update and close leverage flows', () => {
 
 		expect(steps).toEqual(['closeLeveragedTrove']);
 		expect(call).toMatchObject({
-			address: '0xLeverageWETHZapper0',
+			address: contractAddress('LeverageWETHZapper', 0),
 			account: ACCOUNT,
 			functionName: 'closeTroveFromCollateral'
 		});

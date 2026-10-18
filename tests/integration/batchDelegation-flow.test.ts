@@ -4,6 +4,7 @@ import type {
 	SwitchBatchManagerRequest,
 	RemoveFromBatchRequest
 } from '#lib/transactions/types.js';
+import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const MOCK_BATCH_MANAGER = '0x9999999999999999999999999999999999999999' as const;
@@ -70,7 +71,7 @@ describe('BatchDelegation Flow Integration', () => {
 
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
-			writeContract: mockWriteContract,
+			writeContract: encodingWrite(mockWriteContract),
 			// sendChecked simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
@@ -81,14 +82,7 @@ describe('BatchDelegation Flow Integration', () => {
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			getBranch: vi.fn((branchId: number) => ({ id: branchId, symbol: 'WSTETH' })),
-			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
-				address: `0x${contractName}${branchId}` as `0x${string}`,
-				abi: []
-			})),
-			getProtocolContract: vi.fn((contractName: string) => ({
-				address: `0x${contractName}` as `0x${string}`,
-				abi: []
-			}))
+			...placeholderContracts()
 		}));
 
 		vi.doMock('#lib/transactions/hints.js', () => ({
@@ -108,7 +102,7 @@ describe('BatchDelegation Flow Integration', () => {
 			expect(mockWriteContract).toHaveBeenCalledTimes(1);
 			const call = mockWriteContract.mock.calls[0][1];
 			expect(call.functionName).toBe('setInterestBatchManager');
-			expect(call.address).toBe('0xBorrowerOperations1');
+			expect(call.address).toBe(contractAddress('BorrowerOperations', 1));
 			// [troveId, batchManager, upperHint, lowerHint, maxUpfrontFee]
 			expect(call.args).toEqual([12345n, MOCK_BATCH_MANAGER, 111n, 222n, (JOIN_FEE * 110n) / 100n]);
 		});
@@ -139,7 +133,7 @@ describe('BatchDelegation Flow Integration', () => {
 				(c) => c[1].functionName === 'getLatestBatchData'
 			);
 			expect(batchRead![1]).toMatchObject({
-				address: '0xTroveManager1',
+				address: contractAddress('TroveManager', 1),
 				args: [MOCK_BATCH_MANAGER]
 			});
 			expect(vi.mocked(hints.getTroveOperationHints)).toHaveBeenCalledWith(1, BATCH_RATE);
@@ -190,7 +184,7 @@ describe('BatchDelegation Flow Integration', () => {
 			expect(mockWriteContract).toHaveBeenCalledTimes(1);
 			const call = mockWriteContract.mock.calls[0][1];
 			expect(call.functionName).toBe('switchBatchManager');
-			expect(call.address).toBe('0xBorrowerOperations1');
+			expect(call.address).toBe(contractAddress('BorrowerOperations', 1));
 			// [troveId, removeUpper, removeLower, newManager, addUpper, addLower, maxUpfrontFee]
 			expect(call.args).toEqual([
 				12345n,

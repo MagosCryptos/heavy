@@ -10,30 +10,30 @@ import type {
 	ClaimCollateralSurplusRequest
 } from '#lib/transactions/types.js';
 import type { BranchId } from '#lib/types/index.js';
+import { contractAddress } from '../../mocks/realAbis.js';
 
 // Mock wagmi
-vi.mock('@wagmi/core', () => ({
-	readContract: vi.fn(),
-	writeContract: vi.fn().mockResolvedValue('0xmockhash' as `0x${string}`),
-	// sendChecked simulates every write first; these pass it through
-	simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
-	getBlockNumber: vi.fn().mockResolvedValue(0n),
-	waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
-}));
+vi.mock('@wagmi/core', async () => {
+	const { encodingWrite } = await import('../../mocks/realAbis.js');
+	return {
+		readContract: vi.fn(),
+		writeContract: vi.fn(encodingWrite(async () => '0xmockhash' as `0x${string}`)),
+		// sendChecked simulates every write first; these pass it through
+		simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
+		getBlockNumber: vi.fn().mockResolvedValue(0n),
+		waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+	};
+});
 
-vi.mock('#lib/web3/index.js', () => ({
-	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-	wagmiConfig: {},
-	getBranch: (branchId: number) => ({ symbol: ['ETH', 'WSTETH', 'RETH'][branchId] }),
-	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
-		address: `0x${contractName}${branchId}` as `0x${string}`,
-		abi: []
-	})),
-	getProtocolContract: vi.fn((contractName: string) => ({
-		address: `0x${contractName}` as `0x${string}`,
-		abi: []
-	}))
-}));
+vi.mock('#lib/web3/index.js', async () => {
+	const { placeholderContracts } = await import('../../mocks/realAbis.js');
+	return {
+		CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
+		wagmiConfig: {},
+		getBranch: (branchId: number) => ({ symbol: ['ETH', 'WSTETH', 'RETH'][branchId] }),
+		...placeholderContracts()
+	};
+});
 
 // Import after mocks
 import {
@@ -375,7 +375,7 @@ describe('Transaction Flow Steps', () => {
 			vi.mocked(writeContract).mockClear();
 			await steps[0].execute();
 			expect(vi.mocked(writeContract).mock.calls[0][1]).toMatchObject({
-				address: '0xStabilityPool2',
+				address: contractAddress('StabilityPool', 2),
 				functionName: 'provideToSP',
 				account: request.account,
 				args: [5000000000000000000000n, false]
@@ -474,7 +474,7 @@ describe('Transaction Flow Steps', () => {
 			expect(writeContract).toHaveBeenCalledWith(
 				expect.anything(),
 				expect.objectContaining({
-					address: '0xBorrowerOperations0',
+					address: contractAddress('BorrowerOperations', 0),
 					functionName: 'claimCollateral',
 					args: []
 				})
@@ -498,7 +498,7 @@ describe('Transaction Flow Steps', () => {
 				vi.mocked(writeContract).mockClear();
 				await steps[0].execute();
 				expect(vi.mocked(writeContract).mock.calls[0][1]).toMatchObject({
-					address: `0xBorrowerOperations${branchId}`,
+					address: contractAddress('BorrowerOperations', branchId),
 					functionName: 'claimCollateral'
 				});
 			}

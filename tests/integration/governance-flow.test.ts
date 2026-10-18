@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import type { AllocateVotingPowerRequest } from '#lib/transactions/types.js';
 import type { Address } from '#lib/types/index.js';
+import { encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const MOCK_TX_HASH =
@@ -75,7 +76,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			readContracts: mockReadContracts,
-			writeContract: mockWriteContract,
+			writeContract: encodingWrite(mockWriteContract),
 			// sendChecked simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
@@ -86,14 +87,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
-			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
-				address: `0x${contractName}${branchId}` as `0x${string}`,
-				abi: []
-			})),
-			getProtocolContract: vi.fn((contractName: string) => ({
-				address: `0x${contractName}` as `0x${string}`,
-				abi: []
-			}))
+			...placeholderContracts()
 		}));
 
 		vi.doMock('#lib/web3/env.js', () => ({

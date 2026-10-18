@@ -1,60 +1,13 @@
-import { erc20Abi } from 'viem';
 import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { BRANCHES, getBranch, PROTOCOL_CONTRACTS } from './env';
-
-// Import ABIs
 import {
-	ActivePool,
-	BorrowerOperations,
-	CollateralRegistry,
-	CollSurplusPool,
-	Governance,
-	HintHelpers,
-	IExchangeHelpersV2,
-	LeverageLSTZapper,
-	LeverageWETHZapper,
-	LqtyStaking,
-	LqtyToken,
-	MultiTroveGetter,
-	PriceFeed,
-	RedemptionHelper,
-	SortedTroves,
-	StabilityPool,
-	TroveManager,
-	TroveNFT
-} from '#lib/abi/index.js';
+	branchAbis,
+	protocolAbis,
+	type BranchContractName,
+	type ProtocolContractName
+} from './abis';
 
-// Branch contract ABIs
-const branchAbis = {
-	ActivePool,
-	BorrowerOperations,
-	CollSurplusPool,
-	LeverageLSTZapper,
-	LeverageWETHZapper,
-	PriceFeed,
-	SortedTroves,
-	StabilityPool,
-	TroveManager,
-	TroveNFT,
-	CollToken: erc20Abi
-} as const;
-
-// Protocol contract ABIs
-const protocolAbis = {
-	BoldToken: erc20Abi,
-	CollateralRegistry,
-	ExchangeHelpersV2: IExchangeHelpersV2,
-	Governance,
-	HintHelpers,
-	LqtyStaking,
-	LqtyToken,
-	MultiTroveGetter,
-	RedemptionHelper,
-	Weth: erc20Abi
-} as const;
-
-export type BranchContractName = keyof typeof branchAbis;
-export type ProtocolContractName = keyof typeof protocolAbis;
+export type { BranchContractName, ProtocolContractName };
 
 // Contract type with abi and address
 export type Contract<TAbi extends readonly unknown[]> = {

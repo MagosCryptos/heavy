@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import type { AdjustInterestRateRequest } from '#lib/transactions/types.js';
+import { encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const MOCK_TX_HASH =
@@ -64,7 +65,7 @@ describe('AdjustRate flow', () => {
 
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
-			writeContract: mockWriteContract,
+			writeContract: encodingWrite(mockWriteContract),
 			// sendChecked simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n)
@@ -73,14 +74,7 @@ describe('AdjustRate flow', () => {
 		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
-			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
-				address: `0x${contractName}${branchId}` as `0x${string}`,
-				abi: []
-			})),
-			getProtocolContract: vi.fn((contractName: string) => ({
-				address: `0x${contractName}` as `0x${string}`,
-				abi: []
-			}))
+			...placeholderContracts()
 		}));
 	});
 

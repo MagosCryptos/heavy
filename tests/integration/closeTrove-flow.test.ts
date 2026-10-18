@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import type { CloseTroveRequest } from '#lib/transactions/types.js';
 import type { BranchId } from '#lib/types/index.js';
+import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
 // Mock addresses
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
@@ -62,7 +63,7 @@ describe('CloseTrove Flow Integration', () => {
 
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
-			writeContract: mockWriteContract,
+			writeContract: encodingWrite(mockWriteContract),
 			// sendChecked simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
@@ -73,14 +74,7 @@ describe('CloseTrove Flow Integration', () => {
 		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
-			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
-				address: `0x${contractName}${branchId}` as `0x${string}`,
-				abi: []
-			})),
-			getProtocolContract: vi.fn((contractName: string) => ({
-				address: `0x${contractName}` as `0x${string}`,
-				abi: []
-			}))
+			...placeholderContracts()
 		}));
 	});
 
@@ -264,15 +258,15 @@ describe('CloseTrove Flow Integration', () => {
 					2,
 					expect.anything(),
 					expect.objectContaining({
-						address: '0xBoldToken',
+						address: contractAddress('BoldToken'),
 						functionName: 'allowance',
-						args: [MOCK_ACCOUNT, '0xLeverageWETHZapper0']
+						args: [MOCK_ACCOUNT, contractAddress('LeverageWETHZapper', 0)]
 					})
 				);
 				await steps[0].execute();
 				expect(mockWriteContract.mock.calls[0][1]).toMatchObject({
 					functionName: 'approve',
-					args: ['0xLeverageWETHZapper0', approvalNeeded(mockDebt)]
+					args: [contractAddress('LeverageWETHZapper', 0), approvalNeeded(mockDebt)]
 				});
 			});
 
@@ -288,7 +282,7 @@ describe('CloseTrove Flow Integration', () => {
 				expect(steps.map((step) => step.id)).toEqual(['closeTrove']);
 				expect(mockReadContract).not.toHaveBeenCalledWith(
 					expect.anything(),
-					expect.objectContaining({ address: '0xBoldToken' })
+					expect.objectContaining({ address: contractAddress('BoldToken') })
 				);
 			});
 		});
@@ -404,10 +398,10 @@ describe('CloseTrove Flow Integration', () => {
 				expect(mockIsZapperTroveReceiver).toHaveBeenCalledWith(
 					0,
 					BigInt(MOCK_TROVE_ID),
-					'0xLeverageWETHZapper0'
+					contractAddress('LeverageWETHZapper', 0)
 				);
 				const call = mockWriteContract.mock.calls[0][1];
-				expect(call.address).toBe('0xBorrowerOperations0');
+				expect(call.address).toBe(contractAddress('BorrowerOperations', 0));
 				expect(call.functionName).toBe('closeTrove');
 			});
 
@@ -902,7 +896,7 @@ describe('CloseTrove Flow Integration', () => {
 			// approveBold -> writeContract(approve, [spender, amount])
 			const call = mockWriteContract.mock.calls[0][1];
 			expect(call.functionName).toBe('approve');
-			expect(call.args[0]).toBe('0xLeverageWETHZapper0');
+			expect(call.args[0]).toBe(contractAddress('LeverageWETHZapper', 0));
 			expect(call.args[1]).toBe(approvalNeeded(specificDebt));
 		});
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Address } from '#lib/types/index.js';
+import { encodingWrite } from '../../mocks/realAbis.js';
 
 /**
  * The sBOLD vault flows: deposit (approve BOLD to the vault if needed, then
@@ -39,7 +40,7 @@ function mockModules(sboldAddress: string) {
 		...(await importOriginal<typeof import('@wagmi/core')>()),
 		readContract: mockReadContract,
 		simulateContract: mockSimulate,
-		writeContract: mockWrite,
+		writeContract: encodingWrite(mockWrite),
 		getBlockNumber: vi.fn().mockResolvedValue(0n)
 	}));
 }

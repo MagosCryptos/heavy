@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import type { OpenLeverageRequest } from '#lib/transactions/types.js';
+import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
 const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const TX_HASH = `0x${'ab'.repeat(32)}` as const;
@@ -40,7 +41,7 @@ describe('Open Leverage Flow', () => {
 
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
-			writeContract: mockWriteContract,
+			writeContract: encodingWrite(mockWriteContract),
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n)
 		}));
@@ -49,11 +50,7 @@ describe('Open Leverage Flow', () => {
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			getBranch: (branchId: number) => ({ symbol: SYMBOLS[branchId] }),
-			getBranchContract: (branchId: number, name: string) => ({
-				address: `0x${name}${branchId}`,
-				abi: []
-			}),
-			getProtocolContract: (name: string) => ({ address: `0x${name}`, abi: [] })
+			...placeholderContracts()
 		}));
 
 		vi.doMock('#lib/transactions/ownerIndex.js', () => ({
@@ -93,14 +90,18 @@ describe('Open Leverage Flow', () => {
 
 		const call = await open(baseRequest);
 
-		expect(mockFindFreeOwnerIndex).toHaveBeenCalledWith(0, '0xLeverageWETHZapper0', ACCOUNT);
+		expect(mockFindFreeOwnerIndex).toHaveBeenCalledWith(
+			0,
+			contractAddress('LeverageWETHZapper', 0),
+			ACCOUNT
+		);
 		expect(call.args[0].ownerIndex).toBe(1n);
 	});
 
 	it('sends the deposit plus gas compensation as value on the ETH branch', async () => {
 		const call = await open(baseRequest);
 
-		expect(call.address).toBe('0xLeverageWETHZapper0');
+		expect(call.address).toBe(contractAddress('LeverageWETHZapper', 0));
 		expect(call.functionName).toBe('openLeveragedTroveWithRawETH');
 		expect(call.value).toBe(baseRequest.collateralAmount + ETH_GAS_COMPENSATION);
 		expect(call.args[0]).toMatchObject({
@@ -118,18 +119,22 @@ describe('Open Leverage Flow', () => {
 	it('sends only the gas compensation as value on an LST branch', async () => {
 		const call = await open({ ...baseRequest, branchId: 1 });
 
-		expect(call.address).toBe('0xLeverageLSTZapper1');
+		expect(call.address).toBe(contractAddress('LeverageLSTZapper', 1));
 		expect(call.value).toBe(ETH_GAS_COMPENSATION);
-		expect(mockFindFreeOwnerIndex).toHaveBeenCalledWith(1, '0xLeverageLSTZapper1', ACCOUNT);
+		expect(mockFindFreeOwnerIndex).toHaveBeenCalledWith(
+			1,
+			contractAddress('LeverageLSTZapper', 1),
+			ACCOUNT
+		);
 	});
 
 	it('makes the zapper the manager and receiver, so later lever and close calls work', async () => {
 		const call = await open(baseRequest);
 
 		expect(call.args[0]).toMatchObject({
-			addManager: '0xLeverageWETHZapper0',
-			removeManager: '0xLeverageWETHZapper0',
-			receiver: '0xLeverageWETHZapper0'
+			addManager: contractAddress('LeverageWETHZapper', 0),
+			removeManager: contractAddress('LeverageWETHZapper', 0),
+			receiver: contractAddress('LeverageWETHZapper', 0)
 		});
 	});
 

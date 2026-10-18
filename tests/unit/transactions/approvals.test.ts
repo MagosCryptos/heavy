@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { contractAddress, encodingWrite, placeholderContracts } from '../../mocks/realAbis.js';
 
 // Mock wagmi
 const mockReadContract = vi.fn();
@@ -7,7 +8,7 @@ const mockWaitForTransactionReceipt = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
 	readContract: (...args: unknown[]) => mockReadContract(...args),
-	writeContract: (...args: unknown[]) => mockWriteContract(...args),
+	writeContract: encodingWrite((...args: unknown[]) => mockWriteContract(...args)),
 	// sendChecked simulates every write first; these pass it through
 	simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 	getBlockNumber: vi.fn().mockResolvedValue(0n),
@@ -17,14 +18,7 @@ vi.mock('@wagmi/core', () => ({
 vi.mock('#lib/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
-	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
-		address: `0x${contractName}${branchId}` as `0x${string}`,
-		abi: []
-	})),
-	getProtocolContract: vi.fn((contractName: string) => ({
-		address: `0x${contractName}` as `0x${string}`,
-		abi: []
-	}))
+	...placeholderContracts()
 }));
 
 // Import after mocks
@@ -36,7 +30,11 @@ import {
 	approveCollateralForBorrowing
 } from '#lib/transactions/approvals.js';
 
-const ACCOUNT = '0xaccount' as `0x${string}`;
+const ACCOUNT = contractAddress('Account');
+// What the calls name, valid addresses since the write is encoded
+const TOKEN = contractAddress('Token');
+const OWNER = contractAddress('Owner');
+const SPENDER = contractAddress('Spender');
 
 describe('Approval Utilities', () => {
 	beforeEach(() => {
@@ -47,7 +45,7 @@ describe('Approval Utilities', () => {
 		it('reads allowance from contract', async () => {
 			mockReadContract.mockResolvedValue(1000000000000000000n);
 
-			const allowance = await getAllowance('0xtoken', '0xowner', '0xspender');
+			const allowance = await getAllowance(TOKEN, OWNER, SPENDER);
 
 			expect(mockReadContract).toHaveBeenCalled();
 			expect(allowance).toBe(1000000000000000000n);
@@ -58,7 +56,7 @@ describe('Approval Utilities', () => {
 		it('returns true when allowance is less than amount', async () => {
 			mockReadContract.mockResolvedValue(500n);
 
-			const needs = await needsApproval('0xtoken', '0xowner', '0xspender', 1000n);
+			const needs = await needsApproval(TOKEN, OWNER, SPENDER, 1000n);
 
 			expect(needs).toBe(true);
 		});
@@ -66,7 +64,7 @@ describe('Approval Utilities', () => {
 		it('returns false when allowance is sufficient', async () => {
 			mockReadContract.mockResolvedValue(2000n);
 
-			const needs = await needsApproval('0xtoken', '0xowner', '0xspender', 1000n);
+			const needs = await needsApproval(TOKEN, OWNER, SPENDER, 1000n);
 
 			expect(needs).toBe(false);
 		});
@@ -74,7 +72,7 @@ describe('Approval Utilities', () => {
 		it('returns false when allowance equals amount', async () => {
 			mockReadContract.mockResolvedValue(1000n);
 
-			const needs = await needsApproval('0xtoken', '0xowner', '0xspender', 1000n);
+			const needs = await needsApproval(TOKEN, OWNER, SPENDER, 1000n);
 
 			expect(needs).toBe(false);
 		});
@@ -85,9 +83,17 @@ describe('Approval Utilities', () => {
 			const mockHash = '0xhash123' as `0x${string}`;
 			mockWriteContract.mockResolvedValue(mockHash);
 
-			const hash = await approveToken(ACCOUNT, '0xtoken', '0xspender', 1000n);
+			const hash = await approveToken(ACCOUNT, TOKEN, SPENDER, 1000n);
 
-			expect(mockWriteContract).toHaveBeenCalled();
+			expect(mockWriteContract).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.objectContaining({
+					address: TOKEN,
+					functionName: 'approve',
+					args: [SPENDER, 1000n],
+					account: ACCOUNT
+				})
+			);
 			expect(hash).toBe(mockHash);
 		});
 
@@ -100,7 +106,7 @@ describe('Approval Utilities', () => {
 		it('does not wait for a receipt — the transaction context owns that', async () => {
 			mockWriteContract.mockResolvedValue('0xhash123' as `0x${string}`);
 
-			await approveToken(ACCOUNT, '0xtoken', '0xspender', 1000n);
+			await approveToken(ACCOUNT, TOKEN, SPENDER, 1000n);
 
 			expect(mockWaitForTransactionReceipt).not.toHaveBeenCalled();
 		});
@@ -112,7 +118,7 @@ describe('Approval Utilities', () => {
 
 			const needs = await needsCollateralApproval(
 				1, // WSTETH branch
-				'0xowner',
+				OWNER,
 				1000n
 			);
 
@@ -123,7 +129,7 @@ describe('Approval Utilities', () => {
 		it('returns false when already approved', async () => {
 			mockReadContract.mockResolvedValue(10000n);
 
-			const needs = await needsCollateralApproval(1, '0xowner', 1000n);
+			const needs = await needsCollateralApproval(1, OWNER, 1000n);
 
 			expect(needs).toBe(false);
 		});

@@ -6,6 +6,13 @@ import {
 	USER_PROXY_IMPLEMENTATIONS,
 	USER_PROXY_MISMATCH_MESSAGE
 } from '#lib/governance/userProxy.js';
+import {
+	contractAddress,
+	encodingSendChecked,
+	encodingWrite,
+	placeholderContracts,
+	realAbi
+} from '../mocks/realAbis.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const GOVERNANCE = '0x807def5e7d057df05c796f4bc75c3fe82bd6eee1' as Address;
@@ -71,7 +78,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			readContracts: vi.fn(),
-			writeContract: mockWriteContract,
+			writeContract: encodingWrite(mockWriteContract),
 			getBytecode: mockGetBytecode,
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 		}));
@@ -79,10 +86,10 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
-			getBranchContract: vi.fn(() => ({ address: '0xbranch' as Address, abi: [] })),
+			...placeholderContracts(),
 			getProtocolContract: vi.fn((name: string) => ({
-				address: name === 'Governance' ? GOVERNANCE : (`0x${name}` as Address),
-				abi: []
+				address: name === 'Governance' ? GOVERNANCE : contractAddress(name),
+				abi: realAbi(name)
 			})),
 			isPlainAccount: vi.fn(async () => plainAccount)
 		}));
@@ -93,7 +100,9 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			walletSignsPermits: () => signsPermits
 		}));
 		mockSendChecked = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		vi.doMock('#lib/transactions/write.js', () => ({ sendChecked: mockSendChecked }));
+		vi.doMock('#lib/transactions/write.js', () => ({
+			sendChecked: encodingSendChecked(mockSendChecked)
+		}));
 
 		vi.doMock('#lib/web3/env', () => ({ LIQUITY_GOVERNANCE_URL: '' }));
 		vi.doMock('#lib/graphql/client.js', () => ({ graphQuery: vi.fn() }));
@@ -215,7 +224,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			await steps[0]!.execute();
 			expect(mockSignPermit).toHaveBeenCalledWith({
 				account: MOCK_ACCOUNT,
-				token: '0xLqtyToken',
+				token: contractAddress('LqtyToken'),
 				spender: PROXY,
 				value: 250n * 10n ** 18n
 			});
@@ -250,6 +259,25 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 
 			const steps = await buildSteps();
 			expect(steps.map((s) => s.id)).toEqual(['deployProxy', 'approve', 'stake']);
+		});
+
+		// Each step is a contract call of its own, encoded against the real ABI by
+		// the sendChecked mock: a wrong name or argument fails here
+		it('sends the deploy, the approval and the stake as three calls for a contract account', async () => {
+			plainAccount = false;
+			mockGetBytecode.mockResolvedValue(undefined);
+			noAllowance();
+
+			const steps = await buildSteps(250n * 10n ** 18n);
+			for (const step of steps) await step.execute();
+
+			expect(
+				mockSendChecked.mock.calls.map(([call]) => [call.address, call.functionName, call.args])
+			).toEqual([
+				[GOVERNANCE, 'deployUserProxy', undefined],
+				[contractAddress('LqtyToken'), 'approve', [PROXY, 250n * 10n ** 18n]],
+				[GOVERNANCE, 'depositLQTY', [250n * 10n ** 18n]]
+			]);
 		});
 
 		it("approves in a transaction once the wallet couldn't sign a permit", async () => {

@@ -3,6 +3,7 @@ import { decodeFunctionData } from 'viem';
 import { Governance as GovernanceAbi } from '../../src/lib/abi/Governance';
 import type { UnstakeLqtyRequest } from '#lib/transactions/types.js';
 import type { Address, InitiativeStatus } from '#lib/types/index.js';
+import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const MOCK_TX_HASH =
@@ -97,7 +98,7 @@ describe('Unstake LQTY Flow Integration', () => {
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			readContracts: mockReadContracts,
-			writeContract: mockWriteContract,
+			writeContract: encodingWrite(mockWriteContract),
 			// sendChecked simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
@@ -108,14 +109,7 @@ describe('Unstake LQTY Flow Integration', () => {
 		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
-			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
-				address: `0x${contractName}${branchId}` as `0x${string}`,
-				abi: []
-			})),
-			getProtocolContract: vi.fn((contractName: string) => ({
-				address: `0x${contractName}` as `0x${string}`,
-				abi: []
-			}))
+			...placeholderContracts()
 		}));
 
 		vi.doMock('#lib/web3/env.js', () => ({
@@ -382,7 +376,7 @@ describe('calculateUnstakingStrategy', () => {
 		vi.doMock('#lib/web3/index.js', () => ({
 			wagmiConfig: {},
 			getBranchContract: vi.fn(),
-			getProtocolContract: vi.fn(() => ({ address: '0xGovernance', abi: [] }))
+			getProtocolContract: vi.fn(() => ({ address: contractAddress('Governance'), abi: [] }))
 		}));
 		vi.doMock('#lib/web3/env', () => ({ LIQUITY_GOVERNANCE_URL: '' }));
 		vi.doMock('#lib/graphql/client.js', () => ({ graphqlClient: { request: vi.fn() } }));

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import type { RedeemBoldRequest } from '#lib/transactions/types.js';
 import type { Address } from '#lib/types/index.js';
+import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const MOCK_TX_HASH =
@@ -25,7 +26,7 @@ describe('Redeem BOLD Flow Integration', () => {
 
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
-			writeContract: mockWriteContract,
+			writeContract: encodingWrite(mockWriteContract),
 			simulateContract: mockSimulateContract,
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 		}));
@@ -33,14 +34,7 @@ describe('Redeem BOLD Flow Integration', () => {
 		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
-			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
-				address: `0x${contractName}${branchId}` as `0x${string}`,
-				abi: []
-			})),
-			getProtocolContract: vi.fn((contractName: string) => ({
-				address: `0x${contractName}` as `0x${string}`,
-				abi: []
-			}))
+			...placeholderContracts()
 		}));
 	});
 
@@ -74,7 +68,7 @@ describe('Redeem BOLD Flow Integration', () => {
 			const approveCall = mockWriteContract.mock.calls[0]![1];
 			expect(approveCall.functionName).toBe('approve');
 			// spender is the RedemptionHelper, not the CollateralRegistry
-			expect(approveCall.args[0]).toBe('0xRedemptionHelper');
+			expect(approveCall.args[0]).toBe(contractAddress('RedemptionHelper'));
 			expect(approveCall.args[1]).toBe(1000n * ONE);
 		});
 
@@ -115,7 +109,7 @@ describe('Redeem BOLD Flow Integration', () => {
 		it('calls RedemptionHelper.redeemCollateral with slippage-protected args', async () => {
 			const call = await executeRedeem();
 
-			expect(call.address).toBe('0xRedemptionHelper');
+			expect(call.address).toBe(contractAddress('RedemptionHelper'));
 			expect(call.functionName).toBe('redeemCollateral');
 
 			const [amount, maxIterations, maxFeePct, minCollRedeemed] = call.args;
@@ -206,7 +200,7 @@ describe('Redeem BOLD Flow Integration', () => {
 			});
 
 			const call = mockSimulateContract.mock.calls[0]![1];
-			expect(call.address).toBe('0xRedemptionHelper');
+			expect(call.address).toBe(contractAddress('RedemptionHelper'));
 			expect(call.functionName).toBe('truncateRedemption');
 			expect(call.args).toEqual([1000n * ONE, 25n]);
 			// zero address lets the simulation run without a connected wallet

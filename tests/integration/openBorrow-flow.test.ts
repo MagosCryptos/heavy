@@ -1,25 +1,12 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import type { OpenBorrowRequest } from '#lib/transactions/types.js';
 import type { BranchId } from '#lib/types/index.js';
+import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
 // Mock addresses
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const MOCK_TX_HASH =
 	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
-
-// Mock contract addresses
-const MOCK_CONTRACTS = {
-	BorrowerOperations0: '0xBorrowerOps0000000000000000000000000000' as const,
-	BorrowerOperations1: '0xBorrowerOps1111111111111111111111111111' as const,
-	BorrowerOperations2: '0xBorrowerOps2222222222222222222222222222' as const,
-	LeverageWETHZapper0: '0xZapper00000000000000000000000000000000' as const,
-	CollToken1: '0xCollToken1111111111111111111111111111111' as const,
-	CollToken2: '0xCollToken2222222222222222222222222222222' as const,
-	SortedTroves0: '0xSortedTroves00000000000000000000000000' as const,
-	SortedTroves1: '0xSortedTroves11111111111111111111111111' as const,
-	SortedTroves2: '0xSortedTroves22222222222222222222222222' as const,
-	HintHelpers: '0xHintHelpers000000000000000000000000000000' as const
-};
 
 // Mock wagmi functions
 let mockReadContract: ReturnType<typeof vi.fn>;
@@ -49,29 +36,18 @@ describe('OpenBorrow Flow Integration', () => {
 		// Mock wagmi
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
-			writeContract: mockWriteContract,
+			writeContract: encodingWrite(mockWriteContract),
 			// sendChecked simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			waitForTransactionReceipt: mockWaitForTransactionReceipt
 		}));
 
-		// Mock web3 module
+		// Mock web3 module: placeholder addresses, the real ABIs
 		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
-			getBranchContract: vi.fn((branchId: number, contractName: string) => {
-				const key = `${contractName}${branchId}`;
-				return {
-					address:
-						MOCK_CONTRACTS[key as keyof typeof MOCK_CONTRACTS] || `0x${contractName}${branchId}`,
-					abi: []
-				};
-			}),
-			getProtocolContract: vi.fn((contractName: string) => ({
-				address: MOCK_CONTRACTS[contractName as keyof typeof MOCK_CONTRACTS] || `0x${contractName}`,
-				abi: []
-			}))
+			...placeholderContracts()
 		}));
 	});
 
@@ -168,13 +144,13 @@ describe('OpenBorrow Flow Integration', () => {
 				await getOpenBorrowSteps(wstethRequest);
 
 				// Allowance is checked as [owner, spender]; spender must be the
-				// LeverageLSTZapper (the mock returns 0xLeverageLSTZapper<branch>),
+				// LeverageLSTZapper (the mock returns its placeholder address),
 				// not BorrowerOperations.
 				expect(mockReadContract).toHaveBeenCalledWith(
 					expect.anything(),
 					expect.objectContaining({
 						functionName: 'allowance',
-						args: [MOCK_ACCOUNT, '0xLeverageLSTZapper1']
+						args: [MOCK_ACCOUNT, contractAddress('LeverageLSTZapper', 1)]
 					})
 				);
 			});
@@ -332,9 +308,9 @@ describe('OpenBorrow Flow Integration', () => {
 			});
 
 			it.each([
-				[0, MOCK_CONTRACTS.LeverageWETHZapper0],
-				[1, '0xLeverageLSTZapper1'],
-				[2, '0xLeverageLSTZapper2']
+				[0, contractAddress('LeverageWETHZapper', 0)],
+				[1, contractAddress('LeverageLSTZapper', 1)],
+				[2, contractAddress('LeverageLSTZapper', 2)]
 			] as const)(
 				'looks up indexes on the zapper that opens it (branch %i)',
 				async (branchId, zapper) => {
@@ -848,7 +824,7 @@ describe('OpenBorrow Flow Integration', () => {
 
 				vi.doMock('@wagmi/core', () => ({
 					readContract: mockReadContract,
-					writeContract: mockWriteContract,
+					writeContract: encodingWrite(mockWriteContract),
 					// sendChecked simulates every write first; these pass it through
 					simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 					getBlockNumber: vi.fn().mockResolvedValue(0n),
@@ -857,14 +833,7 @@ describe('OpenBorrow Flow Integration', () => {
 
 				vi.doMock('#lib/web3/index.js', () => ({
 					wagmiConfig: {},
-					getBranchContract: vi.fn((branchId: number, contractName: string) => ({
-						address: `0x${contractName}${branchId}` as `0x${string}`,
-						abi: []
-					})),
-					getProtocolContract: vi.fn((contractName: string) => ({
-						address: `0x${contractName}` as `0x${string}`,
-						abi: []
-					}))
+					...placeholderContracts()
 				}));
 
 				mockOwnerIndex();

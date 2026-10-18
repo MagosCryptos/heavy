@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import type { AdjustTroveRequest } from '#lib/transactions/types.js';
 import type { BranchId } from '#lib/types/index.js';
+import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
 // Mock addresses
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
@@ -39,7 +40,7 @@ describe('AdjustTrove Flow Integration', () => {
 
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
-			writeContract: mockWriteContract,
+			writeContract: encodingWrite(mockWriteContract),
 			// sendChecked simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
@@ -50,14 +51,7 @@ describe('AdjustTrove Flow Integration', () => {
 		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
-			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
-				address: `0x${contractName}${branchId}` as `0x${string}`,
-				abi: []
-			})),
-			getProtocolContract: vi.fn((contractName: string) => ({
-				address: `0x${contractName}` as `0x${string}`,
-				abi: []
-			}))
+			...placeholderContracts()
 		}));
 	});
 
@@ -218,9 +212,9 @@ describe('AdjustTrove Flow Integration', () => {
 				expect(mockReadContract).toHaveBeenCalledWith(
 					expect.anything(),
 					expect.objectContaining({
-						address: '0xBoldToken',
+						address: contractAddress('BoldToken'),
 						functionName: 'allowance',
-						args: [MOCK_ACCOUNT, '0xLeverageWETHZapper0']
+						args: [MOCK_ACCOUNT, contractAddress('LeverageWETHZapper', 0)]
 					})
 				);
 			});
@@ -239,7 +233,7 @@ describe('AdjustTrove Flow Integration', () => {
 					expect(steps.map((step) => step.id)).toEqual(['adjustTrove']);
 					expect(mockReadContract).not.toHaveBeenCalledWith(
 						expect.anything(),
-						expect.objectContaining({ address: '0xBoldToken' })
+						expect.objectContaining({ address: contractAddress('BoldToken') })
 					);
 				}
 			);
@@ -318,7 +312,7 @@ describe('AdjustTrove Flow Integration', () => {
 					expect.anything(),
 					expect.objectContaining({
 						functionName: 'allowance',
-						args: [MOCK_ACCOUNT, '0xLeverageWETHZapper0']
+						args: [MOCK_ACCOUNT, contractAddress('LeverageWETHZapper', 0)]
 					})
 				);
 
@@ -327,7 +321,7 @@ describe('AdjustTrove Flow Integration', () => {
 					expect.anything(),
 					expect.objectContaining({
 						functionName: 'approve',
-						args: ['0xLeverageWETHZapper0', 500000000000000000000n]
+						args: [contractAddress('LeverageWETHZapper', 0), 500000000000000000000n]
 					})
 				);
 			});
@@ -511,7 +505,7 @@ describe('AdjustTrove Flow Integration', () => {
 					expect.anything(),
 					expect.objectContaining({
 						functionName: 'adjustTroveWithRawETH',
-						address: '0xLeverageWETHZapper0'
+						address: contractAddress('LeverageWETHZapper', 0)
 					})
 				);
 			});
@@ -564,10 +558,10 @@ describe('AdjustTrove Flow Integration', () => {
 				expect(mockIsZapperTroveReceiver).toHaveBeenCalledWith(
 					0,
 					BigInt(MOCK_TROVE_ID),
-					'0xLeverageWETHZapper0'
+					contractAddress('LeverageWETHZapper', 0)
 				);
 				const call = mockWriteContract.mock.calls.at(-1)![1];
-				expect(call.address).toBe('0xBorrowerOperations0');
+				expect(call.address).toBe(contractAddress('BorrowerOperations', 0));
 				expect(call.functionName).toBe('adjustTrove');
 				expect(call.value).toBeUndefined();
 				expect(steps[steps.length - 1].label).toBe('Withdraw Collateral (as WETH)');
@@ -580,7 +574,7 @@ describe('AdjustTrove Flow Integration', () => {
 				await steps[steps.length - 1].execute();
 
 				const call = mockWriteContract.mock.calls.at(-1)![1];
-				expect(call.address).toBe('0xBorrowerOperations0');
+				expect(call.address).toBe(contractAddress('BorrowerOperations', 0));
 				expect(call.args.slice(3, 5)).toEqual([500n * 10n ** 18n, true]);
 			});
 
@@ -596,7 +590,9 @@ describe('AdjustTrove Flow Integration', () => {
 
 				expect(steps.map((step) => step.id)).toEqual(['adjustTrove']);
 				await steps[0].execute();
-				expect(mockWriteContract.mock.calls.at(-1)![1].address).toBe('0xBorrowerOperations0');
+				expect(mockWriteContract.mock.calls.at(-1)![1].address).toBe(
+					contractAddress('BorrowerOperations', 0)
+				);
 			});
 
 			it('refuses to add ETH and borrow in one step', async () => {
@@ -616,7 +612,9 @@ describe('AdjustTrove Flow Integration', () => {
 				await steps[steps.length - 1].execute();
 
 				expect(mockIsZapperTroveReceiver).not.toHaveBeenCalled();
-				expect(mockWriteContract.mock.calls.at(-1)![1].address).toBe('0xLeverageWETHZapper0');
+				expect(mockWriteContract.mock.calls.at(-1)![1].address).toBe(
+					contractAddress('LeverageWETHZapper', 0)
+				);
 			});
 		});
 
@@ -1035,7 +1033,7 @@ describe('AdjustTrove Flow Integration', () => {
 
 				vi.doMock('@wagmi/core', () => ({
 					readContract: mockReadContract,
-					writeContract: mockWriteContract,
+					writeContract: encodingWrite(mockWriteContract),
 					// sendChecked simulates every write first; these pass it through
 					simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 					getBlockNumber: vi.fn().mockResolvedValue(0n),
@@ -1044,14 +1042,7 @@ describe('AdjustTrove Flow Integration', () => {
 
 				vi.doMock('#lib/web3/index.js', () => ({
 					wagmiConfig: {},
-					getBranchContract: vi.fn((branchId: number, contractName: string) => ({
-						address: `0x${contractName}${branchId}` as `0x${string}`,
-						abi: []
-					})),
-					getProtocolContract: vi.fn((contractName: string) => ({
-						address: `0x${contractName}` as `0x${string}`,
-						abi: []
-					}))
+					...placeholderContracts()
 				}));
 
 				const { getAdjustTroveFlowDefinition } =

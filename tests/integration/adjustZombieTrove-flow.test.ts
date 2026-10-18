@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { AdjustTroveRequest } from '#lib/transactions/types.js';
 import type { BranchId } from '#lib/types/index.js';
+import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const MOCK_TX_HASH =
@@ -72,7 +73,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
-			writeContract: mockWriteContract,
+			writeContract: encodingWrite(mockWriteContract),
 			// sendChecked simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
@@ -82,14 +83,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 		vi.doMock('#lib/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
-			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
-				address: `0x${contractName}${branchId}` as `0x${string}`,
-				abi: []
-			})),
-			getProtocolContract: vi.fn((contractName: string) => ({
-				address: `0x${contractName}` as `0x${string}`,
-				abi: []
-			}))
+			...placeholderContracts()
 		}));
 
 		vi.doMock('#lib/transactions/hints.js', () => ({
@@ -144,7 +138,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 		it('uses BorrowerOperations.adjustTrove while active', async () => {
 			const call = await execute(request({ branchId: 1 as BranchId }));
 			expect(call.functionName).toBe('adjustTrove');
-			expect(call.address).toBe('0xBorrowerOperations1');
+			expect(call.address).toBe(contractAddress('BorrowerOperations', 1));
 		});
 
 		it('switches to BorrowerOperations.adjustZombieTrove for a zombie', async () => {
@@ -153,7 +147,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 			const call = await execute(request({ branchId: 1 as BranchId }));
 
 			expect(call.functionName).toBe('adjustZombieTrove');
-			expect(call.address).toBe('0xBorrowerOperations1');
+			expect(call.address).toBe(contractAddress('BorrowerOperations', 1));
 			expect(call.args[5]).toBe(UPPER_HINT);
 			expect(call.args[6]).toBe(LOWER_HINT);
 		});

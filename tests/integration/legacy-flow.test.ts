@@ -27,9 +27,12 @@ vi.mock('#lib/legacy/positions.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/legacy/positions.js')>()),
 	readLegacyClose: async () => closeState
 }));
-vi.mock('#lib/transactions/write.js', () => ({
-	sendChecked: (params: Record<string, unknown>) => sendChecked(params)
-}));
+vi.mock('#lib/transactions/write.js', async () => {
+	const { encodingSendChecked } = await import('../mocks/realAbis.js');
+	return {
+		sendChecked: encodingSendChecked((params: Record<string, unknown>) => sendChecked(params))
+	};
+});
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@wagmi/core')>()),
 	readContract: async () => allowance,
