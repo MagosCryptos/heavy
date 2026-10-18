@@ -204,6 +204,15 @@ class LiquityStatsStore {
 	}
 
 	/**
+	 * Get 1-day average SP APY for a specific branch as percentage
+	 */
+	getSpApy1d(symbol: CollateralSymbol): number | null {
+		const branch = this.stats?.branch[symbol];
+		if (branch?.spApyAvg1d == null) return null;
+		return Number(branch.spApyAvg1d) / 1e16;
+	}
+
+	/**
 	 * Get 7-day average SP APY for a specific branch as percentage
 	 */
 	getSpApy7d(symbol: CollateralSymbol): number | null {

@@ -197,11 +197,23 @@ export async function getSboldStats(): Promise<SboldStats | null> {
 		)
 	);
 
-	const weights = spsResults.map(([_, weight], index) => ({
-		branchId: index,
-		// Weight is in basis points (100_00 = 100%)
-		weight: Number(weight) / 100_00
-	}));
+	// The vault lists its pools by its own index. The branch of each is the one
+	// whose stability pool it is, not the one at the same index: the APR weights
+	// the branches' pool APRs by this, so a pool in another slot, or one that
+	// is not a pool of this deployment, must not pass for the branch at its index
+	const weights = spsResults.map(([pool, weight]) => {
+		const branch = BRANCHES.find(
+			(candidate) => candidate.contracts.STABILITY_POOL.toLowerCase() === pool.toLowerCase()
+		);
+		if (!branch) {
+			throw new Error(`sBOLD allocates to ${pool}, which is no stability pool of this deployment`);
+		}
+		return {
+			branchId: branch.id,
+			// Weight is in basis points (100_00 = 100%)
+			weight: Number(weight) / 100_00
+		};
+	});
 
 	// Calculate exchange rate
 	const sboldRate = totalSupply > 0n ? Number(totalBold) / Number(totalSupply) : 1;

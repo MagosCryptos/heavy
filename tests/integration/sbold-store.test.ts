@@ -13,14 +13,16 @@ vi.mock('#lib/stores/wallet.svelte.js', () => ({
 
 // Mock liquityStats store
 let mockLiquityStatsLoaded = false;
-const mockGetSpApy = vi.fn();
+const mockGetSpApy1d = vi.fn();
 
 vi.mock('#lib/stores/liquityStats.svelte.js', () => ({
 	liquityStats: {
 		get isLoaded() {
 			return mockLiquityStatsLoaded;
 		},
-		getSpApy: (symbol: string) => mockGetSpApy(symbol)
+		getSpApy1d: (symbol: string) => mockGetSpApy1d(symbol),
+		// The spot APR is not what the vault's figure is built from
+		getSpApy: () => 99
 	}
 }));
 
@@ -343,10 +345,10 @@ describe('SboldStore Integration', () => {
 			expect(sbold.apr).toBe(null);
 		});
 
-		it('weights the pool APRs by the vault allocation', async () => {
+		it("weights the pools' 1-day average APRs by the vault allocation", async () => {
 			mockLiquityStatsLoaded = true;
 			const aprs: Record<string, number> = { ETH: 5.0, WSTETH: 6.0, RETH: 4.0 };
-			mockGetSpApy.mockImplementation((symbol: string) => aprs[symbol] ?? null);
+			mockGetSpApy1d.mockImplementation((symbol: string) => aprs[symbol] ?? null);
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
 			const sbold = await importStore();
 
@@ -358,7 +360,7 @@ describe('SboldStore Integration', () => {
 
 		it('leaves out pools without an APR', async () => {
 			mockLiquityStatsLoaded = true;
-			mockGetSpApy.mockImplementation((symbol: string) => (symbol === 'ETH' ? 5.0 : null));
+			mockGetSpApy1d.mockImplementation((symbol: string) => (symbol === 'ETH' ? 5.0 : null));
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
 			const sbold = await importStore();
 

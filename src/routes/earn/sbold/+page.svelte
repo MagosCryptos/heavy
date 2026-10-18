@@ -214,7 +214,7 @@
 					</span>
 				</div>
 				<div class="stat">
-					<span class="stat-label">Current APR</span>
+					<span class="stat-label">APR (1d avg)</span>
 					<span class="stat-value apr">
 						{#if sbold.apr !== null}
 							<Amount value={sbold.apr} decimals={1} suffix="%" />

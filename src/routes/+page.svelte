@@ -395,7 +395,10 @@
 									</div>
 								</div>
 							</td>
-							<td class="apr">
+							<td
+								class="apr"
+								title="The pools' 1-day average APRs, weighted by the vault's split between them"
+							>
 								{#if sbold.apr !== null && sbold.apr > 0}
 									<Amount value={sbold.apr} decimals={1} suffix="%" />
 								{:else}

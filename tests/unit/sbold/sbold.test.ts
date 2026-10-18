@@ -24,6 +24,7 @@ vi.mock('#lib/web3/index.js', () => ({
 }));
 
 // Import after mocks
+import { BRANCHES } from '#lib/web3/env.js';
 import {
 	calculateSboldApr,
 	formatSbold,
@@ -204,8 +205,9 @@ describe('SBOLD APR Edge Cases', () => {
 // sBOLD being off
 describe('SBOLD vault reads', () => {
 	const ACCOUNT = '0x00000000000000000000000000000000000000aa' as const;
-	const SP = '0x00000000000000000000000000000000000000bb';
 	const E18 = 10n ** 18n;
+	/** The stability pool of each branch, by branch id */
+	const POOLS = BRANCHES.map((branch) => branch.contracts.STABILITY_POOL);
 
 	/** Answer each contract function from `answers` */
 	function answer(answers: Record<string, unknown>) {
@@ -237,7 +239,7 @@ describe('SBOLD vault reads', () => {
 		answer({
 			totalSupply: 2n * E18,
 			calcFragments: [3n * E18, 1n, 1n, 1n],
-			sps: ([branch]: [bigint]) => [SP, [5000n, 3000n, 2000n][Number(branch)]]
+			sps: ([slot]: [bigint]) => [POOLS[Number(slot)], [5000n, 3000n, 2000n][Number(slot)]]
 		});
 		expect(await getSboldStats()).toEqual({
 			totalSupply: 2n * E18,
@@ -249,6 +251,65 @@ describe('SBOLD vault reads', () => {
 				{ branchId: 2, weight: 0.2 }
 			]
 		});
+	});
+
+	// The APR weights each branch's pool APR by this. The vault lists its pools
+	// by its own slot, so a pool in another slot used to be weighted as the
+	// branch at that slot
+	it('gives each weight to the branch whose pool it is, whatever the slot', async () => {
+		const slots = [POOLS[2], POOLS[0], POOLS[1]];
+		answer({
+			totalSupply: E18,
+			calcFragments: [E18, 1n, 1n, 1n],
+			sps: ([slot]: [bigint]) => [slots[Number(slot)], [1000n, 3000n, 6000n][Number(slot)]]
+		});
+
+		expect((await getSboldStats())?.weights).toEqual([
+			{ branchId: 2, weight: 0.1 },
+			{ branchId: 0, weight: 0.3 },
+			{ branchId: 1, weight: 0.6 }
+		]);
+	});
+
+	// .env.example writes addresses in lower case and a contract read returns
+	// them checksummed. The pools in the test config have no letters in them, so
+	// the first two are given some for this test, one in each case, and the
+	// vault answers each in the other
+	it('matches a pool by address, in whatever case the vault and the config write it', async () => {
+		const [first, second] = [BRANCHES[0]!.contracts, BRANCHES[1]!.contracts];
+		const configured = [first.STABILITY_POOL, second.STABILITY_POOL];
+		first.STABILITY_POOL = '0x00000000000000000000000000000000000000AB';
+		second.STABILITY_POOL = '0x00000000000000000000000000000000000000cd';
+		try {
+			const answers = [
+				'0x00000000000000000000000000000000000000ab',
+				'0x00000000000000000000000000000000000000CD',
+				POOLS[2]
+			];
+			answer({
+				totalSupply: E18,
+				calcFragments: [E18, 1n, 1n, 1n],
+				sps: ([slot]: [bigint]) => [answers[Number(slot)], 1000n]
+			});
+
+			expect((await getSboldStats())?.weights.map((entry) => entry.branchId)).toEqual([0, 1, 2]);
+		} finally {
+			[first.STABILITY_POOL, second.STABILITY_POOL] = configured as [
+				typeof first.STABILITY_POOL,
+				typeof second.STABILITY_POOL
+			];
+		}
+	});
+
+	it('refuses a vault that allocates to a pool this deployment does not have', async () => {
+		const stranger = '0x00000000000000000000000000000000000000cc';
+		answer({
+			totalSupply: E18,
+			calcFragments: [E18, 1n, 1n, 1n],
+			sps: ([slot]: [bigint]) => [slot === 1n ? stranger : POOLS[Number(slot)], 1000n]
+		});
+
+		await expect(getSboldStats()).rejects.toThrow(`sBOLD allocates to ${stranger}`);
 	});
 
 	it("previews a deposit's shares and entry fee", async () => {

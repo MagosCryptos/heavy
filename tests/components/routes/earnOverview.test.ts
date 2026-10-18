@@ -208,12 +208,12 @@ describe('earn overview: the sBOLD card', () => {
 		async () => {
 			sbold.apr = 0;
 			await mountPage();
-			expect(statValue('APR (weighted avg)')).toBe('0.0 %');
+			expect(statValue('APR (1d avg)')).toBe('0.0 %');
 			cleanup?.();
 
 			sbold.apr = null;
 			await mountPage();
-			expect(statValue('APR (weighted avg)')).toBe('—');
+			expect(statValue('APR (1d avg)')).toBe('—');
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -230,7 +230,7 @@ describe('earn overview: the sBOLD card', () => {
 			await mountPage();
 
 			expect(statValue('TVL')).toBe('—');
-			expect(statValue('APR (weighted avg)')).toBe('—');
+			expect(statValue('APR (1d avg)')).toBe('—');
 			expect(card().textContent).toContain("Couldn't load the vault's figures.");
 			expect(card().textContent).toContain("Couldn't load your deposit.");
 		},

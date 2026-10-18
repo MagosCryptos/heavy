@@ -56,7 +56,11 @@ class SboldStore {
 	// User's sBOLD balance
 	sboldBalance = $derived(this.position?.sboldBalance ?? null);
 
-	// Calculate weighted APR from stability pool APRs
+	// The vault's APR: its pools' 1-day average APRs, weighted by the vault's
+	// split. The spot APR of a pool swings with each liquidation and deposit,
+	// and the vault earns the average of what its pools pay over days, so the
+	// spot figure read 4.28% where the 1-day average said 4.72% and the API's
+	// weekly figure 4.60%. Pages label it "1d avg".
 	apr = $derived.by(() => {
 		if (!this.stats || !liquityStats.isLoaded) {
 			return null;
@@ -64,9 +68,9 @@ class SboldStore {
 
 		// Get APRs for each stability pool
 		const poolAprs = [
-			liquityStats.getSpApy('ETH'),
-			liquityStats.getSpApy('WSTETH'),
-			liquityStats.getSpApy('RETH')
+			liquityStats.getSpApy1d('ETH'),
+			liquityStats.getSpApy1d('WSTETH'),
+			liquityStats.getSpApy1d('RETH')
 		];
 
 		return calculateSboldApr(poolAprs, this.stats.weights);

@@ -340,6 +340,35 @@ describe('LiquityStats Store', () => {
 		});
 	});
 
+	describe('getSpApy1d', () => {
+		beforeEach(async () => {
+			mockFetch.mockResolvedValueOnce({
+				ok: true,
+				json: () => Promise.resolve(mockApiResponse)
+			});
+			await liquityStats.fetchStats();
+		});
+
+		it('returns the 1-day average APY, not the current or the 7-day one', () => {
+			expect(liquityStats.getSpApy1d('ETH')).toBe(7.2);
+		});
+
+		it('returns null when the 1d average is not available', () => {
+			// WSTETH has sp_apy_avg_7d but no sp_apy_avg_1d in the mock
+			expect(liquityStats.getSpApy1d('WSTETH')).toBeNull();
+		});
+
+		it('returns 0 for a 1d average of 0, which is a figure', () => {
+			const stats = liquityStats.stats!;
+			liquityStats.stats = {
+				...stats,
+				branch: { ...stats.branch, ETH: { ...stats.branch.ETH, spApyAvg1d: 0n } }
+			};
+
+			expect(liquityStats.getSpApy1d('ETH')).toBe(0);
+		});
+	});
+
 	describe('getSpApy7d', () => {
 		beforeEach(async () => {
 			mockFetch.mockResolvedValueOnce({

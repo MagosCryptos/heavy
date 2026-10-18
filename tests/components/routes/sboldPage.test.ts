@@ -187,7 +187,7 @@ describe('sBOLD page', () => {
 
 			expect(target.textContent).toContain("Couldn't load the vault's figures");
 			expect(statValue(target, 'Exchange Rate')).toBe('—');
-			expect(statValue(target, 'Current APR')).toBe('—');
+			expect(statValue(target, 'APR (1d avg)')).toBe('—');
 			expect(statValue(target, 'sBOLD Balance')).toContain('40');
 
 			(sbold.fetchAll as ReturnType<typeof vi.fn>).mockClear();
