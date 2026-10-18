@@ -71,7 +71,13 @@ export interface CollateralsResponse {
 export interface BranchStats {
 	collateralIndex: number;
 	collateralSymbol: string;
-	totalDebt: bigint;
+	/**
+	 * The branch's entire debt on the chain, accrued interest included
+	 * (TroveManager.getEntireBranchDebt); null when it could not be read. The
+	 * subgraph's brackets hold each trove's debt as last recorded, which runs
+	 * 0.04% to 0.55% below this (2026-10-19).
+	 */
+	totalDebt: bigint | null;
 	/** null when the branch's count could not be read */
 	activeTroves: number | null;
 	minCollRatio: number; // As percentage (e.g., 110 for 110%)
@@ -79,7 +85,8 @@ export interface BranchStats {
 
 export interface ProtocolStats {
 	branches: BranchStats[];
-	totalDebt: bigint;
+	/** null when any branch's debt could not be read */
+	totalDebt: bigint | null;
 	/** null when any branch's count could not be read */
 	totalActiveTroves: number | null;
 }

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { branchReads } from '../mocks/branchReads.js';
 
 // Mock the graphql client
 const mockGraphqlRequest = vi.fn();
@@ -7,8 +8,9 @@ vi.mock('#lib/graphql/index.js', () => ({
 	graphQuery: (...args: unknown[]) => mockGraphqlRequest(...args)
 }));
 
-// Mock readContracts: trove counts now come from TroveManager.getTroveIdsCount()
-// on-chain rather than from counting subgraph rows.
+// Mock readContracts: trove counts and branch debts come from TroveManager on
+// chain (getTroveIdsCount, getEntireBranchDebt) rather than from counting and
+// summing subgraph rows.
 const mockReadContracts = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
@@ -23,9 +25,14 @@ vi.mock('#lib/web3/index.js', () => ({
 	}))
 }));
 
-/** Shape a getTroveIdsCount() multicall result for the three branches. */
-function troveCountResults(eth: bigint, wsteth: bigint, reth: bigint) {
-	return [{ result: eth }, { result: wsteth }, { result: reth }];
+const E18 = 10n ** 18n;
+
+/** The multicall's answer for the three branches' counts and debts */
+function chainReads(
+	counts: readonly (bigint | Error)[],
+	debts: readonly (bigint | Error)[] = DEFAULT_DEBTS
+) {
+	return branchReads({ counts, debts });
 }
 
 // Mock sample data
@@ -64,6 +71,11 @@ const mockInterestBracketsResponse = {
 // 5 ETH, 3 WSTETH, 2 RETH open troves
 const DEFAULT_TROVE_COUNTS = { eth: 5n, wsteth: 3n, reth: 2n };
 
+// The chain's entire debt per branch: a little above what the brackets sum to
+// (1.5M, 2M and 750K), which leave out the interest accrued since each trove
+// last changed
+const DEFAULT_DEBTS = [1_502_000n * E18, 2_003_000n * E18, 750_500n * E18] as const;
+
 const mockCollateralsResponse = {
 	collaterals: [
 		{ id: '0', collIndex: 0, minCollRatio: '1100000000000000000' }, // 110%
@@ -77,12 +89,8 @@ describe('ProtocolStatsStore Integration', () => {
 		vi.clearAllMocks();
 		vi.useFakeTimers();
 		vi.resetModules();
-		mockReadContracts.mockResolvedValue(
-			troveCountResults(
-				DEFAULT_TROVE_COUNTS.eth,
-				DEFAULT_TROVE_COUNTS.wsteth,
-				DEFAULT_TROVE_COUNTS.reth
-			)
+		mockReadContracts.mockImplementation(
+			chainReads([DEFAULT_TROVE_COUNTS.eth, DEFAULT_TROVE_COUNTS.wsteth, DEFAULT_TROVE_COUNTS.reth])
 		);
 	});
 
@@ -140,7 +148,7 @@ describe('ProtocolStatsStore Integration', () => {
 			expect(protocolStats.stats?.branches).toHaveLength(3);
 		});
 
-		it('correctly aggregates debt per branch', async () => {
+		it("takes each branch's debt from the chain, not from the brackets", async () => {
 			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
 
 			mockGraphqlRequest
@@ -149,19 +157,17 @@ describe('ProtocolStatsStore Integration', () => {
 
 			await protocolStats.fetchStats();
 
-			// ETH: 1M + 500K = 1.5M BOLD
+			// The brackets sum to 1.5M, 2M and 750K BOLD; the chain adds interest
 			const ethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'ETH');
-			expect(ethBranch?.totalDebt).toBe(1_500_000n * 10n ** 18n);
+			expect(ethBranch?.totalDebt).toBe(1_502_000n * E18);
 
-			// WSTETH: 2M BOLD
 			const wstethBranch = protocolStats.stats?.branches.find(
 				(b) => b.collateralSymbol === 'WSTETH'
 			);
-			expect(wstethBranch?.totalDebt).toBe(2_000_000n * 10n ** 18n);
+			expect(wstethBranch?.totalDebt).toBe(2_003_000n * E18);
 
-			// RETH: 750K BOLD
 			const rethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'RETH');
-			expect(rethBranch?.totalDebt).toBe(750_000n * 10n ** 18n);
+			expect(rethBranch?.totalDebt).toBe(750_500n * E18);
 		});
 
 		it('correctly counts active troves per branch', async () => {
@@ -212,8 +218,8 @@ describe('ProtocolStatsStore Integration', () => {
 
 			await protocolStats.fetchStats();
 
-			// 1.5M + 2M + 750K = 4.25M BOLD
-			expect(protocolStats.stats?.totalDebt).toBe(4_250_000n * 10n ** 18n);
+			// 1.502M + 2.003M + 750.5K = 4.2555M BOLD
+			expect(protocolStats.stats?.totalDebt).toBe(4_255_500n * E18);
 		});
 
 		it('calculates totalActiveTroves across all branches', async () => {
@@ -305,63 +311,28 @@ describe('ProtocolStatsStore Integration', () => {
 	});
 
 	describe('derived: formattedTotalDebt', () => {
-		it('formats millions correctly', async () => {
+		/** Fetch with the chain saying `debts`, and the default brackets */
+		async function totalWith(debts: readonly bigint[]) {
 			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
+			mockReadContracts.mockImplementation(chainReads([5n, 3n, 2n], debts));
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
-
 			await protocolStats.fetchStats();
+			return protocolStats.formattedTotalDebt;
+		}
 
-			// 4.25M BOLD
-			expect(protocolStats.formattedTotalDebt).toBe('4.25M');
+		it('formats millions correctly', async () => {
+			// 1.502M + 2.003M + 750.5K = 4.2555M BOLD
+			expect(await totalWith(DEFAULT_DEBTS)).toBe('4.26M');
 		});
 
 		it('formats thousands correctly', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			const smallDebtResponse = {
-				interestRateBrackets: [
-					{
-						id: '0:50000000000000000',
-						collateral: { collIndex: 0 },
-						rate: '50000000000000000',
-						totalDebt: '500000000000000000000000'
-					} // 500K
-				]
-			};
-
-			mockGraphqlRequest
-				.mockResolvedValueOnce(smallDebtResponse)
-				.mockResolvedValueOnce(mockCollateralsResponse);
-
-			await protocolStats.fetchStats();
-
-			expect(protocolStats.formattedTotalDebt).toBe('500.00K');
+			expect(await totalWith([500_000n * E18, 0n, 0n])).toBe('500.00K');
 		});
 
 		it('formats small amounts correctly', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			const tinyDebtResponse = {
-				interestRateBrackets: [
-					{
-						id: '0:50000000000000000',
-						collateral: { collIndex: 0 },
-						rate: '50000000000000000',
-						totalDebt: '500000000000000000000'
-					} // 500 BOLD
-				]
-			};
-
-			mockGraphqlRequest
-				.mockResolvedValueOnce(tinyDebtResponse)
-				.mockResolvedValueOnce(mockCollateralsResponse);
-
-			await protocolStats.fetchStats();
-
-			expect(protocolStats.formattedTotalDebt).toBe('500.00');
+			expect(await totalWith([500n * E18, 0n, 0n])).toBe('500.00');
 		});
 
 		it('returns null when stats is null', async () => {
@@ -418,7 +389,7 @@ describe('ProtocolStatsStore Integration', () => {
 
 			await protocolStats.fetchStats();
 
-			// WSTETH: 2M BOLD
+			// WSTETH: 2.003M BOLD on the chain (the brackets say 2M)
 			expect(protocolStats.getFormattedBranchDebt('WSTETH')).toBe('2.0M');
 		});
 
@@ -431,8 +402,8 @@ describe('ProtocolStatsStore Integration', () => {
 
 			await protocolStats.fetchStats();
 
-			// RETH: 750K BOLD
-			expect(protocolStats.getFormattedBranchDebt('RETH')).toBe('750.0K');
+			// RETH: 750.5K BOLD on the chain (the brackets say 750K)
+			expect(protocolStats.getFormattedBranchDebt('RETH')).toBe('750.5K');
 		});
 
 		it('returns dash for unknown branch', async () => {
@@ -444,13 +415,13 @@ describe('ProtocolStatsStore Integration', () => {
 
 			await protocolStats.fetchStats();
 
-			expect(protocolStats.getFormattedBranchDebt('UNKNOWN')).toBe('-');
+			expect(protocolStats.getFormattedBranchDebt('UNKNOWN')).toBe('—');
 		});
 
 		it('returns dash before fetch', async () => {
 			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
 
-			expect(protocolStats.getFormattedBranchDebt('ETH')).toBe('-');
+			expect(protocolStats.getFormattedBranchDebt('ETH')).toBe('—');
 		});
 	});
 
@@ -497,14 +468,16 @@ describe('ProtocolStatsStore Integration', () => {
 
 			await protocolStats.fetchStats();
 
-			expect(protocolStats.stats?.totalDebt).toBe(0n);
-			expect(protocolStats.stats?.branches[0].totalDebt).toBe(0n);
+			// The chain's debt does not come from the brackets, which only
+			// place a rate within the branch's debt
+			expect(protocolStats.stats?.totalDebt).toBe(4_255_500n * E18);
+			expect(protocolStats.getDebtInFront(0, 5)).toEqual({ debtInFront: 0n, branchTotalDebt: 0n });
 		});
 
 		it('handles empty trove counts', async () => {
 			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
 
-			mockReadContracts.mockResolvedValue(troveCountResults(0n, 0n, 0n));
+			mockReadContracts.mockImplementation(chainReads([0n, 0n, 0n]));
 
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
@@ -519,18 +492,11 @@ describe('ProtocolStatsStore Integration', () => {
 		it('handles very large debt values', async () => {
 			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
 
-			const largeDebtResponse = {
-				interestRateBrackets: [
-					{
-						collateral: { collIndex: 0 },
-						rate: '50000000000000000',
-						totalDebt: '999999999999999999999999999999' // ~1e30
-					}
-				]
-			};
-
+			mockReadContracts.mockImplementation(
+				chainReads([5n, 3n, 2n], [BigInt('999999999999999999999999999999'), 0n, 0n]) // ~1e30
+			);
 			mockGraphqlRequest
-				.mockResolvedValueOnce(largeDebtResponse)
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -566,20 +532,10 @@ describe('ProtocolStatsStore Integration', () => {
 			await protocolStats.fetchStats();
 			const firstTotalDebt = protocolStats.stats?.totalDebt;
 
-			// Second fetch with different data
-			const updatedBracketsResponse = {
-				interestRateBrackets: [
-					{
-						id: '0:50000000000000000',
-						collateral: { collIndex: 0 },
-						rate: '50000000000000000',
-						totalDebt: '5000000000000000000000000'
-					} // 5M BOLD
-				]
-			};
-
+			// Second fetch with different data: the chain now says 5M BOLD
+			mockReadContracts.mockImplementation(chainReads([5n, 3n, 2n], [5_000_000n * E18, 0n, 0n]));
 			mockGraphqlRequest
-				.mockResolvedValueOnce(updatedBracketsResponse)
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
@@ -837,7 +793,7 @@ describe('ProtocolStatsStore Integration', () => {
 			await protocolStats.fetchStats();
 
 			// 1250 brackets of 1 BOLD each, not the 1000 a single page would give
-			expect(protocolStats.stats?.totalDebt).toBe(1250n * 10n ** 18n);
+			expect(protocolStats.getDebtInFront(0, 1)?.branchTotalDebt).toBe(1250n * E18);
 		});
 
 		it('passes the last id of each page as the next cursor', async () => {
@@ -878,6 +834,77 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 	});
 
+	describe('branch debts', () => {
+		it("reads each branch's entire debt from TroveManager, interest included", async () => {
+			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			const call = mockReadContracts.mock.calls[0]![1];
+			expect(call.contracts.map((c: { functionName: string }) => c.functionName)).toEqual([
+				'getTroveIdsCount',
+				'getEntireBranchDebt',
+				'getTroveIdsCount',
+				'getEntireBranchDebt',
+				'getTroveIdsCount',
+				'getEntireBranchDebt'
+			]);
+			expect(call.contracts.map((c: { address: string }) => c.address)).toEqual([
+				'0x0TroveManager',
+				'0x0TroveManager',
+				'0x1TroveManager',
+				'0x1TroveManager',
+				'0x2TroveManager',
+				'0x2TroveManager'
+			]);
+		});
+
+		// The rate distribution and the debt in front are the subgraph's;
+		// only the displayed totals come from the chain
+		it('still places a rate among the brackets', async () => {
+			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.getDebtInFront(0, 6)?.branchTotalDebt).toBe(1_500_000n * E18);
+		});
+
+		// A debt that couldn't be read is not a debt of 0, and a total over it is
+		// not a total
+		it('leaves a branch whose debt could not be read unknown, without failing the fetch', async () => {
+			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+
+			mockReadContracts.mockImplementation(
+				chainReads([5n, 3n, 2n], [1_502_000n * E18, new Error('rpc down'), 750_500n * E18])
+			);
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.error).toBe(null);
+			expect(protocolStats.stats?.branches.map((b) => b.totalDebt)).toEqual([
+				1_502_000n * E18,
+				null,
+				750_500n * E18
+			]);
+			expect(protocolStats.stats?.totalDebt).toBe(null);
+			expect(protocolStats.formattedTotalDebt).toBe(null);
+			expect(protocolStats.getFormattedBranchDebt('WSTETH')).toBe('—');
+			// The counts are unaffected
+			expect(protocolStats.stats?.totalActiveTroves).toBe(10);
+		});
+	});
+
 	describe('trove counts', () => {
 		it('reads getTroveIdsCount per branch instead of counting subgraph rows', async () => {
 			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
@@ -891,11 +918,9 @@ describe('ProtocolStatsStore Integration', () => {
 			expect(mockReadContracts).toHaveBeenCalledWith(
 				expect.anything(),
 				expect.objectContaining({
-					contracts: [
-						expect.objectContaining({ functionName: 'getTroveIdsCount' }),
-						expect.objectContaining({ functionName: 'getTroveIdsCount' }),
+					contracts: expect.arrayContaining([
 						expect.objectContaining({ functionName: 'getTroveIdsCount' })
-					]
+					])
 				})
 			);
 		});
@@ -903,7 +928,7 @@ describe('ProtocolStatsStore Integration', () => {
 		it('reports counts far above the old 1000-row query cap', async () => {
 			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
 
-			mockReadContracts.mockResolvedValue(troveCountResults(4231n, 1180n, 640n));
+			mockReadContracts.mockImplementation(chainReads([4231n, 1180n, 640n]));
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
@@ -919,11 +944,7 @@ describe('ProtocolStatsStore Integration', () => {
 		it('leaves a branch whose count could not be read unknown, without failing the fetch', async () => {
 			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
 
-			mockReadContracts.mockResolvedValue([
-				{ result: 10n },
-				{ error: new Error('rpc down') },
-				{ result: 5n }
-			]);
+			mockReadContracts.mockImplementation(chainReads([10n, new Error('rpc down'), 5n]));
 			mockGraphqlRequest
 				.mockResolvedValueOnce(mockInterestBracketsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);

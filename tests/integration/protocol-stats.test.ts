@@ -5,6 +5,7 @@ import type {
 	InterestRateBracketsResponse,
 	CollateralsResponse
 } from '#lib/graphql/queries/stats.js';
+import { branchReads } from '../mocks/branchReads.js';
 
 // Mock the graphql client
 vi.mock('#lib/graphql/index.js', async (importOriginal) => {
@@ -15,8 +16,8 @@ vi.mock('#lib/graphql/index.js', async (importOriginal) => {
 	};
 });
 
-// Trove counts now come from TroveManager.getTroveIdsCount() on-chain rather
-// than from counting subgraph rows, so they are a multicall, not a query.
+// Trove counts and branch debts come from TroveManager on-chain rather than
+// from counting and summing subgraph rows, so they are a multicall, not a query.
 const mockReadContracts = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
@@ -31,10 +32,7 @@ vi.mock('#lib/web3/index.js', () => ({
 	}))
 }));
 
-/** Shape a getTroveIdsCount() multicall result for the three branches. */
-function troveCountResults(eth: bigint, wsteth: bigint, reth: bigint) {
-	return [{ result: eth }, { result: wsteth }, { result: reth }];
-}
+const E18 = 10n ** 18n;
 
 // Mock responses
 const mockBracketsResponse: InterestRateBracketsResponse = {
@@ -68,6 +66,10 @@ const mockBracketsResponse: InterestRateBracketsResponse = {
 
 // 3 ETH, 2 WSTETH, 1 RETH open troves
 const DEFAULT_TROVE_COUNTS = [3n, 2n, 1n] as const;
+// The chain's entire debt per branch: above what the brackets above sum to
+// (15M, 8M and 3M), which leave out the interest accrued since each trove
+// last changed
+const DEFAULT_BRANCH_DEBTS = [15_300_000n * E18, 8_120_000n * E18, 3_070_000n * E18] as const;
 
 const mockCollateralsResponse: CollateralsResponse = {
 	collaterals: [
@@ -81,7 +83,9 @@ describe('ProtocolStatsStore', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		protocolStats.clear();
-		mockReadContracts.mockResolvedValue(troveCountResults(...DEFAULT_TROVE_COUNTS));
+		mockReadContracts.mockImplementation(
+			branchReads({ counts: DEFAULT_TROVE_COUNTS, debts: DEFAULT_BRANCH_DEBTS })
+		);
 	});
 
 	afterEach(() => {
@@ -151,10 +155,9 @@ describe('ProtocolStatsStore', () => {
 			await protocolStats.fetchStats();
 		});
 
-		it('calculates total debt across all branches', () => {
-			// ETH: 10M + 5M = 15M, WSTETH: 8M, RETH: 3M = 26M total
-			const totalDebt = protocolStats.stats?.totalDebt;
-			expect(totalDebt).toBe(BigInt('26000000000000000000000000'));
+		it("totals the chain's entire debt of the branches, not the brackets' recorded debt", () => {
+			// 15.3M + 8.12M + 3.07M; the brackets sum to 26M
+			expect(protocolStats.stats?.totalDebt).toBe(26_490_000n * E18);
 		});
 
 		it('calculates total active troves', () => {
@@ -167,19 +170,19 @@ describe('ProtocolStatsStore', () => {
 
 			// ETH branch
 			expect(branches?.[0].collateralSymbol).toBe('ETH');
-			expect(branches?.[0].totalDebt).toBe(BigInt('15000000000000000000000000'));
+			expect(branches?.[0].totalDebt).toBe(15_300_000n * E18);
 			expect(branches?.[0].activeTroves).toBe(3);
 			expect(branches?.[0].minCollRatio).toBe(110);
 
 			// WSTETH branch
 			expect(branches?.[1].collateralSymbol).toBe('WSTETH');
-			expect(branches?.[1].totalDebt).toBe(BigInt('8000000000000000000000000'));
+			expect(branches?.[1].totalDebt).toBe(8_120_000n * E18);
 			expect(branches?.[1].activeTroves).toBe(2);
 			expect(branches?.[1].minCollRatio).toBe(120);
 
 			// RETH branch
 			expect(branches?.[2].collateralSymbol).toBe('RETH');
-			expect(branches?.[2].totalDebt).toBe(BigInt('3000000000000000000000000'));
+			expect(branches?.[2].totalDebt).toBe(3_070_000n * E18);
 			expect(branches?.[2].activeTroves).toBe(1);
 		});
 	});
@@ -192,28 +195,37 @@ describe('ProtocolStatsStore', () => {
 
 			await protocolStats.fetchStats();
 
-			expect(protocolStats.formattedTotalDebt).toBe('26.00M');
+			expect(protocolStats.formattedTotalDebt).toBe('26.49M');
 		});
 
 		it('formats thousands correctly', async () => {
-			const smallBracketsResponse: InterestRateBracketsResponse = {
-				interestRateBrackets: [
-					{
-						id: '0:50000000000000000',
-						collateral: { collIndex: 0 },
-						rate: '50000000000000000',
-						totalDebt: '500000000000000000000000' // 500K BOLD
-					}
-				]
-			};
-
+			mockReadContracts.mockImplementation(
+				branchReads({ counts: DEFAULT_TROVE_COUNTS, debts: [500_000n * E18, 0n, 0n] })
+			);
 			vi.mocked(graphQuery)
-				.mockResolvedValueOnce(smallBracketsResponse)
+				.mockResolvedValueOnce(mockBracketsResponse)
 				.mockResolvedValueOnce(mockCollateralsResponse);
 
 			await protocolStats.fetchStats();
 
 			expect(protocolStats.formattedTotalDebt).toBe('500.00K');
+		});
+
+		// A total over a branch that couldn't be read is not a total
+		it('is null while a branch debt could not be read', async () => {
+			mockReadContracts.mockImplementation(
+				branchReads({
+					counts: DEFAULT_TROVE_COUNTS,
+					debts: [15_300_000n * E18, new Error('rpc down'), 3_070_000n * E18]
+				})
+			);
+			vi.mocked(graphQuery)
+				.mockResolvedValueOnce(mockBracketsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.formattedTotalDebt).toBe(null);
 		});
 	});
 
@@ -248,13 +260,29 @@ describe('ProtocolStatsStore', () => {
 		});
 
 		it('formats branch debt in millions', () => {
-			expect(protocolStats.getFormattedBranchDebt('ETH')).toBe('15.0M');
-			expect(protocolStats.getFormattedBranchDebt('WSTETH')).toBe('8.0M');
-			expect(protocolStats.getFormattedBranchDebt('RETH')).toBe('3.0M');
+			expect(protocolStats.getFormattedBranchDebt('ETH')).toBe('15.3M');
+			expect(protocolStats.getFormattedBranchDebt('WSTETH')).toBe('8.1M');
+			expect(protocolStats.getFormattedBranchDebt('RETH')).toBe('3.1M');
 		});
 
-		it('returns dash for invalid collateral', () => {
-			expect(protocolStats.getFormattedBranchDebt('INVALID')).toBe('-');
+		it('returns a dash for an invalid collateral', () => {
+			expect(protocolStats.getFormattedBranchDebt('INVALID')).toBe('—');
+		});
+
+		it('returns a dash for a branch whose debt could not be read', async () => {
+			mockReadContracts.mockImplementation(
+				branchReads({
+					counts: DEFAULT_TROVE_COUNTS,
+					debts: [15_300_000n * E18, new Error('rpc down'), 3_070_000n * E18]
+				})
+			);
+			vi.mocked(graphQuery)
+				.mockResolvedValueOnce(mockBracketsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+			await protocolStats.fetchStats();
+
+			expect(protocolStats.getFormattedBranchDebt('WSTETH')).toBe('—');
+			expect(protocolStats.getFormattedBranchDebt('ETH')).toBe('15.3M');
 		});
 	});
 

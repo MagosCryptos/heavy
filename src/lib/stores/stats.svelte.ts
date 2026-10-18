@@ -58,8 +58,15 @@ export async function fetchAllInterestRateBrackets(): Promise<InterestRateBracke
 	return all;
 }
 
+/** What the chain says of one branch; null for a figure whose read failed */
+export interface BranchChainFigures {
+	troveCount: number | null;
+	entireDebt: bigint | null;
+}
+
 /**
- * Open-trove count per branch, from TroveManager.getTroveIdsCount().
+ * Open-trove count and entire debt per branch, from TroveManager, in one
+ * multicall.
  *
  * TroveIds holds exactly the troves that still exist — `_closeTrove` removes
  * an id on close and on liquidation, and a redemption-zombied trove stays in
@@ -67,27 +74,37 @@ export async function fetchAllInterestRateBrackets(): Promise<InterestRateBracke
  * it directly also avoids paging thousands of trove ids out of the subgraph
  * only to take their length, which capped the displayed figure at 1000.
  *
- * A branch whose read fails is null (unknown) rather than failing the whole
- * fetch: the other branches' figures are still worth showing, and 0 would be
- * a count.
+ * The debt is `getEntireBranchDebt`, interest accrued to now. The subgraph's
+ * brackets sum each trove's debt as last recorded, which left the dashboard's
+ * figures 0.04% to 0.55% short of the chain's (2026-10-19).
+ *
+ * A figure whose read fails is null (unknown) rather than failing the whole
+ * fetch: the other figures are still worth showing, and 0 would be a count.
  */
-export async function fetchTroveCounts(): Promise<Record<number, number | null>> {
+export async function fetchBranchChainFigures(): Promise<Record<number, BranchChainFigures>> {
 	const branchIds: BranchId[] = BRANCHES.map((branch) => branch.id);
 
 	const results = await readContracts(wagmiConfig, {
-		contracts: branchIds.map((id) => ({
-			...getBranchContract(id, 'TroveManager'),
-			functionName: 'getTroveIdsCount'
-		})),
+		contracts: branchIds.flatMap((id) => {
+			const troveManager = getBranchContract(id, 'TroveManager');
+			return [
+				{ ...troveManager, functionName: 'getTroveIdsCount' as const },
+				{ ...troveManager, functionName: 'getEntireBranchDebt' as const }
+			];
+		}),
 		allowFailure: true
 	});
 
-	const counts: Record<number, number | null> = {};
+	const figures: Record<number, BranchChainFigures> = {};
 	for (const [index, id] of branchIds.entries()) {
-		const count = results[index]?.result as bigint | undefined;
-		counts[id] = count === undefined ? null : Number(count);
+		const count = results[index * 2]?.result as bigint | undefined;
+		const debt = results[index * 2 + 1]?.result as bigint | undefined;
+		figures[id] = {
+			troveCount: count === undefined ? null : Number(count),
+			entireDebt: debt ?? null
+		};
 	}
-	return counts;
+	return figures;
 }
 
 /**
@@ -105,10 +122,12 @@ export function floorRateToBracket(interestRatePercent: number): bigint {
 class ProtocolStatsStore {
 	// Raw data from subgraph
 	private interestBrackets = $state<InterestRateBracketsResponse | null>(null);
-	// Open-trove count per branch, read from TroveManager.getTroveIdsCount().
+	// Open-trove count and entire debt per branch, read from TroveManager.
 	// Counting subgraph rows instead meant downloading up to 1000 trove ids per
-	// branch and reporting a number that silently stopped growing at the cap.
-	private troveCounts = $state<Record<number, number | null> | null>(null);
+	// branch and reporting a number that silently stopped growing at the cap,
+	// and summing the brackets' debt left out the interest accrued since each
+	// trove last changed.
+	private chainFigures = $state<Record<number, BranchChainFigures> | null>(null);
 	private collaterals = $state<CollateralsResponse | null>(null);
 
 	// Loading and error states
@@ -118,19 +137,10 @@ class ProtocolStatsStore {
 
 	// Computed protocol stats
 	stats = $derived.by<ProtocolStats | null>(() => {
-		if (!this.interestBrackets || !this.troveCounts) {
+		if (!this.chainFigures) {
 			return null;
 		}
-
-		// Aggregate debt per branch from interest rate brackets
-		const debtByBranch: Record<number, bigint> = { 0: 0n, 1: 0n, 2: 0n };
-		for (const bracket of this.interestBrackets.interestRateBrackets) {
-			const idx = bracket.collateral.collIndex;
-			debtByBranch[idx] = (debtByBranch[idx] || 0n) + BigInt(bracket.totalDebt);
-		}
-
-		// Open-trove count per branch, straight from the chain
-		const troveCountByBranch = this.troveCounts;
+		const chainFigures = this.chainFigures;
 
 		// Get min collateral ratios
 		const minCollRatioByBranch: Record<number, number> = { 0: 110, 1: 120, 2: 120 };
@@ -147,14 +157,15 @@ class ProtocolStatsStore {
 		const branches: BranchStats[] = BRANCHES.map(({ id: idx, symbol }) => ({
 			collateralIndex: idx,
 			collateralSymbol: symbol,
-			totalDebt: debtByBranch[idx] || 0n,
-			activeTroves: troveCountByBranch[idx] ?? null,
+			totalDebt: chainFigures[idx]?.entireDebt ?? null,
+			activeTroves: chainFigures[idx]?.troveCount ?? null,
 			minCollRatio: minCollRatioByBranch[idx] || 110
 		}));
 
-		// Calculate totals
-		const totalDebt = branches.reduce((sum, b) => sum + b.totalDebt, 0n);
-		// A total over a branch that couldn't be counted is unknown
+		// A total over a branch that couldn't be read is unknown
+		const totalDebt = branches.every((b) => b.totalDebt !== null)
+			? branches.reduce((sum, b) => sum + (b.totalDebt ?? 0n), 0n)
+			: null;
 		const totalActiveTroves = branches.every((b) => b.activeTroves !== null)
 			? branches.reduce((sum, b) => sum + (b.activeTroves ?? 0), 0)
 			: null;
@@ -168,7 +179,7 @@ class ProtocolStatsStore {
 
 	// Formatted total debt in millions
 	formattedTotalDebt = $derived.by(() => {
-		if (!this.stats) return null;
+		if (!this.stats || this.stats.totalDebt === null) return null;
 		const debt = Number(this.stats.totalDebt) / 1e18;
 		if (debt >= 1_000_000) return `${(debt / 1_000_000).toFixed(2)}M`;
 		if (debt >= 1_000) return `${(debt / 1_000).toFixed(2)}K`;
@@ -263,7 +274,7 @@ class ProtocolStatsStore {
 	// Get formatted debt for a branch
 	getFormattedBranchDebt(collateralSymbol: string): string {
 		const branch = this.getBranchStats(collateralSymbol);
-		if (!branch) return '-';
+		if (!branch || branch.totalDebt === null) return '—';
 		const debt = Number(branch.totalDebt) / 1e18;
 		if (debt >= 1_000_000) return `${(debt / 1_000_000).toFixed(1)}M`;
 		if (debt >= 1_000) return `${(debt / 1_000).toFixed(1)}K`;
@@ -281,14 +292,14 @@ class ProtocolStatsStore {
 
 		try {
 			// Fetch all data in parallel
-			const [brackets, troveCounts, collateralsData] = await Promise.all([
+			const [brackets, chainFigures, collateralsData] = await Promise.all([
 				fetchAllInterestRateBrackets(),
-				fetchTroveCounts(),
+				fetchBranchChainFigures(),
 				graphQuery<CollateralsResponse>(COLLATERALS)
 			]);
 
 			this.interestBrackets = { interestRateBrackets: brackets };
-			this.troveCounts = troveCounts;
+			this.chainFigures = chainFigures;
 			this.collaterals = collateralsData;
 			this.lastUpdated = new Date();
 		} catch (e) {
@@ -304,7 +315,7 @@ class ProtocolStatsStore {
 	 */
 	clear() {
 		this.interestBrackets = null;
-		this.troveCounts = null;
+		this.chainFigures = null;
 		this.collaterals = null;
 		this.error = null;
 		this.lastUpdated = null;
