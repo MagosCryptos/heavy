@@ -9,13 +9,13 @@ import type { BranchId } from '#lib/types/index.js';
 import { getOpenTroveHints } from '../hints';
 import { needsApproval, approveToken } from '../approvals';
 import { withOwnerIndexRetry } from '../retry';
-import { findFreeOwnerIndex } from '../ownerIndex';
+import { findFreeOwnerIndex } from '#lib/troves/ownerIndex.js';
 import {
 	assertTroveOwner,
 	isZapperTroveReceiver,
 	NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE
-} from '../troveData';
-import { ETH_GAS_COMPENSATION } from '../constants';
+} from '#lib/troves/troveData.js';
+import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol.js';
 import type {
 	OpenLeverageRequest,
 	UpdateLeverageRequest,

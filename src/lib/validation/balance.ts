@@ -6,7 +6,7 @@
 // disabling the button with no reason given.
 
 import { formatEther } from 'viem';
-import { ETH_GAS_COMPENSATION } from '#lib/transactions/constants.js';
+import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol.js';
 
 /** The inline error for an amount above what the wallet holds */
 export function insufficientBalanceMessage(symbol: string): string {

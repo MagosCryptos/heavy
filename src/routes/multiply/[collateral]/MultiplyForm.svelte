@@ -47,7 +47,7 @@
 		meetsMinCollateralRatio,
 		isValidInterestRate
 	} from '#lib/validation/position.js';
-	import { ETH_GAS_COMPENSATION } from '#lib/transactions/constants.js';
+	import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol.js';
 	import { ccrRestriction } from '#lib/utils/ccr.js';
 	import {
 		exceedsBalance,

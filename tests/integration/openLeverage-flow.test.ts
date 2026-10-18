@@ -53,7 +53,7 @@ describe('Open Leverage Flow', () => {
 			...placeholderContracts()
 		}));
 
-		vi.doMock('#lib/transactions/ownerIndex.js', () => ({
+		vi.doMock('#lib/troves/ownerIndex.js', () => ({
 			findFreeOwnerIndex: mockFindFreeOwnerIndex
 		}));
 	});

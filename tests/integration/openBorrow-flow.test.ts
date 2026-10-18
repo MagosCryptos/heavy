@@ -15,10 +15,10 @@ let mockWaitForTransactionReceipt: ReturnType<typeof vi.fn>;
 let mockFindFreeOwnerIndex: ReturnType<typeof vi.fn>;
 
 // The flow asks ownerIndex.ts for the first unused index; its derivation and
-// on-chain reads are covered in tests/unit/transactions/ownerIndex.test.ts
+// on-chain reads are covered in tests/unit/troves/ownerIndex.test.ts
 function mockOwnerIndex() {
 	mockFindFreeOwnerIndex = vi.fn().mockResolvedValue(0);
-	vi.doMock('#lib/transactions/ownerIndex.js', () => ({
+	vi.doMock('#lib/troves/ownerIndex.js', () => ({
 		findFreeOwnerIndex: mockFindFreeOwnerIndex
 	}));
 }

@@ -18,7 +18,7 @@
 	} from '#lib/stores/index.js';
 	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/sbold/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
-	import { buildLoanView } from '#lib/utils/loanView.js';
+	import { buildLoanView } from '#lib/troves/loanView.js';
 	import { formatTvl } from '#lib/utils/format.js';
 	import { httpsUrl } from '#lib/utils/safeUrl.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';

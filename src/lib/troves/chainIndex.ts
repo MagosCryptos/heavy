@@ -13,8 +13,8 @@
 
 import { readContract, readContracts } from '@wagmi/core';
 import { wagmiConfig, getBranchContract, getProtocolContract, BRANCHES } from '#lib/web3/index.js';
-import { getDirectTroveId, getZapperTroveId } from '#lib/transactions/ownerIndex.js';
-import { TROVE_STATUS_ACTIVE, TROVE_STATUS_ZOMBIE } from '#lib/transactions/troveData.js';
+import { getDirectTroveId, getZapperTroveId } from '#lib/troves/ownerIndex.js';
+import { TROVE_STATUS_ACTIVE, TROVE_STATUS_ZOMBIE } from '#lib/troves/troveData.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 
 export const OWNER_INDEX_COUNT = 12;

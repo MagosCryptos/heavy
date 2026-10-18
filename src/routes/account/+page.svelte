@@ -22,8 +22,8 @@
 	import { readGovernanceUserState, votingPowerShare } from '#lib/governance/userState.js';
 	import { readStakingRewards } from '#lib/governance/stakingRewards.js';
 	import { getSboldPosition, isSboldEnabled } from '#lib/sbold/index.js';
-	import { buildLoanView } from '#lib/utils/loanView.js';
-	import { getAllTroveExplorerLinks, getTroveNftExplorerUrl } from '#lib/utils/explorer.js';
+	import { buildLoanView } from '#lib/troves/loanView.js';
+	import { getAllTroveExplorerLinks, getTroveNftExplorerUrl } from '#lib/web3/explorer.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 

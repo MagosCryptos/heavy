@@ -4,7 +4,7 @@ import { getBranchContract, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { getBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write';
 import { getTroveOperationHints } from '../hints';
-import { assertTroveOwner } from '../troveData';
+import { assertTroveOwner } from '#lib/troves/troveData.js';
 import { predictAdjustInterestRateUpfrontFee, withFeeHeadroom } from '../fees';
 import type { AdjustInterestRateRequest, TxStepDefinition, TxFlowLink } from '../types';
 import { loanLink } from '../links';

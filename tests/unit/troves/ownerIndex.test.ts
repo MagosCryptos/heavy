@@ -14,7 +14,7 @@ vi.mock('#lib/web3/index.js', () => ({
 	})
 }));
 
-import { findFreeOwnerIndex, getZapperTroveId } from '#lib/transactions/ownerIndex.js';
+import { findFreeOwnerIndex, getZapperTroveId } from '#lib/troves/ownerIndex.js';
 
 // The mainnet ETH-branch zapper (LeverageWETHZapper)
 const ETH_ZAPPER = '0xdccbd7a365aee086aa3b4ede8afe895b20770ae3' as const;

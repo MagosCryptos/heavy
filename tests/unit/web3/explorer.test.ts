@@ -13,7 +13,7 @@ vi.mock('#lib/web3/env.js', () => ({
 	getBranch: () => ({ contracts: {} })
 }));
 
-const { getSafeTxUrl } = await import('#lib/utils/explorer.js');
+const { getSafeTxUrl } = await import('#lib/web3/explorer.js');
 
 beforeEach(() => {
 	chainId = 1;

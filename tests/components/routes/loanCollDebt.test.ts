@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { FormattedTrove } from '#lib/graphql/index.js';
-import type { LoanView } from '#lib/utils/loanView.js';
+import type { LoanView } from '#lib/troves/loanView.js';
 import type { BranchTotals } from '#lib/utils/ccr.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 

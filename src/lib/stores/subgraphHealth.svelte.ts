@@ -1,6 +1,10 @@
 // Subgraph health indicator store
 // Tracks subgraph availability and provides fallback indicators.
 // Consumers read `isDown` / `errorMessage` / `hasError()` reactively via runes.
+// The graphql client reports each query's outcome (graphql/status.ts); this
+// mirrors it, so the data layer doesn't import a store.
+
+import { subscribeSubgraphStatus } from '#lib/graphql/status.js';
 
 class SubgraphHealthStore {
 	// Current error message (null = healthy)
@@ -32,3 +36,8 @@ class SubgraphHealthStore {
 }
 
 export const subgraphHealth = new SubgraphHealthStore();
+
+subscribeSubgraphStatus((error) => {
+	if (error === null) subgraphHealth.clearError();
+	else subgraphHealth.setError(error);
+});

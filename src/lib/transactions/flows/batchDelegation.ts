@@ -8,7 +8,7 @@ import {
 	predictRemoveFromBatchUpfrontFee,
 	withFeeHeadroom
 } from '../fees';
-import { assertTroveOwner, getBatchInterestRate } from '../troveData';
+import { assertTroveOwner, getBatchInterestRate } from '#lib/troves/troveData.js';
 import type {
 	SetBatchManagerRequest,
 	SwitchBatchManagerRequest,

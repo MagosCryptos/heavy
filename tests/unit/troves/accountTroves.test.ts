@@ -20,8 +20,8 @@ const getLatestTroveData = vi.fn();
 // TroveManager.Status: 1 active, 2 closedByOwner, 3 closedByLiquidation, 4 zombie
 const getTroveStatus = vi.fn();
 const getTroveBatchManager = vi.fn();
-vi.mock('#lib/transactions/troveData.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/transactions/troveData.js')>()),
+vi.mock('#lib/troves/troveData.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/troves/troveData.js')>()),
 	getLatestTroveData: (...args: unknown[]) => getLatestTroveData(...args),
 	getTroveStatus: (...args: unknown[]) => getTroveStatus(...args),
 	getTroveBatchManager: (...args: unknown[]) => getTroveBatchManager(...args)

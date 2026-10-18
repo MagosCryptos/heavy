@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Address } from '#lib/types/index.js';
-	import { getAddressExplorerUrl } from '#lib/utils/explorer.js';
+	import { getAddressExplorerUrl } from '#lib/web3/explorer.js';
 
 	// A token named by its own symbol() alone can pass for another: anyone
 	// can deploy a token whose symbol reads "USDC". The address, linked to the

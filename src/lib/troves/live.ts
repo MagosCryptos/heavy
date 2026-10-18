@@ -18,7 +18,7 @@ import {
 	TROVE_STATUS_CLOSED_BY_LIQUIDATION,
 	TROVE_STATUS_ZOMBIE,
 	type LatestTroveData
-} from '#lib/transactions/troveData.js';
+} from '#lib/troves/troveData.js';
 import { BRANCHES } from '#lib/web3/env.js';
 import type { BranchId } from '#lib/types/index.js';
 import type { OwnerTrove, OwnerTroves } from './chainIndex';

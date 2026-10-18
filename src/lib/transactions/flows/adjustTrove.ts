@@ -15,7 +15,7 @@ import {
 	getTroveIsZombie,
 	isZapperTroveReceiver,
 	NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE
-} from '../troveData';
+} from '#lib/troves/troveData.js';
 import { getTroveOperationHints } from '../hints';
 import type { AdjustTroveRequest, TxStepDefinition, TxFlowLink } from '../types';
 import { loanLink } from '../links';

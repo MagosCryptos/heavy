@@ -1,8 +1,8 @@
 import { GraphQLClient, type RequestDocument, type Variables } from 'graphql-request';
 import { PUBLIC_SUBGRAPH_URL } from '$app/env/public';
-import { subgraphHealth } from '#lib/stores/subgraphHealth.svelte.js';
 import { FETCH_TIMEOUT_MS } from '#lib/utils/fetchJson.js';
 import { readSubgraphOverride } from '#lib/web3/dataSourceOverride.js';
+import { reportSubgraphError, reportSubgraphOk } from './status';
 
 // There is no public keyless BOLD subgraph endpoint — the URL must be a
 // keyed gateway URL supplied via PUBLIC_SUBGRAPH_URL (see .env.example), or
@@ -28,7 +28,7 @@ const NOT_CONFIGURED_MESSAGE =
 // Surface the missing configuration in the health banner as soon as the
 // app boots in a browser, not only after the first failed query
 if (typeof window !== 'undefined' && !isSubgraphConfigured()) {
-	subgraphHealth.setError(NOT_CONFIGURED_MESSAGE);
+	reportSubgraphError(NOT_CONFIGURED_MESSAGE);
 }
 
 /**
@@ -40,7 +40,7 @@ export async function graphQuery<T = unknown, V extends Variables = Variables>(
 	variables?: V
 ): Promise<T> {
 	if (!isSubgraphConfigured()) {
-		subgraphHealth.setError(NOT_CONFIGURED_MESSAGE);
+		reportSubgraphError(NOT_CONFIGURED_MESSAGE);
 		throw new Error(NOT_CONFIGURED_MESSAGE);
 	}
 
@@ -48,14 +48,14 @@ export async function graphQuery<T = unknown, V extends Variables = Variables>(
 		const result = await graphqlClient.request<T>(document, variables);
 
 		// Successful query - clear any previous error
-		subgraphHealth.clearError();
+		reportSubgraphOk();
 
 		return result;
 	} catch (error) {
 		// Set error indicator
 		const message =
 			error instanceof Error ? `Subgraph error: ${error.message}` : 'Subgraph error: unknown error';
-		subgraphHealth.setError(message);
+		reportSubgraphError(message);
 
 		// Re-throw for caller to handle
 		throw error;

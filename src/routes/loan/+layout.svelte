@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	import { setContext, getContext } from 'svelte';
 	import type { FormattedTrove } from '#lib/graphql/index.js';
-	import type { LoanView } from '#lib/utils/loanView.js';
+	import type { LoanView } from '#lib/troves/loanView.js';
 	import type { LoanMode } from '#lib/utils/loanMode.js';
 
 	const LOAN_CONTEXT_KEY = 'loan';
@@ -41,7 +41,7 @@
 	import { Amount, RiskBadge, StalePriceNote, TokenAmount } from '#lib/components/display/index.js';
 	import { ChainListedLoans } from '#lib/components/loans/index.js';
 	import { troves, prices, shutdown, protocolStats, wallet } from '#lib/stores/index.js';
-	import { buildLoanView } from '#lib/utils/loanView.js';
+	import { buildLoanView } from '#lib/troves/loanView.js';
 	import { isLiveTroveStatus } from '#lib/graphql/index.js';
 	import { getBranchMCR, getLoanDetails, getRedemptionRisk } from '#lib/utils/risk.js';
 	import { readLoanMode, writeLoanMode } from '#lib/utils/loanMode.js';
@@ -54,7 +54,7 @@
 		isLeverageZapperReceiver,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
-	import { getAddressExplorerUrl, getTroveNftExplorerUrl } from '#lib/utils/explorer.js';
+	import { getAddressExplorerUrl, getTroveNftExplorerUrl } from '#lib/web3/explorer.js';
 	import { isWethBranch } from '#lib/web3/env.js';
 	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import type { Snippet } from 'svelte';

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { FormattedTrove } from '#lib/graphql/index.js';
 import type { BranchTotals } from '#lib/utils/ccr.js';
-import type { LoanView } from '#lib/utils/loanView.js';
+import type { LoanView } from '#lib/troves/loanView.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
@@ -149,12 +149,16 @@ describe('close loan tab', () => {
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
-			getLatestTroveData: mockGetLatestTroveData,
 			getCloseTroveFlowDefinition: vi.fn(() => ({
 				title: 'Close',
 				getSteps: vi.fn(),
 				getSuccessMessage: () => 'ok'
 			}))
+		}));
+
+		vi.doMock('#lib/troves/troveData.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/troves/troveData.js')>()),
+			getLatestTroveData: mockGetLatestTroveData
 		}));
 
 		// The repay-from-collateral path quotes the swap
@@ -410,7 +414,7 @@ describe('close loan tab', () => {
 	it(
 		'explains a close that could not start instead of showing the raw error',
 		async () => {
-			const { TROVE_NOT_OWNED_MESSAGE } = await import('#lib/transactions/troveData.js');
+			const { TROVE_NOT_OWNED_MESSAGE } = await import('#lib/troves/troveData.js');
 			mockStartFlow.mockRejectedValue(new Error(TROVE_NOT_OWNED_MESSAGE));
 			const target = await mountPage();
 			await confirm(target);

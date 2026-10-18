@@ -10,10 +10,10 @@
 		describeFlowStartError,
 		getCloseTroveFlowDefinition,
 		getCloseLeverageFlowDefinition,
-		getLatestTroveData,
 		type CloseTroveRequest,
 		type CloseLeverageRequest
 	} from '#lib/transactions/index.js';
+	import { getLatestTroveData } from '#lib/troves/troveData.js';
 	import { quoteExactOutput } from '#lib/leverage/quotes.js';
 	import { applySlippage } from '#lib/utils/leverage.js';
 	import { toFloat } from '#lib/utils/decimal.js';
@@ -21,7 +21,7 @@
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { readBoldBalance } from '#lib/web3/index.js';
 	import { isWethBranch } from '#lib/web3/env.js';
-	import { ETH_GAS_COMPENSATION } from '#lib/transactions/constants.js';
+	import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol.js';
 	import { formatEther } from 'viem';
 	import { formatNumber } from '#lib/utils/format.js';
 	import { ccrRestriction } from '#lib/utils/ccr.js';

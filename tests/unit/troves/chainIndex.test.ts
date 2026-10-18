@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { getDirectTroveId, getZapperTroveId } from '#lib/transactions/ownerIndex.js';
+import { getDirectTroveId, getZapperTroveId } from '#lib/troves/ownerIndex.js';
 import type { Address } from '#lib/types/index.js';
 
 /**

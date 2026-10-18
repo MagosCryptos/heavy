@@ -58,8 +58,8 @@ describe('AdjustRate flow', () => {
 		// assertTroveOwner). These tests cover step composition, so stub it to a
 		// pass — tests/unit/transactions/troveOwnership.test.ts covers the assert
 		// itself and the fact that each flow calls it.
-		vi.doMock('#lib/transactions/troveData.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/transactions/troveData.js')>()),
+		vi.doMock('#lib/troves/troveData.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/troves/troveData.js')>()),
 			assertTroveOwner: vi.fn().mockResolvedValue(undefined)
 		}));
 

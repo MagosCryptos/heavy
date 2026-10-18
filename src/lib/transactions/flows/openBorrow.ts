@@ -6,8 +6,8 @@ import { sendChecked } from '../write';
 import { getOpenTroveHints } from '../hints';
 import { needsCollateralApprovalForZapper, approveCollateralForZapper } from '../approvals';
 import { withOwnerIndexRetry } from '../retry';
-import { findFreeOwnerIndex } from '../ownerIndex';
-import { ETH_GAS_COMPENSATION } from '../constants';
+import { findFreeOwnerIndex } from '#lib/troves/ownerIndex.js';
+import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol.js';
 import type { OpenBorrowRequest, TxStepDefinition, TxFlowLink } from '../types';
 import type { Address } from '#lib/types/index.js';
 
