@@ -10,6 +10,7 @@ import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 import { isAddress, isAddressEqual } from 'viem';
 import type { Plugin } from 'vite';
+import { SBOLD_VAULTS } from './sbold.ts';
 
 type Env = Record<string, string | undefined>;
 
@@ -111,11 +112,17 @@ export function checkContractAddresses(env: Env, deployment: Deployment): string
 		}
 	}
 
-	// sBOLD is a third-party vault, not in the deployment file; it can also be
-	// changed in _app/env.js after the build, where web3/env.ts checks it again
+	// sBOLD is a third-party vault, not in the deployment file: config/sbold.ts
+	// pins it per chain. It can also be changed in _app/env.js after the
+	// build, where web3/env.ts checks it again
 	const sbold = env.PUBLIC_CONTRACT_SBOLD;
-	if (sbold && !isAddress(sbold, { strict: false })) {
-		problems.push(`PUBLIC_CONTRACT_SBOLD: "${sbold}" is not an address`);
+	const pinned = SBOLD_VAULTS[Number(env.PUBLIC_CHAIN_ID || '1')];
+	if (sbold) {
+		if (!isAddress(sbold, { strict: false })) {
+			problems.push(`PUBLIC_CONTRACT_SBOLD: "${sbold}" is not an address`);
+		} else if (pinned && !isAddressEqual(sbold, pinned)) {
+			problems.push(`PUBLIC_CONTRACT_SBOLD: ${sbold} isn't K3 Capital's sBOLD (${pinned})`);
+		}
 	}
 
 	return problems;

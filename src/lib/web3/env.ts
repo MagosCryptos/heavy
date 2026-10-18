@@ -1,4 +1,5 @@
-import { isAddress } from 'viem';
+import { isAddress, isAddressEqual } from 'viem';
+import { SBOLD_VAULTS } from '../../config/sbold.js';
 import type {
 	Address,
 	Branch,
@@ -100,13 +101,21 @@ export const SAFE_API_URL = PUBLIC_SAFE_API_URL || '';
 
 // SBOLD/YBOLD external vault configuration (optional). The sBOLD address
 // can be edited in _app/env.js after the build, past the build-time address
-// check, so a value that isn't an address leaves sBOLD off.
+// check, so a value that isn't an address, or on a chain config/sbold.ts pins
+// it for, isn't the pinned one, leaves sBOLD off.
 export const SBOLD_ADDRESS = parseSboldAddress(PUBLIC_CONTRACT_SBOLD);
 
 function parseSboldAddress(value: string): Address | null {
 	if (!value) return null;
 	if (!isAddress(value, { strict: false })) {
 		console.error(`PUBLIC_CONTRACT_SBOLD is not an address ("${value}"); sBOLD is off`);
+		return null;
+	}
+	const pinned = SBOLD_VAULTS[CHAIN_CONFIG.id];
+	if (pinned && !isAddressEqual(value as Address, pinned)) {
+		console.error(
+			`PUBLIC_CONTRACT_SBOLD (${value}) is not K3 Capital's sBOLD (${pinned}); sBOLD is off`
+		);
 		return null;
 	}
 	return value as Address;

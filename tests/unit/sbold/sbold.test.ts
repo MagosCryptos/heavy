@@ -2,10 +2,11 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// Mock environment
+// Mock environment. Mainnet pins K3 Capital's vault (config/sbold.ts), so
+// sBOLD is on only for that address
 vi.mock('$app/env/public', async (importOriginal) => ({
 	...(await importOriginal<Record<string, string>>()),
-	PUBLIC_CONTRACT_SBOLD: '0x1234567890123456789012345678901234567890',
+	PUBLIC_CONTRACT_SBOLD: '0x50Bd66D59911F5e086Ec87aE43C811e0D059DD11',
 	PUBLIC_YBOLD_ENABLED: 'true',
 	PUBLIC_YBOLD_URL: 'https://yearn.fi/vault'
 }));

@@ -79,6 +79,30 @@ describe('checkContractAddresses', () => {
 		]);
 	});
 
+	// config/sbold.ts pins K3 Capital's vault for mainnet
+	it('refuses another address for sBOLD on a chain that pins it, in any case', () => {
+		const base = exampleEnv();
+		const other = '0x1111111111111111111111111111111111111111';
+		expect(checkContractAddresses({ ...base, PUBLIC_CONTRACT_SBOLD: other }, mainnet)).toEqual([
+			`PUBLIC_CONTRACT_SBOLD: ${other} isn't K3 Capital's sBOLD (0x50Bd66D59911F5e086Ec87aE43C811e0D059DD11)`
+		]);
+		expect(
+			checkContractAddresses(
+				{ ...base, PUBLIC_CONTRACT_SBOLD: '0x50bd66d59911f5e086ec87ae43c811e0d059dd11' },
+				mainnet
+			)
+		).toEqual([]);
+	});
+
+	it('takes any address for sBOLD on a chain with no pin', () => {
+		const env = {
+			...exampleEnv(),
+			PUBLIC_CHAIN_ID: '31337',
+			PUBLIC_CONTRACT_SBOLD: '0x1111111111111111111111111111111111111111'
+		};
+		expect(checkContractAddresses(env, mainnet)).toEqual([]);
+	});
+
 	it('checks that sBOLD, when set, is an address', () => {
 		const base = exampleEnv();
 		expect(
