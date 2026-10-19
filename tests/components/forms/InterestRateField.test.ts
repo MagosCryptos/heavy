@@ -7,6 +7,7 @@ const { statsMock } = vi.hoisted(() => ({
 	statsMock: {
 		fetchStats: vi.fn(),
 		getDebtInFront: vi.fn(),
+		hasBrackets: false,
 		getAverageInterestRate: vi.fn(),
 		getRateChartData: vi.fn(),
 		// The field decides whether to fetch from these rather than from a
@@ -24,6 +25,7 @@ describe('InterestRateField', () => {
 	beforeEach(() => {
 		statsMock.fetchStats.mockReset();
 		statsMock.getDebtInFront.mockReset().mockReturnValue(null);
+		statsMock.hasBrackets = false;
 		statsMock.getAverageInterestRate.mockReset().mockReturnValue(null);
 		statsMock.getRateChartData.mockReset().mockReturnValue([]);
 		statsMock.loading = false;
@@ -151,12 +153,16 @@ describe('InterestRateField', () => {
 			branchTotalDebt: 1000n * WAD
 		});
 		statsMock.getAverageInterestRate.mockReturnValue(6.2);
+		statsMock.hasBrackets = true;
 
 		const target = document.createElement('div');
 		const component = mount(InterestRateField, {
 			target,
 			props: { value: '5.5', mode: 'manual', branchId: 0, debt: 10000n * WAD }
 		});
+		flushSync();
+		// Nothing to fetch: the brackets are there
+		expect(statsMock.fetchStats).not.toHaveBeenCalled();
 
 		expect(target.querySelector('.risk-badge.medium')?.textContent?.trim()).toBe(
 			'Medium redemption risk'
@@ -300,6 +306,7 @@ describe('InterestRateField', () => {
 			debtInFront: 100n * WAD,
 			branchTotalDebt: 1000n * WAD
 		});
+		statsMock.hasBrackets = true;
 		// A background refresh failed, but the readouts still have what they need.
 		statsMock.error = new Error('Subgraph error: request failed');
 

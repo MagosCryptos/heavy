@@ -64,9 +64,7 @@
 	// silently absent for the life of the page, with no error and no way to try
 	// again. fetchStats() clears `error` as it starts, so the retry button below
 	// re-enters this cleanly.
-	const bracketsMissing = $derived(
-		branchId !== undefined && protocolStats.getDebtInFront(branchId, 0) === null
-	);
+	const bracketsMissing = $derived(branchId !== undefined && !protocolStats.hasBrackets);
 	$effect(() => {
 		if (!bracketsMissing) return;
 		if (protocolStats.loading || protocolStats.lastUpdated || protocolStats.error) return;

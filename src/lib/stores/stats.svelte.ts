@@ -143,6 +143,9 @@ class ProtocolStatsStore {
 	#chainFigures = $derived(this.#remote.current?.chainFigures ?? null);
 	#collaterals = $derived(this.#remote.current?.collaterals ?? null);
 
+	// Whether the brackets have been read: they back the rate readouts
+	hasBrackets = $derived(this.#interestBrackets !== null);
+
 	// Loading and error states
 	loading = $derived(this.#remote.loading);
 	error = $derived(this.#remote.error);

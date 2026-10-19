@@ -661,6 +661,22 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 	});
 
+	describe('hasBrackets', () => {
+		it('is true once the brackets are read, and false before and after clear()', async () => {
+			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			expect(protocolStats.hasBrackets).toBe(false);
+
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+			await protocolStats.fetchStats();
+			expect(protocolStats.hasBrackets).toBe(true);
+
+			protocolStats.clear();
+			expect(protocolStats.hasBrackets).toBe(false);
+		});
+	});
+
 	describe('getDebtInFront', () => {
 		it('returns null before brackets load', async () => {
 			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
