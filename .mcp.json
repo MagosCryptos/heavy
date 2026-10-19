@@ -3,6 +3,11 @@
 		"svelte": {
 			"command": "bunx",
 			"args": ["-p", "@sveltejs/mcp", "svelte-mcp"]
+		},
+		"codeceptjs": {
+			"command": "node",
+			"args": ["node_modules/codeceptjs/bin/mcp-server.js"],
+			"env": { "CODECEPTJS_CONFIG": "tests/codecept/codecept.conf.ts" }
 		}
 	}
 }

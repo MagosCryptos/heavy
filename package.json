@@ -19,6 +19,8 @@
 		"test:run": "vitest run",
 		"test:coverage": "vitest run --coverage",
 		"e2e": "playwright test -c tests/e2e/playwright.config.ts",
+		"codecept": "codeceptjs run -c tests/codecept",
+		"codecept:ipfs": "E2E_PREFIX=/ipfs/bafytest codeceptjs run -c tests/codecept",
 		"lint": "prettier --check .",
 		"format": "prettier --write .",
 		"verify": "bun run check && bun run lint && bun run test:run && bun run build"
@@ -30,11 +32,14 @@
 		"@sveltejs/mcp": "^0.1.26",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@vitest/coverage-v8": "^5.0.3",
+		"codeceptjs": "4.2.0",
 		"jsdom": "^30.1.2",
+		"playwright": "1.64.0",
 		"prettier": "^3.8.3",
 		"prettier-plugin-svelte": "^4.1.0",
 		"svelte": "^5.57.2",
 		"svelte-check": "^4.7.6",
+		"tsx": "^4.23.15",
 		"typescript": "^6.0.3",
 		"vite": "^8.3.4",
 		"vitest": "^5.0.3"

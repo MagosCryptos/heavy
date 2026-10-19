@@ -1,0 +1,133 @@
+// What the scenarios need of the app and the chain beyond the Playwright
+// helper: a test wallet that records transactions and never sends them, a
+// chain with a given state, and the checks the Playwright tier gets from its
+// `watched` page (no uncaught error, no CSP violation). The work is in
+// tests/e2e/wallet.ts, which both tiers share. List this helper after
+// Playwright in the config: its _before needs the page Playwright opened.
+
+import { expect } from '@playwright/test';
+import { helper as Helper } from 'codeceptjs';
+import { numberToHex, parseEther, type Hex } from 'viem';
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
+import { chooseTestWallet, env, installTestWallet, overrideState, sent } from '../../e2e/wallet';
+
+export interface TestWalletOptions {
+	/** ETH the account holds on the chain the app sees, as a decimal string: '100' */
+	ethBalance?: string;
+	/**
+	 * A branch (0 ETH, 1 wstETH, 2 rETH) the chain reports as far under its
+	 * critical ratio (Safety Mode): its ActivePool owes 1e30 BOLD. ActivePool's
+	 * storage starts with collBalance (slot 0), then aggRecordedDebt (slot 1);
+	 * live, overriding slot 1 gave getEntireBranchDebt = 1e30 on branch 0.
+	 */
+	branchUnderCcr?: 0 | 1 | 2;
+}
+
+const pad32 = (n: bigint): Hex => `0x${n.toString(16).padStart(64, '0')}`;
+
+// A string, not a function: a function is serialized into the page after tsx
+// has rewritten it
+const WATCH_CSP = `
+	window.__csp = [];
+	document.addEventListener('securitypolicyviolation', (e) =>
+		window.__csp.push(e.violatedDirective + ' ' + e.blockedURI)
+	);
+`;
+
+class AppHelper extends Helper {
+	errors: string[] = [];
+	scenarioFailed = false;
+
+	_before() {
+		this.errors = [];
+		this.scenarioFailed = false;
+		const { Playwright } = this.helpers;
+		Playwright.page.on('pageerror', (error: Error) =>
+			this.errors.push(error.message.slice(0, 200))
+		);
+		return Playwright.browserContext.addInitScript(WATCH_CSP);
+	}
+
+	_failed() {
+		this.scenarioFailed = true;
+	}
+
+	/**
+	 * A fresh account the app can connect as ("Test Wallet" in the wallet
+	 * modal), on a chain with the given state. Call it before opening a page,
+	 * once per scenario: the state is installed for every request the page makes.
+	 */
+	async haveTestWallet(options: TestWalletOptions = {}) {
+		const { Playwright } = this.helpers;
+		const context = Playwright.browserContext;
+		const account = privateKeyToAccount(generatePrivateKey());
+		const overrides: Parameters<typeof overrideState>[1] = {};
+		if (options.ethBalance) {
+			overrides[account.address] = { balance: numberToHex(parseEther(options.ethBalance)) };
+		}
+		if (options.branchUnderCcr !== undefined) {
+			const pool = env[`PUBLIC_COLL_${options.branchUnderCcr}_CONTRACT_ACTIVE_POOL`]!;
+			overrides[pool.toLowerCase() as Hex] = {
+				stateDiff: { [pad32(1n)]: pad32(10n ** 30n) }
+			};
+		}
+		await overrideState(context, overrides);
+		await installTestWallet(context, account.address);
+		return account.address;
+	}
+
+	/** The modal's half of connecting, after the person pressed a Connect button on the page */
+	async chooseTestWalletInModal() {
+		await chooseTestWallet(this.helpers.Playwright.page);
+	}
+
+	/** A table row, by its accessible name, shows the text (waits for the app's live reads) */
+	async waitForRowText(rowName: string, text: string | RegExp, sec = 40) {
+		const row = this.helpers.Playwright.page.getByRole('row', { name: rowName });
+		await expect(row).toContainText(text, { timeout: sec * 1000 });
+	}
+
+	/** The figure shown beside a label (a summary's "Upfront Fee") matches the pattern */
+	async waitForFigure(label: string, pattern: RegExp, sec = 40) {
+		const labelled = this.helpers.Playwright.page.getByText(label, { exact: true }).locator('..');
+		await expect(labelled).toContainText(pattern, { timeout: sec * 1000 });
+	}
+
+	/**
+	 * A button, by its accessible name, becomes enabled or disabled. Not
+	 * waitForEnabled/waitForDisabled: given an XPath locator (which locate()
+	 * builds) they eval it in the page, which the app's CSP forbids.
+	 */
+	async waitForButtonEnabled(name: string, sec = 10) {
+		const button = this.helpers.Playwright.page.getByRole('button', { name });
+		await expect(button).toBeEnabled({ timeout: sec * 1000 });
+	}
+
+	async waitForButtonDisabled(name: string, sec = 10) {
+		const button = this.helpers.Playwright.page.getByRole('button', { name });
+		await expect(button).toBeDisabled({ timeout: sec * 1000 });
+	}
+
+	/** Waits until the test wallet was asked for `count` transactions, then returns them: { to, data, value } each */
+	async waitForSentTransactions(count: number, sec = 20) {
+		const { page } = this.helpers.Playwright;
+		await expect.poll(async () => (await sent(page)).length, { timeout: sec * 1000 }).toBe(count);
+		return sent(page);
+	}
+
+	/**
+	 * Fails the scenario on an uncaught page error or a CSP violation. Call it
+	 * from After. A scenario that already failed keeps its own error: this
+	 * one would replace it in the report.
+	 */
+	async seeNoPageErrors() {
+		if (this.scenarioFailed) return;
+		const csp: string[] = await this.helpers.Playwright.page
+			.evaluate(() => (window as unknown as { __csp?: string[] }).__csp ?? [])
+			.catch(() => []);
+		if (csp.length) throw new Error(`CSP violations: ${csp.join('; ')}`);
+		if (this.errors.length) throw new Error(`Uncaught page errors: ${this.errors.join('; ')}`);
+	}
+}
+
+export default AppHelper;
