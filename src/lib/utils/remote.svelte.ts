@@ -77,6 +77,8 @@ export class Remote<T> {
 	error = $state.raw<Error | null>(null);
 	/** When `current` was read */
 	lastUpdated = $state.raw<Date | null>(null);
+	/** When the failure `error` reports happened; null while `error` is */
+	failedAt = $state.raw<Date | null>(null);
 
 	readonly #options: RemoteOptions<T>;
 	readonly #observer: QueryObserver<T, Error, T, T, QueryKey>;
@@ -114,9 +116,11 @@ export class Remote<T> {
 		const failure: unknown = result.error;
 		if (result.isFetching || failure === null) {
 			this.error = null;
+			this.failedAt = null;
 			return;
 		}
 		this.error = failure instanceof Error ? failure : new Error(this.#options.fallbackMessage);
+		this.failedAt = new Date(result.errorUpdatedAt);
 		if (result.errorUpdatedAt !== this.#loggedErrorAt) {
 			this.#loggedErrorAt = result.errorUpdatedAt;
 			console.error(`Failed to ${this.#options.label}:`, failure);

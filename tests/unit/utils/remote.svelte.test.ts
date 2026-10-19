@@ -99,6 +99,20 @@ describe('Remote', () => {
 			expect(remote.loading).toBe(false);
 		});
 
+		it('says when the failure happened, for as long as it reports one', async () => {
+			let next: Promise<number> = Promise.reject(new Error('RPC down'));
+			const remote = create(() => next);
+			expect(remote.failedAt).toBe(null);
+
+			vi.setSystemTime(new Date('2026-01-03T12:00:00Z'));
+			await remote.fetch();
+			expect(remote.failedAt).toEqual(new Date('2026-01-03T12:00:00Z'));
+
+			next = Promise.resolve(1);
+			await remote.fetch();
+			expect(remote.failedAt).toBe(null);
+		});
+
 		it('wraps what is thrown when it is not an Error', async () => {
 			const remote = create(() => Promise.reject('string error'));
 

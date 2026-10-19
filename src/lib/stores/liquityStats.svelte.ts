@@ -7,6 +7,7 @@ import type {
 } from '#lib/types/index.js';
 import { LIQUITY_STATS_URL } from '#lib/web3/env.js';
 import { fetchJson } from '#lib/utils/fetchJson.js';
+import { Remote } from '#lib/utils/remote.svelte.js';
 import { parseEther } from 'viem';
 
 // Parse string to bigint with 18 decimals, returns null if invalid
@@ -169,13 +170,20 @@ const RETRY_AFTER_MS = 30_000;
 
 // Svelte 5 runes-based liquity stats store
 class LiquityStatsStore {
-	stats = $state<LiquityStats | null>(null);
-	loading = $state(false);
-	error = $state<Error | null>(null);
-	lastUpdated = $state<Date | null>(null);
+	#remote = new Remote<LiquityStats>({
+		key: ['liquityStats'],
+		read: async () => transformStats(await fetchJson<RawStatsResponse>(LIQUITY_STATS_URL)),
+		label: 'fetch liquity stats',
+		fallbackMessage: 'Failed to fetch liquity stats'
+	});
 
-	// When the last fetch failed, for ensureLoaded to try again after a while
-	#failedAt: number | null = null;
+	// Set by a fetch with no URL to fetch from; it does not fix itself
+	#notConfigured = $state.raw<Error | null>(null);
+
+	stats = $derived(this.#remote.current);
+	loading = $derived(this.#remote.loading);
+	error = $derived(this.#notConfigured ?? this.#remote.error);
+	lastUpdated = $derived(this.#remote.lastUpdated);
 
 	// Check if stats URL is configured
 	get isConfigured(): boolean {
@@ -248,7 +256,8 @@ class LiquityStatsStore {
 	ensureLoaded(): void {
 		if (this.stats || this.loading) return;
 		if (this.error) {
-			const retryable = this.#failedAt !== null && Date.now() - this.#failedAt >= RETRY_AFTER_MS;
+			const failedAt = this.#remote.failedAt;
+			const retryable = failedAt !== null && Date.now() - failedAt.getTime() >= RETRY_AFTER_MS;
 			if (!retryable) return;
 		}
 		void this.fetchStats();
@@ -261,25 +270,11 @@ class LiquityStatsStore {
 		if (typeof window === 'undefined') return;
 
 		if (!LIQUITY_STATS_URL) {
-			this.error = new Error('LIQUITY_STATS_URL is not configured');
+			this.#notConfigured = new Error('LIQUITY_STATS_URL is not configured');
 			return;
 		}
 
-		this.loading = true;
-		this.error = null;
-
-		try {
-			const raw = await fetchJson<RawStatsResponse>(LIQUITY_STATS_URL);
-			this.stats = transformStats(raw);
-			this.lastUpdated = new Date();
-			this.#failedAt = null;
-		} catch (e) {
-			this.#failedAt = Date.now();
-			this.error = e instanceof Error ? e : new Error('Failed to fetch liquity stats');
-			console.error('Failed to fetch liquity stats:', e);
-		} finally {
-			this.loading = false;
-		}
+		await this.#remote.fetch();
 	}
 }
 

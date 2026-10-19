@@ -20,6 +20,7 @@ global.fetch = mockFetch;
 
 // Import after mocks
 import { liquityStats } from '#lib/stores/liquityStats.svelte.js';
+import { queryClient } from '#lib/utils/remote.svelte.js';
 
 // Sample API response matching real API structure
 const mockApiResponse = {
@@ -104,14 +105,27 @@ const mockApiResponse = {
 	yBOLD: null
 };
 
+/** Forgets what the store holds, as a store nobody has fetched for */
+async function unload() {
+	queryClient
+		.getQueryCache()
+		.find({ queryKey: ['liquityStats'], exact: true })
+		?.reset();
+	await vi.waitFor(() => expect(liquityStats.stats).toBeNull());
+}
+
+/** Fetches the sample response with `change` applied to a copy of it */
+async function fetchChanged(change: (response: typeof mockApiResponse) => void) {
+	const response = structuredClone(mockApiResponse);
+	change(response);
+	mockFetch.mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(response) });
+	await liquityStats.fetchStats();
+}
+
 describe('LiquityStats Store', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
-		// Reset store state
-		liquityStats.stats = null;
-		liquityStats.loading = false;
-		liquityStats.error = null;
-		liquityStats.lastUpdated = null;
+		await unload();
 	});
 
 	afterEach(() => {
@@ -295,6 +309,28 @@ describe('LiquityStats Store', () => {
 		});
 	});
 
+	describe('with no URL configured', () => {
+		afterEach(() => {
+			vi.doUnmock('#lib/web3/env.js');
+			vi.useRealTimers();
+		});
+
+		it('says so, reads nothing, and is not tried again', async () => {
+			vi.useFakeTimers({ toFake: ['Date'] });
+			vi.resetModules();
+			vi.doMock('#lib/web3/env.js', () => ({ LIQUITY_STATS_URL: '' }));
+			const { liquityStats: unconfigured } = await import('#lib/stores/liquityStats.svelte.js');
+
+			await unconfigured.fetchStats();
+			vi.advanceTimersByTime(31_000);
+			unconfigured.ensureLoaded();
+
+			expect(unconfigured.error?.message).toBe('LIQUITY_STATS_URL is not configured');
+			expect(unconfigured.isConfigured).toBe(false);
+			expect(mockFetch).not.toHaveBeenCalled();
+		});
+	});
+
 	describe('getSpApy', () => {
 		beforeEach(async () => {
 			mockFetch.mockResolvedValueOnce({
@@ -319,20 +355,19 @@ describe('LiquityStats Store', () => {
 			expect(apy).toBe(5.5);
 		});
 
-		it('returns null when stats not loaded', () => {
-			liquityStats.stats = null;
+		it('returns null when stats not loaded', async () => {
+			await unload();
 			expect(liquityStats.getSpApy('ETH')).toBeNull();
 		});
 
 		// !0n is true: a pool that pays nothing read as "no figure", and
 		// dropped out of the sBOLD APR as though it had no data
-		it('returns 0 for a pool whose APY really is 0', () => {
-			const stats = liquityStats.stats!;
-			liquityStats.stats = {
-				...stats,
-				maxSpApy: 0n,
-				branch: { ...stats.branch, ETH: { ...stats.branch.ETH, spApy: 0n, spApyAvg7d: 0n } }
-			};
+		it('returns 0 for a pool whose APY really is 0', async () => {
+			await fetchChanged((response) => {
+				response.max_sp_apy = '0';
+				response.branch.WETH.sp_apy = '0';
+				response.branch.WETH.sp_apy_avg_7d = '0';
+			});
 
 			expect(liquityStats.getSpApy('ETH')).toBe(0);
 			expect(liquityStats.getSpApy7d('ETH')).toBe(0);
@@ -358,12 +393,10 @@ describe('LiquityStats Store', () => {
 			expect(liquityStats.getSpApy1d('WSTETH')).toBeNull();
 		});
 
-		it('returns 0 for a 1d average of 0, which is a figure', () => {
-			const stats = liquityStats.stats!;
-			liquityStats.stats = {
-				...stats,
-				branch: { ...stats.branch, ETH: { ...stats.branch.ETH, spApyAvg1d: 0n } }
-			};
+		it('returns 0 for a 1d average of 0, which is a figure', async () => {
+			await fetchChanged((response) => {
+				response.branch.WETH.sp_apy_avg_1d = '0';
+			});
 
 			expect(liquityStats.getSpApy1d('ETH')).toBe(0);
 		});
@@ -417,8 +450,8 @@ describe('LiquityStats Store', () => {
 			expect(liquityStats.getAvgInterestRate('RETH')).toBeNull();
 		});
 
-		it('returns null when stats not loaded', () => {
-			liquityStats.stats = null;
+		it('returns null when stats not loaded', async () => {
+			await unload();
 			expect(liquityStats.getAvgInterestRate('ETH')).toBeNull();
 		});
 	});
@@ -446,8 +479,8 @@ describe('LiquityStats Store', () => {
 			expect(liquityStats.getPrice('UNKNOWN')).toBeNull();
 		});
 
-		it('returns null when stats not loaded', () => {
-			liquityStats.stats = null;
+		it('returns null when stats not loaded', async () => {
+			await unload();
 			expect(liquityStats.getPrice('ETH')).toBeNull();
 		});
 	});

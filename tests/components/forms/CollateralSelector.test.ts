@@ -1,8 +1,14 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import CollateralSelector from '#lib/components/forms/CollateralSelector.svelte';
 import { liquityStats } from '#lib/stores/index.js';
-import type { BranchStats, LiquityStats } from '#lib/types/index.js';
+import { queryClient } from '#lib/utils/remote.svelte.js';
+
+// The stats API's answer, as the store reads it
+const mockFetchJson = vi.fn();
+vi.mock('#lib/utils/fetchJson.js', () => ({
+	fetchJson: (...args: unknown[]) => mockFetchJson(...args)
+}));
 
 describe('CollateralSelector', () => {
 	it('renders with label', () => {
@@ -104,8 +110,12 @@ describe('CollateralSelector', () => {
 	});
 
 	describe('average rate', () => {
-		afterEach(() => {
-			liquityStats.stats = null;
+		afterEach(async () => {
+			queryClient
+				.getQueryCache()
+				.find({ queryKey: ['liquityStats'], exact: true })
+				?.reset();
+			await vi.waitFor(() => expect(liquityStats.stats).toBeNull());
 		});
 
 		function openOptions(target: HTMLElement): string[] {
@@ -128,16 +138,16 @@ describe('CollateralSelector', () => {
 			unmount(component);
 		});
 
-		it("shows each branch's live average borrow rate", () => {
-			const branch = (rate: string | null) =>
-				({ interestRateAvg: rate === null ? null : BigInt(rate) }) as BranchStats;
-			liquityStats.stats = {
+		it("shows each branch's live average borrow rate", async () => {
+			mockFetchJson.mockResolvedValue({
+				prices: {},
 				branch: {
-					ETH: branch('34110998770071738'), // 3.41%
-					WSTETH: branch('25225370702621225'), // 2.52%
-					RETH: branch(null)
+					WETH: { interest_rate_avg: '0.034110998770071738' }, // 3.41%
+					WSTETH: { interest_rate_avg: '0.025225370702621225' }, // 2.52%
+					RETH: {}
 				}
-			} as unknown as LiquityStats;
+			});
+			await liquityStats.fetchStats();
 
 			const target = document.createElement('div');
 			const component = mount(CollateralSelector, { target, props: { value: 'ETH' } });
