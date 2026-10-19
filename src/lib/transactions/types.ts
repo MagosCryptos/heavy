@@ -1,6 +1,6 @@
 // Transaction flow types for Web3 operations
 
-import type { Address, BranchId } from '#lib/types/index.js';
+import type { Address, BranchId, Vote } from '#lib/types/index.js';
 import type { Path } from '$app/types';
 import type { LegacyBranchId } from '../../config/legacy.js';
 
@@ -252,17 +252,21 @@ export interface RemoveFromBatchRequest extends BaseTxRequest {
 	newInterestRate: bigint; // Rate to set after leaving batch
 }
 
+// LQTY put behind one initiative: for it, or against it
+export interface InitiativeAllocation {
+	initiative: Address;
+	vote: Vote;
+	// Raw LQTY (18 decimals); an allocation of 0 is left out of the call
+	amount: bigint;
+}
+
 // Governance voting - allocate voting power to initiatives
 export interface AllocateVotingPowerRequest extends BaseTxRequest {
 	flowId: 'allocateVotingPower';
 	// Initiatives to reset (remove all votes/vetoes from)
 	initiativesToReset: Address[];
-	// Initiatives to vote/veto on
-	initiatives: Address[];
-	// LQTY amounts to vote for each initiative (positive = for, 0 = no vote)
-	votes: bigint[];
-	// LQTY amounts to veto each initiative (positive = against, 0 = no veto)
-	vetoes: bigint[];
+	// What to vote or veto on, after the reset
+	allocations: InitiativeAllocation[];
 }
 
 // Claim bribes from governance initiatives

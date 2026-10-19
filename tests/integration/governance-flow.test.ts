@@ -109,9 +109,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 			flowId: 'allocateVotingPower',
 			account: MOCK_ACCOUNT,
 			initiativesToReset: [],
-			initiatives: [INIT_A],
-			votes: [100n],
-			vetoes: [0n],
+			allocations: [{ initiative: INIT_A, vote: 'for', amount: 100n }],
 			...overrides
 		};
 		const steps = await getAllocateVotingPowerSteps(request);
@@ -156,6 +154,24 @@ describe('Allocate Voting Power Flow Integration', () => {
 		expect(call.args[0]).toEqual([INIT_B]);
 	});
 
+	it('checks the initiatives being voted on for an existing allocation, even when the subgraph lists none of them', async () => {
+		// An allocation left on INIT_B that the reset list misses makes allocateLQTY revert
+		mockSubgraph({ globalInitiatives: [INIT_A] });
+		// The caller's initiatives are read first, then the subgraph's
+		mockReadContracts.mockResolvedValueOnce([allocation(30n, 0n), allocation(0n, 0n)]);
+
+		const call = await executeAllocate({
+			allocations: [{ initiative: INIT_B, vote: 'for', amount: 100n }]
+		});
+
+		const contracts = mockReadContracts.mock.calls[0]![1].contracts;
+		expect(contracts.map((c: { args: unknown[] }) => c.args)).toEqual([
+			[MOCK_ACCOUNT, INIT_B],
+			[MOCK_ACCOUNT, INIT_A]
+		]);
+		expect(call.args).toEqual([[INIT_B], [INIT_B], [100n], [0n]]);
+	});
+
 	it('only resets initiatives with non-zero on-chain allocations', async () => {
 		mockSubgraph({ globalInitiatives: [INIT_A, INIT_B, INIT_C] });
 		mockReadContracts.mockResolvedValueOnce([
@@ -177,9 +193,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 			flowId: 'allocateVotingPower',
 			account: MOCK_ACCOUNT,
 			initiativesToReset: [INIT_C],
-			initiatives: [INIT_A],
-			votes: [100n],
-			vetoes: [0n]
+			allocations: [{ initiative: INIT_A, vote: 'for', amount: 100n }]
 		});
 
 		await expect(steps[0]!.execute()).rejects.toThrow(/voting allocations could not be fetched/i);
@@ -206,9 +220,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 			flowId: 'allocateVotingPower',
 			account: MOCK_ACCOUNT,
 			initiativesToReset: [],
-			initiatives: [INIT_A],
-			votes: [100n],
-			vetoes: [0n]
+			allocations: [{ initiative: INIT_A, vote: 'for', amount: 100n }]
 		});
 
 		await expect(steps[0]!.execute()).rejects.toThrow('execution reverted');
@@ -240,12 +252,12 @@ describe('Allocate Voting Power Flow Integration', () => {
 		mockSubgraph({ globalInitiatives: [INIT_A] });
 		mockReadContracts.mockResolvedValueOnce([allocation(100n, 0n)]);
 
-		const call = await executeAllocate({ initiatives: [], votes: [], vetoes: [] });
+		const call = await executeAllocate({ allocations: [] });
 
 		expect(call.args).toEqual([[INIT_A], [], [], []]);
 	});
 
-	it('drops entries with neither votes nor vetoes, which allocateLQTY rejects as "voting nothing"', async () => {
+	it('drops an allocation of nothing, which allocateLQTY rejects as "voting nothing"', async () => {
 		mockSubgraph({ globalInitiatives: [INIT_A, INIT_B, INIT_C] });
 		mockReadContracts.mockResolvedValueOnce([
 			allocation(0n, 0n),
@@ -254,52 +266,15 @@ describe('Allocate Voting Power Flow Integration', () => {
 		]);
 
 		const call = await executeAllocate({
-			initiatives: [INIT_A, INIT_B, INIT_C],
-			votes: [100n, 0n, 0n],
-			vetoes: [0n, 0n, 50n]
+			allocations: [
+				{ initiative: INIT_A, vote: 'for', amount: 100n },
+				{ initiative: INIT_B, vote: 'for', amount: 0n },
+				{ initiative: INIT_C, vote: 'against', amount: 50n }
+			]
 		});
 
 		expect(call.args).toEqual([[], [INIT_A, INIT_C], [100n, 0n], [0n, 50n]]);
 	});
-
-	// B has neither a vote nor a veto, so it is dropped; the missing entry for C
-	// counts as none
-	it.each([
-		[
-			'votes',
-			{ votes: [100n], vetoes: [0n, 0n, 25n] },
-			[
-				[100n, 0n],
-				[0n, 25n]
-			]
-		],
-		[
-			'vetoes',
-			{ votes: [100n, 0n, 30n], vetoes: [0n] },
-			[
-				[100n, 30n],
-				[0n, 0n]
-			]
-		]
-	] as const)(
-		'counts an entry missing from a shorter list of %s as none',
-		async (_name, lists, [votes, vetoes]) => {
-			mockSubgraph({ globalInitiatives: [INIT_A, INIT_B, INIT_C] });
-			mockReadContracts.mockResolvedValueOnce([
-				allocation(0n, 0n),
-				allocation(0n, 0n),
-				allocation(0n, 0n)
-			]);
-
-			const call = await executeAllocate({
-				initiatives: [INIT_A, INIT_B, INIT_C],
-				votes: [...lists.votes],
-				vetoes: [...lists.vetoes]
-			});
-
-			expect(call.args).toEqual([[], [INIT_A, INIT_C], votes, vetoes]);
-		}
-	);
 
 	it('propagates on-chain allocation read failures instead of sending a partial reset list', async () => {
 		mockSubgraph({ globalInitiatives: [INIT_A] });
@@ -310,9 +285,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 			flowId: 'allocateVotingPower',
 			account: MOCK_ACCOUNT,
 			initiativesToReset: [],
-			initiatives: [INIT_A],
-			votes: [100n],
-			vetoes: [0n]
+			allocations: [{ initiative: INIT_A, vote: 'for', amount: 100n }]
 		});
 
 		await expect(steps[0]!.execute()).rejects.toThrow('rpc down');

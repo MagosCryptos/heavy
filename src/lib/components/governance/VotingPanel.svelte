@@ -9,7 +9,8 @@
 		txContext,
 		FlowAction,
 		allocateVotingPowerFlow,
-		type AllocateVotingPowerRequest
+		type AllocateVotingPowerRequest,
+		type InitiativeAllocation
 	} from '#lib/transactions/index.js';
 	import {
 		isInitiativeStatusActive,
@@ -225,47 +226,32 @@
 		await submit.run('vote', async () => {
 			const stakedLQTY = userState.stakedLQTY;
 
-			// Build initiatives, votes, and vetoes arrays
-			const initiatives: Address[] = [];
-			const votes: bigint[] = [];
-			const vetoes: bigint[] = [];
-
 			// Get current allocations to reset
 			const initiativesToReset = userState.allocations.map((a) => a.initiative);
 
 			// Calculate LQTY amounts from percentages, over the submittable
 			// allocations only — inactive initiatives revert allocateLQTY
-			const entries = Object.entries(submittableAllocations);
-
-			for (let i = 0; i < entries.length; i++) {
-				const [address, allocation] = entries[i]!;
+			const allocations: InitiativeAllocation[] = [];
+			for (const [address, allocation] of Object.entries(submittableAllocations)) {
 				if (!allocation?.vote) continue;
-
-				initiatives.push(address as Address);
 
 				// Each initiative gets exactly its own chosen share of the stake.
 				// Flooring keeps the summed allocation at or below the user's
 				// stake (a few wei of dust may go unallocated, which is harmless).
 				// Partial allocations (total < 100%) must NOT dump the unallocated
 				// remainder onto the last initiative.
-				const amount = (stakedLQTY * BigInt(allocation.basisPoints)) / 10_000n;
-
-				if (allocation.vote === 'for') {
-					votes.push(amount);
-					vetoes.push(0n);
-				} else {
-					votes.push(0n);
-					vetoes.push(amount);
-				}
+				allocations.push({
+					initiative: address as Address,
+					vote: allocation.vote,
+					amount: (stakedLQTY * BigInt(allocation.basisPoints)) / 10_000n
+				});
 			}
 
 			const request: AllocateVotingPowerRequest = {
 				flowId: 'allocateVotingPower',
 				account,
 				initiativesToReset,
-				initiatives,
-				votes,
-				vetoes
+				allocations
 			};
 
 			await txContext.startFlow(request, allocateVotingPowerFlow, {

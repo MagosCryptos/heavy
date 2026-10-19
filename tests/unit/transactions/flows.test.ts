@@ -297,9 +297,9 @@ describe('governance flow success messages', () => {
 			flowId: 'allocateVotingPower' as const,
 			account,
 			initiativesToReset: [],
-			initiatives: initiatives.slice(0, count),
-			votes: initiatives.slice(0, count).map(() => 1n),
-			vetoes: initiatives.slice(0, count).map(() => 0n)
+			allocations: initiatives
+				.slice(0, count)
+				.map((initiative) => ({ initiative, vote: 'for' as const, amount: 1n }))
 		};
 		return allocateVotingPowerFlow.getSuccessMessage(request);
 	};

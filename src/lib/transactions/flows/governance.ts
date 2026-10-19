@@ -1,5 +1,6 @@
 import type { Address } from '#lib/types/index.js';
 import { defineFlow } from '../defineFlow.js';
+import { allocationArgs } from '../allocationArgs.js';
 import type { AllocateVotingPowerRequest, ClaimBribesRequest, TxStepDefinition } from '../types.js';
 import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
 import { sendChecked } from '../write.js';
@@ -16,33 +17,6 @@ const GAS_ALLOCATE_LQTY_MIN_HEADROOM = 500000n;
 const GAS_RELATIVE_HEADROOM_DIVISOR = 4n;
 
 /**
- * Build the allocateLQTY arguments from the request
- */
-function buildAllocationArgs(request: AllocateVotingPowerRequest): {
-	initiatives: Address[];
-	votes: bigint[];
-	vetoes: bigint[];
-} {
-	// Amounts are computed at the UI level (from percentage allocations) and
-	// passed through as raw LQTY. An entry with neither votes nor vetoes is
-	// dropped: allocateLQTY reverts the whole call with "Governance: voting
-	// nothing" on it, and a slider dragged to 0% (or a dust share that floors
-	// to 0) means "no allocation", which the reset list already covers.
-	const initiatives: Address[] = [];
-	const votes: bigint[] = [];
-	const vetoes: bigint[] = [];
-	request.initiatives.forEach((initiative, i) => {
-		const vote = request.votes[i] ?? 0n;
-		const veto = request.vetoes[i] ?? 0n;
-		if (vote === 0n && veto === 0n) return;
-		initiatives.push(initiative);
-		votes.push(vote);
-		vetoes.push(veto);
-	});
-	return { initiatives, votes, vetoes };
-}
-
-/**
  * Get steps for allocating voting power to initiatives
  */
 export async function getAllocateVotingPowerSteps(
@@ -51,7 +25,7 @@ export async function getAllocateVotingPowerSteps(
 	const steps: TxStepDefinition[] = [];
 
 	// Build allocation arguments
-	const args = buildAllocationArgs(request);
+	const args = allocationArgs(request.allocations);
 
 	steps.push({
 		id: 'allocateVotingPower',
@@ -67,7 +41,7 @@ export async function getAllocateVotingPowerSteps(
 			// verified on-chain against that union.
 			const candidates = await getInitiativeCandidates(request.account, [
 				...request.initiativesToReset,
-				...request.initiatives
+				...request.allocations.map((a) => a.initiative)
 			]);
 			if (!candidates.fromRemote) {
 				// Proceeding on caller-provided data alone risks an incomplete
@@ -120,7 +94,7 @@ export const allocateVotingPowerFlow = defineFlow<AllocateVotingPowerRequest>({
 	title: 'Cast Votes',
 	getSteps: getAllocateVotingPowerSteps,
 	getSuccessMessage: (request) => {
-		const count = request.initiatives.length;
+		const count = request.allocations.length;
 		if (count === 0) {
 			return 'Successfully reset all vote allocations';
 		}

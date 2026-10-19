@@ -16,7 +16,9 @@ import {
 	type OnchainUserAllocation
 } from '../governanceData.js';
 import { defineFlow } from '../defineFlow.js';
+import { allocationArgs } from '../allocationArgs.js';
 import type {
+	InitiativeAllocation,
 	StakeLqtyRequest,
 	UnstakeLqtyRequest,
 	ClaimStakingRewardsRequest,
@@ -174,7 +176,7 @@ export type UnstakingStrategy =
 	/** Reset, vote again with what may stay, scaled to the remaining stake, then withdraw */
 	| {
 			kind: 'reallocate';
-			allocations: Record<Address, { amount: bigint; vote: 'for' | 'against' }>;
+			allocations: InitiativeAllocation[];
 	  };
 
 /**
@@ -211,7 +213,7 @@ export function calculateUnstakingStrategy(
 	);
 
 	const needsScaling = remainingStakedLQTY < activeAllocatedTotal;
-	const newAllocations: Record<Address, { amount: bigint; vote: 'for' | 'against' }> = {};
+	const newAllocations: InitiativeAllocation[] = [];
 
 	for (const allocation of activeAllocations) {
 		const previousLQTY = allocation.voteLQTY + allocation.vetoLQTY;
@@ -221,13 +223,14 @@ export function calculateUnstakingStrategy(
 		// Scaled-to-zero entries would revert allocateLQTY ("Governance:
 		// voting nothing") and take the whole multiDelegateCall down with them
 		if (amount === 0n) continue;
-		newAllocations[allocation.initiative] = {
-			amount,
-			vote: allocation.voteLQTY > allocation.vetoLQTY ? 'for' : 'against'
-		};
+		newAllocations.push({
+			initiative: allocation.initiative,
+			vote: allocation.voteLQTY > allocation.vetoLQTY ? 'for' : 'against',
+			amount
+		});
 	}
 
-	if (Object.keys(newAllocations).length === 0) {
+	if (newAllocations.length === 0) {
 		return { kind: 'reset' };
 	}
 
@@ -279,24 +282,13 @@ function buildUnstakeInputs(
 			})
 		);
 	} else if (strategy.kind === 'reallocate') {
-		const initiativeAddresses = Object.keys(strategy.allocations) as Address[];
-		const votes = initiativeAddresses.map(() => 0n);
-		const vetoes = initiativeAddresses.map(() => 0n);
-
-		for (const [index, address] of initiativeAddresses.entries()) {
-			const allocation = strategy.allocations[address]!;
-			if (allocation.vote === 'for') {
-				votes[index] = allocation.amount;
-			} else {
-				vetoes[index] = allocation.amount;
-			}
-		}
+		const { initiatives, votes, vetoes } = allocationArgs(strategy.allocations);
 
 		inputs.push(
 			encodeFunctionData({
 				abi: GovernanceAbi,
 				functionName: 'allocateLQTY',
-				args: [allocatedInitiatives, initiativeAddresses, votes, vetoes]
+				args: [allocatedInitiatives, initiatives, votes, vetoes]
 			})
 		);
 	}

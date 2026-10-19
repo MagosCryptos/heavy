@@ -134,9 +134,7 @@ const requests = {
 		flowId: 'allocateVotingPower',
 		account,
 		initiativesToReset: [],
-		initiatives: [initiative],
-		votes: [amount],
-		vetoes: [0n]
+		allocations: [{ initiative, vote: 'for', amount }]
 	},
 	claimBribes: { flowId: 'claimBribes', account, claims: [] },
 	claimCollateralSurplus: { flowId: 'claimCollateralSurplus', account, branchId: 1 },

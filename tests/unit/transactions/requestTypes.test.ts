@@ -40,7 +40,7 @@ describe('request and strategy types', () => {
 			boldAmount: 2n
 		};
 
-		const reallocate: UnstakingStrategy = { kind: 'reallocate', allocations: {} };
+		const reallocate: UnstakingStrategy = { kind: 'reallocate', allocations: [] };
 		// @ts-expect-error a reallocation without its allocations
 		const empty: UnstakingStrategy = { kind: 'reallocate' };
 		// @ts-expect-error the old shape, which could reset and reallocate at once

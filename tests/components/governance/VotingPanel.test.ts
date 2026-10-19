@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { GovernanceState } from '#lib/types/index.js';
+import type { InitiativeAllocation } from '#lib/transactions/types.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
@@ -444,7 +445,9 @@ describe('VotingPanel allocations', () => {
 			expect(castButton(target).disabled).toBe(false);
 			castButton(target).click();
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
-			expect(startFlow.mock.calls[0]![0].votes).toEqual([14n * WAD, 55n * WAD, 31n * WAD]);
+			expect(
+				startFlow.mock.calls[0]![0].allocations.map((a: InitiativeAllocation) => a.amount)
+			).toEqual([14n * WAD, 55n * WAD, 31n * WAD]);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -465,7 +468,33 @@ describe('VotingPanel allocations', () => {
 
 			castButton(target).click();
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
-			expect(startFlow.mock.calls[0]![0].votes).toEqual([57n * WAD]);
+			expect(startFlow.mock.calls[0]![0].allocations).toEqual([
+				expect.objectContaining({ vote: 'for', amount: 57n * WAD })
+			]);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'casts an Against as a veto of the share the slider says',
+		async () => {
+			store.userState = { stakedLQTY: 100n * WAD, allocations: [] };
+			const target = await mountPanel();
+			[...target.querySelectorAll('button')]
+				.find((b) => b.textContent?.trim() === 'Against')!
+				.click();
+			await vi.waitFor(() => expect(target.querySelector('input[type="range"]')).toBeTruthy());
+			const slider = target.querySelector<HTMLInputElement>('input[type="range"]')!;
+			slider.value = '40';
+			slider.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+			await vi.waitFor(() => expect(castButton(target).disabled).toBe(false));
+
+			castButton(target).click();
+			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+			expect(startFlow.mock.calls[0]![0].allocations).toEqual([
+				expect.objectContaining({ vote: 'against', amount: 40n * WAD })
+			]);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

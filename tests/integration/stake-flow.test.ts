@@ -450,10 +450,10 @@ describe('calculateUnstakingStrategy', () => {
 		);
 		expect(strategy).toEqual({
 			kind: 'reallocate',
-			allocations: {
-				[INIT_A]: { amount: 150n, vote: 'for' },
-				[INIT_B]: { amount: 100n, vote: 'against' }
-			}
+			allocations: [
+				{ initiative: INIT_A, vote: 'for', amount: 150n },
+				{ initiative: INIT_B, vote: 'against', amount: 100n }
+			]
 		});
 	});
 
