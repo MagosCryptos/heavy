@@ -59,8 +59,8 @@ describe('InterestRateField', () => {
 
 		const buttons = target.querySelectorAll('.mode-button');
 		expect(buttons.length).toBe(2);
-		expect(buttons[0].textContent).toBe('Manual');
-		expect(buttons[1].textContent).toBe('Delegate');
+		expect(buttons[0]!.textContent).toBe('Manual');
+		expect(buttons[1]!.textContent).toBe('Delegate');
 
 		unmount(component);
 	});

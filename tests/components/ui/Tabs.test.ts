@@ -36,9 +36,9 @@ describe('Tabs', () => {
 		});
 
 		const tabButtons = target.querySelectorAll('.tab');
-		expect(tabButtons[0].textContent).toBe('First Tab');
-		expect(tabButtons[1].textContent).toBe('Second Tab');
-		expect(tabButtons[2].textContent).toBe('Third Tab');
+		expect(tabButtons[0]!.textContent).toBe('First Tab');
+		expect(tabButtons[1]!.textContent).toBe('Second Tab');
+		expect(tabButtons[2]!.textContent).toBe('Third Tab');
 
 		unmount(component);
 	});
@@ -96,7 +96,7 @@ describe('Tabs', () => {
 		expect(container?.getAttribute('role')).toBe('tablist');
 
 		const tabButtons = target.querySelectorAll('.tab');
-		expect(tabButtons[0].getAttribute('role')).toBe('tab');
+		expect(tabButtons[0]!.getAttribute('role')).toBe('tab');
 
 		unmount(component);
 	});
@@ -139,9 +139,9 @@ describe('Tabs keyboard', () => {
 	it('moves focus to the next tab without selecting it, wrapping from the last to the first', () => {
 		const { onchange, buttons } = setup('tab2');
 
-		press(buttons[1], 'ArrowRight');
+		press(buttons[1]!, 'ArrowRight');
 		expect(document.activeElement).toBe(buttons[2]);
-		press(buttons[2], 'ArrowRight');
+		press(buttons[2]!, 'ArrowRight');
 		expect(document.activeElement).toBe(buttons[0]);
 
 		expect(onchange).not.toHaveBeenCalled();
@@ -151,9 +151,9 @@ describe('Tabs keyboard', () => {
 	it('moves focus to the previous tab, wrapping from the first to the last', () => {
 		const { onchange, buttons } = setup('tab2');
 
-		press(buttons[1], 'ArrowLeft');
+		press(buttons[1]!, 'ArrowLeft');
 		expect(document.activeElement).toBe(buttons[0]);
-		press(buttons[0], 'ArrowLeft');
+		press(buttons[0]!, 'ArrowLeft');
 		expect(document.activeElement).toBe(buttons[2]);
 
 		expect(onchange).not.toHaveBeenCalled();
@@ -162,20 +162,20 @@ describe('Tabs keyboard', () => {
 	it('treats Down like Right and Up like Left', () => {
 		const { buttons } = setup('tab1');
 
-		press(buttons[0], 'ArrowDown');
+		press(buttons[0]!, 'ArrowDown');
 		expect(document.activeElement).toBe(buttons[1]);
-		press(buttons[1], 'ArrowUp');
+		press(buttons[1]!, 'ArrowUp');
 		expect(document.activeElement).toBe(buttons[0]);
 	});
 
 	it('jumps to the ends with Home and End, and stops the page scrolling', () => {
 		const { onchange, buttons } = setup('tab2');
 
-		const end = press(buttons[1], 'End');
+		const end = press(buttons[1]!, 'End');
 		expect(document.activeElement).toBe(buttons[2]);
 		expect(end.defaultPrevented).toBe(true);
 
-		press(buttons[2], 'Home');
+		press(buttons[2]!, 'Home');
 		expect(document.activeElement).toBe(buttons[0]);
 		expect(onchange).not.toHaveBeenCalled();
 	});
@@ -183,7 +183,7 @@ describe('Tabs keyboard', () => {
 	it('selects the tab in focus when it is activated', () => {
 		const { onchange, buttons } = setup('tab1');
 
-		press(buttons[0], 'ArrowRight');
+		press(buttons[0]!, 'ArrowRight');
 		(document.activeElement as HTMLButtonElement).click(); // Enter or Space on a button
 
 		expect(onchange).toHaveBeenCalledTimes(1);
@@ -193,7 +193,7 @@ describe('Tabs keyboard', () => {
 	it('leaves other keys alone', () => {
 		const { onchange, buttons } = setup('tab1');
 
-		const event = press(buttons[0], 'Tab');
+		const event = press(buttons[0]!, 'Tab');
 
 		expect(event.defaultPrevented).toBe(false);
 		expect(onchange).not.toHaveBeenCalled();

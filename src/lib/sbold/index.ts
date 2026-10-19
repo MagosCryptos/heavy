@@ -241,7 +241,7 @@ export function calculateSboldApr(
 
 	for (const { branchId, weight } of weights) {
 		const apr = poolAprs[branchId];
-		if (apr !== null && weight > 0) {
+		if (typeof apr === 'number' && weight > 0) {
 			weightedSum += apr * weight;
 			totalWeight += weight;
 		}

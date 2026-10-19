@@ -132,8 +132,8 @@ describe('governance readers', () => {
 
 			const result = await readers.fetchKnownInitiatives();
 
-			expect(result[INITIATIVE_1.toLowerCase()].url).toBeUndefined();
-			expect(result[INITIATIVE_2.toLowerCase()].url).toBeUndefined();
+			expect(result[INITIATIVE_1.toLowerCase()]!.url).toBeUndefined();
+			expect(result[INITIATIVE_2.toLowerCase()]!.url).toBeUndefined();
 		});
 
 		it('handles fetch errors gracefully', async () => {
@@ -335,8 +335,8 @@ describe('governance readers', () => {
 				{ signal: expect.any(AbortSignal) }
 			);
 			expect(result).toHaveLength(1);
-			expect(result[0].epoch).toBe(5);
-			expect(result[0].voteLQTY).toBe(1000n);
+			expect(result[0]!.epoch).toBe(5);
+			expect(result[0]!.voteLQTY).toBe(1000n);
 		});
 
 		it('falls back to subgraph when API fails', async () => {
@@ -360,7 +360,7 @@ describe('governance readers', () => {
 			const result = await readers.fetchUserAllocationHistory(USER_ADDRESS);
 
 			expect(result).toHaveLength(1);
-			expect(result[0].initiative).toBe(INITIATIVE_1);
+			expect(result[0]!.initiative).toBe(INITIATIVE_1);
 		});
 
 		// An empty history means "never voted": the bribes panel said "No bribes
@@ -424,7 +424,7 @@ describe('governance readers', () => {
 				{ signal: expect.any(AbortSignal) }
 			);
 			expect(result).toHaveLength(1);
-			expect(result[0].voteLQTY).toBe(10000n);
+			expect(result[0]!.voteLQTY).toBe(10000n);
 		});
 
 		it('falls back to subgraph when API fails', async () => {

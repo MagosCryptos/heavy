@@ -156,7 +156,7 @@ describe('PositionsStore Integration', () => {
 			await positions.fetchEarnPositions();
 
 			// Check first call structure (ETH branch)
-			const firstCall = mockReadContracts.mock.calls[0][1];
+			const firstCall = mockReadContracts.mock.calls[0]![1];
 			expect(firstCall.contracts).toHaveLength(5);
 
 			// Verify the function names being called
@@ -274,9 +274,9 @@ describe('PositionsStore Integration', () => {
 
 			await positions.fetchEarnPositions();
 
-			expect(positions.earnPositions[0].collGain).toBe(500n);
-			expect(positions.earnPositions[1].collGain).toBe(500n);
-			expect(positions.earnPositions[2].collGain).toBe(0n);
+			expect(positions.earnPositions[0]!.collGain).toBe(500n);
+			expect(positions.earnPositions[1]!.collGain).toBe(500n);
+			expect(positions.earnPositions[2]!.collGain).toBe(0n);
 		});
 
 		it('clears previous error on successful fetch', async () => {
@@ -401,7 +401,7 @@ describe('PositionsStore Integration', () => {
 			await positions.fetchEarnPositions();
 
 			// Verify allowFailure is set to true
-			const callArgs = mockReadContracts.mock.calls[0][1];
+			const callArgs = mockReadContracts.mock.calls[0]![1];
 			expect(callArgs.allowFailure).toBe(true);
 		});
 
@@ -414,7 +414,7 @@ describe('PositionsStore Integration', () => {
 			await positions.fetchEarnPositions();
 
 			// First argument should be the config
-			const callConfig = mockReadContracts.mock.calls[0][0];
+			const callConfig = mockReadContracts.mock.calls[0]![0];
 			expect(callConfig).toBeDefined();
 		});
 	});
@@ -466,7 +466,7 @@ describe('PositionsStore Integration', () => {
 
 			await positions.fetchEarnPositions();
 
-			expect(positions.earnPositions[0].deposit).toBe(largeValue);
+			expect(positions.earnPositions[0]!.deposit).toBe(largeValue);
 			expect(positions.totalEarnDeposits).toBe(largeValue * 3n); // Sum of all 3 branches
 		});
 

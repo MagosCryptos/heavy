@@ -37,11 +37,10 @@ async function readShutdownStatuses(
 
 	const statuses: BranchShutdownStatus[] = [];
 
-	for (let i = 0; i < BRANCHES.length; i++) {
-		const branch = BRANCHES[i];
+	for (const [i, branch] of BRANCHES.entries()) {
 		const result = results[i];
 
-		if (result.status === 'success' && result.result !== undefined) {
+		if (result?.status === 'success' && result.result !== undefined) {
 			const shutdownTimeRaw = result.result as bigint;
 
 			statuses.push({

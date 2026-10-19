@@ -363,7 +363,7 @@ describe('loan leverage page', () => {
 			await tick();
 
 			expect(mockStartFlow).toHaveBeenCalledTimes(1);
-			const request = mockStartFlow.mock.calls[0][0];
+			const request = mockStartFlow.mock.calls[0]![0];
 			expect(request).toMatchObject({
 				account: ACCOUNT,
 				branchId: 0,
@@ -372,7 +372,7 @@ describe('loan leverage page', () => {
 				flashLoanAmount: 19n * E18,
 				boldAmount: quotedBold
 			});
-			expect(mockStartFlow.mock.calls[0][2].review).toEqual([
+			expect(mockStartFlow.mock.calls[0]![2].review).toEqual([
 				{ label: 'Collateral', value: '10.0000 → 29.0000 ETH' },
 				{ label: 'Debt', value: '10,000.00 → 48,380.00 BOLD' },
 				{ label: 'Price impact', value: '0.60%' },
@@ -467,7 +467,7 @@ describe('loan leverage page', () => {
 			adjustButton(target).click();
 			await tick();
 
-			expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+			expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 				direction: 'down',
 				flashLoanAmount: 25n * 10n ** 17n,
 				minBoldAmount: 4990n * E18
@@ -607,7 +607,7 @@ describe('loan leverage page', () => {
 			adjustButton(target).click();
 			await tick();
 
-			expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+			expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 				direction: 'up',
 				flashLoanAmount: 5n * E18,
 				boldAmount: 10_000n * E18

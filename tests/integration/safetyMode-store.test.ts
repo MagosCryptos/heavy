@@ -356,7 +356,7 @@ describe('SafetyModeStore Integration', () => {
 
 			// Should only have the successful branch
 			expect(safetyMode.branchStatuses).toHaveLength(1);
-			expect(safetyMode.branchStatuses[0].symbol).toBe('ETH');
+			expect(safetyMode.branchStatuses[0]!.symbol).toBe('ETH');
 		});
 
 		it('calls the TCR-input reads for each branch', async () => {
@@ -368,7 +368,7 @@ describe('SafetyModeStore Integration', () => {
 
 			await safetyMode.fetchSafetyStatus();
 
-			const callArgs = mockReadContracts.mock.calls[0][1];
+			const callArgs = mockReadContracts.mock.calls[0]![1];
 			// 4 reads per branch × 3 branches.
 			expect(callArgs.contracts).toHaveLength(12);
 			expect(callArgs.contracts[0].functionName).toBe('getEntireBranchColl');
@@ -455,11 +455,11 @@ describe('SafetyModeStore Integration', () => {
 			await safetyMode.fetchSafetyStatus();
 
 			const ethInSafety = safetyMode.branchesInSafetyMode[0];
-			expect(ethInSafety.branchId).toBe(0);
-			expect(ethInSafety.symbol).toBe('ETH');
-			expect(ethInSafety.tcr).toBeCloseTo(1.4, 2);
-			expect(ethInSafety.ccr).toBe(1.5);
-			expect(ethInSafety.isBelowCcr).toBe(true);
+			expect(ethInSafety!.branchId).toBe(0);
+			expect(ethInSafety!.symbol).toBe('ETH');
+			expect(ethInSafety!.tcr).toBeCloseTo(1.4, 2);
+			expect(ethInSafety!.ccr).toBe(1.5);
+			expect(ethInSafety!.isBelowCcr).toBe(true);
 		});
 	});
 
@@ -878,12 +878,12 @@ describe('SafetyModeStore Integration', () => {
 
 			await safetyMode.fetchSafetyStatus();
 
-			expect(safetyMode.branchStatuses[0].symbol).toBe('ETH');
-			expect(safetyMode.branchStatuses[0].branchId).toBe(0);
-			expect(safetyMode.branchStatuses[1].symbol).toBe('WSTETH');
-			expect(safetyMode.branchStatuses[1].branchId).toBe(1);
-			expect(safetyMode.branchStatuses[2].symbol).toBe('RETH');
-			expect(safetyMode.branchStatuses[2].branchId).toBe(2);
+			expect(safetyMode.branchStatuses[0]!.symbol).toBe('ETH');
+			expect(safetyMode.branchStatuses[0]!.branchId).toBe(0);
+			expect(safetyMode.branchStatuses[1]!.symbol).toBe('WSTETH');
+			expect(safetyMode.branchStatuses[1]!.branchId).toBe(1);
+			expect(safetyMode.branchStatuses[2]!.symbol).toBe('RETH');
+			expect(safetyMode.branchStatuses[2]!.branchId).toBe(2);
 		});
 	});
 

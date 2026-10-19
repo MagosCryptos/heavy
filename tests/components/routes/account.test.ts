@@ -233,15 +233,15 @@ describe('account page: the connected wallet', () => {
 
 			const [loan, wsteth, reth, stake, sbold] = cards(target);
 			// A loan of one's own opens its loan page
-			expect(loan.getAttribute('href')).toBe('/loan/colldebt/?coll=0&trove=0xa1');
-			expect(loan.getAttribute('target')).toBeNull();
+			expect(loan!.getAttribute('href')).toBe('/loan/colldebt/?coll=0&trove=0xa1');
+			expect(loan!.getAttribute('target')).toBeNull();
 			expect(text(wsteth)).toContain('400.00 BOLD');
 			// A deposit liquidations used up, with gains left to claim
 			expect(text(reth)).toContain('0.1000 RETH');
 			expect(text(stake)).toContain('10.00 LQTY');
 			expect(text(stake)).toMatch(/Voting power 25\.00 ?%/);
 			expect(text(stake)).toContain('12.00 LUSD');
-			expect(stake.getAttribute('href')).toBe('/stake/');
+			expect(stake!.getAttribute('href')).toBe('/stake/');
 			expect(text(sbold)).toContain('100.00 BOLD');
 			expect(text(sbold)).toContain('90.00 sBOLD');
 		},
@@ -325,7 +325,7 @@ describe('account page: the connected wallet', () => {
 			const liquidated = [...target.querySelectorAll('.liquidated li')];
 			expect(liquidated).toHaveLength(1);
 			expect(text(liquidated[0])).toContain('WSTETH loan 0x1b2c…8293');
-			expect(liquidated[0].querySelector('a')?.getAttribute('href')).toBe(
+			expect(liquidated[0]!.querySelector('a')?.getAttribute('href')).toBe(
 				`/loan/colldebt/?coll=1&trove=${LIQUIDATED_ID}`
 			);
 		},
@@ -543,10 +543,10 @@ describe('account page: an account a link names', () => {
 			// Its loan links to the trove's NFT on the explorer, not the loan
 			// page, which acts for the connected wallet
 			const [loan, wsteth, , stake, sbold] = cards(target);
-			expect(loan.getAttribute('href')).toBe(`https://etherscan.io/nft/${TROVE_NFT_ETH}/161`);
-			expect(loan.getAttribute('target')).toBe('_blank');
-			expect(loan.getAttribute('rel')).toBe('noopener noreferrer');
-			for (const card of [wsteth, stake, sbold]) expect(card.tagName).toBe('DIV');
+			expect(loan!.getAttribute('href')).toBe(`https://etherscan.io/nft/${TROVE_NFT_ETH}/161`);
+			expect(loan!.getAttribute('target')).toBe('_blank');
+			expect(loan!.getAttribute('rel')).toBe('noopener noreferrer');
+			for (const card of [wsteth, stake, sbold]) expect(card!.tagName).toBe('DIV');
 
 			expect(target.querySelector('.own-account-link')?.getAttribute('href')).toBe('/account/');
 		},
@@ -580,7 +580,7 @@ describe('account page: an account a link names', () => {
 			await vi.waitFor(() => expect(cards(target)).toHaveLength(5));
 
 			expect(button(target, 'Disconnect')).toBeTruthy();
-			expect(cards(target)[0].getAttribute('href')).toBe('/loan/colldebt/?coll=0&trove=0xa1');
+			expect(cards(target)[0]!.getAttribute('href')).toBe('/loan/colldebt/?coll=0&trove=0xa1');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

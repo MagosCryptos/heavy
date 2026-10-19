@@ -286,7 +286,7 @@ class TrovesStore {
 			return lookup;
 		}
 		const [read] = await readLive([{ branchId, troveId: troveIdHex(troveId) }]);
-		if (read.status === 'rejected') throw read.reason;
+		if (read?.status !== 'fulfilled') throw read?.reason ?? new Error('Failed to read the trove');
 		if (this.#borrower !== borrower) return lookup;
 
 		this.#manual.push({ branchId, troveId });

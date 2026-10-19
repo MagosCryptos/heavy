@@ -54,7 +54,7 @@ describe('parseAirdropVaults', () => {
 			[{ name: 'Vault', link: IPOR, icon: 'https://api.liquity.org/icons/v.png' }],
 			LIST
 		);
-		expect(vault.icon).toBe('https://api.liquity.org/icons/v.png');
+		expect(vault!.icon).toBe('https://api.liquity.org/icons/v.png');
 	});
 
 	it('drops entries without a name, and anything that isn’t an entry', () => {
@@ -85,7 +85,7 @@ describe('fetchAirdropVaults', () => {
 
 		const vaults = await fetchAirdropVaults('https://lists.example/airdrop/vaults.json');
 
-		expect(fetchMock.mock.calls[0][0]).toBe('https://lists.example/airdrop/vaults.json');
+		expect(fetchMock.mock.calls[0]![0]).toBe('https://lists.example/airdrop/vaults.json');
 		expect(vaults).toEqual([
 			{ name: 'Vault', link: IPOR, icon: 'https://lists.example/airdrop/icons/v.svg' }
 		]);

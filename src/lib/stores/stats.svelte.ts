@@ -50,8 +50,9 @@ async function fetchAllInterestRateBrackets(): Promise<InterestRateBracket[]> {
 			throw new Error('Subgraph returned no interestRateBrackets array');
 		}
 		all.push(...batch);
-		if (batch.length < BRACKETS_PAGE_SIZE) break;
-		lastId = batch[batch.length - 1].id;
+		const last = batch.at(-1);
+		if (batch.length < BRACKETS_PAGE_SIZE || !last) break;
+		lastId = last.id;
 	}
 
 	return all;

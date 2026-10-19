@@ -179,7 +179,7 @@ describe('earn pool page: deposit amount', () => {
 			depositButton(target).click();
 			await settle();
 
-			expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+			expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 				flowId: 'earnDeposit',
 				branchId: 0,
 				amount: 250075n * 10n ** 16n
@@ -268,7 +268,7 @@ describe('earn pool page: withdraw', () => {
 			button(target, 'Withdraw BOLD').click();
 			await settle();
 
-			expect(mockStartFlow.mock.calls[0][0]).toEqual({
+			expect(mockStartFlow.mock.calls[0]![0]).toEqual({
 				flowId: 'earnWithdraw',
 				account: ACCOUNT,
 				branchId: 0,
@@ -299,7 +299,7 @@ describe('earn pool page: withdraw', () => {
 			button(target, 'Withdraw BOLD').click();
 			await settle();
 
-			expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+			expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 				amount: 1000n * WAD + 123n,
 				claimRewards: true
 			});
@@ -388,7 +388,7 @@ describe('earn pool page: claim and compound', () => {
 			button(target, 'Claim Rewards').click();
 			await settle();
 
-			expect(mockStartFlow.mock.calls[0][0]).toEqual({
+			expect(mockStartFlow.mock.calls[0]![0]).toEqual({
 				flowId: 'earnClaim',
 				account: ACCOUNT,
 				branchId: 0
@@ -416,7 +416,7 @@ describe('earn pool page: claim and compound', () => {
 			button(target, 'Claim Rewards').click();
 			await settle();
 
-			expect(mockStartFlow.mock.calls[0][0]).toEqual({
+			expect(mockStartFlow.mock.calls[0]![0]).toEqual({
 				flowId: 'earnClaimColl',
 				account: ACCOUNT,
 				branchId: 0
@@ -457,7 +457,7 @@ describe('earn pool page: claim and compound', () => {
 			button(target, 'Compound Rewards').click();
 			await settle();
 
-			expect(mockStartFlow.mock.calls[0][0]).toEqual({
+			expect(mockStartFlow.mock.calls[0]![0]).toEqual({
 				flowId: 'earnCompound',
 				account: ACCOUNT,
 				branchId: 2

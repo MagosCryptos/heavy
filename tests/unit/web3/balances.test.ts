@@ -104,7 +104,7 @@ describe('readTokenBalances', () => {
 		const balances = await readTokenBalances(VIEWED);
 
 		expect(getBalance).toHaveBeenCalledWith(expect.anything(), { address: VIEWED });
-		const [, { contracts }] = readContracts.mock.calls[0];
+		const [, { contracts }] = readContracts.mock.calls[0]!;
 		for (const contract of contracts) expect(contract.args).toEqual([VIEWED]);
 		expect(Object.fromEntries(balances.map((b) => [b.symbol, b.balance]))).toEqual({
 			ETH: 2n * WAD,

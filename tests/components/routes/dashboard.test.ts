@@ -484,12 +484,12 @@ describe('dashboard earn table: airdrop vaults', () => {
 
 			await vi.waitFor(() => expect(target.querySelectorAll('.airdrop-vault')).toHaveLength(2));
 			const [ipor, plain] = target.querySelectorAll('.airdrop-vault');
-			expect(ipor.textContent).toContain('IPOR Liquity ETH Carry');
-			expect(ipor.querySelector('img')?.getAttribute('src')).toBe(
+			expect(ipor!.textContent).toContain('IPOR Liquity ETH Carry');
+			expect(ipor!.querySelector('img')?.getAttribute('src')).toBe(
 				'https://api.liquity.org/v2/airdrop-vaults/icons/ipor.svg'
 			);
-			expect(ipor.querySelector('a')?.getAttribute('href')).toBe(IPOR);
-			expect(plain.querySelector('img')).toBeNull();
+			expect(ipor!.querySelector('a')?.getAttribute('href')).toBe(IPOR);
+			expect(plain!.querySelector('img')).toBeNull();
 			// Right after the earn table, inside its section
 			const earnTable = [...target.querySelectorAll('.table-container')].find((el) =>
 				el.textContent?.includes('ETH Stability Pool')

@@ -277,13 +277,13 @@ describe('DelegatesStore Integration', () => {
 			// ETH branch (0) - should have 2 strategies (Conservative and Aggressive)
 			const ethDelegates = delegates.getKnownDelegatesForBranch(0);
 			expect(ethDelegates).toHaveLength(2);
-			expect(ethDelegates[0].strategy.name).toBe('Conservative');
-			expect(ethDelegates[1].strategy.name).toBe('Aggressive');
+			expect(ethDelegates[0]!.strategy.name).toBe('Conservative');
+			expect(ethDelegates[1]!.strategy.name).toBe('Aggressive');
 
 			// WSTETH branch (1) - should have 1 strategy (Conservative)
 			const wstethDelegates = delegates.getKnownDelegatesForBranch(1);
 			expect(wstethDelegates).toHaveLength(1);
-			expect(wstethDelegates[0].strategy.name).toBe('Conservative');
+			expect(wstethDelegates[0]!.strategy.name).toBe('Conservative');
 
 			// RETH branch (2) - should have 0 strategies
 			const rethDelegates = delegates.getKnownDelegatesForBranch(2);
@@ -327,8 +327,8 @@ describe('DelegatesStore Integration', () => {
 			await delegates.fetchKnownDelegates();
 
 			const ethDelegates = delegates.getKnownDelegatesForBranch(0);
-			expect(ethDelegates[0].groupName).toBe('DeFi Protocol');
-			expect(ethDelegates[0].groupUrl).toBe('https://defi.example.com');
+			expect(ethDelegates[0]!.groupName).toBe('DeFi Protocol');
+			expect(ethDelegates[0]!.groupUrl).toBe('https://defi.example.com');
 		});
 
 		it('handles case-insensitive branch matching', async () => {
@@ -473,13 +473,13 @@ describe('DelegatesStore Integration', () => {
 			const result = await delegates.fetchDelegates(0, [DELEGATE_1]);
 
 			expect(result).toHaveLength(1);
-			expect(result[0].address).toBe(DELEGATE_1.toLowerCase());
-			expect(result[0].interestRate).toBe(
-				BigInt(mockBatchData.interestBatches[0].annualInterestRate)
+			expect(result[0]!.address).toBe(DELEGATE_1.toLowerCase());
+			expect(result[0]!.interestRate).toBe(
+				BigInt(mockBatchData.interestBatches[0]!.annualInterestRate)
 			);
-			expect(result[0].fee).toBeCloseTo(0.01, 5); // 1%
-			expect(result[0].boldAmount).toBe(BigInt(mockBatchData.interestBatches[0].debt));
-			expect(result[0].constraints.minInterestRate).toBe(5n * 10n ** 15n);
+			expect(result[0]!.fee).toBeCloseTo(0.01, 5); // 1%
+			expect(result[0]!.boldAmount).toBe(BigInt(mockBatchData.interestBatches[0]!.debt));
+			expect(result[0]!.constraints.minInterestRate).toBe(5n * 10n ** 15n);
 		});
 
 		it('returns empty array for empty addresses', async () => {
@@ -506,10 +506,10 @@ describe('DelegatesStore Integration', () => {
 					{
 						status: 'success',
 						result: {
-							recordedDebt: BigInt(mockBatchData.interestBatches[0].debt),
-							entireCollWithoutRedistribution: BigInt(mockBatchData.interestBatches[0].coll),
-							annualInterestRate: BigInt(mockBatchData.interestBatches[0].annualInterestRate),
-							annualManagementFee: BigInt(mockBatchData.interestBatches[0].annualManagementFee)
+							recordedDebt: BigInt(mockBatchData.interestBatches[0]!.debt),
+							entireCollWithoutRedistribution: BigInt(mockBatchData.interestBatches[0]!.coll),
+							annualInterestRate: BigInt(mockBatchData.interestBatches[0]!.annualInterestRate),
+							annualManagementFee: BigInt(mockBatchData.interestBatches[0]!.annualManagementFee)
 						}
 					}
 				])
@@ -557,7 +557,7 @@ describe('DelegatesStore Integration', () => {
 
 			const result = await delegates.fetchDelegates(0, [DELEGATE_1]);
 
-			expect(result[0].name).toBe('DeFi Protocol - Conservative');
+			expect(result[0]!.name).toBe('DeFi Protocol - Conservative');
 		});
 
 		it('uses shortened address for unknown delegates', async () => {
@@ -579,7 +579,7 @@ describe('DelegatesStore Integration', () => {
 			const result = await delegates.fetchDelegates(0, [DELEGATE_1]);
 
 			// Should be shortened address like "0x1111…1111"
-			expect(result[0].name).toMatch(/^0x[a-f0-9]+…[a-f0-9]+$/i);
+			expect(result[0]!.name).toMatch(/^0x[a-f0-9]+…[a-f0-9]+$/i);
 		});
 
 		it('skips delegates without constraints', async () => {
@@ -684,8 +684,8 @@ describe('DelegatesStore Integration', () => {
 			const result = await delegates.fetchDelegates(0, [DELEGATE_1, DELEGATE_2]);
 
 			expect(result).toHaveLength(2);
-			expect(result[0].address).toBe(DELEGATE_1.toLowerCase());
-			expect(result[1].address).toBe(DELEGATE_2.toLowerCase());
+			expect(result[0]!.address).toBe(DELEGATE_1.toLowerCase());
+			expect(result[1]!.address).toBe(DELEGATE_2.toLowerCase());
 		});
 
 		it('creates correct subgraph query IDs', async () => {

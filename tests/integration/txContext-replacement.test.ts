@@ -127,7 +127,7 @@ describe('txContext — replaced transactions', () => {
 
 		// The cancelled transaction never did this step's work; waiting on it
 		// again would hang forever.
-		expect(txContext.flow?.steps[0].txHash).toBeUndefined();
+		expect(txContext.flow?.steps[0]!.txHash).toBeUndefined();
 
 		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 		await txContext.retry();
@@ -145,7 +145,7 @@ describe('txContext — replaced transactions', () => {
 		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
 
 		expect(txContext.flow?.status).toBe('success');
-		expect(txContext.flow?.steps[0].txHash).toBe(REPLACEMENT_HASH);
+		expect(txContext.flow?.steps[0]!.txHash).toBe(REPLACEMENT_HASH);
 	});
 
 	it('fails on an unrelated replacement', async () => {
@@ -208,7 +208,7 @@ describe('txContext — a wallet change must not lose a submitted hash', () => {
 		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
 
 		expect(txContext.flow?.status).toBe('error');
-		expect(txContext.flow?.steps[0].txHash).toBe(MOCK_TX_HASH);
+		expect(txContext.flow?.steps[0]!.txHash).toBe(MOCK_TX_HASH);
 	});
 
 	it('does not submit a second transaction when the user switches back and retries', async () => {

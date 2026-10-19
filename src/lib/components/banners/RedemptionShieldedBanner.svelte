@@ -25,8 +25,8 @@
 
 	// SP headroom over branch debt for the single-branch copy
 	const headroom = $derived.by(() => {
-		if (shielded.length !== 1) return '';
-		const pool = shielded[0];
+		const pool = shielded.length === 1 ? shielded[0] : undefined;
+		if (!pool) return '';
 		return compactFormat.format(Number(pool.totalDeposits - pool.branchDebt) / 1e18);
 	});
 </script>

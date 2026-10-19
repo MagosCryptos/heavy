@@ -169,21 +169,21 @@ describe('ProtocolStatsStore', () => {
 			expect(branches).toHaveLength(3);
 
 			// ETH branch
-			expect(branches?.[0].collateralSymbol).toBe('ETH');
-			expect(branches?.[0].totalDebt).toBe(15_300_000n * E18);
-			expect(branches?.[0].activeTroves).toBe(3);
-			expect(branches?.[0].minCollRatio).toBe(110);
+			expect(branches?.[0]!.collateralSymbol).toBe('ETH');
+			expect(branches?.[0]!.totalDebt).toBe(15_300_000n * E18);
+			expect(branches?.[0]!.activeTroves).toBe(3);
+			expect(branches?.[0]!.minCollRatio).toBe(110);
 
 			// WSTETH branch
-			expect(branches?.[1].collateralSymbol).toBe('WSTETH');
-			expect(branches?.[1].totalDebt).toBe(8_120_000n * E18);
-			expect(branches?.[1].activeTroves).toBe(2);
-			expect(branches?.[1].minCollRatio).toBe(120);
+			expect(branches?.[1]!.collateralSymbol).toBe('WSTETH');
+			expect(branches?.[1]!.totalDebt).toBe(8_120_000n * E18);
+			expect(branches?.[1]!.activeTroves).toBe(2);
+			expect(branches?.[1]!.minCollRatio).toBe(120);
 
 			// RETH branch
-			expect(branches?.[2].collateralSymbol).toBe('RETH');
-			expect(branches?.[2].totalDebt).toBe(3_070_000n * E18);
-			expect(branches?.[2].activeTroves).toBe(1);
+			expect(branches?.[2]!.collateralSymbol).toBe('RETH');
+			expect(branches?.[2]!.totalDebt).toBe(3_070_000n * E18);
+			expect(branches?.[2]!.activeTroves).toBe(1);
 		});
 	});
 

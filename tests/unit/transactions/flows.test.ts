@@ -354,8 +354,8 @@ describe('Transaction Flow Steps', () => {
 
 			// ETH branch should only have openTrove step (no approval)
 			expect(steps.length).toBeGreaterThanOrEqual(1);
-			expect(steps[steps.length - 1].id).toBe('openTrove');
-			expect(steps[steps.length - 1].label).toBe('Open Position');
+			expect(steps[steps.length - 1]!.id).toBe('openTrove');
+			expect(steps[steps.length - 1]!.label).toBe('Open Position');
 		});
 	});
 
@@ -377,11 +377,11 @@ describe('Transaction Flow Steps', () => {
 			const steps = await getEarnDepositSteps(request);
 
 			expect(steps.map((step) => step.id)).toEqual(['deposit']);
-			expect(steps[0].label).toBe('Deposit to Stability Pool');
+			expect(steps[0]!.label).toBe('Deposit to Stability Pool');
 
 			vi.mocked(writeContract).mockClear();
-			await steps[0].execute();
-			expect(vi.mocked(writeContract).mock.calls[0][1]).toMatchObject({
+			await steps[0]!.execute();
+			expect(vi.mocked(writeContract).mock.calls[0]![1]).toMatchObject({
 				address: contractAddress('StabilityPool', 2),
 				functionName: 'provideToSP',
 				account: request.account,
@@ -405,8 +405,8 @@ describe('Transaction Flow Steps', () => {
 			const steps = await getEarnWithdrawSteps(request);
 
 			expect(steps.length).toBe(1);
-			expect(steps[0].id).toBe('withdraw');
-			expect(steps[0].label).toBe('Withdraw from Stability Pool');
+			expect(steps[0]!.id).toBe('withdraw');
+			expect(steps[0]!.label).toBe('Withdraw from Stability Pool');
 		});
 
 		it('creates claim step when using getEarnClaimSteps', async () => {
@@ -421,8 +421,8 @@ describe('Transaction Flow Steps', () => {
 			const steps = await getEarnClaimSteps(request);
 
 			expect(steps.length).toBe(1);
-			expect(steps[0].id).toBe('claim');
-			expect(steps[0].label).toBe('Claim Rewards');
+			expect(steps[0]!.id).toBe('claim');
+			expect(steps[0]!.label).toBe('Claim Rewards');
 		});
 	});
 
@@ -439,8 +439,8 @@ describe('Transaction Flow Steps', () => {
 			const steps = await getEarnCompoundSteps(request);
 
 			expect(steps.length).toBe(1);
-			expect(steps[0].id).toBe('compound');
-			expect(steps[0].label).toBe('Compound BOLD Rewards');
+			expect(steps[0]!.id).toBe('compound');
+			expect(steps[0]!.label).toBe('Compound BOLD Rewards');
 		});
 	});
 
@@ -458,8 +458,8 @@ describe('Transaction Flow Steps', () => {
 			const steps = await getClaimCollateralSurplusSteps(request);
 
 			expect(steps.length).toBe(1);
-			expect(steps[0].id).toBe('claimCollateralSurplus');
-			expect(steps[0].label).toBe('Claim Collateral');
+			expect(steps[0]!.id).toBe('claimCollateralSurplus');
+			expect(steps[0]!.label).toBe('Claim Collateral');
 		});
 
 		it('claims via BorrowerOperations.claimCollateral(), not CollSurplusPool.claimColl', async () => {
@@ -474,7 +474,7 @@ describe('Transaction Flow Steps', () => {
 			};
 
 			const steps = await getClaimCollateralSurplusSteps(request);
-			await steps[0].execute();
+			await steps[0]!.execute();
 
 			// CollSurplusPool.claimColl is gated to BorrowerOperations, so the claim
 			// must go through BorrowerOperations.claimCollateral() with no args.
@@ -503,8 +503,8 @@ describe('Transaction Flow Steps', () => {
 				expect(steps.map((step) => step.id)).toEqual(['claimCollateralSurplus']);
 
 				vi.mocked(writeContract).mockClear();
-				await steps[0].execute();
-				expect(vi.mocked(writeContract).mock.calls[0][1]).toMatchObject({
+				await steps[0]!.execute();
+				expect(vi.mocked(writeContract).mock.calls[0]![1]).toMatchObject({
 					address: contractAddress('BorrowerOperations', branchId),
 					functionName: 'claimCollateral'
 				});
@@ -568,9 +568,9 @@ describe('Transaction Flow Steps', () => {
 			});
 
 			expect(steps).toHaveLength(1);
-			await steps[0].execute();
+			await steps[0]!.execute();
 
-			const call = vi.mocked(writeContract).mock.calls[0][1] as unknown as {
+			const call = vi.mocked(writeContract).mock.calls[0]![1] as unknown as {
 				functionName: string;
 				address: string;
 				args: [Array<{ epoch: bigint }>];

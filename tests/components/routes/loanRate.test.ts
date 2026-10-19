@@ -281,7 +281,7 @@ describe('loan rate page', () => {
 				await settle();
 
 				expect(mockStartFlow).toHaveBeenCalledTimes(1);
-				expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 					flowId: 'setBatchManager',
 					batchManager: DELEGATE_ADDRESS
 				});
@@ -302,7 +302,7 @@ describe('loan rate page', () => {
 					.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 				await settle();
 
-				expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 					flowId: 'switchBatchManager',
 					newBatchManager: DELEGATE_ADDRESS,
 					newInterestRate: delegate.interestRate
@@ -485,7 +485,7 @@ describe('loan rate page', () => {
 				await settle();
 
 				expect(mockStartFlow).toHaveBeenCalledTimes(1);
-				expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 					flowId: 'removeFromBatch',
 					newInterestRate: batchRate
 				});
@@ -530,7 +530,7 @@ describe('loan rate page', () => {
 				submit(target);
 				await settle();
 
-				expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 					flowId: 'removeFromBatch',
 					newInterestRate: parseEther('0.06')
 				});
@@ -579,7 +579,7 @@ describe('loan rate page', () => {
 				submit(target);
 				await settle();
 
-				expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 					flowId: 'adjustInterestRate',
 					newInterestRate: expected
 				});
@@ -662,7 +662,7 @@ describe('loan rate page', () => {
 				submit(target);
 				await settle();
 
-				expect(mockStartFlow.mock.calls[0][2].review).toEqual([
+				expect(mockStartFlow.mock.calls[0]![2].review).toEqual([
 					{ label: 'Interest rate', value: '5.50% → 7.00%' },
 					{ label: 'Upfront fee', value: '12.00 BOLD, added to your debt' }
 				]);
@@ -682,7 +682,7 @@ describe('loan rate page', () => {
 				submit(target);
 				await settle();
 
-				expect(mockStartFlow.mock.calls[0][2].review).toContainEqual({
+				expect(mockStartFlow.mock.calls[0]![2].review).toContainEqual({
 					label: 'Upfront fee',
 					value: 'About a week of interest on your whole debt'
 				});
@@ -700,7 +700,7 @@ describe('loan rate page', () => {
 				submit(target);
 				await settle();
 
-				expect(mockStartFlow.mock.calls[0][2].review).toEqual([
+				expect(mockStartFlow.mock.calls[0]![2].review).toEqual([
 					{ label: 'Delegate', value: 'Steady' },
 					{ label: 'Interest rate', value: '5.50% → 9.00%' },
 					{ label: 'Upfront fee', value: '42.00 BOLD, added to your debt' }
@@ -719,7 +719,7 @@ describe('loan rate page', () => {
 				await settle();
 
 				expect(mockStartFlow).toHaveBeenCalledTimes(1);
-				expect(mockStartFlow.mock.calls[0][2].review).toBeUndefined();
+				expect(mockStartFlow.mock.calls[0]![2].review).toBeUndefined();
 			},
 			MOUNT_TEST_TIMEOUT
 		);

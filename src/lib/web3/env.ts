@@ -174,11 +174,11 @@ export const PROTOCOL_CONTRACTS: ProtocolContracts = {
 };
 
 // Collateral token IDs
-const COLL_TOKEN_IDS: Record<number, CollateralSymbol> = {
-	0: (PUBLIC_COLL_0_TOKEN_ID || 'ETH') as CollateralSymbol,
-	1: (PUBLIC_COLL_1_TOKEN_ID || 'WSTETH') as CollateralSymbol,
-	2: (PUBLIC_COLL_2_TOKEN_ID || 'RETH') as CollateralSymbol
-};
+const COLL_TOKEN_IDS: [CollateralSymbol, CollateralSymbol, CollateralSymbol] = [
+	(PUBLIC_COLL_0_TOKEN_ID || 'ETH') as CollateralSymbol,
+	(PUBLIC_COLL_1_TOKEN_ID || 'WSTETH') as CollateralSymbol,
+	(PUBLIC_COLL_2_TOKEN_ID || 'RETH') as CollateralSymbol
+];
 
 // Branch contracts (3 collateral types: ETH, WSTETH, RETH)
 export const BRANCHES: Branch[] = [

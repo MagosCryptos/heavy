@@ -172,7 +172,7 @@ describe('redeem page', () => {
 			redeemButton(target).click();
 
 			await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
-			expect(mockStartFlow.mock.calls[0][0]).toEqual({
+			expect(mockStartFlow.mock.calls[0]![0]).toEqual({
 				flowId: 'redeemBold',
 				account: ACCOUNT,
 				amount: 600n * WAD,

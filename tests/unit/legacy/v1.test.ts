@@ -18,7 +18,7 @@ beforeEach(() => {
 describe('Liquity V1 readers', () => {
 	it("reads the account's own V1 stake from LQTYStaking", async () => {
 		expect(await readV1Stake(ACCOUNT)).toBe(7n);
-		expect(readContract.mock.calls[0][1]).toMatchObject({
+		expect(readContract.mock.calls[0]![1]).toMatchObject({
 			address: getProtocolContract('LqtyStaking').address,
 			functionName: 'stakes',
 			args: [ACCOUNT]
@@ -27,7 +27,7 @@ describe('Liquity V1 readers', () => {
 
 	it("reads the account's unclaimed LQTY from V1's Stability Pool", async () => {
 		expect(await readV1StabilityPoolLqtyGain(ACCOUNT)).toBe(7n);
-		expect(readContract.mock.calls[0][1]).toMatchObject({
+		expect(readContract.mock.calls[0]![1]).toMatchObject({
 			address: '0x66017D22b0f8556afDd19FC67041899Eb65a21bb',
 			functionName: 'getDepositorLQTYGain',
 			args: [ACCOUNT]

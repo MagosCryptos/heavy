@@ -77,8 +77,8 @@ describe('AdjustTrove Flow Integration', () => {
 				const steps = await getAdjustTroveSteps(depositRequest);
 
 				expect(steps.length).toBe(1);
-				expect(steps[0].id).toBe('adjustTrove');
-				expect(steps[0].label).toBe('Deposit Collateral');
+				expect(steps[0]!.id).toBe('adjustTrove');
+				expect(steps[0]!.label).toBe('Deposit Collateral');
 			});
 
 			it('returns approval + adjust for WSTETH deposit when allowance insufficient', async () => {
@@ -90,10 +90,10 @@ describe('AdjustTrove Flow Integration', () => {
 				const steps = await getAdjustTroveSteps(wstethRequest);
 
 				expect(steps.length).toBe(2);
-				expect(steps[0].id).toBe('approveCollateral');
-				expect(steps[0].label).toBe('Approve WSTETH');
-				expect(steps[1].id).toBe('adjustTrove');
-				expect(steps[1].label).toBe('Deposit Collateral');
+				expect(steps[0]!.id).toBe('approveCollateral');
+				expect(steps[0]!.label).toBe('Approve WSTETH');
+				expect(steps[1]!.id).toBe('adjustTrove');
+				expect(steps[1]!.label).toBe('Deposit Collateral');
 			});
 
 			it('skips approval for WSTETH when allowance sufficient', async () => {
@@ -105,7 +105,7 @@ describe('AdjustTrove Flow Integration', () => {
 				const steps = await getAdjustTroveSteps(wstethRequest);
 
 				expect(steps.length).toBe(1);
-				expect(steps[0].id).toBe('adjustTrove');
+				expect(steps[0]!.id).toBe('adjustTrove');
 			});
 		});
 
@@ -126,8 +126,8 @@ describe('AdjustTrove Flow Integration', () => {
 				const steps = await getAdjustTroveSteps(withdrawRequest);
 
 				expect(steps.length).toBe(1);
-				expect(steps[0].id).toBe('adjustTrove');
-				expect(steps[0].label).toBe('Withdraw Collateral');
+				expect(steps[0]!.id).toBe('adjustTrove');
+				expect(steps[0]!.label).toBe('Withdraw Collateral');
 			});
 
 			it('does not check collateral approval for withdrawal', async () => {
@@ -138,7 +138,7 @@ describe('AdjustTrove Flow Integration', () => {
 				const steps = await getAdjustTroveSteps(wstethRequest);
 
 				expect(steps.length).toBe(1);
-				expect(steps[0].id).toBe('adjustTrove');
+				expect(steps[0]!.id).toBe('adjustTrove');
 				expect(mockReadContract).not.toHaveBeenCalled();
 			});
 		});
@@ -160,8 +160,8 @@ describe('AdjustTrove Flow Integration', () => {
 				const steps = await getAdjustTroveSteps(borrowRequest);
 
 				expect(steps.length).toBe(1);
-				expect(steps[0].id).toBe('adjustTrove');
-				expect(steps[0].label).toBe('Borrow More');
+				expect(steps[0]!.id).toBe('adjustTrove');
+				expect(steps[0]!.label).toBe('Borrow More');
 			});
 		});
 
@@ -184,10 +184,10 @@ describe('AdjustTrove Flow Integration', () => {
 				const steps = await getAdjustTroveSteps(repayRequest);
 
 				expect(steps.length).toBe(2);
-				expect(steps[0].id).toBe('approveBold');
-				expect(steps[0].label).toBe('Approve BOLD');
-				expect(steps[1].id).toBe('adjustTrove');
-				expect(steps[1].label).toBe('Repay Debt');
+				expect(steps[0]!.id).toBe('approveBold');
+				expect(steps[0]!.label).toBe('Approve BOLD');
+				expect(steps[1]!.id).toBe('adjustTrove');
+				expect(steps[1]!.label).toBe('Repay Debt');
 			});
 
 			it('skips BOLD approval when allowance sufficient', async () => {
@@ -198,7 +198,7 @@ describe('AdjustTrove Flow Integration', () => {
 				const steps = await getAdjustTroveSteps(repayRequest);
 
 				expect(steps.length).toBe(1);
-				expect(steps[0].id).toBe('adjustTrove');
+				expect(steps[0]!.id).toBe('adjustTrove');
 			});
 
 			// adjustTroveWithRawETH pulls the BOLD with transferFrom
@@ -256,7 +256,7 @@ describe('AdjustTrove Flow Integration', () => {
 				const steps = await getAdjustTroveSteps(request);
 
 				expect(steps.length).toBe(1);
-				expect(steps[0].label).toBe('Deposit & Borrow');
+				expect(steps[0]!.label).toBe('Deposit & Borrow');
 			});
 
 			it('approves only the collateral for an LST deposit + repay', async () => {
@@ -277,10 +277,10 @@ describe('AdjustTrove Flow Integration', () => {
 				const steps = await getAdjustTroveSteps(request);
 
 				expect(steps.length).toBe(2);
-				expect(steps[0].id).toBe('approveCollateral');
-				expect(steps[0].label).toBe('Approve WSTETH');
-				expect(steps[1].id).toBe('adjustTrove');
-				expect(steps[1].label).toBe('Deposit & Repay');
+				expect(steps[0]!.id).toBe('approveCollateral');
+				expect(steps[0]!.label).toBe('Approve WSTETH');
+				expect(steps[1]!.id).toBe('adjustTrove');
+				expect(steps[1]!.label).toBe('Deposit & Repay');
 			});
 
 			it('ETH deposit + repay approves BOLD to the WETH zapper, not BorrowerOperations', async () => {
@@ -302,8 +302,8 @@ describe('AdjustTrove Flow Integration', () => {
 
 				// ETH branch: no collateral approval (ETH is sent as value), only BOLD.
 				expect(steps.length).toBe(2);
-				expect(steps[0].id).toBe('approveBold');
-				expect(steps[1].id).toBe('adjustTrove');
+				expect(steps[0]!.id).toBe('approveBold');
+				expect(steps[1]!.id).toBe('adjustTrove');
 
 				// The allowance check + approval spender must be the WETH zapper
 				// (mock returns 0xLeverageWETHZapper0) because adjustTroveWithRawETH
@@ -316,7 +316,7 @@ describe('AdjustTrove Flow Integration', () => {
 					})
 				);
 
-				await steps[0].execute();
+				await steps[0]!.execute();
 				expect(mockWriteContract).toHaveBeenCalledWith(
 					expect.anything(),
 					expect.objectContaining({
@@ -342,7 +342,7 @@ describe('AdjustTrove Flow Integration', () => {
 				const steps = await getAdjustTroveSteps(request);
 
 				expect(steps.length).toBe(1);
-				expect(steps[0].label).toBe('Withdraw & Borrow');
+				expect(steps[0]!.label).toBe('Withdraw & Borrow');
 			});
 
 			it('handles withdraw + repay with BOLD approval', async () => {
@@ -363,9 +363,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const steps = await getAdjustTroveSteps(request);
 
 				expect(steps.length).toBe(2);
-				expect(steps[0].id).toBe('approveBold');
-				expect(steps[1].id).toBe('adjustTrove');
-				expect(steps[1].label).toBe('Withdraw & Repay');
+				expect(steps[0]!.id).toBe('approveBold');
+				expect(steps[1]!.id).toBe('adjustTrove');
+				expect(steps[1]!.label).toBe('Withdraw & Repay');
 			});
 		});
 
@@ -385,7 +385,7 @@ describe('AdjustTrove Flow Integration', () => {
 
 				const steps = await getAdjustTroveSteps(request);
 
-				expect(steps[0].label).toBe('Adjust Position');
+				expect(steps[0]!.label).toBe('Adjust Position');
 			});
 
 			const labelTestCases = [
@@ -441,7 +441,7 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0].execute();
+				await steps[0]!.execute();
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
 					expect.anything(),
@@ -455,7 +455,7 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0].execute();
+				await steps[0]!.execute();
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
 					expect.anything(),
@@ -469,9 +469,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0].execute();
+				await steps[0]!.execute();
 
-				const call = mockWriteContract.mock.calls[0][1];
+				const call = mockWriteContract.mock.calls[0]![1];
 				expect(call.args[0]).toBe(BigInt(MOCK_TROVE_ID)); // troveId
 				expect(call.args[1]).toBe(request.collateralChange); // collChange
 				expect(call.args[2]).toBe(true); // isCollIncrease
@@ -499,7 +499,7 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0].execute();
+				await steps[0]!.execute();
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
 					expect.anything(),
@@ -514,9 +514,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0].execute();
+				await steps[0]!.execute();
 
-				const call = mockWriteContract.mock.calls[0][1];
+				const call = mockWriteContract.mock.calls[0]![1];
 				expect(call.value).toBe(0n);
 			});
 
@@ -524,9 +524,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0].execute();
+				await steps[0]!.execute();
 
-				const call = mockWriteContract.mock.calls[0][1];
+				const call = mockWriteContract.mock.calls[0]![1];
 				expect(call.args[1]).toBe(500000000000000000n); // Absolute value
 				expect(call.args[2]).toBe(false); // isCollIncrease = false
 			});
@@ -553,7 +553,7 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps({ ...base, collateralChange: -(10n ** 17n) });
-				await steps[steps.length - 1].execute();
+				await steps[steps.length - 1]!.execute();
 
 				expect(mockIsZapperTroveReceiver).toHaveBeenCalledWith(
 					0,
@@ -564,14 +564,14 @@ describe('AdjustTrove Flow Integration', () => {
 				expect(call.address).toBe(contractAddress('BorrowerOperations', 0));
 				expect(call.functionName).toBe('adjustTrove');
 				expect(call.value).toBeUndefined();
-				expect(steps[steps.length - 1].label).toBe('Withdraw Collateral (as WETH)');
+				expect(steps[steps.length - 1]!.label).toBe('Withdraw Collateral (as WETH)');
 			});
 
 			it('borrows more from BorrowerOperations', async () => {
 				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps({ ...base, debtChange: 500n * 10n ** 18n });
-				await steps[steps.length - 1].execute();
+				await steps[steps.length - 1]!.execute();
 
 				const call = mockWriteContract.mock.calls.at(-1)![1];
 				expect(call.address).toBe(contractAddress('BorrowerOperations', 0));
@@ -589,7 +589,7 @@ describe('AdjustTrove Flow Integration', () => {
 				});
 
 				expect(steps.map((step) => step.id)).toEqual(['adjustTrove']);
-				await steps[0].execute();
+				await steps[0]!.execute();
 				expect(mockWriteContract.mock.calls.at(-1)![1].address).toBe(
 					contractAddress('BorrowerOperations', 0)
 				);
@@ -609,7 +609,7 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps({ ...base, collateralChange: 10n ** 18n });
-				await steps[steps.length - 1].execute();
+				await steps[steps.length - 1]!.execute();
 
 				expect(mockIsZapperTroveReceiver).not.toHaveBeenCalled();
 				expect(mockWriteContract.mock.calls.at(-1)![1].address).toBe(
@@ -655,7 +655,7 @@ describe('AdjustTrove Flow Integration', () => {
 				const adjustStep = steps.find((s) => s.id === 'adjustTrove')!;
 				await adjustStep.execute();
 
-				const call = mockWriteContract.mock.calls[0][1];
+				const call = mockWriteContract.mock.calls[0]![1];
 				expect(call.value).toBeUndefined();
 			});
 		});
@@ -677,9 +677,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				expect(steps[0].id).toBe('approveCollateral');
+				expect(steps[0]!.id).toBe('approveCollateral');
 
-				await steps[0].execute();
+				await steps[0]!.execute();
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
 					expect.anything(),
@@ -705,9 +705,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				expect(steps[0].id).toBe('approveBold');
+				expect(steps[0]!.id).toBe('approveBold');
 
-				await steps[0].execute();
+				await steps[0]!.execute();
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
 					expect.anything(),
@@ -733,7 +733,7 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0].execute();
+				await steps[0]!.execute();
 
 				// A step only submits and returns — receipt handling belongs to the
 				// transaction context, which resolves a Safe proposal hash first and
@@ -757,9 +757,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0].execute();
+				await steps[0]!.execute();
 
-				const call = mockWriteContract.mock.calls[0][1];
+				const call = mockWriteContract.mock.calls[0]![1];
 				expect(call.args[3]).toBe(1000000000000000000000n); // debtChange
 				expect(call.args[4]).toBe(true); // isDebtIncrease
 			});
@@ -780,9 +780,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0].execute();
+				await steps[0]!.execute();
 
-				const call = mockWriteContract.mock.calls[0][1];
+				const call = mockWriteContract.mock.calls[0]![1];
 				expect(call.args[3]).toBe(500000000000000000000n); // Absolute value
 				expect(call.args[4]).toBe(false); // isDebtIncrease = false
 			});
@@ -874,7 +874,7 @@ describe('AdjustTrove Flow Integration', () => {
 
 			const steps = await getAdjustTroveSteps(baseRequest);
 
-			await expect(steps[0].execute()).rejects.toThrow('User rejected');
+			await expect(steps[0]!.execute()).rejects.toThrow('User rejected');
 		});
 
 		it('throws when collateral approval check fails', async () => {
@@ -906,7 +906,7 @@ describe('AdjustTrove Flow Integration', () => {
 			const wstethRequest = { ...baseRequest, branchId: 1 as BranchId };
 			const steps = await getAdjustTroveSteps(wstethRequest);
 
-			await expect(steps[0].execute()).rejects.toThrow('Approval rejected');
+			await expect(steps[0]!.execute()).rejects.toThrow('Approval rejected');
 		});
 
 		it('throws when BOLD approval transaction fails', async () => {
@@ -918,7 +918,7 @@ describe('AdjustTrove Flow Integration', () => {
 			const repayRequest = { ...baseRequest, collateralChange: 0n, debtChange: -500n };
 			const steps = await getAdjustTroveSteps(repayRequest);
 
-			await expect(steps[0].execute()).rejects.toThrow('BOLD approval failed');
+			await expect(steps[0]!.execute()).rejects.toThrow('BOLD approval failed');
 		});
 
 		it('throws when adjust transaction fails after the approval', async () => {
@@ -938,9 +938,9 @@ describe('AdjustTrove Flow Integration', () => {
 
 			const steps = await getAdjustTroveSteps(request);
 
-			await steps[0].execute(); // Collateral approval
+			await steps[0]!.execute(); // Collateral approval
 
-			await expect(steps[1].execute()).rejects.toThrow('Adjust failed');
+			await expect(steps[1]!.execute()).rejects.toThrow('Adjust failed');
 		});
 	});
 
@@ -959,9 +959,9 @@ describe('AdjustTrove Flow Integration', () => {
 			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const steps = await getAdjustTroveSteps(request);
-			await steps[0].execute();
+			await steps[0]!.execute();
 
-			const call = mockWriteContract.mock.calls[0][1];
+			const call = mockWriteContract.mock.calls[0]![1];
 			expect(call.args[1]).toBe(1000000000000000000000000n);
 		});
 
@@ -979,9 +979,9 @@ describe('AdjustTrove Flow Integration', () => {
 			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const steps = await getAdjustTroveSteps(request);
-			await steps[0].execute();
+			await steps[0]!.execute();
 
-			const call = mockWriteContract.mock.calls[0][1];
+			const call = mockWriteContract.mock.calls[0]![1];
 			expect(call.args[3]).toBe(10000000000000000000000000n);
 		});
 
@@ -999,9 +999,9 @@ describe('AdjustTrove Flow Integration', () => {
 			const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const steps = await getAdjustTroveSteps(request);
-			await steps[0].execute();
+			await steps[0]!.execute();
 
-			const call = mockWriteContract.mock.calls[0][1];
+			const call = mockWriteContract.mock.calls[0]![1];
 			expect(call.args[0]).toBe(BigInt('99999999999999999999'));
 		});
 
@@ -1044,7 +1044,7 @@ describe('AdjustTrove Flow Integration', () => {
 				const request: AdjustTroveRequest = {
 					flowId: 'adjustTrove',
 					account: MOCK_ACCOUNT,
-					branchId: branches[i],
+					branchId: branches[i]!,
 					troveId: MOCK_TROVE_ID,
 					collateralChange: 1000000000000000000n,
 					debtChange: 0n,
@@ -1076,7 +1076,7 @@ describe('AdjustTrove Flow Integration', () => {
 
 			// Should skip both approvals
 			expect(steps.length).toBe(1);
-			expect(steps[0].id).toBe('adjustTrove');
+			expect(steps[0]!.id).toBe('adjustTrove');
 		});
 	});
 
@@ -1099,7 +1099,7 @@ describe('AdjustTrove Flow Integration', () => {
 			const steps = await getAdjustTroveSteps(request);
 
 			expect(steps.length).toBe(2);
-			expect(steps[0].id).toBe('approveCollateral');
+			expect(steps[0]!.id).toBe('approveCollateral');
 		});
 
 		it('checks BOLD allowance for exact repay amount', async () => {
@@ -1120,7 +1120,7 @@ describe('AdjustTrove Flow Integration', () => {
 			const steps = await getAdjustTroveSteps(request);
 
 			expect(steps.length).toBe(2);
-			expect(steps[0].id).toBe('approveBold');
+			expect(steps[0]!.id).toBe('approveBold');
 		});
 
 		it('does not require BOLD approval for borrowing', async () => {

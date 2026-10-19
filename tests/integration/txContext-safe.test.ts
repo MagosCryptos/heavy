@@ -51,7 +51,7 @@ async function startQueuedFlow(txContext: Awaited<ReturnType<typeof importContex
 	const execute = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 	void txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
 	await vi.waitFor(() => expect(mockWaitForSafe).toHaveBeenCalled());
-	return mockWaitForSafe.mock.calls[0][1] as AbortSignal | undefined;
+	return mockWaitForSafe.mock.calls[0]![1] as AbortSignal | undefined;
 }
 
 describe('txContext Safe/multisig support', () => {
@@ -100,8 +100,8 @@ describe('txContext Safe/multisig support', () => {
 			expect.anything(),
 			expect.objectContaining({ hash: MINED_HASH })
 		);
-		expect(txContext.flow?.steps[0].txHash).toBe(MINED_HASH);
-		expect(txContext.flow?.steps[0].safeTxHash).toBeUndefined();
+		expect(txContext.flow?.steps[0]!.txHash).toBe(MINED_HASH);
+		expect(txContext.flow?.steps[0]!.safeTxHash).toBeUndefined();
 	});
 
 	it('Safe: stores safeTxHash, resolves to the mined hash, waits on that', async () => {
@@ -116,7 +116,7 @@ describe('txContext Safe/multisig support', () => {
 			expect.anything(),
 			expect.objectContaining({ hash: MINED_HASH })
 		);
-		expect(txContext.flow?.steps[0].txHash).toBe(MINED_HASH);
+		expect(txContext.flow?.steps[0]!.txHash).toBe(MINED_HASH);
 		expect(txContext.flow?.status).toBe('success');
 	});
 
@@ -132,7 +132,7 @@ describe('txContext Safe/multisig support', () => {
 		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
 		expect(txContext.flow?.status).toBe('error');
 		expect(mockWaitForSafe).toHaveBeenCalledTimes(1);
-		expect(txContext.flow?.steps[0].txHash).toBe(MINED_HASH);
+		expect(txContext.flow?.steps[0]!.txHash).toBe(MINED_HASH);
 
 		await txContext.retry();
 		expect(txContext.flow?.status).toBe('success');
@@ -149,15 +149,15 @@ describe('txContext Safe/multisig support', () => {
 
 		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
 		expect(txContext.flow?.status).toBe('error');
-		expect(txContext.flow?.steps[0].safeTxHash).toBe(SAFE_TX_HASH);
-		expect(txContext.flow?.steps[0].txHash).toBeUndefined();
+		expect(txContext.flow?.steps[0]!.safeTxHash).toBe(SAFE_TX_HASH);
+		expect(txContext.flow?.steps[0]!.txHash).toBeUndefined();
 		expect(execute).toHaveBeenCalledTimes(1);
 
 		await txContext.retry();
 		expect(txContext.flow?.status).toBe('success');
 		expect(execute).toHaveBeenCalledTimes(1); // NOT resubmitted (double-propose guard)
 		expect(mockWaitForSafe).toHaveBeenCalledTimes(2); // re-resolved
-		expect(txContext.flow?.steps[0].txHash).toBe(MINED_HASH);
+		expect(txContext.flow?.steps[0]!.txHash).toBe(MINED_HASH);
 	});
 
 	// A Safe user waiting on co-signers was stuck until a reload, and the
@@ -184,7 +184,7 @@ describe('txContext Safe/multisig support', () => {
 		expect(signal?.aborted).toBe(true);
 		expect(txContext.flow?.status).toBe('error');
 		// Kept, so a retry from the same Safe resumes the poll instead of proposing again
-		expect(txContext.flow?.steps[0].safeTxHash).toBe(SAFE_TX_HASH);
+		expect(txContext.flow?.steps[0]!.safeTxHash).toBe(SAFE_TX_HASH);
 	});
 
 	it("asks whether the request's account is a Safe, once, when the flow starts", async () => {
@@ -260,11 +260,11 @@ describe('txContext Safe/multisig support', () => {
 				await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
 
 				expect(txContext.flow?.status).toBe('error');
-				expect(txContext.flow?.steps[0].error?.message).toBe(
+				expect(txContext.flow?.steps[0]!.error?.message).toBe(
 					"The Safe Transaction Service reported a transaction that didn't execute this one from your Safe."
 				);
-				expect(txContext.flow?.steps[0].txHash).toBeUndefined();
-				expect(txContext.flow?.steps[0].safeTxHash).toBe(SAFE_TX_HASH);
+				expect(txContext.flow?.steps[0]!.txHash).toBeUndefined();
+				expect(txContext.flow?.steps[0]!.safeTxHash).toBe(SAFE_TX_HASH);
 
 				await txContext.retry();
 				expect(txContext.flow?.status).toBe('success');
@@ -285,10 +285,10 @@ describe('txContext Safe/multisig support', () => {
 			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
 
 			expect(txContext.flow?.status).toBe('error');
-			expect(txContext.flow?.steps[0].error?.message).toBe(
+			expect(txContext.flow?.steps[0]!.error?.message).toBe(
 				'Your Safe executed this transaction, but the call inside it failed.'
 			);
-			expect(txContext.flow?.steps[0].safeTxHash).toBeUndefined();
+			expect(txContext.flow?.steps[0]!.safeTxHash).toBeUndefined();
 
 			await txContext.retry();
 			expect(execute).toHaveBeenCalledTimes(2);
@@ -304,14 +304,14 @@ describe('txContext Safe/multisig support', () => {
 			const execute = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
 			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
-			expect(txContext.flow?.steps[0].txHash).toBe(MINED_HASH);
+			expect(txContext.flow?.steps[0]!.txHash).toBe(MINED_HASH);
 
 			mockGetReceipt.mockResolvedValueOnce({ status: 'success', logs: [] });
 			mockWaitForReceipt.mockResolvedValueOnce({ status: 'success', logs: [] });
 			await txContext.retry();
 
 			expect(txContext.flow?.status).toBe('error');
-			expect(txContext.flow?.steps[0].error?.message).toMatch(/didn't execute this one/);
+			expect(txContext.flow?.steps[0]!.error?.message).toMatch(/didn't execute this one/);
 			expect(execute).toHaveBeenCalledTimes(1);
 		});
 

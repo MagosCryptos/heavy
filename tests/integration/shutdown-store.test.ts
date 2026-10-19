@@ -184,6 +184,22 @@ describe('ShutdownStore Integration', () => {
 			expect(shutdown.branchStatuses).toHaveLength(3);
 		});
 
+		// A batch that comes back short is a read that failed for the branches it lacks
+		it('treats a missing result like a failed read: the last status stays, a new branch is skipped', async () => {
+			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+
+			mockReadContracts.mockResolvedValueOnce(shutdownResults(SHUTDOWN_TIMESTAMP, 0n, 0n));
+			await shutdown.fetchShutdownStatus();
+			mockReadContracts.mockResolvedValueOnce([{ result: 0n, status: 'success' }]);
+			await shutdown.fetchShutdownStatus();
+
+			expect(shutdown.branchStatuses.map((b) => [b.branchId, b.isShutdown])).toEqual([
+				[0, false],
+				[1, false],
+				[2, false]
+			]);
+		});
+
 		it('keeps previous statuses when the fetch rejects', async () => {
 			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
 

@@ -41,13 +41,15 @@ export const isLiveStatus = (status: number) =>
 
 /** The troves `owner` holds, as far as the two scans find them */
 export async function findOwnerTroves(owner: Address): Promise<OwnerTroves> {
-	const perBranch = await Promise.all(BRANCHES.map((b) => findOnBranch(b.id, owner)));
+	const perBranch = await Promise.all(
+		BRANCHES.map(async (branch) => ({ branch, found: await findOnBranch(branch.id, owner) }))
+	);
 	const missingByBranch = {} as Record<BranchId, number>;
 	const troves: OwnerTrove[] = [];
-	BRANCHES.forEach((branch, i) => {
-		missingByBranch[branch.id] = perBranch[i].missing;
-		for (const troveId of perBranch[i].troveIds) troves.push({ branchId: branch.id, troveId });
-	});
+	for (const { branch, found } of perBranch) {
+		missingByBranch[branch.id] = found.missing;
+		for (const troveId of found.troveIds) troves.push({ branchId: branch.id, troveId });
+	}
 	return { troves, missingByBranch };
 }
 
@@ -97,7 +99,10 @@ async function scanOwnerIndexes(branchId: BranchId, owner: Address): Promise<big
 		allowFailure: false,
 		contracts: live.map((id) => ({ ...nft, functionName: 'ownerOf' as const, args: [id] as const }))
 	});
-	return live.filter((_, i) => sameAddress(owners[i], owner));
+	return live.filter((_, i) => {
+		const nftOwner = owners[i];
+		return nftOwner !== undefined && sameAddress(nftOwner, owner);
+	});
 }
 
 /** The troves in the branch's sorted list whose NFT the owner holds */
@@ -130,10 +135,10 @@ async function scanSortedList(branchId: BranchId, owner: Address): Promise<bigin
 		contracts: ids.map((id) => ({ ...nft, functionName: 'ownerOf' as const, args: [id] as const }))
 	});
 	if (owners.every((r) => r.status === 'failure')) {
-		throw new Error('Failed to read trove owners', { cause: owners[0].error });
+		throw new Error('Failed to read trove owners', { cause: owners[0]?.error });
 	}
 	return ids.filter((_, i) => {
 		const r = owners[i];
-		return r.status === 'success' && sameAddress(r.result, owner);
+		return r?.status === 'success' && sameAddress(r.result, owner);
 	});
 }

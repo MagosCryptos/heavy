@@ -20,7 +20,7 @@ beforeEach(() => {
 			async (_config, { contracts }: { contracts: { address: string; functionName: string }[] }) =>
 				contracts.map(({ address, functionName }) => {
 					const branchId = Number(address.slice(-1));
-					if (functionName === 'getTroveStatus') return BigInt(statuses[branchId]);
+					if (functionName === 'getTroveStatus') return BigInt(statuses[branchId]!);
 					ownerReads.push(branchId);
 					if (!owners[branchId]) throw new Error('ERC721NonexistentToken');
 					return owners[branchId];

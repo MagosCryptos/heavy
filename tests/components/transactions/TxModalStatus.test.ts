@@ -202,7 +202,7 @@ describe('TxModal while a flow is running', () => {
 		close?.click();
 		flushSync();
 
-		expect(waitForSafe.mock.calls[0][1]?.aborted).toBe(true);
+		expect(waitForSafe.mock.calls[0]![1]?.aborted).toBe(true);
 		expect(txContext.isOpen).toBe(false);
 		expect(target.querySelector('[role="dialog"]')).toBeNull();
 	});

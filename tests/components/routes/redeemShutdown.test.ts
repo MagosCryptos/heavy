@@ -69,7 +69,7 @@ async function submit(target: HTMLElement) {
 	await vi.waitFor(() => expect(redeemButton(target).disabled).toBe(false));
 	redeemButton(target).click();
 	await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
-	return mockStartFlow.mock.calls[0][0];
+	return mockStartFlow.mock.calls[0]![0];
 }
 
 describe('shutdown redemption page', () => {

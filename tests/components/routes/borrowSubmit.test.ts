@@ -203,7 +203,7 @@ describe('borrow form: typed amounts to calldata', () => {
 			await tick();
 
 			expect(mockStartFlow).toHaveBeenCalledTimes(1);
-			expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
+			expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 				flowId: 'openBorrow',
 				branchId: 0,
 				collateralAmount: 15n * 10n ** 17n,
@@ -652,7 +652,7 @@ describe('borrow form: typed amounts to calldata', () => {
 					await tick();
 					submitForm(manual);
 					await tick();
-					expect(mockStartFlow.mock.calls[0][0].batchManager).toBeUndefined();
+					expect(mockStartFlow.mock.calls[0]![0].batchManager).toBeUndefined();
 					cleanup?.();
 
 					const delegated = await mountPage();
@@ -662,7 +662,7 @@ describe('borrow form: typed amounts to calldata', () => {
 					await vi.waitFor(() => expect(submitButton(delegated).disabled).toBe(false));
 					submitForm(delegated);
 					await tick();
-					expect(mockStartFlow.mock.calls[1][0].batchManager).toBe(DELEGATE_ADDRESS);
+					expect(mockStartFlow.mock.calls[1]![0].batchManager).toBe(DELEGATE_ADDRESS);
 				},
 				MOUNT_TEST_TIMEOUT
 			);

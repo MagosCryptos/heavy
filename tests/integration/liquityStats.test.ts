@@ -219,8 +219,8 @@ describe('LiquityStats Store', () => {
 			await liquityStats.fetchStats();
 
 			expect(liquityStats.stats?.boldYield).toHaveLength(1);
-			expect(liquityStats.stats?.boldYield[0].protocol).toBe('Example Protocol');
-			expect(liquityStats.stats?.boldYield[0].weeklyApr).toBe(50000000000000000n);
+			expect(liquityStats.stats?.boldYield[0]!.protocol).toBe('Example Protocol');
+			expect(liquityStats.stats?.boldYield[0]!.weeklyApr).toBe(50000000000000000n);
 		});
 
 		it('handles null sBOLD/yBOLD', async () => {

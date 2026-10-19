@@ -94,10 +94,10 @@ describe('BatchDelegation Flow Integration', () => {
 			const steps = await getSetBatchManagerSteps(makeSetRequest());
 			expect(steps).toHaveLength(1);
 
-			await steps[0].execute();
+			await steps[0]!.execute();
 
 			expect(mockWriteContract).toHaveBeenCalledTimes(1);
-			const call = mockWriteContract.mock.calls[0][1];
+			const call = mockWriteContract.mock.calls[0]![1];
 			expect(call.functionName).toBe('setInterestBatchManager');
 			expect(call.address).toBe(contractAddress('BorrowerOperations', 1));
 			// [troveId, batchManager, upperHint, lowerHint, maxUpfrontFee]
@@ -108,7 +108,7 @@ describe('BatchDelegation Flow Integration', () => {
 			const { getSetBatchManagerSteps } =
 				await import('#lib/transactions/flows/batchDelegation.js');
 			const steps = await getSetBatchManagerSteps(makeSetRequest());
-			await steps[0].execute();
+			await steps[0]!.execute();
 
 			const predictCall = mockReadContract.mock.calls.find(
 				(c) => c[1].functionName === 'predictJoinBatchInterestRateUpfrontFee'
@@ -124,7 +124,7 @@ describe('BatchDelegation Flow Integration', () => {
 			const { getSetBatchManagerSteps } =
 				await import('#lib/transactions/flows/batchDelegation.js');
 			const steps = await getSetBatchManagerSteps(makeSetRequest());
-			await steps[0].execute();
+			await steps[0]!.execute();
 
 			const batchRead = mockReadContract.mock.calls.find(
 				(c) => c[1].functionName === 'getLatestBatchData'
@@ -150,7 +150,7 @@ describe('BatchDelegation Flow Integration', () => {
 				await import('#lib/transactions/flows/batchDelegation.js');
 			const steps = await getSetBatchManagerSteps(makeSetRequest());
 
-			await expect(steps[0].execute()).rejects.toThrow('rpc down');
+			await expect(steps[0]!.execute()).rejects.toThrow('rpc down');
 			expect(mockWriteContract).not.toHaveBeenCalled();
 		});
 	});
@@ -176,10 +176,10 @@ describe('BatchDelegation Flow Integration', () => {
 			const steps = await getSwitchBatchManagerSteps(makeSwitchRequest());
 			expect(steps).toHaveLength(1);
 
-			await steps[0].execute();
+			await steps[0]!.execute();
 
 			expect(mockWriteContract).toHaveBeenCalledTimes(1);
-			const call = mockWriteContract.mock.calls[0][1];
+			const call = mockWriteContract.mock.calls[0]![1];
 			expect(call.functionName).toBe('switchBatchManager');
 			expect(call.address).toBe(contractAddress('BorrowerOperations', 1));
 			// [troveId, removeUpper, removeLower, newManager, addUpper, addLower, maxUpfrontFee]
@@ -203,7 +203,7 @@ describe('BatchDelegation Flow Integration', () => {
 			const { getSwitchBatchManagerSteps } =
 				await import('#lib/transactions/flows/batchDelegation.js');
 			const steps = await getSwitchBatchManagerSteps(makeSwitchRequest());
-			await steps[0].execute();
+			await steps[0]!.execute();
 
 			const rates = vi.mocked(hints.getTroveOperationHints).mock.calls.map((c) => c[1]);
 			expect(rates).toContain(45000000000000000n);
@@ -218,10 +218,10 @@ describe('BatchDelegation Flow Integration', () => {
 			const steps = await getRemoveFromBatchSteps(makeRemoveRequest());
 			expect(steps).toHaveLength(1);
 
-			await steps[0].execute();
+			await steps[0]!.execute();
 
 			expect(mockWriteContract).toHaveBeenCalledTimes(1);
-			const call = mockWriteContract.mock.calls[0][1];
+			const call = mockWriteContract.mock.calls[0]![1];
 			expect(call.functionName).toBe('removeFromBatch');
 			// [troveId, newInterestRate, upperHint, lowerHint, maxUpfrontFee]
 			expect(call.args).toEqual([
@@ -237,7 +237,7 @@ describe('BatchDelegation Flow Integration', () => {
 			const { getRemoveFromBatchSteps } =
 				await import('#lib/transactions/flows/batchDelegation.js');
 			const steps = await getRemoveFromBatchSteps(makeRemoveRequest());
-			await steps[0].execute();
+			await steps[0]!.execute();
 
 			const predictCall = mockReadContract.mock.calls.find(
 				(c) => c[1].functionName === 'predictRemoveFromBatchUpfrontFee'

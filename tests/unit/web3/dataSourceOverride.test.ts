@@ -167,7 +167,7 @@ describe('verifyRpc and verifySubgraph', () => {
 		answerEach(SERVES);
 
 		expect(await verifyRpc('https://eth.drpc.org/', 1)).toBeNull();
-		const [url, init] = fetchMock.mock.calls[0];
+		const [url, init] = fetchMock.mock.calls[0]!;
 		expect(url).toBe('https://eth.drpc.org/');
 		expect(JSON.parse(init.body)).toMatchObject({ method: 'eth_chainId' });
 	});

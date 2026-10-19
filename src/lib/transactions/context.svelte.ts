@@ -257,11 +257,11 @@ class TxContextStore {
 		flow.status = 'pending';
 		flow.needsRestart = false;
 
-		for (let i = startIndex; i < stepDefs.length; i++) {
+		for (const [i, def] of stepDefs.entries()) {
+			if (i < startIndex) continue;
 			if (this.isStale(flow, epoch)) return; // Cancelled, replaced, or wallet changed
 
 			flow.currentStepIndex = i;
-			const def = stepDefs[i];
 
 			try {
 				if ((await this.runStep(flow, epoch, abort, i, def)) === 'superseded') return;
@@ -561,8 +561,9 @@ class TxContextStore {
 	 * Update a step's status
 	 */
 	private updateStepStatus(index: number, status: TxStepStatus) {
-		if (!this._flow || index >= this._flow.steps.length) return;
-		this._flow.steps[index] = { ...this._flow.steps[index], status };
+		const step = this._flow?.steps[index];
+		if (!this._flow || !step) return;
+		this._flow.steps[index] = { ...step, status };
 	}
 
 	/**
@@ -581,8 +582,9 @@ class TxContextStore {
 	 * hash, which has to survive the run being superseded.
 	 */
 	private updateStepOn(flow: TxFlowState, index: number, update: Partial<TxStep>) {
-		if (index < 0 || index >= flow.steps.length) return;
-		flow.steps[index] = { ...flow.steps[index], ...update };
+		const step = flow.steps[index];
+		if (!step) return;
+		flow.steps[index] = { ...step, ...update };
 	}
 
 	/**

@@ -91,7 +91,7 @@ export function formatAmount(
 
 /** Every digit of a fixed-point bigint, trailing zeros trimmed: 4e15 → "0.004" */
 export function formatFullAmount(value: bigint, units = 18): string {
-	const [whole, fraction] = formatUnits(value, units).split('.');
+	const [whole = '', fraction] = formatUnits(value, units).split('.');
 	const negative = whole.startsWith('-');
 	const grouped = groupThousands(negative ? whole.slice(1) : whole);
 	return (negative ? '-' : '') + grouped + (fraction ? '.' + fraction : '');

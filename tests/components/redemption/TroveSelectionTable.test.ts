@@ -41,13 +41,13 @@ describe('TroveSelectionTable', () => {
 	it('toggles a trove in the shared selection when its row is clicked', () => {
 		const { selected, rows, totals } = render();
 
-		rows()[0].click();
+		rows()[0]!.click();
 		flushSync();
 		expect(selected.size).toBe(1);
-		expect(rows()[0].classList.contains('selected')).toBe(true);
+		expect(rows()[0]!.classList.contains('selected')).toBe(true);
 		expect(totals()).toContain('1 selected');
 
-		rows()[0].click();
+		rows()[0]!.click();
 		flushSync();
 		expect(selected.size).toBe(0);
 		expect(totals()).toContain('0 selected');

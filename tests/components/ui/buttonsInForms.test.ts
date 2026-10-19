@@ -55,7 +55,7 @@ describe('buttons inside a form', () => {
 		flushSync();
 		expect(f.querySelector('[role="listbox"]')).toBeTruthy();
 
-		f.querySelectorAll<HTMLButtonElement>('.option')[1].click();
+		f.querySelectorAll<HTMLButtonElement>('.option')[1]!.click();
 		flushSync();
 
 		expect(onchange).toHaveBeenCalledTimes(1);
@@ -78,7 +78,7 @@ describe('buttons inside a form', () => {
 			})
 		);
 
-		f.querySelectorAll<HTMLButtonElement>('.tab')[0].click();
+		f.querySelectorAll<HTMLButtonElement>('.tab')[0]!.click();
 
 		expect(onchange).toHaveBeenCalledWith('add');
 		expect(submitted).not.toHaveBeenCalled();

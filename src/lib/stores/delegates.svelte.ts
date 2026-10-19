@@ -212,7 +212,7 @@ class DelegatesStore {
 		return addresses
 			.map((address, index) => {
 				const result = results[index];
-				if (result.status !== 'success' || !result.result) return null;
+				if (result?.status !== 'success' || !result.result) return null;
 
 				const data = result.result as {
 					recordedDebt: bigint;
@@ -264,7 +264,7 @@ class DelegatesStore {
 		return new Map(
 			addresses.flatMap((address, index) => {
 				const result = results[index];
-				if (result.status !== 'success' || !result.result) return [];
+				if (result?.status !== 'success' || !result.result) return [];
 				const data = result.result as {
 					minInterestRate: bigint;
 					maxInterestRate: bigint;

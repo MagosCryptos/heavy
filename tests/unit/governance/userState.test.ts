@@ -41,7 +41,7 @@ describe('readGovernanceUserState', () => {
 
 		const state = await readGovernanceUserState(VIEWED, [INITIATIVE]);
 
-		expect(readContracts.mock.calls[0][1].contracts[0].args).toEqual([VIEWED, INITIATIVE]);
+		expect(readContracts.mock.calls[0]![1].contracts[0].args).toEqual([VIEWED, INITIATIVE]);
 		expect(state.allocations).toEqual([
 			{ initiative: INITIATIVE, voteLQTY: 5n * WAD, voteOffset: 50n, vetoLQTY: 0n, vetoOffset: 0n }
 		]);

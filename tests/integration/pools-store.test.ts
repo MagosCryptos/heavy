@@ -135,7 +135,7 @@ describe('PoolsStore Integration', () => {
 			await pools.fetchPoolStats();
 
 			// Check first call structure (ETH branch)
-			const firstCall = mockReadContracts.mock.calls[0][1];
+			const firstCall = mockReadContracts.mock.calls[0]![1];
 			expect(firstCall.contracts).toHaveLength(3);
 			expect(firstCall.contracts[0].functionName).toBe('getTotalBoldDeposits');
 			expect(firstCall.contracts[1].functionName).toBe('getCollBalance');
@@ -515,8 +515,8 @@ describe('PoolsStore Integration', () => {
 
 			await pools.fetchPoolStats();
 
-			expect(pools.pools[0].totalDeposits).toBe(0n);
-			expect(pools.pools[0].collBalance).toBe(0n);
+			expect(pools.pools[0]!.totalDeposits).toBe(0n);
+			expect(pools.pools[0]!.collBalance).toBe(0n);
 			expect(pools.totalTvl).toBe(0n);
 		});
 
@@ -529,7 +529,7 @@ describe('PoolsStore Integration', () => {
 
 			await pools.fetchPoolStats();
 
-			expect(pools.pools[0].totalDeposits).toBe(hugeDeposits);
+			expect(pools.pools[0]!.totalDeposits).toBe(hugeDeposits);
 		});
 
 		it('updates pools correctly on subsequent fetches', async () => {
@@ -538,14 +538,14 @@ describe('PoolsStore Integration', () => {
 			// First fetch
 			mockReadContracts.mockResolvedValue(createMockPoolResults(ETH_DEPOSITS, ETH_COLL));
 			await pools.fetchPoolStats();
-			expect(pools.pools[0].totalDeposits).toBe(ETH_DEPOSITS);
+			expect(pools.pools[0]!.totalDeposits).toBe(ETH_DEPOSITS);
 
 			// Second fetch with new values
 			const newDeposits = 2_000_000n * 10n ** 18n;
 			mockReadContracts.mockResolvedValue(createMockPoolResults(newDeposits, 0n));
 			await pools.fetchPoolStats();
 
-			expect(pools.pools[0].totalDeposits).toBe(newDeposits);
+			expect(pools.pools[0]!.totalDeposits).toBe(newDeposits);
 		});
 
 		it('maintains correct branch order', async () => {
@@ -558,12 +558,12 @@ describe('PoolsStore Integration', () => {
 
 			await pools.fetchPoolStats();
 
-			expect(pools.pools[0].symbol).toBe('ETH');
-			expect(pools.pools[0].totalDeposits).toBe(100n);
-			expect(pools.pools[1].symbol).toBe('WSTETH');
-			expect(pools.pools[1].totalDeposits).toBe(200n);
-			expect(pools.pools[2].symbol).toBe('RETH');
-			expect(pools.pools[2].totalDeposits).toBe(300n);
+			expect(pools.pools[0]!.symbol).toBe('ETH');
+			expect(pools.pools[0]!.totalDeposits).toBe(100n);
+			expect(pools.pools[1]!.symbol).toBe('WSTETH');
+			expect(pools.pools[1]!.totalDeposits).toBe(200n);
+			expect(pools.pools[2]!.symbol).toBe('RETH');
+			expect(pools.pools[2]!.totalDeposits).toBe(300n);
 		});
 	});
 

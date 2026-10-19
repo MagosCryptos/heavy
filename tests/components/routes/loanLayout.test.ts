@@ -438,7 +438,7 @@ describe('/loan: which loan it shows', () => {
 
 			claim.click();
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
-			expect(startFlow.mock.calls[0][0]).toEqual({
+			expect(startFlow.mock.calls[0]![0]).toEqual({
 				flowId: 'claimCollateralSurplus',
 				account: ACCOUNT,
 				branchId: 1

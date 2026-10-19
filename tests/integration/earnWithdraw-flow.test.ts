@@ -65,7 +65,7 @@ describe('Earn withdraw / claim / recovery flows', () => {
 				claimRewards: true
 			};
 			const steps = await getEarnWithdrawSteps(request);
-			await steps[0].execute();
+			await steps[0]!.execute();
 
 			expect(writeContract).toHaveBeenCalledWith(
 				expect.anything(),
@@ -83,7 +83,7 @@ describe('Earn withdraw / claim / recovery flows', () => {
 				claimRewards: false
 			};
 			const steps = await getEarnWithdrawSteps(request);
-			await steps[0].execute();
+			await steps[0]!.execute();
 
 			expect(writeContract).toHaveBeenCalledWith(
 				expect.anything(),
@@ -101,8 +101,8 @@ describe('Earn withdraw / claim / recovery flows', () => {
 			};
 			const claimSteps = await getEarnWithdrawSteps({ ...base, claimRewards: true });
 			const noClaimSteps = await getEarnWithdrawSteps({ ...base, claimRewards: false });
-			expect(claimSteps[0].label).toBe('Withdraw & Claim Rewards');
-			expect(noClaimSteps[0].label).toBe('Withdraw from Stability Pool');
+			expect(claimSteps[0]!.label).toBe('Withdraw & Claim Rewards');
+			expect(noClaimSteps[0]!.label).toBe('Withdraw from Stability Pool');
 		});
 	});
 
@@ -115,7 +115,7 @@ describe('Earn withdraw / claim / recovery flows', () => {
 				branchId: 2 as BranchId
 			};
 			const steps = await getEarnClaimSteps(request);
-			await steps[0].execute();
+			await steps[0]!.execute();
 
 			expect(writeContract).toHaveBeenCalledWith(
 				expect.anything(),
@@ -135,9 +135,9 @@ describe('Earn withdraw / claim / recovery flows', () => {
 			const steps = await getEarnClaimCollSteps(request);
 
 			expect(steps).toHaveLength(1);
-			expect(steps[0].id).toBe('claimColl');
+			expect(steps[0]!.id).toBe('claimColl');
 
-			await steps[0].execute();
+			await steps[0]!.execute();
 			expect(writeContract).toHaveBeenCalledWith(
 				expect.anything(),
 				expect.objectContaining({ functionName: 'claimAllCollGains', args: [] })
@@ -154,7 +154,7 @@ describe('Earn withdraw / claim / recovery flows', () => {
 				branchId: 0 as BranchId
 			};
 			const steps = await getEarnCompoundSteps(request);
-			await steps[0].execute();
+			await steps[0]!.execute();
 
 			expect(writeContract).toHaveBeenCalledWith(
 				expect.anything(),

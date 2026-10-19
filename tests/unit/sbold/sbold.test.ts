@@ -68,6 +68,15 @@ describe('SBOLD Utilities', () => {
 			expect(result).toBeCloseTo(6.43, 2);
 		});
 
+		it('leaves out a pool the APRs have no entry for, not counting it as NaN', () => {
+			const weights = [
+				{ branchId: 0, weight: 0.5 },
+				{ branchId: 3, weight: 0.5 }
+			];
+
+			expect(calculateSboldApr([5], weights)).toBe(5);
+		});
+
 		it('should handle all null APRs', () => {
 			const poolAprs = [null, null, null];
 			const weights = [

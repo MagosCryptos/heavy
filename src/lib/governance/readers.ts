@@ -181,7 +181,7 @@ export async function checkBribeInitiatives(
 			const address = initiatives[i]!;
 			const result = bribeTokenResults[i];
 
-			if (result.status === 'success' && result.result) {
+			if (result?.status === 'success' && result.result) {
 				results[address] = {
 					isBribeInitiative: true,
 					bribeToken: result.result as Address
@@ -264,7 +264,7 @@ export async function readInitiativeStates(
 		const address = initiatives[i]!;
 		const result = results[i];
 
-		if (result.status === 'success' && result.result) {
+		if (result?.status === 'success' && result.result) {
 			const [status, lastEpochClaim, claimableAmount] = result.result as [number, bigint, bigint];
 			states[address] = {
 				address,

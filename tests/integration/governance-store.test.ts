@@ -924,9 +924,9 @@ describe('GovernanceStore Integration', () => {
 			const result = governance.getInitiativesWithData();
 
 			expect(result).toHaveLength(1);
-			expect(result[0].name).toBe('Test Initiative');
-			expect(result[0].state?.status).toBe('claimable');
-			expect(result[0].voteTotals?.voteLQTY).toBe(5000n);
+			expect(result[0]!.name).toBe('Test Initiative');
+			expect(result[0]!.state?.status).toBe('claimable');
+			expect(result[0]!.voteTotals?.voteLQTY).toBe(5000n);
 		});
 	});
 

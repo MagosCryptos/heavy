@@ -302,10 +302,10 @@ describe('Modal focus', () => {
 
 	it('wraps Tab from the last control to the first, and Shift+Tab the other way', () => {
 		const { first, last, close } = open();
-		expect(last.id).toBe('last-in');
-		expect(first.classList.contains('close-button')).toBe(true);
+		expect(last!.id).toBe('last-in');
+		expect(first!.classList.contains('close-button')).toBe(true);
 
-		last.focus();
+		last!.focus();
 		const forward = press('Tab');
 		expect(forward.defaultPrevented).toBe(true);
 		expect(document.activeElement).toBe(first);
@@ -317,9 +317,29 @@ describe('Modal focus', () => {
 		close();
 	});
 
+	it('keeps focus on the dialog when nothing in it can take focus', () => {
+		const target = document.createElement('div');
+		document.body.appendChild(target);
+		const component = mount(Modal, {
+			target,
+			props: { open: true, title: 'Dialog', dismissible: false, children: text('Nothing to press') }
+		});
+		flushSync();
+		const dialog = target.querySelector<HTMLElement>('.modal')!;
+		expect(dialog.querySelector('button')).toBeNull();
+
+		const forward = press('Tab');
+
+		expect(forward.defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(dialog);
+
+		unmount(component);
+		target.remove();
+	});
+
 	it('leaves Tab alone between the ends', () => {
 		const { first, close } = open();
-		first.focus();
+		first!.focus();
 
 		const forward = press('Tab');
 

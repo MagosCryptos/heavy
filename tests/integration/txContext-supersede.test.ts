@@ -85,7 +85,7 @@ describe('txContext: a superseded run', () => {
 		mockWaitForReceipt.mockRejectedValueOnce(new Error('timeout waiting for receipt'));
 		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
 		expect(txContext.flow?.status).toBe('error');
-		expect(txContext.flow?.steps[0].txHash).toBe(HASH);
+		expect(txContext.flow?.steps[0]!.txHash).toBe(HASH);
 		return execute;
 	}
 
@@ -124,7 +124,7 @@ describe('txContext: a superseded run', () => {
 
 			expect(execute).toHaveBeenCalledTimes(1);
 			expect(txContext.flow?.error).toBe(stopped);
-			expect(txContext.flow?.steps[0].error?.name).toBe('ContextChanged');
+			expect(txContext.flow?.steps[0]!.error?.name).toBe('ContextChanged');
 		});
 	});
 
@@ -172,8 +172,8 @@ describe('txContext: a superseded run', () => {
 			// The flow shows why it stopped; the transaction's success is not its outcome
 			expect(txContext.flow?.status).toBe('error');
 			expect(txContext.flow?.error).toBe(stopped);
-			expect(txContext.flow?.steps[0].status).toBe('error');
-			expect(txContext.flow?.steps[0].error?.name).toBe('ContextChanged');
+			expect(txContext.flow?.steps[0]!.status).toBe('error');
+			expect(txContext.flow?.steps[0]!.error?.name).toBe('ContextChanged');
 		});
 	});
 
@@ -196,7 +196,7 @@ describe('txContext: a superseded run', () => {
 			await settle();
 
 			expect(txContext.flow?.error).toBe(stopped);
-			expect(txContext.flow?.steps[0].error?.name).toBe('ContextChanged');
+			expect(txContext.flow?.steps[0]!.error?.name).toBe('ContextChanged');
 		});
 
 		it('keeps the hash it came back with, and waits for nothing, after the wallet changed', async () => {
@@ -215,7 +215,7 @@ describe('txContext: a superseded run', () => {
 			await settle();
 
 			// The transaction is on its way: forgetting it would let a retry send another
-			expect(txContext.flow?.steps[0].txHash).toBe(HASH);
+			expect(txContext.flow?.steps[0]!.txHash).toBe(HASH);
 			expect(mockWaitForReceipt).not.toHaveBeenCalled();
 			expect(txContext.flow?.status).toBe('error');
 		});
@@ -227,7 +227,7 @@ describe('txContext: a superseded run', () => {
 			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
 
 			expect(txContext.flow?.status).toBe('error');
-			expect(txContext.flow?.steps[0].error?.name).toBe('Error');
+			expect(txContext.flow?.steps[0]!.error?.name).toBe('Error');
 		});
 	});
 });

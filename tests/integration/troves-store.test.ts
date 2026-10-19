@@ -279,10 +279,10 @@ describe('TrovesStore', () => {
 			await troves.fetchTroves('0xabc123');
 
 			const formatted = troves.troves[0];
-			expect(formatted.collateralSymbol).toBe('ETH'); // Mapped from index 0
-			expect(formatted.deposit).toBe(BigInt(mockTrove.deposit));
-			expect(formatted.debt).toBe(BigInt(mockTrove.debt));
-			expect(formatted.status).toBe('active');
+			expect(formatted!.collateralSymbol).toBe('ETH'); // Mapped from index 0
+			expect(formatted!.deposit).toBe(BigInt(mockTrove.deposit));
+			expect(formatted!.debt).toBe(BigInt(mockTrove.debt));
+			expect(formatted!.status).toBe('active');
 		});
 
 		it('calculates interest rate percentage', async () => {
@@ -292,7 +292,7 @@ describe('TrovesStore', () => {
 			await troves.fetchTroves('0xabc123');
 
 			// 5% = 50000000000000000 / 1e18 * 100
-			expect(troves.troves[0].interestRatePercent).toBeCloseTo(5, 1);
+			expect(troves.troves[0]!.interestRatePercent).toBeCloseTo(5, 1);
 		});
 	});
 
@@ -319,22 +319,22 @@ describe('TrovesStore', () => {
 		it('reports the batch rate, not the zeroed trove field', () => {
 			troves.rawTroves = [batchedTrove];
 
-			expect(troves.troves[0].interestRate).toBe(55000000000000000n);
-			expect(troves.troves[0].interestRatePercent).toBeCloseTo(5.5, 6);
+			expect(troves.troves[0]!.interestRate).toBe(55000000000000000n);
+			expect(troves.troves[0]!.interestRatePercent).toBeCloseTo(5.5, 6);
 		});
 
 		it('marks the trove as delegated and names the manager', () => {
 			troves.rawTroves = [batchedTrove];
 
-			expect(troves.troves[0].isInBatch).toBe(true);
-			expect(troves.troves[0].batchManager).toBe('0xbatchmanager');
+			expect(troves.troves[0]!.isInBatch).toBe(true);
+			expect(troves.troves[0]!.batchManager).toBe('0xbatchmanager');
 		});
 
 		it('still reads the trove field for an undelegated trove', () => {
 			troves.rawTroves = [mockTrove];
 
-			expect(troves.troves[0].interestRate).toBe(50000000000000000n);
-			expect(troves.troves[0].isInBatch).toBe(false);
+			expect(troves.troves[0]!.interestRate).toBe(50000000000000000n);
+			expect(troves.troves[0]!.isInBatch).toBe(false);
 		});
 	});
 
@@ -358,8 +358,8 @@ describe('TrovesStore', () => {
 
 			await troves.fetchLiveData();
 
-			expect(troves.troves[0].debt).toBe(10_500000000000000000000n);
-			expect(troves.troves[0].deposit).toBe(5100000000000000000n);
+			expect(troves.troves[0]!.debt).toBe(10_500000000000000000000n);
+			expect(troves.troves[0]!.deposit).toBe(5100000000000000000n);
 		});
 
 		it('reads on-chain data per branch and trove', async () => {
@@ -374,8 +374,8 @@ describe('TrovesStore', () => {
 		it('falls back to indexed values before the reads land', () => {
 			troves.rawTroves = [mockTrove];
 
-			expect(troves.troves[0].debt).toBe(BigInt(mockTrove.debt));
-			expect(troves.troves[0].deposit).toBe(BigInt(mockTrove.deposit));
+			expect(troves.troves[0]!.debt).toBe(BigInt(mockTrove.debt));
+			expect(troves.troves[0]!.deposit).toBe(BigInt(mockTrove.deposit));
 		});
 
 		it('keeps the indexed position when the on-chain read fails', async () => {
@@ -384,7 +384,7 @@ describe('TrovesStore', () => {
 
 			await troves.fetchLiveData();
 
-			expect(troves.troves[0].debt).toBe(BigInt(mockTrove.debt));
+			expect(troves.troves[0]!.debt).toBe(BigInt(mockTrove.debt));
 			expect(troves.error).toBe(null);
 		});
 
@@ -394,14 +394,14 @@ describe('TrovesStore', () => {
 		describe('figures', () => {
 			it("says where a trove's figures come from: indexed, then live", async () => {
 				troves.rawTroves = [mockTrove];
-				expect(troves.troves[0].figures).toBe('indexed');
+				expect(troves.troves[0]!.figures).toBe('indexed');
 
 				mockGetLatestTroveData.mockResolvedValue(
 					latestTroveData(10_500n * 10n ** 18n, 5n * 10n ** 18n)
 				);
 				await troves.fetchLiveData();
 
-				expect(troves.troves[0].figures).toBe('live');
+				expect(troves.troves[0]!.figures).toBe('live');
 				expect(troves.liveDataUpdatedAt).toBeInstanceOf(Date);
 			});
 
@@ -411,8 +411,8 @@ describe('TrovesStore', () => {
 
 				await troves.fetchLiveData();
 
-				expect(troves.troves[0].figures).toBe('failed');
-				expect(troves.troves[0].debt).toBe(BigInt(mockTrove.debt));
+				expect(troves.troves[0]!.figures).toBe('failed');
+				expect(troves.troves[0]!.debt).toBe(BigInt(mockTrove.debt));
 				expect(troves.liveDataUpdatedAt).toBe(null);
 			});
 
@@ -428,8 +428,8 @@ describe('TrovesStore', () => {
 
 				await troves.fetchLiveData();
 
-				expect(troves.troves[0].debt).toBe(10_500n * 10n ** 18n);
-				expect(troves.troves[0].figures).toBe('failed');
+				expect(troves.troves[0]!.debt).toBe(10_500n * 10n ** 18n);
+				expect(troves.troves[0]!.figures).toBe('failed');
 			});
 
 			it('says live again once a read lands', async () => {
@@ -442,8 +442,8 @@ describe('TrovesStore', () => {
 
 				await troves.fetchLiveData();
 
-				expect(troves.troves[0].figures).toBe('live');
-				expect(troves.troves[0].debt).toBe(9_000n * 10n ** 18n);
+				expect(troves.troves[0]!.figures).toBe('live');
+				expect(troves.troves[0]!.debt).toBe(9_000n * 10n ** 18n);
 			});
 
 			it('judges each trove on its own read', async () => {
@@ -461,8 +461,8 @@ describe('TrovesStore', () => {
 				await troves.fetchLiveData();
 
 				const [first, other] = troves.troves;
-				expect([first.figures, first.debt]).toEqual(['live', 11_000n * 10n ** 18n]);
-				expect([other.figures, other.debt]).toEqual(['failed', 10_500n * 10n ** 18n]);
+				expect([first!.figures, first!.debt]).toEqual(['live', 11_000n * 10n ** 18n]);
+				expect([other!.figures, other!.debt]).toEqual(['failed', 10_500n * 10n ** 18n]);
 			});
 
 			// The chain said it was closed; the subgraph still lists it active
@@ -471,12 +471,12 @@ describe('TrovesStore', () => {
 				mockGetLatestTroveData.mockResolvedValue(latestTroveData(0n, 0n));
 				mockGetTroveStatus.mockResolvedValue(2);
 				await troves.fetchLiveData();
-				expect(troves.troves[0].status).toBe('closed');
+				expect(troves.troves[0]!.status).toBe('closed');
 				mockGetLatestTroveData.mockRejectedValue(new Error('429'));
 
 				await troves.fetchLiveData();
 
-				expect(troves.troves[0].status).toBe('closed');
+				expect(troves.troves[0]!.status).toBe('closed');
 			});
 
 			it('is forgotten with the rest on clear()', async () => {
@@ -556,7 +556,7 @@ describe('TrovesStore', () => {
 
 			await troves.fetchLiveData();
 
-			expect(troves.troves[0].status).toBe('closed');
+			expect(troves.troves[0]!.status).toBe('closed');
 			expect(troves.activeTroves).toHaveLength(0);
 		});
 
@@ -566,7 +566,7 @@ describe('TrovesStore', () => {
 
 			await troves.fetchLiveData();
 
-			expect(troves.troves[0].status).toBe('liquidated');
+			expect(troves.troves[0]!.status).toBe('liquidated');
 			expect(troves.activeTroves).toHaveLength(0);
 		});
 
@@ -576,8 +576,8 @@ describe('TrovesStore', () => {
 
 			await troves.fetchLiveData();
 
-			expect(troves.troves[0].status).toBe('active');
-			expect(troves.troves[0].isZombie).toBe(true);
+			expect(troves.troves[0]!.status).toBe('active');
+			expect(troves.troves[0]!.isZombie).toBe(true);
 			expect(troves.activeTroves).toHaveLength(1);
 		});
 
@@ -587,8 +587,8 @@ describe('TrovesStore', () => {
 
 			await troves.fetchLiveData();
 
-			expect(troves.troves[0].status).toBe('active');
-			expect(troves.troves[0].isZombie).toBe(null);
+			expect(troves.troves[0]!.status).toBe('active');
+			expect(troves.troves[0]!.isZombie).toBe(null);
 		});
 
 		it('clear() forgets what the chain reported', async () => {
@@ -599,7 +599,7 @@ describe('TrovesStore', () => {
 			troves.clear();
 			troves.rawTroves = [mockTrove];
 
-			expect(troves.troves[0].status).toBe('active');
+			expect(troves.troves[0]!.status).toBe('active');
 		});
 	});
 
@@ -640,8 +640,8 @@ describe('TrovesStore', () => {
 
 			await troves.fetchLiveData();
 
-			expect(troves.troves[0].isInBatch).toBe(false);
-			expect(troves.troves[0].batchManager).toBe(null);
+			expect(troves.troves[0]!.isInBatch).toBe(false);
+			expect(troves.troves[0]!.batchManager).toBe(null);
 		});
 
 		it('reports a newly joined trove as delegated before the subgraph catches up', async () => {
@@ -650,8 +650,8 @@ describe('TrovesStore', () => {
 
 			await troves.fetchLiveData();
 
-			expect(troves.troves[0].isInBatch).toBe(true);
-			expect(troves.troves[0].batchManager).toBe('0xnewmanager');
+			expect(troves.troves[0]!.isInBatch).toBe(true);
+			expect(troves.troves[0]!.batchManager).toBe('0xnewmanager');
 		});
 
 		it('reads membership per branch and trove', async () => {
@@ -665,8 +665,8 @@ describe('TrovesStore', () => {
 		it('uses the indexed membership before the read lands', () => {
 			troves.rawTroves = [batchedTrove];
 
-			expect(troves.troves[0].isInBatch).toBe(true);
-			expect(troves.troves[0].batchManager).toBe('0xbatchmanager');
+			expect(troves.troves[0]!.isInBatch).toBe(true);
+			expect(troves.troves[0]!.batchManager).toBe('0xbatchmanager');
 		});
 
 		it('keeps the indexed membership when the read fails', async () => {
@@ -675,8 +675,8 @@ describe('TrovesStore', () => {
 
 			await troves.fetchLiveData();
 
-			expect(troves.troves[0].isInBatch).toBe(true);
-			expect(troves.troves[0].batchManager).toBe('0xbatchmanager');
+			expect(troves.troves[0]!.isInBatch).toBe(true);
+			expect(troves.troves[0]!.batchManager).toBe('0xbatchmanager');
 		});
 
 		it('clear() drops live membership', async () => {
@@ -797,7 +797,7 @@ describe('TrovesStore', () => {
 
 			expect(troves.troves).toHaveLength(2);
 			expect(troves.activeTroves).toHaveLength(1);
-			expect(troves.activeTroves[0].status).toBe('active');
+			expect(troves.activeTroves[0]!.status).toBe('active');
 		});
 
 		it('keeps partially-redeemed troves, which are still open loans', async () => {
@@ -961,7 +961,7 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 
 		await troves.fetchLiveData();
 
-		expect(troves.activeTroves[0].debt).toBe(9000n * 10n ** 18n);
+		expect(troves.activeTroves[0]!.debt).toBe(9000n * 10n ** 18n);
 	});
 
 	it('reads a delegated trove’s batch and flags a zombie', async () => {
@@ -1085,7 +1085,7 @@ describe('GraphQL integration', () => {
 			mockGetLatestTroveData.mockResolvedValue(latestTroveData(7_000n, 5n));
 			await invalidate(['loans']);
 
-			expect(troves.troves[0].debt).toBe(7_000n);
+			expect(troves.troves[0]!.debt).toBe(7_000n);
 		});
 
 		it('leaves the loans when another kind of data changes', async () => {

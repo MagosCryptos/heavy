@@ -99,7 +99,7 @@ describe('txContext retry', () => {
 
 		expect(execute).toHaveBeenCalledTimes(2);
 		expect(txContext.flow?.status).toBe('success');
-		expect(txContext.flow?.steps[0].status).toBe('success');
+		expect(txContext.flow?.steps[0]!.status).toBe('success');
 	});
 
 	it('does not re-execute steps that already succeeded', async () => {
@@ -126,6 +126,8 @@ describe('txContext retry', () => {
 
 		expect(execute1).toHaveBeenCalledTimes(1);
 		expect(execute2).toHaveBeenCalledTimes(2);
+		// Nor does it wait on their receipts again: one wait for step 1, one for step 2's retry
+		expect(mockWaitForTransactionReceipt).toHaveBeenCalledTimes(2);
 		expect(txContext.flow?.status).toBe('success');
 	});
 
@@ -141,7 +143,7 @@ describe('txContext retry', () => {
 		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
 
 		expect(txContext.flow?.status).toBe('error');
-		expect(txContext.flow?.steps[0].txHash).toBe(MOCK_TX_HASH);
+		expect(txContext.flow?.steps[0]!.txHash).toBe(MOCK_TX_HASH);
 
 		await txContext.retry();
 
@@ -641,7 +643,7 @@ describe('txContext retry', () => {
 		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
 
 		expect(txContext.flow?.status).toBe('error');
-		expect(txContext.flow?.steps[0].status).toBe('error');
+		expect(txContext.flow?.steps[0]!.status).toBe('error');
 		expect(txContext.flow?.error).toMatch(/reverted/i);
 	});
 
@@ -692,7 +694,7 @@ describe('txContext retry', () => {
 		// and re-submitted as a new transaction
 		expect(execute).toHaveBeenCalledTimes(2);
 		expect(txContext.flow?.status).toBe('success');
-		expect(txContext.flow?.steps[0].txHash).toBe(MOCK_TX_HASH_2);
+		expect(txContext.flow?.steps[0]!.txHash).toBe(MOCK_TX_HASH_2);
 	});
 
 	it('completes the step when the transaction turns out to have mined successfully', async () => {
@@ -746,9 +748,9 @@ describe('txContext retry', () => {
 
 		expect(txContext.flow?.title).toBe('Flow B');
 		expect(txContext.flow?.status).toBe('success');
-		expect(txContext.flow?.steps[0].id).toBe('b1');
-		expect(txContext.flow?.steps[0].status).toBe('success');
-		expect(txContext.flow?.steps[0].txHash).toBe(MOCK_TX_HASH_2);
+		expect(txContext.flow?.steps[0]!.id).toBe('b1');
+		expect(txContext.flow?.steps[0]!.status).toBe('success');
+		expect(txContext.flow?.steps[0]!.txHash).toBe(MOCK_TX_HASH_2);
 	});
 
 	it('is a no-op after the flow is dismissed', async () => {

@@ -100,13 +100,13 @@
 			const focusables = modalEl.querySelectorAll<HTMLElement>(
 				'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 			);
-			if (focusables.length === 0) {
+			const first = focusables[0];
+			const last = focusables[focusables.length - 1];
+			if (!first || !last) {
 				e.preventDefault();
 				modalEl.focus();
 				return;
 			}
-			const first = focusables[0];
-			const last = focusables[focusables.length - 1];
 			const active = document.activeElement as HTMLElement | null;
 			// `active` may be the tabindex="-1" dialog container itself (the initial
 			// focus target) — not in `focusables` — so wrap on either boundary AND

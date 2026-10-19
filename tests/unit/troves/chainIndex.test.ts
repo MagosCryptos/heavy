@@ -40,25 +40,25 @@ function call(address: string, functionName: string, args: readonly unknown[] = 
 	reads.push({ address, functionName, args });
 	if (address === MTG) {
 		const [branchId, start, count] = args as [bigint, bigint, bigint];
-		return chain[Number(branchId)].sorted
-			.slice(Number(start), Number(start + count))
-			.map((id) => ({ id }));
+		return chain[Number(branchId)]!.sorted.slice(Number(start), Number(start + count)).map(
+			(id) => ({ id })
+		);
 	}
 	const { branchId } = branchOf(address);
 	const state = chain[branchId];
 	switch (functionName) {
 		case 'balanceOf':
-			return BigInt([...state.owners.values()].filter((o) => o === args[0]).length);
+			return BigInt([...state!.owners.values()].filter((o) => o === args[0]).length);
 		case 'ownerOf': {
 			const id = args[0] as bigint;
-			const owner = state.owners.get(id);
+			const owner = state!.owners.get(id);
 			if (!owner || failOwnerOf.has(id)) throw new Error('ERC721NonexistentToken');
 			return owner;
 		}
 		case 'getTroveStatus':
-			return state.statuses.get(args[0] as bigint) ?? 0;
+			return state!.statuses.get(args[0] as bigint) ?? 0;
 		case 'getSize':
-			return BigInt(state.sorted.length);
+			return BigInt(state!.sorted.length);
 	}
 	throw new Error(`unexpected read ${functionName}`);
 }
@@ -70,9 +70,9 @@ function emptyBranch(): BranchState {
 /** A trove with an NFT: in the sorted list unless it's a zombie */
 function addTrove(branchId: number, id: bigint, owner: Address, status = ACTIVE) {
 	const state = chain[branchId];
-	state.statuses.set(id, status);
-	state.owners.set(id, owner);
-	if (status === ACTIVE) state.sorted.push(id);
+	state!.statuses.set(id, status);
+	state!.owners.set(id, owner);
+	if (status === ACTIVE) state!.sorted.push(id);
 }
 
 const zapperId = (b: number, i: bigint) =>
@@ -200,7 +200,7 @@ describe('findOwnerTroves', () => {
 
 		expect(ids(result.troves)).toEqual(['1:50000']);
 		const chunks = reads.filter((r) => r.address === MTG).map((r) => (r.args as bigint[])[1]);
-		expect(chunks.sort((a, b) => Number(a - b))).toEqual([0n, 500n, 1000n]);
+		expect(chunks.sort((a, b) => Number(a! - b!))).toEqual([0n, 500n, 1000n]);
 	});
 
 	it('skips a trove closed while the list was read, but fails when no owner could be read', async () => {

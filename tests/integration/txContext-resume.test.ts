@@ -123,7 +123,7 @@ describe('retrying a Safe step that stored both hashes', () => {
 			expect.objectContaining({ hash: OTHER_MINED_HASH })
 		);
 		expect(txContext.flow?.status).toBe('success');
-		expect(txContext.flow?.steps[0].txHash).toBe(OTHER_MINED_HASH);
+		expect(txContext.flow?.steps[0]!.txHash).toBe(OTHER_MINED_HASH);
 	});
 
 	it('shows the proposal as queued again, not the wrong transaction as mining, while it resolves it', async () => {
@@ -136,8 +136,8 @@ describe('retrying a Safe step that stored both hashes', () => {
 		const retrying = txContext.retry();
 		await vi.waitFor(() => expect(mockWaitForSafe).toHaveBeenCalledTimes(2));
 
-		expect(txContext.flow?.steps[0].txHash).toBeUndefined();
-		expect(txContext.flow?.steps[0].status).toBe('confirming');
+		expect(txContext.flow?.steps[0]!.txHash).toBeUndefined();
+		expect(txContext.flow?.steps[0]!.status).toBe('confirming');
 		expect(txContext.isSafeQueued).toBe(true);
 		expect(txContext.isMining).toBe(false);
 
@@ -154,7 +154,7 @@ describe('retrying a Safe step that stored both hashes', () => {
 		const retrying = txContext.retry();
 		await vi.waitFor(() => expect(mockWaitForReceipt).toHaveBeenCalledTimes(2));
 
-		expect(txContext.flow?.steps[0].status).toBe('confirming');
+		expect(txContext.flow?.steps[0]!.status).toBe('confirming');
 		expect(txContext.isMining).toBe(true);
 
 		mined(executed);
@@ -177,7 +177,7 @@ describe('retrying a Safe step that stored both hashes', () => {
 		expect(execute).toHaveBeenCalledTimes(2);
 		expect(mockWaitForSafe).toHaveBeenLastCalledWith(NEW_SAFE_TX_HASH, expect.any(AbortSignal));
 		expect(txContext.flow?.status).toBe('success');
-		expect(txContext.flow?.steps[0].safeTxHash).toBe(NEW_SAFE_TX_HASH);
+		expect(txContext.flow?.steps[0]!.safeTxHash).toBe(NEW_SAFE_TX_HASH);
 	});
 
 	it('builds a new proposal when the transaction reverted', async () => {
@@ -208,8 +208,8 @@ describe('retrying a Safe step that stored both hashes', () => {
 		await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(2));
 
 		// A stale hash would show the old transaction as mining under the wallet prompt
-		expect(txContext.flow?.steps[0].txHash).toBeUndefined();
-		expect(txContext.flow?.steps[0].safeTxHash).toBeUndefined();
+		expect(txContext.flow?.steps[0]!.txHash).toBeUndefined();
+		expect(txContext.flow?.steps[0]!.safeTxHash).toBeUndefined();
 		expect(txContext.isMining).toBe(false);
 
 		sign(NEW_SAFE_TX_HASH);
@@ -247,8 +247,8 @@ describe('retrying a Safe step that stored both hashes', () => {
 		await txContext.retry();
 
 		expect(txContext.flow?.error).toBe(SAFE_EXECUTION_MISSING_MESSAGE);
-		expect(txContext.flow?.steps[0].safeTxHash).toBe(SAFE_TX_HASH);
-		expect(txContext.flow?.steps[0].txHash).toBeUndefined();
+		expect(txContext.flow?.steps[0]!.safeTxHash).toBe(SAFE_TX_HASH);
+		expect(txContext.flow?.steps[0]!.txHash).toBeUndefined();
 	});
 });
 
@@ -259,13 +259,13 @@ describe('retrying a Safe step that stored only its proposal', () => {
 		mockWaitForSafe.mockRejectedValueOnce(new Error('Safe service unreachable'));
 		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
 		expect(txContext.flow?.steps[0]).toMatchObject({ safeTxHash: SAFE_TX_HASH });
-		expect(txContext.flow?.steps[0].txHash).toBeUndefined();
+		expect(txContext.flow?.steps[0]!.txHash).toBeUndefined();
 
 		let resolve!: (hash: `0x${string}`) => void;
 		mockWaitForSafe.mockReturnValueOnce(new Promise((res) => (resolve = res)));
 		const retrying = txContext.retry();
 		await vi.waitFor(() => expect(mockWaitForSafe).toHaveBeenCalledTimes(2));
-		expect(txContext.flow?.steps[0].status).toBe('confirming');
+		expect(txContext.flow?.steps[0]!.status).toBe('confirming');
 		resolve(MINED_HASH);
 		await retrying;
 

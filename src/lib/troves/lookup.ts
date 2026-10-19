@@ -49,6 +49,9 @@ export async function findTroveById(idText: string, owner: Address): Promise<Tro
 			args: [troveId] as const
 		}))
 	});
-	const branchId = live.find((_, i) => sameAddress(owners[i], owner));
+	const branchId = live.find((_, i) => {
+		const nftOwner = owners[i];
+		return nftOwner !== undefined && sameAddress(nftOwner, owner);
+	});
 	return branchId === undefined ? { kind: 'notYours' } : { kind: 'found', branchId, troveId };
 }

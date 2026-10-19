@@ -486,7 +486,7 @@ describe('ProtocolStatsStore Integration', () => {
 			await protocolStats.fetchStats();
 
 			expect(protocolStats.stats?.totalActiveTroves).toBe(0);
-			expect(protocolStats.stats?.branches[0].activeTroves).toBe(0);
+			expect(protocolStats.stats?.branches[0]!.activeTroves).toBe(0);
 		});
 
 		it('handles very large debt values', async () => {
@@ -517,8 +517,8 @@ describe('ProtocolStatsStore Integration', () => {
 			await protocolStats.fetchStats();
 
 			// Should use default minCollRatio values
-			expect(protocolStats.stats?.branches[0].minCollRatio).toBe(110);
-			expect(protocolStats.stats?.branches[1].minCollRatio).toBe(120);
+			expect(protocolStats.stats?.branches[0]!.minCollRatio).toBe(110);
+			expect(protocolStats.stats?.branches[1]!.minCollRatio).toBe(120);
 		});
 
 		it('updates stats correctly on subsequent fetches', async () => {
@@ -553,12 +553,12 @@ describe('ProtocolStatsStore Integration', () => {
 
 			await protocolStats.fetchStats();
 
-			expect(protocolStats.stats?.branches[0].collateralSymbol).toBe('ETH');
-			expect(protocolStats.stats?.branches[0].collateralIndex).toBe(0);
-			expect(protocolStats.stats?.branches[1].collateralSymbol).toBe('WSTETH');
-			expect(protocolStats.stats?.branches[1].collateralIndex).toBe(1);
-			expect(protocolStats.stats?.branches[2].collateralSymbol).toBe('RETH');
-			expect(protocolStats.stats?.branches[2].collateralIndex).toBe(2);
+			expect(protocolStats.stats?.branches[0]!.collateralSymbol).toBe('ETH');
+			expect(protocolStats.stats?.branches[0]!.collateralIndex).toBe(0);
+			expect(protocolStats.stats?.branches[1]!.collateralSymbol).toBe('WSTETH');
+			expect(protocolStats.stats?.branches[1]!.collateralIndex).toBe(1);
+			expect(protocolStats.stats?.branches[2]!.collateralSymbol).toBe('RETH');
+			expect(protocolStats.stats?.branches[2]!.collateralIndex).toBe(2);
 		});
 
 		it('handles rapid successive fetches', async () => {
@@ -929,7 +929,7 @@ describe('ProtocolStatsStore Integration', () => {
 
 			await protocolStats.fetchStats();
 
-			expect(protocolStats.stats?.branches[0].activeTroves).toBe(4231);
+			expect(protocolStats.stats?.branches[0]!.activeTroves).toBe(4231);
 			expect(protocolStats.stats?.totalActiveTroves).toBe(6051);
 		});
 

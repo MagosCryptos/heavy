@@ -274,12 +274,12 @@ describe('multiply form: preview and submit from the quote', () => {
 			await tick();
 
 			expect(mockStartFlow).toHaveBeenCalledTimes(1);
-			const request = mockStartFlow.mock.calls[0][0];
+			const request = mockStartFlow.mock.calls[0]![0];
 			expect(request.collateralAmount).toBe(5n * E18);
 			expect(request.flashLoanAmount).toBe(16n * E18);
 			expect(request.boldAmount).toBe(quotedBold);
 			// ...and shown once more before the wallet
-			expect(mockStartFlow.mock.calls[0][2].review).toEqual([
+			expect(mockStartFlow.mock.calls[0]![2].review).toEqual([
 				{ label: 'Deposit', value: '5.0000 WSTETH' },
 				{ label: 'Total collateral', value: '21.0000 WSTETH' },
 				{ label: 'Debt', value: '32,288.00 BOLD' },
@@ -617,7 +617,7 @@ describe('multiply form: preview and submit from the quote', () => {
 					await open(manual);
 					submit(manual);
 					await tick();
-					expect(mockStartFlow.mock.calls[0][0].batchManager).toBeUndefined();
+					expect(mockStartFlow.mock.calls[0]![0].batchManager).toBeUndefined();
 					cleanup?.();
 
 					const delegated = await ready();
@@ -626,7 +626,7 @@ describe('multiply form: preview and submit from the quote', () => {
 					await open(delegated);
 					submit(delegated);
 					await tick();
-					expect(mockStartFlow.mock.calls[1][0].batchManager).toBe(DELEGATE_ADDRESS);
+					expect(mockStartFlow.mock.calls[1]![0].batchManager).toBe(DELEGATE_ADDRESS);
 				},
 				MOUNT_TEST_TIMEOUT
 			);
@@ -929,7 +929,7 @@ describe('multiply form: preview and submit from the quote', () => {
 			submit(target);
 			await tick();
 
-			const request = mockStartFlow.mock.calls[0][0];
+			const request = mockStartFlow.mock.calls[0]![0];
 			expect(request.collateralAmount).toBe(E18);
 			expect(request.flashLoanAmount).toBe(E18);
 			expect(request.boldAmount).toBe(2000n * E18);
@@ -962,7 +962,7 @@ describe('multiply form: preview and submit from the quote', () => {
 			submit(target);
 			await tick();
 
-			const request = mockStartFlow.mock.calls[0][0];
+			const request = mockStartFlow.mock.calls[0]![0];
 			expect(request.collateralAmount).toBe(15n * 10n ** 17n);
 			expect(request.interestRate).toBe(56n * 10n ** 15n);
 		},
