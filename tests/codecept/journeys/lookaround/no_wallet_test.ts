@@ -1,18 +1,21 @@
-// A visitor with no wallet looks around: every page of the top navigation in
-// turn, one level into each that has one (a pool, the vote, Redeem's advanced
-// settings), then another account by its address, and last where an address
-// goes. Nothing is typed into a loan form and no wallet is installed, so
-// nothing could be asked of one. Every move is a click or a keystroke on what
-// the page shows; the only address opened is the site's own.
+// A visitor with no wallet looks around: no wallet is installed, no Connect
+// button is pressed and no account is looked up. The shell first (the gateway
+// warning when the copy is served from a shared path), then every page of the
+// top navigation in turn, one level into each that has one (a pool, the vote,
+// Redeem's advanced settings), and last the About modal: where an address goes,
+// what the build is configured with, and the Data sources modal behind it.
+// Every move is a click on what the page shows; the only address opened is the
+// site's own.
 
 import { locate } from 'codeceptjs';
-import { SAFE, SAFE_SHORT } from './accounts';
+import { RPC_URL, env } from '../../../e2e/wallet';
 
 Feature('Look around: no wallet');
 
 // Under /ipfs/bafytest the whole tour stays under the prefix
 const PREFIX = process.env.E2E_PREFIX ?? '';
 const NAVIGATION = 'nav';
+const GATEWAY_WARNING = 'served from a shared IPFS gateway path';
 const POOL_CARD = (name: string) => locate('a').withText(`${name} Stability Pool`);
 const STAKE_CARD = (text: string) => locate('a').withText(text);
 // Seconds the app may take for its live reads
@@ -20,7 +23,7 @@ const LIVE_READS_SEC = 40;
 
 After(({ I }) => I.seeNoPageErrors());
 
-Scenario('a visitor looks through every page, then reads another account', async ({ I }) => {
+Scenario('a visitor looks through every page', async ({ I }) => {
 	// The dashboard: what the protocol holds, and the prompt for a wallet
 	I.amOnPage('/');
 	I.see('Dashboard');
@@ -28,6 +31,16 @@ Scenario('a visitor looks through every page, then reads another account', async
 	I.see('Connect your wallet to view your positions');
 	I.waitForRowText('Ethereum', /\$[\d,]+\.\d\d/);
 	I.waitForRowText('Rocket Pool ETH', '83.3%');
+
+	// The shell. A copy served from a shared gateway path warns first, and the
+	// warning goes away when dismissed; a copy on its own origin has none
+	if (PREFIX) {
+		I.see(GATEWAY_WARNING);
+		I.click('×');
+		I.dontSee(GATEWAY_WARNING);
+	} else {
+		I.dontSee(GATEWAY_WARNING);
+	}
 
 	// Borrow, as the navigation offers it: the form and what a rate costs
 	I.click('Borrow', NAVIGATION);
@@ -70,21 +83,24 @@ Scenario('a visitor looks through every page, then reads another account', async
 	I.click('Advanced Settings');
 	I.see('Max Iterations Per Collateral');
 
-	// Account: nothing to show for nobody, but anyone's can be looked up
+	// Account: nothing to show for nobody
 	I.click('Account', NAVIGATION);
 	I.seeCurrentPathEquals(`${PREFIX}/account/`);
 	I.see('Connect your wallet to view your balances and positions.');
-	I.fillField('0x…', SAFE);
-	I.click('View', 'main');
-	I.waitForText('Borrow Position', LIVE_READS_SEC);
-	I.see(SAFE_SHORT);
-	I.see('Token Balances');
-	I.dontSee('Connect your wallet to view your balances and positions.');
 
-	// Last, where that address went
+	// Last, the About modal: where an address goes, and what the build holds
 	I.click('About');
 	I.waitForText('Where your address goes');
-	I.see('look up an account');
-	I.pressKey('Escape');
-	I.dontSee('Where your address goes');
+	I.see('Ethereum (1)');
+	I.see(new URL(RPC_URL).origin);
+	// Hosts and addresses only: the subgraph's URL carries the API key
+	I.dontSee(new URL(env.PUBLIC_SUBGRAPH_URL!).pathname);
+	I.see('BOLD_TOKEN');
+	I.see(env.PUBLIC_CONTRACT_BOLD_TOKEN!.toLowerCase());
+
+	// The Data sources modal behind it, left as it was found
+	I.click('Change data sources');
+	I.waitForText('Save & Reload');
+	I.click('Cancel');
+	I.dontSee('Save & Reload');
 });

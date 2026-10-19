@@ -1,13 +1,16 @@
 // A Safe's signer looks around: arrives at the dashboard, connects from the
 // positions card, opens one of the Safe's loans and reads its tabs, then goes
-// through Earn, Stake, Redeem and Account as that account, and disconnects. The
-// wallet is connected as a real mainnet Safe (accounts.ts), so what the pages
-// show is what that account holds. The app tells a Safe from another account
+// through Earn, Stake, Redeem and Account as that account, disconnects from the
+// Account page, comes back through the top bar and leaves through the wallet
+// menu. The wallet is connected as a real mainnet Safe (accounts.ts), so what
+// the pages show is what that account holds. The app tells a Safe from another account
 // only when a transaction starts, so a tour that presses nothing sees the same
 // pages an ordinary account would, with this account's data in them; the
 // wallet must end the tour never having been asked for anything.
 
+import { expect } from '@playwright/test';
 import { locate } from 'codeceptjs';
+import { getAddress } from 'viem';
 import { SAFE, SAFE_SHORT } from './accounts';
 
 Feature('Look around: a Safe wallet');
@@ -15,6 +18,8 @@ Feature('Look around: a Safe wallet');
 // Under /ipfs/bafytest the whole tour stays under the prefix
 const PREFIX = process.env.E2E_PREFIX ?? '';
 const NAVIGATION = 'nav';
+const TOP_BAR = 'header';
+const WALLET_MENU = locate('[role="menu"]');
 const YOUR_POSITIONS = locate('section').withText('Your Positions');
 // A card's collateral icon is titled with its symbol: 'ETH' is also inside 'WSTETH'
 const LOAN_CARD = (collateral: string) =>
@@ -45,6 +50,9 @@ Scenario(
 		I.chooseTestWalletInModal();
 		I.waitForText('Borrow Position', LIVE_READS_SEC);
 		I.dontSee('Connect your wallet to view your positions');
+		// The top bar shows the account instead of the Connect button
+		I.see(SAFE_SHORT, TOP_BAR);
+		I.dontSee('Connect Wallet', TOP_BAR);
 
 		// A loan on each of the three branches, as the cards on the dashboard
 		I.seeElement(LOAN_CARD('ETH'));
@@ -99,9 +107,29 @@ Scenario(
 		I.see('Positions');
 		I.see('Rocket Pool ETH');
 
-		// Leaving: the account's page asks for a wallet again
-		I.click('Disconnect');
+		// Disconnecting from the Account page: it asks for a wallet again, and the
+		// top bar offers Connect instead of the account
+		I.click('Disconnect', 'main');
 		I.waitForText('Connect your wallet to view your balances and positions.');
+		I.dontSee(SAFE_SHORT, TOP_BAR);
+
+		// Coming back through the top bar, and the wallet menu there: the address
+		// copies, the explorer link names the account, Disconnect leaves
+		I.click('Connect Wallet', TOP_BAR);
+		I.chooseTestWalletInModal();
+		I.waitForText('Token Balances', LIVE_READS_SEC);
+		I.click(SAFE_SHORT, TOP_BAR);
+		I.see('Copy address');
+		const explorer = await I.grabAttributeFrom(locate('a').withText('View on explorer'), 'href');
+		expect(explorer).toBe(`https://etherscan.io/address/${getAddress(SAFE)}`);
+		I.click('Copy address');
+		I.see('Address copied');
+		I.pressKey('Escape');
+		I.dontSee('Address copied');
+		I.click(SAFE_SHORT, TOP_BAR);
+		I.click('Disconnect', WALLET_MENU);
+		I.waitForText('Connect your wallet to view your balances and positions.');
+		I.see('Connect Wallet', TOP_BAR);
 
 		// Nothing the tour did asked the wallet for a transaction or a signature
 		await I.seeWalletNotAsked();

@@ -5,11 +5,12 @@
 // tests/e2e/wallet.ts, which both tiers share. List this helper after
 // Playwright in the config: its _before needs the page Playwright opened.
 
-import { expect } from '@playwright/test';
+import { expect, type Route } from '@playwright/test';
 import { helper as Helper } from 'codeceptjs';
 import { numberToHex, parseEther, type Hex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import {
+	RPC_URL,
 	chooseTestWallet,
 	env,
 	installTestWallet,
@@ -66,6 +67,16 @@ class AppHelper extends Helper {
 	}
 
 	/**
+	 * A chain in the given state, and no wallet at all: the page has nobody to
+	 * connect. Call it before opening a page, once per scenario, and not
+	 * together with haveTestWallet (the overrides are installed once).
+	 */
+	async haveChainState(options: Pick<TestWalletOptions, 'branchUnderCcr'>) {
+		const overrides = this.overridesFor(options);
+		await overrideState(this.helpers.Playwright.browserContext, overrides);
+	}
+
+	/**
 	 * An account the app can connect as ("Test Wallet" in the wallet modal): a
 	 * fresh one, or `address`, on a chain with the given state. Call it before
 	 * opening a page, once per scenario: the state is installed for every
@@ -75,8 +86,15 @@ class AppHelper extends Helper {
 		const { Playwright } = this.helpers;
 		const context = Playwright.browserContext;
 		const address = options.address ?? privateKeyToAccount(generatePrivateKey()).address;
+		const overrides = this.overridesFor(options, address);
+		if (Object.keys(overrides).length) await overrideState(context, overrides);
+		await installTestWallet(context, address);
+		return address;
+	}
+
+	private overridesFor(options: TestWalletOptions, address?: Hex) {
 		const overrides: Parameters<typeof overrideState>[1] = {};
-		if (options.ethBalance) {
+		if (options.ethBalance && address) {
 			overrides[address] = { balance: numberToHex(parseEther(options.ethBalance)) };
 		}
 		if (options.branchUnderCcr !== undefined) {
@@ -85,14 +103,29 @@ class AppHelper extends Helper {
 				stateDiff: { [pad32(1n)]: pad32(10n ** 30n) }
 			};
 		}
-		if (Object.keys(overrides).length) await overrideState(context, overrides);
-		await installTestWallet(context, address);
-		return address;
+		return overrides;
 	}
 
 	/** The modal's half of connecting, after the person pressed a Connect button on the page */
 	async chooseTestWalletInModal() {
 		await chooseTestWallet(this.helpers.Playwright.page);
+	}
+
+	/**
+	 * Every request to the app's RPC (and WalletConnect's, which reads fall
+	 * back to) or to its subgraph fails, as if the service were down. Call it
+	 * before opening a page.
+	 */
+	async haveDataSourceDown(source: 'rpc' | 'subgraph') {
+		const context = this.helpers.Playwright.browserContext;
+		const subgraphHost = new URL(env.PUBLIC_SUBGRAPH_URL!).hostname;
+		await context.route(
+			(url: URL) =>
+				source === 'rpc'
+					? url.href.startsWith(RPC_URL) || url.hostname === 'rpc.walletconnect.org'
+					: url.hostname === subgraphHost,
+			(route: Route) => route.abort()
+		);
 	}
 
 	/** A table row, by its accessible name, shows the text (waits for the app's live reads) */
