@@ -8,6 +8,7 @@ import { getBlockNumber } from '@wagmi/core';
 import { wagmiConfig } from '#lib/web3/index.js';
 import { lastRpcAnswerAt, subscribeRpcAnswers, subscribeRpcFailures } from '#lib/web3/rpcStatus.js';
 import { poll } from '#lib/utils/poll.js';
+import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 
 // A request that fails to reach the RPC asks for a check, but not when one has
 // just run: an outage fails every read, and each would ask
@@ -20,10 +21,10 @@ class RpcHealthStore {
 	error = $state<Error | null>(null);
 	lastUpdated = $state<Date | null>(null);
 
-	// Monotonic id of the most recently issued poll. A slower earlier poll
-	// that settles after a newer one is ignored, so a stale result can't
-	// clobber fresh isDown/error state when a request outlives the interval.
-	private latestSeq = 0;
+	// A slower earlier poll that settles after a newer one is ignored, so a
+	// stale result can't clobber fresh isDown/error state when a request
+	// outlives the interval.
+	#checks = createSequenceGuard();
 
 	#checkedAt = 0;
 
@@ -33,24 +34,24 @@ class RpcHealthStore {
 	async checkRpcHealth(): Promise<void> {
 		if (typeof window === 'undefined') return;
 
-		const seq = ++this.latestSeq;
+		const check = this.#checks.next();
 		this.#checkedAt = Date.now();
 		this.loading = true;
 		try {
 			const blockNumber = await getBlockNumber(wagmiConfig);
-			if (seq !== this.latestSeq) return;
+			if (!this.#checks.isCurrent(check)) return;
 			this.lastBlockNumber = blockNumber;
 			this.lastUpdated = new Date();
 			this.error = null;
 			this.isDown = false;
 		} catch (e) {
-			if (seq !== this.latestSeq) return;
+			if (!this.#checks.isCurrent(check)) return;
 			// Keep the previous block number; flag the transport as down
 			this.error = e instanceof Error ? e : new Error('RPC connection error');
 			this.isDown = true;
 			console.error('RPC health check failed:', e);
 		} finally {
-			if (seq === this.latestSeq) this.loading = false;
+			if (this.#checks.isCurrent(check)) this.loading = false;
 		}
 	}
 

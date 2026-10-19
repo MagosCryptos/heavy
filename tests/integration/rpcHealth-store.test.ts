@@ -139,6 +139,29 @@ describe('RpcHealthStore Integration', () => {
 			expect(rpcHealth.isDown).toBe(true);
 			expect(rpcHealth.lastBlockNumber).toBeNull();
 		});
+
+		it('ignores a stale failure, and a stale poll does not end the newer one’s loading', async () => {
+			const rpcHealth = await importStore();
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			let rejectA!: (reason: Error) => void;
+			let resolveB!: (value: bigint) => void;
+			mockGetBlockNumber
+				.mockReturnValueOnce(new Promise<bigint>((_, reject) => (rejectA = reject)))
+				.mockReturnValueOnce(new Promise<bigint>((resolve) => (resolveB = resolve)));
+
+			const pendingA = rpcHealth.checkRpcHealth();
+			const pendingB = rpcHealth.checkRpcHealth();
+
+			rejectA(new Error('down'));
+			await pendingA;
+			expect(rpcHealth.isDown).toBe(false);
+			expect(rpcHealth.loading).toBe(true);
+
+			resolveB(5n);
+			await pendingB;
+			expect(rpcHealth.lastBlockNumber).toBe(5n);
+			expect(rpcHealth.isDown).toBe(false);
+		});
 	});
 
 	describe('startAutoRefresh', () => {

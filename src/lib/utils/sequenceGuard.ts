@@ -4,8 +4,7 @@
 // settle after a newer one and clobber fresh state (e.g. a wallet A→B switch
 // where A's slow query resolves last and overwrites B's data). Issue a token
 // with next() before each fetch and check isCurrent(token) before writing;
-// stale results are dropped. Mirrors the inline pattern in rpcHealth/redeem,
-// extracted so every store applies it the same way.
+// stale results are dropped.
 
 export function createSequenceGuard() {
 	let latest = 0;
