@@ -486,7 +486,7 @@ describe('TrovesStore', () => {
 
 				troves.clear();
 
-				expect(troves.liveFailed).toEqual({});
+				expect(troves.failed).toEqual({});
 			});
 		});
 
@@ -498,6 +498,36 @@ describe('TrovesStore', () => {
 			expect(mockGetLatestTroveData).not.toHaveBeenCalled();
 		});
 
+		it('forgets what it read, and what failed, once no open loan is left to read', async () => {
+			troves.rawTroves = [mockTrove];
+			mockGetLatestTroveData.mockResolvedValue(latestTroveData(1n, 1n));
+			await troves.fetchLiveData();
+			mockGetLatestTroveData.mockRejectedValue(new Error('429'));
+			await troves.fetchLiveData();
+			expect(Object.keys(troves.reads)).toHaveLength(1);
+			expect(Object.keys(troves.failed)).toHaveLength(1);
+
+			troves.rawTroves = [mockClosedTrove];
+			await troves.fetchLiveData();
+
+			expect(troves.reads).toEqual({});
+			expect(troves.failed).toEqual({});
+		});
+
+		it('drops what it read of the previous account’s loans at once, not when the new list lands', async () => {
+			troves.rawTroves = [mockTrove];
+			mockGetLatestTroveData.mockResolvedValue(latestTroveData(1n, 1n));
+			await troves.fetchLiveData();
+			mockGetLatestTroveData.mockRejectedValue(new Error('429'));
+			await troves.fetchLiveData();
+			vi.mocked(graphQuery).mockReturnValueOnce(new Promise(() => {}));
+
+			void troves.fetchTroves('0xbbb');
+
+			expect(troves.reads).toEqual({});
+			expect(troves.failed).toEqual({});
+		});
+
 		it('clear() drops live balances', async () => {
 			troves.rawTroves = [mockTrove];
 			mockGetLatestTroveData.mockResolvedValue(latestTroveData(1n, 1n));
@@ -505,7 +535,7 @@ describe('TrovesStore', () => {
 
 			troves.clear();
 
-			expect(troves.liveData).toEqual({});
+			expect(troves.reads).toEqual({});
 			expect(troves.liveDataUpdatedAt).toBe(null);
 		});
 	});
@@ -655,7 +685,7 @@ describe('TrovesStore', () => {
 
 			troves.clear();
 
-			expect(troves.batchManagers).toEqual({});
+			expect(troves.reads).toEqual({});
 		});
 	});
 
@@ -998,8 +1028,8 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 
 			expect(mockFindTroveById).toHaveBeenCalledWith('0x123', OWNER);
 			expect(
-				troves.troves.find((t) => t.collateralIndex === 2 && t.troveId === '0x123')?.debt
-			).toBe(9000n * 10n ** 18n);
+				troves.troves.find((t) => t.collateralIndex === 2 && t.troveId === '0x123')
+			).toMatchObject({ debt: 9000n * 10n ** 18n, figures: 'live', isZombie: false });
 			expect(troves.unlistedCount).toBe(1);
 
 			await troves.fetchTroves(OWNER);

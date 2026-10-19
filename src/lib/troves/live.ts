@@ -34,14 +34,58 @@ export interface LiveRead {
 	batchManager: string | null;
 }
 
+/** What the chain said about one trove at a read that landed */
+export interface ChainRead {
+	/**
+	 * The subgraph indexes events, so its debt and deposit are whatever they
+	 * were at the last operation on the trove. Interest keeps accruing with no
+	 * event, and a liquidation elsewhere on the branch redistributes onto it
+	 * silently: the indexed figures drift below the real position and
+	 * understate risk. TroveManager.getLatestTroveData is what it holds now.
+	 */
+	data: LatestTroveData;
+	/**
+	 * From a different call (getTroveStatus) than `data`. A trove not read
+	 * has no ChainRead at all, so "unknown" is never taken for "not a zombie".
+	 */
+	zombie: boolean;
+	/**
+	 * The status the subgraph will give the trove once it indexes the close,
+	 * when the chain reports it closed. Until then the subgraph lists it as
+	 * active, and the loan page went on offering to adjust it.
+	 */
+	closed: TroveStatus | null;
+	/**
+	 * null: manages its own rate. The subgraph indexes batch membership from
+	 * events and keeps the old answer after a join or removal until it catches
+	 * up, and the rate form picks its submit path from it.
+	 */
+	batchManager: string | null;
+}
+
 /** What the chain says about each trove read, keyed by liveKey */
 export interface LiveState {
-	liveData: Record<string, LatestTroveData>;
-	zombieFlags: Record<string, boolean>;
-	closedOnChain: Record<string, TroveStatus>;
-	batchManagers: Record<string, string | null>;
-	/** Troves whose latest read failed */
-	liveFailed: Record<string, boolean>;
+	/**
+	 * Each trove's last read that landed. A trove whose latest read failed
+	 * keeps its earlier one, closer to the chain than the subgraph's.
+	 */
+	reads: Record<string, ChainRead>;
+	/** Troves whose latest read failed: their `reads` entry is older, or absent */
+	failed: Record<string, boolean>;
+}
+
+export function chainRead(read: LiveRead): ChainRead {
+	return {
+		data: read.data,
+		zombie: read.status === TROVE_STATUS_ZOMBIE,
+		closed:
+			read.status === TROVE_STATUS_CLOSED_BY_OWNER
+				? 'closed'
+				: read.status === TROVE_STATUS_CLOSED_BY_LIQUIDATION
+					? 'liquidated'
+					: null,
+		batchManager: read.batchManager
+	};
 }
 
 /**
@@ -73,26 +117,15 @@ export function liveState(
 	results: PromiseSettledResult<LiveRead>[],
 	targets: { branchId: BranchId; troveId: string }[]
 ): LiveState & { failures: number } {
-	const state: LiveState = {
-		liveData: {},
-		zombieFlags: {},
-		closedOnChain: {},
-		batchManagers: {},
-		liveFailed: {}
-	};
+	const state: LiveState = { reads: {}, failed: {} };
 	let failures = 0;
 	for (const [i, result] of results.entries()) {
 		if (result.status === 'fulfilled') {
-			const { key, status } = result.value;
-			state.liveData[key] = result.value.data;
-			state.zombieFlags[key] = status === TROVE_STATUS_ZOMBIE;
-			if (status === TROVE_STATUS_CLOSED_BY_OWNER) state.closedOnChain[key] = 'closed';
-			if (status === TROVE_STATUS_CLOSED_BY_LIQUIDATION) state.closedOnChain[key] = 'liquidated';
-			state.batchManagers[key] = result.value.batchManager;
+			state.reads[result.value.key] = chainRead(result.value);
 		} else {
 			failures++;
 			const target = targets[i];
-			if (target) state.liveFailed[liveKey(target.branchId, target.troveId)] = true;
+			if (target) state.failed[liveKey(target.branchId, target.troveId)] = true;
 		}
 	}
 	return { ...state, failures };
@@ -123,29 +156,26 @@ export function knownBranchTroves(rows: Trove[]): Trove[] {
 export function formatLive(trove: Trove, state: LiveState): Loan {
 	const indexed = indexedLoan(trove, COLLATERAL_SYMBOLS);
 	const key = liveKey(indexed.collateralIndex, indexed.troveId);
-	const live = state.liveData[key];
-	const liveManager = state.batchManagers[key];
+	const read = state.reads[key];
+	if (!read) return { ...indexed, figures: state.failed[key] ? 'failed' : 'indexed' };
+	const { data } = read;
 
 	return {
 		...indexed,
-		isZombie: state.zombieFlags[key] ?? null,
-		status: state.closedOnChain[key] ?? indexed.status,
-		...(key in state.batchManagers && {
-			batchManager: liveManager,
-			isInBatch: liveManager !== null
-		}),
-		figures: state.liveFailed[key] ? 'failed' : live ? 'live' : 'indexed',
-		...(live && {
-			debt: live.entireDebt,
-			deposit: live.entireColl,
-			// For a batched trove the contract already reports the batch's rate
-			// here, so this stays correct for delegated loans too.
-			interestRate: live.annualInterestRate,
-			interestRatePercent: (Number(live.annualInterestRate) / 1e18) * 100,
-			// Drives the rate form's "free until" cooldown readout; the subgraph
-			// has no equivalent field.
-			lastInterestRateAdjTime: live.lastInterestRateAdjTime
-		})
+		isZombie: read.zombie,
+		status: read.closed ?? indexed.status,
+		batchManager: read.batchManager,
+		isInBatch: read.batchManager !== null,
+		figures: state.failed[key] ? 'failed' : 'live',
+		debt: data.entireDebt,
+		deposit: data.entireColl,
+		// For a batched trove the contract already reports the batch's rate
+		// here, so this stays correct for delegated loans too.
+		interestRate: data.annualInterestRate,
+		interestRatePercent: (Number(data.annualInterestRate) / 1e18) * 100,
+		// Drives the rate form's "free until" cooldown readout; the subgraph
+		// has no equivalent field.
+		lastInterestRateAdjTime: data.lastInterestRateAdjTime
 	};
 }
 

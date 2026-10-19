@@ -3,16 +3,15 @@ import {
 	TROVES_BY_ACCOUNT,
 	isLiveTroveStatus,
 	troveBranch,
-	type TroveStatus,
 	type Trove,
 	type TrovesByAccountResponse
 } from '#lib/graphql/index.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
-import { TROVE_STATUS_ZOMBIE, type LatestTroveData } from '#lib/troves/troveData.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { findOwnerTroves, type OwnerTrove } from '#lib/troves/chainIndex.js';
 import { findTroveById, type TroveLookup } from '#lib/troves/lookup.js';
 import {
+	chainRead,
 	chainRows,
 	chainTargets,
 	chainTrove,
@@ -22,6 +21,7 @@ import {
 	liveState,
 	readLive,
 	troveIdHex,
+	type ChainRead,
 	type LiveRead
 } from '#lib/troves/live.js';
 import type { Loan } from '#lib/troves/loan.js';
@@ -39,41 +39,14 @@ class TrovesStore {
 	error = $state<Error | null>(null);
 	lastUpdated = $state<Date | null>(null);
 
-	// Live on-chain balances, keyed `${collIndex}:${troveId}`.
-	//
-	// The subgraph indexes events, so its `debt` and `deposit` are whatever they
-	// were at the last operation on that trove. Interest keeps accruing with no
-	// event, and a liquidation elsewhere on the branch redistributes debt and
-	// collateral onto this trove silently — so the indexed figures drift below
-	// the real position and understate risk. The subgraph stays the index of
-	// which troves exist; TroveManager.getLatestTroveData is the source of what
-	// they currently hold.
-	liveData = $state<Record<string, LatestTroveData>>({});
+	// What the chain says about each trove, keyed `${collIndex}:${troveId}`
+	// (troves/live.ts). The subgraph stays the index of which troves exist.
+	reads = $state<Record<string, ChainRead>>({});
 
-	// On-chain zombie flags, keyed the same way. Separate from liveData because
-	// it comes from a different call (getTroveStatus) and a stale/absent entry
-	// must read as "unknown", not "not a zombie".
-	zombieFlags = $state<Record<string, boolean>>({});
-
-	// Troves the chain reports closed, keyed the same way, as the subgraph
-	// status they will get. The subgraph lists a trove as active until it
-	// indexes the close, and in the meantime the loan page went on offering
-	// to adjust it and counted it among the account's open loans.
-	closedOnChain = $state<Record<string, TroveStatus>>({});
-
-	// On-chain batch managers, keyed the same way; null means "manages its own
-	// rate". The subgraph indexes batch membership from events, so after a
-	// confirmed join or removal it keeps reporting the old answer until it
-	// catches up — and the rate form picks its submit path from that answer, so
-	// a stale one sends removeFromBatch for a trove no longer in a batch (or the
-	// plain rate adjustment for one that now is). Both revert. An absent entry
-	// reads as "unknown", so the indexed value is used until the read lands.
-	batchManagers = $state<Record<string, string | null>>({});
-
-	// Troves whose latest live read failed, keyed the same way. Their entries
-	// above are from an earlier read (or absent), so the position's `figures`
-	// say 'failed' rather than 'live' until a read lands again.
-	liveFailed = $state<Record<string, boolean>>({});
+	// Troves whose latest read failed, keyed the same way. Their `reads` entry
+	// is from an earlier read (or absent), so the position's `figures` say
+	// 'failed' rather than 'live' until a read lands again.
+	failed = $state<Record<string, boolean>>({});
 
 	// When every live read of the last refresh landed
 	liveDataUpdatedAt = $state<Date | null>(null);
@@ -140,11 +113,8 @@ class TrovesStore {
 		if (this.#borrower !== key) {
 			this.#borrower = key;
 			this.rawTroves = [];
-			this.liveData = {};
-			this.zombieFlags = {};
-			this.closedOnChain = {};
-			this.batchManagers = {};
-			this.liveFailed = {};
+			this.reads = {};
+			this.failed = {};
 			this.liveDataUpdatedAt = null;
 			this.lastUpdated = null;
 			this.source = 'subgraph';
@@ -240,11 +210,8 @@ class TrovesStore {
 
 		const token = this.#liveGuard.next();
 		if (targets.length === 0) {
-			this.liveData = {};
-			this.zombieFlags = {};
-			this.closedOnChain = {};
-			this.batchManagers = {};
-			this.liveFailed = {};
+			this.reads = {};
+			this.failed = {};
 			return;
 		}
 
@@ -259,22 +226,15 @@ class TrovesStore {
 	) {
 		const { failures, ...state } = liveState(results, targets);
 		// A trove whose read failed keeps what it had. Its last live figures
-		// are closer to the chain than the subgraph's, and `liveFailed` makes
-		// the position say they are old: dropping them would send it back to
-		// the indexed ones, which can be a whole redemption or repayment
-		// behind.
-		const keepFailed = <T>(previous: Record<string, T>, next: Record<string, T>) => {
-			const merged = { ...next };
-			for (const key of Object.keys(state.liveFailed)) {
-				if (key in previous) merged[key] = previous[key]!;
-			}
-			return merged;
-		};
-		this.liveData = keepFailed(this.liveData, state.liveData);
-		this.zombieFlags = keepFailed(this.zombieFlags, state.zombieFlags);
-		this.closedOnChain = keepFailed(this.closedOnChain, state.closedOnChain);
-		this.batchManagers = keepFailed(this.batchManagers, state.batchManagers);
-		this.liveFailed = state.liveFailed;
+		// are closer to the chain than the subgraph's, and `failed` makes the
+		// position say they are old: dropping them would send it back to the
+		// indexed ones, which can be a whole redemption or repayment behind.
+		const reads = { ...state.reads };
+		for (const key of Object.keys(state.failed)) {
+			if (key in this.reads) reads[key] = this.reads[key]!;
+		}
+		this.reads = reads;
+		this.failed = state.failed;
 		if (failures === 0) this.liveDataUpdatedAt = new Date();
 
 		if (failures > 0) {
@@ -331,10 +291,8 @@ class TrovesStore {
 
 		this.#manual.push({ branchId, troveId });
 		this.rawTroves = [...this.rawTroves, chainTrove(read.value, borrower)];
-		this.liveFailed = { ...this.liveFailed, [key]: false };
-		this.liveData = { ...this.liveData, [key]: read.value.data };
-		this.zombieFlags = { ...this.zombieFlags, [key]: read.value.status === TROVE_STATUS_ZOMBIE };
-		this.batchManagers = { ...this.batchManagers, [key]: read.value.batchManager };
+		this.failed = { ...this.failed, [key]: false };
+		this.reads = { ...this.reads, [key]: chainRead(read.value) };
 		if (this.unlistedCount > 0) this.unlistedCount--;
 		return lookup;
 	}
@@ -367,11 +325,8 @@ class TrovesStore {
 		this.unindexedCount = 0;
 		this.#manual = [];
 		this.#unindexed = [];
-		this.liveData = {};
-		this.zombieFlags = {};
-		this.closedOnChain = {};
-		this.batchManagers = {};
-		this.liveFailed = {};
+		this.reads = {};
+		this.failed = {};
 		this.liveDataUpdatedAt = null;
 		this.rawTroves = [];
 		// The cancelled fetch's finally no longer resets the flag

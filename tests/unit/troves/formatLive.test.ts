@@ -1,6 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { Trove } from '#lib/graphql/index.js';
-import { formatLive, knownBranchTroves, liveKey, type LiveState } from '#lib/troves/live.js';
+import {
+	formatLive,
+	knownBranchTroves,
+	liveKey,
+	type ChainRead,
+	type LiveState
+} from '#lib/troves/live.js';
 import type { LatestTroveData } from '#lib/troves/troveData.js';
 
 const WAD = 10n ** 18n;
@@ -26,13 +32,7 @@ function trove(extra: Partial<Trove> = {}): Trove {
 	};
 }
 
-const nothingRead: LiveState = {
-	liveData: {},
-	zombieFlags: {},
-	closedOnChain: {},
-	batchManagers: {},
-	liveFailed: {}
-};
+const nothingRead: LiveState = { reads: {}, failed: {} };
 
 function liveData(extra: Partial<LatestTroveData> = {}): LatestTroveData {
 	return {
@@ -51,6 +51,11 @@ function liveData(extra: Partial<LatestTroveData> = {}): LatestTroveData {
 }
 
 const KEY = liveKey(1, '0x6');
+
+/** What the chain said about the trove: alive, not a zombie, in no batch, unless told otherwise */
+function chainRead(extra: Partial<ChainRead> = {}): ChainRead {
+	return { data: liveData(), zombie: false, closed: null, batchManager: null, ...extra };
+}
 
 describe('formatLive: a trove the chain has not been read for', () => {
 	it('keeps the subgraph’s figures, and says they are indexed and the rest unknown', () => {
@@ -135,7 +140,7 @@ describe('knownBranchTroves', () => {
 
 describe('formatLive: what the chain says', () => {
 	it('lays the live figures over the indexed ones', () => {
-		const formatted = formatLive(trove(), { ...nothingRead, liveData: { [KEY]: liveData() } });
+		const formatted = formatLive(trove(), { ...nothingRead, reads: { [KEY]: chainRead() } });
 
 		expect(formatted).toMatchObject({
 			debt: 5120n * WAD,
@@ -149,9 +154,8 @@ describe('formatLive: what the chain says', () => {
 
 	it('says the figures are from before when the last read of this loan failed', () => {
 		const formatted = formatLive(trove(), {
-			...nothingRead,
-			liveData: { [KEY]: liveData() },
-			liveFailed: { [KEY]: true }
+			reads: { [KEY]: chainRead() },
+			failed: { [KEY]: true }
 		});
 
 		expect(formatted.figures).toBe('failed');
@@ -160,7 +164,7 @@ describe('formatLive: what the chain says', () => {
 	});
 
 	it('says the indexed figures are indexed even when the read of this loan failed', () => {
-		const formatted = formatLive(trove(), { ...nothingRead, liveFailed: { [KEY]: true } });
+		const formatted = formatLive(trove(), { ...nothingRead, failed: { [KEY]: true } });
 
 		expect(formatted.figures).toBe('failed');
 		expect(formatted.debt).toBe(5000n * WAD);
@@ -168,24 +172,21 @@ describe('formatLive: what the chain says', () => {
 	});
 
 	it('takes the zombie flag from the chain, either way', () => {
-		expect(formatLive(trove(), { ...nothingRead, zombieFlags: { [KEY]: true } }).isZombie).toBe(
-			true
-		);
-		expect(formatLive(trove(), { ...nothingRead, zombieFlags: { [KEY]: false } }).isZombie).toBe(
-			false
-		);
+		const zombie = (flag: boolean) =>
+			formatLive(trove(), { ...nothingRead, reads: { [KEY]: chainRead({ zombie: flag }) } });
+
+		expect(zombie(true).isZombie).toBe(true);
+		expect(zombie(false).isZombie).toBe(false);
 	});
 
 	it('takes a closure from the chain over the subgraph’s status', () => {
-		expect(formatLive(trove(), { ...nothingRead, closedOnChain: { [KEY]: 'closed' } }).status).toBe(
-			'closed'
-		);
-		expect(
-			formatLive(trove({ status: 'redeemed' }), {
-				...nothingRead,
-				closedOnChain: { [KEY]: 'liquidated' }
-			}).status
-		).toBe('liquidated');
+		const closedAs = (closed: ChainRead['closed'], status: Trove['status'] = 'active') =>
+			formatLive(trove({ status }), { ...nothingRead, reads: { [KEY]: chainRead({ closed }) } })
+				.status;
+
+		expect(closedAs('closed')).toBe('closed');
+		expect(closedAs('liquidated', 'redeemed')).toBe('liquidated');
+		expect(closedAs(null, 'redeemed')).toBe('redeemed');
 		expect(formatLive(trove({ status: 'redeemed' }), nothingRead).status).toBe('redeemed');
 	});
 
@@ -204,17 +205,17 @@ describe('formatLive: what the chain says', () => {
 
 		it('is the one the chain reads, over the subgraph’s', () => {
 			expect(
-				formatLive(batched, { ...nothingRead, batchManagers: { [KEY]: MANAGER } })
+				formatLive(batched, {
+					...nothingRead,
+					reads: { [KEY]: chainRead({ batchManager: MANAGER }) }
+				})
 			).toMatchObject({ isInBatch: true, batchManager: MANAGER });
 		});
 
 		it('is none when the chain reads none, though the subgraph still lists one', () => {
-			expect(formatLive(batched, { ...nothingRead, batchManagers: { [KEY]: null } })).toMatchObject(
-				{
-					isInBatch: false,
-					batchManager: null
-				}
-			);
+			expect(
+				formatLive(batched, { ...nothingRead, reads: { [KEY]: chainRead({ batchManager: null }) } })
+			).toMatchObject({ isInBatch: false, batchManager: null });
 		});
 
 		it('is the subgraph’s when the chain was not asked', () => {
@@ -226,7 +227,10 @@ describe('formatLive: what the chain says', () => {
 
 		it('makes a loan the subgraph has outside a batch one in it when the chain says so', () => {
 			expect(
-				formatLive(trove(), { ...nothingRead, batchManagers: { [KEY]: MANAGER } })
+				formatLive(trove(), {
+					...nothingRead,
+					reads: { [KEY]: chainRead({ batchManager: MANAGER }) }
+				})
 			).toMatchObject({ isInBatch: true, batchManager: MANAGER });
 		});
 	});
@@ -234,12 +238,10 @@ describe('formatLive: what the chain says', () => {
 	// The key is the branch and the trove, so another branch's trove with the
 	// same id is not this one
 	it('applies only what was read for this branch and this trove', () => {
+		const other = chainRead({ zombie: true, closed: 'closed', batchManager: MANAGER });
 		const elsewhere: LiveState = {
-			liveData: { [liveKey(0, '0x6')]: liveData(), [liveKey(1, '0x7')]: liveData() },
-			zombieFlags: { [liveKey(0, '0x6')]: true, [liveKey(1, '0x7')]: true },
-			closedOnChain: { [liveKey(0, '0x6')]: 'closed', [liveKey(1, '0x7')]: 'closed' },
-			batchManagers: { [liveKey(0, '0x6')]: MANAGER, [liveKey(1, '0x7')]: MANAGER },
-			liveFailed: { [liveKey(0, '0x6')]: true, [liveKey(1, '0x7')]: true }
+			reads: { [liveKey(0, '0x6')]: other, [liveKey(1, '0x7')]: other },
+			failed: { [liveKey(0, '0x6')]: true, [liveKey(1, '0x7')]: true }
 		};
 
 		expect(formatLive(trove(), elsewhere)).toEqual(formatLive(trove(), nothingRead));
@@ -248,11 +250,8 @@ describe('formatLive: what the chain says', () => {
 	it('changes neither the trove nor the state it was given, and gives a new loan each time', () => {
 		const record = trove();
 		const state: LiveState = {
-			liveData: { [KEY]: liveData() },
-			zombieFlags: { [KEY]: true },
-			closedOnChain: { [KEY]: 'closed' },
-			batchManagers: { [KEY]: MANAGER },
-			liveFailed: {}
+			reads: { [KEY]: chainRead({ zombie: true, closed: 'closed', batchManager: MANAGER }) },
+			failed: {}
 		};
 		const recordBefore = structuredClone(record);
 		const stateBefore = structuredClone(state);

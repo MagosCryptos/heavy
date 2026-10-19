@@ -81,11 +81,8 @@ export async function readAccountTroves(account: Address): Promise<AccountTroves
 		unindexed.reads
 	);
 	const combined = {
-		liveData: { ...state.liveData, ...supplied.liveData },
-		zombieFlags: { ...state.zombieFlags, ...supplied.zombieFlags },
-		closedOnChain: { ...state.closedOnChain, ...supplied.closedOnChain },
-		batchManagers: { ...state.batchManagers, ...supplied.batchManagers },
-		liveFailed: state.liveFailed
+		reads: { ...state.reads, ...supplied.reads },
+		failed: state.failed
 	};
 	return {
 		troves: [...indexed, ...unindexed.rows].map((t) => formatLive(t, combined)),

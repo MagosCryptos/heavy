@@ -181,7 +181,7 @@ type Stores = Awaited<ReturnType<typeof startReadsFor>>;
 
 function expectNothingOfA(stores: Stores) {
 	expect(stores.troves.troves).toEqual([]);
-	expect(stores.troves.liveData).toEqual({});
+	expect(stores.troves.reads).toEqual({});
 	expect(stores.troves.loading).toBe(false);
 	expect(stores.positions.earnPositions).toEqual([]);
 	expect(stores.positions.earnLoading).toBe(false);
@@ -240,7 +240,7 @@ describe("an account's reads that land after it's gone", () => {
 		await settle();
 
 		expect(stores.troves.troves).toEqual([]);
-		expect(stores.troves.liveData).toEqual({});
+		expect(stores.troves.reads).toEqual({});
 		stores.stop();
 	});
 
