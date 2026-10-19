@@ -67,6 +67,12 @@ export interface RemoteOptions<T, A = void> {
 	 * not read because of a transaction.
 	 */
 	invalidatedBy?: DataTag | readonly DataTag[];
+	/**
+	 * For a value that is acted on and must not be older than the chain: a
+	 * failed read leaves `current` null, until a read lands, instead of the
+	 * last value. Off, the last value stays.
+	 */
+	dropOnFailure?: boolean;
 }
 
 /**
@@ -125,7 +131,9 @@ export class Remote<T, A = void> {
 	}
 
 	#apply(result: QueryObserverResult<T, Error>) {
-		this.current = result.data ?? null;
+		// 'error' is the status until a read lands, a retry in progress included
+		const dropped = this.#options.dropOnFailure && result.status === 'error';
+		this.current = dropped ? null : (result.data ?? null);
 		this.loading = result.isFetching;
 		this.lastUpdated = result.dataUpdatedAt ? new Date(result.dataUpdatedAt) : null;
 

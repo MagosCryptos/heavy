@@ -328,6 +328,39 @@ describe('Remote', () => {
 		});
 	});
 
+	describe('dropOnFailure', () => {
+		function failing(dropOnFailure: boolean) {
+			const reads = [Promise.resolve(1), Promise.reject(new Error('RPC down')), Promise.resolve(3)];
+			let next = 0;
+			return create(() => reads[next++]!, ['test', keys++], { dropOnFailure });
+		}
+
+		it('empties the value when a read fails, keeps it empty while the retry runs, and fills it when one lands', async () => {
+			const remote = failing(true);
+			await remote.fetch();
+			expect(remote.current).toBe(1);
+
+			await remote.fetch();
+			expect(remote.current).toBe(null);
+			expect(remote.error?.message).toBe('RPC down');
+
+			const retry = remote.fetch();
+			expect(remote.current).toBe(null);
+			await retry;
+			expect(remote.current).toBe(3);
+			expect(remote.error).toBe(null);
+		});
+
+		it('leaves the last value when it is off', async () => {
+			const remote = failing(false);
+			await remote.fetch();
+			await remote.fetch();
+
+			expect(remote.current).toBe(1);
+			expect(remote.error?.message).toBe('RPC down');
+		});
+	});
+
 	describe('clear', () => {
 		it('forgets the value', async () => {
 			const remote = create(() => Promise.resolve(1));
