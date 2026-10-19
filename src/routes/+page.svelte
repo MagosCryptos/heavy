@@ -19,7 +19,7 @@
 	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/sbold/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { buildLoanView } from '#lib/troves/loanView.js';
-	import { formatNumber, formatTvl } from '#lib/utils/format.js';
+	import { formatNumber, formatTvl, formatCompact } from '#lib/utils/format.js';
 	import { getBranchMCR } from '#lib/utils/risk.js';
 	import { findBranch } from '#lib/web3/index.js';
 	import { httpsUrl } from '#lib/utils/safeUrl.js';
@@ -111,6 +111,16 @@
 		return branch ? `${(100 / getBranchMCR(branch.id)).toFixed(1)}%` : '—';
 	}
 
+	// A branch's debt as the chain said it, or — while it is unread
+	function formatBranchDebt(symbol: CollateralSymbol): string {
+		const debt = protocolStats.stats?.branches.find(
+			(b) => b.collateralSymbol === symbol
+		)?.totalDebt;
+		return debt === null || debt === undefined ? '—' : formatCompact(debt, 1, 0);
+	}
+
+	const totalDebt = $derived(protocolStats.stats?.totalDebt ?? null);
+
 	// Collateral data with real prices and stats
 	const collaterals = $derived([
 		{
@@ -119,7 +129,7 @@
 			interestRate: formatAvgRate('ETH'),
 			maxLtv: formatMaxLtv('ETH'),
 			price: prices.formattedPrices.ETH,
-			totalDebt: protocolStats.getFormattedBranchDebt('ETH')
+			totalDebt: formatBranchDebt('ETH')
 		},
 		{
 			symbol: 'WSTETH',
@@ -127,7 +137,7 @@
 			interestRate: formatAvgRate('WSTETH'),
 			maxLtv: formatMaxLtv('WSTETH'),
 			price: prices.formattedPrices.WSTETH,
-			totalDebt: protocolStats.getFormattedBranchDebt('WSTETH')
+			totalDebt: formatBranchDebt('WSTETH')
 		},
 		{
 			symbol: 'RETH',
@@ -135,7 +145,7 @@
 			interestRate: formatAvgRate('RETH'),
 			maxLtv: formatMaxLtv('RETH'),
 			price: prices.formattedPrices.RETH,
-			totalDebt: protocolStats.getFormattedBranchDebt('RETH')
+			totalDebt: formatBranchDebt('RETH')
 		}
 	]);
 
@@ -192,10 +202,10 @@
 		<StatCard label="Total BOLD Minted">
 			{#if protocolStats.loading}
 				…
-			{:else if protocolStats.formattedTotalDebt === null}
+			{:else if totalDebt === null}
 				—
 			{:else}
-				${protocolStats.formattedTotalDebt}
+				${formatCompact(totalDebt, 2)}
 			{/if}
 		</StatCard>
 		<StatCard label="Active Troves">

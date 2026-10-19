@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
 	formatNumber,
 	formatTvl,
+	formatCompact,
 	formatAmount,
 	formatAmountParts,
 	formatFullAmount,
@@ -30,6 +31,23 @@ describe('formatTvl', () => {
 	it('shows an unknown total as unknown, not $0', () => {
 		expect(formatTvl(null)).toBe('—');
 		expect(formatTvl(undefined)).toBe('—');
+	});
+});
+
+describe('formatCompact', () => {
+	it('shows millions and thousands with the decimals given, and a smaller figure with its own', () => {
+		expect(formatCompact(4_255_500n * WAD, 2)).toBe('4.26M');
+		expect(formatCompact(500_000n * WAD, 2)).toBe('500.00K');
+		expect(formatCompact(500n * WAD, 2)).toBe('500.00');
+		expect(formatCompact(15_300_000n * WAD, 1, 0)).toBe('15.3M');
+		expect(formatCompact(750_500n * WAD, 1, 0)).toBe('750.5K');
+		expect(formatCompact(499n * WAD, 1, 0)).toBe('499');
+	});
+
+	it('switches form exactly at a thousand and a million', () => {
+		expect(formatCompact(999n * WAD, 0)).toBe('999');
+		expect(formatCompact(1_000n * WAD, 0)).toBe('1K');
+		expect(formatCompact(1_000_000n * WAD, 0)).toBe('1M');
 	});
 });
 

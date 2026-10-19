@@ -104,12 +104,6 @@ describe('ProtocolStatsStore Integration', () => {
 			expect(protocolStats.error).toBe(null);
 			expect(protocolStats.lastUpdated).toBe(null);
 		});
-
-		it('has null formattedTotalDebt initially', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			expect(protocolStats.formattedTotalDebt).toBe(null);
-		});
 	});
 
 	describe('fetchStats', () => {
@@ -264,76 +258,6 @@ describe('ProtocolStatsStore Integration', () => {
 			await protocolStats.fetchStats();
 
 			expect(protocolStats.error).toBe(null);
-		});
-	});
-
-	describe('derived: formattedTotalDebt', () => {
-		/** Fetch with the chain saying `debts`, and the default brackets */
-		async function totalWith(debts: readonly bigint[]) {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-			mockReadContracts.mockImplementation(chainReads([5n, 3n, 2n], debts));
-			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-			await protocolStats.fetchStats();
-			return protocolStats.formattedTotalDebt;
-		}
-
-		it('formats millions correctly', async () => {
-			// 1.502M + 2.003M + 750.5K = 4.2555M BOLD
-			expect(await totalWith(DEFAULT_DEBTS)).toBe('4.26M');
-		});
-
-		it('formats thousands correctly', async () => {
-			expect(await totalWith([500_000n * E18, 0n, 0n])).toBe('500.00K');
-		});
-
-		it('formats small amounts correctly', async () => {
-			expect(await totalWith([500n * E18, 0n, 0n])).toBe('500.00');
-		});
-
-		it('returns null when stats is null', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			expect(protocolStats.formattedTotalDebt).toBe(null);
-		});
-	});
-
-	describe('getFormattedBranchDebt', () => {
-		it('formats millions correctly', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-
-			await protocolStats.fetchStats();
-
-			// WSTETH: 2.003M BOLD on the chain (the brackets say 2M)
-			expect(protocolStats.getFormattedBranchDebt('WSTETH')).toBe('2.0M');
-		});
-
-		it('formats thousands correctly', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-
-			await protocolStats.fetchStats();
-
-			// RETH: 750.5K BOLD on the chain (the brackets say 750K)
-			expect(protocolStats.getFormattedBranchDebt('RETH')).toBe('750.5K');
-		});
-
-		it('returns dash for unknown branch', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-
-			await protocolStats.fetchStats();
-
-			expect(protocolStats.getFormattedBranchDebt('UNKNOWN')).toBe('—');
-		});
-
-		it('returns dash before fetch', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			expect(protocolStats.getFormattedBranchDebt('ETH')).toBe('—');
 		});
 	});
 
@@ -493,16 +417,6 @@ describe('ProtocolStatsStore Integration', () => {
 			// RETH: single bracket at 5.5%.
 			expect(protocolStats.getAverageInterestRate(2)).toBeCloseTo(5.5, 5);
 		});
-
-		it('returns null for a branch with no debt', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-			await protocolStats.fetchStats();
-
-			// No brackets for branch 5.
-			expect(protocolStats.getAverageInterestRate(5)).toBe(null);
-		});
 	});
 
 	describe('getRateChartData', () => {
@@ -559,141 +473,8 @@ describe('ProtocolStatsStore Integration', () => {
 			const result = protocolStats.getDebtInFront(0, 6);
 			expect(result?.debtInFront).toBe(1_000_000n * 10n ** 18n);
 			expect(result?.branchTotalDebt).toBe(1_500_000n * 10n ** 18n);
-		});
-
-		it("excludes the trove's own bracket via a strictly-lower comparison", async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-			await protocolStats.fetchStats();
-
-			// A trove at 5% (its own bracket) has nothing in front of it.
-			const result = protocolStats.getDebtInFront(0, 5);
-			expect(result?.debtInFront).toBe(0n);
-			expect(result?.branchTotalDebt).toBe(1_500_000n * 10n ** 18n);
-		});
-
-		it("does not credit the whole of the trove's own bracket to a rate just above it", async () => {
-			// Brackets are 0.1% wide and keyed by their floored rate. Comparing
-			// against the exact rate makes 5.01% count the entire 5.0% bucket as
-			// being in front, including the troves inside it that redeem AFTER
-			// this one. On the live ETH branch the biggest bucket is ~31% of
-			// branch debt, which is enough to flip the risk badge.
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-			await protocolStats.fetchStats();
-
-			// 5.01% floors into the 5.0% bracket, which is its own — so nothing
-			// is in front, exactly as for a trove at 5.00%.
-			expect(protocolStats.getDebtInFront(0, 5.01)?.debtInFront).toBe(0n);
-			expect(protocolStats.getDebtInFront(0, 5.09)?.debtInFront).toBe(0n);
-		});
-
-		it('keeps a boundary rate in its own bracket', async () => {
-			// 5.5 / 0.1 is 54.999… in floating point, so a naive floor would drop
-			// a boundary rate a whole bracket and count its own bucket in front.
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-			await protocolStats.fetchStats();
-
-			expect(protocolStats.getDebtInFront(0, 5)?.debtInFront).toBe(0n);
-			// One full bracket above the 5% bucket still counts it
-			expect(protocolStats.getDebtInFront(0, 5.1)?.debtInFront).toBe(1_000_000n * 10n ** 18n);
-		});
-
-		it('counts all lower brackets when the rate is above them', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-			await protocolStats.fetchStats();
-
-			// A trove at 8% sits behind both the 5% and 7% ETH brackets.
-			const result = protocolStats.getDebtInFront(0, 8);
-			expect(result?.debtInFront).toBe(1_500_000n * 10n ** 18n);
-		});
-
-		it('isolates debt to the requested branch', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-			await protocolStats.fetchStats();
-
-			// WSTETH has a single 6% bracket (2M); ETH's 1.5M must not leak in.
-			const result = protocolStats.getDebtInFront(1, 10);
-			expect(result?.debtInFront).toBe(2_000_000n * 10n ** 18n);
-			expect(result?.branchTotalDebt).toBe(2_000_000n * 10n ** 18n);
-		});
-	});
-
-	describe('bracket pagination', () => {
-		/** A page of N brackets on one branch, ids ascending from `from`. */
-		function bracketPage(count: number, from: number) {
-			return {
-				interestRateBrackets: Array.from({ length: count }, (_, i) => ({
-					id: `0:${from + i}`,
-					collateral: { collIndex: 0 },
-					rate: String((from + i) * 10 ** 15),
-					totalDebt: '1000000000000000000' // 1 BOLD each
-				}))
-			};
-		}
-
-		function serveBracketPages(...pages: { interestRateBrackets: unknown[] }[]) {
-			let next = 0;
-			mockGraphqlRequest.mockImplementation(() =>
-				Promise.resolve(pages[next++] ?? { interestRateBrackets: [] })
-			);
-		}
-
-		it('follows the cursor until a page comes back short', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			// A single first:1000 query silently dropped everything past the cap,
-			// which under-reported branch debt and redemption risk with nothing
-			// on screen to say numbers were missing.
-			serveBracketPages(bracketPage(1000, 0), bracketPage(250, 1000));
-
-			await protocolStats.fetchStats();
-
-			// 1250 brackets of 1 BOLD each, not the 1000 a single page would give
-			expect(protocolStats.getDebtInFront(0, 1)?.branchTotalDebt).toBe(1250n * E18);
-		});
-
-		it('passes the last id of each page as the next cursor', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			serveBracketPages(bracketPage(1000, 0), bracketPage(3, 1000));
-
-			await protocolStats.fetchStats();
-
-			const cursors = mockGraphqlRequest.mock.calls
-				.map(([, variables]) => (variables as { lastId?: string } | undefined)?.lastId)
-				.filter((lastId) => lastId !== undefined);
-			expect(cursors).toEqual(['', '0:999']);
-		});
-
-		it('stops at one page when the first page is short', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-
-			await protocolStats.fetchStats();
-
-			// One page only — no speculative second page
-			expect(mockGraphqlRequest).toHaveBeenCalledTimes(1);
-		});
-
-		it('reports a malformed page instead of throwing a TypeError', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			mockGraphqlRequest.mockResolvedValue({});
-
-			await protocolStats.fetchStats();
-
-			expect(protocolStats.error?.message).toContain('interestRateBrackets');
-			expect(protocolStats.stats).toBe(null);
+			// and WSTETH's brackets, not ETH's, for branch 1
+			expect(protocolStats.getDebtInFront(1, 10)?.debtInFront).toBe(2_000_000n * 10n ** 18n);
 		});
 	});
 
@@ -749,8 +530,6 @@ describe('ProtocolStatsStore Integration', () => {
 				750_500n * E18
 			]);
 			expect(protocolStats.stats?.totalDebt).toBe(null);
-			expect(protocolStats.formattedTotalDebt).toBe(null);
-			expect(protocolStats.getFormattedBranchDebt('WSTETH')).toBe('—');
 			// The counts are unaffected
 			expect(protocolStats.stats?.totalActiveTroves).toBe(10);
 		});

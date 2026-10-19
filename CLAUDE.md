@@ -54,7 +54,7 @@ Uses Svelte 5 runes with class-based stores. Each store is a singleton class usi
 - `sbold.svelte.ts` - SBOLD vault position and stats
 - `liquityStats.svelte.ts` - Liquity Stats API data (APRs, TVL)
 - `prices.svelte.ts` - Token prices
-- `stats.svelte.ts` - Protocol-wide statistics: each branch's debt and trove count come from TroveManager (the subgraph's brackets hold debt as last recorded, a fraction of a percent short), and the brackets serve the debt in front, the average rate and the rate chart
+- `stats.svelte.ts` - Protocol-wide statistics: each branch's debt and trove count come from TroveManager (the subgraph's brackets hold debt as last recorded, a fraction of a percent short), and the brackets (read and computed over in `troves/brackets.ts`) serve the debt in front, the average rate and the rate chart
 - `delegates.svelte.ts` - Known delegates information: the list is a `Remote`, and a delegate's figures are read per branch and address by the callers (`fetchDelegates`, through `AsyncValue`), which is not a value a store keeps
 - `shutdown.svelte.ts` - Per-branch shutdown detection (`TroveManager.shutdownTime`)
 - `safetyMode.svelte.ts` - Per-branch TCR vs CCR (recovery-mode) detection
@@ -145,6 +145,8 @@ A read returns null only when sBOLD is off (`PUBLIC_CONTRACT_SBOLD` unset); a fa
 The subgraph says which troves exist and the chain says what they hold now. `loan.ts` is the `Loan` (the subgraph row, as the app shows it) and `live.ts` lays the chain's figures over it (`formatLive`, which builds a new loan rather than editing the row): What the chain said about a trove is one `ChainRead` (its figures, zombie flag, closure and batch manager, from one read) in `LiveState.reads`, with `failed` for the troves whose latest read failed, which keep their earlier read. `Loan.figures` is `'indexed'`, `'live'` or `'failed'`, so a page that sizes or gates on debt or collateral (`loan/colldebt`, `rate`, `leverage`) waits for the loan context's `liveFigures` and the layout offers a retry, instead of acting on figures that aged or whose re-read failed. `Loan.collateralIndex` is a `BranchId`, parsed once from the row (`troveBranch`); a row on a branch this deployment lacks is left out and logged (`knownBranchTroves`).
 
 The subgraph can be behind the chain: `unindexed.ts` compares the listed count with the TroveNFT balance and completes a short list from the chain (`unindexedCount`). When the subgraph fails, the `troves` store lists the account's troves from the chain (`chainIndex.ts`: owner-index scan, then a sorted-list scan if the TroveNFT balance isn't accounted for) and sets `source: 'chain'` and `unlistedCount`. `lookup.ts` finds a trove by a typed id; only one the account holds is added. `troveData.ts` reads a trove from TroveManager and BorrowerOperations and holds `assertTroveOwner`, which `defineFlow` runs before it builds the steps of a flow that acts on a trove (rate, adjust, close, batch delegation, leverage).
+
+`brackets.ts` reads the subgraph's interest-rate brackets (paged) and computes from them the debt in front of a rate, a branch's average rate and its rate chart; the `stats` store holds them.
 
 `accountTroves.ts` lists any account's troves for `/account`. `loanView.ts` is the display model of the loan pages, and `loanRoute.ts` is what `loan/+layout.svelte` decides from the URL and the account's troves (which loan, whether to look a linked one up on the chain, borrow or multiply mode, the tabs and the one to open on), tested apart from the markup.
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Loan } from '#lib/troves/loan.js';
 import type { LiquityStats } from '#lib/types/index.js';
+import type { ProtocolStats } from '#lib/graphql/queries/stats.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
@@ -40,6 +41,8 @@ let stale: string[] = [];
 let trovesError: Error | null = null;
 let activeTroves: Loan[] = [];
 let stats: Partial<LiquityStats> | null = null;
+// What the chain said of each branch's debt, ETH first; null for a branch not read
+let branchDebts: (bigint | null)[] | null = null;
 let trovesSource: 'subgraph' | 'chain' = 'subgraph';
 let unlistedCount = 0;
 let unindexedCount = 0;
@@ -89,6 +92,7 @@ beforeEach(() => {
 	trovesError = null;
 	activeTroves = [trove];
 	stats = null;
+	branchDebts = null;
 	trovesSource = 'subgraph';
 	unlistedCount = 0;
 	unindexedCount = 0;
@@ -164,10 +168,23 @@ beforeEach(() => {
 				},
 				protocolStats: {
 					loading: false,
-					stats: null,
-					formattedTotalDebt: null,
-					fetchStats: vi.fn(),
-					getFormattedBranchDebt: () => null
+					get stats(): ProtocolStats | null {
+						if (!branchDebts) return null;
+						const branches = (['ETH', 'WSTETH', 'RETH'] as const).map((symbol, i) => ({
+							collateralIndex: i,
+							collateralSymbol: symbol,
+							totalDebt: branchDebts![i] ?? null,
+							activeTroves: 1
+						}));
+						return {
+							branches,
+							totalDebt: branches.every((b) => b.totalDebt !== null)
+								? branches.reduce((sum, b) => sum + (b.totalDebt ?? 0n), 0n)
+								: null,
+							totalActiveTroves: 3
+						};
+					},
+					fetchStats: vi.fn()
 				},
 				liquityStats: {
 					get stats() {
@@ -202,6 +219,48 @@ describe('dashboard protocol totals', () => {
 
 			expect(stat('Total BOLD Minted')).toBe('—');
 			expect(stat('Active Troves')).toBe('—');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});
+
+describe('dashboard protocol debt', () => {
+	// The Total Debt column is the fifth of a branch's row
+	const debtCell = (target: HTMLElement, name: string) =>
+		[...target.querySelectorAll('tbody tr')]
+			.find((el) => el.textContent?.includes(name))
+			?.querySelectorAll('td')[4]
+			?.textContent?.trim();
+	const minted = (target: HTMLElement) =>
+		[...target.querySelectorAll('.stat-card')]
+			.find((el) => el.querySelector('.label')?.textContent?.trim() === 'Total BOLD Minted')
+			?.querySelector('.value')
+			?.textContent?.replace(/\s+/g, '');
+
+	it(
+		'shows each branch’s debt and the total as compact figures',
+		async () => {
+			branchDebts = [15_300_000n * WAD, 8_120_000n * WAD, 750_500n * WAD];
+			const target = await mountPage();
+
+			expect(debtCell(target, 'Ethereum')).toBe('15.3M BOLD');
+			expect(debtCell(target, 'Lido Staked ETH')).toBe('8.1M BOLD');
+			expect(debtCell(target, 'Rocket Pool ETH')).toBe('750.5K BOLD');
+			expect(minted(target)).toBe('$24.17M');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// A total over a branch that couldn't be read is not a total
+	it(
+		'shows a branch whose debt could not be read as — and leaves the total unknown',
+		async () => {
+			branchDebts = [15_300_000n * WAD, null, 750_500n * WAD];
+			const target = await mountPage();
+
+			expect(debtCell(target, 'Ethereum')).toBe('15.3M BOLD');
+			expect(debtCell(target, 'Lido Staked ETH')).toBe('— BOLD');
+			expect(minted(target)).toBe('—');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

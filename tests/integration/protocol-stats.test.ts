@@ -88,10 +88,6 @@ describe('ProtocolStatsStore', () => {
 			expect(protocolStats.error).toBe(null);
 			expect(protocolStats.lastUpdated).toBe(null);
 		});
-
-		it('formattedTotalDebt is null initially', () => {
-			expect(protocolStats.formattedTotalDebt).toBe(null);
-		});
 	});
 
 	describe('fetchStats', () => {
@@ -167,74 +163,6 @@ describe('ProtocolStatsStore', () => {
 			expect(branches?.[2]!.collateralSymbol).toBe('RETH');
 			expect(branches?.[2]!.totalDebt).toBe(3_070_000n * E18);
 			expect(branches?.[2]!.activeTroves).toBe(1);
-		});
-	});
-
-	describe('formattedTotalDebt', () => {
-		it('formats millions correctly', async () => {
-			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
-
-			await protocolStats.fetchStats();
-
-			expect(protocolStats.formattedTotalDebt).toBe('26.49M');
-		});
-
-		it('formats thousands correctly', async () => {
-			mockReadContracts.mockImplementation(
-				branchReads({ counts: DEFAULT_TROVE_COUNTS, debts: [500_000n * E18, 0n, 0n] })
-			);
-			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
-
-			await protocolStats.fetchStats();
-
-			expect(protocolStats.formattedTotalDebt).toBe('500.00K');
-		});
-
-		// A total over a branch that couldn't be read is not a total
-		it('is null while a branch debt could not be read', async () => {
-			mockReadContracts.mockImplementation(
-				branchReads({
-					counts: DEFAULT_TROVE_COUNTS,
-					debts: [15_300_000n * E18, new Error('rpc down'), 3_070_000n * E18]
-				})
-			);
-			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
-
-			await protocolStats.fetchStats();
-
-			expect(protocolStats.formattedTotalDebt).toBe(null);
-		});
-	});
-
-	describe('getFormattedBranchDebt', () => {
-		beforeEach(async () => {
-			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
-
-			await protocolStats.fetchStats();
-		});
-
-		it('formats branch debt in millions', () => {
-			expect(protocolStats.getFormattedBranchDebt('ETH')).toBe('15.3M');
-			expect(protocolStats.getFormattedBranchDebt('WSTETH')).toBe('8.1M');
-			expect(protocolStats.getFormattedBranchDebt('RETH')).toBe('3.1M');
-		});
-
-		it('returns a dash for an invalid collateral', () => {
-			expect(protocolStats.getFormattedBranchDebt('INVALID')).toBe('—');
-		});
-
-		it('returns a dash for a branch whose debt could not be read', async () => {
-			mockReadContracts.mockImplementation(
-				branchReads({
-					counts: DEFAULT_TROVE_COUNTS,
-					debts: [15_300_000n * E18, new Error('rpc down'), 3_070_000n * E18]
-				})
-			);
-			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
-			await protocolStats.fetchStats();
-
-			expect(protocolStats.getFormattedBranchDebt('WSTETH')).toBe('—');
-			expect(protocolStats.getFormattedBranchDebt('ETH')).toBe('15.3M');
 		});
 	});
 

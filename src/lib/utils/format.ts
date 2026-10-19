@@ -28,6 +28,17 @@ export function formatTvl(value: bigint | null | undefined): string {
 	return `$${num.toFixed(0)}`;
 }
 
+/**
+ * A BOLD figure as 15.3M or 750.5K, with `decimals` digits on those two
+ * forms and `smallDecimals` below a thousand
+ */
+export function formatCompact(value: bigint, decimals: number, smallDecimals = decimals): string {
+	const num = Number(value) / 1e18;
+	if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(decimals)}M`;
+	if (num >= 1_000) return `${(num / 1_000).toFixed(decimals)}K`;
+	return num.toFixed(smallDecimals);
+}
+
 interface AmountFormat {
 	/** Digits after the point; default 2 */
 	decimals?: number;
