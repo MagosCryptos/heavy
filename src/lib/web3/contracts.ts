@@ -1,4 +1,4 @@
-import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
+import type { Address, BranchId } from '#lib/types/index.js';
 import { BRANCHES, getBranch, PROTOCOL_CONTRACTS } from './env.js';
 import {
 	branchAbis,
@@ -17,10 +17,10 @@ type Contract<TAbi extends readonly unknown[]> = {
  * Get a branch-specific contract by branch ID/symbol and contract name
  */
 export function getBranchContract<T extends BranchContractName>(
-	branchIdOrSymbol: BranchId | CollateralSymbol,
+	branchId: BranchId,
 	contractName: T
 ): Contract<(typeof branchAbis)[T]> {
-	const branch = getBranch(branchIdOrSymbol);
+	const branch = getBranch(branchId);
 
 	// Map contract names to branch contract keys
 	const contractKeyMap: Record<BranchContractName, keyof typeof branch.contracts> = {
@@ -41,7 +41,7 @@ export function getBranchContract<T extends BranchContractName>(
 	const address = branch.contracts[contractKey];
 
 	if (!address) {
-		throw new Error(`Contract ${contractName} not found for branch ${branchIdOrSymbol}`);
+		throw new Error(`Contract ${contractName} not found for branch ${branchId}`);
 	}
 
 	return {

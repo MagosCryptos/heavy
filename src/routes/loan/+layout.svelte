@@ -308,7 +308,6 @@
 			? getLoanDetails({
 					deposit: loan.collateralAmount,
 					debt: loan.debtAmount,
-					interestRate: loan.interestRate,
 					minCollRatio: getBranchMCR(loan.branchId),
 					collPrice: prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null
 				})

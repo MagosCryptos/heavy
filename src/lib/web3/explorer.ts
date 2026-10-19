@@ -40,13 +40,11 @@ export function getSafeTxUrl(safe: Address, safeTxHash: `0x${string}`): string |
 const TROVE_EXPLORERS = {
 	defiExplore: {
 		name: 'DefiExplore',
-		baseUrl: 'https://liquityv2.defiexplore.com',
 		getOwnerUrl: (address: Address) =>
 			`https://liquityv2.defiexplore.com/owner/${address.toLowerCase()}`
 	},
 	rails: {
 		name: 'Rails Finance',
-		baseUrl: 'https://rails.finance',
 		getTrovesUrl: (address: Address) =>
 			`https://rails.finance/troves?ownerAddress=${address.toLowerCase()}`
 	}

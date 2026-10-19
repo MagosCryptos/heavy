@@ -186,7 +186,6 @@
 		getLoanDetails({
 			deposit: totalExposure || null,
 			debt: debtAmount || null,
-			interestRate: rate.percent || null,
 			minCollRatio,
 			collPrice: livePrice
 		})

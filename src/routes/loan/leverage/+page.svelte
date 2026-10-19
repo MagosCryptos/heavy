@@ -211,7 +211,6 @@
 			? getLoanDetails({
 					deposit: projectedDeposit || null,
 					debt: projectedDebt || null,
-					interestRate: loan.interestRate || null,
 					minCollRatio,
 					collPrice: livePrice
 				}).status

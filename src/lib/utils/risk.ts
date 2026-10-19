@@ -61,7 +61,6 @@ export interface LoanDetails {
 	debt: number | null;
 	collPrice: number | null;
 	depositUsd: number | null;
-	interestRate: number | null;
 
 	// LTV metrics
 	ltv: number | null;
@@ -85,7 +84,6 @@ export interface LoanDetails {
 export interface LoanDetailsInputs {
 	deposit: number | null;
 	debt: number | null;
-	interestRate: number | null;
 	/** The branch's MCR as a ratio: 1.1 for 110% */
 	minCollRatio: number;
 	collPrice: number | null;
@@ -97,7 +95,6 @@ export interface LoanDetailsInputs {
 export function getLoanDetails({
 	deposit,
 	debt,
-	interestRate,
 	minCollRatio,
 	collPrice
 }: LoanDetailsInputs): LoanDetails {
@@ -166,7 +163,6 @@ export function getLoanDetails({
 		debt,
 		collPrice,
 		depositUsd,
-		interestRate,
 		ltv,
 		maxLtv,
 		maxLtvAllowed,

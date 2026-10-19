@@ -27,7 +27,6 @@ describe('Risk Utilities', () => {
 			const details = getLoanDetails({
 				deposit: deposit,
 				debt: debt,
-				interestRate: 0.05,
 				minCollRatio,
 				collPrice: collPrice
 			});
@@ -45,7 +44,6 @@ describe('Risk Utilities', () => {
 			const details = getLoanDetails({
 				deposit: deposit,
 				debt: debt,
-				interestRate: 0.05,
 				minCollRatio,
 				collPrice: collPrice
 			});
@@ -60,7 +58,6 @@ describe('Risk Utilities', () => {
 			const details = getLoanDetails({
 				deposit: deposit,
 				debt: debt,
-				interestRate: 0.05,
 				minCollRatio,
 				collPrice: collPrice
 			});
@@ -75,7 +72,6 @@ describe('Risk Utilities', () => {
 			const details = getLoanDetails({
 				deposit: deposit,
 				debt: debt,
-				interestRate: 0.05,
 				minCollRatio,
 				collPrice: collPrice
 			});
@@ -89,7 +85,6 @@ describe('Risk Utilities', () => {
 			const details = getLoanDetails({
 				deposit: deposit,
 				debt: debt,
-				interestRate: 0.05,
 				minCollRatio,
 				collPrice: collPrice
 			});
@@ -104,7 +99,6 @@ describe('Risk Utilities', () => {
 			const details = getLoanDetails({
 				deposit: deposit,
 				debt: 0,
-				interestRate: 0.05,
 				minCollRatio,
 				collPrice: collPrice
 			});
@@ -119,7 +113,6 @@ describe('Risk Utilities', () => {
 			const details = getLoanDetails({
 				deposit: deposit,
 				debt: debt,
-				interestRate: 0.05,
 				minCollRatio,
 				collPrice: collPrice
 			});
@@ -132,7 +125,6 @@ describe('Risk Utilities', () => {
 			const details = getLoanDetails({
 				deposit: null,
 				debt: null,
-				interestRate: null,
 				minCollRatio,
 				collPrice: null
 			});
@@ -149,7 +141,6 @@ describe('Risk Utilities', () => {
 			const details = getLoanDetails({
 				deposit: 0,
 				debt: 1000,
-				interestRate: 0.05,
 				minCollRatio,
 				collPrice: collPrice
 			});
@@ -163,7 +154,6 @@ describe('Risk Utilities', () => {
 			const details = getLoanDetails({
 				deposit: 0,
 				debt: 0,
-				interestRate: 0.05,
 				minCollRatio,
 				collPrice: collPrice
 			});
@@ -175,7 +165,6 @@ describe('Risk Utilities', () => {
 			const details = getLoanDetails({
 				deposit: -1,
 				debt: 1000,
-				interestRate: 0.05,
 				minCollRatio,
 				collPrice: collPrice
 			});

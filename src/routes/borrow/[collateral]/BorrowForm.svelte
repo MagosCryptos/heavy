@@ -137,7 +137,6 @@
 		getLoanDetails({
 			deposit: hasDeposit ? deposit.number : null,
 			debt: debtValue || null,
-			interestRate: rate.percent || null,
 			minCollRatio: mcr,
 			collPrice: collateralPrice
 		})

@@ -238,15 +238,12 @@ export const BRANCHES: Branch[] = [
 	}
 ];
 
-// Helper to get branch by ID or symbol
-export function getBranch(idOrSymbol: BranchId | CollateralSymbol): Branch {
-	const branch =
-		typeof idOrSymbol === 'number'
-			? BRANCHES[idOrSymbol]
-			: BRANCHES.find((b) => b.symbol === idOrSymbol);
+// Helper to get a branch by ID
+export function getBranch(branchId: BranchId): Branch {
+	const branch = BRANCHES[branchId];
 
 	if (!branch) {
-		throw new Error(`Invalid branch: ${idOrSymbol}`);
+		throw new Error(`Invalid branch: ${branchId}`);
 	}
 	return branch;
 }

@@ -169,7 +169,6 @@
 		getLoanDetails({
 			deposit: newCollateral,
 			debt: newDebt || null,
-			interestRate: loan.interestRate || null,
 			minCollRatio: mcr,
 			collPrice: collateralPrice
 		}).status
