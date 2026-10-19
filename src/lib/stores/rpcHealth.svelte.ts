@@ -32,8 +32,6 @@ class RpcHealthStore {
 	 * Check RPC health by fetching the current block number
 	 */
 	async checkRpcHealth(): Promise<void> {
-		if (typeof window === 'undefined') return;
-
 		const check = this.#checks.next();
 		this.#checkedAt = Date.now();
 		this.loading = true;

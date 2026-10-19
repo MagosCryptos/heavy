@@ -157,7 +157,6 @@ export class Remote<T, A = void> {
 	 * is then its value, and nothing of the previous one's.
 	 */
 	async fetch(arg?: A): Promise<void> {
-		if (typeof window === 'undefined') return;
 		// Untracked: a page calls this from an $effect, and the read it starts
 		// takes `current`, which the effect would then re-run for each time a
 		// value lands
@@ -187,7 +186,6 @@ export class Remote<T, A = void> {
 
 	/** Reads now unless a fresh value is held, then every `intervalMs`. Returns the stop. */
 	start(intervalMs: number): () => void {
-		if (typeof window === 'undefined') return () => {};
 		// Untracked, as fetch() is
 		untrack(() => {
 			this.#schedule = { enabled: true, refetchInterval: intervalMs, staleTime: intervalMs };

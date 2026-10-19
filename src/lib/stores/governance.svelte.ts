@@ -179,10 +179,9 @@ class GovernanceStore {
 
 	/**
 	 * Start a 1s clock that advances `nowSec` so voting power ticks live.
-	 * Returns a cleanup that stops it. No-op on the server.
+	 * Returns a cleanup that stops it.
 	 */
 	startClock(intervalMs = 1000): () => void {
-		if (typeof window === 'undefined') return () => {};
 		this.nowSec = Math.floor(Date.now() / 1000);
 		const interval = setInterval(() => {
 			this.nowSec = Math.floor(Date.now() / 1000);

@@ -209,8 +209,6 @@ class TrovesStore {
 	 * Fetch all troves for a specific borrower address
 	 */
 	async fetchTroves(borrower: string) {
-		if (typeof window === 'undefined') return;
-
 		// Drop the previous account's troves before the first await, not after
 		// the new ones arrive. The loan page looks its trove up by the coll/trove
 		// params in the URL and submits with whatever the connected wallet is, so
@@ -298,7 +296,6 @@ class TrovesStore {
 	 * directly, so it does not wait on subgraph indexing.
 	 */
 	async fetchLiveData() {
-		if (typeof window === 'undefined') return;
 		if (!this.#borrower) return;
 		await this.#live.fetch({ borrower: this.#borrower as Address });
 	}

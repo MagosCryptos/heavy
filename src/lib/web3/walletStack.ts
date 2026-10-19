@@ -69,7 +69,6 @@ const INJECTED_TIMEOUT_MS = 1000;
  * ones that don't.
  */
 export async function hasAuthorizedInjectedWallet(): Promise<boolean> {
-	if (typeof window === 'undefined') return false;
 	const providers = new Set<Eip1193Provider>();
 	const onAnnounce = (event: Event) => {
 		const provider = (event as CustomEvent<{ provider?: Eip1193Provider }>).detail?.provider;

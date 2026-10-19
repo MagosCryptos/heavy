@@ -26,8 +26,8 @@ const NOT_CONFIGURED_MESSAGE =
 	'Subgraph not configured: set PUBLIC_SUBGRAPH_URL to a keyed gateway URL (see .env.example)';
 
 // Surface the missing configuration in the health banner as soon as the
-// app boots in a browser, not only after the first failed query
-if (typeof window !== 'undefined' && !isSubgraphConfigured()) {
+// app boots, not only after the first failed query
+if (!isSubgraphConfigured()) {
 	reportSubgraphError(NOT_CONFIGURED_MESSAGE);
 }
 

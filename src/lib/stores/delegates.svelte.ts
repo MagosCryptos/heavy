@@ -73,10 +73,8 @@ class DelegatesStore {
 	knownDelegatesError = $derived(this.#known.error?.message ?? null);
 
 	constructor() {
-		// Fetch known delegates on init if URL is configured. Guard against SSR
-		// so the singleton doesn't fire a network request at server import time
-		// (matches the typeof-window guard the other stores use).
-		if (KNOWN_DELEGATES_URL && typeof window !== 'undefined') {
+		// Fetch known delegates on init if URL is configured
+		if (KNOWN_DELEGATES_URL) {
 			this.fetchKnownDelegates();
 		}
 	}

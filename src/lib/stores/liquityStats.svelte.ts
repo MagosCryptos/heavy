@@ -256,8 +256,6 @@ class LiquityStatsStore {
 	 * Fetch stats from Liquity API
 	 */
 	async fetchStats(): Promise<void> {
-		if (typeof window === 'undefined') return;
-
 		if (!LIQUITY_STATS_URL) {
 			this.#notConfigured = new Error('LIQUITY_STATS_URL is not configured');
 			return;

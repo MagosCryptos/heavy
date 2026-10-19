@@ -23,7 +23,7 @@ const appKitChain = chain as unknown as AppKitNetwork;
  * must carry the base path so it also resolves under an IPFS gateway prefix.
  */
 export function getAppMetadata() {
-	const here = typeof window !== 'undefined' ? window.location.href : 'https://magoscryptos.com/';
+	const here = window.location.href;
 	return {
 		name: 'MagosCryptos',
 		description: 'Liquity V2 Interface - Borrow BOLD stablecoins against ETH and LSTs',
