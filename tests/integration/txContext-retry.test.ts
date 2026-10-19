@@ -480,6 +480,151 @@ describe('txContext retry', () => {
 		});
 	});
 
+	// A page that starts a flow used to list what to read again; the flow's id
+	// names the kinds of data it changes, and what holds them registered
+	describe('invalidation', () => {
+		async function importInvalidation() {
+			return import('#lib/utils/invalidation.js');
+		}
+		const oneStep = () =>
+			makeDefinition([
+				{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
+			]);
+
+		it('reads again what the flow changes, once it completes', async () => {
+			const txContext = await importContext();
+			const { onInvalidate } = await importInvalidation();
+			const loans = vi.fn();
+			const earn = vi.fn();
+			onInvalidate('loans', loans);
+			onInvalidate('earn', earn);
+
+			await txContext.startFlow(request, oneStep());
+
+			// closeTrove changes loans, not stability pool deposits
+			expect(loans).toHaveBeenCalledTimes(1);
+			expect(earn).not.toHaveBeenCalled();
+		});
+
+		it('does so when the flow completes through retry', async () => {
+			const txContext = await importContext();
+			const { onInvalidate } = await importInvalidation();
+			const loans = vi.fn();
+			onInvalidate('loans', loans);
+			const execute = vi
+				.fn()
+				.mockRejectedValueOnce(new Error('user rejected'))
+				.mockResolvedValueOnce(MOCK_TX_HASH);
+
+			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+			expect(loans).not.toHaveBeenCalled();
+			await txContext.retry();
+
+			expect(loans).toHaveBeenCalledTimes(1);
+		});
+
+		it('does not for a flow that fails', async () => {
+			const txContext = await importContext();
+			const { onInvalidate } = await importInvalidation();
+			const loans = vi.fn();
+			onInvalidate('loans', loans);
+
+			await txContext.startFlow(
+				request,
+				makeDefinition([
+					{ id: 's1', label: 'Step 1', execute: vi.fn().mockRejectedValue(new Error('nope')) }
+				])
+			);
+			txContext.dismiss();
+
+			expect(loans).not.toHaveBeenCalled();
+		});
+
+		it('does not for a flow dismissed before its receipt arrived', async () => {
+			const txContext = await importContext();
+			const { onInvalidate } = await importInvalidation();
+			const loans = vi.fn();
+			onInvalidate('loans', loans);
+			let resolveReceipt!: (r: { status: string }) => void;
+			mockWaitForTransactionReceipt.mockReturnValueOnce(
+				new Promise((resolve) => (resolveReceipt = resolve))
+			);
+
+			const flowPromise = txContext.startFlow(request, oneStep());
+			await vi.waitFor(() => expect(mockWaitForTransactionReceipt).toHaveBeenCalled());
+			txContext.dismiss();
+			resolveReceipt({ status: 'success' });
+			await flowPromise;
+
+			expect(loans).not.toHaveBeenCalled();
+		});
+
+		it('does not carry one flow’s tags into the next', async () => {
+			const txContext = await importContext();
+			const { onInvalidate } = await importInvalidation();
+			const earn = vi.fn();
+			const loans = vi.fn();
+			onInvalidate('earn', earn);
+			onInvalidate('loans', loans);
+
+			await txContext.startFlow(request, oneStep());
+			txContext.dismiss();
+			await txContext.startFlow(
+				{ flowId: 'earnCompound', account: ACCOUNT } as unknown as TxRequest,
+				oneStep()
+			);
+
+			// earnCompound changes the deposit, not the loans
+			expect(earn).toHaveBeenCalledTimes(1);
+			expect(loans).toHaveBeenCalledTimes(1);
+		});
+
+		it('hands the callback a promise that settles once the refreshes have', async () => {
+			const txContext = await importContext();
+			const { onInvalidate } = await importInvalidation();
+			let release!: () => void;
+			const order: string[] = [];
+			onInvalidate(
+				'loans',
+				() =>
+					new Promise<void>((resolve) => {
+						release = () => {
+							order.push('refreshed');
+							resolve();
+						};
+					})
+			);
+			let seen!: Promise<void>;
+
+			await txContext.startFlow(request, oneStep(), {
+				onSuccess: (refreshed) => {
+					seen = refreshed.then(() => {
+						order.push('callback saw it');
+					});
+				}
+			});
+			expect(order).toEqual([]);
+			release();
+			await seen;
+
+			expect(order).toEqual(['refreshed', 'callback saw it']);
+		});
+
+		it('keeps the flow successful when a refresh fails', async () => {
+			const txContext = await importContext();
+			const { onInvalidate } = await importInvalidation();
+			const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+			onInvalidate('loans', () => Promise.reject(new Error('read failed')));
+
+			const ok = await txContext.startFlow(request, oneStep());
+			await vi.waitFor(() => expect(consoleError).toHaveBeenCalled());
+
+			expect(ok).toBe(true);
+			expect(txContext.flow?.status).toBe('success');
+			consoleError.mockRestore();
+		});
+	});
+
 	// Regression for the fresh-submit path. executeSteps used to discard the
 	// receipt returned by waitForTransactionReceipt and mark the step
 	// successful unconditionally. Because viem resolves (rather than throws)

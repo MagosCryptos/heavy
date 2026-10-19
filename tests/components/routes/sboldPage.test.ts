@@ -139,7 +139,7 @@ describe('sBOLD page', () => {
 			const web3 = await import('#lib/web3/index.js');
 			const reads = vi.mocked(web3.readBoldBalance).mock.calls.length;
 			(sbold.fetchAll as ReturnType<typeof vi.fn>).mockClear();
-			startFlow.mock.calls[0]![2]!.onSuccess!();
+			startFlow.mock.calls[0]![2]!.onSuccess!(Promise.resolve());
 
 			await vi.waitFor(() =>
 				expect(vi.mocked(web3.readBoldBalance).mock.calls.length).toBe(reads + 1)

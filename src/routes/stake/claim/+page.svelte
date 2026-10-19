@@ -73,7 +73,7 @@
 				account
 			};
 			const flowDef = getClaimStakingRewardsFlowDefinition(request);
-			await txContext.startFlow(request, flowDef, { onSuccess: loadRewards });
+			await txContext.startFlow(request, flowDef, { onSuccess: () => loadRewards() });
 		});
 	}
 </script>

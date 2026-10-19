@@ -154,7 +154,7 @@ describe('StakeActionForm', () => {
 			const web3 = await import('#lib/web3/index.js');
 			const reads = vi.mocked(web3.readLqtyBalance).mock.calls.length;
 			vi.mocked(governance.refresh).mockClear();
-			startFlow.mock.calls[0]![2]!.onSuccess!();
+			startFlow.mock.calls[0]![2]!.onSuccess!(Promise.resolve());
 
 			await vi.waitFor(() =>
 				expect(vi.mocked(web3.readLqtyBalance).mock.calls.length).toBe(reads + 1)

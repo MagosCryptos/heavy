@@ -22,17 +22,25 @@ import { isSimulationRevert, noteMinedBlock } from './write.js';
 import { describeTxError, QuoteMovedError } from './errors.js';
 import { awaitMined, judgeReplacement } from './mining.js';
 import { reconcileStoredHash, judgeSafeExecution } from './stepResume.js';
+import { invalidate, type DataTag } from '#lib/utils/invalidation.js';
+import { invalidationsFor } from './invalidations.js';
 
 /** What a caller can attach to a flow when it starts it. */
 export interface StartFlowOptions {
 	/**
 	 * Runs once, when the flow completes. That includes a completion through
-	 * retry(), after startFlow has already returned false, so a form reset and
-	 * the refresh of whatever the transaction changed belong here rather than
-	 * after `await startFlow(…)`. It also runs after the page that started the
-	 * flow has been left, since the modal outlives it.
+	 * retry(), after startFlow has already returned false, so a form reset
+	 * belongs here rather than after `await startFlow(…)`. It also runs after
+	 * the page that started the flow has been left, since the modal outlives
+	 * it.
+	 *
+	 * Reading again what the transaction changed is not this callback's job:
+	 * the flow's id names the kinds of data it changes (invalidations.ts), and
+	 * whatever holds them has registered a refresh (utils/invalidation.ts).
+	 * `refreshed` settles once those refreshes have, for a callback that needs
+	 * the new figures, such as a form re-seeded from them.
 	 */
-	onSuccess?: () => unknown;
+	onSuccess?: (refreshed: Promise<void>) => unknown;
 	/**
 	 * A summary to confirm before step 1. The modal shows it with Confirm and
 	 * Cancel, and nothing is sent until Confirm. For figures the user should
@@ -50,7 +58,10 @@ class TxContextStore {
 	private _stepDefs: TxStepDefinition[] = [];
 
 	// The active flow's success callback, kept for the same reason
-	private _onSuccess: (() => unknown) | undefined;
+	private _onSuccess: ((refreshed: Promise<void>) => unknown) | undefined;
+
+	// The kinds of data the active flow changes, read again when it succeeds
+	private _invalidates: readonly DataTag[] = [];
 
 	// The signer the active flow was built for. Every request names the account
 	// its arguments were prepared for (an open passes `owner: request.account`),
@@ -206,6 +217,7 @@ class TxContextStore {
 		this.isOpen = true;
 		this._stepDefs = activeSteps.map((s) => s.def);
 		this._onSuccess = options.onSuccess;
+		this._invalidates = invalidationsFor(request.flowId);
 
 		if (options.review) {
 			const confirmed = await new Promise<boolean>((settle) => (this._settleReview = settle));
@@ -236,6 +248,7 @@ class TxContextStore {
 		const flow = this._flow;
 		if (!flow) return;
 		const onSuccess = this._onSuccess;
+		const invalidates = this._invalidates;
 
 		// Claim this run. Bumping the epoch detaches any loop already running,
 		// and lets onWalletContextChange stop this one without nulling _flow —
@@ -293,7 +306,7 @@ class TxContextStore {
 		// All steps completed successfully
 		if (this.isStale(flow, epoch)) return;
 		flow.status = 'success';
-		runSuccessCallback(onSuccess);
+		runSuccessCallback(onSuccess, invalidate(invalidates));
 	}
 
 	/**
@@ -622,6 +635,7 @@ class TxContextStore {
 			this._flow = null;
 			this._stepDefs = [];
 			this._onSuccess = undefined;
+			this._invalidates = [];
 			this._signer = null;
 		}
 	}
@@ -636,6 +650,7 @@ class TxContextStore {
 		this._flow = null;
 		this._stepDefs = [];
 		this._onSuccess = undefined;
+		this._invalidates = [];
 		this._signer = null;
 	}
 }
@@ -645,10 +660,13 @@ class TxContextStore {
  * transaction has landed, and a refresh that throws must not turn that into
  * an error on screen.
  */
-function runSuccessCallback(onSuccess: (() => unknown) | undefined) {
+function runSuccessCallback(
+	onSuccess: ((refreshed: Promise<void>) => unknown) | undefined,
+	refreshed: Promise<void>
+) {
 	if (!onSuccess) return;
 	try {
-		const result = onSuccess();
+		const result = onSuccess(refreshed);
 		if (result instanceof Promise) {
 			result.catch((e) => console.error('Flow success callback failed:', e));
 		}
