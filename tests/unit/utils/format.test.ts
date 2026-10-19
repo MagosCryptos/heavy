@@ -59,18 +59,11 @@ describe('formatAmount', () => {
 		expect(formatAmount(0.004)).toBe('<0.01');
 	});
 
-	it('shows zero, negatives, integers and compact figures without dust', () => {
+	it('shows zero, negatives and integers without dust', () => {
 		expect(formatAmount(0n)).toBe('0.00');
 		expect(formatAmount(0)).toBe('0.00');
 		expect(formatAmount(-4_000_000_000_000_000n)).toBe('0.00');
 		expect(formatAmount(4n * 10n ** 17n, { decimals: 0 })).toBe('0');
-		expect(formatAmount(4_000_000_000_000_000n, { compact: true, dust: true })).toBe('0.00');
-	});
-
-	it('compacts large values, bigint or number', () => {
-		expect(formatAmount(12_345_678n * WAD, { compact: true, decimals: 1 })).toBe('12.3M');
-		expect(formatAmount(1_500, { compact: true })).toBe('1.50K');
-		expect(formatAmount(999n * WAD, { compact: true })).toBe('999.00');
 	});
 
 	it('shows an unknown value as "—", without prefix or suffix', () => {

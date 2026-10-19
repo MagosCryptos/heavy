@@ -11,24 +11,13 @@
 		decimals?: number;
 		prefix?: string;
 		suffix?: string;
-		compact?: boolean;
 		size?: 'sm' | 'md' | 'lg';
 	}
 
-	let {
-		value,
-		units = 18,
-		decimals = 2,
-		prefix = '',
-		suffix = '',
-		compact = false,
-		size = 'md'
-	}: Props = $props();
+	let { value, units = 18, decimals = 2, prefix = '', suffix = '', size = 'md' }: Props = $props();
 
 	const parts = $derived(
-		value === null || value === undefined
-			? null
-			: formatAmountParts(value, { decimals, units, compact })
+		value === null || value === undefined ? null : formatAmountParts(value, { decimals, units })
 	);
 	// A positive value that rounds to zero reads "<0.01" (or "<$0.01")
 	const shownPrefix = $derived(parts?.dust && prefix ? `<${prefix}` : prefix);

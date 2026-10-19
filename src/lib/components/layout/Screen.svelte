@@ -7,10 +7,9 @@
 		documentTitle?: string;
 		subtitle?: string;
 		children: Snippet;
-		actions?: Snippet;
 	}
 
-	let { title = '', documentTitle = '', subtitle = '', children, actions }: Props = $props();
+	let { title = '', documentTitle = '', subtitle = '', children }: Props = $props();
 
 	// Every page names its tab, history entry and bookmark by its heading
 	const tabTitle = $derived([documentTitle || title, 'MagosCryptos'].filter(Boolean).join(' - '));
@@ -21,7 +20,7 @@
 </svelte:head>
 
 <main class="screen" id="main-content" tabindex="-1">
-	{#if title || actions}
+	{#if title}
 		<div class="header">
 			<div class="titles">
 				{#if title}
@@ -31,11 +30,6 @@
 					<p class="subtitle">{subtitle}</p>
 				{/if}
 			</div>
-			{#if actions}
-				<div class="actions">
-					{@render actions()}
-				</div>
-			{/if}
 		</div>
 	{/if}
 	<div class="content">
@@ -81,12 +75,6 @@
 		font-size: var(--text-base);
 		color: var(--color-content-alt);
 		margin: 0;
-	}
-
-	.actions {
-		display: flex;
-		align-items: center;
-		gap: var(--space-12);
 	}
 
 	.content {

@@ -33,14 +33,13 @@ describe('TokenAmount', () => {
 		unmount(hidden);
 	});
 
-	it('applies decimals formatting', () => {
+	it('shows four decimals', () => {
 		const target = document.createElement('div');
 		const component = mount(TokenAmount, {
 			target,
 			props: {
 				value: 1.23456789,
-				symbol: 'ETH',
-				decimals: 4
+				symbol: 'ETH'
 			}
 		});
 

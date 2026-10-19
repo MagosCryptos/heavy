@@ -5,13 +5,12 @@
 		label: string;
 		children: Snippet;
 		secondary?: string;
-		highlight?: boolean;
 	};
 
-	let { label, children, secondary = '', highlight = false }: Props = $props();
+	let { label, children, secondary = '' }: Props = $props();
 </script>
 
-<div class="stat-card" class:highlight>
+<div class="stat-card">
 	<span class="label">{label}</span>
 	<div class="value">
 		{@render children()}
@@ -30,11 +29,6 @@
 		background-color: var(--color-surface);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-lg);
-	}
-
-	.stat-card.highlight {
-		background-color: rgba(75, 110, 245, 0.1);
-		border-color: rgba(75, 110, 245, 0.3);
 	}
 
 	.label {

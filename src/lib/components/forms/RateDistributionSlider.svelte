@@ -6,9 +6,6 @@
 	interface Props {
 		value?: string;
 		branchId: BranchId;
-		min?: number;
-		max?: number;
-		step?: number;
 		disabled?: boolean;
 		// Current redemption risk, used to colour the handle.
 		risk?: 'low' | 'medium' | 'high' | null;
@@ -18,13 +15,16 @@
 	let {
 		value = $bindable(''),
 		branchId,
-		min = 0.5,
-		max = 25,
-		step = 0.1,
 		disabled = false,
 		risk = null,
 		onchange
 	}: Props = $props();
+
+	// The slider covers the rates from 0.5% to 25% in steps of 0.1 (the field
+	// beside it takes up to 250%)
+	const min = 0.5;
+	const max = 25;
+	const step = 0.1;
 
 	// Debt distribution across rate brackets, ascending by rate.
 	const bars = $derived(protocolStats.getRateChartData(branchId) ?? []);
@@ -61,7 +61,7 @@
 	}
 
 	function commit(rate: number) {
-		value = step < 1 ? rate.toFixed(1) : String(Math.round(rate));
+		value = rate.toFixed(1);
 		onchange?.(value);
 	}
 
@@ -71,7 +71,7 @@
 	function move(e: PointerEvent) {
 		const rate = rateFromClientX(e.clientX);
 		if (e.pointerType === 'mouse') commit(rate);
-		else pending = step < 1 ? Number(rate.toFixed(1)) : Math.round(rate);
+		else pending = Number(rate.toFixed(1));
 	}
 
 	function onPointerDown(e: PointerEvent) {

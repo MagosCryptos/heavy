@@ -8,10 +8,6 @@
 		ariaLabel?: string;
 		error?: string;
 		disabled?: boolean;
-		readonly?: boolean;
-		id?: string;
-		oninput?: (e: Event) => void;
-		onchange?: (e: Event) => void;
 	}
 
 	let {
@@ -21,18 +17,14 @@
 		label = '',
 		ariaLabel = '',
 		error = '',
-		disabled = false,
-		readonly = false,
-		id = '',
-		oninput,
-		onchange
+		disabled = false
 	}: Props = $props();
 
 	// $props.id() is stable across SSR and hydration (unlike Math.random),
 	// so the label's `for` keeps matching the input after hydration.
 	const uid = $props.id();
-	const inputId = $derived(id || uid);
-	const errorId = $derived(`${inputId}-error`);
+	const inputId = uid;
+	const errorId = `${uid}-error`;
 </script>
 
 <div class="input-wrapper" class:has-error={error}>
@@ -48,10 +40,7 @@
 		aria-invalid={error ? 'true' : undefined}
 		aria-describedby={error ? errorId : undefined}
 		{disabled}
-		{readonly}
 		bind:value
-		{oninput}
-		{onchange}
 	/>
 	{#if error}
 		<span class="error" id={errorId} role="alert">{error}</span>

@@ -24,11 +24,7 @@
 		return routeId === section || !!routeId?.startsWith(section + '/');
 	}
 
-	interface Props {
-		navItems?: NavItem[];
-	}
-
-	const defaultNavItems: NavItem[] = [
+	const navItems: NavItem[] = [
 		{ label: 'Home', path: '/', icon: 'dashboard' },
 		{ label: 'Borrow', path: 'borrow/eth/', icon: 'borrow' },
 		{ label: 'Multiply', path: 'multiply/eth/', icon: 'multiply' },
@@ -37,8 +33,6 @@
 		{ label: 'Redeem', path: 'redeem/', icon: 'redeem' },
 		{ label: 'Account', path: 'account/', icon: 'account' }
 	];
-
-	let { navItems = defaultNavItems }: Props = $props();
 </script>
 
 <nav class="bottombar">

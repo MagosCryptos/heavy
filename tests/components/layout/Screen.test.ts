@@ -67,7 +67,7 @@ describe('Screen', () => {
 		unmount(component);
 	});
 
-	it('renders the page content, with no header without a title or actions', () => {
+	it('renders the page content, with no header without a title', () => {
 		const target = document.createElement('div');
 		const component = mount(Screen, { target, props: { children: text('Content') } });
 

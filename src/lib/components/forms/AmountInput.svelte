@@ -11,8 +11,6 @@
 		placeholder?: string;
 		error?: string;
 		disabled?: boolean;
-		onchange?: (value: string) => void;
-		onmax?: () => void;
 	}
 
 	let {
@@ -23,9 +21,7 @@
 		maxValue = '',
 		placeholder = '0.00',
 		error = '',
-		disabled = false,
-		onchange,
-		onmax
+		disabled = false
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -39,15 +35,12 @@
 	function handleInput(e: Event) {
 		const target = e.target as HTMLInputElement;
 		value = target.value;
-		onchange?.(value);
 	}
 
 	function handleMax() {
 		if (maxValue) {
 			value = maxValue;
-			onchange?.(maxValue);
 		}
-		onmax?.();
 	}
 </script>
 

@@ -23,7 +23,6 @@
 		// its rate constraints and current rate.
 		onDelegateChange?: (delegate: Delegate) => void;
 		onchange?: (value: string) => void;
-		onmodechange?: (mode: 'manual' | 'delegate') => void;
 	}
 
 	let {
@@ -36,8 +35,7 @@
 		branchId,
 		debt,
 		onDelegateChange,
-		onchange,
-		onmodechange
+		onchange
 	}: Props = $props();
 
 	let showDelegateModal = $state(false);
@@ -130,7 +128,6 @@
 
 	function setMode(newMode: 'manual' | 'delegate') {
 		mode = newMode;
-		onmodechange?.(newMode);
 	}
 </script>
 

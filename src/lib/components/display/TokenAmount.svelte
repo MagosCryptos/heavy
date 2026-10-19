@@ -3,25 +3,14 @@
 	import Amount from './Amount.svelte';
 
 	interface Props {
-		/** A raw bigint (with `units` decimals) is formatted exactly; see Amount */
+		/** A raw bigint (18 decimals) is formatted exactly, to four places; see Amount */
 		value: bigint | number | null | undefined;
-		units?: number;
 		symbol: string;
-		decimals?: number;
 		showIcon?: boolean;
 		size?: 'sm' | 'md' | 'lg';
-		secondaryValue?: string;
 	}
 
-	let {
-		value,
-		units = 18,
-		symbol,
-		decimals = 4,
-		showIcon = true,
-		size = 'md',
-		secondaryValue = ''
-	}: Props = $props();
+	let { value, symbol, showIcon = true, size = 'md' }: Props = $props();
 
 	const iconSize = $derived(size === 'lg' ? 'md' : 'sm');
 </script>
@@ -31,12 +20,9 @@
 		{#if showIcon}
 			<TokenIcon {symbol} size={iconSize} />
 		{/if}
-		<Amount {value} {units} {decimals} {size} />
+		<Amount {value} decimals={4} {size} />
 		<span class="symbol">{symbol}</span>
 	</div>
-	{#if secondaryValue}
-		<span class="secondary">{secondaryValue}</span>
-	{/if}
 </div>
 
 <style>
@@ -67,10 +53,5 @@
 
 	.lg .symbol {
 		font-size: var(--text-lg);
-	}
-
-	.secondary {
-		font-size: var(--text-sm);
-		color: var(--color-content-alt);
 	}
 </style>

@@ -6,10 +6,9 @@
 	type Props = {
 		status: LoanStatus;
 		acknowledged?: boolean;
-		onchange?: (acknowledged: boolean) => void;
 	};
 
-	let { status, acknowledged = $bindable(false), onchange }: Props = $props();
+	let { status, acknowledged = $bindable(false) }: Props = $props();
 
 	const showWarning = $derived(status === 'at-risk');
 	const showError = $derived(isPastLiquidation(status));
@@ -34,7 +33,6 @@
 			<Checkbox
 				bind:checked={acknowledged}
 				label="I understand the liquidation risk and want to proceed"
-				{onchange}
 			/>
 		</div>
 	</div>

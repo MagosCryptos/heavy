@@ -16,9 +16,6 @@
 				return '✓';
 			case 'error':
 				return '✕';
-			case 'pending':
-			case 'confirming':
-				return '';
 			default:
 				return (index + 1).toString();
 		}

@@ -16,7 +16,6 @@
 	}
 
 	interface Props {
-		collaterals?: Collateral[];
 		value?: string;
 		label?: string;
 		disabled?: boolean;
@@ -37,22 +36,20 @@
 	}
 
 	let {
-		collaterals: collateralsProp,
 		value = $bindable('ETH'),
 		label = 'Collateral',
 		disabled = false,
 		onchange
 	}: Props = $props();
 
-	// Without a list from the caller, each branch shows its live average
-	// borrow rate from the stats API, and nothing until that has loaded
+	// Each branch shows its live average borrow rate from the stats API, and
+	// nothing until that has loaded
 	const collaterals = $derived(
-		collateralsProp ??
-			defaultCollaterals.map((c) => {
-				const withLtv = { ...c, maxLtv: maxLtvOf(c.symbol) };
-				const rate = liquityStats.getAvgInterestRate(c.symbol.toUpperCase() as CollateralSymbol);
-				return rate === null ? withLtv : { ...withLtv, avgRate: `${rate.toFixed(1)}%` };
-			})
+		defaultCollaterals.map((c) => {
+			const withLtv = { ...c, maxLtv: maxLtvOf(c.symbol) };
+			const rate = liquityStats.getAvgInterestRate(c.symbol.toUpperCase() as CollateralSymbol);
+			return rate === null ? withLtv : { ...withLtv, avgRate: `${rate.toFixed(1)}%` };
+		})
 	);
 
 	let isOpen = $state(false);

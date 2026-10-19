@@ -22,11 +22,7 @@
 		return routeId === section || !!routeId?.startsWith(section + '/');
 	}
 
-	interface Props {
-		navItems?: NavItem[];
-	}
-
-	const defaultNavItems: NavItem[] = [
+	const navItems: NavItem[] = [
 		{ label: 'Dashboard', path: '/' },
 		{ label: 'Borrow', path: 'borrow/eth/' },
 		{ label: 'Multiply', path: 'multiply/eth/' },
@@ -35,8 +31,6 @@
 		{ label: 'Redeem', path: 'redeem/' },
 		{ label: 'Account', path: 'account/' }
 	];
-
-	let { navItems = defaultNavItems }: Props = $props();
 
 	function handleConnect() {
 		wallet.connect();

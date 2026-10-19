@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 
 	interface Props {
-		variant?: 'primary' | 'secondary' | 'tertiary' | 'positive' | 'negative';
+		variant?: 'primary' | 'secondary' | 'tertiary' | 'negative';
 		size?: 'sm' | 'md' | 'lg';
 		disabled?: boolean;
 		type?: 'button' | 'submit' | 'reset';
@@ -94,15 +94,6 @@
 
 	.tertiary:hover:not(:disabled) {
 		background-color: var(--color-surface-secondary);
-	}
-
-	.positive {
-		background-color: var(--color-positive-text);
-		color: white;
-	}
-
-	.positive:hover:not(:disabled) {
-		filter: brightness(0.9);
 	}
 
 	.negative {
