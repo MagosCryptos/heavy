@@ -83,6 +83,25 @@ describe('Open Leverage Flow', () => {
 		]);
 	});
 
+	it('approves exactly the collateral to the branch’s LST zapper, which pulls it', async () => {
+		mockReadContract.mockResolvedValueOnce(0n); // allowance
+		const { getOpenLeverageSteps } = await import('#lib/transactions/flows/leverage.js');
+
+		const steps = await getOpenLeverageSteps({ ...baseRequest, branchId: 2 });
+		await steps[0]!.execute();
+
+		expect(mockReadContract.mock.calls[0]![1]).toMatchObject({
+			address: contractAddress('CollToken', 2),
+			functionName: 'allowance',
+			args: [ACCOUNT, contractAddress('LeverageLSTZapper', 2)]
+		});
+		expect(mockWriteContract.mock.calls[0]![1]).toMatchObject({
+			address: contractAddress('CollToken', 2),
+			functionName: 'approve',
+			args: [contractAddress('LeverageLSTZapper', 2), baseRequest.collateralAmount]
+		});
+	});
+
 	it('opens at the first index the account has never used', async () => {
 		// A plain borrow on this branch already took index 0, through the same
 		// zapper, so starting there reverts with TroveExists

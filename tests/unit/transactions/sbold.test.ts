@@ -64,37 +64,6 @@ describe('sBOLD flows', () => {
 		vi.resetModules();
 	});
 
-	describe('needsBoldApprovalForSbold', () => {
-		it("reads the account's BOLD allowance to the vault", async () => {
-			mockReadContract.mockResolvedValue(AMOUNT - 1n);
-			const { needsBoldApprovalForSbold } = await import('#lib/transactions/flows/sbold.js');
-			const { getProtocolContract } = await import('#lib/web3/index.js');
-
-			expect(await needsBoldApprovalForSbold(ACCOUNT, AMOUNT)).toBe(true);
-			expect(mockReadContract.mock.calls[0]![1]).toMatchObject({
-				address: getProtocolContract('BoldToken').address,
-				functionName: 'allowance',
-				args: [ACCOUNT, SBOLD]
-			});
-		});
-
-		it('is not needed when the allowance covers the amount', async () => {
-			mockReadContract.mockResolvedValue(AMOUNT);
-			const { needsBoldApprovalForSbold } = await import('#lib/transactions/flows/sbold.js');
-
-			expect(await needsBoldApprovalForSbold(ACCOUNT, AMOUNT)).toBe(false);
-		});
-
-		it('is never needed, and reads nothing, when sBOLD is off', async () => {
-			vi.resetModules();
-			mockModules('');
-			const { needsBoldApprovalForSbold } = await import('#lib/transactions/flows/sbold.js');
-
-			expect(await needsBoldApprovalForSbold(ACCOUNT, AMOUNT)).toBe(false);
-			expect(mockReadContract).not.toHaveBeenCalled();
-		});
-	});
-
 	describe('getSboldDepositSteps', () => {
 		const request = {
 			flowId: 'sboldDeposit',
@@ -102,6 +71,40 @@ describe('sBOLD flows', () => {
 			boldAmount: AMOUNT,
 			expectedSbold: SHARES
 		} as const;
+
+		it("reads the account's BOLD allowance to the vault", async () => {
+			vaultAnswers({ allowance: AMOUNT - 1n });
+			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
+			const { getProtocolContract } = await import('#lib/web3/index.js');
+
+			await getSboldDepositSteps(request);
+
+			expect(mockReadContract.mock.calls[0]![1]).toMatchObject({
+				address: getProtocolContract('BoldToken').address,
+				functionName: 'allowance',
+				args: [ACCOUNT, SBOLD]
+			});
+		});
+
+		it('only deposits when the allowance covers the amount', async () => {
+			vaultAnswers({ allowance: AMOUNT, previewDeposit: SHARES });
+			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
+
+			const steps = await getSboldDepositSteps(request);
+
+			expect(steps.map((s) => s.id)).toEqual(['deposit']);
+		});
+
+		it('asks for no approval, and reads no allowance, when sBOLD is off', async () => {
+			vi.resetModules();
+			mockModules('');
+			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
+
+			const steps = await getSboldDepositSteps(request);
+
+			expect(steps.map((s) => s.id)).toEqual(['deposit']);
+			expect(mockReadContract).not.toHaveBeenCalled();
+		});
 
 		it('approves exactly the deposit amount to the vault, then deposits it', async () => {
 			vaultAnswers({ allowance: 0n, previewDeposit: SHARES });

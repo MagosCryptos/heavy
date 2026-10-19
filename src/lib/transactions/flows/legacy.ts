@@ -18,7 +18,7 @@ import { wagmiConfig } from '#lib/web3/index.js';
 import { requireResults } from '#lib/web3/results.js';
 import { LegacyRefusal, legacyCloseBlocker, readLegacyClose } from '#lib/legacy/positions.js';
 import { sendChecked } from '../write.js';
-import { approveToken, needsApproval } from '../approvals.js';
+import { approvalSteps } from '../approvals.js';
 import { defineFlow } from '../defineFlow.js';
 import type {
 	LegacyCloseTroveRequest,
@@ -52,13 +52,16 @@ export async function getLegacyCloseTroveSteps(
 		// The zapper pulls the whole debt with transferFrom, interest included
 		// up to the closing block: 10% headroom, as the current close does
 		const approveAmount = trove.debt + trove.debt / 10n;
-		if (await needsApproval(LEGACY.BOLD_TOKEN, request.account, zapper, approveAmount)) {
-			steps.push({
+		steps.push(
+			...(await approvalSteps({
 				id: 'approveLegacyBold',
 				label: 'Approve legacy BOLD',
-				execute: () => approveToken(request.account, LEGACY.BOLD_TOKEN, zapper, approveAmount)
-			});
-		}
+				token: LEGACY.BOLD_TOKEN,
+				account: request.account,
+				spender: zapper,
+				amount: approveAmount
+			}))
+		);
 		steps.push({
 			id: 'closeLegacyTrove',
 			label: 'Close loan',

@@ -7,7 +7,7 @@
 
 import { getProtocolContract } from '#lib/web3/index.js';
 import { sendChecked } from '../write.js';
-import { needsApproval, approveToken } from '../approvals.js';
+import { approvalSteps } from '../approvals.js';
 import { defineFlow } from '../defineFlow.js';
 import type { RedeemBoldRequest, TxStepDefinition } from '../types.js';
 
@@ -29,27 +29,16 @@ export async function getRedeemBoldSteps(request: RedeemBoldRequest): Promise<Tx
 	const boldToken = getProtocolContract('BoldToken');
 
 	// RedemptionHelper pulls the BOLD from the caller, so it is the spender
-	const needsBoldApproval = await needsApproval(
-		boldToken.address,
-		request.account,
-		redemptionHelper.address,
-		request.amount
-	);
-
-	if (needsBoldApproval) {
-		steps.push({
+	steps.push(
+		...(await approvalSteps({
 			id: 'approve',
 			label: 'Approve BOLD',
-			execute: async () => {
-				return approveToken(
-					request.account,
-					boldToken.address,
-					redemptionHelper.address,
-					request.amount
-				);
-			}
-		});
-	}
+			token: boldToken.address,
+			account: request.account,
+			spender: redemptionHelper.address,
+			amount: request.amount
+		}))
+	);
 
 	// Redeem step
 	steps.push({
@@ -57,9 +46,7 @@ export async function getRedeemBoldSteps(request: RedeemBoldRequest): Promise<Tx
 		label: 'Redeem BOLD',
 		// The fee and the floors are the preview's
 		quoteBound: true,
-		execute: async () => {
-			return executeRedeem(request);
-		}
+		execute: () => executeRedeem(request)
 	});
 
 	return steps;

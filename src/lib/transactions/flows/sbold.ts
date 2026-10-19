@@ -3,6 +3,7 @@
 import { readContract } from '@wagmi/core';
 import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
 import { sendChecked } from '../write.js';
+import { approvalSteps } from '../approvals.js';
 import { QuoteMovedError } from '../errors.js';
 import { formatSbold, getSboldContract, isSboldEnabled, SBOLD_ADDRESS } from '#lib/sbold/index.js';
 import { defineFlow } from '../defineFlow.js';
@@ -19,48 +20,6 @@ function belowTolerance(now: bigint, shown: bigint): boolean {
 }
 
 /**
- * Check if BOLD approval is needed for SBOLD deposit
- */
-export async function needsBoldApprovalForSbold(
-	account: `0x${string}`,
-	amount: bigint
-): Promise<boolean> {
-	if (!isSboldEnabled() || !SBOLD_ADDRESS) {
-		return false;
-	}
-
-	const boldToken = getProtocolContract('BoldToken');
-
-	const allowance = await readContract(wagmiConfig, {
-		...boldToken,
-		functionName: 'allowance',
-		args: [account, SBOLD_ADDRESS]
-	});
-
-	return allowance < amount;
-}
-
-/**
- * Approve BOLD for SBOLD vault: the exact deposit amount, as upstream does.
- * This was the one unlimited approval in the app, leaving the vault able to
- * pull the wallet's whole BOLD balance for good.
- */
-async function approveBoldForSbold(account: `0x${string}`, amount: bigint): Promise<`0x${string}`> {
-	if (!isSboldEnabled() || !SBOLD_ADDRESS) {
-		throw new Error('SBOLD is not enabled');
-	}
-
-	const boldToken = getProtocolContract('BoldToken');
-
-	return sendChecked({
-		...boldToken,
-		account,
-		functionName: 'approve',
-		args: [SBOLD_ADDRESS, amount]
-	});
-}
-
-/**
  * Build steps for SBOLD deposit
  */
 export async function getSboldDepositSteps(
@@ -68,26 +27,27 @@ export async function getSboldDepositSteps(
 ): Promise<TxStepDefinition[]> {
 	const steps: TxStepDefinition[] = [];
 
-	// Check if BOLD approval is needed
-	const needsApproval = await needsBoldApprovalForSbold(request.account, request.boldAmount);
-
-	if (needsApproval) {
-		steps.push({
-			id: 'approve',
-			label: 'Approve BOLD',
-			execute: async () => {
-				return approveBoldForSbold(request.account, request.boldAmount);
-			}
-		});
+	// The exact deposit amount, as upstream does: the one unlimited approval
+	// in the app once left the vault able to pull the wallet's whole BOLD
+	// balance for good
+	if (isSboldEnabled() && SBOLD_ADDRESS) {
+		steps.push(
+			...(await approvalSteps({
+				id: 'approve',
+				label: 'Approve BOLD',
+				token: getProtocolContract('BoldToken').address,
+				account: request.account,
+				spender: SBOLD_ADDRESS,
+				amount: request.boldAmount
+			}))
+		);
 	}
 
 	// Deposit step
 	steps.push({
 		id: 'deposit',
 		label: 'Deposit BOLD for sBOLD',
-		execute: async () => {
-			return executeSboldDeposit(request);
-		}
+		execute: () => executeSboldDeposit(request)
 	});
 
 	return steps;
@@ -129,9 +89,7 @@ export async function getSboldRedeemSteps(
 		{
 			id: 'redeem',
 			label: 'Redeem sBOLD for BOLD',
-			execute: async () => {
-				return executeSboldRedeem(request);
-			}
+			execute: () => executeSboldRedeem(request)
 		}
 	];
 }

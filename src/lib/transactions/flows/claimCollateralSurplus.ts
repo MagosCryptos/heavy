@@ -38,9 +38,7 @@ export async function getClaimCollateralSurplusSteps(
 	steps.push({
 		id: 'claimCollateralSurplus',
 		label: 'Claim Collateral',
-		execute: async () => {
-			return executeClaimCollateralSurplus(request);
-		}
+		execute: () => executeClaimCollateralSurplus(request)
 	});
 
 	return steps;

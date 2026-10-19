@@ -135,15 +135,14 @@ export async function getClaimBribesSteps(
 		steps.push({
 			id: `claimBribe-${initiative}`,
 			label: `Claim from ${initiative.slice(0, 8)}...`,
-			execute: async () => {
-				return sendChecked({
+			execute: () =>
+				sendChecked({
 					account: request.account,
 					abi: BribeInitiative,
 					address: initiative,
 					functionName: 'claimBribes',
 					args: [claimData]
-				});
-			}
+				})
 		});
 	}
 

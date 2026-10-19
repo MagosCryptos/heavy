@@ -78,7 +78,8 @@ Multi-step transaction flows with approval handling:
 - `allocationArgs.ts` - The three lists `allocateLQTY` takes, one entry per initiative at the same position, built from `InitiativeAllocation` records (an initiative, `for` or `against`, an amount): a request and an unstake's re-vote carry the records, never the lists, so they can't differ in length, and an allocation of 0 (which the contract rejects as "voting nothing") is left out
 - A flow's `invalidates` - Which kinds of data (`DataTag`: balances, loans, branches, earn, stake, sbold, legacy) the flow changes; `defineFlow` requires it, so a flow added without it fails `bun run check`. `txContext` invalidates them when the flow succeeds (see Starting a Flow)
 - `hints.ts` - Sorted trove hint calculations for insertions
-- `approvals.ts` - ERC20 approval checking/execution
+- `approvals.ts` - `approvalSteps`: the step that approves a spender for exactly the amount the next step spends, or none when the allowance already covers it
+- `zapper.ts` - `getLeverageZapper`: the branch's zapper (WETH on the ETH branch, LST on the others), which a plain borrow opens through as well as a leveraged one
 - `permit.ts` - EIP-2612 permit signing. Staking LQTY from a plain account (no code, or an EIP-7702 delegation: `isPlainAccount` in `web3/safe.ts`) is one "Sign & stake" step, `depositLQTYViaPermit`; other accounts, and a wallet whose signature LQTY can't check, deploy the proxy, approve and stake
 
 ### Web3 Layer (`src/lib/web3/`)

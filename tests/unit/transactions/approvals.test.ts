@@ -22,128 +22,100 @@ vi.mock('#lib/web3/index.js', () => ({
 }));
 
 // Import after mocks
-import {
-	getAllowance,
-	needsApproval,
-	approveToken,
-	needsCollateralApproval,
-	approveCollateralForBorrowing
-} from '#lib/transactions/approvals.js';
+import { approvalSteps } from '#lib/transactions/approvals.js';
 
 const ACCOUNT = contractAddress('Account');
 // What the calls name, valid addresses since the write is encoded
 const TOKEN = contractAddress('Token');
-const OWNER = contractAddress('Owner');
 const SPENDER = contractAddress('Spender');
 
-describe('Approval Utilities', () => {
+const step = {
+	id: 'approve',
+	label: 'Approve TOKEN',
+	token: TOKEN,
+	spender: SPENDER,
+	amount: 1000n
+};
+
+describe('approvalSteps', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 	});
 
-	describe('getAllowance', () => {
-		it('reads allowance from contract', async () => {
-			mockReadContract.mockResolvedValue(1000000000000000000n);
+	it("reads the account's allowance of the spender", async () => {
+		mockReadContract.mockResolvedValue(0n);
 
-			const allowance = await getAllowance(TOKEN, OWNER, SPENDER);
+		await approvalSteps({ ...step, account: ACCOUNT });
 
-			expect(mockReadContract).toHaveBeenCalled();
-			expect(allowance).toBe(1000000000000000000n);
-		});
+		expect(mockReadContract).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				address: TOKEN,
+				functionName: 'allowance',
+				args: [ACCOUNT, SPENDER]
+			})
+		);
 	});
 
-	describe('needsApproval', () => {
-		it('returns true when allowance is less than amount', async () => {
-			mockReadContract.mockResolvedValue(500n);
+	it('is one step, named as asked, when the allowance is short', async () => {
+		mockReadContract.mockResolvedValue(999n);
 
-			const needs = await needsApproval(TOKEN, OWNER, SPENDER, 1000n);
+		const steps = await approvalSteps({ ...step, account: ACCOUNT });
 
-			expect(needs).toBe(true);
-		});
-
-		it('returns false when allowance is sufficient', async () => {
-			mockReadContract.mockResolvedValue(2000n);
-
-			const needs = await needsApproval(TOKEN, OWNER, SPENDER, 1000n);
-
-			expect(needs).toBe(false);
-		});
-
-		it('returns false when allowance equals amount', async () => {
-			mockReadContract.mockResolvedValue(1000n);
-
-			const needs = await needsApproval(TOKEN, OWNER, SPENDER, 1000n);
-
-			expect(needs).toBe(false);
-		});
+		expect(steps.map(({ id, label }) => ({ id, label }))).toEqual([
+			{ id: 'approve', label: 'Approve TOKEN' }
+		]);
 	});
 
-	describe('approveToken', () => {
-		it('submits the approval and returns the hash', async () => {
-			const mockHash = '0xhash123' as `0x${string}`;
-			mockWriteContract.mockResolvedValue(mockHash);
+	it('is no step when the allowance covers the amount, exactly or more', async () => {
+		mockReadContract.mockResolvedValue(1000n);
+		expect(await approvalSteps({ ...step, account: ACCOUNT })).toEqual([]);
 
-			const hash = await approveToken(ACCOUNT, TOKEN, SPENDER, 1000n);
-
-			expect(mockWriteContract).toHaveBeenCalledWith(
-				expect.anything(),
-				expect.objectContaining({
-					address: TOKEN,
-					functionName: 'approve',
-					args: [SPENDER, 1000n],
-					account: ACCOUNT
-				})
-			);
-			expect(hash).toBe(mockHash);
-		});
-
-		// Regression: approveToken used to await the receipt on the raw
-		// writeContract hash. Under a Safe that value is a safeTxHash, not a
-		// mined hash, so the wait hung before the transaction context could
-		// resolve it via waitForSafeTransaction — breaking every
-		// approval-dependent flow for Safe users. Receipt handling belongs to
-		// the context alone; a step only submits and returns.
-		it('does not wait for a receipt — the transaction context owns that', async () => {
-			mockWriteContract.mockResolvedValue('0xhash123' as `0x${string}`);
-
-			await approveToken(ACCOUNT, TOKEN, SPENDER, 1000n);
-
-			expect(mockWaitForTransactionReceipt).not.toHaveBeenCalled();
-		});
+		mockReadContract.mockResolvedValue(2000n);
+		expect(await approvalSteps({ ...step, account: ACCOUNT })).toEqual([]);
 	});
 
-	describe('needsCollateralApproval', () => {
-		it('checks collateral token allowance for BorrowerOperations', async () => {
-			mockReadContract.mockResolvedValue(0n);
+	it('approves exactly the amount, and returns the hash it was given', async () => {
+		mockReadContract.mockResolvedValue(0n);
+		const mockHash = '0xhash123' as `0x${string}`;
+		mockWriteContract.mockResolvedValue(mockHash);
+		const [approve] = await approvalSteps({ ...step, account: ACCOUNT });
 
-			const needs = await needsCollateralApproval(
-				1, // WSTETH branch
-				OWNER,
-				1000n
-			);
+		const hash = await approve!.execute();
 
-			expect(mockReadContract).toHaveBeenCalled();
-			expect(needs).toBe(true);
-		});
-
-		it('returns false when already approved', async () => {
-			mockReadContract.mockResolvedValue(10000n);
-
-			const needs = await needsCollateralApproval(1, OWNER, 1000n);
-
-			expect(needs).toBe(false);
-		});
+		expect(mockWriteContract).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({
+				address: TOKEN,
+				functionName: 'approve',
+				args: [SPENDER, 1000n],
+				account: ACCOUNT
+			})
+		);
+		expect(hash).toBe(mockHash);
 	});
 
-	describe('approveCollateralForBorrowing', () => {
-		it('approves collateral token for BorrowerOperations', async () => {
-			const mockHash = '0xapprove' as `0x${string}`;
-			mockWriteContract.mockResolvedValue(mockHash);
+	// Regression: the approval used to await the receipt on the raw write hash.
+	// Under a Safe that value is a safeTxHash, not a mined hash, so the wait
+	// hung before the transaction context could resolve it via
+	// waitForSafeTransaction — breaking every approval-dependent flow for Safe
+	// users. Receipt handling belongs to the context alone; a step only
+	// submits and returns.
+	it('does not wait for a receipt — the transaction context owns that', async () => {
+		mockReadContract.mockResolvedValue(0n);
+		mockWriteContract.mockResolvedValue('0xhash123' as `0x${string}`);
+		const [approve] = await approvalSteps({ ...step, account: ACCOUNT });
 
-			const hash = await approveCollateralForBorrowing(ACCOUNT, 1, 1000n);
+		await approve!.execute();
 
-			expect(mockWriteContract).toHaveBeenCalled();
-			expect(hash).toBe(mockHash);
-		});
+		expect(mockWaitForTransactionReceipt).not.toHaveBeenCalled();
+	});
+
+	it('reads, and writes nothing, until its step is run', async () => {
+		mockReadContract.mockResolvedValue(0n);
+
+		await approvalSteps({ ...step, account: ACCOUNT });
+
+		expect(mockWriteContract).not.toHaveBeenCalled();
 	});
 });

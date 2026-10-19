@@ -5,7 +5,8 @@ import { getBranchContract } from '#lib/web3/index.js';
 import { getBranch, isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write.js';
 import { getOpenTroveHints } from '../hints.js';
-import { needsCollateralApprovalForZapper, approveCollateralForZapper } from '../approvals.js';
+import { approvalSteps } from '../approvals.js';
+import { getLeverageZapper } from '../zapper.js';
 import { withOwnerIndexRetry } from '../retry.js';
 import { findFreeOwnerIndex } from '#lib/troves/ownerIndex.js';
 import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol.js';
@@ -23,35 +24,23 @@ export async function getOpenBorrowSteps(request: OpenBorrowRequest): Promise<Tx
 	// token approval). LST opens go through the LeverageLSTZapper, so the
 	// collateral is approved to the zapper (not BorrowerOperations).
 	if (!isWethBranch(request.branchId)) {
-		// Check if approval is needed
-		const needsApproval = await needsCollateralApprovalForZapper(
-			request.branchId,
-			request.account,
-			request.collateralAmount
-		);
-
-		if (needsApproval) {
-			steps.push({
+		steps.push(
+			...(await approvalSteps({
 				id: 'approve',
 				label: `Approve ${collSymbol}`,
-				execute: async () => {
-					return approveCollateralForZapper(
-						request.account,
-						request.branchId,
-						request.collateralAmount
-					);
-				}
-			});
-		}
+				token: getBranchContract(request.branchId, 'CollToken').address,
+				account: request.account,
+				spender: getLeverageZapper(request.branchId).address,
+				amount: request.collateralAmount
+			}))
+		);
 	}
 
 	// Open trove step
 	steps.push({
 		id: 'openTrove',
 		label: 'Open Position',
-		execute: async () => {
-			return executeOpenTrove(request);
-		}
+		execute: () => executeOpenTrove(request)
 	});
 
 	return steps;
@@ -72,10 +61,8 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 	// one reverts with TroveExists. Start at the first index never used, and
 	// keep the retry for an index taken between that read and submission
 	// (the pre-flight simulation reports TroveExists before the wallet).
-	const zapperAddress = isWethBranch(request.branchId)
-		? getBranchContract(request.branchId, 'LeverageWETHZapper').address
-		: getBranchContract(request.branchId, 'LeverageLSTZapper').address;
-	const firstFree = await findFreeOwnerIndex(request.branchId, zapperAddress, request.account);
+	const zapper = getLeverageZapper(request.branchId);
+	const firstFree = await findFreeOwnerIndex(request.branchId, zapper.address, request.account);
 
 	return withOwnerIndexRetry(firstFree, (ownerIndex) => {
 		const ownerIndexBn = BigInt(ownerIndex);
@@ -88,62 +75,36 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 		// ETH_GAS_COMPENSATION in WETH from the caller; each Zapper wraps the raw
 		// ETH sent as `value` to fund that gas deposit. A direct
 		// BorrowerOperations.openTrove would revert for callers holding no WETH.
-		if (isWethBranch(request.branchId)) {
-			// ETH branch - WETH zapper: collateral itself is the raw ETH `value`,
-			// so collAmount is 0 and value = collateral + gas compensation.
-			const zapper = getBranchContract(request.branchId, 'LeverageWETHZapper');
+		//
+		// ETH branch (WETH zapper): the collateral itself is the raw ETH `value`,
+		// so collAmount is 0 and value = collateral + gas compensation.
+		// LST branch (LST zapper): the collateral is pulled via transferFrom
+		// (approved to the zapper above) and passed as collAmount; value carries
+		// only the ETH gas compensation the zapper wraps to WETH.
+		const isEthBranch = isWethBranch(request.branchId);
 
-			return sendChecked({
-				...zapper,
-				account: request.account,
-				functionName: 'openTroveWithRawETH',
-				args: [
-					{
-						owner: request.account,
-						ownerIndex: ownerIndexBn,
-						collAmount: 0n, // Collateral sent as value
-						boldAmount: request.borrowAmount,
-						upperHint,
-						lowerHint,
-						annualInterestRate,
-						batchManager,
-						maxUpfrontFee: request.maxUpfrontFee,
-						addManager: zeroAddress,
-						removeManager: zeroAddress,
-						receiver: zeroAddress
-					}
-				],
-				value: request.collateralAmount + ETH_GAS_COMPENSATION
-			});
-		} else {
-			// LST branch - LST zapper: the LST collateral is pulled via
-			// transferFrom (approved to the zapper above) and passed as collAmount;
-			// value carries only the ETH gas compensation the zapper wraps to WETH.
-			const zapper = getBranchContract(request.branchId, 'LeverageLSTZapper');
-
-			return sendChecked({
-				...zapper,
-				account: request.account,
-				functionName: 'openTroveWithRawETH',
-				args: [
-					{
-						owner: request.account,
-						ownerIndex: ownerIndexBn,
-						collAmount: request.collateralAmount,
-						boldAmount: request.borrowAmount,
-						upperHint,
-						lowerHint,
-						annualInterestRate,
-						batchManager,
-						maxUpfrontFee: request.maxUpfrontFee,
-						addManager: zeroAddress,
-						removeManager: zeroAddress,
-						receiver: zeroAddress
-					}
-				],
-				value: ETH_GAS_COMPENSATION
-			});
-		}
+		return sendChecked({
+			...zapper,
+			account: request.account,
+			functionName: 'openTroveWithRawETH',
+			args: [
+				{
+					owner: request.account,
+					ownerIndex: ownerIndexBn,
+					collAmount: isEthBranch ? 0n : request.collateralAmount,
+					boldAmount: request.borrowAmount,
+					upperHint,
+					lowerHint,
+					annualInterestRate,
+					batchManager,
+					maxUpfrontFee: request.maxUpfrontFee,
+					addManager: zeroAddress,
+					removeManager: zeroAddress,
+					receiver: zeroAddress
+				}
+			],
+			value: isEthBranch ? request.collateralAmount + ETH_GAS_COMPENSATION : ETH_GAS_COMPENSATION
+		});
 	});
 }
 

@@ -1,166 +1,60 @@
-// Token approval utilities for ERC20 tokens
+// Token approvals for ERC20 tokens
 
 import { readContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, getProtocolContract } from '#lib/web3/index.js';
-import { sendChecked } from './write.js';
 import { erc20Abi } from 'viem';
-import type { Address, BranchId } from '#lib/types/index.js';
+import { wagmiConfig } from '#lib/web3/index.js';
+import type { Address } from '#lib/types/index.js';
+import { sendChecked } from './write.js';
+import type { TxStepDefinition } from './types.js';
 
 /**
- * Check current allowance for a token
+ * The step that approves `spender` for exactly `amount` of `token`, or no
+ * step when the allowance already covers it. Every approval in the app is for
+ * the exact amount the next step spends, as upstream does, never unlimited.
+ *
+ * The step submits only — it must not wait for the receipt. The transaction
+ * context is the single owner of receipt handling, and it does two things a
+ * step cannot: it resolves a Safe proposal hash through waitForSafeTransaction
+ * before waiting (under a Safe, the write returns a safeTxHash, not a mined
+ * hash, so waiting on it here hangs), and it checks the receipt status (viem
+ * resolves rather than throws on a mined revert). The context already awaits
+ * each step's receipt before advancing, so step ordering is unchanged.
  */
-export async function getAllowance(
-	tokenAddress: Address,
-	owner: Address,
-	spender: Address
-): Promise<bigint> {
-	return readContract(wagmiConfig, {
-		address: tokenAddress,
+export async function approvalSteps({
+	id,
+	label,
+	token,
+	account,
+	spender,
+	amount
+}: {
+	id: string;
+	label: string;
+	token: Address;
+	account: Address;
+	spender: Address;
+	amount: bigint;
+}): Promise<TxStepDefinition[]> {
+	const allowance = await readContract(wagmiConfig, {
+		address: token,
 		abi: erc20Abi,
 		functionName: 'allowance',
-		args: [owner, spender]
+		args: [account, spender]
 	});
-}
+	if (allowance >= amount) return [];
 
-/**
- * Check if approval is needed for the specified amount
- */
-export async function needsApproval(
-	tokenAddress: Address,
-	owner: Address,
-	spender: Address,
-	amount: bigint
-): Promise<boolean> {
-	const allowance = await getAllowance(tokenAddress, owner, spender);
-	return allowance < amount;
-}
-
-/**
- * Approve token spending.
- *
- * Submits only — it must not wait for the receipt. The transaction context is
- * the single owner of receipt handling, and it does two things this function
- * cannot: it resolves a Safe proposal hash through waitForSafeTransaction
- * before waiting (under a Safe, writeContract returns a safeTxHash, not a
- * mined hash, so waiting on it here hangs), and it checks the receipt status
- * (viem resolves rather than throws on a mined revert). The context already
- * awaits each step's receipt before advancing, so step ordering is unchanged.
- *
- * @param tokenAddress - Token contract address
- * @param spender - Address to approve
- * @param amount - Amount to approve. Required: every approval in the app is for
- *   the exact amount the next step spends, as upstream does, never unlimited
- * @returns Transaction hash (a safeTxHash under a Safe, resolved by the context)
- */
-export async function approveToken(
-	account: Address,
-	tokenAddress: Address,
-	spender: Address,
-	amount: bigint
-): Promise<`0x${string}`> {
-	return sendChecked({
-		address: tokenAddress,
-		abi: erc20Abi,
-		account,
-		functionName: 'approve',
-		args: [spender, amount]
-	});
-}
-
-/**
- * Approve BOLD token for a specific spender
- */
-export async function approveBold(
-	account: Address,
-	spender: Address,
-	amount: bigint
-): Promise<`0x${string}`> {
-	const boldToken = getProtocolContract('BoldToken');
-	return approveToken(account, boldToken.address, spender, amount);
-}
-
-/**
- * Approve collateral token for BorrowerOperations
- */
-export async function approveCollateralForBorrowing(
-	account: Address,
-	branchId: BranchId,
-	amount: bigint
-): Promise<`0x${string}`> {
-	const collToken = getBranchContract(branchId, 'CollToken');
-	const borrowerOps = getBranchContract(branchId, 'BorrowerOperations');
-	return approveToken(account, collToken.address, borrowerOps.address, amount);
-}
-
-/**
- * Check if collateral approval is needed for borrowing
- */
-export async function needsCollateralApproval(
-	branchId: BranchId,
-	owner: Address,
-	amount: bigint
-): Promise<boolean> {
-	const collToken = getBranchContract(branchId, 'CollToken');
-	const borrowerOps = getBranchContract(branchId, 'BorrowerOperations');
-	return needsApproval(collToken.address, owner, borrowerOps.address, amount);
-}
-
-/**
- * Check if collateral approval is needed for the branch Leverage Zapper.
- *
- * LST opens route through the LeverageLSTZapper (which wraps the raw-ETH gas
- * compensation to WETH and pulls the LST via transferFrom), so the collateral
- * must be approved to the zapper rather than to BorrowerOperations.
- */
-export async function needsCollateralApprovalForZapper(
-	branchId: BranchId,
-	owner: Address,
-	amount: bigint
-): Promise<boolean> {
-	const collToken = getBranchContract(branchId, 'CollToken');
-	const zapper = getBranchContract(branchId, 'LeverageLSTZapper');
-	return needsApproval(collToken.address, owner, zapper.address, amount);
-}
-
-/**
- * Approve collateral token for the branch Leverage Zapper (LST opens/leverage).
- */
-export async function approveCollateralForZapper(
-	account: Address,
-	branchId: BranchId,
-	amount: bigint
-): Promise<`0x${string}`> {
-	const collToken = getBranchContract(branchId, 'CollToken');
-	const zapper = getBranchContract(branchId, 'LeverageLSTZapper');
-	return approveToken(account, collToken.address, zapper.address, amount);
-}
-
-/**
- * Check if BOLD approval is needed for the branch Leverage Zapper (repayment
- * routed through the zapper, e.g. an ETH deposit-and-repay adjustment).
- *
- * The zapper pulls BOLD via transferFrom, so the allowance must target the
- * zapper — a direct BorrowerOperations call burns BOLD and needs no allowance.
- */
-export async function needsBoldApprovalForZapper(
-	branchId: BranchId,
-	owner: Address,
-	amount: bigint
-): Promise<boolean> {
-	const boldToken = getProtocolContract('BoldToken');
-	const zapper = getBranchContract(branchId, 'LeverageWETHZapper');
-	return needsApproval(boldToken.address, owner, zapper.address, amount);
-}
-
-/**
- * Approve BOLD for the branch Leverage Zapper (repayment routed through it).
- */
-export async function approveBoldForZapper(
-	account: Address,
-	branchId: BranchId,
-	amount: bigint
-): Promise<`0x${string}`> {
-	const boldToken = getProtocolContract('BoldToken');
-	const zapper = getBranchContract(branchId, 'LeverageWETHZapper');
-	return approveToken(account, boldToken.address, zapper.address, amount);
+	return [
+		{
+			id,
+			label,
+			execute: () =>
+				sendChecked({
+					address: token,
+					abi: erc20Abi,
+					account,
+					functionName: 'approve',
+					args: [spender, amount]
+				})
+		}
+	];
 }

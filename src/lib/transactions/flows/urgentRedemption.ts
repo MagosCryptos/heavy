@@ -38,14 +38,13 @@ export async function getUrgentRedemptionSteps(
 		label: 'Redeem from shutdown branch',
 		// The floor is the preview's
 		quoteBound: true,
-		execute: async () => {
-			return sendChecked({
+		execute: () =>
+			sendChecked({
 				...troveManager,
 				account: request.account,
 				functionName: 'urgentRedemption',
 				args: [request.boldAmount, request.troveIds, request.minCollateral]
-			});
-		}
+			})
 	});
 
 	return steps;

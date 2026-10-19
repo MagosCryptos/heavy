@@ -5,7 +5,7 @@ import { encodeFunctionData } from 'viem';
 import { wagmiConfig, getProtocolContract, isPlainAccount, CHAIN_CONFIG } from '#lib/web3/index.js';
 import { sendChecked } from '../write.js';
 import { Governance as GovernanceAbi } from '#lib/abi/index.js';
-import { needsApproval, approveToken } from '../approvals.js';
+import { approvalSteps } from '../approvals.js';
 import { signPermit, walletSignsPermits } from '../permit.js';
 import { defineFlow } from '../defineFlow.js';
 import { allocationArgs } from '../allocationArgs.js';
@@ -83,15 +83,17 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxSt
 	// confirmed by the RPC, never taken from the RPC alone
 	const proxyAddress = await readUserProxyAddress(request.account);
 
-	// Check if LQTY approval is needed
-	const needsLqtyApproval = await needsApproval(
-		lqtyToken.address,
-		request.account,
-		proxyAddress,
-		request.amount
-	);
+	// The approval step, or none when the allowance covers the stake
+	const approval = await approvalSteps({
+		id: 'approve',
+		label: 'Approve LQTY',
+		token: lqtyToken.address,
+		account: request.account,
+		spender: proxyAddress,
+		amount: request.amount
+	});
 
-	if (needsLqtyApproval && (await canStakeViaPermit(request.account))) {
+	if (approval.length > 0 && (await canStakeViaPermit(request.account))) {
 		return [
 			{
 				id: 'signAndStake',
@@ -129,38 +131,28 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxSt
 		steps.push({
 			id: 'deployProxy',
 			label: 'Initialize Staking',
-			execute: async () => {
-				return sendChecked({
+			execute: () =>
+				sendChecked({
 					...governance,
 					account: request.account,
 					functionName: 'deployUserProxy'
-				});
-			}
+				})
 		});
 	}
 
-	if (needsLqtyApproval) {
-		steps.push({
-			id: 'approve',
-			label: 'Approve LQTY',
-			execute: async () => {
-				return approveToken(request.account, lqtyToken.address, proxyAddress, request.amount);
-			}
-		});
-	}
+	steps.push(...approval);
 
 	// Deposit step
 	steps.push({
 		id: 'stake',
 		label: 'Stake LQTY',
-		execute: async () => {
-			return sendChecked({
+		execute: () =>
+			sendChecked({
 				...governance,
 				account: request.account,
 				functionName: 'depositLQTY',
 				args: [request.amount]
-			});
-		}
+			})
 	});
 
 	return steps;
@@ -406,14 +398,13 @@ export async function getClaimStakingRewardsSteps(
 		{
 			id: 'claim',
 			label: 'Claim Rewards',
-			execute: async () => {
-				return sendChecked({
+			execute: () =>
+				sendChecked({
 					...governance,
 					account: request.account,
 					functionName: 'claimFromStakingV1',
 					args: [request.account]
-				});
-			}
+				})
 		}
 	];
 }

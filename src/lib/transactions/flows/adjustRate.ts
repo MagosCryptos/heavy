@@ -19,9 +19,7 @@ export async function getAdjustInterestRateSteps(
 		{
 			id: 'adjustRate',
 			label: 'Update Interest Rate',
-			execute: async () => {
-				return executeAdjustRate(request);
-			}
+			execute: () => executeAdjustRate(request)
 		}
 	];
 }

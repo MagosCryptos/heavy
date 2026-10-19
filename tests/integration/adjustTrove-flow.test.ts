@@ -91,6 +91,31 @@ describe('AdjustTrove Flow Integration', () => {
 				expect(steps[1]!.label).toBe('Deposit Collateral');
 			});
 
+			it('approves exactly the deposit to BorrowerOperations, which pulls it', async () => {
+				mockReadContract.mockResolvedValue(0n);
+				const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
+
+				const steps = await getAdjustTroveSteps({ ...depositRequest, branchId: 1 as BranchId });
+				await steps[0]!.execute();
+
+				expect(mockReadContract).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						address: contractAddress('CollToken', 1),
+						functionName: 'allowance',
+						args: [MOCK_ACCOUNT, contractAddress('BorrowerOperations', 1)]
+					})
+				);
+				expect(mockWriteContract).toHaveBeenCalledWith(
+					expect.anything(),
+					expect.objectContaining({
+						address: contractAddress('CollToken', 1),
+						functionName: 'approve',
+						args: [contractAddress('BorrowerOperations', 1), depositRequest.collateralChange]
+					})
+				);
+			});
+
 			it('skips approval for WSTETH when allowance sufficient', async () => {
 				mockReadContract.mockResolvedValue(2000000000000000000n); // Sufficient
 

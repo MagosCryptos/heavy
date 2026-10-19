@@ -22,9 +22,7 @@ export async function getEarnDepositSteps(
 	steps.push({
 		id: 'deposit',
 		label: 'Deposit to Stability Pool',
-		execute: async () => {
-			return executeDeposit(request);
-		}
+		execute: () => executeDeposit(request)
 	});
 
 	return steps;

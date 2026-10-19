@@ -43,9 +43,7 @@ export async function getEarnWithdrawSteps(
 	steps.push({
 		id: 'withdraw',
 		label: request.claimRewards ? 'Withdraw & Claim Rewards' : 'Withdraw from Stability Pool',
-		execute: async () => {
-			return executeWithdraw(request);
-		}
+		execute: () => executeWithdraw(request)
 	});
 
 	return steps;
@@ -89,9 +87,7 @@ export async function getEarnClaimSteps(request: EarnClaimRequest): Promise<TxSt
 		{
 			id: 'claim',
 			label: 'Claim Rewards',
-			execute: async () => {
-				return executeClaim(request);
-			}
+			execute: () => executeClaim(request)
 		}
 	];
 }
@@ -137,9 +133,7 @@ export async function getEarnClaimCollSteps(
 		{
 			id: 'claimColl',
 			label: 'Claim Collateral',
-			execute: async () => {
-				return executeClaimColl(request);
-			}
+			execute: () => executeClaimColl(request)
 		}
 	];
 }
@@ -177,9 +171,7 @@ export async function getEarnCompoundSteps(
 		{
 			id: 'compound',
 			label: 'Compound BOLD Rewards',
-			execute: async () => {
-				return executeCompound(request);
-			}
+			execute: () => executeCompound(request)
 		}
 	];
 }

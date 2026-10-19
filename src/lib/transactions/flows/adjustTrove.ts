@@ -1,14 +1,9 @@
 // Adjust Trove flow - modify collateral and/or debt
 
-import { getBranchContract } from '#lib/web3/index.js';
+import { getBranchContract, getProtocolContract } from '#lib/web3/index.js';
 import { getBranch, isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write.js';
-import {
-	needsCollateralApproval,
-	approveCollateralForBorrowing,
-	needsBoldApprovalForZapper,
-	approveBoldForZapper
-} from '../approvals.js';
+import { approvalSteps } from '../approvals.js';
 import {
 	getLatestTroveData,
 	getTroveIsZombie,
@@ -63,25 +58,16 @@ export async function getAdjustTroveSteps(
 	// LST collateral is pulled by BorrowerOperations, which this branch calls
 	// directly, so the allowance targets BorrowerOperations.
 	if (!viaZapper && isAddingCollateral) {
-		const needsApproval = await needsCollateralApproval(
-			request.branchId,
-			request.account,
-			request.collateralChange
-		);
-
-		if (needsApproval) {
-			steps.push({
+		steps.push(
+			...(await approvalSteps({
 				id: 'approveCollateral',
 				label: `Approve ${collSymbol}`,
-				execute: async () => {
-					return approveCollateralForBorrowing(
-						request.account,
-						request.branchId,
-						request.collateralChange
-					);
-				}
-			});
-		}
+				token: getBranchContract(request.branchId, 'CollToken').address,
+				account: request.account,
+				spender: getBranchContract(request.branchId, 'BorrowerOperations').address,
+				amount: request.collateralChange
+			}))
+		);
 	}
 
 	// Only the zapper pulls a repayment, with transferFrom, so only the zapper
@@ -90,15 +76,16 @@ export async function getAdjustTroveSteps(
 	if (viaZapper && isRepayingDebt) {
 		const repayAmount = -request.debtChange; // Convert negative to positive
 
-		if (await needsBoldApprovalForZapper(request.branchId, request.account, repayAmount)) {
-			steps.push({
+		steps.push(
+			...(await approvalSteps({
 				id: 'approveBold',
 				label: 'Approve BOLD',
-				execute: async () => {
-					return approveBoldForZapper(request.account, request.branchId, repayAmount);
-				}
-			});
-		}
+				token: getProtocolContract('BoldToken').address,
+				account: request.account,
+				spender: getBranchContract(request.branchId, 'LeverageWETHZapper').address,
+				amount: repayAmount
+			}))
+		);
 	}
 
 	// Adjust trove step
@@ -108,9 +95,7 @@ export async function getAdjustTroveSteps(
 	steps.push({
 		id: 'adjustTrove',
 		label: paysWeth ? `${getAdjustLabel(request)} (as WETH)` : getAdjustLabel(request),
-		execute: async () => {
-			return executeAdjustTrove(request, viaZapper);
-		}
+		execute: () => executeAdjustTrove(request, viaZapper)
 	});
 
 	return steps;

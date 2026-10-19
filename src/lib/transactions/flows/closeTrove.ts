@@ -3,7 +3,7 @@
 import { getBranchContract, getProtocolContract } from '#lib/web3/index.js';
 import { getBranch, isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write.js';
-import { needsApproval, approveBold } from '../approvals.js';
+import { approvalSteps } from '../approvals.js';
 import { getLatestTroveData, isZapperTroveReceiver } from '#lib/troves/troveData.js';
 import { defineFlow } from '../defineFlow.js';
 import type { CloseTroveRequest, TxStepDefinition } from '../types.js';
@@ -36,26 +36,24 @@ export async function getCloseTroveSteps(request: CloseTroveRequest): Promise<Tx
 	if (viaZapper) {
 		const { entireDebt } = await getLatestTroveData(request.branchId, troveIdBn);
 		const approveAmount = entireDebt + entireDebt / 10n;
-		const boldToken = getProtocolContract('BoldToken');
 
-		if (await needsApproval(boldToken.address, request.account, zapper.address, approveAmount)) {
-			steps.push({
+		steps.push(
+			...(await approvalSteps({
 				id: 'approveBold',
 				label: 'Approve BOLD',
-				execute: async () => {
-					return approveBold(request.account, zapper.address, approveAmount);
-				}
-			});
-		}
+				token: getProtocolContract('BoldToken').address,
+				account: request.account,
+				spender: zapper.address,
+				amount: approveAmount
+			}))
+		);
 	}
 
 	// Close trove step
 	steps.push({
 		id: 'closeTrove',
 		label: paysWeth ? 'Close Position (collateral as WETH)' : 'Close Position',
-		execute: async () => {
-			return executeCloseTrove(request, viaZapper);
-		}
+		execute: () => executeCloseTrove(request, viaZapper)
 	});
 
 	return steps;

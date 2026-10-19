@@ -4,10 +4,10 @@ import { zeroAddress } from 'viem';
 import { getBranchContract, getBranch } from '#lib/web3/index.js';
 import { isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write.js';
-import { LeverageLSTZapper } from '#lib/abi/index.js';
 import type { BranchId } from '#lib/types/index.js';
 import { getOpenTroveHints } from '../hints.js';
-import { needsApproval, approveToken } from '../approvals.js';
+import { approvalSteps } from '../approvals.js';
+import { getLeverageZapper } from '../zapper.js';
 import { withOwnerIndexRetry } from '../retry.js';
 import { findFreeOwnerIndex } from '#lib/troves/ownerIndex.js';
 import {
@@ -25,28 +25,6 @@ import type {
 	TxStepDefinition
 } from '../types.js';
 import { loanLink } from '../links.js';
-
-/**
- * Get the appropriate leverage zapper for a branch
- * - Branch 0 (ETH): LeverageWETHZapper
- * - Branch 1, 2 (LSTs): LeverageLSTZapper
- */
-function getLeverageZapper(branchId: BranchId) {
-	const isEthBranch = isWethBranch(branchId);
-
-	const zapper = isEthBranch
-		? getBranchContract(branchId, 'LeverageWETHZapper')
-		: getBranchContract(branchId, 'LeverageLSTZapper');
-
-	// Both zapper ABIs declare identical signatures for every function this
-	// flow calls, but viem rejects the WETH|LST union for writeContract —
-	// pin the type to one ABI. Type-only cast; the runtime object is
-	// unchanged.
-	return {
-		address: zapper.address,
-		abi: zapper.abi as typeof LeverageLSTZapper
-	};
-}
 
 /**
  * Whether the branch's leverage zapper can lever, or close from collateral,
@@ -85,28 +63,16 @@ export async function getOpenLeverageSteps(
 
 	// For LST branches, check if approval is needed
 	if (!isEthBranch) {
-		const collToken = getBranchContract(request.branchId, 'CollToken');
-		const needsCollApproval = await needsApproval(
-			collToken.address,
-			request.account,
-			zapper.address,
-			request.collateralAmount
-		);
-
-		if (needsCollApproval) {
-			steps.push({
+		steps.push(
+			...(await approvalSteps({
 				id: 'approveColl',
 				label: `Approve ${branch.symbol}`,
-				execute: async () => {
-					return approveToken(
-						request.account,
-						collToken.address,
-						zapper.address,
-						request.collateralAmount
-					);
-				}
-			});
-		}
+				token: getBranchContract(request.branchId, 'CollToken').address,
+				account: request.account,
+				spender: zapper.address,
+				amount: request.collateralAmount
+			}))
+		);
 	}
 
 	// Open leveraged trove step
@@ -114,9 +80,7 @@ export async function getOpenLeverageSteps(
 		id: 'openLeveragedTrove',
 		label: 'Open Leveraged Position',
 		quoteBound: true,
-		execute: async () => {
-			return executeOpenLeveragedTrove(request);
-		}
+		execute: () => executeOpenLeveragedTrove(request)
 	});
 
 	return steps;
