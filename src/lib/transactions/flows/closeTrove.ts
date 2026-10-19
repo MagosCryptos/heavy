@@ -4,11 +4,7 @@ import { getBranchContract, getProtocolContract } from '#lib/web3/index.js';
 import { getBranch, isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write.js';
 import { needsApproval, approveBold } from '../approvals.js';
-import {
-	assertTroveOwner,
-	getLatestTroveData,
-	isZapperTroveReceiver
-} from '#lib/troves/troveData.js';
+import { getLatestTroveData, isZapperTroveReceiver } from '#lib/troves/troveData.js';
 import { defineFlow } from '../defineFlow.js';
 import type { CloseTroveRequest, TxStepDefinition } from '../types.js';
 import { loanLink } from '../links.js';
@@ -20,8 +16,6 @@ export async function getCloseTroveSteps(request: CloseTroveRequest): Promise<Tx
 	const steps: TxStepDefinition[] = [];
 
 	const troveIdBn = BigInt(request.troveId);
-
-	await assertTroveOwner(request.branchId, troveIdBn, request.account);
 
 	// The ETH branch closes through the zapper, which pays the collateral out
 	// as raw ETH, but only for troves whose receiver it is (the ones it
@@ -103,6 +97,7 @@ async function executeCloseTrove(
  */
 export const closeTroveFlow = defineFlow<CloseTroveRequest>({
 	title: 'Close Position',
+	ownTrove: true,
 	getSteps: getCloseTroveSteps,
 	getSuccessMessage: (request) =>
 		`Successfully closed your ${getBranch(request.branchId).symbol} position`,

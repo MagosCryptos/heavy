@@ -11,7 +11,6 @@ import { needsApproval, approveToken } from '../approvals.js';
 import { withOwnerIndexRetry } from '../retry.js';
 import { findFreeOwnerIndex } from '#lib/troves/ownerIndex.js';
 import {
-	assertTroveOwner,
 	isZapperTroveReceiver,
 	NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE
 } from '#lib/troves/troveData.js';
@@ -202,7 +201,6 @@ export const openLeverageFlow = defineFlow<OpenLeverageRequest>({
 export async function getUpdateLeverageSteps(
 	request: UpdateLeverageRequest
 ): Promise<TxStepDefinition[]> {
-	await assertTroveOwner(request.branchId, BigInt(request.troveId), request.account);
 	await assertZapperIsReceiver(request.branchId, BigInt(request.troveId));
 
 	const steps: TxStepDefinition[] = [];
@@ -277,6 +275,7 @@ const leverageAction = (request: UpdateLeverageRequest) =>
 
 export const updateLeverageFlow = defineFlow<UpdateLeverageRequest>({
 	title: (request) => `${leverageAction(request)} Leverage`,
+	ownTrove: true,
 	getSteps: getUpdateLeverageSteps,
 	getSuccessMessage: (request) =>
 		`Successfully ${leverageAction(request).toLowerCase()}d leverage on ${getBranch(request.branchId).symbol} position`,
@@ -293,7 +292,6 @@ export const updateLeverageFlow = defineFlow<UpdateLeverageRequest>({
 export async function getCloseLeverageSteps(
 	request: CloseLeverageRequest
 ): Promise<TxStepDefinition[]> {
-	await assertTroveOwner(request.branchId, BigInt(request.troveId), request.account);
 	await assertZapperIsReceiver(request.branchId, BigInt(request.troveId));
 
 	return [
@@ -326,6 +324,7 @@ async function executeCloseLeveragedTrove(request: CloseLeverageRequest): Promis
  */
 export const closeLeverageFlow = defineFlow<CloseLeverageRequest>({
 	title: 'Close Leveraged Position',
+	ownTrove: true,
 	getSteps: getCloseLeverageSteps,
 	getSuccessMessage: (request) =>
 		`Successfully closed leveraged ${getBranch(request.branchId).symbol} position`,

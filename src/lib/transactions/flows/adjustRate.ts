@@ -4,7 +4,6 @@ import { getBranchContract } from '#lib/web3/index.js';
 import { getBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write.js';
 import { getTroveOperationHints } from '../hints.js';
-import { assertTroveOwner } from '#lib/troves/troveData.js';
 import { predictAdjustInterestRateUpfrontFee, withFeeHeadroom } from '../fees.js';
 import { defineFlow } from '../defineFlow.js';
 import type { AdjustInterestRateRequest, TxStepDefinition } from '../types.js';
@@ -16,8 +15,6 @@ import { loanLink } from '../links.js';
 export async function getAdjustInterestRateSteps(
 	request: AdjustInterestRateRequest
 ): Promise<TxStepDefinition[]> {
-	await assertTroveOwner(request.branchId, BigInt(request.troveId), request.account);
-
 	return [
 		{
 			id: 'adjustRate',
@@ -67,6 +64,7 @@ async function executeAdjustRate(request: AdjustInterestRateRequest): Promise<`0
  */
 export const adjustInterestRateFlow = defineFlow<AdjustInterestRateRequest>({
 	title: 'Update Interest Rate',
+	ownTrove: true,
 	getSteps: getAdjustInterestRateSteps,
 	getSuccessMessage: (request) =>
 		`Successfully updated interest rate on your ${getBranch(request.branchId).symbol} position`,

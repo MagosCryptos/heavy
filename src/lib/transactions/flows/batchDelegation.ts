@@ -8,7 +8,7 @@ import {
 	predictRemoveFromBatchUpfrontFee,
 	withFeeHeadroom
 } from '../fees.js';
-import { assertTroveOwner, getBatchInterestRate } from '#lib/troves/troveData.js';
+import { getBatchInterestRate } from '#lib/troves/troveData.js';
 import { defineFlow } from '../defineFlow.js';
 import type {
 	SetBatchManagerRequest,
@@ -28,8 +28,6 @@ import { loanLink } from '../links.js';
 export async function getSetBatchManagerSteps(
 	request: SetBatchManagerRequest
 ): Promise<TxStepDefinition[]> {
-	await assertTroveOwner(request.branchId, BigInt(request.troveId), request.account);
-
 	return [
 		{
 			id: 'setBatchManager',
@@ -75,6 +73,7 @@ async function executeSetBatchManager(request: SetBatchManagerRequest): Promise<
  */
 export const setBatchManagerFlow = defineFlow<SetBatchManagerRequest>({
 	title: 'Set Interest Rate Delegate',
+	ownTrove: true,
 	getSteps: getSetBatchManagerSteps,
 	getSuccessMessage: (request) =>
 		`Successfully delegated interest rate management for ${getBranch(request.branchId).symbol} position`,
@@ -94,8 +93,6 @@ export const setBatchManagerFlow = defineFlow<SetBatchManagerRequest>({
 export async function getSwitchBatchManagerSteps(
 	request: SwitchBatchManagerRequest
 ): Promise<TxStepDefinition[]> {
-	await assertTroveOwner(request.branchId, BigInt(request.troveId), request.account);
-
 	return [
 		{
 			id: 'switchBatchManager',
@@ -146,6 +143,7 @@ async function executeSwitchBatchManager(
  */
 export const switchBatchManagerFlow = defineFlow<SwitchBatchManagerRequest>({
 	title: 'Switch Interest Rate Delegate',
+	ownTrove: true,
 	getSteps: getSwitchBatchManagerSteps,
 	getSuccessMessage: (request) =>
 		`Successfully switched interest rate delegate for ${getBranch(request.branchId).symbol} position`,
@@ -163,8 +161,6 @@ export const switchBatchManagerFlow = defineFlow<SwitchBatchManagerRequest>({
 export async function getRemoveFromBatchSteps(
 	request: RemoveFromBatchRequest
 ): Promise<TxStepDefinition[]> {
-	await assertTroveOwner(request.branchId, BigInt(request.troveId), request.account);
-
 	return [
 		{
 			id: 'removeFromBatch',
@@ -208,6 +204,7 @@ async function executeRemoveFromBatch(request: RemoveFromBatchRequest): Promise<
  */
 export const removeFromBatchFlow = defineFlow<RemoveFromBatchRequest>({
 	title: 'Remove Interest Rate Delegate',
+	ownTrove: true,
 	getSteps: getRemoveFromBatchSteps,
 	getSuccessMessage: (request) =>
 		`Successfully removed delegate for ${getBranch(request.branchId).symbol} position`,

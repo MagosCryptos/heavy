@@ -57,15 +57,6 @@ describe('BatchDelegation Flow Integration', () => {
 			throw new Error(`Unexpected readContract: ${params.functionName}`);
 		});
 
-		// Ownership is asserted by every trove flow before it builds steps (see
-		// assertTroveOwner). These tests cover step composition, so stub it to a
-		// pass — tests/unit/transactions/troveOwnership.test.ts covers the assert
-		// itself and the fact that each flow calls it.
-		vi.doMock('#lib/troves/troveData.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/troves/troveData.js')>()),
-			assertTroveOwner: vi.fn().mockResolvedValue(undefined)
-		}));
-
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			writeContract: encodingWrite(mockWriteContract),

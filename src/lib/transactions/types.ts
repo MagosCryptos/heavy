@@ -337,6 +337,18 @@ export type TxRequest =
 	| LegacyEarnWithdrawRequest
 	| LegacyUnstakeRequest;
 
+/**
+ * The requests that act on a trove of the signing account: any request that
+ * names a trove, but the legacy one, whose trove is on the first deployment's
+ * contracts. A flow for one of these says `ownTrove: true` to defineFlow,
+ * which checks the trove is the account's before any step is built; a new
+ * request that names a trove has to say it too.
+ */
+export type OwnTroveRequest = Exclude<
+	Extract<TxRequest, { troveId: string }>,
+	LegacyCloseTroveRequest
+>;
+
 // V2-Legacy (src/config/legacy.ts): close a loan, withdraw the Stability
 // Pool deposits, unstake the LQTY
 export interface LegacyCloseTroveRequest extends BaseTxRequest {
