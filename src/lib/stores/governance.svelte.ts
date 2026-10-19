@@ -20,11 +20,7 @@ import {
 	readInitiativeStates,
 	readInitiativeVoteTotals
 } from '#lib/governance/readers.js';
-import {
-	readGovernanceUserState,
-	votingPower,
-	votingPowerShare
-} from '#lib/governance/userState.js';
+import { readGovernanceUserState, votingPowerShare } from '#lib/governance/userState.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import { Remote } from '#lib/utils/remote.svelte.js';
 import { registerAccountStore } from './accountStores.js';
@@ -147,8 +143,6 @@ class GovernanceStore {
 
 	// Loading states
 	initiativesLoading = $derived(this.#initiatives.loading);
-	statesLoading = $derived(this.#state.loading);
-	userStateLoading = $derived(this.#user.loading);
 
 	// Errors
 	initiativesError = $derived(this.#initiatives.error);
@@ -172,13 +166,6 @@ class GovernanceStore {
 	// Voting or cutoff, by the live clock
 	period = $derived<GovernancePeriod | null>(
 		this.governanceState ? governancePeriodAt(this.governanceState.epochStart, this.nowSec) : null
-	);
-
-	// Derived values
-	userVotingPower = $derived(
-		this.userState
-			? votingPower(this.userState.stakedLQTY, this.userState.stakedOffset, BigInt(this.nowSec))
-			: 0n
 	);
 
 	// The user's share of all staked voting power, or null while either side

@@ -58,8 +58,6 @@ describe('/stake voting power', () => {
 							return userStateError;
 						},
 						fetchUserState,
-						// About 2.7e12 LQTY·seconds over 1e18 for 100 LQTY a year old
-						userVotingPower: 100n * 31_536_000n * 10n ** 18n,
 						get userVotingPowerShare() {
 							return share;
 						},

@@ -82,13 +82,6 @@ describe('PositionsStore Integration', () => {
 			expect(positions.earnLoading).toBe(false);
 			expect(positions.earnError).toBe(null);
 		});
-
-		it('has correct derived values initially', async () => {
-			const { positions } = await import('#lib/stores/positions.svelte.js');
-
-			expect(positions.hasAnyEarnPosition).toBe(false);
-			expect(positions.totalEarnDeposits).toBe(0n);
-		});
 	});
 
 	describe('fetchEarnPositions', () => {
@@ -309,55 +302,6 @@ describe('PositionsStore Integration', () => {
 		});
 	});
 
-	describe('derived state: hasAnyEarnPosition', () => {
-		it('returns false when all deposits are zero', async () => {
-			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/stores/positions.svelte.js');
-
-			mockReadContracts.mockResolvedValue(createMockContractResults(0n, 0n, 0n));
-
-			await positions.fetchEarnPositions();
-
-			expect(positions.hasAnyEarnPosition).toBe(false);
-		});
-
-		it('returns true when at least one deposit is non-zero', async () => {
-			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/stores/positions.svelte.js');
-
-			mockReadContracts
-				.mockResolvedValueOnce(createMockContractResults(0n, 0n, 0n))
-				.mockResolvedValueOnce(createMockContractResults(100n, 0n, 0n)) // WSTETH has deposit
-				.mockResolvedValueOnce(createMockContractResults(0n, 0n, 0n));
-
-			await positions.fetchEarnPositions();
-
-			expect(positions.hasAnyEarnPosition).toBe(true);
-		});
-	});
-
-	describe('derived state: totalEarnDeposits', () => {
-		it('sums deposits across all branches', async () => {
-			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/stores/positions.svelte.js');
-
-			mockReadContracts
-				.mockResolvedValueOnce(createMockContractResults(1000n, 0n, 0n))
-				.mockResolvedValueOnce(createMockContractResults(2000n, 0n, 0n))
-				.mockResolvedValueOnce(createMockContractResults(500n, 0n, 0n));
-
-			await positions.fetchEarnPositions();
-
-			expect(positions.totalEarnDeposits).toBe(3500n);
-		});
-
-		it('returns 0n when no positions', async () => {
-			const { positions } = await import('#lib/stores/positions.svelte.js');
-
-			expect(positions.totalEarnDeposits).toBe(0n);
-		});
-	});
-
 	describe('getEarnPosition', () => {
 		it('returns position for existing symbol', async () => {
 			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
@@ -399,8 +343,6 @@ describe('PositionsStore Integration', () => {
 
 			expect(positions.earnPositions).toEqual([]);
 			expect(positions.earnError).toBe(null);
-			expect(positions.hasAnyEarnPosition).toBe(false);
-			expect(positions.totalEarnDeposits).toBe(0n);
 		});
 	});
 
@@ -480,7 +422,6 @@ describe('PositionsStore Integration', () => {
 			await positions.fetchEarnPositions();
 
 			expect(positions.earnPositions[0]!.deposit).toBe(largeValue);
-			expect(positions.totalEarnDeposits).toBe(largeValue * 3n); // Sum of all 3 branches
 		});
 
 		it('handles rapid successive calls', async () => {

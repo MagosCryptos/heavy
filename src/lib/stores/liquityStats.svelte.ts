@@ -186,21 +186,9 @@ class LiquityStatsStore {
 	error = $derived(this.#notConfigured ?? this.#remote.error);
 	lastUpdated = $derived(this.#remote.lastUpdated);
 
-	// Check if stats URL is configured
-	get isConfigured(): boolean {
-		return Boolean(LIQUITY_STATS_URL);
-	}
-
 	// Check if stats are loaded
 	get isLoaded(): boolean {
 		return this.stats !== null;
-	}
-
-	// Get max SP APY as percentage (e.g., 8.5 for 8.5%)
-	get maxSpApyPercent(): number | null {
-		// Not `!maxSpApy`: 0n is a figure, which that would read as none
-		if (this.stats?.maxSpApy == null) return null;
-		return Number(this.stats.maxSpApy) / 1e16; // Convert from 18 decimals to percentage
 	}
 
 	/**

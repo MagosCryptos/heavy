@@ -59,13 +59,6 @@ class PoolsStore {
 	error = $derived(this.#remote.error);
 	lastUpdated = $derived(this.#remote.lastUpdated);
 
-	// Derived state
-	totalTvl = $derived(this.pools.reduce((sum, p) => sum + p.totalDeposits, 0n));
-
-	formattedTotalTvl = $derived(
-		this.totalTvl > 0n ? (Number(this.totalTvl) / 1e18).toLocaleString() : '0'
-	);
-
 	// Branches whose stability pool covers the entire branch debt: a
 	// redemption there is fully offset, so borrowers are shielded from it
 	// (upstream parity: inclusive >=)
@@ -90,17 +83,6 @@ class PoolsStore {
 	 */
 	isBranchShielded(symbol: CollateralSymbol): boolean {
 		return this.shieldedBranches.some((p) => p.symbol === symbol);
-	}
-
-	/**
-	 * Get formatted TVL for a specific pool
-	 */
-	getFormattedTvl(symbol: CollateralSymbol): string {
-		const pool = this.getPool(symbol);
-		if (!pool || pool.totalDeposits === 0n) return '0';
-		return (Number(pool.totalDeposits) / 1e18).toLocaleString(undefined, {
-			maximumFractionDigits: 0
-		});
 	}
 
 	/**

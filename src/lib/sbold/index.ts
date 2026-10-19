@@ -13,7 +13,7 @@ import { wagmiConfig } from '#lib/web3/index.js';
 import { readContract } from '@wagmi/core';
 
 // Re-export config functions
-export { isSboldEnabled, isYboldEnabled, SBOLD_ADDRESS, YBOLD_URL } from '#lib/web3/env.js';
+export { isSboldEnabled, isYboldEnabled, SBOLD_ADDRESS } from '#lib/web3/env.js';
 
 /**
  * Where a yBOLD link goes: the Liquity API's link when it is https, otherwise

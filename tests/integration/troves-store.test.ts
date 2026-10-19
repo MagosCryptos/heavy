@@ -422,7 +422,6 @@ describe('TrovesStore', () => {
 				await vi.waitFor(() => expect(troves.troves[0]!.figures).toBe('live'));
 
 				expect(troves.troves[0]!.figures).toBe('live');
-				expect(troves.liveDataUpdatedAt).toBeInstanceOf(Date);
 			});
 
 			it('says failed when the first read fails, and shows the indexed figures', async () => {
@@ -432,7 +431,6 @@ describe('TrovesStore', () => {
 
 				expect(troves.troves[0]!.figures).toBe('failed');
 				expect(troves.troves[0]!.debt).toBe(BigInt(mockTrove.debt));
-				expect(troves.liveDataUpdatedAt).toBe(null);
 			});
 
 			// The post-transaction refresh got a 429: the loan page went back to
@@ -545,7 +543,6 @@ describe('TrovesStore', () => {
 			troves.clear();
 
 			expect(troves.reads).toEqual({});
-			expect(troves.liveDataUpdatedAt).toBe(null);
 		});
 	});
 
@@ -891,52 +888,6 @@ describe('TrovesStore', () => {
 
 			// 10,000 + 5,000 = 15,000 BOLD (closed trove excluded)
 			expect(troves.totalDebt).toBe(BigInt('15000000000000000000000'));
-		});
-	});
-
-	describe('getActiveTroveByCollateral', () => {
-		it('finds active trove by collateral symbol', async () => {
-			const mockResponse: TrovesByAccountResponse = { troves: [mockTrove] };
-			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
-
-			await troves.fetchTroves('0xabc123');
-
-			const found = troves.getActiveTroveByCollateral('ETH');
-			expect(found).toBeDefined();
-			expect(found?.collateralSymbol).toBe('ETH');
-		});
-
-		it('returns undefined for collateral without active trove', async () => {
-			const mockResponse: TrovesByAccountResponse = { troves: [mockClosedTrove] };
-			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
-
-			await troves.fetchTroves('0xabc123');
-
-			expect(troves.getActiveTroveByCollateral('WSTETH')).toBeUndefined();
-		});
-	});
-
-	describe('hasActiveTroves', () => {
-		it('returns true when user has active troves', async () => {
-			const mockResponse: TrovesByAccountResponse = { troves: [mockTrove] };
-			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
-
-			await troves.fetchTroves('0xabc123');
-
-			expect(troves.hasActiveTroves()).toBe(true);
-		});
-
-		it('returns false when no active troves', async () => {
-			const mockResponse: TrovesByAccountResponse = { troves: [mockClosedTrove] };
-			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
-
-			await troves.fetchTroves('0xabc123');
-
-			expect(troves.hasActiveTroves()).toBe(false);
-		});
-
-		it('returns false when no troves at all', () => {
-			expect(troves.hasActiveTroves()).toBe(false);
 		});
 	});
 

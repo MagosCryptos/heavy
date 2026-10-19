@@ -94,10 +94,10 @@ class TrovesStore {
 	// (troves/live.ts); the subgraph stays the index of which troves exist.
 	// A trove whose read failed keeps its earlier read and is in `failed`, so
 	// the position's `figures` say 'failed' rather than 'live' until a read
-	// lands again. `completeAt` is when every read of a refresh landed.
-	// `prefetched` is a chain listing's own reads, so they aren't made twice.
+	// lands again. `prefetched` is a chain listing's own reads, so they aren't
+	// made twice.
 	#live = new Remote<
-		LiveState & { completeAt: Date | null },
+		LiveState,
 		{
 			borrower: Address;
 			prefetched?: {
@@ -124,11 +124,7 @@ class TrovesStore {
 			// `figures: 'failed'`, and what acts on its figures waits for a read
 			// to land.
 			if (failures > 0) console.error(`Failed to refresh live data for ${failures} trove(s)`);
-			return {
-				reads,
-				failed: state.failed,
-				completeAt: failures === 0 ? new Date() : (previous?.completeAt ?? null)
-			};
+			return { reads, failed: state.failed };
 		},
 		label: 'refresh live data',
 		fallbackMessage: 'Failed to refresh live data'
@@ -196,9 +192,6 @@ class TrovesStore {
 		...this.#live.current?.reads
 	});
 	failed = $derived(this.#live.current?.failed ?? {});
-
-	// When every live read of the last refresh landed
-	liveDataUpdatedAt = $derived(this.#live.current?.completeAt ?? null);
 
 	// Live figures where they have landed; the indexed ones until then, so the
 	// position still renders before the reads land
@@ -337,20 +330,6 @@ class TrovesStore {
 			{ key, row: chainTrove(read.value, borrower), read: chainRead(read.value) }
 		];
 		return lookup;
-	}
-
-	/**
-	 * Get active trove for a specific collateral (assumes one per collateral)
-	 */
-	getActiveTroveByCollateral(collateralSymbol: string): Loan | undefined {
-		return this.activeTroves.find((t) => t.collateralSymbol === collateralSymbol);
-	}
-
-	/**
-	 * Check if user has any active troves
-	 */
-	hasActiveTroves(): boolean {
-		return this.activeTroves.length > 0;
 	}
 
 	/** Everything held for the current borrower; reads in progress are dropped */

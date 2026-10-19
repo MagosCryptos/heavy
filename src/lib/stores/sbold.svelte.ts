@@ -10,7 +10,6 @@ import {
 	getSboldPosition,
 	getSboldStats,
 	calculateSboldApr,
-	YBOLD_URL,
 	type SboldPosition,
 	type SboldStats
 } from '#lib/sbold/index.js';
@@ -44,9 +43,7 @@ class SboldStore {
 	statsError = $state<Error | null>(null);
 
 	// Derived state
-	isEnabled = $derived(isSboldEnabled());
 	isYboldEnabled = $derived(isYboldEnabled());
-	yboldUrl = YBOLD_URL;
 
 	hasPosition = $derived(this.position !== null && this.position.sboldBalance > 0n);
 

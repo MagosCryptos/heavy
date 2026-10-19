@@ -143,8 +143,6 @@ describe('GovernanceStore Integration', () => {
 			const { governance } = await import('#lib/stores/governance.svelte.js');
 
 			expect(governance.initiativesLoading).toBe(false);
-			expect(governance.statesLoading).toBe(false);
-			expect(governance.userStateLoading).toBe(false);
 		});
 
 		it('has no errors initially', async () => {
@@ -412,28 +410,6 @@ describe('GovernanceStore Integration', () => {
 			}
 		});
 
-		it('sets loading state during fetch', async () => {
-			const { governance } = await import('#lib/stores/governance.svelte.js');
-
-			let resolveRequest: (value: unknown) => void;
-			const promise = new Promise((resolve) => {
-				resolveRequest = resolve;
-			});
-			mockReadContracts.mockReturnValueOnce(promise);
-
-			const fetchPromise = governance.fetchGovernanceState();
-			expect(governance.statesLoading).toBe(true);
-
-			resolveRequest!([
-				{ status: 'success', result: 0n },
-				{ status: 'success', result: 0n },
-				{ status: 'success', result: [0n, 0n] }
-			]);
-			await fetchPromise;
-
-			expect(governance.statesLoading).toBe(false);
-		});
-
 		// readContracts allows failure by default, so a failed read comes back
 		// as a failure entry, never a rejection. The old test mocked a
 		// rejection and passed while the store turned the failure into epoch
@@ -451,7 +427,6 @@ describe('GovernanceStore Integration', () => {
 
 			expect(governance.governanceState).toBeNull();
 			expect(governance.statesError?.message).toBe('Failed to read governance state');
-			expect(governance.statesLoading).toBe(false);
 		});
 
 		it('keeps the last good state when a later read fails', async () => {
@@ -767,24 +742,6 @@ describe('GovernanceStore Integration', () => {
 			expect(governance.userState?.allocations).toHaveLength(0);
 		});
 
-		it('sets loading state during fetch', async () => {
-			const { governance } = await import('#lib/stores/governance.svelte.js');
-
-			let resolveRequest: (value: unknown) => void;
-			const promise = new Promise((resolve) => {
-				resolveRequest = resolve;
-			});
-			mockReadContract.mockReturnValueOnce(promise);
-
-			const fetchPromise = governance.fetchUserState(USER_ADDRESS);
-			expect(governance.userStateLoading).toBe(true);
-
-			resolveRequest!([0n, 0n, 0n, 0n]);
-			await fetchPromise;
-
-			expect(governance.userStateLoading).toBe(false);
-		});
-
 		it('handles errors gracefully', async () => {
 			const { governance } = await import('#lib/stores/governance.svelte.js');
 
@@ -793,7 +750,6 @@ describe('GovernanceStore Integration', () => {
 			await governance.fetchUserState(USER_ADDRESS);
 
 			expect(governance.userStateError).toBeInstanceOf(Error);
-			expect(governance.userStateLoading).toBe(false);
 		});
 
 		// A failed allocation read was skipped, so the initiative looked
@@ -952,25 +908,6 @@ describe('GovernanceStore Integration', () => {
 			expect(governance.totalStake).toBeNull();
 			expect(governance.userVotingPowerShare).toBeNull();
 		});
-
-		it('calculates userVotingPower from userState', async () => {
-			const { governance } = await import('#lib/stores/governance.svelte.js');
-
-			await loadStake(governance, [
-				500n * 10n ** 18n,
-				250n * 10n ** 18n,
-				1000n * 10n ** 18n,
-				500n * 10n ** 18n
-			]);
-
-			expect(governance.userVotingPower).toBeGreaterThan(0n);
-		});
-
-		it('returns 0n for userVotingPower when no user state', async () => {
-			const { governance } = await import('#lib/stores/governance.svelte.js');
-
-			expect(governance.userVotingPower).toBe(0n);
-		});
 	});
 
 	describe('getInitiativesWithData', () => {
@@ -1016,15 +953,17 @@ describe('GovernanceStore Integration', () => {
 			expect(governance.userStateError).toBe(null);
 		});
 
-		it('stops the loading state of the fetch it cancels', async () => {
+		it('drops the read it cancels, so it never lands', async () => {
 			const { governance } = await import('#lib/stores/governance.svelte.js');
-			mockReadContract.mockReturnValueOnce(new Promise(() => {}));
-			void governance.fetchUserState(USER_ADDRESS);
-			expect(governance.userStateLoading).toBe(true);
+			let resolveRequest!: (value: unknown) => void;
+			mockReadContract.mockReturnValueOnce(new Promise((resolve) => (resolveRequest = resolve)));
+			const read = governance.fetchUserState(USER_ADDRESS);
 
 			governance.resetUserState();
+			resolveRequest([5n, 0n, 0n, 0n]);
+			await read;
 
-			expect(governance.userStateLoading).toBe(false);
+			expect(governance.userState).toBe(null);
 		});
 	});
 

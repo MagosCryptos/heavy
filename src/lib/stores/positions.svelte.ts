@@ -25,11 +25,6 @@ class PositionsStore {
 	earnLoading = $derived(this.#earn.loading);
 	earnError = $derived(this.#earn.error);
 
-	// Derived state
-	hasAnyEarnPosition = $derived(this.earnPositions.some((p) => p.deposit > 0n));
-
-	totalEarnDeposits = $derived(this.earnPositions.reduce((sum, p) => sum + p.deposit, 0n));
-
 	/**
 	 * Fetch earn positions for connected wallet
 	 */

@@ -93,18 +93,6 @@ describe('PoolsStore Integration', () => {
 			expect(pools.error).toBe(null);
 			expect(pools.lastUpdated).toBe(null);
 		});
-
-		it('has zero totalTvl initially', async () => {
-			const { pools } = await import('#lib/stores/pools.svelte.js');
-
-			expect(pools.totalTvl).toBe(0n);
-		});
-
-		it('has formatted totalTvl as "0" initially', async () => {
-			const { pools } = await import('#lib/stores/pools.svelte.js');
-
-			expect(pools.formattedTotalTvl).toBe('0');
-		});
 	});
 
 	describe('fetchPoolStats', () => {
@@ -298,45 +286,6 @@ describe('PoolsStore Integration', () => {
 		});
 	});
 
-	describe('derived: totalTvl', () => {
-		it('sums deposits across all branches', async () => {
-			const { pools } = await import('#lib/stores/pools.svelte.js');
-
-			serve([ETH_DEPOSITS, ETH_COLL], [WSTETH_DEPOSITS, WSTETH_COLL], [RETH_DEPOSITS, RETH_COLL]);
-
-			await pools.fetchPoolStats();
-
-			// 1M + 2M + 500K = 3.5M BOLD
-			const expectedTotal = ETH_DEPOSITS + WSTETH_DEPOSITS + RETH_DEPOSITS;
-			expect(pools.totalTvl).toBe(expectedTotal);
-		});
-
-		it('returns 0n when no pools', async () => {
-			const { pools } = await import('#lib/stores/pools.svelte.js');
-
-			expect(pools.totalTvl).toBe(0n);
-		});
-	});
-
-	describe('derived: formattedTotalTvl', () => {
-		it('formats total TVL with locale string', async () => {
-			const { pools } = await import('#lib/stores/pools.svelte.js');
-
-			serve([ETH_DEPOSITS, ETH_COLL], [WSTETH_DEPOSITS, WSTETH_COLL], [RETH_DEPOSITS, RETH_COLL]);
-
-			await pools.fetchPoolStats();
-
-			// Total is 3.5M BOLD - should be formatted
-			expect(pools.formattedTotalTvl).toMatch(/3[,.]?500[,.]?000/);
-		});
-
-		it('returns "0" when no pools', async () => {
-			const { pools } = await import('#lib/stores/pools.svelte.js');
-
-			expect(pools.formattedTotalTvl).toBe('0');
-		});
-	});
-
 	describe('derived: shieldedBranches', () => {
 		it('marks a branch shielded when SP deposits exceed branch debt', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
@@ -400,38 +349,6 @@ describe('PoolsStore Integration', () => {
 
 			const pool = pools.getPool('ETH');
 			expect(pool).toBeUndefined();
-		});
-	});
-
-	describe('getFormattedTvl', () => {
-		it('returns formatted TVL for pool', async () => {
-			const { pools } = await import('#lib/stores/pools.svelte.js');
-
-			serve([ETH_DEPOSITS, ETH_COLL], [WSTETH_DEPOSITS, WSTETH_COLL], [RETH_DEPOSITS, RETH_COLL]);
-
-			await pools.fetchPoolStats();
-
-			const formatted = pools.getFormattedTvl('ETH');
-			// 1M BOLD formatted
-			expect(formatted).toMatch(/1[,.]?000[,.]?000/);
-		});
-
-		it('returns "0" for unfetched pool', async () => {
-			const { pools } = await import('#lib/stores/pools.svelte.js');
-
-			const formatted = pools.getFormattedTvl('ETH');
-			expect(formatted).toBe('0');
-		});
-
-		it('returns "0" for pool with zero deposits', async () => {
-			const { pools } = await import('#lib/stores/pools.svelte.js');
-
-			serve([0n, 0n]);
-
-			await pools.fetchPoolStats();
-
-			const formatted = pools.getFormattedTvl('ETH');
-			expect(formatted).toBe('0');
 		});
 	});
 
@@ -532,7 +449,6 @@ describe('PoolsStore Integration', () => {
 
 			expect(pools.pools[0]!.totalDeposits).toBe(0n);
 			expect(pools.pools[0]!.collBalance).toBe(0n);
-			expect(pools.totalTvl).toBe(0n);
 		});
 
 		it('handles very large deposit amounts', async () => {

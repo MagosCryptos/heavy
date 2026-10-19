@@ -63,7 +63,7 @@ describe('earn overview: deposits follow the account', () => {
 						getSpApy7d: () => null
 					},
 					pools: { loading: false, fetchPoolStats: vi.fn(), getPool: () => undefined },
-					sbold: { isEnabled: false }
+					sbold: {}
 				}) satisfies StoresMock
 		);
 	});
@@ -262,7 +262,7 @@ describe('earn overview: the yBOLD card', () => {
 						getSpApy7d: () => null
 					},
 					pools: { loading: false, fetchPoolStats: vi.fn(), getPool: () => undefined },
-					sbold: { isEnabled: false }
+					sbold: {}
 				}) satisfies StoresMock
 		);
 		vi.doMock('#lib/sbold/index.js', async (importOriginal) => ({

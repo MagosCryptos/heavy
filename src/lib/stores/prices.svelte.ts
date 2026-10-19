@@ -140,9 +140,6 @@ class PricesStore {
 		BRANCHES.map((branch) => branch.symbol).filter((symbol) => this.oracleFailed[symbol])
 	);
 
-	// Check if any price is loaded
-	hasAnyPrice = $derived(Object.values(this.prices).some((price) => price !== undefined));
-
 	/**
 	 * Fetch price for a specific branch
 	 */
@@ -170,11 +167,6 @@ class PricesStore {
 	/** Whether the symbol's price isn't the oracle's current one */
 	isStale(symbol: CollateralSymbol): boolean {
 		return this.stale[symbol];
-	}
-
-	/** Whether the branch's oracle failed and it has yet to be shut down */
-	hasOracleFailure(symbol: CollateralSymbol): boolean {
-		return this.oracleFailed[symbol];
 	}
 
 	/**

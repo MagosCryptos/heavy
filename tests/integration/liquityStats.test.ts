@@ -326,7 +326,6 @@ describe('LiquityStats Store', () => {
 			unconfigured.ensureLoaded();
 
 			expect(unconfigured.error?.message).toBe('LIQUITY_STATS_URL is not configured');
-			expect(unconfigured.isConfigured).toBe(false);
 			expect(mockFetch).not.toHaveBeenCalled();
 		});
 	});
@@ -371,7 +370,6 @@ describe('LiquityStats Store', () => {
 
 			expect(liquityStats.getSpApy('ETH')).toBe(0);
 			expect(liquityStats.getSpApy7d('ETH')).toBe(0);
-			expect(liquityStats.maxSpApyPercent).toBe(0);
 		});
 	});
 
@@ -482,28 +480,6 @@ describe('LiquityStats Store', () => {
 		it('returns null when stats not loaded', async () => {
 			await unload();
 			expect(liquityStats.getPrice('ETH')).toBeNull();
-		});
-	});
-
-	describe('maxSpApyPercent', () => {
-		it('returns max APY as percentage', async () => {
-			mockFetch.mockResolvedValueOnce({
-				ok: true,
-				json: () => Promise.resolve(mockApiResponse)
-			});
-			await liquityStats.fetchStats();
-
-			expect(liquityStats.maxSpApyPercent).toBe(8.5);
-		});
-
-		it('returns null when stats not loaded', () => {
-			expect(liquityStats.maxSpApyPercent).toBeNull();
-		});
-	});
-
-	describe('isConfigured', () => {
-		it('returns true when URL is configured', () => {
-			expect(liquityStats.isConfigured).toBe(true);
 		});
 	});
 

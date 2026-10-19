@@ -68,12 +68,6 @@ describe('PricesStore Integration', () => {
 			expect(prices.lastUpdated).toBe(null);
 		});
 
-		it('hasAnyPrice is false initially', async () => {
-			const { prices } = await import('#lib/stores/prices.svelte.js');
-
-			expect(prices.hasAnyPrice).toBe(false);
-		});
-
 		it('formattedPrices are undefined initially', async () => {
 			const { prices } = await import('#lib/stores/prices.svelte.js');
 
@@ -147,7 +141,6 @@ describe('PricesStore Integration', () => {
 			const outcome = await prices.fetchPrice(0);
 
 			expect(outcome).toBe('stale');
-			expect(prices.hasOracleFailure('ETH')).toBe(true);
 			expect(prices.isStale('ETH')).toBe(true);
 			expect(prices.getPrice('ETH')).toBe(3500);
 			expect(prices.symbolsWithOracleFailure).toEqual(['ETH']);
@@ -162,7 +155,6 @@ describe('PricesStore Integration', () => {
 			const outcome = await prices.fetchPrice(0);
 
 			expect(outcome).toBe('fresh');
-			expect(prices.hasOracleFailure('ETH')).toBe(false);
 			expect(prices.isStale('ETH')).toBe(false);
 			expect(prices.symbolsWithOracleFailure).toEqual([]);
 		});
@@ -174,7 +166,7 @@ describe('PricesStore Integration', () => {
 
 			await prices.fetchPrice(0);
 
-			expect(prices.hasOracleFailure('ETH')).toBe(false);
+			expect(prices.symbolsWithOracleFailure).toEqual([]);
 		});
 
 		it('does not fail fetchAllPrices for a detected oracle failure, which is a price', async () => {
@@ -382,24 +374,6 @@ describe('PricesStore Integration', () => {
 			const { prices } = await import('#lib/stores/prices.svelte.js');
 
 			expect(prices.formattedPrices.WSTETH).toBeUndefined();
-		});
-	});
-
-	describe('derived: hasAnyPrice', () => {
-		it('returns true when at least one price is loaded', async () => {
-			const { prices } = await import('#lib/stores/prices.svelte.js');
-
-			mockSimulateContract.mockResolvedValueOnce(simResult(ETH_PRICE));
-
-			await prices.fetchPrice(0);
-
-			expect(prices.hasAnyPrice).toBe(true);
-		});
-
-		it('returns false when no prices are loaded', async () => {
-			const { prices } = await import('#lib/stores/prices.svelte.js');
-
-			expect(prices.hasAnyPrice).toBe(false);
 		});
 	});
 

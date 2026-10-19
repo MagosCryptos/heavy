@@ -37,8 +37,7 @@ vi.mock('#lib/sbold/index.js', async (importOriginal) => ({
 	isSboldEnabled: () => mockSboldEnabled,
 	isYboldEnabled: () => mockYboldEnabled,
 	getSboldPosition: (...args: unknown[]) => mockGetSboldPosition(...args),
-	getSboldStats: (...args: unknown[]) => mockGetSboldStats(...args),
-	YBOLD_URL: 'https://ybold.example.com'
+	getSboldStats: (...args: unknown[]) => mockGetSboldStats(...args)
 }));
 
 // Test data
@@ -94,13 +93,11 @@ describe('SboldStore Integration', () => {
 			expect(sbold.statsUnavailable).toBe(false);
 		});
 
-		it('reflects the sBOLD and yBOLD config', async () => {
+		it('reflects the yBOLD config', async () => {
 			mockYboldEnabled = true;
 			const sbold = await importStore();
 
-			expect(sbold.isEnabled).toBe(true);
 			expect(sbold.isYboldEnabled).toBe(true);
-			expect(sbold.yboldUrl).toBe('https://ybold.example.com');
 		});
 	});
 

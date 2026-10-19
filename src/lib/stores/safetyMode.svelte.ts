@@ -87,14 +87,8 @@ class SafetyModeStore {
 	error = $derived(this.#remote.error);
 	lastUpdated = $derived(this.#remote.lastUpdated);
 
-	// Derived: is any branch in safety mode?
-	isAnySafetyMode = $derived(this.branchStatuses.some((b) => b.isBelowCcr));
-
 	// Derived: branches currently in safety mode
 	branchesInSafetyMode = $derived(this.branchStatuses.filter((b) => b.isBelowCcr));
-
-	// Derived: branch names in safety mode (for display)
-	branchNamesInSafetyMode = $derived(this.branchesInSafetyMode.map((b) => b.symbol).join(', '));
 
 	/**
 	 * Fetch TCR for all branches and check safety mode status
@@ -113,14 +107,6 @@ class SafetyModeStore {
 	/** The branch's last read totals, or null before the first good read */
 	getBranchTotals(branchId: BranchId): BranchTotals | null {
 		return this.getBranchStatus(branchId)?.totals ?? null;
-	}
-
-	/**
-	 * Check if a specific branch is in safety mode
-	 */
-	isBranchInSafetyMode(branchId: BranchId): boolean {
-		const status = this.getBranchStatus(branchId);
-		return status?.isBelowCcr ?? false;
 	}
 
 	/**
