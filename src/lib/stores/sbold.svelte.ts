@@ -14,22 +14,29 @@ import {
 	type SboldPosition,
 	type SboldStats
 } from '#lib/sbold/index.js';
+import type { Address } from '#lib/types/index.js';
 import { wallet } from './wallet.svelte.js';
 import { liquityStats } from './liquityStats.svelte.js';
-import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
+import { Remote } from '#lib/utils/remote.svelte.js';
 import { registerAccountStore } from './accountStores.js';
 import { onInvalidate } from '#lib/utils/invalidation.js';
 
 // Svelte 5 runes-based SBOLD store
 class SboldStore {
-	// Position state
-	position = $state<SboldPosition | null>(null);
-	positionLoading = $state(false);
-	positionError = $state<Error | null>(null);
-
-	// Latest-wins guard so a slow position fetch for a previous account can't
-	// overwrite a newer one on a wallet switch.
-	#positionGuard = createSequenceGuard();
+	// Position state, of the account fetched last: keyed by the account, so a
+	// slow read for a previous one can't land over a newer one's on a wallet
+	// switch. A failed read leaves the last position, which is this account's
+	// since an account change clears it (clearPosition).
+	#position = new Remote<SboldPosition | null, Address>({
+		key: ['sboldPosition'],
+		argKey: (account) => account.toLowerCase(),
+		read: (_previous, account) => getSboldPosition(account),
+		label: 'fetch SBOLD position',
+		fallbackMessage: 'Failed to fetch SBOLD position'
+	});
+	position = $derived(this.#position.current);
+	positionLoading = $derived(this.#position.loading);
+	positionError = $derived(this.#position.error);
 
 	// Stats state
 	stats = $state<SboldStats | null>(null);
@@ -84,45 +91,20 @@ class SboldStore {
 	 * Fetch user's SBOLD position
 	 */
 	async fetchPosition() {
-		if (!isSboldEnabled()) {
-			this.position = null;
-			return;
-		}
-
 		const address = wallet.address;
-		if (!address) {
-			this.#positionGuard.invalidate();
-			this.position = null;
+		if (!isSboldEnabled() || !address) {
+			this.#position.clear();
 			return;
 		}
 
-		const token = this.#positionGuard.next();
-		this.positionLoading = true;
-		this.positionError = null;
-
-		try {
-			const position = await getSboldPosition(address);
-			if (!this.#positionGuard.isCurrent(token)) return;
-			this.position = position;
-		} catch (e) {
-			if (!this.#positionGuard.isCurrent(token)) return;
-			// The last position stays: it is this account's, since an account
-			// change clears it (clearPosition)
-			this.positionError = e instanceof Error ? e : new Error('Failed to fetch SBOLD position');
-			console.error('Failed to fetch SBOLD position:', e);
-		} finally {
-			if (this.#positionGuard.isCurrent(token)) this.positionLoading = false;
-		}
+		await this.#position.fetch(address);
 	}
 
 	/**
 	 * Drop the account's position, on an account change
 	 */
 	clearPosition() {
-		this.#positionGuard.invalidate();
-		this.position = null;
-		this.positionLoading = false;
-		this.positionError = null;
+		this.#position.clear();
 	}
 
 	/**

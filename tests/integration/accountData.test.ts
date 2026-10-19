@@ -33,6 +33,28 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 	readContracts: vi.fn(() => new Promise(() => {}))
 }));
 
+// What the account's positions are read from
+const readEarnPositions = vi.fn();
+vi.mock('#lib/earn/positions.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/earn/positions.js')>()),
+	readEarnPositions: (...args: unknown[]) => readEarnPositions(...args)
+}));
+const getSboldPosition = vi.fn();
+vi.mock('#lib/sbold/index.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/sbold/index.js')>()),
+	isSboldEnabled: () => true,
+	getSboldPosition: (...args: unknown[]) => getSboldPosition(...args)
+}));
+const readLegacyPositions = vi.fn();
+vi.mock('#lib/legacy/positions.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/legacy/positions.js')>()),
+	readLegacyPositions: (...args: unknown[]) => readLegacyPositions(...args)
+}));
+vi.mock('#lib/web3/env.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/web3/env.js')>()),
+	isLegacyCheckEnabled: () => true
+}));
+
 // The wallet's own config comes from the on-demand stack
 vi.mock('#lib/web3/walletStack.js', () => ({
 	loadWalletStack: async () => ({ config: {}, appKit: null }),
@@ -71,22 +93,29 @@ async function loadStoresFor(address: `0x${string}`) {
 		stakedOffset: 0n,
 		allocations: []
 	};
-	stores.positions.earnPositions = [
+	readEarnPositions.mockResolvedValue([
 		{ branchId: 0, symbol: 'ETH', deposit: 5n, initialDeposit: 5n, collGain: 0n, yieldGain: 0n }
-	];
-	stores.positions.earnLoading = true;
-	stores.troves.loading = true;
-	stores.sbold.position = {
-		sboldBalance: 7n,
-		boldValue: 7n
-	} as typeof stores.sbold.position;
-	stores.legacy.positions = {
+	]);
+	await stores.positions.fetchEarnPositions();
+	getSboldPosition.mockResolvedValue({ sboldBalance: 7n, boldValue: 7n });
+	await stores.sbold.fetchPosition();
+	readLegacyPositions.mockResolvedValue({
 		branches: [],
 		troves: [],
 		spDeposits: [],
 		stake: { staked: 5n, allocated: 0n, votedInitiatives: [], allocationsKnown: true },
 		boldBalance: 0n
-	};
+	});
+	await stores.legacy.fetch(A);
+	// A read of the deposits is under way
+	readEarnPositions.mockReturnValue(new Promise(() => {}));
+	void stores.positions.fetchEarnPositions();
+	stores.troves.loading = true;
+	// Everything is A's, so a test that sees it gone saw it dropped
+	expect(stores.positions.earnPositions).toHaveLength(1);
+	expect(stores.positions.earnLoading).toBe(true);
+	expect(stores.sbold.position).not.toBe(null);
+	expect(stores.legacy.positions).not.toBe(null);
 	return { ...stores, stop };
 }
 

@@ -42,14 +42,21 @@ export const queryClient = new QueryClient({
 // value that went stale while it was hidden would wait for the next interval
 queryClient.mount();
 
-export interface RemoteOptions<T> {
+export interface RemoteOptions<T, A = void> {
 	/** Names the value in the cache: stores that read the same key share one read */
 	key: QueryKey;
+	/**
+	 * For a value that is read for something, such as an account: what names
+	 * that in the key. The value of each is cached apart, `current` is the one
+	 * `fetch` was last given, and a read that lands for another is kept for
+	 * it, never shown as this one's.
+	 */
+	argKey?: (arg: A) => string;
 	/**
 	 * Reads the value, and throws when it can't. `previous` is the last value
 	 * read, for a read that keeps a part of it when part of the read fails.
 	 */
-	read: (previous: T | null) => Promise<T>;
+	read: (previous: T | null, arg: A) => Promise<T>;
 	/** What a failure is logged as: `Failed to <label>:` */
 	label: string;
 	/** The message of `error` when what was thrown is not an Error */
@@ -69,7 +76,7 @@ export interface RemoteOptions<T> {
  * return to it when the value is older than that. A failed read keeps the
  * last value and sets `error`; a read that lands after a newer one is ignored.
  */
-export class Remote<T> {
+export class Remote<T, A = void> {
 	/** The last value read; null until one is */
 	current = $state.raw<T | null>(null);
 	loading = $state(false);
@@ -80,17 +87,21 @@ export class Remote<T> {
 	/** When the failure `error` reports happened; null while `error` is */
 	failedAt = $state.raw<Date | null>(null);
 
-	readonly #options: RemoteOptions<T>;
+	readonly #options: RemoteOptions<T, A>;
 	readonly #observer: QueryObserver<T, Error, T, T, QueryKey>;
+	// What the observer was last given besides the key: start() changes it
+	#schedule: Partial<QueryObserverOptions<T, Error, T, T, QueryKey>> = { enabled: false };
+	// What `current` is the value for
+	#arg: A | undefined = undefined;
 	// The failure last logged, so a failure is logged once however many
 	// notifications carry it
 	#loggedErrorAt = 0;
 
-	constructor(options: RemoteOptions<T>) {
+	constructor(options: RemoteOptions<T, A>) {
 		this.#options = options;
 		// Disabled until start(): a store that is only fetched on demand reads
 		// when asked, and a subscribed observer would otherwise read at once
-		this.#observer = new QueryObserver(queryClient, this.#queryOptions({ enabled: false }));
+		this.#observer = new QueryObserver(queryClient, this.#queryOptions());
 		// Kept for the life of the store, which is the life of the page
 		this.#observer.subscribe((result) => this.#apply(result));
 		if (options.invalidatedBy) {
@@ -98,13 +109,18 @@ export class Remote<T> {
 		}
 	}
 
-	#queryOptions(
-		extra: Partial<QueryObserverOptions<T, Error, T, T, QueryKey>>
-	): QueryObserverOptions<T, Error, T, T, QueryKey> {
+	#queryKey(arg: A | undefined): QueryKey {
+		const { key, argKey } = this.#options;
+		return arg === undefined || !argKey ? key : [...key, argKey(arg)];
+	}
+
+	#queryOptions(schedule = this.#schedule): QueryObserverOptions<T, Error, T, T, QueryKey> {
+		// The argument is this read's, whatever fetch is given after it
+		const arg = this.#arg as A;
 		return {
-			queryKey: this.#options.key,
-			queryFn: () => this.#options.read(this.current),
-			...extra
+			queryKey: this.#queryKey(this.#arg),
+			queryFn: () => this.#options.read(this.current, arg),
+			...schedule
 		};
 	}
 
@@ -127,32 +143,51 @@ export class Remote<T> {
 		}
 	}
 
-	/** Reads now. Resolves once the read has landed or failed; never rejects. */
-	async fetch(): Promise<void> {
+	/**
+	 * Reads now. Resolves once the read has landed or failed; never rejects.
+	 * `arg` names what is read for, when the value is keyed by one: `current`
+	 * is then its value, and nothing of the previous one's.
+	 */
+	async fetch(arg?: A): Promise<void> {
 		if (typeof window === 'undefined') return;
 		// Untracked: a page calls this from an $effect, and the read it starts
 		// takes `current`, which the effect would then re-run for each time a
 		// value lands
-		await untrack(() => this.#observer.refetch());
+		await untrack(() => {
+			if (arg !== undefined) this.#select(arg);
+			return this.#observer.refetch();
+		});
 	}
 
-	/** Forgets the value, and drops a read in progress, for everything that shares the key */
+	#select(arg: A) {
+		this.#arg = arg;
+		this.#observer.setOptions(this.#queryOptions());
+	}
+
+	/**
+	 * Forgets the value, and drops a read in progress, for everything that
+	 * shares the key; for a keyed value, that of every argument
+	 */
 	clear() {
-		queryClient.getQueryCache().find({ queryKey: this.#options.key, exact: true })?.reset();
+		const exact = !this.#options.argKey;
+		for (const query of queryClient
+			.getQueryCache()
+			.findAll({ queryKey: this.#options.key, exact })) {
+			query.reset();
+		}
 	}
 
 	/** Reads now unless a fresh value is held, then every `intervalMs`. Returns the stop. */
 	start(intervalMs: number): () => void {
 		if (typeof window === 'undefined') return () => {};
 		// Untracked, as fetch() is
-		untrack(() =>
-			this.#observer.setOptions(
-				this.#queryOptions({ enabled: true, refetchInterval: intervalMs, staleTime: intervalMs })
-			)
-		);
-		return () =>
-			this.#observer.setOptions(
-				this.#queryOptions({ enabled: false, refetchInterval: false, staleTime: Infinity })
-			);
+		untrack(() => {
+			this.#schedule = { enabled: true, refetchInterval: intervalMs, staleTime: intervalMs };
+			this.#observer.setOptions(this.#queryOptions());
+		});
+		return () => {
+			this.#schedule = { enabled: false, refetchInterval: false, staleTime: Infinity };
+			this.#observer.setOptions(this.#queryOptions());
+		};
 	}
 }

@@ -366,6 +366,117 @@ describe('Remote', () => {
 		});
 	});
 
+	// A value read for something, such as an account: what stood in for a
+	// store's own latest-wins guard and its clear on a switch
+	describe('a value read for an argument', () => {
+		function createFor(read: (account: string) => Promise<string>, extra = {}) {
+			return new Remote<string, string>({
+				key: ['byAccount', keys++],
+				argKey: (account) => account.toLowerCase(),
+				read: (_previous, account) => read(account),
+				label: 'read test value',
+				fallbackMessage: 'Failed to read test value',
+				...extra
+			});
+		}
+
+		it('reads for the argument it is given, and holds that one only', async () => {
+			const remote = createFor((account) => Promise.resolve(`value of ${account}`));
+
+			await remote.fetch('A');
+			expect(remote.current).toBe('value of A');
+
+			await remote.fetch('B');
+			expect(remote.current).toBe('value of B');
+		});
+
+		it("shows nothing of the previous argument's while the next one is read", async () => {
+			const gate = deferred<string>();
+			const remote = createFor((account) =>
+				account === 'A' ? Promise.resolve('value of A') : gate.promise
+			);
+			await remote.fetch('A');
+
+			const pending = remote.fetch('B');
+
+			expect(remote.current).toBe(null);
+			gate.resolve('value of B');
+			await pending;
+			expect(remote.current).toBe('value of B');
+		});
+
+		it('drops a slow read for the previous argument instead of showing it', async () => {
+			const slow = deferred<string>();
+			const remote = createFor((account) =>
+				account === 'A' ? slow.promise : Promise.resolve('b')
+			);
+			const first = remote.fetch('A');
+			await remote.fetch('B');
+
+			slow.resolve('late value of A');
+			await first;
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(remote.current).toBe('b');
+		});
+
+		it('hands the read the argument it was fetched for', async () => {
+			const seen: string[] = [];
+			const remote = createFor((account) => {
+				seen.push(account);
+				return Promise.resolve('v');
+			});
+
+			await remote.fetch('0xAbC');
+
+			expect(seen).toEqual(['0xAbC']);
+		});
+
+		it('names the value by the argKey, so the same argument in another case is one value', async () => {
+			let reads = 0;
+			const remote = createFor(() => Promise.resolve(`read ${++reads}`));
+			await remote.fetch('0xAbC');
+			const cached = remote.current;
+
+			await remote.fetch('0xabc');
+
+			// The second fetch is a read of the same cached value, which it replaces
+			expect(cached).toBe('read 1');
+			expect(remote.current).toBe('read 2');
+			const read = queryClient
+				.getQueryCache()
+				.findAll({ queryKey: ['byAccount'] })
+				.filter((query) => query.state.data !== undefined);
+			expect(read).toHaveLength(1);
+		});
+
+		it('forgets the value of every argument on clear', async () => {
+			const remote = createFor((account) => Promise.resolve(`value of ${account}`));
+			await remote.fetch('A');
+			await remote.fetch('B');
+
+			remote.clear();
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(remote.current).toBe(null);
+			const held = queryClient.getQueryCache().findAll({ queryKey: ['byAccount'] });
+			expect(held.length).toBeGreaterThanOrEqual(2);
+			expect(held.every((query) => query.state.data === undefined)).toBe(true);
+		});
+
+		it('reads again for the same argument when its kind of data changes', async () => {
+			let reads = 0;
+			const remote = createFor((account) => Promise.resolve(`${account} read ${++reads}`), {
+				invalidatedBy: 'earn'
+			});
+			await remote.fetch('A');
+
+			await invalidate(['earn']);
+
+			expect(remote.current).toBe('A read 2');
+		});
+	});
+
 	describe('a key', () => {
 		it('tells apart a bigint from the string that spells it', async () => {
 			const a = create(() => Promise.resolve('a'), ['k', 1n]);

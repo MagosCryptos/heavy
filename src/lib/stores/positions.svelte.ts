@@ -1,20 +1,29 @@
-import type { CollateralSymbol, EarnPosition } from '#lib/types/index.js';
+import type { Address, CollateralSymbol, EarnPosition } from '#lib/types/index.js';
 import { wallet } from './wallet.svelte.js';
-import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
+import { Remote } from '#lib/utils/remote.svelte.js';
 import { readEarnPositions } from '#lib/earn/positions.js';
 import { registerAccountStore } from './accountStores.js';
-import { onInvalidate } from '#lib/utils/invalidation.js';
+
+const NO_POSITIONS: EarnPosition[] = [];
 
 // Svelte 5 runes-based positions store
 class PositionsStore {
-	// Earn positions (Stability Pool deposits)
-	earnPositions = $state<EarnPosition[]>([]);
-	earnLoading = $state(false);
-	earnError = $state<Error | null>(null);
+	// Earn positions (Stability Pool deposits), of the account fetched last. A
+	// read that lands for an account the wallet has left is not shown as the
+	// new one's: the value is keyed by the account.
+	#earn = new Remote<EarnPosition[], Address>({
+		key: ['earnPositions'],
+		argKey: (account) => account.toLowerCase(),
+		read: (_previous, account) => readEarnPositions(account),
+		label: 'fetch earn positions',
+		fallbackMessage: 'Failed to fetch positions',
+		// A transaction changed the account's deposits: read them again if they were read
+		invalidatedBy: 'earn'
+	});
 
-	// Latest-wins guard so a slow fetch for a previous account can't overwrite
-	// a newer one on a wallet switch.
-	#guard = createSequenceGuard();
+	earnPositions = $derived(this.#earn.current ?? NO_POSITIONS);
+	earnLoading = $derived(this.#earn.loading);
+	earnError = $derived(this.#earn.error);
 
 	// Derived state
 	hasAnyEarnPosition = $derived(this.earnPositions.some((p) => p.deposit > 0n));
@@ -27,27 +36,11 @@ class PositionsStore {
 	async fetchEarnPositions() {
 		const address = wallet.address;
 		if (!address) {
-			this.#guard.invalidate();
-			this.earnPositions = [];
+			this.#earn.clear();
 			return;
 		}
 
-		const token = this.#guard.next();
-		this.earnLoading = true;
-		this.earnError = null;
-
-		try {
-			const positions = await readEarnPositions(address);
-
-			if (!this.#guard.isCurrent(token)) return;
-			this.earnPositions = positions;
-		} catch (e) {
-			if (!this.#guard.isCurrent(token)) return;
-			this.earnError = e instanceof Error ? e : new Error('Failed to fetch positions');
-			console.error('Failed to fetch earn positions:', e);
-		} finally {
-			if (this.#guard.isCurrent(token)) this.earnLoading = false;
-		}
+		await this.#earn.fetch(address);
 	}
 
 	/**
@@ -61,19 +54,10 @@ class PositionsStore {
 	 * Clear all positions (e.g., on disconnect)
 	 */
 	clear() {
-		// The cancelled fetch's finally no longer resets the flag
-		this.#guard.invalidate();
-		this.earnPositions = [];
-		this.earnLoading = false;
-		this.earnError = null;
+		this.#earn.clear();
 	}
 }
 
 // Export singleton instance
 export const positions = new PositionsStore();
 registerAccountStore(positions, () => positions.clear());
-
-// A transaction changed the account's deposits: read them again if they were read
-onInvalidate('earn', () =>
-	positions.earnPositions.length > 0 ? positions.fetchEarnPositions() : undefined
-);

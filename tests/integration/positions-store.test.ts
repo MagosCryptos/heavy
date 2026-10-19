@@ -102,6 +102,19 @@ describe('PositionsStore Integration', () => {
 			expect(mockReadContracts).not.toHaveBeenCalled();
 		});
 
+		it('drops the positions it holds when the wallet has disconnected since', async () => {
+			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
+			const { positions } = await import('#lib/stores/positions.svelte.js');
+			mockReadContracts.mockResolvedValue(createMockContractResults(5n, 0n, 0n));
+			await positions.fetchEarnPositions();
+			expect(positions.earnPositions).toHaveLength(3);
+
+			mockWalletAddress = undefined;
+			await positions.fetchEarnPositions();
+
+			expect(positions.earnPositions).toEqual([]);
+		});
+
 		it('fetches positions for all 3 branches in parallel', async () => {
 			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
 			const { positions } = await import('#lib/stores/positions.svelte.js');
