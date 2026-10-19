@@ -24,10 +24,6 @@ export interface TxStep {
 	};
 }
 
-// Overall flow status
-// 'review': showing its summary, waiting for the user to confirm step 1
-type TxFlowStatus = 'idle' | 'review' | 'pending' | 'success' | 'error';
-
 /** One line of the summary a flow shows before step 1 */
 export interface TxReviewItem {
 	label: string;
@@ -39,7 +35,9 @@ export interface TxFlowState {
 	title: string;
 	steps: TxStep[];
 	currentStepIndex: number;
-	status: TxFlowStatus;
+	// Overall flow status
+	// 'review': showing its summary, waiting for the user to confirm step 1
+	status: 'idle' | 'review' | 'pending' | 'success' | 'error';
 	// Whether the signer is a Safe, read from the chain when the flow started.
 	// A Safe submission returns a proposal hash, which must not be waited on as
 	// if it were a mined one.

@@ -38,19 +38,19 @@ export async function readCollateralBalance(branchId: BranchId, account: Address
 	});
 }
 
-interface TokenBalance {
-	symbol: string;
-	name: string;
-	/** null when its read failed: it shows as "—", not 0 */
-	balance: bigint | null;
-}
-
 /**
  * An account's ETH, wstETH, rETH, BOLD and LQTY, for the account page. The
  * tokens are read in one multicall, and one that fails is null; a failed
  * ETH read throws.
  */
-export async function readTokenBalances(account: Address): Promise<TokenBalance[]> {
+export async function readTokenBalances(account: Address): Promise<
+	{
+		symbol: string;
+		name: string;
+		/** null when its read failed: it shows as "—", not 0 */
+		balance: bigint | null;
+	}[]
+> {
 	const [native, tokens] = await Promise.all([
 		getBalance(wagmiConfig, { address: account }),
 		readContracts(wagmiConfig, {

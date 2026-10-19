@@ -28,34 +28,6 @@ function parseBigint(value: string | number | undefined | null): bigint | null {
 }
 
 // Raw API response types
-interface RawBranchStats {
-	coll_active: string;
-	coll_default: string;
-	coll_price: string;
-	sp_deposits: string;
-	interest_accrual_1y: string;
-	interest_pending: string;
-	batch_management_fees_pending: string;
-	// Interest and batch fees accrued but not yet applied: ~100 BOLD, not
-	// the branch debt. The branch debt is `debt`.
-	debt_pending: string;
-	debt?: string;
-	interest_rate_avg?: string;
-	coll_value: string;
-	sp_apy: string;
-	sp_apy_avg_1d?: string;
-	sp_apy_avg_7d?: string;
-	value_locked: string;
-}
-
-interface RawBoldYieldItem {
-	asset: string;
-	weekly_apr: number | string;
-	tvl: number | string;
-	link: string;
-	protocol: string;
-}
-
 interface RawVaultStats {
 	protocol: string;
 	asset: string;
@@ -73,8 +45,37 @@ interface RawStatsResponse {
 	total_value_locked: string;
 	max_sp_apy: string;
 	prices: Record<string, string>;
-	boldYield?: RawBoldYieldItem[] | null;
-	branch: Record<string, RawBranchStats>;
+	boldYield?:
+		| {
+				asset: string;
+				weekly_apr: number | string;
+				tvl: number | string;
+				link: string;
+				protocol: string;
+		  }[]
+		| null;
+	branch: Record<
+		string,
+		{
+			coll_active: string;
+			coll_default: string;
+			coll_price: string;
+			sp_deposits: string;
+			interest_accrual_1y: string;
+			interest_pending: string;
+			batch_management_fees_pending: string;
+			// Interest and batch fees accrued but not yet applied: ~100 BOLD, not
+			// the branch debt. The branch debt is `debt`.
+			debt_pending: string;
+			debt?: string;
+			interest_rate_avg?: string;
+			coll_value: string;
+			sp_apy: string;
+			sp_apy_avg_1d?: string;
+			sp_apy_avg_7d?: string;
+			value_locked: string;
+		}
+	>;
 	sBOLD?: RawVaultStats | null;
 	yBOLD?: RawVaultStats | null;
 }

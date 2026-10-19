@@ -4,16 +4,17 @@
 
 export const FETCH_TIMEOUT_MS = 10_000;
 
-interface FetchJsonOptions<T> {
-	timeoutMs?: number;
-	/** Checks the parsed body and returns it typed; throws if it doesn't fit */
-	validate?: (data: unknown) => T;
-}
-
 /** Fetch and parse JSON, failing on a timeout, an HTTP error or a body `validate` rejects */
 export async function fetchJson<T = unknown>(
 	url: string,
-	{ timeoutMs = FETCH_TIMEOUT_MS, validate }: FetchJsonOptions<T> = {}
+	{
+		timeoutMs = FETCH_TIMEOUT_MS,
+		validate
+	}: {
+		timeoutMs?: number;
+		/** Checks the parsed body and returns it typed; throws if it doesn't fit */
+		validate?: (data: unknown) => T;
+	} = {}
 ): Promise<T> {
 	const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
 	if (!response.ok) {

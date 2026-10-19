@@ -13,15 +13,6 @@ import { InsufficientLiquidityError } from './quotes.js';
 // minutes; a stale one fails its simulation at submit
 const QUOTE_REFRESH_MS = 30_000;
 
-interface MatchedQuoteOptions<Inputs extends object, Quote extends object> {
-	/** What the form says now. A quote is taken for these, and is current only while they still match. */
-	inputs: () => Inputs;
-	/** Whether these inputs are worth a quote at all: an amount, a change, a branch that is open */
-	wanted: () => boolean;
-	/** The quote for those inputs */
-	take: (inputs: Inputs) => Promise<Quote>;
-}
-
 /** Create during component initialisation, as an AsyncValue is */
 export class MatchedQuote<Inputs extends object, Quote extends object> {
 	readonly #value: AsyncValue<Quote & Inputs>;
@@ -37,7 +28,14 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 	/** The swap couldn't be quoted, for any other reason, and there is no earlier quote to show */
 	readonly unavailable: boolean;
 
-	constructor(options: MatchedQuoteOptions<Inputs, Quote>) {
+	constructor(options: {
+		/** What the form says now. A quote is taken for these, and is current only while they still match. */
+		inputs: () => Inputs;
+		/** Whether these inputs are worth a quote at all: an amount, a change, a branch that is open */
+		wanted: () => boolean;
+		/** The quote for those inputs */
+		take: (inputs: Inputs) => Promise<Quote>;
+	}) {
 		this.#value = new AsyncValue<Quote & Inputs>(
 			() => {
 				const inputs = options.inputs();

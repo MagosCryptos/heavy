@@ -57,14 +57,8 @@ export interface InterestRateBracketsResponse {
 	interestRateBrackets: InterestRateBracket[];
 }
 
-interface CollateralInfo {
-	id: string;
-	collIndex: number;
-	minCollRatio: string;
-}
-
 export interface CollateralsResponse {
-	collaterals: CollateralInfo[];
+	collaterals: { id: string; collIndex: number; minCollRatio: string }[];
 }
 
 // Aggregated protocol stats

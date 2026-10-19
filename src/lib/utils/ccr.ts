@@ -34,22 +34,6 @@ export interface TroveChange {
 	upfrontFee?: bigint;
 }
 
-/**
- * - `open`: opening a loan, plain, in a batch or through a zapper
- * - `adjust`: changing collateral or debt, a zombie adjust, a lever up or down
- * - `close`: closing, plain or from collateral
- * - `fee`: a change whose only effect on the totals is an upfront fee (a rate
- *   change inside the cooldown, joining or switching a batch)
- */
-type CcrOperation = 'open' | 'adjust' | 'close' | 'fee';
-
-type CcrRestrictionCode = 'open' | 'borrow' | 'withdraw' | 'pushBelow' | 'close' | 'fee';
-
-interface CcrRestriction {
-	code: CcrRestrictionCode;
-	message: string;
-}
-
 /** LiquityMath._computeCR: coll × price / debt, the maximum for no debt */
 export function computeCr(coll: bigint, debt: bigint, price: bigint): bigint {
 	return debt > 0n ? (coll * price) / debt : MAX_CR;
@@ -93,13 +77,23 @@ function safetyMode(totals: BranchTotals): string {
  * as the contract does (opening and adjusting are refused there anyway).
  * `swap` words a withdrawal as a lever down: the collateral decrease is sold
  * and the debt decrease is what the sale returns.
+ *
+ * The operation is one of:
+ * - `open`: opening a loan, plain, in a batch or through a zapper
+ * - `adjust`: changing collateral or debt, a zombie adjust, a lever up or down
+ * - `close`: closing, plain or from collateral
+ * - `fee`: a change whose only effect on the totals is an upfront fee (a rate
+ *   change inside the cooldown, joining or switching a batch)
  */
 export function ccrRestriction(
-	operation: CcrOperation,
+	operation: 'open' | 'adjust' | 'close' | 'fee',
 	totals: BranchTotals | null | undefined,
 	change: TroveChange,
 	options: { shutDown?: boolean; swap?: boolean } = {}
-): CcrRestriction | null {
+): {
+	code: 'open' | 'borrow' | 'withdraw' | 'pushBelow' | 'close' | 'fee';
+	message: string;
+} | null {
 	if (!totals) return null;
 	const below = isBelowCcr(totals);
 	const newTcr = projectTcr(totals, change);

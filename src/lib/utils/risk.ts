@@ -53,9 +53,20 @@ export const BRANCH_BCR: Record<number, number> = {
 };
 
 /**
- * Comprehensive loan details for risk assessment
+ * Get comprehensive loan details for risk assessment
  */
-interface LoanDetails {
+export function getLoanDetails({
+	deposit,
+	debt,
+	minCollRatio,
+	collPrice
+}: {
+	deposit: number | null;
+	debt: number | null;
+	/** The branch's MCR as a ratio: 1.1 for 110% */
+	minCollRatio: number;
+	collPrice: number | null;
+}): {
 	// Position values
 	deposit: number | null;
 	debt: number | null;
@@ -79,25 +90,7 @@ interface LoanDetails {
 	// Leverage
 	leverageFactor: number | null;
 	depositPreLeverage: number | null;
-}
-
-interface LoanDetailsInputs {
-	deposit: number | null;
-	debt: number | null;
-	/** The branch's MCR as a ratio: 1.1 for 110% */
-	minCollRatio: number;
-	collPrice: number | null;
-}
-
-/**
- * Get comprehensive loan details for risk assessment
- */
-export function getLoanDetails({
-	deposit,
-	debt,
-	minCollRatio,
-	collPrice
-}: LoanDetailsInputs): LoanDetails {
+} {
 	// Calculate max LTV from min collateral ratio
 	const maxLtv = 1 / minCollRatio;
 	const maxLtvAllowed = maxLtv * MAX_LTV_ALLOWED_RATIO;

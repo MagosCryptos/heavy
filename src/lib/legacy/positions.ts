@@ -53,13 +53,6 @@ export interface LegacyTrove {
 	close: LegacyCloseRoute;
 }
 
-interface LegacySpDeposit {
-	branchId: LegacyBranchId;
-	deposit: bigint;
-	collGain: bigint;
-	yieldGain: bigint;
-}
-
 interface LegacyStake {
 	/** Allocated and unallocated LQTY */
 	staked: bigint;
@@ -76,7 +69,7 @@ interface LegacyStake {
 export interface LegacyPositions {
 	branches: LegacyBranchState[];
 	troves: LegacyTrove[];
-	spDeposits: LegacySpDeposit[];
+	spDeposits: { branchId: LegacyBranchId; deposit: bigint; collGain: bigint; yieldGain: bigint }[];
 	stake: LegacyStake;
 	boldBalance: bigint;
 }

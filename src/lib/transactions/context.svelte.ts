@@ -25,30 +25,6 @@ import { reconcileStoredHash, judgeSafeExecution } from './stepResume.js';
 import { invalidate, type DataTag } from '#lib/utils/invalidation.js';
 import { flowTitle } from './defineFlow.js';
 
-/** What a caller can attach to a flow when it starts it. */
-interface StartFlowOptions {
-	/**
-	 * Runs once, when the flow completes. That includes a completion through
-	 * retry(), after startFlow has already returned false, so a form reset
-	 * belongs here rather than after `await startFlow(…)`. It also runs after
-	 * the page that started the flow has been left, since the modal outlives
-	 * it.
-	 *
-	 * Reading again what the transaction changed is not this callback's job:
-	 * the flow's id names the kinds of data it changes (invalidations.ts), and
-	 * whatever holds them has registered a refresh (utils/invalidation.ts).
-	 * `refreshed` settles once those refreshes have, for a callback that needs
-	 * the new figures, such as a form re-seeded from them.
-	 */
-	onSuccess?: (refreshed: Promise<void>) => unknown;
-	/**
-	 * A summary to confirm before step 1. The modal shows it with Confirm and
-	 * Cancel, and nothing is sent until Confirm. For figures the user should
-	 * see once more as they will be signed: a quoted debt, a price impact.
-	 */
-	review?: TxReviewItem[];
-}
-
 // Svelte 5 runes-based transaction context store
 class TxContextStore {
 	// Current flow state
@@ -150,12 +126,28 @@ class TxContextStore {
 	isMining = $derived(this._flow?.status === 'pending' && !!this.currentStep?.txHash);
 
 	/**
-	 * Start a new transaction flow
+	 * Start a new transaction flow. `options` is what a caller can attach to it:
+	 * - `onSuccess` runs once, when the flow completes. That includes a
+	 *   completion through retry(), after startFlow has already returned false,
+	 *   so a form reset belongs here rather than after `await startFlow(…)`. It
+	 *   also runs after the page that started the flow has been left, since the
+	 *   modal outlives it. Reading again what the transaction changed is not its
+	 *   job: the flow's `invalidates` names the kinds of data it changes, and
+	 *   whatever holds them has registered a refresh (utils/invalidation.ts).
+	 *   `refreshed` settles once those refreshes have, for a callback that needs
+	 *   the new figures, such as a form re-seeded from them.
+	 * - `review` is a summary to confirm before step 1. The modal shows it with
+	 *   Confirm and Cancel, and nothing is sent until Confirm. For figures the
+	 *   user should see once more as they will be signed: a quoted debt, a price
+	 *   impact.
 	 */
 	async startFlow<T extends TxRequest>(
 		request: T,
 		definition: TxFlowDefinition<T>,
-		options: StartFlowOptions = {}
+		options: {
+			onSuccess?: (refreshed: Promise<void>) => unknown;
+			review?: TxReviewItem[];
+		} = {}
 	): Promise<boolean> {
 		// Claim this preparation. Anything that started building before now is
 		// superseded and must not install its flow: the modal is not open yet, so

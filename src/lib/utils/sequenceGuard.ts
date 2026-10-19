@@ -7,23 +7,17 @@
 // stale results are dropped. Mirrors the inline pattern in rpcHealth/redeem,
 // extracted so every store applies it the same way.
 
-interface SequenceGuard {
-	/** Begin a new operation; returns its token. Any prior token is now stale. */
-	next(): number;
-	/** True if `token` is the most recently issued one. */
-	isCurrent(token: number): boolean;
-	/**
-	 * Invalidate any in-flight operation without starting a new one. Use on
-	 * clear()/disconnect so a pending fetch can't repopulate cleared state.
-	 */
-	invalidate(): void;
-}
-
-export function createSequenceGuard(): SequenceGuard {
+export function createSequenceGuard() {
 	let latest = 0;
 	return {
+		/** Begin a new operation; returns its token. Any prior token is now stale. */
 		next: () => ++latest,
+		/** True if `token` is the most recently issued one. */
 		isCurrent: (token: number) => token === latest,
+		/**
+		 * Invalidate any in-flight operation without starting a new one. Use on
+		 * clear()/disconnect so a pending fetch can't repopulate cleared state.
+		 */
 		invalidate: () => {
 			latest++;
 		}

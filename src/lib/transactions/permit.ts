@@ -19,14 +19,6 @@ export const PERMIT_LIFETIME = 24n * 60n * 60n;
  */
 export const MAX_BLOCK_LEAD = 10n * 60n;
 
-/** The signed part of a permit, as a contract's PermitParams takes it. */
-interface PermitSignature {
-	deadline: bigint;
-	v: number;
-	r: Hex;
-	s: Hex;
-}
-
 /**
  * The EIP-712 typed data of a permit. The domain is the one LQTY's
  * domainSeparator() hashes: its name, version "1", the chain and the token.
@@ -104,6 +96,8 @@ function unavailable(account: Address, name: string): Error {
  * ERC-1271 or ERC-6492 signature, and a permit checked with ecrecover never
  * accepts it. The account is then remembered, so the next flow approves in a
  * transaction.
+ *
+ * Returns the signed part of the permit, as a contract's PermitParams takes it.
  */
 export async function signPermit({
 	account,
@@ -115,7 +109,7 @@ export async function signPermit({
 	token: Address;
 	spender: Address;
 	value: bigint;
-}): Promise<PermitSignature> {
+}): Promise<{ deadline: bigint; v: number; r: Hex; s: Hex }> {
 	const [block, [name, nonce]] = await Promise.all([
 		getBlock(wagmiConfig),
 		readContracts(wagmiConfig, {

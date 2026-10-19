@@ -141,18 +141,6 @@ async function getBoldAmountFromCollateral(
 	return applySlippage(boldAmount, SLIPPAGE_TOLERANCE, false);
 }
 
-/** What opening a leveraged position takes, from a live DEX quote */
-interface LeverageQuote {
-	/** Collateral flash-loaned on top of the deposit */
-	flashLoanAmount: bigint;
-	/** BOLD borrowed to buy it back, slippage included: the trove's debt before the upfront fee */
-	boldAmount: bigint;
-	/** Deposit plus flash loan: the trove's collateral */
-	totalDeposit: bigint;
-	/** As a fraction, e.g. 0.01 = 1% */
-	priceImpact: number;
-}
-
 /**
  * A leverage factor as an 18-decimal bigint. The factor moves in steps of
  * 0.1, and `factor * 1e18` misses those (3.3 * 1e18 is 3299999999999999744),
@@ -168,13 +156,22 @@ function leverageToBigInt(leverageFactor: number): bigint {
  * @param initialDeposit - User's initial collateral (in wei)
  * @param leverageFactor - Desired leverage (e.g., 2.0 for 2x)
  * @param branchId - The branch
- * @returns Parameters needed for the leveraged position
+ * @returns What opening a leveraged position takes, from a live DEX quote
  */
 export async function calculateLeverageParams(
 	initialDeposit: bigint,
 	leverageFactor: number,
 	branchId: BranchId
-): Promise<LeverageQuote> {
+): Promise<{
+	/** Collateral flash-loaned on top of the deposit */
+	flashLoanAmount: bigint;
+	/** BOLD borrowed to buy it back, slippage included: the trove's debt before the upfront fee */
+	boldAmount: bigint;
+	/** Deposit plus flash loan: the trove's collateral */
+	totalDeposit: bigint;
+	/** As a fraction, e.g. 0.01 = 1% */
+	priceImpact: number;
+}> {
 	// Calculate flash loan amount (additional collateral needed)
 	const totalDeposit = (initialDeposit * leverageToBigInt(leverageFactor)) / DECIMAL_PRECISION;
 	const flashLoanAmount = totalDeposit - initialDeposit;
@@ -193,8 +190,16 @@ export async function calculateLeverageParams(
 	};
 }
 
-/** The swap that moves an open leveraged position by `flashLoanAmount` of collateral */
-interface LeverageChangeQuote {
+/**
+ * Quote a lever up (borrow BOLD, buy collateral) or a lever down (sell
+ * collateral, repay BOLD) of `flashLoanAmount` of collateral: the swap that
+ * moves an open leveraged position by it
+ */
+export async function quoteLeverageChange(
+	direction: 'up' | 'down',
+	flashLoanAmount: bigint,
+	branchId: BranchId
+): Promise<{
 	/**
 	 * Lever up: the BOLD borrowed to buy the collateral, slippage included.
 	 * Lever down: the least BOLD that selling it may return, slippage taken off.
@@ -203,17 +208,7 @@ interface LeverageChangeQuote {
 	boldAmount: bigint;
 	/** As a fraction, e.g. 0.01 = 1% */
 	priceImpact: number;
-}
-
-/**
- * Quote a lever up (borrow BOLD, buy collateral) or a lever down (sell
- * collateral, repay BOLD) of `flashLoanAmount` of collateral
- */
-export async function quoteLeverageChange(
-	direction: 'up' | 'down',
-	flashLoanAmount: bigint,
-	branchId: BranchId
-): Promise<LeverageChangeQuote> {
+}> {
 	if (direction === 'up') {
 		const boldAmount = await getBoldAmountForCollateral(flashLoanAmount, branchId);
 		const priceImpact = await calculatePriceImpact(boldAmount, false, branchId);

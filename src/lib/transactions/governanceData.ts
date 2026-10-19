@@ -114,15 +114,6 @@ export async function getUserAllocatedInitiatives(
 		.map(({ initiative }) => initiative);
 }
 
-interface InitiativeCandidates {
-	// Deduped, lowercased addresses of every initiative the user could
-	// possibly have an allocation on.
-	addresses: Address[];
-	// False when neither the subgraph nor the governance API responded —
-	// addresses then only contains the caller-provided extras.
-	fromRemote: boolean;
-}
-
 async function fetchGlobalInitiativeAddresses(): Promise<string[]> {
 	const data = await graphQuery<GovernanceGlobalDataResponse>(GOVERNANCE_GLOBAL_DATA);
 	return data.governanceInitiatives.map((i) => i.id.toLowerCase());
@@ -164,7 +155,14 @@ async function fetchUserAllocationHistoryAddresses(account: Address): Promise<st
 export async function getInitiativeCandidates(
 	account: Address,
 	extra: Address[] = []
-): Promise<InitiativeCandidates> {
+): Promise<{
+	// Deduped, lowercased addresses of every initiative the user could
+	// possibly have an allocation on.
+	addresses: Address[];
+	// False when neither the subgraph nor the governance API responded —
+	// addresses then only contains the caller-provided extras.
+	fromRemote: boolean;
+}> {
 	const sources = await Promise.allSettled([
 		fetchGlobalInitiativeAddresses(),
 		fetchUserAllocationHistoryAddresses(account),

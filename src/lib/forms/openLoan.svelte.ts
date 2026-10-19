@@ -19,12 +19,6 @@ import { depositError, lacksGasDeposit, maxDepositInput } from '#lib/validation/
 import { isValidInterestRate } from '#lib/validation/position.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 
-interface CollateralDepositInputs {
-	branchId: () => BranchId;
-	/** What the errors call the collateral */
-	symbol: () => string;
-}
-
 /** The collateral typed into an open form, and what the wallet allows of it */
 export class CollateralDeposit {
 	/** What the user typed */
@@ -46,7 +40,11 @@ export class CollateralDeposit {
 	/** An LST open sends the gas deposit as ETH, which the wallet may not hold */
 	readonly lacksGasDeposit: boolean;
 
-	constructor(inputs: CollateralDepositInputs) {
+	constructor(inputs: {
+		branchId: () => BranchId;
+		/** What the errors call the collateral */
+		symbol: () => string;
+	}) {
 		// Native ETH in and out, through the WETH zapper
 		const nativeEth = $derived(isWethBranch(inputs.branchId()));
 

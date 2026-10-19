@@ -32,13 +32,14 @@ export async function awaitMined(hash: `0x${string}`) {
 	return { receipt, replacement: seen.replacement };
 }
 
-type ReplacementVerdict =
-	/** The same transaction re-sent with higher gas: it still does the step's work */
-	| { kind: 'follow'; hash: `0x${string}` }
-	/** A cancellation, or a different transaction: it did NOT do the step's work */
-	| { kind: 'abandon'; message: string };
-
-export function judgeReplacement(replacement: TxReplacement): ReplacementVerdict {
+/**
+ * Whether a replaced transaction still does the step's work: `follow` for the
+ * same transaction re-sent with higher gas, `abandon` for a cancellation or a
+ * different transaction
+ */
+export function judgeReplacement(
+	replacement: TxReplacement
+): { kind: 'follow'; hash: `0x${string}` } | { kind: 'abandon'; message: string } {
 	if (replacement.reason === 'repriced') return { kind: 'follow', hash: replacement.hash };
 	return {
 		kind: 'abandon',

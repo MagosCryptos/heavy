@@ -60,7 +60,12 @@ interface EpochBribe {
 	claimedVotes: bigint;
 }
 
-interface BribeClaimInputs {
+/**
+ * The account's share of one epoch's bribe, with the epochs the claim names,
+ * or null when there is none: already claimed, nothing left to claim, no
+ * vote "for" the initiative in force then, or a share that rounds to nothing.
+ */
+export function bribeClaim(inputs: {
 	epoch: number;
 	/** The epoch now, and when it began */
 	currentEpoch: bigint;
@@ -70,16 +75,7 @@ interface BribeClaimInputs {
 	userHistory: Allocation[];
 	/** The initiative's total allocations, newest first */
 	totalHistory: Allocation[];
-}
-
-/**
- * The account's share of one epoch's bribe, with the epochs the claim names,
- * or null when there is none: already claimed, nothing left to claim, no
- * vote "for" the initiative in force then, or a share that rounds to nothing.
- */
-export function bribeClaim(
-	inputs: BribeClaimInputs
-): Pick<
+}): Pick<
 	ClaimableBribe,
 	'boldAmount' | 'tokenAmount' | 'prevLQTYAllocationEpoch' | 'prevTotalLQTYAllocationEpoch'
 > | null {
@@ -164,7 +160,11 @@ export async function readEpochBribes(
 	return bribes;
 }
 
-interface BribeScan {
+/**
+ * What the account can claim, initiative by initiative. Null when the scan
+ * was aborted, which leaves what it had read to nobody; a failed read throws.
+ */
+export async function scanClaimableBribes(scan: {
 	account: Address;
 	/** The bribe initiatives, not just the ones currently voted for: a bribe voted for in a past epoch and since reset to 0 is still owed */
 	initiatives: Initiative[];
@@ -176,13 +176,7 @@ interface BribeScan {
 	tokenSymbolOf: (initiative: Address) => string | undefined;
 	/** A newer scan has begun: stop reading */
 	signal: AbortSignal;
-}
-
-/**
- * What the account can claim, initiative by initiative. Null when the scan
- * was aborted, which leaves what it had read to nobody; a failed read throws.
- */
-export async function scanClaimableBribes(scan: BribeScan): Promise<ClaimableBribe[] | null> {
+}): Promise<ClaimableBribe[] | null> {
 	const { account, signal } = scan;
 	const window = bribeScanWindow(scan.epoch);
 	if (!window || scan.initiatives.length === 0) return [];

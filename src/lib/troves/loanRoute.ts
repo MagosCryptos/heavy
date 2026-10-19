@@ -42,7 +42,12 @@ export function selectLoan(troves: readonly Loan[], link: LoanLink): Loan | null
 	return troves.find((t) => isLiveTroveStatus(t.status)) ?? null;
 }
 
-interface LinkedLoanLookup {
+/**
+ * The linked loan to look up by its id, or null. While the list comes from
+ * the chain, a loan the link names that the chain's listing missed is looked
+ * up (the store adds it only if the account holds it); once per loan.
+ */
+export function linkedLoanToLookUp(state: {
 	source: 'subgraph' | 'chain';
 	loading: boolean;
 	/** The loan the link selected from the list, if it did */
@@ -50,16 +55,7 @@ interface LinkedLoanLookup {
 	link: LoanLink;
 	/** The key of the last loan looked up, so a loan is looked up once */
 	lastKey: string | null;
-}
-
-/**
- * The linked loan to look up by its id, or null. While the list comes from
- * the chain, a loan the link names that the chain's listing missed is looked
- * up (the store adds it only if the account holds it); once per loan.
- */
-export function linkedLoanToLookUp(
-	state: LinkedLoanLookup
-): { key: string; troveId: string } | null {
+}): { key: string; troveId: string } | null {
 	if (state.source !== 'chain' || state.loading || state.selected) return null;
 	const { coll, trove } = state.link;
 	if (coll === null || trove === null) return null;

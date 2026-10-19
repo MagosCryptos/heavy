@@ -44,12 +44,6 @@ interface TroveSelectionResult {
 	isAmountCapped: boolean;
 }
 
-interface RedemptionOutput {
-	collateral: bigint;
-	collateralWithoutBonus: bigint;
-	bonus: bigint;
-}
-
 /** Individual collateral ratio, 18 decimals (0n when the trove has no debt) */
 export function calculateICR(coll: bigint, debt: bigint, price: bigint): bigint {
 	if (debt === 0n) return 0n;
@@ -159,7 +153,7 @@ export function calculateRedemptionOutput(
 	selectedTroves: TroveWithICR[],
 	boldAmount: bigint,
 	price: bigint
-): RedemptionOutput {
+): { collateral: bigint; collateralWithoutBonus: bigint; bonus: bigint } {
 	if (price === 0n || selectedTroves.length === 0) {
 		return { collateral: 0n, collateralWithoutBonus: 0n, bonus: 0n };
 	}

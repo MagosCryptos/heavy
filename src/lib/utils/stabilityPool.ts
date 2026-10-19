@@ -1,16 +1,6 @@
 // What a Stability Pool deposit or withdrawal leaves: the user's deposit
 // and the pool's total, as StabilityPool.sol computes them.
 
-interface SpPositionAmounts {
-	/** getCompoundedBoldDeposit */
-	deposit: bigint;
-	/** getDepositorYieldGain: BOLD yield not yet paid out */
-	yieldGain: bigint;
-}
-
-type SpChange =
-	{ kind: 'deposit'; amount: bigint } | { kind: 'withdraw'; amount: bigint; claim: boolean };
-
 /**
  * provideToSP(topUp, false), which is how Heavy deposits, keeps the yield
  * gain in the deposit: newDeposit = compounded + topUp + yield. withdrawFromSP
@@ -18,9 +8,14 @@ type SpChange =
  * total moves by the same amounts (_updateTotalBoldDeposits).
  */
 export function previewSpChange(
-	position: SpPositionAmounts,
+	position: {
+		/** getCompoundedBoldDeposit */
+		deposit: bigint;
+		/** getDepositorYieldGain: BOLD yield not yet paid out */
+		yieldGain: bigint;
+	},
 	poolTotal: bigint,
-	change: SpChange
+	change: { kind: 'deposit'; amount: bigint } | { kind: 'withdraw'; amount: bigint; claim: boolean }
 ): { deposit: bigint; poolTotal: bigint } {
 	if (change.kind === 'deposit') {
 		const added = change.amount + position.yieldGain;

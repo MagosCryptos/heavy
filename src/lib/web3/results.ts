@@ -4,17 +4,15 @@
 // and its catch never ran. requireResults makes a failed read throw, so a
 // store keeps its last good state and reports the error.
 
-type ReadResult =
-	| { status: 'success'; result: unknown; error?: undefined }
-	| { status: 'failure'; error: Error; result?: undefined };
-
 type SuccessValue<R> = R extends { status: 'success'; result: infer V } ? V : never;
 
 /** The results' values, or a throw naming `label` if any read failed */
-export function requireResults<const T extends readonly ReadResult[]>(
-	results: T,
-	label: string
-): { -readonly [K in keyof T]: SuccessValue<T[K]> } {
+export function requireResults<
+	const T extends readonly (
+		| { status: 'success'; result: unknown; error?: undefined }
+		| { status: 'failure'; error: Error; result?: undefined }
+	)[]
+>(results: T, label: string): { -readonly [K in keyof T]: SuccessValue<T[K]> } {
 	const failed = results.find((r) => r.status !== 'success');
 	if (failed) {
 		throw new Error(`Failed to read ${label}`, { cause: failed.error });

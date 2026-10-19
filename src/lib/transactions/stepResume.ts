@@ -18,11 +18,6 @@ import type { TxStep } from './types.js';
 
 type Hash = `0x${string}`;
 
-interface StoredHashes {
-	txHash?: Hash;
-	safeTxHash?: Hash;
-}
-
 /** What chain says about the stored transaction; null when it can't be found (yet) */
 export interface StoredReceipt {
 	status: 'success' | 'reverted';
@@ -48,7 +43,7 @@ export type ResumeDecision =
  * transaction. `safe` is the Safe the flow acts for, if it does.
  */
 export function reconcileStoredHash(
-	stored: StoredHashes,
+	stored: { txHash?: Hash; safeTxHash?: Hash },
 	receipt: StoredReceipt | null,
 	safe: Address | undefined
 ): ResumeDecision {

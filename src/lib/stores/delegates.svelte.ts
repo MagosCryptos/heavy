@@ -18,14 +18,12 @@ interface KnownDelegateStrategy {
 	hide?: boolean;
 }
 
-interface KnownDelegateGroup {
+type KnownDelegates = {
 	name: string;
 	/** https: only; dropped otherwise, since it becomes a link */
 	url?: string;
 	strategies: KnownDelegateStrategy[];
-}
-
-type KnownDelegates = KnownDelegateGroup[];
+}[];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;

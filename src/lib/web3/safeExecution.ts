@@ -18,19 +18,11 @@ export const SAFE_EXECUTION_FAILED_MESSAGE =
 export const SAFE_EXECUTION_MISSING_MESSAGE =
 	"The Safe Transaction Service reported a transaction that didn't execute this one from your Safe.";
 
-type SafeExecution = 'success' | 'failure' | 'missing';
-
-interface LogLike {
-	address: string;
-	topics: readonly string[];
-	data: string;
-}
-
 export function findSafeExecution(
-	logs: readonly LogLike[],
+	logs: readonly { address: string; topics: readonly string[]; data: string }[],
 	safe: string,
 	safeTxHash: string
-): SafeExecution {
+): 'success' | 'failure' | 'missing' {
 	for (const log of logs) {
 		if (log.address.toLowerCase() !== safe.toLowerCase()) continue;
 		const [first, indexedHash] = log.topics;

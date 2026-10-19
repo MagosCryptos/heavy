@@ -237,12 +237,10 @@ export function calculateUnstakingStrategy(
 	return { kind: 'reallocate', allocations: newAllocations };
 }
 
-/** What unstaking `amount` does to the account's votes, for the form to say before it is sent */
-type UnstakeVoteEffect = 'none' | 'reset' | 'recast' | 'unknown';
-
 /**
- * The same decision the unstake step makes, from what the stores already
- * hold: 'none' when no vote is touched, 'reset' when every vote is cleared,
+ * What unstaking `amount` does to the account's votes, for the form to say
+ * before it is sent. The same decision the unstake step makes, from what the
+ * stores already hold: 'none' when no vote is touched, 'reset' when every vote is cleared,
  * 'recast' when they are cleared and cast again on the initiatives still open
  * (scaled to what remains), and 'unknown' when the initiatives' states haven't
  * loaded, so the answer could be either.
@@ -251,7 +249,7 @@ export function unstakeVoteEffect(
 	userState: GovernanceUserStates & { allocations: OnchainUserAllocation[] },
 	statuses: Record<Address, InitiativeStatus>,
 	amount: bigint
-): UnstakeVoteEffect {
+): 'none' | 'reset' | 'recast' | 'unknown' {
 	const allocated = userState.allocations.filter((a) => a.voteLQTY + a.vetoLQTY > 0n);
 	// Withdrawing draws from unallocated LQTY first
 	if (allocated.length === 0 || userState.unallocatedLQTY >= amount) return 'none';
