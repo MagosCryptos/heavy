@@ -49,26 +49,27 @@ const TCR_BELOW_CCR_ETH = BigInt(1.4e18); // 140% - below 150% CCR (safety mode)
 const TCR_BELOW_CCR_WSTETH = BigInt(1.55e18); // 155% - below 160% CCR (safety mode)
 const TCR_AT_EDGE_RETH = BigInt(1.6e18); // 160% - exactly at CCR (not in safety mode)
 
-// The store now reads [getEntireBranchColl, getEntireBranchDebt, CCR] per branch
-// and computes TCR = coll * price / debt. To hit a target TCR we set
+// The store reads [getEntireBranchColl, getEntireBranchDebt, CCR, getTroveIdsCount]
+// per branch (stores/branchFigures.ts, shared with the protocol stats) and
+// computes TCR = coll * price / debt. To hit a target TCR we set
 // coll = targetTcr, debt = 1e18, and price = 1e18 (from the prices mock), which
 // yields TCR == targetTcr; each branch supplies its own CCR read.
+const READS_PER_BRANCH = 4;
+
+function branchReadsOf(coll: bigint, debt: bigint, ccr: bigint) {
+	const ok = (result: bigint) => ({ result, status: 'success' as const });
+	return [ok(coll), ok(debt), ok(ccr), ok(0n)];
+}
+
 function createMockTcrResults(
 	ethTcr: bigint,
 	wstethTcr: bigint,
 	rethTcr: bigint
 ): { result: bigint; status: 'success' }[] {
-	const ok = (result: bigint) => ({ result, status: 'success' as const });
 	return [
-		ok(ethTcr),
-		ok(ONE_E18),
-		ok(ETH_CCR_RAW),
-		ok(wstethTcr),
-		ok(ONE_E18),
-		ok(LST_CCR_RAW),
-		ok(rethTcr),
-		ok(ONE_E18),
-		ok(LST_CCR_RAW)
+		...branchReadsOf(ethTcr, ONE_E18, ETH_CCR_RAW),
+		...branchReadsOf(wstethTcr, ONE_E18, LST_CCR_RAW),
+		...branchReadsOf(rethTcr, ONE_E18, LST_CCR_RAW)
 	];
 }
 
@@ -237,22 +238,30 @@ describe('SafetyModeStore Integration', () => {
 			expect(rethStatus?.isBelowCcr).toBe(false); // At CCR, not below
 		});
 
-		// A slow poll landing after a newer one flipped the banner back
-		it('ignores an earlier poll that lands after a newer one', async () => {
+		// A slow poll landing after a newer one flipped the banner back. A newer
+		// fetch shares the read in progress (stores/branchFigures.ts), so there
+		// is no second answer to land first
+		it('shares the read in progress with a newer fetch', async () => {
 			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+			await safetyMode.fetchSafetyStatus();
 
 			let releaseFirst!: (value: unknown) => void;
 			mockReadContracts
 				.mockReturnValueOnce(new Promise((resolve) => (releaseFirst = resolve)))
-				.mockResolvedValueOnce(
-					createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+				.mockResolvedValue(
+					createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
 				);
 
 			const first = safetyMode.fetchSafetyStatus();
-			await safetyMode.fetchSafetyStatus();
-			releaseFirst(createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH));
-			await first;
+			const second = safetyMode.fetchSafetyStatus();
+			releaseFirst(createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH));
+			await Promise.all([first, second]);
 
+			expect(mockReadContracts).toHaveBeenCalledTimes(2);
 			expect(safetyMode.isBranchInSafetyMode(0)).toBe(true);
 		});
 
@@ -337,18 +346,10 @@ describe('SafetyModeStore Integration', () => {
 				status: 'failure' as const,
 				error: new Error('Failed')
 			});
-			const ok = (result: bigint) => ({ result, status: 'success' as const });
-			// ETH triple succeeds; WSTETH and RETH triples fail entirely.
+			// ETH's reads succeed; WSTETH's and RETH's fail entirely.
 			mockReadContracts.mockResolvedValueOnce([
-				ok(TCR_HEALTHY_ETH),
-				ok(ONE_E18),
-				ok(ETH_CCR_RAW),
-				fail(),
-				fail(),
-				fail(),
-				fail(),
-				fail(),
-				fail()
+				...branchReadsOf(TCR_HEALTHY_ETH, ONE_E18, ETH_CCR_RAW),
+				...Array.from({ length: 2 * READS_PER_BRANCH }, fail)
 			]);
 
 			await safetyMode.fetchSafetyStatus();
@@ -368,11 +369,12 @@ describe('SafetyModeStore Integration', () => {
 			await safetyMode.fetchSafetyStatus();
 
 			const callArgs = mockReadContracts.mock.calls[0][1];
-			// 3 reads per branch × 3 branches.
-			expect(callArgs.contracts).toHaveLength(9);
+			// 4 reads per branch × 3 branches.
+			expect(callArgs.contracts).toHaveLength(12);
 			expect(callArgs.contracts[0].functionName).toBe('getEntireBranchColl');
 			expect(callArgs.contracts[1].functionName).toBe('getEntireBranchDebt');
 			expect(callArgs.contracts[2].functionName).toBe('CCR');
+			expect(callArgs.contracts[3].functionName).toBe('getTroveIdsCount');
 			expect(callArgs.allowFailure).toBe(true);
 		});
 	});
@@ -756,17 +758,10 @@ describe('SafetyModeStore Integration', () => {
 		it('treats zero debt as an infinite ratio (not in safety mode)', async () => {
 			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
 
-			const ok = (result: bigint) => ({ result, status: 'success' as const });
 			mockReadContracts.mockResolvedValueOnce([
-				ok(TCR_HEALTHY_ETH),
-				ok(0n),
-				ok(ETH_CCR_RAW), // ETH: zero debt
-				ok(TCR_HEALTHY_WSTETH),
-				ok(ONE_E18),
-				ok(LST_CCR_RAW),
-				ok(TCR_HEALTHY_RETH),
-				ok(ONE_E18),
-				ok(LST_CCR_RAW)
+				...branchReadsOf(TCR_HEALTHY_ETH, 0n, ETH_CCR_RAW), // ETH: zero debt
+				...branchReadsOf(TCR_HEALTHY_WSTETH, ONE_E18, LST_CCR_RAW),
+				...branchReadsOf(TCR_HEALTHY_RETH, ONE_E18, LST_CCR_RAW)
 			]);
 
 			await safetyMode.fetchSafetyStatus();
@@ -790,6 +785,29 @@ describe('SafetyModeStore Integration', () => {
 			expect(safetyMode.getBranchStatus(0)).toBeUndefined();
 			expect(safetyMode.branchStatuses).toHaveLength(2);
 			expect(safetyMode.isAnySafetyMode).toBe(false);
+		});
+
+		// A branch already in safety mode must not read as healthy because one
+		// of its calls failed, or its price has not come back
+		it('keeps a branch’s last status when a later read of it fails (fail-closed)', async () => {
+			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+
+			mockReadContracts.mockResolvedValueOnce(
+				createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+			await safetyMode.fetchSafetyStatus();
+			expect(safetyMode.isBranchInSafetyMode(0)).toBe(true);
+
+			const fail = () => ({ result: undefined, status: 'failure' as const, error: new Error('x') });
+			mockReadContracts.mockResolvedValueOnce([
+				...Array.from({ length: READS_PER_BRANCH }, fail),
+				...branchReadsOf(TCR_HEALTHY_WSTETH, ONE_E18, LST_CCR_RAW),
+				...branchReadsOf(TCR_HEALTHY_RETH, ONE_E18, LST_CCR_RAW)
+			]);
+			await safetyMode.fetchSafetyStatus();
+
+			expect(safetyMode.isBranchInSafetyMode(0)).toBe(true);
+			expect(safetyMode.branchStatuses).toHaveLength(3);
 		});
 
 		it('handles rapid successive fetches', async () => {

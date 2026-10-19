@@ -845,22 +845,16 @@ describe('ProtocolStatsStore Integration', () => {
 			await protocolStats.fetchStats();
 
 			const call = mockReadContracts.mock.calls[0]![1];
+			// The read is shared with the safety-mode store (stores/branchFigures.ts)
+			const perBranch = ['getEntireBranchColl', 'getEntireBranchDebt', 'CCR', 'getTroveIdsCount'];
 			expect(call.contracts.map((c: { functionName: string }) => c.functionName)).toEqual([
-				'getTroveIdsCount',
-				'getEntireBranchDebt',
-				'getTroveIdsCount',
-				'getEntireBranchDebt',
-				'getTroveIdsCount',
-				'getEntireBranchDebt'
+				...perBranch,
+				...perBranch,
+				...perBranch
 			]);
-			expect(call.contracts.map((c: { address: string }) => c.address)).toEqual([
-				'0x0TroveManager',
-				'0x0TroveManager',
-				'0x1TroveManager',
-				'0x1TroveManager',
-				'0x2TroveManager',
-				'0x2TroveManager'
-			]);
+			expect(call.contracts.map((c: { address: string }) => c.address)).toEqual(
+				['0x0', '0x1', '0x2'].flatMap((branch) => perBranch.map(() => `${branch}TroveManager`))
+			);
 		});
 
 		// The rate distribution and the debt in front are the subgraph's;

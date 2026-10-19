@@ -1,8 +1,7 @@
-import { readContracts } from '@wagmi/core';
 import { graphQuery } from '#lib/graphql/index.js';
-import { wagmiConfig, getBranchContract } from '#lib/web3/index.js';
+import { readBranchFigures } from './branchFigures.js';
 import { BRANCHES } from '#lib/web3/env.js';
-import type { BranchId } from '#lib/types/index.js';
+import { Remote } from '#lib/utils/remote.svelte.js';
 import {
 	INTEREST_RATE_BRACKETS_PAGE,
 	BRACKETS_PAGE_SIZE,
@@ -82,26 +81,14 @@ export interface BranchChainFigures {
  * fetch: the other figures are still worth showing, and 0 would be a count.
  */
 async function fetchBranchChainFigures(): Promise<Record<number, BranchChainFigures>> {
-	const branchIds: BranchId[] = BRANCHES.map((branch) => branch.id);
-
-	const results = await readContracts(wagmiConfig, {
-		contracts: branchIds.flatMap((id) => {
-			const troveManager = getBranchContract(id, 'TroveManager');
-			return [
-				{ ...troveManager, functionName: 'getTroveIdsCount' as const },
-				{ ...troveManager, functionName: 'getEntireBranchDebt' as const }
-			];
-		}),
-		allowFailure: true
-	});
+	const read = await readBranchFigures();
 
 	const figures: Record<number, BranchChainFigures> = {};
-	for (const [index, id] of branchIds.entries()) {
-		const count = results[index * 2]?.result as bigint | undefined;
-		const debt = results[index * 2 + 1]?.result as bigint | undefined;
+	for (const { id } of BRANCHES) {
+		const { troveCount, debt } = read[id];
 		figures[id] = {
-			troveCount: count === undefined ? null : Number(count),
-			entireDebt: debt ?? null
+			troveCount: troveCount === null ? null : Number(troveCount),
+			entireDebt: debt
 		};
 	}
 	return figures;
@@ -118,22 +105,46 @@ function floorRateToBracket(interestRatePercent: number): bigint {
 	return BigInt(bracketIndex) * BRACKET_STEP_WAD;
 }
 
-// Svelte 5 runes-based protocol stats store
-class ProtocolStatsStore {
-	// Raw data from subgraph
-	private interestBrackets = $state<InterestRateBracketsResponse | null>(null);
+/** What one fetch of the stats reads: all of it lands, or none of it */
+interface StatsRead {
+	brackets: InterestRateBracketsResponse;
 	// Open-trove count and entire debt per branch, read from TroveManager.
 	// Counting subgraph rows instead meant downloading up to 1000 trove ids per
 	// branch and reporting a number that silently stopped growing at the cap,
 	// and summing the brackets' debt left out the interest accrued since each
 	// trove last changed.
-	private chainFigures = $state<Record<number, BranchChainFigures> | null>(null);
-	private collaterals = $state<CollateralsResponse | null>(null);
+	chainFigures: Record<number, BranchChainFigures>;
+	collaterals: CollateralsResponse;
+}
+
+async function readStats(): Promise<StatsRead> {
+	// Fetch all data in parallel
+	const [brackets, chainFigures, collaterals] = await Promise.all([
+		fetchAllInterestRateBrackets(),
+		fetchBranchChainFigures(),
+		graphQuery<CollateralsResponse>(COLLATERALS)
+	]);
+	return { brackets: { interestRateBrackets: brackets }, chainFigures, collaterals };
+}
+
+// Svelte 5 runes-based protocol stats store
+class ProtocolStatsStore {
+	#remote = new Remote<StatsRead>({
+		key: ['protocolStats'],
+		read: readStats,
+		label: 'fetch protocol stats',
+		fallbackMessage: 'Failed to fetch protocol stats'
+	});
+
+	// Raw data from subgraph
+	private interestBrackets = $derived(this.#remote.current?.brackets ?? null);
+	private chainFigures = $derived(this.#remote.current?.chainFigures ?? null);
+	private collaterals = $derived(this.#remote.current?.collaterals ?? null);
 
 	// Loading and error states
-	loading = $state(false);
-	error = $state<Error | null>(null);
-	lastUpdated = $state<Date | null>(null);
+	loading = $derived(this.#remote.loading);
+	error = $derived(this.#remote.error);
+	lastUpdated = $derived(this.#remote.lastUpdated);
 
 	// Computed protocol stats
 	stats = $derived.by<ProtocolStats | null>(() => {
@@ -284,41 +295,15 @@ class ProtocolStatsStore {
 	/**
 	 * Fetch all protocol stats from subgraph
 	 */
-	async fetchStats() {
-		if (typeof window === 'undefined') return;
-
-		this.loading = true;
-		this.error = null;
-
-		try {
-			// Fetch all data in parallel
-			const [brackets, chainFigures, collateralsData] = await Promise.all([
-				fetchAllInterestRateBrackets(),
-				fetchBranchChainFigures(),
-				graphQuery<CollateralsResponse>(COLLATERALS)
-			]);
-
-			this.interestBrackets = { interestRateBrackets: brackets };
-			this.chainFigures = chainFigures;
-			this.collaterals = collateralsData;
-			this.lastUpdated = new Date();
-		} catch (e) {
-			this.error = e instanceof Error ? e : new Error('Failed to fetch protocol stats');
-			console.error('Failed to fetch protocol stats:', e);
-		} finally {
-			this.loading = false;
-		}
+	fetchStats(): Promise<void> {
+		return this.#remote.fetch();
 	}
 
 	/**
 	 * Clear all stats data
 	 */
 	clear() {
-		this.interestBrackets = null;
-		this.chainFigures = null;
-		this.collaterals = null;
-		this.error = null;
-		this.lastUpdated = null;
+		this.#remote.clear();
 	}
 }
 

@@ -147,6 +147,12 @@ describe('PoolsStore Integration', () => {
 		it('ignores an earlier poll that lands after a newer one', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
+			// With nothing held yet, two fetches share one read; once stats are
+			// held, a newer fetch replaces the read in progress
+			mockReadContracts.mockResolvedValue(createMockPoolResults(1n, 1n));
+			await pools.fetchPoolStats();
+			mockReadContracts.mockReset();
+
 			const pendingFirst: (() => void)[] = [];
 			let calls = 0;
 			mockReadContracts.mockImplementation(() =>

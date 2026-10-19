@@ -1,0 +1,92 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { branchReads } from '../mocks/branchReads.js';
+
+const mockReadContracts = vi.fn();
+const mockGraphQuery = vi.fn();
+
+vi.mock('@wagmi/core', () => ({
+	readContracts: (...args: unknown[]) => mockReadContracts(...args)
+}));
+
+vi.mock('#lib/graphql/index.js', () => ({
+	graphQuery: (...args: unknown[]) => mockGraphQuery(...args)
+}));
+
+vi.mock('#lib/web3/index.js', () => ({
+	wagmiConfig: {},
+	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
+		abi: [],
+		address: `0x${branchId}${contractName}` as `0x${string}`
+	})),
+	BRANCHES: [
+		{ id: 0, symbol: 'ETH', name: 'Wrapped ETH' },
+		{ id: 1, symbol: 'WSTETH', name: 'Wrapped stETH' },
+		{ id: 2, symbol: 'RETH', name: 'Rocket Pool ETH' }
+	]
+}));
+
+vi.mock('#lib/stores/prices.svelte.js', () => ({
+	prices: { getRawPrice: () => 10n ** 18n }
+}));
+
+const E18 = 10n ** 18n;
+
+function answerWith(debts: bigint[]) {
+	mockReadContracts.mockImplementation(
+		branchReads({
+			counts: [3n, 2n, 1n],
+			debts,
+			colls: [2n * E18, 2n * E18, 2n * E18],
+			ccrs: [15n * 10n ** 17n, 16n * 10n ** 17n, 16n * 10n ** 17n]
+		})
+	);
+}
+
+describe('the branch figures the safety-mode store and the protocol stats share', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.resetModules();
+		mockGraphQuery.mockResolvedValue({ interestRateBrackets: [], collaterals: [] });
+	});
+
+	it('are one multicall when both stores ask at once', async () => {
+		const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+		const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+		answerWith([5n * E18, 6n * E18, 7n * E18]);
+
+		await Promise.all([protocolStats.fetchStats(), safetyMode.fetchSafetyStatus()]);
+
+		expect(mockReadContracts).toHaveBeenCalledTimes(1);
+		// ...and both stores got what they read
+		expect(protocolStats.stats?.totalDebt).toBe(18n * E18);
+		expect(protocolStats.stats?.totalActiveTroves).toBe(6);
+		expect(safetyMode.getBranchTotals(1)?.totalDebt).toBe(6n * E18);
+	});
+
+	it('are read again by an ask that comes after the first read has landed', async () => {
+		const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+		const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+		answerWith([5n * E18, 6n * E18, 7n * E18]);
+		await safetyMode.fetchSafetyStatus();
+
+		answerWith([8n * E18, 9n * E18, 10n * E18]);
+		await protocolStats.fetchStats();
+
+		expect(mockReadContracts).toHaveBeenCalledTimes(2);
+		// The stats are not a read older than the ask that wanted them
+		expect(protocolStats.stats?.totalDebt).toBe(27n * E18);
+	});
+
+	it('fail for both stores when the one read fails', async () => {
+		const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+		const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		mockReadContracts.mockRejectedValue(new Error('RPC down'));
+
+		await Promise.all([protocolStats.fetchStats(), safetyMode.fetchSafetyStatus()]);
+
+		expect(mockReadContracts).toHaveBeenCalledTimes(1);
+		expect(protocolStats.error?.message).toBe('RPC down');
+		expect(safetyMode.error?.message).toBe('RPC down');
+	});
+});

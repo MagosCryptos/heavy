@@ -73,6 +73,11 @@ describe('ShutdownStore Integration', () => {
 		it('ignores an earlier poll that lands after a newer one', async () => {
 			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
 
+			// With nothing held yet, two fetches share one read; once a value is
+			// held, a newer fetch replaces the read in progress
+			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, 0n));
+			await shutdown.fetchShutdownStatus();
+
 			let releaseFirst!: (value: unknown) => void;
 			mockReadContracts
 				.mockReturnValueOnce(new Promise((resolve) => (releaseFirst = resolve)))
@@ -159,6 +164,24 @@ describe('ShutdownStore Integration', () => {
 			// Failed branch fails open
 			expect(shutdown.isBranchShutdown(1)).toBe(false);
 			expect(shutdown.isBranchShutdown(2)).toBe(false);
+		});
+
+		// A shut-down branch must not read as active because one call failed
+		it('keeps a branch’s last status when a later read of it fails (fail-closed)', async () => {
+			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+
+			mockReadContracts.mockResolvedValueOnce(shutdownResults(SHUTDOWN_TIMESTAMP, 0n, 0n));
+			await shutdown.fetchShutdownStatus();
+
+			mockReadContracts.mockResolvedValueOnce([
+				{ error: new Error('read failed'), status: 'failure' },
+				{ result: 0n, status: 'success' },
+				{ result: 0n, status: 'success' }
+			]);
+			await shutdown.fetchShutdownStatus();
+
+			expect(shutdown.isBranchShutdown(0)).toBe(true);
+			expect(shutdown.branchStatuses).toHaveLength(3);
 		});
 
 		it('keeps previous statuses when the fetch rejects', async () => {

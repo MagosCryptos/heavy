@@ -1,21 +1,67 @@
 import { readContracts } from '@wagmi/core';
 import type { CollateralSymbol, PoolStats } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
-import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import { requireResults } from '#lib/web3/results.js';
-import { poll } from '#lib/utils/poll.js';
+import { Remote } from '#lib/utils/remote.svelte.js';
+
+const NO_POOLS: PoolStats[] = [];
+
+/** Every branch's stability pool figures; throws when any of them can't be read */
+function readPoolStats(): Promise<PoolStats[]> {
+	return Promise.all(
+		BRANCHES.map(async (branch) => {
+			const SP = getBranchContract(branch.id, 'StabilityPool');
+			const BO = getBranchContract(branch.id, 'BorrowerOperations');
+
+			// A failed read throws, and the last good stats stay. A zero
+			// in its place showed an empty pool, and a zero debt marked
+			// the branch shielded.
+			const [totalDeposits, collBalance, branchDebt] = requireResults(
+				await readContracts(wagmiConfig, {
+					contracts: [
+						{
+							...SP,
+							functionName: 'getTotalBoldDeposits'
+						},
+						{
+							...SP,
+							functionName: 'getCollBalance'
+						},
+						{
+							...BO,
+							functionName: 'getEntireBranchDebt'
+						}
+					],
+					allowFailure: true
+				}),
+				`${branch.symbol} pool stats`
+			);
+
+			return {
+				branchId: branch.id,
+				symbol: branch.symbol,
+				totalDeposits,
+				collBalance,
+				branchDebt
+			};
+		})
+	);
+}
 
 // Svelte 5 runes-based pools store
 class PoolsStore {
-	// Pool stats for each branch
-	pools = $state<PoolStats[]>([]);
-	loading = $state(false);
-	error = $state<Error | null>(null);
-	lastUpdated = $state<Date | null>(null);
+	#remote = new Remote<PoolStats[]>({
+		key: ['pools'],
+		read: readPoolStats,
+		label: 'fetch pool stats',
+		fallbackMessage: 'Failed to fetch pool stats'
+	});
 
-	// Latest-wins guard so a slow poll settling after a newer one can't revert
-	// pool stats to an older snapshot.
-	#guard = createSequenceGuard();
+	// Pool stats for each branch
+	pools = $derived(this.#remote.current ?? NO_POOLS);
+	loading = $derived(this.#remote.loading);
+	error = $derived(this.#remote.error);
+	lastUpdated = $derived(this.#remote.lastUpdated);
 
 	// Derived state
 	totalTvl = $derived(this.pools.reduce((sum, p) => sum + p.totalDeposits, 0n));
@@ -32,63 +78,8 @@ class PoolsStore {
 	/**
 	 * Fetch pool stats for all branches
 	 */
-	async fetchPoolStats() {
-		if (typeof window === 'undefined') return;
-
-		const token = this.#guard.next();
-		this.loading = true;
-		this.error = null;
-
-		try {
-			const stats = await Promise.all(
-				BRANCHES.map(async (branch) => {
-					const SP = getBranchContract(branch.id, 'StabilityPool');
-					const BO = getBranchContract(branch.id, 'BorrowerOperations');
-
-					// A failed read throws, and the last good stats stay. A zero
-					// in its place showed an empty pool, and a zero debt marked
-					// the branch shielded.
-					const [totalDeposits, collBalance, branchDebt] = requireResults(
-						await readContracts(wagmiConfig, {
-							contracts: [
-								{
-									...SP,
-									functionName: 'getTotalBoldDeposits'
-								},
-								{
-									...SP,
-									functionName: 'getCollBalance'
-								},
-								{
-									...BO,
-									functionName: 'getEntireBranchDebt'
-								}
-							],
-							allowFailure: true
-						}),
-						`${branch.symbol} pool stats`
-					);
-
-					return {
-						branchId: branch.id,
-						symbol: branch.symbol,
-						totalDeposits,
-						collBalance,
-						branchDebt
-					};
-				})
-			);
-
-			if (!this.#guard.isCurrent(token)) return;
-			this.pools = stats;
-			this.lastUpdated = new Date();
-		} catch (e) {
-			if (!this.#guard.isCurrent(token)) return;
-			this.error = e instanceof Error ? e : new Error('Failed to fetch pool stats');
-			console.error('Failed to fetch pool stats:', e);
-		} finally {
-			if (this.#guard.isCurrent(token)) this.loading = false;
-		}
+	fetchPoolStats(): Promise<void> {
+		return this.#remote.fetch();
 	}
 
 	/**
@@ -120,16 +111,7 @@ class PoolsStore {
 	 * Start auto-refresh of pool stats
 	 */
 	startAutoRefresh(intervalMs = 60000): () => void {
-		// Fetch immediately
-		this.fetchPoolStats();
-
-		// Set up interval, paused while the tab is hidden
-		const stopPolling = poll(() => {
-			this.fetchPoolStats();
-		}, intervalMs);
-
-		// Return cleanup function
-		return stopPolling;
+		return this.#remote.start(intervalMs);
 	}
 }
 

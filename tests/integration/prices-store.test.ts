@@ -42,7 +42,12 @@ describe('PricesStore Integration', () => {
 		vi.resetModules();
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
+		// Each test loads its own store and query client, which listens for the
+		// tab becoming visible while it is mounted: left mounted, it would read
+		// again in a later test
+		const { queryClient } = await import('#lib/utils/remote.svelte.js');
+		queryClient.unmount();
 		vi.useRealTimers();
 	});
 
@@ -345,6 +350,8 @@ describe('PricesStore Integration', () => {
 			expect(prices.prices.WSTETH).toBeUndefined(); // Failed
 			expect(prices.prices.RETH).toBe(RETH_PRICE);
 			expect(prices.loading).toBe(false);
+			// A branch with neither a price nor a fallback is an error, whatever the others did
+			expect(prices.error?.message).toBe('Failed to fetch one or more prices');
 		});
 	});
 
@@ -448,19 +455,23 @@ describe('PricesStore Integration', () => {
 		it('skips refreshes while the tab is hidden', async () => {
 			const { prices } = await import('#lib/stores/prices.svelte.js');
 			mockSimulateContract.mockResolvedValue(simResult(ETH_PRICE));
-			let hidden = true;
-			Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+			let visibility: DocumentVisibilityState = 'hidden';
+			Object.defineProperty(document, 'visibilityState', {
+				configurable: true,
+				get: () => visibility
+			});
 			try {
 				const stop = prices.startAutoRefresh(30000);
 				await vi.advanceTimersByTimeAsync(90000);
 				expect(mockSimulateContract).toHaveBeenCalledTimes(3);
 
-				hidden = false;
-				document.dispatchEvent(new Event('visibilitychange'));
+				visibility = 'visible';
+				window.dispatchEvent(new Event('visibilitychange'));
+				await vi.advanceTimersByTimeAsync(0);
 				expect(mockSimulateContract).toHaveBeenCalledTimes(6);
 				stop();
 			} finally {
-				Reflect.deleteProperty(document, 'hidden');
+				Reflect.deleteProperty(document, 'visibilityState');
 			}
 		});
 
