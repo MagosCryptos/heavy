@@ -8,7 +8,7 @@ Heavy is a reimagined frontend for the BOLD stablecoin protocol (Liquity V2), bu
 
 The original Liquity V2 protocol source code (liquity/bold) is mounted as a git submodule at `submodules/bold/` for reference.
 
-Development plans are stored in `.claude/plans/` directory (gitignored, so local only). Open work is tracked in `.claude/plans/open-work.md`; finished plans and the old backlog are in `.claude/plans/archive/`.
+Development plans are stored in `.claude/plans/` directory (gitignored, so local only). Open work is tracked in `.claude/plans/open-work.md`. A finished plan is not kept: what it decided is in `docs/decisions.md` and the commit messages.
 
 Choices that look like bugs but are deliberate (hardcoded MCR/BCR, `maxUpfrontFee`, the CSP's `unsafe-inline` styles, and so on) are in `docs/decisions.md`: read it before "fixing" one.
 
@@ -252,4 +252,4 @@ Browser tests live in `tests/e2e/` (`*.e2e.ts`, Playwright, `bun run e2e` after 
 
 ## Environment
 
-Copy `.env.example` to `.env`; it carries the Ethereum mainnet chain config and contract addresses. A variable `src/env.ts` declares without a default must be defined or the build stops with `env_invalid`, but a value may be empty, and three are empty in the example: `PUBLIC_WALLET_CONNECT_PROJECT_ID` (empty, reads work but AppKit isn't created, so no wallet can connect, and the read fallback to WalletConnect's RPC is off), `PUBLIC_SUBGRAPH_URL` (empty, the app runs on chain reads and a banner says the data is degraded) and `PUBLIC_CHAIN_RPC_URL` (empty, a public RPC is used). The README's Deploying section lists which values are compiled in and which `_app/env.js` supplies at runtime. The toolchain (Bun 1.4.2, Node 22.22.2 / 24.15.0 or newer) is in `package.json` `engines`.
+Copy `.env.example` to `.env`; it carries the Ethereum mainnet chain config and contract addresses. A variable `src/env.ts` declares without a default must be defined or the build stops with `env_invalid`, but a value may be empty, and two are empty in the example: `PUBLIC_WALLET_CONNECT_PROJECT_ID` (empty, reads work but AppKit isn't created, so no wallet can connect, and the read fallback to WalletConnect's RPC is off) and `PUBLIC_SUBGRAPH_URL` (empty, the app runs on chain reads and a banner says the data is degraded). The example sets `PUBLIC_CHAIN_RPC_URL` to `https://0xrpc.io/eth`; left empty, the build reads through `https://ethereum-rpc.publicnode.com`. The README's Deploying section lists which values are compiled in and which `_app/env.js` supplies at runtime. The toolchain (Bun 1.4.2 or newer; Node 22.22.2 or newer on 22, 24.15.0 or newer on 24, or 26 and up) is in `package.json` `engines`, which `.npmrc`'s `engine-strict` enforces.

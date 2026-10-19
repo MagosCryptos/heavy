@@ -11,8 +11,10 @@ bun.lockb
 # Liquity V2 source, a git submodule kept as upstream wrote it
 /submodules/
 
-# Contract ABIs. All but SBold.ts are byte-for-byte copies of the reference
-# frontend's (submodules/bold/frontend/app/src/abi), so they still diff cleanly against it
+# Contract ABIs. 19 of the 23 files are byte-for-byte copies of the reference
+# frontend's (submodules/bold/frontend/app/src/abi), so they still diff cleanly
+# against it. SBold.ts and index.ts are ours, and PriceFeed.ts and LqtyToken.ts
+# have the functions nothing here calls removed (7c63663).
 /src/lib/abi/
 
 # Playwright's output
