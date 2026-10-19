@@ -5,10 +5,8 @@ import { Remote } from '#lib/utils/remote.svelte.js';
 import {
 	INTEREST_RATE_BRACKETS_PAGE,
 	BRACKETS_PAGE_SIZE,
-	COLLATERALS,
 	type InterestRateBracket,
 	type InterestRateBracketsResponse,
-	type CollateralsResponse,
 	type BranchStats,
 	type ProtocolStats
 } from '#lib/graphql/queries/stats.js';
@@ -115,17 +113,15 @@ interface StatsRead {
 	// and summing the brackets' debt left out the interest accrued since each
 	// trove last changed.
 	chainFigures: Record<number, BranchChainFigures>;
-	collaterals: CollateralsResponse;
 }
 
 async function readStats(): Promise<StatsRead> {
 	// Fetch all data in parallel
-	const [brackets, chainFigures, collaterals] = await Promise.all([
+	const [brackets, chainFigures] = await Promise.all([
 		fetchAllInterestRateBrackets(),
-		fetchBranchChainFigures(),
-		graphQuery<CollateralsResponse>(COLLATERALS)
+		fetchBranchChainFigures()
 	]);
-	return { brackets: { interestRateBrackets: brackets }, chainFigures, collaterals };
+	return { brackets: { interestRateBrackets: brackets }, chainFigures };
 }
 
 // Svelte 5 runes-based protocol stats store
@@ -141,7 +137,6 @@ class ProtocolStatsStore {
 	// Raw data from subgraph
 	#interestBrackets = $derived(this.#remote.current?.brackets ?? null);
 	#chainFigures = $derived(this.#remote.current?.chainFigures ?? null);
-	#collaterals = $derived(this.#remote.current?.collaterals ?? null);
 
 	// Whether the brackets have been read: they back the rate readouts
 	hasBrackets = $derived(this.#interestBrackets !== null);
@@ -158,24 +153,12 @@ class ProtocolStatsStore {
 		}
 		const chainFigures = this.#chainFigures;
 
-		// Get min collateral ratios
-		const minCollRatioByBranch: Record<number, number> = { 0: 110, 1: 120, 2: 120 };
-		if (this.#collaterals) {
-			for (const coll of this.#collaterals.collaterals) {
-				// Convert 18-decimal ratio to a percentage, keeping 2 decimals.
-				// Dividing by 1e16 in BigInt would truncate a fractional MCR
-				// (e.g. 112.5% -> 112); scale by 1e14 then /100 to preserve it.
-				minCollRatioByBranch[coll.collIndex] = Number(BigInt(coll.minCollRatio) / 10n ** 14n) / 100;
-			}
-		}
-
 		// Build branch stats
 		const branches: BranchStats[] = BRANCHES.map(({ id: idx, symbol }) => ({
 			collateralIndex: idx,
 			collateralSymbol: symbol,
 			totalDebt: chainFigures[idx]?.entireDebt ?? null,
-			activeTroves: chainFigures[idx]?.troveCount ?? null,
-			minCollRatio: minCollRatioByBranch[idx] || 110
+			activeTroves: chainFigures[idx]?.troveCount ?? null
 		}));
 
 		// A total over a branch that couldn't be read is unknown
@@ -201,11 +184,6 @@ class ProtocolStatsStore {
 		if (debt >= 1_000) return `${(debt / 1_000).toFixed(2)}K`;
 		return debt.toFixed(2);
 	});
-
-	// Get stats for a specific branch
-	getBranchStats(collateralSymbol: string): BranchStats | undefined {
-		return this.stats?.branches.find((b) => b.collateralSymbol === collateralSymbol);
-	}
 
 	/**
 	 * Redemption-risk inputs for a trove on a branch: the debt "in front" (in
@@ -289,7 +267,7 @@ class ProtocolStatsStore {
 
 	// Get formatted debt for a branch
 	getFormattedBranchDebt(collateralSymbol: string): string {
-		const branch = this.getBranchStats(collateralSymbol);
+		const branch = this.stats?.branches.find((b) => b.collateralSymbol === collateralSymbol);
 		if (!branch || branch.totalDebt === null) return '—';
 		const debt = Number(branch.totalDebt) / 1e18;
 		if (debt >= 1_000_000) return `${(debt / 1_000_000).toFixed(1)}M`;

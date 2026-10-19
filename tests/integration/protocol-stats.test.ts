@@ -1,10 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { protocolStats } from '#lib/stores/stats.svelte.js';
 import { graphQuery } from '#lib/graphql/index.js';
-import type {
-	InterestRateBracketsResponse,
-	CollateralsResponse
-} from '#lib/graphql/queries/stats.js';
+import type { InterestRateBracketsResponse } from '#lib/graphql/queries/stats.js';
 import { branchReads } from '../mocks/branchReads.js';
 
 // Mock the graphql client
@@ -71,14 +68,6 @@ const DEFAULT_TROVE_COUNTS = [3n, 2n, 1n] as const;
 // last changed
 const DEFAULT_BRANCH_DEBTS = [15_300_000n * E18, 8_120_000n * E18, 3_070_000n * E18] as const;
 
-const mockCollateralsResponse: CollateralsResponse = {
-	collaterals: [
-		{ id: '0', collIndex: 0, minCollRatio: '1100000000000000000' }, // 110%
-		{ id: '1', collIndex: 1, minCollRatio: '1200000000000000000' }, // 120%
-		{ id: '2', collIndex: 2, minCollRatio: '1200000000000000000' } // 120%
-	]
-};
-
 describe('ProtocolStatsStore', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -107,14 +96,12 @@ describe('ProtocolStatsStore', () => {
 
 	describe('fetchStats', () => {
 		it('fetches all stats data in parallel', async () => {
-			vi.mocked(graphQuery)
-				.mockResolvedValueOnce(mockBracketsResponse)
-				.mockResolvedValueOnce(mockCollateralsResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
 
 			await protocolStats.fetchStats();
 
-			// One brackets page (short, so no second page) + collaterals
-			expect(graphQuery).toHaveBeenCalledTimes(2);
+			// One brackets page (short, so no second page)
+			expect(graphQuery).toHaveBeenCalledTimes(1);
 			expect(protocolStats.loading).toBe(false);
 			expect(protocolStats.lastUpdated).toBeInstanceOf(Date);
 			expect(protocolStats.stats).not.toBe(null);
@@ -148,9 +135,7 @@ describe('ProtocolStatsStore', () => {
 
 	describe('computed stats', () => {
 		beforeEach(async () => {
-			vi.mocked(graphQuery)
-				.mockResolvedValueOnce(mockBracketsResponse)
-				.mockResolvedValueOnce(mockCollateralsResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
 
 			await protocolStats.fetchStats();
 		});
@@ -172,13 +157,11 @@ describe('ProtocolStatsStore', () => {
 			expect(branches?.[0]!.collateralSymbol).toBe('ETH');
 			expect(branches?.[0]!.totalDebt).toBe(15_300_000n * E18);
 			expect(branches?.[0]!.activeTroves).toBe(3);
-			expect(branches?.[0]!.minCollRatio).toBe(110);
 
 			// WSTETH branch
 			expect(branches?.[1]!.collateralSymbol).toBe('WSTETH');
 			expect(branches?.[1]!.totalDebt).toBe(8_120_000n * E18);
 			expect(branches?.[1]!.activeTroves).toBe(2);
-			expect(branches?.[1]!.minCollRatio).toBe(120);
 
 			// RETH branch
 			expect(branches?.[2]!.collateralSymbol).toBe('RETH');
@@ -189,9 +172,7 @@ describe('ProtocolStatsStore', () => {
 
 	describe('formattedTotalDebt', () => {
 		it('formats millions correctly', async () => {
-			vi.mocked(graphQuery)
-				.mockResolvedValueOnce(mockBracketsResponse)
-				.mockResolvedValueOnce(mockCollateralsResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
 
 			await protocolStats.fetchStats();
 
@@ -202,9 +183,7 @@ describe('ProtocolStatsStore', () => {
 			mockReadContracts.mockImplementation(
 				branchReads({ counts: DEFAULT_TROVE_COUNTS, debts: [500_000n * E18, 0n, 0n] })
 			);
-			vi.mocked(graphQuery)
-				.mockResolvedValueOnce(mockBracketsResponse)
-				.mockResolvedValueOnce(mockCollateralsResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
 
 			await protocolStats.fetchStats();
 
@@ -219,9 +198,7 @@ describe('ProtocolStatsStore', () => {
 					debts: [15_300_000n * E18, new Error('rpc down'), 3_070_000n * E18]
 				})
 			);
-			vi.mocked(graphQuery)
-				.mockResolvedValueOnce(mockBracketsResponse)
-				.mockResolvedValueOnce(mockCollateralsResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
 
 			await protocolStats.fetchStats();
 
@@ -229,32 +206,9 @@ describe('ProtocolStatsStore', () => {
 		});
 	});
 
-	describe('getBranchStats', () => {
-		beforeEach(async () => {
-			vi.mocked(graphQuery)
-				.mockResolvedValueOnce(mockBracketsResponse)
-				.mockResolvedValueOnce(mockCollateralsResponse);
-
-			await protocolStats.fetchStats();
-		});
-
-		it('returns stats for valid collateral symbol', () => {
-			const ethStats = protocolStats.getBranchStats('ETH');
-			expect(ethStats).toBeDefined();
-			expect(ethStats?.collateralSymbol).toBe('ETH');
-			expect(ethStats?.activeTroves).toBe(3);
-		});
-
-		it('returns undefined for invalid collateral symbol', () => {
-			expect(protocolStats.getBranchStats('INVALID')).toBeUndefined();
-		});
-	});
-
 	describe('getFormattedBranchDebt', () => {
 		beforeEach(async () => {
-			vi.mocked(graphQuery)
-				.mockResolvedValueOnce(mockBracketsResponse)
-				.mockResolvedValueOnce(mockCollateralsResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
 
 			await protocolStats.fetchStats();
 		});
@@ -276,9 +230,7 @@ describe('ProtocolStatsStore', () => {
 					debts: [15_300_000n * E18, new Error('rpc down'), 3_070_000n * E18]
 				})
 			);
-			vi.mocked(graphQuery)
-				.mockResolvedValueOnce(mockBracketsResponse)
-				.mockResolvedValueOnce(mockCollateralsResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
 			await protocolStats.fetchStats();
 
 			expect(protocolStats.getFormattedBranchDebt('WSTETH')).toBe('—');
@@ -288,9 +240,7 @@ describe('ProtocolStatsStore', () => {
 
 	describe('clear', () => {
 		it('resets all state', async () => {
-			vi.mocked(graphQuery)
-				.mockResolvedValueOnce(mockBracketsResponse)
-				.mockResolvedValueOnce(mockCollateralsResponse);
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
 
 			await protocolStats.fetchStats();
 			expect(protocolStats.stats).not.toBe(null);

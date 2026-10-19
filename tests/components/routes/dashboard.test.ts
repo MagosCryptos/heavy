@@ -167,7 +167,6 @@ beforeEach(() => {
 					stats: null,
 					formattedTotalDebt: null,
 					fetchStats: vi.fn(),
-					getBranchStats: () => null,
 					getFormattedBranchDebt: () => null
 				},
 				liquityStats: {
@@ -233,6 +232,24 @@ describe('dashboard loan cards', () => {
 			);
 			expect(rows.filter((row) => row?.includes('last recorded'))).toHaveLength(1);
 			expect(rows.find((row) => row?.includes('Lido Staked ETH'))).toContain('last recorded');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// It came from a subgraph query for the branch's MCR, which no other page
+	// asks, over a hardcoded table that read 110 for a branch it didn't list
+	it(
+		'shows each branch’s maximum LTV as the inverse of its MCR',
+		async () => {
+			const target = await mountPage();
+
+			const maxLtv = (name: string) =>
+				[...target.querySelectorAll('tbody tr')]
+					.find((el) => el.textContent?.includes(name))
+					?.textContent?.match(/\d+\.\d%/g);
+			expect(maxLtv('Ethereum')).toContain('90.9%');
+			expect(maxLtv('Lido Staked ETH')).toContain('83.3%');
+			expect(maxLtv('Rocket Pool ETH')).toContain('83.3%');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

@@ -31,17 +31,6 @@ export const INTEREST_RATE_BRACKETS_PAGE = gql`
 	}
 `;
 
-// Query collateral info
-export const COLLATERALS = gql`
-	query Collaterals {
-		collaterals {
-			id
-			collIndex
-			minCollRatio
-		}
-	}
-`;
-
 // Response types
 export interface InterestRateBracket {
 	/** "collIndex:rateFloored" — the pagination cursor */
@@ -57,10 +46,6 @@ export interface InterestRateBracketsResponse {
 	interestRateBrackets: InterestRateBracket[];
 }
 
-export interface CollateralsResponse {
-	collaterals: { id: string; collIndex: number; minCollRatio: string }[];
-}
-
 // Aggregated protocol stats
 export interface BranchStats {
 	collateralIndex: number;
@@ -74,7 +59,6 @@ export interface BranchStats {
 	totalDebt: bigint | null;
 	/** null when the branch's count could not be read */
 	activeTroves: number | null;
-	minCollRatio: number; // As percentage (e.g., 110 for 110%)
 }
 
 export interface ProtocolStats {

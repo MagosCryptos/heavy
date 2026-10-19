@@ -20,6 +20,8 @@
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { buildLoanView } from '#lib/troves/loanView.js';
 	import { formatNumber, formatTvl } from '#lib/utils/format.js';
+	import { getBranchMCR } from '#lib/utils/risk.js';
+	import { findBranch } from '#lib/web3/index.js';
 	import { httpsUrl } from '#lib/utils/safeUrl.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { fetchAirdropVaults, isAirdropVaultsEnabled } from '#lib/earn/airdropVaults.js';
@@ -103,14 +105,10 @@
 		return rate === null ? '—' : `${rate.toFixed(1)}% avg`;
 	}
 
-	// Max LTV is the inverse of the branch's minimum collateral ratio, which the
-	// stats store already reads from the subgraph — hardcoding "90.9%" / "83.3%"
-	// baked in today's parameters and would keep displaying them after a
-	// governance change to an MCR.
+	// Max LTV is the inverse of the branch's MCR, the one every page uses
 	function formatMaxLtv(symbol: CollateralSymbol): string {
-		const mcrPercent = protocolStats.getBranchStats(symbol)?.minCollRatio;
-		if (!mcrPercent || mcrPercent <= 0) return '—';
-		return `${(100 / (mcrPercent / 100)).toFixed(1)}%`;
+		const branch = findBranch(symbol);
+		return branch ? `${(100 / getBranchMCR(branch.id)).toFixed(1)}%` : '—';
 	}
 
 	// Collateral data with real prices and stats
