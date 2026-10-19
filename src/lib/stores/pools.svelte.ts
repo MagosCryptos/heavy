@@ -6,8 +6,6 @@ import { readBranchFigures } from './branchFigures.js';
 
 const NO_POOLS: PoolStats[] = [];
 
-const POOL_FUNCTIONS = ['getTotalBoldDeposits', 'getCollBalance'] as const;
-
 /**
  * Every branch's stability pool figures, in one multicall, with each branch's
  * debt from the read the safety-mode and protocol stats share. Throws when
@@ -17,10 +15,11 @@ const POOL_FUNCTIONS = ['getTotalBoldDeposits', 'getCollBalance'] as const;
 async function readPoolStats(): Promise<PoolStats[]> {
 	const [results, figures] = await Promise.all([
 		readContracts(wagmiConfig, {
-			contracts: BRANCHES.flatMap((branch) => {
-				const pool = getBranchContract(branch.id, 'StabilityPool');
-				return POOL_FUNCTIONS.map((functionName) => ({ ...pool, functionName, args: [] as const }));
-			}),
+			contracts: BRANCHES.map((branch) => ({
+				...getBranchContract(branch.id, 'StabilityPool'),
+				functionName: 'getTotalBoldDeposits' as const,
+				args: [] as const
+			})),
 			allowFailure: true
 		}),
 		readBranchFigures()
@@ -28,18 +27,14 @@ async function readPoolStats(): Promise<PoolStats[]> {
 
 	return BRANCHES.map((branch, index) => {
 		const label = `${branch.symbol} pool stats`;
-		const read = (offset: number) => {
-			const result = results[index * POOL_FUNCTIONS.length + offset];
-			if (result?.status !== 'success') {
-				throw new Error(`Failed to read ${label}`, { cause: result?.error });
-			}
-			return result.result as bigint;
-		};
-		const totalDeposits = read(0);
-		const collBalance = read(1);
+		const result = results[index];
+		if (result?.status !== 'success') {
+			throw new Error(`Failed to read ${label}`, { cause: result?.error });
+		}
+		const totalDeposits = result.result as bigint;
 		const branchDebt = figures[branch.id].debt;
 		if (branchDebt === null) throw new Error(`Failed to read ${label}`);
-		return { branchId: branch.id, symbol: branch.symbol, totalDeposits, collBalance, branchDebt };
+		return { branchId: branch.id, symbol: branch.symbol, totalDeposits, branchDebt };
 	});
 }
 

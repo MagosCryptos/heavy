@@ -74,7 +74,6 @@ export interface PoolStats {
 	branchId: BranchId;
 	symbol: CollateralSymbol;
 	totalDeposits: bigint;
-	collBalance: bigint;
 	// Entire branch debt (BorrowerOperations.getEntireBranchDebt)
 	branchDebt: bigint;
 }
