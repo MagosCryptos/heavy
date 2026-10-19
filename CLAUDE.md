@@ -58,7 +58,7 @@ Uses Svelte 5 runes with class-based stores. Each store is a singleton class usi
 - `delegates.svelte.ts` - Known delegates information
 - `shutdown.svelte.ts` - Per-branch shutdown detection (`TroveManager.shutdownTime`)
 - `safetyMode.svelte.ts` - Per-branch TCR vs CCR (recovery-mode) detection
-- `rpcHealth.svelte.ts` / `subgraphHealth.svelte.ts` - Data-source health behind the RPC/subgraph-down banners
+- `rpcHealth.svelte.ts` / `subgraphHealth.svelte.ts` - Data-source health behind the RPC/subgraph-down banners. The subgraph's mirrors what the GraphQL client reports for each query (`graphql/status.ts`). The RPC's is a `getBlockNumber` check that decides when it is down, but the read transport reports every request (`web3/rpcStatus.ts`): one that came back clears the banner and spares the next check, one that couldn't reach the RPC (not a revert) asks for a check at once
 - `legacy.svelte.ts` - The connected account's V2-Legacy positions, behind the legacy banner and `/legacy`
 - `dataSources.svelte.ts` - The RPC and subgraph overrides in effect (read once: saving them reloads the page), and `verifyStoredRpc`, which the root layout calls at boot to drop a stored RPC that serves another chain or is behind
 
@@ -84,7 +84,7 @@ Multi-step transaction flows with approval handling:
 
 - `appkit.ts` - The wallet stack: AppKit, its wagmi adapter (whose config holds the connection), WalletConnect and the Coinbase/Base SDKs. Never import it statically: `walletStack.ts` loads it on demand (on Connect, or at startup for a remembered connection)
 - `contracts.ts` - Contract getters with typed ABIs: `getBranchContract(branchId, 'TroveManager')`, `getProtocolContract('Governance')`
-- `config.ts` - Chain configuration from env vars, and `wagmiConfig`: the plain config every read, simulation and receipt wait uses (no connectors, no storage)
+- `config.ts` - Chain configuration from env vars, and `wagmiConfig`: the plain config every read, simulation and receipt wait uses (no connectors, no storage). Its transport reports each request's outcome to `rpcStatus.ts`
 - `env.ts` - Branch configs (ETH/WSTETH/RETH), protocol contract addresses, `toBranchId`. The three branches are one list (`BRANCHES`); a fourth would also touch the env var declarations, the MCR/BCR tables in `utils/risk.ts` (a branch missing from them throws, it doesn't default) and the dashboard's hand-listed symbols. `tests/unit/architecture/branchRegistry.test.ts` fails on a symbol list, a symbol-to-id map or a test for branch 0 written anywhere else
 - `abis.ts` - Each contract's ABI by the name `getBranchContract` / `getProtocolContract` take, apart from `env.ts` so tests can read them without the build's addresses
 - `balances.ts` - Wallet balance readers (BOLD, LQTY, collateral)
