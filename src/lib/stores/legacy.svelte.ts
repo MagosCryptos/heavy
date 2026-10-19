@@ -10,6 +10,7 @@ import {
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import type { Address } from '#lib/types/index.js';
 import { registerAccountStore } from './accountStores.js';
+import { onInvalidate } from '#lib/utils/invalidation.js';
 
 class LegacyStore {
 	positions = $state<LegacyPositions | null>(null);
@@ -23,11 +24,14 @@ class LegacyStore {
 	#guard = createSequenceGuard();
 	// The account positions belong to, lowercased
 	#account: string | null = null;
+	// The same, as it was given
+	#address: Address | null = null;
 
 	/** Read the account's legacy positions; nothing when the check is off */
 	async fetch(account: Address) {
 		if (!isLegacyCheckEnabled()) return;
 		const key = account.toLowerCase();
+		this.#address = account;
 		if (this.#account !== key) {
 			this.#account = key;
 			this.positions = null;
@@ -48,9 +52,15 @@ class LegacyStore {
 		}
 	}
 
+	/** Read the positions of the account last read again; nothing when there was none */
+	refetch() {
+		return this.#address ? this.fetch(this.#address) : undefined;
+	}
+
 	clear() {
 		this.#guard.invalidate();
 		this.#account = null;
+		this.#address = null;
 		this.positions = null;
 		this.loading = false;
 		this.error = null;
@@ -59,3 +69,6 @@ class LegacyStore {
 
 export const legacy = new LegacyStore();
 registerAccountStore(legacy, () => legacy.clear());
+
+// A transaction changed the account's positions on V2-Legacy: read them again if they were read
+onInvalidate('legacy', () => (legacy.positions !== null ? legacy.refetch() : undefined));

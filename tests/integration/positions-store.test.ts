@@ -503,4 +503,44 @@ describe('PositionsStore Integration', () => {
 			expect(positions.earnError?.message).toBe('Failed to fetch positions');
 		});
 	});
+
+	describe('invalidation', () => {
+		const ADDRESS = '0x1234567890abcdef1234567890abcdef12345678' as const;
+
+		it('reads the deposits again when a transaction changes them', async () => {
+			mockWalletAddress = ADDRESS;
+			const { positions } = await import('#lib/stores/positions.svelte.js');
+			const { invalidate } = await import('#lib/utils/invalidation.js');
+			mockReadContracts.mockResolvedValue(createMockContractResults(100n, 0n, 0n));
+			await positions.fetchEarnPositions();
+
+			mockReadContracts.mockResolvedValue(createMockContractResults(250n, 0n, 0n));
+			await invalidate(['earn']);
+
+			expect(positions.getEarnPosition('ETH')?.deposit).toBe(250n);
+		});
+
+		it('reads nothing when the deposits were never read', async () => {
+			mockWalletAddress = ADDRESS;
+			await import('#lib/stores/positions.svelte.js');
+			const { invalidate } = await import('#lib/utils/invalidation.js');
+
+			await invalidate(['earn']);
+
+			expect(mockReadContracts).not.toHaveBeenCalled();
+		});
+
+		it('leaves the deposits when another kind of data changes', async () => {
+			mockWalletAddress = ADDRESS;
+			const { positions } = await import('#lib/stores/positions.svelte.js');
+			const { invalidate } = await import('#lib/utils/invalidation.js');
+			mockReadContracts.mockResolvedValue(createMockContractResults(100n, 0n, 0n));
+			await positions.fetchEarnPositions();
+			mockReadContracts.mockClear();
+
+			await invalidate(['loans', 'balances']);
+
+			expect(mockReadContracts).not.toHaveBeenCalled();
+		});
+	});
 });

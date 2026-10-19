@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { invalidate } from '#lib/utils/invalidation.js';
 import { troves } from '#lib/stores/troves.svelte.js';
 import { graphQuery } from '#lib/graphql/index.js';
 import type { Trove, TrovesByAccountResponse } from '#lib/graphql/index.js';
@@ -1038,5 +1039,34 @@ describe('GraphQL integration', () => {
 	it('isSubgraphConfigured returns true when URL is set', async () => {
 		const { isSubgraphConfigured } = await import('#lib/graphql/index.js');
 		expect(isSubgraphConfigured()).toBe(true);
+	});
+
+	describe('invalidation', () => {
+		beforeEach(() => {
+			troves.clear();
+			mockGetLatestTroveData.mockReset();
+		});
+
+		it('reads the loans from the chain again when a transaction changes them', async () => {
+			troves.rawTroves = [mockTrove];
+			mockGetLatestTroveData.mockResolvedValue(latestTroveData(10_000n, 5n));
+			await troves.fetchLiveData();
+
+			mockGetLatestTroveData.mockResolvedValue(latestTroveData(7_000n, 5n));
+			await invalidate(['loans']);
+
+			expect(troves.troves[0].debt).toBe(7_000n);
+		});
+
+		it('leaves the loans when another kind of data changes', async () => {
+			troves.rawTroves = [mockTrove];
+			mockGetLatestTroveData.mockResolvedValue(latestTroveData(10_000n, 5n));
+			await troves.fetchLiveData();
+			mockGetLatestTroveData.mockClear();
+
+			await invalidate(['earn', 'balances']);
+
+			expect(mockGetLatestTroveData).not.toHaveBeenCalled();
+		});
 	});
 });

@@ -886,4 +886,32 @@ describe('SafetyModeStore Integration', () => {
 			expect(safetyMode.branchStatuses[2].branchId).toBe(2);
 		});
 	});
+
+	describe('invalidation', () => {
+		it('reads the TCR again when a transaction changes the branches', async () => {
+			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { invalidate } = await import('#lib/utils/invalidation.js');
+			mockReadContracts.mockResolvedValue(
+				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+			await safetyMode.fetchSafetyStatus();
+			expect(safetyMode.isBranchInSafetyMode(0)).toBe(false);
+
+			mockReadContracts.mockResolvedValue(
+				createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
+			await invalidate(['branches']);
+
+			expect(safetyMode.isBranchInSafetyMode(0)).toBe(true);
+		});
+
+		it('reads nothing before the first read', async () => {
+			await import('#lib/stores/safetyMode.svelte.js');
+			const { invalidate } = await import('#lib/utils/invalidation.js');
+
+			await invalidate(['branches']);
+
+			expect(mockReadContracts).not.toHaveBeenCalled();
+		});
+	});
 });

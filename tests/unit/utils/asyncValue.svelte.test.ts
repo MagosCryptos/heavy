@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { AsyncValue, type AsyncValueOptions } from '#lib/utils/asyncValue.svelte.js';
+import { invalidate } from '#lib/utils/invalidation.js';
 
 // A load that the test settles by hand, to control the order responses land in.
 function deferred<T>() {
@@ -214,5 +215,83 @@ describe('AsyncValue', () => {
 		pending.resolve(1);
 		await settle();
 		expect(value.current).toBeNull();
+	});
+
+	describe('invalidatedBy', () => {
+		it('loads again, keeping the value until the new one lands, when its kind of data changes', async () => {
+			let n = 0;
+			const second = deferred<number>();
+			const { value } = create(() => () => (++n === 1 ? Promise.resolve(1) : second.promise), {
+				invalidatedBy: 'balances'
+			});
+			await settle();
+			expect(value.current).toBe(1);
+
+			const done = invalidate(['balances']);
+			flushSync();
+			expect(value.current).toBe(1);
+			expect(value.loading).toBe(true);
+			second.resolve(2);
+			await done;
+			await settle();
+
+			expect(value.current).toBe(2);
+		});
+
+		it('takes a list of kinds', async () => {
+			const load = vi.fn(() => Promise.resolve(1));
+			create(() => load, { invalidatedBy: ['balances', 'loans'] });
+			await settle();
+
+			await invalidate(['loans']);
+			flushSync();
+
+			expect(load).toHaveBeenCalledTimes(2);
+		});
+
+		it('leaves it alone when another kind of data changes', async () => {
+			const load = vi.fn(() => Promise.resolve(1));
+			create(() => load, { invalidatedBy: 'balances' });
+			await settle();
+
+			await invalidate(['earn']);
+			flushSync();
+
+			expect(load).toHaveBeenCalledTimes(1);
+		});
+
+		it('loads nothing when there is nothing to load for', async () => {
+			const load = vi.fn();
+			create(() => null, { invalidatedBy: 'balances' });
+
+			await invalidate(['balances']);
+			flushSync();
+
+			expect(load).not.toHaveBeenCalled();
+		});
+
+		it('is not asked again once its owner is gone', async () => {
+			const load = vi.fn(() => Promise.resolve(1));
+			create(() => load, { invalidatedBy: 'balances' });
+			await settle();
+			destroy?.();
+			destroy = undefined;
+
+			await invalidate(['balances']);
+			flushSync();
+
+			expect(load).toHaveBeenCalledTimes(1);
+		});
+
+		it('without the option, is not asked at all', async () => {
+			const load = vi.fn(() => Promise.resolve(1));
+			create(() => load);
+			await settle();
+
+			await invalidate(['balances']);
+			flushSync();
+
+			expect(load).toHaveBeenCalledTimes(1);
+		});
 	});
 });

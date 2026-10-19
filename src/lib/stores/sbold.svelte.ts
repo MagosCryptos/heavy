@@ -18,6 +18,7 @@ import { wallet } from './wallet.svelte.js';
 import { liquityStats } from './liquityStats.svelte.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import { registerAccountStore } from './accountStores.js';
+import { onInvalidate } from '#lib/utils/invalidation.js';
 
 // Svelte 5 runes-based SBOLD store
 class SboldStore {
@@ -158,3 +159,8 @@ class SboldStore {
 // Export singleton instance
 export const sbold = new SboldStore();
 registerAccountStore(sbold, () => sbold.clearPosition());
+
+// A transaction changed the vault or the account's share of it: read them again if they were read
+onInvalidate('sbold', () =>
+	sbold.position !== null || sbold.stats !== null ? sbold.fetchAll() : undefined
+);

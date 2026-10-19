@@ -9,6 +9,7 @@ import type { BranchId } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/web3/index.js';
 import { BRANCHES } from '#lib/web3/env.js';
 import { queryClient } from '#lib/utils/remote.svelte.js';
+import { beforeInvalidate } from '#lib/utils/invalidation.js';
 
 /** A figure whose read failed is null: unknown, not zero */
 export interface BranchFigures {
@@ -65,3 +66,7 @@ export function readBranchFigures(): Promise<Record<BranchId, BranchFigures>> {
 		staleTime: 0
 	});
 }
+
+// A read in progress when a transaction lands began before it, and a refresh
+// that joined it would be handed the figures from before
+beforeInvalidate('branches', () => queryClient.removeQueries({ queryKey: ['branchFigures'] }));

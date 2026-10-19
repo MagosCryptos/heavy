@@ -1073,4 +1073,35 @@ describe('GovernanceStore Integration', () => {
 			expect(mockReadContract).toHaveBeenCalled();
 		});
 	});
+
+	describe('invalidation', () => {
+		it('refreshes everything for the connected account once governance has been read', async () => {
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const { invalidate } = await import('#lib/utils/invalidation.js');
+			governance.governanceState = {
+				epoch: 5n,
+				epochStart: 0n,
+				epochEnd: 1n,
+				countedVoteLQTY: 0n,
+				countedVoteOffset: 0n
+			};
+			wallet.address = USER_ADDRESS;
+			const refresh = vi.spyOn(governance, 'refresh').mockResolvedValue();
+
+			await invalidate(['stake']);
+
+			expect(refresh).toHaveBeenCalledWith(USER_ADDRESS);
+		});
+
+		it('reads nothing when governance was never read', async () => {
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+			const { invalidate } = await import('#lib/utils/invalidation.js');
+			const refresh = vi.spyOn(governance, 'refresh').mockResolvedValue();
+
+			await invalidate(['stake']);
+
+			expect(refresh).not.toHaveBeenCalled();
+		});
+	});
 });

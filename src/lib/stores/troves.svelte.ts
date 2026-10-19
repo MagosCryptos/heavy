@@ -27,6 +27,7 @@ import {
 } from '#lib/troves/live.js';
 import { findUnindexed, type Unindexed } from '#lib/troves/unindexed.js';
 import { registerAccountStore } from './accountStores.js';
+import { onInvalidate } from '#lib/utils/invalidation.js';
 
 // Svelte 5 runes-based troves store
 class TrovesStore {
@@ -385,3 +386,7 @@ class TrovesStore {
 // Export singleton instance
 export const troves = new TrovesStore();
 registerAccountStore(troves, () => troves.clear());
+
+// A transaction changed the account's loans: read them from the chain again,
+// not from the subgraph, which is behind
+onInvalidate('loans', () => troves.fetchLiveData());

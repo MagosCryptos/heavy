@@ -369,4 +369,33 @@ describe('SboldStore Integration', () => {
 			expect(sbold.apr).toBe(5);
 		});
 	});
+
+	describe('invalidation', () => {
+		it('reads the position and the vault again when a transaction changes them', async () => {
+			mockWalletAddress = USER_ADDRESS;
+			mockGetSboldPosition.mockResolvedValue(mockPosition);
+			mockGetSboldStats.mockResolvedValue(mockStats);
+			const sbold = await importStore();
+			const { invalidate } = await import('#lib/utils/invalidation.js');
+			await sbold.fetchAll();
+
+			mockGetSboldPosition.mockResolvedValue({ ...mockPosition, sboldBalance: 5n });
+			mockGetSboldStats.mockResolvedValue({ ...mockStats, sboldRate: 1.1 });
+			await invalidate(['sbold']);
+
+			expect(sbold.sboldBalance).toBe(5n);
+			expect(sbold.sboldRate).toBe(1.1);
+		});
+
+		it('reads nothing when nothing was read', async () => {
+			mockWalletAddress = USER_ADDRESS;
+			await importStore();
+			const { invalidate } = await import('#lib/utils/invalidation.js');
+
+			await invalidate(['sbold']);
+
+			expect(mockGetSboldPosition).not.toHaveBeenCalled();
+			expect(mockGetSboldStats).not.toHaveBeenCalled();
+		});
+	});
 });

@@ -566,4 +566,28 @@ describe('PoolsStore Integration', () => {
 			expect(pools.pools[2].totalDeposits).toBe(300n);
 		});
 	});
+
+	describe('invalidation', () => {
+		it('reads the pools again when a transaction changes the branches', async () => {
+			const { pools } = await import('#lib/stores/pools.svelte.js');
+			const { invalidate } = await import('#lib/utils/invalidation.js');
+			mockReadContracts.mockResolvedValue(createMockPoolResults(ETH_DEPOSITS, ETH_COLL));
+			await pools.fetchPoolStats();
+
+			const after = 3_000_000n * 10n ** 18n;
+			mockReadContracts.mockResolvedValue(createMockPoolResults(after, ETH_COLL));
+			await invalidate(['branches']);
+
+			expect(pools.getPool('ETH')?.totalDeposits).toBe(after);
+		});
+
+		it('reads nothing before the first read', async () => {
+			await import('#lib/stores/pools.svelte.js');
+			const { invalidate } = await import('#lib/utils/invalidation.js');
+
+			await invalidate(['branches']);
+
+			expect(mockReadContracts).not.toHaveBeenCalled();
+		});
+	});
 });

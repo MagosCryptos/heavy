@@ -27,6 +27,8 @@ import {
 } from '#lib/governance/userState.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import { registerAccountStore } from './accountStores.js';
+import { wallet } from './wallet.svelte.js';
+import { onInvalidate } from '#lib/utils/invalidation.js';
 
 // Initiatives the user has ever allocated to (lowercased): these stay
 // visible even when unregistered so the votes can still be cleared
@@ -314,3 +316,9 @@ class GovernanceStore {
 
 export const governance = new GovernanceStore();
 registerAccountStore(governance, () => governance.resetUserState());
+
+// A transaction changed the account's stake, votes or claimable rewards: read
+// the governance data again if it was read
+onInvalidate('stake', () =>
+	governance.governanceState !== null ? governance.refresh(wallet.address) : undefined
+);

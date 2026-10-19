@@ -89,4 +89,34 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 		expect(protocolStats.error?.message).toBe('RPC down');
 		expect(safetyMode.error?.message).toBe('RPC down');
 	});
+
+	// A read in progress when a transaction lands began before it
+	it('start over, not join a read in progress, when a transaction changes the branches', async () => {
+		const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+		const { invalidate } = await import('#lib/utils/invalidation.js');
+		answerWith([5n * E18, 6n * E18, 7n * E18]);
+		await safetyMode.fetchSafetyStatus();
+
+		// A poll whose answer is from before the transaction
+		const before = branchReads({
+			counts: [3n, 2n, 1n],
+			debts: [1n, 1n, 1n],
+			colls: [2n * E18, 2n * E18, 2n * E18],
+			ccrs: [15n * 10n ** 17n, 16n * 10n ** 17n, 16n * 10n ** 17n]
+		});
+		let release!: () => void;
+		mockReadContracts.mockImplementationOnce(
+			(config: unknown, args: { contracts: never[] }) =>
+				new Promise((resolve) => (release = () => resolve(before(config, args))))
+		);
+		answerWith([8n * E18, 9n * E18, 10n * E18]);
+		const poll = safetyMode.fetchSafetyStatus();
+
+		await invalidate(['branches']);
+		release();
+		await poll;
+
+		expect(mockReadContracts).toHaveBeenCalledTimes(3);
+		expect(safetyMode.getBranchTotals(0)?.totalDebt).toBe(8n * E18);
+	});
 });

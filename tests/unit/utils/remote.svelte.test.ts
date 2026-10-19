@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { onlineManager } from '@tanstack/query-core';
-import { Remote, queryClient } from '#lib/utils/remote.svelte.js';
+import { Remote, queryClient, type RemoteOptions } from '#lib/utils/remote.svelte.js';
+import { invalidate } from '#lib/utils/invalidation.js';
 
 // A read that the test settles by hand, to control the order reads land in.
 function deferred<T>() {
@@ -16,12 +17,17 @@ function deferred<T>() {
 
 let keys = 0;
 
-function create<T>(read: (previous: T | null) => Promise<T>, key: unknown[] = ['test', keys++]) {
+function create<T>(
+	read: (previous: T | null) => Promise<T>,
+	key: unknown[] = ['test', keys++],
+	extra: Partial<RemoteOptions<T>> = {}
+) {
 	return new Remote<T>({
 		key,
 		read,
 		label: 'read test value',
-		fallbackMessage: 'Failed to read test value'
+		fallbackMessage: 'Failed to read test value',
+		...extra
 	});
 }
 
@@ -260,6 +266,51 @@ describe('Remote', () => {
 			await settle();
 
 			expect(runs()).toBe(1);
+		});
+	});
+
+	describe('invalidatedBy', () => {
+		it('reads again when its kind of data changes, once a value has been read', async () => {
+			let n = 0;
+			const remote = create(() => Promise.resolve(++n), undefined, { invalidatedBy: 'branches' });
+			await remote.fetch();
+
+			await invalidate(['branches']);
+
+			expect(remote.current).toBe(2);
+		});
+
+		it('reads nothing before a value has been asked for', async () => {
+			const read = vi.fn(() => Promise.resolve(1));
+			create(read, undefined, { invalidatedBy: 'branches' });
+
+			await invalidate(['branches']);
+
+			expect(read).not.toHaveBeenCalled();
+		});
+
+		it('leaves it alone when another kind of data changes', async () => {
+			const read = vi.fn(() => Promise.resolve(1));
+			const remote = create(read, undefined, { invalidatedBy: 'branches' });
+			await remote.fetch();
+
+			await invalidate(['earn']);
+
+			expect(read).toHaveBeenCalledTimes(1);
+		});
+
+		it('replaces a read in progress, which began before the transaction landed', async () => {
+			const gate = deferred<number>();
+			const reads = [Promise.resolve(1), gate.promise, Promise.resolve(3)];
+			const remote = create(() => reads.shift()!, undefined, { invalidatedBy: 'branches' });
+			await remote.fetch();
+			const old = remote.fetch();
+
+			await invalidate(['branches']);
+			gate.resolve(2);
+			await old;
+
+			expect(remote.current).toBe(3);
 		});
 	});
 

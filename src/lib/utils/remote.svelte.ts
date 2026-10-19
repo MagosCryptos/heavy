@@ -5,6 +5,7 @@
 // this class turns its observer into the $state fields the stores expose.
 
 import { untrack } from 'svelte';
+import { onInvalidate, type DataTag } from './invalidation.js';
 import {
 	QueryClient,
 	QueryObserver,
@@ -53,6 +54,12 @@ export interface RemoteOptions<T> {
 	label: string;
 	/** The message of `error` when what was thrown is not an Error */
 	fallbackMessage: string;
+	/**
+	 * Read again when a transaction changes any of these kinds of data
+	 * (invalidation.ts), if a value has been read: what nobody has asked for is
+	 * not read because of a transaction.
+	 */
+	invalidatedBy?: DataTag | readonly DataTag[];
 }
 
 /**
@@ -84,6 +91,9 @@ export class Remote<T> {
 		this.#observer = new QueryObserver(queryClient, this.#queryOptions({ enabled: false }));
 		// Kept for the life of the store, which is the life of the page
 		this.#observer.subscribe((result) => this.#apply(result));
+		if (options.invalidatedBy) {
+			onInvalidate(options.invalidatedBy, () => (this.current === null ? undefined : this.fetch()));
+		}
 	}
 
 	#queryOptions(

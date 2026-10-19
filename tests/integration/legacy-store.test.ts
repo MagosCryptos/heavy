@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { invalidate } from '#lib/utils/invalidation.js';
 import type { LegacyPositions } from '#lib/legacy/positions.js';
 
 /** The connected account's V2-Legacy positions, behind the banner and /legacy */
@@ -88,5 +89,35 @@ describe('legacy store', () => {
 		await legacy.fetch(A);
 
 		expect(readLegacyPositions).not.toHaveBeenCalled();
+	});
+
+	describe('invalidation', () => {
+		it('reads the positions of the account again when a transaction changes them', async () => {
+			readLegacyPositions.mockResolvedValue(positions(5n));
+			await legacy.fetch(A);
+
+			readLegacyPositions.mockResolvedValue(positions(0n));
+			await invalidate(['legacy']);
+
+			expect(readLegacyPositions).toHaveBeenLastCalledWith(A);
+			expect(legacy.hasAny).toBe(false);
+		});
+
+		it('reads nothing when no account has been read', async () => {
+			await invalidate(['legacy']);
+
+			expect(readLegacyPositions).not.toHaveBeenCalled();
+		});
+
+		it('reads nothing once the account is gone', async () => {
+			readLegacyPositions.mockResolvedValue(positions(5n));
+			await legacy.fetch(A);
+			legacy.clear();
+			readLegacyPositions.mockClear();
+
+			await invalidate(['legacy']);
+
+			expect(readLegacyPositions).not.toHaveBeenCalled();
+		});
 	});
 });

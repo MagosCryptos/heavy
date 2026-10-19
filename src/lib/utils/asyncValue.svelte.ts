@@ -5,6 +5,7 @@
 // effect, written once.
 
 import { untrack } from 'svelte';
+import { onInvalidate, type DataTag } from './invalidation.js';
 
 export interface AsyncValueOptions {
 	/** What a failure is logged as: `Failed to <label>:`. */
@@ -17,6 +18,12 @@ export interface AsyncValueOptions {
 	 * change, and one account's balance is never shown against another's.
 	 */
 	keepWhileLoading?: boolean;
+	/**
+	 * Read again when a transaction changes any of these kinds of data
+	 * (invalidation.ts), for as long as the owner of this value lives. The
+	 * value stays until the new one lands, as it does for refresh().
+	 */
+	invalidatedBy?: DataTag | readonly DataTag[];
 }
 
 /**
@@ -96,6 +103,9 @@ export class AsyncValue<T> {
 				clearTimeout(timer);
 			};
 		});
+
+		const tags = options.invalidatedBy;
+		if (tags) $effect(() => onInvalidate(tags, () => this.refresh()));
 	}
 
 	/**

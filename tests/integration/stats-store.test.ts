@@ -952,4 +952,34 @@ describe('ProtocolStatsStore Integration', () => {
 			expect(protocolStats.stats?.totalDebt).toBeGreaterThan(0n);
 		});
 	});
+
+	describe('invalidation', () => {
+		it('reads the stats again when a transaction changes the branches, once they were read', async () => {
+			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { invalidate } = await import('#lib/utils/invalidation.js');
+			mockGraphqlRequest.mockResolvedValue(mockInterestBracketsResponse);
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+			await protocolStats.fetchStats();
+
+			mockReadContracts.mockImplementation(chainReads([5n, 3n, 2n], [5_000_000n * E18, 0n, 0n]));
+			mockGraphqlRequest
+				.mockResolvedValueOnce(mockInterestBracketsResponse)
+				.mockResolvedValueOnce(mockCollateralsResponse);
+			await invalidate(['branches']);
+
+			expect(protocolStats.stats?.totalDebt).toBe(5_000_000n * E18);
+		});
+
+		it('reads nothing when the stats were never asked for', async () => {
+			await import('#lib/stores/stats.svelte.js');
+			const { invalidate } = await import('#lib/utils/invalidation.js');
+
+			await invalidate(['branches']);
+
+			expect(mockReadContracts).not.toHaveBeenCalled();
+			expect(mockGraphqlRequest).not.toHaveBeenCalled();
+		});
+	});
 });

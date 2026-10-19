@@ -133,7 +133,8 @@ class ProtocolStatsStore {
 		key: ['protocolStats'],
 		read: readStats,
 		label: 'fetch protocol stats',
-		fallbackMessage: 'Failed to fetch protocol stats'
+		fallbackMessage: 'Failed to fetch protocol stats',
+		invalidatedBy: 'branches'
 	});
 
 	// Raw data from subgraph
