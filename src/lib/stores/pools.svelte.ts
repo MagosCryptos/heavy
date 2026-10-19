@@ -1,51 +1,46 @@
 import { readContracts } from '@wagmi/core';
 import type { CollateralSymbol, PoolStats } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
-import { requireResults } from '#lib/web3/results.js';
 import { Remote } from '#lib/utils/remote.svelte.js';
+import { readBranchFigures } from './branchFigures.js';
 
 const NO_POOLS: PoolStats[] = [];
 
-/** Every branch's stability pool figures; throws when any of them can't be read */
-function readPoolStats(): Promise<PoolStats[]> {
-	return Promise.all(
-		BRANCHES.map(async (branch) => {
-			const SP = getBranchContract(branch.id, 'StabilityPool');
-			const BO = getBranchContract(branch.id, 'BorrowerOperations');
+const POOL_FUNCTIONS = ['getTotalBoldDeposits', 'getCollBalance'] as const;
 
-			// A failed read throws, and the last good stats stay. A zero
-			// in its place showed an empty pool, and a zero debt marked
-			// the branch shielded.
-			const [totalDeposits, collBalance, branchDebt] = requireResults(
-				await readContracts(wagmiConfig, {
-					contracts: [
-						{
-							...SP,
-							functionName: 'getTotalBoldDeposits'
-						},
-						{
-							...SP,
-							functionName: 'getCollBalance'
-						},
-						{
-							...BO,
-							functionName: 'getEntireBranchDebt'
-						}
-					],
-					allowFailure: true
-				}),
-				`${branch.symbol} pool stats`
-			);
+/**
+ * Every branch's stability pool figures, in one multicall, with each branch's
+ * debt from the read the safety-mode and protocol stats share. Throws when
+ * any of them can't be read: the last good stats stay, where a zero in its
+ * place showed an empty pool, and a zero debt marked the branch shielded.
+ */
+async function readPoolStats(): Promise<PoolStats[]> {
+	const [results, figures] = await Promise.all([
+		readContracts(wagmiConfig, {
+			contracts: BRANCHES.flatMap((branch) => {
+				const pool = getBranchContract(branch.id, 'StabilityPool');
+				return POOL_FUNCTIONS.map((functionName) => ({ ...pool, functionName, args: [] as const }));
+			}),
+			allowFailure: true
+		}),
+		readBranchFigures()
+	]);
 
-			return {
-				branchId: branch.id,
-				symbol: branch.symbol,
-				totalDeposits,
-				collBalance,
-				branchDebt
-			};
-		})
-	);
+	return BRANCHES.map((branch, index) => {
+		const label = `${branch.symbol} pool stats`;
+		const read = (offset: number) => {
+			const result = results[index * POOL_FUNCTIONS.length + offset];
+			if (result?.status !== 'success') {
+				throw new Error(`Failed to read ${label}`, { cause: result?.error });
+			}
+			return result.result as bigint;
+		};
+		const totalDeposits = read(0);
+		const collBalance = read(1);
+		const branchDebt = figures[branch.id].debt;
+		if (branchDebt === null) throw new Error(`Failed to read ${label}`);
+		return { branchId: branch.id, symbol: branch.symbol, totalDeposits, collBalance, branchDebt };
+	});
 }
 
 // Svelte 5 runes-based pools store

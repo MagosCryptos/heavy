@@ -2,9 +2,15 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 
 // Mock readContracts from wagmi
 const mockReadContracts = vi.fn();
+// The branch debts come from the read the safety-mode and stats stores share
+const mockReadFigures = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
 	readContracts: (...args: unknown[]) => mockReadContracts(...args)
+}));
+
+vi.mock('#lib/stores/branchFigures.js', () => ({
+	readBranchFigures: () => mockReadFigures()
 }));
 
 // Mock web3 module
@@ -30,17 +36,36 @@ const WSTETH_COLL = 600n * 10n ** 18n; // 600 WSTETH
 const RETH_DEPOSITS = 500_000n * 10n ** 18n; // 500K BOLD
 const RETH_COLL = 150n * 10n ** 18n; // 150 RETH
 
-// Helper to create mock contract results
-function createMockPoolResults(
-	totalDeposits: bigint,
-	collBalance: bigint,
-	branchDebt: bigint = 0n
-): { result: bigint; status: 'success' }[] {
-	return [
-		{ result: totalDeposits, status: 'success' },
-		{ result: collBalance, status: 'success' },
-		{ result: branchDebt, status: 'success' }
-	];
+/** One branch's pool: deposits, collateral and the branch's debt */
+type Pool = [deposits: bigint, coll: bigint, debt?: bigint];
+
+const success = (result: bigint) => ({ result, status: 'success' as const });
+const failure = (message: string) => ({
+	result: undefined,
+	status: 'failure' as const,
+	error: new Error(message)
+});
+
+/** The multicall's answer: deposits then collateral, for each branch in turn */
+function poolResults(...pools: Pool[]) {
+	return pools.flatMap(([deposits, coll]) => [success(deposits), success(coll)]);
+}
+
+/** What the shared read says: each branch's debt, null where its read failed */
+function figuresOf(...pools: Pool[]) {
+	return Object.fromEntries(
+		pools.map(([, , debt], branchId) => [
+			branchId,
+			{ coll: 0n, debt: debt === undefined ? 0n : debt, ccr: 0n, troveCount: 0n }
+		])
+	);
+}
+
+/** Answers every read with these pools (one for each branch; one pool for all three) */
+function serve(...pools: Pool[]) {
+	const all = pools.length === 1 ? [pools[0]!, pools[0]!, pools[0]!] : pools;
+	mockReadContracts.mockResolvedValue(poolResults(...all));
+	mockReadFigures.mockResolvedValue(figuresOf(...all));
 }
 
 describe('PoolsStore Integration', () => {
@@ -83,27 +108,21 @@ describe('PoolsStore Integration', () => {
 	});
 
 	describe('fetchPoolStats', () => {
-		it('fetches pool stats for all 3 branches in parallel', async () => {
+		it('fetches the pool stats of all 3 branches in one multicall', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
-			mockReadContracts
-				.mockResolvedValueOnce(createMockPoolResults(ETH_DEPOSITS, ETH_COLL))
-				.mockResolvedValueOnce(createMockPoolResults(WSTETH_DEPOSITS, WSTETH_COLL))
-				.mockResolvedValueOnce(createMockPoolResults(RETH_DEPOSITS, RETH_COLL));
+			serve([ETH_DEPOSITS, ETH_COLL], [WSTETH_DEPOSITS, WSTETH_COLL], [RETH_DEPOSITS, RETH_COLL]);
 
 			await pools.fetchPoolStats();
 
-			expect(mockReadContracts).toHaveBeenCalledTimes(3);
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 			expect(pools.pools).toHaveLength(3);
 		});
 
 		it('correctly parses pool data for each branch', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
-			mockReadContracts
-				.mockResolvedValueOnce(createMockPoolResults(ETH_DEPOSITS, ETH_COLL))
-				.mockResolvedValueOnce(createMockPoolResults(WSTETH_DEPOSITS, WSTETH_COLL))
-				.mockResolvedValueOnce(createMockPoolResults(RETH_DEPOSITS, RETH_COLL));
+			serve([ETH_DEPOSITS, ETH_COLL], [WSTETH_DEPOSITS, WSTETH_COLL], [RETH_DEPOSITS, RETH_COLL]);
 
 			await pools.fetchPoolStats();
 
@@ -130,17 +149,36 @@ describe('PoolsStore Integration', () => {
 		it('calls correct StabilityPool contract functions', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
-			mockReadContracts.mockResolvedValue(createMockPoolResults(0n, 0n));
+			serve([0n, 0n]);
 
 			await pools.fetchPoolStats();
 
-			// Check first call structure (ETH branch)
-			const firstCall = mockReadContracts.mock.calls[0]![1];
-			expect(firstCall.contracts).toHaveLength(3);
-			expect(firstCall.contracts[0].functionName).toBe('getTotalBoldDeposits');
-			expect(firstCall.contracts[1].functionName).toBe('getCollBalance');
-			expect(firstCall.contracts[2].functionName).toBe('getEntireBranchDebt');
-			expect(firstCall.allowFailure).toBe(true);
+			// Deposits then collateral, branch by branch, each on its own pool
+			const call = mockReadContracts.mock.calls[0]![1];
+			expect(
+				call.contracts.map((c: { address: string; functionName: string }) => [
+					c.address,
+					c.functionName
+				])
+			).toEqual([
+				['0x0StabilityPool', 'getTotalBoldDeposits'],
+				['0x0StabilityPool', 'getCollBalance'],
+				['0x1StabilityPool', 'getTotalBoldDeposits'],
+				['0x1StabilityPool', 'getCollBalance'],
+				['0x2StabilityPool', 'getTotalBoldDeposits'],
+				['0x2StabilityPool', 'getCollBalance']
+			]);
+			expect(call.allowFailure).toBe(true);
+		});
+
+		it("takes each branch's debt from the shared branch read, not from a call of its own", async () => {
+			const { pools } = await import('#lib/stores/pools.svelte.js');
+			serve([1n, 0n, 11n], [2n, 0n, 22n], [3n, 0n, 33n]);
+
+			await pools.fetchPoolStats();
+
+			expect(mockReadFigures).toHaveBeenCalledTimes(1);
+			expect(pools.pools.map((p) => p.branchDebt)).toEqual([11n, 22n, 33n]);
 		});
 
 		// A slow poll landing after a newer one reverted the stats
@@ -149,18 +187,18 @@ describe('PoolsStore Integration', () => {
 
 			// With nothing held yet, two fetches share one read; once stats are
 			// held, a newer fetch replaces the read in progress
-			mockReadContracts.mockResolvedValue(createMockPoolResults(1n, 1n));
+			serve([1n, 1n]);
 			await pools.fetchPoolStats();
 			mockReadContracts.mockReset();
 
 			const pendingFirst: (() => void)[] = [];
 			let calls = 0;
 			mockReadContracts.mockImplementation(() =>
-				++calls <= 3
+				++calls <= 1
 					? new Promise((resolve) =>
-							pendingFirst.push(() => resolve(createMockPoolResults(1n, 1n)))
+							pendingFirst.push(() => resolve(poolResults([1n, 1n], [1n, 1n], [1n, 1n])))
 						)
-					: Promise.resolve(createMockPoolResults(ETH_DEPOSITS, ETH_COLL))
+					: Promise.resolve(poolResults([ETH_DEPOSITS, ETH_COLL], [1n, 1n], [1n, 1n]))
 			);
 
 			const first = pools.fetchPoolStats();
@@ -179,12 +217,12 @@ describe('PoolsStore Integration', () => {
 				resolveFirst = resolve;
 			});
 			mockReadContracts.mockReturnValueOnce(firstPromise);
-			mockReadContracts.mockResolvedValue(createMockPoolResults(0n, 0n));
+			serve([0n, 0n]);
 
 			const fetchPromise = pools.fetchPoolStats();
 			expect(pools.loading).toBe(true);
 
-			resolveFirst!(createMockPoolResults(0n, 0n));
+			resolveFirst!(poolResults([0n, 0n], [0n, 0n], [0n, 0n]));
 			await fetchPromise;
 
 			expect(pools.loading).toBe(false);
@@ -196,7 +234,7 @@ describe('PoolsStore Integration', () => {
 			const testDate = new Date('2026-01-03T12:00:00Z');
 			vi.setSystemTime(testDate);
 
-			mockReadContracts.mockResolvedValue(createMockPoolResults(0n, 0n));
+			serve([0n, 0n]);
 
 			await pools.fetchPoolStats();
 
@@ -219,17 +257,14 @@ describe('PoolsStore Integration', () => {
 		it('reports a partial failure and keeps the last good stats', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
-			mockReadContracts.mockResolvedValue(createMockPoolResults(ETH_DEPOSITS, ETH_COLL));
+			serve([ETH_DEPOSITS, ETH_COLL]);
 			await pools.fetchPoolStats();
 
-			mockReadContracts
-				.mockResolvedValueOnce([
-					{ result: ETH_DEPOSITS, status: 'success' },
-					{ result: undefined, status: 'failure', error: new Error('Failed') },
-					{ result: 0n, status: 'success' }
-				])
-				.mockResolvedValueOnce(createMockPoolResults(WSTETH_DEPOSITS, WSTETH_COLL))
-				.mockResolvedValueOnce(createMockPoolResults(RETH_DEPOSITS, RETH_COLL));
+			mockReadContracts.mockResolvedValueOnce([
+				success(ETH_DEPOSITS),
+				failure('Failed'),
+				...poolResults([WSTETH_DEPOSITS, WSTETH_COLL], [RETH_DEPOSITS, RETH_COLL])
+			]);
 			await pools.fetchPoolStats();
 
 			expect(pools.error?.message).toBe('Failed to read ETH pool stats');
@@ -245,7 +280,7 @@ describe('PoolsStore Integration', () => {
 			expect(pools.error).not.toBe(null);
 
 			// Second fetch succeeds
-			mockReadContracts.mockResolvedValue(createMockPoolResults(0n, 0n));
+			serve([0n, 0n]);
 			await pools.fetchPoolStats();
 
 			expect(pools.error).toBe(null);
@@ -267,10 +302,7 @@ describe('PoolsStore Integration', () => {
 		it('sums deposits across all branches', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
-			mockReadContracts
-				.mockResolvedValueOnce(createMockPoolResults(ETH_DEPOSITS, ETH_COLL))
-				.mockResolvedValueOnce(createMockPoolResults(WSTETH_DEPOSITS, WSTETH_COLL))
-				.mockResolvedValueOnce(createMockPoolResults(RETH_DEPOSITS, RETH_COLL));
+			serve([ETH_DEPOSITS, ETH_COLL], [WSTETH_DEPOSITS, WSTETH_COLL], [RETH_DEPOSITS, RETH_COLL]);
 
 			await pools.fetchPoolStats();
 
@@ -290,10 +322,7 @@ describe('PoolsStore Integration', () => {
 		it('formats total TVL with locale string', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
-			mockReadContracts
-				.mockResolvedValueOnce(createMockPoolResults(ETH_DEPOSITS, ETH_COLL))
-				.mockResolvedValueOnce(createMockPoolResults(WSTETH_DEPOSITS, WSTETH_COLL))
-				.mockResolvedValueOnce(createMockPoolResults(RETH_DEPOSITS, RETH_COLL));
+			serve([ETH_DEPOSITS, ETH_COLL], [WSTETH_DEPOSITS, WSTETH_COLL], [RETH_DEPOSITS, RETH_COLL]);
 
 			await pools.fetchPoolStats();
 
@@ -311,10 +340,7 @@ describe('PoolsStore Integration', () => {
 	describe('derived: shieldedBranches', () => {
 		it('marks a branch shielded when SP deposits exceed branch debt', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
-			mockReadContracts
-				.mockResolvedValueOnce(createMockPoolResults(1000n, 0n, 900n)) // ETH: shielded
-				.mockResolvedValueOnce(createMockPoolResults(500n, 0n, 600n)) // WSTETH: not
-				.mockResolvedValueOnce(createMockPoolResults(0n, 0n, 100n)); // RETH: not
+			serve([1000n, 0n, 900n], [500n, 0n, 600n], [0n, 0n, 100n]); // RETH: not
 
 			await pools.fetchPoolStats();
 
@@ -325,10 +351,7 @@ describe('PoolsStore Integration', () => {
 
 		it('treats deposits equal to debt as shielded (inclusive, upstream parity)', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
-			mockReadContracts
-				.mockResolvedValueOnce(createMockPoolResults(700n, 0n, 700n))
-				.mockResolvedValueOnce(createMockPoolResults(0n, 0n, 1n))
-				.mockResolvedValueOnce(createMockPoolResults(0n, 0n, 1n));
+			serve([700n, 0n, 700n], [0n, 0n, 1n], [0n, 0n, 1n]);
 
 			await pools.fetchPoolStats();
 
@@ -337,21 +360,19 @@ describe('PoolsStore Integration', () => {
 
 		it('never shields a branch whose debt read failed', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
-			const failedDebt = [
-				{ result: 0n, status: 'success' },
-				{ result: 0n, status: 'success' },
-				{ result: undefined, status: 'failure', error: new Error('read failed') }
-			];
-			mockReadContracts
-				.mockResolvedValueOnce(failedDebt)
-				.mockResolvedValueOnce(createMockPoolResults(0n, 0n, 1n))
-				.mockResolvedValueOnce(createMockPoolResults(0n, 0n, 1n));
+			serve([0n, 0n, 0n], [0n, 0n, 1n], [0n, 0n, 1n]);
+			// The shared read says null where a branch's debt could not be read
+			mockReadFigures.mockResolvedValue({
+				...figuresOf([0n, 0n, 0n], [0n, 0n, 1n], [0n, 0n, 1n]),
+				0: { coll: 0n, debt: null, ccr: 0n, troveCount: 0n }
+			});
 
 			await pools.fetchPoolStats();
 
 			// 0n deposits >= 0n debt would false-flag; a failed read loads no stats
 			expect(pools.getPool('ETH')).toBeUndefined();
 			expect(pools.isBranchShielded('ETH')).toBe(false);
+			expect(pools.error?.message).toBe('Failed to read ETH pool stats');
 		});
 
 		it('is empty before any fetch', async () => {
@@ -364,10 +385,7 @@ describe('PoolsStore Integration', () => {
 		it('returns pool for existing symbol', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
-			mockReadContracts
-				.mockResolvedValueOnce(createMockPoolResults(ETH_DEPOSITS, ETH_COLL))
-				.mockResolvedValueOnce(createMockPoolResults(WSTETH_DEPOSITS, WSTETH_COLL))
-				.mockResolvedValueOnce(createMockPoolResults(RETH_DEPOSITS, RETH_COLL));
+			serve([ETH_DEPOSITS, ETH_COLL], [WSTETH_DEPOSITS, WSTETH_COLL], [RETH_DEPOSITS, RETH_COLL]);
 
 			await pools.fetchPoolStats();
 
@@ -389,10 +407,7 @@ describe('PoolsStore Integration', () => {
 		it('returns formatted TVL for pool', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
-			mockReadContracts
-				.mockResolvedValueOnce(createMockPoolResults(ETH_DEPOSITS, ETH_COLL))
-				.mockResolvedValueOnce(createMockPoolResults(WSTETH_DEPOSITS, WSTETH_COLL))
-				.mockResolvedValueOnce(createMockPoolResults(RETH_DEPOSITS, RETH_COLL));
+			serve([ETH_DEPOSITS, ETH_COLL], [WSTETH_DEPOSITS, WSTETH_COLL], [RETH_DEPOSITS, RETH_COLL]);
 
 			await pools.fetchPoolStats();
 
@@ -411,7 +426,7 @@ describe('PoolsStore Integration', () => {
 		it('returns "0" for pool with zero deposits', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
-			mockReadContracts.mockResolvedValue(createMockPoolResults(0n, 0n));
+			serve([0n, 0n]);
 
 			await pools.fetchPoolStats();
 
@@ -424,45 +439,45 @@ describe('PoolsStore Integration', () => {
 		it('fetches pool stats immediately on start', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
-			mockReadContracts.mockResolvedValue(createMockPoolResults(ETH_DEPOSITS, ETH_COLL));
+			serve([ETH_DEPOSITS, ETH_COLL]);
 
 			pools.startAutoRefresh(60000);
 
-			// Should call fetchPoolStats immediately (3 branches = 3 calls)
-			expect(mockReadContracts).toHaveBeenCalledTimes(3);
+			// Reads at once, all branches in one multicall
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 		});
 
 		it('fetches pool stats at specified interval', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
-			mockReadContracts.mockResolvedValue(createMockPoolResults(0n, 0n));
+			serve([0n, 0n]);
 
 			pools.startAutoRefresh(60000);
 
 			// Initial fetch
-			expect(mockReadContracts).toHaveBeenCalledTimes(3);
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 
 			// Advance time by 60 seconds
 			await vi.advanceTimersByTimeAsync(60000);
 
 			// Should have fetched again
-			expect(mockReadContracts).toHaveBeenCalledTimes(6);
+			expect(mockReadContracts).toHaveBeenCalledTimes(2);
 
 			// Advance another 60 seconds
 			await vi.advanceTimersByTimeAsync(60000);
 
-			expect(mockReadContracts).toHaveBeenCalledTimes(9);
+			expect(mockReadContracts).toHaveBeenCalledTimes(3);
 		});
 
 		it('returns cleanup function that stops auto-refresh', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
-			mockReadContracts.mockResolvedValue(createMockPoolResults(0n, 0n));
+			serve([0n, 0n]);
 
 			const cleanup = pools.startAutoRefresh(60000);
 
 			// Initial fetch
-			expect(mockReadContracts).toHaveBeenCalledTimes(3);
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 
 			// Cleanup
 			cleanup();
@@ -471,39 +486,39 @@ describe('PoolsStore Integration', () => {
 			await vi.advanceTimersByTimeAsync(60000);
 
 			// Should NOT have fetched again
-			expect(mockReadContracts).toHaveBeenCalledTimes(3);
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 		});
 
 		it('uses default interval when not specified', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
-			mockReadContracts.mockResolvedValue(createMockPoolResults(0n, 0n));
+			serve([0n, 0n]);
 
 			pools.startAutoRefresh(); // Default 60000ms
 
-			expect(mockReadContracts).toHaveBeenCalledTimes(3);
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 
 			// Advance by 59 seconds - should not trigger
 			await vi.advanceTimersByTimeAsync(59000);
-			expect(mockReadContracts).toHaveBeenCalledTimes(3);
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 
 			// Advance 1 more second - should trigger
 			await vi.advanceTimersByTimeAsync(1000);
-			expect(mockReadContracts).toHaveBeenCalledTimes(6);
+			expect(mockReadContracts).toHaveBeenCalledTimes(2);
 		});
 
 		it('supports custom interval', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
-			mockReadContracts.mockResolvedValue(createMockPoolResults(0n, 0n));
+			serve([0n, 0n]);
 
 			pools.startAutoRefresh(30000); // 30 seconds
 
-			expect(mockReadContracts).toHaveBeenCalledTimes(3);
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 
 			// Advance by 30 seconds
 			await vi.advanceTimersByTimeAsync(30000);
-			expect(mockReadContracts).toHaveBeenCalledTimes(6);
+			expect(mockReadContracts).toHaveBeenCalledTimes(2);
 		});
 	});
 
@@ -511,7 +526,7 @@ describe('PoolsStore Integration', () => {
 		it('handles zero deposits and collateral', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
-			mockReadContracts.mockResolvedValue(createMockPoolResults(0n, 0n));
+			serve([0n, 0n]);
 
 			await pools.fetchPoolStats();
 
@@ -525,7 +540,7 @@ describe('PoolsStore Integration', () => {
 
 			// 1 billion BOLD
 			const hugeDeposits = 1_000_000_000n * 10n ** 18n;
-			mockReadContracts.mockResolvedValue(createMockPoolResults(hugeDeposits, 0n));
+			serve([hugeDeposits, 0n]);
 
 			await pools.fetchPoolStats();
 
@@ -536,13 +551,13 @@ describe('PoolsStore Integration', () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
 			// First fetch
-			mockReadContracts.mockResolvedValue(createMockPoolResults(ETH_DEPOSITS, ETH_COLL));
+			serve([ETH_DEPOSITS, ETH_COLL]);
 			await pools.fetchPoolStats();
 			expect(pools.pools[0]!.totalDeposits).toBe(ETH_DEPOSITS);
 
 			// Second fetch with new values
 			const newDeposits = 2_000_000n * 10n ** 18n;
-			mockReadContracts.mockResolvedValue(createMockPoolResults(newDeposits, 0n));
+			serve([newDeposits, 0n]);
 			await pools.fetchPoolStats();
 
 			expect(pools.pools[0]!.totalDeposits).toBe(newDeposits);
@@ -551,10 +566,7 @@ describe('PoolsStore Integration', () => {
 		it('maintains correct branch order', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
-			mockReadContracts
-				.mockResolvedValueOnce(createMockPoolResults(100n, 0n))
-				.mockResolvedValueOnce(createMockPoolResults(200n, 0n))
-				.mockResolvedValueOnce(createMockPoolResults(300n, 0n));
+			serve([100n, 0n], [200n, 0n], [300n, 0n]);
 
 			await pools.fetchPoolStats();
 
@@ -571,11 +583,11 @@ describe('PoolsStore Integration', () => {
 		it('reads the pools again when a transaction changes the branches', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 			const { invalidate } = await import('#lib/utils/invalidation.js');
-			mockReadContracts.mockResolvedValue(createMockPoolResults(ETH_DEPOSITS, ETH_COLL));
+			serve([ETH_DEPOSITS, ETH_COLL]);
 			await pools.fetchPoolStats();
 
 			const after = 3_000_000n * 10n ** 18n;
-			mockReadContracts.mockResolvedValue(createMockPoolResults(after, ETH_COLL));
+			serve([after, ETH_COLL]);
 			await invalidate(['branches']);
 
 			expect(pools.getPool('ETH')?.totalDeposits).toBe(after);
