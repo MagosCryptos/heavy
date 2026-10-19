@@ -43,10 +43,6 @@ describe('TxContextStore', () => {
 			expect(txContext.isComplete).toBe(false);
 			expect(txContext.hasError).toBe(false);
 		});
-
-		it('has zero progress initially', () => {
-			expect(txContext.progress).toBe(0);
-		});
 	});
 
 	describe('modal control', () => {

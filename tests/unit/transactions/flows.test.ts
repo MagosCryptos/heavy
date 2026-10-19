@@ -638,10 +638,7 @@ describe('Transaction Flow Steps', () => {
 					getSetBatchManagerFlowDefinition({
 						...loan,
 						flowId: 'setBatchManager',
-						batchManager: '0x00000000000000000000000000000000000000b1',
-						minInterestRate: 0n,
-						maxInterestRate: 0n,
-						minInterestRateChangePeriod: 0n
+						batchManager: '0x00000000000000000000000000000000000000b1'
 					}),
 				'loan/rate/'
 			],

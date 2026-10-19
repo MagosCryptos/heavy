@@ -125,7 +125,6 @@ export function getAllocateVotingPowerFlowDefinition(
 	request: AllocateVotingPowerRequest
 ): TxFlowDefinition<AllocateVotingPowerRequest> {
 	return {
-		id: 'allocateVotingPower',
 		title: 'Cast Votes',
 		getSteps: () => getAllocateVotingPowerSteps(request),
 		getSuccessMessage: (req) => {
@@ -192,7 +191,6 @@ export function getClaimBribesFlowDefinition(
 	request: ClaimBribesRequest
 ): TxFlowDefinition<ClaimBribesRequest> {
 	return {
-		id: 'claimBribes',
 		title: 'Claim Bribes',
 		getSteps: () => getClaimBribesSteps(request),
 		getSuccessMessage: (req) => {

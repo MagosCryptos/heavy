@@ -35,7 +35,6 @@ export interface TxReviewItem {
 
 // Transaction flow state
 export interface TxFlowState {
-	id: string;
 	title: string;
 	steps: TxStep[];
 	currentStepIndex: number;
@@ -231,10 +230,6 @@ export interface SetBatchManagerRequest extends BaseTxRequest {
 	branchId: BranchId;
 	troveId: string;
 	batchManager: Address; // The batch manager to delegate to
-	// Constraints the user agrees to
-	minInterestRate: bigint;
-	maxInterestRate: bigint;
-	minInterestRateChangePeriod: bigint;
 }
 
 // Switch to a different batch manager (trove already delegated)
@@ -359,8 +354,6 @@ export interface TxStepDefinition {
 	label: string;
 	// Execute the step, returns tx hash on success
 	execute: () => Promise<`0x${string}`>;
-	// Optional: check if step should be skipped
-	shouldSkip?: () => Promise<boolean>;
 	// The step sends terms fixed when the flow was built, from a DEX quote or a
 	// redemption preview (a minimum out, a flash-loan size). Once its simulation
 	// reverts, sending the same terms again can't succeed, so the flow offers
@@ -380,7 +373,6 @@ export interface TxFlowLink {
 
 // Flow definition
 export interface TxFlowDefinition<T extends TxRequest = TxRequest> {
-	id: string;
 	title: string;
 	// Build steps based on request
 	getSteps: (request: T) => Promise<TxStepDefinition[]>;

@@ -348,10 +348,7 @@
 					account,
 					branchId: loan.branchId,
 					troveId: loan.troveId,
-					batchManager: selectedDelegate.address,
-					minInterestRate: selectedDelegate.constraints.minInterestRate,
-					maxInterestRate: selectedDelegate.constraints.maxInterestRate,
-					minInterestRateChangePeriod: selectedDelegate.constraints.minInterestRateChangePeriod
+					batchManager: selectedDelegate.address
 				};
 
 				const flowDef = getSetBatchManagerFlowDefinition(request);

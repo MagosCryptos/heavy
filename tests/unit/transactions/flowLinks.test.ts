@@ -119,10 +119,7 @@ const requests = {
 		flowId: 'setBatchManager',
 		account,
 		...loan,
-		batchManager: manager,
-		minInterestRate: 0n,
-		maxInterestRate: amount,
-		minInterestRateChangePeriod: 0n
+		batchManager: manager
 	},
 	switchBatchManager: {
 		flowId: 'switchBatchManager',

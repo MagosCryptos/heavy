@@ -120,7 +120,6 @@ class TxContextStore {
 	);
 	isComplete = $derived(this._flow?.status === 'success');
 	hasError = $derived(this._flow?.status === 'error');
-	progress = $derived(this._flow ? (this._flow.currentStepIndex + 1) / this._flow.steps.length : 0);
 
 	/**
 	 * The current step is a Safe proposal waiting for its co-signers, which can
@@ -177,22 +176,10 @@ class TxContextStore {
 		]);
 		if (this._prepEpoch !== prepEpoch) return false;
 
-		// Filter out skipped steps
-		const activeSteps: { def: TxStepDefinition; step: TxStep }[] = [];
-		for (const def of stepDefs) {
-			const shouldSkip = def.shouldSkip ? await def.shouldSkip() : false;
-			if (this._prepEpoch !== prepEpoch) return false;
-			if (!shouldSkip) {
-				activeSteps.push({
-					def,
-					step: {
-						id: def.id,
-						label: def.label,
-						status: 'idle'
-					}
-				});
-			}
-		}
+		const activeSteps: { def: TxStepDefinition; step: TxStep }[] = stepDefs.map((def) => ({
+			def,
+			step: { id: def.id, label: def.label, status: 'idle' }
+		}));
 
 		// A newer preparation may have run between the last await and here, and
 		// it pinned its own signer. Re-pin ours now that this one has won.
@@ -203,7 +190,6 @@ class TxContextStore {
 
 		// Initialize flow state
 		this._flow = {
-			id: request.flowId,
 			title: definition.title,
 			steps: activeSteps.map((s) => s.step),
 			currentStepIndex: 0,

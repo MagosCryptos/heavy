@@ -313,10 +313,7 @@ describe('loan rate page', () => {
 				expect(mockStartFlow).toHaveBeenCalledTimes(1);
 				expect(mockStartFlow.mock.calls[0][0]).toMatchObject({
 					flowId: 'setBatchManager',
-					batchManager: DELEGATE_ADDRESS,
-					minInterestRate: delegate.constraints.minInterestRate,
-					maxInterestRate: delegate.constraints.maxInterestRate,
-					minInterestRateChangePeriod: delegate.constraints.minInterestRateChangePeriod
+					batchManager: DELEGATE_ADDRESS
 				});
 			},
 			MOUNT_TEST_TIMEOUT

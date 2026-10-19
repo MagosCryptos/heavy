@@ -27,9 +27,6 @@ function makeSetRequest(overrides: Partial<SetBatchManagerRequest> = {}): SetBat
 		branchId: 1,
 		troveId: MOCK_TROVE_ID,
 		batchManager: MOCK_BATCH_MANAGER,
-		minInterestRate: 40000000000000000n,
-		maxInterestRate: 80000000000000000n,
-		minInterestRateChangePeriod: 604800n,
 		...overrides
 	};
 }

@@ -164,10 +164,7 @@ describe('trove ownership', () => {
 					return getSetBatchManagerSteps({
 						...base,
 						flowId: 'setBatchManager',
-						batchManager: STRANGER,
-						minInterestRate: 10n ** 16n,
-						maxInterestRate: 10n ** 17n,
-						minInterestRateChangePeriod: 0n
+						batchManager: STRANGER
 					});
 				}
 			},
