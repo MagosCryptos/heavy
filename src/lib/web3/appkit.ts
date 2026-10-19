@@ -45,15 +45,9 @@ export function createWalletStack() {
 		transports: { [chain.id]: http(CHAIN_CONFIG.rpcUrl) }
 	});
 
-	// WagmiAdapter declares `namespace: ChainNamespace | undefined` where
-	// createAppKit's adapter type has an optional `namespace`, which
-	// exactOptionalPropertyTypes tells apart. It is the adapter AppKit ships
-	// for wagmi, so only the declaration differs.
-	const adapters = [wagmiAdapter] as NonNullable<Parameters<typeof createAppKit>[0]['adapters']>;
-
 	const appKit = WALLET_CONNECT_PROJECT_ID
 		? createAppKit({
-				adapters,
+				adapters: [wagmiAdapter],
 				projectId: WALLET_CONNECT_PROJECT_ID,
 				networks: [appKitChain],
 				metadata: getAppMetadata(),

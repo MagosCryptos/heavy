@@ -12,7 +12,7 @@
 		name: string;
 		// Average borrow rate on the branch, e.g. "3.4%"
 		avgRate?: string;
-		maxLtv?: string | undefined;
+		maxLtv?: string;
 	}
 
 	interface Props {

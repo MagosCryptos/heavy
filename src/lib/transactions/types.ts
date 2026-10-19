@@ -14,16 +14,14 @@ export interface TxStep {
 	label: string;
 	status: TxStepStatus;
 	// Mined/real transaction hash (used for the explorer link + receipt wait).
-	txHash?: `0x${string}` | undefined;
+	txHash?: `0x${string}`;
 	// Unresolved Safe proposal hash (a Safe returns this instead of a mined hash;
 	// resolved to txHash once the multisig transaction executes on-chain).
-	safeTxHash?: `0x${string}` | undefined;
-	error?:
-		| {
-				name: string;
-				message: string;
-		  }
-		| undefined;
+	safeTxHash?: `0x${string}`;
+	error?: {
+		name: string;
+		message: string;
+	};
 }
 
 // Overall flow status
@@ -48,16 +46,16 @@ export interface TxFlowState {
 	viaSafe: boolean;
 	// The Safe's address when viaSafe: only its ExecutionSuccess event for a
 	// step's safeTxHash confirms that step
-	safe?: `0x${string}` | undefined;
+	safe?: `0x${string}`;
 	// What the user confirms before step 1, when the flow asked for a review
-	review?: TxReviewItem[] | undefined;
+	review?: TxReviewItem[];
 	// The failed step is quote-bound and its simulation reverted: Retry would
 	// send the same stale terms, so the flow must be started again
 	needsRestart?: boolean;
-	error?: string | undefined;
+	error?: string;
 	successMessage?: string;
-	backLink?: TxFlowLink | undefined;
-	successLink?: TxFlowLink | undefined;
+	backLink?: TxFlowLink;
+	successLink?: TxFlowLink;
 }
 
 // Flow request types for different operations
@@ -76,7 +74,7 @@ export interface OpenBorrowRequest extends BaseTxRequest {
 	maxUpfrontFee: bigint;
 	// Interest-rate delegate (batch manager). When set, the trove joins the
 	// batch and annualInterestRate is forced to 0 on-chain.
-	batchManager?: Address | undefined;
+	batchManager?: Address;
 }
 
 // Adjust existing trove
@@ -189,7 +187,7 @@ export interface OpenLeverageRequest extends BaseTxRequest {
 	flashLoanAmount: bigint; // Amount to borrow via flash loan
 	boldAmount: bigint; // BOLD to swap for collateral
 	interestRate: bigint;
-	batchManager?: Address | undefined; // Optional batch manager for rate delegation
+	batchManager?: Address; // Optional batch manager for rate delegation
 	maxUpfrontFee: bigint;
 }
 

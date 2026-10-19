@@ -78,9 +78,7 @@ export async function hasAuthorizedInjectedWallet(): Promise<boolean> {
 	window.addEventListener('eip6963:announceProvider', onAnnounce);
 	window.dispatchEvent(new Event('eip6963:requestProvider'));
 	window.removeEventListener('eip6963:announceProvider', onAnnounce);
-	// Wallet libraries type `window.ethereum` in their own global declarations,
-	// which this narrower type no longer overlaps under exactOptionalPropertyTypes
-	const legacy = (window as unknown as { ethereum?: Eip1193Provider }).ethereum;
+	const legacy = (window as { ethereum?: Eip1193Provider }).ethereum;
 	if (legacy) providers.add(legacy);
 
 	const authorized = async (provider: Eip1193Provider) => {

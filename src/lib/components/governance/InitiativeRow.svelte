@@ -12,8 +12,8 @@
 
 	interface Props {
 		initiative: Initiative;
-		voteTotals?: InitiativeVoteTotals | undefined;
-		bribe?: InitiativeBribe | undefined;
+		voteTotals?: InitiativeVoteTotals;
+		bribe?: InitiativeBribe;
 		userVote?: Vote | null;
 		userAllocationPercent: number;
 		onVoteChange: (vote: Vote | null, percent: number) => void;
@@ -24,7 +24,7 @@
 		// Set when the current allocation is an illegal cutoff upvote (new/increased
 		// "for"): render an inline note without clamping the slider.
 		cutoffError?: boolean;
-		status?: InitiativeStatus | undefined;
+		status?: InitiativeStatus;
 	}
 
 	let {

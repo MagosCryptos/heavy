@@ -14,7 +14,7 @@ import type { Address } from '#lib/types/index.js';
 export function walletValue<T>(
 	label: string,
 	read: (account: Address) => Promise<T>,
-	invalidatedBy?: DataTag | readonly DataTag[] | undefined
+	invalidatedBy?: DataTag | readonly DataTag[]
 ): AsyncValue<T> {
 	return new AsyncValue<T>(
 		() => {

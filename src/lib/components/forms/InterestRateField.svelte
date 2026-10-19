@@ -17,7 +17,7 @@
 		// Branch + debt drive the redemption-risk pill, the BOLD/year readout and
 		// the "redeemable before you" readout. Optional so existing mounts still work.
 		branchId?: BranchId;
-		debt?: bigint | undefined;
+		debt?: bigint;
 		// Fired when the user picks a delegate, with the whole Delegate: opening a
 		// trove needs only its address, but joining or switching a batch also needs
 		// its rate constraints and current rate.

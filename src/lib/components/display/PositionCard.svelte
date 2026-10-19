@@ -29,7 +29,7 @@
 		shares?: bigint;
 		/** A status shown beside the type, such as a redemption */
 		tag?: string | null;
-		href?: string | undefined;
+		href?: string;
 		/** The link leaves the app, so it opens in a new tab */
 		external?: boolean;
 	}

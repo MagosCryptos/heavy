@@ -7,8 +7,8 @@
 	// can deploy a token whose symbol reads "USDC". The address, linked to the
 	// explorer, says which token it really is.
 	interface Props {
-		symbol?: string | undefined;
-		address?: Address | undefined;
+		symbol?: string;
+		address?: Address;
 	}
 
 	let { symbol, address }: Props = $props();

@@ -46,7 +46,7 @@ interface StartFlowOptions {
 	 * Cancel, and nothing is sent until Confirm. For figures the user should
 	 * see once more as they will be signed: a quoted debt, a price impact.
 	 */
-	review?: TxReviewItem[] | undefined;
+	review?: TxReviewItem[];
 }
 
 // Svelte 5 runes-based transaction context store

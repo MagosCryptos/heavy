@@ -7,7 +7,7 @@
 		delegate: Delegate;
 		onSelect: (delegate: Delegate) => void;
 		selectLabel?: string;
-		url?: string | undefined;
+		url?: string;
 	}
 
 	let { delegate, onSelect, selectLabel = 'Select', url }: Props = $props();

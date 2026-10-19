@@ -139,9 +139,8 @@ export async function fetchInitiativeAddresses(): Promise<
 /** Which of the initiatives are bribe initiatives, and the token each bribes in */
 export async function checkBribeInitiatives(
 	initiatives: Address[]
-): Promise<Record<Address, { isBribeInitiative: boolean; bribeToken?: Address | undefined }>> {
-	const results: Record<Address, { isBribeInitiative: boolean; bribeToken?: Address | undefined }> =
-		{};
+): Promise<Record<Address, { isBribeInitiative: boolean; bribeToken?: Address }>> {
+	const results: Record<Address, { isBribeInitiative: boolean; bribeToken?: Address }> = {};
 
 	// Try governance API first
 	if (LIQUITY_GOVERNANCE_URL) {
