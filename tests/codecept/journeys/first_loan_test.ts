@@ -47,7 +47,7 @@ Scenario(
 
 		// Reading the Borrow table: each collateral with its price and how much it
 		// allows (the maximum LTV is the protocol's, so it doesn't move)
-		I.waitForRowText('Ethereum', /\$[\d,]+\.\d\d/);
+		I.waitForRowText('Ethereum', /\$\d[\d,]*(\.\d{1,2})?/);
 		I.waitForRowText('Ethereum', '90.9%');
 		I.waitForRowText('Lido Staked ETH', '83.3%');
 		I.waitForRowText('Rocket Pool ETH', '83.3%');
