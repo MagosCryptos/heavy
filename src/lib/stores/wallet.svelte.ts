@@ -82,17 +82,17 @@ class WalletStore {
 		const remembered = rememberedConnection();
 		if (remembered === 'connected') {
 			this.isReconnecting = true;
-			await this.attach();
+			await this.#attach();
 		} else if (remembered === null && (await hasAuthorizedInjectedWallet())) {
-			await this.attach();
+			await this.#attach();
 		}
 	}
 
 	/** Load the wallet stack, once, and follow the account in its config */
-	private attach(): Promise<WalletStack | null> {
+	#attach(): Promise<WalletStack | null> {
 		this.#stack ??= loadWalletStack().then(
 			(stack) => {
-				this.follow(stack);
+				this.#follow(stack);
 				return stack;
 			},
 			(error: unknown) => {
@@ -106,9 +106,9 @@ class WalletStore {
 		return this.#stack;
 	}
 
-	private follow(stack: WalletStack) {
+	#follow(stack: WalletStack) {
 		const account = getAccount(stack.config);
-		this.updateFromAccount(account);
+		this.#updateFromAccount(account);
 		// Fetch the balance for an account the config already reports (a
 		// reconnect): a later onChange may never fire for it.
 		if (account.isConnected && account.address) this.fetchEthBalance();
@@ -117,13 +117,13 @@ class WalletStore {
 		// singleton)
 		watchAccount(stack.config, {
 			onChange: (account) => {
-				this.updateFromAccount(account);
+				this.#updateFromAccount(account);
 				if (account.isConnected && account.address) this.fetchEthBalance();
 			}
 		});
 	}
 
-	private updateFromAccount(account: ReturnType<typeof getAccount>) {
+	#updateFromAccount(account: ReturnType<typeof getAccount>) {
 		// Compare before assigning: wagmi fires onChange for status-only
 		// transitions (connecting -> reconnecting) where the signer and network
 		// are unchanged, and those must not abandon an in-flight flow.
@@ -158,7 +158,7 @@ class WalletStore {
 		// The button says "Connecting..." while the stack loads; from there the
 		// modal shows its own progress
 		this.isConnecting = true;
-		const stack = await this.attach();
+		const stack = await this.#attach();
 		this.isConnecting = false;
 		stack?.appKit?.open();
 	}

@@ -28,16 +28,16 @@ import { flowTitle } from './defineFlow.js';
 // Svelte 5 runes-based transaction context store
 class TxContextStore {
 	// Current flow state
-	private _flow = $state<TxFlowState | null>(null);
+	#flow = $state<TxFlowState | null>(null);
 
 	// Step definitions of the active flow, kept so a failed step can be retried
-	private _stepDefs: TxStepDefinition[] = [];
+	#stepDefs: TxStepDefinition[] = [];
 
 	// The active flow's success callback, kept for the same reason
-	private _onSuccess: ((refreshed: Promise<void>) => unknown) | undefined;
+	#onSuccess: ((refreshed: Promise<void>) => unknown) | undefined;
 
 	// The kinds of data the active flow changes, read again when it succeeds
-	private _invalidates: readonly DataTag[] = [];
+	#invalidates: readonly DataTag[] = [];
 
 	// The signer the active flow was built for. Every request names the account
 	// its arguments were prepared for (an open passes `owner: request.account`),
@@ -45,27 +45,27 @@ class TxContextStore {
 	// when it runs. Pinning it here lets a step refuse to execute under a
 	// different signer instead of mixing one account's funds with another's
 	// parameters.
-	private _signer: Address | null = null;
+	#signer: Address | null = null;
 
 	// Identifies the current executeSteps run. Flow-object identity alone can't
 	// express "this flow is still on screen but its loop must stop", which is
 	// exactly what a mid-flight wallet change needs.
-	private _runEpoch = 0;
+	#runEpoch = 0;
 
 	// Identifies the current startFlow preparation. Building steps is async —
 	// allowance reads, hint lookups, DEX quotes — and there is no flow object to
-	// key off yet, so _runEpoch can't cover it. Without this, a slow preparation
+	// key off yet, so #runEpoch can't cover it. Without this, a slow preparation
 	// installs its flow over whatever started in the meantime.
-	private _prepEpoch = 0;
+	#prepEpoch = 0;
 
 	// Cancels the current run's Safe poll. Every other await in a run ends on
 	// its own, but the poll waits for co-signers with no timeout, so a run
 	// superseded during it would otherwise keep polling until the page closed.
-	private _runAbort: AbortController | null = null;
+	#runAbort: AbortController | null = null;
 
 	// Settles a flow waiting on its review: true on Confirm, false when it is
 	// dismissed or replaced before that
-	private _settleReview: ((confirmed: boolean) => void) | null = null;
+	#resolveReview: ((confirmed: boolean) => void) | null = null;
 
 	// Modal visibility
 	isOpen = $state(false);
@@ -73,57 +73,57 @@ class TxContextStore {
 	constructor() {
 		// Abandon an in-flight flow the moment the signer or network changes,
 		// for the app's lifetime (the context is a singleton)
-		wallet.onContextChange(() => this.onWalletContextChange());
+		wallet.onContextChange(() => this.#onWalletContextChange());
 	}
 
 	/**
 	 * True once this run has been superseded — the flow was dismissed or
 	 * replaced, or a newer run (retry, or a cancellation) claimed the epoch.
 	 */
-	private isStale(flow: TxFlowState, epoch: number): boolean {
-		return this._flow !== flow || this._runEpoch !== epoch;
+	#isStale(flow: TxFlowState, epoch: number): boolean {
+		return this.#flow !== flow || this.#runEpoch !== epoch;
 	}
 
 	/** Detach the running loop, if any, and stop its Safe poll */
-	private stopRun() {
-		this._runEpoch++;
-		this._runAbort?.abort();
-		this._runAbort = null;
-		this.settleReview(false);
+	#stopRun() {
+		this.#runEpoch++;
+		this.#runAbort?.abort();
+		this.#runAbort = null;
+		this.#settleReview(false);
 	}
 
-	private settleReview(confirmed: boolean) {
-		const settle = this._settleReview;
-		this._settleReview = null;
+	#settleReview(confirmed: boolean) {
+		const settle = this.#resolveReview;
+		this.#resolveReview = null;
 		settle?.(confirmed);
 	}
 
 	// Derived getters
-	flow = $derived(this._flow);
+	flow = $derived(this.#flow);
 	currentStep = $derived(
-		this._flow && this._flow.currentStepIndex >= 0
-			? this._flow.steps[this._flow.currentStepIndex]
+		this.#flow && this.#flow.currentStepIndex >= 0
+			? this.#flow.steps[this.#flow.currentStepIndex]
 			: null
 	);
-	isComplete = $derived(this._flow?.status === 'success');
-	hasError = $derived(this._flow?.status === 'error');
+	isComplete = $derived(this.#flow?.status === 'success');
+	hasError = $derived(this.#flow?.status === 'error');
 
 	/**
 	 * The current step is a Safe proposal waiting for its co-signers, which can
 	 * take days. The modal can be closed then: the proposal stays in the Safe.
 	 */
 	isSafeQueued = $derived(
-		this._flow?.status === 'pending' && !!this.currentStep?.safeTxHash && !this.currentStep.txHash
+		this.#flow?.status === 'pending' && !!this.currentStep?.safeTxHash && !this.currentStep.txHash
 	);
 
 	/** Showing the flow's summary, waiting for Confirm before step 1 */
-	isReview = $derived(this._flow?.status === 'review');
+	isReview = $derived(this.#flow?.status === 'review');
 
 	/**
 	 * The current step's transaction has been sent and is waiting to be mined.
 	 * Until then a running flow is waiting on the wallet.
 	 */
-	isMining = $derived(this._flow?.status === 'pending' && !!this.currentStep?.txHash);
+	isMining = $derived(this.#flow?.status === 'pending' && !!this.currentStep?.txHash);
 
 	/**
 	 * Start a new transaction flow. `options` is what a caller can attach to it:
@@ -157,11 +157,11 @@ class TxContextStore {
 		// stranding the newer loop after it may already have submitted, with its
 		// hash on a flow object no longer on screen — and then prompt the wallet
 		// for the transaction the user walked away from.
-		const prepEpoch = ++this._prepEpoch;
+		const prepEpoch = ++this.#prepEpoch;
 
 		// Pin the signer these steps are being built for. executeSteps refuses
 		// to run a step under any other account (see assertExecutionContext).
-		this._signer = request.account;
+		this.#signer = request.account;
 
 		// Build the steps, and read from the chain whether the account is a
 		// Safe: that decides whether the wallet's answer is a transaction hash
@@ -171,7 +171,7 @@ class TxContextStore {
 			definition.getSteps(request),
 			isSafeAccount(request.account)
 		]);
-		if (this._prepEpoch !== prepEpoch) return false;
+		if (this.#prepEpoch !== prepEpoch) return false;
 
 		const activeSteps: { def: TxStepDefinition; step: TxStep }[] = stepDefs.map((def) => ({
 			def,
@@ -180,13 +180,13 @@ class TxContextStore {
 
 		// A newer preparation may have run between the last await and here, and
 		// it pinned its own signer. Re-pin ours now that this one has won.
-		this._signer = request.account;
+		this.#signer = request.account;
 
 		// A flow still waiting on its review is replaced, not confirmed
-		this.settleReview(false);
+		this.#settleReview(false);
 
 		// Initialize flow state
-		this._flow = {
+		this.#flow = {
 			title: flowTitle(definition, request),
 			steps: activeSteps.map((s) => s.step),
 			currentStepIndex: 0,
@@ -198,20 +198,20 @@ class TxContextStore {
 			backLink: definition.getBackLink?.(request),
 			successLink: definition.getSuccessLink?.(request)
 		};
-		const flow = this._flow;
+		const flow = this.#flow;
 
 		this.isOpen = true;
-		this._stepDefs = activeSteps.map((s) => s.def);
-		this._onSuccess = options.onSuccess;
-		this._invalidates = definition.invalidates ?? [];
+		this.#stepDefs = activeSteps.map((s) => s.def);
+		this.#onSuccess = options.onSuccess;
+		this.#invalidates = definition.invalidates ?? [];
 
 		if (options.review) {
-			const confirmed = await new Promise<boolean>((settle) => (this._settleReview = settle));
-			if (!confirmed || this._flow !== flow) return false;
+			const confirmed = await new Promise<boolean>((settle) => (this.#resolveReview = settle));
+			if (!confirmed || this.#flow !== flow) return false;
 		}
 
 		// Execute steps sequentially
-		await this.executeSteps(this._stepDefs, 0);
+		await this.#executeSteps(this.#stepDefs, 0);
 
 		// Report the outcome of this first run, read off this run's own flow:
 		// the store may hold a newer one by now. A failed flow does not throw —
@@ -225,39 +225,39 @@ class TxContextStore {
 	 * Execute steps in sequence, starting from the given index.
 	 *
 	 * The loop only ever mutates the run it was started for: after every await
-	 * it re-checks both that this._flow is the same object and that its epoch is
+	 * it re-checks both that this.#flow is the same object and that its epoch is
 	 * still current, so a suspended loop (wallet prompt open, receipt pending)
 	 * cannot hijack a newer flow started after a dismiss, retry() cannot race
 	 * startFlow, and a wallet change can stop it without discarding the flow
 	 * the modal is displaying.
 	 */
-	private async executeSteps(stepDefs: TxStepDefinition[], startIndex: number) {
-		const flow = this._flow;
+	async #executeSteps(stepDefs: TxStepDefinition[], startIndex: number) {
+		const flow = this.#flow;
 		if (!flow) return;
-		const onSuccess = this._onSuccess;
-		const invalidates = this._invalidates;
+		const onSuccess = this.#onSuccess;
+		const invalidates = this.#invalidates;
 
 		// Claim this run. Bumping the epoch detaches any loop already running,
-		// and lets onWalletContextChange stop this one without nulling _flow —
+		// and lets onWalletContextChange stop this one without nulling #flow —
 		// the flow object has to survive so the modal can show why it stopped.
-		this.stopRun();
-		const epoch = this._runEpoch;
+		this.#stopRun();
+		const epoch = this.#runEpoch;
 		const abort = new AbortController();
-		this._runAbort = abort;
+		this.#runAbort = abort;
 
 		flow.status = 'pending';
 		flow.needsRestart = false;
 
 		for (const [i, def] of stepDefs.entries()) {
 			if (i < startIndex) continue;
-			if (this.isStale(flow, epoch)) return; // Cancelled, replaced, or wallet changed
+			if (this.#isStale(flow, epoch)) return; // Cancelled, replaced, or wallet changed
 
 			flow.currentStepIndex = i;
 
 			try {
-				if ((await this.runStep(flow, epoch, abort, i, def)) === 'superseded') return;
+				if ((await this.#runStep(flow, epoch, abort, i, def)) === 'superseded') return;
 			} catch (e) {
-				if (this.isStale(flow, epoch)) return;
+				if (this.#isStale(flow, epoch)) return;
 
 				// A viem error's message carries the calldata and the whole
 				// contract call; show one readable sentence instead
@@ -274,7 +274,7 @@ class TxContextStore {
 				}
 
 				// Mark step as error
-				this.updateStep(i, {
+				this.#updateStep(i, {
 					status: 'error',
 					error: {
 						name: e instanceof Error ? e.name : 'Error',
@@ -291,7 +291,7 @@ class TxContextStore {
 		}
 
 		// All steps completed successfully
-		if (this.isStale(flow, epoch)) return;
+		if (this.#isStale(flow, epoch)) return;
 		flow.status = 'success';
 		runSuccessCallback(onSuccess, invalidate(invalidates));
 	}
@@ -303,7 +303,7 @@ class TxContextStore {
 	 * await and must touch nothing more; a failure throws, for the loop to
 	 * record.
 	 */
-	private async runStep(
+	async #runStep(
 		flow: TxFlowState,
 		epoch: number,
 		abort: AbortController,
@@ -314,12 +314,12 @@ class TxContextStore {
 		const existingHash = flow.steps[i]?.txHash;
 		const existingSafeTxHash = flow.steps[i]?.safeTxHash;
 
-		const resumed = await this.resumeStep(flow, epoch, i, existingHash, existingSafeTxHash);
+		const resumed = await this.#resumeStep(flow, epoch, i, existingHash, existingSafeTxHash);
 		if (resumed === 'superseded' || resumed === 'done') return resumed;
 		let { txHash, safeTxHash } = resumed;
 
 		if (txHash === null && safeTxHash === null) {
-			const submitted = await this.submitStep(flow, epoch, def, i);
+			const submitted = await this.#submitStep(flow, epoch, def, i);
 			if (submitted === 'superseded') return submitted;
 			({ txHash, safeTxHash } = submitted);
 		}
@@ -331,9 +331,9 @@ class TxContextStore {
 		// in the catch of the loop as a stale run.
 		if (!txHash && safeTxHash) {
 			const mined = await waitForSafeTransaction(safeTxHash, abort.signal);
-			if (this.isStale(flow, epoch)) return 'superseded';
+			if (this.#isStale(flow, epoch)) return 'superseded';
 			txHash = mined;
-			this.updateStep(i, { txHash: mined });
+			this.#updateStep(i, { txHash: mined });
 		}
 
 		if (!txHash) {
@@ -347,7 +347,7 @@ class TxContextStore {
 		// retry() then sees the mined-reverted receipt on the stored hash and
 		// rebuilds the step instead of re-waiting.
 		const { receipt, replacement } = await awaitMined(txHash);
-		if (this.isStale(flow, epoch)) return 'superseded';
+		if (this.#isStale(flow, epoch)) return 'superseded';
 
 		// Mined either way, so gas was spent: the balance in the top bar
 		// is out of date
@@ -359,12 +359,12 @@ class TxContextStore {
 				// Clear the stored hash so retry() rebuilds and resubmits
 				// rather than waiting on a transaction that will never do
 				// this step's work.
-				this.updateStepOn(flow, i, { txHash: undefined, safeTxHash: undefined });
+				this.#updateStepOn(flow, i, { txHash: undefined, safeTxHash: undefined });
 				throw new Error(verdict.message);
 			}
 
 			// Follow the repriced transaction from here on
-			this.updateStepOn(flow, i, { txHash: verdict.hash });
+			this.#updateStepOn(flow, i, { txHash: verdict.hash });
 		}
 
 		if (receipt.status !== 'success') {
@@ -377,7 +377,7 @@ class TxContextStore {
 		if (proposal && flow.safe) {
 			const problem = judgeSafeExecution(receipt.logs, flow.safe, proposal);
 			if (problem) {
-				this.updateStepOn(flow, i, problem.forget);
+				this.#updateStepOn(flow, i, problem.forget);
 				throw new Error(problem.message);
 			}
 		}
@@ -387,7 +387,7 @@ class TxContextStore {
 		noteMinedBlock(receipt.blockNumber);
 
 		// Mark step as success
-		this.updateStepStatus(i, 'success');
+		this.#updateStepStatus(i, 'success');
 		return 'done';
 	}
 
@@ -400,7 +400,7 @@ class TxContextStore {
 	 * double-spend when the first mines. An unresolved Safe proposal is
 	 * resolved, never proposed again.
 	 */
-	private async resumeStep(
+	async #resumeStep(
 		flow: TxFlowState,
 		epoch: number,
 		i: number,
@@ -414,7 +414,7 @@ class TxContextStore {
 			receipt = await getTransactionReceipt(wagmiConfig, {
 				hash: existingHash
 			}).catch(() => null);
-			if (this.isStale(flow, epoch)) return 'superseded';
+			if (this.#isStale(flow, epoch)) return 'superseded';
 		}
 
 		const decision = reconcileStoredHash(
@@ -424,21 +424,21 @@ class TxContextStore {
 		);
 		switch (decision.kind) {
 			case 'complete':
-				this.updateStepStatus(i, 'success');
+				this.#updateStepStatus(i, 'success');
 				return 'done';
 			case 'resolveAgain':
 				// The service named the wrong transaction: resolve the
 				// proposal again rather than resubmit it
-				this.updateStep(i, { status: 'confirming', txHash: undefined });
+				this.#updateStep(i, { status: 'confirming', txHash: undefined });
 				return { txHash: null, safeTxHash: decision.safeTxHash };
 			case 'rebuild':
-				this.updateStep(i, { txHash: undefined, safeTxHash: undefined });
+				this.#updateStep(i, { txHash: undefined, safeTxHash: undefined });
 				return { txHash: null, safeTxHash: null };
 			case 'rewait':
-				this.updateStep(i, { status: 'confirming', txHash: decision.txHash });
+				this.#updateStep(i, { status: 'confirming', txHash: decision.txHash });
 				return { txHash: decision.txHash, safeTxHash: null };
 			case 'resolveProposal':
-				this.updateStep(i, { status: 'confirming', safeTxHash: decision.safeTxHash });
+				this.#updateStep(i, { status: 'confirming', safeTxHash: decision.safeTxHash });
 				return { txHash: null, safeTxHash: decision.safeTxHash };
 			case 'submit':
 				return { txHash: null, safeTxHash: null };
@@ -449,7 +449,7 @@ class TxContextStore {
 	 * Send a step that has never been sent. Returns the hash it came back
 	 * with: a Safe's is a proposal, an account's the transaction itself.
 	 */
-	private async submitStep(
+	async #submitStep(
 		flow: TxFlowState,
 		epoch: number,
 		def: TxStepDefinition,
@@ -460,16 +460,16 @@ class TxContextStore {
 		// the step — the owner it names, the collateral it spends, the
 		// addresses it targets — was decided for one account on one
 		// chain, and neither is re-checked by the write itself.
-		this.assertExecutionContext();
+		this.#assertExecutionContext();
 
 		// Update step status to pending
-		this.updateStepStatus(i, 'pending');
+		this.#updateStepStatus(i, 'pending');
 
 		// Execute the step
 		const submitted = await def.execute();
 
 		// Record the hash BEFORE the staleness check, and write it to
-		// the flow this run owns rather than to whatever _flow points
+		// the flow this run owns rather than to whatever #flow points
 		// at now. The transaction is already on its way to the chain,
 		// so a wallet change that landed during the await must not
 		// make the app forget about it: a dropped hash leaves the step
@@ -480,12 +480,12 @@ class TxContextStore {
 		// A Safe returns a safeTxHash (not a mined hash); an EOA
 		// returns the real transaction hash.
 		if (flow.viaSafe) {
-			this.updateStepOn(flow, i, { status: 'confirming', safeTxHash: submitted });
+			this.#updateStepOn(flow, i, { status: 'confirming', safeTxHash: submitted });
 		} else {
-			this.updateStepOn(flow, i, { status: 'confirming', txHash: submitted });
+			this.#updateStepOn(flow, i, { status: 'confirming', txHash: submitted });
 		}
 
-		if (this.isStale(flow, epoch)) return 'superseded';
+		if (this.#isStale(flow, epoch)) return 'superseded';
 		return flow.viaSafe
 			? { txHash: null, safeTxHash: submitted }
 			: { txHash: submitted, safeTxHash: null };
@@ -502,7 +502,7 @@ class TxContextStore {
 	 * this check exists to fail with an explanation before the wallet ever
 	 * prompts.
 	 */
-	private assertExecutionContext() {
+	#assertExecutionContext() {
 		if (wallet.chainId !== undefined && wallet.chainId !== CHAIN_CONFIG.id) {
 			throw new Error(`Wrong network: switch the wallet to ${CHAIN_CONFIG.name} to continue.`);
 		}
@@ -511,7 +511,7 @@ class TxContextStore {
 		if (!connected) {
 			throw new Error('Wallet disconnected — reconnect to continue.');
 		}
-		if (this._signer && connected !== this._signer.toLowerCase()) {
+		if (this.#signer && connected !== this.#signer.toLowerCase()) {
 			throw new Error(
 				'Account changed since this transaction was prepared. Dismiss and start again from the new account.'
 			);
@@ -524,8 +524,8 @@ class TxContextStore {
 	 * next step boundary; this surfaces the reason immediately rather than
 	 * leaving a modal that appears to still be working.
 	 */
-	private onWalletContextChange() {
-		const flow = this._flow;
+	#onWalletContextChange() {
+		const flow = this.#flow;
 		if (!flow || flow.status === 'success' || flow.status === 'error') return;
 
 		// Nothing has been sent, and the summary describes the old account
@@ -536,11 +536,11 @@ class TxContextStore {
 
 		// Detach the running loop first, so it cannot overwrite this error with
 		// a success when its pending await settles.
-		this.stopRun();
+		this.#stopRun();
 
 		const message =
 			'Account or network changed while this transaction was in progress. It was stopped — any transaction already submitted will still complete on-chain.';
-		this.updateStep(flow.currentStepIndex, {
+		this.#updateStep(flow.currentStepIndex, {
 			status: 'error',
 			error: { name: 'ContextChanged', message }
 		});
@@ -551,18 +551,18 @@ class TxContextStore {
 	/**
 	 * Update a step's status
 	 */
-	private updateStepStatus(index: number, status: TxStepStatus) {
-		const step = this._flow?.steps[index];
-		if (!this._flow || !step) return;
-		this._flow.steps[index] = { ...step, status };
+	#updateStepStatus(index: number, status: TxStepStatus) {
+		const step = this.#flow?.steps[index];
+		if (!this.#flow || !step) return;
+		this.#flow.steps[index] = { ...step, status };
 	}
 
 	/**
 	 * Update a step with partial data on the active flow
 	 */
-	private updateStep(index: number, update: Partial<TxStep>) {
-		if (!this._flow) return;
-		this.updateStepOn(this._flow, index, update);
+	#updateStep(index: number, update: Partial<TxStep>) {
+		if (!this.#flow) return;
+		this.#updateStepOn(this.#flow, index, update);
 	}
 
 	/**
@@ -572,7 +572,7 @@ class TxContextStore {
 	 * what the store currently points at — notably a just-submitted transaction
 	 * hash, which has to survive the run being superseded.
 	 */
-	private updateStepOn(flow: TxFlowState, index: number, update: Partial<TxStep>) {
+	#updateStepOn(flow: TxFlowState, index: number, update: Partial<TxStep>) {
 		const step = flow.steps[index];
 		if (!step) return;
 		flow.steps[index] = { ...step, ...update };
@@ -584,31 +584,31 @@ class TxContextStore {
 	 * re-waits for its already-submitted transaction.
 	 */
 	async retry() {
-		if (!this._flow || this._flow.status !== 'error') return;
+		if (!this.#flow || this.#flow.status !== 'error') return;
 		// Its terms are spent: a retry would send them again
-		if (this._flow.needsRestart) return;
+		if (this.#flow.needsRestart) return;
 
-		const resumeIndex = this._flow.currentStepIndex;
-		if (resumeIndex < 0 || resumeIndex >= this._stepDefs.length) return;
+		const resumeIndex = this.#flow.currentStepIndex;
+		if (resumeIndex < 0 || resumeIndex >= this.#stepDefs.length) return;
 
 		// Clear the failure, keeping the step's txHash so a confirming-stage
 		// failure resumes the receipt wait instead of re-submitting
-		this._flow.error = undefined;
-		this.updateStep(resumeIndex, { status: 'idle', error: undefined });
+		this.#flow.error = undefined;
+		this.#updateStep(resumeIndex, { status: 'idle', error: undefined });
 
-		await this.executeSteps(this._stepDefs, resumeIndex);
+		await this.#executeSteps(this.#stepDefs, resumeIndex);
 	}
 
 	/** Start the steps of a flow waiting on its review */
 	confirm() {
-		if (this._flow?.status === 'review') this.settleReview(true);
+		if (this.#flow?.status === 'review') this.#settleReview(true);
 	}
 
 	/**
 	 * Close the transaction modal.
 	 *
 	 * A flow that is still running is cancelled, not just hidden: the
-	 * executeSteps loop bails at its next `this._flow` guard, so no further
+	 * executeSteps loop bails at its next `this.#flow` guard, so no further
 	 * step prompts the wallet after the user dismisses the modal. (A
 	 * transaction already submitted on-chain can't be recalled, but no new one
 	 * is sent.) That includes a flow waiting on a Safe proposal: its poll
@@ -618,13 +618,8 @@ class TxContextStore {
 	 */
 	close() {
 		this.isOpen = false;
-		if (this._flow && this._flow.status !== 'success' && this._flow.status !== 'error') {
-			this.stopRun();
-			this._prepEpoch++;
-			this._flow = null;
-			this._stepDefs = [];
-			this._onSuccess = undefined;
-			this._signer = null;
+		if (this.#flow && this.#flow.status !== 'success' && this.#flow.status !== 'error') {
+			this.#forget();
 		}
 	}
 
@@ -633,12 +628,18 @@ class TxContextStore {
 	 */
 	dismiss() {
 		this.isOpen = false;
-		this.stopRun();
-		this._prepEpoch++;
-		this._flow = null;
-		this._stepDefs = [];
-		this._onSuccess = undefined;
-		this._signer = null;
+		this.#forget();
+	}
+
+	/** Stop the run, and let go of the flow and what was kept for it */
+	#forget() {
+		this.#stopRun();
+		this.#prepEpoch++;
+		this.#flow = null;
+		this.#stepDefs = [];
+		this.#onSuccess = undefined;
+		this.#invalidates = [];
+		this.#signer = null;
 	}
 }
 

@@ -139,9 +139,9 @@ class ProtocolStatsStore {
 	});
 
 	// Raw data from subgraph
-	private interestBrackets = $derived(this.#remote.current?.brackets ?? null);
-	private chainFigures = $derived(this.#remote.current?.chainFigures ?? null);
-	private collaterals = $derived(this.#remote.current?.collaterals ?? null);
+	#interestBrackets = $derived(this.#remote.current?.brackets ?? null);
+	#chainFigures = $derived(this.#remote.current?.chainFigures ?? null);
+	#collaterals = $derived(this.#remote.current?.collaterals ?? null);
 
 	// Loading and error states
 	loading = $derived(this.#remote.loading);
@@ -150,15 +150,15 @@ class ProtocolStatsStore {
 
 	// Computed protocol stats
 	stats = $derived.by<ProtocolStats | null>(() => {
-		if (!this.chainFigures) {
+		if (!this.#chainFigures) {
 			return null;
 		}
-		const chainFigures = this.chainFigures;
+		const chainFigures = this.#chainFigures;
 
 		// Get min collateral ratios
 		const minCollRatioByBranch: Record<number, number> = { 0: 110, 1: 120, 2: 120 };
-		if (this.collaterals) {
-			for (const coll of this.collaterals.collaterals) {
+		if (this.#collaterals) {
+			for (const coll of this.#collaterals.collaterals) {
 				// Convert 18-decimal ratio to a percentage, keeping 2 decimals.
 				// Dividing by 1e16 in BigInt would truncate a fractional MCR
 				// (e.g. 112.5% -> 112); scale by 1e14 then /100 to preserve it.
@@ -228,7 +228,7 @@ class ProtocolStatsStore {
 		branchId: number,
 		interestRatePercent: number
 	): { debtInFront: bigint; branchTotalDebt: bigint } | null {
-		if (!this.interestBrackets) return null;
+		if (!this.#interestBrackets) return null;
 
 		// Floor to the trove's own bracket using integer arithmetic. Doing this
 		// in floating point misplaces boundary rates: 5.5 / 0.1 is 54.999…, so
@@ -237,7 +237,7 @@ class ProtocolStatsStore {
 
 		let debtInFront = 0n;
 		let branchTotalDebt = 0n;
-		for (const bracket of this.interestBrackets.interestRateBrackets) {
+		for (const bracket of this.#interestBrackets.interestRateBrackets) {
 			if (bracket.collateral.collIndex !== branchId) continue;
 			const debt = BigInt(bracket.totalDebt);
 			branchTotalDebt += debt;
@@ -255,10 +255,10 @@ class ProtocolStatsStore {
 	 * the "(avg. x%)" one-click helper on the interest-rate field.
 	 */
 	getAverageInterestRate(branchId: number): number | null {
-		if (!this.interestBrackets) return null;
+		if (!this.#interestBrackets) return null;
 		let weightedRateTimesDebt = 0; // sum(rateFraction * debt)
 		let totalDebt = 0n;
-		for (const bracket of this.interestBrackets.interestRateBrackets) {
+		for (const bracket of this.#interestBrackets.interestRateBrackets) {
 			if (bracket.collateral.collIndex !== branchId) continue;
 			const debt = BigInt(bracket.totalDebt);
 			if (debt === 0n) continue;
@@ -277,8 +277,8 @@ class ProtocolStatsStore {
 	 * brackets (the caller renders nothing).
 	 */
 	getRateChartData(branchId: number): { rate: number; debt: bigint }[] | null {
-		if (!this.interestBrackets) return null;
-		return this.interestBrackets.interestRateBrackets
+		if (!this.#interestBrackets) return null;
+		return this.#interestBrackets.interestRateBrackets
 			.filter((bracket) => bracket.collateral.collIndex === branchId)
 			.map((bracket) => ({ rate: Number(bracket.rate) / 1e16, debt: BigInt(bracket.totalDebt) }))
 			.sort((a, b) => a.rate - b.rate);

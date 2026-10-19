@@ -146,7 +146,7 @@ class DelegatesStore {
 	/**
 	 * Fetch batch delegate data from subgraph
 	 */
-	private async fetchBatchesFromSubgraph(
+	async #fetchBatchesFromSubgraph(
 		branchId: BranchId,
 		addresses: Address[]
 	): Promise<
@@ -174,14 +174,14 @@ class DelegatesStore {
 			}));
 		} catch {
 			// Fallback to RPC if subgraph fails
-			return this.fetchBatchesFromRPC(branchId, addresses);
+			return this.#fetchBatchesFromRPC(branchId, addresses);
 		}
 	}
 
 	/**
 	 * Fetch batch data from RPC (fallback)
 	 */
-	private async fetchBatchesFromRPC(
+	async #fetchBatchesFromRPC(
 		branchId: BranchId,
 		addresses: Address[]
 	): Promise<
@@ -230,7 +230,7 @@ class DelegatesStore {
 	/**
 	 * Fetch batch manager constraints from chain
 	 */
-	private async fetchBatchManagerConstraints(
+	async #fetchBatchManagerConstraints(
 		branchId: BranchId,
 		addresses: Address[]
 	): Promise<
@@ -283,8 +283,8 @@ class DelegatesStore {
 
 		// Fetch batch data and constraints in parallel
 		const [batches, constraints] = await Promise.all([
-			this.fetchBatchesFromSubgraph(branchId, addresses),
-			this.fetchBatchManagerConstraints(branchId, addresses)
+			this.#fetchBatchesFromSubgraph(branchId, addresses),
+			this.#fetchBatchManagerConstraints(branchId, addresses)
 		]);
 
 		const delegates: Delegate[] = [];
