@@ -45,6 +45,16 @@ vi.mock('#lib/sbold/index.js', async (importOriginal) => ({
 	isSboldEnabled: () => true,
 	getSboldPosition: (...args: unknown[]) => getSboldPosition(...args)
 }));
+const readGovernanceUserState = vi.fn();
+vi.mock('#lib/governance/userState.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/governance/userState.js')>()),
+	readGovernanceUserState: (...args: unknown[]) => readGovernanceUserState(...args)
+}));
+// The subgraph never answers: the loans are being read
+vi.mock('#lib/graphql/index.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/graphql/index.js')>()),
+	graphQuery: vi.fn(() => new Promise(() => {}))
+}));
 const readLegacyPositions = vi.fn();
 vi.mock('#lib/legacy/positions.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/legacy/positions.js')>()),
@@ -84,7 +94,7 @@ async function loadStoresFor(address: `0x${string}`) {
 	switchTo(address);
 
 	// A's data, as the pages would have loaded it
-	stores.governance.userState = {
+	readGovernanceUserState.mockResolvedValue({
 		unallocatedLQTY: 900n,
 		unallocatedOffset: 0n,
 		allocatedLQTY: 0n,
@@ -92,7 +102,8 @@ async function loadStoresFor(address: `0x${string}`) {
 		stakedLQTY: 900n,
 		stakedOffset: 0n,
 		allocations: []
-	};
+	});
+	await stores.governance.fetchUserState(address);
 	readEarnPositions.mockResolvedValue([
 		{ branchId: 0, symbol: 'ETH', deposit: 5n, initialDeposit: 5n, collGain: 0n, yieldGain: 0n }
 	]);
@@ -110,10 +121,12 @@ async function loadStoresFor(address: `0x${string}`) {
 	// A read of the deposits is under way
 	readEarnPositions.mockReturnValue(new Promise(() => {}));
 	void stores.positions.fetchEarnPositions();
-	stores.troves.loading = true;
+	void stores.troves.fetchTroves(address);
 	// Everything is A's, so a test that sees it gone saw it dropped
 	expect(stores.positions.earnPositions).toHaveLength(1);
 	expect(stores.positions.earnLoading).toBe(true);
+	expect(stores.troves.loading).toBe(true);
+	expect(stores.governance.userState?.stakedLQTY).toBe(900n);
 	expect(stores.sbold.position).not.toBe(null);
 	expect(stores.legacy.positions).not.toBe(null);
 	return { ...stores, stop };
