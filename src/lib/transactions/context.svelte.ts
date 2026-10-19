@@ -23,7 +23,6 @@ import { describeTxError, QuoteMovedError } from './errors.js';
 import { awaitMined, judgeReplacement } from './mining.js';
 import { reconcileStoredHash, judgeSafeExecution } from './stepResume.js';
 import { invalidate, type DataTag } from '#lib/utils/invalidation.js';
-import { invalidationsFor } from './invalidations.js';
 import { flowTitle } from './defineFlow.js';
 
 /** What a caller can attach to a flow when it starts it. */
@@ -212,7 +211,7 @@ class TxContextStore {
 		this.isOpen = true;
 		this._stepDefs = activeSteps.map((s) => s.def);
 		this._onSuccess = options.onSuccess;
-		this._invalidates = invalidationsFor(request.flowId);
+		this._invalidates = definition.invalidates ?? [];
 
 		if (options.review) {
 			const confirmed = await new Promise<boolean>((settle) => (this._settleReview = settle));

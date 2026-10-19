@@ -95,6 +95,7 @@ async function executeRedeem(request: RedeemBoldRequest): Promise<`0x${string}`>
  */
 export const redeemBoldFlow = defineFlow<RedeemBoldRequest>({
 	title: 'Redeem BOLD',
+	invalidates: ['balances', 'loans', 'branches'],
 	getSteps: getRedeemBoldSteps,
 	getSuccessMessage: () => 'Successfully redeemed BOLD for collateral',
 	getBackLink: () => ({ path: 'redeem/', label: 'Back to Redeem' })

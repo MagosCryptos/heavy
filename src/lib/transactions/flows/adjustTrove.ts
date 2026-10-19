@@ -248,6 +248,7 @@ async function executeAdjustTrove(
 export const adjustTroveFlow = defineFlow<AdjustTroveRequest>({
 	title: 'Adjust Position',
 	ownTrove: true,
+	invalidates: ['balances', 'loans', 'branches'],
 	getSteps: getAdjustTroveSteps,
 	getSuccessMessage: (request) =>
 		`Successfully adjusted your ${getBranch(request.branchId).symbol} position`,

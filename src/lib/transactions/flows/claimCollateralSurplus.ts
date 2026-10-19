@@ -70,6 +70,7 @@ async function executeClaimCollateralSurplus(
  */
 export const claimCollateralSurplusFlow = defineFlow<ClaimCollateralSurplusRequest>({
 	title: 'Claim Collateral Surplus',
+	invalidates: ['balances', 'loans'],
 	getSteps: getClaimCollateralSurplusSteps,
 	getSuccessMessage: (request) =>
 		`Successfully claimed your ${getBranch(request.branchId).symbol} surplus`,

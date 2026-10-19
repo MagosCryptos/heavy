@@ -92,6 +92,7 @@ export async function getAllocateVotingPowerSteps(
  */
 export const allocateVotingPowerFlow = defineFlow<AllocateVotingPowerRequest>({
 	title: 'Cast Votes',
+	invalidates: ['stake'],
 	getSteps: getAllocateVotingPowerSteps,
 	getSuccessMessage: (request) => {
 		const count = request.allocations.length;
@@ -154,6 +155,7 @@ export async function getClaimBribesSteps(
  */
 export const claimBribesFlow = defineFlow<ClaimBribesRequest>({
 	title: 'Claim Bribes',
+	invalidates: ['balances', 'stake'],
 	getSteps: getClaimBribesSteps,
 	getSuccessMessage: (request) => {
 		const count = request.claims.length;

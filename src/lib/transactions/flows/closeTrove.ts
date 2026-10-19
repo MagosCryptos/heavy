@@ -98,6 +98,7 @@ async function executeCloseTrove(
 export const closeTroveFlow = defineFlow<CloseTroveRequest>({
 	title: 'Close Position',
 	ownTrove: true,
+	invalidates: ['balances', 'loans', 'branches'],
 	getSteps: getCloseTroveSteps,
 	getSuccessMessage: (request) =>
 		`Successfully closed your ${getBranch(request.branchId).symbol} position`,

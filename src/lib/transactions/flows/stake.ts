@@ -429,6 +429,7 @@ export async function getClaimStakingRewardsSteps(
  */
 export const stakeLqtyFlow = defineFlow<StakeLqtyRequest>({
 	title: 'Stake LQTY',
+	invalidates: ['balances', 'stake'],
 	getSteps: getStakeLqtySteps,
 	getSuccessMessage: () => 'Successfully staked LQTY',
 	getBackLink: () => ({ path: 'stake/', label: 'Back to Stake' }),
@@ -440,6 +441,7 @@ export const stakeLqtyFlow = defineFlow<StakeLqtyRequest>({
  */
 export const unstakeLqtyFlow = defineFlow<UnstakeLqtyRequest>({
 	title: 'Unstake LQTY',
+	invalidates: ['balances', 'stake'],
 	getSteps: getUnstakeLqtySteps,
 	getSuccessMessage: () => 'Successfully unstaked LQTY',
 	getBackLink: () => ({ path: 'stake/', label: 'Back to Stake' }),
@@ -451,6 +453,7 @@ export const unstakeLqtyFlow = defineFlow<UnstakeLqtyRequest>({
  */
 export const claimStakingRewardsFlow = defineFlow<ClaimStakingRewardsRequest>({
 	title: 'Claim Staking Rewards',
+	invalidates: ['balances', 'stake'],
 	getSteps: getClaimStakingRewardsSteps,
 	getSuccessMessage: () => 'Successfully claimed staking rewards',
 	getBackLink: () => ({ path: 'stake/', label: 'Back to Stake' }),

@@ -56,6 +56,7 @@ export async function getUrgentRedemptionSteps(
  */
 export const urgentRedemptionFlow = defineFlow<UrgentRedemptionRequest>({
 	title: 'Shutdown Redemption',
+	invalidates: ['balances', 'loans', 'branches'],
 	getSteps: getUrgentRedemptionSteps,
 	getSuccessMessage: () => 'Successfully redeemed BOLD with the 2% shutdown bonus',
 	getBackLink: () => ({ path: 'redeem/shutdown/', label: 'Back to Shutdown Redemption' })

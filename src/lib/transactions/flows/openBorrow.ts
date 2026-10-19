@@ -152,6 +152,7 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
  */
 export const openBorrowFlow = defineFlow<OpenBorrowRequest>({
 	title: 'Open Borrow Position',
+	invalidates: ['balances', 'loans', 'branches'],
 	getSteps: getOpenBorrowSteps,
 	getSuccessMessage: (request) =>
 		`Successfully opened a ${getBranch(request.branchId).symbol} borrow position`,

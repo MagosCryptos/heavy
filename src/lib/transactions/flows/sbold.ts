@@ -166,6 +166,7 @@ async function executeSboldRedeem(request: SboldRedeemRequest): Promise<`0x${str
  */
 export const sboldDepositFlow = defineFlow<SboldDepositRequest>({
 	title: 'Deposit BOLD to sBOLD Vault',
+	invalidates: ['balances', 'sbold', 'branches'],
 	getSteps: getSboldDepositSteps,
 	getSuccessMessage: () => 'Successfully deposited BOLD to sBOLD vault',
 	getBackLink: () => ({ path: 'earn/sbold/', label: 'Back to sBOLD' }),
@@ -177,6 +178,7 @@ export const sboldDepositFlow = defineFlow<SboldDepositRequest>({
  */
 export const sboldRedeemFlow = defineFlow<SboldRedeemRequest>({
 	title: 'Redeem sBOLD for BOLD',
+	invalidates: ['balances', 'sbold', 'branches'],
 	getSteps: getSboldRedeemSteps,
 	getSuccessMessage: () => 'Successfully redeemed sBOLD for BOLD',
 	getBackLink: () => ({ path: 'earn/sbold/', label: 'Back to sBOLD' }),

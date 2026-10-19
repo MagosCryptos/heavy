@@ -1,6 +1,31 @@
-import { describe, it, expect } from 'vitest';
-import { invalidationsFor } from '#lib/transactions/invalidations.js';
+import { describe, it, expect, vi } from 'vitest';
 import type { DataTag } from '#lib/utils/invalidation.js';
+
+vi.mock('@wagmi/core', () => ({
+	readContract: vi.fn(),
+	writeContract: vi.fn(),
+	simulateContract: vi.fn(),
+	getBlockNumber: vi.fn(),
+	waitForTransactionReceipt: vi.fn()
+}));
+
+vi.mock('#lib/web3/index.js', async () => {
+	const { placeholderContracts } = await import('../../mocks/realAbis.js');
+	return {
+		CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
+		wagmiConfig: {},
+		getBranch: (branchId: number) => ({ symbol: ['ETH', 'WSTETH', 'RETH'][branchId] }),
+		...placeholderContracts()
+	};
+});
+
+const flows = (await import('#lib/transactions/flows/index.js')) as unknown as Record<
+	string,
+	{ invalidates: readonly DataTag[] } | undefined
+>;
+
+/** The kinds of data the flow for `flowId` changes */
+const invalidationsFor = (flowId: string) => flows[`${flowId}Flow`]?.invalidates;
 
 // What each page read again by hand when its flow succeeded, before the flows
 // named it: a flow that loses one of these tags leaves that figure on screen
@@ -62,7 +87,9 @@ describe('what a flow changes', () => {
 		}
 	);
 
-	it('names nothing for a flow it does not know', () => {
-		expect(invalidationsFor('notAFlow')).toEqual([]);
+	it('is asked of every flow the list above names', () => {
+		for (const flowId of Object.keys(READ_BY_HAND)) {
+			expect(invalidationsFor(flowId), flowId).toBeDefined();
+		}
 	});
 });

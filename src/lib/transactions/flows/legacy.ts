@@ -93,6 +93,7 @@ export async function getLegacyCloseTroveSteps(
 
 export const legacyCloseTroveFlow = defineFlow<LegacyCloseTroveRequest>({
 	title: 'Close Legacy Loan',
+	invalidates: ['legacy', 'balances'],
 	getSteps: getLegacyCloseTroveSteps,
 	getSuccessMessage: (request) =>
 		`Closed your legacy ${LEGACY.BRANCHES[request.branchId].name} loan`,
@@ -155,6 +156,7 @@ export async function getLegacyEarnWithdrawSteps(
 
 export const legacyEarnWithdrawFlow = defineFlow<LegacyEarnWithdrawRequest>({
 	title: 'Withdraw Legacy Deposits',
+	invalidates: ['legacy', 'balances'],
 	getSteps: getLegacyEarnWithdrawSteps,
 	getSuccessMessage: () => 'Withdrew your legacy Stability Pool deposits',
 	getBackLink: () => legacyLink('Back to Legacy Positions'),
@@ -234,6 +236,7 @@ export async function getLegacyUnstakeSteps(
 
 export const legacyUnstakeFlow = defineFlow<LegacyUnstakeRequest>({
 	title: 'Unstake Legacy LQTY',
+	invalidates: ['legacy', 'balances'],
 	getSteps: getLegacyUnstakeSteps,
 	getSuccessMessage: () => 'Unstaked your legacy LQTY',
 	getBackLink: () => legacyLink('Back to Legacy Positions'),

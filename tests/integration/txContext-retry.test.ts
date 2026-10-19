@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
 import type { TxRequest, TxStepDefinition } from '#lib/transactions/types.js';
+import type { DataTag } from '#lib/utils/invalidation.js';
 
 const MOCK_TX_HASH =
 	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
@@ -29,11 +30,16 @@ let notifyContextChange: () => void;
 
 const request = { flowId: 'closeTrove', account: ACCOUNT } as unknown as TxRequest;
 
-function makeDefinition(steps: TxStepDefinition[], title = 'Test Flow') {
+function makeDefinition(
+	steps: TxStepDefinition[],
+	title = 'Test Flow',
+	invalidates: readonly DataTag[] = []
+) {
 	return {
 		title,
 		getSteps: async () => steps,
-		getSuccessMessage: () => 'done'
+		getSuccessMessage: () => 'done',
+		invalidates
 	};
 }
 
@@ -488,10 +494,12 @@ describe('txContext retry', () => {
 		async function importInvalidation() {
 			return import('#lib/utils/invalidation.js');
 		}
-		const oneStep = () =>
-			makeDefinition([
-				{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
-			]);
+		const oneStep = (invalidates: readonly DataTag[] = ['loans']) =>
+			makeDefinition(
+				[{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }],
+				'Test Flow',
+				invalidates
+			);
 
 		it('reads again what the flow changes, once it completes', async () => {
 			const txContext = await importContext();
@@ -503,7 +511,7 @@ describe('txContext retry', () => {
 
 			await txContext.startFlow(request, oneStep());
 
-			// closeTrove changes loans, not stability pool deposits
+			// The flow names loans, not stability pool deposits
 			expect(loans).toHaveBeenCalledTimes(1);
 			expect(earn).not.toHaveBeenCalled();
 		});
@@ -518,7 +526,10 @@ describe('txContext retry', () => {
 				.mockRejectedValueOnce(new Error('user rejected'))
 				.mockResolvedValueOnce(MOCK_TX_HASH);
 
-			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+			await txContext.startFlow(
+				request,
+				makeDefinition([{ id: 's1', label: 'Step 1', execute }], 'Test Flow', ['loans'])
+			);
 			expect(loans).not.toHaveBeenCalled();
 			await txContext.retry();
 
@@ -573,10 +584,10 @@ describe('txContext retry', () => {
 			txContext.dismiss();
 			await txContext.startFlow(
 				{ flowId: 'earnCompound', account: ACCOUNT } as unknown as TxRequest,
-				oneStep()
+				oneStep(['earn'])
 			);
 
-			// earnCompound changes the deposit, not the loans
+			// The second flow names the deposit, not the loans
 			expect(earn).toHaveBeenCalledTimes(1);
 			expect(loans).toHaveBeenCalledTimes(1);
 		});

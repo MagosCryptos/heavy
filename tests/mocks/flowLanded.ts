@@ -4,19 +4,21 @@
 // registry when it is called, so it reaches the one the mounted page registered
 // with (the route tests reset the modules before each test).
 
+import type { DataTag } from '#lib/utils/invalidation.js';
+
 type StartFlowCall = readonly [
 	request: { flowId: string },
-	definition?: unknown,
+	definition?: { invalidates?: readonly DataTag[] },
 	options?: { onSuccess?: (refreshed: Promise<void>) => unknown }
 ];
 
 /** `call` is a startFlow mock's recorded arguments: `mockStartFlow.mock.calls[0]` */
 export async function landFlow(call: readonly unknown[] | undefined): Promise<void> {
 	if (!call) throw new Error('No flow was started');
-	const [request, , options] = call as unknown as StartFlowCall;
+	const [, definition, options] = call as unknown as StartFlowCall;
 	const { invalidate } = await import('#lib/utils/invalidation.js');
-	const { invalidationsFor } = await import('#lib/transactions/invalidations.js');
-	const refreshed = invalidate(invalidationsFor(request.flowId));
+	if (!definition?.invalidates) throw new Error('The flow started names no invalidates');
+	const refreshed = invalidate(definition.invalidates);
 	await options?.onSuccess?.(refreshed);
 	await refreshed;
 }

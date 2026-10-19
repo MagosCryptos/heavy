@@ -182,6 +182,7 @@ async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<
  */
 export const openLeverageFlow = defineFlow<OpenLeverageRequest>({
 	title: 'Open Leveraged Position',
+	invalidates: ['balances', 'loans', 'branches'],
 	getSteps: getOpenLeverageSteps,
 	getSuccessMessage: (request) =>
 		`Successfully opened leveraged ${getBranch(request.branchId).symbol} position`,
@@ -276,6 +277,7 @@ const leverageAction = (request: UpdateLeverageRequest) =>
 export const updateLeverageFlow = defineFlow<UpdateLeverageRequest>({
 	title: (request) => `${leverageAction(request)} Leverage`,
 	ownTrove: true,
+	invalidates: ['balances', 'loans', 'branches'],
 	getSteps: getUpdateLeverageSteps,
 	getSuccessMessage: (request) =>
 		`Successfully ${leverageAction(request).toLowerCase()}d leverage on ${getBranch(request.branchId).symbol} position`,
@@ -325,6 +327,7 @@ async function executeCloseLeveragedTrove(request: CloseLeverageRequest): Promis
 export const closeLeverageFlow = defineFlow<CloseLeverageRequest>({
 	title: 'Close Leveraged Position',
 	ownTrove: true,
+	invalidates: ['balances', 'loans', 'branches'],
 	getSteps: getCloseLeverageSteps,
 	getSuccessMessage: (request) =>
 		`Successfully closed leveraged ${getBranch(request.branchId).symbol} position`,

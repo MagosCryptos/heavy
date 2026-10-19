@@ -65,6 +65,7 @@ async function executeAdjustRate(request: AdjustInterestRateRequest): Promise<`0
 export const adjustInterestRateFlow = defineFlow<AdjustInterestRateRequest>({
 	title: 'Update Interest Rate',
 	ownTrove: true,
+	invalidates: ['loans', 'branches'],
 	getSteps: getAdjustInterestRateSteps,
 	getSuccessMessage: (request) =>
 		`Successfully updated interest rate on your ${getBranch(request.branchId).symbol} position`,

@@ -70,6 +70,7 @@ async function executeWithdraw(request: EarnWithdrawRequest): Promise<`0x${strin
  */
 export const earnWithdrawFlow = defineFlow<EarnWithdrawRequest>({
 	title: 'Withdraw from Stability Pool',
+	invalidates: ['balances', 'earn', 'branches'],
 	getSteps: getEarnWithdrawSteps,
 	getSuccessMessage: (request) => {
 		const collSymbol = getBranch(request.branchId).symbol;
@@ -115,6 +116,7 @@ async function executeClaim(request: EarnClaimRequest): Promise<`0x${string}`> {
  */
 export const earnClaimFlow = defineFlow<EarnClaimRequest>({
 	title: 'Claim Stability Pool Rewards',
+	invalidates: ['balances', 'earn', 'branches'],
 	getSteps: getEarnClaimSteps,
 	getSuccessMessage: (request) =>
 		`Successfully claimed ${getBranch(request.branchId).symbol} rewards`,
@@ -158,6 +160,7 @@ async function executeClaimColl(request: EarnClaimCollRequest): Promise<`0x${str
  */
 export const earnClaimCollFlow = defineFlow<EarnClaimCollRequest>({
 	title: 'Claim Stashed Collateral',
+	invalidates: ['balances', 'earn'],
 	getSteps: getEarnClaimCollSteps,
 	getSuccessMessage: (request) =>
 		`Successfully claimed your stashed ${getBranch(request.branchId).symbol}`,
@@ -202,6 +205,7 @@ async function executeCompound(request: EarnCompoundRequest): Promise<`0x${strin
  */
 export const earnCompoundFlow = defineFlow<EarnCompoundRequest>({
 	title: 'Compound BOLD Rewards',
+	invalidates: ['earn', 'branches'],
 	getSteps: getEarnCompoundSteps,
 	getSuccessMessage: (request) =>
 		`Successfully compounded BOLD rewards in ${getBranch(request.branchId).symbol} Stability Pool`,

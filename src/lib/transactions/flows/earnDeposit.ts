@@ -49,6 +49,7 @@ async function executeDeposit(request: EarnDepositRequest): Promise<`0x${string}
  */
 export const earnDepositFlow = defineFlow<EarnDepositRequest>({
 	title: 'Deposit to Stability Pool',
+	invalidates: ['balances', 'earn', 'branches'],
 	getSteps: getEarnDepositSteps,
 	getSuccessMessage: (request) =>
 		`Successfully deposited BOLD to ${getBranch(request.branchId).symbol} Stability Pool`,

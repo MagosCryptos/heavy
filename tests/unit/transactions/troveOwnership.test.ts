@@ -236,6 +236,7 @@ describe('trove ownership', () => {
 		const getSteps = vi.fn(async () => steps);
 		const spec = {
 			title: 'Close',
+			invalidates: [],
 			getSteps,
 			getSuccessMessage: () => 'Closed',
 			getBackLink: () => ({ path: '/' as const, label: 'Back' })

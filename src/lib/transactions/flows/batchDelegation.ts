@@ -74,6 +74,7 @@ async function executeSetBatchManager(request: SetBatchManagerRequest): Promise<
 export const setBatchManagerFlow = defineFlow<SetBatchManagerRequest>({
 	title: 'Set Interest Rate Delegate',
 	ownTrove: true,
+	invalidates: ['loans', 'branches'],
 	getSteps: getSetBatchManagerSteps,
 	getSuccessMessage: (request) =>
 		`Successfully delegated interest rate management for ${getBranch(request.branchId).symbol} position`,
@@ -144,6 +145,7 @@ async function executeSwitchBatchManager(
 export const switchBatchManagerFlow = defineFlow<SwitchBatchManagerRequest>({
 	title: 'Switch Interest Rate Delegate',
 	ownTrove: true,
+	invalidates: ['loans', 'branches'],
 	getSteps: getSwitchBatchManagerSteps,
 	getSuccessMessage: (request) =>
 		`Successfully switched interest rate delegate for ${getBranch(request.branchId).symbol} position`,
@@ -205,6 +207,7 @@ async function executeRemoveFromBatch(request: RemoveFromBatchRequest): Promise<
 export const removeFromBatchFlow = defineFlow<RemoveFromBatchRequest>({
 	title: 'Remove Interest Rate Delegate',
 	ownTrove: true,
+	invalidates: ['loans', 'branches'],
 	getSteps: getRemoveFromBatchSteps,
 	getSuccessMessage: (request) =>
 		`Successfully removed delegate for ${getBranch(request.branchId).symbol} position`,
