@@ -23,7 +23,7 @@ export interface AsyncValueOptions {
 	 * (invalidation.ts), for as long as the owner of this value lives. The
 	 * value stays until the new one lands, as it does for refresh().
 	 */
-	invalidatedBy?: DataTag | readonly DataTag[];
+	invalidatedBy?: DataTag | readonly DataTag[] | undefined;
 }
 
 /**

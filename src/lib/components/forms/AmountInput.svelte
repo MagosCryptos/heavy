@@ -7,7 +7,7 @@
 		symbol: string;
 		label?: string;
 		secondaryValue?: string;
-		maxValue?: string;
+		maxValue?: string | undefined;
 		placeholder?: string;
 		error?: string;
 		disabled?: boolean;

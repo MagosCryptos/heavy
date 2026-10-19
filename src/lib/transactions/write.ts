@@ -93,10 +93,12 @@ export async function sendChecked<
 	// The simulation decodes with the protocol's errors added, since reverts
 	// from BorrowerOperations bubble up through the zappers unchanged.
 	try {
+		// Through unknown: wagmi's parameter union has variants (a call at a block
+		// hash) that exactOptionalPropertyTypes no longer lets this object overlap
 		await simulateContract(wagmiConfig, {
 			...parameters,
 			abi: withProtocolErrors(parameters.abi)
-		} as Parameters<typeof simulateContract>[1]);
+		} as unknown as Parameters<typeof simulateContract>[1]);
 	} catch (error) {
 		if (
 			error instanceof BaseError &&

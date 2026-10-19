@@ -43,10 +43,12 @@ export interface ChainConfig {
 	id: number;
 	name: string;
 	rpcUrl: string;
-	blockExplorer?: {
-		name: string;
-		url: string;
-	};
+	blockExplorer?:
+		| {
+				name: string;
+				url: string;
+		  }
+		| undefined;
 	currency: {
 		name: string;
 		symbol: string;
@@ -115,13 +117,13 @@ export type InitiativeStatus =
 export interface Initiative {
 	address: Address;
 	name: string;
-	group?: string;
-	url?: string;
+	group?: string | undefined;
+	url?: string | undefined;
 	// Initiatives can be unregistered via governance; unregistered ones stay
 	// visible only while the user has votes on them
 	registered: boolean;
 	isBribeInitiative: boolean;
-	bribeToken?: Address;
+	bribeToken?: Address | undefined;
 }
 
 export interface InitiativeState {
@@ -143,8 +145,8 @@ export interface InitiativeBribe {
 	address: Address;
 	boldAmount: bigint;
 	tokenAmount: bigint;
-	tokenAddress?: Address;
-	tokenSymbol?: string;
+	tokenAddress?: Address | undefined;
+	tokenSymbol?: string | undefined;
 }
 
 export interface UserAllocation {
@@ -180,8 +182,8 @@ export interface GovernanceState {
 export interface KnownInitiative {
 	address: Address;
 	name: string;
-	group?: string;
-	url?: string;
+	group?: string | undefined;
+	url?: string | undefined;
 }
 
 // Liquity Stats API types

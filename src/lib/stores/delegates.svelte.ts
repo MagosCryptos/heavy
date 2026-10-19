@@ -20,7 +20,7 @@ export interface KnownDelegateStrategy {
 export interface KnownDelegateGroup {
 	name: string;
 	/** https: only; dropped otherwise, since it becomes a link */
-	url?: string;
+	url?: string | undefined;
 	strategies: KnownDelegateStrategy[];
 }
 
@@ -103,7 +103,7 @@ class DelegatesStore {
 	 */
 	getKnownDelegatesForBranch(branchId: BranchId): Array<{
 		groupName: string;
-		groupUrl?: string;
+		groupUrl?: string | undefined;
 		strategy: KnownDelegateStrategy;
 	}> {
 		if (!this.knownDelegates) return [];
@@ -112,7 +112,7 @@ class DelegatesStore {
 		const branchSymbol = branch.symbol.toLowerCase();
 		const results: Array<{
 			groupName: string;
-			groupUrl?: string;
+			groupUrl?: string | undefined;
 			strategy: KnownDelegateStrategy;
 		}> = [];
 

@@ -117,7 +117,7 @@ describe('checkContractAddresses', () => {
 	});
 
 	it('reports what the deployment file lacks', () => {
-		const partial: Deployment = { ...mainnet, governance: undefined };
+		const { governance: _governance, ...partial }: Deployment = mainnet;
 		expect(checkContractAddresses(exampleEnv(), partial)).toEqual([
 			'PUBLIC_CONTRACT_GOVERNANCE: the deployment file has no address for it',
 			'PUBLIC_CONTRACT_LQTY_STAKING: the deployment file has no address for it',

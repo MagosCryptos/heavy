@@ -23,8 +23,8 @@ export interface ClaimableBribe {
 	epoch: bigint;
 	boldAmount: bigint;
 	tokenAmount: bigint;
-	tokenSymbol?: string;
-	tokenAddress?: Address;
+	tokenSymbol?: string | undefined;
+	tokenAddress?: Address | undefined;
 	prevLQTYAllocationEpoch: bigint;
 	prevTotalLQTYAllocationEpoch: bigint;
 }

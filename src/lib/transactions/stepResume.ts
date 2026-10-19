@@ -19,8 +19,8 @@ import type { TxStep } from './types.js';
 type Hash = `0x${string}`;
 
 export interface StoredHashes {
-	txHash?: Hash;
-	safeTxHash?: Hash;
+	txHash?: Hash | undefined;
+	safeTxHash?: Hash | undefined;
 }
 
 /** What chain says about the stored transaction; null when it can't be found (yet) */

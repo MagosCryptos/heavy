@@ -21,7 +21,7 @@ function render(url: string | undefined) {
 	const target = document.createElement('div');
 	const component = mount(DelegateBox, {
 		target,
-		props: { delegate, branchId: 0, onSelect: vi.fn(), url }
+		props: { delegate, onSelect: vi.fn(), url }
 	});
 	return { target, component };
 }

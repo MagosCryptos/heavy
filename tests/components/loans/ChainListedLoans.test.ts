@@ -13,7 +13,7 @@ async function mountNotice(onadded?: (branchId: number, troveId: string) => void
 	const Notice = (await import('#lib/components/loans/ChainListedLoans.svelte')).default;
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	const component = mount(Notice, { target, props: { onadded } });
+	const component = mount(Notice, { target, props: { ...(onadded && { onadded }) } });
 	flushSync();
 	cleanup = () => {
 		unmount(component);

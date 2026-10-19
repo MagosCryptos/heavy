@@ -5,7 +5,7 @@ import type { IconName } from '#lib/components/ui/index.js';
 
 function render(name: IconName, size?: number) {
 	const target = document.createElement('div');
-	const component = mount(Icon, { target, props: { name, size } });
+	const component = mount(Icon, { target, props: { name, ...(size !== undefined && { size }) } });
 	return { svg: target.querySelector('svg')!, destroy: () => unmount(component) };
 }
 
