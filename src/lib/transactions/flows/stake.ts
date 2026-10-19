@@ -7,14 +7,6 @@ import { sendChecked } from '../write.js';
 import { Governance as GovernanceAbi } from '#lib/abi/index.js';
 import { needsApproval, approveToken } from '../approvals.js';
 import { signPermit, walletSignsPermits } from '../permit.js';
-import {
-	getUserStates,
-	getUserAllocations,
-	getInitiativeCandidates,
-	getInitiativeStatuses,
-	type GovernanceUserStates,
-	type OnchainUserAllocation
-} from '../governanceData.js';
 import { defineFlow } from '../defineFlow.js';
 import { allocationArgs } from '../allocationArgs.js';
 import type {
@@ -24,8 +16,15 @@ import type {
 	ClaimStakingRewardsRequest,
 	TxStepDefinition
 } from '../types.js';
-import type { Address, InitiativeStatus } from '#lib/types/index.js';
+import type {
+	Address,
+	GovernanceUserState,
+	InitiativeStatus,
+	UserAllocation
+} from '#lib/types/index.js';
 import { isInitiativeStatusActive } from '#lib/governance/index.js';
+import { readInitiativeCandidates, readInitiativeStates } from '#lib/governance/readers.js';
+import { readUserAllocations, readUserStake } from '#lib/governance/userState.js';
 import { readUserProxyAddress } from '#lib/governance/userProxy.js';
 
 /**
@@ -186,10 +185,10 @@ export type UnstakingStrategy =
  * initiatives still in an active state, scaled down to the remaining stake.
  */
 export function calculateUnstakingStrategy(
-	userStates: GovernanceUserStates,
-	nonZeroAllocations: OnchainUserAllocation[],
+	userStates: Pick<GovernanceUserState, 'unallocatedLQTY' | 'stakedLQTY'>,
+	nonZeroAllocations: UserAllocation[],
 	unstakeAmount: bigint,
-	initiativeStatuses: Record<Address, InitiativeStatus>
+	initiativeStates: Record<Address, { status: InitiativeStatus }>
 ): UnstakingStrategy {
 	const { unallocatedLQTY, stakedLQTY } = userStates;
 	const remainingStakedLQTY = stakedLQTY - unstakeAmount;
@@ -199,8 +198,8 @@ export function calculateUnstakingStrategy(
 	}
 
 	const activeAllocations = nonZeroAllocations.filter((allocation) => {
-		const status = initiativeStatuses[allocation.initiative];
-		return status !== undefined && isInitiativeStatusActive(status);
+		const state = initiativeStates[allocation.initiative];
+		return state !== undefined && isInitiativeStatusActive(state.status);
 	});
 
 	if (activeAllocations.length === 0) {
@@ -246,8 +245,8 @@ export function calculateUnstakingStrategy(
  * loaded, so the answer could be either.
  */
 export function unstakeVoteEffect(
-	userState: GovernanceUserStates & { allocations: OnchainUserAllocation[] },
-	statuses: Record<Address, InitiativeStatus>,
+	userState: GovernanceUserState,
+	states: Record<Address, { status: InitiativeStatus }>,
 	amount: bigint
 ): 'none' | 'reset' | 'recast' | 'unknown' {
 	const allocated = userState.allocations.filter((a) => a.voteLQTY + a.vetoLQTY > 0n);
@@ -255,8 +254,8 @@ export function unstakeVoteEffect(
 	if (allocated.length === 0 || userState.unallocatedLQTY >= amount) return 'none';
 	// A full unstake resets every vote; nothing may stay
 	if (amount >= userState.stakedLQTY) return 'reset';
-	if (allocated.some((a) => !(a.initiative in statuses))) return 'unknown';
-	const strategy = calculateUnstakingStrategy(userState, allocated, amount, statuses);
+	if (allocated.some((a) => !(a.initiative in states))) return 'unknown';
+	const strategy = calculateUnstakingStrategy(userState, allocated, amount, states);
 	return strategy.kind === 'reallocate' ? 'recast' : strategy.kind === 'reset' ? 'reset' : 'none';
 }
 
@@ -315,7 +314,7 @@ export async function getUnstakeLqtySteps(
 			id: 'unstake',
 			label: 'Unstake LQTY',
 			execute: async () => {
-				const userStates = await getUserStates(request.account);
+				const userStates = await readUserStake(request.account);
 
 				// A stale UI amount would otherwise flow into negative int256
 				// vote allocations and an opaque wallet error
@@ -323,15 +322,12 @@ export async function getUnstakeLqtySteps(
 					throw new Error('Unstake amount exceeds your staked LQTY balance.');
 				}
 
-				const candidates = await getInitiativeCandidates(request.account);
-				let nonZeroAllocations: OnchainUserAllocation[] = [];
+				const candidates = await readInitiativeCandidates(request.account);
+				let nonZeroAllocations: UserAllocation[] = [];
 				let allocationsUnknown = !candidates.fromRemote;
 				if (!allocationsUnknown) {
 					try {
-						const allocations = await getUserAllocations(request.account, candidates.addresses);
-						nonZeroAllocations = allocations.filter(
-							({ voteLQTY, vetoLQTY }) => voteLQTY + vetoLQTY > 0n
-						);
+						nonZeroAllocations = await readUserAllocations(request.account, candidates.addresses);
 					} catch {
 						allocationsUnknown = true;
 					}
@@ -370,8 +366,8 @@ export async function getUnstakeLqtySteps(
 				// A full unstake resets every vote; nothing may stay
 				let strategy: UnstakingStrategy = { kind: 'reset' };
 				if (!isFullUnstake) {
-					const statuses = await getInitiativeStatuses(allocatedInitiatives);
-					if (allocatedInitiatives.some((address) => !(address in statuses))) {
+					const states = await readInitiativeStates(allocatedInitiatives);
+					if (allocatedInitiatives.some((address) => !(address in states))) {
 						throw new Error(
 							'Initiative states could not be fetched. ' +
 								'Please try again later or manually reset your voting allocations first.'
@@ -381,7 +377,7 @@ export async function getUnstakeLqtySteps(
 						userStates,
 						nonZeroAllocations,
 						request.amount,
-						statuses
+						states
 					);
 				}
 

@@ -20,9 +20,9 @@ let mockGraphqlRequest: ReturnType<typeof vi.fn>;
 const MOCK_GAS_ESTIMATE = 200000n;
 const GAS_MIN_HEADROOM = 500000n;
 
-// lqtyAllocatedByUserToInitiative return (allowFailure: false — raw tuples)
+// lqtyAllocatedByUserToInitiative return: [voteLQTY, voteOffset, vetoLQTY, vetoOffset]
 function allocation(voteLQTY: bigint, vetoLQTY: bigint) {
-	return [voteLQTY, 0n, vetoLQTY, 0n];
+	return { status: 'success', result: [voteLQTY, 0n, vetoLQTY, 0n] };
 }
 
 function mockSubgraph({
@@ -100,6 +100,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 	});
 
 	afterEach(() => {
+		vi.doUnmock('#lib/governance/api.js');
 		vi.resetModules();
 	});
 
@@ -229,7 +230,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 
 	it('dedupes candidates across sources case-insensitively', async () => {
 		const upper = INIT_A.replace('0xa', '0xA') as Address;
-		mockSubgraph({ globalInitiatives: [INIT_A], historyInitiatives: [INIT_A] });
+		mockSubgraph({ globalInitiatives: [upper], historyInitiatives: [INIT_A] });
 		mockReadContracts.mockResolvedValueOnce([allocation(10n, 0n)]);
 
 		await executeAllocate({ initiativesToReset: [upper] });
@@ -237,6 +238,18 @@ describe('Allocate Voting Power Flow Integration', () => {
 		const contracts = mockReadContracts.mock.calls[0]![1].contracts;
 		expect(contracts).toHaveLength(1);
 		expect(contracts[0].args[1]).toBe(INIT_A);
+	});
+
+	it("takes the governance API's list as a source when the subgraph is down", async () => {
+		mockSubgraph({ fail: true });
+		vi.doMock('#lib/governance/api.js', () => ({
+			fetchApiInitiatives: async () => ({ [INIT_B]: {} })
+		}));
+		mockReadContracts.mockResolvedValueOnce([allocation(0n, 0n), allocation(200n, 0n)]);
+
+		const call = await executeAllocate();
+
+		expect(call.args).toEqual([[INIT_B], [INIT_A], [100n], [0n]]);
 	});
 
 	it('sends an empty reset list when the user has no allocations anywhere', async () => {

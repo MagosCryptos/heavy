@@ -28,10 +28,9 @@ function mockUserStates(unallocated: bigint, allocated: bigint) {
 	mockReadContract.mockResolvedValueOnce([unallocated, 0n, allocated, 0n]);
 }
 
-// lqtyAllocatedByUserToInitiative return (allowFailure: false — raw tuples):
-// [voteLQTY, voteOffset, vetoLQTY, vetoOffset]
+// lqtyAllocatedByUserToInitiative return: [voteLQTY, voteOffset, vetoLQTY, vetoOffset]
 function allocation(voteLQTY: bigint, vetoLQTY: bigint) {
-	return [voteLQTY, 0n, vetoLQTY, 0n];
+	return { status: 'success', result: [voteLQTY, 0n, vetoLQTY, 0n] };
 }
 
 // getInitiativeState return (allowFailure: true — status/result entries)
@@ -413,7 +412,7 @@ describe('calculateUnstakingStrategy', () => {
 			userStates(500n, 100n),
 			[alloc(INIT_A, 100n, 0n)],
 			300n,
-			{ [INIT_A]: 'claimable' }
+			{ [INIT_A]: { status: 'claimable' } }
 		);
 		expect(strategy).toEqual({ kind: 'withdraw' });
 	});
@@ -424,7 +423,7 @@ describe('calculateUnstakingStrategy', () => {
 			userStates(0n, 500n),
 			[alloc(INIT_A, 500n, 0n)],
 			300n,
-			{ [INIT_A]: 'disabled' }
+			{ [INIT_A]: { status: 'disabled' } }
 		);
 		expect(strategy).toEqual({ kind: 'reset' });
 	});
@@ -446,7 +445,7 @@ describe('calculateUnstakingStrategy', () => {
 			userStates(0n, 1000n),
 			[alloc(INIT_A, 600n, 0n), alloc(INIT_B, 0n, 400n)],
 			750n, // remaining 250, active total 1000 -> scale by 1/4
-			{ [INIT_A]: 'claimable', [INIT_B]: 'claimable' }
+			{ [INIT_A]: { status: 'claimable' }, [INIT_B]: { status: 'claimable' } }
 		);
 		expect(strategy).toEqual({
 			kind: 'reallocate',
@@ -463,7 +462,7 @@ describe('calculateUnstakingStrategy', () => {
 			userStates(0n, 1000n),
 			[alloc(INIT_A, 600n, 0n), alloc(INIT_B, 0n, 400n)],
 			999n, // remaining 1 -> both scale to 0
-			{ [INIT_A]: 'claimable', [INIT_B]: 'claimable' }
+			{ [INIT_A]: { status: 'claimable' }, [INIT_B]: { status: 'claimable' } }
 		);
 		expect(strategy).toEqual({ kind: 'reset' });
 	});
@@ -478,10 +477,10 @@ describe('calculateUnstakingStrategy', () => {
 			),
 			allocations
 		});
-		const open = { [INIT_A]: 'claimable', [INIT_B]: 'claimable' } as Record<
-			Address,
-			InitiativeStatus
-		>;
+		const open = {
+			[INIT_A]: { status: 'claimable' },
+			[INIT_B]: { status: 'claimable' }
+		} as Record<Address, { status: InitiativeStatus }>;
 
 		it('leaves the votes alone when there are none, or unallocated LQTY covers it', async () => {
 			const { unstakeVoteEffect } = await import('#lib/transactions/flows/stake.js');
@@ -506,9 +505,13 @@ describe('calculateUnstakingStrategy', () => {
 
 			expect(unstakeVoteEffect(state, open, 500n)).toBe('recast');
 			// Every initiative closed: nothing to cast again on
-			expect(unstakeVoteEffect(state, { [INIT_A]: 'disabled', [INIT_B]: 'disabled' }, 500n)).toBe(
-				'reset'
-			);
+			expect(
+				unstakeVoteEffect(
+					state,
+					{ [INIT_A]: { status: 'disabled' }, [INIT_B]: { status: 'disabled' } },
+					500n
+				)
+			).toBe('reset');
 		});
 
 		it('does not claim to know while the initiatives’ states are unread', async () => {

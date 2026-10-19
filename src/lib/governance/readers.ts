@@ -483,3 +483,37 @@ export async function fetchTotalAllocationHistory(
 		throw error;
 	}
 }
+
+/**
+ * Every initiative the account could have votes on, for a reset or a
+ * withdrawal to cover: the union of all the subgraph's initiatives (registered
+ * or not), those in the account's allocation history, the governance API's
+ * list, and whatever the caller already knew. The union is what keeps an
+ * unregistered initiative resettable, and the API's list covers an allocation
+ * of this epoch, which its epoch-batched history files lack, when the subgraph
+ * is down. `fromRemote` is false when no source answered, so the addresses are
+ * only the caller's.
+ */
+export async function readInitiativeCandidates(
+	account: Address,
+	extra: Address[] = []
+): Promise<{ addresses: Address[]; fromRemote: boolean }> {
+	const sources = await Promise.allSettled([
+		graphQuery<GovernanceGlobalDataResponse>(GOVERNANCE_GLOBAL_DATA).then((data) =>
+			data.governanceInitiatives.map((i) => i.id)
+		),
+		fetchUserAllocationHistory(account).then((rows) => rows.map((row) => row.initiative)),
+		fetchApiInitiatives().then((data) => Object.keys(data))
+	]);
+
+	const addresses = new Set(extra.map((address) => address.toLowerCase()));
+	let fromRemote = false;
+	for (const source of sources) {
+		if (source.status === 'fulfilled') {
+			fromRemote = true;
+			for (const address of source.value) addresses.add(address.toLowerCase());
+		}
+	}
+
+	return { addresses: [...addresses] as Address[], fromRemote };
+}

@@ -46,6 +46,20 @@ describe('readGovernanceUserState', () => {
 			{ initiative: INITIATIVE, voteLQTY: 5n * WAD, voteOffset: 50n, vetoLQTY: 0n, vetoOffset: 0n }
 		]);
 	});
+
+	it('reads no votes when there are no initiatives to read them on', async () => {
+		await readGovernanceUserState(VIEWED, []);
+
+		expect(readContracts).not.toHaveBeenCalled();
+	});
+
+	it('throws when a vote could not be read, rather than leave it out as unallocated', async () => {
+		readContracts.mockResolvedValue([{ status: 'failure', error: new Error('rpc') }]);
+
+		await expect(readGovernanceUserState(VIEWED, [INITIATIVE])).rejects.toThrow(
+			'Failed to read vote allocations'
+		);
+	});
 });
 
 describe('votingPowerShare', () => {

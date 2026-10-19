@@ -21,7 +21,7 @@
 		insufficientBalanceMessage,
 		exceedsPositionMessage
 	} from '#lib/validation/balance.js';
-	import type { Address, InitiativeStatus } from '#lib/types/index.js';
+	import type { Address } from '#lib/types/index.js';
 	import { formatEther } from 'viem';
 	import {
 		parseDecimal,
@@ -103,10 +103,7 @@
 	const voteEffect = $derived.by(() => {
 		const state = governance.userState;
 		if (isStake || !state || amountBn === 0n || amountBn > state.stakedLQTY) return 'none';
-		const statuses = Object.fromEntries(
-			Object.entries(governance.initiativeStates).map(([address, s]) => [address, s.status])
-		) as Record<Address, InitiativeStatus>;
-		return unstakeVoteEffect(state, statuses, amountBn);
+		return unstakeVoteEffect(state, governance.initiativeStates, amountBn);
 	});
 	const VOTES_NOTE = {
 		none: '',

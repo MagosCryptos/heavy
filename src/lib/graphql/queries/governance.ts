@@ -2,7 +2,7 @@ import { gql } from 'graphql-request';
 
 // Query to get all initiatives and total voting power.
 // NOTE: deliberately does NOT select `registered` — this query is shared
-// with the allocate-flow's reset-candidate building (governanceData.ts),
+// with the allocate-flow's reset-candidate building (readInitiativeCandidates),
 // which must keep working against subgraph deployments that predate the
 // field, and must keep receiving unregistered initiatives.
 export const GOVERNANCE_GLOBAL_DATA = gql`

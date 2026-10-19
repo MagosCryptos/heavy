@@ -34,15 +34,10 @@ export function votingPowerShare(
 	return Number((own * SHARE_SCALE) / all) / Number(SHARE_SCALE);
 }
 
-/**
- * The account's stake, and its votes on the given initiatives. A failed read
- * throws: an allocation left out looks unallocated, and a vote sized from
- * that leaves it out of the reset list.
- */
-export async function readGovernanceUserState(
-	account: Address,
-	initiatives: Address[]
-): Promise<GovernanceUserState> {
+/** The account's staked LQTY, and how much of it is voted with */
+export async function readUserStake(
+	account: Address
+): Promise<Omit<GovernanceUserState, 'allocations'>> {
 	const Governance = getProtocolContract('Governance');
 
 	const userStateResult = await readContract(wagmiConfig, {
@@ -57,6 +52,29 @@ export async function readGovernanceUserState(
 		bigint,
 		bigint
 	];
+
+	return {
+		unallocatedLQTY,
+		unallocatedOffset,
+		allocatedLQTY,
+		allocatedOffset,
+		stakedLQTY: allocatedLQTY + unallocatedLQTY,
+		stakedOffset: allocatedOffset + unallocatedOffset
+	};
+}
+
+/**
+ * The account's votes on the given initiatives, those with something
+ * allocated. A failed read throws: an allocation left out looks unallocated,
+ * and a vote sized from that leaves it out of the reset list.
+ */
+export async function readUserAllocations(
+	account: Address,
+	initiatives: Address[]
+): Promise<UserAllocation[]> {
+	if (initiatives.length === 0) return [];
+
+	const Governance = getProtocolContract('Governance');
 
 	const allocationResults = requireResults(
 		await readContracts(wagmiConfig, {
@@ -99,13 +117,14 @@ export async function readGovernanceUserState(
 		}
 	}
 
-	return {
-		unallocatedLQTY,
-		unallocatedOffset,
-		allocatedLQTY,
-		allocatedOffset,
-		stakedLQTY: allocatedLQTY + unallocatedLQTY,
-		stakedOffset: allocatedOffset + unallocatedOffset,
-		allocations
-	};
+	return allocations;
+}
+
+/** The account's stake, and its votes on the given initiatives */
+export async function readGovernanceUserState(
+	account: Address,
+	initiatives: Address[]
+): Promise<GovernanceUserState> {
+	const stake = await readUserStake(account);
+	return { ...stake, allocations: await readUserAllocations(account, initiatives) };
 }

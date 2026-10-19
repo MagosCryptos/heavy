@@ -7,7 +7,8 @@ import { sendChecked } from '../write.js';
 import { estimateGas } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
 import { BribeInitiative, Governance as GovernanceAbi } from '#lib/abi/index.js';
-import { getUserAllocatedInitiatives, getInitiativeCandidates } from '../governanceData.js';
+import { readInitiativeCandidates } from '#lib/governance/readers.js';
+import { readUserAllocations } from '#lib/governance/userState.js';
 
 // Minimum gas headroom added on top of the estimate for allocateLQTY:
 // initiative onAfterAllocateLQTY hooks and epoch-boundary snapshot
@@ -39,7 +40,7 @@ export async function getAllocateVotingPowerSteps(
 			// of all subgraph initiatives, the user's allocation history, and
 			// whatever the caller knew about; the actual reset list is then
 			// verified on-chain against that union.
-			const candidates = await getInitiativeCandidates(request.account, [
+			const candidates = await readInitiativeCandidates(request.account, [
 				...request.initiativesToReset,
 				...request.allocations.map((a) => a.initiative)
 			]);
@@ -48,10 +49,9 @@ export async function getAllocateVotingPowerSteps(
 				// reset list and a reverting transaction
 				throw new Error('Your voting allocations could not be fetched. Please try again later.');
 			}
-			const initiativesToReset = await getUserAllocatedInitiatives(
-				request.account,
-				candidates.addresses
-			);
+			const initiativesToReset = (
+				await readUserAllocations(request.account, candidates.addresses)
+			).map(({ initiative }) => initiative);
 
 			const allocateArgs = [initiativesToReset, args.initiatives, args.votes, args.vetoes] as const;
 

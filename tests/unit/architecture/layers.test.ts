@@ -36,7 +36,6 @@ const MAY_IMPORT: Record<string, string[]> = {
 	transactions: [
 		'abi',
 		'governance',
-		'graphql',
 		'legacy',
 		'sbold',
 		'stores',

@@ -108,7 +108,8 @@ async function loadStake(
 	account = USER_ADDRESS
 ) {
 	mockReadContract.mockResolvedValueOnce(stake);
-	mockReadContracts.mockResolvedValueOnce([]);
+	// Votes are read on the initiatives listed, and on none when there are none
+	if (governance.initiatives.length > 0) mockReadContracts.mockResolvedValueOnce([]);
 	await governance.fetchUserState(account);
 	expect(governance.userState?.stakedLQTY).toBe(stake[0] + stake[2]);
 }
@@ -778,7 +779,6 @@ describe('GovernanceStore Integration', () => {
 			const fetchPromise = governance.fetchUserState(USER_ADDRESS);
 			expect(governance.userStateLoading).toBe(true);
 
-			mockReadContracts.mockResolvedValueOnce([]);
 			resolveRequest!([0n, 0n, 0n, 0n]);
 			await fetchPromise;
 
@@ -825,7 +825,6 @@ describe('GovernanceStore Integration', () => {
 			async function loadedFor(account: `0x${string}`, staked: bigint) {
 				const { governance } = await import('#lib/stores/governance.svelte.js');
 				mockReadContract.mockResolvedValueOnce([staked, 0n, 0n, 0n]);
-				mockReadContracts.mockResolvedValueOnce([]);
 				await governance.fetchUserState(account);
 				expect(governance.userState?.stakedLQTY).toBe(staked);
 				return governance;
