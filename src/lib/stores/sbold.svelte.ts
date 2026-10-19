@@ -37,10 +37,16 @@ class SboldStore {
 	positionLoading = $derived(this.#position.loading);
 	positionError = $derived(this.#position.error);
 
-	// Stats state
-	stats = $state<SboldStats | null>(null);
-	statsLoading = $state(false);
-	statsError = $state<Error | null>(null);
+	// The vault's figures, which are no account's
+	#stats = new Remote<SboldStats | null>({
+		key: ['sboldStats'],
+		read: () => getSboldStats(),
+		label: 'fetch SBOLD stats',
+		fallbackMessage: 'Failed to fetch SBOLD stats'
+	});
+	stats = $derived(this.#stats.current);
+	statsLoading = $derived(this.#stats.loading);
+	statsError = $derived(this.#stats.error);
 
 	// Derived state
 	isYboldEnabled = $derived(isYboldEnabled());
@@ -109,22 +115,12 @@ class SboldStore {
 	 */
 	async fetchStats() {
 		if (!isSboldEnabled()) {
-			this.stats = null;
+			this.#stats.clear();
 			return;
 		}
 
-		this.statsLoading = true;
-		this.statsError = null;
-
-		try {
-			this.stats = await getSboldStats();
-		} catch (e) {
-			// The last stats stay
-			this.statsError = e instanceof Error ? e : new Error('Failed to fetch SBOLD stats');
-			console.error('Failed to fetch SBOLD stats:', e);
-		} finally {
-			this.statsLoading = false;
-		}
+		// A failed read leaves the last stats
+		await this.#stats.fetch();
 	}
 
 	/**

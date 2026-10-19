@@ -268,6 +268,24 @@ describe('SboldStore Integration', () => {
 			expect(sbold.totalBold).toBe(1_050_000n * 10n ** 18n);
 		});
 
+		it('shows the newest read when two overlap, even if the older one lands last', async () => {
+			mockGetSboldStats.mockResolvedValueOnce(mockStats);
+			const sbold = await importStore();
+			await sbold.fetchStats();
+
+			let releaseOlder!: (value: typeof mockStats) => void;
+			mockGetSboldStats
+				.mockReturnValueOnce(new Promise((resolve) => (releaseOlder = resolve)))
+				.mockResolvedValueOnce({ ...mockStats, sboldRate: 1.2 });
+			const older = sbold.fetchStats();
+			await sbold.fetchStats();
+			releaseOlder(mockStats);
+			await older;
+
+			expect(sbold.sboldRate).toBe(1.2);
+			expect(sbold.statsLoading).toBe(false);
+		});
+
 		it('reports a failed read, and shows no rate or TVL for it', async () => {
 			const error = new Error('Contract error');
 			mockGetSboldStats.mockRejectedValueOnce(error);
