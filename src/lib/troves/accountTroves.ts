@@ -21,7 +21,7 @@ import {
 import type { Loan } from './loan.js';
 import { findUnindexed, type Unindexed } from './unindexed.js';
 
-export interface AccountTroves {
+interface AccountTroves {
 	/** Live figures laid over the subgraph's */
 	troves: Loan[];
 	/** 'chain' when the subgraph failed and the chain listed them */

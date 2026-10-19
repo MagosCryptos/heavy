@@ -13,7 +13,7 @@ import { InsufficientLiquidityError } from './quotes.js';
 // minutes; a stale one fails its simulation at submit
 const QUOTE_REFRESH_MS = 30_000;
 
-export interface MatchedQuoteOptions<Inputs extends object, Quote extends object> {
+interface MatchedQuoteOptions<Inputs extends object, Quote extends object> {
 	/** What the form says now. A quote is taken for these, and is current only while they still match. */
 	inputs: () => Inputs;
 	/** Whether these inputs are worth a quote at all: an amount, a change, a branch that is open */

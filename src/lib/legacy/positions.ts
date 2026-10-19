@@ -19,7 +19,7 @@ import { requireResults } from '#lib/web3/results.js';
 import { formatAmount } from '#lib/utils/format.js';
 import type { Address } from '#lib/types/index.js';
 
-export interface LegacyBranchState {
+interface LegacyBranchState {
 	borrowerOperations: Address;
 	troveNFT: Address;
 	/** Troves still open on the branch, zombies included */
@@ -37,7 +37,7 @@ export interface LegacyBranchState {
  * - lastTrove: the protocol won't close a branch's last trove until the
  *   branch shuts down (the TCR check or OnlyOneTroveLeft reverts)
  */
-export type LegacyCloseRoute =
+type LegacyCloseRoute =
 	| { kind: 'zapper'; zapper: Address }
 	| { kind: 'borrowerOperations' }
 	| { kind: 'unknownManager'; manager: Address }
@@ -53,14 +53,14 @@ export interface LegacyTrove {
 	close: LegacyCloseRoute;
 }
 
-export interface LegacySpDeposit {
+interface LegacySpDeposit {
 	branchId: LegacyBranchId;
 	deposit: bigint;
 	collGain: bigint;
 	yieldGain: bigint;
 }
 
-export interface LegacyStake {
+interface LegacyStake {
 	/** Allocated and unallocated LQTY */
 	staked: bigint;
 	allocated: bigint;

@@ -8,7 +8,7 @@ import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
 import { Remote } from '#lib/utils/remote.svelte.js';
 
-export interface BranchShutdownStatus {
+interface BranchShutdownStatus {
 	branchId: BranchId;
 	symbol: CollateralSymbol;
 	shutdownTime: number; // unix seconds, 0 = active

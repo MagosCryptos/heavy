@@ -8,7 +8,7 @@ import { AIRDROP_VAULTS_URL } from '#lib/web3/env.js';
 import { expectArray, fetchJson } from '#lib/utils/fetchJson.js';
 import { httpsUrl } from '#lib/utils/safeUrl.js';
 
-export interface AirdropVault {
+interface AirdropVault {
 	name: string;
 	link: string;
 	/** An absolute URL on the list's origin, or null */

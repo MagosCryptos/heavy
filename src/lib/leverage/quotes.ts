@@ -142,7 +142,7 @@ async function getBoldAmountFromCollateral(
 }
 
 /** What opening a leveraged position takes, from a live DEX quote */
-export interface LeverageQuote {
+interface LeverageQuote {
 	/** Collateral flash-loaned on top of the deposit */
 	flashLoanAmount: bigint;
 	/** BOLD borrowed to buy it back, slippage included: the trove's debt before the upfront fee */
@@ -194,7 +194,7 @@ export async function calculateLeverageParams(
 }
 
 /** The swap that moves an open leveraged position by `flashLoanAmount` of collateral */
-export interface LeverageChangeQuote {
+interface LeverageChangeQuote {
 	/**
 	 * Lever up: the BOLD borrowed to buy the collateral, slippage included.
 	 * Lever down: the least BOLD that selling it may return, slippage taken off.

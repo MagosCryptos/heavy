@@ -1,14 +1,14 @@
 // What a Stability Pool deposit or withdrawal leaves: the user's deposit
 // and the pool's total, as StabilityPool.sol computes them.
 
-export interface SpPositionAmounts {
+interface SpPositionAmounts {
 	/** getCompoundedBoldDeposit */
 	deposit: bigint;
 	/** getDepositorYieldGain: BOLD yield not yet paid out */
 	yieldGain: bigint;
 }
 
-export type SpChange =
+type SpChange =
 	{ kind: 'deposit'; amount: bigint } | { kind: 'withdraw'; amount: bigint; claim: boolean };
 
 /**

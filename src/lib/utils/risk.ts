@@ -55,7 +55,7 @@ export const BRANCH_BCR: Record<number, number> = {
 /**
  * Comprehensive loan details for risk assessment
  */
-export interface LoanDetails {
+interface LoanDetails {
 	// Position values
 	deposit: number | null;
 	debt: number | null;
@@ -81,7 +81,7 @@ export interface LoanDetails {
 	depositPreLeverage: number | null;
 }
 
-export interface LoanDetailsInputs {
+interface LoanDetailsInputs {
 	deposit: number | null;
 	debt: number | null;
 	/** The branch's MCR as a ratio: 1.1 for 110% */

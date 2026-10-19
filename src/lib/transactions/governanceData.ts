@@ -114,7 +114,7 @@ export async function getUserAllocatedInitiatives(
 		.map(({ initiative }) => initiative);
 }
 
-export interface InitiativeCandidates {
+interface InitiativeCandidates {
 	// Deduped, lowercased addresses of every initiative the user could
 	// possibly have an allocation on.
 	addresses: Address[];

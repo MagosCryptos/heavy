@@ -238,7 +238,7 @@ export function calculateUnstakingStrategy(
 }
 
 /** What unstaking `amount` does to the account's votes, for the form to say before it is sent */
-export type UnstakeVoteEffect = 'none' | 'reset' | 'recast' | 'unknown';
+type UnstakeVoteEffect = 'none' | 'reset' | 'recast' | 'unknown';
 
 /**
  * The same decision the unstake step makes, from what the stores already

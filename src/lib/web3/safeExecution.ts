@@ -18,7 +18,7 @@ export const SAFE_EXECUTION_FAILED_MESSAGE =
 export const SAFE_EXECUTION_MISSING_MESSAGE =
 	"The Safe Transaction Service reported a transaction that didn't execute this one from your Safe.";
 
-export type SafeExecution = 'success' | 'failure' | 'missing';
+type SafeExecution = 'success' | 'failure' | 'missing';
 
 interface LogLike {
 	address: string;

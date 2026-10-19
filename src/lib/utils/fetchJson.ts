@@ -4,7 +4,7 @@
 
 export const FETCH_TIMEOUT_MS = 10_000;
 
-export interface FetchJsonOptions<T> {
+interface FetchJsonOptions<T> {
 	timeoutMs?: number;
 	/** Checks the parsed body and returns it typed; throws if it doesn't fit */
 	validate?: (data: unknown) => T;

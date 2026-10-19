@@ -4,7 +4,7 @@ import { waitForTransactionReceipt } from '@wagmi/core';
 import { wagmiConfig } from '#lib/web3/index.js';
 
 /** What viem reports through onReplaced when a pending transaction is replaced. */
-export interface TxReplacement {
+interface TxReplacement {
 	reason: string;
 	hash: `0x${string}`;
 }
@@ -32,7 +32,7 @@ export async function awaitMined(hash: `0x${string}`) {
 	return { receipt, replacement: seen.replacement };
 }
 
-export type ReplacementVerdict =
+type ReplacementVerdict =
 	/** The same transaction re-sent with higher gas: it still does the step's work */
 	| { kind: 'follow'; hash: `0x${string}` }
 	/** A cancellation, or a different transaction: it did NOT do the step's work */

@@ -57,7 +57,7 @@ export interface InterestRateBracketsResponse {
 	interestRateBrackets: InterestRateBracket[];
 }
 
-export interface CollateralInfo {
+interface CollateralInfo {
 	id: string;
 	collIndex: number;
 	minCollRatio: string;

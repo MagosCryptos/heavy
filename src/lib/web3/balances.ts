@@ -38,7 +38,7 @@ export async function readCollateralBalance(branchId: BranchId, account: Address
 	});
 }
 
-export interface TokenBalance {
+interface TokenBalance {
 	symbol: string;
 	name: string;
 	/** null when its read failed: it shows as "—", not 0 */

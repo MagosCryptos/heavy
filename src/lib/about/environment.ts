@@ -26,7 +26,7 @@ import type { Address, CollateralSymbol } from '#lib/types/index.js';
 /** A setting's value: an origin or address, on/off, or null when not set */
 export type ConfigValue = string | boolean | null;
 
-export interface AboutEnvironment {
+interface AboutEnvironment {
 	version: string;
 	appCommit: string | null;
 	contractsCommit: string | null;

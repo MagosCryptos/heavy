@@ -11,21 +11,21 @@ import { Remote } from '#lib/utils/remote.svelte.js';
 import { shortAddress } from '#lib/utils/format.js';
 
 // Schema for known delegates from external URL
-export interface KnownDelegateStrategy {
+interface KnownDelegateStrategy {
 	name: string;
 	address: string;
 	branches: string[]; // Collateral symbols like "ETH", "WSTETH"
 	hide?: boolean;
 }
 
-export interface KnownDelegateGroup {
+interface KnownDelegateGroup {
 	name: string;
 	/** https: only; dropped otherwise, since it becomes a link */
 	url?: string | undefined;
 	strategies: KnownDelegateStrategy[];
 }
 
-export type KnownDelegates = KnownDelegateGroup[];
+type KnownDelegates = KnownDelegateGroup[];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;

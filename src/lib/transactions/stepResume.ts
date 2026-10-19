@@ -18,7 +18,7 @@ import type { TxStep } from './types.js';
 
 type Hash = `0x${string}`;
 
-export interface StoredHashes {
+interface StoredHashes {
 	txHash?: Hash | undefined;
 	safeTxHash?: Hash | undefined;
 }

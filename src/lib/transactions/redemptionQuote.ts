@@ -26,7 +26,7 @@ export function simulationFor(
 		: null;
 }
 
-export interface RedemptionPlan {
+interface RedemptionPlan {
 	/** What the transaction sends: the request, capped at truncatedBold when the iteration limit applies */
 	submitAmount: bigint;
 	/** The iteration limit cuts the request down (more iterations may raise it) */

@@ -19,7 +19,7 @@ import { depositError, lacksGasDeposit, maxDepositInput } from '#lib/validation/
 import { isValidInterestRate } from '#lib/validation/position.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 
-export interface CollateralDepositInputs {
+interface CollateralDepositInputs {
 	branchId: () => BranchId;
 	/** What the errors call the collateral */
 	symbol: () => string;

@@ -20,7 +20,7 @@ export const PERMIT_LIFETIME = 24n * 60n * 60n;
 export const MAX_BLOCK_LEAD = 10n * 60n;
 
 /** The signed part of a permit, as a contract's PermitParams takes it. */
-export interface PermitSignature {
+interface PermitSignature {
 	deadline: bigint;
 	v: number;
 	r: Hex;

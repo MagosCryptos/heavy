@@ -27,7 +27,7 @@ export const URGENT_REDEMPTION_TROVES_PER_PAGE = 20;
  */
 const REDEEMABLE_TROVES_PAGE_SIZE = 200;
 
-export interface RedeemableTrove {
+interface RedeemableTrove {
 	troveId: bigint;
 	debt: bigint;
 	coll: bigint;
@@ -36,7 +36,7 @@ export interface RedeemableTrove {
 
 export type TroveWithICR = RedeemableTrove & { icr: bigint };
 
-export interface TroveSelectionResult {
+interface TroveSelectionResult {
 	selectedTroves: TroveWithICR[];
 	totalDebt: bigint;
 	totalColl: bigint;
@@ -44,7 +44,7 @@ export interface TroveSelectionResult {
 	isAmountCapped: boolean;
 }
 
-export interface RedemptionOutput {
+interface RedemptionOutput {
 	collateral: bigint;
 	collateralWithoutBonus: bigint;
 	bonus: bigint;

@@ -42,7 +42,7 @@ export function selectLoan(troves: readonly Loan[], link: LoanLink): Loan | null
 	return troves.find((t) => isLiveTroveStatus(t.status)) ?? null;
 }
 
-export interface LinkedLoanLookup {
+interface LinkedLoanLookup {
 	source: 'subgraph' | 'chain';
 	loading: boolean;
 	/** The loan the link selected from the list, if it did */
@@ -76,7 +76,7 @@ export function loanModeFor(
 	return chosen ?? remembered ?? (mightBeLeveraged ? 'multiply' : 'borrow');
 }
 
-export type LoanTab = 'colldebt' | 'rate' | 'leverage' | 'close';
+type LoanTab = 'colldebt' | 'rate' | 'leverage' | 'close';
 
 export const TAB_LABELS: Record<LoanTab, string> = {
 	colldebt: 'Update Loan',

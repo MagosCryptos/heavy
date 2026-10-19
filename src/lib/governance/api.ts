@@ -6,7 +6,7 @@
 import { LIQUITY_GOVERNANCE_URL } from '#lib/web3/env.js';
 import { expectRecord, fetchJson } from '#lib/utils/fetchJson.js';
 
-export interface ApiInitiative {
+interface ApiInitiative {
 	isBribeInitiative?: boolean;
 	bribeToken?: string;
 }

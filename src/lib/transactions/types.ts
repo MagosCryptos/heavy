@@ -28,7 +28,7 @@ export interface TxStep {
 
 // Overall flow status
 // 'review': showing its summary, waiting for the user to confirm step 1
-export type TxFlowStatus = 'idle' | 'review' | 'pending' | 'success' | 'error';
+type TxFlowStatus = 'idle' | 'review' | 'pending' | 'success' | 'error';
 
 /** One line of the summary a flow shows before step 1 */
 export interface TxReviewItem {
@@ -61,7 +61,7 @@ export interface TxFlowState {
 }
 
 // Flow request types for different operations
-export interface BaseTxRequest {
+interface BaseTxRequest {
 	flowId: string;
 	account: Address;
 }

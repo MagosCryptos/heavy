@@ -28,7 +28,7 @@ export function formatTvl(value: bigint | null | undefined): string {
 	return `$${num.toFixed(0)}`;
 }
 
-export interface AmountFormat {
+interface AmountFormat {
 	/** Digits after the point; default 2 */
 	decimals?: number;
 	/** A bigint's own decimals (18 for tokens, 16 for a 1e18 fraction shown as percent) */

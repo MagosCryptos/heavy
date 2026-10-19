@@ -41,11 +41,11 @@ export interface TroveChange {
  * - `fee`: a change whose only effect on the totals is an upfront fee (a rate
  *   change inside the cooldown, joining or switching a batch)
  */
-export type CcrOperation = 'open' | 'adjust' | 'close' | 'fee';
+type CcrOperation = 'open' | 'adjust' | 'close' | 'fee';
 
-export type CcrRestrictionCode = 'open' | 'borrow' | 'withdraw' | 'pushBelow' | 'close' | 'fee';
+type CcrRestrictionCode = 'open' | 'borrow' | 'withdraw' | 'pushBelow' | 'close' | 'fee';
 
-export interface CcrRestriction {
+interface CcrRestriction {
 	code: CcrRestrictionCode;
 	message: string;
 }

@@ -9,7 +9,7 @@ import { readBranchFigures } from './branchFigures.js';
 import { Remote } from '#lib/utils/remote.svelte.js';
 import { getTcr, isBelowCcr, type BranchTotals } from '#lib/utils/ccr.js';
 
-export interface BranchSafetyStatus {
+interface BranchSafetyStatus {
 	branchId: BranchId;
 	symbol: CollateralSymbol;
 	tcr: number; // Total Collateral Ratio as decimal (e.g., 1.5 for 150%)

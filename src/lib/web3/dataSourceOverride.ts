@@ -24,7 +24,7 @@ const SUBGRAPH_KEY = 'heavy:subgraph-override';
 
 export const ANY_HOST = PUBLIC_DATA_SOURCES_ANY_HOST === 'true';
 
-export type UrlCheck = { ok: true; url: string } | { ok: false; error: string };
+type UrlCheck = { ok: true; url: string } | { ok: false; error: string };
 
 function parseHttps(text: string): URL | null {
 	try {

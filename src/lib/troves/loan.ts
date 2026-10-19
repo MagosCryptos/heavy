@@ -56,7 +56,7 @@ export interface Loan {
 	redemptions: TroveRedemptions | null;
 }
 
-export interface TroveRedemptions {
+interface TroveRedemptions {
 	count: number;
 	/** The owner's last change to the loan, which the count starts from */
 	since: Date;

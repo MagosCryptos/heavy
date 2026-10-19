@@ -5,7 +5,7 @@ export type { Address };
 export type BranchId = 0 | 1 | 2;
 export type CollateralSymbol = 'ETH' | 'WSTETH' | 'RETH';
 
-export interface BranchContracts {
+interface BranchContracts {
 	ACTIVE_POOL: Address;
 	BORROWER_OPERATIONS: Address;
 	COLL_SURPLUS_POOL: Address;
@@ -84,7 +84,7 @@ export interface PoolStats {
 }
 
 // Batch delegation types
-export interface InterestRateChangeConstraints {
+interface InterestRateChangeConstraints {
 	minInterestRate: bigint;
 	maxInterestRate: bigint;
 	minInterestRateChangePeriod: bigint; // seconds between rate changes
@@ -103,7 +103,7 @@ export interface Delegate {
 // Governance types
 export type Vote = 'for' | 'against';
 
-export interface VoteAllocation {
+interface VoteAllocation {
 	vote: Vote | null;
 	value: bigint; // Voting power allocated (LQTY amount)
 	basisPoints: number; // Share of the stake as an integer, 0 to 10000 (5000 = 50%)

@@ -12,7 +12,7 @@ import { queryClient } from '#lib/utils/remote.svelte.js';
 import { beforeInvalidate } from '#lib/utils/invalidation.js';
 
 /** A figure whose read failed is null: unknown, not zero */
-export interface BranchFigures {
+interface BranchFigures {
 	/** TroveManager.getEntireBranchColl */
 	coll: bigint | null;
 	/** TroveManager.getEntireBranchDebt, interest accrued to now */

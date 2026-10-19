@@ -19,7 +19,7 @@ export function isLiveTroveStatus(status: TroveStatus): boolean {
 	return status === 'active' || status === 'redeemed';
 }
 
-export interface InterestBatch {
+interface InterestBatch {
 	id: string;
 	batchManager: string;
 	debt: string;

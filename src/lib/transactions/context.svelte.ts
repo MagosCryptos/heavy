@@ -26,7 +26,7 @@ import { invalidate, type DataTag } from '#lib/utils/invalidation.js';
 import { flowTitle } from './defineFlow.js';
 
 /** What a caller can attach to a flow when it starts it. */
-export interface StartFlowOptions {
+interface StartFlowOptions {
 	/**
 	 * Runs once, when the flow completes. That includes a completion through
 	 * retry(), after startFlow has already returned false, so a form reset

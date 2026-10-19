@@ -59,7 +59,7 @@ async function fetchAllInterestRateBrackets(): Promise<InterestRateBracket[]> {
 }
 
 /** What the chain says of one branch; null for a figure whose read failed */
-export interface BranchChainFigures {
+interface BranchChainFigures {
 	troveCount: number | null;
 	entireDebt: bigint | null;
 }

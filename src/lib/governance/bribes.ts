@@ -50,7 +50,7 @@ export function bribeScanWindow(currentEpoch: bigint): { start: number; end: num
 }
 
 /** What an initiative's bribe stands at for one epoch */
-export interface EpochBribe {
+interface EpochBribe {
 	epoch: number;
 	/** The account has claimed it already */
 	claimed: boolean;
@@ -60,7 +60,7 @@ export interface EpochBribe {
 	claimedVotes: bigint;
 }
 
-export interface BribeClaimInputs {
+interface BribeClaimInputs {
 	epoch: number;
 	/** The epoch now, and when it began */
 	currentEpoch: bigint;
@@ -164,7 +164,7 @@ export async function readEpochBribes(
 	return bribes;
 }
 
-export interface BribeScan {
+interface BribeScan {
 	account: Address;
 	/** The bribe initiatives, not just the ones currently voted for: a bribe voted for in a past epoch and since reset to 0 is still owed */
 	initiatives: Initiative[];

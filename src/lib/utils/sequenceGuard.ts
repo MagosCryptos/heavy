@@ -7,7 +7,7 @@
 // stale results are dropped. Mirrors the inline pattern in rpcHealth/redeem,
 // extracted so every store applies it the same way.
 
-export interface SequenceGuard {
+interface SequenceGuard {
 	/** Begin a new operation; returns its token. Any prior token is now stale. */
 	next(): number;
 	/** True if `token` is the most recently issued one. */

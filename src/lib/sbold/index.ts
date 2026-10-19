@@ -38,7 +38,7 @@ export interface SboldPosition {
 /**
  * SBOLD deposit preview
  */
-export interface SboldDepositPreview {
+interface SboldDepositPreview {
 	boldAmount: bigint; // Input BOLD amount
 	sboldAmount: bigint; // Shares to receive
 	feeAmount: bigint; // Entry fee
@@ -48,7 +48,7 @@ export interface SboldDepositPreview {
 /**
  * SBOLD redeem preview
  */
-export interface SboldRedeemPreview {
+interface SboldRedeemPreview {
 	sboldAmount: bigint; // Input sBOLD shares
 	boldAmount: bigint; // BOLD to receive
 }
