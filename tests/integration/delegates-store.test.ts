@@ -250,6 +250,22 @@ describe('DelegatesStore Integration', () => {
 			expect(delegates.knownDelegates).toBe(null);
 		});
 
+		it('keeps the list it has when a later read fails', async () => {
+			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
+			mockFetch.mockResolvedValueOnce({
+				ok: true,
+				json: () => Promise.resolve(mockKnownDelegatesData)
+			});
+			const { delegates } = await import('#lib/stores/delegates.svelte.js');
+			await vi.waitFor(() => expect(delegates.knownDelegates).not.toBe(null));
+
+			mockFetch.mockRejectedValueOnce(new Error('Network error'));
+			await delegates.fetchKnownDelegates();
+
+			expect(delegates.knownDelegatesError).toBe('Network error');
+			expect(delegates.knownDelegates).toEqual(mockKnownDelegatesData);
+		});
+
 		it('handles non-Error exceptions', async () => {
 			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
 			const { delegates } = await import('#lib/stores/delegates.svelte.js');

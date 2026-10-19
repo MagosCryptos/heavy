@@ -7,6 +7,7 @@ import { graphQuery, INTEREST_BATCHES } from '#lib/graphql/index.js';
 import type { InterestBatchesResponse } from '#lib/graphql/types.js';
 import { expectArray, fetchJson } from '#lib/utils/fetchJson.js';
 import { httpsUrl } from '#lib/utils/safeUrl.js';
+import { Remote } from '#lib/utils/remote.svelte.js';
 import { shortAddress } from '#lib/utils/format.js';
 
 // Schema for known delegates from external URL
@@ -63,9 +64,15 @@ function parseKnownDelegates(data: unknown): KnownDelegates {
 
 class DelegatesStore {
 	// Known delegates from external URL
-	knownDelegates = $state<KnownDelegates | null>(null);
-	knownDelegatesLoading = $state(false);
-	knownDelegatesError = $state<string | null>(null);
+	#known = new Remote<KnownDelegates>({
+		key: ['knownDelegates'],
+		read: () => fetchJson(KNOWN_DELEGATES_URL, { validate: parseKnownDelegates }),
+		label: 'fetch known delegates',
+		fallbackMessage: 'Failed to fetch'
+	});
+	knownDelegates = $derived(this.#known.current);
+	knownDelegatesLoading = $derived(this.#known.loading);
+	knownDelegatesError = $derived(this.#known.error?.message ?? null);
 
 	constructor() {
 		// Fetch known delegates on init if URL is configured. Guard against SSR
@@ -81,21 +88,11 @@ class DelegatesStore {
 	 */
 	async fetchKnownDelegates(): Promise<void> {
 		if (!KNOWN_DELEGATES_URL) {
-			this.knownDelegates = null;
+			this.#known.clear();
 			return;
 		}
 
-		this.knownDelegatesLoading = true;
-		this.knownDelegatesError = null;
-
-		try {
-			this.knownDelegates = await fetchJson(KNOWN_DELEGATES_URL, { validate: parseKnownDelegates });
-		} catch (error) {
-			this.knownDelegatesError = error instanceof Error ? error.message : 'Failed to fetch';
-			this.knownDelegates = null;
-		} finally {
-			this.knownDelegatesLoading = false;
-		}
+		await this.#known.fetch();
 	}
 
 	/**

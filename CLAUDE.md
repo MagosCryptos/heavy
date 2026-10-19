@@ -55,7 +55,7 @@ Uses Svelte 5 runes with class-based stores. Each store is a singleton class usi
 - `liquityStats.svelte.ts` - Liquity Stats API data (APRs, TVL)
 - `prices.svelte.ts` - Token prices
 - `stats.svelte.ts` - Protocol-wide statistics: each branch's debt and trove count come from TroveManager (the subgraph's brackets hold debt as last recorded, a fraction of a percent short), and the brackets serve the debt in front, the average rate and the rate chart
-- `delegates.svelte.ts` - Known delegates information
+- `delegates.svelte.ts` - Known delegates information: the list is a `Remote`, and a delegate's figures are read per branch and address by the callers (`fetchDelegates`, through `AsyncValue`), which is not a value a store keeps
 - `shutdown.svelte.ts` - Per-branch shutdown detection (`TroveManager.shutdownTime`)
 - `safetyMode.svelte.ts` - Per-branch TCR vs CCR (recovery-mode) detection
 - `rpcHealth.svelte.ts` / `subgraphHealth.svelte.ts` - Data-source health behind the RPC/subgraph-down banners. The subgraph's mirrors what the GraphQL client reports for each query (`graphql/status.ts`). The RPC's is a `getBlockNumber` check that decides when it is down, but the read transport reports every request (`web3/rpcStatus.ts`): one that came back clears the banner and spares the next check, one that couldn't reach the RPC (not a revert) asks for a check at once
