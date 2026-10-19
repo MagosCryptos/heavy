@@ -192,6 +192,52 @@ describe('TxContextStore', () => {
 		});
 	});
 
+	// startFlow's answer is whether the flow it started completed. A run that
+	// was left behind (the modal dismissed, another flow started) finishes
+	// whenever its wallet prompt does, and must not report the newer flow's end.
+	describe('startFlow result', () => {
+		const account = '0x1234' as const;
+		const request = (flowId: string) => ({ flowId, account }) as unknown as TxRequest;
+		const definition = (title: string, execute: TxStepDefinition['execute']) => ({
+			title,
+			getSteps: async () => [{ id: 'step1', label: 'Step 1', execute }],
+			getSuccessMessage: () => 'ok'
+		});
+		const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+		it('is true for a flow that completed', async () => {
+			const done = await txContext.startFlow(
+				request('adjustTrove'),
+				definition('Quick', async () => '0xaa')
+			);
+
+			expect(done).toBe(true);
+		});
+
+		it('is false for a flow left behind, whatever the flow after it did', async () => {
+			let sign: (hash: `0x${string}`) => void = () => {};
+			const abandoned = txContext.startFlow(
+				request('adjustTrove'),
+				definition('Abandoned', () => new Promise((resolve) => (sign = resolve)))
+			);
+			await tick();
+			txContext.dismiss();
+
+			const newer = await txContext.startFlow(
+				request('stakeLqty'),
+				definition('Newer', async () => '0xbb')
+			);
+			expect(newer).toBe(true);
+			expect(txContext.isComplete).toBe(true);
+
+			// The wallet answers the first prompt only now
+			sign('0xaa');
+
+			await expect(abandoned).resolves.toBe(false);
+			expect(txContext.flow?.title).toBe('Newer');
+		});
+	});
+
 	describe('step outcomes', () => {
 		const account = '0x1234' as const;
 

@@ -231,7 +231,7 @@ class TxContextStore {
 		// it settles into `status: 'error'` — and it can still complete later
 		// through retry(), so a caller that refreshes state or clears a form
 		// passes `onSuccess` instead of branching on this.
-		return this.isComplete;
+		return flow.status === 'success';
 	}
 
 	/**
