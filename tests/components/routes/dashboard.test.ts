@@ -237,6 +237,25 @@ describe('dashboard loan cards', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The cell set a maximum of two decimals and no minimum: $2,413.50 showed
+	// as $2,413.5 beside $3,019.09
+	it(
+		'shows a price with two decimals, also when the second is a zero',
+		async () => {
+			price = 2413.5;
+			const target = await mountPage();
+
+			const row = [...target.querySelectorAll('tbody tr')].find((el) =>
+				el.textContent?.includes('Lido Staked ETH')
+			);
+			const priceCell = [...row!.querySelectorAll('td')]
+				.map((td) => td.textContent?.trim())
+				.find((text) => text?.startsWith('$'));
+			expect(priceCell).toBe('$2,413.50');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// A failed subgraph query rendered as "You don't have any positions yet"
 	it(
 		'says the loans couldn’t be loaded instead of saying there are none',

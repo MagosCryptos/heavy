@@ -19,7 +19,7 @@
 	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/sbold/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { buildLoanView } from '#lib/troves/loanView.js';
-	import { formatTvl } from '#lib/utils/format.js';
+	import { formatNumber, formatTvl } from '#lib/utils/format.js';
 	import { httpsUrl } from '#lib/utils/safeUrl.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { fetchAirdropVaults, isAirdropVaultsEnabled } from '#lib/earn/airdropVaults.js';
@@ -293,7 +293,7 @@
 							</td>
 							<td>
 								{#if coll.price !== undefined}
-									${coll.price.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+									${formatNumber(coll.price)}
 									<StalePriceNote symbol={coll.symbol as CollateralSymbol} />
 								{:else if prices.loading}
 									<LoadingSpinner size="sm" />

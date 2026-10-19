@@ -29,7 +29,7 @@ Scenario('a visitor looks through every page', async ({ I }) => {
 	I.see('Dashboard');
 	I.see('Total BOLD Minted');
 	I.see('Connect your wallet to view your positions');
-	I.waitForRowText('Ethereum', /\$\d[\d,]*(\.\d{1,2})?/);
+	I.waitForRowText('Ethereum', /\$[\d,]+\.\d\d/);
 	I.waitForRowText('Rocket Pool ETH', '83.3%');
 
 	// The shell. A copy served from a shared gateway path warns first, and the

@@ -65,7 +65,7 @@ Scenario('the subgraph going down is flagged, and the app reads the chain', asyn
 	I.amOnPage('/');
 	I.waitForText(SUBGRAPH_DOWN_WARNING, LIVE_READS_SEC);
 	// What the chain answers on its own is still there
-	I.waitForRowText('Ethereum', /\$\d[\d,]*(\.\d{1,2})?/);
+	I.waitForRowText('Ethereum', /\$[\d,]+\.\d\d/);
 
 	I.click('Earn', NAVIGATION);
 	I.seeCurrentPathEquals(`${PREFIX}/earn/`);
