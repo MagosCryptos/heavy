@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import type { FormattedTrove } from '#lib/graphql/index.js';
+import type { Loan } from '#lib/troves/loan.js';
 import type { LoanView } from '#lib/troves/loanView.js';
 import type { BranchTotals } from '#lib/utils/ccr.js';
 import type { BranchId } from '#lib/types/index.js';
@@ -18,7 +18,7 @@ const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
 const E18 = 10n ** 18n;
 
 // 10 ETH against 10,000 BOLD at $2,000: 2x
-function makeTrove(overrides: Partial<FormattedTrove> = {}): FormattedTrove {
+function makeTrove(overrides: Partial<Loan> = {}): Loan {
 	return {
 		id: '0:123',
 		troveId: '123',
@@ -42,7 +42,7 @@ function makeTrove(overrides: Partial<FormattedTrove> = {}): FormattedTrove {
 	};
 }
 
-function makeLoan(trove: FormattedTrove): LoanView {
+function makeLoan(trove: Loan): LoanView {
 	return {
 		id: trove.id,
 		troveId: trove.troveId,
@@ -642,7 +642,7 @@ describe('loan leverage page', () => {
 		const BATCH_ALERT = 'Not enough collateral for a batch';
 		const batched = () =>
 			makeTrove({ isInBatch: true, batchManager: '0x3333333333333333333333333333333333333333' });
-		const levered = async (trove: FormattedTrove, bold: bigint) => {
+		const levered = async (trove: Loan, bold: bigint) => {
 			mockQuoteLeverageChange.mockResolvedValue({ boldAmount: bold * E18, priceImpact: 0 });
 			const target = await mountPage(trove);
 			setLeverage(target, '3');

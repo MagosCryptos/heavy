@@ -1,13 +1,13 @@
 <script lang="ts" module>
 	import { setContext, getContext } from 'svelte';
-	import type { FormattedTrove } from '#lib/graphql/index.js';
+	import type { Loan } from '#lib/troves/loan.js';
 	import type { LoanView } from '#lib/troves/loanView.js';
 	import type { LoanMode } from '#lib/utils/loanMode.js';
 
 	const LOAN_CONTEXT_KEY = 'loan';
 
 	export interface LoanContext {
-		trove: FormattedTrove | null;
+		trove: Loan | null;
 		loan: LoanView;
 		/** Whether the leverage zapper can lever this loan; null while unknown */
 		leverable: boolean | null;

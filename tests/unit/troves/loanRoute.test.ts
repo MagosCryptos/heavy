@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { FormattedTrove } from '#lib/graphql/index.js';
+import type { Loan } from '#lib/troves/loan.js';
 import {
 	loanLinkOf,
 	namesLoanByTrove,
@@ -22,7 +22,7 @@ import {
 
 const WAD = 10n ** 18n;
 
-function trove(overrides: Partial<FormattedTrove>): FormattedTrove {
+function trove(overrides: Partial<Loan>): Loan {
 	return {
 		id: '0:1',
 		troveId: '1',

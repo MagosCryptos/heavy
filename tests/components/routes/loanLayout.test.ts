@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { FormattedTrove } from '#lib/graphql/index.js';
+import type { Loan } from '#lib/troves/loan.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 
@@ -11,7 +11,7 @@ import { landFlow } from '../../mocks/flowLanded.js';
 
 const WAD = 10n ** 18n;
 
-function makeTrove(overrides: Partial<FormattedTrove>): FormattedTrove {
+function makeTrove(overrides: Partial<Loan>): Loan {
 	return {
 		id: '0:1',
 		troveId: '1',

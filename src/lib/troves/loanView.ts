@@ -1,12 +1,12 @@
 // Loan view model for the /loan routes
 //
-// FormattedTrove carries raw 18-decimal bigints and subgraph identifiers;
+// Loan carries raw 18-decimal bigints and subgraph identifiers;
 // the loan pages need display numbers, the numeric trove id for on-chain
 // calls (the subgraph `id` is a composite string BigInt() cannot parse),
 // and the branch id under its tx-layer name. Values here are display-only
 // precision — never convert them back into on-chain amounts.
 
-import type { FormattedTrove } from '#lib/graphql/index.js';
+import type { Loan } from './loan.js';
 import type { BranchId } from '#lib/types/index.js';
 import {
 	getBranchMCR,
@@ -36,7 +36,7 @@ export interface LoanView {
 	riskLevel: RiskBadgeLevel | null;
 }
 
-export function buildLoanView(trove: FormattedTrove, price: number | undefined): LoanView {
+export function buildLoanView(trove: Loan, price: number | undefined): LoanView {
 	const collateralAmount = Number(trove.deposit) / 1e18;
 	const debtAmount = Number(trove.debt) / 1e18;
 	// Without a live price, LTV and risk are unknown — surface that rather

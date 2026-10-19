@@ -2,12 +2,7 @@
 // of it. Shared by the troves store (the connected account) and
 // readAccountTroves (any account).
 
-import {
-	formatTrove,
-	type FormattedTrove,
-	type Trove,
-	type TroveStatus
-} from '#lib/graphql/index.js';
+import type { Trove, TroveStatus } from '#lib/graphql/index.js';
 import {
 	getLatestTroveData,
 	getTroveBatchManager,
@@ -20,6 +15,7 @@ import {
 import { BRANCHES, toBranchId } from '#lib/web3/env.js';
 import type { BranchId } from '#lib/types/index.js';
 import type { OwnerTrove, OwnerTroves } from './chainIndex.js';
+import { indexedLoan, type Loan } from './loan.js';
 
 // Collateral symbols by branch, for formatting
 const COLLATERAL_SYMBOLS = BRANCHES.map((branch) => branch.symbol);
@@ -124,8 +120,8 @@ export function knownBranchTroves(rows: Trove[]): Trove[] {
  * isZombie stays null ("unknown"). The collateral ratio is left to the
  * caller, which has the price.
  */
-export function formatLive(trove: Trove, state: LiveState): FormattedTrove {
-	const indexed = formatTrove(trove, COLLATERAL_SYMBOLS);
+export function formatLive(trove: Trove, state: LiveState): Loan {
+	const indexed = indexedLoan(trove, COLLATERAL_SYMBOLS);
 	const key = liveKey(indexed.collateralIndex, indexed.troveId);
 	const live = state.liveData[key];
 	const liveManager = state.batchManagers[key];

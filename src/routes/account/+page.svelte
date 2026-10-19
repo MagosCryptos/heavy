@@ -16,7 +16,8 @@
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
 	import { BRANCHES, readTokenBalances } from '#lib/web3/index.js';
-	import { isLiveTroveStatus, type FormattedTrove } from '#lib/graphql/index.js';
+	import { isLiveTroveStatus } from '#lib/graphql/index.js';
+	import type { Loan } from '#lib/troves/loan.js';
 	import { readAccountTroves } from '#lib/troves/accountTroves.js';
 	import { readEarnPositions } from '#lib/earn/positions.js';
 	import { readGovernanceUserState, votingPowerShare } from '#lib/governance/userState.js';
@@ -123,7 +124,7 @@
 	const troveList = $derived(loans.current?.troves ?? []);
 	const liquidatedLoans = $derived(troveList.filter((t) => t.status === 'liquidated'));
 
-	function loanHref(trove: FormattedTrove) {
+	function loanHref(trove: Loan) {
 		return isOwn
 			? resolve('loan/colldebt/') + `?coll=${trove.collateralIndex}&trove=${trove.troveId}`
 			: getTroveNftExplorerUrl(trove.collateralIndex, trove.troveId);

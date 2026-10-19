@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { FormattedTrove } from '#lib/graphql/index.js';
+import type { Loan } from '#lib/troves/loan.js';
 import type { LoanView } from '#lib/troves/loanView.js';
 import type { BranchTotals } from '#lib/utils/ccr.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
@@ -14,7 +14,7 @@ const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
 const WAD = 10n ** 18n;
 
 // 10 ETH against 10,000 BOLD at $2,000: 200%
-function makeTrove(overrides: Partial<FormattedTrove> = {}): FormattedTrove {
+function makeTrove(overrides: Partial<Loan> = {}): Loan {
 	return {
 		id: '0:123',
 		troveId: '123',
@@ -38,7 +38,7 @@ function makeTrove(overrides: Partial<FormattedTrove> = {}): FormattedTrove {
 	};
 }
 
-function makeLoan(trove: FormattedTrove): LoanView {
+function makeLoan(trove: Loan): LoanView {
 	return {
 		id: trove.id,
 		troveId: trove.troveId,

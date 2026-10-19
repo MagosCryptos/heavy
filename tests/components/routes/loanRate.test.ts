@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { parseEther } from 'viem';
-import type { FormattedTrove } from '#lib/graphql/index.js';
+import type { Loan } from '#lib/troves/loan.js';
 import type { BranchTotals } from '#lib/utils/ccr.js';
 import type { LoanView } from '#lib/troves/loanView.js';
 import type { BranchId, Delegate } from '#lib/types/index.js';
@@ -31,7 +31,7 @@ const delegate: Delegate = {
 	}
 };
 
-function makeTrove(overrides: Partial<FormattedTrove> = {}): FormattedTrove {
+function makeTrove(overrides: Partial<Loan> = {}): Loan {
 	return {
 		id: '0:123',
 		troveId: '123',
@@ -56,7 +56,7 @@ function makeTrove(overrides: Partial<FormattedTrove> = {}): FormattedTrove {
 	};
 }
 
-function makeLoan(trove: FormattedTrove): LoanView {
+function makeLoan(trove: Loan): LoanView {
 	return {
 		id: trove.id,
 		troveId: trove.troveId,
@@ -86,7 +86,7 @@ let cleanup: (() => void) | null = null;
 // Mounting a route page pulls the whole form tree.
 const MOUNT_TEST_TIMEOUT = 30_000;
 
-async function mountPage(trove: FormattedTrove, context: Record<string, unknown> = {}) {
+async function mountPage(trove: Loan, context: Record<string, unknown> = {}) {
 	const { mount, unmount } = await import('svelte');
 	const Page = (await import('../../../src/routes/loan/rate/+page.svelte')).default;
 

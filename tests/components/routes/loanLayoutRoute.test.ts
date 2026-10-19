@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { FormattedTrove } from '#lib/graphql/index.js';
+import type { Loan } from '#lib/troves/loan.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
@@ -12,7 +12,7 @@ import type { StoresMock } from '../../mocks/storesMock.js';
 const WAD = 10n ** 18n;
 const ACCOUNT = '0x1111111111111111111111111111111111111111';
 
-function makeTrove(overrides: Partial<FormattedTrove>): FormattedTrove {
+function makeTrove(overrides: Partial<Loan>): Loan {
 	return {
 		id: '0:1',
 		troveId: '1',
@@ -53,7 +53,7 @@ const zombieLoan = makeTrove({
 });
 
 interface TrovesState {
-	troves: FormattedTrove[];
+	troves: Loan[];
 	source: 'subgraph' | 'chain';
 	loading: boolean;
 }

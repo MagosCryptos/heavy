@@ -6,7 +6,6 @@ import {
 	isLiveTroveStatus,
 	TROVES_BY_ACCOUNT,
 	troveBranch,
-	type FormattedTrove,
 	type TrovesByAccountResponse
 } from '#lib/graphql/index.js';
 import type { Address } from '#lib/types/index.js';
@@ -19,11 +18,12 @@ import {
 	liveState,
 	readLive
 } from './live.js';
+import type { Loan } from './loan.js';
 import { findUnindexed, type Unindexed } from './unindexed.js';
 
 export interface AccountTroves {
 	/** Live figures laid over the subgraph's */
-	troves: FormattedTrove[];
+	troves: Loan[];
 	/** 'chain' when the subgraph failed and the chain listed them */
 	source: 'subgraph' | 'chain';
 	/** How many neither the subgraph nor the chain scans listed */

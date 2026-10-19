@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { buildLoanView } from '#lib/troves/loanView.js';
-import type { FormattedTrove } from '#lib/graphql/index.js';
+import type { Loan } from '#lib/troves/loan.js';
 
 const WAD = 10n ** 18n;
 
-function makeTrove(overrides: Partial<FormattedTrove> = {}): FormattedTrove {
+function makeTrove(overrides: Partial<Loan> = {}): Loan {
 	return {
 		id: '1-0xabc123-42',
 		troveId: '42',

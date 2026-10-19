@@ -3,7 +3,8 @@
 // to show it, and which tabs it has. The layout (745 lines) held all of it
 // among its markup, with none of it tested.
 
-import { isLiveTroveStatus, type FormattedTrove } from '#lib/graphql/index.js';
+import { isLiveTroveStatus } from '#lib/graphql/index.js';
+import type { Loan } from './loan.js';
 import type { LoanMode } from '#lib/utils/loanMode.js';
 
 /**
@@ -30,10 +31,7 @@ export function namesLoanByTrove(link: LoanLink): boolean {
  * one. The list is sorted by last update, so its first entry is often a loan
  * that was just closed. Null when the link names a loan the list lacks.
  */
-export function selectLoan(
-	troves: readonly FormattedTrove[],
-	link: LoanLink
-): FormattedTrove | null {
+export function selectLoan(troves: readonly Loan[], link: LoanLink): Loan | null {
 	if (link.coll !== null && link.trove !== null) {
 		const branch = Number(link.coll);
 		return troves.find((t) => t.collateralIndex === branch && t.troveId === link.trove) ?? null;
@@ -48,7 +46,7 @@ export interface LinkedLoanLookup {
 	source: 'subgraph' | 'chain';
 	loading: boolean;
 	/** The loan the link selected from the list, if it did */
-	selected: FormattedTrove | null;
+	selected: Loan | null;
 	link: LoanLink;
 	/** The key of the last loan looked up, so a loan is looked up once */
 	lastKey: string | null;

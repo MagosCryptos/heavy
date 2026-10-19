@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { FormattedTrove } from '#lib/graphql/index.js';
+import type { Loan } from '#lib/troves/loan.js';
 import type { LiquityStats } from '#lib/types/index.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 
@@ -14,7 +14,7 @@ const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
 const WAD = 10n ** 18n;
 
 // 5 wstETH against 8,500 BOLD
-const trove: FormattedTrove = {
+const trove: Loan = {
 	id: '1:42',
 	troveId: '42',
 	collateralIndex: 1,
@@ -38,7 +38,7 @@ const trove: FormattedTrove = {
 let price: number | undefined;
 let stale: string[] = [];
 let trovesError: Error | null = null;
-let activeTroves: FormattedTrove[] = [];
+let activeTroves: Loan[] = [];
 let stats: Partial<LiquityStats> | null = null;
 let trovesSource: 'subgraph' | 'chain' = 'subgraph';
 let unlistedCount = 0;

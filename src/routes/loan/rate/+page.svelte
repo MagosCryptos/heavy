@@ -5,7 +5,7 @@
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { wallet, prices, safetyMode, protocolStats, delegates } from '#lib/stores/index.js';
 	import type { Address, CollateralSymbol, Delegate } from '#lib/types/index.js';
-	import type { FormattedTrove } from '#lib/graphql/index.js';
+	import type { Loan } from '#lib/troves/loan.js';
 	import {
 		txContext,
 		FlowAction,
@@ -155,7 +155,7 @@
 	// re-parsing the displayed percentage misses the contract's equality test by
 	// a few wei and the fee comes back. getLatestTroveData reports a batched
 	// trove's rate as the batch's, so the trove's own bigint is that value.
-	function removeFromBatchRate(trove: FormattedTrove, keep: boolean, rate: bigint): bigint {
+	function removeFromBatchRate(trove: Loan, keep: boolean, rate: bigint): bigint {
 		return keep ? trove.interestRate : rate;
 	}
 

@@ -5,8 +5,7 @@ import {
 	troveBranch,
 	type TroveStatus,
 	type Trove,
-	type TrovesByAccountResponse,
-	type FormattedTrove
+	type TrovesByAccountResponse
 } from '#lib/graphql/index.js';
 import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import { TROVE_STATUS_ZOMBIE, type LatestTroveData } from '#lib/troves/troveData.js';
@@ -25,6 +24,7 @@ import {
 	troveIdHex,
 	type LiveRead
 } from '#lib/troves/live.js';
+import type { Loan } from '#lib/troves/loan.js';
 import { findUnindexed, type Unindexed } from '#lib/troves/unindexed.js';
 import { registerAccountStore } from './accountStores.js';
 import { onInvalidate } from '#lib/utils/invalidation.js';
@@ -108,9 +108,7 @@ class TrovesStore {
 
 	// Live figures where they have landed; the indexed ones until then, so the
 	// position still renders before the reads land
-	troves = $derived.by<FormattedTrove[]>(() =>
-		this.rawTroves.map((trove) => formatLive(trove, this))
-	);
+	troves = $derived.by<Loan[]>(() => this.rawTroves.map((trove) => formatLive(trove, this)));
 
 	// Troves that still exist on-chain. Includes `redeemed`: the subgraph sets
 	// that on any redemption, partial or full, so filtering it out hides loans
@@ -344,7 +342,7 @@ class TrovesStore {
 	/**
 	 * Get active trove for a specific collateral (assumes one per collateral)
 	 */
-	getActiveTroveByCollateral(collateralSymbol: string): FormattedTrove | undefined {
+	getActiveTroveByCollateral(collateralSymbol: string): Loan | undefined {
 		return this.activeTroves.find((t) => t.collateralSymbol === collateralSymbol);
 	}
 
