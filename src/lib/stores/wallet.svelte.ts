@@ -7,7 +7,7 @@ import {
 	hasAuthorizedInjectedWallet,
 	type WalletStack
 } from '#lib/web3/index.js';
-import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
+import { Remote } from '#lib/utils/remote.svelte.js';
 import { shortAddress as short } from '#lib/utils/format.js';
 
 // Svelte 5 runes-based wallet store
@@ -19,8 +19,17 @@ class WalletStore {
 	isConnecting = $state(false);
 	isReconnecting = $state(false);
 
-	// Balance state
-	ethBalance = $state<bigint | undefined>(undefined);
+	// The connected account's ETH. An account change clears it, which also
+	// drops a read in progress for the account left. A failed read leaves
+	// nothing, since the borrow and multiply pages check gas against it.
+	#balance = new Remote<bigint, Address>({
+		key: ['ethBalance'],
+		read: async (_previous, address) => (await getBalance(wagmiConfig, { address })).value,
+		label: 'fetch ETH balance',
+		fallbackMessage: 'Failed to fetch ETH balance',
+		dropOnFailure: true
+	});
+	ethBalance = $derived(this.#balance.current ?? undefined);
 
 	// Derived state
 	shortAddress = $derived(this.address ? short(this.address) : undefined);
@@ -28,10 +37,6 @@ class WalletStore {
 	formattedEthBalance = $derived(
 		this.ethBalance !== undefined ? (Number(this.ethBalance) / 1e18).toFixed(4) : undefined
 	);
-
-	// Latest-wins guard so a slow balance fetch for a prior address can't
-	// overwrite a newer one on rapid account changes.
-	#balanceGuard = createSequenceGuard();
 
 	// Subscribers notified when the signer or network actually changes.
 	// Anything holding work prepared for a specific account/chain (an in-flight
@@ -136,8 +141,7 @@ class WalletStore {
 			// the gas checks on the borrow and multiply pages, so it goes at
 			// once rather than when the new account's lands (a disconnect from
 			// the wallet itself never fetches one).
-			this.#balanceGuard.invalidate();
-			this.ethBalance = undefined;
+			this.#balance.clear();
 		}
 		if (signerChanged) {
 			for (const callback of this.#contextChangeCallbacks) callback();
@@ -165,32 +169,16 @@ class WalletStore {
 	async disconnectWallet() {
 		const stack = await this.#stack;
 		if (stack) await disconnect(stack.config);
-		this.#balanceGuard.invalidate();
-		this.ethBalance = undefined;
+		this.#balance.clear();
 	}
 
 	/**
 	 * Fetch ETH balance for connected address
 	 */
 	async fetchEthBalance() {
-		if (!this.address) {
-			this.#balanceGuard.invalidate();
-			this.ethBalance = undefined;
-			return;
-		}
+		if (!this.address) return;
 
-		const token = this.#balanceGuard.next();
-		try {
-			const balance = await getBalance(wagmiConfig, {
-				address: this.address
-			});
-			if (!this.#balanceGuard.isCurrent(token)) return;
-			this.ethBalance = balance.value;
-		} catch (error) {
-			if (!this.#balanceGuard.isCurrent(token)) return;
-			console.error('Failed to fetch ETH balance:', error);
-			this.ethBalance = undefined;
-		}
+		await this.#balance.fetch(this.address);
 	}
 }
 

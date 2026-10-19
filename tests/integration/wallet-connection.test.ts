@@ -211,6 +211,33 @@ describe('Wallet Connection Integration', () => {
 			expect(wallet.formattedEthBalance).toBe('1.0000');
 		});
 
+		it('reads no balance without an account', async () => {
+			vi.resetModules();
+			const { getBalance } = await import('@wagmi/core');
+			const wallet = await loadWallet();
+			vi.mocked(getBalance).mockClear();
+
+			await wallet.fetchEthBalance();
+
+			expect(getBalance).not.toHaveBeenCalled();
+			expect(wallet.ethBalance).toBeUndefined();
+		});
+
+		it('shows no balance when a later read of it fails', async () => {
+			vi.resetModules();
+			const { getBalance } = await import('@wagmi/core');
+			const wallet = await loadWallet();
+			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			expect(wallet.ethBalance).toBe(1000000000000000000n);
+
+			vi.mocked(getBalance).mockRejectedValueOnce(new Error('rpc down'));
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			await wallet.fetchEthBalance();
+
+			expect(wallet.ethBalance).toBeUndefined();
+		});
+
 		it('clears balance on disconnect', async () => {
 			vi.resetModules();
 			const wallet = await loadWallet();
