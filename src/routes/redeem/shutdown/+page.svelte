@@ -94,7 +94,7 @@
 			const branchId = activeBranch?.branchId;
 			return branchId === undefined ? null : () => fetchRedeemableTroves(branchId);
 		},
-		{ label: 'fetch redeemable troves' }
+		{ label: 'fetch redeemable troves', invalidatedBy: 'branches' }
 	);
 	const redeemableTroves = $derived(redeemable.current ?? []);
 	const trovesState = $derived(
@@ -169,7 +169,6 @@
 					redeemInput.reset();
 					selected.clear();
 					isManualMode = false;
-					redeemable.refresh();
 				}
 			});
 		});

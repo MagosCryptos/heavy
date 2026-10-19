@@ -4,18 +4,23 @@
 
 import { wallet } from '#lib/stores/index.js';
 import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+import type { DataTag } from '#lib/utils/invalidation.js';
 import type { Address } from '#lib/types/index.js';
 
-/** `label` is what a failure is logged as: `Failed to <label>:` */
+/**
+ * `label` is what a failure is logged as: `Failed to <label>:`. `invalidatedBy`
+ * is what reads it again after a transaction that changes it.
+ */
 export function walletValue<T>(
 	label: string,
-	read: (account: Address) => Promise<T>
+	read: (account: Address) => Promise<T>,
+	invalidatedBy?: DataTag | readonly DataTag[]
 ): AsyncValue<T> {
 	return new AsyncValue<T>(
 		() => {
 			const account = wallet.address;
 			return account ? () => read(account) : null;
 		},
-		{ label }
+		{ label, invalidatedBy }
 	);
 }

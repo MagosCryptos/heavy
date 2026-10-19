@@ -270,10 +270,11 @@
 
 			const flowDef = getAllocateVotingPowerFlowDefinition(request);
 			await txContext.startFlow(request, flowDef, {
-				// Re-seed the form from the new on-chain state. On failure the
-				// user's edits stay, so they can retry.
-				onSuccess: async () => {
-					await governance.fetchUserState(account);
+				// Re-seed the form from the new on-chain state, once the stake
+				// data has been read again. On failure the user's edits stay,
+				// so they can retry.
+				onSuccess: async (refreshed) => {
+					await refreshed;
 					userEdited = false;
 				}
 			});

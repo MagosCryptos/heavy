@@ -221,11 +221,7 @@ describe('legacy page', () => {
 			closeOf(eth!).click();
 
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
-			const [request, definition, options] = startFlow.mock.calls[0]! as [
-				unknown,
-				{ title: string },
-				{ onSuccess: () => void }
-			];
+			const [request, definition] = startFlow.mock.calls[0]! as [unknown, { title: string }];
 			expect(request).toEqual({
 				flowId: 'legacyCloseTrove',
 				account: ACCOUNT,
@@ -233,9 +229,6 @@ describe('legacy page', () => {
 				troveId: '0x65e4'
 			});
 			expect(definition.title).toBe('Close Legacy Loan');
-			// A confirmed close reads the positions again
-			options.onSuccess();
-			expect(legacy.fetch).toHaveBeenLastCalledWith(ACCOUNT);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

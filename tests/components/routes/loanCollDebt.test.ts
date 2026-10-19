@@ -3,6 +3,7 @@ import type { FormattedTrove } from '#lib/graphql/index.js';
 import type { LoanView } from '#lib/troves/loanView.js';
 import type { BranchTotals } from '#lib/utils/ccr.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
+import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * The Update Loan tab previews the position a collateral or debt change
@@ -266,10 +267,11 @@ describe('loan update tab', () => {
 
 	// The debt grows by the fee too, and the protocol checks the collateral
 	// ratio against the debt with it
-	// What a confirmed update changes on this page: the form, the collateral
-	// balance it spent (Add reads no BOLD balance), and the loan's figures
+	// What a confirmed update changes on this page: the form, and the collateral
+	// balance it spent (Add reads no BOLD balance). The loan's figures are read
+	// again by the troves store (troves-store.test.ts), which the flow names.
 	it(
-		'clears the form and reads the balance and the loan again once the update is confirmed',
+		'clears the form and reads the balance again once the update is confirmed',
 		async () => {
 			const target = await mountPage();
 			fill(target, ['1', '']);
@@ -280,14 +282,12 @@ describe('loan update tab', () => {
 			await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
 
 			const web3 = await import('#lib/web3/index.js');
-			const { troves } = await import('#lib/stores/index.js');
 			const reads = vi.mocked(web3.readCollateralBalance).mock.calls.length;
-			mockStartFlow.mock.calls[0]![2].onSuccess();
+			await landFlow(mockStartFlow.mock.calls[0]);
 
 			await vi.waitFor(() =>
 				expect(vi.mocked(web3.readCollateralBalance).mock.calls.length).toBe(reads + 1)
 			);
-			expect(troves.fetchLiveData).toHaveBeenCalledTimes(1);
 			expect(inputs(target).map((input) => input.value)).toEqual(['', '']);
 		},
 		MOUNT_TEST_TIMEOUT

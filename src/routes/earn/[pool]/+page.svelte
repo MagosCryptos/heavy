@@ -76,9 +76,9 @@
 	// the collateral gain isn't stranded in stashedColl.
 	let claimRewardsChecked = $state(true);
 
-	// User's BOLD balance backs the deposit Max button and its ceiling;
-	// refreshed after a deposit so Max never serves a stale balance.
-	const boldBalance = walletValue('fetch BOLD balance', readBoldBalance);
+	// User's BOLD balance backs the deposit Max button and its ceiling; read
+	// again after a transaction, so Max never serves a stale balance.
+	const boldBalance = walletValue('fetch BOLD balance', readBoldBalance, 'balances');
 
 	// What the user typed, parsed exactly; null when it isn't a number
 	const depositWei = $derived(parseDecimal(depositAmount));
@@ -165,8 +165,6 @@
 			await txContext.startFlow(request, flowDef, {
 				onSuccess: () => {
 					depositAmount = '';
-					positions.fetchEarnPositions();
-					boldBalance.refresh();
 				}
 			});
 		});
@@ -189,8 +187,6 @@
 				onSuccess: () => {
 					withdrawAmount = '';
 					claimRewardsChecked = true;
-					positions.fetchEarnPositions();
-					boldBalance.refresh();
 				}
 			});
 		});
@@ -199,13 +195,6 @@
 	async function handleClaim() {
 		const account = wallet.address;
 		if (!account || !hasRewards) return;
-		// A claim pays the BOLD yield into the wallet, which the deposit
-		// tab's balance and Max show
-		const onSuccess = () => {
-			positions.fetchEarnPositions();
-			boldBalance.refresh();
-		};
-
 		await submit.run('claim', async () => {
 			// Which entrypoint works is decided by the RECORDED deposit
 			// (deposits[user].initialValue), not the compounded one:
@@ -222,7 +211,7 @@
 					account,
 					branchId
 				};
-				await txContext.startFlow(request, getEarnClaimFlowDefinition(request), { onSuccess });
+				await txContext.startFlow(request, getEarnClaimFlowDefinition(request));
 			} else {
 				// No recorded deposit: the rewards are stashed collateral from a
 				// prior full exit; withdrawFromSP would revert _requireUserHasDeposit,
@@ -232,9 +221,7 @@
 					account,
 					branchId
 				};
-				await txContext.startFlow(request, getEarnClaimCollFlowDefinition(request), {
-					onSuccess
-				});
+				await txContext.startFlow(request, getEarnClaimCollFlowDefinition(request));
 			}
 		});
 	}
@@ -250,9 +237,7 @@
 				branchId
 			};
 			const flowDef = getEarnCompoundFlowDefinition(request);
-			await txContext.startFlow(request, flowDef, {
-				onSuccess: () => positions.fetchEarnPositions()
-			});
+			await txContext.startFlow(request, flowDef);
 		});
 	}
 </script>

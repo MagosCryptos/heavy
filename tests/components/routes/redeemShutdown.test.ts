@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { StoresMock } from '../../mocks/storesMock.js';
+import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * The shutdown (urgent) redemption page, which had no tests. It picks the
@@ -129,7 +130,7 @@ describe('shutdown redemption page', () => {
 				vi.mocked(web3.readBoldBalance).mock.calls.length,
 				vi.mocked(tx.fetchRedeemableTroves).mock.calls.length
 			];
-			mockStartFlow.mock.calls[0][2].onSuccess();
+			await landFlow(mockStartFlow.mock.calls[0]);
 
 			await vi.waitFor(() => {
 				expect(vi.mocked(web3.readBoldBalance).mock.calls.length).toBe(reads[0]! + 1);

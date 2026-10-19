@@ -3,7 +3,7 @@
 	import { Amount, RiskBadge, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Tabs, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
-	import { wallet, prices, troves, safetyMode } from '#lib/stores/index.js';
+	import { wallet, prices, safetyMode } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		getBranchMCR,
@@ -193,14 +193,14 @@
 				? () => readCollateralBalance(bid, account)
 				: null;
 		},
-		{ label: 'fetch collateral balance' }
+		{ label: 'fetch collateral balance', invalidatedBy: 'balances' }
 	);
 	const boldBalance = new AsyncValue(
 		() => {
 			const account = wallet.address;
 			return account && hasTrove && mode === 'remove' ? () => readBoldBalance(account) : null;
 		},
-		{ label: 'fetch BOLD balance' }
+		{ label: 'fetch BOLD balance', invalidatedBy: 'balances' }
 	);
 
 	const collateralError = $derived.by(() => {
@@ -351,19 +351,13 @@
 
 			const flowDef = getAdjustTroveFlowDefinition(request);
 			// Only once the flow succeeds, Retry included: a failed flow keeps
-			// the user's input
+			// the user's input. The position and the balances are read again by
+			// themselves (adjustTrove in transactions/invalidations.ts).
 			await txContext.startFlow(request, flowDef, {
 				onSuccess: () => {
 					collateralAmount = '';
 					debtAmount = '';
 					acknowledged = false;
-					collateralBalance.refresh();
-					boldBalance.refresh();
-					// Re-read the position on-chain. Leaving the pre-transaction
-					// figures on screen invites a second adjustment computed from
-					// balances that no longer exist; going through the subgraph
-					// instead would show stale data until indexing catches up.
-					return troves.fetchLiveData();
 				}
 			});
 		});

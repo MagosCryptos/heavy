@@ -4,7 +4,7 @@
 	import { Amount, TokenAmount } from '#lib/components/display/index.js';
 	import { Button, Checkbox, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
-	import { wallet, prices, troves, safetyMode, shutdown } from '#lib/stores/index.js';
+	import { wallet, prices, safetyMode, shutdown } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		txContext,
@@ -218,11 +218,6 @@
 		const account = wallet.address;
 		if (!account || !confirmed || !hasTrove || boldShort || ccrBlock) return;
 
-		// Re-read the loan on-chain once it is closed, Retry included. The
-		// subgraph keeps listing it as active until it indexes the close, and
-		// the loan page would go on offering to adjust it.
-		const onSuccess = () => troves.fetchLiveData();
-
 		closeError = '';
 		await submit.run('close', async () => {
 			// Build the request from the chain as it is now, not as the page read
@@ -253,7 +248,6 @@
 				const flowDef = getCloseLeverageFlowDefinition(request);
 				const symbol = loan.collateralSymbol;
 				await txContext.startFlow(request, flowDef, {
-					onSuccess,
 					// A close can't be undone: what leaves and what comes back, once more
 					review: [
 						{ label: 'Debt repaid', value: `${amountOf(latest.entireDebt, 2)} BOLD` },
@@ -288,7 +282,6 @@
 				const flowDef = getCloseTroveFlowDefinition(request);
 				const symbol = loan.collateralSymbol;
 				await txContext.startFlow(request, flowDef, {
-					onSuccess,
 					review: [
 						{
 							label: 'Debt repaid',

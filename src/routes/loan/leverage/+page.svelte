@@ -3,7 +3,7 @@
 	import { Amount, RiskBadge, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
-	import { wallet, prices, troves, safetyMode } from '#lib/stores/index.js';
+	import { wallet, prices, safetyMode } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		txContext,
@@ -331,14 +331,11 @@
 								: `$${formatNumber(projectedLiquidationPrice)}`
 					}
 				],
-				// Re-read the position on-chain after a confirmed change, Retry
-				// included; the subgraph would still be serving the
-				// pre-transaction figures. The slider then follows the new
-				// leverage again.
+				// After a confirmed change, Retry included, the slider follows the
+				// new leverage again (the position is read again by itself)
 				onSuccess: () => {
 					userAdjusted = false;
 					acknowledged = false;
-					return troves.fetchLiveData();
 				}
 			});
 		});

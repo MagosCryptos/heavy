@@ -144,7 +144,7 @@
 			const branchId = surplusBranch;
 			return account && branchId !== null ? () => getCollateralSurplus(branchId, account) : null;
 		},
-		{ label: 'read collateral surplus' }
+		{ label: 'read collateral surplus', invalidatedBy: 'loans' }
 	);
 	// The ETH branch holds and pays out WETH
 	const surplusSymbol = $derived(
@@ -163,9 +163,7 @@
 				account,
 				branchId: surplusBranch
 			};
-			await txContext.startFlow(request, getClaimCollateralSurplusFlowDefinition(request), {
-				onSuccess: () => surplus.refresh()
-			});
+			await txContext.startFlow(request, getClaimCollateralSurplusFlowDefinition(request));
 		});
 	}
 

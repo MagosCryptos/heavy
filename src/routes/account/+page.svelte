@@ -55,10 +55,12 @@
 	}
 
 	const balances = new AsyncValue(() => forAccount(readTokenBalances), {
-		label: 'load token balances'
+		label: 'load token balances',
+		invalidatedBy: 'balances'
 	});
 	const surplus = new AsyncValue(() => forAccount(readSurplus), {
-		label: 'load claimable collateral'
+		label: 'load claimable collateral',
+		invalidatedBy: 'loans'
 	});
 	const loans = new AsyncValue(() => forAccount(readAccountTroves), { label: 'load loans' });
 	const deposits = new AsyncValue(() => forAccount(readEarnPositions), {
@@ -111,9 +113,7 @@
 				account: connected,
 				branchId
 			};
-			await txContext.startFlow(request, getClaimCollateralSurplusFlowDefinition(request), {
-				onSuccess: () => surplus.refresh()
-			});
+			await txContext.startFlow(request, getClaimCollateralSurplusFlowDefinition(request));
 		});
 	}
 

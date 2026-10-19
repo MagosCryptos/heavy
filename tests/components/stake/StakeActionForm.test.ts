@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * The stake and unstake form says why an amount can't be sent, rather than
@@ -136,9 +137,10 @@ describe('StakeActionForm', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
-	// A confirmed stake or unstake moves LQTY between the wallet and the stake
+	// A confirmed stake or unstake moves LQTY between the wallet and the stake;
+	// the stake is read again by the governance store (governance-store.test.ts)
 	it.each(['stake', 'unstake'] as const)(
-		'clears the amount and reads the stake and the wallet again once a %s is confirmed',
+		'clears the amount and reads the wallet again once a %s is confirmed',
 		async (mode) => {
 			const target = await mountForm(mode);
 			setAmount(target, '100');
@@ -150,16 +152,13 @@ describe('StakeActionForm', () => {
 			const { txContext } = await import('#lib/transactions/index.js');
 			const startFlow = vi.mocked(txContext.startFlow);
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
-			const { governance } = await import('#lib/stores/index.js');
 			const web3 = await import('#lib/web3/index.js');
 			const reads = vi.mocked(web3.readLqtyBalance).mock.calls.length;
-			vi.mocked(governance.refresh).mockClear();
-			startFlow.mock.calls[0]![2]!.onSuccess!(Promise.resolve());
+			await landFlow(startFlow.mock.calls[0]);
 
 			await vi.waitFor(() =>
 				expect(vi.mocked(web3.readLqtyBalance).mock.calls.length).toBe(reads + 1)
 			);
-			expect(governance.refresh).toHaveBeenCalledWith(ACCOUNT);
 			expect(target.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!.value).toBe('');
 		},
 		MOUNT_TEST_TIMEOUT

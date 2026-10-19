@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
+import { invalidate } from '#lib/utils/invalidation.js';
 
 /**
  * The BOLD amount the two redemption pages share (backlog N45): what was
@@ -95,19 +96,27 @@ describe('RedeemAmount', () => {
 			expect(input.balance.current).toBe(null);
 		});
 
-		it('is read again after a redemption is confirmed, with the amount cleared', async () => {
+		it('is read again when a transaction changes the balances', async () => {
 			const input = create();
 			await settle();
-			type(input, '800');
 			readBalance.mockResolvedValue(200n * E18);
 
-			input.reset();
+			await invalidate(['balances']);
 			flushSync();
 			await settle();
 
-			expect(input.text).toBe('');
 			expect(readBalance).toHaveBeenCalledTimes(2);
 			expect(input.balance.current).toBe(200n * E18);
+		});
+
+		it('is cleared when a redemption is confirmed', async () => {
+			const input = create();
+			await settle();
+			type(input, '800');
+
+			input.reset();
+
+			expect(input.text).toBe('');
 		});
 	});
 

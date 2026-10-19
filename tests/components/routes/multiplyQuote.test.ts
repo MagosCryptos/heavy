@@ -3,6 +3,7 @@ import { flushSync } from 'svelte';
 import type { Delegate } from '#lib/types/index.js';
 import type { BranchTotals } from '#lib/utils/ccr.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
+import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * The multiply form quotes the swap as the user types and previews the
@@ -324,7 +325,7 @@ describe('multiply form: preview and submit from the quote', () => {
 
 			const { readContract } = await import('@wagmi/core');
 			const reads = vi.mocked(readContract).mock.calls.length;
-			mockStartFlow.mock.calls[0][2].onSuccess();
+			await landFlow(mockStartFlow.mock.calls[0]);
 
 			await vi.waitFor(() =>
 				expect(vi.mocked(readContract).mock.calls.length).toBeGreaterThan(reads)

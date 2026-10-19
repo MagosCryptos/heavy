@@ -5,6 +5,7 @@ import type { LoanView } from '#lib/troves/loanView.js';
 import type { BranchTotals } from '#lib/utils/ccr.js';
 import type { BranchId } from '#lib/types/index.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
+import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * The loan leverage tab sizes the flash loan from the trove's exact amounts,
@@ -207,8 +208,10 @@ describe('loan leverage page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The loan's figures are read again by the troves store (troves-store.test.ts),
+	// which the flow names; what is left on this page is the form
 	it(
-		"reads the loan's figures again once a leverage change is confirmed",
+		'goes back to the loan’s own leverage, and asks to confirm again, once a change is confirmed',
 		async () => {
 			mockQuoteLeverageChange.mockResolvedValue({
 				boldAmount: (38_000n * E18 * 101n) / 100n,
@@ -223,10 +226,12 @@ describe('loan leverage page', () => {
 			await tick();
 			expect(mockStartFlow).toHaveBeenCalledTimes(1);
 
-			const { troves } = await import('#lib/stores/index.js');
-			expect(troves.fetchLiveData).not.toHaveBeenCalled();
-			await mockStartFlow.mock.calls[0][2].onSuccess();
-			expect(troves.fetchLiveData).toHaveBeenCalledTimes(1);
+			const targetText = () => target.querySelector('.adjust-header .value')!.textContent;
+			expect(targetText()).toBe('5.8x');
+			await landFlow(mockStartFlow.mock.calls[0]);
+
+			await vi.waitFor(() => expect(targetText()).not.toBe('5.8x'));
+			expect(adjustButton(target).disabled).toBe(true);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

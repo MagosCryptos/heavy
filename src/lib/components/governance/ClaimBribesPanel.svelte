@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { onInvalidate } from '#lib/utils/invalidation.js';
 	import type { Initiative } from '#lib/types/index.js';
 	import { governance, wallet } from '#lib/stores/index.js';
 	import { scanClaimableBribes, type ClaimableBribe } from '#lib/governance/bribes.js';
@@ -90,6 +91,9 @@
 		}
 	}
 
+	// A claim changes what is left to claim: scan again
+	$effect(() => onInvalidate('stake', fetchClaimableBribes));
+
 	async function handleClaimAll() {
 		const account = wallet.address;
 		if (!account || claimableBribes.length === 0) return;
@@ -107,7 +111,7 @@
 			};
 
 			const flowDef = getClaimBribesFlowDefinition(request);
-			await txContext.startFlow(request, flowDef, { onSuccess: fetchClaimableBribes });
+			await txContext.startFlow(request, flowDef);
 		});
 	}
 
@@ -130,7 +134,7 @@
 			};
 
 			const flowDef = getClaimBribesFlowDefinition(request);
-			await txContext.startFlow(request, flowDef, { onSuccess: fetchClaimableBribes });
+			await txContext.startFlow(request, flowDef);
 		});
 	}
 

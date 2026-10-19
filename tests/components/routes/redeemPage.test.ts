@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { StoresMock } from '../../mocks/storesMock.js';
+import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * The redeem page: its "Nothing to Redeem" notice, and the request it builds
@@ -141,7 +142,7 @@ describe('redeem page', () => {
 
 			const web3 = await import('#lib/web3/index.js');
 			const reads = vi.mocked(web3.readBoldBalance).mock.calls.length;
-			mockStartFlow.mock.calls[0][2].onSuccess();
+			await landFlow(mockStartFlow.mock.calls[0]);
 
 			await vi.waitFor(() =>
 				expect(vi.mocked(web3.readBoldBalance).mock.calls.length).toBe(reads + 1)

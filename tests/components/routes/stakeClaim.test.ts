@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { computeUserProxyAddress, USER_PROXY_IMPLEMENTATIONS } from '#lib/governance/userProxy.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
+import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * The staking-claim page. The proxy stakes with doSendRewards=false, so a
@@ -130,7 +131,7 @@ describe('stake claim page', () => {
 
 			reads.balanceOf = 0n;
 			proxyEth = 0n;
-			startFlow.mock.calls[0]![2].onSuccess();
+			await landFlow(startFlow.mock.calls[0]);
 
 			await vi.waitFor(() => expect(claimButton(target).disabled).toBe(true));
 			const [lusd, eth] = rewardRows(target);

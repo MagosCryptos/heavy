@@ -15,7 +15,7 @@ export class RedeemAmount {
 	/** That, parsed exactly; 0 when it isn't a number (the field shows why, and nothing accepts 0) */
 	readonly amount = $derived(parseDecimal(this.text) ?? 0n);
 	/** The wallet's BOLD balance, which gates the redemption and feeds Max; null until it is read */
-	readonly balance = walletValue('fetch BOLD balance', readBoldBalance);
+	readonly balance = walletValue('fetch BOLD balance', readBoldBalance, 'balances');
 	/** What Max fills in; empty, which hides Max, until the balance is known */
 	readonly max = $derived(this.balance.current !== null ? formatEther(this.balance.current) : '');
 
@@ -34,9 +34,8 @@ export class RedeemAmount {
 		return this.isShort(sent) ? insufficientBalanceMessage('BOLD') : '';
 	}
 
-	/** After a redemption was confirmed: the amount is spent, and so is part of the balance */
+	/** After a redemption was confirmed: the amount is spent (the balance reads itself again) */
 	reset() {
 		this.text = '';
-		this.balance.refresh();
 	}
 }

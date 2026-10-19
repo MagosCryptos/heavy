@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { GovernanceState } from '#lib/types/index.js';
+import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * The vote page without a wallet. The panel refreshed governance only for a
@@ -309,30 +310,6 @@ describe('VotingPanel with a stake', () => {
 			MOUNT_TEST_TIMEOUT
 		);
 	});
-
-	// The form is seeded from the stake's votes until the user edits it; a
-	// confirmed vote must read them again, or the form keeps the old ones
-	it(
-		"reads the stake's votes again once a vote is confirmed",
-		async () => {
-			const target = await mountPanel();
-			const cast = [...target.querySelectorAll('button')].find(
-				(b) => b.textContent?.trim() === 'Cast Votes'
-			)!;
-			await vi.waitFor(() => expect(cast.disabled).toBe(false));
-			cast.click();
-			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
-			expect(startFlow.mock.calls[0]![0]).toMatchObject({
-				flowId: 'allocateVotingPower',
-				initiatives: [INITIATIVE],
-				votes: [50n]
-			});
-
-			await startFlow.mock.calls[0]![2].onSuccess();
-			expect(fetchUserState).toHaveBeenCalledWith(ACCOUNT);
-		},
-		MOUNT_TEST_TIMEOUT
-	);
 });
 
 describe('VotingPanel allocations', () => {
@@ -413,6 +390,45 @@ describe('VotingPanel allocations', () => {
 			?.textContent?.trim();
 	const sliderValues = (target: HTMLElement) =>
 		[...target.querySelectorAll<HTMLInputElement>('input[type="range"]')].map((s) => s.value);
+
+	// The form is seeded from the stake's votes until the user edits it. A
+	// confirmed vote seeds it again, but from the votes the chain holds after
+	// the refresh, not from the ones read before the vote
+	it(
+		'shows the votes again from the refreshed stake once a vote is confirmed',
+		async () => {
+			store.userState = { stakedLQTY: 100n * WAD, allocations: [allocation(0, 14n * WAD)] };
+			const target = await mountPanel();
+			await vi.waitFor(() => expect(allocated(target)).toBe('14.0%'));
+			const slider = target.querySelector<HTMLInputElement>('input[type="range"]')!;
+			slider.value = '40';
+			slider.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+			await vi.waitFor(() => expect(allocated(target)).toBe('40.0%'));
+			castButton(target).click();
+			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+
+			// The stake data is read again after the vote lands
+			let release!: () => void;
+			const { onInvalidate } = await import('#lib/utils/invalidation.js');
+			const stop = onInvalidate('stake', async () => {
+				await new Promise<void>((resolve) => (release = resolve));
+				store.userState = { stakedLQTY: 100n * WAD, allocations: [allocation(0, 25n * WAD)] };
+			});
+			const landed = landFlow(startFlow.mock.calls[0]);
+
+			// Until it has been, the form stays as the user left it
+			await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+			flushSync();
+			expect(allocated(target)).toBe('40.0%');
+
+			release();
+			await landed;
+			await vi.waitFor(() => expect(allocated(target)).toBe('25.0%'));
+			stop();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 
 	// Percentages as floats summed to 100.00000000000001 for this split
 	it(

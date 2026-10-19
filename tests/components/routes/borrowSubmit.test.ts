@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Delegate } from '#lib/types/index.js';
 import type { BranchTotals } from '#lib/utils/ccr.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
+import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * The borrow form turns typed text into the open's calldata. These tests
@@ -324,8 +325,7 @@ describe('borrow form: typed amounts to calldata', () => {
 
 			const { getBalance } = await import('@wagmi/core');
 			const reads = vi.mocked(getBalance).mock.calls.length;
-			const [, , options] = mockStartFlow.mock.calls[0]!;
-			options.onSuccess();
+			await landFlow(mockStartFlow.mock.calls[0]);
 
 			await vi.waitFor(() => expect(vi.mocked(getBalance).mock.calls.length).toBe(reads + 1));
 			const inputs = target.querySelectorAll<HTMLInputElement>('input[inputmode="decimal"]');

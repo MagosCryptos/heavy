@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { FormattedTrove } from '#lib/graphql/index.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
+import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * Which loan /loan shows. The account's troves come sorted by last update,
@@ -445,7 +446,7 @@ describe('/loan: which loan it shows', () => {
 
 			// Once the claim is confirmed, the surplus is read again
 			const reads = readSurplus.mock.calls.length;
-			startFlow.mock.calls[0][2].onSuccess();
+			await landFlow(startFlow.mock.calls[0]);
 			await vi.waitFor(() => expect(readSurplus.mock.calls.length).toBe(reads + 1));
 		},
 		MOUNT_TEST_TIMEOUT

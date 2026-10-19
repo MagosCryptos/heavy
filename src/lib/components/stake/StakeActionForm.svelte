@@ -46,7 +46,7 @@
 	// User's LQTY wallet balance feeds the stake max. Refreshed after a
 	// stake/unstake: wallet.address is unchanged by a stake, so it can't trigger
 	// the reload on its own and 'Available Balance' would stay pre-transaction.
-	const lqtyBalance = walletValue('fetch LQTY balance', readLqtyBalance);
+	const lqtyBalance = walletValue('fetch LQTY balance', readLqtyBalance, 'balances');
 
 	const stakedLqty = $derived(governance.userState?.stakedLQTY ?? 0n);
 
@@ -131,8 +131,6 @@
 		// amount so the user can retry
 		const onSuccess = () => {
 			amount = '';
-			governance.refresh(account);
-			lqtyBalance.refresh();
 		};
 
 		await submit.run(mode, async () => {

@@ -10,6 +10,7 @@
 		type ClaimStakingRewardsRequest
 	} from '#lib/transactions/index.js';
 	import { readStakingRewards, type StakingRewards } from '#lib/governance/stakingRewards.js';
+	import { onInvalidate } from '#lib/utils/invalidation.js';
 
 	const submit = new FlowAction();
 	let loading = $state(false);
@@ -61,6 +62,9 @@
 		};
 	});
 
+	// A transaction that stakes, unstakes or claims changes what is left to claim
+	$effect(() => onInvalidate('stake', () => loadRewards()));
+
 	const hasRewards = $derived(rewards !== null && (rewards.lusd > 0n || rewards.eth > 0n));
 
 	async function handleClaim() {
@@ -73,7 +77,7 @@
 				account
 			};
 			const flowDef = getClaimStakingRewardsFlowDefinition(request);
-			await txContext.startFlow(request, flowDef, { onSuccess: () => loadRewards() });
+			await txContext.startFlow(request, flowDef);
 		});
 	}
 </script>

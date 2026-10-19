@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { GovernanceState, Initiative } from '#lib/types/index.js';
 import { SAFE_UNSUPPORTED_MESSAGE } from '#lib/web3/safeMessages.js';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
+import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * The bribe scan reads two values per epoch for up to 52 epochs per bribe
@@ -328,7 +329,7 @@ describe('ClaimBribesPanel scan', () => {
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 
 			const scans = mockUserHistory.mock.calls.length;
-			await startFlow.mock.calls[0]![2].onSuccess();
+			await landFlow(startFlow.mock.calls[0]);
 			expect(mockUserHistory.mock.calls.length).toBe(scans + 1);
 		},
 		MOUNT_TEST_TIMEOUT

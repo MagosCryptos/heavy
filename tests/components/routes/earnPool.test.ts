@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { EarnPosition } from '#lib/types/index.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
+import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * The stability-pool page: deposit, withdraw, claim and compound. Each picks
@@ -230,12 +231,10 @@ describe('earn pool page: deposit amount', () => {
 			expect(mockFetchEarnPositions).toHaveBeenCalledTimes(1); // the mount's
 
 			// Retry succeeds: the context runs the callback the page passed
-			const [, , options] = mockStartFlow.mock.calls[0]!;
-			options.onSuccess();
+			await landFlow(mockStartFlow.mock.calls[0]);
 			await tick();
 
 			expect(depositInput(target).value).toBe('');
-			expect(mockFetchEarnPositions).toHaveBeenCalledTimes(2);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -402,13 +401,12 @@ describe('earn pool page: claim and compound', () => {
 				branchId: 0
 			});
 
-			// The claim pays the BOLD yield into the wallet: once confirmed,
-			// the deposit and the wallet balance are read again
+			// The claim pays the BOLD yield into the wallet: once confirmed, the
+			// balance the deposit tab shows is read again (the deposit is the
+			// positions store's, positions-store.test.ts)
 			const reads = mockReadBoldBalance.mock.calls.length;
-			const [, , options] = mockStartFlow.mock.calls[0]!;
-			options.onSuccess();
+			await landFlow(mockStartFlow.mock.calls[0]);
 			await settle();
-			expect(mockFetchEarnPositions).toHaveBeenCalledTimes(2);
 			expect(mockReadBoldBalance.mock.calls.length).toBe(reads + 1);
 		},
 		MOUNT_TEST_TIMEOUT

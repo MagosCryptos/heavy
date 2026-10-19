@@ -45,9 +45,9 @@
 	let redeemAmount = $state('');
 	const submit = new FlowAction();
 
-	// User's BOLD balance feeds the deposit Max button; refreshed after
+	// User's BOLD balance feeds the deposit Max button; read again after
 	// deposits/redemptions so Max never serves a stale balance
-	const boldBalance = walletValue('fetch BOLD balance', readBoldBalance);
+	const boldBalance = walletValue('fetch BOLD balance', readBoldBalance, 'balances');
 
 	const tabs = [
 		{ id: 'deposit', label: 'Deposit' },
@@ -123,8 +123,6 @@
 			await txContext.startFlow(request, flowDef, {
 				onSuccess: () => {
 					depositAmount = '';
-					boldBalance.refresh();
-					sbold.fetchAll();
 				}
 			});
 		});
@@ -146,8 +144,6 @@
 			await txContext.startFlow(request, flowDef, {
 				onSuccess: () => {
 					redeemAmount = '';
-					boldBalance.refresh();
-					sbold.fetchAll();
 				}
 			});
 		});

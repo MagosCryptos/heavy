@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
+import { invalidate } from '#lib/utils/invalidation.js';
 import { GAS_DEPOSIT_MESSAGE } from '#lib/validation/balance.js';
 
 /**
@@ -226,20 +227,39 @@ describe('CollateralDeposit', () => {
 	});
 
 	describe('after the open', () => {
-		it('clears the amount and reads the balance again', async () => {
+		it('clears the amount', async () => {
 			const deposit = create();
 			await settle();
 			type(deposit, '5');
+
+			deposit.reset();
+
+			expect(deposit.amount).toBe('');
+		});
+
+		it('reads the balance again when a transaction changes the balances', async () => {
+			const deposit = create();
+			await settle();
 			expect(readBalance).toHaveBeenCalledTimes(1);
 
 			readBalance.mockResolvedValue(95n * E18);
-			deposit.reset();
+			await invalidate(['balances']);
 			flushSync();
 			await settle();
 
-			expect(deposit.amount).toBe('');
 			expect(readBalance).toHaveBeenCalledTimes(2);
 			expect(deposit.balance.current).toBe(95n * E18);
+		});
+
+		it('leaves the balance when another kind of data changes', async () => {
+			create();
+			await settle();
+
+			await invalidate(['loans', 'branches', 'earn']);
+			flushSync();
+			await settle();
+
+			expect(readBalance).toHaveBeenCalledTimes(1);
 		});
 	});
 });

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
+import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * The account page: balances and every position, for the connected wallet
@@ -405,8 +406,7 @@ describe('account page: the connected wallet', () => {
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 
 			getCollateralSurplus.mockResolvedValue(0n);
-			const options = startFlow.mock.calls[0]![2] as { onSuccess: () => void };
-			options.onSuccess();
+			await landFlow(startFlow.mock.calls[0]);
 
 			await vi.waitFor(() => expect(target.querySelector('.surplus-item')).toBeNull());
 		},

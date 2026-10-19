@@ -263,25 +263,6 @@ describe('loan rate page', () => {
 			MOUNT_TEST_TIMEOUT
 		);
 
-		it(
-			"reads the loan's figures again once a rate change is confirmed",
-			async () => {
-				const target = await mountPage(makeTrove());
-				await pickDelegate(target);
-				target
-					.querySelector('form')!
-					.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-				await settle();
-				expect(mockStartFlow).toHaveBeenCalledTimes(1);
-
-				const { troves } = await import('#lib/stores/index.js');
-				expect(troves.fetchLiveData).not.toHaveBeenCalled();
-				mockStartFlow.mock.calls[0][2].onSuccess();
-				expect(troves.fetchLiveData).toHaveBeenCalledTimes(1);
-			},
-			MOUNT_TEST_TIMEOUT
-		);
-
 		// The fee preview and the checks ran on the subgraph's debt
 		it(
 			'waits for the loan’s on-chain figures before it can be submitted',

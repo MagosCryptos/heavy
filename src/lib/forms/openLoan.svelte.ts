@@ -56,7 +56,7 @@ export class CollateralDeposit {
 				const branchId = inputs.branchId();
 				return account ? () => readCollateralBalance(branchId, account) : null;
 			},
-			{ label: 'fetch collateral balance' }
+			{ label: 'fetch collateral balance', invalidatedBy: 'balances' }
 		);
 		this.max = $derived(maxDepositInput(this.balance.current, nativeEth));
 		this.error = $derived(
@@ -74,7 +74,6 @@ export class CollateralDeposit {
 	/** After the open succeeded: the amount stayed in the form, one click from a second open */
 	reset() {
 		this.amount = '';
-		this.balance.refresh();
 	}
 }
 

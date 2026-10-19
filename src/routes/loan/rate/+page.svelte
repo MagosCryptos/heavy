@@ -3,14 +3,7 @@
 	import { Amount, RiskBadge, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
-	import {
-		wallet,
-		troves,
-		prices,
-		safetyMode,
-		protocolStats,
-		delegates
-	} from '#lib/stores/index.js';
+	import { wallet, prices, safetyMode, protocolStats, delegates } from '#lib/stores/index.js';
 	import type { Address, CollateralSymbol, Delegate } from '#lib/types/index.js';
 	import type { FormattedTrove } from '#lib/graphql/index.js';
 	import {
@@ -319,12 +312,6 @@
 		const account = wallet.address;
 		if (!account || !hasTrove) return;
 
-		// Re-read the position on-chain after a confirmed change, Retry
-		// included; the subgraph would still be serving the old rate and batch
-		// manager until it indexes, and the stale batch manager picks the wrong
-		// flow on the next submit.
-		const onSuccess = () => troves.fetchLiveData();
-
 		await submit.run('rate adjustment', async () => {
 			if (rateMode === 'delegate' && selectedDelegate && isInBatch) {
 				// Already delegated: setInterestBatchManager reverts for troves
@@ -340,7 +327,7 @@
 				};
 
 				const flowDef = getSwitchBatchManagerFlowDefinition(request);
-				await txContext.startFlow(request, flowDef, { onSuccess, review: feeReview });
+				await txContext.startFlow(request, flowDef, { review: feeReview });
 			} else if (rateMode === 'delegate' && selectedDelegate) {
 				// Join batch delegation
 				const request: SetBatchManagerRequest = {
@@ -352,7 +339,7 @@
 				};
 
 				const flowDef = getSetBatchManagerFlowDefinition(request);
-				await txContext.startFlow(request, flowDef, { onSuccess, review: feeReview });
+				await txContext.startFlow(request, flowDef, { review: feeReview });
 			} else if (rateMode === 'manual' && isInBatch) {
 				// Remove from batch, at a new rate or the batch's current one
 				const newInterestRateBn = removeFromBatchRate(
@@ -370,7 +357,7 @@
 				};
 
 				const flowDef = getRemoveFromBatchFlowDefinition(request);
-				await txContext.startFlow(request, flowDef, { onSuccess, review: feeReview });
+				await txContext.startFlow(request, flowDef, { review: feeReview });
 			} else {
 				// Simple rate adjustment, at exactly the typed rate
 				const newInterestRateBn = manualRateFraction!;
@@ -384,7 +371,7 @@
 				};
 
 				const flowDef = getAdjustInterestRateFlowDefinition(request);
-				await txContext.startFlow(request, flowDef, { onSuccess, review: feeReview });
+				await txContext.startFlow(request, flowDef, { review: feeReview });
 			}
 		});
 	}

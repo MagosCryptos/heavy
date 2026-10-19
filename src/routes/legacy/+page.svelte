@@ -61,11 +61,7 @@
 		const account = request.account;
 		starting = key;
 		startedFor = account;
-		await submit.run('legacy', () =>
-			txContext.startFlow(request, definition, {
-				onSuccess: () => legacy.fetch(account)
-			})
-		);
+		await submit.run('legacy', () => txContext.startFlow(request, definition));
 		starting = null;
 	}
 

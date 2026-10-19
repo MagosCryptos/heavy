@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { StoresMock } from '../../mocks/storesMock.js';
+import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * The sBOLD page says why an amount can't be sent, rather than disabling
@@ -124,9 +125,11 @@ describe('sBOLD page', () => {
 		vi.resetModules();
 	});
 
-	// A confirmed deposit spends BOLD and changes the vault and the position
+	// A confirmed deposit spends BOLD: the page clears the amount and reads the
+	// balance again. The vault and the position are the sbold store's
+	// (sbold-store.test.ts).
 	it(
-		'clears the amount and reads the BOLD balance and the vault again once a deposit is confirmed',
+		'clears the amount and reads the BOLD balance again once a deposit is confirmed',
 		async () => {
 			const target = await mountPage();
 			setAmount(target, '10');
@@ -138,13 +141,11 @@ describe('sBOLD page', () => {
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 			const web3 = await import('#lib/web3/index.js');
 			const reads = vi.mocked(web3.readBoldBalance).mock.calls.length;
-			(sbold.fetchAll as ReturnType<typeof vi.fn>).mockClear();
-			startFlow.mock.calls[0]![2]!.onSuccess!(Promise.resolve());
+			await landFlow(startFlow.mock.calls[0]);
 
 			await vi.waitFor(() =>
 				expect(vi.mocked(web3.readBoldBalance).mock.calls.length).toBe(reads + 1)
 			);
-			expect(sbold.fetchAll).toHaveBeenCalledTimes(1);
 			expect(target.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!.value).toBe('');
 		},
 		MOUNT_TEST_TIMEOUT
