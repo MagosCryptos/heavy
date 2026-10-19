@@ -12,7 +12,7 @@ export const BRACKETS_PAGE_SIZE = 1000;
 // "collIndex:rateFloored" so ordering by it groups each branch's brackets
 // together in ascending rate order.
 //
-// Callers must loop until a page comes back short — see fetchAllInterestRateBrackets.
+// Callers must loop until a page comes back short — see readInterestRateBrackets.
 export const INTEREST_RATE_BRACKETS_PAGE = gql`
 	query InterestRateBracketsPage($first: Int!, $lastId: ID!) {
 		interestRateBrackets(
