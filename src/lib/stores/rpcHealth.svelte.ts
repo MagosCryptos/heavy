@@ -1,10 +1,17 @@
-// RPC health indicator store — polls getBlockNumber every 10s (upstream
-// rpc-indicator parity); a failed poll flips isDown, a successful poll
-// clears it
+// RPC health indicator store. A failed getBlockNumber check flips isDown and a
+// successful one clears it (upstream rpc-indicator parity, every 10s), but the
+// app's own reads say most of what the check would: one that came back clears
+// isDown and spares the check, and one that could not reach the RPC asks for
+// a check at once (web3/rpcStatus.ts)
 
 import { getBlockNumber } from '@wagmi/core';
 import { wagmiConfig } from '#lib/web3/index.js';
+import { lastRpcAnswerAt, subscribeRpcAnswers, subscribeRpcFailures } from '#lib/web3/rpcStatus.js';
 import { poll } from '#lib/utils/poll.js';
+
+// A request that fails to reach the RPC asks for a check, but not when one has
+// just run: an outage fails every read, and each would ask
+const CHECK_SPACING_MS = 5000;
 
 class RpcHealthStore {
 	isDown = $state(false);
@@ -18,6 +25,8 @@ class RpcHealthStore {
 	// clobber fresh isDown/error state when a request outlives the interval.
 	private latestSeq = 0;
 
+	#checkedAt = 0;
+
 	/**
 	 * Check RPC health by fetching the current block number
 	 */
@@ -25,6 +34,7 @@ class RpcHealthStore {
 		if (typeof window === 'undefined') return;
 
 		const seq = ++this.latestSeq;
+		this.#checkedAt = Date.now();
 		this.loading = true;
 		try {
 			const blockNumber = await getBlockNumber(wagmiConfig);
@@ -47,19 +57,36 @@ class RpcHealthStore {
 	/**
 	 * Start auto-refresh of the health check.
 	 * 10s matches upstream's refetch interval; don't go below ~5s, viem
-	 * caches block numbers for ~4s.
+	 * caches block numbers for ~4s. A tick is skipped when the RPC has
+	 * answered something within the interval.
 	 */
 	startAutoRefresh(intervalMs = 10000): () => void {
 		// Check immediately
 		this.checkRpcHealth();
 
+		const stopAnswers = subscribeRpcAnswers(() => {
+			if (!this.isDown) return;
+			this.isDown = false;
+			this.error = null;
+		});
+		const stopFailures = subscribeRpcFailures(() => {
+			if (this.loading || Date.now() - this.#checkedAt < CHECK_SPACING_MS) return;
+			this.checkRpcHealth();
+		});
+
 		// Set up interval, paused while the tab is hidden
 		const stopPolling = poll(() => {
+			const answeredAt = lastRpcAnswerAt();
+			if (answeredAt !== null && Date.now() - answeredAt < intervalMs) return;
 			this.checkRpcHealth();
 		}, intervalMs);
 
 		// Return cleanup function
-		return stopPolling;
+		return () => {
+			stopAnswers();
+			stopFailures();
+			stopPolling();
+		};
 	}
 }
 

@@ -202,4 +202,116 @@ describe('RpcHealthStore Integration', () => {
 			stop();
 		});
 	});
+
+	describe('what the app’s own reads say', () => {
+		async function started(intervalMs = 10000) {
+			const rpcHealth = await importStore();
+			const status = await import('#lib/web3/rpcStatus.js');
+			return { rpcHealth, status, stop: rpcHealth.startAutoRefresh(intervalMs) };
+		}
+
+		it('skips a tick when the RPC answered a request within the interval', async () => {
+			mockGetBlockNumber.mockResolvedValue(1n);
+			const { status, stop } = await started();
+
+			await vi.advanceTimersByTimeAsync(5000);
+			status.reportRpcAnswered();
+			await vi.advanceTimersByTimeAsync(5000); // the tick at 10s: answered 5s ago
+			expect(mockGetBlockNumber).toHaveBeenCalledTimes(1);
+
+			await vi.advanceTimersByTimeAsync(10000); // the tick at 20s: answered 15s ago
+			expect(mockGetBlockNumber).toHaveBeenCalledTimes(2);
+			stop();
+		});
+
+		it('checks on a tick when the RPC has answered nothing', async () => {
+			mockGetBlockNumber.mockResolvedValue(1n);
+			const { stop } = await started();
+
+			await vi.advanceTimersByTimeAsync(10000);
+
+			expect(mockGetBlockNumber).toHaveBeenCalledTimes(2);
+			stop();
+		});
+
+		it('clears isDown when the RPC answers a request', async () => {
+			mockGetBlockNumber.mockRejectedValueOnce(new Error('down'));
+			const { rpcHealth, status, stop } = await started();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(rpcHealth.isDown).toBe(true);
+
+			status.reportRpcAnswered();
+
+			expect(rpcHealth.isDown).toBe(false);
+			expect(rpcHealth.error).toBeNull();
+			stop();
+		});
+
+		it('does not count an answer as fresh once it is a whole interval old', async () => {
+			mockGetBlockNumber.mockResolvedValue(1n);
+			const { status, stop } = await started();
+			status.reportRpcAnswered();
+
+			await vi.advanceTimersByTimeAsync(10000);
+
+			expect(mockGetBlockNumber).toHaveBeenCalledTimes(2);
+			stop();
+		});
+
+		it('checks at once when a request fails to reach the RPC, 5s after the last check', async () => {
+			mockGetBlockNumber.mockResolvedValue(1n);
+			const { status, stop } = await started();
+			await vi.advanceTimersByTimeAsync(4999);
+			status.reportRpcFailed();
+			expect(mockGetBlockNumber).toHaveBeenCalledTimes(1);
+
+			await vi.advanceTimersByTimeAsync(1);
+			status.reportRpcFailed();
+
+			expect(mockGetBlockNumber).toHaveBeenCalledTimes(2);
+			stop();
+		});
+
+		it('does not check again while a slow check is still running', async () => {
+			mockGetBlockNumber.mockReturnValueOnce(new Promise(() => {}));
+			const { status, stop } = await started();
+			await vi.advanceTimersByTimeAsync(6000);
+
+			status.reportRpcFailed();
+
+			expect(mockGetBlockNumber).toHaveBeenCalledTimes(1);
+			stop();
+		});
+
+		it('does not check again straight after a check, or while one is running', async () => {
+			let resolveCheck!: (value: bigint) => void;
+			mockGetBlockNumber.mockReturnValueOnce(
+				new Promise<bigint>((resolve) => (resolveCheck = resolve))
+			);
+			const { status, stop } = await started();
+
+			status.reportRpcFailed(); // the first check is still running
+			resolveCheck(1n);
+			await vi.advanceTimersByTimeAsync(0);
+			status.reportRpcFailed(); // it ended just now
+			await vi.advanceTimersByTimeAsync(4000);
+			status.reportRpcFailed();
+
+			expect(mockGetBlockNumber).toHaveBeenCalledTimes(1);
+			stop();
+		});
+
+		it('stops listening after cleanup', async () => {
+			mockGetBlockNumber.mockRejectedValueOnce(new Error('down')).mockResolvedValue(1n);
+			const { rpcHealth, status, stop } = await started();
+			await vi.advanceTimersByTimeAsync(6000);
+			stop();
+
+			status.reportRpcAnswered();
+			status.reportRpcFailed();
+
+			expect(rpcHealth.isDown).toBe(true);
+			expect(mockGetBlockNumber).toHaveBeenCalledTimes(1);
+		});
+	});
 });

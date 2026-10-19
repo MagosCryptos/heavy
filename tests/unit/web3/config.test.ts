@@ -9,7 +9,8 @@ import {
 	multicall3Abi,
 	type Hex
 } from 'viem';
-import { chain, wagmiConfig } from '#lib/web3/config.js';
+import { chain, readTransport, wagmiConfig } from '#lib/web3/config.js';
+import { subscribeRpcAnswers, subscribeRpcFailures } from '#lib/web3/rpcStatus.js';
 
 const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11';
 const TOKEN = '0x6B175474E89094C44Da98b954EedeAC495271d0F';
@@ -124,5 +125,69 @@ describe('a stored RPC override', () => {
 		const { urls } = await readUrls();
 
 		expect(urls?.[0]).toBe('https://ethereum-rpc.publicnode.com');
+	});
+});
+
+describe('readTransport: what the RPC status hears', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.doUnmock('#lib/web3/env.js');
+		vi.resetModules();
+	});
+
+	function hears() {
+		const answered = vi.fn();
+		const failed = vi.fn();
+		const stops = [subscribeRpcAnswers(answered), subscribeRpcFailures(failed)];
+		return { answered, failed, stop: () => stops.forEach((stop) => stop()) };
+	}
+
+	const answer = (result: unknown) =>
+		new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result }), {
+			headers: { 'content-type': 'application/json' }
+		});
+
+	it('hears a request that came back, behind WalletConnect’s fallback', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer('0x1')));
+		const { answered, failed, stop } = hears();
+
+		await readTransport()({ chain, retryCount: 0 }).request({ method: 'eth_blockNumber' });
+		stop();
+
+		expect(answered).toHaveBeenCalledTimes(1);
+		expect(failed).not.toHaveBeenCalled();
+	});
+
+	it('hears a request that never reached it, once the fallback has failed too', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
+		const { answered, failed, stop } = hears();
+
+		await expect(
+			readTransport()({ chain, retryCount: 0 }).request({ method: 'eth_blockNumber' })
+		).rejects.toThrow();
+		stop();
+
+		expect(failed).toHaveBeenCalledTimes(1);
+		expect(answered).not.toHaveBeenCalled();
+	});
+
+	it('hears them with no fallback configured as well', async () => {
+		vi.resetModules();
+		vi.doMock('#lib/web3/env.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/web3/env.js')>()),
+			hasWalletConnectReadFallback: () => false
+		}));
+		const config = await import('#lib/web3/config.js');
+		const status = await import('#lib/web3/rpcStatus.js');
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer('0x1')));
+		const answered = vi.fn();
+		const stop = status.subscribeRpcAnswers(answered);
+
+		await config.readTransport()({ chain: config.chain, retryCount: 0 }).request({
+			method: 'eth_blockNumber'
+		});
+		stop();
+
+		expect(answered).toHaveBeenCalledTimes(1);
 	});
 });

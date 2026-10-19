@@ -6,6 +6,7 @@ import {
 	WALLETCONNECT_RPC_ORIGIN,
 	hasWalletConnectReadFallback
 } from './env.js';
+import { reportingOutcomes } from './rpcStatus.js';
 
 // Multicall3 sits at the same address on mainnet and nearly every other
 // chain. Without it on the chain object, viem has nothing to batch through
@@ -47,15 +48,16 @@ export const chain: Chain = {
  * Reads go to PUBLIC_CHAIN_RPC_URL, with WalletConnect's RPC behind it as the
  * fallback, the transport AppKit's adapter used to build. Without the
  * explicit http() first, AppKit put its own RPC (metered against the
- * project ID) in front of the configured one.
+ * project ID) in front of the configured one. Each request's outcome goes to
+ * rpcStatus.ts, for the RPC health store.
  */
 export function readTransport(): Transport {
 	const primary = http(CHAIN_CONFIG.rpcUrl);
-	if (!hasWalletConnectReadFallback()) return primary;
+	if (!hasWalletConnectReadFallback()) return reportingOutcomes(primary);
 	const url = new URL('/v1/', WALLETCONNECT_RPC_ORIGIN);
 	url.searchParams.set('chainId', `eip155:${CHAIN_CONFIG.id}`);
 	url.searchParams.set('projectId', WALLET_CONNECT_PROJECT_ID);
-	return fallback([primary, http(url.toString())]);
+	return reportingOutcomes(fallback([primary, http(url.toString())]));
 }
 
 /**
