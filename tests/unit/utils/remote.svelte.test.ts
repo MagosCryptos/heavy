@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { flushSync } from 'svelte';
 import { onlineManager } from '@tanstack/query-core';
 import { Remote, queryClient } from '#lib/utils/remote.svelte.js';
 
@@ -209,6 +210,56 @@ describe('Remote', () => {
 
 			expect(read).toHaveBeenCalledTimes(1);
 			expect(remote.current).toBe(5);
+		});
+	});
+
+	// The dashboard fetches from an $effect: if the call read the fields the
+	// read then writes, the effect would run again each time a value landed
+	describe('called from an effect', () => {
+		let destroy: (() => void) | undefined;
+
+		afterEach(() => {
+			destroy?.();
+			destroy = undefined;
+		});
+
+		function inEffect(call: (remote: Remote<{ n: number }>) => void) {
+			let reads = 0;
+			let runs = 0;
+			// Capped, so a loop ends in a failing count rather than a hung run
+			const remote = create(() =>
+				reads < 20 ? Promise.resolve({ n: ++reads }) : new Promise<{ n: number }>(() => {})
+			);
+			destroy = $effect.root(() => {
+				$effect(() => {
+					runs++;
+					call(remote);
+				});
+			});
+			flushSync();
+			return { runs: () => runs };
+		}
+
+		async function settle() {
+			await vi.advanceTimersByTimeAsync(0);
+			flushSync();
+			await vi.advanceTimersByTimeAsync(0);
+		}
+
+		it('fetch does not subscribe the effect to the value', async () => {
+			const { runs } = inEffect((remote) => void remote.fetch());
+
+			await settle();
+
+			expect(runs()).toBe(1);
+		});
+
+		it('start does not subscribe the effect to the value', async () => {
+			const { runs } = inEffect((remote) => void remote.start(60_000));
+
+			await settle();
+
+			expect(runs()).toBe(1);
 		});
 	});
 

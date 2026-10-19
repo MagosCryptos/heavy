@@ -4,6 +4,7 @@
 // de-duplication of a read in flight and the timer are @tanstack/query-core's;
 // this class turns its observer into the $state fields the stores expose.
 
+import { untrack } from 'svelte';
 import {
 	QueryClient,
 	QueryObserver,
@@ -115,7 +116,10 @@ export class Remote<T> {
 	/** Reads now. Resolves once the read has landed or failed; never rejects. */
 	async fetch(): Promise<void> {
 		if (typeof window === 'undefined') return;
-		await this.#observer.refetch();
+		// Untracked: a page calls this from an $effect, and the read it starts
+		// takes `current`, which the effect would then re-run for each time a
+		// value lands
+		await untrack(() => this.#observer.refetch());
 	}
 
 	/** Forgets the value, and drops a read in progress, for everything that shares the key */
@@ -126,8 +130,11 @@ export class Remote<T> {
 	/** Reads now unless a fresh value is held, then every `intervalMs`. Returns the stop. */
 	start(intervalMs: number): () => void {
 		if (typeof window === 'undefined') return () => {};
-		this.#observer.setOptions(
-			this.#queryOptions({ enabled: true, refetchInterval: intervalMs, staleTime: intervalMs })
+		// Untracked, as fetch() is
+		untrack(() =>
+			this.#observer.setOptions(
+				this.#queryOptions({ enabled: true, refetchInterval: intervalMs, staleTime: intervalMs })
+			)
 		);
 		return () =>
 			this.#observer.setOptions(
