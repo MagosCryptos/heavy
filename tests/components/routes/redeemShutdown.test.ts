@@ -253,6 +253,26 @@ describe('shutdown redemption page', () => {
 	);
 
 	it(
+		'leaves the manual selection once the redemption is confirmed',
+		async () => {
+			const target = await mountPage();
+			setAmount(target, '1500');
+			await vi.waitFor(() => expect(target.textContent).toContain('Troves redeemed against'));
+			const manual = [...target.querySelectorAll('label')]
+				.find((el) => el.textContent?.includes('Select troves manually'))!
+				.querySelector('input') as HTMLInputElement;
+			manual.click();
+			await vi.waitFor(() => expect(manual.checked).toBe(true));
+			await submit(target);
+
+			await landFlow(mockStartFlow.mock.calls[0]);
+
+			await vi.waitFor(() => expect(manual.checked).toBe(false));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
 		'describes a redemption that could not start without the raw transport error',
 		async () => {
 			const { HttpRequestError } = await import('viem');

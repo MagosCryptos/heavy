@@ -70,5 +70,6 @@ class LegacyStore {
 export const legacy = new LegacyStore();
 registerAccountStore(legacy, () => legacy.clear());
 
-// A transaction changed the account's positions on V2-Legacy: read them again if they were read
-onInvalidate('legacy', () => (legacy.positions !== null ? legacy.refetch() : undefined));
+// A transaction changed the account's positions on V2-Legacy: read them again (nothing, if no
+// account was read)
+onInvalidate('legacy', () => legacy.refetch());

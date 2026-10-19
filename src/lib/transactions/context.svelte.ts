@@ -635,7 +635,6 @@ class TxContextStore {
 			this._flow = null;
 			this._stepDefs = [];
 			this._onSuccess = undefined;
-			this._invalidates = [];
 			this._signer = null;
 		}
 	}
@@ -650,7 +649,6 @@ class TxContextStore {
 		this._flow = null;
 		this._stepDefs = [];
 		this._onSuccess = undefined;
-		this._invalidates = [];
 		this._signer = null;
 	}
 }

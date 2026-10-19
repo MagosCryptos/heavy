@@ -387,6 +387,20 @@ describe('SboldStore Integration', () => {
 			expect(sbold.sboldRate).toBe(1.1);
 		});
 
+		it('reads the vault again when only its figures were read', async () => {
+			mockWalletAddress = undefined;
+			mockGetSboldStats.mockResolvedValue(mockStats);
+			const sbold = await importStore();
+			const { invalidate } = await import('#lib/utils/invalidation.js');
+			await sbold.fetchAll();
+			expect(sbold.position).toBeNull();
+
+			mockGetSboldStats.mockResolvedValue({ ...mockStats, sboldRate: 1.2 });
+			await invalidate(['sbold']);
+
+			expect(sbold.sboldRate).toBe(1.2);
+		});
+
 		it('reads nothing when nothing was read', async () => {
 			mockWalletAddress = USER_ADDRESS;
 			await importStore();

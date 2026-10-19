@@ -103,6 +103,18 @@ describe('legacy store', () => {
 			expect(legacy.hasAny).toBe(false);
 		});
 
+		it('reads again after a read that failed', async () => {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			readLegacyPositions.mockRejectedValue(new Error('rpc down'));
+			await legacy.fetch(A);
+			expect(legacy.positions).toBeNull();
+
+			readLegacyPositions.mockResolvedValue(positions(5n));
+			await invalidate(['legacy']);
+
+			expect(legacy.hasAny).toBe(true);
+		});
+
 		it('reads nothing when no account has been read', async () => {
 			await invalidate(['legacy']);
 

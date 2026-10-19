@@ -49,7 +49,7 @@ Uses Svelte 5 runes with class-based stores. Each store is a singleton class usi
 - `wallet.svelte.ts` - Connection state via wagmi
 - `positions.svelte.ts` - User's earn/loan/stake positions
 - `troves.svelte.ts` - User's trove (loan) data
-- `pools.svelte.ts` - Stability pool stats per branch
+- `pools.svelte.ts` - Stability pool stats per branch (on `Remote`, below)
 - `governance.svelte.ts` - Voting power and initiatives
 - `sbold.svelte.ts` - SBOLD vault position and stats
 - `liquityStats.svelte.ts` - Liquity Stats API data (APRs, TVL)
@@ -62,6 +62,8 @@ Uses Svelte 5 runes with class-based stores. Each store is a singleton class usi
 - `legacy.svelte.ts` - The connected account's V2-Legacy positions, behind the legacy banner and `/legacy`
 - `dataSources.svelte.ts` - The RPC and subgraph overrides in effect (read once: saving them reloads the page), and `verifyStoredRpc`, which the root layout calls at boot to drop a stored RPC that serves another chain or is behind
 
+The stores that poll a chain or subgraph read (`shutdown`, `pools`, `safetyMode`, `prices`, `stats`) hold a `Remote` (`utils/remote.svelte.ts`): a value read through `@tanstack/query-core` and kept in `$state` (`current`, `loading`, `error`, `lastUpdated`, `fetch()`, `start(ms)`, `clear()`). It keeps the last value when a read fails, lets only the newest read land, polls while the tab is visible, and `fetch` / `start` are untracked, so a caller's `$effect` doesn't subscribe to the read. `stores/branchFigures.ts` is the one TroveManager multicall that `safetyMode` and `stats` share while it is in flight. Check a new store on `Remote` by counting requests in a built page: a unit test did not show the double read an effect once caused.
+
 A store that holds the connected account's data registers how to drop it where it is created (`registerAccountStore` in `accountStores.ts`), so `clearAccountData` (`accountData.ts`, run by `watchAccountData` when the account changes or disconnects) empties it; `tests/unit/stores/accountStores.test.ts` fails for a store with a `clear` that did not. Pages fetch the new account's data themselves: there is no store-level refetch.
 
 ### Transaction System (`src/lib/transactions/`)
@@ -73,6 +75,7 @@ Multi-step transaction flows with approval handling:
 - `flows/` - Flow definitions: `openBorrow`, `adjustTrove`, `closeTrove`, `earnDeposit`, `earnWithdraw`, `stake`, `leverage`, `governance`, `sbold`, etc.
 - `write.ts` - `sendChecked`; `errors.ts` / `startError.ts` - `describeTxError` and `describeFlowStartError`, which turn a revert or a failure to build the steps into text
 - `flowAction.svelte.ts` - `FlowAction`: a form's submit (see Key Patterns)
+- `invalidations.ts` - Which kinds of data (`DataTag`: balances, loans, branches, earn, stake, sbold, legacy) each flow changes; a flow added without an entry fails `bun run check`. `txContext` invalidates them when the flow succeeds (see Starting a Flow)
 - `hints.ts` - Sorted trove hint calculations for insertions
 - `approvals.ts` - ERC20 approval checking/execution
 - `permit.ts` - EIP-2612 permit signing. Staking LQTY from a plain account (no code, or an EIP-7702 delegation: `isPlainAccount` in `web3/safe.ts`) is one "Sign & stake" step, `depositLQTYViaPermit`; other accounts, and a wallet whose signature LQTY can't check, deploy the proxy, approve and stake
@@ -151,7 +154,7 @@ The subgraph can be behind the chain: `unindexed.ts` compares the listed count w
 - `earn/` - An account's stability-pool deposits (`positions.ts`) and the partner vaults with airdrop rewards (`airdropVaults.ts`)
 - `leverage/` - Calculations and swap quotes; `matchedQuote.svelte.ts` is a quote that carries the inputs it was taken for and is the form's current one only while they still match the screen
 - `about/` - What the About modal lists (`environment.ts`)
-- `utils/` - Pure helpers (`risk.ts`, `format.ts`, `decimal.ts`, `asyncValue.svelte.ts`, `gatewayPath.ts`, `loanMode.ts`...). A `utils` file imports no other `src/lib` directory
+- `utils/` - Pure helpers (`risk.ts`, `format.ts`, `decimal.ts`, `asyncValue.svelte.ts`, `remote.svelte.ts`, `invalidation.ts`, `gatewayPath.ts`, `loanMode.ts`...). A `utils` file imports no other `src/lib` directory
 - `src/config/` - Read by `vite.config.ts` in Node as well as by the app, so it imports nothing from `src/lib`: `csp.ts` (the Content Security Policy), `addresses.ts` (the build's check of every contract address against the submodule's deployment file), `buildInfo.ts` (`__BUILD_INFO__` and the version name), `rpcAllowList.ts`, `legacy.ts`, `sbold.ts`
 
 ### Legacy (`src/lib/legacy/`, `src/config/legacy.ts`)
@@ -212,11 +215,11 @@ Each collateral type (ETH, wstETH, rETH) has its own complete contract ecosystem
 
 **Store Access**: Import stores directly: `import { wallet, positions } from '#lib/stores/index.js'`. Access state via properties: `wallet.address`, `positions.loans`.
 
-**Async Values**: A balance, fee preview or quote that a component loads from reactive inputs is an `AsyncValue` (`#lib/utils/asyncValue.svelte.js`), not a hand-written `$effect`. It handles debouncing, stale responses and failures; read it as `.current`. Wallet balances come from `readBoldBalance` / `readLqtyBalance` / `readCollateralBalance` in `#lib/web3/index.js`.
+**Async Values**: A balance, fee preview or quote that a component loads from reactive inputs is an `AsyncValue` (`#lib/utils/asyncValue.svelte.js`), not a hand-written `$effect`. It handles debouncing, stale responses and failures; read it as `.current`. Pass `invalidatedBy` (a `DataTag`) for a value a transaction changes, and it reads again after one does, for as long as its component lives. Wallet balances come from `readBoldBalance` / `readLqtyBalance` / `readCollateralBalance` in `#lib/web3/index.js`.
 
 **Submitting a Form**: A form's submit is a `FlowAction` (`#lib/transactions/index.js`): `const submit = new FlowAction()`, then `await submit.run('deposit', () => txContext.startFlow(...))`, and the page shows `submit.error` in an Alert and disables its button on `submit.isSubmitting`. `run` never rejects (it logs, and sets `error` through `describeFlowStartError`) and only the newest run writes the state. Don't write an `isSubmitting` flag and a try/catch by hand. Where the submit button would be for a disconnected wallet, render `ConnectWalletButton` (`#lib/components/layout/index.js`).
 
-**Starting a Flow**: `txContext.startFlow(request, definition, { onSuccess, review })` returns whether the flow started. `onSuccess` runs once the flow is confirmed, also through Retry: clear the form and refresh the stores the page shows there, not after the `await`, since a failed or dismissed flow must leave the form as typed. `review` is a list of rows the modal shows for a confirm-first summary (multiply and loan/leverage use it). One `TxModal` is mounted, in `AppShell`. An approval is for the exact amount the next step spends, never unlimited (`transactions/approvals.ts`). Whether the signer is a Safe is read by `isSafeAccount` inside `startFlow`; don't put Safe state back in the wallet store.
+**Starting a Flow**: `txContext.startFlow(request, definition, { onSuccess, review })` returns whether the flow started. `onSuccess` runs once the flow is confirmed, also through Retry: clear the form there, not after the `await`, since a failed or dismissed flow must leave the form as typed. Don't refresh data in it: the flow names what it changes (`transactions/invalidations.ts`), `txContext` calls `invalidate` (`utils/invalidation.ts`) when the flow succeeds, and whatever shows that kind of data has registered a refresh, so a page that forgets one can't leave the old figure on screen. A store registers with `onInvalidate(tag, refresh)` at the bottom of its module (reading again only what it holds), a component's `AsyncValue` or `Remote` with `invalidatedBy`, and a hand-written loader in an `$effect(() => onInvalidate(tag, load))`. `beforeInvalidate` drops a shared read first (`branchFigures`), so a refresh is never handed a read that began before the transaction. `onSuccess` receives a promise that settles once the refreshes have, for a callback that must see the new figures (`await refreshed`, as `VotingPanel` does before it re-seeds the votes). A route test lands a flow with `landFlow` (`tests/mocks/flowLanded.ts`). `review` is a list of rows the modal shows for a confirm-first summary (multiply and loan/leverage use it). One `TxModal` is mounted, in `AppShell`. An approval is for the exact amount the next step spends, never unlimited (`transactions/approvals.ts`). Whether the signer is a Safe is read by `isSafeAccount` inside `startFlow`; don't put Safe state back in the wallet store.
 
 **Flow Steps**: A step whose request carries terms from a DEX quote or a redemption preview (a minimum out, a flash-loan size) is `quoteBound: true`: once its simulation reverts, retrying the same terms can't succeed, so the modal offers "Start again", not Retry. The flows that change one of the user's own troves (rate, adjust, close, delegation, leverage) call `assertTroveOwner` before they build a step: a stale trove on screen would otherwise turn into a transaction that funds someone else's position.
 

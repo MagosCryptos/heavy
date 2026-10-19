@@ -391,6 +391,21 @@ describe('account page: the connected wallet', () => {
 	);
 
 	it(
+		'reads the token balances again when a transaction changes them',
+		async () => {
+			await mountPage();
+			await vi.waitFor(() => expect(readTokenBalances).toHaveBeenCalledWith(OWN));
+			const reads = readTokenBalances.mock.calls.length;
+
+			const { invalidate } = await import('#lib/utils/invalidation.js');
+			await invalidate(['balances']);
+
+			await vi.waitFor(() => expect(readTokenBalances.mock.calls.length).toBe(reads + 1));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
 		'reads the claimable collateral again once a claim is confirmed',
 		async () => {
 			getCollateralSurplus.mockImplementation(async (branchId: number) =>

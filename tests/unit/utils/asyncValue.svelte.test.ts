@@ -272,14 +272,17 @@ describe('AsyncValue', () => {
 
 		it('is not asked again once its owner is gone', async () => {
 			const load = vi.fn(() => Promise.resolve(1));
-			create(() => load, { invalidatedBy: 'balances' });
+			const { value } = create(() => load, { invalidatedBy: 'balances' });
 			await settle();
+			const refresh = vi.spyOn(value, 'refresh');
 			destroy?.();
 			destroy = undefined;
 
 			await invalidate(['balances']);
 			flushSync();
 
+			// Not asked, and not kept in the registry either
+			expect(refresh).not.toHaveBeenCalled();
 			expect(load).toHaveBeenCalledTimes(1);
 		});
 

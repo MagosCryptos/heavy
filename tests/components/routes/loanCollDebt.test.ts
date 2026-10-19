@@ -467,6 +467,29 @@ describe('loan update tab', () => {
 	);
 
 	it(
+		'reads the BOLD balance again when a transaction changes the balances',
+		async () => {
+			boldBalance = 5000n * WAD;
+			const target = await mountPage();
+			await switchToRemove(target);
+			await vi.waitFor(async () => {
+				await clickRepayMax(target);
+				expect(inputs(target)[1]!.value).toBe('5000');
+			});
+
+			boldBalance = 2000n * WAD;
+			const { invalidate } = await import('#lib/utils/invalidation.js');
+			await invalidate(['balances']);
+
+			await vi.waitFor(async () => {
+				await clickRepayMax(target);
+				expect(inputs(target)[1]!.value).toBe('2000');
+			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
 		'says when added collateral is more than the wallet holds',
 		async () => {
 			const target = await mountPage();
