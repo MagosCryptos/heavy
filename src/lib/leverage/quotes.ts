@@ -56,7 +56,7 @@ async function readQuote(
  * @param branchId - The branch (collateral type) to use
  * @returns The output amount (in wei)
  */
-export async function quoteExactInput(
+async function quoteExactInput(
 	inputAmount: bigint,
 	collToBold: boolean,
 	branchId: BranchId
@@ -115,40 +115,30 @@ export async function calculatePriceImpact(
  * Get the BOLD amount needed to buy a specific amount of collateral
  * Used for opening leveraged positions (we need X collateral, how much BOLD to borrow?)
  */
-export async function getBoldAmountForCollateral(
+async function getBoldAmountForCollateral(
 	collateralAmount: bigint,
-	branchId: BranchId,
-	withSlippage: boolean = true
+	branchId: BranchId
 ): Promise<bigint> {
 	// We want to output collateral, so collToBold = false (BOLD → Coll)
 	const boldAmount = await quoteExactOutput(collateralAmount, false, branchId);
 
-	if (withSlippage) {
-		// Add slippage buffer (we might need more BOLD)
-		return applySlippage(boldAmount, SLIPPAGE_TOLERANCE, true);
-	}
-
-	return boldAmount;
+	// Add slippage buffer (we might need more BOLD)
+	return applySlippage(boldAmount, SLIPPAGE_TOLERANCE, true);
 }
 
 /**
  * Get the BOLD amount received from selling collateral
  * Used for closing positions or leveraging down
  */
-export async function getBoldAmountFromCollateral(
+async function getBoldAmountFromCollateral(
 	collateralAmount: bigint,
-	branchId: BranchId,
-	withSlippage: boolean = true
+	branchId: BranchId
 ): Promise<bigint> {
 	// We want to input collateral, so collToBold = true (Coll → BOLD)
 	const boldAmount = await quoteExactInput(collateralAmount, true, branchId);
 
-	if (withSlippage) {
-		// Apply slippage (we might receive less BOLD)
-		return applySlippage(boldAmount, SLIPPAGE_TOLERANCE, false);
-	}
-
-	return boldAmount;
+	// Apply slippage (we might receive less BOLD)
+	return applySlippage(boldAmount, SLIPPAGE_TOLERANCE, false);
 }
 
 /** What opening a leveraged position takes, from a live DEX quote */
@@ -190,7 +180,7 @@ export async function calculateLeverageParams(
 	const flashLoanAmount = totalDeposit - initialDeposit;
 
 	// Get BOLD amount needed to buy the flash loan collateral (with slippage)
-	const boldAmount = await getBoldAmountForCollateral(flashLoanAmount, branchId, true);
+	const boldAmount = await getBoldAmountForCollateral(flashLoanAmount, branchId);
 
 	// Calculate price impact
 	const priceImpact = await calculatePriceImpact(boldAmount, false, branchId);
@@ -225,11 +215,11 @@ export async function quoteLeverageChange(
 	branchId: BranchId
 ): Promise<LeverageChangeQuote> {
 	if (direction === 'up') {
-		const boldAmount = await getBoldAmountForCollateral(flashLoanAmount, branchId, true);
+		const boldAmount = await getBoldAmountForCollateral(flashLoanAmount, branchId);
 		const priceImpact = await calculatePriceImpact(boldAmount, false, branchId);
 		return { boldAmount, priceImpact };
 	}
-	const boldAmount = await getBoldAmountFromCollateral(flashLoanAmount, branchId, true);
+	const boldAmount = await getBoldAmountFromCollateral(flashLoanAmount, branchId);
 	const priceImpact = await calculatePriceImpact(flashLoanAmount, true, branchId);
 	return { boldAmount, priceImpact };
 }

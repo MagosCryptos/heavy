@@ -21,7 +21,6 @@ class WalletStore {
 
 	// Balance state
 	ethBalance = $state<bigint | undefined>(undefined);
-	ethBalanceLoading = $state(false);
 
 	// Derived state
 	shortAddress = $derived(this.address ? short(this.address) : undefined);
@@ -139,7 +138,6 @@ class WalletStore {
 			// the wallet itself never fetches one).
 			this.#balanceGuard.invalidate();
 			this.ethBalance = undefined;
-			this.ethBalanceLoading = false;
 		}
 		if (signerChanged) {
 			for (const callback of this.#contextChangeCallbacks) callback();
@@ -182,7 +180,6 @@ class WalletStore {
 		}
 
 		const token = this.#balanceGuard.next();
-		this.ethBalanceLoading = true;
 		try {
 			const balance = await getBalance(wagmiConfig, {
 				address: this.address
@@ -193,8 +190,6 @@ class WalletStore {
 			if (!this.#balanceGuard.isCurrent(token)) return;
 			console.error('Failed to fetch ETH balance:', error);
 			this.ethBalance = undefined;
-		} finally {
-			if (this.#balanceGuard.isCurrent(token)) this.ethBalanceLoading = false;
 		}
 	}
 }

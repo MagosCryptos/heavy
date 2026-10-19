@@ -88,7 +88,7 @@ export function hasLegacyPositions(positions: LegacyPositions): boolean {
 }
 
 /** The zappers a trove on this legacy branch may have been opened through */
-export function legacyZappers(branchId: LegacyBranchId): Address[] {
+function legacyZappers(branchId: LegacyBranchId): Address[] {
 	const branch = LEGACY.BRANCHES[branchId];
 	return [branch.LEVERAGE_ZAPPER, ...branch.OTHER_ZAPPERS];
 }

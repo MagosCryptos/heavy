@@ -379,7 +379,7 @@ describe('calculateUnstakingStrategy', () => {
 			getProtocolContract: vi.fn(() => ({ address: contractAddress('Governance'), abi: [] }))
 		}));
 		vi.doMock('#lib/web3/env', () => ({ LIQUITY_GOVERNANCE_URL: '' }));
-		vi.doMock('#lib/graphql/client.js', () => ({ graphqlClient: { request: vi.fn() } }));
+		vi.doMock('#lib/graphql/client.js', () => ({}));
 	});
 
 	afterEach(() => {

@@ -49,10 +49,7 @@ export async function needsBoldApprovalForSbold(
  * This was the one unlimited approval in the app, leaving the vault able to
  * pull the wallet's whole BOLD balance for good.
  */
-export async function approveBoldForSbold(
-	account: `0x${string}`,
-	amount: bigint
-): Promise<`0x${string}`> {
+async function approveBoldForSbold(account: `0x${string}`, amount: bigint): Promise<`0x${string}`> {
 	if (!isSboldEnabled() || !SBOLD_ADDRESS) {
 		throw new Error('SBOLD is not enabled');
 	}

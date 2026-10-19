@@ -12,7 +12,7 @@ import type { BranchId } from '#lib/types/index.js';
 const ONE = 10n ** 18n;
 
 /** Collateral bonus applied to urgent redemptions: 2%, 18 decimals */
-export const URGENT_REDEMPTION_BONUS = 2n * 10n ** 16n;
+const URGENT_REDEMPTION_BONUS = 2n * 10n ** 16n;
 
 /** 1 + bonus = 1.02, 18 decimals */
 export const URGENT_REDEMPTION_BONUS_MULTIPLIER = ONE + URGENT_REDEMPTION_BONUS;
@@ -25,7 +25,7 @@ export const URGENT_REDEMPTION_TROVES_PER_PAGE = 20;
  * a call is bounded by gas. 200 is what the reference frontend asks for in
  * all; here it is the size of a page.
  */
-export const REDEEMABLE_TROVES_PAGE_SIZE = 200;
+const REDEEMABLE_TROVES_PAGE_SIZE = 200;
 
 export interface RedeemableTrove {
 	troveId: bigint;

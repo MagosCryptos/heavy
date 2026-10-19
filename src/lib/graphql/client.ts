@@ -13,7 +13,7 @@ const SUBGRAPH_URL = readSubgraphOverride() ?? (PUBLIC_SUBGRAPH_URL || '');
 
 // Create GraphQL client for subgraph queries. Each request times out, or a
 // hung gateway left the loading state up for good.
-export const graphqlClient = new GraphQLClient(SUBGRAPH_URL, {
+const graphqlClient = new GraphQLClient(SUBGRAPH_URL, {
 	fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
 });
 

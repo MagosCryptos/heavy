@@ -49,7 +49,7 @@ function parseStrategy(value: unknown): KnownDelegateStrategy | null {
  * and strategies, drops a strategy whose address isn't one, and drops a
  * group link that isn't https:.
  */
-export function parseKnownDelegates(data: unknown): KnownDelegates {
+function parseKnownDelegates(data: unknown): KnownDelegates {
 	return expectArray(data).flatMap((value) => {
 		if (!isRecord(value) || typeof value.name !== 'string' || !Array.isArray(value.strategies)) {
 			return [];

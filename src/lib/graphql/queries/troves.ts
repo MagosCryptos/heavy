@@ -43,37 +43,3 @@ export const TROVES_BY_ACCOUNT = gql`
 		}
 	}
 `;
-
-// Query for active troves only
-export const ACTIVE_TROVES_BY_ACCOUNT = gql`
-	query ActiveTrovesByAccount($borrower: String!) {
-		troves(
-			where: { borrower: $borrower, status: active }
-			first: 1000
-			orderBy: updatedAt
-			orderDirection: desc
-		) {
-			id
-			troveId
-			borrower
-			status
-			collateral {
-				id
-				collIndex
-			}
-			deposit
-			debt
-			stake
-			interestRate
-			interestBatch {
-				id
-				batchManager
-				annualInterestRate
-				annualManagementFee
-			}
-			createdAt
-			updatedAt
-			mightBeLeveraged
-		}
-	}
-`;

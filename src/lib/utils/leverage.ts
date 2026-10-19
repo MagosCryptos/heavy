@@ -2,7 +2,7 @@
 
 // Constants
 export const LEVERAGE_FACTOR_MIN = 1.1;
-export const LEVERAGE_FACTOR_PRECISION = 0.1;
+const LEVERAGE_FACTOR_PRECISION = 0.1;
 export const MAX_LTV_ALLOWED_RATIO = 0.916666667; // ~91.67% of max LTV allowed when opening
 // 0.05% — matches the reference frontend's LEVERAGE_SLIPPAGE_TOLERANCE and the
 // close flow's CLOSE_SLIPPAGE_TOLERANCE. On open/lever-up the zapper spends the
@@ -12,7 +12,7 @@ export const MAX_LTV_ALLOWED_RATIO = 0.916666667; // ~91.67% of max LTV allowed 
 export const SLIPPAGE_TOLERANCE = 0.0005;
 
 // Risk thresholds (as ratio of maxLTV)
-export const LTV_RISK = {
+const LTV_RISK = {
 	medium: 0.54,
 	high: 0.73
 } as const;

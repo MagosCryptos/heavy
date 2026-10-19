@@ -107,7 +107,7 @@ export async function getTroveIsZombie(branchId: BranchId, troveId: bigint): Pro
 /**
  * The account that owns a trove, from TroveNFT.ownerOf.
  */
-export async function getTroveOwner(branchId: BranchId, troveId: bigint): Promise<Address> {
+async function getTroveOwner(branchId: BranchId, troveId: bigint): Promise<Address> {
 	const troveNFT = getBranchContract(branchId, 'TroveNFT');
 
 	return (await readContract(wagmiConfig, {

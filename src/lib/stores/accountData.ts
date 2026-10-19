@@ -10,7 +10,7 @@ import { clearAccountStores } from './accountStores.js';
  * fetch the new account's data themselves, and show nothing until it
  * arrives rather than the previous account's.
  */
-export function clearAccountData(): void {
+function clearAccountData(): void {
 	clearAccountStores();
 }
 

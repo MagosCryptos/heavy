@@ -19,12 +19,6 @@ export function isLiveTroveStatus(status: TroveStatus): boolean {
 	return status === 'active' || status === 'redeemed';
 }
 
-export interface Collateral {
-	id: string;
-	collIndex: number;
-	minCollRatio: string;
-}
-
 export interface InterestBatch {
 	id: string;
 	batchManager: string;

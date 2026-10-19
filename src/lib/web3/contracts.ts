@@ -7,10 +7,8 @@ import {
 	type ProtocolContractName
 } from './abis.js';
 
-export type { BranchContractName, ProtocolContractName };
-
 // Contract type with abi and address
-export type Contract<TAbi extends readonly unknown[]> = {
+type Contract<TAbi extends readonly unknown[]> = {
 	abi: TAbi;
 	address: Address;
 };

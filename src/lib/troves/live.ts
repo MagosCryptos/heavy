@@ -22,7 +22,7 @@ import type { BranchId } from '#lib/types/index.js';
 import type { OwnerTrove, OwnerTroves } from './chainIndex.js';
 
 // Collateral symbols by branch, for formatting
-export const COLLATERAL_SYMBOLS = BRANCHES.map((branch) => branch.symbol);
+const COLLATERAL_SYMBOLS = BRANCHES.map((branch) => branch.symbol);
 
 export const liveKey = (collIndex: number, troveId: string) => `${collIndex}:${troveId}`;
 

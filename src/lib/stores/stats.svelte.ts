@@ -32,7 +32,7 @@ const MILLI_PERCENT_PER_BRACKET = 100;
  * average rate, and the rate-distribution chart, with nothing on screen to say
  * numbers were missing.
  */
-export async function fetchAllInterestRateBrackets(): Promise<InterestRateBracket[]> {
+async function fetchAllInterestRateBrackets(): Promise<InterestRateBracket[]> {
 	const all: InterestRateBracket[] = [];
 	let lastId = '';
 
@@ -81,7 +81,7 @@ export interface BranchChainFigures {
  * A figure whose read fails is null (unknown) rather than failing the whole
  * fetch: the other figures are still worth showing, and 0 would be a count.
  */
-export async function fetchBranchChainFigures(): Promise<Record<number, BranchChainFigures>> {
+async function fetchBranchChainFigures(): Promise<Record<number, BranchChainFigures>> {
 	const branchIds: BranchId[] = BRANCHES.map((branch) => branch.id);
 
 	const results = await readContracts(wagmiConfig, {
@@ -111,7 +111,7 @@ export async function fetchBranchChainFigures(): Promise<Record<number, BranchCh
  * Floor an annual rate (as a percent, e.g. 5.51) to the start of its bracket,
  * returned as an 18-decimal fraction (=> 55000000000000000 for 5.5%).
  */
-export function floorRateToBracket(interestRatePercent: number): bigint {
+function floorRateToBracket(interestRatePercent: number): bigint {
 	if (!Number.isFinite(interestRatePercent) || interestRatePercent <= 0) return 0n;
 	const milliPercent = Math.round(interestRatePercent * 1000);
 	const bracketIndex = Math.floor(milliPercent / MILLI_PERCENT_PER_BRACKET);

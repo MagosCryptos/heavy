@@ -11,7 +11,7 @@ import {
 } from './leverage.js';
 
 // Re-export for convenience
-export { type RiskLevel, getLiquidationRisk, getLiquidationPrice, getLtv, MAX_LTV_ALLOWED_RATIO };
+export { getLiquidationPrice, getLtv };
 
 /**
  * Loan status indicating the health of a position

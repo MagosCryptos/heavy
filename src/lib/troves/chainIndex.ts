@@ -17,7 +17,7 @@ import { getDirectTroveId, getZapperTroveId } from '#lib/troves/ownerIndex.js';
 import { TROVE_STATUS_ACTIVE, TROVE_STATUS_ZOMBIE } from '#lib/troves/troveData.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 
-export const OWNER_INDEX_COUNT = 12;
+const OWNER_INDEX_COUNT = 12;
 const SORTED_LIST_CHUNK = 500n;
 // Bytes of calldata per multicall; ~900 ownerOf calls each
 const OWNER_SCAN_BATCH_SIZE = 32_768;

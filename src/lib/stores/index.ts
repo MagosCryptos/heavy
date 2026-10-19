@@ -13,6 +13,6 @@ export { safetyMode } from './safetyMode.svelte.js';
 export { shutdown } from './shutdown.svelte.js';
 export { subgraphHealth } from './subgraphHealth.svelte.js';
 export { rpcHealth } from './rpcHealth.svelte.js';
-export { clearAccountData, watchAccountData } from './accountData.js';
+export { watchAccountData } from './accountData.js';
 export { dataSources } from './dataSources.svelte.js';
 export { legacy } from './legacy.svelte.js';

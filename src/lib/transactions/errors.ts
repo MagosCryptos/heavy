@@ -46,7 +46,7 @@ function errorsOf(abi: readonly { type: string }[]): AbiError[] {
  * bubble up through it unchanged; viem can only name a revert whose error is
  * in the ABI it decodes with.
  */
-export const PROTOCOL_ERRORS: readonly AbiError[] = dedupe([
+const PROTOCOL_ERRORS: readonly AbiError[] = dedupe([
 	...errorsOf(BorrowerOperations),
 	...errorsOf(TroveManager),
 	...errorsOf(Governance),

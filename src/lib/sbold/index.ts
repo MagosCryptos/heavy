@@ -24,7 +24,7 @@ export function yboldLink(apiLink: string | null | undefined): string {
 }
 
 // Fee threshold - if fee is below this % of deposit, consider it negligible
-export const NEGLIGIBLE_FEE_THRESHOLD = 0.0001; // 0.01%
+const NEGLIGIBLE_FEE_THRESHOLD = 0.0001; // 0.01%
 
 /**
  * SBOLD position data

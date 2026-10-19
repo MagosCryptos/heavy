@@ -169,7 +169,7 @@ export function getLegacyEarnWithdrawFlowDefinition(request: LegacyEarnWithdrawR
  * its votes, then withdraw. resetAllocations' checkAll makes the call
  * revert if any allocation survives the reset.
  */
-export function legacyUnstakeCalls(votedInitiatives: readonly `0x${string}`[], staked: bigint) {
+function legacyUnstakeCalls(votedInitiatives: readonly `0x${string}`[], staked: bigint) {
 	const calls: `0x${string}`[] = [];
 	if (votedInitiatives.length > 0) {
 		calls.push(

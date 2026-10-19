@@ -45,7 +45,7 @@ export interface AboutEnvironment {
 }
 
 /** The origin of an http(s) URL, without its path, query or credentials; null for anything else. */
-export function urlOrigin(url: string): string | null {
+function urlOrigin(url: string): string | null {
 	try {
 		const { protocol, origin } = new URL(url);
 		return protocol === 'https:' || protocol === 'http:' ? origin : null;

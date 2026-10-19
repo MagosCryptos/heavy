@@ -52,12 +52,12 @@ export function configuredSubgraphOrigin(): string | null {
 const GATEWAY_PATH = /^\/api\/(?:[^/]+\/)?((?:subgraphs|deployments)\/id\/[^/]+)\/?$/;
 
 /** What names the subgraph at `url`: its id on the gateway, else its path */
-export function subgraphIdentity(url: URL): string {
+function subgraphIdentity(url: URL): string {
 	return GATEWAY_PATH.exec(url.pathname)?.[1] ?? url.pathname;
 }
 
 /** The identity of the subgraph the build is configured with, or null */
-export function configuredSubgraphIdentity(): string | null {
+function configuredSubgraphIdentity(): string | null {
 	try {
 		return PUBLIC_SUBGRAPH_URL ? subgraphIdentity(new URL(PUBLIC_SUBGRAPH_URL)) : null;
 	} catch {

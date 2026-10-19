@@ -1,7 +1,6 @@
 import {
 	graphQuery,
 	TROVES_BY_ACCOUNT,
-	ACTIVE_TROVES_BY_ACCOUNT,
 	isLiveTroveStatus,
 	troveBranch,
 	type TroveStatus,
@@ -123,7 +122,7 @@ class TrovesStore {
 	/**
 	 * Fetch all troves for a specific borrower address
 	 */
-	async fetchTroves(borrower: string, activeOnly = false) {
+	async fetchTroves(borrower: string) {
 		if (typeof window === 'undefined') return;
 
 		// Drop the previous account's troves before the first await, not after
@@ -161,8 +160,7 @@ class TrovesStore {
 		this.error = null;
 
 		try {
-			const query = activeOnly ? ACTIVE_TROVES_BY_ACCOUNT : TROVES_BY_ACCOUNT;
-			const response = await graphQuery<TrovesByAccountResponse>(query, {
+			const response = await graphQuery<TrovesByAccountResponse>(TROVES_BY_ACCOUNT, {
 				borrower: borrower.toLowerCase()
 			});
 			const data = { troves: knownBranchTroves(response.troves) };

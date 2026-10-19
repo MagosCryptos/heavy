@@ -11,10 +11,7 @@ export {
 	getProtocolContract,
 	BRANCHES,
 	getBranch,
-	PROTOCOL_CONTRACTS,
-	type BranchContractName,
-	type ProtocolContractName,
-	type Contract
+	PROTOCOL_CONTRACTS
 } from './contracts.js';
 export {
 	WALLET_CONNECT_PROJECT_ID,
@@ -31,6 +28,5 @@ export {
 	readBoldBalance,
 	readLqtyBalance,
 	readCollateralBalance,
-	readTokenBalances,
-	type TokenBalance
+	readTokenBalances
 } from './balances.js';

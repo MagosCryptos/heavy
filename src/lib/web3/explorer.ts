@@ -37,7 +37,7 @@ export function getSafeTxUrl(safe: Address, safeTxHash: `0x${string}`): string |
 }
 
 // Explorer configurations
-export const TROVE_EXPLORERS = {
+const TROVE_EXPLORERS = {
 	defiExplore: {
 		name: 'DefiExplore',
 		baseUrl: 'https://liquityv2.defiexplore.com',

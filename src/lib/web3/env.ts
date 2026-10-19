@@ -131,7 +131,7 @@ function parseSboldAddress(value: string): Address | null {
 	return value as Address;
 }
 
-export const YBOLD_ENABLED = PUBLIC_YBOLD_ENABLED === 'true';
+const YBOLD_ENABLED = PUBLIC_YBOLD_ENABLED === 'true';
 export const YBOLD_URL =
 	PUBLIC_YBOLD_URL || 'https://yearn.fi/v3/1/0x9F4330700a36B29952869fac9b33f45EEdd8A3d8';
 
@@ -142,7 +142,7 @@ export const AIRDROP_VAULTS_URL = PUBLIC_AIRDROP_VAULTS_URL || '';
 // Whether to look for the account's positions on Liquity V2-Legacy (on by
 // default, as upstream; 'false' turns it off). Mainnet only: the legacy
 // contracts in src/config/legacy.ts are mainnet's.
-export const LEGACY_CHECK = PUBLIC_LEGACY_CHECK !== 'false';
+const LEGACY_CHECK = PUBLIC_LEGACY_CHECK !== 'false';
 
 // Check if SBOLD is enabled (address is configured)
 export function isSboldEnabled(): boolean {
