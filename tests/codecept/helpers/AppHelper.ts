@@ -9,9 +9,22 @@ import { expect } from '@playwright/test';
 import { helper as Helper } from 'codeceptjs';
 import { numberToHex, parseEther, type Hex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { chooseTestWallet, env, installTestWallet, overrideState, sent } from '../../e2e/wallet';
+import {
+	chooseTestWallet,
+	env,
+	installTestWallet,
+	overrideState,
+	sent,
+	signed
+} from '../../e2e/wallet';
 
 export interface TestWalletOptions {
+	/**
+	 * An existing account to connect as (a tour that reads the positions it
+	 * holds on the chain), instead of a fresh key. The wallet can't sign for it,
+	 * so it only reads.
+	 */
+	address?: Hex;
 	/** ETH the account holds on the chain the app sees, as a decimal string: '100' */
 	ethBalance?: string;
 	/**
@@ -53,17 +66,18 @@ class AppHelper extends Helper {
 	}
 
 	/**
-	 * A fresh account the app can connect as ("Test Wallet" in the wallet
-	 * modal), on a chain with the given state. Call it before opening a page,
-	 * once per scenario: the state is installed for every request the page makes.
+	 * An account the app can connect as ("Test Wallet" in the wallet modal): a
+	 * fresh one, or `address`, on a chain with the given state. Call it before
+	 * opening a page, once per scenario: the state is installed for every
+	 * request the page makes.
 	 */
 	async haveTestWallet(options: TestWalletOptions = {}) {
 		const { Playwright } = this.helpers;
 		const context = Playwright.browserContext;
-		const account = privateKeyToAccount(generatePrivateKey());
+		const address = options.address ?? privateKeyToAccount(generatePrivateKey()).address;
 		const overrides: Parameters<typeof overrideState>[1] = {};
 		if (options.ethBalance) {
-			overrides[account.address] = { balance: numberToHex(parseEther(options.ethBalance)) };
+			overrides[address] = { balance: numberToHex(parseEther(options.ethBalance)) };
 		}
 		if (options.branchUnderCcr !== undefined) {
 			const pool = env[`PUBLIC_COLL_${options.branchUnderCcr}_CONTRACT_ACTIVE_POOL`]!;
@@ -71,9 +85,9 @@ class AppHelper extends Helper {
 				stateDiff: { [pad32(1n)]: pad32(10n ** 30n) }
 			};
 		}
-		await overrideState(context, overrides);
-		await installTestWallet(context, account.address);
-		return account.address;
+		if (Object.keys(overrides).length) await overrideState(context, overrides);
+		await installTestWallet(context, address);
+		return address;
 	}
 
 	/** The modal's half of connecting, after the person pressed a Connect button on the page */
@@ -87,9 +101,16 @@ class AppHelper extends Helper {
 		await expect(row).toContainText(text, { timeout: sec * 1000 });
 	}
 
-	/** The figure shown beside a label (a summary's "Upfront Fee") matches the pattern */
+	/**
+	 * The figure shown beside a label (a summary's "Upfront Fee") matches the
+	 * pattern. A page that shows the label twice (a loan's header and the preview
+	 * of its change) is read at the first.
+	 */
 	async waitForFigure(label: string, pattern: RegExp, sec = 40) {
-		const labelled = this.helpers.Playwright.page.getByText(label, { exact: true }).locator('..');
+		const labelled = this.helpers.Playwright.page
+			.getByText(label, { exact: true })
+			.first()
+			.locator('..');
 		await expect(labelled).toContainText(pattern, { timeout: sec * 1000 });
 	}
 
@@ -113,6 +134,13 @@ class AppHelper extends Helper {
 		const { page } = this.helpers.Playwright;
 		await expect.poll(async () => (await sent(page)).length, { timeout: sec * 1000 }).toBe(count);
 		return sent(page);
+	}
+
+	/** The test wallet was asked for no transaction and no signature (a tour that only reads) */
+	async seeWalletNotAsked() {
+		const { page } = this.helpers.Playwright;
+		expect(await sent(page), 'transactions the wallet was asked for').toEqual([]);
+		expect(await signed(page), 'signatures the wallet was asked for').toEqual([]);
 	}
 
 	/**
