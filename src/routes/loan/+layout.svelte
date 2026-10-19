@@ -60,7 +60,7 @@
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import {
 		txContext,
-		getClaimCollateralSurplusFlowDefinition,
+		claimCollateralSurplusFlow,
 		getCollateralSurplus,
 		FlowAction,
 		isLeverageZapperReceiver,
@@ -163,7 +163,7 @@
 				account,
 				branchId: surplusBranch
 			};
-			await txContext.startFlow(request, getClaimCollateralSurplusFlowDefinition(request));
+			await txContext.startFlow(request, claimCollateralSurplusFlow);
 		});
 	}
 

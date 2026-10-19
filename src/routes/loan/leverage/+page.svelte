@@ -8,7 +8,7 @@
 	import {
 		txContext,
 		FlowAction,
-		getUpdateLeverageFlowDefinition,
+		updateLeverageFlow,
 		predictAdjustTroveUpfrontFee,
 		type UpdateLeverageRequest
 	} from '#lib/transactions/index.js';
@@ -306,9 +306,8 @@
 							// Sell the flash-loaned collateral for at least this much BOLD
 							minBoldAmount: q.boldAmount
 						};
-			const flowDef = getUpdateLeverageFlowDefinition(request);
 			const symbol = loan.collateralSymbol;
-			await txContext.startFlow(request, flowDef, {
+			await txContext.startFlow(request, updateLeverageFlow, {
 				// The figures this quote signs, once more before the wallet. A
 				// lever down repays at least the quoted BOLD, so its debt is a
 				// ceiling.

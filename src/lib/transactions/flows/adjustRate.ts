@@ -6,7 +6,8 @@ import { sendChecked } from '../write.js';
 import { getTroveOperationHints } from '../hints.js';
 import { assertTroveOwner } from '#lib/troves/troveData.js';
 import { predictAdjustInterestRateUpfrontFee, withFeeHeadroom } from '../fees.js';
-import type { AdjustInterestRateRequest, TxStepDefinition, TxFlowLink } from '../types.js';
+import { defineFlow } from '../defineFlow.js';
+import type { AdjustInterestRateRequest, TxStepDefinition } from '../types.js';
 import { loanLink } from '../links.js';
 
 /**
@@ -62,16 +63,12 @@ async function executeAdjustRate(request: AdjustInterestRateRequest): Promise<`0
 }
 
 /**
- * Get flow definition for adjusting interest rate
+ * The flow for adjusting interest rate
  */
-export function getAdjustInterestRateFlowDefinition(request: AdjustInterestRateRequest) {
-	const collSymbol = getBranch(request.branchId).symbol;
-
-	return {
-		title: 'Update Interest Rate',
-		getSteps: () => getAdjustInterestRateSteps(request),
-		getSuccessMessage: () => `Successfully updated interest rate on your ${collSymbol} position`,
-		getBackLink: (): TxFlowLink => loanLink('loan/rate/', request, 'Back to Rate'),
-		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
-	};
-}
+export const adjustInterestRateFlow = defineFlow<AdjustInterestRateRequest>({
+	title: 'Update Interest Rate',
+	getSteps: getAdjustInterestRateSteps,
+	getSuccessMessage: (request) =>
+		`Successfully updated interest rate on your ${getBranch(request.branchId).symbol} position`,
+	getBackLink: (request) => loanLink('loan/rate/', request, 'Back to Rate')
+});

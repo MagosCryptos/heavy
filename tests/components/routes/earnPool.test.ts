@@ -75,8 +75,6 @@ async function openTab(target: HTMLElement, label: string) {
 	await tick();
 }
 
-const flowDefinition = () => ({ title: 'Flow', getSteps: vi.fn(), getSuccessMessage: () => 'ok' });
-
 beforeEach(() => {
 	vi.clearAllMocks();
 	vi.resetModules();
@@ -122,12 +120,7 @@ beforeEach(() => {
 
 	vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
-		txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
-		getEarnDepositFlowDefinition: vi.fn(flowDefinition),
-		getEarnWithdrawFlowDefinition: vi.fn(flowDefinition),
-		getEarnClaimFlowDefinition: vi.fn(flowDefinition),
-		getEarnClaimCollFlowDefinition: vi.fn(flowDefinition),
-		getEarnCompoundFlowDefinition: vi.fn(flowDefinition)
+		txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
 	}));
 
 	vi.doMock('#lib/web3/index.js', async (importOriginal) => ({

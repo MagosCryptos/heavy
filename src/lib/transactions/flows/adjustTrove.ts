@@ -17,7 +17,8 @@ import {
 	NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE
 } from '#lib/troves/troveData.js';
 import { getTroveOperationHints } from '../hints.js';
-import type { AdjustTroveRequest, TxStepDefinition, TxFlowLink } from '../types.js';
+import { defineFlow } from '../defineFlow.js';
+import type { AdjustTroveRequest, TxStepDefinition } from '../types.js';
 import { loanLink } from '../links.js';
 
 /**
@@ -248,16 +249,12 @@ async function executeAdjustTrove(
 }
 
 /**
- * Get flow definition for adjusting a trove
+ * The flow for adjusting a trove
  */
-export function getAdjustTroveFlowDefinition(request: AdjustTroveRequest) {
-	const collSymbol = getBranch(request.branchId).symbol;
-
-	return {
-		title: 'Adjust Position',
-		getSteps: () => getAdjustTroveSteps(request),
-		getSuccessMessage: () => `Successfully adjusted your ${collSymbol} position`,
-		getBackLink: (): TxFlowLink => loanLink('loan/colldebt/', request, 'Back to Loan'),
-		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
-	};
-}
+export const adjustTroveFlow = defineFlow<AdjustTroveRequest>({
+	title: 'Adjust Position',
+	getSteps: getAdjustTroveSteps,
+	getSuccessMessage: (request) =>
+		`Successfully adjusted your ${getBranch(request.branchId).symbol} position`,
+	getBackLink: (request) => loanLink('loan/colldebt/', request, 'Back to Loan')
+});

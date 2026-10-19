@@ -5,12 +5,8 @@ import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
 import { sendChecked } from '../write.js';
 import { QuoteMovedError } from '../errors.js';
 import { formatSbold, getSboldContract, isSboldEnabled, SBOLD_ADDRESS } from '#lib/sbold/index.js';
-import type {
-	SboldDepositRequest,
-	SboldRedeemRequest,
-	TxStepDefinition,
-	TxFlowLink
-} from '../types.js';
+import { defineFlow } from '../defineFlow.js';
+import type { SboldDepositRequest, SboldRedeemRequest, TxStepDefinition } from '../types.js';
 
 // The vault's deposit and redeem take no minimum out. What the user was shown
 // is checked against the vault's own preview as the step starts, so a share
@@ -166,27 +162,23 @@ async function executeSboldRedeem(request: SboldRedeemRequest): Promise<`0x${str
 }
 
 /**
- * Get flow definition for SBOLD deposit
+ * The flow for SBOLD deposit
  */
-export function getSboldDepositFlowDefinition(request: SboldDepositRequest) {
-	return {
-		title: 'Deposit BOLD to sBOLD Vault',
-		getSteps: () => getSboldDepositSteps(request),
-		getSuccessMessage: () => 'Successfully deposited BOLD to sBOLD vault',
-		getBackLink: (): TxFlowLink => ({ path: 'earn/sbold/', label: 'Back to sBOLD' }),
-		getSuccessLink: (): TxFlowLink => ({ path: 'earn/sbold/', label: 'View sBOLD Position' })
-	};
-}
+export const sboldDepositFlow = defineFlow<SboldDepositRequest>({
+	title: 'Deposit BOLD to sBOLD Vault',
+	getSteps: getSboldDepositSteps,
+	getSuccessMessage: () => 'Successfully deposited BOLD to sBOLD vault',
+	getBackLink: () => ({ path: 'earn/sbold/', label: 'Back to sBOLD' }),
+	getSuccessLink: () => ({ path: 'earn/sbold/', label: 'View sBOLD Position' })
+});
 
 /**
- * Get flow definition for SBOLD redeem
+ * The flow for SBOLD redeem
  */
-export function getSboldRedeemFlowDefinition(request: SboldRedeemRequest) {
-	return {
-		title: 'Redeem sBOLD for BOLD',
-		getSteps: () => getSboldRedeemSteps(request),
-		getSuccessMessage: () => 'Successfully redeemed sBOLD for BOLD',
-		getBackLink: (): TxFlowLink => ({ path: 'earn/sbold/', label: 'Back to sBOLD' }),
-		getSuccessLink: (): TxFlowLink => ({ path: 'earn/sbold/', label: 'View sBOLD Position' })
-	};
-}
+export const sboldRedeemFlow = defineFlow<SboldRedeemRequest>({
+	title: 'Redeem sBOLD for BOLD',
+	getSteps: getSboldRedeemSteps,
+	getSuccessMessage: () => 'Successfully redeemed sBOLD for BOLD',
+	getBackLink: () => ({ path: 'earn/sbold/', label: 'Back to sBOLD' }),
+	getSuccessLink: () => ({ path: 'earn/sbold/', label: 'View sBOLD Position' })
+});

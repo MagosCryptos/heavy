@@ -10,7 +10,7 @@
 	import {
 		txContext,
 		FlowAction,
-		getUrgentRedemptionFlowDefinition,
+		urgentRedemptionFlow,
 		fetchRedeemableTroves,
 		addICRToTroves,
 		selectOptimalTroves,
@@ -164,7 +164,7 @@
 				troveIds: selection.selectedTroves.map((t) => t.troveId),
 				minCollateral
 			};
-			await txContext.startFlow(request, getUrgentRedemptionFlowDefinition(request), {
+			await txContext.startFlow(request, urgentRedemptionFlow, {
 				onSuccess: () => {
 					redeemInput.reset();
 					selected.clear();

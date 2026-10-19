@@ -9,10 +9,10 @@
 	import {
 		txContext,
 		FlowAction,
-		getAdjustInterestRateFlowDefinition,
-		getSetBatchManagerFlowDefinition,
-		getSwitchBatchManagerFlowDefinition,
-		getRemoveFromBatchFlowDefinition,
+		adjustInterestRateFlow,
+		setBatchManagerFlow,
+		switchBatchManagerFlow,
+		removeFromBatchFlow,
 		predictAdjustInterestRateUpfrontFee,
 		predictJoinBatchUpfrontFee,
 		predictRemoveFromBatchUpfrontFee,
@@ -326,8 +326,7 @@
 					newInterestRate: selectedDelegate.interestRate
 				};
 
-				const flowDef = getSwitchBatchManagerFlowDefinition(request);
-				await txContext.startFlow(request, flowDef, { review: feeReview });
+				await txContext.startFlow(request, switchBatchManagerFlow, { review: feeReview });
 			} else if (rateMode === 'delegate' && selectedDelegate) {
 				// Join batch delegation
 				const request: SetBatchManagerRequest = {
@@ -338,8 +337,7 @@
 					batchManager: selectedDelegate.address
 				};
 
-				const flowDef = getSetBatchManagerFlowDefinition(request);
-				await txContext.startFlow(request, flowDef, { review: feeReview });
+				await txContext.startFlow(request, setBatchManagerFlow, { review: feeReview });
 			} else if (rateMode === 'manual' && isInBatch) {
 				// Remove from batch, at a new rate or the batch's current one
 				const newInterestRateBn = removeFromBatchRate(
@@ -356,8 +354,7 @@
 					newInterestRate: newInterestRateBn
 				};
 
-				const flowDef = getRemoveFromBatchFlowDefinition(request);
-				await txContext.startFlow(request, flowDef, { review: feeReview });
+				await txContext.startFlow(request, removeFromBatchFlow, { review: feeReview });
 			} else {
 				// Simple rate adjustment, at exactly the typed rate
 				const newInterestRateBn = manualRateFraction!;
@@ -370,8 +367,7 @@
 					newInterestRate: newInterestRateBn
 				};
 
-				const flowDef = getAdjustInterestRateFlowDefinition(request);
-				await txContext.startFlow(request, flowDef, { review: feeReview });
+				await txContext.startFlow(request, adjustInterestRateFlow, { review: feeReview });
 			}
 		});
 	}

@@ -8,7 +8,7 @@
 	import {
 		txContext,
 		FlowAction,
-		getRedeemBoldFlowDefinition,
+		redeemBoldFlow,
 		simulateRedemption,
 		redemptionRateToPercent,
 		simulationFor,
@@ -167,8 +167,7 @@
 				collRedeemed: simulation.collRedeemed,
 				slippageTolerance: REDEMPTION_SLIPPAGE_TOLERANCE
 			};
-			const flowDef = getRedeemBoldFlowDefinition(request);
-			await txContext.startFlow(request, flowDef, {
+			await txContext.startFlow(request, redeemBoldFlow, {
 				onSuccess: () => {
 					redeemInput.reset();
 				}

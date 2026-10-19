@@ -175,12 +175,7 @@ describe('loan update tab', () => {
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
-			predictAdjustTroveUpfrontFee: mockPredictFee,
-			getAdjustTroveFlowDefinition: vi.fn(() => ({
-				title: 'Adjust',
-				getSteps: vi.fn(),
-				getSuccessMessage: () => 'ok'
-			}))
+			predictAdjustTroveUpfrontFee: mockPredictFee
 		}));
 	});
 

@@ -19,6 +19,7 @@ import { requireResults } from '#lib/web3/results.js';
 import { LegacyRefusal, legacyCloseBlocker, readLegacyClose } from '#lib/legacy/positions.js';
 import { sendChecked } from '../write.js';
 import { approveToken, needsApproval } from '../approvals.js';
+import { defineFlow } from '../defineFlow.js';
 import type {
 	LegacyCloseTroveRequest,
 	LegacyEarnWithdrawRequest,
@@ -90,16 +91,14 @@ export async function getLegacyCloseTroveSteps(
 	return steps;
 }
 
-export function getLegacyCloseTroveFlowDefinition(request: LegacyCloseTroveRequest) {
-	const name = LEGACY.BRANCHES[request.branchId].name;
-	return {
-		title: 'Close Legacy Loan',
-		getSteps: () => getLegacyCloseTroveSteps(request),
-		getSuccessMessage: () => `Closed your legacy ${name} loan`,
-		getBackLink: () => legacyLink('Back to Legacy Positions'),
-		getSuccessLink: () => legacyLink('View Legacy Positions')
-	};
-}
+export const legacyCloseTroveFlow = defineFlow<LegacyCloseTroveRequest>({
+	title: 'Close Legacy Loan',
+	getSteps: getLegacyCloseTroveSteps,
+	getSuccessMessage: (request) =>
+		`Closed your legacy ${LEGACY.BRANCHES[request.branchId].name} loan`,
+	getBackLink: () => legacyLink('Back to Legacy Positions'),
+	getSuccessLink: () => legacyLink('View Legacy Positions')
+});
 
 /**
  * One withdrawal per pool, each of the whole deposit with its gains. The
@@ -154,15 +153,13 @@ export async function getLegacyEarnWithdrawSteps(
 	return steps;
 }
 
-export function getLegacyEarnWithdrawFlowDefinition(request: LegacyEarnWithdrawRequest) {
-	return {
-		title: 'Withdraw Legacy Deposits',
-		getSteps: () => getLegacyEarnWithdrawSteps(request),
-		getSuccessMessage: () => 'Withdrew your legacy Stability Pool deposits',
-		getBackLink: () => legacyLink('Back to Legacy Positions'),
-		getSuccessLink: () => legacyLink('View Legacy Positions')
-	};
-}
+export const legacyEarnWithdrawFlow = defineFlow<LegacyEarnWithdrawRequest>({
+	title: 'Withdraw Legacy Deposits',
+	getSteps: getLegacyEarnWithdrawSteps,
+	getSuccessMessage: () => 'Withdrew your legacy Stability Pool deposits',
+	getBackLink: () => legacyLink('Back to Legacy Positions'),
+	getSuccessLink: () => legacyLink('View Legacy Positions')
+});
 
 /**
  * The calls that unstake all of a legacy stake in one transaction: reset
@@ -235,12 +232,10 @@ export async function getLegacyUnstakeSteps(
 	];
 }
 
-export function getLegacyUnstakeFlowDefinition(request: LegacyUnstakeRequest) {
-	return {
-		title: 'Unstake Legacy LQTY',
-		getSteps: () => getLegacyUnstakeSteps(request),
-		getSuccessMessage: () => 'Unstaked your legacy LQTY',
-		getBackLink: () => legacyLink('Back to Legacy Positions'),
-		getSuccessLink: () => legacyLink('View Legacy Positions')
-	};
-}
+export const legacyUnstakeFlow = defineFlow<LegacyUnstakeRequest>({
+	title: 'Unstake Legacy LQTY',
+	getSteps: getLegacyUnstakeSteps,
+	getSuccessMessage: () => 'Unstaked your legacy LQTY',
+	getBackLink: () => legacyLink('Back to Legacy Positions'),
+	getSuccessLink: () => legacyLink('View Legacy Positions')
+});

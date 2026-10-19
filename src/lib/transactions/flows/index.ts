@@ -1,46 +1,36 @@
 // Transaction flow exports
-export { getOpenBorrowFlowDefinition } from './openBorrow.js';
-export { getAdjustTroveFlowDefinition } from './adjustTrove.js';
-export { getCloseTroveFlowDefinition } from './closeTrove.js';
-export { getEarnDepositFlowDefinition } from './earnDeposit.js';
+export { openBorrowFlow } from './openBorrow.js';
+export { adjustTroveFlow } from './adjustTrove.js';
+export { closeTroveFlow } from './closeTrove.js';
+export { earnDepositFlow } from './earnDeposit.js';
 export {
-	getEarnWithdrawFlowDefinition,
-	getEarnClaimFlowDefinition,
-	getEarnClaimCollFlowDefinition,
-	getEarnCompoundFlowDefinition,
+	earnWithdrawFlow,
+	earnClaimFlow,
+	earnClaimCollFlow,
+	earnCompoundFlow,
 	resolveClaimRewards
 } from './earnWithdraw.js';
 export {
-	getStakeLqtyFlowDefinition,
-	getUnstakeLqtyFlowDefinition,
+	stakeLqtyFlow,
+	unstakeLqtyFlow,
 	unstakeVoteEffect,
-	getClaimStakingRewardsFlowDefinition
+	claimStakingRewardsFlow
 } from './stake.js';
-export { getRedeemBoldFlowDefinition } from './redeem.js';
-export { getUrgentRedemptionFlowDefinition } from './urgentRedemption.js';
-export { getAdjustInterestRateFlowDefinition } from './adjustRate.js';
+export { redeemBoldFlow } from './redeem.js';
+export { urgentRedemptionFlow } from './urgentRedemption.js';
+export { adjustInterestRateFlow } from './adjustRate.js';
 export {
-	getOpenLeverageFlowDefinition,
-	getUpdateLeverageFlowDefinition,
-	getCloseLeverageFlowDefinition,
+	openLeverageFlow,
+	updateLeverageFlow,
+	closeLeverageFlow,
 	isLeverageZapperReceiver
 } from './leverage.js';
 export {
-	getSetBatchManagerFlowDefinition,
-	getSwitchBatchManagerFlowDefinition,
-	getRemoveFromBatchFlowDefinition
+	setBatchManagerFlow,
+	switchBatchManagerFlow,
+	removeFromBatchFlow
 } from './batchDelegation.js';
-export {
-	getAllocateVotingPowerFlowDefinition,
-	getClaimBribesFlowDefinition
-} from './governance.js';
-export {
-	getClaimCollateralSurplusFlowDefinition,
-	getCollateralSurplus
-} from './claimCollateralSurplus.js';
-export { getSboldDepositFlowDefinition, getSboldRedeemFlowDefinition } from './sbold.js';
-export {
-	getLegacyCloseTroveFlowDefinition,
-	getLegacyEarnWithdrawFlowDefinition,
-	getLegacyUnstakeFlowDefinition
-} from './legacy.js';
+export { allocateVotingPowerFlow, claimBribesFlow } from './governance.js';
+export { claimCollateralSurplusFlow, getCollateralSurplus } from './claimCollateralSurplus.js';
+export { sboldDepositFlow, sboldRedeemFlow } from './sbold.js';
+export { legacyCloseTroveFlow, legacyEarnWithdrawFlow, legacyUnstakeFlow } from './legacy.js';

@@ -17,7 +17,7 @@
 	import {
 		txContext,
 		FlowAction,
-		getOpenBorrowFlowDefinition,
+		openBorrowFlow,
 		predictOpenUpfrontFeeFor,
 		type OpenBorrowRequest
 	} from '#lib/transactions/index.js';
@@ -207,8 +207,7 @@
 				batchManager: rate.batchManager ?? undefined
 			};
 
-			const flowDef = getOpenBorrowFlowDefinition(request);
-			await txContext.startFlow(request, flowDef, {
+			await txContext.startFlow(request, openBorrowFlow, {
 				// The amounts stayed in the form after the loan opened, one click
 				// away from opening a second one
 				onSuccess: () => {

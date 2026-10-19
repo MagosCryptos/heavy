@@ -9,7 +9,8 @@ import { needsCollateralApprovalForZapper, approveCollateralForZapper } from '..
 import { withOwnerIndexRetry } from '../retry.js';
 import { findFreeOwnerIndex } from '#lib/troves/ownerIndex.js';
 import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol.js';
-import type { OpenBorrowRequest, TxStepDefinition, TxFlowLink } from '../types.js';
+import { defineFlow } from '../defineFlow.js';
+import type { OpenBorrowRequest, TxStepDefinition } from '../types.js';
 
 /**
  * Build steps for opening a borrow position
@@ -147,19 +148,15 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 }
 
 /**
- * Get flow definition for opening a borrow position
+ * The flow for opening a borrow position
  */
-export function getOpenBorrowFlowDefinition(request: OpenBorrowRequest) {
-	const collSymbol = getBranch(request.branchId).symbol;
-
-	return {
-		title: 'Open Borrow Position',
-		getSteps: () => getOpenBorrowSteps(request),
-		getSuccessMessage: () => `Successfully opened a ${collSymbol} borrow position`,
-		getBackLink: (): TxFlowLink => ({
-			path: `borrow/${collSymbol.toLowerCase()}/`,
-			label: 'Back to Borrow'
-		}),
-		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
-	};
-}
+export const openBorrowFlow = defineFlow<OpenBorrowRequest>({
+	title: 'Open Borrow Position',
+	getSteps: getOpenBorrowSteps,
+	getSuccessMessage: (request) =>
+		`Successfully opened a ${getBranch(request.branchId).symbol} borrow position`,
+	getBackLink: (request) => ({
+		path: `borrow/${getBranch(request.branchId).symbol.toLowerCase()}/`,
+		label: 'Back to Borrow'
+	})
+});

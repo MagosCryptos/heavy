@@ -168,12 +168,7 @@ describe('borrow form: typed amounts to calldata', () => {
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
-			predictOpenUpfrontFeeFor: mockPredictFee,
-			getOpenBorrowFlowDefinition: vi.fn(() => ({
-				title: 'Open',
-				getSteps: vi.fn(),
-				getSuccessMessage: () => 'ok'
-			}))
+			predictOpenUpfrontFeeFor: mockPredictFee
 		}));
 
 		vi.doMock('@wagmi/core', async (importOriginal) => ({

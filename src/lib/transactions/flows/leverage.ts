@@ -16,14 +16,14 @@ import {
 	NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE
 } from '#lib/troves/troveData.js';
 import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol.js';
+import { defineFlow } from '../defineFlow.js';
 import type {
 	OpenLeverageRequest,
 	UpdateLeverageRequest,
 	LeverUpRequest,
 	LeverDownRequest,
 	CloseLeverageRequest,
-	TxStepDefinition,
-	TxFlowLink
+	TxStepDefinition
 } from '../types.js';
 import { loanLink } from '../links.js';
 
@@ -179,22 +179,18 @@ async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<
 }
 
 /**
- * Get flow definition for opening leveraged position
+ * The flow for opening leveraged position
  */
-export function getOpenLeverageFlowDefinition(request: OpenLeverageRequest) {
-	const collSymbol = getBranch(request.branchId).symbol;
-
-	return {
-		title: 'Open Leveraged Position',
-		getSteps: () => getOpenLeverageSteps(request),
-		getSuccessMessage: () => `Successfully opened leveraged ${collSymbol} position`,
-		getBackLink: (): TxFlowLink => ({
-			path: `multiply/${collSymbol.toLowerCase()}/`,
-			label: 'Back to Multiply'
-		}),
-		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
-	};
-}
+export const openLeverageFlow = defineFlow<OpenLeverageRequest>({
+	title: 'Open Leveraged Position',
+	getSteps: getOpenLeverageSteps,
+	getSuccessMessage: (request) =>
+		`Successfully opened leveraged ${getBranch(request.branchId).symbol} position`,
+	getBackLink: (request) => ({
+		path: `multiply/${getBranch(request.branchId).symbol.toLowerCase()}/`,
+		label: 'Back to Multiply'
+	})
+});
 
 // ============================================
 // Update Leverage Flow (Lever Up/Down)
@@ -274,21 +270,18 @@ async function executeLeverDown(request: LeverDownRequest): Promise<`0x${string}
 }
 
 /**
- * Get flow definition for updating leverage
+ * The flow for updating leverage
  */
-export function getUpdateLeverageFlowDefinition(request: UpdateLeverageRequest) {
-	const collSymbol = getBranch(request.branchId).symbol;
-	const action = request.direction === 'up' ? 'Increase' : 'Decrease';
+const leverageAction = (request: UpdateLeverageRequest) =>
+	request.direction === 'up' ? 'Increase' : 'Decrease';
 
-	return {
-		title: `${action} Leverage`,
-		getSteps: () => getUpdateLeverageSteps(request),
-		getSuccessMessage: () =>
-			`Successfully ${action.toLowerCase()}d leverage on ${collSymbol} position`,
-		getBackLink: (): TxFlowLink => loanLink('loan/leverage/', request, 'Back to Position'),
-		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
-	};
-}
+export const updateLeverageFlow = defineFlow<UpdateLeverageRequest>({
+	title: (request) => `${leverageAction(request)} Leverage`,
+	getSteps: getUpdateLeverageSteps,
+	getSuccessMessage: (request) =>
+		`Successfully ${leverageAction(request).toLowerCase()}d leverage on ${getBranch(request.branchId).symbol} position`,
+	getBackLink: (request) => loanLink('loan/leverage/', request, 'Back to Position')
+});
 
 // ============================================
 // Close Leveraged Position Flow
@@ -329,16 +322,12 @@ async function executeCloseLeveragedTrove(request: CloseLeverageRequest): Promis
 }
 
 /**
- * Get flow definition for closing leveraged position
+ * The flow for closing leveraged position
  */
-export function getCloseLeverageFlowDefinition(request: CloseLeverageRequest) {
-	const collSymbol = getBranch(request.branchId).symbol;
-
-	return {
-		title: 'Close Leveraged Position',
-		getSteps: () => getCloseLeverageSteps(request),
-		getSuccessMessage: () => `Successfully closed leveraged ${collSymbol} position`,
-		getBackLink: (): TxFlowLink => loanLink('loan/close/', request, 'Back to Position'),
-		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
-	};
-}
+export const closeLeverageFlow = defineFlow<CloseLeverageRequest>({
+	title: 'Close Leveraged Position',
+	getSteps: getCloseLeverageSteps,
+	getSuccessMessage: (request) =>
+		`Successfully closed leveraged ${getBranch(request.branchId).symbol} position`,
+	getBackLink: (request) => loanLink('loan/close/', request, 'Back to Position')
+});

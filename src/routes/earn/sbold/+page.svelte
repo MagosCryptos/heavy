@@ -11,8 +11,8 @@
 	import {
 		txContext,
 		FlowAction,
-		getSboldDepositFlowDefinition,
-		getSboldRedeemFlowDefinition,
+		sboldDepositFlow,
+		sboldRedeemFlow,
 		type SboldDepositRequest,
 		type SboldRedeemRequest
 	} from '#lib/transactions/index.js';
@@ -119,8 +119,7 @@
 				boldAmount: depositWei,
 				expectedSbold: preview.sboldAmount
 			};
-			const flowDef = getSboldDepositFlowDefinition(request);
-			await txContext.startFlow(request, flowDef, {
+			await txContext.startFlow(request, sboldDepositFlow, {
 				onSuccess: () => {
 					depositAmount = '';
 				}
@@ -140,8 +139,7 @@
 				sboldAmount: redeemWei,
 				expectedBold: preview.boldAmount
 			};
-			const flowDef = getSboldRedeemFlowDefinition(request);
-			await txContext.startFlow(request, flowDef, {
+			await txContext.startFlow(request, sboldRedeemFlow, {
 				onSuccess: () => {
 					redeemAmount = '';
 				}

@@ -8,7 +8,8 @@
 import { getProtocolContract } from '#lib/web3/index.js';
 import { sendChecked } from '../write.js';
 import { needsApproval, approveToken } from '../approvals.js';
-import type { RedeemBoldRequest, TxStepDefinition, TxFlowLink } from '../types.js';
+import { defineFlow } from '../defineFlow.js';
+import type { RedeemBoldRequest, TxStepDefinition } from '../types.js';
 
 const ONE = 10n ** 18n;
 
@@ -90,14 +91,11 @@ async function executeRedeem(request: RedeemBoldRequest): Promise<`0x${string}`>
 }
 
 /**
- * Get flow definition for redeeming BOLD
+ * The flow for redeeming BOLD
  */
-export function getRedeemBoldFlowDefinition(request: RedeemBoldRequest) {
-	return {
-		title: 'Redeem BOLD',
-		getSteps: () => getRedeemBoldSteps(request),
-		getSuccessMessage: () => 'Successfully redeemed BOLD for collateral',
-		getBackLink: (): TxFlowLink => ({ path: 'redeem/', label: 'Back to Redeem' }),
-		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
-	};
-}
+export const redeemBoldFlow = defineFlow<RedeemBoldRequest>({
+	title: 'Redeem BOLD',
+	getSteps: getRedeemBoldSteps,
+	getSuccessMessage: () => 'Successfully redeemed BOLD for collateral',
+	getBackLink: () => ({ path: 'redeem/', label: 'Back to Redeem' })
+});

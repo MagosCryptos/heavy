@@ -12,7 +12,7 @@
 	import { Amount, TokenAmount, TokenLabel } from '#lib/components/display/index.js';
 	import {
 		txContext,
-		getClaimBribesFlowDefinition,
+		claimBribesFlow,
 		FlowAction,
 		type ClaimBribesRequest
 	} from '#lib/transactions/index.js';
@@ -110,8 +110,7 @@
 				}))
 			};
 
-			const flowDef = getClaimBribesFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
+			await txContext.startFlow(request, claimBribesFlow);
 		});
 	}
 
@@ -133,8 +132,7 @@
 				]
 			};
 
-			const flowDef = getClaimBribesFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
+			await txContext.startFlow(request, claimBribesFlow);
 		});
 	}
 

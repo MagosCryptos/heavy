@@ -164,19 +164,21 @@ describe('Update and close leverage flows', () => {
 	});
 
 	it('names the action and links back to the position', async () => {
-		const flows = await import('#lib/transactions/flows/leverage.js');
+		const { updateLeverageFlow, closeLeverageFlow } =
+			await import('#lib/transactions/flows/leverage.js');
+		const { flowTitle } = await import('#lib/transactions/defineFlow.js');
 
-		const up = flows.getUpdateLeverageFlowDefinition({ ...leverUp, branchId: 1 });
-		const down = flows.getUpdateLeverageFlowDefinition(leverDown);
-		const closing = flows.getCloseLeverageFlowDefinition(close);
+		const up = { ...leverUp, branchId: 1 } as const;
 
-		expect([up.title, down.title, closing.title]).toEqual([
-			'Increase Leverage',
-			'Decrease Leverage',
-			'Close Leveraged Position'
-		]);
-		expect(up.getSuccessMessage()).toBe('Successfully increased leverage on WSTETH position');
-		expect(up.getBackLink().path).toBe('loan/leverage/');
-		expect(closing.getBackLink().path).toBe('loan/close/');
+		expect([
+			flowTitle(updateLeverageFlow, up),
+			flowTitle(updateLeverageFlow, leverDown),
+			flowTitle(closeLeverageFlow, close)
+		]).toEqual(['Increase Leverage', 'Decrease Leverage', 'Close Leveraged Position']);
+		expect(updateLeverageFlow.getSuccessMessage(up)).toBe(
+			'Successfully increased leverage on WSTETH position'
+		);
+		expect(updateLeverageFlow.getBackLink(up).path).toBe('loan/leverage/');
+		expect(closeLeverageFlow.getBackLink(close).path).toBe('loan/close/');
 	});
 });

@@ -6,7 +6,7 @@
 	import {
 		txContext,
 		FlowAction,
-		getClaimStakingRewardsFlowDefinition,
+		claimStakingRewardsFlow,
 		type ClaimStakingRewardsRequest
 	} from '#lib/transactions/index.js';
 	import { readStakingRewards, type StakingRewards } from '#lib/governance/stakingRewards.js';
@@ -76,8 +76,7 @@
 				flowId: 'claimStakingRewards',
 				account
 			};
-			const flowDef = getClaimStakingRewardsFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
+			await txContext.startFlow(request, claimStakingRewardsFlow);
 		});
 	}
 </script>

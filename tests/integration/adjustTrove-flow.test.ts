@@ -801,49 +801,45 @@ describe('AdjustTrove Flow Integration', () => {
 		};
 
 		it('returns correct title', async () => {
-			const { getAdjustTroveFlowDefinition } =
-				await import('#lib/transactions/flows/adjustTrove.js');
+			const { adjustTroveFlow } = await import('#lib/transactions/flows/adjustTrove.js');
 
-			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
+			const flowDef = adjustTroveFlow;
 
 			expect(flowDef.title).toBe('Adjust Position');
 		});
 
 		it('returns correct success message for ETH', async () => {
-			const { getAdjustTroveFlowDefinition } =
-				await import('#lib/transactions/flows/adjustTrove.js');
+			const { adjustTroveFlow } = await import('#lib/transactions/flows/adjustTrove.js');
 
-			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
-
-			expect(flowDef.getSuccessMessage()).toBe('Successfully adjusted your ETH position');
+			expect(adjustTroveFlow.getSuccessMessage(baseRequest)).toBe(
+				'Successfully adjusted your ETH position'
+			);
 		});
 
 		it('returns correct success message for WSTETH', async () => {
-			const { getAdjustTroveFlowDefinition } =
-				await import('#lib/transactions/flows/adjustTrove.js');
+			const { adjustTroveFlow } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const wstethRequest = { ...baseRequest, branchId: 1 as BranchId };
-			const flowDef = getAdjustTroveFlowDefinition(wstethRequest);
 
-			expect(flowDef.getSuccessMessage()).toBe('Successfully adjusted your WSTETH position');
+			expect(adjustTroveFlow.getSuccessMessage(wstethRequest)).toBe(
+				'Successfully adjusted your WSTETH position'
+			);
 		});
 
 		it('returns correct success message for RETH', async () => {
-			const { getAdjustTroveFlowDefinition } =
-				await import('#lib/transactions/flows/adjustTrove.js');
+			const { adjustTroveFlow } = await import('#lib/transactions/flows/adjustTrove.js');
 
 			const rethRequest = { ...baseRequest, branchId: 2 as BranchId };
-			const flowDef = getAdjustTroveFlowDefinition(rethRequest);
 
-			expect(flowDef.getSuccessMessage()).toBe('Successfully adjusted your RETH position');
+			expect(adjustTroveFlow.getSuccessMessage(rethRequest)).toBe(
+				'Successfully adjusted your RETH position'
+			);
 		});
 
 		it('returns correct back link', async () => {
-			const { getAdjustTroveFlowDefinition } =
-				await import('#lib/transactions/flows/adjustTrove.js');
+			const { adjustTroveFlow } = await import('#lib/transactions/flows/adjustTrove.js');
 
-			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
-			const backLink = flowDef.getBackLink();
+			const backLink = adjustTroveFlow.getBackLink(baseRequest);
 
 			expect(backLink.path).toBe('loan/colldebt/');
 			expect(backLink.search).toBe(`?coll=0&trove=${MOCK_TROVE_ID}`);
@@ -851,11 +847,9 @@ describe('AdjustTrove Flow Integration', () => {
 		});
 
 		it('returns correct success link', async () => {
-			const { getAdjustTroveFlowDefinition } =
-				await import('#lib/transactions/flows/adjustTrove.js');
+			const { adjustTroveFlow } = await import('#lib/transactions/flows/adjustTrove.js');
 
-			const flowDef = getAdjustTroveFlowDefinition(baseRequest);
-			const successLink = flowDef.getSuccessLink();
+			const successLink = adjustTroveFlow.getSuccessLink(baseRequest);
 
 			expect(successLink.path).toBe('/');
 			expect(successLink.label).toBe('View Dashboard');
@@ -1045,8 +1039,7 @@ describe('AdjustTrove Flow Integration', () => {
 					...placeholderContracts()
 				}));
 
-				const { getAdjustTroveFlowDefinition } =
-					await import('#lib/transactions/flows/adjustTrove.js');
+				const { adjustTroveFlow } = await import('#lib/transactions/flows/adjustTrove.js');
 
 				const request: AdjustTroveRequest = {
 					flowId: 'adjustTrove',
@@ -1058,8 +1051,7 @@ describe('AdjustTrove Flow Integration', () => {
 					maxUpfrontFee: 100000000000000000000n
 				};
 
-				const flowDef = getAdjustTroveFlowDefinition(request);
-				expect(flowDef.getSuccessMessage()).toContain(symbols[i]);
+				expect(adjustTroveFlow.getSuccessMessage(request)).toContain(symbols[i]);
 			}
 		});
 

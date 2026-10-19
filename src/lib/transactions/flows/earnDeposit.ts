@@ -3,7 +3,9 @@
 import { getBranchContract } from '#lib/web3/index.js';
 import { getBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write.js';
-import type { EarnDepositRequest, TxStepDefinition, TxFlowLink } from '../types.js';
+import { defineFlow } from '../defineFlow.js';
+import { earnLink } from '../links.js';
+import type { EarnDepositRequest, TxStepDefinition } from '../types.js';
 
 /**
  * Build steps for depositing to stability pool
@@ -43,19 +45,12 @@ async function executeDeposit(request: EarnDepositRequest): Promise<`0x${string}
 }
 
 /**
- * Get flow definition for earn deposit
+ * The flow for earn deposit
  */
-export function getEarnDepositFlowDefinition(request: EarnDepositRequest) {
-	const collSymbol = getBranch(request.branchId).symbol;
-
-	return {
-		title: 'Deposit to Stability Pool',
-		getSteps: () => getEarnDepositSteps(request),
-		getSuccessMessage: () => `Successfully deposited BOLD to ${collSymbol} Stability Pool`,
-		getBackLink: (): TxFlowLink => ({
-			path: `earn/${collSymbol.toLowerCase()}/`,
-			label: 'Back to Earn'
-		}),
-		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
-	};
-}
+export const earnDepositFlow = defineFlow<EarnDepositRequest>({
+	title: 'Deposit to Stability Pool',
+	getSteps: getEarnDepositSteps,
+	getSuccessMessage: (request) =>
+		`Successfully deposited BOLD to ${getBranch(request.branchId).symbol} Stability Pool`,
+	getBackLink: earnLink
+});

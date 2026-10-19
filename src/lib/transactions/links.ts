@@ -1,6 +1,7 @@
 // Links from the transaction modal back into the app
 
 import type { BranchId } from '#lib/types/index.js';
+import { getBranch } from '#lib/web3/env.js';
 import type { TxFlowLink } from './types.js';
 
 type LoanPath = 'loan/' | 'loan/colldebt/' | 'loan/rate/' | 'loan/leverage/' | 'loan/close/';
@@ -16,4 +17,12 @@ export function loanLink(
 	label: string
 ): TxFlowLink {
 	return { path, search: `?coll=${loan.branchId}&trove=${loan.troveId}`, label };
+}
+
+/** Back to the stability pool page of the branch a request acts on */
+export function earnLink(request: { branchId: BranchId }): TxFlowLink {
+	return {
+		path: `earn/${getBranch(request.branchId).symbol.toLowerCase()}/`,
+		label: 'Back to Earn'
+	};
 }

@@ -77,6 +77,15 @@ beforeEach(() => {
 });
 
 describe('legacy close', () => {
+	it('says which branch the closed loan was on', () => {
+		expect(flows.legacyCloseTroveFlow.getSuccessMessage(closeRequest(0))).toBe(
+			'Closed your legacy ETH loan'
+		);
+		expect(flows.legacyCloseTroveFlow.getSuccessMessage(closeRequest(1))).toBe(
+			'Closed your legacy wstETH loan'
+		);
+	});
+
 	it('closes through the zapper that is its remove manager, approving legacy BOLD first', async () => {
 		const steps = await flows.getLegacyCloseTroveSteps(closeRequest());
 		expect(steps.map((s) => s.label)).toEqual(['Approve legacy BOLD', 'Close loan']);

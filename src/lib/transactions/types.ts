@@ -371,9 +371,10 @@ export interface TxFlowLink {
 	label: string;
 }
 
-// Flow definition
+// Flow definition: what a flow is for one kind of request (see defineFlow)
 export interface TxFlowDefinition<T extends TxRequest = TxRequest> {
-	title: string;
+	// A flow whose wording depends on the request (lever up or down) gives a function
+	title: string | ((request: T) => string);
 	// Build steps based on request
 	getSteps: (request: T) => Promise<TxStepDefinition[]>;
 	// Success message

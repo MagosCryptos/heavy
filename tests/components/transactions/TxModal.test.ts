@@ -3,7 +3,7 @@ import { mount, unmount, flushSync } from 'svelte';
 import { goto } from '$app/navigation';
 import TxModal from '#lib/components/transactions/TxModal.svelte';
 import { txContext } from '#lib/transactions/context.svelte.js';
-import { getCloseTroveFlowDefinition } from '#lib/transactions/flows/closeTrove.js';
+import { closeTroveFlow } from '#lib/transactions/flows/closeTrove.js';
 import type { CloseTroveRequest } from '#lib/transactions/types.js';
 
 const request: CloseTroveRequest = {
@@ -41,7 +41,7 @@ describe('TxModal links', () => {
 		// The real definition's labels and links, with steps that fail at once
 		// (no wallet is connected), so the modal offers the back link
 		const definition = {
-			...getCloseTroveFlowDefinition(request),
+			...closeTroveFlow,
 			getSteps: async () => [{ id: 's1', label: 'Close', execute: async () => '0x' as const }]
 		};
 		await txContext.startFlow(request, definition);

@@ -11,11 +11,11 @@ import { wallet } from '#lib/stores/index.js';
 import type { Address } from '#lib/types/index.js';
 import type {
 	TxFlowState,
+	TxFlowDefinition,
 	TxStep,
 	TxStepStatus,
 	TxStepDefinition,
 	TxRequest,
-	TxFlowLink,
 	TxReviewItem
 } from './types.js';
 import { isSimulationRevert, noteMinedBlock } from './write.js';
@@ -24,6 +24,7 @@ import { awaitMined, judgeReplacement } from './mining.js';
 import { reconcileStoredHash, judgeSafeExecution } from './stepResume.js';
 import { invalidate, type DataTag } from '#lib/utils/invalidation.js';
 import { invalidationsFor } from './invalidations.js';
+import { flowTitle } from './defineFlow.js';
 
 /** What a caller can attach to a flow when it starts it. */
 export interface StartFlowOptions {
@@ -154,13 +155,7 @@ class TxContextStore {
 	 */
 	async startFlow<T extends TxRequest>(
 		request: T,
-		definition: {
-			title: string;
-			getSteps: (request: T) => Promise<TxStepDefinition[]>;
-			getSuccessMessage: (request: T) => string;
-			getBackLink?: (request: T) => TxFlowLink;
-			getSuccessLink?: (request: T) => TxFlowLink;
-		},
+		definition: TxFlowDefinition<T>,
 		options: StartFlowOptions = {}
 	): Promise<boolean> {
 		// Claim this preparation. Anything that started building before now is
@@ -201,7 +196,7 @@ class TxContextStore {
 
 		// Initialize flow state
 		this._flow = {
-			title: definition.title,
+			title: flowTitle(definition, request),
 			steps: activeSteps.map((s) => s.step),
 			currentStepIndex: 0,
 			status: options.review ? 'review' : 'idle',
@@ -227,7 +222,8 @@ class TxContextStore {
 		// Execute steps sequentially
 		await this.executeSteps(this._stepDefs, 0);
 
-		// Report the outcome of this first run. A failed flow does not throw —
+		// Report the outcome of this first run, read off this run's own flow:
+		// the store may hold a newer one by now. A failed flow does not throw —
 		// it settles into `status: 'error'` — and it can still complete later
 		// through retry(), so a caller that refreshes state or clears a form
 		// passes `onSuccess` instead of branching on this.

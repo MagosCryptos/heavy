@@ -149,17 +149,19 @@ const requests = {
 
 type FlowId = keyof typeof requests;
 
+type Link = (request: never) => TxFlowLink;
 interface Definition {
-	getBackLink?: (request: never) => TxFlowLink;
-	getSuccessLink?: (request: never) => TxFlowLink;
+	getBackLink?: Link;
+	getSuccessLink?: Link;
 }
 
-// openBorrow -> getOpenBorrowFlowDefinition
+// openBorrow -> openBorrowFlow
+const flowName = (flowId: string) => `${flowId}Flow`;
+
 function definitionOf(flowId: FlowId): Definition {
-	const name = `get${flowId[0]!.toUpperCase()}${flowId.slice(1)}FlowDefinition`;
-	const build = (flows as unknown as Record<string, (request: TxRequest) => Definition>)[name];
-	if (!build) throw new Error(`${name} is not exported by flows/index.ts`);
-	return build(requests[flowId]);
+	const definition = (flows as unknown as Record<string, Definition | undefined>)[flowName(flowId)];
+	if (!definition) throw new Error(`${flowName(flowId)} is not exported by flows/index.ts`);
+	return definition;
 }
 
 // The pages the build has: 'loan/colldebt/' and 'earn/[pool]/' from the files under src/routes
@@ -195,12 +197,10 @@ const links = flowIds.flatMap((flowId) => {
 describe('flow links', () => {
 	it('has a request for each flow the flows barrel defines', () => {
 		const defined = Object.keys(flows)
-			.filter((name) => /^get.+FlowDefinition$/.test(name))
+			.filter((name) => name.endsWith('Flow'))
 			.sort();
 
-		expect(
-			flowIds.map((id) => `get${id[0]!.toUpperCase()}${id.slice(1)}FlowDefinition`).sort()
-		).toEqual(defined);
+		expect(flowIds.map(flowName).sort()).toEqual(defined);
 	});
 
 	it.each(links)('$flowId $which exists', ({ link }) => {

@@ -18,7 +18,7 @@
 	import {
 		txContext,
 		FlowAction,
-		getOpenLeverageFlowDefinition,
+		openLeverageFlow,
 		predictOpenUpfrontFeeFor,
 		type OpenLeverageRequest
 	} from '#lib/transactions/index.js';
@@ -276,8 +276,7 @@
 				batchManager: rate.batchManager ?? undefined
 			};
 
-			const flowDef = getOpenLeverageFlowDefinition(request);
-			await txContext.startFlow(request, flowDef, {
+			await txContext.startFlow(request, openLeverageFlow, {
 				// The figures this quote signs, once more before the wallet
 				review: [
 					{ label: 'Deposit', value: `${formatNumber(toFloat(q.deposit), 4)} ${branch.symbol}` },

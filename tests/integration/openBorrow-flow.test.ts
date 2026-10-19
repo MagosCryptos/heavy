@@ -621,64 +621,63 @@ describe('OpenBorrow Flow Integration', () => {
 		};
 
 		it('returns correct title', async () => {
-			const { getOpenBorrowFlowDefinition } = await import('#lib/transactions/flows/openBorrow.js');
+			const { openBorrowFlow } = await import('#lib/transactions/flows/openBorrow.js');
 
-			const flowDef = getOpenBorrowFlowDefinition(ethRequest);
+			const flowDef = openBorrowFlow;
 
 			expect(flowDef.title).toBe('Open Borrow Position');
 		});
 
 		it('returns correct success message for ETH', async () => {
-			const { getOpenBorrowFlowDefinition } = await import('#lib/transactions/flows/openBorrow.js');
+			const { openBorrowFlow } = await import('#lib/transactions/flows/openBorrow.js');
 
-			const flowDef = getOpenBorrowFlowDefinition(ethRequest);
-
-			expect(flowDef.getSuccessMessage()).toBe('Successfully opened a ETH borrow position');
+			expect(openBorrowFlow.getSuccessMessage(ethRequest)).toBe(
+				'Successfully opened a ETH borrow position'
+			);
 		});
 
 		it('returns correct success message for WSTETH', async () => {
-			const { getOpenBorrowFlowDefinition } = await import('#lib/transactions/flows/openBorrow.js');
+			const { openBorrowFlow } = await import('#lib/transactions/flows/openBorrow.js');
 
 			const wstethRequest = { ...ethRequest, branchId: 1 as BranchId };
-			const flowDef = getOpenBorrowFlowDefinition(wstethRequest);
 
-			expect(flowDef.getSuccessMessage()).toBe('Successfully opened a WSTETH borrow position');
+			expect(openBorrowFlow.getSuccessMessage(wstethRequest)).toBe(
+				'Successfully opened a WSTETH borrow position'
+			);
 		});
 
 		it('returns correct success message for RETH', async () => {
-			const { getOpenBorrowFlowDefinition } = await import('#lib/transactions/flows/openBorrow.js');
+			const { openBorrowFlow } = await import('#lib/transactions/flows/openBorrow.js');
 
 			const rethRequest = { ...ethRequest, branchId: 2 as BranchId };
-			const flowDef = getOpenBorrowFlowDefinition(rethRequest);
 
-			expect(flowDef.getSuccessMessage()).toBe('Successfully opened a RETH borrow position');
+			expect(openBorrowFlow.getSuccessMessage(rethRequest)).toBe(
+				'Successfully opened a RETH borrow position'
+			);
 		});
 
 		it('returns correct back link for ETH', async () => {
-			const { getOpenBorrowFlowDefinition } = await import('#lib/transactions/flows/openBorrow.js');
+			const { openBorrowFlow } = await import('#lib/transactions/flows/openBorrow.js');
 
-			const flowDef = getOpenBorrowFlowDefinition(ethRequest);
-			const backLink = flowDef.getBackLink();
+			const backLink = openBorrowFlow.getBackLink(ethRequest);
 
 			expect(backLink.path).toBe('borrow/eth/');
 			expect(backLink.label).toBe('Back to Borrow');
 		});
 
 		it('returns correct back link for WSTETH', async () => {
-			const { getOpenBorrowFlowDefinition } = await import('#lib/transactions/flows/openBorrow.js');
+			const { openBorrowFlow } = await import('#lib/transactions/flows/openBorrow.js');
 
 			const wstethRequest = { ...ethRequest, branchId: 1 as BranchId };
-			const flowDef = getOpenBorrowFlowDefinition(wstethRequest);
-			const backLink = flowDef.getBackLink();
+			const backLink = openBorrowFlow.getBackLink(wstethRequest);
 
 			expect(backLink.path).toBe('borrow/wsteth/');
 		});
 
 		it('returns correct success link', async () => {
-			const { getOpenBorrowFlowDefinition } = await import('#lib/transactions/flows/openBorrow.js');
+			const { openBorrowFlow } = await import('#lib/transactions/flows/openBorrow.js');
 
-			const flowDef = getOpenBorrowFlowDefinition(ethRequest);
-			const successLink = flowDef.getSuccessLink();
+			const successLink = openBorrowFlow.getSuccessLink(ethRequest);
 
 			expect(successLink.path).toBe('/');
 			expect(successLink.label).toBe('View Dashboard');
@@ -923,8 +922,7 @@ describe('OpenBorrow Flow Integration', () => {
 					.mockResolvedValueOnce([123n])
 					.mockResolvedValueOnce([50n, 75n]);
 
-				const { getOpenBorrowFlowDefinition } =
-					await import('#lib/transactions/flows/openBorrow.js');
+				const { openBorrowFlow } = await import('#lib/transactions/flows/openBorrow.js');
 
 				const request: OpenBorrowRequest = {
 					flowId: 'openBorrow',
@@ -936,8 +934,7 @@ describe('OpenBorrow Flow Integration', () => {
 					maxUpfrontFee: 100000000000000000000n
 				};
 
-				const flowDef = getOpenBorrowFlowDefinition(request);
-				expect(flowDef.getSuccessMessage()).toContain(expectedSymbols[i]);
+				expect(openBorrowFlow.getSuccessMessage(request)).toContain(expectedSymbols[i]);
 			}
 		});
 	});

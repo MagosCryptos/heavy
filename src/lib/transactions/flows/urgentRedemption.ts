@@ -7,7 +7,8 @@
 
 import { getBranchContract } from '#lib/web3/index.js';
 import { sendChecked } from '../write.js';
-import type { UrgentRedemptionRequest, TxStepDefinition, TxFlowLink } from '../types.js';
+import { defineFlow } from '../defineFlow.js';
+import type { UrgentRedemptionRequest, TxStepDefinition } from '../types.js';
 
 /**
  * Build steps for an urgent redemption
@@ -51,17 +52,11 @@ export async function getUrgentRedemptionSteps(
 }
 
 /**
- * Get flow definition for an urgent redemption
+ * The flow for an urgent redemption
  */
-export function getUrgentRedemptionFlowDefinition(request: UrgentRedemptionRequest) {
-	return {
-		title: 'Shutdown Redemption',
-		getSteps: () => getUrgentRedemptionSteps(request),
-		getSuccessMessage: () => 'Successfully redeemed BOLD with the 2% shutdown bonus',
-		getBackLink: (): TxFlowLink => ({
-			path: 'redeem/shutdown/',
-			label: 'Back to Shutdown Redemption'
-		}),
-		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
-	};
-}
+export const urgentRedemptionFlow = defineFlow<UrgentRedemptionRequest>({
+	title: 'Shutdown Redemption',
+	getSteps: getUrgentRedemptionSteps,
+	getSuccessMessage: () => 'Successfully redeemed BOLD with the 2% shutdown bonus',
+	getBackLink: () => ({ path: 'redeem/shutdown/', label: 'Back to Shutdown Redemption' })
+});

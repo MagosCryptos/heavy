@@ -8,7 +8,7 @@
 	import {
 		txContext,
 		FlowAction,
-		getAllocateVotingPowerFlowDefinition,
+		allocateVotingPowerFlow,
 		type AllocateVotingPowerRequest
 	} from '#lib/transactions/index.js';
 	import {
@@ -268,8 +268,7 @@
 				vetoes
 			};
 
-			const flowDef = getAllocateVotingPowerFlowDefinition(request);
-			await txContext.startFlow(request, flowDef, {
+			await txContext.startFlow(request, allocateVotingPowerFlow, {
 				// Re-seed the form from the new on-chain state, once the stake
 				// data has been read again. On failure the user's edits stay,
 				// so they can retry.

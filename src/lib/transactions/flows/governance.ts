@@ -1,11 +1,6 @@
 import type { Address } from '#lib/types/index.js';
-import type {
-	AllocateVotingPowerRequest,
-	ClaimBribesRequest,
-	TxStepDefinition,
-	TxFlowDefinition,
-	TxFlowLink
-} from '../types.js';
+import { defineFlow } from '../defineFlow.js';
+import type { AllocateVotingPowerRequest, ClaimBribesRequest, TxStepDefinition } from '../types.js';
 import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
 import { sendChecked } from '../write.js';
 import { estimateGas } from '@wagmi/core';
@@ -119,25 +114,21 @@ export async function getAllocateVotingPowerSteps(
 }
 
 /**
- * Get the flow definition for allocating voting power
+ * The flow for allocating voting power
  */
-export function getAllocateVotingPowerFlowDefinition(
-	request: AllocateVotingPowerRequest
-): TxFlowDefinition<AllocateVotingPowerRequest> {
-	return {
-		title: 'Cast Votes',
-		getSteps: () => getAllocateVotingPowerSteps(request),
-		getSuccessMessage: (req) => {
-			const count = req.initiatives.length;
-			if (count === 0) {
-				return 'Successfully reset all vote allocations';
-			}
-			return `Successfully allocated votes to ${count} initiative${count === 1 ? '' : 's'}`;
-		},
-		getBackLink: (): TxFlowLink => ({ path: 'stake/', label: 'Back to Staking' }),
-		getSuccessLink: (): TxFlowLink => ({ path: 'stake/', label: 'View Staking' })
-	};
-}
+export const allocateVotingPowerFlow = defineFlow<AllocateVotingPowerRequest>({
+	title: 'Cast Votes',
+	getSteps: getAllocateVotingPowerSteps,
+	getSuccessMessage: (request) => {
+		const count = request.initiatives.length;
+		if (count === 0) {
+			return 'Successfully reset all vote allocations';
+		}
+		return `Successfully allocated votes to ${count} initiative${count === 1 ? '' : 's'}`;
+	},
+	getBackLink: () => ({ path: 'stake/', label: 'Back to Staking' }),
+	getSuccessLink: () => ({ path: 'stake/', label: 'View Staking' })
+});
 
 /**
  * Get steps for claiming bribes from initiatives
@@ -185,19 +176,15 @@ export async function getClaimBribesSteps(
 }
 
 /**
- * Get the flow definition for claiming bribes
+ * The flow for claiming bribes
  */
-export function getClaimBribesFlowDefinition(
-	request: ClaimBribesRequest
-): TxFlowDefinition<ClaimBribesRequest> {
-	return {
-		title: 'Claim Bribes',
-		getSteps: () => getClaimBribesSteps(request),
-		getSuccessMessage: (req) => {
-			const count = req.claims.length;
-			return `Successfully claimed bribes from ${count} initiative${count === 1 ? '' : 's'}`;
-		},
-		getBackLink: (): TxFlowLink => ({ path: 'stake/', label: 'Back to Staking' }),
-		getSuccessLink: (): TxFlowLink => ({ path: 'stake/', label: 'View Staking' })
-	};
-}
+export const claimBribesFlow = defineFlow<ClaimBribesRequest>({
+	title: 'Claim Bribes',
+	getSteps: getClaimBribesSteps,
+	getSuccessMessage: (request) => {
+		const count = request.claims.length;
+		return `Successfully claimed bribes from ${count} initiative${count === 1 ? '' : 's'}`;
+	},
+	getBackLink: () => ({ path: 'stake/', label: 'Back to Staking' }),
+	getSuccessLink: () => ({ path: 'stake/', label: 'View Staking' })
+});

@@ -148,12 +148,7 @@ describe('close loan tab', () => {
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
-			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
-			getCloseTroveFlowDefinition: vi.fn(() => ({
-				title: 'Close',
-				getSteps: vi.fn(),
-				getSuccessMessage: () => 'ok'
-			}))
+			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
 		}));
 
 		vi.doMock('#lib/troves/troveData.js', async (importOriginal) => ({

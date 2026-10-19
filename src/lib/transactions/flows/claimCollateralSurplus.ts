@@ -4,7 +4,8 @@ import { readContract } from '@wagmi/core';
 import { wagmiConfig, getBranchContract } from '#lib/web3/index.js';
 import { getBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write.js';
-import type { ClaimCollateralSurplusRequest, TxStepDefinition, TxFlowLink } from '../types.js';
+import { defineFlow } from '../defineFlow.js';
+import type { ClaimCollateralSurplusRequest, TxStepDefinition } from '../types.js';
 import type { BranchId } from '#lib/types/index.js';
 
 /**
@@ -65,17 +66,14 @@ async function executeClaimCollateralSurplus(
 }
 
 /**
- * Get flow definition for claiming collateral surplus
+ * The flow for claiming collateral surplus
  */
-export function getClaimCollateralSurplusFlowDefinition(request: ClaimCollateralSurplusRequest) {
-	const collSymbol = getBranch(request.branchId).symbol;
-
-	return {
-		title: 'Claim Collateral Surplus',
-		getSteps: () => getClaimCollateralSurplusSteps(request),
-		getSuccessMessage: () => `Successfully claimed your ${collSymbol} surplus`,
-		// Claimed from the account page; the loan it came from is closed
-		getBackLink: (): TxFlowLink => ({ path: 'account/', label: 'Back to Account' }),
-		getSuccessLink: (): TxFlowLink => ({ path: 'account/', label: 'View Account' })
-	};
-}
+export const claimCollateralSurplusFlow = defineFlow<ClaimCollateralSurplusRequest>({
+	title: 'Claim Collateral Surplus',
+	getSteps: getClaimCollateralSurplusSteps,
+	getSuccessMessage: (request) =>
+		`Successfully claimed your ${getBranch(request.branchId).symbol} surplus`,
+	// Claimed from the account page; the loan it came from is closed
+	getBackLink: () => ({ path: 'account/', label: 'Back to Account' }),
+	getSuccessLink: () => ({ path: 'account/', label: 'View Account' })
+});

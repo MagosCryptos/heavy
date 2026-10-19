@@ -205,24 +205,13 @@ describe('loan rate page', () => {
 				}) satisfies StoresMock
 		);
 
-		vi.doMock('#lib/transactions/index.js', async (importOriginal) => {
-			const flowDefinition = () => ({
-				title: 'Rate',
-				getSteps: vi.fn(),
-				getSuccessMessage: () => 'ok'
-			});
-			return {
-				...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
-				txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
-				predictAdjustInterestRateUpfrontFee: vi.fn().mockResolvedValue(0n),
-				predictJoinBatchUpfrontFee: vi.fn().mockResolvedValue(42n * WAD),
-				predictRemoveFromBatchUpfrontFee: mockPredictRemoveFromBatchFee,
-				getAdjustInterestRateFlowDefinition: vi.fn(flowDefinition),
-				getSetBatchManagerFlowDefinition: vi.fn(flowDefinition),
-				getSwitchBatchManagerFlowDefinition: vi.fn(flowDefinition),
-				getRemoveFromBatchFlowDefinition: vi.fn(flowDefinition)
-			};
-		});
+		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
+			predictAdjustInterestRateUpfrontFee: vi.fn().mockResolvedValue(0n),
+			predictJoinBatchUpfrontFee: vi.fn().mockResolvedValue(42n * WAD),
+			predictRemoveFromBatchUpfrontFee: mockPredictRemoveFromBatchFee
+		}));
 	});
 
 	afterEach(() => {

@@ -182,12 +182,7 @@ describe('multiply form: preview and submit from the quote', () => {
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
-			predictOpenUpfrontFeeFor: mockPredictFee,
-			getOpenLeverageFlowDefinition: vi.fn(() => ({
-				title: 'Open',
-				getSteps: vi.fn(),
-				getSuccessMessage: () => 'ok'
-			}))
+			predictOpenUpfrontFeeFor: mockPredictFee
 		}));
 
 		vi.doMock('#lib/leverage/quotes.js', async (importOriginal) => ({

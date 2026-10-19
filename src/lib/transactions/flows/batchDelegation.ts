@@ -9,12 +9,12 @@ import {
 	withFeeHeadroom
 } from '../fees.js';
 import { assertTroveOwner, getBatchInterestRate } from '#lib/troves/troveData.js';
+import { defineFlow } from '../defineFlow.js';
 import type {
 	SetBatchManagerRequest,
 	SwitchBatchManagerRequest,
 	RemoveFromBatchRequest,
-	TxStepDefinition,
-	TxFlowLink
+	TxStepDefinition
 } from '../types.js';
 import { loanLink } from '../links.js';
 
@@ -71,20 +71,16 @@ async function executeSetBatchManager(request: SetBatchManagerRequest): Promise<
 }
 
 /**
- * Get flow definition for setting batch manager
+ * The flow for setting batch manager
  */
-export function getSetBatchManagerFlowDefinition(request: SetBatchManagerRequest) {
-	const branch = getBranch(request.branchId);
-
-	return {
-		title: 'Set Interest Rate Delegate',
-		getSteps: () => getSetBatchManagerSteps(request),
-		getSuccessMessage: () =>
-			`Successfully delegated interest rate management for ${branch.symbol} position`,
-		getBackLink: (): TxFlowLink => loanLink('loan/rate/', request, 'Back to Position'),
-		getSuccessLink: (): TxFlowLink => loanLink('loan/', request, 'View Position')
-	};
-}
+export const setBatchManagerFlow = defineFlow<SetBatchManagerRequest>({
+	title: 'Set Interest Rate Delegate',
+	getSteps: getSetBatchManagerSteps,
+	getSuccessMessage: (request) =>
+		`Successfully delegated interest rate management for ${getBranch(request.branchId).symbol} position`,
+	getBackLink: (request) => loanLink('loan/rate/', request, 'Back to Position'),
+	getSuccessLink: (request) => loanLink('loan/', request, 'View Position')
+});
 
 // ============================================
 // Switch Batch Manager Flow (already in a batch)
@@ -146,20 +142,16 @@ async function executeSwitchBatchManager(
 }
 
 /**
- * Get flow definition for switching batch manager
+ * The flow for switching batch manager
  */
-export function getSwitchBatchManagerFlowDefinition(request: SwitchBatchManagerRequest) {
-	const branch = getBranch(request.branchId);
-
-	return {
-		title: 'Switch Interest Rate Delegate',
-		getSteps: () => getSwitchBatchManagerSteps(request),
-		getSuccessMessage: () =>
-			`Successfully switched interest rate delegate for ${branch.symbol} position`,
-		getBackLink: (): TxFlowLink => loanLink('loan/rate/', request, 'Back to Position'),
-		getSuccessLink: (): TxFlowLink => loanLink('loan/', request, 'View Position')
-	};
-}
+export const switchBatchManagerFlow = defineFlow<SwitchBatchManagerRequest>({
+	title: 'Switch Interest Rate Delegate',
+	getSteps: getSwitchBatchManagerSteps,
+	getSuccessMessage: (request) =>
+		`Successfully switched interest rate delegate for ${getBranch(request.branchId).symbol} position`,
+	getBackLink: (request) => loanLink('loan/rate/', request, 'Back to Position'),
+	getSuccessLink: (request) => loanLink('loan/', request, 'View Position')
+});
 
 // ============================================
 // Remove From Batch Flow (Leave a batch)
@@ -212,16 +204,13 @@ async function executeRemoveFromBatch(request: RemoveFromBatchRequest): Promise<
 }
 
 /**
- * Get flow definition for removing from batch
+ * The flow for removing from batch
  */
-export function getRemoveFromBatchFlowDefinition(request: RemoveFromBatchRequest) {
-	const branch = getBranch(request.branchId);
-
-	return {
-		title: 'Remove Interest Rate Delegate',
-		getSteps: () => getRemoveFromBatchSteps(request),
-		getSuccessMessage: () => `Successfully removed delegate for ${branch.symbol} position`,
-		getBackLink: (): TxFlowLink => loanLink('loan/rate/', request, 'Back to Position'),
-		getSuccessLink: (): TxFlowLink => loanLink('loan/', request, 'View Position')
-	};
-}
+export const removeFromBatchFlow = defineFlow<RemoveFromBatchRequest>({
+	title: 'Remove Interest Rate Delegate',
+	getSteps: getRemoveFromBatchSteps,
+	getSuccessMessage: (request) =>
+		`Successfully removed delegate for ${getBranch(request.branchId).symbol} position`,
+	getBackLink: (request) => loanLink('loan/rate/', request, 'Back to Position'),
+	getSuccessLink: (request) => loanLink('loan/', request, 'View Position')
+});

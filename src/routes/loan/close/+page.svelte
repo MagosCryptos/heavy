@@ -9,8 +9,8 @@
 	import {
 		txContext,
 		FlowAction,
-		getCloseTroveFlowDefinition,
-		getCloseLeverageFlowDefinition,
+		closeTroveFlow,
+		closeLeverageFlow,
 		type CloseTroveRequest,
 		type CloseLeverageRequest
 	} from '#lib/transactions/index.js';
@@ -245,9 +245,8 @@
 					flashLoanAmount,
 					minCollateralAmount: latest.entireColl - flashLoanAmount
 				};
-				const flowDef = getCloseLeverageFlowDefinition(request);
 				const symbol = loan.collateralSymbol;
-				await txContext.startFlow(request, flowDef, {
+				await txContext.startFlow(request, closeLeverageFlow, {
 					// A close can't be undone: what leaves and what comes back, once more
 					review: [
 						{ label: 'Debt repaid', value: `${amountOf(latest.entireDebt, 2)} BOLD` },
@@ -279,9 +278,8 @@
 					branchId: loanData.branchId,
 					troveId: loanData.troveId
 				};
-				const flowDef = getCloseTroveFlowDefinition(request);
 				const symbol = loan.collateralSymbol;
-				await txContext.startFlow(request, flowDef, {
+				await txContext.startFlow(request, closeTroveFlow, {
 					review: [
 						{
 							label: 'Debt repaid',

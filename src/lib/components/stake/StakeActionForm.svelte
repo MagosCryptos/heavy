@@ -8,8 +8,8 @@
 	import {
 		FlowAction,
 		txContext,
-		getStakeLqtyFlowDefinition,
-		getUnstakeLqtyFlowDefinition,
+		stakeLqtyFlow,
+		unstakeLqtyFlow,
 		unstakeVoteEffect,
 		type StakeLqtyRequest,
 		type UnstakeLqtyRequest
@@ -140,7 +140,7 @@
 					account,
 					amount: amountBn
 				};
-				await txContext.startFlow(request, getStakeLqtyFlowDefinition(request), { onSuccess });
+				await txContext.startFlow(request, stakeLqtyFlow, { onSuccess });
 			} else {
 				const request: UnstakeLqtyRequest = {
 					flowId: 'unstakeLqty',
@@ -148,7 +148,7 @@
 					amount: amountBn
 				};
 				const votes = VOTES_REVIEW[voteEffect];
-				await txContext.startFlow(request, getUnstakeLqtyFlowDefinition(request), {
+				await txContext.startFlow(request, unstakeLqtyFlow, {
 					onSuccess,
 					// What it does besides moving the LQTY
 					review: [

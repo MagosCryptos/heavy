@@ -18,11 +18,11 @@
 	import {
 		txContext,
 		FlowAction,
-		getEarnDepositFlowDefinition,
-		getEarnWithdrawFlowDefinition,
-		getEarnClaimFlowDefinition,
-		getEarnClaimCollFlowDefinition,
-		getEarnCompoundFlowDefinition,
+		earnDepositFlow,
+		earnWithdrawFlow,
+		earnClaimFlow,
+		earnClaimCollFlow,
+		earnCompoundFlow,
 		resolveClaimRewards,
 		type EarnDepositRequest,
 		type EarnWithdrawRequest,
@@ -161,8 +161,7 @@
 				branchId,
 				amount: depositWei
 			};
-			const flowDef = getEarnDepositFlowDefinition(request);
-			await txContext.startFlow(request, flowDef, {
+			await txContext.startFlow(request, earnDepositFlow, {
 				onSuccess: () => {
 					depositAmount = '';
 				}
@@ -182,8 +181,7 @@
 				amount: withdrawWei,
 				claimRewards: effectiveClaimRewards
 			};
-			const flowDef = getEarnWithdrawFlowDefinition(request);
-			await txContext.startFlow(request, flowDef, {
+			await txContext.startFlow(request, earnWithdrawFlow, {
 				onSuccess: () => {
 					withdrawAmount = '';
 					claimRewardsChecked = true;
@@ -211,7 +209,7 @@
 					account,
 					branchId
 				};
-				await txContext.startFlow(request, getEarnClaimFlowDefinition(request));
+				await txContext.startFlow(request, earnClaimFlow);
 			} else {
 				// No recorded deposit: the rewards are stashed collateral from a
 				// prior full exit; withdrawFromSP would revert _requireUserHasDeposit,
@@ -221,7 +219,7 @@
 					account,
 					branchId
 				};
-				await txContext.startFlow(request, getEarnClaimCollFlowDefinition(request));
+				await txContext.startFlow(request, earnClaimCollFlow);
 			}
 		});
 	}
@@ -236,8 +234,7 @@
 				account,
 				branchId
 			};
-			const flowDef = getEarnCompoundFlowDefinition(request);
-			await txContext.startFlow(request, flowDef);
+			await txContext.startFlow(request, earnCompoundFlow);
 		});
 	}
 </script>

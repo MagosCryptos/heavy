@@ -10,7 +10,7 @@
 	import { wallet, prices, liquityStats, governance } from '#lib/stores/index.js';
 	import {
 		txContext,
-		getClaimCollateralSurplusFlowDefinition,
+		claimCollateralSurplusFlow,
 		getCollateralSurplus,
 		FlowAction,
 		type ClaimCollateralSurplusRequest
@@ -114,7 +114,7 @@
 				account: connected,
 				branchId
 			};
-			await txContext.startFlow(request, getClaimCollateralSurplusFlowDefinition(request));
+			await txContext.startFlow(request, claimCollateralSurplusFlow);
 		});
 	}
 

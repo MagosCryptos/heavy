@@ -3,13 +3,14 @@
 import { getBranchContract } from '#lib/web3/index.js';
 import { getBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write.js';
+import { defineFlow } from '../defineFlow.js';
+import { earnLink } from '../links.js';
 import type {
 	EarnWithdrawRequest,
 	EarnClaimRequest,
 	EarnClaimCollRequest,
 	EarnCompoundRequest,
-	TxStepDefinition,
-	TxFlowLink
+	TxStepDefinition
 } from '../types.js';
 
 /**
@@ -65,25 +66,19 @@ async function executeWithdraw(request: EarnWithdrawRequest): Promise<`0x${strin
 }
 
 /**
- * Get flow definition for earn withdraw
+ * The flow for earn withdraw
  */
-export function getEarnWithdrawFlowDefinition(request: EarnWithdrawRequest) {
-	const collSymbol = getBranch(request.branchId).symbol;
-
-	return {
-		title: 'Withdraw from Stability Pool',
-		getSteps: () => getEarnWithdrawSteps(request),
-		getSuccessMessage: () =>
-			request.claimRewards
-				? `Successfully withdrew BOLD and claimed ${collSymbol} rewards`
-				: `Successfully withdrew BOLD from ${collSymbol} Stability Pool`,
-		getBackLink: (): TxFlowLink => ({
-			path: `earn/${collSymbol.toLowerCase()}/`,
-			label: 'Back to Earn'
-		}),
-		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
-	};
-}
+export const earnWithdrawFlow = defineFlow<EarnWithdrawRequest>({
+	title: 'Withdraw from Stability Pool',
+	getSteps: getEarnWithdrawSteps,
+	getSuccessMessage: (request) => {
+		const collSymbol = getBranch(request.branchId).symbol;
+		return request.claimRewards
+			? `Successfully withdrew BOLD and claimed ${collSymbol} rewards`
+			: `Successfully withdrew BOLD from ${collSymbol} Stability Pool`;
+	},
+	getBackLink: earnLink
+});
 
 /**
  * Build steps for claiming stability pool rewards only
@@ -116,22 +111,15 @@ async function executeClaim(request: EarnClaimRequest): Promise<`0x${string}`> {
 }
 
 /**
- * Get flow definition for claiming rewards
+ * The flow for claiming rewards
  */
-export function getEarnClaimFlowDefinition(request: EarnClaimRequest) {
-	const collSymbol = getBranch(request.branchId).symbol;
-
-	return {
-		title: 'Claim Stability Pool Rewards',
-		getSteps: () => getEarnClaimSteps(request),
-		getSuccessMessage: () => `Successfully claimed ${collSymbol} rewards`,
-		getBackLink: (): TxFlowLink => ({
-			path: `earn/${collSymbol.toLowerCase()}/`,
-			label: 'Back to Earn'
-		}),
-		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
-	};
-}
+export const earnClaimFlow = defineFlow<EarnClaimRequest>({
+	title: 'Claim Stability Pool Rewards',
+	getSteps: getEarnClaimSteps,
+	getSuccessMessage: (request) =>
+		`Successfully claimed ${getBranch(request.branchId).symbol} rewards`,
+	getBackLink: earnLink
+});
 
 /**
  * Build steps for recovering stashed collateral via claimAllCollGains().
@@ -166,22 +154,15 @@ async function executeClaimColl(request: EarnClaimCollRequest): Promise<`0x${str
 }
 
 /**
- * Get flow definition for recovering stashed collateral
+ * The flow for recovering stashed collateral
  */
-export function getEarnClaimCollFlowDefinition(request: EarnClaimCollRequest) {
-	const collSymbol = getBranch(request.branchId).symbol;
-
-	return {
-		title: 'Claim Stashed Collateral',
-		getSteps: () => getEarnClaimCollSteps(request),
-		getSuccessMessage: () => `Successfully claimed your stashed ${collSymbol}`,
-		getBackLink: (): TxFlowLink => ({
-			path: `earn/${collSymbol.toLowerCase()}/`,
-			label: 'Back to Earn'
-		}),
-		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
-	};
-}
+export const earnClaimCollFlow = defineFlow<EarnClaimCollRequest>({
+	title: 'Claim Stashed Collateral',
+	getSteps: getEarnClaimCollSteps,
+	getSuccessMessage: (request) =>
+		`Successfully claimed your stashed ${getBranch(request.branchId).symbol}`,
+	getBackLink: earnLink
+});
 
 /**
  * Build steps for compounding BOLD rewards (re-deposit yield without claiming collateral)
@@ -217,19 +198,12 @@ async function executeCompound(request: EarnCompoundRequest): Promise<`0x${strin
 }
 
 /**
- * Get flow definition for compounding BOLD rewards
+ * The flow for compounding BOLD rewards
  */
-export function getEarnCompoundFlowDefinition(request: EarnCompoundRequest) {
-	const collSymbol = getBranch(request.branchId).symbol;
-
-	return {
-		title: 'Compound BOLD Rewards',
-		getSteps: () => getEarnCompoundSteps(request),
-		getSuccessMessage: () => `Successfully compounded BOLD rewards in ${collSymbol} Stability Pool`,
-		getBackLink: (): TxFlowLink => ({
-			path: `earn/${collSymbol.toLowerCase()}/`,
-			label: 'Back to Earn'
-		}),
-		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
-	};
-}
+export const earnCompoundFlow = defineFlow<EarnCompoundRequest>({
+	title: 'Compound BOLD Rewards',
+	getSteps: getEarnCompoundSteps,
+	getSuccessMessage: (request) =>
+		`Successfully compounded BOLD rewards in ${getBranch(request.branchId).symbol} Stability Pool`,
+	getBackLink: earnLink
+});

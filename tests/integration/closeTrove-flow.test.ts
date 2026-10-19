@@ -575,44 +575,45 @@ describe('CloseTrove Flow Integration', () => {
 		};
 
 		it('returns correct title', async () => {
-			const { getCloseTroveFlowDefinition } = await import('#lib/transactions/flows/closeTrove.js');
+			const { closeTroveFlow } = await import('#lib/transactions/flows/closeTrove.js');
 
-			const flowDef = getCloseTroveFlowDefinition(baseRequest);
+			const flowDef = closeTroveFlow;
 
 			expect(flowDef.title).toBe('Close Position');
 		});
 
 		it('returns correct success message for ETH', async () => {
-			const { getCloseTroveFlowDefinition } = await import('#lib/transactions/flows/closeTrove.js');
+			const { closeTroveFlow } = await import('#lib/transactions/flows/closeTrove.js');
 
-			const flowDef = getCloseTroveFlowDefinition(baseRequest);
-
-			expect(flowDef.getSuccessMessage()).toBe('Successfully closed your ETH position');
+			expect(closeTroveFlow.getSuccessMessage(baseRequest)).toBe(
+				'Successfully closed your ETH position'
+			);
 		});
 
 		it('returns correct success message for WSTETH', async () => {
-			const { getCloseTroveFlowDefinition } = await import('#lib/transactions/flows/closeTrove.js');
+			const { closeTroveFlow } = await import('#lib/transactions/flows/closeTrove.js');
 
 			const wstethRequest = { ...baseRequest, branchId: 1 as BranchId };
-			const flowDef = getCloseTroveFlowDefinition(wstethRequest);
 
-			expect(flowDef.getSuccessMessage()).toBe('Successfully closed your WSTETH position');
+			expect(closeTroveFlow.getSuccessMessage(wstethRequest)).toBe(
+				'Successfully closed your WSTETH position'
+			);
 		});
 
 		it('returns correct success message for RETH', async () => {
-			const { getCloseTroveFlowDefinition } = await import('#lib/transactions/flows/closeTrove.js');
+			const { closeTroveFlow } = await import('#lib/transactions/flows/closeTrove.js');
 
 			const rethRequest = { ...baseRequest, branchId: 2 as BranchId };
-			const flowDef = getCloseTroveFlowDefinition(rethRequest);
 
-			expect(flowDef.getSuccessMessage()).toBe('Successfully closed your RETH position');
+			expect(closeTroveFlow.getSuccessMessage(rethRequest)).toBe(
+				'Successfully closed your RETH position'
+			);
 		});
 
 		it('returns correct back link', async () => {
-			const { getCloseTroveFlowDefinition } = await import('#lib/transactions/flows/closeTrove.js');
+			const { closeTroveFlow } = await import('#lib/transactions/flows/closeTrove.js');
 
-			const flowDef = getCloseTroveFlowDefinition(baseRequest);
-			const backLink = flowDef.getBackLink();
+			const backLink = closeTroveFlow.getBackLink(baseRequest);
 
 			expect(backLink.path).toBe('loan/close/');
 			expect(backLink.search).toBe(`?coll=0&trove=${MOCK_TROVE_ID}`);
@@ -620,10 +621,9 @@ describe('CloseTrove Flow Integration', () => {
 		});
 
 		it('returns correct success link', async () => {
-			const { getCloseTroveFlowDefinition } = await import('#lib/transactions/flows/closeTrove.js');
+			const { closeTroveFlow } = await import('#lib/transactions/flows/closeTrove.js');
 
-			const flowDef = getCloseTroveFlowDefinition(baseRequest);
-			const successLink = flowDef.getSuccessLink();
+			const successLink = closeTroveFlow.getSuccessLink(baseRequest);
 
 			expect(successLink.path).toBe('/');
 			expect(successLink.label).toBe('View Dashboard');

@@ -15,12 +15,12 @@ import {
 	type GovernanceUserStates,
 	type OnchainUserAllocation
 } from '../governanceData.js';
+import { defineFlow } from '../defineFlow.js';
 import type {
 	StakeLqtyRequest,
 	UnstakeLqtyRequest,
 	ClaimStakingRewardsRequest,
-	TxStepDefinition,
-	TxFlowLink
+	TxStepDefinition
 } from '../types.js';
 import type { Address, InitiativeStatus } from '#lib/types/index.js';
 import { isInitiativeStatusActive } from '#lib/governance/index.js';
@@ -433,40 +433,34 @@ export async function getClaimStakingRewardsSteps(
 }
 
 /**
- * Get flow definition for staking LQTY
+ * The flow for staking LQTY
  */
-export function getStakeLqtyFlowDefinition(request: StakeLqtyRequest) {
-	return {
-		title: 'Stake LQTY',
-		getSteps: () => getStakeLqtySteps(request),
-		getSuccessMessage: () => 'Successfully staked LQTY',
-		getBackLink: (): TxFlowLink => ({ path: 'stake/', label: 'Back to Stake' }),
-		getSuccessLink: (): TxFlowLink => ({ path: 'stake/', label: 'View Stake' })
-	};
-}
+export const stakeLqtyFlow = defineFlow<StakeLqtyRequest>({
+	title: 'Stake LQTY',
+	getSteps: getStakeLqtySteps,
+	getSuccessMessage: () => 'Successfully staked LQTY',
+	getBackLink: () => ({ path: 'stake/', label: 'Back to Stake' }),
+	getSuccessLink: () => ({ path: 'stake/', label: 'View Stake' })
+});
 
 /**
- * Get flow definition for unstaking LQTY
+ * The flow for unstaking LQTY
  */
-export function getUnstakeLqtyFlowDefinition(request: UnstakeLqtyRequest) {
-	return {
-		title: 'Unstake LQTY',
-		getSteps: () => getUnstakeLqtySteps(request),
-		getSuccessMessage: () => 'Successfully unstaked LQTY',
-		getBackLink: (): TxFlowLink => ({ path: 'stake/', label: 'Back to Stake' }),
-		getSuccessLink: (): TxFlowLink => ({ path: 'stake/', label: 'View Stake' })
-	};
-}
+export const unstakeLqtyFlow = defineFlow<UnstakeLqtyRequest>({
+	title: 'Unstake LQTY',
+	getSteps: getUnstakeLqtySteps,
+	getSuccessMessage: () => 'Successfully unstaked LQTY',
+	getBackLink: () => ({ path: 'stake/', label: 'Back to Stake' }),
+	getSuccessLink: () => ({ path: 'stake/', label: 'View Stake' })
+});
 
 /**
- * Get flow definition for claiming staking rewards
+ * The flow for claiming staking rewards
  */
-export function getClaimStakingRewardsFlowDefinition(request: ClaimStakingRewardsRequest) {
-	return {
-		title: 'Claim Staking Rewards',
-		getSteps: () => getClaimStakingRewardsSteps(request),
-		getSuccessMessage: () => 'Successfully claimed staking rewards',
-		getBackLink: (): TxFlowLink => ({ path: 'stake/', label: 'Back to Stake' }),
-		getSuccessLink: (): TxFlowLink => ({ path: 'stake/', label: 'View Stake' })
-	};
-}
+export const claimStakingRewardsFlow = defineFlow<ClaimStakingRewardsRequest>({
+	title: 'Claim Staking Rewards',
+	getSteps: getClaimStakingRewardsSteps,
+	getSuccessMessage: () => 'Successfully claimed staking rewards',
+	getBackLink: () => ({ path: 'stake/', label: 'Back to Stake' }),
+	getSuccessLink: () => ({ path: 'stake/', label: 'View Stake' })
+});

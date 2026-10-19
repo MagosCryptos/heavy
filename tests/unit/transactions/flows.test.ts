@@ -7,8 +7,10 @@ import type {
 	EarnDepositRequest,
 	EarnWithdrawRequest,
 	EarnCompoundRequest,
-	ClaimCollateralSurplusRequest
+	ClaimCollateralSurplusRequest,
+	TxRequest
 } from '#lib/transactions/types.js';
+import type { Flow } from '#lib/transactions/defineFlow.js';
 import type { BranchId } from '#lib/types/index.js';
 import { contractAddress } from '../../mocks/realAbis.js';
 
@@ -37,26 +39,26 @@ vi.mock('#lib/web3/index.js', async () => {
 
 // Import after mocks
 import {
-	getOpenBorrowFlowDefinition,
-	getAdjustTroveFlowDefinition,
-	getCloseTroveFlowDefinition,
-	getEarnDepositFlowDefinition,
-	getEarnWithdrawFlowDefinition,
-	getEarnClaimFlowDefinition,
-	getEarnCompoundFlowDefinition,
-	getClaimCollateralSurplusFlowDefinition,
-	getAdjustInterestRateFlowDefinition,
-	getSetBatchManagerFlowDefinition,
-	getSwitchBatchManagerFlowDefinition,
-	getRemoveFromBatchFlowDefinition,
-	getUpdateLeverageFlowDefinition,
-	getCloseLeverageFlowDefinition,
-	getAllocateVotingPowerFlowDefinition,
-	getClaimBribesFlowDefinition
+	openBorrowFlow,
+	adjustTroveFlow,
+	closeTroveFlow,
+	earnDepositFlow,
+	earnWithdrawFlow,
+	earnClaimFlow,
+	earnCompoundFlow,
+	claimCollateralSurplusFlow,
+	adjustInterestRateFlow,
+	setBatchManagerFlow,
+	switchBatchManagerFlow,
+	removeFromBatchFlow,
+	updateLeverageFlow,
+	closeLeverageFlow,
+	allocateVotingPowerFlow,
+	claimBribesFlow
 } from '#lib/transactions/flows/index.js';
 
 describe('Transaction Flow Definitions', () => {
-	describe('getOpenBorrowFlowDefinition', () => {
+	describe('openBorrowFlow', () => {
 		const mockRequest: OpenBorrowRequest = {
 			flowId: 'openBorrow',
 			account: '0x1234567890123456789012345678901234567890',
@@ -68,38 +70,39 @@ describe('Transaction Flow Definitions', () => {
 		};
 
 		it('returns correct success message for ETH branch', () => {
-			const flowDef = getOpenBorrowFlowDefinition(mockRequest);
-			expect(flowDef.getSuccessMessage()).toBe('Successfully opened a ETH borrow position');
+			expect(openBorrowFlow.getSuccessMessage(mockRequest)).toBe(
+				'Successfully opened a ETH borrow position'
+			);
 		});
 
 		it('returns correct success message for WSTETH branch', () => {
 			const request = { ...mockRequest, branchId: 1 as const };
-			const flowDef = getOpenBorrowFlowDefinition(request);
-			expect(flowDef.getSuccessMessage()).toBe('Successfully opened a WSTETH borrow position');
+			expect(openBorrowFlow.getSuccessMessage(request)).toBe(
+				'Successfully opened a WSTETH borrow position'
+			);
 		});
 
 		it('returns correct success message for RETH branch', () => {
 			const request = { ...mockRequest, branchId: 2 as const };
-			const flowDef = getOpenBorrowFlowDefinition(request);
-			expect(flowDef.getSuccessMessage()).toBe('Successfully opened a RETH borrow position');
+			expect(openBorrowFlow.getSuccessMessage(request)).toBe(
+				'Successfully opened a RETH borrow position'
+			);
 		});
 
 		it('returns correct back link', () => {
-			const flowDef = getOpenBorrowFlowDefinition(mockRequest);
-			const backLink = flowDef.getBackLink();
+			const backLink = openBorrowFlow.getBackLink(mockRequest);
 			expect(backLink.path).toBe('borrow/eth/');
 			expect(backLink.label).toBe('Back to Borrow');
 		});
 
 		it('returns correct success link', () => {
-			const flowDef = getOpenBorrowFlowDefinition(mockRequest);
-			const successLink = flowDef.getSuccessLink();
+			const successLink = openBorrowFlow.getSuccessLink(mockRequest);
 			expect(successLink.path).toBe('/');
 			expect(successLink.label).toBe('View Dashboard');
 		});
 	});
 
-	describe('getAdjustTroveFlowDefinition', () => {
+	describe('adjustTroveFlow', () => {
 		const mockRequest: AdjustTroveRequest = {
 			flowId: 'adjustTrove',
 			account: '0x1234567890123456789012345678901234567890',
@@ -111,13 +114,13 @@ describe('Transaction Flow Definitions', () => {
 		};
 
 		it('returns correct success message', () => {
-			const flowDef = getAdjustTroveFlowDefinition(mockRequest);
-			expect(flowDef.getSuccessMessage()).toBe('Successfully adjusted your ETH position');
+			expect(adjustTroveFlow.getSuccessMessage(mockRequest)).toBe(
+				'Successfully adjusted your ETH position'
+			);
 		});
 
 		it('returns correct back link', () => {
-			const flowDef = getAdjustTroveFlowDefinition(mockRequest);
-			expect(flowDef.getBackLink()).toEqual({
+			expect(adjustTroveFlow.getBackLink(mockRequest)).toEqual({
 				path: 'loan/colldebt/',
 				search: '?coll=0&trove=123',
 				label: 'Back to Loan'
@@ -125,7 +128,7 @@ describe('Transaction Flow Definitions', () => {
 		});
 	});
 
-	describe('getCloseTroveFlowDefinition', () => {
+	describe('closeTroveFlow', () => {
 		const mockRequest: CloseTroveRequest = {
 			flowId: 'closeTrove',
 			account: '0x1234567890123456789012345678901234567890',
@@ -134,13 +137,13 @@ describe('Transaction Flow Definitions', () => {
 		};
 
 		it('returns correct success message for WSTETH', () => {
-			const flowDef = getCloseTroveFlowDefinition(mockRequest);
-			expect(flowDef.getSuccessMessage()).toBe('Successfully closed your WSTETH position');
+			expect(closeTroveFlow.getSuccessMessage(mockRequest)).toBe(
+				'Successfully closed your WSTETH position'
+			);
 		});
 
 		it('returns correct back link', () => {
-			const flowDef = getCloseTroveFlowDefinition(mockRequest);
-			expect(flowDef.getBackLink()).toEqual({
+			expect(closeTroveFlow.getBackLink(mockRequest)).toEqual({
 				path: 'loan/close/',
 				search: '?coll=1&trove=456',
 				label: 'Back to Loan'
@@ -148,7 +151,7 @@ describe('Transaction Flow Definitions', () => {
 		});
 	});
 
-	describe('getEarnDepositFlowDefinition', () => {
+	describe('earnDepositFlow', () => {
 		const mockRequest: EarnDepositRequest = {
 			flowId: 'earnDeposit',
 			account: '0x1234567890123456789012345678901234567890',
@@ -157,18 +160,18 @@ describe('Transaction Flow Definitions', () => {
 		};
 
 		it('returns correct success message', () => {
-			const flowDef = getEarnDepositFlowDefinition(mockRequest);
-			expect(flowDef.getSuccessMessage()).toBe('Successfully deposited BOLD to ETH Stability Pool');
+			expect(earnDepositFlow.getSuccessMessage(mockRequest)).toBe(
+				'Successfully deposited BOLD to ETH Stability Pool'
+			);
 		});
 
 		it('returns correct back link', () => {
-			const flowDef = getEarnDepositFlowDefinition(mockRequest);
-			const backLink = flowDef.getBackLink();
+			const backLink = earnDepositFlow.getBackLink(mockRequest);
 			expect(backLink.path).toBe('earn/eth/');
 		});
 	});
 
-	describe('getEarnWithdrawFlowDefinition', () => {
+	describe('earnWithdrawFlow', () => {
 		const mockRequest: EarnWithdrawRequest = {
 			flowId: 'earnWithdraw',
 			account: '0x1234567890123456789012345678901234567890',
@@ -178,20 +181,18 @@ describe('Transaction Flow Definitions', () => {
 		};
 
 		it('returns correct success message for RETH', () => {
-			const flowDef = getEarnWithdrawFlowDefinition(mockRequest);
-			expect(flowDef.getSuccessMessage()).toBe(
+			expect(earnWithdrawFlow.getSuccessMessage(mockRequest)).toBe(
 				'Successfully withdrew BOLD from RETH Stability Pool'
 			);
 		});
 
 		it('returns correct back link', () => {
-			const flowDef = getEarnWithdrawFlowDefinition(mockRequest);
-			const backLink = flowDef.getBackLink();
+			const backLink = earnWithdrawFlow.getBackLink(mockRequest);
 			expect(backLink.path).toBe('earn/reth/');
 		});
 	});
 
-	describe('getEarnClaimFlowDefinition', () => {
+	describe('earnClaimFlow', () => {
 		const mockRequest = {
 			flowId: 'earnClaim' as const,
 			account: '0x1234567890123456789012345678901234567890' as const,
@@ -199,12 +200,11 @@ describe('Transaction Flow Definitions', () => {
 		};
 
 		it('returns correct success message', () => {
-			const flowDef = getEarnClaimFlowDefinition(mockRequest);
-			expect(flowDef.getSuccessMessage()).toBe('Successfully claimed ETH rewards');
+			expect(earnClaimFlow.getSuccessMessage(mockRequest)).toBe('Successfully claimed ETH rewards');
 		});
 	});
 
-	describe('getEarnCompoundFlowDefinition', () => {
+	describe('earnCompoundFlow', () => {
 		const mockRequest: EarnCompoundRequest = {
 			flowId: 'earnCompound',
 			account: '0x1234567890123456789012345678901234567890',
@@ -212,44 +212,39 @@ describe('Transaction Flow Definitions', () => {
 		};
 
 		it('returns correct success message for ETH branch', () => {
-			const flowDef = getEarnCompoundFlowDefinition(mockRequest);
-			expect(flowDef.getSuccessMessage()).toBe(
+			expect(earnCompoundFlow.getSuccessMessage(mockRequest)).toBe(
 				'Successfully compounded BOLD rewards in ETH Stability Pool'
 			);
 		});
 
 		it('returns correct success message for WSTETH branch', () => {
 			const request = { ...mockRequest, branchId: 1 as BranchId };
-			const flowDef = getEarnCompoundFlowDefinition(request);
-			expect(flowDef.getSuccessMessage()).toBe(
+			expect(earnCompoundFlow.getSuccessMessage(request)).toBe(
 				'Successfully compounded BOLD rewards in WSTETH Stability Pool'
 			);
 		});
 
 		it('returns correct success message for RETH branch', () => {
 			const request = { ...mockRequest, branchId: 2 as BranchId };
-			const flowDef = getEarnCompoundFlowDefinition(request);
-			expect(flowDef.getSuccessMessage()).toBe(
+			expect(earnCompoundFlow.getSuccessMessage(request)).toBe(
 				'Successfully compounded BOLD rewards in RETH Stability Pool'
 			);
 		});
 
 		it('returns correct back link', () => {
-			const flowDef = getEarnCompoundFlowDefinition(mockRequest);
-			const backLink = flowDef.getBackLink();
+			const backLink = earnCompoundFlow.getBackLink(mockRequest);
 			expect(backLink.path).toBe('earn/eth/');
 			expect(backLink.label).toBe('Back to Earn');
 		});
 
 		it('returns correct success link', () => {
-			const flowDef = getEarnCompoundFlowDefinition(mockRequest);
-			const successLink = flowDef.getSuccessLink();
+			const successLink = earnCompoundFlow.getSuccessLink(mockRequest);
 			expect(successLink.path).toBe('/');
 			expect(successLink.label).toBe('View Dashboard');
 		});
 	});
 
-	describe('getClaimCollateralSurplusFlowDefinition', () => {
+	describe('claimCollateralSurplusFlow', () => {
 		const mockRequest: ClaimCollateralSurplusRequest = {
 			flowId: 'claimCollateralSurplus',
 			account: '0x1234567890123456789012345678901234567890',
@@ -257,32 +252,33 @@ describe('Transaction Flow Definitions', () => {
 		};
 
 		it('returns correct success message for ETH branch', () => {
-			const flowDef = getClaimCollateralSurplusFlowDefinition(mockRequest);
-			expect(flowDef.getSuccessMessage()).toBe('Successfully claimed your ETH surplus');
+			expect(claimCollateralSurplusFlow.getSuccessMessage(mockRequest)).toBe(
+				'Successfully claimed your ETH surplus'
+			);
 		});
 
 		it('returns correct success message for WSTETH branch', () => {
 			const request = { ...mockRequest, branchId: 1 as BranchId };
-			const flowDef = getClaimCollateralSurplusFlowDefinition(request);
-			expect(flowDef.getSuccessMessage()).toBe('Successfully claimed your WSTETH surplus');
+			expect(claimCollateralSurplusFlow.getSuccessMessage(request)).toBe(
+				'Successfully claimed your WSTETH surplus'
+			);
 		});
 
 		it('returns correct success message for RETH branch', () => {
 			const request = { ...mockRequest, branchId: 2 as BranchId };
-			const flowDef = getClaimCollateralSurplusFlowDefinition(request);
-			expect(flowDef.getSuccessMessage()).toBe('Successfully claimed your RETH surplus');
+			expect(claimCollateralSurplusFlow.getSuccessMessage(request)).toBe(
+				'Successfully claimed your RETH surplus'
+			);
 		});
 
 		it('returns correct back link', () => {
-			const flowDef = getClaimCollateralSurplusFlowDefinition(mockRequest);
-			const backLink = flowDef.getBackLink();
+			const backLink = claimCollateralSurplusFlow.getBackLink(mockRequest);
 			expect(backLink.path).toBe('account/');
 			expect(backLink.label).toBe('Back to Account');
 		});
 
 		it('returns correct success link', () => {
-			const flowDef = getClaimCollateralSurplusFlowDefinition(mockRequest);
-			const successLink = flowDef.getSuccessLink();
+			const successLink = claimCollateralSurplusFlow.getSuccessLink(mockRequest);
 			expect(successLink.path).toBe('account/');
 			expect(successLink.label).toBe('View Account');
 		});
@@ -305,7 +301,7 @@ describe('governance flow success messages', () => {
 			votes: initiatives.slice(0, count).map(() => 1n),
 			vetoes: initiatives.slice(0, count).map(() => 0n)
 		};
-		return getAllocateVotingPowerFlowDefinition(request).getSuccessMessage(request);
+		return allocateVotingPowerFlow.getSuccessMessage(request);
 	};
 
 	it.each([
@@ -327,7 +323,7 @@ describe('governance flow success messages', () => {
 				prevTotalLQTYAllocationEpoch: 0n
 			}))
 		};
-		return getClaimBribesFlowDefinition(request).getSuccessMessage(request);
+		return claimBribesFlow.getSuccessMessage(request);
 	};
 
 	it.each([
@@ -621,53 +617,58 @@ describe('Transaction Flow Steps', () => {
 		};
 		const search = '?coll=2&trove=789';
 
+		const linksOf = <T extends TxRequest>(flow: Flow<T>, request: T) => ({
+			back: flow.getBackLink(request),
+			success: flow.getSuccessLink(request)
+		});
+		const batchManager = '0x00000000000000000000000000000000000000b1' as const;
+
 		it.each([
 			[
 				'adjustInterestRate',
 				() =>
-					getAdjustInterestRateFlowDefinition({
+					linksOf(adjustInterestRateFlow, {
 						...loan,
 						flowId: 'adjustInterestRate',
 						newInterestRate: 1n
 					}),
-				'loan/rate/'
+				'loan/rate/',
+				'/'
 			],
 			[
 				'setBatchManager',
-				() =>
-					getSetBatchManagerFlowDefinition({
-						...loan,
-						flowId: 'setBatchManager',
-						batchManager: '0x00000000000000000000000000000000000000b1'
-					}),
-				'loan/rate/'
+				() => linksOf(setBatchManagerFlow, { ...loan, flowId: 'setBatchManager', batchManager }),
+				'loan/rate/',
+				'loan/'
 			],
 			[
 				'switchBatchManager',
 				() =>
-					getSwitchBatchManagerFlowDefinition({
+					linksOf(switchBatchManagerFlow, {
 						...loan,
 						flowId: 'switchBatchManager',
-						newBatchManager: '0x00000000000000000000000000000000000000b1',
+						newBatchManager: batchManager,
 						currentInterestRate: 1n,
 						newInterestRate: 1n
 					}),
-				'loan/rate/'
+				'loan/rate/',
+				'loan/'
 			],
 			[
 				'removeFromBatch',
 				() =>
-					getRemoveFromBatchFlowDefinition({
+					linksOf(removeFromBatchFlow, {
 						...loan,
 						flowId: 'removeFromBatch',
 						newInterestRate: 1n
 					}),
-				'loan/rate/'
+				'loan/rate/',
+				'loan/'
 			],
 			[
 				'updateLeverage',
 				() =>
-					getUpdateLeverageFlowDefinition({
+					linksOf(updateLeverageFlow, {
 						...loan,
 						flowId: 'updateLeverage',
 						direction: 'up',
@@ -675,26 +676,27 @@ describe('Transaction Flow Steps', () => {
 						boldAmount: 1n,
 						maxUpfrontFee: 1n
 					}),
-				'loan/leverage/'
+				'loan/leverage/',
+				'/'
 			],
 			[
 				'closeLeverage',
 				() =>
-					getCloseLeverageFlowDefinition({
+					linksOf(closeLeverageFlow, {
 						...loan,
 						flowId: 'closeLeverage',
 						flashLoanAmount: 1n,
 						minCollateralAmount: 1n
 					}),
-				'loan/close/'
+				'loan/close/',
+				'/'
 			]
-		])('%s', (_name, definition, backPath) => {
-			const flowDef = definition();
-			expect(flowDef.getBackLink()).toMatchObject({ path: backPath, search });
-			const successLink = flowDef.getSuccessLink();
-			// A link into /loan always names the loan; the dashboard needs no params
-			if (successLink.path.startsWith('loan/')) expect(successLink.search).toBe(search);
-			else expect(successLink.path).toBe('/');
+		])('%s', (_name, links, backPath, successPath) => {
+			const { back, success } = links();
+			expect(back).toMatchObject({ path: backPath, search });
+			// A link into /loan names the loan; the dashboard needs no params
+			expect(success.path).toBe(successPath);
+			if (successPath !== '/') expect(success.search).toBe(search);
 		});
 	});
 });

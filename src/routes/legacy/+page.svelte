@@ -7,9 +7,9 @@
 	import {
 		txContext,
 		FlowAction,
-		getLegacyCloseTroveFlowDefinition,
-		getLegacyEarnWithdrawFlowDefinition,
-		getLegacyUnstakeFlowDefinition,
+		legacyCloseTroveFlow,
+		legacyEarnWithdrawFlow,
+		legacyUnstakeFlow,
 		type TxRequest
 	} from '#lib/transactions/index.js';
 	import { legacyCloseBlocker, type LegacyTrove } from '#lib/legacy/positions.js';
@@ -73,11 +73,7 @@
 			branchId: trove.branchId,
 			troveId: `0x${trove.troveId.toString(16)}`
 		};
-		start(
-			`close:${trove.branchId}:${trove.troveId}`,
-			request,
-			getLegacyCloseTroveFlowDefinition(request)
-		);
+		start(`close:${trove.branchId}:${trove.troveId}`, request, legacyCloseTroveFlow);
 	}
 
 	function withdrawDeposits() {
@@ -87,13 +83,13 @@
 			account: wallet.address,
 			branchIds: positions.spDeposits.map((d) => d.branchId)
 		};
-		start('withdraw', request, getLegacyEarnWithdrawFlowDefinition(request));
+		start('withdraw', request, legacyEarnWithdrawFlow);
 	}
 
 	function unstake() {
 		if (!wallet.address) return;
 		const request = { flowId: 'legacyUnstake' as const, account: wallet.address };
-		start('unstake', request, getLegacyUnstakeFlowDefinition(request));
+		start('unstake', request, legacyUnstakeFlow);
 	}
 </script>
 

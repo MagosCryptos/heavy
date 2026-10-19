@@ -26,7 +26,7 @@
 	import {
 		txContext,
 		FlowAction,
-		getAdjustTroveFlowDefinition,
+		adjustTroveFlow,
 		predictAdjustTroveUpfrontFee,
 		type AdjustTroveRequest
 	} from '#lib/transactions/index.js';
@@ -349,11 +349,10 @@
 				maxUpfrontFee: maxUint256
 			};
 
-			const flowDef = getAdjustTroveFlowDefinition(request);
 			// Only once the flow succeeds, Retry included: a failed flow keeps
 			// the user's input. The position and the balances are read again by
 			// themselves (adjustTrove in transactions/invalidations.ts).
-			await txContext.startFlow(request, flowDef, {
+			await txContext.startFlow(request, adjustTroveFlow, {
 				onSuccess: () => {
 					collateralAmount = '';
 					debtAmount = '';

@@ -9,7 +9,8 @@ import {
 	getLatestTroveData,
 	isZapperTroveReceiver
 } from '#lib/troves/troveData.js';
-import type { CloseTroveRequest, TxStepDefinition, TxFlowLink } from '../types.js';
+import { defineFlow } from '../defineFlow.js';
+import type { CloseTroveRequest, TxStepDefinition } from '../types.js';
 import { loanLink } from '../links.js';
 
 /**
@@ -98,16 +99,12 @@ async function executeCloseTrove(
 }
 
 /**
- * Get flow definition for closing a trove
+ * The flow for closing a trove
  */
-export function getCloseTroveFlowDefinition(request: CloseTroveRequest) {
-	const collSymbol = getBranch(request.branchId).symbol;
-
-	return {
-		title: 'Close Position',
-		getSteps: () => getCloseTroveSteps(request),
-		getSuccessMessage: () => `Successfully closed your ${collSymbol} position`,
-		getBackLink: (): TxFlowLink => loanLink('loan/close/', request, 'Back to Loan'),
-		getSuccessLink: (): TxFlowLink => ({ path: '/', label: 'View Dashboard' })
-	};
-}
+export const closeTroveFlow = defineFlow<CloseTroveRequest>({
+	title: 'Close Position',
+	getSteps: getCloseTroveSteps,
+	getSuccessMessage: (request) =>
+		`Successfully closed your ${getBranch(request.branchId).symbol} position`,
+	getBackLink: (request) => loanLink('loan/close/', request, 'Back to Loan')
+});

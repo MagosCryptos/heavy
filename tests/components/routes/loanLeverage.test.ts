@@ -161,12 +161,7 @@ describe('loan leverage page', () => {
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
-			predictAdjustTroveUpfrontFee: vi.fn().mockResolvedValue(0n),
-			getUpdateLeverageFlowDefinition: vi.fn(() => ({
-				title: 'Leverage',
-				getSteps: vi.fn(),
-				getSuccessMessage: () => 'ok'
-			}))
+			predictAdjustTroveUpfrontFee: vi.fn().mockResolvedValue(0n)
 		}));
 
 		vi.doMock('#lib/leverage/index.js', async (importOriginal) => ({
