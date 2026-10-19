@@ -1,0 +1,137 @@
+// A value read from a remote source (the chain, the subgraph) that a store
+// keeps current: what `loading`, `error`, `lastUpdated`, a latest-wins guard
+// and a `poll` interval were, written by hand in each store. The cache, the
+// de-duplication of a read in flight and the timer are @tanstack/query-core's;
+// this class turns its observer into the $state fields the stores expose.
+
+import {
+	QueryClient,
+	QueryObserver,
+	type QueryKey,
+	type QueryObserverOptions,
+	type QueryObserverResult
+} from '@tanstack/query-core';
+
+/** A key may hold strings, numbers, bigints and arrays of them */
+function hashKey(key: QueryKey): string {
+	return JSON.stringify(key, (_name, value) => (typeof value === 'bigint' ? `${value}n` : value));
+}
+
+/**
+ * One cache for the app. A read that fails is not retried (the next poll is
+ * the retry), and is attempted offline too: a failed read is what raises the
+ * RPC-down banner, and query-core's default would pause it instead. A value
+ * is never collected, and is fresh until a store starts polling it.
+ */
+export const queryClient = new QueryClient({
+	defaultOptions: {
+		queries: {
+			queryKeyHashFn: hashKey,
+			retry: false,
+			networkMode: 'always',
+			gcTime: Infinity,
+			staleTime: Infinity,
+			refetchOnReconnect: false
+		}
+	}
+});
+
+// Without this the client doesn't listen for the tab becoming visible, so a
+// value that went stale while it was hidden would wait for the next interval
+queryClient.mount();
+
+export interface RemoteOptions<T> {
+	/** Names the value in the cache: stores that read the same key share one read */
+	key: QueryKey;
+	/**
+	 * Reads the value, and throws when it can't. `previous` is the last value
+	 * read, for a read that keeps a part of it when part of the read fails.
+	 */
+	read: (previous: T | null) => Promise<T>;
+	/** What a failure is logged as: `Failed to <label>:` */
+	label: string;
+	/** The message of `error` when what was thrown is not an Error */
+	fallbackMessage: string;
+}
+
+/**
+ * Create it once, as a store's field. `fetch()` reads now (the read in
+ * progress is dropped for it, so only the newest one is applied) and
+ * `start(ms)` also reads every `ms` while the tab is visible, and again on
+ * return to it when the value is older than that. A failed read keeps the
+ * last value and sets `error`; a read that lands after a newer one is ignored.
+ */
+export class Remote<T> {
+	/** The last value read; null until one is */
+	current = $state.raw<T | null>(null);
+	loading = $state(false);
+	/** Why the latest read failed; null while a read runs and after one succeeds */
+	error = $state.raw<Error | null>(null);
+	/** When `current` was read */
+	lastUpdated = $state.raw<Date | null>(null);
+
+	readonly #options: RemoteOptions<T>;
+	readonly #observer: QueryObserver<T, Error, T, T, QueryKey>;
+	// The failure last logged, so a failure is logged once however many
+	// notifications carry it
+	#loggedErrorAt = 0;
+
+	constructor(options: RemoteOptions<T>) {
+		this.#options = options;
+		// Disabled until start(): a store that is only fetched on demand reads
+		// when asked, and a subscribed observer would otherwise read at once
+		this.#observer = new QueryObserver(queryClient, this.#queryOptions({ enabled: false }));
+		// Kept for the life of the store, which is the life of the page
+		this.#observer.subscribe((result) => this.#apply(result));
+	}
+
+	#queryOptions(
+		extra: Partial<QueryObserverOptions<T, Error, T, T, QueryKey>>
+	): QueryObserverOptions<T, Error, T, T, QueryKey> {
+		return {
+			queryKey: this.#options.key,
+			queryFn: () => this.#options.read(this.current),
+			...extra
+		};
+	}
+
+	#apply(result: QueryObserverResult<T, Error>) {
+		this.current = result.data ?? null;
+		this.loading = result.isFetching;
+		this.lastUpdated = result.dataUpdatedAt ? new Date(result.dataUpdatedAt) : null;
+
+		const failure: unknown = result.error;
+		if (result.isFetching || failure === null) {
+			this.error = null;
+			return;
+		}
+		this.error = failure instanceof Error ? failure : new Error(this.#options.fallbackMessage);
+		if (result.errorUpdatedAt !== this.#loggedErrorAt) {
+			this.#loggedErrorAt = result.errorUpdatedAt;
+			console.error(`Failed to ${this.#options.label}:`, failure);
+		}
+	}
+
+	/** Reads now. Resolves once the read has landed or failed; never rejects. */
+	async fetch(): Promise<void> {
+		if (typeof window === 'undefined') return;
+		await this.#observer.refetch();
+	}
+
+	/** Forgets the value, and drops a read in progress, for everything that shares the key */
+	clear() {
+		queryClient.getQueryCache().find({ queryKey: this.#options.key, exact: true })?.reset();
+	}
+
+	/** Reads now unless a fresh value is held, then every `intervalMs`. Returns the stop. */
+	start(intervalMs: number): () => void {
+		if (typeof window === 'undefined') return () => {};
+		this.#observer.setOptions(
+			this.#queryOptions({ enabled: true, refetchInterval: intervalMs, staleTime: intervalMs })
+		);
+		return () =>
+			this.#observer.setOptions(
+				this.#queryOptions({ enabled: false, refetchInterval: false, staleTime: Infinity })
+			);
+	}
+}

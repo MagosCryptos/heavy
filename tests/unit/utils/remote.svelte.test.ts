@@ -1,0 +1,373 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { onlineManager } from '@tanstack/query-core';
+import { Remote, queryClient } from '#lib/utils/remote.svelte.js';
+
+// A read that the test settles by hand, to control the order reads land in.
+function deferred<T>() {
+	let resolve!: (value: T) => void;
+	let reject!: (error: unknown) => void;
+	const promise = new Promise<T>((res, rej) => {
+		resolve = res;
+		reject = rej;
+	});
+	return { promise, resolve, reject };
+}
+
+let keys = 0;
+
+function create<T>(read: (previous: T | null) => Promise<T>, key: unknown[] = ['test', keys++]) {
+	return new Remote<T>({
+		key,
+		read,
+		label: 'read test value',
+		fallbackMessage: 'Failed to read test value'
+	});
+}
+
+let visibility: DocumentVisibilityState = 'visible';
+
+function setVisibility(value: DocumentVisibilityState) {
+	visibility = value;
+	window.dispatchEvent(new Event('visibilitychange'));
+}
+
+describe('Remote', () => {
+	let errorSpy: ReturnType<typeof vi.spyOn>;
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		visibility = 'visible';
+		Object.defineProperty(document, 'visibilityState', {
+			configurable: true,
+			get: () => visibility
+		});
+	});
+
+	afterEach(() => {
+		queryClient.clear();
+		errorSpy.mockRestore();
+		vi.useRealTimers();
+		Reflect.deleteProperty(document, 'visibilityState');
+	});
+
+	describe('fetch', () => {
+		it('holds nothing, and reads nothing, until asked', () => {
+			const read = vi.fn(() => Promise.resolve(1));
+			const remote = create(read);
+
+			expect(remote.current).toBe(null);
+			expect(remote.loading).toBe(false);
+			expect(remote.error).toBe(null);
+			expect(remote.lastUpdated).toBe(null);
+			expect(read).not.toHaveBeenCalled();
+		});
+
+		it('loads the value, and says it is loading from the moment it starts', async () => {
+			const gate = deferred<number>();
+			const remote = create(() => gate.promise);
+			vi.setSystemTime(new Date('2026-01-03T12:00:00Z'));
+
+			const pending = remote.fetch();
+			expect(remote.loading).toBe(true);
+
+			gate.resolve(7);
+			await pending;
+
+			expect(remote.current).toBe(7);
+			expect(remote.loading).toBe(false);
+			expect(remote.lastUpdated).toEqual(new Date('2026-01-03T12:00:00Z'));
+		});
+
+		it('keeps the last value, and sets error, when a read fails', async () => {
+			let next: Promise<number> = Promise.resolve(1);
+			const remote = create(() => next);
+			await remote.fetch();
+
+			next = Promise.reject(new Error('RPC down'));
+			await remote.fetch();
+
+			expect(remote.current).toBe(1);
+			expect(remote.error?.message).toBe('RPC down');
+			expect(remote.loading).toBe(false);
+		});
+
+		it('wraps what is thrown when it is not an Error', async () => {
+			const remote = create(() => Promise.reject('string error'));
+
+			await remote.fetch();
+
+			expect(remote.error).toBeInstanceOf(Error);
+			expect(remote.error?.message).toBe('Failed to read test value');
+		});
+
+		it('logs a failure once', async () => {
+			const remote = create(() => Promise.reject(new Error('RPC down')));
+
+			await remote.fetch();
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(errorSpy).toHaveBeenCalledTimes(1);
+			expect(errorSpy).toHaveBeenCalledWith('Failed to read test value:', expect.any(Error));
+		});
+
+		it('reads a failing value once: the next poll is the retry', async () => {
+			const read = vi.fn(() => Promise.reject(new Error('RPC down')));
+			const remote = create(read);
+
+			await remote.fetch();
+			await vi.advanceTimersByTimeAsync(60_000);
+
+			expect(read).toHaveBeenCalledTimes(1);
+		});
+
+		// A failed read is what raises the RPC-down banner: a browser that says it
+		// is offline must still attempt the read
+		it('reads when the browser says it is offline', async () => {
+			onlineManager.setOnline(false);
+			try {
+				const read = vi.fn(() => Promise.resolve(4));
+				const remote = create(read);
+
+				await remote.fetch();
+
+				expect(remote.current).toBe(4);
+			} finally {
+				onlineManager.setOnline(true);
+			}
+		});
+
+		it('does not log the failure again when the store is stopped', async () => {
+			const remote = create(() => Promise.reject(new Error('RPC down')));
+			const stop = remote.start(60_000);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(errorSpy).toHaveBeenCalledTimes(1);
+
+			stop();
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(errorSpy).toHaveBeenCalledTimes(1);
+		});
+
+		it('has no error while the next read runs, and none once it succeeds', async () => {
+			let next: Promise<number> = Promise.resolve(1);
+			const remote = create(() => next);
+			// With a value held, the failure that follows leaves it in place
+			await remote.fetch();
+			next = Promise.reject(new Error('RPC down'));
+			await remote.fetch();
+			expect(remote.error).not.toBe(null);
+
+			const gate = deferred<number>();
+			next = gate.promise;
+			const pending = remote.fetch();
+			expect(remote.error).toBe(null);
+
+			gate.resolve(2);
+			await pending;
+			expect(remote.error).toBe(null);
+			expect(remote.current).toBe(2);
+		});
+
+		it('hands the read the value it last had', async () => {
+			const seen: (number | null)[] = [];
+			const remote = create<number>((previous) => {
+				seen.push(previous);
+				return Promise.resolve((previous ?? 0) + 1);
+			});
+
+			await remote.fetch();
+			await remote.fetch();
+
+			expect(seen).toEqual([null, 1]);
+			expect(remote.current).toBe(2);
+		});
+
+		it('applies only the newest read: one that lands after it is dropped', async () => {
+			const first = deferred<number>();
+			const reads = [Promise.resolve(1), first.promise, Promise.resolve(3)];
+			const remote = create(() => reads.shift()!);
+			await remote.fetch();
+
+			const stale = remote.fetch();
+			await remote.fetch();
+			first.resolve(2);
+			await stale;
+
+			expect(remote.current).toBe(3);
+		});
+
+		it('shares a read in progress before there is any value', async () => {
+			const gate = deferred<number>();
+			const read = vi.fn(() => gate.promise);
+			const remote = create(read);
+
+			const a = remote.fetch();
+			const b = remote.fetch();
+			gate.resolve(5);
+			await Promise.all([a, b]);
+
+			expect(read).toHaveBeenCalledTimes(1);
+			expect(remote.current).toBe(5);
+		});
+	});
+
+	describe('clear', () => {
+		it('forgets the value', async () => {
+			const remote = create(() => Promise.resolve(1));
+			await remote.fetch();
+
+			remote.clear();
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(remote.current).toBe(null);
+			expect(remote.lastUpdated).toBe(null);
+		});
+
+		it('drops a read in progress, so it cannot bring the value back', async () => {
+			const gate = deferred<number>();
+			const remote = create(() => gate.promise);
+			const pending = remote.fetch();
+
+			remote.clear();
+			gate.resolve(1);
+			await pending;
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(remote.current).toBe(null);
+		});
+
+		it('leaves the values under other keys', async () => {
+			const kept = create(() => Promise.resolve('kept'));
+			const cleared = create(() => Promise.resolve('gone'));
+			await kept.fetch();
+			await cleared.fetch();
+
+			cleared.clear();
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(kept.current).toBe('kept');
+		});
+	});
+
+	describe('a key', () => {
+		it('tells apart a bigint from the string that spells it', async () => {
+			const a = create(() => Promise.resolve('a'), ['k', 1n]);
+			const b = create(() => Promise.resolve('b'), ['k', '1']);
+
+			await a.fetch();
+			await b.fetch();
+
+			expect([a.current, b.current]).toEqual(['a', 'b']);
+		});
+
+		it('is cleared on its own: a key that begins with it is left', async () => {
+			const long = create(() => Promise.resolve('long'), ['k', 1]);
+			const short = create(() => Promise.resolve('short'), ['k']);
+			await long.fetch();
+			await short.fetch();
+
+			short.clear();
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect([short.current, long.current]).toEqual([null, 'long']);
+		});
+
+		it('is shared: a second store with it sees the value without reading again', async () => {
+			const read = vi.fn(() => Promise.resolve(9));
+			const a = create(read, ['shared']);
+			const b = create(read, ['shared']);
+
+			await a.fetch();
+			const stop = b.start(1000);
+
+			expect(read).toHaveBeenCalledTimes(1);
+			stop();
+		});
+
+		it('tells apart two keys that differ only in a bigint', async () => {
+			const a = create(() => Promise.resolve('a'), ['k', 1n]);
+			const b = create(() => Promise.resolve('b'), ['k', 2n]);
+
+			await a.fetch();
+			await b.fetch();
+
+			expect([a.current, b.current]).toEqual(['a', 'b']);
+		});
+	});
+
+	describe('start', () => {
+		it('reads at once, then every interval', async () => {
+			const read = vi.fn(() => Promise.resolve(1));
+			const remote = create(read);
+
+			const stop = remote.start(1000);
+			expect(read).toHaveBeenCalledTimes(1);
+
+			await vi.advanceTimersByTimeAsync(999);
+			expect(read).toHaveBeenCalledTimes(1);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(read).toHaveBeenCalledTimes(2);
+			await vi.advanceTimersByTimeAsync(1000);
+			expect(read).toHaveBeenCalledTimes(3);
+			stop();
+		});
+
+		it('puts the polled value in the fields', async () => {
+			let value = 1;
+			const remote = create(() => Promise.resolve(value));
+			const stop = remote.start(1000);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(remote.current).toBe(1);
+
+			value = 2;
+			await vi.advanceTimersByTimeAsync(1000);
+
+			expect(remote.current).toBe(2);
+			stop();
+		});
+
+		it('stops reading once stopped', async () => {
+			const read = vi.fn(() => Promise.resolve(1));
+			const remote = create(read);
+			const stop = remote.start(1000);
+			stop();
+
+			await vi.advanceTimersByTimeAsync(5000);
+
+			expect(read).toHaveBeenCalledTimes(1);
+		});
+
+		it('skips the intervals that fall while the tab is hidden, and reads on return', async () => {
+			const read = vi.fn(() => Promise.resolve(1));
+			const remote = create(read);
+			const stop = remote.start(1000);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(read).toHaveBeenCalledTimes(1);
+
+			setVisibility('hidden');
+			await vi.advanceTimersByTimeAsync(5000);
+			expect(read).toHaveBeenCalledTimes(1);
+
+			setVisibility('visible');
+			await vi.advanceTimersByTimeAsync(0);
+			expect(read).toHaveBeenCalledTimes(2);
+			stop();
+		});
+
+		it('does not read on return when the value is not yet an interval old', async () => {
+			const read = vi.fn(() => Promise.resolve(1));
+			const remote = create(read);
+			const stop = remote.start(1000);
+			await vi.advanceTimersByTimeAsync(0);
+
+			setVisibility('hidden');
+			await vi.advanceTimersByTimeAsync(500);
+			setVisibility('visible');
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(read).toHaveBeenCalledTimes(1);
+			stop();
+		});
+	});
+});
