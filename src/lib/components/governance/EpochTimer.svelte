@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { GovernanceState } from '#lib/types/index.js';
-	import { governancePeriodAt } from '#lib/governance/status.js';
+	import { governancePeriodAt } from '#lib/protocol/governanceStatus.js';
 
 	interface Props {
 		governanceState: GovernanceState | null;

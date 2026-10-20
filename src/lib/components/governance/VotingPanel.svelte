@@ -17,7 +17,7 @@
 		filterVoteAllocationsForSubmission,
 		cutoffForButtonDisabled,
 		isCutoffIllegalUpvote
-	} from '#lib/governance/status.js';
+	} from '#lib/protocol/governanceStatus.js';
 	import StakeStateError from '../stake/StakeStateError.svelte';
 	import EpochTimer from './EpochTimer.svelte';
 	import InitiativeRow from './InitiativeRow.svelte';

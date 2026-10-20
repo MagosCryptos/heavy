@@ -17,7 +17,7 @@
 	import { viewedAccount } from '#lib/models/viewedAccount.svelte.js';
 	import { isLiveTroveStatus } from '#lib/troves/loan.js';
 	import type { Loan } from '#lib/troves/loan.js';
-	import { votingPowerShare } from '#lib/governance/votingPower.js';
+	import { votingPowerShare } from '#lib/protocol/votingPower.js';
 	import { buildLoanView } from '#lib/troves/loanView.js';
 	import { getAllTroveExplorerLinks, getTroveNftExplorerUrl } from '#lib/chain/explorer.js';
 	import { shortAddress } from '#lib/utils/format.js';

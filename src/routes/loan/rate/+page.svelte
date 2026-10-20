@@ -19,7 +19,7 @@
 		type RemoveFromBatchRequest
 	} from '#lib/transactions/index.js';
 	import { predictedUpfrontFee } from '#lib/models/upfrontFee.svelte.js';
-	import { secondsUntilRateAdjFree } from '#lib/troves/feeRules.js';
+	import { secondsUntilRateAdjFree } from '#lib/protocol/feeRules.js';
 	import {
 		parseRatePercent,
 		formatRatePercent,

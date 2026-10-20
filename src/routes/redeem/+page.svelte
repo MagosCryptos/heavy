@@ -15,8 +15,12 @@
 		redemptionRateToPercent,
 		REDEMPTION_MAX_ITERATIONS_PER_COLL,
 		REDEMPTION_SLIPPAGE_TOLERANCE
-	} from '#lib/redemption/simulation.js';
-	import { simulationFor, planRedemption, canSubmitRedemption } from '#lib/redemption/quote.js';
+	} from '#lib/protocol/redemptionSimulation.js';
+	import {
+		simulationFor,
+		planRedemption,
+		canSubmitRedemption
+	} from '#lib/protocol/redemptionQuote.js';
 	import { RedemptionSimulator } from '#lib/models/redemption.svelte.js';
 	import { RedeemAmount } from '#lib/models/redeemAmount.svelte.js';
 	import { BRANCHES } from '#lib/chain/deployment.js';

@@ -155,23 +155,23 @@ describe('Redeem BOLD Flow Integration', () => {
 		// amount, so an uncapped request overpays the fee or reverts on the
 		// max-fee check
 		it('caps to truncatedBold when the shortfall exceeds the dust threshold', async () => {
-			const { getTruncatedAmount } = await import('#lib/redemption/simulation.js');
+			const { getTruncatedAmount } = await import('#lib/protocol/redemptionSimulation.js');
 			expect(getTruncatedAmount(1000n * ONE, 900n * ONE)).toBe(900n * ONE);
 		});
 
 		it('caps to zero when nothing is redeemable', async () => {
-			const { getTruncatedAmount } = await import('#lib/redemption/simulation.js');
+			const { getTruncatedAmount } = await import('#lib/protocol/redemptionSimulation.js');
 			expect(getTruncatedAmount(1000n * ONE, 0n)).toBe(0n);
 		});
 
 		it('ignores wei-level rounding shortfall from the proportional split', async () => {
 			const { getTruncatedAmount, REDEMPTION_TRUNCATION_DUST } =
-				await import('#lib/redemption/simulation.js');
+				await import('#lib/protocol/redemptionSimulation.js');
 			expect(getTruncatedAmount(1000n * ONE, 1000n * ONE - REDEMPTION_TRUNCATION_DUST)).toBeNull();
 		});
 
 		it('returns null when nothing was truncated', async () => {
-			const { getTruncatedAmount } = await import('#lib/redemption/simulation.js');
+			const { getTruncatedAmount } = await import('#lib/protocol/redemptionSimulation.js');
 			expect(getTruncatedAmount(1000n * ONE, 1000n * ONE)).toBeNull();
 		});
 	});

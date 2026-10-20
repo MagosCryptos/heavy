@@ -5,7 +5,7 @@ import { getBranch } from '#lib/internals/web3/env.js';
 import { sendChecked } from '../write.js';
 import { getTroveOperationHints } from '#lib/internals/troves/hints.js';
 import { predictAdjustInterestRateUpfrontFee } from '#lib/internals/troves/fees.js';
-import { withFeeHeadroom } from '#lib/troves/feeRules.js';
+import { withFeeHeadroom } from '#lib/protocol/feeRules.js';
 import { defineFlow } from '../defineFlow.js';
 import type { AdjustInterestRateRequest, TxStepDefinition } from '../types.js';
 import { loanLink } from '../links.js';

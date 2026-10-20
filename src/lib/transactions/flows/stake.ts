@@ -27,7 +27,7 @@ import type {
 	InitiativeStatus,
 	UserAllocation
 } from '#lib/types/index.js';
-import { isInitiativeStatusActive } from '#lib/governance/status.js';
+import { isInitiativeStatusActive } from '#lib/protocol/governanceStatus.js';
 import {
 	readInitiativeCandidates,
 	readInitiativeStates

@@ -7,7 +7,7 @@
 		shortenTroveId,
 		URGENT_REDEMPTION_TROVES_PER_PAGE,
 		type TroveWithICR
-	} from '#lib/redemption/urgent.js';
+	} from '#lib/protocol/urgentRedemption.js';
 
 	interface Props {
 		troves: TroveWithICR[];

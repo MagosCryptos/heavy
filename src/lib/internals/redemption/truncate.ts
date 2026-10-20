@@ -3,7 +3,7 @@
 import { simulateContract } from '@wagmi/core';
 import { zeroAddress } from 'viem';
 import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
-import type { RedemptionSimulation } from '#lib/redemption/simulation.js';
+import type { RedemptionSimulation } from '#lib/protocol/redemptionSimulation.js';
 
 /**
  * Simulate a redemption via RedemptionHelper.truncateRedemption.

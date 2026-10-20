@@ -38,7 +38,7 @@ import {
 	secondsUntilRateAdjFree,
 	withFeeHeadroom,
 	INTEREST_RATE_ADJ_COOLDOWN_SECONDS
-} from '#lib/troves/feeRules.js';
+} from '#lib/protocol/feeRules.js';
 import { getProtocolContract } from '#lib/internals/web3/index.js';
 
 describe('Upfront Fee Prediction', () => {

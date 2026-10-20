@@ -8,7 +8,10 @@
 	} from '#lib/types/index.js';
 	import { Amount, TokenLabel } from '#lib/components/display/index.js';
 	import { Button, Slider } from '#lib/components/ui/index.js';
-	import { isInitiativeStatusActive, INITIATIVE_STATUS_LABELS } from '#lib/governance/status.js';
+	import {
+		isInitiativeStatusActive,
+		INITIATIVE_STATUS_LABELS
+	} from '#lib/protocol/governanceStatus.js';
 
 	interface Props {
 		initiative: Initiative;

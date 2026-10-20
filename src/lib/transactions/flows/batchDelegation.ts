@@ -7,7 +7,7 @@ import {
 	predictJoinBatchUpfrontFee,
 	predictRemoveFromBatchUpfrontFee
 } from '#lib/internals/troves/fees.js';
-import { withFeeHeadroom } from '#lib/troves/feeRules.js';
+import { withFeeHeadroom } from '#lib/protocol/feeRules.js';
 import { getBatchInterestRate } from '#lib/internals/troves/troveData.js';
 import { defineFlow } from '../defineFlow.js';
 import type {

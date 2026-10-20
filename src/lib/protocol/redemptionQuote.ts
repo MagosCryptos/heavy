@@ -4,7 +4,7 @@
 // amount with a simulation run for a different amount would sign terms the
 // user never saw.
 
-import { getTruncatedAmount, type RedemptionSimulation } from './simulation.js';
+import { getTruncatedAmount, type RedemptionSimulation } from './redemptionSimulation.js';
 
 const ONE = 10n ** 18n;
 

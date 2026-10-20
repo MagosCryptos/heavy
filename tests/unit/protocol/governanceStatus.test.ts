@@ -4,7 +4,7 @@ import {
 	isInitiativeStatusActive,
 	INITIATIVE_STATUS_LABELS,
 	filterVoteAllocationsForSubmission
-} from '#lib/governance/status.js';
+} from '#lib/protocol/governanceStatus.js';
 import type { Address, InitiativeStatus, VoteAllocations } from '#lib/types/index.js';
 
 const INIT_A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as Address;
