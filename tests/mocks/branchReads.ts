@@ -1,5 +1,5 @@
 // What the stores read from each branch's TroveManager in one multicall
-// (stores/branchFigures.ts): its trove count and its entire debt, which the
+// (troves/branchFigures.ts): its trove count and its entire debt, which the
 // protocol stats show, and its collateral and CCR, which the safety-mode store
 // uses. A figure that is an Error is a read that failed; the two the stats
 // don't show are 0n unless a test gives them. The stores' tests give getBranchContract an address

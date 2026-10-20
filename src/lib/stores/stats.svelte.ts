@@ -1,4 +1,4 @@
-import { readBranchFigures } from './branchFigures.js';
+import { readBranchFigures } from '#lib/troves/branchFigures.js';
 import { BRANCHES } from '#lib/web3/env.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import {

@@ -487,7 +487,7 @@ describe('ProtocolStatsStore Integration', () => {
 			await protocolStats.fetchStats();
 
 			const call = mockReadContracts.mock.calls[0]![1];
-			// The read is shared with the safety-mode store (stores/branchFigures.ts)
+			// The read is shared with the safety-mode store (troves/branchFigures.ts)
 			const perBranch = ['getEntireBranchColl', 'getEntireBranchDebt', 'CCR', 'getTroveIdsCount'];
 			expect(call.contracts.map((c: { functionName: string }) => c.functionName)).toEqual([
 				...perBranch,

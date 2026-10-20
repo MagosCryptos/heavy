@@ -50,7 +50,7 @@ const TCR_BELOW_CCR_WSTETH = BigInt(1.55e18); // 155% - below 160% CCR (safety m
 const TCR_AT_EDGE_RETH = BigInt(1.6e18); // 160% - exactly at CCR (not in safety mode)
 
 // The store reads [getEntireBranchColl, getEntireBranchDebt, CCR, getTroveIdsCount]
-// per branch (stores/branchFigures.ts, shared with the protocol stats) and
+// per branch (troves/branchFigures.ts, shared with the protocol stats) and
 // computes TCR = coll * price / debt. To hit a target TCR we set
 // coll = targetTcr, debt = 1e18, and price = 1e18 (from the prices mock), which
 // yields TCR == targetTcr; each branch supplies its own CCR read.
@@ -227,7 +227,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		// A slow poll landing after a newer one flipped the banner back. A newer
-		// fetch shares the read in progress (stores/branchFigures.ts), so there
+		// fetch shares the read in progress (troves/branchFigures.ts), so there
 		// is no second answer to land first
 		it('shares the read in progress with a newer fetch', async () => {
 			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');

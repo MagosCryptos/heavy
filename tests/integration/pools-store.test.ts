@@ -9,7 +9,7 @@ vi.mock('@wagmi/core', () => ({
 	readContracts: (...args: unknown[]) => mockReadContracts(...args)
 }));
 
-vi.mock('#lib/stores/branchFigures.js', () => ({
+vi.mock('#lib/troves/branchFigures.js', () => ({
 	readBranchFigures: () => mockReadFigures()
 }));
 

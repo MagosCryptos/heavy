@@ -2,7 +2,7 @@ import { readContracts } from '@wagmi/core';
 import type { CollateralSymbol, PoolStats } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
-import { readBranchFigures } from './branchFigures.js';
+import { readBranchFigures } from '#lib/troves/branchFigures.js';
 
 const NO_POOLS: PoolStats[] = [];
 
