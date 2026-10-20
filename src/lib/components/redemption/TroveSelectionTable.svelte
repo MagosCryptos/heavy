@@ -2,38 +2,27 @@
 	import type { SvelteSet } from 'svelte/reactivity';
 	import { Button, Checkbox } from '#lib/components/ui/index.js';
 	import { Amount } from '#lib/components/display/index.js';
-	import {
-		sortByRedeemableValue,
-		shortenTroveId,
-		URGENT_REDEMPTION_TROVES_PER_PAGE,
-		type TroveWithICR
-	} from '#lib/internals/protocol/rules.js';
+	import { shortenTroveId } from '#lib/utils/format.js';
+
+	/** Troves shown per page */
+	const PAGE_SIZE = 20;
 
 	interface Props {
-		troves: TroveWithICR[];
-		price: bigint;
+		/** In the order to list them */
+		troves: { troveId: bigint; coll: bigint; debt: bigint; icr: bigint }[];
 		symbol: string;
 		/** The picked trove ids, owned by the page and edited here in place. */
 		selected: SvelteSet<bigint>;
 	}
 
-	let { troves, price, symbol, selected }: Props = $props();
-
-	const sorted = $derived(sortByRedeemableValue(troves, price));
+	let { troves, symbol, selected }: Props = $props();
 
 	let page = $state(0);
-	const pageCount = $derived(
-		Math.max(1, Math.ceil(sorted.length / URGENT_REDEMPTION_TROVES_PER_PAGE))
-	);
+	const pageCount = $derived(Math.max(1, Math.ceil(troves.length / PAGE_SIZE)));
 	const safePage = $derived(Math.min(page, pageCount - 1));
-	const pageTroves = $derived(
-		sorted.slice(
-			safePage * URGENT_REDEMPTION_TROVES_PER_PAGE,
-			(safePage + 1) * URGENT_REDEMPTION_TROVES_PER_PAGE
-		)
-	);
+	const pageTroves = $derived(troves.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE));
 
-	const selectedTroves = $derived(sorted.filter((t) => selected.has(t.troveId)));
+	const selectedTroves = $derived(troves.filter((t) => selected.has(t.troveId)));
 	const totalDebt = $derived(selectedTroves.reduce((sum, t) => sum + t.debt, 0n));
 	const totalColl = $derived(selectedTroves.reduce((sum, t) => sum + t.coll, 0n));
 

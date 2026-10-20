@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 
@@ -31,6 +32,8 @@ let prices: Record<string, unknown>;
 // Whether the wallet is connected, and how its BOLD balance reads
 let connected: boolean;
 let readBalance: () => Promise<bigint>;
+// The branches in shutdown, which the page offers as tabs when there are several
+let shutdownBranches: { branchId: BranchId; symbol: CollateralSymbol }[];
 const MOUNT_TEST_TIMEOUT = 30_000;
 
 async function mountPage() {
@@ -76,6 +79,7 @@ describe('shutdown redemption page', () => {
 	beforeEach(() => {
 		vi.resetModules();
 		connected = true;
+		shutdownBranches = [{ branchId: 1, symbol: 'WSTETH' }];
 		readBalance = () => Promise.resolve(10_000n * WAD);
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		prices = { getRawPrice: () => PRICE, loading: false };
@@ -94,7 +98,9 @@ describe('shutdown redemption page', () => {
 					},
 					prices,
 					shutdown: {
-						branchesInShutdown: [{ branchId: 1, symbol: 'WSTETH' }],
+						get branchesInShutdown() {
+							return shutdownBranches;
+						},
 						branchStatuses: [],
 						loading: false
 					}
@@ -269,6 +275,31 @@ describe('shutdown redemption page', () => {
 			await submit(target);
 
 			await landFlow(mockStartFlow.mock.calls[0]);
+
+			await vi.waitFor(() => expect(manual.checked).toBe(false));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		"doesn't carry the manual selection over to another branch",
+		async () => {
+			shutdownBranches = [
+				{ branchId: 1, symbol: 'WSTETH' },
+				{ branchId: 2, symbol: 'RETH' }
+			];
+			const target = await mountPage();
+			setAmount(target, '1500');
+			await vi.waitFor(() => expect(target.textContent).toContain('Troves redeemed against'));
+			const manual = [...target.querySelectorAll('label')]
+				.find((el) => el.textContent?.includes('Select troves manually'))!
+				.querySelector('input') as HTMLInputElement;
+			manual.click();
+			await vi.waitFor(() => expect(manual.checked).toBe(true));
+
+			[...target.querySelectorAll<HTMLElement>('[role="tab"]')]
+				.find((tab) => tab.textContent?.trim() === 'rETH')!
+				.click();
 
 			await vi.waitFor(() => expect(manual.checked).toBe(false));
 		},

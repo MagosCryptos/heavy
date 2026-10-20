@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { SvelteSet } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { AmountInput } from '#lib/components/forms/index.js';
@@ -7,28 +6,10 @@
 	import { Button, Alert, Tabs } from '#lib/components/ui/index.js';
 	import { TroveSelectionTable } from '#lib/components/redemption/index.js';
 	import { wallet, prices, shutdown } from '#lib/stores/index.js';
-	import {
-		txContext,
-		FlowAction,
-		urgentRedemptionFlow,
-		type UrgentRedemptionRequest
-	} from '#lib/transactions/index.js';
-	import {
-		addICRToTroves,
-		selectOptimalTroves,
-		selectTrovesById,
-		calculateRedemptionOutput,
-		calculateMinCollateral,
-		clampUrgentSlippage,
-		URGENT_SLIPPAGE_DEFAULT_PERCENT,
-		URGENT_SLIPPAGE_MIN_PERCENT,
-		URGENT_SLIPPAGE_MAX_PERCENT
-	} from '#lib/internals/protocol/rules.js';
-	import { RedeemAmount } from '#lib/models/redeemAmount.svelte.js';
-	import { redeemableTroves as readRedeemableTroves } from '#lib/models/redemption.svelte.js';
+	import { txContext, FlowAction, urgentRedemptionFlow } from '#lib/transactions/index.js';
+	import { UrgentRedemption } from '#lib/models/urgentRedemption.svelte.js';
 	import { isWethBranch } from '#lib/internals/protocol/deployment.js';
 	import { formatEther } from 'viem';
-	import { poll } from '#lib/utils/reactive/poll.js';
 
 	// Display names per collateral symbol
 	const DISPLAY_SYMBOLS: Record<string, string> = {
@@ -62,111 +43,31 @@
 	function handleBranchChange(tabId: string) {
 		selectedBranchId = Number(tabId);
 		// Branch switch resets any manual selection
-		selected.clear();
-		isManualMode = false;
+		urgent.exitManual();
 	}
 
 	// --- Form state
-	const redeemInput = new RedeemAmount();
-	let slippagePercent = $state(URGENT_SLIPPAGE_DEFAULT_PERCENT);
-	let isManualMode = $state(false);
-	// Manual-mode trove picks; the selection table adds and removes in place.
-	const selected = new SvelteSet<bigint>();
+	const urgent = new UrgentRedemption(() => activeBranch);
 	const submit = new FlowAction();
 
-	const slippage = $derived(clampUrgentSlippage(slippagePercent));
-
-	// --- Periodic refresh (12s, reference-frontend parity)
-	const REFRESH_MS = 12_000;
-
-	$effect(() =>
-		poll(() => {
-			redeemInput.balance.refresh();
-			redeemable.refresh();
-		}, REFRESH_MS)
-	);
-
-	// --- Redeemable troves of the active branch. A refresh keeps the list
-	// until the new one lands (and keeps it if the refresh fails); a branch
-	// switch clears it, so one branch's troves are never offered for
-	// selection under another branch's tab.
-	const redeemable = readRedeemableTroves(() => activeBranch?.branchId);
-	const redeemableTroves = $derived(redeemable.current ?? []);
-	const trovesState = $derived(
-		redeemable.loading ? 'loading' : redeemable.failed ? 'error' : 'idle'
-	);
-
-	// --- Price: raw bigint for the math, a number for USD display. 0n while
-	// unknown, and nothing is quoted then
-	const rawPrice = $derived(activeBranch ? (prices.getRawPrice(activeBranch.symbol) ?? 0n) : 0n);
-	const usdPrice = $derived(Number(formatEther(rawPrice)));
-
-	// --- Selection math
-	const trovesWithICR = $derived(addICRToTroves(redeemableTroves, rawPrice));
-	const requestedAmount = $derived(redeemInput.amount);
-
-	const selection = $derived(
-		isManualMode
-			? selectTrovesById(trovesWithICR, selected, requestedAmount, rawPrice)
-			: selectOptimalTroves(trovesWithICR, requestedAmount, rawPrice)
-	);
-
-	const output = $derived(
-		calculateRedemptionOutput(selection.selectedTroves, selection.actualBoldToRedeem, rawPrice)
-	);
-	const minCollateral = $derived(calculateMinCollateral(output.collateral, slippage.fraction));
-
-	function enterManualMode() {
-		// Seed the manual selection from the current auto selection
-		selected.clear();
-		for (const trove of selection.selectedTroves) selected.add(trove.troveId);
-		isManualMode = true;
-	}
-
-	function exitManualMode() {
-		isManualMode = false;
-		selected.clear();
-	}
+	const usdPrice = $derived(Number(formatEther(urgent.price)));
 
 	// --- Display values
-	const actualBoldDisplay = $derived(Number(formatEther(selection.actualBoldToRedeem)));
-	const collateralDisplay = $derived(Number(formatEther(output.collateral)));
-	const bonusDisplay = $derived(Number(formatEther(output.bonus)));
-	const minCollateralDisplay = $derived(Number(formatEther(minCollateral)));
-
-	// --- Validation
-	const isValidRedeem = $derived(
-		wallet.isConnected &&
-			activeBranch !== null &&
-			selection.selectedTroves.length > 0 &&
-			selection.actualBoldToRedeem > 0n &&
-			minCollateral > 0n &&
-			rawPrice > 0n &&
-			redeemInput.balance.current !== null &&
-			selection.actualBoldToRedeem <= redeemInput.balance.current
-	);
+	const actualBoldDisplay = $derived(Number(formatEther(urgent.selection.actualBoldToRedeem)));
+	const collateralDisplay = $derived(Number(formatEther(urgent.output.collateral)));
+	const bonusDisplay = $derived(Number(formatEther(urgent.output.bonus)));
+	const minCollateralDisplay = $derived(Number(formatEther(urgent.minCollateral)));
 
 	async function handleRedeem() {
 		const account = wallet.address;
-		if (!account || !isValidRedeem || !activeBranch) return;
+		const request = account ? urgent.request(account) : null;
+		if (!request) return;
 
-		await submit.run('urgent redemption', async () => {
-			const request: UrgentRedemptionRequest = {
-				flowId: 'urgentRedemption',
-				account,
-				branchId: activeBranch.branchId,
-				boldAmount: selection.actualBoldToRedeem,
-				troveIds: selection.selectedTroves.map((t) => t.troveId),
-				minCollateral
-			};
-			await txContext.startFlow(request, urgentRedemptionFlow, {
-				onSuccess: () => {
-					redeemInput.reset();
-					selected.clear();
-					isManualMode = false;
-				}
-			});
-		});
+		await submit.run('urgent redemption', () =>
+			txContext.startFlow(request, urgentRedemptionFlow, {
+				onSuccess: () => urgent.reset()
+			})
+		);
 	}
 </script>
 
@@ -194,27 +95,27 @@
 			{/if}
 
 			<AmountInput
-				bind:value={redeemInput.text}
+				bind:value={urgent.input.text}
 				symbol="BOLD"
 				label="Redeem Amount"
-				maxValue={redeemInput.max}
-				error={redeemInput.error(selection.actualBoldToRedeem)}
+				maxValue={urgent.input.max}
+				error={urgent.input.error(urgent.selection.actualBoldToRedeem)}
 			/>
 
-			{#if trovesState === 'error' && redeemableTroves.length === 0}
+			{#if urgent.trovesState === 'error' && urgent.troves.length === 0}
 				<Alert variant="warning" title="Troves Unavailable">
 					The redeemable troves of this branch could not be fetched. Redemptions are disabled until
 					the list is available.
 				</Alert>
-			{:else if redeemableTroves.length === 0 && trovesState === 'loading'}
+			{:else if urgent.troves.length === 0 && urgent.trovesState === 'loading'}
 				<span class="hint">Loading redeemable troves…</span>
-			{:else if redeemableTroves.length === 0}
+			{:else if urgent.troves.length === 0}
 				<Alert variant="info" title="Nothing to Redeem">
 					No troves with outstanding debt were found on the {displaySymbol} branch.
 				</Alert>
 			{/if}
 
-			{#if rawPrice === 0n && activeBranch !== null && redeemableTroves.length > 0}
+			{#if urgent.price === 0n && activeBranch !== null && urgent.troves.length > 0}
 				<!-- Without a price every trove absorbs nothing, which read as
 				     "only 0 BOLD can be redeemed" and $0.00 received -->
 				{#if prices.loading}
@@ -225,15 +126,15 @@
 						are disabled until it loads.
 					</Alert>
 				{/if}
-			{:else if selection.isAmountCapped && requestedAmount > 0n && redeemableTroves.length > 0}
+			{:else if urgent.selection.isAmountCapped && urgent.input.amount > 0n && urgent.troves.length > 0}
 				<Alert variant="info" title="Amount Capped">
 					Only <Amount value={actualBoldDisplay} decimals={2} /> BOLD can be redeemed against the
-					{redeemableTroves.length} redeemable troves of this branch. The remainder can be redeemed in
-					a follow-up transaction.
+					{urgent.troves.length} redeemable troves of this branch. The remainder can be redeemed in a
+					follow-up transaction.
 				</Alert>
 			{/if}
 
-			{#if requestedAmount > 0n && selection.selectedTroves.length > 0 && rawPrice > 0n}
+			{#if urgent.input.amount > 0n && urgent.selection.selectedTroves.length > 0 && urgent.price > 0n}
 				<div class="summary">
 					<h3 class="summary-title">Redemption Summary</h3>
 
@@ -262,7 +163,7 @@
 
 					<div class="summary-row">
 						<span class="summary-label">
-							Minimum received ({slippage.percent}% slippage)
+							Minimum received ({urgent.slippage.percent}% slippage)
 						</span>
 						<span class="summary-value">
 							<Amount value={minCollateralDisplay} decimals={6} />
@@ -272,7 +173,7 @@
 
 					<div class="summary-row">
 						<span class="summary-label">Troves redeemed against</span>
-						<span class="summary-value">{selection.selectedTroves.length}</span>
+						<span class="summary-value">{urgent.selection.selectedTroves.length}</span>
 					</div>
 
 					{#if payoutSymbol === 'WETH'}
@@ -289,10 +190,10 @@
 					<span class="setting-control">
 						<input
 							type="number"
-							min={URGENT_SLIPPAGE_MIN_PERCENT}
-							max={URGENT_SLIPPAGE_MAX_PERCENT}
+							min={urgent.slippageRange.min}
+							max={urgent.slippageRange.max}
 							step="0.1"
-							bind:value={slippagePercent}
+							bind:value={urgent.slippagePercent}
 						/>
 						<span class="setting-unit">%</span>
 					</span>
@@ -302,18 +203,17 @@
 					<span class="setting-label">Select troves manually</span>
 					<input
 						type="checkbox"
-						checked={isManualMode}
-						onchange={() => (isManualMode ? exitManualMode() : enterManualMode())}
+						checked={urgent.manual}
+						onchange={() => (urgent.manual ? urgent.exitManual() : urgent.enterManual())}
 					/>
 				</label>
 			</div>
 
-			{#if isManualMode}
+			{#if urgent.manual}
 				<TroveSelectionTable
-					troves={trovesWithICR}
-					price={rawPrice}
+					troves={urgent.sortedTroves}
 					symbol={displaySymbol}
-					{selected}
+					selected={urgent.selected}
 				/>
 			{/if}
 
@@ -329,7 +229,7 @@
 				<Button
 					variant="primary"
 					size="lg"
-					disabled={!isValidRedeem || submit.isSubmitting}
+					disabled={!urgent.isValid || submit.isSubmitting}
 					onclick={handleRedeem}
 				>
 					{submit.isSubmitting ? 'Processing...' : 'Redeem BOLD'}

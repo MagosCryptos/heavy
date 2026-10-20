@@ -1002,9 +1002,6 @@ const URGENT_REDEMPTION_BONUS = 2n * 10n ** 16n;
 /** 1 + bonus = 1.02, 18 decimals */
 export const URGENT_REDEMPTION_BONUS_MULTIPLIER = ONE + URGENT_REDEMPTION_BONUS;
 
-/** Troves shown per page in the manual selection table */
-export const URGENT_REDEMPTION_TROVES_PER_PAGE = 20;
-
 export interface RedeemableTrove {
 	troveId: bigint;
 	debt: bigint;
@@ -1190,12 +1187,6 @@ export function clampUrgentSlippage(percent: number | null | undefined): {
 /** Slippage floor: expectedColl * (1 - slippagePct) */
 export function calculateMinCollateral(expectedColl: bigint, slippagePct: bigint): bigint {
 	return (expectedColl * (ONE - slippagePct)) / ONE;
-}
-
-/** 0xabcd…1234 display form of a 256-bit trove id */
-export function shortenTroveId(id: bigint): string {
-	const hex = id.toString(16).padStart(64, '0');
-	return `0x${hex.slice(0, 4)}…${hex.slice(-4)}`;
 }
 
 // ===== votingPower =====

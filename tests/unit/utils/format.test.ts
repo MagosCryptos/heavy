@@ -6,7 +6,8 @@ import {
 	formatAmount,
 	formatAmountParts,
 	formatFullAmount,
-	shortAddress
+	shortAddress,
+	shortenTroveId
 } from '#lib/utils/format.js';
 
 const WAD = 10n ** 18n;
@@ -114,5 +115,16 @@ describe('shortAddress', () => {
 	// A trove id is hex too
 	it('shortens a trove id the same way', () => {
 		expect(shortAddress('0x6a5f2f8b3c1d9e07')).toBe('0x6a5f…9e07');
+	});
+});
+
+describe('shortenTroveId', () => {
+	it('shortens a 256-bit id to 0xhead…tail', () => {
+		const id = BigInt('0x' + 'abcd' + '0'.repeat(56) + '1234');
+		expect(shortenTroveId(id)).toBe('0xabcd…1234');
+	});
+
+	it('pads short ids to the full 64 hex chars', () => {
+		expect(shortenTroveId(5n)).toBe('0x0000…0005');
 	});
 });

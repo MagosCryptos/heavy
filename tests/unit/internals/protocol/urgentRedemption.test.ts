@@ -17,7 +17,6 @@ import {
 	calculateRedemptionOutput,
 	calculateMinCollateral,
 	clampUrgentSlippage,
-	shortenTroveId,
 	type TroveWithICR
 } from '#lib/internals/protocol/rules.js';
 
@@ -239,17 +238,6 @@ describe('urgent redemption math', () => {
 				1000n * ONE
 			);
 			expect(withIcr!.icr).toBe(ONE);
-		});
-	});
-
-	describe('shortenTroveId', () => {
-		it('shortens a 256-bit id to 0xhead…tail', () => {
-			const id = BigInt('0x' + 'abcd' + '0'.repeat(56) + '1234');
-			expect(shortenTroveId(id)).toBe('0xabcd…1234');
-		});
-
-		it('pads short ids to the full 64 hex chars', () => {
-			expect(shortenTroveId(5n)).toBe('0x0000…0005');
 		});
 	});
 });

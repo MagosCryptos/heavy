@@ -107,3 +107,9 @@ export function formatFullAmount(value: bigint, units = 18): string {
 	const grouped = groupThousands(negative ? whole.slice(1) : whole);
 	return (negative ? '-' : '') + grouped + (fraction ? '.' + fraction : '');
 }
+
+/** 0xabcd…1234 display form of a 256-bit trove id */
+export function shortenTroveId(id: bigint): string {
+	const hex = id.toString(16).padStart(64, '0');
+	return `0x${hex.slice(0, 4)}…${hex.slice(-4)}`;
+}

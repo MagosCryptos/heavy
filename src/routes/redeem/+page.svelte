@@ -5,26 +5,11 @@
 	import { Amount } from '#lib/components/display/index.js';
 	import { Button, TokenIcon, Alert, Slider } from '#lib/components/ui/index.js';
 	import { wallet, prices, shutdown } from '#lib/stores/index.js';
-	import {
-		txContext,
-		FlowAction,
-		redeemBoldFlow,
-		type RedeemBoldRequest
-	} from '#lib/transactions/index.js';
-	import {
-		canSubmitRedemption,
-		planRedemption,
-		REDEMPTION_MAX_ITERATIONS_PER_COLL,
-		REDEMPTION_SLIPPAGE_TOLERANCE,
-		redemptionRateToPercent,
-		simulationFor
-	} from '#lib/internals/protocol/rules.js';
-	import { RedemptionSimulator } from '#lib/models/redemption.svelte.js';
-	import { RedeemAmount } from '#lib/models/redeemAmount.svelte.js';
+	import { txContext, FlowAction, redeemBoldFlow } from '#lib/transactions/index.js';
+	import { RedeemForm } from '#lib/models/redeemForm.svelte.js';
 	import { BRANCHES } from '#lib/internals/protocol/deployment.js';
 	import { formatEther } from 'viem';
 	import { toFloat } from '#lib/utils/decimal.js';
-	import { poll } from '#lib/utils/reactive/poll.js';
 
 	// Names of the tokens a redemption pays out, per collateral symbol. The
 	// ETH branch's collateral token is WETH, and redemptions transfer that
@@ -35,46 +20,17 @@
 		RETH: 'rETH'
 	};
 
-	const redeemInput = new RedeemAmount();
-	let maxIterationsPerCollateral = $state(REDEMPTION_MAX_ITERATIONS_PER_COLL);
+	const form = new RedeemForm();
 	const submit = new FlowAction();
 	let showAdvanced = $state(false);
 
-	const redeemValue = $derived(toFloat(redeemInput.amount));
+	const redeemValue = $derived(toFloat(form.input.amount));
 
-	// The quote (simulation + balance) is refreshed while the page is open so
-	// a delayed submit doesn't carry a stale fee/floors; matches the reference
-	// frontend's refetch interval
-	const QUOTE_REFRESH_MS = 12_000;
-	let refreshTick = $state(0);
+	const simulation = $derived(form.simulation);
+	const plan = $derived(form.plan);
 
-	$effect(() =>
-		poll(() => {
-			refreshTick += 1;
-			redeemInput.balance.refresh();
-		}, QUOTE_REFRESH_MS)
-	);
-
-	// The simulation of the amount typed, kept with the inputs it was taken for
-	const simulator = new RedemptionSimulator({
-		amount: () => redeemInput.amount,
-		iterations: () => maxIterationsPerCollateral,
-		tick: () => refreshTick
-	});
-
-	const simulation = $derived(
-		simulationFor(simulator.quote, redeemInput.amount, maxIterationsPerCollateral)
-	);
-	// The amount sent (capped when the iteration limit truncates), and whether
-	// anything is redeemable at all
-	const plan = $derived(
-		simulation !== null ? planRedemption(redeemInput.amount, simulation) : null
-	);
-
-	const feePercent = $derived(simulation ? redemptionRateToPercent(simulation.feePct) : null);
 	const feeBold = $derived(plan ? Number(formatEther(plan.feeBold)) : 0);
 	const isTruncated = $derived(plan?.isTruncated ?? false);
-	const submitAmount = $derived(plan?.submitAmount ?? redeemInput.amount);
 	const nothingRedeemable = $derived(plan?.nothingRedeemable ?? false);
 	const truncatedBoldDisplay = $derived(
 		simulation ? Number(formatEther(simulation.truncatedBold)) : 0
@@ -105,34 +61,16 @@
 	const LARGE_REDEMPTION_THRESHOLD = 100000;
 	const isLargeRedemption = $derived(redeemValue >= LARGE_REDEMPTION_THRESHOLD);
 
-	// Validation: the simulation provides the slippage floors, so it must
-	// have loaded (for the current inputs) before a redemption can be
-	// submitted, it must have found something redeemable, and the user must
-	// hold the BOLD being sent
-	const isValidRedeem = $derived(
-		wallet.isConnected && plan !== null && canSubmitRedemption(plan, redeemInput.balance.current)
-	);
-
 	async function handleRedeem() {
 		const account = wallet.address;
-		if (!account || !isValidRedeem || !simulation) return;
+		const request = account ? form.request(account) : null;
+		if (!request) return;
 
-		await submit.run('redeem', async () => {
-			const request: RedeemBoldRequest = {
-				flowId: 'redeemBold',
-				account,
-				amount: submitAmount,
-				maxIterationsPerCollateral,
-				feePct: simulation.feePct,
-				collRedeemed: simulation.collRedeemed,
-				slippageTolerance: REDEMPTION_SLIPPAGE_TOLERANCE
-			};
-			await txContext.startFlow(request, redeemBoldFlow, {
-				onSuccess: () => {
-					redeemInput.reset();
-				}
-			});
-		});
+		await submit.run('redeem', () =>
+			txContext.startFlow(request, redeemBoldFlow, {
+				onSuccess: () => form.reset()
+			})
+		);
 	}
 </script>
 
@@ -151,18 +89,18 @@
 		{/if}
 
 		<AmountInput
-			bind:value={redeemInput.text}
+			bind:value={form.input.text}
 			symbol="BOLD"
 			label="Redeem Amount"
-			maxValue={redeemInput.max}
-			error={redeemInput.error(submitAmount)}
+			maxValue={form.input.max}
+			error={form.input.error(form.submitAmount)}
 		/>
 
 		<!-- Large redemption warning -->
 		{#if isLargeRedemption}
 			<Alert variant="info" title="Large Redemption">
-				For large redemptions, the amount may be capped at {maxIterationsPerCollateral} loans per collateral
-				branch to limit gas costs. You can redeem the remainder in a follow-up transaction.
+				For large redemptions, the amount may be capped at {form.maxIterations} loans per collateral branch
+				to limit gas costs. You can redeem the remainder in a follow-up transaction.
 			</Alert>
 		{/if}
 
@@ -185,7 +123,7 @@
 			</Alert>
 		{/if}
 
-		{#if simulator.state === 'error'}
+		{#if form.simulator.state === 'error'}
 			<Alert variant="warning" title="Simulation Unavailable">
 				The redemption preview could not be simulated. Redemptions are disabled until the preview is
 				available, as it provides your slippage protection.
@@ -215,13 +153,13 @@
 						</div>
 						<div class="setting-control">
 							<Slider
-								bind:value={maxIterationsPerCollateral}
+								bind:value={form.maxIterations}
 								ariaLabel="Max iterations per collateral"
 								min={1}
 								max={50}
 								step={1}
 							/>
-							<span class="setting-value">{maxIterationsPerCollateral}</span>
+							<span class="setting-value">{form.maxIterations}</span>
 						</div>
 					</div>
 				</div>
@@ -234,7 +172,7 @@
 
 				{#if simulation === null}
 					<span class="breakdown-label">
-						{simulator.state === 'loading' ? 'Simulating redemption…' : 'Preview unavailable'}
+						{form.simulator.state === 'loading' ? 'Simulating redemption…' : 'Preview unavailable'}
 					</span>
 				{:else}
 					<div class="collateral-breakdown">
@@ -262,7 +200,7 @@
 
 					<div class="summary-row">
 						<span class="summary-label">
-							Redemption Fee ({feePercent === null ? '—' : feePercent.toFixed(2)}%)
+							Redemption Fee ({form.feePercent === null ? '—' : form.feePercent.toFixed(2)}%)
 						</span>
 						<span class="summary-value">-<Amount value={feeBold} decimals={2} /> BOLD</span>
 					</div>
@@ -293,7 +231,7 @@
 			<Button
 				variant="primary"
 				size="lg"
-				disabled={!isValidRedeem || submit.isSubmitting}
+				disabled={!form.isValid || submit.isSubmitting}
 				onclick={handleRedeem}
 			>
 				{submit.isSubmitting ? 'Processing...' : 'Redeem BOLD'}

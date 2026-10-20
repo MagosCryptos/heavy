@@ -2,12 +2,11 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import { SvelteSet } from 'svelte/reactivity';
 import TroveSelectionTable from '#lib/components/redemption/TroveSelectionTable.svelte';
-import type { TroveWithICR } from '#lib/internals/protocol/rules.js';
 
 const WAD = 10n ** 18n;
 
-function trove(id: bigint, debt: bigint): TroveWithICR {
-	return { troveId: id, debt: debt * WAD, coll: 2n * WAD, icr: 15n * 10n ** 17n } as TroveWithICR;
+function trove(id: bigint, debt: bigint) {
+	return { troveId: id, debt: debt * WAD, coll: 2n * WAD, icr: 15n * 10n ** 17n };
 }
 
 // The table edits the page's SvelteSet in place; these check the page sees
@@ -25,8 +24,7 @@ describe('TroveSelectionTable', () => {
 		component = mount(TroveSelectionTable, {
 			target,
 			props: {
-				troves: [trove(1n, 100n), trove(2n, 200n)],
-				price: 2000n * WAD,
+				troves: [trove(2n, 200n), trove(1n, 100n)],
 				symbol: 'ETH',
 				selected
 			}
@@ -80,7 +78,7 @@ describe('TroveSelectionTable', () => {
 	});
 
 	// Each checkbox was announced only as "checkbox"
-	it('names each checkbox after its trove', () => {
+	it('names each checkbox after its trove, in the order given', () => {
 		const { rows } = render();
 		const names = rows().map((row) =>
 			row.querySelector('input[type="checkbox"]')?.getAttribute('aria-label')

@@ -48,30 +48,8 @@ const LEVERAGE = [
 	'roundLeverageFactor'
 ];
 
-const REDEMPTION = [
-	'REDEMPTION_MAX_ITERATIONS_PER_COLL',
-	'REDEMPTION_SLIPPAGE_TOLERANCE',
-	'TroveWithICR',
-	'URGENT_REDEMPTION_TROVES_PER_PAGE',
-	'URGENT_SLIPPAGE_DEFAULT_PERCENT',
-	'URGENT_SLIPPAGE_MAX_PERCENT',
-	'URGENT_SLIPPAGE_MIN_PERCENT',
-	'addICRToTroves',
-	'calculateMinCollateral',
-	'calculateRedemptionOutput',
-	'canSubmitRedemption',
-	'clampUrgentSlippage',
-	'planRedemption',
-	'redemptionRateToPercent',
-	'selectOptimalTroves',
-	'selectTrovesById',
-	'shortenTroveId',
-	'simulationFor',
-	'sortByRedeemableValue'
-];
-
 const INTERIM: Record<string, string[]> = {
-	rules: [...LOAN_RISK, ...LEVERAGE, ...REDEMPTION],
+	rules: [...LOAN_RISK, ...LEVERAGE],
 	deployment: [
 		'BRANCHES',
 		'findBranch',
