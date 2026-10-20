@@ -6,7 +6,7 @@
 		contractsCommitUrl,
 		type ConfigValue
 	} from '#lib/about/environment.js';
-	import { getAddressExplorerUrl } from '#lib/internals/web3/explorer.js';
+	import { getAddressExplorerUrl } from '#lib/chain/explorer.js';
 	import type { Address } from '#lib/types/index.js';
 
 	interface Props {

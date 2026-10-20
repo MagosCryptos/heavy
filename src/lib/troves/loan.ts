@@ -5,6 +5,15 @@ import { troveBranch, type Trove, type TroveStatus } from '#lib/internals/graphq
 import type { BranchId } from '#lib/types/index.js';
 
 /**
+ * Statuses a trove can hold while it still exists on-chain with collateral and
+ * debt. `redeemed` is set by the subgraph on *any* redemption, including a
+ * partial one that leaves the loan open — so it is a live loan, not a closure.
+ */
+export function isLiveTroveStatus(status: TroveStatus): boolean {
+	return status === 'active' || status === 'redeemed';
+}
+
+/**
  * A loan as the app shows it: the subgraph's record of a trove, with what the
  * chain says laid over it (live.ts). Raw 18-decimal bigints.
  */

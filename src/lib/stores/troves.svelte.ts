@@ -1,7 +1,6 @@
 import {
 	graphQuery,
 	TROVES_BY_ACCOUNT,
-	isLiveTroveStatus,
 	troveBranch,
 	type Trove,
 	type TrovesByAccountResponse
@@ -10,6 +9,7 @@ import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { findOwnerTroves, type OwnerTrove } from '#lib/troves/chainIndex.js';
+import { isLiveTroveStatus } from '#lib/troves/loan.js';
 import { findTroveById, type TroveLookup } from '#lib/troves/lookup.js';
 import {
 	chainRead,

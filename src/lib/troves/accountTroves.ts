@@ -3,13 +3,13 @@
 
 import {
 	graphQuery,
-	isLiveTroveStatus,
 	TROVES_BY_ACCOUNT,
 	troveBranch,
 	type TrovesByAccountResponse
 } from '#lib/internals/graphql/index.js';
 import type { Address } from '#lib/types/index.js';
 import { findOwnerTroves } from './chainIndex.js';
+import { isLiveTroveStatus } from './loan.js';
 import {
 	chainRows,
 	chainTargets,

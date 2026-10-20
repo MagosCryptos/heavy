@@ -7,7 +7,8 @@
 
 import { readContracts } from '@wagmi/core';
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/internals/web3/index.js';
-import { isLiveTroveStatus, type Trove } from '#lib/internals/graphql/index.js';
+import type { Trove } from '#lib/internals/graphql/index.js';
+import { isLiveTroveStatus } from './loan.js';
 import type { Address } from '#lib/types/index.js';
 import { findOwnerTroves, type OwnerTrove, type OwnerTroves } from './chainIndex.js';
 import { chainTargets, chainTrove, liveKey, readLive, troveIdHex, type LiveRead } from './live.js';

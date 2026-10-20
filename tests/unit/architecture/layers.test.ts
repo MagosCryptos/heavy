@@ -24,6 +24,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 	'internals/web3': ['internals/abi', 'types', 'utils'],
 	'internals/graphql': ['types', 'utils', 'internals/web3'],
 	validation: ['utils'],
+	chain: ['internals/web3', 'types'],
 	about: ['types', 'internals/web3'],
 	leverage: ['types', 'utils', 'internals/web3'],
 	forms: ['stores', 'types', 'utils', 'validation', 'internals/web3'],

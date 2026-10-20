@@ -21,7 +21,7 @@
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { readBoldBalance } from '#lib/internals/web3/index.js';
-	import { isWethBranch } from '#lib/internals/web3/env.js';
+	import { isWethBranch } from '#lib/chain/deployment.js';
 	import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol/constants.js';
 	import { formatEther } from 'viem';
 	import { formatNumber } from '#lib/utils/format.js';

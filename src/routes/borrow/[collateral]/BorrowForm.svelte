@@ -22,7 +22,7 @@
 	} from '#lib/transactions/index.js';
 	import { predictOpenUpfrontFeeFor } from '#lib/troves/fees.js';
 	import { CollateralDeposit, RateChoice } from '#lib/forms/openLoan.svelte.js';
-	import { findBranch } from '#lib/internals/web3/env.js';
+	import { findBranch } from '#lib/chain/deployment.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { maxUint256 } from 'viem';
 	import type { CollateralSymbol } from '#lib/types/index.js';

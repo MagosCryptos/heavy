@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { wallet } from '#lib/stores/index.js';
-	import { getAddressExplorerUrl } from '#lib/internals/web3/explorer.js';
+	import { getAddressExplorerUrl } from '#lib/chain/explorer.js';
 
 	// The connected address in the top bar opens this menu. Clicking the address
 	// used to disconnect at once, with no confirmation. A menu button in the

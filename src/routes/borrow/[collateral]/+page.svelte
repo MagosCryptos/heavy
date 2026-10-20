@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { findBranch } from '#lib/internals/web3/env.js';
+	import { findBranch } from '#lib/chain/deployment.js';
 	import BorrowForm from './BorrowForm.svelte';
 
 	// SvelteKit reuses the page when only the collateral changes. Keying the

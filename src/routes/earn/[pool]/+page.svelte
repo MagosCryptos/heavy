@@ -33,7 +33,7 @@
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { readBoldBalance } from '#lib/internals/web3/index.js';
 	import { walletValue } from '#lib/forms/walletValue.svelte.js';
-	import { findBranch } from '#lib/internals/web3/env.js';
+	import { findBranch } from '#lib/chain/deployment.js';
 	import {
 		exceedsBalance,
 		insufficientBalanceMessage,

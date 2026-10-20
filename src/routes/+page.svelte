@@ -21,7 +21,7 @@
 	import { buildLoanView } from '#lib/troves/loanView.js';
 	import { formatNumber, formatTvl, formatCompact } from '#lib/utils/format.js';
 	import { getBranchMCR } from '#lib/utils/protocol/risk.js';
-	import { findBranch } from '#lib/internals/web3/index.js';
+	import { findBranch } from '#lib/chain/deployment.js';
 	import { httpsUrl } from '#lib/utils/safeUrl.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { fetchAirdropVaults, isAirdropVaultsEnabled } from '#lib/earn/airdropVaults.js';
