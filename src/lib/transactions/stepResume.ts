@@ -13,7 +13,7 @@ import {
 	findSafeExecution,
 	SAFE_EXECUTION_FAILED_MESSAGE,
 	SAFE_EXECUTION_MISSING_MESSAGE
-} from '#lib/web3/safeExecution.js';
+} from '#lib/web3/wallet/safeExecution.js';
 import type { TxStep } from './types.js';
 
 type Hash = `0x${string}`;

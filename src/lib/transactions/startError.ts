@@ -18,7 +18,10 @@ import {
 } from '#lib/troves/troveData.js';
 import { describeTxError } from './errors.js';
 import { USER_PROXY_MISMATCH_MESSAGE } from '#lib/governance/userProxy.js';
-import { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } from '#lib/web3/safeMessages.js';
+import {
+	SAFE_CHECK_FAILED_MESSAGE,
+	SAFE_UNSUPPORTED_MESSAGE
+} from '#lib/web3/wallet/safeMessages.js';
 import { LegacyRefusal } from '#lib/legacy/positions.js';
 
 export function describeFlowStartError(error: unknown): string {

@@ -18,7 +18,7 @@ vi.mock('#lib/web3/index.js', () => ({
 
 // The wallet stack's config, null until it loads
 let walletConfig: object | null = null;
-vi.mock('#lib/web3/walletStack.js', () => ({ loadedWalletConfig: () => walletConfig }));
+vi.mock('#lib/web3/wallet/walletStack.js', () => ({ loadedWalletConfig: () => walletConfig }));
 
 import {
 	sendChecked,

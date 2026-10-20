@@ -16,7 +16,7 @@ export default defineConfig(async ({ mode }) => {
 		build: {
 			// The wallet stack (AppKit, WalletConnect, the Coinbase SDK) is one
 			// 687 kB chunk (182 kB gzipped), loaded on Connect or for a remembered
-			// connection and not by the first page (web3/walletStack.ts). Vite
+			// connection and not by the first page (web3/wallet/walletStack.ts). Vite
 			// warns at 500 kB on every build, which the stack's size makes
 			// permanent. 700 keeps the warning for any other chunk (the next
 			// largest is 473 kB) and for the stack growing past what it is now.

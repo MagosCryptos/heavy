@@ -5,7 +5,7 @@ export {
 	rememberedConnection,
 	hasAuthorizedInjectedWallet,
 	type WalletStack
-} from './walletStack.js';
+} from './wallet/walletStack.js';
 export {
 	getBranchContract,
 	getProtocolContract,
@@ -22,8 +22,8 @@ export {
 	toBranchId,
 	isWethBranch
 } from './env.js';
-export { isSafeAccount, isPlainAccount, waitForSafeTransaction } from './safe.js';
-export { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } from './safeMessages.js';
+export { isSafeAccount, isPlainAccount, waitForSafeTransaction } from './wallet/safe.js';
+export { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } from './wallet/safeMessages.js';
 export {
 	readBoldBalance,
 	readLqtyBalance,

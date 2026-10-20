@@ -7,8 +7,8 @@ import { createAppKit } from '@reown/appkit';
 import { WagmiAdapter } from '@reown/appkit-adapter-wagmi';
 import type { AppKitNetwork } from '@reown/appkit/networks';
 import { http } from 'viem';
-import { chain, CHAIN_CONFIG } from './config.js';
-import { WALLET_CONNECT_PROJECT_ID } from './env.js';
+import { chain, CHAIN_CONFIG } from '../config.js';
+import { WALLET_CONNECT_PROJECT_ID } from '../env.js';
 import { asset } from '$app/paths';
 
 // @reown/appkit-common bundles its own copy of viem, so our Chain and its

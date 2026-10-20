@@ -8,10 +8,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const STACK = { config: { mock: 'wallet config' }, appKit: { open: vi.fn() } };
 const mockCreate = vi.fn();
-vi.mock('#lib/web3/appkit.js', () => ({ createWalletStack: () => mockCreate() }));
+vi.mock('#lib/web3/wallet/appkit.js', () => ({ createWalletStack: () => mockCreate() }));
 
 async function load() {
-	return import('#lib/web3/walletStack.js');
+	return import('#lib/web3/wallet/walletStack.js');
 }
 
 describe('loadWalletStack', () => {

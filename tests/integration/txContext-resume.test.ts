@@ -3,7 +3,7 @@ import type { TxRequest, TxStepDefinition } from '#lib/transactions/types.js';
 import {
 	SAFE_EXECUTION_FAILED_MESSAGE,
 	SAFE_EXECUTION_MISSING_MESSAGE
-} from '#lib/web3/safeExecution.js';
+} from '#lib/web3/wallet/safeExecution.js';
 
 /**
  * What a retry does with the hashes a step stored, one case per row of the

@@ -66,7 +66,7 @@ vi.mock('#lib/web3/env.js', async (importOriginal) => ({
 }));
 
 // The wallet's own config comes from the on-demand stack
-vi.mock('#lib/web3/walletStack.js', () => ({
+vi.mock('#lib/web3/wallet/walletStack.js', () => ({
 	loadWalletStack: async () => ({ config: {}, appKit: null }),
 	loadedWalletConfig: () => null,
 	rememberedConnection: () => 'connected',

@@ -30,7 +30,9 @@ const wagmi = vi.hoisted(() => ({
 }));
 vi.mock('@wagmi/core', () => wagmi);
 vi.mock('#lib/web3/index.js', () => ({ wagmiConfig: { id: 'read' }, CHAIN_CONFIG: { id: 1 } }));
-vi.mock('#lib/web3/walletStack.js', () => ({ loadedWalletConfig: () => ({ id: 'wallet' }) }));
+vi.mock('#lib/web3/wallet/walletStack.js', () => ({
+	loadedWalletConfig: () => ({ id: 'wallet' })
+}));
 
 const {
 	signPermit,

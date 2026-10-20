@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createAppKit } from '@reown/appkit';
-import { createWalletStack, getAppMetadata } from '#lib/web3/appkit.js';
+import { createWalletStack, getAppMetadata } from '#lib/web3/wallet/appkit.js';
 import { chain } from '#lib/web3/config.js';
 import { WALLET_CONNECT_PROJECT_ID } from '#lib/web3/env.js';
 
@@ -64,7 +64,7 @@ describe('createWalletStack', () => {
 			WALLET_CONNECT_PROJECT_ID: ''
 		}));
 		const { createAppKit: create } = await import('@reown/appkit');
-		const { createWalletStack: createWithout } = await import('#lib/web3/appkit.js');
+		const { createWalletStack: createWithout } = await import('#lib/web3/wallet/appkit.js');
 		vi.mocked(create).mockClear();
 
 		const { appKit, config } = createWithout();

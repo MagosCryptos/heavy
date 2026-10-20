@@ -41,7 +41,7 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 	readContract: vi.fn(() => new Promise(() => {})),
 	readContracts: vi.fn(() => new Promise(() => {}))
 }));
-vi.mock('#lib/web3/walletStack.js', () => ({
+vi.mock('#lib/web3/wallet/walletStack.js', () => ({
 	loadWalletStack: async () => ({ config: {}, appKit: null }),
 	loadedWalletConfig: () => null,
 	rememberedConnection: () => 'connected',

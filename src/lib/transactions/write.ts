@@ -17,7 +17,7 @@ import {
 import { CHAIN_CONFIG, wagmiConfig } from '#lib/web3/index.js';
 // By module path: tests that mock the web3 barrel whole still get the real,
 // unloaded stack here, and writes then go to their mocked wagmiConfig
-import { loadedWalletConfig } from '#lib/web3/walletStack.js';
+import { loadedWalletConfig } from '#lib/web3/wallet/walletStack.js';
 import { withProtocolErrors } from './errors.js';
 
 type AppConfig = typeof wagmiConfig;
