@@ -23,8 +23,8 @@
 	} from '#lib/transactions/index.js';
 	import { predictedUpfrontFee } from '#lib/models/upfrontFee.svelte.js';
 	import { toFloat } from '#lib/utils/decimal.js';
-	import { BRANCHES } from '#lib/internals/protocol/deployment.js';
-	import { findBranch } from '#lib/internals/protocol/deployment.js';
+	import { BRANCHES } from '#lib/models/deployment.js';
+	import { findBranch } from '#lib/models/deployment.js';
 	import { CollateralDeposit, RateChoice } from '#lib/models/openLoan.svelte.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import {

@@ -67,11 +67,8 @@
 		isLeverageZapperReceiver,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
-	import {
-		getAddressExplorerUrl,
-		getTroveNftExplorerUrl
-	} from '#lib/internals/protocol/explorer.js';
-	import { isWethBranch } from '#lib/internals/protocol/deployment.js';
+	import { getAddressExplorerUrl, getTroveNftExplorerUrl } from '#lib/models/explorer.js';
+	import { isWethBranch } from '#lib/models/deployment.js';
 	import { shortAddress } from '#lib/utils/format.js';
 	import type { Snippet } from 'svelte';
 

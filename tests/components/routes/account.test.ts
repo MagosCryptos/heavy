@@ -191,8 +191,8 @@ beforeEach(async () => {
 	vi.doMock('#lib/internals/governance/stakingRewards.js', () => ({
 		readStakingRewards: (...args: unknown[]) => readStakingRewards(...args)
 	}));
-	vi.doMock('#lib/internals/protocol/deployment.js', async (importOriginal) => ({
-		...(await importOriginal<typeof import('#lib/internals/protocol/deployment.js')>()),
+	vi.doMock('#lib/models/deployment.js', async (importOriginal) => ({
+		...(await importOriginal<typeof import('#lib/models/deployment.js')>()),
 		isSboldEnabled: () => true
 	}));
 	vi.doMock('#lib/internals/sbold/vault.js', async (importOriginal) => ({

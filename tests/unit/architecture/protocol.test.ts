@@ -3,22 +3,17 @@ import { readFileSync } from 'fs';
 import { sources, specifiers } from './sources';
 
 /**
- * `src/lib/internals/protocol/` holds two kinds of file. `rules.ts` is the
- * protocol's rules and maths as pure functions: what a page may call while it
- * renders, and what a reader, a store or a flow decides with. It reads
- * nothing and keeps nothing, so the only package it may import is viem, for
- * its address helpers, and the only part of src/lib it may import is `types`
- * and `utils` (the layer table lets the whole directory reach `internals/web3`,
- * for the three files that state the deployment's facts).
+ * `src/lib/internals/protocol/rules.ts` is the protocol's rules and maths as
+ * pure functions: what a model, a store, a flow or a reader decides with. It
+ * reads nothing and keeps nothing, so the only package it may import is viem,
+ * for its address helpers, and the only part of src/lib it may import is
+ * `types` and `utils`.
  */
 
 const PROTOCOL = 'src/lib/internals/protocol';
 const PACKAGES = new Set(['viem']);
 
-/** The deployment's facts, which read the build's configuration: not rules */
-const FACTS = new Set(['deployment.ts', 'environment.ts', 'explorer.ts']);
-
-const rules = sources(PROTOCOL).filter((file) => !FACTS.has(file.slice(PROTOCOL.length + 1)));
+const rules = sources(PROTOCOL);
 
 describe('lib/internals/protocol rules', () => {
 	it('import no package but viem', () => {

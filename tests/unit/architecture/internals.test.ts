@@ -1,116 +1,41 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { dirname, join, normalize } from 'path';
-import { sources } from './sources';
+import { sources, specifiers } from './sources';
 
 /**
  * `src/lib/internals/` holds how the app talks to the world: the contract
- * ABIs, the subgraph's queries, the chain and the wallet. A page or a
- * component never imports from it: it gets data from a store, a model or a
- * flow. So swapping a data source, or adding a fallback, is invisible above
- * the stores, and a page's test mocks a store, not a reader. A new need for
- * something in `internals/` is a new store or model method, not an import.
- *
- * One exception, and a temporary one: the names below, from the files of
- * `internals/protocol`, which pages imported when they were `lib/protocol/`
- * and `lib/chain/`. They are named here, nothing else can join them, and each
- * leaves the list when the split into internals and facade makes what its
- * pages use a store, model or flow method.
+ * ABIs, the subgraph's queries, the chain and the wallet, and the protocol's
+ * rules. A page or a component never imports from it: it gets data from a
+ * store, a model or a flow, and the few facts about the deployment it may read
+ * are in `src/lib/models/` (`deployment.ts`, `explorer.ts`, `environment.ts`).
+ * So swapping a data source, or adding a fallback, is invisible above the
+ * stores, and a page's test mocks a store, not a reader. No exceptions: a new
+ * need for something in `internals/` is a new store or model method, not an
+ * import.
  */
 
 const INTERNALS = 'src/lib/internals';
 
-const INTERIM: Record<string, string[]> = {
-	deployment: [
-		'BRANCHES',
-		'findBranch',
-		'isLegacyCheckEnabled',
-		'isSboldEnabled',
-		'isWethBranch',
-		'isYboldEnabled',
-		'yboldLink'
-	],
-	environment: ['ConfigValue', 'aboutEnvironment', 'contractsCommitUrl'],
-	explorer: [
-		'getAddressExplorerUrl',
-		'getAllTroveExplorerLinks',
-		'getSafeTxUrl',
-		'getTroveNftExplorerUrl',
-		'getTxExplorerUrl'
-	]
-};
-
-const allowed = new Set(
-	Object.entries(INTERIM).flatMap(([file, names]) =>
-		names.map((name) => `${INTERNALS}/protocol/${file}.ts#${name}`)
-	)
-);
-
-/** The file inside internals that `specifier`, written in `file`, reaches, or null */
-function internalsTarget(file: string, specifier: string): string | null {
+/** Whether `specifier`, written in `file`, reaches into internals */
+function reachesInternals(file: string, specifier: string): boolean {
 	const path = specifier.startsWith('#lib/')
 		? join('src/lib', specifier.slice('#lib/'.length))
 		: specifier.startsWith('.')
 			? normalize(join(dirname(file), specifier))
 			: null;
-	if (path === null) return null;
-	if (path !== INTERNALS && !path.startsWith(`${INTERNALS}/`)) return null;
-	return path.replace(/\.js$/, '.ts');
+	return path !== null && (path === INTERNALS || path.startsWith(`${INTERNALS}/`));
 }
-
-/**
- * What a source imports, as [specifier, name]: each name of a `{ }` import
- * (type-only or aliased too), and `*` for a default or namespace import
- */
-function importedNames(source: string): [string, string][] {
-	const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-	const names: [string, string][] = [];
-
-	for (const match of code.matchAll(
-		/\b(?:import|export)\s+(?:type\s+)?([^;'"]*?)\s*from\s*['"]([^'"]+)['"]/g
-	)) {
-		const [, clause, specifier] = match as unknown as [string, string, string];
-		const braced = /\{([^}]*)\}/.exec(clause);
-		if (!braced || clause.replace(braced[0], '').replace(/[,\s]/g, '') !== '') {
-			names.push([specifier, '*']);
-		}
-		for (const part of braced?.[1]?.split(',') ?? []) {
-			const name = part
-				.trim()
-				.replace(/^type\s+/, '')
-				.split(/\s+as\s+/)[0];
-			if (name) names.push([specifier, name]);
-		}
-	}
-	// A bare `import 'x'` or a dynamic import() names nothing, so it names everything
-	for (const match of code.matchAll(/\bimport\s*(?:\(\s*)?['"]([^'"]+)['"]/g)) {
-		names.push([match[1]!, '*']);
-	}
-
-	return names;
-}
-
-/** Every import of internals from a route or a component: the file, the specifier, and `target#name` */
-const pageImports = [...sources('src/routes'), ...sources('src/lib/components')].flatMap((file) =>
-	importedNames(readFileSync(file, 'utf8')).flatMap(([specifier, name]) => {
-		const target = internalsTarget(file, specifier);
-		return target ? [{ file, specifier, name, key: `${target}#${name}` }] : [];
-	})
-);
 
 describe('lib/internals', () => {
-	it('is imported by no route and no component, bar the interim list', () => {
-		const violations = pageImports
-			.filter(({ key }) => !allowed.has(key))
-			.map(({ file, specifier, name }) => `${file} imports ${name} from ${specifier}`);
+	it('is imported by no route and no component', () => {
+		const violations = [...sources('src/routes'), ...sources('src/lib/components')].flatMap(
+			(file) =>
+				specifiers(readFileSync(file, 'utf8'))
+					.filter((specifier) => reachesInternals(file, specifier))
+					.map((specifier) => `${file} imports ${specifier}`)
+		);
 
 		expect(violations).toEqual([]);
-	});
-
-	// An entry nothing imports any more is a door left open
-	it('keeps the interim list to names a page still imports', () => {
-		const imported = new Set(pageImports.map(({ key }) => key));
-
-		expect([...allowed].filter((key) => !imported.has(key))).toEqual([]);
 	});
 });

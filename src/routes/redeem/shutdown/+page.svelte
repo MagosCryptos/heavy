@@ -8,7 +8,7 @@
 	import { wallet, prices, shutdown } from '#lib/stores/index.js';
 	import { txContext, FlowAction, urgentRedemptionFlow } from '#lib/transactions/index.js';
 	import { UrgentRedemption } from '#lib/models/urgentRedemption.svelte.js';
-	import { isWethBranch } from '#lib/internals/protocol/deployment.js';
+	import { isWethBranch } from '#lib/models/deployment.js';
 	import { formatEther } from 'viem';
 
 	// Display names per collateral symbol

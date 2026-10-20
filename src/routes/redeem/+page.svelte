@@ -7,7 +7,7 @@
 	import { wallet, prices, shutdown } from '#lib/stores/index.js';
 	import { txContext, FlowAction, redeemBoldFlow } from '#lib/transactions/index.js';
 	import { RedeemForm } from '#lib/models/redeemForm.svelte.js';
-	import { BRANCHES } from '#lib/internals/protocol/deployment.js';
+	import { BRANCHES } from '#lib/models/deployment.js';
 	import { formatEther } from 'viem';
 	import { toFloat } from '#lib/utils/decimal.js';
 

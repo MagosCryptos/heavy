@@ -32,7 +32,7 @@
 	} from '#lib/transactions/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { walletBoldBalance } from '#lib/models/balances.svelte.js';
-	import { findBranch } from '#lib/internals/protocol/deployment.js';
+	import { findBranch } from '#lib/models/deployment.js';
 	import {
 		exceedsBalance,
 		insufficientBalanceMessage,

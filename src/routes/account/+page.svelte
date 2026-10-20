@@ -17,10 +17,7 @@
 	import { viewedAccount } from '#lib/models/viewedAccount.svelte.js';
 	import type { Address, BranchId, CollateralSymbol, Loan } from '#lib/types/index.js';
 	import { buildLoanView, liveLoans } from '#lib/models/loanView.js';
-	import {
-		getAllTroveExplorerLinks,
-		getTroveNftExplorerUrl
-	} from '#lib/internals/protocol/explorer.js';
+	import { getAllTroveExplorerLinks, getTroveNftExplorerUrl } from '#lib/models/explorer.js';
 	import { shortAddress } from '#lib/utils/format.js';
 
 	// ?address= (or upstream's ?a=) names the account to show; without it,

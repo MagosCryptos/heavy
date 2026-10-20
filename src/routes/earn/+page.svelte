@@ -12,7 +12,7 @@
 		sbold,
 		wallet
 	} from '#lib/stores/index.js';
-	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/internals/protocol/deployment.js';
+	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/models/deployment.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { formatTvl } from '#lib/utils/format.js';
 

@@ -1,7 +1,7 @@
 // What the pages and components may know of the deployment they run in: its
 // branches and which optional parts are on. The rest of the environment
 // (contract addresses, URLs, keys) stays in internals/web3/env.ts, and a page
-// that needs a value from it asks a store or a model.
+// that needs a value from it asks a store or another model.
 
 import { YBOLD_URL } from '#lib/internals/web3/env.js';
 import { httpsUrl } from '#lib/utils/safeUrl.js';

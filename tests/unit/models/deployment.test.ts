@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('#lib/internals/web3/env.js', () => ({ YBOLD_URL: 'https://yearn.example/ybold' }));
 
-const { yboldLink } = await import('#lib/internals/protocol/deployment.js');
+const { yboldLink } = await import('#lib/models/deployment.js');
 
 describe('yboldLink', () => {
 	it("is the Liquity API's link when it is https", () => {
