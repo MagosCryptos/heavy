@@ -7,6 +7,7 @@
 // precision — never convert them back into on-chain amounts.
 
 import type { BranchId, Loan } from '#lib/types/index.js';
+import type { LoanMode } from '#lib/utils/loanMode.js';
 import {
 	getBranchMCR,
 	getLiquidationPrice,
@@ -52,6 +53,10 @@ export interface LoanScope {
 	 * sizes or checks a transaction from them waits for this.
 	 */
 	liveFigures: boolean;
+	/** Whether the leverage zapper can lever this loan; null while unknown */
+	leverable: boolean | null;
+	/** Shown as a BOLD loan or as a Multiply position (display only) */
+	mode: LoanMode;
 }
 
 export function buildLoanView(trove: Loan, price: number | undefined): LoanView {

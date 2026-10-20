@@ -7,13 +7,9 @@
 	const LOAN_CONTEXT_KEY = 'loan';
 
 	export interface LoanContext extends LoanScope {
-		/** Whether the leverage zapper can lever this loan; null while unknown */
-		leverable: boolean | null;
 		/** The leverable read failed, and the subgraph doesn't flag the loan */
 		leverableFailed: boolean;
 		retryLeverable: () => void;
-		/** Shown as a BOLD loan or as a Multiply position (display only) */
-		mode: LoanMode;
 		/** The tab /loan opens on; null while that isn't known yet */
 		defaultTab: 'colldebt' | 'leverage' | null;
 	}
