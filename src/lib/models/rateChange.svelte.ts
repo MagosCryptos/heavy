@@ -1,0 +1,399 @@
+// The Interest Rate tab's form: a rate typed in or a delegate picked, what the
+// loan looks like at that rate, the upfront fee it would charge, what holds it
+// back, and the request the choice makes. The page kept all of it among its
+// markup. Create it while the page initialises, as the AsyncValues and the
+// effect inside need.
+
+import { delegates, prices, protocolStats, wallet } from '#lib/stores/index.js';
+import type { Address, CollateralSymbol, Delegate, Loan } from '#lib/types/index.js';
+import type {
+	AdjustInterestRateRequest,
+	RemoveFromBatchRequest,
+	SetBatchManagerRequest,
+	SwitchBatchManagerRequest,
+	TxReviewItem
+} from '#lib/transactions/types.js';
+import {
+	INVALID_NUMBER_MESSAGE,
+	formatRatePercent,
+	isInvalidNumber,
+	parseRatePercent,
+	toFloat
+} from '#lib/utils/decimal.js';
+import { formatNumber } from '#lib/utils/format.js';
+import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+import { rateCooldown, type LoanScope } from './loanView.js';
+import { ccrRestrictionFor } from './positionAssessment.js';
+import { isBelowBatchFloor, isValidInterestRate } from './positionChecks.js';
+import { redemptionRisk } from './redemptionRisk.js';
+import { predictedUpfrontFee } from './upfrontFee.svelte.js';
+
+// Leaving a batch at the batch's own rate is free at any time:
+// _removeFromBatch charges the upfront fee only when the new rate differs
+// from the batch's *and* the cooldown is running. So for a batched trove an
+// unchanged rate is a submission in its own right — it means "leave the
+// delegate" — and requiring a change pushed users into paying the fee.
+//
+// "Unchanged" means within half a hundredth of a percentage point of the
+// on-chain rate, the most the two-decimal seed can differ from it. A
+// 0.01-point change is a change.
+const KEEP_RATE_TOLERANCE = 5n * 10n ** 13n;
+
+// The rate removeFromBatch is sent. Keeping the batch's rate has to send it
+// exactly: currentRate is a lossy Number round-trip of the on-chain value, so
+// re-parsing the displayed percentage misses the contract's equality test by
+// a few wei and the fee comes back. getLatestTroveData reports a batched
+// trove's rate as the batch's, so the trove's own bigint is that value.
+function removeFromBatchRate(trove: Loan, keep: boolean, rate: bigint): bigint {
+	return keep ? trove.interestRate : rate;
+}
+
+export class RateChangeForm {
+	/** The rate typed, in percent; seeded with the loan's own until the user edits it */
+	interestRate = $state('5.5');
+	/** Setting the rate by hand, or handing it to a delegate */
+	rateMode = $state<'manual' | 'delegate'>('manual');
+	/** The delegate picked, in delegate mode */
+	selectedDelegate = $state<Delegate | null>(null);
+
+	#userEdited = $state(false);
+	readonly #scope: () => LoanScope;
+	readonly #trove = $derived.by(() => this.#scope().trove);
+	readonly #liveFigures = $derived.by(() => this.#scope().liveFigures);
+
+	readonly loan = $derived.by(() => this.#scope().loan);
+	// The layout falls back to mock data when no trove is loaded — never
+	// submit a transaction built from it
+	readonly hasTrove = $derived(this.#trove !== null);
+
+	// A redemption that takes debt under MIN_DEBT leaves the trove zombie, and
+	// BorrowerOperations.adjustTroveInterestRate requires an *active* trove — so
+	// a rate change reverts until the debt is topped back up. null means the
+	// on-chain read hasn't landed yet; only a confirmed true blocks the form.
+	readonly isZombie = $derived(this.#trove?.isZombie === true);
+
+	readonly isInBatch = $derived(Boolean(this.loan.batchManager));
+
+	// The rate the manual paths submit: whatever the text field holds, parsed
+	// exactly (null when it isn't a number). #manualRate is its percent, for
+	// display and the bounds check.
+	readonly #manualRateFraction = $derived(parseRatePercent(this.interestRate));
+	readonly #manualRate = $derived(
+		this.#manualRateFraction === null ? 0 : toFloat(this.#manualRateFraction, 16)
+	);
+
+	/** The text field's complaint, or '' */
+	readonly inputError = $derived(
+		this.rateMode === 'manual' && isInvalidNumber(this.interestRate, 16)
+			? INVALID_NUMBER_MESSAGE
+			: ''
+	);
+
+	// The rate the trove ends up at. In delegate mode that is the delegate's,
+	// not the text field — which still holds the seeded current rate, or a
+	// manual edit made before switching modes. Summarising from the field showed
+	// a 9% delegate's join fee under a "New Rate" of 5.5%. null until a delegate
+	// is picked, so the summary shows nothing rather than a rate nobody chose.
+	readonly #effectiveRate = $derived(
+		this.rateMode === 'delegate'
+			? this.selectedDelegate
+				? Number(this.selectedDelegate.interestRate) / 1e16
+				: null
+			: this.#manualRate
+	);
+	// The rates before and after as exact 1e18 fractions, for the preview
+	readonly currentRateFraction = $derived(this.#trove?.interestRate ?? null);
+	readonly newRateFraction = $derived(
+		this.rateMode === 'delegate'
+			? (this.selectedDelegate?.interestRate ?? null)
+			: this.#manualRateFraction
+	);
+	readonly #debtWei = $derived(this.#trove?.debt ?? null);
+	/** The debt as the chain has it, until the trove loads the subgraph's figure */
+	readonly outstandingDebt = $derived(this.#debtWei ?? this.loan.debtAmount);
+	/** The debt for the field's Max, undefined with no trove */
+	readonly debtForField = $derived(this.#debtWei ?? undefined);
+
+	/** A year of interest on the debt at a rate (a 1e18 fraction), or null while either is unknown */
+	yearlyInterestAt(rate: bigint | null): bigint | null {
+		return rate === null || this.#debtWei === null ? null : (this.#debtWei * rate) / 10n ** 18n;
+	}
+
+	// Debt redeemed before this loan, and what that means for redemption risk,
+	// at a rate. The brackets hold the loan's own debt at its current rate, so
+	// at a higher bracket that debt would count as ahead of itself: it moves
+	// with the loan, so it is taken out.
+	#redemptionExposure(ratePercent: number | null) {
+		if (ratePercent === null) return null;
+		const branchId = this.loan.branchId;
+		const inputs = protocolStats.getDebtInFront(branchId, ratePercent);
+		if (inputs === null || inputs.branchTotalDebt === 0n) return null;
+		let debtInFront = inputs.debtInFront;
+		const current = protocolStats.getDebtInFront(branchId, this.loan.interestRate);
+		const debtWei = this.#debtWei;
+		if (current && debtWei !== null && debtInFront > current.debtInFront) {
+			debtInFront = debtInFront > debtWei ? debtInFront - debtWei : 0n;
+		}
+		const risk = redemptionRisk({ debtInFront, branchTotalDebt: inputs.branchTotalDebt });
+		return risk === null ? null : { debtInFront, risk };
+	}
+	readonly currentExposure = $derived(this.#redemptionExposure(this.loan.interestRate));
+	readonly newExposure = $derived(this.#redemptionExposure(this.#effectiveRate));
+
+	// The management fee of the delegate the loan is with now, for the fee
+	// row: joining, switching or leaving changes it
+	readonly #currentDelegate = new AsyncValue(
+		() => {
+			const manager = this.loan.batchManager;
+			const bid = this.loan.branchId;
+			return this.isInBatch && manager
+				? () => delegates.fetchDelegate(bid, manager as Address)
+				: null;
+		},
+		{ label: 'fetch the current delegate' }
+	);
+	readonly currentFee = $derived(this.isInBatch ? (this.#currentDelegate.current?.fee ?? null) : 0);
+	readonly newFee = $derived(
+		this.rateMode === 'delegate' ? (this.selectedDelegate?.fee ?? null) : 0
+	);
+	readonly showsFee = $derived(this.isInBatch || this.rateMode === 'delegate');
+
+	readonly keepingRate = $derived.by(() => {
+		const current = this.#trove?.interestRate;
+		const typed = this.#manualRateFraction;
+		if (typed === null || current === undefined) return false;
+		const difference = typed - current;
+		return (difference < 0n ? -difference : difference) <= KEEP_RATE_TOLERANCE;
+	});
+
+	readonly #isValidManualChange = $derived(
+		wallet.isConnected &&
+			this.#manualRateFraction !== null &&
+			isValidInterestRate(this.#manualRate) &&
+			(!this.keepingRate || this.isInBatch)
+	);
+
+	// Upfront fee
+	//
+	// Every rate change made within INTEREST_RATE_ADJ_COOLDOWN (7 days) of the
+	// previous one is charged an upfront fee of roughly a week's interest on
+	// the *entire* debt — on a large loan that is hundreds of BOLD, and the
+	// protocol gives no warning. Predict it here so the user sees the number
+	// before signing; the flows cap the transaction just above the same
+	// prediction.
+	readonly cooldown = $derived(rateCooldown(this.#trove?.lastInterestRateAdjTime ?? null));
+
+	// null whenever a prediction isn't available, so it never blocks submission
+	readonly upfrontFee = predictedUpfrontFee(() => {
+		const trove = this.#trove;
+		// Delegate mode without a pick, or no change worth submitting, has no
+		// fee to quote yet.
+		const quoting =
+			this.rateMode === 'delegate' ? this.selectedDelegate !== null : this.#isValidManualChange;
+		if (!trove || this.isZombie || !quoting) return null;
+		const bid = this.loan.branchId;
+		const tid = this.loan.troveId;
+		const delegate = this.selectedDelegate;
+		// Each of the four submit paths has its own predictor — using the
+		// plain one everywhere would misreport the batch cases, which also
+		// carry the manager's accrued management fee.
+		if (this.rateMode === 'delegate' && delegate) {
+			return {
+				operation: 'joinBatch',
+				branchId: bid,
+				troveId: tid,
+				batchManager: delegate.address
+			};
+		}
+		const rate = this.#manualRateFraction;
+		if (rate === null) return null;
+		if (this.isInBatch) {
+			return {
+				operation: 'removeFromBatch',
+				branchId: bid,
+				troveId: tid,
+				rate: removeFromBatchRate(trove, this.keepingRate, rate)
+			};
+		}
+		return { operation: 'adjustRate', branchId: bid, troveId: tid, rate };
+	});
+
+	// Joining or switching a batch charges the upfront fee and then needs
+	// MCR + BCR on the debt with it (BorrowerOperations._applyUpfrontFee), so a
+	// loan that is fine on its own can be refused. Without a price it isn't
+	// judged here; the transaction's simulation still catches it.
+	readonly #collateralPrice = $derived(
+		prices.getPrice(this.loan.collateralSymbol as CollateralSymbol) ?? null
+	);
+	readonly belowBatchFloor = $derived(
+		isBelowBatchFloor(
+			this.rateMode === 'delegate' && this.selectedDelegate !== null,
+			this.#collateralPrice === null ? null : this.loan.collateralAmount * this.#collateralPrice,
+			this.loan.debtAmount +
+				(this.upfrontFee.current === null ? 0 : toFloat(this.upfrontFee.current)),
+			this.loan.branchId
+		)
+	);
+
+	// The changes that charge the upfront fee, and with it BorrowerOperations'
+	// check that the branch ends at CCR or above (_applyUpfrontFee :1186):
+	// joining or switching a delegate, always; a manual change inside the
+	// cooldown, unless it leaves a batch at the batch's own rate. In Safety
+	// Mode every one of them reverts; otherwise, one whose fee would push the
+	// branch under CCR. An unknown cooldown doesn't block.
+	readonly #chargesFee = $derived(
+		this.rateMode === 'delegate'
+			? this.selectedDelegate !== null
+			: this.#isValidManualChange && this.cooldown.running && !(this.isInBatch && this.keepingRate)
+	);
+	readonly ccrBlock = $derived(
+		this.hasTrove && !this.isZombie && this.#chargesFee
+			? ccrRestrictionFor('fee', this.loan.branchId, {
+					upfrontFee: this.upfrontFee.current ?? 0n
+				})
+			: null
+	);
+	// What is still possible without the fee
+	readonly ccrHint = $derived(
+		this.rateMode === 'delegate'
+			? 'Joining or switching a delegate always charges one.'
+			: this.isInBatch
+				? `Leaving your delegate at its current rate is free, and so is any rate in ${this.cooldown.remaining}.`
+				: `The rate can be changed without a fee in ${this.cooldown.remaining}.`
+	);
+
+	// What a change that charges the upfront fee shows before the wallet: the
+	// fee is hundreds of BOLD on a large loan, and the protocol says nothing of
+	// it on-chain. A free change asks for no extra confirmation.
+	readonly feeReview = $derived.by((): TxReviewItem[] | undefined => {
+		const effectiveRate = this.#effectiveRate;
+		if (!this.#chargesFee || effectiveRate === null) return undefined;
+		const fee = this.upfrontFee.current;
+		const delegate = this.selectedDelegate;
+		return [
+			...(this.rateMode === 'delegate' && delegate
+				? [{ label: 'Delegate', value: delegate.name }]
+				: []),
+			{
+				label: 'Interest rate',
+				value: `${formatNumber(this.loan.interestRate, 2)}% → ${formatNumber(effectiveRate, 2)}%`
+			},
+			{
+				label: 'Upfront fee',
+				value:
+					fee === null
+						? 'About a week of interest on your whole debt'
+						: `${formatNumber(toFloat(fee), 2)} BOLD, added to your debt`
+			}
+		];
+	});
+
+	readonly #isValidDelegateChange = $derived(
+		wallet.isConnected && this.selectedDelegate !== null && !this.belowBatchFloor
+	);
+	/** Whether the choice may be sent */
+	readonly isValid = $derived(
+		this.hasTrove &&
+			// The fee preview and the checks run on the loan's debt
+			this.#liveFigures &&
+			!this.isZombie &&
+			(this.rateMode === 'manual' ? this.#isValidManualChange : this.#isValidDelegateChange) &&
+			this.ccrBlock === null
+	);
+
+	constructor(scope: () => LoanScope) {
+		this.#scope = scope;
+
+		// Seed the field with the trove's current rate (once it loads) until the
+		// user edits it, so the preview's rate change starts at 0 instead of a
+		// misleading default like 5.5%. Rounded to hundredths of a percent;
+		// keepingRate treats anything that close to the current rate as
+		// unchanged.
+		$effect(() => {
+			const rate = this.#trove?.interestRate;
+			if (!this.#userEdited && rate !== undefined && rate > 0n) {
+				this.interestRate = formatRatePercent(rate, 2);
+			}
+		});
+	}
+
+	/** The user touched the rate field: it is no longer seeded from the loan */
+	markEdited() {
+		this.#userEdited = true;
+	}
+
+	/**
+	 * What to send, or null when it can't be sent. The flow differs by what
+	 * the loan is now (in a batch or not) and what is chosen.
+	 */
+	request(
+		account: Address
+	):
+		| { flow: 'switch'; request: SwitchBatchManagerRequest }
+		| { flow: 'set'; request: SetBatchManagerRequest }
+		| { flow: 'remove'; request: RemoveFromBatchRequest }
+		| { flow: 'adjust'; request: AdjustInterestRateRequest }
+		| null {
+		const trove = this.#trove;
+		const delegate = this.selectedDelegate;
+		const typed = this.#manualRateFraction;
+		if (!this.isValid || !trove) return null;
+		const branchId = this.loan.branchId;
+		const troveId = this.loan.troveId;
+
+		if (this.rateMode === 'delegate' && delegate && this.isInBatch) {
+			// Already delegated: setInterestBatchManager reverts for troves
+			// in a batch — switching delegates goes through switchBatchManager
+			return {
+				flow: 'switch',
+				request: {
+					flowId: 'switchBatchManager',
+					account,
+					branchId,
+					troveId,
+					newBatchManager: delegate.address,
+					currentInterestRate: trove.interestRate,
+					newInterestRate: delegate.interestRate
+				}
+			};
+		}
+		if (this.rateMode === 'delegate' && delegate) {
+			// Join batch delegation
+			return {
+				flow: 'set',
+				request: {
+					flowId: 'setBatchManager',
+					account,
+					branchId,
+					troveId,
+					batchManager: delegate.address
+				}
+			};
+		}
+		if (typed === null) return null;
+		if (this.rateMode === 'manual' && this.isInBatch) {
+			// Remove from batch, at a new rate or the batch's current one
+			return {
+				flow: 'remove',
+				request: {
+					flowId: 'removeFromBatch',
+					account,
+					branchId,
+					troveId,
+					newInterestRate: removeFromBatchRate(trove, this.keepingRate, typed)
+				}
+			};
+		}
+		// Simple rate adjustment, at exactly the typed rate
+		return {
+			flow: 'adjust',
+			request: {
+				flowId: 'adjustInterestRate',
+				account,
+				branchId,
+				troveId,
+				newInterestRate: typed
+			}
+		};
+	}
+}
