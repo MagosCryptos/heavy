@@ -18,7 +18,7 @@
 	} from '#lib/stores/index.js';
 	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/chain/deployment.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
-	import { buildLoanView } from '#lib/troves/loanView.js';
+	import { buildLoanView } from '#lib/models/loanView.js';
 	import { formatNumber, formatTvl, formatCompact } from '#lib/utils/format.js';
 	import { getBranchMCR } from '#lib/protocol/risk.js';
 	import { findBranch } from '#lib/chain/deployment.js';

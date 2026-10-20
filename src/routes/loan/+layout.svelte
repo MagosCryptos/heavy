@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	import { setContext, getContext } from 'svelte';
-	import type { Loan } from '#lib/troves/loan.js';
-	import type { LoanView } from '#lib/troves/loanView.js';
+	import type { Address, BranchId, CollateralSymbol, Loan } from '#lib/types/index.js';
+	import type { LoanView } from '#lib/models/loanView.js';
 	import type { LoanMode } from '#lib/utils/loanMode.js';
 
 	const LOAN_CONTEXT_KEY = 'loan';
@@ -41,7 +41,7 @@
 	import { Amount, RiskBadge, StalePriceNote, TokenAmount } from '#lib/components/display/index.js';
 	import { ChainListedLoans } from '#lib/components/loans/index.js';
 	import { troves, prices, shutdown, protocolStats, wallet } from '#lib/stores/index.js';
-	import { buildLoanView } from '#lib/troves/loanView.js';
+	import { buildLoanView } from '#lib/models/loanView.js';
 	import {
 		loanLinkOf,
 		namesLoanByTrove,
@@ -53,8 +53,8 @@
 		loanTabs,
 		defaultLoanTab,
 		TAB_LABELS
-	} from '#lib/troves/loanRoute.js';
-	import { isLiveTroveStatus } from '#lib/troves/loan.js';
+	} from '#lib/models/loanRoute.js';
+	import { isLiveTroveStatus } from '#lib/protocol/troveStatus.js';
 	import { getBranchMCR, getLoanDetails, getRedemptionRisk } from '#lib/protocol/risk.js';
 	import { readLoanMode, writeLoanMode } from '#lib/utils/loanMode.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
@@ -69,7 +69,6 @@
 	import { getAddressExplorerUrl, getTroveNftExplorerUrl } from '#lib/chain/explorer.js';
 	import { isWethBranch } from '#lib/chain/deployment.js';
 	import { shortAddress } from '#lib/utils/format.js';
-	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import type { Snippet } from 'svelte';
 
 	let { children }: { children: Snippet } = $props();
@@ -93,7 +92,7 @@
 	}
 
 	// The loan the link names (what /loan routes decide from it is in
-	// troves/loanRoute.ts); the tab comes from the path, whose last segment
+	// models/loanRoute.ts); the tab comes from the path, whose last segment
 	// names it (trailingSlash in the root +layout.ts)
 	const link = $derived(loanLinkOf(page.url.searchParams));
 	const currentTab = $derived(loanTabOf(page.url.pathname));

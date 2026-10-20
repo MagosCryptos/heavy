@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Trove } from '#lib/internals/graphql/index.js';
-import { indexedLoan } from '#lib/troves/loan.js';
+import { indexedLoan } from '#lib/internals/troves/live.js';
 
 const WAD = 10n ** 18n;
 

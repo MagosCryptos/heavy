@@ -7,9 +7,9 @@ import {
 } from '#lib/internals/graphql/index.js';
 import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
-import type { Address, BranchId } from '#lib/types/index.js';
+import type { Address, BranchId, Loan } from '#lib/types/index.js';
 import { findOwnerTroves, type OwnerTrove } from '#lib/internals/troves/chainIndex.js';
-import { isLiveTroveStatus } from '#lib/troves/loan.js';
+import { isLiveTroveStatus } from '#lib/protocol/troveStatus.js';
 import { findTroveById, type TroveLookup } from '#lib/internals/troves/lookup.js';
 import {
 	chainRead,
@@ -26,7 +26,6 @@ import {
 	type LiveRead,
 	type LiveState
 } from '#lib/internals/troves/live.js';
-import type { Loan } from '#lib/troves/loan.js';
 import { findUnindexed, type Unindexed } from '#lib/internals/troves/unindexed.js';
 import { registerAccountStore } from './accountStores.js';
 import { onInvalidate } from '#lib/utils/reactive/invalidation.js';

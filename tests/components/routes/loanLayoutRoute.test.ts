@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { Loan } from '#lib/troves/loan.js';
+import type { Loan } from '#lib/types/index.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
  * What the /loan layout takes from its URL and its loan, and gives its tabs
- * (backlog N46: the decisions moved to troves/loanRoute.ts; these check the
+ * (backlog N46: the decisions moved to models/loanRoute.ts; these check the
  * layout uses them): the tab the path names, the linked loan looked up when
  * the chain's listing missed it, and the tab /loan opens on.
  */

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { invalidate } from '#lib/utils/reactive/invalidation.js';
 import { troves } from '#lib/stores/troves.svelte.js';
 import { graphQuery } from '#lib/internals/graphql/index.js';
-import { isLiveTroveStatus } from '#lib/troves/loan.js';
+import { isLiveTroveStatus } from '#lib/protocol/troveStatus.js';
 import type { Trove, TrovesByAccountResponse } from '#lib/internals/graphql/index.js';
 import { parse, print } from 'graphql';
 

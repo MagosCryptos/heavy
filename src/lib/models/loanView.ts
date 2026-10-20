@@ -6,8 +6,7 @@
 // and the branch id under its tx-layer name. Values here are display-only
 // precision — never convert them back into on-chain amounts.
 
-import type { Loan } from './loan.js';
-import type { BranchId } from '#lib/types/index.js';
+import type { BranchId, Loan } from '#lib/types/index.js';
 import {
 	getBranchMCR,
 	getLiquidationPrice,

@@ -2,7 +2,7 @@
 // of it. Shared by the troves store (the connected account) and
 // readAccountTroves (any account).
 
-import type { Trove, TroveStatus } from '#lib/internals/graphql/index.js';
+import { troveBranch, type Trove } from '#lib/internals/graphql/index.js';
 import {
 	getLatestTroveData,
 	getTroveBatchManager,
@@ -13,9 +13,8 @@ import {
 	type LatestTroveData
 } from '#lib/internals/troves/troveData.js';
 import { BRANCHES, toBranchId } from '#lib/internals/web3/env.js';
-import type { BranchId } from '#lib/types/index.js';
+import type { BranchId, Loan, TroveStatus } from '#lib/types/index.js';
 import type { OwnerTrove, OwnerTroves } from './chainIndex.js';
-import { indexedLoan, type Loan } from '#lib/troves/loan.js';
 
 // Collateral symbols by branch, for formatting
 const COLLATERAL_SYMBOLS = BRANCHES.map((branch) => branch.symbol);
@@ -250,4 +249,57 @@ export function chainRows(
 		else failures++;
 	}
 	return { rows, failures };
+}
+
+function readRedemptions(trove: Trove): Loan['redemptions'] {
+	if (trove.status !== 'redeemed' || !trove.redemptionCount || !trove.lastUserActionAt) {
+		return null;
+	}
+	return {
+		count: trove.redemptionCount,
+		since: new Date(Number(trove.lastUserActionAt) * 1000),
+		debt: BigInt(trove.redeemedDebt ?? 0),
+		coll: BigInt(trove.redeemedColl ?? 0)
+	};
+}
+
+/**
+ * A subgraph trove as a loan whose figures are the subgraph's (`figures:
+ * 'indexed'`), and whatever only the chain knows unknown
+ */
+export function indexedLoan(trove: Trove, collateralSymbols: string[]): Loan {
+	const collIndex = troveBranch(trove);
+
+	// A batched trove's rate is the batch's, and the subgraph deliberately
+	// zeroes Trove.interestRate once it joins one (TroveManager.mapping.ts:
+	// `trove.interestRate = BigInt.zero()` on BatchedTroveUpdated) because the
+	// rate is tracked at batch level. Reading the trove field alone reports
+	// every delegated loan at 0%, which also feeds redemption risk and the
+	// rate comparisons — not just the displayed number.
+	const interestRate = trove.interestBatch
+		? BigInt(trove.interestBatch.annualInterestRate)
+		: BigInt(trove.interestRate);
+
+	return {
+		id: trove.id,
+		troveId: trove.troveId,
+		collateralIndex: collIndex,
+		collateralSymbol: collateralSymbols[collIndex] || 'UNKNOWN',
+		status: trove.status,
+		deposit: BigInt(trove.deposit),
+		debt: BigInt(trove.debt),
+		interestRate,
+		interestRatePercent: (Number(interestRate) / 1e18) * 100,
+		isInBatch: trove.interestBatch !== null,
+		batchManager: trove.interestBatch?.batchManager || null,
+		createdAt: new Date(Number(trove.createdAt) * 1000),
+		updatedAt: new Date(Number(trove.updatedAt) * 1000),
+		mightBeLeveraged: trove.mightBeLeveraged,
+		// Only the chain knows; the subgraph has no zombie state at all
+		isZombie: null,
+		// Not indexed by the subgraph either — filled from getLatestTroveData
+		lastInterestRateAdjTime: null,
+		figures: 'indexed',
+		redemptions: readRedemptions(trove)
+	};
 }

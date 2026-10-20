@@ -70,6 +70,72 @@ export interface EarnPosition {
 	yieldGain: bigint;
 }
 
+// Mirrors the subgraph's TroveStatus enum exactly (schema.graphql). These are
+// NOT the contract's Status names — the contract distinguishes closedByOwner /
+// closedByLiquidation / zombie, while the subgraph collapses closures and marks
+// any redemption, partial or full, as `redeemed`. Naming these after the
+// contract is what previously hid partially-redeemed loans from the UI.
+export type TroveStatus = 'active' | 'closed' | 'liquidated' | 'redeemed';
+
+/**
+ * A loan as the app shows it: the subgraph's record of a trove, with what the
+ * chain says laid over it (live.ts). Raw 18-decimal bigints.
+ */
+export interface Loan {
+	id: string;
+	troveId: string;
+	collateralIndex: BranchId;
+	collateralSymbol: string;
+	status: TroveStatus;
+	deposit: bigint;
+	debt: bigint;
+	interestRate: bigint;
+	interestRatePercent: number;
+	isInBatch: boolean;
+	batchManager: string | null;
+	createdAt: Date;
+	updatedAt: Date;
+	mightBeLeveraged: boolean;
+	/**
+	 * True when the on-chain TroveManager reports status `zombie` (4) — a
+	 * redemption pushed the debt under MIN_DEBT. Zombie troves reject
+	 * `adjustTrove` and `adjustTroveInterestRate`; they must go through
+	 * `adjustZombieTrove`. null until the live read lands.
+	 */
+	isZombie: boolean | null;
+	/**
+	 * Unix seconds of the trove's last interest-rate change, from
+	 * TroveManager.getLatestTroveData. A further change within
+	 * INTEREST_RATE_ADJ_COOLDOWN of it is charged an upfront fee, so the rate
+	 * form needs this to say whether a change is free. The subgraph does not
+	 * index it — null until the live read lands.
+	 */
+	lastInterestRateAdjTime: bigint | null;
+	/**
+	 * Where `debt`, `deposit` and the rate come from, for a trove that still
+	 * exists. 'indexed': the subgraph's, which lag the chain (interest accrues
+	 * and redistributions land with no event), so they understate the debt;
+	 * no on-chain read has landed for this trove. 'live': TroveManager's, as
+	 * of the last refresh. 'failed': the last refresh failed for this trove,
+	 * so the figures are from an earlier read, or the subgraph's. Anything
+	 * that sizes or checks a transaction from them needs 'live'.
+	 */
+	figures: 'indexed' | 'live' | 'failed';
+	/**
+	 * The redemptions since the owner last changed the loan, as upstream
+	 * shows them on a redeemed loan; null when there were none or the
+	 * subgraph didn't say.
+	 */
+	redemptions: {
+		count: number;
+		/** The owner's last change to the loan, which the count starts from */
+		since: Date;
+		/** Debt they repaid, and the collateral they took for it */
+		debt: bigint;
+		coll: bigint;
+	} | null;
+}
+
 export interface PoolStats {
 	branchId: BranchId;
 	symbol: CollateralSymbol;

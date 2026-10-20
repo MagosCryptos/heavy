@@ -15,13 +15,12 @@
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
 	import { viewedAccount } from '#lib/models/viewedAccount.svelte.js';
-	import { isLiveTroveStatus } from '#lib/troves/loan.js';
-	import type { Loan } from '#lib/troves/loan.js';
+	import { isLiveTroveStatus } from '#lib/protocol/troveStatus.js';
+	import type { Address, BranchId, CollateralSymbol, Loan } from '#lib/types/index.js';
 	import { votingPowerShare } from '#lib/protocol/votingPower.js';
-	import { buildLoanView } from '#lib/troves/loanView.js';
+	import { buildLoanView } from '#lib/models/loanView.js';
 	import { getAllTroveExplorerLinks, getTroveNftExplorerUrl } from '#lib/chain/explorer.js';
 	import { shortAddress } from '#lib/utils/format.js';
-	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 
 	// ?address= (or upstream's ?a=) names the account to show; without it,
 	// the connected wallet's. Everything here is read for that account

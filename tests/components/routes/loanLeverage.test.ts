@@ -1,9 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import type { Loan } from '#lib/troves/loan.js';
-import type { LoanView } from '#lib/troves/loanView.js';
+import type { BranchId, Loan } from '#lib/types/index.js';
+import type { LoanView } from '#lib/models/loanView.js';
 import type { BranchTotals } from '#lib/protocol/ccr.js';
-import type { BranchId } from '#lib/types/index.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 

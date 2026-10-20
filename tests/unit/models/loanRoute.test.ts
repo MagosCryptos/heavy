@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { Loan } from '#lib/troves/loan.js';
+import type { Loan } from '#lib/types/index.js';
 import {
 	loanLinkOf,
 	namesLoanByTrove,
@@ -12,7 +12,7 @@ import {
 	defaultLoanTab,
 	TAB_LABELS,
 	type LoanLink
-} from '#lib/troves/loanRoute.js';
+} from '#lib/models/loanRoute.js';
 
 /**
  * What the /loan routes decide (backlog N46). The layout made these choices

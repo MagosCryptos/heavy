@@ -4,8 +4,7 @@
 	import { Button, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { wallet, prices, safetyMode, protocolStats, delegates } from '#lib/stores/index.js';
-	import type { Address, CollateralSymbol, Delegate } from '#lib/types/index.js';
-	import type { Loan } from '#lib/troves/loan.js';
+	import type { Address, CollateralSymbol, Delegate, Loan } from '#lib/types/index.js';
 	import {
 		txContext,
 		FlowAction,

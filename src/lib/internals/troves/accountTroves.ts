@@ -7,9 +7,9 @@ import {
 	troveBranch,
 	type TrovesByAccountResponse
 } from '#lib/internals/graphql/index.js';
-import type { Address } from '#lib/types/index.js';
+import type { Address, Loan } from '#lib/types/index.js';
 import { findOwnerTroves } from './chainIndex.js';
-import { isLiveTroveStatus } from '#lib/troves/loan.js';
+import { isLiveTroveStatus } from '#lib/protocol/troveStatus.js';
 import {
 	chainRows,
 	chainTargets,
@@ -18,7 +18,6 @@ import {
 	liveState,
 	readLive
 } from './live.js';
-import type { Loan } from '#lib/troves/loan.js';
 import { findUnindexed, type Unindexed } from './unindexed.js';
 
 interface AccountTroves {

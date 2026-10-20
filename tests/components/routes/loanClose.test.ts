@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { Loan } from '#lib/troves/loan.js';
+import type { Loan } from '#lib/types/index.js';
 import type { BranchTotals } from '#lib/protocol/ccr.js';
-import type { LoanView } from '#lib/troves/loanView.js';
+import type { LoanView } from '#lib/models/loanView.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**

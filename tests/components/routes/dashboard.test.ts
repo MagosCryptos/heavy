@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { Loan } from '#lib/troves/loan.js';
-import type { LiquityStats } from '#lib/types/index.js';
+import type { LiquityStats, Loan } from '#lib/types/index.js';
 import type { ProtocolStats } from '#lib/internals/graphql/queries/stats.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 

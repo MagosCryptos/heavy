@@ -28,7 +28,6 @@ const MAY_IMPORT: Record<string, string[]> = {
 	'internals/graphql': ['internals/web3', 'types', 'utils'],
 	validation: ['protocol', 'utils'],
 	chain: ['internals/web3', 'types', 'utils'],
-	troves: ['internals/graphql', 'protocol', 'types', 'utils'],
 	'internals/earn': ['internals/web3', 'types', 'utils'],
 	'internals/governance': [
 		'internals/abi',
@@ -42,7 +41,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 	'internals/leverage': ['internals/web3', 'protocol', 'types'],
 	'internals/redemption': ['internals/web3', 'protocol', 'types'],
 	'internals/sbold': ['internals/abi', 'internals/web3', 'types'],
-	'internals/troves': ['internals/graphql', 'internals/web3', 'troves', 'types', 'utils'],
+	'internals/troves': ['internals/graphql', 'internals/web3', 'protocol', 'types', 'utils'],
 	stores: [
 		'internals/earn',
 		'internals/governance',
@@ -52,7 +51,6 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'internals/troves',
 		'internals/web3',
 		'protocol',
-		'troves',
 		'types',
 		'utils'
 	],

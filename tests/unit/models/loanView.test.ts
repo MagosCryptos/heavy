@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildLoanView } from '#lib/troves/loanView.js';
-import type { Loan } from '#lib/troves/loan.js';
+import { buildLoanView } from '#lib/models/loanView.js';
+import type { Loan } from '#lib/types/index.js';
 
 const WAD = 10n ** 18n;
 

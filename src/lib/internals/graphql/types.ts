@@ -1,14 +1,7 @@
 // GraphQL response types based on subgraph schema
 
-import type { BranchId } from '#lib/types/index.js';
+import type { BranchId, TroveStatus } from '#lib/types/index.js';
 import { toBranchId } from '#lib/internals/web3/env.js';
-
-// Mirrors the subgraph's TroveStatus enum exactly (schema.graphql). These are
-// NOT the contract's Status names — the contract distinguishes closedByOwner /
-// closedByLiquidation / zombie, while the subgraph collapses closures and marks
-// any redemption, partial or full, as `redeemed`. Naming these after the
-// contract is what previously hid partially-redeemed loans from the UI.
-export type TroveStatus = 'active' | 'closed' | 'liquidated' | 'redeemed';
 
 interface InterestBatch {
 	id: string;
