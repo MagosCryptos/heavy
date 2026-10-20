@@ -9,63 +9,14 @@
 		claimStakingRewardsFlow,
 		type ClaimStakingRewardsRequest
 	} from '#lib/transactions/index.js';
-	import { readStakingRewards, type StakingRewards } from '#lib/governance/stakingRewards.js';
-	import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
+	import { WalletStakingRewards } from '#lib/models/stakingRewards.svelte.js';
 
 	const submit = new FlowAction();
-	let loading = $state(false);
+	const read = new WalletStakingRewards();
 
-	// Staking rewards accrue in the V1 LQTYStaking contract, held by the
-	// user's governance proxy: LUSD from V1 borrowing fees, ETH from V1
-	// redemption fees. Gains already moved into the proxy count too. null
-	// until read, or when the read failed.
-	let rewards = $state<StakingRewards | null>(null);
-	let loadFailed = $state(false);
-
-	async function loadRewards(isCancelled: () => boolean = () => false) {
-		const account = wallet.address;
-		if (!account) {
-			if (!isCancelled()) rewards = null;
-			return;
-		}
-
-		loading = true;
-		loadFailed = false;
-		try {
-			const next = await readStakingRewards(account);
-			if (isCancelled()) return;
-			rewards = next;
-		} catch (error) {
-			if (isCancelled()) return;
-			console.error('Failed to load staking rewards:', error);
-			rewards = null;
-			loadFailed = true;
-		} finally {
-			if (!isCancelled()) loading = false;
-		}
-	}
-
-	// A cancellation token discards an in-flight load if the account switches
-	// or disconnects before it resolves, so a stale response can't show
-	// another wallet's rewards.
-	$effect(() => {
-		rewards = null;
-		loadFailed = false;
-		if (!(wallet.isConnected && wallet.address)) {
-			loading = false;
-			return;
-		}
-		let cancelled = false;
-		loadRewards(() => cancelled);
-		return () => {
-			cancelled = true;
-		};
-	});
-
-	// A transaction that stakes, unstakes or claims changes what is left to claim
-	$effect(() => onInvalidate('stake', () => loadRewards()));
-
-	const hasRewards = $derived(rewards !== null && (rewards.lusd > 0n || rewards.eth > 0n));
+	const hasRewards = $derived(
+		read.rewards !== null && (read.rewards.lusd > 0n || read.rewards.eth > 0n)
+	);
 
 	async function handleClaim() {
 		const account = wallet.address;
@@ -87,9 +38,9 @@
 			<Alert variant="error" title="Transaction not started">{submit.error}</Alert>
 		{/if}
 
-		{#if loadFailed}
+		{#if read.loadFailed}
 			<Alert variant="error" title="Couldn't load your rewards">
-				<Button variant="secondary" size="sm" onclick={() => loadRewards()}>Retry</Button>
+				<Button variant="secondary" size="sm" onclick={() => read.load()}>Retry</Button>
 			</Alert>
 		{/if}
 
@@ -100,8 +51,8 @@
 					<span class="reward-label">LUSD Rewards</span>
 					<span class="reward-description">From V1 borrowing fees</span>
 				</div>
-				{#if rewards}
-					<TokenAmount value={rewards.lusd} symbol="LUSD" size="lg" showIcon={false} />
+				{#if read.rewards}
+					<TokenAmount value={read.rewards.lusd} symbol="LUSD" size="lg" showIcon={false} />
 				{:else}
 					<span class="reward-unknown">—</span>
 				{/if}
@@ -111,8 +62,8 @@
 					<span class="reward-label">ETH Rewards</span>
 					<span class="reward-description">From V1 redemption fees</span>
 				</div>
-				{#if rewards}
-					<TokenAmount value={rewards.eth} symbol="ETH" size="lg" showIcon={false} />
+				{#if read.rewards}
+					<TokenAmount value={read.rewards.eth} symbol="ETH" size="lg" showIcon={false} />
 				{:else}
 					<span class="reward-unknown">—</span>
 				{/if}
@@ -127,7 +78,7 @@
 					variant="primary"
 					size="lg"
 					onclick={handleClaim}
-					disabled={!hasRewards || submit.isSubmitting || loading}
+					disabled={!hasRewards || submit.isSubmitting || read.loading}
 				>
 					{submit.isSubmitting ? 'Processing...' : 'Claim All Rewards'}
 				</Button>

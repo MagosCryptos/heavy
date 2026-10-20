@@ -28,7 +28,17 @@ const MAY_IMPORT: Record<string, string[]> = {
 	validation: ['utils'],
 	chain: ['internals/web3', 'types', 'utils'],
 	leverage: ['types', 'utils', 'internals/web3'],
-	models: ['earn', 'legacy', 'sbold', 'stores', 'types', 'utils', 'validation', 'internals/web3'],
+	models: [
+		'earn',
+		'governance',
+		'legacy',
+		'sbold',
+		'stores',
+		'types',
+		'utils',
+		'validation',
+		'internals/web3'
+	],
 	earn: ['types', 'utils', 'internals/web3'],
 	governance: ['internals/abi', 'internals/graphql', 'types', 'utils', 'internals/web3'],
 	sbold: ['internals/abi', 'types', 'internals/web3'],

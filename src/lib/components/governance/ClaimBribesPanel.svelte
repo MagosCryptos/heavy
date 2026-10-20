@@ -3,11 +3,7 @@
 	import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
 	import type { Initiative } from '#lib/types/index.js';
 	import { governance, wallet } from '#lib/stores/index.js';
-	import { scanClaimableBribes, type ClaimableBribe } from '#lib/governance/bribes.js';
-	import {
-		fetchTotalAllocationHistory,
-		fetchUserAllocationHistory
-	} from '#lib/governance/readers.js';
+	import { scanBribes, type ClaimableBribe } from '#lib/models/bribes.js';
 	import { Button, Alert, LoadingSpinner } from '#lib/components/ui/index.js';
 	import { Amount, TokenAmount, TokenLabel } from '#lib/components/display/index.js';
 	import {
@@ -68,13 +64,11 @@
 		claimableBribes = [];
 
 		try {
-			const found = await scanClaimableBribes({
+			const found = await scanBribes({
 				account: wallet.address,
 				initiatives: bribeInitiatives,
 				epoch: governance.governanceState.epoch,
 				epochStart: governance.governanceState.epochStart,
-				readUserHistory: fetchUserAllocationHistory,
-				readTotalHistory: fetchTotalAllocationHistory,
 				tokenSymbolOf: (initiative) => governance.initiativeBribes[initiative]?.tokenSymbol,
 				signal
 			});
