@@ -3,325 +3,29 @@
 	import { Amount, RiskBadge, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
-	import { wallet, prices } from '#lib/stores/index.js';
+	import { wallet } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
-	import {
-		txContext,
-		FlowAction,
-		updateLeverageFlow,
-		type UpdateLeverageRequest
-	} from '#lib/transactions/index.js';
-	import { predictedUpfrontFee } from '#lib/models/upfrontFee.svelte.js';
-	import { leverageLimits, leverageOf } from '#lib/models/leverage.js';
-	import { assessPosition, ccrRestrictionFor } from '#lib/models/positionAssessment.js';
-	import { leverageChangeQuote } from '#lib/models/leverageQuotes.js';
-	import type { CollateralSymbol } from '#lib/types/index.js';
-	import {
-		MIN_DEBT_BOLD,
-		meetsMinDebt,
-		isBelowBatchFloor,
-		batchCollateralRatioMessage,
-		isPastLiquidation,
-		riskAllowsSubmit
-	} from '#lib/models/positionChecks.js';
-	import { toFloat } from '#lib/utils/decimal.js';
-	import { formatNumber } from '#lib/utils/format.js';
-	import { maxUint256 } from 'viem';
-
-	const E18 = 10n ** 18n;
+	import { txContext, FlowAction, updateLeverageFlow } from '#lib/transactions/index.js';
+	import { LeverageChangeForm } from '#lib/models/leverageChange.svelte.js';
+	import { MIN_DEBT_BOLD, batchCollateralRatioMessage } from '#lib/models/positionChecks.js';
 
 	// Keep the context object intact — destructuring its getters once would
 	// freeze trove/loan at mount time, before troves load
 	const ctx = getLoanContext();
-	const trove = $derived(ctx.trove);
-	const loan = $derived(ctx.loan);
-
-	// Get price from store; leverage math is meaningless without it, so
-	// adjustments are disabled until a live price is available
-	const livePrice = $derived(prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null);
-	const hasPrice = $derived(livePrice !== null);
-	const collateralPrice = $derived(livePrice ?? 0);
-
-	// The position in wei, from the trove itself rather than the display
-	// floats, and the oracle's price as it was read (18 decimals, not rebuilt
-	// from the display float), to size the flash loan
-	const collWei = $derived(trove?.deposit ?? 0n);
-	const debtWei = $derived(trove?.debt ?? 0n);
-	const priceWei = $derived(prices.getRawPrice(loan.collateralSymbol as CollateralSymbol) ?? null);
-
-	// Current position values
-	const currentLeverage = $derived(
-		hasPrice && loan.collateralAmount > 0 && loan.debtAmount > 0
-			? leverageOf(loan.collateralAmount, loan.debtAmount, collateralPrice)
-			: 1
-	);
-
-	// Form state
-	let targetLeverage = $state(2.0);
+	const form = new LeverageChangeForm(() => ctx);
 	const submit = new FlowAction();
-	let userAdjusted = $state(false);
-
-	// Track the slider to the current position until the user touches it —
-	// currentLeverage keeps updating with every price refresh, and snapping
-	// the slider back would discard the user's chosen target
-	$effect(() => {
-		if (!userAdjusted && currentLeverage > 1 && Number.isFinite(currentLeverage)) {
-			targetLeverage = Math.round(currentLeverage * 10) / 10;
-		}
-	});
-
-	// Min collateral ratio from the shared branch map (default 110%)
-	const maxLeverage = $derived(leverageLimits(loan.branchId).max);
-
-	// Calculate projected values
-	const leverageChange = $derived(targetLeverage - currentLeverage);
-	const isIncreasing = $derived(leverageChange > 0);
-	const isDecreasing = $derived(leverageChange < 0);
-	const direction = $derived<'up' | 'down'>(isIncreasing ? 'up' : 'down');
-
-	// The collateral to flash-loan and swap. The target keeps the position's
-	// equity (collateral value less debt) at the oracle price, so the target
-	// collateral is leverage × equity / price. The slider moves in 0.1 steps,
-	// which scale to bigint exactly through tenths.
-	const flashLoanAmount = $derived.by(() => {
-		if (priceWei === null || priceWei === 0n) return 0n;
-		const equity = (collWei * priceWei) / E18 - debtWei;
-		if (equity <= 0n) return 0n;
-		const leverage = BigInt(Math.round(targetLeverage * 10)) * 10n ** 17n;
-		const targetColl = (leverage * equity) / priceWei;
-		return targetColl > collWei ? targetColl - collWei : collWei - targetColl;
-	});
-
-	// Only a trove whose receiver is the leverage zapper can be levered (the
-	// layout reads it); leverUp/DownTrove revert for any other
-	const leverable = $derived(ctx.leverable);
-
-	// A redemption that pushed debt under MIN_DEBT leaves the trove zombie, and
-	// both lever directions adjust the trove under the flash loan — which
-	// reverts TroveNotActive until the debt is restored.
-	const isZombie = $derived(trove?.isZombie === true);
-
-	// The layout hides this tab for a trove the zapper can't lever and for a
-	// zombie one, but that doesn't cover a direct URL, a reload, or a
-	// redemption landing while the page is already open — so gate submission
-	// here too.
-	const canAdjust = $derived(leverable === true && !isZombie);
-
-	const hasSignificantChange = $derived(Math.abs(leverageChange) >= 0.1);
-
-	// The DEX quote for the swap, taken as the slider moves. The debt moves by
-	// the quoted BOLD, not by the oracle value of the collateral: the pool's
-	// price and depth decide it. Each quote carries the loan and the change it
-	// was taken for, and only one that still matches is submitted, so nothing
-	// read after an await can pair one loan's flash loan with another's.
-	const quote = leverageChangeQuote(
-		() => ({
-			branchId: loan.branchId,
-			troveId: loan.troveId,
-			direction,
-			flashLoanAmount
-		}),
-		() => canAdjust && hasSignificantChange && flashLoanAmount !== 0n
-	);
-	const currentQuote = $derived(quote.current);
-	// The oracle figures stand in until the quote is in
-	const isEstimate = $derived(currentQuote === null);
-
-	// Levering up adds debt, which is charged an upfront fee
-	const upfrontFee = predictedUpfrontFee(() => {
-		const q = currentQuote;
-		if (!q || q.direction !== 'up') return null;
-		return {
-			operation: 'adjustDebt',
-			branchId: q.branchId,
-			troveId: q.troveId,
-			debt: q.boldAmount
-		};
-	});
-
-	// Where the position lands. Levering up borrows the quoted BOLD plus the
-	// fee; levering down repays at least the quoted BOLD, so this is the most
-	// debt it can leave.
-	const projectedCollWei = $derived(
-		isIncreasing ? collWei + flashLoanAmount : collWei - flashLoanAmount
-	);
-	const rawProjectedDebtWei = $derived.by(() => {
-		if (currentQuote) {
-			return currentQuote.direction === 'up'
-				? debtWei + currentQuote.boldAmount + (upfrontFee.current ?? 0n)
-				: debtWei - currentQuote.boldAmount;
-		}
-		if (priceWei === null) return debtWei;
-		const value = (flashLoanAmount * priceWei) / E18;
-		return isIncreasing ? debtWei + value : debtWei - value;
-	});
-	const projectedDeposit = $derived(toFloat(projectedCollWei));
-	const rawProjectedDebt = $derived(toFloat(rawProjectedDebtWei));
-
-	// BorrowerOperations caps a repayment at `entireDebt - MIN_DEBT` instead of
-	// reverting (`if (debtDecrease > maxRepayment) debtDecrease = maxRepayment`),
-	// so a lever-down past the floor silently lands at 2,000 BOLD. Previewing
-	// the unclamped figure promises a debt-free position the transaction will
-	// not deliver — at 1x it reads as exactly 0 debt and 0% LTV.
-	const hitsMinDebtFloor = $derived(isDecreasing && !meetsMinDebt(rawProjectedDebt));
-	const projectedDebt = $derived(hitsMinDebtFloor ? MIN_DEBT_BOLD : rawProjectedDebt);
-
-	// Projected LTV and risk
-	const projectedLtv = $derived(
-		projectedDeposit * collateralPrice > 0
-			? projectedDebt / (projectedDeposit * collateralPrice)
-			: 0
-	);
-	// The position as the lever would leave it, and as it stands now
-	const projected = $derived(
-		assessPosition({
-			branchId: loan.branchId,
-			collateral: projectedDeposit,
-			debt: projectedDebt,
-			price: livePrice
-		})
-	);
-	// The debt the preview shows: exact, or the floor a lever down stops at
-	const projectedDebtValue = $derived(hitsMinDebtFloor ? MIN_DEBT_BOLD : rawProjectedDebtWei);
-
-	// Where the position stands now, for the before side of the preview
-	const currentLtv = $derived(
-		hasPrice && loan.collateralAmount > 0
-			? loan.debtAmount / (loan.collateralAmount * collateralPrice)
-			: null
-	);
-	const current = $derived(
-		assessPosition({
-			branchId: loan.branchId,
-			collateral: loan.collateralAmount,
-			debt: loan.debtAmount,
-			price: livePrice
-		})
-	);
-
-	// Levering up asks for the same acknowledgment as opening at that risk,
-	// and is blocked past the liquidation threshold. Levering down only
-	// lowers the risk, so it is never held back for it.
-	const status = $derived(isIncreasing ? projected.status : null);
-	let acknowledged = $state(false);
-
-	// A trove in a batch is held to MCR + BCR after any adjustment, in either
-	// direction. The slider's maximum already stops at or under it (the 91.67%
-	// at-risk cap), but the quote and the fee can carry the debt past it.
-	const isInBatch = $derived(trove?.isInBatch === true);
-	const belowBatchFloor = $derived(
-		isBelowBatchFloor(
-			isInBatch && hasSignificantChange,
-			hasPrice ? projectedDeposit * collateralPrice : null,
-			projectedDebt,
-			loan.branchId
-		)
-	);
-
-	// The branch's collateral-ratio rules, judged on the quote (:1409). In
-	// Safety Mode a lever up borrows, which is refused unless it brings the
-	// branch back to CCR (it never does: the new debt is worth about as much
-	// as the collateral it buys). A lever down sells collateral to repay, and
-	// is refused unless the sale returns at least the collateral's oracle
-	// value; it is judged on the quote's least return, the worst case the
-	// contract can see. In normal mode, nothing may push the branch under CCR.
-	const ccrBlock = $derived.by(() => {
-		const q = currentQuote;
-		if (!q || !hasSignificantChange) return null;
-		return q.direction === 'up'
-			? ccrRestrictionFor('adjust', loan.branchId, {
-					collIncrease: q.flashLoanAmount,
-					debtIncrease: q.boldAmount,
-					upfrontFee: upfrontFee.current ?? 0n
-				})
-			: ccrRestrictionFor(
-					'adjust',
-					loan.branchId,
-					{ collDecrease: q.flashLoanAmount, debtDecrease: q.boldAmount },
-					{ swap: true }
-				);
-	});
-
-	// Validation
-	const isValidAdjustment = $derived(
-		wallet.isConnected &&
-			// The flash loan is sized from the loan's debt and collateral
-			ctx.liveFigures &&
-			canAdjust &&
-			hasPrice &&
-			hasSignificantChange &&
-			currentQuote !== null &&
-			!hitsMinDebtFloor &&
-			targetLeverage >= 1 &&
-			targetLeverage <= maxLeverage &&
-			riskAllowsSubmit(status, acknowledged) &&
-			!belowBatchFloor &&
-			ccrBlock === null
-	);
 
 	async function handleAdjust() {
-		// The quote on screen, taken for this loan and this change. There is
-		// no await between reading it and starting the flow.
-		const q = currentQuote;
 		const account = wallet.address;
-		if (!account || !isValidAdjustment || !trove || !q) return;
+		const adjustment = account ? form.request(account) : null;
+		if (!adjustment) return;
 
 		await submit.run('adjust leverage', async () => {
-			const request: UpdateLeverageRequest =
-				q.direction === 'up'
-					? {
-							flowId: 'updateLeverage',
-							account,
-							branchId: q.branchId,
-							troveId: q.troveId,
-							direction: 'up',
-							flashLoanAmount: q.flashLoanAmount,
-							// Borrow enough BOLD to buy the flash-loaned collateral
-							boldAmount: q.boldAmount,
-							// Upstream parity (MAX_UPFRONT_FEE): a fixed cap causes
-							// spurious UpfrontFeeTooHigh reverts on large adjustments
-							maxUpfrontFee: maxUint256
-						}
-					: {
-							flowId: 'updateLeverage',
-							account,
-							branchId: q.branchId,
-							troveId: q.troveId,
-							direction: 'down',
-							flashLoanAmount: q.flashLoanAmount,
-							// Sell the flash-loaned collateral for at least this much BOLD
-							minBoldAmount: q.boldAmount
-						};
-			const symbol = loan.collateralSymbol;
-			await txContext.startFlow(request, updateLeverageFlow, {
-				// The figures this quote signs, once more before the wallet. A
-				// lever down repays at least the quoted BOLD, so its debt is a
-				// ceiling.
-				review: [
-					{
-						label: 'Collateral',
-						value: `${formatNumber(loan.collateralAmount, 4)} → ${formatNumber(projectedDeposit, 4)} ${symbol}`
-					},
-					{
-						label: q.direction === 'up' ? 'Debt' : 'Debt, at most',
-						value: `${formatNumber(loan.debtAmount)} → ${formatNumber(projectedDebt)} BOLD`
-					},
-					{ label: 'Price impact', value: `${formatNumber(q.priceImpact * 100)}%` },
-					{ label: 'Loan to value', value: `${formatNumber(projectedLtv * 100, 1)}%` },
-					{
-						label: 'Liquidation price',
-						value:
-							projected.liquidationPrice === null
-								? '—'
-								: `$${formatNumber(projected.liquidationPrice)}`
-					}
-				],
-				// After a confirmed change, Retry included, the slider follows the
-				// new leverage again (the position is read again by itself)
-				onSuccess: () => {
-					userAdjusted = false;
-					acknowledged = false;
-				}
+			// After a confirmed change, Retry included, the slider follows the
+			// new leverage again (the position is read again by itself)
+			await txContext.startFlow(adjustment.request, updateLeverageFlow, {
+				review: adjustment.review,
+				onSuccess: () => form.reset()
 			});
 		});
 	}
@@ -335,75 +39,72 @@
 	<div class="current-leverage">
 		<span class="label">Current Leverage</span>
 		<span class="value"
-			>{#if hasPrice}{currentLeverage.toFixed(1)}x{:else}—{/if}</span
+			>{#if form.hasPrice}{form.currentLeverage.toFixed(1)}x{:else}—{/if}</span
 		>
 	</div>
 
 	<div class="leverage-adjust">
 		<div class="adjust-header">
 			<span class="label">Target Leverage</span>
-			<span class="value">{targetLeverage.toFixed(1)}x</span>
+			<span class="value">{form.targetLeverage.toFixed(1)}x</span>
 		</div>
 		<Slider
-			bind:value={targetLeverage}
+			bind:value={form.targetLeverage}
 			ariaLabel="Target leverage"
-			valueText="{targetLeverage.toFixed(1)}x"
-			onchange={() => (userAdjusted = true)}
+			valueText="{form.targetLeverage.toFixed(1)}x"
+			onchange={() => form.markAdjusted()}
 			min={1}
-			max={maxLeverage}
+			max={form.maxLeverage}
 			step={0.1}
 			showRange={false}
 		/>
 		<div class="leverage-range">
 			<span>1x (No leverage)</span>
-			<span>{maxLeverage.toFixed(1)}x (Max)</span>
+			<span>{form.maxLeverage.toFixed(1)}x (Max)</span>
 		</div>
 		<LiquidationPriceInput
-			liquidationPrice={hasPrice ? projected.liquidationPrice : null}
-			collPrice={livePrice}
-			branchId={loan.branchId}
+			liquidationPrice={form.hasPrice ? form.projected.liquidationPrice : null}
+			collPrice={form.livePrice}
+			branchId={form.loan.branchId}
 			minLeverage={1}
-			{maxLeverage}
-			onleverage={(value) => {
-				targetLeverage = value;
-				userAdjusted = true;
-			}}
+			maxLeverage={form.maxLeverage}
+			onleverage={(value) => form.setTarget(value)}
 		/>
 	</div>
 
-	{#if trove && isZombie}
+	{#if form.hasTrove && form.isZombie}
 		<Alert variant="warning" title="Loan redeemed below the minimum">
 			A redemption took this loan's debt under 2,000 BOLD, so the protocol treats it as inactive and
 			rejects the adjustment leverage changes rely on. On the Update Loan tab, borrow enough to
 			bring the debt back to at least 2,000 BOLD, or close the loan.
 		</Alert>
-	{:else if trove && leverable === false}
+	{:else if form.hasTrove && form.leverable === false}
 		<Alert variant="info" title="Leverage not available for this loan">
 			Leverage changes go through the app's leverage zapper, which can only act on loans a zapper
 			opened. This one was opened another way, directly on the protocol for instance. Use the Update
 			Loan tab to add or remove collateral and debt.
 		</Alert>
-	{:else if trove && ctx.leverableFailed}
+	{:else if form.hasTrove && ctx.leverableFailed}
 		<Alert variant="warning" title="Couldn't check this loan">
 			Couldn't check whether the leverage zapper can act on this loan.
 			<Button variant="secondary" size="sm" onclick={() => ctx.retryLeverable()}>Retry</Button>
 		</Alert>
 	{/if}
 
-	{#if !hasPrice}
+	{#if !form.hasPrice}
 		<Alert variant="warning" title="Price Unavailable">
 			The live collateral price could not be fetched. Leverage adjustments are disabled until it is
 			available, as all projections depend on it.
 		</Alert>
 	{/if}
 
-	{#if hasSignificantChange && hasPrice}
+	{#if form.hasSignificantChange && form.hasPrice}
 		<div class="projection">
 			<h4 class="projection-title">
-				{isIncreasing ? 'Increasing' : 'Decreasing'} Leverage
+				{form.isIncreasing ? 'Increasing' : 'Decreasing'} Leverage
 			</h4>
 
-			{#if isIncreasing}
+			{#if form.isIncreasing}
 				<Alert variant="warning" title="Leverage Increase">
 					Increasing leverage will borrow more BOLD and buy additional collateral. This increases
 					your exposure and liquidation risk.
@@ -415,7 +116,7 @@
 				</Alert>
 			{/if}
 
-			{#if isEstimate}
+			{#if form.isEstimate}
 				<p class="projection-note">
 					Estimated at the oracle price until the swap is quoted. The change uses what the exchange
 					quotes.
@@ -425,57 +126,65 @@
 			<div class="projection-rows">
 				<ValueUpdate label="Leverage">
 					{#snippet before()}
-						<Amount value={currentLeverage} decimals={1} suffix="x" />
+						<Amount value={form.currentLeverage} decimals={1} suffix="x" />
 					{/snippet}
 					{#snippet after()}
-						<Amount value={targetLeverage} decimals={1} suffix="x" />
+						<Amount value={form.targetLeverage} decimals={1} suffix="x" />
 					{/snippet}
 				</ValueUpdate>
 				<ValueUpdate label="Collateral">
 					{#snippet before()}
-						<Amount value={collWei} decimals={4} suffix={' ' + loan.collateralSymbol} />
+						<Amount value={form.collWei} decimals={4} suffix={' ' + form.loan.collateralSymbol} />
 					{/snippet}
 					{#snippet after()}
-						<Amount value={projectedCollWei} decimals={4} suffix={' ' + loan.collateralSymbol} />
+						<Amount
+							value={form.projectedCollWei}
+							decimals={4}
+							suffix={' ' + form.loan.collateralSymbol}
+						/>
 					{/snippet}
 				</ValueUpdate>
 				<ValueUpdate
-					label={isEstimate ? 'Debt (estimate)' : isDecreasing ? 'Debt, at most' : 'Debt'}
+					label={form.isEstimate ? 'Debt (estimate)' : form.isDecreasing ? 'Debt, at most' : 'Debt'}
 				>
 					{#snippet before()}
-						<Amount value={debtWei} decimals={2} suffix=" BOLD" />
+						<Amount value={form.debtWei} decimals={2} suffix=" BOLD" />
 					{/snippet}
 					{#snippet after()}
-						<Amount value={projectedDebtValue} decimals={2} suffix=" BOLD" />
+						<Amount value={form.projectedDebtValue} decimals={2} suffix=" BOLD" />
 					{/snippet}
 				</ValueUpdate>
 				<ValueUpdate label="LTV">
 					{#snippet before()}
-						<Amount value={currentLtv === null ? null : currentLtv * 100} decimals={1} suffix="%" />
+						<Amount
+							value={form.currentLtv === null ? null : form.currentLtv * 100}
+							decimals={1}
+							suffix="%"
+						/>
 					{/snippet}
 					{#snippet after()}
-						<Amount value={projectedLtv * 100} decimals={1} suffix="%" />
+						<Amount value={form.projectedLtv * 100} decimals={1} suffix="%" />
 					{/snippet}
 				</ValueUpdate>
 				<ValueUpdate label="Liquidation Price">
 					{#snippet before()}
-						<Amount value={current.liquidationPrice} prefix="$" decimals={2} />
+						<Amount value={form.current.liquidationPrice} prefix="$" decimals={2} />
 					{/snippet}
 					{#snippet after()}
-						<Amount value={projected.liquidationPrice} prefix="$" decimals={2} />
+						<Amount value={form.projected.liquidationPrice} prefix="$" decimals={2} />
 					{/snippet}
 				</ValueUpdate>
 				<ValueUpdate label="Risk Level">
 					{#snippet before()}
-						{#if current.riskLevel !== null}
-							<RiskBadge level={current.riskLevel} kind="liquidation" brief />
+						{#if form.current.riskLevel !== null}
+							<RiskBadge level={form.current.riskLevel} kind="liquidation" brief />
 						{:else}
 							—
 						{/if}
 					{/snippet}
 					{#snippet after()}
-						{#if projected.riskLevel !== null}
-							<RiskBadge level={projected.riskLevel} kind="liquidation" brief />
+						{#if form.projected.riskLevel !== null}
+							<RiskBadge level={form.projected.riskLevel} kind="liquidation" brief />
 						{:else}
 							—
 						{/if}
@@ -487,7 +196,7 @@
 				>
 					{#snippet after()}
 						<Amount
-							value={currentQuote ? currentQuote.priceImpact * 100 : null}
+							value={form.currentQuote ? form.currentQuote.priceImpact * 100 : null}
 							decimals={2}
 							suffix="%"
 						/>
@@ -497,12 +206,12 @@
 		</div>
 	{/if}
 
-	{#if quote.noLiquidity && hasSignificantChange}
+	{#if form.quote.noLiquidity && form.hasSignificantChange}
 		<Alert variant="error" title="Not enough liquidity">
 			Not enough liquidity for this size. The exchange can't fill the swap, so choose a smaller
 			change.
 		</Alert>
-	{:else if quote.unavailable && hasSignificantChange}
+	{:else if form.quote.unavailable && form.hasSignificantChange}
 		<Alert variant="warning" title="Quote unavailable">
 			The swap couldn't be quoted, so the change can't be made yet. The quote is retried every 30
 			seconds.
@@ -510,21 +219,21 @@
 	{/if}
 
 	<!-- Liquidation-risk acknowledgment gate -->
-	{#if hasSignificantChange}
-		<RiskAcknowledgment {status} bind:acknowledged />
+	{#if form.hasSignificantChange}
+		<RiskAcknowledgment status={form.status} bind:acknowledged={form.acknowledged} />
 	{/if}
 
-	{#if belowBatchFloor && !isPastLiquidation(status)}
+	{#if form.showsBatchFloor}
 		<Alert variant="error" title="Not enough collateral for a batch">
-			{batchCollateralRatioMessage(loan.branchId)}
+			{batchCollateralRatioMessage(form.loan.branchId)}
 		</Alert>
 	{/if}
 
-	{#if ccrBlock}
-		<Alert variant="error" title="Branch collateral ratio too low">{ccrBlock.message}</Alert>
+	{#if form.ccrBlock}
+		<Alert variant="error" title="Branch collateral ratio too low">{form.ccrBlock.message}</Alert>
 	{/if}
 
-	{#if hitsMinDebtFloor}
+	{#if form.hitsMinDebtFloor}
 		<Alert variant="warning" title="Below the minimum debt">
 			An open loan must keep at least {MIN_DEBT_BOLD.toLocaleString()} BOLD of debt, so this target can't
 			be reached. Lower the leverage less, or close the position entirely from the Close Loan tab.
@@ -537,19 +246,19 @@
 		<Button
 			variant="primary"
 			size="lg"
-			disabled={!isValidAdjustment || submit.isSubmitting}
+			disabled={!form.isValid || submit.isSubmitting}
 			onclick={handleAdjust}
 		>
 			{#if submit.isSubmitting}
 				Processing...
-			{:else if hasSignificantChange && quote.loading && !currentQuote}
+			{:else if form.hasSignificantChange && form.quote.loading && !form.currentQuote}
 				Quoting...
-			{:else if !hasSignificantChange}
+			{:else if !form.hasSignificantChange}
 				Adjust Leverage
-			{:else if isIncreasing}
-				Increase to {targetLeverage.toFixed(1)}x
+			{:else if form.isIncreasing}
+				Increase to {form.targetLeverage.toFixed(1)}x
 			{:else}
-				Decrease to {targetLeverage.toFixed(1)}x
+				Decrease to {form.targetLeverage.toFixed(1)}x
 			{/if}
 		</Button>
 	{/if}
