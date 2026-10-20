@@ -21,17 +21,12 @@ import { sources } from './sources';
 const INTERNALS = 'src/lib/internals';
 
 const LOAN_RISK = [
-	'ccrRestriction',
 	'getBranchMCR',
-	'getLiquidationPrice',
 	'getLoanDetails',
-	'getLtv',
 	'getMinCollateralRatio',
-	'getPositionRisk',
 	'getRedemptionRisk',
 	'isLiveTroveStatus',
-	'secondsUntilRateAdjFree',
-	'toRiskBadgeLevel'
+	'secondsUntilRateAdjFree'
 ];
 
 const LEVERAGE = [

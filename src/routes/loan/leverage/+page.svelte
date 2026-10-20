@@ -3,7 +3,7 @@
 	import { Amount, RiskBadge, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
-	import { wallet, prices, safetyMode } from '#lib/stores/index.js';
+	import { wallet, prices } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		txContext,
@@ -14,14 +14,10 @@
 	import { predictedUpfrontFee } from '#lib/models/upfrontFee.svelte.js';
 	import {
 		calculateLeverageFromPosition,
-		ccrRestriction,
 		getBranchMCR,
-		getLiquidationPrice,
-		getLoanDetails,
-		getMaxLeverageFactor,
-		getPositionRisk,
-		toRiskBadgeLevel
+		getMaxLeverageFactor
 	} from '#lib/internals/protocol/rules.js';
+	import { assessPosition, ccrRestrictionFor } from '#lib/models/positionAssessment.js';
 	import { leverageChangeQuote } from '#lib/models/leverageQuotes.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import {
@@ -181,12 +177,14 @@
 			? projectedDebt / (projectedDeposit * collateralPrice)
 			: 0
 	);
-	const projectedRisk = $derived.by(() => {
-		const risk = getPositionRisk(projectedDeposit, projectedDebt, livePrice, loan.branchId);
-		return risk === null ? null : toRiskBadgeLevel(risk);
-	});
-	const projectedLiquidationPrice = $derived(
-		getLiquidationPrice(projectedDeposit, projectedDebt, minCollRatio)
+	// The position as the lever would leave it, and as it stands now
+	const projected = $derived(
+		assessPosition({
+			branchId: loan.branchId,
+			collateral: projectedDeposit,
+			debt: projectedDebt,
+			price: livePrice
+		})
 	);
 	// The debt the preview shows: exact, or the floor a lever down stops at
 	const projectedDebtValue = $derived(hitsMinDebtFloor ? MIN_DEBT_BOLD : rawProjectedDebtWei);
@@ -197,27 +195,19 @@
 			? loan.debtAmount / (loan.collateralAmount * collateralPrice)
 			: null
 	);
-	const currentLiquidationPrice = $derived(
-		getLiquidationPrice(loan.collateralAmount, loan.debtAmount, minCollRatio)
+	const current = $derived(
+		assessPosition({
+			branchId: loan.branchId,
+			collateral: loan.collateralAmount,
+			debt: loan.debtAmount,
+			price: livePrice
+		})
 	);
-	const currentRisk = $derived.by(() => {
-		const risk = getPositionRisk(loan.collateralAmount, loan.debtAmount, livePrice, loan.branchId);
-		return risk === null ? null : toRiskBadgeLevel(risk);
-	});
 
 	// Levering up asks for the same acknowledgment as opening at that risk,
 	// and is blocked past the liquidation threshold. Levering down only
 	// lowers the risk, so it is never held back for it.
-	const status = $derived(
-		isIncreasing
-			? getLoanDetails({
-					deposit: projectedDeposit || null,
-					debt: projectedDebt || null,
-					minCollRatio,
-					collPrice: livePrice
-				}).status
-			: null
-	);
+	const status = $derived(isIncreasing ? projected.status : null);
 	let acknowledged = $state(false);
 
 	// A trove in a batch is held to MCR + BCR after any adjustment, in either
@@ -243,16 +233,15 @@
 	const ccrBlock = $derived.by(() => {
 		const q = currentQuote;
 		if (!q || !hasSignificantChange) return null;
-		const totals = safetyMode.getBranchTotals(loan.branchId);
 		return q.direction === 'up'
-			? ccrRestriction('adjust', totals, {
+			? ccrRestrictionFor('adjust', loan.branchId, {
 					collIncrease: q.flashLoanAmount,
 					debtIncrease: q.boldAmount,
 					upfrontFee: upfrontFee.current ?? 0n
 				})
-			: ccrRestriction(
+			: ccrRestrictionFor(
 					'adjust',
-					totals,
+					loan.branchId,
 					{ collDecrease: q.flashLoanAmount, debtDecrease: q.boldAmount },
 					{ swap: true }
 				);
@@ -327,9 +316,9 @@
 					{
 						label: 'Liquidation price',
 						value:
-							projectedLiquidationPrice === null
+							projected.liquidationPrice === null
 								? '—'
-								: `$${formatNumber(projectedLiquidationPrice)}`
+								: `$${formatNumber(projected.liquidationPrice)}`
 					}
 				],
 				// After a confirmed change, Retry included, the slider follows the
@@ -375,7 +364,7 @@
 			<span>{maxLeverage.toFixed(1)}x (Max)</span>
 		</div>
 		<LiquidationPriceInput
-			liquidationPrice={hasPrice ? projectedLiquidationPrice : null}
+			liquidationPrice={hasPrice ? projected.liquidationPrice : null}
 			collPrice={livePrice}
 			{minCollRatio}
 			minLeverage={1}
@@ -475,23 +464,23 @@
 				</ValueUpdate>
 				<ValueUpdate label="Liquidation Price">
 					{#snippet before()}
-						<Amount value={currentLiquidationPrice} prefix="$" decimals={2} />
+						<Amount value={current.liquidationPrice} prefix="$" decimals={2} />
 					{/snippet}
 					{#snippet after()}
-						<Amount value={projectedLiquidationPrice} prefix="$" decimals={2} />
+						<Amount value={projected.liquidationPrice} prefix="$" decimals={2} />
 					{/snippet}
 				</ValueUpdate>
 				<ValueUpdate label="Risk Level">
 					{#snippet before()}
-						{#if currentRisk !== null}
-							<RiskBadge level={currentRisk} kind="liquidation" brief />
+						{#if current.riskLevel !== null}
+							<RiskBadge level={current.riskLevel} kind="liquidation" brief />
 						{:else}
 							—
 						{/if}
 					{/snippet}
 					{#snippet after()}
-						{#if projectedRisk !== null}
-							<RiskBadge level={projectedRisk} kind="liquidation" brief />
+						{#if projected.riskLevel !== null}
+							<RiskBadge level={projected.riskLevel} kind="liquidation" brief />
 						{:else}
 							—
 						{/if}

@@ -77,6 +77,8 @@ let mockPredictRemoveFromBatchFee: ReturnType<typeof vi.fn>;
 let ethPrice: number | null = 2000;
 // The branch's totals in the safety-mode store; null = never read
 let branchTotals: BranchTotals | null;
+// The branch the totals are for; any other has none
+let totalsBranch: number;
 // Rate brackets for debt in front, in percent and BOLD; null = not loaded
 let brackets: { rate: number; debt: bigint }[] | null;
 
@@ -160,6 +162,7 @@ describe('loan rate page', () => {
 		mockPredictRemoveFromBatchFee = vi.fn().mockResolvedValue(0n);
 		ethPrice = 2000;
 		branchTotals = null;
+		totalsBranch = 0;
 		brackets = null;
 
 		vi.doMock(
@@ -175,7 +178,9 @@ describe('loan rate page', () => {
 					},
 					troves: { fetchLiveData: vi.fn() },
 					prices: { getPrice: () => ethPrice },
-					safetyMode: { getBranchTotals: () => branchTotals },
+					safetyMode: {
+						getBranchTotals: (branchId: number) => (branchId === totalsBranch ? branchTotals : null)
+					},
 					protocolStats: {
 						loading: false,
 						lastUpdated: new Date(),
@@ -829,6 +834,34 @@ describe('loan rate page', () => {
 				expect(target.textContent).toContain("isn't allowed until the branch is back at 150%");
 				expect(target.textContent).toContain('The rate can be changed without a fee in 6d');
 				expect(submitButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			"judges a loan against its own branch's totals",
+			async () => {
+				const onWsteth = () =>
+					makeTrove({
+						collateralIndex: 1,
+						collateralSymbol: 'WSTETH',
+						lastInterestRateAdjTime: BigInt(Math.floor(Date.now() / 1000) - 23 * 3600)
+					});
+
+				// ETH is under CCR; this loan is on wstETH, which is not
+				branchTotals = belowCcr;
+				const other = await mountPage(onWsteth());
+				setRate(other, '7');
+				await vi.waitFor(() => expect(submitButton(other).disabled).toBe(false));
+				expect(other.textContent).not.toContain('Branch collateral ratio too low');
+				cleanup?.();
+
+				totalsBranch = 1;
+				const own = await mountPage(onWsteth());
+				setRate(own, '7');
+				await vi.waitFor(() =>
+					expect(own.textContent).toContain('Branch collateral ratio too low')
+				);
 			},
 			MOUNT_TEST_TIMEOUT
 		);

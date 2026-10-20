@@ -4,7 +4,7 @@
 	import { Amount, TokenAmount } from '#lib/components/display/index.js';
 	import { Button, Checkbox, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
-	import { wallet, prices, safetyMode, shutdown } from '#lib/stores/index.js';
+	import { wallet, prices, shutdown } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		txContext,
@@ -21,7 +21,7 @@
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { readBoldBalance, walletBoldBalance } from '#lib/models/balances.svelte.js';
 	import { isWethBranch } from '#lib/internals/protocol/deployment.js';
-	import { ccrRestriction } from '#lib/internals/protocol/rules.js';
+	import { ccrRestrictionFor } from '#lib/models/positionAssessment.js';
 	import { GAS_DEPOSIT_ETH } from '#lib/validation/balance.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import { poll } from '#lib/utils/reactive/poll.js';
@@ -167,9 +167,9 @@
 	const ccrBlock = $derived(
 		latestDebt === null
 			? null
-			: ccrRestriction(
+			: ccrRestrictionFor(
 					'close',
-					safetyMode.getBranchTotals(loanData.branchId),
+					loanData.branchId,
 					{ collDecrease: latestDebt.entireColl, debtDecrease: latestDebt.entireDebt },
 					{ shutDown: shutdown.isBranchShutdown(loanData.branchId) }
 				)

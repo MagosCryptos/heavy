@@ -478,6 +478,25 @@ describe('loan leverage page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// Levering down only lowers the risk the loan carries, so it isn't held
+	// back for the risk it still has: nothing is asked of a loan already there
+	it(
+		'never holds a lever down back for risk, whatever the swap returns',
+		async () => {
+			// 10 ETH against 15,000 BOLD at $2,000 is 4x. To 3x sells 2.5 ETH, and a
+			// swap that returns 2,400 BOLD leaves 12,600 against $15,000: 84%, at risk
+			mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 2400n * E18, priceImpact: 0 });
+
+			const target = await mountPage(makeTrove({ debt: 15_000n * E18 }));
+			setLeverage(target, '3');
+
+			await vi.waitFor(() => expect(adjustButton(target).disabled).toBe(false), QUOTE_WAIT);
+			expect(stat(target, 'Debt')).toBe('12,600.00 BOLD');
+			expect(target.textContent).not.toContain('I understand the liquidation risk');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// The page took the subgraph's mightBeLeveraged flag as the rule, and 23
 	// of 40 recent loans without it had the zapper as receiver
 	it(

@@ -20,7 +20,7 @@
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { buildLoanView } from '#lib/models/loanView.js';
 	import { formatNumber, formatTvl, formatCompact } from '#lib/utils/format.js';
-	import { getBranchMCR } from '#lib/internals/protocol/rules.js';
+	import { maxLtvLabel } from '#lib/models/positionAssessment.js';
 	import { findBranch } from '#lib/internals/protocol/deployment.js';
 	import { httpsUrl } from '#lib/utils/safeUrl.js';
 	import { airdropVaultList } from '#lib/models/airdropVaults.svelte.js';
@@ -107,7 +107,7 @@
 	// Max LTV is the inverse of the branch's MCR, the one every page uses
 	function formatMaxLtv(symbol: CollateralSymbol): string {
 		const branch = findBranch(symbol);
-		return branch ? `${(100 / getBranchMCR(branch.id)).toFixed(1)}%` : '—';
+		return branch ? maxLtvLabel(branch.id) : '—';
 	}
 
 	// A branch's debt as the chain said it, or — while it is unread

@@ -3,7 +3,7 @@
 	import { Amount, RiskBadge, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
-	import { wallet, prices, safetyMode, protocolStats, delegates } from '#lib/stores/index.js';
+	import { wallet, prices, protocolStats, delegates } from '#lib/stores/index.js';
 	import type { Address, CollateralSymbol, Delegate, Loan } from '#lib/types/index.js';
 	import {
 		txContext,
@@ -18,11 +18,8 @@
 		type RemoveFromBatchRequest
 	} from '#lib/transactions/index.js';
 	import { predictedUpfrontFee } from '#lib/models/upfrontFee.svelte.js';
-	import {
-		ccrRestriction,
-		getRedemptionRisk,
-		secondsUntilRateAdjFree
-	} from '#lib/internals/protocol/rules.js';
+	import { ccrRestrictionFor } from '#lib/models/positionAssessment.js';
+	import { getRedemptionRisk, secondsUntilRateAdjFree } from '#lib/internals/protocol/rules.js';
 	import {
 		parseRatePercent,
 		formatRatePercent,
@@ -257,7 +254,7 @@
 	);
 	const ccrBlock = $derived(
 		hasTrove && !isZombie && chargesFee
-			? ccrRestriction('fee', safetyMode.getBranchTotals(loan.branchId), {
+			? ccrRestrictionFor('fee', loan.branchId, {
 					upfrontFee: upfrontFee.current ?? 0n
 				})
 			: null

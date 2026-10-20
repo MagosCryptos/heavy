@@ -13,7 +13,7 @@
 	} from '#lib/components/forms/index.js';
 	import { Amount, RiskBadge, StalePriceNote } from '#lib/components/display/index.js';
 	import { Button, Alert } from '#lib/components/ui/index.js';
-	import { wallet, prices, shutdown, liquityStats, safetyMode } from '#lib/stores/index.js';
+	import { wallet, prices, shutdown, liquityStats } from '#lib/stores/index.js';
 	import {
 		txContext,
 		FlowAction,
@@ -25,15 +25,7 @@
 	import { findBranch } from '#lib/internals/protocol/deployment.js';
 	import { maxUint256 } from 'viem';
 	import type { CollateralSymbol } from '#lib/types/index.js';
-	import {
-		ccrRestriction,
-		getBranchMCR,
-		getLiquidationPrice,
-		getLoanDetails,
-		getLtv,
-		getPositionRisk,
-		toRiskBadgeLevel
-	} from '#lib/internals/protocol/rules.js';
+	import { assessPosition, ccrRestrictionFor } from '#lib/models/positionAssessment.js';
 	import {
 		meetsMinDebt,
 		isBelowBatchFloor,
@@ -115,32 +107,18 @@
 	// Nothing to assess until a deposit is typed. A deposit of 0 against debt
 	// is liquidatable, not "low".
 	const hasDeposit = $derived(deposit.wei !== null);
-	const mcr = $derived(getBranchMCR(branchId));
-	const ltv = $derived.by(() => {
-		const fraction =
-			collateralPrice !== null ? getLtv(deposit.number, debtValue, collateralPrice) : null;
-		return fraction === null ? null : fraction * 100;
-	});
-	// null without a deposit and a debt: shown as —, not as a price of $0.00
-	const liquidationPrice = $derived(getLiquidationPrice(deposit.number, debtValue, mcr));
-	const riskLevel = $derived.by(() => {
-		if (!hasDeposit) return null;
-		const risk = getPositionRisk(deposit.number, debtValue, collateralPrice, branchId);
-		return risk === null ? null : toRiskBadgeLevel(risk);
-	});
-
 	// Protocol-correct loan status (healthy / at-risk / liquidatable /
 	// underwater) from the shared risk model — drives the acknowledgment gate
 	// below and mirrors the reference frontend's agreeToLiquidationRisk flow.
-	const loanDetails = $derived(
-		getLoanDetails({
-			deposit: hasDeposit ? deposit.number : null,
-			debt: debtValue || null,
-			minCollRatio: mcr,
-			collPrice: collateralPrice
+	const position = $derived(
+		assessPosition({
+			branchId,
+			collateral: hasDeposit ? deposit.number : null,
+			debt: debtValue,
+			price: collateralPrice
 		})
 	);
-	const status = $derived(loanDetails.status);
+	const status = $derived(position.status);
 	let acknowledged = $state(false);
 
 	// Delegating opens the trove into a batch, which the protocol holds to
@@ -155,7 +133,7 @@
 	// the loan is judged without it; the simulation is the backstop.
 	const ccrBlock = $derived(
 		deposit.wei !== null && deposit.wei > 0n && borrowWei !== null && borrowWei > 0n
-			? ccrRestriction('open', safetyMode.getBranchTotals(branchId), {
+			? ccrRestrictionFor('open', branchId, {
 					collIncrease: deposit.wei,
 					debtIncrease: borrowWei,
 					upfrontFee: upfrontFee.current ?? 0n
@@ -294,8 +272,8 @@
 				<div class="summary-item">
 					<span class="summary-label">Loan to Value (LTV)</span>
 					<span class="summary-value">
-						{#if ltv !== null}
-							<Amount value={ltv} decimals={1} suffix="%" />
+						{#if position.ltv !== null}
+							<Amount value={position.ltv} decimals={1} suffix="%" />
 						{:else}
 							—
 						{/if}
@@ -304,7 +282,7 @@
 				<div class="summary-item">
 					<span class="summary-label">Liquidation Price</span>
 					<span class="summary-value">
-						<Amount value={liquidationPrice} prefix="$" decimals={2} />
+						<Amount value={position.liquidationPrice} prefix="$" decimals={2} />
 						<StalePriceNote symbol={collateral as CollateralSymbol} />
 					</span>
 				</div>
@@ -326,8 +304,8 @@
 				</div>
 				<div class="summary-item">
 					<span class="summary-label">Risk Level</span>
-					{#if riskLevel !== null}
-						<RiskBadge level={riskLevel} kind="liquidation" />
+					{#if position.riskLevel !== null}
+						<RiskBadge level={position.riskLevel} kind="liquidation" />
 					{:else}
 						<span class="summary-value">—</span>
 					{/if}

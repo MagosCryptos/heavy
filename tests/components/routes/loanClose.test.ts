@@ -141,7 +141,10 @@ describe('close loan tab', () => {
 					},
 					prices: { getPrice: () => 2000 },
 					troves: { fetchLiveData: vi.fn() },
-					safetyMode: { getBranchTotals: () => branchTotals },
+					// The loan is on branch 1: another branch's totals say nothing about it
+					safetyMode: {
+						getBranchTotals: (branchId: number) => (branchId === 1 ? branchTotals : null)
+					},
 					shutdown: { isBranchShutdown: () => isShutdown }
 				}) satisfies StoresMock
 		);

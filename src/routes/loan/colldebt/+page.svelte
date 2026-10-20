@@ -3,18 +3,10 @@
 	import { Amount, RiskBadge, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Tabs, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
-	import { wallet, prices, safetyMode } from '#lib/stores/index.js';
+	import { wallet, prices } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
-	import {
-		ccrRestriction,
-		getBranchMCR,
-		getLiquidationPrice,
-		getLoanDetails,
-		getLtv,
-		getMinCollateralRatio,
-		getPositionRisk,
-		toRiskBadgeLevel
-	} from '#lib/internals/protocol/rules.js';
+	import { getMinCollateralRatio } from '#lib/internals/protocol/rules.js';
+	import { assessPosition, ccrRestrictionFor } from '#lib/models/positionAssessment.js';
 	import {
 		meetsMinDebt,
 		meetsMinCollateralRatio,
@@ -116,16 +108,23 @@
 	const newCollateralValue = $derived(
 		collateralPrice !== null ? newCollateral * collateralPrice : null
 	);
-	// LTV in percent; null without a price, or with no collateral left
-	const ltvPercent = (collateral: number, debt: number) => {
-		const fraction = collateralPrice !== null ? getLtv(collateral, debt, collateralPrice) : null;
-		return fraction === null ? null : fraction * 100;
-	};
-	const newLtv = $derived(ltvPercent(newCollateral, newDebt));
-	const mcr = $derived(getBranchMCR(loan.branchId));
-	const newLiquidationPrice = $derived(getLiquidationPrice(newCollateral, newDebt, mcr));
-	const currentLiquidationPrice = $derived(
-		getLiquidationPrice(currentLoan.collateral, currentLoan.debt, mcr)
+	// The loan before and after the change on screen. Withdrawing all the
+	// collateral against debt is liquidatable, not "low".
+	const positionNow = $derived(
+		assessPosition({
+			branchId: loan.branchId,
+			collateral: currentLoan.collateral,
+			debt: currentLoan.debt,
+			price: collateralPrice
+		})
+	);
+	const positionAfter = $derived(
+		assessPosition({
+			branchId: loan.branchId,
+			collateral: newCollateral,
+			debt: newDebt,
+			price: collateralPrice
+		})
 	);
 
 	// The position before and after, exact from the trove's own amounts. The
@@ -145,36 +144,14 @@
 		return mode === 'add' ? trove.debt + change + (upfrontFee.current ?? 0n) : trove.debt - change;
 	});
 
-	// The same MCR-relative scale as the rest of the app. Withdrawing all the
-	// collateral against debt is liquidatable, not "low".
-	const riskLevel = $derived.by(() => {
-		const risk = getPositionRisk(newCollateral, newDebt, collateralPrice, loan.branchId);
-		return risk === null ? null : toRiskBadgeLevel(risk);
-	});
-	const currentRiskLevel = $derived.by(() => {
-		const risk = getPositionRisk(
-			currentLoan.collateral,
-			currentLoan.debt,
-			collateralPrice,
-			loan.branchId
-		);
-		return risk === null ? null : toRiskBadgeLevel(risk);
-	});
-
 	// Borrowing or withdrawing into the at-risk zone asks for the same
 	// acknowledgment as opening there. A change that lowers the LTV isn't held
 	// back for it; a position past liquidation is refused either way.
-	const status = $derived(
-		getLoanDetails({
-			deposit: newCollateral,
-			debt: newDebt || null,
-			minCollRatio: mcr,
-			collPrice: collateralPrice
-		}).status
-	);
-	const currentLtv = $derived(ltvPercent(currentLoan.collateral, currentLoan.debt));
+	const status = $derived(positionAfter.status);
 	const raisesRisk = $derived(
-		newLtv === null || currentLtv === null ? newDebt > 0 : newLtv > currentLtv
+		positionAfter.ltv === null || positionNow.ltv === null
+			? newDebt > 0
+			: positionAfter.ltv > positionNow.ltv
 	);
 	// Removing more than the loan holds has its own message; it isn't an
 	// "underwater" position
@@ -283,9 +260,9 @@
 	// pushes the branch under CCR.
 	const ccrBlock = $derived(
 		hasTrove && hasAnyChange && !hasInvalidInput
-			? ccrRestriction(
+			? ccrRestrictionFor(
 					'adjust',
-					safetyMode.getBranchTotals(loan.branchId),
+					loan.branchId,
 					mode === 'add'
 						? {
 								collIncrease: collateralWei ?? 0n,
@@ -419,31 +396,31 @@
 		{/if}
 		<ValueUpdate label="LTV">
 			{#snippet before()}
-				<Amount value={currentLtv} decimals={1} suffix="%" />
+				<Amount value={positionNow.ltv} decimals={1} suffix="%" />
 			{/snippet}
 			{#snippet after()}
-				<Amount value={newLtv} decimals={1} suffix="%" />
+				<Amount value={positionAfter.ltv} decimals={1} suffix="%" />
 			{/snippet}
 		</ValueUpdate>
 		<ValueUpdate label="Liquidation Price">
 			{#snippet before()}
-				<Amount value={currentLiquidationPrice} prefix="$" decimals={0} />
+				<Amount value={positionNow.liquidationPrice} prefix="$" decimals={0} />
 			{/snippet}
 			{#snippet after()}
-				<Amount value={newLiquidationPrice} prefix="$" decimals={0} />
+				<Amount value={positionAfter.liquidationPrice} prefix="$" decimals={0} />
 			{/snippet}
 		</ValueUpdate>
 		<ValueUpdate label="Risk Level">
 			{#snippet before()}
-				{#if currentRiskLevel !== null}
-					<RiskBadge level={currentRiskLevel} kind="liquidation" brief />
+				{#if positionNow.riskLevel !== null}
+					<RiskBadge level={positionNow.riskLevel} kind="liquidation" brief />
 				{:else}
 					—
 				{/if}
 			{/snippet}
 			{#snippet after()}
-				{#if riskLevel !== null}
-					<RiskBadge level={riskLevel} kind="liquidation" brief />
+				{#if positionAfter.riskLevel !== null}
+					<RiskBadge level={positionAfter.riskLevel} kind="liquidation" brief />
 				{:else}
 					—
 				{/if}

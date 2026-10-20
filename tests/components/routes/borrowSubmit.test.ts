@@ -587,6 +587,21 @@ describe('borrow form: typed amounts to calldata', () => {
 
 		describe('risk', () => {
 			it(
+				'judges nothing until a deposit is typed, and calls a deposit of 0 against debt liquidatable',
+				async () => {
+					const target = await mountPage();
+					fill(target, ['', '2157', '5']);
+					await tick();
+					expect(target.textContent).not.toContain('Liquidation Risk');
+
+					fill(target, ['0', '2157', '5']);
+					await vi.waitFor(() => expect(target.textContent).toContain('Liquidation Risk'));
+					expect(submitButton(target).disabled).toBe(true);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			it(
 				'needs the risk acknowledged for a loan that is only at risk',
 				async () => {
 					const target = await mountPage();

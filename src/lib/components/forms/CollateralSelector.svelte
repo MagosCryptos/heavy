@@ -4,7 +4,7 @@
 	import Icon from '../ui/Icon.svelte';
 	import { liquityStats } from '#lib/stores/index.js';
 	import { findBranch } from '#lib/internals/protocol/deployment.js';
-	import { getBranchMCR } from '#lib/internals/protocol/rules.js';
+	import { maxLtvLabel } from '#lib/models/positionAssessment.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 
 	interface Collateral {
@@ -32,7 +32,7 @@
 	// reciprocal of the branch's minimum collateral ratio
 	function maxLtvOf(symbol: string): string | undefined {
 		const branch = findBranch(symbol.toUpperCase());
-		return branch ? `${(100 / getBranchMCR(branch.id)).toFixed(1)}%` : undefined;
+		return branch ? maxLtvLabel(branch.id) : undefined;
 	}
 
 	let {

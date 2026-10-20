@@ -14,7 +14,7 @@
 	} from '#lib/components/forms/index.js';
 	import { Amount, RiskBadge, StalePriceNote } from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
-	import { wallet, prices, shutdown, liquityStats, safetyMode } from '#lib/stores/index.js';
+	import { wallet, prices, shutdown, liquityStats } from '#lib/stores/index.js';
 	import {
 		txContext,
 		FlowAction,
@@ -28,17 +28,13 @@
 	import { CollateralDeposit, RateChoice } from '#lib/models/openLoan.svelte.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import {
-		ccrRestriction,
 		getBranchMCR,
-		getLiquidationPrice,
 		getLiquidationPriceFromLeverage,
-		getLoanDetails,
 		getMaxLeverageFactor,
-		getPositionRisk,
 		LEVERAGE_FACTOR_MIN,
-		roundLeverageFactor,
-		toRiskBadgeLevel
+		roundLeverageFactor
 	} from '#lib/internals/protocol/rules.js';
+	import { assessPosition, ccrRestrictionFor } from '#lib/models/positionAssessment.js';
 	import {
 		meetsMinDebt,
 		isBelowBatchFloor,
@@ -150,15 +146,17 @@
 	const debtWei = $derived(borrowedWei + (upfrontFee.current ?? 0n));
 	const debtAmount = $derived(toFloat(debtWei));
 
-	// null without a deposit and a debt: shown as —, not as a price of $0.00
-	const liquidationPrice = $derived(getLiquidationPrice(totalExposure, debtAmount, minCollRatio));
+	// The previewed position, over its total exposure as collateral
+	const position = $derived(
+		assessPosition({ branchId, collateral: totalExposure, debt: debtAmount, price: livePrice })
+	);
 	// What the liquidation-price field shows: the previewed position's, or,
 	// before a deposit is typed, the one the chosen leverage implies
 	const fieldLiquidationPrice = $derived(
 		!hasPrice
 			? null
 			: depositBigInt > 0n
-				? liquidationPrice
+				? position.liquidationPrice
 				: getLiquidationPriceFromLeverage(leverageFactor, collateralPrice, minCollRatio)
 	);
 
@@ -167,24 +165,10 @@
 		totalExposure * collateralPrice > 0 ? debtAmount / (totalExposure * collateralPrice) : 0
 	);
 
-	// null without a price, rather than a "low" read off a price of 0
-	const riskLevel = $derived.by(() => {
-		const risk = getPositionRisk(totalExposure, debtAmount, livePrice, branchId);
-		return risk === null ? null : toRiskBadgeLevel(risk);
-	});
-
 	// Protocol-correct loan status for the leveraged position (uses total
 	// exposure as the collateral), driving the acknowledgment gate below and
 	// mirroring the reference LeverageScreen's agreeToLiquidationRisk flow.
-	const loanDetails = $derived(
-		getLoanDetails({
-			deposit: totalExposure || null,
-			debt: debtAmount || null,
-			minCollRatio,
-			collPrice: livePrice
-		})
-	);
-	const status = $derived(loanDetails.status);
+	const status = $derived(position.status);
 	let acknowledged = $state(false);
 
 	// Delegating opens the trove into a batch, which the protocol holds to
@@ -213,7 +197,7 @@
 		} catch {
 			return null;
 		}
-		return ccrRestriction('open', safetyMode.getBranchTotals(branchId), {
+		return ccrRestrictionFor('open', branchId, {
 			collIncrease,
 			debtIncrease: borrowedWei,
 			upfrontFee: upfrontFee.current ?? 0n
@@ -283,7 +267,10 @@
 					{ label: 'Loan to value', value: `${formatNumber(ltv * 100, 1)}%` },
 					{
 						label: 'Liquidation price',
-						value: liquidationPrice === null ? '—' : `$${formatNumber(liquidationPrice)}`
+						value:
+							position.liquidationPrice === null
+								? '—'
+								: `$${formatNumber(position.liquidationPrice)}`
 					}
 				],
 				// The deposit stayed in the form after the position opened, one
@@ -409,7 +396,7 @@
 					<div class="summary-item">
 						<span class="summary-label">Liquidation Price</span>
 						<span class="summary-value">
-							<Amount value={liquidationPrice} prefix="$" decimals={2} />
+							<Amount value={position.liquidationPrice} prefix="$" decimals={2} />
 							<StalePriceNote symbol={branch.symbol} />
 						</span>
 					</div>
@@ -451,8 +438,8 @@
 					</div>
 					<div class="summary-item">
 						<span class="summary-label">Risk Level</span>
-						{#if riskLevel !== null}
-							<RiskBadge level={riskLevel} kind="liquidation" />
+						{#if position.riskLevel !== null}
+							<RiskBadge level={position.riskLevel} kind="liquidation" />
 						{:else}
 							<span class="summary-value">—</span>
 						{/if}
