@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { MatchedQuote } from '#lib/leverage/matchedQuote.svelte.js';
+import { MatchedQuote } from '#lib/models/matchedQuote.svelte.js';
 import { InsufficientLiquidityError } from '#lib/leverage/quotes.js';
 
 /**

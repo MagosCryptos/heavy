@@ -46,8 +46,7 @@
 		getLiquidationPriceFromLeverage,
 		roundLeverageFactor
 	} from '#lib/utils/protocol/leverage.js';
-	import { calculateLeverageParams } from '#lib/leverage/quotes.js';
-	import { MatchedQuote } from '#lib/leverage/matchedQuote.svelte.js';
+	import { openLeverageQuote } from '#lib/models/leverageQuotes.js';
 	import { parseEther, maxUint256 } from 'viem';
 
 	const collateralParam = $derived(page.params.collateral?.toUpperCase() ?? 'ETH');
@@ -103,16 +102,14 @@
 	// into at-risk with the preview still saying healthy. Each quote carries
 	// the inputs it was taken for, and only one that still matches the form
 	// is submitted.
-	const quote = new MatchedQuote({
-		inputs: () => ({ deposit: depositBigInt, leverage: leverageFactor, branchId }),
-		wanted: () =>
+	const quote = openLeverageQuote(
+		() => ({ deposit: depositBigInt, leverage: leverageFactor, branchId }),
+		() =>
 			depositBigInt > 0n &&
 			!isShutdown &&
 			leverageFactor >= LEVERAGE_FACTOR_MIN &&
-			leverageFactor <= maxLeverage,
-		take: ({ deposit: amount, leverage, branchId: bid }) =>
-			calculateLeverageParams(amount, leverage, bid)
-	});
+			leverageFactor <= maxLeverage
+	);
 	const currentQuote = $derived(quote.current);
 	// The oracle figures stand in until the quote is in
 	const isEstimate = $derived(currentQuote === null);

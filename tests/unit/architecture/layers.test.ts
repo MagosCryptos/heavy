@@ -32,6 +32,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'earn',
 		'governance',
 		'legacy',
+		'leverage',
 		'sbold',
 		'stores',
 		'troves',

@@ -16,8 +16,7 @@
 		getMaxLeverageFactor,
 		calculateLeverageFromPosition
 	} from '#lib/utils/protocol/leverage.js';
-	import { quoteLeverageChange } from '#lib/leverage/index.js';
-	import { MatchedQuote } from '#lib/leverage/matchedQuote.svelte.js';
+	import { leverageChangeQuote } from '#lib/models/leverageQuotes.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import {
 		getBranchMCR,
@@ -122,17 +121,15 @@
 	// price and depth decide it. Each quote carries the loan and the change it
 	// was taken for, and only one that still matches is submitted, so nothing
 	// read after an await can pair one loan's flash loan with another's.
-	const quote = new MatchedQuote({
-		inputs: () => ({
+	const quote = leverageChangeQuote(
+		() => ({
 			branchId: loan.branchId,
 			troveId: loan.troveId,
 			direction,
 			flashLoanAmount
 		}),
-		wanted: () => canAdjust && hasSignificantChange && flashLoanAmount !== 0n,
-		take: ({ direction: dir, flashLoanAmount: amount, branchId: bid }) =>
-			quoteLeverageChange(dir, amount, bid)
-	});
+		() => canAdjust && hasSignificantChange && flashLoanAmount !== 0n
+	);
 	const currentQuote = $derived(quote.current);
 	// The oracle figures stand in until the quote is in
 	const isEstimate = $derived(currentQuote === null);

@@ -15,8 +15,7 @@
 		type CloseLeverageRequest
 	} from '#lib/transactions/index.js';
 	import { getLatestTroveData } from '#lib/troves/troveData.js';
-	import { quoteExactOutput } from '#lib/leverage/quotes.js';
-	import { applySlippage } from '#lib/utils/protocol/leverage.js';
+	import { quoteCloseFromCollateral } from '#lib/models/leverageQuotes.js';
 	import { toFloat } from '#lib/utils/decimal.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
@@ -27,12 +26,6 @@
 	import { formatNumber } from '#lib/utils/format.js';
 	import { ccrRestriction } from '#lib/utils/protocol/ccr.js';
 	import { poll } from '#lib/utils/reactive/poll.js';
-
-	// Extra BOLD requested from the collateral swap above the exact debt so a
-	// small price move between quote and execution still covers the debt.
-	// Matches the reference frontend's LEVERAGE_SLIPPAGE_TOLERANCE (0.05%);
-	// any surplus BOLD is refunded to the user by the zapper.
-	const CLOSE_SLIPPAGE_TOLERANCE = 0.0005;
 
 	// Get loan context from layout
 	const loanContext = getLoanContext();
@@ -109,12 +102,7 @@
 			const debt = latestDebt.entireDebt;
 			const coll = latestDebt.entireColl;
 			const branchId = loanData.branchId;
-			return async () => {
-				const outputAmount = applySlippage(debt, CLOSE_SLIPPAGE_TOLERANCE, true);
-				const flashLoanAmount = await quoteExactOutput(outputAmount, true, branchId);
-				if (flashLoanAmount >= coll) return 'unviable' as const;
-				return { flashLoanAmount, minCollateral: coll - flashLoanAmount };
-			};
+			return () => quoteCloseFromCollateral(debt, coll, branchId);
 		},
 		{ label: 'quote collateral-repay close', keepWhileLoading: true }
 	);
@@ -227,13 +215,17 @@
 			if (repayFromCollateral) {
 				// Re-quote at submit time so the flash-loan size reflects the
 				// current pool price, not a stale on-mount reading
-				const outputAmount = applySlippage(latest.entireDebt, CLOSE_SLIPPAGE_TOLERANCE, true);
-				const flashLoanAmount = await quoteExactOutput(outputAmount, true, loanData.branchId);
-				if (flashLoanAmount >= latest.entireColl) {
+				const requote = await quoteCloseFromCollateral(
+					latest.entireDebt,
+					latest.entireColl,
+					loanData.branchId
+				);
+				if (requote === 'unviable') {
 					closeError =
 						'This position cannot be closed from its collateral — the debt is worth more than the collateral. Repay with BOLD instead.';
 					return;
 				}
+				const { flashLoanAmount } = requote;
 				const request: CloseLeverageRequest = {
 					flowId: 'closeLeverage',
 					account,

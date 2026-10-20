@@ -1,0 +1,67 @@
+// The swap quotes behind the leverage forms and the close page, so a page
+// asks for the quote it needs and not for the reader that takes it.
+
+import {
+	calculateLeverageParams,
+	quoteExactOutput,
+	quoteLeverageChange
+} from '#lib/leverage/quotes.js';
+import { applySlippage } from '#lib/utils/protocol/leverage.js';
+import type { BranchId } from '#lib/types/index.js';
+import { MatchedQuote } from './matchedQuote.svelte.js';
+
+/**
+ * The quote for opening a leveraged position, taken as the form changes. Create
+ * during component initialisation.
+ */
+export function openLeverageQuote<
+	Inputs extends { deposit: bigint; leverage: number; branchId: BranchId }
+>(inputs: () => Inputs, wanted: () => boolean) {
+	return new MatchedQuote<Inputs, Awaited<ReturnType<typeof calculateLeverageParams>>>({
+		inputs,
+		wanted,
+		take: ({ deposit, leverage, branchId }) => calculateLeverageParams(deposit, leverage, branchId)
+	});
+}
+
+/**
+ * The quote for levering a loan up or down by a flash-loan amount, taken as the
+ * slider moves. Create during component initialisation.
+ */
+export function leverageChangeQuote<
+	Inputs extends {
+		direction: Parameters<typeof quoteLeverageChange>[0];
+		flashLoanAmount: bigint;
+		branchId: BranchId;
+	}
+>(inputs: () => Inputs, wanted: () => boolean) {
+	return new MatchedQuote<Inputs, Awaited<ReturnType<typeof quoteLeverageChange>>>({
+		inputs,
+		wanted,
+		take: ({ direction, flashLoanAmount, branchId }) =>
+			quoteLeverageChange(direction, flashLoanAmount, branchId)
+	});
+}
+
+// Extra BOLD requested from the collateral swap above the exact debt so a
+// small price move between quote and execution still covers the debt.
+// Matches the reference frontend's LEVERAGE_SLIPPAGE_TOLERANCE (0.05%);
+// any surplus BOLD is refunded to the user by the zapper.
+const CLOSE_SLIPPAGE_TOLERANCE = 0.0005;
+
+/**
+ * What closing from the loan's collateral would take: the collateral to
+ * flash-loan (the exchange's quote for the debt plus slippage) and the
+ * collateral left for the user. 'unviable' means the debt is worth more
+ * collateral than the trove holds, so it can't be closed this way.
+ */
+export async function quoteCloseFromCollateral(
+	debt: bigint,
+	coll: bigint,
+	branchId: BranchId
+): Promise<'unviable' | { flashLoanAmount: bigint; minCollateral: bigint }> {
+	const outputAmount = applySlippage(debt, CLOSE_SLIPPAGE_TOLERANCE, true);
+	const flashLoanAmount = await quoteExactOutput(outputAmount, true, branchId);
+	if (flashLoanAmount >= coll) return 'unviable';
+	return { flashLoanAmount, minCollateral: coll - flashLoanAmount };
+}

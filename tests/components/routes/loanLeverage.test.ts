@@ -167,8 +167,8 @@ describe('loan leverage page', () => {
 			predictAdjustTroveUpfrontFee: vi.fn().mockResolvedValue(0n)
 		}));
 
-		vi.doMock('#lib/leverage/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/leverage/index.js')>()),
+		vi.doMock('#lib/leverage/quotes.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/leverage/quotes.js')>()),
 			quoteLeverageChange: mockQuoteLeverageChange
 		}));
 	});
@@ -571,7 +571,7 @@ describe('loan leverage page', () => {
 		"says when the exchange can't fill the change, and can't be submitted",
 		async () => {
 			// The class the page sees: modules are reset for every test
-			const { InsufficientLiquidityError } = await import('#lib/leverage/index.js');
+			const { InsufficientLiquidityError } = await import('#lib/leverage/quotes.js');
 			mockQuoteLeverageChange.mockRejectedValue(new InsufficientLiquidityError());
 
 			const target = await mountPage();
