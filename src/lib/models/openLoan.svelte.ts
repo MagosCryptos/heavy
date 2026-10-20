@@ -15,8 +15,8 @@ import {
 	isInvalidNumber,
 	INVALID_NUMBER_MESSAGE
 } from '#lib/utils/decimal.js';
-import { depositError, lacksGasDeposit, maxDepositInput } from '#lib/validation/balance.js';
-import { isValidInterestRate } from '#lib/validation/position.js';
+import { depositError, lacksGasDeposit, maxDepositInput } from './balanceChecks.js';
+import { isValidInterestRate } from './positionChecks.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 
 /** The collateral typed into an open form, and what the wallet allows of it */

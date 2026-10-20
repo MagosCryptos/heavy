@@ -34,7 +34,7 @@
 		isValidInterestRate,
 		isBelowBatchFloor,
 		batchCollateralRatioMessage
-	} from '#lib/validation/position.js';
+	} from '#lib/models/positionChecks.js';
 	import { getLoanContext } from '../+layout.svelte';
 
 	// Get loan context from layout

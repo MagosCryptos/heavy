@@ -37,7 +37,7 @@
 		exceedsBalance,
 		insufficientBalanceMessage,
 		exceedsPositionMessage
-	} from '#lib/validation/balance.js';
+	} from '#lib/models/balanceChecks.js';
 	import { formatEther } from 'viem';
 	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 

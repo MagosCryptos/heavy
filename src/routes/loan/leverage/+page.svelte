@@ -23,7 +23,7 @@
 		batchCollateralRatioMessage,
 		isPastLiquidation,
 		riskAllowsSubmit
-	} from '#lib/validation/position.js';
+	} from '#lib/models/positionChecks.js';
 	import { toFloat } from '#lib/utils/decimal.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import { maxUint256 } from 'viem';

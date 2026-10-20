@@ -6,7 +6,7 @@ import { formatEther } from 'viem';
 import { wallet } from '#lib/stores/index.js';
 import { walletBoldBalance } from './balances.svelte.js';
 import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
-import { insufficientBalanceMessage } from '#lib/validation/balance.js';
+import { insufficientBalanceMessage } from './balanceChecks.js';
 
 export class RedeemAmount {
 	/** What the user typed */

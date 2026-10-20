@@ -9,7 +9,7 @@ import {
 	lacksGasDeposit,
 	ETH_MAX_RESERVE,
 	GAS_DEPOSIT_MESSAGE
-} from '#lib/validation/balance.js';
+} from '#lib/models/balanceChecks.js';
 
 describe('exceedsBalance', () => {
 	it('flags an amount above the balance, and not one equal to it', () => {

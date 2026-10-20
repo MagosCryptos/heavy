@@ -22,7 +22,7 @@
 	import { readBoldBalance, walletBoldBalance } from '#lib/models/balances.svelte.js';
 	import { isWethBranch } from '#lib/models/deployment.js';
 	import { ccrRestrictionFor } from '#lib/models/positionAssessment.js';
-	import { GAS_DEPOSIT_ETH } from '#lib/validation/balance.js';
+	import { GAS_DEPOSIT_ETH } from '#lib/models/balanceChecks.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import { poll } from '#lib/utils/reactive/poll.js';
 

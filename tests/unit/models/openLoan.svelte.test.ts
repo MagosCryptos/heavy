@@ -3,7 +3,7 @@ import { flushSync } from 'svelte';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 import { invalidate } from '#lib/utils/reactive/invalidation.js';
-import { GAS_DEPOSIT_MESSAGE } from '#lib/validation/balance.js';
+import { GAS_DEPOSIT_MESSAGE } from '#lib/models/balanceChecks.js';
 
 /**
  * What the borrow and multiply forms share (backlog N45): the collateral

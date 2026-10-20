@@ -13,8 +13,8 @@
 		MIN_DEBT_BOLD,
 		batchCollateralRatioMessage,
 		riskAllowsSubmit
-	} from '#lib/validation/position.js';
-	import { exceedsBalance, insufficientBalanceMessage } from '#lib/validation/balance.js';
+	} from '#lib/models/positionChecks.js';
+	import { exceedsBalance, insufficientBalanceMessage } from '#lib/models/balanceChecks.js';
 	import { walletBoldBalance, walletCollateralBalance } from '#lib/models/balances.svelte.js';
 	import {
 		txContext,

@@ -32,8 +32,8 @@
 		batchCollateralRatioMessage,
 		isPastLiquidation,
 		riskAllowsSubmit
-	} from '#lib/validation/position.js';
-	import { GAS_DEPOSIT_MESSAGE } from '#lib/validation/balance.js';
+	} from '#lib/models/positionChecks.js';
+	import { GAS_DEPOSIT_MESSAGE } from '#lib/models/balanceChecks.js';
 	import {
 		parseDecimal,
 		toFloat,

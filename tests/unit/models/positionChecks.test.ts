@@ -12,7 +12,7 @@ import {
 	MIN_DEBT_BOLD,
 	MIN_INTEREST_RATE_PCT,
 	MAX_INTEREST_RATE_PCT
-} from '#lib/validation/position.js';
+} from '#lib/models/positionChecks.js';
 
 describe('isValidInterestRate', () => {
 	it('accepts the inclusive bounds 0.5% and 250%', () => {

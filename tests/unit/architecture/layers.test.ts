@@ -14,9 +14,8 @@ import { sources, specifiers } from './sources';
  *
  * Read it bottom up: a directory may import the ones it lists and nothing
  * else. Every `internals/<name>` is a layer of its own, and no route or
- * component imports any of them (internals.test.ts), bar the interim list
- * there. `internals/protocol` holds the protocol's rules and the deployment's
- * facts, and the readers import it, never the reverse.
+ * component imports any of them (internals.test.ts). `internals/protocol`
+ * holds the protocol's rules, and the readers import it, never the reverse.
  * `components` is the app shell and may import the rest, and `src/config` is
  * a leaf nothing in it imports from src/lib.
  */
@@ -28,7 +27,6 @@ const MAY_IMPORT: Record<string, string[]> = {
 	'internals/web3': ['internals/abi', 'types', 'utils'],
 	'internals/protocol': ['types', 'utils'],
 	'internals/graphql': ['internals/web3', 'types', 'utils'],
-	validation: ['internals/protocol', 'types', 'utils'],
 	'internals/earn': ['internals/web3', 'types', 'utils'],
 	'internals/governance': [
 		'internals/abi',
@@ -86,8 +84,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'stores',
 		'transactions',
 		'types',
-		'utils',
-		'validation'
+		'utils'
 	]
 };
 

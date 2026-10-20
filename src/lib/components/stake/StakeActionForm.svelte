@@ -19,7 +19,7 @@
 		exceedsBalance,
 		insufficientBalanceMessage,
 		exceedsPositionMessage
-	} from '#lib/validation/balance.js';
+	} from '#lib/models/balanceChecks.js';
 	import type { Address } from '#lib/types/index.js';
 	import { formatEther } from 'viem';
 	import {
