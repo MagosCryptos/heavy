@@ -220,6 +220,14 @@ export interface UserAllocation {
 	vetoOffset: bigint;
 }
 
+// LQTY put behind one initiative: for it, or against it
+export interface InitiativeAllocation {
+	initiative: Address;
+	vote: Vote;
+	// Raw LQTY (18 decimals); an allocation of 0 is left out of the call
+	amount: bigint;
+}
+
 export interface GovernanceUserState {
 	unallocatedLQTY: bigint;
 	unallocatedOffset: bigint;

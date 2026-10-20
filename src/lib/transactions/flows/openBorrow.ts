@@ -6,7 +6,7 @@ import { getBranch, isWethBranch } from '#lib/internals/web3/env.js';
 import { sendChecked } from '../write.js';
 import { getOpenTroveHints } from '#lib/internals/troves/hints.js';
 import { approvalSteps } from '../approvals.js';
-import { getLeverageZapper } from '../zapper.js';
+import { getLeverageZapper } from '#lib/internals/troves/zapper.js';
 import { withOwnerIndexRetry } from '../retry.js';
 import { findFreeOwnerIndex } from '#lib/internals/troves/ownerIndex.js';
 import { ETH_GAS_COMPENSATION } from '#lib/internals/protocol/rules.js';

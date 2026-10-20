@@ -14,24 +14,6 @@ import type {
 } from '../types.js';
 
 /**
- * Decide whether a stability-pool withdraw should claim collateral gains.
- *
- * A full exit (withdraw == entire deposit) must force the claim: otherwise the
- * pending collateral gain is stashed and, with the deposit at 0, becomes
- * unclaimable via withdrawFromSP (it reverts _requireUserHasDeposit) — the user
- * would have to fall back to claimAllCollGains(). For partial withdraws the
- * user's checkbox choice is honored.
- */
-export function resolveClaimRewards(
-	withdrawWei: bigint,
-	depositWei: bigint,
-	claimChecked: boolean
-): boolean {
-	const isFullWithdraw = withdrawWei > 0n && withdrawWei === depositWei;
-	return isFullWithdraw || claimChecked;
-}
-
-/**
  * Build steps for withdrawing from stability pool
  */
 export async function getEarnWithdrawSteps(

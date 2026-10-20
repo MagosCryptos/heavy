@@ -7,13 +7,10 @@ import { sendChecked } from '../write.js';
 import type { BranchId } from '#lib/types/index.js';
 import { getOpenTroveHints } from '#lib/internals/troves/hints.js';
 import { approvalSteps } from '../approvals.js';
-import { getLeverageZapper } from '../zapper.js';
+import { getLeverageZapper, isLeverageZapperReceiver } from '#lib/internals/troves/zapper.js';
 import { withOwnerIndexRetry } from '../retry.js';
 import { findFreeOwnerIndex } from '#lib/internals/troves/ownerIndex.js';
-import {
-	isZapperTroveReceiver,
-	NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE
-} from '#lib/internals/troves/troveData.js';
+import { NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE } from '#lib/internals/troves/troveData.js';
 import { ETH_GAS_COMPENSATION } from '#lib/internals/protocol/rules.js';
 import { defineFlow } from '../defineFlow.js';
 import type {
@@ -25,19 +22,6 @@ import type {
 	TxStepDefinition
 } from '../types.js';
 import { loanLink } from '../links.js';
-
-/**
- * Whether the branch's leverage zapper can lever, or close from collateral,
- * this trove. All three pay out through the zapper, which the contract only
- * allows when the zapper is the trove's receiver: true for every trove a
- * zapper opened, whether or not the subgraph flags it mightBeLeveraged.
- */
-export async function isLeverageZapperReceiver(
-	branchId: BranchId,
-	troveId: bigint
-): Promise<boolean> {
-	return isZapperTroveReceiver(branchId, troveId, getLeverageZapper(branchId).address);
-}
 
 /** Refuse before building steps rather than let the transaction revert */
 async function assertZapperIsReceiver(branchId: BranchId, troveId: bigint): Promise<void> {

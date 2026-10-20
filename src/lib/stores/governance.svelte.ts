@@ -8,7 +8,11 @@ import type {
 	GovernanceState,
 	GovernanceUserState
 } from '#lib/types/index.js';
-import { governancePeriodAt, votingPowerShare } from '#lib/internals/protocol/rules.js';
+import {
+	governancePeriodAt,
+	unstakeVoteEffect as unstakeVoteEffectOf,
+	votingPowerShare
+} from '#lib/internals/protocol/rules.js';
 import {
 	checkBribeInitiatives,
 	fetchInitiativeAddresses,
@@ -183,6 +187,20 @@ class GovernanceStore {
 	votingPowerShareOf(state: GovernanceUserState): number | null {
 		if (!this.totalStake) return null;
 		return votingPowerShare(state, this.totalStake, BigInt(this.nowSec));
+	}
+
+	/**
+	 * What unstaking `amount` would do to the connected account's votes, from
+	 * what the store holds (the flow decides again from the chain when it
+	 * runs): 'none' when no vote is touched or the amount isn't one the stake
+	 * can pay, 'reset' when every vote is cleared, 'recast' when they are
+	 * cleared and cast again on the initiatives still open, and 'unknown'
+	 * when those initiatives' states haven't loaded.
+	 */
+	unstakeVoteEffect(amount: bigint): 'none' | 'reset' | 'recast' | 'unknown' {
+		const state = this.userState;
+		if (!state || amount === 0n || amount > state.stakedLQTY) return 'none';
+		return unstakeVoteEffectOf(state, this.initiativeStates, amount);
 	}
 
 	/**

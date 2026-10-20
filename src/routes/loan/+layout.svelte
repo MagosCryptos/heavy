@@ -58,13 +58,11 @@
 	import { leveragedPosition } from '#lib/models/leverage.js';
 	import { redemptionRisk as redemptionRiskOf } from '#lib/models/redemptionRisk.js';
 	import { readLoanMode, writeLoanMode } from '#lib/utils/loanMode.js';
-	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+	import { collateralSurplus, leverageZapperCanAct } from '#lib/models/loanReads.svelte.js';
 	import {
 		txContext,
 		claimCollateralSurplusFlow,
-		getCollateralSurplus,
 		FlowAction,
-		isLeverageZapperReceiver,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
 	import { getAddressExplorerUrl, getTroveNftExplorerUrl } from '#lib/models/explorer.js';
@@ -136,14 +134,10 @@
 	const surplusBranch = $derived(
 		closedStatus === 'liquidated' && userTrove ? userTrove.collateralIndex : null
 	);
-	const surplus = new AsyncValue(
-		() => {
-			const account = wallet.address;
-			const branchId = surplusBranch;
-			return account && branchId !== null ? () => getCollateralSurplus(branchId, account) : null;
-		},
-		{ label: 'read collateral surplus', invalidatedBy: 'loans' }
-	);
+	const surplus = collateralSurplus(() => {
+		const account = wallet.address;
+		return account && surplusBranch !== null ? { branchId: surplusBranch, account } : null;
+	});
 	// The ETH branch holds and pays out WETH
 	const surplusSymbol = $derived(
 		surplusBranch !== null && isWethBranch(surplusBranch)
@@ -183,15 +177,10 @@
 	// receiver. Until the read lands, or if it fails, the flag stands in.
 	const leverBranch = $derived(userTrove && !closedStatus ? userTrove.collateralIndex : null);
 	const leverTroveId = $derived(userTrove && !closedStatus ? userTrove.troveId : null);
-	const canLever = new AsyncValue(
-		() => {
-			const branchId = leverBranch;
-			const troveId = leverTroveId;
-			return branchId !== null && troveId !== null
-				? () => isLeverageZapperReceiver(branchId, BigInt(troveId))
-				: null;
-		},
-		{ label: 'read whether the leverage zapper can lever the trove' }
+	const canLever = leverageZapperCanAct(() =>
+		leverBranch !== null && leverTroveId !== null
+			? { branchId: leverBranch, troveId: leverTroveId }
+			: null
 	);
 	const leverable = $derived(canLever.current ?? (userTrove?.mightBeLeveraged ? true : null));
 

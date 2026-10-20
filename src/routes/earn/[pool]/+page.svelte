@@ -23,7 +23,6 @@
 		earnClaimFlow,
 		earnClaimCollFlow,
 		earnCompoundFlow,
-		resolveClaimRewards,
 		type EarnDepositRequest,
 		type EarnWithdrawRequest,
 		type EarnClaimRequest,
@@ -32,6 +31,7 @@
 	} from '#lib/transactions/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { walletBoldBalance } from '#lib/models/balances.svelte.js';
+	import { withdrawalClaim } from '#lib/models/poolWithdrawal.js';
 	import { findBranch } from '#lib/models/deployment.js';
 	import {
 		exceedsBalance,
@@ -120,12 +120,11 @@
 
 	// A full exit (withdraw == entire deposit) forces the reward claim, otherwise
 	// the collateral gain is stashed and becomes unclaimable via withdrawFromSP.
-	const isFullWithdraw = $derived(
-		withdrawWei > 0n && withdrawWei === (userPosition?.deposit ?? 0n)
+	const withdrawal = $derived(
+		withdrawalClaim(withdrawWei, userPosition?.deposit ?? 0n, claimRewardsChecked)
 	);
-	const effectiveClaimRewards = $derived(
-		resolveClaimRewards(withdrawWei, userPosition?.deposit ?? 0n, claimRewardsChecked)
-	);
+	const isFullWithdraw = $derived(withdrawal.fullExit);
+	const effectiveClaimRewards = $derived(withdrawal.claim);
 
 	// The deposit and pool share before and after the change on screen
 	const preview = $derived.by(() => {

@@ -22,7 +22,8 @@ let userState: {
 		vetoOffset: bigint;
 	}[];
 };
-let initiativeStates: Record<string, { status: string }>;
+let voteEffect: 'none' | 'reset' | 'recast' | 'unknown';
+let unstakeVoteEffect: ReturnType<typeof vi.fn>;
 let fetchUserState: ReturnType<typeof vi.fn>;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -63,7 +64,9 @@ describe('StakeActionForm', () => {
 		userStateError = null;
 		fetchUserState = vi.fn();
 		userState = { stakedLQTY: 300n * WAD, unallocatedLQTY: 300n * WAD, allocations: [] };
-		initiativeStates = {};
+		// What the store would say about the votes: its own tests decide it
+		voteEffect = 'none';
+		unstakeVoteEffect = vi.fn(() => voteEffect);
 
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet: {
@@ -78,9 +81,7 @@ describe('StakeActionForm', () => {
 				get userState() {
 					return userState;
 				},
-				get initiativeStates() {
-					return initiativeStates;
-				},
+				unstakeVoteEffect: (...args: unknown[]) => unstakeVoteEffect(...args),
 				get userStateError() {
 					return userStateError;
 				},
@@ -276,15 +277,6 @@ describe('StakeActionForm', () => {
 	// pays out the rewards accrued to the stake; the form only said that
 	// voting power accrues over time, for both
 	describe('what unstaking does besides moving the LQTY', () => {
-		const A = '0x00000000000000000000000000000000000000a1';
-		const B = '0x00000000000000000000000000000000000000a2';
-		const allocation = (initiative: string, vote: bigint) => ({
-			initiative,
-			voteLQTY: vote,
-			vetoLQTY: 0n,
-			voteOffset: 0n,
-			vetoOffset: 0n
-		});
 		const note = (target: HTMLElement) => target.querySelector('.preview-note')?.textContent;
 
 		async function unstake(amount: string) {
@@ -295,13 +287,8 @@ describe('StakeActionForm', () => {
 		}
 
 		it(
-			'pays out the rewards, and leaves the votes alone when unallocated LQTY covers it',
+			'pays out the rewards, and leaves the votes alone when the store says none are touched',
 			async () => {
-				userState = {
-					stakedLQTY: 300n * WAD,
-					unallocatedLQTY: 200n * WAD,
-					allocations: [allocation(A, 100n * WAD)]
-				};
 				const target = await unstake('150');
 
 				expect(note(target)).toContain('pays out the LUSD and ETH rewards');
@@ -311,14 +298,19 @@ describe('StakeActionForm', () => {
 		);
 
 		it(
+			'asks the store about the amount typed, not about a stake',
+			async () => {
+				await unstake('150');
+
+				expect(unstakeVoteEffect).toHaveBeenLastCalledWith(150n * WAD);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
 			'says when the votes are reset',
 			async () => {
-				userState = {
-					stakedLQTY: 300n * WAD,
-					unallocatedLQTY: 0n,
-					allocations: [allocation(A, 300n * WAD)]
-				};
-				// A full unstake clears every vote
+				voteEffect = 'reset';
 				const target = await unstake('300');
 
 				expect(note(target)).toContain('It also resets all your votes.');
@@ -329,12 +321,7 @@ describe('StakeActionForm', () => {
 		it(
 			'says when the votes are cast again on what is still open',
 			async () => {
-				userState = {
-					stakedLQTY: 300n * WAD,
-					unallocatedLQTY: 0n,
-					allocations: [allocation(A, 200n * WAD), allocation(B, 100n * WAD)]
-				};
-				initiativeStates = { [A]: { status: 'claimable' }, [B]: { status: 'claimable' } };
+				voteEffect = 'recast';
 				const target = await unstake('100');
 
 				expect(note(target)).toContain('casts them again on the initiatives still open');
@@ -345,11 +332,7 @@ describe('StakeActionForm', () => {
 		it(
 			'says what could happen while the initiatives’ states are unread',
 			async () => {
-				userState = {
-					stakedLQTY: 300n * WAD,
-					unallocatedLQTY: 0n,
-					allocations: [allocation(A, 300n * WAD)]
-				};
+				voteEffect = 'unknown';
 				const target = await unstake('100');
 
 				expect(note(target)).toContain('more than your unallocated LQTY');
@@ -360,11 +343,7 @@ describe('StakeActionForm', () => {
 		it(
 			'puts the same in the review before the wallet',
 			async () => {
-				userState = {
-					stakedLQTY: 300n * WAD,
-					unallocatedLQTY: 0n,
-					allocations: [allocation(A, 300n * WAD)]
-				};
+				voteEffect = 'reset';
 				const target = await unstake('300');
 				target
 					.querySelector('form')!

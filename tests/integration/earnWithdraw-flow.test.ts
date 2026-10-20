@@ -34,26 +34,6 @@ describe('Earn withdraw / claim / recovery flows', () => {
 		vi.mocked(writeContract).mockClear();
 	});
 
-	describe('resolveClaimRewards', () => {
-		it('honors the checkbox for a partial withdraw', async () => {
-			const { resolveClaimRewards } = await import('#lib/transactions/flows/earnWithdraw.js');
-			expect(resolveClaimRewards(50n, 100n, true)).toBe(true);
-			expect(resolveClaimRewards(50n, 100n, false)).toBe(false);
-		});
-
-		it('forces the claim on a full withdraw regardless of the checkbox', async () => {
-			const { resolveClaimRewards } = await import('#lib/transactions/flows/earnWithdraw.js');
-			expect(resolveClaimRewards(100n, 100n, false)).toBe(true);
-			expect(resolveClaimRewards(100n, 100n, true)).toBe(true);
-		});
-
-		it('treats a zero withdraw as not-full (checkbox wins)', async () => {
-			const { resolveClaimRewards } = await import('#lib/transactions/flows/earnWithdraw.js');
-			expect(resolveClaimRewards(0n, 0n, false)).toBe(false);
-			expect(resolveClaimRewards(0n, 100n, true)).toBe(true);
-		});
-	});
-
 	describe('withdraw', () => {
 		it('passes claimRewards=true through to withdrawFromSP', async () => {
 			const { getEarnWithdrawSteps } = await import('#lib/transactions/flows/earnWithdraw.js');

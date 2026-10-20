@@ -54,7 +54,7 @@ describe('zapper receiver checks', () => {
 	// What the loan page decides its Leverage tab with
 	describe('isLeverageZapperReceiver', () => {
 		it("compares the receiver with the branch's leverage zapper", async () => {
-			const { isLeverageZapperReceiver } = await import('#lib/transactions/flows/leverage.js');
+			const { isLeverageZapperReceiver } = await import('#lib/internals/troves/zapper.js');
 
 			stubReads('0xLeverageWETHZapper0');
 			await expect(isLeverageZapperReceiver(0, 1n)).resolves.toBe(true);

@@ -15,19 +15,16 @@ import { signPermit, walletSignsPermits } from '../permit.js';
 import { defineFlow } from '../defineFlow.js';
 import { allocationArgs } from '../allocationArgs.js';
 import type {
-	InitiativeAllocation,
 	StakeLqtyRequest,
 	UnstakeLqtyRequest,
 	ClaimStakingRewardsRequest,
 	TxStepDefinition
 } from '../types.js';
-import type {
-	Address,
-	GovernanceUserState,
-	InitiativeStatus,
-	UserAllocation
-} from '#lib/types/index.js';
-import { isInitiativeStatusActive } from '#lib/internals/protocol/rules.js';
+import type { Address, UserAllocation } from '#lib/types/index.js';
+import {
+	calculateUnstakingStrategy,
+	type UnstakingStrategy
+} from '#lib/internals/protocol/rules.js';
 import {
 	readInitiativeCandidates,
 	readInitiativeStates
@@ -164,99 +161,6 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxSt
 	});
 
 	return steps;
-}
-
-/** How a partial unstake treats the account's votes */
-export type UnstakingStrategy =
-	/** Unallocated LQTY covers it: just withdraw */
-	| { kind: 'withdraw' }
-	/** Reset every vote, then withdraw */
-	| { kind: 'reset' }
-	/** Reset, vote again with what may stay, scaled to the remaining stake, then withdraw */
-	| {
-			kind: 'reallocate';
-			allocations: InitiativeAllocation[];
-	  };
-
-/**
- * Decide how a partial unstake must handle existing vote allocations.
- * Withdrawing only draws from unallocated LQTY, so when it doesn't cover the
- * amount, allocations must be reset — and re-allocations may only target
- * initiatives still in an active state, scaled down to the remaining stake.
- */
-export function calculateUnstakingStrategy(
-	userStates: Pick<GovernanceUserState, 'unallocatedLQTY' | 'stakedLQTY'>,
-	nonZeroAllocations: UserAllocation[],
-	unstakeAmount: bigint,
-	initiativeStates: Record<Address, { status: InitiativeStatus }>
-): UnstakingStrategy {
-	const { unallocatedLQTY, stakedLQTY } = userStates;
-	const remainingStakedLQTY = stakedLQTY - unstakeAmount;
-
-	if (nonZeroAllocations.length === 0 || unallocatedLQTY >= unstakeAmount) {
-		return { kind: 'withdraw' };
-	}
-
-	const activeAllocations = nonZeroAllocations.filter((allocation) => {
-		const state = initiativeStates[allocation.initiative];
-		return state !== undefined && isInitiativeStatusActive(state.status);
-	});
-
-	if (activeAllocations.length === 0) {
-		return { kind: 'reset' };
-	}
-
-	const activeAllocatedTotal = activeAllocations.reduce(
-		(sum, allocation) => sum + allocation.voteLQTY + allocation.vetoLQTY,
-		0n
-	);
-
-	const needsScaling = remainingStakedLQTY < activeAllocatedTotal;
-	const newAllocations: InitiativeAllocation[] = [];
-
-	for (const allocation of activeAllocations) {
-		const previousLQTY = allocation.voteLQTY + allocation.vetoLQTY;
-		const amount = needsScaling
-			? (previousLQTY * remainingStakedLQTY) / activeAllocatedTotal
-			: previousLQTY;
-		// Scaled-to-zero entries would revert allocateLQTY ("Governance:
-		// voting nothing") and take the whole multiDelegateCall down with them
-		if (amount === 0n) continue;
-		newAllocations.push({
-			initiative: allocation.initiative,
-			vote: allocation.voteLQTY > allocation.vetoLQTY ? 'for' : 'against',
-			amount
-		});
-	}
-
-	if (newAllocations.length === 0) {
-		return { kind: 'reset' };
-	}
-
-	return { kind: 'reallocate', allocations: newAllocations };
-}
-
-/**
- * What unstaking `amount` does to the account's votes, for the form to say
- * before it is sent. The same decision the unstake step makes, from what the
- * stores already hold: 'none' when no vote is touched, 'reset' when every vote is cleared,
- * 'recast' when they are cleared and cast again on the initiatives still open
- * (scaled to what remains), and 'unknown' when the initiatives' states haven't
- * loaded, so the answer could be either.
- */
-export function unstakeVoteEffect(
-	userState: GovernanceUserState,
-	states: Record<Address, { status: InitiativeStatus }>,
-	amount: bigint
-): 'none' | 'reset' | 'recast' | 'unknown' {
-	const allocated = userState.allocations.filter((a) => a.voteLQTY + a.vetoLQTY > 0n);
-	// Withdrawing draws from unallocated LQTY first
-	if (allocated.length === 0 || userState.unallocatedLQTY >= amount) return 'none';
-	// A full unstake resets every vote; nothing may stay
-	if (amount >= userState.stakedLQTY) return 'reset';
-	if (allocated.some((a) => !(a.initiative in states))) return 'unknown';
-	const strategy = calculateUnstakingStrategy(userState, allocated, amount, states);
-	return strategy.kind === 'reallocate' ? 'recast' : strategy.kind === 'reset' ? 'reset' : 'none';
 }
 
 /**

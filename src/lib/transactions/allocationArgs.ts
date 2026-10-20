@@ -2,8 +2,7 @@
 // that line up by position, one entry per initiative. They are built here from
 // the allocations, so no caller can hand over lists of different lengths.
 
-import type { Address } from '#lib/types/index.js';
-import type { InitiativeAllocation } from './types.js';
+import type { Address, InitiativeAllocation } from '#lib/types/index.js';
 
 export function allocationArgs(allocations: readonly InitiativeAllocation[]): {
 	initiatives: Address[];

@@ -3,8 +3,13 @@
 // it while the panel initialises, as the effects inside need.
 
 import { untrack } from 'svelte';
-import type { Address, InitiativeStatus, Vote, VoteAllocations } from '#lib/types/index.js';
-import type { InitiativeAllocation } from '#lib/transactions/types.js';
+import type {
+	Address,
+	InitiativeAllocation,
+	InitiativeStatus,
+	Vote,
+	VoteAllocations
+} from '#lib/types/index.js';
 import { governance, wallet } from '#lib/stores/index.js';
 import {
 	INITIATIVE_STATUS_LABELS,

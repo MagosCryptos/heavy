@@ -175,8 +175,10 @@ beforeEach(async () => {
 	}));
 	vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
-		getCollateralSurplus: (branchId: number) => getCollateralSurplus(branchId),
 		txContext: { startFlow: (...args: unknown[]) => startFlow(...args) }
+	}));
+	vi.doMock('#lib/internals/troves/collSurplus.js', () => ({
+		readCollateralSurplus: (branchId: number) => getCollateralSurplus(branchId)
 	}));
 	vi.doMock('#lib/internals/troves/accountTroves.js', () => ({
 		readAccountTroves: (...args: unknown[]) => readAccountTroves(...args)

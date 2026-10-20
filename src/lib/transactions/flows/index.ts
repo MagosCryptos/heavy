@@ -7,30 +7,19 @@ export {
 	earnWithdrawFlow,
 	earnClaimFlow,
 	earnClaimCollFlow,
-	earnCompoundFlow,
-	resolveClaimRewards
+	earnCompoundFlow
 } from './earnWithdraw.js';
-export {
-	stakeLqtyFlow,
-	unstakeLqtyFlow,
-	unstakeVoteEffect,
-	claimStakingRewardsFlow
-} from './stake.js';
+export { stakeLqtyFlow, unstakeLqtyFlow, claimStakingRewardsFlow } from './stake.js';
 export { redeemBoldFlow } from './redeem.js';
 export { urgentRedemptionFlow } from './urgentRedemption.js';
 export { adjustInterestRateFlow } from './adjustRate.js';
-export {
-	openLeverageFlow,
-	updateLeverageFlow,
-	closeLeverageFlow,
-	isLeverageZapperReceiver
-} from './leverage.js';
+export { openLeverageFlow, updateLeverageFlow, closeLeverageFlow } from './leverage.js';
 export {
 	setBatchManagerFlow,
 	switchBatchManagerFlow,
 	removeFromBatchFlow
 } from './batchDelegation.js';
 export { allocateVotingPowerFlow, claimBribesFlow } from './governance.js';
-export { claimCollateralSurplusFlow, getCollateralSurplus } from './claimCollateralSurplus.js';
+export { claimCollateralSurplusFlow } from './claimCollateralSurplus.js';
 export { sboldDepositFlow, sboldRedeemFlow } from './sbold.js';
 export { legacyCloseTroveFlow, legacyEarnWithdrawFlow, legacyUnstakeFlow } from './legacy.js';

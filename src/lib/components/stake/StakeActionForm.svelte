@@ -10,7 +10,6 @@
 		txContext,
 		stakeLqtyFlow,
 		unstakeLqtyFlow,
-		unstakeVoteEffect,
 		type StakeLqtyRequest,
 		type UnstakeLqtyRequest
 	} from '#lib/transactions/index.js';
@@ -99,11 +98,7 @@
 
 	// What unstaking this much does to the votes, from what the stores hold: the
 	// flow decides again from the chain when it runs
-	const voteEffect = $derived.by(() => {
-		const state = governance.userState;
-		if (isStake || !state || amountBn === 0n || amountBn > state.stakedLQTY) return 'none';
-		return unstakeVoteEffect(state, governance.initiativeStates, amountBn);
-	});
+	const voteEffect = $derived(isStake ? 'none' : governance.unstakeVoteEffect(amountBn));
 	const VOTES_NOTE = {
 		none: '',
 		reset: 'It also resets all your votes.',

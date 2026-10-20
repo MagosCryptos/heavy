@@ -136,9 +136,11 @@ describe('/loan: what the layout takes from the URL and the loan', () => {
 					}
 				}) satisfies StoresMock
 		);
-		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
-			getCollateralSurplus: vi.fn().mockResolvedValue(0n),
+		vi.doMock('#lib/internals/troves/collSurplus.js', () => ({
+			readCollateralSurplus: vi.fn().mockResolvedValue(0n)
+		}));
+		vi.doMock('#lib/internals/troves/zapper.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/troves/zapper.js')>()),
 			isLeverageZapperReceiver: readLeverable
 		}));
 	});

@@ -1,30 +1,10 @@
 // Claim collateral surplus flow - claim collateral from liquidated trove
 
-import { readContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
 import { getBranch } from '#lib/internals/web3/env.js';
 import { sendChecked } from '../write.js';
 import { defineFlow } from '../defineFlow.js';
 import type { ClaimCollateralSurplusRequest, TxStepDefinition } from '../types.js';
-import type { BranchId } from '#lib/types/index.js';
-
-/**
- * Get the claimable collateral surplus for an account in a specific branch
- */
-export async function getCollateralSurplus(
-	branchId: BranchId,
-	account: `0x${string}`
-): Promise<bigint> {
-	const collSurplusPool = getBranchContract(branchId, 'CollSurplusPool');
-
-	const surplus = await readContract(wagmiConfig, {
-		...collSurplusPool,
-		functionName: 'getCollateral',
-		args: [account]
-	});
-
-	return surplus;
-}
 
 /**
  * Build steps for claiming collateral surplus

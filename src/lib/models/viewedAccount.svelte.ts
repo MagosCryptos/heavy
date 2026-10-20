@@ -10,7 +10,7 @@ import { readEarnPositions } from '#lib/internals/earn/positions.js';
 import { readStakingRewards } from '#lib/internals/governance/stakingRewards.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
 import { getSboldPosition } from '#lib/internals/sbold/vault.js';
-import { getCollateralSurplus } from '#lib/transactions/index.js';
+import { readCollateralSurplus } from '#lib/internals/troves/collSurplus.js';
 import { readAccountTroves } from '#lib/internals/troves/accountTroves.js';
 import type { Address } from '#lib/types/index.js';
 import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
@@ -18,7 +18,7 @@ import { accountTokenBalances } from './balances.svelte.js';
 
 /** Collateral left over from liquidations, per branch */
 async function readSurplus(account: Address) {
-	const amounts = await Promise.all(BRANCHES.map((b) => getCollateralSurplus(b.id, account)));
+	const amounts = await Promise.all(BRANCHES.map((b) => readCollateralSurplus(b.id, account)));
 	return BRANCHES.map((b, i) => ({
 		branchId: b.id,
 		symbol: b.symbol,

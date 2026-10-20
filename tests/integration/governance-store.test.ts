@@ -942,6 +942,51 @@ describe('GovernanceStore Integration', () => {
 		});
 	});
 
+	// What the unstake form says about the votes, from what the store holds
+	describe('unstakeVoteEffect', () => {
+		const LQTY = 10n ** 18n;
+
+		/** 1,000 LQTY, all of it voted for INITIATIVE_1 */
+		async function loadVotedStake(governance: GovernanceStore) {
+			await listInitiatives(governance, [{ address: INITIATIVE_1 }]);
+			mockReadContract.mockResolvedValueOnce([0n, 0n, 1000n * LQTY, 0n]);
+			mockReadContracts.mockResolvedValueOnce([
+				{ status: 'success', result: [1000n * LQTY, 0n, 0n, 0n] }
+			]);
+			await governance.fetchUserState(USER_ADDRESS);
+			expect(governance.userState?.allocations).toHaveLength(1);
+		}
+
+		async function loadInitiativeState(governance: GovernanceStore, status: number) {
+			mockReadContracts.mockResolvedValueOnce([{ status: 'success', result: [status, 0n, 0n] }]);
+			await governance.fetchInitiativeStates([INITIATIVE_1]);
+		}
+
+		it('says nothing without a stake, or for an amount the stake cannot pay', async () => {
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+			expect(governance.unstakeVoteEffect(1n)).toBe('none');
+
+			await loadVotedStake(governance);
+			expect(governance.unstakeVoteEffect(0n)).toBe('none');
+			expect(governance.unstakeVoteEffect(1001n * LQTY)).toBe('none');
+		});
+
+		it('reads the initiatives’ states the store holds', async () => {
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+			await loadVotedStake(governance);
+
+			// Their states aren't read yet: it could be a reset or a recast
+			expect(governance.unstakeVoteEffect(500n * LQTY)).toBe('unknown');
+
+			await loadInitiativeState(governance, 3); // claimable: still open
+			expect(governance.unstakeVoteEffect(500n * LQTY)).toBe('recast');
+			expect(governance.unstakeVoteEffect(1000n * LQTY)).toBe('reset');
+
+			await loadInitiativeState(governance, 5); // disabled: nothing to cast again on
+			expect(governance.unstakeVoteEffect(500n * LQTY)).toBe('reset');
+		});
+	});
+
 	describe('getInitiativesWithData', () => {
 		it('combines initiatives with their states and vote totals', async () => {
 			const { governance } = await import('#lib/stores/governance.svelte.js');

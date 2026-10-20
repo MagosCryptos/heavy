@@ -1,7 +1,8 @@
 import { getBranchContract } from '#lib/internals/web3/index.js';
 import { isWethBranch } from '#lib/internals/web3/env.js';
-import { LeverageLSTZapper } from '#lib/internals/abi/index.js';
+import type { branchAbis } from '#lib/internals/web3/abis.js';
 import type { BranchId } from '#lib/types/index.js';
+import { isZapperTroveReceiver } from './troveData.js';
 
 /**
  * Get the appropriate leverage zapper for a branch
@@ -21,6 +22,19 @@ export function getLeverageZapper(branchId: BranchId) {
 	// unchanged.
 	return {
 		address: zapper.address,
-		abi: zapper.abi as typeof LeverageLSTZapper
+		abi: zapper.abi as typeof branchAbis.LeverageLSTZapper
 	};
+}
+
+/**
+ * Whether the branch's leverage zapper can lever, or close from collateral,
+ * this trove. All three pay out through the zapper, which the contract only
+ * allows when the zapper is the trove's receiver: true for every trove a
+ * zapper opened, whether or not the subgraph flags it mightBeLeveraged.
+ */
+export async function isLeverageZapperReceiver(
+	branchId: BranchId,
+	troveId: bigint
+): Promise<boolean> {
+	return isZapperTroveReceiver(branchId, troveId, getLeverageZapper(branchId).address);
 }

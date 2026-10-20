@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { GovernanceState } from '#lib/types/index.js';
-import type { InitiativeAllocation } from '#lib/transactions/types.js';
+import type { InitiativeAllocation } from '#lib/types/index.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 
 /**

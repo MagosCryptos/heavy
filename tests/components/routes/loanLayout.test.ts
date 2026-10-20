@@ -177,10 +177,15 @@ describe('/loan: which loan it shows', () => {
 		readSurplus = vi.fn().mockResolvedValue(0n);
 		readLeverable = vi.fn().mockResolvedValue(false);
 		startFlow = vi.fn().mockResolvedValue(true);
+		vi.doMock('#lib/internals/troves/collSurplus.js', () => ({
+			readCollateralSurplus: readSurplus
+		}));
+		vi.doMock('#lib/internals/troves/zapper.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/troves/zapper.js')>()),
+			isLeverageZapperReceiver: readLeverable
+		}));
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
-			getCollateralSurplus: readSurplus,
-			isLeverageZapperReceiver: readLeverable,
 			txContext: { startFlow, isOpen: false, flow: null }
 		}));
 	});

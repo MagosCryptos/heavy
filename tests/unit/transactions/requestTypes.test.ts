@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
 import type { UpdateLeverageRequest } from '#lib/transactions/types.js';
-import type { UnstakingStrategy } from '#lib/transactions/flows/stake.js';
+import type { UnstakingStrategy } from '#lib/internals/protocol/rules.js';
 
 /**
  * Requests and strategies that can't be built wrong (backlog 5.3). The

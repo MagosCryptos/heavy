@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { readContract, writeContract } from '@wagmi/core';
+import { writeContract } from '@wagmi/core';
 import type {
 	OpenBorrowRequest,
 	AdjustTroveRequest,
@@ -509,32 +509,6 @@ describe('Transaction Flow Steps', () => {
 					functionName: 'claimCollateral'
 				});
 			}
-		});
-	});
-
-	describe('getCollateralSurplus', () => {
-		it("reads the account's surplus from the branch's CollSurplusPool", async () => {
-			const { getCollateralSurplus } =
-				await import('#lib/transactions/flows/claimCollateralSurplus.js');
-			const account = '0x1234567890123456789012345678901234567890';
-			vi.mocked(readContract).mockResolvedValueOnce(5n * 10n ** 17n);
-
-			expect(await getCollateralSurplus(2, account)).toBe(5n * 10n ** 17n);
-			expect(vi.mocked(readContract).mock.calls.at(-1)?.[1]).toMatchObject({
-				address: contractAddress('CollSurplusPool', 2),
-				functionName: 'getCollateral',
-				args: [account]
-			});
-		});
-
-		it('lets a failed read through, rather than reading it as no surplus', async () => {
-			const { getCollateralSurplus } =
-				await import('#lib/transactions/flows/claimCollateralSurplus.js');
-			vi.mocked(readContract).mockRejectedValueOnce(new Error('429'));
-
-			await expect(
-				getCollateralSurplus(0, '0x1234567890123456789012345678901234567890')
-			).rejects.toThrow('429');
 		});
 	});
 
