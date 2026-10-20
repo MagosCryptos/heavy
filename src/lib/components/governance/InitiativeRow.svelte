@@ -1,17 +1,12 @@
 <script lang="ts">
 	import type {
 		Initiative,
-		InitiativeStatus,
 		InitiativeVoteTotals,
 		InitiativeBribe,
 		Vote
 	} from '#lib/types/index.js';
 	import { Amount, TokenLabel } from '#lib/components/display/index.js';
 	import { Button, Slider } from '#lib/components/ui/index.js';
-	import {
-		isInitiativeStatusActive,
-		INITIATIVE_STATUS_LABELS
-	} from '#lib/internals/protocol/rules.js';
 
 	interface Props {
 		initiative: Initiative;
@@ -27,7 +22,10 @@
 		// Set when the current allocation is an illegal cutoff upvote (new/increased
 		// "for"): render an inline note without clamping the slider.
 		cutoffError?: boolean;
-		status?: InitiativeStatus;
+		// Why the initiative takes no new votes (its status, in words), or null
+		// while it takes them. No default: a caller that forgets it would leave
+		// an initiative open to votes that revert.
+		inactiveLabel: string | null;
 	}
 
 	let {
@@ -39,12 +37,11 @@
 		onVoteChange,
 		forDisabled = false,
 		cutoffError = false,
-		status = undefined
+		inactiveLabel
 	}: Props = $props();
 
-	// Inactive initiatives cannot receive new votes; a missing status counts
-	// as inactive so votes never target an initiative whose state is unknown
-	const isActive = $derived(isInitiativeStatusActive(status ?? 'nonexistent'));
+	// Inactive initiatives cannot receive new votes
+	const isActive = $derived(inactiveLabel === null);
 
 	// Calculate vote totals as percentage
 	const totalVoteLQTY = $derived(voteTotals?.voteLQTY ?? 0n);
@@ -91,7 +88,7 @@
 				<span class="initiative-group">{initiative.group}</span>
 			{/if}
 			{#if !isActive}
-				<span class="initiative-status">{INITIATIVE_STATUS_LABELS[status ?? 'nonexistent']}</span>
+				<span class="initiative-status">{inactiveLabel}</span>
 			{/if}
 		</div>
 		{#if initiative.isBribeInitiative && bribe}

@@ -876,6 +876,38 @@ describe('GovernanceStore Integration', () => {
 			expect(governance.userVotingPowerShare).toBe(0.025);
 		});
 
+		// The account page shows a stake that is not the connected wallet's
+		it('shares out the voting power of a stake it was handed', async () => {
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+			mockGraphqlRequest.mockResolvedValueOnce({
+				governanceInitiatives: [],
+				governanceVotingPower: {
+					allocatedLQTY: String(3000n * LQTY),
+					allocatedOffset: String(age(3000n * LQTY)),
+					unallocatedLQTY: String(1000n * LQTY),
+					unallocatedOffset: String(age(1000n * LQTY))
+				}
+			});
+			await governance.fetchTotalStake();
+			await loadStake(governance, userState);
+			const handed = governance.userState!;
+			governance.resetUserState(); // the connected wallet has no stake of its own here
+			governance.nowSec = NOW;
+
+			expect(governance.userState).toBeNull();
+			expect(governance.votingPowerShareOf(handed)).toBe(0.025);
+		});
+
+		it('leaves the share of a handed stake unknown until the total loads', async () => {
+			const { governance } = await import('#lib/stores/governance.svelte.js');
+			await loadStake(governance, userState);
+			const handed = governance.userState!;
+			governance.nowSec = NOW;
+
+			expect(governance.totalStake).toBeNull();
+			expect(governance.votingPowerShareOf(handed)).toBeNull();
+		});
+
 		it('keeps the last total when the subgraph has none', async () => {
 			const { governance } = await import('#lib/stores/governance.svelte.js');
 			mockGraphqlRequest.mockResolvedValueOnce({

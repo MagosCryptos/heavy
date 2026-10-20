@@ -1,15 +1,17 @@
 <script lang="ts">
-	import type { GovernanceState } from '#lib/types/index.js';
-	import { governancePeriodAt } from '#lib/internals/protocol/rules.js';
+	import type { GovernancePeriod, GovernanceState } from '#lib/types/index.js';
 
 	interface Props {
 		governanceState: GovernanceState | null;
+		// Voting or cutoff, from the store's clock, so the label turns at day 6
+		// without a refetch
+		period: GovernancePeriod | null;
 		// Called when the epoch's end time passes, so the parent can refetch
 		// governance state and roll the epoch/period over.
 		onExpire?: () => void;
 	}
 
-	let { governanceState, onExpire }: Props = $props();
+	let { governanceState, period, onExpire }: Props = $props();
 
 	// A live clock so the countdown ticks between store refreshes instead of
 	// showing a frozen snapshot. governanceState is only ever set client-side,
@@ -55,10 +57,6 @@
 		}
 	});
 
-	// From the clock, so the label turns at day 6 without a refetch
-	const period = $derived(
-		governanceState ? governancePeriodAt(governanceState.epochStart, nowSec) : null
-	);
 	const periodLabel = $derived(period === 'cutoff' ? 'Voting Cutoff' : 'Voting Period');
 </script>
 

@@ -150,9 +150,10 @@ beforeEach(async () => {
 		troves: { fetchTroves: vi.fn() },
 		positions: { fetchEarnPositions: vi.fn() },
 		governance: {
-			// 10 of 40 LQTY staked since t=0
+			// The share's arithmetic is the store's (governance-store.test.ts); the
+			// page shows what it answers, for the stake it was given
 			totalStake: { lqty: 40n * WAD, offset: 0n },
-			nowSec: 1000,
+			votingPowerShareOf: vi.fn(() => 0.25),
 			fetchTotalStake: vi.fn(),
 			fetchUserState: vi.fn()
 		}
@@ -243,6 +244,9 @@ describe('account page: the connected wallet', () => {
 			expect(text(reth)).toContain('0.1000 RETH');
 			expect(text(stake)).toContain('10.00 LQTY');
 			expect(text(stake)).toMatch(/Voting power 25\.00 ?%/);
+			expect(stores.governance.votingPowerShareOf).toHaveBeenCalledWith(
+				expect.objectContaining({ stakedLQTY: 10n * WAD })
+			);
 			expect(text(stake)).toContain('12.00 LUSD');
 			expect(stake!.getAttribute('href')).toBe('/stake/');
 			expect(text(sbold)).toContain('100.00 BOLD');

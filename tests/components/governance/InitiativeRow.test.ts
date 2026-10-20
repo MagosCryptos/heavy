@@ -23,7 +23,7 @@ describe('InitiativeRow', () => {
 				userVote: null,
 				userAllocationPercent: 0,
 				onVoteChange: vi.fn(),
-				status: 'claimable',
+				inactiveLabel: null,
 				...props
 			}
 		});
@@ -131,6 +131,49 @@ describe('InitiativeRow', () => {
 		expect(forButton?.disabled).toBe(true);
 		expect(againstButton?.disabled).toBe(false);
 		expect(slider?.disabled).toBe(false);
+		unmount(component);
+	});
+
+	// A vote on a dead initiative reverts, so the row says why and offers none
+	it('says why an initiative takes no votes, and locks both buttons', () => {
+		const component = mountRow({ inactiveLabel: 'Disabled' });
+		flushSync();
+
+		const buttons = Array.from(document.querySelectorAll('button'));
+		const forButton = buttons.find((b) => b.textContent?.trim() === 'For');
+		const againstButton = buttons.find((b) => b.textContent?.trim() === 'Against');
+
+		expect(document.querySelector('.initiative-status')?.textContent).toBe('Disabled');
+		expect(forButton?.disabled).toBe(true);
+		expect(againstButton?.disabled).toBe(true);
+		unmount(component);
+	});
+
+	// The press that clears a vote has to stay possible, or the votes on a dead initiative are stuck
+	it('leaves the pressed vote on a dead initiative clearable, and the slider locked', () => {
+		const component = mountRow({
+			inactiveLabel: 'Disabled',
+			userVote: 'for',
+			userAllocationPercent: 20
+		});
+		flushSync();
+
+		const buttons = Array.from(document.querySelectorAll('button'));
+		const forButton = buttons.find((b) => b.textContent?.trim() === 'For');
+		const againstButton = buttons.find((b) => b.textContent?.trim() === 'Against');
+		const slider = document.querySelector<HTMLInputElement>('input[type="range"]');
+
+		expect(forButton?.disabled).toBe(false);
+		expect(againstButton?.disabled).toBe(true);
+		expect(slider?.disabled).toBe(true);
+		unmount(component);
+	});
+
+	it('shows no status on an initiative that takes votes', () => {
+		const component = mountRow({ inactiveLabel: null });
+		flushSync();
+
+		expect(document.querySelector('.initiative-status')).toBeNull();
 		unmount(component);
 	});
 

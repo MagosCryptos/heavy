@@ -173,9 +173,17 @@ class GovernanceStore {
 	// staker who hasn't voted: every share read about a third too high, and
 	// a non-voter's could pass 100%.
 	userVotingPowerShare = $derived.by((): number | null => {
-		if (!this.userState || !this.totalStake) return null;
-		return votingPowerShare(this.userState, this.totalStake, BigInt(this.nowSec));
+		return this.userState ? this.votingPowerShareOf(this.userState) : null;
 	});
+
+	/**
+	 * The same share for any account's stake (the account page shows one that
+	 * isn't the connected wallet's), by the same clock
+	 */
+	votingPowerShareOf(state: GovernanceUserState): number | null {
+		if (!this.totalStake) return null;
+		return votingPowerShare(state, this.totalStake, BigInt(this.nowSec));
+	}
 
 	/**
 	 * Start a 1s clock that advances `nowSec` so voting power ticks live.

@@ -332,6 +332,10 @@ describe('VotingPanel allocations', () => {
 	>;
 	let store: { userState: UserState | null };
 	let startFlow: ReturnType<typeof vi.fn>;
+	let period: 'voting' | 'cutoff';
+	// An initiative's on-chain status, by address; the others are claimable
+	let statuses: Record<string, string>;
+	const statusOf = (address: string) => statuses[address] ?? 'claimable';
 
 	const allocation = (index: number, voteLQTY: bigint) => ({
 		initiative: INITIATIVES[index]!.address,
@@ -347,25 +351,31 @@ describe('VotingPanel allocations', () => {
 		wallet = createReactiveWallet(A);
 		store = createReactiveState({ userState: null as UserState | null });
 		startFlow = vi.fn().mockResolvedValue(true);
+		period = 'voting';
+		statuses = {};
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet,
 			governance: {
 				governanceState: STATE,
 				statesError: null,
-				period: 'voting',
+				get period() {
+					return period;
+				},
 				get userState() {
 					return store.userState;
 				},
 				userStateError: null,
 				userVotingPowerShare: null,
 				initiatives: INITIATIVES,
-				initiativeStates: Object.fromEntries(
-					INITIATIVES.map((i) => [i.address, { status: 'claimable' }])
-				),
+				get initiativeStates() {
+					return Object.fromEntries(
+						INITIATIVES.map((i) => [i.address, { status: statusOf(i.address) }])
+					);
+				},
 				initiativesLoading: false,
 				initiativesError: null,
 				getInitiativesWithData: () =>
-					INITIATIVES.map((i) => ({ ...i, state: { status: 'claimable' } })),
+					INITIATIVES.map((i) => ({ ...i, state: { status: statusOf(i.address) } })),
 				refresh: vi.fn(),
 				fetchGovernanceState: vi.fn(),
 				fetchUserState: vi.fn()
@@ -427,6 +437,44 @@ describe('VotingPanel allocations', () => {
 			await landed;
 			await vi.waitFor(() => expect(allocated(target)).toBe('25.0%'));
 			stop();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// Governance refuses a new or larger upvote after day 6; the row says so by locking For
+	it(
+		'locks the For button of an initiative the user has not upvoted once the cutoff has begun',
+		async () => {
+			period = 'cutoff';
+			store.userState = { stakedLQTY: 100n * WAD, allocations: [allocation(0, 14n * WAD)] };
+			const target = await mountPanel();
+			await vi.waitFor(() => expect(allocated(target)).toBe('14.0%'));
+
+			const rows = [...target.querySelectorAll('.initiative-row')];
+			const button = (row: Element, label: string) =>
+				[...row.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!;
+
+			// Alpha holds the upvote, and may reduce it; the others take no new one
+			expect(rows.map((row) => button(row, 'For').disabled)).toEqual([false, true, true]);
+			expect(rows.map((row) => button(row, 'Against').disabled)).toEqual([false, false, false]);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// A vote on an initiative that died stays on screen so it can be cleared; the rest are not offered
+	it(
+		'hides an inactive initiative unless the user has a vote on it, and says why it is inactive',
+		async () => {
+			statuses = { [INITIATIVES[1].address]: 'disabled', [INITIATIVES[2].address]: 'disabled' };
+			store.userState = { stakedLQTY: 100n * WAD, allocations: [allocation(2, 10n * WAD)] };
+			const target = await mountPanel();
+			const names = () =>
+				[...target.querySelectorAll('.initiative-name')].map((n) => n.textContent);
+			// Seeded from the stake's votes; a vote on a dead initiative is not counted in "Allocated"
+			await vi.waitFor(() => expect(names()).toEqual(['Gamma', 'Alpha']));
+			expect(allocated(target)).toBe('0.0%');
+			expect(target.querySelectorAll('.initiative-status')).toHaveLength(1);
+			expect(target.querySelector('.initiative-status')?.textContent).toBe('Disabled');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

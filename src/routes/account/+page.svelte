@@ -15,7 +15,7 @@
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
 	import { viewedAccount } from '#lib/models/viewedAccount.svelte.js';
-	import { isLiveTroveStatus, votingPowerShare } from '#lib/internals/protocol/rules.js';
+	import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
 	import type { Address, BranchId, CollateralSymbol, Loan } from '#lib/types/index.js';
 	import { buildLoanView } from '#lib/models/loanView.js';
 	import {
@@ -128,9 +128,7 @@
 	const stakeCard = $derived.by(() => {
 		const state = stake.current;
 		if (!state || state.stakedLQTY === 0n) return null;
-		const share = governance.totalStake
-			? votingPowerShare(state, governance.totalStake, BigInt(governance.nowSec))
-			: null;
+		const share = governance.votingPowerShareOf(state);
 		return {
 			type: 'stake' as const,
 			staked: state.stakedLQTY,
