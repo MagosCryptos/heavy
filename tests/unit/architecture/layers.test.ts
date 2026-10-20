@@ -51,12 +51,17 @@ const UNRESTRICTED = new Set(['components']);
 
 const LIB = 'src/lib';
 
+/** The path a specifier reaches from `file`, or null for a package */
+function pathOf(file: string, specifier: string): string | null {
+	if (specifier.startsWith('#lib/')) return join(LIB, specifier.slice('#lib/'.length));
+	if (specifier.startsWith('.')) return normalize(join(dirname(file), specifier));
+	return null;
+}
+
 /** The src/lib directory (or 'config') a specifier reaches from `file`, or null for a package */
 function targetOf(file: string, specifier: string): string | null {
-	let path: string;
-	if (specifier.startsWith('#lib/')) path = join(LIB, specifier.slice('#lib/'.length));
-	else if (specifier.startsWith('.')) path = normalize(join(dirname(file), specifier));
-	else return null;
+	const path = pathOf(file, specifier);
+	if (path === null) return null;
 
 	if (path.startsWith('src/config')) return 'config';
 	if (!path.startsWith(`${LIB}/`)) return null;
@@ -74,6 +79,67 @@ const imports: Import[] = sources(LIB).flatMap((file) => {
 	const from = file.slice(LIB.length + 1).split('/')[0]!;
 	return specifiers(readFileSync(file, 'utf8')).flatMap((specifier): Import[] => {
 		const to = targetOf(file, specifier);
+		return to && to !== from ? [{ file, specifier, from, to }] : [];
+	});
+});
+
+/** Each cycle in a table of directory -> directories it may import, as "a -> b -> a" */
+function cyclesIn(table: Record<string, string[]>): string[] {
+	const visiting: string[] = [];
+	const done = new Set<string>();
+	const cycle: string[][] = [];
+
+	const visit = (directory: string) => {
+		if (done.has(directory)) return;
+		const at = visiting.indexOf(directory);
+		if (at !== -1) {
+			cycle.push([...visiting.slice(at), directory]);
+			return;
+		}
+		visiting.push(directory);
+		for (const to of table[directory] ?? []) visit(to);
+		visiting.pop();
+		done.add(directory);
+	};
+	Object.keys(table).forEach(visit);
+
+	return cycle.map((path) => path.join(' -> '));
+}
+
+/**
+ * The same for the subdirectories of components, which the table above leaves
+ * unrestricted: `ui` is the base every other one draws with, `display` shows
+ * values, `layout` is the app shell and `stake` and `governance` are the
+ * pages' own pieces, at the top. Components in the base reach nothing else.
+ */
+const COMPONENTS_MAY_IMPORT: Record<string, string[]> = {
+	ui: [],
+	display: ['ui'],
+	banners: ['ui'],
+	delegation: ['ui'],
+	earn: ['ui'],
+	loans: ['ui'],
+	transactions: ['ui'],
+	redemption: ['display', 'ui'],
+	forms: ['delegation', 'display', 'ui'],
+	layout: ['banners', 'transactions', 'ui'],
+	stake: ['display', 'forms', 'layout', 'ui'],
+	governance: ['display', 'layout', 'stake', 'ui']
+};
+
+const COMPONENTS = `${LIB}/components`;
+
+/** The subdirectory of components a specifier reaches from `file`, or null for anything else */
+function componentOf(file: string, specifier: string): string | null {
+	const path = pathOf(file, specifier);
+	if (!path?.startsWith(`${COMPONENTS}/`)) return null;
+	return path.slice(COMPONENTS.length + 1).split('/')[0]!;
+}
+
+const componentImports: Import[] = sources(COMPONENTS).flatMap((file) => {
+	const from = file.slice(COMPONENTS.length + 1).split('/')[0]!;
+	return specifiers(readFileSync(file, 'utf8')).flatMap((specifier): Import[] => {
+		const to = componentOf(file, specifier);
 		return to && to !== from ? [{ file, specifier, from, to }] : [];
 	});
 });
@@ -110,25 +176,7 @@ describe('layers', () => {
 
 	// So that a violation can't be fixed by allowing the opposite direction too
 	it('has a table with no cycle', () => {
-		const visiting: string[] = [];
-		const done = new Set<string>();
-		const cycle: string[][] = [];
-
-		const visit = (directory: string) => {
-			if (done.has(directory)) return;
-			const at = visiting.indexOf(directory);
-			if (at !== -1) {
-				cycle.push([...visiting.slice(at), directory]);
-				return;
-			}
-			visiting.push(directory);
-			for (const to of MAY_IMPORT[directory] ?? []) visit(to);
-			visiting.pop();
-			done.add(directory);
-		};
-		Object.keys(MAY_IMPORT).forEach(visit);
-
-		expect(cycle.map((path) => path.join(' -> '))).toEqual([]);
+		expect(cyclesIn(MAY_IMPORT)).toEqual([]);
 	});
 
 	it('keeps src/config free of src/lib', () => {
@@ -142,5 +190,53 @@ describe('layers', () => {
 		);
 
 		expect(fromConfig).toEqual([]);
+	});
+});
+
+describe('component layers', () => {
+	it('has an entry for every subdirectory of components', () => {
+		const directories = readdirSync(COMPONENTS).filter((name) =>
+			statSync(join(COMPONENTS, name)).isDirectory()
+		);
+
+		expect(directories.sort()).toEqual(Object.keys(COMPONENTS_MAY_IMPORT).sort());
+	});
+
+	it('imports only what the subdirectory may import', () => {
+		const violations = componentImports
+			.filter(({ from, to }) => !COMPONENTS_MAY_IMPORT[from]?.includes(to))
+			.map(
+				({ file, specifier, from }) =>
+					`${file} imports ${specifier}, but components/${from} may import only: ${COMPONENTS_MAY_IMPORT[from]?.join(', ') || 'nothing'}`
+			);
+
+		expect(violations).toEqual([]);
+	});
+
+	it('allows nothing that no file imports', () => {
+		const used = new Set(componentImports.map(({ from, to }) => `${from} -> ${to}`));
+		const unused = Object.entries(COMPONENTS_MAY_IMPORT).flatMap(([from, targets]) =>
+			targets.filter((to) => !used.has(`${from} -> ${to}`)).map((to) => `${from} -> ${to}`)
+		);
+
+		expect(unused).toEqual([]);
+	});
+
+	it('has a table with no cycle', () => {
+		expect(cyclesIn(COMPONENTS_MAY_IMPORT)).toEqual([]);
+	});
+
+	// A base component that reached a store or a helper would carry it into every page
+	it('keeps components/ui free of the rest of src/lib and src/config', () => {
+		const reaches = sources(`${COMPONENTS}/ui`).flatMap((file) =>
+			specifiers(readFileSync(file, 'utf8'))
+				.filter((specifier) => {
+					const path = pathOf(file, specifier);
+					return path !== null && !path.startsWith(`${COMPONENTS}/ui/`);
+				})
+				.map((specifier) => `${file} imports ${specifier}`)
+		);
+
+		expect(reaches).toEqual([]);
 	});
 });
