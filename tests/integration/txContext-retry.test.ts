@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
 import type { TxRequest, TxStepDefinition } from '#lib/transactions/types.js';
-import type { DataTag } from '#lib/utils/invalidation.js';
+import type { DataTag } from '#lib/utils/reactive/invalidation.js';
 
 const MOCK_TX_HASH =
 	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
@@ -492,7 +492,7 @@ describe('txContext retry', () => {
 	// names the kinds of data it changes, and what holds them registered
 	describe('invalidation', () => {
 		async function importInvalidation() {
-			return import('#lib/utils/invalidation.js');
+			return import('#lib/utils/reactive/invalidation.js');
 		}
 		const oneStep = (invalidates: readonly DataTag[] = ['loans']) =>
 			makeDefinition(

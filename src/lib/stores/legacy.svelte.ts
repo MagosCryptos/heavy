@@ -7,10 +7,10 @@ import {
 	readLegacyPositions,
 	type LegacyPositions
 } from '#lib/legacy/positions.js';
-import { Remote } from '#lib/utils/remote.svelte.js';
+import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import type { Address } from '#lib/types/index.js';
 import { registerAccountStore } from './accountStores.js';
-import { onInvalidate } from '#lib/utils/invalidation.js';
+import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
 
 class LegacyStore {
 	// Keyed by the account, so a slow read for the previous one doesn't land

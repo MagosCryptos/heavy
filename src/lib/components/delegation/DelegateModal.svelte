@@ -3,7 +3,7 @@
 	import { Modal, Input } from '#lib/components/ui/index.js';
 	import { delegates } from '#lib/stores/index.js';
 	import { isAddress } from 'viem';
-	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import DelegateBox from './DelegateBox.svelte';
 
 	interface Props {

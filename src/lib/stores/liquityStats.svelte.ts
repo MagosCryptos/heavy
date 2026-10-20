@@ -7,7 +7,7 @@ import type {
 } from '#lib/types/index.js';
 import { LIQUITY_STATS_URL } from '#lib/web3/env.js';
 import { fetchJson } from '#lib/utils/fetchJson.js';
-import { Remote } from '#lib/utils/remote.svelte.js';
+import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import { parseEther } from 'viem';
 
 // Parse string to bigint with 18 decimals, returns null if invalid

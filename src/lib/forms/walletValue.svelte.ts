@@ -3,8 +3,8 @@
 // Six components each wrote this out. Create during component initialisation.
 
 import { wallet } from '#lib/stores/index.js';
-import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
-import type { DataTag } from '#lib/utils/invalidation.js';
+import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+import type { DataTag } from '#lib/utils/reactive/invalidation.js';
 import type { Address } from '#lib/types/index.js';
 
 /**

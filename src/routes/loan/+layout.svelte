@@ -55,9 +55,9 @@
 		TAB_LABELS
 	} from '#lib/troves/loanRoute.js';
 	import { isLiveTroveStatus } from '#lib/graphql/index.js';
-	import { getBranchMCR, getLoanDetails, getRedemptionRisk } from '#lib/utils/risk.js';
+	import { getBranchMCR, getLoanDetails, getRedemptionRisk } from '#lib/utils/protocol/risk.js';
 	import { readLoanMode, writeLoanMode } from '#lib/utils/loanMode.js';
-	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import {
 		txContext,
 		claimCollateralSurplusFlow,

@@ -8,8 +8,8 @@ import { readContracts } from '@wagmi/core';
 import type { BranchId } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/web3/index.js';
 import { BRANCHES } from '#lib/web3/env.js';
-import { queryClient } from '#lib/utils/remote.svelte.js';
-import { beforeInvalidate } from '#lib/utils/invalidation.js';
+import { queryClient } from '#lib/utils/reactive/remote.svelte.js';
+import { beforeInvalidate } from '#lib/utils/reactive/invalidation.js';
 
 /** A figure whose read failed is null: unknown, not zero */
 interface BranchFigures {

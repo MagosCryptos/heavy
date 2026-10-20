@@ -27,7 +27,7 @@
 	import { BRANCHES } from '#lib/web3/env.js';
 	import { formatEther } from 'viem';
 	import { toFloat } from '#lib/utils/decimal.js';
-	import { poll } from '#lib/utils/poll.js';
+	import { poll } from '#lib/utils/reactive/poll.js';
 
 	// Names of the tokens a redemption pays out, per collateral symbol. The
 	// ETH branch's collateral token is WETH, and redemptions transfer that

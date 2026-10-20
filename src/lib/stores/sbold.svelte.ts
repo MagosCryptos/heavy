@@ -16,9 +16,9 @@ import {
 import type { Address } from '#lib/types/index.js';
 import { wallet } from './wallet.svelte.js';
 import { liquityStats } from './liquityStats.svelte.js';
-import { Remote } from '#lib/utils/remote.svelte.js';
+import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import { registerAccountStore } from './accountStores.js';
-import { onInvalidate } from '#lib/utils/invalidation.js';
+import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
 
 // Svelte 5 runes-based SBOLD store
 class SboldStore {

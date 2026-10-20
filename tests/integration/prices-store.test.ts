@@ -46,7 +46,7 @@ describe('PricesStore Integration', () => {
 		// Each test loads its own store and query client, which listens for the
 		// tab becoming visible while it is mounted: left mounted, it would read
 		// again in a later test
-		const { queryClient } = await import('#lib/utils/remote.svelte.js');
+		const { queryClient } = await import('#lib/utils/reactive/remote.svelte.js');
 		queryClient.unmount();
 		vi.useRealTimers();
 	});

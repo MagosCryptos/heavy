@@ -4,7 +4,11 @@ import { readContract } from '@wagmi/core';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
 import { wagmiConfig, getProtocolContract, getBranchContract } from '#lib/web3/index.js';
 import type { BranchId } from '#lib/types/index.js';
-import { SLIPPAGE_TOLERANCE, DECIMAL_PRECISION, applySlippage } from '#lib/utils/leverage.js';
+import {
+	SLIPPAGE_TOLERANCE,
+	DECIMAL_PRECISION,
+	applySlippage
+} from '#lib/utils/protocol/leverage.js';
 
 /**
  * The exchange can't fill a swap this size. ExchangeHelpersV2 reverts when a

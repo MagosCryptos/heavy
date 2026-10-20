@@ -489,7 +489,7 @@ describe('PoolsStore Integration', () => {
 	describe('invalidation', () => {
 		it('reads the pools again when a transaction changes the branches', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
-			const { invalidate } = await import('#lib/utils/invalidation.js');
+			const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
 			serve([ETH_DEPOSITS]);
 			await pools.fetchPoolStats();
 
@@ -502,7 +502,7 @@ describe('PoolsStore Integration', () => {
 
 		it('reads nothing before the first read', async () => {
 			await import('#lib/stores/pools.svelte.js');
-			const { invalidate } = await import('#lib/utils/invalidation.js');
+			const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
 
 			await invalidate(['branches']);
 

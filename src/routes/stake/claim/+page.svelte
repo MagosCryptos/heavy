@@ -10,7 +10,7 @@
 		type ClaimStakingRewardsRequest
 	} from '#lib/transactions/index.js';
 	import { readStakingRewards, type StakingRewards } from '#lib/governance/stakingRewards.js';
-	import { onInvalidate } from '#lib/utils/invalidation.js';
+	import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
 
 	const submit = new FlowAction();
 	let loading = $state(false);

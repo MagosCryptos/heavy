@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { previewSpChange, poolShare } from '../../../src/lib/utils/stabilityPool.js';
+import { previewSpChange, poolShare } from '#lib/utils/protocol/stabilityPool.js';
 
 const WAD = 10n ** 18n;
 const position = { deposit: 1_000n * WAD, yieldGain: 10n * WAD };

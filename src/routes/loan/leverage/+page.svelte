@@ -12,7 +12,10 @@
 		type UpdateLeverageRequest
 	} from '#lib/transactions/index.js';
 	import { predictAdjustTroveUpfrontFee } from '#lib/troves/fees.js';
-	import { getMaxLeverageFactor, calculateLeverageFromPosition } from '#lib/utils/leverage.js';
+	import {
+		getMaxLeverageFactor,
+		calculateLeverageFromPosition
+	} from '#lib/utils/protocol/leverage.js';
 	import { quoteLeverageChange } from '#lib/leverage/index.js';
 	import { MatchedQuote } from '#lib/leverage/matchedQuote.svelte.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
@@ -25,11 +28,11 @@
 		riskAllowsSubmit,
 		isPastLiquidation,
 		batchCollateralRatioMessage
-	} from '#lib/utils/risk.js';
+	} from '#lib/utils/protocol/risk.js';
 	import { MIN_DEBT_BOLD, meetsMinDebt, isBelowBatchFloor } from '#lib/validation/position.js';
 	import { toFloat } from '#lib/utils/decimal.js';
-	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
-	import { ccrRestriction } from '#lib/utils/ccr.js';
+	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+	import { ccrRestriction } from '#lib/utils/protocol/ccr.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import { maxUint256 } from 'viem';
 

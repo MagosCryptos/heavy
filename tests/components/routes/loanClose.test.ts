@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Loan } from '#lib/troves/loan.js';
-import type { BranchTotals } from '#lib/utils/ccr.js';
+import type { BranchTotals } from '#lib/utils/protocol/ccr.js';
 import type { LoanView } from '#lib/troves/loanView.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 
@@ -528,7 +528,7 @@ describe('close loan tab', () => {
 		it(
 			'reads the trove again at submit and sizes the collateral close from it',
 			async () => {
-				const { applySlippage } = await import('#lib/utils/leverage.js');
+				const { applySlippage } = await import('#lib/utils/protocol/leverage.js');
 				const target = await mountPage(makeTrove(), { mode: 'multiply' });
 				await confirm(target);
 				await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));

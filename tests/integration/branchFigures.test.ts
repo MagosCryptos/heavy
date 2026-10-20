@@ -93,7 +93,7 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 	// A read in progress when a transaction lands began before it
 	it('start over, not join a read in progress, when a transaction changes the branches', async () => {
 		const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
-		const { invalidate } = await import('#lib/utils/invalidation.js');
+		const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
 		answerWith([5n * E18, 6n * E18, 7n * E18]);
 		await safetyMode.fetchSafetyStatus();
 

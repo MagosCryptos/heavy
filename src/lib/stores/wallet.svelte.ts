@@ -7,7 +7,7 @@ import {
 	hasAuthorizedInjectedWallet,
 	type WalletStack
 } from '#lib/web3/index.js';
-import { Remote } from '#lib/utils/remote.svelte.js';
+import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import { shortAddress as short } from '#lib/utils/format.js';
 
 // Svelte 5 runes-based wallet store

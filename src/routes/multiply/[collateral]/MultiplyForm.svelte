@@ -26,7 +26,7 @@
 	import { BRANCHES } from '#lib/web3/index.js';
 	import { findBranch } from '#lib/web3/env.js';
 	import { CollateralDeposit, RateChoice } from '#lib/forms/openLoan.svelte.js';
-	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import {
 		getBranchMCR,
@@ -37,16 +37,16 @@
 		riskAllowsSubmit,
 		isPastLiquidation,
 		batchCollateralRatioMessage
-	} from '#lib/utils/risk.js';
+	} from '#lib/utils/protocol/risk.js';
 	import { meetsMinDebt, isBelowBatchFloor } from '#lib/validation/position.js';
-	import { ccrRestriction } from '#lib/utils/ccr.js';
+	import { ccrRestriction } from '#lib/utils/protocol/ccr.js';
 	import { GAS_DEPOSIT_MESSAGE } from '#lib/validation/balance.js';
 	import {
 		LEVERAGE_FACTOR_MIN,
 		getMaxLeverageFactor,
 		getLiquidationPriceFromLeverage,
 		roundLeverageFactor
-	} from '#lib/utils/leverage.js';
+	} from '#lib/utils/protocol/leverage.js';
 	import { calculateLeverageParams } from '#lib/leverage/quotes.js';
 	import { MatchedQuote } from '#lib/leverage/matchedQuote.svelte.js';
 	import { parseEther, maxUint256 } from 'viem';

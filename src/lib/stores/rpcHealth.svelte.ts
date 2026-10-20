@@ -7,8 +7,8 @@
 import { getBlockNumber } from '@wagmi/core';
 import { wagmiConfig } from '#lib/web3/index.js';
 import { lastRpcAnswerAt, subscribeRpcAnswers, subscribeRpcFailures } from '#lib/web3/rpcStatus.js';
-import { poll } from '#lib/utils/poll.js';
-import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
+import { poll } from '#lib/utils/reactive/poll.js';
+import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
 
 // A request that fails to reach the RPC asks for a check, but not when one has
 // just run: an outage fails every read, and each would ask

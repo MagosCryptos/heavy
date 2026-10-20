@@ -20,10 +20,10 @@
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { buildLoanView } from '#lib/troves/loanView.js';
 	import { formatNumber, formatTvl, formatCompact } from '#lib/utils/format.js';
-	import { getBranchMCR } from '#lib/utils/risk.js';
+	import { getBranchMCR } from '#lib/utils/protocol/risk.js';
 	import { findBranch } from '#lib/web3/index.js';
 	import { httpsUrl } from '#lib/utils/safeUrl.js';
-	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { fetchAirdropVaults, isAirdropVaultsEnabled } from '#lib/earn/airdropVaults.js';
 
 	const showSbold = isSboldEnabled();

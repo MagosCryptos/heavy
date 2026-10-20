@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { onInvalidate, beforeInvalidate, invalidate } from '#lib/utils/invalidation.js';
+import { onInvalidate, beforeInvalidate, invalidate } from '#lib/utils/reactive/invalidation.js';
 
 describe('invalidation', () => {
 	let errorSpy: ReturnType<typeof vi.spyOn>;

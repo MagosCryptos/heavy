@@ -6,8 +6,8 @@
 // a form say why before anything is signed (and before an LST approval is
 // mined for a step that would revert).
 
-import { formatNumber } from './format.js';
-import { toFloat } from './decimal.js';
+import { formatNumber } from '../format.js';
+import { toFloat } from '../decimal.js';
 import { DECIMAL_PRECISION } from './leverage.js';
 
 /** LiquityMath._computeCR's ratio for zero debt */

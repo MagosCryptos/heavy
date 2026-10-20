@@ -3,7 +3,7 @@ import type { Address, BranchId, Delegate } from '#lib/types/index.js';
 import { KNOWN_DELEGATES_URL, getBranch } from '#lib/web3/index.js';
 import { readBatchManagers } from '#lib/troves/batchManagers.js';
 import { fetchJson } from '#lib/utils/fetchJson.js';
-import { Remote } from '#lib/utils/remote.svelte.js';
+import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import { shortAddress } from '#lib/utils/format.js';
 import {
 	parseKnownDelegates,

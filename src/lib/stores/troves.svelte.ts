@@ -6,8 +6,8 @@ import {
 	type Trove,
 	type TrovesByAccountResponse
 } from '#lib/graphql/index.js';
-import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
-import { Remote } from '#lib/utils/remote.svelte.js';
+import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
+import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { findOwnerTroves, type OwnerTrove } from '#lib/troves/chainIndex.js';
 import { findTroveById, type TroveLookup } from '#lib/troves/lookup.js';
@@ -29,7 +29,7 @@ import {
 import type { Loan } from '#lib/troves/loan.js';
 import { findUnindexed, type Unindexed } from '#lib/troves/unindexed.js';
 import { registerAccountStore } from './accountStores.js';
-import { onInvalidate } from '#lib/utils/invalidation.js';
+import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
 
 // Svelte 5 runes-based troves store
 class TrovesStore {

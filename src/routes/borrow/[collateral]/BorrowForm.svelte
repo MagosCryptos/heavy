@@ -23,7 +23,7 @@
 	import { predictOpenUpfrontFeeFor } from '#lib/troves/fees.js';
 	import { CollateralDeposit, RateChoice } from '#lib/forms/openLoan.svelte.js';
 	import { findBranch } from '#lib/web3/env.js';
-	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { maxUint256 } from 'viem';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import {
@@ -36,9 +36,9 @@
 		riskAllowsSubmit,
 		isPastLiquidation,
 		batchCollateralRatioMessage
-	} from '#lib/utils/risk.js';
+	} from '#lib/utils/protocol/risk.js';
 	import { meetsMinDebt, isBelowBatchFloor } from '#lib/validation/position.js';
-	import { ccrRestriction } from '#lib/utils/ccr.js';
+	import { ccrRestriction } from '#lib/utils/protocol/ccr.js';
 	import { GAS_DEPOSIT_MESSAGE } from '#lib/validation/balance.js';
 	import {
 		parseDecimal,

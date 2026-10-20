@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { onInvalidate } from '#lib/utils/invalidation.js';
+	import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
 	import type { Initiative } from '#lib/types/index.js';
 	import { governance, wallet } from '#lib/stores/index.js';
 	import { scanClaimableBribes, type ClaimableBribe } from '#lib/governance/bribes.js';

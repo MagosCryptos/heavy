@@ -2,7 +2,7 @@ import { readContract, simulateContract } from '@wagmi/core';
 import { zeroAddress } from 'viem';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
-import { Remote } from '#lib/utils/remote.svelte.js';
+import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 
 /**
  * Whether a price came from the oracle (fresh), the fallback (stale), or

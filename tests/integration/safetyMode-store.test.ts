@@ -741,7 +741,7 @@ describe('SafetyModeStore Integration', () => {
 	describe('invalidation', () => {
 		it('reads the TCR again when a transaction changes the branches', async () => {
 			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
-			const { invalidate } = await import('#lib/utils/invalidation.js');
+			const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
 			mockReadContracts.mockResolvedValue(
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
 			);
@@ -758,7 +758,7 @@ describe('SafetyModeStore Integration', () => {
 
 		it('reads nothing before the first read', async () => {
 			await import('#lib/stores/safetyMode.svelte.js');
-			const { invalidate } = await import('#lib/utils/invalidation.js');
+			const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
 
 			await invalidate(['branches']);
 

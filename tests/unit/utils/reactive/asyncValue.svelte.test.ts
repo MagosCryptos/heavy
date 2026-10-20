@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { AsyncValue, type AsyncValueOptions } from '#lib/utils/asyncValue.svelte.js';
-import { invalidate } from '#lib/utils/invalidation.js';
+import { AsyncValue, type AsyncValueOptions } from '#lib/utils/reactive/asyncValue.svelte.js';
+import { invalidate } from '#lib/utils/reactive/invalidation.js';
 
 // A load that the test settles by hand, to control the order responses land in.
 function deferred<T>() {

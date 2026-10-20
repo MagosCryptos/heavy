@@ -9,7 +9,7 @@ import { approvalSteps } from '../approvals.js';
 import { getLeverageZapper } from '../zapper.js';
 import { withOwnerIndexRetry } from '../retry.js';
 import { findFreeOwnerIndex } from '#lib/troves/ownerIndex.js';
-import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol.js';
+import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol/constants.js';
 import { defineFlow } from '../defineFlow.js';
 import type { OpenBorrowRequest, TxStepDefinition } from '../types.js';
 

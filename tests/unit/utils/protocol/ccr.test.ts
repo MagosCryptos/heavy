@@ -5,7 +5,7 @@ import {
 	isBelowCcr,
 	projectTcr,
 	type BranchTotals
-} from '../../../src/lib/utils/ccr.js';
+} from '#lib/utils/protocol/ccr.js';
 
 /**
  * The branch-level rules of BorrowerOperations, at the exact bigint boundary.

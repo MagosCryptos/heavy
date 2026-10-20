@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { onlineManager } from '@tanstack/query-core';
-import { Remote, queryClient, type RemoteOptions } from '#lib/utils/remote.svelte.js';
-import { invalidate } from '#lib/utils/invalidation.js';
+import { Remote, queryClient, type RemoteOptions } from '#lib/utils/reactive/remote.svelte.js';
+import { invalidate } from '#lib/utils/reactive/invalidation.js';
 
 // A read that the test settles by hand, to control the order reads land in.
 function deferred<T>() {

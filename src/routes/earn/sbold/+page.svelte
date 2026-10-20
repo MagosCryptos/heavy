@@ -19,7 +19,7 @@
 	import { readBoldBalance } from '#lib/web3/index.js';
 	import { walletValue } from '#lib/forms/walletValue.svelte.js';
 	import { exceedsBalance, insufficientBalanceMessage } from '#lib/validation/balance.js';
-	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { formatEther } from 'viem';
 	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 

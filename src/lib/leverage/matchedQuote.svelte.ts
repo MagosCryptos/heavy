@@ -5,8 +5,8 @@
 // the form's current quote only while they still match what is on screen.
 // The multiply and loan leverage forms each wrote this out.
 
-import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
-import { poll } from '#lib/utils/poll.js';
+import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+import { poll } from '#lib/utils/reactive/poll.js';
 import { InsufficientLiquidityError } from './quotes.js';
 
 // The quote is padded by 0.05% slippage, which a moving pool uses up in

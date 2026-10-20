@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { poll } from '#lib/utils/poll.js';
+import { poll } from '#lib/utils/reactive/poll.js';
 
 let hidden = false;
 

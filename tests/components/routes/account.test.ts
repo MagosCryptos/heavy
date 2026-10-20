@@ -397,7 +397,7 @@ describe('account page: the connected wallet', () => {
 			await vi.waitFor(() => expect(readTokenBalances).toHaveBeenCalledWith(OWN));
 			const reads = readTokenBalances.mock.calls.length;
 
-			const { invalidate } = await import('#lib/utils/invalidation.js');
+			const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
 			await invalidate(['balances']);
 
 			await vi.waitFor(() => expect(readTokenBalances.mock.calls.length).toBe(reads + 1));

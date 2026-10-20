@@ -21,11 +21,11 @@ import {
 	readInitiativeVoteTotals
 } from '#lib/governance/readers.js';
 import { readGovernanceUserState, votingPowerShare } from '#lib/governance/userState.js';
-import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
-import { Remote } from '#lib/utils/remote.svelte.js';
+import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
+import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import { registerAccountStore } from './accountStores.js';
 import { wallet } from './wallet.svelte.js';
-import { onInvalidate } from '#lib/utils/invalidation.js';
+import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
 
 // Initiatives the user has ever allocated to (lowercased): these stay
 // visible even when unregistered so the votes can still be cleared

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { invalidate } from '#lib/utils/invalidation.js';
+import { invalidate } from '#lib/utils/reactive/invalidation.js';
 import type { LegacyPositions } from '#lib/legacy/positions.js';
 
 /** The connected account's V2-Legacy positions, behind the banner and /legacy */

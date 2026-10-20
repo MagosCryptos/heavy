@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { invalidate } from '#lib/utils/invalidation.js';
+import { invalidate } from '#lib/utils/reactive/invalidation.js';
 import { troves } from '#lib/stores/troves.svelte.js';
 import { graphQuery, isLiveTroveStatus } from '#lib/graphql/index.js';
 import type { Trove, TrovesByAccountResponse } from '#lib/graphql/index.js';

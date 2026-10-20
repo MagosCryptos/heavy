@@ -1,6 +1,6 @@
 import { readBranchFigures } from './branchFigures.js';
 import { BRANCHES } from '#lib/web3/env.js';
-import { Remote } from '#lib/utils/remote.svelte.js';
+import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import {
 	readInterestRateBrackets,
 	debtInFront,

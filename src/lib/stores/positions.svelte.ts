@@ -1,6 +1,6 @@
 import type { Address, CollateralSymbol, EarnPosition } from '#lib/types/index.js';
 import { wallet } from './wallet.svelte.js';
-import { Remote } from '#lib/utils/remote.svelte.js';
+import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import { readEarnPositions } from '#lib/earn/positions.js';
 import { registerAccountStore } from './accountStores.js';
 

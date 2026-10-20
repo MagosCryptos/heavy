@@ -16,17 +16,17 @@
 	} from '#lib/transactions/index.js';
 	import { getLatestTroveData } from '#lib/troves/troveData.js';
 	import { quoteExactOutput } from '#lib/leverage/quotes.js';
-	import { applySlippage } from '#lib/utils/leverage.js';
+	import { applySlippage } from '#lib/utils/protocol/leverage.js';
 	import { toFloat } from '#lib/utils/decimal.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
-	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { readBoldBalance } from '#lib/web3/index.js';
 	import { isWethBranch } from '#lib/web3/env.js';
-	import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol.js';
+	import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol/constants.js';
 	import { formatEther } from 'viem';
 	import { formatNumber } from '#lib/utils/format.js';
-	import { ccrRestriction } from '#lib/utils/ccr.js';
-	import { poll } from '#lib/utils/poll.js';
+	import { ccrRestriction } from '#lib/utils/protocol/ccr.js';
+	import { poll } from '#lib/utils/reactive/poll.js';
 
 	// Extra BOLD requested from the collateral swap above the exact debt so a
 	// small price move between quote and execution still covers the debt.

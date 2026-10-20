@@ -7,7 +7,7 @@
 	import {
 		getLeverageFactorFromLiquidationPrice,
 		roundLeverageFactor
-	} from '#lib/utils/leverage.js';
+	} from '#lib/utils/protocol/leverage.js';
 
 	interface Props {
 		/** The previewed position's liquidation price; null without a price */

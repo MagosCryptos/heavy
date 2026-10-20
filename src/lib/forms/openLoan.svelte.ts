@@ -7,7 +7,7 @@
 import { wallet } from '#lib/stores/index.js';
 import { readCollateralBalance } from '#lib/web3/index.js';
 import { isWethBranch } from '#lib/web3/env.js';
-import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 import {
 	parseDecimal,
 	parseRatePercent,

@@ -27,9 +27,9 @@
 	} from '#lib/redemption/urgent.js';
 	import { RedeemAmount } from '#lib/forms/redeemAmount.svelte.js';
 	import { isWethBranch } from '#lib/web3/env.js';
-	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
+	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { formatEther } from 'viem';
-	import { poll } from '#lib/utils/poll.js';
+	import { poll } from '#lib/utils/reactive/poll.js';
 
 	// Display names per collateral symbol
 	const DISPLAY_SYMBOLS: Record<string, string> = {
