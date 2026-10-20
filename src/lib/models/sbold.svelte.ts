@@ -1,0 +1,27 @@
+// What the sBOLD vault would give or take for an amount typed on its page.
+// Create during component initialisation.
+
+import { previewSboldDeposit, previewSboldRedeem } from '#lib/sbold/index.js';
+import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+
+/** What the vault gives for a deposit of this much BOLD; read while the amount is more than 0 */
+export function sboldDepositPreview(amount: () => bigint) {
+	return new AsyncValue(
+		() => {
+			const boldAmount = amount();
+			return boldAmount > 0n ? () => previewSboldDeposit(boldAmount) : null;
+		},
+		{ label: 'preview sBOLD deposit', debounce: 300, keepWhileLoading: true }
+	);
+}
+
+/** What the vault gives back for redeeming this much sBOLD; read while the amount is more than 0 */
+export function sboldRedeemPreview(amount: () => bigint) {
+	return new AsyncValue(
+		() => {
+			const sboldAmount = amount();
+			return sboldAmount > 0n ? () => previewSboldRedeem(sboldAmount) : null;
+		},
+		{ label: 'preview sBOLD redeem', debounce: 300, keepWhileLoading: true }
+	);
+}

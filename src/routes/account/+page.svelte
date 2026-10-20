@@ -23,7 +23,8 @@
 	import { readEarnPositions } from '#lib/earn/positions.js';
 	import { readGovernanceUserState, votingPowerShare } from '#lib/governance/userState.js';
 	import { readStakingRewards } from '#lib/governance/stakingRewards.js';
-	import { getSboldPosition, isSboldEnabled } from '#lib/sbold/index.js';
+	import { getSboldPosition } from '#lib/sbold/index.js';
+	import { isSboldEnabled } from '#lib/chain/deployment.js';
 	import { buildLoanView } from '#lib/troves/loanView.js';
 	import { getAllTroveExplorerLinks, getTroveNftExplorerUrl } from '#lib/chain/explorer.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';

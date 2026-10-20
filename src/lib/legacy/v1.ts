@@ -8,9 +8,6 @@ import { V1_STABILITY_POOL } from '../../config/legacy.js';
 import { CHAIN_CONFIG, getProtocolContract, wagmiConfig } from '#lib/internals/web3/index.js';
 import type { Address } from '#lib/types/index.js';
 
-/** Below this much unclaimed LQTY, the V1 Stability Pool banner stays hidden, as upstream */
-export const V1_SP_LQTY_GAIN_THRESHOLD = 1000n * 10n ** 18n;
-
 /**
  * LQTY the account itself has staked in V1's LQTYStaking. V2 governance
  * stakes there too, but through each user's proxy, which this doesn't read.

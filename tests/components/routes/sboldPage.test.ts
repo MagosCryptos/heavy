@@ -102,9 +102,12 @@ describe('sBOLD page', () => {
 				}) satisfies StoresMock
 		);
 
+		vi.doMock('#lib/chain/deployment.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/chain/deployment.js')>()),
+			isSboldEnabled: () => true
+		}));
 		vi.doMock('#lib/sbold/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/sbold/index.js')>()),
-			isSboldEnabled: () => true,
 			previewSboldDeposit: previewDeposit,
 			previewSboldRedeem: previewRedeem
 		}));

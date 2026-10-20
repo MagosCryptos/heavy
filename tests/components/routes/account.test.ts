@@ -190,9 +190,12 @@ beforeEach(async () => {
 	vi.doMock('#lib/governance/stakingRewards.js', () => ({
 		readStakingRewards: (...args: unknown[]) => readStakingRewards(...args)
 	}));
+	vi.doMock('#lib/chain/deployment.js', async (importOriginal) => ({
+		...(await importOriginal<typeof import('#lib/chain/deployment.js')>()),
+		isSboldEnabled: () => true
+	}));
 	vi.doMock('#lib/sbold/index.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/sbold/index.js')>()),
-		isSboldEnabled: () => true,
 		getSboldPosition: (...args: unknown[]) => getSboldPosition(...args)
 	}));
 });

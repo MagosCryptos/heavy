@@ -16,15 +16,14 @@
 		liquityStats,
 		sbold
 	} from '#lib/stores/index.js';
-	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/sbold/index.js';
+	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/chain/deployment.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { buildLoanView } from '#lib/troves/loanView.js';
 	import { formatNumber, formatTvl, formatCompact } from '#lib/utils/format.js';
 	import { getBranchMCR } from '#lib/utils/protocol/risk.js';
 	import { findBranch } from '#lib/chain/deployment.js';
 	import { httpsUrl } from '#lib/utils/safeUrl.js';
-	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
-	import { fetchAirdropVaults, isAirdropVaultsEnabled } from '#lib/earn/airdropVaults.js';
+	import { airdropVaultList } from '#lib/models/airdropVaults.svelte.js';
 
 	const showSbold = isSboldEnabled();
 	const showYbold = isYboldEnabled();
@@ -181,10 +180,7 @@
 
 	// Partner vaults with airdrop rewards, listed under the earn table; none
 	// when the list is off, empty or couldn't be loaded
-	const airdropVaults = new AsyncValue(
-		() => (isAirdropVaultsEnabled() ? () => fetchAirdropVaults() : null),
-		{ label: 'fetch airdrop vaults' }
-	);
+	const airdropVaults = airdropVaultList();
 
 	// Other places BOLD earns, as the stats API lists them. Its links are
 	// external JSON, so only https ones become links.

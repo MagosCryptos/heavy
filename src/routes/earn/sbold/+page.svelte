@@ -7,7 +7,8 @@
 	import { Amount, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Tabs, TokenIcon, Alert } from '#lib/components/ui/index.js';
 	import { wallet, sbold } from '#lib/stores/index.js';
-	import { isSboldEnabled, previewSboldDeposit, previewSboldRedeem } from '#lib/sbold/index.js';
+	import { isSboldEnabled } from '#lib/chain/deployment.js';
+	import { sboldDepositPreview, sboldRedeemPreview } from '#lib/models/sbold.svelte.js';
 	import {
 		txContext,
 		FlowAction,
@@ -18,7 +19,6 @@
 	} from '#lib/transactions/index.js';
 	import { walletBoldBalance } from '#lib/models/balances.svelte.js';
 	import { exceedsBalance, insufficientBalanceMessage } from '#lib/validation/balance.js';
-	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { formatEther } from 'viem';
 	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 
@@ -60,21 +60,8 @@
 
 	// Previews follow the amount, one RPC per pause in typing rather than per
 	// keystroke. The last preview stays up while the next one loads.
-	const depositPreview = new AsyncValue(
-		() => {
-			const amount = depositWei;
-			return amount > 0n ? () => previewSboldDeposit(amount) : null;
-		},
-		{ label: 'preview sBOLD deposit', debounce: 300, keepWhileLoading: true }
-	);
-
-	const redeemPreview = new AsyncValue(
-		() => {
-			const amount = redeemWei;
-			return amount > 0n ? () => previewSboldRedeem(amount) : null;
-		},
-		{ label: 'preview sBOLD redeem', debounce: 300, keepWhileLoading: true }
-	);
+	const depositPreview = sboldDepositPreview(() => depositWei);
+	const redeemPreview = sboldRedeemPreview(() => redeemWei);
 
 	// Validation
 	// Needs a preview of this very amount, since the flow checks what the vault
