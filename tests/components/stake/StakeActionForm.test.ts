@@ -23,7 +23,7 @@ let userState: {
 	}[];
 };
 let voteEffect: 'none' | 'reset' | 'recast' | 'unknown';
-let unstakeVoteEffect: ReturnType<typeof vi.fn>;
+let unstakeVoteEffect: ReturnType<typeof vi.fn<(amount: bigint) => string>>;
 let fetchUserState: ReturnType<typeof vi.fn>;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -81,7 +81,7 @@ describe('StakeActionForm', () => {
 				get userState() {
 					return userState;
 				},
-				unstakeVoteEffect: (...args: unknown[]) => unstakeVoteEffect(...args),
+				unstakeVoteEffect: (amount: bigint) => unstakeVoteEffect(amount),
 				get userStateError() {
 					return userStateError;
 				},

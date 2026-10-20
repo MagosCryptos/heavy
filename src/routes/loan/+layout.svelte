@@ -1,25 +1,17 @@
 <script lang="ts" module>
 	import { setContext, getContext } from 'svelte';
-	import type { Address, BranchId, CollateralSymbol, Loan } from '#lib/types/index.js';
-	import type { LoanView } from '#lib/models/loanView.js';
+	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
+	import type { LoanScope, LoanView } from '#lib/models/loanView.js';
 	import type { LoanMode } from '#lib/utils/loanMode.js';
 
 	const LOAN_CONTEXT_KEY = 'loan';
 
-	export interface LoanContext {
-		trove: Loan | null;
-		loan: LoanView;
+	export interface LoanContext extends LoanScope {
 		/** Whether the leverage zapper can lever this loan; null while unknown */
 		leverable: boolean | null;
 		/** The leverable read failed, and the subgraph doesn't flag the loan */
 		leverableFailed: boolean;
 		retryLeverable: () => void;
-		/**
-		 * Whether the loan's debt and collateral are from the last on-chain
-		 * read, rather than the subgraph's (which lag) or an older read. What
-		 * sizes or checks a transaction from them waits for this.
-		 */
-		liveFigures: boolean;
 		/** Shown as a BOLD loan or as a Multiply position (display only) */
 		mode: LoanMode;
 		/** The tab /loan opens on; null while that isn't known yet */

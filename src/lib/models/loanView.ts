@@ -37,6 +37,23 @@ export interface LoanView {
 	riskLevel: RiskBadgeLevel | null;
 }
 
+/**
+ * What a loan tab's form reads of the loan on screen: the layout provides it
+ * (`getLoanContext()`), and a form model takes it as a getter so that it
+ * follows the loan as the layout loads or re-reads it.
+ */
+export interface LoanScope {
+	/** The loan as the subgraph and the chain have it; null while none is loaded (`loan` is then a placeholder) */
+	trove: Loan | null;
+	loan: LoanView;
+	/**
+	 * Whether the loan's debt and collateral are from the last on-chain
+	 * read, rather than the subgraph's (which lag) or an older read. What
+	 * sizes or checks a transaction from them waits for this.
+	 */
+	liveFigures: boolean;
+}
+
 export function buildLoanView(trove: Loan, price: number | undefined): LoanView {
 	const collateralAmount = Number(trove.deposit) / 1e18;
 	const debtAmount = Number(trove.debt) / 1e18;
