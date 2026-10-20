@@ -13,8 +13,10 @@ import { sources, specifiers } from './sources';
  * directions are a table, and an import outside it fails here.
  *
  * Read it bottom up: a directory may import the ones it lists and nothing
- * else. `components` is the app shell and may import any of them, and
- * `src/config` is a leaf nothing in it imports from src/lib.
+ * else. `internals/web3`, `internals/graphql` and `internals/abi` are layers
+ * of their own, and no route or component imports them (internals.test.ts).
+ * `components` is the app shell and may import the rest, and `src/config` is
+ * a leaf nothing in it imports from src/lib.
  */
 const MAY_IMPORT: Record<string, string[]> = {
 	types: [],
