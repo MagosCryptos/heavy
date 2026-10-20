@@ -105,7 +105,7 @@ Scenario(
 		I.waitForText('Token Balances', LIVE_READS_SEC);
 		I.see(SAFE_SHORT);
 		I.see('Positions');
-		I.see('Rocket Pool ETH');
+		I.waitForText('Rocket Pool ETH', LIVE_READS_SEC);
 
 		// Disconnecting from the Account page: it asks for a wallet again, and the
 		// top bar offers Connect instead of the account
