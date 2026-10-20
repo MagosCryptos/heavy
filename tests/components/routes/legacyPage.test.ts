@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
-import type { LegacyPositions, LegacyTrove } from '#lib/legacy/positions.js';
+import type { LegacyPositions } from '#lib/legacy/positions.js';
+import type { LegacyTrove } from '#lib/legacy/closing.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
@@ -272,7 +273,7 @@ describe('legacy page', () => {
 			legacy.positions = positions({
 				stake: { staked: WAD, allocated: 0n, votedInitiatives: [], allocationsKnown: true }
 			});
-			const { LegacyRefusal } = await import('#lib/legacy/positions.js');
+			const { LegacyRefusal } = await import('#lib/legacy/closing.js');
 			startFlow.mockRejectedValue(new LegacyRefusal('There is no legacy LQTY left to unstake.'));
 			const target = await mountPage();
 

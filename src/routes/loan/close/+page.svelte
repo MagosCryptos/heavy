@@ -14,7 +14,7 @@
 		type CloseTroveRequest,
 		type CloseLeverageRequest
 	} from '#lib/transactions/index.js';
-	import { getLatestTroveData } from '#lib/troves/troveData.js';
+	import { latestTroveData, readLatestTroveData } from '#lib/models/latestTrove.svelte.js';
 	import { quoteCloseFromCollateral } from '#lib/models/leverageQuotes.js';
 	import { toFloat } from '#lib/utils/decimal.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
@@ -38,14 +38,7 @@
 	// (principal + accrued interest + redistribution gains), so the
 	// displayed repay amount comes from the same on-chain read. The last read
 	// stays up while a newer one loads.
-	const latestTrove = new AsyncValue(
-		() => {
-			const trove = loanContext.trove;
-			if (!trove) return null;
-			return () => getLatestTroveData(trove.collateralIndex, BigInt(trove.troveId));
-		},
-		{ label: 'fetch latest trove debt', keepWhileLoading: true }
-	);
+	const latestTrove = latestTroveData(() => loanContext.trove);
 	const latestDebt = $derived(latestTrove.current);
 
 	// Use real loan data; fall back to the subgraph snapshot until the
@@ -209,7 +202,7 @@
 			// it. Interest, a redemption or a redistribution since then change the
 			// debt and the collateral, and the buffers on the swap (0.05%) and on
 			// the wallet (0.1%) don't cover days of interest.
-			const latest = await getLatestTroveData(loanData.branchId, BigInt(loanData.troveId));
+			const latest = await readLatestTroveData(loanData.branchId, BigInt(loanData.troveId));
 			latestTrove.refresh();
 
 			if (repayFromCollateral) {

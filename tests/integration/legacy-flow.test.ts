@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { decodeFunctionData, getAddress } from 'viem';
 import { Governance } from '#lib/internals/abi/index.js';
 import { LEGACY } from '../../src/config/legacy.ts';
-import type { LegacyCloseState, LegacyTrove } from '#lib/legacy/positions.js';
+import type { LegacyCloseState } from '#lib/legacy/positions.js';
+import type { LegacyTrove } from '#lib/legacy/closing.js';
 
 /**
  * V2-Legacy flows. Upstream closes every legacy trove through the branch's

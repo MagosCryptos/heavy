@@ -12,7 +12,7 @@
 		legacyUnstakeFlow,
 		type TxRequest
 	} from '#lib/transactions/index.js';
-	import { legacyCloseBlocker, type LegacyTrove } from '#lib/legacy/positions.js';
+	import { legacyCloseBlocker, type LegacyTrove } from '#lib/legacy/closing.js';
 	import { LEGACY } from '../../config/legacy.js';
 	import type { Address } from '#lib/types/index.js';
 
