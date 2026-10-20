@@ -25,7 +25,7 @@
 	import { toFloat } from '#lib/utils/decimal.js';
 	import { BRANCHES } from '#lib/chain/deployment.js';
 	import { findBranch } from '#lib/chain/deployment.js';
-	import { CollateralDeposit, RateChoice } from '#lib/forms/openLoan.svelte.js';
+	import { CollateralDeposit, RateChoice } from '#lib/models/openLoan.svelte.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import {

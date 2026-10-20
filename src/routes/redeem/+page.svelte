@@ -23,7 +23,7 @@
 		canSubmitRedemption,
 		type RedemptionQuote
 	} from '#lib/redemption/quote.js';
-	import { RedeemAmount } from '#lib/forms/redeemAmount.svelte.js';
+	import { RedeemAmount } from '#lib/models/redeemAmount.svelte.js';
 	import { BRANCHES } from '#lib/chain/deployment.js';
 	import { formatEther } from 'viem';
 	import { toFloat } from '#lib/utils/decimal.js';

@@ -22,7 +22,7 @@
 		MIN_DEBT_BOLD
 	} from '#lib/validation/position.js';
 	import { exceedsBalance, insufficientBalanceMessage } from '#lib/validation/balance.js';
-	import { walletBoldBalance, walletCollateralBalance } from '#lib/forms/balances.svelte.js';
+	import { walletBoldBalance, walletCollateralBalance } from '#lib/models/balances.svelte.js';
 	import {
 		txContext,
 		FlowAction,

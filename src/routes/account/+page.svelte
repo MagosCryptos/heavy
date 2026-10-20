@@ -15,7 +15,7 @@
 		FlowAction,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
-	import { accountTokenBalances } from '#lib/forms/balances.svelte.js';
+	import { accountTokenBalances } from '#lib/models/balances.svelte.js';
 	import { BRANCHES } from '#lib/chain/deployment.js';
 	import { isLiveTroveStatus } from '#lib/troves/loan.js';
 	import type { Loan } from '#lib/troves/loan.js';

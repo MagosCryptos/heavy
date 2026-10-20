@@ -20,7 +20,7 @@
 	import { toFloat } from '#lib/utils/decimal.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
-	import { readBoldBalance, walletBoldBalance } from '#lib/forms/balances.svelte.js';
+	import { readBoldBalance, walletBoldBalance } from '#lib/models/balances.svelte.js';
 	import { isWethBranch } from '#lib/chain/deployment.js';
 	import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol/constants.js';
 	import { formatEther } from 'viem';

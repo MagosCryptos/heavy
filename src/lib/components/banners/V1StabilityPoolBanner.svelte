@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Icon, InfoBanner } from '#lib/components/ui/index.js';
 	import { readV1StabilityPoolLqtyGain, V1_SP_LQTY_GAIN_THRESHOLD } from '#lib/legacy/v1.js';
-	import { walletValue } from '#lib/forms/walletValue.svelte.js';
+	import { walletValue } from '#lib/models/walletValue.svelte.js';
 	import { formatAmount } from '#lib/utils/format.js';
 
 	// LQTY a Liquity V1 Stability Pool deposit earned and hasn't claimed

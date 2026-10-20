@@ -16,7 +16,7 @@
 		type SboldDepositRequest,
 		type SboldRedeemRequest
 	} from '#lib/transactions/index.js';
-	import { walletBoldBalance } from '#lib/forms/balances.svelte.js';
+	import { walletBoldBalance } from '#lib/models/balances.svelte.js';
 	import { exceedsBalance, insufficientBalanceMessage } from '#lib/validation/balance.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { formatEther } from 'viem';

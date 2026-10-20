@@ -18,7 +18,7 @@ vi.mock('#lib/stores/index.js', () => ({
 	}
 }));
 
-const { walletValue } = await import('#lib/forms/walletValue.svelte.js');
+const { walletValue } = await import('#lib/models/walletValue.svelte.js');
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 

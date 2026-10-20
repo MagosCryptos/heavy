@@ -24,7 +24,7 @@ vi.mock('#lib/stores/index.js', () => ({ wallet }));
 vi.mock('#lib/internals/web3/index.js', () => readers);
 
 const { walletBoldBalance, walletLqtyBalance, walletCollateralBalance, accountTokenBalances } =
-	await import('#lib/forms/balances.svelte.js');
+	await import('#lib/models/balances.svelte.js');
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 

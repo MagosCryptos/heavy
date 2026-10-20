@@ -20,7 +20,7 @@ const readBalance = vi.hoisted(() => vi.fn());
 vi.mock('#lib/stores/index.js', () => ({ wallet }));
 vi.mock('#lib/internals/web3/index.js', () => ({ readBoldBalance: readBalance }));
 
-const { RedeemAmount } = await import('#lib/forms/redeemAmount.svelte.js');
+const { RedeemAmount } = await import('#lib/models/redeemAmount.svelte.js');
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 

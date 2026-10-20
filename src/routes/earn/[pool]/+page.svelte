@@ -31,7 +31,7 @@
 		type EarnCompoundRequest
 	} from '#lib/transactions/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
-	import { walletBoldBalance } from '#lib/forms/balances.svelte.js';
+	import { walletBoldBalance } from '#lib/models/balances.svelte.js';
 	import { findBranch } from '#lib/chain/deployment.js';
 	import {
 		exceedsBalance,
