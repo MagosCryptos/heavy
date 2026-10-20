@@ -1,0 +1,172 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { flushSync } from 'svelte';
+import { WAD, makeScope } from '../../mocks/loanFixtures.js';
+
+/**
+ * The Close tab's form (its page is tested through the DOM): when a close may
+ * be started, and what it says when the chain has moved since the page read it.
+ */
+
+const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
+
+const latest = vi.hoisted(() => ({
+	recordedDebt: 10_000n * 10n ** 18n,
+	accruedInterest: 5n * 10n ** 18n,
+	accruedBatchManagementFee: 0n,
+	redistBoldDebtGain: 0n,
+	entireDebt: 10_005n * 10n ** 18n,
+	entireColl: 10n * 10n ** 18n
+}));
+const readBoldBalance = vi.hoisted(() => vi.fn());
+const quoteCloseFromCollateral = vi.hoisted(() => vi.fn());
+
+vi.mock('#lib/stores/index.js', () => ({
+	prices: { getPrice: () => 2000 },
+	shutdown: { isBranchShutdown: () => false },
+	safetyMode: { getBranchTotals: () => null }
+}));
+vi.mock('#lib/models/latestTrove.svelte.js', () => ({
+	latestTroveData: () => ({ current: latest, refresh: vi.fn() }),
+	readLatestTroveData: vi.fn(async () => latest)
+}));
+vi.mock('#lib/models/balances.svelte.js', () => ({
+	walletBoldBalance: () => ({ current: 50_000n * 10n ** 18n, refresh: vi.fn() }),
+	readBoldBalance
+}));
+vi.mock('#lib/models/leverageQuotes.js', () => ({ quoteCloseFromCollateral }));
+
+const { CloseLoanForm } = await import('#lib/models/closeLoan.svelte.js');
+
+const scope = $state(makeScope());
+let destroy: (() => void) | undefined;
+
+function create() {
+	let form!: InstanceType<typeof CloseLoanForm>;
+	destroy = $effect.root(() => {
+		form = new CloseLoanForm(() => scope);
+	});
+	flushSync();
+	return form;
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+beforeEach(() => {
+	Object.assign(scope, makeScope());
+	readBoldBalance.mockReset();
+	quoteCloseFromCollateral.mockReset();
+});
+
+afterEach(() => {
+	destroy?.();
+	destroy = undefined;
+});
+
+describe('CloseLoanForm', () => {
+	describe('whether a close may be started', () => {
+		it('waits for the confirmation', () => {
+			const form = create();
+			expect(form.canClose).toBe(false);
+
+			form.confirmed = true;
+			flushSync();
+			expect(form.canClose).toBe(true);
+		});
+
+		// Closing from the collateral sells some of it for the debt, which only
+		// the exchange's quote says how much
+		it('waits for the collateral quote when repaying from collateral', async () => {
+			let landQuote!: (value: unknown) => void;
+			quoteCloseFromCollateral.mockReturnValue(new Promise((resolve) => (landQuote = resolve)));
+			scope.mode = 'multiply';
+			scope.leverable = true;
+			const form = create();
+			form.confirmed = true;
+			flushSync();
+
+			expect(form.repayFromCollateral).toBe(true);
+			expect(form.canClose).toBe(false);
+
+			landQuote({ flashLoanAmount: 5n * WAD, minCollateral: 5n * WAD });
+			await vi.waitFor(() => expect(form.canClose).toBe(true));
+		});
+
+		it('is refused when the debt is worth more than the collateral', async () => {
+			quoteCloseFromCollateral.mockResolvedValue('unviable');
+			scope.mode = 'multiply';
+			scope.leverable = true;
+			const form = create();
+			form.confirmed = true;
+			await vi.waitFor(() => expect(form.quoteState).toBe('unviable'));
+
+			expect(form.canClose).toBe(false);
+		});
+
+		it('lets the user choose how to repay, whatever the loan is shown as', () => {
+			scope.mode = 'multiply';
+			scope.leverable = true;
+			const form = create();
+			expect(form.repayFromCollateral).toBe(true);
+
+			form.setRepayFromCollateral(false);
+			flushSync();
+			expect(form.repayFromCollateral).toBe(false);
+		});
+	});
+
+	describe('preparing the close', () => {
+		it('asks the wallet to hold the debt as it is now, plus 0.1%', async () => {
+			const form = create();
+			form.confirmed = true;
+			// The debt now is 10,005 BOLD; 0.1% more is 10,015.005
+			readBoldBalance.mockResolvedValue(10_015n * WAD);
+
+			expect(await form.prepare(ACCOUNT)).toBeNull();
+			expect(form.closeError).toContain('no longer holds enough BOLD');
+
+			readBoldBalance.mockResolvedValue(10_016n * WAD);
+			expect(await form.prepare(ACCOUNT)).toMatchObject({
+				kind: 'wallet',
+				request: { flowId: 'closeTrove', troveId: '123' }
+			});
+		});
+
+		it('forgets an earlier refusal when it goes again', async () => {
+			const form = create();
+			readBoldBalance.mockResolvedValue(0n);
+			await form.prepare(ACCOUNT);
+			expect(form.closeError).not.toBe('');
+
+			readBoldBalance.mockResolvedValue(50_000n * WAD);
+			await form.prepare(ACCOUNT);
+			expect(form.closeError).toBe('');
+		});
+
+		it('re-quotes the collateral close, and sends what the quote leaves', async () => {
+			quoteCloseFromCollateral.mockResolvedValue({
+				flashLoanAmount: 4n * WAD,
+				minCollateral: 6n * WAD
+			});
+			scope.mode = 'multiply';
+			scope.leverable = true;
+			const form = create();
+			await settle();
+
+			const closing = await form.prepare(ACCOUNT);
+
+			expect(quoteCloseFromCollateral).toHaveBeenLastCalledWith(
+				latest.entireDebt,
+				latest.entireColl,
+				0
+			);
+			expect(closing).toMatchObject({
+				kind: 'collateral',
+				request: {
+					flowId: 'closeLeverage',
+					flashLoanAmount: 4n * WAD,
+					minCollateralAmount: 6n * WAD
+				}
+			});
+		});
+	});
+});

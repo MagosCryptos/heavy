@@ -11,6 +11,7 @@ import { toFloat } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
 import { leverageLimits, leverageOf } from './leverage.js';
 import { leverageChangeQuote } from './leverageQuotes.js';
+import { LoanTab } from './loanTab.svelte.js';
 import type { LoanScope } from './loanView.js';
 import { assessPosition, ccrRestrictionFor } from './positionAssessment.js';
 import {
@@ -24,33 +25,22 @@ import { predictedUpfrontFee } from './upfrontFee.svelte.js';
 
 const E18 = 10n ** 18n;
 
-export class LeverageChangeForm {
+export class LeverageChangeForm extends LoanTab {
 	/** The leverage chosen on the slider; it follows the position until the user moves it */
 	targetLeverage = $state(2.0);
 	/** The acknowledgment a position in the at-risk zone asks for */
 	acknowledged = $state(false);
 
 	#userAdjusted = $state(false);
-	readonly #scope: () => LoanScope;
-	readonly #trove = $derived.by(() => this.#scope().trove);
-	readonly #liveFigures = $derived.by(() => this.#scope().liveFigures);
-
-	readonly loan = $derived.by(() => this.#scope().loan);
-	readonly hasTrove = $derived(this.#trove !== null);
-
-	// Get price from store; leverage math is meaningless without it, so
-	// adjustments are disabled until a live price is available
-	readonly livePrice = $derived(
-		prices.getPrice(this.loan.collateralSymbol as CollateralSymbol) ?? null
-	);
-	readonly hasPrice = $derived(this.livePrice !== null);
-	readonly #collateralPrice = $derived(this.livePrice ?? 0);
+	// Leverage math is meaningless without a price, so adjustments are disabled
+	// until a live price is available (hasPrice)
+	readonly #collateralPrice = $derived(this.collateralPrice ?? 0);
 
 	// The position in wei, from the trove itself rather than the display
 	// floats, and the oracle's price as it was read (18 decimals, not rebuilt
 	// from the display float), to size the flash loan
-	readonly collWei = $derived(this.#trove?.deposit ?? 0n);
-	readonly debtWei = $derived(this.#trove?.debt ?? 0n);
+	readonly collWei = $derived(this.trove?.deposit ?? 0n);
+	readonly debtWei = $derived(this.trove?.debt ?? 0n);
 	readonly #priceWei = $derived(
 		prices.getRawPrice(this.loan.collateralSymbol as CollateralSymbol) ?? null
 	);
@@ -85,14 +75,10 @@ export class LeverageChangeForm {
 		return targetColl > this.collWei ? targetColl - this.collWei : this.collWei - targetColl;
 	});
 
-	// A redemption that pushed debt under MIN_DEBT leaves the trove zombie, and
-	// both lever directions adjust the trove under the flash loan — which
-	// reverts TroveNotActive until the debt is restored.
-	readonly isZombie = $derived(this.#trove?.isZombie === true);
-
-	// Only a trove whose receiver is the leverage zapper can be levered (the
-	// layout reads it); leverUp/DownTrove revert for any other
-	readonly leverable = $derived.by(() => this.#scope().leverable);
+	// A zombie loan can't be levered: both directions adjust the trove under
+	// the flash loan, which reverts TroveNotActive until the debt is restored.
+	// Nor can one whose receiver isn't the leverage zapper (`leverable`, which
+	// the layout reads): leverUp/DownTrove revert for any other.
 
 	// The layout hides this tab for a trove the zapper can't lever and for a
 	// zombie one, but that doesn't cover a direct URL, a reload, or a
@@ -175,7 +161,7 @@ export class LeverageChangeForm {
 			branchId: this.loan.branchId,
 			collateral: this.#projectedDeposit,
 			debt: this.#projectedDebt,
-			price: this.livePrice
+			price: this.collateralPrice
 		})
 	);
 	// The debt the preview shows: exact, or the floor a lever down stops at
@@ -194,7 +180,7 @@ export class LeverageChangeForm {
 			branchId: this.loan.branchId,
 			collateral: this.loan.collateralAmount,
 			debt: this.loan.debtAmount,
-			price: this.livePrice
+			price: this.collateralPrice
 		})
 	);
 
@@ -206,7 +192,7 @@ export class LeverageChangeForm {
 	// A trove in a batch is held to MCR + BCR after any adjustment, in either
 	// direction. The slider's maximum already stops at or under it (the 91.67%
 	// at-risk cap), but the quote and the fee can carry the debt past it.
-	readonly #isInBatch = $derived(this.#trove?.isInBatch === true);
+	readonly #isInBatch = $derived(this.trove?.isInBatch === true);
 	readonly belowBatchFloor = $derived(
 		isBelowBatchFloor(
 			this.#isInBatch && this.hasSignificantChange,
@@ -246,7 +232,7 @@ export class LeverageChangeForm {
 	readonly isValid = $derived(
 		wallet.isConnected &&
 			// The flash loan is sized from the loan's debt and collateral
-			this.#liveFigures &&
+			this.liveFigures &&
 			this.#canAdjust &&
 			this.hasPrice &&
 			this.hasSignificantChange &&
@@ -260,7 +246,7 @@ export class LeverageChangeForm {
 	);
 
 	constructor(scope: () => LoanScope) {
-		this.#scope = scope;
+		super(scope);
 
 		// Track the slider to the current position until the user touches it —
 		// currentLeverage keeps updating with every price refresh, and snapping
@@ -300,7 +286,7 @@ export class LeverageChangeForm {
 	 */
 	request(account: Address): { request: UpdateLeverageRequest; review: TxReviewItem[] } | null {
 		const q = this.currentQuote;
-		if (!this.isValid || !this.#trove || !q) return null;
+		if (!this.isValid || !this.trove || !q) return null;
 		const symbol = this.loan.collateralSymbol;
 		const request: UpdateLeverageRequest =
 			q.direction === 'up'

@@ -15,7 +15,7 @@ import {
 } from '#lib/utils/decimal.js';
 import { exceedsBalance, insufficientBalanceMessage } from './balanceChecks.js';
 import { walletBoldBalance, walletCollateralBalance } from './balances.svelte.js';
-import type { LoanScope } from './loanView.js';
+import { LoanTab } from './loanTab.svelte.js';
 import { assessPosition, ccrRestrictionFor } from './positionAssessment.js';
 import {
 	MIN_DEBT_BOLD,
@@ -28,7 +28,7 @@ import { predictedUpfrontFee } from './upfrontFee.svelte.js';
 
 const MIN_DEBT_WEI = parseEther(String(MIN_DEBT_BOLD));
 
-export class AdjustLoanForm {
+export class AdjustLoanForm extends LoanTab {
 	/** Adding collateral and borrowing, or removing collateral and repaying */
 	mode = $state<'add' | 'remove'>('add');
 	/** What the user typed */
@@ -37,21 +37,8 @@ export class AdjustLoanForm {
 	/** The acknowledgment a position in the at-risk zone asks for */
 	acknowledged = $state(false);
 
-	readonly #scope: () => LoanScope;
-	readonly #trove = $derived.by(() => this.#scope().trove);
-	readonly #liveFigures = $derived.by(() => this.#scope().liveFigures);
-
-	readonly loan = $derived.by(() => this.#scope().loan);
-	// The layout falls back to mock data when no trove is loaded — never
-	// submit a transaction built from it
-	readonly hasTrove = $derived(this.#trove !== null);
-
 	// Without a live price the preview math would be fiction — the values
-	// show as unknown and submission is disabled until a price arrives
-	readonly collateralPrice = $derived(
-		prices.getPrice(this.loan.collateralSymbol as CollateralSymbol) ?? null
-	);
-	readonly hasPrice = $derived(this.collateralPrice !== null);
+	// show as unknown and submission is disabled until a price arrives (hasPrice)
 
 	// What the user typed, parsed exactly; null when a field isn't a number.
 	// The transaction uses these; the floats below drive the preview.
@@ -121,16 +108,16 @@ export class AdjustLoanForm {
 
 	// The position before and after, exact from the trove's own amounts. The
 	// placeholder shown before a trove loads has only the display floats.
-	readonly currentCollateralValue = $derived(this.#trove?.deposit ?? this.loan.collateralAmount);
-	readonly currentDebtValue = $derived(this.#trove?.debt ?? this.loan.debtAmount);
+	readonly currentCollateralValue = $derived(this.trove?.deposit ?? this.loan.collateralAmount);
+	readonly currentDebtValue = $derived(this.trove?.debt ?? this.loan.debtAmount);
 	readonly newCollateralValueExact = $derived.by(() => {
-		const trove = this.#trove;
+		const trove = this.trove;
 		if (!trove) return this.newCollateral;
 		const change = this.#collateralWei ?? 0n;
 		return this.mode === 'add' ? trove.deposit + change : trove.deposit - change;
 	});
 	readonly newDebtValueExact = $derived.by(() => {
-		const trove = this.#trove;
+		const trove = this.trove;
 		if (!trove) return this.newDebt;
 		const change = this.#debtWei ?? 0n;
 		return this.mode === 'add'
@@ -192,7 +179,7 @@ export class AdjustLoanForm {
 	// debt (repaying it all is closing), and no more than the wallet holds.
 	// A full-debt Max left 0 debt, which the form refused without saying why.
 	readonly maxRepay = $derived.by(() => {
-		const trove = this.#trove;
+		const trove = this.trove;
 		if (!trove || trove.debt <= MIN_DEBT_WEI) return '';
 		const repayable = trove.debt - MIN_DEBT_WEI;
 		const balance = this.#boldBalance.current;
@@ -206,7 +193,7 @@ export class AdjustLoanForm {
 	// loan keeps some. Max used to be the whole deposit, which the ratio check
 	// then refused. Nothing is offered without a price to measure by.
 	readonly maxRemoval = $derived.by(() => {
-		const trove = this.#trove;
+		const trove = this.trove;
 		const price = prices.getRawPrice(this.loan.collateralSymbol as CollateralSymbol);
 		if (!trove || price === undefined || price === 0n) return '';
 		const removable = maxCollateralRemoval({
@@ -227,16 +214,15 @@ export class AdjustLoanForm {
 	);
 
 	// A trove in a batch is held to MCR + BCR after any adjustment
-	readonly #isInBatch = $derived(this.#trove?.isInBatch === true);
+	readonly #isInBatch = $derived(this.trove?.isInBatch === true);
 
-	// A redemption left the debt under the minimum. Every adjustment has to
-	// bring it back over (adding collateral alone, or repaying, reverts), so
-	// the only ways out are borrowing or closing.
-	readonly #isZombie = $derived(this.#trove?.isZombie === true);
+	// A zombie loan's debt is under the minimum. Every adjustment has to bring
+	// it back over (adding collateral alone, or repaying, reverts), so the only
+	// ways out are borrowing or closing.
 	// Said next to the disabled button rather than left for the user to guess
 	readonly minDebtMessage = $derived(
 		this.hasAnyChange && this.newDebt >= 0 && !meetsMinDebt(this.newDebt)
-			? this.#isZombie
+			? this.isZombie
 				? `Borrow enough to bring the debt back to at least ${MIN_DEBT_BOLD.toLocaleString('en-US')} BOLD, or close the loan.`
 				: `A loan keeps at least ${MIN_DEBT_BOLD.toLocaleString('en-US')} BOLD of debt. To repay all of it, close the loan.`
 			: null
@@ -292,7 +278,7 @@ export class AdjustLoanForm {
 		wallet.isConnected &&
 			this.hasTrove &&
 			// The checks above run on the loan's debt and collateral
-			this.#liveFigures &&
+			this.liveFigures &&
 			this.hasPrice &&
 			this.hasAnyChange &&
 			!this.#hasInvalidInput &&
@@ -303,10 +289,6 @@ export class AdjustLoanForm {
 			this.#isValidResultingPosition &&
 			this.ccrBlock === null
 	);
-
-	constructor(scope: () => LoanScope) {
-		this.#scope = scope;
-	}
 
 	/** After the change was confirmed: what was typed is spent */
 	reset() {

@@ -4,8 +4,8 @@
 // markup. Create it while the page initialises, as the AsyncValues and the
 // effect inside need.
 
-import { delegates, prices, protocolStats, wallet } from '#lib/stores/index.js';
-import type { Address, CollateralSymbol, Delegate, Loan } from '#lib/types/index.js';
+import { delegates, protocolStats, wallet } from '#lib/stores/index.js';
+import type { Address, Delegate, Loan } from '#lib/types/index.js';
 import type {
 	AdjustInterestRateRequest,
 	RemoveFromBatchRequest,
@@ -22,6 +22,7 @@ import {
 } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
 import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+import { LoanTab } from './loanTab.svelte.js';
 import { rateCooldown, type LoanScope } from './loanView.js';
 import { ccrRestrictionFor } from './positionAssessment.js';
 import { isBelowBatchFloor, isValidInterestRate } from './positionChecks.js';
@@ -48,7 +49,7 @@ function removeFromBatchRate(trove: Loan, keep: boolean, rate: bigint): bigint {
 	return keep ? trove.interestRate : rate;
 }
 
-export class RateChangeForm {
+export class RateChangeForm extends LoanTab {
 	/** The rate typed, in percent; seeded with the loan's own until the user edits it */
 	interestRate = $state('5.5');
 	/** Setting the rate by hand, or handing it to a delegate */
@@ -57,20 +58,8 @@ export class RateChangeForm {
 	selectedDelegate = $state<Delegate | null>(null);
 
 	#userEdited = $state(false);
-	readonly #scope: () => LoanScope;
-	readonly #trove = $derived.by(() => this.#scope().trove);
-	readonly #liveFigures = $derived.by(() => this.#scope().liveFigures);
-
-	readonly loan = $derived.by(() => this.#scope().loan);
-	// The layout falls back to mock data when no trove is loaded — never
-	// submit a transaction built from it
-	readonly hasTrove = $derived(this.#trove !== null);
-
-	// A redemption that takes debt under MIN_DEBT leaves the trove zombie, and
-	// BorrowerOperations.adjustTroveInterestRate requires an *active* trove — so
-	// a rate change reverts until the debt is topped back up. null means the
-	// on-chain read hasn't landed yet; only a confirmed true blocks the form.
-	readonly isZombie = $derived(this.#trove?.isZombie === true);
+	// A zombie loan can't change its rate: BorrowerOperations.adjustTroveInterestRate
+	// requires an *active* trove, so it reverts until the debt is topped back up.
 
 	readonly isInBatch = $derived(Boolean(this.loan.batchManager));
 
@@ -102,13 +91,13 @@ export class RateChangeForm {
 			: this.#manualRate
 	);
 	// The rates before and after as exact 1e18 fractions, for the preview
-	readonly currentRateFraction = $derived(this.#trove?.interestRate ?? null);
+	readonly currentRateFraction = $derived(this.trove?.interestRate ?? null);
 	readonly newRateFraction = $derived(
 		this.rateMode === 'delegate'
 			? (this.selectedDelegate?.interestRate ?? null)
 			: this.#manualRateFraction
 	);
-	readonly #debtWei = $derived(this.#trove?.debt ?? null);
+	readonly #debtWei = $derived(this.trove?.debt ?? null);
 	/** The debt as the chain has it, until the trove loads the subgraph's figure */
 	readonly outstandingDebt = $derived(this.#debtWei ?? this.loan.debtAmount);
 	/** The debt for the field's Max, undefined with no trove */
@@ -159,7 +148,7 @@ export class RateChangeForm {
 	readonly showsFee = $derived(this.isInBatch || this.rateMode === 'delegate');
 
 	readonly keepingRate = $derived.by(() => {
-		const current = this.#trove?.interestRate;
+		const current = this.trove?.interestRate;
 		const typed = this.#manualRateFraction;
 		if (typed === null || current === undefined) return false;
 		const difference = typed - current;
@@ -181,11 +170,11 @@ export class RateChangeForm {
 	// protocol gives no warning. Predict it here so the user sees the number
 	// before signing; the flows cap the transaction just above the same
 	// prediction.
-	readonly cooldown = $derived(rateCooldown(this.#trove?.lastInterestRateAdjTime ?? null));
+	readonly cooldown = $derived(rateCooldown(this.trove?.lastInterestRateAdjTime ?? null));
 
 	// null whenever a prediction isn't available, so it never blocks submission
 	readonly upfrontFee = predictedUpfrontFee(() => {
-		const trove = this.#trove;
+		const trove = this.trove;
 		// Delegate mode without a pick, or no change worth submitting, has no
 		// fee to quote yet.
 		const quoting =
@@ -222,13 +211,10 @@ export class RateChangeForm {
 	// MCR + BCR on the debt with it (BorrowerOperations._applyUpfrontFee), so a
 	// loan that is fine on its own can be refused. Without a price it isn't
 	// judged here; the transaction's simulation still catches it.
-	readonly #collateralPrice = $derived(
-		prices.getPrice(this.loan.collateralSymbol as CollateralSymbol) ?? null
-	);
 	readonly belowBatchFloor = $derived(
 		isBelowBatchFloor(
 			this.rateMode === 'delegate' && this.selectedDelegate !== null,
-			this.#collateralPrice === null ? null : this.loan.collateralAmount * this.#collateralPrice,
+			this.collateralPrice === null ? null : this.loan.collateralAmount * this.collateralPrice,
 			this.loan.debtAmount +
 				(this.upfrontFee.current === null ? 0 : toFloat(this.upfrontFee.current)),
 			this.loan.branchId
@@ -295,14 +281,14 @@ export class RateChangeForm {
 	readonly isValid = $derived(
 		this.hasTrove &&
 			// The fee preview and the checks run on the loan's debt
-			this.#liveFigures &&
+			this.liveFigures &&
 			!this.isZombie &&
 			(this.rateMode === 'manual' ? this.#isValidManualChange : this.#isValidDelegateChange) &&
 			this.ccrBlock === null
 	);
 
 	constructor(scope: () => LoanScope) {
-		this.#scope = scope;
+		super(scope);
 
 		// Seed the field with the trove's current rate (once it loads) until the
 		// user edits it, so the preview's rate change starts at 0 instead of a
@@ -310,7 +296,7 @@ export class RateChangeForm {
 		// keepingRate treats anything that close to the current rate as
 		// unchanged.
 		$effect(() => {
-			const rate = this.#trove?.interestRate;
+			const rate = this.trove?.interestRate;
 			if (!this.#userEdited && rate !== undefined && rate > 0n) {
 				this.interestRate = formatRatePercent(rate, 2);
 			}
@@ -334,7 +320,7 @@ export class RateChangeForm {
 		| { flow: 'remove'; request: RemoveFromBatchRequest }
 		| { flow: 'adjust'; request: AdjustInterestRateRequest }
 		| null {
-		const trove = this.#trove;
+		const trove = this.trove;
 		const delegate = this.selectedDelegate;
 		const typed = this.#manualRateFraction;
 		if (!this.isValid || !trove) return null;

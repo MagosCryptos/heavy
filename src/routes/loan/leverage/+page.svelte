@@ -64,7 +64,7 @@
 		</div>
 		<LiquidationPriceInput
 			liquidationPrice={form.hasPrice ? form.projected.liquidationPrice : null}
-			collPrice={form.livePrice}
+			collPrice={form.collateralPrice}
 			branchId={form.loan.branchId}
 			minLeverage={1}
 			maxLeverage={form.maxLeverage}

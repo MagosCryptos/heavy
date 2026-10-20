@@ -4,8 +4,8 @@
 // kept all of it among its markup. Create it while the page initialises, as
 // the AsyncValues and the refresh inside need.
 
-import { prices, shutdown } from '#lib/stores/index.js';
-import type { Address, CollateralSymbol } from '#lib/types/index.js';
+import { shutdown } from '#lib/stores/index.js';
+import type { Address } from '#lib/types/index.js';
 import type {
 	CloseLeverageRequest,
 	CloseTroveRequest,
@@ -20,6 +20,7 @@ import { readBoldBalance, walletBoldBalance } from './balances.svelte.js';
 import { isWethBranch } from './deployment.js';
 import { latestTroveData, readLatestTroveData } from './latestTrove.svelte.js';
 import { quoteCloseFromCollateral } from './leverageQuotes.js';
+import { LoanTab } from './loanTab.svelte.js';
 import type { LoanScope } from './loanView.js';
 import { ccrRestrictionFor } from './positionAssessment.js';
 
@@ -36,25 +37,17 @@ const withBuffer = (debt: bigint) => debt + debt / 1000n;
 
 const amountOf = (wei: bigint, places: number) => formatNumber(toFloat(wei), places);
 
-export class CloseLoanForm {
+export class CloseLoanForm extends LoanTab {
 	/** The user's confirmation that a close can't be undone */
 	confirmed = $state(false);
 	/** What the form itself refuses at submit; a start that fails is the flow's error */
 	closeError = $state('');
 
-	readonly #scope: () => LoanScope;
-	readonly #trove = $derived.by(() => this.#scope().trove);
-
-	readonly loan = $derived.by(() => this.#scope().loan);
-	// The layout falls back to mock data when no trove is loaded — never
-	// submit a transaction built from it
-	readonly hasTrove = $derived(this.#trove !== null);
-
 	// Live on-chain trove state: the close flow repays the ENTIRE debt
 	// (principal + accrued interest + redistribution gains), so the
 	// displayed repay amount comes from the same on-chain read. The last read
 	// stays up while a newer one loads.
-	readonly #latestTrove = latestTroveData(() => this.#trove);
+	readonly #latestTrove = latestTroveData(() => this.trove);
 	readonly #latestDebt = $derived(this.#latestTrove.current);
 
 	// What the entire debt is made of. The contract adds exactly these four
@@ -81,10 +74,7 @@ export class CloseLoanForm {
 	readonly totalDebt = $derived(
 		this.#latestDebt !== null ? this.#latestDebt.entireDebt : this.loan.debtAmount
 	);
-	// Price only decorates the USD estimate — closing itself never needs it
-	readonly #collateralPrice = $derived(
-		prices.getPrice(this.loan.collateralSymbol as CollateralSymbol) ?? null
-	);
+	// The price only decorates the USD estimate — closing itself never needs it
 
 	// A leveraged trove holds no BOLD to repay with, so the plain closeTrove
 	// path (which pulls BOLD from the wallet) is unusable for it. Offer a
@@ -92,10 +82,7 @@ export class CloseLoanForm {
 	// BOLD to clear the debt, and returns the rest — defaulting on for a loan
 	// shown as a multiply position, as the reference frontend does, when the
 	// zapper can act on it.
-	readonly #isMultiply = $derived.by(() => {
-		const scope = this.#scope();
-		return scope.mode === 'multiply' && scope.leverable === true;
-	});
+	readonly #isMultiply = $derived(this.loanMode === 'multiply' && this.leverable === true);
 	#repayOverride = $state<boolean | null>(null);
 	readonly repayFromCollateral = $derived(this.#repayOverride ?? this.#isMultiply);
 
@@ -134,8 +121,8 @@ export class CloseLoanForm {
 		return this.#closeQuote === null ? null : Number(this.#closeQuote.minCollateral) / 1e18;
 	});
 	readonly collateralToReceiveValue = $derived(
-		this.collateralToReceive !== null && this.#collateralPrice !== null
-			? this.collateralToReceive * this.#collateralPrice
+		this.collateralToReceive !== null && this.collateralPrice !== null
+			? this.collateralToReceive * this.collateralPrice
 			: null
 	);
 
@@ -196,7 +183,7 @@ export class CloseLoanForm {
 	);
 
 	constructor(scope: () => LoanScope) {
-		this.#scope = scope;
+		super(scope);
 		$effect(() =>
 			poll(() => {
 				this.#latestTrove.refresh();
