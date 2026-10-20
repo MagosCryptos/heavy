@@ -12,7 +12,7 @@ import {
 	applySlippage,
 	MAX_LTV_ALLOWED_RATIO,
 	SLIPPAGE_TOLERANCE
-} from '#lib/internals/protocol/leverage.js';
+} from '#lib/internals/protocol/rules.js';
 
 describe('Leverage Math Utilities', () => {
 	describe('getLeverageFactorFromLtv', () => {

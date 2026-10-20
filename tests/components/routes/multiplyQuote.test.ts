@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Delegate } from '#lib/types/index.js';
-import type { BranchTotals } from '#lib/internals/protocol/ccr.js';
+import type { BranchTotals } from '#lib/internals/protocol/rules.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 

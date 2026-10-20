@@ -8,7 +8,7 @@ import {
 	SLIPPAGE_TOLERANCE,
 	DECIMAL_PRECISION,
 	applySlippage
-} from '#lib/internals/protocol/leverage.js';
+} from '#lib/internals/protocol/rules.js';
 
 /**
  * The exchange can't fill a swap this size. ExchangeHelpersV2 reverts when a

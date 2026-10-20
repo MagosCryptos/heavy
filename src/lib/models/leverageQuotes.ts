@@ -6,7 +6,7 @@ import {
 	quoteExactOutput,
 	quoteLeverageChange
 } from '#lib/internals/leverage/quotes.js';
-import { applySlippage } from '#lib/internals/protocol/leverage.js';
+import { applySlippage } from '#lib/internals/protocol/rules.js';
 import type { BranchId } from '#lib/types/index.js';
 import { MatchedQuote } from './matchedQuote.svelte.js';
 

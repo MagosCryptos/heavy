@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { votingPower, votingPowerShare } from '#lib/internals/protocol/votingPower.js';
+import { votingPower, votingPowerShare } from '#lib/internals/protocol/rules.js';
 
 const WAD = 10n ** 18n;
 

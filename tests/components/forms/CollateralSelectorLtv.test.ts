@@ -2,8 +2,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 
 // Minimum collateral ratios that are not the protocol's, to see them used
-vi.mock('#lib/internals/protocol/risk.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/internals/protocol/risk.js')>()),
+vi.mock('#lib/internals/protocol/rules.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/protocol/rules.js')>()),
 	getBranchMCR: (branchId: number) => (branchId === 0 ? 1.25 : 1.5)
 }));
 

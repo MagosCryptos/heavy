@@ -3,7 +3,7 @@
 // to show it, and which tabs it has. The layout (745 lines) held all of it
 // among its markup, with none of it tested.
 
-import { isLiveTroveStatus } from '#lib/internals/protocol/troveStatus.js';
+import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
 import type { Loan } from '#lib/types/index.js';
 import type { LoanMode } from '#lib/utils/loanMode.js';
 

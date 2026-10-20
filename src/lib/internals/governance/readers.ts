@@ -33,10 +33,7 @@ import { expectArray, expectRecord, fetchJson } from '#lib/utils/fetchJson.js';
 import { httpsUrl } from '#lib/utils/safeUrl.js';
 import { BribeInitiative } from '#lib/internals/abi/index.js';
 import { fetchApiInitiatives } from './api.js';
-import {
-	EPOCH_DURATION,
-	initiativeStatusFromNumber
-} from '#lib/internals/protocol/governanceStatus.js';
+import { EPOCH_DURATION, initiativeStatusFromNumber } from '#lib/internals/protocol/rules.js';
 
 // A row of the governance API's allocation history. initiative is only in a
 // user's; the numbers are decimal strings.

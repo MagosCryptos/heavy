@@ -4,7 +4,7 @@
 	import Icon from '../ui/Icon.svelte';
 	import { liquityStats } from '#lib/stores/index.js';
 	import { findBranch } from '#lib/internals/protocol/deployment.js';
-	import { getBranchMCR } from '#lib/internals/protocol/risk.js';
+	import { getBranchMCR } from '#lib/internals/protocol/rules.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 
 	interface Collateral {

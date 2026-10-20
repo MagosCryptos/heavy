@@ -7,7 +7,7 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('@wagmi/core', () => ({ simulateContract: vi.fn() }));
 vi.mock('#lib/internals/web3/index.js', () => ({ wagmiConfig: {}, getProtocolContract: vi.fn() }));
 
-import { redemptionRateToPercent } from '#lib/internals/protocol/redemptionSimulation.js';
+import { redemptionRateToPercent } from '#lib/internals/protocol/rules.js';
 
 describe('Redemption Utilities', () => {
 	describe('redemptionRateToPercent', () => {

@@ -3,7 +3,7 @@
 // Create during component initialisation.
 
 import { fetchRedeemableTroves } from '#lib/internals/redemption/redeemableTroves.js';
-import type { RedemptionQuote } from '#lib/internals/protocol/redemptionQuote.js';
+import type { RedemptionQuote } from '#lib/internals/protocol/rules.js';
 import { simulateRedemption } from '#lib/internals/redemption/truncate.js';
 import type { BranchId } from '#lib/types/index.js';
 import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
@@ -12,7 +12,7 @@ import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
  * The redemption simulation via RedemptionHelper.truncateRedemption: routing
  * across branches, effective fee, and truncation. The quote records the inputs
  * it was computed for, so a submit can never pair a new amount with floors and
- * fee from an older simulation (`simulationFor`, internals/protocol/redemptionQuote.ts). Not an
+ * fee from an older simulation (`simulationFor`, internals/protocol/rules.ts). Not an
  * AsyncValue: an in-flight result has to survive the page's refresh ticks.
  */
 export class RedemptionSimulator {

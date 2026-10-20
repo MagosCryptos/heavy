@@ -14,7 +14,7 @@ import {
 	isZapperTroveReceiver,
 	NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE
 } from '#lib/internals/troves/troveData.js';
-import { ETH_GAS_COMPENSATION } from '#lib/internals/protocol/constants.js';
+import { ETH_GAS_COMPENSATION } from '#lib/internals/protocol/rules.js';
 import { defineFlow } from '../defineFlow.js';
 import type {
 	OpenLeverageRequest,

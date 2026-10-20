@@ -14,29 +14,15 @@ import { sources, specifiers } from './sources';
  * One exception, and a temporary one: the files of `internals/protocol`, which
  * pages imported when they were `lib/protocol/` and `lib/chain/`. They are
  * named here, nothing else can join them, and each leaves the list when the
- * split into internals and facade makes it a store, model or flow method.
+ * split into internals and facade makes what its pages use a store, model or
+ * flow method.
  */
 
 const INTERNALS = 'src/lib/internals';
 
-const INTERIM = [
-	'ccr',
-	'constants',
-	'deployment',
-	'environment',
-	'explorer',
-	'feeRules',
-	'governanceStatus',
-	'legacyClosing',
-	'leverage',
-	'redemptionQuote',
-	'redemptionSimulation',
-	'risk',
-	'stabilityPool',
-	'troveStatus',
-	'urgentRedemption',
-	'votingPower'
-].map((name) => `${INTERNALS}/protocol/${name}.ts`);
+const INTERIM = ['rules', 'deployment', 'environment', 'explorer'].map(
+	(name) => `${INTERNALS}/protocol/${name}.ts`
+);
 
 /** The file inside internals that `specifier`, written in `file`, reaches, or null */
 function internalsTarget(file: string, specifier: string): string | null {

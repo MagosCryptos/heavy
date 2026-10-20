@@ -3,11 +3,11 @@ import { readFileSync } from 'fs';
 import { sources, specifiers } from './sources';
 
 /**
- * `src/lib/internals/protocol/` holds two kinds of file. Most are the
+ * `src/lib/internals/protocol/` holds two kinds of file. `rules.ts` is the
  * protocol's rules and maths as pure functions: what a page may call while it
- * renders, and what a reader, a store or a flow decides with. They read
- * nothing and keep nothing, so the only package they may import is viem, for
- * its address helpers, and the only part of src/lib they may import is `types`
+ * renders, and what a reader, a store or a flow decides with. It reads
+ * nothing and keeps nothing, so the only package it may import is viem, for
+ * its address helpers, and the only part of src/lib it may import is `types`
  * and `utils` (the layer table lets the whole directory reach `internals/web3`,
  * for the three files that state the deployment's facts).
  */

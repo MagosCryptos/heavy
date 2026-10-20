@@ -12,15 +12,13 @@
 		type RedeemBoldRequest
 	} from '#lib/transactions/index.js';
 	import {
-		redemptionRateToPercent,
-		REDEMPTION_MAX_ITERATIONS_PER_COLL,
-		REDEMPTION_SLIPPAGE_TOLERANCE
-	} from '#lib/internals/protocol/redemptionSimulation.js';
-	import {
-		simulationFor,
+		canSubmitRedemption,
 		planRedemption,
-		canSubmitRedemption
-	} from '#lib/internals/protocol/redemptionQuote.js';
+		REDEMPTION_MAX_ITERATIONS_PER_COLL,
+		REDEMPTION_SLIPPAGE_TOLERANCE,
+		redemptionRateToPercent,
+		simulationFor
+	} from '#lib/internals/protocol/rules.js';
 	import { RedemptionSimulator } from '#lib/models/redemption.svelte.js';
 	import { RedeemAmount } from '#lib/models/redeemAmount.svelte.js';
 	import { BRANCHES } from '#lib/internals/protocol/deployment.js';

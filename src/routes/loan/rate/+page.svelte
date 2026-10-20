@@ -18,7 +18,12 @@
 		type RemoveFromBatchRequest
 	} from '#lib/transactions/index.js';
 	import { predictedUpfrontFee } from '#lib/models/upfrontFee.svelte.js';
-	import { secondsUntilRateAdjFree } from '#lib/internals/protocol/feeRules.js';
+	import {
+		batchCollateralRatioMessage,
+		ccrRestriction,
+		getRedemptionRisk,
+		secondsUntilRateAdjFree
+	} from '#lib/internals/protocol/rules.js';
 	import {
 		parseRatePercent,
 		formatRatePercent,
@@ -27,10 +32,8 @@
 		INVALID_NUMBER_MESSAGE
 	} from '#lib/utils/decimal.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
-	import { ccrRestriction } from '#lib/internals/protocol/ccr.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import { isValidInterestRate, isBelowBatchFloor } from '#lib/validation/position.js';
-	import { batchCollateralRatioMessage, getRedemptionRisk } from '#lib/internals/protocol/risk.js';
 	import { getLoanContext } from '../+layout.svelte';
 
 	// Get loan context from layout

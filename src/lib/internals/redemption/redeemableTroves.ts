@@ -4,7 +4,7 @@
 import { readContract, readContracts } from '@wagmi/core';
 import { wagmiConfig, getBranchContract, getProtocolContract } from '#lib/internals/web3/index.js';
 import type { BranchId } from '#lib/types/index.js';
-import type { RedeemableTrove } from '#lib/internals/protocol/urgentRedemption.js';
+import type { RedeemableTrove } from '#lib/internals/protocol/rules.js';
 
 /**
  * Troves MultiTroveGetter is asked for in one call: it reads each on chain, so

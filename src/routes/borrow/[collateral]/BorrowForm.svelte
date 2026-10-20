@@ -26,18 +26,18 @@
 	import { maxUint256 } from 'viem';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import {
+		batchCollateralRatioMessage,
+		ccrRestriction,
 		getBranchMCR,
-		getLoanDetails,
 		getLiquidationPrice,
+		getLoanDetails,
 		getLtv,
 		getPositionRisk,
-		toRiskBadgeLevel,
-		riskAllowsSubmit,
 		isPastLiquidation,
-		batchCollateralRatioMessage
-	} from '#lib/internals/protocol/risk.js';
+		riskAllowsSubmit,
+		toRiskBadgeLevel
+	} from '#lib/internals/protocol/rules.js';
 	import { meetsMinDebt, isBelowBatchFloor } from '#lib/validation/position.js';
-	import { ccrRestriction } from '#lib/internals/protocol/ccr.js';
 	import { GAS_DEPOSIT_MESSAGE } from '#lib/validation/balance.js';
 	import {
 		parseDecimal,

@@ -19,7 +19,7 @@ import {
 	clampUrgentSlippage,
 	shortenTroveId,
 	type TroveWithICR
-} from '#lib/internals/protocol/urgentRedemption.js';
+} from '#lib/internals/protocol/rules.js';
 
 const ONE = 10n ** 18n;
 const PRICE = 2000n * ONE; // $2000

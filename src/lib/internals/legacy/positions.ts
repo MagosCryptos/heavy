@@ -16,7 +16,7 @@ import {
 import { LEGACY, type LegacyBranchId } from '../../../config/legacy.js';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
 import { requireResults } from '#lib/internals/web3/results.js';
-import { legacyCloseRoute, type LegacyTrove } from '#lib/internals/protocol/legacyClosing.js';
+import { legacyCloseRoute, type LegacyTrove } from '#lib/internals/protocol/rules.js';
 import type { Address } from '#lib/types/index.js';
 
 interface LegacyBranchState {

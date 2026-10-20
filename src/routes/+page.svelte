@@ -20,7 +20,7 @@
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { buildLoanView } from '#lib/models/loanView.js';
 	import { formatNumber, formatTvl, formatCompact } from '#lib/utils/format.js';
-	import { getBranchMCR } from '#lib/internals/protocol/risk.js';
+	import { getBranchMCR } from '#lib/internals/protocol/rules.js';
 	import { findBranch } from '#lib/internals/protocol/deployment.js';
 	import { httpsUrl } from '#lib/utils/safeUrl.js';
 	import { airdropVaultList } from '#lib/models/airdropVaults.svelte.js';

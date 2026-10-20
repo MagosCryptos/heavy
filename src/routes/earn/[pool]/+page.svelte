@@ -38,7 +38,7 @@
 		insufficientBalanceMessage,
 		exceedsPositionMessage
 	} from '#lib/validation/balance.js';
-	import { previewSpChange, poolShare } from '#lib/internals/protocol/stabilityPool.js';
+	import { previewSpChange, poolShare } from '#lib/internals/protocol/rules.js';
 	import { formatEther } from 'viem';
 	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 
@@ -130,7 +130,7 @@
 
 	// The deposit and pool share before and after the change on screen. The
 	// deposit folds the unpaid BOLD yield in, and so does a withdrawal that
-	// doesn't claim (internals/protocol/stabilityPool.ts).
+	// doesn't claim (internals/protocol/rules.ts).
 	const poolTotal = $derived(pools.getPool(pool as CollateralSymbol)?.totalDeposits ?? null);
 	const preview = $derived.by(() => {
 		if (!userPosition || poolTotal === null) return null;

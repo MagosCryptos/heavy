@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import { SvelteSet } from 'svelte/reactivity';
 import TroveSelectionTable from '#lib/components/redemption/TroveSelectionTable.svelte';
-import type { TroveWithICR } from '#lib/internals/protocol/urgentRedemption.js';
+import type { TroveWithICR } from '#lib/internals/protocol/rules.js';
 
 const WAD = 10n ** 18n;
 

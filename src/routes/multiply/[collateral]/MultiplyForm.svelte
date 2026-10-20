@@ -28,24 +28,22 @@
 	import { CollateralDeposit, RateChoice } from '#lib/models/openLoan.svelte.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import {
+		batchCollateralRatioMessage,
+		ccrRestriction,
 		getBranchMCR,
-		getLoanDetails,
 		getLiquidationPrice,
-		getPositionRisk,
-		toRiskBadgeLevel,
-		riskAllowsSubmit,
-		isPastLiquidation,
-		batchCollateralRatioMessage
-	} from '#lib/internals/protocol/risk.js';
-	import { meetsMinDebt, isBelowBatchFloor } from '#lib/validation/position.js';
-	import { ccrRestriction } from '#lib/internals/protocol/ccr.js';
-	import { GAS_DEPOSIT_MESSAGE } from '#lib/validation/balance.js';
-	import {
-		LEVERAGE_FACTOR_MIN,
-		getMaxLeverageFactor,
 		getLiquidationPriceFromLeverage,
-		roundLeverageFactor
-	} from '#lib/internals/protocol/leverage.js';
+		getLoanDetails,
+		getMaxLeverageFactor,
+		getPositionRisk,
+		isPastLiquidation,
+		LEVERAGE_FACTOR_MIN,
+		riskAllowsSubmit,
+		roundLeverageFactor,
+		toRiskBadgeLevel
+	} from '#lib/internals/protocol/rules.js';
+	import { meetsMinDebt, isBelowBatchFloor } from '#lib/validation/position.js';
+	import { GAS_DEPOSIT_MESSAGE } from '#lib/validation/balance.js';
 	import { openLeverageQuote } from '#lib/models/leverageQuotes.js';
 	import { parseEther, maxUint256 } from 'viem';
 

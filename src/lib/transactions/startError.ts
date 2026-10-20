@@ -22,7 +22,7 @@ import {
 	SAFE_CHECK_FAILED_MESSAGE,
 	SAFE_UNSUPPORTED_MESSAGE
 } from '#lib/internals/web3/wallet/safeMessages.js';
-import { LegacyRefusal } from '#lib/internals/protocol/legacyClosing.js';
+import { LegacyRefusal } from '#lib/internals/protocol/rules.js';
 
 export function describeFlowStartError(error: unknown): string {
 	if (!(error instanceof Error) || !error.message) {

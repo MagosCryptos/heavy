@@ -96,7 +96,7 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 
 const { readLegacyPositions, readLegacyClose, hasLegacyPositions } =
 	await import('#lib/internals/legacy/positions.js');
-const { legacyCloseRoute } = await import('#lib/internals/protocol/legacyClosing.js');
+const { legacyCloseRoute } = await import('#lib/internals/protocol/rules.js');
 
 const noSp = { deposit: 0n, collGain: 0n, yieldGain: 0n };
 

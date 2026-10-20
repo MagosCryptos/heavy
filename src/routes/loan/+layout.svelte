@@ -54,8 +54,12 @@
 		defaultLoanTab,
 		TAB_LABELS
 	} from '#lib/models/loanRoute.js';
-	import { isLiveTroveStatus } from '#lib/internals/protocol/troveStatus.js';
-	import { getBranchMCR, getLoanDetails, getRedemptionRisk } from '#lib/internals/protocol/risk.js';
+	import {
+		getBranchMCR,
+		getLoanDetails,
+		getRedemptionRisk,
+		isLiveTroveStatus
+	} from '#lib/internals/protocol/rules.js';
 	import { readLoanMode, writeLoanMode } from '#lib/utils/loanMode.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import {

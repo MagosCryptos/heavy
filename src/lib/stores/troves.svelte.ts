@@ -9,7 +9,7 @@ import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import type { Address, BranchId, Loan } from '#lib/types/index.js';
 import { findOwnerTroves, type OwnerTrove } from '#lib/internals/troves/chainIndex.js';
-import { isLiveTroveStatus } from '#lib/internals/protocol/troveStatus.js';
+import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
 import { findTroveById, type TroveLookup } from '#lib/internals/troves/lookup.js';
 import {
 	chainRead,

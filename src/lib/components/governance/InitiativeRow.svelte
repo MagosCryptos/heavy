@@ -11,7 +11,7 @@
 	import {
 		isInitiativeStatusActive,
 		INITIATIVE_STATUS_LABELS
-	} from '#lib/internals/protocol/governanceStatus.js';
+	} from '#lib/internals/protocol/rules.js';
 
 	interface Props {
 		initiative: Initiative;

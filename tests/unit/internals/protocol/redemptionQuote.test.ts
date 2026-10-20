@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
-	simulationFor,
-	planRedemption,
 	canSubmitRedemption,
-	type RedemptionQuote
-} from '#lib/internals/protocol/redemptionQuote.js';
-import type { RedemptionSimulation } from '#lib/internals/protocol/redemptionSimulation.js';
+	planRedemption,
+	type RedemptionQuote,
+	type RedemptionSimulation,
+	simulationFor
+} from '#lib/internals/protocol/rules.js';
 
 /**
  * The redeem page's quote binding, iteration cap and submit amount, moved out

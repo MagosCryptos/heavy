@@ -15,9 +15,8 @@
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
 	import { viewedAccount } from '#lib/models/viewedAccount.svelte.js';
-	import { isLiveTroveStatus } from '#lib/internals/protocol/troveStatus.js';
+	import { isLiveTroveStatus, votingPowerShare } from '#lib/internals/protocol/rules.js';
 	import type { Address, BranchId, CollateralSymbol, Loan } from '#lib/types/index.js';
-	import { votingPowerShare } from '#lib/internals/protocol/votingPower.js';
 	import { buildLoanView } from '#lib/models/loanView.js';
 	import {
 		getAllTroveExplorerLinks,
