@@ -29,6 +29,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 	chain: ['internals/web3', 'types', 'utils'],
 	leverage: ['types', 'utils', 'internals/web3'],
 	models: [
+		'chain',
 		'earn',
 		'governance',
 		'legacy',
@@ -36,6 +37,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'redemption',
 		'sbold',
 		'stores',
+		'transactions',
 		'troves',
 		'types',
 		'utils',

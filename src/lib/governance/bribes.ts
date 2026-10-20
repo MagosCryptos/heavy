@@ -12,7 +12,7 @@ import type { Address, Initiative } from '#lib/types/index.js';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
 import type { TotalAllocationRow, UserAllocationRow } from './readers.js';
 import { EPOCH_DURATION } from './status.js';
-import { votingPower } from './userState.js';
+import { votingPower } from './votingPower.js';
 
 /** How many completed epochs back a scan looks; matches the reference frontend's window */
 export const BRIBING_CHECK_EPOCH_LIMIT = 52;

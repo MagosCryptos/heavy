@@ -11,23 +11,15 @@
 	import {
 		txContext,
 		claimCollateralSurplusFlow,
-		getCollateralSurplus,
 		FlowAction,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
-	import { accountTokenBalances } from '#lib/models/balances.svelte.js';
-	import { BRANCHES } from '#lib/chain/deployment.js';
+	import { viewedAccount } from '#lib/models/viewedAccount.svelte.js';
 	import { isLiveTroveStatus } from '#lib/troves/loan.js';
 	import type { Loan } from '#lib/troves/loan.js';
-	import { readAccountTroves } from '#lib/troves/accountTroves.js';
-	import { readEarnPositions } from '#lib/earn/positions.js';
-	import { readGovernanceUserState, votingPowerShare } from '#lib/governance/userState.js';
-	import { readStakingRewards } from '#lib/governance/stakingRewards.js';
-	import { getSboldPosition } from '#lib/sbold/index.js';
-	import { isSboldEnabled } from '#lib/chain/deployment.js';
+	import { votingPowerShare } from '#lib/governance/votingPower.js';
 	import { buildLoanView } from '#lib/troves/loanView.js';
 	import { getAllTroveExplorerLinks, getTroveNftExplorerUrl } from '#lib/chain/explorer.js';
-	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { shortAddress } from '#lib/utils/format.js';
 	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 
@@ -51,31 +43,9 @@
 		account !== null && connected !== null && isAddressEqual(account, connected)
 	);
 
-	// Each section loads for the account shown, and clears when it changes
-	function forAccount<T>(load: (account: Address) => Promise<T>, enabled = true) {
-		const shown = account;
-		return shown && enabled ? () => load(shown) : null;
-	}
-
-	const balances = accountTokenBalances(() => account);
-	const surplus = new AsyncValue(() => forAccount(readSurplus), {
-		label: 'load claimable collateral',
-		invalidatedBy: 'loans'
-	});
-	const loans = new AsyncValue(() => forAccount(readAccountTroves), { label: 'load loans' });
-	const deposits = new AsyncValue(() => forAccount(readEarnPositions), {
-		label: 'load stability pool deposits'
-	});
-	const stake = new AsyncValue(() => forAccount((a) => readGovernanceUserState(a, [])), {
-		label: 'load LQTY stake'
-	});
-	const rewards = new AsyncValue(() => forAccount(readStakingRewards), {
-		label: 'load staking rewards'
-	});
-	const showSbold = isSboldEnabled();
-	const sboldPosition = new AsyncValue(() => forAccount(getSboldPosition, showSbold), {
-		label: 'load sBOLD deposit'
-	});
+	const { balances, surplus, loans, deposits, stake, rewards, sboldPosition } = viewedAccount(
+		() => account
+	);
 
 	// Protocol-wide figures the cards show: pool APRs and all staked voting
 	// power, which a stake's share is of
@@ -83,16 +53,6 @@
 		liquityStats.fetchStats();
 		if (!governance.totalStake) governance.fetchTotalStake();
 	});
-
-	// Collateral left over from liquidations, per branch
-	async function readSurplus(shown: Address) {
-		const amounts = await Promise.all(BRANCHES.map((b) => getCollateralSurplus(b.id, shown)));
-		return BRANCHES.map((b, i) => ({
-			branchId: b.id,
-			symbol: b.symbol,
-			amount: amounts[i]!
-		})).filter((s) => s.amount > 0n);
-	}
 
 	const surplusList = $derived(surplus.current ?? []);
 	const submit = new FlowAction();

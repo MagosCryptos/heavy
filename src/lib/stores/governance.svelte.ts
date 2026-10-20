@@ -20,7 +20,8 @@ import {
 	readInitiativeStates,
 	readInitiativeVoteTotals
 } from '#lib/governance/readers.js';
-import { readGovernanceUserState, votingPowerShare } from '#lib/governance/userState.js';
+import { readGovernanceUserState } from '#lib/governance/userState.js';
+import { votingPowerShare } from '#lib/governance/votingPower.js';
 import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import { registerAccountStore } from './accountStores.js';
