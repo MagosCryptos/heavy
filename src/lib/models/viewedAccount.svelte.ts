@@ -5,7 +5,7 @@
 // the account shown, and clears when it changes. Create during component
 // initialisation.
 
-import { BRANCHES, isSboldEnabled } from '#lib/chain/deployment.js';
+import { BRANCHES, isSboldEnabled } from '#lib/internals/protocol/deployment.js';
 import { readEarnPositions } from '#lib/internals/earn/positions.js';
 import { readStakingRewards } from '#lib/internals/governance/stakingRewards.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';

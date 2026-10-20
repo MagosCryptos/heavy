@@ -7,7 +7,7 @@
 	import { Amount, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Tabs, TokenIcon, Alert } from '#lib/components/ui/index.js';
 	import { wallet, sbold } from '#lib/stores/index.js';
-	import { isSboldEnabled } from '#lib/chain/deployment.js';
+	import { isSboldEnabled } from '#lib/internals/protocol/deployment.js';
 	import { sboldDepositPreview, sboldRedeemPreview } from '#lib/models/sbold.svelte.js';
 	import {
 		txContext,

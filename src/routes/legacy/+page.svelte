@@ -3,7 +3,7 @@
 	import { TokenAmount } from '#lib/components/display/index.js';
 	import { Alert, Button, LoadingSpinner, TokenIcon } from '#lib/components/ui/index.js';
 	import { wallet, legacy } from '#lib/stores/index.js';
-	import { isLegacyCheckEnabled } from '#lib/chain/deployment.js';
+	import { isLegacyCheckEnabled } from '#lib/internals/protocol/deployment.js';
 	import {
 		txContext,
 		FlowAction,
@@ -12,7 +12,7 @@
 		legacyUnstakeFlow,
 		type TxRequest
 	} from '#lib/transactions/index.js';
-	import { legacyCloseBlocker, type LegacyTrove } from '#lib/protocol/legacyClosing.js';
+	import { legacyCloseBlocker, type LegacyTrove } from '#lib/internals/protocol/legacyClosing.js';
 	import { LEGACY } from '../../config/legacy.js';
 	import type { Address } from '#lib/types/index.js';
 

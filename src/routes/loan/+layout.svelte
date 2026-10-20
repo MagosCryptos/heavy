@@ -54,8 +54,8 @@
 		defaultLoanTab,
 		TAB_LABELS
 	} from '#lib/models/loanRoute.js';
-	import { isLiveTroveStatus } from '#lib/protocol/troveStatus.js';
-	import { getBranchMCR, getLoanDetails, getRedemptionRisk } from '#lib/protocol/risk.js';
+	import { isLiveTroveStatus } from '#lib/internals/protocol/troveStatus.js';
+	import { getBranchMCR, getLoanDetails, getRedemptionRisk } from '#lib/internals/protocol/risk.js';
 	import { readLoanMode, writeLoanMode } from '#lib/utils/loanMode.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import {
@@ -66,8 +66,11 @@
 		isLeverageZapperReceiver,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
-	import { getAddressExplorerUrl, getTroveNftExplorerUrl } from '#lib/chain/explorer.js';
-	import { isWethBranch } from '#lib/chain/deployment.js';
+	import {
+		getAddressExplorerUrl,
+		getTroveNftExplorerUrl
+	} from '#lib/internals/protocol/explorer.js';
+	import { isWethBranch } from '#lib/internals/protocol/deployment.js';
 	import { shortAddress } from '#lib/utils/format.js';
 	import type { Snippet } from 'svelte';
 

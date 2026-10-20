@@ -23,8 +23,8 @@
 	} from '#lib/transactions/index.js';
 	import { predictedUpfrontFee } from '#lib/models/upfrontFee.svelte.js';
 	import { toFloat } from '#lib/utils/decimal.js';
-	import { BRANCHES } from '#lib/chain/deployment.js';
-	import { findBranch } from '#lib/chain/deployment.js';
+	import { BRANCHES } from '#lib/internals/protocol/deployment.js';
+	import { findBranch } from '#lib/internals/protocol/deployment.js';
 	import { CollateralDeposit, RateChoice } from '#lib/models/openLoan.svelte.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import {
@@ -36,16 +36,16 @@
 		riskAllowsSubmit,
 		isPastLiquidation,
 		batchCollateralRatioMessage
-	} from '#lib/protocol/risk.js';
+	} from '#lib/internals/protocol/risk.js';
 	import { meetsMinDebt, isBelowBatchFloor } from '#lib/validation/position.js';
-	import { ccrRestriction } from '#lib/protocol/ccr.js';
+	import { ccrRestriction } from '#lib/internals/protocol/ccr.js';
 	import { GAS_DEPOSIT_MESSAGE } from '#lib/validation/balance.js';
 	import {
 		LEVERAGE_FACTOR_MIN,
 		getMaxLeverageFactor,
 		getLiquidationPriceFromLeverage,
 		roundLeverageFactor
-	} from '#lib/protocol/leverage.js';
+	} from '#lib/internals/protocol/leverage.js';
 	import { openLeverageQuote } from '#lib/models/leverageQuotes.js';
 	import { parseEther, maxUint256 } from 'viem';
 

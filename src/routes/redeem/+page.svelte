@@ -15,15 +15,15 @@
 		redemptionRateToPercent,
 		REDEMPTION_MAX_ITERATIONS_PER_COLL,
 		REDEMPTION_SLIPPAGE_TOLERANCE
-	} from '#lib/protocol/redemptionSimulation.js';
+	} from '#lib/internals/protocol/redemptionSimulation.js';
 	import {
 		simulationFor,
 		planRedemption,
 		canSubmitRedemption
-	} from '#lib/protocol/redemptionQuote.js';
+	} from '#lib/internals/protocol/redemptionQuote.js';
 	import { RedemptionSimulator } from '#lib/models/redemption.svelte.js';
 	import { RedeemAmount } from '#lib/models/redeemAmount.svelte.js';
-	import { BRANCHES } from '#lib/chain/deployment.js';
+	import { BRANCHES } from '#lib/internals/protocol/deployment.js';
 	import { formatEther } from 'viem';
 	import { toFloat } from '#lib/utils/decimal.js';
 	import { poll } from '#lib/utils/reactive/poll.js';

@@ -7,7 +7,7 @@ import { BRANCHES } from '#lib/internals/web3/index.js';
 import { prices } from './prices.svelte.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
-import { getTcr, isBelowCcr, type BranchTotals } from '#lib/protocol/ccr.js';
+import { getTcr, isBelowCcr, type BranchTotals } from '#lib/internals/protocol/ccr.js';
 
 interface BranchSafetyStatus {
 	branchId: BranchId;
@@ -15,7 +15,7 @@ interface BranchSafetyStatus {
 	tcr: number; // Total Collateral Ratio as decimal (e.g., 1.5 for 150%)
 	ccr: number; // Critical Collateral Ratio
 	isBelowCcr: boolean;
-	/** The raw figures the ratios came from, for projecting a change (protocol/ccr.ts) */
+	/** The raw figures the ratios came from, for projecting a change (internals/protocol/ccr.ts) */
 	totals: BranchTotals;
 }
 

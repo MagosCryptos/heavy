@@ -4,8 +4,8 @@ import {
 	planRedemption,
 	canSubmitRedemption,
 	type RedemptionQuote
-} from '#lib/protocol/redemptionQuote.js';
-import type { RedemptionSimulation } from '#lib/protocol/redemptionSimulation.js';
+} from '#lib/internals/protocol/redemptionQuote.js';
+import type { RedemptionSimulation } from '#lib/internals/protocol/redemptionSimulation.js';
 
 /**
  * The redeem page's quote binding, iteration cap and submit amount, moved out

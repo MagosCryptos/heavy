@@ -15,11 +15,14 @@
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
 	import { viewedAccount } from '#lib/models/viewedAccount.svelte.js';
-	import { isLiveTroveStatus } from '#lib/protocol/troveStatus.js';
+	import { isLiveTroveStatus } from '#lib/internals/protocol/troveStatus.js';
 	import type { Address, BranchId, CollateralSymbol, Loan } from '#lib/types/index.js';
-	import { votingPowerShare } from '#lib/protocol/votingPower.js';
+	import { votingPowerShare } from '#lib/internals/protocol/votingPower.js';
 	import { buildLoanView } from '#lib/models/loanView.js';
-	import { getAllTroveExplorerLinks, getTroveNftExplorerUrl } from '#lib/chain/explorer.js';
+	import {
+		getAllTroveExplorerLinks,
+		getTroveNftExplorerUrl
+	} from '#lib/internals/protocol/explorer.js';
 	import { shortAddress } from '#lib/utils/format.js';
 
 	// ?address= (or upstream's ?a=) names the account to show; without it,

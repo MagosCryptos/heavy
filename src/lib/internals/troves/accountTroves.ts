@@ -9,7 +9,7 @@ import {
 } from '#lib/internals/graphql/index.js';
 import type { Address, Loan } from '#lib/types/index.js';
 import { findOwnerTroves } from './chainIndex.js';
-import { isLiveTroveStatus } from '#lib/protocol/troveStatus.js';
+import { isLiveTroveStatus } from '#lib/internals/protocol/troveStatus.js';
 import {
 	chainRows,
 	chainTargets,

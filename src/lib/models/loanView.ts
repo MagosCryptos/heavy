@@ -14,7 +14,7 @@ import {
 	getPositionRisk,
 	toRiskBadgeLevel,
 	type RiskBadgeLevel
-} from '#lib/protocol/risk.js';
+} from '#lib/internals/protocol/risk.js';
 
 export interface LoanView {
 	/** Composite subgraph id — display/lookup only, not BigInt-parseable */

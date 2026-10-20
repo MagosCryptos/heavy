@@ -4,7 +4,7 @@ import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * The redeem page: its "Nothing to Redeem" notice, and the request it builds
- * from the simulation (protocol/redemptionQuote.ts holds the rules; these tests check
+ * from the simulation (internals/protocol/redemptionQuote.ts holds the rules; these tests check
  * the page uses them).
  */
 

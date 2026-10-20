@@ -110,8 +110,8 @@ beforeEach(() => {
 		isAirdropVaultsEnabled: () => airdropOn,
 		fetchAirdropVaults
 	}));
-	vi.doMock('#lib/chain/deployment.js', async (importOriginal) => ({
-		...(await importOriginal<typeof import('#lib/chain/deployment.js')>()),
+	vi.doMock('#lib/internals/protocol/deployment.js', async (importOriginal) => ({
+		...(await importOriginal<typeof import('#lib/internals/protocol/deployment.js')>()),
 		isSboldEnabled: () => sboldOn,
 		isYboldEnabled: () => yboldOn
 	}));

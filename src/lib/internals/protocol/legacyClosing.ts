@@ -2,7 +2,7 @@
 // the positions themselves are read in positions.ts.
 
 import { isAddressEqual, zeroAddress } from 'viem';
-import { LEGACY, type LegacyBranchId } from '../../config/legacy.js';
+import { LEGACY, type LegacyBranchId } from '../../../config/legacy.js';
 import { formatAmount } from '#lib/utils/format.js';
 import type { Address } from '#lib/types/index.js';
 

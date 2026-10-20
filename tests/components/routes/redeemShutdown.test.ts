@@ -5,7 +5,7 @@ import { landFlow } from '../../mocks/flowLanded.js';
 /**
  * The shutdown (urgent) redemption page, which had no tests. It picks the
  * troves, the BOLD amount and the collateral floor the transaction signs.
- * The rules live in protocol/urgentRedemption.ts; these tests check the request the
+ * The rules live in internals/protocol/urgentRedemption.ts; these tests check the request the
  * page builds from what the user typed and ticked.
  */
 

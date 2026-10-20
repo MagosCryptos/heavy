@@ -13,8 +13,10 @@ import { sources, specifiers } from './sources';
  * directions are a table, and an import outside it fails here.
  *
  * Read it bottom up: a directory may import the ones it lists and nothing
- * else. `internals/web3`, `internals/graphql` and `internals/abi` are layers
- * of their own, and no route or component imports them (internals.test.ts).
+ * else. Every `internals/<name>` is a layer of its own, and no route or
+ * component imports any of them (internals.test.ts), bar the interim list
+ * there. `internals/protocol` holds the protocol's rules and the deployment's
+ * facts, and the readers import it, never the reverse.
  * `components` is the app shell and may import the rest, and `src/config` is
  * a leaf nothing in it imports from src/lib.
  */
@@ -23,34 +25,39 @@ const MAY_IMPORT: Record<string, string[]> = {
 	'internals/abi': [],
 	styles: [],
 	utils: [],
-	protocol: ['types', 'utils'],
 	'internals/web3': ['internals/abi', 'types', 'utils'],
+	'internals/protocol': ['internals/web3', 'types', 'utils'],
 	'internals/graphql': ['internals/web3', 'types', 'utils'],
-	validation: ['protocol', 'utils'],
-	chain: ['internals/web3', 'types', 'utils'],
+	validation: ['internals/protocol', 'utils'],
 	'internals/earn': ['internals/web3', 'types', 'utils'],
 	'internals/governance': [
 		'internals/abi',
 		'internals/graphql',
+		'internals/protocol',
 		'internals/web3',
-		'protocol',
 		'types',
 		'utils'
 	],
-	'internals/legacy': ['internals/abi', 'internals/web3', 'protocol', 'types'],
-	'internals/leverage': ['internals/web3', 'protocol', 'types'],
-	'internals/redemption': ['internals/web3', 'protocol', 'types'],
+	'internals/legacy': ['internals/abi', 'internals/protocol', 'internals/web3', 'types'],
+	'internals/leverage': ['internals/protocol', 'internals/web3', 'types'],
+	'internals/redemption': ['internals/protocol', 'internals/web3', 'types'],
 	'internals/sbold': ['internals/abi', 'internals/web3', 'types'],
-	'internals/troves': ['internals/graphql', 'internals/web3', 'protocol', 'types', 'utils'],
+	'internals/troves': [
+		'internals/graphql',
+		'internals/protocol',
+		'internals/web3',
+		'types',
+		'utils'
+	],
 	stores: [
 		'internals/earn',
 		'internals/governance',
 		'internals/graphql',
 		'internals/legacy',
+		'internals/protocol',
 		'internals/sbold',
 		'internals/troves',
 		'internals/web3',
-		'protocol',
 		'types',
 		'utils'
 	],
@@ -58,25 +65,24 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'internals/abi',
 		'internals/governance',
 		'internals/legacy',
+		'internals/protocol',
 		'internals/sbold',
 		'internals/troves',
 		'internals/web3',
-		'protocol',
 		'stores',
 		'types',
 		'utils'
 	],
 	models: [
-		'chain',
 		'internals/earn',
 		'internals/governance',
 		'internals/legacy',
 		'internals/leverage',
+		'internals/protocol',
 		'internals/redemption',
 		'internals/sbold',
 		'internals/troves',
 		'internals/web3',
-		'protocol',
 		'stores',
 		'transactions',
 		'types',

@@ -3,8 +3,8 @@
 	import TokenIcon from '../ui/TokenIcon.svelte';
 	import Icon from '../ui/Icon.svelte';
 	import { liquityStats } from '#lib/stores/index.js';
-	import { findBranch } from '#lib/chain/deployment.js';
-	import { getBranchMCR } from '#lib/protocol/risk.js';
+	import { findBranch } from '#lib/internals/protocol/deployment.js';
+	import { getBranchMCR } from '#lib/internals/protocol/risk.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 
 	interface Collateral {

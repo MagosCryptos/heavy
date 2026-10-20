@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Delegate } from '#lib/types/index.js';
-import type { BranchTotals } from '#lib/protocol/ccr.js';
+import type { BranchTotals } from '#lib/internals/protocol/ccr.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 

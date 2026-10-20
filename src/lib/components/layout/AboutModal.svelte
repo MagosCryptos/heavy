@@ -5,8 +5,8 @@
 		aboutEnvironment,
 		contractsCommitUrl,
 		type ConfigValue
-	} from '#lib/chain/environment.js';
-	import { getAddressExplorerUrl } from '#lib/chain/explorer.js';
+	} from '#lib/internals/protocol/environment.js';
+	import { getAddressExplorerUrl } from '#lib/internals/protocol/explorer.js';
 	import type { Address } from '#lib/types/index.js';
 
 	interface Props {

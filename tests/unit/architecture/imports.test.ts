@@ -4,7 +4,7 @@ import { sources, specifiers } from './sources';
 
 /**
  * How a module is named in an import: by its file, with the extension.
- * `#lib/protocol/risk.js` has always been; a relative import now is too
+ * `#lib/internals/protocol/risk.js` has always been; a relative import now is too
  * (`./chainIndex.js`, `./wallet.svelte.js` for a runes module, `./index.js`
  * for a directory). Most were bare (159 against 19), which left two
  * spellings of the same thing and no way to tell which a new file should

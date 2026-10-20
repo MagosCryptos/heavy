@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { parseEther } from 'viem';
 import type { BranchId, Delegate, Loan } from '#lib/types/index.js';
-import type { BranchTotals } from '#lib/protocol/ccr.js';
+import type { BranchTotals } from '#lib/internals/protocol/ccr.js';
 import type { LoanView } from '#lib/models/loanView.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 

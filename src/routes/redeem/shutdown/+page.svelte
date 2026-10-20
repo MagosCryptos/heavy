@@ -23,10 +23,10 @@
 		URGENT_SLIPPAGE_DEFAULT_PERCENT,
 		URGENT_SLIPPAGE_MIN_PERCENT,
 		URGENT_SLIPPAGE_MAX_PERCENT
-	} from '#lib/protocol/urgentRedemption.js';
+	} from '#lib/internals/protocol/urgentRedemption.js';
 	import { RedeemAmount } from '#lib/models/redeemAmount.svelte.js';
 	import { redeemableTroves as readRedeemableTroves } from '#lib/models/redemption.svelte.js';
-	import { isWethBranch } from '#lib/chain/deployment.js';
+	import { isWethBranch } from '#lib/internals/protocol/deployment.js';
 	import { formatEther } from 'viem';
 	import { poll } from '#lib/utils/reactive/poll.js';
 

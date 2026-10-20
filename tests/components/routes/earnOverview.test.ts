@@ -164,8 +164,8 @@ describe('earn overview: the sBOLD card', () => {
 					sbold
 				}) satisfies StoresMock
 		);
-		vi.doMock('#lib/chain/deployment.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/chain/deployment.js')>()),
+		vi.doMock('#lib/internals/protocol/deployment.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/protocol/deployment.js')>()),
 			isSboldEnabled: () => true
 		}));
 	});
@@ -265,8 +265,8 @@ describe('earn overview: the yBOLD card', () => {
 					sbold: {}
 				}) satisfies StoresMock
 		);
-		vi.doMock('#lib/chain/deployment.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/chain/deployment.js')>()),
+		vi.doMock('#lib/internals/protocol/deployment.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/protocol/deployment.js')>()),
 			isYboldEnabled: () => true
 		}));
 	});
