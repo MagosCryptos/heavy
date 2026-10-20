@@ -38,7 +38,6 @@
 		insufficientBalanceMessage,
 		exceedsPositionMessage
 	} from '#lib/validation/balance.js';
-	import { previewSpChange, poolShare } from '#lib/internals/protocol/rules.js';
 	import { formatEther } from 'viem';
 	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 
@@ -128,25 +127,16 @@
 		resolveClaimRewards(withdrawWei, userPosition?.deposit ?? 0n, claimRewardsChecked)
 	);
 
-	// The deposit and pool share before and after the change on screen. The
-	// deposit folds the unpaid BOLD yield in, and so does a withdrawal that
-	// doesn't claim (internals/protocol/rules.ts).
-	const poolTotal = $derived(pools.getPool(pool as CollateralSymbol)?.totalDeposits ?? null);
+	// The deposit and pool share before and after the change on screen
 	const preview = $derived.by(() => {
-		if (!userPosition || poolTotal === null) return null;
-		const after =
+		if (!userPosition) return null;
+		return pools.previewChange(
+			pool as CollateralSymbol,
+			userPosition,
 			activeTab === 'deposit'
-				? previewSpChange(userPosition, poolTotal, { kind: 'deposit', amount: depositWei ?? 0n })
-				: previewSpChange(userPosition, poolTotal, {
-						kind: 'withdraw',
-						amount: withdrawWei,
-						claim: effectiveClaimRewards
-					});
-		return {
-			share: poolShare(userPosition.deposit, poolTotal),
-			newDeposit: after.deposit,
-			newShare: poolShare(after.deposit, after.poolTotal)
-		};
+				? { kind: 'deposit', amount: depositWei ?? 0n }
+				: { kind: 'withdraw', amount: withdrawWei, claim: effectiveClaimRewards }
+		);
 	});
 
 	async function handleDeposit() {

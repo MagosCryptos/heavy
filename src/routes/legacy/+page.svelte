@@ -12,8 +12,7 @@
 		legacyUnstakeFlow,
 		type TxRequest
 	} from '#lib/transactions/index.js';
-	import { legacyCloseBlocker, type LegacyTrove } from '#lib/internals/protocol/rules.js';
-	import { LEGACY } from '../../config/legacy.js';
+	import { LEGACY, type LegacyBranchId } from '../../config/legacy.js';
 	import type { Address } from '#lib/types/index.js';
 
 	const enabled = isLegacyCheckEnabled();
@@ -37,9 +36,6 @@
 					? "You don't have any positions on Liquity V2-Legacy."
 					: null
 	);
-
-	const closeBlocker = (trove: LegacyTrove) =>
-		legacyCloseBlocker(trove, positions?.boldBalance ?? 0n);
 
 	const UNSTAKE_BLOCKER =
 		'Some of this stake votes on an initiative this app doesn\u2019t know, so it can\u2019t reset the votes to unstake it.';
@@ -65,7 +61,7 @@
 		starting = null;
 	}
 
-	function closeLoan(trove: LegacyTrove) {
+	function closeLoan(trove: { branchId: LegacyBranchId; troveId: bigint }) {
 		if (!wallet.address) return;
 		const request = {
 			flowId: 'legacyCloseTrove' as const,
@@ -131,7 +127,7 @@
 					{:else}
 						<ul class="rows">
 							{#each positions.troves as trove (`${trove.branchId}:${trove.troveId}`)}
-								{@const blocker = closeBlocker(trove)}
+								{@const blocker = legacy.closeBlocker(trove)}
 								<li class="row loan">
 									<div class="row-main">
 										<div class="token">

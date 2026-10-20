@@ -20,8 +20,8 @@ let mockReadBoldBalance: ReturnType<typeof vi.fn>;
 let poolParam: string;
 let earnPositions: EarnPosition[];
 let earnError: Error | null;
-// The pool's total BOLD deposits; null = not loaded
-let poolTotal: bigint | null;
+// What the pools store says a change leaves (its arithmetic is in pools-store.test.ts)
+let mockPreviewChange: ReturnType<typeof vi.fn>;
 let cleanup: (() => void) | null = null;
 
 // Mounting a route page pulls the whole form tree.
@@ -86,7 +86,11 @@ beforeEach(() => {
 	poolParam = 'eth';
 	earnPositions = [];
 	earnError = null;
-	poolTotal = 100_000n * WAD;
+	mockPreviewChange = vi.fn().mockReturnValue({
+		share: WAD / 100n,
+		newDeposit: 1503n * WAD,
+		newShare: (15n * WAD) / 1000n
+	});
 
 	vi.doMock('$app/state', () => ({
 		page: { params: { pool: poolParam }, url: new URL(`http://localhost/earn/${poolParam}`) }
@@ -114,7 +118,7 @@ beforeEach(() => {
 					fetchEarnPositions: mockFetchEarnPositions
 				},
 				liquityStats: { fetchStats: vi.fn(), getSpApy: () => null },
-				pools: { getPool: () => (poolTotal === null ? undefined : { totalDeposits: poolTotal }) }
+				pools: { previewChange: mockPreviewChange }
 			}) satisfies StoresMock
 	);
 
@@ -580,9 +584,8 @@ describe('earn pool page: before → after', () => {
 	}
 
 	it(
-		'shows the deposit and pool share a deposit leaves, yield folded in',
+		'shows what the pools store says a deposit leaves, for the amount typed',
 		async () => {
-			// 1,000 BOLD with 3 of unpaid yield, in a 100,000 BOLD pool
 			earnPositions = [position({ deposit: 1000n * WAD })];
 			const target = await mountPage();
 			setDeposit(target, '500');
@@ -590,23 +593,54 @@ describe('earn pool page: before → after', () => {
 			await vi.waitFor(() => expect(row(target, 'Your Deposit', 'after')).toBe('1,503.00BOLD'));
 			expect(row(target, 'Your Deposit', 'before')).toBe('1,000.00BOLD');
 			expect(row(target, 'Pool Share', 'before')).toBe('1.00%');
-			// 1,503 of 100,503
 			expect(row(target, 'Pool Share', 'after')).toBe('1.50%');
+			expect(mockPreviewChange).toHaveBeenLastCalledWith('ETH', earnPositions[0], {
+				kind: 'deposit',
+				amount: 500n * WAD
+			});
 		},
 		MOUNT_TEST_TIMEOUT
 	);
 
 	it(
-		'shows what a withdrawal leaves, the yield paid out when it claims',
+		'asks for a withdrawal that claims by default, and one that keeps the yield when unticked',
 		async () => {
 			earnPositions = [position({ deposit: 1000n * WAD })];
 			const target = await mountPage();
 			await openTab(target, 'Withdraw');
 			setDeposit(target, '400');
 
-			// Claiming is on by default: 600 of 99,600
-			await vi.waitFor(() => expect(row(target, 'Your Deposit', 'after')).toBe('600.00BOLD'));
-			expect(row(target, 'Pool Share', 'after')).toBe('0.60%');
+			await vi.waitFor(() =>
+				expect(mockPreviewChange).toHaveBeenLastCalledWith('ETH', earnPositions[0], {
+					kind: 'withdraw',
+					amount: 400n * WAD,
+					claim: true
+				})
+			);
+
+			(target.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+			await vi.waitFor(() =>
+				expect(mockPreviewChange).toHaveBeenLastCalledWith('ETH', earnPositions[0], {
+					kind: 'withdraw',
+					amount: 400n * WAD,
+					claim: false
+				})
+			);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'shows no preview while the pool is unknown',
+		async () => {
+			mockPreviewChange.mockReturnValue(null);
+			earnPositions = [position({ deposit: 1000n * WAD })];
+			const target = await mountPage();
+			setDeposit(target, '500');
+			await settle();
+
+			expect(row(target, 'Your Deposit', 'after')).toBe('—');
+			expect(row(target, 'Pool Share', 'after')).toBe('—');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

@@ -7,6 +7,7 @@ import {
 	readLegacyPositions,
 	type LegacyPositions
 } from '#lib/internals/legacy/positions.js';
+import { legacyCloseBlocker, type LegacyTrove } from '#lib/internals/protocol/rules.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import type { Address } from '#lib/types/index.js';
 import { registerAccountStore } from './accountStores.js';
@@ -28,6 +29,14 @@ class LegacyStore {
 	error = $derived(this.#remote.error);
 
 	hasAny = $derived(this.positions !== null && hasLegacyPositions(this.positions));
+
+	/**
+	 * Why a loan can't be closed from here, or null when it can: closing
+	 * repays its debt in legacy BOLD, which the account may not hold
+	 */
+	closeBlocker(trove: LegacyTrove): string | null {
+		return legacyCloseBlocker(trove, this.positions?.boldBalance ?? 0n);
+	}
 
 	// The account last read, as it was given
 	#address: Address | null = null;

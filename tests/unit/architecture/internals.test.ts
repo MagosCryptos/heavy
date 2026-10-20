@@ -70,12 +70,8 @@ const REDEMPTION = [
 	'sortByRedeemableValue'
 ];
 
-const LEGACY = ['LegacyTrove', 'legacyCloseBlocker'];
-
-const STABILITY_POOL = ['poolShare', 'previewSpChange'];
-
 const INTERIM: Record<string, string[]> = {
-	rules: [...LOAN_RISK, ...LEVERAGE, ...REDEMPTION, ...LEGACY, ...STABILITY_POOL],
+	rules: [...LOAN_RISK, ...LEVERAGE, ...REDEMPTION],
 	deployment: [
 		'BRANCHES',
 		'findBranch',

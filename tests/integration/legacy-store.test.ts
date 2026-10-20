@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { invalidate } from '#lib/utils/reactive/invalidation.js';
 import type { LegacyPositions } from '#lib/internals/legacy/positions.js';
+import type { LegacyTrove } from '#lib/internals/protocol/rules.js';
 
 /** The connected account's V2-Legacy positions, behind the banner and /legacy */
 
@@ -37,7 +38,41 @@ beforeEach(() => {
 	vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
+const WAD = 10n ** 18n;
+
+const loan: LegacyTrove = {
+	branchId: 0,
+	troveId: 1n,
+	debt: 100n * WAD,
+	coll: WAD,
+	status: 1,
+	close: { kind: 'borrowerOperations' }
+};
+
 describe('legacy store', () => {
+	it("blocks a close the account's legacy BOLD can't repay, once its balance is read", async () => {
+		// Nothing read yet: the balance counts as none
+		expect(legacy.closeBlocker(loan)).toContain('this account has 0.00.');
+
+		readLegacyPositions.mockResolvedValue({
+			...positions(0n),
+			troves: [loan],
+			boldBalance: 100n * WAD
+		});
+		await legacy.fetch(A);
+		expect(legacy.closeBlocker(loan)).toBeNull();
+
+		readLegacyPositions.mockResolvedValue({
+			...positions(0n),
+			troves: [loan],
+			boldBalance: 99n * WAD
+		});
+		await legacy.fetch(A);
+		expect(legacy.closeBlocker(loan)).toContain(
+			'Closing it repays 100.00 legacy BOLD, and this account has 99.00.'
+		);
+	});
+
 	it("holds the account's positions, and whether it has any", async () => {
 		readLegacyPositions.mockResolvedValue(positions(5n));
 		await legacy.fetch(A);

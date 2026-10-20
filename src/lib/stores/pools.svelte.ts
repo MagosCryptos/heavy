@@ -3,6 +3,7 @@ import type { CollateralSymbol, PoolStats } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/internals/web3/index.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
+import { poolShare, previewSpChange } from '#lib/internals/protocol/rules.js';
 
 const NO_POOLS: PoolStats[] = [];
 
@@ -78,6 +79,26 @@ class PoolsStore {
 	 */
 	isBranchShielded(symbol: CollateralSymbol): boolean {
 		return this.shieldedBranches.some((p) => p.symbol === symbol);
+	}
+
+	/**
+	 * A deposit's size and share of the pool, before and after a change to it;
+	 * null while the pool's total isn't known. The deposit folds the unpaid
+	 * BOLD yield in, and so does a withdrawal that doesn't claim.
+	 */
+	previewChange(
+		symbol: CollateralSymbol,
+		position: Parameters<typeof previewSpChange>[0],
+		change: Parameters<typeof previewSpChange>[2]
+	): { share: bigint | null; newDeposit: bigint; newShare: bigint | null } | null {
+		const total = this.getPool(symbol)?.totalDeposits;
+		if (total === undefined) return null;
+		const after = previewSpChange(position, total, change);
+		return {
+			share: poolShare(position.deposit, total),
+			newDeposit: after.deposit,
+			newShare: poolShare(after.deposit, after.poolTotal)
+		};
 	}
 
 	/**

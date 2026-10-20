@@ -278,6 +278,41 @@ describe('PoolsStore Integration', () => {
 		});
 	});
 
+	describe('previewChange', () => {
+		const position = { deposit: 1000n * 10n ** 18n, yieldGain: 3n * 10n ** 18n };
+
+		it("measures a change against the pool's own total, the unpaid yield folded in", async () => {
+			const { pools } = await import('#lib/stores/pools.svelte.js');
+			serve([100_000n * 10n ** 18n, 1n]);
+			await pools.fetchPoolStats();
+
+			// 1,000 of 100,000, then 1,503 of 100,503
+			expect(
+				pools.previewChange('ETH', position, { kind: 'deposit', amount: 500n * 10n ** 18n })
+			).toEqual({
+				share: 10n ** 16n,
+				newDeposit: 1503n * 10n ** 18n,
+				newShare: (1503n * 10n ** 18n * 10n ** 18n) / (100_503n * 10n ** 18n)
+			});
+		});
+
+		it('takes the pool of the symbol it is asked about', async () => {
+			const { pools } = await import('#lib/stores/pools.svelte.js');
+			serve([100_000n * 10n ** 18n, 1n], [50_000n * 10n ** 18n, 1n], [1n, 1n]);
+			await pools.fetchPoolStats();
+
+			const change = { kind: 'deposit', amount: 0n } as const;
+			expect(pools.previewChange('ETH', position, change)?.share).toBe(10n ** 16n);
+			expect(pools.previewChange('WSTETH', position, change)?.share).toBe(2n * 10n ** 16n);
+		});
+
+		it("says nothing while the pool's total isn't known", async () => {
+			const { pools } = await import('#lib/stores/pools.svelte.js');
+
+			expect(pools.previewChange('ETH', position, { kind: 'deposit', amount: 1n })).toBeNull();
+		});
+	});
+
 	describe('derived: shieldedBranches', () => {
 		it('marks a branch shielded when SP deposits exceed branch debt', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');

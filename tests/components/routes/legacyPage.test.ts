@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
 import type { LegacyPositions } from '#lib/internals/legacy/positions.js';
-import type { LegacyTrove } from '#lib/internals/protocol/rules.js';
+import { legacyCloseBlocker, type LegacyTrove } from '#lib/internals/protocol/rules.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 
 /**
@@ -19,6 +19,7 @@ let legacy: {
 	loading: boolean;
 	error: Error | null;
 	fetch: ReturnType<typeof vi.fn>;
+	closeBlocker: (trove: LegacyTrove) => string | null;
 };
 let enabled: boolean;
 let startFlow: ReturnType<typeof vi.fn<(...args: unknown[]) => Promise<unknown>>>;
@@ -70,7 +71,15 @@ beforeEach(async () => {
 	vi.resetModules();
 	const { createReactiveWallet } = await import('../../mocks/reactiveWallet.svelte.js');
 	wallet = createReactiveWallet(ACCOUNT);
-	legacy = { positions: null, hasAny: false, loading: false, error: null, fetch: vi.fn() };
+	legacy = {
+		positions: null,
+		hasAny: false,
+		loading: false,
+		error: null,
+		fetch: vi.fn(),
+		// The store's own answer, from the rule: the page shows what it is given
+		closeBlocker: (trove) => legacyCloseBlocker(trove, legacy.positions?.boldBalance ?? 0n)
+	};
 	enabled = true;
 	startFlow = vi.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue(true);
 	vi.doMock('#lib/stores/index.js', () => ({ wallet, legacy }) satisfies StoresMock);
