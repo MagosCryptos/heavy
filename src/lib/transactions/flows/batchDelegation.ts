@@ -3,11 +3,8 @@
 import { getBranchContract, getBranch } from '#lib/internals/web3/index.js';
 import { sendChecked } from '../write.js';
 import { getTroveOperationHints } from '#lib/troves/hints.js';
-import {
-	predictJoinBatchUpfrontFee,
-	predictRemoveFromBatchUpfrontFee,
-	withFeeHeadroom
-} from '#lib/troves/fees.js';
+import { predictJoinBatchUpfrontFee, predictRemoveFromBatchUpfrontFee } from '#lib/troves/fees.js';
+import { withFeeHeadroom } from '#lib/troves/feeRules.js';
 import { getBatchInterestRate } from '#lib/troves/troveData.js';
 import { defineFlow } from '../defineFlow.js';
 import type {

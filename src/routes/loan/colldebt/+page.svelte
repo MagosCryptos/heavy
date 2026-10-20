@@ -29,9 +29,8 @@
 		adjustTroveFlow,
 		type AdjustTroveRequest
 	} from '#lib/transactions/index.js';
-	import { predictAdjustTroveUpfrontFee } from '#lib/troves/fees.js';
+	import { predictedUpfrontFee } from '#lib/models/upfrontFee.svelte.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
-	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { ccrRestriction } from '#lib/utils/protocol/ccr.js';
 	import { formatEther, maxUint256, parseEther } from 'viem';
 	import {
@@ -93,16 +92,16 @@
 	// read from HintHelpers. Display-only — maxUpfrontFee stays maxUint256,
 	// matching the reference. Only debt increases (mode 'add') incur it; null
 	// whenever unavailable so it never blocks submission.
-	const upfrontFee = new AsyncValue(
-		() => {
-			const debtBn = debtWei;
-			if (!(hasTrove && mode === 'add' && debtBn !== null && debtBn > 0n)) return null;
-			const bid = loan.branchId;
-			const tid = loan.troveId;
-			return () => predictAdjustTroveUpfrontFee(bid, BigInt(tid), debtBn);
-		},
-		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
-	);
+	const upfrontFee = predictedUpfrontFee(() => {
+		const debtBn = debtWei;
+		if (!(hasTrove && mode === 'add' && debtBn !== null && debtBn > 0n)) return null;
+		return {
+			operation: 'adjustDebt',
+			branchId: loan.branchId,
+			troveId: loan.troveId,
+			debt: debtBn
+		};
+	});
 
 	// A debt increase also adds the upfront fee, and the protocol checks the
 	// collateral ratio against the debt with it

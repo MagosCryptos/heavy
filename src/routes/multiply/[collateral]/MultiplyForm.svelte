@@ -21,12 +21,11 @@
 		openLeverageFlow,
 		type OpenLeverageRequest
 	} from '#lib/transactions/index.js';
-	import { predictOpenUpfrontFeeFor } from '#lib/troves/fees.js';
+	import { predictedUpfrontFee } from '#lib/models/upfrontFee.svelte.js';
 	import { toFloat } from '#lib/utils/decimal.js';
 	import { BRANCHES } from '#lib/chain/deployment.js';
 	import { findBranch } from '#lib/chain/deployment.js';
 	import { CollateralDeposit, RateChoice } from '#lib/models/openLoan.svelte.js';
-	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import {
 		getBranchMCR,
@@ -138,18 +137,15 @@
 	// on-chain maxUpfrontFee stays maxUint256, matching the reference. Debounced
 	// so slider drags don't spam the RPC, and null whenever a prediction isn't
 	// available so it never blocks submission.
-	const upfrontFee = new AsyncValue(
-		() => {
-			const fraction = rate.fraction;
-			const debt = borrowedWei;
-			const bid = branchId;
-			// Delegating joins a batch, which the plain predictor doesn't model.
-			const batch = rate.batchManager;
-			if (debt <= 0n || fraction === null || fraction === 0n) return null;
-			return () => predictOpenUpfrontFeeFor(bid, debt, fraction, batch);
-		},
-		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
-	);
+	const upfrontFee = predictedUpfrontFee(() => {
+		const fraction = rate.fraction;
+		const debt = borrowedWei;
+		const bid = branchId;
+		// Delegating joins a batch, which the plain predictor doesn't model.
+		const batch = rate.batchManager;
+		if (debt <= 0n || fraction === null || fraction === 0n) return null;
+		return { operation: 'open', branchId: bid, debt, rate: fraction, batchManager: batch };
+	});
 
 	// The trove's debt: the borrowed BOLD plus the upfront fee, which is what
 	// the protocol checks the minimum debt and the collateral ratio against

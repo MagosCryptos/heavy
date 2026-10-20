@@ -18,12 +18,8 @@
 		type SwitchBatchManagerRequest,
 		type RemoveFromBatchRequest
 	} from '#lib/transactions/index.js';
-	import {
-		predictAdjustInterestRateUpfrontFee,
-		predictJoinBatchUpfrontFee,
-		predictRemoveFromBatchUpfrontFee,
-		secondsUntilRateAdjFree
-	} from '#lib/troves/fees.js';
+	import { predictedUpfrontFee } from '#lib/models/upfrontFee.svelte.js';
+	import { secondsUntilRateAdjFree } from '#lib/troves/feeRules.js';
 	import {
 		parseRatePercent,
 		formatRatePercent,
@@ -193,38 +189,39 @@
 	});
 
 	// null whenever a prediction isn't available, so it never blocks submission
-	const upfrontFee = new AsyncValue(
-		() => {
-			const trove = loanContext.trove;
-			// Delegate mode without a pick, or no change worth submitting, has no
-			// fee to quote yet.
-			const quoting = rateMode === 'delegate' ? selectedDelegate !== null : isValidManualChange;
-			if (!trove || isZombie || !quoting) return null;
-			const bid = loan.branchId;
-			const tid = loan.troveId;
-			const delegate = selectedDelegate;
-			// Each of the four submit paths has its own predictor — using the
-			// plain one everywhere would misreport the batch cases, which also
-			// carry the manager's accrued management fee. The conversions run
-			// inside the load, where a throw is reported as a failed prediction.
-			if (rateMode === 'delegate' && delegate) {
-				return () => predictJoinBatchUpfrontFee(bid, BigInt(tid), delegate.address);
-			}
-			const rate = manualRateFraction;
-			if (rate === null) return null;
-			if (isInBatch) {
-				const keep = keepingRate;
-				return () =>
-					predictRemoveFromBatchUpfrontFee(
-						bid,
-						BigInt(tid),
-						removeFromBatchRate(trove, keep, rate)
-					);
-			}
-			return () => predictAdjustInterestRateUpfrontFee(bid, BigInt(tid), rate);
-		},
-		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
-	);
+	const upfrontFee = predictedUpfrontFee(() => {
+		const trove = loanContext.trove;
+		// Delegate mode without a pick, or no change worth submitting, has no
+		// fee to quote yet.
+		const quoting = rateMode === 'delegate' ? selectedDelegate !== null : isValidManualChange;
+		if (!trove || isZombie || !quoting) return null;
+		const bid = loan.branchId;
+		const tid = loan.troveId;
+		const delegate = selectedDelegate;
+		// Each of the four submit paths has its own predictor — using the
+		// plain one everywhere would misreport the batch cases, which also
+		// carry the manager's accrued management fee.
+		if (rateMode === 'delegate' && delegate) {
+			return {
+				operation: 'joinBatch',
+				branchId: bid,
+				troveId: tid,
+				batchManager: delegate.address
+			};
+		}
+		const rate = manualRateFraction;
+		if (rate === null) return null;
+		if (isInBatch) {
+			const keep = keepingRate;
+			return {
+				operation: 'removeFromBatch',
+				branchId: bid,
+				troveId: tid,
+				rate: removeFromBatchRate(trove, keep, rate)
+			};
+		}
+		return { operation: 'adjustRate', branchId: bid, troveId: tid, rate };
+	});
 
 	// Joining or switching a batch charges the upfront fee and then needs
 	// MCR + BCR on the debt with it (BorrowerOperations._applyUpfrontFee), so a

@@ -11,7 +11,7 @@
 		updateLeverageFlow,
 		type UpdateLeverageRequest
 	} from '#lib/transactions/index.js';
-	import { predictAdjustTroveUpfrontFee } from '#lib/troves/fees.js';
+	import { predictedUpfrontFee } from '#lib/models/upfrontFee.svelte.js';
 	import {
 		getMaxLeverageFactor,
 		calculateLeverageFromPosition
@@ -31,7 +31,6 @@
 	} from '#lib/utils/protocol/risk.js';
 	import { MIN_DEBT_BOLD, meetsMinDebt, isBelowBatchFloor } from '#lib/validation/position.js';
 	import { toFloat } from '#lib/utils/decimal.js';
-	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { ccrRestriction } from '#lib/utils/protocol/ccr.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import { maxUint256 } from 'viem';
@@ -139,15 +138,16 @@
 	const isEstimate = $derived(currentQuote === null);
 
 	// Levering up adds debt, which is charged an upfront fee
-	const upfrontFee = new AsyncValue(
-		() => {
-			const q = currentQuote;
-			if (!q || q.direction !== 'up') return null;
-			const { branchId: bid, troveId: tid, boldAmount } = q;
-			return () => predictAdjustTroveUpfrontFee(bid, BigInt(tid), boldAmount);
-		},
-		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
-	);
+	const upfrontFee = predictedUpfrontFee(() => {
+		const q = currentQuote;
+		if (!q || q.direction !== 'up') return null;
+		return {
+			operation: 'adjustDebt',
+			branchId: q.branchId,
+			troveId: q.troveId,
+			debt: q.boldAmount
+		};
+	});
 
 	// Where the position lands. Levering up borrows the quoted BOLD plus the
 	// fee; levering down repays at least the quoted BOLD, so this is the most
