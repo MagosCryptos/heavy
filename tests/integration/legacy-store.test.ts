@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { invalidate } from '#lib/utils/reactive/invalidation.js';
-import type { LegacyPositions } from '#lib/legacy/positions.js';
+import type { LegacyPositions } from '#lib/internals/legacy/positions.js';
 
 /** The connected account's V2-Legacy positions, behind the banner and /legacy */
 
@@ -8,8 +8,8 @@ const A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as const;
 const B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
 
 const readLegacyPositions = vi.fn<(account: string) => Promise<LegacyPositions>>();
-vi.mock('#lib/legacy/positions.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/legacy/positions.js')>()),
+vi.mock('#lib/internals/legacy/positions.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/legacy/positions.js')>()),
 	readLegacyPositions: (account: string) => readLegacyPositions(account)
 }));
 let enabled = true;

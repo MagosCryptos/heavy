@@ -40,8 +40,8 @@ beforeEach(async () => {
 	readV1Stake = vi.fn<(account: string) => Promise<bigint>>().mockResolvedValue(0n);
 	readV1StabilityPoolLqtyGain = vi.fn<(account: string) => Promise<bigint>>().mockResolvedValue(0n);
 	vi.doMock('#lib/stores/index.js', () => ({ wallet }));
-	vi.doMock('#lib/legacy/v1.js', async (importOriginal) => ({
-		...(await importOriginal<typeof import('#lib/legacy/v1.js')>()),
+	vi.doMock('#lib/internals/legacy/v1.js', async (importOriginal) => ({
+		...(await importOriginal<typeof import('#lib/internals/legacy/v1.js')>()),
 		readV1Stake: (account: string) => readV1Stake(account),
 		readV1StabilityPoolLqtyGain: (account: string) => readV1StabilityPoolLqtyGain(account)
 	}));

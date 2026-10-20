@@ -2,11 +2,11 @@
 // governance/bribes.ts; this gives it the app's own readers of the allocation
 // history, so a panel doesn't choose them.
 
-import { scanClaimableBribes, type ClaimableBribe } from '#lib/governance/bribes.js';
+import { scanClaimableBribes, type ClaimableBribe } from '#lib/internals/governance/bribes.js';
 import {
 	fetchTotalAllocationHistory,
 	fetchUserAllocationHistory
-} from '#lib/governance/readers.js';
+} from '#lib/internals/governance/readers.js';
 
 export type { ClaimableBribe };
 

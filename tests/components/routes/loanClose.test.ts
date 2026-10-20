@@ -151,14 +151,14 @@ describe('close loan tab', () => {
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
 		}));
 
-		vi.doMock('#lib/troves/troveData.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/troves/troveData.js')>()),
+		vi.doMock('#lib/internals/troves/troveData.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/troves/troveData.js')>()),
 			getLatestTroveData: mockGetLatestTroveData
 		}));
 
 		// The repay-from-collateral path quotes the swap
-		vi.doMock('#lib/leverage/quotes.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/leverage/quotes.js')>()),
+		vi.doMock('#lib/internals/leverage/quotes.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/leverage/quotes.js')>()),
 			quoteExactOutput: mockQuoteExactOutput
 		}));
 
@@ -392,7 +392,7 @@ describe('close loan tab', () => {
 	it(
 		'explains a close that could not start instead of showing the raw error',
 		async () => {
-			const { TROVE_NOT_OWNED_MESSAGE } = await import('#lib/troves/troveData.js');
+			const { TROVE_NOT_OWNED_MESSAGE } = await import('#lib/internals/troves/troveData.js');
 			mockStartFlow.mockRejectedValue(new Error(TROVE_NOT_OWNED_MESSAGE));
 			const target = await mountPage();
 			await confirm(target);

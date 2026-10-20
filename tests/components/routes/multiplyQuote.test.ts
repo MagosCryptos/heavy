@@ -183,13 +183,13 @@ describe('multiply form: preview and submit from the quote', () => {
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
 		}));
-		vi.doMock('#lib/troves/fees.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/troves/fees.js')>()),
+		vi.doMock('#lib/internals/troves/fees.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/troves/fees.js')>()),
 			predictOpenUpfrontFeeFor: mockPredictFee
 		}));
 
-		vi.doMock('#lib/leverage/quotes.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/leverage/quotes.js')>()),
+		vi.doMock('#lib/internals/leverage/quotes.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/leverage/quotes.js')>()),
 			calculateLeverageParams: mockCalculateLeverageParams
 		}));
 
@@ -879,7 +879,7 @@ describe('multiply form: preview and submit from the quote', () => {
 		"says when the exchange can't fill the size, and can't be submitted",
 		async () => {
 			// The class the page sees: modules are reset for every test
-			const { InsufficientLiquidityError } = await import('#lib/leverage/quotes.js');
+			const { InsufficientLiquidityError } = await import('#lib/internals/leverage/quotes.js');
 			mockCalculateLeverageParams.mockRejectedValue(new InsufficientLiquidityError());
 
 			const target = await mountPage();

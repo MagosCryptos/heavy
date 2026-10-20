@@ -7,7 +7,7 @@
 
 import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 import { poll } from '#lib/utils/reactive/poll.js';
-import { InsufficientLiquidityError } from '#lib/leverage/quotes.js';
+import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 
 // The quote is padded by 0.05% slippage, which a moving pool uses up in
 // minutes; a stale one fails its simulation at submit

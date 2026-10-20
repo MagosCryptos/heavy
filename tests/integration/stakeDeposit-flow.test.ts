@@ -5,7 +5,7 @@ import {
 	computeUserProxyAddress,
 	USER_PROXY_IMPLEMENTATIONS,
 	USER_PROXY_MISMATCH_MESSAGE
-} from '#lib/governance/userProxy.js';
+} from '#lib/internals/governance/userProxy.js';
 import {
 	contractAddress,
 	encodingSendChecked,

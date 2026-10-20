@@ -71,7 +71,7 @@ describe('zapper receiver checks', () => {
 	describe('isZapperTroveReceiver', () => {
 		it("reads the trove's receiver from the branch's BorrowerOperations", async () => {
 			stubReads('0xLeverageWETHZapper0');
-			const { isZapperTroveReceiver } = await import('#lib/troves/troveData.js');
+			const { isZapperTroveReceiver } = await import('#lib/internals/troves/troveData.js');
 
 			await expect(isZapperTroveReceiver(0, 12345n, '0xLeverageWETHZapper0')).resolves.toBe(true);
 			expect(mockReadContract).toHaveBeenCalledWith(
@@ -86,7 +86,7 @@ describe('zapper receiver checks', () => {
 
 		it('compares addresses case-insensitively', async () => {
 			stubReads('0xABCDEF0000000000000000000000000000000001');
-			const { isZapperTroveReceiver } = await import('#lib/troves/troveData.js');
+			const { isZapperTroveReceiver } = await import('#lib/internals/troves/troveData.js');
 
 			await expect(
 				isZapperTroveReceiver(0, 1n, '0xabcdef0000000000000000000000000000000001')
@@ -95,7 +95,7 @@ describe('zapper receiver checks', () => {
 
 		it('is false for a trove with no receiver', async () => {
 			stubReads(ZERO);
-			const { isZapperTroveReceiver } = await import('#lib/troves/troveData.js');
+			const { isZapperTroveReceiver } = await import('#lib/internals/troves/troveData.js');
 
 			await expect(isZapperTroveReceiver(0, 1n, '0xLeverageWETHZapper0')).resolves.toBe(false);
 		});
@@ -138,7 +138,8 @@ describe('zapper receiver checks', () => {
 		for (const { name, run } of cases) {
 			it(`${name} is refused for a trove the zapper is not the receiver of`, async () => {
 				stubReads(ZERO);
-				const { NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE } = await import('#lib/troves/troveData.js');
+				const { NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE } =
+					await import('#lib/internals/troves/troveData.js');
 
 				await expect(run(1)).rejects.toThrow(NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE);
 			});
@@ -155,7 +156,8 @@ describe('zapper receiver checks', () => {
 	describe('describeFlowStartError', () => {
 		it('shows a receiver refusal as a sentence of its own', async () => {
 			const { describeFlowStartError } = await import('#lib/transactions/startError.js');
-			const { NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE } = await import('#lib/troves/troveData.js');
+			const { NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE } =
+				await import('#lib/internals/troves/troveData.js');
 
 			expect(describeFlowStartError(new Error(NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE))).toBe(
 				"This loan wasn't opened through the app's zapper, so leverage changes aren't available for it. Use Update Loan to change it directly."

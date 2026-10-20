@@ -2,7 +2,10 @@
 // claim page. Create during component initialisation.
 
 import { wallet } from '#lib/stores/index.js';
-import { readStakingRewards, type StakingRewards } from '#lib/governance/stakingRewards.js';
+import {
+	readStakingRewards,
+	type StakingRewards
+} from '#lib/internals/governance/stakingRewards.js';
 import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
 
 export class WalletStakingRewards {

@@ -108,7 +108,7 @@ describe('ClaimBribesPanel scan', () => {
 				initiativeBribes: {}
 			}
 		}));
-		vi.doMock('#lib/governance/readers.js', () => ({
+		vi.doMock('#lib/internals/governance/readers.js', () => ({
 			fetchUserAllocationHistory: mockUserHistory,
 			fetchTotalAllocationHistory: mockTotalHistory
 		}));

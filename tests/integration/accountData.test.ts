@@ -35,19 +35,19 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 
 // What the account's positions are read from
 const readEarnPositions = vi.fn();
-vi.mock('#lib/earn/positions.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/earn/positions.js')>()),
+vi.mock('#lib/internals/earn/positions.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/earn/positions.js')>()),
 	readEarnPositions: (...args: unknown[]) => readEarnPositions(...args)
 }));
 const getSboldPosition = vi.fn();
-vi.mock('#lib/sbold/index.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/sbold/index.js')>()),
+vi.mock('#lib/internals/sbold/vault.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/sbold/vault.js')>()),
 	isSboldEnabled: () => true,
 	getSboldPosition: (...args: unknown[]) => getSboldPosition(...args)
 }));
 const readGovernanceUserState = vi.fn();
-vi.mock('#lib/governance/userState.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/governance/userState.js')>()),
+vi.mock('#lib/internals/governance/userState.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/governance/userState.js')>()),
 	readGovernanceUserState: (...args: unknown[]) => readGovernanceUserState(...args)
 }));
 // The subgraph never answers: the loans are being read
@@ -56,8 +56,8 @@ vi.mock('#lib/internals/graphql/index.js', async (importOriginal) => ({
 	graphQuery: vi.fn(() => new Promise(() => {}))
 }));
 const readLegacyPositions = vi.fn();
-vi.mock('#lib/legacy/positions.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/legacy/positions.js')>()),
+vi.mock('#lib/internals/legacy/positions.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/legacy/positions.js')>()),
 	readLegacyPositions: (...args: unknown[]) => readLegacyPositions(...args)
 }));
 vi.mock('#lib/internals/web3/env.js', async (importOriginal) => ({

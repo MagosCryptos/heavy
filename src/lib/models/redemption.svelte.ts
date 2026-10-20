@@ -2,9 +2,9 @@
 // on a shut-down branch, the troves an urgent redemption can take BOLD from.
 // Create during component initialisation.
 
-import { fetchRedeemableTroves } from '#lib/redemption/redeemableTroves.js';
+import { fetchRedeemableTroves } from '#lib/internals/redemption/redeemableTroves.js';
 import type { RedemptionQuote } from '#lib/redemption/quote.js';
-import { simulateRedemption } from '#lib/redemption/truncate.js';
+import { simulateRedemption } from '#lib/internals/redemption/truncate.js';
 import type { BranchId } from '#lib/types/index.js';
 import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 

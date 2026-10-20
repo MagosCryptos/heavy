@@ -6,7 +6,7 @@ import {
 	hasLegacyPositions,
 	readLegacyPositions,
 	type LegacyPositions
-} from '#lib/legacy/positions.js';
+} from '#lib/internals/legacy/positions.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import type { Address } from '#lib/types/index.js';
 import { registerAccountStore } from './accountStores.js';

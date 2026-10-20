@@ -209,8 +209,8 @@ describe('loan rate page', () => {
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
 		}));
-		vi.doMock('#lib/troves/fees.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/troves/fees.js')>()),
+		vi.doMock('#lib/internals/troves/fees.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/troves/fees.js')>()),
 			predictAdjustInterestRateUpfrontFee: vi.fn().mockResolvedValue(0n),
 			predictJoinBatchUpfrontFee: vi.fn().mockResolvedValue(42n * WAD),
 			predictRemoveFromBatchUpfrontFee: mockPredictRemoveFromBatchFee
@@ -657,7 +657,7 @@ describe('loan rate page', () => {
 		it(
 			'shows the rate and the fee for a manual change inside the cooldown',
 			async () => {
-				const fees = await import('#lib/troves/fees.js');
+				const fees = await import('#lib/internals/troves/fees.js');
 				vi.mocked(fees.predictAdjustInterestRateUpfrontFee).mockResolvedValue(12n * WAD);
 				const target = await mountPage(recentlyAdjusted());
 				setRate(target, '7');
@@ -676,7 +676,7 @@ describe('loan rate page', () => {
 		it(
 			'says so when the fee is not yet predicted',
 			async () => {
-				const fees = await import('#lib/troves/fees.js');
+				const fees = await import('#lib/internals/troves/fees.js');
 				vi.mocked(fees.predictAdjustInterestRateUpfrontFee).mockRejectedValue(new Error('rpc'));
 				vi.spyOn(console, 'error').mockImplementation(() => {});
 				const target = await mountPage(recentlyAdjusted());

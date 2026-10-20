@@ -1,4 +1,4 @@
-import { readBranchFigures } from '#lib/troves/branchFigures.js';
+import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
 import { BRANCHES } from '#lib/internals/web3/env.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import {
@@ -6,7 +6,7 @@ import {
 	debtInFront,
 	averageInterestRate,
 	rateChartData
-} from '#lib/troves/brackets.js';
+} from '#lib/internals/troves/brackets.js';
 import type {
 	InterestRateBracket,
 	BranchStats,

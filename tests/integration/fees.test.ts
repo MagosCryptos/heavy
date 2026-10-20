@@ -33,7 +33,7 @@ import {
 	predictJoinBatchUpfrontFee,
 	predictRemoveFromBatchUpfrontFee,
 	predictOpenUpfrontFeeFor
-} from '#lib/troves/fees.js';
+} from '#lib/internals/troves/fees.js';
 import {
 	secondsUntilRateAdjFree,
 	withFeeHeadroom,

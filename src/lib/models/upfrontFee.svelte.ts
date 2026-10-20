@@ -8,7 +8,7 @@ import {
 	predictJoinBatchUpfrontFee,
 	predictOpenUpfrontFeeFor,
 	predictRemoveFromBatchUpfrontFee
-} from '#lib/troves/fees.js';
+} from '#lib/internals/troves/fees.js';
 import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 

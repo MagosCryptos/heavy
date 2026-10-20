@@ -77,7 +77,7 @@ describe('governance readers', () => {
 	describe('fetchKnownInitiatives', () => {
 		it('returns empty object when URL is not configured', async () => {
 			mockKnownInitiativesUrl = '';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			const result = await readers.fetchKnownInitiatives();
 
@@ -87,7 +87,7 @@ describe('governance readers', () => {
 
 		it('fetches and parses known initiatives from URL', async () => {
 			mockKnownInitiativesUrl = 'https://example.com/initiatives.json';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockFetch.mockResolvedValueOnce({
 				ok: true,
@@ -119,7 +119,7 @@ describe('governance readers', () => {
 
 		it('drops an initiative link that is not https', async () => {
 			mockKnownInitiativesUrl = 'https://example.com/initiatives.json';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockFetch.mockResolvedValueOnce({
 				ok: true,
@@ -138,7 +138,7 @@ describe('governance readers', () => {
 
 		it('handles fetch errors gracefully', async () => {
 			mockKnownInitiativesUrl = 'https://example.com/initiatives.json';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockFetch.mockRejectedValueOnce(new Error('Network error'));
 
@@ -151,7 +151,7 @@ describe('governance readers', () => {
 	describe('fetchInitiativeAddresses', () => {
 		it('fetches from governance API when URL is configured (all registered)', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockFetch.mockResolvedValueOnce({
 				ok: true,
@@ -173,7 +173,7 @@ describe('governance readers', () => {
 
 		it('falls back to subgraph with registration flags when governance API fails', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockFetch.mockRejectedValueOnce(new Error('API error'));
 			mockGraphqlRequest.mockResolvedValueOnce({
@@ -192,7 +192,7 @@ describe('governance readers', () => {
 
 		it('uses subgraph directly when governance URL not configured', async () => {
 			mockGovernanceUrl = '';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce({
 				governanceInitiatives: [{ id: INITIATIVE_1, registered: true }]
@@ -207,7 +207,7 @@ describe('governance readers', () => {
 			// Older subgraph deployments predate the field: the whole
 			// registered query errors; everything falls open to registered
 			mockGovernanceUrl = '';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Unknown field registered'));
 			mockGraphqlRequest.mockResolvedValueOnce({
@@ -225,7 +225,7 @@ describe('governance readers', () => {
 		// page showed an empty list and no message
 		it('throws when the API and both subgraph queries fail', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockFetch.mockRejectedValueOnce(new Error('API error'));
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
@@ -236,7 +236,7 @@ describe('governance readers', () => {
 
 		it('returns an empty list when a source answers with none', async () => {
 			mockGovernanceUrl = '';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce({ governanceInitiatives: [] });
 
@@ -247,7 +247,7 @@ describe('governance readers', () => {
 	describe('checkBribeInitiatives', () => {
 		it('uses governance API when available', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockFetch.mockResolvedValueOnce({
 				ok: true,
@@ -276,7 +276,7 @@ describe('governance readers', () => {
 
 		it('falls back to contract calls when API unavailable', async () => {
 			mockGovernanceUrl = '';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockReadContracts.mockResolvedValueOnce([
 				{ status: 'success', result: '0xBribeToken' },
@@ -300,7 +300,7 @@ describe('governance readers', () => {
 		// panel then offered nothing to claim from any of them
 		it('throws rather than saying none is a bribe initiative', async () => {
 			mockGovernanceUrl = '';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockReadContracts.mockRejectedValueOnce(new Error('rpc down'));
 
@@ -311,7 +311,7 @@ describe('governance readers', () => {
 	describe('fetchUserAllocationHistory', () => {
 		it('fetches from governance API when available', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockFetch.mockResolvedValueOnce({
 				ok: true,
@@ -341,7 +341,7 @@ describe('governance readers', () => {
 
 		it('falls back to subgraph when API fails', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockFetch.mockRejectedValueOnce(new Error('API error'));
 			mockGraphqlRequest.mockResolvedValueOnce({
@@ -367,7 +367,7 @@ describe('governance readers', () => {
 		// available to claim" to a voter whose history it couldn't read
 		it('throws on complete failure', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockFetch.mockRejectedValueOnce(new Error('API error'));
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
@@ -379,7 +379,7 @@ describe('governance readers', () => {
 
 		it('returns an empty history for an account that never voted', async () => {
 			mockGovernanceUrl = '';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 			mockGraphqlRequest.mockResolvedValueOnce({ governanceAllocations: [] });
 
 			expect(await readers.fetchUserAllocationHistory(USER_ADDRESS)).toEqual([]);
@@ -389,7 +389,7 @@ describe('governance readers', () => {
 	describe('fetchTotalAllocationHistory', () => {
 		it('throws on complete failure', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockFetch.mockRejectedValueOnce(new Error('API error'));
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
@@ -401,7 +401,7 @@ describe('governance readers', () => {
 
 		it('fetches from governance API when available', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockFetch.mockResolvedValueOnce({
 				ok: true,
@@ -429,7 +429,7 @@ describe('governance readers', () => {
 
 		it('falls back to subgraph when API fails', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockFetch.mockRejectedValueOnce(new Error('API error'));
 			mockGraphqlRequest.mockResolvedValueOnce({
@@ -452,7 +452,7 @@ describe('governance readers', () => {
 	describe('fetchKnownInitiatives keys', () => {
 		it('lists each initiative under its lowercased address', async () => {
 			mockKnownInitiativesUrl = 'https://example.com/initiatives.json';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 			const checksummed = '0xAbCdEf0000000000000000000000000000000001';
 			mockFetch.mockResolvedValueOnce({
 				ok: true,
@@ -469,7 +469,7 @@ describe('governance readers', () => {
 	describe('fetchUserAllocationHistory order', () => {
 		it('puts the newest epoch first, whatever order the governance API lists them in', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 			const row = (epoch: number) => ({
 				epoch,
 				initiative: INITIATIVE_1,
@@ -499,21 +499,21 @@ describe('governance readers', () => {
 					unallocatedOffset: '3'
 				}
 			});
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			expect(await readers.fetchTotalStake()).toEqual({ lqty: 120n, offset: 10n });
 		});
 
 		it('is nothing when the subgraph has no total', async () => {
 			mockGraphqlRequest.mockResolvedValueOnce({ governanceVotingPower: null });
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			expect(await readers.fetchTotalStake()).toBe(null);
 		});
 
 		it('fails when the subgraph does', async () => {
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('subgraph down'));
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			await expect(readers.fetchTotalStake()).rejects.toThrow('subgraph down');
 		});
@@ -531,7 +531,7 @@ describe('governance readers', () => {
 				{ status: 'success', result: 1_700_000_000n },
 				{ status: 'success', result: [11n, 22n] }
 			]);
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			const state = await readers.readGovernanceState();
 
@@ -551,7 +551,7 @@ describe('governance readers', () => {
 				{ status: 'success', result: 1n },
 				{ status: 'success', result: [0n, 0n] }
 			]);
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			await expect(readers.readGovernanceState()).rejects.toThrow();
 		});
@@ -561,7 +561,7 @@ describe('governance readers', () => {
 				{ status: 'success', result: [3, 4n, 5n] },
 				{ status: 'failure', error: new Error('reverted') }
 			]);
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			const states = await readers.readInitiativeStates([INITIATIVE_1, INITIATIVE_2]);
 
@@ -584,7 +584,7 @@ describe('governance readers', () => {
 				{ status: 'success', result: [1n, 2n, 3n, 4n, 5n] },
 				{ status: 'failure', error: new Error('reverted') }
 			]);
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			const totals = await readers.readInitiativeVoteTotals([INITIATIVE_1, INITIATIVE_2]);
 
@@ -602,7 +602,7 @@ describe('governance readers', () => {
 
 		it('readCurrentEpochBribes does not ask for symbols when no bribe has a token', async () => {
 			mockReadContracts.mockResolvedValueOnce([{ status: 'success', result: [1n, 2n, 3n] }]);
-			const readers = await import('#lib/governance/readers.js');
+			const readers = await import('#lib/internals/governance/readers.js');
 
 			const bribes = await readers.readCurrentEpochBribes(
 				[{ address: INITIATIVE_1, name: 'A', registered: true, isBribeInitiative: true }],

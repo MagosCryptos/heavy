@@ -177,25 +177,25 @@ beforeEach(async () => {
 		getCollateralSurplus: (branchId: number) => getCollateralSurplus(branchId),
 		txContext: { startFlow: (...args: unknown[]) => startFlow(...args) }
 	}));
-	vi.doMock('#lib/troves/accountTroves.js', () => ({
+	vi.doMock('#lib/internals/troves/accountTroves.js', () => ({
 		readAccountTroves: (...args: unknown[]) => readAccountTroves(...args)
 	}));
-	vi.doMock('#lib/earn/positions.js', () => ({
+	vi.doMock('#lib/internals/earn/positions.js', () => ({
 		readEarnPositions: (...args: unknown[]) => readEarnPositions(...args)
 	}));
-	vi.doMock('#lib/governance/userState.js', async (importOriginal) => ({
-		...(await importOriginal<typeof import('#lib/governance/userState.js')>()),
+	vi.doMock('#lib/internals/governance/userState.js', async (importOriginal) => ({
+		...(await importOriginal<typeof import('#lib/internals/governance/userState.js')>()),
 		readGovernanceUserState: (...args: unknown[]) => readGovernanceUserState(...args)
 	}));
-	vi.doMock('#lib/governance/stakingRewards.js', () => ({
+	vi.doMock('#lib/internals/governance/stakingRewards.js', () => ({
 		readStakingRewards: (...args: unknown[]) => readStakingRewards(...args)
 	}));
 	vi.doMock('#lib/chain/deployment.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/chain/deployment.js')>()),
 		isSboldEnabled: () => true
 	}));
-	vi.doMock('#lib/sbold/index.js', async (importOriginal) => ({
-		...(await importOriginal<typeof import('#lib/sbold/index.js')>()),
+	vi.doMock('#lib/internals/sbold/vault.js', async (importOriginal) => ({
+		...(await importOriginal<typeof import('#lib/internals/sbold/vault.js')>()),
 		getSboldPosition: (...args: unknown[]) => getSboldPosition(...args)
 	}));
 });

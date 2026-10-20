@@ -106,8 +106,8 @@ describe('sBOLD page', () => {
 			...(await importOriginal<typeof import('#lib/chain/deployment.js')>()),
 			isSboldEnabled: () => true
 		}));
-		vi.doMock('#lib/sbold/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/sbold/index.js')>()),
+		vi.doMock('#lib/internals/sbold/vault.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/sbold/vault.js')>()),
 			previewSboldDeposit: previewDeposit,
 			previewSboldRedeem: previewRedeem
 		}));

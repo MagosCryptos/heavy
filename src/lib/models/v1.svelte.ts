@@ -1,7 +1,7 @@
 // What the wallet still has in Liquity V1, for the two banners that point it
 // out. Create during component initialisation.
 
-import { readV1StabilityPoolLqtyGain, readV1Stake } from '#lib/legacy/v1.js';
+import { readV1StabilityPoolLqtyGain, readV1Stake } from '#lib/internals/legacy/v1.js';
 import { walletValue } from './walletValue.svelte.js';
 
 /** Below this much unclaimed LQTY, the V1 Stability Pool banner stays hidden, as upstream */

@@ -5,15 +5,15 @@ import { getBranchContract, getBranch } from '#lib/internals/web3/index.js';
 import { isWethBranch } from '#lib/internals/web3/env.js';
 import { sendChecked } from '../write.js';
 import type { BranchId } from '#lib/types/index.js';
-import { getOpenTroveHints } from '#lib/troves/hints.js';
+import { getOpenTroveHints } from '#lib/internals/troves/hints.js';
 import { approvalSteps } from '../approvals.js';
 import { getLeverageZapper } from '../zapper.js';
 import { withOwnerIndexRetry } from '../retry.js';
-import { findFreeOwnerIndex } from '#lib/troves/ownerIndex.js';
+import { findFreeOwnerIndex } from '#lib/internals/troves/ownerIndex.js';
 import {
 	isZapperTroveReceiver,
 	NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE
-} from '#lib/troves/troveData.js';
+} from '#lib/internals/troves/troveData.js';
 import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol/constants.js';
 import { defineFlow } from '../defineFlow.js';
 import type {

@@ -100,7 +100,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 	});
 
 	afterEach(() => {
-		vi.doUnmock('#lib/governance/api.js');
+		vi.doUnmock('#lib/internals/governance/api.js');
 		vi.resetModules();
 	});
 
@@ -242,7 +242,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 
 	it("takes the governance API's list as a source when the subgraph is down", async () => {
 		mockSubgraph({ fail: true });
-		vi.doMock('#lib/governance/api.js', () => ({
+		vi.doMock('#lib/internals/governance/api.js', () => ({
 			fetchApiInitiatives: async () => ({ [INIT_B]: {} })
 		}));
 		mockReadContracts.mockResolvedValueOnce([allocation(0n, 0n), allocation(200n, 0n)]);

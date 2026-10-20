@@ -3,7 +3,7 @@
 // was written for, and every method reads the request startFlow was given
 // rather than one the definition closed over.
 
-import { assertTroveOwner } from '#lib/troves/troveData.js';
+import { assertTroveOwner } from '#lib/internals/troves/troveData.js';
 import type { OwnTroveRequest, TxFlowDefinition, TxRequest } from './types.js';
 
 /** A defined flow always says where Back and success lead */

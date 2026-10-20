@@ -32,8 +32,8 @@ let mockYboldEnabled = false;
 const mockGetSboldPosition = vi.fn();
 const mockGetSboldStats = vi.fn();
 
-vi.mock('#lib/sbold/index.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/sbold/index.js')>()),
+vi.mock('#lib/internals/sbold/vault.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/sbold/vault.js')>()),
 	isSboldEnabled: () => mockSboldEnabled,
 	isYboldEnabled: () => mockYboldEnabled,
 	getSboldPosition: (...args: unknown[]) => mockGetSboldPosition(...args),

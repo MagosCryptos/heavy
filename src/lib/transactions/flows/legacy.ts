@@ -17,7 +17,7 @@ import { LEGACY } from '../../../config/legacy.js';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
 import { requireResults } from '#lib/internals/web3/results.js';
 import { LegacyRefusal, legacyCloseBlocker } from '#lib/legacy/closing.js';
-import { readLegacyClose } from '#lib/legacy/positions.js';
+import { readLegacyClose } from '#lib/internals/legacy/positions.js';
 import { sendChecked } from '../write.js';
 import { approvalSteps } from '../approvals.js';
 import { defineFlow } from '../defineFlow.js';

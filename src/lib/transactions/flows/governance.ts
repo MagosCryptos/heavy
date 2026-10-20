@@ -7,8 +7,8 @@ import { sendChecked } from '../write.js';
 import { estimateGas } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
 import { BribeInitiative, Governance as GovernanceAbi } from '#lib/internals/abi/index.js';
-import { readInitiativeCandidates } from '#lib/governance/readers.js';
-import { readUserAllocations } from '#lib/governance/userState.js';
+import { readInitiativeCandidates } from '#lib/internals/governance/readers.js';
+import { readUserAllocations } from '#lib/internals/governance/userState.js';
 
 // Minimum gas headroom added on top of the estimate for allocateLQTY:
 // initiative onAfterAllocateLQTY hooks and epoch-boundary snapshot

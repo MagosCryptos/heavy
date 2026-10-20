@@ -6,12 +6,12 @@
 // initialisation.
 
 import { BRANCHES, isSboldEnabled } from '#lib/chain/deployment.js';
-import { readEarnPositions } from '#lib/earn/positions.js';
-import { readStakingRewards } from '#lib/governance/stakingRewards.js';
-import { readGovernanceUserState } from '#lib/governance/userState.js';
-import { getSboldPosition } from '#lib/sbold/index.js';
+import { readEarnPositions } from '#lib/internals/earn/positions.js';
+import { readStakingRewards } from '#lib/internals/governance/stakingRewards.js';
+import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
+import { getSboldPosition } from '#lib/internals/sbold/vault.js';
 import { getCollateralSurplus } from '#lib/transactions/index.js';
-import { readAccountTroves } from '#lib/troves/accountTroves.js';
+import { readAccountTroves } from '#lib/internals/troves/accountTroves.js';
 import type { Address } from '#lib/types/index.js';
 import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 import { accountTokenBalances } from './balances.svelte.js';

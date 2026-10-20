@@ -27,10 +27,13 @@ import type {
 	InitiativeStatus,
 	UserAllocation
 } from '#lib/types/index.js';
-import { isInitiativeStatusActive } from '#lib/governance/index.js';
-import { readInitiativeCandidates, readInitiativeStates } from '#lib/governance/readers.js';
-import { readUserAllocations, readUserStake } from '#lib/governance/userState.js';
-import { readUserProxyAddress } from '#lib/governance/userProxy.js';
+import { isInitiativeStatusActive } from '#lib/governance/status.js';
+import {
+	readInitiativeCandidates,
+	readInitiativeStates
+} from '#lib/internals/governance/readers.js';
+import { readUserAllocations, readUserStake } from '#lib/internals/governance/userState.js';
+import { readUserProxyAddress } from '#lib/internals/governance/userProxy.js';
 
 /**
  * Check if the user's staking proxy has been deployed.

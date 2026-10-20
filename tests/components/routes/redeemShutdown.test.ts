@@ -104,8 +104,8 @@ describe('shutdown redemption page', () => {
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
 		}));
-		vi.doMock('#lib/redemption/redeemableTroves.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/redemption/redeemableTroves.js')>()),
+		vi.doMock('#lib/internals/redemption/redeemableTroves.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/redemption/redeemableTroves.js')>()),
 			fetchRedeemableTroves: vi.fn().mockResolvedValue([TROVE_A, TROVE_B])
 		}));
 		vi.doMock('#lib/internals/web3/index.js', async (importOriginal) => ({
@@ -128,7 +128,7 @@ describe('shutdown redemption page', () => {
 			await submit(target);
 
 			const web3 = await import('#lib/internals/web3/index.js');
-			const urgent = await import('#lib/redemption/redeemableTroves.js');
+			const urgent = await import('#lib/internals/redemption/redeemableTroves.js');
 			const reads = [
 				vi.mocked(web3.readBoldBalance).mock.calls.length,
 				vi.mocked(urgent.fetchRedeemableTroves).mock.calls.length
@@ -417,7 +417,7 @@ describe('shutdown redemption page', () => {
 				try {
 					await mountPage();
 					const web3 = await import('#lib/internals/web3/index.js');
-					const urgent = await import('#lib/redemption/redeemableTroves.js');
+					const urgent = await import('#lib/internals/redemption/redeemableTroves.js');
 					await vi.waitFor(() =>
 						expect(vi.mocked(urgent.fetchRedeemableTroves)).toHaveBeenCalled()
 					);

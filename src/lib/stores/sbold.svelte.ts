@@ -12,7 +12,7 @@ import {
 	calculateSboldApr,
 	type SboldPosition,
 	type SboldStats
-} from '#lib/sbold/index.js';
+} from '#lib/internals/sbold/vault.js';
 import type { Address } from '#lib/types/index.js';
 import { wallet } from './wallet.svelte.js';
 import { liquityStats } from './liquityStats.svelte.js';

@@ -8,7 +8,7 @@ import type {
 	GovernanceState,
 	GovernanceUserState
 } from '#lib/types/index.js';
-import { governancePeriodAt } from '#lib/governance/index.js';
+import { governancePeriodAt } from '#lib/governance/status.js';
 import {
 	checkBribeInitiatives,
 	fetchInitiativeAddresses,
@@ -19,8 +19,8 @@ import {
 	readGovernanceState,
 	readInitiativeStates,
 	readInitiativeVoteTotals
-} from '#lib/governance/readers.js';
-import { readGovernanceUserState } from '#lib/governance/userState.js';
+} from '#lib/internals/governance/readers.js';
+import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
 import { votingPowerShare } from '#lib/governance/votingPower.js';
 import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';

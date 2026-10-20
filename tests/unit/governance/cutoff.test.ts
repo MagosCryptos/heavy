@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cutoffForButtonDisabled, isCutoffIllegalUpvote } from '#lib/governance/index.js';
+import { cutoffForButtonDisabled, isCutoffIllegalUpvote } from '#lib/governance/status.js';
 
 describe('cutoffForButtonDisabled', () => {
 	it('is false outside cutoff regardless of current vote', () => {

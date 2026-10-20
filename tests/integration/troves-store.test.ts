@@ -20,8 +20,8 @@ const mockGetLatestTroveData = vi.fn();
 // TroveManager.Status: 1 active, 2 closedByOwner, 3 closedByLiquidation, 4 zombie
 const mockGetTroveStatus = vi.fn().mockResolvedValue(1);
 const mockGetTroveBatchManager = vi.fn().mockResolvedValue(null);
-vi.mock('#lib/troves/troveData.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/troves/troveData.js')>()),
+vi.mock('#lib/internals/troves/troveData.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/troves/troveData.js')>()),
 	getLatestTroveData: (...args: unknown[]) => mockGetLatestTroveData(...args),
 	getTroveStatus: (...args: unknown[]) => mockGetTroveStatus(...args),
 	getTroveBatchManager: (...args: unknown[]) => mockGetTroveBatchManager(...args)
@@ -30,17 +30,17 @@ vi.mock('#lib/troves/troveData.js', async (importOriginal) => ({
 // The chain-only listing, used when the subgraph fails. By default it fails
 // too, so a subgraph error stays an error.
 const mockFindOwnerTroves = vi.fn();
-vi.mock('#lib/troves/chainIndex.js', () => ({
+vi.mock('#lib/internals/troves/chainIndex.js', () => ({
 	findOwnerTroves: (...args: unknown[]) => mockFindOwnerTroves(...args)
 }));
 // Loans the subgraph lacks, found on the chain (troves/unindexed.ts); by
 // default there are none
 const mockFindUnindexed = vi.fn();
-vi.mock('#lib/troves/unindexed.js', () => ({
+vi.mock('#lib/internals/troves/unindexed.js', () => ({
 	findUnindexed: (...args: unknown[]) => mockFindUnindexed(...args)
 }));
 const mockFindTroveById = vi.fn();
-vi.mock('#lib/troves/lookup.js', () => ({
+vi.mock('#lib/internals/troves/lookup.js', () => ({
 	findTroveById: (...args: unknown[]) => mockFindTroveById(...args)
 }));
 

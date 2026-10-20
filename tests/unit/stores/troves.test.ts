@@ -36,8 +36,8 @@ describe('TrovesStore account switching', () => {
 
 		// Live reads are exercised elsewhere; fetchTroves kicks one off without
 		// awaiting it, so keep it inert here.
-		vi.doMock('#lib/troves/troveData.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/troves/troveData.js')>()),
+		vi.doMock('#lib/internals/troves/troveData.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/troves/troveData.js')>()),
 			getLatestTroveData: vi.fn().mockRejectedValue(new Error('no live data')),
 			getTroveStatus: vi.fn().mockRejectedValue(new Error('no live data')),
 			getTroveBatchManager: vi.fn().mockRejectedValue(new Error('no live data'))
@@ -48,21 +48,21 @@ describe('TrovesStore account switching', () => {
 		}));
 
 		// The chain-only listing a subgraph failure falls back on fails too
-		vi.doMock('#lib/troves/chainIndex.js', () => ({
+		vi.doMock('#lib/internals/troves/chainIndex.js', () => ({
 			findOwnerTroves: vi.fn().mockRejectedValue(new Error('RPC unavailable'))
 		}));
 		// And the chain has no loans the subgraph lacks
-		vi.doMock('#lib/troves/unindexed.js', () => ({
+		vi.doMock('#lib/internals/troves/unindexed.js', () => ({
 			findUnindexed: vi.fn().mockResolvedValue({ rows: [], reads: [], missing: 0 })
 		}));
 	});
 
 	afterEach(() => {
 		vi.doUnmock('#lib/internals/graphql/index.js');
-		vi.doUnmock('#lib/troves/troveData.js');
+		vi.doUnmock('#lib/internals/troves/troveData.js');
 		vi.doUnmock('#lib/stores/prices.svelte.js');
-		vi.doUnmock('#lib/troves/chainIndex.js');
-		vi.doUnmock('#lib/troves/unindexed.js');
+		vi.doUnmock('#lib/internals/troves/chainIndex.js');
+		vi.doUnmock('#lib/internals/troves/unindexed.js');
 	});
 
 	it("drops the previous account's troves before the new query resolves", async () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
-import type { LegacyPositions } from '#lib/legacy/positions.js';
+import type { LegacyPositions } from '#lib/internals/legacy/positions.js';
 import type { LegacyTrove } from '#lib/legacy/closing.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 

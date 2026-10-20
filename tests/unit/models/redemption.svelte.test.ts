@@ -14,8 +14,8 @@ const E18 = 10n ** 18n;
 
 const simulateRedemption = vi.hoisted(() => vi.fn());
 const fetchRedeemableTroves = vi.hoisted(() => vi.fn());
-vi.mock('#lib/redemption/truncate.js', () => ({ simulateRedemption }));
-vi.mock('#lib/redemption/redeemableTroves.js', () => ({ fetchRedeemableTroves }));
+vi.mock('#lib/internals/redemption/truncate.js', () => ({ simulateRedemption }));
+vi.mock('#lib/internals/redemption/redeemableTroves.js', () => ({ fetchRedeemableTroves }));
 
 const { RedemptionSimulator, redeemableTroves } = await import('#lib/models/redemption.svelte.js');
 

@@ -18,7 +18,7 @@ const predictors = vi.hoisted(() => ({
 	predictJoinBatchUpfrontFee: vi.fn(),
 	predictRemoveFromBatchUpfrontFee: vi.fn()
 }));
-vi.mock('#lib/troves/fees.js', () => predictors);
+vi.mock('#lib/internals/troves/fees.js', () => predictors);
 
 const { predictedUpfrontFee } = await import('#lib/models/upfrontFee.svelte.js');
 

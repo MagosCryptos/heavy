@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { decodeFunctionData, getAddress } from 'viem';
 import { Governance } from '#lib/internals/abi/index.js';
 import { LEGACY } from '../../src/config/legacy.ts';
-import type { LegacyCloseState } from '#lib/legacy/positions.js';
+import type { LegacyCloseState } from '#lib/internals/legacy/positions.js';
 import type { LegacyTrove } from '#lib/legacy/closing.js';
 
 /**
@@ -24,8 +24,8 @@ let allowance: bigint;
 let reads: { status: 'success' | 'failure'; result?: unknown }[];
 const sendChecked = vi.fn(async (_params: Record<string, unknown>) => HASH);
 
-vi.mock('#lib/legacy/positions.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/legacy/positions.js')>()),
+vi.mock('#lib/internals/legacy/positions.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/legacy/positions.js')>()),
 	readLegacyClose: async () => closeState
 }));
 vi.mock('#lib/transactions/write.js', async () => {

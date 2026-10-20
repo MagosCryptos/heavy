@@ -50,8 +50,8 @@ describe('CloseTrove Flow Integration', () => {
 		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 
 		// Mock wagmi
-		vi.doMock('#lib/troves/troveData.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/troves/troveData.js')>()),
+		vi.doMock('#lib/internals/troves/troveData.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/troves/troveData.js')>()),
 			// The ETH zapper is the receiver of the troves it opened
 			isZapperTroveReceiver: mockIsZapperTroveReceiver
 		}));

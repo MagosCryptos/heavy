@@ -190,7 +190,7 @@ describe('Redeem BOLD Flow Integration', () => {
 				]
 			});
 
-			const { simulateRedemption } = await import('#lib/redemption/truncate.js');
+			const { simulateRedemption } = await import('#lib/internals/redemption/truncate.js');
 			const simulation = await simulateRedemption(1000n * ONE, 25);
 
 			expect(simulation).toEqual({
@@ -210,7 +210,7 @@ describe('Redeem BOLD Flow Integration', () => {
 		it('propagates simulation failures', async () => {
 			mockSimulateContract.mockRejectedValueOnce(new Error('rpc down'));
 
-			const { simulateRedemption } = await import('#lib/redemption/truncate.js');
+			const { simulateRedemption } = await import('#lib/internals/redemption/truncate.js');
 			await expect(simulateRedemption(1000n * ONE, 25)).rejects.toThrow('rpc down');
 		});
 	});

@@ -5,7 +5,7 @@ import { untrack } from 'svelte';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { BRANCHES } from '#lib/internals/web3/index.js';
 import { prices } from './prices.svelte.js';
-import { readBranchFigures } from '#lib/troves/branchFigures.js';
+import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import { getTcr, isBelowCcr, type BranchTotals } from '#lib/utils/protocol/ccr.js';
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { MatchedQuote } from '#lib/models/matchedQuote.svelte.js';
-import { InsufficientLiquidityError } from '#lib/leverage/quotes.js';
+import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 
 /**
  * The quote the multiply and loan leverage forms take as they change

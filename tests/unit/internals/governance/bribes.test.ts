@@ -1,0 +1,539 @@
+import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
+import type { Address, Initiative } from '#lib/types/index.js';
+import type { TotalAllocationRow, UserAllocationRow } from '#lib/internals/governance/readers.js';
+
+/**
+ * Finding the bribes an account can claim (backlog N46). The scan used to be
+ * 135 lines in ClaimBribesPanel, with no test of its arithmetic; its figures
+ * are what a claim transaction is built from.
+ */
+
+const ACCOUNT = '0x1111111111111111111111111111111111111111' as Address;
+const INITIATIVE_A = '0x2222222222222222222222222222222222222222' as Address;
+const INITIATIVE_B = '0x3333333333333333333333333333333333333333' as Address;
+const TOKEN = '0x4444444444444444444444444444444444444444' as Address;
+
+const EPOCH_DURATION = 604_800n;
+const EPOCH_START = 1_700_000_000n;
+
+const readContracts = vi.fn();
+vi.mock('@wagmi/core', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@wagmi/core')>()),
+	readContracts: (...args: unknown[]) => readContracts(...args)
+}));
+
+const {
+	bribeScanWindow,
+	bribeClaim,
+	readEpochBribes,
+	scanClaimableBribes,
+	BRIBING_CHECK_EPOCH_LIMIT
+} = await import('#lib/internals/governance/bribes.js');
+
+describe('bribeScanWindow', () => {
+	it('is nothing until an epoch has completed', () => {
+		expect(bribeScanWindow(0n)).toBe(null);
+		expect(bribeScanWindow(1n)).toBe(null);
+	});
+
+	it('is every completed epoch, the current one being still open', () => {
+		expect(bribeScanWindow(2n)).toEqual({ start: 1, end: 1 });
+		expect(bribeScanWindow(10n)).toEqual({ start: 1, end: 9 });
+	});
+
+	it('reaches back 52 epochs, the reference frontend’s window, and no further', () => {
+		expect(BRIBING_CHECK_EPOCH_LIMIT).toBe(52);
+		expect(bribeScanWindow(53n)).toEqual({ start: 1, end: 52 });
+		expect(bribeScanWindow(54n)).toEqual({ start: 2, end: 53 });
+		expect(bribeScanWindow(100n)).toEqual({ start: 48, end: 99 });
+	});
+});
+
+describe('bribeClaim', () => {
+	// At epoch 10, epoch 9 ended exactly when epoch 10 began
+	const epochEnd = (epoch: number, currentEpoch = 10n) =>
+		EPOCH_START - (currentEpoch - BigInt(epoch)) * EPOCH_DURATION + EPOCH_DURATION;
+
+	const bribe = (overrides: Partial<Parameters<typeof bribeClaim>[0]['bribe']> = {}) => ({
+		epoch: 9,
+		claimed: false,
+		remainingBold: 1000n,
+		remainingToken: 2000n,
+		claimedVotes: 0n,
+		...overrides
+	});
+	// Votes with no offset: voting power is the stake times the time
+	const votes = (lqty: bigint, epoch = 1) => ({ epoch, voteLQTY: lqty, voteOffset: 0n });
+
+	function claim(overrides: Partial<Parameters<typeof bribeClaim>[0]> = {}) {
+		return bribeClaim({
+			epoch: 9,
+			currentEpoch: 10n,
+			epochStart: EPOCH_START,
+			bribe: bribe(),
+			userHistory: [votes(100n)],
+			totalHistory: [votes(400n)],
+			...overrides
+		});
+	}
+
+	it('shares the bribe pro rata by voting power', () => {
+		expect(claim()).toEqual({
+			boldAmount: 250n,
+			tokenAmount: 500n,
+			prevLQTYAllocationEpoch: 1n,
+			prevTotalLQTYAllocationEpoch: 1n
+		});
+	});
+
+	it('rounds the share down', () => {
+		expect(claim({ totalHistory: [votes(300n)] })).toMatchObject({
+			boldAmount: 333n,
+			tokenAmount: 666n
+		});
+	});
+
+	it('is nothing for a bribe already claimed', () => {
+		expect(claim({ bribe: bribe({ claimed: true }) })).toBe(null);
+	});
+
+	it('is nothing when nothing of the bribe is left', () => {
+		expect(claim({ bribe: bribe({ remainingBold: 0n, remainingToken: 0n }) })).toBe(null);
+	});
+
+	it('is still something when only one of the two is left', () => {
+		expect(claim({ bribe: bribe({ remainingBold: 0n }) })).toMatchObject({
+			boldAmount: 0n,
+			tokenAmount: 500n
+		});
+		expect(claim({ bribe: bribe({ remainingToken: 0n }) })).toMatchObject({
+			boldAmount: 250n,
+			tokenAmount: 0n
+		});
+	});
+
+	describe('the allocations in force', () => {
+		it('are the newest at or before the epoch', () => {
+			const result = claim({
+				epoch: 6,
+				bribe: bribe({ epoch: 6 }),
+				userHistory: [votes(100n, 8), votes(100n, 6), votes(900n, 2)],
+				totalHistory: [votes(400n, 7), votes(400n, 5), votes(400n, 1)]
+			});
+
+			expect(result).toMatchObject({
+				prevLQTYAllocationEpoch: 6n,
+				prevTotalLQTYAllocationEpoch: 5n
+			});
+		});
+
+		it('are none when every one is later than the epoch', () => {
+			expect(claim({ userHistory: [votes(100n, 10)] })).toBe(null);
+			expect(claim({ totalHistory: [votes(400n, 10)] })).toBe(null);
+		});
+
+		it('are none for an account that never voted, or an initiative nobody voted on', () => {
+			expect(claim({ userHistory: [] })).toBe(null);
+			expect(claim({ totalHistory: [] })).toBe(null);
+		});
+
+		// The vote in force was withdrawn: an earlier one is not still owed
+		it('are not looked past when the one in force has no votes for the initiative', () => {
+			expect(claim({ userHistory: [votes(0n, 5), votes(100n, 2)] })).toBe(null);
+		});
+	});
+
+	describe('voting power', () => {
+		// Voting power is stake * t - offset, at the end of the epoch: the offset
+		// stands for the time the stake has not been in
+		const withOffset = (lqty: bigint, vp: bigint, at: bigint) => ({
+			epoch: 1,
+			voteLQTY: lqty,
+			voteOffset: lqty * at - vp
+		});
+
+		it('is measured at the end of the epoch', () => {
+			const at = epochEnd(9);
+			// 1,000 of 5,000 at the epoch's end; a clock a second off would move both
+			const result = claim({
+				userHistory: [withOffset(10n, 1000n, at)],
+				totalHistory: [withOffset(10n, 5000n, at)]
+			});
+
+			expect(result).toMatchObject({ boldAmount: 200n, tokenAmount: 400n });
+		});
+
+		it('takes the end of an earlier epoch for an earlier epoch', () => {
+			const at = epochEnd(5);
+			const result = claim({
+				epoch: 5,
+				bribe: bribe({ epoch: 5 }),
+				userHistory: [withOffset(10n, 1000n, at)],
+				totalHistory: [withOffset(10n, 5000n, at)]
+			});
+
+			expect(result).toMatchObject({ boldAmount: 200n, tokenAmount: 400n });
+		});
+	});
+
+	describe('what others have claimed', () => {
+		it('leaves the share of what remains', () => {
+			// 400 votes in all, 100 of them paid out: 300 remain, and the user has 100
+			const result = claim({ bribe: bribe({ claimedVotes: 100n * epochEnd(9) }) });
+
+			expect(result).toMatchObject({ boldAmount: 333n, tokenAmount: 666n });
+		});
+
+		it('caps the share at what remains', () => {
+			// 400 in all, 300 paid out: 100 remain, though the user holds 300 of the 400
+			const result = claim({
+				userHistory: [votes(300n)],
+				bribe: bribe({ claimedVotes: 300n * epochEnd(9) })
+			});
+
+			expect(result).toMatchObject({ boldAmount: 1000n, tokenAmount: 2000n });
+		});
+
+		it('is nothing when all of it was paid out', () => {
+			expect(claim({ bribe: bribe({ claimedVotes: 400n * epochEnd(9) }) })).toBe(null);
+			expect(claim({ bribe: bribe({ claimedVotes: 500n * epochEnd(9) }) })).toBe(null);
+		});
+	});
+
+	it('is nothing for a vote with no power at the epoch’s end', () => {
+		const at = epochEnd(9);
+		expect(claim({ userHistory: [{ epoch: 1, voteLQTY: 100n, voteOffset: 100n * at }] })).toBe(
+			null
+		);
+	});
+
+	// An offset that outgrew the stake gives a negative power, never a negative claim
+	it('is nothing for a vote whose offset is more than the stake is worth', () => {
+		const at = epochEnd(9);
+		expect(
+			claim({ userHistory: [{ epoch: 1, voteLQTY: 100n, voteOffset: 100n * at + 10n ** 20n }] })
+		).toBe(null);
+	});
+
+	it('is nothing for a share that rounds to nothing', () => {
+		expect(
+			claim({
+				bribe: bribe({ remainingBold: 1n, remainingToken: 0n }),
+				userHistory: [votes(1n)],
+				totalHistory: [votes(1_000n)]
+			})
+		).toBe(null);
+	});
+});
+
+describe('readEpochBribes', () => {
+	beforeEach(() => {
+		readContracts.mockReset();
+	});
+
+	it('asks, for each epoch of the window, whether it was claimed and what is left', async () => {
+		readContracts.mockResolvedValue([false, [10n, 20n, 30n], true, [0n, 0n, 0n]]);
+
+		const bribes = await readEpochBribes(INITIATIVE_A, ACCOUNT, { start: 4, end: 5 });
+
+		const { contracts, allowFailure } = readContracts.mock.calls[0]![1];
+		expect(allowFailure).toBe(false);
+		expect(
+			contracts.map((c: { functionName: string; address: Address; args: unknown[] }) => [
+				c.functionName,
+				c.address,
+				c.args
+			])
+		).toEqual([
+			['claimedBribeAtEpoch', INITIATIVE_A, [ACCOUNT, 4n]],
+			['bribeByEpoch', INITIATIVE_A, [4n]],
+			['claimedBribeAtEpoch', INITIATIVE_A, [ACCOUNT, 5n]],
+			['bribeByEpoch', INITIATIVE_A, [5n]]
+		]);
+		expect(bribes).toEqual([
+			{ epoch: 4, claimed: false, remainingBold: 10n, remainingToken: 20n, claimedVotes: 30n },
+			{ epoch: 5, claimed: true, remainingBold: 0n, remainingToken: 0n, claimedVotes: 0n }
+		]);
+	});
+
+	it('fails when a read does', async () => {
+		readContracts.mockRejectedValue(new Error('rpc down'));
+
+		await expect(readEpochBribes(INITIATIVE_A, ACCOUNT, { start: 1, end: 2 })).rejects.toThrow(
+			'rpc down'
+		);
+	});
+});
+
+describe('scanClaimableBribes', () => {
+	const initiative = (address: Address, name: string, bribeToken?: Address): Initiative => ({
+		address,
+		name,
+		registered: true,
+		isBribeInitiative: true,
+		bribeToken
+	});
+
+	const history = (rows: Array<[number, bigint]>) =>
+		rows.map(([epoch, voteLQTY]) => ({
+			epoch,
+			voteLQTY,
+			vetoLQTY: 0n,
+			voteOffset: 0n,
+			vetoOffset: 0n
+		}));
+
+	// What readContracts answers for each epoch asked, by epoch
+	let bribeAt: (initiative: Address, epoch: bigint) => [bigint, bigint, bigint];
+	let claimedAt: (epoch: bigint) => boolean;
+
+	let readUserHistory: Mock<(account: Address) => Promise<UserAllocationRow[]>>;
+	let readTotalHistory: Mock<(initiative: Address) => Promise<TotalAllocationRow[]>>;
+	let controller: AbortController;
+
+	beforeEach(() => {
+		bribeAt = () => [1000n, 2000n, 0n];
+		claimedAt = () => false;
+		readContracts
+			.mockReset()
+			.mockImplementation(
+				async (
+					_config,
+					{
+						contracts
+					}: { contracts: Array<{ functionName: string; address: Address; args: bigint[] }> }
+				) =>
+					contracts.map((c) =>
+						c.functionName === 'claimedBribeAtEpoch'
+							? claimedAt(c.args[1]!)
+							: bribeAt(c.address, c.args[0]!)
+					)
+			);
+		readUserHistory = vi.fn(async () => [
+			...history([[1, 100n]]).map((row) => ({ ...row, initiative: INITIATIVE_A }))
+		]);
+		readTotalHistory = vi.fn(async () => history([[1, 400n]]));
+		controller = new AbortController();
+	});
+
+	const scan = (overrides: Partial<Parameters<typeof scanClaimableBribes>[0]> = {}) =>
+		scanClaimableBribes({
+			account: ACCOUNT,
+			initiatives: [initiative(INITIATIVE_A, 'Alpha', TOKEN)],
+			epoch: 4n,
+			epochStart: EPOCH_START,
+			readUserHistory,
+			readTotalHistory,
+			tokenSymbolOf: () => 'TKN',
+			signal: controller.signal,
+			...overrides
+		});
+
+	it('lists what can be claimed from each completed epoch', async () => {
+		const found = await scan();
+
+		expect(found).toEqual(
+			[1n, 2n, 3n].map((epoch) => ({
+				initiative: INITIATIVE_A,
+				initiativeName: 'Alpha',
+				epoch,
+				boldAmount: 250n,
+				tokenAmount: 500n,
+				tokenSymbol: 'TKN',
+				tokenAddress: TOKEN,
+				prevLQTYAllocationEpoch: 1n,
+				prevTotalLQTYAllocationEpoch: 1n
+			}))
+		);
+	});
+
+	it('reads the window’s epochs, and no others', async () => {
+		await scan({ epoch: 4n });
+
+		const { contracts } = readContracts.mock.calls[0]![1];
+		expect(contracts.map((c: { args: bigint[] }) => c.args.at(-1))).toEqual([
+			1n,
+			1n,
+			2n,
+			2n,
+			3n,
+			3n
+		]);
+	});
+
+	it('skips an epoch already claimed', async () => {
+		claimedAt = (epoch) => epoch === 2n;
+
+		const found = await scan();
+
+		expect(found!.map((b) => b.epoch)).toEqual([1n, 3n]);
+	});
+
+	it('finds nothing, and reads nothing, before an epoch has completed', async () => {
+		expect(await scan({ epoch: 1n })).toEqual([]);
+
+		expect(readUserHistory).not.toHaveBeenCalled();
+		expect(readContracts).not.toHaveBeenCalled();
+	});
+
+	it('finds nothing, and reads nothing, without a bribe initiative', async () => {
+		expect(await scan({ initiatives: [] })).toEqual([]);
+
+		expect(readUserHistory).not.toHaveBeenCalled();
+		expect(readContracts).not.toHaveBeenCalled();
+	});
+
+	it('goes through the initiatives in turn, each with its own history', async () => {
+		readUserHistory.mockResolvedValue([
+			{ ...history([[1, 100n]])[0]!, initiative: INITIATIVE_A },
+			{ ...history([[1, 300n]])[0]!, initiative: INITIATIVE_B }
+		]);
+		readTotalHistory.mockImplementation(async (initiative: Address) =>
+			history([[1, initiative === INITIATIVE_A ? 400n : 600n]])
+		);
+
+		const found = await scan({
+			initiatives: [initiative(INITIATIVE_A, 'Alpha'), initiative(INITIATIVE_B, 'Beta')],
+			epoch: 2n
+		});
+
+		expect(readUserHistory).toHaveBeenCalledTimes(1);
+		expect(readTotalHistory.mock.calls.map((c) => c[0])).toEqual([INITIATIVE_A, INITIATIVE_B]);
+		expect(found!.map((b) => [b.initiativeName, b.boldAmount])).toEqual([
+			['Alpha', 250n],
+			['Beta', 500n]
+		]);
+	});
+
+	// Initiatives are matched however their addresses are cased, on either side
+	it.each([
+		['the history is checksummed and the initiative is not', 'lower', 'mixed'],
+		['the initiative is checksummed and the history is not', 'mixed', 'lower']
+	])(
+		'matches the account’s allocations to an initiative when %s',
+		async (_name, initiativeCase, historyCase) => {
+			const addresses = {
+				lower: '0xabcdef0000000000000000000000000000000002' as Address,
+				mixed: '0xAbCdEf0000000000000000000000000000000002' as Address
+			};
+			readUserHistory.mockResolvedValue([
+				{
+					...history([[1, 100n]])[0]!,
+					initiative: addresses[historyCase as 'lower' | 'mixed']
+				}
+			]);
+
+			const found = await scan({
+				initiatives: [initiative(addresses[initiativeCase as 'lower' | 'mixed'], 'Alpha')]
+			});
+
+			expect(found).toHaveLength(3);
+		}
+	);
+
+	it('does not count another initiative’s allocations as the account’s', async () => {
+		readUserHistory.mockResolvedValue([{ ...history([[1, 100n]])[0]!, initiative: INITIATIVE_B }]);
+
+		expect(await scan()).toEqual([]);
+	});
+
+	// The histories need not arrive in order: the allocation in force is the newest
+	it('takes the newest allocation in force whatever order the histories come in', async () => {
+		readUserHistory.mockResolvedValue(
+			[2, 1, 3].map((epoch) => ({
+				...history([[epoch, 100n * BigInt(epoch)]])[0]!,
+				initiative: INITIATIVE_A
+			}))
+		);
+		readTotalHistory.mockResolvedValue(
+			history([
+				[1, 400n],
+				[3, 400n],
+				[2, 400n]
+			])
+		);
+
+		const found = await scan({ epoch: 4n });
+
+		// Epoch 3 is in force for epoch 3 (300 votes), epoch 2 for epoch 2, epoch 1 for 1
+		expect(
+			found!.map((b) => [
+				b.epoch,
+				b.prevLQTYAllocationEpoch,
+				b.prevTotalLQTYAllocationEpoch,
+				b.boldAmount
+			])
+		).toEqual([
+			[1n, 1n, 1n, 250n],
+			[2n, 2n, 2n, 500n],
+			[3n, 3n, 3n, 750n]
+		]);
+	});
+
+	it('reports the token symbol of the initiative’s bribe, where it is known', async () => {
+		const found = await scan({
+			tokenSymbolOf: (address) => (address === INITIATIVE_A ? 'ABC' : undefined)
+		});
+
+		expect(found![0]!.tokenSymbol).toBe('ABC');
+		const without = await scan({ tokenSymbolOf: () => undefined });
+		expect(without![0]!.tokenSymbol).toBeUndefined();
+	});
+
+	describe('when it is aborted', () => {
+		it('stops after the account’s history, before the multicall', async () => {
+			readUserHistory.mockImplementation(async () => {
+				controller.abort();
+				return [];
+			});
+
+			expect(await scan()).toBe(null);
+			expect(readTotalHistory).not.toHaveBeenCalled();
+			expect(readContracts).not.toHaveBeenCalled();
+		});
+
+		it('stops after an initiative’s total history, before the multicall', async () => {
+			readTotalHistory.mockImplementation(async () => {
+				controller.abort();
+				return [];
+			});
+
+			expect(await scan()).toBe(null);
+			expect(readContracts).not.toHaveBeenCalled();
+		});
+
+		it('stops after the multicall, before the next initiative', async () => {
+			readContracts.mockImplementation(async () => {
+				controller.abort();
+				return [false, [1000n, 2000n, 0n], false, [1000n, 2000n, 0n], false, [1000n, 2000n, 0n]];
+			});
+
+			const result = await scan({
+				initiatives: [initiative(INITIATIVE_A, 'Alpha'), initiative(INITIATIVE_B, 'Beta')]
+			});
+
+			expect(result).toBe(null);
+			expect(readTotalHistory).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	describe('when a read fails', () => {
+		it('fails with it, for the account’s history', async () => {
+			readUserHistory.mockRejectedValue(new Error('history down'));
+
+			await expect(scan()).rejects.toThrow('history down');
+		});
+
+		it('fails with it, for an initiative’s total history', async () => {
+			readTotalHistory.mockRejectedValue(new Error('total down'));
+
+			await expect(scan()).rejects.toThrow('total down');
+		});
+
+		it('fails with it, for the multicall', async () => {
+			readContracts.mockRejectedValue(new Error('rpc down'));
+
+			await expect(scan()).rejects.toThrow('rpc down');
+		});
+	});
+});

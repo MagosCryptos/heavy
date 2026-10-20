@@ -73,7 +73,7 @@ describe('BatchDelegation Flow Integration', () => {
 			...placeholderContracts()
 		}));
 
-		vi.doMock('#lib/troves/hints.js', () => ({
+		vi.doMock('#lib/internals/troves/hints.js', () => ({
 			getTroveOperationHints: vi.fn().mockResolvedValue({ upperHint: 111n, lowerHint: 222n })
 		}));
 	});
@@ -111,7 +111,7 @@ describe('BatchDelegation Flow Integration', () => {
 		// Hints for the bottom of the batch's range pointed the insertion at
 		// the wrong place in the list (gas only)
 		it("takes the insertion hints at the batch's current rate", async () => {
-			const hints = await import('#lib/troves/hints.js');
+			const hints = await import('#lib/internals/troves/hints.js');
 			const { getSetBatchManagerSteps } =
 				await import('#lib/transactions/flows/batchDelegation.js');
 			const steps = await getSetBatchManagerSteps(makeSetRequest());
@@ -190,7 +190,7 @@ describe('BatchDelegation Flow Integration', () => {
 		});
 
 		it('computes hints for both the current and the new rate', async () => {
-			const hints = await import('#lib/troves/hints.js');
+			const hints = await import('#lib/internals/troves/hints.js');
 			const { getSwitchBatchManagerSteps } =
 				await import('#lib/transactions/flows/batchDelegation.js');
 			const steps = await getSwitchBatchManagerSteps(makeSwitchRequest());

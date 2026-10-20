@@ -4,7 +4,7 @@ import { getBranchContract, getProtocolContract } from '#lib/internals/web3/inde
 import { getBranch, isWethBranch } from '#lib/internals/web3/env.js';
 import { sendChecked } from '../write.js';
 import { approvalSteps } from '../approvals.js';
-import { getLatestTroveData, isZapperTroveReceiver } from '#lib/troves/troveData.js';
+import { getLatestTroveData, isZapperTroveReceiver } from '#lib/internals/troves/troveData.js';
 import { defineFlow } from '../defineFlow.js';
 import type { CloseTroveRequest, TxStepDefinition } from '../types.js';
 import { loanLink } from '../links.js';

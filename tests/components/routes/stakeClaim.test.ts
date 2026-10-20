@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { computeUserProxyAddress, USER_PROXY_IMPLEMENTATIONS } from '#lib/governance/userProxy.js';
+import {
+	computeUserProxyAddress,
+	USER_PROXY_IMPLEMENTATIONS
+} from '#lib/internals/governance/userProxy.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 

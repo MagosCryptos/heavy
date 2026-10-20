@@ -27,8 +27,8 @@ describe('AdjustTrove Flow Integration', () => {
 		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 
 		// Mock wagmi
-		vi.doMock('#lib/troves/troveData.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/troves/troveData.js')>()),
+		vi.doMock('#lib/internals/troves/troveData.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/troves/troveData.js')>()),
 			// The ETH zapper is the receiver of the troves it opened
 			isZapperTroveReceiver: mockIsZapperTroveReceiver
 		}));
@@ -1035,8 +1035,8 @@ describe('AdjustTrove Flow Integration', () => {
 				mockReadContract = vi.fn().mockResolvedValue(2000000000000000000n);
 				mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 
-				vi.doMock('#lib/troves/troveData.js', async (importOriginal) => ({
-					...(await importOriginal<typeof import('#lib/troves/troveData.js')>()),
+				vi.doMock('#lib/internals/troves/troveData.js', async (importOriginal) => ({
+					...(await importOriginal<typeof import('#lib/internals/troves/troveData.js')>()),
 					isZapperTroveReceiver: mockIsZapperTroveReceiver
 				}));
 

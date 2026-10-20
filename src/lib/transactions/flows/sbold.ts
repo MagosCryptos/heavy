@@ -5,7 +5,12 @@ import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
 import { sendChecked } from '../write.js';
 import { approvalSteps } from '../approvals.js';
 import { QuoteMovedError } from '../errors.js';
-import { formatSbold, getSboldContract, isSboldEnabled, SBOLD_ADDRESS } from '#lib/sbold/index.js';
+import {
+	formatSbold,
+	getSboldContract,
+	isSboldEnabled,
+	SBOLD_ADDRESS
+} from '#lib/internals/sbold/vault.js';
 import { defineFlow } from '../defineFlow.js';
 import type { SboldDepositRequest, SboldRedeemRequest, TxStepDefinition } from '../types.js';
 

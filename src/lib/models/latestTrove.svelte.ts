@@ -1,7 +1,7 @@
 // A trove's state as TroveManager says it now. Create during component
 // initialisation.
 
-import { getLatestTroveData } from '#lib/troves/troveData.js';
+import { getLatestTroveData } from '#lib/internals/troves/troveData.js';
 import type { BranchId } from '#lib/types/index.js';
 import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 

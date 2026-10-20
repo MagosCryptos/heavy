@@ -51,27 +51,27 @@ vi.mock('#lib/internals/graphql/index.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/graphql/index.js')>()),
 	graphQuery: vi.fn(hold('subgraph'))
 }));
-vi.mock('#lib/troves/live.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/troves/live.js')>()),
+vi.mock('#lib/internals/troves/live.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/troves/live.js')>()),
 	readLive: vi.fn(hold('live'))
 }));
-vi.mock('#lib/troves/chainIndex.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/troves/chainIndex.js')>()),
+vi.mock('#lib/internals/troves/chainIndex.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/troves/chainIndex.js')>()),
 	findOwnerTroves: vi.fn(hold('chain'))
 }));
-vi.mock('#lib/troves/unindexed.js', () => ({ findUnindexed: vi.fn(hold('unindexed')) }));
-vi.mock('#lib/earn/positions.js', () => ({ readEarnPositions: vi.fn(hold('earn')) }));
-vi.mock('#lib/governance/userState.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/governance/userState.js')>()),
+vi.mock('#lib/internals/troves/unindexed.js', () => ({ findUnindexed: vi.fn(hold('unindexed')) }));
+vi.mock('#lib/internals/earn/positions.js', () => ({ readEarnPositions: vi.fn(hold('earn')) }));
+vi.mock('#lib/internals/governance/userState.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/governance/userState.js')>()),
 	readGovernanceUserState: vi.fn(hold('governance'))
 }));
-vi.mock('#lib/sbold/index.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/sbold/index.js')>()),
+vi.mock('#lib/internals/sbold/vault.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/sbold/vault.js')>()),
 	isSboldEnabled: () => true,
 	getSboldPosition: vi.fn(hold('sbold'))
 }));
-vi.mock('#lib/legacy/positions.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/legacy/positions.js')>()),
+vi.mock('#lib/internals/legacy/positions.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/legacy/positions.js')>()),
 	readLegacyPositions: vi.fn(hold('legacy'))
 }));
 

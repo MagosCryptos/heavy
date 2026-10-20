@@ -1,7 +1,7 @@
 // Delegates store for batch delegation management
 import type { Address, BranchId, Delegate } from '#lib/types/index.js';
 import { KNOWN_DELEGATES_URL, getBranch } from '#lib/internals/web3/index.js';
-import { readBatchManagers } from '#lib/troves/batchManagers.js';
+import { readBatchManagers } from '#lib/internals/troves/batchManagers.js';
 import { fetchJson } from '#lib/utils/fetchJson.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import { shortAddress } from '#lib/utils/format.js';

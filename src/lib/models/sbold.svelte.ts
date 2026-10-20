@@ -1,7 +1,7 @@
 // What the sBOLD vault would give or take for an amount typed on its page.
 // Create during component initialisation.
 
-import { previewSboldDeposit, previewSboldRedeem } from '#lib/sbold/index.js';
+import { previewSboldDeposit, previewSboldRedeem } from '#lib/internals/sbold/vault.js';
 import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 
 /** What the vault gives for a deposit of this much BOLD; read while the amount is more than 0 */

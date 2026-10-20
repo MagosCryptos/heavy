@@ -79,8 +79,8 @@ describe('redeem page', () => {
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
 		}));
-		vi.doMock('#lib/redemption/truncate.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/redemption/truncate.js')>()),
+		vi.doMock('#lib/internals/redemption/truncate.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/redemption/truncate.js')>()),
 			simulateRedemption: mockSimulate
 		}));
 		vi.doMock('#lib/internals/web3/index.js', async (importOriginal) => ({

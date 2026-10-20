@@ -107,7 +107,7 @@ beforeEach(() => {
 
 	airdropOn = false;
 	fetchAirdropVaults = vi.fn().mockResolvedValue([]);
-	vi.doMock('#lib/earn/airdropVaults.js', () => ({
+	vi.doMock('#lib/internals/earn/airdropVaults.js', () => ({
 		isAirdropVaultsEnabled: () => airdropOn,
 		fetchAirdropVaults
 	}));

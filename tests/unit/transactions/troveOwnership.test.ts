@@ -76,14 +76,14 @@ describe('trove ownership', () => {
 	describe('assertTroveOwner', () => {
 		it('resolves when the signer owns the trove', async () => {
 			stubReads(OWNER);
-			const { assertTroveOwner } = await import('#lib/troves/troveData.js');
+			const { assertTroveOwner } = await import('#lib/internals/troves/troveData.js');
 
 			await expect(assertTroveOwner(0, BigInt(TROVE_ID), OWNER)).resolves.toBeUndefined();
 		});
 
 		it('ignores address casing', async () => {
 			stubReads(OWNER.toUpperCase().replace('0X', '0x'));
-			const { assertTroveOwner } = await import('#lib/troves/troveData.js');
+			const { assertTroveOwner } = await import('#lib/internals/troves/troveData.js');
 
 			await expect(assertTroveOwner(0, BigInt(TROVE_ID), OWNER)).resolves.toBeUndefined();
 		});
@@ -91,7 +91,7 @@ describe('trove ownership', () => {
 		it('throws when the trove belongs to someone else', async () => {
 			stubReads(STRANGER);
 			const { assertTroveOwner, TROVE_NOT_OWNED_MESSAGE } =
-				await import('#lib/troves/troveData.js');
+				await import('#lib/internals/troves/troveData.js');
 
 			await expect(assertTroveOwner(0, BigInt(TROVE_ID), OWNER)).rejects.toThrow(
 				TROVE_NOT_OWNED_MESSAGE
@@ -100,7 +100,7 @@ describe('trove ownership', () => {
 
 		it('reads ownerOf from the branch TroveNFT', async () => {
 			stubReads(OWNER);
-			const { assertTroveOwner } = await import('#lib/troves/troveData.js');
+			const { assertTroveOwner } = await import('#lib/internals/troves/troveData.js');
 
 			await assertTroveOwner(1 as BranchId, BigInt(TROVE_ID), OWNER);
 
@@ -224,7 +224,7 @@ describe('trove ownership', () => {
 		for (const { name, run } of cases) {
 			it(`${name} rejects`, async () => {
 				stubReads(STRANGER);
-				const { TROVE_NOT_OWNED_MESSAGE } = await import('#lib/troves/troveData.js');
+				const { TROVE_NOT_OWNED_MESSAGE } = await import('#lib/internals/troves/troveData.js');
 
 				await expect(run()).rejects.toThrow(TROVE_NOT_OWNED_MESSAGE);
 			});
@@ -279,7 +279,7 @@ describe('trove ownership', () => {
 		it("builds nothing for another account's trove", async () => {
 			stubReads(STRANGER);
 			const { defineFlow } = await import('#lib/transactions/defineFlow.js');
-			const { TROVE_NOT_OWNED_MESSAGE } = await import('#lib/troves/troveData.js');
+			const { TROVE_NOT_OWNED_MESSAGE } = await import('#lib/internals/troves/troveData.js');
 
 			await expect(defineFlow({ ...spec, ownTrove: true }).getSteps(close)).rejects.toThrow(
 				TROVE_NOT_OWNED_MESSAGE
@@ -302,7 +302,7 @@ describe('trove ownership', () => {
 	describe('describeFlowStartError', () => {
 		it('explains an ownership mismatch instead of wrapping it', async () => {
 			const { describeFlowStartError } = await import('#lib/transactions/startError.js');
-			const { TROVE_NOT_OWNED_MESSAGE } = await import('#lib/troves/troveData.js');
+			const { TROVE_NOT_OWNED_MESSAGE } = await import('#lib/internals/troves/troveData.js');
 
 			const message = describeFlowStartError(new Error(TROVE_NOT_OWNED_MESSAGE));
 
