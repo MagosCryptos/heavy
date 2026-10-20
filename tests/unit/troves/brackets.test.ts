@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { InterestRateBracket } from '#lib/graphql/queries/stats.js';
+import type { InterestRateBracket } from '#lib/internals/graphql/queries/stats.js';
 
 const graphQuery = vi.fn();
-vi.mock('#lib/graphql/index.js', () => ({
+vi.mock('#lib/internals/graphql/index.js', () => ({
 	graphQuery: (...args: unknown[]) => graphQuery(...args)
 }));
 

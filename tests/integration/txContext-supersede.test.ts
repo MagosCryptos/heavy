@@ -70,7 +70,7 @@ describe('txContext: a superseded run', () => {
 			getTransactionReceipt: mockGetReceipt,
 			getBlockNumber: vi.fn().mockResolvedValue(0n)
 		}));
-		vi.doMock('#lib/web3/index.js', () => ({
+		vi.doMock('#lib/internals/web3/index.js', () => ({
 			wagmiConfig: {},
 			waitForSafeTransaction: mockWaitForSafe,
 			isSafeAccount: mockIsSafeAccount,

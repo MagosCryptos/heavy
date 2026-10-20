@@ -162,8 +162,8 @@ describe('close loan tab', () => {
 			quoteExactOutput: mockQuoteExactOutput
 		}));
 
-		vi.doMock('#lib/web3/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/web3/index.js')>()),
+		vi.doMock('#lib/internals/web3/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
 			readBoldBalance: vi.fn(async () => boldBalance)
 		}));
 	});

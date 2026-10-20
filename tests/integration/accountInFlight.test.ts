@@ -41,14 +41,14 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 	readContract: vi.fn(() => new Promise(() => {})),
 	readContracts: vi.fn(() => new Promise(() => {}))
 }));
-vi.mock('#lib/web3/wallet/walletStack.js', () => ({
+vi.mock('#lib/internals/web3/wallet/walletStack.js', () => ({
 	loadWalletStack: async () => ({ config: {}, appKit: null }),
 	loadedWalletConfig: () => null,
 	rememberedConnection: () => 'connected',
 	hasAuthorizedInjectedWallet: async () => false
 }));
-vi.mock('#lib/graphql/index.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/graphql/index.js')>()),
+vi.mock('#lib/internals/graphql/index.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/graphql/index.js')>()),
 	graphQuery: vi.fn(hold('subgraph'))
 }));
 vi.mock('#lib/troves/live.js', async (importOriginal) => ({

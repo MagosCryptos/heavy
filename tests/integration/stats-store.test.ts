@@ -4,7 +4,7 @@ import { branchReads } from '../mocks/branchReads.js';
 // Mock the graphql client
 const mockGraphqlRequest = vi.fn();
 
-vi.mock('#lib/graphql/index.js', () => ({
+vi.mock('#lib/internals/graphql/index.js', () => ({
 	graphQuery: (...args: unknown[]) => mockGraphqlRequest(...args)
 }));
 
@@ -17,7 +17,7 @@ vi.mock('@wagmi/core', () => ({
 	readContracts: (...args: unknown[]) => mockReadContracts(...args)
 }));
 
-vi.mock('#lib/web3/index.js', () => ({
+vi.mock('#lib/internals/web3/index.js', () => ({
 	wagmiConfig: {},
 	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
 		abi: [],

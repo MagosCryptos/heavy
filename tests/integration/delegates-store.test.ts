@@ -12,7 +12,7 @@ vi.mock('@wagmi/core', () => ({
 // Mock known delegates URL - controllable per test
 let mockKnownDelegatesUrl = '';
 
-vi.mock('#lib/web3/index.js', () => ({
+vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
 	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
@@ -32,7 +32,7 @@ vi.mock('#lib/web3/index.js', () => ({
 // Mock graphql client
 const mockGraphqlRequest = vi.fn();
 
-vi.mock('#lib/graphql/index.js', () => ({
+vi.mock('#lib/internals/graphql/index.js', () => ({
 	graphQuery: (...args: unknown[]) => mockGraphqlRequest(...args),
 	INTEREST_BATCHES: 'INTEREST_BATCHES_QUERY'
 }));

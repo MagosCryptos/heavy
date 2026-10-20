@@ -1,8 +1,8 @@
 // Claim collateral surplus flow - claim collateral from liquidated trove
 
 import { readContract } from '@wagmi/core';
-import { wagmiConfig, getBranchContract } from '#lib/web3/index.js';
-import { getBranch } from '#lib/web3/env.js';
+import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
+import { getBranch } from '#lib/internals/web3/env.js';
 import { sendChecked } from '../write.js';
 import { defineFlow } from '../defineFlow.js';
 import type { ClaimCollateralSurplusRequest, TxStepDefinition } from '../types.js';

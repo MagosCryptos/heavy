@@ -15,7 +15,7 @@ vi.mock('@wagmi/core', () => ({
 	waitForTransactionReceipt: (...args: unknown[]) => mockWaitForTransactionReceipt(...args)
 }));
 
-vi.mock('#lib/web3/index.js', () => ({
+vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
 	...placeholderContracts()

@@ -23,7 +23,7 @@ import {
 	StabilityPool,
 	TroveManager,
 	TroveNFT
-} from '#lib/abi/index.js';
+} from '#lib/internals/abi/index.js';
 
 // Branch contract ABIs
 export const branchAbis = {

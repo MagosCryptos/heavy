@@ -45,7 +45,7 @@ describe('OpenBorrow Flow Integration', () => {
 		}));
 
 		// Mock web3 module: placeholder addresses, the real ABIs
-		vi.doMock('#lib/web3/index.js', () => ({
+		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			...placeholderContracts()
@@ -904,7 +904,7 @@ describe('OpenBorrow Flow Integration', () => {
 					waitForTransactionReceipt: mockWaitForTransactionReceipt
 				}));
 
-				vi.doMock('#lib/web3/index.js', () => ({
+				vi.doMock('#lib/internals/web3/index.js', () => ({
 					wagmiConfig: {},
 					...placeholderContracts()
 				}));

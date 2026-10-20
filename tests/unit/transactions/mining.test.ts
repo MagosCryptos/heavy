@@ -16,7 +16,7 @@ beforeEach(() => {
 	vi.resetModules();
 	waitForTransactionReceipt = vi.fn();
 	vi.doMock('@wagmi/core', () => ({ waitForTransactionReceipt }));
-	vi.doMock('#lib/web3/index.js', () => ({ wagmiConfig: { id: 'config' } }));
+	vi.doMock('#lib/internals/web3/index.js', () => ({ wagmiConfig: { id: 'config' } }));
 });
 
 describe('awaitMined', () => {

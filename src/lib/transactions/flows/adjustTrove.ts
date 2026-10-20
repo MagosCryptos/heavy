@@ -1,7 +1,7 @@
 // Adjust Trove flow - modify collateral and/or debt
 
-import { getBranchContract, getProtocolContract } from '#lib/web3/index.js';
-import { getBranch, isWethBranch } from '#lib/web3/env.js';
+import { getBranchContract, getProtocolContract } from '#lib/internals/web3/index.js';
+import { getBranch, isWethBranch } from '#lib/internals/web3/env.js';
 import { sendChecked } from '../write.js';
 import { approvalSteps } from '../approvals.js';
 import {

@@ -83,7 +83,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 		}));
 
-		vi.doMock('#lib/web3/index.js', () => ({
+		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			...placeholderContracts(),
@@ -104,8 +104,8 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			sendChecked: encodingSendChecked(mockSendChecked)
 		}));
 
-		vi.doMock('#lib/web3/env', () => ({ LIQUITY_GOVERNANCE_URL: '' }));
-		vi.doMock('#lib/graphql/client.js', () => ({ graphQuery: vi.fn() }));
+		vi.doMock('#lib/internals/web3/env', () => ({ LIQUITY_GOVERNANCE_URL: '' }));
+		vi.doMock('#lib/internals/graphql/client.js', () => ({ graphQuery: vi.fn() }));
 	});
 
 	afterEach(() => {

@@ -7,9 +7,9 @@
 // that predecessor.
 
 import { readContracts } from '@wagmi/core';
-import { BribeInitiative } from '#lib/abi/index.js';
+import { BribeInitiative } from '#lib/internals/abi/index.js';
 import type { Address, Initiative } from '#lib/types/index.js';
-import { wagmiConfig } from '#lib/web3/index.js';
+import { wagmiConfig } from '#lib/internals/web3/index.js';
 import type { TotalAllocationRow, UserAllocationRow } from './readers.js';
 import { EPOCH_DURATION } from './status.js';
 import { votingPower } from './userState.js';

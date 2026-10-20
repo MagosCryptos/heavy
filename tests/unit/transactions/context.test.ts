@@ -13,7 +13,7 @@ vi.mock('@wagmi/core', () => ({
 	getTransactionReceipt: vi.fn().mockRejectedValue(new Error('receipt not found'))
 }));
 
-vi.mock('#lib/web3/index.js', () => ({
+vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
 	waitForSafeTransaction: vi.fn(),

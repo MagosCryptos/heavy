@@ -13,8 +13,8 @@ vi.mock('#lib/legacy/positions.js', async (importOriginal) => ({
 	readLegacyPositions: (account: string) => readLegacyPositions(account)
 }));
 let enabled = true;
-vi.mock('#lib/web3/env.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/web3/env.js')>()),
+vi.mock('#lib/internals/web3/env.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/web3/env.js')>()),
 	isLegacyCheckEnabled: () => enabled
 }));
 

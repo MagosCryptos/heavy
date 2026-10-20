@@ -20,7 +20,7 @@ vi.mock('@wagmi/core', () => ({
 	waitForTransactionReceipt: vi.fn()
 }));
 
-vi.mock('#lib/web3/index.js', async () => {
+vi.mock('#lib/internals/web3/index.js', async () => {
 	const { placeholderContracts } = await import('../../mocks/realAbis.js');
 	return {
 		CHAIN_CONFIG: { id: 1, name: 'Ethereum' },

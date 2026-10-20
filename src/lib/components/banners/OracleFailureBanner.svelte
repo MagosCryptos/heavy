@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Icon, InfoBanner } from '#lib/components/ui/index.js';
 	import { prices, shutdown } from '#lib/stores/index.js';
-	import { BRANCHES } from '#lib/web3/index.js';
+	import { BRANCHES } from '#lib/internals/web3/index.js';
 
 	// A detected oracle failure that hasn't shut the branch down yet (see
 	// prices.oracleFailed). A branch already in shutdown is left to the

@@ -24,7 +24,7 @@
 		type RedemptionQuote
 	} from '#lib/redemption/quote.js';
 	import { RedeemAmount } from '#lib/forms/redeemAmount.svelte.js';
-	import { BRANCHES } from '#lib/web3/env.js';
+	import { BRANCHES } from '#lib/internals/web3/env.js';
 	import { formatEther } from 'viem';
 	import { toFloat } from '#lib/utils/decimal.js';
 	import { poll } from '#lib/utils/reactive/poll.js';

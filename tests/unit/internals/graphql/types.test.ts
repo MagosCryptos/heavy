@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { troveBranch, TROVES_BY_ACCOUNT, type Trove } from '#lib/graphql/index.js';
+import { troveBranch, TROVES_BY_ACCOUNT, type Trove } from '#lib/internals/graphql/index.js';
 
 const WAD = 10n ** 18n;
 

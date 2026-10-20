@@ -3,7 +3,7 @@ import { describeFlowStartError } from '#lib/transactions/startError.js';
 import {
 	SAFE_CHECK_FAILED_MESSAGE,
 	SAFE_UNSUPPORTED_MESSAGE
-} from '#lib/web3/wallet/safeMessages.js';
+} from '#lib/internals/web3/wallet/safeMessages.js';
 
 describe('describeFlowStartError', () => {
 	it('surfaces the underlying message', () => {

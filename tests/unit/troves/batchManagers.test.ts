@@ -8,7 +8,7 @@ const readContracts = vi.fn();
 vi.mock('@wagmi/core', () => ({
 	readContracts: (...args: unknown[]) => readContracts(...args)
 }));
-vi.mock('#lib/web3/index.js', () => ({
+vi.mock('#lib/internals/web3/index.js', () => ({
 	wagmiConfig: {},
 	getBranchContract: (branchId: number, name: string) => ({
 		abi: [],
@@ -16,7 +16,7 @@ vi.mock('#lib/web3/index.js', () => ({
 	})
 }));
 const graphQuery = vi.fn();
-vi.mock('#lib/graphql/index.js', () => ({
+vi.mock('#lib/internals/graphql/index.js', () => ({
 	graphQuery: (...args: unknown[]) => graphQuery(...args),
 	INTEREST_BATCHES: 'INTEREST_BATCHES'
 }));

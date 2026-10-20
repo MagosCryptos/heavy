@@ -13,7 +13,7 @@ async function loadEnv(sbold: string, chainId = '1') {
 		PUBLIC_CONTRACT_SBOLD: sbold,
 		PUBLIC_CHAIN_ID: chainId
 	}));
-	return import('#lib/web3/env.js');
+	return import('#lib/internals/web3/env.js');
 }
 
 describe('sBOLD address from the runtime env', () => {

@@ -2,7 +2,7 @@
 
 import { readContract } from '@wagmi/core';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
-import { wagmiConfig, getProtocolContract, getBranchContract } from '#lib/web3/index.js';
+import { wagmiConfig, getProtocolContract, getBranchContract } from '#lib/internals/web3/index.js';
 import type { BranchId } from '#lib/types/index.js';
 import {
 	SLIPPAGE_TOLERANCE,

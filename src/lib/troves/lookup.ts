@@ -4,7 +4,7 @@
 // knows it.
 
 import { readContracts } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
+import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/internals/web3/index.js';
 import { isLiveStatus, sameAddress } from './chainIndex.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 

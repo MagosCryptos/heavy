@@ -9,7 +9,7 @@
 import { expect } from '@playwright/test';
 import { locate } from 'codeceptjs';
 import { decodeFunctionData } from 'viem';
-import { LeverageWETHZapper } from '../../../src/lib/abi/LeverageWETHZapper';
+import { LeverageWETHZapper } from '../../../src/lib/internals/abi/LeverageWETHZapper';
 import { env } from '../../e2e/wallet';
 
 Feature('Loans: a first loan');

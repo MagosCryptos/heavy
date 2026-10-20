@@ -58,8 +58,8 @@ beforeEach(() => {
 	verifySubgraph = vi.fn().mockResolvedValue(null);
 	writeDataSources = vi.fn();
 	reloadPage = vi.fn();
-	vi.doMock('#lib/web3/dataSourceOverride.js', async (importOriginal) => ({
-		...(await importOriginal<typeof import('#lib/web3/dataSourceOverride.js')>()),
+	vi.doMock('#lib/internals/web3/dataSourceOverride.js', async (importOriginal) => ({
+		...(await importOriginal<typeof import('#lib/internals/web3/dataSourceOverride.js')>()),
 		verifyRpc,
 		verifySubgraph,
 		writeDataSources,

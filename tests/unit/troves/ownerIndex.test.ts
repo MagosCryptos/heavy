@@ -6,7 +6,7 @@ vi.mock('@wagmi/core', () => ({
 	readContracts: (...args: unknown[]) => mockReadContracts(...args)
 }));
 
-vi.mock('#lib/web3/index.js', () => ({
+vi.mock('#lib/internals/web3/index.js', () => ({
 	wagmiConfig: {},
 	getBranchContract: (branchId: number, name: string) => ({
 		address: `0x${name}${branchId}`,

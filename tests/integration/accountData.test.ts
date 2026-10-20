@@ -51,8 +51,8 @@ vi.mock('#lib/governance/userState.js', async (importOriginal) => ({
 	readGovernanceUserState: (...args: unknown[]) => readGovernanceUserState(...args)
 }));
 // The subgraph never answers: the loans are being read
-vi.mock('#lib/graphql/index.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/graphql/index.js')>()),
+vi.mock('#lib/internals/graphql/index.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/graphql/index.js')>()),
 	graphQuery: vi.fn(() => new Promise(() => {}))
 }));
 const readLegacyPositions = vi.fn();
@@ -60,13 +60,13 @@ vi.mock('#lib/legacy/positions.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/legacy/positions.js')>()),
 	readLegacyPositions: (...args: unknown[]) => readLegacyPositions(...args)
 }));
-vi.mock('#lib/web3/env.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/web3/env.js')>()),
+vi.mock('#lib/internals/web3/env.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/web3/env.js')>()),
 	isLegacyCheckEnabled: () => true
 }));
 
 // The wallet's own config comes from the on-demand stack
-vi.mock('#lib/web3/wallet/walletStack.js', () => ({
+vi.mock('#lib/internals/web3/wallet/walletStack.js', () => ({
 	loadWalletStack: async () => ({ config: {}, appKit: null }),
 	loadedWalletConfig: () => null,
 	rememberedConnection: () => 'connected',

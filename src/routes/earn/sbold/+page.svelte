@@ -16,7 +16,7 @@
 		type SboldDepositRequest,
 		type SboldRedeemRequest
 	} from '#lib/transactions/index.js';
-	import { readBoldBalance } from '#lib/web3/index.js';
+	import { readBoldBalance } from '#lib/internals/web3/index.js';
 	import { walletValue } from '#lib/forms/walletValue.svelte.js';
 	import { exceedsBalance, insufficientBalanceMessage } from '#lib/validation/balance.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';

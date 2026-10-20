@@ -54,7 +54,7 @@ const { stack, walletLoad } = vi.hoisted(() => ({
 }));
 
 // Mock the web3 module
-vi.mock('#lib/web3/index.js', () => ({
+vi.mock('#lib/internals/web3/index.js', () => ({
 	wagmiConfig: { _testId: 'read-config' }, // Identifiable config object
 	loadWalletStack: vi.fn(async () => {
 		walletLoad.calls += 1;

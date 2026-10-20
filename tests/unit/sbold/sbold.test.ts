@@ -18,13 +18,13 @@ vi.mock('@wagmi/core', () => ({
 }));
 
 // Mock web3 config
-vi.mock('#lib/web3/index.js', () => ({
+vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {}
 }));
 
 // Import after mocks
-import { BRANCHES } from '#lib/web3/env.js';
+import { BRANCHES } from '#lib/internals/web3/env.js';
 import {
 	calculateSboldApr,
 	formatSbold,

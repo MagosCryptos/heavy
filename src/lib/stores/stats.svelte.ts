@@ -1,5 +1,5 @@
 import { readBranchFigures } from '#lib/troves/branchFigures.js';
-import { BRANCHES } from '#lib/web3/env.js';
+import { BRANCHES } from '#lib/internals/web3/env.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import {
 	readInterestRateBrackets,
@@ -11,7 +11,7 @@ import type {
 	InterestRateBracket,
 	BranchStats,
 	ProtocolStats
-} from '#lib/graphql/queries/stats.js';
+} from '#lib/internals/graphql/queries/stats.js';
 
 /** What the chain says of one branch; null for a figure whose read failed */
 interface BranchChainFigures {

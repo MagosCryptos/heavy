@@ -20,7 +20,7 @@ async function queriedUrl() {
 			}
 		}
 	}));
-	const { graphQuery } = await import('#lib/graphql/client.js');
+	const { graphQuery } = await import('#lib/internals/graphql/client.js');
 	await graphQuery('{ collaterals { id } }');
 	return requested[0];
 }
@@ -82,7 +82,7 @@ async function loadHealth(
 		}));
 	}
 	if (order === 'store first') await import('#lib/stores/subgraphHealth.svelte.js');
-	const { graphQuery } = await import('#lib/graphql/client.js');
+	const { graphQuery } = await import('#lib/internals/graphql/client.js');
 	const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
 	return { graphQuery, subgraphHealth };
 }

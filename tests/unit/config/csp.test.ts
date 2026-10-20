@@ -3,7 +3,7 @@ import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { cspDirectives, telemetryScriptHashes, urlOrigin } from '../../../src/config/csp.ts';
 import { RPC_OVERRIDE_HOSTS } from '../../../src/config/rpcAllowList.ts';
-import { checkRpcUrl } from '#lib/web3/dataSourceOverride.js';
+import { checkRpcUrl } from '#lib/internals/web3/dataSourceOverride.js';
 
 const ENV = {
 	PUBLIC_CHAIN_RPC_URL: 'https://rpc.example.org/eth',

@@ -7,7 +7,7 @@ import type { TxStep } from '#lib/transactions/types.js';
  * The link used to be hardcoded to etherscan.io.
  */
 
-vi.mock('#lib/web3/env.js', () => ({
+vi.mock('#lib/internals/web3/env.js', () => ({
 	CHAIN_CONFIG: { blockExplorer: { name: 'Test', url: 'https://explorer.test/' } }
 }));
 

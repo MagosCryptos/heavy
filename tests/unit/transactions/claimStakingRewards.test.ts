@@ -32,7 +32,7 @@ describe('getClaimStakingRewardsSteps', () => {
 
 	it('claims to the account from Governance, simulating first', async () => {
 		const { getClaimStakingRewardsSteps } = await import('#lib/transactions/flows/stake.js');
-		const { getProtocolContract } = await import('#lib/web3/index.js');
+		const { getProtocolContract } = await import('#lib/internals/web3/index.js');
 		const governance = getProtocolContract('Governance');
 
 		const steps = await getClaimStakingRewardsSteps({

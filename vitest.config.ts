@@ -29,7 +29,7 @@ export default defineConfig({
 		// the test mocks too.
 		coverage: {
 			include: ['src/**/*.{ts,svelte}'],
-			exclude: ['src/lib/abi/**', 'src/**/*.d.ts']
+			exclude: ['src/lib/internals/abi/**', 'src/**/*.d.ts']
 		},
 		// #lib resolves through the package.json "imports" field, which Vite
 		// reads natively. The $app modules come from the sveltekit() plugin,

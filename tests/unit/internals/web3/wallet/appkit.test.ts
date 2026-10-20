@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createAppKit } from '@reown/appkit';
-import { createWalletStack, getAppMetadata } from '#lib/web3/wallet/appkit.js';
-import { chain } from '#lib/web3/config.js';
-import { WALLET_CONNECT_PROJECT_ID } from '#lib/web3/env.js';
+import { createWalletStack, getAppMetadata } from '#lib/internals/web3/wallet/appkit.js';
+import { chain } from '#lib/internals/web3/config.js';
+import { WALLET_CONNECT_PROJECT_ID } from '#lib/internals/web3/env.js';
 
 vi.mock('@reown/appkit', () => ({ createAppKit: vi.fn(() => ({ open: vi.fn() })) }));
 vi.mock('@reown/appkit-adapter-wagmi', () => ({
@@ -59,12 +59,13 @@ describe('createWalletStack', () => {
 
 	it('opens no AppKit, but still hands out the adapter’s config, without a project id', async () => {
 		vi.resetModules();
-		vi.doMock('#lib/web3/env.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/web3/env.js')>()),
+		vi.doMock('#lib/internals/web3/env.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/web3/env.js')>()),
 			WALLET_CONNECT_PROJECT_ID: ''
 		}));
 		const { createAppKit: create } = await import('@reown/appkit');
-		const { createWalletStack: createWithout } = await import('#lib/web3/wallet/appkit.js');
+		const { createWalletStack: createWithout } =
+			await import('#lib/internals/web3/wallet/appkit.js');
 		vi.mocked(create).mockClear();
 
 		const { appKit, config } = createWithout();
@@ -72,6 +73,6 @@ describe('createWalletStack', () => {
 		expect(appKit).toBeNull();
 		expect(create).not.toHaveBeenCalled();
 		expect(config).toEqual({ mock: 'wallet config' });
-		vi.doUnmock('#lib/web3/env.js');
+		vi.doUnmock('#lib/internals/web3/env.js');
 	});
 });

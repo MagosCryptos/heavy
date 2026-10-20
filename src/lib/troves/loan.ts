@@ -1,7 +1,7 @@
 // The loan: what the app knows about one of an account's troves. The subgraph
 // says which troves exist; live.ts lays the chain's figures over its record.
 
-import { troveBranch, type Trove, type TroveStatus } from '#lib/graphql/index.js';
+import { troveBranch, type Trove, type TroveStatus } from '#lib/internals/graphql/index.js';
 import type { BranchId } from '#lib/types/index.js';
 
 /**

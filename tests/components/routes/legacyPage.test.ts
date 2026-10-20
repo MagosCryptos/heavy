@@ -77,8 +77,8 @@ beforeEach(async () => {
 		...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 		txContext: { startFlow: (...args: unknown[]) => startFlow(...args) }
 	}));
-	vi.doMock('#lib/web3/env.js', async (importOriginal) => ({
-		...(await importOriginal<typeof import('#lib/web3/env.js')>()),
+	vi.doMock('#lib/internals/web3/env.js', async (importOriginal) => ({
+		...(await importOriginal<typeof import('#lib/internals/web3/env.js')>()),
 		isLegacyCheckEnabled: () => enabled
 	}));
 });

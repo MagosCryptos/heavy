@@ -5,7 +5,7 @@
 // the simulation the user accepted, so the transaction cannot be filled at
 // materially worse terms than previewed.
 
-import { getProtocolContract } from '#lib/web3/index.js';
+import { getProtocolContract } from '#lib/internals/web3/index.js';
 import { sendChecked } from '../write.js';
 import { approvalSteps } from '../approvals.js';
 import { defineFlow } from '../defineFlow.js';

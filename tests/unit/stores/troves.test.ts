@@ -29,8 +29,8 @@ describe('TrovesStore account switching', () => {
 
 		mockGraphQuery = vi.fn();
 
-		vi.doMock('#lib/graphql/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/graphql/index.js')>()),
+		vi.doMock('#lib/internals/graphql/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/graphql/index.js')>()),
 			graphQuery: mockGraphQuery
 		}));
 
@@ -58,7 +58,7 @@ describe('TrovesStore account switching', () => {
 	});
 
 	afterEach(() => {
-		vi.doUnmock('#lib/graphql/index.js');
+		vi.doUnmock('#lib/internals/graphql/index.js');
 		vi.doUnmock('#lib/troves/troveData.js');
 		vi.doUnmock('#lib/stores/prices.svelte.js');
 		vi.doUnmock('#lib/troves/chainIndex.js');

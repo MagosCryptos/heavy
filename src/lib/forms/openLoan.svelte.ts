@@ -5,8 +5,8 @@
 // a form initialises, as an AsyncValue is, since one of them holds one.
 
 import { wallet } from '#lib/stores/index.js';
-import { readCollateralBalance } from '#lib/web3/index.js';
-import { isWethBranch } from '#lib/web3/env.js';
+import { readCollateralBalance } from '#lib/internals/web3/index.js';
+import { isWethBranch } from '#lib/internals/web3/env.js';
 import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 import {
 	parseDecimal,

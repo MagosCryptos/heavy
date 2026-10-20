@@ -19,8 +19,8 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 }));
 
 const { readBoldBalance, readLqtyBalance, readCollateralBalance, readTokenBalances } =
-	await import('#lib/web3/balances.js');
-const { getBranchContract, getProtocolContract } = await import('#lib/web3/contracts.js');
+	await import('#lib/internals/web3/balances.js');
+const { getBranchContract, getProtocolContract } = await import('#lib/internals/web3/contracts.js');
 
 beforeEach(() => {
 	getBalance.mockReset();

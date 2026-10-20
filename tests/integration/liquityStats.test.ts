@@ -10,7 +10,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // Mock the env module before importing the store
-vi.mock('#lib/web3/env.js', () => ({
+vi.mock('#lib/internals/web3/env.js', () => ({
 	LIQUITY_STATS_URL: 'https://api.liquity.org/v2/ethereum.json'
 }));
 
@@ -311,14 +311,14 @@ describe('LiquityStats Store', () => {
 
 	describe('with no URL configured', () => {
 		afterEach(() => {
-			vi.doUnmock('#lib/web3/env.js');
+			vi.doUnmock('#lib/internals/web3/env.js');
 			vi.useRealTimers();
 		});
 
 		it('says so, reads nothing, and is not tried again', async () => {
 			vi.useFakeTimers({ toFake: ['Date'] });
 			vi.resetModules();
-			vi.doMock('#lib/web3/env.js', () => ({ LIQUITY_STATS_URL: '' }));
+			vi.doMock('#lib/internals/web3/env.js', () => ({ LIQUITY_STATS_URL: '' }));
 			const { liquityStats: unconfigured } = await import('#lib/stores/liquityStats.svelte.js');
 
 			await unconfigured.fetchStats();

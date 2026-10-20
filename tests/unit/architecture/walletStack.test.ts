@@ -11,8 +11,8 @@ import { sources, specifiers } from './sources';
  * back in the first page's bundle.
  */
 
-const APPKIT = 'src/lib/web3/wallet/appkit';
-const WALLET_STACK = 'src/lib/web3/wallet/walletStack.ts';
+const APPKIT = 'src/lib/internals/web3/wallet/appkit';
+const WALLET_STACK = 'src/lib/internals/web3/wallet/walletStack.ts';
 
 /** Whether `specifier`, written in `file`, names the appkit module */
 function namesAppkit(file: string, specifier: string): boolean {

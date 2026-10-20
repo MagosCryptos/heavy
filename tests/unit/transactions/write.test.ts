@@ -11,14 +11,16 @@ vi.mock('@wagmi/core', () => ({
 	getBlockNumber: (...args: unknown[]) => mockGetBlockNumber(...args)
 }));
 
-vi.mock('#lib/web3/index.js', () => ({
+vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1 },
 	wagmiConfig: { mock: 'config' }
 }));
 
 // The wallet stack's config, null until it loads
 let walletConfig: object | null = null;
-vi.mock('#lib/web3/wallet/walletStack.js', () => ({ loadedWalletConfig: () => walletConfig }));
+vi.mock('#lib/internals/web3/wallet/walletStack.js', () => ({
+	loadedWalletConfig: () => walletConfig
+}));
 
 import {
 	sendChecked,
@@ -26,7 +28,7 @@ import {
 	noteMinedBlock,
 	resetMinedBlock
 } from '#lib/transactions/write.js';
-import { LeverageWETHZapper } from '#lib/abi/LeverageWETHZapper.js';
+import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
 
 const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const ZAPPER = '0xdccbd7a365aee086aa3b4ede8afe895b20770ae3' as const;

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { decodeFunctionData } from 'viem';
-import { Governance as GovernanceAbi } from '../../src/lib/abi/Governance.js';
+import { Governance as GovernanceAbi } from '../../src/lib/internals/abi/Governance.js';
 import type { UnstakeLqtyRequest } from '#lib/transactions/types.js';
 import type { Address, InitiativeStatus } from '#lib/types/index.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
@@ -105,17 +105,17 @@ describe('Unstake LQTY Flow Integration', () => {
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 		}));
 
-		vi.doMock('#lib/web3/index.js', () => ({
+		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			...placeholderContracts()
 		}));
 
-		vi.doMock('#lib/web3/env.js', () => ({
+		vi.doMock('#lib/internals/web3/env.js', () => ({
 			LIQUITY_GOVERNANCE_URL: ''
 		}));
 
-		vi.doMock('#lib/graphql/client.js', () => ({
+		vi.doMock('#lib/internals/graphql/client.js', () => ({
 			graphQuery: mockGraphqlRequest
 		}));
 	});
@@ -372,13 +372,13 @@ describe('calculateUnstakingStrategy', () => {
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			waitForTransactionReceipt: vi.fn()
 		}));
-		vi.doMock('#lib/web3/index.js', () => ({
+		vi.doMock('#lib/internals/web3/index.js', () => ({
 			wagmiConfig: {},
 			getBranchContract: vi.fn(),
 			getProtocolContract: vi.fn(() => ({ address: contractAddress('Governance'), abi: [] }))
 		}));
-		vi.doMock('#lib/web3/env', () => ({ LIQUITY_GOVERNANCE_URL: '' }));
-		vi.doMock('#lib/graphql/client.js', () => ({}));
+		vi.doMock('#lib/internals/web3/env', () => ({ LIQUITY_GOVERNANCE_URL: '' }));
+		vi.doMock('#lib/internals/graphql/client.js', () => ({}));
 	});
 
 	afterEach(() => {

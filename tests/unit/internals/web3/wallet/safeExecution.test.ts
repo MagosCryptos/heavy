@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { keccak256, toBytes } from 'viem';
-import { findSafeExecution } from '#lib/web3/wallet/safeExecution.js';
+import { findSafeExecution } from '#lib/internals/web3/wallet/safeExecution.js';
 
 const SAFE = '0x5637a7552003411c8953Feba6E38951a32Ab9c49';
 const SAFE_TX_HASH = '0x' + 'aa'.repeat(32);

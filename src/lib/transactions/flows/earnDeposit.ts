@@ -1,7 +1,7 @@
 // Earn Deposit (Stability Pool deposit) flow
 
-import { getBranchContract } from '#lib/web3/index.js';
-import { getBranch } from '#lib/web3/env.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
+import { getBranch } from '#lib/internals/web3/env.js';
 import { sendChecked } from '../write.js';
 import { defineFlow } from '../defineFlow.js';
 import { earnLink } from '../links.js';

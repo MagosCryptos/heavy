@@ -22,7 +22,7 @@ const wallet = vi.hoisted(() => ({
 const readBalance = vi.hoisted(() => vi.fn());
 
 vi.mock('#lib/stores/index.js', () => ({ wallet }));
-vi.mock('#lib/web3/index.js', () => ({ readCollateralBalance: readBalance }));
+vi.mock('#lib/internals/web3/index.js', () => ({ readCollateralBalance: readBalance }));
 
 const { CollateralDeposit, RateChoice } = await import('#lib/forms/openLoan.svelte.js');
 

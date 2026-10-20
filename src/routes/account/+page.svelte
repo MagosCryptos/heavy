@@ -15,8 +15,8 @@
 		FlowAction,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
-	import { BRANCHES, readTokenBalances } from '#lib/web3/index.js';
-	import { isLiveTroveStatus } from '#lib/graphql/index.js';
+	import { BRANCHES, readTokenBalances } from '#lib/internals/web3/index.js';
+	import { isLiveTroveStatus } from '#lib/internals/graphql/index.js';
 	import type { Loan } from '#lib/troves/loan.js';
 	import { readAccountTroves } from '#lib/troves/accountTroves.js';
 	import { readEarnPositions } from '#lib/earn/positions.js';
@@ -24,7 +24,10 @@
 	import { readStakingRewards } from '#lib/governance/stakingRewards.js';
 	import { getSboldPosition, isSboldEnabled } from '#lib/sbold/index.js';
 	import { buildLoanView } from '#lib/troves/loanView.js';
-	import { getAllTroveExplorerLinks, getTroveNftExplorerUrl } from '#lib/web3/explorer.js';
+	import {
+		getAllTroveExplorerLinks,
+		getTroveNftExplorerUrl
+	} from '#lib/internals/web3/explorer.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { shortAddress } from '#lib/utils/format.js';
 	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';

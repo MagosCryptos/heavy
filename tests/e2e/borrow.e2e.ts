@@ -4,7 +4,7 @@
 
 import { decodeFunctionData, numberToHex, type Hex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { LeverageWETHZapper } from '../../src/lib/abi/LeverageWETHZapper';
+import { LeverageWETHZapper } from '../../src/lib/internals/abi/LeverageWETHZapper';
 import { test, expect, env, installTestWallet, connect, overrideState, sent } from './fixtures';
 
 const WAD = 10n ** 18n;

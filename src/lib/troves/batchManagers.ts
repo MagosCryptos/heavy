@@ -1,8 +1,8 @@
 import { readContracts } from '@wagmi/core';
 import type { Address, BranchId, Delegate } from '#lib/types/index.js';
-import { wagmiConfig, getBranchContract } from '#lib/web3/index.js';
-import { graphQuery, INTEREST_BATCHES } from '#lib/graphql/index.js';
-import type { InterestBatchesResponse } from '#lib/graphql/types.js';
+import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
+import { graphQuery, INTEREST_BATCHES } from '#lib/internals/graphql/index.js';
+import type { InterestBatchesResponse } from '#lib/internals/graphql/types.js';
 
 /** What the subgraph, or on failure TroveManager, says of each batch manager */
 async function readBatches(branchId: BranchId, addresses: Address[]) {

@@ -14,7 +14,7 @@
 		type StakeLqtyRequest,
 		type UnstakeLqtyRequest
 	} from '#lib/transactions/index.js';
-	import { readLqtyBalance } from '#lib/web3/index.js';
+	import { readLqtyBalance } from '#lib/internals/web3/index.js';
 	import { walletValue } from '#lib/forms/walletValue.svelte.js';
 	import {
 		exceedsBalance,

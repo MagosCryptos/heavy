@@ -18,7 +18,7 @@ const wallet = vi.hoisted(() => ({
 const readBalance = vi.hoisted(() => vi.fn());
 
 vi.mock('#lib/stores/index.js', () => ({ wallet }));
-vi.mock('#lib/web3/index.js', () => ({ readBoldBalance: readBalance }));
+vi.mock('#lib/internals/web3/index.js', () => ({ readBoldBalance: readBalance }));
 
 const { RedeemAmount } = await import('#lib/forms/redeemAmount.svelte.js');
 

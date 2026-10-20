@@ -27,7 +27,7 @@ beforeEach(() => {
 				})
 		)
 	}));
-	vi.doMock('#lib/web3/index.js', () => ({
+	vi.doMock('#lib/internals/web3/index.js', () => ({
 		wagmiConfig: {},
 		BRANCHES: [{ id: 0 }, { id: 1 }, { id: 2 }],
 		getBranchContract: (branchId: number, name: string) => ({

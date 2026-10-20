@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { TxStep } from '#lib/transactions/types.js';
 	import { LoadingSpinner } from '#lib/components/ui/index.js';
-	import { getTxExplorerUrl } from '#lib/web3/explorer.js';
+	import { getTxExplorerUrl } from '#lib/internals/web3/explorer.js';
 
 	interface Props {
 		steps: TxStep[];

@@ -8,8 +8,8 @@ import {
 	type Abi
 } from 'viem';
 import { describeTxError, withProtocolErrors } from '#lib/transactions/errors.js';
-import { LeverageWETHZapper } from '#lib/abi/LeverageWETHZapper.js';
-import { Governance } from '#lib/abi/Governance.js';
+import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
+import { Governance } from '#lib/internals/abi/Governance.js';
 
 const ZAPPER = '0xdccbd7a365aee086aa3b4ede8afe895b20770ae3' as const;
 const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;

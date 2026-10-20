@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { decodeFunctionData, getAddress } from 'viem';
-import { Governance } from '#lib/abi/index.js';
+import { Governance } from '#lib/internals/abi/index.js';
 import { LEGACY } from '../../src/config/legacy.ts';
 import type { LegacyCloseState, LegacyTrove } from '#lib/legacy/positions.js';
 

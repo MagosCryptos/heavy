@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { Trove } from '#lib/graphql/index.js';
+import type { Trove } from '#lib/internals/graphql/index.js';
 import type { LiveRead } from '#lib/troves/live.js';
 
 /**

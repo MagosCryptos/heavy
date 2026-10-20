@@ -4,7 +4,7 @@
 // The graphql client reports each query's outcome (graphql/status.ts); this
 // mirrors it, so the data layer doesn't import a store.
 
-import { subscribeSubgraphStatus } from '#lib/graphql/status.js';
+import { subscribeSubgraphStatus } from '#lib/internals/graphql/status.js';
 
 class SubgraphHealthStore {
 	// Current error message (null = healthy)

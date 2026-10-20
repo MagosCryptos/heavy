@@ -2,9 +2,14 @@
 
 import { getBytecode } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
-import { wagmiConfig, getProtocolContract, isPlainAccount, CHAIN_CONFIG } from '#lib/web3/index.js';
+import {
+	wagmiConfig,
+	getProtocolContract,
+	isPlainAccount,
+	CHAIN_CONFIG
+} from '#lib/internals/web3/index.js';
 import { sendChecked } from '../write.js';
-import { Governance as GovernanceAbi } from '#lib/abi/index.js';
+import { Governance as GovernanceAbi } from '#lib/internals/abi/index.js';
 import { approvalSteps } from '../approvals.js';
 import { signPermit, walletSignsPermits } from '../permit.js';
 import { defineFlow } from '../defineFlow.js';

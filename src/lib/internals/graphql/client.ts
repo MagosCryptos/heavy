@@ -1,7 +1,7 @@
 import { GraphQLClient, type RequestDocument, type Variables } from 'graphql-request';
 import { PUBLIC_SUBGRAPH_URL } from '$app/env/public';
 import { FETCH_TIMEOUT_MS } from '#lib/utils/fetchJson.js';
-import { readSubgraphOverride } from '#lib/web3/dataSourceOverride.js';
+import { readSubgraphOverride } from '#lib/internals/web3/dataSourceOverride.js';
 import { reportSubgraphError, reportSubgraphOk } from './status.js';
 
 // There is no public keyless BOLD subgraph endpoint — the URL must be a

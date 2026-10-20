@@ -108,8 +108,8 @@ describe('shutdown redemption page', () => {
 			...(await importOriginal<typeof import('#lib/redemption/urgent.js')>()),
 			fetchRedeemableTroves: vi.fn().mockResolvedValue([TROVE_A, TROVE_B])
 		}));
-		vi.doMock('#lib/web3/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/web3/index.js')>()),
+		vi.doMock('#lib/internals/web3/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
 			readBoldBalance: vi.fn(() => readBalance())
 		}));
 	});
@@ -127,7 +127,7 @@ describe('shutdown redemption page', () => {
 			setAmount(target, '1500');
 			await submit(target);
 
-			const web3 = await import('#lib/web3/index.js');
+			const web3 = await import('#lib/internals/web3/index.js');
 			const urgent = await import('#lib/redemption/urgent.js');
 			const reads = [
 				vi.mocked(web3.readBoldBalance).mock.calls.length,
@@ -399,7 +399,7 @@ describe('shutdown redemption page', () => {
 				connected = false;
 				readBalance = () => Promise.resolve(1000n * WAD);
 				const target = await mountPage();
-				const web3 = await import('#lib/web3/index.js');
+				const web3 = await import('#lib/internals/web3/index.js');
 				await vi.waitFor(() => expect(vi.mocked(web3.readBoldBalance)).toHaveBeenCalled());
 				setAmount(target, '1500');
 				await new Promise((resolve) => setTimeout(resolve, 300));
@@ -416,7 +416,7 @@ describe('shutdown redemption page', () => {
 				vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
 				try {
 					await mountPage();
-					const web3 = await import('#lib/web3/index.js');
+					const web3 = await import('#lib/internals/web3/index.js');
 					const urgent = await import('#lib/redemption/urgent.js');
 					await vi.waitFor(() =>
 						expect(vi.mocked(urgent.fetchRedeemableTroves)).toHaveBeenCalled()

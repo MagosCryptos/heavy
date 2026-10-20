@@ -10,7 +10,7 @@ const E18 = 10n ** 18n;
 
 const readContract = vi.fn();
 vi.mock('@wagmi/core', () => ({ readContract: (...args: unknown[]) => readContract(...args) }));
-vi.mock('#lib/web3/index.js', () => ({
+vi.mock('#lib/internals/web3/index.js', () => ({
 	wagmiConfig: {},
 	getProtocolContract: () => ({ address: '0x00000000000000000000000000000000000000e1', abi: [] }),
 	getBranchContract: () => ({ address: COLL_TOKEN, abi: [] })

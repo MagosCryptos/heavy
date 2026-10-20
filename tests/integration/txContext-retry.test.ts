@@ -79,7 +79,7 @@ describe('txContext retry', () => {
 			fetchEthBalance: vi.fn()
 		};
 
-		vi.doMock('#lib/web3/index.js', () => ({
+		vi.doMock('#lib/internals/web3/index.js', () => ({
 			wagmiConfig: {},
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),

@@ -11,7 +11,7 @@ import {
 	verifyRpc,
 	verifySubgraph,
 	writeDataSources
-} from '#lib/web3/dataSourceOverride.js';
+} from '#lib/internals/web3/dataSourceOverride.js';
 
 // The test env's subgraph: https://gateway.thegraph.com/api/test-key/subgraphs/id/BoldSubgraphId
 const OWN_SUBGRAPH = 'https://gateway.thegraph.com/api/my-key/subgraphs/id/BoldSubgraphId';
@@ -101,7 +101,7 @@ describe('checkSubgraphUrl', () => {
 			PUBLIC_SUBGRAPH_URL: 'https://api.studio.thegraph.com/query/42403/bold/version/latest'
 		}));
 		try {
-			const m = await import('#lib/web3/dataSourceOverride.js');
+			const m = await import('#lib/internals/web3/dataSourceOverride.js');
 			expect(
 				m.checkSubgraphUrl('https://api.studio.thegraph.com/query/42403/bold/version/latest').ok
 			).toBe(true);
@@ -127,7 +127,7 @@ describe('with PUBLIC_DATA_SOURCES_ANY_HOST', () => {
 			...(await importOriginal<Record<string, string>>()),
 			PUBLIC_DATA_SOURCES_ANY_HOST: 'true'
 		}));
-		const m = await import('#lib/web3/dataSourceOverride.js');
+		const m = await import('#lib/internals/web3/dataSourceOverride.js');
 
 		expect(m.checkRpcUrl('https://node.example.org:8545/rpc').ok).toBe(true);
 		expect(m.checkSubgraphUrl('https://graph.example.org/subgraphs/bold').ok).toBe(true);

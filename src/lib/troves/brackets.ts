@@ -1,10 +1,10 @@
-import { graphQuery } from '#lib/graphql/index.js';
+import { graphQuery } from '#lib/internals/graphql/index.js';
 import {
 	INTEREST_RATE_BRACKETS_PAGE,
 	BRACKETS_PAGE_SIZE,
 	type InterestRateBracket,
 	type InterestRateBracketsResponse
-} from '#lib/graphql/queries/stats.js';
+} from '#lib/internals/graphql/queries/stats.js';
 
 // The subgraph buckets troves into interest-rate brackets 0.1% wide, keyed by
 // the floored rate as an 18-decimal fraction (4.5% => 45000000000000000).

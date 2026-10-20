@@ -105,7 +105,7 @@ describe('AboutModal', () => {
 
 	it('lists every configured contract, each linked to the explorer', async () => {
 		const { target } = await mountModal();
-		const { PROTOCOL_CONTRACTS, BRANCHES } = await import('#lib/web3/env.js');
+		const { PROTOCOL_CONTRACTS, BRANCHES } = await import('#lib/internals/web3/env.js');
 		const links = [...target.querySelectorAll<HTMLAnchorElement>('a')].map((a) => a.href);
 
 		const addresses = [

@@ -4,7 +4,7 @@
 
 import { formatEther } from 'viem';
 import { wallet } from '#lib/stores/index.js';
-import { readBoldBalance } from '#lib/web3/index.js';
+import { readBoldBalance } from '#lib/internals/web3/index.js';
 import { walletValue } from './walletValue.svelte.js';
 import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 import { insufficientBalanceMessage } from '#lib/validation/balance.js';

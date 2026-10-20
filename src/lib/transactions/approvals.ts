@@ -2,7 +2,7 @@
 
 import { readContract } from '@wagmi/core';
 import { erc20Abi } from 'viem';
-import { wagmiConfig } from '#lib/web3/index.js';
+import { wagmiConfig } from '#lib/internals/web3/index.js';
 import type { Address } from '#lib/types/index.js';
 import { sendChecked } from './write.js';
 import type { TxStepDefinition } from './types.js';

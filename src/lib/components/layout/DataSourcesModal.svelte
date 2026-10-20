@@ -2,7 +2,7 @@
 	import { Alert, Button, Input, Modal } from '#lib/components/ui/index.js';
 	import { onSharedGatewayPath } from '#lib/utils/gatewayPath.js';
 	import { dataSources } from '#lib/stores/index.js';
-	import { CHAIN_CONFIG, DEFAULT_RPC_URL } from '#lib/web3/env.js';
+	import { CHAIN_CONFIG, DEFAULT_RPC_URL } from '#lib/internals/web3/env.js';
 	import {
 		ANY_HOST,
 		checkRpcUrl,
@@ -12,7 +12,7 @@
 		verifyRpc,
 		verifySubgraph,
 		writeDataSources
-	} from '#lib/web3/dataSourceOverride.js';
+	} from '#lib/internals/web3/dataSourceOverride.js';
 	import { RPC_OVERRIDE_PROVIDERS } from '../../../config/rpcAllowList.js';
 
 	let rpcText = $state(dataSources.rpcOverride ?? '');

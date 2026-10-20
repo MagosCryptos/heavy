@@ -15,7 +15,7 @@ afterEach(() => {
 
 describe('findBranch', () => {
 	it('finds a branch by its symbol in any case, and nothing for another', async () => {
-		const { findBranch } = await import('#lib/web3/env.js');
+		const { findBranch } = await import('#lib/internals/web3/env.js');
 
 		expect(findBranch('wsteth')?.id).toBe(1);
 		expect(findBranch('RETH')?.id).toBe(2);
@@ -26,14 +26,14 @@ describe('findBranch', () => {
 
 describe('toBranchId', () => {
 	it('is the id of each branch of the deployment', async () => {
-		const { toBranchId } = await import('#lib/web3/env.js');
+		const { toBranchId } = await import('#lib/internals/web3/env.js');
 
 		expect([0, 1, 2].map(toBranchId)).toEqual([0, 1, 2]);
 	});
 
 	// What the subgraph or a URL says is a number, not a branch
 	it('is null for a number that is no branch', async () => {
-		const { toBranchId } = await import('#lib/web3/env.js');
+		const { toBranchId } = await import('#lib/internals/web3/env.js');
 
 		for (const value of [3, 7, -1, 0.5, 1.5, NaN, Infinity]) {
 			expect(toBranchId(value)).toBeNull();
@@ -43,7 +43,7 @@ describe('toBranchId', () => {
 
 describe('isWethBranch', () => {
 	it('is the ETH branch on this deployment, whose collateral is WETH', async () => {
-		const { isWethBranch } = await import('#lib/web3/env.js');
+		const { isWethBranch } = await import('#lib/internals/web3/env.js');
 
 		expect([0, 1, 2].map((id) => isWethBranch(id as 0 | 1 | 2))).toEqual([true, false, false]);
 	});
@@ -65,8 +65,8 @@ describe('isWethBranch', () => {
 			...(await importOriginal<typeof import('@wagmi/core')>()),
 			...balances
 		}));
-		const { isWethBranch } = await import('#lib/web3/env.js');
-		const { readCollateralBalance } = await import('#lib/web3/balances.js');
+		const { isWethBranch } = await import('#lib/internals/web3/env.js');
+		const { readCollateralBalance } = await import('#lib/internals/web3/balances.js');
 		const account = '0x1111111111111111111111111111111111111111';
 
 		expect([0, 1, 2].map((id) => isWethBranch(id as 0 | 1 | 2))).toEqual([false, false, true]);

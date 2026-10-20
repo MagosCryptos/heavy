@@ -114,8 +114,8 @@ describe('sBOLD page', () => {
 			txContext: { startFlow: vi.fn().mockResolvedValue(true), isOpen: false, flow: null }
 		}));
 
-		vi.doMock('#lib/web3/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/web3/index.js')>()),
+		vi.doMock('#lib/internals/web3/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
 			readBoldBalance: vi.fn().mockResolvedValue(100n * WAD)
 		}));
 	});
@@ -139,7 +139,7 @@ describe('sBOLD page', () => {
 			const { txContext } = await import('#lib/transactions/index.js');
 			const startFlow = vi.mocked(txContext.startFlow);
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
-			const web3 = await import('#lib/web3/index.js');
+			const web3 = await import('#lib/internals/web3/index.js');
 			const reads = vi.mocked(web3.readBoldBalance).mock.calls.length;
 			await landFlow(startFlow.mock.calls[0]);
 

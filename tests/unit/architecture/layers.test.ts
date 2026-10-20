@@ -18,24 +18,34 @@ import { sources, specifiers } from './sources';
  */
 const MAY_IMPORT: Record<string, string[]> = {
 	types: [],
-	abi: [],
+	'internals/abi': [],
 	styles: [],
 	utils: [],
-	web3: ['abi', 'types', 'utils'],
-	graphql: ['types', 'utils', 'web3'],
+	'internals/web3': ['internals/abi', 'types', 'utils'],
+	'internals/graphql': ['types', 'utils', 'internals/web3'],
 	validation: ['utils'],
-	about: ['types', 'web3'],
-	leverage: ['types', 'utils', 'web3'],
-	forms: ['stores', 'types', 'utils', 'validation', 'web3'],
-	earn: ['types', 'utils', 'web3'],
-	governance: ['abi', 'graphql', 'types', 'utils', 'web3'],
-	sbold: ['abi', 'types', 'utils', 'web3'],
-	legacy: ['abi', 'types', 'utils', 'web3'],
-	troves: ['graphql', 'types', 'utils', 'web3'],
-	redemption: ['types', 'web3'],
-	stores: ['earn', 'governance', 'graphql', 'legacy', 'sbold', 'troves', 'types', 'utils', 'web3'],
+	about: ['types', 'internals/web3'],
+	leverage: ['types', 'utils', 'internals/web3'],
+	forms: ['stores', 'types', 'utils', 'validation', 'internals/web3'],
+	earn: ['types', 'utils', 'internals/web3'],
+	governance: ['internals/abi', 'internals/graphql', 'types', 'utils', 'internals/web3'],
+	sbold: ['internals/abi', 'types', 'utils', 'internals/web3'],
+	legacy: ['internals/abi', 'types', 'utils', 'internals/web3'],
+	troves: ['internals/graphql', 'types', 'utils', 'internals/web3'],
+	redemption: ['types', 'internals/web3'],
+	stores: [
+		'earn',
+		'governance',
+		'internals/graphql',
+		'legacy',
+		'sbold',
+		'troves',
+		'types',
+		'utils',
+		'internals/web3'
+	],
 	transactions: [
-		'abi',
+		'internals/abi',
 		'governance',
 		'legacy',
 		'sbold',
@@ -43,7 +53,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'troves',
 		'types',
 		'utils',
-		'web3'
+		'internals/web3'
 	]
 };
 
@@ -59,6 +69,12 @@ function pathOf(file: string, specifier: string): string | null {
 	return null;
 }
 
+/** The layer of a path under src/lib: its directory, or `internals/<name>` for what is inside internals */
+function layerOf(inLib: string): string {
+	const [first, second] = inLib.split('/');
+	return first === 'internals' ? `internals/${second}` : first!;
+}
+
 /** The src/lib directory (or 'config') a specifier reaches from `file`, or null for a package */
 function targetOf(file: string, specifier: string): string | null {
 	const path = pathOf(file, specifier);
@@ -66,7 +82,7 @@ function targetOf(file: string, specifier: string): string | null {
 
 	if (path.startsWith('src/config')) return 'config';
 	if (!path.startsWith(`${LIB}/`)) return null;
-	return path.slice(LIB.length + 1).split('/')[0]!;
+	return layerOf(path.slice(LIB.length + 1));
 }
 
 interface Import {
@@ -77,7 +93,7 @@ interface Import {
 }
 
 const imports: Import[] = sources(LIB).flatMap((file) => {
-	const from = file.slice(LIB.length + 1).split('/')[0]!;
+	const from = layerOf(file.slice(LIB.length + 1));
 	return specifiers(readFileSync(file, 'utf8')).flatMap((specifier): Import[] => {
 		const to = targetOf(file, specifier);
 		return to && to !== from ? [{ file, specifier, from, to }] : [];
@@ -147,7 +163,13 @@ const componentImports: Import[] = sources(COMPONENTS).flatMap((file) => {
 
 describe('layers', () => {
 	it('has an entry for every directory of src/lib', () => {
-		const directories = readdirSync(LIB).filter((name) => statSync(join(LIB, name)).isDirectory());
+		const directories = readdirSync(LIB)
+			.filter((name) => statSync(join(LIB, name)).isDirectory())
+			.flatMap((name) =>
+				name === 'internals'
+					? readdirSync(join(LIB, name)).map((inner) => `internals/${inner}`)
+					: [name]
+			);
 
 		expect(directories.sort()).toEqual([...Object.keys(MAY_IMPORT), ...UNRESTRICTED].sort());
 	});

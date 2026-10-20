@@ -12,10 +12,10 @@ import {
 	StabilityPool,
 	TroveManager,
 	TroveNFT
-} from '#lib/abi/index.js';
+} from '#lib/internals/abi/index.js';
 import { LEGACY, type LegacyBranchId } from '../../config/legacy.js';
-import { wagmiConfig } from '#lib/web3/index.js';
-import { requireResults } from '#lib/web3/results.js';
+import { wagmiConfig } from '#lib/internals/web3/index.js';
+import { requireResults } from '#lib/internals/web3/results.js';
 import { formatAmount } from '#lib/utils/format.js';
 import type { Address } from '#lib/types/index.js';
 

@@ -2,7 +2,7 @@
 // of it. Shared by the troves store (the connected account) and
 // readAccountTroves (any account).
 
-import type { Trove, TroveStatus } from '#lib/graphql/index.js';
+import type { Trove, TroveStatus } from '#lib/internals/graphql/index.js';
 import {
 	getLatestTroveData,
 	getTroveBatchManager,
@@ -12,7 +12,7 @@ import {
 	TROVE_STATUS_ZOMBIE,
 	type LatestTroveData
 } from '#lib/troves/troveData.js';
-import { BRANCHES, toBranchId } from '#lib/web3/env.js';
+import { BRANCHES, toBranchId } from '#lib/internals/web3/env.js';
 import type { BranchId } from '#lib/types/index.js';
 import type { OwnerTrove, OwnerTroves } from './chainIndex.js';
 import { indexedLoan, type Loan } from './loan.js';

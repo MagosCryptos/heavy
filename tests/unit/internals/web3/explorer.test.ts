@@ -4,7 +4,7 @@ const SAFE = '0x5afe5afe5afe5afe5afe5afe5afe5afe5afe5afe' as const;
 const HASH = `0x${'ab'.repeat(32)}` as const;
 
 let chainId: number;
-vi.mock('#lib/web3/env.js', () => ({
+vi.mock('#lib/internals/web3/env.js', () => ({
 	CHAIN_CONFIG: {
 		get id() {
 			return chainId;
@@ -13,7 +13,7 @@ vi.mock('#lib/web3/env.js', () => ({
 	getBranch: () => ({ contracts: {} })
 }));
 
-const { getSafeTxUrl } = await import('#lib/web3/explorer.js');
+const { getSafeTxUrl } = await import('#lib/internals/web3/explorer.js');
 
 beforeEach(() => {
 	chainId = 1;

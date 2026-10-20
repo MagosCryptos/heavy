@@ -5,7 +5,7 @@
 // minCollateral floor derived from the preview the user accepted is the
 // slippage protection.
 
-import { getBranchContract } from '#lib/web3/index.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
 import { sendChecked } from '../write.js';
 import { defineFlow } from '../defineFlow.js';
 import type { UrgentRedemptionRequest, TxStepDefinition } from '../types.js';

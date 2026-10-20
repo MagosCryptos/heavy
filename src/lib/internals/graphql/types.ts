@@ -1,7 +1,7 @@
 // GraphQL response types based on subgraph schema
 
 import type { BranchId } from '#lib/types/index.js';
-import { toBranchId } from '#lib/web3/env.js';
+import { toBranchId } from '#lib/internals/web3/env.js';
 
 // Mirrors the subgraph's TroveStatus enum exactly (schema.graphql). These are
 // NOT the contract's Status names — the contract distinguishes closedByOwner /

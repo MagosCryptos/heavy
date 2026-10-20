@@ -81,7 +81,7 @@ Multi-step transaction flows with approval handling:
 - `zapper.ts` - `getLeverageZapper`: the branch's zapper (WETH on the ETH branch, LST on the others), which a plain borrow opens through as well as a leveraged one
 - `permit.ts` - EIP-2612 permit signing. Staking LQTY from a plain account (no code, or an EIP-7702 delegation: `isPlainAccount` in `web3/wallet/safe.ts`) is one "Sign & stake" step, `depositLQTYViaPermit`; other accounts, and a wallet whose signature LQTY can't check, deploy the proxy, approve and stake
 
-### Web3 Layer (`src/lib/web3/`)
+### Web3 Layer (`src/lib/internals/web3/`)
 
 - `wallet/appkit.ts` - The wallet stack: AppKit, its wagmi adapter (whose config holds the connection), WalletConnect and the Coinbase/Base SDKs. Never import it statically: `wallet/walletStack.ts` loads it on demand (on Connect, or at startup for a remembered connection), and `tests/unit/architecture/walletStack.test.ts` fails on any other importer
 - `contracts.ts` - Contract getters with typed ABIs: `getBranchContract(branchId, 'TroveManager')`, `getProtocolContract('Governance')`
@@ -94,7 +94,7 @@ Multi-step transaction flows with approval handling:
 - `wallet/safe.ts` - Safe detection from the chain (`isSafeAccount`, read by `txContext.startFlow`), and the Safe Transaction Service client that follows a Safe's proposals. Without `PUBLIC_SAFE_API_URL`, a Safe's transactions are refused. `safeExecution.ts` judges a receipt against a Safe transaction (only an `ExecutionSuccess` for this `safeTxHash` from the user's own Safe confirms a step; the service's answer alone doesn't); `safeMessages.ts` holds the refusal texts apart from `safe.ts`, which loads wagmi
 - `dataSourceOverride.ts` - A user's own RPC and subgraph from the Data sources modal (opened from About, or the RPC-down banner), kept in localStorage and applied at load (`CHAIN_CONFIG.rpcUrl`, the graphql client). An RPC must be on the hosts in `src/config/rpcAllowList.ts`, which the CSP allows too, and serve this chain (checked again at each load: `checkStoredRpc` also wants a recent head); a subgraph must be the configured one's host and subgraph id, only the key may differ. Neither applies on a shared gateway path (`utils/gatewayPath.ts`: `/ipfs/`, `/ipns/`)
 
-### Data Fetching (`src/lib/graphql/`)
+### Data Fetching (`src/lib/internals/graphql/`)
 
 GraphQL client for The Graph subgraph queries. Protocol data fetched via `graphql-request`.
 
@@ -126,7 +126,7 @@ SvelteKit file-based routing:
 - `/legacy` - V2-Legacy positions (the first V2 deployment): close loans, withdraw deposits, unstake LQTY; reached from its banner, not the nav
 - `/transactions` - Current flow status (not linked from nav)
 
-### Contract ABIs (`src/lib/abi/`)
+### Contract ABIs (`src/lib/internals/abi/`)
 
 TypeScript ABI definitions for all Liquity V2 contracts.
 
@@ -219,7 +219,7 @@ Each collateral type (ETH, wstETH, rETH) has its own complete contract ecosystem
 
 **Store Access**: Import stores directly: `import { wallet, positions } from '#lib/stores/index.js'`. Access state via properties: `wallet.address`, `positions.loans`.
 
-**Async Values**: A balance, fee preview or quote that a component loads from reactive inputs is an `AsyncValue` (`#lib/utils/reactive/asyncValue.svelte.js`), not a hand-written `$effect`. It handles debouncing, stale responses and failures; read it as `.current`. Pass `invalidatedBy` (a `DataTag`) for a value a transaction changes, and it reads again after one does, for as long as its component lives. Wallet balances come from `readBoldBalance` / `readLqtyBalance` / `readCollateralBalance` in `#lib/web3/index.js`.
+**Async Values**: A balance, fee preview or quote that a component loads from reactive inputs is an `AsyncValue` (`#lib/utils/reactive/asyncValue.svelte.js`), not a hand-written `$effect`. It handles debouncing, stale responses and failures; read it as `.current`. Pass `invalidatedBy` (a `DataTag`) for a value a transaction changes, and it reads again after one does, for as long as its component lives. Wallet balances come from `readBoldBalance` / `readLqtyBalance` / `readCollateralBalance` in `#lib/internals/web3/index.js`.
 
 **Submitting a Form**: A form's submit is a `FlowAction` (`#lib/transactions/index.js`): `const submit = new FlowAction()`, then `await submit.run('deposit', () => txContext.startFlow(...))`, and the page shows `submit.error` in an Alert and disables its button on `submit.isSubmitting`. `run` never rejects (it logs, and sets `error` through `describeFlowStartError`) and only the newest run writes the state. Don't write an `isSubmitting` flag and a try/catch by hand. Where the submit button would be for a disconnected wallet, render `ConnectWalletButton` (`#lib/components/layout/index.js`).
 

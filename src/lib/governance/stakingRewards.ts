@@ -10,7 +10,7 @@
 import { getBalance, readContract, readContracts } from '@wagmi/core';
 import { erc20Abi } from 'viem';
 import type { Address } from '#lib/types/index.js';
-import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
+import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
 import { readUserProxyAddress } from '#lib/governance/userProxy.js';
 
 export interface StakingRewards {

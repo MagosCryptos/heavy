@@ -6,7 +6,7 @@ import {
 	waitForSafeTransaction,
 	isSafeAccount,
 	CHAIN_CONFIG
-} from '#lib/web3/index.js';
+} from '#lib/internals/web3/index.js';
 import { wallet } from '#lib/stores/index.js';
 import type { Address } from '#lib/types/index.js';
 import type {

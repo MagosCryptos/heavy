@@ -8,7 +8,7 @@
 import { readContract } from '@wagmi/core';
 import { concat, getContractAddress, isAddressEqual, keccak256, pad } from 'viem';
 import type { Address } from '#lib/types/index.js';
-import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { wagmiConfig, getProtocolContract, CHAIN_CONFIG } from '#lib/internals/web3/index.js';
 
 /**
  * Governance.userProxyImplementation(), an immutable, per chain. Mainnet's was

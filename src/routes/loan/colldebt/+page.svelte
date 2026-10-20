@@ -22,7 +22,7 @@
 		MIN_DEBT_BOLD
 	} from '#lib/validation/position.js';
 	import { exceedsBalance, insufficientBalanceMessage } from '#lib/validation/balance.js';
-	import { readBoldBalance, readCollateralBalance } from '#lib/web3/index.js';
+	import { readBoldBalance, readCollateralBalance } from '#lib/internals/web3/index.js';
 	import {
 		txContext,
 		FlowAction,

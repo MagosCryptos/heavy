@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import type { Trove } from '#lib/graphql/index.js';
+import type { Trove } from '#lib/internals/graphql/index.js';
 import {
 	formatLive,
 	knownBranchTroves,

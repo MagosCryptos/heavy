@@ -10,7 +10,7 @@ vi.mock('@wagmi/core', () => ({
 }));
 
 // Mock web3 module
-vi.mock('#lib/web3/index.js', () => ({
+vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
 	getProtocolContract: vi.fn(() => ({
@@ -23,7 +23,7 @@ vi.mock('#lib/web3/index.js', () => ({
 let mockKnownInitiativesUrl = '';
 let mockGovernanceUrl = '';
 
-vi.mock('#lib/web3/env.js', () => ({
+vi.mock('#lib/internals/web3/env.js', () => ({
 	get KNOWN_INITIATIVES_URL() {
 		return mockKnownInitiativesUrl;
 	},
@@ -35,12 +35,12 @@ vi.mock('#lib/web3/env.js', () => ({
 // Mock graphql client
 const mockGraphqlRequest = vi.fn();
 
-vi.mock('#lib/graphql/client.js', () => ({
+vi.mock('#lib/internals/graphql/client.js', () => ({
 	graphQuery: (...args: unknown[]) => mockGraphqlRequest(...args)
 }));
 
 // Mock graphql queries
-vi.mock('#lib/graphql/queries/governance.js', () => ({
+vi.mock('#lib/internals/graphql/queries/governance.js', () => ({
 	GOVERNANCE_GLOBAL_DATA: 'GOVERNANCE_GLOBAL_DATA',
 	GOVERNANCE_INITIATIVES_REGISTERED: 'GOVERNANCE_INITIATIVES_REGISTERED',
 	USER_ALLOCATION_HISTORY: 'USER_ALLOCATION_HISTORY',
@@ -48,7 +48,7 @@ vi.mock('#lib/graphql/queries/governance.js', () => ({
 }));
 
 // Mock BribeInitiative ABI
-vi.mock('#lib/abi/index.js', () => ({
+vi.mock('#lib/internals/abi/index.js', () => ({
 	BribeInitiative: []
 }));
 

@@ -3,7 +3,7 @@ import type { TxRequest, TxStepDefinition } from '#lib/transactions/types.js';
 import {
 	SAFE_EXECUTION_FAILED_MESSAGE,
 	SAFE_EXECUTION_MISSING_MESSAGE
-} from '#lib/web3/wallet/safeExecution.js';
+} from '#lib/internals/web3/wallet/safeExecution.js';
 
 /**
  * What a retry does with the hashes a step stored, one case per row of the
@@ -63,7 +63,7 @@ beforeEach(() => {
 		getTransactionReceipt: mockGetReceipt,
 		getBlockNumber: vi.fn().mockResolvedValue(0n)
 	}));
-	vi.doMock('#lib/web3/index.js', () => ({
+	vi.doMock('#lib/internals/web3/index.js', () => ({
 		wagmiConfig: {},
 		waitForSafeTransaction: mockWaitForSafe,
 		isSafeAccount: mockIsSafeAccount,

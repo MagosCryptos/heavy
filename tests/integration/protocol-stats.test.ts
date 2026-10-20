@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { protocolStats } from '#lib/stores/stats.svelte.js';
-import { graphQuery } from '#lib/graphql/index.js';
-import type { InterestRateBracketsResponse } from '#lib/graphql/queries/stats.js';
+import { graphQuery } from '#lib/internals/graphql/index.js';
+import type { InterestRateBracketsResponse } from '#lib/internals/graphql/queries/stats.js';
 import { branchReads } from '../mocks/branchReads.js';
 
 // Mock the graphql client
-vi.mock('#lib/graphql/index.js', async (importOriginal) => {
-	const original = await importOriginal<typeof import('#lib/graphql/index.js')>();
+vi.mock('#lib/internals/graphql/index.js', async (importOriginal) => {
+	const original = await importOriginal<typeof import('#lib/internals/graphql/index.js')>();
 	return {
 		...original,
 		graphQuery: vi.fn()
@@ -21,7 +21,7 @@ vi.mock('@wagmi/core', () => ({
 	readContracts: (...args: unknown[]) => mockReadContracts(...args)
 }));
 
-vi.mock('#lib/web3/index.js', () => ({
+vi.mock('#lib/internals/web3/index.js', () => ({
 	wagmiConfig: {},
 	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
 		abi: [],

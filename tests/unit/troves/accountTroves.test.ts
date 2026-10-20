@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { Trove } from '#lib/graphql/index.js';
+import type { Trove } from '#lib/internals/graphql/index.js';
 
 /**
  * Any account's troves, for the account page. The page used the troves
@@ -11,8 +11,8 @@ const VIEWED = '0xAbCdEf0123456789aBcDeF0123456789aBcDeF01' as const;
 const WAD = 10n ** 18n;
 
 const graphQuery = vi.fn();
-vi.mock('#lib/graphql/index.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/graphql/index.js')>()),
+vi.mock('#lib/internals/graphql/index.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/graphql/index.js')>()),
 	graphQuery: (...args: unknown[]) => graphQuery(...args)
 }));
 

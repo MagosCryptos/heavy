@@ -6,14 +6,14 @@
 // from the RPC failing.
 
 import type { Address } from '#lib/types/index.js';
-import { SBoldAbi } from '#lib/abi/index.js';
-import { SBOLD_ADDRESS, isSboldEnabled, BRANCHES, YBOLD_URL } from '#lib/web3/env.js';
+import { SBoldAbi } from '#lib/internals/abi/index.js';
+import { SBOLD_ADDRESS, isSboldEnabled, BRANCHES, YBOLD_URL } from '#lib/internals/web3/env.js';
 import { httpsUrl } from '#lib/utils/safeUrl.js';
-import { wagmiConfig } from '#lib/web3/index.js';
+import { wagmiConfig } from '#lib/internals/web3/index.js';
 import { readContract } from '@wagmi/core';
 
 // Re-export config functions
-export { isSboldEnabled, isYboldEnabled, SBOLD_ADDRESS } from '#lib/web3/env.js';
+export { isSboldEnabled, isYboldEnabled, SBOLD_ADDRESS } from '#lib/internals/web3/env.js';
 
 /**
  * Where a yBOLD link goes: the Liquity API's link when it is https, otherwise

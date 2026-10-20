@@ -1,6 +1,6 @@
 import { readContracts } from '@wagmi/core';
 import type { CollateralSymbol, PoolStats } from '#lib/types/index.js';
-import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
+import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/internals/web3/index.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import { readBranchFigures } from '#lib/troves/branchFigures.js';
 

@@ -149,8 +149,8 @@ describe('loan update tab', () => {
 		collateralBalance = 5n * WAD;
 		branchTotals = null;
 
-		vi.doMock('#lib/web3/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/web3/index.js')>()),
+		vi.doMock('#lib/internals/web3/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
 			readBoldBalance: vi.fn(async () => boldBalance),
 			readCollateralBalance: vi.fn(async () => collateralBalance)
 		}));
@@ -279,7 +279,7 @@ describe('loan update tab', () => {
 				.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 			await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
 
-			const web3 = await import('#lib/web3/index.js');
+			const web3 = await import('#lib/internals/web3/index.js');
 			const reads = vi.mocked(web3.readCollateralBalance).mock.calls.length;
 			await landFlow(mockStartFlow.mock.calls[0]);
 

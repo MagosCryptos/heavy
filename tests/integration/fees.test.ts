@@ -14,7 +14,7 @@ vi.mock('@wagmi/core', () => ({
 	readContract: (...args: unknown[]) => mockReadContract(...args)
 }));
 
-vi.mock('#lib/web3/index.js', () => ({
+vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: { _testId: 'test-config' },
 	getProtocolContract: vi.fn((contractName: string) => ({
@@ -37,7 +37,7 @@ import {
 	withFeeHeadroom,
 	INTEREST_RATE_ADJ_COOLDOWN_SECONDS
 } from '#lib/troves/fees.js';
-import { getProtocolContract } from '#lib/web3/index.js';
+import { getProtocolContract } from '#lib/internals/web3/index.js';
 
 describe('Upfront Fee Prediction', () => {
 	beforeEach(() => {

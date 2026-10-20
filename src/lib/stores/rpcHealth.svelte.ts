@@ -5,8 +5,12 @@
 // a check at once (web3/rpcStatus.ts)
 
 import { getBlockNumber } from '@wagmi/core';
-import { wagmiConfig } from '#lib/web3/index.js';
-import { lastRpcAnswerAt, subscribeRpcAnswers, subscribeRpcFailures } from '#lib/web3/rpcStatus.js';
+import { wagmiConfig } from '#lib/internals/web3/index.js';
+import {
+	lastRpcAnswerAt,
+	subscribeRpcAnswers,
+	subscribeRpcFailures
+} from '#lib/internals/web3/rpcStatus.js';
 import { poll } from '#lib/utils/reactive/poll.js';
 import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
 

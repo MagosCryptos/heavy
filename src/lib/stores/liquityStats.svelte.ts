@@ -5,7 +5,7 @@ import type {
 	BoldYieldSource,
 	VaultStats
 } from '#lib/types/index.js';
-import { LIQUITY_STATS_URL } from '#lib/web3/env.js';
+import { LIQUITY_STATS_URL } from '#lib/internals/web3/env.js';
 import { fetchJson } from '#lib/utils/fetchJson.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import { parseEther } from 'viem';

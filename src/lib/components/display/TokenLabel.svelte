@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Address } from '#lib/types/index.js';
-	import { getAddressExplorerUrl } from '#lib/web3/explorer.js';
+	import { getAddressExplorerUrl } from '#lib/internals/web3/explorer.js';
 	import { shortAddress } from '#lib/utils/format.js';
 
 	// A token named by its own symbol() alone can pass for another: anyone

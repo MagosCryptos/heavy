@@ -1,5 +1,5 @@
 import { isAddress, isAddressEqual } from 'viem';
-import { SBOLD_VAULTS } from '../../config/sbold.js';
+import { SBOLD_VAULTS } from '../../../config/sbold.js';
 import type {
 	Address,
 	Branch,

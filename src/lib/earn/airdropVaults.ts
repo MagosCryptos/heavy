@@ -4,7 +4,7 @@
 // kept only on the list's own origin, the one the page's CSP lets images
 // load from (src/config/csp.ts).
 
-import { AIRDROP_VAULTS_URL } from '#lib/web3/env.js';
+import { AIRDROP_VAULTS_URL } from '#lib/internals/web3/env.js';
 import { expectArray, fetchJson } from '#lib/utils/fetchJson.js';
 import { httpsUrl } from '#lib/utils/safeUrl.js';
 

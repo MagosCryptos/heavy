@@ -1,7 +1,7 @@
 // Waiting for a step's transaction to mine, and reading what became of it.
 
 import { waitForTransactionReceipt } from '@wagmi/core';
-import { wagmiConfig } from '#lib/web3/index.js';
+import { wagmiConfig } from '#lib/internals/web3/index.js';
 
 /** What viem reports through onReplaced when a pending transaction is replaced. */
 interface TxReplacement {

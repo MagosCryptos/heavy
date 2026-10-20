@@ -12,7 +12,12 @@
 // 186 owners complete.
 
 import { readContract, readContracts } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, getProtocolContract, BRANCHES } from '#lib/web3/index.js';
+import {
+	wagmiConfig,
+	getBranchContract,
+	getProtocolContract,
+	BRANCHES
+} from '#lib/internals/web3/index.js';
 import { getDirectTroveId, getZapperTroveId } from '#lib/troves/ownerIndex.js';
 import { TROVE_STATUS_ACTIVE, TROVE_STATUS_ZOMBIE } from '#lib/troves/troveData.js';
 import type { Address, BranchId } from '#lib/types/index.js';

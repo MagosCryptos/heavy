@@ -1,6 +1,6 @@
-import { getBranchContract } from '#lib/web3/index.js';
-import { isWethBranch } from '#lib/web3/env.js';
-import { LeverageLSTZapper } from '#lib/abi/index.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
+import { isWethBranch } from '#lib/internals/web3/env.js';
+import { LeverageLSTZapper } from '#lib/internals/abi/index.js';
 import type { BranchId } from '#lib/types/index.js';
 
 /**

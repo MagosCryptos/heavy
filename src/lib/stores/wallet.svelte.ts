@@ -6,7 +6,7 @@ import {
 	rememberedConnection,
 	hasAuthorizedInjectedWallet,
 	type WalletStack
-} from '#lib/web3/index.js';
+} from '#lib/internals/web3/index.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import { shortAddress as short } from '#lib/utils/format.js';
 

@@ -6,7 +6,7 @@
 
 import { readContracts } from '@wagmi/core';
 import { erc20Abi } from 'viem';
-import { graphQuery } from '#lib/graphql/client.js';
+import { graphQuery } from '#lib/internals/graphql/client.js';
 import {
 	GOVERNANCE_GLOBAL_DATA,
 	GOVERNANCE_INITIATIVES_REGISTERED,
@@ -16,7 +16,7 @@ import {
 	type GovernanceInitiativesRegisteredResponse,
 	type UserAllocationHistoryResponse,
 	type TotalAllocationHistoryResponse
-} from '#lib/graphql/queries/governance.js';
+} from '#lib/internals/graphql/queries/governance.js';
 import type {
 	Address,
 	Initiative,
@@ -26,12 +26,12 @@ import type {
 	GovernanceState,
 	KnownInitiative
 } from '#lib/types/index.js';
-import { KNOWN_INITIATIVES_URL, LIQUITY_GOVERNANCE_URL } from '#lib/web3/env.js';
-import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
-import { requireResults } from '#lib/web3/results.js';
+import { KNOWN_INITIATIVES_URL, LIQUITY_GOVERNANCE_URL } from '#lib/internals/web3/env.js';
+import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
+import { requireResults } from '#lib/internals/web3/results.js';
 import { expectArray, expectRecord, fetchJson } from '#lib/utils/fetchJson.js';
 import { httpsUrl } from '#lib/utils/safeUrl.js';
-import { BribeInitiative } from '#lib/abi/index.js';
+import { BribeInitiative } from '#lib/internals/abi/index.js';
 import { fetchApiInitiatives } from './api.js';
 import { EPOCH_DURATION, initiativeStatusFromNumber } from './status.js';
 

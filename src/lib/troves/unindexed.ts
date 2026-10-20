@@ -6,8 +6,8 @@
 // the chain, the way the chain-only listing does it when the subgraph is down.
 
 import { readContracts } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
-import { isLiveTroveStatus, type Trove } from '#lib/graphql/index.js';
+import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/internals/web3/index.js';
+import { isLiveTroveStatus, type Trove } from '#lib/internals/graphql/index.js';
 import type { Address } from '#lib/types/index.js';
 import { findOwnerTroves, type OwnerTrove, type OwnerTroves } from './chainIndex.js';
 import { chainTargets, chainTrove, liveKey, readLive, troveIdHex, type LiveRead } from './live.js';

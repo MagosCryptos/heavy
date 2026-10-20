@@ -3,10 +3,10 @@
 
 import { getBlock, readContracts, signTypedData } from '@wagmi/core';
 import { BaseError, parseSignature, size, type Hex } from 'viem';
-import { Erc2612 } from '#lib/abi/index.js';
-import { wagmiConfig, CHAIN_CONFIG } from '#lib/web3/index.js';
+import { Erc2612 } from '#lib/internals/abi/index.js';
+import { wagmiConfig, CHAIN_CONFIG } from '#lib/internals/web3/index.js';
 // By module path, as write.ts does: the wallet's config signs
-import { loadedWalletConfig } from '#lib/web3/wallet/walletStack.js';
+import { loadedWalletConfig } from '#lib/internals/web3/wallet/walletStack.js';
 import type { Address } from '#lib/types/index.js';
 
 /** How long a permit stays valid, from the latest block: one day, as upstream. */

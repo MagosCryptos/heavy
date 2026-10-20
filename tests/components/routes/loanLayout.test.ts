@@ -289,7 +289,7 @@ describe('/loan: which loan it shows', () => {
 				configurable: true,
 				value: { writeText: async (value: string) => void written.push(value) }
 			});
-			const { BRANCHES } = await import('#lib/web3/env.js');
+			const { BRANCHES } = await import('#lib/internals/web3/env.js');
 			const target = await mountLayout('?coll=2&trove=6');
 			const links = [...target.querySelectorAll<HTMLAnchorElement>('.loan-links a')];
 

@@ -75,7 +75,7 @@ describe('graphQuery', () => {
 			FETCH_TIMEOUT_MS: 20
 		}));
 		vi.stubGlobal('fetch', hangingFetch());
-		const { graphQuery } = await import('#lib/graphql/client.js');
+		const { graphQuery } = await import('#lib/internals/graphql/client.js');
 
 		await expect(graphQuery('{ _meta { block { number } } }')).rejects.toMatchObject({
 			name: 'TimeoutError'

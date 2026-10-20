@@ -9,7 +9,7 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 }));
 
 const { readV1Stake, readV1StabilityPoolLqtyGain } = await import('#lib/legacy/v1.js');
-const { getProtocolContract } = await import('#lib/web3/index.js');
+const { getProtocolContract } = await import('#lib/internals/web3/index.js');
 
 beforeEach(() => {
 	readContract.mockReset().mockResolvedValue(7n);

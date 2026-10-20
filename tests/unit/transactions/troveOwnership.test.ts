@@ -53,7 +53,7 @@ describe('trove ownership', () => {
 			waitForTransactionReceipt: vi.fn()
 		}));
 
-		vi.doMock('#lib/web3/index.js', () => ({
+		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
@@ -70,7 +70,7 @@ describe('trove ownership', () => {
 
 	afterEach(() => {
 		vi.doUnmock('@wagmi/core');
-		vi.doUnmock('#lib/web3/index.js');
+		vi.doUnmock('#lib/internals/web3/index.js');
 	});
 
 	describe('assertTroveOwner', () => {

@@ -1,7 +1,7 @@
 // External explorer links for troves and addresses
 
 import type { Address, BranchId } from '#lib/types/index.js';
-import { CHAIN_CONFIG, getBranch } from '#lib/web3/env.js';
+import { CHAIN_CONFIG, getBranch } from '#lib/internals/web3/env.js';
 
 function explorerBase(): string {
 	return (CHAIN_CONFIG.blockExplorer?.url ?? 'https://etherscan.io').replace(/\/$/, '');

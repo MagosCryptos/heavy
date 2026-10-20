@@ -8,7 +8,7 @@ vi.mock('@wagmi/core', () => ({
 }));
 
 // Mock web3 module
-vi.mock('#lib/web3/index.js', () => ({
+vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {}
 }));
@@ -229,7 +229,7 @@ describe('RpcHealthStore Integration', () => {
 	describe('what the app’s own reads say', () => {
 		async function started(intervalMs = 10000) {
 			const rpcHealth = await importStore();
-			const status = await import('#lib/web3/rpcStatus.js');
+			const status = await import('#lib/internals/web3/rpcStatus.js');
 			return { rpcHealth, status, stop: rpcHealth.startAutoRefresh(intervalMs) };
 		}
 

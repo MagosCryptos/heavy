@@ -2,8 +2,8 @@
 
 import { readContracts } from '@wagmi/core';
 import type { Address, EarnPosition } from '#lib/types/index.js';
-import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/web3/index.js';
-import { requireResults } from '#lib/web3/results.js';
+import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/internals/web3/index.js';
+import { requireResults } from '#lib/internals/web3/results.js';
 
 /**
  * The account's deposit and gains in each branch's stability pool, zero

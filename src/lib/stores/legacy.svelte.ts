@@ -1,7 +1,7 @@
 // The connected account's positions on Liquity V2-Legacy, for the banner
 // that points them out and the /legacy page that winds them down
 
-import { isLegacyCheckEnabled } from '#lib/web3/env.js';
+import { isLegacyCheckEnabled } from '#lib/internals/web3/env.js';
 import {
 	hasLegacyPositions,
 	readLegacyPositions,

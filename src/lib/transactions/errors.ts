@@ -7,10 +7,10 @@ import {
 	UserRejectedRequestError,
 	type Abi
 } from 'viem';
-import { BorrowerOperations } from '#lib/abi/BorrowerOperations.js';
-import { TroveManager } from '#lib/abi/TroveManager.js';
-import { Governance } from '#lib/abi/Governance.js';
-import { BribeInitiative } from '#lib/abi/BribeInitiative.js';
+import { BorrowerOperations } from '#lib/internals/abi/BorrowerOperations.js';
+import { TroveManager } from '#lib/internals/abi/TroveManager.js';
+import { Governance } from '#lib/internals/abi/Governance.js';
+import { BribeInitiative } from '#lib/internals/abi/BribeInitiative.js';
 
 type AbiError = Extract<Abi[number], { type: 'error' }>;
 

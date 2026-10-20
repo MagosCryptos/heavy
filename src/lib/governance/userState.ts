@@ -3,8 +3,8 @@
 import { readContract, readContracts } from '@wagmi/core';
 import type { Abi } from 'viem';
 import type { Address, GovernanceUserState, UserAllocation } from '#lib/types/index.js';
-import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
-import { requireResults } from '#lib/web3/results.js';
+import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
+import { requireResults } from '#lib/internals/web3/results.js';
 
 // Precision of the voting-power share: shown to 4 decimals of a percent
 const SHARE_SCALE = 10n ** 12n;

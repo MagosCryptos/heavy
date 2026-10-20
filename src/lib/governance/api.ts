@@ -3,7 +3,7 @@
 // (the initiative list and the bribe check), and a vote asks again for its
 // reset list; they share one request instead of fetching it each time.
 
-import { LIQUITY_GOVERNANCE_URL } from '#lib/web3/env.js';
+import { LIQUITY_GOVERNANCE_URL } from '#lib/internals/web3/env.js';
 import { expectRecord, fetchJson } from '#lib/utils/fetchJson.js';
 
 interface ApiInitiative {

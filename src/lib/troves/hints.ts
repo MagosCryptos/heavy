@@ -4,7 +4,7 @@
 import { readContract } from '@wagmi/core';
 import type { BranchId } from '#lib/types/index.js';
 import type { Address } from '#lib/types/index.js';
-import { wagmiConfig, getBranchContract, getProtocolContract } from '#lib/web3/index.js';
+import { wagmiConfig, getBranchContract, getProtocolContract } from '#lib/internals/web3/index.js';
 import { getBatchInterestRate } from './troveData.js';
 
 /**

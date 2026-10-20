@@ -12,7 +12,7 @@ import { join } from 'path';
 // The build-time address check runs before the app's env module exists, and
 // the V2-Legacy code works on its own fixed mainnet deployment
 const EXEMPT = new Set([
-	'src/lib/web3/env.ts',
+	'src/lib/internals/web3/env.ts',
 	'src/config/addresses.ts',
 	'src/lib/transactions/flows/legacy.ts'
 ]);

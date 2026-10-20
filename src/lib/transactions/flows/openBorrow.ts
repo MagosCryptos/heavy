@@ -1,8 +1,8 @@
 // Open Borrow Position (Open Trove) flow
 
 import { zeroAddress } from 'viem';
-import { getBranchContract } from '#lib/web3/index.js';
-import { getBranch, isWethBranch } from '#lib/web3/env.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
+import { getBranch, isWethBranch } from '#lib/internals/web3/env.js';
 import { sendChecked } from '../write.js';
 import { getOpenTroveHints } from '#lib/troves/hints.js';
 import { approvalSteps } from '../approvals.js';

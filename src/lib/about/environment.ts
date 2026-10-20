@@ -19,8 +19,12 @@ import {
 	hasWalletConnectReadFallback,
 	isLegacyCheckEnabled,
 	isYboldEnabled
-} from '#lib/web3/env.js';
-import { ANY_HOST, readRpcOverride, readSubgraphOverride } from '#lib/web3/dataSourceOverride.js';
+} from '#lib/internals/web3/env.js';
+import {
+	ANY_HOST,
+	readRpcOverride,
+	readSubgraphOverride
+} from '#lib/internals/web3/dataSourceOverride.js';
 import type { Address, CollateralSymbol } from '#lib/types/index.js';
 
 /** A setting's value: an origin or address, on/off, or null when not set */

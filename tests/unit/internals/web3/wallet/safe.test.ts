@@ -3,14 +3,14 @@ import { decodeFunctionData, encodeFunctionResult, multicall3Abi, parseAbi, type
 
 // Live-getter mock so a test can toggle the configured URL (empty = feature off).
 const state = { url: 'https://safe.example/api' };
-vi.mock('#lib/web3/env.js', () => ({
+vi.mock('#lib/internals/web3/env.js', () => ({
 	get SAFE_API_URL() {
 		return state.url;
 	}
 }));
 
 const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11';
-vi.mock('#lib/web3/config.js', () => ({
+vi.mock('#lib/internals/web3/config.js', () => ({
 	wagmiConfig: { id: 'read-config' },
 	chain: { contracts: { multicall3: { address: MULTICALL3 } } }
 }));
@@ -22,7 +22,7 @@ const SAFE_ADDRESS = '0x1234567890123456789012345678901234567890' as const;
 const SAFE_TX_HASH = ('0x' + 'a'.repeat(64)) as `0x${string}`;
 const MINED_HASH = '0x' + '1'.repeat(64);
 const { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } =
-	await import('#lib/web3/wallet/safeMessages.js');
+	await import('#lib/internals/web3/wallet/safeMessages.js');
 
 function jsonResponse(body: unknown, status = 200): Response {
 	return {
@@ -88,7 +88,7 @@ describe('Safe support', () => {
 		});
 
 		async function isSafeAccount(address = SAFE_ADDRESS) {
-			const safe = await import('#lib/web3/wallet/safe.js');
+			const safe = await import('#lib/internals/web3/wallet/safe.js');
 			return safe.isSafeAccount(address);
 		}
 
@@ -185,7 +185,7 @@ describe('Safe support', () => {
 		});
 
 		async function isPlainAccount() {
-			const safe = await import('#lib/web3/wallet/safe.js');
+			const safe = await import('#lib/internals/web3/wallet/safe.js');
 			return safe.isPlainAccount(SAFE_ADDRESS);
 		}
 
@@ -216,7 +216,7 @@ describe('Safe support', () => {
 	describe('waitForSafeTransaction', () => {
 		it('resolves immediately when the transaction is already executed', async () => {
 			fetchMock.mockResolvedValueOnce(jsonResponse({ transactionHash: MINED_HASH }));
-			const { waitForSafeTransaction } = await import('#lib/web3/wallet/safe.js');
+			const { waitForSafeTransaction } = await import('#lib/internals/web3/wallet/safe.js');
 			expect(await waitForSafeTransaction(SAFE_TX_HASH)).toBe(MINED_HASH);
 		});
 
@@ -226,7 +226,7 @@ describe('Safe support', () => {
 				.mockResolvedValueOnce(jsonResponse({ transactionHash: null })) // pending
 				.mockRejectedValueOnce(new Error('network blip')) // transient
 				.mockResolvedValueOnce(jsonResponse({ transactionHash: MINED_HASH })); // executed
-			const { waitForSafeTransaction } = await import('#lib/web3/wallet/safe.js');
+			const { waitForSafeTransaction } = await import('#lib/internals/web3/wallet/safe.js');
 
 			const promise = waitForSafeTransaction(SAFE_TX_HASH);
 			// Drain the two 2s poll intervals.
@@ -238,7 +238,7 @@ describe('Safe support', () => {
 
 		it('throws when the URL is unset', async () => {
 			state.url = '';
-			const { waitForSafeTransaction } = await import('#lib/web3/wallet/safe.js');
+			const { waitForSafeTransaction } = await import('#lib/internals/web3/wallet/safe.js');
 			await expect(waitForSafeTransaction(SAFE_TX_HASH)).rejects.toThrow(/not configured/i);
 		});
 
@@ -246,7 +246,7 @@ describe('Safe support', () => {
 		it('stops polling once the signal aborts', async () => {
 			vi.useFakeTimers();
 			fetchMock.mockImplementation(async () => jsonResponse({ transactionHash: null }));
-			const { waitForSafeTransaction } = await import('#lib/web3/wallet/safe.js');
+			const { waitForSafeTransaction } = await import('#lib/internals/web3/wallet/safe.js');
 
 			const controller = new AbortController();
 			const outcome = waitForSafeTransaction(SAFE_TX_HASH, controller.signal).then(
@@ -273,7 +273,7 @@ describe('Safe support', () => {
 						init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
 					})
 			);
-			const { waitForSafeTransaction } = await import('#lib/web3/wallet/safe.js');
+			const { waitForSafeTransaction } = await import('#lib/internals/web3/wallet/safe.js');
 
 			const controller = new AbortController();
 			const outcome = waitForSafeTransaction(SAFE_TX_HASH, controller.signal).then(

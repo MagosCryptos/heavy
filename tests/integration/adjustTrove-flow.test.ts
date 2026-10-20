@@ -43,7 +43,7 @@ describe('AdjustTrove Flow Integration', () => {
 		}));
 
 		// Mock web3 module
-		vi.doMock('#lib/web3/index.js', () => ({
+		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			...placeholderContracts()
@@ -1049,7 +1049,7 @@ describe('AdjustTrove Flow Integration', () => {
 					waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 				}));
 
-				vi.doMock('#lib/web3/index.js', () => ({
+				vi.doMock('#lib/internals/web3/index.js', () => ({
 					wagmiConfig: {},
 					...placeholderContracts()
 				}));

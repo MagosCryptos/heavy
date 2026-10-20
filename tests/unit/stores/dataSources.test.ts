@@ -15,7 +15,7 @@ let takeDroppedRpcReason: ReturnType<typeof vi.fn>;
 
 async function loadStore(stored: string | null) {
 	vi.resetModules();
-	vi.doMock('#lib/web3/dataSourceOverride.js', () => ({
+	vi.doMock('#lib/internals/web3/dataSourceOverride.js', () => ({
 		readRpcOverride: () => stored,
 		readSubgraphOverride: () => null,
 		checkStoredRpc,
@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	vi.doUnmock('#lib/web3/dataSourceOverride.js');
+	vi.doUnmock('#lib/internals/web3/dataSourceOverride.js');
 	vi.resetModules();
 });
 

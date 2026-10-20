@@ -2,7 +2,7 @@
 
 import { readContracts } from '@wagmi/core';
 import { encodeAbiParameters, keccak256 } from 'viem';
-import { wagmiConfig, getBranchContract } from '#lib/web3/index.js';
+import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 
 // TroveManager.Status.nonExistent

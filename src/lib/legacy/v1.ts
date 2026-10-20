@@ -3,9 +3,9 @@
 // banner linking to the docs; neither can be moved from here.
 
 import { readContract } from '@wagmi/core';
-import { V1StabilityPool } from '#lib/abi/index.js';
+import { V1StabilityPool } from '#lib/internals/abi/index.js';
 import { V1_STABILITY_POOL } from '../../config/legacy.js';
-import { CHAIN_CONFIG, getProtocolContract, wagmiConfig } from '#lib/web3/index.js';
+import { CHAIN_CONFIG, getProtocolContract, wagmiConfig } from '#lib/internals/web3/index.js';
 import type { Address } from '#lib/types/index.js';
 
 /** Below this much unclaimed LQTY, the V1 Stability Pool banner stays hidden, as upstream */

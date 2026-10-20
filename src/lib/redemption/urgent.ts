@@ -6,7 +6,7 @@
 // urgent-redemption-utils to truncating bigint math (18 decimals).
 
 import { readContract, readContracts } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, getProtocolContract } from '#lib/web3/index.js';
+import { wagmiConfig, getBranchContract, getProtocolContract } from '#lib/internals/web3/index.js';
 import type { BranchId } from '#lib/types/index.js';
 
 const ONE = 10n ** 18n;

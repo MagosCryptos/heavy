@@ -8,7 +8,7 @@ import {
 import {
 	SAFE_EXECUTION_FAILED_MESSAGE,
 	SAFE_EXECUTION_MISSING_MESSAGE
-} from '#lib/web3/wallet/safeExecution.js';
+} from '#lib/internals/web3/wallet/safeExecution.js';
 
 /**
  * The decision a retry makes about a step that already has a transaction

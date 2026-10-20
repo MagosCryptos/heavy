@@ -9,8 +9,8 @@ import {
 	multicall3Abi,
 	type Hex
 } from 'viem';
-import { chain, readTransport, wagmiConfig } from '#lib/web3/config.js';
-import { subscribeRpcAnswers, subscribeRpcFailures } from '#lib/web3/rpcStatus.js';
+import { chain, readTransport, wagmiConfig } from '#lib/internals/web3/config.js';
+import { subscribeRpcAnswers, subscribeRpcFailures } from '#lib/internals/web3/rpcStatus.js';
 
 const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11';
 const TOKEN = '0x6B175474E89094C44Da98b954EedeAC495271d0F';
@@ -70,7 +70,7 @@ describe('chain', () => {
 
 describe('wagmiConfig (reads)', () => {
 	it('reads from the configured RPC first, with WalletConnect’s RPC as the fallback', async () => {
-		const { CHAIN_CONFIG } = await import('#lib/web3/env.js');
+		const { CHAIN_CONFIG } = await import('#lib/internals/web3/env.js');
 		const client = getClient(wagmiConfig, { chainId: chain.id });
 		const transports = (client?.transport as { transports?: { value?: { url?: string } }[] })
 			.transports;
@@ -98,7 +98,7 @@ describe('a stored RPC override', () => {
 
 	async function readUrls() {
 		vi.resetModules();
-		const config = await import('#lib/web3/config.js');
+		const config = await import('#lib/internals/web3/config.js');
 		const client = getClient(config.wagmiConfig, { chainId: config.chain.id });
 		const transports = (client?.transport as { transports?: { value?: { url?: string } }[] })
 			.transports;
@@ -131,7 +131,7 @@ describe('a stored RPC override', () => {
 describe('readTransport: what the RPC status hears', () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
-		vi.doUnmock('#lib/web3/env.js');
+		vi.doUnmock('#lib/internals/web3/env.js');
 		vi.resetModules();
 	});
 
@@ -173,12 +173,12 @@ describe('readTransport: what the RPC status hears', () => {
 
 	it('hears them with no fallback configured as well', async () => {
 		vi.resetModules();
-		vi.doMock('#lib/web3/env.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/web3/env.js')>()),
+		vi.doMock('#lib/internals/web3/env.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/web3/env.js')>()),
 			hasWalletConnectReadFallback: () => false
 		}));
-		const config = await import('#lib/web3/config.js');
-		const status = await import('#lib/web3/rpcStatus.js');
+		const config = await import('#lib/internals/web3/config.js');
+		const status = await import('#lib/internals/web3/rpcStatus.js');
 		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer('0x1')));
 		const answered = vi.fn();
 		const stop = status.subscribeRpcAnswers(answered);

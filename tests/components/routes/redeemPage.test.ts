@@ -83,8 +83,8 @@ describe('redeem page', () => {
 			...(await importOriginal<typeof import('#lib/redemption/simulation.js')>()),
 			simulateRedemption: mockSimulate
 		}));
-		vi.doMock('#lib/web3/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/web3/index.js')>()),
+		vi.doMock('#lib/internals/web3/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
 			readBoldBalance: vi.fn(() => readBalance())
 		}));
 	});
@@ -143,7 +143,7 @@ describe('redeem page', () => {
 			redeemButton(target).click();
 			await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
 
-			const web3 = await import('#lib/web3/index.js');
+			const web3 = await import('#lib/internals/web3/index.js');
 			const reads = vi.mocked(web3.readBoldBalance).mock.calls.length;
 			await landFlow(mockStartFlow.mock.calls[0]);
 
@@ -405,7 +405,7 @@ describe('redeem page', () => {
 			async () => {
 				connected = false;
 				const target = await mountPage();
-				const web3 = await import('#lib/web3/index.js');
+				const web3 = await import('#lib/internals/web3/index.js');
 				await vi.waitFor(() => expect(vi.mocked(web3.readBoldBalance)).toHaveBeenCalled());
 				setAmount(target, '1500');
 				await new Promise((resolve) => setTimeout(resolve, 100));
@@ -425,7 +425,7 @@ describe('redeem page', () => {
 					redeemable(100n * WAD);
 					const target = await mountPage();
 					setAmount(target, '100');
-					const web3 = await import('#lib/web3/index.js');
+					const web3 = await import('#lib/internals/web3/index.js');
 					await vi.waitFor(() => expect(mockSimulate).toHaveBeenCalledTimes(1), { timeout: 3000 });
 					const reads = vi.mocked(web3.readBoldBalance).mock.calls.length;
 

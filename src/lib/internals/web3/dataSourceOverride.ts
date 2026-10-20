@@ -15,7 +15,7 @@
 // checked against the chain at boot (dataSources store).
 
 import { PUBLIC_DATA_SOURCES_ANY_HOST, PUBLIC_SUBGRAPH_URL } from '$app/env/public';
-import { isAllowedRpcHost } from '../../config/rpcAllowList.js';
+import { isAllowedRpcHost } from '../../../config/rpcAllowList.js';
 import { FETCH_TIMEOUT_MS } from '#lib/utils/fetchJson.js';
 import { onSharedGatewayPath } from '#lib/utils/gatewayPath.js';
 

@@ -12,10 +12,10 @@ import {
 	LeverageLSTZapper,
 	LeverageWETHZapper,
 	StabilityPool
-} from '#lib/abi/index.js';
+} from '#lib/internals/abi/index.js';
 import { LEGACY } from '../../../config/legacy.js';
-import { wagmiConfig } from '#lib/web3/index.js';
-import { requireResults } from '#lib/web3/results.js';
+import { wagmiConfig } from '#lib/internals/web3/index.js';
+import { requireResults } from '#lib/internals/web3/results.js';
 import { LegacyRefusal, legacyCloseBlocker, readLegacyClose } from '#lib/legacy/positions.js';
 import { sendChecked } from '../write.js';
 import { approvalSteps } from '../approvals.js';

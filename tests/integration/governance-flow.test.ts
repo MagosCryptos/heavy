@@ -84,17 +84,17 @@ describe('Allocate Voting Power Flow Integration', () => {
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 		}));
 
-		vi.doMock('#lib/web3/index.js', () => ({
+		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			...placeholderContracts()
 		}));
 
-		vi.doMock('#lib/web3/env.js', () => ({
+		vi.doMock('#lib/internals/web3/env.js', () => ({
 			LIQUITY_GOVERNANCE_URL: ''
 		}));
 
-		vi.doMock('#lib/graphql/client.js', () => ({
+		vi.doMock('#lib/internals/graphql/client.js', () => ({
 			graphQuery: mockGraphqlRequest
 		}));
 	});

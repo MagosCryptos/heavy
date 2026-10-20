@@ -13,7 +13,7 @@ import {
 	reportingOutcomes,
 	subscribeRpcAnswers,
 	subscribeRpcFailures
-} from '#lib/web3/rpcStatus.js';
+} from '#lib/internals/web3/rpcStatus.js';
 
 const URL = 'https://rpc.example/';
 

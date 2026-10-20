@@ -7,7 +7,7 @@ import {
 	TROVES_BY_ACCOUNT,
 	troveBranch,
 	type TrovesByAccountResponse
-} from '#lib/graphql/index.js';
+} from '#lib/internals/graphql/index.js';
 import type { Address } from '#lib/types/index.js';
 import { findOwnerTroves } from './chainIndex.js';
 import {

@@ -14,7 +14,7 @@ import {
 	BRANCH_MCR,
 	BRANCH_BCR
 } from '#lib/utils/protocol/risk.js';
-import { BRANCHES } from '#lib/web3/env.js';
+import { BRANCHES } from '#lib/internals/web3/env.js';
 
 describe('Risk Utilities', () => {
 	describe('getLoanDetails', () => {

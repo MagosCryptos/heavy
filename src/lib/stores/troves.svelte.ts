@@ -5,7 +5,7 @@ import {
 	troveBranch,
 	type Trove,
 	type TrovesByAccountResponse
-} from '#lib/graphql/index.js';
+} from '#lib/internals/graphql/index.js';
 import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 import type { Address, BranchId } from '#lib/types/index.js';

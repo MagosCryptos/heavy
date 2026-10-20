@@ -8,8 +8,8 @@ import {
 	readSubgraphOverride,
 	reloadPage,
 	takeDroppedRpcReason
-} from '#lib/web3/dataSourceOverride.js';
-import { CHAIN_CONFIG } from '#lib/web3/env.js';
+} from '#lib/internals/web3/dataSourceOverride.js';
+import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 
 class DataSourcesStore {
 	open = $state(false);

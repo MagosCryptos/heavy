@@ -1,7 +1,7 @@
 // Links from the transaction modal back into the app
 
 import type { BranchId } from '#lib/types/index.js';
-import { getBranch } from '#lib/web3/env.js';
+import { getBranch } from '#lib/internals/web3/env.js';
 import type { TxFlowLink } from './types.js';
 
 /**

@@ -13,7 +13,7 @@ import {
 	protocolAbis,
 	type BranchContractName,
 	type ProtocolContractName
-} from '#lib/web3/abis.js';
+} from '#lib/internals/web3/abis.js';
 
 /** The real ABI of the contract the app's getters would return for `contractName` */
 export function realAbi(contractName: string): Abi | readonly unknown[] {
@@ -71,7 +71,7 @@ export function contractAddress(contractName: string, branchId?: number): Addres
 }
 
 /**
- * `getBranchContract` and `getProtocolContract` for a `#lib/web3/index.js`
+ * `getBranchContract` and `getProtocolContract` for a `#lib/internals/web3/index.js`
  * mock: placeholder addresses, the real ABIs. Spread the result into the
  * mock: `...placeholderContracts()`.
  */

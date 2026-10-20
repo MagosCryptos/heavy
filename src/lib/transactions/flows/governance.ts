@@ -2,11 +2,11 @@ import type { Address } from '#lib/types/index.js';
 import { defineFlow } from '../defineFlow.js';
 import { allocationArgs } from '../allocationArgs.js';
 import type { AllocateVotingPowerRequest, ClaimBribesRequest, TxStepDefinition } from '../types.js';
-import { wagmiConfig, getProtocolContract } from '#lib/web3/index.js';
+import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
 import { sendChecked } from '../write.js';
 import { estimateGas } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
-import { BribeInitiative, Governance as GovernanceAbi } from '#lib/abi/index.js';
+import { BribeInitiative, Governance as GovernanceAbi } from '#lib/internals/abi/index.js';
 import { readInitiativeCandidates } from '#lib/governance/readers.js';
 import { readUserAllocations } from '#lib/governance/userState.js';
 

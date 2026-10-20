@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { GovernanceState, Initiative } from '#lib/types/index.js';
-import { SAFE_UNSUPPORTED_MESSAGE } from '#lib/web3/wallet/safeMessages.js';
+import { SAFE_UNSUPPORTED_MESSAGE } from '#lib/internals/web3/wallet/safeMessages.js';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 

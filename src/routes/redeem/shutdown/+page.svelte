@@ -26,7 +26,7 @@
 		URGENT_SLIPPAGE_MAX_PERCENT
 	} from '#lib/redemption/urgent.js';
 	import { RedeemAmount } from '#lib/forms/redeemAmount.svelte.js';
-	import { isWethBranch } from '#lib/web3/env.js';
+	import { isWethBranch } from '#lib/internals/web3/env.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { formatEther } from 'viem';
 	import { poll } from '#lib/utils/reactive/poll.js';

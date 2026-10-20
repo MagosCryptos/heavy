@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { invalidate } from '#lib/utils/reactive/invalidation.js';
 import { troves } from '#lib/stores/troves.svelte.js';
-import { graphQuery, isLiveTroveStatus } from '#lib/graphql/index.js';
-import type { Trove, TrovesByAccountResponse } from '#lib/graphql/index.js';
+import { graphQuery, isLiveTroveStatus } from '#lib/internals/graphql/index.js';
+import type { Trove, TrovesByAccountResponse } from '#lib/internals/graphql/index.js';
 import { parse, print } from 'graphql';
 
 // Mock the graphql client
-vi.mock('#lib/graphql/index.js', async (importOriginal) => {
-	const original = await importOriginal<typeof import('#lib/graphql/index.js')>();
+vi.mock('#lib/internals/graphql/index.js', async (importOriginal) => {
+	const original = await importOriginal<typeof import('#lib/internals/graphql/index.js')>();
 	return {
 		...original,
 		graphQuery: vi.fn()
@@ -1083,7 +1083,7 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 
 describe('GraphQL integration', () => {
 	it('isSubgraphConfigured returns true when URL is set', async () => {
-		const { isSubgraphConfigured } = await import('#lib/graphql/index.js');
+		const { isSubgraphConfigured } = await import('#lib/internals/graphql/index.js');
 		expect(isSubgraphConfigured()).toBe(true);
 	});
 

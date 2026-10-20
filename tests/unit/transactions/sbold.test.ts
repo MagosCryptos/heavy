@@ -75,7 +75,7 @@ describe('sBOLD flows', () => {
 		it("reads the account's BOLD allowance to the vault", async () => {
 			vaultAnswers({ allowance: AMOUNT - 1n });
 			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
-			const { getProtocolContract } = await import('#lib/web3/index.js');
+			const { getProtocolContract } = await import('#lib/internals/web3/index.js');
 
 			await getSboldDepositSteps(request);
 
@@ -109,7 +109,7 @@ describe('sBOLD flows', () => {
 		it('approves exactly the deposit amount to the vault, then deposits it', async () => {
 			vaultAnswers({ allowance: 0n, previewDeposit: SHARES });
 			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
-			const { getProtocolContract } = await import('#lib/web3/index.js');
+			const { getProtocolContract } = await import('#lib/internals/web3/index.js');
 
 			const steps = await getSboldDepositSteps(request);
 			expect(steps.map((s) => s.id)).toEqual(['approve', 'deposit']);
