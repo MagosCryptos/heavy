@@ -14,8 +14,7 @@
 		type StakeLqtyRequest,
 		type UnstakeLqtyRequest
 	} from '#lib/transactions/index.js';
-	import { readLqtyBalance } from '#lib/internals/web3/index.js';
-	import { walletValue } from '#lib/forms/walletValue.svelte.js';
+	import { walletLqtyBalance } from '#lib/forms/balances.svelte.js';
 	import {
 		exceedsBalance,
 		insufficientBalanceMessage,
@@ -46,7 +45,7 @@
 	// User's LQTY wallet balance feeds the stake max. Refreshed after a
 	// stake/unstake: wallet.address is unchanged by a stake, so it can't trigger
 	// the reload on its own and 'Available Balance' would stay pre-transaction.
-	const lqtyBalance = walletValue('fetch LQTY balance', readLqtyBalance, 'balances');
+	const lqtyBalance = walletLqtyBalance();
 
 	const stakedLqty = $derived(governance.userState?.stakedLQTY ?? 0n);
 

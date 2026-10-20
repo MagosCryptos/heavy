@@ -20,7 +20,7 @@
 	import { toFloat } from '#lib/utils/decimal.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
-	import { readBoldBalance } from '#lib/internals/web3/index.js';
+	import { readBoldBalance, walletBoldBalance } from '#lib/forms/balances.svelte.js';
 	import { isWethBranch } from '#lib/chain/deployment.js';
 	import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol/constants.js';
 	import { formatEther } from 'viem';
@@ -148,13 +148,10 @@
 	// little more than the debt on screen: 0.1%, days of interest at usual
 	// rates. Short of it, an ETH-branch close would pay for its approval and
 	// then revert.
-	const boldBalance = new AsyncValue(
-		() => {
-			const account = wallet.address;
-			return account && hasTrove && !repayFromCollateral ? () => readBoldBalance(account) : null;
-		},
-		{ label: 'fetch BOLD balance' }
-	);
+	const boldBalance = walletBoldBalance({
+		when: () => hasTrove && !repayFromCollateral,
+		invalidatedBy: null
+	});
 	const withBuffer = (debt: bigint) => debt + debt / 1000n;
 	const boldNeeded = $derived(latestDebt !== null ? withBuffer(latestDebt.entireDebt) : null);
 	const boldShort = $derived(

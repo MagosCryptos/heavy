@@ -5,9 +5,9 @@
 // a form initialises, as an AsyncValue is, since one of them holds one.
 
 import { wallet } from '#lib/stores/index.js';
-import { readCollateralBalance } from '#lib/internals/web3/index.js';
 import { isWethBranch } from '#lib/internals/web3/env.js';
-import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+import type { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+import { walletCollateralBalance } from './balances.svelte.js';
 import {
 	parseDecimal,
 	parseRatePercent,
@@ -48,14 +48,7 @@ export class CollateralDeposit {
 		// Native ETH in and out, through the WETH zapper
 		const nativeEth = $derived(isWethBranch(inputs.branchId()));
 
-		this.balance = new AsyncValue(
-			() => {
-				const account = wallet.address;
-				const branchId = inputs.branchId();
-				return account ? () => readCollateralBalance(branchId, account) : null;
-			},
-			{ label: 'fetch collateral balance', invalidatedBy: 'balances' }
-		);
+		this.balance = walletCollateralBalance(inputs.branchId);
 		this.max = $derived(maxDepositInput(this.balance.current, nativeEth));
 		this.error = $derived(
 			depositError({

@@ -31,8 +31,7 @@
 		type EarnCompoundRequest
 	} from '#lib/transactions/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
-	import { readBoldBalance } from '#lib/internals/web3/index.js';
-	import { walletValue } from '#lib/forms/walletValue.svelte.js';
+	import { walletBoldBalance } from '#lib/forms/balances.svelte.js';
 	import { findBranch } from '#lib/chain/deployment.js';
 	import {
 		exceedsBalance,
@@ -78,7 +77,7 @@
 
 	// User's BOLD balance backs the deposit Max button and its ceiling; read
 	// again after a transaction, so Max never serves a stale balance.
-	const boldBalance = walletValue('fetch BOLD balance', readBoldBalance, 'balances');
+	const boldBalance = walletBoldBalance();
 
 	// What the user typed, parsed exactly; null when it isn't a number
 	const depositWei = $derived(parseDecimal(depositAmount));

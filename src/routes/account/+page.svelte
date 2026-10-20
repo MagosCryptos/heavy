@@ -15,7 +15,7 @@
 		FlowAction,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
-	import { readTokenBalances } from '#lib/internals/web3/index.js';
+	import { accountTokenBalances } from '#lib/forms/balances.svelte.js';
 	import { BRANCHES } from '#lib/chain/deployment.js';
 	import { isLiveTroveStatus } from '#lib/troves/loan.js';
 	import type { Loan } from '#lib/troves/loan.js';
@@ -56,10 +56,7 @@
 		return shown && enabled ? () => load(shown) : null;
 	}
 
-	const balances = new AsyncValue(() => forAccount(readTokenBalances), {
-		label: 'load token balances',
-		invalidatedBy: 'balances'
-	});
+	const balances = accountTokenBalances(() => account);
 	const surplus = new AsyncValue(() => forAccount(readSurplus), {
 		label: 'load claimable collateral',
 		invalidatedBy: 'loans'

@@ -22,7 +22,7 @@
 		MIN_DEBT_BOLD
 	} from '#lib/validation/position.js';
 	import { exceedsBalance, insufficientBalanceMessage } from '#lib/validation/balance.js';
-	import { readBoldBalance, readCollateralBalance } from '#lib/internals/web3/index.js';
+	import { walletBoldBalance, walletCollateralBalance } from '#lib/forms/balances.svelte.js';
 	import {
 		txContext,
 		FlowAction,
@@ -185,23 +185,11 @@
 
 	// What the change takes from the wallet: the collateral added (ETH on the
 	// ETH branch, which the zapper wraps), or the BOLD repaid
-	const collateralBalance = new AsyncValue(
-		() => {
-			const account = wallet.address;
-			const bid = loan.branchId;
-			return account && hasTrove && mode === 'add'
-				? () => readCollateralBalance(bid, account)
-				: null;
-		},
-		{ label: 'fetch collateral balance', invalidatedBy: 'balances' }
+	const collateralBalance = walletCollateralBalance(
+		() => loan.branchId,
+		() => hasTrove && mode === 'add'
 	);
-	const boldBalance = new AsyncValue(
-		() => {
-			const account = wallet.address;
-			return account && hasTrove && mode === 'remove' ? () => readBoldBalance(account) : null;
-		},
-		{ label: 'fetch BOLD balance', invalidatedBy: 'balances' }
-	);
+	const boldBalance = walletBoldBalance({ when: () => hasTrove && mode === 'remove' });
 
 	const collateralError = $derived.by(() => {
 		if (isInvalidNumber(collateralAmount)) return INVALID_NUMBER_MESSAGE;
