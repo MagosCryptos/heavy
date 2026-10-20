@@ -14,7 +14,6 @@
 		type UrgentRedemptionRequest
 	} from '#lib/transactions/index.js';
 	import {
-		fetchRedeemableTroves,
 		addICRToTroves,
 		selectOptimalTroves,
 		selectTrovesById,
@@ -26,8 +25,8 @@
 		URGENT_SLIPPAGE_MAX_PERCENT
 	} from '#lib/redemption/urgent.js';
 	import { RedeemAmount } from '#lib/models/redeemAmount.svelte.js';
+	import { redeemableTroves as readRedeemableTroves } from '#lib/models/redemption.svelte.js';
 	import { isWethBranch } from '#lib/chain/deployment.js';
-	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { formatEther } from 'viem';
 	import { poll } from '#lib/utils/reactive/poll.js';
 
@@ -91,13 +90,7 @@
 	// until the new one lands (and keeps it if the refresh fails); a branch
 	// switch clears it, so one branch's troves are never offered for
 	// selection under another branch's tab.
-	const redeemable = new AsyncValue(
-		() => {
-			const branchId = activeBranch?.branchId;
-			return branchId === undefined ? null : () => fetchRedeemableTroves(branchId);
-		},
-		{ label: 'fetch redeemable troves', invalidatedBy: 'branches' }
-	);
+	const redeemable = readRedeemableTroves(() => activeBranch?.branchId);
 	const redeemableTroves = $derived(redeemable.current ?? []);
 	const trovesState = $derived(
 		redeemable.loading ? 'loading' : redeemable.failed ? 'error' : 'idle'

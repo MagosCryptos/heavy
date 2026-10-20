@@ -182,9 +182,11 @@ describe('Urgent Redemption Flow Integration', () => {
 		}
 
 		const fetchTroves = async (
-			...args: Parameters<typeof import('#lib/redemption/urgent.js').fetchRedeemableTroves>
+			...args: Parameters<
+				typeof import('#lib/redemption/redeemableTroves.js').fetchRedeemableTroves
+			>
 		) => {
-			const { fetchRedeemableTroves } = await import('#lib/redemption/urgent.js');
+			const { fetchRedeemableTroves } = await import('#lib/redemption/redeemableTroves.js');
 			return fetchRedeemableTroves(...args);
 		};
 

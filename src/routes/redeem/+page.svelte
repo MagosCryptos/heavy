@@ -12,17 +12,12 @@
 		type RedeemBoldRequest
 	} from '#lib/transactions/index.js';
 	import {
-		simulateRedemption,
 		redemptionRateToPercent,
 		REDEMPTION_MAX_ITERATIONS_PER_COLL,
 		REDEMPTION_SLIPPAGE_TOLERANCE
 	} from '#lib/redemption/simulation.js';
-	import {
-		simulationFor,
-		planRedemption,
-		canSubmitRedemption,
-		type RedemptionQuote
-	} from '#lib/redemption/quote.js';
+	import { simulationFor, planRedemption, canSubmitRedemption } from '#lib/redemption/quote.js';
+	import { RedemptionSimulator } from '#lib/models/redemption.svelte.js';
 	import { RedeemAmount } from '#lib/models/redeemAmount.svelte.js';
 	import { BRANCHES } from '#lib/chain/deployment.js';
 	import { formatEther } from 'viem';
@@ -58,57 +53,16 @@
 		}, QUOTE_REFRESH_MS)
 	);
 
-	// Redemption simulation via RedemptionHelper.truncateRedemption:
-	// routing across branches, effective fee, and truncation. The quote
-	// records the inputs it was computed for; `simulation` only exposes it
-	// while those inputs are still current, so a submit can never pair a new
-	// amount with floors and fee from an older simulation.
-	let quote = $state<RedemptionQuote | null>(null);
-	let simulationState = $state<'idle' | 'loading' | 'error'>('idle');
-	let simulationSeq = 0;
-	let appliedSeq = 0;
-
-	$effect(() => {
-		void refreshTick;
-		const amount = redeemInput.amount;
-		const iterations = maxIterationsPerCollateral;
-		const seq = ++simulationSeq;
-
-		if (amount === 0n) {
-			quote = null;
-			simulationState = 'idle';
-			return;
-		}
-
-		simulationState = 'loading';
-		const timer = setTimeout(async () => {
-			try {
-				const result = await simulateRedemption(amount, iterations);
-				// Accept any result that is fresher than the applied quote and
-				// still matches the current inputs — a slow response can
-				// outlive the next 12s refresh tick and remain perfectly valid
-				if (
-					seq > appliedSeq &&
-					amount === redeemInput.amount &&
-					iterations === maxIterationsPerCollateral
-				) {
-					appliedSeq = seq;
-					quote = { amount, iterations, simulation: result };
-					simulationState = 'idle';
-				}
-			} catch (error) {
-				console.error('Redemption simulation failed:', error);
-				if (seq === simulationSeq) {
-					quote = null;
-					simulationState = 'error';
-				}
-			}
-		}, 300);
-
-		return () => clearTimeout(timer);
+	// The simulation of the amount typed, kept with the inputs it was taken for
+	const simulator = new RedemptionSimulator({
+		amount: () => redeemInput.amount,
+		iterations: () => maxIterationsPerCollateral,
+		tick: () => refreshTick
 	});
 
-	const simulation = $derived(simulationFor(quote, redeemInput.amount, maxIterationsPerCollateral));
+	const simulation = $derived(
+		simulationFor(simulator.quote, redeemInput.amount, maxIterationsPerCollateral)
+	);
 	// The amount sent (capped when the iteration limit truncates), and whether
 	// anything is redeemable at all
 	const plan = $derived(
@@ -229,7 +183,7 @@
 			</Alert>
 		{/if}
 
-		{#if simulationState === 'error'}
+		{#if simulator.state === 'error'}
 			<Alert variant="warning" title="Simulation Unavailable">
 				The redemption preview could not be simulated. Redemptions are disabled until the preview is
 				available, as it provides your slippage protection.
@@ -278,7 +232,7 @@
 
 				{#if simulation === null}
 					<span class="breakdown-label">
-						{simulationState === 'loading' ? 'Simulating redemption…' : 'Preview unavailable'}
+						{simulator.state === 'loading' ? 'Simulating redemption…' : 'Preview unavailable'}
 					</span>
 				{:else}
 					<div class="collateral-breakdown">

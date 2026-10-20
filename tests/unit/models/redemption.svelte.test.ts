@@ -1,0 +1,253 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { flushSync } from 'svelte';
+import type { BranchId } from '#lib/types/index.js';
+import { invalidate } from '#lib/utils/reactive/invalidation.js';
+
+/**
+ * The redemption simulation the redeem page shows. The page is tested through
+ * the DOM; these pin the rules for which result may land: a slow one that
+ * outlives a refresh tick still counts, an older one never lands over a newer
+ * one, and one for inputs that have since changed is dropped.
+ */
+
+const E18 = 10n ** 18n;
+
+const simulateRedemption = vi.hoisted(() => vi.fn());
+const fetchRedeemableTroves = vi.hoisted(() => vi.fn());
+vi.mock('#lib/redemption/truncate.js', () => ({ simulateRedemption }));
+vi.mock('#lib/redemption/redeemableTroves.js', () => ({ fetchRedeemableTroves }));
+
+const { RedemptionSimulator, redeemableTroves } = await import('#lib/models/redemption.svelte.js');
+
+const simulation = (feePct: bigint) => ({ truncatedBold: 1n, feePct, collRedeemed: [2n] });
+
+/** A simulation the test settles by hand */
+function deferred() {
+	let resolve!: (value: ReturnType<typeof simulation>) => void;
+	let reject!: (error: Error) => void;
+	const promise = new Promise<ReturnType<typeof simulation>>((res, rej) => {
+		resolve = res;
+		reject = rej;
+	});
+	return { promise, resolve, reject };
+}
+
+const inputs = $state({
+	amount: 0n,
+	iterations: 25,
+	tick: 0,
+	branch: undefined as BranchId | undefined
+});
+
+let destroy: (() => void) | undefined;
+afterEach(() => {
+	destroy?.();
+	destroy = undefined;
+	vi.useRealTimers();
+});
+
+const DEBOUNCE_MS = 300;
+const wait = (ms = DEBOUNCE_MS) => vi.advanceTimersByTimeAsync(ms);
+
+function createSimulator() {
+	let simulator!: InstanceType<typeof RedemptionSimulator>;
+	destroy = $effect.root(() => {
+		simulator = new RedemptionSimulator({
+			amount: () => inputs.amount,
+			iterations: () => inputs.iterations,
+			tick: () => inputs.tick
+		});
+	});
+	flushSync();
+	return simulator;
+}
+
+beforeEach(() => {
+	vi.useFakeTimers();
+	vi.clearAllMocks();
+	inputs.amount = 0n;
+	inputs.iterations = 25;
+	inputs.tick = 0;
+	inputs.branch = undefined;
+	simulateRedemption.mockResolvedValue(simulation(5n));
+});
+
+describe('RedemptionSimulator', () => {
+	it('has nothing to simulate for an amount of 0', async () => {
+		const simulator = createSimulator();
+		await wait();
+
+		expect(simulator.quote).toBe(null);
+		expect(simulator.state).toBe('idle');
+		expect(simulateRedemption).not.toHaveBeenCalled();
+	});
+
+	it('waits for typing to stop, then keeps the simulation with the inputs it was taken for', async () => {
+		inputs.amount = 100n * E18;
+		inputs.iterations = 12;
+		const simulator = createSimulator();
+
+		expect(simulator.state).toBe('loading');
+		await wait(DEBOUNCE_MS - 50);
+		expect(simulateRedemption).not.toHaveBeenCalled();
+
+		await wait(100);
+		expect(simulateRedemption).toHaveBeenCalledWith(100n * E18, 12);
+		expect(simulator.state).toBe('idle');
+		expect(simulator.quote).toEqual({
+			amount: 100n * E18,
+			iterations: 12,
+			simulation: simulation(5n)
+		});
+	});
+
+	it('takes the simulation again on a refresh tick', async () => {
+		inputs.amount = 100n * E18;
+		createSimulator();
+		await wait();
+		expect(simulateRedemption).toHaveBeenCalledTimes(1);
+
+		inputs.tick += 1;
+		flushSync();
+		await wait();
+
+		expect(simulateRedemption).toHaveBeenCalledTimes(2);
+	});
+
+	it('still takes a slow result that outlived a refresh tick, while its inputs match', async () => {
+		inputs.amount = 100n * E18;
+		const slow = deferred();
+		simulateRedemption.mockReturnValueOnce(slow.promise).mockResolvedValue(simulation(9n));
+		const simulator = createSimulator();
+		await wait();
+
+		inputs.tick += 1;
+		flushSync();
+		simulateRedemption.mockReturnValueOnce(new Promise(() => {}));
+		await wait();
+
+		slow.resolve(simulation(7n));
+		await wait(0);
+
+		expect(simulator.quote?.simulation).toEqual(simulation(7n));
+	});
+
+	it('does not let an older result land over a newer one', async () => {
+		inputs.amount = 100n * E18;
+		const older = deferred();
+		const newer = deferred();
+		simulateRedemption.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+		const simulator = createSimulator();
+		await wait();
+
+		inputs.tick += 1;
+		flushSync();
+		await wait();
+
+		newer.resolve(simulation(8n));
+		await wait(0);
+		older.resolve(simulation(7n));
+		await wait(0);
+
+		expect(simulator.quote?.simulation).toEqual(simulation(8n));
+	});
+
+	it('drops a result for an amount that has since changed', async () => {
+		inputs.amount = 100n * E18;
+		const first = deferred();
+		simulateRedemption.mockReturnValueOnce(first.promise);
+		const simulator = createSimulator();
+		await wait();
+
+		inputs.amount = 200n * E18;
+		flushSync();
+		first.resolve(simulation(7n));
+		await wait(0);
+
+		expect(simulator.quote).toBe(null);
+		expect(simulator.state).toBe('loading');
+	});
+
+	it('drops a result for an iteration limit that has since changed', async () => {
+		inputs.amount = 100n * E18;
+		const first = deferred();
+		simulateRedemption.mockReturnValueOnce(first.promise);
+		const simulator = createSimulator();
+		await wait();
+
+		inputs.iterations = 10;
+		flushSync();
+		first.resolve(simulation(7n));
+		await wait(0);
+
+		expect(simulator.quote).toBe(null);
+	});
+
+	it('reports a failed simulation, but not one that a newer simulation has replaced', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		inputs.amount = 100n * E18;
+		const older = deferred();
+		const newer = deferred();
+		simulateRedemption.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+		const simulator = createSimulator();
+		await wait();
+
+		inputs.tick += 1;
+		flushSync();
+		await wait();
+
+		older.reject(new Error('rpc'));
+		await wait(0);
+		expect(simulator.state).toBe('loading');
+
+		newer.reject(new Error('rpc'));
+		await wait(0);
+		expect(simulator.state).toBe('error');
+		expect(simulator.quote).toBe(null);
+		error.mockRestore();
+	});
+});
+
+describe('redeemableTroves', () => {
+	let troves: ReturnType<typeof redeemableTroves>;
+
+	beforeEach(() => {
+		fetchRedeemableTroves.mockResolvedValue([{ troveId: 1n }]);
+	});
+
+	function create() {
+		destroy = $effect.root(() => {
+			troves = redeemableTroves(() => inputs.branch);
+		});
+		flushSync();
+	}
+
+	it('reads nothing while no branch is chosen', async () => {
+		create();
+		await wait(0);
+
+		expect(fetchRedeemableTroves).not.toHaveBeenCalled();
+		expect(troves.current).toBe(null);
+	});
+
+	it('reads them again after a transaction changes the branches', async () => {
+		inputs.branch = 2;
+		create();
+		await wait(0);
+		fetchRedeemableTroves.mockClear();
+
+		invalidate(['branches']);
+		await wait(0);
+
+		expect(fetchRedeemableTroves).toHaveBeenCalledWith(2);
+	});
+
+	it("reads the chosen branch's troves", async () => {
+		inputs.branch = 2;
+		create();
+		await wait(0);
+
+		expect(fetchRedeemableTroves).toHaveBeenCalledWith(2);
+		expect(troves.current).toEqual([{ troveId: 1n }]);
+	});
+});
