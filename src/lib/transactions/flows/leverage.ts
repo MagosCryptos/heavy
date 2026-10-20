@@ -5,7 +5,7 @@ import { getBranchContract, getBranch } from '#lib/web3/index.js';
 import { isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write.js';
 import type { BranchId } from '#lib/types/index.js';
-import { getOpenTroveHints } from '../hints.js';
+import { getOpenTroveHints } from '#lib/troves/hints.js';
 import { approvalSteps } from '../approvals.js';
 import { getLeverageZapper } from '../zapper.js';
 import { withOwnerIndexRetry } from '../retry.js';

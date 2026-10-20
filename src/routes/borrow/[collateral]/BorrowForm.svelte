@@ -18,9 +18,9 @@
 		txContext,
 		FlowAction,
 		openBorrowFlow,
-		predictOpenUpfrontFeeFor,
 		type OpenBorrowRequest
 	} from '#lib/transactions/index.js';
+	import { predictOpenUpfrontFeeFor } from '#lib/troves/fees.js';
 	import { CollateralDeposit, RateChoice } from '#lib/forms/openLoan.svelte.js';
 	import { findBranch } from '#lib/web3/env.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';

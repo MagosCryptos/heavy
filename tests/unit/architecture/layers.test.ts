@@ -32,6 +32,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 	sbold: ['abi', 'types', 'utils', 'web3'],
 	legacy: ['abi', 'types', 'utils', 'web3'],
 	troves: ['graphql', 'types', 'utils', 'web3'],
+	redemption: ['types', 'web3'],
 	stores: ['earn', 'governance', 'graphql', 'legacy', 'sbold', 'troves', 'types', 'utils', 'web3'],
 	transactions: [
 		'abi',

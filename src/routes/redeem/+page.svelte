@@ -9,16 +9,20 @@
 		txContext,
 		FlowAction,
 		redeemBoldFlow,
+		type RedeemBoldRequest
+	} from '#lib/transactions/index.js';
+	import {
 		simulateRedemption,
 		redemptionRateToPercent,
+		REDEMPTION_MAX_ITERATIONS_PER_COLL,
+		REDEMPTION_SLIPPAGE_TOLERANCE
+	} from '#lib/redemption/simulation.js';
+	import {
 		simulationFor,
 		planRedemption,
 		canSubmitRedemption,
-		REDEMPTION_MAX_ITERATIONS_PER_COLL,
-		REDEMPTION_SLIPPAGE_TOLERANCE,
-		type RedeemBoldRequest,
 		type RedemptionQuote
-	} from '#lib/transactions/index.js';
+	} from '#lib/redemption/quote.js';
 	import { RedeemAmount } from '#lib/forms/redeemAmount.svelte.js';
 	import { BRANCHES } from '#lib/web3/env.js';
 	import { formatEther } from 'viem';

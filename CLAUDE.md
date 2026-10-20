@@ -35,7 +35,7 @@ bun run lint         # Check formatting only, writes nothing
 # Testing
 bun run test         # Run vitest in watch mode
 bun run test:run     # Run tests once
-bun run test:run -- tests/unit/transactions/hints.test.ts  # Run single test file
+bun run test:run -- tests/unit/troves/hints.test.ts  # Run single test file
 bun run test:coverage  # Run once with a v8 coverage report over src/ (untested files show up too)
 bun run e2e          # Browser tests against build/ (Playwright; run bun run build first)
 ```
@@ -77,7 +77,6 @@ Multi-step transaction flows with approval handling:
 - `flowAction.svelte.ts` - `FlowAction`: a form's submit (see Key Patterns)
 - `allocationArgs.ts` - The three lists `allocateLQTY` takes, one entry per initiative at the same position, built from `InitiativeAllocation` records (an initiative, `for` or `against`, an amount): a request and an unstake's re-vote carry the records, never the lists, so they can't differ in length, and an allocation of 0 (which the contract rejects as "voting nothing") is left out
 - A flow's `invalidates` - Which kinds of data (`DataTag`: balances, loans, branches, earn, stake, sbold, legacy) the flow changes; `defineFlow` requires it, so a flow added without it fails `bun run check`. `txContext` invalidates them when the flow succeeds (see Starting a Flow)
-- `hints.ts` - Sorted trove hint calculations for insertions
 - `approvals.ts` - `approvalSteps`: the step that approves a spender for exactly the amount the next step spends, or none when the allowance already covers it
 - `zapper.ts` - `getLeverageZapper`: the branch's zapper (WETH on the ETH branch, LST on the others), which a plain borrow opens through as well as a leveraged one
 - `permit.ts` - EIP-2612 permit signing. Staking LQTY from a plain account (no code, or an EIP-7702 delegation: `isPlainAccount` in `web3/safe.ts`) is one "Sign & stake" step, `depositLQTYViaPermit`; other accounts, and a wallet whose signature LQTY can't check, deploy the proxy, approve and stake
@@ -147,7 +146,7 @@ The subgraph says which troves exist and the chain says what they hold now. `loa
 
 The subgraph can be behind the chain: `unindexed.ts` compares the listed count with the TroveNFT balance and completes a short list from the chain (`unindexedCount`). When the subgraph fails, the `troves` store lists the account's troves from the chain (`chainIndex.ts`: owner-index scan, then a sorted-list scan if the TroveNFT balance isn't accounted for) and sets `source: 'chain'` and `unlistedCount`. `lookup.ts` finds a trove by a typed id; only one the account holds is added. `troveData.ts` reads a trove from TroveManager and BorrowerOperations and holds `assertTroveOwner`, which `defineFlow` runs before it builds the steps of a flow that acts on a trove (rate, adjust, close, batch delegation, leverage).
 
-`brackets.ts` reads the subgraph's interest-rate brackets (paged) and computes from them the debt in front of a rate, a branch's average rate and its rate chart; the `stats` store holds them.
+`brackets.ts` reads the subgraph's interest-rate brackets (paged) and computes from them the debt in front of a rate, a branch's average rate and its rate chart; the `stats` store holds them. `hints.ts` finds the sorted-list hints an insertion needs, and `fees.ts` predicts an operation's upfront fee from HintHelpers (the forms preview it, and the rate and batch flows cap `maxUpfrontFee` at it plus headroom).
 
 `accountTroves.ts` lists any account's troves for `/account`. `loanView.ts` is the display model of the loan pages, and `loanRoute.ts` is what `loan/+layout.svelte` decides from the URL and the account's troves (which loan, whether to look a linked one up on the chain, borrow or multiply mode, the tabs and the one to open on), tested apart from the markup.
 
@@ -156,6 +155,7 @@ The subgraph can be behind the chain: `unindexed.ts` compares the listed count w
 - `forms/` - Models shared by the form pages (`*.svelte.ts`, created while a component initialises): `CollateralDeposit` and `RateChoice` (what `borrow` and `multiply` share to open a loan), `RedeemAmount`, and `walletValue`, the `AsyncValue` of a wallet's balance or position that returns null with no account. The limits they apply are in `validation/` (`position.ts` for MIN_DEBT, rates and the batch floor; `balance.ts` for what the wallet allows) and `utils/risk.ts`
 - `governance/` - What governance reads and computes outside the `governance` store: `readers.ts` (each returns what it read and throws when it can't, the initiatives a reset must cover included), `userState.ts` (one account's stake and votes, read by the store, by `/account` and by the vote and unstake flows), `bribes.ts` (the bribe scan and its pro-rata arithmetic), `userProxy.ts`, `api.ts`, `status.ts`, plus `votingPower` and `EPOCH_DURATION`
 - `earn/` - An account's stability-pool deposits (`positions.ts`) and the partner vaults with airdrop rewards (`airdropVaults.ts`)
+- `redemption/` - The redeem pages' reads and rules, which no flow imports: `simulation.ts` (the RedemptionHelper simulation and its limits), `quote.ts` (the simulation a submit may use, for the inputs it was run for) and `urgent.ts` (a shut-down branch's troves and the maths of redeeming them)
 - `leverage/` - Calculations and swap quotes; `matchedQuote.svelte.ts` is a quote that carries the inputs it was taken for and is the form's current one only while they still match the screen
 - `about/` - What the About modal lists (`environment.ts`)
 - `utils/` - Pure helpers (`risk.ts`, `format.ts`, `decimal.ts`, `asyncValue.svelte.ts`, `remote.svelte.ts`, `invalidation.ts`, `gatewayPath.ts`, `loanMode.ts`...). A `utils` file imports no other `src/lib` directory

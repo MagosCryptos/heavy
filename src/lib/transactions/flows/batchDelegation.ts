@@ -2,12 +2,12 @@
 
 import { getBranchContract, getBranch } from '#lib/web3/index.js';
 import { sendChecked } from '../write.js';
-import { getTroveOperationHints } from '../hints.js';
+import { getTroveOperationHints } from '#lib/troves/hints.js';
 import {
 	predictJoinBatchUpfrontFee,
 	predictRemoveFromBatchUpfrontFee,
 	withFeeHeadroom
-} from '../fees.js';
+} from '#lib/troves/fees.js';
 import { getBatchInterestRate } from '#lib/troves/troveData.js';
 import { defineFlow } from '../defineFlow.js';
 import type {

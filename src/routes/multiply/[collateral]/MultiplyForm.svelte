@@ -19,9 +19,9 @@
 		txContext,
 		FlowAction,
 		openLeverageFlow,
-		predictOpenUpfrontFeeFor,
 		type OpenLeverageRequest
 	} from '#lib/transactions/index.js';
+	import { predictOpenUpfrontFeeFor } from '#lib/troves/fees.js';
 	import { toFloat } from '#lib/utils/decimal.js';
 	import { BRANCHES } from '#lib/web3/index.js';
 	import { findBranch } from '#lib/web3/env.js';

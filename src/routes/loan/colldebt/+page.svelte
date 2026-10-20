@@ -27,9 +27,9 @@
 		txContext,
 		FlowAction,
 		adjustTroveFlow,
-		predictAdjustTroveUpfrontFee,
 		type AdjustTroveRequest
 	} from '#lib/transactions/index.js';
+	import { predictAdjustTroveUpfrontFee } from '#lib/troves/fees.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';
 	import { ccrRestriction } from '#lib/utils/ccr.js';

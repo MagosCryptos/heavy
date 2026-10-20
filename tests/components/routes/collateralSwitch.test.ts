@@ -136,7 +136,10 @@ describe('switching collateral on a form that stays mounted', () => {
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
-			txContext: { startFlow: vi.fn().mockResolvedValue(true), isOpen: false, flow: null },
+			txContext: { startFlow: vi.fn().mockResolvedValue(true), isOpen: false, flow: null }
+		}));
+		vi.doMock('#lib/troves/fees.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/troves/fees.js')>()),
 			predictOpenUpfrontFeeFor: vi.fn().mockResolvedValue(0n)
 		}));
 

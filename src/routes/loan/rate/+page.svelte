@@ -13,15 +13,17 @@
 		setBatchManagerFlow,
 		switchBatchManagerFlow,
 		removeFromBatchFlow,
-		predictAdjustInterestRateUpfrontFee,
-		predictJoinBatchUpfrontFee,
-		predictRemoveFromBatchUpfrontFee,
-		secondsUntilRateAdjFree,
 		type AdjustInterestRateRequest,
 		type SetBatchManagerRequest,
 		type SwitchBatchManagerRequest,
 		type RemoveFromBatchRequest
 	} from '#lib/transactions/index.js';
+	import {
+		predictAdjustInterestRateUpfrontFee,
+		predictJoinBatchUpfrontFee,
+		predictRemoveFromBatchUpfrontFee,
+		secondsUntilRateAdjFree
+	} from '#lib/troves/fees.js';
 	import {
 		parseRatePercent,
 		formatRatePercent,

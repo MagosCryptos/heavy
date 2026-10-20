@@ -9,9 +9,9 @@
 		txContext,
 		FlowAction,
 		updateLeverageFlow,
-		predictAdjustTroveUpfrontFee,
 		type UpdateLeverageRequest
 	} from '#lib/transactions/index.js';
+	import { predictAdjustTroveUpfrontFee } from '#lib/troves/fees.js';
 	import { getMaxLeverageFactor, calculateLeverageFromPosition } from '#lib/utils/leverage.js';
 	import { quoteLeverageChange } from '#lib/leverage/index.js';
 	import { MatchedQuote } from '#lib/leverage/matchedQuote.svelte.js';

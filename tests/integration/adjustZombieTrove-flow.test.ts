@@ -77,7 +77,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 			...placeholderContracts()
 		}));
 
-		vi.doMock('#lib/transactions/hints.js', () => ({
+		vi.doMock('#lib/troves/hints.js', () => ({
 			getTroveOperationHints: vi.fn().mockResolvedValue({
 				upperHint: UPPER_HINT,
 				lowerHint: LOWER_HINT

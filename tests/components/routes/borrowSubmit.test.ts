@@ -167,7 +167,10 @@ describe('borrow form: typed amounts to calldata', () => {
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
-			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
+			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
+		}));
+		vi.doMock('#lib/troves/fees.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/troves/fees.js')>()),
 			predictOpenUpfrontFeeFor: mockPredictFee
 		}));
 

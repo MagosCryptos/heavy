@@ -30,7 +30,7 @@ vi.mock('#lib/web3/index.js', () => ({
 	getProtocolContract: (contractName: string) => ({ address: `0x${contractName}`, abi: [] })
 }));
 
-import { getOpenTroveHints, getTroveOperationHints } from '#lib/transactions/hints.js';
+import { getOpenTroveHints, getTroveOperationHints } from '#lib/troves/hints.js';
 
 /** Each read as [contract address, function, args] */
 function reads() {

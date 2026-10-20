@@ -10,7 +10,7 @@ import {
 	isZapperTroveReceiver,
 	NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE
 } from '#lib/troves/troveData.js';
-import { getTroveOperationHints } from '../hints.js';
+import { getTroveOperationHints } from '#lib/troves/hints.js';
 import { defineFlow } from '../defineFlow.js';
 import type { AdjustTroveRequest, TxStepDefinition } from '../types.js';
 import { loanLink } from '../links.js';

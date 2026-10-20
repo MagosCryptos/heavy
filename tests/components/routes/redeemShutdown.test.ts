@@ -5,7 +5,7 @@ import { landFlow } from '../../mocks/flowLanded.js';
 /**
  * The shutdown (urgent) redemption page, which had no tests. It picks the
  * troves, the BOLD amount and the collateral floor the transaction signs.
- * The rules live in urgentRedemption.ts; these tests check the request the
+ * The rules live in redemption/urgent.ts; these tests check the request the
  * page builds from what the user typed and ticked.
  */
 
@@ -102,7 +102,10 @@ describe('shutdown redemption page', () => {
 		);
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
-			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
+			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
+		}));
+		vi.doMock('#lib/redemption/urgent.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/redemption/urgent.js')>()),
 			fetchRedeemableTroves: vi.fn().mockResolvedValue([TROVE_A, TROVE_B])
 		}));
 		vi.doMock('#lib/web3/index.js', async (importOriginal) => ({
@@ -125,16 +128,16 @@ describe('shutdown redemption page', () => {
 			await submit(target);
 
 			const web3 = await import('#lib/web3/index.js');
-			const tx = await import('#lib/transactions/index.js');
+			const urgent = await import('#lib/redemption/urgent.js');
 			const reads = [
 				vi.mocked(web3.readBoldBalance).mock.calls.length,
-				vi.mocked(tx.fetchRedeemableTroves).mock.calls.length
+				vi.mocked(urgent.fetchRedeemableTroves).mock.calls.length
 			];
 			await landFlow(mockStartFlow.mock.calls[0]);
 
 			await vi.waitFor(() => {
 				expect(vi.mocked(web3.readBoldBalance).mock.calls.length).toBe(reads[0]! + 1);
-				expect(vi.mocked(tx.fetchRedeemableTroves).mock.calls.length).toBe(reads[1]! + 1);
+				expect(vi.mocked(urgent.fetchRedeemableTroves).mock.calls.length).toBe(reads[1]! + 1);
 			});
 			expect(target.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!.value).toBe('');
 		},
@@ -414,18 +417,20 @@ describe('shutdown redemption page', () => {
 				try {
 					await mountPage();
 					const web3 = await import('#lib/web3/index.js');
-					const tx = await import('#lib/transactions/index.js');
-					await vi.waitFor(() => expect(vi.mocked(tx.fetchRedeemableTroves)).toHaveBeenCalled());
+					const urgent = await import('#lib/redemption/urgent.js');
+					await vi.waitFor(() =>
+						expect(vi.mocked(urgent.fetchRedeemableTroves)).toHaveBeenCalled()
+					);
 					const reads = [
 						vi.mocked(web3.readBoldBalance).mock.calls.length,
-						vi.mocked(tx.fetchRedeemableTroves).mock.calls.length
+						vi.mocked(urgent.fetchRedeemableTroves).mock.calls.length
 					];
 
 					vi.advanceTimersByTime(12_000);
 
 					await vi.waitFor(() => {
 						expect(vi.mocked(web3.readBoldBalance).mock.calls.length).toBe(reads[0]! + 1);
-						expect(vi.mocked(tx.fetchRedeemableTroves).mock.calls.length).toBe(reads[1]! + 1);
+						expect(vi.mocked(urgent.fetchRedeemableTroves).mock.calls.length).toBe(reads[1]! + 1);
 					});
 				} finally {
 					vi.useRealTimers();

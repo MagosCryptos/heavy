@@ -11,6 +11,9 @@
 		txContext,
 		FlowAction,
 		urgentRedemptionFlow,
+		type UrgentRedemptionRequest
+	} from '#lib/transactions/index.js';
+	import {
 		fetchRedeemableTroves,
 		addICRToTroves,
 		selectOptimalTroves,
@@ -20,9 +23,8 @@
 		clampUrgentSlippage,
 		URGENT_SLIPPAGE_DEFAULT_PERCENT,
 		URGENT_SLIPPAGE_MIN_PERCENT,
-		URGENT_SLIPPAGE_MAX_PERCENT,
-		type UrgentRedemptionRequest
-	} from '#lib/transactions/index.js';
+		URGENT_SLIPPAGE_MAX_PERCENT
+	} from '#lib/redemption/urgent.js';
 	import { RedeemAmount } from '#lib/forms/redeemAmount.svelte.js';
 	import { isWethBranch } from '#lib/web3/env.js';
 	import { AsyncValue } from '#lib/utils/asyncValue.svelte.js';

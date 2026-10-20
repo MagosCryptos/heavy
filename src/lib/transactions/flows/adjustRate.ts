@@ -3,8 +3,8 @@
 import { getBranchContract } from '#lib/web3/index.js';
 import { getBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write.js';
-import { getTroveOperationHints } from '../hints.js';
-import { predictAdjustInterestRateUpfrontFee, withFeeHeadroom } from '../fees.js';
+import { getTroveOperationHints } from '#lib/troves/hints.js';
+import { predictAdjustInterestRateUpfrontFee, withFeeHeadroom } from '#lib/troves/fees.js';
 import { defineFlow } from '../defineFlow.js';
 import type { AdjustInterestRateRequest, TxStepDefinition } from '../types.js';
 import { loanLink } from '../links.js';

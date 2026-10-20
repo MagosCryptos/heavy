@@ -4,7 +4,7 @@ import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * The redeem page: its "Nothing to Redeem" notice, and the request it builds
- * from the simulation (redemptionQuote.ts holds the rules; these tests check
+ * from the simulation (redemption/quote.ts holds the rules; these tests check
  * the page uses them).
  */
 
@@ -77,7 +77,10 @@ describe('redeem page', () => {
 		);
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
-			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null },
+			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
+		}));
+		vi.doMock('#lib/redemption/simulation.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/redemption/simulation.js')>()),
 			simulateRedemption: mockSimulate
 		}));
 		vi.doMock('#lib/web3/index.js', async (importOriginal) => ({

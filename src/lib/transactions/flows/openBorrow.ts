@@ -4,7 +4,7 @@ import { zeroAddress } from 'viem';
 import { getBranchContract } from '#lib/web3/index.js';
 import { getBranch, isWethBranch } from '#lib/web3/env.js';
 import { sendChecked } from '../write.js';
-import { getOpenTroveHints } from '../hints.js';
+import { getOpenTroveHints } from '#lib/troves/hints.js';
 import { approvalSteps } from '../approvals.js';
 import { getLeverageZapper } from '../zapper.js';
 import { withOwnerIndexRetry } from '../retry.js';
