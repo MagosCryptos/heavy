@@ -20,26 +20,7 @@ import { sources } from './sources';
 
 const INTERNALS = 'src/lib/internals';
 
-const LOAN_RISK = [
-	'getBranchMCR',
-	'getLoanDetails',
-	'getMinCollateralRatio',
-	'getRedemptionRisk',
-	'isLiveTroveStatus',
-	'secondsUntilRateAdjFree'
-];
-
-const LEVERAGE = [
-	'LEVERAGE_FACTOR_MIN',
-	'calculateLeverageFromPosition',
-	'getLeverageFactorFromLiquidationPrice',
-	'getLiquidationPriceFromLeverage',
-	'getMaxLeverageFactor',
-	'roundLeverageFactor'
-];
-
 const INTERIM: Record<string, string[]> = {
-	rules: [...LOAN_RISK, ...LEVERAGE],
 	deployment: [
 		'BRANCHES',
 		'findBranch',

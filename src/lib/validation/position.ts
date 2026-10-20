@@ -91,3 +91,26 @@ export function isPastLiquidation(status: LoanStatus): boolean {
 export function riskAllowsSubmit(status: LoanStatus, acknowledged: boolean): boolean {
 	return !isPastLiquidation(status) && (!requiresRiskAcknowledgment(status) || acknowledged);
 }
+
+/**
+ * The most collateral that can leave a trove: what keeps it at its minimum
+ * collateral ratio (MCR, plus BCR in a batch), with 0.1% to spare for a price
+ * that moves before the withdrawal lands, after the repayment typed beside it.
+ * The whole deposit is withdrawable only when no debt is left. Null when
+ * nothing can leave. Wei throughout: `price` is the oracle's, 1e18-scaled.
+ */
+export function maxCollateralRemoval(trove: {
+	deposit: bigint;
+	/** The debt left once the repayment typed beside the withdrawal lands */
+	remainingDebt: bigint;
+	price: bigint;
+	branchId: number;
+	inBatch: boolean;
+}): bigint | null {
+	const { deposit, remainingDebt, price, branchId, inBatch } = trove;
+	if (remainingDebt <= 0n) return deposit;
+	const ratioMilli = BigInt(Math.round(getMinCollateralRatio(branchId, inBatch) * 1000));
+	const scale = 1_000n * 1_000n * price;
+	const required = (remainingDebt * ratioMilli * 1_001n * 10n ** 18n + scale - 1n) / scale;
+	return deposit > required ? deposit - required : null;
+}

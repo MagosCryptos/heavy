@@ -4,6 +4,7 @@ import {
 	meetsMinDebt,
 	meetsMinCollateralRatio,
 	isBelowBatchFloor,
+	maxCollateralRemoval,
 	batchCollateralRatioMessage,
 	requiresRiskAcknowledgment,
 	isPastLiquidation,
@@ -148,5 +149,43 @@ describe('riskAllowsSubmit', () => {
 
 	it('does not need an acknowledgment of a healthy position', () => {
 		expect(riskAllowsSubmit('healthy', true)).toBe(true);
+	});
+});
+
+describe('maxCollateralRemoval', () => {
+	const WAD = 10n ** 18n;
+	// 10 ETH at $2,000 against 10,000 BOLD on the ETH branch (MCR 110%)
+	const trove = {
+		deposit: 10n * WAD,
+		remainingDebt: 10_000n * WAD,
+		price: 2000n * WAD,
+		branchId: 0,
+		inBatch: false
+	};
+
+	it('leaves the collateral that keeps the minimum ratio, with 0.1% to spare', () => {
+		// 10,000 × 1.1 × 1.001 / 2,000 = 5.5055 ETH must stay
+		expect(maxCollateralRemoval(trove)).toBe(10n * WAD - (55055n * WAD) / 10_000n);
+	});
+
+	it('leaves more in a batch, which is held to MCR + BCR', () => {
+		// 10,000 × 1.2 × 1.001 / 2,000 = 6.006 ETH
+		expect(maxCollateralRemoval({ ...trove, inBatch: true })).toBe(
+			10n * WAD - (6006n * WAD) / 1000n
+		);
+	});
+
+	it("measures against the branch's own ratio", () => {
+		// wstETH: 120%, so 6.006 ETH-equivalent stays outside a batch
+		expect(maxCollateralRemoval({ ...trove, branchId: 1 })).toBe(10n * WAD - (6006n * WAD) / 1000n);
+	});
+
+	it('lets the whole deposit go only when no debt is left', () => {
+		expect(maxCollateralRemoval({ ...trove, remainingDebt: 0n })).toBe(10n * WAD);
+		expect(maxCollateralRemoval({ ...trove, remainingDebt: -1n })).toBe(10n * WAD);
+	});
+
+	it('offers nothing when the loan is at its minimum already', () => {
+		expect(maxCollateralRemoval({ ...trove, remainingDebt: 19_000n * WAD })).toBeNull();
 	});
 });

@@ -10,6 +10,7 @@ import {
 	loanTabTitle,
 	loanTabs,
 	defaultLoanTab,
+	closedStatus,
 	TAB_LABELS,
 	type LoanLink
 } from '#lib/models/loanRoute.js';
@@ -290,5 +291,16 @@ describe('defaultLoanTab', () => {
 	// The loan opens on a tab once it is known which, not on one it will leave
 	it('is not known while it is still being found out', () => {
 		expect(defaultLoanTab({ ...loan, leverable: null })).toBe(null);
+	});
+});
+
+describe('closedStatus', () => {
+	it('says why a loan a link names is over, and nothing while it is open', () => {
+		expect(closedStatus(trove({ status: 'closed' }))).toBe('closed');
+		expect(closedStatus(trove({ status: 'liquidated' }))).toBe('liquidated');
+		expect(closedStatus(trove({ status: 'active' }))).toBeNull();
+		// Redeemed is partial: the loan lives on
+		expect(closedStatus(trove({ status: 'redeemed' }))).toBeNull();
+		expect(closedStatus(null)).toBeNull();
 	});
 });

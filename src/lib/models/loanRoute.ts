@@ -4,7 +4,7 @@
 // among its markup, with none of it tested.
 
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
-import type { Loan } from '#lib/types/index.js';
+import type { Loan, TroveStatus } from '#lib/types/index.js';
 import type { LoanMode } from '#lib/utils/loanMode.js';
 
 /**
@@ -124,4 +124,9 @@ export function defaultLoanTab(loan: {
 	if (loan.leverable === true) return 'leverage';
 	if (loan.leverable === false || loan.leverableFailed) return 'colldebt';
 	return null;
+}
+
+/** Why a loan named by a link is no longer open (closed, liquidated), or null while it is still a live loan */
+export function closedStatus(trove: Pick<Loan, 'status'> | null | undefined): TroveStatus | null {
+	return trove && !isLiveTroveStatus(trove.status) ? trove.status : null;
 }

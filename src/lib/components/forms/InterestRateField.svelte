@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { protocolStats } from '#lib/stores/index.js';
-	import { getRedemptionRisk } from '#lib/internals/protocol/rules.js';
+	import { redemptionRisk as redemptionRiskOf } from '#lib/models/redemptionRisk.js';
 	import { parseRatePercent, toFloat } from '#lib/utils/decimal.js';
 	import { RiskBadge } from '#lib/components/display/index.js';
 	import { DelegateModal } from '#lib/components/delegation/index.js';
@@ -86,16 +86,7 @@
 			? protocolStats.getDebtInFront(branchId, rateNumber)
 			: null
 	);
-	// getRedemptionRisk only ever returns low/medium/high (its declared RiskLevel
-	// is wider); narrow to what RiskBadge accepts.
-	const redemptionRisk = $derived(
-		debtInFrontInputs && debtInFrontInputs.branchTotalDebt > 0n
-			? (getRedemptionRisk(
-					Number(debtInFrontInputs.debtInFront) / 1e18,
-					Number(debtInFrontInputs.branchTotalDebt) / 1e18
-				) as 'low' | 'medium' | 'high')
-			: null
-	);
+	const redemptionRisk = $derived(redemptionRiskOf(debtInFrontInputs));
 	const debtInFrontBold = $derived(
 		debtInFrontInputs ? Number(debtInFrontInputs.debtInFront) / 1e18 : null
 	);

@@ -12,11 +12,7 @@
 		type UpdateLeverageRequest
 	} from '#lib/transactions/index.js';
 	import { predictedUpfrontFee } from '#lib/models/upfrontFee.svelte.js';
-	import {
-		calculateLeverageFromPosition,
-		getBranchMCR,
-		getMaxLeverageFactor
-	} from '#lib/internals/protocol/rules.js';
+	import { leverageLimits, leverageOf } from '#lib/models/leverage.js';
 	import { assessPosition, ccrRestrictionFor } from '#lib/models/positionAssessment.js';
 	import { leverageChangeQuote } from '#lib/models/leverageQuotes.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
@@ -56,7 +52,7 @@
 	// Current position values
 	const currentLeverage = $derived(
 		hasPrice && loan.collateralAmount > 0 && loan.debtAmount > 0
-			? calculateLeverageFromPosition(loan.collateralAmount, loan.debtAmount, collateralPrice)
+			? leverageOf(loan.collateralAmount, loan.debtAmount, collateralPrice)
 			: 1
 	);
 
@@ -75,8 +71,7 @@
 	});
 
 	// Min collateral ratio from the shared branch map (default 110%)
-	const minCollRatio = $derived(getBranchMCR(loan.branchId));
-	const maxLeverage = $derived(getMaxLeverageFactor(minCollRatio));
+	const maxLeverage = $derived(leverageLimits(loan.branchId).max);
 
 	// Calculate projected values
 	const leverageChange = $derived(targetLeverage - currentLeverage);
@@ -366,7 +361,7 @@
 		<LiquidationPriceInput
 			liquidationPrice={hasPrice ? projected.liquidationPrice : null}
 			collPrice={livePrice}
-			{minCollRatio}
+			branchId={loan.branchId}
 			minLeverage={1}
 			{maxLeverage}
 			onleverage={(value) => {

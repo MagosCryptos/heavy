@@ -4,17 +4,15 @@
 	// slider's range, rounded to its 0.1 steps); otherwise the field shows the
 	// liquidation price of the position as previewed.
 	import { parseDecimal, toFloat } from '#lib/utils/decimal.js';
-	import {
-		getLeverageFactorFromLiquidationPrice,
-		roundLeverageFactor
-	} from '#lib/internals/protocol/rules.js';
+	import type { BranchId } from '#lib/types/index.js';
+	import { leverageAtLiquidationPrice } from '#lib/models/leverage.js';
 
 	interface Props {
 		/** The previewed position's liquidation price; null without a price */
 		liquidationPrice: number | null;
 		/** The collateral price; null when unknown, which disables the field */
 		collPrice: number | null;
-		minCollRatio: number;
+		branchId: BranchId;
 		minLeverage: number;
 		maxLeverage: number;
 		onleverage: (leverage: number) => void;
@@ -24,7 +22,7 @@
 	let {
 		liquidationPrice,
 		collPrice,
-		minCollRatio,
+		branchId,
 		minLeverage,
 		maxLeverage,
 		onleverage,
@@ -43,11 +41,12 @@
 		typed = (event.currentTarget as HTMLInputElement).value;
 		const parsed = parseDecimal(typed);
 		if (parsed === null || parsed === 0n || collPrice === null) return;
-		// A price no leverage reaches asks for the most there is
-		const leverage =
-			getLeverageFactorFromLiquidationPrice(toFloat(parsed), collPrice, minCollRatio) ??
-			maxLeverage;
-		onleverage(roundLeverageFactor(Math.min(Math.max(leverage, minLeverage), maxLeverage)));
+		onleverage(
+			leverageAtLiquidationPrice(toFloat(parsed), collPrice, branchId, {
+				min: minLeverage,
+				max: maxLeverage
+			})
+		);
 	}
 </script>
 

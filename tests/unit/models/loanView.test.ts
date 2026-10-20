@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildLoanView } from '#lib/models/loanView.js';
+import { vi, beforeEach, afterEach } from 'vitest';
+import { buildLoanView, liveLoans, rateCooldown } from '#lib/models/loanView.js';
 import type { Loan } from '#lib/types/index.js';
 
 const WAD = 10n ** 18n;
@@ -100,5 +101,66 @@ describe('buildLoanView', () => {
 		const manager = '0x1111111111111111111111111111111111111111';
 		expect(buildLoanView(makeTrove({ batchManager: manager }), 2450).batchManager).toBe(manager);
 		expect(buildLoanView(makeTrove(), 2450).batchManager).toBeNull();
+	});
+});
+
+describe('liveLoans', () => {
+	it('keeps the loans still open, a partly redeemed one included, and drops the finished', () => {
+		const troves = (['active', 'closed', 'liquidated', 'redeemed'] as const).map((status, i) =>
+			makeTrove({ status, troveId: String(i) })
+		);
+
+		expect(liveLoans(troves).map((t) => t.status)).toEqual(['active', 'redeemed']);
+	});
+});
+
+// The 7-day window after a rate change, inside which another one pays the upfront fee
+describe('rateCooldown', () => {
+	const NOW = 1_800_000_000;
+	const ago = (seconds: number) => BigInt(NOW - seconds);
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.setSystemTime(NOW * 1000);
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('is unknown until the live read has landed', () => {
+		expect(rateCooldown(null)).toEqual({
+			known: false,
+			running: false,
+			over: false,
+			remaining: null
+		});
+	});
+
+	it('is over a week after the last change, and free then', () => {
+		expect(rateCooldown(ago(8 * 86400))).toEqual({
+			known: true,
+			running: false,
+			over: true,
+			remaining: null
+		});
+		expect(rateCooldown(0n).over).toBe(true);
+	});
+
+	it('says how long is left in days and hours, then hours and minutes, then minutes', () => {
+		// 23 hours ago: 6 days 1 hour left
+		expect(rateCooldown(ago(23 * 3600))).toEqual({
+			known: true,
+			running: true,
+			over: false,
+			remaining: '6d 1h'
+		});
+		// 6 days 18 hours 30 minutes ago: 5 hours 30 minutes left
+		expect(rateCooldown(ago(6 * 86400 + 18 * 3600 + 30 * 60)).remaining).toBe('5h 30m');
+		// Exactly a day and exactly an hour left keep their larger unit
+		expect(rateCooldown(ago(5 * 86400 + 22 * 3600)).remaining).toBe('1d 2h');
+		expect(rateCooldown(ago(6 * 86400 + 22 * 3600 + 55 * 60)).remaining).toBe('1h 5m');
+		// 6 days 23 hours 18 minutes ago: 42 minutes left
+		expect(rateCooldown(ago(6 * 86400 + 23 * 3600 + 18 * 60)).remaining).toBe('42m');
 	});
 });

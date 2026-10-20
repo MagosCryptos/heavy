@@ -1077,6 +1077,22 @@ describe('multiply form: preview and submit from the quote', () => {
 			MOUNT_TEST_TIMEOUT
 		);
 
+		// $2,000 at 120%: 2x (the default) liquidates at $1,200, and 3x at $1,600
+		it(
+			"works from the branch's own MCR",
+			async () => {
+				collateral = 'wsteth';
+				const target = await mountPage();
+				const field = liquidationField(target);
+				expect(field.value).toBe('1200.00');
+
+				field.dispatchEvent(new FocusEvent('focus'));
+				setInput(field, '1600');
+				await vi.waitFor(() => expect(sliderValue(target)).toBe('3.0x'));
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
 		it(
 			"shows the previewed position's liquidation price when not being typed in",
 			async () => {

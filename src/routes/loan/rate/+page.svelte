@@ -19,7 +19,8 @@
 	} from '#lib/transactions/index.js';
 	import { predictedUpfrontFee } from '#lib/models/upfrontFee.svelte.js';
 	import { ccrRestrictionFor } from '#lib/models/positionAssessment.js';
-	import { getRedemptionRisk, secondsUntilRateAdjFree } from '#lib/internals/protocol/rules.js';
+	import { rateCooldown } from '#lib/models/loanView.js';
+	import { redemptionRisk as redemptionRiskOf } from '#lib/models/redemptionRisk.js';
 	import {
 		parseRatePercent,
 		formatRatePercent,
@@ -100,9 +101,8 @@
 		if (current && debtWei !== null && debtInFront > current.debtInFront) {
 			debtInFront = debtInFront > debtWei ? debtInFront - debtWei : 0n;
 		}
-		const risk = getRedemptionRisk(toFloat(debtInFront), toFloat(inputs.branchTotalDebt)) as
-			'low' | 'medium' | 'high';
-		return { debtInFront, risk };
+		const risk = redemptionRiskOf({ debtInFront, branchTotalDebt: inputs.branchTotalDebt });
+		return risk === null ? null : { debtInFront, risk };
 	}
 	const currentExposure = $derived(redemptionExposure(currentRate));
 	const newExposure = $derived(redemptionExposure(effectiveRate));
@@ -175,20 +175,7 @@
 	// protocol gives no warning. Predict it here so the user sees the number
 	// before signing; the flows cap the transaction just above the same
 	// prediction.
-	const cooldownSecondsLeft = $derived(
-		secondsUntilRateAdjFree(loanContext.trove?.lastInterestRateAdjTime ?? null)
-	);
-	const isWithinCooldown = $derived(cooldownSecondsLeft !== null && cooldownSecondsLeft > 0n);
-
-	const cooldownRemaining = $derived.by(() => {
-		if (cooldownSecondsLeft === null || cooldownSecondsLeft === 0n) return null;
-		const total = Number(cooldownSecondsLeft);
-		const days = Math.floor(total / 86400);
-		const hours = Math.floor((total % 86400) / 3600);
-		if (days > 0) return `${days}d ${hours}h`;
-		const minutes = Math.floor((total % 3600) / 60);
-		return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
-	});
+	const cooldown = $derived(rateCooldown(loanContext.trove?.lastInterestRateAdjTime ?? null));
 
 	// null whenever a prediction isn't available, so it never blocks submission
 	const upfrontFee = predictedUpfrontFee(() => {
@@ -250,7 +237,7 @@
 	const chargesFee = $derived(
 		rateMode === 'delegate'
 			? selectedDelegate !== null
-			: isValidManualChange && isWithinCooldown && !(isInBatch && keepingRate)
+			: isValidManualChange && cooldown.running && !(isInBatch && keepingRate)
 	);
 	const ccrBlock = $derived(
 		hasTrove && !isZombie && chargesFee
@@ -264,8 +251,8 @@
 		rateMode === 'delegate'
 			? 'Joining or switching a delegate always charges one.'
 			: isInBatch
-				? `Leaving your delegate at its current rate is free, and so is any rate in ${cooldownRemaining}.`
-				: `The rate can be changed without a fee in ${cooldownRemaining}.`
+				? `Leaving your delegate at its current rate is free, and so is any rate in ${cooldown.remaining}.`
+				: `The rate can be changed without a fee in ${cooldown.remaining}.`
 	);
 
 	// What a change that charges the upfront fee shows before the wallet: the
@@ -495,7 +482,7 @@
 		join — so in delegate mode the cooldown says nothing about the fee.
 
 		Leaving a batch at its own rate is free regardless of the cooldown. That
-		is only known once the live read has landed (cooldownSecondsLeft is null
+		is only known once the live read has landed (cooldown.known is false
 		until then): before it, the rate in hand is the subgraph's, which can
 		trail a recent change by the delegate.
 	-->
@@ -518,17 +505,17 @@
 			Joining or switching a delegate always charges an upfront fee of about a week's interest on
 			your whole debt, regardless of when you last changed your rate.
 		</Alert>
-	{:else if isInBatch && keepingRate && cooldownSecondsLeft !== null && !isZombie}
+	{:else if isInBatch && keepingRate && cooldown.known && !isZombie}
 		<Alert variant="success" title="No upfront fee">
 			Leaving your delegate at its current rate is free at any time. The loan keeps the rate it has
 			now, and you manage it yourself from here on.
 		</Alert>
-	{:else if isWithinCooldown && !isZombie}
+	{:else if cooldown.running && !isZombie}
 		<Alert variant="warning" title="This change is not free">
 			The last rate change on this loan was under 7 days ago, so the protocol adds an upfront fee of
-			about a week's interest on your whole debt. Waiting {cooldownRemaining} avoids it.
+			about a week's interest on your whole debt. Waiting {cooldown.remaining} avoids it.
 		</Alert>
-	{:else if cooldownSecondsLeft === 0n && !isZombie}
+	{:else if cooldown.over && !isZombie}
 		<Alert variant="success" title="No upfront fee">
 			The last rate change was more than 7 days ago, so this one is free.
 		</Alert>

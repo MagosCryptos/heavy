@@ -28,12 +28,10 @@
 	import { CollateralDeposit, RateChoice } from '#lib/models/openLoan.svelte.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import {
-		getBranchMCR,
-		getLiquidationPriceFromLeverage,
-		getMaxLeverageFactor,
-		LEVERAGE_FACTOR_MIN,
-		roundLeverageFactor
-	} from '#lib/internals/protocol/rules.js';
+		leverageLimits,
+		liquidationPriceAtLeverage,
+		snapLeverage
+	} from '#lib/models/leverage.js';
 	import { assessPosition, ccrRestrictionFor } from '#lib/models/positionAssessment.js';
 	import {
 		meetsMinDebt,
@@ -81,9 +79,8 @@
 	const hasPrice = $derived(livePrice !== null);
 	const collateralPrice = $derived(livePrice ?? 0);
 
-	// Min collateral ratio per branch (110% ETH, 120% LSTs)
-	const minCollRatio = $derived(getBranchMCR(branchId));
-	const maxLeverage = $derived(getMaxLeverageFactor(minCollRatio));
+	// The leverage the branch allows; its maximum follows its MCR (110% ETH, 120% LSTs)
+	const limits = $derived(leverageLimits(branchId));
 
 	// What the user typed, parsed exactly; null when a field isn't a number.
 	// Validation and calldata use these; the floats below are for display.
@@ -104,8 +101,8 @@
 		() =>
 			depositBigInt > 0n &&
 			!isShutdown &&
-			leverageFactor >= LEVERAGE_FACTOR_MIN &&
-			leverageFactor <= maxLeverage
+			leverageFactor >= limits.min &&
+			leverageFactor <= limits.max
 	);
 	const currentQuote = $derived(quote.current);
 	// The oracle figures stand in until the quote is in
@@ -157,7 +154,7 @@
 			? null
 			: depositBigInt > 0n
 				? position.liquidationPrice
-				: getLiquidationPriceFromLeverage(leverageFactor, collateralPrice, minCollRatio)
+				: liquidationPriceAtLeverage(leverageFactor, collateralPrice, branchId)
 	);
 
 	// LTV = debt / (totalDeposit * price)
@@ -216,8 +213,8 @@
 			currentQuote !== null &&
 			meetsMinDebt(debtAmount) &&
 			rate.isValid &&
-			leverageFactor >= LEVERAGE_FACTOR_MIN &&
-			leverageFactor <= maxLeverage &&
+			leverageFactor >= limits.min &&
+			leverageFactor <= limits.max &&
 			// Require an explicit acknowledgment for an at-risk position, and block
 			// outright when it would be liquidatable or underwater
 			riskAllowsSubmit(status, acknowledged) &&
@@ -284,7 +281,7 @@
 	}
 
 	function handleLeverageChange(value: number) {
-		leverageFactor = roundLeverageFactor(Math.min(value, maxLeverage));
+		leverageFactor = snapLeverage(value, limits.max);
 	}
 </script>
 
@@ -317,20 +314,20 @@
 			value={leverageFactor}
 			onchange={handleLeverageChange}
 			disabled={submit.isSubmitting}
-			min={LEVERAGE_FACTOR_MIN}
-			max={maxLeverage}
+			min={limits.min}
+			max={limits.max}
 			step={0.1}
 			label="Leverage"
 			valueLabel="{leverageFactor.toFixed(1)}x"
-			minLabel="{LEVERAGE_FACTOR_MIN}x"
-			maxLabel="{maxLeverage.toFixed(1)}x"
+			minLabel="{limits.min}x"
+			maxLabel="{limits.max.toFixed(1)}x"
 		/>
 		<LiquidationPriceInput
 			liquidationPrice={fieldLiquidationPrice}
 			collPrice={livePrice}
-			{minCollRatio}
-			minLeverage={LEVERAGE_FACTOR_MIN}
-			{maxLeverage}
+			{branchId}
+			minLeverage={limits.min}
+			maxLeverage={limits.max}
 			onleverage={(value) => (leverageFactor = value)}
 			disabled={submit.isSubmitting}
 		/>

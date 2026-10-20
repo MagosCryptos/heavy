@@ -37,7 +37,7 @@ const LTV_RISK = {
 	high: 0.73
 } as const;
 
-export type RiskLevel = 'low' | 'medium' | 'high' | 'liquidatable';
+type RiskLevel = 'low' | 'medium' | 'high' | 'liquidatable';
 
 /**
  * Get leverage factor from LTV

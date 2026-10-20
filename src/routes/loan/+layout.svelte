@@ -52,14 +52,11 @@
 		loanTabTitle,
 		loanTabs,
 		defaultLoanTab,
-		TAB_LABELS
+		TAB_LABELS,
+		closedStatus as closedStatusOf
 	} from '#lib/models/loanRoute.js';
-	import {
-		getBranchMCR,
-		getLoanDetails,
-		getRedemptionRisk,
-		isLiveTroveStatus
-	} from '#lib/internals/protocol/rules.js';
+	import { leveragedPosition } from '#lib/models/leverage.js';
+	import { redemptionRisk as redemptionRiskOf } from '#lib/models/redemptionRisk.js';
 	import { readLoanMode, writeLoanMode } from '#lib/utils/loanMode.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import {
@@ -135,9 +132,7 @@
 
 	// A link can name a loan that has since been closed or liquidated, and
 	// the close tab lands here once its transaction confirms
-	const closedStatus = $derived(
-		userTrove && !isLiveTroveStatus(userTrove.status) ? userTrove.status : null
-	);
+	const closedStatus = $derived(closedStatusOf(userTrove));
 
 	// A liquidation can leave collateral over, held for the owner per branch.
 	// It could only be claimed from /account; upstream offers it here.
@@ -307,36 +302,23 @@
 
 	// What the multiply view shows: the equity in collateral terms and the
 	// leverage (upstream's "Net value"), with the collateral as exposure
-	const loanDetails = $derived(
+	const leveraged = $derived(
 		loan
-			? getLoanDetails({
-					deposit: loan.collateralAmount,
+			? leveragedPosition({
+					branchId: loan.branchId,
+					collateral: loan.collateralAmount,
 					debt: loan.debtAmount,
-					minCollRatio: getBranchMCR(loan.branchId),
-					collPrice: prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null
+					price: prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null
 				})
-			: null
-	);
-	const leverageFactor = $derived(
-		loanDetails?.leverageFactor !== null &&
-			loanDetails?.leverageFactor !== undefined &&
-			Number.isFinite(loanDetails.leverageFactor)
-			? loanDetails.leverageFactor
 			: null
 	);
 
 	// Redemption risk: how exposed this trove is to BOLD redemptions, which
 	// consume the lowest interest-rate troves first. Null until bracket data
 	// loads or when the branch has no debt.
-	const redemptionRisk = $derived.by(() => {
-		if (!loan) return null;
-		const inputs = protocolStats.getDebtInFront(loan.branchId, loan.interestRate);
-		if (inputs === null || inputs.branchTotalDebt === 0n) return null;
-		return getRedemptionRisk(
-			Number(inputs.debtInFront) / 1e18,
-			Number(inputs.branchTotalDebt) / 1e18
-		);
-	});
+	const redemptionRisk = $derived(
+		loan ? redemptionRiskOf(protocolStats.getDebtInFront(loan.branchId, loan.interestRate)) : null
+	);
 
 	// On a shutdown branch a loan can only be closed. Restrictions apply only
 	// when a real trove is loaded — never for the mock fallback, or an ETH
@@ -430,7 +412,7 @@
 				onclick={() => goto(resolve('account/'))}>View Account</Button
 			>
 		</div>
-	{:else if loan && loanDetails}
+	{:else if loan && leveraged}
 		<!-- Loan Overview Card -->
 		<div class="loan-card">
 			<div class="loan-header">
@@ -440,17 +422,17 @@
 						{#if mode === 'multiply'}
 							<span class="collateral-label">Multiply · Net value</span>
 							<div class="net-value">
-								{#if loanDetails.depositPreLeverage !== null}
+								{#if leveraged.netValue !== null}
 									<TokenAmount
-										value={loanDetails.depositPreLeverage}
+										value={leveraged.netValue}
 										symbol={loan.collateralSymbol}
 										size="lg"
 									/>
 								{:else}
 									<span>—</span>
 								{/if}
-								{#if leverageFactor !== null}
-									<span class="leverage-factor">{leverageFactor.toFixed(1)}x</span>
+								{#if leveraged.leverage !== null}
+									<span class="leverage-factor">{leveraged.leverage.toFixed(1)}x</span>
 								{/if}
 							</div>
 						{:else}

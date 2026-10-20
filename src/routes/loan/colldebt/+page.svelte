@@ -5,11 +5,11 @@
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { wallet, prices } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
-	import { getMinCollateralRatio } from '#lib/internals/protocol/rules.js';
 	import { assessPosition, ccrRestrictionFor } from '#lib/models/positionAssessment.js';
 	import {
 		meetsMinDebt,
 		meetsMinCollateralRatio,
+		maxCollateralRemoval,
 		MIN_DEBT_BOLD,
 		batchCollateralRatioMessage,
 		riskAllowsSubmit
@@ -200,17 +200,18 @@
 	// it. The whole deposit is withdrawable only when no debt is left, and the
 	// loan keeps some. Max used to be the whole deposit, which the ratio check
 	// then refused. Nothing is offered without a price to measure by.
-	const WAD = 10n ** 18n;
 	const maxRemoval = $derived.by(() => {
 		const trove = loanContext.trove;
 		const price = prices.getRawPrice(loan.collateralSymbol as CollateralSymbol);
 		if (!trove || price === undefined || price === 0n) return '';
-		const remainingDebt = trove.debt - (debtWei ?? 0n);
-		if (remainingDebt <= 0n) return formatEther(trove.deposit);
-		const ratioMilli = BigInt(Math.round(getMinCollateralRatio(loan.branchId, isInBatch) * 1000));
-		const scale = 1_000n * 1_000n * price;
-		const required = (remainingDebt * ratioMilli * 1_001n * WAD + scale - 1n) / scale;
-		return trove.deposit > required ? formatEther(trove.deposit - required) : '';
+		const removable = maxCollateralRemoval({
+			deposit: trove.deposit,
+			remainingDebt: trove.debt - (debtWei ?? 0n),
+			price,
+			branchId: loan.branchId,
+			inBatch: isInBatch
+		});
+		return removable === null ? '' : formatEther(removable);
 	});
 
 	// Validation

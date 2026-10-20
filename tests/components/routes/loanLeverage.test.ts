@@ -585,6 +585,25 @@ describe('loan leverage page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// wstETH loans start at MCR 120%: the limit is 4.2x, and a typed liquidation
+	// price of $1,600 at $2,000 is 3x (2,400 / (2,400 - 1,600))
+	it(
+		"takes the maximum and the typed liquidation price from the loan's own branch",
+		async () => {
+			mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 10_000n * E18, priceImpact: 0 });
+			const target = await mountPage(makeTrove({ collateralIndex: 1, collateralSymbol: 'WSTETH' }));
+			const field = target.querySelector<HTMLInputElement>('.liquidation-price input')!;
+			const targetValue = () => target.querySelector('.adjust-header .value')?.textContent?.trim();
+
+			expect(target.textContent).toContain('4.2x (Max)');
+			field.dispatchEvent(new FocusEvent('focus'));
+			field.value = '1600';
+			field.dispatchEvent(new Event('input', { bubbles: true }));
+			await vi.waitFor(() => expect(targetValue()).toBe('3.0x'));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		"says when the exchange can't fill the change, and can't be submitted",
 		async () => {

@@ -12,6 +12,8 @@ import {
 	getLiquidationPrice,
 	getLtv,
 	getPositionRisk,
+	isLiveTroveStatus,
+	secondsUntilRateAdjFree,
 	toRiskBadgeLevel,
 	type RiskBadgeLevel
 } from '#lib/internals/protocol/rules.js';
@@ -62,5 +64,38 @@ export function buildLoanView(trove: Loan, price: number | undefined): LoanView 
 		ltv,
 		liquidationPrice,
 		riskLevel
+	};
+}
+
+/** The loans still open: active, or partly redeemed. A closed or liquidated one is history. */
+export function liveLoans(troves: Loan[]): Loan[] {
+	return troves.filter((trove) => isLiveTroveStatus(trove.status));
+}
+
+/**
+ * Where a loan stands against the 7-day cooldown after its last interest-rate
+ * change, inside which another change (or joining a batch) pays an upfront
+ * fee. `known` is false until the live read has landed: before it the time in
+ * hand is the subgraph's, which can trail a recent change.
+ */
+export function rateCooldown(lastAdjustedAt: bigint | null): {
+	known: boolean;
+	running: boolean;
+	over: boolean;
+	/** "6d 1h", "5h 30m", "42m"; null unless it is running */
+	remaining: string | null;
+} {
+	const secondsLeft = secondsUntilRateAdjFree(lastAdjustedAt);
+	if (secondsLeft === null) return { known: false, running: false, over: false, remaining: null };
+	if (secondsLeft === 0n) return { known: true, running: false, over: true, remaining: null };
+	const total = Number(secondsLeft);
+	const days = Math.floor(total / 86400);
+	const hours = Math.floor((total % 86400) / 3600);
+	const minutes = Math.floor((total % 3600) / 60);
+	return {
+		known: true,
+		running: secondsLeft > 0n,
+		over: false,
+		remaining: days > 0 ? `${days}d ${hours}h` : hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`
 	};
 }
