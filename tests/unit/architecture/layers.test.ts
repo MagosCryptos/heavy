@@ -14,10 +14,10 @@ import { sources, specifiers } from './sources';
  *
  * Read it bottom up: a directory may import the ones it lists and nothing
  * else. Every `internals/<name>` is a layer of its own, and no route or
- * component imports any of them (internals.test.ts). `internals/protocol`
- * holds the protocol's rules, and the readers import it, never the reverse.
- * `components` is the app shell and may import the rest, and `src/config` is
- * a leaf nothing in it imports from src/lib.
+ * component imports any of them (internals.test.ts, and here: `components`
+ * has a row of its own). `internals/protocol` holds the protocol's rules, and
+ * the readers import it, never the reverse. `src/config` is a leaf nothing in
+ * it imports from src/lib.
  */
 const MAY_IMPORT: Record<string, string[]> = {
 	types: [],
@@ -85,11 +85,10 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'transactions',
 		'types',
 		'utils'
-	]
+	],
+	// The UI draws with stores, models and flows, and with no `internals/<name>`
+	components: ['models', 'stores', 'transactions', 'types', 'utils']
 };
-
-// The app shell reaches everything; the table has no entry for it
-const UNRESTRICTED = new Set(['components']);
 
 const LIB = 'src/lib';
 
@@ -155,8 +154,8 @@ function cyclesIn(table: Record<string, string[]>): string[] {
 }
 
 /**
- * The same for the subdirectories of components, which the table above leaves
- * unrestricted: `ui` is the base every other one draws with, `display` shows
+ * The same for the subdirectories of components, which the table above treats
+ * as one layer: `ui` is the base every other one draws with, `display` shows
  * values, `layout` is the app shell and `stake` and `governance` are the
  * pages' own pieces, at the top. Components in the base reach nothing else.
  */
@@ -202,13 +201,12 @@ describe('layers', () => {
 					: [name]
 			);
 
-		expect(directories.sort()).toEqual([...Object.keys(MAY_IMPORT), ...UNRESTRICTED].sort());
+		expect(directories.sort()).toEqual(Object.keys(MAY_IMPORT).sort());
 	});
 
 	it('imports only what the directory may import', () => {
 		const violations = imports
-			.filter(({ from, to }) => to !== 'config' && !UNRESTRICTED.has(from))
-			.filter(({ from, to }) => !MAY_IMPORT[from]?.includes(to))
+			.filter(({ from, to }) => to !== 'config' && !MAY_IMPORT[from]?.includes(to))
 			.map(
 				({ file, specifier, from }) =>
 					`${file} imports ${specifier}, but ${from} may import only: ${MAY_IMPORT[from]?.join(', ') || 'nothing'}`
