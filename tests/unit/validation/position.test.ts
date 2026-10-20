@@ -4,6 +4,10 @@ import {
 	meetsMinDebt,
 	meetsMinCollateralRatio,
 	isBelowBatchFloor,
+	batchCollateralRatioMessage,
+	requiresRiskAcknowledgment,
+	isPastLiquidation,
+	riskAllowsSubmit,
 	MIN_DEBT_BOLD,
 	MIN_INTEREST_RATE_PCT,
 	MAX_INTEREST_RATE_PCT
@@ -85,5 +89,64 @@ describe('isBelowBatchFloor', () => {
 
 	it('is false for a position with no debt', () => {
 		expect(isBelowBatchFloor(true, 0, 0, 0)).toBe(false);
+	});
+});
+
+describe('batchCollateralRatioMessage', () => {
+	it('says what a batch needs', () => {
+		expect(batchCollateralRatioMessage(0)).toBe(
+			'Loans in a batch need a collateral ratio of at least 120%.'
+		);
+		expect(batchCollateralRatioMessage(1)).toContain('130%');
+	});
+});
+
+describe('requiresRiskAcknowledgment', () => {
+	it('returns true for at-risk status', () => {
+		expect(requiresRiskAcknowledgment('at-risk')).toBe(true);
+	});
+
+	it('returns false for other statuses', () => {
+		expect(requiresRiskAcknowledgment('healthy')).toBe(false);
+		expect(requiresRiskAcknowledgment('liquidatable')).toBe(false);
+		expect(requiresRiskAcknowledgment('underwater')).toBe(false);
+		expect(requiresRiskAcknowledgment(null)).toBe(false);
+	});
+});
+
+describe('isPastLiquidation', () => {
+	it('is true once the position would be liquidated', () => {
+		expect(isPastLiquidation('liquidatable')).toBe(true);
+		expect(isPastLiquidation('underwater')).toBe(true);
+	});
+
+	it('is false for the rest', () => {
+		expect(isPastLiquidation('healthy')).toBe(false);
+		expect(isPastLiquidation('at-risk')).toBe(false);
+		expect(isPastLiquidation(null)).toBe(false);
+	});
+});
+
+describe('riskAllowsSubmit', () => {
+	it('lets a healthy position, or one with no status yet, through', () => {
+		expect(riskAllowsSubmit('healthy', false)).toBe(true);
+		expect(riskAllowsSubmit(null, false)).toBe(true);
+	});
+
+	it('holds an at-risk one until it is acknowledged', () => {
+		expect(riskAllowsSubmit('at-risk', false)).toBe(false);
+		expect(riskAllowsSubmit('at-risk', true)).toBe(true);
+	});
+
+	// An acknowledgment left ticked can't carry a position over the line
+	it('refuses one past liquidation, acknowledged or not', () => {
+		for (const status of ['liquidatable', 'underwater'] as const) {
+			expect(riskAllowsSubmit(status, false)).toBe(false);
+			expect(riskAllowsSubmit(status, true)).toBe(false);
+		}
+	});
+
+	it('does not need an acknowledgment of a healthy position', () => {
+		expect(riskAllowsSubmit('healthy', true)).toBe(true);
 	});
 });

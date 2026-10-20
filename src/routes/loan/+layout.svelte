@@ -497,10 +497,7 @@
 						<span class="stat-label" title="Loans with the lowest interest rate get redeemed first">
 							Redemption Risk
 						</span>
-						<RiskBadge
-							level={redemptionRisk === 'liquidatable' ? 'critical' : redemptionRisk}
-							kind="redemption"
-						/>
+						<RiskBadge level={redemptionRisk} kind="redemption" />
 					</div>
 				{/if}
 			</div>

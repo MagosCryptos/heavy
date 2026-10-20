@@ -19,8 +19,11 @@ export function exceedsPositionMessage(position: string): string {
 	return `More than your ${position}`;
 }
 
+/** The ETH gas deposit a loan holds, as the pages say it */
+export const GAS_DEPOSIT_ETH = formatEther(ETH_GAS_COMPENSATION);
+
 /** Why an open can't go ahead without ETH for the gas deposit */
-export const GAS_DEPOSIT_MESSAGE = `Opening a loan also takes a ${formatEther(ETH_GAS_COMPENSATION)} ETH gas deposit, which comes back when the loan closes.`;
+export const GAS_DEPOSIT_MESSAGE = `Opening a loan also takes a ${GAS_DEPOSIT_ETH} ETH gas deposit, which comes back when the loan closes.`;
 
 /**
  * Whether the amount is more than the balance. An unknown balance isn't

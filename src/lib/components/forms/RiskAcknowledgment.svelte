@@ -1,7 +1,8 @@
 <script lang="ts">
 	import Checkbox from '#lib/components/ui/Checkbox.svelte';
 	import Alert from '#lib/components/ui/Alert.svelte';
-	import { isPastLiquidation, type LoanStatus } from '#lib/internals/protocol/rules.js';
+	import type { LoanStatus } from '#lib/types/index.js';
+	import { isPastLiquidation } from '#lib/validation/position.js';
 
 	type Props = {
 		status: LoanStatus;

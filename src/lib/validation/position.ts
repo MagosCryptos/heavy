@@ -6,6 +6,7 @@
 // rate in [0.5%, 250%]. All helpers work in human units (BOLD, USD, percent) —
 // the representation the route pages use.
 
+import type { LoanStatus } from '#lib/types/index.js';
 import { getMinCollateralRatio } from '#lib/internals/protocol/rules.js';
 
 /** Minimum debt an open trove must carry, in BOLD (Constants.sol MIN_DEBT). */
@@ -60,4 +61,33 @@ export function isBelowBatchFloor(
 		collValueUsd !== null &&
 		!meetsMinCollateralRatio(collValueUsd, debtBold, branchId, true)
 	);
+}
+
+/** Why a batched position below MCR + BCR can't be submitted */
+export function batchCollateralRatioMessage(branchId: number): string {
+	const percent = Math.round(getMinCollateralRatio(branchId, true) * 100);
+	return `Loans in a batch need a collateral ratio of at least ${percent}%.`;
+}
+
+/**
+ * Check if a loan is at-risk and requires user acknowledgment
+ */
+export function requiresRiskAcknowledgment(status: LoanStatus): boolean {
+	return status === 'at-risk';
+}
+
+/**
+ * Past the liquidation threshold: the position would be liquidated at once,
+ * so a form refuses it rather than asking for an acknowledgment.
+ */
+export function isPastLiquidation(status: LoanStatus): boolean {
+	return status === 'liquidatable' || status === 'underwater';
+}
+
+/**
+ * Whether the position's risk lets a form submit: an at-risk one needs the
+ * user's acknowledgment, and one past liquidation is refused outright.
+ */
+export function riskAllowsSubmit(status: LoanStatus, acknowledged: boolean): boolean {
+	return !isPastLiquidation(status) && (!requiresRiskAcknowledgment(status) || acknowledged);
 }

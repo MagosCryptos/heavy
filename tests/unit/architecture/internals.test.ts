@@ -21,9 +21,6 @@ import { sources } from './sources';
 const INTERNALS = 'src/lib/internals';
 
 const LOAN_RISK = [
-	'ETH_GAS_COMPENSATION',
-	'LoanStatus',
-	'batchCollateralRatioMessage',
 	'ccrRestriction',
 	'getBranchMCR',
 	'getLiquidationPrice',
@@ -33,8 +30,6 @@ const LOAN_RISK = [
 	'getPositionRisk',
 	'getRedemptionRisk',
 	'isLiveTroveStatus',
-	'isPastLiquidation',
-	'riskAllowsSubmit',
 	'secondsUntilRateAdjFree',
 	'toRiskBadgeLevel'
 ];

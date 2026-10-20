@@ -21,8 +21,8 @@
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { readBoldBalance, walletBoldBalance } from '#lib/models/balances.svelte.js';
 	import { isWethBranch } from '#lib/internals/protocol/deployment.js';
-	import { ccrRestriction, ETH_GAS_COMPENSATION } from '#lib/internals/protocol/rules.js';
-	import { formatEther } from 'viem';
+	import { ccrRestriction } from '#lib/internals/protocol/rules.js';
+	import { GAS_DEPOSIT_ETH } from '#lib/validation/balance.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import { poll } from '#lib/utils/reactive/poll.js';
 
@@ -148,15 +148,15 @@
 	// so it isn't named there.
 	const gasDepositNote = $derived(
 		isWethBranch(loanData.branchId)
-			? `plus the ${formatEther(ETH_GAS_COMPENSATION)} ETH gas deposit`
-			: `plus the ${formatEther(ETH_GAS_COMPENSATION)} ETH gas deposit, returned as ${repayFromCollateral ? 'ETH' : 'WETH'}`
+			? `plus the ${GAS_DEPOSIT_ETH} ETH gas deposit`
+			: `plus the ${GAS_DEPOSIT_ETH} ETH gas deposit, returned as ${repayFromCollateral ? 'ETH' : 'WETH'}`
 	);
 
 	// What the review before the wallet says is returned beside the collateral
 	const gasDepositReview = $derived(
 		isWethBranch(loanData.branchId)
-			? `${formatEther(ETH_GAS_COMPENSATION)} ETH`
-			: `${formatEther(ETH_GAS_COMPENSATION)} ETH, returned as ${repayFromCollateral ? 'ETH' : 'WETH'}`
+			? `${GAS_DEPOSIT_ETH} ETH`
+			: `${GAS_DEPOSIT_ETH} ETH, returned as ${repayFromCollateral ? 'ETH' : 'WETH'}`
 	);
 	const amountOf = (wei: bigint, places: number) => formatNumber(toFloat(wei), places);
 

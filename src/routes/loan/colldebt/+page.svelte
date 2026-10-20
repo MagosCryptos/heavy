@@ -6,7 +6,6 @@
 	import { wallet, prices, safetyMode } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import {
-		batchCollateralRatioMessage,
 		ccrRestriction,
 		getBranchMCR,
 		getLiquidationPrice,
@@ -14,13 +13,14 @@
 		getLtv,
 		getMinCollateralRatio,
 		getPositionRisk,
-		riskAllowsSubmit,
 		toRiskBadgeLevel
 	} from '#lib/internals/protocol/rules.js';
 	import {
 		meetsMinDebt,
 		meetsMinCollateralRatio,
-		MIN_DEBT_BOLD
+		MIN_DEBT_BOLD,
+		batchCollateralRatioMessage,
+		riskAllowsSubmit
 	} from '#lib/validation/position.js';
 	import { exceedsBalance, insufficientBalanceMessage } from '#lib/validation/balance.js';
 	import { walletBoldBalance, walletCollateralBalance } from '#lib/models/balances.svelte.js';

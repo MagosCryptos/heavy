@@ -13,7 +13,6 @@
 	} from '#lib/transactions/index.js';
 	import { predictedUpfrontFee } from '#lib/models/upfrontFee.svelte.js';
 	import {
-		batchCollateralRatioMessage,
 		calculateLeverageFromPosition,
 		ccrRestriction,
 		getBranchMCR,
@@ -21,13 +20,18 @@
 		getLoanDetails,
 		getMaxLeverageFactor,
 		getPositionRisk,
-		isPastLiquidation,
-		riskAllowsSubmit,
 		toRiskBadgeLevel
 	} from '#lib/internals/protocol/rules.js';
 	import { leverageChangeQuote } from '#lib/models/leverageQuotes.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
-	import { MIN_DEBT_BOLD, meetsMinDebt, isBelowBatchFloor } from '#lib/validation/position.js';
+	import {
+		MIN_DEBT_BOLD,
+		meetsMinDebt,
+		isBelowBatchFloor,
+		batchCollateralRatioMessage,
+		isPastLiquidation,
+		riskAllowsSubmit
+	} from '#lib/validation/position.js';
 	import { toFloat } from '#lib/utils/decimal.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import { maxUint256 } from 'viem';

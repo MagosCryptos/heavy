@@ -10,6 +10,7 @@ import type {
 	InitiativeStatus,
 	Vote,
 	VoteAllocations,
+	LoanStatus,
 	TroveStatus
 } from '#lib/types/index.js';
 import { toFloat } from '#lib/utils/decimal.js';
@@ -322,11 +323,6 @@ export function ccrRestriction(
 // Based on Liquity V2 protocol risk calculations
 
 /**
- * Loan status indicating the health of a position
- */
-export type LoanStatus = 'healthy' | 'at-risk' | 'liquidatable' | 'underwater' | null;
-
-/**
  * Redemption risk thresholds based on debt positioning
  * - low: More than 60% of total debt is in front (safer from redemption)
  * - medium: Between 5% and 60% of debt in front
@@ -508,7 +504,10 @@ export function toRiskBadgeLevel(risk: RiskLevel): RiskBadgeLevel {
  * @param totalDebt - Total system debt
  * @returns Risk level for redemption exposure
  */
-export function getRedemptionRisk(debtInFront: number, totalDebt: number): RiskLevel {
+export function getRedemptionRisk(
+	debtInFront: number,
+	totalDebt: number
+): 'low' | 'medium' | 'high' {
 	if (totalDebt <= 0) {
 		return 'low'; // No debt means no redemption risk
 	}
@@ -550,35 +549,6 @@ export function getMinCollateralRatio(branchId: number, inBatch: boolean): numbe
 	const ratio = getBranchMCR(branchId) + (inBatch ? branchRatio(BRANCH_BCR, branchId, 'BCR') : 0);
 	// 1.1 + 0.1 is 1.2000000000000002 in floating point
 	return Math.round(ratio * 1000) / 1000;
-}
-
-/** Why a batched position below MCR + BCR can't be submitted */
-export function batchCollateralRatioMessage(branchId: number): string {
-	const percent = Math.round(getMinCollateralRatio(branchId, true) * 100);
-	return `Loans in a batch need a collateral ratio of at least ${percent}%.`;
-}
-
-/**
- * Check if a loan is at-risk and requires user acknowledgment
- */
-export function requiresRiskAcknowledgment(status: LoanStatus): boolean {
-	return status === 'at-risk';
-}
-
-/**
- * Past the liquidation threshold: the position would be liquidated at once,
- * so a form refuses it rather than asking for an acknowledgment.
- */
-export function isPastLiquidation(status: LoanStatus): boolean {
-	return status === 'liquidatable' || status === 'underwater';
-}
-
-/**
- * Whether the position's risk lets a form submit: an at-risk one needs the
- * user's acknowledgment, and one past liquidation is refused outright.
- */
-export function riskAllowsSubmit(status: LoanStatus, acknowledged: boolean): boolean {
-	return !isPastLiquidation(status) && (!requiresRiskAcknowledgment(status) || acknowledged);
 }
 
 // ===== redemptionSimulation =====

@@ -77,6 +77,9 @@ export interface EarnPosition {
 // contract is what previously hid partially-redeemed loans from the UI.
 export type TroveStatus = 'active' | 'closed' | 'liquidated' | 'redeemed';
 
+/** The health of a position a form is about to open or change; null while it can't be judged */
+export type LoanStatus = 'healthy' | 'at-risk' | 'liquidatable' | 'underwater' | null;
+
 /**
  * A loan as the app shows it: the subgraph's record of a trove, with what the
  * chain says laid over it (live.ts). Raw 18-decimal bigints.

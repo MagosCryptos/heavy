@@ -19,7 +19,6 @@
 	} from '#lib/transactions/index.js';
 	import { predictedUpfrontFee } from '#lib/models/upfrontFee.svelte.js';
 	import {
-		batchCollateralRatioMessage,
 		ccrRestriction,
 		getRedemptionRisk,
 		secondsUntilRateAdjFree
@@ -33,7 +32,11 @@
 	} from '#lib/utils/decimal.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { formatNumber } from '#lib/utils/format.js';
-	import { isValidInterestRate, isBelowBatchFloor } from '#lib/validation/position.js';
+	import {
+		isValidInterestRate,
+		isBelowBatchFloor,
+		batchCollateralRatioMessage
+	} from '#lib/validation/position.js';
 	import { getLoanContext } from '../+layout.svelte';
 
 	// Get loan context from layout
