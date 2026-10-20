@@ -36,16 +36,16 @@
 		riskAllowsSubmit,
 		isPastLiquidation,
 		batchCollateralRatioMessage
-	} from '#lib/utils/protocol/risk.js';
+	} from '#lib/protocol/risk.js';
 	import { meetsMinDebt, isBelowBatchFloor } from '#lib/validation/position.js';
-	import { ccrRestriction } from '#lib/utils/protocol/ccr.js';
+	import { ccrRestriction } from '#lib/protocol/ccr.js';
 	import { GAS_DEPOSIT_MESSAGE } from '#lib/validation/balance.js';
 	import {
 		LEVERAGE_FACTOR_MIN,
 		getMaxLeverageFactor,
 		getLiquidationPriceFromLeverage,
 		roundLeverageFactor
-	} from '#lib/utils/protocol/leverage.js';
+	} from '#lib/protocol/leverage.js';
 	import { openLeverageQuote } from '#lib/models/leverageQuotes.js';
 	import { parseEther, maxUint256 } from 'viem';
 

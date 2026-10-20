@@ -15,7 +15,7 @@
 		toRiskBadgeLevel,
 		riskAllowsSubmit,
 		batchCollateralRatioMessage
-	} from '#lib/utils/protocol/risk.js';
+	} from '#lib/protocol/risk.js';
 	import {
 		meetsMinDebt,
 		meetsMinCollateralRatio,
@@ -31,7 +31,7 @@
 	} from '#lib/transactions/index.js';
 	import { predictedUpfrontFee } from '#lib/models/upfrontFee.svelte.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
-	import { ccrRestriction } from '#lib/utils/protocol/ccr.js';
+	import { ccrRestriction } from '#lib/protocol/ccr.js';
 	import { formatEther, maxUint256, parseEther } from 'viem';
 	import {
 		parseDecimal,

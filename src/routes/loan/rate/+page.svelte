@@ -28,10 +28,10 @@
 		INVALID_NUMBER_MESSAGE
 	} from '#lib/utils/decimal.js';
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
-	import { ccrRestriction } from '#lib/utils/protocol/ccr.js';
+	import { ccrRestriction } from '#lib/protocol/ccr.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import { isValidInterestRate, isBelowBatchFloor } from '#lib/validation/position.js';
-	import { batchCollateralRatioMessage, getRedemptionRisk } from '#lib/utils/protocol/risk.js';
+	import { batchCollateralRatioMessage, getRedemptionRisk } from '#lib/protocol/risk.js';
 	import { getLoanContext } from '../+layout.svelte';
 
 	// Get loan context from layout

@@ -4,7 +4,7 @@ Things that look like bugs or gaps and are not: the choice was made, and a revie
 
 ## Protocol values
 
-- **MCR and BCR are hardcoded** in `src/lib/utils/protocol/risk.ts`. They are immutable on-chain and match `Constants.sol` in the pinned protocol source. CCR is not hardcoded: safety mode and the forms' CCR rules read it from the chain. If it ever matters, `BorrowerOperations.MCR()` and `BCR()` are public reads.
+- **MCR and BCR are hardcoded** in `src/lib/protocol/risk.ts`. They are immutable on-chain and match `Constants.sol` in the pinned protocol source. CCR is not hardcoded: safety mode and the forms' CCR rules read it from the chain. If it ever matters, `BorrowerOperations.MCR()` and `BCR()` are public reads.
 - **`maxUpfrontFee` is `maxUint256`** on borrow, multiply, update loan and leverage. That is parity with the reference UI; the review found no profitable attack. The rate and batch flows cap it at the predicted fee plus headroom (`withFeeHeadroom`).
 - **Debt in front and the average rate are approximations** from 0.1% rate brackets (`src/lib/stores/stats.svelte.ts`). The `DebtInFrontHelper` precision is deferred; its ABI exists but isn't registered.
 - **The governance epoch is `currentEpoch - 1`**, not fetched from `latest_completed_epoch.json`.

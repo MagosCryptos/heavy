@@ -6,7 +6,7 @@
 // disabling the button with no reason given.
 
 import { formatEther, parseEther } from 'viem';
-import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol/constants.js';
+import { ETH_GAS_COMPENSATION } from '#lib/protocol/constants.js';
 import { isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 
 /** The inline error for an amount above what the wallet holds */

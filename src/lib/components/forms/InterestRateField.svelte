@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { protocolStats } from '#lib/stores/index.js';
-	import { getRedemptionRisk } from '#lib/utils/protocol/risk.js';
+	import { getRedemptionRisk } from '#lib/protocol/risk.js';
 	import { parseRatePercent, toFloat } from '#lib/utils/decimal.js';
 	import { RiskBadge } from '#lib/components/display/index.js';
 	import { DelegateModal } from '#lib/components/delegation/index.js';

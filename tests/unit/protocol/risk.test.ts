@@ -13,7 +13,7 @@ import {
 	REDEMPTION_RISK,
 	BRANCH_MCR,
 	BRANCH_BCR
-} from '#lib/utils/protocol/risk.js';
+} from '#lib/protocol/risk.js';
 import { BRANCHES } from '#lib/internals/web3/env.js';
 
 describe('Risk Utilities', () => {

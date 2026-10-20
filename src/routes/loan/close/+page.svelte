@@ -21,10 +21,10 @@
 	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 	import { readBoldBalance, walletBoldBalance } from '#lib/models/balances.svelte.js';
 	import { isWethBranch } from '#lib/chain/deployment.js';
-	import { ETH_GAS_COMPENSATION } from '#lib/utils/protocol/constants.js';
+	import { ETH_GAS_COMPENSATION } from '#lib/protocol/constants.js';
 	import { formatEther } from 'viem';
 	import { formatNumber } from '#lib/utils/format.js';
-	import { ccrRestriction } from '#lib/utils/protocol/ccr.js';
+	import { ccrRestriction } from '#lib/protocol/ccr.js';
 	import { poll } from '#lib/utils/reactive/poll.js';
 
 	// Get loan context from layout
