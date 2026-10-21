@@ -59,6 +59,15 @@ export interface LoanScope {
 	mode: LoanMode;
 }
 
+/** What a child route of /loan reads of the loan it is about: the layout gives it (`getLoanContext()`) */
+export interface LoanContext extends LoanScope {
+	/** The leverable read failed, and the subgraph doesn't flag the loan */
+	leverableFailed: boolean;
+	retryLeverable: () => void;
+	/** The tab /loan opens on; null while that isn't known yet */
+	defaultTab: 'colldebt' | 'leverage' | null;
+}
+
 export function buildLoanView(trove: Loan, price: number | undefined): LoanView {
 	const collateralAmount = Number(trove.deposit) / 1e18;
 	const debtAmount = Number(trove.debt) / 1e18;

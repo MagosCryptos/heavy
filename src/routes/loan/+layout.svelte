@@ -1,18 +1,8 @@
 <script lang="ts" module>
 	import { setContext, getContext } from 'svelte';
-	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
-	import type { LoanScope, LoanView } from '#lib/models/loanView.js';
-	import type { LoanMode } from '#lib/utils/loanMode.js';
+	import type { LoanContext } from '#lib/models/loanView.js';
 
 	const LOAN_CONTEXT_KEY = 'loan';
-
-	export interface LoanContext extends LoanScope {
-		/** The leverable read failed, and the subgraph doesn't flag the loan */
-		leverableFailed: boolean;
-		retryLeverable: () => void;
-		/** The tab /loan opens on; null while that isn't known yet */
-		defaultTab: 'colldebt' | 'leverage' | null;
-	}
 
 	export function getLoanContext(): LoanContext {
 		return getContext(LOAN_CONTEXT_KEY);
@@ -20,7 +10,7 @@
 </script>
 
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -28,162 +18,44 @@
 	import { Tabs, TokenIcon, Alert, Button, LoadingSpinner } from '#lib/components/ui/index.js';
 	import { Amount, RiskBadge, StalePriceNote, TokenAmount } from '#lib/components/display/index.js';
 	import { ChainListedLoans } from '#lib/components/loans/index.js';
-	import { troves, prices, shutdown, protocolStats, wallet } from '#lib/stores/index.js';
-	import { buildLoanView } from '#lib/models/loanView.js';
-	import {
-		loanLinkOf,
-		namesLoanByTrove,
-		selectLoan,
-		linkedLoanToLookUp,
-		loanModeFor,
-		loanTabOf,
-		loanTabTitle,
-		loanTabs,
-		defaultLoanTab,
-		TAB_LABELS,
-		closedStatus as closedStatusOf
-	} from '#lib/models/loanRoute.js';
-	import { leveragedPosition } from '#lib/models/leverage.js';
-	import { redemptionRisk as redemptionRiskOf } from '#lib/models/redemptionRisk.js';
-	import { readLoanMode, writeLoanMode } from '#lib/utils/loanMode.js';
-	import { collateralSurplus, leverageZapperCanAct } from '#lib/models/loanReads.svelte.js';
-	import {
-		txContext,
-		claimCollateralSurplusFlow,
-		FlowAction,
-		type ClaimCollateralSurplusRequest
-	} from '#lib/transactions/index.js';
+	import { troves, protocolStats, wallet } from '#lib/stores/index.js';
+	import { LoanScreen } from '#lib/models/loanScreen.svelte.js';
+	import { namesLoanByTrove } from '#lib/models/loanRoute.js';
+	import { txContext, claimCollateralSurplusFlow, FlowAction } from '#lib/transactions/index.js';
 	import { getAddressExplorerUrl, getTroveNftExplorerUrl } from '#lib/models/explorer.js';
-	import { isWethBranch } from '#lib/models/deployment.js';
 	import { shortAddress } from '#lib/utils/format.js';
+	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import type { Snippet } from 'svelte';
 
 	let { children }: { children: Snippet } = $props();
 
-	// Interest-rate brackets feed the redemption-risk badge below; the loan
-	// page can be entered directly, so fetch once if the dashboard hasn't.
+	const screen = new LoanScreen(() => page.url);
+	// Provide loan context to child routes
+	setContext(LOAN_CONTEXT_KEY, screen satisfies LoanContext);
+
+	// Interest-rate brackets feed the redemption-risk badge; the loan page can
+	// be entered directly, so fetch once if the dashboard hasn't.
 	onMount(() => {
 		if (!protocolStats.lastUpdated) protocolStats.fetchStats();
-	});
-
-	// The loan page can be entered directly (deep link / reload), so the trove
-	// store may be empty — the dashboard is the only other place that fills it.
-	// Fetch for the connected account so real positions load instead of falling
-	// through to the placeholder below.
-	$effect(() => {
-		if (wallet.address) troves.fetchTroves(wallet.address);
-	});
-
-	function retryTroves() {
-		if (wallet.address) troves.fetchTroves(wallet.address);
-	}
-
-	// The loan the link names (what /loan routes decide from it is in
-	// models/loanRoute.ts); the tab comes from the path, whose last segment
-	// names it (trailingSlash in the root +layout.ts)
-	const link = $derived(loanLinkOf(page.url.searchParams));
-	const currentTab = $derived(loanTabOf(page.url.pathname));
-	const userTrove = $derived(selectLoan(troves.troves, link));
-
-	// While the list comes from the chain, a loan the link names that the
-	// chain's listing missed is looked up by its id; addTrove adds it only
-	// if the account holds it
-	let urlLookupPending = $state(false);
-	let urlLookupKey: string | null = null;
-	$effect(() => {
-		const lookup = linkedLoanToLookUp({
-			source: troves.source,
-			loading: troves.loading,
-			selected: userTrove,
-			link,
-			lastKey: urlLookupKey
-		});
-		if (!lookup) return;
-		urlLookupKey = lookup.key;
-		untrack(() => {
-			urlLookupPending = true;
-			troves
-				.addTrove(lookup.troveId)
-				.catch((error) => console.error('Failed to look up the linked loan:', error))
-				.finally(() => (urlLookupPending = false));
-		});
 	});
 
 	function openAddedLoan(branchId: BranchId, id: string) {
 		goto(resolve('loan/colldebt/') + `?coll=${branchId}&trove=${id}`);
 	}
 
-	// A link can name a loan that has since been closed or liquidated, and
-	// the close tab lands here once its transaction confirms
-	const closedStatus = $derived(closedStatusOf(userTrove));
-
-	// A liquidation can leave collateral over, held for the owner per branch.
-	// It could only be claimed from /account; upstream offers it here.
-	const surplusBranch = $derived(
-		closedStatus === 'liquidated' && userTrove ? userTrove.collateralIndex : null
-	);
-	const surplus = collateralSurplus(() => {
-		const account = wallet.address;
-		return account && surplusBranch !== null ? { branchId: surplusBranch, account } : null;
-	});
-	// The ETH branch holds and pays out WETH
-	const surplusSymbol = $derived(
-		surplusBranch !== null && isWethBranch(surplusBranch)
-			? 'WETH'
-			: (userTrove?.collateralSymbol ?? '')
-	);
 	const submit = new FlowAction();
 
 	async function claimSurplus() {
 		const account = wallet.address;
-		if (!account || surplusBranch === null) return;
+		const request = account ? screen.surplusClaim(account) : null;
+		if (!request) return;
 		await submit.run('claim surplus', async () => {
-			const request: ClaimCollateralSurplusRequest = {
-				flowId: 'claimCollateralSurplus',
-				account,
-				branchId: surplusBranch
-			};
 			await txContext.startFlow(request, claimCollateralSurplusFlow);
 		});
 	}
 
-	// A redemption that pushed debt under MIN_DEBT leaves the trove zombie: the
-	// protocol treats it as inactive and rejects adjustTrove, so both lever
-	// up/down (which adjust under the flash loan) revert until debt is restored.
-	const isZombie = $derived(userTrove?.isZombie === true);
-
-	// Redemptions since the owner's last change to the loan (upstream's
-	// redeemed-loan notice), from the subgraph
-	const redemptions = $derived(userTrove?.redemptions ?? null);
 	const formatDay = (date: Date) =>
 		date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-
-	// Lever up and down go through the leverage zapper, which can only act on
-	// a trove whose receiver it is. That is every trove a zapper opened, every
-	// loan this app opens included, not just the ones the subgraph flags
-	// mightBeLeveraged; a trove opened directly on BorrowerOperations has no
-	// receiver. Until the read lands, or if it fails, the flag stands in.
-	const leverBranch = $derived(userTrove && !closedStatus ? userTrove.collateralIndex : null);
-	const leverTroveId = $derived(userTrove && !closedStatus ? userTrove.troveId : null);
-	const canLever = leverageZapperCanAct(() =>
-		leverBranch !== null && leverTroveId !== null
-			? { branchId: leverBranch, troveId: leverTroveId }
-			: null
-	);
-	const leverable = $derived(canLever.current ?? (userTrove?.mightBeLeveraged ? true : null));
-
-	// Borrow or multiply view, as upstream's loan screen has: the choice made
-	// for this loan, else the subgraph's guess from how it was opened
-	let chosenModes = $state<Record<string, LoanMode>>({});
-	const modeKey = $derived(userTrove ? `${userTrove.collateralIndex}:${userTrove.troveId}` : null);
-	const mode = $derived.by<LoanMode>(() => {
-		if (!userTrove || modeKey === null) return 'borrow';
-		return loanModeFor(
-			chosenModes[modeKey],
-			readLoanMode(userTrove.collateralIndex, userTrove.troveId),
-			userTrove.mightBeLeveraged
-		);
-	});
 
 	// Upstream's loan card menu: a public link, the owner and the trove NFT.
 	// /loan only shows the connected account's loans, so the link anyone
@@ -208,101 +80,8 @@
 		}
 	}
 
-	function toggleMode() {
-		if (!userTrove || modeKey === null) return;
-		const next: LoanMode = mode === 'multiply' ? 'borrow' : 'multiply';
-		chosenModes[modeKey] = next;
-		writeLoanMode(userTrove.collateralIndex, userTrove.troveId, next);
-	}
-
-	// A multiply position opens on its Leverage tab, once the zapper is known
-	// to be able to lever it
-	const defaultTab = $derived(
-		defaultLoanTab({ mode, isZombie, leverable, leverableFailed: canLever.failed })
-	);
-
-	const tabs = $derived(loanTabs(leverable, isZombie).map((id) => ({ id, label: TAB_LABELS[id] })));
-
-	// Each tab is its own page: say which in the browser's tab, whether or not
-	// this loan has the tab
-	const tabTitle = $derived(loanTabTitle(currentTab));
-
-	// The loan as the pages show it. Null with no loan loaded, and then the
-	// template renders none of it: the child routes only mount for a loan.
-	const loan = $derived.by<LoanView | null>(() => {
-		if (!userTrove) return null;
-		return buildLoanView(
-			userTrove,
-			prices.getPrice(userTrove.collateralSymbol as CollateralSymbol)
-		);
-	});
-
-	// The children read the loan from the context. When it goes (the wallet
-	// disconnects, say) they are unmounted, but one may read it once more on
-	// the way out, so that read gets the last loan rather than an error.
-	let lastLoan: LoanView | null = null;
-	function loadedLoan(): LoanView {
-		const current = loan ?? lastLoan;
-		if (!current) throw new Error('The loan was read before one was loaded');
-		lastLoan = current;
-		return current;
-	}
-
-	// Provide loan context to child routes
-	setContext(LOAN_CONTEXT_KEY, {
-		get trove() {
-			return userTrove;
-		},
-		get loan() {
-			return loadedLoan();
-		},
-		get leverable() {
-			return leverable;
-		},
-		get leverableFailed() {
-			return canLever.failed && leverable === null;
-		},
-		retryLeverable: () => canLever.refresh(),
-		get liveFigures() {
-			return userTrove?.figures === 'live';
-		},
-		get mode() {
-			return mode;
-		},
-		get defaultTab() {
-			return defaultTab;
-		}
-	} satisfies LoanContext);
-
-	// What the multiply view shows: the equity in collateral terms and the
-	// leverage (upstream's "Net value"), with the collateral as exposure
-	const leveraged = $derived(
-		loan
-			? leveragedPosition({
-					branchId: loan.branchId,
-					collateral: loan.collateralAmount,
-					debt: loan.debtAmount,
-					price: prices.getPrice(loan.collateralSymbol as CollateralSymbol) ?? null
-				})
-			: null
-	);
-
-	// Redemption risk: how exposed this trove is to BOLD redemptions, which
-	// consume the lowest interest-rate troves first. Null until bracket data
-	// loads or when the branch has no debt.
-	const redemptionRisk = $derived(
-		loan ? redemptionRiskOf(protocolStats.getDebtInFront(loan.branchId, loan.interestRate)) : null
-	);
-
-	// On a shutdown branch a loan can only be closed. Restrictions apply only
-	// when a real trove is loaded — never for the mock fallback, or an ETH
-	// shutdown would redirect users viewing the placeholder before data loads
-	const isShutdown = $derived(
-		userTrove ? shutdown.isBranchShutdown(userTrove.collateralIndex) : false
-	);
-
 	$effect(() => {
-		if (isShutdown && currentTab !== 'close') {
+		if (screen.isShutdown && screen.currentTab !== 'close') {
 			goto(resolve('loan/close/') + page.url.search, { replace: true });
 		}
 	});
@@ -316,14 +95,14 @@
 
 	function handleTabChange(tabId: string) {
 		if (!isLoanTab(tabId)) return;
-		if (isShutdown && tabId !== 'close') return;
+		if (screen.isShutdown && tabId !== 'close') return;
 		goto(resolve(`loan/${tabId}/`) + page.url.search);
 	}
 </script>
 
 <Screen
 	title="Manage Loan"
-	documentTitle={tabTitle}
+	documentTitle={screen.tabTitle}
 	subtitle="Adjust collateral, debt, interest rate, or close your loan"
 >
 	{#if !wallet.isConnected}
@@ -331,40 +110,44 @@
 			<p>Connect your wallet to manage your loan.</p>
 			<ConnectWalletButton size="md" />
 		</div>
-	{:else if !userTrove && (troves.loading || urlLookupPending)}
+	{:else if !screen.trove && (troves.loading || screen.lookupPending)}
 		<div class="loan-state">
 			<LoadingSpinner size="lg" />
 			<span>Loading your loan…</span>
 		</div>
-	{:else if !userTrove && troves.error}
+	{:else if !screen.trove && troves.error}
 		<!-- A failed subgraph query isn't "no loan" -->
 		<div class="loan-state">
 			<p>Your loans couldn't be loaded.</p>
-			<Button variant="primary" onclick={retryTroves}>Retry</Button>
+			<Button variant="primary" onclick={() => screen.retryTroves()}>Retry</Button>
 		</div>
-	{:else if !userTrove && troves.source === 'chain'}
+	{:else if !screen.trove && troves.source === 'chain'}
 		<div class="loan-state">
 			<p>
-				{namesLoanByTrove(link)
+				{namesLoanByTrove(screen.link)
 					? "This loan isn't among the ones found on the chain for this account."
 					: 'No loan was found on the chain for this account.'}
 			</p>
 			<ChainListedLoans onadded={openAddedLoan} />
 		</div>
-	{:else if !userTrove}
+	{:else if !screen.trove}
 		<div class="loan-state">
 			<p>No loan found for this account.</p>
 			<Button variant="primary" onclick={() => goto(resolve('borrow/eth/'))}>Open a Position</Button
 			>
 		</div>
-	{:else if closedStatus}
+	{:else if screen.closedStatus}
 		<div class="loan-state">
-			<p>{closedStatus === 'liquidated' ? 'This loan was liquidated.' : 'This loan is closed.'}</p>
-			{#if closedStatus === 'liquidated'}
-				{#if surplus.current !== null && surplus.current > 0n}
+			<p>
+				{screen.closedStatus === 'liquidated'
+					? 'This loan was liquidated.'
+					: 'This loan is closed.'}
+			</p>
+			{#if screen.closedStatus === 'liquidated'}
+				{#if screen.surplus.current !== null && screen.surplus.current > 0n}
 					<div class="surplus">
 						<span class="stat-label">Remaining collateral</span>
-						<TokenAmount value={surplus.current} symbol={surplusSymbol} size="lg" />
+						<TokenAmount value={screen.surplus.current} symbol={screen.surplusSymbol} size="lg" />
 						<p class="surplus-note">
 							Collateral left over after the liquidation can be claimed back. If several of your
 							loans on this branch were liquidated, this claims what is left of all of them.
@@ -376,24 +159,28 @@
 							Claim remaining collateral
 						</Button>
 					</div>
-				{:else if surplus.failed}
+				{:else if screen.surplus.failed}
 					<p>Couldn't check for collateral left over from the liquidation.</p>
-					<Button variant="secondary" size="sm" onclick={() => surplus.refresh()}>Retry</Button>
+					<Button variant="secondary" size="sm" onclick={() => screen.surplus.refresh()}
+						>Retry</Button
+					>
 				{/if}
 			{/if}
 			<Button
-				variant={surplus.current ? 'secondary' : 'primary'}
+				variant={screen.surplus.current ? 'secondary' : 'primary'}
 				onclick={() => goto(resolve('account/'))}>View Account</Button
 			>
 		</div>
-	{:else if loan && leveraged}
+	{:else if screen.view && screen.leveraged}
+		{@const loan = screen.view}
+		{@const leveraged = screen.leveraged}
 		<!-- Loan Overview Card -->
 		<div class="loan-card">
 			<div class="loan-header">
 				<div class="collateral-info">
 					<TokenIcon symbol={loan.collateralSymbol} size="lg" />
 					<div class="collateral-details">
-						{#if mode === 'multiply'}
+						{#if screen.mode === 'multiply'}
 							<span class="collateral-label">Multiply · Net value</span>
 							<div class="net-value">
 								{#if leveraged.netValue !== null}
@@ -421,7 +208,7 @@
 			</div>
 
 			<div class="loan-stats">
-				{#if mode === 'multiply'}
+				{#if screen.mode === 'multiply'}
 					<div class="stat">
 						<span class="stat-label">Exposure</span>
 						<TokenAmount value={loan.collateralAmount} symbol={loan.collateralSymbol} />
@@ -448,12 +235,12 @@
 					<Amount value={loan.liquidationPrice} prefix="$" decimals={0} />
 					<StalePriceNote symbol={loan.collateralSymbol as CollateralSymbol} />
 				</div>
-				{#if redemptionRisk !== null}
+				{#if screen.redemptionRisk !== null}
 					<div class="stat">
 						<span class="stat-label" title="Loans with the lowest interest rate get redeemed first">
 							Redemption Risk
 						</span>
-						<RiskBadge level={redemptionRisk} kind="redemption" />
+						<RiskBadge level={screen.redemptionRisk} kind="redemption" />
 					</div>
 				{/if}
 			</div>
@@ -481,14 +268,14 @@
 						rel="noopener noreferrer">NFT ↗</a
 					>
 				</div>
-				<Button variant="tertiary" size="sm" onclick={toggleMode}>
-					{mode === 'multiply' ? 'Show as BOLD loan' : 'Show as Multiply position'}
+				<Button variant="tertiary" size="sm" onclick={() => screen.toggleMode()}>
+					{screen.mode === 'multiply' ? 'Show as BOLD loan' : 'Show as Multiply position'}
 				</Button>
 			</div>
 		</div>
 
 		<!-- Branch shutdown notice: adjustments unavailable, close only -->
-		{#if isShutdown}
+		{#if screen.isShutdown}
 			<div class="shutdown-alert">
 				<Alert variant="error" title="Branch Shutdown">
 					The {loan.collateralSymbol} branch is in shutdown mode. Loan adjustments are not available.
@@ -497,19 +284,21 @@
 			</div>
 		{/if}
 
-		{#if redemptions && !isShutdown}
+		{#if screen.redemptions && !screen.isShutdown}
 			<div class="redemption-alert">
 				<Alert
 					variant="info"
-					title={userTrove?.debt === 0n ? 'Loan fully redeemed' : 'Loan partially redeemed'}
+					title={screen.trove?.debt === 0n ? 'Loan fully redeemed' : 'Loan partially redeemed'}
 				>
 					<p>
-						{redemptions.count}
-						{redemptions.count === 1 ? 'redemption' : 'redemptions'} since your last change to this loan,
-						on
-						<time datetime={redemptions.since.toISOString()}>{formatDay(redemptions.since)}</time>:
-						<Amount value={redemptions.debt} /> BOLD repaid in exchange for
-						<Amount value={redemptions.coll} decimals={4} />
+						{screen.redemptions.count}
+						{screen.redemptions.count === 1 ? 'redemption' : 'redemptions'} since your last change to
+						this loan, on
+						<time datetime={screen.redemptions.since.toISOString()}
+							>{formatDay(screen.redemptions.since)}</time
+						>:
+						<Amount value={screen.redemptions.debt} /> BOLD repaid in exchange for
+						<Amount value={screen.redemptions.coll} decimals={4} />
 						{loan.collateralSymbol}.
 					</p>
 					<p>
@@ -521,7 +310,7 @@
 			</div>
 		{/if}
 
-		{#if userTrove?.figures === 'failed'}
+		{#if screen.trove?.figures === 'failed'}
 			<div class="figures-alert">
 				<Alert variant="warning" title="Couldn’t refresh this loan’s on-chain figures">
 					<p>
@@ -535,7 +324,7 @@
 			</div>
 		{/if}
 
-		{#if isZombie && !isShutdown}
+		{#if screen.isZombie && !screen.isShutdown}
 			<div class="zombie-alert">
 				<Alert variant="warning" title="Loan redeemed below the minimum">
 					A redemption took this loan's debt under 2,000 BOLD, so the protocol has marked it
@@ -546,9 +335,14 @@
 		{/if}
 
 		<!-- Tab Navigation (hidden on shutdown branches: close is the only action) -->
-		{#if !isShutdown}
+		{#if !screen.isShutdown}
 			<div class="tab-container">
-				<Tabs {tabs} active={currentTab} onchange={handleTabChange} panelId="loan-panel" />
+				<Tabs
+					tabs={screen.tabs}
+					active={screen.currentTab}
+					onchange={handleTabChange}
+					panelId="loan-panel"
+				/>
 			</div>
 		{/if}
 
@@ -556,8 +350,8 @@
 		<div
 			class="tab-content"
 			id="loan-panel"
-			role={isShutdown ? undefined : 'tabpanel'}
-			aria-labelledby={isShutdown ? undefined : `loan-panel-tab-${currentTab}`}
+			role={screen.isShutdown ? undefined : 'tabpanel'}
+			aria-labelledby={screen.isShutdown ? undefined : `loan-panel-tab-${screen.currentTab}`}
 		>
 			{@render children()}
 		</div>
