@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Icon, InfoBanner } from '#lib/components/ui/index.js';
-	import { walletV1Stake } from '#lib/models/v1.svelte.js';
+	import { walletV1Stake } from '#lib/models/account/v1.svelte.js';
 	import { formatAmount } from '#lib/utils/format.js';
 
 	// LQTY still staked in Liquity V1 earns no voting power or bribes (upstream

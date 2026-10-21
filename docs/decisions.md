@@ -32,7 +32,7 @@ Things that look like bugs or gaps and are not: the choice was made, and a revie
 - **A step bound to a quote can't be retried** (`quoteBound`): the quote has moved, so the flow offers "Start again". Retrying the old request could sign a stale quote.
 - **Cancel stays disabled while the wallet is asked**; the modal says what to do if no prompt appears. Dismissing early risks an untracked transaction if the wallet signs later.
 - **"1,000" is read as one** (a comma or a dot followed by three digits), and the form shows the value it parsed ("Reads as 1 WETH"). Rejecting it was the alternative.
-- **The minimum debt of a new loan is checked on the borrow amount alone** (`meetsMinDebt` in `src/lib/models/positionChecks.ts`, used by borrow and multiply): at least 2000 BOLD. The contract checks borrow plus the upfront fee (`BorrowerOperations.sol`, `_requireAtLeastMinDebt(entireDebt)`), so it would accept a borrow a little under 2000. The UI is stricter by the fee, a few BOLD at most, and that never makes a transaction revert. Exact parity would put the fee preview into the gate.
+- **The minimum debt of a new loan is checked on the borrow amount alone** (`meetsMinDebt` in `src/lib/models/loan/positionChecks.ts`, used by borrow and multiply): at least 2000 BOLD. The contract checks borrow plus the upfront fee (`BorrowerOperations.sol`, `_requireAtLeastMinDebt(entireDebt)`), so it would accept a borrow a little under 2000. The UI is stricter by the fee, a few BOLD at most, and that never makes a transaction revert. Exact parity would put the fee preview into the gate.
 - **Unknown renders "—", never 0.** A read that failed throws, and the store keeps its last good value plus an error field.
 
 ## Tooling and scope

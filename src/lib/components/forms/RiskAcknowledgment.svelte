@@ -2,7 +2,7 @@
 	import Checkbox from '#lib/components/ui/Checkbox.svelte';
 	import Alert from '#lib/components/ui/Alert.svelte';
 	import type { LoanStatus } from '#lib/types/index.js';
-	import { isPastLiquidation } from '#lib/models/positionChecks.js';
+	import { isPastLiquidation } from '#lib/models/loan/positionChecks.js';
 
 	type Props = {
 		status: LoanStatus;

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { findBranch } from '#lib/models/deployment.js';
+	import { findBranch } from '#lib/models/facts/deployment.js';
 	import MultiplyForm from './MultiplyForm.svelte';
 
 	// SvelteKit reuses the page when only the collateral changes. Keying the

@@ -4,7 +4,7 @@
 	import { Modal, Button } from '#lib/components/ui/index.js';
 	import { txContext } from '#lib/transactions/context.svelte.js';
 	import type { TxFlowLink } from '#lib/transactions/types.js';
-	import { getSafeTxUrl } from '#lib/models/explorer.js';
+	import { getSafeTxUrl } from '#lib/models/facts/explorer.js';
 	import TxStepList from './TxStepList.svelte';
 
 	// Reactive bindings to transaction context

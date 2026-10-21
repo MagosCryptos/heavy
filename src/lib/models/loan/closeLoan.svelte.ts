@@ -1,0 +1,285 @@
+// The Close tab's form: what closing repays and returns, how it is repaid
+// (from the wallet's BOLD, or from the collateral), the quote that takes, and
+// the request built from the chain as it is when the user confirms. The page
+// kept all of it among its markup. Create it while the page initialises, as
+// the AsyncValues and the refresh inside need.
+
+import { shutdown } from '#lib/stores/index.js';
+import type { Address } from '#lib/types/index.js';
+import type {
+	CloseLeverageRequest,
+	CloseTroveRequest,
+	TxReviewItem
+} from '#lib/transactions/types.js';
+import { toFloat } from '#lib/utils/decimal.js';
+import { formatNumber } from '#lib/utils/format.js';
+import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+import { poll } from '#lib/utils/reactive/poll.js';
+import { GAS_DEPOSIT_ETH } from '../account/balanceChecks.js';
+import { readBoldBalance, walletBoldBalance } from '../account/balances.svelte.js';
+import { isWethBranch } from '../facts/deployment.js';
+import { latestTroveData, readLatestTroveData } from './latestTrove.svelte.js';
+import { quoteCloseFromCollateral } from './leverageQuotes.js';
+import { LoanTab } from './loanTab.svelte.js';
+import type { LoanScope } from './loanView.js';
+import { ccrRestrictionFor } from './positionAssessment.js';
+
+// Interest adds to the debt every block, so a page left open drifts from
+// what a close would repay. Submitting reads it again either way.
+const REFRESH_MS = 30_000;
+
+// Repaying from the wallet burns the entire debt as of the block the close
+// lands in. Interest keeps adding to it until then, so the wallet needs a
+// little more than the debt on screen: 0.1%, days of interest at usual
+// rates. Short of it, an ETH-branch close would pay for its approval and
+// then revert.
+const withBuffer = (debt: bigint) => debt + debt / 1000n;
+
+const amountOf = (wei: bigint, places: number) => formatNumber(toFloat(wei), places);
+
+export class CloseLoanForm extends LoanTab {
+	/** The user's confirmation that a close can't be undone */
+	confirmed = $state(false);
+	/** What the form itself refuses at submit; a start that fails is the flow's error */
+	closeError = $state('');
+
+	// Live on-chain trove state: the close flow repays the ENTIRE debt
+	// (principal + accrued interest + redistribution gains), so the
+	// displayed repay amount comes from the same on-chain read. The last read
+	// stays up while a newer one loads.
+	readonly #latestTrove = latestTroveData(() => this.trove);
+	readonly #latestDebt = $derived(this.#latestTrove.current);
+
+	// What the entire debt is made of. The contract adds exactly these four
+	// (TroveManager._getLatestTroveData), so the rows sum to the total. The
+	// page used to show the entire debt as "Principal" and add the interest
+	// on top, counting the interest twice.
+	readonly debtBreakdown = $derived.by(() => {
+		const latestDebt = this.#latestDebt;
+		if (latestDebt === null) return null;
+		const rows = [
+			{ label: 'Recorded Debt', value: latestDebt.recordedDebt },
+			{ label: 'Accrued Interest', value: latestDebt.accruedInterest }
+		];
+		if (latestDebt.accruedBatchManagementFee > 0n) {
+			rows.push({ label: 'Batch Management Fee', value: latestDebt.accruedBatchManagementFee });
+		}
+		if (latestDebt.redistBoldDebtGain > 0n) {
+			rows.push({ label: 'Redistributed Debt', value: latestDebt.redistBoldDebtGain });
+		}
+		return rows;
+	});
+
+	// Exact once the on-chain read lands, so the breakdown rows add up to it
+	readonly totalDebt = $derived(
+		this.#latestDebt !== null ? this.#latestDebt.entireDebt : this.loan.debtAmount
+	);
+	// The price only decorates the USD estimate — closing itself never needs it
+
+	// A leveraged trove holds no BOLD to repay with, so the plain closeTrove
+	// path (which pulls BOLD from the wallet) is unusable for it. Offer a
+	// "repay from collateral" close that flash-loans collateral, swaps it to
+	// BOLD to clear the debt, and returns the rest — defaulting on for a loan
+	// shown as a multiply position, as the reference frontend does, when the
+	// zapper can act on it.
+	readonly #isMultiply = $derived(this.loanMode === 'multiply' && this.leverable === true);
+	#repayOverride = $state<boolean | null>(null);
+	readonly repayFromCollateral = $derived(this.#repayOverride ?? this.#isMultiply);
+
+	// Live quote for the collateral-repay path: the collateral to flash-loan
+	// (ExchangeHelpersV2 quote for debt + slippage) and the collateral left for
+	// the user (entireColl − flashLoan). 'unviable' means the debt is worth
+	// more collateral than the trove holds, so it cannot be closed this way.
+	readonly #quote = new AsyncValue(
+		() => {
+			const latestDebt = this.#latestDebt;
+			if (!(this.repayFromCollateral && this.hasTrove && latestDebt)) return null;
+			const debt = latestDebt.entireDebt;
+			const coll = latestDebt.entireColl;
+			const branchId = this.loan.branchId;
+			return () => quoteCloseFromCollateral(debt, coll, branchId);
+		},
+		{ label: 'quote collateral-repay close', keepWhileLoading: true }
+	);
+	readonly #closeQuote = $derived(this.#quote.current === 'unviable' ? null : this.#quote.current);
+	readonly quoteState = $derived(
+		this.#quote.loading
+			? 'loading'
+			: this.#quote.failed
+				? 'error'
+				: this.#quote.current === 'unviable'
+					? 'unviable'
+					: 'idle'
+	);
+
+	// Collateral the user actually receives back: for a collateral-repay close
+	// some is swapped to clear the debt, which only a quote says how much (null
+	// while it loads, and when it failed or the position can't be closed this
+	// way); otherwise the full deposit is returned.
+	readonly collateralToReceive = $derived.by(() => {
+		if (!this.repayFromCollateral) return this.loan.collateralAmount;
+		return this.#closeQuote === null ? null : Number(this.#closeQuote.minCollateral) / 1e18;
+	});
+	readonly collateralToReceiveValue = $derived(
+		this.collateralToReceive !== null && this.collateralPrice !== null
+			? this.collateralToReceive * this.collateralPrice
+			: null
+	);
+
+	readonly boldBalance = walletBoldBalance({
+		when: () => this.hasTrove && !this.repayFromCollateral,
+		invalidatedBy: null
+	});
+	readonly boldNeeded = $derived(
+		this.#latestDebt !== null ? withBuffer(this.#latestDebt.entireDebt) : null
+	);
+	readonly boldShort = $derived(
+		!this.repayFromCollateral &&
+			this.boldNeeded !== null &&
+			this.boldBalance.current !== null &&
+			this.boldBalance.current < this.boldNeeded
+	);
+
+	// The 0.0375 ETH gas deposit paid at opening comes back with the
+	// collateral. Closing with BOLD on an LST branch goes through
+	// BorrowerOperations, which returns it as WETH; the collateral-repay
+	// zapper unwraps it to ETH. The ETH branch's route depends on the trove,
+	// so it isn't named there.
+	readonly gasDepositNote = $derived(
+		isWethBranch(this.loan.branchId)
+			? `plus the ${GAS_DEPOSIT_ETH} ETH gas deposit`
+			: `plus the ${GAS_DEPOSIT_ETH} ETH gas deposit, returned as ${this.repayFromCollateral ? 'ETH' : 'WETH'}`
+	);
+
+	// What the review before the wallet says is returned beside the collateral
+	readonly #gasDepositReview = $derived(
+		isWethBranch(this.loan.branchId)
+			? `${GAS_DEPOSIT_ETH} ETH`
+			: `${GAS_DEPOSIT_ETH} ETH, returned as ${this.repayFromCollateral ? 'ETH' : 'WETH'}`
+	);
+
+	// closeTrove requires the branch to stay at CCR or above once the loan's
+	// collateral and debt leave it, unless the branch is shut down (:722). In
+	// Safety Mode that refuses closing any loan whose ratio is above the
+	// branch's. Closing from collateral ends in the same closeTrove.
+	readonly ccrBlock = $derived(
+		this.#latestDebt === null
+			? null
+			: ccrRestrictionFor(
+					'close',
+					this.loan.branchId,
+					{ collDecrease: this.#latestDebt.entireColl, debtDecrease: this.#latestDebt.entireDebt },
+					{ shutDown: shutdown.isBranchShutdown(this.loan.branchId) }
+				)
+	);
+
+	/** Whether the close may be started: confirmed, nothing in the way, and the quote it needs is in */
+	readonly canClose = $derived(
+		this.confirmed &&
+			this.hasTrove &&
+			!this.boldShort &&
+			this.ccrBlock === null &&
+			!(this.repayFromCollateral && (this.quoteState !== 'idle' || this.#closeQuote === null))
+	);
+
+	constructor(scope: () => LoanScope) {
+		super(scope);
+		$effect(() =>
+			poll(() => {
+				this.#latestTrove.refresh();
+				this.boldBalance.refresh();
+			}, REFRESH_MS)
+		);
+	}
+
+	/** Pay with the collateral instead of the wallet's BOLD, or the reverse */
+	setRepayFromCollateral(value: boolean) {
+		this.#repayOverride = value;
+	}
+
+	/**
+	 * The request and the summary to confirm, built from the chain as it is
+	 * now, not as the page read it: interest, a redemption or a redistribution
+	 * since then change the debt and the collateral, and the buffers on the
+	 * swap (0.05%) and on the wallet (0.1%) don't cover days of interest. Null
+	 * when the close can't be started; `closeError` then says why.
+	 */
+	async prepare(
+		account: Address
+	): Promise<
+		| { kind: 'collateral'; request: CloseLeverageRequest; review: TxReviewItem[] }
+		| { kind: 'wallet'; request: CloseTroveRequest; review: TxReviewItem[] }
+		| null
+	> {
+		const branchId = this.loan.branchId;
+		const troveId = this.loan.troveId;
+		const symbol = this.loan.collateralSymbol;
+
+		this.closeError = '';
+		const latest = await readLatestTroveData(branchId, BigInt(troveId));
+		this.#latestTrove.refresh();
+
+		if (this.repayFromCollateral) {
+			// Re-quote at submit time so the flash-loan size reflects the
+			// current pool price, not a stale on-mount reading
+			const requote = await quoteCloseFromCollateral(
+				latest.entireDebt,
+				latest.entireColl,
+				branchId
+			);
+			if (requote === 'unviable') {
+				this.closeError =
+					'This position cannot be closed from its collateral — the debt is worth more than the collateral. Repay with BOLD instead.';
+				return null;
+			}
+			const { flashLoanAmount } = requote;
+			return {
+				kind: 'collateral',
+				request: {
+					flowId: 'closeLeverage',
+					account,
+					branchId,
+					troveId,
+					flashLoanAmount,
+					minCollateralAmount: latest.entireColl - flashLoanAmount
+				},
+				// A close can't be undone: what leaves and what comes back, once more
+				review: [
+					{ label: 'Debt repaid', value: `${amountOf(latest.entireDebt, 2)} BOLD` },
+					{
+						label: 'Collateral sold to repay it',
+						value: `${amountOf(flashLoanAmount, 4)} ${symbol}`
+					},
+					{
+						label: 'Collateral returned (at least)',
+						value: `${amountOf(latest.entireColl - flashLoanAmount, 4)} ${symbol}`
+					},
+					{ label: 'Gas deposit returned', value: this.#gasDepositReview }
+				]
+			};
+		}
+
+		// The close burns the whole debt from the wallet. On the ETH branch
+		// the approval is mined first, so a wallet that has fallen short
+		// since the page read it would pay for the approval and then revert.
+		const balance = await readBoldBalance(account);
+		if (balance < withBuffer(latest.entireDebt)) {
+			this.boldBalance.refresh();
+			this.closeError =
+				'Your wallet no longer holds enough BOLD to close this loan: it needs the debt as it is now, plus 0.1% for the interest until the transaction lands. The figures above are up to date. Top up, or repay from collateral.';
+			return null;
+		}
+		return {
+			kind: 'wallet',
+			request: { flowId: 'closeTrove', account, branchId, troveId },
+			review: [
+				{
+					label: 'Debt repaid',
+					value: `${amountOf(latest.entireDebt, 2)} BOLD, from your wallet`
+				},
+				{ label: 'Collateral returned', value: `${amountOf(latest.entireColl, 4)} ${symbol}` },
+				{ label: 'Gas deposit returned', value: this.#gasDepositReview }
+			]
+		};
+	}
+}

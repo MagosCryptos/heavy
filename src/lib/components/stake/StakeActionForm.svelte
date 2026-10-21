@@ -13,12 +13,12 @@
 		type StakeLqtyRequest,
 		type UnstakeLqtyRequest
 	} from '#lib/transactions/index.js';
-	import { walletLqtyBalance } from '#lib/models/balances.svelte.js';
+	import { walletLqtyBalance } from '#lib/models/account/balances.svelte.js';
 	import {
 		exceedsBalance,
 		insufficientBalanceMessage,
 		exceedsPositionMessage
-	} from '#lib/models/balanceChecks.js';
+	} from '#lib/models/account/balanceChecks.js';
 	import type { Address } from '#lib/types/index.js';
 	import { formatEther } from 'viem';
 	import {

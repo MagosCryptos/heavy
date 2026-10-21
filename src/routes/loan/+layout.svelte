@@ -1,6 +1,6 @@
 <script lang="ts" module>
 	import { setContext, getContext } from 'svelte';
-	import type { LoanContext } from '#lib/models/loanView.js';
+	import type { LoanContext } from '#lib/models/loan/loanView.js';
 
 	const LOAN_CONTEXT_KEY = 'loan';
 
@@ -19,10 +19,10 @@
 	import { Amount, RiskBadge, StalePriceNote, TokenAmount } from '#lib/components/display/index.js';
 	import { ChainListedLoans } from '#lib/components/loans/index.js';
 	import { troves, protocolStats, wallet } from '#lib/stores/index.js';
-	import { LoanScreen } from '#lib/models/loanScreen.svelte.js';
-	import { namesLoanByTrove } from '#lib/models/loanRoute.js';
+	import { LoanScreen } from '#lib/models/loan/loanScreen.svelte.js';
+	import { namesLoanByTrove } from '#lib/models/loan/loanRoute.js';
 	import { txContext, claimCollateralSurplusFlow, FlowAction } from '#lib/transactions/index.js';
-	import { getAddressExplorerUrl, getTroveNftExplorerUrl } from '#lib/models/explorer.js';
+	import { getAddressExplorerUrl, getTroveNftExplorerUrl } from '#lib/models/facts/explorer.js';
 	import { shortAddress } from '#lib/utils/format.js';
 	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import type { Snippet } from 'svelte';

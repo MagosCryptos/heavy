@@ -14,10 +14,10 @@
 		FlowAction,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/transactions/index.js';
-	import { viewedAccount } from '#lib/models/viewedAccount.svelte.js';
+	import { viewedAccount } from '#lib/models/account/viewedAccount.svelte.js';
 	import type { Address, BranchId, CollateralSymbol, Loan } from '#lib/types/index.js';
-	import { buildLoanView, liveLoans } from '#lib/models/loanView.js';
-	import { getAllTroveExplorerLinks, getTroveNftExplorerUrl } from '#lib/models/explorer.js';
+	import { buildLoanView, liveLoans } from '#lib/models/loan/loanView.js';
+	import { getAllTroveExplorerLinks, getTroveNftExplorerUrl } from '#lib/models/facts/explorer.js';
 	import { shortAddress } from '#lib/utils/format.js';
 
 	// ?address= (or upstream's ?a=) names the account to show; without it,

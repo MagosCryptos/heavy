@@ -3,7 +3,7 @@
 	import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
 	import type { Initiative } from '#lib/types/index.js';
 	import { governance, wallet } from '#lib/stores/index.js';
-	import { scanBribes, type ClaimableBribe } from '#lib/models/bribes.js';
+	import { scanBribes, type ClaimableBribe } from '#lib/models/governance/bribeScan.js';
 	import { Button, Alert, LoadingSpinner } from '#lib/components/ui/index.js';
 	import { Amount, TokenAmount, TokenLabel } from '#lib/components/display/index.js';
 	import {

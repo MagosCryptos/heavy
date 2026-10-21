@@ -5,8 +5,8 @@
 		aboutEnvironment,
 		contractsCommitUrl,
 		type ConfigValue
-	} from '#lib/models/environment.js';
-	import { getAddressExplorerUrl } from '#lib/models/explorer.js';
+	} from '#lib/models/facts/environment.js';
+	import { getAddressExplorerUrl } from '#lib/models/facts/explorer.js';
 	import type { Address } from '#lib/types/index.js';
 
 	interface Props {

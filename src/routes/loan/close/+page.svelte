@@ -12,7 +12,7 @@
 		closeTroveFlow,
 		closeLeverageFlow
 	} from '#lib/transactions/index.js';
-	import { CloseLoanForm } from '#lib/models/closeLoan.svelte.js';
+	import { CloseLoanForm } from '#lib/models/loan/closeLoan.svelte.js';
 	import { toFloat } from '#lib/utils/decimal.js';
 	import { formatNumber } from '#lib/utils/format.js';
 

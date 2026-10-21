@@ -6,8 +6,8 @@
 	import { wallet } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import { txContext, FlowAction, updateLeverageFlow } from '#lib/transactions/index.js';
-	import { LeverageChangeForm } from '#lib/models/leverageChange.svelte.js';
-	import { MIN_DEBT_BOLD, batchCollateralRatioMessage } from '#lib/models/positionChecks.js';
+	import { LeverageChangeForm } from '#lib/models/loan/leverageChange.svelte.js';
+	import { MIN_DEBT_BOLD, batchCollateralRatioMessage } from '#lib/models/loan/positionChecks.js';
 
 	// Keep the context object intact — destructuring its getters once would
 	// freeze trove/loan at mount time, before troves load

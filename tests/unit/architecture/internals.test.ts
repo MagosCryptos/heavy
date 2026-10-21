@@ -8,7 +8,7 @@ import { sources, specifiers } from './sources';
  * ABIs, the subgraph's queries, the chain and the wallet, and the protocol's
  * rules. A page or a component never imports from it: it gets data from a
  * store, a model or a flow, and the few facts about the deployment it may read
- * are in `src/lib/models/` (`deployment.ts`, `explorer.ts`, `environment.ts`).
+ * are in `src/lib/models/facts/` (`deployment.ts`, `explorer.ts`, `environment.ts`).
  * So swapping a data source, or adding a fallback, is invisible above the
  * stores, and a page's test mocks a store, not a reader. No exceptions: a new
  * need for something in `internals/` is a new store or model method, not an
