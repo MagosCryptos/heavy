@@ -1,8 +1,8 @@
 // Leverage position flows (open, update, close)
 
 import { zeroAddress } from 'viem';
-import { getBranchContract, getBranch } from '#lib/internals/web3/index.js';
-import { isWethBranch } from '#lib/internals/web3/env.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
+import { isWethBranch, getBranch } from '#lib/internals/web3/env.js';
 import { sendChecked } from '../write.js';
 import type { BranchId } from '#lib/types/index.js';
 import { getOpenTroveHints } from '#lib/internals/troves/hints.js';

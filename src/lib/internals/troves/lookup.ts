@@ -3,8 +3,9 @@
 // trove on at most one branch; the branch is the one whose TroveManager
 // knows it.
 
+import { BRANCHES } from '#lib/internals/web3/env.js';
 import { readContracts } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/internals/web3/index.js';
+import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { isLiveStatus, sameAddress } from './chainIndex.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 

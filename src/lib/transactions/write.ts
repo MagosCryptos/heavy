@@ -1,5 +1,6 @@
 // Submitting contract writes: simulate first, then hand to the wallet
 
+import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import {
 	getBlockNumber,
 	simulateContract,
@@ -14,7 +15,7 @@ import {
 	type ContractFunctionArgs,
 	type ContractFunctionName
 } from 'viem';
-import { CHAIN_CONFIG, wagmiConfig } from '#lib/internals/web3/index.js';
+import { wagmiConfig } from '#lib/internals/web3/index.js';
 // By module path: tests that mock the web3 barrel whole still get the real,
 // unloaded stack here, and writes then go to their mocked wagmiConfig
 import { loadedWalletConfig } from '#lib/internals/web3/wallet/walletStack.js';

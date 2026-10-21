@@ -11,13 +11,9 @@
 // a trove id by hand. Live 2026-10-12: 200 of 204 live troves found, 183 of
 // 186 owners complete.
 
+import { BRANCHES } from '#lib/internals/web3/env.js';
 import { readContract, readContracts } from '@wagmi/core';
-import {
-	wagmiConfig,
-	getBranchContract,
-	getProtocolContract,
-	BRANCHES
-} from '#lib/internals/web3/index.js';
+import { wagmiConfig, getBranchContract, getProtocolContract } from '#lib/internals/web3/index.js';
 import { getDirectTroveId, getZapperTroveId } from '#lib/internals/troves/ownerIndex.js';
 import { TROVE_STATUS_ACTIVE, TROVE_STATUS_ZOMBIE } from '#lib/internals/troves/troveData.js';
 import type { Address, BranchId } from '#lib/types/index.js';

@@ -13,12 +13,15 @@ vi.mock('@wagmi/core', () => ({
 let mockKnownDelegatesUrl = '';
 
 vi.mock('#lib/internals/web3/index.js', () => ({
-	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
 	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
 		abi: [],
 		address: `0x${branchId}${contractName}` as `0x${string}`
-	})),
+	}))
+}));
+
+vi.mock('#lib/internals/web3/env.js', () => ({
+	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	getBranch: vi.fn((branchId: number) => ({
 		id: branchId,
 		symbol: ['ETH', 'WSTETH', 'RETH'][branchId],

@@ -5,8 +5,9 @@
 // (the TroveNFT balance), so a list that is short of that is completed from
 // the chain, the way the chain-only listing does it when the subgraph is down.
 
+import { BRANCHES } from '#lib/internals/web3/env.js';
 import { readContracts } from '@wagmi/core';
-import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/internals/web3/index.js';
+import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import type { Trove } from '#lib/internals/graphql/index.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
 import type { Address } from '#lib/types/index.js';

@@ -1,10 +1,11 @@
 // EIP-2612 permits: an allowance signed in the wallet and spent by the same
 // transaction that needs it, in place of an approval transaction
 
+import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { getBlock, readContracts, signTypedData } from '@wagmi/core';
 import { BaseError, parseSignature, size, type Hex } from 'viem';
 import { Erc2612 } from '#lib/internals/abi/index.js';
-import { wagmiConfig, CHAIN_CONFIG } from '#lib/internals/web3/index.js';
+import { wagmiConfig } from '#lib/internals/web3/index.js';
 // By module path, as write.ts does: the wallet's config signs
 import { loadedWalletConfig } from '#lib/internals/web3/wallet/walletStack.js';
 import type { Address } from '#lib/types/index.js';

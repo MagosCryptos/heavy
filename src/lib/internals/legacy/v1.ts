@@ -2,10 +2,11 @@
 // Stability Pool deposit earned. Upstream only points these out, with a
 // banner linking to the docs; neither can be moved from here.
 
+import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { readContract } from '@wagmi/core';
 import { V1StabilityPool } from '#lib/internals/abi/index.js';
 import { V1_STABILITY_POOL } from '../../../config/legacy.js';
-import { CHAIN_CONFIG, getProtocolContract, wagmiConfig } from '#lib/internals/web3/index.js';
+import { getProtocolContract, wagmiConfig } from '#lib/internals/web3/index.js';
 import type { Address } from '#lib/types/index.js';
 
 /**

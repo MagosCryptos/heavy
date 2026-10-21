@@ -1,9 +1,9 @@
 // Safety mode detection store
 // Monitors branch TCR vs CCR to detect recovery mode conditions
 
+import { BRANCHES } from '#lib/internals/web3/env.js';
 import { untrack } from 'svelte';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
-import { BRANCHES } from '#lib/internals/web3/index.js';
 import { prices } from './prices.svelte.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';

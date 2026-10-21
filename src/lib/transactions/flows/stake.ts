@@ -1,13 +1,9 @@
 // Stake LQTY flow - deposit/withdraw LQTY to Governance
 
+import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { getBytecode } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
-import {
-	wagmiConfig,
-	getProtocolContract,
-	isPlainAccount,
-	CHAIN_CONFIG
-} from '#lib/internals/web3/index.js';
+import { wagmiConfig, getProtocolContract, isPlainAccount } from '#lib/internals/web3/index.js';
 import { sendChecked } from '../write.js';
 import { Governance as GovernanceAbi } from '#lib/internals/abi/index.js';
 import { approvalSteps } from '../approvals.js';

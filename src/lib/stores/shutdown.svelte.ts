@@ -3,9 +3,10 @@
 // branch has been shut down (oracle failure or governance) and only trove
 // closing and urgent redemptions remain possible on it
 
+import { BRANCHES } from '#lib/internals/web3/env.js';
 import { readContracts } from '@wagmi/core';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
-import { wagmiConfig, getBranchContract, BRANCHES } from '#lib/internals/web3/index.js';
+import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { Remote } from '#lib/utils/reactive/remote.svelte.js';
 
 interface BranchShutdownStatus {

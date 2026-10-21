@@ -84,7 +84,6 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			...placeholderContracts(),
 			getProtocolContract: vi.fn((name: string) => ({
@@ -104,7 +103,10 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			sendChecked: encodingSendChecked(mockSendChecked)
 		}));
 
-		vi.doMock('#lib/internals/web3/env', () => ({ LIQUITY_GOVERNANCE_URL: '' }));
+		vi.doMock('#lib/internals/web3/env', () => ({
+			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
+			LIQUITY_GOVERNANCE_URL: ''
+		}));
 		vi.doMock('#lib/internals/graphql/client.js', () => ({ graphQuery: vi.fn() }));
 	});
 

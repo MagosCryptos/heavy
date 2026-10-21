@@ -1,6 +1,7 @@
 // Batch delegation flows (join, leave, switch batch managers)
 
-import { getBranchContract, getBranch } from '#lib/internals/web3/index.js';
+import { getBranch } from '#lib/internals/web3/env.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
 import { sendChecked } from '../write.js';
 import { getTroveOperationHints } from '#lib/internals/troves/hints.js';
 import {

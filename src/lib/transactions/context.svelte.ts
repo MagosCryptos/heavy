@@ -1,12 +1,8 @@
 // Transaction flow context store using Svelte 5 runes
 
+import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { getTransactionReceipt } from '@wagmi/core';
-import {
-	wagmiConfig,
-	waitForSafeTransaction,
-	isSafeAccount,
-	CHAIN_CONFIG
-} from '#lib/internals/web3/index.js';
+import { wagmiConfig, waitForSafeTransaction, isSafeAccount } from '#lib/internals/web3/index.js';
 import { wallet } from '#lib/stores/index.js';
 import type { Address } from '#lib/types/index.js';
 import type {

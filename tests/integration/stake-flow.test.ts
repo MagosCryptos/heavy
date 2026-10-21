@@ -106,12 +106,12 @@ describe('Unstake LQTY Flow Integration', () => {
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			wagmiConfig: {},
 			...placeholderContracts()
 		}));
 
 		vi.doMock('#lib/internals/web3/env.js', () => ({
+			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 			LIQUITY_GOVERNANCE_URL: ''
 		}));
 
