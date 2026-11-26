@@ -26,40 +26,63 @@ export interface DerivedResourceOptions {
 	invalidatedBy?: DataTag | readonly DataTag[];
 }
 
+type Load<T> = () => Promise<T>;
+
 /**
- * Create during component initialisation. `source` runs inside an effect:
- * the inputs it reads are tracked, and it returns either `null` (nothing to
- * load, so the value is null) or the load to run for those inputs.
+ * Create during component initialisation. `source` is tracked as a $derived
+ * is: it reads the inputs and returns either `null` (nothing to load, so the
+ * value is null) or the load to run for those inputs.
  *
  *     const fee = new DerivedResource(
  *       () => (amount > 0n ? () => predictFee(amount) : null),
  *       { label: 'predict upfront fee', debounce: 300 }
  *     );
  *
- * The load itself runs untracked, after the debounce. When the inputs change
- * the pending load is dropped, so only the newest response is ever applied. A
- * failed load is logged and clears the value, except on a refresh().
+ * The load itself runs untracked, after the debounce. A change of inputs
+ * drops every load started for the old ones, so a value is only ever shown
+ * for the inputs on screen. A refresh() doesn't drop the load already
+ * running: of the loads for the same inputs, a later one wins, and an older
+ * one that lands after it is dropped. A failed load is logged, and clears the
+ * value unless one has already landed for these inputs.
  */
 export class DerivedResource<T> {
-	current = $state<T | null>(null);
+	current = $state.raw<T | null>(null);
 	loading = $state(false);
 	failed = $state(false);
 	/** Why the last load failed, so a page can tell one failure from another */
 	error = $state.raw<unknown>(null);
 	#refreshes = $state(0);
 
-	constructor(source: () => (() => Promise<T>) | null, options: DerivedResourceOptions) {
-		let seenRefreshes = 0;
+	constructor(source: () => Load<T> | null, options: DerivedResourceOptions) {
+		// A new closure whenever an input the source reads changes, and the same
+		// one when only a refresh() asked: that is how a run tells them apart
+		const load = $derived.by(source);
+		let lastLoad: Load<T> | null | undefined;
+		// Moves on with the inputs, and at teardown: a result for an older one is dropped
+		let generation = 0;
+		let landedInGeneration = false;
+		// Each load started takes the next number; `settled` is the newest that landed
+		let started = 0;
+		let settled = 0;
+		let debouncing = false;
+
+		$effect(() => () => {
+			generation++;
+		});
 
 		// Writing state from an effect is what this class exists to contain:
 		// the result arrives later than any $derived could wait for.
 		$effect(() => {
-			const refreshes = this.#refreshes;
-			const isRefresh = refreshes !== seenRefreshes;
-			seenRefreshes = refreshes;
+			void this.#refreshes;
+			const next = load;
+			const isRefresh = next === lastLoad;
+			lastLoad = next;
+			if (!isRefresh) {
+				generation++;
+				landedInGeneration = false;
+			}
 
-			const load = source();
-			if (!load) {
+			if (!next) {
 				this.current = null;
 				this.loading = false;
 				this.failed = false;
@@ -72,23 +95,31 @@ export class DerivedResource<T> {
 			this.failed = false;
 			this.error = null;
 
-			let cancelled = false;
+			const forGeneration = generation;
 			const run = () => {
+				debouncing = false;
+				const seq = ++started;
 				// Starting from a resolved promise keeps the load out of the
 				// effect's tracking and turns a synchronous throw (parseEther on
 				// partial input, say) into an ordinary failure.
 				Promise.resolve()
-					.then(load)
+					.then(next)
 					.then(
 						(value) => {
-							if (cancelled) return;
+							if (forGeneration !== generation || seq < settled) return;
+							settled = seq;
+							landedInGeneration = true;
 							this.current = value;
-							this.loading = false;
+							this.failed = false;
+							this.error = null;
+							this.loading = seq !== started || debouncing;
 						},
 						(error) => {
-							if (cancelled) return;
+							// A newer load, running or about to, decides instead
+							if (forGeneration !== generation || seq !== started || debouncing) return;
+							settled = seq;
 							console.error(`Failed to ${options.label}:`, error);
-							if (!isRefresh) this.current = null;
+							if (!landedInGeneration) this.current = null;
 							this.loading = false;
 							this.failed = true;
 							this.error = error;
@@ -97,10 +128,11 @@ export class DerivedResource<T> {
 			};
 			const timer = options.debounce ? setTimeout(run, options.debounce) : undefined;
 			if (timer === undefined) run();
+			else debouncing = true;
 
 			return () => {
-				cancelled = true;
 				clearTimeout(timer);
+				debouncing = false;
 			};
 		});
 
@@ -111,7 +143,8 @@ export class DerivedResource<T> {
 	/**
 	 * Load again for the same inputs — after a transaction changed a balance,
 	 * or on a polling interval. The current value stays until the new one
-	 * lands, and stays if the reload fails.
+	 * lands, and stays if the reload fails. A load already running isn't
+	 * dropped, so a reload slower than the interval still lands.
 	 */
 	refresh() {
 		// Untracked, so calling this from an effect doesn't subscribe that
