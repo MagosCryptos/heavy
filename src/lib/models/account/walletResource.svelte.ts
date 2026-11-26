@@ -3,7 +3,7 @@
 // Six components each wrote this out. Create during component initialisation.
 
 import { wallet } from '#lib/stores/index.js';
-import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
 import type { DataTag } from '#lib/utils/reactive/invalidation.js';
 import type { Address } from '#lib/types/index.js';
 
@@ -11,12 +11,12 @@ import type { Address } from '#lib/types/index.js';
  * `label` is what a failure is logged as: `Failed to <label>:`. `invalidatedBy`
  * is what reads it again after a transaction that changes it.
  */
-export function walletValue<T>(
+export function walletResource<T>(
 	label: string,
 	read: (account: Address) => Promise<T>,
 	invalidatedBy?: DataTag | readonly DataTag[]
-): AsyncValue<T> {
-	return new AsyncValue<T>(
+): DerivedResource<T> {
+	return new DerivedResource<T>(
 		() => {
 			const account = wallet.address;
 			return account ? () => read(account) : null;

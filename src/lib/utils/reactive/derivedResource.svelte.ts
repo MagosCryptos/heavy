@@ -7,7 +7,7 @@
 import { untrack } from 'svelte';
 import { onInvalidate, type DataTag } from './invalidation.js';
 
-export interface AsyncValueOptions {
+export interface DerivedResourceOptions {
 	/** What a failure is logged as: `Failed to <label>:`. */
 	label: string;
 	/** Wait for the inputs to stop changing for this long before loading (ms). */
@@ -31,7 +31,7 @@ export interface AsyncValueOptions {
  * the inputs it reads are tracked, and it returns either `null` (nothing to
  * load, so the value is null) or the load to run for those inputs.
  *
- *     const fee = new AsyncValue(
+ *     const fee = new DerivedResource(
  *       () => (amount > 0n ? () => predictFee(amount) : null),
  *       { label: 'predict upfront fee', debounce: 300 }
  *     );
@@ -40,7 +40,7 @@ export interface AsyncValueOptions {
  * the pending load is dropped, so only the newest response is ever applied. A
  * failed load is logged and clears the value, except on a refresh().
  */
-export class AsyncValue<T> {
+export class DerivedResource<T> {
 	current = $state<T | null>(null);
 	loading = $state(false);
 	failed = $state(false);
@@ -48,7 +48,7 @@ export class AsyncValue<T> {
 	error = $state.raw<unknown>(null);
 	#refreshes = $state(0);
 
-	constructor(source: () => (() => Promise<T>) | null, options: AsyncValueOptions) {
+	constructor(source: () => (() => Promise<T>) | null, options: DerivedResourceOptions) {
 		let seenRefreshes = 0;
 
 		// Writing state from an effect is what this class exists to contain:

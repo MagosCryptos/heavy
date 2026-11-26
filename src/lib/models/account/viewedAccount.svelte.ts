@@ -13,7 +13,7 @@ import { getSboldPosition } from '#lib/internals/sbold/vault.js';
 import { readCollateralSurplus } from '#lib/internals/troves/collSurplus.js';
 import { readAccountTroves } from '#lib/internals/troves/accountTroves.js';
 import type { Address } from '#lib/types/index.js';
-import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
 import { accountTokenBalances } from './balances.svelte.js';
 
 /** Collateral left over from liquidations, per branch */
@@ -34,21 +34,21 @@ export function viewedAccount(account: () => Address | null) {
 
 	return {
 		balances: accountTokenBalances(account),
-		surplus: new AsyncValue(() => forAccount(readSurplus), {
+		surplus: new DerivedResource(() => forAccount(readSurplus), {
 			label: 'load claimable collateral',
 			invalidatedBy: 'loans'
 		}),
-		loans: new AsyncValue(() => forAccount(readAccountTroves), { label: 'load loans' }),
-		deposits: new AsyncValue(() => forAccount(readEarnPositions), {
+		loans: new DerivedResource(() => forAccount(readAccountTroves), { label: 'load loans' }),
+		deposits: new DerivedResource(() => forAccount(readEarnPositions), {
 			label: 'load stability pool deposits'
 		}),
-		stake: new AsyncValue(() => forAccount((a) => readGovernanceUserState(a, [])), {
+		stake: new DerivedResource(() => forAccount((a) => readGovernanceUserState(a, [])), {
 			label: 'load LQTY stake'
 		}),
-		rewards: new AsyncValue(() => forAccount(readStakingRewards), {
+		rewards: new DerivedResource(() => forAccount(readStakingRewards), {
 			label: 'load staking rewards'
 		}),
-		sboldPosition: new AsyncValue(() => forAccount(getSboldPosition, isSboldEnabled()), {
+		sboldPosition: new DerivedResource(() => forAccount(getSboldPosition, isSboldEnabled()), {
 			label: 'load sBOLD deposit'
 		})
 	};

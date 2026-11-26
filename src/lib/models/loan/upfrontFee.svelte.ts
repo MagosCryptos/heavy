@@ -9,7 +9,7 @@ import {
 	predictOpenUpfrontFeeFor,
 	predictRemoveFromBatchUpfrontFee
 } from '#lib/internals/troves/fees.js';
-import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 
 /**
@@ -35,8 +35,8 @@ export function predictedUpfrontFee(
 		/** Leaving a batch, at `rate` */
 		| { operation: 'removeFromBatch'; branchId: BranchId; troveId: string; rate: bigint }
 		| null
-): AsyncValue<bigint> {
-	return new AsyncValue<bigint>(
+): DerivedResource<bigint> {
+	return new DerivedResource<bigint>(
 		() => {
 			const q = query();
 			if (q === null) return null;

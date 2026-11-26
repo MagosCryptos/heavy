@@ -2,7 +2,7 @@
 // (from the wallet's BOLD, or from the collateral), the quote that takes, and
 // the request built from the chain as it is when the user confirms. The page
 // kept all of it among its markup. Create it while the page initialises, as
-// the AsyncValues and the refresh inside need.
+// the DerivedResources and the refresh inside need.
 
 import { shutdown } from '#lib/stores/index.js';
 import type { Address } from '#lib/types/index.js';
@@ -13,7 +13,7 @@ import type {
 } from '#lib/transactions/types.js';
 import { toFloat } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
-import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
 import { poll } from '#lib/utils/reactive/poll.js';
 import { GAS_DEPOSIT_ETH } from '../account/balanceChecks.js';
 import { readBoldBalance, walletBoldBalance } from '../account/balances.svelte.js';
@@ -90,7 +90,7 @@ export class CloseLoanForm extends LoanTab {
 	// (ExchangeHelpersV2 quote for debt + slippage) and the collateral left for
 	// the user (entireColl − flashLoan). 'unviable' means the debt is worth
 	// more collateral than the trove holds, so it cannot be closed this way.
-	readonly #quote = new AsyncValue(
+	readonly #quote = new DerivedResource(
 		() => {
 			const latestDebt = this.#latestDebt;
 			if (!(this.repayFromCollateral && this.hasTrove && latestDebt)) return null;

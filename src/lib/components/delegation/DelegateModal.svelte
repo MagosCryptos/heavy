@@ -3,7 +3,7 @@
 	import { Modal, Input } from '#lib/components/ui/index.js';
 	import { delegates } from '#lib/stores/index.js';
 	import { isAddress } from 'viem';
-	import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+	import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
 	import DelegateBox from './DelegateBox.svelte';
 
 	interface Props {
@@ -42,7 +42,7 @@
 	// On-chain data for the branch's known delegates, loaded while the modal is
 	// open. A branch switch drops the previous branch's results at once, so
 	// they can't be matched (by address) against the new branch's strategies.
-	const delegateData = new AsyncValue(
+	const delegateData = new DerivedResource(
 		() => {
 			if (!visible) return null;
 			const bid = branchId;
@@ -56,7 +56,7 @@
 
 	// A pasted address that isn't one of the known delegates is looked up on
 	// its own.
-	const customLookup = new AsyncValue(
+	const customLookup = new DerivedResource(
 		() => {
 			const address = searchValue.trim();
 			if (!isSearchingAddress || !isAddress(address)) return null;

@@ -3,7 +3,7 @@
 
 import { getLatestTroveData } from '#lib/internals/troves/troveData.js';
 import type { BranchId } from '#lib/types/index.js';
-import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
 
 /**
  * The trove's latest on-chain state, read while there is a trove. The last read
@@ -12,7 +12,7 @@ import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
 export function latestTroveData(
 	trove: () => { collateralIndex: BranchId; troveId: string } | null
 ) {
-	return new AsyncValue(
+	return new DerivedResource(
 		() => {
 			const loan = trove();
 			if (!loan) return null;

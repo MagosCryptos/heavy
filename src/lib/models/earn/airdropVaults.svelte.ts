@@ -2,10 +2,10 @@
 // when the list isn't configured. Create during component initialisation.
 
 import { fetchAirdropVaults, isAirdropVaultsEnabled } from '#lib/internals/earn/airdropVaults.js';
-import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
 
 export function airdropVaultList() {
-	return new AsyncValue(() => (isAirdropVaultsEnabled() ? () => fetchAirdropVaults() : null), {
+	return new DerivedResource(() => (isAirdropVaultsEnabled() ? () => fetchAirdropVaults() : null), {
 		label: 'fetch airdrop vaults'
 	});
 }

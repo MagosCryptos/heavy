@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { AsyncValue, type AsyncValueOptions } from '#lib/utils/reactive/asyncValue.svelte.js';
+import {
+	DerivedResource,
+	type DerivedResourceOptions
+} from '#lib/utils/reactive/derivedResource.svelte.js';
 import { invalidate } from '#lib/utils/reactive/invalidation.js';
 
 // A load that the test settles by hand, to control the order responses land in.
@@ -17,7 +20,7 @@ function deferred<T>() {
 // Lets queued promise callbacks run.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-describe('AsyncValue', () => {
+describe('DerivedResource', () => {
 	let destroy: (() => void) | undefined;
 	let errorSpy: ReturnType<typeof vi.spyOn>;
 
@@ -35,13 +38,16 @@ describe('AsyncValue', () => {
 	// The input is a $state the source reads, so changing it re-runs the effect.
 	function create<T>(
 		source: (input: number) => (() => Promise<T>) | null,
-		options: Partial<AsyncValueOptions> = {},
+		options: Partial<DerivedResourceOptions> = {},
 		initial = 1
 	) {
 		const input = $state({ value: initial });
-		let value!: AsyncValue<T>;
+		let value!: DerivedResource<T>;
 		destroy = $effect.root(() => {
-			value = new AsyncValue(() => source(input.value), { label: 'load test value', ...options });
+			value = new DerivedResource(() => source(input.value), {
+				label: 'load test value',
+				...options
+			});
 		});
 		flushSync();
 		return {

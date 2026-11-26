@@ -9,10 +9,10 @@ import {
 	readLqtyBalance,
 	readTokenBalances
 } from '#lib/internals/web3/index.js';
-import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
 import type { DataTag } from '#lib/utils/reactive/invalidation.js';
 import type { Address, BranchId } from '#lib/types/index.js';
-import { walletValue } from './walletValue.svelte.js';
+import { walletResource } from './walletResource.svelte.js';
 
 /**
  * A read made now, for a check as a transaction starts: the value held by
@@ -27,8 +27,8 @@ export { readBoldBalance };
 export function walletBoldBalance({
 	when = () => true,
 	invalidatedBy = 'balances'
-}: { when?: () => boolean; invalidatedBy?: DataTag | null } = {}): AsyncValue<bigint> {
-	return new AsyncValue<bigint>(
+}: { when?: () => boolean; invalidatedBy?: DataTag | null } = {}): DerivedResource<bigint> {
+	return new DerivedResource<bigint>(
 		() => {
 			const account = wallet.address;
 			return account && when() ? () => readBoldBalance(account) : null;
@@ -38,8 +38,8 @@ export function walletBoldBalance({
 }
 
 /** The wallet's LQTY balance */
-export function walletLqtyBalance(): AsyncValue<bigint> {
-	return walletValue('fetch LQTY balance', readLqtyBalance, 'balances');
+export function walletLqtyBalance(): DerivedResource<bigint> {
+	return walletResource('fetch LQTY balance', readLqtyBalance, 'balances');
 }
 
 /**
@@ -50,8 +50,8 @@ export function walletLqtyBalance(): AsyncValue<bigint> {
 export function walletCollateralBalance(
 	branchId: () => BranchId,
 	when: () => boolean = () => true
-): AsyncValue<bigint> {
-	return new AsyncValue<bigint>(
+): DerivedResource<bigint> {
+	return new DerivedResource<bigint>(
 		() => {
 			const account = wallet.address;
 			const branch = branchId();
@@ -64,8 +64,8 @@ export function walletCollateralBalance(
 /** An account's ETH, wstETH, rETH, BOLD and LQTY, for the account page; null while there is no account */
 export function accountTokenBalances(
 	account: () => Address | null
-): AsyncValue<Awaited<ReturnType<typeof readTokenBalances>>> {
-	return new AsyncValue(
+): DerivedResource<Awaited<ReturnType<typeof readTokenBalances>>> {
+	return new DerivedResource(
 		() => {
 			const shown = account();
 			return shown ? () => readTokenBalances(shown) : null;

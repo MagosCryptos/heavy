@@ -6,14 +6,14 @@ import { fetchRedeemableTroves } from '#lib/internals/redemption/redeemableTrove
 import type { RedemptionQuote } from '#lib/internals/protocol/rules.js';
 import { simulateRedemption } from '#lib/internals/redemption/truncate.js';
 import type { BranchId } from '#lib/types/index.js';
-import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
 
 /**
  * The redemption simulation via RedemptionHelper.truncateRedemption: routing
  * across branches, effective fee, and truncation. The quote records the inputs
  * it was computed for, so a submit can never pair a new amount with floors and
  * fee from an older simulation (`simulationFor`, internals/protocol/rules.ts). Not an
- * AsyncValue: an in-flight result has to survive the page's refresh ticks.
+ * DerivedResource: an in-flight result has to survive the page's refresh ticks.
  */
 export class RedemptionSimulator {
 	quote = $state<RedemptionQuote | null>(null);
@@ -67,7 +67,7 @@ export class RedemptionSimulator {
 
 /** The troves of a shut-down branch an urgent redemption can take from; none while no branch is chosen */
 export function redeemableTroves(branchId: () => BranchId | undefined) {
-	return new AsyncValue(
+	return new DerivedResource(
 		() => {
 			const id = branchId();
 			return id === undefined ? null : () => fetchRedeemableTroves(id);

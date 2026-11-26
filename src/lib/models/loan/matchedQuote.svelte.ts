@@ -5,7 +5,7 @@
 // the form's current quote only while they still match what is on screen.
 // The multiply and loan leverage forms each wrote this out.
 
-import { AsyncValue } from '#lib/utils/reactive/asyncValue.svelte.js';
+import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
 import { poll } from '#lib/utils/reactive/poll.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 
@@ -13,9 +13,9 @@ import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 // minutes; a stale one fails its simulation at submit
 const QUOTE_REFRESH_MS = 30_000;
 
-/** Create during component initialisation, as an AsyncValue is */
+/** Create during component initialisation, as a DerivedResource is */
 export class MatchedQuote<Inputs extends object, Quote extends object> {
-	readonly #value: AsyncValue<Quote & Inputs>;
+	readonly #value: DerivedResource<Quote & Inputs>;
 
 	/**
 	 * The quote for the form as it stands, with the inputs it was taken for; null
@@ -36,7 +36,7 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 		/** The quote for those inputs */
 		take: (inputs: Inputs) => Promise<Quote>;
 	}) {
-		this.#value = new AsyncValue<Quote & Inputs>(
+		this.#value = new DerivedResource<Quote & Inputs>(
 			() => {
 				const inputs = options.inputs();
 				if (!options.wanted()) return null;

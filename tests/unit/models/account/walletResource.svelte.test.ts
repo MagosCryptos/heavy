@@ -18,11 +18,11 @@ vi.mock('#lib/stores/index.js', () => ({
 	}
 }));
 
-const { walletValue } = await import('#lib/models/account/walletValue.svelte.js');
+const { walletResource } = await import('#lib/models/account/walletResource.svelte.js');
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-describe('walletValue', () => {
+describe('walletResource', () => {
 	let destroy: (() => void) | undefined;
 	let errorSpy: ReturnType<typeof vi.spyOn>;
 	// A $state the wallet's address follows, so that changing it re-runs the read
@@ -44,9 +44,9 @@ describe('walletValue', () => {
 	});
 
 	function create<T>(read: (account: string) => Promise<T>) {
-		let value!: ReturnType<typeof walletValue<T>>;
+		let value!: ReturnType<typeof walletResource<T>>;
 		destroy = $effect.root(() => {
-			value = walletValue('read the test value', read as never);
+			value = walletResource('read the test value', read as never);
 		});
 		flushSync();
 		return value;
