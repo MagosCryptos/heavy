@@ -50,10 +50,13 @@ async function mountPage() {
 	return target;
 }
 
-function rewardRows(target: HTMLElement) {
-	return [...target.querySelectorAll('.reward-item')].map((row) =>
-		row.textContent?.replace(/\s+/g, ' ').trim()
+/** What the row of one reward shows beside its label: the amount and symbol, or "—" */
+function rewardShown(target: HTMLElement, label: 'LUSD Rewards' | 'ETH Rewards') {
+	const row = [...target.querySelectorAll('.reward-item')].find(
+		(item) => item.querySelector('.reward-label')?.textContent?.trim() === label
 	);
+	const info = row?.querySelector('.reward-info')?.textContent ?? '';
+	return row?.textContent?.replace(info, '').replace(/\s+/g, ' ').trim();
 }
 
 function claimButton(target: HTMLElement) {
@@ -110,9 +113,8 @@ describe('stake claim page', () => {
 			const target = await mountPage();
 
 			await vi.waitFor(() => expect(claimButton(target).disabled).toBe(false));
-			const [lusd, eth] = rewardRows(target);
-			expect(lusd).toContain('5.00');
-			expect(eth).toContain('0.1');
+			expect(rewardShown(target, 'LUSD Rewards')).toMatch(/^5\.0+ LUSD$/);
+			expect(rewardShown(target, 'ETH Rewards')).toMatch(/^0\.10* ETH$/);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -136,10 +138,12 @@ describe('stake claim page', () => {
 			proxyEth = 0n;
 			await landFlow(startFlow.mock.calls[0]);
 
-			await vi.waitFor(() => expect(claimButton(target).disabled).toBe(true));
-			const [lusd, eth] = rewardRows(target);
-			expect(lusd).toContain('0.00');
-			expect(eth).toContain('0');
+			// The button is disabled while the reload runs, so wait for the figures
+			await vi.waitFor(() =>
+				expect(rewardShown(target, 'LUSD Rewards')).toMatch(/^0(\.0+)? LUSD$/)
+			);
+			expect(rewardShown(target, 'ETH Rewards')).toMatch(/^0(\.0+)? ETH$/);
+			expect(claimButton(target).disabled).toBe(true);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -212,9 +216,8 @@ describe('stake claim page', () => {
 			const target = await mountPage();
 
 			await vi.waitFor(() => expect(claimButton(target).disabled).toBe(false));
-			const [lusd, eth] = rewardRows(target);
-			expect(lusd).toContain('7.00');
-			expect(eth).toContain('0.3');
+			expect(rewardShown(target, 'LUSD Rewards')).toMatch(/^7\.0+ LUSD$/);
+			expect(rewardShown(target, 'ETH Rewards')).toMatch(/^0\.30* ETH$/);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -226,7 +229,8 @@ describe('stake claim page', () => {
 			const target = await mountPage();
 
 			await vi.waitFor(() => expect(target.textContent).toContain("Couldn't load your rewards"));
-			expect(rewardRows(target).every((row) => row?.endsWith('—'))).toBe(true);
+			expect(rewardShown(target, 'LUSD Rewards')).toBe('—');
+			expect(rewardShown(target, 'ETH Rewards')).toBe('—');
 			expect(claimButton(target).disabled).toBe(true);
 		},
 		MOUNT_TEST_TIMEOUT

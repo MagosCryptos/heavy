@@ -9,13 +9,13 @@
 		claimStakingRewardsFlow,
 		type ClaimStakingRewardsRequest
 	} from '#lib/transactions/index.js';
-	import { WalletStakingRewards } from '#lib/models/governance/walletStakingRewards.svelte.js';
+	import { walletStakingRewards } from '#lib/models/governance/walletStakingRewards.svelte.js';
 
 	const submit = new FlowAction();
-	const read = new WalletStakingRewards();
+	const read = walletStakingRewards();
 
 	const hasRewards = $derived(
-		read.rewards !== null && (read.rewards.lusd > 0n || read.rewards.eth > 0n)
+		read.current !== null && (read.current.lusd > 0n || read.current.eth > 0n)
 	);
 
 	async function handleClaim() {
@@ -38,9 +38,9 @@
 			<Alert variant="error" title="Transaction not started">{submit.error}</Alert>
 		{/if}
 
-		{#if read.loadFailed}
+		{#if read.failed}
 			<Alert variant="error" title="Couldn't load your rewards">
-				<Button variant="secondary" size="sm" onclick={() => read.load()}>Retry</Button>
+				<Button variant="secondary" size="sm" onclick={() => read.refresh()}>Retry</Button>
 			</Alert>
 		{/if}
 
@@ -51,8 +51,8 @@
 					<span class="reward-label">LUSD Rewards</span>
 					<span class="reward-description">From V1 borrowing fees</span>
 				</div>
-				{#if read.rewards}
-					<TokenAmount value={read.rewards.lusd} symbol="LUSD" size="lg" showIcon={false} />
+				{#if read.current}
+					<TokenAmount value={read.current.lusd} symbol="LUSD" size="lg" showIcon={false} />
 				{:else}
 					<span class="reward-unknown">—</span>
 				{/if}
@@ -62,8 +62,8 @@
 					<span class="reward-label">ETH Rewards</span>
 					<span class="reward-description">From V1 redemption fees</span>
 				</div>
-				{#if read.rewards}
-					<TokenAmount value={read.rewards.eth} symbol="ETH" size="lg" showIcon={false} />
+				{#if read.current}
+					<TokenAmount value={read.current.eth} symbol="ETH" size="lg" showIcon={false} />
 				{:else}
 					<span class="reward-unknown">—</span>
 				{/if}
