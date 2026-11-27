@@ -5,7 +5,16 @@
 import { decodeFunctionData, numberToHex, type Hex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { LeverageWETHZapper } from '../../src/lib/internals/abi/LeverageWETHZapper';
-import { test, expect, env, installTestWallet, connect, overrideState, sent } from './fixtures';
+import {
+	test,
+	expect,
+	env,
+	installTestWallet,
+	connect,
+	overrideState,
+	sent,
+	branchAboveCcr
+} from './fixtures';
 
 const WAD = 10n ** 18n;
 const GAS_DEPOSIT = 375n * 10n ** 14n; // 0.0375 ETH
@@ -16,8 +25,10 @@ test('opens an ETH loan through the WETH zapper, with the collateral as value', 
 	context
 }) => {
 	const owner = privateKeyToAccount(generatePrivateKey());
+	// The ETH branch clear of Safety Mode, which would refuse this open
 	await overrideState(context, {
-		[owner.address]: { balance: numberToHex(100n * WAD) as Hex }
+		[owner.address]: { balance: numberToHex(100n * WAD) as Hex },
+		...branchAboveCcr(0)
 	});
 	await installTestWallet(context, owner.address);
 	await page.goto('borrow/eth/');

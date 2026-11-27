@@ -208,3 +208,32 @@ export async function overrideState(
 		}
 	);
 }
+
+type StateOverrides = Parameters<typeof overrideState>[1];
+
+const pad32 = (n: bigint): Hex => `0x${n.toString(16).padStart(64, '0')}`;
+
+// ActivePool's storage starts with collBalance (slot 0), then aggRecordedDebt
+// (slot 1), both checked live: getCollBalance() follows an override of slot 0
+// (2026-11-27), and overriding slot 1 gave getEntireBranchDebt = 1e30 on branch 0
+const COLL_BALANCE_SLOT = pad32(0n);
+const RECORDED_DEBT_SLOT = pad32(1n);
+
+function activePool(branchId: 0 | 1 | 2): Hex {
+	return env[`PUBLIC_COLL_${branchId}_CONTRACT_ACTIVE_POOL`]!.toLowerCase() as Hex;
+}
+
+/** A branch (0 ETH, 1 wstETH, 2 rETH) far under its critical ratio, in Safety Mode: its ActivePool owes 1e30 BOLD */
+export function branchUnderCcr(branchId: 0 | 1 | 2): StateOverrides {
+	return { [activePool(branchId)]: { stateDiff: { [RECORDED_DEBT_SLOT]: pad32(10n ** 30n) } } };
+}
+
+/**
+ * A branch far above its critical ratio, whatever the chain says today: its
+ * ActivePool holds 1,000,000 of its collateral. For a test of a form rather
+ * than of Safety Mode, which mainnet's ETH branch has been in (147.6% under its
+ * 150% on 2026-11-27), and which refuses an open that doesn't restore the ratio.
+ */
+export function branchAboveCcr(branchId: 0 | 1 | 2): StateOverrides {
+	return { [activePool(branchId)]: { stateDiff: { [COLL_BALANCE_SLOT]: pad32(10n ** 24n) } } };
+}

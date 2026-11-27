@@ -37,7 +37,9 @@ Scenario(
 	'a visitor reads the dashboard, sizes an ETH loan, and connects last to open it',
 	async ({ I }) => {
 		// A wallet that holds 5 ETH. It only connects when the page asks it to.
-		const owner = await I.haveTestWallet({ ethBalance: '5' });
+		// The ETH branch is kept clear of Safety Mode, which would refuse the open:
+		// this journey is about the form, not about the branch's ratio
+		const owner = await I.haveTestWallet({ ethBalance: '5', branchAboveCcr: 0 });
 
 		// The dashboard, no wallet
 		I.amOnPage('/');

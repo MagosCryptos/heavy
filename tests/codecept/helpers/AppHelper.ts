@@ -16,7 +16,9 @@ import {
 	installTestWallet,
 	overrideState,
 	sent,
-	signed
+	signed,
+	branchUnderCcr,
+	branchAboveCcr
 } from '../../e2e/wallet';
 
 export interface TestWalletOptions {
@@ -30,14 +32,15 @@ export interface TestWalletOptions {
 	ethBalance?: string;
 	/**
 	 * A branch (0 ETH, 1 wstETH, 2 rETH) the chain reports as far under its
-	 * critical ratio (Safety Mode): its ActivePool owes 1e30 BOLD. ActivePool's
-	 * storage starts with collBalance (slot 0), then aggRecordedDebt (slot 1);
-	 * live, overriding slot 1 gave getEntireBranchDebt = 1e30 on branch 0.
+	 * critical ratio (Safety Mode): its ActivePool owes 1e30 BOLD
 	 */
 	branchUnderCcr?: 0 | 1 | 2;
+	/**
+	 * A branch the chain reports as far above its critical ratio, whatever
+	 * mainnet says today: its ActivePool holds 1,000,000 of its collateral
+	 */
+	branchAboveCcr?: 0 | 1 | 2;
 }
-
-const pad32 = (n: bigint): Hex => `0x${n.toString(16).padStart(64, '0')}`;
 
 // A string, not a function: a function is serialized into the page after tsx
 // has rewritten it
@@ -71,7 +74,7 @@ class AppHelper extends Helper {
 	 * connect. Call it before opening a page, once per scenario, and not
 	 * together with haveTestWallet (the overrides are installed once).
 	 */
-	async haveChainState(options: Pick<TestWalletOptions, 'branchUnderCcr'>) {
+	async haveChainState(options: Pick<TestWalletOptions, 'branchUnderCcr' | 'branchAboveCcr'>) {
 		const overrides = this.overridesFor(options);
 		await overrideState(this.helpers.Playwright.browserContext, overrides);
 	}
@@ -98,10 +101,10 @@ class AppHelper extends Helper {
 			overrides[address] = { balance: numberToHex(parseEther(options.ethBalance)) };
 		}
 		if (options.branchUnderCcr !== undefined) {
-			const pool = env[`PUBLIC_COLL_${options.branchUnderCcr}_CONTRACT_ACTIVE_POOL`]!;
-			overrides[pool.toLowerCase() as Hex] = {
-				stateDiff: { [pad32(1n)]: pad32(10n ** 30n) }
-			};
+			Object.assign(overrides, branchUnderCcr(options.branchUnderCcr));
+		}
+		if (options.branchAboveCcr !== undefined) {
+			Object.assign(overrides, branchAboveCcr(options.branchAboveCcr));
 		}
 		return overrides;
 	}

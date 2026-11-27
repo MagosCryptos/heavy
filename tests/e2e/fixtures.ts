@@ -12,6 +12,7 @@ export {
 	sent,
 	signed,
 	overrideState,
+	branchAboveCcr,
 	type TypedData
 } from './wallet';
 
