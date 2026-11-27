@@ -1,3 +1,4 @@
+import { resolve } from 'path';
 import adapter from '@sveltejs/adapter-static';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -13,14 +14,21 @@ export default defineConfig(async ({ mode }) => {
 	return {
 		// The version and commits the About modal shows
 		define: { __BUILD_INFO__: JSON.stringify(buildInfo) },
-		build: {
-			// The wallet stack (AppKit, WalletConnect, the Coinbase SDK) is one
-			// 687 kB chunk (182 kB gzipped), loaded on Connect or for a remembered
-			// connection and not by the first page (web3/wallet/walletStack.ts). Vite
-			// warns at 500 kB on every build, which the stack's size makes
-			// permanent. 700 keeps the warning for any other chunk (the next
-			// largest is 473 kB) and for the stack growing past what it is now.
-			chunkSizeWarningLimit: 700
+		resolve: {
+			alias: [
+				// The Safe apps provider is CommonJS, so its require() of the SDK
+				// took the SDK's CommonJS build, and that one viem's: a second viem,
+				// a 722 kB chunk beside the app's own. The SDK's ES build shares the
+				// app's viem. (AppKit loads the two only inside a Safe app's frame,
+				// where the app shows FramedNotice and starts no wallet.)
+				{
+					find: /^@safe-global\/safe-apps-sdk$/,
+					replacement: resolve(
+						process.cwd(),
+						'node_modules/@safe-global/safe-apps-sdk/dist/esm/index.js'
+					)
+				}
+			]
 		},
 		plugins: [
 			// Stops the build if a contract address in .env isn't the protocol's
