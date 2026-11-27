@@ -325,6 +325,22 @@ describe('LiquityStats Store', () => {
 			expect(mockFetch).toHaveBeenCalledTimes(3);
 			expect(liquityStats.error).toBeNull();
 		});
+
+		// The dashboard and a page asking at once share one read, and each
+		// counted its failure, so the first retry waited the second step
+		it('counts a failed read that two callers awaited once', async () => {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			mockFetch.mockRejectedValueOnce(new Error('down')).mockResolvedValue(ok());
+
+			await Promise.all([liquityStats.fetchStats(), liquityStats.fetchStats()]);
+			expect(mockFetch).toHaveBeenCalledTimes(1);
+			expect(liquityStats.error).not.toBeNull();
+
+			vi.advanceTimersByTime(retryDelay(1) + 1000);
+			liquityStats.ensureLoaded();
+			await vi.waitFor(() => expect(liquityStats.isLoaded).toBe(true));
+			expect(mockFetch).toHaveBeenCalledTimes(2);
+		});
 	});
 
 	describe('with no URL configured', () => {

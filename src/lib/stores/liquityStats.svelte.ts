@@ -181,6 +181,9 @@ class LiquityStatsStore {
 
 	// Fetches failed in a row, for how long ensureLoaded waits to try again
 	#failures = 0;
+	// When the failure counted last happened: callers that awaited the same
+	// read see the same one, and it counts once
+	#countedFailureAt: number | null = null;
 
 	stats = $derived(this.#apiStats.current);
 	loading = $derived(this.#apiStats.loading);
@@ -265,7 +268,10 @@ class LiquityStatsStore {
 		}
 
 		await this.#apiStats.fetch();
-		this.#failures = this.#apiStats.error ? this.#failures + 1 : 0;
+		const failedAt = this.#apiStats.failedAt?.getTime() ?? null;
+		if (failedAt === null) this.#failures = 0;
+		else if (failedAt !== this.#countedFailureAt) this.#failures++;
+		this.#countedFailureAt = failedAt;
 	}
 }
 
