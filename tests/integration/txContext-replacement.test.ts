@@ -77,6 +77,7 @@ describe('txContext — replaced transactions', () => {
 		};
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
+			noteMinedTransaction: vi.fn(),
 			wagmiConfig: {},
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
@@ -187,6 +188,7 @@ describe('txContext — a wallet change must not lose a submitted hash', () => {
 		};
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
+			noteMinedTransaction: vi.fn(),
 			wagmiConfig: {},
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),

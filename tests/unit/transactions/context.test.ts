@@ -14,6 +14,7 @@ vi.mock('@wagmi/core', () => ({
 }));
 
 vi.mock('#lib/internals/web3/index.js', () => ({
+	noteMinedTransaction: vi.fn(),
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
 	waitForSafeTransaction: vi.fn(),

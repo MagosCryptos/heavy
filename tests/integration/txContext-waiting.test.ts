@@ -18,6 +18,10 @@ const review: TxReviewItem[] = [{ label: 'Deposit', value: '1,000.00 BOLD' }];
 let notifyContextChange: () => void;
 let readWaitingTransactionCount: ReturnType<typeof vi.fn<(account: string) => Promise<number>>>;
 let invalidate: ReturnType<typeof vi.fn>;
+let noteMinedTransaction: ReturnType<typeof vi.fn>;
+let isSafeAccount: ReturnType<typeof vi.fn>;
+let waitForSafeTransaction: ReturnType<typeof vi.fn>;
+const SENDER = '0x1234567890123456789012345678901234567890';
 // The recheck the held flow schedules, run by hand
 let recheck: (() => void) | null;
 let stopRechecking: ReturnType<typeof vi.fn>;
@@ -68,17 +72,23 @@ describe('txContext with transactions waiting to be mined', () => {
 		readWaitingTransactionCount = vi.fn<(account: string) => Promise<number>>();
 		readWaitingTransactionCount.mockResolvedValue(1);
 		invalidate = vi.fn().mockResolvedValue(undefined);
+		noteMinedTransaction = vi.fn();
+		isSafeAccount = vi.fn().mockResolvedValue(false);
+		waitForSafeTransaction = vi.fn();
 		recheck = null;
 		stopRechecking = vi.fn();
 
 		vi.doMock('@wagmi/core', () => ({
-			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
+			waitForTransactionReceipt: vi
+				.fn()
+				.mockResolvedValue({ status: 'success', from: SENDER, transactionHash: TX_HASH }),
 			getTransactionReceipt: vi.fn()
 		}));
 		vi.doMock('#lib/internals/web3/index.js', () => ({
+			noteMinedTransaction,
 			wagmiConfig: {},
-			waitForSafeTransaction: vi.fn(),
-			isSafeAccount: vi.fn().mockResolvedValue(false),
+			waitForSafeTransaction,
+			isSafeAccount,
 			readWaitingTransactionCount
 		}));
 		vi.doMock('#lib/stores/index.js', () => ({
@@ -270,5 +280,33 @@ describe('txContext with transactions waiting to be mined', () => {
 		send(TX_HASH);
 		await started;
 		expect(txContext.inFlight).toBe(false);
+	});
+
+	// The flow after it was held behind it by a node a block behind, which
+	// still held it as pending
+	it("notes each step's mined transaction for the next count", async () => {
+		readWaitingTransactionCount.mockResolvedValue(0);
+		const txContext = await importContext();
+		const execute = vi.fn().mockResolvedValue(TX_HASH);
+
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Deposit', execute }]));
+
+		expect(noteMinedTransaction).toHaveBeenCalledWith(SENDER, TX_HASH);
+	});
+
+	// A Safe's transaction is sent by one of its owners, from the owner's nonce
+	it('notes nothing for a Safe', async () => {
+		readWaitingTransactionCount.mockResolvedValue(0);
+		isSafeAccount.mockResolvedValue(true);
+		// The proposal executed, in an owner's transaction
+		waitForSafeTransaction.mockResolvedValue(TX_HASH);
+		const txContext = await importContext();
+		const execute = vi.fn().mockResolvedValue(TX_HASH);
+
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Deposit', execute }]));
+
+		expect(txContext.flow?.viaSafe).toBe(true);
+		expect(waitForSafeTransaction).toHaveBeenCalled();
+		expect(noteMinedTransaction).not.toHaveBeenCalled();
 	});
 });

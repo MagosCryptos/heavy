@@ -6,7 +6,8 @@ import {
 	wagmiConfig,
 	waitForSafeTransaction,
 	isSafeAccount,
-	readWaitingTransactionCount
+	readWaitingTransactionCount,
+	noteMinedTransaction
 } from '#lib/internals/web3/index.js';
 import { wallet } from '#lib/stores/index.js';
 import type { Address } from '#lib/types/index.js';
@@ -423,6 +424,10 @@ class TxContextStore {
 		// rebuilds the step instead of re-waiting.
 		const { receipt, replacement } = await awaitMined(txHash);
 		if (this.#isStale(flow, epoch)) return 'superseded';
+
+		// Its nonce is spent, reverted, replaced or not: a node a block behind
+		// must not count it as still waiting. A Safe's is an owner's.
+		if (!flow.viaSafe) noteMinedTransaction(receipt.from, receipt.transactionHash);
 
 		// Mined either way, so gas was spent: the balance in the top bar
 		// is out of date

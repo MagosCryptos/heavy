@@ -80,6 +80,7 @@ describe('txContext Safe/multisig support', () => {
 			getTransactionReceipt: mockGetReceipt
 		}));
 		vi.doMock('#lib/internals/web3/index.js', () => ({
+			noteMinedTransaction: vi.fn(),
 			wagmiConfig: {},
 			waitForSafeTransaction: mockWaitForSafe,
 			isSafeAccount: mockIsSafeAccount,

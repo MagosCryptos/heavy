@@ -80,6 +80,7 @@ describe('txContext retry', () => {
 		};
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
+			noteMinedTransaction: vi.fn(),
 			wagmiConfig: {},
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
