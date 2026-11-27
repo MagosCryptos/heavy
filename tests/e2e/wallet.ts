@@ -169,8 +169,9 @@ export const refused = (page: Page) =>
 
 /**
  * Every eth_call the page makes, the app's and the wallet's, gets these
- * state overrides (as eth_call's third parameter), and eth_getBalance
- * answers an overridden balance: the chain as it would be with them. The
+ * state overrides (as eth_call's third parameter) and reads the block that
+ * was latest when they were installed, and eth_getBalance answers an
+ * overridden balance: the chain as it would be with them, holding still. The
  * `change` it returns adds more from then on, as another account's
  * transaction landing while the page is open would; call overrideState
  * itself once per context, since only the newest route answers.
@@ -181,6 +182,12 @@ export async function overrideState(
 ) {
 	let overrides = mergeOverrides(initial);
 	let balances = balancesOf(overrides);
+	// The chain holds still from here: an eth_call for the latest block reads
+	// the one that was latest now. A leverage quote pads its swap by 0.05%,
+	// less than ETH can move between two blocks, so a quote and the simulation
+	// of the open built from it must see the same pools, or a journey fails
+	// for the market's sake. A change the journey makes lands through change()
+	const pinned = await latestBlock();
 	type Call = { id: unknown; method: string; params: unknown[] };
 	// The app's reads fail over to WalletConnect's RPC when the .env one
 	// refuses (it rate-limits bursts), so its calls get the overrides too
@@ -210,7 +217,9 @@ export async function overrideState(
 							...call,
 							params: [
 								call.params[0],
-								call.params[1] ?? 'latest',
+								[undefined, 'latest', 'pending'].includes(call.params[1] as string)
+									? pinned
+									: call.params[1],
 								{ ...((call.params[2] as object) ?? {}), ...overrides }
 							]
 						}
@@ -230,6 +239,17 @@ export async function overrideState(
 }
 
 type StateOverrides = Parameters<typeof overrideState>[1];
+
+/** The RPC's latest block number, as the hex an eth_call takes */
+async function latestBlock(): Promise<Hex> {
+	const res = await fetch(RPC_URL, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] })
+	});
+	const { result } = (await res.json()) as { result: Hex };
+	return result;
+}
 
 function balancesOf(overrides: StateOverrides) {
 	return Object.fromEntries(
