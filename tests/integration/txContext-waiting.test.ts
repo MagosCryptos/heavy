@@ -21,6 +21,7 @@ let invalidate: ReturnType<typeof vi.fn>;
 let noteMinedTransaction: ReturnType<typeof vi.fn>;
 let isSafeAccount: ReturnType<typeof vi.fn>;
 let waitForSafeTransaction: ReturnType<typeof vi.fn>;
+let bannerCount: ReturnType<typeof vi.fn>;
 const SENDER = '0x1234567890123456789012345678901234567890';
 // The recheck the held flow schedules, run by hand
 let recheck: (() => void) | null;
@@ -75,6 +76,7 @@ describe('txContext with transactions waiting to be mined', () => {
 		noteMinedTransaction = vi.fn();
 		isSafeAccount = vi.fn().mockResolvedValue(false);
 		waitForSafeTransaction = vi.fn();
+		bannerCount = vi.fn();
 		recheck = null;
 		stopRechecking = vi.fn();
 
@@ -100,7 +102,8 @@ describe('txContext with transactions waiting to be mined', () => {
 					return () => listeners.delete(cb);
 				},
 				fetchEthBalance: vi.fn()
-			}
+			},
+			waitingTransactions: { fetch: bannerCount }
 		}));
 		vi.doMock('#lib/utils/reactive/poll.js', () => ({
 			poll: (tick: () => void) => {
@@ -123,6 +126,27 @@ describe('txContext with transactions waiting to be mined', () => {
 		expect(txContext.flow?.waiting).toBe(1);
 		expect(txContext.inFlight).toBe(false);
 		expect(execute).not.toHaveBeenCalled();
+	});
+
+	// It counted when the account connected, maybe before they were sent, so
+	// once the flow was cancelled nothing on the page said they were waiting
+	it('has the banner count them again', async () => {
+		const txContext = await importContext();
+		expect(bannerCount).not.toHaveBeenCalled();
+
+		await startHeld(txContext);
+
+		expect(bannerCount).toHaveBeenCalledWith(ACCOUNT);
+	});
+
+	it('leaves the banner alone when nothing is waiting', async () => {
+		readWaitingTransactionCount.mockResolvedValue(0);
+		const txContext = await importContext();
+		const execute = vi.fn().mockResolvedValue(TX_HASH);
+
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Deposit', execute }]));
+
+		expect(bannerCount).not.toHaveBeenCalled();
 	});
 
 	it('sends anyway on confirm, and stops rechecking', async () => {

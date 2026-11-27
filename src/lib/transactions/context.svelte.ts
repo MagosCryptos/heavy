@@ -9,7 +9,7 @@ import {
 	readWaitingTransactionCount,
 	noteMinedTransaction
 } from '#lib/internals/web3/index.js';
-import { wallet } from '#lib/stores/index.js';
+import { wallet, waitingTransactions } from '#lib/stores/index.js';
 import type { Address } from '#lib/types/index.js';
 import type {
 	TxFlowState,
@@ -233,6 +233,9 @@ class TxContextStore {
 		this.#invalidates = definition.invalidates ?? [];
 
 		if (flow.status === 'held') {
+			// The banner counted when the account connected, maybe before these
+			// were sent: it says so too once the flow is cancelled
+			void waitingTransactions.fetch(request.account);
 			const sendAnyway = await this.#holdBehindWaiting(flow, request.account);
 			if (!sendAnyway || this.#flow !== flow) return false;
 			flow.status = firstStatus;

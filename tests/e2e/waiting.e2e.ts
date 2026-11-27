@@ -20,12 +20,16 @@ import {
 const WAD = 10n ** 18n;
 
 /** A fresh key with 100 ETH and one transaction waiting to be mined, connected on /borrow/eth/ */
-async function connectWithOneWaiting(page: Page, context: Parameters<typeof overrideState>[0]) {
+async function connectWithOneWaiting(
+	page: Page,
+	context: Parameters<typeof overrideState>[0],
+	waiting = 1
+) {
 	const owner = privateKeyToAccount(generatePrivateKey());
 	const chain = await overrideState(
 		context,
 		{ [owner.address]: { balance: numberToHex(100n * WAD) as Hex }, ...branchAboveCcr(0) },
-		{ waiting: { [owner.address]: 1 } }
+		{ waiting: { [owner.address]: waiting } }
 	);
 	await installTestWallet(context, owner.address);
 	await page.goto('borrow/eth/');
@@ -93,5 +97,26 @@ test('ends the held loan with Start again once the waiting transaction lands', a
 		0,
 		{ timeout: 20_000 }
 	);
+	expect(await sent(page)).toHaveLength(0);
+});
+
+// The banner counted when the account connected; one sent from another app
+// after that held the loan, and once it was cancelled nothing said so
+test('shows the banner after Cancel on a loan held behind a transaction sent since connecting', async ({
+	watched: page,
+	context
+}) => {
+	const { chain, owner } = await connectWithOneWaiting(page, context, 0);
+	const banner = page.locator('.info-banner').filter({ hasText: 'waiting to be mined' });
+	await expect(banner).toHaveCount(0);
+
+	chain.change({}, { waiting: { [owner.address]: 1 } });
+	await submitLoan(page);
+	const dialog = page.getByRole('dialog');
+	await expect(dialog).toContainText('This one would queue behind it');
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+	await expect(dialog).toHaveCount(0);
+	await expect(banner).toBeVisible();
 	expect(await sent(page)).toHaveLength(0);
 });
