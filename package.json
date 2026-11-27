@@ -45,8 +45,8 @@
 		"vitest": "^5.1.1"
 	},
 	"dependencies": {
-		"@reown/appkit": "^1.8.24",
-		"@reown/appkit-adapter-wagmi": "^1.8.24",
+		"@reown/appkit": "^2.0.0",
+		"@reown/appkit-adapter-wagmi": "^2.0.0",
 		"@tanstack/query-core": "^5.108.1",
 		"@wagmi/core": "^3.6.9",
 		"graphql": "^16.15.0",
