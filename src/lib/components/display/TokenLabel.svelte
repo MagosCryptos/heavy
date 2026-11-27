@@ -22,8 +22,10 @@
 			href={getAddressExplorerUrl(address)}
 			target="_blank"
 			rel="noopener noreferrer"
-			title={address}>{shortAddress(address)}</a
+			title={address}
 		>
+			{shortAddress(address)}
+		</a>
 	{/if}
 </span>
 

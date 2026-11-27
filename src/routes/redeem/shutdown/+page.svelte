@@ -140,8 +140,9 @@
 
 					<div class="summary-row">
 						<span class="summary-label">BOLD redeemed</span>
-						<span class="summary-value"><Amount value={actualBoldDisplay} decimals={2} /> BOLD</span
-						>
+						<span class="summary-value">
+							<Amount value={actualBoldDisplay} decimals={2} /> BOLD
+						</span>
 					</div>
 
 					<div class="summary-row">

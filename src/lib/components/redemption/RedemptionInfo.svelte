@@ -22,8 +22,10 @@
 		class="learn-more"
 		href="https://docs.liquity.org/v2-faq/redemptions-and-delegation"
 		target="_blank"
-		rel="noopener noreferrer">Learn more about redemptions ↗</a
+		rel="noopener noreferrer"
 	>
+		Learn more about redemptions ↗
+	</a>
 </section>
 
 <style>

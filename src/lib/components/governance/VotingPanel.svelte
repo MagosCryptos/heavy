@@ -87,9 +87,9 @@
 
 	{#if !governance.governanceState && governance.statesError}
 		<Alert variant="error" title="Couldn't load the governance epoch">
-			<Button variant="secondary" size="sm" onclick={() => governance.fetchGovernanceState()}
-				>Retry</Button
-			>
+			<Button variant="secondary" size="sm" onclick={() => governance.fetchGovernanceState()}>
+				Retry
+			</Button>
 		</Alert>
 	{:else}
 		<EpochTimer

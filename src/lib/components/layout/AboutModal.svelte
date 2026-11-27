@@ -58,9 +58,9 @@
 		<div class="row">
 			<dt>{name}</dt>
 			<dd class="mono">
-				<a href={getAddressExplorerUrl(address)} target="_blank" rel="noopener noreferrer"
-					>{address}</a
-				>
+				<a href={getAddressExplorerUrl(address)} target="_blank" rel="noopener noreferrer">
+					{address}
+				</a>
 			</dd>
 		</div>
 	{/each}
@@ -86,8 +86,10 @@
 							<a
 								href={contractsCommitUrl(env.contractsCommit)}
 								target="_blank"
-								rel="noopener noreferrer">{env.contractsCommit.slice(0, 8)}</a
+								rel="noopener noreferrer"
 							>
+								{env.contractsCommit.slice(0, 8)}
+							</a>
 						{:else}
 							Unknown
 						{/if}

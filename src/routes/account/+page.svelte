@@ -195,9 +195,9 @@
 		<!-- Wallet Info -->
 		<div class="wallet-card">
 			<div class="wallet-header">
-				<span class="wallet-label"
-					>{addressParam === null || isOwn ? 'Connected Wallet' : 'Account'}</span
-				>
+				<span class="wallet-label">
+					{addressParam === null || isOwn ? 'Connected Wallet' : 'Account'}
+				</span>
 				{#if isOwn}
 					<Button variant="tertiary" size="sm" onclick={() => wallet.disconnectWallet()}>
 						Disconnect

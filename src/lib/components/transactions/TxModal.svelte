@@ -70,9 +70,9 @@
 				{#if isComplete}
 					<div class="status-message success">
 						<span class="status-icon" aria-hidden="true">✓</span>
-						<span class="status-text"
-							>{flow.successMessage ?? 'Transaction completed successfully!'}</span
-						>
+						<span class="status-text">
+							{flow.successMessage ?? 'Transaction completed successfully!'}
+						</span>
 					</div>
 				{:else if hasError}
 					<div class="status-message error">
@@ -85,14 +85,14 @@
 					</div>
 				{:else if isSafeQueued}
 					<div class="status-message pending safe-queued">
-						<span class="status-text"
-							>Queued in your Safe. You can close this; the transaction will still execute once
-							signed.</span
-						>
+						<span class="status-text">
+							Queued in your Safe. You can close this; the transaction will still execute once
+							signed.
+						</span>
 						{#if safeTxUrl}
-							<a class="safe-link" href={safeTxUrl} target="_blank" rel="noopener noreferrer"
-								>Open it in the Safe app ↗</a
-							>
+							<a class="safe-link" href={safeTxUrl} target="_blank" rel="noopener noreferrer">
+								Open it in the Safe app ↗
+							</a>
 						{/if}
 					</div>
 				{:else if isMining}

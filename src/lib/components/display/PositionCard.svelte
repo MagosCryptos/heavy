@@ -138,9 +138,10 @@
 				</div>
 				<div class="stat">
 					<span class="stat-label">Earned</span>
-					<span class="stat-value"
-						><Amount value={earnedAmount} decimals={4} /> {collateralSymbol}</span
-					>
+					<span class="stat-value">
+						<Amount value={earnedAmount} decimals={4} />
+						{collateralSymbol}
+					</span>
 				</div>
 				<div class="stat">
 					<span class="stat-label">APR</span>

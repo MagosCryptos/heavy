@@ -241,15 +241,15 @@
 		<div class="suggestions">
 			<span class="suggestions-label">Suggested amounts:</span>
 			<div class="suggestion-buttons">
-				<button type="button" class="suggestion" onclick={() => (borrowAmount = '2000')}
-					>2,000</button
-				>
-				<button type="button" class="suggestion" onclick={() => (borrowAmount = '5000')}
-					>5,000</button
-				>
-				<button type="button" class="suggestion" onclick={() => (borrowAmount = '10000')}
-					>10,000</button
-				>
+				<button type="button" class="suggestion" onclick={() => (borrowAmount = '2000')}>
+					2,000
+				</button>
+				<button type="button" class="suggestion" onclick={() => (borrowAmount = '5000')}>
+					5,000
+				</button>
+				<button type="button" class="suggestion" onclick={() => (borrowAmount = '10000')}>
+					10,000
+				</button>
 			</div>
 		</div>
 

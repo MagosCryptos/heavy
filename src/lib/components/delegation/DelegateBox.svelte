@@ -88,9 +88,9 @@
 		</div>
 		<div class="detail-row">
 			<span class="detail-label">Max. update frequency</span>
-			<span class="detail-value"
-				>{formatDuration(delegate.constraints.minInterestRateChangePeriod)}</span
-			>
+			<span class="detail-value">
+				{formatDuration(delegate.constraints.minInterestRateChangePeriod)}
+			</span>
 		</div>
 		{#if delegate.fee > 0}
 			<div class="detail-row">

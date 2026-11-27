@@ -38,9 +38,9 @@
 
 	<div class="current-leverage">
 		<span class="label">Current Leverage</span>
-		<span class="value"
-			>{#if form.hasPrice}{form.currentLeverage.toFixed(1)}x{:else}—{/if}</span
-		>
+		<span class="value">
+			{#if form.hasPrice}{form.currentLeverage.toFixed(1)}x{:else}—{/if}
+		</span>
 	</div>
 
 	<div class="leverage-adjust">

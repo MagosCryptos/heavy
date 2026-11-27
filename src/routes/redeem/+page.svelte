@@ -82,9 +82,9 @@
 				The {shutdown.branchNamesInShutdown}
 				branch{shutdown.branchesInShutdown.length > 1 ? 'es are' : ' is'} shut down. Standard redemptions
 				draw only from active branches. You can
-				<a href={resolve('redeem/shutdown/')}
-					>redeem from shutdown branches with a 2% bonus and a 0% fee</a
-				>.
+				<a href={resolve('redeem/shutdown/')}>
+					redeem from shutdown branches with a 2% bonus and a 0% fee
+				</a>.
 			</Alert>
 		{/if}
 

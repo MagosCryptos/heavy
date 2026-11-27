@@ -133,8 +133,9 @@
 	{:else if !screen.trove}
 		<div class="loan-state">
 			<p>No loan found for this account.</p>
-			<Button variant="primary" onclick={() => goto(resolve('borrow/eth/'))}>Open a Position</Button
-			>
+			<Button variant="primary" onclick={() => goto(resolve('borrow/eth/'))}>
+				Open a Position
+			</Button>
 		</div>
 	{:else if screen.closedStatus}
 		<div class="loan-state">
@@ -161,15 +162,17 @@
 					</div>
 				{:else if screen.surplus.failed}
 					<p>Couldn't check for collateral left over from the liquidation.</p>
-					<Button variant="secondary" size="sm" onclick={() => screen.surplus.refresh()}
-						>Retry</Button
-					>
+					<Button variant="secondary" size="sm" onclick={() => screen.surplus.refresh()}>
+						Retry
+					</Button>
 				{/if}
 			{/if}
 			<Button
 				variant={screen.surplus.current ? 'secondary' : 'primary'}
-				onclick={() => goto(resolve('account/'))}>View Account</Button
+				onclick={() => goto(resolve('account/'))}
 			>
+				View Account
+			</Button>
 		</div>
 	{:else if screen.view && screen.leveraged}
 		{@const loan = screen.view}
@@ -252,21 +255,27 @@
 							type="button"
 							class="loan-link"
 							title="A link to this account's positions, which anyone can open"
-							onclick={copyPublicLink}>{linkCopied ? 'Copied' : 'Copy public link'}</button
+							onclick={copyPublicLink}
 						>
+							{linkCopied ? 'Copied' : 'Copy public link'}
+						</button>
 						<a
 							class="loan-link"
 							href={getAddressExplorerUrl(wallet.address)}
 							target="_blank"
-							rel="noopener noreferrer">Owner {shortAddress(wallet.address)} ↗</a
+							rel="noopener noreferrer"
 						>
+							Owner {shortAddress(wallet.address)} ↗
+						</a>
 					{/if}
 					<a
 						class="loan-link"
 						href={getTroveNftExplorerUrl(loan.branchId, loan.troveId)}
 						target="_blank"
-						rel="noopener noreferrer">NFT ↗</a
+						rel="noopener noreferrer"
 					>
+						NFT ↗
+					</a>
 				</div>
 				<Button variant="tertiary" size="sm" onclick={() => screen.toggleMode()}>
 					{screen.mode === 'multiply' ? 'Show as BOLD loan' : 'Show as Multiply position'}
@@ -294,9 +303,9 @@
 						{screen.redemptions.count}
 						{screen.redemptions.count === 1 ? 'redemption' : 'redemptions'} since your last change to
 						this loan, on
-						<time datetime={screen.redemptions.since.toISOString()}
-							>{formatDay(screen.redemptions.since)}</time
-						>:
+						<time datetime={screen.redemptions.since.toISOString()}>
+							{formatDay(screen.redemptions.since)}
+						</time>:
 						<Amount value={screen.redemptions.debt} /> BOLD repaid in exchange for
 						<Amount value={screen.redemptions.coll} decimals={4} />
 						{loan.collateralSymbol}.

@@ -112,8 +112,10 @@
 					<Button
 						variant="secondary"
 						size="sm"
-						onclick={() => wallet.address && legacy.fetch(wallet.address)}>Retry</Button
+						onclick={() => wallet.address && legacy.fetch(wallet.address)}
 					>
+						Retry
+					</Button>
 				</Alert>
 			{/if}
 
