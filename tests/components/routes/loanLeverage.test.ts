@@ -75,26 +75,24 @@ const QUOTE_WAIT = { timeout: 3000 };
 async function mountPage(trove = makeTrove(), context: Record<string, unknown> = {}) {
 	const { mount, unmount } = await import('svelte');
 	const Page = (await import('../../../src/routes/loan/leverage/+page.svelte')).default;
+	const LoanContextHost = (await import('../../mocks/LoanContextHost.svelte')).default;
 
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	const component = mount(Page, {
+	const component = mount(LoanContextHost, {
 		target,
-		props: {},
-		context: new Map([
-			[
-				'loan',
-				{
-					trove,
-					loan: makeLoan(trove),
-					leverable: true,
-					leverableFailed: false,
-					retryLeverable: vi.fn(),
-					liveFigures: true,
-					...context
-				}
-			]
-		])
+		props: {
+			Page,
+			context: {
+				trove,
+				loan: makeLoan(trove),
+				leverable: true,
+				leverableFailed: false,
+				retryLeverable: vi.fn(),
+				liveFigures: true,
+				...context
+			}
+		}
 	});
 
 	cleanup = () => {

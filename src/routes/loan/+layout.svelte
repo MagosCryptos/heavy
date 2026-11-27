@@ -1,12 +1,9 @@
 <script lang="ts" module>
-	import { setContext, getContext } from 'svelte';
+	import { createContext } from 'svelte';
 	import type { LoanContext } from '#lib/models/loan/loanView.js';
 
-	const LOAN_CONTEXT_KEY = 'loan';
-
-	export function getLoanContext(): LoanContext {
-		return getContext(LOAN_CONTEXT_KEY);
-	}
+	// What the tabs read of the loan: getLoanContext throws outside the layout
+	export const [getLoanContext, setLoanContext] = createContext<LoanContext>();
 </script>
 
 <script lang="ts">
@@ -30,8 +27,7 @@
 	let { children }: { children: Snippet } = $props();
 
 	const screen = new LoanScreen(() => page.url);
-	// Provide loan context to child routes
-	setContext(LOAN_CONTEXT_KEY, screen satisfies LoanContext);
+	setLoanContext(screen);
 
 	// Interest-rate brackets feed the redemption-risk badge; the loan page can
 	// be entered directly, so fetch once if the dashboard hasn't.

@@ -3,6 +3,7 @@ import { mount, unmount, flushSync } from 'svelte';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import LoanIndex from '../../../src/routes/loan/+page.svelte';
+import LoanContextHost from '../../mocks/LoanContextHost.svelte';
 import { createReactiveState } from '../../mocks/reactiveState.svelte.js';
 
 /**
@@ -15,7 +16,7 @@ let component: ReturnType<typeof mount> | null = null;
 
 function render(context: Record<string, unknown>) {
 	const target = document.createElement('div');
-	component = mount(LoanIndex, { target, context: new Map([['loan', context]]) });
+	component = mount(LoanContextHost, { target, props: { Page: LoanIndex, context } });
 	flushSync();
 }
 
