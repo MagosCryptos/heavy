@@ -23,6 +23,9 @@ const isUp = () =>
 
 export const config = {
 	name: 'heavy',
+	// Imports, not globals (`locate` from 'codeceptjs'): Feature, Scenario and After
+	// still come from Mocha, and the globals are deprecated in 4.x
+	noGlobals: true,
 	// Journeys only: whole visits through the app, one directory so a scenario
 	// that jumps to a page does not slip in beside them
 	tests: './journeys/**/*_test.ts',
