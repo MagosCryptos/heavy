@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Modal } from '#lib/components/ui/index.js';
+	import { Button, CopiedNotice, Modal } from '#lib/components/ui/index.js';
 	import { dataSources } from '#lib/stores/index.js';
 	import {
 		aboutEnvironment,
@@ -26,19 +26,10 @@
 		}))
 	];
 
-	let copied = $state(false);
-	let copyTimer: ReturnType<typeof setTimeout> | undefined;
+	const copied = new CopiedNotice();
 
-	async function copyEnvironment() {
-		try {
-			await navigator.clipboard.writeText(JSON.stringify(env, null, 2));
-			copied = true;
-			clearTimeout(copyTimer);
-			copyTimer = setTimeout(() => (copied = false), 2000);
-		} catch (error) {
-			// Denied permission or an insecure context: don't claim it worked
-			console.error('Failed to copy the build environment:', error);
-		}
+	function copyEnvironment() {
+		return copied.copy(JSON.stringify(env, null, 2), 'the build environment');
 	}
 
 	function changeDataSources() {
@@ -156,7 +147,7 @@
 			<div class="section-head">
 				<h3 class="section-title">Build environment</h3>
 				<Button variant="secondary" size="sm" onclick={copyEnvironment}>
-					{copied ? 'Copied' : 'Copy'}
+					{copied.shown ? 'Copied' : 'Copy'}
 				</Button>
 			</div>
 			<p class="note">Addresses and URLs are shown by host only: the full URLs carry API keys.</p>

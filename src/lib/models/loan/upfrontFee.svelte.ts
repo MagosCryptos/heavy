@@ -53,6 +53,6 @@ export function predictedUpfrontFee(
 					return () => predictRemoveFromBatchUpfrontFee(q.branchId, BigInt(q.troveId), q.rate);
 			}
 		},
-		{ label: 'predict upfront fee', debounce: 300, keepWhileLoading: true }
+		{ label: 'predict upfront fee', debounce: true, keepWhileLoading: true }
 	);
 }

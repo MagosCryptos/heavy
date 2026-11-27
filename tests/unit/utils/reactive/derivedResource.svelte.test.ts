@@ -5,6 +5,7 @@ import {
 	type DerivedResourceOptions
 } from '#lib/utils/reactive/derivedResource.svelte.js';
 import { invalidate } from '#lib/utils/reactive/invalidation.js';
+import { INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 
 // A load that the test settles by hand, to control the order responses land in.
 function deferred<T>() {
@@ -127,11 +128,11 @@ describe('DerivedResource', () => {
 	it('debounces: rapid input changes make one load, for the last inputs', async () => {
 		vi.useFakeTimers();
 		const load = vi.fn((n: number) => Promise.resolve(n));
-		const { value, set } = create((n) => () => load(n), { debounce: 300 });
+		const { value, set } = create((n) => () => load(n), { debounce: true });
 
 		set(2);
 		set(3);
-		await vi.advanceTimersByTimeAsync(299);
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS - 1);
 		expect(load).not.toHaveBeenCalled();
 
 		await vi.advanceTimersByTimeAsync(1);

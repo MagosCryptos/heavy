@@ -4,6 +4,7 @@ import { zeroAddress } from 'viem';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 /**
  * Whether a price came from the oracle (fresh), the fallback (stale), or
@@ -177,11 +178,9 @@ class PricesStore {
 		return this.prices[symbol];
 	}
 
-	/**
-	 * Start auto-refresh of prices
-	 */
-	startAutoRefresh(intervalMs = 30000): () => void {
-		const stops = this.#readings.map((reading) => reading.start(intervalMs));
+	/** Read the prices again once a block: every form's risk is figured from them */
+	startAutoRefresh(): () => void {
+		const stops = this.#readings.map((reading) => reading.start(BLOCK_TIME_MS));
 		return () => stops.forEach((stop) => stop());
 	}
 }

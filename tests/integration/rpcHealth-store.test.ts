@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 // Mock getBlockNumber from wagmi
 const mockGetBlockNumber = vi.fn();
@@ -165,17 +166,18 @@ describe('RpcHealthStore Integration', () => {
 	});
 
 	describe('startAutoRefresh', () => {
-		it('checks immediately and then on each interval', async () => {
+		// It read the block number every 10 s, which moves every 12
+		it('checks immediately and then once a block', async () => {
 			const rpcHealth = await importStore();
 			mockGetBlockNumber.mockResolvedValue(1n);
 
-			const stop = rpcHealth.startAutoRefresh(10000);
+			const stop = rpcHealth.startAutoRefresh();
 			expect(mockGetBlockNumber).toHaveBeenCalledTimes(1);
 
-			await vi.advanceTimersByTimeAsync(9000);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
 			expect(mockGetBlockNumber).toHaveBeenCalledTimes(1);
 
-			await vi.advanceTimersByTimeAsync(1000);
+			await vi.advanceTimersByTimeAsync(1);
 			expect(mockGetBlockNumber).toHaveBeenCalledTimes(2);
 
 			stop();
@@ -188,14 +190,14 @@ describe('RpcHealthStore Integration', () => {
 				.mockRejectedValueOnce(new Error('blip'))
 				.mockResolvedValueOnce(2n);
 
-			const stop = rpcHealth.startAutoRefresh(10000);
+			const stop = rpcHealth.startAutoRefresh();
 			await vi.advanceTimersByTimeAsync(0);
 			expect(rpcHealth.isDown).toBe(false);
 
-			await vi.advanceTimersByTimeAsync(10000);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 			expect(rpcHealth.isDown).toBe(true);
 
-			await vi.advanceTimersByTimeAsync(10000);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 			expect(rpcHealth.isDown).toBe(false);
 			expect(rpcHealth.lastBlockNumber).toBe(2n);
 
@@ -206,43 +208,31 @@ describe('RpcHealthStore Integration', () => {
 			const rpcHealth = await importStore();
 			mockGetBlockNumber.mockResolvedValue(1n);
 
-			const stop = rpcHealth.startAutoRefresh(10000);
-			stop();
-
-			await vi.advanceTimersByTimeAsync(30000);
-			expect(mockGetBlockNumber).toHaveBeenCalledTimes(1);
-		});
-
-		it('defaults to a 10 second interval', async () => {
-			const rpcHealth = await importStore();
-			mockGetBlockNumber.mockResolvedValue(1n);
-
 			const stop = rpcHealth.startAutoRefresh();
-			await vi.advanceTimersByTimeAsync(9999);
-			expect(mockGetBlockNumber).toHaveBeenCalledTimes(1);
-			await vi.advanceTimersByTimeAsync(1);
-			expect(mockGetBlockNumber).toHaveBeenCalledTimes(2);
 			stop();
+
+			await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS);
+			expect(mockGetBlockNumber).toHaveBeenCalledTimes(1);
 		});
 	});
 
 	describe('what the app’s own reads say', () => {
-		async function started(intervalMs = 10000) {
+		async function started() {
 			const rpcHealth = await importStore();
 			const status = await import('#lib/internals/web3/rpcStatus.js');
-			return { rpcHealth, status, stop: rpcHealth.startAutoRefresh(intervalMs) };
+			return { rpcHealth, status, stop: rpcHealth.startAutoRefresh() };
 		}
 
-		it('skips a tick when the RPC answered a request within the interval', async () => {
+		it('skips a tick when the RPC answered a request within the block', async () => {
 			mockGetBlockNumber.mockResolvedValue(1n);
 			const { status, stop } = await started();
 
 			await vi.advanceTimersByTimeAsync(5000);
 			status.reportRpcAnswered();
-			await vi.advanceTimersByTimeAsync(5000); // the tick at 10s: answered 5s ago
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 5000); // the tick at 12s: answered 7s ago
 			expect(mockGetBlockNumber).toHaveBeenCalledTimes(1);
 
-			await vi.advanceTimersByTimeAsync(10000); // the tick at 20s: answered 15s ago
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS); // the tick at 24s: answered 19s ago
 			expect(mockGetBlockNumber).toHaveBeenCalledTimes(2);
 			stop();
 		});
@@ -251,7 +241,7 @@ describe('RpcHealthStore Integration', () => {
 			mockGetBlockNumber.mockResolvedValue(1n);
 			const { stop } = await started();
 
-			await vi.advanceTimersByTimeAsync(10000);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 
 			expect(mockGetBlockNumber).toHaveBeenCalledTimes(2);
 			stop();
@@ -270,12 +260,12 @@ describe('RpcHealthStore Integration', () => {
 			stop();
 		});
 
-		it('does not count an answer as fresh once it is a whole interval old', async () => {
+		it('does not count an answer as fresh once it is a whole block old', async () => {
 			mockGetBlockNumber.mockResolvedValue(1n);
 			const { status, stop } = await started();
 			status.reportRpcAnswered();
 
-			await vi.advanceTimersByTimeAsync(10000);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 
 			expect(mockGetBlockNumber).toHaveBeenCalledTimes(2);
 			stop();

@@ -11,6 +11,7 @@
 import { call, getBytecode } from '@wagmi/core';
 import { decodeFunctionResult, encodeFunctionData, multicall3Abi, parseAbi } from 'viem';
 import type { Address } from '#lib/types/index.js';
+import { NETWORK_TIMEOUT_MS } from '#lib/utils/timing.js';
 import { chain, wagmiConfig } from '../config.js';
 import { SAFE_API_URL } from '../env.js';
 import { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } from './safeMessages.js';
@@ -117,7 +118,8 @@ export async function isSafeAccount(address: Address): Promise<boolean> {
 	return safe;
 }
 
-const FETCH_TIMEOUT_MS = 10000;
+// How often the Safe Transaction Service is asked whether a proposal has
+// been executed, while the modal waits on it
 const POLL_INTERVAL_MS = 2000;
 
 // GET `${SAFE_API_URL}/v1${path}` with a per-request timeout, also cancelled
@@ -128,7 +130,7 @@ async function safeApiCall(path: string, signal?: AbortSignal): Promise<Response
 		throw new Error('Safe support is not configured (PUBLIC_SAFE_API_URL unset)');
 	}
 	const controller = new AbortController();
-	const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+	const timeout = setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS);
 	const onAbort = () => controller.abort(signal?.reason);
 	signal?.addEventListener('abort', onAbort, { once: true });
 	try {

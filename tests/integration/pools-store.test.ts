@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 // Mock readContracts from wagmi
 const mockReadContracts = vi.fn();
@@ -385,31 +386,28 @@ describe('PoolsStore Integration', () => {
 
 			serve([ETH_DEPOSITS]);
 
-			pools.startAutoRefresh(60000);
+			pools.startAutoRefresh();
 
 			// Reads at once, all branches in one multicall
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 		});
 
-		it('fetches pool stats at specified interval', async () => {
+		// No form acts on them, so they are read every five blocks
+		it('reads the pool stats again every five blocks, and not before', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
 
 			serve([0n]);
 
-			pools.startAutoRefresh(60000);
-
-			// Initial fetch
+			pools.startAutoRefresh();
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 
-			// Advance time by 60 seconds
-			await vi.advanceTimersByTimeAsync(60000);
+			await vi.advanceTimersByTimeAsync(5 * BLOCK_TIME_MS - 1);
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 
-			// Should have fetched again
+			await vi.advanceTimersByTimeAsync(1);
 			expect(mockReadContracts).toHaveBeenCalledTimes(2);
 
-			// Advance another 60 seconds
-			await vi.advanceTimersByTimeAsync(60000);
-
+			await vi.advanceTimersByTimeAsync(5 * BLOCK_TIME_MS);
 			expect(mockReadContracts).toHaveBeenCalledTimes(3);
 		});
 
@@ -418,7 +416,7 @@ describe('PoolsStore Integration', () => {
 
 			serve([0n]);
 
-			const cleanup = pools.startAutoRefresh(60000);
+			const cleanup = pools.startAutoRefresh();
 
 			// Initial fetch
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
@@ -427,42 +425,10 @@ describe('PoolsStore Integration', () => {
 			cleanup();
 
 			// Advance time
-			await vi.advanceTimersByTimeAsync(60000);
+			await vi.advanceTimersByTimeAsync(5 * BLOCK_TIME_MS);
 
 			// Should NOT have fetched again
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
-		});
-
-		it('uses default interval when not specified', async () => {
-			const { pools } = await import('#lib/stores/pools.svelte.js');
-
-			serve([0n]);
-
-			pools.startAutoRefresh(); // Default 60000ms
-
-			expect(mockReadContracts).toHaveBeenCalledTimes(1);
-
-			// Advance by 59 seconds - should not trigger
-			await vi.advanceTimersByTimeAsync(59000);
-			expect(mockReadContracts).toHaveBeenCalledTimes(1);
-
-			// Advance 1 more second - should trigger
-			await vi.advanceTimersByTimeAsync(1000);
-			expect(mockReadContracts).toHaveBeenCalledTimes(2);
-		});
-
-		it('supports custom interval', async () => {
-			const { pools } = await import('#lib/stores/pools.svelte.js');
-
-			serve([0n]);
-
-			pools.startAutoRefresh(30000); // 30 seconds
-
-			expect(mockReadContracts).toHaveBeenCalledTimes(1);
-
-			// Advance by 30 seconds
-			await vi.advanceTimersByTimeAsync(30000);
-			expect(mockReadContracts).toHaveBeenCalledTimes(2);
 		});
 	});
 

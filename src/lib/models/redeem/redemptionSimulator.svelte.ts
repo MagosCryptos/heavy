@@ -36,7 +36,7 @@ export class RedemptionSimulator {
 					simulation: await simulateRedemption(amount, iterations)
 				});
 			},
-			{ label: 'simulate the redemption', debounce: 300 }
+			{ label: 'simulate the redemption', debounce: true }
 		);
 		this.quote = $derived(this.#value.failed ? null : this.#value.current);
 		this.state = $derived(this.#value.loading ? 'loading' : this.#value.failed ? 'error' : 'idle');

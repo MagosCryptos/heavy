@@ -60,6 +60,8 @@ describe('VotingPanel without a wallet', () => {
 				onContextChange: () => () => {}
 			},
 			governance: {
+				// The store's clock, which the epoch timer counts down by
+				nowSec: Math.floor(Date.now() / 1000),
 				get governanceState() {
 					return governanceState;
 				},
@@ -212,6 +214,8 @@ describe('VotingPanel with a stake', () => {
 				onContextChange: () => () => {}
 			},
 			governance: {
+				// The store's clock, which the epoch timer counts down by
+				nowSec: Math.floor(Date.now() / 1000),
 				governanceState: STATE,
 				statesError: null,
 				period: 'voting',
@@ -356,6 +360,8 @@ describe('VotingPanel allocations', () => {
 		vi.doMock('#lib/stores/index.js', () => ({
 			wallet,
 			governance: {
+				// The store's clock, which the epoch timer counts down by
+				nowSec: Math.floor(Date.now() / 1000),
 				governanceState: STATE,
 				statesError: null,
 				get period() {

@@ -29,6 +29,7 @@ import {
 	resetMinedBlock
 } from '#lib/transactions/write.js';
 import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const ZAPPER = '0xdccbd7a365aee086aa3b4ede8afe895b20770ae3' as const;
@@ -197,13 +198,16 @@ describe('sendChecked', () => {
 		expect(mockSimulateContract).toHaveBeenCalledTimes(1);
 	});
 
-	it('gives up waiting after the timeout and lets the simulation decide', async () => {
+	// A read RPC a block behind gets a block's time to catch up
+	it('gives up waiting after a block and lets the simulation decide', async () => {
 		vi.useFakeTimers();
 		noteMinedBlock(100n);
 		mockGetBlockNumber.mockResolvedValue(99n);
 
 		const sent = sendChecked(params());
-		await vi.advanceTimersByTimeAsync(13_000);
+		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1_000);
+		expect(mockSimulateContract).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(1_000);
 		await sent;
 
 		expect(mockSimulateContract).toHaveBeenCalledTimes(1);

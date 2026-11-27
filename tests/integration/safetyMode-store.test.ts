@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 // Mock readContracts from wagmi
 const mockReadContracts = vi.fn();
@@ -459,13 +460,13 @@ describe('SafetyModeStore Integration', () => {
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
 			);
 
-			safetyMode.startAutoRefresh(30000);
+			safetyMode.startAutoRefresh();
 
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 		});
 
 		// A branch without a price is skipped, and prices load after the first
-		// fetch, so the banner stayed off until the next 30 s tick
+		// fetch, so the banner stayed off until the next tick
 		it('checks again as soon as prices first load', async () => {
 			const { createReactiveState } = await import('../mocks/reactiveState.svelte.js');
 			const loaded = createReactiveState<Record<string, bigint | undefined>>({
@@ -483,7 +484,7 @@ describe('SafetyModeStore Integration', () => {
 				mockReadContracts.mockResolvedValue(
 					createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
 				);
-				const stop = safetyMode.startAutoRefresh(30000);
+				const stop = safetyMode.startAutoRefresh();
 				await vi.advanceTimersByTimeAsync(0);
 				expect(safetyMode.branchesInSafetyMode).toEqual([]);
 
@@ -502,26 +503,25 @@ describe('SafetyModeStore Integration', () => {
 			}
 		});
 
-		it('fetches at specified interval', async () => {
+		// It holds back a form's submit; it was read every 30 s, which is no
+		// number of blocks
+		it('reads the status again once a block, and not before', async () => {
 			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValue(
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
 			);
 
-			safetyMode.startAutoRefresh(30000);
-
-			// Initial fetch
+			safetyMode.startAutoRefresh();
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 
-			// Advance by 30 seconds
-			await vi.advanceTimersByTimeAsync(30000);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 
+			await vi.advanceTimersByTimeAsync(1);
 			expect(mockReadContracts).toHaveBeenCalledTimes(2);
 
-			// Advance another 30 seconds
-			await vi.advanceTimersByTimeAsync(30000);
-
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 			expect(mockReadContracts).toHaveBeenCalledTimes(3);
 		});
 
@@ -532,52 +532,17 @@ describe('SafetyModeStore Integration', () => {
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
 			);
 
-			const cleanup = safetyMode.startAutoRefresh(30000);
+			const cleanup = safetyMode.startAutoRefresh();
 
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 
 			cleanup();
 
 			// Advance time
-			await vi.advanceTimersByTimeAsync(30000);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 
 			// Should NOT have fetched again
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
-		});
-
-		it('uses default interval when not specified', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
-
-			mockReadContracts.mockResolvedValue(
-				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
-			);
-
-			safetyMode.startAutoRefresh(); // Default 30000ms
-
-			expect(mockReadContracts).toHaveBeenCalledTimes(1);
-
-			// Advance by 29 seconds - should not trigger
-			await vi.advanceTimersByTimeAsync(29000);
-			expect(mockReadContracts).toHaveBeenCalledTimes(1);
-
-			// Advance 1 more second - should trigger
-			await vi.advanceTimersByTimeAsync(1000);
-			expect(mockReadContracts).toHaveBeenCalledTimes(2);
-		});
-
-		it('supports custom interval', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
-
-			mockReadContracts.mockResolvedValue(
-				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
-			);
-
-			safetyMode.startAutoRefresh(10000); // 10 seconds
-
-			expect(mockReadContracts).toHaveBeenCalledTimes(1);
-
-			await vi.advanceTimersByTimeAsync(10000);
-			expect(mockReadContracts).toHaveBeenCalledTimes(2);
 		});
 	});
 

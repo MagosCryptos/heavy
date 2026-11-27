@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { wallet } from '#lib/stores/index.js';
 	import { getAddressExplorerUrl } from '#lib/models/facts/explorer.js';
+	import { CopiedNotice } from '#lib/components/ui/index.js';
 
 	// The connected address in the top bar opens this menu. Clicking the address
 	// used to disconnect at once, with no confirmation. A menu button in the
@@ -12,11 +13,9 @@
 	const menuId = `${uid}-menu`;
 
 	let open = $state(false);
-	let copied = $state(false);
 	let root: HTMLDivElement | undefined = $state();
 	let trigger: HTMLButtonElement | undefined = $state();
-	let copyTimer: ReturnType<typeof setTimeout> | undefined;
-	$effect(() => () => clearTimeout(copyTimer));
+	const copied = new CopiedNotice();
 
 	function items(): HTMLElement[] {
 		return [...(root?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
@@ -31,7 +30,7 @@
 
 	function closeMenu(returnFocus = true) {
 		open = false;
-		copied = false;
+		copied.hide();
 		if (returnFocus) trigger?.focus();
 	}
 
@@ -76,15 +75,7 @@
 
 	async function copyAddress() {
 		if (!wallet.address) return;
-		try {
-			await navigator.clipboard.writeText(wallet.address);
-			copied = true;
-			clearTimeout(copyTimer);
-			copyTimer = setTimeout(() => (copied = false), 2000);
-		} catch (error) {
-			// Denied permission or an insecure context: don't claim it worked
-			console.error('Failed to copy address:', error);
-		}
+		await copied.copy(wallet.address, 'address');
 	}
 
 	function disconnect() {
@@ -115,7 +106,7 @@
 	{#if open && wallet.address}
 		<div class="menu" role="menu" id={menuId} tabindex="-1" onkeydown={onMenuKeydown}>
 			<button type="button" role="menuitem" tabindex="-1" class="item" onclick={copyAddress}>
-				{copied ? 'Address copied' : 'Copy address'}
+				{copied.shown ? 'Address copied' : 'Copy address'}
 			</button>
 			<a
 				role="menuitem"

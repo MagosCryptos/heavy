@@ -8,12 +8,13 @@
 import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
 import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
 import { poll } from '#lib/utils/reactive/poll.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 
 // The quote is padded by 0.05% slippage, which a moving pool uses up in
-// minutes; a stale one fails its simulation at submit
-const QUOTE_REFRESH_MS = 30_000;
+// minutes; a stale one fails its simulation at submit. It is read again once
+// a block, the most often the pools can move.
 
 /** Create during component initialisation, as a DerivedResource is */
 export class MatchedQuote<Inputs extends object, Quote extends object> {
@@ -54,9 +55,9 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 				if (!options.wanted()) return null;
 				return async () => ({ ...(await options.take(inputs)), ...inputs });
 			},
-			{ label: 'quote the leverage swap', debounce: 400 }
+			{ label: 'quote the leverage swap', debounce: true }
 		);
-		$effect(() => poll(() => this.#value.refresh(), QUOTE_REFRESH_MS));
+		$effect(() => poll(() => this.#value.refresh(), BLOCK_TIME_MS));
 		$effect(() =>
 			onInvalidate('quotes', () => {
 				this.#moved = this.#value.current;

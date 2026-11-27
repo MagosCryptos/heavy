@@ -8,7 +8,7 @@ import { readContracts } from '@wagmi/core';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
-import { BLOCK_TIME_MS } from '#lib/utils/reactive/poll.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 interface BranchShutdownStatus {
 	branchId: BranchId;
@@ -109,12 +109,9 @@ class ShutdownStore {
 		return this.getBranchStatus(branchId)?.isShutdown ?? false;
 	}
 
-	/**
-	 * Start auto-refresh of shutdown status, once a block by default (the
-	 * reference frontend's poll interval too)
-	 */
-	startAutoRefresh(intervalMs = BLOCK_TIME_MS): () => void {
-		return this.#statuses.start(intervalMs);
+	/** Read the shutdown status again once a block (the reference frontend's interval too) */
+	startAutoRefresh(): () => void {
+		return this.#statuses.start(BLOCK_TIME_MS);
 	}
 }
 

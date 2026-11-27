@@ -16,7 +16,7 @@
 
 import { PUBLIC_DATA_SOURCES_ANY_HOST, PUBLIC_SUBGRAPH_URL } from '$app/env/public';
 import { isAllowedRpcHost } from '../../../config/rpcAllowList.js';
-import { FETCH_TIMEOUT_MS } from '#lib/utils/fetchJson.js';
+import { NETWORK_TIMEOUT_MS } from '#lib/utils/timing.js';
 import { onSharedGatewayPath } from '#lib/utils/gatewayPath.js';
 
 const RPC_KEY = 'heavy:rpc-override';
@@ -118,7 +118,7 @@ async function postJson(url: string, body: unknown): Promise<unknown> {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify(body),
-		signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
+		signal: AbortSignal.timeout(NETWORK_TIMEOUT_MS)
 	});
 	if (!response.ok) throw new Error(`HTTP ${response.status}`);
 	return response.json();

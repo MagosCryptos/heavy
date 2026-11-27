@@ -7,6 +7,7 @@ import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { prices } from './prices.svelte.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
 import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { getTcr, isBelowCcr, type BranchTotals } from '#lib/internals/protocol/rules.js';
 
 interface BranchSafetyStatus {
@@ -109,11 +110,9 @@ class SafetyModeStore {
 		return this.getBranchStatus(branchId)?.totals ?? null;
 	}
 
-	/**
-	 * Start auto-refresh of safety status
-	 */
-	startAutoRefresh(intervalMs = 30000): () => void {
-		const stopPolling = this.#statuses.start(intervalMs);
+	/** Read the safety status again once a block: it holds back a form's submit */
+	startAutoRefresh(): () => void {
+		const stopPolling = this.#statuses.start(BLOCK_TIME_MS);
 
 		// A branch without a price is skipped, and prices usually land after
 		// the first fetch here, which left the banner off for up to a whole

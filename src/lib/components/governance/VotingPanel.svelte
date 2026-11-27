@@ -95,6 +95,7 @@
 		<EpochTimer
 			governanceState={governance.governanceState}
 			period={governance.period}
+			nowSec={governance.nowSec}
 			onExpire={refreshOnEpochRoll}
 		/>
 	{/if}

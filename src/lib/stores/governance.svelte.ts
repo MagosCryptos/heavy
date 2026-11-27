@@ -70,6 +70,9 @@ async function readVisibleInitiatives(account: Address | null): Promise<Initiati
 	});
 }
 
+// nowSec is in whole seconds, so the clock ticks once a second
+const CLOCK_TICK_MS = 1000;
+
 class GovernanceStore {
 	// What each read holds. Each is a CachedResource: the account's initiatives and
 	// user state are keyed by the account, the other lists by what they were
@@ -204,14 +207,14 @@ class GovernanceStore {
 	}
 
 	/**
-	 * Start a 1s clock that advances `nowSec` so voting power ticks live.
-	 * Returns a cleanup that stops it.
+	 * Start the clock that advances `nowSec` each second, so voting power and
+	 * the epoch countdown tick live. Returns a cleanup that stops it.
 	 */
-	startClock(intervalMs = 1000): () => void {
+	startClock(): () => void {
 		this.nowSec = Math.floor(Date.now() / 1000);
 		const interval = setInterval(() => {
 			this.nowSec = Math.floor(Date.now() / 1000);
-		}, intervalMs);
+		}, CLOCK_TICK_MS);
 		return () => clearInterval(interval);
 	}
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { decodeFunctionData, encodeFunctionResult, multicall3Abi, parseAbi, type Hex } from 'viem';
+import { NETWORK_TIMEOUT_MS } from '#lib/utils/timing.js';
 
 // Live-getter mock so a test can toggle the configured URL (empty = feature off).
 const state = { url: 'https://safe.example/api' };
@@ -232,6 +233,31 @@ describe('Safe support', () => {
 			// Drain the two 2s poll intervals.
 			await vi.advanceTimersByTimeAsync(2000);
 			await vi.advanceTimersByTimeAsync(2000);
+			expect(await promise).toBe(MINED_HASH);
+			vi.useRealTimers();
+		});
+
+		// Its own copy of the request timeout went with the others (utils/timing.ts)
+		it('gives up on a request the service doesn’t answer, and asks again', async () => {
+			vi.useFakeTimers();
+			vi.spyOn(console, 'warn').mockImplementation(() => {});
+			fetchMock
+				.mockImplementationOnce(
+					(_url: string, init: RequestInit) =>
+						new Promise((_resolve, reject) => {
+							init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+						})
+				)
+				.mockResolvedValueOnce(jsonResponse({ transactionHash: MINED_HASH }));
+			const { waitForSafeTransaction } = await import('#lib/internals/web3/wallet/safe.js');
+
+			const promise = waitForSafeTransaction(SAFE_TX_HASH);
+			await vi.advanceTimersByTimeAsync(NETWORK_TIMEOUT_MS + 2000 - 1);
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+			// the timeout, then the poll's 2 s
+			await vi.advanceTimersByTimeAsync(1);
+
+			expect(fetchMock).toHaveBeenCalledTimes(2);
 			expect(await promise).toBe(MINED_HASH);
 			vi.useRealTimers();
 		});

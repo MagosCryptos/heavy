@@ -1,6 +1,6 @@
 import { GraphQLClient, type RequestDocument, type Variables } from 'graphql-request';
 import { PUBLIC_SUBGRAPH_URL } from '$app/env/public';
-import { FETCH_TIMEOUT_MS } from '#lib/utils/fetchJson.js';
+import { NETWORK_TIMEOUT_MS } from '#lib/utils/timing.js';
 import { readSubgraphOverride } from '#lib/internals/web3/dataSourceOverride.js';
 import { reportSubgraphError, reportSubgraphOk } from './status.js';
 
@@ -14,7 +14,7 @@ const SUBGRAPH_URL = readSubgraphOverride() ?? (PUBLIC_SUBGRAPH_URL || '');
 // Create GraphQL client for subgraph queries. Each request times out, or a
 // hung gateway left the loading state up for good.
 const graphqlClient = new GraphQLClient(SUBGRAPH_URL, {
-	fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
+	fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(NETWORK_TIMEOUT_MS) })
 });
 
 // Helper to check if subgraph is configured

@@ -50,7 +50,7 @@ let cleanup: (() => void) | null = null;
 // is tight once the rest of the suite is competing for the worker.
 const MOUNT_TEST_TIMEOUT = 30_000;
 
-// The quote waits for typing to pause (400 ms)
+// The quote waits for typing to pause (INPUT_DEBOUNCE_MS)
 const QUOTE_WAIT = { timeout: 3000 };
 
 async function mountPage() {
@@ -722,7 +722,7 @@ describe('multiply form: preview and submit from the quote', () => {
 				async () => {
 					isShutdown = true;
 					const target = await ready();
-					// Past the 400 ms the quote waits for typing to pause
+					// Past the INPUT_DEBOUNCE_MS the quote waits for typing to pause
 					await new Promise((resolve) => setTimeout(resolve, 600));
 
 					// No quote is taken for a shut-down branch either

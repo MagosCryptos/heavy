@@ -3,6 +3,7 @@ import { readContracts } from '@wagmi/core';
 import type { CollateralSymbol, PoolStats } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
+import { SLOW_REFRESH_MS } from '#lib/utils/timing.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
 import { poolShare, previewSpChange } from '#lib/internals/protocol/rules.js';
 
@@ -102,11 +103,9 @@ class PoolsStore {
 		};
 	}
 
-	/**
-	 * Start auto-refresh of pool stats
-	 */
-	startAutoRefresh(intervalMs = 60000): () => void {
-		return this.#poolStats.start(intervalMs);
+	/** Read the pool stats again every five blocks: no form acts on them */
+	startAutoRefresh(): () => void {
+		return this.#poolStats.start(SLOW_REFRESH_MS);
 	}
 }
 

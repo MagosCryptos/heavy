@@ -6,6 +6,7 @@ import {
 	WALLETCONNECT_RPC_ORIGIN,
 	hasWalletConnectReadFallback
 } from './env.js';
+import { NETWORK_TIMEOUT_MS } from '#lib/utils/timing.js';
 import { reportingOutcomes } from './rpcStatus.js';
 
 // Multicall3 sits at the same address on mainnet and nearly every other
@@ -52,12 +53,14 @@ export const chain: Chain = {
  * rpcStatus.ts, for the RPC health store.
  */
 export function readTransport(): Transport {
-	const primary = http(CHAIN_CONFIG.rpcUrl);
+	const primary = http(CHAIN_CONFIG.rpcUrl, { timeout: NETWORK_TIMEOUT_MS });
 	if (!hasWalletConnectReadFallback()) return reportingOutcomes(primary);
 	const url = new URL('/v1/', WALLETCONNECT_RPC_ORIGIN);
 	url.searchParams.set('chainId', `eip155:${CHAIN_CONFIG.id}`);
 	url.searchParams.set('projectId', WALLET_CONNECT_PROJECT_ID);
-	return reportingOutcomes(fallback([primary, http(url.toString())]));
+	return reportingOutcomes(
+		fallback([primary, http(url.toString(), { timeout: NETWORK_TIMEOUT_MS })])
+	);
 }
 
 /**

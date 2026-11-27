@@ -1,0 +1,36 @@
+// The periods the app waits on: how often a value is read again, how long a
+// request gets, when a failed read is tried again, and how long typing must
+// pause. They were picked one at a time, twelve values in about 25 places,
+// some copies of each other and one (30 s) matching nothing the chain does.
+// A value with a reason of its own stays where it is used, under a name;
+// tests/unit/architecture/timings.test.ts fails on a bare number anywhere.
+
+/**
+ * How often to read again what follows the chain: Ethereum's slot time.
+ * Since the Merge a block lands only on a 12 s slot (a missed slot leaves a
+ * longer gap, never a shorter one), so a faster re-read spends requests on
+ * answers that can't have changed. Mainnet and Sepolia both. Everything a
+ * page shows from the chain and a form or a submit acts on is read again at
+ * this: loans, prices, Safety Mode, shutdown, quotes, previews, RPC health.
+ */
+export const BLOCK_TIME_MS = 12_000;
+
+/** Chain figures shown but acted on by no form (the stability pools' totals): every five blocks */
+export const SLOW_REFRESH_MS = 5 * BLOCK_TIME_MS;
+
+/** How long a request (the RPC, the subgraph, an API) gets to answer */
+export const NETWORK_TIMEOUT_MS = 10_000;
+
+// After the first failures in a row, then after each one. The transport has
+// already retried each request within the second, so these are for an outage
+// longer than that.
+const RETRY_BACKOFF_MS = [5_000, 15_000, 45_000];
+const RETRY_EVERY_MS = 60_000;
+
+/** How long a read that has failed `failures` times in a row waits before it is tried again */
+export function retryDelay(failures: number): number {
+	return RETRY_BACKOFF_MS[failures - 1] ?? RETRY_EVERY_MS;
+}
+
+/** How long typing must pause before a preview or a quote is read for it */
+export const INPUT_DEBOUNCE_MS = 300;

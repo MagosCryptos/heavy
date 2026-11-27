@@ -11,7 +11,7 @@ export function sboldDepositPreview(amount: () => bigint) {
 			const boldAmount = amount();
 			return boldAmount > 0n ? () => previewSboldDeposit(boldAmount) : null;
 		},
-		{ label: 'preview sBOLD deposit', debounce: 300, keepWhileLoading: true }
+		{ label: 'preview sBOLD deposit', debounce: true, keepWhileLoading: true }
 	);
 }
 
@@ -22,6 +22,6 @@ export function sboldRedeemPreview(amount: () => bigint) {
 			const sboldAmount = amount();
 			return sboldAmount > 0n ? () => previewSboldRedeem(sboldAmount) : null;
 		},
-		{ label: 'preview sBOLD redeem', debounce: 300, keepWhileLoading: true }
+		{ label: 'preview sBOLD redeem', debounce: true, keepWhileLoading: true }
 	);
 }

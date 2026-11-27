@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
@@ -493,7 +494,7 @@ describe('shutdown redemption page', () => {
 						vi.mocked(urgent.fetchRedeemableTroves).mock.calls.length
 					];
 
-					vi.advanceTimersByTime(12_000);
+					vi.advanceTimersByTime(BLOCK_TIME_MS);
 
 					await vi.waitFor(() => {
 						expect(vi.mocked(web3.readBoldBalance).mock.calls.length).toBe(reads[0]! + 1);

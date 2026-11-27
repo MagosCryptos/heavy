@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { DATA_TAGS } from '#lib/utils/reactive/invalidation.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 /**
  * The connected account's transactions not yet mined, from any app: the
@@ -76,6 +77,29 @@ describe('waitingTransactions store', () => {
 
 		expect(waitingTransactions.count).toBe(0);
 		expect(invalidate).not.toHaveBeenCalled();
+	});
+
+	// The banner watches while some wait: a landing is seen within a block
+	it('counts again once a block while watched, until stopped', async () => {
+		vi.useFakeTimers();
+		try {
+			readWaitingTransactionCount.mockResolvedValue(1);
+			await waitingTransactions.fetch(A);
+			const stop = waitingTransactions.watch();
+			await vi.advanceTimersByTimeAsync(0);
+			const reads = readWaitingTransactionCount.mock.calls.length;
+
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
+			expect(readWaitingTransactionCount).toHaveBeenCalledTimes(reads);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(readWaitingTransactionCount).toHaveBeenCalledTimes(reads + 1);
+
+			stop();
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+			expect(readWaitingTransactionCount).toHaveBeenCalledTimes(reads + 1);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('is dropped with the account', async () => {

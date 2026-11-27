@@ -16,6 +16,7 @@ Things that look like bugs or gaps and are not: the choice was made, and a revie
 - **There is no keyless BOLD subgraph.** The gateway key is compiled into the client bundle by design. Whether to restrict it to domains is the operator's call (`.env.example` says how); reviews shouldn't flag it.
 - **A custom RPC or subgraph** (the Data sources modal) is limited to the hosts the CSP allows, and a subgraph to the app's own subgraph id (`src/lib/internals/web3/dataSourceOverride.ts`). None applies on a shared IPFS gateway path, and a stored RPC is checked against the chain at boot. Transactions re-read chain data, so a wrong subgraph can mislead a display, not a signature.
 - **The RPC-down banner shows after a single failed poll**, by design.
+- **Prices, Safety Mode, shutdown and RPC health are read once a block** (`BLOCK_TIME_MS` in `src/lib/utils/timing.ts`), the pools every five: a visible tab makes about 30 requests a minute instead of 20 (a hidden one none). Prices feed every form's risk and Safety Mode holds back a submit, so they were not left at 30 s, which matched nothing the chain does; slowing them to five blocks would save requests, at the cost of staler figures.
 - **The wallet address goes to the governance API in a URL path** (`/allocation/user/<address>.json`), with the subgraph as the fallback. The About modal lists every service that receives it.
 - **A Safe's transactions are refused** without `PUBLIC_SAFE_API_URL`: nothing could follow its proposals to the transaction that executes them.
 

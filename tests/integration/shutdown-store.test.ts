@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 // Mock readContracts from wagmi
 const mockReadContracts = vi.fn();
@@ -288,7 +289,7 @@ describe('ShutdownStore Integration', () => {
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 		});
 
-		it('polls at the default 12s interval', async () => {
+		it('polls once a block', async () => {
 			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValue(shutdownResults(0n, 0n, 0n));
@@ -296,22 +297,10 @@ describe('ShutdownStore Integration', () => {
 			shutdown.startAutoRefresh();
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 
-			await vi.advanceTimersByTimeAsync(11999);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 
 			await vi.advanceTimersByTimeAsync(1);
-			expect(mockReadContracts).toHaveBeenCalledTimes(2);
-		});
-
-		it('respects a custom interval', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
-
-			mockReadContracts.mockResolvedValue(shutdownResults(0n, 0n, 0n));
-
-			shutdown.startAutoRefresh(5000);
-			expect(mockReadContracts).toHaveBeenCalledTimes(1);
-
-			await vi.advanceTimersByTimeAsync(5000);
 			expect(mockReadContracts).toHaveBeenCalledTimes(2);
 		});
 
@@ -325,7 +314,7 @@ describe('ShutdownStore Integration', () => {
 
 			cleanup();
 
-			await vi.advanceTimersByTimeAsync(60000);
+			await vi.advanceTimersByTimeAsync(5 * BLOCK_TIME_MS);
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 		});
 	});

@@ -69,7 +69,7 @@ let cleanup: (() => void) | null = null;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
 
-// The quote waits for the slider to rest (400 ms)
+// The quote waits for the slider to rest (INPUT_DEBOUNCE_MS)
 const QUOTE_WAIT = { timeout: 3000 };
 
 async function mountPage(trove = makeTrove(), context: Record<string, unknown> = {}) {

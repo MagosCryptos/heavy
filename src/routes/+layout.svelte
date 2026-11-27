@@ -29,14 +29,15 @@
 		wallet.start();
 
 		// Start fetching prices, pool stats, and branch status monitors
-		const stopPrices = prices.startAutoRefresh(30000); // 30 seconds
-		const stopPools = pools.startAutoRefresh(60000); // 60 seconds
-		const stopShutdown = shutdown.startAutoRefresh(); // once a block, upstream parity
-		const stopSafetyMode = safetyMode.startAutoRefresh(30000); // 30 seconds
-		const stopRpcHealth = rpcHealth.startAutoRefresh(10000); // 10 seconds, upstream parity
+		// (each store says how often: `utils/timing.ts`)
+		const stopPrices = prices.startAutoRefresh();
+		const stopPools = pools.startAutoRefresh();
+		const stopShutdown = shutdown.startAutoRefresh();
+		const stopSafetyMode = safetyMode.startAutoRefresh();
+		const stopRpcHealth = rpcHealth.startAutoRefresh();
 		// A stored RPC for another chain or far behind is dropped, and the page reloads
 		dataSources.verifyStoredRpc();
-		const stopGovClock = governance.startClock(); // 1s tick so voting power stays live
+		const stopGovClock = governance.startClock(); // a tick a second, so voting power stays live
 		// Drop the previous account's loans, deposits and stake on a switch or
 		// disconnect, before any page shows them for the new one
 		const stopAccountData = watchAccountData();

@@ -466,7 +466,7 @@
 		{:else if quote.unavailable}
 			<Alert variant="warning" title="Quote unavailable">
 				The swap couldn't be quoted, so the position can't be opened yet. The quote is retried every
-				30 seconds.
+				12 seconds.
 			</Alert>
 		{/if}
 

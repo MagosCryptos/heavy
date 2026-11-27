@@ -18,6 +18,7 @@
 		TokenIcon,
 		Alert,
 		Button,
+		CopiedNotice,
 		LoadingSpinner
 	} from '#lib/components/ui/index.js';
 	import { Amount, RiskBadge, StalePriceNote, TokenAmount } from '#lib/components/display/index.js';
@@ -64,8 +65,7 @@
 	// Upstream's loan card menu: a public link, the owner and the trove NFT.
 	// /loan only shows the connected account's loans, so the link anyone
 	// can open is the owner's account page, which lists this loan.
-	let linkCopied = $state(false);
-	let linkCopiedTimer: ReturnType<typeof setTimeout> | undefined;
+	const linkCopied = new CopiedNotice();
 
 	function publicLink(owner: Address): string {
 		return new URL(`${resolve('account/')}?address=${owner}`, window.location.href).href;
@@ -73,15 +73,7 @@
 
 	async function copyPublicLink() {
 		if (!wallet.address) return;
-		try {
-			await navigator.clipboard.writeText(publicLink(wallet.address));
-			linkCopied = true;
-			clearTimeout(linkCopiedTimer);
-			linkCopiedTimer = setTimeout(() => (linkCopied = false), 2000);
-		} catch (error) {
-			// Denied permission or an insecure context: don't claim it worked
-			console.error('Failed to copy the public link:', error);
-		}
+		await linkCopied.copy(publicLink(wallet.address), 'the public link');
 	}
 
 	$effect(() => {
@@ -261,7 +253,7 @@
 							title="A link to this account's positions, which anyone can open"
 							onclick={copyPublicLink}
 						>
-							{linkCopied ? 'Copied' : 'Copy public link'}
+							{linkCopied.shown ? 'Copied' : 'Copy public link'}
 						</button>
 						<a
 							class="loan-link"

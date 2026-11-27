@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Delegate } from '#lib/types/index.js';
-	import { Button } from '#lib/components/ui/index.js';
+	import { Button, CopiedNotice } from '#lib/components/ui/index.js';
 	import { httpsUrl } from '#lib/utils/safeUrl.js';
 
 	interface Props {
@@ -37,22 +37,10 @@
 		return value.toFixed(0);
 	}
 
-	let copied = $state(false);
-	let copyTimer: ReturnType<typeof setTimeout> | undefined;
-	// Clear the pending "Copied!" reset if the box unmounts first.
-	$effect(() => () => clearTimeout(copyTimer));
+	const copied = new CopiedNotice();
 
-	async function handleCopyAddress() {
-		try {
-			await navigator.clipboard.writeText(delegate.address);
-			copied = true;
-			clearTimeout(copyTimer);
-			copyTimer = setTimeout(() => (copied = false), 2000);
-		} catch (error) {
-			// Rejected on denied permission / insecure context — don't leave the
-			// promise unhandled, and don't falsely signal success.
-			console.error('Failed to copy address:', error);
-		}
+	function handleCopyAddress() {
+		return copied.copy(delegate.address, 'address');
 	}
 </script>
 
@@ -102,7 +90,7 @@
 
 	<div class="delegate-actions">
 		<button type="button" class="copy-button" onclick={handleCopyAddress}>
-			{copied ? 'Copied!' : 'Copy address'}
+			{copied.shown ? 'Copied!' : 'Copy address'}
 		</button>
 		<Button variant="primary" size="sm" onclick={() => onSelect(delegate)}>
 			{selectLabel}

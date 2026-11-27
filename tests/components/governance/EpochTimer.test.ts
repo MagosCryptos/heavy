@@ -1,7 +1,9 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { flushSync, mount, unmount } from 'svelte';
 import type { GovernancePeriod } from '#lib/types/index.js';
 import EpochTimer from '../../../src/lib/components/governance/EpochTimer.svelte';
+import { createReactiveState } from '../../mocks/reactiveState.svelte.js';
 
 /**
  * The epoch timer's period label. The period comes from the governance
@@ -19,6 +21,7 @@ function mountTimer(period: GovernancePeriod | null) {
 		target,
 		props: {
 			period,
+			nowSec: NOW,
 			governanceState: {
 				epoch: 5n,
 				epochStart: EPOCH_START,
@@ -52,5 +55,57 @@ describe('EpochTimer', () => {
 		expect(target.querySelector('.timer-label')?.textContent).toBe('Voting Cutoff');
 		expect(target.querySelector('.timer-value')?.classList.contains('cutoff')).toBe(true);
 		unmount(component);
+	});
+
+	// It kept a second clock of its own beside the store's
+	describe('on the clock it is given', () => {
+		function mountAt(epochEnd: bigint, onExpire?: () => void) {
+			const target = document.createElement('div');
+			document.body.appendChild(target);
+			const props = createReactiveState({
+				period: 'voting' as GovernancePeriod | null,
+				nowSec: NOW,
+				governanceState: {
+					epoch: 5n,
+					epochStart: EPOCH_START,
+					epochEnd,
+					countedVoteLQTY: 0n,
+					countedVoteOffset: 0n
+				},
+				onExpire
+			});
+			const component = mount(EpochTimer, { target, props });
+			flushSync();
+			const at = (nowSec: number) => {
+				props.nowSec = nowSec;
+				flushSync();
+			};
+			return { target, component, at };
+		}
+
+		it('counts down as the clock moves', () => {
+			const { target, component, at } = mountAt(BigInt(NOW + 90));
+			expect(target.querySelector('.timer-value')?.textContent?.trim()).toBe('1m 30s');
+
+			at(NOW + 30);
+
+			expect(target.querySelector('.timer-value')?.textContent?.trim()).toBe('1m 0s');
+			unmount(component);
+		});
+
+		// The epoch rolls by the block's timestamp, so asking before the next
+		// block gets the old epoch again
+		it('asks for the new epoch once it has ended, and again only a block later', () => {
+			const onExpire = vi.fn();
+			const { component, at } = mountAt(BigInt(NOW), onExpire);
+			expect(onExpire).toHaveBeenCalledTimes(1);
+
+			at(NOW + BLOCK_TIME_MS / 1000 - 1);
+			expect(onExpire).toHaveBeenCalledTimes(1);
+
+			at(NOW + BLOCK_TIME_MS / 1000);
+			expect(onExpire).toHaveBeenCalledTimes(2);
+			unmount(component);
+		});
 	});
 });

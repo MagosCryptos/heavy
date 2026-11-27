@@ -14,14 +14,10 @@ import {
 	redemptionRateToPercent,
 	simulationFor
 } from '#lib/internals/protocol/rules.js';
-import { poll, BLOCK_TIME_MS } from '#lib/utils/reactive/poll.js';
+import { poll } from '#lib/utils/reactive/poll.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { RedeemAmount } from './redeemAmount.svelte.js';
 import { RedemptionSimulator } from './redemptionSimulator.svelte.js';
-
-// The quote (simulation + balance) is refreshed once a block while the page
-// is open, so a delayed submit doesn't carry a stale fee/floors; matches the
-// reference frontend's refetch interval
-const QUOTE_REFRESH_MS = BLOCK_TIME_MS;
 
 export class RedeemForm {
 	/** The BOLD typed in, and the wallet's balance it is checked against */
@@ -66,7 +62,7 @@ export class RedeemForm {
 			poll(() => {
 				this.simulator.refresh();
 				this.input.balance.refresh();
-			}, QUOTE_REFRESH_MS)
+			}, BLOCK_TIME_MS)
 		);
 	}
 

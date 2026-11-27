@@ -19,6 +19,7 @@ import { wagmiConfig } from '#lib/internals/web3/index.js';
 // By module path: tests that mock the web3 barrel whole still get the real,
 // unloaded stack here, and writes then go to their mocked wagmiConfig
 import { loadedWalletConfig } from '#lib/internals/web3/wallet/walletStack.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { withProtocolErrors } from './errors.js';
 
 type AppConfig = typeof wagmiConfig;
@@ -27,7 +28,8 @@ type AppConfig = typeof wagmiConfig;
 // approval must be simulated against state that includes it.
 let minimumBlock = 0n;
 
-const BLOCK_WAIT_TIMEOUT_MS = 12_000;
+// A read RPC behind that block is waited on for up to a block's time, asked
+// once a second
 const BLOCK_POLL_INTERVAL_MS = 1_000;
 
 // Errors from a simulation that reverted. A failed simulation is not always a
@@ -55,7 +57,7 @@ export function resetMinedBlock(): void {
 
 async function waitForReadsToReach(target: bigint): Promise<void> {
 	if (target === 0n) return;
-	const deadline = Date.now() + BLOCK_WAIT_TIMEOUT_MS;
+	const deadline = Date.now() + BLOCK_TIME_MS;
 	for (;;) {
 		const head = await getBlockNumber(wagmiConfig, { cacheTime: 0 });
 		if (head >= target || Date.now() >= deadline) return;

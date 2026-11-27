@@ -9,7 +9,7 @@ Uses Svelte 5 runes with class-based stores. Each store is a singleton class usi
 - `governance.svelte.ts` - Voting power and initiatives
 - `sbold.svelte.ts` - SBOLD vault position and stats
 - `liquityStats.svelte.ts` - Liquity Stats API data (APRs, TVL)
-- `prices.svelte.ts` - Token prices
+- `prices.svelte.ts` - Token prices. It, `safetyMode`, `shutdown` and `rpcHealth` are read again once a block (`BLOCK_TIME_MS`) and `pools` every five blocks (`SLOW_REFRESH_MS`), started by the root layout: `startAutoRefresh()` takes no interval, the store says it
 - `stats.svelte.ts` - Protocol-wide statistics: each branch's debt comes from TroveManager (the subgraph's brackets hold debt as last recorded, a fraction of a percent short) and its active troves from SortedTroves (TroveManager's TroveIds holds the zombies too), and the brackets (read and computed over in `internals/troves/brackets.ts`) serve the debt in front, the average rate and the rate chart. The two are read apart (`bracketsLoading`/`bracketsError`/`bracketsUpdated`, `figuresLoading`): a subgraph that fails, or none configured, leaves the chain's figures
 - `delegates.svelte.ts` - Known delegates information: the list is a `CachedResource`, and a delegate's figures are read per branch and address by the callers (`fetchDelegates`, through `DerivedResource`; the reads are `readBatchManagers` in `internals/troves/batchManagers.ts`), which is not a value a store keeps
 - `shutdown.svelte.ts` - Per-branch shutdown detection (`TroveManager.shutdownTime`)

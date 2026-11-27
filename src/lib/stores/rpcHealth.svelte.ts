@@ -12,6 +12,7 @@ import {
 	subscribeRpcFailures
 } from '#lib/internals/web3/rpcStatus.js';
 import { poll } from '#lib/utils/reactive/poll.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
 
 // A request that fails to reach the RPC asks for a check, but not when one has
@@ -58,12 +59,11 @@ class RpcHealthStore {
 	}
 
 	/**
-	 * Start auto-refresh of the health check.
-	 * 10s matches upstream's refetch interval; don't go below ~5s, viem
-	 * caches block numbers for ~4s. A tick is skipped when the RPC has
-	 * answered something within the interval.
+	 * Check the RPC's health again once a block (upstream checks every 10 s,
+	 * but the block number it reads moves every 12). A tick is skipped when
+	 * the RPC has answered something within the block.
 	 */
-	startAutoRefresh(intervalMs = 10000): () => void {
+	startAutoRefresh(): () => void {
 		// Check immediately
 		this.checkRpcHealth();
 
@@ -80,9 +80,9 @@ class RpcHealthStore {
 		// Set up interval, paused while the tab is hidden
 		const stopPolling = poll(() => {
 			const answeredAt = lastRpcAnswerAt();
-			if (answeredAt !== null && Date.now() - answeredAt < intervalMs) return;
+			if (answeredAt !== null && Date.now() - answeredAt < BLOCK_TIME_MS) return;
 			this.checkRpcHealth();
-		}, intervalMs);
+		}, BLOCK_TIME_MS);
 
 		// Return cleanup function
 		return () => {

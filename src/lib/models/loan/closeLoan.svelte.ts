@@ -16,6 +16,7 @@ import { toFloat } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
 import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
 import { poll } from '#lib/utils/reactive/poll.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { GAS_DEPOSIT_ETH } from '../account/balanceChecks.js';
 import { readBoldBalance, walletBoldBalance } from '../account/balances.svelte.js';
 import { isWethBranch } from '../facts/deployment.js';
@@ -26,8 +27,8 @@ import type { LoanScope } from './loanView.js';
 import { ccrRestrictionFor } from './positionAssessment.js';
 
 // Interest adds to the debt every block, so a page left open drifts from
-// what a close would repay. Submitting reads it again either way.
-const REFRESH_MS = 30_000;
+// what a close would repay: it is read again once a block. Submitting reads
+// it again either way.
 
 // Repaying from the wallet burns the entire debt as of the block the close
 // lands in. Interest keeps adding to it until then, so the wallet needs a
@@ -198,7 +199,7 @@ export class CloseLoanForm extends LoanTab {
 			poll(() => {
 				this.#latestTrove.refresh();
 				this.boldBalance.refresh();
-			}, REFRESH_MS)
+			}, BLOCK_TIME_MS)
 		);
 	}
 

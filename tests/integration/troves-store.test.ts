@@ -5,7 +5,7 @@ import { graphQuery } from '#lib/internals/graphql/index.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
 import type { Trove, TrovesByAccountResponse } from '#lib/internals/graphql/index.js';
 import { parse, print } from 'graphql';
-import { BLOCK_TIME_MS } from '#lib/utils/reactive/poll.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 // Mock the graphql client
 vi.mock('#lib/internals/graphql/index.js', async (importOriginal) => {
@@ -46,8 +46,7 @@ vi.mock('#lib/internals/troves/lookup.js', () => ({
 }));
 // The live figures' re-read, ticked by hand
 const polls: { tick: () => void; intervalMs: number; stop: ReturnType<typeof vi.fn> }[] = [];
-vi.mock('#lib/utils/reactive/poll.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/utils/reactive/poll.js')>()),
+vi.mock('#lib/utils/reactive/poll.js', () => ({
 	poll: (tick: () => void, intervalMs: number) => {
 		const stop = vi.fn();
 		polls.push({ tick, intervalMs, stop });

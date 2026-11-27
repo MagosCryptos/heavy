@@ -20,13 +20,10 @@ import {
 	selectTrovesById,
 	sortByRedeemableValue
 } from '#lib/internals/protocol/rules.js';
-import { poll, BLOCK_TIME_MS } from '#lib/utils/reactive/poll.js';
+import { poll } from '#lib/utils/reactive/poll.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { RedeemAmount } from './redeemAmount.svelte.js';
 import { redeemableTroves } from './redemptionSimulator.svelte.js';
-
-// Balance and troves are read again once a block while the page is open
-// (reference-frontend parity)
-const REFRESH_MS = BLOCK_TIME_MS;
 
 export class UrgentRedemption {
 	/** The BOLD typed in, and the wallet's balance it is checked against */
@@ -61,7 +58,7 @@ export class UrgentRedemption {
 			poll(() => {
 				this.input.balance.refresh();
 				this.#redeemable.refresh();
-			}, REFRESH_MS)
+			}, BLOCK_TIME_MS)
 		);
 	}
 

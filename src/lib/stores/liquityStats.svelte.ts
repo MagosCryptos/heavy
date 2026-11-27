@@ -8,6 +8,7 @@ import type {
 import { LIQUITY_STATS_URL } from '#lib/internals/web3/env.js';
 import { fetchJson } from '#lib/utils/fetchJson.js';
 import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
+import { retryDelay } from '#lib/utils/timing.js';
 import { parseEther } from 'viem';
 
 // Parse string to bigint with 18 decimals, returns null if invalid
@@ -166,9 +167,6 @@ function transformStats(raw: RawStatsResponse): LiquityStats {
 	};
 }
 
-// How long after a failed fetch ensureLoaded tries again
-const RETRY_AFTER_MS = 30_000;
-
 // Svelte 5 runes-based liquity stats store
 class LiquityStatsStore {
 	#apiStats = new CachedResource<LiquityStats>({
@@ -180,6 +178,9 @@ class LiquityStatsStore {
 
 	// Set by a fetch with no URL to fetch from; it does not fix itself
 	#notConfigured = $state.raw<Error | null>(null);
+
+	// Fetches failed in a row, for how long ensureLoaded waits to try again
+	#failures = 0;
 
 	stats = $derived(this.#apiStats.current);
 	loading = $derived(this.#apiStats.loading);
@@ -239,14 +240,16 @@ class LiquityStatsStore {
 	 * Fetch the stats unless they are loaded or loading, or failed lately.
 	 * Only the dashboard fetches them on its own; pages that show a figure
 	 * from them call this so a direct visit still gets it. A failure is tried
-	 * again once RETRY_AFTER_MS has passed, so it doesn't last until a reload;
-	 * an unconfigured URL is not one that fixes itself.
+	 * again once `retryDelay` has passed (5, 15, 45 s, then a minute, as a
+	 * failed DerivedResource is), so it doesn't last until a reload; an
+	 * unconfigured URL is not one that fixes itself.
 	 */
 	ensureLoaded(): void {
 		if (this.stats || this.loading) return;
 		if (this.error) {
 			const failedAt = this.#apiStats.failedAt;
-			const retryable = failedAt !== null && Date.now() - failedAt.getTime() >= RETRY_AFTER_MS;
+			const retryable =
+				failedAt !== null && Date.now() - failedAt.getTime() >= retryDelay(this.#failures);
 			if (!retryable) return;
 		}
 		void this.fetchStats();
@@ -262,6 +265,7 @@ class LiquityStatsStore {
 		}
 
 		await this.#apiStats.fetch();
+		this.#failures = this.#apiStats.error ? this.#failures + 1 : 0;
 	}
 }
 

@@ -132,8 +132,34 @@ describe('readTransport: what the RPC status hears', () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
 		vi.doUnmock('#lib/internals/web3/env.js');
+		vi.doUnmock('#lib/utils/timing.js');
 		vi.resetModules();
 	});
+
+	// viem's own default was left to stand for it; every request the app makes
+	// gets the one timeout (utils/timing.ts)
+	it('gives up on a request after the network timeout', async () => {
+		vi.resetModules();
+		vi.doMock('#lib/utils/timing.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/utils/timing.js')>()),
+			NETWORK_TIMEOUT_MS: 20
+		}));
+		const hanging = vi.fn(
+			(_url: string, init?: RequestInit) =>
+				new Promise<Response>((_resolve, reject) => {
+					init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+				})
+		);
+		vi.stubGlobal('fetch', hanging);
+		const config = await import('#lib/internals/web3/config.js');
+
+		await expect(
+			config
+				.readTransport()({ chain: config.chain, retryCount: 0 })
+				.request({ method: 'eth_blockNumber' })
+		).rejects.toMatchObject({ name: 'TimeoutError' });
+		expect(hanging).toHaveBeenCalled();
+	}, 2000);
 
 	function hears() {
 		const answered = vi.fn();

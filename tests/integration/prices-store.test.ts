@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 // Mock wagmi: simulateContract carries the primary fetchPrice path,
 // readContract the lastGoodPrice fallback
@@ -419,7 +420,7 @@ describe('PricesStore Integration', () => {
 
 			mockSimulateContract.mockResolvedValue(simResult(ETH_PRICE));
 
-			prices.startAutoRefresh(30000);
+			prices.startAutoRefresh();
 
 			// Should call fetchAllPrices immediately (3 branches = 3 simulations)
 			expect(mockSimulateContract).toHaveBeenCalledTimes(3);
@@ -435,8 +436,8 @@ describe('PricesStore Integration', () => {
 				get: () => visibility
 			});
 			try {
-				const stop = prices.startAutoRefresh(30000);
-				await vi.advanceTimersByTimeAsync(90000);
+				const stop = prices.startAutoRefresh();
+				await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS);
 				expect(mockSimulateContract).toHaveBeenCalledTimes(3);
 
 				visibility = 'visible';
@@ -449,25 +450,22 @@ describe('PricesStore Integration', () => {
 			}
 		});
 
-		it('fetches prices at specified interval', async () => {
+		// Every form's risk is figured from them; they were read every 30 s,
+		// which is no number of blocks
+		it('reads the prices again once a block, and not before', async () => {
 			const { prices } = await import('#lib/stores/prices.svelte.js');
-
 			mockSimulateContract.mockResolvedValue(simResult(ETH_PRICE));
 
-			prices.startAutoRefresh(30000);
-
-			// Initial fetch
+			prices.startAutoRefresh();
 			expect(mockSimulateContract).toHaveBeenCalledTimes(3);
 
-			// Advance time by 30 seconds
-			await vi.advanceTimersByTimeAsync(30000);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
+			expect(mockSimulateContract).toHaveBeenCalledTimes(3);
 
-			// Should have fetched again
+			await vi.advanceTimersByTimeAsync(1);
 			expect(mockSimulateContract).toHaveBeenCalledTimes(6);
 
-			// Advance another 30 seconds
-			await vi.advanceTimersByTimeAsync(30000);
-
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 			expect(mockSimulateContract).toHaveBeenCalledTimes(9);
 		});
 
@@ -476,7 +474,7 @@ describe('PricesStore Integration', () => {
 
 			mockSimulateContract.mockResolvedValue(simResult(ETH_PRICE));
 
-			const cleanup = prices.startAutoRefresh(30000);
+			const cleanup = prices.startAutoRefresh();
 
 			// Initial fetch
 			expect(mockSimulateContract).toHaveBeenCalledTimes(3);
@@ -485,42 +483,10 @@ describe('PricesStore Integration', () => {
 			cleanup();
 
 			// Advance time
-			await vi.advanceTimersByTimeAsync(30000);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 
 			// Should NOT have fetched again
 			expect(mockSimulateContract).toHaveBeenCalledTimes(3);
-		});
-
-		it('uses default interval when not specified', async () => {
-			const { prices } = await import('#lib/stores/prices.svelte.js');
-
-			mockSimulateContract.mockResolvedValue(simResult(ETH_PRICE));
-
-			prices.startAutoRefresh(); // Default 30000ms
-
-			expect(mockSimulateContract).toHaveBeenCalledTimes(3);
-
-			// Advance by 29 seconds - should not trigger
-			await vi.advanceTimersByTimeAsync(29000);
-			expect(mockSimulateContract).toHaveBeenCalledTimes(3);
-
-			// Advance 1 more second - should trigger
-			await vi.advanceTimersByTimeAsync(1000);
-			expect(mockSimulateContract).toHaveBeenCalledTimes(6);
-		});
-
-		it('supports custom interval', async () => {
-			const { prices } = await import('#lib/stores/prices.svelte.js');
-
-			mockSimulateContract.mockResolvedValue(simResult(ETH_PRICE));
-
-			prices.startAutoRefresh(10000); // 10 seconds
-
-			expect(mockSimulateContract).toHaveBeenCalledTimes(3);
-
-			// Advance by 10 seconds
-			await vi.advanceTimersByTimeAsync(10000);
-			expect(mockSimulateContract).toHaveBeenCalledTimes(6);
 		});
 	});
 

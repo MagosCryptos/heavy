@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 
@@ -429,7 +430,7 @@ describe('redeem page', () => {
 					await vi.waitFor(() => expect(mockSimulate).toHaveBeenCalledTimes(1), { timeout: 3000 });
 					const reads = vi.mocked(web3.readBoldBalance).mock.calls.length;
 
-					vi.advanceTimersByTime(12_000);
+					vi.advanceTimersByTime(BLOCK_TIME_MS);
 
 					await vi.waitFor(() => {
 						expect(vi.mocked(web3.readBoldBalance).mock.calls.length).toBe(reads + 1);

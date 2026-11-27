@@ -7,12 +7,13 @@
 import { untrack } from 'svelte';
 import { onInvalidate, type DataTag } from './invalidation.js';
 import { poll } from './poll.js';
+import { INPUT_DEBOUNCE_MS, retryDelay } from '../timing.js';
 
 export interface DerivedResourceOptions {
 	/** What a failure is logged as: `Failed to <label>:`. */
 	label: string;
-	/** Wait for the inputs to stop changing for this long before loading (ms). */
-	debounce?: number;
+	/** Wait for the inputs to stop changing (`INPUT_DEBOUNCE_MS`) before loading: a value read for what is typed */
+	debounce?: boolean;
 	/**
 	 * Keep showing the last value while a load for new inputs is pending. Off
 	 * by default, so a value is cleared as soon as the inputs it was loaded for
@@ -29,12 +30,6 @@ export interface DerivedResourceOptions {
 
 type Load<T> = () => Promise<T>;
 
-// How long a failed value waits before loading again: after the first
-// failures in a row, then after each one. The transport has already retried
-// each request within the second, so these are for an outage longer than that.
-const RETRY_BACKOFF_MS = [5_000, 15_000, 45_000];
-const RETRY_EVERY_MS = 60_000;
-
 /**
  * Create during component initialisation. `source` is tracked as a $derived
  * is: it reads the inputs and returns either `null` (nothing to load, so the
@@ -42,7 +37,7 @@ const RETRY_EVERY_MS = 60_000;
  *
  *     const fee = new DerivedResource(
  *       () => (amount > 0n ? () => predictFee(amount) : null),
- *       { label: 'predict upfront fee', debounce: 300 }
+ *       { label: 'predict upfront fee', debounce: true }
  *     );
  *
  * The load itself runs untracked, after the debounce. A change of inputs
@@ -51,7 +46,7 @@ const RETRY_EVERY_MS = 60_000;
  * running: of the loads for the same inputs, a later one wins, and an older
  * one that lands after it is dropped. A failed load clears the value unless
  * one has already landed for these inputs, and is loaded again after 5, 15
- * and 45 s, then every minute, while the tab is visible, until one lands or
+ * and 45 s, then every minute (`retryDelay`), while the tab is visible, until one lands or
  * the inputs change; a run of failures is logged once.
  */
 export class DerivedResource<T> {
@@ -148,17 +143,14 @@ export class DerivedResource<T> {
 
 							dropRetry();
 							// poll waits for a hidden tab to show; its first tick is the retry
-							stopRetry = poll(
-								() => {
-									dropRetry();
-									this.refresh();
-								},
-								RETRY_BACKOFF_MS[failures - 1] ?? RETRY_EVERY_MS
-							);
+							stopRetry = poll(() => {
+								dropRetry();
+								this.refresh();
+							}, retryDelay(failures));
 						}
 					);
 			};
-			const timer = options.debounce ? setTimeout(run, options.debounce) : undefined;
+			const timer = options.debounce ? setTimeout(run, INPUT_DEBOUNCE_MS) : undefined;
 			if (timer === undefined) run();
 			else debouncing = true;
 

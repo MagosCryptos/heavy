@@ -7,6 +7,7 @@
 
 import { readWaitingTransactionCount } from '#lib/internals/web3/index.js';
 import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { invalidate, DATA_TAGS } from '#lib/utils/reactive/invalidation.js';
 import type { Address } from '#lib/types/index.js';
 import { registerAccountStore } from './accountStores.js';
@@ -35,9 +36,9 @@ class WaitingTransactionsStore {
 		return this.#count.fetch(account);
 	}
 
-	/** Count again every `intervalMs`, until the returned stop */
-	watch(intervalMs: number): () => void {
-		return this.#count.start(intervalMs);
+	/** Count again once a block, until the returned stop */
+	watch(): () => void {
+		return this.#count.start(BLOCK_TIME_MS);
 	}
 
 	clear() {

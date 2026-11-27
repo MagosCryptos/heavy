@@ -21,6 +21,7 @@ global.fetch = mockFetch;
 // Import after mocks
 import { liquityStats } from '#lib/stores/liquityStats.svelte.js';
 import { queryClient } from '#lib/utils/reactive/cachedResource.svelte.js';
+import { retryDelay } from '#lib/utils/timing.js';
 
 // Sample API response matching real API structure
 const mockApiResponse = {
@@ -291,20 +292,37 @@ describe('LiquityStats Store', () => {
 			expect(mockFetch).toHaveBeenCalledTimes(1);
 		});
 
-		it('tries again after a failure, but not at once', async () => {
+		// On the schedule a failed DerivedResource keeps (utils/timing.ts), not
+		// a 30 s of its own. A second either side of each step: vi.waitFor moves
+		// the faked clock on by 50 ms each time it checks.
+		it('tries again after a failure, waiting longer after each', async () => {
 			vi.spyOn(console, 'error').mockImplementation(() => {});
-			mockFetch.mockRejectedValueOnce(new Error('down')).mockResolvedValue(ok());
+			mockFetch
+				.mockRejectedValueOnce(new Error('down'))
+				.mockRejectedValueOnce(new Error('still down'))
+				.mockResolvedValue(ok());
 
 			liquityStats.ensureLoaded();
 			await vi.waitFor(() => expect(liquityStats.error).not.toBeNull());
+			vi.advanceTimersByTime(retryDelay(1) - 1000);
 			liquityStats.ensureLoaded();
 			expect(mockFetch).toHaveBeenCalledTimes(1);
 
-			vi.advanceTimersByTime(31_000);
+			vi.advanceTimersByTime(2000);
+			liquityStats.ensureLoaded();
+			await vi.waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
+			await vi.waitFor(() => expect(liquityStats.loading).toBe(false));
+
+			// The second failure waits the second step, not the first again
+			vi.advanceTimersByTime(retryDelay(1) + 1000);
+			liquityStats.ensureLoaded();
+			expect(mockFetch).toHaveBeenCalledTimes(2);
+
+			vi.advanceTimersByTime(retryDelay(2) - retryDelay(1));
 			liquityStats.ensureLoaded();
 			await vi.waitFor(() => expect(liquityStats.isLoaded).toBe(true));
 
-			expect(mockFetch).toHaveBeenCalledTimes(2);
+			expect(mockFetch).toHaveBeenCalledTimes(3);
 			expect(liquityStats.error).toBeNull();
 		});
 	});
@@ -322,7 +340,7 @@ describe('LiquityStats Store', () => {
 			const { liquityStats: unconfigured } = await import('#lib/stores/liquityStats.svelte.js');
 
 			await unconfigured.fetchStats();
-			vi.advanceTimersByTime(31_000);
+			vi.advanceTimersByTime(retryDelay(99));
 			unconfigured.ensureLoaded();
 
 			expect(unconfigured.error?.message).toBe('LIQUITY_STATS_URL is not configured');

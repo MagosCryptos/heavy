@@ -4,6 +4,7 @@ import { MatchedQuote } from '#lib/models/loan/matchedQuote.svelte.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 import { invalidate } from '#lib/utils/reactive/invalidation.js';
+import { BLOCK_TIME_MS, INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 
 /**
  * The quote the multiply and loan leverage forms take as they change
@@ -65,11 +66,11 @@ describe('MatchedQuote', () => {
 		flushSync();
 	};
 
-	it('takes the quote once the inputs have rested for 400 ms', async () => {
+	it('takes the quote once the inputs have rested', async () => {
 		const quote = create();
 		expect(quote.loading).toBe(true);
 
-		await vi.advanceTimersByTimeAsync(399);
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS - 1);
 		expect(take).not.toHaveBeenCalled();
 		expect(quote.current).toBe(null);
 
@@ -80,7 +81,7 @@ describe('MatchedQuote', () => {
 
 	it('carries the inputs it was taken for', async () => {
 		const quote = create();
-		await vi.advanceTimersByTimeAsync(400);
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 
 		expect(quote.current).toEqual({ bold: 10_000n, amount: 1n, leverage: 2 });
 	});
@@ -88,12 +89,12 @@ describe('MatchedQuote', () => {
 	// The form changed under a quote already on screen
 	it('is not current for inputs other than the ones it was taken for', async () => {
 		const quote = create();
-		await vi.advanceTimersByTimeAsync(400);
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 		expect(quote.current).not.toBe(null);
 
 		change({ leverage: 3 });
 		expect(quote.current).toBe(null);
-		await vi.advanceTimersByTimeAsync(400);
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 		expect(quote.current).toEqual({ bold: 10_000n, amount: 1n, leverage: 3 });
 	});
 
@@ -101,7 +102,7 @@ describe('MatchedQuote', () => {
 	// the change; what is read in between must not pair it with other inputs
 	it('is not current in the moment after the form changed, before the quote is dropped', async () => {
 		const quote = create();
-		await vi.advanceTimersByTimeAsync(400);
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 		expect(quote.current).not.toBe(null);
 
 		form.leverage = 3;
@@ -113,7 +114,7 @@ describe('MatchedQuote', () => {
 
 	it('looks at every input', async () => {
 		const quote = create();
-		await vi.advanceTimersByTimeAsync(400);
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 
 		change({ amount: 2n });
 		expect(quote.current).toBe(null);
@@ -124,11 +125,11 @@ describe('MatchedQuote', () => {
 		const first = deferred<{ bold: bigint }>();
 		take.mockReturnValueOnce(first.promise);
 		const quote = create();
-		await vi.advanceTimersByTimeAsync(400);
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 		expect(take).toHaveBeenCalledTimes(1);
 
 		change({ amount: 2n });
-		await vi.advanceTimersByTimeAsync(400);
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 		expect(quote.current).toEqual({ bold: 20_000n, amount: 2n, leverage: 2 });
 
 		first.resolve({ bold: 99n });
@@ -149,14 +150,14 @@ describe('MatchedQuote', () => {
 
 		it('drops the quote it had, and takes another when they are wanted again', async () => {
 			const quote = create();
-			await vi.advanceTimersByTimeAsync(400);
+			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 			expect(quote.current).not.toBe(null);
 
 			change({ wanted: false });
 			expect(quote.current).toBe(null);
 
 			change({ wanted: true });
-			await vi.advanceTimersByTimeAsync(400);
+			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 			expect(take).toHaveBeenCalledTimes(2);
 			expect(quote.current).not.toBe(null);
 		});
@@ -166,7 +167,7 @@ describe('MatchedQuote', () => {
 		it('says the exchange can’t fill a swap this size', async () => {
 			take.mockRejectedValue(new InsufficientLiquidityError());
 			const quote = create();
-			await vi.advanceTimersByTimeAsync(400);
+			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 
 			expect(quote.current).toBe(null);
 			expect(quote.noLiquidity).toBe(true);
@@ -176,7 +177,7 @@ describe('MatchedQuote', () => {
 		it('says the swap couldn’t be quoted, for any other failure', async () => {
 			take.mockRejectedValue(new Error('rpc down'));
 			const quote = create();
-			await vi.advanceTimersByTimeAsync(400);
+			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 
 			expect(quote.current).toBe(null);
 			expect(quote.noLiquidity).toBe(false);
@@ -186,7 +187,7 @@ describe('MatchedQuote', () => {
 		it('says how much Balancer can lend when the flash loan is more than that', async () => {
 			take.mockRejectedValue(new FlashLoanTooLargeError(5n));
 			const quote = create();
-			await vi.advanceTimersByTimeAsync(400);
+			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 
 			expect(quote.current).toBe(null);
 			expect(quote.flashLoanLimit).toBe(5n);
@@ -198,11 +199,11 @@ describe('MatchedQuote', () => {
 		// from before would revert with BAL#528
 		it('drops the quote it has when a reload finds Balancer can no longer lend it', async () => {
 			const quote = create();
-			await vi.advanceTimersByTimeAsync(400);
+			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 			expect(quote.current).not.toBe(null);
 			take.mockRejectedValueOnce(new FlashLoanTooLargeError(5n));
 
-			await vi.advanceTimersByTimeAsync(30_000);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 
 			expect(quote.current).toBe(null);
 			expect(quote.flashLoanLimit).toBe(5n);
@@ -218,7 +219,7 @@ describe('MatchedQuote', () => {
 
 		it('says neither of a quote that worked', async () => {
 			const quote = create();
-			await vi.advanceTimersByTimeAsync(400);
+			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 
 			expect(quote.noLiquidity).toBe(false);
 			expect(quote.unavailable).toBe(false);
@@ -226,13 +227,19 @@ describe('MatchedQuote', () => {
 	});
 
 	describe('keeping up with the pool', () => {
-		it('takes the quote again every 30 seconds, keeping the old one meanwhile', async () => {
+		// It was taken again every 30 s, which is no number of blocks; the pools
+		// move once a block at most
+		it('takes the quote again once a block, keeping the old one meanwhile', async () => {
 			const quote = create();
-			await vi.advanceTimersByTimeAsync(400);
+			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 			const reload = deferred<{ bold: bigint }>();
 			take.mockReturnValueOnce(reload.promise);
 
-			await vi.advanceTimersByTimeAsync(30_000);
+			// The re-read ticks from when the form was made, and waits out the
+			// debounce as a change of inputs does
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - INPUT_DEBOUNCE_MS - 1);
+			expect(take).toHaveBeenCalledTimes(1);
+			await vi.advanceTimersByTimeAsync(1 + INPUT_DEBOUNCE_MS);
 			expect(take).toHaveBeenCalledTimes(2);
 			expect(quote.current).toEqual({ bold: 10_000n, amount: 1n, leverage: 2 });
 
@@ -243,10 +250,10 @@ describe('MatchedQuote', () => {
 
 		it('keeps the quote it has when the reload fails', async () => {
 			const quote = create();
-			await vi.advanceTimersByTimeAsync(400);
+			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 			take.mockRejectedValueOnce(new Error('rpc down'));
 
-			await vi.advanceTimersByTimeAsync(30_000);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 
 			expect(take).toHaveBeenCalledTimes(2);
 			expect(quote.current).toEqual({ bold: 10_000n, amount: 1n, leverage: 2 });
@@ -258,13 +265,13 @@ describe('MatchedQuote', () => {
 		// Start again, and the form behind it must not hand over the same terms
 		it('drops a quote the market has moved past, and takes a fresh one at once', async () => {
 			const quote = create();
-			await vi.advanceTimersByTimeAsync(400);
+			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 			const fresh = deferred<{ bold: bigint }>();
 			take.mockReturnValueOnce(fresh.promise);
 
 			await invalidate(['quotes']);
 			expect(quote.current).toBe(null);
-			await vi.advanceTimersByTimeAsync(400);
+			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 			expect(take).toHaveBeenCalledTimes(2);
 			expect(quote.current).toBe(null);
 			expect(quote.loading).toBe(true);
@@ -277,11 +284,11 @@ describe('MatchedQuote', () => {
 
 		it('stops reloading once the form is gone', async () => {
 			create();
-			await vi.advanceTimersByTimeAsync(400);
+			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 			destroy?.();
 			destroy = undefined;
 
-			await vi.advanceTimersByTimeAsync(60_000);
+			await vi.advanceTimersByTimeAsync(5 * BLOCK_TIME_MS);
 			expect(take).toHaveBeenCalledTimes(1);
 		});
 	});

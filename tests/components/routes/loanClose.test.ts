@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Loan } from '#lib/types/index.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
 import type { LoanView } from '#lib/models/loan/loanView.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
@@ -623,7 +624,8 @@ describe('close loan tab', () => {
 		);
 
 		it(
-			'keeps the figures on screen current while the page is open',
+			// Interest adds to the debt every block; it was read every 30 s
+			'keeps the figures on screen current while the page is open, once a block',
 			async () => {
 				// Only the interval is faked: the page registers it when it mounts
 				vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
@@ -634,7 +636,11 @@ describe('close loan tab', () => {
 					const reads = mockGetLatestTroveData.mock.calls.length;
 					expect(reads).toBe(1);
 
-					vi.advanceTimersByTime(30_000);
+					vi.advanceTimersByTime(BLOCK_TIME_MS - 1);
+					await tick();
+					expect(mockGetLatestTroveData.mock.calls.length).toBe(reads);
+
+					vi.advanceTimersByTime(1);
 					await tick();
 
 					expect(mockGetLatestTroveData.mock.calls.length).toBe(reads + 1);

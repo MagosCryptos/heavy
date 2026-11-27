@@ -14,13 +14,20 @@ function hangingFetch() {
 describe('fetchJson', () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
+		vi.doUnmock('#lib/utils/timing.js');
 	});
 
 	// A hung request left its loading state up for good
 	it('gives up on a request that doesn’t answer in time', async () => {
+		vi.resetModules();
+		vi.doMock('#lib/utils/timing.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/utils/timing.js')>()),
+			NETWORK_TIMEOUT_MS: 20
+		}));
 		vi.stubGlobal('fetch', hangingFetch());
+		const { fetchJson } = await import('#lib/utils/fetchJson.js');
 
-		await expect(fetchJson('https://api.example/x.json', { timeoutMs: 20 })).rejects.toMatchObject({
+		await expect(fetchJson('https://api.example/x.json')).rejects.toMatchObject({
 			name: 'TimeoutError'
 		});
 	});
@@ -60,6 +67,7 @@ describe('fetchJson', () => {
 describe('graphQuery', () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
+		vi.doUnmock('#lib/utils/timing.js');
 		vi.resetModules();
 	});
 
@@ -70,9 +78,9 @@ describe('graphQuery', () => {
 			...(await importOriginal<typeof import('$app/env/public')>()),
 			PUBLIC_SUBGRAPH_URL: 'https://gateway.example/subgraph'
 		}));
-		vi.doMock('#lib/utils/fetchJson.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/utils/fetchJson.js')>()),
-			FETCH_TIMEOUT_MS: 20
+		vi.doMock('#lib/utils/timing.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/utils/timing.js')>()),
+			NETWORK_TIMEOUT_MS: 20
 		}));
 		vi.stubGlobal('fetch', hangingFetch());
 		const { graphQuery } = await import('#lib/internals/graphql/client.js');

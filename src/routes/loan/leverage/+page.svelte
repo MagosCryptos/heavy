@@ -222,7 +222,7 @@
 		</Alert>
 	{:else if form.quote.unavailable && form.hasSignificantChange}
 		<Alert variant="warning" title="Quote unavailable">
-			The swap couldn't be quoted, so the change can't be made yet. The quote is retried every 30
+			The swap couldn't be quoted, so the change can't be made yet. The quote is retried every 12
 			seconds.
 		</Alert>
 	{/if}
