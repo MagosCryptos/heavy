@@ -6,7 +6,7 @@ import type {
 	VaultStats
 } from '#lib/types/index.js';
 import { LIQUITY_STATS_URL } from '#lib/internals/web3/env.js';
-import { fetchJson } from '#lib/utils/fetchJson.js';
+import { fetchJson, isJsonObject } from '#lib/utils/fetchJson.js';
 import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
 import { retryDelay } from '#lib/utils/timing.js';
 import { parseEther } from 'viem';
@@ -79,6 +79,27 @@ interface RawStatsResponse {
 	>;
 	sBOLD?: RawVaultStats | null;
 	yBOLD?: RawVaultStats | null;
+}
+
+/**
+ * The validate hook: the body has the shape `transformStats` walks into, so
+ * a response of another shape is a failed read, tried again, and not stats of
+ * dashes kept as loaded. Each figure is parsed on its own (`parseBigint`), and
+ * a branch the API leaves out blanks that branch only.
+ */
+function parseStatsResponse(data: unknown): RawStatsResponse {
+	const optionalObject = (value: unknown) => value == null || isJsonObject(value);
+	const fits =
+		isJsonObject(data) &&
+		isJsonObject(data.branch) &&
+		Object.values(data.branch).every(isJsonObject) &&
+		isJsonObject(data.prices) &&
+		(data.boldYield == null ||
+			(Array.isArray(data.boldYield) && data.boldYield.every(isJsonObject))) &&
+		optionalObject(data.sBOLD) &&
+		optionalObject(data.yBOLD);
+	if (!fits) throw new Error('The Liquity API answered with an unexpected shape');
+	return data as unknown as RawStatsResponse;
 }
 
 // Transform raw API response to typed stats
@@ -171,7 +192,8 @@ function transformStats(raw: RawStatsResponse): LiquityStats {
 class LiquityStatsStore {
 	#apiStats = new CachedResource<LiquityStats>({
 		key: ['liquityStats'],
-		read: async () => transformStats(await fetchJson<RawStatsResponse>(LIQUITY_STATS_URL)),
+		read: async () =>
+			transformStats(await fetchJson(LIQUITY_STATS_URL, { validate: parseStatsResponse })),
 		label: 'fetch liquity stats',
 		fallbackMessage: 'Failed to fetch liquity stats'
 	});

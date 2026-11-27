@@ -22,12 +22,17 @@ export async function fetchJson<T = unknown>(
 	return validate ? validate(data) : (data as T);
 }
 
+/** Whether `data` is a JSON object (not null, not an array) */
+export function isJsonObject(data: unknown): data is Record<string, unknown> {
+	return typeof data === 'object' && data !== null && !Array.isArray(data);
+}
+
 /** A validate hook for a JSON object keyed by strings */
 export function expectRecord(data: unknown): Record<string, unknown> {
-	if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+	if (!isJsonObject(data)) {
 		throw new Error('Expected a JSON object');
 	}
-	return data as Record<string, unknown>;
+	return data;
 }
 
 /** A validate hook for a JSON array */

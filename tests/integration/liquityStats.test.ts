@@ -267,6 +267,33 @@ describe('LiquityStats Store', () => {
 			expect(liquityStats.stats?.sBOLD?.protocol).toBe('Liquity');
 			expect(liquityStats.stats?.sBOLD?.totalApr).toBe('6.0%');
 		});
+
+		// Kept as loaded, such a body showed dashes and was never read again
+		it.each<[string, (body: Record<string, unknown>) => void]>([
+			['the branches as a list', (body) => (body.branch = [])],
+			['a branch that is not an object', (body) => (body.branch = { WETH: 'n/a' })],
+			['the prices as a list', (body) => (body.prices = [])],
+			['the yield sources as an object', (body) => (body.boldYield = {})],
+			['a vault that is not an object', (body) => (body.sBOLD = 'n/a')]
+		])('refuses a body with %s', async (_, change) => {
+			await fetchChanged((response) => change(response as unknown as Record<string, unknown>));
+
+			expect(liquityStats.stats).toBeNull();
+			expect(liquityStats.error?.message).toBe('The Liquity API answered with an unexpected shape');
+		});
+
+		it('takes a body with no yield sources and no vaults', async () => {
+			await fetchChanged((response) => {
+				const body = response as unknown as Record<string, unknown>;
+				delete body.boldYield;
+				delete body.sBOLD;
+				body.yBOLD = null;
+			});
+
+			expect(liquityStats.error).toBeNull();
+			expect(liquityStats.stats?.boldYield).toEqual([]);
+			expect(liquityStats.stats?.sBOLD).toBeNull();
+		});
 	});
 
 	// Only the dashboard fetches the stats on its own; the other pages ask for
