@@ -142,6 +142,20 @@ describe('txContext Safe/multisig support', () => {
 		expect(execute).toHaveBeenCalledTimes(1); // not resubmitted
 	});
 
+	// The Safe Transaction Service said it executed, and keeps it
+	it('Safe: is not in flight when the receipt wait for its execution fails', async () => {
+		mockIsSafeAccount.mockResolvedValue(true);
+		const txContext = await importContext();
+		mockWaitForReceipt.mockRejectedValueOnce(new Error('timeout'));
+		const execute = vi.fn().mockResolvedValue(SAFE_TX_HASH);
+
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', execute }]));
+
+		expect(txContext.flow?.status).toBe('error');
+		expect(txContext.flow?.steps[0]!.txHash).toBe(MINED_HASH);
+		expect(txContext.inFlight).toBe(false);
+	});
+
 	it('resume of an unresolved Safe proposal re-resolves without resubmitting', async () => {
 		mockIsSafeAccount.mockResolvedValue(true);
 		const txContext = await importContext();

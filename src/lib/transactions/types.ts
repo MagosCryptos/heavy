@@ -22,6 +22,8 @@ export interface TxStep {
 		name: string;
 		message: string;
 	};
+	/** Failed while waiting for its receipt: the transaction may still be waiting to be mined */
+	unmined?: boolean;
 }
 
 /** One line of the summary a flow shows before step 1 */

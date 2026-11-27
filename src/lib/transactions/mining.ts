@@ -3,6 +3,15 @@
 import { waitForTransactionReceipt } from '@wagmi/core';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
 
+// The errors of receipt waits that failed: the transaction may still be
+// waiting to be mined
+const receiptWaitFailures = new WeakSet<object>();
+
+/** Whether `error` is the failure of `awaitMined`'s wait, so not a mined outcome */
+export function isReceiptWaitFailure(error: unknown): boolean {
+	return typeof error === 'object' && error !== null && receiptWaitFailures.has(error);
+}
+
 /** What viem reports through onReplaced when a pending transaction is replaced. */
 interface TxReplacement {
 	reason: string;
@@ -22,14 +31,19 @@ interface TxReplacement {
 export async function awaitMined(hash: `0x${string}`) {
 	// Assigned from a callback: a plain variable would be narrowed to null
 	const seen: { replacement: TxReplacement | null } = { replacement: null };
-	const receipt = await waitForTransactionReceipt(wagmiConfig, {
-		hash,
-		confirmations: 1,
-		onReplaced: (r) => {
-			seen.replacement = { reason: r.reason, hash: r.transaction.hash };
-		}
-	});
-	return { receipt, replacement: seen.replacement };
+	try {
+		const receipt = await waitForTransactionReceipt(wagmiConfig, {
+			hash,
+			confirmations: 1,
+			onReplaced: (r) => {
+				seen.replacement = { reason: r.reason, hash: r.transaction.hash };
+			}
+		});
+		return { receipt, replacement: seen.replacement };
+	} catch (error) {
+		if (typeof error === 'object' && error !== null) receiptWaitFailures.add(error);
+		throw error;
+	}
 }
 
 /**

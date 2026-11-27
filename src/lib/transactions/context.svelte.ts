@@ -22,7 +22,7 @@ import type {
 } from './types.js';
 import { isSimulationRevert, noteMinedBlock } from './write.js';
 import { describeTxError, QuoteMovedError } from './errors.js';
-import { awaitMined, judgeReplacement } from './mining.js';
+import { awaitMined, isReceiptWaitFailure, judgeReplacement } from './mining.js';
 import { reconcileStoredHash, judgeSafeExecution } from './stepResume.js';
 import { invalidate, DATA_TAGS, type DataTag } from '#lib/utils/reactive/invalidation.js';
 import { poll } from '#lib/utils/reactive/poll.js';
@@ -131,11 +131,15 @@ class TxContextStore {
 	isHeld = $derived(this.#flow?.status === 'held');
 
 	/**
-	 * The wallet has been asked, or what it sent isn't mined yet. Leaving the
-	 * page now loses track of it: the app keeps no record of what it sent. A
-	 * Safe proposal waiting for its co-signers is kept by the Safe.
+	 * The wallet has been asked, or what it sent isn't mined yet, a step whose
+	 * receipt wait failed included. Leaving the page now loses track of it: the
+	 * app keeps no record of what it sent. A Safe proposal waiting for its
+	 * co-signers is kept by the Safe.
 	 */
-	inFlight = $derived(this.#flow?.status === 'pending' && !this.isSafeQueued);
+	inFlight = $derived(
+		(this.#flow?.status === 'pending' && !this.isSafeQueued) ||
+			(this.#flow?.status === 'error' && this.currentStep?.unmined === true)
+	);
 
 	/**
 	 * The current step's transaction has been sent and is waiting to be mined.
@@ -349,13 +353,15 @@ class TxContextStore {
 					void invalidate(['quotes']);
 				}
 
-				// Mark step as error
+				// Mark step as error. Its transaction may still be waiting to be
+				// mined when the wait for it failed; a Safe keeps its own.
 				this.#updateStep(i, {
 					status: 'error',
 					error: {
 						name: e instanceof Error ? e.name : 'Error',
 						message
-					}
+					},
+					unmined: !flow.viaSafe && isReceiptWaitFailure(e)
 				});
 
 				// Mark flow as error

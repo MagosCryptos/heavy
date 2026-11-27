@@ -273,6 +273,47 @@ describe('TxContextStore', () => {
 			expect(txContext.flow?.steps[0]?.error?.message).toBe('Rejected in your wallet.');
 		});
 
+		// Leaving then, unwarned, lost track of a transaction Retry would wait on
+		it('stays in flight when the wait for its receipt fails: it may still be mined', async () => {
+			vi.mocked(waitForTransactionReceipt).mockRejectedValueOnce(new Error('RPC down'));
+			const definition = definitionWith([
+				{ id: 'step1', label: 'Step 1', execute: vi.fn().mockResolvedValue('0xaa') }
+			]);
+
+			await txContext.startFlow({ flowId: 'testFlow', account }, definition);
+
+			expect(txContext.hasError).toBe(true);
+			expect(txContext.flow?.steps[0]?.txHash).toBe('0xaa');
+			expect(txContext.inFlight).toBe(true);
+		});
+
+		it('is not in flight once its transaction is mined, reverted or not', async () => {
+			vi.mocked(waitForTransactionReceipt).mockResolvedValueOnce({ status: 'reverted' } as never);
+			const definition = definitionWith([
+				{ id: 'step1', label: 'Step 1', execute: vi.fn().mockResolvedValue('0xaa') }
+			]);
+
+			await txContext.startFlow({ flowId: 'testFlow', account }, definition);
+
+			expect(txContext.hasError).toBe(true);
+			expect(txContext.inFlight).toBe(false);
+		});
+
+		it('is not in flight when the wallet sent nothing', async () => {
+			const definition = definitionWith([
+				{
+					id: 'step1',
+					label: 'Step 1',
+					execute: vi.fn().mockRejectedValue(new Error('User rejected the request.'))
+				}
+			]);
+
+			await txContext.startFlow({ flowId: 'testFlow', account }, definition);
+
+			expect(txContext.hasError).toBe(true);
+			expect(txContext.inFlight).toBe(false);
+		});
+
 		it("records each mined step's block for the next step's simulation", async () => {
 			vi.mocked(waitForTransactionReceipt)
 				.mockResolvedValueOnce({ status: 'success', blockNumber: 77n } as never)
