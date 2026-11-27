@@ -317,6 +317,47 @@ describe('CachedResource', () => {
 			expect(read).toHaveBeenCalledTimes(1);
 		});
 
+		it('reads nothing once cleared, until it is asked for again', async () => {
+			const read = vi.fn(() => Promise.resolve(1));
+			const resource = create(read, undefined, { invalidatedBy: 'branches' });
+			await resource.fetch();
+			resource.clear();
+
+			await invalidate(['branches']);
+
+			expect(read).toHaveBeenCalledTimes(1);
+		});
+
+		it('reads again when its first read failed', async () => {
+			const reads = [() => Promise.reject(new Error('RPC down')), () => Promise.resolve(2)];
+			const resource = create(() => reads.shift()!(), undefined, { invalidatedBy: 'branches' });
+			await resource.fetch();
+			expect(resource.current).toBe(null);
+
+			await invalidate(['branches']);
+
+			expect(resource.current).toBe(2);
+		});
+
+		it('reads again when a failed read emptied the value', async () => {
+			const reads = [
+				() => Promise.resolve(1),
+				() => Promise.reject(new Error('RPC down')),
+				() => Promise.resolve(3)
+			];
+			const resource = create(() => reads.shift()!(), undefined, {
+				invalidatedBy: 'branches',
+				dropOnFailure: true
+			});
+			await resource.fetch();
+			await resource.fetch();
+			expect(resource.current).toBe(null);
+
+			await invalidate(['branches']);
+
+			expect(resource.current).toBe(3);
+		});
+
 		it('replaces a read in progress, which began before the transaction landed', async () => {
 			const gate = deferred<number>();
 			const reads = [Promise.resolve(1), gate.promise, Promise.resolve(3)];
@@ -362,6 +403,41 @@ describe('CachedResource', () => {
 
 			expect(resource.current).toBe(1);
 			expect(resource.error?.message).toBe('RPC down');
+		});
+
+		it('hands the next read the last value read, though a failure emptied it', async () => {
+			const seen: (number | null)[] = [];
+			const results = [
+				() => Promise.resolve(1),
+				() => Promise.reject(new Error('RPC down')),
+				() => Promise.resolve(3)
+			];
+			const resource = create<number>(
+				(previous) => {
+					seen.push(previous);
+					return results.shift()!();
+				},
+				undefined,
+				{ dropOnFailure: true }
+			);
+			await resource.fetch();
+			await resource.fetch();
+			expect(resource.current).toBe(null);
+
+			await resource.fetch();
+
+			expect(seen).toEqual([null, 1, 1]);
+		});
+
+		it('empties when it was read along with the value', async () => {
+			const resource = failing(true);
+			await resource.fetch();
+			expect(resource.lastUpdated).not.toBe(null);
+
+			await resource.fetch();
+
+			expect(resource.current).toBe(null);
+			expect(resource.lastUpdated).toBe(null);
 		});
 	});
 
@@ -512,6 +588,76 @@ describe('CachedResource', () => {
 
 			expect(resource.current).toBe('A read 2');
 		});
+
+		// After an account change the store is cleared: a transaction before the
+		// next account is fetched must not read the old one again
+		it('reads nothing for the argument it was cleared of when its kind of data changes', async () => {
+			const read = vi.fn((account: string) => Promise.resolve(`value of ${account}`));
+			const resource = createFor(read, { invalidatedBy: 'earn' });
+			await resource.fetch('A');
+			resource.clear();
+			await vi.advanceTimersByTimeAsync(0);
+
+			await invalidate(['earn']);
+
+			expect(read).toHaveBeenCalledTimes(1);
+			expect(resource.current).toBe(null);
+		});
+
+		it('forgets on clear which argument it was given: a fetch without one reads nothing', async () => {
+			const read = vi.fn((account: string) => Promise.resolve(`value of ${account}`));
+			const resource = createFor(read);
+			await resource.fetch('A');
+			resource.clear();
+
+			await resource.fetch();
+
+			expect(read).toHaveBeenCalledTimes(1);
+			expect(resource.current).toBe(null);
+		});
+
+		it('reads nothing until it is given an argument', async () => {
+			const read = vi.fn((account: string) => Promise.resolve(`value of ${account}`));
+			const resource = createFor(read);
+
+			await resource.fetch();
+
+			expect(read).not.toHaveBeenCalled();
+			expect(resource.current).toBe(null);
+		});
+
+		it('polls nothing until it is given an argument', async () => {
+			const read = vi.fn((account: string) => Promise.resolve(`value of ${account}`));
+			const resource = createFor(read);
+
+			const stop = resource.start(1000);
+			await vi.advanceTimersByTimeAsync(3000);
+			expect(read).not.toHaveBeenCalled();
+
+			await resource.fetch('A');
+			expect(read.mock.calls).toEqual([['A']]);
+			stop();
+		});
+
+		it("hands the read the last value of its own argument, never another's", async () => {
+			const seen: (string | null)[] = [];
+			const resource = new CachedResource<string, string>({
+				key: ['byAccount', keys++],
+				argKey: (account) => account,
+				read: (previous, account) => {
+					seen.push(previous);
+					return Promise.resolve(`value of ${account}`);
+				},
+				label: 'read test value',
+				fallbackMessage: 'Failed to read test value'
+			});
+
+			await resource.fetch('A');
+			await resource.fetch('B');
+			await resource.fetch('A');
+
+			expect(seen).toEqual([null, null, 'value of A']);
+		});
 	});
 
 	describe('a key', () => {
@@ -600,6 +746,31 @@ describe('CachedResource', () => {
 			await vi.advanceTimersByTimeAsync(5000);
 
 			expect(read).toHaveBeenCalledTimes(1);
+		});
+
+		// A store is shared between components: one that stops must not stop
+		// the polling another started
+		it('polls at the shortest interval among its starts, and a stop ends only its own', async () => {
+			const read = vi.fn(() => Promise.resolve(1));
+			const resource = create(read);
+			const stopSlow = resource.start(30_000);
+			const stopFast = resource.start(10_000);
+			await vi.advanceTimersByTimeAsync(0);
+			read.mockClear();
+
+			await vi.advanceTimersByTimeAsync(10_000);
+			expect(read).toHaveBeenCalledTimes(1);
+
+			stopFast();
+			stopFast();
+			read.mockClear();
+			await vi.advanceTimersByTimeAsync(30_000);
+			expect(read).toHaveBeenCalledTimes(1);
+
+			stopSlow();
+			read.mockClear();
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(read).not.toHaveBeenCalled();
 		});
 
 		it('skips the intervals that fall while the tab is hidden, and reads on return', async () => {

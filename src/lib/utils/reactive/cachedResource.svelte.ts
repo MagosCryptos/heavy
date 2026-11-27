@@ -49,12 +49,15 @@ export interface CachedResourceOptions<T, A = void> {
 	 * For a value that is read for something, such as an account: what names
 	 * that in the key. The value of each is cached apart, `current` is the one
 	 * `fetch` was last given, and a read that lands for another is kept for
-	 * it, never shown as this one's.
+	 * it, never shown as this one's. Nothing is read, or polled, until `fetch`
+	 * names an argument.
 	 */
 	argKey?: (arg: A) => string;
 	/**
 	 * Reads the value, and throws when it can't. `previous` is the last value
-	 * read, for a read that keeps a part of it when part of the read fails.
+	 * read for this key and argument, for a read that keeps a part of it when
+	 * part of the read fails: the cached one, even when `dropOnFailure` has
+	 * emptied `current`.
 	 */
 	read: (previous: T | null, arg: A) => Promise<T>;
 	/** What a failure is logged as: `Failed to <label>:` */
@@ -63,14 +66,15 @@ export interface CachedResourceOptions<T, A = void> {
 	fallbackMessage: string;
 	/**
 	 * Read again when a transaction changes any of these kinds of data
-	 * (invalidation.ts), if a value has been read: what nobody has asked for is
-	 * not read because of a transaction.
+	 * (invalidation.ts), once the value has been asked for (`fetch`, `start`),
+	 * a failed read included: what nobody has asked for since it was last
+	 * cleared is not read because of a transaction.
 	 */
 	invalidatedBy?: DataTag | readonly DataTag[];
 	/**
 	 * For a value that is acted on and must not be older than the chain: a
-	 * failed read leaves `current` null, until a read lands, instead of the
-	 * last value. Off, the last value stays.
+	 * failed read leaves `current` (and `lastUpdated`) null, until a read
+	 * lands, instead of the last value. Off, the last value stays.
 	 */
 	dropOnFailure?: boolean;
 }
@@ -79,8 +83,10 @@ export interface CachedResourceOptions<T, A = void> {
  * Create it once, as a store's field. `fetch()` reads now (the read in
  * progress is dropped for it, so only the newest one is applied) and
  * `start(ms)` also reads every `ms` while the tab is visible, and again on
- * return to it when the value is older than that. A failed read keeps the
- * last value and sets `error`; a read that lands after a newer one is ignored.
+ * return to it when the value is older than that. Each `start` is its own:
+ * the value is polled at the shortest interval among them, and a stop ends
+ * only its own. A failed read keeps the last value and sets `error`; a read
+ * that lands after a newer one is ignored.
  */
 export class CachedResource<T, A = void> {
 	/** The last value read; null until one is */
@@ -95,10 +101,13 @@ export class CachedResource<T, A = void> {
 
 	readonly #options: CachedResourceOptions<T, A>;
 	readonly #observer: QueryObserver<T, Error, T, T, QueryKey>;
-	// What the observer was last given besides the key: start() changes it
-	#schedule: Partial<QueryObserverOptions<T, Error, T, T, QueryKey>> = { enabled: false };
+	// Each start() until its stop, with its interval
+	readonly #starts = new Map<symbol, number>();
 	// What `current` is the value for
 	#arg: A | undefined = undefined;
+	// Whether the value has been asked for since it was last cleared: only
+	// such a value is read again because of a transaction
+	#asked = false;
 	// The failure last logged, so a failure is logged once however many
 	// notifications carry it
 	#loggedErrorAt = 0;
@@ -111,7 +120,7 @@ export class CachedResource<T, A = void> {
 		// Kept for the life of the store, which is the life of the page
 		this.#observer.subscribe((result) => this.#apply(result));
 		if (options.invalidatedBy) {
-			onInvalidate(options.invalidatedBy, () => (this.current === null ? undefined : this.fetch()));
+			onInvalidate(options.invalidatedBy, () => (this.#asked ? this.fetch() : undefined));
 		}
 	}
 
@@ -120,13 +129,27 @@ export class CachedResource<T, A = void> {
 		return arg === undefined || !argKey ? key : [...key, argKey(arg)];
 	}
 
-	#queryOptions(schedule = this.#schedule): QueryObserverOptions<T, Error, T, T, QueryKey> {
-		// The argument is this read's, whatever fetch is given after it
+	/** A keyed value that no fetch has named an argument for: there is nothing to read */
+	#waitingForArg(): boolean {
+		return this.#options.argKey !== undefined && this.#arg === undefined;
+	}
+
+	#queryOptions(): QueryObserverOptions<T, Error, T, T, QueryKey> {
+		const queryKey = this.#queryKey(this.#arg);
+		// The argument is this read's, whatever fetch is given after it. It is
+		// undefined only for a value that takes none: a keyed one waits for it
 		const arg = this.#arg as A;
+		const intervals = [...this.#starts.values()];
+		const interval = Math.min(...intervals);
+		const polled = intervals.length > 0 && !this.#waitingForArg();
 		return {
-			queryKey: this.#queryKey(this.#arg),
-			queryFn: () => this.#options.read(this.current, arg),
-			...schedule
+			queryKey,
+			// From the cache, not `current`: the value of this key and argument,
+			// however the observer's notifications are ordered
+			queryFn: () => this.#options.read(queryClient.getQueryData<T>(queryKey) ?? null, arg),
+			...(polled
+				? { enabled: true, refetchInterval: interval, staleTime: interval }
+				: { enabled: false, refetchInterval: false, staleTime: Infinity })
 		};
 	}
 
@@ -135,7 +158,7 @@ export class CachedResource<T, A = void> {
 		const dropped = this.#options.dropOnFailure && result.status === 'error';
 		this.current = dropped ? null : (result.data ?? null);
 		this.loading = result.isFetching;
-		this.lastUpdated = result.dataUpdatedAt ? new Date(result.dataUpdatedAt) : null;
+		this.lastUpdated = !dropped && result.dataUpdatedAt ? new Date(result.dataUpdatedAt) : null;
 
 		const failure: unknown = result.error;
 		if (result.isFetching || failure === null) {
@@ -154,7 +177,8 @@ export class CachedResource<T, A = void> {
 	/**
 	 * Reads now. Resolves once the read has landed or failed; never rejects.
 	 * `arg` names what is read for, when the value is keyed by one: `current`
-	 * is then its value, and nothing of the previous one's.
+	 * is then its value, and nothing of the previous one's. A keyed value that
+	 * has not been given one reads nothing.
 	 */
 	async fetch(arg?: A): Promise<void> {
 		// Untracked: a page calls this from an $effect, and the read it starts
@@ -162,6 +186,8 @@ export class CachedResource<T, A = void> {
 		// value lands
 		await untrack(() => {
 			if (arg !== undefined) this.#select(arg);
+			if (this.#waitingForArg()) return;
+			this.#asked = true;
 			return this.#observer.refetch();
 		});
 	}
@@ -173,9 +199,15 @@ export class CachedResource<T, A = void> {
 
 	/**
 	 * Forgets the value, and drops a read in progress, for everything that
-	 * shares the key; for a keyed value, that of every argument
+	 * shares the key; for a keyed value, that of every argument, and which one
+	 * was last given. A transaction reads nothing until it is asked for again.
 	 */
 	clear() {
+		this.#asked = false;
+		if (this.#options.argKey && this.#arg !== undefined) {
+			this.#arg = undefined;
+			untrack(() => this.#observer.setOptions(this.#queryOptions()));
+		}
 		const exact = !this.#options.argKey;
 		for (const query of queryClient
 			.getQueryCache()
@@ -184,16 +216,22 @@ export class CachedResource<T, A = void> {
 		}
 	}
 
-	/** Reads now unless a fresh value is held, then every `intervalMs`. Returns the stop. */
+	/**
+	 * Reads now unless a fresh value is held, then every `intervalMs`, or at the
+	 * shortest interval another start asked for. Returns the stop, which ends
+	 * this start only; calling it again does nothing.
+	 */
 	start(intervalMs: number): () => void {
+		const entry = Symbol('start');
 		// Untracked, as fetch() is
 		untrack(() => {
-			this.#schedule = { enabled: true, refetchInterval: intervalMs, staleTime: intervalMs };
+			this.#starts.set(entry, intervalMs);
+			this.#asked = true;
 			this.#observer.setOptions(this.#queryOptions());
 		});
 		return () => {
-			this.#schedule = { enabled: false, refetchInterval: false, staleTime: Infinity };
-			this.#observer.setOptions(this.#queryOptions());
+			if (!this.#starts.delete(entry)) return;
+			untrack(() => this.#observer.setOptions(this.#queryOptions()));
 		};
 	}
 }
