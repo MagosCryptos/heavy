@@ -165,8 +165,10 @@ export class LoanScreen implements LoanContext {
 	// consume the lowest interest-rate troves first. Null until bracket data
 	// loads or when the branch has no debt.
 	readonly redemptionRisk = $derived(
-		this.view
-			? redemptionRisk(protocolStats.getDebtInFront(this.view.branchId, this.view.interestRate))
+		this.trove
+			? redemptionRisk(
+					protocolStats.getDebtInFront(this.trove.collateralIndex, this.trove.interestRate)
+				)
 			: null
 	);
 
@@ -186,6 +188,12 @@ export class LoanScreen implements LoanContext {
 		// instead of falling through to the placeholder.
 		$effect(() => {
 			if (wallet.address) troves.fetchTroves(wallet.address);
+		});
+
+		// and its figures once a block while the loan is on screen, so one
+		// redeemed or liquidated meanwhile doesn't show as it was
+		$effect(() => {
+			if (wallet.address) return troves.watchLiveData();
 		});
 
 		// While the list comes from the chain, a loan the link names that the

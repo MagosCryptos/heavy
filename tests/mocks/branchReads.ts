@@ -1,10 +1,12 @@
-// What the stores read from each branch's TroveManager in one multicall
-// (troves/branchFigures.ts): its trove count and its entire debt, which the
-// protocol stats show, and its collateral and CCR, which the safety-mode store
-// uses. A figure that is an Error is a read that failed; the two the stats
-// don't show are 0n unless a test gives them. The stores' tests give getBranchContract an address
-// that starts with the branch id (`0x1TroveManager`), which tells the
-// branches apart.
+// What the stores read of each branch in one multicall (troves/
+// branchFigures.ts): its active troves (SortedTroves) and its entire debt
+// (TroveManager), which the protocol stats show, and its collateral and CCR,
+// which the safety-mode store uses. A figure that is an Error is a read that
+// failed; the two the stats don't show are 0n unless a test gives them. A read
+// of anything else, TroveManager.getTroveIdsCount included (it counts zombie
+// troves), throws. The stores' tests give getBranchContract an address that
+// starts with the branch id (`0x1TroveManager`), which tells the branches
+// apart.
 
 interface Call {
 	address: string;
@@ -21,7 +23,7 @@ export interface BranchReads {
 /** An implementation for the mocked `readContracts` that answers from `reads` */
 export function branchReads({ counts, debts, colls = [], ccrs = [] }: BranchReads) {
 	const figuresBy: Record<string, readonly (bigint | Error)[]> = {
-		getTroveIdsCount: counts,
+		getSize: counts,
 		getEntireBranchDebt: debts,
 		getEntireBranchColl: colls,
 		CCR: ccrs

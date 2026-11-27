@@ -4,13 +4,13 @@ Uses Svelte 5 runes with class-based stores. Each store is a singleton class usi
 
 - `wallet.svelte.ts` - Connection state via wagmi
 - `positions.svelte.ts` - User's earn/loan/stake positions
-- `troves.svelte.ts` - User's trove (loan) data
+- `troves.svelte.ts` - User's trove (loan) data; `watchLiveData()` reads the live figures again once a block (`BLOCK_TIME_MS`) while the dashboard or a loan page shows them
 - `pools.svelte.ts` - Stability pool stats per branch (on `CachedResource`, below)
 - `governance.svelte.ts` - Voting power and initiatives
 - `sbold.svelte.ts` - SBOLD vault position and stats
 - `liquityStats.svelte.ts` - Liquity Stats API data (APRs, TVL)
 - `prices.svelte.ts` - Token prices
-- `stats.svelte.ts` - Protocol-wide statistics: each branch's debt and trove count come from TroveManager (the subgraph's brackets hold debt as last recorded, a fraction of a percent short), and the brackets (read and computed over in `internals/troves/brackets.ts`) serve the debt in front, the average rate and the rate chart
+- `stats.svelte.ts` - Protocol-wide statistics: each branch's debt comes from TroveManager (the subgraph's brackets hold debt as last recorded, a fraction of a percent short) and its active troves from SortedTroves (TroveManager's TroveIds holds the zombies too), and the brackets (read and computed over in `internals/troves/brackets.ts`) serve the debt in front, the average rate and the rate chart. The two are read apart (`bracketsLoading`/`bracketsError`/`bracketsUpdated`, `figuresLoading`): a subgraph that fails, or none configured, leaves the chain's figures
 - `delegates.svelte.ts` - Known delegates information: the list is a `CachedResource`, and a delegate's figures are read per branch and address by the callers (`fetchDelegates`, through `DerivedResource`; the reads are `readBatchManagers` in `internals/troves/batchManagers.ts`), which is not a value a store keeps
 - `shutdown.svelte.ts` - Per-branch shutdown detection (`TroveManager.shutdownTime`)
 - `safetyMode.svelte.ts` - Per-branch TCR vs CCR (recovery-mode) detection

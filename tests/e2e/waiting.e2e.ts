@@ -85,7 +85,7 @@ test('ends the held loan with Start again once the waiting transaction lands', a
 
 	chain.change({}, { waiting: {} });
 
-	// The held flow counts again every 6 s, the banner every 12 s
+	// The held flow and the banner count again once a block (12 s)
 	await expect(dialog).toContainText('has been mined. Start again', { timeout: 20_000 });
 	await expect(dialog.getByRole('button', { name: 'Start again' })).toBeVisible();
 	await expect(page.locator('.info-banner').filter({ hasText: 'waiting to be mined' })).toHaveCount(

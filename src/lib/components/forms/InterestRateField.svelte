@@ -62,28 +62,32 @@
 	// The latch was set before the request resolved and never cleared, so one
 	// failed fetch — or running with no subgraph configured — left every readout
 	// silently absent for the life of the page, with no error and no way to try
-	// again. fetchStats() clears `error` as it starts, so the retry button below
+	// again. fetchStats() clears `bracketsError` as it starts, so the retry button below
 	// re-enters this cleanly.
 	const bracketsMissing = $derived(branchId !== undefined && !protocolStats.hasBrackets);
 	$effect(() => {
 		if (!bracketsMissing) return;
-		if (protocolStats.loading || protocolStats.lastUpdated || protocolStats.error) return;
+		if (
+			protocolStats.bracketsLoading ||
+			protocolStats.bracketsUpdated ||
+			protocolStats.bracketsError
+		)
+			return;
 		protocolStats.fetchStats();
 	});
 
 	// Shown only when it is the reason the readouts are missing — a failed
 	// background refresh with usable brackets still in hand is not worth saying.
-	const statsError = $derived(bracketsMissing ? protocolStats.error : null);
+	const statsError = $derived(bracketsMissing ? protocolStats.bracketsError : null);
 
-	// The typed percent ("4,5" included); NaN when it isn't a number, which
-	// the readouts below treat as no rate
-	const rateNumber = $derived.by(() => {
-		const rate = parseRatePercent(value);
-		return rate === null ? NaN : toFloat(rate, 16);
-	});
+	// The typed rate ("4,5" included) as the exact 1e18 fraction, and as a
+	// percent; NaN when it isn't a number, which the readouts below treat as
+	// no rate
+	const rateFraction = $derived(parseRatePercent(value));
+	const rateNumber = $derived(rateFraction === null ? NaN : toFloat(rateFraction, 16));
 	const debtInFrontInputs = $derived(
-		branchId !== undefined && Number.isFinite(rateNumber)
-			? protocolStats.getDebtInFront(branchId, rateNumber)
+		branchId !== undefined && rateFraction !== null
+			? protocolStats.getDebtInFront(branchId, rateFraction)
 			: null
 	);
 	const redemptionRisk = $derived(redemptionRiskOf(debtInFrontInputs));
@@ -204,10 +208,10 @@
 				<button
 					type="button"
 					class="retry-button"
-					disabled={protocolStats.loading}
+					disabled={protocolStats.bracketsLoading}
 					onclick={() => protocolStats.fetchStats()}
 				>
-					{protocolStats.loading ? 'Retrying…' : 'Retry'}
+					{protocolStats.bracketsLoading ? 'Retrying…' : 'Retry'}
 				</button>
 			</div>
 		{/if}

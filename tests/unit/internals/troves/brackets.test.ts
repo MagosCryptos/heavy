@@ -8,8 +8,16 @@ vi.mock('#lib/internals/graphql/index.js', () => ({
 
 const { readInterestRateBrackets, debtInFront, averageInterestRate, rateChartData } =
 	await import('#lib/internals/troves/brackets.js');
+const { parseRatePercent } = await import('#lib/utils/decimal.js');
 
 const E18 = 10n ** 18n;
+
+/** A rate typed as a percent, as the exact 18-decimal fraction a trove holds */
+function rate(percent: string): bigint {
+	const parsed = parseRatePercent(percent);
+	if (parsed === null) throw new Error(`not a rate: ${percent}`);
+	return parsed;
+}
 
 /** A bracket of `debt` BOLD at `ratePercent` on a branch, as the subgraph rows it */
 function bracket(branch: number, ratePercent: number, debt: bigint): InterestRateBracket {
@@ -33,14 +41,14 @@ const BRACKETS = [
 describe('debtInFront', () => {
 	it('sums debt in lower-rate brackets and the branch total', () => {
 		// A trove at 6% sits behind the 5% bracket only
-		expect(debtInFront(BRACKETS, 0, 6)).toEqual({
+		expect(debtInFront(BRACKETS, 0, rate('6'))).toEqual({
 			debtInFront: 1_000_000n * E18,
 			branchTotalDebt: 1_500_000n * E18
 		});
 	});
 
 	it("excludes the trove's own bracket via a strictly-lower comparison", () => {
-		expect(debtInFront(BRACKETS, 0, 5)).toEqual({
+		expect(debtInFront(BRACKETS, 0, rate('5'))).toEqual({
 			debtInFront: 0n,
 			branchTotalDebt: 1_500_000n * E18
 		});
@@ -52,32 +60,42 @@ describe('debtInFront', () => {
 	// live ETH branch the biggest bucket is ~31% of branch debt, which is
 	// enough to flip the risk badge.
 	it("does not credit the whole of the trove's own bracket to a rate just above it", () => {
-		expect(debtInFront(BRACKETS, 0, 5.01).debtInFront).toBe(0n);
-		expect(debtInFront(BRACKETS, 0, 5.09).debtInFront).toBe(0n);
+		expect(debtInFront(BRACKETS, 0, rate('5.01')).debtInFront).toBe(0n);
+		expect(debtInFront(BRACKETS, 0, rate('5.09')).debtInFront).toBe(0n);
 	});
 
-	// 5.5 / 0.1 is 54.999… in floating point, so a naive floor would drop a
-	// boundary rate a whole bracket and count its own bucket in front
 	it('keeps a boundary rate in its own bracket', () => {
-		expect(debtInFront(BRACKETS, 2, 5.5).debtInFront).toBe(0n);
-		expect(debtInFront(BRACKETS, 0, 5.1).debtInFront).toBe(1_000_000n * E18);
+		expect(debtInFront(BRACKETS, 2, rate('5.5')).debtInFront).toBe(0n);
+		expect(debtInFront(BRACKETS, 0, rate('5.1')).debtInFront).toBe(1_000_000n * E18);
 	});
 
 	it('counts all lower brackets when the rate is above them', () => {
-		expect(debtInFront(BRACKETS, 0, 8).debtInFront).toBe(1_500_000n * E18);
+		expect(debtInFront(BRACKETS, 0, rate('8')).debtInFront).toBe(1_500_000n * E18);
 	});
 
 	it('isolates debt to the requested branch', () => {
 		// WSTETH has a single 6% bracket; ETH's 1.5M must not leak in
-		expect(debtInFront(BRACKETS, 1, 10)).toEqual({
+		expect(debtInFront(BRACKETS, 1, rate('10'))).toEqual({
 			debtInFront: 2_000_000n * E18,
 			branchTotalDebt: 2_000_000n * E18
 		});
 	});
 
-	it('has nothing in front of a rate of 0 or one that is not a number', () => {
-		expect(debtInFront(BRACKETS, 0, 0).debtInFront).toBe(0n);
-		expect(debtInFront(BRACKETS, 0, NaN).debtInFront).toBe(0n);
+	// The subgraph floors the exact rate. Rounded to 0.001% first, as the
+	// percent was, 5.4995% to 5.4999% went to the 5.5% bracket and counted
+	// their own 5.4% bracket as in front: the risk shown too low.
+	it('floors a rate just under a boundary into the bracket below it, as the subgraph does', () => {
+		const brackets = [bracket(0, 5.4, 1_000_000n), bracket(0, 5.5, 500_000n)];
+
+		// The last is one wei of rate under 5.5%
+		for (const justUnder of ['5.4995', '5.4999', '5.4999999999999999']) {
+			expect(debtInFront(brackets, 0, rate(justUnder)).debtInFront, justUnder).toBe(0n);
+		}
+		expect(debtInFront(brackets, 0, rate('5.5')).debtInFront).toBe(1_000_000n * E18);
+	});
+
+	it('has nothing in front of a rate of 0', () => {
+		expect(debtInFront(BRACKETS, 0, 0n).debtInFront).toBe(0n);
 	});
 });
 

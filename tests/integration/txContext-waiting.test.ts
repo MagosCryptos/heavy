@@ -92,7 +92,8 @@ describe('txContext with transactions waiting to be mined', () => {
 				fetchEthBalance: vi.fn()
 			}
 		}));
-		vi.doMock('#lib/utils/reactive/poll.js', () => ({
+		vi.doMock('#lib/utils/reactive/poll.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/utils/reactive/poll.js')>()),
 			poll: (tick: () => void) => {
 				recheck = tick;
 				return stopRechecking;

@@ -15,19 +15,20 @@ import type {
 
 /** What the chain says of one branch; null for a figure whose read failed */
 interface BranchChainFigures {
-	troveCount: number | null;
+	activeTroves: number | null;
 	entireDebt: bigint | null;
 }
 
 /**
- * Open-trove count and entire debt per branch, from TroveManager, in one
- * multicall.
+ * Active troves and entire debt per branch, from the chain, in one multicall.
  *
- * TroveIds holds exactly the troves that still exist — `_closeTrove` removes
- * an id on close and on liquidation, and a redemption-zombied trove stays in
- * the array — so the count matches what the UI treats as a live loan. Reading
- * it directly also avoids paging thousands of trove ids out of the subgraph
- * only to take their length, which capped the displayed figure at 1000.
+ * The count is SortedTroves' size: the troves whose status is active, which
+ * is what the dashboard's "Active Troves" says. TroveManager's TroveIds holds
+ * the zombies too (a trove redeemed below the minimum debt stays in it), which
+ * put 54 of them in the 188 shown on 2026-11-27. Reading the chain also avoids
+ * paging thousands of trove ids out of the subgraph only to take their length,
+ * which capped the figure at 1000, and the subgraph's `active` leaves out a
+ * trove partly redeemed since its owner last acted, which it calls `redeemed`.
  *
  * The debt is `getEntireBranchDebt`, interest accrued to now. The subgraph's
  * brackets sum each trove's debt as last recorded, which left the dashboard's
@@ -41,56 +42,51 @@ async function fetchBranchChainFigures(): Promise<Record<number, BranchChainFigu
 
 	const figures: Record<number, BranchChainFigures> = {};
 	for (const { id } of BRANCHES) {
-		const { troveCount, debt } = read[id];
+		const { activeTroves, debt } = read[id];
 		figures[id] = {
-			troveCount: troveCount === null ? null : Number(troveCount),
+			activeTroves: activeTroves === null ? null : Number(activeTroves),
 			entireDebt: debt
 		};
 	}
 	return figures;
 }
 
-/** What one fetch of the stats reads: all of it lands, or none of it */
-interface StatsRead {
-	brackets: InterestRateBracket[];
-	// Open-trove count and entire debt per branch, read from TroveManager.
-	// Counting subgraph rows instead meant downloading up to 1000 trove ids per
-	// branch and reporting a number that silently stopped growing at the cap,
-	// and summing the brackets' debt left out the interest accrued since each
-	// trove last changed.
-	chainFigures: Record<number, BranchChainFigures>;
-}
-
-async function readStats(): Promise<StatsRead> {
-	// Fetch all data in parallel
-	const [brackets, chainFigures] = await Promise.all([
-		readInterestRateBrackets(),
-		fetchBranchChainFigures()
-	]);
-	return { brackets, chainFigures };
-}
-
 // Svelte 5 runes-based protocol stats store
 class ProtocolStatsStore {
-	#figures = new CachedResource<StatsRead>({
-		key: ['protocolStats'],
-		read: readStats,
-		label: 'fetch protocol stats',
-		fallbackMessage: 'Failed to fetch protocol stats',
+	// Read apart, so neither takes the other down: the brackets are the
+	// subgraph's, the branch figures the chain's. Read together, a subgraph
+	// that failed, or none configured, left the dashboard's debt and trove
+	// counts "—" with the chain answering.
+	#brackets = new CachedResource<InterestRateBracket[]>({
+		key: ['interestRateBrackets'],
+		read: () => readInterestRateBrackets(),
+		label: 'read the interest-rate brackets',
+		fallbackMessage: 'Failed to read the interest-rate brackets',
+		invalidatedBy: 'branches'
+	});
+	// Summing the brackets' debt instead left out the interest accrued since
+	// each trove last changed
+	#figures = new CachedResource<Record<number, BranchChainFigures>>({
+		key: ['protocolStatsFigures'],
+		read: () => fetchBranchChainFigures(),
+		label: 'read the branch figures',
+		fallbackMessage: 'Failed to read the branch figures',
 		invalidatedBy: 'branches'
 	});
 
-	// Raw data from subgraph
-	#interestBrackets = $derived(this.#figures.current?.brackets ?? null);
-	#chainFigures = $derived(this.#figures.current?.chainFigures ?? null);
+	#interestBrackets = $derived(this.#brackets.current);
+	#chainFigures = $derived(this.#figures.current);
 
 	// Whether the brackets have been read: they back the rate readouts
 	hasBrackets = $derived(this.#interestBrackets !== null);
 
-	// Loading and error states
-	loading = $derived(this.#figures.loading);
-	error = $derived(this.#figures.error);
-	lastUpdated = $derived(this.#figures.lastUpdated);
+	// The brackets' read, which the rate readouts wait on
+	bracketsLoading = $derived(this.#brackets.loading);
+	bracketsError = $derived(this.#brackets.error);
+	bracketsUpdated = $derived(this.#brackets.lastUpdated);
+
+	// The branch figures' read, which the dashboard's totals wait on
+	figuresLoading = $derived(this.#figures.loading);
 
 	// Computed protocol stats
 	stats = $derived.by<ProtocolStats | null>(() => {
@@ -104,7 +100,7 @@ class ProtocolStatsStore {
 			collateralIndex: idx,
 			collateralSymbol: symbol,
 			totalDebt: chainFigures[idx]?.entireDebt ?? null,
-			activeTroves: chainFigures[idx]?.troveCount ?? null
+			activeTroves: chainFigures[idx]?.activeTroves ?? null
 		}));
 
 		// A total over a branch that couldn't be read is unknown
@@ -123,13 +119,11 @@ class ProtocolStatsStore {
 	});
 
 	/**
-	 * Redemption-risk inputs for a trove on a branch (`debtInFront`); null until
-	 * the brackets have been read.
+	 * Redemption-risk inputs for a trove on a branch (`debtInFront`) at a rate,
+	 * an 18-decimal fraction; null until the brackets have been read.
 	 */
-	getDebtInFront(branchId: number, interestRatePercent: number) {
-		return this.#interestBrackets
-			? debtInFront(this.#interestBrackets, branchId, interestRatePercent)
-			: null;
+	getDebtInFront(branchId: number, rate: bigint) {
+		return this.#interestBrackets ? debtInFront(this.#interestBrackets, branchId, rate) : null;
 	}
 
 	/** Debt-weighted average rate of a branch, as a percent; null until the brackets are read */
@@ -142,17 +136,16 @@ class ProtocolStatsStore {
 		return this.#interestBrackets ? rateChartData(this.#interestBrackets, branchId) : null;
 	}
 
-	/**
-	 * Fetch all protocol stats from subgraph
-	 */
-	fetchStats(): Promise<void> {
-		return this.#figures.fetch();
+	/** Read the brackets and the branch figures, each landing or failing on its own */
+	async fetchStats(): Promise<void> {
+		await Promise.all([this.#brackets.fetch(), this.#figures.fetch()]);
 	}
 
 	/**
 	 * Clear all stats data
 	 */
 	clear() {
+		this.#brackets.clear();
 		this.#figures.clear();
 	}
 }

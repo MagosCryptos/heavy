@@ -162,12 +162,13 @@ describe('/loan: which loan it shows', () => {
 						activeTroves: [openReth],
 						loading: false,
 						fetchTroves: vi.fn(),
+						watchLiveData: () => () => {},
 						fetchLiveData
 					},
 					prices: { getPrice: () => 3000, isStale: () => priceIsStale },
 					shutdown: { isBranchShutdown: () => false },
 					protocolStats: {
-						lastUpdated: new Date(),
+						bracketsUpdated: new Date(),
 						fetchStats: vi.fn(),
 						getDebtInFront: () => null
 					}
@@ -215,12 +216,13 @@ describe('/loan: which loan it shows', () => {
 							activeTroves: [],
 							loading: false,
 							error: new Error('subgraph unavailable'),
-							fetchTroves
+							fetchTroves,
+							watchLiveData: () => () => {}
 						},
 						prices: { getPrice: () => 3000, isStale: () => priceIsStale },
 						shutdown: { isBranchShutdown: () => false },
 						protocolStats: {
-							lastUpdated: new Date(),
+							bracketsUpdated: new Date(),
 							fetchStats: vi.fn(),
 							getDebtInFront: () => null
 						}
@@ -714,12 +716,13 @@ describe('/loan: loans listed from the chain', () => {
 						source: 'chain',
 						unlistedCount: 1,
 						fetchTroves: vi.fn(),
+						watchLiveData: () => () => {},
 						addTrove
 					},
 					prices: { getPrice: () => 3000, isStale: () => priceIsStale },
 					shutdown: { isBranchShutdown: () => false },
 					protocolStats: {
-						lastUpdated: new Date(),
+						bracketsUpdated: new Date(),
 						fetchStats: vi.fn(),
 						getDebtInFront: () => null
 					}

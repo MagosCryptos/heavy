@@ -14,14 +14,14 @@ import {
 	redemptionRateToPercent,
 	simulationFor
 } from '#lib/internals/protocol/rules.js';
-import { poll } from '#lib/utils/reactive/poll.js';
+import { poll, BLOCK_TIME_MS } from '#lib/utils/reactive/poll.js';
 import { RedeemAmount } from './redeemAmount.svelte.js';
 import { RedemptionSimulator } from './redemptionSimulator.svelte.js';
 
-// The quote (simulation + balance) is refreshed while the page is open so
-// a delayed submit doesn't carry a stale fee/floors; matches the reference
-// frontend's refetch interval
-const QUOTE_REFRESH_MS = 12_000;
+// The quote (simulation + balance) is refreshed once a block while the page
+// is open, so a delayed submit doesn't carry a stale fee/floors; matches the
+// reference frontend's refetch interval
+const QUOTE_REFRESH_MS = BLOCK_TIME_MS;
 
 export class RedeemForm {
 	/** The BOLD typed in, and the wallet's balance it is checked against */

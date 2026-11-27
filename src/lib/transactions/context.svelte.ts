@@ -24,12 +24,8 @@ import { describeTxError, QuoteMovedError } from './errors.js';
 import { awaitMined, judgeReplacement } from './mining.js';
 import { reconcileStoredHash, judgeSafeExecution } from './stepResume.js';
 import { invalidate, DATA_TAGS, type DataTag } from '#lib/utils/reactive/invalidation.js';
-import { poll } from '#lib/utils/reactive/poll.js';
+import { poll, BLOCK_TIME_MS } from '#lib/utils/reactive/poll.js';
 import { flowTitle } from './defineFlow.js';
-
-// How often a held flow looks again at the transactions it waits behind.
-// A block is 12 s; someone is looking at the modal meanwhile.
-const WAITING_RECHECK_MS = 6_000;
 
 // Svelte 5 runes-based transaction context store
 class TxContextStore {
@@ -261,7 +257,8 @@ class TxContextStore {
 	 * started again from what they changed.
 	 */
 	async #holdBehindWaiting(flow: TxFlowState, account: Address): Promise<boolean> {
-		const stopRechecking = poll(() => void this.#recheckWaiting(flow, account), WAITING_RECHECK_MS);
+		// Once a block: their landing can't show sooner
+		const stopRechecking = poll(() => void this.#recheckWaiting(flow, account), BLOCK_TIME_MS);
 		try {
 			return await new Promise<boolean>((settle) => (this.#resolveGate = settle));
 		} finally {

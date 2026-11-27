@@ -9,9 +9,6 @@ import {
 // The subgraph buckets troves into interest-rate brackets 0.1% wide, keyed by
 // the floored rate as an 18-decimal fraction (4.5% => 45000000000000000).
 const BRACKET_STEP_WAD = 10n ** 15n; // 0.1% as an 18-decimal fraction
-// Thousandths of a percent — small enough to stay exact in a double, unlike
-// scaling a percent straight up to 1e18.
-const MILLI_PERCENT_PER_BRACKET = 100;
 
 /**
  * Fetch every interest-rate bracket carrying debt, following the cursor until
@@ -52,14 +49,13 @@ export async function readInterestRateBrackets(): Promise<InterestRateBracket[]>
 }
 
 /**
- * Floor an annual rate (as a percent, e.g. 5.51) to the start of its bracket,
- * returned as an 18-decimal fraction (=> 55000000000000000 for 5.5%).
+ * Floor an annual rate (an 18-decimal fraction) to the start of its bracket,
+ * as the subgraph does (`floorToDecimals(rate, 3)`): 55_100_000_000_000_000
+ * (5.51%) => 55_000_000_000_000_000 (5.5%). It was a percent rounded to
+ * 0.001 first, which put 5.4995% to 5.4999% in the 5.5% bracket.
  */
-function floorRateToBracket(interestRatePercent: number): bigint {
-	if (!Number.isFinite(interestRatePercent) || interestRatePercent <= 0) return 0n;
-	const milliPercent = Math.round(interestRatePercent * 1000);
-	const bracketIndex = Math.floor(milliPercent / MILLI_PERCENT_PER_BRACKET);
-	return BigInt(bracketIndex) * BRACKET_STEP_WAD;
+function floorRateToBracket(rate: bigint): bigint {
+	return rate <= 0n ? 0n : (rate / BRACKET_STEP_WAD) * BRACKET_STEP_WAD;
 }
 
 /**
@@ -80,17 +76,16 @@ function floorRateToBracket(interestRatePercent: number): bigint {
  * would need per-trove data the bracket index does not carry.
  *
  * @param branchId - Collateral branch index (0=ETH, 1=WSTETH, 2=RETH)
- * @param interestRatePercent - The trove's annual interest rate as a percent (e.g. 5.5)
+ * @param rate - The trove's annual interest rate as an 18-decimal fraction
+ *   (55_000_000_000_000_000 for 5.5%): exact, since a percent in floating
+ *   point can't be floored to its bracket in every case
  */
 export function debtInFront(
 	brackets: InterestRateBracket[],
 	branchId: number,
-	interestRatePercent: number
+	rate: bigint
 ): { debtInFront: bigint; branchTotalDebt: bigint } {
-	// Floor to the trove's own bracket using integer arithmetic. Doing this
-	// in floating point misplaces boundary rates: 5.5 / 0.1 is 54.999…, so
-	// Math.floor would drop a trove a whole bracket below its own.
-	const flooredRate = floorRateToBracket(interestRatePercent);
+	const flooredRate = floorRateToBracket(rate);
 
 	let debtInFront = 0n;
 	let branchTotalDebt = 0n;

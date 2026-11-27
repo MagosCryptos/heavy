@@ -46,6 +46,11 @@
 		}
 	});
 
+	// and their figures once a block while the cards show them
+	$effect(() => {
+		if (wallet.address) return troves.watchLiveData();
+	});
+
 	// Map troves to borrow position cards. Without a price, LTV and risk show
 	// as unknown rather than as 0% and a guess.
 	const borrowPositionCards = $derived(
@@ -196,7 +201,7 @@
 	<!-- Protocol Stats Section -->
 	<section class="stats-section">
 		<StatCard label="Total BOLD Minted">
-			{#if protocolStats.loading}
+			{#if protocolStats.figuresLoading}
 				…
 			{:else if totalDebt === null}
 				—
@@ -205,7 +210,9 @@
 			{/if}
 		</StatCard>
 		<StatCard label="Active Troves">
-			{protocolStats.loading ? '…' : (protocolStats.stats?.totalActiveTroves?.toString() ?? '—')}
+			{protocolStats.figuresLoading
+				? '…'
+				: (protocolStats.stats?.totalActiveTroves?.toString() ?? '—')}
 		</StatCard>
 		<StatCard label="Collateral Types" secondary="ETH, wstETH, rETH">3</StatCard>
 	</section>
@@ -308,7 +315,7 @@
 							<td>{coll.interestRate}</td>
 							<td>{coll.maxLtv}</td>
 							<td>
-								{#if protocolStats.loading}
+								{#if protocolStats.figuresLoading}
 									<LoadingSpinner size="sm" />
 								{:else}
 									{coll.totalDebt} BOLD

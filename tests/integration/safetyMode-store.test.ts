@@ -49,8 +49,8 @@ const TCR_BELOW_CCR_ETH = BigInt(1.4e18); // 140% - below 150% CCR (safety mode)
 const TCR_BELOW_CCR_WSTETH = BigInt(1.55e18); // 155% - below 160% CCR (safety mode)
 const TCR_AT_EDGE_RETH = BigInt(1.6e18); // 160% - exactly at CCR (not in safety mode)
 
-// The store reads [getEntireBranchColl, getEntireBranchDebt, CCR, getTroveIdsCount]
-// per branch (troves/branchFigures.ts, shared with the protocol stats) and
+// The store reads [getEntireBranchColl, getEntireBranchDebt, CCR] and
+// SortedTroves.getSize per branch (troves/branchFigures.ts, shared with the protocol stats) and
 // computes TCR = coll * price / debt. To hit a target TCR we set
 // coll = targetTcr, debt = 1e18, and price = 1e18 (from the prices mock), which
 // yields TCR == targetTcr; each branch supplies its own CCR read.
@@ -362,7 +362,8 @@ describe('SafetyModeStore Integration', () => {
 			expect(callArgs.contracts[0].functionName).toBe('getEntireBranchColl');
 			expect(callArgs.contracts[1].functionName).toBe('getEntireBranchDebt');
 			expect(callArgs.contracts[2].functionName).toBe('CCR');
-			expect(callArgs.contracts[3].functionName).toBe('getTroveIdsCount');
+			// The active troves, which the protocol stats show
+			expect(callArgs.contracts[3].functionName).toBe('getSize');
 			expect(callArgs.allowFailure).toBe(true);
 		});
 	});

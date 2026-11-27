@@ -42,6 +42,8 @@ let activeTroves: Loan[] = [];
 let stats: Partial<LiquityStats> | null = null;
 // What the chain said of each branch's debt, ETH first; null for a branch not read
 let branchDebts: (bigint | null)[] | null = null;
+let figuresLoading = false;
+let bracketsLoading = false;
 let trovesSource: 'subgraph' | 'chain' = 'subgraph';
 let unlistedCount = 0;
 let unindexedCount = 0;
@@ -50,6 +52,8 @@ let yboldOn = false;
 let sbold: Record<string, unknown> = {};
 let airdropOn = false;
 let fetchAirdropVaults: ReturnType<typeof vi.fn>;
+let stopWatching: ReturnType<typeof vi.fn<() => void>>;
+let watchLiveData: ReturnType<typeof vi.fn<() => () => void>>;
 let cleanup: (() => void) | null = null;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -103,6 +107,11 @@ beforeEach(() => {
 		totalBold: null,
 		statsLoading: false
 	};
+
+	figuresLoading = false;
+	bracketsLoading = false;
+	stopWatching = vi.fn<() => void>();
+	watchLiveData = vi.fn<() => () => void>(() => stopWatching);
 
 	airdropOn = false;
 	fetchAirdropVaults = vi.fn().mockResolvedValue([]);
@@ -163,10 +172,16 @@ beforeEach(() => {
 					addTrove: vi.fn(),
 					loading: false,
 					fetchTroves: vi.fn(),
+					watchLiveData: () => watchLiveData(),
 					clear: vi.fn()
 				},
 				protocolStats: {
-					loading: false,
+					get figuresLoading() {
+						return figuresLoading;
+					},
+					get bracketsLoading() {
+						return bracketsLoading;
+					},
 					get stats(): ProtocolStats | null {
 						if (!branchDebts) return null;
 						const branches = (['ETH', 'WSTETH', 'RETH'] as const).map((symbol, i) => ({
@@ -221,6 +236,37 @@ describe('dashboard protocol totals', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+
+	// The totals are the chain's: they wait on its read, not on the
+	// subgraph's brackets, which load (or fail) apart from them
+	it(
+		'waits on the branch figures only, not on the brackets',
+		async () => {
+			branchDebts = [10n ** 24n, 10n ** 24n, 10n ** 24n];
+			bracketsLoading = true;
+			const target = await mountPage();
+			const stat = (label: string) =>
+				[...target.querySelectorAll('.stat-card')]
+					.find((el) => el.querySelector('.label')?.textContent?.trim() === label)
+					?.querySelector('.value')
+					?.textContent?.replace(/\s+/g, '');
+
+			expect(stat('Total BOLD Minted')).toBe('$3.00M');
+			expect(stat('Active Troves')).toBe('3');
+			cleanup?.();
+
+			figuresLoading = true;
+			bracketsLoading = false;
+			const loading = await mountPage();
+			expect(
+				[...loading.querySelectorAll('.stat-card')]
+					.find((el) => el.querySelector('.label')?.textContent?.trim() === 'Active Troves')
+					?.querySelector('.value')
+					?.textContent?.trim()
+			).toBe('…');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 });
 
 describe('dashboard protocol debt', () => {
@@ -266,6 +312,21 @@ describe('dashboard protocol debt', () => {
 });
 
 describe('dashboard loan cards', () => {
+	// A redemption or liquidation by someone else stayed off the cards until
+	// the page was left
+	it(
+		'reads the loans’ figures again once a block while it shows them, and stops when it is left',
+		async () => {
+			await mountPage();
+			expect(watchLiveData).toHaveBeenCalledTimes(1);
+			expect(stopWatching).not.toHaveBeenCalled();
+
+			cleanup?.();
+			expect(stopWatching).toHaveBeenCalledTimes(1);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'shows LTV and risk as unknown without a price',
 		async () => {

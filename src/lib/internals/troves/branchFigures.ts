@@ -1,8 +1,8 @@
-// What TroveManager says of each branch as a whole. The safety-mode store
-// (collateral, debt and CCR, for the TCR) and the protocol stats (trove count
-// and debt) each read their own few of these on their own timers; both take
-// them from here instead, so two reads that overlap in time are one multicall,
-// and the two show the same debt for the same branch.
+// What the chain says of each branch as a whole. The safety-mode store
+// (collateral, debt and CCR, for the TCR) and the protocol stats (active
+// troves and debt) each read their own few of these on their own timers; both
+// take them from here instead, so two reads that overlap in time are one
+// multicall, and the two show the same debt for the same branch.
 
 import { readContracts } from '@wagmi/core';
 import type { BranchId } from '#lib/types/index.js';
@@ -19,37 +19,46 @@ interface BranchFigures {
 	debt: bigint | null;
 	/** TroveManager.CCR */
 	ccr: bigint | null;
-	/** TroveManager.getTroveIdsCount */
-	troveCount: bigint | null;
+	/**
+	 * SortedTroves.getSize: the troves whose status is active. A redemption
+	 * that leaves a trove a zombie takes it out of the list, and one topped
+	 * back up is put back in; TroveManager.getTroveIdsCount counts the zombies
+	 * too (188 ids against 134 active on 2026-11-27).
+	 */
+	activeTroves: bigint | null;
 }
 
-const FUNCTIONS = [
-	'getEntireBranchColl',
-	'getEntireBranchDebt',
-	'CCR',
-	'getTroveIdsCount'
-] as const;
+const TROVE_MANAGER_READS = ['getEntireBranchColl', 'getEntireBranchDebt', 'CCR'] as const;
+// The TroveManager reads, then SortedTroves.getSize
+const READS_PER_BRANCH = TROVE_MANAGER_READS.length + 1;
 
 async function readFigures(): Promise<Record<BranchId, BranchFigures>> {
 	const results = await readContracts(wagmiConfig, {
 		contracts: BRANCHES.flatMap((branch) => {
 			const troveManager = getBranchContract(branch.id, 'TroveManager');
-			return FUNCTIONS.map((functionName) => ({
-				...troveManager,
-				functionName,
-				args: [] as const
-			}));
+			const sortedTroves = getBranchContract(branch.id, 'SortedTroves');
+			return [
+				...TROVE_MANAGER_READS.map((functionName) => ({
+					...troveManager,
+					functionName,
+					args: [] as const
+				})),
+				{ ...sortedTroves, functionName: 'getSize' as const, args: [] as const }
+			];
 		}),
 		allowFailure: true
 	});
 
 	const figures = {} as Record<BranchId, BranchFigures>;
 	for (const [index, branch] of BRANCHES.entries()) {
-		const [coll, debt, ccr, troveCount] = FUNCTIONS.map((_name, offset) => {
-			const result = results[index * FUNCTIONS.length + offset];
-			return result?.status === 'success' ? (result.result as bigint) : null;
-		});
-		figures[branch.id] = { coll: coll!, debt: debt!, ccr: ccr!, troveCount: troveCount! };
+		const [coll, debt, ccr, activeTroves] = Array.from(
+			{ length: READS_PER_BRANCH },
+			(_, offset) => {
+				const result = results[index * READS_PER_BRANCH + offset];
+				return result?.status === 'success' ? (result.result as bigint) : null;
+			}
+		);
+		figures[branch.id] = { coll: coll!, debt: debt!, ccr: ccr!, activeTroves: activeTroves! };
 	}
 	return figures;
 }

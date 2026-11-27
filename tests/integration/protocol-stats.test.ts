@@ -13,8 +13,9 @@ vi.mock('#lib/internals/graphql/index.js', async (importOriginal) => {
 	};
 });
 
-// Trove counts and branch debts come from TroveManager on-chain rather than
-// from counting and summing subgraph rows, so they are a multicall, not a query.
+// Active-trove counts (SortedTroves) and branch debts (TroveManager) come from
+// the chain rather than from counting and summing subgraph rows, so they are a
+// multicall, not a query.
 const mockReadContracts = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
@@ -84,9 +85,11 @@ describe('ProtocolStatsStore', () => {
 	describe('initialization', () => {
 		it('starts with empty state', () => {
 			expect(protocolStats.stats).toBe(null);
-			expect(protocolStats.loading).toBe(false);
-			expect(protocolStats.error).toBe(null);
-			expect(protocolStats.lastUpdated).toBe(null);
+			expect(protocolStats.hasBrackets).toBe(false);
+			expect(protocolStats.bracketsLoading).toBe(false);
+			expect(protocolStats.figuresLoading).toBe(false);
+			expect(protocolStats.bracketsError).toBe(null);
+			expect(protocolStats.bracketsUpdated).toBe(null);
 		});
 	});
 
@@ -98,8 +101,10 @@ describe('ProtocolStatsStore', () => {
 
 			// One brackets page (short, so no second page)
 			expect(graphQuery).toHaveBeenCalledTimes(1);
-			expect(protocolStats.loading).toBe(false);
-			expect(protocolStats.lastUpdated).toBeInstanceOf(Date);
+			expect(protocolStats.bracketsLoading).toBe(false);
+			expect(protocolStats.figuresLoading).toBe(false);
+			expect(protocolStats.bracketsUpdated).toBeInstanceOf(Date);
+			expect(protocolStats.hasBrackets).toBe(true);
 			expect(protocolStats.stats).not.toBe(null);
 		});
 
@@ -111,21 +116,40 @@ describe('ProtocolStatsStore', () => {
 			vi.mocked(graphQuery).mockReturnValue(promise as Promise<unknown>);
 
 			const fetchPromise = protocolStats.fetchStats();
-			expect(protocolStats.loading).toBe(true);
+			expect(protocolStats.bracketsLoading).toBe(true);
+			expect(protocolStats.figuresLoading).toBe(true);
 
 			resolveRequest!(mockBracketsResponse);
 			await fetchPromise.catch(() => {}); // Ignore error from incomplete mocks
 		});
 
-		it('handles fetch errors gracefully', async () => {
+		// Read together, a subgraph that failed (or none configured) left the
+		// dashboard's debt and trove counts "—", with the chain answering
+		it("keeps the chain's figures when the brackets can't be read", async () => {
 			const error = new Error('Network error');
 			vi.mocked(graphQuery).mockRejectedValueOnce(error);
 
 			await protocolStats.fetchStats();
 
-			expect(protocolStats.error).toEqual(error);
-			expect(protocolStats.loading).toBe(false);
+			expect(protocolStats.bracketsError).toEqual(error);
+			expect(protocolStats.bracketsLoading).toBe(false);
+			expect(protocolStats.hasBrackets).toBe(false);
+			expect(protocolStats.getDebtInFront(0, 5n * 10n ** 16n)).toBe(null);
+			expect(protocolStats.stats?.totalDebt).toBe(26_490_000n * E18);
+			expect(protocolStats.stats?.totalActiveTroves).toBe(6);
+		});
+
+		it("keeps the brackets when the chain's figures can't be read", async () => {
+			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
+			mockReadContracts.mockRejectedValue(new Error('RPC down'));
+
+			await protocolStats.fetchStats();
+
 			expect(protocolStats.stats).toBe(null);
+			expect(protocolStats.bracketsError).toBe(null);
+			expect(protocolStats.hasBrackets).toBe(true);
+			// 6% sits behind ETH's 10M at 5%
+			expect(protocolStats.getDebtInFront(0, 6n * 10n ** 16n)?.debtInFront).toBe(10_000_000n * E18);
 		});
 	});
 
@@ -176,8 +200,9 @@ describe('ProtocolStatsStore', () => {
 			protocolStats.clear();
 
 			expect(protocolStats.stats).toBe(null);
-			expect(protocolStats.error).toBe(null);
-			expect(protocolStats.lastUpdated).toBe(null);
+			expect(protocolStats.hasBrackets).toBe(false);
+			expect(protocolStats.bracketsError).toBe(null);
+			expect(protocolStats.bracketsUpdated).toBe(null);
 		});
 	});
 });

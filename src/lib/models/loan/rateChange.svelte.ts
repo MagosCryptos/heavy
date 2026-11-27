@@ -112,13 +112,16 @@ export class RateChangeForm extends LoanTab {
 	// at a rate. The brackets hold the loan's own debt at its current rate, so
 	// at a higher bracket that debt would count as ahead of itself: it moves
 	// with the loan, so it is taken out.
-	#redemptionExposure(ratePercent: number | null) {
-		if (ratePercent === null) return null;
+	#redemptionExposure(rate: bigint | null) {
+		if (rate === null) return null;
 		const branchId = this.loan.branchId;
-		const inputs = protocolStats.getDebtInFront(branchId, ratePercent);
+		const inputs = protocolStats.getDebtInFront(branchId, rate);
 		if (inputs === null || inputs.branchTotalDebt === 0n) return null;
 		let debtInFront = inputs.debtInFront;
-		const current = protocolStats.getDebtInFront(branchId, this.loan.interestRate);
+		const current =
+			this.currentRateFraction === null
+				? null
+				: protocolStats.getDebtInFront(branchId, this.currentRateFraction);
 		const debtWei = this.#debtWei;
 		if (current && debtWei !== null && debtInFront > current.debtInFront) {
 			debtInFront = debtInFront > debtWei ? debtInFront - debtWei : 0n;
@@ -126,8 +129,8 @@ export class RateChangeForm extends LoanTab {
 		const risk = redemptionRisk({ debtInFront, branchTotalDebt: inputs.branchTotalDebt });
 		return risk === null ? null : { debtInFront, risk };
 	}
-	readonly currentExposure = $derived(this.#redemptionExposure(this.loan.interestRate));
-	readonly newExposure = $derived(this.#redemptionExposure(this.#effectiveRate));
+	readonly currentExposure = $derived(this.#redemptionExposure(this.currentRateFraction));
+	readonly newExposure = $derived(this.#redemptionExposure(this.newRateFraction));
 
 	// The management fee of the delegate the loan is with now, for the fee
 	// row: joining, switching or leaving changes it

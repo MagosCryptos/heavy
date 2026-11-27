@@ -8,9 +8,9 @@ vi.mock('#lib/internals/graphql/index.js', () => ({
 	graphQuery: (...args: unknown[]) => mockGraphqlRequest(...args)
 }));
 
-// Mock readContracts: trove counts and branch debts come from TroveManager on
-// chain (getTroveIdsCount, getEntireBranchDebt) rather than from counting and
-// summing subgraph rows.
+// Mock readContracts: active-trove counts and branch debts come from the chain
+// (SortedTroves.getSize, TroveManager.getEntireBranchDebt) rather than from
+// counting and summing subgraph rows.
 const mockReadContracts = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
@@ -100,9 +100,9 @@ describe('ProtocolStatsStore Integration', () => {
 		it('starts with correct loading/error state', async () => {
 			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
 
-			expect(protocolStats.loading).toBe(false);
-			expect(protocolStats.error).toBe(null);
-			expect(protocolStats.lastUpdated).toBe(null);
+			expect(protocolStats.bracketsLoading).toBe(false);
+			expect(protocolStats.bracketsError).toBe(null);
+			expect(protocolStats.bracketsUpdated).toBe(null);
 		});
 	});
 
@@ -201,12 +201,12 @@ describe('ProtocolStatsStore Integration', () => {
 			mockGraphqlRequest.mockReturnValueOnce(firstPromise);
 
 			const fetchPromise = protocolStats.fetchStats();
-			expect(protocolStats.loading).toBe(true);
+			expect(protocolStats.bracketsLoading).toBe(true);
 
 			resolveFirst!(mockInterestBracketsResponse);
 			await fetchPromise;
 
-			expect(protocolStats.loading).toBe(false);
+			expect(protocolStats.bracketsLoading).toBe(false);
 		});
 
 		it('sets lastUpdated after successful fetch', async () => {
@@ -219,7 +219,7 @@ describe('ProtocolStatsStore Integration', () => {
 
 			await protocolStats.fetchStats();
 
-			expect(protocolStats.lastUpdated).toEqual(testDate);
+			expect(protocolStats.bracketsUpdated).toEqual(testDate);
 		});
 
 		it('handles errors gracefully', async () => {
@@ -229,9 +229,9 @@ describe('ProtocolStatsStore Integration', () => {
 
 			await protocolStats.fetchStats();
 
-			expect(protocolStats.error).toBeInstanceOf(Error);
-			expect(protocolStats.error?.message).toBe('Subgraph error');
-			expect(protocolStats.loading).toBe(false);
+			expect(protocolStats.bracketsError).toBeInstanceOf(Error);
+			expect(protocolStats.bracketsError?.message).toBe('Subgraph error');
+			expect(protocolStats.bracketsLoading).toBe(false);
 		});
 
 		it('wraps non-Error exceptions', async () => {
@@ -241,8 +241,10 @@ describe('ProtocolStatsStore Integration', () => {
 
 			await protocolStats.fetchStats();
 
-			expect(protocolStats.error).toBeInstanceOf(Error);
-			expect(protocolStats.error?.message).toBe('Failed to fetch protocol stats');
+			expect(protocolStats.bracketsError).toBeInstanceOf(Error);
+			expect(protocolStats.bracketsError?.message).toBe(
+				'Failed to read the interest-rate brackets'
+			);
 		});
 
 		it('clears error on successful fetch', async () => {
@@ -251,13 +253,13 @@ describe('ProtocolStatsStore Integration', () => {
 			// First fetch fails
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Failed'));
 			await protocolStats.fetchStats();
-			expect(protocolStats.error).not.toBe(null);
+			expect(protocolStats.bracketsError).not.toBe(null);
 
 			// Second fetch succeeds
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 			await protocolStats.fetchStats();
 
-			expect(protocolStats.error).toBe(null);
+			expect(protocolStats.bracketsError).toBe(null);
 		});
 	});
 
@@ -273,8 +275,8 @@ describe('ProtocolStatsStore Integration', () => {
 			protocolStats.clear();
 
 			expect(protocolStats.stats).toBe(null);
-			expect(protocolStats.error).toBe(null);
-			expect(protocolStats.lastUpdated).toBe(null);
+			expect(protocolStats.bracketsError).toBe(null);
+			expect(protocolStats.bracketsUpdated).toBe(null);
 		});
 
 		it('clears error state', async () => {
@@ -282,11 +284,11 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Error'));
 			await protocolStats.fetchStats();
-			expect(protocolStats.error).not.toBe(null);
+			expect(protocolStats.bracketsError).not.toBe(null);
 
 			protocolStats.clear();
 
-			expect(protocolStats.error).toBe(null);
+			expect(protocolStats.bracketsError).toBe(null);
 		});
 	});
 
@@ -303,7 +305,10 @@ describe('ProtocolStatsStore Integration', () => {
 			// The chain's debt does not come from the brackets, which only
 			// place a rate within the branch's debt
 			expect(protocolStats.stats?.totalDebt).toBe(4_255_500n * E18);
-			expect(protocolStats.getDebtInFront(0, 5)).toEqual({ debtInFront: 0n, branchTotalDebt: 0n });
+			expect(protocolStats.getDebtInFront(0, 5n * 10n ** 16n)).toEqual({
+				debtInFront: 0n,
+				branchTotalDebt: 0n
+			});
 		});
 
 		it('handles empty trove counts', async () => {
@@ -379,22 +384,27 @@ describe('ProtocolStatsStore Integration', () => {
 
 			await Promise.all(promises);
 
-			expect(protocolStats.loading).toBe(false);
-			expect(protocolStats.error).toBe(null);
+			expect(protocolStats.bracketsLoading).toBe(false);
+			expect(protocolStats.bracketsError).toBe(null);
 		});
 	});
 
 	describe('stats derivation', () => {
-		it('returns null when interestBrackets is missing', async () => {
+		// The brackets and the chain's figures are read apart: a subgraph
+		// answer without brackets leaves the dashboard its debt and counts
+		it("keeps the chain's figures when the subgraph answers without brackets", async () => {
 			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
 
-			// Only trove counts land, not interestBrackets
-			mockGraphqlRequest.mockResolvedValueOnce(null); // interestBrackets fails/returns null;
+			mockGraphqlRequest.mockResolvedValueOnce(null);
 
 			await protocolStats.fetchStats();
 
-			// Stats should be null because interestBrackets is required
-			expect(protocolStats.stats).toBe(null);
+			expect(protocolStats.hasBrackets).toBe(false);
+			expect(protocolStats.bracketsError?.message).toBe(
+				'Subgraph returned no interestRateBrackets array'
+			);
+			expect(protocolStats.stats?.totalDebt).toBe(DEFAULT_DEBTS.reduce((a, b) => a + b, 0n));
+			expect(protocolStats.stats?.totalActiveTroves).toBe(10);
 		});
 	});
 
@@ -460,7 +470,7 @@ describe('ProtocolStatsStore Integration', () => {
 		it('returns null before brackets load', async () => {
 			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
 
-			expect(protocolStats.getDebtInFront(0, 5)).toBe(null);
+			expect(protocolStats.getDebtInFront(0, 5n * 10n ** 16n)).toBe(null);
 		});
 
 		it('sums debt in lower-rate brackets and the branch total', async () => {
@@ -470,11 +480,13 @@ describe('ProtocolStatsStore Integration', () => {
 			await protocolStats.fetchStats();
 
 			// ETH brackets: 5% -> 1M, 7% -> 500K. A trove at 6% sits behind the 5% bracket only.
-			const result = protocolStats.getDebtInFront(0, 6);
+			const result = protocolStats.getDebtInFront(0, 6n * 10n ** 16n);
 			expect(result?.debtInFront).toBe(1_000_000n * 10n ** 18n);
 			expect(result?.branchTotalDebt).toBe(1_500_000n * 10n ** 18n);
 			// and WSTETH's brackets, not ETH's, for branch 1
-			expect(protocolStats.getDebtInFront(1, 10)?.debtInFront).toBe(2_000_000n * 10n ** 18n);
+			expect(protocolStats.getDebtInFront(1, 10n * 10n ** 16n)?.debtInFront).toBe(
+				2_000_000n * 10n ** 18n
+			);
 		});
 	});
 
@@ -488,14 +500,19 @@ describe('ProtocolStatsStore Integration', () => {
 
 			const call = mockReadContracts.mock.calls[0]![1];
 			// The read is shared with the safety-mode store (troves/branchFigures.ts)
-			const perBranch = ['getEntireBranchColl', 'getEntireBranchDebt', 'CCR', 'getTroveIdsCount'];
+			const perBranch = ['getEntireBranchColl', 'getEntireBranchDebt', 'CCR', 'getSize'];
 			expect(call.contracts.map((c: { functionName: string }) => c.functionName)).toEqual([
 				...perBranch,
 				...perBranch,
 				...perBranch
 			]);
 			expect(call.contracts.map((c: { address: string }) => c.address)).toEqual(
-				['0x0', '0x1', '0x2'].flatMap((branch) => perBranch.map(() => `${branch}TroveManager`))
+				['0x0', '0x1', '0x2'].flatMap((branch) => [
+					`${branch}TroveManager`,
+					`${branch}TroveManager`,
+					`${branch}TroveManager`,
+					`${branch}SortedTroves`
+				])
 			);
 		});
 
@@ -508,7 +525,9 @@ describe('ProtocolStatsStore Integration', () => {
 
 			await protocolStats.fetchStats();
 
-			expect(protocolStats.getDebtInFront(0, 6)?.branchTotalDebt).toBe(1_500_000n * E18);
+			expect(protocolStats.getDebtInFront(0, 6n * 10n ** 16n)?.branchTotalDebt).toBe(
+				1_500_000n * E18
+			);
 		});
 
 		// A debt that couldn't be read is not a debt of 0, and a total over it is
@@ -523,7 +542,7 @@ describe('ProtocolStatsStore Integration', () => {
 
 			await protocolStats.fetchStats();
 
-			expect(protocolStats.error).toBe(null);
+			expect(protocolStats.bracketsError).toBe(null);
 			expect(protocolStats.stats?.branches.map((b) => b.totalDebt)).toEqual([
 				1_502_000n * E18,
 				null,
@@ -536,21 +555,25 @@ describe('ProtocolStatsStore Integration', () => {
 	});
 
 	describe('trove counts', () => {
-		it('reads getTroveIdsCount per branch instead of counting subgraph rows', async () => {
+		// TroveManager.getTroveIdsCount keeps a trove redeemed into a zombie: 188
+		// shown against 134 active on 2026-11-27. The sorted list drops it.
+		it("counts each branch's active troves from SortedTroves, not TroveIds, which holds the zombies", async () => {
 			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
 			await protocolStats.fetchStats();
 
-			expect(mockReadContracts).toHaveBeenCalledWith(
-				expect.anything(),
-				expect.objectContaining({
-					contracts: expect.arrayContaining([
-						expect.objectContaining({ functionName: 'getTroveIdsCount' })
-					])
-				})
-			);
+			const call = mockReadContracts.mock.calls[0]![1] as {
+				contracts: { address: string; functionName: string }[];
+			};
+			for (const branch of [0, 1, 2]) {
+				expect(call.contracts).toContainEqual(
+					expect.objectContaining({ address: `0x${branch}SortedTroves`, functionName: 'getSize' })
+				);
+			}
+			expect(call.contracts.map((c) => c.functionName)).not.toContain('getTroveIdsCount');
+			expect(protocolStats.stats?.totalActiveTroves).toBe(10);
 		});
 
 		it('reports counts far above the old 1000-row query cap', async () => {
@@ -575,7 +598,7 @@ describe('ProtocolStatsStore Integration', () => {
 
 			await protocolStats.fetchStats();
 
-			expect(protocolStats.error).toBe(null);
+			expect(protocolStats.bracketsError).toBe(null);
 			expect(protocolStats.stats?.branches.map((b) => b.activeTroves)).toEqual([10, null, 5]);
 			expect(protocolStats.stats?.totalActiveTroves).toBe(null);
 			// The rest of the stats are unaffected

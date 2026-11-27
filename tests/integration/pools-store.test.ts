@@ -53,7 +53,7 @@ function figuresOf(...pools: Pool[]) {
 	return Object.fromEntries(
 		pools.map(([, debt], branchId) => [
 			branchId,
-			{ coll: 0n, debt: debt === undefined ? 0n : debt, ccr: 0n, troveCount: 0n }
+			{ coll: 0n, debt: debt === undefined ? 0n : debt, ccr: 0n, activeTroves: 0n }
 		])
 	);
 }
@@ -340,7 +340,7 @@ describe('PoolsStore Integration', () => {
 			// The shared read says null where a branch's debt could not be read
 			mockReadFigures.mockResolvedValue({
 				...figuresOf([0n, 0n], [0n, 1n], [0n, 1n]),
-				0: { coll: 0n, debt: null, ccr: 0n, troveCount: 0n }
+				0: { coll: 0n, debt: null, ccr: 0n, activeTroves: 0n }
 			});
 
 			await pools.fetchPoolStats();

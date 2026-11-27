@@ -125,12 +125,13 @@ describe('/loan: what the layout takes from the URL and the loan', () => {
 						},
 						addTrove,
 						fetchTroves: vi.fn(),
+						watchLiveData: () => () => {},
 						fetchLiveData: vi.fn()
 					},
 					prices: { getPrice: () => 3000, isStale: () => false },
 					shutdown: { isBranchShutdown: () => false },
 					protocolStats: {
-						lastUpdated: new Date(),
+						bracketsUpdated: new Date(),
 						fetchStats: vi.fn(),
 						getDebtInFront: () => null
 					}

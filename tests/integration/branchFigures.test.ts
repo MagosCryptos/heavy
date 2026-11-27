@@ -86,7 +86,7 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 		await Promise.all([protocolStats.fetchStats(), safetyMode.fetchSafetyStatus()]);
 
 		expect(mockReadContracts).toHaveBeenCalledTimes(1);
-		expect(protocolStats.error?.message).toBe('RPC down');
+		expect(protocolStats.stats).toBe(null);
 		expect(safetyMode.error?.message).toBe('RPC down');
 	});
 

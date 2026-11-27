@@ -6,6 +6,7 @@ import {
 	type TrovesByAccountResponse
 } from '#lib/internals/graphql/index.js';
 import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
+import { poll, BLOCK_TIME_MS } from '#lib/utils/reactive/poll.js';
 import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
 import type { Address, BranchId, Loan } from '#lib/types/index.js';
 import { findOwnerTroves, type OwnerTrove } from '#lib/internals/troves/chainIndex.js';
@@ -297,6 +298,18 @@ class TrovesStore {
 	async fetchLiveData() {
 		if (!this.#borrower) return;
 		await this.#live.fetch({ borrower: this.#borrower as Address });
+	}
+
+	/**
+	 * Read the live figures again once a block while a page shows them: a
+	 * redemption, a liquidation or interest landed by someone else's
+	 * transaction stayed off screen until the page was left. Through
+	 * fetchLiveData, which reads afresh: the live read's last argument can
+	 * carry a chain listing's own reads, and polling it would hand them back.
+	 * Returns the stop.
+	 */
+	watchLiveData(): () => void {
+		return poll(() => void this.fetchLiveData(), BLOCK_TIME_MS);
 	}
 
 	/**

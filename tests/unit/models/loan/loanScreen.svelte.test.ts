@@ -19,6 +19,8 @@ const world = $state({
 	price: 2000 as number | undefined
 });
 const fetchTroves = vi.fn();
+const stopWatching = vi.fn();
+const watchLiveData = vi.fn(() => stopWatching);
 const addTrove = vi.fn();
 const readSurplus = vi.fn();
 const readReceiver = vi.fn();
@@ -41,6 +43,7 @@ vi.mock('#lib/stores/index.js', () => ({
 			return world.loading;
 		},
 		fetchTroves: (...args: unknown[]) => fetchTroves(...args),
+		watchLiveData: () => watchLiveData(),
 		addTrove: (...args: unknown[]) => addTrove(...args)
 	},
 	prices: { getPrice: () => world.price },
@@ -113,6 +116,24 @@ describe('LoanScreen', () => {
 
 			expect(screen.trove?.id).toBe('0:123');
 			expect(screen.view).toMatchObject({ branchId: 0, collateralSymbol: 'ETH', troveId: '123' });
+		});
+
+		// A redemption or liquidation by someone else stayed off screen until
+		// the page was left
+		it('reads the loan’s figures again once a block while it is on screen, and stops when it goes', () => {
+			create();
+			expect(watchLiveData).toHaveBeenCalledTimes(1);
+			expect(stopWatching).not.toHaveBeenCalled();
+
+			destroy?.();
+			destroy = undefined;
+			expect(stopWatching).toHaveBeenCalledTimes(1);
+		});
+
+		it('reads nothing again without a wallet', () => {
+			world.address = undefined;
+			create();
+			expect(watchLiveData).not.toHaveBeenCalled();
 		});
 
 		it('reads the whole account’s loans for the connected wallet, and again when it changes', () => {

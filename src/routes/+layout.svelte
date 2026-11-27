@@ -31,7 +31,7 @@
 		// Start fetching prices, pool stats, and branch status monitors
 		const stopPrices = prices.startAutoRefresh(30000); // 30 seconds
 		const stopPools = pools.startAutoRefresh(60000); // 60 seconds
-		const stopShutdown = shutdown.startAutoRefresh(12000); // 12 seconds, upstream parity
+		const stopShutdown = shutdown.startAutoRefresh(); // once a block, upstream parity
 		const stopSafetyMode = safetyMode.startAutoRefresh(30000); // 30 seconds
 		const stopRpcHealth = rpcHealth.startAutoRefresh(10000); // 10 seconds, upstream parity
 		// A stored RPC for another chain or far behind is dropped, and the page reloads

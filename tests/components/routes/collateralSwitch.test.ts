@@ -113,9 +113,9 @@ describe('switching collateral on a form that stays mounted', () => {
 					shutdown: { isBranchShutdown: () => false },
 					safetyMode: { getBranchTotals: () => null },
 					protocolStats: {
-						loading: false,
-						lastUpdated: new Date(),
-						error: null,
+						bracketsLoading: false,
+						bracketsUpdated: new Date(),
+						bracketsError: null,
 						getDebtInFront: () => null,
 						getAverageInterestRate: () => null,
 						getRateChartData: () => [],

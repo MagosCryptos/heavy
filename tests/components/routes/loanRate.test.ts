@@ -182,14 +182,15 @@ describe('loan rate page', () => {
 						getBranchTotals: (branchId: number) => (branchId === totalsBranch ? branchTotals : null)
 					},
 					protocolStats: {
-						loading: false,
-						lastUpdated: new Date(),
-						error: null,
+						bracketsLoading: false,
+						bracketsUpdated: new Date(),
+						bracketsError: null,
 						// As the stats store does: the debt of brackets under the rate
-						getDebtInFront: (_branch: number, rate: number) =>
+						// The rate is an 18-decimal fraction; the brackets here are percents
+						getDebtInFront: (_branch: number, rate: bigint) =>
 							brackets && {
 								debtInFront: brackets
-									.filter((b) => b.rate < rate)
+									.filter((b) => BigInt(Math.round(b.rate * 10)) * 10n ** 15n < rate)
 									.reduce((sum, b) => sum + b.debt, 0n),
 								branchTotalDebt: brackets.reduce((sum, b) => sum + b.debt, 0n)
 							},

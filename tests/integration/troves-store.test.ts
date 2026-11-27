@@ -5,6 +5,7 @@ import { graphQuery } from '#lib/internals/graphql/index.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
 import type { Trove, TrovesByAccountResponse } from '#lib/internals/graphql/index.js';
 import { parse, print } from 'graphql';
+import { BLOCK_TIME_MS } from '#lib/utils/reactive/poll.js';
 
 // Mock the graphql client
 vi.mock('#lib/internals/graphql/index.js', async (importOriginal) => {
@@ -42,6 +43,16 @@ vi.mock('#lib/internals/troves/unindexed.js', () => ({
 const mockFindTroveById = vi.fn();
 vi.mock('#lib/internals/troves/lookup.js', () => ({
 	findTroveById: (...args: unknown[]) => mockFindTroveById(...args)
+}));
+// The live figures' re-read, ticked by hand
+const polls: { tick: () => void; intervalMs: number; stop: ReturnType<typeof vi.fn> }[] = [];
+vi.mock('#lib/utils/reactive/poll.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/utils/reactive/poll.js')>()),
+	poll: (tick: () => void, intervalMs: number) => {
+		const stop = vi.fn();
+		polls.push({ tick, intervalMs, stop });
+		return stop;
+	}
 }));
 
 function latestTroveData(entireDebt: bigint, entireColl: bigint) {
@@ -382,6 +393,30 @@ describe('TrovesStore', () => {
 
 			expect(troves.troves[0]!.debt).toBe(10_500000000000000000000n);
 			expect(troves.troves[0]!.deposit).toBe(5100000000000000000n);
+		});
+
+		// A redemption, a liquidation or interest someone else's transaction
+		// lands stayed off screen until the page was left
+		it('reads them again once a block while a page watches, until it stops', async () => {
+			mockGetLatestTroveData.mockResolvedValue(
+				latestTroveData(10_000000000000000000000n, 5000000000000000000n)
+			);
+			await loadLoans([mockTrove]);
+
+			const stop = troves.watchLiveData();
+			const watched = polls.at(-1)!;
+			expect(watched.intervalMs).toBe(BLOCK_TIME_MS);
+
+			// Redeemed meanwhile
+			mockGetLatestTroveData.mockResolvedValue(
+				latestTroveData(4_000000000000000000000n, 2000000000000000000n)
+			);
+			watched.tick();
+			await vi.waitFor(() => expect(troves.troves[0]!.debt).toBe(4_000000000000000000000n));
+			expect(troves.troves[0]!.deposit).toBe(2000000000000000000n);
+
+			stop();
+			expect(watched.stop).toHaveBeenCalledTimes(1);
 		});
 
 		it('reads on-chain data per branch and trove', async () => {
@@ -940,6 +975,19 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 	afterEach(() => {
 		troves.clear();
 		vi.mocked(graphQuery).mockReset();
+	});
+
+	// A chain listing hands the live read the reads it was built from: a
+	// re-read must make new ones, not hand those back
+	it('reads the live figures afresh once a block after a chain listing', async () => {
+		await troves.fetchTroves(OWNER);
+		expect(troves.activeTroves[0]!.debt).toBe(9000n * 10n ** 18n);
+
+		troves.watchLiveData();
+		mockGetLatestTroveData.mockResolvedValue(latestTroveData(7000n * 10n ** 18n, 3n * 10n ** 18n));
+		polls.at(-1)!.tick();
+
+		await vi.waitFor(() => expect(troves.activeTroves[0]!.debt).toBe(7000n * 10n ** 18n));
 	});
 
 	// It only set an error, and the account's loans vanished

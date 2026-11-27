@@ -12,9 +12,9 @@ const { statsMock } = vi.hoisted(() => ({
 		getRateChartData: vi.fn(),
 		// The field decides whether to fetch from these rather than from a
 		// local "already tried" flag, so they have to be present on the mock.
-		loading: false,
-		lastUpdated: null as Date | null,
-		error: null as Error | null
+		bracketsLoading: false,
+		bracketsUpdated: null as Date | null,
+		bracketsError: null as Error | null
 	}
 }));
 vi.mock('#lib/stores/index.js', () => ({ protocolStats: statsMock }));
@@ -28,9 +28,9 @@ describe('InterestRateField', () => {
 		statsMock.hasBrackets = false;
 		statsMock.getAverageInterestRate.mockReset().mockReturnValue(null);
 		statsMock.getRateChartData.mockReset().mockReturnValue([]);
-		statsMock.loading = false;
-		statsMock.lastUpdated = null;
-		statsMock.error = null;
+		statsMock.bracketsLoading = false;
+		statsMock.bracketsUpdated = null;
+		statsMock.bracketsError = null;
 	});
 
 	it('renders with label', () => {
@@ -238,7 +238,7 @@ describe('InterestRateField', () => {
 
 	it('does not refetch while a stats fetch is already in flight', () => {
 		statsMock.getDebtInFront.mockReturnValue(null);
-		statsMock.loading = true;
+		statsMock.bracketsLoading = true;
 
 		const target = document.createElement('div');
 		const component = mount(InterestRateField, {
@@ -256,7 +256,7 @@ describe('InterestRateField', () => {
 		// Brackets genuinely empty for this branch, but the store has loaded —
 		// there is nothing to gain from asking again.
 		statsMock.getDebtInFront.mockReturnValue(null);
-		statsMock.lastUpdated = new Date();
+		statsMock.bracketsUpdated = new Date();
 
 		const target = document.createElement('div');
 		const component = mount(InterestRateField, {
@@ -275,7 +275,7 @@ describe('InterestRateField', () => {
 		// "tried" flag, so the readouts stayed silently absent for the life of the
 		// page — nothing shown, and no way back.
 		statsMock.getDebtInFront.mockReturnValue(null);
-		statsMock.error = new Error('Subgraph error: request failed');
+		statsMock.bracketsError = new Error('Subgraph error: request failed');
 
 		const target = document.createElement('div');
 		const component = mount(InterestRateField, {
@@ -308,7 +308,7 @@ describe('InterestRateField', () => {
 		});
 		statsMock.hasBrackets = true;
 		// A background refresh failed, but the readouts still have what they need.
-		statsMock.error = new Error('Subgraph error: request failed');
+		statsMock.bracketsError = new Error('Subgraph error: request failed');
 
 		const target = document.createElement('div');
 		const component = mount(InterestRateField, {
