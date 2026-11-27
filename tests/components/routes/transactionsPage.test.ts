@@ -1,0 +1,117 @@
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { mount, unmount, flushSync } from 'svelte';
+import type { TxRequest } from '#lib/transactions/types.js';
+
+/**
+ * /transactions shows the flow the modal shows. A flow whose terms are spent
+ * offered Retry here, which does nothing for one, and the held message said
+ * "a transaction" however many were waiting.
+ */
+
+const mocks = vi.hoisted(() => ({
+	waiting: 0,
+	back: () => {}
+}));
+
+vi.mock('@wagmi/core', () => ({
+	waitForTransactionReceipt: () => new Promise<never>(() => {}),
+	getTransactionReceipt: vi.fn(),
+	getBlockNumber: vi.fn().mockResolvedValue(0n)
+}));
+vi.mock('#lib/internals/web3/index.js', () => ({
+	wagmiConfig: {},
+	waitForSafeTransaction: vi.fn(),
+	isSafeAccount: async () => false,
+	readWaitingTransactionCount: async () => mocks.waiting,
+	noteMinedTransaction: vi.fn()
+}));
+vi.mock('#lib/stores/index.js', () => ({
+	wallet: {
+		address: '0x1234',
+		chainId: 1,
+		onContextChange: () => () => {},
+		fetchEthBalance: () => Promise.resolve()
+	}
+}));
+
+const { default: Page } = await import('../../../src/routes/transactions/+page.svelte');
+const { txContext } = await import('#lib/transactions/context.svelte.js');
+const { QuoteMovedError } = await import('#lib/transactions/errors.js');
+
+const request = { flowId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
+
+let component: ReturnType<typeof mount> | null = null;
+
+function render() {
+	const target = document.createElement('div');
+	document.body.appendChild(target);
+	component = mount(Page, { target });
+	flushSync();
+	return target;
+}
+
+function buttons(target: HTMLElement) {
+	return [...target.querySelectorAll('button')].map((el) => el.textContent?.trim());
+}
+
+function start(execute: () => Promise<`0x${string}`>) {
+	void txContext.startFlow(request, {
+		title: 'Close Loan',
+		getSteps: async () => [{ id: 's1', label: 'Close', execute }],
+		getSuccessMessage: () => 'done'
+	});
+}
+
+afterEach(() => {
+	if (component) unmount(component);
+	component = null;
+	document.body.innerHTML = '';
+	txContext.dismiss();
+	mocks.waiting = 0;
+});
+
+describe('/transactions', () => {
+	it('offers Retry for a failure the same terms can still get past', async () => {
+		start(() => Promise.reject(new Error('User rejected the request.')));
+		const target = render();
+
+		await vi.waitFor(() => expect(buttons(target)).toContain('Retry'));
+		expect(buttons(target)).not.toContain('Start again');
+	});
+
+	it('offers Start again, and no Retry, for a flow whose terms are spent', async () => {
+		start(() => Promise.reject(new QuoteMovedError('The price moved.')));
+		const target = render();
+
+		await vi.waitFor(() => expect(buttons(target)).toContain('Start again'));
+		expect(buttons(target)).not.toContain('Retry');
+	});
+
+	it('goes back to the form on Start again, the flow dropped', async () => {
+		const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
+		start(() => Promise.reject(new QuoteMovedError('The price moved.')));
+		const target = render();
+		await vi.waitFor(() => expect(buttons(target)).toContain('Start again'));
+
+		[...target.querySelectorAll('button')]
+			.find((el) => el.textContent?.trim() === 'Start again')!
+			.click();
+		flushSync();
+
+		expect(txContext.flow).toBe(null);
+		expect(back).toHaveBeenCalledTimes(1);
+		back.mockRestore();
+	});
+
+	it('says how many transactions a held flow waits behind', async () => {
+		mocks.waiting = 3;
+		start(() => Promise.resolve(('0x' + '1'.repeat(64)) as `0x${string}`));
+		const target = render();
+
+		await vi.waitFor(() => expect(txContext.isHeld).toBe(true));
+		flushSync();
+		expect(target.textContent).toContain(
+			'3 transactions from this account are still waiting to be mined'
+		);
+	});
+});

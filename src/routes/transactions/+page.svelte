@@ -16,6 +16,12 @@
 	const isMining = $derived(txContext.isMining);
 	const isReview = $derived(txContext.isReview);
 	const isHeld = $derived(txContext.isHeld);
+
+	// Its terms are spent, so the form builds it again from what it holds
+	function startAgain() {
+		txContext.dismiss();
+		window.history.back();
+	}
 </script>
 
 <Screen title="Transaction" subtitle={flow?.title ?? 'No active transaction'}>
@@ -27,11 +33,17 @@
 				<div class="status success">{flow.successMessage ?? 'Transaction completed.'}</div>
 			{:else if hasError}
 				<div class="status error">{flow.error ?? 'Transaction failed.'}</div>
-				<Button variant="primary" onclick={() => txContext.retry()}>Retry</Button>
+				{#if flow.needsRestart}
+					<Button variant="primary" onclick={startAgain}>Start again</Button>
+				{:else}
+					<Button variant="primary" onclick={() => txContext.retry()}>Retry</Button>
+				{/if}
 			{:else if isHeld}
 				<div class="status pending">
-					A transaction from this account is still waiting to be mined. Choose in the transaction
-					dialog whether to send this one behind it.
+					{flow.waiting === 1
+						? 'A transaction from this account is still waiting to be mined.'
+						: `${flow.waiting} transactions from this account are still waiting to be mined.`}
+					Choose in the transaction dialog whether to send this one behind it.
 				</div>
 			{:else if isReview}
 				<div class="status pending">Check the figures in the transaction dialog, then confirm.</div>
