@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
-import Tabs from '#lib/components/ui/Tabs.svelte';
+import Tabs, { tabPanel } from '#lib/components/ui/Tabs.svelte';
 
 describe('Tabs', () => {
 	const tabs = [
@@ -227,6 +227,21 @@ describe('Tabs and their panel', () => {
 		const buttons = [...target.querySelectorAll('[role="tab"]')];
 		expect(buttons.map((b) => b.id)).toEqual(['pool-tab-deposit', 'pool-tab-withdraw']);
 		expect(buttons.every((b) => b.getAttribute('aria-controls') === 'pool')).toBe(true);
+
+		unmount(component);
+	});
+
+	it('labels the panel tabPanel describes by the selected tab', () => {
+		const target = document.createElement('div');
+		const component = mount(Tabs, { target, props: { tabs, active: 'withdraw', panelId: 'pool' } });
+
+		const panel = tabPanel('pool', 'withdraw');
+		const labelledBy = [...target.querySelectorAll('[role="tab"]')].find(
+			(b) => b.id === panel['aria-labelledby']
+		);
+		expect(labelledBy?.getAttribute('aria-selected')).toBe('true');
+		expect(target.querySelector('[role="tab"]')!.getAttribute('aria-controls')).toBe(panel.id);
+		expect(panel.role).toBe('tabpanel');
 
 		unmount(component);
 	});

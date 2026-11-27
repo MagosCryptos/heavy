@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { AmountInput, RiskAcknowledgment } from '#lib/components/forms/index.js';
 	import { Amount, RiskBadge, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
-	import { Button, Tabs, Alert } from '#lib/components/ui/index.js';
+	import { Button, Tabs, tabPanel, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { wallet } from '#lib/stores/index.js';
 	import { getLoanContext } from '../+layout.svelte';
@@ -11,6 +11,7 @@
 
 	const loanContext = getLoanContext();
 	const form = new AdjustLoanForm(() => loanContext);
+	const panelId = $props.id();
 	const submit = new FlowAction();
 
 	const modeTabs = [
@@ -43,16 +44,11 @@
 			tabs={modeTabs}
 			active={form.mode}
 			onchange={(id) => (form.mode = id as 'add' | 'remove')}
-			panelId="colldebt-panel"
+			{panelId}
 		/>
 	</div>
 
-	<div
-		class="inputs"
-		id="colldebt-panel"
-		role="tabpanel"
-		aria-labelledby="colldebt-panel-tab-{form.mode}"
-	>
+	<div class="inputs" {...tabPanel(panelId, form.mode)}>
 		<AmountInput
 			bind:value={form.collateralAmount}
 			symbol={form.loan.collateralSymbol}

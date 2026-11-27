@@ -307,6 +307,42 @@ describe('shutdown redemption page', () => {
 	);
 
 	it(
+		"shows a branch's redemption as the panel of its tab",
+		async () => {
+			shutdownBranches = [
+				{ branchId: 1, symbol: 'WSTETH' },
+				{ branchId: 2, symbol: 'RETH' }
+			];
+			const target = await mountPage();
+			const tab = (name: string) =>
+				[...target.querySelectorAll<HTMLElement>('[role="tab"]')].find(
+					(el) => el.textContent?.trim() === name
+				)!;
+			const panel = () => target.querySelector<HTMLElement>('[role="tabpanel"]');
+
+			await vi.waitFor(() => expect(panel()?.textContent).toContain('Redeem Amount'));
+			expect(tab('wstETH').getAttribute('aria-controls')).toBe(panel()!.id);
+			expect(panel()!.getAttribute('aria-labelledby')).toBe(tab('wstETH').id);
+
+			tab('rETH').click();
+			await vi.waitFor(() => expect(panel()!.getAttribute('aria-labelledby')).toBe(tab('rETH').id));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'shows a lone shut-down branch without tabs, so its redemption is no tab panel',
+		async () => {
+			const target = await mountPage();
+			await vi.waitFor(() => expect(target.textContent).toContain('Redeem Amount'));
+
+			expect(target.querySelector('[role="tab"]')).toBeNull();
+			expect(target.querySelector('[role="tabpanel"]')).toBeNull();
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
 		'describes a redemption that could not start without the raw transport error',
 		async () => {
 			const { HttpRequestError } = await import('viem');

@@ -7,5 +7,5 @@ export { default as Input } from './Input.svelte';
 export { default as LoadingSpinner } from './LoadingSpinner.svelte';
 export { default as Modal } from './Modal.svelte';
 export { default as Slider } from './Slider.svelte';
-export { default as Tabs } from './Tabs.svelte';
+export { default as Tabs, tabPanel } from './Tabs.svelte';
 export { default as TokenIcon } from './TokenIcon.svelte';

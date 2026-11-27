@@ -5,7 +5,7 @@
 	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { AmountInput } from '#lib/components/forms/index.js';
 	import { Amount, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
-	import { Button, Tabs, TokenIcon, Alert } from '#lib/components/ui/index.js';
+	import { Button, Tabs, tabPanel, TokenIcon, Alert } from '#lib/components/ui/index.js';
 	import { wallet, sbold } from '#lib/stores/index.js';
 	import { isSboldEnabled } from '#lib/models/facts/deployment.js';
 	import {
@@ -43,6 +43,7 @@
 	});
 
 	let activeTab = $state('deposit');
+	const panelId = $props.id();
 	let depositAmount = $state('');
 	let redeemAmount = $state('');
 	const submit = new FlowAction();
@@ -219,15 +220,10 @@
 
 		<!-- Action Panel -->
 		<div class="action-panel">
-			<Tabs {tabs} bind:active={activeTab} panelId="sbold-panel" />
+			<Tabs {tabs} bind:active={activeTab} {panelId} />
 
 			{#if activeTab === 'deposit'}
-				<div
-					class="action-content"
-					id="sbold-panel"
-					role="tabpanel"
-					aria-labelledby="sbold-panel-tab-{activeTab}"
-				>
+				<div class="action-content" {...tabPanel(panelId, activeTab)}>
 					<AmountInput
 						bind:value={depositAmount}
 						symbol="BOLD"
@@ -309,12 +305,7 @@
 					{/if}
 				</div>
 			{:else if activeTab === 'redeem'}
-				<div
-					class="action-content"
-					id="sbold-panel"
-					role="tabpanel"
-					aria-labelledby="sbold-panel-tab-{activeTab}"
-				>
+				<div class="action-content" {...tabPanel(panelId, activeTab)}>
 					<AmountInput
 						bind:value={redeemAmount}
 						symbol="sBOLD"

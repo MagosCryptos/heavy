@@ -3,7 +3,7 @@
 	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { AmountInput } from '#lib/components/forms/index.js';
 	import { Amount } from '#lib/components/display/index.js';
-	import { Button, Alert, Tabs } from '#lib/components/ui/index.js';
+	import { Button, Alert, Tabs, tabPanel } from '#lib/components/ui/index.js';
 	import { TroveSelectionTable } from '#lib/components/redemption/index.js';
 	import { wallet, prices, shutdown } from '#lib/stores/index.js';
 	import { txContext, FlowAction, urgentRedemptionFlow } from '#lib/transactions/index.js';
@@ -25,6 +25,8 @@
 			shutdown.branchesInShutdown[0] ??
 			null
 	);
+	const activeTab = $derived(String(activeBranch?.branchId ?? ''));
+	const panelId = $props.id();
 	const branchTabs = $derived(
 		shutdown.branchesInShutdown.map((b) => ({
 			id: String(b.branchId),
@@ -87,155 +89,153 @@
 			{/if}
 		{:else}
 			{#if branchTabs.length > 1}
-				<Tabs
-					tabs={branchTabs}
-					active={String(activeBranch?.branchId ?? '')}
-					onchange={handleBranchChange}
+				<Tabs tabs={branchTabs} active={activeTab} onchange={handleBranchChange} {panelId} />
+			{/if}
+
+			<div class="branch-panel" {...branchTabs.length > 1 ? tabPanel(panelId, activeTab) : {}}>
+				<AmountInput
+					bind:value={urgent.input.text}
+					symbol="BOLD"
+					label="Redeem Amount"
+					maxValue={urgent.input.max}
+					error={urgent.input.error(urgent.selection.actualBoldToRedeem)}
 				/>
-			{/if}
 
-			<AmountInput
-				bind:value={urgent.input.text}
-				symbol="BOLD"
-				label="Redeem Amount"
-				maxValue={urgent.input.max}
-				error={urgent.input.error(urgent.selection.actualBoldToRedeem)}
-			/>
-
-			{#if urgent.trovesState === 'error' && urgent.troves.length === 0}
-				<Alert variant="warning" title="Troves Unavailable">
-					The redeemable troves of this branch could not be fetched. Redemptions are disabled until
-					the list is available.
-				</Alert>
-			{:else if urgent.troves.length === 0 && urgent.trovesState === 'loading'}
-				<span class="hint">Loading redeemable troves…</span>
-			{:else if urgent.troves.length === 0}
-				<Alert variant="info" title="Nothing to Redeem">
-					No troves with outstanding debt were found on the {displaySymbol} branch.
-				</Alert>
-			{/if}
-
-			{#if urgent.price === 0n && activeBranch !== null && urgent.troves.length > 0}
-				<!-- Without a price every trove absorbs nothing, which read as
-				     "only 0 BOLD can be redeemed" and $0.00 received -->
-				{#if prices.loading}
-					<span class="hint">Loading the {displaySymbol} price…</span>
-				{:else}
-					<Alert variant="warning" title="Price Unavailable">
-						The {displaySymbol} price could not be loaded, so the redemption can't be quoted. Redemptions
-						are disabled until it loads.
+				{#if urgent.trovesState === 'error' && urgent.troves.length === 0}
+					<Alert variant="warning" title="Troves Unavailable">
+						The redeemable troves of this branch could not be fetched. Redemptions are disabled
+						until the list is available.
+					</Alert>
+				{:else if urgent.troves.length === 0 && urgent.trovesState === 'loading'}
+					<span class="hint">Loading redeemable troves…</span>
+				{:else if urgent.troves.length === 0}
+					<Alert variant="info" title="Nothing to Redeem">
+						No troves with outstanding debt were found on the {displaySymbol} branch.
 					</Alert>
 				{/if}
-			{:else if urgent.selection.isAmountCapped && urgent.input.amount > 0n && urgent.troves.length > 0}
-				<Alert variant="info" title="Amount Capped">
-					Only <Amount value={actualBoldDisplay} decimals={2} /> BOLD can be redeemed against the
-					{urgent.troves.length} redeemable troves of this branch. The remainder can be redeemed in a
-					follow-up transaction.
-				</Alert>
-			{/if}
 
-			{#if urgent.input.amount > 0n && urgent.selection.selectedTroves.length > 0 && urgent.price > 0n}
-				<div class="summary">
-					<h3 class="summary-title">Redemption Summary</h3>
-
-					<div class="summary-row">
-						<span class="summary-label">BOLD redeemed</span>
-						<span class="summary-value">
-							<Amount value={actualBoldDisplay} decimals={2} /> BOLD
-						</span>
-					</div>
-
-					<div class="summary-row">
-						<span class="summary-label">You will receive</span>
-						<span class="summary-value">
-							<Amount value={collateralDisplay} decimals={6} />
-							{payoutSymbol}
-							<span class="summary-usd">${(collateralDisplay * usdPrice).toFixed(2)}</span>
-						</span>
-					</div>
-
-					<div class="summary-row">
-						<span class="summary-label">Included 2% bonus</span>
-						<span class="summary-value">
-							<Amount value={bonusDisplay} decimals={6} />
-							{payoutSymbol}
-						</span>
-					</div>
-
-					<div class="summary-row">
-						<span class="summary-label">
-							Minimum received ({urgent.slippage.percent}% slippage)
-						</span>
-						<span class="summary-value">
-							<Amount value={minCollateralDisplay} decimals={6} />
-							{payoutSymbol}
-						</span>
-					</div>
-
-					<div class="summary-row">
-						<span class="summary-label">Troves redeemed against</span>
-						<span class="summary-value">{urgent.selection.selectedTroves.length}</span>
-					</div>
-
-					{#if payoutSymbol === 'WETH'}
-						<span class="summary-note">
-							WETH is wrapped ether: an ERC-20 token worth the same as ETH.
-						</span>
+				{#if urgent.price === 0n && activeBranch !== null && urgent.troves.length > 0}
+					<!-- Without a price every trove absorbs nothing, which read as
+					     "only 0 BOLD can be redeemed" and $0.00 received -->
+					{#if prices.loading}
+						<span class="hint">Loading the {displaySymbol} price…</span>
+					{:else}
+						<Alert variant="warning" title="Price Unavailable">
+							The {displaySymbol} price could not be loaded, so the redemption can't be quoted. Redemptions
+							are disabled until it loads.
+						</Alert>
 					{/if}
-				</div>
-			{/if}
+				{:else if urgent.selection.isAmountCapped && urgent.input.amount > 0n && urgent.troves.length > 0}
+					<Alert variant="info" title="Amount Capped">
+						Only <Amount value={actualBoldDisplay} decimals={2} /> BOLD can be redeemed against the
+						{urgent.troves.length} redeemable troves of this branch. The remainder can be redeemed in
+						a follow-up transaction.
+					</Alert>
+				{/if}
 
-			<div class="settings-row">
-				<label class="setting">
-					<span class="setting-label">Max slippage</span>
-					<span class="setting-control">
+				{#if urgent.input.amount > 0n && urgent.selection.selectedTroves.length > 0 && urgent.price > 0n}
+					<div class="summary">
+						<h3 class="summary-title">Redemption Summary</h3>
+
+						<div class="summary-row">
+							<span class="summary-label">BOLD redeemed</span>
+							<span class="summary-value">
+								<Amount value={actualBoldDisplay} decimals={2} /> BOLD
+							</span>
+						</div>
+
+						<div class="summary-row">
+							<span class="summary-label">You will receive</span>
+							<span class="summary-value">
+								<Amount value={collateralDisplay} decimals={6} />
+								{payoutSymbol}
+								<span class="summary-usd">${(collateralDisplay * usdPrice).toFixed(2)}</span>
+							</span>
+						</div>
+
+						<div class="summary-row">
+							<span class="summary-label">Included 2% bonus</span>
+							<span class="summary-value">
+								<Amount value={bonusDisplay} decimals={6} />
+								{payoutSymbol}
+							</span>
+						</div>
+
+						<div class="summary-row">
+							<span class="summary-label">
+								Minimum received ({urgent.slippage.percent}% slippage)
+							</span>
+							<span class="summary-value">
+								<Amount value={minCollateralDisplay} decimals={6} />
+								{payoutSymbol}
+							</span>
+						</div>
+
+						<div class="summary-row">
+							<span class="summary-label">Troves redeemed against</span>
+							<span class="summary-value">{urgent.selection.selectedTroves.length}</span>
+						</div>
+
+						{#if payoutSymbol === 'WETH'}
+							<span class="summary-note">
+								WETH is wrapped ether: an ERC-20 token worth the same as ETH.
+							</span>
+						{/if}
+					</div>
+				{/if}
+
+				<div class="settings-row">
+					<label class="setting">
+						<span class="setting-label">Max slippage</span>
+						<span class="setting-control">
+							<input
+								type="number"
+								min={urgent.slippageRange.min}
+								max={urgent.slippageRange.max}
+								step="0.1"
+								bind:value={urgent.slippagePercent}
+							/>
+							<span class="setting-unit">%</span>
+						</span>
+					</label>
+
+					<label class="setting">
+						<span class="setting-label">Select troves manually</span>
 						<input
-							type="number"
-							min={urgent.slippageRange.min}
-							max={urgent.slippageRange.max}
-							step="0.1"
-							bind:value={urgent.slippagePercent}
+							type="checkbox"
+							checked={urgent.manual}
+							onchange={() => (urgent.manual ? urgent.exitManual() : urgent.enterManual())}
 						/>
-						<span class="setting-unit">%</span>
-					</span>
-				</label>
+					</label>
+				</div>
 
-				<label class="setting">
-					<span class="setting-label">Select troves manually</span>
-					<input
-						type="checkbox"
-						checked={urgent.manual}
-						onchange={() => (urgent.manual ? urgent.exitManual() : urgent.enterManual())}
+				{#if urgent.manual}
+					<TroveSelectionTable
+						troves={urgent.sortedTroves}
+						symbol={displaySymbol}
+						selected={urgent.selected}
 					/>
-				</label>
+				{/if}
+
+				{#if submit.error}
+					<Alert variant="error" title="Redemption Not Started">
+						{submit.error}
+					</Alert>
+				{/if}
+
+				{#if !wallet.isConnected}
+					<ConnectWalletButton />
+				{:else}
+					<Button
+						variant="primary"
+						size="lg"
+						disabled={!urgent.isValid || submit.isSubmitting}
+						onclick={handleRedeem}
+					>
+						{submit.isSubmitting ? 'Processing...' : 'Redeem BOLD'}
+					</Button>
+				{/if}
 			</div>
-
-			{#if urgent.manual}
-				<TroveSelectionTable
-					troves={urgent.sortedTroves}
-					symbol={displaySymbol}
-					selected={urgent.selected}
-				/>
-			{/if}
-
-			{#if submit.error}
-				<Alert variant="error" title="Redemption Not Started">
-					{submit.error}
-				</Alert>
-			{/if}
-
-			{#if !wallet.isConnected}
-				<ConnectWalletButton />
-			{:else}
-				<Button
-					variant="primary"
-					size="lg"
-					disabled={!urgent.isValid || submit.isSubmitting}
-					onclick={handleRedeem}
-				>
-					{submit.isSubmitting ? 'Processing...' : 'Redeem BOLD'}
-				</Button>
-			{/if}
 		{/if}
 	</div>
 </Screen>
@@ -246,6 +246,12 @@
 		flex-direction: column;
 		gap: var(--space-24);
 		max-width: 640px;
+	}
+
+	.branch-panel {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-24);
 	}
 
 	.hint {

@@ -1,3 +1,18 @@
+<script lang="ts" module>
+	/**
+	 * The attributes of the element that shows the active tab's content: spread
+	 * them on it, with the `panelId` the Tabs were given, and the tab that names
+	 * it is the one its screen reader label comes from.
+	 */
+	export function tabPanel(panelId: string, active: string) {
+		return { id: panelId, role: 'tabpanel', 'aria-labelledby': tabId(panelId, active) } as const;
+	}
+
+	function tabId(panelId: string, tab: string) {
+		return `${panelId}-tab-${tab}`;
+	}
+</script>
+
 <script lang="ts">
 	interface Tab {
 		id: string;
@@ -9,9 +24,8 @@
 		active?: string;
 		onchange?: (tabId: string) => void;
 		/**
-		 * The id of the element that shows the active tab's content. It carries
-		 * role="tabpanel" and aria-labelledby="{panelId}-tab-{active tab id}",
-		 * which is the id each tab is given here.
+		 * The id of the element that shows the active tab's content (`$props.id()`
+		 * in the page), which spreads `tabPanel(panelId, active)` on it
 		 */
 		panelId?: string;
 	}
@@ -55,7 +69,7 @@
 			class="tab"
 			class:active={tab.id === active}
 			role="tab"
-			id={panelId ? `${panelId}-tab-${tab.id}` : undefined}
+			id={panelId ? tabId(panelId, tab.id) : undefined}
 			aria-controls={panelId}
 			aria-selected={tab.id === active}
 			tabindex={tab.id === active || (!hasActiveTab && i === 0) ? 0 : -1}

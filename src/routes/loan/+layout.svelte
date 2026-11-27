@@ -12,7 +12,14 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
-	import { Tabs, TokenIcon, Alert, Button, LoadingSpinner } from '#lib/components/ui/index.js';
+	import {
+		Tabs,
+		tabPanel,
+		TokenIcon,
+		Alert,
+		Button,
+		LoadingSpinner
+	} from '#lib/components/ui/index.js';
 	import { Amount, RiskBadge, StalePriceNote, TokenAmount } from '#lib/components/display/index.js';
 	import { ChainListedLoans } from '#lib/components/loans/index.js';
 	import { troves, protocolStats, wallet } from '#lib/stores/index.js';
@@ -27,6 +34,7 @@
 	let { children }: { children: Snippet } = $props();
 
 	const screen = new LoanScreen(() => page.url);
+	const panelId = $props.id();
 	setLoanContext(screen);
 
 	// Interest-rate brackets feed the redemption-risk badge; the loan page can
@@ -342,22 +350,12 @@
 		<!-- Tab Navigation (hidden on shutdown branches: close is the only action) -->
 		{#if !screen.isShutdown}
 			<div class="tab-container">
-				<Tabs
-					tabs={screen.tabs}
-					active={screen.currentTab}
-					onchange={handleTabChange}
-					panelId="loan-panel"
-				/>
+				<Tabs tabs={screen.tabs} active={screen.currentTab} onchange={handleTabChange} {panelId} />
 			</div>
 		{/if}
 
 		<!-- Tab Content -->
-		<div
-			class="tab-content"
-			id="loan-panel"
-			role={screen.isShutdown ? undefined : 'tabpanel'}
-			aria-labelledby={screen.isShutdown ? undefined : `loan-panel-tab-${screen.currentTab}`}
-		>
+		<div class="tab-content" {...screen.isShutdown ? {} : tabPanel(panelId, screen.currentTab)}>
 			{@render children()}
 		</div>
 	{/if}

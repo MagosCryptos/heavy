@@ -13,7 +13,7 @@
 		ValueUpdate
 	} from '#lib/components/display/index.js';
 	import { EarnPositionsError } from '#lib/components/earn/index.js';
-	import { Button, Tabs, Checkbox, Alert } from '#lib/components/ui/index.js';
+	import { Button, Tabs, tabPanel, Checkbox, Alert } from '#lib/components/ui/index.js';
 	import { wallet, positions, liquityStats, pools } from '#lib/stores/index.js';
 	import {
 		txContext,
@@ -67,6 +67,7 @@
 	});
 
 	let activeTab = $state('deposit');
+	const panelId = $props.id();
 	let depositAmount = $state('');
 	let withdrawAmount = $state('');
 	const submit = new FlowAction();
@@ -283,15 +284,10 @@
 		</div>
 
 		<div class="pool-actions">
-			<Tabs {tabs} bind:active={activeTab} panelId="pool-panel" />
+			<Tabs {tabs} bind:active={activeTab} {panelId} />
 
 			{#if activeTab === 'deposit'}
-				<div
-					class="action-panel"
-					id="pool-panel"
-					role="tabpanel"
-					aria-labelledby="pool-panel-tab-{activeTab}"
-				>
+				<div class="action-panel" {...tabPanel(panelId, activeTab)}>
 					<AmountInput
 						bind:value={depositAmount}
 						maxValue={boldBalance.current !== null ? formatEther(boldBalance.current) : ''}
@@ -320,12 +316,7 @@
 					{/if}
 				</div>
 			{:else if activeTab === 'withdraw'}
-				<div
-					class="action-panel"
-					id="pool-panel"
-					role="tabpanel"
-					aria-labelledby="pool-panel-tab-{activeTab}"
-				>
+				<div class="action-panel" {...tabPanel(panelId, activeTab)}>
 					<AmountInput
 						bind:value={withdrawAmount}
 						symbol="BOLD"
@@ -364,12 +355,7 @@
 					{/if}
 				</div>
 			{:else if activeTab === 'claim'}
-				<div
-					class="action-panel"
-					id="pool-panel"
-					role="tabpanel"
-					aria-labelledby="pool-panel-tab-{activeTab}"
-				>
+				<div class="action-panel" {...tabPanel(panelId, activeTab)}>
 					<div class="claim-info">
 						<span class="claim-label">Available to Claim</span>
 						<!-- No position means not loaded or not readable, which isn't a zero -->
@@ -396,12 +382,7 @@
 					{/if}
 				</div>
 			{:else if activeTab === 'compound'}
-				<div
-					class="action-panel"
-					id="pool-panel"
-					role="tabpanel"
-					aria-labelledby="pool-panel-tab-{activeTab}"
-				>
+				<div class="action-panel" {...tabPanel(panelId, activeTab)}>
 					<div class="compound-info">
 						<span class="claim-label">Available to Compound</span>
 						{#if userPosition}
