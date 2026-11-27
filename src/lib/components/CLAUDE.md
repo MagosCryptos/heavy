@@ -1,0 +1,12 @@
+# Components (`src/lib/components/`)
+
+- `ui/` - Base components (Button, Input, Modal, Tabs, Slider, etc.). `Icon` draws every icon: a new inline `<svg>` elsewhere fails `tests/unit/architecture/icons.test.ts`
+- `forms/` - Form inputs (AmountInput, CollateralSelector, InterestRateField). The models behind the forms are in `src/lib/models/` (below)
+- `layout/` - App shell (AppShell, TopBar, BottomBar, Screen, WalletMenu, ConnectWalletButton, FramedNotice, which replaces the app inside another site's frame), the Data sources modal (DataSourcesModal), and the footer's About modal: the build, its data sources, the services that receive the wallet address, and every configured contract, with URLs shown and copied by origin only (`#lib/models/facts/environment.ts`), since they carry API keys
+- `display/` - Data display (Amount, TokenAmount, PositionCard, RiskBadge). `StatCard` is the label-and-value card; it was drawn on three pages before
+- `transactions/` - Transaction UI (TxModal, TxStepList)
+- `governance/` - Voting components
+- `delegation/` - Batch manager delegation
+- `banners/` - Shutdown, safety-mode, oracle-failure, redemption-shielded, data-source, IPFS-path, legacy and Liquity V1 banners
+- `loans/` - `ChainListedLoans`, shown when loans came from the chain because the subgraph failed or is behind it, with a field to add a missing one by id
+- `earn/`, `redemption/`, `stake/` - Load-failure alerts, redeem trove selection, stake action form

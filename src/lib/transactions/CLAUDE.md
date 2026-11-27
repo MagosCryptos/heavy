@@ -1,0 +1,13 @@
+# Transaction System (`src/lib/transactions/`)
+
+Multi-step transaction flows with approval handling:
+
+- `types.ts` - Request/response types for all flows (borrow, repay, stake, etc.)
+- `context.svelte.ts` - Global transaction state manager. `executeSteps` is `runStep`, `resumeStep` and `submitStep`; the decisions are pure functions with their own tests: what to do with a step that already has a transaction and what a Safe's execution receipt means (`stepResume.ts`, with `findSafeExecution` in `web3/wallet/safeExecution.ts`), and whether a replacement still does the step's work (`judgeReplacement` in `mining.ts`, which also waits for the receipt)
+- `flows/` - One module per kind of flow (`openBorrow`, `adjustTrove`, `closeTrove`, `earnDeposit`, `earnWithdraw`, `stake`, `leverage`, `governance`, `sbold`, etc.), each exporting its flows as constants named for the request's `flowId` (`openBorrowFlow`). `defineFlow` (`defineFlow.ts`) fixes a flow's request type: its steps, success message and links all take the request `startFlow` was given, so `startFlow` accepts a flow only with the kind of request it was written for (`tests/unit/transactions/flowBinding.types.ts`), and a flow must say where Back leads (success leads to the dashboard unless it says otherwise)
+- `write.ts` - `sendChecked`; `errors.ts` / `startError.ts` - `describeTxError` and `describeFlowStartError`, which turn a revert or a failure to build the steps into text
+- `flowAction.svelte.ts` - `FlowAction`: a form's submit (see Key Patterns)
+- `allocationArgs.ts` - The three lists `allocateLQTY` takes, one entry per initiative at the same position, built from `InitiativeAllocation` records (an initiative, `for` or `against`, an amount): a request and an unstake's re-vote carry the records, never the lists, so they can't differ in length, and an allocation of 0 (which the contract rejects as "voting nothing") is left out
+- A flow's `invalidates` - Which kinds of data (`DataTag`: balances, loans, branches, earn, stake, sbold, legacy) the flow changes; `defineFlow` requires it, so a flow added without it fails `bun run check`. `txContext` invalidates them when the flow succeeds (see Starting a Flow)
+- `approvals.ts` - `approvalSteps`: the step that approves a spender for exactly the amount the next step spends, or none when the allowance already covers it
+- `permit.ts` - EIP-2612 permit signing. Staking LQTY from a plain account (no code, or an EIP-7702 delegation: `isPlainAccount` in `web3/wallet/safe.ts`) is one "Sign & stake" step, `depositLQTYViaPermit`; other accounts, and a wallet whose signature LQTY can't check, deploy the proxy, approve and stake
