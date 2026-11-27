@@ -30,6 +30,7 @@ import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
 import { registerAccountStore } from './accountStores.js';
 import { wallet } from './wallet.svelte.js';
 import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
+import { poll } from '#lib/utils/reactive/poll.js';
 
 // Initiatives the user has ever allocated to (lowercased): these stay
 // visible even when unregistered so the votes can still be cleared
@@ -211,11 +212,10 @@ class GovernanceStore {
 	 * the epoch countdown tick live. Returns a cleanup that stops it.
 	 */
 	startClock(): () => void {
-		this.nowSec = Math.floor(Date.now() / 1000);
-		const interval = setInterval(() => {
-			this.nowSec = Math.floor(Date.now() / 1000);
-		}, CLOCK_TICK_MS);
-		return () => clearInterval(interval);
+		const tick = () => (this.nowSec = Math.floor(Date.now() / 1000));
+		tick();
+		// Not while the tab is hidden; at once on its return
+		return poll(tick, CLOCK_TICK_MS);
 	}
 
 	// Fetch all initiatives with their metadata, as the account sees them

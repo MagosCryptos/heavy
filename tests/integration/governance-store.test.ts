@@ -382,6 +382,30 @@ describe('GovernanceStore Integration', () => {
 			expect(governance.period).toBe('voting'); // 100000 < 518400 (cutoff)
 		});
 
+		// A hidden tab ticked once a second for nothing
+		it('stands still while the tab is hidden, and catches up when it shows again', async () => {
+			vi.useFakeTimers();
+			let hidden = false;
+			Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+			try {
+				const { governance } = await import('#lib/stores/governance.svelte.js');
+				const stop = governance.startClock();
+				const started = governance.nowSec;
+
+				hidden = true;
+				vi.advanceTimersByTime(10_000);
+				expect(governance.nowSec).toBe(started);
+
+				hidden = false;
+				document.dispatchEvent(new Event('visibilitychange'));
+				expect(governance.nowSec).toBe(started + 10);
+				stop();
+			} finally {
+				Reflect.deleteProperty(document, 'hidden');
+				vi.useRealTimers();
+			}
+		});
+
 		// The period was read once per fetch, so a page left open across day 6
 		// kept voting open and the cutoff guard off
 		it('turns to the cutoff when the clock crosses day 6, without a refetch', async () => {

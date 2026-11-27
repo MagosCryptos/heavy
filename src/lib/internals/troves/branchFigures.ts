@@ -50,14 +50,12 @@ async function readFigures(): Promise<Record<BranchId, BranchFigures>> {
 
 	const figures = {} as Record<BranchId, BranchFigures>;
 	for (const [index, branch] of BRANCHES.entries()) {
-		const [coll, debt, ccr, activeTroves] = Array.from(
-			{ length: READS_PER_BRANCH },
-			(_, offset) => {
-				const result = results[index * READS_PER_BRANCH + offset];
-				return result?.status === 'success' ? (result.result as bigint) : null;
-			}
-		);
-		figures[branch.id] = { coll: coll!, debt: debt!, ccr: ccr!, activeTroves: activeTroves! };
+		// A read that failed, or is missing from the batch, is unknown
+		const read = (offset: number) => {
+			const result = results[index * READS_PER_BRANCH + offset];
+			return result?.status === 'success' ? (result.result as bigint) : null;
+		};
+		figures[branch.id] = { coll: read(0), debt: read(1), ccr: read(2), activeTroves: read(3) };
 	}
 	return figures;
 }
