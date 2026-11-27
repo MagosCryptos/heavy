@@ -15,6 +15,14 @@
 	const isSafeQueued = $derived(txContext.isSafeQueued);
 	const isMining = $derived(txContext.isMining);
 	const isReview = $derived(txContext.isReview);
+	const isHeld = $derived(txContext.isHeld);
+
+	// Sent from this app or any other: a new transaction takes the next nonce
+	const heldText = $derived(
+		flow?.waiting === 1
+			? 'A transaction from this account is still waiting to be mined. This one would queue behind it, and if it is this same action, both go through. Wait here until it lands, or speed it up or cancel it in your wallet.'
+			: `${flow?.waiting} transactions from this account are still waiting to be mined. This one would queue behind them, and if one of them is this same action, both go through. Wait here until they land, or speed them up or cancel them in your wallet.`
+	);
 
 	// The queued proposal in the Safe app, where its co-signers sign it
 	const safeTxUrl = $derived.by(() => {
@@ -35,6 +43,15 @@
 		txContext.dismiss();
 	}
 
+	// Leaving while the wallet is asked, or before what it sent is mined, loses
+	// track of it: the app keeps no record of what it sent (docs/decisions.md)
+	function warnBeforeLeaving(event: BeforeUnloadEvent) {
+		if (!txContext.inFlight) return;
+		event.preventDefault();
+		// What older browsers ask for instead
+		event.returnValue = '';
+	}
+
 	function handleRetry() {
 		// retry() clears the failed step's error state itself and resumes
 		// from the failed step
@@ -42,12 +59,14 @@
 	}
 </script>
 
+<svelte:window onbeforeunload={warnBeforeLeaving} />
+
 {#if isOpen && flow}
 	<Modal
 		open={isOpen}
 		title={flow.title}
 		onclose={handleClose}
-		dismissible={isComplete || hasError || isSafeQueued || isReview}
+		dismissible={isComplete || hasError || isSafeQueued || isReview || isHeld}
 	>
 		<div class="tx-modal-content">
 			{#if isReview && flow.review}
@@ -78,6 +97,10 @@
 					<div class="status-message error">
 						<span class="status-icon" aria-hidden="true">✕</span>
 						<span class="status-text">{flow.error ?? 'Transaction failed'}</span>
+					</div>
+				{:else if isHeld}
+					<div class="status-message pending">
+						<span class="status-text">{heldText}</span>
 					</div>
 				{:else if isReview}
 					<div class="status-message pending">
@@ -134,6 +157,9 @@
 					{:else if !flow.needsRestart}
 						<Button variant="secondary" onclick={() => txContext.dismiss()}>Close</Button>
 					{/if}
+				{:else if isHeld}
+					<Button variant="secondary" onclick={() => txContext.confirm()}>Send anyway</Button>
+					<Button variant="secondary" onclick={handleClose}>Cancel</Button>
 				{:else if isReview}
 					<Button variant="primary" onclick={() => txContext.confirm()}>Confirm</Button>
 					<Button variant="secondary" onclick={handleClose}>Cancel</Button>

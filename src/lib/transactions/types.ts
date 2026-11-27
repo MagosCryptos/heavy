@@ -36,8 +36,12 @@ export interface TxFlowState {
 	steps: TxStep[];
 	currentStepIndex: number;
 	// Overall flow status
+	// 'held': the account has transactions waiting to be mined, which a new one
+	// would queue behind; nothing is sent unless the user chooses to anyway
 	// 'review': showing its summary, waiting for the user to confirm step 1
-	status: 'idle' | 'review' | 'pending' | 'success' | 'error';
+	status: 'idle' | 'held' | 'review' | 'pending' | 'success' | 'error';
+	// How many of the account's transactions were waiting to be mined, while held
+	waiting?: number;
 	// Whether the signer is a Safe, read from the chain when the flow started.
 	// A Safe submission returns a proposal hash, which must not be waited on as
 	// if it were a mined one.
@@ -47,8 +51,9 @@ export interface TxFlowState {
 	safe?: `0x${string}`;
 	// What the user confirms before step 1, when the flow asked for a review
 	review?: TxReviewItem[];
-	// The failed step is quote-bound and its simulation reverted: Retry would
-	// send the same stale terms, so the flow must be started again
+	// The failed step is quote-bound and its simulation reverted, or the
+	// transactions it was held behind have landed: Retry would send steps built
+	// from what no longer holds, so the flow must be started again
 	needsRestart?: boolean;
 	error?: string;
 	successMessage?: string;

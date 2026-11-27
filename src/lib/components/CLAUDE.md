@@ -7,6 +7,6 @@
 - `transactions/` - Transaction UI (TxModal, TxStepList)
 - `governance/` - Voting components
 - `delegation/` - Batch manager delegation
-- `banners/` - Shutdown, safety-mode, oracle-failure, redemption-shielded, data-source, IPFS-path, legacy and Liquity V1 banners
+- `banners/` - Shutdown, safety-mode, oracle-failure, redemption-shielded, data-source, IPFS-path, waiting-transactions, legacy and Liquity V1 banners
 - `loans/` - `ChainListedLoans`, shown when loans came from the chain because the subgraph failed or is behind it, with a field to add a missing one by id
 - `earn/`, `redemption/`, `stake/` - Load-failure alerts, redeem trove selection, stake action form

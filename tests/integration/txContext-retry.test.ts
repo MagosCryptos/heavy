@@ -83,6 +83,7 @@ describe('txContext retry', () => {
 			wagmiConfig: {},
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
+			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
 		}));
 		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }));

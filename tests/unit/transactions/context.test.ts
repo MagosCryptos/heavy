@@ -18,7 +18,8 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 	wagmiConfig: {},
 	waitForSafeTransaction: vi.fn(),
 	// EOA by default — Safe behavior is exercised in txContext-safe.test.ts.
-	isSafeAccount: vi.fn().mockResolvedValue(false)
+	isSafeAccount: vi.fn().mockResolvedValue(false),
+	readWaitingTransactionCount: async () => 0
 }));
 
 vi.mock('#lib/stores/index.js', () => ({

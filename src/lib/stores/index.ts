@@ -17,3 +17,4 @@ export { watchAccountData } from './accountData.js';
 export type { TroveLookup } from '#lib/internals/troves/lookup.js';
 export { dataSources } from './dataSources.svelte.js';
 export { legacy } from './legacy.svelte.js';
+export { waitingTransactions } from './waitingTransactions.svelte.js';

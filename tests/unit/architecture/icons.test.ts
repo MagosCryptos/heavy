@@ -43,6 +43,7 @@ describe('icons', () => {
 			SubgraphDownBanner: 'info',
 			V1StabilityPoolBanner: 'info',
 			V1StakingBanner: 'info',
+			WaitingTransactionsBanner: 'warning',
 			RedemptionShieldedBanner: 'shield-check'
 		};
 		const banners = readdirSync('src/lib/components/banners')

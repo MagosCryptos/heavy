@@ -9,3 +9,4 @@ export { default as V1StakingBanner } from './V1StakingBanner.svelte';
 export { default as V1StabilityPoolBanner } from './V1StabilityPoolBanner.svelte';
 export { default as LegacyPositionsBanner } from './LegacyPositionsBanner.svelte';
 export { default as OracleFailureBanner } from './OracleFailureBanner.svelte';
+export { default as WaitingTransactionsBanner } from './WaitingTransactionsBanner.svelte';

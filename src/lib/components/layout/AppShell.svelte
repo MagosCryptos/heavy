@@ -12,7 +12,8 @@
 		ShutdownModeBanner,
 		V1StakingBanner,
 		V1StabilityPoolBanner,
-		LegacyPositionsBanner
+		LegacyPositionsBanner,
+		WaitingTransactionsBanner
 	} from '#lib/components/banners/index.js';
 	import { TxModal } from '#lib/components/transactions/index.js';
 	import DataSourcesModal from './DataSourcesModal.svelte';
@@ -42,11 +43,14 @@
 	<a class="skip-link" href="#main-content" onclick={skipToContent}>Skip to content</a>
 	<!-- Global status banners; each renders nothing while inactive.
 	     The IPFS path warning first, since it is about connecting at all;
-	     then RPC-down: it is the most fundamental failure. Then what the
-	     account still holds in Liquity V1 and V2-Legacy, in upstream's order -->
+	     then RPC-down: it is the most fundamental failure. Then the account's
+	     transactions still waiting to be mined, which a new one would queue
+	     behind, and what it still holds in Liquity V1 and V2-Legacy, in
+	     upstream's order -->
 	<IpfsPathBanner />
 	<RpcDownBanner />
 	<RpcOverrideDroppedBanner />
+	<WaitingTransactionsBanner />
 	<V1StakingBanner />
 	<V1StabilityPoolBanner />
 	<LegacyPositionsBanner />

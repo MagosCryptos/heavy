@@ -80,6 +80,7 @@ describe('txContext — replaced transactions', () => {
 			wagmiConfig: {},
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
+			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
 		}));
 		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }));
@@ -189,6 +190,7 @@ describe('txContext — a wallet change must not lose a submitted hash', () => {
 			wagmiConfig: {},
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
+			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
 		}));
 		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }));

@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
 		fetchEthBalance: () => Promise.resolve()
 	},
 	safe: false,
+	// The account's transactions still waiting to be mined when a flow starts
+	waiting: 0,
 	waitForReceipt: () => new Promise<never>(() => {}),
 	simulate: (..._args: unknown[]) => Promise.resolve(),
 	waitForSafe: (_hash: string, _signal?: AbortSignal) => new Promise<never>(() => {})
@@ -33,6 +35,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 	wagmiConfig: {},
 	waitForSafeTransaction: (...args: Parameters<typeof mocks.waitForSafe>) => waitForSafe(...args),
 	isSafeAccount: async () => mocks.safe,
+	readWaitingTransactionCount: async () => mocks.waiting,
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 }));
 vi.mock('#lib/stores/index.js', () => ({ wallet: mocks.wallet }));
@@ -359,5 +362,121 @@ describe('TxModal after a step built from a quote reverts', () => {
 
 		expect(button(target, 'Retry')).toBeTruthy();
 		expect(button(target, 'Start again')).toBeUndefined();
+	});
+});
+
+describe('TxModal while the account has transactions waiting to be mined', () => {
+	afterEach(() => {
+		txContext.dismiss();
+		if (component) unmount(component);
+		component = null;
+		mocks.waiting = 0;
+	});
+
+	async function startHeld(waiting: number) {
+		mocks.waiting = waiting;
+		const target = document.createElement('div');
+		component = mount(TxModal, { target });
+		const execute = vi.fn(() => new Promise<`0x${string}`>(() => {}));
+		start(execute);
+		await vi.waitFor(() => expect(txContext.isHeld).toBe(true));
+		flushSync();
+		return { target, execute };
+	}
+
+	it('says one is waiting, and sends this one only on Send anyway', async () => {
+		const { target, execute } = await startHeld(1);
+
+		expect(statusText(target)).toContain(
+			'A transaction from this account is still waiting to be mined. This one would queue behind it'
+		);
+		expect(execute).not.toHaveBeenCalled();
+
+		button(target, 'Send anyway')!.click();
+		await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+		flushSync();
+		expect(statusText(target)).toBe('Confirm in your wallet');
+	});
+
+	it('says how many are waiting', async () => {
+		const { target } = await startHeld(2);
+
+		expect(statusText(target)).toContain(
+			'2 transactions from this account are still waiting to be mined. This one would queue behind them'
+		);
+	});
+
+	it('sends nothing on Cancel, or on Escape', async () => {
+		const first = await startHeld(1);
+		button(first.target, 'Cancel')!.click();
+		flushSync();
+		expect(txContext.flow).toBeNull();
+		expect(first.execute).not.toHaveBeenCalled();
+		unmount(component!);
+
+		const second = await startHeld(1);
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		flushSync();
+		expect(txContext.isOpen).toBe(false);
+		expect(second.execute).not.toHaveBeenCalled();
+	});
+});
+
+describe('Leaving the page while a transaction is in flight', () => {
+	afterEach(() => {
+		txContext.dismiss();
+		if (component) unmount(component);
+		component = null;
+		mocks.safe = false;
+	});
+
+	/** Whether leaving the page now would ask first */
+	function leavingAsks() {
+		const event = new Event('beforeunload', { cancelable: true });
+		window.dispatchEvent(event);
+		return event.defaultPrevented;
+	}
+
+	// The app keeps no record of what it sent: a reload loses track of it
+	it('asks while the wallet is asked and until the transaction is mined, and not otherwise', async () => {
+		const target = document.createElement('div');
+		component = mount(TxModal, { target });
+		expect(leavingAsks()).toBe(false);
+
+		let sign!: (hash: `0x${string}`) => void;
+		start(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
+		await vi.waitFor(() => expect(txContext.currentStep?.status).toBe('pending'));
+		expect(leavingAsks()).toBe(true);
+
+		sign(TX_HASH);
+		await vi.waitFor(() => expect(txContext.isMining).toBe(true));
+		expect(leavingAsks()).toBe(true);
+
+		txContext.dismiss();
+		expect(leavingAsks()).toBe(false);
+	});
+
+	it("doesn't ask from a review, before anything is sent", async () => {
+		const target = document.createElement('div');
+		component = mount(TxModal, { target });
+
+		start(() => new Promise<`0x${string}`>(() => {}), {
+			review: [{ label: 'Debt', value: '1.00 BOLD' }]
+		});
+		await vi.waitFor(() => expect(txContext.isReview).toBe(true));
+
+		expect(leavingAsks()).toBe(false);
+	});
+
+	// The Safe keeps a proposal waiting for its co-signers
+	it("doesn't ask while a Safe proposal is queued", async () => {
+		mocks.safe = true;
+		const target = document.createElement('div');
+		component = mount(TxModal, { target });
+
+		start(async () => SAFE_TX_HASH);
+		await vi.waitFor(() => expect(txContext.isSafeQueued).toBe(true));
+
+		expect(leavingAsks()).toBe(false);
 	});
 });

@@ -1,0 +1,94 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { DATA_TAGS } from '#lib/utils/reactive/invalidation.js';
+
+/**
+ * The connected account's transactions not yet mined, from any app: the
+ * banner's count. The app can't tell what they change, so when they land
+ * everything is read again.
+ */
+
+const A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as const;
+const B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
+
+const readWaitingTransactionCount = vi.fn<(account: string) => Promise<number>>();
+vi.mock('#lib/internals/web3/index.js', () => ({
+	readWaitingTransactionCount: (account: string) => readWaitingTransactionCount(account)
+}));
+const invalidate = vi.fn<(tags: readonly string[]) => Promise<void>>();
+vi.mock('#lib/utils/reactive/invalidation.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/utils/reactive/invalidation.js')>()),
+	invalidate: (tags: readonly string[]) => invalidate(tags)
+}));
+
+const { waitingTransactions } = await import('#lib/stores/waitingTransactions.svelte.js');
+const { registeredAccountStores } = await import('#lib/stores/accountStores.js');
+
+beforeEach(() => {
+	waitingTransactions.clear();
+	readWaitingTransactionCount.mockReset();
+	invalidate.mockReset().mockResolvedValue(undefined);
+	vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+describe('waitingTransactions store', () => {
+	it("counts the account's transactions waiting to be mined", async () => {
+		readWaitingTransactionCount.mockResolvedValue(2);
+
+		await waitingTransactions.fetch(A);
+
+		expect(readWaitingTransactionCount).toHaveBeenCalledWith(A);
+		expect(waitingTransactions.count).toBe(2);
+	});
+
+	it('reads everything again when the waiting transactions land', async () => {
+		readWaitingTransactionCount.mockResolvedValue(1);
+		await waitingTransactions.fetch(A);
+		expect(invalidate).not.toHaveBeenCalled();
+
+		readWaitingTransactionCount.mockResolvedValue(0);
+		await waitingTransactions.fetch(A);
+
+		expect(waitingTransactions.count).toBe(0);
+		expect(invalidate).toHaveBeenCalledWith(DATA_TAGS);
+	});
+
+	it('reads nothing again while some still wait, or when none ever did', async () => {
+		readWaitingTransactionCount.mockResolvedValue(2);
+		await waitingTransactions.fetch(A);
+		readWaitingTransactionCount.mockResolvedValue(1);
+		await waitingTransactions.fetch(A);
+
+		readWaitingTransactionCount.mockResolvedValue(0);
+		await waitingTransactions.fetch(B);
+		await waitingTransactions.fetch(B);
+
+		expect(invalidate).not.toHaveBeenCalled();
+	});
+
+	// Another account's count is its own: a switch to one with none waiting
+	// is not the previous one's landing
+	it("doesn't take a switch to an account with none waiting for a landing", async () => {
+		readWaitingTransactionCount.mockResolvedValue(1);
+		await waitingTransactions.fetch(A);
+
+		readWaitingTransactionCount.mockResolvedValue(0);
+		await waitingTransactions.fetch(B);
+
+		expect(waitingTransactions.count).toBe(0);
+		expect(invalidate).not.toHaveBeenCalled();
+	});
+
+	it('is dropped with the account', async () => {
+		readWaitingTransactionCount.mockResolvedValue(1);
+		await waitingTransactions.fetch(A);
+
+		expect(registeredAccountStores().has(waitingTransactions)).toBe(true);
+		waitingTransactions.clear();
+
+		expect(waitingTransactions.count).toBe(0);
+		// What was counted before the clear is no landing either
+		readWaitingTransactionCount.mockResolvedValue(0);
+		await waitingTransactions.fetch(A);
+		expect(invalidate).not.toHaveBeenCalled();
+	});
+});

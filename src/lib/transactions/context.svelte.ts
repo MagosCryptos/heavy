@@ -2,7 +2,12 @@
 
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { getTransactionReceipt } from '@wagmi/core';
-import { wagmiConfig, waitForSafeTransaction, isSafeAccount } from '#lib/internals/web3/index.js';
+import {
+	wagmiConfig,
+	waitForSafeTransaction,
+	isSafeAccount,
+	readWaitingTransactionCount
+} from '#lib/internals/web3/index.js';
 import { wallet } from '#lib/stores/index.js';
 import type { Address } from '#lib/types/index.js';
 import type {
@@ -18,8 +23,13 @@ import { isSimulationRevert, noteMinedBlock } from './write.js';
 import { describeTxError, QuoteMovedError } from './errors.js';
 import { awaitMined, judgeReplacement } from './mining.js';
 import { reconcileStoredHash, judgeSafeExecution } from './stepResume.js';
-import { invalidate, type DataTag } from '#lib/utils/reactive/invalidation.js';
+import { invalidate, DATA_TAGS, type DataTag } from '#lib/utils/reactive/invalidation.js';
+import { poll } from '#lib/utils/reactive/poll.js';
 import { flowTitle } from './defineFlow.js';
+
+// How often a held flow looks again at the transactions it waits behind.
+// A block is 12 s; someone is looking at the modal meanwhile.
+const WAITING_RECHECK_MS = 6_000;
 
 // Svelte 5 runes-based transaction context store
 class TxContextStore {
@@ -59,9 +69,10 @@ class TxContextStore {
 	// superseded during it would otherwise keep polling until the page closed.
 	#runAbort: AbortController | null = null;
 
-	// Settles a flow waiting on its review: true on Confirm, false when it is
-	// dismissed or replaced before that
-	#resolveReview: ((confirmed: boolean) => void) | null = null;
+	// Settles a flow held or waiting on its review: true on Confirm (or Send
+	// anyway), false when it is dismissed or replaced before that, or when the
+	// transactions it was held behind land
+	#resolveGate: ((confirmed: boolean) => void) | null = null;
 
 	// Modal visibility
 	isOpen = $state(false);
@@ -85,12 +96,12 @@ class TxContextStore {
 		this.#runEpoch++;
 		this.#runAbort?.abort();
 		this.#runAbort = null;
-		this.#settleReview(false);
+		this.#settleGate(false);
 	}
 
-	#settleReview(confirmed: boolean) {
-		const settle = this.#resolveReview;
-		this.#resolveReview = null;
+	#settleGate(confirmed: boolean) {
+		const settle = this.#resolveGate;
+		this.#resolveGate = null;
 		settle?.(confirmed);
 	}
 
@@ -114,6 +125,19 @@ class TxContextStore {
 
 	/** Showing the flow's summary, waiting for Confirm before step 1 */
 	isReview = $derived(this.#flow?.status === 'review');
+
+	/**
+	 * Held before step 1: the account has transactions waiting to be mined,
+	 * and a new one would queue behind them
+	 */
+	isHeld = $derived(this.#flow?.status === 'held');
+
+	/**
+	 * The wallet has been asked, or what it sent isn't mined yet. Leaving the
+	 * page now loses track of it: the app keeps no record of what it sent. A
+	 * Safe proposal waiting for its co-signers is kept by the Safe.
+	 */
+	inFlight = $derived(this.#flow?.status === 'pending' && !this.isSafeQueued);
 
 	/**
 	 * The current step's transaction has been sent and is waiting to be mined.
@@ -162,10 +186,13 @@ class TxContextStore {
 		// Build the steps, and read from the chain whether the account is a
 		// Safe: that decides whether the wallet's answer is a transaction hash
 		// or a Safe proposal. It's read for this request's account, once, and a
-		// failed read rejects here, before anything is sent.
-		const [stepDefs, viaSafe] = await Promise.all([
+		// failed read rejects here, before anything is sent. And count the
+		// account's transactions still waiting to be mined, which this one
+		// would queue behind (a failed count holds nothing back).
+		const [stepDefs, viaSafe, waiting] = await Promise.all([
 			definition.getSteps(request),
-			isSafeAccount(request.account)
+			isSafeAccount(request.account),
+			countWaiting(request.account)
 		]);
 		if (this.#prepEpoch !== prepEpoch) return false;
 
@@ -178,15 +205,17 @@ class TxContextStore {
 		// it pinned its own signer. Re-pin ours now that this one has won.
 		this.#signer = request.account;
 
-		// A flow still waiting on its review is replaced, not confirmed
-		this.#settleReview(false);
+		// A flow held or still waiting on its review is replaced, not confirmed
+		this.#settleGate(false);
 
 		// Initialize flow state
+		const firstStatus = options.review ? 'review' : 'idle';
 		this.#flow = {
 			title: flowTitle(definition, request),
 			steps: activeSteps.map((s) => s.step),
 			currentStepIndex: 0,
-			status: options.review ? 'review' : 'idle',
+			status: waiting > 0 ? 'held' : firstStatus,
+			waiting: waiting > 0 ? waiting : undefined,
 			viaSafe,
 			safe: viaSafe ? request.account : undefined,
 			review: options.review,
@@ -201,8 +230,14 @@ class TxContextStore {
 		this.#onSuccess = options.onSuccess;
 		this.#invalidates = definition.invalidates ?? [];
 
+		if (flow.status === 'held') {
+			const sendAnyway = await this.#holdBehindWaiting(flow, request.account);
+			if (!sendAnyway || this.#flow !== flow) return false;
+			flow.status = firstStatus;
+		}
+
 		if (options.review) {
-			const confirmed = await new Promise<boolean>((settle) => (this.#resolveReview = settle));
+			const confirmed = await new Promise<boolean>((settle) => (this.#resolveGate = settle));
 			if (!confirmed || this.#flow !== flow) return false;
 		}
 
@@ -215,6 +250,49 @@ class TxContextStore {
 		// through retry(), so a caller that refreshes state or clears a form
 		// passes `onSuccess` instead of branching on this.
 		return flow.status === 'success';
+	}
+
+	/**
+	 * Hold a flow while transactions the account sent earlier wait to be mined.
+	 * Sending now would queue behind them, and if one of them is this same
+	 * action, both would go through. Resolves true when the user sends anyway;
+	 * false when the flow is dismissed or replaced, or when they land: its
+	 * steps were built from the state before them, so it ends there, to be
+	 * started again from what they changed.
+	 */
+	async #holdBehindWaiting(flow: TxFlowState, account: Address): Promise<boolean> {
+		const stopRechecking = poll(() => void this.#recheckWaiting(flow, account), WAITING_RECHECK_MS);
+		try {
+			return await new Promise<boolean>((settle) => (this.#resolveGate = settle));
+		} finally {
+			stopRechecking();
+		}
+	}
+
+	async #recheckWaiting(flow: TxFlowState, account: Address) {
+		// A failed count proves nothing either way: keep holding until one lands
+		let waiting: number | null = null;
+		try {
+			waiting = await readWaitingTransactionCount(account);
+		} catch {
+			// Held still
+		}
+		// Settled meanwhile (sent anyway, dismissed): the hold is over
+		if (this.#flow !== flow || flow.status !== 'held' || !this.#resolveGate) return;
+		if (waiting === null) return;
+		if (waiting > 0) {
+			flow.waiting = waiting;
+			return;
+		}
+
+		flow.status = 'error';
+		flow.needsRestart = true;
+		flow.error =
+			'The transaction this one was waiting behind has been mined. Start again, so this one is built from what it changed.';
+		// What they changed is out of date wherever it is shown, the form behind
+		// the modal included
+		void invalidate(DATA_TAGS);
+		this.#settleGate(false);
 	}
 
 	/**
@@ -527,8 +605,9 @@ class TxContextStore {
 		const flow = this.#flow;
 		if (!flow || flow.status === 'success' || flow.status === 'error') return;
 
-		// Nothing has been sent, and the summary describes the old account
-		if (flow.status === 'review') {
+		// Nothing has been sent, and the summary, or the transactions the flow
+		// is held behind, are the old account's
+		if (flow.status === 'review' || flow.status === 'held') {
 			this.dismiss();
 			return;
 		}
@@ -598,9 +677,13 @@ class TxContextStore {
 		await this.#executeSteps(this.#stepDefs, resumeIndex);
 	}
 
-	/** Start the steps of a flow waiting on its review */
+	/**
+	 * Start the steps of a flow waiting on its review, or send a held one
+	 * anyway (on to its review, when it has one)
+	 */
 	confirm() {
-		if (this.#flow?.status === 'review') this.#settleReview(true);
+		const status = this.#flow?.status;
+		if (status === 'review' || status === 'held') this.#settleGate(true);
 	}
 
 	/**
@@ -639,6 +722,19 @@ class TxContextStore {
 		this.#onSuccess = undefined;
 		this.#invalidates = [];
 		this.#signer = null;
+	}
+}
+
+/**
+ * The account's transactions waiting to be mined. 0 when they can't be
+ * counted: the count is a warning, and a failed one holds nothing back.
+ */
+async function countWaiting(account: Address): Promise<number> {
+	try {
+		return await readWaitingTransactionCount(account);
+	} catch (e) {
+		console.warn('Could not check for transactions waiting to be mined:', e);
+		return 0;
 	}
 }
 

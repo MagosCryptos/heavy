@@ -83,6 +83,7 @@ describe('txContext Safe/multisig support', () => {
 			wagmiConfig: {},
 			waitForSafeTransaction: mockWaitForSafe,
 			isSafeAccount: mockIsSafeAccount,
+			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 		}));
 		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }));

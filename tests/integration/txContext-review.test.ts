@@ -45,6 +45,7 @@ describe('txContext review before signing', () => {
 			wagmiConfig: {},
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
+			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 		}));
 		vi.doMock('#lib/stores/index.js', () => ({

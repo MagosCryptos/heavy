@@ -15,6 +15,7 @@
 	const isSafeQueued = $derived(txContext.isSafeQueued);
 	const isMining = $derived(txContext.isMining);
 	const isReview = $derived(txContext.isReview);
+	const isHeld = $derived(txContext.isHeld);
 </script>
 
 <Screen title="Transaction" subtitle={flow?.title ?? 'No active transaction'}>
@@ -27,6 +28,11 @@
 			{:else if hasError}
 				<div class="status error">{flow.error ?? 'Transaction failed.'}</div>
 				<Button variant="primary" onclick={() => txContext.retry()}>Retry</Button>
+			{:else if isHeld}
+				<div class="status pending">
+					A transaction from this account is still waiting to be mined. Choose in the transaction
+					dialog whether to send this one behind it.
+				</div>
 			{:else if isReview}
 				<div class="status pending">Check the figures in the transaction dialog, then confirm.</div>
 			{:else if isSafeQueued}

@@ -175,13 +175,18 @@ export const refused = (page: Page) =>
  * `change` it returns adds more from then on, as another account's
  * transaction landing while the page is open would; call overrideState
  * itself once per context, since only the newest route answers.
+ * `waiting` is how many transactions an account has sent that aren't mined
+ * yet: its `pending` nonce is its mined one plus that many. The change sets
+ * them anew, `{}` for their landing.
  */
 export async function overrideState(
 	context: BrowserContext,
-	initial: Record<Hex, { balance?: Hex; stateDiff?: Record<Hex, Hex> }>
+	initial: Record<Hex, { balance?: Hex; stateDiff?: Record<Hex, Hex> }>,
+	options: { waiting?: Record<Hex, number> } = {}
 ) {
 	let overrides = mergeOverrides(initial);
 	let balances = balancesOf(overrides);
+	let waiting = lowerKeys(options.waiting ?? {});
 	// The chain holds still from here: an eth_call for the latest block reads
 	// the one that was latest now. A leverage quote pads its swap by 0.05%,
 	// less than ETH can move between two blocks, so a quote and the simulation
@@ -201,6 +206,18 @@ export async function overrideState(
 				return;
 			}
 			const calls = Array.isArray(body) ? body : [body];
+			// An account's pending nonce, with transactions waiting: its mined
+			// one, read for real, and those on top
+			const waitingFor = (call: Call) =>
+				call.method === 'eth_getTransactionCount' && call.params[1] === 'pending'
+					? waiting[String(call.params[0]).toLowerCase()]
+					: undefined;
+			const bumps = new Map(
+				calls.flatMap((call) => {
+					const n = waitingFor(call);
+					return n ? [[call.id, n] as const] : [];
+				})
+			);
 			const answered = calls.map((call) =>
 				call.method === 'eth_getBalance' &&
 				balances[String(call.params[0]).toLowerCase()] !== undefined
@@ -212,30 +229,51 @@ export async function overrideState(
 				return;
 			}
 			const add = (call: Call) =>
-				call.method === 'eth_call'
-					? {
-							...call,
-							params: [
-								call.params[0],
-								[undefined, 'latest', 'pending'].includes(call.params[1] as string)
-									? pinned
-									: call.params[1],
-								{ ...((call.params[2] as object) ?? {}), ...overrides }
-							]
-						}
-					: call;
+				bumps.has(call.id) && waitingFor(call)
+					? { ...call, params: [call.params[0], 'latest'] }
+					: call.method === 'eth_call'
+						? {
+								...call,
+								params: [
+									call.params[0],
+									[undefined, 'latest', 'pending'].includes(call.params[1] as string)
+										? pinned
+										: call.params[1],
+									{ ...((call.params[2] as object) ?? {}), ...overrides }
+								]
+							}
+						: call;
 			const response = await route.fetch({
 				postData: JSON.stringify(Array.isArray(body) ? body.map(add) : add(body))
 			});
-			await route.fulfill({ response });
+			if (bumps.size === 0) {
+				await route.fulfill({ response });
+				return;
+			}
+			type Answer = { id: unknown; result?: Hex };
+			const json = (await response.json()) as Answer | Answer[];
+			const bump = (answer: Answer): Answer => {
+				const n = bumps.get(answer.id);
+				return n && answer.result
+					? { ...answer, result: `0x${(BigInt(answer.result) + BigInt(n)).toString(16)}` }
+					: answer;
+			};
+			await route.fulfill({ response, json: Array.isArray(json) ? json.map(bump) : bump(json) });
 		}
 	);
 	return {
-		change(more: StateOverrides) {
+		change(more: StateOverrides, options: { waiting?: Record<Hex, number> } = {}) {
 			overrides = mergeOverrides(overrides, more);
 			balances = balancesOf(overrides);
+			if (options.waiting) waiting = lowerKeys(options.waiting);
 		}
 	};
+}
+
+function lowerKeys<T>(record: Record<string, T>): Record<string, T> {
+	return Object.fromEntries(
+		Object.entries(record).map(([key, value]) => [key.toLowerCase(), value])
+	);
 }
 
 type StateOverrides = Parameters<typeof overrideState>[1];

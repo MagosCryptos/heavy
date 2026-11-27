@@ -43,7 +43,8 @@ describe('the stores that hold the account’s data', () => {
 				'protocolStats',
 				'sbold',
 				'subgraphHealth',
-				'troves'
+				'troves',
+				'waitingTransactions'
 			].sort()
 		);
 	});
