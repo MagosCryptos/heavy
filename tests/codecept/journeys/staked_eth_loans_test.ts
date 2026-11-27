@@ -149,10 +149,13 @@ for (const token of TOKENS) {
 		`with the ${token.symbol} branch in Safety Mode, the form says why a loan can't open there`,
 		async ({ I }) => {
 			// The branch far under its critical ratio: its ActivePool owes 1e30 BOLD.
-			// The wallet holds and has approved plenty, so only the branch is in the way
+			// The wallet holds and has approved plenty, so only the branch is in the way.
+			// The ETH branch is held above its own, or a mainnet ETH branch in Safety
+			// Mode (it was, on 2026-11-27) makes the banner name two branches
 			await I.haveTestWallet({
 				ethBalance: '1',
 				branchUnderCcr: token.branchId,
+				branchAboveCcr: 0,
 				collateral: { branchId: token.branchId, balance: '5', approved: '5' }
 			});
 
