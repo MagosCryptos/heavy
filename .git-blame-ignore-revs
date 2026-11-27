@@ -1,2 +1,5 @@
 # Prettier: initial formatting of the whole codebase
 c8f587c7b305f9496edfdfcef41112d39e77ca09
+
+# prettier-plugin-svelte 4.2.0: inline text on its own lines
+26b508fecdfc4627812e410914a628e39699ca4b
