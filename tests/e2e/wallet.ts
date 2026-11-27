@@ -167,6 +167,9 @@ export const signed = (page: Page) =>
 export const refused = (page: Page) =>
 	page.evaluate(() => (window as unknown as { __refused: { to: string; data: Hex }[] }).__refused);
 
+/** Per account: transactions sent and not mined, and ones mined beyond the chain's */
+type Nonces = { waiting?: Record<Hex, number>; mined?: Record<Hex, number> };
+
 /**
  * Every eth_call the page makes, the app's and the wallet's, gets these
  * state overrides (as eth_call's third parameter) and reads the block that
@@ -176,17 +179,20 @@ export const refused = (page: Page) =>
  * transaction landing while the page is open would; call overrideState
  * itself once per context, since only the newest route answers.
  * `waiting` is how many transactions an account has sent that aren't mined
- * yet: its `pending` nonce is its mined one plus that many. The change sets
- * them anew, `{}` for their landing.
+ * yet: its `pending` nonce is its mined one plus that many. `mined` is how
+ * many the chain has mined for it beyond what it really has: both nonces go
+ * up by that many. The change sets each anew; their landing is `waiting: {}`
+ * with `mined` raised by as many, as the chain shows it.
  */
 export async function overrideState(
 	context: BrowserContext,
 	initial: Record<Hex, { balance?: Hex; stateDiff?: Record<Hex, Hex> }>,
-	options: { waiting?: Record<Hex, number> } = {}
+	options: Nonces = {}
 ) {
 	let overrides = mergeOverrides(initial);
 	let balances = balancesOf(overrides);
 	let waiting = lowerKeys(options.waiting ?? {});
+	let mined = lowerKeys(options.mined ?? {});
 	// The chain holds still from here: an eth_call for the latest block reads
 	// the one that was latest now. A leverage quote pads its swap by 0.05%,
 	// less than ETH can move between two blocks, so a quote and the simulation
@@ -206,15 +212,19 @@ export async function overrideState(
 				return;
 			}
 			const calls = Array.isArray(body) ? body : [body];
-			// An account's pending nonce, with transactions waiting: its mined
-			// one, read for real, and those on top
-			const waitingFor = (call: Call) =>
-				call.method === 'eth_getTransactionCount' && call.params[1] === 'pending'
-					? waiting[String(call.params[0]).toLowerCase()]
-					: undefined;
+			// An account's nonces as the page is to see them: the mined one,
+			// read for real, with `mined` on top of both and `waiting` on top
+			// of the pending one
+			const bumpFor = (call: Call) => {
+				if (call.method !== 'eth_getTransactionCount') return 0;
+				const account = String(call.params[0]).toLowerCase();
+				const landed = mined[account] ?? 0;
+				if (call.params[1] === 'pending') return landed + (waiting[account] ?? 0);
+				return call.params[1] === 'latest' ? landed : 0;
+			};
 			const bumps = new Map(
 				calls.flatMap((call) => {
-					const n = waitingFor(call);
+					const n = bumpFor(call);
 					return n ? [[call.id, n] as const] : [];
 				})
 			);
@@ -229,7 +239,7 @@ export async function overrideState(
 				return;
 			}
 			const add = (call: Call) =>
-				bumps.has(call.id) && waitingFor(call)
+				bumps.has(call.id) && call.params[1] === 'pending'
 					? { ...call, params: [call.params[0], 'latest'] }
 					: call.method === 'eth_call'
 						? {
@@ -262,10 +272,11 @@ export async function overrideState(
 		}
 	);
 	return {
-		change(more: StateOverrides, options: { waiting?: Record<Hex, number> } = {}) {
+		change(more: StateOverrides, options: Nonces = {}) {
 			overrides = mergeOverrides(overrides, more);
 			balances = balancesOf(overrides);
 			if (options.waiting) waiting = lowerKeys(options.waiting);
+			if (options.mined) mined = lowerKeys(options.mined);
 		}
 	};
 }

@@ -78,12 +78,13 @@ test('ends the held loan with Start again once the waiting transaction lands', a
 	watched: page,
 	context
 }) => {
-	const { chain } = await connectWithOneWaiting(page, context);
+	const { chain, owner } = await connectWithOneWaiting(page, context);
 	await submitLoan(page);
 	const dialog = page.getByRole('dialog');
 	await expect(dialog).toContainText('This one would queue behind it');
 
-	chain.change({}, { waiting: {} });
+	// Mined: its nonce is spent, so the mined count goes up by one
+	chain.change({}, { waiting: {}, mined: { [owner.address]: 1 } });
 
 	// The held flow and the banner count again once a block (12 s)
 	await expect(dialog).toContainText('has been mined. Start again', { timeout: 20_000 });
