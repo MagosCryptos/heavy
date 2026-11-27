@@ -9,6 +9,7 @@ import { Governance as GovernanceAbi } from '#lib/internals/abi/index.js';
 import { approvalSteps } from '../approvals.js';
 import { signPermit, walletSignsPermits } from '../permit.js';
 import { defineFlow } from '../defineFlow.js';
+import { VOTE_GAS_HEADROOM } from './governance.js';
 import { allocationArgs } from '../allocationArgs.js';
 import type {
 	StakeLqtyRequest,
@@ -283,12 +284,16 @@ export async function getUnstakeLqtySteps(
 
 				const inputs = buildUnstakeInputs(strategy, allocatedInitiatives, request.amount);
 
-				return sendChecked({
-					...governance,
-					account: request.account,
-					functionName: 'multiDelegateCall',
-					args: [inputs]
-				});
+				// It resets or re-casts the votes first
+				return sendChecked(
+					{
+						...governance,
+						account: request.account,
+						functionName: 'multiDelegateCall',
+						args: [inputs]
+					},
+					{ minGasHeadroom: VOTE_GAS_HEADROOM }
+				);
 			}
 		}
 	];

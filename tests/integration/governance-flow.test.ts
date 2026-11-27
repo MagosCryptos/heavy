@@ -86,6 +86,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			wagmiConfig: {},
+			isPlainAccount: async () => true,
 			...placeholderContracts()
 		}));
 
@@ -211,21 +212,15 @@ describe('Allocate Voting Power Flow Integration', () => {
 		expect(call.gas).toBe(4000000n + 1000000n);
 	});
 
-	it('aborts before sending when gas estimation reverts', async () => {
+	// The simulation is what catches a revert, before the wallet is asked
+	it('leaves gas to the wallet when only the estimate fails', async () => {
 		mockSubgraph({ globalInitiatives: [INIT_A] });
 		mockReadContracts.mockResolvedValueOnce([allocation(0n, 0n)]);
-		mockEstimateGas.mockRejectedValueOnce(new Error('execution reverted'));
+		mockEstimateGas.mockRejectedValueOnce(new Error('RPC down'));
 
-		const { getAllocateVotingPowerSteps } = await import('#lib/transactions/flows/governance.js');
-		const steps = await getAllocateVotingPowerSteps({
-			flowId: 'allocateVotingPower',
-			account: MOCK_ACCOUNT,
-			initiativesToReset: [],
-			allocations: [{ initiative: INIT_A, vote: 'for', amount: 100n }]
-		});
+		const call = await executeAllocate();
 
-		await expect(steps[0]!.execute()).rejects.toThrow('execution reverted');
-		expect(mockWriteContract).not.toHaveBeenCalled();
+		expect(call).not.toHaveProperty('gas');
 	});
 
 	it('dedupes candidates across sources case-insensitively', async () => {

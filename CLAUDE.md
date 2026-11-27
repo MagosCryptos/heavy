@@ -63,7 +63,7 @@ The whole of `src/lib/internals/` is what pages and components never import: `we
 
 **Branch System**: Protocol has 3 collateral branches (ETH=0, WSTETH=1, RETH=2). Use `getBranchContract(branchId, contractName)` for branch-specific contracts.
 
-**Contract Calls**: Read with wagmi's `readContract`/`readContracts`, using contracts from `getBranchContract` or `getProtocolContract`. Write with `sendChecked` (`#lib/transactions/write.ts`), never `writeContract` directly, and without a `chainId`: it pins the configured chain itself. It simulates the call first on the read config and signs through the wallet stack's config, so a revert comes back as a decoded error before the wallet prompts; wagmi 3's `writeContract` doesn't simulate. Show failures with `describeTxError`, not `error.message`.
+**Contract Calls**: Read with wagmi's `readContract`/`readContracts`, using contracts from `getBranchContract` or `getProtocolContract`. Write with `sendChecked` (`#lib/transactions/write.ts`), never `writeContract` directly, and without a `chainId`: it pins the configured chain itself. It simulates the call first on the read config and signs through the wallet stack's config, so a revert comes back as a decoded error before the wallet prompts; wagmi 3's `writeContract` doesn't simulate. It sends a plain account's write with gas over its estimate (`docs/decisions.md`), and a call whose gas can grow by more passes `sendChecked(call, { minGasHeadroom })`, as the votes do (`VOTE_GAS_HEADROOM`); don't estimate gas in a flow. Show failures with `describeTxError`, not `error.message`.
 
 **Store Access**: Import stores directly: `import { wallet, positions } from '#lib/stores/index.js'`. Access state via properties: `wallet.address`, `positions.loans`.
 

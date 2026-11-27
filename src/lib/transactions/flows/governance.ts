@@ -2,20 +2,18 @@ import type { Address } from '#lib/types/index.js';
 import { defineFlow } from '../defineFlow.js';
 import { allocationArgs } from '../allocationArgs.js';
 import type { AllocateVotingPowerRequest, ClaimBribesRequest, TxStepDefinition } from '../types.js';
-import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
+import { getProtocolContract } from '#lib/internals/web3/index.js';
 import { sendChecked } from '../write.js';
-import { estimateGas } from '@wagmi/core';
-import { encodeFunctionData } from 'viem';
-import { BribeInitiative, Governance as GovernanceAbi } from '#lib/internals/abi/index.js';
+import { BribeInitiative } from '#lib/internals/abi/index.js';
 import { readInitiativeCandidates } from '#lib/internals/governance/readers.js';
 import { readUserAllocations } from '#lib/internals/governance/userState.js';
 
-// Minimum gas headroom added on top of the estimate for allocateLQTY:
-// initiative onAfterAllocateLQTY hooks and epoch-boundary snapshot
-// recomputation can consume substantially more than estimated.
-const GAS_ALLOCATE_LQTY_MIN_HEADROOM = 500000n;
-// Relative headroom: estimate / 4 (25%), whichever of the two is larger
-const GAS_RELATIVE_HEADROOM_DIVISOR = 4n;
+/**
+ * The least gas over the estimate for a write that moves votes (allocateLQTY,
+ * resetAllocations): each initiative's onAfterAllocateLQTY hook and the
+ * snapshots at an epoch boundary can cost much more than was estimated.
+ */
+export const VOTE_GAS_HEADROOM = 500000n;
 
 /**
  * Get steps for allocating voting power to initiatives
@@ -53,34 +51,15 @@ export async function getAllocateVotingPowerSteps(
 				await readUserAllocations(request.account, candidates.addresses)
 			).map(({ initiative }) => initiative);
 
-			const allocateArgs = [initiativesToReset, args.initiatives, args.votes, args.vetoes] as const;
-
-			// Estimate first (also surfaces reverts before the wallet), then
-			// top up with headroom — the estimate alone can be too low
-			const estimate = await estimateGas(wagmiConfig, {
-				to: Governance.address,
-				account: request.account,
-				data: encodeFunctionData({
-					abi: GovernanceAbi,
+			return sendChecked(
+				{
+					...Governance,
+					account: request.account,
 					functionName: 'allocateLQTY',
-					args: allocateArgs
-				})
-			});
-			const relativeHeadroom = estimate / GAS_RELATIVE_HEADROOM_DIVISOR;
-			const headroom =
-				relativeHeadroom > GAS_ALLOCATE_LQTY_MIN_HEADROOM
-					? relativeHeadroom
-					: GAS_ALLOCATE_LQTY_MIN_HEADROOM;
-
-			const hash = await sendChecked({
-				...Governance,
-				account: request.account,
-				functionName: 'allocateLQTY',
-				args: allocateArgs,
-				gas: estimate + headroom
-			});
-
-			return hash;
+					args: [initiativesToReset, args.initiatives, args.votes, args.vetoes]
+				},
+				{ minGasHeadroom: VOTE_GAS_HEADROOM }
+			);
 		}
 	});
 

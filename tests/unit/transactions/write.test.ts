@@ -4,16 +4,20 @@ import { BaseError, ContractFunctionRevertedError, decodeErrorResult, type Abi }
 const mockSimulateContract = vi.fn();
 const mockWriteContract = vi.fn();
 const mockGetBlockNumber = vi.fn();
+const mockEstimateGas = vi.fn();
+const mockIsPlainAccount = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
 	simulateContract: (...args: unknown[]) => mockSimulateContract(...args),
 	writeContract: (...args: unknown[]) => mockWriteContract(...args),
-	getBlockNumber: (...args: unknown[]) => mockGetBlockNumber(...args)
+	getBlockNumber: (...args: unknown[]) => mockGetBlockNumber(...args),
+	estimateGas: (...args: unknown[]) => mockEstimateGas(...args)
 }));
 
 vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1 },
-	wagmiConfig: { mock: 'config' }
+	wagmiConfig: { mock: 'config' },
+	isPlainAccount: (...args: unknown[]) => mockIsPlainAccount(...args)
 }));
 
 // The wallet stack's config, null until it loads
@@ -53,6 +57,8 @@ describe('sendChecked', () => {
 		mockSimulateContract.mockReset().mockResolvedValue({ result: undefined, request: {} });
 		mockWriteContract.mockReset().mockResolvedValue(HASH);
 		mockGetBlockNumber.mockReset().mockResolvedValue(0n);
+		mockEstimateGas.mockReset().mockResolvedValue(200_000n);
+		mockIsPlainAccount.mockReset().mockResolvedValue(true);
 	});
 
 	afterEach(() => {
@@ -72,7 +78,7 @@ describe('sendChecked', () => {
 			functionName: 'closeTroveToRawETH',
 			args: [123n]
 		});
-		expect(mockWriteContract).toHaveBeenCalledWith({ mock: 'config' }, p);
+		expect(mockWriteContract).toHaveBeenCalledWith({ mock: 'config' }, { ...p, gas: 300_000n });
 		expect(mockSimulateContract.mock.invocationCallOrder[0]).toBeLessThan(
 			mockWriteContract.mock.invocationCallOrder[0]!
 		);
@@ -218,5 +224,61 @@ describe('sendChecked', () => {
 		expect(isSimulationRevert(error)).toBe(false);
 		expect(mockSimulateContract).not.toHaveBeenCalled();
 		expect(mockWriteContract).not.toHaveBeenCalled();
+	});
+
+	// A write's gas can grow between the wallet's estimate and its block (a
+	// sorted-list insert walks further once its hints went stale), and wallets
+	// add little or nothing over the estimate themselves
+	describe('gas', () => {
+		it('sends the estimate and 100k more, from the sending account', async () => {
+			await sendChecked(params());
+
+			expect(mockEstimateGas.mock.calls[0]![1]).toMatchObject({
+				account: ACCOUNT,
+				to: ZAPPER,
+				chainId: 1
+			});
+			expect(mockWriteContract.mock.calls[0]![1].gas).toBe(300_000n);
+		});
+
+		it('sends a quarter more when that is more than 100k', async () => {
+			mockEstimateGas.mockResolvedValue(1_000_000n);
+
+			await sendChecked(params());
+
+			expect(mockWriteContract.mock.calls[0]![1].gas).toBe(1_250_000n);
+		});
+
+		it('sends the caller’s larger minimum over the estimate', async () => {
+			await sendChecked(params(), { minGasHeadroom: 500_000n });
+
+			expect(mockWriteContract.mock.calls[0]![1].gas).toBe(700_000n);
+		});
+
+		it('keeps gas the caller set', async () => {
+			await sendChecked({ ...params(), gas: 42_000n });
+
+			expect(mockEstimateGas).not.toHaveBeenCalled();
+			expect(mockWriteContract.mock.calls[0]![1].gas).toBe(42_000n);
+		});
+
+		// A Safe or another contract account has its gas worked out by its own service
+		it('leaves it to the wallet for an account with code', async () => {
+			mockIsPlainAccount.mockResolvedValue(false);
+
+			await sendChecked(params());
+
+			expect(mockEstimateGas).not.toHaveBeenCalled();
+			expect(mockWriteContract.mock.calls[0]![1]).not.toHaveProperty('gas');
+		});
+
+		// The simulation passed: the write is sent, and the wallet estimates
+		it('leaves it to the wallet when the estimate fails', async () => {
+			mockEstimateGas.mockRejectedValue(new Error('RPC down'));
+
+			await expect(sendChecked(params())).resolves.toBe(HASH);
+
+			expect(mockWriteContract.mock.calls[0]![1]).not.toHaveProperty('gas');
+		});
 	});
 });

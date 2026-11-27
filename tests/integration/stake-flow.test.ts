@@ -102,11 +102,13 @@ describe('Unstake LQTY Flow Integration', () => {
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBytecode: mockGetBytecode,
+			estimateGas: vi.fn().mockResolvedValue(200_000n),
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			wagmiConfig: {},
+			isPlainAccount: async () => true,
 			...placeholderContracts()
 		}));
 
@@ -150,6 +152,7 @@ describe('Unstake LQTY Flow Integration', () => {
 			const call = mockWriteContract.mock.calls[0]![1];
 			expect(call.functionName).toBe('withdrawLQTY');
 			expect(call.args).toEqual([300n]);
+			expect(call.gas).toBe(200_000n + 100_000n);
 		});
 
 		it('withdraws directly when unallocated LQTY covers the amount despite allocations', async () => {
@@ -180,6 +183,8 @@ describe('Unstake LQTY Flow Integration', () => {
 			expect(reset!.args).toEqual([[INIT_A, INIT_B], true]);
 			expect(withdraw!.functionName).toBe('withdrawLQTY');
 			expect(withdraw!.args).toEqual([600n]);
+			// Resetting runs each initiative's hook, as a vote does
+			expect(call.gas).toBe(200_000n + 500_000n);
 		});
 	});
 
