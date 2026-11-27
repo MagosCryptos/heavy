@@ -29,13 +29,10 @@ export class RedeemForm {
 	/** The most loans taken from each collateral, which the simulation is taken for */
 	maxIterations = $state(REDEMPTION_MAX_ITERATIONS_PER_COLL);
 
-	#refreshTick = $state(0);
-
 	/** The simulation of the amount typed, kept with the inputs it was taken for */
 	readonly simulator = new RedemptionSimulator({
 		amount: () => this.input.amount,
-		iterations: () => this.maxIterations,
-		tick: () => this.#refreshTick
+		iterations: () => this.maxIterations
 	});
 
 	/** The simulation, once it is the one for the amount and limit on screen */
@@ -67,7 +64,7 @@ export class RedeemForm {
 	constructor() {
 		$effect(() =>
 			poll(() => {
-				this.#refreshTick += 1;
+				this.simulator.refresh();
 				this.input.balance.refresh();
 			}, QUOTE_REFRESH_MS)
 		);

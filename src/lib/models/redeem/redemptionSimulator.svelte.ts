@@ -12,56 +12,39 @@ import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
  * The redemption simulation via RedemptionHelper.truncateRedemption: routing
  * across branches, effective fee, and truncation. The quote records the inputs
  * it was computed for, so a submit can never pair a new amount with floors and
- * fee from an older simulation (`simulationFor`, internals/protocol/rules.ts). Not an
- * DerivedResource: an in-flight result has to survive the page's refresh ticks.
+ * fee from an older simulation (`simulationFor`, internals/protocol/rules.ts).
  */
 export class RedemptionSimulator {
-	quote = $state<RedemptionQuote | null>(null);
-	state = $state<'idle' | 'loading' | 'error'>('idle');
-	#seq = 0;
-	#applied = 0;
+	readonly #value: DerivedResource<RedemptionQuote>;
+	/**
+	 * The latest simulation, with the inputs it was taken for. Null while there
+	 * is none, and when the latest one failed: its fee and floors are the
+	 * redemption's slippage protection, so one a refresh couldn't confirm goes.
+	 */
+	readonly quote: RedemptionQuote | null;
+	readonly state: 'idle' | 'loading' | 'error';
 
-	/** `tick` changes when the quote should be taken again with the same inputs */
-	constructor(inputs: { amount: () => bigint; iterations: () => number; tick: () => number }) {
-		$effect(() => {
-			void inputs.tick();
-			const amount = inputs.amount();
-			const iterations = inputs.iterations();
-			const seq = ++this.#seq;
+	constructor(inputs: { amount: () => bigint; iterations: () => number }) {
+		this.#value = new DerivedResource(
+			() => {
+				const amount = inputs.amount();
+				const iterations = inputs.iterations();
+				if (amount === 0n) return null;
+				return async () => ({
+					amount,
+					iterations,
+					simulation: await simulateRedemption(amount, iterations)
+				});
+			},
+			{ label: 'simulate the redemption', debounce: 300 }
+		);
+		this.quote = $derived(this.#value.failed ? null : this.#value.current);
+		this.state = $derived(this.#value.loading ? 'loading' : this.#value.failed ? 'error' : 'idle');
+	}
 
-			if (amount === 0n) {
-				this.quote = null;
-				this.state = 'idle';
-				return;
-			}
-
-			this.state = 'loading';
-			const timer = setTimeout(async () => {
-				try {
-					const result = await simulateRedemption(amount, iterations);
-					// Accept any result that is fresher than the applied quote and
-					// still matches the current inputs — a slow response can
-					// outlive the next 12s refresh tick and remain perfectly valid
-					if (
-						seq > this.#applied &&
-						amount === inputs.amount() &&
-						iterations === inputs.iterations()
-					) {
-						this.#applied = seq;
-						this.quote = { amount, iterations, simulation: result };
-						this.state = 'idle';
-					}
-				} catch (error) {
-					console.error('Redemption simulation failed:', error);
-					if (seq === this.#seq) {
-						this.quote = null;
-						this.state = 'error';
-					}
-				}
-			}, 300);
-
-			return () => clearTimeout(timer);
-		});
+	/** Takes the simulation again for the same inputs; one still running may land first */
+	refresh() {
+		this.#value.refresh();
 	}
 }
 

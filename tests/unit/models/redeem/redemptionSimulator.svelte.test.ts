@@ -36,7 +36,6 @@ function deferred() {
 const inputs = $state({
 	amount: 0n,
 	iterations: 25,
-	tick: 0,
 	branch: undefined as BranchId | undefined
 });
 
@@ -55,8 +54,7 @@ function createSimulator() {
 	destroy = $effect.root(() => {
 		simulator = new RedemptionSimulator({
 			amount: () => inputs.amount,
-			iterations: () => inputs.iterations,
-			tick: () => inputs.tick
+			iterations: () => inputs.iterations
 		});
 	});
 	flushSync();
@@ -68,7 +66,6 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	inputs.amount = 0n;
 	inputs.iterations = 25;
-	inputs.tick = 0;
 	inputs.branch = undefined;
 	simulateRedemption.mockResolvedValue(simulation(5n));
 });
@@ -104,11 +101,11 @@ describe('RedemptionSimulator', () => {
 
 	it('takes the simulation again on a refresh tick', async () => {
 		inputs.amount = 100n * E18;
-		createSimulator();
+		const simulator = createSimulator();
 		await wait();
 		expect(simulateRedemption).toHaveBeenCalledTimes(1);
 
-		inputs.tick += 1;
+		simulator.refresh();
 		flushSync();
 		await wait();
 
@@ -122,7 +119,7 @@ describe('RedemptionSimulator', () => {
 		const simulator = createSimulator();
 		await wait();
 
-		inputs.tick += 1;
+		simulator.refresh();
 		flushSync();
 		simulateRedemption.mockReturnValueOnce(new Promise(() => {}));
 		await wait();
@@ -141,7 +138,7 @@ describe('RedemptionSimulator', () => {
 		const simulator = createSimulator();
 		await wait();
 
-		inputs.tick += 1;
+		simulator.refresh();
 		flushSync();
 		await wait();
 
@@ -184,6 +181,25 @@ describe('RedemptionSimulator', () => {
 		expect(simulator.quote).toBe(null);
 	});
 
+	// The page disables a redemption on 'error': the simulation is its slippage
+	// protection, so a fee and floors that a refresh couldn't confirm must go
+	it('drops the quote when a refresh tick’s simulation fails', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		inputs.amount = 100n * E18;
+		const simulator = createSimulator();
+		await wait();
+		expect(simulator.quote?.simulation).toEqual(simulation(5n));
+
+		simulateRedemption.mockRejectedValueOnce(new Error('rpc'));
+		simulator.refresh();
+		flushSync();
+		await wait();
+
+		expect(simulator.quote).toBe(null);
+		expect(simulator.state).toBe('error');
+		error.mockRestore();
+	});
+
 	it('reports a failed simulation, but not one that a newer simulation has replaced', async () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		inputs.amount = 100n * E18;
@@ -193,7 +209,7 @@ describe('RedemptionSimulator', () => {
 		const simulator = createSimulator();
 		await wait();
 
-		inputs.tick += 1;
+		simulator.refresh();
 		flushSync();
 		await wait();
 
