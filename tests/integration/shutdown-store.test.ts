@@ -71,24 +71,22 @@ describe('ShutdownStore Integration', () => {
 
 	describe('fetchShutdownStatus', () => {
 		// A slow poll landing after a newer one reopened a shut-down branch
-		it('ignores an earlier poll that lands after a newer one', async () => {
+		// A slow poll landing after a newer one flipped the banner back. A newer
+		// fetch shares the read in progress, so there is no second answer to
+		// land first
+		it('shares the read in progress with a newer fetch', async () => {
 			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
-
-			// With nothing held yet, two fetches share one read; once a value is
-			// held, a newer fetch replaces the read in progress
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, 0n));
 			await shutdown.fetchShutdownStatus();
 
-			let releaseFirst!: (value: unknown) => void;
-			mockReadContracts
-				.mockReturnValueOnce(new Promise((resolve) => (releaseFirst = resolve)))
-				.mockResolvedValueOnce(shutdownResults(SHUTDOWN_TIMESTAMP, 0n, 0n));
-
+			let release!: (value: unknown) => void;
+			mockReadContracts.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
 			const first = shutdown.fetchShutdownStatus();
-			await shutdown.fetchShutdownStatus();
-			releaseFirst(shutdownResults(0n, 0n, 0n));
-			await first;
+			const second = shutdown.fetchShutdownStatus();
+			release(shutdownResults(SHUTDOWN_TIMESTAMP, 0n, 0n));
+			await Promise.all([first, second]);
 
+			expect(mockReadContracts).toHaveBeenCalledTimes(2);
 			expect(shutdown.isBranchShutdown(0)).toBe(true);
 		});
 

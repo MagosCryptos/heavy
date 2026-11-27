@@ -5,7 +5,7 @@
 // effect, written once.
 
 import { untrack } from 'svelte';
-import { onInvalidate, type DataTag } from './invalidation.js';
+import { invalidationCount, onInvalidate, type DataTag } from './invalidation.js';
 import { poll } from './poll.js';
 import { INPUT_DEBOUNCE_MS, retryDelay } from '../timing.js';
 
@@ -42,13 +42,14 @@ type Load<T> = () => Promise<T>;
  *
  * The load itself runs untracked, after the debounce. A change of inputs
  * drops every load started for the old ones, so a value is only ever shown
- * for the inputs on screen. A refresh() doesn't drop the load already
- * running: of the loads for the same inputs, a later one wins, and an older
- * one that lands after it is dropped. A failed load clears the value unless
- * one has already landed for these inputs; `failed` and `error` stay through
- * a reload of the same inputs until it settles, so a page that sets the value
- * aside on a failure keeps it aside meanwhile. It is loaded again after 5, 15
- * and 45 s, then every minute (`retryDelay`), while the tab is visible, until one lands or
+ * for the inputs on screen. A refresh() joins the load already running, so a
+ * reload slower than its poll still lands, unless that load began before the
+ * latest transaction landed: then it loads again, and drops what the older
+ * loads bring. A failed load clears the value unless one has already landed
+ * for these inputs; `failed` and `error` stay through a reload of the same
+ * inputs until it settles, so a page that sets the value aside on a failure
+ * keeps it aside meanwhile. It is loaded again after 5, 15 and 45 s, then
+ * every minute (`retryDelay`), while the tab is visible, until one lands or
  * the inputs change; a run of failures is logged once.
  */
 export class DerivedResource<T> {
@@ -58,6 +59,10 @@ export class DerivedResource<T> {
 	/** Why the last load failed, so a page can tell one failure from another */
 	error = $state.raw<unknown>(null);
 	#refreshes = $state(0);
+	// The invalidation count when the newest load began
+	#startedAt = 0;
+	// Set by a refresh() that replaces the loads running: the next load drops theirs
+	#replacing = false;
 
 	constructor(source: () => Load<T> | null, options: DerivedResourceOptions) {
 		// A new closure whenever an input the source reads changes, and the same
@@ -67,9 +72,11 @@ export class DerivedResource<T> {
 		// Moves on with the inputs, and at teardown: a result for an older one is dropped
 		let generation = 0;
 		let landedInGeneration = false;
-		// Each load started takes the next number; `settled` is the newest that landed
+		// Each load started takes the next number. Two run at once only when a
+		// refresh replaced the older, and a load numbered below `replaced` lands
+		// nothing
 		let started = 0;
-		let settled = 0;
+		let replaced = 0;
 		let debouncing = false;
 		// Failures in a row for these inputs, and the retry waiting to load again
 		let failures = 0;
@@ -120,6 +127,11 @@ export class DerivedResource<T> {
 			const run = () => {
 				debouncing = false;
 				const seq = ++started;
+				this.#startedAt = invalidationCount();
+				if (this.#replacing) {
+					replaced = seq;
+					this.#replacing = false;
+				}
 				// Starting from a resolved promise keeps the load out of the
 				// effect's tracking and turns a synchronous throw (parseEther on
 				// partial input, say) into an ordinary failure.
@@ -127,8 +139,7 @@ export class DerivedResource<T> {
 					.then(next)
 					.then(
 						(value) => {
-							if (forGeneration !== generation || seq < settled) return;
-							settled = seq;
+							if (forGeneration !== generation || seq < replaced) return;
 							landedInGeneration = true;
 							failures = 0;
 							dropRetry();
@@ -140,7 +151,6 @@ export class DerivedResource<T> {
 						(error) => {
 							// A newer load, running or about to, decides instead
 							if (forGeneration !== generation || seq !== started || debouncing) return;
-							settled = seq;
 							if (failures === 0) console.error(`Failed to ${options.label}:`, error);
 							failures++;
 							if (!landedInGeneration) this.current = null;
@@ -174,12 +184,19 @@ export class DerivedResource<T> {
 	/**
 	 * Load again for the same inputs — after a transaction changed a balance,
 	 * or on a polling interval. The current value stays until the new one
-	 * lands, and stays if the reload fails. A load already running isn't
-	 * dropped, so a reload slower than the interval still lands.
+	 * lands, and stays if the reload fails. A load already running answers it,
+	 * so a reload slower than the interval still lands, unless that load began
+	 * before the latest transaction landed: then a new one replaces it.
 	 */
 	refresh() {
 		// Untracked, so calling this from an effect doesn't subscribe that
-		// effect to the counter it is bumping.
-		this.#refreshes = untrack(() => this.#refreshes) + 1;
+		// effect to what it reads and bumps
+		untrack(() => {
+			if (this.loading) {
+				if (this.#startedAt === invalidationCount()) return;
+				this.#replacing = true;
+			}
+			this.#refreshes++;
+		});
 	}
 }

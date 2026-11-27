@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { onInvalidate, beforeInvalidate, invalidate } from '#lib/utils/reactive/invalidation.js';
+import { onInvalidate, invalidate, invalidationCount } from '#lib/utils/reactive/invalidation.js';
 
 describe('invalidation', () => {
 	let errorSpy: ReturnType<typeof vi.spyOn>;
@@ -128,40 +128,25 @@ describe('invalidation', () => {
 		expect(errorSpy).toHaveBeenCalledTimes(2);
 	});
 
-	describe('beforeInvalidate', () => {
-		it('runs before any refresh starts', async () => {
-			const order: string[] = [];
-			on('branches', () => order.push('refresh'));
-			undo.push(beforeInvalidate('branches', () => order.push('forget')));
+	// A read notes the count when it begins: one noted below it began before
+	// the transaction landed, and a refresh must not be handed it
+	describe('invalidationCount', () => {
+		it('is counted before any refresh runs', async () => {
+			const before = invalidationCount();
+			const seen: number[] = [];
+			on('branches', () => seen.push(invalidationCount()));
 
 			await invalidate(['branches']);
 
-			expect(order).toEqual(['forget', 'refresh']);
+			expect(seen).toEqual([before + 1]);
 		});
 
-		it('runs once for a hook registered under two of the tags, and not for another tag', async () => {
-			const forget = vi.fn();
-			undo.push(beforeInvalidate(['branches', 'loans'], forget));
+		it('counts an invalidation that nothing is registered for', async () => {
+			const before = invalidationCount();
 
-			await invalidate(['branches', 'loans']);
 			await invalidate(['earn']);
 
-			expect(forget).toHaveBeenCalledTimes(1);
-		});
-
-		it('goes on to the refreshes when it throws', async () => {
-			const refresh = vi.fn();
-			on('branches', refresh);
-			undo.push(
-				beforeInvalidate('branches', () => {
-					throw new Error('forget');
-				})
-			);
-
-			await invalidate(['branches']);
-
-			expect(refresh).toHaveBeenCalledTimes(1);
-			expect(errorSpy).toHaveBeenCalledTimes(1);
+			expect(invalidationCount()).toBe(before + 1);
 		});
 	});
 });

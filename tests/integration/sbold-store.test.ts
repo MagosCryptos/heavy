@@ -268,20 +268,21 @@ describe('SboldStore Integration', () => {
 			expect(sbold.totalBold).toBe(1_050_000n * 10n ** 18n);
 		});
 
-		it('shows the newest read when two overlap, even if the older one lands last', async () => {
+		// A newer fetch shares the read in progress, so there is no second
+		// answer for an older one to land after
+		it('shares the read in progress with a newer fetch', async () => {
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
 			const sbold = await importStore();
 			await sbold.fetchStats();
 
-			let releaseOlder!: (value: typeof mockStats) => void;
-			mockGetSboldStats
-				.mockReturnValueOnce(new Promise((resolve) => (releaseOlder = resolve)))
-				.mockResolvedValueOnce({ ...mockStats, sboldRate: 1.2 });
-			const older = sbold.fetchStats();
-			await sbold.fetchStats();
-			releaseOlder(mockStats);
-			await older;
+			let release!: (value: typeof mockStats) => void;
+			mockGetSboldStats.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
+			const first = sbold.fetchStats();
+			const second = sbold.fetchStats();
+			release({ ...mockStats, sboldRate: 1.2 });
+			await Promise.all([first, second]);
 
+			expect(mockGetSboldStats).toHaveBeenCalledTimes(2);
 			expect(sbold.sboldRate).toBe(1.2);
 			expect(sbold.statsLoading).toBe(false);
 		});

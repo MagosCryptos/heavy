@@ -4,6 +4,7 @@ import { onlineManager } from '@tanstack/query-core';
 import {
 	CachedResource,
 	queryClient,
+	readShared,
 	type CachedResourceOptions
 } from '#lib/utils/reactive/cachedResource.svelte.js';
 import { invalidate } from '#lib/utils/reactive/invalidation.js';
@@ -208,18 +209,78 @@ describe('CachedResource', () => {
 			expect(resource.current).toBe(2);
 		});
 
-		it('applies only the newest read: one that lands after it is dropped', async () => {
-			const first = deferred<number>();
-			const reads = [Promise.resolve(1), first.promise, Promise.resolve(3)];
+		// A poll slower than its interval was replaced at every tick, so on a
+		// slow RPC no read landed and the value stayed what it was
+		it('joins the read in progress, which then lands', async () => {
+			const gate = deferred<number>();
+			const read = vi.fn<() => Promise<number>>().mockResolvedValueOnce(1);
+			read.mockReturnValueOnce(gate.promise);
+			const resource = create(read);
+			await resource.fetch();
+
+			const first = resource.fetch();
+			const second = resource.fetch();
+			gate.resolve(2);
+			await Promise.all([first, second]);
+
+			expect(read).toHaveBeenCalledTimes(2);
+			expect(resource.current).toBe(2);
+		});
+
+		// It can't show what the transaction changed
+		it('replaces a read in progress that began before a transaction landed, and drops its answer', async () => {
+			const gate = deferred<number>();
+			const reads = [Promise.resolve(1), gate.promise, Promise.resolve(3)];
 			const resource = create(() => reads.shift()!);
 			await resource.fetch();
+			const old = resource.fetch();
 
-			const stale = resource.fetch();
+			await invalidate([]);
 			await resource.fetch();
-			first.resolve(2);
-			await stale;
+			gate.resolve(2);
+			await old;
 
 			expect(resource.current).toBe(3);
+		});
+
+		it('replaces one that began before a transaction landed though no value is held yet', async () => {
+			const gate = deferred<number>();
+			const reads = [gate.promise, Promise.resolve(3)];
+			const resource = create(() => reads.shift()!);
+			const old = resource.fetch();
+
+			await invalidate([]);
+			const fresh = resource.fetch();
+			gate.resolve(2);
+			await Promise.all([old, fresh]);
+
+			expect(resource.current).toBe(3);
+		});
+
+		// The troves' live read: a chain listing hands over the reads it made
+		it('replaces a read in progress for an argument with other fields, and joins one with the same', async () => {
+			type Arg = { borrower: string; prefetched?: string };
+			const gate = deferred<string>();
+			const read = vi.fn((_previous: string | null, { prefetched }: Arg) =>
+				prefetched ? Promise.resolve(prefetched) : gate.promise
+			);
+			const resource = new CachedResource<string, Arg>({
+				key: ['test', keys++],
+				read,
+				label: 'read test value',
+				fallbackMessage: 'Failed to read test value'
+			});
+			await resource.fetch({ borrower: '0xa', prefetched: 'listed' });
+
+			const polled = resource.fetch({ borrower: '0xa' });
+			void resource.fetch({ borrower: '0xa' });
+			expect(read).toHaveBeenCalledTimes(2);
+			await resource.fetch({ borrower: '0xa', prefetched: 'listed again' });
+			expect(read).toHaveBeenCalledTimes(3);
+			gate.resolve('polled');
+			await polled;
+
+			expect(resource.current).toBe('listed again');
 		});
 
 		it('shares a read in progress before there is any value', async () => {
@@ -370,6 +431,40 @@ describe('CachedResource', () => {
 			await old;
 
 			expect(resource.current).toBe(3);
+		});
+	});
+
+	// The branch figures: one multicall that three stores share
+	describe('readShared', () => {
+		it('shares a read in progress, and reads again once it has landed', async () => {
+			const gate = deferred<number>();
+			const read = vi.fn<() => Promise<number>>().mockReturnValueOnce(gate.promise);
+			read.mockResolvedValueOnce(2);
+			const key = ['test', keys++];
+
+			const first = readShared(key, read);
+			const second = readShared(key, read);
+			gate.resolve(1);
+			expect(await Promise.all([first, second])).toEqual([1, 1]);
+			expect(await readShared(key, read)).toBe(2);
+			expect(read).toHaveBeenCalledTimes(2);
+		});
+
+		// A refresh after a transaction that joined it would be handed the
+		// figures from before
+		it('starts another for a caller after a transaction landed, and leaves the old one to its own', async () => {
+			const gate = deferred<number>();
+			const read = vi.fn<() => Promise<number>>().mockReturnValueOnce(gate.promise);
+			read.mockResolvedValueOnce(2);
+			const key = ['test', keys++];
+
+			const before = readShared(key, read);
+			await invalidate([]);
+			const after = readShared(key, read);
+			gate.resolve(1);
+
+			expect(await before).toBe(1);
+			expect(await after).toBe(2);
 		});
 	});
 

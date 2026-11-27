@@ -6,8 +6,8 @@ import { invalidate } from '#lib/utils/reactive/invalidation.js';
 /**
  * The redemption simulation the redeem page shows. The page is tested through
  * the DOM; these pin the rules for which result may land: a slow one that
- * outlives a refresh tick still counts, an older one never lands over a newer
- * one, and one for inputs that have since changed is dropped.
+ * outlives a refresh tick still counts, one taken before a transaction landed
+ * is replaced, and one for inputs that have since changed is dropped.
  */
 
 const E18 = 10n ** 18n;
@@ -121,8 +121,9 @@ describe('RedemptionSimulator', () => {
 
 		simulator.refresh();
 		flushSync();
-		simulateRedemption.mockReturnValueOnce(new Promise(() => {}));
 		await wait();
+		// The tick joined it
+		expect(simulateRedemption).toHaveBeenCalledTimes(1);
 
 		slow.resolve(simulation(7n));
 		await wait(0);
@@ -130,7 +131,8 @@ describe('RedemptionSimulator', () => {
 		expect(simulator.quote?.simulation).toEqual(simulation(7n));
 	});
 
-	it('does not let an older result land over a newer one', async () => {
+	// A redemption landed while it ran: its fee and floors are from before
+	it('replaces a result taken before a transaction landed, landing before or after the new one', async () => {
 		inputs.amount = 100n * E18;
 		const older = deferred();
 		const newer = deferred();
@@ -138,13 +140,15 @@ describe('RedemptionSimulator', () => {
 		const simulator = createSimulator();
 		await wait();
 
+		await invalidate(['branches']);
 		simulator.refresh();
 		flushSync();
 		await wait();
 
-		newer.resolve(simulation(8n));
-		await wait(0);
 		older.resolve(simulation(7n));
+		await wait(0);
+		expect(simulator.quote).toBe(null);
+		newer.resolve(simulation(8n));
 		await wait(0);
 
 		expect(simulator.quote?.simulation).toEqual(simulation(8n));
@@ -236,6 +240,7 @@ describe('RedemptionSimulator', () => {
 		const simulator = createSimulator();
 		await wait();
 
+		await invalidate(['branches']);
 		simulator.refresh();
 		flushSync();
 		await wait();

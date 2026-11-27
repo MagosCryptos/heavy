@@ -309,66 +309,75 @@ describe('DerivedResource', () => {
 			flushSync();
 			expect(value.current).toBe(1);
 			await settle();
-			loads[0]?.reject(new Error('rpc down'));
-			loads[1]!.reject(new Error('rpc down'));
+			// The refresh joined the load for the new inputs
+			expect(loads).toHaveLength(1);
+			loads[0]!.reject(new Error('rpc down'));
 			await settle();
 
 			expect(value.failed).toBe(true);
 			expect(value.current).toBeNull();
 		});
 
-		it('lets a load land when refreshes come faster than a load takes', async () => {
+		// A poll faster than its load started one more at every tick, piling
+		// reads onto an RPC that was already slow
+		it('joins the load running: a refresh starts no other, and that one lands', async () => {
 			vi.useFakeTimers();
-			let resolved = 0;
-			const { value } = create(
-				() => () => new Promise<number>((resolve) => setTimeout(() => resolve(++resolved), 1000))
-			);
+			let started = 0;
+			const { value } = create(() => () => {
+				const n = ++started;
+				return new Promise<number>((resolve) => setTimeout(() => resolve(n), 1000));
+			});
 			for (let i = 0; i < 5; i++) {
 				await vi.advanceTimersByTimeAsync(800);
 				value.refresh();
 				flushSync();
 			}
-			await vi.advanceTimersByTimeAsync(800);
-			expect(value.current).toBeGreaterThan(0);
+			// Started at 0, 1600 and 3200 ms; the refreshes at 800, 2400 and 4000 joined
+			expect(started).toBe(3);
+			expect(value.current).toBe(2);
 			expect(value.loading).toBe(true);
 
 			await vi.advanceTimersByTimeAsync(1000);
-			expect(value.current).toBe(6);
+			expect(value.current).toBe(3);
 			expect(value.loading).toBe(false);
 		});
 
-		it('keeps the newer value when an older load lands after it', async () => {
+		// A transaction landed while it ran: what it brings is from before
+		it('replaces a load that began before a transaction landed, and drops what it brings', async () => {
 			const older = deferred<number>();
 			const newer = deferred<number>();
 			const loads = [Promise.resolve(0), older.promise, newer.promise];
 			const { value } = create(() => () => loads.shift()!);
 			await settle();
+			value.refresh();
+			flushSync();
 
+			await invalidate([]);
 			value.refresh();
 			flushSync();
-			value.refresh();
-			flushSync();
+			older.resolve(1);
+			await settle();
+			expect(value.current).toBe(0);
+			expect(value.loading).toBe(true);
+
 			newer.resolve(2);
 			await settle();
 			expect(value.current).toBe(2);
-			older.resolve(1);
-			await settle();
-
-			expect(value.current).toBe(2);
 			expect(value.loading).toBe(false);
 		});
 
-		it('leaves an older load’s failure to the newer load still running', async () => {
+		it('leaves the failure of a load it replaced to the new load', async () => {
 			const older = deferred<number>();
 			const newer = deferred<number>();
 			const loads = [Promise.resolve(0), older.promise, newer.promise];
 			const { value } = create(() => () => loads.shift()!);
 			await settle();
+			value.refresh();
+			flushSync();
+			await invalidate([]);
+			value.refresh();
+			flushSync();
 
-			value.refresh();
-			flushSync();
-			value.refresh();
-			flushSync();
 			older.reject(new Error('rpc down'));
 			await settle();
 			expect(value.failed).toBe(false);

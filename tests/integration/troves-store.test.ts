@@ -418,6 +418,34 @@ describe('TrovesStore', () => {
 			expect(watched.stop).toHaveBeenCalledTimes(1);
 		});
 
+		// Each tick replaced the read still running, so on a slow RPC no live
+		// read landed, and the loan kept its old figures, still marked live
+		it('lets a live read slower than a block land', async () => {
+			mockGetLatestTroveData.mockResolvedValue(
+				latestTroveData(10_000000000000000000000n, 5000000000000000000n)
+			);
+			await loadLoans([mockTrove]);
+			const stop = troves.watchLiveData();
+			const watched = polls.at(-1)!;
+			mockGetLatestTroveData.mockClear();
+			let land!: () => void;
+			mockGetLatestTroveData.mockReturnValueOnce(
+				new Promise((resolve) => {
+					land = () => resolve(latestTroveData(4_000000000000000000000n, 2000000000000000000n));
+				})
+			);
+
+			watched.tick();
+			await vi.waitFor(() => expect(mockGetLatestTroveData).toHaveBeenCalledTimes(1));
+			// The next block comes while it is still out
+			watched.tick();
+			land();
+
+			await vi.waitFor(() => expect(troves.troves[0]!.debt).toBe(4_000000000000000000000n));
+			expect(mockGetLatestTroveData).toHaveBeenCalledTimes(1);
+			stop();
+		});
+
 		it('reads on-chain data per branch and trove', async () => {
 			mockGetLatestTroveData.mockResolvedValue(latestTroveData(1n, 1n));
 

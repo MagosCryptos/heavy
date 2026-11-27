@@ -34,18 +34,17 @@ export type DataTag = (typeof DATA_TAGS)[number];
 type Hook = () => unknown;
 
 const refreshers = new Map<DataTag, Set<Hook>>();
-const forgetters = new Map<DataTag, Set<Hook>>();
 
-function add(registry: Map<DataTag, Set<Hook>>, tags: DataTag | readonly DataTag[], hook: Hook) {
-	const list = typeof tags === 'string' ? [tags] : tags;
-	for (const tag of list) {
-		const hooks = registry.get(tag) ?? new Set<Hook>();
-		hooks.add(hook);
-		registry.set(tag, hooks);
-	}
-	return () => {
-		for (const tag of list) registry.get(tag)?.delete(hook);
-	};
+// How many invalidations have begun. A read that began at a lower count
+// began before a transaction landed, and can't show what it changed
+let invalidations = 0;
+
+/**
+ * The number of invalidations so far: a read notes it when it begins, and
+ * one noted lower than this began before the latest transaction landed.
+ */
+export function invalidationCount(): number {
+	return invalidations;
 }
 
 /**
@@ -54,39 +53,29 @@ function add(registry: Map<DataTag, Set<Hook>>, tags: DataTag | readonly DataTag
  * looking at is not read. Returns the unregister.
  */
 export function onInvalidate(tags: DataTag | readonly DataTag[], refresh: Hook): () => void {
-	return add(refreshers, tags, refresh);
+	const list = typeof tags === 'string' ? [tags] : tags;
+	for (const tag of list) {
+		const hooks = refreshers.get(tag) ?? new Set<Hook>();
+		hooks.add(refresh);
+		refreshers.set(tag, hooks);
+	}
+	return () => {
+		for (const tag of list) refreshers.get(tag)?.delete(refresh);
+	};
 }
 
 /**
- * Drop what a shared read holds, before any refresh of `tags` starts: a read
- * already in progress began before the transaction landed, and a refresh that
- * joined it would be handed the figures from before.
- */
-export function beforeInvalidate(tags: DataTag | readonly DataTag[], forget: Hook): () => void {
-	return add(forgetters, tags, forget);
-}
-
-function collect(registry: Map<DataTag, Set<Hook>>, tags: readonly DataTag[]): Hook[] {
-	// One hook registered under two of the tags runs once
-	return [...new Set(tags.flatMap((tag) => [...(registry.get(tag) ?? [])]))];
-}
-
-/**
- * Run every refresh registered under `tags`. Resolves when they have all
- * settled; never rejects, since the transaction has landed and a refresh that
- * fails must not look like a failed transaction.
+ * Run every refresh registered under `tags`, once the invalidation is
+ * counted (`invalidationCount`). Resolves when they have all settled; never
+ * rejects, since the transaction has landed and a refresh that fails must
+ * not look like a failed transaction.
  */
 export async function invalidate(tags: readonly DataTag[]): Promise<void> {
-	for (const forget of collect(forgetters, tags)) {
-		try {
-			forget();
-		} catch (error) {
-			console.error('Failed to drop a shared read:', error);
-		}
-	}
-	const settled = await Promise.allSettled(
-		collect(refreshers, tags).map(async (refresh) => refresh())
-	);
+	// First, so each refresh below sees every read in progress as begun before
+	invalidations++;
+	// One hook registered under two of the tags runs once
+	const hooks = new Set(tags.flatMap((tag) => [...(refreshers.get(tag) ?? [])]));
+	const settled = await Promise.allSettled([...hooks].map(async (refresh) => refresh()));
 	for (const result of settled) {
 		if (result.status === 'rejected')
 			console.error('Failed to refresh after a flow:', result.reason);

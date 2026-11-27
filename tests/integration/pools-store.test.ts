@@ -163,31 +163,29 @@ describe('PoolsStore Integration', () => {
 			expect(pools.pools.map((p) => p.branchDebt)).toEqual([11n, 22n, 33n]);
 		});
 
-		// A slow poll landing after a newer one reverted the stats
-		it('ignores an earlier poll that lands after a newer one', async () => {
+		// A slow poll landing after a newer one reverted the stats. A newer
+		// fetch shares the read in progress, so there is no second answer to
+		// land first
+		it('shares the read in progress with a newer fetch', async () => {
 			const { pools } = await import('#lib/stores/pools.svelte.js');
-
-			// With nothing held yet, two fetches share one read; once stats are
-			// held, a newer fetch replaces the read in progress
 			serve([1n]);
 			await pools.fetchPoolStats();
 			mockReadContracts.mockReset();
 
-			const pendingFirst: (() => void)[] = [];
-			let calls = 0;
-			mockReadContracts.mockImplementation(() =>
-				++calls <= 1
-					? new Promise((resolve) =>
-							pendingFirst.push(() => resolve(poolResults([1n], [1n], [1n])))
-						)
-					: Promise.resolve(poolResults([ETH_DEPOSITS], [1n], [1n]))
+			const pending: (() => void)[] = [];
+			mockReadContracts.mockImplementation(
+				() =>
+					new Promise((resolve) =>
+						pending.push(() => resolve(poolResults([ETH_DEPOSITS], [1n], [1n])))
+					)
 			);
-
 			const first = pools.fetchPoolStats();
-			await pools.fetchPoolStats();
-			pendingFirst.forEach((release) => release());
-			await first;
+			const second = pools.fetchPoolStats();
+			await vi.waitFor(() => expect(pending).toHaveLength(1));
+			pending.forEach((release) => release());
+			await Promise.all([first, second]);
 
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 			expect(pools.getPool('ETH')?.totalDeposits).toBe(ETH_DEPOSITS);
 		});
 

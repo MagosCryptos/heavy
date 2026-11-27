@@ -5,7 +5,7 @@
 // this class turns its observer into the $state fields the stores expose.
 
 import { untrack } from 'svelte';
-import { onInvalidate, type DataTag } from './invalidation.js';
+import { invalidationCount, onInvalidate, type DataTag } from './invalidation.js';
 import {
 	QueryClient,
 	QueryObserver,
@@ -41,6 +41,56 @@ export const queryClient = new QueryClient({
 // Without this the client doesn't listen for the tab becoming visible, so a
 // value that went stale while it was hidden would wait for the next interval
 queryClient.mount();
+
+// When the latest read of each key began, as a count of invalidations, and
+// for what argument
+const reads = new Map<string, { invalidations: number; arg: unknown }>();
+
+/** Notes that a read of `queryKey` begins, for `arg` */
+function beginRead(queryKey: QueryKey, arg: unknown): void {
+	reads.set(hashKey(queryKey), { invalidations: invalidationCount(), arg });
+}
+
+/**
+ * Whether the latest read of `queryKey` can answer an ask for `arg`: it began
+ * after the latest transaction landed, for an argument with the same fields.
+ * One that began before can't show what the transaction changed, and one for
+ * another argument was asked a different question.
+ */
+function answers(queryKey: QueryKey, arg: unknown): boolean {
+	const read = reads.get(hashKey(queryKey));
+	return read !== undefined && read.invalidations === invalidationCount() && sameArg(read.arg, arg);
+}
+
+function sameArg(a: unknown, b: unknown): boolean {
+	if (Object.is(a, b)) return true;
+	if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+	const fields = Object.entries(a);
+	return (
+		fields.length === Object.keys(b).length &&
+		fields.every(([name, value]) => Object.is(value, (b as Record<string, unknown>)[name]))
+	);
+}
+
+function readInProgress(queryKey: QueryKey): boolean {
+	return queryClient.getQueryCache().get(hashKey(queryKey))?.state.fetchStatus === 'fetching';
+}
+
+/**
+ * A read that callers share while it is in progress, as `CachedResource`'s
+ * `fetch` does: once it has landed, the next caller reads again. A caller
+ * after a transaction landed starts another, under a key of its own, and
+ * leaves the read begun before it to the callers it has.
+ */
+export function readShared<T>(queryKey: QueryKey, read: () => Promise<T>): Promise<T> {
+	return queryClient.fetchQuery({
+		queryKey: [...queryKey, invalidationCount()],
+		queryFn: read,
+		staleTime: 0,
+		// Kept only while in progress: nothing reads it from the cache
+		gcTime: 0
+	});
+}
 
 export interface CachedResourceOptions<T, A = void> {
 	/** Names the value in the cache: stores that read the same key share one read */
@@ -80,9 +130,10 @@ export interface CachedResourceOptions<T, A = void> {
 }
 
 /**
- * Create it once, as a store's field. `fetch()` reads now (the read in
- * progress is dropped for it, so only the newest one is applied) and
- * `start(ms)` also reads every `ms` while the tab is visible, and again on
+ * Create it once, as a store's field. `fetch()` reads now, or joins the read
+ * in progress when it began after the latest transaction landed (any other
+ * is dropped for it, so only the newest one is applied), and `start(ms)`
+ * also reads every `ms` while the tab is visible, and again on
  * return to it when the value is older than that. Each `start` is its own:
  * the value is polled at the shortest interval among them, and a stop ends
  * only its own. A failed read keeps the last value and sets `error`; a read
@@ -146,7 +197,10 @@ export class CachedResource<T, A = void> {
 			queryKey,
 			// From the cache, not `current`: the value of this key and argument,
 			// however the observer's notifications are ordered
-			queryFn: () => this.#options.read(queryClient.getQueryData<T>(queryKey) ?? null, arg),
+			queryFn: () => {
+				beginRead(queryKey, arg);
+				return this.#options.read(queryClient.getQueryData<T>(queryKey) ?? null, arg);
+			},
 			...(polled
 				? { enabled: true, refetchInterval: interval, staleTime: interval }
 				: { enabled: false, refetchInterval: false, staleTime: Infinity })
@@ -175,7 +229,10 @@ export class CachedResource<T, A = void> {
 	}
 
 	/**
-	 * Reads now. Resolves once the read has landed or failed; never rejects.
+	 * Reads now, or joins the read in progress when that one began after the
+	 * latest transaction landed and for an argument with the same fields: a
+	 * poll slower than its interval still lands. Any other read in progress is
+	 * replaced. Resolves once the read has landed or failed; never rejects.
 	 * `arg` names what is read for, when the value is keyed by one: `current`
 	 * is then its value, and nothing of the previous one's. A keyed value that
 	 * has not been given one reads nothing.
@@ -184,12 +241,22 @@ export class CachedResource<T, A = void> {
 		// Untracked: a page calls this from an $effect, and the read it starts
 		// takes `current`, which the effect would then re-run for each time a
 		// value lands
-		await untrack(() => {
+		const asked = untrack(() => {
 			if (arg !== undefined) this.#select(arg);
-			if (this.#waitingForArg()) return;
+			if (this.#waitingForArg()) return null;
 			this.#asked = true;
-			return this.#observer.refetch();
+			const key = this.#queryKey(this.#arg);
+			const join = readInProgress(key) && answers(key, this.#arg);
+			return { key, arg: this.#arg, read: this.#observer.refetch({ cancelRefetch: !join }) };
 		});
+		if (!asked) return;
+		await asked.read;
+		// Before a value lands, query-core joins even a read it is told to
+		// replace: once that one is in, read again, unless a fetch for
+		// another argument has come since
+		if (this.#arg === asked.arg && !answers(asked.key, asked.arg)) {
+			await this.#observer.refetch({ cancelRefetch: false });
+		}
 	}
 
 	#select(arg: A) {
