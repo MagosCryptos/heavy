@@ -565,7 +565,67 @@ describe('txContext retry', () => {
 			expect(loans).not.toHaveBeenCalled();
 		});
 
-		it('does not for a flow dismissed before its receipt arrived', async () => {
+		// Its first step changed what the flow names, whether or not the rest did
+		it('does for a flow that fails after a step of it mined', async () => {
+			const txContext = await importContext();
+			const { onInvalidate } = await importInvalidation();
+			const legacy = vi.fn();
+			onInvalidate('legacy', legacy);
+
+			await txContext.startFlow(
+				request,
+				makeDefinition(
+					[
+						{ id: 'pool0', label: 'ETH pool', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) },
+						{
+							id: 'pool1',
+							label: 'wstETH pool',
+							execute: vi.fn().mockRejectedValue(new Error('nope'))
+						}
+					],
+					'Test Flow',
+					['legacy']
+				)
+			);
+
+			expect(txContext.hasError).toBe(true);
+			expect(legacy).toHaveBeenCalledTimes(1);
+		});
+
+		it('does when Retry finds a step mined that its first run lost track of, and a later one fails', async () => {
+			const txContext = await importContext();
+			const { onInvalidate } = await importInvalidation();
+			const legacy = vi.fn();
+			onInvalidate('legacy', legacy);
+			mockWaitForTransactionReceipt.mockRejectedValueOnce(new Error('timeout'));
+			mockGetTransactionReceipt.mockResolvedValueOnce({ status: 'success' });
+
+			await txContext.startFlow(
+				request,
+				makeDefinition(
+					[
+						{ id: 'pool0', label: 'ETH pool', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) },
+						{
+							id: 'pool1',
+							label: 'wstETH pool',
+							execute: vi.fn().mockRejectedValue(new Error('nope'))
+						}
+					],
+					'Test Flow',
+					['legacy']
+				)
+			);
+			expect(legacy).not.toHaveBeenCalled();
+
+			await txContext.retry();
+
+			expect(txContext.flow?.steps[0]!.status).toBe('success');
+			expect(txContext.hasError).toBe(true);
+			expect(legacy).toHaveBeenCalledTimes(1);
+		});
+
+		// Dismissing stops the run, not the transaction
+		async function dismissBeforeReceipt(receipt: { status: string }) {
 			const txContext = await importContext();
 			const { onInvalidate } = await importInvalidation();
 			const loans = vi.fn();
@@ -578,9 +638,19 @@ describe('txContext retry', () => {
 			const flowPromise = txContext.startFlow(request, oneStep());
 			await vi.waitFor(() => expect(mockWaitForTransactionReceipt).toHaveBeenCalled());
 			txContext.dismiss();
-			resolveReceipt({ status: 'success' });
-			await flowPromise;
+			expect(loans).not.toHaveBeenCalled();
+			resolveReceipt(receipt);
+			await expect(flowPromise).resolves.toBe(false);
+			return loans;
+		}
 
+		it('does for a flow dismissed before its receipt arrived, once it lands', async () => {
+			const loans = await dismissBeforeReceipt({ status: 'success' });
+			expect(loans).toHaveBeenCalledTimes(1);
+		});
+
+		it('does not for one dismissed before its receipt arrived, which reverted', async () => {
+			const loans = await dismissBeforeReceipt({ status: 'reverted' });
 			expect(loans).not.toHaveBeenCalled();
 		});
 

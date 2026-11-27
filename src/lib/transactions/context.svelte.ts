@@ -328,16 +328,36 @@ class TxContextStore {
 		flow.status = 'pending';
 		flow.needsRestart = false;
 
+		// Whether a step of this run mined. What the flow names has changed
+		// then, however the run ends: failed at a later step, or closed while
+		// a receipt was on its way
+		const run = { mined: false };
+		if (await this.#runSteps(flow, epoch, abort, stepDefs, startIndex, run)) {
+			runSuccessCallback(onSuccess, invalidate(invalidates));
+		} else if (run.mined) {
+			void invalidate(invalidates);
+		}
+	}
+
+	/** The loop of `#executeSteps`. True when every step succeeded and the run is still current */
+	async #runSteps(
+		flow: TxFlowState,
+		epoch: number,
+		abort: AbortController,
+		stepDefs: TxStepDefinition[],
+		startIndex: number,
+		run: { mined: boolean }
+	): Promise<boolean> {
 		for (const [i, def] of stepDefs.entries()) {
 			if (i < startIndex) continue;
-			if (this.#isStale(flow, epoch)) return; // Cancelled, replaced, or wallet changed
+			if (this.#isStale(flow, epoch)) return false; // Cancelled, replaced, or wallet changed
 
 			flow.currentStepIndex = i;
 
 			try {
-				if ((await this.#runStep(flow, epoch, abort, i, def)) === 'superseded') return;
+				if ((await this.#runStep(flow, epoch, abort, i, def, run)) === 'superseded') return false;
 			} catch (e) {
-				if (this.#isStale(flow, epoch)) return;
+				if (this.#isStale(flow, epoch)) return false;
 
 				// A viem error's message carries the calldata and the whole
 				// contract call; show one readable sentence instead
@@ -371,14 +391,14 @@ class TxContextStore {
 				flow.status = 'error';
 				flow.error = message;
 				flow.needsRestart = needsRestart;
-				return;
+				return false;
 			}
 		}
 
 		// All steps completed successfully
-		if (this.#isStale(flow, epoch)) return;
+		if (this.#isStale(flow, epoch)) return false;
 		flow.status = 'success';
-		runSuccessCallback(onSuccess, invalidate(invalidates));
+		return true;
 	}
 
 	/**
@@ -393,13 +413,16 @@ class TxContextStore {
 		epoch: number,
 		abort: AbortController,
 		i: number,
-		def: TxStepDefinition
+		def: TxStepDefinition,
+		run: { mined: boolean }
 	): Promise<'done' | 'superseded'> {
 		// What an earlier run stored, as it was before this one touched it
 		const existingHash = flow.steps[i]?.txHash;
 		const existingSafeTxHash = flow.steps[i]?.safeTxHash;
 
 		const resumed = await this.#resumeStep(flow, epoch, i, existingHash, existingSafeTxHash);
+		// Mined in an earlier run, which lost track of it
+		if (resumed === 'done') run.mined = true;
 		if (resumed === 'superseded' || resumed === 'done') return resumed;
 		let { txHash, safeTxHash } = resumed;
 
@@ -432,6 +455,9 @@ class TxContextStore {
 		// retry() then sees the mined-reverted receipt on the stored hash and
 		// rebuilds the step instead of re-waiting.
 		const { receipt, replacement } = await awaitMined(txHash);
+		// Before the staleness check: closing the modal stops the run, not
+		// the transaction
+		if (receipt.status === 'success') run.mined = true;
 		if (this.#isStale(flow, epoch)) return 'superseded';
 
 		// Its nonce is spent, reverted, replaced or not: a node a block behind
