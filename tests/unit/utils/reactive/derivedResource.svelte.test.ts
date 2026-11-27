@@ -340,6 +340,157 @@ describe('DerivedResource', () => {
 		});
 	});
 
+	// A failed read that nothing polls and no page offers to retry would stay
+	// failed until the inputs change: a disabled Deposit with no reason given
+	describe('after a failure', () => {
+		const rpcDown = () => Promise.reject(new Error('rpc down'));
+		const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+		let hidden = false;
+
+		beforeEach(() => {
+			vi.useFakeTimers();
+			hidden = false;
+			Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+		});
+
+		afterEach(() => {
+			Reflect.deleteProperty(document, 'hidden');
+		});
+
+		it('loads again after 5 s, and that value lands', async () => {
+			const load = vi.fn(rpcDown).mockRejectedValueOnce(new Error('rpc down'));
+			load.mockResolvedValueOnce(7 as never);
+			const { value } = create(() => load);
+			await tick(0);
+			expect(value.failed).toBe(true);
+
+			await tick(4_999);
+			expect(load).toHaveBeenCalledTimes(1);
+			await tick(1);
+			expect(load).toHaveBeenCalledTimes(2);
+			expect(value.current).toBe(7);
+			expect(value.failed).toBe(false);
+		});
+
+		it('waits longer after each failure: 5, 15 and 45 s, then every 60 s', async () => {
+			const load = vi.fn(rpcDown);
+			create(() => load);
+			await tick(0);
+
+			const steps: [number, number][] = [
+				[4_999, 1],
+				[1, 2],
+				[14_999, 2],
+				[1, 3],
+				[44_999, 3],
+				[1, 4],
+				[59_999, 4],
+				[1, 5],
+				[60_000, 6]
+			];
+			for (const [ms, calls] of steps) {
+				await tick(ms);
+				expect(load).toHaveBeenCalledTimes(calls);
+			}
+		});
+
+		it('stops once a load lands', async () => {
+			const load = vi.fn(() => Promise.resolve(1)).mockRejectedValueOnce(new Error('rpc down'));
+			create(() => load);
+			await tick(0);
+			await tick(5_000);
+			expect(load).toHaveBeenCalledTimes(2);
+
+			await tick(10 * 60_000);
+			expect(load).toHaveBeenCalledTimes(2);
+		});
+
+		it('drops the retry when the inputs change, and starts again from 5 s for the new ones', async () => {
+			const load = vi.fn((_input: number) => rpcDown());
+			const { set } = create((n) => () => load(n));
+			await tick(4_000);
+
+			set(2);
+			await tick(1_000);
+			expect(load.mock.calls).toEqual([[1], [2]]);
+			await tick(4_000);
+			expect(load.mock.calls).toEqual([[1], [2], [2]]);
+		});
+
+		it('waits for a hidden tab to show again', async () => {
+			const load = vi.fn(rpcDown);
+			create(() => load);
+			await tick(0);
+
+			hidden = true;
+			await tick(60_000);
+			expect(load).toHaveBeenCalledTimes(1);
+
+			hidden = false;
+			document.dispatchEvent(new Event('visibilitychange'));
+			await tick(0);
+			expect(load).toHaveBeenCalledTimes(2);
+		});
+
+		it('loads nothing more, and leaves no timer, once its owner is gone', async () => {
+			const load = vi.fn(rpcDown);
+			create(() => load);
+			await tick(0);
+			destroy?.();
+			destroy = undefined;
+
+			expect(vi.getTimerCount()).toBe(0);
+			await tick(10 * 60_000);
+			expect(load).toHaveBeenCalledTimes(1);
+		});
+
+		it('drops the retry when a refresh lands first', async () => {
+			const load = vi.fn(() => Promise.resolve(1)).mockRejectedValueOnce(new Error('rpc down'));
+			const { value } = create(() => load);
+			await tick(1_000);
+
+			value.refresh();
+			flushSync();
+			await tick(0);
+			expect(value.current).toBe(1);
+			await tick(10 * 60_000);
+			expect(load).toHaveBeenCalledTimes(2);
+		});
+
+		it('drops the retry for the old inputs while the new ones still load', async () => {
+			const load = vi
+				.fn((_input: number) => rpcDown())
+				.mockReturnValueOnce(Promise.reject(new Error('rpc down')));
+			load.mockReturnValueOnce(new Promise(() => {}));
+			const { set } = create((n) => () => load(n));
+			await tick(4_000);
+
+			set(2);
+			await tick(60_000);
+			expect(load.mock.calls).toEqual([[1], [2]]);
+		});
+
+		it('logs a run of failures once, and a new run again', async () => {
+			const load = vi
+				.fn(rpcDown)
+				.mockRejectedValueOnce(new Error('rpc down'))
+				.mockRejectedValueOnce(new Error('rpc down'))
+				.mockResolvedValueOnce(1 as never);
+			const { value } = create(() => load);
+			await tick(0);
+			await tick(5_000);
+			await tick(15_000);
+			expect(value.current).toBe(1);
+			expect(errorSpy).toHaveBeenCalledTimes(1);
+
+			value.refresh();
+			flushSync();
+			await tick(0);
+			expect(value.failed).toBe(true);
+			expect(errorSpy).toHaveBeenCalledTimes(2);
+		});
+	});
+
 	describe('invalidatedBy', () => {
 		it('loads again, keeping the value until the new one lands, when its kind of data changes', async () => {
 			let n = 0;

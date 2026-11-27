@@ -6,6 +6,7 @@
 
 import { untrack } from 'svelte';
 import { onInvalidate, type DataTag } from './invalidation.js';
+import { poll } from './poll.js';
 
 export interface DerivedResourceOptions {
 	/** What a failure is logged as: `Failed to <label>:`. */
@@ -28,6 +29,12 @@ export interface DerivedResourceOptions {
 
 type Load<T> = () => Promise<T>;
 
+// How long a failed value waits before loading again: after the first
+// failures in a row, then after each one. The transport has already retried
+// each request within the second, so these are for an outage longer than that.
+const RETRY_BACKOFF_MS = [5_000, 15_000, 45_000];
+const RETRY_EVERY_MS = 60_000;
+
 /**
  * Create during component initialisation. `source` is tracked as a $derived
  * is: it reads the inputs and returns either `null` (nothing to load, so the
@@ -42,8 +49,10 @@ type Load<T> = () => Promise<T>;
  * drops every load started for the old ones, so a value is only ever shown
  * for the inputs on screen. A refresh() doesn't drop the load already
  * running: of the loads for the same inputs, a later one wins, and an older
- * one that lands after it is dropped. A failed load is logged, and clears the
- * value unless one has already landed for these inputs.
+ * one that lands after it is dropped. A failed load clears the value unless
+ * one has already landed for these inputs, and is loaded again after 5, 15
+ * and 45 s, then every minute, while the tab is visible, until one lands or
+ * the inputs change; a run of failures is logged once.
  */
 export class DerivedResource<T> {
 	current = $state.raw<T | null>(null);
@@ -65,9 +74,17 @@ export class DerivedResource<T> {
 		let started = 0;
 		let settled = 0;
 		let debouncing = false;
+		// Failures in a row for these inputs, and the retry waiting to load again
+		let failures = 0;
+		let stopRetry: (() => void) | undefined;
+		const dropRetry = () => {
+			stopRetry?.();
+			stopRetry = undefined;
+		};
 
 		$effect(() => () => {
 			generation++;
+			dropRetry();
 		});
 
 		// Writing state from an effect is what this class exists to contain:
@@ -80,6 +97,8 @@ export class DerivedResource<T> {
 			if (!isRefresh) {
 				generation++;
 				landedInGeneration = false;
+				failures = 0;
+				dropRetry();
 			}
 
 			if (!next) {
@@ -109,6 +128,8 @@ export class DerivedResource<T> {
 							if (forGeneration !== generation || seq < settled) return;
 							settled = seq;
 							landedInGeneration = true;
+							failures = 0;
+							dropRetry();
 							this.current = value;
 							this.failed = false;
 							this.error = null;
@@ -118,11 +139,22 @@ export class DerivedResource<T> {
 							// A newer load, running or about to, decides instead
 							if (forGeneration !== generation || seq !== started || debouncing) return;
 							settled = seq;
-							console.error(`Failed to ${options.label}:`, error);
+							if (failures === 0) console.error(`Failed to ${options.label}:`, error);
+							failures++;
 							if (!landedInGeneration) this.current = null;
 							this.loading = false;
 							this.failed = true;
 							this.error = error;
+
+							dropRetry();
+							// poll waits for a hidden tab to show; its first tick is the retry
+							stopRetry = poll(
+								() => {
+									dropRetry();
+									this.refresh();
+								},
+								RETRY_BACKOFF_MS[failures - 1] ?? RETRY_EVERY_MS
+							);
 						}
 					);
 			};
