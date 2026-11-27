@@ -4,7 +4,7 @@ import { MatchedQuote } from '#lib/models/loan/matchedQuote.svelte.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 import { invalidate } from '#lib/utils/reactive/invalidation.js';
-import { BLOCK_TIME_MS, INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
+import { BLOCK_TIME_MS, INPUT_DEBOUNCE_MS, retryDelay } from '#lib/utils/timing.js';
 
 /**
  * The quote the multiply and loan leverage forms take as they change
@@ -207,6 +207,30 @@ describe('MatchedQuote', () => {
 
 			expect(quote.current).toBe(null);
 			expect(quote.flashLoanLimit).toBe(5n);
+		});
+
+		// The quote is taken again soon after (the retry, then once a block):
+		// while that runs, the quote kept from before must stay set aside, or
+		// the submit turns on and the warning goes until the reload fails again
+		it('keeps that quote set aside, and the limit shown, while the next reload runs', async () => {
+			const quote = create();
+			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
+			take.mockRejectedValueOnce(new FlashLoanTooLargeError(5n));
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+			expect(quote.flashLoanLimit).toBe(5n);
+			const reload = deferred<{ bold: bigint }>();
+			take.mockReturnValueOnce(reload.promise);
+
+			await vi.advanceTimersByTimeAsync(retryDelay(1) + INPUT_DEBOUNCE_MS);
+			expect(take).toHaveBeenCalledTimes(3);
+			expect(quote.loading).toBe(true);
+			expect(quote.current).toBe(null);
+			expect(quote.flashLoanLimit).toBe(5n);
+
+			reload.resolve({ bold: 10_000n });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(quote.current).toEqual({ bold: 10_000n, amount: 1n, leverage: 2 });
+			expect(quote.flashLoanLimit).toBe(null);
 		});
 
 		it('says nothing is wrong while the quote is still being taken', () => {

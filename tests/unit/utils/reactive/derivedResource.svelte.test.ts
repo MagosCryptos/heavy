@@ -214,6 +214,47 @@ describe('DerivedResource', () => {
 		expect(value.failed).toBe(true);
 	});
 
+	// A page sets the value aside on a failure (a quote Balancer can't lend, a
+	// preview that couldn't be confirmed): it has to stay aside while the
+	// reload that may clear it runs, or the page's submit turns on meanwhile
+	it('keeps saying the last load failed, and why, until a reload of the same inputs settles', async () => {
+		const failure = new Error('rpc down');
+		const reload = deferred<number>();
+		const loads = [() => Promise.resolve(7), () => Promise.reject(failure), () => reload.promise];
+		const { value } = create(() => () => loads.shift()!());
+		await settle();
+		value.refresh();
+		flushSync();
+		await settle();
+		expect(value.failed).toBe(true);
+
+		value.refresh();
+		flushSync();
+		expect(value.loading).toBe(true);
+		expect(value.failed).toBe(true);
+		expect(value.error).toBe(failure);
+		expect(value.current).toBe(7);
+
+		reload.resolve(8);
+		await settle();
+		expect(value.failed).toBe(false);
+		expect(value.error).toBe(null);
+		expect(value.current).toBe(8);
+	});
+
+	it('forgets a failure at once when the inputs change', async () => {
+		const { value, set } = create(
+			(n) => () => (n === 1 ? Promise.reject(new Error('rpc down')) : new Promise<number>(() => {}))
+		);
+		await settle();
+		expect(value.failed).toBe(true);
+
+		set(2);
+		expect(value.loading).toBe(true);
+		expect(value.failed).toBe(false);
+		expect(value.error).toBe(null);
+	});
+
 	it('drops a response that lands after it was destroyed', async () => {
 		const pending = deferred<number>();
 		const { value } = create(() => () => pending.promise);

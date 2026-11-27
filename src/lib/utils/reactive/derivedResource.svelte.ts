@@ -45,7 +45,9 @@ type Load<T> = () => Promise<T>;
  * for the inputs on screen. A refresh() doesn't drop the load already
  * running: of the loads for the same inputs, a later one wins, and an older
  * one that lands after it is dropped. A failed load clears the value unless
- * one has already landed for these inputs, and is loaded again after 5, 15
+ * one has already landed for these inputs; `failed` and `error` stay through
+ * a reload of the same inputs until it settles, so a page that sets the value
+ * aside on a failure keeps it aside meanwhile. It is loaded again after 5, 15
  * and 45 s, then every minute (`retryDelay`), while the tab is visible, until one lands or
  * the inputs change; a run of failures is logged once.
  */
@@ -106,8 +108,13 @@ export class DerivedResource<T> {
 
 			if (!isRefresh && !options.keepWhileLoading) this.current = null;
 			this.loading = true;
-			this.failed = false;
-			this.error = null;
+			// A reload for the same inputs keeps what the last load found until it
+			// settles: a value whose last check failed must not pass for a good
+			// one while it is checked again
+			if (!isRefresh) {
+				this.failed = false;
+				this.error = null;
+			}
 
 			const forGeneration = generation;
 			const run = () => {

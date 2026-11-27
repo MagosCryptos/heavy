@@ -200,6 +200,33 @@ describe('RedemptionSimulator', () => {
 		error.mockRestore();
 	});
 
+	// Until the next tick's simulation lands, the fee and floors the last one
+	// couldn't confirm stay gone: Redeem would otherwise turn on with them
+	it('keeps the quote dropped while the next tick simulates again', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		inputs.amount = 100n * E18;
+		const simulator = createSimulator();
+		await wait();
+		simulateRedemption.mockRejectedValueOnce(new Error('rpc'));
+		simulator.refresh();
+		flushSync();
+		await wait();
+		expect(simulator.quote).toBe(null);
+		const next = deferred();
+		simulateRedemption.mockReturnValueOnce(next.promise);
+
+		simulator.refresh();
+		flushSync();
+		await wait();
+		expect(simulator.state).toBe('loading');
+		expect(simulator.quote).toBe(null);
+
+		next.resolve(simulation(6n));
+		await wait(0);
+		expect(simulator.quote?.simulation).toEqual(simulation(6n));
+		error.mockRestore();
+	});
+
 	it('reports a failed simulation, but not one that a newer simulation has replaced', async () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		inputs.amount = 100n * E18;
