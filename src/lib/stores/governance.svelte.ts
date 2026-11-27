@@ -26,7 +26,7 @@ import {
 } from '#lib/internals/governance/readers.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
 import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
-import { Remote } from '#lib/utils/reactive/remote.svelte.js';
+import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
 import { registerAccountStore } from './accountStores.js';
 import { wallet } from './wallet.svelte.js';
 import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
@@ -71,32 +71,32 @@ async function readVisibleInitiatives(account: Address | null): Promise<Initiati
 }
 
 class GovernanceStore {
-	// What each read holds. Each is a Remote: the account's initiatives and
+	// What each read holds. Each is a CachedResource: the account's initiatives and
 	// user state are keyed by the account, the other lists by what they were
 	// read for, so a read that lands for something no longer asked for is kept
 	// under its own key and never shown as the current one's.
-	#initiatives = new Remote<Initiative[], Address | null>({
+	#initiatives = new CachedResource<Initiative[], Address | null>({
 		key: ['governanceInitiatives'],
 		argKey: (account) => account?.toLowerCase() ?? '',
 		read: (_previous, account) => readVisibleInitiatives(account),
 		label: 'fetch initiatives',
 		fallbackMessage: 'Failed to fetch initiatives'
 	});
-	#states = new Remote<Record<Address, InitiativeState>, Address[]>({
+	#states = new CachedResource<Record<Address, InitiativeState>, Address[]>({
 		key: ['governanceInitiativeStates'],
 		argKey: (addresses) => addresses.join(),
 		read: (_previous, addresses) => readInitiativeStates(addresses),
 		label: 'fetch initiative states',
 		fallbackMessage: 'Failed to fetch initiative states'
 	});
-	#voteTotals = new Remote<Record<Address, InitiativeVoteTotals>, Address[]>({
+	#voteTotals = new CachedResource<Record<Address, InitiativeVoteTotals>, Address[]>({
 		key: ['governanceVoteTotals'],
 		argKey: (addresses) => addresses.join(),
 		read: (_previous, addresses) => readInitiativeVoteTotals(addresses),
 		label: 'fetch initiative vote totals',
 		fallbackMessage: 'Failed to fetch initiative vote totals'
 	});
-	#bribes = new Remote<
+	#bribes = new CachedResource<
 		Record<Address, InitiativeBribe>,
 		{ initiatives: Initiative[]; epoch: bigint }
 	>({
@@ -106,7 +106,7 @@ class GovernanceStore {
 		label: 'fetch current epoch bribes',
 		fallbackMessage: 'Failed to fetch current epoch bribes'
 	});
-	#state = new Remote<GovernanceState>({
+	#state = new CachedResource<GovernanceState>({
 		key: ['governanceState'],
 		read: () => readGovernanceState(),
 		label: 'fetch governance state',
@@ -115,7 +115,7 @@ class GovernanceStore {
 	// All staked LQTY and its offset, allocated or not, from the subgraph's
 	// governanceVotingPower "total". A share of voting power is a share of
 	// this, as upstream has it. The subgraph having no total keeps the last.
-	#totalStake = new Remote<{ lqty: bigint; offset: bigint } | null>({
+	#totalStake = new CachedResource<{ lqty: bigint; offset: bigint } | null>({
 		key: ['governanceTotalStake'],
 		read: async (previous) => (await fetchTotalStake()) ?? previous,
 		label: 'fetch total staked LQTY',
@@ -124,7 +124,7 @@ class GovernanceStore {
 	// A stake from before a failed read may no longer be true, and votes are
 	// sized from it: a failure leaves none (dropOnFailure). The initiatives it
 	// asks about are the ones listed when it is read.
-	#user = new Remote<GovernanceUserState, Address>({
+	#user = new CachedResource<GovernanceUserState, Address>({
 		key: ['governanceUserState'],
 		argKey: (account) => account.toLowerCase(),
 		read: (_previous, account) =>
@@ -153,7 +153,7 @@ class GovernanceStore {
 	statesError = $derived(this.#state.error);
 	userStateError = $derived(this.#user.error);
 
-	// Latest-wins guard for refresh() as a whole. Each Remote shows the read it
+	// Latest-wins guard for refresh() as a whole. Each CachedResource shows the read it
 	// was last given, and refresh() awaits several rounds of them before it
 	// reaches fetchUserState: a slow refresh(A) would give the user state its
 	// account *after* a later refresh(B) did, and show A's. The guard is claimed

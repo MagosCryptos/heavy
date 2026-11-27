@@ -1,6 +1,6 @@
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { Remote } from '#lib/utils/reactive/remote.svelte.js';
+import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
 import {
 	readInterestRateBrackets,
 	debtInFront,
@@ -72,7 +72,7 @@ async function readStats(): Promise<StatsRead> {
 
 // Svelte 5 runes-based protocol stats store
 class ProtocolStatsStore {
-	#remote = new Remote<StatsRead>({
+	#figures = new CachedResource<StatsRead>({
 		key: ['protocolStats'],
 		read: readStats,
 		label: 'fetch protocol stats',
@@ -81,16 +81,16 @@ class ProtocolStatsStore {
 	});
 
 	// Raw data from subgraph
-	#interestBrackets = $derived(this.#remote.current?.brackets ?? null);
-	#chainFigures = $derived(this.#remote.current?.chainFigures ?? null);
+	#interestBrackets = $derived(this.#figures.current?.brackets ?? null);
+	#chainFigures = $derived(this.#figures.current?.chainFigures ?? null);
 
 	// Whether the brackets have been read: they back the rate readouts
 	hasBrackets = $derived(this.#interestBrackets !== null);
 
 	// Loading and error states
-	loading = $derived(this.#remote.loading);
-	error = $derived(this.#remote.error);
-	lastUpdated = $derived(this.#remote.lastUpdated);
+	loading = $derived(this.#figures.loading);
+	error = $derived(this.#figures.error);
+	lastUpdated = $derived(this.#figures.lastUpdated);
 
 	// Computed protocol stats
 	stats = $derived.by<ProtocolStats | null>(() => {
@@ -146,14 +146,14 @@ class ProtocolStatsStore {
 	 * Fetch all protocol stats from subgraph
 	 */
 	fetchStats(): Promise<void> {
-		return this.#remote.fetch();
+		return this.#figures.fetch();
 	}
 
 	/**
 	 * Clear all stats data
 	 */
 	clear() {
-		this.#remote.clear();
+		this.#figures.clear();
 	}
 }
 

@@ -6,7 +6,7 @@ import { untrack } from 'svelte';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { prices } from './prices.svelte.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
-import { Remote } from '#lib/utils/reactive/remote.svelte.js';
+import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
 import { getTcr, isBelowCcr, type BranchTotals } from '#lib/internals/protocol/rules.js';
 
 interface BranchSafetyStatus {
@@ -73,7 +73,7 @@ const NO_STATUSES: BranchSafetyStatus[] = [];
 
 class SafetyModeStore {
 	// Monitors TCR against CCR; a failed read keeps the last statuses
-	#remote = new Remote<BranchSafetyStatus[]>({
+	#statuses = new CachedResource<BranchSafetyStatus[]>({
 		key: ['safetyMode'],
 		read: readSafetyStatuses,
 		label: 'fetch safety status',
@@ -82,10 +82,10 @@ class SafetyModeStore {
 	});
 
 	// Branch safety statuses
-	branchStatuses = $derived(this.#remote.current ?? NO_STATUSES);
-	loading = $derived(this.#remote.loading);
-	error = $derived(this.#remote.error);
-	lastUpdated = $derived(this.#remote.lastUpdated);
+	branchStatuses = $derived(this.#statuses.current ?? NO_STATUSES);
+	loading = $derived(this.#statuses.loading);
+	error = $derived(this.#statuses.error);
+	lastUpdated = $derived(this.#statuses.lastUpdated);
 
 	// Derived: branches currently in safety mode
 	branchesInSafetyMode = $derived(this.branchStatuses.filter((b) => b.isBelowCcr));
@@ -94,7 +94,7 @@ class SafetyModeStore {
 	 * Fetch TCR for all branches and check safety mode status
 	 */
 	fetchSafetyStatus(): Promise<void> {
-		return this.#remote.fetch();
+		return this.#statuses.fetch();
 	}
 
 	/**
@@ -113,7 +113,7 @@ class SafetyModeStore {
 	 * Start auto-refresh of safety status
 	 */
 	startAutoRefresh(intervalMs = 30000): () => void {
-		const stopPolling = this.#remote.start(intervalMs);
+		const stopPolling = this.#statuses.start(intervalMs);
 
 		// A branch without a price is skipped, and prices usually land after
 		// the first fetch here, which left the banner off for up to a whole

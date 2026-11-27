@@ -7,7 +7,7 @@ import { BRANCHES } from '#lib/internals/web3/env.js';
 import { readContracts } from '@wagmi/core';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
-import { Remote } from '#lib/utils/reactive/remote.svelte.js';
+import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
 
 interface BranchShutdownStatus {
 	branchId: BranchId;
@@ -64,17 +64,17 @@ async function readShutdownStatuses(
 
 class ShutdownStore {
 	// Polls TroveManager.shutdownTime; a failed read keeps the last statuses
-	#remote = new Remote<BranchShutdownStatus[]>({
+	#statuses = new CachedResource<BranchShutdownStatus[]>({
 		key: ['shutdown'],
 		read: readShutdownStatuses,
 		label: 'fetch shutdown status',
 		fallbackMessage: 'Failed to fetch shutdown status'
 	});
 
-	branchStatuses = $derived(this.#remote.current ?? NO_STATUSES);
-	loading = $derived(this.#remote.loading);
-	error = $derived(this.#remote.error);
-	lastUpdated = $derived(this.#remote.lastUpdated);
+	branchStatuses = $derived(this.#statuses.current ?? NO_STATUSES);
+	loading = $derived(this.#statuses.loading);
+	error = $derived(this.#statuses.error);
+	lastUpdated = $derived(this.#statuses.lastUpdated);
 
 	// Derived: is any branch shut down?
 	isAnyShutdown = $derived(this.branchStatuses.some((b) => b.isShutdown));
@@ -89,7 +89,7 @@ class ShutdownStore {
 	 * Fetch shutdownTime for all branches
 	 */
 	fetchShutdownStatus(): Promise<void> {
-		return this.#remote.fetch();
+		return this.#statuses.fetch();
 	}
 
 	/**
@@ -113,7 +113,7 @@ class ShutdownStore {
 	 * 12s default matches the reference frontend's poll interval.
 	 */
 	startAutoRefresh(intervalMs = 12000): () => void {
-		return this.#remote.start(intervalMs);
+		return this.#statuses.start(intervalMs);
 	}
 }
 

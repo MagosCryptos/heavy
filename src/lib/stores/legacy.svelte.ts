@@ -8,7 +8,7 @@ import {
 	type LegacyPositions
 } from '#lib/internals/legacy/positions.js';
 import { legacyCloseBlocker, type LegacyTrove } from '#lib/internals/protocol/rules.js';
-import { Remote } from '#lib/utils/reactive/remote.svelte.js';
+import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
 import type { Address } from '#lib/types/index.js';
 import { registerAccountStore } from './accountStores.js';
 import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
@@ -16,7 +16,7 @@ import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
 class LegacyStore {
 	// Keyed by the account, so a slow read for the previous one doesn't land
 	// over the current one's
-	#remote = new Remote<LegacyPositions, Address>({
+	#positions = new CachedResource<LegacyPositions, Address>({
 		key: ['legacyPositions'],
 		argKey: (account) => account.toLowerCase(),
 		read: (_previous, account) => readLegacyPositions(account),
@@ -24,9 +24,9 @@ class LegacyStore {
 		fallbackMessage: 'Failed to read legacy positions'
 	});
 
-	positions = $derived(this.#remote.current);
-	loading = $derived(this.#remote.loading);
-	error = $derived(this.#remote.error);
+	positions = $derived(this.#positions.current);
+	loading = $derived(this.#positions.loading);
+	error = $derived(this.#positions.error);
 
 	hasAny = $derived(this.positions !== null && hasLegacyPositions(this.positions));
 
@@ -45,7 +45,7 @@ class LegacyStore {
 	async fetch(account: Address) {
 		if (!isLegacyCheckEnabled()) return;
 		this.#address = account;
-		await this.#remote.fetch(account);
+		await this.#positions.fetch(account);
 	}
 
 	/** Read the positions of the account last read again; nothing when there was none */
@@ -55,7 +55,7 @@ class LegacyStore {
 
 	clear() {
 		this.#address = null;
-		this.#remote.clear();
+		this.#positions.clear();
 	}
 }
 

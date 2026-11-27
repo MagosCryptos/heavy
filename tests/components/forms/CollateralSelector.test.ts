@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import CollateralSelector from '#lib/components/forms/CollateralSelector.svelte';
 import { liquityStats } from '#lib/stores/index.js';
-import { queryClient } from '#lib/utils/reactive/remote.svelte.js';
+import { queryClient } from '#lib/utils/reactive/cachedResource.svelte.js';
 
 // The stats API's answer, as the store reads it
 const mockFetchJson = vi.fn();

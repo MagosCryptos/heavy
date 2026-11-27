@@ -2,7 +2,7 @@ import { BRANCHES } from '#lib/internals/web3/env.js';
 import { readContracts } from '@wagmi/core';
 import type { CollateralSymbol, PoolStats } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
-import { Remote } from '#lib/utils/reactive/remote.svelte.js';
+import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
 import { poolShare, previewSpChange } from '#lib/internals/protocol/rules.js';
 
@@ -42,7 +42,7 @@ async function readPoolStats(): Promise<PoolStats[]> {
 
 // Svelte 5 runes-based pools store
 class PoolsStore {
-	#remote = new Remote<PoolStats[]>({
+	#poolStats = new CachedResource<PoolStats[]>({
 		key: ['pools'],
 		read: readPoolStats,
 		label: 'fetch pool stats',
@@ -51,10 +51,10 @@ class PoolsStore {
 	});
 
 	// Pool stats for each branch
-	pools = $derived(this.#remote.current ?? NO_POOLS);
-	loading = $derived(this.#remote.loading);
-	error = $derived(this.#remote.error);
-	lastUpdated = $derived(this.#remote.lastUpdated);
+	pools = $derived(this.#poolStats.current ?? NO_POOLS);
+	loading = $derived(this.#poolStats.loading);
+	error = $derived(this.#poolStats.error);
+	lastUpdated = $derived(this.#poolStats.lastUpdated);
 
 	// Branches whose stability pool covers the entire branch debt: a
 	// redemption there is fully offset, so borrowers are shielded from it
@@ -65,7 +65,7 @@ class PoolsStore {
 	 * Fetch pool stats for all branches
 	 */
 	fetchPoolStats(): Promise<void> {
-		return this.#remote.fetch();
+		return this.#poolStats.fetch();
 	}
 
 	/**
@@ -106,7 +106,7 @@ class PoolsStore {
 	 * Start auto-refresh of pool stats
 	 */
 	startAutoRefresh(intervalMs = 60000): () => void {
-		return this.#remote.start(intervalMs);
+		return this.#poolStats.start(intervalMs);
 	}
 }
 

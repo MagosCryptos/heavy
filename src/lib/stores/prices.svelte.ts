@@ -3,7 +3,7 @@ import { readContract, simulateContract } from '@wagmi/core';
 import { zeroAddress } from 'viem';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
-import { Remote } from '#lib/utils/reactive/remote.svelte.js';
+import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
 
 /**
  * Whether a price came from the oracle (fresh), the fallback (stale), or
@@ -82,9 +82,9 @@ async function readPrice(branchId: BranchId, previous: PriceReading | null): Pro
 class PricesStore {
 	// One read per branch: each lands as it does, and a branch whose read
 	// found nothing keeps its last price
-	#remotes = BRANCHES.map(
+	#readings = BRANCHES.map(
 		(branch) =>
-			new Remote<PriceReading>({
+			new CachedResource<PriceReading>({
 				key: ['price', branch.id],
 				read: (previous) => readPrice(branch.id, previous),
 				label: `fetch ${branch.symbol} price`,
@@ -94,7 +94,7 @@ class PricesStore {
 
 	#bySymbol<T>(pick: (reading: PriceReading | null) => T): Record<CollateralSymbol, T> {
 		return Object.fromEntries(
-			BRANCHES.map((branch, i) => [branch.symbol, pick(this.#remotes[i]!.current)])
+			BRANCHES.map((branch, i) => [branch.symbol, pick(this.#readings[i]!.current)])
 		) as Record<CollateralSymbol, T>;
 	}
 
@@ -114,18 +114,18 @@ class PricesStore {
 	// with NewOracleFailureDetected.
 	oracleFailed = $derived(this.#bySymbol((reading) => reading?.oracleFailed ?? false));
 
-	loading = $derived(this.#remotes.some((remote) => remote.loading));
+	loading = $derived(this.#readings.some((reading) => reading.loading));
 
 	// A branch with neither a fresh price nor a usable fallback
 	error = $derived(
-		this.#remotes.some((remote) => remote.current?.status === 'failed')
+		this.#readings.some((reading) => reading.current?.status === 'failed')
 			? new Error('Failed to fetch one or more prices')
 			: null
 	);
 
 	// When every price was last fresh
 	lastUpdated = $derived.by(() => {
-		const times = this.#remotes.map((remote) => remote.current?.freshAt ?? null);
+		const times = this.#readings.map((reading) => reading.current?.freshAt ?? null);
 		return times.every((time) => time !== null) ? new Date(Math.min(...(times as number[]))) : null;
 	});
 
@@ -145,17 +145,17 @@ class PricesStore {
 	 * Fetch price for a specific branch
 	 */
 	async fetchPrice(branchId: BranchId): Promise<PriceStatus> {
-		const remote = this.#remotes[branchId];
-		if (!remote) return 'failed';
-		await remote.fetch();
-		return remote.current?.status ?? 'failed';
+		const reading = this.#readings[branchId];
+		if (!reading) return 'failed';
+		await reading.fetch();
+		return reading.current?.status ?? 'failed';
 	}
 
 	/**
 	 * Fetch all prices
 	 */
 	async fetchAllPrices() {
-		await Promise.all(this.#remotes.map((remote) => remote.fetch()));
+		await Promise.all(this.#readings.map((reading) => reading.fetch()));
 	}
 
 	/**
@@ -181,7 +181,7 @@ class PricesStore {
 	 * Start auto-refresh of prices
 	 */
 	startAutoRefresh(intervalMs = 30000): () => void {
-		const stops = this.#remotes.map((remote) => remote.start(intervalMs));
+		const stops = this.#readings.map((reading) => reading.start(intervalMs));
 		return () => stops.forEach((stop) => stop());
 	}
 }

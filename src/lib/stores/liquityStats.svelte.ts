@@ -7,7 +7,7 @@ import type {
 } from '#lib/types/index.js';
 import { LIQUITY_STATS_URL } from '#lib/internals/web3/env.js';
 import { fetchJson } from '#lib/utils/fetchJson.js';
-import { Remote } from '#lib/utils/reactive/remote.svelte.js';
+import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
 import { parseEther } from 'viem';
 
 // Parse string to bigint with 18 decimals, returns null if invalid
@@ -171,7 +171,7 @@ const RETRY_AFTER_MS = 30_000;
 
 // Svelte 5 runes-based liquity stats store
 class LiquityStatsStore {
-	#remote = new Remote<LiquityStats>({
+	#apiStats = new CachedResource<LiquityStats>({
 		key: ['liquityStats'],
 		read: async () => transformStats(await fetchJson<RawStatsResponse>(LIQUITY_STATS_URL)),
 		label: 'fetch liquity stats',
@@ -181,10 +181,10 @@ class LiquityStatsStore {
 	// Set by a fetch with no URL to fetch from; it does not fix itself
 	#notConfigured = $state.raw<Error | null>(null);
 
-	stats = $derived(this.#remote.current);
-	loading = $derived(this.#remote.loading);
-	error = $derived(this.#notConfigured ?? this.#remote.error);
-	lastUpdated = $derived(this.#remote.lastUpdated);
+	stats = $derived(this.#apiStats.current);
+	loading = $derived(this.#apiStats.loading);
+	error = $derived(this.#notConfigured ?? this.#apiStats.error);
+	lastUpdated = $derived(this.#apiStats.lastUpdated);
 
 	// Check if stats are loaded
 	get isLoaded(): boolean {
@@ -245,7 +245,7 @@ class LiquityStatsStore {
 	ensureLoaded(): void {
 		if (this.stats || this.loading) return;
 		if (this.error) {
-			const failedAt = this.#remote.failedAt;
+			const failedAt = this.#apiStats.failedAt;
 			const retryable = failedAt !== null && Date.now() - failedAt.getTime() >= RETRY_AFTER_MS;
 			if (!retryable) return;
 		}
@@ -261,7 +261,7 @@ class LiquityStatsStore {
 			return;
 		}
 
-		await this.#remote.fetch();
+		await this.#apiStats.fetch();
 	}
 }
 

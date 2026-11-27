@@ -42,7 +42,7 @@ export const queryClient = new QueryClient({
 // value that went stale while it was hidden would wait for the next interval
 queryClient.mount();
 
-export interface RemoteOptions<T, A = void> {
+export interface CachedResourceOptions<T, A = void> {
 	/** Names the value in the cache: stores that read the same key share one read */
 	key: QueryKey;
 	/**
@@ -82,7 +82,7 @@ export interface RemoteOptions<T, A = void> {
  * return to it when the value is older than that. A failed read keeps the
  * last value and sets `error`; a read that lands after a newer one is ignored.
  */
-export class Remote<T, A = void> {
+export class CachedResource<T, A = void> {
 	/** The last value read; null until one is */
 	current = $state.raw<T | null>(null);
 	loading = $state(false);
@@ -93,7 +93,7 @@ export class Remote<T, A = void> {
 	/** When the failure `error` reports happened; null while `error` is */
 	failedAt = $state.raw<Date | null>(null);
 
-	readonly #options: RemoteOptions<T, A>;
+	readonly #options: CachedResourceOptions<T, A>;
 	readonly #observer: QueryObserver<T, Error, T, T, QueryKey>;
 	// What the observer was last given besides the key: start() changes it
 	#schedule: Partial<QueryObserverOptions<T, Error, T, T, QueryKey>> = { enabled: false };
@@ -103,7 +103,7 @@ export class Remote<T, A = void> {
 	// notifications carry it
 	#loggedErrorAt = 0;
 
-	constructor(options: RemoteOptions<T, A>) {
+	constructor(options: CachedResourceOptions<T, A>) {
 		this.#options = options;
 		// Disabled until start(): a store that is only fetched on demand reads
 		// when asked, and a subscribed observer would otherwise read at once
