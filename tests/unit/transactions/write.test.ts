@@ -198,18 +198,25 @@ describe('sendChecked', () => {
 		expect(mockSimulateContract).toHaveBeenCalledTimes(1);
 	});
 
-	// A read RPC a block behind gets a block's time to catch up
-	it('gives up waiting after a block and lets the simulation decide', async () => {
+	// A read RPC a block behind gets a block's time to catch up. Simulated
+	// there, the step would revert for want of what the last step did, and a
+	// quote-bound one would say its quote went stale
+	it('fails, without simulating, when reads are still behind after a block', async () => {
 		vi.useFakeTimers();
 		noteMinedBlock(100n);
 		mockGetBlockNumber.mockResolvedValue(99n);
 
-		const sent = sendChecked(params());
+		const failure = sendChecked(params()).catch((e: unknown) => e);
 		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1_000);
 		expect(mockSimulateContract).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(1_000);
-		await sent;
+		const error = await failure;
 
-		expect(mockSimulateContract).toHaveBeenCalledTimes(1);
+		expect(error).toBeInstanceOf(Error);
+		expect((error as Error).message).toMatch(/hasn't caught up .* Retry in a moment/);
+		// Not a revert of the step: the modal offers Retry, not Start again
+		expect(isSimulationRevert(error)).toBe(false);
+		expect(mockSimulateContract).not.toHaveBeenCalled();
+		expect(mockWriteContract).not.toHaveBeenCalled();
 	});
 });

@@ -29,8 +29,16 @@ type AppConfig = typeof wagmiConfig;
 let minimumBlock = 0n;
 
 // A read RPC behind that block is waited on for up to a block's time, asked
-// once a second
+// once a second, and the step fails after that, for Retry to wait again
 const BLOCK_POLL_INTERVAL_MS = 1_000;
+
+// Simulated on a node still behind, the step would miss what the last one did
+// (an approval, typically) and revert for a reason the chain doesn't have,
+// which a quote-bound step reads as its quote gone stale. This is not a
+// revert, so the modal offers Retry. Behind a load balancer the head check
+// and the simulation can still reach different nodes
+const READS_BEHIND_MESSAGE =
+	"Your connection to the chain hasn't caught up with the block your last step was mined in. Retry in a moment.";
 
 // Errors from a simulation that reverted. A failed simulation is not always a
 // revert (the RPC can be down), and only a revert says the call as built won't
@@ -60,7 +68,8 @@ async function waitForReadsToReach(target: bigint): Promise<void> {
 	const deadline = Date.now() + BLOCK_TIME_MS;
 	for (;;) {
 		const head = await getBlockNumber(wagmiConfig, { cacheTime: 0 });
-		if (head >= target || Date.now() >= deadline) return;
+		if (head >= target) return;
+		if (Date.now() >= deadline) throw new Error(READS_BEHIND_MESSAGE);
 		await new Promise((resolve) => setTimeout(resolve, BLOCK_POLL_INTERVAL_MS));
 	}
 }
