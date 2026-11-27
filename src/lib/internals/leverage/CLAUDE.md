@@ -1,3 +1,3 @@
 # Leverage Utilities
 
-Leverage/multiply position calculations are in `internals/protocol/rules.ts`, reached through `models/loan/leverage.ts`; the swap quotes in `internals/leverage/quotes.ts`, and a quote that carries the inputs it was taken for (the form's current one only while they still match the screen) is `models/loan/matchedQuote.svelte.ts`.
+Leverage/multiply position calculations are in `internals/protocol/rules.ts`, reached through `models/loan/leverage.ts`; the swap quotes in `internals/leverage/quotes.ts`; what Balancer's vault can flash-loan in `flashLoans.ts`, which every leverage quote checks first (open, lever up and down, close from collateral: a loan over the vault's balance reverts with BAL#528, so the quote fails with `FlashLoanTooLargeError` and what the vault holds, and the forms say so); and a quote that carries the inputs it was taken for (the form's current one only while they still match the screen) is `models/loan/matchedQuote.svelte.ts`.

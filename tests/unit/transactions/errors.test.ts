@@ -172,6 +172,19 @@ describe('describeTxError', () => {
 		);
 	});
 
+	// Balancer's vault, asked to flash-loan more of the collateral than it holds
+	it('says Balancer can’t lend that much', () => {
+		const data = encodeErrorResult({
+			abi: [{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }],
+			errorName: 'Error',
+			args: ['BAL#528']
+		});
+
+		expect(describeTxError(revert(data, LeverageWETHZapper as Abi))).toBe(
+			'Balancer, which lends the collateral, holds less of it than this flash loan asks for.'
+		);
+	});
+
 	it('quotes an unknown revert string', () => {
 		const data = encodeErrorResult({
 			abi: [{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }],

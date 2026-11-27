@@ -21,6 +21,7 @@ import {
 	branchUnderCcr,
 	branchAboveCcr,
 	boldUnderPeg,
+	balancerHolds,
 	collateralHeld,
 	mergeOverrides
 } from '../../e2e/wallet';
@@ -51,6 +52,12 @@ export interface TestWalletOptions {
 	 */
 	boldUnderPeg?: boolean;
 	/**
+	 * What Balancer's vault holds of a branch's collateral (1 wstETH, 2 rETH),
+	 * the most a zapper can flash-loan of it, as a decimal string:
+	 * { branchId: 2, amount: '1.5' }
+	 */
+	balancerHolds?: { branchId: 1 | 2; amount: string };
+	/**
 	 * A branch's collateral token the account holds (1 wstETH, 2 rETH), and how
 	 * much of it the branch's zapper may already spend, as decimal strings:
 	 * { branchId: 1, balance: '10', approved: '10' }
@@ -69,7 +76,10 @@ const WATCH_CSP = `
 	);
 `;
 
-type ChainState = Pick<TestWalletOptions, 'branchUnderCcr' | 'branchAboveCcr' | 'boldUnderPeg'>;
+type ChainState = Pick<
+	TestWalletOptions,
+	'branchUnderCcr' | 'branchAboveCcr' | 'boldUnderPeg' | 'balancerHolds'
+>;
 
 class AppHelper extends Helper {
 	errors: string[] = [];
@@ -133,6 +143,10 @@ class AppHelper extends Helper {
 		if (options.branchUnderCcr !== undefined) parts.push(branchUnderCcr(options.branchUnderCcr));
 		if (options.branchAboveCcr !== undefined) parts.push(branchAboveCcr(options.branchAboveCcr));
 		if (options.boldUnderPeg) parts.push(boldUnderPeg());
+		if (options.balancerHolds) {
+			const { branchId, amount } = options.balancerHolds;
+			parts.push(balancerHolds(branchId, parseEther(amount)));
+		}
 		if (options.collateral && address) {
 			const { branchId, balance, approved } = options.collateral;
 			parts.push(

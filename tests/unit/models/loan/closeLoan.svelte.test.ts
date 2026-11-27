@@ -102,6 +102,19 @@ describe('CloseLoanForm', () => {
 			expect(form.canClose).toBe(false);
 		});
 
+		it('is refused when Balancer can’t lend the collateral it sells, and says what it holds', async () => {
+			const { FlashLoanTooLargeError } = await import('#lib/internals/leverage/flashLoans.js');
+			quoteCloseFromCollateral.mockRejectedValue(new FlashLoanTooLargeError(2n * WAD));
+			scope.mode = 'multiply';
+			scope.leverable = true;
+			const form = create();
+			form.confirmed = true;
+			await vi.waitFor(() => expect(form.quoteState).toBe('flashLoanTooLarge'));
+
+			expect(form.flashLoanLimit).toBe(2n * WAD);
+			expect(form.canClose).toBe(false);
+		});
+
 		it('lets the user choose how to repay, whatever the loan is shown as', () => {
 			scope.mode = 'multiply';
 			scope.leverable = true;

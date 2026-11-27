@@ -165,6 +165,11 @@ describe('close loan tab', () => {
 			...(await importOriginal<typeof import('#lib/internals/leverage/quotes.js')>()),
 			quoteExactOutput: mockQuoteExactOutput
 		}));
+		// and flash-loans the collateral it sells, which Balancer can lend here
+		vi.doMock('#lib/internals/leverage/flashLoans.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/leverage/flashLoans.js')>()),
+			assertFlashLoanable: vi.fn(async () => {})
+		}));
 
 		vi.doMock('#lib/internals/web3/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),

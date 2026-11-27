@@ -9,6 +9,7 @@ import {
 	DECIMAL_PRECISION,
 	applySlippage
 } from '#lib/internals/protocol/rules.js';
+import { assertFlashLoanable } from './flashLoans.js';
 
 /**
  * The exchange can't fill a swap this size. ExchangeHelpersV2 reverts when a
@@ -179,6 +180,8 @@ export async function calculateLeverageParams(
 	// Calculate flash loan amount (additional collateral needed)
 	const totalDeposit = (initialDeposit * leverageToBigInt(leverageFactor)) / DECIMAL_PRECISION;
 	const flashLoanAmount = totalDeposit - initialDeposit;
+	// Before the swap: no price makes a loan Balancer can't make
+	await assertFlashLoanable(branchId, flashLoanAmount);
 
 	// Get BOLD amount needed to buy the flash loan collateral (with slippage)
 	const boldAmount = await getBoldAmountForCollateral(flashLoanAmount, branchId);
@@ -213,6 +216,8 @@ export async function quoteLeverageChange(
 	/** As a fraction, e.g. 0.01 = 1% */
 	priceImpact: number;
 }> {
+	// Either way the zapper flash-loans the collateral moved
+	await assertFlashLoanable(branchId, flashLoanAmount);
 	if (direction === 'up') {
 		const boldAmount = await getBoldAmountForCollateral(flashLoanAmount, branchId);
 		const priceImpact = await calculatePriceImpact(boldAmount, false, branchId);

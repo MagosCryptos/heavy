@@ -211,6 +211,15 @@
 			Not enough liquidity for this size. The exchange can't fill the swap, so choose a smaller
 			change.
 		</Alert>
+	{:else if form.quote.flashLoanLimit !== null && form.hasSignificantChange}
+		<Alert variant="error" title="Too much to flash-loan">
+			The collateral this change moves comes from a flash loan, and Balancer, which lends it, holds
+			<Amount
+				value={form.quote.flashLoanLimit}
+				decimals={4}
+				suffix={' ' + form.loan.collateralSymbol}
+			/>. Choose a smaller change.
+		</Alert>
 	{:else if form.quote.unavailable && form.hasSignificantChange}
 		<Alert variant="warning" title="Quote unavailable">
 			The swap couldn't be quoted, so the change can't be made yet. The quote is retried every 30

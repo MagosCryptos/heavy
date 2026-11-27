@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { MatchedQuote } from '#lib/models/loan/matchedQuote.svelte.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
+import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 import { invalidate } from '#lib/utils/reactive/invalidation.js';
 
 /**
@@ -180,6 +181,31 @@ describe('MatchedQuote', () => {
 			expect(quote.current).toBe(null);
 			expect(quote.noLiquidity).toBe(false);
 			expect(quote.unavailable).toBe(true);
+		});
+
+		it('says how much Balancer can lend when the flash loan is more than that', async () => {
+			take.mockRejectedValue(new FlashLoanTooLargeError(5n));
+			const quote = create();
+			await vi.advanceTimersByTimeAsync(400);
+
+			expect(quote.current).toBe(null);
+			expect(quote.flashLoanLimit).toBe(5n);
+			expect(quote.noLiquidity).toBe(false);
+			expect(quote.unavailable).toBe(false);
+		});
+
+		// The vault lent its collateral out between two reads: the quote kept
+		// from before would revert with BAL#528
+		it('drops the quote it has when a reload finds Balancer can no longer lend it', async () => {
+			const quote = create();
+			await vi.advanceTimersByTimeAsync(400);
+			expect(quote.current).not.toBe(null);
+			take.mockRejectedValueOnce(new FlashLoanTooLargeError(5n));
+
+			await vi.advanceTimersByTimeAsync(30_000);
+
+			expect(quote.current).toBe(null);
+			expect(quote.flashLoanLimit).toBe(5n);
 		});
 
 		it('says nothing is wrong while the quote is still being taken', () => {

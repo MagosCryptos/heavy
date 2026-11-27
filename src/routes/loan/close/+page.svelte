@@ -107,6 +107,17 @@
 				The debt is worth more than the collateral, so it cannot be repaid by swapping collateral.
 				Repay with BOLD from your wallet instead (uncheck the option above).
 			</Alert>
+		{:else if form.repayFromCollateral && form.flashLoanLimit !== null}
+			<Alert variant="error" title="Too much to flash-loan">
+				Closing from collateral flash-loans the {form.loan.collateralSymbol} it sells, and Balancer, which
+				lends it, holds
+				<Amount
+					value={form.flashLoanLimit}
+					decimals={4}
+					suffix={' ' + form.loan.collateralSymbol}
+				/>, less than this close needs. Repay with BOLD from your wallet instead (uncheck the option
+				above).
+			</Alert>
 		{:else if form.repayFromCollateral && form.quoteState === 'error'}
 			<Alert variant="warning" title="Quote Unavailable">
 				The collateral-swap amount could not be quoted. Closing from collateral is disabled until

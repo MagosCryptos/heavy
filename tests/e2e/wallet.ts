@@ -346,6 +346,19 @@ export function collateralHeld(
 	return { [token]: { stateDiff } };
 }
 
+// The vault every zapper flash-loans the collateral from (a private constant of
+// their BalancerFlashLoan), which lends what it holds of a token and no more
+const BALANCER_VAULT: Hex = '0xba12222222228d8ba445958a75a0704d566bf2c8';
+
+/**
+ * Balancer's vault holds `amount` of a branch's collateral (1 wstETH, 2 rETH),
+ * the most a zapper can flash-loan of it: more reverts with BAL#528. Mainnet's
+ * vault held 2.16 rETH on 2026-11-27
+ */
+export function balancerHolds(branchId: 1 | 2, amount: bigint): StateOverrides {
+	return collateralHeld(branchId, BALANCER_VAULT, amount);
+}
+
 /** Several overrides as one, the slots of a contract named twice put together */
 export function mergeOverrides(...parts: StateOverrides[]): StateOverrides {
 	const merged: StateOverrides = {};

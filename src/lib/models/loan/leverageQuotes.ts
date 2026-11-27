@@ -6,6 +6,7 @@ import {
 	quoteExactOutput,
 	quoteLeverageChange
 } from '#lib/internals/leverage/quotes.js';
+import { assertFlashLoanable } from '#lib/internals/leverage/flashLoans.js';
 import { applySlippage } from '#lib/internals/protocol/rules.js';
 import type { BranchId } from '#lib/types/index.js';
 import { MatchedQuote } from './matchedQuote.svelte.js';
@@ -53,7 +54,8 @@ const CLOSE_SLIPPAGE_TOLERANCE = 0.0005;
  * What closing from the loan's collateral would take: the collateral to
  * flash-loan (the exchange's quote for the debt plus slippage) and the
  * collateral left for the user. 'unviable' means the debt is worth more
- * collateral than the trove holds, so it can't be closed this way.
+ * collateral than the trove holds, so it can't be closed this way; a
+ * FlashLoanTooLargeError, that Balancer can't lend that much of it.
  */
 export async function quoteCloseFromCollateral(
 	debt: bigint,
@@ -63,5 +65,6 @@ export async function quoteCloseFromCollateral(
 	const outputAmount = applySlippage(debt, CLOSE_SLIPPAGE_TOLERANCE, true);
 	const flashLoanAmount = await quoteExactOutput(outputAmount, true, branchId);
 	if (flashLoanAmount >= coll) return 'unviable';
+	await assertFlashLoanable(branchId, flashLoanAmount);
 	return { flashLoanAmount, minCollateral: coll - flashLoanAmount };
 }

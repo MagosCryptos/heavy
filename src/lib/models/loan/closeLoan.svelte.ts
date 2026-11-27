@@ -4,6 +4,7 @@
 // kept all of it among its markup. Create it while the page initialises, as
 // the DerivedResources and the refresh inside need.
 
+import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 import { shutdown } from '#lib/stores/index.js';
 import type { Address } from '#lib/types/index.js';
 import type {
@@ -102,14 +103,23 @@ export class CloseLoanForm extends LoanTab {
 		{ label: 'quote collateral-repay close', keepWhileLoading: true }
 	);
 	readonly #closeQuote = $derived(this.#quote.current === 'unviable' ? null : this.#quote.current);
+	/**
+	 * What Balancer holds of the collateral, when that is less than the close's
+	 * flash loan: the most it can lend. Null otherwise
+	 */
+	readonly flashLoanLimit = $derived(
+		this.#quote.error instanceof FlashLoanTooLargeError ? this.#quote.error.available : null
+	);
 	readonly quoteState = $derived(
 		this.#quote.loading
 			? 'loading'
-			: this.#quote.failed
-				? 'error'
-				: this.#quote.current === 'unviable'
-					? 'unviable'
-					: 'idle'
+			: this.flashLoanLimit !== null
+				? 'flashLoanTooLarge'
+				: this.#quote.failed
+					? 'error'
+					: this.#quote.current === 'unviable'
+						? 'unviable'
+						: 'idle'
 	);
 
 	// Collateral the user actually receives back: for a collateral-repay close

@@ -457,6 +457,12 @@
 				Not enough liquidity for this size. The exchange can't fill the swap, so lower the deposit
 				or the leverage.
 			</Alert>
+		{:else if quote.flashLoanLimit !== null}
+			<Alert variant="error" title="Too much to flash-loan">
+				The extra {branch.symbol} comes from a flash loan, and Balancer, which lends it, holds
+				<Amount value={quote.flashLoanLimit} decimals={4} suffix={` ${branch.symbol}`} />. Lower the
+				deposit or the leverage.
+			</Alert>
 		{:else if quote.unavailable}
 			<Alert variant="warning" title="Quote unavailable">
 				The swap couldn't be quoted, so the position can't be opened yet. The quote is retried every

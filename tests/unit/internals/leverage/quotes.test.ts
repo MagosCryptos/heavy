@@ -8,8 +8,22 @@ import {
 const COLL_TOKEN = '0x00000000000000000000000000000000000000c1';
 const E18 = 10n ** 18n;
 
+// The exchange's quotes. Balancer's vault, which the flash-loan check reads
+// first, answers apart: `vaultHolds` of the collateral, each read recorded
 const readContract = vi.fn();
-vi.mock('@wagmi/core', () => ({ readContract: (...args: unknown[]) => readContract(...args) }));
+const BALANCER_VAULT = '0xBA12222222228d8Ba445958a75a0704d566BF2C8';
+let vaultHolds = 10n ** 30n;
+const vaultReads: { address: string; args: unknown[] }[] = [];
+vi.mock('@wagmi/core', () => ({
+	readContract: async (
+		config: unknown,
+		call: { functionName: string; address: string; args: unknown[] }
+	) => {
+		if (call.functionName !== 'balanceOf') return readContract(config, call);
+		vaultReads.push({ address: call.address, args: call.args });
+		return vaultHolds;
+	}
+}));
 vi.mock('#lib/internals/web3/index.js', () => ({
 	wagmiConfig: {},
 	getProtocolContract: () => ({ address: '0x00000000000000000000000000000000000000e1', abi: [] }),
@@ -22,6 +36,7 @@ const {
 	calculatePriceImpact,
 	InsufficientLiquidityError
 } = await import('#lib/internals/leverage/quotes.js');
+const { FlashLoanTooLargeError } = await import('#lib/internals/leverage/flashLoans.js');
 
 type Call = { functionName: string; args: [bigint, boolean, string] };
 
@@ -64,6 +79,8 @@ function revert() {
 describe('leverage quotes', () => {
 	beforeEach(() => {
 		readContract.mockReset();
+		vaultHolds = 10n ** 30n;
+		vaultReads.length = 0;
 	});
 
 	describe('calculateLeverageParams', () => {
@@ -125,6 +142,44 @@ describe('leverage quotes', () => {
 			});
 			expectClose(quote.boldAmount, (6000n * E18 * 9995n) / 10000n);
 		});
+	});
+
+	// Balancer lends what its vault holds and no more (BAL#528 one wei over)
+	describe('the flash loan', () => {
+		beforeEach(() => {
+			quoteAt((amount, collToBold) => (collToBold ? amount * 3000n : amount / 3000n));
+		});
+
+		it('asks the vault what it holds of the collateral, and quotes a loan of all of it', async () => {
+			vaultHolds = 13n * 10n ** 17n;
+
+			const quote = await calculateLeverageParams(E18, 2.3, 1);
+
+			expect(quote.flashLoanAmount).toBe(vaultHolds);
+			expect(vaultReads).toEqual([{ address: COLL_TOKEN, args: [BALANCER_VAULT] }]);
+		});
+
+		it('refuses one wei more than the vault holds, with what it holds, before quoting the swap', async () => {
+			vaultHolds = 13n * 10n ** 17n - 1n;
+
+			const failure = calculateLeverageParams(E18, 2.3, 1);
+
+			await expect(failure).rejects.toBeInstanceOf(FlashLoanTooLargeError);
+			await expect(failure).rejects.toMatchObject({ available: vaultHolds });
+			expect(readContract).not.toHaveBeenCalled();
+		});
+
+		it.each(['up', 'down'] as const)(
+			'refuses levering %s by more than the vault holds',
+			async (direction) => {
+				vaultHolds = 2n * E18 - 1n;
+
+				await expect(quoteLeverageChange(direction, 2n * E18, 2)).rejects.toBeInstanceOf(
+					FlashLoanTooLargeError
+				);
+				expect(readContract).not.toHaveBeenCalled();
+			}
+		);
 	});
 
 	describe('calculatePriceImpact', () => {

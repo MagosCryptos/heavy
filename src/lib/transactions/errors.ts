@@ -132,6 +132,10 @@ const REVERT_REASON_MESSAGES: Record<string, string> = {
 	// "Not enough BOLD obtained to repay" requires are commented out
 	'WZ: Not enough collateral received': NOT_ENOUGH_COLLATERAL_LEFT,
 	'GCZ: Not enough collateral received': NOT_ENOUGH_COLLATERAL_LEFT,
+	// Balancer's vault, asked to flash-loan more of a token than it holds
+	// (checked live: one wei over its balance)
+	'BAL#528':
+		'Balancer, which lends the collateral, holds less of it than this flash loan asks for.',
 	// The router's own revert, when a swap returns less than the zapper asked for
 	'Too little received':
 		'The swap would return less than the minimum set for this transaction. The price moved since it was quoted. Start again for a new quote.'

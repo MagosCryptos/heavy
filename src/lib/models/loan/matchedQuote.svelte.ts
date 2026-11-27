@@ -9,6 +9,7 @@ import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
 import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
 import { poll } from '#lib/utils/reactive/poll.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
+import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 
 // The quote is padded by 0.05% slippage, which a moving pool uses up in
 // minutes; a stale one fails its simulation at submit
@@ -25,11 +26,17 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 	/**
 	 * The quote for the form as it stands, with the inputs it was taken for; null
 	 * while there is none: not taken yet, taken for inputs that have since changed,
-	 * or not wanted. Until then the page shows an estimate.
+	 * not wanted, or for a flash loan Balancer can't make. Until then the page
+	 * shows an estimate.
 	 */
 	readonly current: (Quote & Inputs) | null;
 	/** The exchange can't fill a swap this size */
 	readonly noLiquidity: boolean;
+	/**
+	 * The flash loan is more of the collateral than Balancer holds: what it
+	 * holds, the most it can lend; null otherwise
+	 */
+	readonly flashLoanLimit: bigint | null;
 	/** The swap couldn't be quoted, for any other reason, and there is no earlier quote to show */
 	readonly unavailable: boolean;
 
@@ -60,6 +67,9 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 		this.current = $derived.by(() => {
 			const quote = this.#value.current;
 			if (!quote || quote === this.#moved) return null;
+			// A reload found that Balancer can no longer lend this flash loan: the
+			// quote kept from before can't be sent either
+			if (this.#value.error instanceof FlashLoanTooLargeError) return null;
 			const inputs = options.inputs();
 			const matches = (Object.keys(inputs) as (keyof Inputs)[]).every((key) =>
 				Object.is(quote[key], inputs[key])
@@ -67,8 +77,14 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 			return matches ? quote : null;
 		});
 		this.noLiquidity = $derived(this.#value.error instanceof InsufficientLiquidityError);
+		this.flashLoanLimit = $derived(
+			this.#value.error instanceof FlashLoanTooLargeError ? this.#value.error.available : null
+		);
 		this.unavailable = $derived(
-			this.#value.failed && this.#value.current === null && !this.noLiquidity
+			this.#value.failed &&
+				this.#value.current === null &&
+				!this.noLiquidity &&
+				this.flashLoanLimit === null
 		);
 	}
 

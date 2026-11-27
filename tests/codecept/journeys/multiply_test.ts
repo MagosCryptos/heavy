@@ -251,6 +251,84 @@ Scenario(
 );
 
 Scenario(
+	'an rETH holder asks for more than Balancer can lend: the form says how much it holds, and a smaller deposit opens',
+	async ({ I }) => {
+		// Balancer's vault, which lends the extra rETH, holds 1.5 of it
+		await I.haveTestWallet({
+			ethBalance: '1',
+			branchAboveCcr: 2,
+			collateral: { branchId: 2, balance: '3', approved: '3' },
+			balancerHolds: { branchId: 2, amount: '1.5' }
+		});
+
+		I.amOnPage('/');
+		I.click('Connect Wallet', 'header');
+		I.chooseTestWalletInModal();
+		I.click('Multiply', 'header');
+		I.click('Select Collateral', 'main');
+		I.click('Rocket Pool ETH', { role: 'listbox' });
+		I.seeCurrentPathEquals(`${PREFIX}/multiply/reth/`);
+
+		// 2 rETH at 2x flash-loans 2 more
+		I.fillField(DEPOSIT_FIELD, '2');
+		I.waitForText('Too much to flash-loan', LIVE_READS_SEC, 'main');
+		I.see('Balancer, which lends it, holds 1.5000 RETH', 'main');
+		I.waitForButtonDisabled(OPEN_BUTTON, LIVE_READS_SEC);
+
+		// 1.4 flash-loans 1.4
+		I.fillField(DEPOSIT_FIELD, '1.4');
+		I.waitForButtonEnabled(OPEN_BUTTON, LIVE_READS_SEC);
+		I.dontSee('Too much to flash-loan', 'main');
+		I.click(OPEN_BUTTON);
+		I.waitForText(REVIEW_NOTE, LIVE_READS_SEC, DIALOG);
+		I.click('Confirm', DIALOG);
+		const [open] = (await I.waitForSentTransactions(1)) as Tx[];
+		const { args } = decodeFunctionData({ abi: LeverageLSTZapper, data: open!.data });
+		expect(args![0]).toMatchObject({ flashLoanAmount: 14n * 10n ** 17n });
+	}
+);
+
+Scenario(
+	'Balancer lends its rETH out while the review is open: the open says why it would fail, and Start again shows what is left',
+	async ({ I }) => {
+		await I.haveTestWallet({
+			ethBalance: '1',
+			branchAboveCcr: 2,
+			collateral: { branchId: 2, balance: '3', approved: '3' },
+			balancerHolds: { branchId: 2, amount: '1.5' }
+		});
+
+		I.amOnPage('/');
+		I.click('Connect Wallet', 'header');
+		I.chooseTestWalletInModal();
+		I.click('Multiply', 'header');
+		I.click('Select Collateral', 'main');
+		I.click('Rocket Pool ETH', { role: 'listbox' });
+		I.fillField(DEPOSIT_FIELD, '1.4');
+		I.waitForButtonEnabled(OPEN_BUTTON, LIVE_READS_SEC);
+		I.click(OPEN_BUTTON);
+		I.waitForText(REVIEW_NOTE, LIVE_READS_SEC, DIALOG);
+
+		// Someone else's flash loans leave the vault 1 rETH, less than the 1.4 quoted
+		await I.haveChainState({ balancerHolds: { branchId: 2, amount: '1' } });
+		I.click('Confirm', DIALOG);
+		I.waitForText(
+			'Balancer, which lends the collateral, holds less of it than this flash loan asks for.',
+			LIVE_READS_SEC,
+			DIALOG
+		);
+		I.dontSee('BAL#528', DIALOG);
+		I.seeWalletNotAsked();
+
+		// The form takes the quote again, and says how much the vault holds now
+		I.click('Start again', DIALOG);
+		I.waitForText('Too much to flash-loan', LIVE_READS_SEC, 'main');
+		I.see('Balancer, which lends it, holds 1.0000 RETH', 'main');
+		I.waitForButtonDisabled(OPEN_BUTTON, LIVE_READS_SEC);
+	}
+);
+
+Scenario(
 	"with the ETH branch in Safety Mode, Multiply says why a position can't open there",
 	async ({ I }) => {
 		await I.haveTestWallet({ ethBalance: '5', branchUnderCcr: 0 });
