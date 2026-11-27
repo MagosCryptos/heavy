@@ -1,0 +1,103 @@
+{
+  "version": 2,
+  "skills": {
+    "ci-fix-tests": {
+      "source": "codeceptjs/skills",
+      "commit": "c9a82e3e237c908ba53ec47d2c841c680b88e03a",
+      "sourceType": "github",
+      "skillPath": "plugins/codeceptjs/skills/ci-fix-tests/SKILL.md",
+      "computedHash": "cf58de05c13ae15581a35b7ad0cd46022d463338cbb5589ff9a85f816c42f2ec"
+    },
+    "codeceptjs-auth": {
+      "source": "codeceptjs/skills",
+      "commit": "c9a82e3e237c908ba53ec47d2c841c680b88e03a",
+      "sourceType": "github",
+      "skillPath": "plugins/codeceptjs/skills/codeceptjs-auth/SKILL.md",
+      "computedHash": "ce76125b684a8aaa369a31405ab491fe89af045198f11bbe90ce1c0af32ef4fb"
+    },
+    "codeceptjs-exploration": {
+      "source": "codeceptjs/skills",
+      "commit": "c9a82e3e237c908ba53ec47d2c841c680b88e03a",
+      "sourceType": "github",
+      "skillPath": "plugins/codeceptjs/skills/codeceptjs-exploration/SKILL.md",
+      "computedHash": "28d1a18cbd5f4528ddbc911a16b3b99216349627ea9b1db1aac08272c1f5a128"
+    },
+    "codeceptjs-fundamentals": {
+      "source": "codeceptjs/skills",
+      "commit": "c9a82e3e237c908ba53ec47d2c841c680b88e03a",
+      "sourceType": "github",
+      "skillPath": "plugins/codeceptjs/skills/codeceptjs-fundamentals/SKILL.md",
+      "computedHash": "448dfba0f9b8a3045bc06c3eeb1145c4a1ba0d371a4ddf1da3b2781b64201321"
+    },
+    "codeceptjs-run-analysis": {
+      "source": "codeceptjs/skills",
+      "commit": "c9a82e3e237c908ba53ec47d2c841c680b88e03a",
+      "sourceType": "github",
+      "skillPath": "plugins/codeceptjs/skills/codeceptjs-run-analysis/SKILL.md",
+      "computedHash": "2b9dd2943ff6c1b8a82b6daa3cf78741af14609fd28e9c32e495e9358ce45901"
+    },
+    "debugging-codeceptjs-tests": {
+      "source": "codeceptjs/skills",
+      "commit": "c9a82e3e237c908ba53ec47d2c841c680b88e03a",
+      "sourceType": "github",
+      "skillPath": "plugins/codeceptjs/skills/debugging-codeceptjs-tests/SKILL.md",
+      "computedHash": "ee38af0f690639c25e7b2d8bfee53705205d6811cbfb62694cee63c85ba8bc57"
+    },
+    "lint-codeceptjs-tests": {
+      "source": "codeceptjs/skills",
+      "commit": "c9a82e3e237c908ba53ec47d2c841c680b88e03a",
+      "sourceType": "github",
+      "skillPath": "plugins/codeceptjs/skills/lint-codeceptjs-tests/SKILL.md",
+      "computedHash": "1f7d6830f39795ba96b445eeb624cdf71214068ba412f44c0aac4f02d543eb31"
+    },
+    "migrate-codeceptjs-4": {
+      "source": "codeceptjs/skills",
+      "commit": "c9a82e3e237c908ba53ec47d2c841c680b88e03a",
+      "sourceType": "github",
+      "skillPath": "plugins/codeceptjs/skills/migrate-codeceptjs-4/SKILL.md",
+      "computedHash": "6819819162665f6ea9b585b514bce2d206a90f0f3111215148e05fd233fcc793"
+    },
+    "migrate-cypress-to-codeceptjs": {
+      "source": "codeceptjs/skills",
+      "commit": "c9a82e3e237c908ba53ec47d2c841c680b88e03a",
+      "sourceType": "github",
+      "skillPath": "plugins/codeceptjs/skills/migrate-cypress-to-codeceptjs/SKILL.md",
+      "computedHash": "4267dfa15704fb76dc691fef7b929da46b0088364081b39d5ad3be62ec023d0a"
+    },
+    "migrate-protractor-to-codeceptjs": {
+      "source": "codeceptjs/skills",
+      "commit": "c9a82e3e237c908ba53ec47d2c841c680b88e03a",
+      "sourceType": "github",
+      "skillPath": "plugins/codeceptjs/skills/migrate-protractor-to-codeceptjs/SKILL.md",
+      "computedHash": "fad42b890c128c467ee09669583b178c8aebf42aeb07d05f4d67ebc891e96dd4"
+    },
+    "migrate-selenium-java-to-codeceptjs": {
+      "source": "codeceptjs/skills",
+      "commit": "c9a82e3e237c908ba53ec47d2c841c680b88e03a",
+      "sourceType": "github",
+      "skillPath": "plugins/codeceptjs/skills/migrate-selenium-java-to-codeceptjs/SKILL.md",
+      "computedHash": "233c9c8500a6d7dc13d2699d64a6b66247510667f792f3b80ea29367d828a9ec"
+    },
+    "migrate-testcafe-to-codeceptjs": {
+      "source": "codeceptjs/skills",
+      "commit": "c9a82e3e237c908ba53ec47d2c841c680b88e03a",
+      "sourceType": "github",
+      "skillPath": "plugins/codeceptjs/skills/migrate-testcafe-to-codeceptjs/SKILL.md",
+      "computedHash": "a4547d102ccf4d73b4590804ca75a3f4352962a145f95d3522b60d0b6afff4fa"
+    },
+    "refactoring-codeceptjs-tests": {
+      "source": "codeceptjs/skills",
+      "commit": "c9a82e3e237c908ba53ec47d2c841c680b88e03a",
+      "sourceType": "github",
+      "skillPath": "plugins/codeceptjs/skills/refactoring-codeceptjs-tests/SKILL.md",
+      "computedHash": "aac5ed09d4e714ddd688a4df6fb34e647b75483ac2807d137fc302b1f88df72f"
+    },
+    "writing-codeceptjs-tests": {
+      "source": "codeceptjs/skills",
+      "commit": "c9a82e3e237c908ba53ec47d2c841c680b88e03a",
+      "sourceType": "github",
+      "skillPath": "plugins/codeceptjs/skills/writing-codeceptjs-tests/SKILL.md",
+      "computedHash": "d63e53d8ba89c579800f21e43fb6b2543989037d569efcee8c8a34185df36a7e"
+    }
+  }
+}

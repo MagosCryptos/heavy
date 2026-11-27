@@ -4,6 +4,8 @@ pnpm-lock.yaml
 yarn.lock
 bun.lock
 bun.lockb
+# The CodeceptJS skills installer's lock (which skills, from which commit)
+skills-lock.json
 
 # Miscellaneous
 /static/
