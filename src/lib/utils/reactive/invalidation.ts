@@ -20,7 +20,13 @@ export const DATA_TAGS = [
 	/** The account's sBOLD position and the vault's figures */
 	'sbold',
 	/** The account's positions on V2-Legacy */
-	'legacy'
+	'legacy',
+	/**
+	 * The swap quotes the leverage forms hold. No flow of the app changes them:
+	 * the market does, and a step built from one that reverts in its simulation
+	 * says it has, so the modal's "Start again" finds a fresh one
+	 */
+	'quotes'
 ] as const;
 
 export type DataTag = (typeof DATA_TAGS)[number];

@@ -6,6 +6,7 @@
 // The multiply and loan leverage forms each wrote this out.
 
 import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
+import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
 import { poll } from '#lib/utils/reactive/poll.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 
@@ -16,6 +17,10 @@ const QUOTE_REFRESH_MS = 30_000;
 /** Create during component initialisation, as a DerivedResource is */
 export class MatchedQuote<Inputs extends object, Quote extends object> {
 	readonly #value: DerivedResource<Quote & Inputs>;
+	// The quote a step was built from when its simulation reverted: the market
+	// has left it behind, so it is never current again, even before the fresh
+	// one lands (a refresh keeps the old value until then)
+	#moved = $state.raw<(Quote & Inputs) | null>(null);
 
 	/**
 	 * The quote for the form as it stands, with the inputs it was taken for; null
@@ -45,10 +50,16 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 			{ label: 'quote the leverage swap', debounce: 400 }
 		);
 		$effect(() => poll(() => this.#value.refresh(), QUOTE_REFRESH_MS));
+		$effect(() =>
+			onInvalidate('quotes', () => {
+				this.#moved = this.#value.current;
+				this.#value.refresh();
+			})
+		);
 
 		this.current = $derived.by(() => {
 			const quote = this.#value.current;
-			if (!quote) return null;
+			if (!quote || quote === this.#moved) return null;
 			const inputs = options.inputs();
 			const matches = (Object.keys(inputs) as (keyof Inputs)[]).every((key) =>
 				Object.is(quote[key], inputs[key])

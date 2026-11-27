@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { MatchedQuote } from '#lib/models/loan/matchedQuote.svelte.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
+import { invalidate } from '#lib/utils/reactive/invalidation.js';
 
 /**
  * The quote the multiply and loan leverage forms take as they change
@@ -225,6 +226,27 @@ describe('MatchedQuote', () => {
 			expect(quote.current).toEqual({ bold: 10_000n, amount: 1n, leverage: 2 });
 			// There is a quote to go on with, so the swap is not unavailable
 			expect(quote.unavailable).toBe(false);
+		});
+
+		// A step built from the quote reverted in its simulation: the modal offers
+		// Start again, and the form behind it must not hand over the same terms
+		it('drops a quote the market has moved past, and takes a fresh one at once', async () => {
+			const quote = create();
+			await vi.advanceTimersByTimeAsync(400);
+			const fresh = deferred<{ bold: bigint }>();
+			take.mockReturnValueOnce(fresh.promise);
+
+			await invalidate(['quotes']);
+			expect(quote.current).toBe(null);
+			await vi.advanceTimersByTimeAsync(400);
+			expect(take).toHaveBeenCalledTimes(2);
+			expect(quote.current).toBe(null);
+			expect(quote.loading).toBe(true);
+
+			// The same figures from a fresh read are a fresh quote
+			fresh.resolve({ bold: 10_000n });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(quote.current).toEqual({ bold: 10_000n, amount: 1n, leverage: 2 });
 		});
 
 		it('stops reloading once the form is gone', async () => {

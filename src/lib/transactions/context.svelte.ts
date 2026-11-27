@@ -267,6 +267,9 @@ class TxContextStore {
 				if (needsRestart) {
 					message +=
 						' This step was built from a quote taken when you started. Start again for a fresh one.';
+					// The form behind the modal still holds that quote, which would
+					// be sent again: drop it, and take a fresh one while the error shows
+					void invalidate(['quotes']);
 				}
 
 				// Mark step as error

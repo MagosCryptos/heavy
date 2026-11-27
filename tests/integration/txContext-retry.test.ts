@@ -191,6 +191,9 @@ describe('txContext retry', () => {
 
 		it('needs a fresh start, not a retry, once its simulation reverts', async () => {
 			const txContext = await importContext();
+			const { onInvalidate } = await import('#lib/utils/reactive/invalidation.js');
+			const requote = vi.fn();
+			onInvalidate('quotes', requote);
 			mockSimulateContract.mockRejectedValue(revert());
 			const execute = vi.fn(sendQuoted);
 
@@ -202,6 +205,8 @@ describe('txContext retry', () => {
 			expect(txContext.flow?.status).toBe('error');
 			expect(txContext.flow?.needsRestart).toBe(true);
 			expect(txContext.flow?.error).toContain('Start again');
+			// The form behind the modal drops the quote it holds, for Start again to find a fresh one
+			expect(requote).toHaveBeenCalledTimes(1);
 
 			await txContext.retry();
 
@@ -213,6 +218,9 @@ describe('txContext retry', () => {
 
 		it('can still be retried when it failed for another reason', async () => {
 			const txContext = await importContext();
+			const { onInvalidate } = await import('#lib/utils/reactive/invalidation.js');
+			const requote = vi.fn();
+			onInvalidate('quotes', requote);
 			mockSimulateContract.mockRejectedValueOnce(new BaseError('HTTP request failed'));
 
 			await txContext.startFlow(
@@ -221,6 +229,8 @@ describe('txContext retry', () => {
 			);
 			expect(txContext.flow?.status).toBe('error');
 			expect(txContext.flow?.needsRestart).toBe(false);
+			// The quote still holds, and Retry sends its terms again
+			expect(requote).not.toHaveBeenCalled();
 
 			await txContext.retry();
 
