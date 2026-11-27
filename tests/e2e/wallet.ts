@@ -6,6 +6,7 @@
 
 import { readFileSync } from 'fs';
 import type { BrowserContext, Page } from '@playwright/test';
+import { encodeAbiParameters, keccak256 } from 'viem';
 
 /** The PUBLIC_ variables the build was made with */
 export const env: Record<string, string> = Object.fromEntries(
@@ -30,12 +31,14 @@ export type TypedData = {
  * A transaction is recorded in window.__sent and answered with a hash that
  * never mines, so nothing is ever sent. With `signTypedData`, it answers
  * eth_signTypedData_v4 (recording the request in window.__signed); without,
- * it says it can't.
+ * it says it can't. With `refuse`, it refuses that many transactions first,
+ * as a person pressing Reject would (code 4001), and records each in
+ * window.__refused; the count starts again on a full page load.
  */
 export async function installTestWallet(
 	context: BrowserContext,
 	address: Hex,
-	options: { signTypedData?: (typedData: TypedData) => Promise<Hex> } = {}
+	options: { signTypedData?: (typedData: TypedData) => Promise<Hex>; refuse?: number } = {}
 ) {
 	// Under tsx (CodeceptJS), esbuild wraps named functions in __name(...), and
 	// the script below runs in the page, where that helper doesn't exist. Under
@@ -48,14 +51,17 @@ export async function installTestWallet(
 		);
 	}
 	await context.addInitScript(
-		({ address, rpcUrl }) => {
+		({ address, rpcUrl, refuse }) => {
 			const w = window as unknown as Record<string, unknown> & {
 				__sent: unknown[];
 				__signed: unknown[];
+				__refused: unknown[];
 				__testWalletSign?: (json: string) => Promise<string>;
 			};
 			w.__sent = [];
 			w.__signed = [];
+			w.__refused = [];
+			let refusals = refuse;
 			// Like a wallet the site hasn't been approved by yet: no account
 			// until the app asks for one, so it never connects on its own
 			let approved = false;
@@ -85,6 +91,11 @@ export async function installTestWallet(
 							w.__signed.push(JSON.parse(params![1] as string));
 							return w.__testWalletSign(params![1] as string);
 						case 'eth_sendTransaction':
+							if (refusals > 0) {
+								refusals--;
+								w.__refused.push(params![0]);
+								throw { code: 4001, message: 'User rejected the request.' };
+							}
 							w.__sent.push(params![0]);
 							return `0x${'ab'.repeat(32)}`;
 						default: {
@@ -119,7 +130,7 @@ export async function installTestWallet(
 			window.addEventListener('eip6963:requestProvider', announce);
 			announce();
 		},
-		{ address, rpcUrl: RPC_URL }
+		{ address, rpcUrl: RPC_URL, refuse: options.refuse ?? 0 }
 	);
 }
 
@@ -152,21 +163,24 @@ export const sent = (page: Page) =>
 	page.evaluate(() => (window as unknown as { __sent: { to: string; data: Hex }[] }).__sent);
 export const signed = (page: Page) =>
 	page.evaluate(() => (window as unknown as { __signed: TypedData[] }).__signed);
+/** What the test wallet refused to send (installTestWallet's `refuse`) */
+export const refused = (page: Page) =>
+	page.evaluate(() => (window as unknown as { __refused: { to: string; data: Hex }[] }).__refused);
 
 /**
  * Every eth_call the page makes, the app's and the wallet's, gets these
  * state overrides (as eth_call's third parameter), and eth_getBalance
- * answers an overridden balance: the chain as it would be with them.
+ * answers an overridden balance: the chain as it would be with them. The
+ * `change` it returns adds more from then on, as another account's
+ * transaction landing while the page is open would; call overrideState
+ * itself once per context, since only the newest route answers.
  */
 export async function overrideState(
 	context: BrowserContext,
-	overrides: Record<Hex, { balance?: Hex; stateDiff?: Record<Hex, Hex> }>
+	initial: Record<Hex, { balance?: Hex; stateDiff?: Record<Hex, Hex> }>
 ) {
-	const balances = Object.fromEntries(
-		Object.entries(overrides)
-			.filter(([, o]) => o.balance)
-			.map(([address, o]) => [address.toLowerCase(), o.balance])
-	);
+	let overrides = mergeOverrides(initial);
+	let balances = balancesOf(overrides);
 	type Call = { id: unknown; method: string; params: unknown[] };
 	// The app's reads fail over to WalletConnect's RPC when the .env one
 	// refuses (it rate-limits bursts), so its calls get the overrides too
@@ -207,9 +221,23 @@ export async function overrideState(
 			await route.fulfill({ response });
 		}
 	);
+	return {
+		change(more: StateOverrides) {
+			overrides = mergeOverrides(overrides, more);
+			balances = balancesOf(overrides);
+		}
+	};
 }
 
 type StateOverrides = Parameters<typeof overrideState>[1];
+
+function balancesOf(overrides: StateOverrides) {
+	return Object.fromEntries(
+		Object.entries(overrides)
+			.filter(([, o]) => o.balance)
+			.map(([address, o]) => [address.toLowerCase(), o.balance])
+	);
+}
 
 const pad32 = (n: bigint): Hex => `0x${n.toString(16).padStart(64, '0')}`;
 
@@ -236,4 +264,83 @@ export function branchUnderCcr(branchId: 0 | 1 | 2): StateOverrides {
  */
 export function branchAboveCcr(branchId: 0 | 1 | 2): StateOverrides {
 	return { [activePool(branchId)]: { stateDiff: { [COLL_BALANCE_SLOT]: pad32(10n ** 24n) } } };
+}
+
+// The Curve pool every branch's leverage zapper swaps BOLD through, for USDC
+// (HybridCurveUniV3Exchange.curvePool(), the same on all three on 2026-11-27).
+// Its stored balances are slots 2 (BOLD, coin 0) and 3 (USDC, coin 1), found
+// live by overriding each slot and reading get_balances() back
+const BOLD_USDC_CURVE_POOL: Hex = '0xefc6516323fbd28e80b85a497b65a86243a54b3e';
+
+/**
+ * BOLD under its peg where the zappers swap it: the Curve pool holds 60M BOLD
+ * against 10M USDC, so 1000 BOLD buys 980 USDC (live it bought 1003.6 on
+ * 2026-11-27). The balances are set, not scaled, so the price doesn't follow
+ * the live pool's. A leverage quote taken before this is too optimistic by
+ * far more than its 0.05% slippage, and its swap returns too little.
+ */
+export function boldUnderPeg(): StateOverrides {
+	return {
+		[BOLD_USDC_CURVE_POOL]: {
+			stateDiff: { [pad32(2n)]: pad32(60n * 10n ** 24n), [pad32(3n)]: pad32(10n * 10n ** 12n) }
+		}
+	};
+}
+
+// Where each collateral token keeps its balances and allowances, as the slots
+// of two Solidity mappings, checked live on 2026-11-27 by overriding each slot
+// and reading balanceOf and allowance back: wstETH is OpenZeppelin's ERC20
+// from slot 0, and rETH's ERC20 starts at slot 1, after RocketBase's version
+// and rocketStorage
+const TOKEN_SLOTS = {
+	1: { balances: 0n, allowances: 1n },
+	2: { balances: 1n, allowances: 2n }
+} as const;
+
+/**
+ * The storage slot of `mapping[key]` for a mapping declared at `slot`. The key
+ * is lowercased: viem refuses a mixed-case address whose checksum is wrong
+ */
+const mappingSlot = (key: Hex, slot: bigint | Hex): Hex => {
+	const address = key.toLowerCase() as Hex;
+	return typeof slot === 'bigint'
+		? keccak256(encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], [address, slot]))
+		: keccak256(encodeAbiParameters([{ type: 'address' }, { type: 'bytes32' }], [address, slot]));
+};
+
+/**
+ * `owner` holds `balance` of a branch's collateral token (1 wstETH, 2 rETH),
+ * and the branch's zapper, which opens its loans, may spend `approved` of it
+ */
+export function collateralHeld(
+	branchId: 1 | 2,
+	owner: Hex,
+	balance: bigint,
+	approved = 0n
+): StateOverrides {
+	const token = env[`PUBLIC_COLL_${branchId}_CONTRACT_COLL_TOKEN`]!.toLowerCase() as Hex;
+	const zapper = env[`PUBLIC_COLL_${branchId}_CONTRACT_LEVERAGE_ZAPPER`]!.toLowerCase() as Hex;
+	const { balances, allowances } = TOKEN_SLOTS[branchId];
+	const stateDiff: Record<Hex, Hex> = { [mappingSlot(owner, balances)]: pad32(balance) };
+	if (approved) stateDiff[mappingSlot(zapper, mappingSlot(owner, allowances))] = pad32(approved);
+	return { [token]: { stateDiff } };
+}
+
+/** Several overrides as one, the slots of a contract named twice put together */
+export function mergeOverrides(...parts: StateOverrides[]): StateOverrides {
+	const merged: StateOverrides = {};
+	for (const part of parts) {
+		for (const [address, override] of Object.entries(part) as [Hex, StateOverrides[Hex]][]) {
+			const key = address.toLowerCase() as Hex;
+			const before = merged[key];
+			merged[key] = {
+				...before,
+				...override,
+				...((before?.stateDiff || override.stateDiff) && {
+					stateDiff: { ...before?.stateDiff, ...override.stateDiff }
+				})
+			};
+		}
+	}
+	return merged;
 }

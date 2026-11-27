@@ -17,8 +17,12 @@ import {
 	overrideState,
 	sent,
 	signed,
+	refused,
 	branchUnderCcr,
-	branchAboveCcr
+	branchAboveCcr,
+	boldUnderPeg,
+	collateralHeld,
+	mergeOverrides
 } from '../../e2e/wallet';
 
 export interface TestWalletOptions {
@@ -40,6 +44,20 @@ export interface TestWalletOptions {
 	 * mainnet says today: its ActivePool holds 1,000,000 of its collateral
 	 */
 	branchAboveCcr?: 0 | 1 | 2;
+	/**
+	 * BOLD under its peg on the Curve pool the leverage zappers swap through
+	 * (1000 BOLD buys 980 USDC): mid-journey, a Multiply quote taken before it
+	 * no longer fills
+	 */
+	boldUnderPeg?: boolean;
+	/**
+	 * A branch's collateral token the account holds (1 wstETH, 2 rETH), and how
+	 * much of it the branch's zapper may already spend, as decimal strings:
+	 * { branchId: 1, balance: '10', approved: '10' }
+	 */
+	collateral?: { branchId: 1 | 2; balance: string; approved?: string };
+	/** The wallet refuses the first `n` transactions it is asked for, as a person pressing Reject */
+	refuseTransactions?: number;
 }
 
 // A string, not a function: a function is serialized into the page after tsx
@@ -51,13 +69,18 @@ const WATCH_CSP = `
 	);
 `;
 
+type ChainState = Pick<TestWalletOptions, 'branchUnderCcr' | 'branchAboveCcr' | 'boldUnderPeg'>;
+
 class AppHelper extends Helper {
 	errors: string[] = [];
 	scenarioFailed = false;
+	// The scenario's overrides, once installed: more can land on them mid-journey
+	chain: Awaited<ReturnType<typeof overrideState>> | null = null;
 
 	_before() {
 		this.errors = [];
 		this.scenarioFailed = false;
+		this.chain = null;
 		const { Playwright } = this.helpers;
 		Playwright.page.on('pageerror', (error: Error) =>
 			this.errors.push(error.message.slice(0, 200))
@@ -70,13 +93,14 @@ class AppHelper extends Helper {
 	}
 
 	/**
-	 * A chain in the given state, and no wallet at all: the page has nobody to
-	 * connect. Call it before opening a page, once per scenario, and not
-	 * together with haveTestWallet (the overrides are installed once).
+	 * A chain in the given state. Before a page opens, with no haveTestWallet,
+	 * the page has nobody to connect. Later in a journey it is a change that
+	 * lands while the person is on the page, as another account's transaction
+	 * would, on top of the state the scenario began with: every read from then
+	 * on sees it.
 	 */
-	async haveChainState(options: Pick<TestWalletOptions, 'branchUnderCcr' | 'branchAboveCcr'>) {
-		const overrides = this.overridesFor(options);
-		await overrideState(this.helpers.Playwright.browserContext, overrides);
+	async haveChainState(options: ChainState) {
+		await this.addChainState(this.overridesFor(options));
 	}
 
 	/**
@@ -90,23 +114,32 @@ class AppHelper extends Helper {
 		const context = Playwright.browserContext;
 		const address = options.address ?? privateKeyToAccount(generatePrivateKey()).address;
 		const overrides = this.overridesFor(options, address);
-		if (Object.keys(overrides).length) await overrideState(context, overrides);
-		await installTestWallet(context, address);
+		if (Object.keys(overrides).length) await this.addChainState(overrides);
+		await installTestWallet(context, address, { refuse: options.refuseTransactions });
 		return address;
 	}
 
+	// One route per scenario: Playwright answers with the newest route only
+	private async addChainState(overrides: Parameters<typeof overrideState>[1]) {
+		if (this.chain) this.chain.change(overrides);
+		else this.chain = await overrideState(this.helpers.Playwright.browserContext, overrides);
+	}
+
 	private overridesFor(options: TestWalletOptions, address?: Hex) {
-		const overrides: Parameters<typeof overrideState>[1] = {};
+		const parts: Parameters<typeof overrideState>[1][] = [];
 		if (options.ethBalance && address) {
-			overrides[address] = { balance: numberToHex(parseEther(options.ethBalance)) };
+			parts.push({ [address]: { balance: numberToHex(parseEther(options.ethBalance)) } });
 		}
-		if (options.branchUnderCcr !== undefined) {
-			Object.assign(overrides, branchUnderCcr(options.branchUnderCcr));
+		if (options.branchUnderCcr !== undefined) parts.push(branchUnderCcr(options.branchUnderCcr));
+		if (options.branchAboveCcr !== undefined) parts.push(branchAboveCcr(options.branchAboveCcr));
+		if (options.boldUnderPeg) parts.push(boldUnderPeg());
+		if (options.collateral && address) {
+			const { branchId, balance, approved } = options.collateral;
+			parts.push(
+				collateralHeld(branchId, address, parseEther(balance), approved ? parseEther(approved) : 0n)
+			);
 		}
-		if (options.branchAboveCcr !== undefined) {
-			Object.assign(overrides, branchAboveCcr(options.branchAboveCcr));
-		}
-		return overrides;
+		return mergeOverrides(...parts);
 	}
 
 	/** The modal's half of connecting, after the person pressed a Connect button on the page */
@@ -150,6 +183,15 @@ class AppHelper extends Helper {
 		await expect(labelled).toContainText(pattern, { timeout: sec * 1000 });
 	}
 
+	/** The figure shown beside a label, found as waitForFigure finds it, without the label */
+	async grabFigure(label: string): Promise<string> {
+		const labelled = this.helpers.Playwright.page
+			.getByText(label, { exact: true })
+			.first()
+			.locator('..');
+		return (await labelled.innerText()).replace(label, '').trim();
+	}
+
 	/**
 	 * A button, by its accessible name, becomes enabled or disabled. Not
 	 * waitForEnabled/waitForDisabled: given an XPath locator (which locate()
@@ -165,11 +207,30 @@ class AppHelper extends Helper {
 		await expect(button).toBeDisabled({ timeout: sec * 1000 });
 	}
 
+	/**
+	 * Moves a slider, by its accessible name, to a value, as dragging it there
+	 * would. Not fillField: it clicks the slider first, which sets it to
+	 * wherever the click lands, its middle.
+	 */
+	async moveSlider(name: string, value: string) {
+		const slider = this.helpers.Playwright.page.getByRole('slider', { name, exact: true });
+		await slider.fill(value);
+	}
+
 	/** Waits until the test wallet was asked for `count` transactions, then returns them: { to, data, value } each */
 	async waitForSentTransactions(count: number, sec = 20) {
 		const { page } = this.helpers.Playwright;
 		await expect.poll(async () => (await sent(page)).length, { timeout: sec * 1000 }).toBe(count);
 		return sent(page);
+	}
+
+	/** Waits until the test wallet refused `count` transactions (haveTestWallet's `refuseTransactions`), then returns them */
+	async waitForRefusedTransactions(count: number, sec = 20) {
+		const { page } = this.helpers.Playwright;
+		await expect
+			.poll(async () => (await refused(page)).length, { timeout: sec * 1000 })
+			.toBe(count);
+		return refused(page);
 	}
 
 	/** The test wallet was asked for no transaction and no signature (a tour that only reads) */
