@@ -124,7 +124,10 @@ async function loadStoresFor(address: `0x${string}`) {
 	void stores.troves.fetchTroves(address);
 	// Everything is A's, so a test that sees it gone saw it dropped
 	expect(stores.positions.earnPositions).toHaveLength(1);
-	expect(stores.positions.earnLoading).toBe(true);
+	// Read again, with A's deposits on screen: not a spinner's loading, but
+	// it would be one once they were dropped, if the read outlived them
+	expect(readEarnPositions).toHaveBeenCalledTimes(2);
+	expect(stores.positions.earnLoading).toBe(false);
 	expect(stores.troves.loading).toBe(true);
 	expect(stores.governance.userState?.stakedLQTY).toBe(900n);
 	expect(stores.sbold.position).not.toBe(null);

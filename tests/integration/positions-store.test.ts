@@ -491,6 +491,48 @@ describe('PositionsStore Integration', () => {
 			expect(mockReadContracts).not.toHaveBeenCalled();
 		});
 
+		// The dashboard shows a spinner for the deposits while they load: a poll
+		// that counted as loading swapped its cards for it every block
+		it('is not loading while a watch reads again the deposits it shows', async () => {
+			mockWalletAddress = ADDRESS;
+			const { positions } = await import('#lib/stores/positions.svelte.js');
+			const { BLOCK_TIME_MS } = await import('#lib/utils/timing.js');
+			mockReadContracts.mockResolvedValue(createMockContractResults(100n, 0n, 0n));
+			await positions.fetchEarnPositions();
+			const stop = positions.watchEarnPositions();
+
+			// The next read is slow to land
+			mockReadContracts.mockClear();
+			mockReadContracts.mockImplementation(() => new Promise(() => {}));
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+
+			expect(mockReadContracts).toHaveBeenCalled();
+			expect(positions.earnLoading).toBe(false);
+			expect(positions.getEarnPosition('ETH')?.deposit).toBe(100n);
+			stop();
+		});
+
+		// Read again each block, a failing read cleared its failure while it ran:
+		// the alert went, and a spinner stood in for the deposits, every block
+		it('keeps a failure, and is not loading, while a watch reads again', async () => {
+			mockWalletAddress = ADDRESS;
+			const { positions } = await import('#lib/stores/positions.svelte.js');
+			const { BLOCK_TIME_MS } = await import('#lib/utils/timing.js');
+			mockReadContracts.mockRejectedValue(new Error('RPC down'));
+			await positions.fetchEarnPositions();
+			expect(positions.earnError?.message).toBe('RPC down');
+			const stop = positions.watchEarnPositions();
+
+			mockReadContracts.mockClear();
+			mockReadContracts.mockImplementation(() => new Promise(() => {}));
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+
+			expect(mockReadContracts).toHaveBeenCalled();
+			expect(positions.earnError?.message).toBe('RPC down');
+			expect(positions.earnLoading).toBe(false);
+			stop();
+		});
+
 		it('reads nothing while no account has been fetched', async () => {
 			mockWalletAddress = ADDRESS;
 			const { positions } = await import('#lib/stores/positions.svelte.js');

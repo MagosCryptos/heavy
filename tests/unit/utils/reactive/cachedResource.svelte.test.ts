@@ -195,6 +195,24 @@ describe('CachedResource', () => {
 			expect(resource.current).toBe(2);
 		});
 
+		// A polled value whose read keeps failing lost its failure at each read
+		it('keeps the last failure while the next read runs, a value never read included', async () => {
+			let next: Promise<number> = Promise.reject(new Error('RPC down'));
+			const resource = create(() => next);
+			await resource.fetch();
+			expect(resource.lastFailure?.message).toBe('RPC down');
+
+			const gate = deferred<number>();
+			next = gate.promise;
+			const pending = resource.fetch();
+			expect(resource.error).toBe(null);
+			expect(resource.lastFailure?.message).toBe('RPC down');
+
+			gate.resolve(2);
+			await pending;
+			expect(resource.lastFailure).toBe(null);
+		});
+
 		it('hands the read the value it last had', async () => {
 			const seen: (number | null)[] = [];
 			const resource = create<number>((previous) => {
@@ -548,6 +566,17 @@ describe('CachedResource', () => {
 			expect(resource.lastUpdated).toBe(null);
 		});
 
+		it('forgets a failure', async () => {
+			const resource = create(() => Promise.reject(new Error('RPC down')));
+			await resource.fetch();
+			expect(resource.lastFailure?.message).toBe('RPC down');
+
+			resource.clear();
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(resource.lastFailure).toBe(null);
+		});
+
 		it('drops a read in progress, so it cannot bring the value back', async () => {
 			const gate = deferred<number>();
 			const resource = create(() => gate.promise);
@@ -587,6 +616,20 @@ describe('CachedResource', () => {
 				...extra
 			});
 		}
+
+		it("drops one argument's failure when another is read", async () => {
+			const gate = deferred<string>();
+			const resource = createFor((account) =>
+				account === 'A' ? Promise.reject(new Error('RPC down')) : gate.promise
+			);
+			await resource.fetch('A');
+			expect(resource.lastFailure?.message).toBe('RPC down');
+
+			const pending = resource.fetch('B');
+			expect(resource.lastFailure).toBe(null);
+			gate.resolve('value of B');
+			await pending;
+		});
 
 		it('reads for the argument it is given, and holds that one only', async () => {
 			const resource = createFor((account) => Promise.resolve(`value of ${account}`));

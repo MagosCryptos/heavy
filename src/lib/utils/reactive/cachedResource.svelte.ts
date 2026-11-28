@@ -149,6 +149,12 @@ export class CachedResource<T, A = void> {
 	lastUpdated = $state.raw<Date | null>(null);
 	/** When the failure `error` reports happened; null while `error` is */
 	failedAt = $state.raw<Date | null>(null);
+	/**
+	 * Why the latest read that settled failed, kept while the next one runs,
+	 * unlike `error`: a polled value whose read keeps failing shows its failure
+	 * between reads too. Null once a read lands, and for another argument.
+	 */
+	lastFailure = $state.raw<Error | null>(null);
 
 	readonly #options: CachedResourceOptions<T, A>;
 	readonly #observer: QueryObserver<T, Error, T, T, QueryKey>;
@@ -215,17 +221,27 @@ export class CachedResource<T, A = void> {
 		this.lastUpdated = !dropped && result.dataUpdatedAt ? new Date(result.dataUpdatedAt) : null;
 
 		const failure: unknown = result.error;
+		// Set as a read settles, and kept while the next runs: query-core
+		// clears the error of a value never read when it reads again. Another
+		// argument's value, or one cleared, has settled no read yet: null
+		if (!result.isFetching) {
+			this.lastFailure = result.status === 'error' ? this.#asError(failure) : null;
+		}
 		if (result.isFetching || failure === null) {
 			this.error = null;
 			this.failedAt = null;
 			return;
 		}
-		this.error = failure instanceof Error ? failure : new Error(this.#options.fallbackMessage);
+		this.error = this.#asError(failure);
 		this.failedAt = new Date(result.errorUpdatedAt);
 		if (result.errorUpdatedAt !== this.#loggedErrorAt) {
 			this.#loggedErrorAt = result.errorUpdatedAt;
 			console.error(`Failed to ${this.#options.label}:`, failure);
 		}
+	}
+
+	#asError(failure: unknown): Error {
+		return failure instanceof Error ? failure : new Error(this.#options.fallbackMessage);
 	}
 
 	/**
