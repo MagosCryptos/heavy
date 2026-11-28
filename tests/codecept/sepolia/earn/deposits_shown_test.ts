@@ -42,3 +42,21 @@ Scenario(
 		I.seeWalletNotAsked();
 	}
 );
+
+Scenario(
+	'a depositor keeps the Account page open while the wstETH pool is liquidated',
+	async ({ I }) => {
+		await I.haveTestWallet({ address: DEPOSITOR });
+		I.amOnPage('/');
+		I.click('Connect Wallet', 'header');
+		I.chooseTestWalletInModal();
+		I.click('Account', 'header');
+
+		// Its own positions, the wstETH deposit among them (its pool shown as WSTETH)
+		I.waitForText('Earn Position', LIVE_READS_SEC, 'main');
+		const wsteth = amountIn(await I.grabFigure('Deposited', 'WSTETH'));
+		await I.haveChainState({ poolLiquidated: 1 });
+		I.waitForFigureNear('Deposited', wsteth / 2, { inside: 'WSTETH', sec: LIVE_READS_SEC });
+		I.seeWalletNotAsked();
+	}
+);

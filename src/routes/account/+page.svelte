@@ -40,9 +40,18 @@
 		account !== null && connected !== null && isAddressEqual(account, connected)
 	);
 
-	const { balances, surplus, loans, deposits, stake, rewards, sboldPosition } = viewedAccount(
-		() => account
-	);
+	const { balances, surplus, loans, deposits, stake, rewards, sboldPosition, watch } =
+		viewedAccount(() => account);
+
+	// The loans, deposits and claimable collateral change while the page is
+	// open, by others' transactions: read them again once a block
+	$effect(() => watch());
+
+	// Loading, with nothing of it to show yet, neither a value nor a failure:
+	// a section read again keeps what it shows meanwhile, rather than a
+	// spinner every block
+	const firstLoad = (value: { loading: boolean; current: unknown; failed: boolean }) =>
+		value.loading && value.current === null && !value.failed;
 
 	// Protocol-wide figures the cards show: pool APRs and all staked voting
 	// power, which a stake's share is of
@@ -145,7 +154,7 @@
 
 	// Rewards too: the stake card would show them as unknown until they land
 	const positionsLoading = $derived(
-		loans.loading || deposits.loading || stake.loading || rewards.loading || sboldPosition.loading
+		[loans, deposits, stake, rewards, sboldPosition].some(firstLoad)
 	);
 	const hasPositions = $derived(
 		loanCards.length > 0 || earnCards.length > 0 || stakeCard !== null || sboldCard !== null
@@ -226,7 +235,7 @@
 
 		{#if account}
 			<!-- Collateral Surplus Section -->
-			{#if surplusList.length > 0 || surplus.loading || surplus.failed}
+			{#if surplusList.length > 0 || firstLoad(surplus) || surplus.failed}
 				<div class="surplus-section">
 					<h2 class="section-title">Claimable Collateral</h2>
 					{#if surplus.failed}
@@ -246,7 +255,7 @@
 					{#if claimStartError}
 						<Alert variant="error" title="Transaction not started">{claimStartError}</Alert>
 					{/if}
-					{#if surplus.loading}
+					{#if firstLoad(surplus)}
 						<div class="loading">Loading surplus balances...</div>
 					{:else if surplusList.length > 0}
 						<div class="surplus-list">

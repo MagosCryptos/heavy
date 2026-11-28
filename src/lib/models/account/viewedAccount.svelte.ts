@@ -14,6 +14,8 @@ import { readCollateralSurplus } from '#lib/internals/troves/collSurplus.js';
 import { readAccountTroves } from '#lib/internals/troves/accountTroves.js';
 import type { Address } from '#lib/types/index.js';
 import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
+import { poll } from '#lib/utils/reactive/poll.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { accountTokenBalances } from './balances.svelte.js';
 
 /** Collateral left over from liquidations, per branch */
@@ -32,16 +34,29 @@ export function viewedAccount(account: () => Address | null) {
 		return shown && enabled ? () => load(shown) : null;
 	}
 
+	const surplus = new DerivedResource(() => forAccount(readSurplus), {
+		label: 'load claimable collateral',
+		invalidatedBy: 'loans'
+	});
+	// A re-read keeps the loans listed for the account and reads what the
+	// chain holds of them now: the subgraph is asked once per account
+	const loans: DerivedResource<Awaited<ReturnType<typeof readAccountTroves>>> = new DerivedResource(
+		() =>
+			forAccount((shown) => {
+				const listing = loans.current?.listing;
+				return listing ? readAccountTroves(shown, listing) : readAccountTroves(shown);
+			}),
+		{ label: 'load loans' }
+	);
+	const deposits = new DerivedResource(() => forAccount(readEarnPositions), {
+		label: 'load stability pool deposits'
+	});
+
 	return {
 		balances: accountTokenBalances(account),
-		surplus: new DerivedResource(() => forAccount(readSurplus), {
-			label: 'load claimable collateral',
-			invalidatedBy: 'loans'
-		}),
-		loans: new DerivedResource(() => forAccount(readAccountTroves), { label: 'load loans' }),
-		deposits: new DerivedResource(() => forAccount(readEarnPositions), {
-			label: 'load stability pool deposits'
-		}),
+		surplus,
+		loans,
+		deposits,
 		stake: new DerivedResource(() => forAccount((a) => readGovernanceUserState(a, [])), {
 			label: 'load LQTY stake'
 		}),
@@ -50,6 +65,19 @@ export function viewedAccount(account: () => Address | null) {
 		}),
 		sboldPosition: new DerivedResource(() => forAccount(getSboldPosition, isSboldEnabled()), {
 			label: 'load sBOLD deposit'
-		})
+		}),
+		/**
+		 * Read the loans, the deposits and the claimable collateral again once a
+		 * block while the page shows them: a liquidation or a redemption, someone
+		 * else's transaction, changes them with nothing on this page sent.
+		 * Returns the stop
+		 */
+		watch(): () => void {
+			return poll(() => {
+				loans.refresh();
+				deposits.refresh();
+				surplus.refresh();
+			}, BLOCK_TIME_MS);
+		}
 	};
 }

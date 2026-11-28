@@ -5,9 +5,10 @@ import {
 	graphQuery,
 	TROVES_BY_ACCOUNT,
 	troveBranch,
+	type Trove,
 	type TrovesByAccountResponse
 } from '#lib/internals/graphql/index.js';
-import type { Address, Loan } from '#lib/types/index.js';
+import type { Address, BranchId, Loan } from '#lib/types/index.js';
 import { findOwnerTroves } from './chainIndex.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
 import {
@@ -15,10 +16,36 @@ import {
 	chainTargets,
 	formatLive,
 	knownBranchTroves,
+	liveKey,
 	liveState,
-	readLive
+	readLive,
+	type LiveRead
 } from './live.js';
 import { findUnindexed, type Unindexed } from './unindexed.js';
+
+/** A trove whose figures are read from the chain */
+interface Target {
+	branchId: BranchId;
+	troveId: string;
+}
+
+/**
+ * Which troves an account was found to hold, and where they were listed:
+ * given back to readAccountTroves, their figures are read again from the
+ * chain without listing them again
+ */
+type Listing = { account: string } & (
+	| {
+			source: 'subgraph';
+			/** The subgraph's rows, then the chain's for the ones it lacked */
+			rows: Trove[];
+			/** The rows still open, whose figures the chain holds */
+			targets: Target[];
+			unlistedCount: number;
+			unindexedCount: number;
+	  }
+	| { source: 'chain'; targets: Target[]; unlistedCount: number }
+);
 
 interface AccountTroves {
 	/** Live figures laid over the subgraph's */
@@ -29,6 +56,8 @@ interface AccountTroves {
 	unlistedCount: number;
 	/** How many the subgraph hadn't indexed, which the chain supplied (in `troves`) */
 	unindexedCount: number;
+	/** What was listed, to read the figures again from (`listing` of readAccountTroves) */
+	listing: Listing;
 }
 
 /**
@@ -36,22 +65,32 @@ interface AccountTroves {
  * (the subgraph's previousOwner). When the subgraph fails they are listed
  * from the chain, as the troves store does, which leaves out liquidated
  * ones and can miss some. Throws the subgraph's error when the chain can't
- * list them either.
+ * list them either. Given the `listing` of an earlier read for the same
+ * account, only the figures are read again, from the chain: a page that
+ * keeps them current doesn't ask the subgraph every block.
  */
-export async function readAccountTroves(account: Address): Promise<AccountTroves> {
+export async function readAccountTroves(
+	account: Address,
+	listing?: Listing
+): Promise<AccountTroves> {
+	const owner = account.toLowerCase();
+	if (listing?.account === owner) return readListed(account, listing);
+
 	let indexed: TrovesByAccountResponse['troves'];
 	try {
 		indexed = knownBranchTroves(
-			(
-				await graphQuery<TrovesByAccountResponse>(TROVES_BY_ACCOUNT, {
-					borrower: account.toLowerCase()
-				})
-			).troves
+			(await graphQuery<TrovesByAccountResponse>(TROVES_BY_ACCOUNT, { borrower: owner })).troves
 		);
 	} catch (subgraphError) {
 		console.error('Failed to fetch troves:', subgraphError);
 		try {
-			return await readFromChain(account);
+			const { targets, unlisted } = chainTargets(await findOwnerTroves(account), []);
+			return await readListed(account, {
+				account: owner,
+				source: 'chain',
+				targets,
+				unlistedCount: unlisted
+			});
 		} catch (chainError) {
 			console.error('Failed to list troves from the chain:', chainError);
 			throw subgraphError;
@@ -67,39 +106,65 @@ export async function readAccountTroves(account: Address): Promise<AccountTroves
 		console.error('Failed to check the chain for loans the subgraph lacks:', error);
 	}
 
-	const targets = indexed
-		.filter((t) => isLiveTroveStatus(t.status))
-		.map((t) => ({ branchId: troveBranch(t), troveId: t.troveId }));
+	const targets = [
+		...indexed
+			.filter((t) => isLiveTroveStatus(t.status))
+			.map((t) => ({ branchId: troveBranch(t), troveId: t.troveId })),
+		...unindexed.reads.map(({ branchId, troveId }) => ({ branchId, troveId }))
+	];
+	// The ones the chain supplied were just read: those reads stand
+	return readListed(
+		account,
+		{
+			account: owner,
+			source: 'subgraph',
+			rows: [...indexed, ...unindexed.rows],
+			targets,
+			unlistedCount: unindexed.missing,
+			unindexedCount: unindexed.rows.length
+		},
+		unindexed.reads
+	);
+}
+
+/** The listed troves with what the chain holds of them now; `fresh` were read already */
+async function readListed(
+	account: Address,
+	listing: Listing,
+	fresh: LiveRead[] = []
+): Promise<AccountTroves> {
+	const read = new Set(fresh.map((r) => r.key));
+	const targets = listing.targets.filter((t) => !read.has(liveKey(t.branchId, t.troveId)));
 	const results = await readLive(targets);
 	const state = liveState(results, targets);
+
+	if (listing.source === 'chain') {
+		// A chain listing's rows are its reads: one that failed is a trove it can't show
+		const { rows, failures } = chainRows(results, account);
+		return {
+			troves: rows.map((row) => formatLive(row, state)),
+			source: 'chain',
+			unlistedCount: listing.unlistedCount + failures,
+			unindexedCount: 0,
+			listing
+		};
+	}
+
 	// A trove that couldn't be read keeps its indexed figures
 	if (state.failures > 0) console.error(`Failed to read ${state.failures} trove(s) live`);
-	// The ones the chain supplied were just read: lay those reads over them too
 	const supplied = liveState(
-		unindexed.reads.map((value) => ({ status: 'fulfilled' as const, value })),
-		unindexed.reads
+		fresh.map((value) => ({ status: 'fulfilled' as const, value })),
+		fresh
 	);
 	const combined = {
 		reads: { ...state.reads, ...supplied.reads },
 		failed: state.failed
 	};
 	return {
-		troves: [...indexed, ...unindexed.rows].map((t) => formatLive(t, combined)),
+		troves: listing.rows.map((t) => formatLive(t, combined)),
 		source: 'subgraph',
-		unlistedCount: unindexed.missing,
-		unindexedCount: unindexed.rows.length
-	};
-}
-
-async function readFromChain(account: Address): Promise<AccountTroves> {
-	const { targets, unlisted } = chainTargets(await findOwnerTroves(account), []);
-	const results = await readLive(targets);
-	const { rows, failures } = chainRows(results, account);
-	const state = liveState(results, targets);
-	return {
-		troves: rows.map((row) => formatLive(row, state)),
-		source: 'chain',
-		unlistedCount: unlisted + failures,
-		unindexedCount: 0
+		unlistedCount: listing.unlistedCount,
+		unindexedCount: listing.unindexedCount,
+		listing
 	};
 }

@@ -524,6 +524,98 @@ describe('account page: the connected wallet', () => {
 	);
 });
 
+// A liquidation or a redemption, someone else's transaction, stayed off the
+// page until it was left
+describe('account page: while it is open', () => {
+	let polls: { tick: () => void; ms: number; stopped: boolean }[];
+
+	beforeEach(() => {
+		polls = [];
+		vi.doMock('#lib/utils/reactive/poll.js', () => ({
+			poll: (tick: () => void, ms: number) => {
+				const entry = { tick, ms, stopped: false };
+				polls.push(entry);
+				return () => (entry.stopped = true);
+			}
+		}));
+	});
+
+	it(
+		'reads the loans, deposits and claimable collateral again once a block, and stops when it is left',
+		async () => {
+			const { BLOCK_TIME_MS } = await import('#lib/utils/timing.js');
+			// What the first read listed, which a read again is given: the
+			// subgraph is asked once for the account
+			const listing = { account: OWN.toLowerCase(), source: 'chain', targets: [] };
+			readAccountTroves.mockResolvedValue({
+				troves: [trove('0xa1', 0, 'active')],
+				source: 'subgraph',
+				unlistedCount: 0,
+				listing
+			});
+			const { target } = await mountPage();
+			await vi.waitFor(() => expect(cards(target)).toHaveLength(5));
+			expect(readAccountTroves).toHaveBeenLastCalledWith(OWN);
+			const reads = () =>
+				[readAccountTroves, readEarnPositions, getCollateralSurplus, readGovernanceUserState].map(
+					(read) => read.mock.calls.length
+				);
+			const [loans, deposits, surplus, stake] = reads();
+
+			expect(polls.map((p) => p.ms)).toEqual([BLOCK_TIME_MS]);
+			polls[0]!.tick();
+			// The stake isn't read again: only what others' transactions change
+			await vi.waitFor(() =>
+				expect(reads()).toEqual([loans! + 1, deposits! + 1, surplus! + 3, stake])
+			);
+
+			expect(readAccountTroves).toHaveBeenLastCalledWith(OWN, listing);
+
+			cleanup?.();
+			expect(polls[0]!.stopped).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'keeps the positions on screen while it reads them again',
+		async () => {
+			const { target } = await mountPage();
+			await vi.waitFor(() => expect(cards(target)).toHaveLength(5));
+
+			readAccountTroves.mockReturnValue(new Promise(() => {}));
+			readEarnPositions.mockReturnValue(new Promise(() => {}));
+			getCollateralSurplus.mockReturnValue(new Promise(() => {}));
+			polls[0]!.tick();
+			await vi.waitFor(() => expect(readEarnPositions.mock.calls.length).toBeGreaterThan(1));
+
+			expect(cards(target)).toHaveLength(5);
+			expect(target.textContent).not.toContain('Loading positions');
+			expect(target.textContent).not.toContain('Loading surplus balances');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'keeps a failure on screen while it reads that section again',
+		async () => {
+			readEarnPositions.mockRejectedValue(new Error('RPC down'));
+			const { target } = await mountPage();
+			await vi.waitFor(() =>
+				expect(target.textContent).toContain('The stability pool deposits couldn')
+			);
+
+			readEarnPositions.mockReturnValue(new Promise(() => {}));
+			polls[0]!.tick();
+			await vi.waitFor(() => expect(readEarnPositions.mock.calls.length).toBeGreaterThan(1));
+
+			expect(target.textContent).toContain('The stability pool deposits couldn');
+			expect(target.textContent).not.toContain('Loading positions');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});
+
 describe('account page: an account a link names', () => {
 	it(
 		'reads everything for that account, and leaves acting on it to its owner',

@@ -213,6 +213,54 @@ describe('readAccountTroves', () => {
 		expect(result.unlistedCount).toBe(2);
 	});
 
+	// The account page reads the figures once a block: the subgraph is asked
+	// once per account, and the chain for what the loans hold now
+	it('reads the figures again from what it listed, without asking the subgraph again', async () => {
+		graphQuery.mockResolvedValue({
+			troves: [indexed('0xa1', 0, 'active'), indexed('0xb2', 1, 'liquidated')]
+		});
+		getLatestTroveData.mockResolvedValue(live(3100n * WAD, 2n * WAD));
+		const first = await readAccountTroves(VIEWED);
+
+		// A liquidation elsewhere on the branch redistributes debt onto the loan
+		getLatestTroveData.mockResolvedValue(live(3400n * WAD, 2n * WAD));
+		const again = await readAccountTroves(VIEWED, first.listing);
+
+		expect(graphQuery).toHaveBeenCalledTimes(1);
+		expect(again.source).toBe('subgraph');
+		expect(again.troves.map((t) => [t.troveId, t.debt, t.figures])).toEqual([
+			['0xa1', 3400n * WAD, 'live'],
+			['0xb2', 3000n * WAD, 'indexed']
+		]);
+	});
+
+	it('lists again for an account the listing is not of', async () => {
+		graphQuery.mockResolvedValue({ troves: [indexed('0xa1', 0, 'active')] });
+		getLatestTroveData.mockResolvedValue(live(3100n * WAD, 2n * WAD));
+		const first = await readAccountTroves(VIEWED);
+
+		await readAccountTroves('0x1111111111111111111111111111111111111111', first.listing);
+
+		expect(graphQuery).toHaveBeenCalledTimes(2);
+	});
+
+	it('reads a chain listing again without scanning the chain again', async () => {
+		graphQuery.mockRejectedValue(new Error('subgraph down'));
+		findOwnerTroves.mockResolvedValue({
+			troves: [{ branchId: 0, troveId: 0xa1n }],
+			missingByBranch: { 0: 0, 1: 0, 2: 0 }
+		});
+		getLatestTroveData.mockResolvedValue(live(1000n * WAD, WAD));
+		const first = await readAccountTroves(VIEWED);
+
+		getLatestTroveData.mockResolvedValue(live(1200n * WAD, WAD));
+		const again = await readAccountTroves(VIEWED, first.listing);
+
+		expect(findOwnerTroves).toHaveBeenCalledTimes(1);
+		expect(again.source).toBe('chain');
+		expect(again.troves[0]).toMatchObject({ troveId: '0xa1', debt: 1200n * WAD });
+	});
+
 	it("throws the subgraph's error when the chain can't list them either", async () => {
 		graphQuery.mockRejectedValue(new Error('subgraph down'));
 		findOwnerTroves.mockRejectedValue(new Error('rpc down'));
