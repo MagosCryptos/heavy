@@ -8,9 +8,15 @@ import { readFileSync } from 'fs';
 import type { BrowserContext, Page } from '@playwright/test';
 import { encodeAbiParameters, keccak256 } from 'viem';
 
-/** The PUBLIC_ variables the build was made with */
+/**
+ * The chain under test: mainnet (build/, from .env), or Sepolia (`E2E_CHAIN=sepolia`:
+ * build-sepolia/, from .env.sepolia, which tests/sepolia/env.ts writes)
+ */
+export const CHAIN = process.env.E2E_CHAIN === 'sepolia' ? 'sepolia' : 'mainnet';
+
+/** The PUBLIC_ variables the build under test was made with */
 export const env: Record<string, string> = Object.fromEntries(
-	readFileSync('.env', 'utf8')
+	readFileSync(CHAIN === 'sepolia' ? '.env.sepolia' : '.env', 'utf8')
 		.split('\n')
 		.filter((line) => /^PUBLIC_[A-Z0-9_]+=/.test(line))
 		.map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1).trim()])
@@ -27,7 +33,8 @@ export type TypedData = {
 };
 
 /**
- * A wallet announced over EIP-6963 as "Test Wallet". Reads go to the RPC.
+ * A wallet announced over EIP-6963 as "Test Wallet", on the chain under test.
+ * Reads go to the RPC.
  * A transaction is recorded in window.__sent and answered with a hash that
  * never mines, so nothing is ever sent. With `signTypedData`, it answers
  * eth_signTypedData_v4 (recording the request in window.__signed); without,
@@ -51,7 +58,7 @@ export async function installTestWallet(
 		);
 	}
 	await context.addInitScript(
-		({ address, rpcUrl, refuse }) => {
+		({ address, rpcUrl, refuse, chainId }) => {
 			const w = window as unknown as Record<string, unknown> & {
 				__sent: unknown[];
 				__signed: unknown[];
@@ -75,9 +82,9 @@ export async function installTestWallet(
 						case 'eth_accounts':
 							return approved ? [address] : [];
 						case 'eth_chainId':
-							return '0x1';
+							return `0x${chainId.toString(16)}`;
 						case 'net_version':
-							return '1';
+							return String(chainId);
 						case 'wallet_switchEthereumChain':
 						case 'wallet_addEthereumChain':
 							return null;
@@ -130,7 +137,7 @@ export async function installTestWallet(
 			window.addEventListener('eip6963:requestProvider', announce);
 			announce();
 		},
-		{ address, rpcUrl: RPC_URL, refuse: options.refuse ?? 0 }
+		{ address, rpcUrl: RPC_URL, refuse: options.refuse ?? 0, chainId: Number(env.PUBLIC_CHAIN_ID) }
 	);
 }
 
@@ -167,8 +174,12 @@ export const signed = (page: Page) =>
 export const refused = (page: Page) =>
 	page.evaluate(() => (window as unknown as { __refused: { to: string; data: Hex }[] }).__refused);
 
-/** Per account: transactions sent and not mined, and ones mined beyond the chain's */
-type Nonces = { waiting?: Record<Hex, number>; mined?: Record<Hex, number> };
+/**
+ * Per account: transactions sent and not mined, and ones mined beyond the
+ * chain's. And the contracts whose reads fail: an eth_call to one, or naming
+ * one in its data (a multicall), is answered with an error
+ */
+type Nonces = { waiting?: Record<Hex, number>; mined?: Record<Hex, number>; failing?: Hex[] };
 
 /**
  * Every eth_call the page makes, the app's and the wallet's, gets these
@@ -182,7 +193,9 @@ type Nonces = { waiting?: Record<Hex, number>; mined?: Record<Hex, number> };
  * yet: its `pending` nonce is its mined one plus that many. `mined` is how
  * many the chain has mined for it beyond what it really has: both nonces go
  * up by that many. The change sets each anew; their landing is `waiting: {}`
- * with `mined` raised by as many, as the chain shows it.
+ * with `mined` raised by as many, as the chain shows it. `failing` is a list
+ * of contracts whose reads fail, as if the RPC refused them, until a change
+ * sets another (`failing: []` lifts it).
  */
 export async function overrideState(
 	context: BrowserContext,
@@ -193,6 +206,7 @@ export async function overrideState(
 	let balances = balancesOf(overrides);
 	let waiting = lowerKeys(options.waiting ?? {});
 	let mined = lowerKeys(options.mined ?? {});
+	let failing = (options.failing ?? []).map((a) => a.toLowerCase().slice(2));
 	// The chain holds still from here: an eth_call for the latest block reads
 	// the one that was latest now. A leverage quote pads its swap by 0.05%,
 	// less than ETH can move between two blocks, so a quote and the simulation
@@ -228,13 +242,32 @@ export async function overrideState(
 					return n ? [[call.id, n] as const] : [];
 				})
 			);
+			const fails = (call: Call) => {
+				if (call.method !== 'eth_call' || failing.length === 0) return false;
+				const { to, data, input } = call.params[0] as {
+					to?: string;
+					data?: string;
+					input?: string;
+				};
+				const text = `${to ?? ''}${data ?? input ?? ''}`.toLowerCase();
+				return failing.some((address) => text.includes(address));
+			};
 			const answered = calls.map((call) =>
-				call.method === 'eth_getBalance' &&
-				balances[String(call.params[0]).toLowerCase()] !== undefined
-					? { jsonrpc: '2.0', id: call.id, result: balances[String(call.params[0]).toLowerCase()] }
-					: null
+				fails(call)
+					? { jsonrpc: '2.0', id: call.id, error: { code: -32603, message: 'test: read refused' } }
+					: call.method === 'eth_getBalance' &&
+						  balances[String(call.params[0]).toLowerCase()] !== undefined
+						? {
+								jsonrpc: '2.0',
+								id: call.id,
+								result: balances[String(call.params[0]).toLowerCase()]
+							}
+						: null
 			);
-			if (answered.every((a) => a !== null)) {
+			// Only what isn't answered here goes to the RPC: in a batch, a refused
+			// read beside others must still fail
+			const forwarded = calls.filter((_, i) => answered[i] === null);
+			if (forwarded.length === 0) {
 				await route.fulfill({ json: Array.isArray(body) ? answered : answered[0] });
 				return;
 			}
@@ -254,9 +287,9 @@ export async function overrideState(
 							}
 						: call;
 			const response = await route.fetch({
-				postData: JSON.stringify(Array.isArray(body) ? body.map(add) : add(body))
+				postData: JSON.stringify(Array.isArray(body) ? forwarded.map(add) : add(body))
 			});
-			if (bumps.size === 0) {
+			if (bumps.size === 0 && forwarded.length === calls.length) {
 				await route.fulfill({ response });
 				return;
 			}
@@ -268,7 +301,9 @@ export async function overrideState(
 					? { ...answer, result: `0x${(BigInt(answer.result) + BigInt(n)).toString(16)}` }
 					: answer;
 			};
-			await route.fulfill({ response, json: Array.isArray(json) ? json.map(bump) : bump(json) });
+			const fetched = new Map((Array.isArray(json) ? json : [json]).map((a) => [a.id, bump(a)]));
+			const merged = calls.map((call, i) => answered[i] ?? fetched.get(call.id));
+			await route.fulfill({ response, json: Array.isArray(body) ? merged : merged[0] });
 		}
 	);
 	return {
@@ -277,6 +312,7 @@ export async function overrideState(
 			balances = balancesOf(overrides);
 			if (options.waiting) waiting = lowerKeys(options.waiting);
 			if (options.mined) mined = lowerKeys(options.mined);
+			if (options.failing) failing = options.failing.map((a) => a.toLowerCase().slice(2));
 		}
 	};
 }
@@ -343,6 +379,7 @@ const BOLD_USDC_CURVE_POOL: Hex = '0xefc6516323fbd28e80b85a497b65a86243a54b3e';
  * far more than its 0.05% slippage, and its swap returns too little.
  */
 export function boldUnderPeg(): StateOverrides {
+	mainnetOnly('boldUnderPeg');
 	return {
 		[BOLD_USDC_CURVE_POOL]: {
 			stateDiff: { [pad32(2n)]: pad32(60n * 10n ** 24n), [pad32(3n)]: pad32(10n * 10n ** 12n) }
@@ -381,6 +418,8 @@ export function collateralHeld(
 	balance: bigint,
 	approved = 0n
 ): StateOverrides {
+	// Sepolia's wstETH and rETH are faucet tokens, with storage of their own
+	mainnetOnly('collateralHeld');
 	const token = env[`PUBLIC_COLL_${branchId}_CONTRACT_COLL_TOKEN`]!.toLowerCase() as Hex;
 	const zapper = env[`PUBLIC_COLL_${branchId}_CONTRACT_LEVERAGE_ZAPPER`]!.toLowerCase() as Hex;
 	const { balances, allowances } = TOKEN_SLOTS[branchId];
@@ -390,7 +429,8 @@ export function collateralHeld(
 }
 
 // BOLD keeps balances at slot 1 and allowances at slot 2 (OpenZeppelin's ERC20
-// after Liquity's Ownable), checked live on 2026-11-28 as the collateral slots were
+// after Liquity's Ownable), checked live on 2026-11-28 as the collateral slots
+// were, on mainnet and on Sepolia
 const BOLD_SLOTS = { balances: 1n, allowances: 2n } as const;
 
 /** `owner` holds `balance` BOLD, and `spender` may already spend `approved` of it */
@@ -442,6 +482,75 @@ export async function rateChangedAgo(
 	const mask = UINT64 << RATE_ADJ_TIME_SHIFT;
 	const value = (BigInt(packed) & ~mask) | (changedAt << RATE_ADJ_TIME_SHIFT);
 	return { [troveManager]: { stateDiff: { [slot]: pad32(value) } } };
+}
+
+// StabilityPool's storage, after LiquityBase's activePool, defaultPool and
+// priceFeed (0 to 2): collBalance, totalBoldDeposits, yieldGainsOwed,
+// yieldGainsPending (3 to 6), then `deposits` (7), `depositSnapshots` (8),
+// `stashedColl` (9), P (10), currentScale (11) and `scaleToS` (12). Checked on
+// mainnet and on Sepolia on 2026-11-28 by overriding each and reading its getter back
+const SP_SLOTS = {
+	deposits: 7n,
+	stashedColl: 9n,
+	P: 10n,
+	currentScale: 11n,
+	scaleToS: 12n
+} as const;
+
+/** A branch's stability pool */
+export function stabilityPool(branchId: 0 | 1 | 2): Hex {
+	return env[`PUBLIC_COLL_${branchId}_CONTRACT_STABILITY_POOL`]!.toLowerCase() as Hex;
+}
+
+/**
+ * A liquidation lands in a branch's stability pool: every deposit in it is
+ * halved (P halves), and the depositors gain collateral (S rises by P / 5000,
+ * 1/5,000 of a token per BOLD deposited). The rest of the pool is as the
+ * latest block has it
+ */
+export async function poolLiquidated(branchId: 0 | 1 | 2): Promise<StateOverrides> {
+	const pool = stabilityPool(branchId);
+	const [P, scale] = await Promise.all([
+		storageAt(pool, pad32(SP_SLOTS.P)),
+		storageAt(pool, pad32(SP_SLOTS.currentScale))
+	]);
+	const sumSlot = keccak256(
+		encodeAbiParameters([{ type: 'uint256' }, { type: 'uint256' }], [scale, SP_SLOTS.scaleToS])
+	);
+	const S = await storageAt(pool, sumSlot);
+	return {
+		[pool]: { stateDiff: { [pad32(SP_SLOTS.P)]: pad32(P / 2n), [sumSlot]: pad32(S + P / 5000n) } }
+	};
+}
+
+/**
+ * `owner` withdrew all it had in a branch's pool and left `amount` of the
+ * collateral it gained stashed there: its recorded deposit is 0, so only
+ * claimAllCollGains pays the collateral out. The pool must hold that much
+ */
+export function collateralStashed(branchId: 0 | 1 | 2, owner: Hex, amount: bigint): StateOverrides {
+	return {
+		[stabilityPool(branchId)]: {
+			stateDiff: {
+				[mappingSlot(owner, SP_SLOTS.deposits)]: pad32(0n),
+				[mappingSlot(owner, SP_SLOTS.stashedColl)]: pad32(amount)
+			}
+		}
+	};
+}
+
+async function storageAt(address: Hex, slot: Hex): Promise<bigint> {
+	return BigInt(await rpc<Hex>('eth_getStorageAt', [address, slot, 'latest']));
+}
+
+/**
+ * For a state whose slots or addresses were found on mainnet only: refused on
+ * another chain, rather than written into the wrong slots
+ */
+function mainnetOnly(state: string) {
+	if (CHAIN !== 'mainnet') {
+		throw new Error(`${state} was checked on mainnet only: find its slots on ${CHAIN} first`);
+	}
 }
 
 async function rpc<T>(method: string, params: unknown[]): Promise<T> {

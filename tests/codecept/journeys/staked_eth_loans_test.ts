@@ -56,6 +56,7 @@ for (const token of TOKENS) {
 			I.amOnPage('/');
 			I.waitForRowText(token.name, '83.3%');
 			I.click('Borrow', row);
+			I.waitForText(DEPOSIT_FIELD, LIVE_READS_SEC, 'main');
 			I.seeCurrentPathEquals(`${PREFIX}/borrow/${token.path}/`);
 			I.see('Borrow BOLD');
 
@@ -110,6 +111,7 @@ for (const token of TOKENS) {
 			I.chooseTestWalletInModal();
 			I.waitForRowText(token.name, '83.3%');
 			I.click('Borrow', row);
+			I.waitForText(DEPOSIT_FIELD, LIVE_READS_SEC, 'main');
 			I.seeCurrentPathEquals(`${PREFIX}/borrow/${token.path}/`);
 
 			I.fillField(DEPOSIT_FIELD, '5');
@@ -166,6 +168,7 @@ for (const token of TOKENS) {
 			I.chooseTestWalletInModal();
 			I.waitForRowText(token.name, '83.3%');
 			I.click('Borrow', row);
+			I.waitForText(DEPOSIT_FIELD, LIVE_READS_SEC, 'main');
 			I.seeCurrentPathEquals(`${PREFIX}/borrow/${token.path}/`);
 
 			// A loan the wallet can afford, refused for the branch's sake, with the reason

@@ -26,7 +26,7 @@ export interface Deployment {
 }
 
 /** Protocol-level env vars, by where the deployment file has them */
-const PROTOCOL_VARS: Record<string, (d: Deployment) => unknown> = {
+export const PROTOCOL_VARS: Record<string, (d: Deployment) => unknown> = {
 	PUBLIC_CONTRACT_BOLD_TOKEN: (d) => d.boldToken,
 	PUBLIC_CONTRACT_COLLATERAL_REGISTRY: (d) => d.collateralRegistry,
 	PUBLIC_CONTRACT_EXCHANGE_HELPERS_V2: (d) => d.exchangeHelpersV2,
@@ -41,7 +41,7 @@ const PROTOCOL_VARS: Record<string, (d: Deployment) => unknown> = {
 };
 
 /** Per-branch env vars: PUBLIC_COLL_<i>_CONTRACT_<NAME>, by deployment key */
-const BRANCH_KEYS: Record<string, string> = {
+export const BRANCH_KEYS: Record<string, string> = {
 	ACTIVE_POOL: 'activePool',
 	BORROWER_OPERATIONS: 'borrowerOperations',
 	COLL_SURPLUS_POOL: 'collSurplusPool',

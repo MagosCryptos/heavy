@@ -34,6 +34,8 @@ Scenario(
 			balancerHolds: { branchId: 1, amount: '100000' }
 		});
 		openLoanFromDashboard(I, WSTETH_LEVERED);
+		// Listed once the chain says the leverage zapper holds the loan
+		I.waitForText('Leverage', LIVE_READS_SEC, TABS);
 		I.click('Leverage', TABS);
 
 		I.moveSlider('Target leverage', '2');
@@ -80,6 +82,8 @@ Scenario(
 			balancerHolds: { branchId: 2, amount: '1000' }
 		});
 		openLoanFromDashboard(I, RETH_ZAPPED);
+		// Listed once the chain says the leverage zapper holds the loan
+		I.waitForText('Leverage', LIVE_READS_SEC, TABS);
 		I.click('Leverage', TABS);
 
 		I.moveSlider('Target leverage', '2.5');

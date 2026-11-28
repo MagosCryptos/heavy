@@ -11,6 +11,7 @@ export default defineConfig(async ({ mode }) => {
 	const env = loadEnv(mode, process.cwd(), 'PUBLIC_');
 	const buildInfo = readBuildInfo();
 	const versionName = buildVersionName(buildInfo);
+	const outDir = mode === 'sepolia' ? 'build-sepolia' : 'build';
 	return {
 		// The version and commits the About modal shows
 		define: { __BUILD_INFO__: JSON.stringify(buildInfo) },
@@ -39,10 +40,12 @@ export default defineConfig(async ({ mode }) => {
 				preprocess: vitePreprocess(),
 
 				// The app ships as static files in build/ (see the page options in
-				// src/routes/+layout.ts). Every known route is prerendered; 404.html is
-				// an app shell for any other URL, which hosts serve for missing paths,
-				// so the app's own error page renders there.
-				adapter: adapter({ fallback: '404.html' }),
+				// src/routes/+layout.ts), or build-sepolia/ for the Sepolia build
+				// (`--mode sepolia`, which reads .env.sepolia over .env). Every known
+				// route is prerendered; 404.html is an app shell for any other URL,
+				// which hosts serve for missing paths, so the app's own error page
+				// renders there.
+				adapter: adapter({ pages: outDir, assets: outDir, fallback: '404.html' }),
 
 				// The same commit builds to the same files (and IPFS CID): see
 				// buildVersionName

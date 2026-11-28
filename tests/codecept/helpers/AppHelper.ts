@@ -25,8 +25,15 @@ import {
 	collateralHeld,
 	boldHeld,
 	rateChangedAgo,
+	poolLiquidated,
+	collateralStashed,
+	stabilityPool,
 	mergeOverrides
 } from '../../e2e/wallet';
+
+// How long the app may take to draw what a step acts in: its shell after
+// amOnPage, or the context a click names
+const DRAW_MS = 20_000;
 
 export interface TestWalletOptions {
 	/**
@@ -77,8 +84,29 @@ export interface TestWalletOptions {
 	 * a step's arguments are logged as JSON: { branchId: 1, troveId: '123', days: '1' }
 	 */
 	rateChanged?: { branchId: 0 | 1 | 2; troveId: string; days: string };
+	/**
+	 * A liquidation lands in a branch's stability pool (0 ETH, 1 wstETH, 2 rETH):
+	 * every deposit in it halves, and its depositors gain collateral
+	 */
+	poolLiquidated?: 0 | 1 | 2;
+	/**
+	 * The account withdrew all of its deposit from a branch's pool and left
+	 * `amount` of collateral stashed there, as a decimal string:
+	 * { branchId: 0, amount: '0.05' }
+	 */
+	collateralStashed?: { branchId: 0 | 1 | 2; amount: string };
+	/**
+	 * Every read of the three stability pools fails, as if the RPC refused
+	 * them; haveChainState({ poolReadsFail: false }) mid-journey lifts it
+	 */
+	poolReadsFail?: boolean;
 	/** The wallet refuses the first `n` transactions it is asked for, as a person pressing Reject */
 	refuseTransactions?: number;
+}
+
+/** The first amount in a figure's text ("B 1,000.0000 BOLD" is 1000), NaN when there is none */
+export function amountIn(text: string): number {
+	return Number(text.match(/\d[\d,]*(\.\d+)?/)?.[0].replace(/,/g, '') ?? NaN);
 }
 
 // A string, not a function: a function is serialized into the page after tsx
@@ -92,8 +120,18 @@ const WATCH_CSP = `
 
 type ChainState = Pick<
 	TestWalletOptions,
-	'branchUnderCcr' | 'branchAboveCcr' | 'boldUnderPeg' | 'balancerHolds' | 'bold'
+	| 'branchUnderCcr'
+	| 'branchAboveCcr'
+	| 'boldUnderPeg'
+	| 'balancerHolds'
+	| 'bold'
+	| 'poolLiquidated'
+	| 'poolReadsFail'
 >;
+
+const POOLS = [0, 1, 2].map((id) => stabilityPool(id as 0 | 1 | 2));
+const failingFor = ({ poolReadsFail }: ChainState) =>
+	poolReadsFail === undefined ? undefined : poolReadsFail ? POOLS : [];
 
 class AppHelper extends Helper {
 	errors: string[] = [];
@@ -117,6 +155,34 @@ class AppHelper extends Helper {
 	}
 
 	/**
+	 * A page opened with amOnPage is ready once the app has drawn its shell:
+	 * the app starts after the load event, which is all amOnPage waits for
+	 */
+	async _afterStep(step: { name: string }) {
+		if (step.name !== 'amOnPage') return;
+		await this.helpers.Playwright.page
+			.locator('header')
+			.first()
+			.waitFor({ state: 'attached', timeout: DRAW_MS });
+	}
+
+	/**
+	 * A click in a context ('Connect Wallet', 'header'; an option in the
+	 * listbox a picker opens) waits for the context to be drawn: Codecept looks
+	 * it up once, and on a busy machine the click came first and failed. Past
+	 * DRAW_MS the click runs and fails as it would have
+	 */
+	async _beforeStep(step: { name: string; args: unknown[] }) {
+		const context = step.args[1];
+		if (step.name !== 'click' || context === undefined || context === null) return;
+		const { Playwright } = this.helpers;
+		const deadline = Date.now() + DRAW_MS;
+		while ((await Playwright._locate(context)).length === 0 && Date.now() < deadline) {
+			await new Promise((resolve) => setTimeout(resolve, 100));
+		}
+	}
+
+	/**
 	 * A chain in the given state. Before a page opens, with no haveTestWallet,
 	 * the page has nobody to connect. Later in a journey it is a change that
 	 * lands while the person is on the page, as another account's transaction
@@ -124,7 +190,7 @@ class AppHelper extends Helper {
 	 * on sees it.
 	 */
 	async haveChainState(options: ChainState) {
-		await this.addChainState(await this.overridesFor(options));
+		await this.addChainState(await this.overridesFor(options), failingFor(options));
 	}
 
 	/**
@@ -138,15 +204,19 @@ class AppHelper extends Helper {
 		const context = Playwright.browserContext;
 		const address = options.address ?? privateKeyToAccount(generatePrivateKey()).address;
 		const overrides = await this.overridesFor(options, address);
-		if (Object.keys(overrides).length) await this.addChainState(overrides);
+		const failing = failingFor(options);
+		if (Object.keys(overrides).length || failing) await this.addChainState(overrides, failing);
 		await installTestWallet(context, address, { refuse: options.refuseTransactions });
 		return address;
 	}
 
 	// One route per scenario: Playwright answers with the newest route only
-	private async addChainState(overrides: Parameters<typeof overrideState>[1]) {
-		if (this.chain) this.chain.change(overrides);
-		else this.chain = await overrideState(this.helpers.Playwright.browserContext, overrides);
+	private async addChainState(overrides: Parameters<typeof overrideState>[1], failing?: Hex[]) {
+		const nonces = failing ? { failing } : {};
+		if (this.chain) this.chain.change(overrides, nonces);
+		else {
+			this.chain = await overrideState(this.helpers.Playwright.browserContext, overrides, nonces);
+		}
 	}
 
 	private async overridesFor(options: TestWalletOptions, address?: Hex) {
@@ -174,6 +244,12 @@ class AppHelper extends Helper {
 			const { branchId, troveId, days } = options.rateChanged;
 			const seconds = BigInt(Math.round(Number(days) * 86_400));
 			parts.push(await rateChangedAgo(branchId, BigInt(troveId), seconds));
+		}
+		if (options.poolLiquidated !== undefined)
+			parts.push(await poolLiquidated(options.poolLiquidated));
+		if (options.collateralStashed && address) {
+			const { branchId, amount } = options.collateralStashed;
+			parts.push(collateralStashed(branchId, address, parseEther(amount)));
 		}
 		return mergeOverrides(...parts);
 	}
@@ -217,6 +293,53 @@ class AppHelper extends Helper {
 			.first()
 			.locator('..');
 		await expect(labelled).toContainText(pattern, { timeout: sec * 1000 });
+	}
+
+	/**
+	 * A preview of a change (an UpdateBox row: the label, then the value
+	 * before → after) reads `before` → `after`: waitForChange('Your Deposit',
+	 * '0.00 BOLD', '800.00 BOLD'). A label that also heads a figure elsewhere on
+	 * the page (a stat card) is read at its change row.
+	 */
+	async waitForChange(label: string, before: string | RegExp, after: string | RegExp, sec = 40) {
+		// Any run of spaces matches one: an amount and its unit sit in elements of their own
+		const escape = (s: string | RegExp) =>
+			typeof s === 'string'
+				? s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')
+				: s.source;
+		const row = this.helpers.Playwright.page
+			.getByText(label, { exact: true })
+			.locator('..')
+			.filter({ hasText: '→' })
+			.first();
+		await expect(row).toContainText(
+			new RegExp(`${escape(before)}\\s*→\\s*to\\s*${escape(after)}`),
+			{
+				timeout: sec * 1000
+			}
+		);
+	}
+
+	/**
+	 * The first number in the figure beside a label (found as waitForFigure
+	 * finds it) is `value`, give or take `within` of it (0.01: 1%), for a figure
+	 * the test can work out only roughly: half a deposit after a liquidation
+	 */
+	async waitForFigureNear(label: string, value: number, within = 0.01, sec = 40) {
+		const labelled = this.helpers.Playwright.page
+			.getByText(label, { exact: true })
+			.first()
+			.locator('..');
+		// How far the figure is from `value`, polled until it is close enough
+		await expect
+			.poll(
+				async () => Math.abs(amountIn((await labelled.innerText()).replace(label, '')) - value),
+				{
+					timeout: sec * 1000,
+					message: `${label} near ${value}`
+				}
+			)
+			.toBeLessThanOrEqual(value * within);
 	}
 
 	/** The figure shown beside a label, found as waitForFigure finds it, without the label */

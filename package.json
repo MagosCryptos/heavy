@@ -11,6 +11,9 @@
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",
+		"build:sepolia": "vite build --mode sepolia",
+		"sepolia:env": "bun tests/sepolia/env.ts",
+		"sepolia:fixtures": "bun tests/sepolia/fixtures.ts",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --config ./vite.config.ts --output human",
@@ -21,6 +24,8 @@
 		"e2e": "playwright test -c tests/e2e/playwright.config.ts",
 		"codecept": "codeceptjs run -c tests/codecept",
 		"codecept:ipfs": "E2E_PREFIX=/ipfs/bafytest codeceptjs run -c tests/codecept",
+		"codecept:sepolia": "E2E_CHAIN=sepolia codeceptjs run -c tests/codecept",
+		"codecept:sepolia:ipfs": "E2E_CHAIN=sepolia E2E_PREFIX=/ipfs/bafytest codeceptjs run -c tests/codecept",
 		"lint": "prettier --check .",
 		"format": "prettier --write .",
 		"verify": "bun run check && bun run lint && bun run test:run && bun run build"
