@@ -23,6 +23,8 @@ import {
 	boldUnderPeg,
 	balancerHolds,
 	collateralHeld,
+	boldHeld,
+	rateChangedAgo,
 	mergeOverrides
 } from '../../e2e/wallet';
 
@@ -63,6 +65,18 @@ export interface TestWalletOptions {
 	 * { branchId: 1, balance: '10', approved: '10' }
 	 */
 	collateral?: { branchId: 1 | 2; balance: string; approved?: string };
+	/**
+	 * BOLD the account holds, as a decimal string, replacing what it really
+	 * holds: '100000'. Mid-journey (haveChainState, with `owner`), BOLD it
+	 * came by while the page was open
+	 */
+	bold?: { balance: string; owner?: Hex };
+	/**
+	 * A loan whose rate last changed `days` before the latest block (inside 7,
+	 * an early change pays a fee), its id and the days as decimal strings, since
+	 * a step's arguments are logged as JSON: { branchId: 1, troveId: '123', days: '1' }
+	 */
+	rateChanged?: { branchId: 0 | 1 | 2; troveId: string; days: string };
 	/** The wallet refuses the first `n` transactions it is asked for, as a person pressing Reject */
 	refuseTransactions?: number;
 }
@@ -78,7 +92,7 @@ const WATCH_CSP = `
 
 type ChainState = Pick<
 	TestWalletOptions,
-	'branchUnderCcr' | 'branchAboveCcr' | 'boldUnderPeg' | 'balancerHolds'
+	'branchUnderCcr' | 'branchAboveCcr' | 'boldUnderPeg' | 'balancerHolds' | 'bold'
 >;
 
 class AppHelper extends Helper {
@@ -110,7 +124,7 @@ class AppHelper extends Helper {
 	 * on sees it.
 	 */
 	async haveChainState(options: ChainState) {
-		await this.addChainState(this.overridesFor(options));
+		await this.addChainState(await this.overridesFor(options));
 	}
 
 	/**
@@ -123,7 +137,7 @@ class AppHelper extends Helper {
 		const { Playwright } = this.helpers;
 		const context = Playwright.browserContext;
 		const address = options.address ?? privateKeyToAccount(generatePrivateKey()).address;
-		const overrides = this.overridesFor(options, address);
+		const overrides = await this.overridesFor(options, address);
 		if (Object.keys(overrides).length) await this.addChainState(overrides);
 		await installTestWallet(context, address, { refuse: options.refuseTransactions });
 		return address;
@@ -135,7 +149,7 @@ class AppHelper extends Helper {
 		else this.chain = await overrideState(this.helpers.Playwright.browserContext, overrides);
 	}
 
-	private overridesFor(options: TestWalletOptions, address?: Hex) {
+	private async overridesFor(options: TestWalletOptions, address?: Hex) {
 		const parts: Parameters<typeof overrideState>[1][] = [];
 		if (options.ethBalance && address) {
 			parts.push({ [address]: { balance: numberToHex(parseEther(options.ethBalance)) } });
@@ -152,6 +166,14 @@ class AppHelper extends Helper {
 			parts.push(
 				collateralHeld(branchId, address, parseEther(balance), approved ? parseEther(approved) : 0n)
 			);
+		}
+		const boldOwner = options.bold?.owner ?? address;
+		if (options.bold && boldOwner)
+			parts.push(boldHeld(boldOwner, parseEther(options.bold.balance)));
+		if (options.rateChanged) {
+			const { branchId, troveId, days } = options.rateChanged;
+			const seconds = BigInt(Math.round(Number(days) * 86_400));
+			parts.push(await rateChangedAgo(branchId, BigInt(troveId), seconds));
 		}
 		return mergeOverrides(...parts);
 	}

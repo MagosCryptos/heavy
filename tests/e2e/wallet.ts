@@ -290,14 +290,8 @@ function lowerKeys<T>(record: Record<string, T>): Record<string, T> {
 type StateOverrides = Parameters<typeof overrideState>[1];
 
 /** The RPC's latest block number, as the hex an eth_call takes */
-async function latestBlock(): Promise<Hex> {
-	const res = await fetch(RPC_URL, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] })
-	});
-	const { result } = (await res.json()) as { result: Hex };
-	return result;
+function latestBlock(): Promise<Hex> {
+	return rpc<Hex>('eth_blockNumber', []);
 }
 
 function balancesOf(overrides: StateOverrides) {
@@ -393,6 +387,72 @@ export function collateralHeld(
 	const stateDiff: Record<Hex, Hex> = { [mappingSlot(owner, balances)]: pad32(balance) };
 	if (approved) stateDiff[mappingSlot(zapper, mappingSlot(owner, allowances))] = pad32(approved);
 	return { [token]: { stateDiff } };
+}
+
+// BOLD keeps balances at slot 1 and allowances at slot 2 (OpenZeppelin's ERC20
+// after Liquity's Ownable), checked live on 2026-11-28 as the collateral slots were
+const BOLD_SLOTS = { balances: 1n, allowances: 2n } as const;
+
+/** `owner` holds `balance` BOLD, and `spender` may already spend `approved` of it */
+export function boldHeld(
+	owner: Hex,
+	balance: bigint,
+	approved?: { spender: Hex; amount: bigint }
+): StateOverrides {
+	const token = env.PUBLIC_CONTRACT_BOLD_TOKEN!.toLowerCase() as Hex;
+	const stateDiff: Record<Hex, Hex> = { [mappingSlot(owner, BOLD_SLOTS.balances)]: pad32(balance) };
+	if (approved) {
+		stateDiff[mappingSlot(approved.spender, mappingSlot(owner, BOLD_SLOTS.allowances))] = pad32(
+			approved.amount
+		);
+	}
+	return { [token]: { stateDiff } };
+}
+
+// TroveManager keeps `Troves` (trove id to its struct) at slot 11, and the
+// struct's fourth slot packs status (8 bits), arrayIndex, lastDebtUpdateTime
+// and lastInterestRateAdjTime (64 bits each, the last from bit 136). Checked
+// live on 2026-11-28 by reading Troves(id) back through an override of it
+const TROVES_SLOT = 11n;
+const RATE_ADJ_TIME_SHIFT = 136n;
+const UINT64 = (1n << 64n) - 1n;
+
+/**
+ * A loan's rate last changed `secondsAgo` before the latest block, its other
+ * fields as the chain has them: inside 7 days, changing it again early pays a
+ * fee. Real loans drift out of that window in days, and this holds one in it
+ */
+export async function rateChangedAgo(
+	branchId: 0 | 1 | 2,
+	troveId: bigint,
+	secondsAgo: bigint
+): Promise<StateOverrides> {
+	const troveManager = env[`PUBLIC_COLL_${branchId}_CONTRACT_TROVE_MANAGER`]!.toLowerCase() as Hex;
+	const struct = BigInt(
+		keccak256(
+			encodeAbiParameters([{ type: 'uint256' }, { type: 'uint256' }], [troveId, TROVES_SLOT])
+		)
+	);
+	const slot = pad32(struct + 3n);
+	const [packed, block] = await Promise.all([
+		rpc<Hex>('eth_getStorageAt', [troveManager, slot, 'latest']),
+		rpc<{ timestamp: Hex }>('eth_getBlockByNumber', ['latest', false])
+	]);
+	const changedAt = BigInt(block.timestamp) - secondsAgo;
+	const mask = UINT64 << RATE_ADJ_TIME_SHIFT;
+	const value = (BigInt(packed) & ~mask) | (changedAt << RATE_ADJ_TIME_SHIFT);
+	return { [troveManager]: { stateDiff: { [slot]: pad32(value) } } };
+}
+
+async function rpc<T>(method: string, params: unknown[]): Promise<T> {
+	const res = await fetch(RPC_URL, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
+	});
+	const json = (await res.json()) as { result?: T; error?: { message: string } };
+	if (json.error || json.result === undefined) throw new Error(`${method}: ${json.error?.message}`);
+	return json.result;
 }
 
 // The vault every zapper flash-loans the collateral from (a private constant of
