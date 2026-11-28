@@ -16,6 +16,7 @@ import {
 import { exceedsBalance, insufficientBalanceMessage } from '../account/balanceChecks.js';
 import { walletBoldBalance, walletCollateralBalance } from '../account/balances.svelte.js';
 import { LoanTab } from './loanTab.svelte.js';
+import type { LoanScope } from './loanView.js';
 import { assessPosition, ccrRestrictionFor } from './positionAssessment.js';
 import {
 	MIN_DEBT_BOLD,
@@ -25,6 +26,8 @@ import {
 	riskAllowsSubmit
 } from './positionChecks.js';
 import { predictedUpfrontFee } from './upfrontFee.svelte.js';
+import { poll } from '#lib/utils/reactive/poll.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 const MIN_DEBT_WEI = parseEther(String(MIN_DEBT_BOLD));
 
@@ -156,6 +159,19 @@ export class AdjustLoanForm extends LoanTab {
 	readonly #boldBalance = walletBoldBalance({
 		when: () => this.hasTrove && this.mode === 'remove'
 	});
+
+	constructor(scope: () => LoanScope) {
+		super(scope);
+		// What the wallet holds can change from elsewhere (a transfer, another
+		// app), and a refusal on it would stand until the page was left: read
+		// it again each block, as the Close Loan tab does
+		$effect(() =>
+			poll(() => {
+				this.#collateralBalance.refresh();
+				this.#boldBalance.refresh();
+			}, BLOCK_TIME_MS)
+		);
+	}
 
 	readonly collateralError = $derived.by(() => {
 		if (isInvalidNumber(this.collateralAmount)) return INVALID_NUMBER_MESSAGE;
