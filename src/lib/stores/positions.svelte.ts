@@ -3,6 +3,7 @@ import { wallet } from './wallet.svelte.js';
 import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
 import { readEarnPositions } from '#lib/internals/earn/positions.js';
 import { registerAccountStore } from './accountStores.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 const NO_POSITIONS: EarnPosition[] = [];
 
@@ -36,6 +37,17 @@ class PositionsStore {
 		}
 
 		await this.#earn.fetch(address);
+	}
+
+	/**
+	 * Read the deposits again once a block while a pool's page shows them: a
+	 * liquidation against the pool, someone else's transaction, takes part of
+	 * each deposit and adds to its gains, and stayed off screen until the page
+	 * was left. Polls the account the last fetch named, and nothing before one
+	 * has. Returns the stop.
+	 */
+	watchEarnPositions(): () => void {
+		return this.#earn.start(BLOCK_TIME_MS);
 	}
 
 	/**

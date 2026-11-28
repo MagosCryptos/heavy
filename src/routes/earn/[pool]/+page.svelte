@@ -65,6 +65,9 @@
 			positions.fetchEarnPositions();
 		}
 	});
+	// And change while the page is open: a liquidation against the pool takes
+	// part of the deposit and adds to its gains
+	$effect(() => positions.watchEarnPositions());
 
 	let activeTab = $state('deposit');
 	const panelId = $props.id();

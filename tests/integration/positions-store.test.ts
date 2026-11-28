@@ -458,6 +458,52 @@ describe('PositionsStore Integration', () => {
 		});
 	});
 
+	describe('watchEarnPositions', () => {
+		const ADDRESS = '0x1234567890abcdef1234567890abcdef12345678' as const;
+
+		beforeEach(() => {
+			vi.useFakeTimers();
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		it('reads the deposits again once a block while watched, and not after the stop', async () => {
+			mockWalletAddress = ADDRESS;
+			const { positions } = await import('#lib/stores/positions.svelte.js');
+			const { BLOCK_TIME_MS } = await import('#lib/utils/timing.js');
+			mockReadContracts.mockResolvedValue(createMockContractResults(100n, 0n, 0n));
+			await positions.fetchEarnPositions();
+			const stop = positions.watchEarnPositions();
+
+			// A liquidation halves the deposit and pays it collateral, by someone else's transaction
+			mockReadContracts.mockResolvedValue(createMockContractResults(50n, 7n, 0n));
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
+			expect(positions.getEarnPosition('ETH')?.deposit).toBe(100n);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(positions.getEarnPosition('ETH')?.deposit).toBe(50n);
+			expect(positions.getEarnPosition('ETH')?.collGain).toBe(7n);
+
+			stop();
+			mockReadContracts.mockClear();
+			await vi.advanceTimersByTimeAsync(5 * BLOCK_TIME_MS);
+			expect(mockReadContracts).not.toHaveBeenCalled();
+		});
+
+		it('reads nothing while no account has been fetched', async () => {
+			mockWalletAddress = ADDRESS;
+			const { positions } = await import('#lib/stores/positions.svelte.js');
+			const { BLOCK_TIME_MS } = await import('#lib/utils/timing.js');
+
+			const stop = positions.watchEarnPositions();
+			await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS);
+
+			expect(mockReadContracts).not.toHaveBeenCalled();
+			stop();
+		});
+	});
+
 	describe('invalidation', () => {
 		const ADDRESS = '0x1234567890abcdef1234567890abcdef12345678' as const;
 

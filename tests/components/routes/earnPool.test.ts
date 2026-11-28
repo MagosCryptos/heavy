@@ -15,6 +15,8 @@ const BOLD_BALANCE = 10_000n * WAD;
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockFetchEarnPositions: ReturnType<typeof vi.fn>;
+let mockWatchEarnPositions: ReturnType<typeof vi.fn>;
+let mockStopWatching: ReturnType<typeof vi.fn>;
 let mockGoto: ReturnType<typeof vi.fn>;
 let mockReadBoldBalance: ReturnType<typeof vi.fn>;
 let poolParam: string;
@@ -81,6 +83,8 @@ beforeEach(() => {
 
 	mockStartFlow = vi.fn().mockResolvedValue(true);
 	mockFetchEarnPositions = vi.fn();
+	mockStopWatching = vi.fn();
+	mockWatchEarnPositions = vi.fn(() => mockStopWatching);
 	mockGoto = vi.fn();
 	mockReadBoldBalance = vi.fn().mockResolvedValue(BOLD_BALANCE);
 	poolParam = 'eth';
@@ -115,7 +119,8 @@ beforeEach(() => {
 					get earnError() {
 						return earnError;
 					},
-					fetchEarnPositions: mockFetchEarnPositions
+					fetchEarnPositions: mockFetchEarnPositions,
+					watchEarnPositions: mockWatchEarnPositions
 				},
 				liquityStats: { fetchStats: vi.fn(), getSpApy: () => null },
 				pools: { previewChange: mockPreviewChange }
@@ -136,6 +141,25 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup?.();
 	vi.resetModules();
+});
+
+describe('earn pool page: the deposit while it is open', () => {
+	// A liquidation against the pool, someone else's transaction, stayed off
+	// screen until the page was left (how often is the positions store's,
+	// positions-store.test.ts)
+	it(
+		'watches the deposits while it is open, and stops when it is left',
+		async () => {
+			await mountPage();
+			await settle();
+			expect(mockWatchEarnPositions).toHaveBeenCalledTimes(1);
+			expect(mockStopWatching).not.toHaveBeenCalled();
+
+			cleanup?.();
+			expect(mockStopWatching).toHaveBeenCalledTimes(1);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
 });
 
 describe('earn pool page: deposit amount', () => {
