@@ -322,14 +322,16 @@ class AppHelper extends Helper {
 
 	/**
 	 * The first number in the figure beside a label (found as waitForFigure
-	 * finds it) is `value`, give or take `within` of it (0.01: 1%), for a figure
-	 * the test can work out only roughly: half a deposit after a liquidation
+	 * finds it, or `inside` a card as grabFigure finds it) is `value`, give or
+	 * take `within` of it (0.01: 1%), for a figure the test can work out only
+	 * roughly: half a deposit after a liquidation
 	 */
-	async waitForFigureNear(label: string, value: number, within = 0.01, sec = 40) {
-		const labelled = this.helpers.Playwright.page
-			.getByText(label, { exact: true })
-			.first()
-			.locator('..');
+	async waitForFigureNear(
+		label: string,
+		value: number,
+		{ within = 0.01, sec = 40, inside }: { within?: number; sec?: number; inside?: string } = {}
+	) {
+		const labelled = this._figureIn(label, inside);
 		// How far the figure is from `value`, polled until it is close enough
 		await expect
 			.poll(
@@ -342,13 +344,29 @@ class AppHelper extends Helper {
 			.toBeLessThanOrEqual(value * within);
 	}
 
-	/** The figure shown beside a label, found as waitForFigure finds it, without the label */
-	async grabFigure(label: string): Promise<string> {
-		const labelled = this.helpers.Playwright.page
-			.getByText(label, { exact: true })
-			.first()
-			.locator('..');
-		return (await labelled.innerText()).replace(label, '').trim();
+	/**
+	 * The figure shown beside a label, found as waitForFigure finds it, without
+	 * the label. With `inside`, the label is looked for only in the smallest
+	 * part of the page that also shows that text exactly: a card's name, where
+	 * every card has the label ('Your Deposit', 'rETH Stability Pool')
+	 */
+	async grabFigure(label: string, inside?: string): Promise<string> {
+		return (await this._figureIn(label, inside).innerText()).replace(label, '').trim();
+	}
+
+	/** The label and its figure, on the page or in the part of it `inside` names */
+	_figureIn(label: string, inside?: string) {
+		const page = this.helpers.Playwright.page;
+		const scope =
+			inside === undefined
+				? page
+				: page
+						.locator('*')
+						.filter({ has: page.getByText(inside, { exact: true }) })
+						.filter({ has: page.getByText(label, { exact: true }) })
+						// Ancestors come first: the last is the smallest that holds both
+						.last();
+		return scope.getByText(label, { exact: true }).first().locator('..');
 	}
 
 	/**

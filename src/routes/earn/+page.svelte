@@ -77,6 +77,10 @@
 		positions.fetchEarnPositions();
 		if (showSbold) sbold.fetchPosition();
 	});
+
+	// And change while the page is open: a liquidation against a pool takes
+	// part of each deposit
+	$effect(() => positions.watchEarnPositions());
 </script>
 
 <Screen title="Earn Rewards" subtitle="Deposit BOLD to earn liquidation rewards and yield">

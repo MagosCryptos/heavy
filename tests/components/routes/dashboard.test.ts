@@ -54,6 +54,8 @@ let airdropOn = false;
 let fetchAirdropVaults: ReturnType<typeof vi.fn>;
 let stopWatching: ReturnType<typeof vi.fn<() => void>>;
 let watchLiveData: ReturnType<typeof vi.fn<() => () => void>>;
+let stopWatchingDeposits: ReturnType<typeof vi.fn<() => void>>;
+let watchEarnPositions: ReturnType<typeof vi.fn<() => () => void>>;
 let cleanup: (() => void) | null = null;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -112,6 +114,8 @@ beforeEach(() => {
 	bracketsLoading = false;
 	stopWatching = vi.fn<() => void>();
 	watchLiveData = vi.fn<() => () => void>(() => stopWatching);
+	stopWatchingDeposits = vi.fn<() => void>();
+	watchEarnPositions = vi.fn<() => () => void>(() => stopWatchingDeposits);
 
 	airdropOn = false;
 	fetchAirdropVaults = vi.fn().mockResolvedValue([]);
@@ -138,6 +142,7 @@ beforeEach(() => {
 					earnPositions: [],
 					earnLoading: false,
 					fetchEarnPositions: vi.fn(),
+					watchEarnPositions: () => watchEarnPositions(),
 					clear: vi.fn()
 				},
 				prices: {
@@ -306,6 +311,24 @@ describe('dashboard protocol debt', () => {
 			expect(debtCell(target, 'Ethereum')).toBe('15.3M BOLD');
 			expect(debtCell(target, 'Lido Staked ETH')).toBe('— BOLD');
 			expect(minted(target)).toBe('—');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});
+
+describe('dashboard deposit cards', () => {
+	// A liquidation against a pool, someone else's transaction, stayed off the
+	// cards until the page was left (how often is the positions store's,
+	// positions-store.test.ts)
+	it(
+		'reads the deposits again while it shows them, and stops when it is left',
+		async () => {
+			await mountPage();
+			expect(watchEarnPositions).toHaveBeenCalledTimes(1);
+			expect(stopWatchingDeposits).not.toHaveBeenCalled();
+
+			cleanup?.();
+			expect(stopWatchingDeposits).toHaveBeenCalledTimes(1);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

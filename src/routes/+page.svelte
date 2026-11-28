@@ -50,6 +50,8 @@
 	$effect(() => {
 		if (wallet.address) return troves.watchLiveData();
 	});
+	// as the deposits are: a liquidation against a pool takes part of each
+	$effect(() => positions.watchEarnPositions());
 
 	// Map troves to borrow position cards. Without a price, LTV and risk show
 	// as unknown rather than as 0% and a guess.

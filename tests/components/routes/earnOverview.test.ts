@@ -13,6 +13,8 @@ const B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
 
 let wallet: ReturnType<typeof createReactiveWallet>;
 let fetchEarnPositions: ReturnType<typeof vi.fn>;
+let watchEarnPositions: ReturnType<typeof vi.fn>;
+let stopWatching: ReturnType<typeof vi.fn>;
 let earnError: Error | null;
 let cleanup: (() => void) | null = null;
 
@@ -42,6 +44,8 @@ describe('earn overview: deposits follow the account', () => {
 		const { createReactiveWallet } = await import('../../mocks/reactiveWallet.svelte.js');
 		wallet = createReactiveWallet(A);
 		fetchEarnPositions = vi.fn();
+		stopWatching = vi.fn();
+		watchEarnPositions = vi.fn(() => stopWatching);
 		earnError = null;
 		vi.doMock(
 			'#lib/stores/index.js',
@@ -53,6 +57,7 @@ describe('earn overview: deposits follow the account', () => {
 							return earnError;
 						},
 						fetchEarnPositions,
+						watchEarnPositions,
 						getEarnPosition: () => undefined
 					},
 					liquityStats: {
@@ -90,6 +95,22 @@ describe('earn overview: deposits follow the account', () => {
 			wallet.address = A;
 			flushSync();
 			expect(fetchEarnPositions).toHaveBeenCalledTimes(3);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// A liquidation against a pool, someone else's transaction, stayed off the
+	// list until the page was left (how often is the positions store's,
+	// positions-store.test.ts)
+	it(
+		'reads the deposits again while it is open, and stops when it is left',
+		async () => {
+			await mountPage();
+			expect(watchEarnPositions).toHaveBeenCalledTimes(1);
+			expect(stopWatching).not.toHaveBeenCalled();
+
+			cleanup?.();
+			expect(stopWatching).toHaveBeenCalledTimes(1);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -152,7 +173,11 @@ describe('earn overview: the sBOLD card', () => {
 			() =>
 				({
 					wallet,
-					positions: { fetchEarnPositions: vi.fn(), getEarnPosition: () => undefined },
+					positions: {
+						fetchEarnPositions: vi.fn(),
+						watchEarnPositions: () => () => {},
+						getEarnPosition: () => undefined
+					},
 					liquityStats: {
 						loading: false,
 						stats: null,
@@ -251,7 +276,11 @@ describe('earn overview: the yBOLD card', () => {
 			() =>
 				({
 					wallet,
-					positions: { fetchEarnPositions: vi.fn(), getEarnPosition: () => undefined },
+					positions: {
+						fetchEarnPositions: vi.fn(),
+						watchEarnPositions: () => () => {},
+						getEarnPosition: () => undefined
+					},
 					liquityStats: {
 						loading: false,
 						get stats() {

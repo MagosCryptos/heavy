@@ -126,7 +126,7 @@ Scenario(
 		// Someone's loan is liquidated against the pool: the deposits pay its
 		// debt and gain its collateral. The page shows it within a block
 		await I.haveChainState({ poolLiquidated: 1 });
-		I.waitForFigureNear('Your Deposit', before / 2, 0.01, LIVE_READS_SEC);
+		I.waitForFigureNear('Your Deposit', before / 2, { sec: LIVE_READS_SEC });
 		I.waitForFigure('Earned Rewards', /0\.[1-9]\d*|[1-9][\d,]*\.\d+/, LIVE_READS_SEC);
 		I.seeWalletNotAsked();
 
