@@ -191,6 +191,21 @@ export abstract class QueryCore<T> {
 		return untrack(() => this.#readNow());
 	}
 
+	/**
+	 * Empties the key being read as if it had never been read: its value, a
+	 * read in progress and its run of failures, and the value kept from the
+	 * previous key while this one loads. Nothing is shown until a read lands;
+	 * reads nothing itself.
+	 */
+	protected drop() {
+		untrack(() => {
+			this.#carry = NONE;
+			// The observer's options built the query, so there is one to reset
+			const query = this.#target && queryClient.getQueryCache().get(hashKey(this.#target.key));
+			if (query) resetQuery(query);
+		});
+	}
+
 	/** Stops reading for good: the retry, the observer, and an unshown value */
 	protected destroy() {
 		this.#dropRetry();

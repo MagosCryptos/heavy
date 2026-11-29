@@ -29,6 +29,8 @@ export class RedemptionSimulator {
 			label: 'simulate the redemption',
 			debounce: true,
 			forgetUnshown: true,
+			// Its fee and floors are the redeem step's terms
+			quoteBound: true,
 			source: () => {
 				const amount = inputs.amount();
 				const iterations = inputs.iterations();
@@ -58,6 +60,8 @@ export function redeemableTroves(branchId: () => BranchId | undefined) {
 	return new Web3Resource({
 		label: 'fetch redeemable troves',
 		invalidatedBy: 'branches',
+		// The urgent redemption step's troves and floor are worked out from them
+		quoteBound: true,
 		source: () => {
 			const id = branchId();
 			return id === undefined

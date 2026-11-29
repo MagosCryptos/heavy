@@ -39,11 +39,12 @@ Made while a component initialises, given `label` and `source`. `source` is trac
 - **Keys:** the same key again reads nothing, however the objects it was worked out from were rebuilt, and every resource with that key shares one read. A key it comes back to shows its value at once while it is read again. Its keys are prefixed `['resource', ...]`.
 - **`refresh()`** follows inputs that changed in the same flush before it reads, and a read waiting for typing to stop (`debounce`) answers it.
 - **`invalidatedBy`** reads it again for as long as the component lives.
+- **`quoteBound`**: its value is the terms a quote-bound step is built from (`MatchedQuote`'s swap quote, the redeem page's simulation, a shut-down branch's redeemable troves). When such a step reverts in its simulation, txContext invalidates `quotes`, and the value is dropped at once (the core's `drop()`: `resetQuery`, as `forget()` empties a key, and the value kept from the previous key too) and read again, where `invalidatedBy` keeps a value until the new one lands. A read waiting for typing to stop reads on its own.
 - **Retry:** it always retries, since nothing else would read it again.
 - **`forgetUnshown`** drops a value once nothing shows it, for what was typed in or quoted (fees, previews, quotes, a pasted delegate, a trove's latest debt, the claimable bribes). Balances and positions stay, bounded by what a session looks at.
 - **A key shared** by two resources is one value: they must read it the same way, and `forgetUnshown` acts on that value, so the last of them to leave decides (`['delegate', branch, address]`, the address lowercased, is read by `rateChange.svelte.ts`, kept, and by `DelegateModal` for a pasted address, forgotten).
 - **`keepWhileLoading`** shows the last value while a new key loads.
-- **No structural sharing:** its value is the object its read returned, never an earlier equal one, because `MatchedQuote` tells a quote it set aside from a fresh one by identity.
+- **No structural sharing:** its value is the object its read returned, never an earlier equal one. Its reason, `MatchedQuote`'s identity check of a quote it set aside, went with `quoteBound`; whether to share as a `Web3Query` does is open (`.claude/plans/open-work.md`).
 - **`refreshEveryBlock(a, b)`**, called while the component initialises, reads them again once a block for its life.
 
 ## The rules (core)

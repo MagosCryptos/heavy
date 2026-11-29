@@ -55,6 +55,14 @@ export interface Web3ResourceOptions<T> {
 	 * until the new one lands.
 	 */
 	invalidatedBy?: DataTag | readonly DataTag[];
+	/**
+	 * Its value is the terms a quote-bound step is built from (a swap quote, a
+	 * redemption's simulation). When such a step reverts in its simulation,
+	 * txContext invalidates `quotes`: the value is dropped at once and read
+	 * again, where `invalidatedBy` keeps it until the new one lands, so Start
+	 * again never hands the same terms back.
+	 */
+	quoteBound?: boolean;
 }
 
 /**
@@ -62,8 +70,7 @@ export interface Web3ResourceOptions<T> {
  * unless one has already landed for these inputs, and is read again after 5,
  * 15 and 45 s, then every minute, while the tab is visible, until one lands
  * or the inputs change: nothing else would read it again. Its value is the
- * object its read returned, never an earlier equal one (a quote set aside is
- * told from a fresh one by identity).
+ * object its read returned, never an earlier equal one.
  *
  *     const fee = new Web3Resource({
  *       label: 'predict upfront fee',
@@ -93,6 +100,7 @@ export class Web3Resource<T> extends QueryCore<T> {
 		$effect(() => void this.#follow(this.#wanted));
 		const tags = options.invalidatedBy;
 		if (tags) $effect(() => onInvalidate(tags, () => this.refresh()));
+		if (options.quoteBound) $effect(() => onInvalidate('quotes', () => this.#dropTerms()));
 	}
 
 	/** A read is in progress, or waits for the inputs to stop changing */
@@ -113,6 +121,14 @@ export class Web3Resource<T> extends QueryCore<T> {
 			if (this.#follow(this.#wanted) || this.#waiting) return Promise.resolve();
 			return this.read();
 		});
+	}
+
+	// The terms it holds reverted: shown no more, not even until fresh ones
+	// land, which nobody waits for (txContext doesn't). A read that waits for
+	// typing to stop reads on its own
+	#dropTerms() {
+		this.drop();
+		void this.refresh();
 	}
 
 	// Reads what the inputs name from now on, and on a new key reads it, or

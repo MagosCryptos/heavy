@@ -662,6 +662,98 @@ describe('Web3Resource', () => {
 		});
 	});
 
+	// A step built from the value reverted in its simulation (txContext)
+	describe('quoteBound', () => {
+		it('drops the value at once when the quotes are invalidated, and reads it again', async () => {
+			let n = 0;
+			const fresh = deferred<number>();
+			const { value } = create(() => () => (++n === 1 ? Promise.resolve(1) : fresh.promise), {
+				quoteBound: true
+			});
+			await settle();
+			expect(value.current).toBe(1);
+
+			await invalidate(['quotes']);
+			flushSync();
+			expect(value.current).toBeNull();
+			expect(value.updatedAt).toBeNull();
+			expect(value.loading).toBe(true);
+
+			fresh.resolve(2);
+			await settle();
+			expect(value.current).toBe(2);
+		});
+
+		it('leaves the value alone when another kind of data changes', async () => {
+			const read = vi.fn(() => Promise.resolve(1));
+			const { value } = create(() => read, { quoteBound: true });
+			await settle();
+
+			await invalidate(['balances']);
+			flushSync();
+
+			expect(value.current).toBe(1);
+			expect(read).toHaveBeenCalledTimes(1);
+		});
+
+		it('without the option, keeps the value through the quotes being invalidated', async () => {
+			const read = vi.fn(() => Promise.resolve(1));
+			const { value } = create(() => read);
+			await settle();
+
+			await invalidate(['quotes']);
+			flushSync();
+
+			expect(value.current).toBe(1);
+			expect(read).toHaveBeenCalledTimes(1);
+		});
+
+		it('drops the value kept from the previous inputs too', async () => {
+			const next = deferred<number>();
+			const { value, set } = create((n) => () => (n === 1 ? Promise.resolve(1) : next.promise), {
+				quoteBound: true,
+				keepWhileLoading: true
+			});
+			await settle();
+			set(2);
+			expect(value.current).toBe(1);
+
+			await invalidate(['quotes']);
+			flushSync();
+
+			expect(value.current).toBeNull();
+		});
+
+		it('reads once typing stops, not before, when it is waiting for that', async () => {
+			vi.useFakeTimers();
+			const read = vi.fn(() => Promise.resolve(1));
+			const { value, set } = create(() => read, { quoteBound: true, debounce: true });
+			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
+			set(2);
+
+			await invalidate(['quotes']);
+			flushSync();
+			expect(read).toHaveBeenCalledTimes(1);
+			expect(value.loading).toBe(true);
+
+			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
+			expect(read).toHaveBeenCalledTimes(2);
+		});
+
+		it('is not asked again once its owner is gone', async () => {
+			const read = vi.fn(() => Promise.resolve(1));
+			create(() => read, { quoteBound: true });
+			await settle();
+			destroy?.();
+			destroy = undefined;
+
+			await invalidate(['quotes']);
+			flushSync();
+
+			expect(read).toHaveBeenCalledTimes(1);
+		});
+	});
+
 	// A source that names its inputs as a key
 	describe('keyed', () => {
 		let keys = 0;

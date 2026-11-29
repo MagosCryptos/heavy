@@ -42,6 +42,7 @@ vi.mock('#lib/internals/redemption/redeemableTroves.js', () => ({
 }));
 
 const { UrgentRedemption } = await import('#lib/models/redeem/urgentRedemption.svelte.js');
+const { invalidate } = await import('#lib/query/index.js');
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -180,6 +181,32 @@ describe('UrgentRedemption', () => {
 		flushSync();
 
 		expect(urgent.request(ACCOUNT)).toBeNull();
+	});
+
+	// The urgent step reverted in its simulation: its troves and floor are not sent again
+	it('drops the troves when their terms reverted, requests nothing until they are read again, and keeps the picks', async () => {
+		const urgent = await create();
+		urgent.input.text = '1500';
+		flushSync();
+		await settle();
+		flushSync();
+		urgent.enterManual();
+		flushSync();
+		expect(urgent.request(ACCOUNT)?.troveIds).toEqual([0xbbbbn]);
+		let fresh!: (troves: unknown) => void;
+		fetchTroves.mockImplementation(() => new Promise((resolve) => (fresh = resolve)));
+
+		await invalidate(['quotes']);
+		flushSync();
+		expect(urgent.troves).toEqual([]);
+		expect(urgent.request(ACCOUNT)).toBeNull();
+
+		// B has been redeemed down to 1,000 meanwhile
+		fresh([TROVE_A, { ...TROVE_B, debt: 1000n * WAD, coll: WAD }, TROVE_C]);
+		await settle();
+		flushSync();
+		expect([...urgent.selected]).toEqual([0xbbbbn]);
+		expect(urgent.request(ACCOUNT)).toMatchObject({ troveIds: [0xbbbbn], boldAmount: 1000n * WAD });
 	});
 
 	it('clears the amount and the picks once the redemption is confirmed', async () => {

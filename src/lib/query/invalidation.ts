@@ -22,9 +22,12 @@ export const DATA_TAGS = [
 	/** The account's positions on V2-Legacy */
 	'legacy',
 	/**
-	 * The swap quotes the leverage forms hold. No flow of the app changes them:
-	 * the market does, and a step built from one that reverts in its simulation
-	 * says it has, so the modal's "Start again" finds a fresh one
+	 * The terms a quote-bound step is built from: the leverage forms' swap
+	 * quotes, the redemption's simulation, a shut-down branch's redeemable
+	 * troves. No flow of the app changes them: the market does, and a step
+	 * built from them that reverts in its simulation says it has. What holds
+	 * them is a `quoteBound` Web3Resource, which drops them at once, so the
+	 * modal's "Start again" finds fresh ones
 	 */
 	'quotes'
 ] as const;

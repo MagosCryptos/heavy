@@ -307,6 +307,19 @@ describe('MatchedQuote', () => {
 			expect(quote.current).toEqual({ bold: 10_000n, amount: 1n, leverage: 2 });
 		});
 
+		// The dropped quote is no quote to go on with
+		it('says the swap is unavailable when the quote after a revert fails', async () => {
+			const quote = create();
+			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
+			take.mockRejectedValueOnce(new Error('rpc down'));
+
+			await invalidate(['quotes']);
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(quote.current).toBe(null);
+			expect(quote.unavailable).toBe(true);
+		});
+
 		it('stops reloading once the form is gone', async () => {
 			create();
 			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);

@@ -5,7 +5,7 @@
 // the form's current quote only while they still match what is on screen.
 // The multiply and loan leverage forms each wrote this out.
 
-import { onInvalidate, refreshEveryBlock, Web3Resource } from '#lib/query/index.js';
+import { refreshEveryBlock, Web3Resource } from '#lib/query/index.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 
@@ -16,10 +16,6 @@ import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 /** Create during component initialisation, as a Web3Resource is */
 export class MatchedQuote<Inputs extends object, Quote extends object> {
 	readonly #value: Web3Resource<Quote & Inputs>;
-	// The quote a step was built from when its simulation reverted: the market
-	// has left it behind, so it is never current again, even before the fresh
-	// one lands (a refresh keeps the old value until then)
-	#moved = $state.raw<(Quote & Inputs) | null>(null);
 
 	/**
 	 * The quote for the form as it stands, with the inputs it was taken for; null
@@ -53,6 +49,8 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 			debounce: true,
 			// A quote the market has moved past is not shown on a visit back
 			forgetUnshown: true,
+			// Nor once a step built from it reverted: it is dropped at once
+			quoteBound: true,
 			source: () => {
 				const inputs = options.inputs();
 				if (!options.wanted()) return null;
@@ -63,16 +61,10 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 			}
 		});
 		refreshEveryBlock(this.#value);
-		$effect(() =>
-			onInvalidate('quotes', () => {
-				this.#moved = this.#value.current;
-				this.#value.refresh();
-			})
-		);
 
 		this.current = $derived.by(() => {
 			const quote = this.#value.current;
-			if (!quote || quote === this.#moved) return null;
+			if (!quote) return null;
 			// A reload found that Balancer can no longer lend this flash loan: the
 			// quote kept from before can't be sent either
 			if (this.#value.error instanceof FlashLoanTooLargeError) return null;

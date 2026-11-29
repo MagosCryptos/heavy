@@ -22,6 +22,7 @@ vi.mock('#lib/internals/redemption/redeemableTroves.js', () => ({
 }));
 
 const { RedeemForm } = await import('#lib/models/redeem/redeemForm.svelte.js');
+const { invalidate } = await import('#lib/query/index.js');
 
 let destroy: (() => void) | undefined;
 
@@ -104,6 +105,27 @@ describe('RedeemForm', () => {
 			maxIterationsPerCollateral: form.maxIterations,
 			feePct: 5n * 10n ** 15n,
 			collRedeemed: [WAD, 0n, 0n]
+		});
+	});
+
+	// The redeem step reverted in its simulation: Start again must not send the same fee and floors
+	it('drops the simulation when its terms reverted, and requests only with fresh ones', async () => {
+		const form = await create();
+		await type(form, '1000');
+		expect(form.request(ACCOUNT)).not.toBeNull();
+		let fresh!: (value: unknown) => void;
+		simulateRedemption.mockImplementation(() => new Promise((resolve) => (fresh = resolve)));
+
+		await invalidate(['quotes']);
+		flushSync();
+		expect(form.simulation).toBeNull();
+		expect(form.request(ACCOUNT)).toBeNull();
+
+		fresh({ truncatedBold: 1000n * WAD, feePct: 6n * 10n ** 15n, collRedeemed: [0n, WAD, 0n] });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(form.request(ACCOUNT)).toMatchObject({
+			feePct: 6n * 10n ** 15n,
+			collRedeemed: [0n, WAD, 0n]
 		});
 	});
 
