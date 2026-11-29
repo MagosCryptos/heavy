@@ -11,5 +11,5 @@ import { walletResource } from '#lib/models/account/walletResource.svelte.js';
  * read failed; read again after a transaction that stakes, unstakes or claims.
  */
 export function walletStakingRewards() {
-	return walletResource('load staking rewards', readStakingRewards, 'stake');
+	return walletResource('stakingRewards', 'load staking rewards', readStakingRewards, 'stake');
 }

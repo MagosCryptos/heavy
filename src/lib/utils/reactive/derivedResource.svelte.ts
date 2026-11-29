@@ -5,8 +5,9 @@
 // change from a refresh.
 
 import { untrack } from 'svelte';
+import type { QueryKey } from '@tanstack/query-core';
 import { onInvalidate, type DataTag } from './invalidation.js';
-import { Web3Query } from './web3Query.svelte.js';
+import { Web3Query, hashKey, type Web3QuerySpec } from './web3Query.svelte.js';
 import { INPUT_DEBOUNCE_MS } from '../timing.js';
 
 export interface DerivedResourceOptions {
@@ -29,6 +30,21 @@ export interface DerivedResourceOptions {
 }
 
 type Load<T> = () => Promise<T>;
+
+/**
+ * SPIKE: what a source may return instead of a bare load: the values the read
+ * is for, named as a key. The same key again is the same inputs, however the
+ * objects it was worked out from were rebuilt, so nothing is read again; and
+ * every resource with the key shares one read and its value.
+ */
+export interface KeyedLoad<T> {
+	key: QueryKey;
+	read: Load<T>;
+}
+
+// How long a keyed value is kept once nothing shows it, for a page that
+// comes back to the same inputs: their value shows at once while it is read again
+const KEPT_UNSHOWN_MS = 5 * 60_000;
 
 // Each set of inputs is a closure the source returns, kept under a key of
 // its own: this resource's number and the closure's
@@ -71,20 +87,18 @@ function closureId(load: Load<unknown>): number {
  */
 export class DerivedResource<T> {
 	readonly #query: Web3Query<T>;
-	readonly #load: () => Load<T> | null;
-	// The load whose key the query reads; another one is an input change on its way
-	#selected: Load<T> | null | undefined = undefined;
+	readonly #load: () => Load<T> | KeyedLoad<T> | null;
+	// What the source returned that the query reads; another one is an input change on its way
+	#selected: Load<T> | KeyedLoad<T> | null | undefined = undefined;
 	#debouncing = $state(false);
 
-	constructor(source: () => Load<T> | null, options: DerivedResourceOptions) {
+	constructor(source: () => Load<T> | KeyedLoad<T> | null, options: DerivedResourceOptions) {
 		const query = new Web3Query<T>({
 			label: options.label,
 			retry: true,
 			keepWhileLoading: options.keepWhileLoading,
 			// The object the load returned, never an earlier equal one
-			structuralSharing: false,
-			// No one else reads this resource's keys
-			forgetOnLeave: true
+			structuralSharing: false
 		});
 		this.#query = query;
 		const resource = ++resources;
@@ -92,29 +106,52 @@ export class DerivedResource<T> {
 		const load = $derived.by(source);
 		this.#load = () => load;
 
-		$effect(() => () => query.destroy());
+		// Outside the effect: a source that runs again with the same key must
+		// not drop the wait for it
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const stopDebounce = () => {
+			clearTimeout(timer);
+			timer = undefined;
+			this.#debouncing = false;
+		};
+
+		$effect(() => () => {
+			stopDebounce();
+			query.destroy();
+		});
 
 		$effect(() => {
 			const next = load;
 			this.#selected = next;
 			if (!next) {
+				stopDebounce();
 				query.select(null);
 				return;
 			}
-			query.select({ key: ['derived', resource, closureId(next as Load<unknown>)], read: next });
+			const spec: Web3QuerySpec<T> =
+				typeof next === 'function'
+					? // No one else reads this closure's key
+						{
+							key: ['derived', resource, closureId(next as Load<unknown>)],
+							read: next,
+							private: true
+						}
+					: { key: ['keyed', ...next.key], read: next.read, gcTime: KEPT_UNSHOWN_MS };
+			const sameKey = query.spec !== null && hashKey(query.spec.key) === hashKey(spec.key);
+			query.select(spec);
+			// The same values again: what was read for them stands
+			if (sameKey) return;
+			stopDebounce();
 			if (!options.debounce) {
 				void query.read();
 				return;
 			}
 			this.#debouncing = true;
-			const timer = setTimeout(() => {
+			timer = setTimeout(() => {
+				timer = undefined;
 				this.#debouncing = false;
 				void query.read();
 			}, INPUT_DEBOUNCE_MS);
-			return () => {
-				clearTimeout(timer);
-				this.#debouncing = false;
-			};
 		});
 
 		const tags = options.invalidatedBy;
@@ -149,9 +186,18 @@ export class DerivedResource<T> {
 		// Untracked, so calling this from an effect doesn't subscribe that
 		// effect to what it reads
 		untrack(() => {
-			// An input change on its way, or a debounce waiting, loads anyway
-			if (this.#load() !== this.#selected || !this.#selected || this.#debouncing) return;
+			const pending = this.#load();
+			const selected = this.#selected;
+			// Nothing to load, or a debounce waiting, which loads anyway
+			if (!selected || this.#debouncing) return;
+			// An input change on its way loads anyway; the same key again is no change
+			if (pending !== selected && !sameKey(pending, selected)) return;
 			void this.#query.read();
 		});
 	}
+}
+
+function sameKey<T>(a: Load<T> | KeyedLoad<T> | null, b: Load<T> | KeyedLoad<T>): boolean {
+	if (!a || typeof a === 'function' || typeof b === 'function') return false;
+	return hashKey(a.key) === hashKey(b.key);
 }

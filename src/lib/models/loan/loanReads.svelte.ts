@@ -13,7 +13,12 @@ export function collateralSurplus(source: () => { branchId: BranchId; account: A
 	return new DerivedResource(
 		() => {
 			const wanted = source();
-			return wanted ? () => readCollateralSurplus(wanted.branchId, wanted.account) : null;
+			return wanted
+				? {
+						key: ['collSurplus', wanted.branchId, wanted.account],
+						read: () => readCollateralSurplus(wanted.branchId, wanted.account)
+					}
+				: null;
 		},
 		{ label: 'read collateral surplus', invalidatedBy: 'loans' }
 	);
@@ -25,7 +30,10 @@ export function leverageZapperCanAct(source: () => { branchId: BranchId; troveId
 		() => {
 			const wanted = source();
 			return wanted
-				? () => isLeverageZapperReceiver(wanted.branchId, BigInt(wanted.troveId))
+				? {
+						key: ['zapperReceiver', wanted.branchId, wanted.troveId],
+						read: () => isLeverageZapperReceiver(wanted.branchId, BigInt(wanted.troveId))
+					}
 				: null;
 		},
 		{ label: 'read whether the leverage zapper can lever the trove' }

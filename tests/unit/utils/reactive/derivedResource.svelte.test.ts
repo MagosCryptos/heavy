@@ -2,7 +2,8 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
 import {
 	DerivedResource,
-	type DerivedResourceOptions
+	type DerivedResourceOptions,
+	type KeyedLoad
 } from '#lib/utils/reactive/derivedResource.svelte.js';
 import { invalidate } from '#lib/utils/reactive/invalidation.js';
 import { INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
@@ -38,7 +39,7 @@ describe('DerivedResource', () => {
 
 	// The input is a $state the source reads, so changing it re-runs the effect.
 	function create<T>(
-		source: (input: number) => (() => Promise<T>) | null,
+		source: (input: number) => (() => Promise<T>) | KeyedLoad<T> | null,
 		options: Partial<DerivedResourceOptions> = {},
 		initial = 1
 	) {
@@ -620,6 +621,91 @@ describe('DerivedResource', () => {
 			flushSync();
 
 			expect(load).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	// SPIKE: a source that names its inputs as a key
+	describe('keyed', () => {
+		let keys = 0;
+		let key: number;
+		beforeEach(() => {
+			key = keys++;
+		});
+
+		// The loan on its page is rebuilt at every read: the same trove, new objects
+		it('reads nothing again when the source runs again with the same key', async () => {
+			const load = vi.fn(() => Promise.resolve(7));
+			const { value, set } = create((n) => ({ key: ['test', key, n % 2], read: load }));
+			await settle();
+			expect(value.current).toBe(7);
+
+			set(3);
+			await settle();
+			expect(load).toHaveBeenCalledTimes(1);
+			expect(value.current).toBe(7);
+
+			set(4);
+			await settle();
+			expect(load).toHaveBeenCalledTimes(2);
+		});
+
+		it('shares one read, and its value, between resources with the same key', async () => {
+			const pending = deferred<number>();
+			const load = vi.fn(() => pending.promise);
+			let first!: DerivedResource<number>;
+			let second!: DerivedResource<number>;
+			destroy = $effect.root(() => {
+				first = new DerivedResource(() => ({ key: ['test', key], read: load }), { label: 'a' });
+				second = new DerivedResource(() => ({ key: ['test', key], read: load }), { label: 'b' });
+			});
+			flushSync();
+			expect(second.loading).toBe(true);
+
+			pending.resolve(5);
+			await settle();
+			expect(load).toHaveBeenCalledTimes(1);
+			expect(first.current).toBe(5);
+			expect(second.current).toBe(5);
+		});
+
+		it('shows the value of a key it comes back to at once, and reads it again', async () => {
+			let answer = 1;
+			const load = vi.fn(() => Promise.resolve(answer));
+			const { value, set } = create((n) => ({ key: ['test', key, n], read: load }));
+			await settle();
+			set(2);
+			await settle();
+
+			answer = 3;
+			set(1);
+			expect(value.current).toBe(1);
+			expect(value.loading).toBe(true);
+			await settle();
+			expect(value.current).toBe(3);
+		});
+
+		it('keeps waiting for typing to stop when the source runs again with the same key', async () => {
+			vi.useFakeTimers();
+			const load = vi.fn(() => Promise.resolve(1));
+			const { set } = create((n) => ({ key: ['test', key, n % 2], read: load }), {
+				debounce: true
+			});
+			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS - 1);
+			set(3);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(load).toHaveBeenCalledTimes(1);
+		});
+
+		it('reads on a refresh that comes in the same flush as a run with the same key', async () => {
+			const load = vi.fn(() => Promise.resolve(1));
+			const { value, input } = create((n) => ({ key: ['test', key, n % 2], read: load }));
+			await settle();
+
+			input.value = 3;
+			value.refresh();
+			flushSync();
+			await settle();
+			expect(load).toHaveBeenCalledTimes(2);
 		});
 	});
 });

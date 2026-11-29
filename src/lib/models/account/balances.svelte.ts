@@ -31,7 +31,9 @@ export function walletBoldBalance({
 	return new DerivedResource<bigint>(
 		() => {
 			const account = wallet.address;
-			return account && when() ? () => readBoldBalance(account) : null;
+			return account && when()
+				? { key: ['balance', 'BOLD', account], read: () => readBoldBalance(account) }
+				: null;
 		},
 		{ label: 'fetch BOLD balance', invalidatedBy: invalidatedBy ?? undefined }
 	);
@@ -39,7 +41,7 @@ export function walletBoldBalance({
 
 /** The wallet's LQTY balance */
 export function walletLqtyBalance(): DerivedResource<bigint> {
-	return walletResource('fetch LQTY balance', readLqtyBalance, 'balances');
+	return walletResource('lqtyBalance', 'fetch LQTY balance', readLqtyBalance, 'balances');
 }
 
 /**
@@ -55,7 +57,12 @@ export function walletCollateralBalance(
 		() => {
 			const account = wallet.address;
 			const branch = branchId();
-			return account && when() ? () => readCollateralBalance(branch, account) : null;
+			return account && when()
+				? {
+						key: ['balance', 'collateral', branch, account],
+						read: () => readCollateralBalance(branch, account)
+					}
+				: null;
 		},
 		{ label: 'fetch collateral balance', invalidatedBy: 'balances' }
 	);
@@ -68,7 +75,7 @@ export function accountTokenBalances(
 	return new DerivedResource(
 		() => {
 			const shown = account();
-			return shown ? () => readTokenBalances(shown) : null;
+			return shown ? { key: ['tokenBalances', shown], read: () => readTokenBalances(shown) } : null;
 		},
 		{ label: 'load token balances', invalidatedBy: 'balances' }
 	);

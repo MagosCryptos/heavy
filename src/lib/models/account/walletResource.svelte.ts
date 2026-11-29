@@ -8,10 +8,13 @@ import type { DataTag } from '#lib/utils/reactive/invalidation.js';
 import type { Address } from '#lib/types/index.js';
 
 /**
- * `label` is what a failure is logged as: `Failed to <label>:`. `invalidatedBy`
- * is what reads it again after a transaction that changes it.
+ * `name` is what the value is kept under, with the account, so every reader of
+ * it shares one read. `label` is what a failure is logged as: `Failed to
+ * <label>:`. `invalidatedBy` is what reads it again after a transaction that
+ * changes it.
  */
 export function walletResource<T>(
+	name: string,
 	label: string,
 	read: (account: Address) => Promise<T>,
 	invalidatedBy?: DataTag | readonly DataTag[]
@@ -19,7 +22,7 @@ export function walletResource<T>(
 	return new DerivedResource<T>(
 		() => {
 			const account = wallet.address;
-			return account ? () => read(account) : null;
+			return account ? { key: ['wallet', name, account], read: () => read(account) } : null;
 		},
 		{ label, invalidatedBy }
 	);

@@ -83,7 +83,7 @@ export function readShared<T>(queryKey: QueryKey, read: () => Promise<T>): Promi
 }
 
 /** What is read: the key the value is kept under, and how to read it */
-interface Web3QuerySpec<T> {
+export interface Web3QuerySpec<T> {
 	key: QueryKey;
 	/** Reads the value; `previous` is the last one kept under this key */
 	read: (previous: T | null) => Promise<T>;
@@ -92,6 +92,10 @@ interface Web3QuerySpec<T> {
 	 * read in progress answers only an ask for an argument with the same fields
 	 */
 	arg?: unknown;
+	/** No one else reads this key: forget its value once this stops showing it */
+	private?: boolean;
+	/** How long the value is kept once nothing shows it; for good by default */
+	gcTime?: number;
 }
 
 interface Web3QueryOptions {
@@ -105,8 +109,6 @@ interface Web3QueryOptions {
 	dropOnFailure?: boolean;
 	/** An equal result keeps the old object (query-core's structural sharing); on by default */
 	structuralSharing?: boolean;
-	/** Forget a key's value once nothing shows it any more */
-	forgetOnLeave?: boolean;
 }
 
 const NONE = Symbol('none');
@@ -166,7 +168,7 @@ export class Web3Query<T> {
 			}
 			this.#spec = spec;
 			this.#observer.setOptions(this.#observerOptions());
-			if (!sameKey && previous) this.#leave(previous.key);
+			if (!sameKey && previous) this.#leave(previous);
 		});
 	}
 
@@ -176,7 +178,8 @@ export class Web3Query<T> {
 		return {
 			queryKey: spec.key,
 			queryFn: () => this.#run(spec),
-			structuralSharing: this.#options.structuralSharing ?? true
+			structuralSharing: this.#options.structuralSharing ?? true,
+			...(spec.gcTime === undefined ? {} : { gcTime: spec.gcTime })
 		};
 	}
 
@@ -319,12 +322,12 @@ export class Web3Query<T> {
 		if (!updatedAt || Date.now() - updatedAt >= interval) void this.read();
 	}
 
-	#leave(key: QueryKey) {
-		if (!this.#options.forgetOnLeave) return;
-		const query = queryClient.getQueryCache().get(hashKey(key));
+	#leave(spec: Web3QuerySpec<T>) {
+		if (!spec.private) return;
+		const query = queryClient.getQueryCache().get(hashKey(spec.key));
 		if (!query || query.getObserversCount() > 0) return;
 		queryClient.getQueryCache().remove(query);
-		reads.delete(hashKey(key));
+		reads.delete(hashKey(spec.key));
 	}
 
 	/** Stops reading for good: polls, retries and the observer */
@@ -335,6 +338,6 @@ export class Web3Query<T> {
 		this.#polls.clear();
 		this.#unsubscribe();
 		this.#observer.destroy();
-		if (this.#spec) this.#leave(this.#spec.key);
+		if (this.#spec) this.#leave(this.#spec);
 	}
 }

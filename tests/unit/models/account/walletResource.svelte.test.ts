@@ -43,10 +43,13 @@ describe('walletResource', () => {
 		errorSpy.mockRestore();
 	});
 
+	let names = 0;
 	function create<T>(read: (account: string) => Promise<T>) {
 		let value!: ReturnType<typeof walletResource<T>>;
+		// A name of its own: the value is kept under it, with the account
+		const name = `test${names++}`;
 		destroy = $effect.root(() => {
-			value = walletResource('read the test value', read as never);
+			value = walletResource(name, 'read the test value', read as never);
 		});
 		flushSync();
 		return value;
