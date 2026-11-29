@@ -133,22 +133,16 @@ class ProtocolStatsStore {
 		return this.#interestBrackets ? rateChartData(this.#interestBrackets, branchId) : null;
 	}
 
-	/** Read the brackets and the branch figures, each landing or failing on its own */
-	async fetchStats(): Promise<void> {
-		await Promise.all([this.#brackets.refresh(), this.#figures.refresh()]);
+	/** Read the brackets and the branch figures again, without waiting, each landing or failing on its own */
+	refresh(): void {
+		this.#brackets.refresh();
+		this.#figures.refresh();
 	}
 
-	/** Read whichever of the two isn't held yet, for a page the dashboard didn't load them for */
-	async ensureLoaded(): Promise<void> {
-		await Promise.all([this.#brackets.ensureLoaded(), this.#figures.ensureLoaded()]);
-	}
-
-	/**
-	 * Clear all stats data
-	 */
-	clear() {
-		this.#brackets.forget();
-		this.#figures.forget();
+	/** Read whichever of the two isn't held yet, without waiting, for a page the dashboard didn't load them for */
+	ensureLoaded(): void {
+		this.#brackets.ensureLoaded();
+		this.#figures.ensureLoaded();
 	}
 }
 

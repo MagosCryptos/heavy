@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 		address: '0x1234',
 		chainId: 1,
 		onContextChange: () => () => {},
-		fetchEthBalance: () => Promise.resolve()
+		refreshEthBalance: () => {}
 	},
 	safe: false,
 	// The account's transactions still waiting to be mined when a flow starts
@@ -40,7 +40,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 }));
 vi.mock('#lib/stores/index.js', () => ({
 	wallet: mocks.wallet,
-	waitingTransactions: { fetch: () => Promise.resolve() }
+	waitingTransactions: { refresh: () => {} }
 }));
 
 const { default: TxModal } = await import('#lib/components/transactions/TxModal.svelte');

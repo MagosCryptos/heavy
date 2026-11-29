@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { settled } from '../mocks/settled.js';
 
 /**
  * An account's reads still in flight when the wallet disconnects or
@@ -91,8 +92,6 @@ function switchTo(address: `0x${string}` | undefined) {
 	accountCallbacks.forEach((cb) => cb(account.current));
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-
 // A's answers, as each reader would give them
 const A_ANSWERS: Record<string, unknown> = {
 	subgraph: {
@@ -168,12 +167,12 @@ async function startReadsFor(address: `0x${string}`) {
 	const stop = stores.watchAccountData();
 	switchTo(address);
 
-	void stores.troves.fetchTroves(address);
-	void stores.positions.fetchEarnPositions();
-	void stores.sbold.fetchPosition();
-	void stores.governance.fetchUserState(address);
-	void stores.legacy.fetch(address);
-	await settle();
+	stores.troves.refresh(address);
+	stores.positions.refresh();
+	stores.sbold.refreshPosition();
+	stores.governance.refreshUserState(address);
+	stores.legacy.refresh(address);
+	await settled();
 	return { ...stores, stop };
 }
 
@@ -207,7 +206,7 @@ describe("an account's reads that land after it's gone", () => {
 
 		switchTo(undefined);
 		for (const name of Object.keys(held)) held[name]!.resolve(A_ANSWERS[name]);
-		await settle();
+		await settled();
 
 		expectNothingOfA(stores);
 		// Nothing went on to read A's loans on the chain
@@ -220,7 +219,7 @@ describe("an account's reads that land after it's gone", () => {
 
 		switchTo(B);
 		for (const name of Object.keys(held)) held[name]!.resolve(A_ANSWERS[name]);
-		await settle();
+		await settled();
 
 		expectNothingOfA(stores);
 		stores.stop();
@@ -231,13 +230,13 @@ describe("an account's reads that land after it's gone", () => {
 	it("drop A's live figures that land after the switch", async () => {
 		const stores = await startReadsFor(A);
 		held.subgraph!.resolve(A_ANSWERS.subgraph);
-		await settle();
+		await settled();
 		expect(stores.troves.troves).toHaveLength(1);
 		expect(held.live).toBeDefined();
 
 		switchTo(B);
 		held.live!.resolve(A_ANSWERS.live);
-		await settle();
+		await settled();
 
 		expect(stores.troves.troves).toEqual([]);
 		expect(stores.troves.reads).toEqual({});
@@ -248,14 +247,14 @@ describe("an account's reads that land after it's gone", () => {
 	it("drop A's chain listing that lands after a disconnect", async () => {
 		const stores = await startReadsFor(A);
 		held.subgraph!.reject(new Error('subgraph down'));
-		await settle();
+		await settled();
 		expect(held.chain).toBeDefined();
 
 		switchTo(undefined);
 		held.chain!.resolve(A_ANSWERS.chain);
-		await settle();
+		await settled();
 		if (held.live) held.live.resolve(A_ANSWERS.live);
-		await settle();
+		await settled();
 
 		expect(stores.troves.troves).toEqual([]);
 		expect(stores.troves.source).toBe('subgraph');

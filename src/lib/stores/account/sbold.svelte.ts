@@ -90,17 +90,11 @@ class SboldStore {
 	// Total BOLD in vault
 	totalBold = $derived(this.stats?.totalBold ?? null);
 
-	/**
-	 * Fetch user's SBOLD position
-	 */
-	async fetchPosition() {
+	/** Read the connected account's sBOLD position again, without waiting */
+	refreshPosition(): void {
 		const address = wallet.address;
-		if (!isSboldEnabled() || !address) {
-			this.#position.forget();
-			return;
-		}
-
-		await this.#position.readFor(address);
+		if (isSboldEnabled() && address) this.#position.refresh(address);
+		else this.#position.forget();
 	}
 
 	/**
@@ -110,24 +104,16 @@ class SboldStore {
 		this.#position.forget();
 	}
 
-	/**
-	 * Fetch SBOLD vault statistics
-	 */
-	async fetchStats() {
-		if (!isSboldEnabled()) {
-			this.#stats.forget();
-			return;
-		}
-
-		// A failed read leaves the last stats
-		await this.#stats.refresh();
+	/** Read the vault's figures again, without waiting; a failed read leaves the last */
+	refreshStats(): void {
+		if (isSboldEnabled()) this.#stats.refresh();
+		else this.#stats.forget();
 	}
 
-	/**
-	 * Fetch all SBOLD data
-	 */
-	async fetchAll() {
-		await Promise.all([this.fetchPosition(), this.fetchStats()]);
+	/** Read the position and the vault's figures again, without waiting */
+	refresh(): void {
+		this.refreshPosition();
+		this.refreshStats();
 	}
 }
 

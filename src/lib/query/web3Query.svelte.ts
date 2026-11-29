@@ -1,8 +1,11 @@
 // A store's value: asked for under a key, shared by everything that asks for
-// that key, and kept for the life of the page. It reads when asked (`refresh`,
-// `readFor`), at a period while a page wants it fresh (`refreshEvery`), and
-// after a transaction that changes it once it has been asked for; `forget`
-// empties it. A component's value is a Web3Resource.
+// that key, and kept for the life of the page. It is read in one of two
+// regimes, each asked in two forms: fresh (`refresh` starts a read,
+// `freshValue` waits for its value) and loaded (`ensureLoaded` reads unless a
+// value is held, `loadedValue` waits for one). It is also read at a period
+// while a page keeps it fresh (`keepFresh`), and after a transaction that
+// changes it once it has been asked for; `forget` empties it. A component's
+// value is a Web3Resource.
 
 import { untrack } from 'svelte';
 import type { QueryKey } from '@tanstack/query-core';
@@ -29,18 +32,18 @@ export interface Web3QueryOptions<T, A> {
 	/**
 	 * For a value read for something, such as an account: what names it in the
 	 * key, as its last element (`{ arg }`). The value of each is kept apart,
-	 * `current` is the one `readFor` was last given, and a read that lands for
-	 * another is kept for it, never shown as this one's. Nothing is read, or
-	 * kept fresh, until `readFor` names one. Without it, one key is asked
-	 * changing questions (the rows a check is for), and a read in progress
-	 * answers only an argument of the same fields.
+	 * `current` is the one last asked for, and a read that lands for another is
+	 * kept for it, never shown as this one's. Nothing is read, or kept fresh,
+	 * until an ask names one. Without it, one key is asked changing questions
+	 * (the rows a check is for), and a read in progress answers only an
+	 * argument of the same fields.
 	 */
 	argKey?: (arg: A) => string;
 	/**
 	 * Read again when a transaction changes any of these kinds of data
-	 * (invalidation.ts), once it has been asked for (`refresh`, `readFor`), a
-	 * failed read included, or while a page keeps it fresh (`refreshEvery`).
-	 * The value stays until the new one lands.
+	 * (invalidation.ts), once it has been asked for, a failed read included, or
+	 * while a page keeps it fresh (`keepFresh`). The value stays until the new
+	 * one lands.
 	 */
 	invalidatedBy?: DataTag | readonly DataTag[];
 	/**
@@ -56,6 +59,9 @@ export interface Web3QueryOptions<T, A> {
 	 */
 	retry?: boolean;
 }
+
+/** What every ask takes: the argument, for a value read for something; nothing otherwise */
+type Ask<A> = [A] extends [never] ? [] : [arg: A];
 
 function isArgument(element: unknown): boolean {
 	return typeof element === 'object' && element !== null && 'arg' in element;
@@ -73,7 +79,7 @@ export class Web3Query<T, A = never> extends QueryCore<T> {
 	// Asked for since it was last forgotten: only such a value is read again
 	// because of a transaction
 	#asked = false;
-	// The period each `refreshEvery` asked for, until its stop
+	// The period each `keepFresh` asked for, until its stop
 	readonly #periods = new Map<symbol, number>();
 	#stopPolling: (() => void) | undefined;
 
@@ -91,59 +97,73 @@ export class Web3Query<T, A = never> extends QueryCore<T> {
 		// keeps it fresh is asking for it, whatever was forgotten before
 		const tags = options.invalidatedBy;
 		if (tags) {
-			onInvalidate(tags, () =>
-				this.#asked || this.#periods.size > 0 ? this.refresh() : undefined
-			);
+			onInvalidate(tags, () => (this.#asked || this.#periods.size > 0 ? this.read() : undefined));
 		}
 	}
 
 	/**
-	 * Bring the value up to date: read now, or join the read in progress when
-	 * it began after the latest transaction landed and for the same argument.
-	 * The value stays until the new one lands, and stays if the read fails.
-	 * Resolves once the read has landed or failed; never rejects. A value read
-	 * for an argument reads nothing until `readFor` has named one. Untracked,
-	 * so a page that calls it from an $effect isn't run again each time a
-	 * value lands.
+	 * Bring the value up to date, without waiting: read now, or join the read
+	 * in progress when it began after the latest transaction landed and for the
+	 * same argument. The value stays until the new one lands, and stays if the
+	 * read fails, which `error` shows. For a value read for something, `arg`
+	 * names it, and `current` shows its value from now on. Untracked, so a page
+	 * that calls it from an $effect isn't run again each time a value lands.
 	 */
-	refresh(): Promise<void> {
+	refresh(...arg: Ask<A>): void {
+		untrack(() => {
+			this.#ask(arg);
+			void this.read();
+		});
+	}
+
+	/**
+	 * The value as it is now: what a read that began after the latest
+	 * transaction landed brings, the one in progress if it did, or one it
+	 * starts. A read that replaces the one it waits on answers it instead.
+	 * Rejects with that read's failure, and when the value is forgotten while
+	 * it waits. Asks for `arg` as `refresh` does.
+	 */
+	freshValue(...arg: Ask<A>): Promise<T> {
 		return untrack(() => {
-			if (this.target) this.#asked = true;
-			return this.read();
+			this.#ask(arg);
+			return this.valueOf();
 		});
 	}
 
 	/**
 	 * Read it unless a value is held (one read and still standing, null
-	 * included), for a page that shows a value nobody else may have read yet.
-	 * A read in progress is joined, and a failure is read again, unless a
-	 * retry is set for it (`retry`), which keeps its own schedule. Untracked,
-	 * so an effect that calls it runs once, not again as a read lands or fails.
+	 * included), for a page that shows a value nobody else may have read yet,
+	 * without waiting. A read in progress is joined, and a failure is read
+	 * again, unless a retry is set for it (`retry`), which keeps its own
+	 * schedule. Asks for `arg` as `refresh` does. Untracked, so an effect that
+	 * calls it runs once, not again as a read lands or fails.
 	 */
-	ensureLoaded(): Promise<void> {
-		return untrack(() =>
-			this.updatedAt !== null || this.retrying ? Promise.resolve() : this.refresh()
-		);
+	ensureLoaded(...arg: Ask<A>): void {
+		untrack(() => {
+			this.#ask(arg);
+			if (this.updatedAt === null && !this.retrying) void this.read();
+		});
 	}
 
 	/**
-	 * Read the value for `arg` (an account; the rows a check is for), which
-	 * `current` shows from now on: with an `argKey`, nothing of the one before.
-	 * A read in progress for the same answers it, as for `refresh`.
+	 * The value held, however old, or, with none, the value as it is now
+	 * (`freshValue`). Asks for `arg` as `refresh` does.
 	 */
-	readFor(arg: A): Promise<void> {
-		untrack(() => this.select(this.#targetFor(arg)));
-		return this.refresh();
+	loadedValue(...arg: Ask<A>): Promise<T> {
+		return untrack(() => {
+			this.#ask(arg);
+			return this.updatedAt !== null ? Promise.resolve(this.current as T) : this.valueOf();
+		});
 	}
 
 	/**
 	 * Keeps the value fresh: reads now unless a value younger than `intervalMs`
 	 * is held, then every `intervalMs` while the tab is visible (on the block
 	 * clock's beat for `BLOCK_TIME_MS`), or at the shortest period another
-	 * call asked for. Returns the stop, which ends this call's period only;
-	 * calling it again does nothing.
+	 * call asked for, for the argument last asked for. Returns the stop, which
+	 * ends this call's period only; calling it again does nothing.
 	 */
-	refreshEvery(intervalMs: number): () => void {
+	keepFresh(intervalMs: number): () => void {
 		const entry = Symbol('period');
 		untrack(() => {
 			this.#asked = true;
@@ -173,6 +193,13 @@ export class Web3Query<T, A = never> extends QueryCore<T> {
 		for (const query of queryClient.getQueryCache().findAll({ queryKey: key, exact: !argKey })) {
 			if (own(query.queryKey)) resetQuery(query);
 		}
+	}
+
+	// Asked for from now on: for a value read for something, the argument
+	// given, which `current` then shows
+	#ask(arg: Ask<A>) {
+		if (arg.length > 0) this.select(this.#targetFor(arg[0] as A));
+		if (this.target) this.#asked = true;
 	}
 
 	#targetFor(arg: A): Target<T> {

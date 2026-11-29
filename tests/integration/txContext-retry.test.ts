@@ -24,7 +24,7 @@ let walletMock: {
 	address: string | undefined;
 	chainId: number | undefined;
 	onContextChange: (cb: () => void) => () => void;
-	fetchEthBalance: () => Promise<void>;
+	refreshEthBalance: () => void;
 };
 let notifyContextChange: () => void;
 
@@ -76,7 +76,7 @@ describe('txContext retry', () => {
 				listeners.add(cb);
 				return () => listeners.delete(cb);
 			},
-			fetchEthBalance: vi.fn()
+			refreshEthBalance: vi.fn()
 		};
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
@@ -496,7 +496,7 @@ describe('txContext retry', () => {
 				])
 			);
 
-			expect(walletMock.fetchEthBalance).toHaveBeenCalledTimes(1);
+			expect(walletMock.refreshEthBalance).toHaveBeenCalledTimes(1);
 		});
 	});
 

@@ -23,9 +23,9 @@ type Reader = ReturnType<typeof reader>;
 let cleanup: (() => void) | null = null;
 let wallet: ReturnType<typeof createReactiveWallet> & { disconnectWallet: () => void };
 let stores: {
-	troves: { fetchTroves: ReturnType<typeof vi.fn> };
-	positions: { fetchEarnPositions: ReturnType<typeof vi.fn> };
-	governance: Record<string, unknown> & { fetchUserState: ReturnType<typeof vi.fn> };
+	troves: { refresh: ReturnType<typeof vi.fn> };
+	positions: { refresh: ReturnType<typeof vi.fn> };
+	governance: Record<string, unknown> & { refreshUserState: ReturnType<typeof vi.fn> };
 };
 let readTokenBalances: Reader;
 let getCollateralSurplus: ReturnType<typeof vi.fn<(branchId: number) => Promise<bigint>>>;
@@ -147,16 +147,15 @@ beforeEach(async () => {
 	});
 
 	stores = {
-		troves: { fetchTroves: vi.fn() },
-		positions: { fetchEarnPositions: vi.fn() },
+		troves: { refresh: vi.fn() },
+		positions: { refresh: vi.fn() },
 		governance: {
 			// The share's arithmetic is the store's (governance-store.test.ts); the
 			// page shows what it answers, for the stake it was given
 			totalStake: { lqty: 40n * WAD, offset: 0n },
 			votingPowerShareOf: vi.fn(() => 0.25),
-			fetchTotalStake: vi.fn(),
-			ensureTotalStake: vi.fn(),
-			fetchUserState: vi.fn()
+			ensureTotalStakeLoaded: vi.fn(),
+			refreshUserState: vi.fn()
 		}
 	};
 
@@ -166,7 +165,7 @@ beforeEach(async () => {
 			({
 				wallet,
 				prices: { getPrice: () => 3000 },
-				liquityStats: { fetchStats: vi.fn(), getSpApy: () => 5 },
+				liquityStats: { refresh: vi.fn(), getSpApy: () => 5 },
 				...stores
 			}) satisfies StoresMock
 	);
@@ -266,9 +265,9 @@ describe('account page: the connected wallet', () => {
 			const { target } = await mountPage(`?address=${OTHER}`);
 			await vi.waitFor(() => expect(cards(target).length).toBeGreaterThan(0));
 
-			expect(stores.troves.fetchTroves).not.toHaveBeenCalled();
-			expect(stores.positions.fetchEarnPositions).not.toHaveBeenCalled();
-			expect(stores.governance.fetchUserState).not.toHaveBeenCalled();
+			expect(stores.troves.refresh).not.toHaveBeenCalled();
+			expect(stores.positions.refresh).not.toHaveBeenCalled();
+			expect(stores.governance.refreshUserState).not.toHaveBeenCalled();
 		},
 		MOUNT_TEST_TIMEOUT
 	);

@@ -6,8 +6,8 @@ import { getAddress } from 'viem';
  * key: the value is the same whichever of them read it first.
  */
 
-const fetchDelegate = vi.hoisted(() => vi.fn());
-vi.mock('#lib/stores/index.js', () => ({ delegates: { fetchDelegate } }));
+const readDelegate = vi.hoisted(() => vi.fn());
+vi.mock('#lib/stores/index.js', () => ({ delegates: { readDelegate } }));
 
 const { delegateFigures } = await import('#lib/models/loan/delegateFigures.js');
 
@@ -15,8 +15,8 @@ const MANAGER = '0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed';
 
 describe('delegateFigures', () => {
 	beforeEach(() => {
-		fetchDelegate.mockReset();
-		fetchDelegate.mockResolvedValue(null);
+		readDelegate.mockReset();
+		readDelegate.mockResolvedValue(null);
 	});
 
 	it('keys and reads a pasted checksum as the chain gives the address, lowercased', async () => {
@@ -26,6 +26,6 @@ describe('delegateFigures', () => {
 		expect(pasted.key).toEqual(['delegate', 1, MANAGER]);
 		expect(pasted.key).toEqual(read.key);
 		await pasted.read();
-		expect(fetchDelegate).toHaveBeenCalledWith(1, MANAGER);
+		expect(readDelegate).toHaveBeenCalledWith(1, MANAGER);
 	});
 });

@@ -320,9 +320,7 @@
 						The debt and collateral shown may be out of date. Changes to the loan that depend on
 						them are paused until they load.
 					</p>
-					<Button variant="secondary" size="sm" onclick={() => troves.fetchLiveData()}>
-						Retry
-					</Button>
+					<Button variant="secondary" size="sm" onclick={() => troves.refreshLive()}>Retry</Button>
 				</Alert>
 			</div>
 		{/if}

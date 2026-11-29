@@ -256,30 +256,22 @@ class LiquityStatsStore {
 	}
 
 	/**
-	 * Fetch the stats unless they are held: a read in progress is joined, and
-	 * a failure is left to its retry (5, 15, 45 s, then a minute), so a page
-	 * that asks meanwhile adds no read. Only the dashboard fetches them on its own;
-	 * pages that show a figure from them call this so a direct visit still
-	 * gets it. An unconfigured URL is not one that fixes itself.
+	 * Read the stats unless they are held, without waiting: a read in progress
+	 * is joined, and a failure is left to its retry (5, 15, 45 s, then a
+	 * minute), so a page that asks meanwhile adds no read. Only the dashboard
+	 * reads them on its own; pages that show a figure from them call this so a
+	 * direct visit still gets it. An unconfigured URL is not one that fixes
+	 * itself.
 	 */
 	ensureLoaded(): void {
-		if (!LIQUITY_STATS_URL) {
-			void this.fetchStats();
-			return;
-		}
-		void this.#apiStats.ensureLoaded();
+		if (LIQUITY_STATS_URL) this.#apiStats.ensureLoaded();
+		else this.refresh();
 	}
 
-	/**
-	 * Fetch stats from Liquity API
-	 */
-	async fetchStats(): Promise<void> {
-		if (!LIQUITY_STATS_URL) {
-			this.#notConfigured = new Error('LIQUITY_STATS_URL is not configured');
-			return;
-		}
-
-		await this.#apiStats.refresh();
+	/** Read the stats from the Liquity API again, without waiting */
+	refresh(): void {
+		if (LIQUITY_STATS_URL) this.#apiStats.refresh();
+		else this.#notConfigured = new Error('LIQUITY_STATS_URL is not configured');
 	}
 }
 

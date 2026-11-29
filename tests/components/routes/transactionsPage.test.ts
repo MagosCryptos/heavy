@@ -30,9 +30,9 @@ vi.mock('#lib/stores/index.js', () => ({
 		address: '0x1234',
 		chainId: 1,
 		onContextChange: () => () => {},
-		fetchEthBalance: () => Promise.resolve()
+		refreshEthBalance: () => {}
 	},
-	waitingTransactions: { fetch: () => Promise.resolve() }
+	waitingTransactions: { refresh: () => {} }
 }));
 
 const { default: Page } = await import('../../../src/routes/transactions/+page.svelte');

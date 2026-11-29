@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { DATA_TAGS } from '#lib/query/invalidation.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { settled } from '../mocks/settled.js';
 
 /**
  * The connected account's transactions not yet mined, from any app: the
@@ -35,7 +36,8 @@ describe('waitingTransactions store', () => {
 	it("counts the account's transactions waiting to be mined", async () => {
 		readWaitingTransactionCount.mockResolvedValue(2);
 
-		await waitingTransactions.fetch(A);
+		waitingTransactions.refresh(A);
+		await settled();
 
 		expect(readWaitingTransactionCount).toHaveBeenCalledWith(A);
 		expect(waitingTransactions.count).toBe(2);
@@ -43,11 +45,13 @@ describe('waitingTransactions store', () => {
 
 	it('reads everything again when the waiting transactions land', async () => {
 		readWaitingTransactionCount.mockResolvedValue(1);
-		await waitingTransactions.fetch(A);
+		waitingTransactions.refresh(A);
+		await settled();
 		expect(invalidate).not.toHaveBeenCalled();
 
 		readWaitingTransactionCount.mockResolvedValue(0);
-		await waitingTransactions.fetch(A);
+		waitingTransactions.refresh(A);
+		await settled();
 
 		expect(waitingTransactions.count).toBe(0);
 		expect(invalidate).toHaveBeenCalledWith(DATA_TAGS);
@@ -55,13 +59,17 @@ describe('waitingTransactions store', () => {
 
 	it('reads nothing again while some still wait, or when none ever did', async () => {
 		readWaitingTransactionCount.mockResolvedValue(2);
-		await waitingTransactions.fetch(A);
+		waitingTransactions.refresh(A);
+		await settled();
 		readWaitingTransactionCount.mockResolvedValue(1);
-		await waitingTransactions.fetch(A);
+		waitingTransactions.refresh(A);
+		await settled();
 
 		readWaitingTransactionCount.mockResolvedValue(0);
-		await waitingTransactions.fetch(B);
-		await waitingTransactions.fetch(B);
+		waitingTransactions.refresh(B);
+		await settled();
+		waitingTransactions.refresh(B);
+		await settled();
 
 		expect(invalidate).not.toHaveBeenCalled();
 	});
@@ -70,10 +78,12 @@ describe('waitingTransactions store', () => {
 	// is not the previous one's landing
 	it("doesn't take a switch to an account with none waiting for a landing", async () => {
 		readWaitingTransactionCount.mockResolvedValue(1);
-		await waitingTransactions.fetch(A);
+		waitingTransactions.refresh(A);
+		await settled();
 
 		readWaitingTransactionCount.mockResolvedValue(0);
-		await waitingTransactions.fetch(B);
+		waitingTransactions.refresh(B);
+		await settled();
 
 		expect(waitingTransactions.count).toBe(0);
 		expect(invalidate).not.toHaveBeenCalled();
@@ -84,8 +94,9 @@ describe('waitingTransactions store', () => {
 		vi.useFakeTimers();
 		try {
 			readWaitingTransactionCount.mockResolvedValue(1);
-			await waitingTransactions.fetch(A);
-			const stop = waitingTransactions.watch();
+			waitingTransactions.refresh(A);
+			await settled();
+			const stop = waitingTransactions.keepFresh();
 			await vi.advanceTimersByTimeAsync(0);
 			const reads = readWaitingTransactionCount.mock.calls.length;
 
@@ -104,7 +115,8 @@ describe('waitingTransactions store', () => {
 
 	it('is dropped with the account', async () => {
 		readWaitingTransactionCount.mockResolvedValue(1);
-		await waitingTransactions.fetch(A);
+		waitingTransactions.refresh(A);
+		await settled();
 
 		expect(registeredAccountStores().has(waitingTransactions)).toBe(true);
 		waitingTransactions.clear();
@@ -112,7 +124,8 @@ describe('waitingTransactions store', () => {
 		expect(waitingTransactions.count).toBe(0);
 		// What was counted before the clear is no landing either
 		readWaitingTransactionCount.mockResolvedValue(0);
-		await waitingTransactions.fetch(A);
+		waitingTransactions.refresh(A);
+		await settled();
 		expect(invalidate).not.toHaveBeenCalled();
 	});
 });

@@ -196,7 +196,7 @@
 					type="button"
 					class="retry-button"
 					disabled={protocolStats.bracketsLoading}
-					onclick={() => protocolStats.fetchStats()}
+					onclick={() => protocolStats.refresh()}
 				>
 					{protocolStats.bracketsLoading ? 'Retrying…' : 'Retry'}
 				</button>

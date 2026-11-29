@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { branchReads } from '../mocks/branchReads.js';
+import { settled } from '../mocks/settled.js';
 
 // Mock the graphql client
 const mockGraphqlRequest = vi.fn();
@@ -105,13 +106,14 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 	});
 
-	describe('fetchStats', () => {
+	describe('refresh', () => {
 		it('fetches all data in parallel', async () => {
 			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			// One brackets page (short, so no second page). Trove counts are an
 			// on-chain multicall, not a query.
@@ -123,7 +125,8 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			expect(protocolStats.stats).not.toBe(null);
 			expect(protocolStats.stats?.branches).toHaveLength(3);
@@ -134,7 +137,8 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			// The brackets sum to 1.5M, 2M and 750K BOLD; the chain adds interest
 			const ethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'ETH');
@@ -154,7 +158,8 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			const ethBranch = protocolStats.stats?.branches.find((b) => b.collateralSymbol === 'ETH');
 			expect(ethBranch?.activeTroves).toBe(5);
@@ -173,7 +178,8 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			// 1.502M + 2.003M + 750.5K = 4.2555M BOLD
 			expect(protocolStats.stats?.totalDebt).toBe(4_255_500n * E18);
@@ -184,7 +190,8 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			// 5 + 3 + 2 = 10 troves
 			expect(protocolStats.stats?.totalActiveTroves).toBe(10);
@@ -199,11 +206,11 @@ describe('ProtocolStatsStore Integration', () => {
 			});
 			mockGraphqlRequest.mockReturnValueOnce(firstPromise);
 
-			const fetchPromise = protocolStats.fetchStats();
+			protocolStats.refresh();
 			expect(protocolStats.bracketsLoading).toBe(true);
 
 			resolveFirst!(mockInterestBracketsResponse);
-			await fetchPromise;
+			await settled();
 
 			expect(protocolStats.bracketsLoading).toBe(false);
 		});
@@ -213,7 +220,8 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			expect(protocolStats.bracketsError).toBeInstanceOf(Error);
 			expect(protocolStats.bracketsError?.message).toBe('Subgraph error');
@@ -225,7 +233,8 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest.mockRejectedValueOnce('string error');
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			expect(protocolStats.bracketsError).toBeInstanceOf(Error);
 			expect(protocolStats.bracketsError?.message).toBe(
@@ -238,40 +247,14 @@ describe('ProtocolStatsStore Integration', () => {
 
 			// First fetch fails
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Failed'));
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 			expect(protocolStats.bracketsError).not.toBe(null);
 
 			// Second fetch succeeds
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-			await protocolStats.fetchStats();
-
-			expect(protocolStats.bracketsError).toBe(null);
-		});
-	});
-
-	describe('clear', () => {
-		it('clears all data', async () => {
-			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
-
-			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-
-			await protocolStats.fetchStats();
-			expect(protocolStats.stats).not.toBe(null);
-
-			protocolStats.clear();
-
-			expect(protocolStats.stats).toBe(null);
-			expect(protocolStats.bracketsError).toBe(null);
-		});
-
-		it('clears error state', async () => {
-			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
-
-			mockGraphqlRequest.mockRejectedValueOnce(new Error('Error'));
-			await protocolStats.fetchStats();
-			expect(protocolStats.bracketsError).not.toBe(null);
-
-			protocolStats.clear();
+			protocolStats.refresh();
+			await settled();
 
 			expect(protocolStats.bracketsError).toBe(null);
 		});
@@ -285,7 +268,8 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest.mockResolvedValueOnce(emptyBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			// The chain's debt does not come from the brackets, which only
 			// place a rate within the branch's debt
@@ -303,7 +287,8 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			expect(protocolStats.stats?.totalActiveTroves).toBe(0);
 			expect(protocolStats.stats?.branches[0]!.activeTroves).toBe(0);
@@ -317,7 +302,8 @@ describe('ProtocolStatsStore Integration', () => {
 			);
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			expect(protocolStats.stats?.totalDebt).toBe(BigInt('999999999999999999999999999999'));
 		});
@@ -328,14 +314,16 @@ describe('ProtocolStatsStore Integration', () => {
 			// First fetch
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 			const firstTotalDebt = protocolStats.stats?.totalDebt;
 
 			// Second fetch with different data: the chain now says 5M BOLD
 			mockReadContracts.mockImplementation(chainReads([5n, 3n, 2n], [5_000_000n * E18, 0n, 0n]));
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			expect(protocolStats.stats?.totalDebt).not.toBe(firstTotalDebt);
 			expect(protocolStats.stats?.totalDebt).toBe(5_000_000n * 10n ** 18n);
@@ -346,7 +334,8 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			expect(protocolStats.stats?.branches[0]!.collateralSymbol).toBe('ETH');
 			expect(protocolStats.stats?.branches[0]!.collateralIndex).toBe(0);
@@ -361,13 +350,10 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest.mockResolvedValue(mockInterestBracketsResponse);
 
-			const promises = [
-				protocolStats.fetchStats(),
-				protocolStats.fetchStats(),
-				protocolStats.fetchStats()
-			];
-
-			await Promise.all(promises);
+			protocolStats.refresh();
+			protocolStats.refresh();
+			protocolStats.refresh();
+			await settled();
 
 			expect(protocolStats.bracketsLoading).toBe(false);
 			expect(protocolStats.bracketsError).toBe(null);
@@ -382,7 +368,8 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest.mockResolvedValueOnce(null);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			expect(protocolStats.hasBrackets).toBe(false);
 			expect(protocolStats.bracketsError?.message).toBe(
@@ -403,7 +390,8 @@ describe('ProtocolStatsStore Integration', () => {
 			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			// ETH: (0.05*1M + 0.07*500K) / 1.5M = 0.056667 -> 5.6667%
 			expect(protocolStats.getAverageInterestRate(0)).toBeCloseTo(5.6667, 3);
@@ -424,7 +412,8 @@ describe('ProtocolStatsStore Integration', () => {
 			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			// ETH has two brackets: 5% (1M) and 7% (500K).
 			const eth = protocolStats.getRateChartData(0);
@@ -438,16 +427,14 @@ describe('ProtocolStatsStore Integration', () => {
 	});
 
 	describe('hasBrackets', () => {
-		it('is true once the brackets are read, and false before and after clear()', async () => {
+		it('is false before the brackets are read, and true once they are', async () => {
 			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 			expect(protocolStats.hasBrackets).toBe(false);
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 			expect(protocolStats.hasBrackets).toBe(true);
-
-			protocolStats.clear();
-			expect(protocolStats.hasBrackets).toBe(false);
 		});
 	});
 
@@ -462,7 +449,8 @@ describe('ProtocolStatsStore Integration', () => {
 			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			// ETH brackets: 5% -> 1M, 7% -> 500K. A trove at 6% sits behind the 5% bracket only.
 			const result = protocolStats.getDebtInFront(0, 6n * 10n ** 16n);
@@ -481,7 +469,8 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			const call = mockReadContracts.mock.calls[0]![1];
 			// The read is shared with the safety-mode store (troves/branchFigures.ts)
@@ -508,7 +497,8 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			expect(protocolStats.getDebtInFront(0, 6n * 10n ** 16n)?.branchTotalDebt).toBe(
 				1_500_000n * E18
@@ -525,7 +515,8 @@ describe('ProtocolStatsStore Integration', () => {
 			);
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			expect(protocolStats.bracketsError).toBe(null);
 			expect(protocolStats.stats?.branches.map((b) => b.totalDebt)).toEqual([
@@ -547,7 +538,8 @@ describe('ProtocolStatsStore Integration', () => {
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			const call = mockReadContracts.mock.calls[0]![1] as {
 				contracts: { address: string; functionName: string }[];
@@ -567,7 +559,8 @@ describe('ProtocolStatsStore Integration', () => {
 			mockReadContracts.mockImplementation(chainReads([4231n, 1180n, 640n]));
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			expect(protocolStats.stats?.branches[0]!.activeTroves).toBe(4231);
 			expect(protocolStats.stats?.totalActiveTroves).toBe(6051);
@@ -581,7 +574,8 @@ describe('ProtocolStatsStore Integration', () => {
 			mockReadContracts.mockImplementation(chainReads([10n, new Error('rpc down'), 5n]));
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			expect(protocolStats.bracketsError).toBe(null);
 			expect(protocolStats.stats?.branches.map((b) => b.activeTroves)).toEqual([10, null, 5]);
@@ -597,7 +591,8 @@ describe('ProtocolStatsStore Integration', () => {
 			const { invalidate } = await import('#lib/query/invalidation.js');
 			mockGraphqlRequest.mockResolvedValue(mockInterestBracketsResponse);
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			mockReadContracts.mockImplementation(chainReads([5n, 3n, 2n], [5_000_000n * E18, 0n, 0n]));
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);

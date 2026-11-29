@@ -30,16 +30,16 @@
 
 	// Fetch protocol stats on page load
 	$effect(() => {
-		protocolStats.fetchStats();
-		liquityStats.fetchStats();
-		if (showSbold) sbold.fetchStats();
+		protocolStats.refresh();
+		liquityStats.refresh();
+		if (showSbold) sbold.refreshStats();
 	});
 
 	// Fetch user positions when wallet connects
 	$effect(() => {
 		if (wallet.isConnected && wallet.address) {
-			positions.fetchEarnPositions();
-			troves.fetchTroves(wallet.address);
+			positions.refresh();
+			troves.refresh(wallet.address);
 		} else {
 			positions.clear();
 			troves.clear();
@@ -48,10 +48,10 @@
 
 	// and their figures once a block while the cards show them
 	$effect(() => {
-		if (wallet.address) return troves.watchLiveData();
+		if (wallet.address) return troves.keepLiveFresh();
 	});
 	// as the deposits are: a liquidation against a pool takes part of each
-	$effect(() => positions.watchEarnPositions());
+	$effect(() => positions.keepFresh());
 
 	// Map troves to borrow position cards. Without a price, LTV and risk show
 	// as unknown rather than as 0% and a guess.
@@ -102,8 +102,8 @@
 
 	function retryPositions() {
 		if (!wallet.address) return;
-		if (troves.error) troves.fetchTroves(wallet.address);
-		if (positions.earnError) positions.fetchEarnPositions();
+		if (troves.error) troves.refresh(wallet.address);
+		if (positions.earnError) positions.refresh();
 	}
 
 	// Debt-weighted average branch interest rate from the stats API

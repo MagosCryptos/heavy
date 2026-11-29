@@ -27,7 +27,7 @@ let walletMock: {
 	address: string | undefined;
 	chainId: number | undefined;
 	onContextChange: (cb: () => void) => () => void;
-	fetchEthBalance: () => Promise<void>;
+	refreshEthBalance: () => void;
 };
 
 const request = { flowId: 'closeTrove', account: SAFE } as unknown as TxRequest;
@@ -72,7 +72,7 @@ describe('txContext Safe/multisig support', () => {
 				listeners.add(cb);
 				return () => listeners.delete(cb);
 			},
-			fetchEthBalance: vi.fn()
+			refreshEthBalance: vi.fn()
 		};
 
 		vi.doMock('@wagmi/core', () => ({

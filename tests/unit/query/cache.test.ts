@@ -70,8 +70,8 @@ describe('hashKey', () => {
 			read: () => Promise.resolve('string')
 		});
 
-		await asBigint.refresh();
-		await asString.refresh();
+		await asBigint.freshValue();
+		await asString.freshValue();
 
 		expect(asBigint.current).toBe('bigint');
 		expect(asString.current).toBe('string');

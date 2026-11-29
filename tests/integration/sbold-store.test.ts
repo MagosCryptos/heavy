@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { settled } from '../mocks/settled.js';
 
 // Mock wallet store with controllable address
 let mockWalletAddress: `0x${string}` | undefined = undefined;
@@ -101,13 +102,14 @@ describe('SboldStore Integration', () => {
 		});
 	});
 
-	describe('fetchPosition', () => {
+	describe('refreshPosition', () => {
 		it('reads nothing when SBOLD is disabled', async () => {
 			mockSboldEnabled = false;
 			mockWalletAddress = USER_ADDRESS;
 			const sbold = await importStore();
 
-			await sbold.fetchPosition();
+			sbold.refreshPosition();
+			await settled();
 
 			expect(sbold.position).toBe(null);
 			expect(mockGetSboldPosition).not.toHaveBeenCalled();
@@ -116,7 +118,8 @@ describe('SboldStore Integration', () => {
 		it('reads nothing without a wallet', async () => {
 			const sbold = await importStore();
 
-			await sbold.fetchPosition();
+			sbold.refreshPosition();
+			await settled();
 
 			expect(sbold.position).toBe(null);
 			expect(mockGetSboldPosition).not.toHaveBeenCalled();
@@ -132,11 +135,12 @@ describe('SboldStore Integration', () => {
 			const sbold = await importStore();
 
 			mockWalletAddress = USER_ADDRESS;
-			const fetchA = sbold.fetchPosition();
+			sbold.refreshPosition();
 			mockWalletAddress = B;
-			await sbold.fetchPosition();
+			sbold.refreshPosition();
+			await settled();
 			releaseA(mockPosition);
-			await fetchA;
+			await settled();
 
 			expect(sbold.position?.owner).toBe(B);
 		});
@@ -147,10 +151,10 @@ describe('SboldStore Integration', () => {
 			mockGetSboldPosition.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
 			const sbold = await importStore();
 
-			const fetching = sbold.fetchPosition();
+			sbold.refreshPosition();
 			expect(sbold.positionLoading).toBe(true);
 			release(mockPosition);
-			await fetching;
+			await settled();
 
 			expect(mockGetSboldPosition).toHaveBeenCalledWith(USER_ADDRESS);
 			expect(sbold.positionLoading).toBe(false);
@@ -165,7 +169,8 @@ describe('SboldStore Integration', () => {
 			mockGetSboldPosition.mockResolvedValueOnce({ ...mockPosition, sboldBalance: 0n });
 			const sbold = await importStore();
 
-			await sbold.fetchPosition();
+			sbold.refreshPosition();
+			await settled();
 
 			expect(sbold.hasPosition).toBe(false);
 			expect(sbold.positionUnavailable).toBe(false);
@@ -177,7 +182,8 @@ describe('SboldStore Integration', () => {
 			mockGetSboldPosition.mockRejectedValueOnce(error);
 			const sbold = await importStore();
 
-			await sbold.fetchPosition();
+			sbold.refreshPosition();
+			await settled();
 
 			expect(sbold.positionError).toBe(error);
 			expect(sbold.positionUnavailable).toBe(true);
@@ -193,8 +199,10 @@ describe('SboldStore Integration', () => {
 				.mockRejectedValueOnce(new Error('RPC error'));
 			const sbold = await importStore();
 
-			await sbold.fetchPosition();
-			await sbold.fetchPosition();
+			sbold.refreshPosition();
+			await settled();
+			sbold.refreshPosition();
+			await settled();
 
 			expect(sbold.position).toEqual(mockPosition);
 			expect(sbold.positionError).not.toBe(null);
@@ -206,7 +214,8 @@ describe('SboldStore Integration', () => {
 			mockGetSboldPosition.mockRejectedValueOnce('string error');
 			const sbold = await importStore();
 
-			await sbold.fetchPosition();
+			sbold.refreshPosition();
+			await settled();
 
 			expect(sbold.positionError).toBeInstanceOf(Error);
 			expect(sbold.positionError?.message).toBe('Failed to fetch SBOLD position');
@@ -219,8 +228,10 @@ describe('SboldStore Integration', () => {
 				.mockResolvedValueOnce(mockPosition);
 			const sbold = await importStore();
 
-			await sbold.fetchPosition();
-			await sbold.fetchPosition();
+			sbold.refreshPosition();
+			await settled();
+			sbold.refreshPosition();
+			await settled();
 
 			expect(sbold.positionError).toBe(null);
 			expect(sbold.positionUnavailable).toBe(false);
@@ -231,7 +242,8 @@ describe('SboldStore Integration', () => {
 			mockWalletAddress = USER_ADDRESS;
 			mockGetSboldPosition.mockRejectedValueOnce(new Error('Failed'));
 			const sbold = await importStore();
-			await sbold.fetchPosition();
+			sbold.refreshPosition();
+			await settled();
 
 			sbold.clearPosition();
 
@@ -241,12 +253,13 @@ describe('SboldStore Integration', () => {
 		});
 	});
 
-	describe('fetchStats', () => {
+	describe('refreshStats', () => {
 		it('reads nothing when SBOLD is disabled', async () => {
 			mockSboldEnabled = false;
 			const sbold = await importStore();
 
-			await sbold.fetchStats();
+			sbold.refreshStats();
+			await settled();
 
 			expect(sbold.stats).toBe(null);
 			expect(mockGetSboldStats).not.toHaveBeenCalled();
@@ -257,10 +270,10 @@ describe('SboldStore Integration', () => {
 			mockGetSboldStats.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
 			const sbold = await importStore();
 
-			const fetching = sbold.fetchStats();
+			sbold.refreshStats();
 			expect(sbold.statsLoading).toBe(true);
 			release(mockStats);
-			await fetching;
+			await settled();
 
 			expect(sbold.statsLoading).toBe(false);
 			expect(sbold.statsError).toBe(null);
@@ -268,19 +281,20 @@ describe('SboldStore Integration', () => {
 			expect(sbold.totalBold).toBe(1_050_000n * 10n ** 18n);
 		});
 
-		// A newer fetch shares the read in progress, so there is no second
+		// A newer refresh shares the read in progress, so there is no second
 		// answer for an older one to land after
-		it('shares the read in progress with a newer fetch', async () => {
+		it('shares the read in progress with a newer refresh', async () => {
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
 			const sbold = await importStore();
-			await sbold.fetchStats();
+			sbold.refreshStats();
+			await settled();
 
 			let release!: (value: typeof mockStats) => void;
 			mockGetSboldStats.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
-			const first = sbold.fetchStats();
-			const second = sbold.fetchStats();
+			sbold.refreshStats();
+			sbold.refreshStats();
 			release({ ...mockStats, sboldRate: 1.2 });
-			await Promise.all([first, second]);
+			await settled();
 
 			expect(mockGetSboldStats).toHaveBeenCalledTimes(2);
 			expect(sbold.sboldRate).toBe(1.2);
@@ -292,7 +306,8 @@ describe('SboldStore Integration', () => {
 			mockGetSboldStats.mockRejectedValueOnce(error);
 			const sbold = await importStore();
 
-			await sbold.fetchStats();
+			sbold.refreshStats();
+			await settled();
 
 			expect(sbold.statsError).toBe(error);
 			expect(sbold.statsUnavailable).toBe(true);
@@ -307,8 +322,10 @@ describe('SboldStore Integration', () => {
 				.mockRejectedValueOnce(new Error('Contract error'));
 			const sbold = await importStore();
 
-			await sbold.fetchStats();
-			await sbold.fetchStats();
+			sbold.refreshStats();
+			await settled();
+			sbold.refreshStats();
+			await settled();
 
 			expect(sbold.sboldRate).toBe(1.05);
 			expect(sbold.statsError).not.toBe(null);
@@ -319,7 +336,8 @@ describe('SboldStore Integration', () => {
 			mockGetSboldStats.mockRejectedValueOnce('string error');
 			const sbold = await importStore();
 
-			await sbold.fetchStats();
+			sbold.refreshStats();
+			await settled();
 
 			expect(sbold.statsError).toBeInstanceOf(Error);
 			expect(sbold.statsError?.message).toBe('Failed to fetch SBOLD stats');
@@ -329,22 +347,25 @@ describe('SboldStore Integration', () => {
 			mockGetSboldStats.mockRejectedValueOnce(new Error('Failed')).mockResolvedValueOnce(mockStats);
 			const sbold = await importStore();
 
-			await sbold.fetchStats();
-			await sbold.fetchStats();
+			sbold.refreshStats();
+			await settled();
+			sbold.refreshStats();
+			await settled();
 
 			expect(sbold.statsError).toBe(null);
 			expect(sbold.statsUnavailable).toBe(false);
 		});
 	});
 
-	describe('fetchAll', () => {
+	describe('refresh', () => {
 		it('reads both, and one failing leaves the other', async () => {
 			mockWalletAddress = USER_ADDRESS;
 			mockGetSboldPosition.mockRejectedValueOnce(new Error('Position error'));
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
 			const sbold = await importStore();
 
-			await sbold.fetchAll();
+			sbold.refresh();
+			await settled();
 
 			expect(sbold.positionUnavailable).toBe(true);
 			expect(sbold.stats).toEqual(mockStats);
@@ -356,7 +377,8 @@ describe('SboldStore Integration', () => {
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
 			const sbold = await importStore();
 
-			await sbold.fetchStats();
+			sbold.refreshStats();
+			await settled();
 
 			expect(sbold.apr).toBe(null);
 		});
@@ -368,7 +390,8 @@ describe('SboldStore Integration', () => {
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
 			const sbold = await importStore();
 
-			await sbold.fetchStats();
+			sbold.refreshStats();
+			await settled();
 
 			// 5*0.4 + 6*0.35 + 4*0.25 = 5.1
 			expect(sbold.apr).toBeCloseTo(5.1, 2);
@@ -380,7 +403,8 @@ describe('SboldStore Integration', () => {
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
 			const sbold = await importStore();
 
-			await sbold.fetchStats();
+			sbold.refreshStats();
+			await settled();
 
 			expect(sbold.apr).toBe(5);
 		});
@@ -393,7 +417,8 @@ describe('SboldStore Integration', () => {
 			mockGetSboldStats.mockResolvedValue(mockStats);
 			const sbold = await importStore();
 			const { invalidate } = await import('#lib/query/invalidation.js');
-			await sbold.fetchAll();
+			sbold.refresh();
+			await settled();
 
 			mockGetSboldPosition.mockResolvedValue({ ...mockPosition, sboldBalance: 5n });
 			mockGetSboldStats.mockResolvedValue({ ...mockStats, sboldRate: 1.1 });
@@ -408,7 +433,8 @@ describe('SboldStore Integration', () => {
 			mockGetSboldStats.mockResolvedValue(mockStats);
 			const sbold = await importStore();
 			const { invalidate } = await import('#lib/query/invalidation.js');
-			await sbold.fetchAll();
+			sbold.refresh();
+			await settled();
 			expect(sbold.position).toBeNull();
 
 			mockGetSboldStats.mockResolvedValue({ ...mockStats, sboldRate: 1.2 });
@@ -425,7 +451,8 @@ describe('SboldStore Integration', () => {
 			mockGetSboldStats.mockRejectedValueOnce(new Error('rpc down'));
 			const sbold = await importStore();
 			const { invalidate } = await import('#lib/query/invalidation.js');
-			await sbold.fetchAll();
+			sbold.refresh();
+			await settled();
 			expect(sbold.positionUnavailable).toBe(true);
 
 			mockGetSboldPosition.mockResolvedValue(mockPosition);

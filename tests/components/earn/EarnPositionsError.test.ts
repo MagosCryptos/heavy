@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
  * reloading.
  */
 
-let positions: { earnError: Error | null; fetchEarnPositions: ReturnType<typeof vi.fn> };
+let positions: { earnError: Error | null; refresh: ReturnType<typeof vi.fn> };
 let wallet: { isConnected: boolean };
 let cleanup: (() => void) | null = null;
 
@@ -27,7 +27,7 @@ async function mountNotice() {
 
 beforeEach(() => {
 	vi.resetModules();
-	positions = { earnError: null, fetchEarnPositions: vi.fn() };
+	positions = { earnError: null, refresh: vi.fn() };
 	wallet = { isConnected: true };
 	vi.doMock('#lib/stores/index.js', () => ({ positions, wallet }));
 });
@@ -50,7 +50,7 @@ describe('EarnPositionsError', () => {
 		expect(target.textContent).toContain('Couldn’t load your stability pool deposits');
 		[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Retry')!.click();
 
-		expect(positions.fetchEarnPositions).toHaveBeenCalledTimes(1);
+		expect(positions.refresh).toHaveBeenCalledTimes(1);
 	});
 
 	it('says nothing without a wallet, which has no deposits to read', async () => {

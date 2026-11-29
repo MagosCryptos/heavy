@@ -39,7 +39,7 @@
 	$effect(() => {
 		if (!isSboldEnabled()) return;
 		void wallet.address;
-		sbold.fetchAll();
+		sbold.refresh();
 	});
 
 	let activeTab = $state('deposit');
@@ -146,7 +146,7 @@
 
 		{#if loadError}
 			<Alert variant="error" title={loadError}>
-				<Button variant="secondary" size="sm" onclick={() => sbold.fetchAll()}>Retry</Button>
+				<Button variant="secondary" size="sm" onclick={() => sbold.refresh()}>Retry</Button>
 			</Alert>
 		{/if}
 

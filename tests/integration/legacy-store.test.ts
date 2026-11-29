@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { invalidate } from '#lib/query/invalidation.js';
 import type { LegacyPositions } from '#lib/internals/legacy/positions.js';
 import type { LegacyTrove } from '#lib/internals/protocol/rules.js';
+import { settled } from '../mocks/settled.js';
 
 /** The connected account's V2-Legacy positions, behind the banner and /legacy */
 
@@ -59,7 +60,8 @@ describe('legacy store', () => {
 			troves: [loan],
 			boldBalance: 1001n * (WAD / 10n)
 		});
-		await legacy.fetch(A);
+		legacy.refresh(A);
+		await settled();
 		expect(legacy.closeBlocker(loan)).toBeNull();
 
 		readLegacyPositions.mockResolvedValue({
@@ -67,7 +69,8 @@ describe('legacy store', () => {
 			troves: [loan],
 			boldBalance: 99n * WAD
 		});
-		await legacy.fetch(A);
+		legacy.refresh(A);
+		await settled();
 		expect(legacy.closeBlocker(loan)).toContain(
 			'Closing it repays 100.00 legacy BOLD and the interest until it lands, 0.1% more, and this account has 99.00.'
 		);
@@ -75,13 +78,15 @@ describe('legacy store', () => {
 
 	it("holds the account's positions, and whether it has any", async () => {
 		readLegacyPositions.mockResolvedValue(positions(5n));
-		await legacy.fetch(A);
+		legacy.refresh(A);
+		await settled();
 
 		expect(readLegacyPositions).toHaveBeenCalledWith(A);
 		expect(legacy.hasAny).toBe(true);
 
 		readLegacyPositions.mockResolvedValue(positions(0n));
-		await legacy.fetch(A);
+		legacy.refresh(A);
+		await settled();
 		expect(legacy.hasAny).toBe(false);
 	});
 
@@ -92,10 +97,11 @@ describe('legacy store', () => {
 				? new Promise((resolve) => (resolveA = resolve))
 				: Promise.resolve(positions(0n))
 		);
-		const slow = legacy.fetch(A);
-		await legacy.fetch(B);
+		legacy.refresh(A);
+		legacy.refresh(B);
+		await settled();
 		resolveA(positions(5n));
-		await slow;
+		await settled();
 
 		expect(legacy.hasAny).toBe(false);
 		expect(legacy.loading).toBe(false);
@@ -103,9 +109,10 @@ describe('legacy store', () => {
 
 	it("drops another account's positions as soon as it starts reading", async () => {
 		readLegacyPositions.mockResolvedValue(positions(5n));
-		await legacy.fetch(A);
+		legacy.refresh(A);
+		await settled();
 		readLegacyPositions.mockReturnValue(new Promise(() => {}));
-		void legacy.fetch(B);
+		legacy.refresh(B);
 
 		expect(legacy.positions).toBe(null);
 		expect(legacy.loading).toBe(true);
@@ -113,7 +120,8 @@ describe('legacy store', () => {
 
 	it('says when the read failed', async () => {
 		readLegacyPositions.mockRejectedValue(new Error('429'));
-		await legacy.fetch(A);
+		legacy.refresh(A);
+		await settled();
 
 		expect(legacy.error?.message).toBe('429');
 		expect(legacy.positions).toBe(null);
@@ -121,7 +129,8 @@ describe('legacy store', () => {
 
 	it('reads nothing when the check is off', async () => {
 		enabled = false;
-		await legacy.fetch(A);
+		legacy.refresh(A);
+		await settled();
 
 		expect(readLegacyPositions).not.toHaveBeenCalled();
 	});
@@ -129,7 +138,8 @@ describe('legacy store', () => {
 	describe('invalidation', () => {
 		it('reads the positions of the account again when a transaction changes them', async () => {
 			readLegacyPositions.mockResolvedValue(positions(5n));
-			await legacy.fetch(A);
+			legacy.refresh(A);
+			await settled();
 
 			readLegacyPositions.mockResolvedValue(positions(0n));
 			await invalidate(['legacy']);
@@ -141,7 +151,8 @@ describe('legacy store', () => {
 		it('reads again after a read that failed', async () => {
 			vi.spyOn(console, 'error').mockImplementation(() => {});
 			readLegacyPositions.mockRejectedValue(new Error('rpc down'));
-			await legacy.fetch(A);
+			legacy.refresh(A);
+			await settled();
 			expect(legacy.positions).toBeNull();
 
 			readLegacyPositions.mockResolvedValue(positions(5n));
@@ -158,7 +169,8 @@ describe('legacy store', () => {
 
 		it('reads nothing once the account is gone', async () => {
 			readLegacyPositions.mockResolvedValue(positions(5n));
-			await legacy.fetch(A);
+			legacy.refresh(A);
+			await settled();
 			legacy.clear();
 			readLegacyPositions.mockClear();
 

@@ -12,8 +12,8 @@ const B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
 let wallet: ReturnType<typeof createReactiveWallet>;
 let waitingTransactions: {
 	count: number;
-	fetch: ReturnType<typeof vi.fn>;
-	watch: ReturnType<typeof vi.fn>;
+	refresh: ReturnType<typeof vi.fn>;
+	keepFresh: ReturnType<typeof vi.fn>;
 };
 let stopWatching: ReturnType<typeof vi.fn>;
 let cleanup: (() => void) | null = null;
@@ -43,8 +43,8 @@ beforeEach(async () => {
 	stopWatching = vi.fn();
 	waitingTransactions = createReactiveState({
 		count: 0,
-		fetch: vi.fn(),
-		watch: vi.fn(() => stopWatching)
+		refresh: vi.fn(),
+		keepFresh: vi.fn(() => stopWatching)
 	});
 	vi.doMock('#lib/stores/index.js', () => ({ wallet, waitingTransactions }));
 });
@@ -57,11 +57,11 @@ afterEach(() => {
 describe('WaitingTransactionsBanner', () => {
 	it('counts for the connected account, and again on a switch', async () => {
 		const { flushSync } = await mountBanner();
-		expect(waitingTransactions.fetch).toHaveBeenCalledWith(A);
+		expect(waitingTransactions.refresh).toHaveBeenCalledWith(A);
 
 		wallet.address = B;
 		flushSync();
-		expect(waitingTransactions.fetch).toHaveBeenLastCalledWith(B);
+		expect(waitingTransactions.refresh).toHaveBeenLastCalledWith(B);
 	});
 
 	it('says one transaction is waiting, and what to do about it', async () => {
@@ -94,11 +94,11 @@ describe('WaitingTransactionsBanner', () => {
 
 	it('counts again while some wait, and stops once they land', async () => {
 		const { target, flushSync } = await mountBanner();
-		expect(waitingTransactions.watch).not.toHaveBeenCalled();
+		expect(waitingTransactions.keepFresh).not.toHaveBeenCalled();
 
 		waitingTransactions.count = 1;
 		flushSync();
-		expect(waitingTransactions.watch).toHaveBeenCalledTimes(1);
+		expect(waitingTransactions.keepFresh).toHaveBeenCalledTimes(1);
 		expect(target.querySelector('.info-banner')).not.toBeNull();
 
 		waitingTransactions.count = 0;

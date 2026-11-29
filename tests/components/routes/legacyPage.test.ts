@@ -18,7 +18,7 @@ let legacy: {
 	hasAny: boolean;
 	loading: boolean;
 	error: Error | null;
-	fetch: ReturnType<typeof vi.fn>;
+	refresh: ReturnType<typeof vi.fn>;
 	closeBlocker: (trove: LegacyTrove) => string | null;
 };
 let enabled: boolean;
@@ -76,7 +76,7 @@ beforeEach(async () => {
 		hasAny: false,
 		loading: false,
 		error: null,
-		fetch: vi.fn(),
+		refresh: vi.fn(),
 		// The store's own answer, from the rule: the page shows what it is given
 		closeBlocker: (trove) => legacyCloseBlocker(trove, legacy.positions?.boldBalance ?? 0n)
 	};
@@ -114,7 +114,7 @@ describe('legacy page', () => {
 			});
 			const target = await mountPage();
 
-			expect(legacy.fetch).toHaveBeenCalledWith(ACCOUNT);
+			expect(legacy.refresh).toHaveBeenCalledWith(ACCOUNT);
 			expect(text(target)).toContain('You have positions on Liquity V2-Legacy.');
 			const [eth, reth] = [...target.querySelectorAll('.row.loan')];
 			expect(text(eth!)).toContain('ETH');
@@ -176,7 +176,7 @@ describe('legacy page', () => {
 			[...target.querySelectorAll('button')]
 				.find((b) => b.textContent?.trim() === 'Retry')!
 				.click();
-			expect(legacy.fetch).toHaveBeenCalledTimes(2);
+			expect(legacy.refresh).toHaveBeenCalledTimes(2);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -190,7 +190,7 @@ describe('legacy page', () => {
 			expect(text(target)).toContain(
 				'Connect a wallet to check it for Liquity V2-Legacy positions.'
 			);
-			expect(legacy.fetch).not.toHaveBeenCalled();
+			expect(legacy.refresh).not.toHaveBeenCalled();
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -204,7 +204,7 @@ describe('legacy page', () => {
 			expect(text(target)).toContain(
 				"This deployment doesn't check for Liquity V2-Legacy positions."
 			);
-			expect(legacy.fetch).not.toHaveBeenCalled();
+			expect(legacy.refresh).not.toHaveBeenCalled();
 		},
 		MOUNT_TEST_TIMEOUT
 	);

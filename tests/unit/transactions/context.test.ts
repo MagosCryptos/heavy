@@ -28,7 +28,7 @@ vi.mock('#lib/stores/index.js', () => ({
 		address: '0x1234',
 		chainId: 1,
 		onContextChange: () => () => {},
-		fetchEthBalance: vi.fn()
+		refreshEthBalance: vi.fn()
 	}
 }));
 

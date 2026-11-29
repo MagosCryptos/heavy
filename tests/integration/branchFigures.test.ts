@@ -1,5 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { branchReads } from '../mocks/branchReads.js';
+import { settled } from '../mocks/settled.js';
 
 const mockReadContracts = vi.fn();
 const mockGraphQuery = vi.fn();
@@ -26,7 +28,9 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 }));
 
 vi.mock('#lib/stores/protocol/prices.svelte.js', () => ({
-	prices: { getRawPrice: () => 10n ** 18n, ensureLoaded: () => Promise.resolve() }
+	prices: {
+		loadedPrices: () => Promise.resolve({ ETH: 10n ** 18n, WSTETH: 10n ** 18n, RETH: 10n ** 18n })
+	}
 }));
 
 const E18 = 10n ** 18n;
@@ -42,11 +46,20 @@ function answerWith(debts: bigint[]) {
 	);
 }
 
+// The stops of what a test kept fresh, ended after it
+const stops: (() => void)[] = [];
+
 describe('the branch figures the safety-mode store and the protocol stats share', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		vi.useFakeTimers();
 		vi.resetModules();
 		mockGraphQuery.mockResolvedValue({ interestRateBrackets: [], collaterals: [] });
+	});
+
+	afterEach(() => {
+		stops.splice(0).forEach((stop) => stop());
+		vi.useRealTimers();
 	});
 
 	it('are one multicall when both stores ask at once', async () => {
@@ -54,7 +67,9 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 		const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 		answerWith([5n * E18, 6n * E18, 7n * E18]);
 
-		await Promise.all([protocolStats.fetchStats(), safetyMode.fetchSafetyStatus()]);
+		protocolStats.refresh();
+		stops.push(safetyMode.keepFresh());
+		await settled();
 
 		expect(mockReadContracts).toHaveBeenCalledTimes(1);
 		// ...and both stores got what they read
@@ -67,10 +82,12 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 		const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 		const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 		answerWith([5n * E18, 6n * E18, 7n * E18]);
-		await safetyMode.fetchSafetyStatus();
+		stops.push(safetyMode.keepFresh());
+		await settled();
 
 		answerWith([8n * E18, 9n * E18, 10n * E18]);
-		await protocolStats.fetchStats();
+		protocolStats.refresh();
+		await settled();
 
 		expect(mockReadContracts).toHaveBeenCalledTimes(2);
 		// The stats are not a read older than the ask that wanted them
@@ -83,7 +100,9 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		mockReadContracts.mockRejectedValue(new Error('RPC down'));
 
-		await Promise.all([protocolStats.fetchStats(), safetyMode.fetchSafetyStatus()]);
+		protocolStats.refresh();
+		stops.push(safetyMode.keepFresh());
+		await settled();
 
 		expect(mockReadContracts).toHaveBeenCalledTimes(1);
 		expect(protocolStats.stats).toBe(null);
@@ -95,7 +114,8 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 		const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 		const { invalidate } = await import('#lib/query/invalidation.js');
 		answerWith([5n * E18, 6n * E18, 7n * E18]);
-		await safetyMode.fetchSafetyStatus();
+		stops.push(safetyMode.keepFresh());
+		await settled();
 
 		// A poll whose answer is from before the transaction
 		const before = branchReads({
@@ -110,11 +130,12 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 				new Promise((resolve) => (release = () => resolve(before(config, args))))
 		);
 		answerWith([8n * E18, 9n * E18, 10n * E18]);
-		const poll = safetyMode.fetchSafetyStatus();
+		// The next block's
+		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 
 		await invalidate(['branches']);
 		release();
-		await poll;
+		await settled();
 
 		expect(mockReadContracts).toHaveBeenCalledTimes(3);
 		expect(safetyMode.getBranchTotals(0)?.totalDebt).toBe(8n * E18);

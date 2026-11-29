@@ -91,8 +91,8 @@ class TrovesStore {
 	// of which troves exist. A trove whose read failed keeps its earlier read
 	// and is in `failed`, so the position's `figures` say 'failed' rather than
 	// 'live' until a read lands again. Read again after a transaction that
-	// changes the loans, once it was asked for: by fetchTroves, or a page
-	// keeping it fresh.
+	// changes the loans, once it was asked for: by refresh, or a page keeping
+	// it fresh.
 	#live = new Web3Query<LiveState>({
 		key: ['troveLive'],
 		invalidatedBy: 'loans',
@@ -123,7 +123,7 @@ class TrovesStore {
 	#added = $state.raw<{ key: string; row: Trove; read: ChainRead }[]>([]);
 	#manual: OwnerTrove[] = [];
 
-	// A fetchTroves is a sequence of reads, which each Web3Query shows the latest
+	// A refresh is a sequence of reads, which each Web3Query shows the latest
 	// of: one overtaken asks nothing more, or it would give the next its borrower
 	#fetches = new Web3Sequence();
 
@@ -176,8 +176,8 @@ class TrovesStore {
 
 	// The chain's reads of each trove: a chain listing's own, which its rows
 	// were built from, and the live read's over them. A chain listing that
-	// lands forgets the live read before it (fetchTroves), so a live read
-	// held is always the newer, and a trove it failed keeps the listing's
+	// lands forgets the live read before it (refresh), so a live read held
+	// is always the newer, and a trove it failed keeps the listing's
 	#chainReads = $derived.by((): LiveState | null => {
 		const live = this.#live.current;
 		const fromListing = this.#listing.current?.live;
@@ -205,9 +205,10 @@ class TrovesStore {
 	totalDebt = $derived(this.activeTroves.reduce((sum, t) => sum + t.debt, 0n));
 
 	/**
-	 * Fetch all troves for a specific borrower address
+	 * Read the borrower's troves again, without waiting: the listing, the
+	 * check for loans it lacks, and their live figures
 	 */
-	async fetchTroves(borrower: string) {
+	refresh(borrower: string): void {
 		// Drop the previous account's troves before the first await, not after
 		// the new ones arrive. The loan page looks its trove up by the coll/trove
 		// params in the URL and submits with whatever the connected wallet is, so
@@ -226,11 +227,14 @@ class TrovesStore {
 			this.#borrower = key;
 		}
 
-		return this.#fetches.run(async (step) => {
-			await step(this.#listing.readFor(borrower as Address));
-			const listing = this.#listing.current;
-			// Both sources failed: what was listed stays, with the error
-			if (this.#listing.error || !listing) return;
+		void this.#fetches.run(async (step) => {
+			let listing;
+			try {
+				listing = await step(this.#listing.freshValue(borrower as Address));
+			} catch {
+				// Both sources failed: what was listed stays, with the error
+				return;
+			}
 
 			// A chain listing carries the live reads its rows were built from
 			// (#chainReads): nothing is read again, and the live figures read
@@ -242,18 +246,23 @@ class TrovesStore {
 
 			// Deliberately not awaited: the indexed position renders immediately
 			// and the live figures replace it when the reads land.
-			const liveRead = this.fetchLiveData();
+			const liveRead = this.#readLive();
 
 			// The subgraph runs behind the chain and is the only thing that said
 			// which loans exist: a list shorter than what the account holds is
-			// completed from the chain. Awaited, so `loading` covers it.
-			await step(this.#unindexed.readFor({ borrower: borrower as Address, indexed: listing.rows }));
+			// completed from the chain. Awaited, so `loading` covers it. A check
+			// that fails leaves the one shown standing
+			const found = await step(
+				this.#unindexed
+					.freshValue({ borrower: borrower as Address, indexed: listing.rows })
+					.catch(() => this.#unindexed.current)
+			);
 
 			// Their rows start from a live read; the next one covers them all. It
 			// waits for the first, which would otherwise be the read it joins, and
 			// `loading` doesn't
-			if ((this.#unindexed.current?.rows.length ?? 0) > 0) {
-				void step(liveRead).then(() => this.fetchLiveData());
+			if ((found?.rows.length ?? 0) > 0) {
+				void step(liveRead).then(() => this.#readLive());
 			}
 		});
 	}
@@ -282,14 +291,18 @@ class TrovesStore {
 	}
 
 	/**
-	 * Refresh live balances and zombie flags for the currently known loans.
-	 *
-	 * Safe to call after a confirmed transaction: it re-reads on-chain state
-	 * directly, so it does not wait on subgraph indexing.
+	 * Read the live figures of the loans listed again, without waiting: their
+	 * debt, collateral and zombie flags, from the chain, so it doesn't wait on
+	 * the subgraph's indexing
 	 */
-	async fetchLiveData() {
-		if (!this.#borrower) return;
-		await this.#live.refresh();
+	refreshLive(): void {
+		if (this.#borrower) this.#live.refresh();
+	}
+
+	// The live figures as they are now, for a refresh that waits on them; a
+	// failed read is shown on the troves, which say their figures failed
+	async #readLive(): Promise<void> {
+		if (this.#borrower) await this.#live.freshValue().catch(() => undefined);
 	}
 
 	/**
@@ -297,8 +310,8 @@ class TrovesStore {
 	 * redemption, a liquidation or interest landed by someone else's
 	 * transaction stayed off screen until the page was left. Returns the stop.
 	 */
-	watchLiveData(): () => void {
-		return this.#live.refreshEvery(BLOCK_TIME_MS);
+	keepLiveFresh(): () => void {
+		return this.#live.keepFresh(BLOCK_TIME_MS);
 	}
 
 	/**

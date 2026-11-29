@@ -75,7 +75,7 @@ beforeEach(() => {
 			address: SAFE,
 			chainId: 1,
 			onContextChange: () => () => {},
-			fetchEthBalance: vi.fn()
+			refreshEthBalance: vi.fn()
 		}
 	}));
 });

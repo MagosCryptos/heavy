@@ -67,9 +67,10 @@
 	// vote totals, bribes and the account's allocations.
 	async function refreshOnEpochRoll() {
 		const epoch = governance.governanceState?.epoch;
-		await governance.fetchGovernanceState();
-		if (governance.governanceState?.epoch !== epoch) {
-			await governance.refresh(wallet.address as Address | undefined);
+		// A read that fails proves nothing: the timer asks again next block
+		const state = await governance.freshState().catch(() => null);
+		if (state && state.epoch !== epoch) {
+			governance.refresh(wallet.address as Address | undefined);
 		}
 	}
 
@@ -87,9 +88,7 @@
 
 	{#if !governance.governanceState && governance.statesError}
 		<Alert variant="error" title="Couldn't load the governance epoch">
-			<Button variant="secondary" size="sm" onclick={() => governance.fetchGovernanceState()}>
-				Retry
-			</Button>
+			<Button variant="secondary" size="sm" onclick={() => governance.refreshState()}>Retry</Button>
 		</Alert>
 	{:else}
 		<EpochTimer

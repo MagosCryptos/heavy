@@ -57,7 +57,7 @@ describe('txContext review before signing', () => {
 					listeners.add(cb);
 					return () => listeners.delete(cb);
 				},
-				fetchEthBalance: vi.fn()
+				refreshEthBalance: vi.fn()
 			}
 		}));
 	});

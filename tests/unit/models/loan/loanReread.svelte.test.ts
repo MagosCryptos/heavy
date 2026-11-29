@@ -20,13 +20,13 @@ const wallet = vi.hoisted(() => ({
 	isConnected: true,
 	address: '0x1111111111111111111111111111111111111111'
 }));
-const fetchDelegate = vi.hoisted(() => vi.fn());
+const readDelegate = vi.hoisted(() => vi.fn());
 vi.mock('#lib/stores/index.js', () => ({
 	wallet,
 	prices: { getPrice: () => 2000, getRawPrice: () => 2000n * 10n ** 18n },
 	safetyMode: { getBranchTotals: () => null },
 	protocolStats: { getDebtInFront: () => null },
-	delegates: { fetchDelegate },
+	delegates: { readDelegate },
 	shutdown: { isBranchShutdown: () => false }
 }));
 
@@ -97,7 +97,7 @@ beforeEach(() => {
 	readBoldBalance.mockReset().mockResolvedValue(50_000n * WAD);
 	predictAdjustTroveUpfrontFee.mockReset().mockResolvedValue(5n * WAD);
 	predictAdjustInterestRateUpfrontFee.mockReset().mockResolvedValue(5n * WAD);
-	fetchDelegate.mockReset();
+	readDelegate.mockReset();
 	quoteLeverageChange.mockReset();
 	quoteExactOutput.mockReset();
 	// A new object at every read, as the chain's answer is
@@ -147,7 +147,7 @@ describe('a read of the loan on its tabs', () => {
 
 	// The fee row showed "—" for the read
 	it('keeps the current delegate’s fee on Interest Rate', async () => {
-		fetchDelegate.mockResolvedValue({ address: MANAGER, fee: 0.01 });
+		readDelegate.mockResolvedValue({ address: MANAGER, fee: 0.01 });
 		const trove = makeTrove({ isInBatch: true, batchManager: MANAGER });
 		Object.assign(scope, makeScope(trove));
 		const form = create(() => new RateChangeForm(() => scope));
@@ -157,7 +157,7 @@ describe('a read of the loan on its tabs', () => {
 		nextRead();
 		expect(form.currentFee).toBe(0.01);
 		await flush();
-		expect(fetchDelegate).toHaveBeenCalledTimes(1);
+		expect(readDelegate).toHaveBeenCalledTimes(1);
 	});
 
 	it('does not predict Interest Rate’s upfront fee again', async () => {

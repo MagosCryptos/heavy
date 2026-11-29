@@ -101,9 +101,9 @@ describe('txContext with transactions waiting to be mined', () => {
 					listeners.add(cb);
 					return () => listeners.delete(cb);
 				},
-				fetchEthBalance: vi.fn()
+				refreshEthBalance: vi.fn()
 			},
-			waitingTransactions: { fetch: bannerCount }
+			waitingTransactions: { refresh: bannerCount }
 		}));
 		vi.doMock('#lib/query/poll.js', () => ({
 			poll: (tick: () => void) => {

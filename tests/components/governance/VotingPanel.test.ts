@@ -19,7 +19,7 @@ const STATE: GovernanceState = {
 };
 
 let refresh: ReturnType<typeof vi.fn>;
-let fetchGovernanceState: ReturnType<typeof vi.fn>;
+let freshState: ReturnType<typeof vi.fn>;
 let governanceState: GovernanceState | null;
 let statesError: Error | null;
 let initiativesError: Error | null;
@@ -47,7 +47,9 @@ describe('VotingPanel without a wallet', () => {
 	beforeEach(() => {
 		vi.resetModules();
 		refresh = vi.fn();
-		fetchGovernanceState = vi.fn();
+		// The epoch as the chain answers it: what the store holds, unless a
+		// test says the chain moved on
+		freshState = vi.fn(async () => governanceState);
 		governanceState = STATE;
 		statesError = null;
 		initiativesError = null;
@@ -83,7 +85,7 @@ describe('VotingPanel without a wallet', () => {
 				getInitiativesWithData: () =>
 					initiatives.map((initiative) => ({ ...initiative, state: { status: 'claimable' } })),
 				refresh,
-				fetchGovernanceState
+				freshState
 			}
 		}));
 	});
@@ -107,12 +109,10 @@ describe('VotingPanel without a wallet', () => {
 		'refreshes all of governance once the epoch has rolled',
 		async () => {
 			governanceState = ROLLED;
-			fetchGovernanceState.mockImplementation(async () => {
-				governanceState = STATE;
-			});
+			freshState.mockImplementation(async () => (governanceState = STATE));
 			await mountPanel();
 
-			await vi.waitFor(() => expect(fetchGovernanceState).toHaveBeenCalledTimes(1));
+			await vi.waitFor(() => expect(freshState).toHaveBeenCalledTimes(1));
 			await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
 			expect(refresh).toHaveBeenLastCalledWith(undefined);
 		},
@@ -126,7 +126,7 @@ describe('VotingPanel without a wallet', () => {
 			governanceState = ROLLED;
 			await mountPanel();
 
-			await vi.waitFor(() => expect(fetchGovernanceState).toHaveBeenCalledTimes(1));
+			await vi.waitFor(() => expect(freshState).toHaveBeenCalledTimes(1));
 			await new Promise((resolve) => setTimeout(resolve, 0));
 			expect(refresh).toHaveBeenCalledTimes(1);
 		},
@@ -196,13 +196,13 @@ describe('VotingPanel without a wallet', () => {
 describe('VotingPanel with a stake', () => {
 	const ACCOUNT = '0x1111111111111111111111111111111111111111';
 	const INITIATIVE = '0x2222222222222222222222222222222222222222';
-	let fetchUserState: ReturnType<typeof vi.fn>;
+	let refreshUserState: ReturnType<typeof vi.fn>;
 	let startFlow: ReturnType<typeof vi.fn>;
 	let userStateError: Error | null;
 
 	beforeEach(() => {
 		vi.resetModules();
-		fetchUserState = vi.fn().mockResolvedValue(undefined);
+		refreshUserState = vi.fn();
 		startFlow = vi.fn().mockResolvedValue(true);
 		userStateError = null;
 		const initiative = { address: INITIATIVE, name: 'Some initiative' };
@@ -234,8 +234,8 @@ describe('VotingPanel with a stake', () => {
 				initiativesError: null,
 				getInitiativesWithData: () => [{ ...initiative, state: { status: 'claimable' } }],
 				refresh: vi.fn(),
-				fetchGovernanceState: vi.fn(),
-				fetchUserState
+				freshState: vi.fn(async () => STATE),
+				refreshUserState
 			}
 		}));
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
@@ -260,7 +260,7 @@ describe('VotingPanel with a stake', () => {
 				.find((b) => b.textContent?.trim() === 'Retry')!
 				.click();
 
-			expect(fetchUserState).toHaveBeenCalledWith(ACCOUNT);
+			expect(refreshUserState).toHaveBeenCalledWith(ACCOUNT);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -383,8 +383,8 @@ describe('VotingPanel allocations', () => {
 				getInitiativesWithData: () =>
 					INITIATIVES.map((i) => ({ ...i, state: { status: statusOf(i.address) } })),
 				refresh: vi.fn(),
-				fetchGovernanceState: vi.fn(),
-				fetchUserState: vi.fn()
+				freshState: vi.fn(async () => STATE),
+				refreshUserState: vi.fn()
 			}
 		}));
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({

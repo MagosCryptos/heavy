@@ -38,10 +38,9 @@ class LegacyStore {
 		return legacyCloseBlocker(trove, this.positions?.boldBalance ?? 0n);
 	}
 
-	/** Read the account's legacy positions; nothing when the check is off */
-	async fetch(account: Address) {
-		if (!isLegacyCheckEnabled()) return;
-		await this.#positions.readFor(account);
+	/** Read the account's legacy positions again, without waiting; nothing when the check is off */
+	refresh(account: Address): void {
+		if (isLegacyCheckEnabled()) this.#positions.refresh(account);
 	}
 
 	clear() {

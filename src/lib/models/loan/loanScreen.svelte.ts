@@ -190,13 +190,13 @@ export class LoanScreen implements LoanContext {
 		// fills it. Fetch for the connected account so real positions load
 		// instead of falling through to the placeholder.
 		$effect(() => {
-			if (wallet.address) troves.fetchTroves(wallet.address);
+			if (wallet.address) troves.refresh(wallet.address);
 		});
 
 		// and its figures once a block while the loan is on screen, so one
 		// redeemed or liquidated meanwhile doesn't show as it was
 		$effect(() => {
-			if (wallet.address) return troves.watchLiveData();
+			if (wallet.address) return troves.keepLiveFresh();
 		});
 
 		// While the list comes from the chain, a loan the link names that the
@@ -225,7 +225,7 @@ export class LoanScreen implements LoanContext {
 
 	/** Load the account's loans again, after a failed read */
 	retryTroves() {
-		if (wallet.address) troves.fetchTroves(wallet.address);
+		if (wallet.address) troves.refresh(wallet.address);
 	}
 
 	retryLeverable() {

@@ -56,8 +56,8 @@
 	// Protocol-wide figures the cards show: pool APRs and all staked voting
 	// power, which a stake's share is of
 	onMount(() => {
-		liquityStats.fetchStats();
-		void governance.ensureTotalStake();
+		liquityStats.refresh();
+		governance.ensureTotalStakeLoaded();
 	});
 
 	const surplusList = $derived(surplus.current ?? []);

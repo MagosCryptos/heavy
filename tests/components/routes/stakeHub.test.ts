@@ -11,7 +11,7 @@ const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
 let share: number | null;
 let userState: { stakedLQTY: bigint } | null;
 let userStateError: Error | null;
-let fetchUserState: ReturnType<typeof vi.fn>;
+let refreshUserState: ReturnType<typeof vi.fn>;
 let cleanup: (() => void) | null = null;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -44,7 +44,7 @@ describe('/stake voting power', () => {
 		share = 0.025;
 		userState = { stakedLQTY: 100n * 10n ** 18n };
 		userStateError = null;
-		fetchUserState = vi.fn();
+		refreshUserState = vi.fn();
 		vi.doMock(
 			'#lib/stores/index.js',
 			() =>
@@ -57,7 +57,7 @@ describe('/stake voting power', () => {
 						get userStateError() {
 							return userStateError;
 						},
-						fetchUserState,
+						refreshUserState,
 						get userVotingPowerShare() {
 							return share;
 						},
@@ -128,7 +128,7 @@ describe('/stake voting power', () => {
 				.find((b) => b.textContent?.trim() === 'Retry')!
 				.click();
 
-			expect(fetchUserState).toHaveBeenCalledWith(ACCOUNT);
+			expect(refreshUserState).toHaveBeenCalledWith(ACCOUNT);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

@@ -24,7 +24,7 @@ let userState: {
 };
 let voteEffect: 'none' | 'reset' | 'recast' | 'unknown';
 let unstakeVoteEffect: ReturnType<typeof vi.fn<(amount: bigint) => string>>;
-let fetchUserState: ReturnType<typeof vi.fn>;
+let refreshUserState: ReturnType<typeof vi.fn>;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
 
@@ -62,7 +62,7 @@ describe('StakeActionForm', () => {
 		vi.clearAllMocks();
 		vi.resetModules();
 		userStateError = null;
-		fetchUserState = vi.fn();
+		refreshUserState = vi.fn();
 		userState = { stakedLQTY: 300n * WAD, unallocatedLQTY: 300n * WAD, allocations: [] };
 		// What the store would say about the votes: its own tests decide it
 		voteEffect = 'none';
@@ -85,7 +85,7 @@ describe('StakeActionForm', () => {
 				get userStateError() {
 					return userStateError;
 				},
-				fetchUserState
+				refreshUserState
 			}
 		}));
 
@@ -116,7 +116,7 @@ describe('StakeActionForm', () => {
 				.find((b) => b.textContent?.trim() === 'Retry')!
 				.click();
 
-			expect(fetchUserState).toHaveBeenCalledWith(ACCOUNT);
+			expect(refreshUserState).toHaveBeenCalledWith(ACCOUNT);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

@@ -24,10 +24,10 @@ describe('the rules both kinds share', () => {
 		const newer = Promise.withResolvers<number>();
 		const read = vi.fn().mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
 		const query = new Web3Query<number>({ label: 'read test value', key: ['test', keys++], read });
-		void query.refresh();
+		query.refresh();
 
 		await invalidate([]);
-		const replacing = query.refresh();
+		const replacing = query.freshValue();
 		older.reject(new Error('rpc down'));
 		newer.resolve(2);
 		await replacing;
@@ -55,11 +55,11 @@ describe('the rules both kinds share', () => {
 
 		it('is aborted when the read is replaced after a transaction', async () => {
 			const { query, signals } = heeding();
-			void query.refresh();
+			query.refresh();
 			expect(signals[0]!.aborted).toBe(false);
 
 			await invalidate([]);
-			void query.refresh();
+			query.refresh();
 			await vi.waitFor(() => expect(signals).toHaveLength(2));
 
 			expect(signals[0]!.aborted).toBe(true);
@@ -68,7 +68,7 @@ describe('the rules both kinds share', () => {
 
 		it('is aborted when the value is forgotten', () => {
 			const { query, signals } = heeding();
-			void query.refresh();
+			query.refresh();
 
 			query.forget();
 
@@ -79,7 +79,7 @@ describe('the rules both kinds share', () => {
 			vi.useFakeTimers();
 			try {
 				const { query, signals } = heeding();
-				void query.refresh();
+				query.refresh();
 
 				await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS);
 
@@ -105,7 +105,7 @@ describe('the rules both kinds share', () => {
 				key: ['test', keys++],
 				read
 			});
-			void query.refresh();
+			query.refresh();
 
 			await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS - 1);
 			expect(query.loading).toBe(true);
@@ -113,7 +113,7 @@ describe('the rules both kinds share', () => {
 			expect(query.loading).toBe(false);
 			expect(query.error?.message).toBe('Failed to read test value: no answer in 120 s');
 
-			await query.refresh();
+			await query.freshValue();
 			expect(read).toHaveBeenCalledTimes(2);
 			expect(query.current).toBe(2);
 		});
@@ -129,7 +129,7 @@ describe('the rules both kinds share', () => {
 				key: ['test', keys++],
 				read
 			});
-			const stop = query.refreshEvery(1000);
+			const stop = query.keepFresh(1000);
 
 			await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS - 1000);
 			expect(read).toHaveBeenCalledTimes(1);
@@ -147,7 +147,7 @@ describe('the rules both kinds share', () => {
 				read: () => Promise.resolve(1)
 			});
 			const before = vi.getTimerCount();
-			await query.refresh();
+			await query.freshValue();
 
 			expect(vi.getTimerCount()).toBe(before);
 		});

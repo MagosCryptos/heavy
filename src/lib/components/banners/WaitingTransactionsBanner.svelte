@@ -5,13 +5,13 @@
 	// Count the account's transactions waiting to be mined when a wallet
 	// connects or switches
 	$effect(() => {
-		if (wallet.address) waitingTransactions.fetch(wallet.address);
+		if (wallet.address) waitingTransactions.refresh(wallet.address);
 	});
 
 	// and again while some are, until they land
 	$effect(() => {
 		if (wallet.address && waitingTransactions.count > 0) {
-			return waitingTransactions.watch();
+			return waitingTransactions.keepFresh();
 		}
 	});
 

@@ -124,15 +124,15 @@ describe('/loan: what the layout takes from the URL and the loan', () => {
 							return state.loading;
 						},
 						addTrove,
-						fetchTroves: vi.fn(),
-						watchLiveData: () => () => {},
-						fetchLiveData: vi.fn()
+						refresh: vi.fn(),
+						keepLiveFresh: () => () => {},
+						refreshLive: vi.fn()
 					},
 					prices: { getPrice: () => 3000, isStale: () => false },
 					shutdown: { isBranchShutdown: () => false },
 					protocolStats: {
-						ensureLoaded: async () => {},
-						fetchStats: vi.fn(),
+						ensureLoaded: () => {},
+						refresh: vi.fn(),
 						getDebtInFront: () => null
 					}
 				}) satisfies StoresMock

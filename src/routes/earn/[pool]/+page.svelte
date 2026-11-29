@@ -56,18 +56,18 @@
 	// Pool stats don't depend on the wallet — fetch once on mount so a wallet
 	// change doesn't needlessly refetch them.
 	onMount(() => {
-		liquityStats.fetchStats();
+		liquityStats.refresh();
 	});
 
 	// The user's stability-pool positions do depend on the wallet.
 	$effect(() => {
 		if (wallet.isConnected && wallet.address) {
-			positions.fetchEarnPositions();
+			positions.refresh();
 		}
 	});
 	// And change while the page is open: a liquidation against the pool takes
 	// part of the deposit and adds to its gains
-	$effect(() => positions.watchEarnPositions());
+	$effect(() => positions.keepFresh());
 
 	let activeTab = $state('deposit');
 	const panelId = $props.id();

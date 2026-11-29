@@ -18,7 +18,7 @@ let walletMock: {
 	address: string | undefined;
 	chainId: number | undefined;
 	onContextChange: (cb: () => void) => () => void;
-	fetchEthBalance: () => Promise<void>;
+	refreshEthBalance: () => void;
 };
 let notifyContextChange: () => void;
 
@@ -73,7 +73,7 @@ describe('txContext — replaced transactions', () => {
 				listeners.add(cb);
 				return () => listeners.delete(cb);
 			},
-			fetchEthBalance: vi.fn()
+			refreshEthBalance: vi.fn()
 		};
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
@@ -184,7 +184,7 @@ describe('txContext — a wallet change must not lose a submitted hash', () => {
 				listeners.add(cb);
 				return () => listeners.delete(cb);
 			},
-			fetchEthBalance: vi.fn()
+			refreshEthBalance: vi.fn()
 		};
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({

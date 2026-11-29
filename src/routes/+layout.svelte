@@ -31,10 +31,10 @@
 
 		// Start fetching prices, pool stats, and branch status monitors
 		// (each store says how often: `utils/timing.ts`)
-		const stopPrices = prices.startAutoRefresh();
-		const stopPools = pools.startAutoRefresh();
-		const stopShutdown = shutdown.startAutoRefresh();
-		const stopSafetyMode = safetyMode.startAutoRefresh();
+		const stopPrices = prices.keepFresh();
+		const stopPools = pools.keepFresh();
+		const stopShutdown = shutdown.keepFresh();
+		const stopSafetyMode = safetyMode.keepFresh();
 		const stopRpcHealth = rpcHealth.startAutoRefresh();
 		// The latest block, pushed over the RPC's WebSocket, for the footer
 		const stopChainHead = chainHead.start();

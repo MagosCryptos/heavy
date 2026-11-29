@@ -15,7 +15,7 @@
 		<Button
 			variant="secondary"
 			size="sm"
-			onclick={() => wallet.address && governance.fetchUserState(wallet.address as Address)}
+			onclick={() => wallet.address && governance.refreshUserState(wallet.address as Address)}
 		>
 			Retry
 		</Button>

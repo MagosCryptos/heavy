@@ -12,9 +12,7 @@
 	<div class="notice">
 		<Alert variant="error" title="Couldn’t load your stability pool deposits">
 			<p>Your deposits and rewards may be missing or out of date.</p>
-			<Button variant="secondary" size="sm" onclick={() => positions.fetchEarnPositions()}>
-				Retry
-			</Button>
+			<Button variant="secondary" size="sm" onclick={() => positions.refresh()}>Retry</Button>
 		</Alert>
 	</div>
 {/if}

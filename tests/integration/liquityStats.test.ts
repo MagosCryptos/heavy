@@ -22,6 +22,7 @@ global.fetch = mockFetch;
 import { liquityStats } from '#lib/stores/protocol/liquityStats.svelte.js';
 import { queryClient } from '#lib/query/cache.js';
 import { retryDelay } from '#lib/utils/timing.js';
+import { settled } from '../mocks/settled.js';
 
 // Sample API response matching real API structure
 const mockApiResponse = {
@@ -120,7 +121,8 @@ async function fetchChanged(change: (response: typeof mockApiResponse) => void) 
 	const response = structuredClone(mockApiResponse);
 	change(response);
 	mockFetch.mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(response) });
-	await liquityStats.fetchStats();
+	liquityStats.refresh();
+	await settled();
 }
 
 describe('LiquityStats Store', () => {
@@ -133,14 +135,15 @@ describe('LiquityStats Store', () => {
 		vi.restoreAllMocks();
 	});
 
-	describe('fetchStats', () => {
+	describe('refresh', () => {
 		it('fetches and transforms stats correctly', async () => {
 			mockFetch.mockResolvedValueOnce({
 				ok: true,
 				json: () => Promise.resolve(mockApiResponse)
 			});
 
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 
 			expect(liquityStats.stats).not.toBeNull();
 			expect(liquityStats.loading).toBe(false);
@@ -154,7 +157,8 @@ describe('LiquityStats Store', () => {
 				json: () => Promise.resolve(mockApiResponse)
 			});
 
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 
 			// WETH should be mapped to ETH
 			expect(liquityStats.stats?.branch.ETH).toBeDefined();
@@ -167,7 +171,8 @@ describe('LiquityStats Store', () => {
 				json: () => Promise.resolve(mockApiResponse)
 			});
 
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 
 			expect(liquityStats.stats?.totalBoldSupply).toBe(50000000000000000000000000n);
 			expect(liquityStats.stats?.maxSpApy).toBe(85000000000000000n);
@@ -183,7 +188,8 @@ describe('LiquityStats Store', () => {
 				});
 			});
 
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 
 			expect(loadingDuringFetch).toBe(true);
 			expect(liquityStats.loading).toBe(false);
@@ -192,7 +198,8 @@ describe('LiquityStats Store', () => {
 		it('handles fetch errors', async () => {
 			mockFetch.mockRejectedValueOnce(new Error('Network error'));
 
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 
 			expect(liquityStats.stats).toBeNull();
 			expect(liquityStats.error).toBeInstanceOf(Error);
@@ -206,7 +213,8 @@ describe('LiquityStats Store', () => {
 				status: 500
 			});
 
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 
 			expect(liquityStats.error).toBeInstanceOf(Error);
 			expect(liquityStats.error?.message).toContain('500');
@@ -218,7 +226,8 @@ describe('LiquityStats Store', () => {
 				json: () => Promise.resolve(mockApiResponse)
 			});
 
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 
 			expect(liquityStats.stats?.branch.ETH).toBeDefined();
 			expect(liquityStats.stats?.branch.WSTETH).toBeDefined();
@@ -231,7 +240,8 @@ describe('LiquityStats Store', () => {
 				json: () => Promise.resolve(mockApiResponse)
 			});
 
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 
 			expect(liquityStats.stats?.boldYield).toHaveLength(1);
 			expect(liquityStats.stats?.boldYield[0]!.protocol).toBe('Example Protocol');
@@ -249,7 +259,8 @@ describe('LiquityStats Store', () => {
 				json: () => Promise.resolve(responseWithNullVaults)
 			});
 
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 
 			expect(liquityStats.stats?.sBOLD).toBeNull();
 			expect(liquityStats.stats?.yBOLD).toBeNull();
@@ -261,7 +272,8 @@ describe('LiquityStats Store', () => {
 				json: () => Promise.resolve(mockApiResponse)
 			});
 
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 
 			expect(liquityStats.stats?.sBOLD).not.toBeNull();
 			expect(liquityStats.stats?.sBOLD?.protocol).toBe('Liquity');
@@ -356,7 +368,9 @@ describe('LiquityStats Store', () => {
 			vi.spyOn(console, 'error').mockImplementation(() => {});
 			mockFetch.mockRejectedValueOnce(new Error('down')).mockResolvedValue(ok());
 
-			await Promise.all([liquityStats.fetchStats(), liquityStats.fetchStats()]);
+			liquityStats.refresh();
+			liquityStats.refresh();
+			await settled();
 			expect(mockFetch).toHaveBeenCalledTimes(1);
 			expect(liquityStats.error).not.toBeNull();
 
@@ -379,7 +393,8 @@ describe('LiquityStats Store', () => {
 			const { liquityStats: unconfigured } =
 				await import('#lib/stores/protocol/liquityStats.svelte.js');
 
-			await unconfigured.fetchStats();
+			unconfigured.refresh();
+			await settled();
 			vi.advanceTimersByTime(retryDelay(99));
 			unconfigured.ensureLoaded();
 
@@ -394,7 +409,8 @@ describe('LiquityStats Store', () => {
 				ok: true,
 				json: () => Promise.resolve(mockApiResponse)
 			});
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 		});
 
 		it('returns APY as percentage for ETH', () => {
@@ -437,7 +453,8 @@ describe('LiquityStats Store', () => {
 				ok: true,
 				json: () => Promise.resolve(mockApiResponse)
 			});
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 		});
 
 		it('returns the 1-day average APY, not the current or the 7-day one', () => {
@@ -464,7 +481,8 @@ describe('LiquityStats Store', () => {
 				ok: true,
 				json: () => Promise.resolve(mockApiResponse)
 			});
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 		});
 
 		it('returns 7-day average APY for ETH', () => {
@@ -490,7 +508,8 @@ describe('LiquityStats Store', () => {
 				ok: true,
 				json: () => Promise.resolve(mockApiResponse)
 			});
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 		});
 
 		it('returns the branch average borrow rate as a percentage', () => {
@@ -518,7 +537,8 @@ describe('LiquityStats Store', () => {
 				ok: true,
 				json: () => Promise.resolve(mockApiResponse)
 			});
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 		});
 
 		it('returns price for ETH', () => {
@@ -552,7 +572,8 @@ describe('LiquityStats Store', () => {
 				json: () => Promise.resolve(responseWithEmptyYield)
 			});
 
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 
 			expect(liquityStats.stats?.boldYield).toEqual([]);
 		});
@@ -573,7 +594,8 @@ describe('LiquityStats Store', () => {
 				json: () => Promise.resolve(minimalResponse)
 			});
 
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 
 			expect(liquityStats.stats?.boldYield).toEqual([]);
 			expect(liquityStats.stats?.sBOLD).toBeNull();

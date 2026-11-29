@@ -6,7 +6,7 @@
 	// Look for the account's V2-Legacy positions when a wallet connects or
 	// switches (upstream LegacyPositionsBanner)
 	$effect(() => {
-		if (wallet.address) legacy.fetch(wallet.address);
+		if (wallet.address) legacy.refresh(wallet.address);
 	});
 </script>
 

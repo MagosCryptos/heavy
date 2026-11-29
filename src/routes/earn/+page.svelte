@@ -65,22 +65,22 @@
 	// Pool and vault stats don't depend on the wallet. The vault's used to
 	// load only with one connected, and its TVL showed $0 until then.
 	onMount(() => {
-		liquityStats.fetchStats();
-		poolsStore.fetchPoolStats();
-		if (showSbold) sbold.fetchStats();
+		liquityStats.refresh();
+		poolsStore.refresh();
+		if (showSbold) sbold.refreshStats();
 	});
 
 	// The deposits do. Fetching on mount only kept the previous account's
 	// deposits on screen after a switch, and showed none after a connect.
 	$effect(() => {
 		if (!wallet.address) return;
-		positions.fetchEarnPositions();
-		if (showSbold) sbold.fetchPosition();
+		positions.refresh();
+		if (showSbold) sbold.refreshPosition();
 	});
 
 	// And change while the page is open: a liquidation against a pool takes
 	// part of each deposit
-	$effect(() => positions.watchEarnPositions());
+	$effect(() => positions.keepFresh());
 </script>
 
 <Screen title="Earn Rewards" subtitle="Deposit BOLD to earn liquidation rewards and yield">

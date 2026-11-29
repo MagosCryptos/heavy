@@ -3,6 +3,7 @@ import { mount, unmount, flushSync } from 'svelte';
 import CollateralSelector from '#lib/components/forms/CollateralSelector.svelte';
 import { liquityStats } from '#lib/stores/index.js';
 import { queryClient } from '#lib/query/cache.js';
+import { settled } from '../../mocks/settled.js';
 
 // The stats API's answer, as the store reads it
 const mockFetchJson = vi.fn();
@@ -147,7 +148,8 @@ describe('CollateralSelector', () => {
 					RETH: {}
 				}
 			});
-			await liquityStats.fetchStats();
+			liquityStats.refresh();
+			await settled();
 
 			const target = document.createElement('div');
 			const component = mount(CollateralSelector, { target, props: { value: 'ETH' } });

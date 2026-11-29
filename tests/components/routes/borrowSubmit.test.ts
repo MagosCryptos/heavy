@@ -145,12 +145,12 @@ describe('borrow form: typed amounts to calldata', () => {
 					safetyMode: { getBranchTotals: () => branchTotals },
 					protocolStats: {
 						bracketsLoading: false,
-						ensureLoaded: async () => {},
+						ensureLoaded: () => {},
 						bracketsError: null,
 						getDebtInFront: () => null,
 						getAverageInterestRate: () => null,
 						getRateChartData: () => [],
-						fetchStats: vi.fn()
+						refresh: vi.fn()
 					},
 					delegates: {
 						knownDelegatesLoading: false,
@@ -158,8 +158,8 @@ describe('borrow form: typed amounts to calldata', () => {
 						getKnownDelegatesForBranch: () => [
 							{ groupName: 'Steady', strategy: { address: DELEGATE_ADDRESS, name: '' } }
 						],
-						fetchDelegates: vi.fn().mockResolvedValue([delegate]),
-						fetchDelegate: vi.fn()
+						readDelegates: vi.fn().mockResolvedValue([delegate]),
+						readDelegate: vi.fn()
 					},
 					liquityStats: { ensureLoaded: vi.fn(), getAvgInterestRate: () => null }
 				}) satisfies StoresMock

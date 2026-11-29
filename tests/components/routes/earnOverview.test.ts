@@ -12,8 +12,8 @@ const A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as const;
 const B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
 
 let wallet: ReturnType<typeof createReactiveWallet>;
-let fetchEarnPositions: ReturnType<typeof vi.fn>;
-let watchEarnPositions: ReturnType<typeof vi.fn>;
+let refreshDeposits: ReturnType<typeof vi.fn>;
+let keepDepositsFresh: ReturnType<typeof vi.fn>;
 let stopWatching: ReturnType<typeof vi.fn>;
 let earnError: Error | null;
 let cleanup: (() => void) | null = null;
@@ -43,9 +43,9 @@ describe('earn overview: deposits follow the account', () => {
 		// runtime and the page's effects can track it
 		const { createReactiveWallet } = await import('../../mocks/reactiveWallet.svelte.js');
 		wallet = createReactiveWallet(A);
-		fetchEarnPositions = vi.fn();
+		refreshDeposits = vi.fn();
 		stopWatching = vi.fn();
-		watchEarnPositions = vi.fn(() => stopWatching);
+		keepDepositsFresh = vi.fn(() => stopWatching);
 		earnError = null;
 		vi.doMock(
 			'#lib/stores/index.js',
@@ -56,18 +56,18 @@ describe('earn overview: deposits follow the account', () => {
 						get earnError() {
 							return earnError;
 						},
-						fetchEarnPositions,
-						watchEarnPositions,
+						refresh: refreshDeposits,
+						keepFresh: keepDepositsFresh,
 						getEarnPosition: () => undefined
 					},
 					liquityStats: {
 						loading: false,
 						stats: null,
-						fetchStats: vi.fn(),
+						refresh: vi.fn(),
 						getSpApy: () => null,
 						getSpApy7d: () => null
 					},
-					pools: { loading: false, fetchPoolStats: vi.fn(), getPool: () => undefined },
+					pools: { loading: false, refresh: vi.fn(), getPool: () => undefined },
 					sbold: {}
 				}) satisfies StoresMock
 		);
@@ -82,19 +82,19 @@ describe('earn overview: deposits follow the account', () => {
 		'fetches the new account deposits on a switch and on a connect',
 		async () => {
 			const flushSync = await mountPage();
-			expect(fetchEarnPositions).toHaveBeenCalledTimes(1);
+			expect(refreshDeposits).toHaveBeenCalledTimes(1);
 
 			wallet.address = B;
 			flushSync();
-			expect(fetchEarnPositions).toHaveBeenCalledTimes(2);
+			expect(refreshDeposits).toHaveBeenCalledTimes(2);
 
 			wallet.address = undefined;
 			flushSync();
-			expect(fetchEarnPositions).toHaveBeenCalledTimes(2);
+			expect(refreshDeposits).toHaveBeenCalledTimes(2);
 
 			wallet.address = A;
 			flushSync();
-			expect(fetchEarnPositions).toHaveBeenCalledTimes(3);
+			expect(refreshDeposits).toHaveBeenCalledTimes(3);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -106,7 +106,7 @@ describe('earn overview: deposits follow the account', () => {
 		'reads the deposits again while it is open, and stops when it is left',
 		async () => {
 			await mountPage();
-			expect(watchEarnPositions).toHaveBeenCalledTimes(1);
+			expect(keepDepositsFresh).toHaveBeenCalledTimes(1);
 			expect(stopWatching).not.toHaveBeenCalled();
 
 			cleanup?.();
@@ -123,12 +123,12 @@ describe('earn overview: deposits follow the account', () => {
 			await mountPage();
 			expect(document.body.textContent).toContain('Couldn’t load your stability pool deposits');
 
-			const reads = fetchEarnPositions.mock.calls.length;
+			const reads = refreshDeposits.mock.calls.length;
 			[...document.querySelectorAll('button')]
 				.find((b) => b.textContent?.trim() === 'Retry')!
 				.click();
 
-			expect(fetchEarnPositions.mock.calls.length).toBe(reads + 1);
+			expect(refreshDeposits.mock.calls.length).toBe(reads + 1);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -158,8 +158,8 @@ describe('earn overview: the sBOLD card', () => {
 		const { createReactiveWallet } = await import('../../mocks/reactiveWallet.svelte.js');
 		wallet = createReactiveWallet(undefined);
 		sbold = {
-			fetchStats: vi.fn(),
-			fetchPosition: vi.fn(),
+			refreshStats: vi.fn(),
+			refreshPosition: vi.fn(),
 			hasPosition: false,
 			positionUnavailable: false,
 			statsLoading: false,
@@ -174,18 +174,18 @@ describe('earn overview: the sBOLD card', () => {
 				({
 					wallet,
 					positions: {
-						fetchEarnPositions: vi.fn(),
-						watchEarnPositions: () => () => {},
+						refresh: vi.fn(),
+						keepFresh: () => () => {},
 						getEarnPosition: () => undefined
 					},
 					liquityStats: {
 						loading: false,
 						stats: null,
-						fetchStats: vi.fn(),
+						refresh: vi.fn(),
 						getSpApy: () => null,
 						getSpApy7d: () => null
 					},
-					pools: { loading: false, fetchPoolStats: vi.fn(), getPool: () => undefined },
+					pools: { loading: false, refresh: vi.fn(), getPool: () => undefined },
 					sbold
 				}) satisfies StoresMock
 		);
@@ -216,13 +216,13 @@ describe('earn overview: the sBOLD card', () => {
 		"loads the vault's figures without a wallet, and the deposit with one",
 		async () => {
 			const flushSync = await mountPage();
-			expect(sbold.fetchStats).toHaveBeenCalledTimes(1);
-			expect(sbold.fetchPosition).not.toHaveBeenCalled();
+			expect(sbold.refreshStats).toHaveBeenCalledTimes(1);
+			expect(sbold.refreshPosition).not.toHaveBeenCalled();
 			expect(statValue('TVL')).toBe('$2.5M');
 
 			wallet.address = A;
 			flushSync();
-			expect(sbold.fetchPosition).toHaveBeenCalledTimes(1);
+			expect(sbold.refreshPosition).toHaveBeenCalledTimes(1);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -277,8 +277,8 @@ describe('earn overview: the yBOLD card', () => {
 				({
 					wallet,
 					positions: {
-						fetchEarnPositions: vi.fn(),
-						watchEarnPositions: () => () => {},
+						refresh: vi.fn(),
+						keepFresh: () => () => {},
 						getEarnPosition: () => undefined
 					},
 					liquityStats: {
@@ -286,11 +286,11 @@ describe('earn overview: the yBOLD card', () => {
 						get stats() {
 							return stats;
 						},
-						fetchStats: vi.fn(),
+						refresh: vi.fn(),
 						getSpApy: () => null,
 						getSpApy7d: () => null
 					},
-					pools: { loading: false, fetchPoolStats: vi.fn(), getPool: () => undefined },
+					pools: { loading: false, refresh: vi.fn(), getPool: () => undefined },
 					sbold: {}
 				}) satisfies StoresMock
 		);

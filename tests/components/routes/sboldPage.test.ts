@@ -63,7 +63,7 @@ describe('sBOLD page', () => {
 
 		// Read figures; a test replaces some before mounting
 		sbold = {
-			fetchAll: vi.fn(),
+			refresh: vi.fn(),
 			sboldBalance: 40n * WAD,
 			boldValue: 44n * WAD,
 			hasPosition: true,
@@ -194,9 +194,9 @@ describe('sBOLD page', () => {
 			expect(statValue(target, 'APR (1d avg)')).toBe('—');
 			expect(statValue(target, 'sBOLD Balance')).toContain('40');
 
-			(sbold.fetchAll as ReturnType<typeof vi.fn>).mockClear();
+			(sbold.refresh as ReturnType<typeof vi.fn>).mockClear();
 			button(target, 'Retry').click();
-			expect(sbold.fetchAll).toHaveBeenCalledTimes(1);
+			expect(sbold.refresh).toHaveBeenCalledTimes(1);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

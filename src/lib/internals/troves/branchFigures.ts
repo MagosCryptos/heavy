@@ -72,12 +72,8 @@ const figures = new Web3Query({
  * Every branch's figures, one multicall. A caller that asks while a read is
  * in progress shares it, unless it began before the latest transaction
  * landed; once it has landed, the next caller reads again, so a read is never
- * older than the ask that started it.
+ * older than the ask that started it. Rejects when it can't be read.
  */
-export async function readBranchFigures(): Promise<Record<BranchId, BranchFigures>> {
-	await figures.refresh();
-	const read = figures.current;
-	if (figures.error || read === null)
-		throw figures.error ?? new Error('Failed to read the branch figures');
-	return read;
+export function readBranchFigures(): Promise<Record<BranchId, BranchFigures>> {
+	return figures.freshValue();
 }

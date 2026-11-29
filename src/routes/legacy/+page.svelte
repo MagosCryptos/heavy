@@ -20,7 +20,7 @@
 	// Read afresh on each visit: the banner read them when the wallet
 	// connected, and they may have changed since
 	$effect(() => {
-		if (enabled && wallet.address) legacy.fetch(wallet.address);
+		if (enabled && wallet.address) legacy.refresh(wallet.address);
 	});
 
 	const positions = $derived(legacy.positions);
@@ -112,7 +112,7 @@
 					<Button
 						variant="secondary"
 						size="sm"
-						onclick={() => wallet.address && legacy.fetch(wallet.address)}
+						onclick={() => wallet.address && legacy.refresh(wallet.address)}
 					>
 						Retry
 					</Button>

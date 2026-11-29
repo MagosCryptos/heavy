@@ -18,9 +18,9 @@ const world = $state({
 	shutBranches: [] as number[],
 	price: 2000 as number | undefined
 });
-const fetchTroves = vi.fn();
+const refreshTroves = vi.fn();
 const stopWatching = vi.fn();
-const watchLiveData = vi.fn(() => stopWatching);
+const keepLiveFresh = vi.fn(() => stopWatching);
 const addTrove = vi.fn();
 const readSurplus = vi.fn();
 const readReceiver = vi.fn();
@@ -42,8 +42,8 @@ vi.mock('#lib/stores/index.js', () => ({
 		get loading() {
 			return world.loading;
 		},
-		fetchTroves: (...args: unknown[]) => fetchTroves(...args),
-		watchLiveData: () => watchLiveData(),
+		refresh: (...args: unknown[]) => refreshTroves(...args),
+		keepLiveFresh: () => keepLiveFresh(),
 		addTrove: (...args: unknown[]) => addTrove(...args)
 	},
 	prices: { getPrice: () => world.price },
@@ -122,7 +122,7 @@ describe('LoanScreen', () => {
 		// the page was left
 		it('reads the loan’s figures again once a block while it is on screen, and stops when it goes', () => {
 			create();
-			expect(watchLiveData).toHaveBeenCalledTimes(1);
+			expect(keepLiveFresh).toHaveBeenCalledTimes(1);
 			expect(stopWatching).not.toHaveBeenCalled();
 
 			destroy?.();
@@ -133,16 +133,16 @@ describe('LoanScreen', () => {
 		it('reads nothing again without a wallet', () => {
 			world.address = undefined;
 			create();
-			expect(watchLiveData).not.toHaveBeenCalled();
+			expect(keepLiveFresh).not.toHaveBeenCalled();
 		});
 
 		it('reads the whole account’s loans for the connected wallet, and again when it changes', () => {
 			create();
-			expect(fetchTroves).toHaveBeenLastCalledWith(ACCOUNT);
+			expect(refreshTroves).toHaveBeenLastCalledWith(ACCOUNT);
 
 			world.address = '0x2222222222222222222222222222222222222222';
 			flushSync();
-			expect(fetchTroves).toHaveBeenLastCalledWith('0x2222222222222222222222222222222222222222');
+			expect(refreshTroves).toHaveBeenLastCalledWith('0x2222222222222222222222222222222222222222');
 		});
 
 		it('hands its children the last loan while they are unmounted, and an error before any', () => {

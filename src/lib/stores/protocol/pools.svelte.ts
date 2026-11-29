@@ -61,11 +61,9 @@ class PoolsStore {
 	// (upstream parity: inclusive >=)
 	shieldedBranches = $derived(this.pools.filter((p) => p.totalDeposits >= p.branchDebt));
 
-	/**
-	 * Fetch pool stats for all branches
-	 */
-	fetchPoolStats(): Promise<void> {
-		return this.#poolStats.refresh();
+	/** Read the pool stats again, without waiting (the Earn page as it opens) */
+	refresh(): void {
+		this.#poolStats.refresh();
 	}
 
 	/**
@@ -102,9 +100,9 @@ class PoolsStore {
 		};
 	}
 
-	/** Read the pool stats again every five blocks: no form acts on them */
-	startAutoRefresh(): () => void {
-		return this.#poolStats.refreshEvery(SLOW_REFRESH_MS);
+	/** Read the pool stats again every five blocks: no form acts on them. Returns the stop */
+	keepFresh(): () => void {
+		return this.#poolStats.keepFresh(SLOW_REFRESH_MS);
 	}
 }
 

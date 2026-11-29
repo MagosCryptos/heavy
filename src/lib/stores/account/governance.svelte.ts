@@ -68,6 +68,9 @@ async function readVisibleInitiatives(account: Address | null): Promise<Initiati
 	});
 }
 
+// What a step does with a read that failed: the store shows its failure
+const ignore = () => undefined;
+
 class GovernanceStore {
 	// What each read holds. Each is a Web3Query: the account's initiatives and
 	// user state are keyed by the account, the other lists by what they were
@@ -145,11 +148,18 @@ class GovernanceStore {
 	userStateError = $derived(this.#user.error);
 
 	// refresh() as a whole. Each Web3Query shows the read it was last given,
-	// and refresh() awaits several rounds of them before it reaches
-	// fetchUserState: a slow refresh(A) would give the user state its account
-	// *after* a later refresh(B) did, and show A's. Overtaken, it asks nothing
-	// more.
+	// and refresh() awaits several rounds of them before it reaches the user
+	// state: a slow refresh(A) would give the user state its account *after* a
+	// later refresh(B) did, and show A's. Overtaken, it asks nothing more.
 	#refreshes = new Web3Sequence();
+
+	constructor() {
+		// A transaction changed the account's stake, votes or claimable
+		// rewards: read the governance data again if it was read
+		onInvalidate('stake', () =>
+			this.governanceState !== null ? this.#refreshRun(wallet.address) : undefined
+		);
+	}
 
 	// A shared reactive clock so time-linear voting power (lqty * t - offset)
 	// ticks between store refreshes, and so the share ratio below divides two
@@ -205,78 +215,63 @@ class GovernanceStore {
 		return everyBlock(tick);
 	}
 
-	// Fetch all initiatives with their metadata, as the account sees them
-	async fetchInitiatives(account?: Address): Promise<void> {
-		await this.#initiatives.readFor(account ?? null);
+	/** Read the governance state again, without waiting (its alert's Retry) */
+	refreshState(): void {
+		this.#state.refresh();
 	}
 
-	// Fetch all staked LQTY from the subgraph. A failure keeps the last total.
-	async fetchTotalStake(): Promise<void> {
-		await this.#totalStake.refresh();
+	/** The governance state as it is now: rejects when it can't be read */
+	freshState(): Promise<GovernanceState> {
+		return this.#state.freshValue();
 	}
 
-	/** Read all staked LQTY unless it is held, for a page that shows a share of it */
-	async ensureTotalStake(): Promise<void> {
-		await this.#totalStake.ensureLoaded();
+	/** Read all staked LQTY unless it is held, without waiting, for a page that shows a share of it */
+	ensureTotalStakeLoaded(): void {
+		this.#totalStake.ensureLoaded();
 	}
 
-	// Fetch governance state from contract
-	async fetchGovernanceState(): Promise<void> {
-		await this.#state.refresh();
+	// Another account's is not shown while this one's loads: the stake page
+	// showed the previous account's stake, and the vote form sized this
+	// account's votes from it (a revert if that stake was larger, a vote for
+	// less than intended if it was smaller).
+	/** Read the account's stake and votes again, without waiting */
+	refreshUserState(account: Address): void {
+		this.#user.refresh(account);
 	}
 
-	// Fetch initiative states from contract
-	async fetchInitiativeStates(initiatives: Address[]): Promise<void> {
-		if (initiatives.length === 0) return;
-		await this.#states.readFor(initiatives);
+	/** Read all the governance data again, as the account sees it, without waiting */
+	refresh(account?: Address): void {
+		void this.#refreshRun(account);
 	}
 
-	// Fetch initiative vote totals from contract
-	async fetchInitiativeVoteTotals(initiatives: Address[]): Promise<void> {
-		if (initiatives.length === 0) return;
-		await this.#voteTotals.readFor(initiatives);
-	}
-
-	// Fetch current epoch bribes for bribe initiatives
-	async fetchCurrentEpochBribes(): Promise<void> {
-		if (!this.governanceState) return;
-
-		const initiatives = this.initiatives.filter((i) => i.isBribeInitiative);
-		if (initiatives.length === 0) return;
-
-		await this.#bribes.readFor({ initiatives, epoch: this.governanceState.epoch });
-	}
-
-	// Fetch user's governance state. Another account's is not shown while this
-	// one's loads: the stake page showed the previous account's stake, and the
-	// vote form sized this account's votes from it (a revert if that stake was
-	// larger, a vote for less than intended if it was smaller).
-	async fetchUserState(account: Address): Promise<void> {
-		await this.#user.readFor(account);
-	}
-
-	// Full refresh of all governance data
-	refresh(account?: Address): Promise<void> {
+	// The refresh, for a transaction that waits on what it reads. Each step
+	// asks with what the one before brought; a read that fails leaves what is
+	// shown standing, and the steps after it ask with that
+	#refreshRun(account?: Address): Promise<void> {
 		return this.#refreshes.run(async (step) => {
-			await step(
+			const [initiatives, state] = await step(
 				Promise.all([
-					this.fetchInitiatives(account),
-					this.fetchGovernanceState(),
-					this.fetchTotalStake()
+					this.#initiatives.freshValue(account ?? null).catch(() => this.initiatives),
+					this.#state.freshValue().catch(() => this.governanceState),
+					this.#totalStake.freshValue().catch(ignore)
 				])
 			);
 
-			const addresses = this.initiatives.map((i) => i.address);
-
+			const addresses = initiatives.map((i) => i.address);
+			const bribeInitiatives = initiatives.filter((i) => i.isBribeInitiative);
 			await step(
 				Promise.all([
-					this.fetchInitiativeStates(addresses),
-					this.fetchInitiativeVoteTotals(addresses),
-					this.fetchCurrentEpochBribes()
+					addresses.length > 0 ? this.#states.freshValue(addresses).catch(ignore) : undefined,
+					addresses.length > 0 ? this.#voteTotals.freshValue(addresses).catch(ignore) : undefined,
+					state && bribeInitiatives.length > 0
+						? this.#bribes
+								.freshValue({ initiatives: bribeInitiatives, epoch: state.epoch })
+								.catch(ignore)
+						: undefined
 				])
 			);
 
-			if (account) await step(this.fetchUserState(account));
+			if (account) await step(this.#user.freshValue(account).catch(ignore));
 		});
 	}
 
@@ -301,9 +296,3 @@ class GovernanceStore {
 
 export const governance = new GovernanceStore();
 registerAccountStore(governance, () => governance.resetUserState());
-
-// A transaction changed the account's stake, votes or claimable rewards: read
-// the governance data again if it was read
-onInvalidate('stake', () =>
-	governance.governanceState !== null ? governance.refresh(wallet.address) : undefined
-);

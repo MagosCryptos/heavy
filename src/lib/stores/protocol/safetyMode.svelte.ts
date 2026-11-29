@@ -31,13 +31,13 @@ async function readSafetyStatuses(
 	// internal _getTCR(price). Compute TCR client-side the same way the
 	// on-chain LiquityMath._computeCR and the reference frontend do:
 	// TCR = totalColl * price / totalDebt.
-	const [figures] = await Promise.all([readBranchFigures(), prices.ensureLoaded()]);
+	const [figures, priced] = await Promise.all([readBranchFigures(), prices.loadedPrices()]);
 
 	const statuses: BranchSafetyStatus[] = [];
 
 	for (const branch of BRANCHES) {
 		const { coll, debt, ccr } = figures[branch.id];
-		const collPriceRaw = prices.getRawPrice(branch.symbol);
+		const collPriceRaw = priced[branch.symbol];
 
 		if (coll !== null && debt !== null && ccr !== null && collPriceRaw !== undefined) {
 			const totals: BranchTotals = {
@@ -91,13 +91,6 @@ class SafetyModeStore {
 	branchesInSafetyMode = $derived(this.branchStatuses.filter((b) => b.isBelowCcr));
 
 	/**
-	 * Fetch TCR for all branches and check safety mode status
-	 */
-	fetchSafetyStatus(): Promise<void> {
-		return this.#statuses.refresh();
-	}
-
-	/**
 	 * Get safety status for a specific branch
 	 */
 	getBranchStatus(branchId: BranchId): BranchSafetyStatus | undefined {
@@ -109,9 +102,9 @@ class SafetyModeStore {
 		return this.getBranchStatus(branchId)?.totals ?? null;
 	}
 
-	/** Read the safety status again once a block: it holds back a form's submit */
-	startAutoRefresh(): () => void {
-		return this.#statuses.refreshEvery(BLOCK_TIME_MS);
+	/** Read the safety status again once a block: it holds back a form's submit. Returns the stop */
+	keepFresh(): () => void {
+		return this.#statuses.keepFresh(BLOCK_TIME_MS);
 	}
 }
 

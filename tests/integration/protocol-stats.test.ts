@@ -2,7 +2,10 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { protocolStats } from '#lib/stores/protocol/stats.svelte.js';
 import { graphQuery } from '#lib/internals/graphql/index.js';
 import type { InterestRateBracketsResponse } from '#lib/internals/graphql/queries/stats.js';
+import { queryClient } from '#lib/query/cache.js';
+import { resetQuery } from '#lib/query/core.svelte.js';
 import { branchReads } from '../mocks/branchReads.js';
+import { settled } from '../mocks/settled.js';
 
 // Mock the graphql client
 vi.mock('#lib/internals/graphql/index.js', async (importOriginal) => {
@@ -31,6 +34,14 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 }));
 
 const E18 = 10n ** 18n;
+
+/** Forgets what the store holds, as a store nobody has read for: it is imported once, and has no clear */
+function unload() {
+	for (const queryKey of [['interestRateBrackets'], ['protocolStatsFigures']]) {
+		const query = queryClient.getQueryCache().find({ queryKey, exact: true });
+		if (query) resetQuery(query);
+	}
+}
 
 // Mock responses
 const mockBracketsResponse: InterestRateBracketsResponse = {
@@ -72,14 +83,14 @@ const DEFAULT_BRANCH_DEBTS = [15_300_000n * E18, 8_120_000n * E18, 3_070_000n * 
 describe('ProtocolStatsStore', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		protocolStats.clear();
+		unload();
 		mockReadContracts.mockImplementation(
 			branchReads({ counts: DEFAULT_TROVE_COUNTS, debts: DEFAULT_BRANCH_DEBTS })
 		);
 	});
 
 	afterEach(() => {
-		protocolStats.clear();
+		unload();
 	});
 
 	describe('initialization', () => {
@@ -92,11 +103,12 @@ describe('ProtocolStatsStore', () => {
 		});
 	});
 
-	describe('fetchStats', () => {
+	describe('refresh', () => {
 		it('fetches all stats data in parallel', async () => {
 			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			// One brackets page (short, so no second page)
 			expect(graphQuery).toHaveBeenCalledTimes(1);
@@ -113,12 +125,12 @@ describe('ProtocolStatsStore', () => {
 			});
 			vi.mocked(graphQuery).mockReturnValue(promise as Promise<unknown>);
 
-			const fetchPromise = protocolStats.fetchStats();
+			protocolStats.refresh();
 			expect(protocolStats.bracketsLoading).toBe(true);
 			expect(protocolStats.figuresLoading).toBe(true);
 
 			resolveRequest!(mockBracketsResponse);
-			await fetchPromise.catch(() => {}); // Ignore error from incomplete mocks
+			await settled();
 		});
 
 		// Read together, a subgraph that failed (or none configured) left the
@@ -127,7 +139,8 @@ describe('ProtocolStatsStore', () => {
 			const error = new Error('Network error');
 			vi.mocked(graphQuery).mockRejectedValueOnce(error);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			expect(protocolStats.bracketsError).toEqual(error);
 			expect(protocolStats.bracketsLoading).toBe(false);
@@ -141,7 +154,8 @@ describe('ProtocolStatsStore', () => {
 			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
 			mockReadContracts.mockRejectedValue(new Error('RPC down'));
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 
 			expect(protocolStats.stats).toBe(null);
 			expect(protocolStats.bracketsError).toBe(null);
@@ -155,7 +169,8 @@ describe('ProtocolStatsStore', () => {
 		beforeEach(async () => {
 			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
 
-			await protocolStats.fetchStats();
+			protocolStats.refresh();
+			await settled();
 		});
 
 		it("totals the chain's entire debt of the branches, not the brackets' recorded debt", () => {
@@ -185,21 +200,6 @@ describe('ProtocolStatsStore', () => {
 			expect(branches?.[2]!.collateralSymbol).toBe('RETH');
 			expect(branches?.[2]!.totalDebt).toBe(3_070_000n * E18);
 			expect(branches?.[2]!.activeTroves).toBe(1);
-		});
-	});
-
-	describe('clear', () => {
-		it('resets all state', async () => {
-			vi.mocked(graphQuery).mockResolvedValueOnce(mockBracketsResponse);
-
-			await protocolStats.fetchStats();
-			expect(protocolStats.stats).not.toBe(null);
-
-			protocolStats.clear();
-
-			expect(protocolStats.stats).toBe(null);
-			expect(protocolStats.hasBrackets).toBe(false);
-			expect(protocolStats.bracketsError).toBe(null);
 		});
 	});
 });

@@ -23,22 +23,8 @@ class DelegatesStore {
 	knownDelegatesError = $derived(this.#known.error?.message ?? null);
 
 	constructor() {
-		// Fetch known delegates on init if URL is configured
-		if (KNOWN_DELEGATES_URL) {
-			this.fetchKnownDelegates();
-		}
-	}
-
-	/**
-	 * Fetch known delegates from external URL
-	 */
-	async fetchKnownDelegates(): Promise<void> {
-		if (!KNOWN_DELEGATES_URL) {
-			this.#known.forget();
-			return;
-		}
-
-		await this.#known.refresh();
+		// Read once, as the stores load, when a list is configured
+		if (KNOWN_DELEGATES_URL) this.#known.refresh();
 	}
 
 	/**
@@ -91,10 +77,8 @@ class DelegatesStore {
 		return undefined;
 	}
 
-	/**
-	 * Fetch delegates by addresses for a branch
-	 */
-	async fetchDelegates(branchId: BranchId, addresses: Address[]): Promise<Delegate[]> {
+	/** The batch managers at these addresses on a branch, read now and kept nowhere, named as the list names them */
+	async readDelegates(branchId: BranchId, addresses: Address[]): Promise<Delegate[]> {
 		const managers = await readBatchManagers(branchId, addresses);
 		return managers.map((manager) => ({
 			...manager,
@@ -102,11 +86,9 @@ class DelegatesStore {
 		}));
 	}
 
-	/**
-	 * Fetch a single delegate
-	 */
-	async fetchDelegate(branchId: BranchId, address: Address): Promise<Delegate | null> {
-		const delegates = await this.fetchDelegates(branchId, [address]);
+	/** One batch manager, as `readDelegates` reads them; null when it isn't one */
+	async readDelegate(branchId: BranchId, address: Address): Promise<Delegate | null> {
+		const delegates = await this.readDelegates(branchId, [address]);
 		return delegates[0] ?? null;
 	}
 }

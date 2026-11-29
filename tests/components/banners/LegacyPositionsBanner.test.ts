@@ -7,7 +7,7 @@ const A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as const;
 const B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
 
 let wallet: ReturnType<typeof createReactiveWallet>;
-let legacy: { fetch: ReturnType<typeof vi.fn>; hasAny: boolean };
+let legacy: { refresh: ReturnType<typeof vi.fn>; hasAny: boolean };
 let cleanup: (() => void) | null = null;
 
 async function mountBanner() {
@@ -30,7 +30,7 @@ beforeEach(async () => {
 	vi.resetModules();
 	const { createReactiveWallet } = await import('../../mocks/reactiveWallet.svelte.js');
 	wallet = createReactiveWallet(A);
-	legacy = { fetch: vi.fn(), hasAny: false };
+	legacy = { refresh: vi.fn(), hasAny: false };
 	vi.doMock('#lib/stores/index.js', () => ({ wallet, legacy }));
 });
 
@@ -42,11 +42,11 @@ afterEach(() => {
 describe('LegacyPositionsBanner', () => {
 	it('looks for legacy positions for the connected account, and again on a switch', async () => {
 		const { flushSync } = await mountBanner();
-		expect(legacy.fetch).toHaveBeenCalledWith(A);
+		expect(legacy.refresh).toHaveBeenCalledWith(A);
 
 		wallet.address = B;
 		flushSync();
-		expect(legacy.fetch).toHaveBeenLastCalledWith(B);
+		expect(legacy.refresh).toHaveBeenLastCalledWith(B);
 	});
 
 	it('points to /legacy in place when the account has some', async () => {

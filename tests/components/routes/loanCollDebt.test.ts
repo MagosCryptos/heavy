@@ -167,7 +167,7 @@ describe('loan update tab', () => {
 						onContextChange: () => () => {}
 					},
 					prices: { getPrice: () => 2000, getRawPrice: () => 2000n * WAD },
-					troves: { fetchLiveData: vi.fn() },
+					troves: { refreshLive: vi.fn() },
 					safetyMode: { getBranchTotals: () => branchTotals }
 				}) satisfies StoresMock
 		);

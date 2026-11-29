@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { settled } from '../mocks/settled.js';
 
 // Mock readContracts from wagmi
 const mockReadContracts = vi.fn();
@@ -26,6 +27,20 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 // shutdownTime values: 0 = active, nonzero unix timestamp = shut down
 const SHUTDOWN_TIMESTAMP = 1750000000n;
 
+// The stops of what a test kept fresh, ended after it
+const stops: (() => void)[] = [];
+
+/** Keeps the store fresh, as the root layout does, and lets its first read land */
+async function keepFresh(store: { keepFresh(): () => void }) {
+	stops.push(store.keepFresh());
+	await settled();
+}
+
+/** Lets the next block's read land */
+async function nextBlock() {
+	await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+}
+
 // Helper to create mock contract results
 function shutdownResults(
 	eth: bigint,
@@ -47,6 +62,7 @@ describe('ShutdownStore Integration', () => {
 	});
 
 	afterEach(() => {
+		stops.splice(0).forEach((stop) => stop());
 		vi.useRealTimers();
 	});
 
@@ -69,22 +85,23 @@ describe('ShutdownStore Integration', () => {
 		});
 	});
 
-	describe('fetchShutdownStatus', () => {
+	describe('reading the status', () => {
 		// A slow poll landing after a newer one reopened a shut-down branch
 		// A slow poll landing after a newer one flipped the banner back. A newer
-		// fetch shares the read in progress, so there is no second answer to
+		// poll shares the read in progress, so there is no second answer to
 		// land first
-		it('shares the read in progress with a newer fetch', async () => {
+		it('shares the read in progress with a newer poll', async () => {
 			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, 0n));
-			await shutdown.fetchShutdownStatus();
+			await keepFresh(shutdown);
 
 			let release!: (value: unknown) => void;
 			mockReadContracts.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
-			const first = shutdown.fetchShutdownStatus();
-			const second = shutdown.fetchShutdownStatus();
+			// The next block's read is still out when the one after asks
+			await nextBlock();
+			await nextBlock();
 			release(shutdownResults(SHUTDOWN_TIMESTAMP, 0n, 0n));
-			await Promise.all([first, second]);
+			await settled();
 
 			expect(mockReadContracts).toHaveBeenCalledTimes(2);
 			expect(shutdown.isBranchShutdown(0)).toBe(true);
@@ -95,7 +112,7 @@ describe('ShutdownStore Integration', () => {
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, 0n));
 
-			await shutdown.fetchShutdownStatus();
+			await keepFresh(shutdown);
 
 			expect(shutdown.branchStatuses).toHaveLength(3);
 			expect(shutdown.branchStatuses.every((b) => !b.isShutdown)).toBe(true);
@@ -109,7 +126,7 @@ describe('ShutdownStore Integration', () => {
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, 0n));
 
-			await shutdown.fetchShutdownStatus();
+			await keepFresh(shutdown);
 
 			const call = mockReadContracts.mock.calls[0]![1];
 			expect(call.allowFailure).toBe(true);
@@ -127,7 +144,7 @@ describe('ShutdownStore Integration', () => {
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, SHUTDOWN_TIMESTAMP, 0n));
 
-			await shutdown.fetchShutdownStatus();
+			await keepFresh(shutdown);
 
 			const wsteth = shutdown.getBranchStatus(1);
 			expect(wsteth?.isShutdown).toBe(true);
@@ -141,7 +158,7 @@ describe('ShutdownStore Integration', () => {
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, SHUTDOWN_TIMESTAMP));
 
-			await shutdown.fetchShutdownStatus();
+			await keepFresh(shutdown);
 
 			expect(shutdown.branchStatuses.map((b) => b.branchId)).toEqual([0, 1, 2]);
 			expect(shutdown.branchStatuses.map((b) => b.symbol)).toEqual(['ETH', 'WSTETH', 'RETH']);
@@ -156,7 +173,7 @@ describe('ShutdownStore Integration', () => {
 				{ result: 0n, status: 'success' }
 			]);
 
-			await shutdown.fetchShutdownStatus();
+			await keepFresh(shutdown);
 
 			expect(shutdown.branchStatuses).toHaveLength(2);
 			expect(shutdown.isBranchShutdown(0)).toBe(true);
@@ -170,14 +187,14 @@ describe('ShutdownStore Integration', () => {
 			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(SHUTDOWN_TIMESTAMP, 0n, 0n));
-			await shutdown.fetchShutdownStatus();
+			await keepFresh(shutdown);
 
 			mockReadContracts.mockResolvedValueOnce([
 				{ error: new Error('read failed'), status: 'failure' },
 				{ result: 0n, status: 'success' },
 				{ result: 0n, status: 'success' }
 			]);
-			await shutdown.fetchShutdownStatus();
+			await nextBlock();
 
 			expect(shutdown.isBranchShutdown(0)).toBe(true);
 			expect(shutdown.branchStatuses).toHaveLength(3);
@@ -188,9 +205,9 @@ describe('ShutdownStore Integration', () => {
 			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(SHUTDOWN_TIMESTAMP, 0n, 0n));
-			await shutdown.fetchShutdownStatus();
+			await keepFresh(shutdown);
 			mockReadContracts.mockResolvedValueOnce([{ result: 0n, status: 'success' }]);
-			await shutdown.fetchShutdownStatus();
+			await nextBlock();
 
 			expect(shutdown.branchStatuses.map((b) => [b.branchId, b.isShutdown])).toEqual([
 				[0, false],
@@ -203,11 +220,11 @@ describe('ShutdownStore Integration', () => {
 			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(SHUTDOWN_TIMESTAMP, 0n, 0n));
-			await shutdown.fetchShutdownStatus();
+			await keepFresh(shutdown);
 			expect(shutdown.isBranchShutdown(0)).toBe(true);
 
 			mockReadContracts.mockRejectedValueOnce(new Error('RPC down'));
-			await shutdown.fetchShutdownStatus();
+			await nextBlock();
 
 			expect(shutdown.error).toBeInstanceOf(Error);
 			expect(shutdown.loading).toBe(false);
@@ -229,7 +246,7 @@ describe('ShutdownStore Integration', () => {
 			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, 0n));
-			await shutdown.fetchShutdownStatus();
+			await keepFresh(shutdown);
 
 			expect(shutdown.isBranchShutdown(99 as any)).toBe(false);
 		});
@@ -238,7 +255,7 @@ describe('ShutdownStore Integration', () => {
 			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, SHUTDOWN_TIMESTAMP));
-			await shutdown.fetchShutdownStatus();
+			await keepFresh(shutdown);
 
 			expect(shutdown.isBranchShutdown(0)).toBe(false);
 			expect(shutdown.isBranchShutdown(1)).toBe(false);
@@ -253,7 +270,7 @@ describe('ShutdownStore Integration', () => {
 			mockReadContracts.mockResolvedValueOnce(
 				shutdownResults(SHUTDOWN_TIMESTAMP, 0n, SHUTDOWN_TIMESTAMP)
 			);
-			await shutdown.fetchShutdownStatus();
+			await keepFresh(shutdown);
 
 			expect(shutdown.isAnyShutdown).toBe(true);
 			expect(shutdown.branchesInShutdown.map((b) => b.symbol)).toEqual(['ETH', 'RETH']);
@@ -264,11 +281,11 @@ describe('ShutdownStore Integration', () => {
 			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(SHUTDOWN_TIMESTAMP, 0n, 0n));
-			await shutdown.fetchShutdownStatus();
+			await keepFresh(shutdown);
 			expect(shutdown.isAnyShutdown).toBe(true);
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, 0n));
-			await shutdown.fetchShutdownStatus();
+			await nextBlock();
 
 			expect(shutdown.isAnyShutdown).toBe(false);
 			expect(shutdown.branchesInShutdown).toEqual([]);
@@ -276,13 +293,13 @@ describe('ShutdownStore Integration', () => {
 		});
 	});
 
-	describe('startAutoRefresh', () => {
+	describe('keepFresh', () => {
 		it('fetches immediately on start', async () => {
 			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValue(shutdownResults(0n, 0n, 0n));
 
-			shutdown.startAutoRefresh();
+			stops.push(shutdown.keepFresh());
 
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 		});
@@ -292,7 +309,7 @@ describe('ShutdownStore Integration', () => {
 
 			mockReadContracts.mockResolvedValue(shutdownResults(0n, 0n, 0n));
 
-			shutdown.startAutoRefresh();
+			stops.push(shutdown.keepFresh());
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 
 			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
@@ -307,7 +324,7 @@ describe('ShutdownStore Integration', () => {
 
 			mockReadContracts.mockResolvedValue(shutdownResults(0n, 0n, 0n));
 
-			const cleanup = shutdown.startAutoRefresh();
+			const cleanup = shutdown.keepFresh();
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 
 			cleanup();

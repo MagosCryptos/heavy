@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { settled } from '../mocks/settled.js';
 
 // Mock readContracts from wagmi
 const mockReadContracts = vi.fn();
@@ -84,12 +85,13 @@ describe('PositionsStore Integration', () => {
 		});
 	});
 
-	describe('fetchEarnPositions', () => {
+	describe('refresh', () => {
 		it('clears positions when wallet is not connected', async () => {
 			mockWalletAddress = undefined;
 			const { positions } = await import('#lib/stores/account/positions.svelte.js');
 
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 
 			expect(positions.earnPositions).toEqual([]);
 			expect(mockReadContracts).not.toHaveBeenCalled();
@@ -99,11 +101,13 @@ describe('PositionsStore Integration', () => {
 			mockWalletAddress = '0x1234567890abcdef1234567890abcdef12345678';
 			const { positions } = await import('#lib/stores/account/positions.svelte.js');
 			mockReadContracts.mockResolvedValue(createMockContractResults(5n, 0n, 0n));
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 			expect(positions.earnPositions).toHaveLength(3);
 
 			mockWalletAddress = undefined;
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 
 			expect(positions.earnPositions).toEqual([]);
 		});
@@ -124,7 +128,8 @@ describe('PositionsStore Integration', () => {
 					createMockContractResults(500n * 10n ** 18n, 20n * 10n ** 18n, 10n * 10n ** 18n)
 				); // RETH
 
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 
 			// Should have called readContracts 3 times (once per branch)
 			expect(mockReadContracts).toHaveBeenCalledTimes(3);
@@ -159,7 +164,8 @@ describe('PositionsStore Integration', () => {
 
 			mockReadContracts.mockResolvedValue(createMockContractResults(0n, 0n, 0n));
 
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 
 			// Check first call structure (ETH branch)
 			const firstCall = mockReadContracts.mock.calls[0]![1];
@@ -195,11 +201,12 @@ describe('PositionsStore Integration', () => {
 			);
 
 			mockWalletAddress = A;
-			const fetchA = positions.fetchEarnPositions();
+			positions.refresh();
 			mockWalletAddress = B;
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 			pendingA.forEach((release) => release());
-			await fetchA;
+			await settled();
 
 			expect(positions.getEarnPosition('ETH')?.deposit).toBe(222n);
 		});
@@ -215,14 +222,14 @@ describe('PositionsStore Integration', () => {
 			mockReadContracts.mockReturnValueOnce(firstPromise);
 			mockReadContracts.mockResolvedValue(createMockContractResults(0n, 0n, 0n));
 
-			const fetchPromise = positions.fetchEarnPositions();
+			positions.refresh();
 
 			// Loading should be true while fetching
 			expect(positions.earnLoading).toBe(true);
 
 			// Resolve the promise
 			resolveFirst!(createMockContractResults(0n, 0n, 0n));
-			await fetchPromise;
+			await settled();
 
 			// Loading should be false after fetch completes
 			expect(positions.earnLoading).toBe(false);
@@ -235,7 +242,8 @@ describe('PositionsStore Integration', () => {
 			const error = new Error('RPC connection failed');
 			mockReadContracts.mockRejectedValueOnce(error);
 
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 
 			expect(positions.earnError).toEqual(error);
 			expect(positions.earnLoading).toBe(false);
@@ -249,7 +257,8 @@ describe('PositionsStore Integration', () => {
 			const { positions } = await import('#lib/stores/account/positions.svelte.js');
 
 			mockReadContracts.mockResolvedValue(createMockContractResults(1000n, 300n, 500n));
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 
 			mockReadContracts
 				.mockResolvedValueOnce([
@@ -261,7 +270,8 @@ describe('PositionsStore Integration', () => {
 				])
 				.mockResolvedValueOnce(createMockContractResults(0n, 0n, 0n))
 				.mockResolvedValueOnce(createMockContractResults(0n, 0n, 0n));
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 
 			expect(positions.earnError?.message).toBe('Failed to read ETH stability pool deposit');
 			expect(positions.getEarnPosition('ETH')?.collGain).toBe(300n);
@@ -278,7 +288,8 @@ describe('PositionsStore Integration', () => {
 				.mockResolvedValueOnce(createMockContractResults(0n, 200n, 0n, 300n))
 				.mockResolvedValueOnce(createMockContractResults(0n, 0n, 0n));
 
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 
 			expect(positions.earnPositions[0]!.collGain).toBe(500n);
 			expect(positions.earnPositions[1]!.collGain).toBe(500n);
@@ -291,12 +302,14 @@ describe('PositionsStore Integration', () => {
 
 			// First fetch fails
 			mockReadContracts.mockRejectedValueOnce(new Error('Network error'));
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 			expect(positions.earnError).not.toBe(null);
 
 			// Second fetch succeeds
 			mockReadContracts.mockResolvedValue(createMockContractResults(0n, 0n, 0n));
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 
 			expect(positions.earnError).toBe(null);
 		});
@@ -312,7 +325,8 @@ describe('PositionsStore Integration', () => {
 				.mockResolvedValueOnce(createMockContractResults(2000n, 100n, 50n))
 				.mockResolvedValueOnce(createMockContractResults(500n, 20n, 10n));
 
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 
 			const wstethPosition = positions.getEarnPosition('WSTETH');
 			expect(wstethPosition).toBeDefined();
@@ -335,7 +349,8 @@ describe('PositionsStore Integration', () => {
 
 			// First, populate with data
 			mockReadContracts.mockResolvedValue(createMockContractResults(1000n, 50n, 25n));
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 			expect(positions.earnPositions).toHaveLength(3);
 
 			// Then clear
@@ -353,7 +368,8 @@ describe('PositionsStore Integration', () => {
 
 			mockReadContracts.mockResolvedValue(createMockContractResults(0n, 0n, 0n));
 
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 
 			// Verify allowFailure is set to true
 			const callArgs = mockReadContracts.mock.calls[0]![1];
@@ -366,7 +382,8 @@ describe('PositionsStore Integration', () => {
 
 			mockReadContracts.mockResolvedValue(createMockContractResults(0n, 0n, 0n));
 
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 
 			// First argument should be the config
 			const callConfig = mockReadContracts.mock.calls[0]![0];
@@ -388,7 +405,8 @@ describe('PositionsStore Integration', () => {
 				createMockContractResults(0n, 5n * 10n ** 17n, 0n, 0n, 1000n * 10n ** 18n)
 			);
 
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 
 			const position = positions.getEarnPosition('ETH');
 			expect(position?.deposit).toBe(0n);
@@ -401,7 +419,8 @@ describe('PositionsStore Integration', () => {
 
 			mockReadContracts.mockResolvedValue(createFailedContractResults());
 
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 
 			expect(positions.getEarnPosition('ETH')).toBeUndefined();
 			expect(positions.earnError).toBeInstanceOf(Error);
@@ -419,7 +438,8 @@ describe('PositionsStore Integration', () => {
 				createMockContractResults(largeValue, largeValue, largeValue)
 			);
 
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 
 			expect(positions.earnPositions[0]!.deposit).toBe(largeValue);
 		});
@@ -430,14 +450,11 @@ describe('PositionsStore Integration', () => {
 
 			mockReadContracts.mockResolvedValue(createMockContractResults(100n, 0n, 0n));
 
-			// Fire multiple fetches rapidly
-			const promises = [
-				positions.fetchEarnPositions(),
-				positions.fetchEarnPositions(),
-				positions.fetchEarnPositions()
-			];
-
-			await Promise.all(promises);
+			// Fire multiple refreshes rapidly
+			positions.refresh();
+			positions.refresh();
+			positions.refresh();
+			await settled();
 
 			// Should complete without errors
 			expect(positions.earnLoading).toBe(false);
@@ -451,14 +468,15 @@ describe('PositionsStore Integration', () => {
 			// Throw a non-Error value
 			mockReadContracts.mockRejectedValueOnce('string error');
 
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 
 			expect(positions.earnError).toBeInstanceOf(Error);
 			expect(positions.earnError?.message).toBe('Failed to fetch earn positions');
 		});
 	});
 
-	describe('watchEarnPositions', () => {
+	describe('keepFresh', () => {
 		const ADDRESS = '0x1234567890abcdef1234567890abcdef12345678' as const;
 
 		beforeEach(() => {
@@ -474,8 +492,9 @@ describe('PositionsStore Integration', () => {
 			const { positions } = await import('#lib/stores/account/positions.svelte.js');
 			const { BLOCK_TIME_MS } = await import('#lib/utils/timing.js');
 			mockReadContracts.mockResolvedValue(createMockContractResults(100n, 0n, 0n));
-			await positions.fetchEarnPositions();
-			const stop = positions.watchEarnPositions();
+			positions.refresh();
+			await settled();
+			const stop = positions.keepFresh();
 
 			// A liquidation halves the deposit and pays it collateral, by someone else's transaction
 			mockReadContracts.mockResolvedValue(createMockContractResults(50n, 7n, 0n));
@@ -498,8 +517,9 @@ describe('PositionsStore Integration', () => {
 			const { positions } = await import('#lib/stores/account/positions.svelte.js');
 			const { BLOCK_TIME_MS } = await import('#lib/utils/timing.js');
 			mockReadContracts.mockResolvedValue(createMockContractResults(100n, 0n, 0n));
-			await positions.fetchEarnPositions();
-			const stop = positions.watchEarnPositions();
+			positions.refresh();
+			await settled();
+			const stop = positions.keepFresh();
 
 			// The next read is slow to land
 			mockReadContracts.mockClear();
@@ -519,9 +539,10 @@ describe('PositionsStore Integration', () => {
 			const { positions } = await import('#lib/stores/account/positions.svelte.js');
 			const { BLOCK_TIME_MS } = await import('#lib/utils/timing.js');
 			mockReadContracts.mockRejectedValue(new Error('RPC down'));
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 			expect(positions.earnError?.message).toBe('RPC down');
-			const stop = positions.watchEarnPositions();
+			const stop = positions.keepFresh();
 
 			mockReadContracts.mockClear();
 			mockReadContracts.mockImplementation(() => new Promise(() => {}));
@@ -538,7 +559,7 @@ describe('PositionsStore Integration', () => {
 			const { positions } = await import('#lib/stores/account/positions.svelte.js');
 			const { BLOCK_TIME_MS } = await import('#lib/utils/timing.js');
 
-			const stop = positions.watchEarnPositions();
+			const stop = positions.keepFresh();
 			await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS);
 
 			expect(mockReadContracts).not.toHaveBeenCalled();
@@ -554,7 +575,8 @@ describe('PositionsStore Integration', () => {
 			const { positions } = await import('#lib/stores/account/positions.svelte.js');
 			const { invalidate } = await import('#lib/query/invalidation.js');
 			mockReadContracts.mockResolvedValue(createMockContractResults(100n, 0n, 0n));
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 
 			mockReadContracts.mockResolvedValue(createMockContractResults(250n, 0n, 0n));
 			await invalidate(['earn']);
@@ -577,7 +599,8 @@ describe('PositionsStore Integration', () => {
 			const { positions } = await import('#lib/stores/account/positions.svelte.js');
 			const { invalidate } = await import('#lib/query/invalidation.js');
 			mockReadContracts.mockResolvedValue(createMockContractResults(100n, 0n, 0n));
-			await positions.fetchEarnPositions();
+			positions.refresh();
+			await settled();
 			mockReadContracts.mockClear();
 
 			await invalidate(['loans', 'balances']);

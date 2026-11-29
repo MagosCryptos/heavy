@@ -19,7 +19,6 @@ function clearMethods(store: object): string[] {
 
 /** Stores with a way to clear that hold nothing of the account's, and why */
 const NOT_THE_ACCOUNTS: Record<string, string> = {
-	protocolStats: 'the protocol’s figures, the same for every account',
 	subgraphHealth: 'whether the subgraph is up, not what it says about the account'
 };
 
@@ -42,7 +41,6 @@ describe('the stores that hold the account’s data', () => {
 				'governance',
 				'legacy',
 				'positions',
-				'protocolStats',
 				'sbold',
 				'subgraphHealth',
 				'troves',

@@ -53,9 +53,9 @@ let sbold: Record<string, unknown> = {};
 let airdropOn = false;
 let fetchAirdropVaults: ReturnType<typeof vi.fn>;
 let stopWatching: ReturnType<typeof vi.fn<() => void>>;
-let watchLiveData: ReturnType<typeof vi.fn<() => () => void>>;
+let keepLiveFresh: ReturnType<typeof vi.fn<() => () => void>>;
 let stopWatchingDeposits: ReturnType<typeof vi.fn<() => void>>;
-let watchEarnPositions: ReturnType<typeof vi.fn<() => () => void>>;
+let keepDepositsFresh: ReturnType<typeof vi.fn<() => () => void>>;
 let earnPositions: EarnPosition[] = [];
 let cleanup: (() => void) | null = null;
 
@@ -105,7 +105,7 @@ beforeEach(() => {
 	sboldOn = false;
 	yboldOn = false;
 	sbold = {
-		fetchStats: vi.fn(),
+		refreshStats: vi.fn(),
 		apr: null,
 		totalBold: null,
 		statsLoading: false
@@ -114,9 +114,9 @@ beforeEach(() => {
 	figuresLoading = false;
 	bracketsLoading = false;
 	stopWatching = vi.fn<() => void>();
-	watchLiveData = vi.fn<() => () => void>(() => stopWatching);
+	keepLiveFresh = vi.fn<() => () => void>(() => stopWatching);
 	stopWatchingDeposits = vi.fn<() => void>();
-	watchEarnPositions = vi.fn<() => () => void>(() => stopWatchingDeposits);
+	keepDepositsFresh = vi.fn<() => () => void>(() => stopWatchingDeposits);
 	earnPositions = [];
 
 	airdropOn = false;
@@ -145,8 +145,8 @@ beforeEach(() => {
 						return earnPositions;
 					},
 					earnLoading: false,
-					fetchEarnPositions: vi.fn(),
-					watchEarnPositions: () => watchEarnPositions(),
+					refresh: vi.fn(),
+					keepFresh: () => keepDepositsFresh(),
 					clear: vi.fn()
 				},
 				prices: {
@@ -180,8 +180,8 @@ beforeEach(() => {
 					},
 					addTrove: vi.fn(),
 					loading: false,
-					fetchTroves: vi.fn(),
-					watchLiveData: () => watchLiveData(),
+					refresh: vi.fn(),
+					keepLiveFresh: () => keepLiveFresh(),
 					clear: vi.fn()
 				},
 				protocolStats: {
@@ -207,13 +207,13 @@ beforeEach(() => {
 							totalActiveTroves: 3
 						};
 					},
-					fetchStats: vi.fn()
+					refresh: vi.fn()
 				},
 				liquityStats: {
 					get stats() {
 						return stats;
 					},
-					fetchStats: vi.fn(),
+					refresh: vi.fn(),
 					getAvgInterestRate: () => null,
 					getSpApy: () => null,
 					getSpApy7d: () => null
@@ -372,7 +372,7 @@ describe('dashboard deposit cards', () => {
 		'reads the deposits again while it shows them, and stops when it is left',
 		async () => {
 			await mountPage();
-			expect(watchEarnPositions).toHaveBeenCalledTimes(1);
+			expect(keepDepositsFresh).toHaveBeenCalledTimes(1);
 			expect(stopWatchingDeposits).not.toHaveBeenCalled();
 
 			cleanup?.();
@@ -389,7 +389,7 @@ describe('dashboard loan cards', () => {
 		'reads the loans’ figures again once a block while it shows them, and stops when it is left',
 		async () => {
 			await mountPage();
-			expect(watchLiveData).toHaveBeenCalledTimes(1);
+			expect(keepLiveFresh).toHaveBeenCalledTimes(1);
 			expect(stopWatching).not.toHaveBeenCalled();
 
 			cleanup?.();
@@ -607,7 +607,7 @@ describe('dashboard earn table: vaults and external yield', () => {
 			Object.assign(sbold, { apr: 6.2, totalBold: 2_500_000n * WAD });
 			const target = await mountPage();
 
-			expect(sbold.fetchStats).toHaveBeenCalled();
+			expect(sbold.refreshStats).toHaveBeenCalled();
 			const sboldRow = row(target, 'sBOLD Vault');
 			expect(cells(sboldRow).slice(1, 4)).toEqual(['6.2%', '4.6%', '$2.5M']);
 			// The pool rows above show the current APR; the vault's is an average

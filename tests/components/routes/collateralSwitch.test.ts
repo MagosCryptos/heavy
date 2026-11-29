@@ -114,12 +114,12 @@ describe('switching collateral on a form that stays mounted', () => {
 					safetyMode: { getBranchTotals: () => null },
 					protocolStats: {
 						bracketsLoading: false,
-						ensureLoaded: async () => {},
+						ensureLoaded: () => {},
 						bracketsError: null,
 						getDebtInFront: () => null,
 						getAverageInterestRate: () => null,
 						getRateChartData: () => [],
-						fetchStats: vi.fn()
+						refresh: vi.fn()
 					},
 					delegates: {
 						knownDelegatesLoading: false,
@@ -127,8 +127,8 @@ describe('switching collateral on a form that stays mounted', () => {
 						getKnownDelegatesForBranch: () => [
 							{ groupName: 'Steady', strategy: { address: DELEGATE_ADDRESS, name: '' } }
 						],
-						fetchDelegates: vi.fn().mockResolvedValue([delegate]),
-						fetchDelegate: vi.fn()
+						readDelegates: vi.fn().mockResolvedValue([delegate]),
+						readDelegate: vi.fn()
 					},
 					liquityStats: { ensureLoaded: vi.fn(), getAvgInterestRate: () => null }
 				}) satisfies StoresMock

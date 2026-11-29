@@ -142,7 +142,7 @@ describe('close loan tab', () => {
 						onContextChange: () => () => {}
 					},
 					prices: { getPrice: () => 2000 },
-					troves: { fetchLiveData: vi.fn() },
+					troves: { refreshLive: vi.fn() },
 					// The loan is on branch 1: another branch's totals say nothing about it
 					safetyMode: {
 						getBranchTotals: (branchId: number) => (branchId === 1 ? branchTotals : null)

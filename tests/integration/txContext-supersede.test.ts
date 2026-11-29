@@ -62,7 +62,7 @@ describe('txContext: a superseded run', () => {
 				listeners.add(cb);
 				return () => listeners.delete(cb);
 			},
-			fetchEthBalance: vi.fn()
+			refreshEthBalance: vi.fn()
 		};
 
 		vi.doMock('@wagmi/core', () => ({

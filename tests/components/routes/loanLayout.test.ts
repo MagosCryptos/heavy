@@ -104,7 +104,7 @@ let cleanup: (() => void) | null = null;
 let readSurplus: ReturnType<typeof vi.fn>;
 let readLeverable: ReturnType<typeof vi.fn>;
 let startFlow: ReturnType<typeof vi.fn>;
-let fetchLiveData: ReturnType<typeof vi.fn>;
+let refreshLive: ReturnType<typeof vi.fn>;
 
 // Mounting a route layout pulls the whole component tree.
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -147,7 +147,7 @@ describe('/loan: which loan it shows', () => {
 			failedEth,
 			indexedEth
 		];
-		fetchLiveData = vi.fn();
+		refreshLive = vi.fn();
 		vi.doMock(
 			'#lib/stores/index.js',
 			() =>
@@ -161,15 +161,15 @@ describe('/loan: which loan it shows', () => {
 						troves: all,
 						activeTroves: [openReth],
 						loading: false,
-						fetchTroves: vi.fn(),
-						watchLiveData: () => () => {},
-						fetchLiveData
+						refresh: vi.fn(),
+						keepLiveFresh: () => () => {},
+						refreshLive
 					},
 					prices: { getPrice: () => 3000, isStale: () => priceIsStale },
 					shutdown: { isBranchShutdown: () => false },
 					protocolStats: {
-						ensureLoaded: async () => {},
-						fetchStats: vi.fn(),
+						ensureLoaded: () => {},
+						refresh: vi.fn(),
 						getDebtInFront: () => null
 					}
 				}) satisfies StoresMock
@@ -201,7 +201,7 @@ describe('/loan: which loan it shows', () => {
 	it(
 		'says the loans couldn’t be loaded, with a retry, when the query fails',
 		async () => {
-			const fetchTroves = vi.fn();
+			const refresh = vi.fn();
 			vi.doMock(
 				'#lib/stores/index.js',
 				() =>
@@ -216,14 +216,14 @@ describe('/loan: which loan it shows', () => {
 							activeTroves: [],
 							loading: false,
 							error: new Error('subgraph unavailable'),
-							fetchTroves,
-							watchLiveData: () => () => {}
+							refresh,
+							keepLiveFresh: () => () => {}
 						},
 						prices: { getPrice: () => 3000, isStale: () => priceIsStale },
 						shutdown: { isBranchShutdown: () => false },
 						protocolStats: {
-							ensureLoaded: async () => {},
-							fetchStats: vi.fn(),
+							ensureLoaded: () => {},
+							refresh: vi.fn(),
 							getDebtInFront: () => null
 						}
 					}) satisfies StoresMock
@@ -233,11 +233,11 @@ describe('/loan: which loan it shows', () => {
 			expect(target.textContent).toContain("Your loans couldn't be loaded.");
 			expect(target.textContent).not.toContain('No loan found');
 
-			fetchTroves.mockClear();
+			refresh.mockClear();
 			[...target.querySelectorAll('button')]
 				.find((b) => b.textContent?.trim() === 'Retry')!
 				.click();
-			expect(fetchTroves).toHaveBeenCalledWith('0x1111111111111111111111111111111111111111');
+			expect(refresh).toHaveBeenCalledWith('0x1111111111111111111111111111111111111111');
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -361,7 +361,7 @@ describe('/loan: which loan it shows', () => {
 				.find((b) => b.textContent?.trim() === 'Retry')!
 				.click();
 
-			expect(fetchLiveData).toHaveBeenCalledTimes(1);
+			expect(refreshLive).toHaveBeenCalledTimes(1);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -715,15 +715,15 @@ describe('/loan: loans listed from the chain', () => {
 						error: null,
 						source: 'chain',
 						unlistedCount: 1,
-						fetchTroves: vi.fn(),
-						watchLiveData: () => () => {},
+						refresh: vi.fn(),
+						keepLiveFresh: () => () => {},
 						addTrove
 					},
 					prices: { getPrice: () => 3000, isStale: () => priceIsStale },
 					shutdown: { isBranchShutdown: () => false },
 					protocolStats: {
-						ensureLoaded: async () => {},
-						fetchStats: vi.fn(),
+						ensureLoaded: () => {},
+						refresh: vi.fn(),
 						getDebtInFront: () => null
 					}
 				}) satisfies StoresMock

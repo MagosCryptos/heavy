@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { settled } from '../../mocks/settled.js';
 
 const ACCOUNT_A = '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const ACCOUNT_B = '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
@@ -34,7 +35,7 @@ describe('TrovesStore account switching', () => {
 			graphQuery: mockGraphQuery
 		}));
 
-		// Live reads are exercised elsewhere; fetchTroves kicks one off without
+		// Live reads are exercised elsewhere; refresh kicks one off without
 		// awaiting it, so keep it inert here.
 		vi.doMock('#lib/internals/troves/troveData.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/troves/troveData.js')>()),
@@ -69,7 +70,8 @@ describe('TrovesStore account switching', () => {
 		const { troves } = await import('#lib/stores/account/troves.svelte.js');
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
-		await troves.fetchTroves(ACCOUNT_A);
+		troves.refresh(ACCOUNT_A);
+		await settled();
 		expect(troves.troves).toHaveLength(1);
 
 		// B's query is still in flight — A's loan must already be gone, because
@@ -80,12 +82,12 @@ describe('TrovesStore account switching', () => {
 				resolveB = resolve;
 			})
 		);
-		const pending = troves.fetchTroves(ACCOUNT_B);
+		troves.refresh(ACCOUNT_B);
 
 		expect(troves.troves).toHaveLength(0);
 
 		resolveB({ troves: [subgraphTrove('222')] });
-		await pending;
+		await settled();
 		expect(troves.troves.map((t) => t.troveId)).toEqual(['222']);
 	});
 
@@ -93,11 +95,13 @@ describe('TrovesStore account switching', () => {
 		const { troves } = await import('#lib/stores/account/troves.svelte.js');
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
-		await troves.fetchTroves(ACCOUNT_A);
+		troves.refresh(ACCOUNT_A);
+		await settled();
 		expect(troves.troves).toHaveLength(1);
 
 		mockGraphQuery.mockRejectedValueOnce(new Error('subgraph down'));
-		await troves.fetchTroves(ACCOUNT_B);
+		troves.refresh(ACCOUNT_B);
+		await settled();
 
 		// The old failure mode: error set, previous account's loan still on screen
 		// and still submittable, indefinitely.
@@ -109,7 +113,8 @@ describe('TrovesStore account switching', () => {
 		const { troves } = await import('#lib/stores/account/troves.svelte.js');
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
-		await troves.fetchTroves(ACCOUNT_A);
+		troves.refresh(ACCOUNT_A);
+		await settled();
 
 		let resolveAgain: (value: unknown) => void = () => {};
 		mockGraphQuery.mockReturnValueOnce(
@@ -117,25 +122,27 @@ describe('TrovesStore account switching', () => {
 				resolveAgain = resolve;
 			})
 		);
-		const pending = troves.fetchTroves(ACCOUNT_A.toLowerCase());
+		troves.refresh(ACCOUNT_A.toLowerCase());
 
 		expect(troves.troves).toHaveLength(1);
 
 		resolveAgain({ troves: [subgraphTrove('111')] });
-		await pending;
+		await settled();
 		expect(troves.troves).toHaveLength(1);
 	});
 
-	it('clear() forgets the borrower, so the next fetch starts empty', async () => {
+	it('clear() forgets the borrower, so the next refresh starts empty', async () => {
 		const { troves } = await import('#lib/stores/account/troves.svelte.js');
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
-		await troves.fetchTroves(ACCOUNT_A);
+		troves.refresh(ACCOUNT_A);
+		await settled();
 		troves.clear();
 		expect(troves.troves).toHaveLength(0);
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
-		await troves.fetchTroves(ACCOUNT_A);
+		troves.refresh(ACCOUNT_A);
+		await settled();
 		expect(troves.troves).toHaveLength(1);
 	});
 });

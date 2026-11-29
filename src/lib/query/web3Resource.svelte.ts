@@ -102,7 +102,7 @@ export class Web3Resource<T> extends QueryCore<T> {
 		});
 		$effect(() => void this.#follow(this.#wanted));
 		const tags = options.invalidatedBy;
-		if (tags) $effect(() => onInvalidate(tags, () => this.refresh()));
+		if (tags) $effect(() => onInvalidate(tags, () => this.#bringUpToDate()));
 		if (options.quoteBound) $effect(() => onInvalidate('quotes', () => this.#dropTerms()));
 	}
 
@@ -113,13 +113,18 @@ export class Web3Resource<T> extends QueryCore<T> {
 
 	/**
 	 * Read again for the inputs as they are, a figure that moves on its own
-	 * included: after a transaction, or once a block (`refreshEveryBlock`). A
-	 * read in progress that began after the latest transaction answers it.
-	 * Inputs that changed in this flush are followed first, so a refresh never
-	 * reads what they were, and a read that waits for typing to stop answers
-	 * it. Resolves once the read has landed or failed; never rejects.
+	 * included, without waiting: once a block (`refreshEveryBlock`), or as a
+	 * page asks. A read in progress that began after the latest transaction
+	 * answers it. Inputs that changed in this flush are followed first, so a
+	 * refresh never reads what they were, and a read that waits for typing to
+	 * stop answers it. A failure shows on `error`.
 	 */
-	refresh(): Promise<void> {
+	refresh(): void {
+		void this.#bringUpToDate();
+	}
+
+	// `refresh`, for the transaction that waits for what it reads (invalidation.ts)
+	#bringUpToDate(): Promise<unknown> {
 		return untrack(() => {
 			if (this.#follow(this.#wanted) || this.#waiting) return Promise.resolve();
 			return this.read();
@@ -131,7 +136,7 @@ export class Web3Resource<T> extends QueryCore<T> {
 	// typing to stop reads on its own
 	#dropTerms() {
 		this.drop();
-		void this.refresh();
+		this.refresh();
 	}
 
 	// Reads what the inputs name from now on, and on a new key reads it, or

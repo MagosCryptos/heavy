@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
 
-let governance: { userStateError: Error | null; fetchUserState: ReturnType<typeof vi.fn> };
+let governance: { userStateError: Error | null; refreshUserState: ReturnType<typeof vi.fn> };
 let cleanup: (() => void) | null = null;
 
 async function mountNotice() {
@@ -28,7 +28,7 @@ async function mountNotice() {
 
 beforeEach(() => {
 	vi.resetModules();
-	governance = { userStateError: null, fetchUserState: vi.fn() };
+	governance = { userStateError: null, refreshUserState: vi.fn() };
 	vi.doMock('#lib/stores/index.js', () => ({
 		governance,
 		wallet: { address: ACCOUNT, isConnected: true }
@@ -53,6 +53,6 @@ describe('StakeStateError', () => {
 		expect(target.textContent).not.toContain('Refresh the page');
 		[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Retry')!.click();
 
-		expect(governance.fetchUserState).toHaveBeenCalledWith(ACCOUNT);
+		expect(governance.refreshUserState).toHaveBeenCalledWith(ACCOUNT);
 	});
 });

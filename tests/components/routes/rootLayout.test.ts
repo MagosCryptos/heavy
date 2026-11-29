@@ -18,10 +18,10 @@ async function render() {
 	const starts = [
 		// Reconnects a remembered wallet, loading AppKit
 		vi.spyOn(stores.wallet, 'start').mockResolvedValue(),
-		vi.spyOn(stores.prices, 'startAutoRefresh').mockReturnValue(stop),
-		vi.spyOn(stores.pools, 'startAutoRefresh').mockReturnValue(stop),
-		vi.spyOn(stores.shutdown, 'startAutoRefresh').mockReturnValue(stop),
-		vi.spyOn(stores.safetyMode, 'startAutoRefresh').mockReturnValue(stop),
+		vi.spyOn(stores.prices, 'keepFresh').mockReturnValue(stop),
+		vi.spyOn(stores.pools, 'keepFresh').mockReturnValue(stop),
+		vi.spyOn(stores.shutdown, 'keepFresh').mockReturnValue(stop),
+		vi.spyOn(stores.safetyMode, 'keepFresh').mockReturnValue(stop),
 		vi.spyOn(stores.rpcHealth, 'startAutoRefresh').mockReturnValue(stop),
 		// Drops a stored RPC for another chain or far behind, and reloads
 		vi.spyOn(stores.dataSources, 'verifyStoredRpc').mockResolvedValue(),

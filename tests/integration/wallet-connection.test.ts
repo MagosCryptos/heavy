@@ -11,6 +11,7 @@
  * would never see AppKit connect a wallet.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { settled } from '../mocks/settled.js';
 
 // Use vi.hoisted to define mock state before mocks are hoisted
 const { mockAccountState, accountCallbacks, resetMockState } = vi.hoisted(() => {
@@ -217,7 +218,8 @@ describe('Wallet Connection Integration', () => {
 			const wallet = await loadWallet();
 			vi.mocked(getBalance).mockClear();
 
-			await wallet.fetchEthBalance();
+			wallet.refreshEthBalance();
+			await settled();
 
 			expect(getBalance).not.toHaveBeenCalled();
 			expect(wallet.ethBalance).toBeUndefined();
@@ -233,7 +235,8 @@ describe('Wallet Connection Integration', () => {
 
 			vi.mocked(getBalance).mockRejectedValueOnce(new Error('rpc down'));
 			vi.spyOn(console, 'error').mockImplementation(() => {});
-			await wallet.fetchEthBalance();
+			wallet.refreshEthBalance();
+			await settled();
 
 			expect(wallet.ethBalance).toBeUndefined();
 		});

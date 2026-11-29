@@ -52,7 +52,7 @@
 			return addresses.length > 0
 				? {
 						key: ['delegates', bid, addresses],
-						read: () => delegates.fetchDelegates(bid, addresses)
+						read: () => delegates.readDelegates(bid, addresses)
 					}
 				: null;
 		}

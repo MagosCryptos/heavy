@@ -13,6 +13,6 @@ export function delegateFigures(branchId: BranchId, address: Address) {
 	const manager = address.toLowerCase() as Address;
 	return {
 		key: ['delegate', branchId, manager],
-		read: () => delegates.fetchDelegate(branchId, manager)
+		read: () => delegates.readDelegate(branchId, manager)
 	};
 }

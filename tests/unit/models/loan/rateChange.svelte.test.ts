@@ -13,7 +13,7 @@ vi.mock('#lib/stores/index.js', () => ({
 	wallet,
 	prices: { getPrice: () => 2000 },
 	protocolStats: { getDebtInFront: () => null },
-	delegates: { fetchDelegate: vi.fn() },
+	delegates: { readDelegate: vi.fn() },
 	safetyMode: { getBranchTotals: () => null }
 }));
 vi.mock('#lib/models/loan/upfrontFee.svelte.js', () => ({

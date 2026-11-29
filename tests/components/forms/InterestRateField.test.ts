@@ -5,7 +5,7 @@ import InterestRateField from '#lib/components/forms/InterestRateField.svelte';
 // Mutable stats-store mock so tests can control the risk/avg/readout inputs.
 const { statsMock } = vi.hoisted(() => ({
 	statsMock: {
-		fetchStats: vi.fn(),
+		refresh: vi.fn(),
 		ensureLoaded: vi.fn(),
 		getDebtInFront: vi.fn(),
 		hasBrackets: false,
@@ -22,7 +22,7 @@ const WAD = 10n ** 18n;
 
 describe('InterestRateField', () => {
 	beforeEach(() => {
-		statsMock.fetchStats.mockReset();
+		statsMock.refresh.mockReset();
 		statsMock.ensureLoaded.mockReset();
 		statsMock.getDebtInFront.mockReset().mockReturnValue(null);
 		statsMock.hasBrackets = false;
@@ -252,7 +252,7 @@ describe('InterestRateField', () => {
 		// Asks once on mount (the store reads a failure again; the ask is
 		// untracked, so it can't loop)...
 		expect(statsMock.ensureLoaded).toHaveBeenCalledTimes(1);
-		expect(statsMock.fetchStats).not.toHaveBeenCalled();
+		expect(statsMock.refresh).not.toHaveBeenCalled();
 		// ...but says so, rather than degrading silently.
 		const error = target.querySelector('.stats-error');
 		expect(error).toBeTruthy();
@@ -263,7 +263,7 @@ describe('InterestRateField', () => {
 		retry.click();
 		flushSync();
 
-		expect(statsMock.fetchStats).toHaveBeenCalledTimes(1);
+		expect(statsMock.refresh).toHaveBeenCalledTimes(1);
 
 		unmount(component);
 	});

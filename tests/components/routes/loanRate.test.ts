@@ -176,14 +176,14 @@ describe('loan rate page', () => {
 						connect: vi.fn(),
 						onContextChange: () => () => {}
 					},
-					troves: { fetchLiveData: vi.fn() },
+					troves: { refreshLive: vi.fn() },
 					prices: { getPrice: () => ethPrice },
 					safetyMode: {
 						getBranchTotals: (branchId: number) => (branchId === totalsBranch ? branchTotals : null)
 					},
 					protocolStats: {
 						bracketsLoading: false,
-						ensureLoaded: async () => {},
+						ensureLoaded: () => {},
 						bracketsError: null,
 						// As the stats store does: the debt of brackets under the rate
 						// The rate is an 18-decimal fraction; the brackets here are percents
@@ -196,7 +196,7 @@ describe('loan rate page', () => {
 							},
 						getAverageInterestRate: () => null,
 						getRateChartData: () => [],
-						fetchStats: vi.fn()
+						refresh: vi.fn()
 					},
 					delegates: {
 						knownDelegatesLoading: false,
@@ -204,8 +204,8 @@ describe('loan rate page', () => {
 						getKnownDelegatesForBranch: () => [
 							{ groupName: 'Steady', strategy: { address: DELEGATE_ADDRESS, name: '' } }
 						],
-						fetchDelegates: vi.fn().mockResolvedValue([delegate]),
-						fetchDelegate: vi.fn().mockResolvedValue(delegate)
+						readDelegates: vi.fn().mockResolvedValue([delegate]),
+						readDelegate: vi.fn().mockResolvedValue(delegate)
 					}
 				}) satisfies StoresMock
 		);
@@ -308,7 +308,7 @@ describe('loan rate page', () => {
 				await settle();
 				const { delegates } = await import('#lib/stores/index.js');
 				// The modal reads it again too, and that read doesn't come back
-				vi.mocked(delegates.fetchDelegate).mockImplementation(() => new Promise(() => {}));
+				vi.mocked(delegates.readDelegate).mockImplementation(() => new Promise(() => {}));
 
 				clickButton(target, 'Delegate');
 				await tick();

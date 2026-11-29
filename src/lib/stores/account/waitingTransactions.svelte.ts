@@ -30,13 +30,14 @@ class WaitingTransactionsStore {
 	/** How many are waiting; 0 until a count lands */
 	count = $derived(this.#count.current ?? 0);
 
-	fetch(account: Address) {
-		return this.#count.readFor(account);
+	/** Count the account's waiting transactions again, without waiting */
+	refresh(account: Address): void {
+		this.#count.refresh(account);
 	}
 
 	/** Count again once a block, until the returned stop */
-	watch(): () => void {
-		return this.#count.refreshEvery(BLOCK_TIME_MS);
+	keepFresh(): () => void {
+		return this.#count.keepFresh(BLOCK_TIME_MS);
 	}
 
 	clear() {

@@ -150,7 +150,7 @@ describe('loan leverage page', () => {
 						onContextChange: () => () => {}
 					},
 					prices: { getPrice: () => livePrice, getRawPrice: () => rawPrice },
-					troves: { fetchLiveData: vi.fn() },
+					troves: { refreshLive: vi.fn() },
 					safetyMode: { getBranchTotals: () => branchTotals }
 				}) satisfies StoresMock
 		);

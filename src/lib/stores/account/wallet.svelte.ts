@@ -108,16 +108,16 @@ class WalletStore {
 	#follow(stack: WalletStack) {
 		const account = getAccount(stack.config);
 		this.#updateFromAccount(account);
-		// Fetch the balance for an account the config already reports (a
+		// Read the balance for an account the config already reports (a
 		// reconnect): a later onChange may never fire for it.
-		if (account.isConnected && account.address) this.fetchEthBalance();
+		if (account.isConnected && account.address) this.refreshEthBalance();
 
 		// Watch for account changes, for the app's lifetime (the store is a
 		// singleton)
 		watchAccount(stack.config, {
 			onChange: (account) => {
 				this.#updateFromAccount(account);
-				if (account.isConnected && account.address) this.fetchEthBalance();
+				if (account.isConnected && account.address) this.refreshEthBalance();
 			}
 		});
 	}
@@ -171,13 +171,9 @@ class WalletStore {
 		this.#balance.forget();
 	}
 
-	/**
-	 * Fetch ETH balance for connected address
-	 */
-	async fetchEthBalance() {
-		if (!this.address) return;
-
-		await this.#balance.readFor(this.address);
+	/** Read the connected account's ETH again, without waiting */
+	refreshEthBalance(): void {
+		if (this.address) this.#balance.refresh(this.address);
 	}
 }
 

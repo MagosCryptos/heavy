@@ -9,6 +9,9 @@
 //   cancelled and read again, so only the newest is applied. This holds
 //   whether or not a value is held, which query-core's own `cancelRefetch`
 //   doesn't: with none held, it joins.
+// - An ask is answered by the read it started or joined, or, once that one is
+//   replaced after a transaction, by the read that replaced it: whoever waits
+//   is never handed what was held before (`read`, `valueOf`).
 // - A deadline: a read that hasn't settled in `READ_TIMEOUT_MS` has failed,
 //   so a read that never settles can't hold every ask after it.
 // - One failure flag: `error` is the failure of the latest read that
@@ -59,19 +62,44 @@ interface Rules {
 	structuralSharing: boolean;
 }
 
+/**
+ * How an ask ended: a read that answers it landed or failed, or the key was
+ * emptied meanwhile, which a look at it tells (`settled`); or what was asked
+ * of the key changed, and the read for the old question was dropped
+ * (`superseded`)
+ */
+type Outcome = 'settled' | 'superseded';
+
+// What everyone waiting on one read waits for. A read that is replaced passes
+// it on: the outcome is then the replacement's
+interface Answer {
+	done: Promise<Outcome>;
+	settle: (outcome: Outcome) => void;
+	replaced: boolean;
+}
+
+function answer(): Answer {
+	let settle!: (outcome: Outcome) => void;
+	const done = new Promise<Outcome>((resolve) => (settle = resolve));
+	return { done, settle, replaced: false };
+}
+
 // The latest read of each key: which it is, when it began (as a count of
-// invalidations), for what input, and the failures in a row before it
+// invalidations), for what input, the failures in a row before it, and what
+// its askers wait for
 interface Read {
 	id: number;
 	invalidations: number;
 	input: unknown;
 	failures: number;
+	answer?: Answer;
 }
 const reads = new Map<string, Read>();
 let readIds = 0;
 
 // Ends a key's record: a read in progress is marked, so a failure it brings
-// later is not this key's, and the next failure is a first again
+// later is not this key's, and the next failure is a first again. Whoever
+// waits on it is let go by the reset that empties the key
 function dropRead(hash: string) {
 	const read = reads.get(hash);
 	if (read) read.id = ++readIds;
@@ -184,11 +212,33 @@ export abstract class QueryCore<T> {
 
 	/**
 	 * Read now, or join the read in progress, by the rules above. Resolves once
-	 * it has landed or failed; never rejects. Untracked, so an effect that
-	 * calls it subscribes to nothing the read takes (a debt read inside it).
+	 * a read that answers it has landed or failed, one that replaced the read it
+	 * joined included, or the key was emptied or asked something else
+	 * meanwhile; says which. Never rejects. Untracked, so an effect that calls it subscribes to nothing the
+	 * read takes (a debt read inside it).
 	 */
-	protected read(): Promise<void> {
+	protected read(): Promise<Outcome> {
 		return untrack(() => this.#readNow());
+	}
+
+	/**
+	 * The value a read that answers this ask brought, by `read`'s rules, for
+	 * the key being read when asked. Rejects with that read's failure, and when
+	 * the key was emptied or asked something else while it waited.
+	 */
+	protected async valueOf(): Promise<T> {
+		const target = this.#target;
+		if (!target) throw new Error(`Failed to ${this.#rules.label}: nothing is asked for`);
+		const outcome = await this.read();
+		if (outcome === 'superseded') {
+			throw new Error(`Failed to ${this.#rules.label}: asked something else meanwhile`);
+		}
+		const state = queryClient.getQueryCache().get(hashKey(target.key))?.state;
+		if (!state || state.status === 'pending') {
+			throw new Error(`Failed to ${this.#rules.label}: forgotten meanwhile`);
+		}
+		if (state.status === 'error') throw this.#asError(state.error);
+		return state.data as T;
 	}
 
 	/**
@@ -225,27 +275,51 @@ export abstract class QueryCore<T> {
 		};
 	}
 
-	async #readNow(): Promise<void> {
+	async #readNow(): Promise<Outcome> {
 		const target = this.#target;
-		if (!target) return;
+		if (!target) return 'settled';
 		const hash = hashKey(target.key);
 		const inProgress = queryClient.getQueryCache().get(hash)?.state.fetchStatus === 'fetching';
-		if (inProgress) {
-			const read = reads.get(hash);
-			const answers =
-				read !== undefined &&
-				read.invalidations === invalidationCount() &&
-				sameInput(read.input, target.input);
-			if (!answers) {
-				// Marked at once: the cancel settles later than its failure can
-				if (read) read.id = ++readIds;
-				await queryClient.cancelQueries({ queryKey: target.key, exact: true });
-				// By key: a resource's source that ran again meanwhile made a new
-				// target for the same key, and that key still has to be read
-				if (!this.#target || hashKey(this.#target.key) !== hash) return;
-			}
+		if (!inProgress) return this.#start(hash);
+		const read = reads.get(hash);
+		const sameQuestion = read !== undefined && sameInput(read.input, target.input);
+		if (sameQuestion && read.invalidations === invalidationCount()) {
+			return read.answer?.done ?? this.#start(hash);
 		}
-		await this.#observer.refetch({ cancelRefetch: false });
+		// Marked at once: the cancel settles later than its failure can, and
+		// the read's own end must not answer those who wait on it
+		const replaced = read?.answer;
+		if (replaced) replaced.replaced = true;
+		if (read) read.id = ++readIds;
+		await queryClient.cancelQueries({ queryKey: target.key, exact: true });
+		// By key: a resource's source that ran again meanwhile made a new
+		// target for the same key, and that key still has to be read
+		if (!this.#target || hashKey(this.#target.key) !== hash) {
+			replaced?.settle('superseded');
+			return 'superseded';
+		}
+		const outcome = this.#start(hash);
+		// Those who asked the same question wait for its replacement; those who
+		// asked another were answered by nothing
+		if (replaced) {
+			if (sameQuestion) void outcome.then(replaced.settle);
+			else replaced.settle('superseded');
+		}
+		return outcome;
+	}
+
+	// Starts a read of the key, which runs the read at once (query-core calls
+	// it as the fetch begins), so its record holds what its askers wait for
+	#start(hash: string): Promise<Outcome> {
+		const fetched = this.#observer.refetch({ cancelRefetch: false });
+		const read = reads.get(hash);
+		if (!read) return fetched.then(() => 'settled');
+		const started = answer();
+		read.answer = started;
+		void fetched.then(() => {
+			if (!started.replaced) started.settle('settled');
+		});
+		return started.done;
 	}
 
 	async #run(target: Target<T>, cancel: ReadContext): Promise<T> {

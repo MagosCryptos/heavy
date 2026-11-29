@@ -18,9 +18,9 @@ const never = () => new Promise<never>(() => {});
  *     #refreshes = new Web3Sequence();
  *
  *     refresh(account) {
- *       return this.#refreshes.run(async (step) => {
- *         await step(this.#initiatives.refresh());
- *         await step(this.#states.readFor(this.initiatives));
+ *       void this.#refreshes.run(async (step) => {
+ *         const initiatives = await step(this.#initiatives.freshValue(account));
+ *         await step(this.#states.freshValue(initiatives.map((i) => i.address)));
  *       });
  *     }
  */

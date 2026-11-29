@@ -6,17 +6,12 @@ import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { Web3Query } from '#lib/query/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
-/**
- * Whether a price came from the oracle (fresh), the fallback (stale), or
- * neither
- */
-type PriceStatus = 'fresh' | 'stale' | 'failed';
-
 /** What one branch's last price read found */
 interface PriceReading {
 	/** In 18 decimals; kept from the reading before when this one found none */
 	price: bigint | undefined;
-	status: PriceStatus;
+	/** Whether it came from the oracle (fresh), the fallback (stale), or neither */
+	status: 'fresh' | 'stale' | 'failed';
 	/** This read reported a new oracle failure (until one reports none) */
 	oracleFailed: boolean;
 	/** When the price was last the oracle's current one (ms) */
@@ -142,25 +137,15 @@ class PricesStore {
 	);
 
 	/**
-	 * Fetch price for a specific branch
+	 * Each branch's price as held, reading those not read yet (a read in
+	 * progress is joined), for a read that needs them: the safety status. A
+	 * price that couldn't be read at all is undefined.
 	 */
-	async fetchPrice(branchId: BranchId): Promise<PriceStatus> {
-		const reading = this.#readings[branchId];
-		if (!reading) return 'failed';
-		await reading.refresh();
-		return reading.current?.status ?? 'failed';
-	}
-
-	/**
-	 * Fetch all prices
-	 */
-	async fetchAllPrices() {
-		await Promise.all(this.#readings.map((reading) => reading.refresh()));
-	}
-
-	/** Read each price not read yet, or join its read in progress: for a read that needs them (the safety status) */
-	async ensureLoaded(): Promise<void> {
-		await Promise.all(this.#readings.map((reading) => reading.ensureLoaded()));
+	async loadedPrices(): Promise<Record<CollateralSymbol, bigint | undefined>> {
+		const readings = await Promise.all(this.#readings.map((reading) => reading.loadedValue()));
+		return Object.fromEntries(
+			BRANCHES.map((branch, i) => [branch.symbol, readings[i]?.price])
+		) as Record<CollateralSymbol, bigint | undefined>;
 	}
 
 	/**
@@ -182,9 +167,9 @@ class PricesStore {
 		return this.prices[symbol];
 	}
 
-	/** Read the prices again once a block: every form's risk is figured from them */
-	startAutoRefresh(): () => void {
-		const stops = this.#readings.map((reading) => reading.refreshEvery(BLOCK_TIME_MS));
+	/** Read the prices again once a block: every form's risk is figured from them. Returns the stop */
+	keepFresh(): () => void {
+		const stops = this.#readings.map((reading) => reading.keepFresh(BLOCK_TIME_MS));
 		return () => stops.forEach((stop) => stop());
 	}
 }

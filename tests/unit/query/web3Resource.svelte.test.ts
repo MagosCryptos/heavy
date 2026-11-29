@@ -850,7 +850,8 @@ describe('Web3Resource', () => {
 				keepWhileLoading: true
 			});
 			await settle();
-			await value.refresh();
+			value.refresh();
+			await settle();
 
 			// Shown while the new key loads, and still not that key's
 			set(2);

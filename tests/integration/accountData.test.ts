@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { settled } from '../mocks/settled.js';
 
 /**
  * What the stores hold for one account, across a switch or a disconnect.
- * Nothing cleared the governance state, and the earn pages fetched on mount
+ * Nothing cleared the governance state, and the earn pages read on mount
  * only, so /stake and /earn kept showing the previous account's stake and
  * deposits.
  */
@@ -103,13 +104,16 @@ async function loadStoresFor(address: `0x${string}`) {
 		stakedOffset: 0n,
 		allocations: []
 	});
-	await stores.governance.fetchUserState(address);
+	stores.governance.refreshUserState(address);
+	await settled();
 	readEarnPositions.mockResolvedValue([
 		{ branchId: 0, symbol: 'ETH', deposit: 5n, initialDeposit: 5n, collGain: 0n, yieldGain: 0n }
 	]);
-	await stores.positions.fetchEarnPositions();
+	stores.positions.refresh();
+	await settled();
 	getSboldPosition.mockResolvedValue({ sboldBalance: 7n, boldValue: 7n });
-	await stores.sbold.fetchPosition();
+	stores.sbold.refreshPosition();
+	await settled();
 	readLegacyPositions.mockResolvedValue({
 		branches: [],
 		troves: [],
@@ -117,11 +121,12 @@ async function loadStoresFor(address: `0x${string}`) {
 		stake: { staked: 5n, allocated: 0n, votedInitiatives: [], allocationsKnown: true },
 		boldBalance: 0n
 	});
-	await stores.legacy.fetch(A);
+	stores.legacy.refresh(A);
+	await settled();
 	// A read of the deposits is under way
 	readEarnPositions.mockReturnValue(new Promise(() => {}));
-	void stores.positions.fetchEarnPositions();
-	void stores.troves.fetchTroves(address);
+	stores.positions.refresh();
+	stores.troves.refresh(address);
 	// Everything is A's, so a test that sees it gone saw it dropped
 	expect(stores.positions.earnPositions).toHaveLength(1);
 	// Read again, with A's deposits on screen: not a spinner's loading, but

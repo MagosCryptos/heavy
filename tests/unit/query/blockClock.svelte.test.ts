@@ -51,7 +51,7 @@ describe('the block clock', () => {
 		});
 		watch(tick);
 		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
-		stops.push(query.refreshEvery(BLOCK_TIME_MS));
+		stops.push(query.keepFresh(BLOCK_TIME_MS));
 		expect(value).toHaveBeenCalledTimes(1);
 
 		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);

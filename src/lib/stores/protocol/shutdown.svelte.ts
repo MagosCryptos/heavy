@@ -86,13 +86,6 @@ class ShutdownStore {
 	branchNamesInShutdown = $derived(this.branchesInShutdown.map((b) => b.symbol).join(', '));
 
 	/**
-	 * Fetch shutdownTime for all branches
-	 */
-	fetchShutdownStatus(): Promise<void> {
-		return this.#statuses.refresh();
-	}
-
-	/**
 	 * Get shutdown status for a specific branch
 	 */
 	getBranchStatus(branchId: BranchId): BranchShutdownStatus | undefined {
@@ -108,9 +101,9 @@ class ShutdownStore {
 		return this.getBranchStatus(branchId)?.isShutdown ?? false;
 	}
 
-	/** Read the shutdown status again once a block (the reference frontend's interval too) */
-	startAutoRefresh(): () => void {
-		return this.#statuses.refreshEvery(BLOCK_TIME_MS);
+	/** Read the shutdown status again once a block (the reference frontend's interval too). Returns the stop */
+	keepFresh(): () => void {
+		return this.#statuses.keepFresh(BLOCK_TIME_MS);
 	}
 }
 

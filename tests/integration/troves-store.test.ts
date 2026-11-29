@@ -5,6 +5,7 @@ import { graphQuery } from '#lib/internals/graphql/index.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
 import type { Trove, TrovesByAccountResponse } from '#lib/internals/graphql/index.js';
 import { parse, print } from 'graphql';
+import { settled } from '../mocks/settled.js';
 
 // Mock the graphql client
 vi.mock('#lib/internals/graphql/index.js', async (importOriginal) => {
@@ -139,13 +140,14 @@ const mockRedeemedTrove: Trove = {
 const BORROWER = '0xabc123';
 
 /**
- * The account's loans as the subgraph lists them, through fetchTroves. Unless
- * `live` is false it waits for the first live read, which fetchTroves starts
- * and doesn't wait for: set what the live mocks say before.
+ * The account's loans as the subgraph lists them, through refresh. Unless
+ * `live` is false it waits for the first live read, which refresh starts and
+ * the listing doesn't wait for: set what the live mocks say before.
  */
 async function loadLoans(rows: Trove[], live = true) {
 	vi.mocked(graphQuery).mockResolvedValueOnce({ troves: rows });
-	await troves.fetchTroves(BORROWER);
+	troves.refresh(BORROWER);
+	await settled();
 	if (live && rows.some((t) => isLiveTroveStatus(t.status))) {
 		await vi.waitFor(() => expect(troves.troves.map((t) => t.figures)).not.toContain('indexed'));
 	}
@@ -183,14 +185,15 @@ describe('TrovesStore', () => {
 		});
 	});
 
-	describe('fetchTroves', () => {
+	describe('refresh', () => {
 		it('fetches troves for a borrower address', async () => {
 			const mockResponse: TrovesByAccountResponse = {
 				troves: [mockTrove]
 			};
 			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			expect(graphQuery).toHaveBeenCalledWith(expect.anything(), {
 				borrower: '0xabc123'
@@ -207,7 +210,8 @@ describe('TrovesStore', () => {
 			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [stranger, mockTrove] });
 			const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			expect(troves.rawTroves).toEqual([mockTrove]);
 			expect(troves.troves.map((t) => t.troveId)).toEqual([mockTrove.troveId]);
@@ -221,7 +225,8 @@ describe('TrovesStore', () => {
 		it('asks for the troves the account lost to liquidation too', async () => {
 			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [] });
 
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			const document = parse(vi.mocked(graphQuery).mock.calls.at(-1)![0] as string);
 			const where = print(document).replace(/\s+/g, ' ');
@@ -234,7 +239,8 @@ describe('TrovesStore', () => {
 			const mockResponse: TrovesByAccountResponse = { troves: [] };
 			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
-			await troves.fetchTroves('0xABC123DEF');
+			troves.refresh('0xABC123DEF');
+			await settled();
 
 			expect(graphQuery).toHaveBeenCalledWith(expect.anything(), {
 				borrower: '0xabc123def'
@@ -248,11 +254,11 @@ describe('TrovesStore', () => {
 			});
 			vi.mocked(graphQuery).mockReturnValueOnce(promise);
 
-			const fetchPromise = troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
 			expect(troves.loading).toBe(true);
 
 			resolveRequest!({ troves: [] });
-			await fetchPromise;
+			await settled();
 
 			expect(troves.loading).toBe(false);
 		});
@@ -272,10 +278,11 @@ describe('TrovesStore', () => {
 				missing: 0
 			}));
 
-			const fetchA = troves.fetchTroves('0xaaa');
-			await troves.fetchTroves('0xbbb');
+			troves.refresh('0xaaa');
+			troves.refresh('0xbbb');
+			await settled();
 			releaseA({ troves: [{ ...mockTrove, id: 'a-1', troveId: '1' }] });
-			await fetchA;
+			await settled();
 
 			expect(troves.rawTroves.map((t) => t.id)).toEqual(['b-1']);
 		});
@@ -284,7 +291,8 @@ describe('TrovesStore', () => {
 			const error = new Error('Network error');
 			vi.mocked(graphQuery).mockRejectedValueOnce(error);
 
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			expect(troves.error).toEqual(error);
 			expect(troves.loading).toBe(false);
@@ -294,12 +302,14 @@ describe('TrovesStore', () => {
 		it('clears previous error on new fetch', async () => {
 			// First fetch fails
 			vi.mocked(graphQuery).mockRejectedValueOnce(new Error('Failed'));
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 			expect(troves.error).not.toBe(null);
 
 			// Second fetch succeeds
 			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [] });
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			expect(troves.error).toBe(null);
 		});
@@ -310,7 +320,8 @@ describe('TrovesStore', () => {
 			const mockResponse: TrovesByAccountResponse = { troves: [mockTrove] };
 			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			const formatted = troves.troves[0];
 			expect(formatted!.collateralSymbol).toBe('ETH'); // Mapped from index 0
@@ -323,7 +334,8 @@ describe('TrovesStore', () => {
 			const mockResponse: TrovesByAccountResponse = { troves: [mockTrove] };
 			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			// 5% = 50000000000000000 / 1e18 * 100
 			expect(troves.troves[0]!.interestRatePercent).toBeCloseTo(5, 1);
@@ -403,7 +415,7 @@ describe('TrovesStore', () => {
 			);
 			await loadLoans([mockTrove]);
 
-			const stop = troves.watchLiveData();
+			const stop = troves.keepLiveFresh();
 			const watched = blockTicks.at(-1)!;
 
 			// Redeemed meanwhile
@@ -425,7 +437,7 @@ describe('TrovesStore', () => {
 				latestTroveData(10_000000000000000000000n, 5000000000000000000n)
 			);
 			await loadLoans([mockTrove]);
-			const stop = troves.watchLiveData();
+			const stop = troves.keepLiveFresh();
 			const watched = blockTicks.at(-1)!;
 			mockGetLatestTroveData.mockClear();
 			let land!: () => void;
@@ -505,7 +517,8 @@ describe('TrovesStore', () => {
 				await loadLoans([mockTrove]);
 				mockGetLatestTroveData.mockRejectedValue(new Error('429'));
 
-				await troves.fetchLiveData();
+				troves.refreshLive();
+				await settled();
 
 				expect(troves.troves[0]!.debt).toBe(10_500n * 10n ** 18n);
 				expect(troves.troves[0]!.figures).toBe('failed');
@@ -518,7 +531,8 @@ describe('TrovesStore', () => {
 					latestTroveData(9_000n * 10n ** 18n, 5n * 10n ** 18n)
 				);
 
-				await troves.fetchLiveData();
+				troves.refreshLive();
+				await settled();
 
 				expect(troves.troves[0]!.figures).toBe('live');
 				expect(troves.troves[0]!.debt).toBe(9_000n * 10n ** 18n);
@@ -535,7 +549,8 @@ describe('TrovesStore', () => {
 					return latestTroveData(11_000n * 10n ** 18n, 5n * 10n ** 18n);
 				});
 
-				await troves.fetchLiveData();
+				troves.refreshLive();
+				await settled();
 
 				const [first, other] = troves.troves;
 				expect([first!.figures, first!.debt]).toEqual(['live', 11_000n * 10n ** 18n]);
@@ -550,7 +565,8 @@ describe('TrovesStore', () => {
 				expect(troves.troves[0]!.status).toBe('closed');
 				mockGetLatestTroveData.mockRejectedValue(new Error('429'));
 
-				await troves.fetchLiveData();
+				troves.refreshLive();
+				await settled();
 
 				expect(troves.troves[0]!.status).toBe('closed');
 			});
@@ -575,12 +591,14 @@ describe('TrovesStore', () => {
 			mockGetLatestTroveData.mockResolvedValue(latestTroveData(1n, 1n));
 			await loadLoans([mockTrove]);
 			mockGetLatestTroveData.mockRejectedValue(new Error('429'));
-			await troves.fetchLiveData();
+			troves.refreshLive();
+			await settled();
 			expect(Object.keys(troves.reads)).toHaveLength(1);
 			expect(Object.keys(troves.failed)).toHaveLength(1);
 
 			await loadLoans([mockClosedTrove]);
-			await troves.fetchLiveData();
+			troves.refreshLive();
+			await settled();
 
 			expect(troves.reads).toEqual({});
 			expect(troves.failed).toEqual({});
@@ -590,10 +608,11 @@ describe('TrovesStore', () => {
 			mockGetLatestTroveData.mockResolvedValue(latestTroveData(1n, 1n));
 			await loadLoans([mockTrove]);
 			mockGetLatestTroveData.mockRejectedValue(new Error('429'));
-			await troves.fetchLiveData();
+			troves.refreshLive();
+			await settled();
 			vi.mocked(graphQuery).mockReturnValueOnce(new Promise(() => {}));
 
-			void troves.fetchTroves('0xbbb');
+			troves.refresh('0xbbb');
 
 			expect(troves.reads).toEqual({});
 			expect(troves.failed).toEqual({});
@@ -671,7 +690,7 @@ describe('TrovesStore', () => {
 	describe('live batch membership', () => {
 		// The rate form picks its submit path from isInBatch. After a confirmed
 		// join or removal the subgraph keeps reporting the old membership until it
-		// indexes the event, and the post-transaction refresh is fetchLiveData —
+		// indexes the event, and the post-transaction refresh is refreshLive —
 		// so without a live read the next submit takes the wrong path and reverts.
 		const batchedTrove: Trove = {
 			...mockTrove,
@@ -760,7 +779,8 @@ describe('TrovesStore', () => {
 			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [mockTrove] });
 			mockFindUnindexed.mockResolvedValue(found([unindexedTrove]));
 
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			expect(mockFindUnindexed).toHaveBeenCalledWith('0xabc123', [mockTrove], []);
 			expect(troves.troves.map((t) => t.troveId)).toEqual([mockTrove.troveId, '777']);
@@ -773,7 +793,8 @@ describe('TrovesStore', () => {
 			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [mockTrove] });
 			mockFindUnindexed.mockResolvedValue(found([], 2));
 
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			expect(troves.troves).toHaveLength(1);
 			expect(troves.unindexedCount).toBe(0);
@@ -786,12 +807,12 @@ describe('TrovesStore', () => {
 			let finish!: (value: ReturnType<typeof found>) => void;
 			mockFindUnindexed.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 
-			const fetching = troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
 			await vi.waitFor(() => expect(troves.troves).toHaveLength(1));
 			expect(troves.loading).toBe(true);
 
 			finish(found([unindexedTrove]));
-			await fetching;
+			await settled();
 
 			expect(troves.troves).toHaveLength(2);
 			expect(troves.loading).toBe(false);
@@ -800,20 +821,22 @@ describe('TrovesStore', () => {
 		it('keeps them through a refresh while it checks again, and drops them once the subgraph lists them', async () => {
 			vi.mocked(graphQuery).mockResolvedValue({ troves: [mockTrove] });
 			mockFindUnindexed.mockResolvedValue(found([unindexedTrove]));
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			let finish!: (value: ReturnType<typeof found>) => void;
 			mockFindUnindexed.mockReturnValue(new Promise((resolve) => (finish = resolve)));
-			const refreshing = troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
 			await vi.waitFor(() => expect(mockFindUnindexed).toHaveBeenCalledTimes(2));
 			expect(troves.troves.map((t) => t.troveId)).toEqual([mockTrove.troveId, '777']);
 
 			// The subgraph has caught up
 			finish(found([]));
-			await refreshing;
+			await settled();
 			vi.mocked(graphQuery).mockResolvedValue({ troves: [mockTrove, unindexedTrove] });
 			mockFindUnindexed.mockResolvedValue(found([]));
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			expect(troves.troves.map((t) => t.troveId)).toEqual([mockTrove.troveId, '777']);
 			expect(troves.unindexedCount).toBe(0);
@@ -831,7 +854,7 @@ describe('TrovesStore', () => {
 				return latestTroveData(1n, 1n);
 			});
 
-			void troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
 			await vi.waitFor(() => expect(troves.troves).toHaveLength(2));
 			await vi.waitFor(() => expect(troves.loading).toBe(false));
 			release();
@@ -840,15 +863,18 @@ describe('TrovesStore', () => {
 		});
 
 		// Two effects ask for the same account's loans at once
-		it('checks the chain once for two fetches of the same account', async () => {
+		it('checks the chain once for two refreshes of the same account', async () => {
 			vi.mocked(graphQuery).mockResolvedValue({ troves: [mockTrove] });
 			mockFindUnindexed.mockResolvedValue(found([unindexedTrove]));
 			mockGetLatestTroveData.mockResolvedValue(latestTroveData(1n, 1n));
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 			await vi.waitFor(() => expect(troves.troves.map((t) => t.figures)).toEqual(['live', 'live']));
 			mockFindUnindexed.mockClear();
 
-			await Promise.all([troves.fetchTroves('0xabc123'), troves.fetchTroves('0xabc123')]);
+			troves.refresh('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			expect(mockFindUnindexed).toHaveBeenCalledTimes(1);
 		});
@@ -856,20 +882,53 @@ describe('TrovesStore', () => {
 		it('keeps the loans it found when a later check can’t read the chain', async () => {
 			vi.mocked(graphQuery).mockResolvedValue({ troves: [mockTrove] });
 			mockFindUnindexed.mockResolvedValueOnce(found([unindexedTrove]));
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 			mockFindUnindexed.mockRejectedValueOnce(new Error('rpc down'));
 
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			expect(troves.troves.map((t) => t.troveId)).toEqual([mockTrove.troveId, '777']);
 			expect(troves.unindexedCount).toBe(1);
+		});
+
+		// The live read the refresh joins began before the first check found the
+		// loan, so it cannot have read it: the loans a failed check leaves shown
+		// are read again once it lands, as a check that found them would have
+		it('reads the live figures of the loans it found again when a later check can’t read the chain', async () => {
+			vi.mocked(graphQuery).mockResolvedValue({ troves: [mockTrove] });
+			mockFindUnindexed
+				.mockResolvedValueOnce(found([unindexedTrove]))
+				.mockRejectedValueOnce(new Error('rpc down'));
+			let release!: () => void;
+			const gate = new Promise<void>((resolve) => (release = resolve));
+			mockGetLatestTroveData.mockImplementation(async (_branch: number, id: bigint) => {
+				if (id === BigInt(mockTrove.troveId)) await gate;
+				return latestTroveData(1n, 1n);
+			});
+			troves.refresh('0xabc123');
+			await vi.waitFor(() => expect(troves.troves).toHaveLength(2));
+			await vi.waitFor(() => expect(troves.loading).toBe(false));
+
+			troves.refresh('0xabc123');
+			await vi.waitFor(() => expect(mockFindUnindexed).toHaveBeenCalledTimes(2));
+			await vi.waitFor(() => expect(troves.loading).toBe(false));
+			expect(troves.troves.map((t) => [t.troveId, t.figures])).toEqual([
+				[mockTrove.troveId, 'indexed'],
+				['777', 'indexed']
+			]);
+			release();
+
+			await vi.waitFor(() => expect(troves.troves.map((t) => t.figures)).toEqual(['live', 'live']));
 		});
 
 		it('leaves the subgraph’s answer as it was when the chain can’t be read', async () => {
 			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [mockTrove] });
 			mockFindUnindexed.mockRejectedValue(new Error('rpc down'));
 
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			expect(troves.troves).toHaveLength(1);
 			expect(troves.error).toBe(null);
@@ -879,14 +938,17 @@ describe('TrovesStore', () => {
 		it('forgets them for another account and on clear()', async () => {
 			vi.mocked(graphQuery).mockResolvedValue({ troves: [mockTrove] });
 			mockFindUnindexed.mockResolvedValue(found([unindexedTrove]));
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			mockFindUnindexed.mockResolvedValue(found([]));
-			await troves.fetchTroves('0xdef456');
+			troves.refresh('0xdef456');
+			await settled();
 			expect(troves.troves.map((t) => t.troveId)).toEqual([mockTrove.troveId]);
 
 			mockFindUnindexed.mockResolvedValue(found([unindexedTrove]));
-			await troves.fetchTroves('0xdef456');
+			troves.refresh('0xdef456');
+			await settled();
 			troves.clear();
 			expect(troves.unindexedCount).toBe(0);
 		});
@@ -899,7 +961,8 @@ describe('TrovesStore', () => {
 			};
 			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			expect(troves.troves).toHaveLength(2);
 			expect(troves.activeTroves).toHaveLength(1);
@@ -916,7 +979,8 @@ describe('TrovesStore', () => {
 			};
 			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			expect(troves.activeTroves).toHaveLength(2);
 			expect(troves.activeTroves.map((t) => t.status).sort()).toEqual(['active', 'redeemed']);
@@ -928,7 +992,8 @@ describe('TrovesStore', () => {
 			};
 			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			expect(troves.totalDebt).toBe(BigInt(mockRedeemedTrove.debt));
 		});
@@ -947,7 +1012,8 @@ describe('TrovesStore', () => {
 			};
 			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 
 			// 10,000 + 5,000 = 15,000 BOLD (closed trove excluded)
 			expect(troves.totalDebt).toBe(BigInt('15000000000000000000000'));
@@ -959,7 +1025,8 @@ describe('TrovesStore', () => {
 			const mockResponse: TrovesByAccountResponse = { troves: [mockTrove] };
 			vi.mocked(graphQuery).mockResolvedValueOnce(mockResponse);
 
-			await troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
+			await settled();
 			expect(troves.rawTroves).toHaveLength(1);
 
 			troves.clear();
@@ -971,7 +1038,7 @@ describe('TrovesStore', () => {
 
 		it('stops the loading of the fetch it cancels', async () => {
 			vi.mocked(graphQuery).mockReturnValueOnce(new Promise(() => {}));
-			void troves.fetchTroves('0xabc123');
+			troves.refresh('0xabc123');
 			expect(troves.loading).toBe(true);
 
 			troves.clear();
@@ -1009,11 +1076,12 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 	// listing has landed reads at once (nothing young is held), and that read
 	// lands first
 	it('reads the live figures afresh once a block after a chain listing', async () => {
-		await troves.fetchTroves(OWNER);
+		troves.refresh(OWNER);
+		await settled();
 		expect(troves.activeTroves[0]!.debt).toBe(9000n * 10n ** 18n);
 
-		troves.watchLiveData();
-		await new Promise((resolve) => setTimeout(resolve, 0));
+		troves.keepLiveFresh();
+		await settled();
 		mockGetLatestTroveData.mockResolvedValue(latestTroveData(7000n * 10n ** 18n, 3n * 10n ** 18n));
 		blockTicks.at(-1)!.tick();
 
@@ -1023,23 +1091,26 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 	// The live read was the store's last say, and a listing whose reads were
 	// newer showed the older figures under them
 	it('shows a later chain listing over the live figures read before it', async () => {
-		await troves.fetchTroves(OWNER);
-		troves.watchLiveData();
-		await new Promise((resolve) => setTimeout(resolve, 0));
+		troves.refresh(OWNER);
+		await settled();
+		troves.keepLiveFresh();
+		await settled();
 		mockGetLatestTroveData.mockResolvedValue(latestTroveData(7000n * 10n ** 18n, 3n * 10n ** 18n));
 		blockTicks.at(-1)!.tick();
 		await vi.waitFor(() => expect(troves.activeTroves[0]!.debt).toBe(7000n * 10n ** 18n));
 
 		mockGetLatestTroveData.mockResolvedValue(latestTroveData(5000n * 10n ** 18n, 3n * 10n ** 18n));
-		await troves.fetchTroves(OWNER);
+		troves.refresh(OWNER);
+		await settled();
 
 		expect(troves.activeTroves[0]!.debt).toBe(5000n * 10n ** 18n);
 	});
 
 	it('reads the loans from the chain again after a transaction', async () => {
-		await troves.fetchTroves(OWNER);
-		const stop = troves.watchLiveData();
-		await new Promise((resolve) => setTimeout(resolve, 0));
+		troves.refresh(OWNER);
+		await settled();
+		const stop = troves.keepLiveFresh();
+		await settled();
 
 		mockGetLatestTroveData.mockResolvedValue(latestTroveData(6000n * 10n ** 18n, 3n * 10n ** 18n));
 		await invalidate(['loans']);
@@ -1050,7 +1121,8 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 
 	// It only set an error, and the account's loans vanished
 	it('lists the troves the chain finds, with their live figures, and counts the rest', async () => {
-		await troves.fetchTroves(OWNER);
+		troves.refresh(OWNER);
+		await settled();
 
 		expect(mockFindOwnerTroves).toHaveBeenCalledWith(OWNER);
 		expect(troves.error).toBeNull();
@@ -1072,17 +1144,20 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 	// The listing read each trove to build its row; the live figures are those
 	// reads, not a second round of them
 	it('reads each trove once', async () => {
-		await troves.fetchTroves(OWNER);
+		troves.refresh(OWNER);
+		await settled();
 
 		expect(mockGetLatestTroveData).toHaveBeenCalledTimes(1);
 		expect(troves.activeTroves[0]!.figures).toBe('live');
 	});
 
 	it('keeps the first read’s figures when a later live read fails', async () => {
-		await troves.fetchTroves(OWNER);
+		troves.refresh(OWNER);
+		await settled();
 		mockGetLatestTroveData.mockRejectedValue(new Error('RPC unavailable'));
 
-		await troves.fetchLiveData();
+		troves.refreshLive();
+		await settled();
 
 		expect(troves.activeTroves[0]!.debt).toBe(9000n * 10n ** 18n);
 	});
@@ -1091,7 +1166,8 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 		mockGetTroveBatchManager.mockResolvedValue('0x00000000000000000000000000000000000000dd');
 		mockGetTroveStatus.mockResolvedValue(4);
 
-		await troves.fetchTroves(OWNER);
+		troves.refresh(OWNER);
+		await settled();
 
 		expect(troves.activeTroves[0]).toMatchObject({
 			isInBatch: true,
@@ -1114,7 +1190,8 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 			return latestTroveData(9000n * 10n ** 18n, 4n * 10n ** 18n);
 		});
 
-		await troves.fetchTroves(OWNER);
+		troves.refresh(OWNER);
+		await settled();
 
 		expect(troves.activeTroves.map((t) => t.id)).toEqual(['1:0xabc']);
 		expect(troves.unlistedCount).toBe(1);
@@ -1123,17 +1200,20 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 	it('reports the subgraph error when the chain can’t list them either', async () => {
 		mockFindOwnerTroves.mockRejectedValue(new Error('RPC unavailable'));
 
-		await troves.fetchTroves(OWNER);
+		troves.refresh(OWNER);
+		await settled();
 
 		expect(troves.error?.message).toBe('subgraph unavailable');
 		expect(troves.source).toBe('subgraph');
 	});
 
 	it('goes back to the subgraph’s list once it answers', async () => {
-		await troves.fetchTroves(OWNER);
+		troves.refresh(OWNER);
+		await settled();
 		vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [mockTrove] });
 
-		await troves.fetchTroves(OWNER);
+		troves.refresh(OWNER);
+		await settled();
 
 		expect(troves.source).toBe('subgraph');
 		expect(troves.unlistedCount).toBe(0);
@@ -1144,7 +1224,8 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 		const found = { kind: 'found', branchId: 2, troveId: RETH_TROVE };
 
 		it('adds a trove the borrower holds, and keeps it across a refetch', async () => {
-			await troves.fetchTroves(OWNER);
+			troves.refresh(OWNER);
+			await settled();
 			mockFindTroveById.mockResolvedValue(found);
 
 			expect(await troves.addTrove('0x123')).toEqual(found);
@@ -1155,7 +1236,8 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 			).toMatchObject({ debt: 9000n * 10n ** 18n, figures: 'live', isZombie: false });
 			expect(troves.unlistedCount).toBe(1);
 
-			await troves.fetchTroves(OWNER);
+			troves.refresh(OWNER);
+			await settled();
 			expect(troves.activeTroves.map((t) => t.id)).toEqual(['1:0xabc', '2:0x123']);
 			expect(troves.unlistedCount).toBe(1);
 		});
@@ -1166,7 +1248,8 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 			[{ kind: 'closed' }],
 			[{ kind: 'invalid' }]
 		])('adds nothing for %j', async (lookup) => {
-			await troves.fetchTroves(OWNER);
+			troves.refresh(OWNER);
+			await settled();
 			mockFindTroveById.mockResolvedValue(lookup);
 
 			expect(await troves.addTrove('0x123')).toEqual(lookup);
@@ -1176,12 +1259,15 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 		});
 
 		it('forgets the troves added by hand on an account switch', async () => {
-			await troves.fetchTroves(OWNER);
+			troves.refresh(OWNER);
+			await settled();
 			mockFindTroveById.mockResolvedValue(found);
 			await troves.addTrove('0x123');
 
-			await troves.fetchTroves('0x00000000000000000000000000000000000000bb');
-			await troves.fetchTroves(OWNER);
+			troves.refresh('0x00000000000000000000000000000000000000bb');
+			await settled();
+			troves.refresh(OWNER);
+			await settled();
 
 			expect(troves.activeTroves.map((t) => t.id)).toEqual(['1:0xabc']);
 		});

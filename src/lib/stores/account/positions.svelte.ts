@@ -30,28 +30,22 @@ class PositionsStore {
 	);
 	earnError = $derived(this.#earn.error);
 
-	/**
-	 * Fetch earn positions for connected wallet
-	 */
-	async fetchEarnPositions() {
+	/** Read the connected account's deposits again, without waiting; with none connected, forget them */
+	refresh(): void {
 		const address = wallet.address;
-		if (!address) {
-			this.#earn.forget();
-			return;
-		}
-
-		await this.#earn.readFor(address);
+		if (address) this.#earn.refresh(address);
+		else this.#earn.forget();
 	}
 
 	/**
 	 * Read the deposits again once a block while a pool's page shows them: a
 	 * liquidation against the pool, someone else's transaction, takes part of
 	 * each deposit and adds to its gains, and stayed off screen until the page
-	 * was left. Polls the account the last fetch named, and nothing before one
-	 * has. Returns the stop.
+	 * was left. Polls the account the last refresh named, and nothing before
+	 * one has. Returns the stop.
 	 */
-	watchEarnPositions(): () => void {
-		return this.#earn.refreshEvery(BLOCK_TIME_MS);
+	keepFresh(): () => void {
+		return this.#earn.keepFresh(BLOCK_TIME_MS);
 	}
 
 	/**

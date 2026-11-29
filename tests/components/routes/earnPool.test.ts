@@ -14,8 +14,8 @@ const WAD = 10n ** 18n;
 const BOLD_BALANCE = 10_000n * WAD;
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
-let mockFetchEarnPositions: ReturnType<typeof vi.fn>;
-let mockWatchEarnPositions: ReturnType<typeof vi.fn>;
+let mockRefreshDeposits: ReturnType<typeof vi.fn>;
+let mockKeepDepositsFresh: ReturnType<typeof vi.fn>;
 let mockStopWatching: ReturnType<typeof vi.fn>;
 let mockGoto: ReturnType<typeof vi.fn>;
 let mockReadBoldBalance: ReturnType<typeof vi.fn>;
@@ -82,9 +82,9 @@ beforeEach(() => {
 	vi.resetModules();
 
 	mockStartFlow = vi.fn().mockResolvedValue(true);
-	mockFetchEarnPositions = vi.fn();
+	mockRefreshDeposits = vi.fn();
 	mockStopWatching = vi.fn();
-	mockWatchEarnPositions = vi.fn(() => mockStopWatching);
+	mockKeepDepositsFresh = vi.fn(() => mockStopWatching);
 	mockGoto = vi.fn();
 	mockReadBoldBalance = vi.fn().mockResolvedValue(BOLD_BALANCE);
 	poolParam = 'eth';
@@ -119,10 +119,10 @@ beforeEach(() => {
 					get earnError() {
 						return earnError;
 					},
-					fetchEarnPositions: mockFetchEarnPositions,
-					watchEarnPositions: mockWatchEarnPositions
+					refresh: mockRefreshDeposits,
+					keepFresh: mockKeepDepositsFresh
 				},
-				liquityStats: { fetchStats: vi.fn(), getSpApy: () => null },
+				liquityStats: { refresh: vi.fn(), getSpApy: () => null },
 				pools: { previewChange: mockPreviewChange }
 			}) satisfies StoresMock
 	);
@@ -152,7 +152,7 @@ describe('earn pool page: the deposit while it is open', () => {
 		async () => {
 			await mountPage();
 			await settle();
-			expect(mockWatchEarnPositions).toHaveBeenCalledTimes(1);
+			expect(mockKeepDepositsFresh).toHaveBeenCalledTimes(1);
 			expect(mockStopWatching).not.toHaveBeenCalled();
 
 			cleanup?.();
@@ -249,7 +249,7 @@ describe('earn pool page: deposit amount', () => {
 			await settle();
 
 			expect(depositInput(target).value).toBe('100');
-			expect(mockFetchEarnPositions).toHaveBeenCalledTimes(1); // the mount's
+			expect(mockRefreshDeposits).toHaveBeenCalledTimes(1); // the mount's
 
 			// Retry succeeds: the context runs the callback the page passed
 			await landFlow(mockStartFlow.mock.calls[0]);
@@ -417,10 +417,10 @@ describe('earn pool page: claim and compound', () => {
 			await settle();
 
 			expect(target.textContent).toContain('Couldn’t load your stability pool deposits');
-			const reads = mockFetchEarnPositions.mock.calls.length;
+			const reads = mockRefreshDeposits.mock.calls.length;
 			button(target, 'Retry').click();
 
-			expect(mockFetchEarnPositions.mock.calls.length).toBe(reads + 1);
+			expect(mockRefreshDeposits.mock.calls.length).toBe(reads + 1);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
