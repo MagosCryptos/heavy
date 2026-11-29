@@ -3,14 +3,21 @@
 // a read in progress among everything that asks for that key. It reads
 // nothing on its own; a query (web3Query.svelte.ts) decides when.
 
-import { QueryClient, type QueryKey } from '@tanstack/query-core';
+import { QueryClient } from '@tanstack/query-core';
 
-// Each value as text no value of another type or shape has: a string is
-// quoted and a bigint isn't (`5n`, never `"5n"`), NaN and the infinities and
-// an undefined in a list are their own tokens (JSON made each null), and a
-// plain object's properties are in order of name, so the order they were
-// written in doesn't matter, and one that is undefined counts as absent.
-function encode(value: unknown): string {
+/**
+ * A key as text, which is its value's identity in the cache: two keys hash
+ * the same only when they hold the same strings, numbers, bigints, booleans,
+ * nulls, and lists and plain objects of them. Each has text no value of
+ * another type or shape has: a string is quoted and a bigint isn't (`5n`,
+ * never `"5n"`), NaN and the infinities and an undefined in a list are their
+ * own tokens (JSON made each null), and a plain object's properties are in
+ * order of name, so the order they were written in doesn't matter, and one
+ * that is undefined counts as absent. Anything else throws, as a key that
+ * would share its value with another's. Takes any part of a key, so it reads
+ * a key's lists and objects by calling itself.
+ */
+export function hashKey(value: unknown): string {
 	switch (typeof value) {
 		case 'string':
 			return JSON.stringify(value);
@@ -25,13 +32,13 @@ function encode(value: unknown): string {
 			return 'undefined';
 		case 'object': {
 			if (value === null) return 'null';
-			if (Array.isArray(value)) return `[${value.map(encode).join(',')}]`;
+			if (Array.isArray(value)) return `[${value.map(hashKey).join(',')}]`;
 			const prototype = Object.getPrototypeOf(value);
 			if (prototype === Object.prototype || prototype === null) {
 				const entries = Object.entries(value)
 					.filter(([, field]) => field !== undefined)
 					.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-				return `{${entries.map(([name, field]) => `${JSON.stringify(name)}:${encode(field)}`).join(',')}}`;
+				return `{${entries.map(([name, field]) => `${JSON.stringify(name)}:${hashKey(field)}`).join(',')}}`;
 			}
 			// A Date, a Map, a Set, a class: as JSON, every Map was {}
 			throw new TypeError(`A query key can't hold a ${prototype?.constructor?.name ?? 'object'}`);
@@ -39,16 +46,6 @@ function encode(value: unknown): string {
 		default:
 			throw new TypeError(`A query key can't hold a ${typeof value}`);
 	}
-}
-
-/**
- * The key as text, which is its value's identity in the cache: two keys hash
- * the same only when they hold the same strings, numbers, bigints, booleans,
- * nulls, and lists and plain objects of them. Anything else throws, as a key
- * that would share its value with another's.
- */
-export function hashKey(key: QueryKey): string {
-	return encode(key);
 }
 
 /**
