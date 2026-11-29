@@ -1,64 +1,93 @@
 # Spike: Web3Query, one layer for every read
 
-Branch `spike/reactive-vs-svelte-query`, after the svelte-query spike (`svelte-query.md`), 2026-11-29. "Web3Query" is the user's name for the layer. It was built in four steps: the core under the two old classes (5b62061), keyed sources (db66b72), the block clock (a901e81), then the core alone, with `CachedResource` and `DerivedResource` gone (e885f3c). This page describes where it ended.
+Branch `spike/reactive-vs-svelte-query`, after the svelte-query spike (`svelte-query.md`), 2026-11-29. "Web3Query" is the user's name for the layer. It was built in steps:
+
+1. the core under the two old classes (5b62061);
+2. keyed sources (db66b72);
+3. the block clock (a901e81);
+4. the core alone, with `CachedResource` and `DerivedResource` gone (e885f3c);
+5. a pass to make it right: one failure flag, its own directory behind one entry point, two kinds on one base, names by meaning, the experimental code removed (b2a51e6 to dedec03).
+
+This page describes where it ended.
 
 ## What it is
 
-- **`utils/reactive/web3Query.svelte.ts`** holds a query-core `QueryObserver` directly and turns it into `$state`. query-core keeps the values by key and shares a read in flight; it never reads on its own (every query is disabled). Web3Query decides when to read, with one set of rules:
-  - **join or replace:** a read in flight answers an ask only if it began after the latest transaction landed, and for an argument with the same fields; otherwise it is cancelled and read again. This works whether or not a value is held, which query-core's own `cancelRefetch` doesn't.
-  - **one set of flags:** `error` is null while a read runs, while `failed` and `lastFailure` stay set through a reload.
-  - **logging:** a run of failures is logged once.
-  - **optional behaviours:** retry after a failure (5, 15, 45 s, then every minute), keep the last value while a new key loads, empty the value on a failure.
-  - **timers:** `poll.ts`'s, so a hidden tab is handled one way for everything.
-- **Two ways in, one class.**
-  - **A store** holds a `Web3Query` as a field, given `key` and `read`, with `argKey` for a value read per account. It uses `fetch(arg)`, `start(ms)` and `clear()`, and `invalidatedBy` re-reads it after a transaction once it has been asked for. That is all of what `CachedResource` was; the 24 store fields changed only their class name.
-  - **A component's value** is `derivedQuery(source, options)`, which returns the same `Web3Query`. Its source returns null, or `{ key, read }`: the key names the inputs, so the same key again reads nothing, however the objects behind it were rebuilt, and every value with that key shares one read. A key the page comes back to shows its value at once while it is read again. `forgetUnshown` drops a value once nothing shows it, for what was typed in or quoted: the upfront fee, the sBOLD previews, the leverage and close quotes, the redemption simulation, a pasted delegate, a trove's latest debt. Balances, positions and the delegate lists stay cached, and that set is bounded by the accounts and troves a session looks at, so nothing needs a collection timer. `debounce` waits for typing to stop.
-- **Every derived read is keyed.** The closure form is gone, and with it `LoanScreen`'s guard against re-reading every block. What `DerivedResource` called `error`, the failure kept through a reload, is `lastFailure` (`error` is null while a read runs); `MatchedQuote` and `CloseLoanForm`, the two that read it, now read `lastFailure`. `MatchedQuote` names its quote (`openLeverage`, `leverageChange`) so two forms with the same inputs don't share one.
-- **The block clock** (`utils/reactive/blockClock.ts`). Everything read once a block now runs on one beat instead of a timer each:
-  - stores polled at `BLOCK_TIME_MS`, the troves store's live figures, the loan, redeem and account models, `MatchedQuote`, and txContext's check for waiting transactions;
-  - `rpcHealth` reads the block number for it, so a beat that finds no new block reads nothing;
-  - a beat whose block number can't be read still ticks, so the reads' own failures still raise the RPC-down banner.
+`src/lib/query/`, imported only through `index.ts` (`tests/unit/architecture/queryEntry.test.ts`). Its own `CLAUDE.md` is the reference; in short:
+
+- **`Web3Query<T>`** (`web3Query.svelte.ts`) is the abstract base, and the type a holder names: `current`, `loading`, `error`, `updatedAt` in `$state`, and `refresh()`. It holds a query-core `QueryObserver` and the rules:
+  - **join or replace:** a read in progress answers an ask only when it began after the latest transaction landed, for the same input; any other is cancelled and read again. This holds whether or not a value is held, which query-core's own `cancelRefetch` doesn't.
+  - **one failure flag:** `error`, the failure of the latest read that settled, kept while the next runs, so a polled value's alert doesn't flicker. It replaced three: `error` (null while a read ran), `failed` and `lastFailure`, plus `failedAt`.
+  - **a retry:** at `retryDelay` for the kinds that retry.
+- **`StoreQuery<T, A>`** (`storeQuery.svelte.ts`): a store's, made once as its field with `label`, `key` and `read`. It has `refresh()`, `readFor(account)`, `refreshEvery(ms)` and `forget()`, and the options `argKey`, `invalidatedBy`, `dropOnFailure` and `retry`.
+- **`derivedQuery(source, options)`** (`derivedQuery.svelte.ts`): a component's. The source returns null or `{ key, read }`, and the same key again reads nothing.
+  - `refresh()` follows inputs that changed in the same flush before it reads. That replaced the `inputsMoved` hook the base used to take.
+  - `forgetUnshown` drops what was typed in or quoted once nothing shows it.
+- **The block clock** (`blockClock.svelte.ts`):
+  - `everyBlock` is one beat for everything read once a block, so those reads go out together and viem batches them;
+  - `refreshEveryBlock(...queries)` is the component's helper; five models used to write that `$effect` by hand.
+  - The clock no longer reads the block number: that cost a request each beat, and the skip it bought almost never fires, since the beat and the slot are both 12 s.
+- **Also in the directory:** `cache.ts` (the client, `hashKey`, `readShared`), `invalidation.ts`, `poll.ts` and `sequenceGuard.ts`. `utils/reactive/` is gone.
+- **Names by meaning:**
+  - `fetch()` became `refresh()`, and `fetch(arg)` became `readFor(arg)`;
+  - `start(ms)` became `refreshEvery(ms)`, and `clear()` became `forget()`;
+  - `lastUpdated` became `updatedAt`, `DerivedLoad` became `KeyedRead`, and `walletResource` became `walletQuery`.
+  - `fallbackMessage` is gone: every store set it to its default, `Failed to <label>`, but for two.
+- **`liquityStats`** passes `retry` and dropped its hand-written backoff.
+- **The stores that read in sequence** (`troves`, `governance`) keep retry off: a step read again alone would leave the steps after it undone.
+- **Removed:** the first spike's svelte-query adapter, its tests, and the `@tanstack/svelte-query` dependency with its override. `package.json` and `bun.lock` are main's again.
 
 ## Evidence
 
-- **The whole suite passes on it:** 3,385 tests, plus the two svelte-query findings pinned with `it.fails`. It was green after each of the four steps. The old classes' own tests now run against `Web3Query` and `derivedQuery`: `web3QueryStore.svelte.test.ts` and `derivedQuery.svelte.test.ts`. A test's bare load is keyed by its input and forgotten once unshown, which is what a closure was.
-- **Test changes:**
-  - **Hidden tab:** two tests now hide the tab as a browser does, setting both `hidden` and `visibilityState` and firing a bubbling event from the document. They used to set only what query-core reads.
-  - **Retry:** one `LoanScreen` test now waits for the first read to land before pressing Retry. The core starts a read synchronously, so a Retry during the first read joins it.
-  - **Troves:** the troves test captures `everyBlock` instead of `poll`.
-  - **Cache between tests:** the global setup forgets derived values after each test. Not the stores' values: emptying the whole cache leaves a store's observer on a query that is no longer in it.
-  - **`MatchedQuote`:** its tests pass the quote's name.
-  - **New tests:** a core test, five keyed-source tests, five clock tests, and three for the debounce and refresh guards. The old `DerivedResource` had no test for those three either: they survived being broken until these were written.
+- **The whole suite passes:** 3,344 tests, after each step. It is fewer than before only because the first spike's tests were removed.
+- **The pass's new tests:**
+  - a failure kept while the next read runs, for a value held and for one never read;
+  - `forget()` stops a retry;
+  - `liquityStats` retries on its own, and counts a read two callers shared once;
+  - the entry-point guard, which fails on an import past `index.ts`.
+- **The timings guard** looked for a bare number passed to `start(`. Once `start` was renamed it would have missed `refreshEvery(60_000)`, so it looks for `refreshEvery(` now, and its own test fails with the old pattern.
 - **Broken on purpose:** each changed line was broken alone and the tests run.
-  - Core: 11 of its 12 lines fail tests when broken. The twelfth was a dead guard and was removed. "Mark a replaced read at once" first survived; it now has its own test.
-  - Keyed sources: 4 of 4. Clock: 5 of 5.
-  - The merge: 12 lines broken. Three survived, the refresh and debounce guards, and now have tests. One was dead (a store's value unregistering its invalidation on `destroy`, which no store reaches) and was removed.
-- **The review's bug, structurally:** with `LoanScreen`'s per-block guard taken out (its source reading the rebuilt trove object), all 24 of its tests pass on a keyed source. As a closure, the source fails 2: the very bug the 2026-11-29 review fixed by hand.
+  - **The failure flag:** setting `error` while a read runs; `liquityStats` without `retry`; `ensureLoaded` reading during a failure. 3 of 3 fail.
+  - **The retry:** the retry kept after `forget()`. Fails.
+  - **The move:** a derived `refresh()` that doesn't follow the inputs, or ignores a wait; `forget()` keeping the argument. 3 of 3 fail.
+  - **The helper:** `refreshEveryBlock` dropping one query fails 8 tests.
+  - **The clock:** a value started at `BLOCK_TIME_MS` on a timer of its own instead of the beat. Fails.
+- **Before the pass:**
+  - Core: 11 of its 12 lines failed tests when broken, and the twelfth was a dead guard, since removed.
+  - Keyed sources: 4 of 4. Clock: 5 of 5. Merge: 12 lines broken, and the three that survived (the refresh and debounce guards) got tests.
+  - With `LoanScreen`'s per-block guard taken out, all 24 of its tests pass on a keyed source; as a closure, the source fails 2.
 
 ## Costs
 
-|                                            | main                                              | branch                                 |
-| ------------------------------------------ | ------------------------------------------------- | -------------------------------------- |
-| Code lines of the layer                    | 296 (`cachedResource` 176, `derivedResource` 120) | 413 (`web3Query` 375, `blockClock` 38) |
-| Lines elsewhere in `src` (mostly the keys) |                                                   | +301, −226                             |
-| JS, concatenated, gzipped (mainnet build)  | 1,060,643                                         | 1,062,440 (+1.8 KB)                    |
+|                                          | main                                              | branch                                                                                            |
+| ---------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Code lines of the layer                  | 296 (`cachedResource` 176, `derivedResource` 120) | 414 (`web3Query` 213, `storeQuery` 82, `derivedQuery` 61, `cache` 27, `blockClock` 23, `index` 8) |
+| JS, concatenated, gzipped, mainnet build | 1,059,727                                         | 1,059,431 (−296 bytes)                                                                            |
 
-With the wrappers it was 486 lines of layer. Without them it is 413, still more than main: the core holds both old classes' rules plus the block clock's hook, and `derivedQuery`. The gain is one set of rules and keys, not fewer lines.
+Both builds were measured the same way on the same day. The earlier pair (main 1,060,643, the branch 1.8 KB more) was taken differently: main itself measures 916 bytes less by today's command, so only a same-day pair compares.
+
+- **Lines:** the layer is the size it was before the pass (413) and 118 lines over main's.
+- **What the pass removed:** three flags, an option, the clock's block read and the `inputsMoved` hook.
+- **What it added:** the entry point, the helper, and two public kinds, each with its own options type and imports.
+- **What the layer holds that main's classes did not:** the block clock, and both old classes' rules in one place. The gain is one set of rules, keys that make the per-block re-read bug impossible, and a boundary nothing outside can reach past. It is not fewer lines.
 
 ## Requests
 
-All JSON-RPC requests from the Sepolia build in headless Chrome, with no wallet, main against the branch, two runs each, alternating:
+All JSON-RPC requests from the Sepolia build in headless Chrome, with no wallet, main against the branch, two runs each, alternating. This was measured before the pass, while the clock still read the block number on every beat:
 
 |                                                                 | main                                                     | branch             |
 | --------------------------------------------------------------- | -------------------------------------------------------- | ------------------ |
 | Dashboard, 70 s                                                 | 26, 32 requests (25, 31 `eth_call`; 1 `eth_blockNumber`) | 32, 27 (26, 21; 6) |
 | Dashboard, then Account looked up for the fixture account, 78 s | 49, 49 (48, 48; 1)                                       | 39, 49 (32, 42; 7) |
-| Request bytes, the second walk                                  | 133 KB, 133 KB                                           | 99 KB, 127 KB      |
 
-No saving on the dashboard. Its once-a-block stores start together on mount, so their timers were already in step, and viem already batched their calls. Where readers start at different moments (the account page after the dashboard), the branch sent fewer `eth_call`s in both runs, 33% and 12% fewer. But it adds one `eth_blockNumber` per beat, so the totals came out 20% lower in one run and equal in the other. A beat skips its reads only when it finds no new block, and Sepolia, like mainnet, makes one every 12 s, so whether a beat skips is down to phase. The clock's case is consistency (every figure read again at the same moment, and ready to pin to one block), not fewer requests.
+- **The dashboard:** no saving. Its once-a-block stores already started together, and viem already batched them.
+- **Readers that start at different moments** (the account page after the dashboard): the beat sent 33% and 12% fewer `eth_call`s.
+- **The block number:** its extra read per beat ate that saving, and is now gone. Not measured again since.
 
 ## What was not done
 
-- **No snapshot pinning:** reads are not pinned to the clock's block number (`blockNumber` on each `eth_call`). That would make every figure on a page come from the same block.
-- **Not rewired:** `rpcHealth` keeps its own check (spared whenever any read answers), and the three hand-written loaders still use `sequenceGuard`.
+- **No snapshot pinning:** reads are not pinned to one block number (`blockNumber` on each `eth_call`). That would bring the clock's block read back with a purpose, so that every figure on a page comes from the same block.
+- **Not rewired:**
+  - `rpcHealth` keeps its own check;
+  - `troves` and `governance` keep one sequence guard each over their queries;
+  - the stores' own method names (`fetchTroves`, `startAutoRefresh`, `clear`) are the stores' API and were left.
 - **Browser tiers:** neither the Playwright tier nor the Sepolia journeys were run on the branch; the user said there was no need.
