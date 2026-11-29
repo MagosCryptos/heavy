@@ -136,3 +136,73 @@ describe('a failure, read again', () => {
 		destroy();
 	});
 });
+
+describe("query-core's own invalidation", () => {
+	// invalidateQueries cancels a read in progress only when the query holds a
+	// value; otherwise it joins it, and the read begun before the transaction
+	// is what lands. invalidation.ts counts invalidations for this reason
+	it('joins a read begun before it, when no value is held', async () => {
+		const key = nextKey();
+		const before = Promise.withResolvers<number>();
+		const queryFn = vi.fn(() => before.promise);
+		const destroy = $effect.root(() => {
+			createQuery(
+				() => ({ queryKey: key, queryFn }),
+				() => queryClient
+			);
+		});
+		flushSync();
+		expect(queryFn).toHaveBeenCalledTimes(1);
+
+		const invalidated = queryClient.invalidateQueries({ queryKey: key });
+		expect(queryFn).toHaveBeenCalledTimes(1);
+		before.resolve(1);
+		await invalidated;
+		expect(queryClient.getQueryData(key)).toBe(1);
+		destroy();
+	});
+
+	// CachedResource keeps a store's observer disabled until it polls, so a
+	// value read on demand is not read at once: invalidateQueries skips it
+	it('reads nothing again for a disabled query', async () => {
+		const key = nextKey();
+		const queryFn = vi.fn(async () => 1);
+		await queryClient.fetchQuery({ queryKey: key, queryFn });
+		const destroy = $effect.root(() => {
+			createQuery(
+				() => ({ queryKey: key, queryFn, enabled: false }),
+				() => queryClient
+			);
+		});
+		flushSync();
+
+		await queryClient.invalidateQueries({ queryKey: key });
+		expect(queryFn).toHaveBeenCalledTimes(1);
+		destroy();
+	});
+});
+
+describe('structural sharing', () => {
+	// A read whose result equals the last one hands back the last object.
+	// MatchedQuote tells a fresh quote from the one the market moved past by
+	// identity, so the adapter turns it off
+	it('keeps the old object for an equal result', async () => {
+		const key = nextKey();
+		await queryClient.fetchQuery({ queryKey: key, queryFn: async () => ({ bold: 1n }) });
+		const first = queryClient.getQueryData(key);
+		await queryClient.fetchQuery({
+			queryKey: key,
+			queryFn: async () => ({ bold: 1n }),
+			staleTime: 0
+		});
+		expect(queryClient.getQueryData(key)).toBe(first);
+
+		await queryClient.fetchQuery({
+			queryKey: key,
+			queryFn: async () => ({ bold: 1n }),
+			staleTime: 0,
+			structuralSharing: false
+		});
+		expect(queryClient.getQueryData(key)).not.toBe(first);
+	});
+});

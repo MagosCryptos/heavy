@@ -1,8 +1,8 @@
 // SPIKE: DerivedResource's public shape over @tanstack/svelte-query's
-// createQuery, written the way svelte-query is meant to be used, with as
-// little glue as the shape allows. Run against DerivedResource's own tests
-// (tests/unit/utils/reactive/spike/), its failures are what svelte-query
-// does not do the way the app relies on.
+// createQuery. Its first version (ec32d15) was svelte-query as it comes, and
+// DerivedResource's own tests (tests/unit/utils/reactive/spike/) and the app's
+// told what that does differently; each piece of glue below, marked GLUE,
+// answers one of those differences, so the app's tests pass on it.
 //
 // The one liberty taken: the key. DerivedResource's inputs are whatever its
 // source closes over, and a new closure means new inputs; here each closure
@@ -35,10 +35,18 @@ export class DerivedResource<T> {
 	readonly #run: () => Load<T> | null;
 	readonly #debouncing: () => boolean;
 	readonly #keep: boolean;
+	readonly #inputs: () => number;
+	readonly #key: () => readonly unknown[];
 	// The invalidation count when the newest load began
 	#startedAt = 0;
+	// Loads started, so only the newest one's failure counts
+	#started = 0;
 	// Failures in a row for each set of inputs, for the retry's wait
 	readonly #failures = new Map<number, number>();
+	// GLUE: query-core forgets the error of a query that holds no value as soon
+	// as it reads it again; DerivedResource keeps saying it failed until the
+	// reload settles (MatchedQuote's veto, the account page's alerts)
+	#failure = $state.raw<{ inputs: number; error: unknown } | null>(null);
 
 	constructor(source: () => Load<T> | null, options: DerivedResourceOptions) {
 		const id = ++instances;
@@ -65,31 +73,59 @@ export class DerivedResource<T> {
 				return () => clearTimeout(timer);
 			});
 		}
-		this.#run = () => (options.debounce ? settled : load);
+		// GLUE: createQuery reads its options, and so the source, as it is
+		// constructed; DerivedResource first reads it in an effect, once the
+		// owner is built (LoanScreen's resources are field initialisers that
+		// read a field its constructor sets after them)
+		// ($effect.pre would not do: it runs as it is created)
+		let ready = $state(false);
+		$effect(() => {
+			ready = true;
+		});
+		const run = $derived(ready ? (options.debounce ? settled : load) : null);
+		const inputs = $derived(closureId(run as Load<unknown> | null));
+		this.#run = () => run;
+		this.#inputs = () => inputs;
+		this.#key = () => ['derived', id, inputs];
 		this.#debouncing = () => debouncing;
 
 		this.#query = createQuery<T, Error>(
 			() => {
 				const run = this.#run();
-				const inputs = closureId(run as Load<unknown> | null);
+				const inputs = this.#inputs();
 				const failures = () => this.#failures.get(inputs) ?? 0;
 				return {
-					queryKey: ['derived', id, inputs],
+					queryKey: this.#key(),
 					queryFn: async () => {
 						this.#startedAt = invalidationCount();
+						const seq = ++this.#started;
 						try {
 							const value = await Promise.resolve().then(run!);
-							this.#failures.delete(inputs);
+							if (seq === this.#started) {
+								this.#failures.delete(inputs);
+								if (this.#failure?.inputs === inputs) this.#failure = null;
+							}
 							return value;
 						} catch (error) {
-							if (failures() === 0) console.error(`Failed to ${options.label}:`, error);
-							this.#failures.set(inputs, failures() + 1);
+							if (seq === this.#started) {
+								if (failures() === 0) console.error(`Failed to ${options.label}:`, error);
+								this.#failures.set(inputs, failures() + 1);
+								this.#failure = { inputs, error };
+							}
 							throw error;
 						}
 					},
 					enabled: run !== null,
 					retry: false,
+					// GLUE: query-core notifies only when a property already read changes,
+					// and svelte-query copies the result only then: a property read for the
+					// first time later is the old one (svelteQueryFindings). No app test
+					// misses it once the rest is in (these getters track nothing of the
+					// result), but a port that reads the result at its sites would
 					notifyOnChangeProps: 'all',
+					// GLUE: a fresh quote with the same figures must be a new object, or
+					// MatchedQuote takes it for the one the market moved past
+					structuralSharing: false,
 					networkMode: 'always',
 					staleTime: Infinity,
 					gcTime: 0,
@@ -107,27 +143,41 @@ export class DerivedResource<T> {
 	}
 
 	get current(): T | null {
+		// GLUE: keepPreviousData also keeps a value while the query is disabled
+		if (!this.#run()) return null;
 		if (this.#debouncing() && !this.#keep) return null;
 		return this.#query.data ?? null;
 	}
 
 	get loading(): boolean {
-		return this.#query.isFetching || this.#debouncing();
+		if (this.#debouncing()) return true;
+		return this.#run() !== null && this.#query.isFetching;
 	}
 
 	get failed(): boolean {
-		return this.#query.isError;
+		return this.#run() !== null && this.#failure?.inputs === this.#inputs();
 	}
 
 	get error(): unknown {
-		return this.#query.error;
+		return this.failed ? this.#failure!.error : null;
 	}
 
 	refresh() {
 		untrack(() => {
 			if (!this.#run()) return;
-			const replace = this.#query.isFetching && this.#startedAt !== invalidationCount();
-			void this.#query.refetch({ cancelRefetch: replace });
+			if (this.#query.isFetching && this.#startedAt !== invalidationCount()) {
+				// GLUE: told to replace a read while no value is held, query-core
+				// joins it instead, and the read from before the transaction lands.
+				// Cancelling it first drops what it brings; the cancel is not
+				// synchronous, so the read is marked replaced at once
+				this.#started++;
+				const queryKey = this.#key();
+				void queryClient
+					.cancelQueries({ queryKey, exact: true })
+					.then(() => this.#query.refetch({ cancelRefetch: false }));
+				return;
+			}
+			void this.#query.refetch({ cancelRefetch: false });
 		});
 	}
 }
