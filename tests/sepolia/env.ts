@@ -51,6 +51,7 @@ const values: Record<string, string> = {
 	PUBLIC_CHAIN_ID: String(SEPOLIA),
 	PUBLIC_CHAIN_NAME: 'Sepolia',
 	PUBLIC_CHAIN_RPC_URL: 'https://ethereum-sepolia-rpc.publicnode.com',
+	PUBLIC_CHAIN_WS_URL: 'wss://ethereum-sepolia-rpc.publicnode.com',
 	PUBLIC_CHAIN_CURRENCY: 'Ether|ETH|18',
 	PUBLIC_CHAIN_BLOCK_EXPLORER: 'Etherscan Sepolia|https://sepolia.etherscan.io',
 	// No sBOLD, yBOLD or V2-Legacy on Sepolia; the Safe service's Sepolia host

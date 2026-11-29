@@ -17,6 +17,11 @@ export function getTroveNftExplorerUrl(branchId: BranchId, troveId: string | big
 	return `${explorerBase()}/nft/${getBranch(branchId).contracts.TROVE_NFT}/${BigInt(troveId)}`;
 }
 
+/** The chain's block explorer page for a block */
+export function getBlockExplorerUrl(blockNumber: bigint): string {
+	return `${explorerBase()}/block/${blockNumber}`;
+}
+
 /** The chain's block explorer page for a transaction */
 export function getTxExplorerUrl(hash: `0x${string}`): string {
 	return `${explorerBase()}/tx/${hash}`;

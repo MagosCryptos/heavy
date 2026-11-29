@@ -18,7 +18,8 @@
 	import { TxModal } from '#lib/components/transactions/index.js';
 	import DataSourcesModal from './DataSourcesModal.svelte';
 	import AboutModal from './AboutModal.svelte';
-	import { dataSources } from '#lib/stores/index.js';
+	import { chainHead, dataSources } from '#lib/stores/index.js';
+	import { getBlockExplorerUrl } from '#lib/models/facts/explorer.js';
 
 	interface Props {
 		children: Snippet;
@@ -71,6 +72,19 @@
 				<span class="custom-badge">custom data sources</span>
 			{/if}
 		</button>
+		<!-- Pushed by the RPC over its WebSocket as each block lands; hidden
+		     while the subscription is down -->
+		{#if chainHead.blockNumber !== null}
+			<a
+				class="footer-link block-number"
+				href={getBlockExplorerUrl(chainHead.blockNumber)}
+				target="_blank"
+				rel="noopener noreferrer"
+				title="The latest block, as the RPC pushed it"
+			>
+				Block {chainHead.blockNumber.toLocaleString('en-US')}
+			</a>
+		{/if}
 	</footer>
 	<BottomBar />
 	<!-- One modal for the whole app: a flow keeps running when the user
@@ -113,7 +127,9 @@
 
 	.app-footer {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: center;
+		gap: var(--space-8);
 		padding: var(--space-16);
 		background-color: var(--color-surface-secondary);
 		border-top: 1px solid var(--color-border);
@@ -141,6 +157,11 @@
 
 	.footer-link:hover {
 		color: var(--color-content);
+	}
+
+	.block-number {
+		font-variant-numeric: tabular-nums;
+		text-decoration: none;
 	}
 
 	.custom-badge {

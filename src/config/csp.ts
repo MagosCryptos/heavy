@@ -25,6 +25,7 @@ type CspDirectives = NonNullable<NonNullable<Config['csp']>['directives']>;
 /** The env vars whose URL the app fetches from at runtime */
 const FETCHED_URL_VARS = [
 	'PUBLIC_CHAIN_RPC_URL',
+	'PUBLIC_CHAIN_WS_URL',
 	'PUBLIC_SUBGRAPH_URL',
 	'PUBLIC_KNOWN_DELEGATES_URL',
 	'PUBLIC_KNOWN_INITIATIVES_URL',

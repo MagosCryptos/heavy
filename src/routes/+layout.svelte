@@ -10,6 +10,7 @@
 		shutdown,
 		safetyMode,
 		rpcHealth,
+		chainHead,
 		dataSources,
 		governance,
 		watchAccountData
@@ -35,6 +36,8 @@
 		const stopShutdown = shutdown.startAutoRefresh();
 		const stopSafetyMode = safetyMode.startAutoRefresh();
 		const stopRpcHealth = rpcHealth.startAutoRefresh();
+		// The latest block, pushed over the RPC's WebSocket, for the footer
+		const stopChainHead = chainHead.start();
 		// A stored RPC for another chain or far behind is dropped, and the page reloads
 		dataSources.verifyStoredRpc();
 		const stopGovClock = governance.startClock(); // a tick a second, so voting power stays live
@@ -48,6 +51,7 @@
 			stopShutdown();
 			stopSafetyMode();
 			stopRpcHealth();
+			stopChainHead();
 			stopGovClock();
 			stopAccountData();
 		};

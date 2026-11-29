@@ -1,7 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, unmount, createRawSnippet, flushSync } from 'svelte';
 import AppShell from '#lib/components/layout/AppShell.svelte';
-import { safetyMode, shutdown, subgraphHealth, rpcHealth, prices } from '#lib/stores/index.js';
+import {
+	safetyMode,
+	shutdown,
+	subgraphHealth,
+	rpcHealth,
+	prices,
+	chainHead
+} from '#lib/stores/index.js';
 import { txContext } from '#lib/transactions/context.svelte.js';
 
 const mainContent = createRawSnippet(() => ({ render: () => '<span>Main content</span>' }));
@@ -12,6 +19,7 @@ function resetBannerStores() {
 	subgraphHealth.clearError();
 	rpcHealth.isDown = false;
 	prices.oracleFailed = { ETH: false, WSTETH: false, RETH: false };
+	chainHead.blockNumber = null;
 }
 
 describe('AppShell', () => {
@@ -72,6 +80,34 @@ describe('AppShell', () => {
 
 			unmount(component);
 			target.remove();
+		});
+	});
+
+	// Pushed over the RPC's WebSocket (stores/chainHead)
+	describe('the footer’s block number', () => {
+		it('shows the latest block, linked to its page on the explorer', () => {
+			chainHead.blockNumber = 26522198n;
+			const target = document.createElement('div');
+			const component = mount(AppShell, { target, props: { children: mainContent } });
+
+			const link = target.querySelector<HTMLAnchorElement>('.app-footer a.block-number')!;
+			expect(link.textContent?.trim()).toBe('Block 26,522,198');
+			expect(link.getAttribute('href')).toBe('https://etherscan.io/block/26522198');
+
+			chainHead.blockNumber = 26522199n;
+			flushSync();
+			expect(link.textContent?.trim()).toBe('Block 26,522,199');
+
+			unmount(component);
+		});
+
+		it('shows none while no block has been pushed', () => {
+			const target = document.createElement('div');
+			const component = mount(AppShell, { target, props: { children: mainContent } });
+
+			expect(target.querySelector('.app-footer')?.textContent).not.toContain('Block');
+
+			unmount(component);
 		});
 	});
 

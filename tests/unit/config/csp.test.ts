@@ -7,6 +7,7 @@ import { checkRpcUrl } from '#lib/internals/web3/dataSourceOverride.js';
 
 const ENV = {
 	PUBLIC_CHAIN_RPC_URL: 'https://rpc.example.org/eth',
+	PUBLIC_CHAIN_WS_URL: 'wss://ws.example.org/eth/KEY',
 	PUBLIC_SUBGRAPH_URL: 'https://gateway.thegraph.com/api/SECRETKEY/subgraphs/id/abc',
 	PUBLIC_LIQUITY_STATS_URL: 'https://stats.example.net/v2/ethereum.json',
 	PUBLIC_SAFE_API_URL: '',
@@ -37,6 +38,12 @@ describe('cspDirectives', () => {
 		expect(connect).toContain('https://stats.example.net');
 		// The subgraph key is in the URL path; it must not end up in every page
 		expect(JSON.stringify(csp)).not.toContain('SECRETKEY');
+	});
+
+	it('lets the page open the RPC’s WebSocket, by its origin only', () => {
+		const connect = csp['connect-src']!;
+		expect(connect).toContain('wss://ws.example.org');
+		expect(connect.filter((source) => source.includes('/eth/KEY'))).toEqual([]);
 	});
 
 	it('allows the default Liquity API, RPC fallback and Safe service even when unset', () => {

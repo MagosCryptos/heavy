@@ -20,6 +20,7 @@ import {
 	PUBLIC_CHAIN_ID,
 	PUBLIC_CHAIN_NAME,
 	PUBLIC_CHAIN_RPC_URL,
+	PUBLIC_CHAIN_WS_URL,
 	PUBLIC_CHAIN_BLOCK_EXPLORER,
 	PUBLIC_CHAIN_CURRENCY,
 	PUBLIC_WALLET_CONNECT_PROJECT_ID,
@@ -77,6 +78,10 @@ import { readRpcOverride } from './dataSourceOverride.js';
 
 // The build's RPC, which a user's own (Data sources modal) replaces
 export const DEFAULT_RPC_URL = PUBLIC_CHAIN_RPC_URL || 'https://ethereum-rpc.publicnode.com';
+
+// The RPC's WebSocket, for the chain head the footer shows; empty when the
+// build has none. A user's own RPC (Data sources) doesn't replace it.
+export const CHAIN_WS_URL = PUBLIC_CHAIN_WS_URL;
 
 // Chain configuration
 export const CHAIN_CONFIG: ChainConfig = {
