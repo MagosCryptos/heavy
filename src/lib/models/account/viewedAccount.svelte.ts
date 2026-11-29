@@ -11,7 +11,7 @@ import { readStakingRewards } from '#lib/internals/governance/stakingRewards.js'
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
 import { getSboldPosition } from '#lib/internals/sbold/vault.js';
 import { readCollateralSurplus } from '#lib/internals/troves/collSurplus.js';
-import { readAccountTroves } from '#lib/internals/troves/accountTroves.js';
+import { readAccountTroves, type AccountTroves } from '#lib/internals/troves/accountTroves.js';
 import type { Address } from '#lib/types/index.js';
 import { everyBlock, Web3Resource } from '#lib/query/index.js';
 import { accountTokenBalances } from './balances.svelte.js';
@@ -37,15 +37,20 @@ export function viewedAccount(account: () => Address | null) {
 		invalidatedBy: 'loans',
 		source: () => forAccount('claimableCollateral', readSurplus)
 	});
-	// A re-read keeps the loans listed for the account and reads what the
-	// chain holds of them now: the subgraph is asked once per account
-	const loans: Web3Resource<Awaited<ReturnType<typeof readAccountTroves>>> = new Web3Resource({
+	// A re-read keeps the loans listed for the account (what its key last
+	// held) and reads what the chain holds of them now: the subgraph is asked
+	// once per account
+	const loans = new Web3Resource({
 		label: 'load loans',
-		source: () =>
-			forAccount('accountLoans', (shown) => {
-				const listing = loans.current?.listing;
-				return listing ? readAccountTroves(shown, listing) : readAccountTroves(shown);
-			})
+		source: () => {
+			const shown = account();
+			if (!shown) return null;
+			return {
+				key: ['accountLoans', shown],
+				read: (previous: AccountTroves | null) =>
+					previous ? readAccountTroves(shown, previous.listing) : readAccountTroves(shown)
+			};
+		}
 	});
 	const deposits = new Web3Resource({
 		label: 'load stability pool deposits',

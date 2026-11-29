@@ -11,12 +11,15 @@ import { INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 
 /**
  * What a component's value is read for, named as a key, and how to read it.
- * `signal` is aborted when the read is replaced, past its deadline, or no
- * longer shown by anything, for a read that can stop (ReadContext).
+ * `previous` is the last value read for this key (null before the first),
+ * never another key's. `signal` is aborted when the read is replaced, past
+ * its deadline, or no longer shown by anything, for a read that can stop
+ * (ReadContext). T is what the read returns, null included (no sBOLD
+ * deposit), not what `previous` is.
  */
 export interface KeyedRead<T> {
 	key: QueryKey;
-	read: (context: ReadContext) => Promise<T>;
+	read: (previous: NoInfer<T> | null, context: ReadContext) => Promise<T>;
 }
 
 export interface Web3ResourceOptions<T> {
@@ -118,7 +121,7 @@ export class Web3Resource<T> extends QueryCore<T> {
 		const changed = this.select(
 			wanted && {
 				key: ['resource', ...wanted.key],
-				read: (_previous, context) => wanted.read(context),
+				read: (previous, context) => wanted.read(previous, context),
 				forgetUnshown: this.#options.forgetUnshown
 			}
 		);

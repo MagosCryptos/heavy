@@ -54,7 +54,7 @@ type Listing = {
 	| { source: 'chain'; targets: Target[]; unlistedCount: number }
 );
 
-interface AccountTroves {
+export interface AccountTroves {
 	/** Live figures laid over the subgraph's */
 	troves: Loan[];
 	/** 'chain' when the subgraph failed and the chain listed them */

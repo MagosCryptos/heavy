@@ -34,7 +34,7 @@ An equal value read again keeps the object already held, so a poll that brings n
 
 ## Web3Resource
 
-Made while a component initialises, given `label` and `source`. `source` is tracked as a `$derived` is, and returns null (nothing to read: the value is null) or `{ key, read }`; `read({ signal })` may take the signal, aborted as a Web3Query's is and also once nothing shows its key.
+Made while a component initialises, given `label` and `source`. `source` is tracked as a `$derived` is, and returns null (nothing to read: the value is null) or `{ key, read }`. `read(previous, { signal })`: `previous` is what its key last held, null before the first read and never another key's (not the value `keepWhileLoading` shows: the account page's loans read the figures again from the listing they hold); the signal is aborted as a Web3Query's is and also once nothing shows its key.
 
 - **Keys:** the same key again reads nothing, however the objects it was worked out from were rebuilt, and every resource with that key shares one read. A key it comes back to shows its value at once while it is read again. Its keys are prefixed `['resource', ...]`.
 - **`refresh()`** follows inputs that changed in the same flush before it reads, and a read waiting for typing to stop (`debounce`) answers it.

@@ -730,6 +730,31 @@ describe('Web3Resource', () => {
 			expect(value.current).toBe(3);
 		});
 
+		// The account page's loans read the figures again from the listing they hold
+		it("hands a read what its key last held: null at first, then its own value, never another key's", async () => {
+			const given: (number | null)[] = [];
+			let answer = 10;
+			const read = (previous: number | null) => {
+				given.push(previous);
+				return Promise.resolve(answer++);
+			};
+			const { value, set } = create((n) => ({ key: ['test', key, n], read }), {
+				forgetUnshown: false,
+				keepWhileLoading: true
+			});
+			await settle();
+			await value.refresh();
+
+			// Shown while the new key loads, and still not that key's
+			set(2);
+			expect(value.current).toBe(11);
+			await settle();
+			set(1);
+			await settle();
+
+			expect(given).toEqual([null, 10, null, 11]);
+		});
+
 		it('keeps waiting for typing to stop when the source runs again with the same key', async () => {
 			vi.useFakeTimers();
 			const read = vi.fn(() => Promise.resolve(1));
@@ -775,7 +800,7 @@ describe('Web3Resource', () => {
 			const { set } = create(
 				(n) => ({
 					key: ['test', key, n],
-					read: ({ signal }) => {
+					read: (_previous, { signal }) => {
 						signals.push(signal);
 						return new Promise<number>((_resolve, reject) =>
 							signal.addEventListener('abort', () => reject(signal.reason))

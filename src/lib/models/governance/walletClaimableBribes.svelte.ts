@@ -34,7 +34,7 @@ export function walletClaimableBribes(): Web3Resource<ClaimableBribe[]> {
 					account.toLowerCase(),
 					...initiatives.map((i) => i.address.toLowerCase()).sort()
 				],
-				read: async ({ signal }) => {
+				read: async (_previous, { signal }) => {
 					const found = await scanBribes({
 						account,
 						initiatives,
