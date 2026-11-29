@@ -48,3 +48,36 @@ describe('src/lib/query', () => {
 		expect(violations).toEqual([]);
 	});
 });
+
+/**
+ * A Web3Query lives as long as the page: it never lets go of its observer or
+ * of the invalidation it registered. Made in a model or a component, it would
+ * outlive it without a sound, still read again after every transaction. A
+ * value a component reads is a Web3Resource, which its $effect ties to the
+ * component.
+ */
+const QUERY_OWNERS = ['src/lib/stores/', 'src/lib/internals/'];
+
+/** Whether `source` makes a Web3Query */
+export function makesWeb3Query(source: string): boolean {
+	return /\bnew\s+Web3Query\b/.test(source);
+}
+
+describe('makesWeb3Query (the scan itself)', () => {
+	it('finds one made with or without its type arguments', () => {
+		expect(makesWeb3Query('const a = new Web3Query({ key: [] });')).toBe(true);
+		expect(makesWeb3Query('#b = new Web3Query<number, Address>({')).toBe(true);
+		expect(makesWeb3Query('const c = new Web3Resource({ source });')).toBe(false);
+		expect(makesWeb3Query('// a Web3Query, as a store field')).toBe(false);
+	});
+});
+
+describe('Web3Query', () => {
+	it('is made only by a store or a reader in internals/, which live as long as the page', () => {
+		const violations = sources('src')
+			.filter((file) => !file.startsWith(`${QUERY}/`))
+			.filter((file) => !QUERY_OWNERS.some((owner) => file.startsWith(owner)))
+			.filter((file) => makesWeb3Query(readFileSync(file, 'utf8')));
+		expect(violations).toEqual([]);
+	});
+});

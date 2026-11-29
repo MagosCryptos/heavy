@@ -260,24 +260,24 @@ describe('Web3Query', () => {
 			expect(query.current).toBe(3);
 		});
 
-		// The troves' live read: a chain listing hands over the reads it made
+		// One key asked changing questions: troves' check for the rows the subgraph listed
 		it('replaces a read in progress for an argument with other fields, and joins one with the same', async () => {
-			type Arg = { borrower: string; prefetched?: string };
+			type Arg = { borrower: string; rows?: string };
 			const gate = deferred<string>();
-			const read = vi.fn((_previous: string | null, { prefetched }: Arg) =>
-				prefetched ? Promise.resolve(prefetched) : gate.promise
+			const read = vi.fn((_previous: string | null, { rows }: Arg) =>
+				rows ? Promise.resolve(rows) : gate.promise
 			);
 			const query = new Web3Query<string, Arg>({
 				key: ['test', keys++],
 				read,
 				label: 'read test value'
 			});
-			await query.readFor({ borrower: '0xa', prefetched: 'listed' });
+			await query.readFor({ borrower: '0xa', rows: 'listed' });
 
 			const polled = query.readFor({ borrower: '0xa' });
 			void query.readFor({ borrower: '0xa' });
 			expect(read).toHaveBeenCalledTimes(2);
-			await query.readFor({ borrower: '0xa', prefetched: 'listed again' });
+			await query.readFor({ borrower: '0xa', rows: 'listed again' });
 			expect(read).toHaveBeenCalledTimes(3);
 			gate.resolve('polled');
 			await polled;
