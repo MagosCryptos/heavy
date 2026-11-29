@@ -12,8 +12,7 @@ import {
 	subscribeRpcFailures
 } from '#lib/internals/web3/rpcStatus.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
-import { everyBlock } from '#lib/query/index.js';
-import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
+import { everyBlock, Web3Sequence } from '#lib/query/index.js';
 
 // A request that fails to reach the RPC asks for a check, but not when one has
 // just run: an outage fails every read, and each would ask
@@ -22,40 +21,36 @@ const CHECK_SPACING_MS = 5000;
 class RpcHealthStore {
 	isDown = $state(false);
 	lastBlockNumber = $state<bigint | null>(null);
-	loading = $state(false);
 	error = $state<Error | null>(null);
 	lastUpdated = $state<Date | null>(null);
 
 	// A slower earlier poll that settles after a newer one is ignored, so a
 	// stale result can't clobber fresh isDown/error state when a request
 	// outlives the interval.
-	#checks = createSequenceGuard();
+	#checks = new Web3Sequence();
+	loading = $derived(this.#checks.running);
 
 	#checkedAt = 0;
 
 	/**
 	 * Check RPC health by fetching the current block number
 	 */
-	async checkRpcHealth(): Promise<void> {
-		const check = this.#checks.next();
+	checkRpcHealth(): Promise<void> {
 		this.#checkedAt = Date.now();
-		this.loading = true;
-		try {
-			const blockNumber = await getBlockNumber(wagmiConfig);
-			if (!this.#checks.isCurrent(check)) return;
-			this.lastBlockNumber = blockNumber;
-			this.lastUpdated = new Date();
-			this.error = null;
-			this.isDown = false;
-		} catch (e) {
-			if (!this.#checks.isCurrent(check)) return;
-			// Keep the previous block number; flag the transport as down
-			this.error = e instanceof Error ? e : new Error('RPC connection error');
-			this.isDown = true;
-			console.error('RPC health check failed:', e);
-		} finally {
-			if (this.#checks.isCurrent(check)) this.loading = false;
-		}
+		return this.#checks.run(async (step) => {
+			try {
+				const blockNumber = await step(getBlockNumber(wagmiConfig));
+				this.lastBlockNumber = blockNumber;
+				this.lastUpdated = new Date();
+				this.error = null;
+				this.isDown = false;
+			} catch (e) {
+				// Keep the previous block number; flag the transport as down
+				this.error = e instanceof Error ? e : new Error('RPC connection error');
+				this.isDown = true;
+				console.error('RPC health check failed:', e);
+			}
+		});
 	}
 
 	/**

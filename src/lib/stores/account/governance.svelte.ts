@@ -25,8 +25,7 @@ import {
 	readInitiativeVoteTotals
 } from '#lib/internals/governance/readers.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
-import { onInvalidate, Web3Query } from '#lib/query/index.js';
-import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
+import { onInvalidate, Web3Query, Web3Sequence } from '#lib/query/index.js';
 import { poll } from '#lib/utils/poll.js';
 import { registerAccountStore } from './accountStores.js';
 import { wallet } from './wallet.svelte.js';
@@ -149,13 +148,12 @@ class GovernanceStore {
 	statesError = $derived(this.#state.error);
 	userStateError = $derived(this.#user.error);
 
-	// Latest-wins guard for refresh() as a whole. Each Web3Query shows the read it
-	// was last given, and refresh() awaits several rounds of them before it
-	// reaches fetchUserState: a slow refresh(A) would give the user state its
-	// account *after* a later refresh(B) did, and show A's. The guard is claimed
-	// up front, so the late refresh(A) is recognised as stale before it gets
-	// there.
-	#refreshGuard = createSequenceGuard();
+	// refresh() as a whole. Each Web3Query shows the read it was last given,
+	// and refresh() awaits several rounds of them before it reaches
+	// fetchUserState: a slow refresh(A) would give the user state its account
+	// *after* a later refresh(B) did, and show A's. Overtaken, it asks nothing
+	// more.
+	#refreshes = new Web3Sequence();
 
 	// A shared reactive clock so time-linear voting power (lqty * t - offset)
 	// ticks between store refreshes, and so the share ratio below divides two
@@ -261,28 +259,28 @@ class GovernanceStore {
 	}
 
 	// Full refresh of all governance data
-	async refresh(account?: Address): Promise<void> {
-		const token = this.#refreshGuard.next();
+	refresh(account?: Address): Promise<void> {
+		return this.#refreshes.run(async (step) => {
+			await step(
+				Promise.all([
+					this.fetchInitiatives(account),
+					this.fetchGovernanceState(),
+					this.fetchTotalStake()
+				])
+			);
 
-		await Promise.all([
-			this.fetchInitiatives(account),
-			this.fetchGovernanceState(),
-			this.fetchTotalStake()
-		]);
-		if (!this.#refreshGuard.isCurrent(token)) return;
+			const addresses = this.initiatives.map((i) => i.address);
 
-		const addresses = this.initiatives.map((i) => i.address);
+			await step(
+				Promise.all([
+					this.fetchInitiativeStates(addresses),
+					this.fetchInitiativeVoteTotals(addresses),
+					this.fetchCurrentEpochBribes()
+				])
+			);
 
-		await Promise.all([
-			this.fetchInitiativeStates(addresses),
-			this.fetchInitiativeVoteTotals(addresses),
-			this.fetchCurrentEpochBribes()
-		]);
-		if (!this.#refreshGuard.isCurrent(token)) return;
-
-		if (account) {
-			await this.fetchUserState(account);
-		}
+			if (account) await step(this.fetchUserState(account));
+		});
 	}
 
 	// Get initiatives with all data combined
@@ -297,9 +295,9 @@ class GovernanceStore {
 
 	// Reset user state
 	resetUserState(): void {
-		// Invalidate the refresh too, or a refresh already past its last guard
-		// check repopulates the state this just cleared.
-		this.#refreshGuard.invalidate();
+		// Stop the refresh too, or one between its steps asks for the state this
+		// just cleared
+		this.#refreshes.stop();
 		this.#user.forget();
 	}
 }

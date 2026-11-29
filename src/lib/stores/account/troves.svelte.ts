@@ -5,9 +5,8 @@ import {
 	type Trove,
 	type TrovesByAccountResponse
 } from '#lib/internals/graphql/index.js';
-import { Web3Query } from '#lib/query/index.js';
+import { Web3Query, Web3Sequence } from '#lib/query/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
-import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 import type { Address, BranchId, Loan } from '#lib/types/index.js';
 import { findOwnerTroves, type OwnerTrove } from '#lib/internals/troves/chainIndex.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
@@ -125,16 +124,15 @@ class TrovesStore {
 	#manual: OwnerTrove[] = [];
 
 	// A fetchTroves is a sequence of reads, which each Web3Query shows the latest
-	// of: a stale one is dropped before it gives the next its borrower
-	#guard = createSequenceGuard();
-	#running = $state(false);
+	// of: one overtaken asks nothing more, or it would give the next its borrower
+	#fetches = new Web3Sequence();
 
 	// The borrower the loaded troves belong to, lowercased
 	#borrower: string | null = null;
 
 	// Loading covers the check for loans the subgraph lacks, so an empty list
 	// isn't taken for "no loans" meanwhile
-	loading = $derived(this.#running);
+	loading = $derived(this.#fetches.running);
 	error = $derived(this.#listing.error);
 	lastUpdated = $derived(this.#listing.updatedAt);
 
@@ -228,14 +226,8 @@ class TrovesStore {
 			this.#borrower = key;
 		}
 
-		const token = this.#guard.next();
-		this.#running = true;
-		let foundMore = false;
-		let liveRead: Promise<void> | null = null;
-
-		try {
-			await this.#listing.readFor(borrower as Address);
-			if (!this.#guard.isCurrent(token)) return;
+		return this.#fetches.run(async (step) => {
+			await step(this.#listing.readFor(borrower as Address));
 			const listing = this.#listing.current;
 			// Both sources failed: what was listed stays, with the error
 			if (this.#listing.error || !listing) return;
@@ -250,23 +242,20 @@ class TrovesStore {
 
 			// Deliberately not awaited: the indexed position renders immediately
 			// and the live figures replace it when the reads land.
-			liveRead = this.fetchLiveData();
+			const liveRead = this.fetchLiveData();
 
 			// The subgraph runs behind the chain and is the only thing that said
 			// which loans exist: a list shorter than what the account holds is
 			// completed from the chain. Awaited, so `loading` covers it.
-			await this.#unindexed.readFor({ borrower: borrower as Address, indexed: listing.rows });
-			foundMore = (this.#unindexed.current?.rows.length ?? 0) > 0;
-		} finally {
-			if (this.#guard.isCurrent(token)) this.#running = false;
-		}
+			await step(this.#unindexed.readFor({ borrower: borrower as Address, indexed: listing.rows }));
 
-		// Their rows start from a live read; the next one covers them all. It
-		// waits for the first, which would otherwise be the read it joins.
-		if (foundMore && liveRead) {
-			await liveRead;
-			void this.fetchLiveData();
-		}
+			// Their rows start from a live read; the next one covers them all. It
+			// waits for the first, which would otherwise be the read it joins, and
+			// `loading` doesn't
+			if ((this.#unindexed.current?.rows.length ?? 0) > 0) {
+				void step(liveRead).then(() => this.fetchLiveData());
+			}
+		});
 	}
 
 	/** The troves whose live figures are read: the open ones, listed now */
@@ -354,10 +343,9 @@ class TrovesStore {
 	 * Clear all trove data
 	 */
 	clear() {
-		// Invalidate any in-flight fetch so a slow response can't repopulate
-		// after disconnect.
-		this.#guard.invalidate();
-		this.#running = false;
+		// Stop a fetch in progress, so a slow response can't repopulate after
+		// disconnect.
+		this.#fetches.stop();
 		this.#borrower = null;
 		this.#clearBorrower();
 	}
