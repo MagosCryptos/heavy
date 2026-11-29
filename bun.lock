@@ -7,7 +7,6 @@
       "dependencies": {
         "@reown/appkit": "^2.0.0",
         "@reown/appkit-adapter-wagmi": "^2.0.0",
-        "@tanstack/query-core": "^5.108.1",
         "@wagmi/core": "^3.6.9",
         "graphql": "^16.15.0",
         "graphql-request": "^7.4.0",

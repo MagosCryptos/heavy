@@ -20,7 +20,7 @@ global.fetch = mockFetch;
 
 // Import after mocks
 import { liquityStats } from '#lib/stores/protocol/liquityStats.svelte.js';
-import { queryClient } from '#lib/query/cache.js';
+import { emptyKey } from '../mocks/queryCache.js';
 import { retryDelay } from '#lib/utils/timing.js';
 import { settled } from '../mocks/settled.js';
 
@@ -109,10 +109,7 @@ const mockApiResponse = {
 
 /** Forgets what the store holds, as a store nobody has fetched for */
 async function unload() {
-	queryClient
-		.getQueryCache()
-		.find({ queryKey: ['liquityStats'], exact: true })
-		?.reset();
+	emptyKey(['liquityStats']);
 	await vi.waitFor(() => expect(liquityStats.stats).toBeNull());
 }
 

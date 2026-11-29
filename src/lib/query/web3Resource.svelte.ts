@@ -4,8 +4,8 @@
 // that changes it. A store's value is a Web3Query.
 
 import { untrack } from 'svelte';
-import type { QueryKey } from '@tanstack/query-core';
-import { QueryCore, type ReadContext } from './core.svelte.js';
+import type { QueryKey, ReadContext } from './cache.svelte.js';
+import { QueryCore } from './core.svelte.js';
 import { onInvalidate, type DataTag } from './invalidation.js';
 import { INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 

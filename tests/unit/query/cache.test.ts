@@ -1,11 +1,12 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { hashKey, queryClient } from '#lib/query/cache.js';
+import { hashKey } from '#lib/query/cache.svelte.js';
+import { emptyCache } from '../../mocks/queryCache.js';
 import { Web3Query } from '#lib/query/index.js';
 
 // The hash is the value's identity in the cache: two keys that hash the same
 // share one value, whatever each reader meant by its own
 describe('hashKey', () => {
-	afterEach(() => queryClient.clear());
+	afterEach(() => emptyCache());
 
 	// Each pair hashed the same through JSON.stringify
 	it.each<[string, unknown[], unknown[]]>([

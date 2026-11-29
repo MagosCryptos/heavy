@@ -82,11 +82,6 @@ describe('PricesStore Integration', () => {
 
 	afterEach(async () => {
 		stops.splice(0).forEach((stop) => stop());
-		// Each test loads its own store and query client, which listens for the
-		// tab becoming visible while it is mounted: left mounted, it would read
-		// again in a later test
-		const { queryClient } = await import('#lib/query/cache.js');
-		queryClient.unmount();
 		vi.useRealTimers();
 	});
 

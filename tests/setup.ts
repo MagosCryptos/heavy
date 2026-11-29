@@ -1,10 +1,10 @@
 import { afterEach, vi } from 'vitest';
-import { queryClient } from '#lib/query/cache.js';
+import { emptyKeysUnder } from './mocks/queryCache.js';
 
 // A value a test's resources read is not cached for the next test.
 // Only those: the stores live for the whole file, as for the life of a page
 afterEach(() => {
-	queryClient.removeQueries({ queryKey: ['resource'] });
+	emptyKeysUnder('resource');
 });
 
 // Mock matchMedia for jsdom

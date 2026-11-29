@@ -8,9 +8,8 @@
 // value is a Web3Resource.
 
 import { untrack } from 'svelte';
-import type { QueryKey } from '@tanstack/query-core';
-import { QueryCore, resetQuery, type ReadContext, type Target } from './core.svelte.js';
-import { queryClient } from './cache.js';
+import { allEntries, hashKey, type QueryKey, type ReadContext } from './cache.svelte.js';
+import { QueryCore, type Target } from './core.svelte.js';
 import { onInvalidate, type DataTag } from './invalidation.js';
 import { everyBlock } from './blockClock.svelte.js';
 import { poll } from './poll.js';
@@ -185,13 +184,15 @@ export class Web3Query<T, A = never> extends QueryCore<T> {
 	forget() {
 		this.#asked = false;
 		const { key, argKey } = this.#options;
-		if (argKey) this.select(null);
+		if (!argKey) return this.drop();
+		this.select(null);
 		// Its arguments' keys are its own plus `{ arg }`, which no store's key
 		// holds: one whose key merely begins with this one's is left alone
-		const own = (queryKey: QueryKey) =>
-			!argKey || (queryKey.length === key.length + 1 && isArgument(queryKey.at(-1)));
-		for (const query of queryClient.getQueryCache().findAll({ queryKey: key, exact: !argKey })) {
-			if (own(query.queryKey)) resetQuery(query);
+		const own = hashKey(key);
+		for (const entry of allEntries()) {
+			const named = entry.key;
+			if (named.length !== key.length + 1 || !isArgument(named.at(-1))) continue;
+			if (hashKey(named.slice(0, -1)) === own) entry.reset();
 		}
 	}
 
@@ -223,7 +224,7 @@ export class Web3Query<T, A = never> extends QueryCore<T> {
 				: poll(() => void this.read(), interval);
 		const target = this.target;
 		if (!readIfOld || !target) return;
-		const updatedAt = queryClient.getQueryState(target.key)?.dataUpdatedAt ?? 0;
+		const updatedAt = this.heldAt;
 		if (!updatedAt || Date.now() - updatedAt >= interval) void this.read();
 	}
 }

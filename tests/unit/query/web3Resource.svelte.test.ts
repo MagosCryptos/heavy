@@ -132,8 +132,8 @@ describe('Web3Resource', () => {
 		expect(value.current).toBe(2);
 	});
 
-	// The key it leaves was never read, so query-core sees no change of result
-	// and tells nobody: the core shows the new key's state itself
+	// The key it leaves was never read, and neither is nothing: both hold no
+	// value, and what was kept for the one is not shown for the other
 	it('shows nothing once there is nothing to read for, though the last value was kept for a key that still waited', async () => {
 		vi.useFakeTimers();
 		const { value, set } = create((n) => (n === 0 ? null : () => Promise.resolve(n)), {
@@ -149,6 +149,61 @@ describe('Web3Resource', () => {
 
 		expect(value.current).toBeNull();
 		expect(value.updatedAt).toBeNull();
+	});
+
+	it('keeps no old value over a key whose last read failed, while it is read again', async () => {
+		const again = deferred<number>();
+		const read = vi
+			.fn<(n: number) => Promise<number>>((n) => Promise.resolve(n))
+			.mockRejectedValueOnce(new Error('rpc down'))
+			.mockReturnValueOnce(Promise.resolve(2))
+			.mockReturnValueOnce(again.promise);
+		const { value, set } = create((n) => () => read(n), {
+			keepWhileLoading: true,
+			forgetUnshown: false
+		});
+		await settle();
+		set(2);
+		await settle();
+		expect(value.current).toBe(2);
+
+		set(1);
+
+		expect(value.loading).toBe(true);
+		expect(value.current).toBeNull();
+	});
+
+	// Two resources show one key, and the other's terms reverted: the value
+	// kept from before this key was first read is not this key's to show again
+	it('keeps no old value once the key it turned to has been read, though the key is emptied after', async () => {
+		let answers = true;
+		const shared = {
+			key: ['shared', queries++],
+			read: () => (answers ? Promise.resolve(2) : new Promise<number>(() => {}))
+		};
+		const { value, set } = create<number>((n) => (n === 1 ? () => Promise.resolve(1) : shared), {
+			keepWhileLoading: true
+		});
+		await settle();
+		const stopOther = $effect.root(() => {
+			new Web3Resource<number>({
+				label: 'read test value',
+				quoteBound: true,
+				source: () => shared
+			});
+		});
+		flushSync();
+		set(2);
+		await settle();
+		expect(value.current).toBe(2);
+
+		answers = false;
+		await invalidate(['quotes']);
+		flushSync();
+		const shown = value.current;
+		stopOther();
+
+		expect(shown).toBeNull();
 	});
 
 	it('reads once, when typing stops, for a refresh while it waits', async () => {
@@ -566,6 +621,17 @@ describe('Web3Resource', () => {
 			expect(vi.getTimerCount()).toBe(0);
 			await tick(10 * 60_000);
 			expect(read).toHaveBeenCalledTimes(1);
+		});
+
+		it('leaves no timer once its owner is gone, for a value that is kept unshown too', async () => {
+			create(() => rpcDown, { forgetUnshown: false });
+			await tick(0);
+			expect(vi.getTimerCount()).toBe(1);
+
+			destroy?.();
+			destroy = undefined;
+
+			expect(vi.getTimerCount()).toBe(0);
 		});
 
 		it('drops the retry when a refresh lands first', async () => {

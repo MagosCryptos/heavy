@@ -6,9 +6,9 @@ import { sources, specifiers } from './sources';
 /**
  * `src/lib/query/` is how the app reads and keeps a value, and `index.ts` is
  * all of it the rest of the app sees: the two kinds of query, the block
- * clock and invalidation. The cache, its keys and the read ledger behind it
- * are the layer's own, so a store or a model can't reach past the rules (a
- * query-core call that joins a read the rules would replace). Tests may.
+ * clock and invalidation. The cache, its keys and its entries are the layer's
+ * own, so a store or a model can't reach past the rules (an entry emptied, or
+ * read, by something that shows no key). Tests may.
  */
 const QUERY = 'src/lib/query';
 
@@ -28,12 +28,12 @@ describe('pastTheEntry (the scan itself)', () => {
 	it('finds an import of a file behind the index, by #lib or by a relative path', () => {
 		const source = [
 			"import { Web3Query } from '#lib/query/index.js';",
-			"import { queryClient } from '#lib/query/cache.js';",
-			"import { hashKey } from '../query/cache.js';"
+			"import { entryFor } from '#lib/query/cache.svelte.js';",
+			"import { hashKey } from '../query/cache.svelte.js';"
 		].join('\n');
 		expect(pastTheEntry('src/lib/stores/x.svelte.ts', source)).toEqual([
-			'#lib/query/cache.js',
-			'../query/cache.js'
+			'#lib/query/cache.svelte.js',
+			'../query/cache.svelte.js'
 		]);
 	});
 });
@@ -50,7 +50,7 @@ describe('src/lib/query', () => {
 });
 
 /**
- * A Web3Query lives as long as the page: it never lets go of its observer or
+ * A Web3Query lives as long as the page: it never lets go of its key or
  * of the invalidation it registered. Made in a model or a component, it would
  * outlive it without a sound, still read again after every transaction. A
  * value a component reads is a Web3Resource, which its $effect ties to the

@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { onlineManager } from '@tanstack/query-core';
 import { invalidate, Web3Query } from '#lib/query/index.js';
-import { queryClient } from '#lib/query/cache.js';
+import { allEntries } from '#lib/query/cache.svelte.js';
+import { emptyCache } from '../../mocks/queryCache.js';
 import type { Web3QueryOptions } from '#lib/query/web3Query.svelte.js';
 import { retryDelay } from '#lib/utils/timing.js';
 
@@ -67,7 +67,7 @@ describe('Web3Query', () => {
 	});
 
 	afterEach(() => {
-		queryClient.clear();
+		emptyCache();
 		errorSpy.mockRestore();
 		vi.useRealTimers();
 		Reflect.deleteProperty(document, 'visibilityState');
@@ -142,22 +142,6 @@ describe('Web3Query', () => {
 			await vi.advanceTimersByTimeAsync(60_000);
 
 			expect(read).toHaveBeenCalledTimes(1);
-		});
-
-		// A failed read is what raises the RPC-down banner: a browser that says it
-		// is offline must still attempt the read
-		it('reads when the browser says it is offline', async () => {
-			onlineManager.setOnline(false);
-			try {
-				const read = vi.fn(() => Promise.resolve(4));
-				const query = create(read);
-
-				await readFresh(query);
-
-				expect(query.current).toBe(4);
-			} finally {
-				onlineManager.setOnline(true);
-			}
 		});
 
 		it('does not log the failure again when the store is stopped', async () => {
@@ -926,10 +910,9 @@ describe('Web3Query', () => {
 			// The second fetch is a read of the same cached value, which it replaces
 			expect(cached).toBe('read 1');
 			expect(query.current).toBe('read 2');
-			const read = queryClient
-				.getQueryCache()
-				.findAll({ queryKey: ['byAccount'] })
-				.filter((entry) => entry.state.data !== undefined);
+			const read = allEntries().filter(
+				(entry) => entry.key[0] === 'byAccount' && entry.value !== undefined
+			);
 			expect(read).toHaveLength(1);
 		});
 
@@ -942,9 +925,9 @@ describe('Web3Query', () => {
 			await vi.advanceTimersByTimeAsync(0);
 
 			expect(query.current).toBe(null);
-			const held = queryClient.getQueryCache().findAll({ queryKey: ['byAccount'] });
+			const held = allEntries().filter((entry) => entry.key[0] === 'byAccount');
 			expect(held.length).toBeGreaterThanOrEqual(2);
-			expect(held.every((entry) => entry.state.data === undefined)).toBe(true);
+			expect(held.every((entry) => entry.value === undefined)).toBe(true);
 		});
 
 		// A store whose key begins with this one's is another store's value

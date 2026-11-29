@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { invalidate, Web3Query } from '#lib/query/index.js';
-import { queryClient } from '#lib/query/cache.js';
+import { emptyCache } from '../../mocks/queryCache.js';
 import { READ_TIMEOUT_MS } from '#lib/utils/timing.js';
 import { settled } from '../../mocks/settled.js';
 
@@ -14,7 +14,7 @@ describe('the rules both kinds share', () => {
 	});
 
 	afterEach(() => {
-		queryClient.clear();
+		emptyCache();
 		errorSpy.mockRestore();
 	});
 
@@ -65,8 +65,7 @@ describe('the rules both kinds share', () => {
 		expect(await Promise.all(asks)).toEqual(['after', 'after', 'after']);
 	});
 
-	// query-core keeps a result's error while its key is read, and the core
-	// kept the one it showed: the key before's, when someone else reads this one
+	// The failure shown is the key's own, also while someone else reads it
 	it('shows no failure of the key it left while the key it turned to is read by another', async () => {
 		const pending = Promise.withResolvers<string>();
 		const key = ['test', keys++];
@@ -193,6 +192,23 @@ describe('the rules both kinds share', () => {
 			expect(read.mock.calls.length).toBeGreaterThan(1);
 			expect(query.current).toBe(3);
 			stop();
+		});
+
+		it('leaves no deadline behind for a read it replaced', async () => {
+			const never = new Promise<number>(() => {});
+			const read = vi.fn().mockReturnValueOnce(never).mockResolvedValueOnce(2);
+			const query = new Web3Query<number>({
+				label: 'read test value',
+				key: ['test', keys++],
+				read
+			});
+			const before = vi.getTimerCount();
+			query.refresh();
+			await invalidate([]);
+
+			await query.freshValue();
+
+			expect(vi.getTimerCount()).toBe(before);
 		});
 
 		it('leaves no deadline behind once a read has landed', async () => {
