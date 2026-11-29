@@ -6,7 +6,7 @@
 
 import { untrack } from 'svelte';
 import type { QueryKey } from '@tanstack/query-core';
-import { QueryCore, type Target } from './core.svelte.js';
+import { QueryCore, resetQuery, type Target } from './core.svelte.js';
 import { queryClient } from './cache.js';
 import { onInvalidate, type DataTag } from './invalidation.js';
 import { everyBlock } from './blockClock.svelte.js';
@@ -157,7 +157,7 @@ export class Web3Query<T, A = never> extends QueryCore<T> {
 		const own = (queryKey: QueryKey) =>
 			!argKey || (queryKey.length === key.length + 1 && isArgument(queryKey.at(-1)));
 		for (const query of queryClient.getQueryCache().findAll({ queryKey: key, exact: !argKey })) {
-			if (own(query.queryKey)) query.reset();
+			if (own(query.queryKey)) resetQuery(query);
 		}
 	}
 

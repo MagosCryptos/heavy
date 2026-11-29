@@ -753,5 +753,24 @@ describe('Web3Resource', () => {
 			await settle();
 			expect(read).toHaveBeenCalledTimes(2);
 		});
+
+		// The refresh cancelled the read from before the transaction, and the
+		// source ran again (same key) before the cancel settled: it gave up, so
+		// nothing read what the transaction changed
+		it('reads after a transaction when the source runs again with the same key meanwhile', async () => {
+			const older = deferred<number>();
+			const reads = [older.promise, Promise.resolve(2)];
+			const read = vi.fn(() => reads.shift()!);
+			const { value, set } = create((n) => ({ key: ['test', key, n % 2], read }), {
+				invalidatedBy: 'balances'
+			});
+
+			void invalidate(['balances']);
+			set(3);
+			await settle();
+
+			expect(read).toHaveBeenCalledTimes(2);
+			expect(value.current).toBe(2);
+		});
 	});
 });

@@ -21,6 +21,7 @@
 import { untrack } from 'svelte';
 import {
 	QueryObserver,
+	type Query,
 	type QueryKey,
 	type QueryObserverOptions,
 	type QueryObserverResult
@@ -56,6 +57,20 @@ interface Read {
 }
 const reads = new Map<string, Read>();
 let readIds = 0;
+
+// Ends a key's record: a read in progress is marked, so a failure it brings
+// later is not this key's, and the next failure is a first again
+function dropRead(hash: string) {
+	const read = reads.get(hash);
+	if (read) read.id = ++readIds;
+	reads.delete(hash);
+}
+
+/** Empties a key as if it had never been read: its value, a read in progress, and its run of failures */
+export function resetQuery(query: Query) {
+	dropRead(query.queryHash);
+	query.reset();
+}
 
 function sameInput(a: unknown, b: unknown): boolean {
 	if (Object.is(a, b)) return true;
@@ -191,7 +206,9 @@ export abstract class QueryCore<T> {
 				// Marked at once: the cancel settles later than its failure can
 				if (read) read.id = ++readIds;
 				await queryClient.cancelQueries({ queryKey: target.key, exact: true });
-				if (this.#target !== target) return;
+				// By key: a resource's source that ran again meanwhile made a new
+				// target for the same key, and that key still has to be read
+				if (!this.#target || hashKey(this.#target.key) !== hash) return;
 			}
 		}
 		await this.#observer.refetch({ cancelRefetch: false });
@@ -273,6 +290,6 @@ export abstract class QueryCore<T> {
 		const query = queryClient.getQueryCache().get(hashKey(target.key));
 		if (!query || query.getObserversCount() > 0) return;
 		queryClient.getQueryCache().remove(query);
-		reads.delete(hashKey(target.key));
+		dropRead(query.queryHash);
 	}
 }

@@ -550,6 +550,38 @@ describe('Web3Query', () => {
 			expect(read).toHaveBeenCalledTimes(1);
 		});
 
+		// Its run of failures ended with it: the next is a first again
+		it('logs the next failure after it, and retries it at the first delay', async () => {
+			const read = vi.fn(() => Promise.reject(new Error('RPC down')));
+			const query = create(read, undefined, { retry: true });
+			await query.refresh();
+			await vi.advanceTimersByTimeAsync(retryDelay(1));
+			expect(read).toHaveBeenCalledTimes(2);
+			expect(errorSpy).toHaveBeenCalledTimes(1);
+
+			query.forget();
+			// A read takes time: a failure in the same millisecond is the same one
+			await vi.advanceTimersByTimeAsync(1);
+			await query.refresh();
+			expect(errorSpy).toHaveBeenCalledTimes(2);
+
+			await vi.advanceTimersByTimeAsync(retryDelay(1));
+			expect(read).toHaveBeenCalledTimes(4);
+		});
+
+		it('does not log the failure of a read it dropped', async () => {
+			const gate = deferred<number>();
+			const query = create(() => gate.promise);
+			const pending = query.refresh();
+
+			query.forget();
+			gate.reject(new Error('RPC down'));
+			await pending;
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(errorSpy).not.toHaveBeenCalled();
+		});
+
 		it('drops a read in progress, so it cannot bring the value back', async () => {
 			const gate = deferred<number>();
 			const query = create(() => gate.promise);
