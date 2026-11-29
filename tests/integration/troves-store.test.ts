@@ -1004,17 +1004,48 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 		vi.mocked(graphQuery).mockReset();
 	});
 
-	// A chain listing hands the live read the reads it was built from: a
-	// re-read must make new ones, not hand those back
+	// A chain listing carries the reads its rows were built from: a re-read
+	// must make new ones, not hand those back. A watch started once the
+	// listing has landed reads at once (nothing young is held), and that read
+	// lands first
 	it('reads the live figures afresh once a block after a chain listing', async () => {
 		await troves.fetchTroves(OWNER);
 		expect(troves.activeTroves[0]!.debt).toBe(9000n * 10n ** 18n);
 
 		troves.watchLiveData();
+		await new Promise((resolve) => setTimeout(resolve, 0));
 		mockGetLatestTroveData.mockResolvedValue(latestTroveData(7000n * 10n ** 18n, 3n * 10n ** 18n));
 		blockTicks.at(-1)!.tick();
 
 		await vi.waitFor(() => expect(troves.activeTroves[0]!.debt).toBe(7000n * 10n ** 18n));
+	});
+
+	// The live read was the store's last say, and a listing whose reads were
+	// newer showed the older figures under them
+	it('shows a later chain listing over the live figures read before it', async () => {
+		await troves.fetchTroves(OWNER);
+		troves.watchLiveData();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		mockGetLatestTroveData.mockResolvedValue(latestTroveData(7000n * 10n ** 18n, 3n * 10n ** 18n));
+		blockTicks.at(-1)!.tick();
+		await vi.waitFor(() => expect(troves.activeTroves[0]!.debt).toBe(7000n * 10n ** 18n));
+
+		mockGetLatestTroveData.mockResolvedValue(latestTroveData(5000n * 10n ** 18n, 3n * 10n ** 18n));
+		await troves.fetchTroves(OWNER);
+
+		expect(troves.activeTroves[0]!.debt).toBe(5000n * 10n ** 18n);
+	});
+
+	it('reads the loans from the chain again after a transaction', async () => {
+		await troves.fetchTroves(OWNER);
+		const stop = troves.watchLiveData();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		mockGetLatestTroveData.mockResolvedValue(latestTroveData(6000n * 10n ** 18n, 3n * 10n ** 18n));
+		await invalidate(['loans']);
+
+		expect(troves.activeTroves[0]!.debt).toBe(6000n * 10n ** 18n);
+		stop();
 	});
 
 	// It only set an error, and the account's loans vanished
