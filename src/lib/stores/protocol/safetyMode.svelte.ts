@@ -2,7 +2,6 @@
 // Monitors branch TCR vs CCR to detect recovery mode conditions
 
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { untrack } from 'svelte';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { prices } from './prices.svelte.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
@@ -21,8 +20,9 @@ interface BranchSafetyStatus {
 }
 
 /**
- * TCR of every branch. A branch whose reads failed, or has no price yet,
- * keeps the status it had.
+ * TCR of every branch. A price not read yet is waited for, so the first
+ * status judges every branch the prices store can price. A branch whose
+ * reads failed, or has no price, keeps the status it had.
  */
 async function readSafetyStatuses(
 	previous: BranchSafetyStatus[] | null
@@ -31,7 +31,7 @@ async function readSafetyStatuses(
 	// internal _getTCR(price). Compute TCR client-side the same way the
 	// on-chain LiquityMath._computeCR and the reference frontend do:
 	// TCR = totalColl * price / totalDebt.
-	const figures = await readBranchFigures();
+	const [figures] = await Promise.all([readBranchFigures(), prices.ensureLoaded()]);
 
 	const statuses: BranchSafetyStatus[] = [];
 
@@ -111,27 +111,7 @@ class SafetyModeStore {
 
 	/** Read the safety status again once a block: it holds back a form's submit */
 	startAutoRefresh(): () => void {
-		const stopPolling = this.#statuses.refreshEvery(BLOCK_TIME_MS);
-
-		// A branch without a price is skipped, and prices usually land after
-		// the first fetch here, which left the banner off for up to a whole
-		// interval. Check again as soon as a branch first gets a price.
-		const pricedBranches = () =>
-			BRANCHES.filter((branch) => prices.getRawPrice(branch.symbol) !== undefined).length;
-		let priced = untrack(pricedBranches);
-		const stopWatching = $effect.root(() => {
-			$effect(() => {
-				const count = pricedBranches();
-				if (count > priced) untrack(() => this.fetchSafetyStatus());
-				priced = count;
-			});
-		});
-
-		// Return cleanup function
-		return () => {
-			stopPolling();
-			stopWatching();
-		};
+		return this.#statuses.refreshEvery(BLOCK_TIME_MS);
 	}
 }
 

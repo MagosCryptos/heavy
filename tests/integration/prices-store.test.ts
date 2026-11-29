@@ -348,6 +348,21 @@ describe('PricesStore Integration', () => {
 		});
 	});
 
+	// The safety status waits on it in every read: a price is read once
+	describe('ensureLoaded', () => {
+		it('reads the prices not read yet, and nothing once they are held', async () => {
+			const { prices } = await import('#lib/stores/protocol/prices.svelte.js');
+			mockSimulateContract.mockResolvedValue(simResult(ETH_PRICE));
+
+			await prices.ensureLoaded();
+			expect(mockSimulateContract).toHaveBeenCalledTimes(3);
+			expect(prices.prices.ETH).toBe(ETH_PRICE);
+
+			await prices.ensureLoaded();
+			expect(mockSimulateContract).toHaveBeenCalledTimes(3);
+		});
+	});
+
 	describe('derived: formattedPrices', () => {
 		it('converts 18-decimal bigint to number', async () => {
 			const { prices } = await import('#lib/stores/protocol/prices.svelte.js');

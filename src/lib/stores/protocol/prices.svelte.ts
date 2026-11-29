@@ -158,6 +158,11 @@ class PricesStore {
 		await Promise.all(this.#readings.map((reading) => reading.refresh()));
 	}
 
+	/** Read each price not read yet, or join its read in progress: for a read that needs them (the safety status) */
+	async ensureLoaded(): Promise<void> {
+		await Promise.all(this.#readings.map((reading) => reading.ensureLoaded()));
+	}
+
 	/**
 	 * Get price for a specific symbol
 	 */

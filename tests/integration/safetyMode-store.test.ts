@@ -25,16 +25,19 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 
 // Mock prices store (getRawPrice returns 18-dec bigint per symbol). Tests can
 // mutate mockPrices to simulate a missing price. Defaults to $1 = 1e18.
-const { mockPrices } = vi.hoisted(() => ({
+// ensureLoaded resolves at once unless a test makes the prices land later.
+const { mockPrices, pricesLoad } = vi.hoisted(() => ({
 	mockPrices: {
 		ETH: 10n ** 18n,
 		WSTETH: 10n ** 18n,
 		RETH: 10n ** 18n
-	} as Record<string, bigint | undefined>
+	} as Record<string, bigint | undefined>,
+	pricesLoad: { wait: () => Promise.resolve() }
 }));
 vi.mock('#lib/stores/protocol/prices.svelte.js', () => ({
 	prices: {
-		getRawPrice: (symbol: string) => mockPrices[symbol]
+		getRawPrice: (symbol: string) => mockPrices[symbol],
+		ensureLoaded: () => pricesLoad.wait()
 	}
 }));
 
@@ -83,6 +86,7 @@ describe('SafetyModeStore Integration', () => {
 		mockPrices.ETH = ONE_E18;
 		mockPrices.WSTETH = ONE_E18;
 		mockPrices.RETH = ONE_E18;
+		pricesLoad.wait = () => Promise.resolve();
 	});
 
 	afterEach(() => {
@@ -466,42 +470,32 @@ describe('SafetyModeStore Integration', () => {
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 		});
 
-		// A branch without a price is skipped, and prices load after the first
-		// fetch, so the banner stayed off until the next tick
-		it('checks again as soon as prices first load', async () => {
-			const { createReactiveState } = await import('../mocks/reactiveState.svelte.js');
-			const loaded = createReactiveState<Record<string, bigint | undefined>>({
-				ETH: undefined,
-				WSTETH: undefined,
-				RETH: undefined
-			});
-			vi.doMock('#lib/stores/protocol/prices.svelte.js', () => ({
-				prices: { getRawPrice: (symbol: string) => loaded[symbol] }
-			}));
-			try {
-				const { flushSync } = await import('svelte');
-				const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
+		// A branch without a price is skipped, and prices land a moment after
+		// the first read, so the banner stayed off until the next one
+		it('waits for the prices not read yet before it judges the branches', async () => {
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
+			mockPrices.ETH = undefined;
+			let land!: () => void;
+			pricesLoad.wait = () =>
+				new Promise<void>((resolve) => {
+					land = () => {
+						mockPrices.ETH = ONE_E18;
+						resolve();
+					};
+				});
+			mockReadContracts.mockResolvedValue(
+				createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
+			);
 
-				mockReadContracts.mockResolvedValue(
-					createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
-				);
-				const stop = safetyMode.startAutoRefresh();
-				await vi.advanceTimersByTimeAsync(0);
-				expect(safetyMode.branchesInSafetyMode).toEqual([]);
+			const stop = safetyMode.startAutoRefresh();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(safetyMode.branchStatuses).toEqual([]);
 
-				loaded.ETH = ONE_E18;
-				flushSync();
-				await vi.advanceTimersByTimeAsync(0);
-
-				expect(mockReadContracts).toHaveBeenCalledTimes(2);
-				expect(safetyMode.getBranchStatus(0)?.isBelowCcr).toBe(true);
-				stop();
-			} finally {
-				// The file-wide mock, for the tests after this one
-				vi.doMock('#lib/stores/protocol/prices.svelte.js', () => ({
-					prices: { getRawPrice: (symbol: string) => mockPrices[symbol] }
-				}));
-			}
+			land();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(mockReadContracts).toHaveBeenCalledTimes(1);
+			expect(safetyMode.getBranchStatus(0)?.isBelowCcr).toBe(true);
+			stop();
 		});
 
 		// It holds back a form's submit; it was read every 30 s, which is no

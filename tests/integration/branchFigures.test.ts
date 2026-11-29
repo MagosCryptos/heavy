@@ -26,7 +26,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 }));
 
 vi.mock('#lib/stores/protocol/prices.svelte.js', () => ({
-	prices: { getRawPrice: () => 10n ** 18n }
+	prices: { getRawPrice: () => 10n ** 18n, ensureLoaded: () => Promise.resolve() }
 }));
 
 const E18 = 10n ** 18n;
