@@ -10,9 +10,9 @@
 import { expect } from '@playwright/test';
 import { locate } from 'codeceptjs';
 import { decodeFunctionData, erc20Abi, zeroAddress } from 'viem';
-import { LeverageWETHZapper } from '../../../src/lib/internals/abi/LeverageWETHZapper';
-import { LeverageLSTZapper } from '../../../src/lib/internals/abi/LeverageLSTZapper';
-import { env } from '../../e2e/wallet';
+import { LeverageWETHZapper } from '../../../../src/lib/internals/abi/LeverageWETHZapper';
+import { LeverageLSTZapper } from '../../../../src/lib/internals/abi/LeverageLSTZapper';
+import { env } from '../../../e2e/wallet';
 
 Feature('Multiply: opening a leveraged position');
 
@@ -45,8 +45,8 @@ After(({ I }) => I.seeNoPageErrors());
 Scenario(
 	'an ETH holder levers 2 ETH to 3x, checks the figures in the review, and is asked to open',
 	async ({ I }) => {
-		// Mainnet's ETH branch has been in Safety Mode, which refuses an open that
-		// doesn't restore it: kept clear here, since this journey is about the form
+		// The ETH branch is kept clear of Safety Mode, which refuses an open that
+		// doesn't restore it: this journey is about the form
 		const owner = await I.haveTestWallet({ ethBalance: '5', branchAboveCcr: 0 });
 
 		I.amOnPage('/');
@@ -152,9 +152,9 @@ Scenario(
 	'an rETH holder who approved before says no once in the wallet, then retries the same open',
 	async ({ I }) => {
 		// 1.5 rETH, all of it approved: the open is the one step. At 2x it
-		// flash-loans 1.5 rETH more from Balancer, whose vault held 2.16 rETH on
-		// 2026-11-27 (a loan of more reverts with BAL#528). The wallet refuses
-		// the first transaction it is asked for
+		// flash-loans 1.5 rETH more from Balancer, whose vault on Sepolia held
+		// 1,000,000 rETH on 2026-11-29 (a loan of more than it holds reverts with
+		// BAL#528). The wallet refuses the first transaction it is asked for
 		const owner = await I.haveTestWallet({
 			ethBalance: '1',
 			branchAboveCcr: 2,
@@ -219,7 +219,7 @@ Scenario(
 		const quotedDebt = amountIn(await I.grabTextFrom(reviewRow('Debt')));
 
 		// Someone sells BOLD into the pool the swap goes through, until 1000 BOLD
-		// buys 980 USDC. The quote, taken at today's price, now buys too little
+		// buys about 945 USDC. The quote, taken at today's price, now buys too little
 		await I.haveChainState({ boldUnderPeg: true });
 		I.click('Confirm', DIALOG);
 
@@ -238,7 +238,8 @@ Scenario(
 		I.click(OPEN_BUTTON);
 		I.waitForText(REVIEW_NOTE, LIVE_READS_SEC, DIALOG);
 		const requotedDebt = amountIn(await I.grabTextFrom(reviewRow('Debt')));
-		// BOLD at $0.98 against about $1.00 live: the same collateral takes 2% more of it
+		// BOLD at about $0.945 against about $1.00 live: the same collateral takes
+		// more than 5% more of it
 		expect(requotedDebt).toBeGreaterThan(quotedDebt * 1.015);
 
 		I.click('Confirm', DIALOG);

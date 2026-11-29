@@ -366,35 +366,44 @@ export function branchAboveCcr(branchId: 0 | 1 | 2): StateOverrides {
 }
 
 // The Curve pool every branch's leverage zapper swaps BOLD through, for USDC
-// (HybridCurveUniV3Exchange.curvePool(), the same on all three on 2026-11-27).
-// Its stored balances are slots 2 (BOLD, coin 0) and 3 (USDC, coin 1), found
-// live by overriding each slot and reading get_balances() back
-const BOLD_USDC_CURVE_POOL: Hex = '0xefc6516323fbd28e80b85a497b65a86243a54b3e';
+// (HybridCurveUniV3Exchange.curvePool(), the same on all three branches: on
+// mainnet on 2026-11-27, on Sepolia on 2026-11-29), and the decimals of its
+// USDC. On both its stored balances are slots 2 (BOLD, coin 0) and 3 (USDC,
+// coin 1), found live by overriding each slot and reading get_balances() back
+const BOLD_USDC_CURVE_POOL = {
+	mainnet: { pool: '0xefc6516323fbd28e80b85a497b65a86243a54b3e', usdcDecimals: 6n },
+	sepolia: { pool: '0xb6da5db7a1f97a02cde4647810888897bc79b7d1', usdcDecimals: 18n }
+} as const satisfies Record<typeof CHAIN, { pool: Hex; usdcDecimals: bigint }>;
 
 /**
  * BOLD under its peg where the zappers swap it: the Curve pool holds 60M BOLD
- * against 10M USDC, so 1000 BOLD buys 980 USDC (live it bought 1003.6 on
- * 2026-11-27). The balances are set, not scaled, so the price doesn't follow
- * the live pool's. A leverage quote taken before this is too optimistic by
- * far more than its 0.05% slippage, and its swap returns too little.
+ * against 10M USDC, so 1000 BOLD buys 980 USDC on mainnet (live it bought
+ * 1003.6 on 2026-11-27) and 944.7 on Sepolia (999.6 live on 2026-11-29). The
+ * balances are set, not scaled, so the price doesn't follow the live pool's.
+ * A leverage quote taken before this is too optimistic by far more than its
+ * 0.05% slippage, and its swap returns too little.
  */
 export function boldUnderPeg(): StateOverrides {
-	mainnetOnly('boldUnderPeg');
+	const { pool, usdcDecimals } = BOLD_USDC_CURVE_POOL[CHAIN];
 	return {
-		[BOLD_USDC_CURVE_POOL]: {
-			stateDiff: { [pad32(2n)]: pad32(60n * 10n ** 24n), [pad32(3n)]: pad32(10n * 10n ** 12n) }
+		[pool]: {
+			stateDiff: {
+				[pad32(2n)]: pad32(60n * 10n ** 24n),
+				[pad32(3n)]: pad32(10n * 10n ** (6n + usdcDecimals))
+			}
 		}
 	};
 }
 
 // Where each collateral token keeps its balances and allowances, as the slots
-// of two Solidity mappings, checked live on 2026-11-27 by overriding each slot
-// and reading balanceOf and allowance back: wstETH is OpenZeppelin's ERC20
-// from slot 0, and rETH's ERC20 starts at slot 1, after RocketBase's version
-// and rocketStorage
+// of two Solidity mappings, checked live by overriding each slot and reading
+// balanceOf and allowance back. On mainnet (2026-11-27) wstETH is
+// OpenZeppelin's ERC20 from slot 0, and rETH's ERC20 starts at slot 1, after
+// RocketBase's version and rocketStorage. Sepolia's are faucet tokens, both
+// from slot 0 (2026-11-29)
 const TOKEN_SLOTS = {
-	1: { balances: 0n, allowances: 1n },
-	2: { balances: 1n, allowances: 2n }
+	mainnet: { 1: { balances: 0n, allowances: 1n }, 2: { balances: 1n, allowances: 2n } },
+	sepolia: { 1: { balances: 0n, allowances: 1n }, 2: { balances: 0n, allowances: 1n } }
 } as const;
 
 /**
@@ -418,11 +427,9 @@ export function collateralHeld(
 	balance: bigint,
 	approved = 0n
 ): StateOverrides {
-	// Sepolia's wstETH and rETH are faucet tokens, with storage of their own
-	mainnetOnly('collateralHeld');
 	const token = env[`PUBLIC_COLL_${branchId}_CONTRACT_COLL_TOKEN`]!.toLowerCase() as Hex;
 	const zapper = env[`PUBLIC_COLL_${branchId}_CONTRACT_LEVERAGE_ZAPPER`]!.toLowerCase() as Hex;
-	const { balances, allowances } = TOKEN_SLOTS[branchId];
+	const { balances, allowances } = TOKEN_SLOTS[CHAIN][branchId];
 	const stateDiff: Record<Hex, Hex> = { [mappingSlot(owner, balances)]: pad32(balance) };
 	if (approved) stateDiff[mappingSlot(zapper, mappingSlot(owner, allowances))] = pad32(approved);
 	return { [token]: { stateDiff } };
@@ -543,16 +550,6 @@ async function storageAt(address: Hex, slot: Hex): Promise<bigint> {
 	return BigInt(await rpc<Hex>('eth_getStorageAt', [address, slot, 'latest']));
 }
 
-/**
- * For a state whose slots or addresses were found on mainnet only: refused on
- * another chain, rather than written into the wrong slots
- */
-function mainnetOnly(state: string) {
-	if (CHAIN !== 'mainnet') {
-		throw new Error(`${state} was checked on mainnet only: find its slots on ${CHAIN} first`);
-	}
-}
-
 async function rpc<T>(method: string, params: unknown[]): Promise<T> {
 	const res = await fetch(RPC_URL, {
 		method: 'POST',
@@ -565,7 +562,9 @@ async function rpc<T>(method: string, params: unknown[]): Promise<T> {
 }
 
 // The vault every zapper flash-loans the collateral from (a private constant of
-// their BalancerFlashLoan), which lends what it holds of a token and no more
+// their BalancerFlashLoan), which lends what it holds of a token and no more:
+// the same address on Sepolia, where it held 1,000,000 of each collateral on
+// 2026-11-29
 const BALANCER_VAULT: Hex = '0xba12222222228d8ba445958a75a0704d566bf2c8';
 
 /**

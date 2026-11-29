@@ -91,7 +91,7 @@ Scenario('a visitor looks through every page', async ({ I }) => {
 	// Last, the About modal: where an address goes, and what the build holds
 	I.click('About');
 	I.waitForText('Where your address goes');
-	I.see('Ethereum (1)');
+	I.see(`${env.PUBLIC_CHAIN_NAME} (${env.PUBLIC_CHAIN_ID})`);
 	I.see(new URL(RPC_URL).origin);
 	// Hosts and addresses only: the subgraph's URL carries the API key
 	I.dontSee(new URL(env.PUBLIC_SUBGRAPH_URL!).pathname);

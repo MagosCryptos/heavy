@@ -24,8 +24,6 @@
 		"e2e": "playwright test -c tests/e2e/playwright.config.ts",
 		"codecept": "codeceptjs run -c tests/codecept",
 		"codecept:ipfs": "E2E_PREFIX=/ipfs/bafytest codeceptjs run -c tests/codecept",
-		"codecept:sepolia": "E2E_CHAIN=sepolia codeceptjs run -c tests/codecept",
-		"codecept:sepolia:ipfs": "E2E_CHAIN=sepolia E2E_PREFIX=/ipfs/bafytest codeceptjs run -c tests/codecept",
 		"lint": "prettier --check .",
 		"format": "prettier --write .",
 		"verify": "bun run check && bun run lint && bun run test:run && bun run build"

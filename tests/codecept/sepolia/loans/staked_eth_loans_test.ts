@@ -9,8 +9,8 @@
 import { expect } from '@playwright/test';
 import { locate } from 'codeceptjs';
 import { decodeFunctionData, erc20Abi } from 'viem';
-import { LeverageLSTZapper } from '../../../src/lib/internals/abi/LeverageLSTZapper';
-import { env } from '../../e2e/wallet';
+import { LeverageLSTZapper } from '../../../../src/lib/internals/abi/LeverageLSTZapper';
+import { env } from '../../../e2e/wallet';
 
 Feature('Loans: borrowing against staked ETH');
 
@@ -152,8 +152,8 @@ for (const token of TOKENS) {
 		async ({ I }) => {
 			// The branch far under its critical ratio: its ActivePool owes 1e30 BOLD.
 			// The wallet holds and has approved plenty, so only the branch is in the way.
-			// The ETH branch is held above its own, or a mainnet ETH branch in Safety
-			// Mode (it was, on 2026-11-27) makes the banner name two branches
+			// The ETH branch is held above its own, or an ETH branch in Safety Mode
+			// (mainnet's was, on 2026-11-27) makes the banner name two branches
 			await I.haveTestWallet({
 				ethBalance: '1',
 				branchUnderCcr: token.branchId,

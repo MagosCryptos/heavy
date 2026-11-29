@@ -22,13 +22,6 @@ const loan = (owner: string, branchId: 0 | 1 | 2, troveId: string): HeldLoan => 
 	troveId: BigInt(troveId)
 });
 
-/** wstETH, a rate of its own, opened without the zapper: adjusts go to BorrowerOperations */
-export const WSTETH_DIRECT = loan(
-	'0x300afbE08EE4619EC93524f9255CE59a013a5b63',
-	1,
-	'101180996854003979002445602499597652037033691451574742605941521683203409420275'
-);
-
 /** wstETH, a rate of its own, the zapper its receiver */
 export const WSTETH_ZAPPED = loan(
 	'0x9d7f5B1E74E14654ecD6e13A50807b244dE5367F',

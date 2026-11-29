@@ -38,13 +38,12 @@ bun run test:run     # Run tests once
 bun run test:run -- tests/unit/troves/hints.test.ts  # Run single test file
 bun run test:coverage  # Run once with a v8 coverage report over src/ (untested files show up too)
 bun run e2e          # Browser tests against build/ (Playwright; run bun run build first)
-bun run codecept     # The mainnet journeys against build/ (codecept:ipfs under /ipfs/bafytest)
 
-# Sepolia (journeys don't use mainnet; tests/CLAUDE.md)
+# The journeys run on Sepolia only, never on mainnet (tests/CLAUDE.md)
 bun run sepolia:env       # Write .env.sepolia (ignored) from upstream's Sepolia deployment and .env
 bun run build:sepolia     # Static build for Sepolia into build-sepolia/
-bun run sepolia:fixtures  # Make the fixture account the journeys act as (needs Sepolia ETH)
-bun run codecept:sepolia  # The Sepolia journeys against build-sepolia/ (codecept:sepolia:ipfs too)
+bun run sepolia:fixtures  # Make the accounts the journeys act as and meet (needs Sepolia ETH)
+bun run codecept          # The journeys against build-sepolia/ (codecept:ipfs under /ipfs/bafytest)
 ```
 
 ## Architecture

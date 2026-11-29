@@ -1,8 +1,7 @@
 // CodeceptJS against the built app, served by the same static server as
-// tests/e2e. Run from the repo root, after `bun run build` (build/, mainnet:
-// the journeys in journeys/) or `bun run build:sepolia` (build-sepolia/, with
-// E2E_CHAIN=sepolia: the journeys in sepolia/, on their own port, so neither
-// run is served the other's build):
+// tests/e2e. The journeys run on Sepolia only (no journey runs on mainnet, the
+// user's rule): run from the repo root after `bun run build:sepolia`
+// (build-sepolia/, on its own port, so it is never served the mainnet build/).
 //   E2E_PREFIX=/ipfs/bafytest selects the path-gateway copy of the app.
 // Pages are opened with a leading slash (I.amOnPage('/earn/')): the helper joins
 // the base URL and the path, so a base URL ending in '/' makes '//earn/', which
@@ -13,9 +12,11 @@ import { spawn, type ChildProcess } from 'child_process';
 import { existsSync } from 'fs';
 import { join } from 'path';
 
-const SEPOLIA = process.env.E2E_CHAIN === 'sepolia';
-const PORT = SEPOLIA ? 4174 : 4173;
-const BUILD = SEPOLIA ? 'build-sepolia' : 'build';
+// The chain tests/e2e/wallet.ts reads its .env from, for the helper and the
+// journeys, which load after this file
+process.env.E2E_CHAIN = 'sepolia';
+const PORT = 4174;
+const BUILD = 'build-sepolia';
 const ORIGIN = `http://localhost:${PORT}`;
 
 let server: ChildProcess | undefined;
@@ -31,10 +32,10 @@ export const config = {
 	// Imports, not globals (`locate` from 'codeceptjs'): Feature, Scenario and After
 	// still come from Mocha, and the globals are deprecated in 4.x
 	noGlobals: true,
-	// Journeys only: whole visits through the app, one directory per chain so a
-	// scenario that jumps to a page does not slip in beside them. The mainnet
-	// ones move to sepolia/ area by area
-	tests: SEPOLIA ? './sepolia/**/*_test.ts' : './journeys/**/*_test.ts',
+	// Journeys only: whole visits through the app, so a scenario that jumps to a
+	// page does not slip in beside them. journeys/ holds the mainnet ones still
+	// to be moved here, which nothing runs
+	tests: './sepolia/**/*_test.ts',
 	// Absolute: the MCP server resolves a relative one against its working directory
 	output: join(process.cwd(), 'tests/codecept/output'),
 	require: ['tsx/esm'],
@@ -54,7 +55,7 @@ export const config = {
 	async bootstrap() {
 		if (await isUp()) return;
 		if (!existsSync(`${BUILD}/index.html`)) {
-			throw new Error(`No ${BUILD}/: run \`bun run ${SEPOLIA ? 'build:sepolia' : 'build'}\` first`);
+			throw new Error(`No ${BUILD}/: run \`bun run build:sepolia\` first`);
 		}
 		server = spawn('node', ['tests/e2e/server.mjs', BUILD, String(PORT)], { stdio: 'ignore' });
 		for (let i = 0; i < 50 && !(await isUp()); i++) await new Promise((r) => setTimeout(r, 100));

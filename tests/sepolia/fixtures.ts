@@ -1,6 +1,8 @@
 // Puts the positions the Sepolia journeys act as on Sepolia, for real, from
 // the fixture key in .env.sepolia (SEPOLIA_FIXTURE_KEY): a wstETH loan for
-// BOLD, and that BOLD in all three stability pools. Run by hand, after
+// BOLD, that BOLD in all three stability pools, and two delegates (batch
+// managers on the ETH branch, from keys derived from the fixture key, funded
+// by it for their gas). Run by hand, after
 // `bun run sepolia:env` and once the key's address holds Sepolia ETH:
 // `bun run sepolia:fixtures`. It does only what is missing, so running it
 // again is safe, and it is how the positions are made again when Sepolia's
@@ -14,13 +16,16 @@
 
 import { readFileSync } from 'fs';
 import {
+	concat,
 	createPublicClient,
 	createWalletClient,
 	erc20Abi,
 	formatEther,
 	http,
+	keccak256,
 	parseAbi,
 	parseEther,
+	stringToHex,
 	type Address,
 	type Hex
 } from 'viem';
@@ -56,8 +61,12 @@ const DEPOSIT = parseEther('1000');
 const faucetAbi = parseAbi(['function tap()', 'function deposit() payable']);
 const troveNftAbi = parseAbi(['function balanceOf(address) view returns (uint256)']);
 
-async function send(label: string, request: Parameters<typeof wallet.writeContract>[0]) {
-	const hash = await wallet.writeContract(request);
+async function send(
+	label: string,
+	request: Parameters<typeof wallet.writeContract>[0],
+	by: typeof wallet = wallet
+) {
+	const hash = await by.writeContract(request);
 	const receipt = await client.waitForTransactionReceipt({ hash });
 	if (receipt.status !== 'success') throw new Error(`${label}: reverted (${hash})`);
 	console.log(`  ${label}: ${hash}`);
@@ -101,6 +110,10 @@ async function ensureLoan() {
 		return;
 	}
 	console.log('wstETH loan: opening');
+	// Its gas deposit is wrapped from the key's ETH
+	if ((await client.getBalance({ address: account.address })) < parseEther('0.04')) {
+		throw new Error(`Send at least 0.04 Sepolia ETH to ${account.address}, then run this again`);
+	}
 	const wsteth = addr(`PUBLIC_COLL_${WSTETH_BRANCH}_CONTRACT_COLL_TOKEN`);
 	const weth = addr('PUBLIC_CONTRACT_WETH');
 	const borrowerOperations = addr(`PUBLIC_COLL_${WSTETH_BRANCH}_CONTRACT_BORROWER_OPERATIONS`);
@@ -162,11 +175,55 @@ async function ensureDeposits() {
 	}
 }
 
+// The delegates: each a batch manager on the ETH branch, under its own key,
+// derived from the fixture key so it is the same account every run. Two, so a
+// loan in one's batch can switch to the other. Rates and fees within the
+// protocol's limits (a fee of at most 10%, a change period of at least an hour)
+const DELEGATES = [
+	{ label: 'delegate 1', rate: parseEther('0.06'), fee: parseEther('0.005') },
+	{ label: 'delegate 2', rate: parseEther('0.08'), fee: parseEther('0.01') }
+];
+// What each delegate is sent for its gas, which costs next to nothing on Sepolia
+const DELEGATE_GAS = parseEther('0.0002');
+const ETH_BRANCH = 0;
+
+async function ensureDelegates() {
+	const borrowerOperations = addr(`PUBLIC_COLL_${ETH_BRANCH}_CONTRACT_BORROWER_OPERATIONS`);
+	for (const { label, rate, fee } of DELEGATES) {
+		const key = keccak256(concat([env.SEPOLIA_FIXTURE_KEY as Hex, stringToHex(label)]));
+		const delegate = privateKeyToAccount(key);
+		const registered = await client.readContract({
+			address: borrowerOperations,
+			abi: BorrowerOperations,
+			functionName: 'getInterestBatchManager',
+			args: [delegate.address]
+		});
+		if (registered.maxInterestRate > 0n) {
+			console.log(`${label} ${delegate.address}: registered already`);
+			continue;
+		}
+		console.log(`${label} ${delegate.address}: registering`);
+		if ((await client.getBalance({ address: delegate.address })) < DELEGATE_GAS) {
+			const hash = await wallet.sendTransaction({ to: delegate.address, value: DELEGATE_GAS });
+			await client.waitForTransactionReceipt({ hash });
+		}
+		await send(
+			`register ${label}`,
+			{
+				address: borrowerOperations,
+				abi: BorrowerOperations,
+				functionName: 'registerBatchManager',
+				// Rates from 1% to 20%, starting at `rate`; the fee; an hour between changes
+				args: [parseEther('0.01'), parseEther('0.2'), rate, fee, 3600n]
+			} as never,
+			createWalletClient({ account: delegate, chain: sepolia, transport })
+		);
+	}
+}
+
 const eth = await client.getBalance({ address: account.address });
 console.log(`fixture account ${account.address}: ${formatEther(eth)} Sepolia ETH`);
-if (eth < parseEther('0.04')) {
-	throw new Error(`Send at least 0.04 Sepolia ETH to ${account.address}, then run this again`);
-}
 await ensureLoan();
 await ensureDeposits();
+await ensureDelegates();
 console.log('fixtures in place');

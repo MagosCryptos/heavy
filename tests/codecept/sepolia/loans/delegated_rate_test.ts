@@ -1,16 +1,18 @@
 // A borrower who would rather not manage the interest rate lets a delegate
 // do it: the loan joins the delegate's batch, which sets the rate, and the
-// loan names none of its own. The delegates come from the list the app reads
-// (PUBLIC_KNOWN_DELEGATES_URL) and the chain. A batch asks more collateral of
-// a loan than a manual rate does (MCR + BCR), which the form says before the
-// wallet is asked. The journey starts at the dashboard and moves only by
-// clicking; the wallet records what it is asked and never sends.
+// loan names none of its own. Sepolia's list of known delegates is empty, so
+// the borrower pastes the address of one (the fixtures' DELEGATE), which the
+// app looks up on the chain. A batch asks more collateral of a loan than a
+// manual rate does (MCR + BCR), which the form says before the wallet is
+// asked. The journey starts at the dashboard and moves only by clicking and
+// typing; the wallet records what it is asked and never sends.
 
 import { expect } from '@playwright/test';
 import { locate } from 'codeceptjs';
 import { decodeFunctionData } from 'viem';
-import { LeverageWETHZapper } from '../../../src/lib/internals/abi/LeverageWETHZapper';
-import { env } from '../../e2e/wallet';
+import { LeverageWETHZapper } from '../../../../src/lib/internals/abi/LeverageWETHZapper';
+import { env } from '../../../e2e/wallet';
+import { DELEGATE, short } from './accounts';
 
 Feature('Loans: letting a delegate set the rate');
 
@@ -29,33 +31,16 @@ const DIALOG = { role: 'dialog' };
 const LIVE_READS_SEC = 40;
 
 type Tx = { to: string; data: `0x${string}`; value?: string };
-type KnownDelegates = {
-	name: string;
-	strategies: { name?: string; address: string; branches: string[]; hide?: boolean }[];
-}[];
-
-/** The delegate the app lists first for the ETH branch, named as it names it, from the list it reads */
-async function firstEthDelegate() {
-	const known = (await (await fetch(env.PUBLIC_KNOWN_DELEGATES_URL!)).json()) as KnownDelegates;
-	const listed = known.flatMap((group) =>
-		group.strategies
-			.filter((s) => !s.hide && s.branches.some((b) => b.toLowerCase() === 'eth'))
-			.map((s) => ({
-				name: s.name ? `${group.name} - ${s.name}` : group.name,
-				address: s.address.toLowerCase()
-			}))
-	);
-	return listed[0]!;
-}
+// A delegate no list names goes by its address, shortened, as the chain gives it (lowercase)
+const DELEGATE_NAME = short(DELEGATE.toLowerCase());
 
 After(({ I }) => I.seeNoPageErrors());
 
 Scenario(
-	'a borrower picks a delegate, finds a batch needs more collateral, and is asked to open in its batch',
+	'a borrower pastes a delegate, finds a batch needs more collateral, and is asked to open in its batch',
 	async ({ I }) => {
-		const delegate = await firstEthDelegate();
-		// Mainnet's ETH branch has been in Safety Mode, which refuses an open that
-		// doesn't restore it: kept clear here, since this journey is about the form
+		// The ETH branch is kept clear of Safety Mode, which refuses an open that
+		// doesn't restore it: this journey is about the form
 		const owner = await I.haveTestWallet({ ethBalance: '5', branchAboveCcr: 0 });
 
 		I.amOnPage('/');
@@ -68,16 +53,18 @@ Scenario(
 		I.click('Borrow', ETHEREUM_ROW);
 		I.seeCurrentPathEquals(`${PREFIX}/borrow/eth/`);
 
-		// The delegate listed first, once the modal has read each one's batch
-		// from the chain
+		// The delegate, by its address, once the modal has read its batch from
+		// the chain
 		I.fillField(DEPOSIT_FIELD, '2');
 		I.click('Delegate', 'main');
 		I.click('Choose a delegate', 'main');
 		I.waitForText('Select Interest Rate Delegate', LIVE_READS_SEC, DIALOG);
-		I.waitForText(delegate.name, LIVE_READS_SEC, DIALOG);
+		I.fillField('Search delegates by name or address', DELEGATE);
+		I.waitForText('Custom Delegate', LIVE_READS_SEC, DIALOG);
+		I.see(DELEGATE_NAME, DIALOG);
 		I.click({ role: 'button', name: 'Choose' }, DIALOG);
 		I.dontSeeElement(DIALOG);
-		I.see(delegate.name, 'main');
+		I.see(DELEGATE_NAME, 'main');
 		I.see('Rate:', 'main');
 
 		// A debt the collateral covers 1.15 times over: a manual rate would let it
@@ -105,7 +92,7 @@ Scenario(
 		});
 		expect(functionName).toBe('openTroveWithRawETH');
 		const params = args![0] as Record<string, unknown> & { batchManager: string };
-		expect(params.batchManager.toLowerCase()).toBe(delegate.address);
+		expect(params.batchManager.toLowerCase()).toBe(DELEGATE.toLowerCase());
 		expect(params).toMatchObject({
 			owner,
 			boldAmount: 2000n * WAD,
