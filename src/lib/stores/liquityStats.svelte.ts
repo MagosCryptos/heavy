@@ -194,7 +194,6 @@ class LiquityStatsStore {
 		read: async () =>
 			transformStats(await fetchJson(LIQUITY_STATS_URL, { validate: parseStatsResponse })),
 		label: 'fetch liquity stats',
-		fallbackMessage: 'Failed to fetch liquity stats',
 		// A failure is read again on its own, so it doesn't last until a reload
 		retry: true
 	});

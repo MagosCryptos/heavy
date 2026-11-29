@@ -88,8 +88,7 @@ class PricesStore {
 			new Web3Query<PriceReading>({
 				key: ['price', branch.id],
 				read: (previous) => readPrice(branch.id, previous),
-				label: `fetch ${branch.symbol} price`,
-				fallbackMessage: `Failed to fetch ${branch.symbol} price`
+				label: `fetch ${branch.symbol} price`
 			})
 	);
 

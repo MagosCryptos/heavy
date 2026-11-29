@@ -30,8 +30,7 @@ class SboldStore {
 		key: ['sboldPosition'],
 		argKey: (account) => account.toLowerCase(),
 		read: (_previous, account) => getSboldPosition(account),
-		label: 'fetch SBOLD position',
-		fallbackMessage: 'Failed to fetch SBOLD position'
+		label: 'fetch SBOLD position'
 	});
 	position = $derived(this.#position.current);
 	positionLoading = $derived(this.#position.loading);
@@ -41,8 +40,7 @@ class SboldStore {
 	#stats = new Web3Query<SboldStats | null>({
 		key: ['sboldStats'],
 		read: () => getSboldStats(),
-		label: 'fetch SBOLD stats',
-		fallbackMessage: 'Failed to fetch SBOLD stats'
+		label: 'fetch SBOLD stats'
 	});
 	stats = $derived(this.#stats.current);
 	statsLoading = $derived(this.#stats.loading);

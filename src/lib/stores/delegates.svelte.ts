@@ -16,8 +16,7 @@ class DelegatesStore {
 	#known = new Web3Query<KnownDelegates>({
 		key: ['knownDelegates'],
 		read: () => fetchJson(KNOWN_DELEGATES_URL, { validate: parseKnownDelegates }),
-		label: 'fetch known delegates',
-		fallbackMessage: 'Failed to fetch'
+		label: 'fetch known delegates'
 	});
 	knownDelegates = $derived(this.#known.current);
 	knownDelegatesLoading = $derived(this.#known.loading);

@@ -26,7 +26,6 @@ class WalletStore {
 		key: ['ethBalance'],
 		read: async (_previous, address) => (await getBalance(wagmiConfig, { address })).value,
 		label: 'fetch ETH balance',
-		fallbackMessage: 'Failed to fetch ETH balance',
 		dropOnFailure: true
 	});
 	ethBalance = $derived(this.#balance.current ?? undefined);

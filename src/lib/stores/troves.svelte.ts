@@ -76,8 +76,7 @@ class TrovesStore {
 				}
 			}
 		},
-		label: 'fetch troves',
-		fallbackMessage: 'Failed to fetch troves'
+		label: 'fetch troves'
 	});
 
 	// Loans the subgraph answered without, found on the chain (troves/
@@ -86,8 +85,7 @@ class TrovesStore {
 	#unindexed = new Web3Query<Unindexed, { borrower: Address; indexed: Trove[] }>({
 		key: ['troveUnindexed'],
 		read: (_previous, { borrower, indexed }) => findUnindexed(borrower, indexed, this.#manual),
-		label: 'check the chain for loans the subgraph lacks',
-		fallbackMessage: 'Failed to check the chain for loans the subgraph lacks'
+		label: 'check the chain for loans the subgraph lacks'
 	});
 
 	// What the chain says about each trove, keyed `${collIndex}:${troveId}`
@@ -126,8 +124,7 @@ class TrovesStore {
 			if (failures > 0) console.error(`Failed to refresh live data for ${failures} trove(s)`);
 			return { reads, failed: state.failed };
 		},
-		label: 'refresh live data',
-		fallbackMessage: 'Failed to refresh live data'
+		label: 'refresh live data'
 	});
 
 	// Troves added by id for the current borrower, with the read that found

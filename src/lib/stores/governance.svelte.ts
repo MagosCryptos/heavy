@@ -83,22 +83,19 @@ class GovernanceStore {
 		key: ['governanceInitiatives'],
 		argKey: (account) => account?.toLowerCase() ?? '',
 		read: (_previous, account) => readVisibleInitiatives(account),
-		label: 'fetch initiatives',
-		fallbackMessage: 'Failed to fetch initiatives'
+		label: 'fetch initiatives'
 	});
 	#states = new Web3Query<Record<Address, InitiativeState>, Address[]>({
 		key: ['governanceInitiativeStates'],
 		argKey: (addresses) => addresses.join(),
 		read: (_previous, addresses) => readInitiativeStates(addresses),
-		label: 'fetch initiative states',
-		fallbackMessage: 'Failed to fetch initiative states'
+		label: 'fetch initiative states'
 	});
 	#voteTotals = new Web3Query<Record<Address, InitiativeVoteTotals>, Address[]>({
 		key: ['governanceVoteTotals'],
 		argKey: (addresses) => addresses.join(),
 		read: (_previous, addresses) => readInitiativeVoteTotals(addresses),
-		label: 'fetch initiative vote totals',
-		fallbackMessage: 'Failed to fetch initiative vote totals'
+		label: 'fetch initiative vote totals'
 	});
 	#bribes = new Web3Query<
 		Record<Address, InitiativeBribe>,
@@ -107,14 +104,12 @@ class GovernanceStore {
 		key: ['governanceBribes'],
 		argKey: ({ initiatives, epoch }) => `${epoch}:${initiatives.map((i) => i.address).join()}`,
 		read: (_previous, { initiatives, epoch }) => readCurrentEpochBribes(initiatives, epoch),
-		label: 'fetch current epoch bribes',
-		fallbackMessage: 'Failed to fetch current epoch bribes'
+		label: 'fetch current epoch bribes'
 	});
 	#state = new Web3Query<GovernanceState>({
 		key: ['governanceState'],
 		read: () => readGovernanceState(),
-		label: 'fetch governance state',
-		fallbackMessage: 'Failed to fetch governance state'
+		label: 'fetch governance state'
 	});
 	// All staked LQTY and its offset, allocated or not, from the subgraph's
 	// governanceVotingPower "total". A share of voting power is a share of
@@ -122,8 +117,7 @@ class GovernanceStore {
 	#totalStake = new Web3Query<{ lqty: bigint; offset: bigint } | null>({
 		key: ['governanceTotalStake'],
 		read: async (previous) => (await fetchTotalStake()) ?? previous,
-		label: 'fetch total staked LQTY',
-		fallbackMessage: 'Failed to fetch total staked LQTY'
+		label: 'fetch total staked LQTY'
 	});
 	// A stake from before a failed read may no longer be true, and votes are
 	// sized from it: a failure leaves none (dropOnFailure). The initiatives it
@@ -137,7 +131,6 @@ class GovernanceStore {
 				this.initiatives.map((i) => i.address)
 			),
 		label: 'fetch user state',
-		fallbackMessage: 'Failed to fetch user state',
 		dropOnFailure: true
 	});
 

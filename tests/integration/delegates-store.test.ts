@@ -277,7 +277,7 @@ describe('DelegatesStore Integration', () => {
 
 			await delegates.fetchKnownDelegates();
 
-			expect(delegates.knownDelegatesError).toBe('Failed to fetch');
+			expect(delegates.knownDelegatesError).toBe('Failed to fetch known delegates');
 		});
 	});
 

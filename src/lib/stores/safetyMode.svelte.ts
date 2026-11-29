@@ -78,7 +78,6 @@ class SafetyModeStore {
 		key: ['safetyMode'],
 		read: readSafetyStatuses,
 		label: 'fetch safety status',
-		fallbackMessage: 'Failed to fetch safety status',
 		invalidatedBy: 'branches'
 	});
 

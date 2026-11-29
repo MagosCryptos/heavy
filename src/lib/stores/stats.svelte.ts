@@ -61,7 +61,6 @@ class ProtocolStatsStore {
 		key: ['interestRateBrackets'],
 		read: () => readInterestRateBrackets(),
 		label: 'read the interest-rate brackets',
-		fallbackMessage: 'Failed to read the interest-rate brackets',
 		invalidatedBy: 'branches'
 	});
 	// Summing the brackets' debt instead left out the interest accrued since
@@ -70,7 +69,6 @@ class ProtocolStatsStore {
 		key: ['protocolStatsFigures'],
 		read: () => fetchBranchChainFigures(),
 		label: 'read the branch figures',
-		fallbackMessage: 'Failed to read the branch figures',
 		invalidatedBy: 'branches'
 	});
 

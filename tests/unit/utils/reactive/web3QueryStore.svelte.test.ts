@@ -32,7 +32,6 @@ function create<T>(
 		key,
 		read,
 		label: 'read test value',
-		fallbackMessage: 'Failed to read test value',
 		...extra
 	});
 }
@@ -275,8 +274,7 @@ describe("Web3Query, a store's value", () => {
 			const resource = new Web3Query<string, Arg>({
 				key: ['test', keys++],
 				read,
-				label: 'read test value',
-				fallbackMessage: 'Failed to read test value'
+				label: 'read test value'
 			});
 			await resource.fetch({ borrower: '0xa', prefetched: 'listed' });
 
@@ -614,7 +612,6 @@ describe("Web3Query, a store's value", () => {
 				argKey: (account) => account.toLowerCase(),
 				read: (_previous, account) => read(account),
 				label: 'read test value',
-				fallbackMessage: 'Failed to read test value',
 				...extra
 			});
 		}
@@ -788,8 +785,7 @@ describe("Web3Query, a store's value", () => {
 					seen.push(previous);
 					return Promise.resolve(`value of ${account}`);
 				},
-				label: 'read test value',
-				fallbackMessage: 'Failed to read test value'
+				label: 'read test value'
 			});
 
 			await resource.fetch('A');

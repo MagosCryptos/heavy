@@ -25,8 +25,7 @@ class WaitingTransactionsStore {
 			if (previous !== null && previous > 0 && waiting === 0) void invalidate(DATA_TAGS);
 			return waiting;
 		},
-		label: 'check for transactions waiting to be mined',
-		fallbackMessage: 'Failed to check for transactions waiting to be mined'
+		label: 'check for transactions waiting to be mined'
 	});
 
 	/** How many are waiting; 0 until a count lands */

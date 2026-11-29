@@ -20,8 +20,7 @@ class LegacyStore {
 		key: ['legacyPositions'],
 		argKey: (account) => account.toLowerCase(),
 		read: (_previous, account) => readLegacyPositions(account),
-		label: 'read legacy positions',
-		fallbackMessage: 'Failed to read legacy positions'
+		label: 'read legacy positions'
 	});
 
 	positions = $derived(this.#positions.current);

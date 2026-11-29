@@ -17,7 +17,6 @@ class PositionsStore {
 		argKey: (account) => account.toLowerCase(),
 		read: (_previous, account) => readEarnPositions(account),
 		label: 'fetch earn positions',
-		fallbackMessage: 'Failed to fetch positions',
 		// A transaction changed the account's deposits: read them again if they were read
 		invalidatedBy: 'earn'
 	});

@@ -47,7 +47,6 @@ class PoolsStore {
 		key: ['pools'],
 		read: readPoolStats,
 		label: 'fetch pool stats',
-		fallbackMessage: 'Failed to fetch pool stats',
 		invalidatedBy: 'branches'
 	});
 

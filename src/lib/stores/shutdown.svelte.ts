@@ -68,8 +68,7 @@ class ShutdownStore {
 	#statuses = new Web3Query<BranchShutdownStatus[]>({
 		key: ['shutdown'],
 		read: readShutdownStatuses,
-		label: 'fetch shutdown status',
-		fallbackMessage: 'Failed to fetch shutdown status'
+		label: 'fetch shutdown status'
 	});
 
 	branchStatuses = $derived(this.#statuses.current ?? NO_STATUSES);

@@ -99,10 +99,8 @@ interface Web3QuerySpec<T> {
 }
 
 export interface Web3QueryOptions<T, A = void> {
-	/** What a failure is logged as: `Failed to <label>:` */
+	/** What a failure is logged as, `Failed to <label>:`, and the message of an `error` that was not an Error */
 	label: string;
-	/** The message of `error` when what was thrown is not an Error; `Failed to <label>` by default */
-	fallbackMessage?: string;
 	/**
 	 * For a store's value: the key it is kept under. Stores that read the same
 	 * key share one read
@@ -309,9 +307,7 @@ export class Web3Query<T, A = void> {
 	}
 
 	#asError(failure: unknown): Error {
-		return failure instanceof Error
-			? failure
-			: new Error(this.#options.fallbackMessage ?? `Failed to ${this.#options.label}`);
+		return failure instanceof Error ? failure : new Error(`Failed to ${this.#options.label}`);
 	}
 
 	#retryAfter(spec: Web3QuerySpec<T>) {

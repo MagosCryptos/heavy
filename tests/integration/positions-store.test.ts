@@ -454,7 +454,7 @@ describe('PositionsStore Integration', () => {
 			await positions.fetchEarnPositions();
 
 			expect(positions.earnError).toBeInstanceOf(Error);
-			expect(positions.earnError?.message).toBe('Failed to fetch positions');
+			expect(positions.earnError?.message).toBe('Failed to fetch earn positions');
 		});
 	});
 
