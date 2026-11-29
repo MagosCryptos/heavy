@@ -1,10 +1,10 @@
 import { afterEach, vi } from 'vitest';
 import { queryClient } from '#lib/query/cache.js';
 
-// A keyed value a test's queries read is not cached for the next test.
+// A value a test's resources read is not cached for the next test.
 // Only those: the stores live for the whole file, as for the life of a page
 afterEach(() => {
-	queryClient.removeQueries({ queryKey: ['derived'] });
+	queryClient.removeQueries({ queryKey: ['resource'] });
 });
 
 // Mock matchMedia for jsdom

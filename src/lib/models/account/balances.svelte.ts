@@ -9,7 +9,7 @@ import {
 	readLqtyBalance,
 	readTokenBalances
 } from '#lib/internals/web3/index.js';
-import { Web3Query, type DataTag } from '#lib/query/index.js';
+import { Web3Resource, type DataTag } from '#lib/query/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { walletQuery } from './walletQuery.svelte.js';
 
@@ -26,8 +26,8 @@ export { readBoldBalance };
 export function walletBoldBalance({
 	when = () => true,
 	invalidatedBy = 'balances'
-}: { when?: () => boolean; invalidatedBy?: DataTag | null } = {}): Web3Query<bigint> {
-	return new Web3Query<bigint>({
+}: { when?: () => boolean; invalidatedBy?: DataTag | null } = {}): Web3Resource<bigint> {
+	return new Web3Resource<bigint>({
 		label: 'fetch BOLD balance',
 		invalidatedBy: invalidatedBy ?? undefined,
 		source: () => {
@@ -40,7 +40,7 @@ export function walletBoldBalance({
 }
 
 /** The wallet's LQTY balance */
-export function walletLqtyBalance(): Web3Query<bigint> {
+export function walletLqtyBalance(): Web3Resource<bigint> {
 	return walletQuery('lqtyBalance', 'fetch LQTY balance', readLqtyBalance, 'balances');
 }
 
@@ -52,8 +52,8 @@ export function walletLqtyBalance(): Web3Query<bigint> {
 export function walletCollateralBalance(
 	branchId: () => BranchId,
 	when: () => boolean = () => true
-): Web3Query<bigint> {
-	return new Web3Query<bigint>({
+): Web3Resource<bigint> {
+	return new Web3Resource<bigint>({
 		label: 'fetch collateral balance',
 		invalidatedBy: 'balances',
 		source: () => {
@@ -72,8 +72,8 @@ export function walletCollateralBalance(
 /** An account's ETH, wstETH, rETH, BOLD and LQTY, for the account page; null while there is no account */
 export function accountTokenBalances(
 	account: () => Address | null
-): Web3Query<Awaited<ReturnType<typeof readTokenBalances>>> {
-	return new Web3Query({
+): Web3Resource<Awaited<ReturnType<typeof readTokenBalances>>> {
+	return new Web3Resource({
 		label: 'load token balances',
 		invalidatedBy: 'balances',
 		source: () => {

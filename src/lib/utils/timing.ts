@@ -21,6 +21,15 @@ export const SLOW_REFRESH_MS = 5 * BLOCK_TIME_MS;
 /** How long a request (the RPC, the subgraph, an API) gets to answer */
 export const NETWORK_TIMEOUT_MS = 10_000;
 
+/**
+ * How long a read (a Web3Query's or a Web3Resource's) gets before it counts
+ * as failed. A read is a few requests, some in turn, each with
+ * NETWORK_TIMEOUT_MS; the longest is about a dozen (a large branch's
+ * redeemable troves, page by page). This is for a read that never settles,
+ * which every ask would otherwise join for ever.
+ */
+export const READ_TIMEOUT_MS = 12 * NETWORK_TIMEOUT_MS;
+
 // After the first failures in a row, then after each one. The transport has
 // already retried each request within the second, so these are for an outage
 // longer than that.

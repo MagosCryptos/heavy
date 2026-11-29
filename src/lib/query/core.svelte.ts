@@ -1,0 +1,278 @@
+// The rules Web3Query (a store's value, asked for under a key) and
+// Web3Resource (a component's value, read for its inputs) share. The cache
+// keeps the value by key (cache.ts); this decides when a read goes out and
+// holds what it brings in $state. Not exported from the index: a caller makes
+// one of the two.
+//
+// - Join or replace: a read in progress answers an ask only when it began
+//   after the latest transaction landed, for the same input; any other is
+//   cancelled and read again, so only the newest is applied. This holds
+//   whether or not a value is held, which query-core's own `cancelRefetch`
+//   doesn't: with none held, it joins.
+// - A deadline: a read that hasn't settled in `READ_TIMEOUT_MS` has failed,
+//   so a read that never settles can't hold every ask after it.
+// - One failure flag: `error` is the failure of the latest read that
+//   settled, kept while the next one runs. A run of failures is logged once.
+// - A retry reads a failure again at `retryDelay` (5, 15, 45 s, then every
+//   minute), while the tab is visible, until a read lands.
+// - query-core never reads on its own: every query is disabled, and the
+//   timers are poll's (utils/poll.ts), which skip a hidden tab.
+
+import { untrack } from 'svelte';
+import {
+	QueryObserver,
+	type QueryKey,
+	type QueryObserverOptions,
+	type QueryObserverResult
+} from '@tanstack/query-core';
+import { hashKey, queryClient } from './cache.js';
+import { invalidationCount } from './invalidation.js';
+import { poll } from '#lib/utils/poll.js';
+import { READ_TIMEOUT_MS, retryDelay } from '#lib/utils/timing.js';
+
+/** What is read: the key the value is kept under, how to read it, what it is asked, and whether to forget it once nothing shows it */
+export interface Target<T> {
+	key: QueryKey;
+	read: (previous: T | null) => Promise<T>;
+	input?: unknown;
+	forgetUnshown?: boolean;
+}
+
+interface Rules {
+	label: string;
+	retry: boolean;
+	dropOnFailure?: boolean;
+	keepWhileLoading?: boolean;
+	structuralSharing: boolean;
+}
+
+// The latest read of each key: which it is, when it began (as a count of
+// invalidations), for what input, and the failures in a row before it
+interface Read {
+	id: number;
+	invalidations: number;
+	input: unknown;
+	failures: number;
+}
+const reads = new Map<string, Read>();
+let readIds = 0;
+
+function sameInput(a: unknown, b: unknown): boolean {
+	if (Object.is(a, b)) return true;
+	if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+	const fields = Object.entries(a);
+	return (
+		fields.length === Object.keys(b).length &&
+		fields.every(([name, value]) => Object.is(value, (b as Record<string, unknown>)[name]))
+	);
+}
+
+// The read, or a failure once `READ_TIMEOUT_MS` has passed without it
+function withDeadline<T>(read: Promise<T>, label: string): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const deadline = new Promise<never>((_resolve, reject) => {
+		timer = setTimeout(
+			() => reject(new Error(`Failed to ${label}: no answer in ${READ_TIMEOUT_MS / 1000} s`)),
+			READ_TIMEOUT_MS
+		);
+	});
+	return Promise.race([read, deadline]).finally(() => clearTimeout(timer));
+}
+
+const NOTHING: QueryKey = ['web3Query', 'nothing'];
+const NONE = Symbol('none');
+
+export abstract class QueryCore<T> {
+	/** The value of the key being read; null until one lands */
+	current = $state.raw<T | null>(null);
+	/**
+	 * Why the latest read that settled failed, kept while the next one runs,
+	 * so a value whose read keeps failing shows its failure between reads too.
+	 * Null once a read lands, and for another key.
+	 */
+	error = $state.raw<Error | null>(null);
+	/** When `current` was read */
+	updatedAt = $state.raw<Date | null>(null);
+	#fetching = $state(false);
+
+	readonly #rules: Rules;
+	readonly #observer: QueryObserver<T, unknown, T, T, QueryKey>;
+	readonly #unsubscribe: () => void;
+	#target: Target<T> | null = null;
+	// The last value of the previous key, shown while the new one loads
+	#carry: T | typeof NONE = NONE;
+	#stopRetry: (() => void) | undefined;
+	// The failure a retry was set for: each is retried once
+	#retriedFailureAt = 0;
+
+	protected constructor(rules: Rules) {
+		this.#rules = rules;
+		this.#observer = new QueryObserver<T, unknown, T, T, QueryKey>(queryClient, {
+			queryKey: NOTHING,
+			enabled: false
+		});
+		this.#unsubscribe = this.#observer.subscribe((result) => this.#apply(result));
+	}
+
+	/** A read is in progress */
+	get loading(): boolean {
+		return this.#fetching;
+	}
+
+	/** What is read; null when nothing is */
+	protected get target(): Target<T> | null {
+		return this.#target;
+	}
+
+	/**
+	 * Read this from now on: its value, if held, shows at once, and nothing is
+	 * read until asked. Null reads nothing and shows nothing. Says whether the
+	 * key changed: the same key again is the same value.
+	 */
+	protected select(target: Target<T> | null): boolean {
+		return untrack(() => {
+			const previous = this.#target;
+			const sameKey =
+				target === null
+					? previous === null
+					: !!previous && hashKey(target.key) === hashKey(previous.key);
+			if (!sameKey) {
+				this.#dropRetry();
+				const held = this.current;
+				this.#carry = this.#rules.keepWhileLoading && target && held !== null ? held : NONE;
+			}
+			this.#target = target;
+			this.#observer.setOptions(this.#observerOptions());
+			if (!sameKey && previous) this.#leave(previous);
+			return !sameKey;
+		});
+	}
+
+	/**
+	 * Read now, or join the read in progress, by the rules above. Resolves once
+	 * it has landed or failed; never rejects. Untracked, so an effect that
+	 * calls it subscribes to nothing the read takes (a debt read inside it).
+	 */
+	protected read(): Promise<void> {
+		return untrack(() => this.#readNow());
+	}
+
+	/** Stops reading for good: the retry, the observer, and an unshown value */
+	protected destroy() {
+		this.#dropRetry();
+		this.#unsubscribe();
+		this.#observer.destroy();
+		if (this.#target) this.#leave(this.#target);
+	}
+
+	#observerOptions(): QueryObserverOptions<T, unknown, T, T, QueryKey> {
+		const target = this.#target;
+		if (!target) return { queryKey: NOTHING, enabled: false };
+		return {
+			queryKey: target.key,
+			queryFn: () => this.#run(target),
+			enabled: false,
+			structuralSharing: this.#rules.structuralSharing
+		};
+	}
+
+	async #readNow(): Promise<void> {
+		const target = this.#target;
+		if (!target) return;
+		const hash = hashKey(target.key);
+		const inProgress = queryClient.getQueryCache().get(hash)?.state.fetchStatus === 'fetching';
+		if (inProgress) {
+			const read = reads.get(hash);
+			const answers =
+				read !== undefined &&
+				read.invalidations === invalidationCount() &&
+				sameInput(read.input, target.input);
+			if (!answers) {
+				// Marked at once: the cancel settles later than its failure can
+				if (read) read.id = ++readIds;
+				await queryClient.cancelQueries({ queryKey: target.key, exact: true });
+				if (this.#target !== target) return;
+			}
+		}
+		await this.#observer.refetch({ cancelRefetch: false });
+	}
+
+	async #run(target: Target<T>): Promise<T> {
+		const hash = hashKey(target.key);
+		const read = reads.get(hash) ?? { id: 0, invalidations: 0, input: undefined, failures: 0 };
+		reads.set(hash, read);
+		const id = ++readIds;
+		Object.assign(read, { id, invalidations: invalidationCount(), input: target.input });
+		const previous = queryClient.getQueryData<T>(target.key) ?? null;
+		try {
+			// A read that throws as it starts (parseEther on partial input) fails here too
+			const value = await withDeadline(target.read(previous), this.#rules.label);
+			if (read.id === id) read.failures = 0;
+			return value;
+		} catch (error) {
+			// A read replaced since is not this key's failure
+			if (read.id === id) {
+				if (read.failures === 0) console.error(`Failed to ${this.#rules.label}:`, error);
+				read.failures++;
+			}
+			throw error;
+		}
+	}
+
+	#apply(result: QueryObserverResult<T, unknown>) {
+		if (!this.#target) {
+			this.current = null;
+			this.#fetching = false;
+			this.error = null;
+			this.updatedAt = null;
+			return;
+		}
+		const settledFailure = !result.isFetching && result.status === 'error';
+		if (result.data !== undefined || settledFailure) this.#carry = NONE;
+		const dropped = this.#rules.dropOnFailure && result.status === 'error';
+		const value = result.data ?? (this.#carry === NONE ? null : this.#carry);
+		this.current = dropped ? null : value;
+		this.#fetching = result.isFetching;
+		this.updatedAt = !dropped && result.dataUpdatedAt ? new Date(result.dataUpdatedAt) : null;
+
+		// Set as a read settles, and kept while the next runs: query-core forgets
+		// the error of a value never read as soon as it reads it again
+		if (!result.isFetching) {
+			this.error = result.status === 'error' ? this.#asError(result.error) : null;
+		}
+
+		// A retry lasts while the failure stands: a read landed, or the value was forgotten
+		if (!result.isFetching && result.status !== 'error') this.#dropRetry();
+		if (settledFailure && this.#rules.retry && result.errorUpdatedAt !== this.#retriedFailureAt) {
+			this.#retriedFailureAt = result.errorUpdatedAt;
+			this.#retryAfter(this.#target);
+		}
+	}
+
+	#asError(failure: unknown): Error {
+		return failure instanceof Error ? failure : new Error(`Failed to ${this.#rules.label}`);
+	}
+
+	#retryAfter(target: Target<T>) {
+		this.#dropRetry();
+		const failures = reads.get(hashKey(target.key))?.failures ?? 1;
+		// poll waits for a hidden tab to show; its first tick is the retry
+		this.#stopRetry = poll(() => {
+			this.#dropRetry();
+			if (this.#target === target) void this.read();
+		}, retryDelay(failures));
+	}
+
+	#dropRetry() {
+		this.#stopRetry?.();
+		this.#stopRetry = undefined;
+	}
+
+	#leave(target: Target<T>) {
+		if (!target.forgetUnshown) return;
+		const query = queryClient.getQueryCache().get(hashKey(target.key));
+		if (!query || query.getObserversCount() > 0) return;
+		queryClient.getQueryCache().remove(query);
+		reads.delete(hashKey(target.key));
+	}
+}

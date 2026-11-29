@@ -2,7 +2,7 @@
 // (from the wallet's BOLD, or from the collateral), the quote that takes, and
 // the request built from the chain as it is when the user confirms. The page
 // kept all of it among its markup. Create it while the page initialises, as
-// the queries for its inputs and the refresh inside need.
+// the resources and the refresh inside need.
 
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 import { closeBoldNeeded } from '#lib/internals/protocol/rules.js';
@@ -15,7 +15,7 @@ import type {
 } from '#lib/transactions/types.js';
 import { toFloat } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
-import { refreshEveryBlock, Web3Query } from '#lib/query/index.js';
+import { refreshEveryBlock, Web3Resource } from '#lib/query/index.js';
 import { GAS_DEPOSIT_ETH } from '../account/balanceChecks.js';
 import { readBoldBalance, walletBoldBalance } from '../account/balances.svelte.js';
 import { isWethBranch } from '../facts/deployment.js';
@@ -95,7 +95,7 @@ export class CloseLoanForm extends LoanTab {
 	// It takes the debt as read when it is quoted: interest moves the debt at
 	// every block, which as an input would start the quote over each time, so
 	// it is quoted again once a block instead, keeping the last until then.
-	readonly #quote = new Web3Query({
+	readonly #quote = new Web3Resource({
 		label: 'quote collateral-repay close',
 		forgetUnshown: true,
 		source: () => {

@@ -2,11 +2,11 @@
 // Create during component initialisation.
 
 import { previewSboldDeposit, previewSboldRedeem } from '#lib/internals/sbold/vault.js';
-import { Web3Query } from '#lib/query/index.js';
+import { Web3Resource } from '#lib/query/index.js';
 
 /** What the vault gives for a deposit of this much BOLD; read while the amount is more than 0 */
 export function sboldDepositPreview(amount: () => bigint) {
-	return new Web3Query({
+	return new Web3Resource({
 		label: 'preview sBOLD deposit',
 		debounce: true,
 		keepWhileLoading: true,
@@ -22,7 +22,7 @@ export function sboldDepositPreview(amount: () => bigint) {
 
 /** What the vault gives back for redeeming this much sBOLD; read while the amount is more than 0 */
 export function sboldRedeemPreview(amount: () => bigint) {
-	return new Web3Query({
+	return new Web3Resource({
 		label: 'preview sBOLD redeem',
 		debounce: true,
 		keepWhileLoading: true,

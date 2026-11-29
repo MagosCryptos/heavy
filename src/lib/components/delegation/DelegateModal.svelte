@@ -3,7 +3,7 @@
 	import { Modal, Input } from '#lib/components/ui/index.js';
 	import { delegates } from '#lib/stores/index.js';
 	import { isAddress } from 'viem';
-	import { Web3Query } from '#lib/query/index.js';
+	import { Web3Resource } from '#lib/query/index.js';
 	import DelegateBox from './DelegateBox.svelte';
 
 	interface Props {
@@ -42,7 +42,7 @@
 	// On-chain data for the branch's known delegates, loaded while the modal is
 	// open. A branch switch drops the previous branch's results at once, so
 	// they can't be matched (by address) against the new branch's strategies.
-	const delegateData = new Web3Query({
+	const delegateData = new Web3Resource({
 		label: 'load delegates',
 		source: () => {
 			if (!visible) return null;
@@ -61,7 +61,7 @@
 
 	// A pasted address that isn't one of the known delegates is looked up on
 	// its own.
-	const customLookup = new Web3Query({
+	const customLookup = new Web3Resource({
 		label: 'load custom delegate',
 		// A pasted address, not shown again on the next visit
 		forgetUnshown: true,

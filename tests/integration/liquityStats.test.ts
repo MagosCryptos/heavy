@@ -319,7 +319,7 @@ describe('LiquityStats Store', () => {
 			expect(mockFetch).toHaveBeenCalledTimes(1);
 		});
 
-		// On the schedule a failed query for inputs keeps (utils/timing.ts), not
+		// On the schedule a failed Web3Resource keeps (utils/timing.ts), not
 		// a 30 s of its own, and on its own: a page that asks meanwhile adds no read
 		it('reads again after a failure, waiting longer after each', async () => {
 			vi.useFakeTimers();

@@ -6,11 +6,11 @@
 import { readCollateralSurplus } from '#lib/internals/troves/collSurplus.js';
 import { isLeverageZapperReceiver } from '#lib/internals/troves/zapper.js';
 import type { Address, BranchId } from '#lib/types/index.js';
-import { Web3Query } from '#lib/query/index.js';
+import { Web3Resource } from '#lib/query/index.js';
 
 /** Collateral left over from a liquidation on the branch, held for the account; null while none is asked for */
 export function collateralSurplus(source: () => { branchId: BranchId; account: Address } | null) {
-	return new Web3Query({
+	return new Web3Resource({
 		label: 'read collateral surplus',
 		invalidatedBy: 'loans',
 		source: () => {
@@ -27,7 +27,7 @@ export function collateralSurplus(source: () => { branchId: BranchId; account: A
 
 /** Whether the leverage zapper is the trove's receiver, so it can lever or close it; null while none is asked for */
 export function leverageZapperCanAct(source: () => { branchId: BranchId; troveId: string } | null) {
-	return new Web3Query({
+	return new Web3Resource({
 		label: 'read whether the leverage zapper can lever the trove',
 		source: () => {
 			const wanted = source();

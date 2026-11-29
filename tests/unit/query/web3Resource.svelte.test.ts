@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { invalidate, Web3Query } from '#lib/query/index.js';
-import type { KeyedRead, SourceOptions } from '#lib/query/web3Query.svelte.js';
+import { invalidate, Web3Resource } from '#lib/query/index.js';
+import type { KeyedRead, Web3ResourceOptions } from '#lib/query/web3Resource.svelte.js';
 import { INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 
 // A read that the test settles by hand, to control the order responses land in.
@@ -18,7 +18,7 @@ function deferred<T>() {
 // Lets queued promise callbacks run.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-describe('Web3Query, given a source', () => {
+describe('Web3Resource', () => {
 	let destroy: (() => void) | undefined;
 	let errorSpy: ReturnType<typeof vi.spyOn>;
 
@@ -39,14 +39,14 @@ describe('Web3Query, given a source', () => {
 	// A bare read is keyed by the input, and forgotten once another is shown
 	function create<T>(
 		source: (input: number) => (() => Promise<T>) | KeyedRead<T> | null,
-		options: Partial<SourceOptions<T>> = {},
+		options: Partial<Web3ResourceOptions<T>> = {},
 		initial = 1
 	) {
 		const input = $state({ value: initial });
 		const id = queries++;
-		let value!: Web3Query<T>;
+		let value!: Web3Resource<T>;
 		destroy = $effect.root(() => {
-			value = new Web3Query({
+			value = new Web3Resource({
 				label: 'read test value',
 				forgetUnshown: true,
 				...options,
@@ -267,20 +267,6 @@ describe('Web3Query, given a source', () => {
 		await settle();
 		expect(value.error).toBe(null);
 		expect(value.current).toBe(8);
-	});
-
-	it('forgets the value its inputs name, and reads it again on a refresh', async () => {
-		let next = 1;
-		const { value } = create(() => () => Promise.resolve(next));
-		await settle();
-
-		value.forget();
-		await settle();
-		expect(value.current).toBeNull();
-
-		next = 2;
-		await value.refresh();
-		expect(value.current).toBe(2);
 	});
 
 	it('forgets a failure at once when the inputs change', async () => {
@@ -704,14 +690,14 @@ describe('Web3Query, given a source', () => {
 		it('shares one read, and its value, between queries with the same key', async () => {
 			const pending = deferred<number>();
 			const read = vi.fn(() => pending.promise);
-			let first!: Web3Query<number>;
-			let second!: Web3Query<number>;
+			let first!: Web3Resource<number>;
+			let second!: Web3Resource<number>;
 			destroy = $effect.root(() => {
-				first = new Web3Query({
+				first = new Web3Resource({
 					label: 'a',
 					source: () => ({ key: ['test', key], read })
 				});
-				second = new Web3Query({
+				second = new Web3Resource({
 					label: 'b',
 					source: () => ({ key: ['test', key], read })
 				});

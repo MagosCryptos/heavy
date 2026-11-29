@@ -5,7 +5,7 @@
 // the form's current quote only while they still match what is on screen.
 // The multiply and loan leverage forms each wrote this out.
 
-import { onInvalidate, refreshEveryBlock, Web3Query } from '#lib/query/index.js';
+import { onInvalidate, refreshEveryBlock, Web3Resource } from '#lib/query/index.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 
@@ -13,9 +13,9 @@ import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 // minutes; a stale one fails its simulation at submit. It is read again once
 // a block, the most often the pools can move.
 
-/** Create during component initialisation, as a query for inputs is */
+/** Create during component initialisation, as a Web3Resource is */
 export class MatchedQuote<Inputs extends object, Quote extends object> {
-	readonly #value: Web3Query<Quote & Inputs>;
+	readonly #value: Web3Resource<Quote & Inputs>;
 	// The quote a step was built from when its simulation reverted: the market
 	// has left it behind, so it is never current again, even before the fresh
 	// one lands (a refresh keeps the old value until then)
@@ -48,7 +48,7 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 		/** The quote for those inputs */
 		take: (inputs: Inputs) => Promise<Quote>;
 	}) {
-		this.#value = new Web3Query<Quote & Inputs>({
+		this.#value = new Web3Resource<Quote & Inputs>({
 			label: 'quote the leverage swap',
 			debounce: true,
 			// A quote the market has moved past is not shown on a visit back

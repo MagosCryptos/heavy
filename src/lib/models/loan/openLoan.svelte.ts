@@ -2,11 +2,11 @@
 // the collateral typed in and what the wallet allows of it, and the interest
 // rate chosen, typed or delegated. The two pages kept their own copies, and
 // changed them together (17 commits touched both at once). Create these while
-// a form initialises, as a query for inputs is, since one of them holds one.
+// a form initialises, as a Web3Resource is, since one of them holds one.
 
 import { wallet } from '#lib/stores/index.js';
 import { isWethBranch } from '#lib/internals/web3/env.js';
-import { type Web3Query } from '#lib/query/index.js';
+import { type Web3Resource } from '#lib/query/index.js';
 import { walletCollateralBalance } from '../account/balances.svelte.js';
 import {
 	parseDecimal,
@@ -32,7 +32,7 @@ export class CollateralDeposit {
 	 * (opened through the raw-ETH zapper), the branch's token otherwise. Null
 	 * until it is known.
 	 */
-	readonly balance: Web3Query<bigint>;
+	readonly balance: Web3Resource<bigint>;
 	/** What Max fills in; empty, which hides Max, until the balance is known */
 	readonly max: string;
 	/** Why this deposit can't be spent, or '' */

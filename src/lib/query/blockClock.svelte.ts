@@ -29,7 +29,7 @@ export function everyBlock(tick: () => void): () => void {
 
 /**
  * Read these again once a block while the component that calls this lives:
- * call it while the component initialises, as a query for its inputs is made
+ * call it while the component initialises, as a Web3Resource is made
  */
 export function refreshEveryBlock(...queries: readonly { refresh(): unknown }[]): void {
 	$effect(() =>

@@ -13,7 +13,7 @@ import { getSboldPosition } from '#lib/internals/sbold/vault.js';
 import { readCollateralSurplus } from '#lib/internals/troves/collSurplus.js';
 import { readAccountTroves } from '#lib/internals/troves/accountTroves.js';
 import type { Address } from '#lib/types/index.js';
-import { everyBlock, Web3Query } from '#lib/query/index.js';
+import { everyBlock, Web3Resource } from '#lib/query/index.js';
 import { accountTokenBalances } from './balances.svelte.js';
 
 /** Collateral left over from liquidations, per branch */
@@ -32,14 +32,14 @@ export function viewedAccount(account: () => Address | null) {
 		return shown && enabled ? { key: [name, shown], read: () => read(shown) } : null;
 	}
 
-	const surplus = new Web3Query({
+	const surplus = new Web3Resource({
 		label: 'load claimable collateral',
 		invalidatedBy: 'loans',
 		source: () => forAccount('claimableCollateral', readSurplus)
 	});
 	// A re-read keeps the loans listed for the account and reads what the
 	// chain holds of them now: the subgraph is asked once per account
-	const loans: Web3Query<Awaited<ReturnType<typeof readAccountTroves>>> = new Web3Query({
+	const loans: Web3Resource<Awaited<ReturnType<typeof readAccountTroves>>> = new Web3Resource({
 		label: 'load loans',
 		source: () =>
 			forAccount('accountLoans', (shown) => {
@@ -47,7 +47,7 @@ export function viewedAccount(account: () => Address | null) {
 				return listing ? readAccountTroves(shown, listing) : readAccountTroves(shown);
 			})
 	});
-	const deposits = new Web3Query({
+	const deposits = new Web3Resource({
 		label: 'load stability pool deposits',
 		source: () => forAccount('earnPositions', readEarnPositions)
 	});
@@ -57,15 +57,15 @@ export function viewedAccount(account: () => Address | null) {
 		surplus,
 		loans,
 		deposits,
-		stake: new Web3Query({
+		stake: new Web3Resource({
 			label: 'load LQTY stake',
 			source: () => forAccount('governanceStake', (a) => readGovernanceUserState(a, []))
 		}),
-		rewards: new Web3Query({
+		rewards: new Web3Resource({
 			label: 'load staking rewards',
 			source: () => forAccount('stakingRewards', readStakingRewards)
 		}),
-		sboldPosition: new Web3Query({
+		sboldPosition: new Web3Resource({
 			label: 'load sBOLD deposit',
 			source: () => forAccount('sboldPosition', getSboldPosition, isSboldEnabled())
 		}),
