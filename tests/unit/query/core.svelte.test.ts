@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { invalidate, Web3Query } from '#lib/query/index.js';
 import { queryClient } from '#lib/query/cache.js';
 import { READ_TIMEOUT_MS } from '#lib/utils/timing.js';
+import { settled } from '../../mocks/settled.js';
 
 let keys = 0;
 
@@ -35,6 +36,33 @@ describe('the rules both kinds share', () => {
 		expect(read).toHaveBeenCalledTimes(2);
 		expect(query.current).toBe(2);
 		expect(errorSpy).not.toHaveBeenCalled();
+	});
+
+	// query-core keeps a result's error while its key is read, and the core
+	// kept the one it showed: the key before's, when someone else reads this one
+	it('shows no failure of the key it left while the key it turned to is read by another', async () => {
+		const pending = Promise.withResolvers<string>();
+		const key = ['test', keys++];
+		const options = {
+			label: 'read test value',
+			key,
+			argKey: (name: string) => name,
+			read: (_previous: string | null, name: string) =>
+				name === 'down' ? Promise.reject(new Error('rpc down')) : pending.promise
+		};
+		const query = new Web3Query<string, string>(options);
+		const other = new Web3Query<string, string>(options);
+		await query.freshValue('down').catch(() => {});
+		expect(query.error?.message).toBe('rpc down');
+
+		other.refresh('up');
+		query.ensureLoaded('up');
+
+		expect(query.loading).toBe(true);
+		expect(query.error).toBeNull();
+		pending.resolve('landed');
+		await settled();
+		expect(query.current).toBe('landed');
 	});
 
 	// A read that heeds it stops sending requests once nothing will apply them

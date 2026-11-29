@@ -132,6 +132,25 @@ describe('Web3Resource', () => {
 		expect(value.current).toBe(2);
 	});
 
+	// The key it leaves was never read, so query-core sees no change of result
+	// and tells nobody: the core shows the new key's state itself
+	it('shows nothing once there is nothing to read for, though the last value was kept for a key that still waited', async () => {
+		vi.useFakeTimers();
+		const { value, set } = create((n) => (n === 0 ? null : () => Promise.resolve(n)), {
+			debounce: true,
+			keepWhileLoading: true
+		});
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
+		expect(value.current).toBe(1);
+
+		set(2);
+		expect(value.current).toBe(1);
+		set(0);
+
+		expect(value.current).toBeNull();
+		expect(value.updatedAt).toBeNull();
+	});
+
 	it('reads once, when typing stops, for a refresh while it waits', async () => {
 		vi.useFakeTimers();
 		const read = vi.fn(() => Promise.resolve(1));

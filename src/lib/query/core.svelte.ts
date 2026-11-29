@@ -205,6 +205,9 @@ export abstract class QueryCore<T> {
 			}
 			this.#target = target;
 			this.#observer.setOptions(this.#observerOptions());
+			// query-core tells of a result that changed, and two keys never read
+			// have the same one: what was kept from the key before would stay
+			if (!sameKey) this.#apply(this.#observer.getCurrentResult(), true);
 			if (!sameKey && previous) this.#leave(previous);
 			return !sameKey;
 		});
@@ -368,7 +371,8 @@ export abstract class QueryCore<T> {
 		}
 	}
 
-	#apply(result: QueryObserverResult<T, unknown>) {
+	// `turned`: the key was just turned to, so nothing shown before is its own
+	#apply(result: QueryObserverResult<T, unknown>, turned = false) {
 		if (!this.#target) {
 			this.current = null;
 			this.#fetching = false;
@@ -385,8 +389,10 @@ export abstract class QueryCore<T> {
 		this.updatedAt = !dropped && result.dataUpdatedAt ? new Date(result.dataUpdatedAt) : null;
 
 		// Set as a read settles, and kept while the next runs: query-core forgets
-		// the error of a value never read as soon as it reads it again
-		if (!result.isFetching) {
+		// the error of a value never read as soon as it reads it again. The
+		// failure kept is this key's: one turned to while someone else reads it
+		// shows its own, not the key before's
+		if (!result.isFetching || turned) {
 			this.error = result.status === 'error' ? this.#asError(result.error) : null;
 		}
 
