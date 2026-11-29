@@ -6,12 +6,14 @@
 import { readCollateralSurplus } from '#lib/internals/troves/collSurplus.js';
 import { isLeverageZapperReceiver } from '#lib/internals/troves/zapper.js';
 import type { Address, BranchId } from '#lib/types/index.js';
-import { derivedQuery } from '#lib/query/index.js';
+import { Web3Query } from '#lib/query/index.js';
 
 /** Collateral left over from a liquidation on the branch, held for the account; null while none is asked for */
 export function collateralSurplus(source: () => { branchId: BranchId; account: Address } | null) {
-	return derivedQuery(
-		() => {
+	return new Web3Query({
+		label: 'read collateral surplus',
+		invalidatedBy: 'loans',
+		source: () => {
 			const wanted = source();
 			return wanted
 				? {
@@ -19,15 +21,15 @@ export function collateralSurplus(source: () => { branchId: BranchId; account: A
 						read: () => readCollateralSurplus(wanted.branchId, wanted.account)
 					}
 				: null;
-		},
-		{ label: 'read collateral surplus', invalidatedBy: 'loans' }
-	);
+		}
+	});
 }
 
 /** Whether the leverage zapper is the trove's receiver, so it can lever or close it; null while none is asked for */
 export function leverageZapperCanAct(source: () => { branchId: BranchId; troveId: string } | null) {
-	return derivedQuery(
-		() => {
+	return new Web3Query({
+		label: 'read whether the leverage zapper can lever the trove',
+		source: () => {
 			const wanted = source();
 			return wanted
 				? {
@@ -35,7 +37,6 @@ export function leverageZapperCanAct(source: () => { branchId: BranchId; troveId
 						read: () => isLeverageZapperReceiver(wanted.branchId, BigInt(wanted.troveId))
 					}
 				: null;
-		},
-		{ label: 'read whether the leverage zapper can lever the trove' }
-	);
+		}
+	});
 }

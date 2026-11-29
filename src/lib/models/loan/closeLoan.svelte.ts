@@ -15,7 +15,7 @@ import type {
 } from '#lib/transactions/types.js';
 import { toFloat } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
-import { derivedQuery, refreshEveryBlock } from '#lib/query/index.js';
+import { refreshEveryBlock, Web3Query } from '#lib/query/index.js';
 import { GAS_DEPOSIT_ETH } from '../account/balanceChecks.js';
 import { readBoldBalance, walletBoldBalance } from '../account/balances.svelte.js';
 import { isWethBranch } from '../facts/deployment.js';
@@ -95,8 +95,10 @@ export class CloseLoanForm extends LoanTab {
 	// It takes the debt as read when it is quoted: interest moves the debt at
 	// every block, which as an input would start the quote over each time, so
 	// it is quoted again once a block instead, keeping the last until then.
-	readonly #quote = derivedQuery(
-		() => {
+	readonly #quote = new Web3Query({
+		label: 'quote collateral-repay close',
+		forgetUnshown: true,
+		source: () => {
 			if (!(this.repayFromCollateral && this.hasTrove && this.#debtKnown)) return null;
 			const branchId = this.branchId;
 			return {
@@ -107,9 +109,8 @@ export class CloseLoanForm extends LoanTab {
 					return quoteCloseFromCollateral(latestDebt.entireDebt, latestDebt.entireColl, branchId);
 				}
 			};
-		},
-		{ label: 'quote collateral-repay close', forgetUnshown: true }
-	);
+		}
+	});
 	readonly #closeQuote = $derived(this.#quote.current === 'unviable' ? null : this.#quote.current);
 	/**
 	 * What Balancer holds of the collateral, when that is less than the close's

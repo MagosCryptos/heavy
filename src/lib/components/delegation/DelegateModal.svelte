@@ -3,7 +3,7 @@
 	import { Modal, Input } from '#lib/components/ui/index.js';
 	import { delegates } from '#lib/stores/index.js';
 	import { isAddress } from 'viem';
-	import { derivedQuery } from '#lib/query/index.js';
+	import { Web3Query } from '#lib/query/index.js';
 	import DelegateBox from './DelegateBox.svelte';
 
 	interface Props {
@@ -42,8 +42,9 @@
 	// On-chain data for the branch's known delegates, loaded while the modal is
 	// open. A branch switch drops the previous branch's results at once, so
 	// they can't be matched (by address) against the new branch's strategies.
-	const delegateData = derivedQuery(
-		() => {
+	const delegateData = new Web3Query({
+		label: 'load delegates',
+		source: () => {
 			if (!visible) return null;
 			const bid = branchId;
 			const addresses = knownDelegatesForBranch.map((d) => d.strategy.address as Address);
@@ -53,16 +54,18 @@
 						read: () => delegates.fetchDelegates(bid, addresses)
 					}
 				: null;
-		},
-		{ label: 'load delegates' }
-	);
+		}
+	});
 	const loadedDelegates = $derived(delegateData.current ?? []);
 	const isLoadingDelegates = $derived(delegateData.loading);
 
 	// A pasted address that isn't one of the known delegates is looked up on
 	// its own.
-	const customLookup = derivedQuery(
-		() => {
+	const customLookup = new Web3Query({
+		label: 'load custom delegate',
+		// A pasted address, not shown again on the next visit
+		forgetUnshown: true,
+		source: () => {
 			const address = searchValue.trim();
 			if (!isSearchingAddress || !isAddress(address)) return null;
 			const isKnown = knownDelegatesForBranch.some(
@@ -71,10 +74,8 @@
 			if (isKnown) return null;
 			const bid = branchId;
 			return { key: ['delegate', bid, address], read: () => delegates.fetchDelegate(bid, address) };
-		},
-		// A pasted address, not shown again on the next visit
-		{ label: 'load custom delegate', forgetUnshown: true }
-	);
+		}
+	});
 	const customDelegate = $derived(customLookup.current);
 	const isLoadingCustom = $derived(customLookup.loading);
 

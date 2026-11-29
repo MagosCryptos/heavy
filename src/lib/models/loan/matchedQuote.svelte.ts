@@ -5,7 +5,7 @@
 // the form's current quote only while they still match what is on screen.
 // The multiply and loan leverage forms each wrote this out.
 
-import { derivedQuery, onInvalidate, refreshEveryBlock, type Web3Query } from '#lib/query/index.js';
+import { onInvalidate, refreshEveryBlock, Web3Query } from '#lib/query/index.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 
@@ -48,18 +48,20 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 		/** The quote for those inputs */
 		take: (inputs: Inputs) => Promise<Quote>;
 	}) {
-		this.#value = derivedQuery<Quote & Inputs>(
-			() => {
+		this.#value = new Web3Query<Quote & Inputs>({
+			label: 'quote the leverage swap',
+			debounce: true,
+			// A quote the market has moved past is not shown on a visit back
+			forgetUnshown: true,
+			source: () => {
 				const inputs = options.inputs();
 				if (!options.wanted()) return null;
 				return {
 					key: ['quote', options.name, inputs],
 					read: async () => ({ ...(await options.take(inputs)), ...inputs })
 				};
-			},
-			// A quote the market has moved past is not shown on a visit back
-			{ label: 'quote the leverage swap', debounce: true, forgetUnshown: true }
-		);
+			}
+		});
 		refreshEveryBlock(this.#value);
 		$effect(() =>
 			onInvalidate('quotes', () => {

@@ -2,14 +2,12 @@
 // when the list isn't configured. Create during component initialisation.
 
 import { fetchAirdropVaults, isAirdropVaultsEnabled } from '#lib/internals/earn/airdropVaults.js';
-import { derivedQuery } from '#lib/query/index.js';
+import { Web3Query } from '#lib/query/index.js';
 
 export function airdropVaultList() {
-	return derivedQuery(
-		() =>
-			isAirdropVaultsEnabled()
-				? { key: ['airdropVaults'], read: () => fetchAirdropVaults() }
-				: null,
-		{ label: 'fetch airdrop vaults' }
-	);
+	return new Web3Query({
+		label: 'fetch airdrop vaults',
+		source: () =>
+			isAirdropVaultsEnabled() ? { key: ['airdropVaults'], read: () => fetchAirdropVaults() } : null
+	});
 }

@@ -7,7 +7,7 @@ import { BRANCHES } from '#lib/internals/web3/env.js';
 import { readContracts } from '@wagmi/core';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
-import { StoreQuery } from '#lib/query/index.js';
+import { Web3Query } from '#lib/query/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 interface BranchShutdownStatus {
@@ -65,7 +65,7 @@ async function readShutdownStatuses(
 
 class ShutdownStore {
 	// Polls TroveManager.shutdownTime; a failed read keeps the last statuses
-	#statuses = new StoreQuery<BranchShutdownStatus[]>({
+	#statuses = new Web3Query<BranchShutdownStatus[]>({
 		key: ['shutdown'],
 		read: readShutdownStatuses,
 		label: 'fetch shutdown status'

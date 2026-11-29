@@ -2,7 +2,7 @@ import { BRANCHES } from '#lib/internals/web3/env.js';
 import { readContracts } from '@wagmi/core';
 import type { CollateralSymbol, PoolStats } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
-import { StoreQuery } from '#lib/query/index.js';
+import { Web3Query } from '#lib/query/index.js';
 import { SLOW_REFRESH_MS } from '#lib/utils/timing.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
 import { poolShare, previewSpChange } from '#lib/internals/protocol/rules.js';
@@ -43,7 +43,7 @@ async function readPoolStats(): Promise<PoolStats[]> {
 
 // Svelte 5 runes-based pools store
 class PoolsStore {
-	#poolStats = new StoreQuery<PoolStats[]>({
+	#poolStats = new Web3Query<PoolStats[]>({
 		key: ['pools'],
 		read: readPoolStats,
 		label: 'fetch pool stats',

@@ -8,14 +8,14 @@ import {
 	type LegacyPositions
 } from '#lib/internals/legacy/positions.js';
 import { legacyCloseBlocker, type LegacyTrove } from '#lib/internals/protocol/rules.js';
-import { onInvalidate, StoreQuery } from '#lib/query/index.js';
+import { onInvalidate, Web3Query } from '#lib/query/index.js';
 import type { Address } from '#lib/types/index.js';
 import { registerAccountStore } from './accountStores.js';
 
 class LegacyStore {
 	// Keyed by the account, so a slow read for the previous one doesn't land
 	// over the current one's
-	#positions = new StoreQuery<LegacyPositions, Address>({
+	#positions = new Web3Query<LegacyPositions, Address>({
 		key: ['legacyPositions'],
 		argKey: (account) => account.toLowerCase(),
 		read: (_previous, account) => readLegacyPositions(account),

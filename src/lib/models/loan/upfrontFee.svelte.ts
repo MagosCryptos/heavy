@@ -9,7 +9,7 @@ import {
 	predictOpenUpfrontFeeFor,
 	predictRemoveFromBatchUpfrontFee
 } from '#lib/internals/troves/fees.js';
-import { derivedQuery, type Web3Query } from '#lib/query/index.js';
+import { Web3Query } from '#lib/query/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 
 type FeeQuery =
@@ -36,14 +36,17 @@ type FeeQuery =
  * prediction and not a broken effect.
  */
 export function predictedUpfrontFee(query: () => FeeQuery): Web3Query<bigint> {
-	return derivedQuery<bigint>(
-		() => {
+	return new Web3Query<bigint>({
+		label: 'predict upfront fee',
+		debounce: true,
+		keepWhileLoading: true,
+		forgetUnshown: true,
+		source: () => {
 			const q = query();
 			if (q === null) return null;
 			return { key: ['upfrontFee', q], read: predict(q) };
-		},
-		{ label: 'predict upfront fee', debounce: true, keepWhileLoading: true, forgetUnshown: true }
-	);
+		}
+	});
 }
 
 function predict(q: NonNullable<FeeQuery>): () => Promise<bigint> {

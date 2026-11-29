@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { derivedQuery, invalidate, type Web3Query } from '#lib/query/index.js';
-import type { DerivedQueryOptions, KeyedRead } from '#lib/query/derivedQuery.svelte.js';
+import { invalidate, Web3Query } from '#lib/query/index.js';
+import type { KeyedRead, SourceOptions } from '#lib/query/web3Query.svelte.js';
 import { INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 
 // A read that the test settles by hand, to control the order responses land in.
@@ -39,21 +39,23 @@ describe('derivedQuery', () => {
 	// A bare read is keyed by the input, and forgotten once another is shown
 	function create<T>(
 		source: (input: number) => (() => Promise<T>) | KeyedRead<T> | null,
-		options: Partial<DerivedQueryOptions> = {},
+		options: Partial<SourceOptions<T>> = {},
 		initial = 1
 	) {
 		const input = $state({ value: initial });
 		const id = queries++;
 		let value!: Web3Query<T>;
 		destroy = $effect.root(() => {
-			value = derivedQuery(
-				() => {
+			value = new Web3Query({
+				label: 'read test value',
+				forgetUnshown: true,
+				...options,
+				source: () => {
 					const n = input.value;
 					const read = source(n);
 					return typeof read === 'function' ? { key: ['test', id, n], read } : read;
-				},
-				{ label: 'read test value', forgetUnshown: true, ...options }
-			);
+				}
+			});
 		});
 		flushSync();
 		return {
@@ -265,6 +267,20 @@ describe('derivedQuery', () => {
 		await settle();
 		expect(value.error).toBe(null);
 		expect(value.current).toBe(8);
+	});
+
+	it('forgets the value its inputs name, and reads it again on a refresh', async () => {
+		let next = 1;
+		const { value } = create(() => () => Promise.resolve(next));
+		await settle();
+
+		value.forget();
+		await settle();
+		expect(value.current).toBeNull();
+
+		next = 2;
+		await value.refresh();
+		expect(value.current).toBe(2);
 	});
 
 	it('forgets a failure at once when the inputs change', async () => {
@@ -691,8 +707,14 @@ describe('derivedQuery', () => {
 			let first!: Web3Query<number>;
 			let second!: Web3Query<number>;
 			destroy = $effect.root(() => {
-				first = derivedQuery(() => ({ key: ['test', key], read }), { label: 'a' });
-				second = derivedQuery(() => ({ key: ['test', key], read }), { label: 'b' });
+				first = new Web3Query({
+					label: 'a',
+					source: () => ({ key: ['test', key], read })
+				});
+				second = new Web3Query({
+					label: 'b',
+					source: () => ({ key: ['test', key], read })
+				});
 			});
 			flushSync();
 			expect(second.loading).toBe(true);

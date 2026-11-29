@@ -3,7 +3,7 @@
 
 import { getLatestTroveData } from '#lib/internals/troves/troveData.js';
 import type { BranchId } from '#lib/types/index.js';
-import { derivedQuery } from '#lib/query/index.js';
+import { Web3Query } from '#lib/query/index.js';
 
 /**
  * The trove's latest on-chain state, read while there is a trove, keyed by
@@ -13,18 +13,19 @@ import { derivedQuery } from '#lib/query/index.js';
 export function latestTroveData(
 	trove: () => { collateralIndex: BranchId; troveId: string } | null
 ) {
-	return derivedQuery(
-		() => {
+	return new Web3Query({
+		label: 'fetch latest trove debt',
+		// What the chain said of a trove before is never its debt now
+		forgetUnshown: true,
+		source: () => {
 			const loan = trove();
 			if (!loan) return null;
 			return {
 				key: ['latestTrove', loan.collateralIndex, loan.troveId],
 				read: () => getLatestTroveData(loan.collateralIndex, BigInt(loan.troveId))
 			};
-		},
-		// What the chain said of a trove before is never its debt now
-		{ label: 'fetch latest trove debt', forgetUnshown: true }
-	);
+		}
+	});
 }
 
 /** A read made now, for a check as a transaction starts: the value above may be older */

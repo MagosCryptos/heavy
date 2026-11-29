@@ -3,7 +3,7 @@
 // Six components each wrote this out. Create during component initialisation.
 
 import { wallet } from '#lib/stores/index.js';
-import { derivedQuery, type DataTag, type Web3Query } from '#lib/query/index.js';
+import { Web3Query, type DataTag } from '#lib/query/index.js';
 import type { Address } from '#lib/types/index.js';
 
 /**
@@ -18,11 +18,12 @@ export function walletQuery<T>(
 	read: (account: Address) => Promise<T>,
 	invalidatedBy?: DataTag | readonly DataTag[]
 ): Web3Query<T> {
-	return derivedQuery<T>(
-		() => {
+	return new Web3Query<T>({
+		label,
+		invalidatedBy,
+		source: () => {
 			const account = wallet.address;
 			return account ? { key: [name, account], read: () => read(account) } : null;
-		},
-		{ label, invalidatedBy }
-	);
+		}
+	});
 }

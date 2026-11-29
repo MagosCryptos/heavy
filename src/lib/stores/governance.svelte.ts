@@ -25,7 +25,7 @@ import {
 	readInitiativeVoteTotals
 } from '#lib/internals/governance/readers.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
-import { createSequenceGuard, onInvalidate, poll, StoreQuery } from '#lib/query/index.js';
+import { createSequenceGuard, onInvalidate, poll, Web3Query } from '#lib/query/index.js';
 import { registerAccountStore } from './accountStores.js';
 import { wallet } from './wallet.svelte.js';
 
@@ -76,25 +76,25 @@ class GovernanceStore {
 	// user state are keyed by the account, the other lists by what they were
 	// read for, so a read that lands for something no longer asked for is kept
 	// under its own key and never shown as the current one's.
-	#initiatives = new StoreQuery<Initiative[], Address | null>({
+	#initiatives = new Web3Query<Initiative[], Address | null>({
 		key: ['governanceInitiatives'],
 		argKey: (account) => account?.toLowerCase() ?? '',
 		read: (_previous, account) => readVisibleInitiatives(account),
 		label: 'fetch initiatives'
 	});
-	#states = new StoreQuery<Record<Address, InitiativeState>, Address[]>({
+	#states = new Web3Query<Record<Address, InitiativeState>, Address[]>({
 		key: ['governanceInitiativeStates'],
 		argKey: (addresses) => addresses.join(),
 		read: (_previous, addresses) => readInitiativeStates(addresses),
 		label: 'fetch initiative states'
 	});
-	#voteTotals = new StoreQuery<Record<Address, InitiativeVoteTotals>, Address[]>({
+	#voteTotals = new Web3Query<Record<Address, InitiativeVoteTotals>, Address[]>({
 		key: ['governanceVoteTotals'],
 		argKey: (addresses) => addresses.join(),
 		read: (_previous, addresses) => readInitiativeVoteTotals(addresses),
 		label: 'fetch initiative vote totals'
 	});
-	#bribes = new StoreQuery<
+	#bribes = new Web3Query<
 		Record<Address, InitiativeBribe>,
 		{ initiatives: Initiative[]; epoch: bigint }
 	>({
@@ -103,7 +103,7 @@ class GovernanceStore {
 		read: (_previous, { initiatives, epoch }) => readCurrentEpochBribes(initiatives, epoch),
 		label: 'fetch current epoch bribes'
 	});
-	#state = new StoreQuery<GovernanceState>({
+	#state = new Web3Query<GovernanceState>({
 		key: ['governanceState'],
 		read: () => readGovernanceState(),
 		label: 'fetch governance state'
@@ -111,7 +111,7 @@ class GovernanceStore {
 	// All staked LQTY and its offset, allocated or not, from the subgraph's
 	// governanceVotingPower "total". A share of voting power is a share of
 	// this, as upstream has it. The subgraph having no total keeps the last.
-	#totalStake = new StoreQuery<{ lqty: bigint; offset: bigint } | null>({
+	#totalStake = new Web3Query<{ lqty: bigint; offset: bigint } | null>({
 		key: ['governanceTotalStake'],
 		read: async (previous) => (await fetchTotalStake()) ?? previous,
 		label: 'fetch total staked LQTY'
@@ -119,7 +119,7 @@ class GovernanceStore {
 	// A stake from before a failed read may no longer be true, and votes are
 	// sized from it: a failure leaves none (dropOnFailure). The initiatives it
 	// asks about are the ones listed when it is read.
-	#user = new StoreQuery<GovernanceUserState, Address>({
+	#user = new Web3Query<GovernanceUserState, Address>({
 		key: ['governanceUserState'],
 		argKey: (account) => account.toLowerCase(),
 		read: (_previous, account) =>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { everyBlock, StoreQuery } from '#lib/query/index.js';
+import { everyBlock, Web3Query } from '#lib/query/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 describe('the block clock', () => {
@@ -44,7 +44,7 @@ describe('the block clock', () => {
 	it('reads a store value polled once a block on the same beat', async () => {
 		const tick = vi.fn();
 		const value = vi.fn(async () => 1);
-		const query = new StoreQuery<number>({
+		const query = new Web3Query<number>({
 			key: ['blockClock test'],
 			read: value,
 			label: 'read test value'

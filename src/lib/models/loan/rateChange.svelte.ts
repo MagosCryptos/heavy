@@ -21,7 +21,7 @@ import {
 	toFloat
 } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
-import { derivedQuery } from '#lib/query/index.js';
+import { Web3Query } from '#lib/query/index.js';
 import { LoanTab } from './loanTab.svelte.js';
 import { rateCooldown, type LoanScope } from './loanView.js';
 import { ccrRestrictionFor } from './positionAssessment.js';
@@ -136,8 +136,9 @@ export class RateChangeForm extends LoanTab {
 
 	// The management fee of the delegate the loan is with now, for the fee
 	// row: joining, switching or leaving changes it
-	readonly #currentDelegate = derivedQuery(
-		() => {
+	readonly #currentDelegate = new Web3Query({
+		label: 'fetch the current delegate',
+		source: () => {
 			const manager = this.#batchManager;
 			const bid = this.branchId;
 			return this.isInBatch && manager
@@ -146,9 +147,8 @@ export class RateChangeForm extends LoanTab {
 						read: () => delegates.fetchDelegate(bid, manager as Address)
 					}
 				: null;
-		},
-		{ label: 'fetch the current delegate' }
-	);
+		}
+	});
 	readonly currentFee = $derived(this.isInBatch ? (this.#currentDelegate.current?.fee ?? null) : 0);
 	readonly newFee = $derived(
 		this.rateMode === 'delegate' ? (this.selectedDelegate?.fee ?? null) : 0

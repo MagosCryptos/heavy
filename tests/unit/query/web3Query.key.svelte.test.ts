@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { onlineManager } from '@tanstack/query-core';
-import { invalidate, readShared, StoreQuery } from '#lib/query/index.js';
+import { invalidate, readShared, Web3Query } from '#lib/query/index.js';
 import { queryClient } from '#lib/query/cache.js';
-import type { StoreQueryOptions } from '#lib/query/storeQuery.svelte.js';
+import type { KeyOptions } from '#lib/query/web3Query.svelte.js';
 import { retryDelay } from '#lib/utils/timing.js';
 
 // A read that the test settles by hand, to control the order reads land in.
@@ -22,9 +22,9 @@ let keys = 0;
 function create<T>(
 	read: (previous: T | null) => Promise<T>,
 	key: unknown[] = ['test', keys++],
-	extra: Partial<StoreQueryOptions<T>> = {}
+	extra: Partial<KeyOptions<T, never>> = {}
 ) {
-	return new StoreQuery<T>({
+	return new Web3Query<T>({
 		key,
 		read,
 		label: 'read test value',
@@ -267,7 +267,7 @@ describe("Web3Query, a store's value", () => {
 			const read = vi.fn((_previous: string | null, { prefetched }: Arg) =>
 				prefetched ? Promise.resolve(prefetched) : gate.promise
 			);
-			const query = new StoreQuery<string, Arg>({
+			const query = new Web3Query<string, Arg>({
 				key: ['test', keys++],
 				read,
 				label: 'read test value'
@@ -310,7 +310,7 @@ describe("Web3Query, a store's value", () => {
 			destroy = undefined;
 		});
 
-		function inEffect(call: (query: StoreQuery<{ n: number }>) => void) {
+		function inEffect(call: (query: Web3Query<{ n: number }>) => void) {
 			let reads = 0;
 			let runs = 0;
 			// Capped, so a loop ends in a failing count rather than a hung run
@@ -538,6 +538,17 @@ describe("Web3Query, a store's value", () => {
 		});
 	});
 
+	// A value read once a block re-renders nothing while the chain hasn't moved
+	it('keeps the object it holds when a read again brings an equal one', async () => {
+		const query = create(() => Promise.resolve({ debt: 5n, rows: [1, 2] }));
+		await query.refresh();
+		const held = query.current;
+
+		await query.refresh();
+
+		expect(query.current).toBe(held);
+	});
+
 	describe('forget', () => {
 		it('forgets the value', async () => {
 			const query = create(() => Promise.resolve(1));
@@ -603,7 +614,7 @@ describe("Web3Query, a store's value", () => {
 	// store's own latest-wins guard and its clear on a switch
 	describe('a value read for an argument', () => {
 		function createFor(read: (account: string) => Promise<string>, extra = {}) {
-			return new StoreQuery<string, string>({
+			return new Web3Query<string, string>({
 				key: ['byAccount', keys++],
 				argKey: (account) => account.toLowerCase(),
 				read: (_previous, account) => read(account),
@@ -772,7 +783,7 @@ describe("Web3Query, a store's value", () => {
 
 		it("hands the read the last value of its own argument, never another's", async () => {
 			const seen: (string | null)[] = [];
-			const query = new StoreQuery<string, string>({
+			const query = new Web3Query<string, string>({
 				key: ['byAccount', keys++],
 				argKey: (account) => account,
 				read: (previous, account) => {

@@ -7,7 +7,7 @@ import {
 	hasAuthorizedInjectedWallet,
 	type WalletStack
 } from '#lib/internals/web3/index.js';
-import { StoreQuery } from '#lib/query/index.js';
+import { Web3Query } from '#lib/query/index.js';
 import { shortAddress as short } from '#lib/utils/format.js';
 
 // Svelte 5 runes-based wallet store
@@ -22,7 +22,7 @@ class WalletStore {
 	// The connected account's ETH. An account change clears it, which also
 	// drops a read in progress for the account left. A failed read leaves
 	// nothing, since the borrow and multiply pages check gas against it.
-	#balance = new StoreQuery<bigint, Address>({
+	#balance = new Web3Query<bigint, Address>({
 		key: ['ethBalance'],
 		read: async (_previous, address) => (await getBalance(wagmiConfig, { address })).value,
 		label: 'fetch ETH balance',

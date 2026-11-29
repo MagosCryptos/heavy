@@ -3,7 +3,7 @@ import { readContract, simulateContract } from '@wagmi/core';
 import { zeroAddress } from 'viem';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
-import { StoreQuery } from '#lib/query/index.js';
+import { Web3Query } from '#lib/query/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 /**
@@ -85,7 +85,7 @@ class PricesStore {
 	// found nothing keeps its last price
 	#readings = BRANCHES.map(
 		(branch) =>
-			new StoreQuery<PriceReading>({
+			new Web3Query<PriceReading>({
 				key: ['price', branch.id],
 				read: (previous) => readPrice(branch.id, previous),
 				label: `fetch ${branch.symbol} price`

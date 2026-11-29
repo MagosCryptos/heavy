@@ -2,40 +2,36 @@
 // Create during component initialisation.
 
 import { previewSboldDeposit, previewSboldRedeem } from '#lib/internals/sbold/vault.js';
-import { derivedQuery } from '#lib/query/index.js';
+import { Web3Query } from '#lib/query/index.js';
 
 /** What the vault gives for a deposit of this much BOLD; read while the amount is more than 0 */
 export function sboldDepositPreview(amount: () => bigint) {
-	return derivedQuery(
-		() => {
+	return new Web3Query({
+		label: 'preview sBOLD deposit',
+		debounce: true,
+		keepWhileLoading: true,
+		forgetUnshown: true,
+		source: () => {
 			const boldAmount = amount();
 			return boldAmount > 0n
 				? { key: ['sboldDepositPreview', boldAmount], read: () => previewSboldDeposit(boldAmount) }
 				: null;
-		},
-		{
-			label: 'preview sBOLD deposit',
-			debounce: true,
-			keepWhileLoading: true,
-			forgetUnshown: true
 		}
-	);
+	});
 }
 
 /** What the vault gives back for redeeming this much sBOLD; read while the amount is more than 0 */
 export function sboldRedeemPreview(amount: () => bigint) {
-	return derivedQuery(
-		() => {
+	return new Web3Query({
+		label: 'preview sBOLD redeem',
+		debounce: true,
+		keepWhileLoading: true,
+		forgetUnshown: true,
+		source: () => {
 			const sboldAmount = amount();
 			return sboldAmount > 0n
 				? { key: ['sboldRedeemPreview', sboldAmount], read: () => previewSboldRedeem(sboldAmount) }
 				: null;
-		},
-		{
-			label: 'preview sBOLD redeem',
-			debounce: true,
-			keepWhileLoading: true,
-			forgetUnshown: true
 		}
-	);
+	});
 }

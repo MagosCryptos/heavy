@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { invalidate, StoreQuery } from '#lib/query/index.js';
+import { invalidate, Web3Query } from '#lib/query/index.js';
 import { queryClient } from '#lib/query/cache.js';
 
 let keys = 0;
@@ -22,7 +22,7 @@ describe('Web3Query', () => {
 		const older = Promise.withResolvers<number>();
 		const newer = Promise.withResolvers<number>();
 		const read = vi.fn().mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
-		const query = new StoreQuery<number>({ label: 'read test value', key: ['test', keys++], read });
+		const query = new Web3Query<number>({ label: 'read test value', key: ['test', keys++], read });
 		void query.refresh();
 
 		await invalidate([]);

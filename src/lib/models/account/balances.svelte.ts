@@ -9,7 +9,7 @@ import {
 	readLqtyBalance,
 	readTokenBalances
 } from '#lib/internals/web3/index.js';
-import { derivedQuery, type DataTag, type Web3Query } from '#lib/query/index.js';
+import { Web3Query, type DataTag } from '#lib/query/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { walletQuery } from './walletQuery.svelte.js';
 
@@ -27,15 +27,16 @@ export function walletBoldBalance({
 	when = () => true,
 	invalidatedBy = 'balances'
 }: { when?: () => boolean; invalidatedBy?: DataTag | null } = {}): Web3Query<bigint> {
-	return derivedQuery<bigint>(
-		() => {
+	return new Web3Query<bigint>({
+		label: 'fetch BOLD balance',
+		invalidatedBy: invalidatedBy ?? undefined,
+		source: () => {
 			const account = wallet.address;
 			return account && when()
 				? { key: ['balance', 'BOLD', account], read: () => readBoldBalance(account) }
 				: null;
-		},
-		{ label: 'fetch BOLD balance', invalidatedBy: invalidatedBy ?? undefined }
-	);
+		}
+	});
 }
 
 /** The wallet's LQTY balance */
@@ -52,8 +53,10 @@ export function walletCollateralBalance(
 	branchId: () => BranchId,
 	when: () => boolean = () => true
 ): Web3Query<bigint> {
-	return derivedQuery<bigint>(
-		() => {
+	return new Web3Query<bigint>({
+		label: 'fetch collateral balance',
+		invalidatedBy: 'balances',
+		source: () => {
 			const account = wallet.address;
 			const branch = branchId();
 			return account && when()
@@ -62,20 +65,20 @@ export function walletCollateralBalance(
 						read: () => readCollateralBalance(branch, account)
 					}
 				: null;
-		},
-		{ label: 'fetch collateral balance', invalidatedBy: 'balances' }
-	);
+		}
+	});
 }
 
 /** An account's ETH, wstETH, rETH, BOLD and LQTY, for the account page; null while there is no account */
 export function accountTokenBalances(
 	account: () => Address | null
 ): Web3Query<Awaited<ReturnType<typeof readTokenBalances>>> {
-	return derivedQuery(
-		() => {
+	return new Web3Query({
+		label: 'load token balances',
+		invalidatedBy: 'balances',
+		source: () => {
 			const shown = account();
 			return shown ? { key: ['tokenBalances', shown], read: () => readTokenBalances(shown) } : null;
-		},
-		{ label: 'load token balances', invalidatedBy: 'balances' }
-	);
+		}
+	});
 }

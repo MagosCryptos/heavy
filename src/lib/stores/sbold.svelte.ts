@@ -16,7 +16,7 @@ import {
 import type { Address } from '#lib/types/index.js';
 import { wallet } from './wallet.svelte.js';
 import { liquityStats } from './liquityStats.svelte.js';
-import { onInvalidate, StoreQuery } from '#lib/query/index.js';
+import { onInvalidate, Web3Query } from '#lib/query/index.js';
 import { registerAccountStore } from './accountStores.js';
 
 // Svelte 5 runes-based SBOLD store
@@ -25,7 +25,7 @@ class SboldStore {
 	// slow read for a previous one can't land over a newer one's on a wallet
 	// switch. A failed read leaves the last position, which is this account's
 	// since an account change clears it (clearPosition).
-	#position = new StoreQuery<SboldPosition | null, Address>({
+	#position = new Web3Query<SboldPosition | null, Address>({
 		key: ['sboldPosition'],
 		argKey: (account) => account.toLowerCase(),
 		read: (_previous, account) => getSboldPosition(account),
@@ -36,7 +36,7 @@ class SboldStore {
 	positionError = $derived(this.#position.error);
 
 	// The vault's figures, which are no account's
-	#stats = new StoreQuery<SboldStats | null>({
+	#stats = new Web3Query<SboldStats | null>({
 		key: ['sboldStats'],
 		read: () => getSboldStats(),
 		label: 'fetch SBOLD stats'

@@ -7,7 +7,7 @@ import type {
 } from '#lib/types/index.js';
 import { LIQUITY_STATS_URL } from '#lib/internals/web3/env.js';
 import { fetchJson, isJsonObject } from '#lib/utils/fetchJson.js';
-import { StoreQuery } from '#lib/query/index.js';
+import { Web3Query } from '#lib/query/index.js';
 import { parseEther } from 'viem';
 
 // Parse string to bigint with 18 decimals, returns null if invalid
@@ -189,7 +189,7 @@ function transformStats(raw: RawStatsResponse): LiquityStats {
 
 // Svelte 5 runes-based liquity stats store
 class LiquityStatsStore {
-	#apiStats = new StoreQuery<LiquityStats>({
+	#apiStats = new Web3Query<LiquityStats>({
 		key: ['liquityStats'],
 		read: async () =>
 			transformStats(await fetchJson(LIQUITY_STATS_URL, { validate: parseStatsResponse })),

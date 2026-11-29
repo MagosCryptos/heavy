@@ -6,7 +6,7 @@ import { fetchRedeemableTroves } from '#lib/internals/redemption/redeemableTrove
 import type { RedemptionQuote } from '#lib/internals/protocol/rules.js';
 import { simulateRedemption } from '#lib/internals/redemption/truncate.js';
 import type { BranchId } from '#lib/types/index.js';
-import { derivedQuery, type Web3Query } from '#lib/query/index.js';
+import { Web3Query } from '#lib/query/index.js';
 
 /**
  * The redemption simulation via RedemptionHelper.truncateRedemption: routing
@@ -25,8 +25,11 @@ export class RedemptionSimulator {
 	readonly state: 'idle' | 'loading' | 'error';
 
 	constructor(inputs: { amount: () => bigint; iterations: () => number }) {
-		this.#value = derivedQuery(
-			() => {
+		this.#value = new Web3Query({
+			label: 'simulate the redemption',
+			debounce: true,
+			forgetUnshown: true,
+			source: () => {
 				const amount = inputs.amount();
 				const iterations = inputs.iterations();
 				if (amount === 0n) return null;
@@ -38,9 +41,8 @@ export class RedemptionSimulator {
 						simulation: await simulateRedemption(amount, iterations)
 					})
 				};
-			},
-			{ label: 'simulate the redemption', debounce: true, forgetUnshown: true }
-		);
+			}
+		});
 		this.quote = $derived(this.#value.error ? null : this.#value.current);
 		this.state = $derived(this.#value.loading ? 'loading' : this.#value.error ? 'error' : 'idle');
 	}
@@ -53,13 +55,14 @@ export class RedemptionSimulator {
 
 /** The troves of a shut-down branch an urgent redemption can take from; none while no branch is chosen */
 export function redeemableTroves(branchId: () => BranchId | undefined) {
-	return derivedQuery(
-		() => {
+	return new Web3Query({
+		label: 'fetch redeemable troves',
+		invalidatedBy: 'branches',
+		source: () => {
 			const id = branchId();
 			return id === undefined
 				? null
 				: { key: ['redeemableTroves', id], read: () => fetchRedeemableTroves(id) };
-		},
-		{ label: 'fetch redeemable troves', invalidatedBy: 'branches' }
-	);
+		}
+	});
 }

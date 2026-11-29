@@ -6,7 +6,7 @@
 // some are waiting.
 
 import { readWaitingTransactionCount } from '#lib/internals/web3/index.js';
-import { DATA_TAGS, invalidate, StoreQuery } from '#lib/query/index.js';
+import { DATA_TAGS, invalidate, Web3Query } from '#lib/query/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import type { Address } from '#lib/types/index.js';
 import { registerAccountStore } from './accountStores.js';
@@ -14,7 +14,7 @@ import { registerAccountStore } from './accountStores.js';
 class WaitingTransactionsStore {
 	// Keyed by the account, so a slow read for the previous one doesn't land
 	// over the current one's
-	#count = new StoreQuery<number, Address>({
+	#count = new Web3Query<number, Address>({
 		key: ['waitingTransactions'],
 		argKey: (account) => account.toLowerCase(),
 		read: async (previous, account) => {
