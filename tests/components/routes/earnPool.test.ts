@@ -273,6 +273,27 @@ function position(overrides: Partial<EarnPosition> = {}): EarnPosition {
 	};
 }
 
+describe('earn pool page: the position', () => {
+	// They were floats, which lose the wei and the every-digit hover
+	it(
+		'shows the deposit and the gains exactly, every digit on hover',
+		async () => {
+			earnPositions = [position()];
+			const target = await mountPage();
+			await settle();
+
+			const hover = (label: string) =>
+				[...target.querySelectorAll('.stat-card')]
+					.find((card) => card.querySelector('.label')?.textContent?.trim() === label)
+					?.querySelector('.amount')
+					?.getAttribute('title');
+			expect(hover('Your Deposit')).toBe('1,000.000000000000000123');
+			expect(hover('Earned Rewards')).toBe('0.5');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});
+
 describe('earn pool page: withdraw', () => {
 	function setWithdraw(target: HTMLElement, value: string) {
 		setDeposit(target, value); // the open tab's amount field

@@ -5,6 +5,7 @@
 // the DerivedResources and the refresh inside need.
 
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
+import { closeBoldNeeded } from '#lib/internals/protocol/rules.js';
 import { shutdown } from '#lib/stores/index.js';
 import type { Address } from '#lib/types/index.js';
 import type {
@@ -31,11 +32,9 @@ import { ccrRestrictionFor } from './positionAssessment.js';
 // it again either way.
 
 // Repaying from the wallet burns the entire debt as of the block the close
-// lands in. Interest keeps adding to it until then, so the wallet needs a
-// little more than the debt on screen: 0.1%, days of interest at usual
-// rates. Short of it, an ETH-branch close would pay for its approval and
-// then revert.
-const withBuffer = (debt: bigint) => debt + debt / 1000n;
+// lands in, so the wallet needs a little more than the debt on screen
+// (closeBoldNeeded). Short of it, an ETH-branch close would pay for its
+// approval and then revert.
 
 const amountOf = (wei: bigint, places: number) => formatNumber(toFloat(wei), places);
 
@@ -135,13 +134,13 @@ export class CloseLoanForm extends LoanTab {
 	// some is swapped to clear the debt, which only a quote says how much (null
 	// while it loads, and when it failed or the position can't be closed this
 	// way); otherwise the full deposit is returned.
-	readonly collateralToReceive = $derived.by(() => {
-		if (!this.repayFromCollateral) return this.loan.collateralAmount;
-		return this.#closeQuote === null ? null : Number(this.#closeQuote.minCollateral) / 1e18;
+	readonly collateralToReceive = $derived.by((): bigint | null => {
+		if (!this.repayFromCollateral) return this.trove?.deposit ?? null;
+		return this.#closeQuote === null ? null : this.#closeQuote.minCollateral;
 	});
 	readonly collateralToReceiveValue = $derived(
 		this.collateralToReceive !== null && this.collateralPrice !== null
-			? this.collateralToReceive * this.collateralPrice
+			? toFloat(this.collateralToReceive) * this.collateralPrice
 			: null
 	);
 
@@ -150,7 +149,7 @@ export class CloseLoanForm extends LoanTab {
 		invalidatedBy: null
 	});
 	readonly boldNeeded = $derived(
-		this.#latestDebt !== null ? withBuffer(this.#latestDebt.entireDebt) : null
+		this.#latestDebt !== null ? closeBoldNeeded(this.#latestDebt.entireDebt) : null
 	);
 	readonly boldShort = $derived(
 		!this.repayFromCollateral &&
@@ -283,7 +282,7 @@ export class CloseLoanForm extends LoanTab {
 		// the approval is mined first, so a wallet that has fallen short
 		// since the page read it would pay for the approval and then revert.
 		const balance = await readBoldBalance(account);
-		if (balance < withBuffer(latest.entireDebt)) {
+		if (balance < closeBoldNeeded(latest.entireDebt)) {
 			this.boldBalance.refresh();
 			this.closeError =
 				'Your wallet no longer holds enough BOLD to close this loan: it needs the debt as it is now, plus 0.1% for the interest until the transaction lands. The figures above are up to date. Top up, or repay from collateral.';

@@ -52,12 +52,6 @@
 		totalLQTY > 0n ? Number((totalVoteLQTY * 10000n) / totalLQTY) / 100 : 0
 	);
 
-	// Format bribe amounts
-	const formattedBoldBribe = $derived(bribe ? Number(bribe.boldAmount) / 1e18 : 0);
-	const formattedTokenBribe = $derived(
-		bribe && bribe.tokenAmount ? Number(bribe.tokenAmount) / 1e18 : 0
-	);
-
 	function handleVoteFor() {
 		if (userVote === 'for') {
 			onVoteChange(null, 0);
@@ -94,14 +88,14 @@
 		{#if initiative.isBribeInitiative && bribe}
 			<div class="bribe-info">
 				<span class="bribe-label">Bribes:</span>
-				{#if formattedBoldBribe > 0}
+				{#if bribe.boldAmount > 0n}
 					<span class="bribe-amount">
-						<Amount value={formattedBoldBribe} decimals={2} suffix=" BOLD" />
+						<Amount value={bribe.boldAmount} decimals={2} suffix=" BOLD" />
 					</span>
 				{/if}
-				{#if formattedTokenBribe > 0}
+				{#if bribe.tokenAmount > 0n}
 					<span class="bribe-amount">
-						<Amount value={formattedTokenBribe} decimals={2} />
+						<Amount value={bribe.tokenAmount} decimals={2} />
 						<TokenLabel symbol={bribe.tokenSymbol} address={bribe.tokenAddress} />
 					</span>
 				{/if}

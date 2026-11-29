@@ -22,7 +22,9 @@ const WAD = 10n ** 18n;
 let closeState: LegacyCloseState;
 let allowance: bigint;
 let reads: { status: 'success' | 'failure'; result?: unknown }[];
-const sendChecked = vi.fn(async (_params: Record<string, unknown>) => HASH);
+const sendChecked = vi.fn(
+	async (_params: Record<string, unknown>, _options?: { minGasHeadroom?: bigint }) => HASH
+);
 
 vi.mock('#lib/internals/legacy/positions.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/legacy/positions.js')>()),
@@ -31,7 +33,10 @@ vi.mock('#lib/internals/legacy/positions.js', async (importOriginal) => ({
 vi.mock('#lib/transactions/write.js', async () => {
 	const { encodingSendChecked } = await import('../mocks/realAbis.js');
 	return {
-		sendChecked: encodingSendChecked((params: Record<string, unknown>) => sendChecked(params))
+		sendChecked: encodingSendChecked(
+			(params: Record<string, unknown>, options?: { minGasHeadroom?: bigint }) =>
+				options === undefined ? sendChecked(params) : sendChecked(params, options)
+		)
 	};
 });
 vi.mock('@wagmi/core', async (importOriginal) => ({
@@ -41,6 +46,7 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 }));
 
 const flows = await import('#lib/transactions/flows/legacy.js');
+const { VOTE_GAS_HEADROOM } = await import('#lib/transactions/flows/governance.js');
 const { describeFlowStartError } = await import('#lib/transactions/startError.js');
 
 function trove(extra: Partial<LegacyTrove>): LegacyTrove {
@@ -149,7 +155,14 @@ describe('legacy close', () => {
 		[
 			'too little legacy BOLD',
 			closing(trove({}), { boldBalance: 5n * WAD }),
-			'Closing it repays 6.00 legacy BOLD, and this account has 5.00.'
+			'Closing it repays 6.00 legacy BOLD and the interest until it lands, 0.1% more, and this account has 5.00.'
+		],
+		// By the block it lands in, interest has taken the debt past it: the
+		// approval would be paid for, then the close revert
+		[
+			'exactly the debt',
+			closing(trove({}), { boldBalance: 6n * WAD }),
+			'Closing it repays 6.00 legacy BOLD and the interest until it lands, 0.1% more, and this account has 6.00.'
 		],
 		[
 			'another account’s trove',
@@ -243,6 +256,8 @@ describe('legacy unstake', () => {
 			{ functionName: 'resetAllocations', args: [[getAddress(LEGACY.INITIATIVES[1])], true] },
 			{ functionName: 'withdrawLQTY', args: [150n * WAD] }
 		]);
+		// The reset runs the initiatives' hooks: the votes' gas headroom
+		expect(sendChecked.mock.calls[0]![1]).toEqual({ minGasHeadroom: VOTE_GAS_HEADROOM });
 	});
 
 	it('only withdraws a stake without votes', async () => {
@@ -260,6 +275,7 @@ describe('legacy unstake', () => {
 		expect(
 			inputs.map((data) => decodeFunctionData({ abi: Governance, data }).functionName)
 		).toEqual(['withdrawLQTY']);
+		expect(sendChecked.mock.calls[0]![1]).toEqual({});
 	});
 
 	it('refuses when votes sit on an initiative it doesn’t know, or nothing is staked', async () => {

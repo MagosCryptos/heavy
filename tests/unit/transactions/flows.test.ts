@@ -312,13 +312,14 @@ describe('governance flow success messages', () => {
 		expect(votes(count)).toBe(message);
 	});
 
-	const bribes = (count: number) => {
+	// One claim per epoch of an initiative, by the initiatives' places in the list
+	const bribes = (claimed: number[]) => {
 		const request = {
 			flowId: 'claimBribes' as const,
 			account,
-			claims: Array.from({ length: count }, () => ({
-				initiative: initiatives[0],
-				epoch: 1n,
+			claims: claimed.map((i, epoch) => ({
+				initiative: initiatives[i]!,
+				epoch: BigInt(epoch + 1),
 				prevLQTYAllocationEpoch: 0n,
 				prevTotalLQTYAllocationEpoch: 0n
 			}))
@@ -327,10 +328,12 @@ describe('governance flow success messages', () => {
 	};
 
 	it.each([
-		[1, 'Successfully claimed bribes from 1 initiative'],
-		[3, 'Successfully claimed bribes from 3 initiatives']
-	])('says what claiming %i bribes did', (count, message) => {
-		expect(bribes(count)).toBe(message);
+		[[0], 'Successfully claimed bribes from 1 initiative'],
+		// Three epochs of one initiative are one claim, in one transaction
+		[[0, 0, 0], 'Successfully claimed bribes from 1 initiative'],
+		[[0, 1, 0], 'Successfully claimed bribes from 2 initiatives']
+	])('says what claiming bribes of initiatives %j did', (claimed, message) => {
+		expect(bribes(claimed)).toBe(message);
 	});
 });
 

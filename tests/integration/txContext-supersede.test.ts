@@ -166,6 +166,8 @@ describe('txContext: a superseded run', () => {
 			await vi.waitFor(() => expect(mockWaitForReceipt).toHaveBeenCalledTimes(1));
 			notifyContextChange();
 			const stopped = txContext.flow?.error;
+			// What it sent may still be waiting to be mined: leaving asks first
+			expect(txContext.inFlight).toBe(true);
 			mined.resolve({ status: 'success', logs: [], blockNumber: 1n });
 			await starting;
 			await settle();
@@ -192,6 +194,8 @@ describe('txContext: a superseded run', () => {
 			notifyContextChange();
 			const stopped = txContext.flow?.error;
 			expect(stopped).toContain('Account or network changed');
+			// Nothing was sent that it knows of
+			expect(txContext.inFlight).toBe(false);
 			submit.reject(new Error('user rejected'));
 			await starting;
 			await settle();

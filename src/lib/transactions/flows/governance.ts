@@ -136,7 +136,8 @@ export const claimBribesFlow = defineFlow<ClaimBribesRequest>({
 	invalidates: ['balances', 'stake'],
 	getSteps: getClaimBribesSteps,
 	getSuccessMessage: (request) => {
-		const count = request.claims.length;
+		// A claim is one epoch of one initiative; the steps are one per initiative
+		const count = new Set(request.claims.map((c) => c.initiative)).size;
 		return `Successfully claimed bribes from ${count} initiative${count === 1 ? '' : 's'}`;
 	},
 	getBackLink: () => ({ path: 'stake/', label: 'Back to Staking' }),

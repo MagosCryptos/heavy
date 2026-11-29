@@ -121,8 +121,8 @@
 			.map((p) => ({
 				type: 'earn' as const,
 				collateralSymbol: p.symbol,
-				depositAmount: Number(p.deposit) / 1e18,
-				earnedAmount: Number(p.collGain) / 1e18,
+				depositAmount: p.deposit,
+				earnedAmount: p.collGain,
 				apr: liquityStats.getSpApy(p.symbol),
 				href: isOwn ? resolve('/earn/[pool]', { pool: p.symbol.toLowerCase() }) : undefined
 			}))

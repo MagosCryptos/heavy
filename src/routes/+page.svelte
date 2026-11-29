@@ -71,15 +71,16 @@
 		})
 	);
 
-	// Map earn positions to PositionCard format
+	// Map earn positions to PositionCard format. A deposit liquidations used
+	// up can still hold gains to claim, as /account shows it
 	const earnPositionCards = $derived(
 		positions.earnPositions
-			.filter((p) => p.deposit > 0n)
+			.filter((p) => p.deposit > 0n || p.collGain > 0n || p.yieldGain > 0n)
 			.map((p) => ({
 				type: 'earn' as const,
 				collateralSymbol: p.symbol,
-				depositAmount: Number(p.deposit) / 1e18,
-				earnedAmount: Number(p.collGain) / 1e18,
+				depositAmount: p.deposit,
+				earnedAmount: p.collGain,
 				apr: liquityStats.getSpApy(p.symbol as CollateralSymbol),
 				href: resolve('/earn/[pool]', { pool: p.symbol.toLowerCase() })
 			}))

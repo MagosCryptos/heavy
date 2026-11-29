@@ -900,6 +900,16 @@ export function legacyCloseRoute(
 /** A whole-sentence reason a legacy flow won't start, shown as it is */
 export class LegacyRefusal extends Error {}
 
+/**
+ * The BOLD a close repaid from the wallet needs: it burns the whole debt as of
+ * the block it lands in, and interest adds to it until then, so 0.1% over the
+ * debt read (days of interest at usual rates). Short of it, a close that
+ * approves BOLD first pays for the approval and then reverts.
+ */
+export function closeBoldNeeded(debt: bigint): bigint {
+	return debt + debt / 1000n;
+}
+
 /** Why a legacy trove can't be closed from here, or null when it can */
 export function legacyCloseBlocker(
 	trove: Pick<LegacyTrove, 'branchId' | 'debt' | 'close'>,
@@ -911,8 +921,9 @@ export function legacyCloseBlocker(
 		case 'unknownManager':
 			return 'This loan was opened through a contract this app doesn\u2019t know, so it can\u2019t close it.';
 	}
-	if (boldBalance < trove.debt) {
-		return `Closing it repays ${formatAmount(trove.debt)} legacy BOLD, and this account has ${formatAmount(boldBalance)}.`;
+	// None of the legacy branches is shut down, so interest still adds to the debt
+	if (boldBalance < closeBoldNeeded(trove.debt)) {
+		return `Closing it repays ${formatAmount(trove.debt)} legacy BOLD and the interest until it lands, 0.1% more, and this account has ${formatAmount(boldBalance)}.`;
 	}
 	return null;
 }

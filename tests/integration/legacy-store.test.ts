@@ -57,7 +57,7 @@ describe('legacy store', () => {
 		readLegacyPositions.mockResolvedValue({
 			...positions(0n),
 			troves: [loan],
-			boldBalance: 100n * WAD
+			boldBalance: 1001n * (WAD / 10n)
 		});
 		await legacy.fetch(A);
 		expect(legacy.closeBlocker(loan)).toBeNull();
@@ -69,7 +69,7 @@ describe('legacy store', () => {
 		});
 		await legacy.fetch(A);
 		expect(legacy.closeBlocker(loan)).toContain(
-			'Closing it repays 100.00 legacy BOLD, and this account has 99.00.'
+			'Closing it repays 100.00 legacy BOLD and the interest until it lands, 0.1% more, and this account has 99.00.'
 		);
 	});
 

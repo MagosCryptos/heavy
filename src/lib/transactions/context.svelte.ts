@@ -656,9 +656,14 @@ class TxContextStore {
 
 		const message =
 			'Account or network changed while this transaction was in progress. It was stopped — any transaction already submitted will still complete on-chain.';
+		// A step sent and not mined yet may still be waiting: leaving then asks
+		// first, as it does after a failed wait for the receipt (a Safe keeps
+		// its own)
+		const sent = flow.steps[flow.currentStepIndex]?.txHash !== undefined;
 		this.#updateStep(flow.currentStepIndex, {
 			status: 'error',
-			error: { name: 'ContextChanged', message }
+			error: { name: 'ContextChanged', message },
+			unmined: !flow.viaSafe && sent
 		});
 		flow.status = 'error';
 		flow.error = message;

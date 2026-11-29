@@ -234,6 +234,25 @@ describe('readAccountTroves', () => {
 		]);
 	});
 
+	// Read once a block: one failed read showed a liquidated loan as the
+	// subgraph still lists it, active and with the old debt
+	it('keeps a trove’s last read, marked failed, when a re-read of it fails', async () => {
+		graphQuery.mockResolvedValue({ troves: [indexed('0xa1', 0, 'active')] });
+		getLatestTroveData.mockResolvedValue(live(0n, 0n));
+		getTroveStatus.mockResolvedValue(3);
+		const first = await readAccountTroves(VIEWED);
+		expect(first.troves[0]).toMatchObject({ status: 'liquidated', figures: 'live' });
+
+		getLatestTroveData.mockRejectedValue(new Error('429'));
+		const again = await readAccountTroves(VIEWED, first.listing);
+		expect(again.troves[0]).toMatchObject({ status: 'liquidated', debt: 0n, figures: 'failed' });
+
+		// And the read after that lands again
+		getLatestTroveData.mockResolvedValue(live(0n, 0n));
+		const later = await readAccountTroves(VIEWED, again.listing);
+		expect(later.troves[0]).toMatchObject({ status: 'liquidated', figures: 'live' });
+	});
+
 	it('lists again for an account the listing is not of', async () => {
 		graphQuery.mockResolvedValue({ troves: [indexed('0xa1', 0, 'active')] });
 		getLatestTroveData.mockResolvedValue(live(3100n * WAD, 2n * WAD));
@@ -259,6 +278,28 @@ describe('readAccountTroves', () => {
 		expect(findOwnerTroves).toHaveBeenCalledTimes(1);
 		expect(again.source).toBe('chain');
 		expect(again.troves[0]).toMatchObject({ troveId: '0xa1', debt: 1200n * WAD });
+	});
+
+	// One failed read took the loan off the list and counted it unlisted
+	it('keeps a chain-listed trove whose re-read fails, at its last read', async () => {
+		graphQuery.mockRejectedValue(new Error('subgraph down'));
+		findOwnerTroves.mockResolvedValue({
+			troves: [{ branchId: 0, troveId: 0xa1n }],
+			missingByBranch: { 0: 0, 1: 0, 2: 0 }
+		});
+		getLatestTroveData.mockResolvedValue(live(1000n * WAD, WAD));
+		const first = await readAccountTroves(VIEWED);
+
+		getLatestTroveData.mockRejectedValue(new Error('429'));
+		const again = await readAccountTroves(VIEWED, first.listing);
+
+		expect(again.troves).toHaveLength(1);
+		expect(again.troves[0]).toMatchObject({
+			troveId: '0xa1',
+			debt: 1000n * WAD,
+			figures: 'failed'
+		});
+		expect(again.unlistedCount).toBe(0);
 	});
 
 	it("throws the subgraph's error when the chain can't list them either", async () => {

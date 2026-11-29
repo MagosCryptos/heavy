@@ -8,8 +8,10 @@
 		collateralSymbol?: string;
 		collateralAmount?: number;
 		debtAmount?: number;
-		depositAmount?: number;
-		earnedAmount?: number;
+		/** The BOLD deposited (earn) */
+		depositAmount?: bigint;
+		/** The collateral gained (earn) */
+		earnedAmount?: bigint;
 		/** null when unknown (no price) */
 		ltv?: number | null;
 		/** null when unknown (no price) */
@@ -39,8 +41,8 @@
 		collateralSymbol = 'ETH',
 		collateralAmount = 0,
 		debtAmount = 0,
-		depositAmount = 0,
-		earnedAmount = 0,
+		depositAmount = 0n,
+		earnedAmount = 0n,
 		// Unknown until a page says: a default of 0% LTV, "low" risk or 0% APR
 		// would read as a position known to be safe
 		ltv = null,

@@ -51,6 +51,26 @@ describe('InitiativeRow', () => {
 		unmount(component);
 	});
 
+	// They were floats, which lose the wei and the every-digit hover
+	it('shows the bribes exactly, every digit on hover', () => {
+		const component = mountRow({
+			initiative: { ...initiative, isBribeInitiative: true },
+			bribe: {
+				address: initiative.address,
+				boldAmount: 1500n * 10n ** 18n + 9n,
+				tokenAmount: 10n ** 18n / 8n,
+				tokenSymbol: 'USDC'
+			}
+		});
+		flushSync();
+
+		const hovers = [...document.querySelectorAll('.bribe-info .amount')].map((el) =>
+			el.getAttribute('title')
+		);
+		expect(hovers).toEqual(['1,500.000000000000000009 BOLD', '0.125']);
+		unmount(component);
+	});
+
 	it('still shows a token bribe whose symbol couldn’t be read', () => {
 		const token = '0x00000000000000000000000000000000000000aa' as const;
 		const component = mountRow({

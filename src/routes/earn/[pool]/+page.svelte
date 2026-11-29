@@ -99,9 +99,9 @@
 		// null when the stats API has no figure; shown as "—", not 0%
 		apr: liquityStats.getSpApy(pool as CollateralSymbol),
 		// Collateral gains are in the pool's collateral; yield gains are BOLD
-		yourDeposit: userPosition ? Number(userPosition.deposit) / 1e18 : 0,
-		earnedRewards: userPosition ? Number(userPosition.collGain) / 1e18 : 0,
-		earnedYield: userPosition ? Number(userPosition.yieldGain) / 1e18 : 0
+		yourDeposit: userPosition?.deposit ?? 0n,
+		earnedRewards: userPosition?.collGain ?? 0n,
+		earnedYield: userPosition?.yieldGain ?? 0n
 	});
 
 	// Validation
@@ -117,10 +117,10 @@
 	const isValidWithdraw = $derived(
 		wallet.isConnected && withdrawWei > 0n && withdrawWei <= (userPosition?.deposit ?? 0n)
 	);
-	const hasRewards = $derived(poolData.earnedRewards > 0 || poolData.earnedYield > 0);
+	const hasRewards = $derived(poolData.earnedRewards > 0n || poolData.earnedYield > 0n);
 	// Compounding folds the BOLD yield into the deposit; collateral gains are
 	// stashed, not sold, so only yield makes the action do anything
-	const hasYield = $derived(poolData.earnedYield > 0);
+	const hasYield = $derived(poolData.earnedYield > 0n);
 
 	// A full exit (withdraw == entire deposit) forces the reward claim, otherwise
 	// the collateral gain is stashed and becomes unclaimable via withdrawFromSP.
@@ -364,7 +364,7 @@
 						<!-- No position means not loaded or not readable, which isn't a zero -->
 						{#if userPosition}
 							<TokenAmount value={poolData.earnedRewards} symbol={pool} size="lg" />
-							{#if poolData.earnedYield > 0}
+							{#if poolData.earnedYield > 0n}
 								<TokenAmount value={poolData.earnedYield} symbol="BOLD" size="lg" />
 							{/if}
 						{:else}

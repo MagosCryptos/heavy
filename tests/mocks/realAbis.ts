@@ -44,9 +44,11 @@ function encoded(parameters: WriteParameters): void {
  * the wrong type throws, as it would in the app, and `send` is not reached.
  */
 export function encodingSendChecked(send: Callable) {
-	return (parameters: WriteParameters): unknown => {
+	return (parameters: WriteParameters, options?: { minGasHeadroom?: bigint }): unknown => {
 		encoded(parameters);
-		return send(parameters);
+		// The options (the gas headroom) reach `send` only when given, so a
+		// test that reads a call's arguments sees one per call
+		return options === undefined ? send(parameters) : send(parameters, options);
 	};
 }
 

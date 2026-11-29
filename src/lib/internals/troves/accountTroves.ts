@@ -34,7 +34,14 @@ interface Target {
  * given back to readAccountTroves, their figures are read again from the
  * chain without listing them again
  */
-type Listing = { account: string } & (
+type Listing = {
+	account: string;
+	/**
+	 * What the chain said of each listed trove at its last read that landed,
+	 * by liveKey: a trove whose next read fails keeps it
+	 */
+	lastReads?: Record<string, LiveRead>;
+} & (
 	| {
 			source: 'subgraph';
 			/** The subgraph's rows, then the chain's for the ones it lacked */
@@ -136,35 +143,51 @@ async function readListed(
 	const read = new Set(fresh.map((r) => r.key));
 	const targets = listing.targets.filter((t) => !read.has(liveKey(t.branchId, t.troveId)));
 	const results = await readLive(targets);
-	const state = liveState(results, targets);
+	const { failed, failures } = liveState(results, targets);
+	if (failures > 0) console.error(`Failed to read ${failures} trove(s) live`);
+
+	// A trove whose read failed keeps the read before it, marked failed, as the
+	// troves store keeps it. The page reads them again once a block, and one
+	// dropped would show the subgraph's figures, which can be a liquidation
+	// behind, or, listed from the chain, no loan at all.
+	const earlier = listing.lastReads ?? {};
+	const kept = results.map((result, i): PromiseSettledResult<LiveRead> => {
+		const target = targets[i];
+		const before = target ? earlier[liveKey(target.branchId, target.troveId)] : undefined;
+		return result.status === 'rejected' && before ? { status: 'fulfilled', value: before } : result;
+	});
+	const landed = [
+		...fresh,
+		...kept.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
+	];
+	const state = { reads: liveState(kept, targets).reads, failed };
+	const next = { ...listing, lastReads: Object.fromEntries(landed.map((r) => [r.key, r])) };
 
 	if (listing.source === 'chain') {
-		// A chain listing's rows are its reads: one that failed is a trove it can't show
-		const { rows, failures } = chainRows(results, account);
+		// A chain listing's rows are its reads: one that failed with none before
+		// it is a trove it can't show
+		const { rows, failures: unread } = chainRows(kept, account);
 		return {
 			troves: rows.map((row) => formatLive(row, state)),
 			source: 'chain',
-			unlistedCount: listing.unlistedCount + failures,
+			unlistedCount: listing.unlistedCount + unread,
 			unindexedCount: 0,
-			listing
+			listing: next
 		};
 	}
 
-	// A trove that couldn't be read keeps its indexed figures
-	if (state.failures > 0) console.error(`Failed to read ${state.failures} trove(s) live`);
+	// A trove never read keeps its indexed figures
 	const supplied = liveState(
 		fresh.map((value) => ({ status: 'fulfilled' as const, value })),
 		fresh
 	);
-	const combined = {
-		reads: { ...state.reads, ...supplied.reads },
-		failed: state.failed
-	};
 	return {
-		troves: listing.rows.map((t) => formatLive(t, combined)),
+		troves: listing.rows.map((t) =>
+			formatLive(t, { ...state, reads: { ...state.reads, ...supplied.reads } })
+		),
 		source: 'subgraph',
 		unlistedCount: listing.unlistedCount,
 		unindexedCount: listing.unindexedCount,
-		listing
+		listing: next
 	};
 }

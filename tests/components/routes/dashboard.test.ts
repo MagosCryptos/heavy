@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { LiquityStats, Loan } from '#lib/types/index.js';
+import type { EarnPosition, LiquityStats, Loan } from '#lib/types/index.js';
 import type { ProtocolStats } from '#lib/internals/graphql/queries/stats.js';
 import type { StoresMock } from '../../mocks/storesMock.js';
 
@@ -56,6 +56,7 @@ let stopWatching: ReturnType<typeof vi.fn<() => void>>;
 let watchLiveData: ReturnType<typeof vi.fn<() => () => void>>;
 let stopWatchingDeposits: ReturnType<typeof vi.fn<() => void>>;
 let watchEarnPositions: ReturnType<typeof vi.fn<() => () => void>>;
+let earnPositions: EarnPosition[] = [];
 let cleanup: (() => void) | null = null;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -116,6 +117,7 @@ beforeEach(() => {
 	watchLiveData = vi.fn<() => () => void>(() => stopWatching);
 	stopWatchingDeposits = vi.fn<() => void>();
 	watchEarnPositions = vi.fn<() => () => void>(() => stopWatchingDeposits);
+	earnPositions = [];
 
 	airdropOn = false;
 	fetchAirdropVaults = vi.fn().mockResolvedValue([]);
@@ -139,7 +141,9 @@ beforeEach(() => {
 					onContextChange: () => () => {}
 				},
 				positions: {
-					earnPositions: [],
+					get earnPositions() {
+						return earnPositions;
+					},
 					earnLoading: false,
 					fetchEarnPositions: vi.fn(),
 					watchEarnPositions: () => watchEarnPositions(),
@@ -317,6 +321,50 @@ describe('dashboard protocol debt', () => {
 });
 
 describe('dashboard deposit cards', () => {
+	const deposit = (overrides: Partial<EarnPosition>): EarnPosition => ({
+		branchId: 1,
+		symbol: 'WSTETH',
+		deposit: 0n,
+		initialDeposit: 1000n * WAD,
+		collGain: 0n,
+		yieldGain: 0n,
+		...overrides
+	});
+	const earnCards = (target: HTMLElement) =>
+		[...target.querySelectorAll('.position-card')].filter((el) =>
+			el.textContent?.includes('Earn Position')
+		);
+
+	// Liquidations used the deposit up and paid it collateral: the card was the
+	// only way to the claim, and it went
+	it(
+		'shows a deposit liquidations used up while it still has gains to claim',
+		async () => {
+			earnPositions = [
+				deposit({ collGain: WAD / 3n }),
+				deposit({ branchId: 2, symbol: 'RETH', yieldGain: 2n * WAD }),
+				deposit({ branchId: 0, symbol: 'ETH' })
+			];
+			const cards = earnCards(await mountPage());
+
+			expect(cards.map((card) => card.textContent?.includes('WSTETH'))).toEqual([true, false]);
+			expect(cards[1]?.textContent).toContain('RETH');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'shows the amounts exactly, every digit on hover',
+		async () => {
+			earnPositions = [deposit({ deposit: 1000n * WAD + 7n, collGain: WAD / 4n })];
+			const [card] = earnCards(await mountPage());
+
+			const hovers = [...card!.querySelectorAll('.amount')].map((el) => el.getAttribute('title'));
+			expect(hovers).toEqual(expect.arrayContaining(['1,000.000000000000000007', '0.25']));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// A liquidation against a pool, someone else's transaction, stayed off the
 	// cards until the page was left (how often is the positions store's,
 	// positions-store.test.ts)

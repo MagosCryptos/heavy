@@ -19,6 +19,7 @@ import { requireResults } from '#lib/internals/web3/results.js';
 import { LegacyRefusal, legacyCloseBlocker } from '#lib/internals/protocol/rules.js';
 import { readLegacyClose } from '#lib/internals/legacy/positions.js';
 import { sendChecked } from '../write.js';
+import { VOTE_GAS_HEADROOM } from './governance.js';
 import { approvalSteps } from '../approvals.js';
 import { defineFlow } from '../defineFlow.js';
 import type {
@@ -226,14 +227,19 @@ export async function getLegacyUnstakeSteps(
 		{
 			id: 'unstakeLegacyLqty',
 			label: votedInitiatives.length > 0 ? 'Reset votes and unstake' : 'Unstake',
+			// Resetting votes runs each initiative's hook, whose gas the estimate
+			// can miss by more than the usual headroom, as the current unstake's
 			execute: () =>
-				sendChecked({
-					address: LEGACY.GOVERNANCE,
-					abi: Governance,
-					account: request.account,
-					functionName: 'multiDelegateCall',
-					args: [legacyUnstakeCalls(votedInitiatives, staked)]
-				})
+				sendChecked(
+					{
+						address: LEGACY.GOVERNANCE,
+						abi: Governance,
+						account: request.account,
+						functionName: 'multiDelegateCall',
+						args: [legacyUnstakeCalls(votedInitiatives, staked)]
+					},
+					votedInitiatives.length > 0 ? { minGasHeadroom: VOTE_GAS_HEADROOM } : {}
+				)
 		}
 	];
 }

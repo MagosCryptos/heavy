@@ -89,6 +89,11 @@ describe('CloseLoanForm', () => {
 
 			landQuote({ flashLoanAmount: 5n * WAD, minCollateral: 5n * WAD });
 			await vi.waitFor(() => expect(form.canClose).toBe(true));
+			// Exact, for the amount shown
+			expect(form.collateralToReceive).toBe(5n * WAD);
+			form.setRepayFromCollateral(false);
+			flushSync();
+			expect(form.collateralToReceive).toBe(10n * WAD);
 		});
 
 		it('is refused when the debt is worth more than the collateral', async () => {
