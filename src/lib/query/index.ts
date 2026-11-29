@@ -1,7 +1,8 @@
 // The way the app reads the chain, the subgraph and the APIs, and keeps what
 // it read: a store's value is a Web3Query (asked for under a key), a
 // component's a Web3Resource (read for its inputs), a store's reads in turn a
-// Web3Sequence (an overtaken run asks nothing more), the first two kept by key in one
+// Web3Sequence (an overtaken run asks nothing more), and a pushed value a
+// Web3Subscription (the chain head). The first two are kept by key in one
 // cache under one set of rules (core.svelte.ts), read again once a block on
 // one beat (`everyBlock`, `refreshEveryBlock`) and after a transaction that
 // changes them (`invalidate`, `onInvalidate`). Everything outside this

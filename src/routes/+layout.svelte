@@ -40,7 +40,7 @@
 		const stopChainHead = chainHead.start();
 		// A stored RPC for another chain or far behind is dropped, and the page reloads
 		dataSources.verifyStoredRpc();
-		const stopGovClock = governance.startClock(); // a tick a second, so voting power stays live
+		const stopGovClock = governance.startClock(); // once a block, so voting power and the epoch countdown follow the chain
 		// Drop the previous account's loans, deposits and stake on a switch or
 		// disconnect, before any page shows them for the new one
 		const stopAccountData = watchAccountData();

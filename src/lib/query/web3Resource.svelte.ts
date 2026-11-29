@@ -38,8 +38,11 @@ export interface Web3ResourceOptions<T> {
 	debounce?: boolean;
 	/**
 	 * Keep showing the last value while a read for new inputs is pending. Off
-	 * by default, so a value is cleared as soon as the inputs it was read for
-	 * change, and one account's balance is never shown against another's.
+	 * by default, so a value is cleared once the inputs it was read for change,
+	 * and one account's balance is never shown against another's. Once means
+	 * when effects next run: a $derived that reads the inputs and `current` in
+	 * the same update still sees the old inputs' value, which is why a value
+	 * paired with its inputs carries them (MatchedQuote, a redemption quote).
 	 */
 	keepWhileLoading?: boolean;
 	/**
