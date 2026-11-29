@@ -10,8 +10,8 @@
 // the values themselves (['upfrontFee', branchId, troveId, debt]).
 
 import { untrack } from 'svelte';
-import { createQuery, keepPreviousData } from '@tanstack/svelte-query';
-import { queryClient } from '../cachedResource.svelte.js';
+import { QueryClient, createQuery, keepPreviousData } from '@tanstack/svelte-query';
+import { hashKey } from '../web3Query.svelte.js';
 import { invalidationCount, onInvalidate } from '../invalidation.js';
 import { INPUT_DEBOUNCE_MS, retryDelay } from '../../timing.js';
 import type { DerivedResourceOptions } from '../derivedResource.svelte.js';
@@ -19,6 +19,25 @@ import type { DerivedResourceOptions } from '../derivedResource.svelte.js';
 export type { DerivedResourceOptions };
 
 type Load<T> = () => Promise<T>;
+
+/**
+ * The cache this adapter and its findings run on: the app's as it was before
+ * Web3Query (whose client disables every query and lets query-core read on
+ * nothing of its own)
+ */
+export const queryClient = new QueryClient({
+	defaultOptions: {
+		queries: {
+			queryKeyHashFn: hashKey,
+			retry: false,
+			networkMode: 'always',
+			gcTime: Infinity,
+			staleTime: Infinity,
+			refetchOnReconnect: false
+		}
+	}
+});
+queryClient.mount();
 
 let instances = 0;
 let closures = 0;

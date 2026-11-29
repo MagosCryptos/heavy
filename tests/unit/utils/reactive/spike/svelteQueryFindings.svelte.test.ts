@@ -4,7 +4,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { createQuery } from '@tanstack/svelte-query';
-import { queryClient } from '#lib/utils/reactive/cachedResource.svelte.js';
+import { queryClient } from '#lib/utils/reactive/spike/derivedQuery.svelte.js';
 import QueryHost from './QueryHost.svelte';
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));

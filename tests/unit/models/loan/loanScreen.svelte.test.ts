@@ -266,6 +266,8 @@ describe('LoanScreen', () => {
 		it('reads again on Retry', async () => {
 			const screen = create();
 			await vi.waitFor(() => expect(readReceiver).toHaveBeenCalledTimes(1));
+			// Landed: a Retry while the read is still out joins it
+			await settle();
 
 			screen.retryLeverable();
 			flushSync();

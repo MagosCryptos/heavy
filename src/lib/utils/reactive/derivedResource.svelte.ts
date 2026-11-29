@@ -1,13 +1,13 @@
 // A value loaded asynchronously from reactive inputs: a wallet balance, a
-// fee prediction, a quote. Pages used to hand-write the same $effect for
-// each one (read the inputs, debounce, guard against a stale response
-// landing on top of a newer one, log and clear on failure); this is that
-// effect, written once.
+// fee prediction, a quote. SPIKE: a face of Web3Query (web3Query.svelte.ts),
+// which keeps each set of inputs' value under a key of its own and holds the
+// read rules and the retries; this keeps the debounce, and tells an input
+// change from a refresh.
 
 import { untrack } from 'svelte';
-import { invalidationCount, onInvalidate, type DataTag } from './invalidation.js';
-import { poll } from './poll.js';
-import { INPUT_DEBOUNCE_MS, retryDelay } from '../timing.js';
+import { onInvalidate, type DataTag } from './invalidation.js';
+import { Web3Query } from './web3Query.svelte.js';
+import { INPUT_DEBOUNCE_MS } from '../timing.js';
 
 export interface DerivedResourceOptions {
 	/** What a failure is logged as: `Failed to <label>:`. */
@@ -29,6 +29,17 @@ export interface DerivedResourceOptions {
 }
 
 type Load<T> = () => Promise<T>;
+
+// Each set of inputs is a closure the source returns, kept under a key of
+// its own: this resource's number and the closure's
+let resources = 0;
+let closures = 0;
+const closureIds = new WeakMap<Load<unknown>, number>();
+function closureId(load: Load<unknown>): number {
+	let id = closureIds.get(load);
+	if (id === undefined) closureIds.set(load, (id = ++closures));
+	return id;
+}
 
 /**
  * Create during component initialisation. `source` is tracked as a $derived
@@ -59,132 +70,72 @@ type Load<T> = () => Promise<T>;
  * the inputs change; a run of failures is logged once.
  */
 export class DerivedResource<T> {
-	current = $state.raw<T | null>(null);
-	loading = $state(false);
-	failed = $state(false);
-	/** Why the last load failed, so a page can tell one failure from another */
-	error = $state.raw<unknown>(null);
-	#refreshes = $state(0);
-	// The invalidation count when the newest load began
-	#startedAt = 0;
-	// Set by a refresh() that replaces the loads running: the next load drops theirs
-	#replacing = false;
+	readonly #query: Web3Query<T>;
+	readonly #load: () => Load<T> | null;
+	// The load whose key the query reads; another one is an input change on its way
+	#selected: Load<T> | null | undefined = undefined;
+	#debouncing = $state(false);
 
 	constructor(source: () => Load<T> | null, options: DerivedResourceOptions) {
-		// A new closure whenever an input the source reads changes, and the same
-		// one when only a refresh() asked: that is how a run tells them apart
-		const load = $derived.by(source);
-		let lastLoad: Load<T> | null | undefined;
-		// Moves on with the inputs, and at teardown: a result for an older one is dropped
-		let generation = 0;
-		let landedInGeneration = false;
-		// Each load started takes the next number. Two run at once only when a
-		// refresh replaced the older, and a load numbered below `replaced` lands
-		// nothing
-		let started = 0;
-		let replaced = 0;
-		let debouncing = false;
-		// Failures in a row for these inputs, and the retry waiting to load again
-		let failures = 0;
-		let stopRetry: (() => void) | undefined;
-		const dropRetry = () => {
-			stopRetry?.();
-			stopRetry = undefined;
-		};
-
-		$effect(() => () => {
-			generation++;
-			dropRetry();
+		const query = new Web3Query<T>({
+			label: options.label,
+			retry: true,
+			keepWhileLoading: options.keepWhileLoading,
+			// The object the load returned, never an earlier equal one
+			structuralSharing: false,
+			// No one else reads this resource's keys
+			forgetOnLeave: true
 		});
+		this.#query = query;
+		const resource = ++resources;
+		// A new closure whenever an input the source reads changes
+		const load = $derived.by(source);
+		this.#load = () => load;
 
-		// Writing state from an effect is what this class exists to contain:
-		// the result arrives later than any $derived could wait for.
+		$effect(() => () => query.destroy());
+
 		$effect(() => {
-			void this.#refreshes;
 			const next = load;
-			const isRefresh = next === lastLoad;
-			lastLoad = next;
-			if (!isRefresh) {
-				generation++;
-				landedInGeneration = false;
-				failures = 0;
-				dropRetry();
-			}
-
+			this.#selected = next;
 			if (!next) {
-				this.current = null;
-				this.loading = false;
-				this.failed = false;
-				this.error = null;
+				query.select(null);
 				return;
 			}
-
-			if (!isRefresh && !options.keepWhileLoading) this.current = null;
-			this.loading = true;
-			// A reload for the same inputs keeps what the last load found until it
-			// settles: a value whose last check failed must not pass for a good
-			// one while it is checked again
-			if (!isRefresh) {
-				this.failed = false;
-				this.error = null;
+			query.select({ key: ['derived', resource, closureId(next as Load<unknown>)], read: next });
+			if (!options.debounce) {
+				void query.read();
+				return;
 			}
-
-			const forGeneration = generation;
-			const run = () => {
-				debouncing = false;
-				const seq = ++started;
-				this.#startedAt = invalidationCount();
-				if (this.#replacing) {
-					replaced = seq;
-					this.#replacing = false;
-				}
-				// Starting from a resolved promise keeps the load out of the
-				// effect's tracking and turns a synchronous throw (parseEther on
-				// partial input, say) into an ordinary failure.
-				Promise.resolve()
-					.then(next)
-					.then(
-						(value) => {
-							if (forGeneration !== generation || seq < replaced) return;
-							landedInGeneration = true;
-							failures = 0;
-							dropRetry();
-							this.current = value;
-							this.failed = false;
-							this.error = null;
-							this.loading = seq !== started || debouncing;
-						},
-						(error) => {
-							// A newer load, running or about to, decides instead
-							if (forGeneration !== generation || seq !== started || debouncing) return;
-							if (failures === 0) console.error(`Failed to ${options.label}:`, error);
-							failures++;
-							if (!landedInGeneration) this.current = null;
-							this.loading = false;
-							this.failed = true;
-							this.error = error;
-
-							dropRetry();
-							// poll waits for a hidden tab to show; its first tick is the retry
-							stopRetry = poll(() => {
-								dropRetry();
-								this.refresh();
-							}, retryDelay(failures));
-						}
-					);
-			};
-			const timer = options.debounce ? setTimeout(run, INPUT_DEBOUNCE_MS) : undefined;
-			if (timer === undefined) run();
-			else debouncing = true;
-
+			this.#debouncing = true;
+			const timer = setTimeout(() => {
+				this.#debouncing = false;
+				void query.read();
+			}, INPUT_DEBOUNCE_MS);
 			return () => {
 				clearTimeout(timer);
-				debouncing = false;
+				this.#debouncing = false;
 			};
 		});
 
 		const tags = options.invalidatedBy;
 		if (tags) $effect(() => onInvalidate(tags, () => this.refresh()));
+	}
+
+	get current(): T | null {
+		return this.#query.current;
+	}
+
+	get loading(): boolean {
+		return this.#debouncing || this.#query.loading;
+	}
+
+	get failed(): boolean {
+		return this.#query.failed;
+	}
+
+	/** Why the last load failed, so a page can tell one failure from another */
+	get error(): unknown {
+		return this.#query.lastFailure;
 	}
 
 	/**
@@ -196,13 +147,11 @@ export class DerivedResource<T> {
 	 */
 	refresh() {
 		// Untracked, so calling this from an effect doesn't subscribe that
-		// effect to what it reads and bumps
+		// effect to what it reads
 		untrack(() => {
-			if (this.loading) {
-				if (this.#startedAt === invalidationCount()) return;
-				this.#replacing = true;
-			}
-			this.#refreshes++;
+			// An input change on its way, or a debounce waiting, loads anyway
+			if (this.#load() !== this.#selected || !this.#selected || this.#debouncing) return;
+			void this.#query.read();
 		});
 	}
 }

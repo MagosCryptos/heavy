@@ -38,9 +38,10 @@ function create<T>(
 
 let visibility: DocumentVisibilityState = 'visible';
 
+// As a browser has it: both properties, and an event that bubbles from the document
 function setVisibility(value: DocumentVisibilityState) {
 	visibility = value;
-	window.dispatchEvent(new Event('visibilitychange'));
+	document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
 }
 
 describe('CachedResource', () => {
@@ -54,6 +55,10 @@ describe('CachedResource', () => {
 			configurable: true,
 			get: () => visibility
 		});
+		Object.defineProperty(document, 'hidden', {
+			configurable: true,
+			get: () => visibility === 'hidden'
+		});
 	});
 
 	afterEach(() => {
@@ -61,6 +66,7 @@ describe('CachedResource', () => {
 		errorSpy.mockRestore();
 		vi.useRealTimers();
 		Reflect.deleteProperty(document, 'visibilityState');
+		Reflect.deleteProperty(document, 'hidden');
 	});
 
 	describe('fetch', () => {

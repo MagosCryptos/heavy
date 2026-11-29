@@ -431,9 +431,14 @@ describe('PricesStore Integration', () => {
 			const { prices } = await import('#lib/stores/prices.svelte.js');
 			mockSimulateContract.mockResolvedValue(simResult(ETH_PRICE));
 			let visibility: DocumentVisibilityState = 'hidden';
+			// Both, as a browser has them
 			Object.defineProperty(document, 'visibilityState', {
 				configurable: true,
 				get: () => visibility
+			});
+			Object.defineProperty(document, 'hidden', {
+				configurable: true,
+				get: () => visibility === 'hidden'
 			});
 			try {
 				const stop = prices.startAutoRefresh();
@@ -441,12 +446,13 @@ describe('PricesStore Integration', () => {
 				expect(mockSimulateContract).toHaveBeenCalledTimes(3);
 
 				visibility = 'visible';
-				window.dispatchEvent(new Event('visibilitychange'));
+				document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
 				await vi.advanceTimersByTimeAsync(0);
 				expect(mockSimulateContract).toHaveBeenCalledTimes(6);
 				stop();
 			} finally {
 				Reflect.deleteProperty(document, 'visibilityState');
+				Reflect.deleteProperty(document, 'hidden');
 			}
 		});
 
