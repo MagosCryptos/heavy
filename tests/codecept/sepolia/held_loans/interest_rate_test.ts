@@ -1,13 +1,14 @@
 // People who hold a loan change its interest rate: themselves, which inside
 // 7 days of the last change pays a fee, or by handing it to a delegate, whose
-// batch sets it. Each journey acts as a real mainnet account that holds one
+// batch sets it. Each journey acts as a Sepolia account that holds one
 // (see accounts.ts), starts at the dashboard, and moves only by clicking what
 // the page shows. The wallet records what it is asked and never sends.
 
 import { expect } from '@playwright/test';
-import { decodeFunctionData, encodeFunctionData, decodeFunctionResult, parseAbi } from 'viem';
+import { decodeFunctionData } from 'viem';
 import { BorrowerOperations } from '../../../../src/lib/internals/abi/BorrowerOperations';
-import { RPC_URL, env } from '../../../e2e/wallet';
+import { env } from '../../../e2e/wallet';
+import { DELEGATE, short } from '../loans/accounts';
 import { ETH_BATCHED, LIVE_READS_SEC, WSTETH_ZAPPED, openLoanFromDashboard } from './accounts';
 
 Feature('Loans you hold: the interest rate');
@@ -18,54 +19,10 @@ const TABS = { role: 'tablist' };
 const REVIEW_NOTE = 'Check these figures. Nothing is sent until you confirm.';
 
 type Tx = { to: string; data: `0x${string}`; value?: string };
-type KnownDelegates = {
-	name: string;
-	strategies: { name?: string; address: string; branches: string[]; hide?: boolean }[];
-}[];
+// A delegate no list names goes by its address, shortened, as the chain gives it (lowercase)
+const DELEGATE_NAME = short(DELEGATE.toLowerCase());
 
 const lower = (key: string) => env[key]!.toLowerCase();
-
-/** The delegate whose batch a loan is in, read from the chain */
-async function batchManagerOf(branchId: 0 | 1 | 2, troveId: bigint): Promise<string> {
-	const abi = parseAbi(['function interestBatchManagerOf(uint256) view returns (address)']);
-	const res = await fetch(RPC_URL, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({
-			jsonrpc: '2.0',
-			id: 1,
-			method: 'eth_call',
-			params: [
-				{
-					to: env[`PUBLIC_COLL_${branchId}_CONTRACT_BORROWER_OPERATIONS`],
-					data: encodeFunctionData({ abi, functionName: 'interestBatchManagerOf', args: [troveId] })
-				},
-				'latest'
-			]
-		})
-	});
-	const { result } = (await res.json()) as { result: `0x${string}` };
-	return decodeFunctionResult({
-		abi,
-		functionName: 'interestBatchManagerOf',
-		data: result
-	}).toLowerCase();
-}
-
-/** The first delegate the app lists for the ETH branch, by the name it shows, other than `current` */
-async function anotherEthDelegate(current: string) {
-	const known = (await (await fetch(env.PUBLIC_KNOWN_DELEGATES_URL!)).json()) as KnownDelegates;
-	return known
-		.flatMap((group) =>
-			group.strategies
-				.filter((s) => !s.hide && s.branches.some((b) => b.toLowerCase() === 'eth'))
-				.map((s) => ({
-					name: s.name ? `${group.name} - ${s.name}` : group.name,
-					address: s.address.toLowerCase()
-				}))
-		)
-		.find((delegate) => delegate.address !== current)!;
-}
 
 After(({ I }) => I.seeNoPageErrors());
 
@@ -112,20 +69,21 @@ Scenario(
 Scenario(
 	'an ETH borrower in a batch switches to another delegate, told what it costs, and is asked',
 	async ({ I }) => {
-		const current = await batchManagerOf(0, ETH_BATCHED.troveId);
-		const next = await anotherEthDelegate(current);
+		// The loan is in another delegate's batch; Sepolia's list of known delegates
+		// is empty, so the borrower pastes the fixtures' DELEGATE's address
 		await I.haveTestWallet({ address: ETH_BATCHED.owner, branchAboveCcr: 0 });
 		openLoanFromDashboard(I, ETH_BATCHED);
 		I.click('Interest Rate', TABS);
 
-		// Another delegate, found by name in the list the modal reads
+		// Another delegate, by its address, once the modal has read its batch
 		I.click('Delegate', 'main');
 		I.click('Choose a delegate', 'main');
 		I.waitForText('Select Interest Rate Delegate', LIVE_READS_SEC, DIALOG);
-		I.fillField('Search delegates by name or address', next.name);
+		I.fillField('Search delegates by name or address', DELEGATE);
+		I.waitForText('Custom Delegate', LIVE_READS_SEC, DIALOG);
 		I.click({ role: 'button', name: 'Choose' }, DIALOG);
 		I.dontSeeElement(DIALOG);
-		I.see(next.name, 'main');
+		I.see(DELEGATE_NAME, 'main');
 		I.see('Delegating is not free', 'main');
 		I.waitForFigure('Upfront Fee', /[1-9][\d,]*(\.\d+)?\s+BOLD/, LIVE_READS_SEC);
 
@@ -133,7 +91,7 @@ Scenario(
 		I.click('Set Delegate', 'main');
 		I.waitForText(REVIEW_NOTE, LIVE_READS_SEC, DIALOG);
 		I.see('Switch Interest Rate Delegate', DIALOG);
-		I.see(next.name, DIALOG);
+		I.see(DELEGATE_NAME, DIALOG);
 		I.seeWalletNotAsked();
 		I.click('Confirm', DIALOG);
 		const [toSwitch] = (await I.waitForSentTransactions(1, LIVE_READS_SEC)) as Tx[];
@@ -144,7 +102,7 @@ Scenario(
 		});
 		expect(functionName).toBe('switchBatchManager');
 		expect(args![0]).toBe(ETH_BATCHED.troveId);
-		expect(args!.map((a) => String(a).toLowerCase())).toContain(next.address);
+		expect(args!.map((a) => String(a).toLowerCase())).toContain(DELEGATE.toLowerCase());
 	}
 );
 

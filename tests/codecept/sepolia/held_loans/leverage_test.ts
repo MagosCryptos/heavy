@@ -1,7 +1,7 @@
 // People who hold a leveraged loan change its leverage. The zapper does it in
 // one transaction: it flash-loans the collateral from Balancer and swaps
 // through the BOLD/USDC Curve pool, at terms quoted before the review. Each
-// journey acts as a real mainnet account whose loan the zapper receives (see
+// journey acts as a Sepolia account whose loan the zapper receives (see
 // accounts.ts), starts at the dashboard, and moves only by clicking what the
 // page shows. The wallet records what it is asked and never sends.
 
@@ -27,7 +27,7 @@ After(({ I }) => I.seeNoPageErrors());
 Scenario(
 	'a wstETH borrower levers up, BOLD falls under its peg during the review, and Start again takes a fresh quote',
 	async ({ I }) => {
-		// Balancer holds plenty of wstETH, whatever mainnet's vault holds today
+		// Balancer holds plenty of wstETH, whatever its vault holds today
 		await I.haveTestWallet({
 			address: WSTETH_LEVERED.owner,
 			branchAboveCcr: 1,
@@ -46,7 +46,7 @@ Scenario(
 		I.waitForText(REVIEW_NOTE, LIVE_READS_SEC, DIALOG);
 
 		// Someone sells BOLD into the pool the swap goes through, until 1000 BOLD
-		// buys 980 USDC: the quote now buys too little collateral
+		// buys about 945 USDC: the quote now buys too little collateral
 		await I.haveChainState({ boldUnderPeg: true });
 		I.click('Confirm', DIALOG);
 		I.waitForText('The price moved since it was quoted', LIVE_READS_SEC, DIALOG);
@@ -86,10 +86,10 @@ Scenario(
 		I.waitForText('Leverage', LIVE_READS_SEC, TABS);
 		I.click('Leverage', TABS);
 
-		I.moveSlider('Target leverage', '2.5');
+		I.moveSlider('Target leverage', '1.5');
 		I.waitForText('Decreasing Leverage', LIVE_READS_SEC, 'main');
-		I.waitForButtonEnabled('Decrease to 2.5x', LIVE_READS_SEC);
-		I.click('Decrease to 2.5x', 'main');
+		I.waitForButtonEnabled('Decrease to 1.5x', LIVE_READS_SEC);
+		I.click('Decrease to 1.5x', 'main');
 		I.waitForText(REVIEW_NOTE, LIVE_READS_SEC, DIALOG);
 
 		// Someone else's flash loans leave the vault 0.1 rETH, far less than this
@@ -108,6 +108,6 @@ Scenario(
 		I.click('Start again', DIALOG);
 		I.waitForText('Too much to flash-loan', LIVE_READS_SEC, 'main');
 		I.see('Balancer, which lends it, holds 0.1000 RETH', 'main');
-		I.waitForButtonDisabled('Decrease to 2.5x', LIVE_READS_SEC);
+		I.waitForButtonDisabled('Decrease to 1.5x', LIVE_READS_SEC);
 	}
 );

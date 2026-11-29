@@ -1,6 +1,6 @@
 // People who hold a loan close it: with BOLD from the wallet, or from the
 // collateral, part of which the zapper sells for the BOLD. Each journey acts
-// as a real mainnet account whose loan the zapper receives (see accounts.ts),
+// as a Sepolia account whose loan the zapper receives (see accounts.ts),
 // starts at the dashboard, and moves only by clicking what the page shows. The
 // wallet records what it is asked and never sends.
 
@@ -8,7 +8,7 @@ import { expect } from '@playwright/test';
 import { decodeFunctionData, erc20Abi } from 'viem';
 import { LeverageLSTZapper } from '../../../../src/lib/internals/abi/LeverageLSTZapper';
 import { env } from '../../../e2e/wallet';
-import { ETH_CHEAP, LIVE_READS_SEC, WSTETH_ZAPPED, openLoanFromDashboard } from './accounts';
+import { ETH_ZAPPED, LIVE_READS_SEC, WSTETH_ZAPPED, openLoanFromDashboard } from './accounts';
 
 Feature('Loans you hold: closing');
 
@@ -29,13 +29,13 @@ After(({ I }) => I.seeNoPageErrors());
 Scenario(
 	'an ETH borrower closes with too little BOLD, gets enough, and is asked to approve the debt and a margin',
 	async ({ I }) => {
-		// 1,000 BOLD in the wallet, against a debt of about 116,000
+		// 1,000 BOLD in the wallet, against a debt of about 10,700
 		const owner = await I.haveTestWallet({
-			address: ETH_CHEAP.owner,
+			address: ETH_ZAPPED.owner,
 			branchAboveCcr: 0,
 			bold: { balance: '1000' }
 		});
-		openLoanFromDashboard(I, ETH_CHEAP);
+		openLoanFromDashboard(I, ETH_ZAPPED);
 		I.click('Close Loan', TABS);
 
 		I.waitForText('Insufficient BOLD balance', LIVE_READS_SEC, 'main');

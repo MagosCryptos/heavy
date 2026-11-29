@@ -33,8 +33,8 @@ export const config = {
 	// still come from Mocha, and the globals are deprecated in 4.x
 	noGlobals: true,
 	// Journeys only: whole visits through the app, so a scenario that jumps to a
-	// page does not slip in beside them. journeys/ holds the mainnet ones still
-	// to be moved here, which nothing runs
+	// page does not slip in beside them. journeys/ holds the one mainnet journey
+	// still to be moved here (the Safe tour), which nothing runs
 	tests: './sepolia/**/*_test.ts',
 	// Absolute: the MCP server resolves a relative one against its working directory
 	output: join(process.cwd(), 'tests/codecept/output'),
