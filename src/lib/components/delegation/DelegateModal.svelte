@@ -73,7 +73,13 @@
 			);
 			if (isKnown) return null;
 			const bid = branchId;
-			return { key: ['delegate', bid, address], read: () => delegates.fetchDelegate(bid, address) };
+			// Lowercased, as the chain read and the subgraph give the delegate a
+			// loan is with: a paste of that one shows what the rate page read of
+			// it at once, while it is read again
+			return {
+				key: ['delegate', bid, address.toLowerCase()],
+				read: () => delegates.fetchDelegate(bid, address)
+			};
 		}
 	});
 	const customDelegate = $derived(customLookup.current);

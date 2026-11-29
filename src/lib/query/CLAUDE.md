@@ -41,7 +41,7 @@ Made while a component initialises, given `label` and `source`. `source` is trac
 - **`invalidatedBy`** reads it again for as long as the component lives.
 - **Retry:** it always retries, since nothing else would read it again.
 - **`forgetUnshown`** drops a value once nothing shows it, for what was typed in or quoted (fees, previews, quotes, a pasted delegate, a trove's latest debt, the claimable bribes). Balances and positions stay, bounded by what a session looks at.
-- **A key shared** by two resources is one value: they must read it the same way, and `forgetUnshown` acts on that value, so the last of them to leave decides (`['delegate', branch, address]` is read by `rateChange.svelte.ts`, kept, and by `DelegateModal` for a pasted address, forgotten).
+- **A key shared** by two resources is one value: they must read it the same way, and `forgetUnshown` acts on that value, so the last of them to leave decides (`['delegate', branch, address]`, the address lowercased, is read by `rateChange.svelte.ts`, kept, and by `DelegateModal` for a pasted address, forgotten).
 - **`keepWhileLoading`** shows the last value while a new key loads.
 - **No structural sharing:** its value is the object its read returned, never an earlier equal one, because `MatchedQuote` tells a quote it set aside from a fresh one by identity.
 - **`refreshEveryBlock(a, b)`**, called while the component initialises, reads them again once a block for its life.

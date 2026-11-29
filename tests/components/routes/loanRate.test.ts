@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { parseEther } from 'viem';
+import { getAddress, parseEther } from 'viem';
 import type { BranchId, Delegate, Loan } from '#lib/types/index.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
 import type { LoanView } from '#lib/models/loan/loanView.js';
@@ -293,6 +293,35 @@ describe('loan rate page', () => {
 					flowId: 'setBatchManager',
 					batchManager: DELEGATE_ADDRESS
 				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// The page reads the delegate the loan is with, lowercased as the chain
+		// read and the subgraph give it. Pasted with its checksum's capitals it
+		// is the same delegate, and showed nothing until a read of its own landed
+		it(
+			'shows a pasted delegate the loan is with at once, whatever its case',
+			async () => {
+				const manager = '0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed';
+				const target = await mountPage(makeTrove({ isInBatch: true, batchManager: manager }));
+				await settle();
+				const { delegates } = await import('#lib/stores/index.js');
+				// The modal reads it again too, and that read doesn't come back
+				vi.mocked(delegates.fetchDelegate).mockImplementation(() => new Promise(() => {}));
+
+				clickButton(target, 'Delegate');
+				await tick();
+				clickButton(target, 'Choose a delegate');
+				await settle();
+				const search = document.body.querySelector<HTMLInputElement>(
+					'input[aria-label="Search delegates by name or address"]'
+				)!;
+				search.value = getAddress(manager);
+				search.dispatchEvent(new Event('input', { bubbles: true }));
+				await settle();
+
+				expect(document.body.querySelector('.custom-delegate-section')).not.toBeNull();
 			},
 			MOUNT_TEST_TIMEOUT
 		);
