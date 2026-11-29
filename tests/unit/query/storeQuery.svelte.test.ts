@@ -65,7 +65,7 @@ describe("Web3Query, a store's value", () => {
 		Reflect.deleteProperty(document, 'hidden');
 	});
 
-	describe('fetch', () => {
+	describe('refresh', () => {
 		it('holds nothing, and reads nothing, until asked', () => {
 			const read = vi.fn(() => Promise.resolve(1));
 			const query = create(read);
@@ -380,7 +380,7 @@ describe("Web3Query, a store's value", () => {
 			expect(read).toHaveBeenCalledTimes(1);
 		});
 
-		it('reads nothing once cleared, until it is asked for again', async () => {
+		it('reads nothing once forgotten, until it is asked for again', async () => {
 			const read = vi.fn(() => Promise.resolve(1));
 			const query = create(read, undefined, { invalidatedBy: 'branches' });
 			await query.refresh();
@@ -538,7 +538,7 @@ describe("Web3Query, a store's value", () => {
 		});
 	});
 
-	describe('clear', () => {
+	describe('forget', () => {
 		it('forgets the value', async () => {
 			const query = create(() => Promise.resolve(1));
 			await query.refresh();
@@ -664,7 +664,7 @@ describe("Web3Query, a store's value", () => {
 			expect(query.current).toBe('b');
 		});
 
-		it('hands the read the argument it was fetched for', async () => {
+		it('hands the read the argument it was read for', async () => {
 			const seen: string[] = [];
 			const query = createFor((account) => {
 				seen.push(account);
@@ -694,7 +694,7 @@ describe("Web3Query, a store's value", () => {
 			expect(read).toHaveLength(1);
 		});
 
-		it('forgets the value of every argument on clear', async () => {
+		it('forgets the value of every argument', async () => {
 			const query = createFor((account) => Promise.resolve(`value of ${account}`));
 			await query.readFor('A');
 			await query.readFor('B');
@@ -722,7 +722,7 @@ describe("Web3Query, a store's value", () => {
 
 		// After an account change the store is cleared: a transaction before the
 		// next account is fetched must not read the old one again
-		it('reads nothing for the argument it was cleared of when its kind of data changes', async () => {
+		it('reads nothing for the argument it forgot when its kind of data changes', async () => {
 			const read = vi.fn((account: string) => Promise.resolve(`value of ${account}`));
 			const query = createFor(read, { invalidatedBy: 'earn' });
 			await query.readFor('A');
@@ -735,7 +735,7 @@ describe("Web3Query, a store's value", () => {
 			expect(query.current).toBe(null);
 		});
 
-		it('forgets on clear which argument it was given: a fetch without one reads nothing', async () => {
+		it('forgets which argument it was given: a refresh then reads nothing', async () => {
 			const read = vi.fn((account: string) => Promise.resolve(`value of ${account}`));
 			const query = createFor(read);
 			await query.readFor('A');
@@ -801,7 +801,7 @@ describe("Web3Query, a store's value", () => {
 			expect([a.current, b.current]).toEqual(['a', 'b']);
 		});
 
-		it('is cleared on its own: a key that begins with it is left', async () => {
+		it('is forgotten on its own: a key that begins with it is left', async () => {
 			const long = create(() => Promise.resolve('long'), ['k', 1]);
 			const short = create(() => Promise.resolve('short'), ['k']);
 			await long.refresh();
@@ -836,7 +836,7 @@ describe("Web3Query, a store's value", () => {
 		});
 	});
 
-	describe('start', () => {
+	describe('refreshEvery', () => {
 		it('reads at once, then every interval', async () => {
 			const read = vi.fn(() => Promise.resolve(1));
 			const query = create(read);
@@ -880,7 +880,7 @@ describe("Web3Query, a store's value", () => {
 
 		// A store is shared between components: one that stops must not stop
 		// the polling another started
-		it('polls at the shortest interval among its starts, and a stop ends only its own', async () => {
+		it('polls at the shortest period it was asked for, and a stop ends only its own', async () => {
 			const read = vi.fn(() => Promise.resolve(1));
 			const query = create(read);
 			const stopSlow = query.refreshEvery(30_000);
