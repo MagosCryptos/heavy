@@ -2,6 +2,8 @@
 
 Branch `spike/reactive-vs-svelte-query`, 2026-11-29, `@tanstack/svelte-query` 6.4.3 on `@tanstack/query-core` 5.108.1.
 
+The adapter and the tests this page names were removed, with the `@tanstack/svelte-query` dependency, once Web3Query (`web3-query.md`) took the layer's place; they are in history at 7b72b36.
+
 ## Answer
 
 No. Half of it is already TanStack: `CachedResource` is an adapter over query-core's `QueryObserver`, which is what svelte-query's `createQuery` is too. The other half, `DerivedResource`, keeps a stricter contract than svelte-query offers. Put on svelte-query in all 25 of its places, it took seven pieces of glue to pass the app's tests. That came to 133 lines of code against `DerivedResource`'s own 120, plus 1.8 KB gzipped. Two of its own tests still fail and can't pass on `createQuery`. Recommendation: don't adopt svelte-query.

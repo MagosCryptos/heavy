@@ -45,7 +45,7 @@ vi.mock('#lib/internals/troves/lookup.js', () => ({
 }));
 // No timer of its own runs: a test ticks the block clock by hand
 vi.mock('#lib/utils/reactive/poll.js', () => ({ poll: () => vi.fn() }));
-// SPIKE: what is read once a block is on the block clock's beat
+// What is read once a block is on the block clock's beat
 const blockTicks: { tick: () => void; stop: ReturnType<typeof vi.fn> }[] = [];
 vi.mock('#lib/utils/reactive/blockClock.js', () => ({
 	everyBlock: (tick: () => void) => {

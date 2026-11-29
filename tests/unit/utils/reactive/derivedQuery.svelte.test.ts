@@ -665,7 +665,7 @@ describe('derivedQuery', () => {
 		});
 	});
 
-	// SPIKE: a source that names its inputs as a key
+	// A source that names its inputs as a key
 	describe('keyed', () => {
 		let keys = 0;
 		let key: number;

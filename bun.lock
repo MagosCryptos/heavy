@@ -8,7 +8,6 @@
         "@reown/appkit": "^2.0.0",
         "@reown/appkit-adapter-wagmi": "^2.0.0",
         "@tanstack/query-core": "^5.108.1",
-        "@tanstack/svelte-query": "6.4.3",
         "@wagmi/core": "^3.6.9",
         "graphql": "^16.15.0",
         "graphql-request": "^7.4.0",
@@ -35,9 +34,6 @@
         "vitest": "^5.1.1",
       },
     },
-  },
-  "overrides": {
-    "@tanstack/query-core": "5.108.1",
   },
   "packages": {
     "@adraffy/ens-normalize": ["@adraffy/ens-normalize@1.11.1", "", {}, "sha512-nhCBV3quEgesuf7c7KYfperqSS14T8bYuvJ8PcLJp6znkZpFc0AuW4qBtr8eKVyPPe/8RSr7sglCWPU5eaxwKQ=="],
@@ -393,8 +389,6 @@
     "@tanstack/query-core": ["@tanstack/query-core@5.108.1", "", {}, "sha512-GBX6Xsc9E+9eVLLxuM7orQNbssQjpruOCbocBYwT78MjxOWT5I+CWdvEo0N+UM6+oCZEKxuSud1oFLvE3OEmIg=="],
 
     "@tanstack/react-query": ["@tanstack/react-query@5.108.1", "", { "dependencies": { "@tanstack/query-core": "5.108.1" }, "peerDependencies": { "@types/react": "^18 || ^19", "react": "^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-8/p7fpIdmUiKIukQ5ddAMUUSKC7Z8CcgUOBR2r3WqRvMg9Lzc4CXeoFchjfATKvqi23SyYFvesDdOULrvyunNg=="],
-
-    "@tanstack/svelte-query": ["@tanstack/svelte-query@6.4.3", "", { "dependencies": { "@tanstack/query-core": "5.108.0" }, "peerDependencies": { "svelte": "^5.25.0" } }, "sha512-bGQWKr2qYdfcMOsmUJicc3+Po3GIxa92P8gU0oR21UuaMMgWI7AkH57z/hMZV8exTTed/u3r+goxBAz9qM9UYw=="],
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.5", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA=="],
 
