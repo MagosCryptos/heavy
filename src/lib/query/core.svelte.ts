@@ -330,11 +330,14 @@ export abstract class QueryCore<T> {
 
 	#retryAfter(target: Target<T>) {
 		this.#dropRetry();
-		const failures = reads.get(hashKey(target.key))?.failures ?? 1;
-		// poll waits for a hidden tab to show; its first tick is the retry
+		const hash = hashKey(target.key);
+		const failures = reads.get(hash)?.failures ?? 1;
+		// poll waits for a hidden tab to show; its first tick is the retry. By
+		// key: a resource's source that ran again meanwhile made a new target
+		// for the same key, which still failed
 		this.#stopRetry = poll(() => {
 			this.#dropRetry();
-			if (this.#target === target) void this.read();
+			if (this.#target && hashKey(this.#target.key) === hash) void this.read();
 		}, retryDelay(failures));
 	}
 

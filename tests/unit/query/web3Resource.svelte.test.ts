@@ -507,6 +507,21 @@ describe('Web3Resource', () => {
 			expect(read.mock.calls).toEqual([[1], [2], [2]]);
 		});
 
+		// The loan on its page is a new object once a block: the same key, a
+		// new source result, between the failure and its retry
+		it('reads again when the source ran again with the same key meanwhile', async () => {
+			const read = vi.fn(rpcDown).mockRejectedValueOnce(new Error('rpc down'));
+			read.mockResolvedValueOnce(7 as never);
+			const { value, set } = create((n) => ({ key: ['test', 'same key', n % 2], read }));
+			await tick(0);
+			expect(value.error).not.toBeNull();
+
+			set(3);
+			await tick(5_000);
+			expect(read).toHaveBeenCalledTimes(2);
+			expect(value.current).toBe(7);
+		});
+
 		it('waits for a hidden tab to show again', async () => {
 			const read = vi.fn(rpcDown);
 			create(() => read);
