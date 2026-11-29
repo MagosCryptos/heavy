@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { everyBlock, driveBlockClock } from '#lib/utils/reactive/blockClock.js';
+import { everyBlock } from '#lib/utils/reactive/blockClock.js';
 import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
@@ -42,63 +42,21 @@ describe('the block clock', () => {
 		expect(vi.getTimerCount()).toBe(before);
 	});
 
-	describe('reading the block number', () => {
-		let block = 100n;
-		const read = vi.fn(async () => block);
-		let undo: () => void;
-
-		beforeEach(() => {
-			block = 100n;
-			read.mockClear();
-			undo = driveBlockClock(read);
+	it('reads a store value polled once a block on the same beat', async () => {
+		const tick = vi.fn();
+		const value = vi.fn(async () => 1);
+		const resource = new Web3Query<number>({
+			key: ['blockClock test'],
+			read: value,
+			label: 'read test value'
 		});
+		watch(tick);
+		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
+		stops.push(resource.start(BLOCK_TIME_MS));
+		expect(value).toHaveBeenCalledTimes(1);
 
-		afterEach(() => undo());
-
-		it('ticks nothing on a beat that finds no new block', async () => {
-			const tick = vi.fn();
-			watch(tick);
-			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
-			expect(tick).toHaveBeenCalledTimes(1);
-
-			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
-			expect(read).toHaveBeenCalledTimes(2);
-			expect(tick).toHaveBeenCalledTimes(1);
-
-			block = 101n;
-			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
-			expect(tick).toHaveBeenCalledTimes(2);
-		});
-
-		// The reads' own failures are what say the RPC is down
-		it('ticks anyway when the block number cannot be read', async () => {
-			const tick = vi.fn();
-			watch(tick);
-			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
-			read.mockRejectedValueOnce(new Error('rpc down'));
-
-			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
-			expect(tick).toHaveBeenCalledTimes(2);
-		});
-
-		it('reads a store value polled once a block only on a new block', async () => {
-			const value = vi.fn(async () => 1);
-			const resource = new Web3Query<number>({
-				key: ['blockClock test'],
-				read: value,
-				label: 'read test value',
-				fallbackMessage: 'Failed to read test value'
-			});
-			stops.push(resource.start(BLOCK_TIME_MS));
-			expect(value).toHaveBeenCalledTimes(1);
-
-			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
-			expect(value).toHaveBeenCalledTimes(2);
-			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
-			expect(value).toHaveBeenCalledTimes(2);
-			block = 101n;
-			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
-			expect(value).toHaveBeenCalledTimes(3);
-		});
+		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
+		expect(tick).toHaveBeenCalledTimes(1);
+		expect(value).toHaveBeenCalledTimes(2);
 	});
 });

@@ -52,8 +52,7 @@ vi.mock('#lib/utils/reactive/blockClock.js', () => ({
 		const stop = vi.fn();
 		blockTicks.push({ tick, stop });
 		return stop;
-	},
-	driveBlockClock: () => () => {}
+	}
 }));
 
 function latestTroveData(entireDebt: bigint, entireColl: bigint) {
