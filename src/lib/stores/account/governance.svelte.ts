@@ -25,8 +25,7 @@ import {
 	readInitiativeVoteTotals
 } from '#lib/internals/governance/readers.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
-import { onInvalidate, Web3Query, Web3Sequence } from '#lib/query/index.js';
-import { poll } from '#lib/utils/poll.js';
+import { everyBlock, onInvalidate, Web3Query, Web3Sequence } from '#lib/query/index.js';
 import { registerAccountStore } from './accountStores.js';
 import { wallet } from './wallet.svelte.js';
 
@@ -68,9 +67,6 @@ async function readVisibleInitiatives(account: Address | null): Promise<Initiati
 		};
 	});
 }
-
-// nowSec is in whole seconds, so the clock ticks once a second
-const CLOCK_TICK_MS = 1000;
 
 class GovernanceStore {
 	// What each read holds. Each is a Web3Query: the account's initiatives and
@@ -198,14 +194,15 @@ class GovernanceStore {
 	}
 
 	/**
-	 * Start the clock that advances `nowSec` each second, so voting power and
-	 * the epoch countdown tick live. Returns a cleanup that stops it.
+	 * Start the clock that advances `nowSec` once a block, as the chain's own
+	 * time moves, so voting power, the period and the epoch countdown follow
+	 * it. On the block clock's beat: paused on a hidden tab, where a clock
+	 * past the epoch's end would read the chain each block. Returns the stop.
 	 */
 	startClock(): () => void {
 		const tick = () => (this.nowSec = Math.floor(Date.now() / 1000));
 		tick();
-		// Not while the tab is hidden; at once on its return
-		return poll(tick, CLOCK_TICK_MS);
+		return everyBlock(tick);
 	}
 
 	// Fetch all initiatives with their metadata, as the account sees them

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 // Mock wagmi
 const mockReadContract = vi.fn();
@@ -393,12 +394,12 @@ describe('GovernanceStore Integration', () => {
 				const started = governance.nowSec;
 
 				hidden = true;
-				vi.advanceTimersByTime(10_000);
+				vi.advanceTimersByTime(BLOCK_TIME_MS);
 				expect(governance.nowSec).toBe(started);
 
 				hidden = false;
 				document.dispatchEvent(new Event('visibilitychange'));
-				expect(governance.nowSec).toBe(started + 10);
+				expect(governance.nowSec).toBe(started + BLOCK_TIME_MS / 1000);
 				stop();
 			} finally {
 				Reflect.deleteProperty(document, 'hidden');
@@ -424,7 +425,10 @@ describe('GovernanceStore Integration', () => {
 				const stop = governance.startClock();
 				expect(governance.period).toBe('voting');
 
-				vi.advanceTimersByTime(11_000);
+				// Once a block, as the chain's time moves
+				vi.advanceTimersByTime(BLOCK_TIME_MS - 1);
+				expect(governance.period).toBe('voting');
+				vi.advanceTimersByTime(1);
 
 				expect(governance.period).toBe('cutoff');
 				expect(mockReadContracts).toHaveBeenCalledTimes(1);

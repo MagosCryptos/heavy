@@ -1,14 +1,16 @@
 # Web3Query (`src/lib/query/`)
 
-How the app reads the chain, the subgraph and the APIs, and keeps what it read. Everything outside this directory imports it from `index.ts` (`#lib/query/index.js`), and `tests/unit/architecture/queryEntry.test.ts` fails on an import past it (tests may reach the files behind it), and on a `Web3Query` made anywhere but `stores/` and `internals/`: one never lets go of its observer or its invalidation, so made in a model or a component it would outlive it without a sound. The index exports `Web3Query`, `Web3Resource`, `Web3Sequence`, the block clock (`everyBlock`, `refreshEveryBlock`) and invalidation (`DataTag`, `DATA_TAGS`, `invalidate`, `onInvalidate`), and nothing of the cache or the core. The layer imports only `utils` (`timing.ts`, `poll.ts`) and sits right above it in the layers table, so a reader in `internals/` can hold a Web3Query too (`internals/troves/branchFigures.ts`). What the RPC pushes is not here: the one subscription, the chain head, is a plain store (`stores/sources/chainHead.svelte.ts`), and a second would earn a primitive of its own beside these two.
+How the app reads the chain, the subgraph and the APIs, and keeps what it read. Everything outside this directory imports it from `index.ts` (`#lib/query/index.js`), and `tests/unit/architecture/queryEntry.test.ts` fails on an import past it (tests may reach the files behind it), and on a `Web3Query` made anywhere but `stores/` and `internals/`: one never lets go of its observer or its invalidation, so made in a model or a component it would outlive it without a sound. The index exports `Web3Query`, `Web3Resource`, `Web3Sequence`, `Web3Subscription`, the block clock (`everyBlock`, `refreshEveryBlock`) and invalidation (`DataTag`, `DATA_TAGS`, `invalidate`, `onInvalidate`), and nothing of the cache or the core. The layer imports only `utils` (`timing.ts`) and sits right above it in the layers table, so a reader in `internals/` can hold a Web3Query too (`internals/troves/branchFigures.ts`). What the RPC pushes is here too: a `Web3Subscription` (the chain head, `stores/sources/chainHead.svelte.ts`).
 
 Two kinds of value, by who owns it:
 
 - `web3Query.svelte.ts` - **`Web3Query<T, A>`, a store's value:** asked for under a key, shared by everything that asks for that key, kept for the life of the page
 - `web3Resource.svelte.ts` - **`Web3Resource<T>`, a component's value:** read for the component's inputs, made while the component initialises and gone with it
 - `sequence.svelte.ts` - **`Web3Sequence`, a store's reads in turn:** where a later read is asked with what an earlier one brought (below)
+- `subscription.svelte.ts` - **`Web3Subscription<T>`, a pushed value:** what a subscription's source pushes, kept while it is up (below)
 - `core.svelte.ts` - `QueryCore<T>`, the rules both share (below), and the `$state` both show: `current`, `loading`, `error`, `updatedAt`. Not exported from the index
 - `cache.ts` - the one `QueryClient` (`@tanstack/query-core`), which keeps each value by key and shares a read in progress, and reads nothing on its own (every query is disabled, never retried, never collected); `hashKey`, the key's identity in the cache: each type has text of its own (a bigint `5n`, never the string `'5n'`; `NaN`, the infinities and an `undefined` in a list as tokens, not `null`), a plain object's properties count in order of name and an undefined one as absent, and a key holding anything but strings, numbers, bigints, booleans, null, and lists and plain objects of them throws (a Date, a Map, a Set, a function, a class: as JSON every Map was `{}`). Only the core, `Web3Query` and the tests use it
+- `poll.ts` - `poll(tick, ms)`, the layer's timer: a tick that falls while the tab is hidden is skipped, and comes as it shows again. Not exported: every timer that reads is the layer's
 - `blockClock.svelte.ts` - `everyBlock(tick)`, the one beat (`BLOCK_TIME_MS`) that everything read once a block shares, so their reads go out together and viem batches them; `refreshEveryBlock(...values)` for a component
 - `invalidation.ts` - `DataTag`, `invalidate` (txContext, after a flow; `waitingTransactions`, every tag, once the account's waiting transactions have landed), `onInvalidate`, and the count `invalidate` raises before it runs the refreshes
 
@@ -57,6 +59,14 @@ A store's reads in turn, where a later one is asked with what an earlier one bro
 - `stop()` (from the store's `clear`) ends the run in progress without starting another, and lets its caller go at once.
 - `running` is true while the latest run is (`troves.loading`, `rpcHealth.loading`); an overtaken run's end doesn't touch it.
 
+## Web3Subscription
+
+A value its source pushes rather than the app reads: the chain head (`newHeads` over the RPC's WebSocket). Made as a store's field, given `label`, `silenceMs` and `open(push, fail)`, which opens the subscription and returns its close; `start()` (the root layout) subscribes until the stop it returns.
+
+- `current` is the latest value pushed: null before the first, while the subscription is down, and once stopped.
+- A failure (`fail`), or `silenceMs` with nothing pushed (checked on the block clock's beat: a browser's WebSocket can't tell a dead connection from a quiet one), closes it, hides the value and opens it again at `retryDelay` while the tab is visible. A run of failures is logged once, `Failed to <label>:`, and a value pushed ends it.
+- What an opening it gave up on still calls is dropped, and one that fails as it opens is closed at once.
+
 ## The rules (core)
 
 - **Join or replace.** A read in progress answers an ask only when it began at the current invalidation count (after the latest transaction landed) and for an input with the same fields; any other is cancelled and read again, so only the newest is applied. Whether to read again after the cancel is decided by key, not by the target object: a resource's source that ran again meanwhile made a new one for the same key. query-core's `cancelRefetch` would join instead whenever no value is held. A replaced read is marked at once, so its failure (the cancel settles later) is neither logged nor counted. A caller that awaits `refresh()` and then reads `current` and `error` gets a read never older than its ask: `readBranchFigures` shares one multicall among `safetyMode`, `stats` and `pools` that way.
@@ -69,7 +79,7 @@ A store's reads in turn, where a later one is asked with what an earlier one bro
 
 ## Tests
 
-- `tests/unit/query/` holds the layer's tests: `web3Query` and `web3Resource` for the two kinds, `sequence` for `Web3Sequence`, `core` for the rules both share (the replaced read, the signal, the deadline), `cache` for `hashKey`, and the clock's and invalidation's own.
+- `tests/unit/query/` holds the layer's tests: `web3Query` and `web3Resource` for the two kinds, `sequence` for `Web3Sequence`, `subscription` for `Web3Subscription`, `poll` for the timer, `core` for the rules both share (the replaced read, the signal, the deadline), `cache` for `hashKey`, and the clock's and invalidation's own.
 - `tests/setup.ts` removes the resources' values (`['resource']`) after each test. It leaves the stores' values, since a store's observer would be left on a query no longer in the cache.
-- A test that replaces part of the layer (the clock's beat, or a spy on `invalidate`) mocks the file behind the index (`#lib/query/blockClock.svelte.js`, `#lib/query/invalidation.js`), or `#lib/utils/poll.js` for the timers. The index's re-export then serves the mock too, so the mock lists every name the stores and models that test loads use, or spreads `importOriginal` and replaces one (`waitingTransactions-store.test.ts`).
+- A test that replaces part of the layer (the clock's beat, or a spy on `invalidate`) mocks the file behind the index (`#lib/query/blockClock.svelte.js`, `#lib/query/invalidation.js`), or `#lib/query/poll.js` for the timers. The index's re-export then serves the mock too, so the mock lists every name the stores and models that test loads use, or spreads `importOriginal` and replaces one (`waitingTransactions-store.test.ts`).
 - query-core notifies an observer synchronously, so a value lands with the read's promise.

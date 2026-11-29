@@ -11,6 +11,18 @@ import {
 } from '#lib/stores/index.js';
 import { txContext } from '#lib/transactions/context.svelte.js';
 
+// The socket the footer's block number comes from: a test pushes the heads
+const heads = vi.hoisted(() => ({
+	push: undefined as ((blockNumber: bigint) => void) | undefined
+}));
+vi.mock('#lib/internals/web3/index.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
+	watchHeads: (_url: string, onHead: (blockNumber: bigint) => void) => {
+		heads.push = onHead;
+		return () => {};
+	}
+}));
+
 const mainContent = createRawSnippet(() => ({ render: () => '<span>Main content</span>' }));
 
 function resetBannerStores() {
@@ -19,7 +31,6 @@ function resetBannerStores() {
 	subgraphHealth.clearError();
 	rpcHealth.isDown = false;
 	prices.oracleFailed = { ETH: false, WSTETH: false, RETH: false };
-	chainHead.blockNumber = null;
 }
 
 describe('AppShell', () => {
@@ -86,7 +97,8 @@ describe('AppShell', () => {
 	// Pushed over the RPC's WebSocket (stores/chainHead)
 	describe('the footer’s block number', () => {
 		it('shows the latest block, linked to its page on the explorer', () => {
-			chainHead.blockNumber = 26522198n;
+			const stop = chainHead.start();
+			heads.push!(26522198n);
 			const target = document.createElement('div');
 			const component = mount(AppShell, { target, props: { children: mainContent } });
 
@@ -94,11 +106,12 @@ describe('AppShell', () => {
 			expect(link.textContent?.trim()).toBe('Block 26,522,198');
 			expect(link.getAttribute('href')).toBe('https://etherscan.io/block/26522198');
 
-			chainHead.blockNumber = 26522199n;
+			heads.push!(26522199n);
 			flushSync();
 			expect(link.textContent?.trim()).toBe('Block 26,522,199');
 
 			unmount(component);
+			stop();
 		});
 
 		it('shows none while no block has been pushed', () => {

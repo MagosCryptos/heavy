@@ -83,13 +83,14 @@ describe('EpochTimer', () => {
 			return { target, component, at };
 		}
 
-		it('counts down as the clock moves', () => {
-			const { target, component, at } = mountAt(BigInt(NOW + 90));
-			expect(target.querySelector('.timer-value')?.textContent?.trim()).toBe('1m 30s');
+		// The clock moves once a block: the last hour counts in minutes
+		it('counts down as the clock moves, in whole minutes in the last hour', () => {
+			const { target, component, at } = mountAt(BigInt(NOW + 37 * 60 + 20));
+			expect(target.querySelector('.timer-value')?.textContent?.trim()).toBe('37m');
 
-			at(NOW + 30);
+			at(NOW + 37 * 60 - 30);
 
-			expect(target.querySelector('.timer-value')?.textContent?.trim()).toBe('1m 0s');
+			expect(target.querySelector('.timer-value')?.textContent?.trim()).toBe('<1m');
 			unmount(component);
 		});
 

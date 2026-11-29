@@ -18,7 +18,7 @@
 // - A retry reads a failure again at `retryDelay` (5, 15, 45 s, then every
 //   minute), while the tab is visible, until a read lands.
 // - query-core never reads on its own: every query is disabled, and the
-//   timers are poll's (utils/poll.ts), which skip a hidden tab.
+//   timers are poll's (poll.ts), which skip a hidden tab.
 
 import { untrack } from 'svelte';
 import {
@@ -30,7 +30,7 @@ import {
 } from '@tanstack/query-core';
 import { hashKey, queryClient } from './cache.js';
 import { invalidationCount } from './invalidation.js';
-import { poll } from '#lib/utils/poll.js';
+import { poll } from './poll.js';
 import { READ_TIMEOUT_MS, retryDelay } from '#lib/utils/timing.js';
 
 /**

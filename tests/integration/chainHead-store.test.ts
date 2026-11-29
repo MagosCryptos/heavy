@@ -1,25 +1,21 @@
 import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
-import { BLOCK_TIME_MS, retryDelay } from '#lib/utils/timing.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
-// One per subscription the store makes: the callbacks it gave, and its stop
+// What the store gives the layer: the build's socket, three blocks of silence,
+// and its label. How a subscription fails, retries and stops is the layer's
+// (tests/unit/query/subscription.svelte.test.ts).
+
 interface Watch {
 	url: string;
 	onHead: (blockNumber: bigint) => void;
-	onError: (error: Error) => void;
 	stop: Mock;
 }
 let watches: Watch[] = [];
-// Set to fail the next subscription as it starts, before watchHeads returns
-let failAtStart = false;
 
 vi.mock('#lib/internals/web3/index.js', () => ({
-	watchHeads: (url: string, onHead: Watch['onHead'], onError: Watch['onError']) => {
-		const watch = { url, onHead, onError, stop: vi.fn() };
+	watchHeads: (url: string, onHead: Watch['onHead']) => {
+		const watch = { url, onHead, stop: vi.fn() };
 		watches.push(watch);
-		if (failAtStart) {
-			failAtStart = false;
-			onError(new Error('refused'));
-		}
 		return watch.stop;
 	}
 }));
@@ -36,7 +32,6 @@ describe('the chain head store', () => {
 		vi.resetModules();
 		vi.useFakeTimers();
 		watches = [];
-		failAtStart = false;
 		logged = vi.spyOn(console, 'error').mockImplementation(() => {}) as unknown as Mock;
 	});
 
@@ -46,7 +41,7 @@ describe('the chain head store', () => {
 		vi.restoreAllMocks();
 	});
 
-	it('shows each block as the socket pushes it, and nothing before the first', async () => {
+	it("shows each block the build's socket pushes, and nothing before the first", async () => {
 		const chainHead = await importStore();
 		const stop = chainHead.start();
 
@@ -54,10 +49,9 @@ describe('the chain head store', () => {
 		expect(chainHead.blockNumber).toBe(null);
 		watches[0]!.onHead(100n);
 		expect(chainHead.blockNumber).toBe(100n);
-		watches[0]!.onHead(101n);
-		expect(chainHead.blockNumber).toBe(101n);
 
 		stop();
+		expect(chainHead.blockNumber).toBe(null);
 	});
 
 	it('subscribes to nothing when the build has no socket', async () => {
@@ -72,41 +66,7 @@ describe('the chain head store', () => {
 		stop();
 	});
 
-	it('hides the number when the socket fails, and subscribes again, later each time', async () => {
-		const chainHead = await importStore();
-		const stop = chainHead.start();
-		watches[0]!.onHead(100n);
-
-		watches[0]!.onError(new Error('closed'));
-		expect(chainHead.blockNumber).toBe(null);
-		expect(watches[0]!.stop).toHaveBeenCalledTimes(1);
-		expect(logged).toHaveBeenCalledTimes(1);
-
-		await vi.advanceTimersByTimeAsync(retryDelay(1) - 1);
-		expect(watches).toHaveLength(1);
-		await vi.advanceTimersByTimeAsync(1);
-		expect(watches).toHaveLength(2);
-
-		// The second failure in a row isn't logged, and waits longer
-		watches[1]!.onError(new Error('closed'));
-		expect(logged).toHaveBeenCalledTimes(1);
-		await vi.advanceTimersByTimeAsync(retryDelay(2) - 1);
-		expect(watches).toHaveLength(2);
-		await vi.advanceTimersByTimeAsync(1);
-		expect(watches).toHaveLength(3);
-
-		// A block ends the run: the next failure is a first again
-		watches[2]!.onHead(200n);
-		expect(chainHead.blockNumber).toBe(200n);
-		watches[2]!.onError(new Error('closed'));
-		expect(logged).toHaveBeenCalledTimes(2);
-		await vi.advanceTimersByTimeAsync(retryDelay(1));
-		expect(watches).toHaveLength(4);
-
-		stop();
-	});
-
-	it('gives up on a socket that has pushed nothing for three blocks', async () => {
+	it('gives up on a socket that has pushed nothing for three blocks, as following the chain head', async () => {
 		const chainHead = await importStore();
 		const stop = chainHead.start();
 		watches[0]!.onHead(100n);
@@ -116,77 +76,8 @@ describe('the chain head store', () => {
 		await vi.advanceTimersByTimeAsync(1);
 		expect(watches[0]!.stop).toHaveBeenCalledTimes(1);
 		expect(chainHead.blockNumber).toBe(null);
-		expect(String(logged.mock.calls[0]?.[1])).toContain('no new block');
-
-		await vi.advanceTimersByTimeAsync(retryDelay(1));
-		expect(watches).toHaveLength(2);
+		expect(logged.mock.calls[0]?.[0]).toBe('Failed to follow the chain head:');
 
 		stop();
-	});
-
-	it('keeps a socket that pushes a block each block', async () => {
-		const chainHead = await importStore();
-		const stop = chainHead.start();
-
-		for (let block = 1n; block <= 10n; block++) {
-			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
-			watches[0]!.onHead(block);
-		}
-		expect(watches).toHaveLength(1);
-		expect(watches[0]!.stop).not.toHaveBeenCalled();
-		expect(chainHead.blockNumber).toBe(10n);
-
-		stop();
-	});
-
-	it('takes nothing from a subscription it has given up on', async () => {
-		const chainHead = await importStore();
-		const stop = chainHead.start();
-		watches[0]!.onError(new Error('closed'));
-
-		watches[0]!.onHead(999n);
-		watches[0]!.onError(new Error('closed again'));
-		expect(chainHead.blockNumber).toBe(null);
-		expect(logged).toHaveBeenCalledTimes(1);
-		await vi.advanceTimersByTimeAsync(retryDelay(1));
-		expect(watches).toHaveLength(2);
-
-		stop();
-	});
-
-	it('stops a subscription that failed as it started, and subscribes again', async () => {
-		failAtStart = true;
-		const chainHead = await importStore();
-		const stop = chainHead.start();
-
-		expect(watches[0]!.stop).toHaveBeenCalledTimes(1);
-		await vi.advanceTimersByTimeAsync(retryDelay(1));
-		expect(watches).toHaveLength(2);
-		watches[1]!.onHead(5n);
-		expect(chainHead.blockNumber).toBe(5n);
-
-		stop();
-	});
-
-	it('closes the socket when stopped, hides the number, and subscribes no more', async () => {
-		const chainHead = await importStore();
-		const stop = chainHead.start();
-		watches[0]!.onHead(100n);
-
-		stop();
-		expect(watches[0]!.stop).toHaveBeenCalledTimes(1);
-		expect(chainHead.blockNumber).toBe(null);
-		await vi.advanceTimersByTimeAsync(10 * BLOCK_TIME_MS);
-		expect(watches).toHaveLength(1);
-	});
-
-	it('drops the retry a failure set when stopped', async () => {
-		const chainHead = await importStore();
-		const stop = chainHead.start();
-		watches[0]!.onError(new Error('closed'));
-
-		stop();
-		await vi.advanceTimersByTimeAsync(retryDelay(1));
-		expect(watches).toHaveLength(1);
 	});
 });

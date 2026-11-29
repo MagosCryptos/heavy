@@ -11,5 +11,6 @@
 export { Web3Query } from './web3Query.svelte.js';
 export { Web3Resource } from './web3Resource.svelte.js';
 export { Web3Sequence } from './sequence.svelte.js';
+export { Web3Subscription } from './subscription.svelte.js';
 export { everyBlock, refreshEveryBlock } from './blockClock.svelte.js';
 export { DATA_TAGS, invalidate, onInvalidate, type DataTag } from './invalidation.js';

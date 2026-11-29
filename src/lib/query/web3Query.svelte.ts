@@ -10,7 +10,7 @@ import { QueryCore, resetQuery, type ReadContext, type Target } from './core.sve
 import { queryClient } from './cache.js';
 import { onInvalidate, type DataTag } from './invalidation.js';
 import { everyBlock } from './blockClock.svelte.js';
-import { poll } from '#lib/utils/poll.js';
+import { poll } from './poll.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 export interface Web3QueryOptions<T, A> {

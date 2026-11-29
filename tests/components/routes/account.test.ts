@@ -532,7 +532,7 @@ describe('account page: while it is open', () => {
 
 	beforeEach(() => {
 		polls = [];
-		vi.doMock('#lib/utils/poll.js', () => ({
+		vi.doMock('#lib/query/poll.js', () => ({
 			poll: (tick: () => void, ms: number) => {
 				const entry = { tick, ms, stopped: false };
 				polls.push(entry);

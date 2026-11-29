@@ -48,7 +48,8 @@
 		} else if (hours > 0) {
 			return `${hours}h ${minutes}m`;
 		} else {
-			return `${minutes}m ${seconds % 60}s`;
+			// The clock moves once a block, so no seconds
+			return minutes > 0 ? `${minutes}m` : '<1m';
 		}
 	});
 

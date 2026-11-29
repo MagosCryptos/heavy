@@ -105,7 +105,7 @@ describe('txContext with transactions waiting to be mined', () => {
 			},
 			waitingTransactions: { fetch: bannerCount }
 		}));
-		vi.doMock('#lib/utils/poll.js', () => ({
+		vi.doMock('#lib/query/poll.js', () => ({
 			poll: (tick: () => void) => {
 				recheck = tick;
 				return stopRechecking;
