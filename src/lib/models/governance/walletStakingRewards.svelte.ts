@@ -2,7 +2,7 @@
 // claim page. Create during component initialisation.
 
 import { readStakingRewards } from '#lib/internals/governance/stakingRewards.js';
-import { walletResource } from '#lib/models/account/walletResource.svelte.js';
+import { walletQuery } from '#lib/models/account/walletQuery.svelte.js';
 
 /**
  * Staking rewards accrue in the V1 LQTYStaking contract, held by the user's
@@ -11,5 +11,5 @@ import { walletResource } from '#lib/models/account/walletResource.svelte.js';
  * read failed; read again after a transaction that stakes, unstakes or claims.
  */
 export function walletStakingRewards() {
-	return walletResource('stakingRewards', 'load staking rewards', readStakingRewards, 'stake');
+	return walletQuery('stakingRewards', 'load staking rewards', readStakingRewards, 'stake');
 }

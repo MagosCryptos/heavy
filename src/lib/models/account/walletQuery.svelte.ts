@@ -12,7 +12,7 @@ import type { Address } from '#lib/types/index.js';
  * <label>:`. `invalidatedBy` is what reads it again after a transaction that
  * changes it.
  */
-export function walletResource<T>(
+export function walletQuery<T>(
 	name: string,
 	label: string,
 	read: (account: Address) => Promise<T>,

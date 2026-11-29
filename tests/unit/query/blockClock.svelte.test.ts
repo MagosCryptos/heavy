@@ -44,14 +44,14 @@ describe('the block clock', () => {
 	it('reads a store value polled once a block on the same beat', async () => {
 		const tick = vi.fn();
 		const value = vi.fn(async () => 1);
-		const resource = new StoreQuery<number>({
+		const query = new StoreQuery<number>({
 			key: ['blockClock test'],
 			read: value,
 			label: 'read test value'
 		});
 		watch(tick);
 		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
-		stops.push(resource.refreshEvery(BLOCK_TIME_MS));
+		stops.push(query.refreshEvery(BLOCK_TIME_MS));
 		expect(value).toHaveBeenCalledTimes(1);
 
 		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);

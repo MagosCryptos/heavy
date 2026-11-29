@@ -68,57 +68,57 @@ describe("Web3Query, a store's value", () => {
 	describe('fetch', () => {
 		it('holds nothing, and reads nothing, until asked', () => {
 			const read = vi.fn(() => Promise.resolve(1));
-			const resource = create(read);
+			const query = create(read);
 
-			expect(resource.current).toBe(null);
-			expect(resource.loading).toBe(false);
-			expect(resource.error).toBe(null);
-			expect(resource.updatedAt).toBe(null);
+			expect(query.current).toBe(null);
+			expect(query.loading).toBe(false);
+			expect(query.error).toBe(null);
+			expect(query.updatedAt).toBe(null);
 			expect(read).not.toHaveBeenCalled();
 		});
 
 		it('loads the value, and says it is loading from the moment it starts', async () => {
 			const gate = deferred<number>();
-			const resource = create(() => gate.promise);
+			const query = create(() => gate.promise);
 			vi.setSystemTime(new Date('2026-01-03T12:00:00Z'));
 
-			const pending = resource.refresh();
-			expect(resource.loading).toBe(true);
+			const pending = query.refresh();
+			expect(query.loading).toBe(true);
 
 			gate.resolve(7);
 			await pending;
 
-			expect(resource.current).toBe(7);
-			expect(resource.loading).toBe(false);
-			expect(resource.updatedAt).toEqual(new Date('2026-01-03T12:00:00Z'));
+			expect(query.current).toBe(7);
+			expect(query.loading).toBe(false);
+			expect(query.updatedAt).toEqual(new Date('2026-01-03T12:00:00Z'));
 		});
 
 		it('keeps the last value, and sets error, when a read fails', async () => {
 			let next: Promise<number> = Promise.resolve(1);
-			const resource = create(() => next);
-			await resource.refresh();
+			const query = create(() => next);
+			await query.refresh();
 
 			next = Promise.reject(new Error('RPC down'));
-			await resource.refresh();
+			await query.refresh();
 
-			expect(resource.current).toBe(1);
-			expect(resource.error?.message).toBe('RPC down');
-			expect(resource.loading).toBe(false);
+			expect(query.current).toBe(1);
+			expect(query.error?.message).toBe('RPC down');
+			expect(query.loading).toBe(false);
 		});
 
 		it('wraps what is thrown when it is not an Error', async () => {
-			const resource = create(() => Promise.reject('string error'));
+			const query = create(() => Promise.reject('string error'));
 
-			await resource.refresh();
+			await query.refresh();
 
-			expect(resource.error).toBeInstanceOf(Error);
-			expect(resource.error?.message).toBe('Failed to read test value');
+			expect(query.error).toBeInstanceOf(Error);
+			expect(query.error?.message).toBe('Failed to read test value');
 		});
 
 		it('logs a failure once', async () => {
-			const resource = create(() => Promise.reject(new Error('RPC down')));
+			const query = create(() => Promise.reject(new Error('RPC down')));
 
-			await resource.refresh();
+			await query.refresh();
 			await vi.advanceTimersByTimeAsync(0);
 
 			expect(errorSpy).toHaveBeenCalledTimes(1);
@@ -127,9 +127,9 @@ describe("Web3Query, a store's value", () => {
 
 		it('reads a failing value once: the next poll is the retry', async () => {
 			const read = vi.fn(() => Promise.reject(new Error('RPC down')));
-			const resource = create(read);
+			const query = create(read);
 
-			await resource.refresh();
+			await query.refresh();
 			await vi.advanceTimersByTimeAsync(60_000);
 
 			expect(read).toHaveBeenCalledTimes(1);
@@ -141,19 +141,19 @@ describe("Web3Query, a store's value", () => {
 			onlineManager.setOnline(false);
 			try {
 				const read = vi.fn(() => Promise.resolve(4));
-				const resource = create(read);
+				const query = create(read);
 
-				await resource.refresh();
+				await query.refresh();
 
-				expect(resource.current).toBe(4);
+				expect(query.current).toBe(4);
 			} finally {
 				onlineManager.setOnline(true);
 			}
 		});
 
 		it('does not log the failure again when the store is stopped', async () => {
-			const resource = create(() => Promise.reject(new Error('RPC down')));
-			const stop = resource.refreshEvery(60_000);
+			const query = create(() => Promise.reject(new Error('RPC down')));
+			const stop = query.refreshEvery(60_000);
 			await vi.advanceTimersByTimeAsync(0);
 			expect(errorSpy).toHaveBeenCalledTimes(1);
 
@@ -166,50 +166,50 @@ describe("Web3Query, a store's value", () => {
 		// A polled value whose read keeps failing lost its failure at each read
 		it('keeps the failure while the next read runs, and drops it once one lands', async () => {
 			let next: Promise<number> = Promise.resolve(1);
-			const resource = create(() => next);
-			await resource.refresh();
+			const query = create(() => next);
+			await query.refresh();
 			next = Promise.reject(new Error('RPC down'));
-			await resource.refresh();
+			await query.refresh();
 
 			const gate = deferred<number>();
 			next = gate.promise;
-			const pending = resource.refresh();
-			expect(resource.loading).toBe(true);
-			expect(resource.error?.message).toBe('RPC down');
+			const pending = query.refresh();
+			expect(query.loading).toBe(true);
+			expect(query.error?.message).toBe('RPC down');
 
 			gate.resolve(2);
 			await pending;
-			expect(resource.error).toBe(null);
-			expect(resource.current).toBe(2);
+			expect(query.error).toBe(null);
+			expect(query.current).toBe(2);
 		});
 
 		it('keeps the failure of a value never read while it is read again', async () => {
 			let next: Promise<number> = Promise.reject(new Error('RPC down'));
-			const resource = create(() => next);
-			await resource.refresh();
+			const query = create(() => next);
+			await query.refresh();
 
 			const gate = deferred<number>();
 			next = gate.promise;
-			const pending = resource.refresh();
-			expect(resource.error?.message).toBe('RPC down');
+			const pending = query.refresh();
+			expect(query.error?.message).toBe('RPC down');
 
 			gate.resolve(2);
 			await pending;
-			expect(resource.error).toBe(null);
+			expect(query.error).toBe(null);
 		});
 
 		it('hands the read the value it last had', async () => {
 			const seen: (number | null)[] = [];
-			const resource = create<number>((previous) => {
+			const query = create<number>((previous) => {
 				seen.push(previous);
 				return Promise.resolve((previous ?? 0) + 1);
 			});
 
-			await resource.refresh();
-			await resource.refresh();
+			await query.refresh();
+			await query.refresh();
 
 			expect(seen).toEqual([null, 1]);
-			expect(resource.current).toBe(2);
+			expect(query.current).toBe(2);
 		});
 
 		// A poll slower than its interval was replaced at every tick, so on a
@@ -218,46 +218,46 @@ describe("Web3Query, a store's value", () => {
 			const gate = deferred<number>();
 			const read = vi.fn<() => Promise<number>>().mockResolvedValueOnce(1);
 			read.mockReturnValueOnce(gate.promise);
-			const resource = create(read);
-			await resource.refresh();
+			const query = create(read);
+			await query.refresh();
 
-			const first = resource.refresh();
-			const second = resource.refresh();
+			const first = query.refresh();
+			const second = query.refresh();
 			gate.resolve(2);
 			await Promise.all([first, second]);
 
 			expect(read).toHaveBeenCalledTimes(2);
-			expect(resource.current).toBe(2);
+			expect(query.current).toBe(2);
 		});
 
 		// It can't show what the transaction changed
 		it('replaces a read in progress that began before a transaction landed, and drops its answer', async () => {
 			const gate = deferred<number>();
 			const reads = [Promise.resolve(1), gate.promise, Promise.resolve(3)];
-			const resource = create(() => reads.shift()!);
-			await resource.refresh();
-			const old = resource.refresh();
+			const query = create(() => reads.shift()!);
+			await query.refresh();
+			const old = query.refresh();
 
 			await invalidate([]);
-			await resource.refresh();
+			await query.refresh();
 			gate.resolve(2);
 			await old;
 
-			expect(resource.current).toBe(3);
+			expect(query.current).toBe(3);
 		});
 
 		it('replaces one that began before a transaction landed though no value is held yet', async () => {
 			const gate = deferred<number>();
 			const reads = [gate.promise, Promise.resolve(3)];
-			const resource = create(() => reads.shift()!);
-			const old = resource.refresh();
+			const query = create(() => reads.shift()!);
+			const old = query.refresh();
 
 			await invalidate([]);
-			const fresh = resource.refresh();
+			const fresh = query.refresh();
 			gate.resolve(2);
 			await Promise.all([old, fresh]);
 
-			expect(resource.current).toBe(3);
+			expect(query.current).toBe(3);
 		});
 
 		// The troves' live read: a chain listing hands over the reads it made
@@ -267,36 +267,36 @@ describe("Web3Query, a store's value", () => {
 			const read = vi.fn((_previous: string | null, { prefetched }: Arg) =>
 				prefetched ? Promise.resolve(prefetched) : gate.promise
 			);
-			const resource = new StoreQuery<string, Arg>({
+			const query = new StoreQuery<string, Arg>({
 				key: ['test', keys++],
 				read,
 				label: 'read test value'
 			});
-			await resource.readFor({ borrower: '0xa', prefetched: 'listed' });
+			await query.readFor({ borrower: '0xa', prefetched: 'listed' });
 
-			const polled = resource.readFor({ borrower: '0xa' });
-			void resource.readFor({ borrower: '0xa' });
+			const polled = query.readFor({ borrower: '0xa' });
+			void query.readFor({ borrower: '0xa' });
 			expect(read).toHaveBeenCalledTimes(2);
-			await resource.readFor({ borrower: '0xa', prefetched: 'listed again' });
+			await query.readFor({ borrower: '0xa', prefetched: 'listed again' });
 			expect(read).toHaveBeenCalledTimes(3);
 			gate.resolve('polled');
 			await polled;
 
-			expect(resource.current).toBe('listed again');
+			expect(query.current).toBe('listed again');
 		});
 
 		it('shares a read in progress before there is any value', async () => {
 			const gate = deferred<number>();
 			const read = vi.fn(() => gate.promise);
-			const resource = create(read);
+			const query = create(read);
 
-			const a = resource.refresh();
-			const b = resource.refresh();
+			const a = query.refresh();
+			const b = query.refresh();
 			gate.resolve(5);
 			await Promise.all([a, b]);
 
 			expect(read).toHaveBeenCalledTimes(1);
-			expect(resource.current).toBe(5);
+			expect(query.current).toBe(5);
 		});
 	});
 
@@ -310,17 +310,17 @@ describe("Web3Query, a store's value", () => {
 			destroy = undefined;
 		});
 
-		function inEffect(call: (resource: StoreQuery<{ n: number }>) => void) {
+		function inEffect(call: (query: StoreQuery<{ n: number }>) => void) {
 			let reads = 0;
 			let runs = 0;
 			// Capped, so a loop ends in a failing count rather than a hung run
-			const resource = create(() =>
+			const query = create(() =>
 				reads < 20 ? Promise.resolve({ n: ++reads }) : new Promise<{ n: number }>(() => {})
 			);
 			destroy = $effect.root(() => {
 				$effect(() => {
 					runs++;
-					call(resource);
+					call(query);
 				});
 			});
 			flushSync();
@@ -334,7 +334,7 @@ describe("Web3Query, a store's value", () => {
 		}
 
 		it('refresh does not subscribe the effect to the value', async () => {
-			const { runs } = inEffect((resource) => void resource.refresh());
+			const { runs } = inEffect((query) => void query.refresh());
 
 			await settle();
 
@@ -342,7 +342,7 @@ describe("Web3Query, a store's value", () => {
 		});
 
 		it('refreshEvery does not subscribe the effect to the value', async () => {
-			const { runs } = inEffect((resource) => void resource.refreshEvery(60_000));
+			const { runs } = inEffect((query) => void query.refreshEvery(60_000));
 
 			await settle();
 
@@ -353,12 +353,12 @@ describe("Web3Query, a store's value", () => {
 	describe('invalidatedBy', () => {
 		it('reads again when its kind of data changes, once a value has been read', async () => {
 			let n = 0;
-			const resource = create(() => Promise.resolve(++n), undefined, { invalidatedBy: 'branches' });
-			await resource.refresh();
+			const query = create(() => Promise.resolve(++n), undefined, { invalidatedBy: 'branches' });
+			await query.refresh();
 
 			await invalidate(['branches']);
 
-			expect(resource.current).toBe(2);
+			expect(query.current).toBe(2);
 		});
 
 		it('reads nothing before a value has been asked for', async () => {
@@ -372,8 +372,8 @@ describe("Web3Query, a store's value", () => {
 
 		it('leaves it alone when another kind of data changes', async () => {
 			const read = vi.fn(() => Promise.resolve(1));
-			const resource = create(read, undefined, { invalidatedBy: 'branches' });
-			await resource.refresh();
+			const query = create(read, undefined, { invalidatedBy: 'branches' });
+			await query.refresh();
 
 			await invalidate(['earn']);
 
@@ -382,9 +382,9 @@ describe("Web3Query, a store's value", () => {
 
 		it('reads nothing once cleared, until it is asked for again', async () => {
 			const read = vi.fn(() => Promise.resolve(1));
-			const resource = create(read, undefined, { invalidatedBy: 'branches' });
-			await resource.refresh();
-			resource.forget();
+			const query = create(read, undefined, { invalidatedBy: 'branches' });
+			await query.refresh();
+			query.forget();
 
 			await invalidate(['branches']);
 
@@ -393,13 +393,13 @@ describe("Web3Query, a store's value", () => {
 
 		it('reads again when its first read failed', async () => {
 			const reads = [() => Promise.reject(new Error('RPC down')), () => Promise.resolve(2)];
-			const resource = create(() => reads.shift()!(), undefined, { invalidatedBy: 'branches' });
-			await resource.refresh();
-			expect(resource.current).toBe(null);
+			const query = create(() => reads.shift()!(), undefined, { invalidatedBy: 'branches' });
+			await query.refresh();
+			expect(query.current).toBe(null);
 
 			await invalidate(['branches']);
 
-			expect(resource.current).toBe(2);
+			expect(query.current).toBe(2);
 		});
 
 		it('reads again when a failed read emptied the value', async () => {
@@ -408,31 +408,31 @@ describe("Web3Query, a store's value", () => {
 				() => Promise.reject(new Error('RPC down')),
 				() => Promise.resolve(3)
 			];
-			const resource = create(() => reads.shift()!(), undefined, {
+			const query = create(() => reads.shift()!(), undefined, {
 				invalidatedBy: 'branches',
 				dropOnFailure: true
 			});
-			await resource.refresh();
-			await resource.refresh();
-			expect(resource.current).toBe(null);
+			await query.refresh();
+			await query.refresh();
+			expect(query.current).toBe(null);
 
 			await invalidate(['branches']);
 
-			expect(resource.current).toBe(3);
+			expect(query.current).toBe(3);
 		});
 
 		it('replaces a read in progress, which began before the transaction landed', async () => {
 			const gate = deferred<number>();
 			const reads = [Promise.resolve(1), gate.promise, Promise.resolve(3)];
-			const resource = create(() => reads.shift()!, undefined, { invalidatedBy: 'branches' });
-			await resource.refresh();
-			const old = resource.refresh();
+			const query = create(() => reads.shift()!, undefined, { invalidatedBy: 'branches' });
+			await query.refresh();
+			const old = query.refresh();
 
 			await invalidate(['branches']);
 			gate.resolve(2);
 			await old;
 
-			expect(resource.current).toBe(3);
+			expect(query.current).toBe(3);
 		});
 	});
 
@@ -478,28 +478,28 @@ describe("Web3Query, a store's value", () => {
 		}
 
 		it('empties the value when a read fails, keeps it empty while the retry runs, and fills it when one lands', async () => {
-			const resource = failing(true);
-			await resource.refresh();
-			expect(resource.current).toBe(1);
+			const query = failing(true);
+			await query.refresh();
+			expect(query.current).toBe(1);
 
-			await resource.refresh();
-			expect(resource.current).toBe(null);
-			expect(resource.error?.message).toBe('RPC down');
+			await query.refresh();
+			expect(query.current).toBe(null);
+			expect(query.error?.message).toBe('RPC down');
 
-			const retry = resource.refresh();
-			expect(resource.current).toBe(null);
+			const retry = query.refresh();
+			expect(query.current).toBe(null);
 			await retry;
-			expect(resource.current).toBe(3);
-			expect(resource.error).toBe(null);
+			expect(query.current).toBe(3);
+			expect(query.error).toBe(null);
 		});
 
 		it('leaves the last value when it is off', async () => {
-			const resource = failing(false);
-			await resource.refresh();
-			await resource.refresh();
+			const query = failing(false);
+			await query.refresh();
+			await query.refresh();
 
-			expect(resource.current).toBe(1);
-			expect(resource.error?.message).toBe('RPC down');
+			expect(query.current).toBe(1);
+			expect(query.error?.message).toBe('RPC down');
 		});
 
 		it('hands the next read the last value read, though a failure emptied it', async () => {
@@ -509,7 +509,7 @@ describe("Web3Query, a store's value", () => {
 				() => Promise.reject(new Error('RPC down')),
 				() => Promise.resolve(3)
 			];
-			const resource = create<number>(
+			const query = create<number>(
 				(previous) => {
 					seen.push(previous);
 					return results.shift()!();
@@ -517,57 +517,57 @@ describe("Web3Query, a store's value", () => {
 				undefined,
 				{ dropOnFailure: true }
 			);
-			await resource.refresh();
-			await resource.refresh();
-			expect(resource.current).toBe(null);
+			await query.refresh();
+			await query.refresh();
+			expect(query.current).toBe(null);
 
-			await resource.refresh();
+			await query.refresh();
 
 			expect(seen).toEqual([null, 1, 1]);
 		});
 
 		it('empties when it was read along with the value', async () => {
-			const resource = failing(true);
-			await resource.refresh();
-			expect(resource.updatedAt).not.toBe(null);
+			const query = failing(true);
+			await query.refresh();
+			expect(query.updatedAt).not.toBe(null);
 
-			await resource.refresh();
+			await query.refresh();
 
-			expect(resource.current).toBe(null);
-			expect(resource.updatedAt).toBe(null);
+			expect(query.current).toBe(null);
+			expect(query.updatedAt).toBe(null);
 		});
 	});
 
 	describe('clear', () => {
 		it('forgets the value', async () => {
-			const resource = create(() => Promise.resolve(1));
-			await resource.refresh();
+			const query = create(() => Promise.resolve(1));
+			await query.refresh();
 
-			resource.forget();
+			query.forget();
 			await vi.advanceTimersByTimeAsync(0);
 
-			expect(resource.current).toBe(null);
-			expect(resource.updatedAt).toBe(null);
+			expect(query.current).toBe(null);
+			expect(query.updatedAt).toBe(null);
 		});
 
 		it('forgets a failure', async () => {
-			const resource = create(() => Promise.reject(new Error('RPC down')));
-			await resource.refresh();
-			expect(resource.error?.message).toBe('RPC down');
+			const query = create(() => Promise.reject(new Error('RPC down')));
+			await query.refresh();
+			expect(query.error?.message).toBe('RPC down');
 
-			resource.forget();
+			query.forget();
 			await vi.advanceTimersByTimeAsync(0);
 
-			expect(resource.error).toBe(null);
+			expect(query.error).toBe(null);
 		});
 
 		it('stops reading again after a failure', async () => {
 			vi.spyOn(console, 'error').mockImplementation(() => {});
 			const read = vi.fn(() => Promise.reject(new Error('RPC down')));
-			const resource = create(read, undefined, { retry: true });
-			await resource.refresh();
+			const query = create(read, undefined, { retry: true });
+			await query.refresh();
 
-			resource.forget();
+			query.forget();
 			await vi.advanceTimersByTimeAsync(retryDelay(1));
 
 			expect(read).toHaveBeenCalledTimes(1);
@@ -575,15 +575,15 @@ describe("Web3Query, a store's value", () => {
 
 		it('drops a read in progress, so it cannot bring the value back', async () => {
 			const gate = deferred<number>();
-			const resource = create(() => gate.promise);
-			const pending = resource.refresh();
+			const query = create(() => gate.promise);
+			const pending = query.refresh();
 
-			resource.forget();
+			query.forget();
 			gate.resolve(1);
 			await pending;
 			await vi.advanceTimersByTimeAsync(0);
 
-			expect(resource.current).toBe(null);
+			expect(query.current).toBe(null);
 		});
 
 		it('leaves the values under other keys', async () => {
@@ -614,167 +614,165 @@ describe("Web3Query, a store's value", () => {
 
 		it("drops one argument's failure when another is read", async () => {
 			const gate = deferred<string>();
-			const resource = createFor((account) =>
+			const query = createFor((account) =>
 				account === 'A' ? Promise.reject(new Error('RPC down')) : gate.promise
 			);
-			await resource.readFor('A');
-			expect(resource.error?.message).toBe('RPC down');
+			await query.readFor('A');
+			expect(query.error?.message).toBe('RPC down');
 
-			const pending = resource.readFor('B');
-			expect(resource.error).toBe(null);
+			const pending = query.readFor('B');
+			expect(query.error).toBe(null);
 			gate.resolve('value of B');
 			await pending;
 		});
 
 		it('reads for the argument it is given, and holds that one only', async () => {
-			const resource = createFor((account) => Promise.resolve(`value of ${account}`));
+			const query = createFor((account) => Promise.resolve(`value of ${account}`));
 
-			await resource.readFor('A');
-			expect(resource.current).toBe('value of A');
+			await query.readFor('A');
+			expect(query.current).toBe('value of A');
 
-			await resource.readFor('B');
-			expect(resource.current).toBe('value of B');
+			await query.readFor('B');
+			expect(query.current).toBe('value of B');
 		});
 
 		it("shows nothing of the previous argument's while the next one is read", async () => {
 			const gate = deferred<string>();
-			const resource = createFor((account) =>
+			const query = createFor((account) =>
 				account === 'A' ? Promise.resolve('value of A') : gate.promise
 			);
-			await resource.readFor('A');
+			await query.readFor('A');
 
-			const pending = resource.readFor('B');
+			const pending = query.readFor('B');
 
-			expect(resource.current).toBe(null);
+			expect(query.current).toBe(null);
 			gate.resolve('value of B');
 			await pending;
-			expect(resource.current).toBe('value of B');
+			expect(query.current).toBe('value of B');
 		});
 
 		it('drops a slow read for the previous argument instead of showing it', async () => {
 			const slow = deferred<string>();
-			const resource = createFor((account) =>
-				account === 'A' ? slow.promise : Promise.resolve('b')
-			);
-			const first = resource.readFor('A');
-			await resource.readFor('B');
+			const query = createFor((account) => (account === 'A' ? slow.promise : Promise.resolve('b')));
+			const first = query.readFor('A');
+			await query.readFor('B');
 
 			slow.resolve('late value of A');
 			await first;
 			await vi.advanceTimersByTimeAsync(0);
 
-			expect(resource.current).toBe('b');
+			expect(query.current).toBe('b');
 		});
 
 		it('hands the read the argument it was fetched for', async () => {
 			const seen: string[] = [];
-			const resource = createFor((account) => {
+			const query = createFor((account) => {
 				seen.push(account);
 				return Promise.resolve('v');
 			});
 
-			await resource.readFor('0xAbC');
+			await query.readFor('0xAbC');
 
 			expect(seen).toEqual(['0xAbC']);
 		});
 
 		it('names the value by the argKey, so the same argument in another case is one value', async () => {
 			let reads = 0;
-			const resource = createFor(() => Promise.resolve(`read ${++reads}`));
-			await resource.readFor('0xAbC');
-			const cached = resource.current;
+			const query = createFor(() => Promise.resolve(`read ${++reads}`));
+			await query.readFor('0xAbC');
+			const cached = query.current;
 
-			await resource.readFor('0xabc');
+			await query.readFor('0xabc');
 
 			// The second fetch is a read of the same cached value, which it replaces
 			expect(cached).toBe('read 1');
-			expect(resource.current).toBe('read 2');
+			expect(query.current).toBe('read 2');
 			const read = queryClient
 				.getQueryCache()
 				.findAll({ queryKey: ['byAccount'] })
-				.filter((query) => query.state.data !== undefined);
+				.filter((entry) => entry.state.data !== undefined);
 			expect(read).toHaveLength(1);
 		});
 
 		it('forgets the value of every argument on clear', async () => {
-			const resource = createFor((account) => Promise.resolve(`value of ${account}`));
-			await resource.readFor('A');
-			await resource.readFor('B');
+			const query = createFor((account) => Promise.resolve(`value of ${account}`));
+			await query.readFor('A');
+			await query.readFor('B');
 
-			resource.forget();
+			query.forget();
 			await vi.advanceTimersByTimeAsync(0);
 
-			expect(resource.current).toBe(null);
+			expect(query.current).toBe(null);
 			const held = queryClient.getQueryCache().findAll({ queryKey: ['byAccount'] });
 			expect(held.length).toBeGreaterThanOrEqual(2);
-			expect(held.every((query) => query.state.data === undefined)).toBe(true);
+			expect(held.every((entry) => entry.state.data === undefined)).toBe(true);
 		});
 
 		it('reads again for the same argument when its kind of data changes', async () => {
 			let reads = 0;
-			const resource = createFor((account) => Promise.resolve(`${account} read ${++reads}`), {
+			const query = createFor((account) => Promise.resolve(`${account} read ${++reads}`), {
 				invalidatedBy: 'earn'
 			});
-			await resource.readFor('A');
+			await query.readFor('A');
 
 			await invalidate(['earn']);
 
-			expect(resource.current).toBe('A read 2');
+			expect(query.current).toBe('A read 2');
 		});
 
 		// After an account change the store is cleared: a transaction before the
 		// next account is fetched must not read the old one again
 		it('reads nothing for the argument it was cleared of when its kind of data changes', async () => {
 			const read = vi.fn((account: string) => Promise.resolve(`value of ${account}`));
-			const resource = createFor(read, { invalidatedBy: 'earn' });
-			await resource.readFor('A');
-			resource.forget();
+			const query = createFor(read, { invalidatedBy: 'earn' });
+			await query.readFor('A');
+			query.forget();
 			await vi.advanceTimersByTimeAsync(0);
 
 			await invalidate(['earn']);
 
 			expect(read).toHaveBeenCalledTimes(1);
-			expect(resource.current).toBe(null);
+			expect(query.current).toBe(null);
 		});
 
 		it('forgets on clear which argument it was given: a fetch without one reads nothing', async () => {
 			const read = vi.fn((account: string) => Promise.resolve(`value of ${account}`));
-			const resource = createFor(read);
-			await resource.readFor('A');
-			resource.forget();
+			const query = createFor(read);
+			await query.readFor('A');
+			query.forget();
 
-			await resource.refresh();
+			await query.refresh();
 
 			expect(read).toHaveBeenCalledTimes(1);
-			expect(resource.current).toBe(null);
+			expect(query.current).toBe(null);
 		});
 
 		it('reads nothing until it is given an argument', async () => {
 			const read = vi.fn((account: string) => Promise.resolve(`value of ${account}`));
-			const resource = createFor(read);
+			const query = createFor(read);
 
-			await resource.refresh();
+			await query.refresh();
 
 			expect(read).not.toHaveBeenCalled();
-			expect(resource.current).toBe(null);
+			expect(query.current).toBe(null);
 		});
 
 		it('polls nothing until it is given an argument', async () => {
 			const read = vi.fn((account: string) => Promise.resolve(`value of ${account}`));
-			const resource = createFor(read);
+			const query = createFor(read);
 
-			const stop = resource.refreshEvery(1000);
+			const stop = query.refreshEvery(1000);
 			await vi.advanceTimersByTimeAsync(3000);
 			expect(read).not.toHaveBeenCalled();
 
-			await resource.readFor('A');
+			await query.readFor('A');
 			expect(read.mock.calls).toEqual([['A']]);
 			stop();
 		});
 
 		it("hands the read the last value of its own argument, never another's", async () => {
 			const seen: (string | null)[] = [];
-			const resource = new StoreQuery<string, string>({
+			const query = new StoreQuery<string, string>({
 				key: ['byAccount', keys++],
 				argKey: (account) => account,
 				read: (previous, account) => {
@@ -784,9 +782,9 @@ describe("Web3Query, a store's value", () => {
 				label: 'read test value'
 			});
 
-			await resource.readFor('A');
-			await resource.readFor('B');
-			await resource.readFor('A');
+			await query.readFor('A');
+			await query.readFor('B');
+			await query.readFor('A');
 
 			expect(seen).toEqual([null, null, 'value of A']);
 		});
@@ -841,9 +839,9 @@ describe("Web3Query, a store's value", () => {
 	describe('start', () => {
 		it('reads at once, then every interval', async () => {
 			const read = vi.fn(() => Promise.resolve(1));
-			const resource = create(read);
+			const query = create(read);
 
-			const stop = resource.refreshEvery(1000);
+			const stop = query.refreshEvery(1000);
 			expect(read).toHaveBeenCalledTimes(1);
 
 			await vi.advanceTimersByTimeAsync(999);
@@ -857,22 +855,22 @@ describe("Web3Query, a store's value", () => {
 
 		it('puts the polled value in the fields', async () => {
 			let value = 1;
-			const resource = create(() => Promise.resolve(value));
-			const stop = resource.refreshEvery(1000);
+			const query = create(() => Promise.resolve(value));
+			const stop = query.refreshEvery(1000);
 			await vi.advanceTimersByTimeAsync(0);
-			expect(resource.current).toBe(1);
+			expect(query.current).toBe(1);
 
 			value = 2;
 			await vi.advanceTimersByTimeAsync(1000);
 
-			expect(resource.current).toBe(2);
+			expect(query.current).toBe(2);
 			stop();
 		});
 
 		it('stops reading once stopped', async () => {
 			const read = vi.fn(() => Promise.resolve(1));
-			const resource = create(read);
-			const stop = resource.refreshEvery(1000);
+			const query = create(read);
+			const stop = query.refreshEvery(1000);
 			stop();
 
 			await vi.advanceTimersByTimeAsync(5000);
@@ -884,9 +882,9 @@ describe("Web3Query, a store's value", () => {
 		// the polling another started
 		it('polls at the shortest interval among its starts, and a stop ends only its own', async () => {
 			const read = vi.fn(() => Promise.resolve(1));
-			const resource = create(read);
-			const stopSlow = resource.refreshEvery(30_000);
-			const stopFast = resource.refreshEvery(10_000);
+			const query = create(read);
+			const stopSlow = query.refreshEvery(30_000);
+			const stopFast = query.refreshEvery(10_000);
 			await vi.advanceTimersByTimeAsync(0);
 			read.mockClear();
 
@@ -907,8 +905,8 @@ describe("Web3Query, a store's value", () => {
 
 		it('skips the intervals that fall while the tab is hidden, and reads on return', async () => {
 			const read = vi.fn(() => Promise.resolve(1));
-			const resource = create(read);
-			const stop = resource.refreshEvery(1000);
+			const query = create(read);
+			const stop = query.refreshEvery(1000);
 			await vi.advanceTimersByTimeAsync(0);
 			expect(read).toHaveBeenCalledTimes(1);
 
@@ -924,8 +922,8 @@ describe("Web3Query, a store's value", () => {
 
 		it('does not read on return when the value is not yet an interval old', async () => {
 			const read = vi.fn(() => Promise.resolve(1));
-			const resource = create(read);
-			const stop = resource.refreshEvery(1000);
+			const query = create(read);
+			const stop = query.refreshEvery(1000);
 			await vi.advanceTimersByTimeAsync(0);
 
 			setVisibility('hidden');

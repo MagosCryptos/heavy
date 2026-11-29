@@ -27,9 +27,9 @@ async function readSurplus(account: Address) {
 }
 
 export function viewedAccount(account: () => Address | null) {
-	function forAccount<T>(name: string, load: (account: Address) => Promise<T>, enabled = true) {
+	function forAccount<T>(name: string, read: (account: Address) => Promise<T>, enabled = true) {
 		const shown = account();
-		return shown && enabled ? { key: [name, shown], read: () => load(shown) } : null;
+		return shown && enabled ? { key: [name, shown], read: () => read(shown) } : null;
 	}
 
 	const surplus = derivedQuery(() => forAccount('claimableCollateral', readSurplus), {

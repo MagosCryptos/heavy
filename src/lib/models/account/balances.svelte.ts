@@ -11,7 +11,7 @@ import {
 } from '#lib/internals/web3/index.js';
 import { derivedQuery, type DataTag, type Web3Query } from '#lib/query/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
-import { walletResource } from './walletResource.svelte.js';
+import { walletQuery } from './walletQuery.svelte.js';
 
 /**
  * A read made now, for a check as a transaction starts: the value held by
@@ -40,7 +40,7 @@ export function walletBoldBalance({
 
 /** The wallet's LQTY balance */
 export function walletLqtyBalance(): Web3Query<bigint> {
-	return walletResource('lqtyBalance', 'fetch LQTY balance', readLqtyBalance, 'balances');
+	return walletQuery('lqtyBalance', 'fetch LQTY balance', readLqtyBalance, 'balances');
 }
 
 /**

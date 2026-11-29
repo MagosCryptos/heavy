@@ -4,7 +4,7 @@ import { derivedQuery, invalidate, type Web3Query } from '#lib/query/index.js';
 import type { DerivedQueryOptions, KeyedRead } from '#lib/query/derivedQuery.svelte.js';
 import { INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 
-// A load that the test settles by hand, to control the order responses land in.
+// A read that the test settles by hand, to control the order responses land in.
 function deferred<T>() {
 	let resolve!: (value: T) => void;
 	let reject!: (error: unknown) => void;
@@ -33,26 +33,26 @@ describe('derivedQuery', () => {
 		vi.useRealTimers();
 	});
 
-	let resources = 0;
+	let queries = 0;
 
 	// The input is a $state the source reads, so changing it re-runs the effect.
-	// A bare load is keyed by the input, and forgotten once another is shown
+	// A bare read is keyed by the input, and forgotten once another is shown
 	function create<T>(
 		source: (input: number) => (() => Promise<T>) | KeyedRead<T> | null,
 		options: Partial<DerivedQueryOptions> = {},
 		initial = 1
 	) {
 		const input = $state({ value: initial });
-		const resource = resources++;
+		const id = queries++;
 		let value!: Web3Query<T>;
 		destroy = $effect.root(() => {
 			value = derivedQuery(
 				() => {
 					const n = input.value;
-					const load = source(n);
-					return typeof load === 'function' ? { key: ['test', resource, n], read: load } : load;
+					const read = source(n);
+					return typeof read === 'function' ? { key: ['test', id, n], read } : read;
 				},
-				{ label: 'load test value', forgetUnshown: true, ...options }
+				{ label: 'read test value', forgetUnshown: true, ...options }
 			);
 		});
 		flushSync();
@@ -66,7 +66,7 @@ describe('derivedQuery', () => {
 		};
 	}
 
-	it('loads the value for the current inputs', async () => {
+	it('reads the value for the current inputs', async () => {
 		const { value } = create((n) => () => Promise.resolve(n * 10));
 		expect(value.loading).toBe(true);
 		await settle();
@@ -75,13 +75,13 @@ describe('derivedQuery', () => {
 		expect(value.error).toBeNull();
 	});
 
-	it('is null and loads nothing when the source returns null', async () => {
-		const load = vi.fn();
-		const { value, set } = create((n) => (n > 0 ? load : null), {}, 0);
+	it('is null and reads nothing when the source returns null', async () => {
+		const read = vi.fn();
+		const { value, set } = create((n) => (n > 0 ? read : null), {}, 0);
 		await settle();
 		expect(value.current).toBeNull();
 		expect(value.loading).toBe(false);
-		expect(load).not.toHaveBeenCalled();
+		expect(read).not.toHaveBeenCalled();
 
 		set(5);
 		set(0);
@@ -116,7 +116,7 @@ describe('derivedQuery', () => {
 		expect(value.loading).toBe(true);
 	});
 
-	it('keeps the old value while new inputs load when keepWhileLoading is set', async () => {
+	it('keeps the old value while new inputs read when keepWhileLoading is set', async () => {
 		const pending = deferred<number>();
 		const { value, set } = create((n) => () => (n === 1 ? Promise.resolve(1) : pending.promise), {
 			keepWhileLoading: true
@@ -132,43 +132,43 @@ describe('derivedQuery', () => {
 
 	it('reads once, when typing stops, for a refresh while it waits', async () => {
 		vi.useFakeTimers();
-		const load = vi.fn(() => Promise.resolve(1));
-		const { value } = create(() => load, { debounce: true });
+		const read = vi.fn(() => Promise.resolve(1));
+		const { value } = create(() => read, { debounce: true });
 
 		value.refresh();
 		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
-		expect(load).toHaveBeenCalledTimes(1);
+		expect(read).toHaveBeenCalledTimes(1);
 	});
 
-	it('stops waiting, and loads nothing, when there is nothing to load for', async () => {
+	it('stops waiting, and reads nothing, when there is nothing to read for', async () => {
 		vi.useFakeTimers();
-		const load = vi.fn(() => Promise.resolve(1));
-		const { value, set } = create((n) => (n === 1 ? load : null), { debounce: true });
+		const read = vi.fn(() => Promise.resolve(1));
+		const { value, set } = create((n) => (n === 1 ? read : null), { debounce: true });
 		expect(value.loading).toBe(true);
 
 		set(2);
 		expect(value.loading).toBe(false);
 		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
-		expect(load).not.toHaveBeenCalled();
+		expect(read).not.toHaveBeenCalled();
 	});
 
-	it('debounces: rapid input changes make one load, for the last inputs', async () => {
+	it('debounces: rapid input changes make one read, for the last inputs', async () => {
 		vi.useFakeTimers();
-		const load = vi.fn((n: number) => Promise.resolve(n));
-		const { value, set } = create((n) => () => load(n), { debounce: true });
+		const read = vi.fn((n: number) => Promise.resolve(n));
+		const { value, set } = create((n) => () => read(n), { debounce: true });
 
 		set(2);
 		set(3);
 		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS - 1);
-		expect(load).not.toHaveBeenCalled();
+		expect(read).not.toHaveBeenCalled();
 
 		await vi.advanceTimersByTimeAsync(1);
-		expect(load).toHaveBeenCalledTimes(1);
-		expect(load).toHaveBeenCalledWith(3);
+		expect(read).toHaveBeenCalledTimes(1);
+		expect(read).toHaveBeenCalledWith(3);
 		expect(value.current).toBe(3);
 	});
 
-	it('logs a failed load, clears the value and flags it', async () => {
+	it('logs a failed read, clears the value and flags it', async () => {
 		const { value, set } = create(
 			(n) => () => (n === 1 ? Promise.resolve(1) : Promise.reject(new Error('rpc down')))
 		);
@@ -179,12 +179,12 @@ describe('derivedQuery', () => {
 		expect(value.current).toBeNull();
 		expect(value.error).not.toBeNull();
 		expect(value.loading).toBe(false);
-		expect(errorSpy).toHaveBeenCalledWith('Failed to load test value:', expect.any(Error));
+		expect(errorSpy).toHaveBeenCalledWith('Failed to read test value:', expect.any(Error));
 	});
 
 	// The leverage quote reports a size the exchange can't fill differently
 	// from the RPC being down, and needs the error to tell them apart
-	it('keeps the error of a failed load until the next load starts', async () => {
+	it('keeps the error of a failed read until the next read starts', async () => {
 		const rpcDown = new Error('rpc down');
 		const { value, set } = create((n) =>
 			n === 2 ? () => Promise.reject(rpcDown) : () => Promise.resolve(n)
@@ -202,7 +202,7 @@ describe('derivedQuery', () => {
 		expect(value.current).toBe(3);
 	});
 
-	it('treats a load that throws synchronously as a failure', async () => {
+	it('treats a read that throws synchronously as a failure', async () => {
 		const { value } = create(() => () => {
 			throw new Error('bad input');
 		});
@@ -244,11 +244,11 @@ describe('derivedQuery', () => {
 	// A page sets the value aside on a failure (a quote Balancer can't lend, a
 	// preview that couldn't be confirmed): it has to stay aside while the
 	// reload that may clear it runs, or the page's submit turns on meanwhile
-	it('keeps saying the last load failed, and why, until a reload of the same inputs settles', async () => {
+	it('keeps saying the last read failed, and why, until a reload of the same inputs settles', async () => {
 		const failure = new Error('rpc down');
 		const reload = deferred<number>();
-		const loads = [() => Promise.resolve(7), () => Promise.reject(failure), () => reload.promise];
-		const { value } = create(() => () => loads.shift()!());
+		const reads = [() => Promise.resolve(7), () => Promise.reject(failure), () => reload.promise];
+		const { value } = create(() => () => reads.shift()!());
 		await settle();
 		value.refresh();
 		flushSync();
@@ -290,11 +290,11 @@ describe('derivedQuery', () => {
 		expect(value.current).toBeNull();
 	});
 
-	it('holds the object the load returned, not a copy', async () => {
-		const loaded = { troves: [{ id: 1n }] };
-		const { value } = create(() => () => Promise.resolve(loaded));
+	it('holds the object the read returned, not a copy', async () => {
+		const held = { troves: [{ id: 1n }] };
+		const { value } = create(() => () => Promise.resolve(held));
 		await settle();
-		expect(value.current).toBe(loaded);
+		expect(value.current).toBe(held);
 	});
 
 	describe('refreshes and input changes', () => {
@@ -316,26 +316,26 @@ describe('derivedQuery', () => {
 		});
 
 		it('reads only the new inputs on a refresh in the flush that changes them', async () => {
-			const load = vi.fn((n: number) => Promise.resolve(n));
-			const { value, input } = create((n) => () => load(n));
+			const read = vi.fn((n: number) => Promise.resolve(n));
+			const { value, input } = create((n) => () => read(n));
 			await settle();
 
 			input.value = 2;
 			value.refresh();
 			flushSync();
 			await settle();
-			expect(load.mock.calls).toEqual([[1], [2]]);
+			expect(read.mock.calls).toEqual([[1], [2]]);
 			expect(value.current).toBe(2);
 		});
 
-		it("with keepWhileLoading, drops the old inputs' value once the new inputs' loads have failed", async () => {
-			const loads: ReturnType<typeof deferred<number>>[] = [];
+		it("with keepWhileLoading, drops the old inputs' value once the new inputs' reads have failed", async () => {
+			const reads: ReturnType<typeof deferred<number>>[] = [];
 			const { value, set } = create(
 				(n) => () => {
 					if (n === 1) return Promise.resolve(1);
-					const load = deferred<number>();
-					loads.push(load);
-					return load.promise;
+					const read = deferred<number>();
+					reads.push(read);
+					return read.promise;
 				},
 				{ keepWhileLoading: true }
 			);
@@ -346,18 +346,18 @@ describe('derivedQuery', () => {
 			flushSync();
 			expect(value.current).toBe(1);
 			await settle();
-			// The refresh joined the load for the new inputs
-			expect(loads).toHaveLength(1);
-			loads[0]!.reject(new Error('rpc down'));
+			// The refresh joined the read for the new inputs
+			expect(reads).toHaveLength(1);
+			reads[0]!.reject(new Error('rpc down'));
 			await settle();
 
 			expect(value.error).not.toBeNull();
 			expect(value.current).toBeNull();
 		});
 
-		// A poll faster than its load started one more at every tick, piling
+		// A poll faster than its read started one more at every tick, piling
 		// reads onto an RPC that was already slow
-		it('joins the load running: a refresh starts no other, and that one lands', async () => {
+		it('joins the read running: a refresh starts no other, and that one lands', async () => {
 			vi.useFakeTimers();
 			let started = 0;
 			const { value } = create(() => () => {
@@ -380,11 +380,11 @@ describe('derivedQuery', () => {
 		});
 
 		// A transaction landed while it ran: what it brings is from before
-		it('replaces a load that began before a transaction landed, and drops what it brings', async () => {
+		it('replaces a read that began before a transaction landed, and drops what it brings', async () => {
 			const older = deferred<number>();
 			const newer = deferred<number>();
-			const loads = [Promise.resolve(0), older.promise, newer.promise];
-			const { value } = create(() => () => loads.shift()!);
+			const reads = [Promise.resolve(0), older.promise, newer.promise];
+			const { value } = create(() => () => reads.shift()!);
 			await settle();
 			value.refresh();
 			flushSync();
@@ -403,11 +403,11 @@ describe('derivedQuery', () => {
 			expect(value.loading).toBe(false);
 		});
 
-		it('leaves the failure of a load it replaced to the new load', async () => {
+		it('leaves the failure of a read it replaced to the new read', async () => {
 			const older = deferred<number>();
 			const newer = deferred<number>();
-			const loads = [Promise.resolve(0), older.promise, newer.promise];
-			const { value } = create(() => () => loads.shift()!);
+			const reads = [Promise.resolve(0), older.promise, newer.promise];
+			const { value } = create(() => () => reads.shift()!);
 			await settle();
 			value.refresh();
 			flushSync();
@@ -445,24 +445,24 @@ describe('derivedQuery', () => {
 			Reflect.deleteProperty(document, 'hidden');
 		});
 
-		it('loads again after 5 s, and that value lands', async () => {
-			const load = vi.fn(rpcDown).mockRejectedValueOnce(new Error('rpc down'));
-			load.mockResolvedValueOnce(7 as never);
-			const { value } = create(() => load);
+		it('reads again after 5 s, and that value lands', async () => {
+			const read = vi.fn(rpcDown).mockRejectedValueOnce(new Error('rpc down'));
+			read.mockResolvedValueOnce(7 as never);
+			const { value } = create(() => read);
 			await tick(0);
 			expect(value.error).not.toBeNull();
 
 			await tick(4_999);
-			expect(load).toHaveBeenCalledTimes(1);
+			expect(read).toHaveBeenCalledTimes(1);
 			await tick(1);
-			expect(load).toHaveBeenCalledTimes(2);
+			expect(read).toHaveBeenCalledTimes(2);
 			expect(value.current).toBe(7);
 			expect(value.error).toBeNull();
 		});
 
 		it('waits longer after each failure: 5, 15 and 45 s, then every 60 s', async () => {
-			const load = vi.fn(rpcDown);
-			create(() => load);
+			const read = vi.fn(rpcDown);
+			create(() => read);
 			await tick(0);
 
 			const steps: [number, number][] = [
@@ -478,63 +478,63 @@ describe('derivedQuery', () => {
 			];
 			for (const [ms, calls] of steps) {
 				await tick(ms);
-				expect(load).toHaveBeenCalledTimes(calls);
+				expect(read).toHaveBeenCalledTimes(calls);
 			}
 		});
 
-		it('stops once a load lands', async () => {
-			const load = vi.fn(() => Promise.resolve(1)).mockRejectedValueOnce(new Error('rpc down'));
-			create(() => load);
+		it('stops once a read lands', async () => {
+			const read = vi.fn(() => Promise.resolve(1)).mockRejectedValueOnce(new Error('rpc down'));
+			create(() => read);
 			await tick(0);
 			await tick(5_000);
-			expect(load).toHaveBeenCalledTimes(2);
+			expect(read).toHaveBeenCalledTimes(2);
 
 			await tick(10 * 60_000);
-			expect(load).toHaveBeenCalledTimes(2);
+			expect(read).toHaveBeenCalledTimes(2);
 		});
 
 		it('drops the retry when the inputs change, and starts again from 5 s for the new ones', async () => {
-			const load = vi.fn((_input: number) => rpcDown());
-			const { set } = create((n) => () => load(n));
+			const read = vi.fn((_input: number) => rpcDown());
+			const { set } = create((n) => () => read(n));
 			await tick(4_000);
 
 			set(2);
 			await tick(1_000);
-			expect(load.mock.calls).toEqual([[1], [2]]);
+			expect(read.mock.calls).toEqual([[1], [2]]);
 			await tick(4_000);
-			expect(load.mock.calls).toEqual([[1], [2], [2]]);
+			expect(read.mock.calls).toEqual([[1], [2], [2]]);
 		});
 
 		it('waits for a hidden tab to show again', async () => {
-			const load = vi.fn(rpcDown);
-			create(() => load);
+			const read = vi.fn(rpcDown);
+			create(() => read);
 			await tick(0);
 
 			hidden = true;
 			await tick(60_000);
-			expect(load).toHaveBeenCalledTimes(1);
+			expect(read).toHaveBeenCalledTimes(1);
 
 			hidden = false;
 			document.dispatchEvent(new Event('visibilitychange'));
 			await tick(0);
-			expect(load).toHaveBeenCalledTimes(2);
+			expect(read).toHaveBeenCalledTimes(2);
 		});
 
-		it('loads nothing more, and leaves no timer, once its owner is gone', async () => {
-			const load = vi.fn(rpcDown);
-			create(() => load);
+		it('reads nothing more, and leaves no timer, once its owner is gone', async () => {
+			const read = vi.fn(rpcDown);
+			create(() => read);
 			await tick(0);
 			destroy?.();
 			destroy = undefined;
 
 			expect(vi.getTimerCount()).toBe(0);
 			await tick(10 * 60_000);
-			expect(load).toHaveBeenCalledTimes(1);
+			expect(read).toHaveBeenCalledTimes(1);
 		});
 
 		it('drops the retry when a refresh lands first', async () => {
-			const load = vi.fn(() => Promise.resolve(1)).mockRejectedValueOnce(new Error('rpc down'));
-			const { value } = create(() => load);
+			const read = vi.fn(() => Promise.resolve(1)).mockRejectedValueOnce(new Error('rpc down'));
+			const { value } = create(() => read);
 			await tick(1_000);
 
 			value.refresh();
@@ -542,29 +542,29 @@ describe('derivedQuery', () => {
 			await tick(0);
 			expect(value.current).toBe(1);
 			await tick(10 * 60_000);
-			expect(load).toHaveBeenCalledTimes(2);
+			expect(read).toHaveBeenCalledTimes(2);
 		});
 
-		it('drops the retry for the old inputs while the new ones still load', async () => {
-			const load = vi
+		it('drops the retry for the old inputs while the new ones still read', async () => {
+			const read = vi
 				.fn((_input: number) => rpcDown())
 				.mockReturnValueOnce(Promise.reject(new Error('rpc down')));
-			load.mockReturnValueOnce(new Promise(() => {}));
-			const { set } = create((n) => () => load(n));
+			read.mockReturnValueOnce(new Promise(() => {}));
+			const { set } = create((n) => () => read(n));
 			await tick(4_000);
 
 			set(2);
 			await tick(60_000);
-			expect(load.mock.calls).toEqual([[1], [2]]);
+			expect(read.mock.calls).toEqual([[1], [2]]);
 		});
 
 		it('logs a run of failures once, and a new run again', async () => {
-			const load = vi
+			const read = vi
 				.fn(rpcDown)
 				.mockRejectedValueOnce(new Error('rpc down'))
 				.mockRejectedValueOnce(new Error('rpc down'))
 				.mockResolvedValueOnce(1 as never);
-			const { value } = create(() => load);
+			const { value } = create(() => read);
 			await tick(0);
 			await tick(5_000);
 			await tick(15_000);
@@ -580,7 +580,7 @@ describe('derivedQuery', () => {
 	});
 
 	describe('invalidatedBy', () => {
-		it('loads again, keeping the value until the new one lands, when its kind of data changes', async () => {
+		it('reads again, keeping the value until the new one lands, when its kind of data changes', async () => {
 			let n = 0;
 			const second = deferred<number>();
 			const { value } = create(() => () => (++n === 1 ? Promise.resolve(1) : second.promise), {
@@ -601,40 +601,40 @@ describe('derivedQuery', () => {
 		});
 
 		it('takes a list of kinds', async () => {
-			const load = vi.fn(() => Promise.resolve(1));
-			create(() => load, { invalidatedBy: ['balances', 'loans'] });
+			const read = vi.fn(() => Promise.resolve(1));
+			create(() => read, { invalidatedBy: ['balances', 'loans'] });
 			await settle();
 
 			await invalidate(['loans']);
 			flushSync();
 
-			expect(load).toHaveBeenCalledTimes(2);
+			expect(read).toHaveBeenCalledTimes(2);
 		});
 
 		it('leaves it alone when another kind of data changes', async () => {
-			const load = vi.fn(() => Promise.resolve(1));
-			create(() => load, { invalidatedBy: 'balances' });
+			const read = vi.fn(() => Promise.resolve(1));
+			create(() => read, { invalidatedBy: 'balances' });
 			await settle();
 
 			await invalidate(['earn']);
 			flushSync();
 
-			expect(load).toHaveBeenCalledTimes(1);
+			expect(read).toHaveBeenCalledTimes(1);
 		});
 
-		it('loads nothing when there is nothing to load for', async () => {
-			const load = vi.fn();
+		it('reads nothing when there is nothing to read for', async () => {
+			const read = vi.fn();
 			create(() => null, { invalidatedBy: 'balances' });
 
 			await invalidate(['balances']);
 			flushSync();
 
-			expect(load).not.toHaveBeenCalled();
+			expect(read).not.toHaveBeenCalled();
 		});
 
 		it('is not asked again once its owner is gone', async () => {
-			const load = vi.fn(() => Promise.resolve(1));
-			const { value } = create(() => load, { invalidatedBy: 'balances' });
+			const read = vi.fn(() => Promise.resolve(1));
+			const { value } = create(() => read, { invalidatedBy: 'balances' });
 			await settle();
 			const refresh = vi.spyOn(value, 'refresh');
 			destroy?.();
@@ -645,18 +645,18 @@ describe('derivedQuery', () => {
 
 			// Not asked, and not kept in the registry either
 			expect(refresh).not.toHaveBeenCalled();
-			expect(load).toHaveBeenCalledTimes(1);
+			expect(read).toHaveBeenCalledTimes(1);
 		});
 
 		it('without the option, is not asked at all', async () => {
-			const load = vi.fn(() => Promise.resolve(1));
-			create(() => load);
+			const read = vi.fn(() => Promise.resolve(1));
+			create(() => read);
 			await settle();
 
 			await invalidate(['balances']);
 			flushSync();
 
-			expect(load).toHaveBeenCalledTimes(1);
+			expect(read).toHaveBeenCalledTimes(1);
 		});
 	});
 
@@ -670,44 +670,44 @@ describe('derivedQuery', () => {
 
 		// The loan on its page is rebuilt at every read: the same trove, new objects
 		it('reads nothing again when the source runs again with the same key', async () => {
-			const load = vi.fn(() => Promise.resolve(7));
-			const { value, set } = create((n) => ({ key: ['test', key, n % 2], read: load }));
+			const read = vi.fn(() => Promise.resolve(7));
+			const { value, set } = create((n) => ({ key: ['test', key, n % 2], read }));
 			await settle();
 			expect(value.current).toBe(7);
 
 			set(3);
 			await settle();
-			expect(load).toHaveBeenCalledTimes(1);
+			expect(read).toHaveBeenCalledTimes(1);
 			expect(value.current).toBe(7);
 
 			set(4);
 			await settle();
-			expect(load).toHaveBeenCalledTimes(2);
+			expect(read).toHaveBeenCalledTimes(2);
 		});
 
-		it('shares one read, and its value, between resources with the same key', async () => {
+		it('shares one read, and its value, between queries with the same key', async () => {
 			const pending = deferred<number>();
-			const load = vi.fn(() => pending.promise);
+			const read = vi.fn(() => pending.promise);
 			let first!: Web3Query<number>;
 			let second!: Web3Query<number>;
 			destroy = $effect.root(() => {
-				first = derivedQuery(() => ({ key: ['test', key], read: load }), { label: 'a' });
-				second = derivedQuery(() => ({ key: ['test', key], read: load }), { label: 'b' });
+				first = derivedQuery(() => ({ key: ['test', key], read }), { label: 'a' });
+				second = derivedQuery(() => ({ key: ['test', key], read }), { label: 'b' });
 			});
 			flushSync();
 			expect(second.loading).toBe(true);
 
 			pending.resolve(5);
 			await settle();
-			expect(load).toHaveBeenCalledTimes(1);
+			expect(read).toHaveBeenCalledTimes(1);
 			expect(first.current).toBe(5);
 			expect(second.current).toBe(5);
 		});
 
 		it('shows the value of a key it comes back to at once, and reads it again', async () => {
 			let answer = 1;
-			const load = vi.fn(() => Promise.resolve(answer));
-			const { value, set } = create((n) => ({ key: ['test', key, n], read: load }), {
+			const read = vi.fn(() => Promise.resolve(answer));
+			const { value, set } = create((n) => ({ key: ['test', key, n], read }), {
 				forgetUnshown: false
 			});
 			await settle();
@@ -724,26 +724,26 @@ describe('derivedQuery', () => {
 
 		it('keeps waiting for typing to stop when the source runs again with the same key', async () => {
 			vi.useFakeTimers();
-			const load = vi.fn(() => Promise.resolve(1));
-			const { set } = create((n) => ({ key: ['test', key, n % 2], read: load }), {
+			const read = vi.fn(() => Promise.resolve(1));
+			const { set } = create((n) => ({ key: ['test', key, n % 2], read }), {
 				debounce: true
 			});
 			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS - 1);
 			set(3);
 			await vi.advanceTimersByTimeAsync(1);
-			expect(load).toHaveBeenCalledTimes(1);
+			expect(read).toHaveBeenCalledTimes(1);
 		});
 
 		it('reads on a refresh that comes in the same flush as a run with the same key', async () => {
-			const load = vi.fn(() => Promise.resolve(1));
-			const { value, input } = create((n) => ({ key: ['test', key, n % 2], read: load }));
+			const read = vi.fn(() => Promise.resolve(1));
+			const { value, input } = create((n) => ({ key: ['test', key, n % 2], read }));
 			await settle();
 
 			input.value = 3;
 			value.refresh();
 			flushSync();
 			await settle();
-			expect(load).toHaveBeenCalledTimes(2);
+			expect(read).toHaveBeenCalledTimes(2);
 		});
 	});
 });
