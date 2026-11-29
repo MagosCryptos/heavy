@@ -21,8 +21,8 @@
 //   settled, kept while the next one runs. A run of failures is logged once.
 // - A retry reads a failure again at `retryDelay` (5, 15, 45 s, then every
 //   minute), while the tab is visible, until a read lands.
-// - The timers are poll's (poll.ts), which skip a hidden tab as everything
-//   else does.
+// - The timers are poll's (utils/poll.ts), which skip a hidden tab as
+//   everything else does.
 
 import { untrack } from 'svelte';
 import {
@@ -34,7 +34,7 @@ import {
 import { hashKey, queryClient } from './cache.js';
 import { invalidationCount, onInvalidate, type DataTag } from './invalidation.js';
 import { everyBlock } from './blockClock.svelte.js';
-import { poll } from './poll.js';
+import { poll } from '#lib/utils/poll.js';
 import { BLOCK_TIME_MS, INPUT_DEBOUNCE_MS, retryDelay } from '#lib/utils/timing.js';
 
 /** What a component's value is read for, named as a key, and how to read it */

@@ -44,7 +44,7 @@ vi.mock('#lib/internals/troves/lookup.js', () => ({
 	findTroveById: (...args: unknown[]) => mockFindTroveById(...args)
 }));
 // No timer of its own runs: a test ticks the block clock by hand
-vi.mock('#lib/query/poll.js', () => ({ poll: () => vi.fn() }));
+vi.mock('#lib/utils/poll.js', () => ({ poll: () => vi.fn() }));
 // What is read once a block is on the block clock's beat
 const blockTicks: { tick: () => void; stop: ReturnType<typeof vi.fn> }[] = [];
 vi.mock('#lib/query/blockClock.svelte.js', () => ({

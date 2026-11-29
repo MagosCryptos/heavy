@@ -8,7 +8,7 @@ import { readContracts } from '@wagmi/core';
 import type { BranchId } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { readShared } from '#lib/query/index.js';
+import { Web3Query } from '#lib/query/index.js';
 
 /** A figure whose read failed is null: unknown, not zero */
 interface BranchFigures {
@@ -60,12 +60,24 @@ async function readFigures(): Promise<Record<BranchId, BranchFigures>> {
 	return figures;
 }
 
+// The one value every caller shares: a refresh joins a read in progress that
+// began after the latest transaction landed, and replaces any other
+const figures = new Web3Query({
+	label: 'read the branch figures',
+	key: ['branchFigures'],
+	read: readFigures
+});
+
 /**
  * Every branch's figures, one multicall. A caller that asks while a read is
  * in progress shares it, unless it began before the latest transaction
  * landed; once it has landed, the next caller reads again, so a read is never
  * older than the ask that started it.
  */
-export function readBranchFigures(): Promise<Record<BranchId, BranchFigures>> {
-	return readShared(['branchFigures'], readFigures);
+export async function readBranchFigures(): Promise<Record<BranchId, BranchFigures>> {
+	await figures.refresh();
+	const read = figures.current;
+	if (figures.error || read === null)
+		throw figures.error ?? new Error('Failed to read the branch figures');
+	return read;
 }

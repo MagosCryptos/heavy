@@ -25,7 +25,9 @@ import {
 	readInitiativeVoteTotals
 } from '#lib/internals/governance/readers.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
-import { createSequenceGuard, onInvalidate, poll, Web3Query } from '#lib/query/index.js';
+import { onInvalidate, Web3Query } from '#lib/query/index.js';
+import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
+import { poll } from '#lib/utils/poll.js';
 import { registerAccountStore } from './accountStores.js';
 import { wallet } from './wallet.svelte.js';
 

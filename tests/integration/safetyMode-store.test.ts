@@ -307,7 +307,8 @@ describe('SafetyModeStore Integration', () => {
 			await safetyMode.fetchSafetyStatus();
 
 			expect(safetyMode.error).toBeInstanceOf(Error);
-			expect(safetyMode.error?.message).toBe('Failed to fetch safety status');
+			// The figures' read is shared (troves/branchFigures.ts), and its failure names it
+			expect(safetyMode.error?.message).toBe('Failed to read the branch figures');
 		});
 
 		it('clears error on successful fetch', async () => {

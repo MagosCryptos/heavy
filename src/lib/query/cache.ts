@@ -4,7 +4,6 @@
 // nothing on its own; a query (web3Query.svelte.ts) decides when.
 
 import { QueryClient, type QueryKey } from '@tanstack/query-core';
-import { invalidationCount } from './invalidation.js';
 
 /** A key may hold strings, numbers, bigints, and arrays and objects of them */
 export function hashKey(key: QueryKey): string {
@@ -30,19 +29,3 @@ export const queryClient = new QueryClient({
 		}
 	}
 });
-
-/**
- * A read that callers share while it is in progress: once it has landed, the
- * next caller reads again. A caller after a transaction landed starts
- * another, under a key of its own, and leaves the read begun before it to
- * the callers it has.
- */
-export function readShared<T>(queryKey: QueryKey, read: () => Promise<T>): Promise<T> {
-	return queryClient.fetchQuery({
-		queryKey: [...queryKey, invalidationCount()],
-		queryFn: read,
-		staleTime: 0,
-		// Kept only while in progress: nothing reads it from the cache
-		gcTime: 0
-	});
-}

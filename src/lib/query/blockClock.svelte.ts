@@ -3,7 +3,7 @@
 // by one; on one beat they go out together, and viem batches them into fewer
 // multicalls.
 
-import { poll } from './poll.js';
+import { poll } from '#lib/utils/poll.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 const ticks = new Set<() => void>();

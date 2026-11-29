@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { onlineManager } from '@tanstack/query-core';
-import { invalidate, readShared, Web3Query } from '#lib/query/index.js';
+import { invalidate, Web3Query } from '#lib/query/index.js';
 import { queryClient } from '#lib/query/cache.js';
 import type { KeyOptions } from '#lib/query/web3Query.svelte.js';
 import { retryDelay } from '#lib/utils/timing.js';
@@ -433,40 +433,6 @@ describe("Web3Query, a store's value", () => {
 			await old;
 
 			expect(query.current).toBe(3);
-		});
-	});
-
-	// The branch figures: one multicall that three stores share
-	describe('readShared', () => {
-		it('shares a read in progress, and reads again once it has landed', async () => {
-			const gate = deferred<number>();
-			const read = vi.fn<() => Promise<number>>().mockReturnValueOnce(gate.promise);
-			read.mockResolvedValueOnce(2);
-			const key = ['test', keys++];
-
-			const first = readShared(key, read);
-			const second = readShared(key, read);
-			gate.resolve(1);
-			expect(await Promise.all([first, second])).toEqual([1, 1]);
-			expect(await readShared(key, read)).toBe(2);
-			expect(read).toHaveBeenCalledTimes(2);
-		});
-
-		// A refresh after a transaction that joined it would be handed the
-		// figures from before
-		it('starts another for a caller after a transaction landed, and leaves the old one to its own', async () => {
-			const gate = deferred<number>();
-			const read = vi.fn<() => Promise<number>>().mockReturnValueOnce(gate.promise);
-			read.mockResolvedValueOnce(2);
-			const key = ['test', keys++];
-
-			const before = readShared(key, read);
-			await invalidate([]);
-			const after = readShared(key, read);
-			gate.resolve(1);
-
-			expect(await before).toBe(1);
-			expect(await after).toBe(2);
 		});
 	});
 

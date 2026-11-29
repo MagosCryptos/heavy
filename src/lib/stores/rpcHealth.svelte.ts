@@ -12,7 +12,8 @@ import {
 	subscribeRpcFailures
 } from '#lib/internals/web3/rpcStatus.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
-import { createSequenceGuard, poll } from '#lib/query/index.js';
+import { everyBlock } from '#lib/query/index.js';
+import { createSequenceGuard } from '#lib/utils/sequenceGuard.js';
 
 // A request that fails to reach the RPC asks for a check, but not when one has
 // just run: an outage fails every read, and each would ask
@@ -76,12 +77,12 @@ class RpcHealthStore {
 			this.checkRpcHealth();
 		});
 
-		// Set up interval, paused while the tab is hidden
-		const stopPolling = poll(() => {
+		// On the block clock's beat, with everything else read once a block
+		const stopPolling = everyBlock(() => {
 			const answeredAt = lastRpcAnswerAt();
 			if (answeredAt !== null && Date.now() - answeredAt < BLOCK_TIME_MS) return;
 			this.checkRpcHealth();
-		}, BLOCK_TIME_MS);
+		});
 
 		// Return cleanup function
 		return () => {

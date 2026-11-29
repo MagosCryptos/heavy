@@ -17,8 +17,9 @@ import { sources, specifiers } from './sources';
  * component imports any of them (internals.test.ts, and here: `components`
  * has a row of its own). `internals/protocol` holds the protocol's rules, and
  * the readers import it, never the reverse. `query` (how a value is read and
- * kept) sits right above `utils`, so a reader can share a read through it
- * (`readShared`). `src/config` is a leaf nothing in it imports from src/lib.
+ * kept) sits right above `utils`, so a reader can share a read through a
+ * Web3Query (`troves/branchFigures.ts`). `src/config` is a leaf nothing in it
+ * imports from src/lib.
  */
 const MAY_IMPORT: Record<string, string[]> = {
 	types: [],
