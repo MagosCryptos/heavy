@@ -14,8 +14,7 @@ import { readCollateralSurplus } from '#lib/internals/troves/collSurplus.js';
 import { readAccountTroves } from '#lib/internals/troves/accountTroves.js';
 import type { Address } from '#lib/types/index.js';
 import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
-import { poll } from '#lib/utils/reactive/poll.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { everyBlock } from '#lib/utils/reactive/blockClock.js';
 import { accountTokenBalances } from './balances.svelte.js';
 
 /** Collateral left over from liquidations, per branch */
@@ -73,11 +72,11 @@ export function viewedAccount(account: () => Address | null) {
 		 * Returns the stop
 		 */
 		watch(): () => void {
-			return poll(() => {
+			return everyBlock(() => {
 				loans.refresh();
 				deposits.refresh();
 				surplus.refresh();
-			}, BLOCK_TIME_MS);
+			});
 		}
 	};
 }

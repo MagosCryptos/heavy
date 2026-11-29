@@ -6,7 +6,8 @@
 // and a value derived from reactive inputs.
 //
 // query-core never reads on its own here: every query is disabled, and the
-// timers are `poll`'s, which skip a hidden tab as the rest of the app does.
+// timers are `poll`'s, which skip a hidden tab as the rest of the app does;
+// what is read once a block is read on the block clock's beat (blockClock.ts).
 
 import { untrack } from 'svelte';
 import {
@@ -18,7 +19,8 @@ import {
 } from '@tanstack/query-core';
 import { invalidationCount } from './invalidation.js';
 import { poll } from './poll.js';
-import { retryDelay } from '../timing.js';
+import { everyBlock } from './blockClock.js';
+import { BLOCK_TIME_MS, retryDelay } from '../timing.js';
 
 /** A key may hold strings, numbers, bigints and arrays of them */
 export function hashKey(key: QueryKey): string {
@@ -315,7 +317,11 @@ export class Web3Query<T> {
 		this.#stopPoll = undefined;
 		if (this.#polls.size === 0) return;
 		const interval = Math.min(...this.#polls.values());
-		this.#stopPoll = poll(() => void this.read(), interval);
+		// Once a block is on the block clock's beat, with everything else read once a block
+		this.#stopPoll =
+			interval === BLOCK_TIME_MS
+				? everyBlock(() => void this.read())
+				: poll(() => void this.read(), interval);
 		const spec = this.#spec;
 		if (!readIfOld || !spec) return;
 		const updatedAt = queryClient.getQueryState(spec.key)?.dataUpdatedAt ?? 0;

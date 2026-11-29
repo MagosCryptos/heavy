@@ -25,8 +25,7 @@ import { describeTxError, QuoteMovedError } from './errors.js';
 import { awaitMined, isReceiptWaitFailure, judgeReplacement } from './mining.js';
 import { reconcileStoredHash, judgeSafeExecution } from './stepResume.js';
 import { invalidate, DATA_TAGS, type DataTag } from '#lib/utils/reactive/invalidation.js';
-import { poll } from '#lib/utils/reactive/poll.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { everyBlock } from '#lib/utils/reactive/blockClock.js';
 import { flowTitle } from './defineFlow.js';
 
 // Svelte 5 runes-based transaction context store
@@ -267,7 +266,7 @@ class TxContextStore {
 	 */
 	async #holdBehindWaiting(flow: TxFlowState, account: Address): Promise<boolean> {
 		// Once a block: their landing can't show sooner
-		const stopRechecking = poll(() => void this.#recheckWaiting(flow, account), BLOCK_TIME_MS);
+		const stopRechecking = everyBlock(() => void this.#recheckWaiting(flow, account));
 		try {
 			return await new Promise<boolean>((settle) => (this.#resolveGate = settle));
 		} finally {

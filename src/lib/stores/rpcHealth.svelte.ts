@@ -12,6 +12,7 @@ import {
 	subscribeRpcFailures
 } from '#lib/internals/web3/rpcStatus.js';
 import { poll } from '#lib/utils/reactive/poll.js';
+import { driveBlockClock } from '#lib/utils/reactive/blockClock.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
 
@@ -66,6 +67,9 @@ class RpcHealthStore {
 	startAutoRefresh(): () => void {
 		// Check immediately
 		this.checkRpcHealth();
+		// SPIKE: the block clock reads the block number on its beat. Its answer
+		// spares this store's own check, as any read's does
+		const undoClock = driveBlockClock(() => getBlockNumber(wagmiConfig));
 
 		const stopAnswers = subscribeRpcAnswers(() => {
 			if (!this.isDown) return;
@@ -86,6 +90,7 @@ class RpcHealthStore {
 
 		// Return cleanup function
 		return () => {
+			undoClock();
 			stopAnswers();
 			stopFailures();
 			stopPolling();

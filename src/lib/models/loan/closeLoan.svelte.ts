@@ -16,8 +16,7 @@ import type {
 import { toFloat } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
 import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
-import { poll } from '#lib/utils/reactive/poll.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { everyBlock } from '#lib/utils/reactive/blockClock.js';
 import { GAS_DEPOSIT_ETH } from '../account/balanceChecks.js';
 import { readBoldBalance, walletBoldBalance } from '../account/balances.svelte.js';
 import { isWethBranch } from '../facts/deployment.js';
@@ -203,11 +202,11 @@ export class CloseLoanForm extends LoanTab {
 	constructor(scope: () => LoanScope) {
 		super(scope);
 		$effect(() =>
-			poll(() => {
+			everyBlock(() => {
 				this.#latestTrove.refresh();
 				this.#quote.refresh();
 				this.boldBalance.refresh();
-			}, BLOCK_TIME_MS)
+			})
 		);
 	}
 

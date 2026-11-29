@@ -7,8 +7,7 @@
 
 import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
 import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
-import { poll } from '#lib/utils/reactive/poll.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { everyBlock } from '#lib/utils/reactive/blockClock.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 
@@ -57,7 +56,7 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 			},
 			{ label: 'quote the leverage swap', debounce: true }
 		);
-		$effect(() => poll(() => this.#value.refresh(), BLOCK_TIME_MS));
+		$effect(() => everyBlock(() => this.#value.refresh()));
 		$effect(() =>
 			onInvalidate('quotes', () => {
 				this.#moved = this.#value.current;

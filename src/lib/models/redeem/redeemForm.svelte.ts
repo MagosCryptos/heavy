@@ -14,8 +14,7 @@ import {
 	redemptionRateToPercent,
 	simulationFor
 } from '#lib/internals/protocol/rules.js';
-import { poll } from '#lib/utils/reactive/poll.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { everyBlock } from '#lib/utils/reactive/blockClock.js';
 import { RedeemAmount } from './redeemAmount.svelte.js';
 import { RedemptionSimulator } from './redemptionSimulator.svelte.js';
 
@@ -59,10 +58,10 @@ export class RedeemForm {
 
 	constructor() {
 		$effect(() =>
-			poll(() => {
+			everyBlock(() => {
 				this.simulator.refresh();
 				this.input.balance.refresh();
-			}, BLOCK_TIME_MS)
+			})
 		);
 	}
 

@@ -6,8 +6,7 @@ import {
 	type TrovesByAccountResponse
 } from '#lib/internals/graphql/index.js';
 import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
-import { poll } from '#lib/utils/reactive/poll.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { everyBlock } from '#lib/utils/reactive/blockClock.js';
 import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
 import type { Address, BranchId, Loan } from '#lib/types/index.js';
 import { findOwnerTroves, type OwnerTrove } from '#lib/internals/troves/chainIndex.js';
@@ -310,7 +309,7 @@ class TrovesStore {
 	 * Returns the stop.
 	 */
 	watchLiveData(): () => void {
-		return poll(() => void this.fetchLiveData(), BLOCK_TIME_MS);
+		return everyBlock(() => void this.fetchLiveData());
 	}
 
 	/**

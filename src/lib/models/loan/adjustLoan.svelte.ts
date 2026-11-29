@@ -26,8 +26,7 @@ import {
 	riskAllowsSubmit
 } from './positionChecks.js';
 import { predictedUpfrontFee } from './upfrontFee.svelte.js';
-import { poll } from '#lib/utils/reactive/poll.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { everyBlock } from '#lib/utils/reactive/blockClock.js';
 
 const MIN_DEBT_WEI = parseEther(String(MIN_DEBT_BOLD));
 
@@ -166,10 +165,10 @@ export class AdjustLoanForm extends LoanTab {
 		// app), and a refusal on it would stand until the page was left: read
 		// it again each block, as the Close Loan tab does
 		$effect(() =>
-			poll(() => {
+			everyBlock(() => {
 				this.#collateralBalance.refresh();
 				this.#boldBalance.refresh();
-			}, BLOCK_TIME_MS)
+			})
 		);
 	}
 

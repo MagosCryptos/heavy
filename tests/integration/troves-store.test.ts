@@ -5,7 +5,6 @@ import { graphQuery } from '#lib/internals/graphql/index.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
 import type { Trove, TrovesByAccountResponse } from '#lib/internals/graphql/index.js';
 import { parse, print } from 'graphql';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 // Mock the graphql client
 vi.mock('#lib/internals/graphql/index.js', async (importOriginal) => {
@@ -44,14 +43,17 @@ const mockFindTroveById = vi.fn();
 vi.mock('#lib/internals/troves/lookup.js', () => ({
 	findTroveById: (...args: unknown[]) => mockFindTroveById(...args)
 }));
-// The live figures' re-read, ticked by hand
-const polls: { tick: () => void; intervalMs: number; stop: ReturnType<typeof vi.fn> }[] = [];
-vi.mock('#lib/utils/reactive/poll.js', () => ({
-	poll: (tick: () => void, intervalMs: number) => {
+// No timer of its own runs: a test ticks the block clock by hand
+vi.mock('#lib/utils/reactive/poll.js', () => ({ poll: () => vi.fn() }));
+// SPIKE: what is read once a block is on the block clock's beat
+const blockTicks: { tick: () => void; stop: ReturnType<typeof vi.fn> }[] = [];
+vi.mock('#lib/utils/reactive/blockClock.js', () => ({
+	everyBlock: (tick: () => void) => {
 		const stop = vi.fn();
-		polls.push({ tick, intervalMs, stop });
+		blockTicks.push({ tick, stop });
 		return stop;
-	}
+	},
+	driveBlockClock: () => () => {}
 }));
 
 function latestTroveData(entireDebt: bigint, entireColl: bigint) {
@@ -403,8 +405,7 @@ describe('TrovesStore', () => {
 			await loadLoans([mockTrove]);
 
 			const stop = troves.watchLiveData();
-			const watched = polls.at(-1)!;
-			expect(watched.intervalMs).toBe(BLOCK_TIME_MS);
+			const watched = blockTicks.at(-1)!;
 
 			// Redeemed meanwhile
 			mockGetLatestTroveData.mockResolvedValue(
@@ -426,7 +427,7 @@ describe('TrovesStore', () => {
 			);
 			await loadLoans([mockTrove]);
 			const stop = troves.watchLiveData();
-			const watched = polls.at(-1)!;
+			const watched = blockTicks.at(-1)!;
 			mockGetLatestTroveData.mockClear();
 			let land!: () => void;
 			mockGetLatestTroveData.mockReturnValueOnce(
@@ -1012,7 +1013,7 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 
 		troves.watchLiveData();
 		mockGetLatestTroveData.mockResolvedValue(latestTroveData(7000n * 10n ** 18n, 3n * 10n ** 18n));
-		polls.at(-1)!.tick();
+		blockTicks.at(-1)!.tick();
 
 		await vi.waitFor(() => expect(troves.activeTroves[0]!.debt).toBe(7000n * 10n ** 18n));
 	});
