@@ -15,8 +15,6 @@ const BOLD_BALANCE = 10_000n * WAD;
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockRefreshDeposits: ReturnType<typeof vi.fn>;
-let mockKeepDepositsFresh: ReturnType<typeof vi.fn>;
-let mockStopWatching: ReturnType<typeof vi.fn>;
 let mockGoto: ReturnType<typeof vi.fn>;
 let mockReadBoldBalance: ReturnType<typeof vi.fn>;
 let poolParam: string;
@@ -83,8 +81,6 @@ beforeEach(() => {
 
 	mockStartFlow = vi.fn().mockResolvedValue(true);
 	mockRefreshDeposits = vi.fn();
-	mockStopWatching = vi.fn();
-	mockKeepDepositsFresh = vi.fn(() => mockStopWatching);
 	mockGoto = vi.fn();
 	mockReadBoldBalance = vi.fn().mockResolvedValue(BOLD_BALANCE);
 	poolParam = 'eth';
@@ -119,8 +115,7 @@ beforeEach(() => {
 					get earnError() {
 						return earnError;
 					},
-					refresh: mockRefreshDeposits,
-					keepFresh: mockKeepDepositsFresh
+					refresh: mockRefreshDeposits
 				},
 				liquityStats: { refresh: vi.fn(), getSpApy: () => null },
 				pools: { previewChange: mockPreviewChange }
@@ -141,25 +136,6 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup?.();
 	vi.resetModules();
-});
-
-describe('earn pool page: the deposit while it is open', () => {
-	// A liquidation against the pool, someone else's transaction, stayed off
-	// screen until the page was left (how often is the positions store's,
-	// positions-store.test.ts)
-	it(
-		'watches the deposits while it is open, and stops when it is left',
-		async () => {
-			await mountPage();
-			await settle();
-			expect(mockKeepDepositsFresh).toHaveBeenCalledTimes(1);
-			expect(mockStopWatching).not.toHaveBeenCalled();
-
-			cleanup?.();
-			expect(mockStopWatching).toHaveBeenCalledTimes(1);
-		},
-		MOUNT_TEST_TIMEOUT
-	);
 });
 
 describe('earn pool page: deposit amount', () => {
@@ -249,7 +225,7 @@ describe('earn pool page: deposit amount', () => {
 			await settle();
 
 			expect(depositInput(target).value).toBe('100');
-			expect(mockRefreshDeposits).toHaveBeenCalledTimes(1); // the mount's
+			expect(mockRefreshDeposits).not.toHaveBeenCalled();
 
 			// Retry succeeds: the context runs the callback the page passed
 			await landFlow(mockStartFlow.mock.calls[0]);

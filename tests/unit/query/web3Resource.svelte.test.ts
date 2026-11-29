@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { invalidate, Web3Resource } from '#lib/query/index.js';
-import type { KeyedRead, Web3ResourceOptions } from '#lib/query/web3Resource.svelte.js';
+import type { KeyedRead } from '#lib/query/index.js';
+import type { Web3ResourceOptions } from '#lib/query/web3Resource.svelte.js';
 import { INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 
 // A read that the test settles by hand, to control the order responses land in.

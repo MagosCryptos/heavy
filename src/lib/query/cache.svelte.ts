@@ -94,6 +94,20 @@ export type Outcome<T> =
 	| { status: 'dropped' }
 	| { status: 'superseded' };
 
+/** What a value form hands back for how its ask ended: the value, or a rejection that says why there is none */
+export function valueOf<T>(outcome: Outcome<T>, label: string): T {
+	switch (outcome.status) {
+		case 'landed':
+			return outcome.value;
+		case 'failed':
+			throw outcome.error;
+		case 'superseded':
+			throw new Error(`Failed to ${label}: asked something else meanwhile`);
+		case 'dropped':
+			throw new Error(`Failed to ${label}: forgotten meanwhile`);
+	}
+}
+
 /** What is asked of a key: how to read it, for what input, and under whose rules */
 export interface Ask<T> {
 	read: (previous: T | null, context: ReadContext) => Promise<T>;
@@ -158,6 +172,8 @@ export class Entry<T> {
 	loading = $state.raw(false);
 	/** How many times it has changed hands: a read settled, or it was emptied */
 	settles = $state.raw(0);
+	/** The count of invalidations when the read of `value` began: lower than the count now, a transaction has landed since */
+	asOf = 0;
 
 	readonly key: QueryKey;
 	readonly #hash: string;
@@ -271,6 +287,7 @@ export class Entry<T> {
 		this.#dropRetry();
 		const held = ask.share ? shareEqual(this.value, value) : value;
 		this.value = held;
+		this.asOf = reading.invalidations;
 		this.updatedAt = Date.now();
 		this.failure = null;
 		this.loading = false;

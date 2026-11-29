@@ -38,6 +38,11 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 const readEarnPositions = vi.fn();
 vi.mock('#lib/internals/earn/positions.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/earn/positions.js')>()),
+	// The deposits as a value to hold, read through the reader this file replaces
+	earnPositionsOf: (account: string) => ({
+		key: ['earnPositions', account],
+		read: () => readEarnPositions(account)
+	}),
 	readEarnPositions: (...args: unknown[]) => readEarnPositions(...args)
 }));
 const getSboldPosition = vi.fn();

@@ -9,12 +9,9 @@ import type { StoresMock } from '../../mocks/storesMock.js';
  */
 
 const A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as const;
-const B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
 
 let wallet: ReturnType<typeof createReactiveWallet>;
 let refreshDeposits: ReturnType<typeof vi.fn>;
-let keepDepositsFresh: ReturnType<typeof vi.fn>;
-let stopWatching: ReturnType<typeof vi.fn>;
 let earnError: Error | null;
 let cleanup: (() => void) | null = null;
 
@@ -44,8 +41,6 @@ describe('earn overview: deposits follow the account', () => {
 		const { createReactiveWallet } = await import('../../mocks/reactiveWallet.svelte.js');
 		wallet = createReactiveWallet(A);
 		refreshDeposits = vi.fn();
-		stopWatching = vi.fn();
-		keepDepositsFresh = vi.fn(() => stopWatching);
 		earnError = null;
 		vi.doMock(
 			'#lib/stores/index.js',
@@ -57,7 +52,6 @@ describe('earn overview: deposits follow the account', () => {
 							return earnError;
 						},
 						refresh: refreshDeposits,
-						keepFresh: keepDepositsFresh,
 						getEarnPosition: () => undefined
 					},
 					liquityStats: {
@@ -77,43 +71,6 @@ describe('earn overview: deposits follow the account', () => {
 		cleanup?.();
 		vi.resetModules();
 	});
-
-	it(
-		'fetches the new account deposits on a switch and on a connect',
-		async () => {
-			const flushSync = await mountPage();
-			expect(refreshDeposits).toHaveBeenCalledTimes(1);
-
-			wallet.address = B;
-			flushSync();
-			expect(refreshDeposits).toHaveBeenCalledTimes(2);
-
-			wallet.address = undefined;
-			flushSync();
-			expect(refreshDeposits).toHaveBeenCalledTimes(2);
-
-			wallet.address = A;
-			flushSync();
-			expect(refreshDeposits).toHaveBeenCalledTimes(3);
-		},
-		MOUNT_TEST_TIMEOUT
-	);
-
-	// A liquidation against a pool, someone else's transaction, stayed off the
-	// list until the page was left (how often is the positions store's,
-	// positions-store.test.ts)
-	it(
-		'reads the deposits again while it is open, and stops when it is left',
-		async () => {
-			await mountPage();
-			expect(keepDepositsFresh).toHaveBeenCalledTimes(1);
-			expect(stopWatching).not.toHaveBeenCalled();
-
-			cleanup?.();
-			expect(stopWatching).toHaveBeenCalledTimes(1);
-		},
-		MOUNT_TEST_TIMEOUT
-	);
 
 	// A deposit that couldn't be read looked like no deposit: "—" and "Deposit"
 	it(
@@ -175,7 +132,6 @@ describe('earn overview: the sBOLD card', () => {
 					wallet,
 					positions: {
 						refresh: vi.fn(),
-						keepFresh: () => () => {},
 						getEarnPosition: () => undefined
 					},
 					liquityStats: {
@@ -278,7 +234,6 @@ describe('earn overview: the yBOLD card', () => {
 					wallet,
 					positions: {
 						refresh: vi.fn(),
-						keepFresh: () => () => {},
 						getEarnPosition: () => undefined
 					},
 					liquityStats: {

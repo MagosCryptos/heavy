@@ -10,6 +10,7 @@ import { untrack } from 'svelte';
 import {
 	entryFor,
 	hashKey,
+	valueOf,
 	type Entry,
 	type Holder,
 	type Outcome,
@@ -155,17 +156,7 @@ export abstract class QueryCore<T> implements Holder {
 	protected async valueOf(): Promise<T> {
 		const { label } = this.#rules;
 		if (!this.#target) throw new Error(`Failed to ${label}: nothing is asked for`);
-		const outcome = await this.read();
-		switch (outcome.status) {
-			case 'landed':
-				return outcome.value;
-			case 'failed':
-				throw outcome.error;
-			case 'superseded':
-				throw new Error(`Failed to ${label}: asked something else meanwhile`);
-			case 'dropped':
-				throw new Error(`Failed to ${label}: forgotten meanwhile`);
-		}
+		return valueOf(await this.read(), label);
 	}
 
 	/**

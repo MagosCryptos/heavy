@@ -5,6 +5,16 @@ import { readContracts } from '@wagmi/core';
 import type { Address, EarnPosition } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { requireResults } from '#lib/internals/web3/results.js';
+import type { KeyedRead } from '#lib/query/index.js';
+
+/**
+ * An account's deposits as a value to hold: the key every holder of them
+ * shares (the positions store for the connected account, the account page for
+ * the one it shows), and the read
+ */
+export function earnPositionsOf(account: Address): KeyedRead<EarnPosition[]> {
+	return { key: ['earnPositions', account.toLowerCase()], read: () => readEarnPositions(account) };
+}
 
 /**
  * The account's deposit and gains in each branch's stability pool, zero

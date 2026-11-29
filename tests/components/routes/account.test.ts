@@ -184,7 +184,12 @@ beforeEach(async () => {
 		readAccountTroves: (...args: unknown[]) => readAccountTroves(...args)
 	}));
 	vi.doMock('#lib/internals/earn/positions.js', () => ({
-		readEarnPositions: (...args: unknown[]) => readEarnPositions(...args)
+		readEarnPositions: (...args: unknown[]) => readEarnPositions(...args),
+		// The deposits as a value to hold, read through the reader above
+		earnPositionsOf: (account: string) => ({
+			key: ['earnPositions', account],
+			read: () => readEarnPositions(account)
+		})
 	}));
 	vi.doMock('#lib/internals/governance/userState.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/internals/governance/userState.js')>()),

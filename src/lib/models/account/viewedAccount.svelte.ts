@@ -6,7 +6,7 @@
 // initialisation.
 
 import { BRANCHES, isSboldEnabled } from '#lib/models/facts/deployment.js';
-import { readEarnPositions } from '#lib/internals/earn/positions.js';
+import { earnPositionsOf } from '#lib/internals/earn/positions.js';
 import { readStakingRewards } from '#lib/internals/governance/stakingRewards.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
 import { getSboldPosition } from '#lib/internals/sbold/vault.js';
@@ -54,7 +54,10 @@ export function viewedAccount(account: () => Address | null) {
 	});
 	const deposits = new Web3Resource({
 		label: 'load stability pool deposits',
-		source: () => forAccount('earnPositions', readEarnPositions)
+		source: () => {
+			const shown = account();
+			return shown ? earnPositionsOf(shown) : null;
+		}
 	});
 
 	return {

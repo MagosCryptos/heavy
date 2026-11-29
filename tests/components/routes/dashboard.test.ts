@@ -54,8 +54,6 @@ let airdropOn = false;
 let fetchAirdropVaults: ReturnType<typeof vi.fn>;
 let stopWatching: ReturnType<typeof vi.fn<() => void>>;
 let keepLiveFresh: ReturnType<typeof vi.fn<() => () => void>>;
-let stopWatchingDeposits: ReturnType<typeof vi.fn<() => void>>;
-let keepDepositsFresh: ReturnType<typeof vi.fn<() => () => void>>;
 let earnPositions: EarnPosition[] = [];
 let cleanup: (() => void) | null = null;
 
@@ -115,8 +113,6 @@ beforeEach(() => {
 	bracketsLoading = false;
 	stopWatching = vi.fn<() => void>();
 	keepLiveFresh = vi.fn<() => () => void>(() => stopWatching);
-	stopWatchingDeposits = vi.fn<() => void>();
-	keepDepositsFresh = vi.fn<() => () => void>(() => stopWatchingDeposits);
 	earnPositions = [];
 
 	airdropOn = false;
@@ -145,9 +141,7 @@ beforeEach(() => {
 						return earnPositions;
 					},
 					earnLoading: false,
-					refresh: vi.fn(),
-					keepFresh: () => keepDepositsFresh(),
-					clear: vi.fn()
+					refresh: vi.fn()
 				},
 				prices: {
 					loading: false,
@@ -361,22 +355,6 @@ describe('dashboard deposit cards', () => {
 
 			const hovers = [...card!.querySelectorAll('.amount')].map((el) => el.getAttribute('title'));
 			expect(hovers).toEqual(expect.arrayContaining(['1,000.000000000000000007', '0.25']));
-		},
-		MOUNT_TEST_TIMEOUT
-	);
-
-	// A liquidation against a pool, someone else's transaction, stayed off the
-	// cards until the page was left (how often is the positions store's,
-	// positions-store.test.ts)
-	it(
-		'reads the deposits again while it shows them, and stops when it is left',
-		async () => {
-			await mountPage();
-			expect(keepDepositsFresh).toHaveBeenCalledTimes(1);
-			expect(stopWatchingDeposits).not.toHaveBeenCalled();
-
-			cleanup?.();
-			expect(stopWatchingDeposits).toHaveBeenCalledTimes(1);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

@@ -74,13 +74,8 @@
 	// deposits on screen after a switch, and showed none after a connect.
 	$effect(() => {
 		if (!wallet.address) return;
-		positions.refresh();
 		if (showSbold) sbold.refreshPosition();
 	});
-
-	// And change while the page is open: a liquidation against a pool takes
-	// part of each deposit
-	$effect(() => positions.keepFresh());
 </script>
 
 <Screen title="Earn Rewards" subtitle="Deposit BOLD to earn liquidation rewards and yield">

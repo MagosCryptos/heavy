@@ -1,23 +1,23 @@
-import type { Address, CollateralSymbol, EarnPosition } from '#lib/types/index.js';
+import type { CollateralSymbol, EarnPosition } from '#lib/types/index.js';
 import { wallet } from './wallet.svelte.js';
-import { Web3Query } from '#lib/query/index.js';
-import { readEarnPositions } from '#lib/internals/earn/positions.js';
-import { registerAccountStore } from './accountStores.js';
+import { Web3Value } from '#lib/query/index.js';
+import { earnPositionsOf } from '#lib/internals/earn/positions.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 const NO_POSITIONS: EarnPosition[] = [];
 
 // Svelte 5 runes-based positions store
 class PositionsStore {
-	// Earn positions (Stability Pool deposits), of the account fetched last. A
-	// read that lands for an account the wallet has left is not shown as the
-	// new one's: the value is keyed by the account.
-	#earn = new Web3Query<EarnPosition[], Address>({
-		key: ['earnPositions'],
-		argKey: (account) => account.toLowerCase(),
-		read: (_previous, account) => readEarnPositions(account),
+	// The connected account's earn positions (Stability Pool deposits), read
+	// while a page shows them and again once a block: a liquidation against a
+	// pool, someone else's transaction, takes part of each deposit and adds to
+	// its gains. Keyed by the account, so another account's are never shown as
+	// this one's, and with none connected there are none.
+	#earn = new Web3Value<EarnPosition[]>({
 		label: 'fetch earn positions',
-		// A transaction changed the account's deposits: read them again if they were read
+		source: () => (wallet.address ? earnPositionsOf(wallet.address) : null),
+		every: BLOCK_TIME_MS,
+		// A transaction changed the account's deposits
 		invalidatedBy: 'earn'
 	});
 
@@ -30,22 +30,9 @@ class PositionsStore {
 	);
 	earnError = $derived(this.#earn.error);
 
-	/** Read the connected account's deposits again, without waiting; with none connected, forget them */
+	/** Read the connected account's deposits again, without waiting: the alert's Retry */
 	refresh(): void {
-		const address = wallet.address;
-		if (address) this.#earn.refresh(address);
-		else this.#earn.forget();
-	}
-
-	/**
-	 * Read the deposits again once a block while a pool's page shows them: a
-	 * liquidation against the pool, someone else's transaction, takes part of
-	 * each deposit and adds to its gains, and stayed off screen until the page
-	 * was left. Polls the account the last refresh named, and nothing before
-	 * one has. Returns the stop.
-	 */
-	keepFresh(): () => void {
-		return this.#earn.keepFresh(BLOCK_TIME_MS);
+		this.#earn.refresh();
 	}
 
 	/**
@@ -54,15 +41,7 @@ class PositionsStore {
 	getEarnPosition(symbol: CollateralSymbol): EarnPosition | undefined {
 		return this.earnPositions.find((p) => p.symbol === symbol);
 	}
-
-	/**
-	 * Clear all positions (e.g., on disconnect)
-	 */
-	clear() {
-		this.#earn.forget();
-	}
 }
 
 // Export singleton instance
 export const positions = new PositionsStore();
-registerAccountStore(positions, () => positions.clear());

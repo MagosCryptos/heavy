@@ -59,16 +59,6 @@
 		liquityStats.refresh();
 	});
 
-	// The user's stability-pool positions do depend on the wallet.
-	$effect(() => {
-		if (wallet.isConnected && wallet.address) {
-			positions.refresh();
-		}
-	});
-	// And change while the page is open: a liquidation against the pool takes
-	// part of the deposit and adds to its gains
-	$effect(() => positions.keepFresh());
-
 	let activeTab = $state('deposit');
 	const panelId = $props.id();
 	let depositAmount = $state('');

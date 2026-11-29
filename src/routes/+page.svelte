@@ -38,10 +38,8 @@
 	// Fetch user positions when wallet connects
 	$effect(() => {
 		if (wallet.isConnected && wallet.address) {
-			positions.refresh();
 			troves.refresh(wallet.address);
 		} else {
-			positions.clear();
 			troves.clear();
 		}
 	});
@@ -50,8 +48,6 @@
 	$effect(() => {
 		if (wallet.address) return troves.keepLiveFresh();
 	});
-	// as the deposits are: a liquidation against a pool takes part of each
-	$effect(() => positions.keepFresh());
 
 	// Map troves to borrow position cards. Without a price, LTV and risk show
 	// as unknown rather than as 0% and a guess.

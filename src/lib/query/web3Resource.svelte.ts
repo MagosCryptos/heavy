@@ -4,23 +4,10 @@
 // that changes it. A store's value is a Web3Query.
 
 import { untrack } from 'svelte';
-import type { QueryKey, ReadContext } from './cache.svelte.js';
 import { QueryCore } from './core.svelte.js';
+import type { KeyedRead } from './web3Value.svelte.js';
 import { onInvalidate, type DataTag } from './invalidation.js';
 import { INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
-
-/**
- * What a component's value is read for, named as a key, and how to read it.
- * `previous` is the last value read for this key (null before the first),
- * never another key's. `signal` is aborted when the read is replaced, past
- * its deadline, or no longer shown by anything, for a read that can stop
- * (ReadContext). T is what the read returns, null included (no sBOLD
- * deposit), not what `previous` is.
- */
-export interface KeyedRead<T> {
-	key: QueryKey;
-	read: (previous: NoInfer<T> | null, context: ReadContext) => Promise<T>;
-}
 
 export interface Web3ResourceOptions<T> {
 	/** What a failure is logged as, `Failed to <label>:`, and the message of an `error` that was not an Error */
@@ -144,7 +131,7 @@ export class Web3Resource<T> extends QueryCore<T> {
 	#follow(wanted: KeyedRead<T> | null): boolean {
 		const changed = this.select(
 			wanted && {
-				key: ['resource', ...wanted.key],
+				key: wanted.key,
 				read: (previous, context) => wanted.read(previous, context),
 				forgetUnshown: this.#options.forgetUnshown
 			}

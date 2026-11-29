@@ -61,7 +61,17 @@ vi.mock('#lib/internals/troves/chainIndex.js', async (importOriginal) => ({
 	findOwnerTroves: vi.fn(hold('chain'))
 }));
 vi.mock('#lib/internals/troves/unindexed.js', () => ({ findUnindexed: vi.fn(hold('unindexed')) }));
-vi.mock('#lib/internals/earn/positions.js', () => ({ readEarnPositions: vi.fn(hold('earn')) }));
+vi.mock('#lib/internals/earn/positions.js', () => {
+	const readEarnPositions = vi.fn(hold('earn'));
+	return {
+		readEarnPositions,
+		// The deposits as a value to hold, read through the reader above
+		earnPositionsOf: (account: string) => ({
+			key: ['earnPositions', account],
+			read: () => readEarnPositions()
+		})
+	};
+});
 vi.mock('#lib/internals/governance/userState.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/governance/userState.js')>()),
 	readGovernanceUserState: vi.fn(hold('governance'))
