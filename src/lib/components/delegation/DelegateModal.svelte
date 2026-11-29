@@ -19,6 +19,11 @@
 	// Search state
 	let searchValue = $state('');
 
+	// The list as it opens: read again if the read as the app loaded failed
+	$effect(() => {
+		if (visible) delegates.ensureLoaded();
+	});
+
 	// Get known delegates for this branch
 	const knownDelegatesForBranch = $derived(delegates.getKnownDelegatesForBranch(branchId));
 

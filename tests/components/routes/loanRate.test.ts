@@ -205,7 +205,8 @@ describe('loan rate page', () => {
 							{ groupName: 'Steady', strategy: { address: DELEGATE_ADDRESS, name: '' } }
 						],
 						readDelegates: vi.fn().mockResolvedValue([delegate]),
-						readDelegate: vi.fn().mockResolvedValue(delegate)
+						readDelegate: vi.fn().mockResolvedValue(delegate),
+						ensureLoaded: vi.fn()
 					}
 				}) satisfies StoresMock
 		);
@@ -293,6 +294,26 @@ describe('loan rate page', () => {
 					flowId: 'setBatchManager',
 					batchManager: DELEGATE_ADDRESS
 				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// The list's one read, as the app loads, could fail and leave the
+		// picker saying so until a reload
+		it(
+			'asks for the delegates list as the picker opens',
+			async () => {
+				const target = await mountPage(makeTrove());
+				await settle();
+				const { delegates } = await import('#lib/stores/index.js');
+				expect(delegates.ensureLoaded).not.toHaveBeenCalled();
+
+				clickButton(target, 'Delegate');
+				await tick();
+				clickButton(target, 'Choose a delegate');
+				await settle();
+
+				expect(delegates.ensureLoaded).toHaveBeenCalled();
 			},
 			MOUNT_TEST_TIMEOUT
 		);

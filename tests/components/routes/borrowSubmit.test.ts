@@ -155,6 +155,7 @@ describe('borrow form: typed amounts to calldata', () => {
 					delegates: {
 						knownDelegatesLoading: false,
 						knownDelegatesError: null,
+						ensureLoaded: vi.fn(),
 						getKnownDelegatesForBranch: () => [
 							{ groupName: 'Steady', strategy: { address: DELEGATE_ADDRESS, name: '' } }
 						],

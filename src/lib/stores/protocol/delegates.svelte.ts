@@ -28,6 +28,15 @@ class DelegatesStore {
 	}
 
 	/**
+	 * Read the list unless it is held, without waiting: the delegate picker
+	 * calls it as it opens, so a read that failed before (the one as the stores
+	 * load) is read again, not shown as an error until a reload
+	 */
+	ensureLoaded(): void {
+		if (KNOWN_DELEGATES_URL) this.#known.ensureLoaded();
+	}
+
+	/**
 	 * Get known delegates filtered by branch
 	 */
 	getKnownDelegatesForBranch(branchId: BranchId): Array<{

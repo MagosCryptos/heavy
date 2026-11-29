@@ -249,6 +249,41 @@ describe('DelegatesStore Integration', () => {
 			expect(delegates.knownDelegates).toBe(null);
 		});
 
+		// The delegate picker asks as it opens: the error stayed until a reload
+		it('reads the list again when asked after its read failed', async () => {
+			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
+			mockFetch.mockRejectedValueOnce(new Error('Network error'));
+			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			await settled();
+			expect(delegates.knownDelegatesError).toBe('Network error');
+
+			mockFetch.mockResolvedValueOnce({
+				ok: true,
+				json: () => Promise.resolve(mockKnownDelegatesData)
+			});
+			delegates.ensureLoaded();
+			await settled();
+
+			expect(delegates.knownDelegatesError).toBe(null);
+			expect(delegates.knownDelegates).not.toBeNull();
+		});
+
+		it('reads nothing when asked once the list is held', async () => {
+			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
+			mockFetch.mockResolvedValueOnce({
+				ok: true,
+				json: () => Promise.resolve(mockKnownDelegatesData)
+			});
+			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			await settled();
+			expect(delegates.knownDelegates).not.toBeNull();
+
+			delegates.ensureLoaded();
+			await settled();
+
+			expect(mockFetch).toHaveBeenCalledTimes(1);
+		});
+
 		it('handles non-Error exceptions', async () => {
 			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
 			mockFetch.mockRejectedValueOnce('string error');
