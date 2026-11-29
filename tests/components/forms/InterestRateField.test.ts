@@ -6,14 +6,13 @@ import InterestRateField from '#lib/components/forms/InterestRateField.svelte';
 const { statsMock } = vi.hoisted(() => ({
 	statsMock: {
 		fetchStats: vi.fn(),
+		ensureLoaded: vi.fn(),
 		getDebtInFront: vi.fn(),
 		hasBrackets: false,
 		getAverageInterestRate: vi.fn(),
 		getRateChartData: vi.fn(),
-		// The field decides whether to fetch from these rather than from a
-		// local "already tried" flag, so they have to be present on the mock.
+		// The Retry button reads these
 		bracketsLoading: false,
-		bracketsUpdated: null as Date | null,
 		bracketsError: null as Error | null
 	}
 }));
@@ -24,12 +23,12 @@ const WAD = 10n ** 18n;
 describe('InterestRateField', () => {
 	beforeEach(() => {
 		statsMock.fetchStats.mockReset();
+		statsMock.ensureLoaded.mockReset();
 		statsMock.getDebtInFront.mockReset().mockReturnValue(null);
 		statsMock.hasBrackets = false;
 		statsMock.getAverageInterestRate.mockReset().mockReturnValue(null);
 		statsMock.getRateChartData.mockReset().mockReturnValue([]);
 		statsMock.bracketsLoading = false;
-		statsMock.bracketsUpdated = null;
 		statsMock.bracketsError = null;
 	});
 
@@ -162,7 +161,7 @@ describe('InterestRateField', () => {
 		});
 		flushSync();
 		// Nothing to fetch: the brackets are there
-		expect(statsMock.fetchStats).not.toHaveBeenCalled();
+		expect(statsMock.ensureLoaded).not.toHaveBeenCalled();
 
 		expect(target.querySelector('.risk-badge.medium')?.textContent?.trim()).toBe(
 			'Medium redemption risk'
@@ -230,42 +229,8 @@ describe('InterestRateField', () => {
 		expect(target.querySelector('.avg-button')).toBeFalsy();
 		// No debt + no brackets => no readouts => static hint shows.
 		expect(target.querySelector('.hint')).toBeTruthy();
-		// Triggered a single stats fetch to try to populate the brackets.
-		expect(statsMock.fetchStats).toHaveBeenCalledTimes(1);
-
-		unmount(component);
-	});
-
-	it('does not refetch while a stats fetch is already in flight', () => {
-		statsMock.getDebtInFront.mockReturnValue(null);
-		statsMock.bracketsLoading = true;
-
-		const target = document.createElement('div');
-		const component = mount(InterestRateField, {
-			target,
-			props: { value: '5.5', mode: 'manual', branchId: 0 }
-		});
-		flushSync();
-
-		expect(statsMock.fetchStats).not.toHaveBeenCalled();
-
-		unmount(component);
-	});
-
-	it('does not refetch when a previous fetch already succeeded', () => {
-		// Brackets genuinely empty for this branch, but the store has loaded —
-		// there is nothing to gain from asking again.
-		statsMock.getDebtInFront.mockReturnValue(null);
-		statsMock.bracketsUpdated = new Date();
-
-		const target = document.createElement('div');
-		const component = mount(InterestRateField, {
-			target,
-			props: { value: '5.5', mode: 'manual', branchId: 0 }
-		});
-		flushSync();
-
-		expect(statsMock.fetchStats).not.toHaveBeenCalled();
+		// Asked the store, once, for the brackets it lacks
+		expect(statsMock.ensureLoaded).toHaveBeenCalledTimes(1);
 
 		unmount(component);
 	});
@@ -284,7 +249,9 @@ describe('InterestRateField', () => {
 		});
 		flushSync();
 
-		// Does not hammer the failing endpoint on mount...
+		// Asks once on mount (the store reads a failure again; the ask is
+		// untracked, so it can't loop)...
+		expect(statsMock.ensureLoaded).toHaveBeenCalledTimes(1);
 		expect(statsMock.fetchStats).not.toHaveBeenCalled();
 		// ...but says so, rather than degrading silently.
 		const error = target.querySelector('.stats-error');

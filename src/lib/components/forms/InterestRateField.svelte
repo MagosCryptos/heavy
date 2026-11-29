@@ -56,24 +56,11 @@
 
 	// Interest-rate brackets back the risk pill, the BOLD/year line and the
 	// "redeemable before you" line. Borrow & multiply don't fetch protocol stats
-	// themselves (only the dashboard does), so kick one off when they're missing.
-	//
-	// Gated on the store's own state rather than a local "already tried" latch.
-	// The latch was set before the request resolved and never cleared, so one
-	// failed fetch — or running with no subgraph configured — left every readout
-	// silently absent for the life of the page, with no error and no way to try
-	// again. fetchStats() clears `bracketsError` as it starts, so the retry button below
-	// re-enters this cleanly.
+	// themselves (only the dashboard does), so a field that lacks them asks,
+	// once: the ask is untracked, so a failure doesn't ask again (Retry does).
 	const bracketsMissing = $derived(branchId !== undefined && !protocolStats.hasBrackets);
 	$effect(() => {
-		if (!bracketsMissing) return;
-		if (
-			protocolStats.bracketsLoading ||
-			protocolStats.bracketsUpdated ||
-			protocolStats.bracketsError
-		)
-			return;
-		protocolStats.fetchStats();
+		if (bracketsMissing) void protocolStats.ensureLoaded();
 	});
 
 	// Shown only when it is the reason the readouts are missing — a failed

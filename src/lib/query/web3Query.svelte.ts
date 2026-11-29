@@ -114,6 +114,19 @@ export class Web3Query<T, A = never> extends QueryCore<T> {
 	}
 
 	/**
+	 * Read it unless a value is held (one read and still standing, null
+	 * included), for a page that shows a value nobody else may have read yet.
+	 * A read in progress is joined, and a failure is read again, unless a
+	 * retry is set for it (`retry`), which keeps its own schedule. Untracked,
+	 * so an effect that calls it runs once, not again as a read lands or fails.
+	 */
+	ensureLoaded(): Promise<void> {
+		return untrack(() =>
+			this.updatedAt !== null || this.retrying ? Promise.resolve() : this.refresh()
+		);
+	}
+
+	/**
 	 * Read the value for `arg` (an account; the rows a check is for), which
 	 * `current` shows from now on: with an `argKey`, nothing of the one before.
 	 * A read in progress for the same answers it, as for `refresh`.

@@ -81,7 +81,6 @@ class ProtocolStatsStore {
 	// The brackets' read, which the rate readouts wait on
 	bracketsLoading = $derived(this.#brackets.loading);
 	bracketsError = $derived(this.#brackets.error);
-	bracketsUpdated = $derived(this.#brackets.updatedAt);
 
 	// The branch figures' read, which the dashboard's totals wait on
 	figuresLoading = $derived(this.#figures.loading);
@@ -137,6 +136,11 @@ class ProtocolStatsStore {
 	/** Read the brackets and the branch figures, each landing or failing on its own */
 	async fetchStats(): Promise<void> {
 		await Promise.all([this.#brackets.refresh(), this.#figures.refresh()]);
+	}
+
+	/** Read whichever of the two isn't held yet, for a page the dashboard didn't load them for */
+	async ensureLoaded(): Promise<void> {
+		await Promise.all([this.#brackets.ensureLoaded(), this.#figures.ensureLoaded()]);
 	}
 
 	/**

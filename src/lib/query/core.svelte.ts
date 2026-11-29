@@ -153,6 +153,11 @@ export abstract class QueryCore<T> {
 		return this.#target;
 	}
 
+	/** A retry is set for the failure that stands: it will read on its own */
+	protected get retrying(): boolean {
+		return this.#stopRetry !== undefined;
+	}
+
 	/**
 	 * Read this from now on: its value, if held, shows at once, and nothing is
 	 * read until asked. Null reads nothing and shows nothing. Says whether the

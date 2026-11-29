@@ -155,6 +155,7 @@ beforeEach(async () => {
 			totalStake: { lqty: 40n * WAD, offset: 0n },
 			votingPowerShareOf: vi.fn(() => 0.25),
 			fetchTotalStake: vi.fn(),
+			ensureTotalStake: vi.fn(),
 			fetchUserState: vi.fn()
 		}
 	};

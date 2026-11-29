@@ -89,7 +89,6 @@ describe('ProtocolStatsStore', () => {
 			expect(protocolStats.bracketsLoading).toBe(false);
 			expect(protocolStats.figuresLoading).toBe(false);
 			expect(protocolStats.bracketsError).toBe(null);
-			expect(protocolStats.bracketsUpdated).toBe(null);
 		});
 	});
 
@@ -103,7 +102,6 @@ describe('ProtocolStatsStore', () => {
 			expect(graphQuery).toHaveBeenCalledTimes(1);
 			expect(protocolStats.bracketsLoading).toBe(false);
 			expect(protocolStats.figuresLoading).toBe(false);
-			expect(protocolStats.bracketsUpdated).toBeInstanceOf(Date);
 			expect(protocolStats.hasBrackets).toBe(true);
 			expect(protocolStats.stats).not.toBe(null);
 		});
@@ -202,7 +200,6 @@ describe('ProtocolStatsStore', () => {
 			expect(protocolStats.stats).toBe(null);
 			expect(protocolStats.hasBrackets).toBe(false);
 			expect(protocolStats.bracketsError).toBe(null);
-			expect(protocolStats.bracketsUpdated).toBe(null);
 		});
 	});
 });

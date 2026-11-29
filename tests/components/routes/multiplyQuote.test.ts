@@ -159,7 +159,7 @@ describe('multiply form: preview and submit from the quote', () => {
 					safetyMode: { getBranchTotals: () => branchTotals },
 					protocolStats: {
 						bracketsLoading: false,
-						bracketsUpdated: new Date(),
+						ensureLoaded: async () => {},
 						bracketsError: null,
 						getDebtInFront: () => null,
 						getAverageInterestRate: () => null,

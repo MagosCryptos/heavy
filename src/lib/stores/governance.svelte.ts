@@ -220,6 +220,11 @@ class GovernanceStore {
 		await this.#totalStake.refresh();
 	}
 
+	/** Read all staked LQTY unless it is held, for a page that shows a share of it */
+	async ensureTotalStake(): Promise<void> {
+		await this.#totalStake.ensureLoaded();
+	}
+
 	// Fetch governance state from contract
 	async fetchGovernanceState(): Promise<void> {
 		await this.#state.refresh();

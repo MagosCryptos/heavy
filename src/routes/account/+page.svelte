@@ -57,7 +57,7 @@
 	// power, which a stake's share is of
 	onMount(() => {
 		liquityStats.fetchStats();
-		if (!governance.totalStake) governance.fetchTotalStake();
+		void governance.ensureTotalStake();
 	});
 
 	const surplusList = $derived(surplus.current ?? []);

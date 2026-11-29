@@ -145,7 +145,7 @@ describe('borrow form: typed amounts to calldata', () => {
 					safetyMode: { getBranchTotals: () => branchTotals },
 					protocolStats: {
 						bracketsLoading: false,
-						bracketsUpdated: new Date(),
+						ensureLoaded: async () => {},
 						bracketsError: null,
 						getDebtInFront: () => null,
 						getAverageInterestRate: () => null,

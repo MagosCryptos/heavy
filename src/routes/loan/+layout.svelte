@@ -40,9 +40,7 @@
 
 	// Interest-rate brackets feed the redemption-risk badge; the loan page can
 	// be entered directly, so fetch once if the dashboard hasn't.
-	onMount(() => {
-		if (!protocolStats.bracketsUpdated) protocolStats.fetchStats();
-	});
+	onMount(() => void protocolStats.ensureLoaded());
 
 	function openAddedLoan(branchId: BranchId, id: string) {
 		goto(resolve('loan/colldebt/') + `?coll=${branchId}&trove=${id}`);

@@ -348,6 +348,92 @@ describe('Web3Query', () => {
 
 			expect(runs()).toBe(1);
 		});
+
+		it('ensureLoaded does not subscribe the effect to the value', async () => {
+			const { runs } = inEffect((query) => void query.ensureLoaded());
+
+			await settle();
+
+			expect(runs()).toBe(1);
+		});
+
+		// What a field asking on mount must not do: read again at each failure
+		it('ensureLoaded does not subscribe the effect to a failure either', async () => {
+			let runs = 0;
+			const read = vi.fn(() => Promise.reject(new Error('RPC down')));
+			const query = create(read);
+			destroy = $effect.root(() => {
+				$effect(() => {
+					runs++;
+					void query.ensureLoaded();
+				});
+			});
+			flushSync();
+
+			await settle();
+
+			expect(runs).toBe(1);
+			expect(read).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	// For a page that shows a value nobody else may have read yet
+	describe('ensureLoaded', () => {
+		it('reads it when no value is held', async () => {
+			const query = create(() => Promise.resolve(1));
+
+			await query.ensureLoaded();
+
+			expect(query.current).toBe(1);
+		});
+
+		it('reads nothing when a value is held, even one that is null', async () => {
+			const read = vi.fn(() => Promise.resolve(null));
+			const query = create<number | null>(read);
+			await query.refresh();
+
+			await query.ensureLoaded();
+
+			expect(read).toHaveBeenCalledTimes(1);
+		});
+
+		it('joins a read in progress', async () => {
+			const gate = deferred<number>();
+			const read = vi.fn(() => gate.promise);
+			const query = create(read);
+			void query.refresh();
+
+			const ensured = query.ensureLoaded();
+			gate.resolve(2);
+			await ensured;
+
+			expect(read).toHaveBeenCalledTimes(1);
+			expect(query.current).toBe(2);
+		});
+
+		// The retry reads it on its own schedule, waiting longer after each
+		// failure: an ask meanwhile would cut the wait short
+		it('leaves a failure to the retry set for it', async () => {
+			const read = vi.fn().mockRejectedValueOnce(new Error('RPC down')).mockResolvedValueOnce(3);
+			const query = create<number>(read, undefined, { retry: true });
+			await query.refresh();
+
+			await query.ensureLoaded();
+			expect(read).toHaveBeenCalledTimes(1);
+
+			await vi.advanceTimersByTimeAsync(retryDelay(1));
+			expect(query.current).toBe(3);
+		});
+
+		it('reads again after a failure', async () => {
+			const read = vi.fn().mockRejectedValueOnce(new Error('RPC down')).mockResolvedValueOnce(3);
+			const query = create<number>(read);
+			await query.refresh();
+
+			await query.ensureLoaded();
+
+			expect(query.current).toBe(3);
+		});
 	});
 
 	describe('invalidatedBy', () => {

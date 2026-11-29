@@ -131,7 +131,7 @@ describe('/loan: what the layout takes from the URL and the loan', () => {
 					prices: { getPrice: () => 3000, isStale: () => false },
 					shutdown: { isBranchShutdown: () => false },
 					protocolStats: {
-						bracketsUpdated: new Date(),
+						ensureLoaded: async () => {},
 						fetchStats: vi.fn(),
 						getDebtInFront: () => null
 					}

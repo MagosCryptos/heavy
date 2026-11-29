@@ -256,15 +256,18 @@ class LiquityStatsStore {
 	}
 
 	/**
-	 * Fetch the stats unless they are loaded, loading or failed: a failure is
-	 * read again on its own (5, 15, 45 s, then a minute, as a failed derived
-	 * query is). Only the dashboard fetches them on its own; pages that show a
-	 * figure from them call this so a direct visit still gets it. An
-	 * unconfigured URL is not one that fixes itself.
+	 * Fetch the stats unless they are held: a read in progress is joined, and
+	 * a failure is left to its retry (5, 15, 45 s, then a minute), so a page
+	 * that asks meanwhile adds no read. Only the dashboard fetches them on its own;
+	 * pages that show a figure from them call this so a direct visit still
+	 * gets it. An unconfigured URL is not one that fixes itself.
 	 */
 	ensureLoaded(): void {
-		if (this.stats || this.loading || this.error) return;
-		void this.fetchStats();
+		if (!LIQUITY_STATS_URL) {
+			void this.fetchStats();
+			return;
+		}
+		void this.#apiStats.ensureLoaded();
 	}
 
 	/**

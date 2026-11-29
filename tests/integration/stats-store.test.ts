@@ -102,7 +102,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			expect(protocolStats.bracketsLoading).toBe(false);
 			expect(protocolStats.bracketsError).toBe(null);
-			expect(protocolStats.bracketsUpdated).toBe(null);
 		});
 	});
 
@@ -209,19 +208,6 @@ describe('ProtocolStatsStore Integration', () => {
 			expect(protocolStats.bracketsLoading).toBe(false);
 		});
 
-		it('sets lastUpdated after successful fetch', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-
-			const testDate = new Date('2026-01-03T12:00:00Z');
-			vi.setSystemTime(testDate);
-
-			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-
-			await protocolStats.fetchStats();
-
-			expect(protocolStats.bracketsUpdated).toEqual(testDate);
-		});
-
 		it('handles errors gracefully', async () => {
 			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
 
@@ -276,7 +262,6 @@ describe('ProtocolStatsStore Integration', () => {
 
 			expect(protocolStats.stats).toBe(null);
 			expect(protocolStats.bracketsError).toBe(null);
-			expect(protocolStats.bracketsUpdated).toBe(null);
 		});
 
 		it('clears error state', async () => {
