@@ -23,7 +23,7 @@ async function loadStore(stored: string | null) {
 		reloadPage,
 		takeDroppedRpcReason
 	}));
-	return (await import('#lib/stores/dataSources.svelte.js')).dataSources;
+	return (await import('#lib/stores/sources/dataSources.svelte.js')).dataSources;
 }
 
 beforeEach(() => {

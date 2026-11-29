@@ -75,7 +75,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 // The store as the root layout starts it, for a browser that remembers a
 // connection unless a test says otherwise
 async function loadWallet() {
-	const { wallet } = await import('#lib/stores/wallet.svelte.js');
+	const { wallet } = await import('#lib/stores/account/wallet.svelte.js');
 	await wallet.start();
 	return wallet;
 }
@@ -295,7 +295,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('shows a remembered connection as reconnecting while the stack loads', async () => {
 			vi.resetModules();
-			const { wallet } = await import('#lib/stores/wallet.svelte.js');
+			const { wallet } = await import('#lib/stores/account/wallet.svelte.js');
 
 			const started = wallet.start();
 			expect(wallet.isReconnecting).toBe(true);

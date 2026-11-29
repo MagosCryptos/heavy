@@ -43,7 +43,7 @@ describe('TrovesStore account switching', () => {
 			getTroveBatchManager: vi.fn().mockRejectedValue(new Error('no live data'))
 		}));
 
-		vi.doMock('#lib/stores/prices.svelte.js', () => ({
+		vi.doMock('#lib/stores/protocol/prices.svelte.js', () => ({
 			prices: { getRawPrice: () => undefined }
 		}));
 
@@ -60,13 +60,13 @@ describe('TrovesStore account switching', () => {
 	afterEach(() => {
 		vi.doUnmock('#lib/internals/graphql/index.js');
 		vi.doUnmock('#lib/internals/troves/troveData.js');
-		vi.doUnmock('#lib/stores/prices.svelte.js');
+		vi.doUnmock('#lib/stores/protocol/prices.svelte.js');
 		vi.doUnmock('#lib/internals/troves/chainIndex.js');
 		vi.doUnmock('#lib/internals/troves/unindexed.js');
 	});
 
 	it("drops the previous account's troves before the new query resolves", async () => {
-		const { troves } = await import('#lib/stores/troves.svelte.js');
+		const { troves } = await import('#lib/stores/account/troves.svelte.js');
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
 		await troves.fetchTroves(ACCOUNT_A);
@@ -90,7 +90,7 @@ describe('TrovesStore account switching', () => {
 	});
 
 	it("leaves no troves behind when the new account's fetch fails", async () => {
-		const { troves } = await import('#lib/stores/troves.svelte.js');
+		const { troves } = await import('#lib/stores/account/troves.svelte.js');
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
 		await troves.fetchTroves(ACCOUNT_A);
@@ -106,7 +106,7 @@ describe('TrovesStore account switching', () => {
 	});
 
 	it('does not blank a rendered position when refetching the same account', async () => {
-		const { troves } = await import('#lib/stores/troves.svelte.js');
+		const { troves } = await import('#lib/stores/account/troves.svelte.js');
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
 		await troves.fetchTroves(ACCOUNT_A);
@@ -127,7 +127,7 @@ describe('TrovesStore account switching', () => {
 	});
 
 	it('clear() forgets the borrower, so the next fetch starts empty', async () => {
-		const { troves } = await import('#lib/stores/troves.svelte.js');
+		const { troves } = await import('#lib/stores/account/troves.svelte.js');
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
 		await troves.fetchTroves(ACCOUNT_A);

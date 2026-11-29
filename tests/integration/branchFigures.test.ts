@@ -25,7 +25,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 	]
 }));
 
-vi.mock('#lib/stores/prices.svelte.js', () => ({
+vi.mock('#lib/stores/protocol/prices.svelte.js', () => ({
 	prices: { getRawPrice: () => 10n ** 18n }
 }));
 
@@ -50,8 +50,8 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 	});
 
 	it('are one multicall when both stores ask at once', async () => {
-		const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-		const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+		const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
+		const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 		answerWith([5n * E18, 6n * E18, 7n * E18]);
 
 		await Promise.all([protocolStats.fetchStats(), safetyMode.fetchSafetyStatus()]);
@@ -64,8 +64,8 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 	});
 
 	it('are read again by an ask that comes after the first read has landed', async () => {
-		const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-		const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+		const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
+		const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 		answerWith([5n * E18, 6n * E18, 7n * E18]);
 		await safetyMode.fetchSafetyStatus();
 
@@ -78,8 +78,8 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 	});
 
 	it('fail for both stores when the one read fails', async () => {
-		const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-		const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+		const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
+		const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		mockReadContracts.mockRejectedValue(new Error('RPC down'));
 
@@ -92,7 +92,7 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 
 	// A read in progress when a transaction lands began before it
 	it('start over, not join a read in progress, when a transaction changes the branches', async () => {
-		const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+		const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 		const { invalidate } = await import('#lib/query/invalidation.js');
 		answerWith([5n * E18, 6n * E18, 7n * E18]);
 		await safetyMode.fetchSafetyStatus();

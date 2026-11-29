@@ -21,8 +21,8 @@ vi.mock('#lib/query/invalidation.js', async (importOriginal) => ({
 	invalidate: (tags: readonly string[]) => invalidate(tags)
 }));
 
-const { waitingTransactions } = await import('#lib/stores/waitingTransactions.svelte.js');
-const { registeredAccountStores } = await import('#lib/stores/accountStores.js');
+const { waitingTransactions } = await import('#lib/stores/account/waitingTransactions.svelte.js');
+const { registeredAccountStores } = await import('#lib/stores/account/accountStores.js');
 
 beforeEach(() => {
 	waitingTransactions.clear();

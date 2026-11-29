@@ -19,7 +19,7 @@ const mockFetch = vi.fn();
 global.fetch = mockFetch;
 
 // Import after mocks
-import { liquityStats } from '#lib/stores/liquityStats.svelte.js';
+import { liquityStats } from '#lib/stores/protocol/liquityStats.svelte.js';
 import { queryClient } from '#lib/query/cache.js';
 import { retryDelay } from '#lib/utils/timing.js';
 
@@ -376,7 +376,8 @@ describe('LiquityStats Store', () => {
 			vi.useFakeTimers({ toFake: ['Date'] });
 			vi.resetModules();
 			vi.doMock('#lib/internals/web3/env.js', () => ({ LIQUITY_STATS_URL: '' }));
-			const { liquityStats: unconfigured } = await import('#lib/stores/liquityStats.svelte.js');
+			const { liquityStats: unconfigured } =
+				await import('#lib/stores/protocol/liquityStats.svelte.js');
 
 			await unconfigured.fetchStats();
 			vi.advanceTimersByTime(retryDelay(99));

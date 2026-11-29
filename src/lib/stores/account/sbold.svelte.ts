@@ -15,7 +15,7 @@ import {
 } from '#lib/internals/sbold/vault.js';
 import type { Address } from '#lib/types/index.js';
 import { wallet } from './wallet.svelte.js';
-import { liquityStats } from './liquityStats.svelte.js';
+import { liquityStats } from '../protocol/liquityStats.svelte.js';
 import { Web3Query } from '#lib/query/index.js';
 import { registerAccountStore } from './accountStores.js';
 

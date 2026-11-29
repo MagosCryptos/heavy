@@ -92,13 +92,13 @@ describe('ProtocolStatsStore Integration', () => {
 
 	describe('initialization', () => {
 		it('starts with null stats', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			expect(protocolStats.stats).toBe(null);
 		});
 
 		it('starts with correct loading/error state', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			expect(protocolStats.bracketsLoading).toBe(false);
 			expect(protocolStats.bracketsError).toBe(null);
@@ -107,7 +107,7 @@ describe('ProtocolStatsStore Integration', () => {
 
 	describe('fetchStats', () => {
 		it('fetches all data in parallel', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
@@ -119,7 +119,7 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 
 		it('sets stats after successful fetch', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
@@ -130,7 +130,7 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 
 		it("takes each branch's debt from the chain, not from the brackets", async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
@@ -150,7 +150,7 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 
 		it('correctly counts active troves per branch', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
@@ -169,7 +169,7 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 
 		it('calculates totalDebt across all branches', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
@@ -180,7 +180,7 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 
 		it('calculates totalActiveTroves across all branches', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
@@ -191,7 +191,7 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 
 		it('sets loading state during fetch', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			let resolveFirst: (value: unknown) => void;
 			const firstPromise = new Promise((resolve) => {
@@ -209,7 +209,7 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 
 		it('handles errors gracefully', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
 
@@ -221,7 +221,7 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 
 		it('wraps non-Error exceptions', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockRejectedValueOnce('string error');
 
@@ -234,7 +234,7 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 
 		it('clears error on successful fetch', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			// First fetch fails
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Failed'));
@@ -251,7 +251,7 @@ describe('ProtocolStatsStore Integration', () => {
 
 	describe('clear', () => {
 		it('clears all data', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
@@ -265,7 +265,7 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 
 		it('clears error state', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Error'));
 			await protocolStats.fetchStats();
@@ -279,7 +279,7 @@ describe('ProtocolStatsStore Integration', () => {
 
 	describe('edge cases', () => {
 		it('handles empty interest rate brackets', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			const emptyBracketsResponse = { interestRateBrackets: [] };
 
@@ -297,7 +297,7 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 
 		it('handles empty trove counts', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockReadContracts.mockImplementation(chainReads([0n, 0n, 0n]));
 
@@ -310,7 +310,7 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 
 		it('handles very large debt values', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockReadContracts.mockImplementation(
 				chainReads([5n, 3n, 2n], [BigInt('999999999999999999999999999999'), 0n, 0n]) // ~1e30
@@ -323,7 +323,7 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 
 		it('updates stats correctly on subsequent fetches', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			// First fetch
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
@@ -342,7 +342,7 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 
 		it('maintains correct branch order', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
@@ -357,7 +357,7 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 
 		it('handles rapid successive fetches', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValue(mockInterestBracketsResponse);
 
@@ -378,7 +378,7 @@ describe('ProtocolStatsStore Integration', () => {
 		// The brackets and the chain's figures are read apart: a subgraph
 		// answer without brackets leaves the dashboard its debt and counts
 		it("keeps the chain's figures when the subgraph answers without brackets", async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(null);
 
@@ -395,12 +395,12 @@ describe('ProtocolStatsStore Integration', () => {
 
 	describe('getAverageInterestRate', () => {
 		it('returns null before brackets load', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 			expect(protocolStats.getAverageInterestRate(0)).toBe(null);
 		});
 
 		it('returns the debt-weighted mean rate as a percent', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 			await protocolStats.fetchStats();
@@ -416,12 +416,12 @@ describe('ProtocolStatsStore Integration', () => {
 
 	describe('getRateChartData', () => {
 		it('returns null before brackets load', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 			expect(protocolStats.getRateChartData(0)).toBe(null);
 		});
 
 		it('returns the branch brackets ascending by rate (percent)', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 			await protocolStats.fetchStats();
@@ -439,7 +439,7 @@ describe('ProtocolStatsStore Integration', () => {
 
 	describe('hasBrackets', () => {
 		it('is true once the brackets are read, and false before and after clear()', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 			expect(protocolStats.hasBrackets).toBe(false);
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
@@ -453,13 +453,13 @@ describe('ProtocolStatsStore Integration', () => {
 
 	describe('getDebtInFront', () => {
 		it('returns null before brackets load', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			expect(protocolStats.getDebtInFront(0, 5n * 10n ** 16n)).toBe(null);
 		});
 
 		it('sums debt in lower-rate brackets and the branch total', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 			await protocolStats.fetchStats();
@@ -477,7 +477,7 @@ describe('ProtocolStatsStore Integration', () => {
 
 	describe('branch debts', () => {
 		it("reads each branch's entire debt from TroveManager, interest included", async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
@@ -504,7 +504,7 @@ describe('ProtocolStatsStore Integration', () => {
 		// The rate distribution and the debt in front are the subgraph's;
 		// only the displayed totals come from the chain
 		it('still places a rate among the brackets', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
@@ -518,7 +518,7 @@ describe('ProtocolStatsStore Integration', () => {
 		// A debt that couldn't be read is not a debt of 0, and a total over it is
 		// not a total
 		it('leaves a branch whose debt could not be read unknown, without failing the fetch', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockReadContracts.mockImplementation(
 				chainReads([5n, 3n, 2n], [1_502_000n * E18, new Error('rpc down'), 750_500n * E18])
@@ -543,7 +543,7 @@ describe('ProtocolStatsStore Integration', () => {
 		// TroveManager.getTroveIdsCount keeps a trove redeemed into a zombie: 188
 		// shown against 134 active on 2026-11-27. The sorted list drops it.
 		it("counts each branch's active troves from SortedTroves, not TroveIds, which holds the zombies", async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 
@@ -562,7 +562,7 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 
 		it('reports counts far above the old 1000-row query cap', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockReadContracts.mockImplementation(chainReads([4231n, 1180n, 640n]));
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
@@ -576,7 +576,7 @@ describe('ProtocolStatsStore Integration', () => {
 		// A count that couldn't be read is not a count of 0, and a total over it
 		// is not a total
 		it('leaves a branch whose count could not be read unknown, without failing the fetch', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 
 			mockReadContracts.mockImplementation(chainReads([10n, new Error('rpc down'), 5n]));
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
@@ -593,7 +593,7 @@ describe('ProtocolStatsStore Integration', () => {
 
 	describe('invalidation', () => {
 		it('reads the stats again when a transaction changes the branches, once they were read', async () => {
-			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 			const { invalidate } = await import('#lib/query/invalidation.js');
 			mockGraphqlRequest.mockResolvedValue(mockInterestBracketsResponse);
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
@@ -607,7 +607,7 @@ describe('ProtocolStatsStore Integration', () => {
 		});
 
 		it('reads nothing when the stats were never asked for', async () => {
-			await import('#lib/stores/stats.svelte.js');
+			await import('#lib/stores/protocol/stats.svelte.js');
 			const { invalidate } = await import('#lib/query/invalidation.js');
 
 			await invalidate(['branches']);

@@ -25,7 +25,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 }));
 
 async function importStore() {
-	const { chainHead } = await import('#lib/stores/chainHead.svelte.js');
+	const { chainHead } = await import('#lib/stores/sources/chainHead.svelte.js');
 	return chainHead;
 }
 

@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 // Mock wallet store with controllable address
 let mockWalletAddress: `0x${string}` | undefined = undefined;
 
-vi.mock('#lib/stores/wallet.svelte.js', () => ({
+vi.mock('#lib/stores/account/wallet.svelte.js', () => ({
 	wallet: {
 		get address() {
 			return mockWalletAddress;
@@ -15,7 +15,7 @@ vi.mock('#lib/stores/wallet.svelte.js', () => ({
 let mockLiquityStatsLoaded = false;
 const mockGetSpApy1d = vi.fn();
 
-vi.mock('#lib/stores/liquityStats.svelte.js', () => ({
+vi.mock('#lib/stores/protocol/liquityStats.svelte.js', () => ({
 	liquityStats: {
 		get isLoaded() {
 			return mockLiquityStatsLoaded;
@@ -61,7 +61,7 @@ const mockStats = {
 };
 
 async function importStore() {
-	const { sbold } = await import('#lib/stores/sbold.svelte.js');
+	const { sbold } = await import('#lib/stores/account/sbold.svelte.js');
 	return sbold;
 }
 

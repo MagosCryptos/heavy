@@ -52,7 +52,7 @@ describe('ShutdownStore Integration', () => {
 
 	describe('initialization', () => {
 		it('starts with empty branch statuses', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			expect(shutdown.branchStatuses).toEqual([]);
 			expect(shutdown.loading).toBe(false);
@@ -61,7 +61,7 @@ describe('ShutdownStore Integration', () => {
 		});
 
 		it('deriveds are empty initially', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			expect(shutdown.isAnyShutdown).toBe(false);
 			expect(shutdown.branchesInShutdown).toEqual([]);
@@ -75,7 +75,7 @@ describe('ShutdownStore Integration', () => {
 		// fetch shares the read in progress, so there is no second answer to
 		// land first
 		it('shares the read in progress with a newer fetch', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, 0n));
 			await shutdown.fetchShutdownStatus();
 
@@ -91,7 +91,7 @@ describe('ShutdownStore Integration', () => {
 		});
 
 		it('parses all-active branches (shutdownTime 0)', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, 0n));
 
@@ -105,7 +105,7 @@ describe('ShutdownStore Integration', () => {
 		});
 
 		it('queries shutdownTime on each branch TroveManager', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, 0n));
 
@@ -123,7 +123,7 @@ describe('ShutdownStore Integration', () => {
 		});
 
 		it('flags a branch with nonzero shutdownTime as shut down', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, SHUTDOWN_TIMESTAMP, 0n));
 
@@ -137,7 +137,7 @@ describe('ShutdownStore Integration', () => {
 		});
 
 		it('preserves branch order and ids', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, SHUTDOWN_TIMESTAMP));
 
@@ -148,7 +148,7 @@ describe('ShutdownStore Integration', () => {
 		});
 
 		it('skips branches whose read failed (fail-open)', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce([
 				{ result: SHUTDOWN_TIMESTAMP, status: 'success' },
@@ -167,7 +167,7 @@ describe('ShutdownStore Integration', () => {
 
 		// A shut-down branch must not read as active because one call failed
 		it('keeps a branch’s last status when a later read of it fails (fail-closed)', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(SHUTDOWN_TIMESTAMP, 0n, 0n));
 			await shutdown.fetchShutdownStatus();
@@ -185,7 +185,7 @@ describe('ShutdownStore Integration', () => {
 
 		// A batch that comes back short is a read that failed for the branches it lacks
 		it('treats a missing result like a failed read: the last status stays, a new branch is skipped', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(SHUTDOWN_TIMESTAMP, 0n, 0n));
 			await shutdown.fetchShutdownStatus();
@@ -200,7 +200,7 @@ describe('ShutdownStore Integration', () => {
 		});
 
 		it('keeps previous statuses when the fetch rejects', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(SHUTDOWN_TIMESTAMP, 0n, 0n));
 			await shutdown.fetchShutdownStatus();
@@ -219,14 +219,14 @@ describe('ShutdownStore Integration', () => {
 
 	describe('isBranchShutdown', () => {
 		it('returns false before any fetch (fail-open)', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			expect(shutdown.isBranchShutdown(0)).toBe(false);
 			expect(shutdown.isBranchShutdown(1)).toBe(false);
 		});
 
 		it('returns false for an unknown branch id', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, 0n));
 			await shutdown.fetchShutdownStatus();
@@ -235,7 +235,7 @@ describe('ShutdownStore Integration', () => {
 		});
 
 		it('returns true only for the shut-down branch', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(0n, 0n, SHUTDOWN_TIMESTAMP));
 			await shutdown.fetchShutdownStatus();
@@ -248,7 +248,7 @@ describe('ShutdownStore Integration', () => {
 
 	describe('derived values', () => {
 		it('reflects a mixed shutdown state', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(
 				shutdownResults(SHUTDOWN_TIMESTAMP, 0n, SHUTDOWN_TIMESTAMP)
@@ -261,7 +261,7 @@ describe('ShutdownStore Integration', () => {
 		});
 
 		it('clears deriveds when a branch transitions back to active', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(shutdownResults(SHUTDOWN_TIMESTAMP, 0n, 0n));
 			await shutdown.fetchShutdownStatus();
@@ -278,7 +278,7 @@ describe('ShutdownStore Integration', () => {
 
 	describe('startAutoRefresh', () => {
 		it('fetches immediately on start', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValue(shutdownResults(0n, 0n, 0n));
 
@@ -288,7 +288,7 @@ describe('ShutdownStore Integration', () => {
 		});
 
 		it('polls once a block', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValue(shutdownResults(0n, 0n, 0n));
 
@@ -303,7 +303,7 @@ describe('ShutdownStore Integration', () => {
 		});
 
 		it('cleanup function stops polling', async () => {
-			const { shutdown } = await import('#lib/stores/shutdown.svelte.js');
+			const { shutdown } = await import('#lib/stores/protocol/shutdown.svelte.js');
 
 			mockReadContracts.mockResolvedValue(shutdownResults(0n, 0n, 0n));
 

@@ -81,9 +81,9 @@ async function loadHealth(
 			PUBLIC_SUBGRAPH_URL: subgraphUrl
 		}));
 	}
-	if (order === 'store first') await import('#lib/stores/subgraphHealth.svelte.js');
+	if (order === 'store first') await import('#lib/stores/sources/subgraphHealth.svelte.js');
 	const { graphQuery } = await import('#lib/internals/graphql/client.js');
-	const { subgraphHealth } = await import('#lib/stores/subgraphHealth.svelte.js');
+	const { subgraphHealth } = await import('#lib/stores/sources/subgraphHealth.svelte.js');
 	return { graphQuery, subgraphHealth };
 }
 

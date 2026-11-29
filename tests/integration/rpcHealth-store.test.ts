@@ -15,7 +15,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 }));
 
 async function importStore() {
-	const { rpcHealth } = await import('#lib/stores/rpcHealth.svelte.js');
+	const { rpcHealth } = await import('#lib/stores/sources/rpcHealth.svelte.js');
 	return rpcHealth;
 }
 

@@ -1,10 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { registerAccountStore, clearAccountStores } from '#lib/stores/accountStores.js';
+import { readdirSync } from 'fs';
+import { registerAccountStore, clearAccountStores } from '#lib/stores/account/accountStores.js';
 
 // A store that holds the account's data but is not registered keeps the
 // previous account's data on screen after a switch. The stores are found
 // here, not listed, so one added later without a registration fails this.
-const modules = import.meta.glob<Record<string, unknown>>('/src/lib/stores/*.svelte.ts', {
+const modules = import.meta.glob<Record<string, unknown>>('/src/lib/stores/**/*.svelte.ts', {
 	eager: true
 });
 
@@ -22,11 +23,12 @@ const NOT_THE_ACCOUNTS: Record<string, string> = {
 	subgraphHealth: 'whether the subgraph is up, not what it says about the account'
 };
 
-const found = Object.values(modules).flatMap((module) =>
+const found = Object.entries(modules).flatMap(([path, module]) =>
 	Object.entries(module)
 		.filter(([, value]) => typeof value === 'object' && value !== null)
 		.map(([name, value]) => ({
 			name,
+			path,
 			store: value as object,
 			methods: clearMethods(value as object)
 		}))
@@ -50,7 +52,7 @@ describe('the stores that hold the account’s data', () => {
 	});
 
 	it('registers every store with a way to clear, unless it holds nothing of the account’s', async () => {
-		const { registeredAccountStores } = await import('#lib/stores/accountStores.js');
+		const { registeredAccountStores } = await import('#lib/stores/account/accountStores.js');
 		const registered = registeredAccountStores();
 
 		const unregistered = found
@@ -60,13 +62,36 @@ describe('the stores that hold the account’s data', () => {
 	});
 
 	it('does not excuse a store that registered itself', async () => {
-		const { registeredAccountStores } = await import('#lib/stores/accountStores.js');
+		const { registeredAccountStores } = await import('#lib/stores/account/accountStores.js');
 		const registered = registeredAccountStores();
 
 		const excused = found.filter(({ name }) => name in NOT_THE_ACCOUNTS);
 		expect(excused).toHaveLength(Object.keys(NOT_THE_ACCOUNTS).length);
 		expect(excused.filter(({ store }) => registered.has(store)).map(({ name }) => name)).toEqual(
 			[]
+		);
+	});
+});
+
+// The directory says whose data a store holds: the connected account's
+// (account/, cleared on a switch), the protocol's, the same for every visitor
+// (protocol/), or the data sources' own state (sources/)
+describe('where a store lives', () => {
+	it('is stores/account/ exactly for the stores that register a clear', async () => {
+		const { registeredAccountStores } = await import('#lib/stores/account/accountStores.js');
+		const registered = registeredAccountStores();
+
+		const misplaced = found
+			.filter(
+				({ path, store }) => path.startsWith('/src/lib/stores/account/') !== registered.has(store)
+			)
+			.map(({ name, path }) => `${name} (${path})`);
+		expect(misplaced).toEqual([]);
+	});
+
+	it('is one of the three directories: only the barrel and its notes sit beside them', () => {
+		expect(readdirSync('src/lib/stores').sort()).toEqual(
+			['CLAUDE.md', 'account', 'index.ts', 'protocol', 'sources'].sort()
 		);
 	});
 });

@@ -32,7 +32,7 @@ const { mockPrices } = vi.hoisted(() => ({
 		RETH: 10n ** 18n
 	} as Record<string, bigint | undefined>
 }));
-vi.mock('#lib/stores/prices.svelte.js', () => ({
+vi.mock('#lib/stores/protocol/prices.svelte.js', () => ({
 	prices: {
 		getRawPrice: (symbol: string) => mockPrices[symbol]
 	}
@@ -91,13 +91,13 @@ describe('SafetyModeStore Integration', () => {
 
 	describe('initialization', () => {
 		it('starts with empty branch statuses', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			expect(safetyMode.branchStatuses).toEqual([]);
 		});
 
 		it('starts with correct loading/error state', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			expect(safetyMode.loading).toBe(false);
 			expect(safetyMode.error).toBe(null);
@@ -105,7 +105,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('has empty branchesInSafetyMode initially', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			expect(safetyMode.branchesInSafetyMode).toEqual([]);
 		});
@@ -113,7 +113,7 @@ describe('SafetyModeStore Integration', () => {
 
 	describe('fetchSafetyStatus', () => {
 		it('keeps the raw totals, CCR and price each ratio came from', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 			mockPrices.WSTETH = 3000n * ONE_E18;
 
 			mockReadContracts.mockResolvedValueOnce(
@@ -133,7 +133,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('has no totals for a branch it has never read', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 			mockPrices.RETH = undefined;
 
 			mockReadContracts.mockResolvedValueOnce(
@@ -146,7 +146,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('fetches TCR for all 3 branches', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -159,7 +159,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('correctly parses TCR values from 18-decimal', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -178,7 +178,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('sets correct CCR for each branch', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -197,7 +197,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('detects branch below CCR (safety mode)', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			// ETH below CCR (140% < 150%)
 			mockReadContracts.mockResolvedValueOnce(
@@ -214,7 +214,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('handles branch at exact CCR (not in safety mode)', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			// RETH exactly at 160% CCR
 			mockReadContracts.mockResolvedValueOnce(
@@ -231,7 +231,7 @@ describe('SafetyModeStore Integration', () => {
 		// fetch shares the read in progress (troves/branchFigures.ts), so there
 		// is no second answer to land first
 		it('shares the read in progress with a newer fetch', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -255,7 +255,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('sets loading state during fetch', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			let resolveRequest: (value: unknown) => void;
 			const promise = new Promise((resolve) => {
@@ -273,7 +273,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('sets lastUpdated after successful fetch', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			const testDate = new Date('2026-01-03T12:00:00Z');
 			vi.setSystemTime(testDate);
@@ -288,7 +288,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('handles errors gracefully', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockRejectedValueOnce(new Error('RPC error'));
 
@@ -300,7 +300,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('wraps non-Error exceptions', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockRejectedValueOnce('string error');
 
@@ -312,7 +312,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('clears error on successful fetch', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			// First fetch fails
 			mockReadContracts.mockRejectedValueOnce(new Error('Failed'));
@@ -329,7 +329,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('handles partial contract failures', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			const fail = () => ({
 				result: undefined,
@@ -350,7 +350,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('calls the TCR-input reads for each branch', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -372,7 +372,7 @@ describe('SafetyModeStore Integration', () => {
 
 	describe('derived: branchesInSafetyMode', () => {
 		it('returns empty array when no branches in safety mode', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -384,7 +384,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('returns only branches in safety mode', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			// ETH and WSTETH below CCR, RETH healthy
 			mockReadContracts.mockResolvedValueOnce(
@@ -399,7 +399,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('includes full status data for branches in safety mode', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(
 				createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -418,7 +418,7 @@ describe('SafetyModeStore Integration', () => {
 
 	describe('getBranchStatus', () => {
 		it('returns status for existing branch', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -433,14 +433,14 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('returns undefined before fetch', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			const status = safetyMode.getBranchStatus(0);
 			expect(status).toBeUndefined();
 		});
 
 		it('returns undefined for non-existent branch', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -455,7 +455,7 @@ describe('SafetyModeStore Integration', () => {
 
 	describe('startAutoRefresh', () => {
 		it('fetches safety status immediately on start', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValue(
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -475,12 +475,12 @@ describe('SafetyModeStore Integration', () => {
 				WSTETH: undefined,
 				RETH: undefined
 			});
-			vi.doMock('#lib/stores/prices.svelte.js', () => ({
+			vi.doMock('#lib/stores/protocol/prices.svelte.js', () => ({
 				prices: { getRawPrice: (symbol: string) => loaded[symbol] }
 			}));
 			try {
 				const { flushSync } = await import('svelte');
-				const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+				const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 				mockReadContracts.mockResolvedValue(
 					createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -498,7 +498,7 @@ describe('SafetyModeStore Integration', () => {
 				stop();
 			} finally {
 				// The file-wide mock, for the tests after this one
-				vi.doMock('#lib/stores/prices.svelte.js', () => ({
+				vi.doMock('#lib/stores/protocol/prices.svelte.js', () => ({
 					prices: { getRawPrice: (symbol: string) => mockPrices[symbol] }
 				}));
 			}
@@ -507,7 +507,7 @@ describe('SafetyModeStore Integration', () => {
 		// It holds back a form's submit; it was read every 30 s, which is no
 		// number of blocks
 		it('reads the status again once a block, and not before', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValue(
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -527,7 +527,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('returns cleanup function that stops auto-refresh', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValue(
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -549,7 +549,7 @@ describe('SafetyModeStore Integration', () => {
 
 	describe('edge cases', () => {
 		it('handles TCR of exactly 0', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(
 				createMockTcrResults(0n, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -563,7 +563,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('handles very high TCR values', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			const highTcr = BigInt(100e18); // 10000%
 			mockReadContracts.mockResolvedValueOnce(createMockTcrResults(highTcr, highTcr, highTcr));
@@ -576,7 +576,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('treats zero debt as an infinite ratio (not in safety mode)', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce([
 				...branchReadsOf(TCR_HEALTHY_ETH, 0n, ETH_CCR_RAW), // ETH: zero debt
@@ -592,7 +592,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('omits a branch (no prior) when its price is unavailable', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockPrices.ETH = undefined; // price not yet loaded for ETH
 			mockReadContracts.mockResolvedValueOnce(
@@ -610,7 +610,7 @@ describe('SafetyModeStore Integration', () => {
 		// A branch already in safety mode must not read as healthy because one
 		// of its calls failed, or its price has not come back
 		it('keeps a branch’s last status when a later read of it fails (fail-closed)', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(
 				createMockTcrResults(TCR_BELOW_CCR_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -631,7 +631,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('handles rapid successive fetches', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValue(
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -650,7 +650,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('updates statuses correctly on subsequent fetches', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			// First fetch - all healthy
 			mockReadContracts.mockResolvedValueOnce(
@@ -669,7 +669,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('handles transition from safety mode to healthy', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			// First fetch - ETH in safety mode
 			mockReadContracts.mockResolvedValueOnce(
@@ -688,7 +688,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('maintains correct branch order', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 
 			mockReadContracts.mockResolvedValueOnce(
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -707,7 +707,7 @@ describe('SafetyModeStore Integration', () => {
 
 	describe('invalidation', () => {
 		it('reads the TCR again when a transaction changes the branches', async () => {
-			const { safetyMode } = await import('#lib/stores/safetyMode.svelte.js');
+			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 			const { invalidate } = await import('#lib/query/invalidation.js');
 			mockReadContracts.mockResolvedValue(
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
@@ -724,7 +724,7 @@ describe('SafetyModeStore Integration', () => {
 		});
 
 		it('reads nothing before the first read', async () => {
-			await import('#lib/stores/safetyMode.svelte.js');
+			await import('#lib/stores/protocol/safetyMode.svelte.js');
 			const { invalidate } = await import('#lib/query/invalidation.js');
 
 			await invalidate(['branches']);

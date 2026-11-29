@@ -19,7 +19,7 @@ vi.mock('#lib/internals/web3/env.js', async (importOriginal) => ({
 	isLegacyCheckEnabled: () => enabled
 }));
 
-const { legacy } = await import('#lib/stores/legacy.svelte.js');
+const { legacy } = await import('#lib/stores/account/legacy.svelte.js');
 
 function positions(staked: bigint): LegacyPositions {
 	return {

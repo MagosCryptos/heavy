@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { protocolStats } from '#lib/stores/stats.svelte.js';
+import { protocolStats } from '#lib/stores/protocol/stats.svelte.js';
 import { graphQuery } from '#lib/internals/graphql/index.js';
 import type { InterestRateBracketsResponse } from '#lib/internals/graphql/queries/stats.js';
 import { branchReads } from '../mocks/branchReads.js';
