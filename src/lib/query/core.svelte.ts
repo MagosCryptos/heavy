@@ -312,11 +312,18 @@ export abstract class QueryCore<T> {
 	}
 
 	// Starts a read of the key, which runs the read at once (query-core calls
-	// it as the fetch begins), so its record holds what its askers wait for
+	// it as the fetch begins), so its record holds what its askers wait for.
+	// Two asks that replaced the same read both come here, and the second
+	// joins the read the first began: it waits on that read's answer, which a
+	// new one in its place would cut off from the read that replaces it next
 	#start(hash: string): Promise<Outcome> {
+		const before = reads.get(hash)?.id;
 		const fetched = this.#observer.refetch({ cancelRefetch: false });
 		const read = reads.get(hash);
 		if (!read) return fetched.then(() => 'settled');
+		// One marked replaced is left to whoever replaces it, who may be this ask
+		const held = read.id === before ? read.answer : undefined;
+		if (held && !held.replaced) return held.done;
 		const started = answer();
 		read.answer = started;
 		void fetched.then(() => {

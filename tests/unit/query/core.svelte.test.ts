@@ -38,6 +38,33 @@ describe('the rules both kinds share', () => {
 		expect(errorSpy).not.toHaveBeenCalled();
 	});
 
+	// A transaction's refreshes all ask in one turn (`invalidate` runs them
+	// together), so two of them replace the same read. Both wait on the read
+	// that replaced it, and on the one that replaces that in turn
+	it('answers every ask that replaced a read with the newest read, when that one is replaced too', async () => {
+		const reads: PromiseWithResolvers<string>[] = [];
+		const read = vi.fn(() => {
+			const started = Promise.withResolvers<string>();
+			reads.push(started);
+			return started.promise;
+		});
+		const query = new Web3Query<string>({ label: 'read test value', key: ['test', keys++], read });
+		const first = query.freshValue();
+		reads[0]!.resolve('before');
+		await first;
+
+		query.refresh();
+		await invalidate([]);
+		const asks = [query.freshValue(), query.freshValue()];
+		await settled();
+		await invalidate([]);
+		asks.push(query.freshValue());
+		await settled();
+		reads.at(-1)!.resolve('after');
+
+		expect(await Promise.all(asks)).toEqual(['after', 'after', 'after']);
+	});
+
 	// query-core keeps a result's error while its key is read, and the core
 	// kept the one it showed: the key before's, when someone else reads this one
 	it('shows no failure of the key it left while the key it turned to is read by another', async () => {
