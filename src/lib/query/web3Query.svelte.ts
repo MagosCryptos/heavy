@@ -49,8 +49,9 @@ interface Shared {
 	/**
 	 * Read again when a transaction changes any of these kinds of data
 	 * (invalidation.ts): a value asked for once it has been (`refresh`,
-	 * `readFor`, `refreshEvery`), a failed read included, and a value for
-	 * inputs for as long as its component lives. The value stays until the
+	 * `readFor`), a failed read included, or while a page keeps it fresh
+	 * (`refreshEvery`), and a value for inputs for as long as its component
+	 * lives. The value stays until the
 	 * new one lands.
 	 */
 	invalidatedBy?: DataTag | readonly DataTag[];
@@ -76,7 +77,7 @@ export interface KeyOptions<T, A> extends Shared {
 	read: (previous: T | null, arg: A) => Promise<T>;
 	/**
 	 * For a value read for something, such as an account: what names it in the
-	 * key. The value of each is kept apart, `current` is the one `readFor` was
+	 * key, as its last element (`{ arg }`). The value of each is kept apart, `current` is the one `readFor` was
 	 * last given, and a read that lands for another is kept for it, never shown
 	 * as this one's. Nothing is read, or kept fresh, until `readFor` names one.
 	 * Without it, one key is asked changing questions (the rows a check is
@@ -153,6 +154,10 @@ function sameInput(a: unknown, b: unknown): boolean {
 	);
 }
 
+function isArgument(element: unknown): boolean {
+	return typeof element === 'object' && element !== null && 'arg' in element;
+}
+
 const NOTHING: QueryKey = ['web3Query', 'nothing'];
 const NONE = Symbol('none');
 
@@ -218,8 +223,13 @@ export class Web3Query<T, A = never> {
 		}
 		// A value that takes no argument is read under its key from the start
 		if (!options.argKey) this.#select(this.#targetFor(undefined as A));
-		// For the life of the store, which is the life of the page
-		if (tags) onInvalidate(tags, () => (this.#asked ? this.refresh() : undefined));
+		// For the life of the store, which is the life of the page. A page that
+		// keeps it fresh is asking for it, whatever was forgotten before
+		if (tags) {
+			onInvalidate(tags, () =>
+				this.#asked || this.#periods.size > 0 ? this.refresh() : undefined
+			);
+		}
 	}
 
 	/** A read is in progress, or waits for the inputs to stop changing */
@@ -291,8 +301,14 @@ export class Web3Query<T, A = never> {
 		if (!key) return;
 		const everyArgument = options.source === undefined && !!options.argKey;
 		if (everyArgument) this.#select(null);
+		// Its arguments' keys are its own plus `{ arg }`, which no store's key
+		// holds: one whose key merely begins with this one's is left alone
+		const own = (queryKey: QueryKey) =>
+			!everyArgument || (queryKey.length === key.length + 1 && isArgument(queryKey.at(-1)));
 		const cache = queryClient.getQueryCache();
-		for (const query of cache.findAll({ queryKey: key, exact: !everyArgument })) query.reset();
+		for (const query of cache.findAll({ queryKey: key, exact: !everyArgument })) {
+			if (own(query.queryKey)) query.reset();
+		}
 	}
 
 	#targetFor(arg: A): Target<T> | null {
@@ -300,7 +316,7 @@ export class Web3Query<T, A = never> {
 		if (options.source !== undefined) return null;
 		const { key, argKey, read } = options;
 		return {
-			key: argKey ? [...key, argKey(arg)] : key,
+			key: argKey ? [...key, { arg: argKey(arg) }] : key,
 			input: arg,
 			read: (previous) => read(previous, arg)
 		};

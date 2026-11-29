@@ -685,6 +685,26 @@ describe('Web3Query, given a key', () => {
 			expect(held.every((entry) => entry.state.data === undefined)).toBe(true);
 		});
 
+		// A store whose key begins with this one's is another store's value
+		it('forgets its own arguments only, not a key that begins with its own', async () => {
+			const base = `vault${keys++}`;
+			const vault = new Web3Query<number, string>({
+				label: 'read test value',
+				key: [base],
+				argKey: (account) => account,
+				read: () => Promise.resolve(1)
+			});
+			const apy = create(() => Promise.resolve(5), [base, 'apy']);
+			await vault.readFor('0xabc');
+			await apy.refresh();
+
+			vault.forget();
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(vault.current).toBe(null);
+			expect(apy.current).toBe(5);
+		});
+
 		it('reads again for the same argument when its kind of data changes', async () => {
 			let reads = 0;
 			const query = createFor((account) => Promise.resolve(`${account} read ${++reads}`), {
@@ -814,6 +834,21 @@ describe('Web3Query, given a key', () => {
 	});
 
 	describe('refreshEvery', () => {
+		// A page that keeps it fresh is asking for it, whatever was forgotten before
+		it('is read again after a transaction while it is kept fresh, though forgotten', async () => {
+			const read = vi.fn(() => Promise.resolve(1));
+			const query = create(read, undefined, { invalidatedBy: 'balances' });
+			const stop = query.refreshEvery(60_000);
+			await vi.advanceTimersByTimeAsync(0);
+			query.forget();
+
+			await invalidate(['balances']);
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(read).toHaveBeenCalledTimes(2);
+			stop();
+		});
+
 		it('reads at once, then every interval', async () => {
 			const read = vi.fn(() => Promise.resolve(1));
 			const query = create(read);

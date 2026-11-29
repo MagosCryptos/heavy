@@ -46,7 +46,7 @@ This page describes where it ended.
   - `liquityStats` retries on its own, and counts a read two callers shared once;
   - the entry-point guard, which fails on an import past `index.ts`;
   - a value asked for keeps its object when an equal one lands, and a value for inputs forgets what its key holds on `forget()`;
-  - the cache-key guard leaves a source's keys alone, as its own fixture shows.
+  - a store's `forget()` leaves another store whose key begins with its own, and a value kept fresh is read after a transaction even once forgotten (both from a third party's review, below).
 - **The timings guard** looked for a bare number passed to `start(`. Once `start` was renamed it would have missed `refreshEvery(60_000)`, so it looks for `refreshEvery(` now, and its own test fails with the old pattern.
 - **Broken on purpose:** each changed line was broken alone and the tests run.
   - **The failure flag:** setting `error` while a read runs; `liquityStats` without `retry`; `ensureLoaded` reading during a failure. 3 of 3 fail.
@@ -74,6 +74,21 @@ Both builds were measured the same way on the same day. The earlier pair (main 1
 - **What the pass removed:** three flags, an option, the clock's block read, the `inputsMoved` hook, `readShared`, and the choice between two kinds.
 - **What it added:** the entry point, `refreshEveryBlock`, and the two option shapes the constructor takes.
 - **What the layer holds that main's classes did not:** the block clock, and both old classes' rules in one place. The gain is one set of rules, keys that make the per-block re-read bug impossible, and a boundary nothing outside can reach past.
+
+## A third party's review
+
+Seven cases, each run against the class:
+
+- **Not reproduced:**
+  - a read at construction (0 reads);
+  - an extra read after debounced typing (one read for D when typing is faster than the wait, and one per settled input when slower);
+  - the old key's error shown on a switch (null at once, even onto a key another query is reading);
+  - a read on focus (none).
+- **Default options:** the first and the last of those, and a second read in the hung case, are what query-core does with its own defaults, which the app's client turns off.
+- **Partly real, and left:** a read that never settles is joined for ever, and `loading` stays true. Every request has `NETWORK_TIMEOUT_MS`, so a read settles unless a reader awaits something that has none.
+- **Real, and fixed:**
+  - **A forgotten value a page polls:** after `forget()` it was still polled but skipped by transactions. A value kept fresh now counts as asked for.
+  - **Keys that begin alike:** `forget()` on a value read per argument also emptied another store whose key began with the same element. A static guard (`cacheKeys.test.ts`) used to forbid such keys. The argument is now its key's last element as `{ arg }`, which no store's key holds, so `forget()` takes only its own values and the guard is gone.
 
 ## Requests
 

@@ -16,7 +16,7 @@ How the app reads the chain, the subgraph and the APIs, and keeps what it read. 
 
   Its other options:
   - `argKey` puts the argument in the key, and each argument's value is kept apart.
-  - `invalidatedBy` reads it again after a transaction once it has been asked for, a failed read included.
+  - `invalidatedBy` reads it again after a transaction once it has been asked for, a failed read included, and while a page keeps it fresh, even after a `forget()`.
   - `forget()` (from the store's `clear`) empties it, for every argument, and ends that.
   - `dropOnFailure` leaves `current` null after a failed read, for a value that is acted on (governance's user state: votes are sized from it).
   - `retry` is off by default: whoever asks reads again, and a store that reads in sequence (`troves`, `governance`) must not see one step read alone.
@@ -42,7 +42,7 @@ How the app reads the chain, the subgraph and the APIs, and keeps what it read. 
   - **Read for something:** a value asked for that is read for something (an account) puts it in the key with `argKey`, so a read that lands for an account the wallet has left is never shown as the new one's.
   - **Without `argKey`:** one key is asked changing questions (`troves`' check for the rows the subgraph listed), and its input decides whether a read in progress answers.
   - **A source's keys** are prefixed `['derived', ...]`.
-  - **First key element:** a value asked for with `argKey` must have its first key element alone (`tests/unit/architecture/cacheKeys.test.ts`), since `forget()` finds every argument's value by prefix.
+  - **A value read for an argument** keeps each argument's value under its key plus `{ arg }`, which no store's key holds, so `forget()` takes only its own arguments, never another store's value whose key begins with the same element.
 
 ## Tests
 
