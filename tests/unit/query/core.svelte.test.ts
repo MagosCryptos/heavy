@@ -37,6 +37,60 @@ describe('the rules both kinds share', () => {
 		expect(errorSpy).not.toHaveBeenCalled();
 	});
 
+	// A read that heeds it stops sending requests once nothing will apply them
+	describe('the signal', () => {
+		function heeding() {
+			const signals: AbortSignal[] = [];
+			const read = vi.fn((_previous: number | null, _arg: never, { signal }) => {
+				signals.push(signal);
+				return new Promise<number>(() => {});
+			});
+			const query = new Web3Query<number>({
+				label: 'read test value',
+				key: ['test', keys++],
+				read
+			});
+			return { query, signals };
+		}
+
+		it('is aborted when the read is replaced after a transaction', async () => {
+			const { query, signals } = heeding();
+			void query.refresh();
+			expect(signals[0]!.aborted).toBe(false);
+
+			await invalidate([]);
+			void query.refresh();
+			await vi.waitFor(() => expect(signals).toHaveLength(2));
+
+			expect(signals[0]!.aborted).toBe(true);
+			expect(signals[1]!.aborted).toBe(false);
+		});
+
+		it('is aborted when the value is forgotten', () => {
+			const { query, signals } = heeding();
+			void query.refresh();
+
+			query.forget();
+
+			expect(signals[0]!.aborted).toBe(true);
+		});
+
+		it('is aborted when the read passes its deadline', async () => {
+			vi.useFakeTimers();
+			try {
+				const { query, signals } = heeding();
+				void query.refresh();
+
+				await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS);
+
+				expect(signals[0]!.aborted).toBe(true);
+				expect(signals[0]!.reason).toBe(query.error);
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+	});
+
 	describe('the deadline', () => {
 		beforeEach(() => vi.useFakeTimers());
 		afterEach(() => vi.useRealTimers());

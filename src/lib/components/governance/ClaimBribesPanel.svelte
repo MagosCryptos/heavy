@@ -1,9 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { onInvalidate } from '#lib/query/index.js';
-	import type { Initiative } from '#lib/types/index.js';
-	import { governance, wallet } from '#lib/stores/index.js';
-	import { scanBribes, type ClaimableBribe } from '#lib/models/governance/bribeScan.js';
+	import { wallet } from '#lib/stores/index.js';
+	import type { ClaimableBribe } from '#lib/models/governance/bribeScan.js';
+	import { walletClaimableBribes } from '#lib/models/governance/walletClaimableBribes.svelte.js';
 	import { Button, Alert, LoadingSpinner } from '#lib/components/ui/index.js';
 	import { Amount, TokenAmount, TokenLabel } from '#lib/components/display/index.js';
 	import {
@@ -13,36 +12,19 @@
 		type ClaimBribesRequest
 	} from '#lib/transactions/index.js';
 
-	let claimableBribes = $state<ClaimableBribe[]>([]);
-	let isLoading = $state(false);
+	const bribes = walletClaimableBribes();
+	const claimableBribes = $derived<ClaimableBribe[]>(bribes.current ?? []);
+	// The first scan for these inputs. A scan again after a claim keeps the
+	// list up, with its claims held until it lands: what was claimed may still
+	// be listed
+	const firstScan = $derived(bribes.loading && bribes.current === null);
 	const submit = new FlowAction();
-	let error = $state<string | null>(null);
 
-	// The scan in flight. A new scan aborts it, so a superseded scan stops
-	// sending reads instead of finishing in the background, and its results
-	// can't land over a newer scan's.
-	let scan: AbortController | null = null;
-
-	// All bribe initiatives — not just currently-voted ones. The store's
-	// initiatives list already merges historically-voted initiatives, so a bribe
-	// voted for in a past epoch but since reset to 0 still gets scanned (its
-	// unclaimed bribes are found via allocation history below).
-	const bribeInitiatives = $derived(
-		governance.initiatives.filter((i): i is Initiative => i.isBribeInitiative)
-	);
-
-	// What a scan depends on, as one string. The store replaces its objects on
-	// every refresh with equal contents, and an effect on the objects
-	// themselves started the scan over 3–4 times per visit.
-	const scanKey = $derived(
-		wallet.address && governance.governanceState
-			? [
-					governance.governanceState.epoch,
-					wallet.address.toLowerCase(),
-					...bribeInitiatives.map((i) => i.address.toLowerCase()).sort()
-				].join(':')
-			: null
-	);
+	// A claim that couldn't start belonged to the account it was for
+	$effect(() => {
+		void wallet.address;
+		untrack(() => submit.clear());
+	});
 
 	// Total claimable BOLD. Bribe tokens differ per initiative, so they have
 	// no total: one summed every token's amount into a single number.
@@ -50,43 +32,6 @@
 
 	// Check if user has any claimable bribes
 	const hasClaimableBribes = $derived(claimableBribes.length > 0);
-
-	async function fetchClaimableBribes() {
-		if (!wallet.address || !governance.governanceState) return;
-
-		scan?.abort();
-		const controller = new AbortController();
-		scan = controller;
-		const { signal } = controller;
-		isLoading = true;
-		error = null;
-		submit.clear();
-		claimableBribes = [];
-
-		try {
-			const found = await scanBribes({
-				account: wallet.address,
-				initiatives: bribeInitiatives,
-				epoch: governance.governanceState.epoch,
-				epochStart: governance.governanceState.epochStart,
-				tokenSymbolOf: (initiative) => governance.initiativeBribes[initiative]?.tokenSymbol,
-				signal
-			});
-			// A newer scan has begun and will have its own say
-			if (found === null) return;
-
-			claimableBribes = found;
-		} catch (err) {
-			if (signal.aborted) return;
-			console.error('Failed to fetch claimable bribes:', err);
-			error = 'Failed to load claimable bribes';
-		} finally {
-			if (!signal.aborted) isLoading = false;
-		}
-	}
-
-	// A claim changes what is left to claim: scan again
-	$effect(() => onInvalidate('stake', fetchClaimableBribes));
 
 	async function handleClaimAll() {
 		const account = wallet.address;
@@ -129,39 +74,20 @@
 			await txContext.startFlow(request, claimBribesFlow);
 		});
 	}
-
-	// Scan when the epoch, the account or the set of bribe initiatives changes,
-	// and stop a scan still running when the panel goes away
-	$effect(() => {
-		if (scanKey === null) {
-			// No account to scan for. The scan cut short here never reaches its
-			// `finally`, so the spinner and the last account's results go now.
-			untrack(() => {
-				scan?.abort();
-				isLoading = false;
-				error = null;
-				submit.clear();
-				claimableBribes = [];
-			});
-			return;
-		}
-		untrack(fetchClaimableBribes);
-		return () => scan?.abort();
-	});
 </script>
 
 <div class="claim-bribes-panel">
 	<h3 class="panel-title">Claimable Bribes</h3>
 
-	{#if isLoading}
+	{#if firstScan}
 		<div class="loading-state">
 			<LoadingSpinner size="md" />
 			<span>Checking for claimable bribes...</span>
 		</div>
-	{:else if error}
+	{:else if bribes.error}
 		<Alert variant="error" title="Error">
-			{error}
-			<Button variant="secondary" size="sm" onclick={fetchClaimableBribes}>Retry</Button>
+			Failed to load claimable bribes
+			<Button variant="secondary" size="sm" onclick={() => bribes.refresh()}>Retry</Button>
 		</Alert>
 	{:else if !wallet.isConnected}
 		<p class="empty-state">Connect wallet to view claimable bribes</p>
@@ -200,7 +126,7 @@
 						variant="secondary"
 						size="sm"
 						onclick={() => handleClaimSingle(bribe)}
-						disabled={submit.isSubmitting}
+						disabled={submit.isSubmitting || bribes.loading}
 					>
 						Claim
 					</Button>
@@ -213,7 +139,7 @@
 				variant="primary"
 				size="lg"
 				onclick={handleClaimAll}
-				disabled={submit.isSubmitting || !hasClaimableBribes}
+				disabled={submit.isSubmitting || bribes.loading || !hasClaimableBribes}
 			>
 				{#if submit.isSubmitting}
 					Claiming...

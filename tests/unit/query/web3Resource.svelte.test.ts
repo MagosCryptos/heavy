@@ -754,6 +754,44 @@ describe('Web3Resource', () => {
 			expect(read).toHaveBeenCalledTimes(2);
 		});
 
+		it('lets a read it left land for its key, so a visit back shows it at once', async () => {
+			const left = deferred<number>();
+			const read = vi.fn((n: number) => (n === 1 ? left.promise : Promise.resolve(n)));
+			const { value, set } = create((n) => ({ key: ['test', key, n], read: () => read(n) }), {
+				forgetUnshown: false
+			});
+			set(2);
+			left.resolve(1);
+			await settle();
+
+			set(1);
+			expect(value.current).toBe(1);
+		});
+
+		// What it asked for is no longer shown: sending the rest of it is waste,
+		// and its stopping is no failure
+		it('aborts a read it left that takes its signal, and does not count it as failed', async () => {
+			const signals: AbortSignal[] = [];
+			const { set } = create(
+				(n) => ({
+					key: ['test', key, n],
+					read: ({ signal }) => {
+						signals.push(signal);
+						return new Promise<number>((_resolve, reject) =>
+							signal.addEventListener('abort', () => reject(signal.reason))
+						);
+					}
+				}),
+				{ forgetUnshown: false }
+			);
+			set(2);
+			await settle();
+
+			expect(signals[0]!.aborted).toBe(true);
+			expect(signals[1]!.aborted).toBe(false);
+			expect(errorSpy).not.toHaveBeenCalled();
+		});
+
 		// The refresh cancelled the read from before the transaction, and the
 		// source ran again (same key) before the cancel settled: it gave up, so
 		// nothing read what the transaction changed

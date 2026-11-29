@@ -495,5 +495,35 @@ describe('ClaimBribesPanel scan', () => {
 			},
 			MOUNT_TEST_TIMEOUT
 		);
+
+		// The list went blank for a spinner at every scan after a claim. It stays
+		// now, and what it offers may be what was just claimed: held until the
+		// scan lands
+		it(
+			'keeps the list after a claim, its claims held until the scan again lands',
+			async () => {
+				const startFlow = vi.fn().mockResolvedValue(true);
+				const target = await mountWithOneBribe(startFlow);
+				button(target, 'Claim All Bribes')!.click();
+				await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+
+				let land!: (rows: []) => void;
+				mockUserHistory.mockImplementationOnce(() => new Promise((resolve) => (land = resolve)));
+				// Not awaited: it settles once the scan it starts has
+				const landed = landFlow(startFlow.mock.calls[0]);
+				await vi.waitFor(() => expect(button(target, 'Claim All Bribes')?.disabled).toBe(true));
+
+				expect(target.querySelectorAll('.bribe-item')).toHaveLength(1);
+				expect(button(target, 'Claim')?.disabled).toBe(true);
+				expect(target.textContent).not.toContain('Checking for claimable bribes');
+
+				land([]);
+				await landed;
+				await vi.waitFor(() =>
+					expect(target.textContent).toContain('No bribes available to claim')
+				);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
 	});
 });

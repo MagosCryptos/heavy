@@ -13,6 +13,8 @@
 //   so a read that never settles can't hold every ask after it.
 // - One failure flag: `error` is the failure of the latest read that
 //   settled, kept while the next one runs. A run of failures is logged once.
+// - A read is handed a signal, aborted when the read is replaced, forgotten
+//   or past its deadline, so a read that heeds it stops sending requests.
 // - A retry reads a failure again at `retryDelay` (5, 15, 45 s, then every
 //   minute), while the tab is visible, until a read lands.
 // - query-core never reads on its own: every query is disabled, and the
@@ -31,10 +33,20 @@ import { invalidationCount } from './invalidation.js';
 import { poll } from '#lib/utils/poll.js';
 import { READ_TIMEOUT_MS, retryDelay } from '#lib/utils/timing.js';
 
+/**
+ * What a read is handed. `signal` is aborted when the read is replaced (after
+ * a transaction, or for other input), forgotten, or past its deadline. A read
+ * that takes it is also cancelled once nothing shows its key: query-core
+ * cancels a read whose signal was taken when its last observer leaves.
+ */
+export interface ReadContext {
+	readonly signal: AbortSignal;
+}
+
 /** What is read: the key the value is kept under, how to read it, what it is asked, and whether to forget it once nothing shows it */
 export interface Target<T> {
 	key: QueryKey;
-	read: (previous: T | null) => Promise<T>;
+	read: (previous: T | null, context: ReadContext) => Promise<T>;
 	input?: unknown;
 	forgetUnshown?: boolean;
 }
@@ -82,14 +94,16 @@ function sameInput(a: unknown, b: unknown): boolean {
 	);
 }
 
-// The read, or a failure once `READ_TIMEOUT_MS` has passed without it
-function withDeadline<T>(read: Promise<T>, label: string): Promise<T> {
+// The read, or a failure once `READ_TIMEOUT_MS` has passed without it,
+// which `stop` is told of
+function withDeadline<T>(read: Promise<T>, label: string, stop: AbortController): Promise<T> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const deadline = new Promise<never>((_resolve, reject) => {
-		timer = setTimeout(
-			() => reject(new Error(`Failed to ${label}: no answer in ${READ_TIMEOUT_MS / 1000} s`)),
-			READ_TIMEOUT_MS
-		);
+		timer = setTimeout(() => {
+			const reason = new Error(`Failed to ${label}: no answer in ${READ_TIMEOUT_MS / 1000} s`);
+			stop.abort(reason);
+			reject(reason);
+		}, READ_TIMEOUT_MS);
 	});
 	return Promise.race([read, deadline]).finally(() => clearTimeout(timer));
 }
@@ -185,7 +199,7 @@ export abstract class QueryCore<T> {
 		if (!target) return { queryKey: NOTHING, enabled: false };
 		return {
 			queryKey: target.key,
-			queryFn: () => this.#run(target),
+			queryFn: (context) => this.#run(target, context),
 			enabled: false,
 			structuralSharing: this.#rules.structuralSharing
 		};
@@ -214,21 +228,45 @@ export abstract class QueryCore<T> {
 		await this.#observer.refetch({ cancelRefetch: false });
 	}
 
-	async #run(target: Target<T>): Promise<T> {
+	async #run(target: Target<T>, cancel: ReadContext): Promise<T> {
 		const hash = hashKey(target.key);
 		const read = reads.get(hash) ?? { id: 0, invalidations: 0, input: undefined, failures: 0 };
 		reads.set(hash, read);
 		const id = ++readIds;
 		Object.assign(read, { id, invalidations: invalidationCount(), input: target.input });
 		const previous = queryClient.getQueryData<T>(target.key) ?? null;
+		// Aborted at the deadline, or when query-core cancels the read. Tied to
+		// query-core's signal only once the read takes it: taking it tells
+		// query-core the read can stop, and a read that never does keeps going
+		// when its key is left, to land under it
+		const stop = new AbortController();
+		let tied = false;
+		// query-core stopped it (replaced, forgotten, its key left): what it
+		// throws then is not a failure of the key
+		let cancelled = false;
+		const context: ReadContext = {
+			get signal() {
+				if (!tied) {
+					tied = true;
+					const outer = cancel.signal;
+					const onCancel = () => {
+						cancelled = true;
+						stop.abort(outer.reason);
+					};
+					if (outer.aborted) onCancel();
+					else outer.addEventListener('abort', onCancel, { once: true });
+				}
+				return stop.signal;
+			}
+		};
 		try {
 			// A read that throws as it starts (parseEther on partial input) fails here too
-			const value = await withDeadline(target.read(previous), this.#rules.label);
+			const value = await withDeadline(target.read(previous, context), this.#rules.label, stop);
 			if (read.id === id) read.failures = 0;
 			return value;
 		} catch (error) {
-			// A read replaced since is not this key's failure
-			if (read.id === id) {
+			// A read replaced or stopped since is not this key's failure
+			if (read.id === id && !cancelled) {
 				if (read.failures === 0) console.error(`Failed to ${this.#rules.label}:`, error);
 				read.failures++;
 			}

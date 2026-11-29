@@ -6,7 +6,7 @@
 
 import { untrack } from 'svelte';
 import type { QueryKey } from '@tanstack/query-core';
-import { QueryCore, resetQuery, type Target } from './core.svelte.js';
+import { QueryCore, resetQuery, type ReadContext, type Target } from './core.svelte.js';
 import { queryClient } from './cache.js';
 import { onInvalidate, type DataTag } from './invalidation.js';
 import { everyBlock } from './blockClock.svelte.js';
@@ -22,9 +22,10 @@ export interface Web3QueryOptions<T, A> {
 	 * Reads the value, and throws when it can't. `previous` is the last value
 	 * read for this key and argument, for a read that keeps a part of it when
 	 * part of the read fails: the cached one, even when `dropOnFailure` has
-	 * emptied `current`.
+	 * emptied `current`. `signal` is aborted when the read is replaced,
+	 * forgotten or past its deadline, for a read that can stop (ReadContext).
 	 */
-	read: (previous: T | null, arg: A) => Promise<T>;
+	read: (previous: T | null, arg: A, context: ReadContext) => Promise<T>;
 	/**
 	 * For a value read for something, such as an account: what names it in the
 	 * key, as its last element (`{ arg }`). The value of each is kept apart,
@@ -166,7 +167,7 @@ export class Web3Query<T, A = never> extends QueryCore<T> {
 		return {
 			key: argKey ? [...key, { arg: argKey(arg) }] : key,
 			input: arg,
-			read: (previous) => read(previous, arg)
+			read: (previous, context) => read(previous, arg, context)
 		};
 	}
 

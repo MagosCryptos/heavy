@@ -5,14 +5,18 @@
 
 import { untrack } from 'svelte';
 import type { QueryKey } from '@tanstack/query-core';
-import { QueryCore } from './core.svelte.js';
+import { QueryCore, type ReadContext } from './core.svelte.js';
 import { onInvalidate, type DataTag } from './invalidation.js';
 import { INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 
-/** What a component's value is read for, named as a key, and how to read it */
+/**
+ * What a component's value is read for, named as a key, and how to read it.
+ * `signal` is aborted when the read is replaced, past its deadline, or no
+ * longer shown by anything, for a read that can stop (ReadContext).
+ */
 export interface KeyedRead<T> {
 	key: QueryKey;
-	read: () => Promise<T>;
+	read: (context: ReadContext) => Promise<T>;
 }
 
 export interface Web3ResourceOptions<T> {
@@ -114,7 +118,7 @@ export class Web3Resource<T> extends QueryCore<T> {
 		const changed = this.select(
 			wanted && {
 				key: ['resource', ...wanted.key],
-				read: () => wanted.read(),
+				read: (_previous, context) => wanted.read(context),
 				forgetUnshown: this.#options.forgetUnshown
 			}
 		);
