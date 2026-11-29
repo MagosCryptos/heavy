@@ -6,7 +6,7 @@ import { untrack } from 'svelte';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { prices } from './prices.svelte.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
-import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
+import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { getTcr, isBelowCcr, type BranchTotals } from '#lib/internals/protocol/rules.js';
 
@@ -74,7 +74,7 @@ const NO_STATUSES: BranchSafetyStatus[] = [];
 
 class SafetyModeStore {
 	// Monitors TCR against CCR; a failed read keeps the last statuses
-	#statuses = new CachedResource<BranchSafetyStatus[]>({
+	#statuses = new Web3Query<BranchSafetyStatus[]>({
 		key: ['safetyMode'],
 		read: readSafetyStatuses,
 		label: 'fetch safety status',

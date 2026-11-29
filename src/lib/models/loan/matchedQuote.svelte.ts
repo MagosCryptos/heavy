@@ -5,7 +5,7 @@
 // the form's current quote only while they still match what is on screen.
 // The multiply and loan leverage forms each wrote this out.
 
-import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
+import { derivedQuery, type Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
 import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
 import { everyBlock } from '#lib/utils/reactive/blockClock.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
@@ -15,9 +15,9 @@ import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 // minutes; a stale one fails its simulation at submit. It is read again once
 // a block, the most often the pools can move.
 
-/** Create during component initialisation, as a DerivedResource is */
+/** Create during component initialisation, as a derived query is */
 export class MatchedQuote<Inputs extends object, Quote extends object> {
-	readonly #value: DerivedResource<Quote & Inputs>;
+	readonly #value: Web3Query<Quote & Inputs>;
 	// The quote a step was built from when its simulation reverted: the market
 	// has left it behind, so it is never current again, even before the fresh
 	// one lands (a refresh keeps the old value until then)
@@ -41,6 +41,8 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 	readonly unavailable: boolean;
 
 	constructor(options: {
+		/** Names the quote among the others: the inputs, with it, are its key */
+		name: string;
 		/** What the form says now. A quote is taken for these, and is current only while they still match. */
 		inputs: () => Inputs;
 		/** Whether these inputs are worth a quote at all: an amount, a change, a branch that is open */
@@ -48,13 +50,17 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 		/** The quote for those inputs */
 		take: (inputs: Inputs) => Promise<Quote>;
 	}) {
-		this.#value = new DerivedResource<Quote & Inputs>(
+		this.#value = derivedQuery<Quote & Inputs>(
 			() => {
 				const inputs = options.inputs();
 				if (!options.wanted()) return null;
-				return async () => ({ ...(await options.take(inputs)), ...inputs });
+				return {
+					key: ['quote', options.name, inputs],
+					read: async () => ({ ...(await options.take(inputs)), ...inputs })
+				};
 			},
-			{ label: 'quote the leverage swap', debounce: true }
+			// A quote the market has moved past is not shown on a visit back
+			{ label: 'quote the leverage swap', debounce: true, forgetUnshown: true }
 		);
 		$effect(() => everyBlock(() => this.#value.refresh()));
 		$effect(() =>
@@ -69,16 +75,18 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 			if (!quote || quote === this.#moved) return null;
 			// A reload found that Balancer can no longer lend this flash loan: the
 			// quote kept from before can't be sent either
-			if (this.#value.error instanceof FlashLoanTooLargeError) return null;
+			if (this.#value.lastFailure instanceof FlashLoanTooLargeError) return null;
 			const inputs = options.inputs();
 			const matches = (Object.keys(inputs) as (keyof Inputs)[]).every((key) =>
 				Object.is(quote[key], inputs[key])
 			);
 			return matches ? quote : null;
 		});
-		this.noLiquidity = $derived(this.#value.error instanceof InsufficientLiquidityError);
+		this.noLiquidity = $derived(this.#value.lastFailure instanceof InsufficientLiquidityError);
 		this.flashLoanLimit = $derived(
-			this.#value.error instanceof FlashLoanTooLargeError ? this.#value.error.available : null
+			this.#value.lastFailure instanceof FlashLoanTooLargeError
+				? this.#value.lastFailure.available
+				: null
 		);
 		this.unavailable = $derived(
 			this.#value.failed &&

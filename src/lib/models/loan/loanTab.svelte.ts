@@ -14,8 +14,7 @@ export class LoanTab {
 	readonly trove = $derived.by(() => this.#scope().trove);
 	/** The loan as the pages show it (a placeholder while no trove is loaded) */
 	readonly loan = $derived.by(() => this.#scope().loan);
-	// The loan is read again once a block, and each read is a new object: a
-	// read made for the loan keys on these, or every block starts it over
+	// The loan's ids, which name it in the keys of what is read for it
 	readonly branchId = $derived(this.loan.branchId);
 	readonly troveId = $derived(this.loan.troveId);
 	/**

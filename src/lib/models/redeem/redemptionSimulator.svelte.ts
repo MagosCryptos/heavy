@@ -6,7 +6,7 @@ import { fetchRedeemableTroves } from '#lib/internals/redemption/redeemableTrove
 import type { RedemptionQuote } from '#lib/internals/protocol/rules.js';
 import { simulateRedemption } from '#lib/internals/redemption/truncate.js';
 import type { BranchId } from '#lib/types/index.js';
-import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
+import { derivedQuery, type Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
 
 /**
  * The redemption simulation via RedemptionHelper.truncateRedemption: routing
@@ -15,7 +15,7 @@ import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
  * fee from an older simulation (`simulationFor`, internals/protocol/rules.ts).
  */
 export class RedemptionSimulator {
-	readonly #value: DerivedResource<RedemptionQuote>;
+	readonly #value: Web3Query<RedemptionQuote>;
 	/**
 	 * The latest simulation, with the inputs it was taken for. Null while there
 	 * is none, and when the latest one failed: its fee and floors are the
@@ -25,18 +25,21 @@ export class RedemptionSimulator {
 	readonly state: 'idle' | 'loading' | 'error';
 
 	constructor(inputs: { amount: () => bigint; iterations: () => number }) {
-		this.#value = new DerivedResource(
+		this.#value = derivedQuery(
 			() => {
 				const amount = inputs.amount();
 				const iterations = inputs.iterations();
 				if (amount === 0n) return null;
-				return async () => ({
-					amount,
-					iterations,
-					simulation: await simulateRedemption(amount, iterations)
-				});
+				return {
+					key: ['redemption', amount, iterations],
+					read: async () => ({
+						amount,
+						iterations,
+						simulation: await simulateRedemption(amount, iterations)
+					})
+				};
 			},
-			{ label: 'simulate the redemption', debounce: true }
+			{ label: 'simulate the redemption', debounce: true, forgetUnshown: true }
 		);
 		this.quote = $derived(this.#value.failed ? null : this.#value.current);
 		this.state = $derived(this.#value.loading ? 'loading' : this.#value.failed ? 'error' : 'idle');
@@ -50,10 +53,12 @@ export class RedemptionSimulator {
 
 /** The troves of a shut-down branch an urgent redemption can take from; none while no branch is chosen */
 export function redeemableTroves(branchId: () => BranchId | undefined) {
-	return new DerivedResource(
+	return derivedQuery(
 		() => {
 			const id = branchId();
-			return id === undefined ? null : () => fetchRedeemableTroves(id);
+			return id === undefined
+				? null
+				: { key: ['redeemableTroves', id], read: () => fetchRedeemableTroves(id) };
 		},
 		{ label: 'fetch redeemable troves', invalidatedBy: 'branches' }
 	);

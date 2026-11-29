@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { everyBlock, driveBlockClock } from '#lib/utils/reactive/blockClock.js';
-import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
+import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 describe('the block clock', () => {
@@ -83,7 +83,7 @@ describe('the block clock', () => {
 
 		it('reads a store value polled once a block only on a new block', async () => {
 			const value = vi.fn(async () => 1);
-			const resource = new CachedResource<number>({
+			const resource = new Web3Query<number>({
 				key: ['blockClock test'],
 				read: value,
 				label: 'read test value',

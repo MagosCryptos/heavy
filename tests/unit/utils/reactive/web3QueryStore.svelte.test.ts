@@ -2,11 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { onlineManager } from '@tanstack/query-core';
 import {
-	CachedResource,
+	Web3Query,
 	queryClient,
 	readShared,
-	type CachedResourceOptions
-} from '#lib/utils/reactive/cachedResource.svelte.js';
+	type Web3QueryOptions
+} from '#lib/utils/reactive/web3Query.svelte.js';
 import { invalidate } from '#lib/utils/reactive/invalidation.js';
 
 // A read that the test settles by hand, to control the order reads land in.
@@ -25,9 +25,9 @@ let keys = 0;
 function create<T>(
 	read: (previous: T | null) => Promise<T>,
 	key: unknown[] = ['test', keys++],
-	extra: Partial<CachedResourceOptions<T>> = {}
+	extra: Partial<Web3QueryOptions<T>> = {}
 ) {
-	return new CachedResource<T>({
+	return new Web3Query<T>({
 		key,
 		read,
 		label: 'read test value',
@@ -44,7 +44,7 @@ function setVisibility(value: DocumentVisibilityState) {
 	document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
 }
 
-describe('CachedResource', () => {
+describe("Web3Query, a store's value", () => {
 	let errorSpy: ReturnType<typeof vi.spyOn>;
 
 	beforeEach(() => {
@@ -288,7 +288,7 @@ describe('CachedResource', () => {
 			const read = vi.fn((_previous: string | null, { prefetched }: Arg) =>
 				prefetched ? Promise.resolve(prefetched) : gate.promise
 			);
-			const resource = new CachedResource<string, Arg>({
+			const resource = new Web3Query<string, Arg>({
 				key: ['test', keys++],
 				read,
 				label: 'read test value',
@@ -332,7 +332,7 @@ describe('CachedResource', () => {
 			destroy = undefined;
 		});
 
-		function inEffect(call: (resource: CachedResource<{ n: number }>) => void) {
+		function inEffect(call: (resource: Web3Query<{ n: number }>) => void) {
 			let reads = 0;
 			let runs = 0;
 			// Capped, so a loop ends in a failing count rather than a hung run
@@ -613,7 +613,7 @@ describe('CachedResource', () => {
 	// store's own latest-wins guard and its clear on a switch
 	describe('a value read for an argument', () => {
 		function createFor(read: (account: string) => Promise<string>, extra = {}) {
-			return new CachedResource<string, string>({
+			return new Web3Query<string, string>({
 				key: ['byAccount', keys++],
 				argKey: (account) => account.toLowerCase(),
 				read: (_previous, account) => read(account),
@@ -785,7 +785,7 @@ describe('CachedResource', () => {
 
 		it("hands the read the last value of its own argument, never another's", async () => {
 			const seen: (string | null)[] = [];
-			const resource = new CachedResource<string, string>({
+			const resource = new Web3Query<string, string>({
 				key: ['byAccount', keys++],
 				argKey: (account) => account,
 				read: (previous, account) => {

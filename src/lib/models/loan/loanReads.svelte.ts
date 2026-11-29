@@ -6,11 +6,11 @@
 import { readCollateralSurplus } from '#lib/internals/troves/collSurplus.js';
 import { isLeverageZapperReceiver } from '#lib/internals/troves/zapper.js';
 import type { Address, BranchId } from '#lib/types/index.js';
-import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
+import { derivedQuery } from '#lib/utils/reactive/web3Query.svelte.js';
 
 /** Collateral left over from a liquidation on the branch, held for the account; null while none is asked for */
 export function collateralSurplus(source: () => { branchId: BranchId; account: Address } | null) {
-	return new DerivedResource(
+	return derivedQuery(
 		() => {
 			const wanted = source();
 			return wanted
@@ -26,7 +26,7 @@ export function collateralSurplus(source: () => { branchId: BranchId; account: A
 
 /** Whether the leverage zapper is the trove's receiver, so it can lever or close it; null while none is asked for */
 export function leverageZapperCanAct(source: () => { branchId: BranchId; troveId: string } | null) {
-	return new DerivedResource(
+	return derivedQuery(
 		() => {
 			const wanted = source();
 			return wanted

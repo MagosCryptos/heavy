@@ -3,7 +3,7 @@
 // can lever it, how it is shown, which tab opens first, and what a closed or
 // liquidated loan still offers. The layout kept all of it among its markup and
 // gives it to its tabs as their context. Create it while the layout
-// initialises, as the effects and DerivedResources inside need.
+// initialises, as the effects and derived queries inside need.
 
 import { untrack } from 'svelte';
 import { prices, protocolStats, shutdown, troves, wallet } from '#lib/stores/index.js';
@@ -81,16 +81,13 @@ export class LoanScreen implements LoanContext {
 	// loan this app opens included, not just the ones the subgraph flags
 	// mightBeLeveraged; a trove opened directly on BorrowerOperations has no
 	// receiver. Until the read lands, or if it fails, the flag stands in.
-	// The trove is a new object at every read of its figures (once a block):
-	// the read keys on its ids, or every block would start it over
-	readonly #leverBranch = $derived(
-		this.trove && !this.closedStatus ? this.trove.collateralIndex : null
-	);
-	readonly #leverTroveId = $derived(this.trove?.troveId ?? null);
+	// Keyed by the trove's ids: the trove, a new object at every read of its
+	// figures, is the same trove, and is not asked again
 	readonly #canLever = leverageZapperCanAct(() => {
-		const branchId = this.#leverBranch;
-		const troveId = this.#leverTroveId;
-		return branchId !== null && troveId !== null ? { branchId, troveId } : null;
+		const trove = this.trove;
+		return trove && !this.closedStatus
+			? { branchId: trove.collateralIndex, troveId: trove.troveId }
+			: null;
 	});
 	readonly leverable = $derived(
 		this.#canLever.current ?? (this.trove?.mightBeLeveraged ? true : null)

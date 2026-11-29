@@ -14,9 +14,15 @@ import { QueryClient, createQuery, keepPreviousData } from '@tanstack/svelte-que
 import { hashKey } from '../web3Query.svelte.js';
 import { invalidationCount, onInvalidate } from '../invalidation.js';
 import { INPUT_DEBOUNCE_MS, retryDelay } from '../../timing.js';
-import type { DerivedResourceOptions } from '../derivedResource.svelte.js';
+import type { DataTag } from '../invalidation.js';
 
-export type { DerivedResourceOptions };
+/** DerivedResource's options, as they were before Web3Query took its place (5b62061) */
+export interface DerivedResourceOptions {
+	label: string;
+	debounce?: boolean;
+	keepWhileLoading?: boolean;
+	invalidatedBy?: DataTag | readonly DataTag[];
+}
 
 type Load<T> = () => Promise<T>;
 

@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
 import {
-	DerivedResource,
-	type DerivedResourceOptions,
-	type KeyedLoad
-} from '#lib/utils/reactive/derivedResource.svelte.js';
+	derivedQuery,
+	type DerivedLoad,
+	type DerivedQueryOptions,
+	type Web3Query
+} from '#lib/utils/reactive/web3Query.svelte.js';
 import { invalidate } from '#lib/utils/reactive/invalidation.js';
 import { INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 
@@ -22,7 +23,7 @@ function deferred<T>() {
 // Lets queued promise callbacks run.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-describe('DerivedResource', () => {
+describe('derivedQuery', () => {
 	let destroy: (() => void) | undefined;
 	let errorSpy: ReturnType<typeof vi.spyOn>;
 
@@ -37,19 +38,27 @@ describe('DerivedResource', () => {
 		vi.useRealTimers();
 	});
 
+	let resources = 0;
+
 	// The input is a $state the source reads, so changing it re-runs the effect.
+	// A bare load is keyed by the input, and forgotten once another is shown
 	function create<T>(
-		source: (input: number) => (() => Promise<T>) | KeyedLoad<T> | null,
-		options: Partial<DerivedResourceOptions> = {},
+		source: (input: number) => (() => Promise<T>) | DerivedLoad<T> | null,
+		options: Partial<DerivedQueryOptions> = {},
 		initial = 1
 	) {
 		const input = $state({ value: initial });
-		let value!: DerivedResource<T>;
+		const resource = resources++;
+		let value!: Web3Query<T>;
 		destroy = $effect.root(() => {
-			value = new DerivedResource(() => source(input.value), {
-				label: 'load test value',
-				...options
-			});
+			value = derivedQuery(
+				() => {
+					const n = input.value;
+					const load = source(n);
+					return typeof load === 'function' ? { key: ['test', resource, n], read: load } : load;
+				},
+				{ label: 'load test value', forgetUnshown: true, ...options }
+			);
 		});
 		flushSync();
 		return {
@@ -126,6 +135,28 @@ describe('DerivedResource', () => {
 		expect(value.current).toBe(2);
 	});
 
+	it('reads once, when typing stops, for a refresh while it waits', async () => {
+		vi.useFakeTimers();
+		const load = vi.fn(() => Promise.resolve(1));
+		const { value } = create(() => load, { debounce: true });
+
+		value.refresh();
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
+		expect(load).toHaveBeenCalledTimes(1);
+	});
+
+	it('stops waiting, and loads nothing, when there is nothing to load for', async () => {
+		vi.useFakeTimers();
+		const load = vi.fn(() => Promise.resolve(1));
+		const { value, set } = create((n) => (n === 1 ? load : null), { debounce: true });
+		expect(value.loading).toBe(true);
+
+		set(2);
+		expect(value.loading).toBe(false);
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
+		expect(load).not.toHaveBeenCalled();
+	});
+
 	it('debounces: rapid input changes make one load, for the last inputs', async () => {
 		vi.useFakeTimers();
 		const load = vi.fn((n: number) => Promise.resolve(n));
@@ -164,14 +195,14 @@ describe('DerivedResource', () => {
 			n === 2 ? () => Promise.reject(rpcDown) : () => Promise.resolve(n)
 		);
 		await settle();
-		expect(value.error).toBeNull();
+		expect(value.lastFailure).toBeNull();
 
 		set(2);
 		await settle();
-		expect(value.error).toBe(rpcDown);
+		expect(value.lastFailure).toBe(rpcDown);
 
 		set(3);
-		expect(value.error).toBeNull();
+		expect(value.lastFailure).toBeNull();
 		await settle();
 		expect(value.current).toBe(3);
 	});
@@ -233,13 +264,13 @@ describe('DerivedResource', () => {
 		flushSync();
 		expect(value.loading).toBe(true);
 		expect(value.failed).toBe(true);
-		expect(value.error).toBe(failure);
+		expect(value.lastFailure).toBe(failure);
 		expect(value.current).toBe(7);
 
 		reload.resolve(8);
 		await settle();
 		expect(value.failed).toBe(false);
-		expect(value.error).toBe(null);
+		expect(value.lastFailure).toBe(null);
 		expect(value.current).toBe(8);
 	});
 
@@ -253,7 +284,7 @@ describe('DerivedResource', () => {
 		set(2);
 		expect(value.loading).toBe(true);
 		expect(value.failed).toBe(false);
-		expect(value.error).toBe(null);
+		expect(value.lastFailure).toBe(null);
 	});
 
 	it('drops a response that lands after it was destroyed', async () => {
@@ -290,6 +321,19 @@ describe('DerivedResource', () => {
 			await settle();
 			expect(value.failed).toBe(true);
 			expect(value.current).toBeNull();
+		});
+
+		it('reads only the new inputs on a refresh in the flush that changes them', async () => {
+			const load = vi.fn((n: number) => Promise.resolve(n));
+			const { value, input } = create((n) => () => load(n));
+			await settle();
+
+			input.value = 2;
+			value.refresh();
+			flushSync();
+			await settle();
+			expect(load.mock.calls).toEqual([[1], [2]]);
+			expect(value.current).toBe(2);
 		});
 
 		it("with keepWhileLoading, drops the old inputs' value once the new inputs' loads have failed", async () => {
@@ -652,11 +696,11 @@ describe('DerivedResource', () => {
 		it('shares one read, and its value, between resources with the same key', async () => {
 			const pending = deferred<number>();
 			const load = vi.fn(() => pending.promise);
-			let first!: DerivedResource<number>;
-			let second!: DerivedResource<number>;
+			let first!: Web3Query<number>;
+			let second!: Web3Query<number>;
 			destroy = $effect.root(() => {
-				first = new DerivedResource(() => ({ key: ['test', key], read: load }), { label: 'a' });
-				second = new DerivedResource(() => ({ key: ['test', key], read: load }), { label: 'b' });
+				first = derivedQuery(() => ({ key: ['test', key], read: load }), { label: 'a' });
+				second = derivedQuery(() => ({ key: ['test', key], read: load }), { label: 'b' });
 			});
 			flushSync();
 			expect(second.loading).toBe(true);
@@ -671,7 +715,9 @@ describe('DerivedResource', () => {
 		it('shows the value of a key it comes back to at once, and reads it again', async () => {
 			let answer = 1;
 			const load = vi.fn(() => Promise.resolve(answer));
-			const { value, set } = create((n) => ({ key: ['test', key, n], read: load }));
+			const { value, set } = create((n) => ({ key: ['test', key, n], read: load }), {
+				forgetUnshown: false
+			});
 			await settle();
 			set(2);
 			await settle();

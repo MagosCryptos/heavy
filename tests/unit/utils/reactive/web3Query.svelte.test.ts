@@ -24,10 +24,10 @@ describe('Web3Query', () => {
 		const read = vi.fn().mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
 		const query = new Web3Query<number>({ label: 'read test value' });
 		query.select({ key: ['test', keys++], read });
-		void query.read();
+		void query.fetch();
 
 		await invalidate([]);
-		const replacing = query.read();
+		const replacing = query.fetch();
 		older.reject(new Error('rpc down'));
 		newer.resolve(2);
 		await replacing;

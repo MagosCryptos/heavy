@@ -19,6 +19,7 @@ export function openLeverageQuote<
 	Inputs extends { deposit: bigint; leverage: number; branchId: BranchId }
 >(inputs: () => Inputs, wanted: () => boolean) {
 	return new MatchedQuote<Inputs, Awaited<ReturnType<typeof calculateLeverageParams>>>({
+		name: 'openLeverage',
 		inputs,
 		wanted,
 		take: ({ deposit, leverage, branchId }) => calculateLeverageParams(deposit, leverage, branchId)
@@ -39,6 +40,7 @@ export function leverageChangeQuote<
 		Inputs,
 		Awaited<ReturnType<typeof quoteLeverageChange>> & { flashLoanAmount: bigint }
 	>({
+		name: 'leverageChange',
 		inputs,
 		wanted,
 		take: async ({ direction, branchId }) => {

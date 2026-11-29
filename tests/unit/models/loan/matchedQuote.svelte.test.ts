@@ -52,6 +52,7 @@ describe('MatchedQuote', () => {
 		let quote!: MatchedQuote<{ amount: bigint; leverage: number }, { bold: bigint }>;
 		destroy = $effect.root(() => {
 			quote = new MatchedQuote({
+				name: 'test',
 				inputs: () => ({ amount: form.amount, leverage: form.leverage }),
 				wanted: () => form.wanted,
 				take

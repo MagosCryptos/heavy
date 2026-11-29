@@ -1,7 +1,7 @@
 // The Interest Rate tab's form: a rate typed in or a delegate picked, what the
 // loan looks like at that rate, the upfront fee it would charge, what holds it
 // back, and the request the choice makes. The page kept all of it among its
-// markup. Create it while the page initialises, as the DerivedResources and the
+// markup. Create it while the page initialises, as the derived queries and the
 // effect inside need.
 
 import { delegates, protocolStats, wallet } from '#lib/stores/index.js';
@@ -21,7 +21,7 @@ import {
 	toFloat
 } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
-import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
+import { derivedQuery } from '#lib/utils/reactive/web3Query.svelte.js';
 import { LoanTab } from './loanTab.svelte.js';
 import { rateCooldown, type LoanScope } from './loanView.js';
 import { ccrRestrictionFor } from './positionAssessment.js';
@@ -136,12 +136,15 @@ export class RateChangeForm extends LoanTab {
 
 	// The management fee of the delegate the loan is with now, for the fee
 	// row: joining, switching or leaving changes it
-	readonly #currentDelegate = new DerivedResource(
+	readonly #currentDelegate = derivedQuery(
 		() => {
 			const manager = this.#batchManager;
 			const bid = this.branchId;
 			return this.isInBatch && manager
-				? () => delegates.fetchDelegate(bid, manager as Address)
+				? {
+						key: ['delegate', bid, manager],
+						read: () => delegates.fetchDelegate(bid, manager as Address)
+					}
 				: null;
 		},
 		{ label: 'fetch the current delegate' }

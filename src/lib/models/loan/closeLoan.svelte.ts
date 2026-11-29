@@ -2,7 +2,7 @@
 // (from the wallet's BOLD, or from the collateral), the quote that takes, and
 // the request built from the chain as it is when the user confirms. The page
 // kept all of it among its markup. Create it while the page initialises, as
-// the DerivedResources and the refresh inside need.
+// the derived queries and the refresh inside need.
 
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 import { closeBoldNeeded } from '#lib/internals/protocol/rules.js';
@@ -15,7 +15,7 @@ import type {
 } from '#lib/transactions/types.js';
 import { toFloat } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
-import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
+import { derivedQuery } from '#lib/utils/reactive/web3Query.svelte.js';
 import { everyBlock } from '#lib/utils/reactive/blockClock.js';
 import { GAS_DEPOSIT_ETH } from '../account/balanceChecks.js';
 import { readBoldBalance, walletBoldBalance } from '../account/balances.svelte.js';
@@ -96,17 +96,20 @@ export class CloseLoanForm extends LoanTab {
 	// It takes the debt as read when it is quoted: interest moves the debt at
 	// every block, which as an input would start the quote over each time, so
 	// it is quoted again once a block instead, keeping the last until then.
-	readonly #quote = new DerivedResource(
+	readonly #quote = derivedQuery(
 		() => {
 			if (!(this.repayFromCollateral && this.hasTrove && this.#debtKnown)) return null;
 			const branchId = this.branchId;
-			return async () => {
-				const latestDebt = this.#latestDebt;
-				if (latestDebt === null) throw new Error('The loan’s debt has not been read');
-				return quoteCloseFromCollateral(latestDebt.entireDebt, latestDebt.entireColl, branchId);
+			return {
+				key: ['closeFromCollateral', branchId, this.troveId],
+				read: async () => {
+					const latestDebt = this.#latestDebt;
+					if (latestDebt === null) throw new Error('The loan’s debt has not been read');
+					return quoteCloseFromCollateral(latestDebt.entireDebt, latestDebt.entireColl, branchId);
+				}
 			};
 		},
-		{ label: 'quote collateral-repay close' }
+		{ label: 'quote collateral-repay close', forgetUnshown: true }
 	);
 	readonly #closeQuote = $derived(this.#quote.current === 'unviable' ? null : this.#quote.current);
 	/**
@@ -114,7 +117,9 @@ export class CloseLoanForm extends LoanTab {
 	 * flash loan: the most it can lend. Null otherwise
 	 */
 	readonly flashLoanLimit = $derived(
-		this.#quote.error instanceof FlashLoanTooLargeError ? this.#quote.error.available : null
+		this.#quote.lastFailure instanceof FlashLoanTooLargeError
+			? this.#quote.lastFailure.available
+			: null
 	);
 	// Loading only until the first answer: a reload keeps the last one up
 	readonly quoteState = $derived(

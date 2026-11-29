@@ -13,7 +13,7 @@ import { getSboldPosition } from '#lib/internals/sbold/vault.js';
 import { readCollateralSurplus } from '#lib/internals/troves/collSurplus.js';
 import { readAccountTroves } from '#lib/internals/troves/accountTroves.js';
 import type { Address } from '#lib/types/index.js';
-import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
+import { derivedQuery, type Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
 import { everyBlock } from '#lib/utils/reactive/blockClock.js';
 import { accountTokenBalances } from './balances.svelte.js';
 
@@ -28,26 +28,26 @@ async function readSurplus(account: Address) {
 }
 
 export function viewedAccount(account: () => Address | null) {
-	function forAccount<T>(load: (account: Address) => Promise<T>, enabled = true) {
+	function forAccount<T>(name: string, load: (account: Address) => Promise<T>, enabled = true) {
 		const shown = account();
-		return shown && enabled ? () => load(shown) : null;
+		return shown && enabled ? { key: [name, shown], read: () => load(shown) } : null;
 	}
 
-	const surplus = new DerivedResource(() => forAccount(readSurplus), {
+	const surplus = derivedQuery(() => forAccount('claimableCollateral', readSurplus), {
 		label: 'load claimable collateral',
 		invalidatedBy: 'loans'
 	});
 	// A re-read keeps the loans listed for the account and reads what the
 	// chain holds of them now: the subgraph is asked once per account
-	const loans: DerivedResource<Awaited<ReturnType<typeof readAccountTroves>>> = new DerivedResource(
+	const loans: Web3Query<Awaited<ReturnType<typeof readAccountTroves>>> = derivedQuery(
 		() =>
-			forAccount((shown) => {
+			forAccount('accountLoans', (shown) => {
 				const listing = loans.current?.listing;
 				return listing ? readAccountTroves(shown, listing) : readAccountTroves(shown);
 			}),
 		{ label: 'load loans' }
 	);
-	const deposits = new DerivedResource(() => forAccount(readEarnPositions), {
+	const deposits = derivedQuery(() => forAccount('earnPositions', readEarnPositions), {
 		label: 'load stability pool deposits'
 	});
 
@@ -56,15 +56,21 @@ export function viewedAccount(account: () => Address | null) {
 		surplus,
 		loans,
 		deposits,
-		stake: new DerivedResource(() => forAccount((a) => readGovernanceUserState(a, [])), {
-			label: 'load LQTY stake'
-		}),
-		rewards: new DerivedResource(() => forAccount(readStakingRewards), {
+		stake: derivedQuery(
+			() => forAccount('governanceStake', (a) => readGovernanceUserState(a, [])),
+			{
+				label: 'load LQTY stake'
+			}
+		),
+		rewards: derivedQuery(() => forAccount('stakingRewards', readStakingRewards), {
 			label: 'load staking rewards'
 		}),
-		sboldPosition: new DerivedResource(() => forAccount(getSboldPosition, isSboldEnabled()), {
-			label: 'load sBOLD deposit'
-		}),
+		sboldPosition: derivedQuery(
+			() => forAccount('sboldPosition', getSboldPosition, isSboldEnabled()),
+			{
+				label: 'load sBOLD deposit'
+			}
+		),
 		/**
 		 * Read the loans, the deposits and the claimable collateral again once a
 		 * block while the page shows them: a liquidation or a redemption, someone

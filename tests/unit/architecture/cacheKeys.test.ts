@@ -3,7 +3,7 @@ import { readFileSync } from 'fs';
 import { sources } from './sources.js';
 
 /**
- * A CachedResource names its value in the one query cache by `key`. A keyed
+ * A store's Web3Query names its value in the one query cache by `key`. A keyed
  * one (`argKey`) clears every argument's value under its key, which query-core
  * finds by prefix: another resource whose key begins with the same element
  * would be cleared with it. Stores may share one exact key on purpose (they
@@ -21,7 +21,7 @@ interface Construction {
 }
 
 function constructions(file: string, source: string): Construction[] {
-	const starts = [...source.matchAll(/new CachedResource\b/g)].map((match) => match.index);
+	const starts = [...source.matchAll(/new Web3Query\b/g)].map((match) => match.index);
 	return starts.map((start, i) => {
 		// Up to the next construction: a store's options sit right after `new`
 		const options = source.slice(start, starts[i + 1]);
@@ -46,7 +46,7 @@ function overlaps(all: Construction[]): string[] {
 
 describe('cache keys', () => {
 	const all = sources('src/lib')
-		.filter((file) => !file.endsWith('cachedResource.svelte.ts'))
+		.filter((file) => !file.endsWith('web3Query.svelte.ts'))
 		.flatMap((file) => constructions(file, readFileSync(file, 'utf8')));
 
 	it('are read from every store that holds a resource', () => {
@@ -60,9 +60,9 @@ describe('cache keys', () => {
 
 	it('tell a keyed key that another begins with', () => {
 		const source = `
-			#a = new CachedResource<number, string>({ key: ['earnPositions'], argKey: (a) => a });
-			#b = new CachedResource<number>({ key: ['earnPositions', 'stats'] });
-			#c = new CachedResource<number>({ key: ['earnTotals'] });
+			#a = new Web3Query<number, string>({ key: ['earnPositions'], argKey: (a) => a });
+			#b = new Web3Query<number>({ key: ['earnPositions', 'stats'] });
+			#c = new Web3Query<number>({ key: ['earnTotals'] });
 		`;
 		expect(overlaps(constructions('fixture.ts', source))).toEqual([
 			'fixture.ts:2 clears fixture.ts:3'

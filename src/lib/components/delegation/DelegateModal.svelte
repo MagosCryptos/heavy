@@ -3,7 +3,7 @@
 	import { Modal, Input } from '#lib/components/ui/index.js';
 	import { delegates } from '#lib/stores/index.js';
 	import { isAddress } from 'viem';
-	import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
+	import { derivedQuery } from '#lib/utils/reactive/web3Query.svelte.js';
 	import DelegateBox from './DelegateBox.svelte';
 
 	interface Props {
@@ -42,12 +42,17 @@
 	// On-chain data for the branch's known delegates, loaded while the modal is
 	// open. A branch switch drops the previous branch's results at once, so
 	// they can't be matched (by address) against the new branch's strategies.
-	const delegateData = new DerivedResource(
+	const delegateData = derivedQuery(
 		() => {
 			if (!visible) return null;
 			const bid = branchId;
 			const addresses = knownDelegatesForBranch.map((d) => d.strategy.address as Address);
-			return addresses.length > 0 ? () => delegates.fetchDelegates(bid, addresses) : null;
+			return addresses.length > 0
+				? {
+						key: ['delegates', bid, addresses],
+						read: () => delegates.fetchDelegates(bid, addresses)
+					}
+				: null;
 		},
 		{ label: 'load delegates' }
 	);
@@ -56,7 +61,7 @@
 
 	// A pasted address that isn't one of the known delegates is looked up on
 	// its own.
-	const customLookup = new DerivedResource(
+	const customLookup = derivedQuery(
 		() => {
 			const address = searchValue.trim();
 			if (!isSearchingAddress || !isAddress(address)) return null;
@@ -65,9 +70,10 @@
 			);
 			if (isKnown) return null;
 			const bid = branchId;
-			return () => delegates.fetchDelegate(bid, address);
+			return { key: ['delegate', bid, address], read: () => delegates.fetchDelegate(bid, address) };
 		},
-		{ label: 'load custom delegate' }
+		// A pasted address, not shown again on the next visit
+		{ label: 'load custom delegate', forgetUnshown: true }
 	);
 	const customDelegate = $derived(customLookup.current);
 	const isLoadingCustom = $derived(customLookup.loading);

@@ -20,7 +20,7 @@ global.fetch = mockFetch;
 
 // Import after mocks
 import { liquityStats } from '#lib/stores/liquityStats.svelte.js';
-import { queryClient } from '#lib/utils/reactive/cachedResource.svelte.js';
+import { queryClient } from '#lib/utils/reactive/web3Query.svelte.js';
 import { retryDelay } from '#lib/utils/timing.js';
 
 // Sample API response matching real API structure
@@ -319,7 +319,7 @@ describe('LiquityStats Store', () => {
 			expect(mockFetch).toHaveBeenCalledTimes(1);
 		});
 
-		// On the schedule a failed DerivedResource keeps (utils/timing.ts), not
+		// On the schedule a failed derived query keeps (utils/timing.ts), not
 		// a 30 s of its own. A second either side of each step: vi.waitFor moves
 		// the faked clock on by 50 ms each time it checks.
 		it('tries again after a failure, waiting longer after each', async () => {

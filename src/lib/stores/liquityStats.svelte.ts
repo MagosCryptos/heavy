@@ -7,7 +7,7 @@ import type {
 } from '#lib/types/index.js';
 import { LIQUITY_STATS_URL } from '#lib/internals/web3/env.js';
 import { fetchJson, isJsonObject } from '#lib/utils/fetchJson.js';
-import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
+import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
 import { retryDelay } from '#lib/utils/timing.js';
 import { parseEther } from 'viem';
 
@@ -190,7 +190,7 @@ function transformStats(raw: RawStatsResponse): LiquityStats {
 
 // Svelte 5 runes-based liquity stats store
 class LiquityStatsStore {
-	#apiStats = new CachedResource<LiquityStats>({
+	#apiStats = new Web3Query<LiquityStats>({
 		key: ['liquityStats'],
 		read: async () =>
 			transformStats(await fetchJson(LIQUITY_STATS_URL, { validate: parseStatsResponse })),
@@ -266,7 +266,7 @@ class LiquityStatsStore {
 	 * Only the dashboard fetches them on its own; pages that show a figure
 	 * from them call this so a direct visit still gets it. A failure is tried
 	 * again once `retryDelay` has passed (5, 15, 45 s, then a minute, as a
-	 * failed DerivedResource is), so it doesn't last until a reload; an
+	 * failed derived query is), so it doesn't last until a reload; an
 	 * unconfigured URL is not one that fixes itself.
 	 */
 	ensureLoaded(): void {

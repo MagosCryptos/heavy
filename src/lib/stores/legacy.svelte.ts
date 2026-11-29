@@ -8,7 +8,7 @@ import {
 	type LegacyPositions
 } from '#lib/internals/legacy/positions.js';
 import { legacyCloseBlocker, type LegacyTrove } from '#lib/internals/protocol/rules.js';
-import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
+import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
 import type { Address } from '#lib/types/index.js';
 import { registerAccountStore } from './accountStores.js';
 import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
@@ -16,7 +16,7 @@ import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
 class LegacyStore {
 	// Keyed by the account, so a slow read for the previous one doesn't land
 	// over the current one's
-	#positions = new CachedResource<LegacyPositions, Address>({
+	#positions = new Web3Query<LegacyPositions, Address>({
 		key: ['legacyPositions'],
 		argKey: (account) => account.toLowerCase(),
 		read: (_previous, account) => readLegacyPositions(account),

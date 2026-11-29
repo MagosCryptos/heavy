@@ -9,7 +9,7 @@ import {
 	predictOpenUpfrontFeeFor,
 	predictRemoveFromBatchUpfrontFee
 } from '#lib/internals/troves/fees.js';
-import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
+import { derivedQuery, type Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 
 type FeeQuery =
@@ -35,14 +35,14 @@ type FeeQuery =
  * trove id is converted inside the read, where a bad one counts as a failed
  * prediction and not a broken effect.
  */
-export function predictedUpfrontFee(query: () => FeeQuery): DerivedResource<bigint> {
-	return new DerivedResource<bigint>(
+export function predictedUpfrontFee(query: () => FeeQuery): Web3Query<bigint> {
+	return derivedQuery<bigint>(
 		() => {
 			const q = query();
 			if (q === null) return null;
 			return { key: ['upfrontFee', q], read: predict(q) };
 		},
-		{ label: 'predict upfront fee', debounce: true, keepWhileLoading: true }
+		{ label: 'predict upfront fee', debounce: true, keepWhileLoading: true, forgetUnshown: true }
 	);
 }
 

@@ -9,7 +9,7 @@ import {
 	readLqtyBalance,
 	readTokenBalances
 } from '#lib/internals/web3/index.js';
-import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
+import { derivedQuery, type Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
 import type { DataTag } from '#lib/utils/reactive/invalidation.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { walletResource } from './walletResource.svelte.js';
@@ -27,8 +27,8 @@ export { readBoldBalance };
 export function walletBoldBalance({
 	when = () => true,
 	invalidatedBy = 'balances'
-}: { when?: () => boolean; invalidatedBy?: DataTag | null } = {}): DerivedResource<bigint> {
-	return new DerivedResource<bigint>(
+}: { when?: () => boolean; invalidatedBy?: DataTag | null } = {}): Web3Query<bigint> {
+	return derivedQuery<bigint>(
 		() => {
 			const account = wallet.address;
 			return account && when()
@@ -40,7 +40,7 @@ export function walletBoldBalance({
 }
 
 /** The wallet's LQTY balance */
-export function walletLqtyBalance(): DerivedResource<bigint> {
+export function walletLqtyBalance(): Web3Query<bigint> {
 	return walletResource('lqtyBalance', 'fetch LQTY balance', readLqtyBalance, 'balances');
 }
 
@@ -52,8 +52,8 @@ export function walletLqtyBalance(): DerivedResource<bigint> {
 export function walletCollateralBalance(
 	branchId: () => BranchId,
 	when: () => boolean = () => true
-): DerivedResource<bigint> {
-	return new DerivedResource<bigint>(
+): Web3Query<bigint> {
+	return derivedQuery<bigint>(
 		() => {
 			const account = wallet.address;
 			const branch = branchId();
@@ -71,8 +71,8 @@ export function walletCollateralBalance(
 /** An account's ETH, wstETH, rETH, BOLD and LQTY, for the account page; null while there is no account */
 export function accountTokenBalances(
 	account: () => Address | null
-): DerivedResource<Awaited<ReturnType<typeof readTokenBalances>>> {
-	return new DerivedResource(
+): Web3Query<Awaited<ReturnType<typeof readTokenBalances>>> {
+	return derivedQuery(
 		() => {
 			const shown = account();
 			return shown ? { key: ['tokenBalances', shown], read: () => readTokenBalances(shown) } : null;

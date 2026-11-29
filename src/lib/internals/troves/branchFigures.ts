@@ -8,7 +8,7 @@ import { readContracts } from '@wagmi/core';
 import type { BranchId } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { readShared } from '#lib/utils/reactive/cachedResource.svelte.js';
+import { readShared } from '#lib/utils/reactive/web3Query.svelte.js';
 
 /** A figure whose read failed is null: unknown, not zero */
 interface BranchFigures {

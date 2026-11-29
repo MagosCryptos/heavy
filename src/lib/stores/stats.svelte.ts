@@ -1,6 +1,6 @@
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
+import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
 import {
 	readInterestRateBrackets,
 	debtInFront,
@@ -57,7 +57,7 @@ class ProtocolStatsStore {
 	// subgraph's, the branch figures the chain's. Read together, a subgraph
 	// that failed, or none configured, left the dashboard's debt and trove
 	// counts "—" with the chain answering.
-	#brackets = new CachedResource<InterestRateBracket[]>({
+	#brackets = new Web3Query<InterestRateBracket[]>({
 		key: ['interestRateBrackets'],
 		read: () => readInterestRateBrackets(),
 		label: 'read the interest-rate brackets',
@@ -66,7 +66,7 @@ class ProtocolStatsStore {
 	});
 	// Summing the brackets' debt instead left out the interest accrued since
 	// each trove last changed
-	#figures = new CachedResource<Record<number, BranchChainFigures>>({
+	#figures = new Web3Query<Record<number, BranchChainFigures>>({
 		key: ['protocolStatsFigures'],
 		read: () => fetchBranchChainFigures(),
 		label: 'read the branch figures',

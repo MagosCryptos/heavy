@@ -1,6 +1,6 @@
 import type { Address, CollateralSymbol, EarnPosition } from '#lib/types/index.js';
 import { wallet } from './wallet.svelte.js';
-import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
+import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
 import { readEarnPositions } from '#lib/internals/earn/positions.js';
 import { registerAccountStore } from './accountStores.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
@@ -12,7 +12,7 @@ class PositionsStore {
 	// Earn positions (Stability Pool deposits), of the account fetched last. A
 	// read that lands for an account the wallet has left is not shown as the
 	// new one's: the value is keyed by the account.
-	#earn = new CachedResource<EarnPosition[], Address>({
+	#earn = new Web3Query<EarnPosition[], Address>({
 		key: ['earnPositions'],
 		argKey: (account) => account.toLowerCase(),
 		read: (_previous, account) => readEarnPositions(account),

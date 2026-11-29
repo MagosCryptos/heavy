@@ -2,10 +2,14 @@
 // when the list isn't configured. Create during component initialisation.
 
 import { fetchAirdropVaults, isAirdropVaultsEnabled } from '#lib/internals/earn/airdropVaults.js';
-import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
+import { derivedQuery } from '#lib/utils/reactive/web3Query.svelte.js';
 
 export function airdropVaultList() {
-	return new DerivedResource(() => (isAirdropVaultsEnabled() ? () => fetchAirdropVaults() : null), {
-		label: 'fetch airdrop vaults'
-	});
+	return derivedQuery(
+		() =>
+			isAirdropVaultsEnabled()
+				? { key: ['airdropVaults'], read: () => fetchAirdropVaults() }
+				: null,
+		{ label: 'fetch airdrop vaults' }
+	);
 }

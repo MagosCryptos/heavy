@@ -7,7 +7,7 @@ import {
 } from '#lib/internals/graphql/index.js';
 import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
 import { everyBlock } from '#lib/utils/reactive/blockClock.js';
-import { CachedResource } from '#lib/utils/reactive/cachedResource.svelte.js';
+import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
 import type { Address, BranchId, Loan } from '#lib/types/index.js';
 import { findOwnerTroves, type OwnerTrove } from '#lib/internals/troves/chainIndex.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
@@ -40,7 +40,7 @@ class TrovesStore {
 	// are the borrower's: a change of borrower (#clearBorrower) drops what they
 	// hold and what is in progress, so one that lands late is never shown as
 	// the current borrower's.
-	#listing = new CachedResource<
+	#listing = new Web3Query<
 		{
 			source: 'subgraph' | 'chain';
 			rows: Trove[];
@@ -83,7 +83,7 @@ class TrovesStore {
 	// Loans the subgraph answered without, found on the chain (troves/
 	// unindexed.ts): ones it hasn't indexed yet. The last check stays while
 	// the next runs, and when it fails, so a refresh doesn't drop them.
-	#unindexed = new CachedResource<Unindexed, { borrower: Address; indexed: Trove[] }>({
+	#unindexed = new Web3Query<Unindexed, { borrower: Address; indexed: Trove[] }>({
 		key: ['troveUnindexed'],
 		read: (_previous, { borrower, indexed }) => findUnindexed(borrower, indexed, this.#manual),
 		label: 'check the chain for loans the subgraph lacks',
@@ -96,7 +96,7 @@ class TrovesStore {
 	// the position's `figures` say 'failed' rather than 'live' until a read
 	// lands again. `prefetched` is a chain listing's own reads, so they aren't
 	// made twice.
-	#live = new CachedResource<
+	#live = new Web3Query<
 		LiveState,
 		{
 			borrower: Address;
@@ -135,7 +135,7 @@ class TrovesStore {
 	#added = $state.raw<{ key: string; row: Trove; read: ChainRead }[]>([]);
 	#manual: OwnerTrove[] = [];
 
-	// A fetchTroves is a sequence of reads, which each CachedResource shows the latest
+	// A fetchTroves is a sequence of reads, which each Web3Query shows the latest
 	// of: a stale one is dropped before it gives the next its borrower
 	#guard = createSequenceGuard();
 	#running = $state(false);
