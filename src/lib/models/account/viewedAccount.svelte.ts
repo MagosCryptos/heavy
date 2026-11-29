@@ -68,7 +68,7 @@ export function viewedAccount(account: () => Address | null) {
 		}),
 		rewards: new Web3Resource({
 			label: 'load staking rewards',
-			source: () => forAccount('stakingRewards', readStakingRewards)
+			source: () => forAccount('accountStakingRewards', readStakingRewards)
 		}),
 		sboldPosition: new Web3Resource({
 			label: 'load sBOLD deposit',

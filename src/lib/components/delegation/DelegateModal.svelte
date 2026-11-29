@@ -4,6 +4,7 @@
 	import { delegates } from '#lib/stores/index.js';
 	import { isAddress } from 'viem';
 	import { Web3Resource } from '#lib/query/index.js';
+	import { delegateFigures } from '#lib/models/loan/delegateFigures.js';
 	import DelegateBox from './DelegateBox.svelte';
 
 	interface Props {
@@ -72,14 +73,9 @@
 				(d) => d.strategy.address.toLowerCase() === address.toLowerCase()
 			);
 			if (isKnown) return null;
-			const bid = branchId;
-			// Lowercased, as the chain read and the subgraph give the delegate a
-			// loan is with: a paste of that one shows what the rate page read of
-			// it at once, while it is read again
-			return {
-				key: ['delegate', bid, address.toLowerCase()],
-				read: () => delegates.fetchDelegate(bid, address)
-			};
+			// The rate page's read of the delegate a loan is with, so a paste of
+			// that one shows at once, while it is read again
+			return delegateFigures(branchId, address);
 		}
 	});
 	const customDelegate = $derived(customLookup.current);

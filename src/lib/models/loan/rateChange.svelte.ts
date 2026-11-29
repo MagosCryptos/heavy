@@ -4,7 +4,7 @@
 // markup. Create it while the page initialises, as the resources and the
 // effect inside need.
 
-import { delegates, protocolStats, wallet } from '#lib/stores/index.js';
+import { protocolStats, wallet } from '#lib/stores/index.js';
 import type { Address, Delegate } from '#lib/types/index.js';
 import type {
 	AdjustInterestRateRequest,
@@ -24,6 +24,7 @@ import { formatNumber } from '#lib/utils/format.js';
 import { Web3Resource } from '#lib/query/index.js';
 import { LoanTab } from './loanTab.svelte.js';
 import { rateCooldown, type LoanScope } from './loanView.js';
+import { delegateFigures } from './delegateFigures.js';
 import { ccrRestrictionFor } from './positionAssessment.js';
 import { isBelowBatchFloor, isValidInterestRate } from './positionChecks.js';
 import { redemptionRisk } from './redemptionRisk.js';
@@ -141,12 +142,7 @@ export class RateChangeForm extends LoanTab {
 		source: () => {
 			const manager = this.#batchManager;
 			const bid = this.branchId;
-			return this.isInBatch && manager
-				? {
-						key: ['delegate', bid, manager],
-						read: () => delegates.fetchDelegate(bid, manager as Address)
-					}
-				: null;
+			return this.isInBatch && manager ? delegateFigures(bid, manager as Address) : null;
 		}
 	});
 	readonly currentFee = $derived(this.isInBatch ? (this.#currentDelegate.current?.fee ?? null) : 0);
