@@ -7,7 +7,7 @@ import { BRANCHES } from '#lib/internals/web3/env.js';
 import { readContracts } from '@wagmi/core';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
-import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
+import { StoreQuery } from '#lib/query/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 interface BranchShutdownStatus {
@@ -65,7 +65,7 @@ async function readShutdownStatuses(
 
 class ShutdownStore {
 	// Polls TroveManager.shutdownTime; a failed read keeps the last statuses
-	#statuses = new Web3Query<BranchShutdownStatus[]>({
+	#statuses = new StoreQuery<BranchShutdownStatus[]>({
 		key: ['shutdown'],
 		read: readShutdownStatuses,
 		label: 'fetch shutdown status'
@@ -74,7 +74,7 @@ class ShutdownStore {
 	branchStatuses = $derived(this.#statuses.current ?? NO_STATUSES);
 	loading = $derived(this.#statuses.loading);
 	error = $derived(this.#statuses.error);
-	lastUpdated = $derived(this.#statuses.lastUpdated);
+	lastUpdated = $derived(this.#statuses.updatedAt);
 
 	// Derived: is any branch shut down?
 	isAnyShutdown = $derived(this.branchStatuses.some((b) => b.isShutdown));
@@ -89,7 +89,7 @@ class ShutdownStore {
 	 * Fetch shutdownTime for all branches
 	 */
 	fetchShutdownStatus(): Promise<void> {
-		return this.#statuses.fetch();
+		return this.#statuses.refresh();
 	}
 
 	/**
@@ -110,7 +110,7 @@ class ShutdownStore {
 
 	/** Read the shutdown status again once a block (the reference frontend's interval too) */
 	startAutoRefresh(): () => void {
-		return this.#statuses.start(BLOCK_TIME_MS);
+		return this.#statuses.refreshEvery(BLOCK_TIME_MS);
 	}
 }
 

@@ -392,7 +392,7 @@ describe('SboldStore Integration', () => {
 			mockGetSboldPosition.mockResolvedValue(mockPosition);
 			mockGetSboldStats.mockResolvedValue(mockStats);
 			const sbold = await importStore();
-			const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
+			const { invalidate } = await import('#lib/query/invalidation.js');
 			await sbold.fetchAll();
 
 			mockGetSboldPosition.mockResolvedValue({ ...mockPosition, sboldBalance: 5n });
@@ -407,7 +407,7 @@ describe('SboldStore Integration', () => {
 			mockWalletAddress = undefined;
 			mockGetSboldStats.mockResolvedValue(mockStats);
 			const sbold = await importStore();
-			const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
+			const { invalidate } = await import('#lib/query/invalidation.js');
 			await sbold.fetchAll();
 			expect(sbold.position).toBeNull();
 
@@ -420,7 +420,7 @@ describe('SboldStore Integration', () => {
 		it('reads nothing when nothing was read', async () => {
 			mockWalletAddress = USER_ADDRESS;
 			await importStore();
-			const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
+			const { invalidate } = await import('#lib/query/invalidation.js');
 
 			await invalidate(['sbold']);
 

@@ -609,7 +609,7 @@ describe('ProtocolStatsStore Integration', () => {
 	describe('invalidation', () => {
 		it('reads the stats again when a transaction changes the branches, once they were read', async () => {
 			const { protocolStats } = await import('#lib/stores/stats.svelte.js');
-			const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
+			const { invalidate } = await import('#lib/query/invalidation.js');
 			mockGraphqlRequest.mockResolvedValue(mockInterestBracketsResponse);
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 			await protocolStats.fetchStats();
@@ -623,7 +623,7 @@ describe('ProtocolStatsStore Integration', () => {
 
 		it('reads nothing when the stats were never asked for', async () => {
 			await import('#lib/stores/stats.svelte.js');
-			const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
+			const { invalidate } = await import('#lib/query/invalidation.js');
 
 			await invalidate(['branches']);
 

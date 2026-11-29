@@ -6,7 +6,7 @@ import { untrack } from 'svelte';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { prices } from './prices.svelte.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
-import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
+import { StoreQuery } from '#lib/query/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { getTcr, isBelowCcr, type BranchTotals } from '#lib/internals/protocol/rules.js';
 
@@ -74,7 +74,7 @@ const NO_STATUSES: BranchSafetyStatus[] = [];
 
 class SafetyModeStore {
 	// Monitors TCR against CCR; a failed read keeps the last statuses
-	#statuses = new Web3Query<BranchSafetyStatus[]>({
+	#statuses = new StoreQuery<BranchSafetyStatus[]>({
 		key: ['safetyMode'],
 		read: readSafetyStatuses,
 		label: 'fetch safety status',
@@ -85,7 +85,7 @@ class SafetyModeStore {
 	branchStatuses = $derived(this.#statuses.current ?? NO_STATUSES);
 	loading = $derived(this.#statuses.loading);
 	error = $derived(this.#statuses.error);
-	lastUpdated = $derived(this.#statuses.lastUpdated);
+	lastUpdated = $derived(this.#statuses.updatedAt);
 
 	// Derived: branches currently in safety mode
 	branchesInSafetyMode = $derived(this.branchStatuses.filter((b) => b.isBelowCcr));
@@ -94,7 +94,7 @@ class SafetyModeStore {
 	 * Fetch TCR for all branches and check safety mode status
 	 */
 	fetchSafetyStatus(): Promise<void> {
-		return this.#statuses.fetch();
+		return this.#statuses.refresh();
 	}
 
 	/**
@@ -111,7 +111,7 @@ class SafetyModeStore {
 
 	/** Read the safety status again once a block: it holds back a form's submit */
 	startAutoRefresh(): () => void {
-		const stopPolling = this.#statuses.start(BLOCK_TIME_MS);
+		const stopPolling = this.#statuses.refreshEvery(BLOCK_TIME_MS);
 
 		// A branch without a price is skipped, and prices usually land after
 		// the first fetch here, which left the banner off for up to a whole

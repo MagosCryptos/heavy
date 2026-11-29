@@ -3,7 +3,7 @@
 import type { Address, BranchId, InitiativeAllocation } from '#lib/types/index.js';
 import type { Path } from '$app/types';
 import type { LegacyBranchId } from '../../config/legacy.js';
-import type { DataTag } from '#lib/utils/reactive/invalidation.js';
+import { type DataTag } from '#lib/query/index.js';
 
 // Step status in a transaction flow
 export type TxStepStatus = 'idle' | 'pending' | 'confirming' | 'success' | 'error';
@@ -397,6 +397,6 @@ export interface TxFlowDefinition<T extends TxRequest = TxRequest> {
 	getBackLink?: (request: T) => TxFlowLink;
 	getSuccessLink?: (request: T) => TxFlowLink;
 	// The kinds of data the flow changes, read again once it lands (see
-	// utils/reactive/invalidation.ts); a defined flow has to say, even if with none
+	// query/invalidation.ts); a defined flow has to say, even if with none
 	invalidates?: readonly DataTag[];
 }

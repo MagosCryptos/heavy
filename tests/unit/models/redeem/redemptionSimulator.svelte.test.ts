@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { BranchId } from '#lib/types/index.js';
-import { invalidate } from '#lib/utils/reactive/invalidation.js';
+import { invalidate } from '#lib/query/invalidation.js';
 
 /**
  * The redemption simulation the redeem page shows. The page is tested through

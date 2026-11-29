@@ -2,7 +2,7 @@
 // Create during component initialisation.
 
 import { previewSboldDeposit, previewSboldRedeem } from '#lib/internals/sbold/vault.js';
-import { derivedQuery } from '#lib/utils/reactive/web3Query.svelte.js';
+import { derivedQuery } from '#lib/query/index.js';
 
 /** What the vault gives for a deposit of this much BOLD; read while the amount is more than 0 */
 export function sboldDepositPreview(amount: () => bigint) {

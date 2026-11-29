@@ -8,15 +8,14 @@ import {
 	type LegacyPositions
 } from '#lib/internals/legacy/positions.js';
 import { legacyCloseBlocker, type LegacyTrove } from '#lib/internals/protocol/rules.js';
-import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
+import { onInvalidate, StoreQuery } from '#lib/query/index.js';
 import type { Address } from '#lib/types/index.js';
 import { registerAccountStore } from './accountStores.js';
-import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
 
 class LegacyStore {
 	// Keyed by the account, so a slow read for the previous one doesn't land
 	// over the current one's
-	#positions = new Web3Query<LegacyPositions, Address>({
+	#positions = new StoreQuery<LegacyPositions, Address>({
 		key: ['legacyPositions'],
 		argKey: (account) => account.toLowerCase(),
 		read: (_previous, account) => readLegacyPositions(account),
@@ -44,7 +43,7 @@ class LegacyStore {
 	async fetch(account: Address) {
 		if (!isLegacyCheckEnabled()) return;
 		this.#address = account;
-		await this.#positions.fetch(account);
+		await this.#positions.readFor(account);
 	}
 
 	/** Read the positions of the account last read again; nothing when there was none */
@@ -54,7 +53,7 @@ class LegacyStore {
 
 	clear() {
 		this.#address = null;
-		this.#positions.clear();
+		this.#positions.forget();
 	}
 }
 

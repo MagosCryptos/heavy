@@ -9,7 +9,7 @@ import {
 	predictOpenUpfrontFeeFor,
 	predictRemoveFromBatchUpfrontFee
 } from '#lib/internals/troves/fees.js';
-import { derivedQuery, type Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
+import { derivedQuery, type Web3Query } from '#lib/query/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 
 type FeeQuery =

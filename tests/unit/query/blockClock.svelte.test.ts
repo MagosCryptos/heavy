@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { everyBlock } from '#lib/utils/reactive/blockClock.js';
-import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
+import { everyBlock, StoreQuery } from '#lib/query/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 describe('the block clock', () => {
@@ -45,14 +44,14 @@ describe('the block clock', () => {
 	it('reads a store value polled once a block on the same beat', async () => {
 		const tick = vi.fn();
 		const value = vi.fn(async () => 1);
-		const resource = new Web3Query<number>({
+		const resource = new StoreQuery<number>({
 			key: ['blockClock test'],
 			read: value,
 			label: 'read test value'
 		});
 		watch(tick);
 		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
-		stops.push(resource.start(BLOCK_TIME_MS));
+		stops.push(resource.refreshEvery(BLOCK_TIME_MS));
 		expect(value).toHaveBeenCalledTimes(1);
 
 		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);

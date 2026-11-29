@@ -1,12 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
-import {
-	derivedQuery,
-	type DerivedLoad,
-	type DerivedQueryOptions,
-	type Web3Query
-} from '#lib/utils/reactive/web3Query.svelte.js';
-import { invalidate } from '#lib/utils/reactive/invalidation.js';
+import { derivedQuery, invalidate, type Web3Query } from '#lib/query/index.js';
+import type { DerivedQueryOptions, KeyedRead } from '#lib/query/derivedQuery.svelte.js';
 import { INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 
 // A load that the test settles by hand, to control the order responses land in.
@@ -43,7 +38,7 @@ describe('derivedQuery', () => {
 	// The input is a $state the source reads, so changing it re-runs the effect.
 	// A bare load is keyed by the input, and forgotten once another is shown
 	function create<T>(
-		source: (input: number) => (() => Promise<T>) | DerivedLoad<T> | null,
+		source: (input: number) => (() => Promise<T>) | KeyedRead<T> | null,
 		options: Partial<DerivedQueryOptions> = {},
 		initial = 1
 	) {

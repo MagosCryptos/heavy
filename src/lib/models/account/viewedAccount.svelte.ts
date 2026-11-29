@@ -13,8 +13,7 @@ import { getSboldPosition } from '#lib/internals/sbold/vault.js';
 import { readCollateralSurplus } from '#lib/internals/troves/collSurplus.js';
 import { readAccountTroves } from '#lib/internals/troves/accountTroves.js';
 import type { Address } from '#lib/types/index.js';
-import { derivedQuery, type Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
-import { everyBlock } from '#lib/utils/reactive/blockClock.js';
+import { derivedQuery, everyBlock, type Web3Query } from '#lib/query/index.js';
 import { accountTokenBalances } from './balances.svelte.js';
 
 /** Collateral left over from liquidations, per branch */

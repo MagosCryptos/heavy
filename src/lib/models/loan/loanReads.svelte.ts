@@ -6,7 +6,7 @@
 import { readCollateralSurplus } from '#lib/internals/troves/collSurplus.js';
 import { isLeverageZapperReceiver } from '#lib/internals/troves/zapper.js';
 import type { Address, BranchId } from '#lib/types/index.js';
-import { derivedQuery } from '#lib/utils/reactive/web3Query.svelte.js';
+import { derivedQuery } from '#lib/query/index.js';
 
 /** Collateral left over from a liquidation on the branch, held for the account; null while none is asked for */
 export function collateralSurplus(source: () => { branchId: BranchId; account: Address } | null) {

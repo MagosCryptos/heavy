@@ -427,7 +427,7 @@ describe('VotingPanel allocations', () => {
 
 			// The stake data is read again after the vote lands
 			let release!: () => void;
-			const { onInvalidate } = await import('#lib/utils/reactive/invalidation.js');
+			const { onInvalidate } = await import('#lib/query/invalidation.js');
 			const stop = onInvalidate('stake', async () => {
 				await new Promise<void>((resolve) => (release = resolve));
 				store.userState = { stakedLQTY: 100n * WAD, allocations: [allocation(0, 25n * WAD)] };

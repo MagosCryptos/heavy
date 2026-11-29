@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
-import { invalidate } from '#lib/utils/reactive/invalidation.js';
+import { invalidate } from '#lib/query/invalidation.js';
 import { GAS_DEPOSIT_MESSAGE } from '#lib/models/account/balanceChecks.js';
 
 /**

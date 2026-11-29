@@ -6,7 +6,7 @@ import { fetchRedeemableTroves } from '#lib/internals/redemption/redeemableTrove
 import type { RedemptionQuote } from '#lib/internals/protocol/rules.js';
 import { simulateRedemption } from '#lib/internals/redemption/truncate.js';
 import type { BranchId } from '#lib/types/index.js';
-import { derivedQuery, type Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
+import { derivedQuery, type Web3Query } from '#lib/query/index.js';
 
 /**
  * The redemption simulation via RedemptionHelper.truncateRedemption: routing

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { invalidate } from '#lib/utils/reactive/invalidation.js';
+import { invalidate } from '#lib/query/invalidation.js';
 import { troves } from '#lib/stores/troves.svelte.js';
 import { graphQuery } from '#lib/internals/graphql/index.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
@@ -44,10 +44,10 @@ vi.mock('#lib/internals/troves/lookup.js', () => ({
 	findTroveById: (...args: unknown[]) => mockFindTroveById(...args)
 }));
 // No timer of its own runs: a test ticks the block clock by hand
-vi.mock('#lib/utils/reactive/poll.js', () => ({ poll: () => vi.fn() }));
+vi.mock('#lib/query/poll.js', () => ({ poll: () => vi.fn() }));
 // What is read once a block is on the block clock's beat
 const blockTicks: { tick: () => void; stop: ReturnType<typeof vi.fn> }[] = [];
-vi.mock('#lib/utils/reactive/blockClock.js', () => ({
+vi.mock('#lib/query/blockClock.svelte.js', () => ({
 	everyBlock: (tick: () => void) => {
 		const stop = vi.fn();
 		blockTicks.push({ tick, stop });

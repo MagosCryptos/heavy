@@ -5,9 +5,7 @@ import {
 	type Trove,
 	type TrovesByAccountResponse
 } from '#lib/internals/graphql/index.js';
-import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
-import { everyBlock } from '#lib/utils/reactive/blockClock.js';
-import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
+import { createSequenceGuard, everyBlock, onInvalidate, StoreQuery } from '#lib/query/index.js';
 import type { Address, BranchId, Loan } from '#lib/types/index.js';
 import { findOwnerTroves, type OwnerTrove } from '#lib/internals/troves/chainIndex.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
@@ -29,7 +27,6 @@ import {
 } from '#lib/internals/troves/live.js';
 import { findUnindexed, type Unindexed } from '#lib/internals/troves/unindexed.js';
 import { registerAccountStore } from './accountStores.js';
-import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
 
 // Svelte 5 runes-based troves store
 class TrovesStore {
@@ -40,7 +37,7 @@ class TrovesStore {
 	// are the borrower's: a change of borrower (#clearBorrower) drops what they
 	// hold and what is in progress, so one that lands late is never shown as
 	// the current borrower's.
-	#listing = new Web3Query<
+	#listing = new StoreQuery<
 		{
 			source: 'subgraph' | 'chain';
 			rows: Trove[];
@@ -82,7 +79,7 @@ class TrovesStore {
 	// Loans the subgraph answered without, found on the chain (troves/
 	// unindexed.ts): ones it hasn't indexed yet. The last check stays while
 	// the next runs, and when it fails, so a refresh doesn't drop them.
-	#unindexed = new Web3Query<Unindexed, { borrower: Address; indexed: Trove[] }>({
+	#unindexed = new StoreQuery<Unindexed, { borrower: Address; indexed: Trove[] }>({
 		key: ['troveUnindexed'],
 		read: (_previous, { borrower, indexed }) => findUnindexed(borrower, indexed, this.#manual),
 		label: 'check the chain for loans the subgraph lacks'
@@ -94,7 +91,7 @@ class TrovesStore {
 	// the position's `figures` say 'failed' rather than 'live' until a read
 	// lands again. `prefetched` is a chain listing's own reads, so they aren't
 	// made twice.
-	#live = new Web3Query<
+	#live = new StoreQuery<
 		LiveState,
 		{
 			borrower: Address;
@@ -144,7 +141,7 @@ class TrovesStore {
 	// isn't taken for "no loans" meanwhile
 	loading = $derived(this.#running);
 	error = $derived(this.#listing.error);
-	lastUpdated = $derived(this.#listing.lastUpdated);
+	lastUpdated = $derived(this.#listing.updatedAt);
 
 	// Where the list came from
 	source = $derived(this.#listing.current?.source ?? 'subgraph');
@@ -230,7 +227,7 @@ class TrovesStore {
 		let liveRead: Promise<void> | null = null;
 
 		try {
-			await this.#listing.fetch(borrower as Address);
+			await this.#listing.readFor(borrower as Address);
 			if (!this.#guard.isCurrent(token)) return;
 			const listing = this.#listing.current;
 			// Both sources failed: what was listed stays, with the error
@@ -238,7 +235,7 @@ class TrovesStore {
 
 			if (listing.source === 'chain') {
 				// Its own live reads: nothing is read again
-				await this.#live.fetch({ borrower: borrower as Address, prefetched: listing.live });
+				await this.#live.readFor({ borrower: borrower as Address, prefetched: listing.live });
 				return;
 			}
 
@@ -249,7 +246,7 @@ class TrovesStore {
 			// The subgraph runs behind the chain and is the only thing that said
 			// which loans exist: a list shorter than what the account holds is
 			// completed from the chain. Awaited, so `loading` covers it.
-			await this.#unindexed.fetch({ borrower: borrower as Address, indexed: listing.rows });
+			await this.#unindexed.readFor({ borrower: borrower as Address, indexed: listing.rows });
 			foundMore = (this.#unindexed.current?.rows.length ?? 0) > 0;
 		} finally {
 			if (this.#guard.isCurrent(token)) this.#running = false;
@@ -294,7 +291,7 @@ class TrovesStore {
 	 */
 	async fetchLiveData() {
 		if (!this.#borrower) return;
-		await this.#live.fetch({ borrower: this.#borrower as Address });
+		await this.#live.readFor({ borrower: this.#borrower as Address });
 	}
 
 	/**
@@ -342,9 +339,9 @@ class TrovesStore {
 	#clearBorrower() {
 		this.#manual = [];
 		this.#added = [];
-		this.#listing.clear();
-		this.#unindexed.clear();
-		this.#live.clear();
+		this.#listing.forget();
+		this.#unindexed.forget();
+		this.#live.forget();
 	}
 
 	/**

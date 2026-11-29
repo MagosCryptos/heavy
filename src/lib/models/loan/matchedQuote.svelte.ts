@@ -5,9 +5,7 @@
 // the form's current quote only while they still match what is on screen.
 // The multiply and loan leverage forms each wrote this out.
 
-import { derivedQuery, type Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
-import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
-import { everyBlock } from '#lib/utils/reactive/blockClock.js';
+import { derivedQuery, onInvalidate, refreshEveryBlock, type Web3Query } from '#lib/query/index.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 
@@ -62,7 +60,7 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 			// A quote the market has moved past is not shown on a visit back
 			{ label: 'quote the leverage swap', debounce: true, forgetUnshown: true }
 		);
-		$effect(() => everyBlock(() => this.#value.refresh()));
+		refreshEveryBlock(this.#value);
 		$effect(() =>
 			onInvalidate('quotes', () => {
 				this.#moved = this.#value.current;

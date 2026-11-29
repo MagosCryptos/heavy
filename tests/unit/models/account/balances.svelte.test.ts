@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Address, BranchId } from '#lib/types/index.js';
-import { invalidate } from '#lib/utils/reactive/invalidation.js';
+import { invalidate } from '#lib/query/invalidation.js';
 
 /**
  * The balances the pages read. The pages are tested through the DOM; these

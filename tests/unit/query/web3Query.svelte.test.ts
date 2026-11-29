@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { Web3Query, queryClient } from '#lib/utils/reactive/web3Query.svelte.js';
-import { invalidate } from '#lib/utils/reactive/invalidation.js';
+import { invalidate, StoreQuery } from '#lib/query/index.js';
+import { queryClient } from '#lib/query/cache.js';
 
 let keys = 0;
 
@@ -22,12 +22,11 @@ describe('Web3Query', () => {
 		const older = Promise.withResolvers<number>();
 		const newer = Promise.withResolvers<number>();
 		const read = vi.fn().mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
-		const query = new Web3Query<number>({ label: 'read test value' });
-		query.select({ key: ['test', keys++], read });
-		void query.fetch();
+		const query = new StoreQuery<number>({ label: 'read test value', key: ['test', keys++], read });
+		void query.refresh();
 
 		await invalidate([]);
-		const replacing = query.fetch();
+		const replacing = query.refresh();
 		older.reject(new Error('rpc down'));
 		newer.resolve(2);
 		await replacing;
@@ -35,6 +34,5 @@ describe('Web3Query', () => {
 		expect(read).toHaveBeenCalledTimes(2);
 		expect(query.current).toBe(2);
 		expect(errorSpy).not.toHaveBeenCalled();
-		query.destroy();
 	});
 });

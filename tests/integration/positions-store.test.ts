@@ -552,7 +552,7 @@ describe('PositionsStore Integration', () => {
 		it('reads the deposits again when a transaction changes them', async () => {
 			mockWalletAddress = ADDRESS;
 			const { positions } = await import('#lib/stores/positions.svelte.js');
-			const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
+			const { invalidate } = await import('#lib/query/invalidation.js');
 			mockReadContracts.mockResolvedValue(createMockContractResults(100n, 0n, 0n));
 			await positions.fetchEarnPositions();
 
@@ -565,7 +565,7 @@ describe('PositionsStore Integration', () => {
 		it('reads nothing when the deposits were never read', async () => {
 			mockWalletAddress = ADDRESS;
 			await import('#lib/stores/positions.svelte.js');
-			const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
+			const { invalidate } = await import('#lib/query/invalidation.js');
 
 			await invalidate(['earn']);
 
@@ -575,7 +575,7 @@ describe('PositionsStore Integration', () => {
 		it('leaves the deposits when another kind of data changes', async () => {
 			mockWalletAddress = ADDRESS;
 			const { positions } = await import('#lib/stores/positions.svelte.js');
-			const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
+			const { invalidate } = await import('#lib/query/invalidation.js');
 			mockReadContracts.mockResolvedValue(createMockContractResults(100n, 0n, 0n));
 			await positions.fetchEarnPositions();
 			mockReadContracts.mockClear();

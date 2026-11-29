@@ -25,12 +25,9 @@ import {
 	readInitiativeVoteTotals
 } from '#lib/internals/governance/readers.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
-import { createSequenceGuard } from '#lib/utils/reactive/sequenceGuard.js';
-import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
+import { createSequenceGuard, onInvalidate, poll, StoreQuery } from '#lib/query/index.js';
 import { registerAccountStore } from './accountStores.js';
 import { wallet } from './wallet.svelte.js';
-import { onInvalidate } from '#lib/utils/reactive/invalidation.js';
-import { poll } from '#lib/utils/reactive/poll.js';
 
 // Initiatives the user has ever allocated to (lowercased): these stay
 // visible even when unregistered so the votes can still be cleared
@@ -79,25 +76,25 @@ class GovernanceStore {
 	// user state are keyed by the account, the other lists by what they were
 	// read for, so a read that lands for something no longer asked for is kept
 	// under its own key and never shown as the current one's.
-	#initiatives = new Web3Query<Initiative[], Address | null>({
+	#initiatives = new StoreQuery<Initiative[], Address | null>({
 		key: ['governanceInitiatives'],
 		argKey: (account) => account?.toLowerCase() ?? '',
 		read: (_previous, account) => readVisibleInitiatives(account),
 		label: 'fetch initiatives'
 	});
-	#states = new Web3Query<Record<Address, InitiativeState>, Address[]>({
+	#states = new StoreQuery<Record<Address, InitiativeState>, Address[]>({
 		key: ['governanceInitiativeStates'],
 		argKey: (addresses) => addresses.join(),
 		read: (_previous, addresses) => readInitiativeStates(addresses),
 		label: 'fetch initiative states'
 	});
-	#voteTotals = new Web3Query<Record<Address, InitiativeVoteTotals>, Address[]>({
+	#voteTotals = new StoreQuery<Record<Address, InitiativeVoteTotals>, Address[]>({
 		key: ['governanceVoteTotals'],
 		argKey: (addresses) => addresses.join(),
 		read: (_previous, addresses) => readInitiativeVoteTotals(addresses),
 		label: 'fetch initiative vote totals'
 	});
-	#bribes = new Web3Query<
+	#bribes = new StoreQuery<
 		Record<Address, InitiativeBribe>,
 		{ initiatives: Initiative[]; epoch: bigint }
 	>({
@@ -106,7 +103,7 @@ class GovernanceStore {
 		read: (_previous, { initiatives, epoch }) => readCurrentEpochBribes(initiatives, epoch),
 		label: 'fetch current epoch bribes'
 	});
-	#state = new Web3Query<GovernanceState>({
+	#state = new StoreQuery<GovernanceState>({
 		key: ['governanceState'],
 		read: () => readGovernanceState(),
 		label: 'fetch governance state'
@@ -114,7 +111,7 @@ class GovernanceStore {
 	// All staked LQTY and its offset, allocated or not, from the subgraph's
 	// governanceVotingPower "total". A share of voting power is a share of
 	// this, as upstream has it. The subgraph having no total keeps the last.
-	#totalStake = new Web3Query<{ lqty: bigint; offset: bigint } | null>({
+	#totalStake = new StoreQuery<{ lqty: bigint; offset: bigint } | null>({
 		key: ['governanceTotalStake'],
 		read: async (previous) => (await fetchTotalStake()) ?? previous,
 		label: 'fetch total staked LQTY'
@@ -122,7 +119,7 @@ class GovernanceStore {
 	// A stake from before a failed read may no longer be true, and votes are
 	// sized from it: a failure leaves none (dropOnFailure). The initiatives it
 	// asks about are the ones listed when it is read.
-	#user = new Web3Query<GovernanceUserState, Address>({
+	#user = new StoreQuery<GovernanceUserState, Address>({
 		key: ['governanceUserState'],
 		argKey: (account) => account.toLowerCase(),
 		read: (_previous, account) =>
@@ -213,29 +210,29 @@ class GovernanceStore {
 
 	// Fetch all initiatives with their metadata, as the account sees them
 	async fetchInitiatives(account?: Address): Promise<void> {
-		await this.#initiatives.fetch(account ?? null);
+		await this.#initiatives.readFor(account ?? null);
 	}
 
 	// Fetch all staked LQTY from the subgraph. A failure keeps the last total.
 	async fetchTotalStake(): Promise<void> {
-		await this.#totalStake.fetch();
+		await this.#totalStake.refresh();
 	}
 
 	// Fetch governance state from contract
 	async fetchGovernanceState(): Promise<void> {
-		await this.#state.fetch();
+		await this.#state.refresh();
 	}
 
 	// Fetch initiative states from contract
 	async fetchInitiativeStates(initiatives: Address[]): Promise<void> {
 		if (initiatives.length === 0) return;
-		await this.#states.fetch(initiatives);
+		await this.#states.readFor(initiatives);
 	}
 
 	// Fetch initiative vote totals from contract
 	async fetchInitiativeVoteTotals(initiatives: Address[]): Promise<void> {
 		if (initiatives.length === 0) return;
-		await this.#voteTotals.fetch(initiatives);
+		await this.#voteTotals.readFor(initiatives);
 	}
 
 	// Fetch current epoch bribes for bribe initiatives
@@ -245,7 +242,7 @@ class GovernanceStore {
 		const initiatives = this.initiatives.filter((i) => i.isBribeInitiative);
 		if (initiatives.length === 0) return;
 
-		await this.#bribes.fetch({ initiatives, epoch: this.governanceState.epoch });
+		await this.#bribes.readFor({ initiatives, epoch: this.governanceState.epoch });
 	}
 
 	// Fetch user's governance state. Another account's is not shown while this
@@ -253,7 +250,7 @@ class GovernanceStore {
 	// vote form sized this account's votes from it (a revert if that stake was
 	// larger, a vote for less than intended if it was smaller).
 	async fetchUserState(account: Address): Promise<void> {
-		await this.#user.fetch(account);
+		await this.#user.readFor(account);
 	}
 
 	// Full refresh of all governance data
@@ -296,7 +293,7 @@ class GovernanceStore {
 		// Invalidate the refresh too, or a refresh already past its last guard
 		// check repopulates the state this just cleared.
 		this.#refreshGuard.invalidate();
-		this.#user.clear();
+		this.#user.forget();
 	}
 }
 

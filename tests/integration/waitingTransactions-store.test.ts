@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { DATA_TAGS } from '#lib/utils/reactive/invalidation.js';
+import { DATA_TAGS } from '#lib/query/invalidation.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 /**
@@ -16,8 +16,8 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 	readWaitingTransactionCount: (account: string) => readWaitingTransactionCount(account)
 }));
 const invalidate = vi.fn<(tags: readonly string[]) => Promise<void>>();
-vi.mock('#lib/utils/reactive/invalidation.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/utils/reactive/invalidation.js')>()),
+vi.mock('#lib/query/invalidation.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/query/invalidation.js')>()),
 	invalidate: (tags: readonly string[]) => invalidate(tags)
 }));
 

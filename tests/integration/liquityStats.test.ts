@@ -20,7 +20,7 @@ global.fetch = mockFetch;
 
 // Import after mocks
 import { liquityStats } from '#lib/stores/liquityStats.svelte.js';
-import { queryClient } from '#lib/utils/reactive/web3Query.svelte.js';
+import { queryClient } from '#lib/query/cache.js';
 import { retryDelay } from '#lib/utils/timing.js';
 
 // Sample API response matching real API structure

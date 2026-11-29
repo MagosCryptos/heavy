@@ -7,7 +7,7 @@ import {
 	hasAuthorizedInjectedWallet,
 	type WalletStack
 } from '#lib/internals/web3/index.js';
-import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
+import { StoreQuery } from '#lib/query/index.js';
 import { shortAddress as short } from '#lib/utils/format.js';
 
 // Svelte 5 runes-based wallet store
@@ -22,7 +22,7 @@ class WalletStore {
 	// The connected account's ETH. An account change clears it, which also
 	// drops a read in progress for the account left. A failed read leaves
 	// nothing, since the borrow and multiply pages check gas against it.
-	#balance = new Web3Query<bigint, Address>({
+	#balance = new StoreQuery<bigint, Address>({
 		key: ['ethBalance'],
 		read: async (_previous, address) => (await getBalance(wagmiConfig, { address })).value,
 		label: 'fetch ETH balance',
@@ -140,7 +140,7 @@ class WalletStore {
 			// the gas checks on the borrow and multiply pages, so it goes at
 			// once rather than when the new account's lands (a disconnect from
 			// the wallet itself never fetches one).
-			this.#balance.clear();
+			this.#balance.forget();
 		}
 		if (signerChanged) {
 			for (const callback of this.#contextChangeCallbacks) callback();
@@ -168,7 +168,7 @@ class WalletStore {
 	async disconnectWallet() {
 		const stack = await this.#stack;
 		if (stack) await disconnect(stack.config);
-		this.#balance.clear();
+		this.#balance.forget();
 	}
 
 	/**
@@ -177,7 +177,7 @@ class WalletStore {
 	async fetchEthBalance() {
 		if (!this.address) return;
 
-		await this.#balance.fetch(this.address);
+		await this.#balance.readFor(this.address);
 	}
 }
 

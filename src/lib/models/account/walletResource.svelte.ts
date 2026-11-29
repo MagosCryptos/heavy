@@ -3,8 +3,7 @@
 // Six components each wrote this out. Create during component initialisation.
 
 import { wallet } from '#lib/stores/index.js';
-import { derivedQuery, type Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
-import type { DataTag } from '#lib/utils/reactive/invalidation.js';
+import { derivedQuery, type DataTag, type Web3Query } from '#lib/query/index.js';
 import type { Address } from '#lib/types/index.js';
 
 /**

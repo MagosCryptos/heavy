@@ -4,7 +4,7 @@
 // registry when it is called, so it reaches the one the mounted page registered
 // with (the route tests reset the modules before each test).
 
-import type { DataTag } from '#lib/utils/reactive/invalidation.js';
+import type { DataTag } from '#lib/query/invalidation.js';
 
 type StartFlowCall = readonly [
 	request: { flowId: string },
@@ -16,7 +16,7 @@ type StartFlowCall = readonly [
 export async function landFlow(call: readonly unknown[] | undefined): Promise<void> {
 	if (!call) throw new Error('No flow was started');
 	const [, definition, options] = call as unknown as StartFlowCall;
-	const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
+	const { invalidate } = await import('#lib/query/invalidation.js');
 	if (!definition?.invalidates) throw new Error('The flow started names no invalidates');
 	const refreshed = invalidate(definition.invalidates);
 	await options?.onSuccess?.(refreshed);

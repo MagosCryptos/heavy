@@ -476,7 +476,7 @@ describe('loan update tab', () => {
 			});
 
 			boldBalance = 2000n * WAD;
-			const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
+			const { invalidate } = await import('#lib/query/invalidation.js');
 			await invalidate(['balances']);
 
 			await vi.waitFor(async () => {

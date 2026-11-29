@@ -3,7 +3,7 @@
 
 import { getLatestTroveData } from '#lib/internals/troves/troveData.js';
 import type { BranchId } from '#lib/types/index.js';
-import { derivedQuery } from '#lib/utils/reactive/web3Query.svelte.js';
+import { derivedQuery } from '#lib/query/index.js';
 
 /**
  * The trove's latest on-chain state, read while there is a trove, keyed by

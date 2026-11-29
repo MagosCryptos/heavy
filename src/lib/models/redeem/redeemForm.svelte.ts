@@ -14,7 +14,7 @@ import {
 	redemptionRateToPercent,
 	simulationFor
 } from '#lib/internals/protocol/rules.js';
-import { everyBlock } from '#lib/utils/reactive/blockClock.js';
+import { refreshEveryBlock } from '#lib/query/index.js';
 import { RedeemAmount } from './redeemAmount.svelte.js';
 import { RedemptionSimulator } from './redemptionSimulator.svelte.js';
 
@@ -57,12 +57,7 @@ export class RedeemForm {
 	);
 
 	constructor() {
-		$effect(() =>
-			everyBlock(() => {
-				this.simulator.refresh();
-				this.input.balance.refresh();
-			})
-		);
+		refreshEveryBlock(this.simulator, this.input.balance);
 	}
 
 	/** After a redemption was confirmed: the amount is spent */

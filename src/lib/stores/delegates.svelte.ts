@@ -3,7 +3,7 @@ import { KNOWN_DELEGATES_URL, getBranch } from '#lib/internals/web3/env.js';
 import type { Address, BranchId, Delegate } from '#lib/types/index.js';
 import { readBatchManagers } from '#lib/internals/troves/batchManagers.js';
 import { fetchJson } from '#lib/utils/fetchJson.js';
-import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
+import { StoreQuery } from '#lib/query/index.js';
 import { shortAddress } from '#lib/utils/format.js';
 import {
 	parseKnownDelegates,
@@ -13,7 +13,7 @@ import {
 
 class DelegatesStore {
 	// Known delegates from external URL
-	#known = new Web3Query<KnownDelegates>({
+	#known = new StoreQuery<KnownDelegates>({
 		key: ['knownDelegates'],
 		read: () => fetchJson(KNOWN_DELEGATES_URL, { validate: parseKnownDelegates }),
 		label: 'fetch known delegates'
@@ -34,11 +34,11 @@ class DelegatesStore {
 	 */
 	async fetchKnownDelegates(): Promise<void> {
 		if (!KNOWN_DELEGATES_URL) {
-			this.#known.clear();
+			this.#known.forget();
 			return;
 		}
 
-		await this.#known.fetch();
+		await this.#known.refresh();
 	}
 
 	/**

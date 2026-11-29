@@ -9,8 +9,7 @@ import {
 	readLqtyBalance,
 	readTokenBalances
 } from '#lib/internals/web3/index.js';
-import { derivedQuery, type Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
-import type { DataTag } from '#lib/utils/reactive/invalidation.js';
+import { derivedQuery, type DataTag, type Web3Query } from '#lib/query/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { walletResource } from './walletResource.svelte.js';
 

@@ -20,7 +20,7 @@ import {
 	selectTrovesById,
 	sortByRedeemableValue
 } from '#lib/internals/protocol/rules.js';
-import { everyBlock } from '#lib/utils/reactive/blockClock.js';
+import { refreshEveryBlock } from '#lib/query/index.js';
 import { RedeemAmount } from './redeemAmount.svelte.js';
 import { redeemableTroves } from './redemptionSimulator.svelte.js';
 
@@ -53,12 +53,7 @@ export class UrgentRedemption {
 		this.#branch = branch;
 		this.#redeemable = redeemableTroves(() => this.#branch()?.branchId);
 
-		$effect(() =>
-			everyBlock(() => {
-				this.input.balance.refresh();
-				this.#redeemable.refresh();
-			})
-		);
+		refreshEveryBlock(this.input.balance, this.#redeemable);
 	}
 
 	/** The branch's redeemable troves as last read */

@@ -3,7 +3,7 @@ import { flushSync } from 'svelte';
 import { MatchedQuote } from '#lib/models/loan/matchedQuote.svelte.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
-import { invalidate } from '#lib/utils/reactive/invalidation.js';
+import { invalidate } from '#lib/query/invalidation.js';
 import { BLOCK_TIME_MS, INPUT_DEBOUNCE_MS, retryDelay } from '#lib/utils/timing.js';
 
 /**

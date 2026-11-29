@@ -6,7 +6,7 @@
 
 import { wallet } from '#lib/stores/index.js';
 import { isWethBranch } from '#lib/internals/web3/env.js';
-import type { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
+import { type Web3Query } from '#lib/query/index.js';
 import { walletCollateralBalance } from '../account/balances.svelte.js';
 import {
 	parseDecimal,

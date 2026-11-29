@@ -24,8 +24,7 @@ import { isSimulationRevert, noteMinedBlock } from './write.js';
 import { describeTxError, QuoteMovedError } from './errors.js';
 import { awaitMined, isReceiptWaitFailure, judgeReplacement } from './mining.js';
 import { reconcileStoredHash, judgeSafeExecution } from './stepResume.js';
-import { invalidate, DATA_TAGS, type DataTag } from '#lib/utils/reactive/invalidation.js';
-import { everyBlock } from '#lib/utils/reactive/blockClock.js';
+import { DATA_TAGS, everyBlock, invalidate, type DataTag } from '#lib/query/index.js';
 import { flowTitle } from './defineFlow.js';
 
 // Svelte 5 runes-based transaction context store
@@ -154,7 +153,7 @@ class TxContextStore {
 	 *   also runs after the page that started the flow has been left, since the
 	 *   modal outlives it. Reading again what the transaction changed is not its
 	 *   job: the flow's `invalidates` names the kinds of data it changes, and
-	 *   whatever holds them has registered a refresh (utils/reactive/invalidation.ts).
+	 *   whatever holds them has registered a refresh (query/invalidation.ts).
 	 *   `refreshed` settles once those refreshes have, for a callback that needs
 	 *   the new figures, such as a form re-seeded from them.
 	 * - `review` is a summary to confirm before step 1. The modal shows it with

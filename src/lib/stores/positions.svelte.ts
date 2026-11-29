@@ -1,6 +1,6 @@
 import type { Address, CollateralSymbol, EarnPosition } from '#lib/types/index.js';
 import { wallet } from './wallet.svelte.js';
-import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
+import { StoreQuery } from '#lib/query/index.js';
 import { readEarnPositions } from '#lib/internals/earn/positions.js';
 import { registerAccountStore } from './accountStores.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
@@ -12,7 +12,7 @@ class PositionsStore {
 	// Earn positions (Stability Pool deposits), of the account fetched last. A
 	// read that lands for an account the wallet has left is not shown as the
 	// new one's: the value is keyed by the account.
-	#earn = new Web3Query<EarnPosition[], Address>({
+	#earn = new StoreQuery<EarnPosition[], Address>({
 		key: ['earnPositions'],
 		argKey: (account) => account.toLowerCase(),
 		read: (_previous, account) => readEarnPositions(account),
@@ -36,11 +36,11 @@ class PositionsStore {
 	async fetchEarnPositions() {
 		const address = wallet.address;
 		if (!address) {
-			this.#earn.clear();
+			this.#earn.forget();
 			return;
 		}
 
-		await this.#earn.fetch(address);
+		await this.#earn.readFor(address);
 	}
 
 	/**
@@ -51,7 +51,7 @@ class PositionsStore {
 	 * has. Returns the stop.
 	 */
 	watchEarnPositions(): () => void {
-		return this.#earn.start(BLOCK_TIME_MS);
+		return this.#earn.refreshEvery(BLOCK_TIME_MS);
 	}
 
 	/**
@@ -65,7 +65,7 @@ class PositionsStore {
 	 * Clear all positions (e.g., on disconnect)
 	 */
 	clear() {
-		this.#earn.clear();
+		this.#earn.forget();
 	}
 }
 

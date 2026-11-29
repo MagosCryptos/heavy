@@ -3,7 +3,7 @@
 	import { Modal, Input } from '#lib/components/ui/index.js';
 	import { delegates } from '#lib/stores/index.js';
 	import { isAddress } from 'viem';
-	import { derivedQuery } from '#lib/utils/reactive/web3Query.svelte.js';
+	import { derivedQuery } from '#lib/query/index.js';
 	import DelegateBox from './DelegateBox.svelte';
 
 	interface Props {

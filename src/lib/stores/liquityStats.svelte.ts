@@ -7,7 +7,7 @@ import type {
 } from '#lib/types/index.js';
 import { LIQUITY_STATS_URL } from '#lib/internals/web3/env.js';
 import { fetchJson, isJsonObject } from '#lib/utils/fetchJson.js';
-import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
+import { StoreQuery } from '#lib/query/index.js';
 import { parseEther } from 'viem';
 
 // Parse string to bigint with 18 decimals, returns null if invalid
@@ -189,7 +189,7 @@ function transformStats(raw: RawStatsResponse): LiquityStats {
 
 // Svelte 5 runes-based liquity stats store
 class LiquityStatsStore {
-	#apiStats = new Web3Query<LiquityStats>({
+	#apiStats = new StoreQuery<LiquityStats>({
 		key: ['liquityStats'],
 		read: async () =>
 			transformStats(await fetchJson(LIQUITY_STATS_URL, { validate: parseStatsResponse })),
@@ -204,7 +204,7 @@ class LiquityStatsStore {
 	stats = $derived(this.#apiStats.current);
 	loading = $derived(this.#apiStats.loading);
 	error = $derived(this.#notConfigured ?? this.#apiStats.error);
-	lastUpdated = $derived(this.#apiStats.lastUpdated);
+	lastUpdated = $derived(this.#apiStats.updatedAt);
 
 	// Check if stats are loaded
 	get isLoaded(): boolean {
@@ -276,7 +276,7 @@ class LiquityStatsStore {
 			return;
 		}
 
-		await this.#apiStats.fetch();
+		await this.#apiStats.refresh();
 	}
 }
 

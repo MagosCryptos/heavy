@@ -3,7 +3,7 @@ import { readContract, simulateContract } from '@wagmi/core';
 import { zeroAddress } from 'viem';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
-import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
+import { StoreQuery } from '#lib/query/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 /**
@@ -85,7 +85,7 @@ class PricesStore {
 	// found nothing keeps its last price
 	#readings = BRANCHES.map(
 		(branch) =>
-			new Web3Query<PriceReading>({
+			new StoreQuery<PriceReading>({
 				key: ['price', branch.id],
 				read: (previous) => readPrice(branch.id, previous),
 				label: `fetch ${branch.symbol} price`
@@ -147,7 +147,7 @@ class PricesStore {
 	async fetchPrice(branchId: BranchId): Promise<PriceStatus> {
 		const reading = this.#readings[branchId];
 		if (!reading) return 'failed';
-		await reading.fetch();
+		await reading.refresh();
 		return reading.current?.status ?? 'failed';
 	}
 
@@ -155,7 +155,7 @@ class PricesStore {
 	 * Fetch all prices
 	 */
 	async fetchAllPrices() {
-		await Promise.all(this.#readings.map((reading) => reading.fetch()));
+		await Promise.all(this.#readings.map((reading) => reading.refresh()));
 	}
 
 	/**
@@ -179,7 +179,7 @@ class PricesStore {
 
 	/** Read the prices again once a block: every form's risk is figured from them */
 	startAutoRefresh(): () => void {
-		const stops = this.#readings.map((reading) => reading.start(BLOCK_TIME_MS));
+		const stops = this.#readings.map((reading) => reading.refreshEvery(BLOCK_TIME_MS));
 		return () => stops.forEach((stop) => stop());
 	}
 }

@@ -1,6 +1,6 @@
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
+import { StoreQuery } from '#lib/query/index.js';
 import {
 	readInterestRateBrackets,
 	debtInFront,
@@ -57,7 +57,7 @@ class ProtocolStatsStore {
 	// subgraph's, the branch figures the chain's. Read together, a subgraph
 	// that failed, or none configured, left the dashboard's debt and trove
 	// counts "—" with the chain answering.
-	#brackets = new Web3Query<InterestRateBracket[]>({
+	#brackets = new StoreQuery<InterestRateBracket[]>({
 		key: ['interestRateBrackets'],
 		read: () => readInterestRateBrackets(),
 		label: 'read the interest-rate brackets',
@@ -65,7 +65,7 @@ class ProtocolStatsStore {
 	});
 	// Summing the brackets' debt instead left out the interest accrued since
 	// each trove last changed
-	#figures = new Web3Query<Record<number, BranchChainFigures>>({
+	#figures = new StoreQuery<Record<number, BranchChainFigures>>({
 		key: ['protocolStatsFigures'],
 		read: () => fetchBranchChainFigures(),
 		label: 'read the branch figures',
@@ -81,7 +81,7 @@ class ProtocolStatsStore {
 	// The brackets' read, which the rate readouts wait on
 	bracketsLoading = $derived(this.#brackets.loading);
 	bracketsError = $derived(this.#brackets.error);
-	bracketsUpdated = $derived(this.#brackets.lastUpdated);
+	bracketsUpdated = $derived(this.#brackets.updatedAt);
 
 	// The branch figures' read, which the dashboard's totals wait on
 	figuresLoading = $derived(this.#figures.loading);
@@ -136,15 +136,15 @@ class ProtocolStatsStore {
 
 	/** Read the brackets and the branch figures, each landing or failing on its own */
 	async fetchStats(): Promise<void> {
-		await Promise.all([this.#brackets.fetch(), this.#figures.fetch()]);
+		await Promise.all([this.#brackets.refresh(), this.#figures.refresh()]);
 	}
 
 	/**
 	 * Clear all stats data
 	 */
 	clear() {
-		this.#brackets.clear();
-		this.#figures.clear();
+		this.#brackets.forget();
+		this.#figures.forget();
 	}
 }
 

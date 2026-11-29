@@ -4,7 +4,7 @@
 // multicalls.
 
 import { poll } from './poll.js';
-import { BLOCK_TIME_MS } from '../timing.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 const ticks = new Set<() => void>();
 let stopBeat: (() => void) | undefined;
@@ -25,4 +25,16 @@ export function everyBlock(tick: () => void): () => void {
 		stopBeat?.();
 		stopBeat = undefined;
 	};
+}
+
+/**
+ * Read these again once a block while the component that calls this lives:
+ * call it while the component initialises, as a derived query is made
+ */
+export function refreshEveryBlock(...queries: readonly { refresh(): unknown }[]): void {
+	$effect(() =>
+		everyBlock(() => {
+			for (const query of queries) void query.refresh();
+		})
+	);
 }

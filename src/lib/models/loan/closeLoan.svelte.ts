@@ -15,8 +15,7 @@ import type {
 } from '#lib/transactions/types.js';
 import { toFloat } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
-import { derivedQuery } from '#lib/utils/reactive/web3Query.svelte.js';
-import { everyBlock } from '#lib/utils/reactive/blockClock.js';
+import { derivedQuery, refreshEveryBlock } from '#lib/query/index.js';
 import { GAS_DEPOSIT_ETH } from '../account/balanceChecks.js';
 import { readBoldBalance, walletBoldBalance } from '../account/balances.svelte.js';
 import { isWethBranch } from '../facts/deployment.js';
@@ -204,13 +203,7 @@ export class CloseLoanForm extends LoanTab {
 
 	constructor(scope: () => LoanScope) {
 		super(scope);
-		$effect(() =>
-			everyBlock(() => {
-				this.#latestTrove.refresh();
-				this.#quote.refresh();
-				this.boldBalance.refresh();
-			})
-		);
+		refreshEveryBlock(this.#latestTrove, this.#quote, this.boldBalance);
 	}
 
 	/** Pay with the collateral instead of the wallet's BOLD, or the reverse */

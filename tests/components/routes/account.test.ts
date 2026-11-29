@@ -406,7 +406,7 @@ describe('account page: the connected wallet', () => {
 			await vi.waitFor(() => expect(readTokenBalances).toHaveBeenCalledWith(OWN));
 			const reads = readTokenBalances.mock.calls.length;
 
-			const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
+			const { invalidate } = await import('#lib/query/invalidation.js');
 			await invalidate(['balances']);
 
 			await vi.waitFor(() => expect(readTokenBalances.mock.calls.length).toBe(reads + 1));
@@ -531,7 +531,7 @@ describe('account page: while it is open', () => {
 
 	beforeEach(() => {
 		polls = [];
-		vi.doMock('#lib/utils/reactive/poll.js', () => ({
+		vi.doMock('#lib/query/poll.js', () => ({
 			poll: (tick: () => void, ms: number) => {
 				const entry = { tick, ms, stopped: false };
 				polls.push(entry);

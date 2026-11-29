@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { TxRequest, TxReviewItem, TxStepDefinition } from '#lib/transactions/types.js';
-import { DATA_TAGS } from '#lib/utils/reactive/invalidation.js';
+import { DATA_TAGS } from '#lib/query/invalidation.js';
 
 /**
  * A flow started while the account has transactions waiting to be mined is
@@ -105,14 +105,14 @@ describe('txContext with transactions waiting to be mined', () => {
 			},
 			waitingTransactions: { fetch: bannerCount }
 		}));
-		vi.doMock('#lib/utils/reactive/poll.js', () => ({
+		vi.doMock('#lib/query/poll.js', () => ({
 			poll: (tick: () => void) => {
 				recheck = tick;
 				return stopRechecking;
 			}
 		}));
-		vi.doMock('#lib/utils/reactive/invalidation.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/utils/reactive/invalidation.js')>()),
+		vi.doMock('#lib/query/invalidation.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/query/invalidation.js')>()),
 			invalidate
 		}));
 	});

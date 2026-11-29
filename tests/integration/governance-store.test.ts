@@ -1184,7 +1184,7 @@ describe('GovernanceStore Integration', () => {
 		it('refreshes everything for the connected account once governance has been read', async () => {
 			const { governance } = await import('#lib/stores/governance.svelte.js');
 			const { wallet } = await import('#lib/stores/wallet.svelte.js');
-			const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
+			const { invalidate } = await import('#lib/query/invalidation.js');
 			await loadEpoch(governance);
 			wallet.address = USER_ADDRESS;
 			const refresh = vi.spyOn(governance, 'refresh').mockResolvedValue();
@@ -1196,7 +1196,7 @@ describe('GovernanceStore Integration', () => {
 
 		it('reads nothing when governance was never read', async () => {
 			const { governance } = await import('#lib/stores/governance.svelte.js');
-			const { invalidate } = await import('#lib/utils/reactive/invalidation.js');
+			const { invalidate } = await import('#lib/query/invalidation.js');
 			const refresh = vi.spyOn(governance, 'refresh').mockResolvedValue();
 
 			await invalidate(['stake']);

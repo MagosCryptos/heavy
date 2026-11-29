@@ -21,7 +21,7 @@ import {
 	toFloat
 } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
-import { derivedQuery } from '#lib/utils/reactive/web3Query.svelte.js';
+import { derivedQuery } from '#lib/query/index.js';
 import { LoanTab } from './loanTab.svelte.js';
 import { rateCooldown, type LoanScope } from './loanView.js';
 import { ccrRestrictionFor } from './positionAssessment.js';

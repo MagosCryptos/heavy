@@ -26,7 +26,7 @@ import {
 	riskAllowsSubmit
 } from './positionChecks.js';
 import { predictedUpfrontFee } from './upfrontFee.svelte.js';
-import { everyBlock } from '#lib/utils/reactive/blockClock.js';
+import { refreshEveryBlock } from '#lib/query/index.js';
 
 const MIN_DEBT_WEI = parseEther(String(MIN_DEBT_BOLD));
 
@@ -164,12 +164,7 @@ export class AdjustLoanForm extends LoanTab {
 		// What the wallet holds can change from elsewhere (a transfer, another
 		// app), and a refusal on it would stand until the page was left: read
 		// it again each block, as the Close Loan tab does
-		$effect(() =>
-			everyBlock(() => {
-				this.#collateralBalance.refresh();
-				this.#boldBalance.refresh();
-			})
-		);
+		refreshEveryBlock(this.#collateralBalance, this.#boldBalance);
 	}
 
 	readonly collateralError = $derived.by(() => {

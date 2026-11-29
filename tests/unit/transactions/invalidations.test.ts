@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import type { DataTag } from '#lib/utils/reactive/invalidation.js';
+import type { DataTag } from '#lib/query/invalidation.js';
 
 vi.mock('@wagmi/core', () => ({
 	readContract: vi.fn(),
