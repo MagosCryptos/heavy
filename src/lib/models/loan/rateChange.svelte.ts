@@ -1,7 +1,7 @@
 // The Interest Rate tab's form: a rate typed in or a delegate picked, what the
 // loan looks like at that rate, the upfront fee it would charge, what holds it
 // back, and the request the choice makes. The page kept all of it among its
-// markup. Create it while the page initialises, as the derived queries and the
+// markup. Create it while the page initialises, as the queries for its inputs and the
 // effect inside need.
 
 import { delegates, protocolStats, wallet } from '#lib/stores/index.js';

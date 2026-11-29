@@ -40,7 +40,7 @@ function setVisibility(value: DocumentVisibilityState) {
 	document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
 }
 
-describe("Web3Query, a store's value", () => {
+describe('Web3Query, given a key', () => {
 	let errorSpy: ReturnType<typeof vi.spyOn>;
 
 	beforeEach(() => {

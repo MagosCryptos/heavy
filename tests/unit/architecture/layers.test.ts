@@ -93,7 +93,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'utils'
 	],
 	// The UI draws with stores, models and flows, and with no `internals/<name>`;
-	// a component's own value is a derived query
+	// a component's own value is a Web3Query given a source
 	components: ['models', 'query', 'stores', 'transactions', 'types', 'utils']
 };
 

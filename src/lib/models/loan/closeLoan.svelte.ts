@@ -2,7 +2,7 @@
 // (from the wallet's BOLD, or from the collateral), the quote that takes, and
 // the request built from the chain as it is when the user confirms. The page
 // kept all of it among its markup. Create it while the page initialises, as
-// the derived queries and the refresh inside need.
+// the queries for its inputs and the refresh inside need.
 
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 import { closeBoldNeeded } from '#lib/internals/protocol/rules.js';

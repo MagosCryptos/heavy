@@ -18,7 +18,7 @@ function deferred<T>() {
 // Lets queued promise callbacks run.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-describe('derivedQuery', () => {
+describe('Web3Query, given a source', () => {
 	let destroy: (() => void) | undefined;
 	let errorSpy: ReturnType<typeof vi.spyOn>;
 

@@ -27,7 +27,7 @@ export function pastTheEntry(file: string, source: string): string[] {
 describe('pastTheEntry (the scan itself)', () => {
 	it('finds an import of a file behind the index, by #lib or by a relative path', () => {
 		const source = [
-			"import { StoreQuery } from '#lib/query/index.js';",
+			"import { Web3Query } from '#lib/query/index.js';",
 			"import { queryClient } from '#lib/query/cache.js';",
 			"import { hashKey } from '../query/cache.js';"
 		].join('\n');

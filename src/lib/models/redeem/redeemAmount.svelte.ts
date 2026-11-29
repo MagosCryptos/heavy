@@ -1,6 +1,6 @@
 // The BOLD amount typed into a redemption form, and the balance it is checked
 // against. The standard and the shutdown redemption pages each kept a copy.
-// Create it while the form initialises, as a derived query is.
+// Create it while the form initialises, as a query for inputs is.
 
 import { formatEther } from 'viem';
 import { wallet } from '#lib/stores/index.js';

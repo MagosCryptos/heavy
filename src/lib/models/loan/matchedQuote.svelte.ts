@@ -13,7 +13,7 @@ import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 // minutes; a stale one fails its simulation at submit. It is read again once
 // a block, the most often the pools can move.
 
-/** Create during component initialisation, as a derived query is */
+/** Create during component initialisation, as a query for inputs is */
 export class MatchedQuote<Inputs extends object, Quote extends object> {
 	readonly #value: Web3Query<Quote & Inputs>;
 	// The quote a step was built from when its simulation reverted: the market

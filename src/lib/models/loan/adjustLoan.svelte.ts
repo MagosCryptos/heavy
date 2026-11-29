@@ -1,7 +1,7 @@
 // The Update Loan tab's form: the collateral added or removed and the debt
 // borrowed or repaid, the loan before and after, and what holds the change
 // back. The page kept all of it among its markup. Create it while the page
-// initialises, as the derived queries inside need.
+// initialises, as the queries for its inputs inside need.
 
 import { formatEther, maxUint256, parseEther } from 'viem';
 import { prices, wallet } from '#lib/stores/index.js';

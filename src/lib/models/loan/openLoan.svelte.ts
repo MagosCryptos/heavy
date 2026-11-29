@@ -2,7 +2,7 @@
 // the collateral typed in and what the wallet allows of it, and the interest
 // rate chosen, typed or delegated. The two pages kept their own copies, and
 // changed them together (17 commits touched both at once). Create these while
-// a form initialises, as a derived query is, since one of them holds one.
+// a form initialises, as a query for inputs is, since one of them holds one.
 
 import { wallet } from '#lib/stores/index.js';
 import { isWethBranch } from '#lib/internals/web3/env.js';
