@@ -9,7 +9,7 @@ Two kinds of value, by who owns it:
 - `core.svelte.ts` - `QueryCore<T>`, the rules both share (below), and the `$state` both show: `current`, `loading`, `error`, `updatedAt`. Not exported from the index
 - `cache.ts` - the one `QueryClient` (`@tanstack/query-core`), which keeps each value by key and shares a read in progress, and reads nothing on its own (every query is disabled, never retried, never collected); `hashKey`, the key's identity in the cache: each type has text of its own (a bigint `5n`, never the string `'5n'`; `NaN`, the infinities and an `undefined` in a list as tokens, not `null`), a plain object's properties count in order of name and an undefined one as absent, and a key holding anything but strings, numbers, bigints, booleans, null, and lists and plain objects of them throws (a Date, a Map, a Set, a function, a class: as JSON every Map was `{}`). Only the core, `Web3Query` and the tests use it
 - `blockClock.svelte.ts` - `everyBlock(tick)`, the one beat (`BLOCK_TIME_MS`) that everything read once a block shares, so their reads go out together and viem batches them; `refreshEveryBlock(...values)` for a component
-- `invalidation.ts` - `DataTag`, `invalidate` (txContext, after a flow), `onInvalidate`, and the count `invalidate` raises before it runs the refreshes
+- `invalidation.ts` - `DataTag`, `invalidate` (txContext, after a flow; `waitingTransactions`, every tag, once the account's waiting transactions have landed), `onInvalidate`, and the count `invalidate` raises before it runs the refreshes
 
 ## Web3Query
 
@@ -27,7 +27,7 @@ Its other options:
 - `argKey` puts the argument in the key, as its last element (`{ arg }`), which no store's key holds; each argument's value is kept apart. Without it, one key is asked changing questions (`troves`' check for the rows the subgraph listed), and its input decides whether a read in progress answers.
 - `invalidatedBy` reads it again after a transaction once it has been asked for, a failed read included, and while a page keeps it fresh, even after a `forget()`.
 - `forget()` (from the store's `clear`) empties it, for every argument, and only its own: never another store's value whose key begins with the same element. It ends the key's run of failures too, so the next is logged and a retry starts at its first delay, and a read it dropped fails unlogged.
-- `dropOnFailure` leaves `current` null after a failed read, for a value that is acted on (governance's user state: votes are sized from it).
+- `dropOnFailure` leaves `current` null after a failed read, for a value that is acted on (governance's user state: votes are sized from it; the wallet's ETH balance: the borrow and multiply pages check gas against it).
 - `retry` is off by default: whoever asks reads again, and a store that reads in sequence (`troves`, `governance`) must not see one step read alone.
 
 An equal value read again keeps the object already held, so a poll that brings nothing new re-renders nothing. Check a new store by counting requests in a built page: a unit test did not show the double read an effect once caused.
@@ -60,5 +60,5 @@ Made while a component initialises, given `label` and `source`. `source` is trac
 
 - `tests/unit/query/` holds the layer's tests: `web3Query` and `web3Resource` for the two kinds, `core` for the rules both share (the replaced read, the signal, the deadline), `cache` for `hashKey`, and the clock's and invalidation's own.
 - `tests/setup.ts` removes the resources' values (`['resource']`) after each test. It leaves the stores' values, since a store's observer would be left on a query no longer in the cache.
-- A test that replaces a timer mocks the file behind the index (`#lib/query/blockClock.svelte.js`, `#lib/query/invalidation.js`), or `#lib/utils/poll.js`. The index's re-export then serves the mock too, so the mock lists every name the stores and models that test loads use.
+- A test that replaces part of the layer (the clock's beat, or a spy on `invalidate`) mocks the file behind the index (`#lib/query/blockClock.svelte.js`, `#lib/query/invalidation.js`), or `#lib/utils/poll.js` for the timers. The index's re-export then serves the mock too, so the mock lists every name the stores and models that test loads use, or spreads `importOriginal` and replaces one (`waitingTransactions-store.test.ts`).
 - query-core notifies an observer synchronously, so a value lands with the read's promise.

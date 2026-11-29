@@ -1,7 +1,8 @@
 // The one cache of what the app reads from the chain, the subgraph and the
 // APIs, on @tanstack/query-core: it keeps each value under its key and shares
 // a read in progress among everything that asks for that key. It reads
-// nothing on its own; a query (web3Query.svelte.ts) decides when.
+// nothing on its own; the core (core.svelte.ts) decides when, for a Web3Query
+// and a Web3Resource alike.
 
 import { QueryClient } from '@tanstack/query-core';
 

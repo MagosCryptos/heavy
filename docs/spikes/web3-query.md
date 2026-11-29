@@ -1,5 +1,7 @@
 # Spike: Web3Query, one layer for every read
 
+A dated record of how the layer was built; the reference is `src/lib/query/CLAUDE.md`. Changed since by fix/query-review (206ebe7: the read's signal, `ensureLoaded`, `hashKey` hardened, the guard on where a `Web3Query` is made, the troves on `invalidatedBy`), and the browser tiers (Playwright, the Sepolia journeys) have run green on it since.
+
 Branch `spike/reactive-vs-svelte-query`, after the svelte-query spike (`svelte-query.md`), 2026-11-29. "Web3Query" is the user's name for the layer. It was built in steps:
 
 1. the core under the two old classes (5b62061);
