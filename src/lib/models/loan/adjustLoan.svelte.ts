@@ -71,8 +71,8 @@ export class AdjustLoanForm extends LoanTab {
 		if (!(this.hasTrove && this.mode === 'add' && debtBn !== null && debtBn > 0n)) return null;
 		return {
 			operation: 'adjustDebt',
-			branchId: this.loan.branchId,
-			troveId: this.loan.troveId,
+			branchId: this.branchId,
+			troveId: this.troveId,
 			debt: debtBn
 		};
 	});
@@ -153,7 +153,7 @@ export class AdjustLoanForm extends LoanTab {
 	// What the change takes from the wallet: the collateral added (ETH on the
 	// ETH branch, which the zapper wraps), or the BOLD repaid
 	readonly #collateralBalance = walletCollateralBalance(
-		() => this.loan.branchId,
+		() => this.branchId,
 		() => this.hasTrove && this.mode === 'add'
 	);
 	readonly #boldBalance = walletBoldBalance({

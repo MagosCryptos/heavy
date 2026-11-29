@@ -6,8 +6,10 @@ import type { BranchId } from '#lib/types/index.js';
 import { DerivedResource } from '#lib/utils/reactive/derivedResource.svelte.js';
 
 /**
- * The trove's latest on-chain state, read while there is a trove. The last read
- * stays up while a newer one loads.
+ * The trove's latest on-chain state, read while there is a trove. A refresh
+ * keeps the last read up while a newer one loads; another trove clears it.
+ * `trove` reads the ids alone: the loan object is new at every read of its
+ * figures, and reading it would start this over each time.
  */
 export function latestTroveData(
 	trove: () => { collateralIndex: BranchId; troveId: string } | null
@@ -18,7 +20,7 @@ export function latestTroveData(
 			if (!loan) return null;
 			return () => getLatestTroveData(loan.collateralIndex, BigInt(loan.troveId));
 		},
-		{ label: 'fetch latest trove debt', keepWhileLoading: true }
+		{ label: 'fetch latest trove debt' }
 	);
 }
 

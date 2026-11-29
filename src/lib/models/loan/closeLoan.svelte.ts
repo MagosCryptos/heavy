@@ -47,10 +47,13 @@ export class CloseLoanForm extends LoanTab {
 
 	// Live on-chain trove state: the close flow repays the ENTIRE debt
 	// (principal + accrued interest + redistribution gains), so the
-	// displayed repay amount comes from the same on-chain read. The last read
-	// stays up while a newer one loads.
-	readonly #latestTrove = latestTroveData(() => this.trove);
+	// displayed repay amount comes from the same on-chain read. Read again
+	// once a block, and the last read stays up while a newer one loads.
+	readonly #latestTrove = latestTroveData(() =>
+		this.hasTrove ? { collateralIndex: this.branchId, troveId: this.troveId } : null
+	);
 	readonly #latestDebt = $derived(this.#latestTrove.current);
+	readonly #debtKnown = $derived(this.#latestDebt !== null);
 
 	// What the entire debt is made of. The contract adds exactly these four
 	// (TroveManager._getLatestTroveData), so the rows sum to the total. The
@@ -92,16 +95,20 @@ export class CloseLoanForm extends LoanTab {
 	// (ExchangeHelpersV2 quote for debt + slippage) and the collateral left for
 	// the user (entireColl − flashLoan). 'unviable' means the debt is worth
 	// more collateral than the trove holds, so it cannot be closed this way.
+	// It takes the debt as read when it is quoted: interest moves the debt at
+	// every block, which as an input would start the quote over each time, so
+	// it is quoted again once a block instead, keeping the last until then.
 	readonly #quote = new DerivedResource(
 		() => {
-			const latestDebt = this.#latestDebt;
-			if (!(this.repayFromCollateral && this.hasTrove && latestDebt)) return null;
-			const debt = latestDebt.entireDebt;
-			const coll = latestDebt.entireColl;
-			const branchId = this.loan.branchId;
-			return () => quoteCloseFromCollateral(debt, coll, branchId);
+			if (!(this.repayFromCollateral && this.hasTrove && this.#debtKnown)) return null;
+			const branchId = this.branchId;
+			return async () => {
+				const latestDebt = this.#latestDebt;
+				if (latestDebt === null) throw new Error('The loan’s debt has not been read');
+				return quoteCloseFromCollateral(latestDebt.entireDebt, latestDebt.entireColl, branchId);
+			};
 		},
-		{ label: 'quote collateral-repay close', keepWhileLoading: true }
+		{ label: 'quote collateral-repay close' }
 	);
 	readonly #closeQuote = $derived(this.#quote.current === 'unviable' ? null : this.#quote.current);
 	/**
@@ -111,8 +118,9 @@ export class CloseLoanForm extends LoanTab {
 	readonly flashLoanLimit = $derived(
 		this.#quote.error instanceof FlashLoanTooLargeError ? this.#quote.error.available : null
 	);
+	// Loading only until the first answer: a reload keeps the last one up
 	readonly quoteState = $derived(
-		this.#quote.loading
+		this.#quote.loading && this.#quote.current === null && !this.#quote.failed
 			? 'loading'
 			: this.flashLoanLimit !== null
 				? 'flashLoanTooLarge'
@@ -198,6 +206,7 @@ export class CloseLoanForm extends LoanTab {
 		$effect(() =>
 			poll(() => {
 				this.#latestTrove.refresh();
+				this.#quote.refresh();
 				this.boldBalance.refresh();
 			}, BLOCK_TIME_MS)
 		);

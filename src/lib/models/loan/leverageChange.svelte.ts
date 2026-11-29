@@ -92,15 +92,19 @@ export class LeverageChangeForm extends LoanTab {
 	// the quoted BOLD, not by the oracle value of the collateral: the pool's
 	// price and depth decide it. Each quote carries the loan and the change it
 	// was taken for, and only one that still matches is submitted, so nothing
-	// read after an await can pair one loan's flash loan with another's.
+	// read after an await can pair one loan's flash loan with another's. The
+	// flash loan is sized as the quote is taken and travels with it: interest
+	// moves it at every block, and a new quote is taken once a block.
+	readonly #hasFlashLoan = $derived(this.#flashLoanAmount !== 0n);
 	readonly quote = leverageChangeQuote(
 		() => ({
-			branchId: this.loan.branchId,
-			troveId: this.loan.troveId,
+			branchId: this.branchId,
+			troveId: this.troveId,
 			direction: this.#direction,
-			flashLoanAmount: this.#flashLoanAmount
+			leverage: this.targetLeverage
 		}),
-		() => this.#canAdjust && this.hasSignificantChange && this.#flashLoanAmount !== 0n
+		() => this.#flashLoanAmount,
+		() => this.#canAdjust && this.hasSignificantChange && this.#hasFlashLoan
 	);
 	readonly currentQuote = $derived(this.quote.current);
 	// The oracle figures stand in until the quote is in
@@ -120,9 +124,10 @@ export class LeverageChangeForm extends LoanTab {
 
 	// Where the position lands. Levering up borrows the quoted BOLD plus the
 	// fee; levering down repays at least the quoted BOLD, so this is the most
-	// debt it can leave.
+	// debt it can leave. With a quote, its flash loan is the one sent.
+	readonly #movedWei = $derived(this.currentQuote?.flashLoanAmount ?? this.#flashLoanAmount);
 	readonly projectedCollWei = $derived(
-		this.isIncreasing ? this.collWei + this.#flashLoanAmount : this.collWei - this.#flashLoanAmount
+		this.isIncreasing ? this.collWei + this.#movedWei : this.collWei - this.#movedWei
 	);
 	readonly #rawProjectedDebtWei = $derived.by(() => {
 		const q = this.currentQuote;

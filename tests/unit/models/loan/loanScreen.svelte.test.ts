@@ -215,6 +215,21 @@ describe('LoanScreen', () => {
 			expect(readReceiver).toHaveBeenCalledWith(0, 123n);
 		});
 
+		// The loan's figures are read again once a block, as a new object: the
+		// answer went for the read, and with it the Leverage tab
+		it('keeps the answer through a read of the loan’s figures', async () => {
+			const screen = create();
+			await vi.waitFor(() => expect(screen.leverable).toBe(true));
+			expect(screen.tabs.map((t) => t.id)).toContain('leverage');
+
+			world.troves = [makeTrove({ debt: 10_000n * WAD + 17_000000000000n })];
+			flushSync();
+			expect(screen.leverable).toBe(true);
+			expect(screen.tabs.map((t) => t.id)).toContain('leverage');
+			await settle();
+			expect(readReceiver).toHaveBeenCalledTimes(1);
+		});
+
 		it('says so when the read failed and the flag does not stand in', async () => {
 			readReceiver.mockRejectedValue(new Error('429'));
 			vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -224,11 +239,12 @@ describe('LoanScreen', () => {
 			expect(screen.leverable).toBeNull();
 			expect(screen.defaultTab).toBe('colldebt');
 
-			// The subgraph flags it: that stands in, though the read keeps failing
+			// The subgraph flags it: that stands in, though the read failed. The
+			// same trove read again is not asked again
 			world.troves = [makeTrove({ mightBeLeveraged: true })];
 			flushSync();
-			await vi.waitFor(() => expect(readReceiver).toHaveBeenCalledTimes(2));
 			await settle();
+			expect(readReceiver).toHaveBeenCalledTimes(1);
 			expect(screen.leverable).toBe(true);
 			expect(screen.leverableFailed).toBe(false);
 		});

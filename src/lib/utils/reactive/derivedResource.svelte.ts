@@ -40,6 +40,12 @@ type Load<T> = () => Promise<T>;
  *       { label: 'predict upfront fee', debounce: true }
  *     );
  *
+ * The source reads plain values (ids, amounts, flags): an object rebuilt at
+ * every read of what it holds (the loan, read once a block) is new inputs each
+ * time, so the value would go and the load start over. A figure that moves
+ * on its own (a debt accruing interest) is read inside the load, and a poll's
+ * refresh() takes it again.
+ *
  * The load itself runs untracked, after the debounce. A change of inputs
  * drops every load started for the old ones, so a value is only ever shown
  * for the inputs on screen. A refresh() joins the load already running, so a

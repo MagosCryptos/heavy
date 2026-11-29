@@ -81,11 +81,17 @@ export class LoanScreen implements LoanContext {
 	// loan this app opens included, not just the ones the subgraph flags
 	// mightBeLeveraged; a trove opened directly on BorrowerOperations has no
 	// receiver. Until the read lands, or if it fails, the flag stands in.
-	readonly #canLever = leverageZapperCanAct(() =>
-		this.trove && !this.closedStatus
-			? { branchId: this.trove.collateralIndex, troveId: this.trove.troveId }
-			: null
+	// The trove is a new object at every read of its figures (once a block):
+	// the read keys on its ids, or every block would start it over
+	readonly #leverBranch = $derived(
+		this.trove && !this.closedStatus ? this.trove.collateralIndex : null
 	);
+	readonly #leverTroveId = $derived(this.trove?.troveId ?? null);
+	readonly #canLever = leverageZapperCanAct(() => {
+		const branchId = this.#leverBranch;
+		const troveId = this.#leverTroveId;
+		return branchId !== null && troveId !== null ? { branchId, troveId } : null;
+	});
 	readonly leverable = $derived(
 		this.#canLever.current ?? (this.trove?.mightBeLeveraged ? true : null)
 	);

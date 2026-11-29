@@ -5,7 +5,7 @@
 // effect inside need.
 
 import { delegates, protocolStats, wallet } from '#lib/stores/index.js';
-import type { Address, Delegate, Loan } from '#lib/types/index.js';
+import type { Address, Delegate } from '#lib/types/index.js';
 import type {
 	AdjustInterestRateRequest,
 	RemoveFromBatchRequest,
@@ -45,8 +45,9 @@ const KEEP_RATE_TOLERANCE = 5n * 10n ** 13n;
 // re-parsing the displayed percentage misses the contract's equality test by
 // a few wei and the fee comes back. getLatestTroveData reports a batched
 // trove's rate as the batch's, so the trove's own bigint is that value.
-function removeFromBatchRate(trove: Loan, keep: boolean, rate: bigint): bigint {
-	return keep ? trove.interestRate : rate;
+// `current` is the trove's own rate (`trove.interestRate`).
+function removeFromBatchRate(current: bigint, keep: boolean, rate: bigint): bigint {
+	return keep ? current : rate;
 }
 
 export class RateChangeForm extends LoanTab {
@@ -61,7 +62,8 @@ export class RateChangeForm extends LoanTab {
 	// A zombie loan can't change its rate: BorrowerOperations.adjustTroveInterestRate
 	// requires an *active* trove, so it reverts until the debt is topped back up.
 
-	readonly isInBatch = $derived(Boolean(this.loan.batchManager));
+	readonly #batchManager = $derived(this.loan.batchManager);
+	readonly isInBatch = $derived(Boolean(this.#batchManager));
 
 	// The rate the manual paths submit: whatever the text field holds, parsed
 	// exactly (null when it isn't a number). #manualRate is its percent, for
@@ -136,8 +138,8 @@ export class RateChangeForm extends LoanTab {
 	// row: joining, switching or leaving changes it
 	readonly #currentDelegate = new DerivedResource(
 		() => {
-			const manager = this.loan.batchManager;
-			const bid = this.loan.branchId;
+			const manager = this.#batchManager;
+			const bid = this.branchId;
 			return this.isInBatch && manager
 				? () => delegates.fetchDelegate(bid, manager as Address)
 				: null;
@@ -177,14 +179,14 @@ export class RateChangeForm extends LoanTab {
 
 	// null whenever a prediction isn't available, so it never blocks submission
 	readonly upfrontFee = predictedUpfrontFee(() => {
-		const trove = this.trove;
+		const current = this.currentRateFraction;
 		// Delegate mode without a pick, or no change worth submitting, has no
 		// fee to quote yet.
 		const quoting =
 			this.rateMode === 'delegate' ? this.selectedDelegate !== null : this.#isValidManualChange;
-		if (!trove || this.isZombie || !quoting) return null;
-		const bid = this.loan.branchId;
-		const tid = this.loan.troveId;
+		if (current === null || this.isZombie || !quoting) return null;
+		const bid = this.branchId;
+		const tid = this.troveId;
 		const delegate = this.selectedDelegate;
 		// Each of the four submit paths has its own predictor — using the
 		// plain one everywhere would misreport the batch cases, which also
@@ -204,7 +206,7 @@ export class RateChangeForm extends LoanTab {
 				operation: 'removeFromBatch',
 				branchId: bid,
 				troveId: tid,
-				rate: removeFromBatchRate(trove, this.keepingRate, rate)
+				rate: removeFromBatchRate(current, this.keepingRate, rate)
 			};
 		}
 		return { operation: 'adjustRate', branchId: bid, troveId: tid, rate };
@@ -369,7 +371,7 @@ export class RateChangeForm extends LoanTab {
 					account,
 					branchId,
 					troveId,
-					newInterestRate: removeFromBatchRate(trove, this.keepingRate, typed)
+					newInterestRate: removeFromBatchRate(trove.interestRate, this.keepingRate, typed)
 				}
 			};
 		}

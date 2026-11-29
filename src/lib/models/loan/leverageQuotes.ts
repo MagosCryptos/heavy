@@ -26,21 +26,28 @@ export function openLeverageQuote<
 }
 
 /**
- * The quote for levering a loan up or down by a flash-loan amount, taken as the
- * slider moves. Create during component initialisation.
+ * The quote for levering a loan up or down, taken as the slider moves. It is
+ * matched on what the user chose (the inputs), and the flash loan is sized as
+ * it is taken (`flashLoan`) and carried with it: the size follows the debt,
+ * which interest moves at every block, so as an input it would drop the quote
+ * at every read of the loan. Create during component initialisation.
  */
 export function leverageChangeQuote<
-	Inputs extends {
-		direction: Parameters<typeof quoteLeverageChange>[0];
-		flashLoanAmount: bigint;
-		branchId: BranchId;
-	}
->(inputs: () => Inputs, wanted: () => boolean) {
-	return new MatchedQuote<Inputs, Awaited<ReturnType<typeof quoteLeverageChange>>>({
+	Inputs extends { direction: Parameters<typeof quoteLeverageChange>[0]; branchId: BranchId }
+>(inputs: () => Inputs, flashLoan: () => bigint, wanted: () => boolean) {
+	return new MatchedQuote<
+		Inputs,
+		Awaited<ReturnType<typeof quoteLeverageChange>> & { flashLoanAmount: bigint }
+	>({
 		inputs,
 		wanted,
-		take: ({ direction, flashLoanAmount, branchId }) =>
-			quoteLeverageChange(direction, flashLoanAmount, branchId)
+		take: async ({ direction, branchId }) => {
+			const flashLoanAmount = flashLoan();
+			return {
+				flashLoanAmount,
+				...(await quoteLeverageChange(direction, flashLoanAmount, branchId))
+			};
+		}
 	});
 }
 
