@@ -8,18 +8,20 @@ import {
 	type LegacyPositions
 } from '#lib/internals/legacy/positions.js';
 import { legacyCloseBlocker, type LegacyTrove } from '#lib/internals/protocol/rules.js';
-import { onInvalidate, Web3Query } from '#lib/query/index.js';
+import { Web3Query } from '#lib/query/index.js';
 import type { Address } from '#lib/types/index.js';
 import { registerAccountStore } from './accountStores.js';
 
 class LegacyStore {
 	// Keyed by the account, so a slow read for the previous one doesn't land
-	// over the current one's
+	// over the current one's. A transaction on V2-Legacy reads the account's
+	// again, once one was read (never with the check off: nothing is)
 	#positions = new Web3Query<LegacyPositions, Address>({
 		key: ['legacyPositions'],
 		argKey: (account) => account.toLowerCase(),
 		read: (_previous, account) => readLegacyPositions(account),
-		label: 'read legacy positions'
+		label: 'read legacy positions',
+		invalidatedBy: 'legacy'
 	});
 
 	positions = $derived(this.#positions.current);
@@ -36,30 +38,16 @@ class LegacyStore {
 		return legacyCloseBlocker(trove, this.positions?.boldBalance ?? 0n);
 	}
 
-	// The account last read, as it was given
-	#address: Address | null = null;
-
 	/** Read the account's legacy positions; nothing when the check is off */
 	async fetch(account: Address) {
 		if (!isLegacyCheckEnabled()) return;
-		this.#address = account;
 		await this.#positions.readFor(account);
 	}
 
-	/** Read the positions of the account last read again; nothing when there was none */
-	refetch() {
-		return this.#address ? this.fetch(this.#address) : undefined;
-	}
-
 	clear() {
-		this.#address = null;
 		this.#positions.forget();
 	}
 }
 
 export const legacy = new LegacyStore();
 registerAccountStore(legacy, () => legacy.clear());
-
-// A transaction changed the account's positions on V2-Legacy: read them again (nothing, if no
-// account was read)
-onInvalidate('legacy', () => legacy.refetch());

@@ -417,6 +417,25 @@ describe('SboldStore Integration', () => {
 			expect(sbold.sboldRate).toBe(1.2);
 		});
 
+		// Neither held a value, so the store took them for never read
+		it('reads the position and the vault again after reads that failed', async () => {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			mockWalletAddress = USER_ADDRESS;
+			mockGetSboldPosition.mockRejectedValueOnce(new Error('rpc down'));
+			mockGetSboldStats.mockRejectedValueOnce(new Error('rpc down'));
+			const sbold = await importStore();
+			const { invalidate } = await import('#lib/query/invalidation.js');
+			await sbold.fetchAll();
+			expect(sbold.positionUnavailable).toBe(true);
+
+			mockGetSboldPosition.mockResolvedValue(mockPosition);
+			mockGetSboldStats.mockResolvedValue(mockStats);
+			await invalidate(['sbold']);
+
+			expect(sbold.position).toEqual(mockPosition);
+			expect(sbold.stats).toEqual(mockStats);
+		});
+
 		it('reads nothing when nothing was read', async () => {
 			mockWalletAddress = USER_ADDRESS;
 			await importStore();
