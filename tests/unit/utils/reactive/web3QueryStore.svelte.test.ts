@@ -8,6 +8,7 @@ import {
 	type Web3QueryOptions
 } from '#lib/utils/reactive/web3Query.svelte.js';
 import { invalidate } from '#lib/utils/reactive/invalidation.js';
+import { retryDelay } from '#lib/utils/timing.js';
 
 // A read that the test settles by hand, to control the order reads land in.
 function deferred<T>() {
@@ -110,20 +111,6 @@ describe("Web3Query, a store's value", () => {
 			expect(resource.loading).toBe(false);
 		});
 
-		it('says when the failure happened, for as long as it reports one', async () => {
-			let next: Promise<number> = Promise.reject(new Error('RPC down'));
-			const resource = create(() => next);
-			expect(resource.failedAt).toBe(null);
-
-			vi.setSystemTime(new Date('2026-01-03T12:00:00Z'));
-			await resource.fetch();
-			expect(resource.failedAt).toEqual(new Date('2026-01-03T12:00:00Z'));
-
-			next = Promise.resolve(1);
-			await resource.fetch();
-			expect(resource.failedAt).toBe(null);
-		});
-
 		it('wraps what is thrown when it is not an Error', async () => {
 			const resource = create(() => Promise.reject('string error'));
 
@@ -181,19 +168,19 @@ describe("Web3Query, a store's value", () => {
 			expect(errorSpy).toHaveBeenCalledTimes(1);
 		});
 
-		it('has no error while the next read runs, and none once it succeeds', async () => {
+		// A polled value whose read keeps failing lost its failure at each read
+		it('keeps the failure while the next read runs, and drops it once one lands', async () => {
 			let next: Promise<number> = Promise.resolve(1);
 			const resource = create(() => next);
-			// With a value held, the failure that follows leaves it in place
 			await resource.fetch();
 			next = Promise.reject(new Error('RPC down'));
 			await resource.fetch();
-			expect(resource.error).not.toBe(null);
 
 			const gate = deferred<number>();
 			next = gate.promise;
 			const pending = resource.fetch();
-			expect(resource.error).toBe(null);
+			expect(resource.loading).toBe(true);
+			expect(resource.error?.message).toBe('RPC down');
 
 			gate.resolve(2);
 			await pending;
@@ -201,22 +188,19 @@ describe("Web3Query, a store's value", () => {
 			expect(resource.current).toBe(2);
 		});
 
-		// A polled value whose read keeps failing lost its failure at each read
-		it('keeps the last failure while the next read runs, a value never read included', async () => {
+		it('keeps the failure of a value never read while it is read again', async () => {
 			let next: Promise<number> = Promise.reject(new Error('RPC down'));
 			const resource = create(() => next);
 			await resource.fetch();
-			expect(resource.lastFailure?.message).toBe('RPC down');
 
 			const gate = deferred<number>();
 			next = gate.promise;
 			const pending = resource.fetch();
-			expect(resource.error).toBe(null);
-			expect(resource.lastFailure?.message).toBe('RPC down');
+			expect(resource.error?.message).toBe('RPC down');
 
 			gate.resolve(2);
 			await pending;
-			expect(resource.lastFailure).toBe(null);
+			expect(resource.error).toBe(null);
 		});
 
 		it('hands the read the value it last had', async () => {
@@ -575,12 +559,24 @@ describe("Web3Query, a store's value", () => {
 		it('forgets a failure', async () => {
 			const resource = create(() => Promise.reject(new Error('RPC down')));
 			await resource.fetch();
-			expect(resource.lastFailure?.message).toBe('RPC down');
+			expect(resource.error?.message).toBe('RPC down');
 
 			resource.clear();
 			await vi.advanceTimersByTimeAsync(0);
 
-			expect(resource.lastFailure).toBe(null);
+			expect(resource.error).toBe(null);
+		});
+
+		it('stops reading again after a failure', async () => {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			const read = vi.fn(() => Promise.reject(new Error('RPC down')));
+			const resource = create(read, undefined, { retry: true });
+			await resource.fetch();
+
+			resource.clear();
+			await vi.advanceTimersByTimeAsync(retryDelay(1));
+
+			expect(read).toHaveBeenCalledTimes(1);
 		});
 
 		it('drops a read in progress, so it cannot bring the value back', async () => {
@@ -629,10 +625,10 @@ describe("Web3Query, a store's value", () => {
 				account === 'A' ? Promise.reject(new Error('RPC down')) : gate.promise
 			);
 			await resource.fetch('A');
-			expect(resource.lastFailure?.message).toBe('RPC down');
+			expect(resource.error?.message).toBe('RPC down');
 
 			const pending = resource.fetch('B');
-			expect(resource.lastFailure).toBe(null);
+			expect(resource.error).toBe(null);
 			gate.resolve('value of B');
 			await pending;
 		});

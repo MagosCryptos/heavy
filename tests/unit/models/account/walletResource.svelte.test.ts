@@ -100,7 +100,7 @@ describe('walletResource', () => {
 
 		expect(errorSpy).toHaveBeenCalledWith('Failed to read the test value:', error);
 		expect(value.current).toBe(null);
-		expect(value.failed).toBe(true);
+		expect(value.error).not.toBeNull();
 	});
 
 	it('can be read again, keeping the last value until the new one lands', async () => {

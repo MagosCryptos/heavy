@@ -236,7 +236,7 @@
 								: ''}
 					/>
 
-					{#if depositPreview.failed && depositWei > 0n}
+					{#if depositPreview.error && depositWei > 0n}
 						<div class="preview">
 							<div class="preview-row">
 								<span class="preview-label">You will receive</span>
@@ -318,7 +318,7 @@
 								: ''}
 					/>
 
-					{#if redeemPreview.failed && redeemWei > 0n}
+					{#if redeemPreview.error && redeemWei > 0n}
 						<div class="preview">
 							<div class="preview-row">
 								<span class="preview-label">You will receive</span>

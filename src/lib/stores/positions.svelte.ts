@@ -27,9 +27,9 @@ class PositionsStore {
 	// failure: a watched poll is not loading (the dashboard swaps its cards
 	// for a spinner), and a failure stays on screen while it is read again
 	earnLoading = $derived(
-		this.#earn.loading && this.#earn.current === null && this.#earn.lastFailure === null
+		this.#earn.loading && this.#earn.current === null && this.#earn.error === null
 	);
-	earnError = $derived(this.#earn.lastFailure);
+	earnError = $derived(this.#earn.error);
 
 	/**
 	 * Fetch earn positions for connected wallet

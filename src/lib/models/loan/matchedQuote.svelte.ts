@@ -75,21 +75,19 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 			if (!quote || quote === this.#moved) return null;
 			// A reload found that Balancer can no longer lend this flash loan: the
 			// quote kept from before can't be sent either
-			if (this.#value.lastFailure instanceof FlashLoanTooLargeError) return null;
+			if (this.#value.error instanceof FlashLoanTooLargeError) return null;
 			const inputs = options.inputs();
 			const matches = (Object.keys(inputs) as (keyof Inputs)[]).every((key) =>
 				Object.is(quote[key], inputs[key])
 			);
 			return matches ? quote : null;
 		});
-		this.noLiquidity = $derived(this.#value.lastFailure instanceof InsufficientLiquidityError);
+		this.noLiquidity = $derived(this.#value.error instanceof InsufficientLiquidityError);
 		this.flashLoanLimit = $derived(
-			this.#value.lastFailure instanceof FlashLoanTooLargeError
-				? this.#value.lastFailure.available
-				: null
+			this.#value.error instanceof FlashLoanTooLargeError ? this.#value.error.available : null
 		);
 		this.unavailable = $derived(
-			this.#value.failed &&
+			this.#value.error !== null &&
 				this.#value.current === null &&
 				!this.noLiquidity &&
 				this.flashLoanLimit === null

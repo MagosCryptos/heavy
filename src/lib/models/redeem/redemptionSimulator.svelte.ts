@@ -41,8 +41,8 @@ export class RedemptionSimulator {
 			},
 			{ label: 'simulate the redemption', debounce: true, forgetUnshown: true }
 		);
-		this.quote = $derived(this.#value.failed ? null : this.#value.current);
-		this.state = $derived(this.#value.loading ? 'loading' : this.#value.failed ? 'error' : 'idle');
+		this.quote = $derived(this.#value.error ? null : this.#value.current);
+		this.state = $derived(this.#value.loading ? 'loading' : this.#value.error ? 'error' : 'idle');
 	}
 
 	/** Takes the simulation again for the same inputs; one still running may land first */

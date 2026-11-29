@@ -153,24 +153,18 @@ const NONE = Symbol('none');
  * now, or joins the read in progress when it began after the latest
  * transaction landed (any other is cancelled for it, so only the newest one
  * is applied), and `start(ms)` also reads every `ms` while the tab is visible,
- * on each new block for `BLOCK_TIME_MS`. A failed read keeps the last value
- * and sets `error`. A component's value is `derivedQuery`'s.
+ * on the block clock's beat for `BLOCK_TIME_MS`. A failed read keeps the
+ * last value and sets `error`. A component's value is `derivedQuery`'s.
  */
 export class Web3Query<T, A = void> {
 	/** The value of the key being read; null until one lands */
 	current = $state.raw<T | null>(null);
-	/** Why the latest read failed; null while a read runs and after one lands */
-	error = $state.raw<Error | null>(null);
-	/** When the failure `error` reports happened; null while `error` is */
-	failedAt = $state.raw<Date | null>(null);
-	/** The latest read that settled failed: kept while the next one runs */
-	failed = $state(false);
 	/**
 	 * Why the latest read that settled failed, kept while the next one runs,
-	 * unlike `error`: a value whose read keeps failing shows its failure
-	 * between reads too. Null once a read lands, and for another key.
+	 * so a value whose read keeps failing shows its failure between reads too.
+	 * Null once a read lands, and for another key.
 	 */
-	lastFailure = $state.raw<Error | null>(null);
+	error = $state.raw<Error | null>(null);
 	/** When `current` was read */
 	lastUpdated = $state.raw<Date | null>(null);
 	#fetching = $state(false);
@@ -289,9 +283,6 @@ export class Web3Query<T, A = void> {
 			this.current = null;
 			this.#fetching = false;
 			this.error = null;
-			this.failedAt = null;
-			this.failed = false;
-			this.lastFailure = null;
 			this.lastUpdated = null;
 			return;
 		}
@@ -306,18 +297,11 @@ export class Web3Query<T, A = void> {
 		// Set as a read settles, and kept while the next runs: query-core forgets
 		// the error of a value never read as soon as it reads it again
 		if (!result.isFetching) {
-			this.failed = result.status === 'error';
-			this.lastFailure = this.failed ? this.#asError(result.error) : null;
-		}
-		if (result.isFetching || result.status !== 'error') {
-			this.error = null;
-			this.failedAt = null;
-		} else {
-			this.error = this.#asError(result.error);
-			this.failedAt = new Date(result.errorUpdatedAt);
+			this.error = result.status === 'error' ? this.#asError(result.error) : null;
 		}
 
-		if (result.status === 'success' && !result.isFetching) this.#dropRetry();
+		// A retry lasts while the failure stands: a read landed, or the value was cleared
+		if (!result.isFetching && result.status !== 'error') this.#dropRetry();
 		if (settledFailure && this.#options.retry && result.errorUpdatedAt !== this.#lastFailureAt) {
 			this.#lastFailureAt = result.errorUpdatedAt;
 			this.#retryAfter(this.#spec);
@@ -432,8 +416,8 @@ export class Web3Query<T, A = void> {
 
 	/**
 	 * Reads now unless a value younger than `intervalMs` is held, then every
-	 * `intervalMs` while the tab is visible (on each new block for
-	 * `BLOCK_TIME_MS`), or at the shortest interval another start asked for.
+	 * `intervalMs` while the tab is visible (on the block clock's
+	 * beat for `BLOCK_TIME_MS`), or at the shortest interval another start asked for.
 	 * Returns the stop, which ends this start only; calling it again does nothing.
 	 */
 	start(intervalMs: number): () => void {
@@ -554,9 +538,9 @@ export interface DerivedQueryOptions {
  *     );
  *
  * A failed read clears the value unless one has already landed for these
- * inputs; `failed` and `lastFailure` stay through a read again of the same
- * inputs until it settles. It is read again after 5, 15 and 45 s, then every
- * minute, while the tab is visible, until one lands or the inputs change.
+ * inputs; `error` stays through a read again of the same inputs until it
+ * settles. It is read again after 5, 15 and 45 s, then every minute, while
+ * the tab is visible, until one lands or the inputs change.
  */
 export function derivedQuery<T>(
 	source: () => DerivedLoad<T> | null,

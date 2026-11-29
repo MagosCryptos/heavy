@@ -156,7 +156,7 @@
 							Claim remaining collateral
 						</Button>
 					</div>
-				{:else if screen.surplus.failed}
+				{:else if screen.surplus.error}
 					<p>Couldn't check for collateral left over from the liquidation.</p>
 					<Button variant="secondary" size="sm" onclick={() => screen.surplus.refresh()}>
 						Retry

@@ -64,7 +64,7 @@ export class UrgentRedemption {
 	/** The branch's redeemable troves as last read */
 	readonly troves = $derived.by(() => this.#redeemable.current ?? []);
 	readonly trovesState = $derived.by(() =>
-		this.#redeemable.loading ? 'loading' : this.#redeemable.failed ? 'error' : 'idle'
+		this.#redeemable.loading ? 'loading' : this.#redeemable.error ? 'error' : 'idle'
 	);
 
 	/** The collateral's price, 0n while unknown, and nothing is quoted then */

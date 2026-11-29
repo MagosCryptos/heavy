@@ -133,7 +133,7 @@ describe('predictedUpfrontFee', () => {
 		const fee = create();
 		await settle();
 
-		expect(fee.failed).toBe(true);
+		expect(fee.error).not.toBeNull();
 		expect(fee.current).toBe(null);
 		error.mockRestore();
 	});

@@ -38,7 +38,7 @@
 			<Alert variant="error" title="Transaction not started">{submit.error}</Alert>
 		{/if}
 
-		{#if read.failed}
+		{#if read.error}
 			<Alert variant="error" title="Couldn't load your rewards">
 				<Button variant="secondary" size="sm" onclick={() => read.refresh()}>Retry</Button>
 			</Alert>

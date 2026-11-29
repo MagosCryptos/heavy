@@ -50,8 +50,8 @@
 	// Loading, with nothing of it to show yet, neither a value nor a failure:
 	// a section read again keeps what it shows meanwhile, rather than a
 	// spinner every block
-	const firstLoad = (value: { loading: boolean; current: unknown; failed: boolean }) =>
-		value.loading && value.current === null && !value.failed;
+	const firstLoad = (value: { loading: boolean; current: unknown; error: Error | null }) =>
+		value.loading && value.current === null && value.error === null;
 
 	// Protocol-wide figures the cards show: pool APRs and all staked voting
 	// power, which a stake's share is of
@@ -164,10 +164,10 @@
 	// cards that did load may be only some of them.
 	const positionsError = $derived(
 		[
-			loans.failed && 'loans',
-			deposits.failed && 'stability pool deposits',
-			stake.failed && 'LQTY stake',
-			sboldPosition.failed && 'sBOLD deposit'
+			loans.error && 'loans',
+			deposits.error && 'stability pool deposits',
+			stake.error && 'LQTY stake',
+			sboldPosition.error && 'sBOLD deposit'
 		]
 			.filter(Boolean)
 			.join(', ')
@@ -175,7 +175,7 @@
 
 	function retryPositions() {
 		for (const value of [loans, deposits, stake, sboldPosition]) {
-			if (value.failed) value.refresh();
+			if (value.error) value.refresh();
 		}
 	}
 
@@ -235,10 +235,10 @@
 
 		{#if account}
 			<!-- Collateral Surplus Section -->
-			{#if surplusList.length > 0 || firstLoad(surplus) || surplus.failed}
+			{#if surplusList.length > 0 || firstLoad(surplus) || surplus.error}
 				<div class="surplus-section">
 					<h2 class="section-title">Claimable Collateral</h2>
-					{#if surplus.failed}
+					{#if surplus.error}
 						<Alert variant="error" title="Couldn't load claimable collateral">
 							<Button variant="secondary" size="sm" onclick={() => surplus.refresh()}>Retry</Button>
 						</Alert>
@@ -373,7 +373,7 @@
 				<h2 class="section-title">Token Balances</h2>
 				{#if balances.loading}
 					<p class="balances-empty">Loading balances…</p>
-				{:else if balances.failed}
+				{:else if balances.error}
 					<Alert variant="error" title="Couldn't load balances">
 						<Button variant="secondary" size="sm" onclick={() => balances.refresh()}>Retry</Button>
 					</Alert>

@@ -77,7 +77,7 @@ describe('derivedQuery', () => {
 		await settle();
 		expect(value.current).toBe(10);
 		expect(value.loading).toBe(false);
-		expect(value.failed).toBe(false);
+		expect(value.error).toBeNull();
 	});
 
 	it('is null and loads nothing when the source returns null', async () => {
@@ -182,7 +182,7 @@ describe('derivedQuery', () => {
 		set(2);
 		await settle();
 		expect(value.current).toBeNull();
-		expect(value.failed).toBe(true);
+		expect(value.error).not.toBeNull();
 		expect(value.loading).toBe(false);
 		expect(errorSpy).toHaveBeenCalledWith('Failed to load test value:', expect.any(Error));
 	});
@@ -195,14 +195,14 @@ describe('derivedQuery', () => {
 			n === 2 ? () => Promise.reject(rpcDown) : () => Promise.resolve(n)
 		);
 		await settle();
-		expect(value.lastFailure).toBeNull();
+		expect(value.error).toBeNull();
 
 		set(2);
 		await settle();
-		expect(value.lastFailure).toBe(rpcDown);
+		expect(value.error).toBe(rpcDown);
 
 		set(3);
-		expect(value.lastFailure).toBeNull();
+		expect(value.error).toBeNull();
 		await settle();
 		expect(value.current).toBe(3);
 	});
@@ -212,7 +212,7 @@ describe('derivedQuery', () => {
 			throw new Error('bad input');
 		});
 		await settle();
-		expect(value.failed).toBe(true);
+		expect(value.error).not.toBeNull();
 		expect(value.current).toBeNull();
 	});
 
@@ -243,7 +243,7 @@ describe('derivedQuery', () => {
 		flushSync();
 		await settle();
 		expect(value.current).toBe(7);
-		expect(value.failed).toBe(true);
+		expect(value.error).not.toBeNull();
 	});
 
 	// A page sets the value aside on a failure (a quote Balancer can't lend, a
@@ -258,19 +258,17 @@ describe('derivedQuery', () => {
 		value.refresh();
 		flushSync();
 		await settle();
-		expect(value.failed).toBe(true);
+		expect(value.error).not.toBeNull();
 
 		value.refresh();
 		flushSync();
 		expect(value.loading).toBe(true);
-		expect(value.failed).toBe(true);
-		expect(value.lastFailure).toBe(failure);
+		expect(value.error).toBe(failure);
 		expect(value.current).toBe(7);
 
 		reload.resolve(8);
 		await settle();
-		expect(value.failed).toBe(false);
-		expect(value.lastFailure).toBe(null);
+		expect(value.error).toBe(null);
 		expect(value.current).toBe(8);
 	});
 
@@ -279,12 +277,11 @@ describe('derivedQuery', () => {
 			(n) => () => (n === 1 ? Promise.reject(new Error('rpc down')) : new Promise<number>(() => {}))
 		);
 		await settle();
-		expect(value.failed).toBe(true);
+		expect(value.error).not.toBeNull();
 
 		set(2);
 		expect(value.loading).toBe(true);
-		expect(value.failed).toBe(false);
-		expect(value.lastFailure).toBe(null);
+		expect(value.error).toBe(null);
 	});
 
 	it('drops a response that lands after it was destroyed', async () => {
@@ -319,7 +316,7 @@ describe('derivedQuery', () => {
 			flushSync();
 			expect(value.current).toBeNull();
 			await settle();
-			expect(value.failed).toBe(true);
+			expect(value.error).not.toBeNull();
 			expect(value.current).toBeNull();
 		});
 
@@ -359,7 +356,7 @@ describe('derivedQuery', () => {
 			loads[0]!.reject(new Error('rpc down'));
 			await settle();
 
-			expect(value.failed).toBe(true);
+			expect(value.error).not.toBeNull();
 			expect(value.current).toBeNull();
 		});
 
@@ -425,13 +422,13 @@ describe('derivedQuery', () => {
 
 			older.reject(new Error('rpc down'));
 			await settle();
-			expect(value.failed).toBe(false);
+			expect(value.error).toBeNull();
 			expect(value.loading).toBe(true);
 
 			newer.resolve(2);
 			await settle();
 			expect(value.current).toBe(2);
-			expect(value.failed).toBe(false);
+			expect(value.error).toBeNull();
 			expect(value.loading).toBe(false);
 		});
 	});
@@ -458,14 +455,14 @@ describe('derivedQuery', () => {
 			load.mockResolvedValueOnce(7 as never);
 			const { value } = create(() => load);
 			await tick(0);
-			expect(value.failed).toBe(true);
+			expect(value.error).not.toBeNull();
 
 			await tick(4_999);
 			expect(load).toHaveBeenCalledTimes(1);
 			await tick(1);
 			expect(load).toHaveBeenCalledTimes(2);
 			expect(value.current).toBe(7);
-			expect(value.failed).toBe(false);
+			expect(value.error).toBeNull();
 		});
 
 		it('waits longer after each failure: 5, 15 and 45 s, then every 60 s', async () => {
@@ -582,7 +579,7 @@ describe('derivedQuery', () => {
 			value.refresh();
 			flushSync();
 			await tick(0);
-			expect(value.failed).toBe(true);
+			expect(value.error).not.toBeNull();
 			expect(errorSpy).toHaveBeenCalledTimes(2);
 		});
 	});

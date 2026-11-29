@@ -8,7 +8,6 @@ import type {
 import { LIQUITY_STATS_URL } from '#lib/internals/web3/env.js';
 import { fetchJson, isJsonObject } from '#lib/utils/fetchJson.js';
 import { Web3Query } from '#lib/utils/reactive/web3Query.svelte.js';
-import { retryDelay } from '#lib/utils/timing.js';
 import { parseEther } from 'viem';
 
 // Parse string to bigint with 18 decimals, returns null if invalid
@@ -195,17 +194,13 @@ class LiquityStatsStore {
 		read: async () =>
 			transformStats(await fetchJson(LIQUITY_STATS_URL, { validate: parseStatsResponse })),
 		label: 'fetch liquity stats',
-		fallbackMessage: 'Failed to fetch liquity stats'
+		fallbackMessage: 'Failed to fetch liquity stats',
+		// A failure is read again on its own, so it doesn't last until a reload
+		retry: true
 	});
 
 	// Set by a fetch with no URL to fetch from; it does not fix itself
 	#notConfigured = $state.raw<Error | null>(null);
-
-	// Fetches failed in a row, for how long ensureLoaded waits to try again
-	#failures = 0;
-	// When the failure counted last happened: callers that awaited the same
-	// read see the same one, and it counts once
-	#countedFailureAt: number | null = null;
 
 	stats = $derived(this.#apiStats.current);
 	loading = $derived(this.#apiStats.loading);
@@ -262,21 +257,14 @@ class LiquityStatsStore {
 	}
 
 	/**
-	 * Fetch the stats unless they are loaded or loading, or failed lately.
-	 * Only the dashboard fetches them on its own; pages that show a figure
-	 * from them call this so a direct visit still gets it. A failure is tried
-	 * again once `retryDelay` has passed (5, 15, 45 s, then a minute, as a
-	 * failed derived query is), so it doesn't last until a reload; an
+	 * Fetch the stats unless they are loaded, loading or failed: a failure is
+	 * read again on its own (5, 15, 45 s, then a minute, as a failed derived
+	 * query is). Only the dashboard fetches them on its own; pages that show a
+	 * figure from them call this so a direct visit still gets it. An
 	 * unconfigured URL is not one that fixes itself.
 	 */
 	ensureLoaded(): void {
-		if (this.stats || this.loading) return;
-		if (this.error) {
-			const failedAt = this.#apiStats.failedAt;
-			const retryable =
-				failedAt !== null && Date.now() - failedAt.getTime() >= retryDelay(this.#failures);
-			if (!retryable) return;
-		}
+		if (this.stats || this.loading || this.error) return;
 		void this.fetchStats();
 	}
 
@@ -290,10 +278,6 @@ class LiquityStatsStore {
 		}
 
 		await this.#apiStats.fetch();
-		const failedAt = this.#apiStats.failedAt?.getTime() ?? null;
-		if (failedAt === null) this.#failures = 0;
-		else if (failedAt !== this.#countedFailureAt) this.#failures++;
-		this.#countedFailureAt = failedAt;
 	}
 }
 

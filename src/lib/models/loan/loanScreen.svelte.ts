@@ -94,7 +94,7 @@ export class LoanScreen implements LoanContext {
 	);
 	/** The leverable read failed, and the subgraph doesn't flag the loan */
 	get leverableFailed(): boolean {
-		return this.#canLever.failed && this.leverable === null;
+		return this.#canLever.error !== null && this.leverable === null;
 	}
 
 	// Borrow or multiply view, as upstream's loan screen has: the choice made
@@ -122,7 +122,7 @@ export class LoanScreen implements LoanContext {
 			mode: this.mode,
 			isZombie: this.isZombie,
 			leverable: this.leverable,
-			leverableFailed: this.#canLever.failed
+			leverableFailed: this.#canLever.error !== null
 		})
 	);
 
