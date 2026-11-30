@@ -50,19 +50,6 @@
 		});
 	}
 
-	// The countdown crossed zero. The epoch's start is on the chain, so the
-	// timer fires until a read answers with the new epoch; only that answer
-	// refreshes the rest, which is the old epoch's too: initiative states,
-	// vote totals, bribes and the account's allocations.
-	async function refreshOnEpochRoll() {
-		const epoch = governance.governanceState?.epoch;
-		// A read that fails proves nothing: the timer asks again next block
-		const state = await governance.freshState().catch(() => null);
-		if (state && state.epoch !== epoch) {
-			governance.refresh();
-		}
-	}
-
 	function retryInitiatives() {
 		governance.refresh();
 	}
@@ -84,7 +71,6 @@
 			governanceState={governance.governanceState}
 			period={governance.period}
 			nowSec={governance.nowSec}
-			onExpire={refreshOnEpochRoll}
 		/>
 	{/if}
 

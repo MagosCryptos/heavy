@@ -1,38 +1,18 @@
 <script lang="ts">
 	import type { GovernancePeriod, GovernanceState } from '#lib/types/index.js';
-	import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 	interface Props {
 		governanceState: GovernanceState | null;
 		// Voting or cutoff, from the store's clock, so the label turns at day 6
 		// without a refetch
 		period: GovernancePeriod | null;
-		// Unix seconds, from the store's clock (it ticks each second), so the
-		// countdown moves between store refreshes instead of showing a frozen
-		// snapshot
+		// Unix seconds, from the store's clock (it ticks once a block), so the
+		// countdown moves between reads of the state. Past the epoch's end the
+		// store reads the next epoch by itself
 		nowSec: number;
-		// Called when the epoch's end time passes, so the parent can refetch
-		// governance state and roll the epoch/period over.
-		onExpire?: () => void;
 	}
 
-	let { governanceState, period, nowSec, onExpire }: Props = $props();
-
-	// When the countdown crosses zero the on-chain epoch has rolled, but the
-	// store snapshot still shows the old epoch/period frozen at 0. Ask the
-	// parent to refetch. Throttled to once a block, since the epoch rolls by
-	// the block's timestamp: clock skew (firing slightly early) retries until
-	// a fresh governanceState (larger epochEnd) arrives and stops it.
-	// Non-reactive `lastFireSec` avoids a self-referential effect.
-	let lastFireSec = 0;
-	$effect(() => {
-		if (!governanceState || !onExpire) return;
-		const end = Number(governanceState.epochEnd);
-		if (nowSec >= end && nowSec - lastFireSec >= BLOCK_TIME_MS / 1000) {
-			lastFireSec = nowSec;
-			onExpire();
-		}
-	});
+	let { governanceState, period, nowSec }: Props = $props();
 
 	// Format time remaining, computed live from the epoch end timestamp
 	const timeRemaining = $derived.by(() => {

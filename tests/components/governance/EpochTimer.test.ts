@@ -1,5 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { GovernancePeriod } from '#lib/types/index.js';
 import EpochTimer from '../../../src/lib/components/governance/EpochTimer.svelte';
@@ -59,7 +58,7 @@ describe('EpochTimer', () => {
 
 	// It kept a second clock of its own beside the store's
 	describe('on the clock it is given', () => {
-		function mountAt(epochEnd: bigint, onExpire?: () => void) {
+		function mountAt(epochEnd: bigint) {
 			const target = document.createElement('div');
 			document.body.appendChild(target);
 			const props = createReactiveState({
@@ -71,8 +70,7 @@ describe('EpochTimer', () => {
 					epochEnd,
 					countedVoteLQTY: 0n,
 					countedVoteOffset: 0n
-				},
-				onExpire
+				}
 			});
 			const component = mount(EpochTimer, { target, props });
 			flushSync();
@@ -91,21 +89,6 @@ describe('EpochTimer', () => {
 			at(NOW + 37 * 60 - 30);
 
 			expect(target.querySelector('.timer-value')?.textContent?.trim()).toBe('<1m');
-			unmount(component);
-		});
-
-		// The epoch rolls by the block's timestamp, so asking before the next
-		// block gets the old epoch again
-		it('asks for the new epoch once it has ended, and again only a block later', () => {
-			const onExpire = vi.fn();
-			const { component, at } = mountAt(BigInt(NOW), onExpire);
-			expect(onExpire).toHaveBeenCalledTimes(1);
-
-			at(NOW + BLOCK_TIME_MS / 1000 - 1);
-			expect(onExpire).toHaveBeenCalledTimes(1);
-
-			at(NOW + BLOCK_TIME_MS / 1000);
-			expect(onExpire).toHaveBeenCalledTimes(2);
 			unmount(component);
 		});
 	});

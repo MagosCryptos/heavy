@@ -193,7 +193,8 @@ async function listInitiatives(
 /** Has the contract report this epoch from now on, begun at 0 with no votes counted, and reads it */
 async function loadEpoch(governance: GovernanceStore, epoch = 5n) {
 	multicalls.epoch.mockResolvedValue(stateResults(epoch));
-	expect((await governance.freshState()).epoch).toBe(epoch);
+	governance.refreshState();
+	await settled();
 	expect(governance.governanceState?.epoch).toBe(epoch);
 }
 
@@ -544,7 +545,8 @@ describe('GovernanceStore Integration', () => {
 				// 10 s before the cutoff
 				const epochStart = BigInt(now) - 518400n + 10n;
 				multicalls.epoch.mockResolvedValueOnce(stateResults(5n, epochStart));
-				await governance.freshState();
+				governance.refreshState();
+				await settled();
 				const stop = governance.startClock();
 				expect(governance.period).toBe('voting');
 
@@ -561,6 +563,69 @@ describe('GovernanceStore Integration', () => {
 			}
 		});
 
+		// The vote page's timer asked for this from an effect, so only that page
+		// saw a new epoch, and the panel then told the store to read the rest
+		describe('a new epoch', () => {
+			const WEEK = 604_800n;
+			const nowSec = () => BigInt(Math.floor(Date.now() / 1000));
+
+			beforeEach(() => vi.useFakeTimers());
+			afterEach(() => vi.useRealTimers());
+
+			/** The epoch ends in 6 s, and a page shows the state and the initiatives' states */
+			async function shownNearTheEnd() {
+				const { governance } = await import('#lib/stores/account/governance.svelte.js');
+				const start = nowSec() - WEEK + 6n;
+				multicalls.epoch.mockResolvedValue(stateResults(5n, start));
+				await listInitiatives(governance, [{ address: INITIATIVE_1 }]);
+				stops.push(governance.startClock());
+				expect(governance.governanceState?.epoch).toBe(5n);
+				mockReadContracts.mockClear();
+				return { governance, start };
+			}
+
+			it('reads nothing while the epoch lasts', async () => {
+				const { governance } = await shownNearTheEnd();
+				stops.splice(-1)[0]!();
+
+				await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS);
+				expect(governance.nowSec).toBeLessThan(Number(governance.governanceState!.epochEnd));
+				expect(multicallsAsked()).toEqual([]);
+			});
+
+			it('reads the state once a block past the end, until the chain answers with the next epoch', async () => {
+				const { governance } = await shownNearTheEnd();
+
+				// The clock is past the end, and the chain is not yet
+				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+				expect(multicallsAsked()).toEqual(['epoch']);
+				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+				expect(multicallsAsked()).toEqual(['epoch', 'epoch']);
+				expect(governance.governanceState?.epoch).toBe(5n);
+			});
+
+			it('reads the rest again when it does, and then the state no more', async () => {
+				const { governance, start } = await shownNearTheEnd();
+				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+				mockReadContracts.mockClear();
+
+				multicalls.epoch.mockResolvedValue(stateResults(6n, start + WEEK));
+				multicalls.getInitiativeState.mockResolvedValue([
+					{ status: 'success', result: [3, 4n, 1000n] }
+				]);
+				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+
+				expect(governance.governanceState?.epoch).toBe(6n);
+				expect(governance.initiativeStates[INITIATIVE_1]?.status).toBe('claimable');
+				expect(multicallsAsked()).toContain('getInitiativeState');
+				expect(multicallsAsked()).toContain('initiativeStates');
+
+				mockReadContracts.mockClear();
+				await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS);
+				expect(multicallsAsked()).toEqual([]);
+			});
+		});
+
 		// readContracts allows failure by default, so a failed read comes back
 		// as a failure entry, never a rejection. The old test mocked a
 		// rejection and passed while the store turned the failure into epoch
@@ -574,7 +639,8 @@ describe('GovernanceStore Integration', () => {
 				{ status: 'success', result: [0n, 0n] }
 			]);
 
-			await expect(governance.freshState()).rejects.toThrow('Failed to read governance state');
+			governance.refreshState();
+			await settled();
 
 			expect(governance.governanceState).toBeNull();
 			expect(governance.statesError?.message).toBe('Failed to read governance state');
@@ -584,7 +650,8 @@ describe('GovernanceStore Integration', () => {
 			const { governance } = await import('#lib/stores/account/governance.svelte.js');
 
 			multicalls.epoch.mockResolvedValueOnce(stateResults(5n, 1700000000n, [7n, 3n]));
-			await governance.freshState();
+			governance.refreshState();
+			await settled();
 
 			multicalls.epoch.mockResolvedValueOnce([
 				{ status: 'success', result: 6n },
@@ -1282,7 +1349,9 @@ describe('GovernanceStore Integration', () => {
 					})
 			});
 
-			multicalls.epoch.mockResolvedValueOnce(stateResults(5n, 1700000000n, [1000n, 500n]));
+			// An epoch that began a day ago: one long over would be read again for the next
+			const epochStart = BigInt(Math.floor(Date.now() / 1000)) - 86_400n;
+			multicalls.epoch.mockResolvedValueOnce(stateResults(5n, epochStart, [1000n, 500n]));
 			multicalls.getInitiativeState.mockResolvedValueOnce([
 				{ status: 'success', result: [3, 4n, 1000n] }
 			]);

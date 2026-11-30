@@ -25,7 +25,8 @@ import {
 	readInitiativeVoteTotals
 } from '#lib/internals/governance/readers.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
-import { everyBlock, Web3Value } from '#lib/query/index.js';
+import { everyBlock, invalidate, Web3Value } from '#lib/query/index.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { wallet } from './wallet.svelte.js';
 
 // Initiatives the user has ever allocated to (lowercased): these stay
@@ -145,6 +146,29 @@ class GovernanceStore {
 		source: () => STATE,
 		invalidatedBy: 'stake'
 	});
+	// A new epoch. Once the clock is past the end of the epoch held, the state
+	// is read once a block (the epoch turns with a block's timestamp, and this
+	// clock may run ahead of it) until the chain answers with the next one.
+	// The rest is then the old epoch's, as after a transaction: initiative
+	// states, vote totals, bribes, the account's allocations and what it can
+	// claim. A value of its own, which names no key until then
+	#rollover = new Web3Value<bigint>({
+		label: 'check for a new governance epoch',
+		every: BLOCK_TIME_MS,
+		source: () => {
+			const state = this.#state.current;
+			if (!state || this.nowSec < Number(state.epochEnd)) return null;
+			const { epoch } = state;
+			return {
+				key: ['governanceEpochAfter', epoch],
+				read: async () => {
+					const now = await this.#state.freshValue();
+					if (now.epoch !== epoch) void invalidate(['stake']);
+					return now.epoch;
+				}
+			};
+		}
+	});
 	// All staked LQTY and its offset, allocated or not, from the subgraph's
 	// governanceVotingPower "total". A share of voting power is a share of
 	// this, as upstream has it.
@@ -194,6 +218,7 @@ class GovernanceStore {
 	}
 
 	get governanceState(): GovernanceState | null {
+		void this.#rollover.current;
 		return this.#state.current;
 	}
 
@@ -284,11 +309,6 @@ class GovernanceStore {
 		this.#state.refresh();
 	}
 
-	/** The governance state as it is now: rejects when it can't be read */
-	freshState(): Promise<GovernanceState> {
-		return this.#state.freshValue();
-	}
-
 	/** Read the connected account's stake and votes again, without waiting (its alert's Retry) */
 	refreshUserState(): void {
 		this.#user.refresh();
@@ -296,9 +316,8 @@ class GovernanceStore {
 
 	/**
 	 * Read all the governance data again, as the account sees it, without
-	 * waiting: an alert's Retry, and a new epoch, whose initiative states,
-	 * vote totals, bribes and allocations are the old one's. What is read for
-	 * the list reads again by itself if the list comes back changed.
+	 * waiting: an alert's Retry. What is read for the list reads again by
+	 * itself if the list comes back changed.
 	 */
 	refresh(): void {
 		for (const value of [

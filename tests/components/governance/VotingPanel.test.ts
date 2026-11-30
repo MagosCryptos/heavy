@@ -19,7 +19,6 @@ const STATE: GovernanceState = {
 };
 
 let refresh: ReturnType<typeof vi.fn>;
-let freshState: ReturnType<typeof vi.fn>;
 let governanceState: GovernanceState | null;
 let statesError: Error | null;
 let initiativesError: Error | null;
@@ -47,9 +46,6 @@ describe('VotingPanel without a wallet', () => {
 	beforeEach(() => {
 		vi.resetModules();
 		refresh = vi.fn();
-		// The epoch as the chain answers it: what the store holds, unless a
-		// test says the chain moved on
-		freshState = vi.fn(async () => governanceState);
 		governanceState = STATE;
 		statesError = null;
 		initiativesError = null;
@@ -84,8 +80,7 @@ describe('VotingPanel without a wallet', () => {
 				},
 				getInitiativesWithData: () =>
 					initiatives.map((initiative) => ({ ...initiative, state: { status: 'claimable' } })),
-				refresh,
-				freshState
+				refresh
 			}
 		}));
 	});
@@ -94,43 +89,6 @@ describe('VotingPanel without a wallet', () => {
 		cleanup?.();
 		vi.resetModules();
 	});
-
-	// The epoch ended an hour ago, by the clock
-	const ROLLED: GovernanceState = {
-		...STATE,
-		epoch: 4n,
-		epochStart: STATE.epochStart - 604800n,
-		epochEnd: STATE.epochStart
-	};
-
-	// Only the epoch was read again at the roll: the initiatives' states, the
-	// vote totals and the bribes went on showing the old epoch's
-	it(
-		'refreshes all of governance once the epoch has rolled',
-		async () => {
-			governanceState = ROLLED;
-			freshState.mockImplementation(async () => (governanceState = STATE));
-			await mountPanel();
-
-			await vi.waitFor(() => expect(freshState).toHaveBeenCalledTimes(1));
-			await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
-		},
-		MOUNT_TEST_TIMEOUT
-	);
-
-	// The chain's clock can be behind the page's; the timer asks again
-	it(
-		'reads only the epoch while the chain still answers with the old one',
-		async () => {
-			governanceState = ROLLED;
-			await mountPanel();
-
-			await vi.waitFor(() => expect(freshState).toHaveBeenCalledTimes(1));
-			await new Promise((resolve) => setTimeout(resolve, 0));
-			expect(refresh).not.toHaveBeenCalled();
-		},
-		MOUNT_TEST_TIMEOUT
-	);
 
 	it(
 		'shows governance with no account, and asks for a wallet to vote',
@@ -234,7 +192,6 @@ describe('VotingPanel with a stake', () => {
 				initiativesError: null,
 				getInitiativesWithData: () => [{ ...initiative, state: { status: 'claimable' } }],
 				refresh: vi.fn(),
-				freshState: vi.fn(async () => STATE),
 				refreshUserState
 			}
 		}));
@@ -383,7 +340,6 @@ describe('VotingPanel allocations', () => {
 				getInitiativesWithData: () =>
 					INITIATIVES.map((i) => ({ ...i, state: { status: statusOf(i.address) } })),
 				refresh: vi.fn(),
-				freshState: vi.fn(async () => STATE),
 				refreshUserState: vi.fn()
 			}
 		}));
