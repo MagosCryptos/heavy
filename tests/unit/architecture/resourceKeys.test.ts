@@ -3,19 +3,27 @@ import { readFileSync } from 'fs';
 import { sources } from './sources';
 
 /**
- * Two Web3Resources with one key are one value: they share its read, so they
- * must read it the same way, or what is shown depends on which read first
- * (the delegate modal once read a pasted address with its checksum's
- * capitals, the rate page the same delegate lowercased). So a key that two
- * resources share comes from one function (`delegateFigures`), and each name
- * a resource key starts with is written in one file.
+ * Two values with one key are one value: they share its read, so they must
+ * read it the same way, or what is shown depends on which read first (the
+ * delegate modal once read a pasted address with its checksum's capitals, the
+ * rate page the same delegate lowercased). So a key that two of them share
+ * comes from one function (`delegateFigures`, `earnPositionsOf`), and each
+ * name a key starts with is written in one file: a store's, a model's and a
+ * component's keys are in one cache, with no namespace apart.
  *
- * The stores, the readers and the layer itself are left out: a store's key
- * is a Web3Query's, in a namespace of its own (a resource's keys are under
- * `['resource', ...]`). Not seen: a key whose name is not a literal in one of
- * the forms below.
+ * The layer itself is left out. Not seen: a key whose name is not a literal
+ * in one of the forms below.
  */
-const NOT_RESOURCES = ['src/lib/stores/', 'src/lib/internals/', 'src/lib/query/'];
+const NOT_SCANNED = ['src/lib/query/'];
+
+/**
+ * A name two files still write: the store keeps the connected account's
+ * (a Web3Query's key, `[name, { arg }]`) and the account page reads the same
+ * for the account it shows (`[name, account]`). Two keys, so one thing is read
+ * twice, and neither can take the other's value. It goes when the store names
+ * its key from the function the page uses, as the deposits' store does.
+ */
+const READ_TWICE = ['sboldPosition'];
 
 /** The names the resource keys in `source` start with: `key: ['name'`, `walletQuery('name'`, `forAccount('name'` */
 export function resourceKeyNames(source: string): string[] {
@@ -56,20 +64,22 @@ describe('resourceKeyNames (the scan itself)', () => {
 	});
 });
 
-describe('resource keys', () => {
-	it('each name is written in one file: a key two resources share comes from one function', () => {
+describe('keys', () => {
+	it('each name is written in one file: a key two values share comes from one function', () => {
 		const filesOf = new Map<string, Set<string>>();
 		for (const file of sources('src')) {
-			if (NOT_RESOURCES.some((dir) => file.startsWith(dir))) continue;
+			if (NOT_SCANNED.some((dir) => file.startsWith(dir))) continue;
 			for (const name of resourceKeyNames(readFileSync(file, 'utf8'))) {
 				filesOf.set(name, (filesOf.get(name) ?? new Set()).add(file));
 			}
 		}
 		const shared = [...filesOf]
-			.filter(([, files]) => files.size > 1)
+			.filter(([name, files]) => files.size > 1 && !READ_TWICE.includes(name))
 			.map(([name, files]) => `${name}: ${[...files].sort().join(', ')}`);
 
-		expect(filesOf.size).toBeGreaterThan(20);
+		expect(filesOf.size).toBeGreaterThan(40);
 		expect(shared).toEqual([]);
+		// An excuse that no longer excuses anything is taken out
+		expect(READ_TWICE.filter((name) => (filesOf.get(name)?.size ?? 0) < 2)).toEqual([]);
 	});
 });

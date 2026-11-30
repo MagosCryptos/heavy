@@ -8,11 +8,6 @@ export function emptyCache(): void {
 	for (const entry of allEntries()) entry.reset();
 }
 
-/** Empties the keys that begin with `first`: `'resource'` for every Web3Resource's */
-export function emptyKeysUnder(first: string): void {
-	for (const entry of allEntries()) if (entry.key[0] === first) entry.reset();
-}
-
 /** Empties one key, as a store nobody has read for: a store is imported once, and has no clear */
 export function emptyKey(key: QueryKey): void {
 	entryFor(key).reset();

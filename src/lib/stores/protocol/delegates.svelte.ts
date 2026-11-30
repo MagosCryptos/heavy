@@ -3,7 +3,7 @@ import { KNOWN_DELEGATES_URL, getBranch } from '#lib/internals/web3/env.js';
 import type { Address, BranchId, Delegate } from '#lib/types/index.js';
 import { readBatchManagers } from '#lib/internals/troves/batchManagers.js';
 import { fetchJson } from '#lib/utils/fetchJson.js';
-import { Web3Query } from '#lib/query/index.js';
+import { Web3Value } from '#lib/query/index.js';
 import { shortAddress } from '#lib/utils/format.js';
 import {
 	parseKnownDelegates,
@@ -12,28 +12,33 @@ import {
 } from '#lib/utils/knownDelegates.js';
 
 class DelegatesStore {
-	// Known delegates from external URL
-	#known = new Web3Query<KnownDelegates>({
-		key: ['knownDelegates'],
-		read: () => fetchJson(KNOWN_DELEGATES_URL, { validate: parseKnownDelegates }),
-		label: 'fetch known delegates'
+	// Known delegates from external URL, when a list is configured: read once,
+	// as the delegate picker comes to show it or a delegate is named from it,
+	// and again as the picker opens only if that read failed
+	#known = new Web3Value<KnownDelegates>({
+		label: 'fetch known delegates',
+		source: () =>
+			KNOWN_DELEGATES_URL
+				? {
+						key: ['knownDelegates'],
+						read: () => fetchJson(KNOWN_DELEGATES_URL, { validate: parseKnownDelegates })
+					}
+				: null,
+		freshFor: Infinity
 	});
-	knownDelegates = $derived(this.#known.current);
-	knownDelegatesLoading = $derived(this.#known.loading);
-	knownDelegatesError = $derived(this.#known.error?.message ?? null);
 
-	constructor() {
-		// Read once, as the stores load, when a list is configured
-		if (KNOWN_DELEGATES_URL) this.#known.refresh();
+	// Getters, not $deriveds: a page that reads one shows the list, which a
+	// store's $derived in between would hide from it (Web3Value)
+	get knownDelegates(): KnownDelegates | null {
+		return this.#known.current;
 	}
 
-	/**
-	 * Read the list unless it is held, without waiting: the delegate picker
-	 * calls it as it opens, so a read that failed before (the one as the stores
-	 * load) is read again, not shown as an error until a reload
-	 */
-	ensureLoaded(): void {
-		if (KNOWN_DELEGATES_URL) this.#known.ensureLoaded();
+	get knownDelegatesLoading(): boolean {
+		return this.#known.loading;
+	}
+
+	get knownDelegatesError(): string | null {
+		return this.#known.error?.message ?? null;
 	}
 
 	/**
@@ -70,12 +75,15 @@ class DelegatesStore {
 	}
 
 	/**
-	 * Get display name for a delegate address
+	 * Get display name for a delegate address, from `known`: the list held by default
 	 */
-	getDelegateDisplayName(address: Address): string | undefined {
-		if (!this.knownDelegates) return undefined;
+	getDelegateDisplayName(
+		address: Address,
+		known: KnownDelegates | null = this.knownDelegates
+	): string | undefined {
+		if (!known) return undefined;
 
-		for (const group of this.knownDelegates) {
+		for (const group of known) {
 			const strategy = group.strategies.find(
 				(s) => s.address.toLowerCase() === address.toLowerCase()
 			);
@@ -86,12 +94,21 @@ class DelegatesStore {
 		return undefined;
 	}
 
-	/** The batch managers at these addresses on a branch, read now and kept nowhere, named as the list names them */
+	/**
+	 * The batch managers at these addresses on a branch, read now and kept
+	 * nowhere, named as the list names them. It waits for the list, which no
+	 * page may have shown yet: a delegate read before it landed kept its
+	 * address for a name. With no list, or one that can't be read, the address
+	 * is the name.
+	 */
 	async readDelegates(branchId: BranchId, addresses: Address[]): Promise<Delegate[]> {
-		const managers = await readBatchManagers(branchId, addresses);
+		const [managers, known] = await Promise.all([
+			readBatchManagers(branchId, addresses),
+			this.#known.loadedValue().catch(() => null)
+		]);
 		return managers.map((manager) => ({
 			...manager,
-			name: this.getDelegateDisplayName(manager.address) ?? shortAddress(manager.address)
+			name: this.getDelegateDisplayName(manager.address, known) ?? shortAddress(manager.address)
 		}));
 	}
 

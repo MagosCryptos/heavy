@@ -2,13 +2,12 @@
 // Its `source` says what is read, from whatever it reads (the connected
 // account, another value): the key follows it as a $derived does, so the value
 // is always the one of the key named now, shown or not. While an effect reads
-// it (a page's template, a $derived a page shows), it is read as it comes to
+// it (a page's template, a component's $derived a page shows), it is read as it comes to
 // be shown, for each new key, at its period, after a failure and after a
 // transaction that changes it. Nothing asks it to: a page that shows it reads
 // it, and one that doesn't reads nothing.
 
 import { untrack } from 'svelte';
-import { createSubscriber } from 'svelte/reactivity';
 import {
 	entryFor,
 	valueOf,
@@ -94,12 +93,12 @@ export class Web3Value<T> implements Holder {
 		const entry = this.#entry;
 		return entry && entry.updatedAt && !this.#dropped(entry) ? new Date(entry.updatedAt) : null;
 	});
-	// Read in an effect, this starts the showing; it ends with the last effect
-	readonly #shown: () => void;
+	// The effects that read it now, and the stop of the showing they started
+	#showing = 0;
+	#stopShowing: (() => void) | undefined;
 
 	constructor(options: Web3ValueOptions<T>) {
 		this.#options = options;
-		this.#shown = createSubscriber(() => this.#show());
 	}
 
 	/** The value of the key named now; null until one lands, and with nothing to read */
@@ -166,6 +165,36 @@ export class Web3Value<T> implements Holder {
 			: this.freshValue();
 	}
 
+	// Counts the effect that is reading it: the first starts the showing, and
+	// the last to go ends it. What counts is an effect (a page's template, an
+	// $effect) and a $derived a component made, which goes with the component.
+	// A $derived no effect owns, a store's field, counts for nothing: Svelte
+	// can't say whether an effect reads it or an event handler does, and its
+	// own `createSubscriber` counts both, the handler's for good, so a value
+	// read so once would be read ever after. An `$effect` can't be made in
+	// one, which is how this tells; a store hands its pages getters, and puts
+	// one that reads the value in front of a $derived it needs
+	// (`get rows() { void this.#list.current; return this.#rows; }`).
+	#shown(): void {
+		if (!$effect.tracking()) return;
+		try {
+			$effect(() => {
+				if (this.#showing++ === 0) this.#stopShowing = untrack(() => this.#show());
+				// A microtask later, so an effect that runs again is counted anew
+				// before it is uncounted, and the showing doesn't stop and start
+				return () => queueMicrotask(() => this.#unshown());
+			});
+		} catch {
+			// A $derived no effect owns: it shows nothing
+		}
+	}
+
+	#unshown() {
+		if (--this.#showing > 0) return;
+		this.#stopShowing?.();
+		this.#stopShowing = undefined;
+	}
+
 	// Untracked, so an effect that asks subscribes to nothing the read takes
 	#read(): Promise<Outcome<T>> {
 		return untrack(() => {
@@ -186,6 +215,9 @@ export class Web3Value<T> implements Holder {
 	#show(): () => void {
 		const { every, invalidatedBy, forgetUnshown = false } = this.#options;
 		const stopFollowing = $effect.root(() => {
+			// The source, read by an effect: a value it reads (the list this
+			// one's key is made from) is shown for as long as this one is
+			$effect(() => void this.#options.source());
 			$effect(() => {
 				const entry = this.#entry;
 				if (!entry) return;

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { flushSync } from 'svelte';
-import { everyBlock, invalidate, Web3Value } from '#lib/query/index.js';
+import { flushSync, untrack } from 'svelte';
+import { everyBlock, invalidate, Web3Resource, Web3Value } from '#lib/query/index.js';
 import type { Web3ValueOptions } from '#lib/query/web3Value.svelte.js';
 import { BLOCK_TIME_MS, retryDelay } from '#lib/utils/timing.js';
 import { emptyCache } from '../../mocks/queryCache.js';
@@ -96,17 +96,118 @@ describe('Web3Value', () => {
 			}
 		);
 
-		// A store hands its pages a $derived of the value, not the value
-		it('is shown by a page that reads a $derived of it', async () => {
-			const read = vi.fn(() => Promise.resolve(7));
-			const { value } = create(read);
-			const doubled = $derived((value.current ?? 0) * 2);
+		describe('read through a $derived', () => {
+			// As a store keeps a list worked out from a value, with a getter in
+			// front of it that reads the value
+			function store<T>(value: Web3Value<T>) {
+				class Store {
+					#doubled = $derived(value.current === null ? null : [value.current, value.current]);
+					failure = $derived(value.error?.message ?? null);
+					get bare() {
+						return this.#doubled;
+					}
+					get doubled() {
+						void value.current;
+						return this.#doubled;
+					}
+				}
+				return new Store();
+			}
 
-			stops.push(show(() => doubled));
+			it('is shown by a page that reads a $derived a component made', async () => {
+				const read = vi.fn(() => Promise.resolve(7));
+				const { value } = create(read, { every: 1000 });
+				let doubled!: () => number;
+				const unmount = $effect.root(() => {
+					const made = $derived((value.current ?? 0) * 2);
+					doubled = () => made;
+					$effect(() => void made);
+				});
+				flushSync();
+				await tick();
+				expect(read).toHaveBeenCalledTimes(1);
+				expect(doubled()).toBe(14);
+
+				unmount();
+				await tick(5000);
+				expect(read).toHaveBeenCalledTimes(1);
+			});
+
+			// Svelte can't say whether an effect reads such a $derived or an event
+			// handler does, and a handler's read would show the value for good
+			it("is not shown by a page that reads a $derived no effect owns, a store's field", async () => {
+				const read = vi.fn(() => Promise.resolve(7));
+				const { value } = create(read);
+				const fields = store(value);
+
+				stops.push(show(() => fields.bare));
+				await tick();
+
+				expect(read).not.toHaveBeenCalled();
+			});
+
+			it("is shown through a store's getter that reads it in front of the $derived", async () => {
+				const read = vi.fn(() => Promise.resolve(7));
+				const { value } = create(read);
+				const fields = store(value);
+
+				stops.push(show(() => fields.doubled));
+				await tick();
+
+				expect(read).toHaveBeenCalledTimes(1);
+				expect(fields.doubled).toEqual([7, 7]);
+			});
+
+			it("is read no more once its page is gone, though an event handler read a store's $derived of it meanwhile", async () => {
+				const read = vi.fn(() => Promise.resolve(1));
+				const { value } = create(read, { every: 1000 });
+				const fields = store(value);
+				const stop = show(() => fields.doubled);
+				await tick();
+
+				expect(fields.failure).toBeNull();
+				expect(fields.bare).toEqual([1, 1]);
+				stop();
+				await tick(5000);
+
+				expect(read).toHaveBeenCalledTimes(1);
+				expect(vi.getTimerCount()).toBe(0);
+			});
+
+			it("is shown again by a component's $derived that comes back on screen", async () => {
+				const read = vi.fn(() => Promise.resolve(1));
+				const { value } = create(read);
+				const on = $state({ screen: true });
+				stops.push(
+					$effect.root(() => {
+						const made = $derived(value.current);
+						$effect(() => {
+							if (on.screen) void made;
+						});
+					})
+				);
+				flushSync();
+				await tick();
+
+				on.screen = false;
+				flushSync();
+				await tick();
+				on.screen = true;
+				flushSync();
+				await tick();
+
+				expect(read).toHaveBeenCalledTimes(2);
+			});
+		});
+
+		it('is not shown by an effect that reads it untracked', async () => {
+			const read = vi.fn(() => Promise.resolve(1));
+			const { value } = create(read);
+
+			stops.push(show(() => untrack(() => value.current)));
 			await tick();
 
-			expect(read).toHaveBeenCalledTimes(1);
-			expect(doubled).toBe(14);
+			expect(read).not.toHaveBeenCalled();
 		});
 
 		it('is read once for two pages that show it at once, and until the last of them is gone', async () => {
@@ -558,6 +659,116 @@ describe('Web3Value', () => {
 
 			expect(runs).toBe(1);
 		});
+	});
+
+	// What a store read in turn (the initiatives, then their states) and guarded
+	// with a Web3Sequence: here the second names its key from what the first holds
+	describe('a value whose source reads another', () => {
+		function chain() {
+			const account = $state({ value: 'A' as string | null });
+			const id = keys++;
+			const lists: Record<string, PromiseWithResolvers<string[]>> = {};
+			const readList = vi.fn(
+				(who: string) => (lists[who] = Promise.withResolvers<string[]>()).promise
+			);
+			const readStates = vi.fn((names: string[]) =>
+				Promise.resolve(names.map((name) => `${name}!`))
+			);
+			const list = new Web3Value<string[]>({
+				label: 'read the list',
+				source: () => {
+					const who = account.value;
+					return who === null ? null : { key: ['list', id, who], read: () => readList(who) };
+				}
+			});
+			const states = new Web3Value<string[]>({
+				label: 'read the states',
+				source: () => {
+					const names = list.current;
+					return names && names.length > 0
+						? { key: ['states', id, names], read: () => readStates(names) }
+						: null;
+				}
+			});
+			stops.push(show(() => states.current));
+			return { account, list, states, lists, readList, readStates };
+		}
+
+		it('is read once the other has landed, with what it brought', async () => {
+			const { states, lists, readList, readStates } = chain();
+			await tick();
+			expect(readList).toHaveBeenCalledTimes(1);
+			expect(readStates).not.toHaveBeenCalled();
+
+			lists.A!.resolve(['x', 'y']);
+			await tick();
+
+			expect(readStates).toHaveBeenCalledWith(['x', 'y']);
+			expect(states.current).toEqual(['x!', 'y!']);
+		});
+
+		it('reads nothing while the other holds an empty list', async () => {
+			const { states, lists, readStates } = chain();
+			lists.A!.resolve([]);
+			await tick();
+
+			expect(readStates).not.toHaveBeenCalled();
+			expect(states.current).toBeNull();
+		});
+
+		it('is read again only when a read of the other brings something else', async () => {
+			const { list, states, lists, readStates } = chain();
+			lists.A!.resolve(['x']);
+			await tick();
+
+			list.refresh();
+			lists.A!.resolve(['x']);
+			await tick();
+			expect(readStates).toHaveBeenCalledTimes(1);
+
+			list.refresh();
+			lists.A!.resolve(['x', 'z']);
+			await tick();
+			expect(readStates).toHaveBeenCalledTimes(2);
+			expect(states.current).toEqual(['x!', 'z!']);
+		});
+
+		// A slow refresh for A gave the states its list after a later one for B had
+		it('never shows what the account before listed, though its list lands after the switch', async () => {
+			const { account, states, lists, readStates } = chain();
+			await tick();
+
+			account.value = 'B';
+			flushSync();
+			lists.A!.resolve(['of A']);
+			await tick();
+			expect(readStates).not.toHaveBeenCalled();
+			expect(states.current).toBeNull();
+
+			lists.B!.resolve(['of B']);
+			await tick();
+			expect(readStates).toHaveBeenCalledTimes(1);
+			expect(states.current).toEqual(['of B!']);
+		});
+	});
+
+	// The account page shows the connected account's deposits, and so does the store
+	it('shares a key, and its one read, with a Web3Resource that names it', async () => {
+		const read = vi.fn(() => Promise.resolve({ deposit: 5n }));
+		const shared = { key: ['test', keys++], read };
+		const value = new Web3Value({ label: 'read test value', source: () => shared });
+		let resource!: Web3Resource<{ deposit: bigint }>;
+		stops.push(
+			$effect.root(() => {
+				resource = new Web3Resource({ label: 'read test value', source: () => shared });
+			})
+		);
+		stops.push(show(() => value.current));
+		await tick();
+
+		expect(read).toHaveBeenCalledTimes(1);
+		expect(resource.current).toEqual({ deposit: 5n });
+		expect(resource.current).toBe(value.current);
 	});
 
 	// What it asked for is no longer shown: sending the rest of it is waste

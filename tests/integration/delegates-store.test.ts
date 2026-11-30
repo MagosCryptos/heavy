@@ -94,6 +94,29 @@ const mockBatchData = {
 	]
 };
 
+const stops: (() => void)[] = [];
+
+/** The store, as loaded */
+async function load() {
+	const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+	return delegates;
+}
+
+/** The store, with the delegate picker open: something shows the list */
+async function loadShown() {
+	const delegates = await load();
+	await showList(delegates);
+	return delegates;
+}
+
+/** A picker that shows the list until the stop this returns */
+async function showList(delegates: Awaited<ReturnType<typeof load>>) {
+	const { show } = await import('../mocks/show.svelte.js');
+	const stop = show(() => delegates.knownDelegates);
+	stops.push(stop);
+	return stop;
+}
+
 describe('DelegatesStore Integration', () => {
 	beforeEach(async () => {
 		vi.clearAllMocks();
@@ -102,20 +125,31 @@ describe('DelegatesStore Integration', () => {
 	});
 
 	afterEach(() => {
+		stops.splice(0).forEach((stop) => stop());
 		mockKnownDelegatesUrl = '';
 	});
 
 	describe('initialization', () => {
 		it('starts with null known delegates when URL not configured', async () => {
 			mockKnownDelegatesUrl = '';
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 
 			expect(delegates.knownDelegates).toBe(null);
 			expect(delegates.knownDelegatesLoading).toBe(false);
 			expect(delegates.knownDelegatesError).toBe(null);
 		});
 
-		it('auto-fetches known delegates when URL is configured', async () => {
+		it('reads nothing until something shows the list or names a delegate from it', async () => {
+			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
+
+			const delegates = await load();
+			await settled();
+
+			expect(mockFetch).not.toHaveBeenCalled();
+			expect(delegates.knownDelegates).toBe(null);
+		});
+
+		it('reads the list as the picker comes to show it', async () => {
 			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
 
 			mockFetch.mockResolvedValueOnce({
@@ -123,9 +157,9 @@ describe('DelegatesStore Integration', () => {
 				json: () => Promise.resolve(mockKnownDelegatesData)
 			});
 
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 
-			// Wait for async constructor to complete
+			// Wait for the read the showing started
 			await vi.waitFor(() => {
 				expect(delegates.knownDelegates).not.toBe(null);
 			});
@@ -134,7 +168,7 @@ describe('DelegatesStore Integration', () => {
 		});
 	});
 
-	// Read once, as the store loads, when a list is configured
+	// Read once, as the picker comes to show it, when a list is configured
 	describe('the known delegates list', () => {
 		it('fetches and parses known delegates from URL', async () => {
 			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
@@ -143,7 +177,7 @@ describe('DelegatesStore Integration', () => {
 				json: () => Promise.resolve(mockKnownDelegatesData)
 			});
 
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 			await settled();
 
 			expect(mockFetch).toHaveBeenCalledWith(mockKnownDelegatesUrl, {
@@ -174,7 +208,7 @@ describe('DelegatesStore Integration', () => {
 					])
 			});
 
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 			await settled();
 
 			expect(delegates.knownDelegatesError).toBe(null);
@@ -196,7 +230,7 @@ describe('DelegatesStore Integration', () => {
 
 		it('sets null when URL is not configured', async () => {
 			mockKnownDelegatesUrl = '';
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 			await settled();
 
 			expect(delegates.knownDelegates).toBe(null);
@@ -212,7 +246,7 @@ describe('DelegatesStore Integration', () => {
 			});
 			mockFetch.mockReturnValueOnce(promise);
 
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 			expect(delegates.knownDelegatesLoading).toBe(true);
 
 			resolveRequest!({
@@ -231,7 +265,7 @@ describe('DelegatesStore Integration', () => {
 				status: 404
 			});
 
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 			await settled();
 
 			expect(delegates.knownDelegatesError).toBe('HTTP 404');
@@ -242,43 +276,49 @@ describe('DelegatesStore Integration', () => {
 			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
 			mockFetch.mockRejectedValueOnce(new Error('Network error'));
 
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 			await settled();
 
 			expect(delegates.knownDelegatesError).toBe('Network error');
 			expect(delegates.knownDelegates).toBe(null);
 		});
 
-		// The delegate picker asks as it opens: the error stayed until a reload
-		it('reads the list again when asked after its read failed', async () => {
+		// The error stayed until a reload: the list was read once, as the app loaded
+		it('reads the list again as the picker opens after its read failed', async () => {
 			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
 			mockFetch.mockRejectedValueOnce(new Error('Network error'));
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await load();
+			const close = await showList(delegates);
 			await settled();
 			expect(delegates.knownDelegatesError).toBe('Network error');
+			close();
+			await settled();
 
 			mockFetch.mockResolvedValueOnce({
 				ok: true,
 				json: () => Promise.resolve(mockKnownDelegatesData)
 			});
-			delegates.ensureLoaded();
+			await showList(delegates);
 			await settled();
 
 			expect(delegates.knownDelegatesError).toBe(null);
 			expect(delegates.knownDelegates).not.toBeNull();
 		});
 
-		it('reads nothing when asked once the list is held', async () => {
+		it('reads nothing as the picker opens again once the list is held', async () => {
 			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
 			mockFetch.mockResolvedValueOnce({
 				ok: true,
 				json: () => Promise.resolve(mockKnownDelegatesData)
 			});
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await load();
+			const close = await showList(delegates);
 			await settled();
 			expect(delegates.knownDelegates).not.toBeNull();
+			close();
+			await settled();
 
-			delegates.ensureLoaded();
+			await showList(delegates);
 			await settled();
 
 			expect(mockFetch).toHaveBeenCalledTimes(1);
@@ -288,7 +328,7 @@ describe('DelegatesStore Integration', () => {
 			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
 			mockFetch.mockRejectedValueOnce('string error');
 
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 			await settled();
 
 			expect(delegates.knownDelegatesError).toBe('Failed to fetch known delegates');
@@ -303,7 +343,7 @@ describe('DelegatesStore Integration', () => {
 				json: () => Promise.resolve(mockKnownDelegatesData)
 			});
 
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 			await settled();
 
 			// ETH branch (0) - should have 2 strategies (Conservative and Aggressive)
@@ -329,7 +369,7 @@ describe('DelegatesStore Integration', () => {
 				json: () => Promise.resolve(mockKnownDelegatesData)
 			});
 
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 			await settled();
 
 			const ethDelegates = delegates.getKnownDelegatesForBranch(0);
@@ -339,7 +379,7 @@ describe('DelegatesStore Integration', () => {
 
 		it('returns empty array when no known delegates', async () => {
 			mockKnownDelegatesUrl = '';
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 
 			const result = delegates.getKnownDelegatesForBranch(0);
 
@@ -353,7 +393,7 @@ describe('DelegatesStore Integration', () => {
 				json: () => Promise.resolve(mockKnownDelegatesData)
 			});
 
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 			await settled();
 
 			const ethDelegates = delegates.getKnownDelegatesForBranch(0);
@@ -382,7 +422,7 @@ describe('DelegatesStore Integration', () => {
 				json: () => Promise.resolve(mixedCaseData)
 			});
 
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 			await settled();
 
 			// Should match all branches regardless of case
@@ -400,7 +440,7 @@ describe('DelegatesStore Integration', () => {
 				json: () => Promise.resolve(mockKnownDelegatesData)
 			});
 
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 			await settled();
 
 			const name = delegates.getDelegateDisplayName(DELEGATE_1);
@@ -414,7 +454,7 @@ describe('DelegatesStore Integration', () => {
 				json: () => Promise.resolve(mockKnownDelegatesData)
 			});
 
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 			await settled();
 
 			const unknownAddress = '0x9999999999999999999999999999999999999999' as `0x${string}`;
@@ -424,7 +464,7 @@ describe('DelegatesStore Integration', () => {
 
 		it('returns undefined when no known delegates loaded', async () => {
 			mockKnownDelegatesUrl = '';
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 
 			const name = delegates.getDelegateDisplayName(DELEGATE_1);
 			expect(name).toBeUndefined();
@@ -437,7 +477,7 @@ describe('DelegatesStore Integration', () => {
 				json: () => Promise.resolve(mockKnownDelegatesData)
 			});
 
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 			await settled();
 
 			// Test with uppercase
@@ -467,7 +507,7 @@ describe('DelegatesStore Integration', () => {
 				json: () => Promise.resolve(dataWithNoName)
 			});
 
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 			await settled();
 
 			const name = delegates.getDelegateDisplayName(DELEGATE_1);
@@ -478,7 +518,7 @@ describe('DelegatesStore Integration', () => {
 	describe('readDelegates', () => {
 		it('fetches delegate data from subgraph and constraints from chain', async () => {
 			mockKnownDelegatesUrl = '';
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 
 			// Mock subgraph response
 			mockGraphqlRequest.mockResolvedValueOnce(mockBatchData);
@@ -509,7 +549,7 @@ describe('DelegatesStore Integration', () => {
 
 		it('returns empty array for empty addresses', async () => {
 			mockKnownDelegatesUrl = '';
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 
 			const result = await delegates.readDelegates(0, []);
 
@@ -519,7 +559,7 @@ describe('DelegatesStore Integration', () => {
 
 		it('falls back to RPC when subgraph fails', async () => {
 			mockKnownDelegatesUrl = '';
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 
 			// Subgraph fails
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
@@ -563,7 +603,7 @@ describe('DelegatesStore Integration', () => {
 				ok: true,
 				json: () => Promise.resolve(mockKnownDelegatesData)
 			});
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 			await settled();
 
 			// Mock batch and constraints
@@ -584,9 +624,57 @@ describe('DelegatesStore Integration', () => {
 			expect(result[0]!.name).toBe('DeFi Protocol - Conservative');
 		});
 
+		// The rate page names the loan's delegate with no picker open: read as
+		// the app loaded, the list could land after the delegate and leave it
+		// named by its address
+		it('names a delegate from the list though nothing has shown the list, waiting for it', async () => {
+			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
+			let landList!: (response: unknown) => void;
+			mockFetch.mockReturnValueOnce(new Promise((resolve) => (landList = resolve)));
+			const delegates = await load();
+			mockGraphqlRequest.mockResolvedValueOnce(mockBatchData);
+			mockReadContracts.mockResolvedValueOnce([
+				{
+					status: 'success',
+					result: {
+						minInterestRate: 5n * 10n ** 15n,
+						maxInterestRate: 250n * 10n ** 16n,
+						minInterestRateChangePeriod: 86400n
+					}
+				}
+			]);
+
+			const reading = delegates.readDelegates(0, [DELEGATE_1]);
+			await settled();
+			landList({ ok: true, json: () => Promise.resolve(mockKnownDelegatesData) });
+
+			expect((await reading)[0]!.name).toBe('DeFi Protocol - Conservative');
+		});
+
+		it('names a delegate by its address when the list can’t be read', async () => {
+			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
+			mockFetch.mockRejectedValueOnce(new Error('Network error'));
+			const delegates = await load();
+			mockGraphqlRequest.mockResolvedValueOnce(mockBatchData);
+			mockReadContracts.mockResolvedValueOnce([
+				{
+					status: 'success',
+					result: {
+						minInterestRate: 5n * 10n ** 15n,
+						maxInterestRate: 250n * 10n ** 16n,
+						minInterestRateChangePeriod: 86400n
+					}
+				}
+			]);
+
+			const result = await delegates.readDelegates(0, [DELEGATE_1]);
+
+			expect(result[0]!.name).toBe('0x1111…1111');
+		});
+
 		it('uses shortened address for unknown delegates', async () => {
 			mockKnownDelegatesUrl = '';
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockBatchData);
 			mockReadContracts.mockResolvedValueOnce([
@@ -608,7 +696,7 @@ describe('DelegatesStore Integration', () => {
 
 		it('skips delegates without constraints', async () => {
 			mockKnownDelegatesUrl = '';
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockBatchData);
 			// Constraints call fails for this delegate
@@ -629,7 +717,7 @@ describe('DelegatesStore Integration', () => {
 	describe('readDelegate', () => {
 		it('fetches a single delegate', async () => {
 			mockKnownDelegatesUrl = '';
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 
 			mockGraphqlRequest.mockResolvedValueOnce(mockBatchData);
 			mockReadContracts.mockResolvedValueOnce([
@@ -651,7 +739,7 @@ describe('DelegatesStore Integration', () => {
 
 		it('returns null when delegate not found', async () => {
 			mockKnownDelegatesUrl = '';
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 
 			// Subgraph returns empty (no batch data)
 			mockGraphqlRequest.mockResolvedValueOnce({ interestBatches: [] });
@@ -669,7 +757,7 @@ describe('DelegatesStore Integration', () => {
 	describe('edge cases', () => {
 		it('handles multiple delegates in one fetch', async () => {
 			mockKnownDelegatesUrl = '';
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 
 			const multipleBatchData = {
 				interestBatches: [
@@ -714,7 +802,7 @@ describe('DelegatesStore Integration', () => {
 
 		it('creates correct subgraph query IDs', async () => {
 			mockKnownDelegatesUrl = '';
-			const { delegates } = await import('#lib/stores/protocol/delegates.svelte.js');
+			const delegates = await loadShown();
 
 			mockGraphqlRequest.mockResolvedValueOnce({ interestBatches: [] });
 			// Constraints call with matching array length

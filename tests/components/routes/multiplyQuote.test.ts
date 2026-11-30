@@ -169,7 +169,6 @@ describe('multiply form: preview and submit from the quote', () => {
 					delegates: {
 						knownDelegatesLoading: false,
 						knownDelegatesError: null,
-						ensureLoaded: vi.fn(),
 						getKnownDelegatesForBranch: () => [
 							{ groupName: 'Steady', strategy: { address: DELEGATE_ADDRESS, name: '' } }
 						],
