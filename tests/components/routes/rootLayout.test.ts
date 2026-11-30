@@ -53,6 +53,19 @@ describe('root layout', () => {
 		unmount(component);
 	});
 
+	// The layer holds none of the app's timings: the app passes them as it starts
+	it('tells the query layer the app’s timings', async () => {
+		const { config, configure } = await import('#lib/query/config.js');
+		const { QUERY_TIMINGS } = await import('#lib/utils/timing.js');
+		const untold = { blockTimeMs: 1, readTimeoutMs: 1, debounceMs: 1, retryDelay: () => 1 };
+		configure(untold);
+
+		const { component } = await render();
+
+		expect(config).toMatchObject(QUERY_TIMINGS);
+		unmount(component);
+	});
+
 	it('shows only a link out inside another site’s frame, and starts nothing', async () => {
 		framed = true;
 		const { target, component, starts } = await render();

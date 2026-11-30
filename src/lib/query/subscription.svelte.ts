@@ -7,7 +7,7 @@
 
 import { everyBlock } from './blockClock.js';
 import { poll } from './poll.js';
-import { retryDelay } from '#lib/utils/timing.js';
+import { config } from './config.js';
 
 interface Web3SubscriptionOptions<T> {
 	/** What a failure is logged as: `Failed to <label>:` */
@@ -102,13 +102,13 @@ export class Web3Subscription<T> {
 	#fail(error: Error) {
 		this.#shut();
 		this.current = null;
-		if (this.#failures === 0) console.error(`Failed to ${this.#options.label}:`, error);
+		if (this.#failures === 0) config.onError(`Failed to ${this.#options.label}:`, error);
 		this.#failures++;
 		// poll waits for a hidden tab to show; its first tick is the retry
 		this.#stopRetry = poll(() => {
 			this.#stopRetry?.();
 			this.#stopRetry = undefined;
 			this.#open();
-		}, retryDelay(this.#failures));
+		}, config.retryDelay(this.#failures));
 	}
 }

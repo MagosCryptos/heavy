@@ -3,14 +3,14 @@
 // by one; on one beat they go out together, and viem batches them into fewer
 // multicalls.
 
+import { config } from './config.js';
 import { poll } from './poll.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 const ticks = new Set<() => void>();
 let stopBeat: (() => void) | undefined;
 
 /**
- * Call `tick` once a block (`BLOCK_TIME_MS`) while the page is visible, on the
+ * Call `tick` once a block (`config.blockTimeMs`) while the page is visible, on the
  * beat everything read once a block shares. A beat missed while the tab was
  * hidden comes as it shows again. Returns the stop.
  */
@@ -19,7 +19,7 @@ export function everyBlock(tick: () => void): () => void {
 	ticks.add(entry);
 	stopBeat ??= poll(() => {
 		for (const each of [...ticks]) each();
-	}, BLOCK_TIME_MS);
+	}, config.blockTimeMs);
 	return () => {
 		if (!ticks.delete(entry) || ticks.size > 0) return;
 		stopBeat?.();

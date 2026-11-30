@@ -4,8 +4,13 @@
 	import { onMount } from 'svelte';
 	import { isFramed } from '#lib/utils/frame.js';
 	import { wallet, rpcHealth, chainHead, dataSources, governance } from '#lib/stores/index.js';
+	import { configure } from '#lib/query/index.js';
+	import { QUERY_TIMINGS } from '#lib/utils/timing.js';
 
 	let { children } = $props();
+
+	// The query layer reads at the app's pace: before anything is shown
+	configure(QUERY_TIMINGS);
 
 	// Inside another site's frame the app could be overlaid for clickjacking,
 	// so it shows only a link out, and starts nothing

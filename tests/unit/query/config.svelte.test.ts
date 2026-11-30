@@ -1,0 +1,125 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { flushSync } from 'svelte';
+import { everyBlock, Web3Value } from '#lib/query/index.js';
+import { config, configure } from '#lib/query/config.js';
+import { emptyCache } from '../../mocks/queryCache.js';
+import { show } from '../../mocks/show.svelte.js';
+
+// The layer holds no timing of the app's: each is passed in, and read as it is used
+describe('what the app tells the query layer', () => {
+	const asStarted = { ...config };
+	let stops: (() => void)[] = [];
+	let keys = 0;
+	const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+
+	afterEach(async () => {
+		stops.splice(0).forEach((stop) => stop());
+		await tick();
+		emptyCache();
+		configure(asStarted);
+		vi.useRealTimers();
+	});
+
+	function shown<T>(read: () => Promise<T>, options: { debounce?: boolean } = {}) {
+		const input = $state({ typed: 1 });
+		const id = keys++;
+		const value = new Web3Value<T>({
+			label: 'read test value',
+			source: () => ({ key: ['configured', id, input.typed], read }),
+			...options
+		});
+		stops.push(show(() => value.current));
+		return {
+			value,
+			type(next: number) {
+				input.typed = next;
+				flushSync();
+			}
+		};
+	}
+
+	it('beats at the block time it is given', async () => {
+		configure({ blockTimeMs: 2_000 });
+		const beat = vi.fn();
+		stops.push(everyBlock(beat));
+
+		await tick(1_999);
+		expect(beat).not.toHaveBeenCalled();
+		await tick(1);
+		expect(beat).toHaveBeenCalledTimes(1);
+	});
+
+	it('fails a read that has not settled in the time it is given', async () => {
+		configure({ readTimeoutMs: 7_000, onError: () => {} });
+		const { value } = shown(() => new Promise<bigint>(() => {}));
+
+		await tick(6_999);
+		expect(value.error).toBe(null);
+		await tick(1);
+		expect(value.error?.message).toBe('Failed to read test value: no answer in 7 s');
+	});
+
+	it('reads a failure again after the delay it is given, for each failure in a row', async () => {
+		const delays: number[] = [];
+		configure({
+			onError: () => {},
+			retryDelay: (failures) => {
+				delays.push(failures);
+				return failures * 1_000;
+			}
+		});
+		const read = vi.fn().mockRejectedValue(new Error('down'));
+		shown(read);
+		await tick();
+		expect(read).toHaveBeenCalledTimes(1);
+
+		await tick(999);
+		expect(read).toHaveBeenCalledTimes(1);
+		await tick(1);
+		expect(read).toHaveBeenCalledTimes(2);
+		await tick(2_000);
+		expect(read).toHaveBeenCalledTimes(3);
+		expect(delays.slice(0, 2)).toEqual([1, 2]);
+	});
+
+	it('waits for typing to stop for as long as it is given', async () => {
+		configure({ debounceMs: 50 });
+		const read = vi.fn(async () => 1n);
+		const { type } = shown(read, { debounce: true });
+		await tick(50);
+		expect(read).toHaveBeenCalledTimes(1);
+
+		type(2);
+		await tick(49);
+		expect(read).toHaveBeenCalledTimes(1);
+		await tick(1);
+		expect(read).toHaveBeenCalledTimes(2);
+	});
+
+	it('reports a failed read where it is told to, and not to the console', async () => {
+		const reported = vi.fn();
+		const toConsole = vi.spyOn(console, 'error').mockImplementation(() => {});
+		configure({ onError: reported });
+		const down = new Error('down');
+		shown(() => Promise.reject(down));
+		await tick();
+
+		expect(reported).toHaveBeenCalledExactlyOnceWith('Failed to read test value:', down);
+		expect(toConsole).not.toHaveBeenCalled();
+		toConsole.mockRestore();
+	});
+
+	it('reports to the console unless told otherwise', async () => {
+		const toConsole = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const down = new Error('down');
+		shown(() => Promise.reject(down));
+		await tick();
+
+		expect(toConsole).toHaveBeenCalledExactlyOnceWith('Failed to read test value:', down);
+		toConsole.mockRestore();
+	});
+});

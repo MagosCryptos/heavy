@@ -11,21 +11,21 @@
 // - An ask is answered by the read it started or joined, or, once that one is
 //   replaced, by the read that replaced it: whoever waits is never handed
 //   what was held before.
-// - A deadline: a read that hasn't settled in `READ_TIMEOUT_MS` has failed,
+// - A deadline: a read that hasn't settled in `config.readTimeoutMs` has failed,
 //   so a read that never settles can't hold every ask after it.
 // - One failure: that of the latest read that settled, kept while the next
 //   one runs. A run of failures is logged once.
 // - A read is handed a signal, aborted when the read is replaced, forgotten
 //   or past its deadline, and, if the read took it, once nothing shows its
 //   key: a read that heeds it stops sending requests.
-// - A retry reads a failure again at `retryDelay` (5, 15, 45 s, then every
+// - A retry reads a failure again at `config.retryDelay` (5, 15, 45 s, then every
 //   minute), while the tab is visible, until a read lands, for as long as
 //   someone who wants it retried shows the key.
 
+import { config } from './config.js';
 import { invalidationCount } from './invalidation.js';
 import { poll } from './poll.js';
 import { shareEqual } from './share.js';
-import { READ_TIMEOUT_MS, retryDelay } from '#lib/utils/timing.js';
 
 /** What names a value: strings, numbers, bigints, booleans, nulls, and lists and plain objects of them */
 export type QueryKey = readonly unknown[];
@@ -126,15 +126,15 @@ interface Reading<T> {
 	settle: (outcome: Outcome<T>) => void;
 }
 
-// The read, or a failure once `READ_TIMEOUT_MS` has passed without it, which
+// The read, or a failure once `config.readTimeoutMs` has passed without it, which
 // `stop` is told of. A read stopped before then leaves no timer
 function withDeadline<T>(read: Promise<T>, label: string, stop: AbortController): Promise<T> {
 	return new Promise<T>((resolve, reject) => {
 		const timer = setTimeout(() => {
-			const reason = new Error(`Failed to ${label}: no answer in ${READ_TIMEOUT_MS / 1000} s`);
+			const reason = new Error(`Failed to ${label}: no answer in ${config.readTimeoutMs / 1000} s`);
 			reject(reason);
 			stop.abort(reason);
-		}, READ_TIMEOUT_MS);
+		}, config.readTimeoutMs);
 		stop.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
 		read.then(resolve, reject).finally(() => clearTimeout(timer));
 	});
@@ -268,7 +268,7 @@ export class Entry<T> {
 
 	#fail(reading: Reading<T>, thrown: unknown, ask: Ask<T>) {
 		this.#reading = null;
-		if (this.#failures === 0) console.error(`Failed to ${ask.label}:`, thrown);
+		if (this.#failures === 0) config.onError(`Failed to ${ask.label}:`, thrown);
 		this.#failures++;
 		const error = thrown instanceof Error ? thrown : new Error(`Failed to ${ask.label}`);
 		this.failure = error;
@@ -302,7 +302,7 @@ export class Entry<T> {
 			for (const holder of this.#holders) {
 				if (holder.retry) return holder.askAgain();
 			}
-		}, retryDelay(this.#failures));
+		}, config.retryDelay(this.#failures));
 	}
 
 	#dropRetry() {

@@ -20,8 +20,8 @@ import {
 } from './cache.svelte.js';
 import { invalidationCount, onInvalidate, type DataTag } from './invalidation.js';
 import { everyBlock } from './blockClock.js';
+import { config } from './config.js';
 import { poll } from './poll.js';
-import { BLOCK_TIME_MS, INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 
 /**
  * What a value is read for, named as a key, and how to read it. `previous` is
@@ -47,7 +47,7 @@ export interface Web3ValueOptions<T> {
 	source: () => KeyedRead<T> | null;
 	/**
 	 * Read again at this period while it is shown and the tab is visible (on
-	 * the block clock's beat for `BLOCK_TIME_MS`). A figure that moves on its
+	 * the block clock's beat for the block time). A figure that moves on its
 	 * own (a debt accruing interest) is read inside the read, and the period
 	 * takes it again.
 	 */
@@ -79,7 +79,7 @@ export interface Web3ValueOptions<T> {
 	 */
 	forgetUnshown?: boolean;
 	/**
-	 * Wait for the key to stop changing (`INPUT_DEBOUNCE_MS`) before reading
+	 * Wait for the key to stop changing (`config.debounceMs`) before reading
 	 * one it turned to: a value read for what is typed. `loading` is true
 	 * while it waits, and that read answers a refresh, a period's tick or a
 	 * transaction that comes meanwhile.
@@ -299,7 +299,7 @@ export class Web3Value<T> implements Holder {
 				this.#wait = setTimeout(() => {
 					this.#asked = entry;
 					void this.#read();
-				}, INPUT_DEBOUNCE_MS);
+				}, config.debounceMs);
 			}
 		});
 	}
@@ -340,7 +340,7 @@ export class Web3Value<T> implements Holder {
 		const stopPolling =
 			every === undefined
 				? undefined
-				: every === BLOCK_TIME_MS
+				: every === config.blockTimeMs
 					? everyBlock(tick)
 					: poll(tick, every);
 		const stopInvalidation =

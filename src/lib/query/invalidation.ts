@@ -4,6 +4,8 @@
 // so no page lists the refreshes of the flows it starts, and none can leave
 // the pre-transaction figure on screen by forgetting one.
 
+import { config } from './config.js';
+
 /** A kind of data that a transaction can change */
 export const DATA_TAGS = [
 	/** The wallet's token balances */
@@ -80,6 +82,6 @@ export async function invalidate(tags: readonly DataTag[]): Promise<void> {
 	const settled = await Promise.allSettled([...hooks].map(async (refresh) => refresh()));
 	for (const result of settled) {
 		if (result.status === 'rejected')
-			console.error('Failed to refresh after a flow:', result.reason);
+			config.onError('Failed to refresh after a flow:', result.reason);
 	}
 }

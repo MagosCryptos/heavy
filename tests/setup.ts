@@ -1,5 +1,10 @@
 import { afterEach, expect, vi } from 'vitest';
 import { emptyCache } from './mocks/queryCache.js';
+import { configure } from '#lib/query/config.js';
+import { QUERY_TIMINGS } from '#lib/utils/timing.js';
+
+// As the root layout does when the app starts
+configure(QUERY_TIMINGS);
 
 // No test reads over the network: a `fetch` nobody replaced is refused, and
 // fails the test that was running when it was called. A test that means to

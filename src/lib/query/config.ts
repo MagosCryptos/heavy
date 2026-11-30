@@ -1,0 +1,33 @@
+// What the layer is told by the app that uses it: the chain's pace, how long
+// it waits, and where a failure is reported. It knows nothing else of the
+// app, and imports nothing of it (tests/unit/architecture/queryBoundary.test.ts).
+// The defaults are Ethereum's; an app passes its own once, as it starts
+// (`configure`), and they are read as they are used, so the order of imports
+// doesn't matter.
+
+// Ethereum's slot time: a block lands only on a 12 s slot
+const ETHEREUM_BLOCK_TIME_MS = 12_000;
+// A read is a few requests, some in turn; this is for one that never settles
+const READ_TIMEOUT_MS = 120_000;
+const DEBOUNCE_MS = 300;
+// A failed read is tried again after 5, 15 and 45 s, then every minute
+const RETRY_BACKOFF_MS = [5_000, 15_000, 45_000];
+const RETRY_EVERY_MS = 60_000;
+
+export const config = {
+	/** How often the chain can hold something new: its block time */
+	blockTimeMs: ETHEREUM_BLOCK_TIME_MS,
+	/** How long a read gets before it counts as failed: one that never settles would be joined for ever */
+	readTimeoutMs: READ_TIMEOUT_MS,
+	/** How long typing must pause before a value read for it (`debounce`) is read */
+	debounceMs: DEBOUNCE_MS,
+	/** How long a read that has failed `failures` times in a row waits before it is tried again */
+	retryDelay: (failures: number): number => RETRY_BACKOFF_MS[failures - 1] ?? RETRY_EVERY_MS,
+	/** Told of a failure nobody is handed: the first of a run of failed reads, a refresh that threw */
+	onError: (message: string, error: unknown): void => console.error(message, error)
+};
+
+/** Sets what the app passes, and leaves the rest as it is */
+export function configure(given: Partial<typeof config>): void {
+	Object.assign(config, given);
+}
