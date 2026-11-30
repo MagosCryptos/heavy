@@ -61,11 +61,6 @@ export function noteMinedBlock(blockNumber: bigint): void {
 	if (blockNumber > minimumBlock) minimumBlock = blockNumber;
 }
 
-/** For tests: forget recorded blocks. */
-export function resetMinedBlock(): void {
-	minimumBlock = 0n;
-}
-
 async function waitForReadsToReach(target: bigint): Promise<void> {
 	if (target === 0n) return;
 	const deadline = Date.now() + BLOCK_TIME_MS;

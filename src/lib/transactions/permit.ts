@@ -69,11 +69,6 @@ export function walletSignsPermits(account: Address): boolean {
 	return !unsigned.has(account.toLowerCase());
 }
 
-/** For tests: forget the wallets that couldn't sign. */
-export function resetPermitWallets(): void {
-	unsigned.clear();
-}
-
 // A wallet that has no eth_signTypedData_v4
 function isUnsupportedMethod(error: unknown): boolean {
 	const code = (error as { code?: unknown }).code;

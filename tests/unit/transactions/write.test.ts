@@ -26,12 +26,11 @@ vi.mock('#lib/internals/web3/wallet/walletStack.js', () => ({
 	loadedWalletConfig: () => walletConfig
 }));
 
-import {
-	sendChecked,
-	isSimulationRevert,
-	noteMinedBlock,
-	resetMinedBlock
-} from '#lib/transactions/write.js';
+// Loaded afresh for each test: the module remembers the block the last step was mined in
+type Write = typeof import('#lib/transactions/write.js');
+let sendChecked: Write['sendChecked'];
+let isSimulationRevert: Write['isSimulationRevert'];
+let noteMinedBlock: Write['noteMinedBlock'];
 import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
@@ -51,9 +50,11 @@ function params() {
 }
 
 describe('sendChecked', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		walletConfig = null;
-		resetMinedBlock();
+		vi.resetModules();
+		({ sendChecked, isSimulationRevert, noteMinedBlock } =
+			await import('#lib/transactions/write.js'));
 		mockSimulateContract.mockReset().mockResolvedValue({ result: undefined, request: {} });
 		mockWriteContract.mockReset().mockResolvedValue(HASH);
 		mockGetBlockNumber.mockReset().mockResolvedValue(0n);

@@ -37,14 +37,12 @@ vi.mock('#lib/internals/web3/wallet/walletStack.js', () => ({
 	loadedWalletConfig: () => ({ id: 'wallet' })
 }));
 
-const {
-	signPermit,
-	permitTypedData,
-	walletSignsPermits,
-	resetPermitWallets,
-	PERMIT_LIFETIME,
-	MAX_BLOCK_LEAD
-} = await import('#lib/transactions/permit.js');
+const { permitTypedData, PERMIT_LIFETIME, MAX_BLOCK_LEAD } =
+	await import('#lib/transactions/permit.js');
+// Loaded afresh for each test: the module remembers the wallets that couldn't sign
+type Permit = typeof import('#lib/transactions/permit.js');
+let signPermit: Permit['signPermit'];
+let walletSignsPermits: Permit['walletSignsPermits'];
 
 const sign = () =>
 	signPermit({ account: owner.address, token: LQTY, spender: PROXY, value: VALUE });
@@ -57,10 +55,11 @@ function walletSigns(encode: (signature: Hex) => Hex = (s) => s) {
 }
 
 // This device's clock reads the block's time, unless a test moves it
-beforeEach(() => {
+beforeEach(async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(Number(BLOCK_TIME) * 1000);
-	resetPermitWallets();
+	vi.resetModules();
+	({ signPermit, walletSignsPermits } = await import('#lib/transactions/permit.js'));
 	wagmi.getBlock.mockReset().mockResolvedValue({ timestamp: BLOCK_TIME });
 	wagmi.readContracts.mockReset().mockResolvedValue(['LQTY', NONCE]);
 	wagmi.signTypedData.mockReset();
