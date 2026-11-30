@@ -47,6 +47,8 @@ describe('TopBar', () => {
 	// A click on the address disconnected the wallet at once
 	it('opens the wallet menu, rather than disconnecting, when the address is clicked', () => {
 		const disconnect = vi.spyOn(wallet, 'disconnectWallet').mockResolvedValue();
+		// The menu shows the account's ETH, which reading the real field would go and read
+		const balance = vi.spyOn(wallet, 'formattedEthBalance', 'get').mockReturnValue('1.0000');
 		wallet.address = '0x1234567890123456789012345678901234567890';
 		wallet.isConnected = true;
 		try {
@@ -66,6 +68,7 @@ describe('TopBar', () => {
 			wallet.isConnected = false;
 			wallet.address = undefined;
 			disconnect.mockRestore();
+			balance.mockRestore();
 		}
 	});
 

@@ -1,7 +1,10 @@
 // What the protocol stores hold, put there by a test of something that shows
 // it (a banner, the shell): the stores read themselves while shown, so a test
 // that mounts one of their readers holds a value for each store it shows, or
-// the store would go and read. Each is held under the store's own key.
+// the store would go and read. Each is held under the store's own key, and is
+// fresh for the store's own period: a value with none (it is read at every
+// showing: the ETH balance, a position) can't be held, and a test replaces
+// its reader or the store's field instead.
 
 import type { pools, safetyMode, shutdown } from '#lib/stores/index.js';
 import type { CollateralSymbol, LiquityStats } from '#lib/types/index.js';
