@@ -1,7 +1,7 @@
 // Trove data utilities
 // Fetch latest trove data including accrued interest from TroveManager
 
-import { readContract } from '@wagmi/core';
+import { readContract } from '#lib/query/index.js';
 import { zeroAddress } from 'viem';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';

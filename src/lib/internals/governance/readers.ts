@@ -4,7 +4,7 @@
 // governance store keeps the results, and decides what a failure leaves
 // showing.
 
-import { readContracts } from '@wagmi/core';
+import { readContracts } from '#lib/query/index.js';
 import { erc20Abi } from 'viem';
 import { graphQuery } from '#lib/internals/graphql/client.js';
 import {

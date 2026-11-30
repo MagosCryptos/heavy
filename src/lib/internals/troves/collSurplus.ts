@@ -1,4 +1,4 @@
-import { readContract } from '@wagmi/core';
+import { readContract } from '#lib/query/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 

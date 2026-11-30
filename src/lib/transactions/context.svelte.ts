@@ -24,7 +24,7 @@ import { isSimulationRevert, noteMinedBlock } from './write.js';
 import { describeTxError, QuoteMovedError } from './errors.js';
 import { awaitMined, isReceiptWaitFailure, judgeReplacement } from './mining.js';
 import { reconcileStoredHash, judgeSafeExecution } from './stepResume.js';
-import { DATA_TAGS, everyBlock, invalidate, type DataTag } from '#lib/query/index.js';
+import { DATA_TAGS, chainMoved, everyBlock, invalidate, type DataTag } from '#lib/query/index.js';
 import { flowTitle } from './defineFlow.js';
 
 // Svelte 5 runes-based transaction context store
@@ -189,6 +189,9 @@ class TxContextStore {
 		// failed read rejects here, before anything is sent. And count the
 		// account's transactions still waiting to be mined, which this one
 		// would queue behind (a failed count holds nothing back).
+		// What the steps are built from is read now, not answered by what a
+		// page read earlier in the block
+		chainMoved();
 		const [stepDefs, viaSafe, waiting] = await Promise.all([
 			definition.getSteps(request),
 			isSafeAccount(request.account),
@@ -578,7 +581,9 @@ class TxContextStore {
 		// Update step status to pending
 		this.#updateStepStatus(i, 'pending');
 
-		// Execute the step
+		// Execute the step, on the chain as it is now: the step before has
+		// been mined since the last read, or the modal stood open a while
+		chainMoved();
 		const submitted = await def.execute();
 
 		// Record the hash BEFORE the staleness check, and write it to

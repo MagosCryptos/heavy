@@ -20,6 +20,7 @@ import {
 } from './cache.svelte.js';
 import { invalidationCount, onInvalidate, type DataTag } from './invalidation.js';
 import { everyBlock } from './blockClock.js';
+import { chainMoved } from './calls.js';
 import { config } from './config.js';
 import { poll } from './poll.js';
 
@@ -208,6 +209,9 @@ export class Web3Value<T> implements Holder {
 	 * so does one that waits for typing to stop. A failure shows on `error`.
 	 */
 	refresh(): void {
+		// Asked of the chain anew, not answered by what a call was answered
+		// with a moment ago
+		chainMoved();
 		void this.#bringUpToDate();
 	}
 
@@ -220,6 +224,9 @@ export class Web3Value<T> implements Holder {
 	async freshValue(): Promise<T> {
 		const { label } = this.#options;
 		if (!untrack(() => this.#entry)) throw new Error(`Failed to ${label}: nothing is asked for`);
+		// As it is now: asked of the chain, not answered by what a call was
+		// answered with earlier in the block
+		chainMoved();
 		return valueOf(await this.#read(), label);
 	}
 

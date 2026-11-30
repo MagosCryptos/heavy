@@ -1,7 +1,7 @@
 // An account's stability-pool deposits, one per branch
 
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { readContracts } from '@wagmi/core';
+import { readContracts } from '#lib/query/index.js';
 import type { Address, EarnPosition } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { requireResults } from '#lib/internals/web3/results.js';

@@ -6,7 +6,7 @@
 // then names the epoch each allocation was last set at: the contract checks
 // that predecessor.
 
-import { readContracts } from '@wagmi/core';
+import { readContracts } from '#lib/query/index.js';
 import { BribeInitiative } from '#lib/internals/abi/index.js';
 import type { Address, Initiative } from '#lib/types/index.js';
 import { wagmiConfig } from '#lib/internals/web3/index.js';

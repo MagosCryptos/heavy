@@ -33,7 +33,8 @@ export type QueryKey = readonly unknown[];
 /**
  * A key as text, which is its value's identity in the cache: two keys hash
  * the same only when they hold the same strings, numbers, bigints, booleans,
- * nulls, and lists and plain objects of them. Each has text no value of
+ * nulls, and lists and plain objects of them, an address in whatever case it
+ * was written. Each has text no value of
  * another type or shape has: a string is quoted and a bigint isn't (`5n`,
  * never `"5n"`), NaN and the infinities and an undefined in a list are their
  * own tokens (JSON made each null), and a plain object's properties are in
@@ -42,10 +43,13 @@ export type QueryKey = readonly unknown[];
  * would share its value with another's. Takes any part of a key, so it reads
  * a key's lists and objects by calling itself.
  */
+const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+
 export function hashKey(value: unknown): string {
 	switch (typeof value) {
 		case 'string':
-			return JSON.stringify(value);
+			// An address is the same one in any case
+			return JSON.stringify(ADDRESS.test(value) ? value.toLowerCase() : value);
 		case 'number':
 			// -0 as 0; NaN, Infinity and -Infinity as they are written
 			return Object.is(value, -0) ? '0' : String(value);

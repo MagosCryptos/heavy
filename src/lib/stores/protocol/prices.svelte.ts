@@ -1,9 +1,8 @@
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { readContract, simulateContract } from '@wagmi/core';
 import { zeroAddress } from 'viem';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
-import { Web3Value } from '#lib/query/index.js';
+import { Web3Value, readContract, simulateRead } from '#lib/query/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 /** What one branch's last price read found */
@@ -30,7 +29,7 @@ async function readPrice(branchId: BranchId, previous: PriceReading | null): Pro
 	const PriceFeed = getBranchContract(branchId, 'PriceFeed');
 
 	try {
-		const { result } = await simulateContract(wagmiConfig, {
+		const { result } = await simulateRead(wagmiConfig, {
 			...PriceFeed,
 			functionName: 'fetchPrice',
 			account: zeroAddress

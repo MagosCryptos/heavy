@@ -4,11 +4,10 @@
 // take them from here instead, so two reads that overlap in time are one
 // multicall, and the two show the same debt for the same branch.
 
-import { readContracts } from '@wagmi/core';
 import type { BranchId } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { Web3Value } from '#lib/query/index.js';
+import { Web3Value, readContracts } from '#lib/query/index.js';
 
 /** A figure whose read failed is null: unknown, not zero */
 interface BranchFigures {

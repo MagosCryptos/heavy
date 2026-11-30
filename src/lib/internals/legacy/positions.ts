@@ -4,7 +4,7 @@
 // without debt; there are few enough to enumerate, and a trove without debt
 // can still hold collateral.
 
-import { readContracts } from '@wagmi/core';
+import { readContracts } from '#lib/query/index.js';
 import { erc20Abi, isAddressEqual, type Abi } from 'viem';
 import {
 	BorrowerOperations,

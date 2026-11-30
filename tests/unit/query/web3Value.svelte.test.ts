@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync, mount, unmount, untrack } from 'svelte';
 import { everyBlock, invalidate, Web3Value } from '#lib/query/index.js';
+import { shareCalls } from '#lib/query/calls.js';
 import type { Web3ValueOptions } from '#lib/query/web3Value.svelte.js';
 import { BLOCK_TIME_MS, retryDelay } from '#lib/utils/timing.js';
 import { emptyCache } from '../../mocks/queryCache.js';
@@ -689,6 +690,39 @@ describe('Web3Value', () => {
 	});
 
 	describe('asked by what shows nothing', () => {
+		// What the value's reader asks of the chain is answered by the call for a
+		// block (calls.ts). A Retry, and a form that acts on the value as it is
+		// now, are not answered by that: they ask the chain
+		function staked() {
+			const chain = { stake: 5n };
+			const send = vi.fn(async () => [{ status: 'success' as const, result: chain.stake }]);
+			const { value, shown } = create(() => shareCalls<bigint>([['call', 'userStates']], send)[0]!);
+			return { chain, send, value, shown };
+		}
+
+		it('asks the chain anew on a refresh', async () => {
+			const { chain, send, value, shown } = staked();
+			shown();
+			await tick();
+			chain.stake = 6n;
+
+			value.refresh();
+			await tick();
+
+			expect(send).toHaveBeenCalledTimes(2);
+			expect(value.current).toBe(6n);
+		});
+
+		it('asks the chain anew for the value as it is now', async () => {
+			const { chain, send, value, shown } = staked();
+			shown();
+			await tick();
+			chain.stake = 6n;
+
+			expect(await value.freshValue()).toBe(6n);
+			expect(send).toHaveBeenCalledTimes(2);
+		});
+
 		it('freshValue reads now and resolves with the value, or rejects with the failure', async () => {
 			const read = vi.fn(() => Promise.resolve(1)).mockRejectedValueOnce(new Error('rpc down'));
 			const { value } = create(read);

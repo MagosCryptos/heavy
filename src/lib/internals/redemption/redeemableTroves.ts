@@ -1,7 +1,7 @@
 // The troves of a shut-down branch that an urgent redemption can take BOLD
 // from, read from the chain.
 
-import { readContract, readContracts } from '@wagmi/core';
+import { readContract, readContracts } from '#lib/query/index.js';
 import { wagmiConfig, getBranchContract, getProtocolContract } from '#lib/internals/web3/index.js';
 import type { BranchId } from '#lib/types/index.js';
 import type { RedeemableTrove } from '#lib/internals/protocol/rules.js';

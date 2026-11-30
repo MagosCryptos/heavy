@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { aBlockLater } from '../../../mocks/queryCache.js';
 
 const OWNER = '0x1111111111111111111111111111111111111111' as const;
 const ZERO = '0x0000000000000000000000000000000000000000' as const;
@@ -61,6 +62,7 @@ describe('zapper receiver checks', () => {
 			stubReads('0xLeverageLSTZapper2');
 			await expect(isLeverageZapperReceiver(2, 1n)).resolves.toBe(true);
 			// The LST zapper is no receiver on the ETH branch, nor is the zero address
+			await aBlockLater();
 			stubReads('0xLeverageLSTZapper0');
 			await expect(isLeverageZapperReceiver(0, 1n)).resolves.toBe(false);
 			stubReads(ZERO);

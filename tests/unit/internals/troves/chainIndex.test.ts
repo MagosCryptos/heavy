@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { aBlockLater } from '../../../mocks/queryCache.js';
 import { getDirectTroveId, getZapperTroveId } from '#lib/internals/troves/ownerIndex.js';
 import type { Address } from '#lib/types/index.js';
 
@@ -209,6 +210,7 @@ describe('findOwnerTroves', () => {
 		failOwnerOf.add(99n);
 		expect(ids((await find()).troves)).toEqual(['0:4242']);
 
+		await aBlockLater();
 		failOwnerOf.add(4242n);
 		await expect(find()).rejects.toThrow('Failed to read trove owners');
 	});

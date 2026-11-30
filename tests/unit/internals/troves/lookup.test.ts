@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { aBlockLater } from '../../../mocks/queryCache.js';
 import type { Address } from '#lib/types/index.js';
 
 const OWNER = '0x00000000000000000000000000000000000000aa' as Address;
@@ -86,6 +87,7 @@ describe('findTroveById', () => {
 	it('tells a closed or liquidated trove from an unknown id', async () => {
 		statuses[1] = 3;
 		expect(await lookup('0xabc')).toEqual({ kind: 'closed' });
+		await aBlockLater();
 		statuses[1] = 0;
 		expect(await lookup('0xabc')).toEqual({ kind: 'notFound' });
 		expect(ownerReads).toEqual([]);

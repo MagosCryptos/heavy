@@ -1,4 +1,4 @@
-import { getAccount, watchAccount, disconnect, getBalance } from '@wagmi/core';
+import { getAccount, watchAccount, disconnect } from '@wagmi/core';
 import type { Address } from '#lib/types/index.js';
 import {
 	wagmiConfig,
@@ -7,7 +7,7 @@ import {
 	hasAuthorizedInjectedWallet,
 	type WalletStack
 } from '#lib/internals/web3/index.js';
-import { Web3Value } from '#lib/query/index.js';
+import { Web3Value, getBalance } from '#lib/query/index.js';
 import { shortAddress as short } from '#lib/utils/format.js';
 
 // Svelte 5 runes-based wallet store

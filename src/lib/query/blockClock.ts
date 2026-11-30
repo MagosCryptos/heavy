@@ -3,6 +3,7 @@
 // by one; on one beat they go out together, and viem batches them into fewer
 // multicalls.
 
+import { chainMoved } from './calls.js';
 import { config } from './config.js';
 import { poll } from './poll.js';
 
@@ -18,6 +19,8 @@ export function everyBlock(tick: () => void): () => void {
 	const entry = () => tick();
 	ticks.add(entry);
 	stopBeat ??= poll(() => {
+		// A block has passed: what each tick reads is asked of the chain anew
+		chainMoved();
 		for (const each of [...ticks]) each();
 	}, config.blockTimeMs);
 	return () => {

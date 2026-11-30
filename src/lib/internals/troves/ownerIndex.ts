@@ -1,6 +1,6 @@
 // Picking the owner index for a new trove
 
-import { readContracts } from '@wagmi/core';
+import { readContracts } from '#lib/query/index.js';
 import { encodeAbiParameters, keccak256 } from 'viem';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';

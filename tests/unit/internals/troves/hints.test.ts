@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { aBlockLater } from '../../../mocks/queryCache.js';
 
 /**
  * Insert-position hints. The old tests checked only that some object came
@@ -69,6 +70,7 @@ describe('getTroveOperationHints', () => {
 	it('scales the trials with the square root of the list size, rounded up', async () => {
 		const trialsFor = async (n: bigint) => {
 			size = n;
+			await aBlockLater();
 			mockReadContract.mockClear();
 			await getTroveOperationHints(0, RATE);
 			return mockReadContract.mock.calls[1]![1].args[2];
