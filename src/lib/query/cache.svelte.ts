@@ -3,14 +3,14 @@
 // latest read and the read in progress, in $state, so whatever shows a key
 // follows it with no observer between them. An entry decides what an ask of
 // its key does (join the read in progress or replace it), and reads nothing
-// on its own: a Web3Query or a Web3Resource asks (core.svelte.ts).
+// on its own: a Web3Value or a Web3Resource asks.
 //
 // - Join or replace: a read in progress answers an ask only when it began
-//   after the latest transaction landed, for the same input; any other is
-//   replaced there and then, and what it brings later is dropped.
+//   after the latest transaction landed; one from before is replaced there
+//   and then, and what it brings later is dropped.
 // - An ask is answered by the read it started or joined, or, once that one is
-//   replaced for the same question, by the read that replaced it: whoever
-//   waits is never handed what was held before.
+//   replaced, by the read that replaced it: whoever waits is never handed
+//   what was held before.
 // - A deadline: a read that hasn't settled in `READ_TIMEOUT_MS` has failed,
 //   so a read that never settles can't hold every ask after it.
 // - One failure: that of the latest read that settled, kept while the next
@@ -84,15 +84,10 @@ export interface ReadContext {
 
 /**
  * How an ask ended: the read that answers it landed or failed; or the key
- * was emptied meanwhile, or left by everything that showed it (`dropped`);
- * or what was asked of the key changed, and the read for the old question
- * went with it (`superseded`)
+ * was emptied meanwhile, or left by everything that showed it (`dropped`)
  */
 export type Outcome<T> =
-	| { status: 'landed'; value: T }
-	| { status: 'failed'; error: Error }
-	| { status: 'dropped' }
-	| { status: 'superseded' };
+	{ status: 'landed'; value: T } | { status: 'failed'; error: Error } | { status: 'dropped' };
 
 /** What a value form hands back for how its ask ended: the value, or a rejection that says why there is none */
 export function valueOf<T>(outcome: Outcome<T>, label: string): T {
@@ -101,18 +96,14 @@ export function valueOf<T>(outcome: Outcome<T>, label: string): T {
 			return outcome.value;
 		case 'failed':
 			throw outcome.error;
-		case 'superseded':
-			throw new Error(`Failed to ${label}: asked something else meanwhile`);
 		case 'dropped':
 			throw new Error(`Failed to ${label}: forgotten meanwhile`);
 	}
 }
 
-/** What is asked of a key: how to read it, for what input, and under whose rules */
+/** What is asked of a key: how to read it, and under whose rules */
 export interface Ask<T> {
 	read: (previous: T | null, context: ReadContext) => Promise<T>;
-	/** What the read is for, where the key doesn't say: a read in progress answers only one with the same fields */
-	input: unknown;
 	/** What a failure is logged as: `Failed to <label>:` */
 	label: string;
 	/** An equal value read again keeps the object held */
@@ -125,25 +116,14 @@ export interface Holder {
 	askAgain(): void;
 }
 
-// A read in progress: when it began (as a count of invalidations), for what
-// input, how to stop it, and what everyone waiting on it waits for
+// A read in progress: when it began (as a count of invalidations), how to
+// stop it, and what everyone waiting on it waits for
 interface Reading<T> {
 	invalidations: number;
-	input: unknown;
 	stop: AbortController;
 	signalTaken: boolean;
 	outcome: Promise<Outcome<T>>;
 	settle: (outcome: Outcome<T>) => void;
-}
-
-function sameInput(a: unknown, b: unknown): boolean {
-	if (Object.is(a, b)) return true;
-	if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
-	const fields = Object.entries(a);
-	return (
-		fields.length === Object.keys(b).length &&
-		fields.every(([name, value]) => Object.is(value, (b as Record<string, unknown>)[name]))
-	);
 }
 
 // The read, or a failure once `READ_TIMEOUT_MS` has passed without it, which
@@ -176,21 +156,14 @@ export class Entry<T> {
 	asOf = 0;
 
 	readonly key: QueryKey;
-	readonly #hash: string;
 	#reading: Reading<T> | null = null;
 	// Failures in a row: the first is logged, and each waits longer for its retry
 	#failures = 0;
 	readonly #holders = new Set<Holder>();
 	#stopRetry: (() => void) | undefined;
 
-	constructor(key: QueryKey, hash: string) {
+	constructor(key: QueryKey) {
 		this.key = key;
-		this.#hash = hash;
-	}
-
-	/** A retry is set for the failure that stands: it will be read on its own */
-	get retrying(): boolean {
-		return this.#stopRetry !== undefined;
 	}
 
 	/**
@@ -201,14 +174,11 @@ export class Entry<T> {
 	ask(ask: Ask<T>): Promise<Outcome<T>> {
 		const running = this.#reading;
 		if (!running) return this.#start(ask).outcome;
-		const sameQuestion = sameInput(running.input, ask.input);
-		if (sameQuestion && running.invalidations === invalidationCount()) return running.outcome;
+		if (running.invalidations === invalidationCount()) return running.outcome;
 		const next = this.#start(ask);
 		running.stop.abort(new Error(`Failed to ${ask.label}: replaced by a newer read`));
-		// Those who asked the same question wait for its replacement; those who
-		// asked another were answered by nothing
-		if (sameQuestion) void next.outcome.then(running.settle);
-		else running.settle({ status: 'superseded' });
+		// Whoever waits on the read replaced waits for its replacement
+		void next.outcome.then(running.settle);
 		return next.outcome;
 	}
 
@@ -220,7 +190,10 @@ export class Entry<T> {
 	/**
 	 * No longer shown by `holder`. Once nothing shows it, a read in progress
 	 * that took its signal is stopped, which is no failure, and with
-	 * `forgetUnshown` the entry goes: the next to ask for its key starts anew.
+	 * `forgetUnshown` it is emptied: the next to ask for its key starts anew.
+	 * The entry itself stays the key's for the life of the page, since a value
+	 * keeps the entry of the key it names: one taken out of the cache would
+	 * leave that value on an entry of its own.
 	 */
 	leave(holder: Holder, forgetUnshown: boolean) {
 		this.#holders.delete(holder);
@@ -228,7 +201,6 @@ export class Entry<T> {
 		if (this.#holders.size > 0) return;
 		if (forgetUnshown) {
 			this.reset();
-			if (entries.get(this.#hash) === this) entries.delete(this.#hash);
 		} else if (this.#reading?.signalTaken) {
 			this.#stopReading('nothing shows it any more');
 		}
@@ -250,7 +222,6 @@ export class Entry<T> {
 		const outcome = new Promise<Outcome<T>>((resolve) => (settle = resolve));
 		const reading: Reading<T> = {
 			invalidations: invalidationCount(),
-			input: ask.input,
 			stop: new AbortController(),
 			signalTaken: false,
 			outcome,
@@ -340,8 +311,8 @@ export class Entry<T> {
 	}
 }
 
-// Every key that has been asked for, by its hash. An entry stays for the life
-// of the page unless whoever showed it last said to forget it unshown
+// Every key that has been named, by its hash. An entry stays for the life of
+// the page: a key forgotten unshown is emptied, not taken out
 const entries = new Map<string, Entry<unknown>>();
 
 /** The entry of `key`, made when it is first asked for */
@@ -349,13 +320,13 @@ export function entryFor<T>(key: QueryKey): Entry<T> {
 	const hash = hashKey(key);
 	let entry = entries.get(hash);
 	if (!entry) {
-		entry = new Entry<unknown>(key, hash);
+		entry = new Entry<unknown>(key);
 		entries.set(hash, entry);
 	}
 	return entry as Entry<T>;
 }
 
-/** Every entry there is, for whoever empties those of its own (a Web3Query's arguments) */
+/** Every entry there is: the tests empty them between one test and the next, as nothing in the app does */
 export function allEntries(): Entry<unknown>[] {
 	return [...entries.values()];
 }

@@ -577,43 +577,6 @@ describe('Wallet Connection Integration', () => {
 		});
 	});
 
-	// Stores that hold one account's data clear it through this; a network
-	// switch keeps the account, and what the app reads for it comes from the
-	// configured chain anyway
-	describe('account change subscribers', () => {
-		it('are called on connect, switch and disconnect, but not on a network switch', async () => {
-			vi.resetModules();
-			const wallet = await loadWallet();
-			const onAccountChange = vi.fn();
-			wallet.onAccountChange(onAccountChange);
-
-			simulateWalletConnect('0x1111111111111111111111111111111111111111');
-			expect(onAccountChange).toHaveBeenCalledTimes(1);
-
-			mockAccountState.current = { ...mockAccountState.current, chainId: 137 };
-			accountCallbacks.forEach((cb) => cb(mockAccountState.current));
-			simulateConnecting();
-			expect(onAccountChange).toHaveBeenCalledTimes(1);
-
-			simulateWalletConnect('0x2222222222222222222222222222222222222222');
-			expect(onAccountChange).toHaveBeenCalledTimes(2);
-
-			simulateWalletDisconnect();
-			expect(onAccountChange).toHaveBeenCalledTimes(3);
-		});
-
-		it('see the new address when called', async () => {
-			vi.resetModules();
-			const wallet = await loadWallet();
-			const seen: (string | undefined)[] = [];
-			wallet.onAccountChange(() => seen.push(wallet.address));
-
-			simulateWalletConnect('0x1111111111111111111111111111111111111111');
-
-			expect(seen).toEqual(['0x1111111111111111111111111111111111111111']);
-		});
-	});
-
 	describe('Derived State', () => {
 		it('correctly formats short address', async () => {
 			vi.resetModules();

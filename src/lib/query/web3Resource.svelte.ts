@@ -1,10 +1,10 @@
 // A component's value: read for the component's inputs, made while the
 // component initialises and gone with it. It reads whenever the inputs name
 // another key, after a failure until a read lands, and after a transaction
-// that changes it. A store's value is a Web3Query.
+// that changes it. A value a store holds is a Web3Value.
 
 import { untrack } from 'svelte';
-import { QueryCore } from './core.svelte.js';
+import { entryFor, hashKey, type Entry, type Holder } from './cache.svelte.js';
 import type { KeyedRead } from './web3Value.svelte.js';
 import { onInvalidate, type DataTag } from './invalidation.js';
 import { INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
@@ -68,24 +68,36 @@ export interface Web3ResourceOptions<T> {
  *       source: () => (amount > 0n ? { key: ['fee', amount], read: () => predictFee(amount) } : null)
  *     });
  */
-export class Web3Resource<T> extends QueryCore<T> {
+export class Web3Resource<T> implements Holder {
 	// A read waits for the inputs to stop changing
 	#waiting = $state(false);
 	#wait: ReturnType<typeof setTimeout> | undefined;
 	readonly #options: Web3ResourceOptions<T>;
 	readonly #wanted = $derived.by(() => this.#options.source());
 
+	// The entry of the key being read, and what was asked of it; null when
+	// nothing is
+	#entry = $state.raw<Entry<T> | null>(null);
+	#target: KeyedRead<T> | null = null;
+	#hash: string | null = null;
+	// The last value of the previous key, shown until the new key's entry
+	// changes hands: a read of it settles, or it is emptied
+	#carry = $state.raw<{ value: T; settles: number } | null>(null);
+
+	/** When `current` was read */
+	readonly updatedAt = $derived.by(() => {
+		const at = this.#entry?.updatedAt;
+		return at ? new Date(at) : null;
+	});
+
+	/** Its failure is read again on its own: nothing else would read it (Holder) */
+	readonly retry = true;
+
 	constructor(options: Web3ResourceOptions<T>) {
-		super({
-			label: options.label,
-			retry: true,
-			keepWhileLoading: options.keepWhileLoading,
-			structuralSharing: false
-		});
 		this.#options = options;
 		$effect(() => () => {
 			this.#stopWaiting();
-			this.destroy();
+			this.#select(null);
 		});
 		$effect(() => void this.#follow(this.#wanted));
 		const tags = options.invalidatedBy;
@@ -93,9 +105,32 @@ export class Web3Resource<T> extends QueryCore<T> {
 		if (options.quoteBound) $effect(() => onInvalidate('quotes', () => this.#dropTerms()));
 	}
 
+	/** The value of the key being read; null until one lands */
+	get current(): T | null {
+		const entry = this.#entry;
+		if (!entry) return null;
+		if (entry.value !== undefined) return entry.value;
+		const carry = this.#carry;
+		return carry && carry.settles === entry.settles && !entry.failure ? carry.value : null;
+	}
+
+	/**
+	 * Why the latest read that settled failed, kept while the next one runs,
+	 * so a value whose read keeps failing shows its failure between reads too.
+	 * Null once a read lands, and for another key.
+	 */
+	get error(): Error | null {
+		return this.#entry?.failure ?? null;
+	}
+
 	/** A read is in progress, or waits for the inputs to stop changing */
-	override get loading(): boolean {
-		return super.loading || this.#waiting;
+	get loading(): boolean {
+		return (this.#entry?.loading ?? false) || this.#waiting;
+	}
+
+	/** The retry of a failure that stands (Holder) */
+	askAgain(): void {
+		void this.#read();
 	}
 
 	/**
@@ -114,7 +149,7 @@ export class Web3Resource<T> extends QueryCore<T> {
 	#bringUpToDate(): Promise<unknown> {
 		return untrack(() => {
 			if (this.#follow(this.#wanted) || this.#waiting) return Promise.resolve();
-			return this.read();
+			return this.#read();
 		});
 	}
 
@@ -122,26 +157,58 @@ export class Web3Resource<T> extends QueryCore<T> {
 	// land, which nobody waits for (txContext doesn't). A read that waits for
 	// typing to stop reads on its own
 	#dropTerms() {
-		this.drop();
+		untrack(() => {
+			this.#carry = null;
+			this.#entry?.reset();
+		});
 		this.refresh();
 	}
 
 	// Reads what the inputs name from now on, and on a new key reads it, or
 	// waits for typing to stop. Says whether the key changed
 	#follow(wanted: KeyedRead<T> | null): boolean {
-		const changed = this.select(
-			wanted && {
-				key: wanted.key,
-				read: (previous, context) => wanted.read(previous, context),
-				forgetUnshown: this.#options.forgetUnshown
-			}
-		);
+		const changed = this.#select(wanted);
 		if (changed) this.#stopWaiting();
 		if (wanted && changed) {
 			if (this.#options.debounce) this.#readAfter(INPUT_DEBOUNCE_MS);
-			else void this.read();
+			else void this.#read();
 		}
 		return changed;
+	}
+
+	// Shows this key from now on: its value, if held, at once, and nothing is
+	// read until asked. Null shows nothing. Says whether the key changed: the
+	// same key again is the same value, whatever objects it was rebuilt from
+	#select(wanted: KeyedRead<T> | null): boolean {
+		return untrack(() => {
+			const hash = wanted && hashKey(wanted.key);
+			this.#target = wanted;
+			if (hash === this.#hash) return false;
+			const held = this.current;
+			const previous = this.#entry;
+			const entry = wanted && entryFor<T>(wanted.key);
+			this.#carry =
+				this.#options.keepWhileLoading && entry && held !== null
+					? { value: held, settles: entry.settles }
+					: null;
+			this.#hash = hash;
+			this.#entry = entry;
+			entry?.hold(this);
+			previous?.leave(this, this.#options.forgetUnshown ?? false);
+			return true;
+		});
+	}
+
+	// Read now, or join the read in progress, by the cache's rules. Untracked,
+	// so an effect that calls it subscribes to nothing the read takes (a debt
+	// read inside it). Never rejects
+	#read(): Promise<unknown> {
+		return untrack(() => {
+			const target = this.#target;
+			const entry = this.#entry;
+			if (!target || !entry) return Promise.resolve();
+			return entry.ask({ read: target.read, label: this.#options.label, share: false });
+		});
 	}
 
 	// Read once `ms` have passed with no other key selected: a value read for what is typed
@@ -151,7 +218,7 @@ export class Web3Resource<T> extends QueryCore<T> {
 		this.#wait = setTimeout(() => {
 			this.#wait = undefined;
 			this.#waiting = false;
-			void this.read();
+			void this.#read();
 		}, ms);
 	}
 

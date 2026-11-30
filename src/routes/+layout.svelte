@@ -3,14 +3,7 @@
 	import { AppShell, FramedNotice } from '#lib/components/layout/index.js';
 	import { onMount } from 'svelte';
 	import { isFramed } from '#lib/utils/frame.js';
-	import {
-		wallet,
-		rpcHealth,
-		chainHead,
-		dataSources,
-		governance,
-		watchAccountData
-	} from '#lib/stores/index.js';
+	import { wallet, rpcHealth, chainHead, dataSources, governance } from '#lib/stores/index.js';
 
 	let { children } = $props();
 
@@ -33,15 +26,11 @@
 		// A stored RPC for another chain or far behind is dropped, and the page reloads
 		dataSources.verifyStoredRpc();
 		const stopGovClock = governance.startClock(); // once a block, so voting power and the epoch countdown follow the chain
-		// Drop the previous account's loans, deposits and stake on a switch or
-		// disconnect, before any page shows them for the new one
-		const stopAccountData = watchAccountData();
 
 		return () => {
 			stopRpcHealth();
 			stopChainHead();
 			stopGovClock();
-			stopAccountData();
 		};
 	});
 </script>

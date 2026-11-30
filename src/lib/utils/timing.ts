@@ -22,7 +22,7 @@ export const SLOW_REFRESH_MS = 5 * BLOCK_TIME_MS;
 export const NETWORK_TIMEOUT_MS = 10_000;
 
 /**
- * How long a read (a Web3Query's or a Web3Resource's) gets before it counts
+ * How long a read (a Web3Value's or a Web3Resource's) gets before it counts
  * as failed. A read is a few requests, some in turn, each with
  * NETWORK_TIMEOUT_MS; the longest is about a dozen (a large branch's
  * redeemable troves, page by page). This is for a read that never settles,

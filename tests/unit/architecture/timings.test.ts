@@ -46,10 +46,11 @@ const NUMBER = /^\d[\d_]*(\.\d+)?$/;
 const TIMER_CALL = /\b(?:setTimeout|setInterval|poll)\s*\(/g;
 const NUMBER_IN_PLACE = [
 	/\bAbortSignal\.timeout\(\s*\d/g,
-	/\b(?:keepFresh|keepLiveFresh|startAutoRefresh|startClock|watch)\(\s*\d/g,
+	/\b(?:startAutoRefresh|startClock|watch)\(\s*\d/g,
 	// a parameter's default or an option: intervalMs = 30000, timeoutMs: 20
 	/\b[a-z]\w*Ms\s*[=:]\s*\d/g,
-	/\b(?:timeout|debounce)\s*:\s*\d/g
+	// an option: timeout: 20, every: 12000, freshFor: 60000
+	/\b(?:timeout|debounce|every|freshFor)\s*:\s*\d/g
 ];
 
 /** The lines of `source` that pass a bare number of milliseconds */
@@ -76,7 +77,8 @@ describe('bareDelays (the scan itself)', () => {
 
 	it('finds one passed to a period, a timeout, a default or an option', () => {
 		expect(bareDelays('prices.startAutoRefresh(30000);')).toEqual([1]);
-		expect(bareDelays('query.keepFresh(60_000)')).toEqual([1]);
+		expect(bareDelays("new Web3Value({ label: 'x', source, every: 60_000 })")).toEqual([1]);
+		expect(bareDelays('{ source, freshFor: 5000 }')).toEqual([1]);
 		expect(bareDelays('signal: AbortSignal.timeout(10_000)')).toEqual([1]);
 		expect(bareDelays('startAutoRefresh(intervalMs = 10000) {')).toEqual([1]);
 		expect(bareDelays('fetchJson(url, { timeoutMs: 20 })')).toEqual([1]);

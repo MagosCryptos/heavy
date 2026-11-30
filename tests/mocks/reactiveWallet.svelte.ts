@@ -15,7 +15,6 @@ export function createReactiveWallet(initial?: `0x${string}`) {
 		},
 		chainId: 1,
 		connect: () => {},
-		onContextChange: () => () => {},
-		onAccountChange: () => () => {}
+		onContextChange: () => () => {}
 	};
 }

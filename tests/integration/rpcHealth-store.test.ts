@@ -152,19 +152,16 @@ describe('RpcHealthStore Integration', () => {
 
 			const pendingA = rpcHealth.checkRpcHealth();
 			const pendingB = rpcHealth.checkRpcHealth();
-			let aEnded = false;
-			void pendingA.then(() => (aEnded = true));
 
 			rejectA(new Error('down'));
-			await vi.advanceTimersByTimeAsync(0);
+			await pendingA;
 			expect(rpcHealth.isDown).toBe(false);
+			expect(rpcHealth.error).toBeNull();
 			expect(rpcHealth.loading).toBe(true);
-			// Its caller waits for the check that overtook it
-			expect(aEnded).toBe(false);
 
 			resolveB(5n);
 			await pendingB;
-			await pendingA;
+			expect(rpcHealth.loading).toBe(false);
 			expect(rpcHealth.lastBlockNumber).toBe(5n);
 			expect(rpcHealth.isDown).toBe(false);
 		});

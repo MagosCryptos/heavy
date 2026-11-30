@@ -154,7 +154,6 @@ beforeEach(async () => {
 			// page shows what it answers, for the stake it was given
 			totalStake: { lqty: 40n * WAD, offset: 0n },
 			votingPowerShareOf: vi.fn(() => 0.25),
-			ensureTotalStakeLoaded: vi.fn(),
 			refreshUserState: vi.fn()
 		}
 	};

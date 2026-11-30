@@ -1,12 +1,22 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { invalidate, Web3Query } from '#lib/query/index.js';
-import { emptyCache } from '../../mocks/queryCache.js';
+import { flushSync } from 'svelte';
+import { invalidate, Web3Value, type KeyedRead } from '#lib/query/index.js';
+import { emptyCache, emptyKey } from '../../mocks/queryCache.js';
+import { show } from '../../mocks/show.svelte.js';
 import { READ_TIMEOUT_MS } from '#lib/utils/timing.js';
 import { settled } from '../../mocks/settled.js';
 
 let keys = 0;
 
-describe('the rules both kinds share', () => {
+/** A value read under a key of its own, with the key */
+function keyed<T>(read: KeyedRead<T>['read'], options: { every?: number } = {}) {
+	const named = { key: ['test', keys++], read };
+	const value = new Web3Value<T>({ label: 'read test value', source: () => named, ...options });
+	return Object.assign(value, { key: named.key });
+}
+
+// What an ask of a key does, whichever kind of value asks (cache.svelte.ts)
+describe('the rules of a key', () => {
 	let errorSpy: ReturnType<typeof vi.spyOn>;
 
 	beforeEach(() => {
@@ -24,7 +34,7 @@ describe('the rules both kinds share', () => {
 		const older = Promise.withResolvers<number>();
 		const newer = Promise.withResolvers<number>();
 		const read = vi.fn().mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
-		const query = new Web3Query<number>({ label: 'read test value', key: ['test', keys++], read });
+		const query = keyed<number>(read);
 		query.refresh();
 
 		await invalidate([]);
@@ -48,7 +58,7 @@ describe('the rules both kinds share', () => {
 			reads.push(started);
 			return started.promise;
 		});
-		const query = new Web3Query<string>({ label: 'read test value', key: ['test', keys++], read });
+		const query = keyed<string>(read);
 		const first = query.freshValue();
 		reads[0]!.resolve('before');
 		await first;
@@ -68,21 +78,23 @@ describe('the rules both kinds share', () => {
 	// The failure shown is the key's own, also while someone else reads it
 	it('shows no failure of the key it left while the key it turned to is read by another', async () => {
 		const pending = Promise.withResolvers<string>();
-		const key = ['test', keys++];
-		const options = {
+		const id = keys++;
+		const named = (name: string) => ({
+			key: ['test', id, name],
+			read: () => (name === 'down' ? Promise.reject(new Error('rpc down')) : pending.promise)
+		});
+		const input = $state({ name: 'down' });
+		const query = new Web3Value<string>({
 			label: 'read test value',
-			key,
-			argKey: (name: string) => name,
-			read: (_previous: string | null, name: string) =>
-				name === 'down' ? Promise.reject(new Error('rpc down')) : pending.promise
-		};
-		const query = new Web3Query<string, string>(options);
-		const other = new Web3Query<string, string>(options);
-		await query.freshValue('down').catch(() => {});
+			source: () => named(input.name)
+		});
+		const other = new Web3Value<string>({ label: 'read test value', source: () => named('up') });
+		await query.freshValue().catch(() => {});
 		expect(query.error?.message).toBe('rpc down');
 
-		other.refresh('up');
-		query.ensureLoaded('up');
+		other.refresh();
+		input.name = 'up';
+		flushSync();
 
 		expect(query.loading).toBe(true);
 		expect(query.error).toBeNull();
@@ -95,15 +107,11 @@ describe('the rules both kinds share', () => {
 	describe('the signal', () => {
 		function heeding() {
 			const signals: AbortSignal[] = [];
-			const read = vi.fn((_previous: number | null, _arg: never, { signal }) => {
+			const read = vi.fn<KeyedRead<number>['read']>((_previous, { signal }) => {
 				signals.push(signal);
 				return new Promise<number>(() => {});
 			});
-			const query = new Web3Query<number>({
-				label: 'read test value',
-				key: ['test', keys++],
-				read
-			});
+			const query = keyed<number>(read);
 			return { query, signals };
 		}
 
@@ -120,11 +128,11 @@ describe('the rules both kinds share', () => {
 			expect(signals[1]!.aborted).toBe(false);
 		});
 
-		it('is aborted when the value is forgotten', () => {
+		it('is aborted when the key is emptied', () => {
 			const { query, signals } = heeding();
 			query.refresh();
 
-			query.forget();
+			emptyKey(query.key);
 
 			expect(signals[0]!.aborted).toBe(true);
 		});
@@ -154,11 +162,7 @@ describe('the rules both kinds share', () => {
 				.fn()
 				.mockReturnValueOnce(new Promise<number>(() => {}))
 				.mockResolvedValueOnce(2);
-			const query = new Web3Query<number>({
-				label: 'read test value',
-				key: ['test', keys++],
-				read
-			});
+			const query = keyed<number>(read);
 			query.refresh();
 
 			await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS - 1);
@@ -178,12 +182,8 @@ describe('the rules both kinds share', () => {
 				.fn()
 				.mockReturnValueOnce(new Promise<number>(() => {}))
 				.mockResolvedValue(3);
-			const query = new Web3Query<number>({
-				label: 'read test value',
-				key: ['test', keys++],
-				read
-			});
-			const stop = query.keepFresh(1000);
+			const query = keyed<number>(read, { every: 1000 });
+			const stop = show(() => query.current);
 
 			await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS - 1000);
 			expect(read).toHaveBeenCalledTimes(1);
@@ -197,11 +197,7 @@ describe('the rules both kinds share', () => {
 		it('leaves no deadline behind for a read it replaced', async () => {
 			const never = new Promise<number>(() => {});
 			const read = vi.fn().mockReturnValueOnce(never).mockResolvedValueOnce(2);
-			const query = new Web3Query<number>({
-				label: 'read test value',
-				key: ['test', keys++],
-				read
-			});
+			const query = keyed<number>(read);
 			const before = vi.getTimerCount();
 			query.refresh();
 			await invalidate([]);
@@ -212,11 +208,7 @@ describe('the rules both kinds share', () => {
 		});
 
 		it('leaves no deadline behind once a read has landed', async () => {
-			const query = new Web3Query<number>({
-				label: 'read test value',
-				key: ['test', keys++],
-				read: () => Promise.resolve(1)
-			});
+			const query = keyed<number>(() => Promise.resolve(1));
 			const before = vi.getTimerCount();
 			await query.freshValue();
 

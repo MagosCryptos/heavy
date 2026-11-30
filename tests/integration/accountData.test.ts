@@ -109,15 +109,11 @@ const B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
 async function loadStoresFor(address: `0x${string}`) {
 	const stores = await import('#lib/stores/index.js');
 	await stores.wallet.start();
-	const stopWatching = stores.watchAccountData();
 	switchTo(address);
 	// A page shows the account's stake, which is what reads it
 	const { show } = await import('../mocks/show.svelte.js');
 	const stopShowing = show(() => stores.governance.userState);
-	const stop = () => {
-		stopShowing();
-		stopWatching();
-	};
+	const stop = stopShowing;
 
 	// A's data, as the pages would have loaded it
 	readGovernanceUserState.mockResolvedValue({
@@ -152,7 +148,7 @@ async function loadStoresFor(address: `0x${string}`) {
 	// A read of the deposits is under way
 	readEarnPositions.mockReturnValue(new Promise(() => {}));
 	stores.positions.refresh();
-	stores.troves.refresh(address);
+	stores.troves.refresh();
 	// Everything is A's, so a test that sees it gone saw it dropped
 	expect(stores.positions.earnPositions).toHaveLength(1);
 	// Read again, with A's deposits on screen: not a spinner's loading, but

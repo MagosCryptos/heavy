@@ -28,20 +28,6 @@
 	const showSbold = isSboldEnabled();
 	const showYbold = isYboldEnabled();
 
-	// Fetch user positions when wallet connects
-	$effect(() => {
-		if (wallet.isConnected && wallet.address) {
-			troves.refresh(wallet.address);
-		} else {
-			troves.clear();
-		}
-	});
-
-	// and their figures once a block while the cards show them
-	$effect(() => {
-		if (wallet.address) return troves.keepLiveFresh();
-	});
-
 	// Map troves to borrow position cards. Without a price, LTV and risk show
 	// as unknown rather than as 0% and a guess.
 	const borrowPositionCards = $derived(
@@ -90,8 +76,7 @@
 	);
 
 	function retryPositions() {
-		if (!wallet.address) return;
-		if (troves.error) troves.refresh(wallet.address);
+		if (troves.error) troves.refresh();
 		if (positions.earnError) positions.refresh();
 	}
 

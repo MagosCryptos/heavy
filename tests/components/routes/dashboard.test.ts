@@ -52,8 +52,6 @@ let yboldOn = false;
 let sbold: Record<string, unknown> = {};
 let airdropOn = false;
 let fetchAirdropVaults: ReturnType<typeof vi.fn>;
-let stopWatching: ReturnType<typeof vi.fn<() => void>>;
-let keepLiveFresh: ReturnType<typeof vi.fn<() => () => void>>;
 let earnPositions: EarnPosition[] = [];
 let cleanup: (() => void) | null = null;
 
@@ -110,8 +108,6 @@ beforeEach(() => {
 
 	figuresLoading = false;
 	bracketsLoading = false;
-	stopWatching = vi.fn<() => void>();
-	keepLiveFresh = vi.fn<() => () => void>(() => stopWatching);
 	earnPositions = [];
 
 	airdropOn = false;
@@ -173,9 +169,7 @@ beforeEach(() => {
 					},
 					addTrove: vi.fn(),
 					loading: false,
-					refresh: vi.fn(),
-					keepLiveFresh: () => keepLiveFresh(),
-					clear: vi.fn()
+					refresh: vi.fn()
 				},
 				protocolStats: {
 					get figuresLoading() {
@@ -359,21 +353,6 @@ describe('dashboard deposit cards', () => {
 });
 
 describe('dashboard loan cards', () => {
-	// A redemption or liquidation by someone else stayed off the cards until
-	// the page was left
-	it(
-		'reads the loans’ figures again once a block while it shows them, and stops when it is left',
-		async () => {
-			await mountPage();
-			expect(keepLiveFresh).toHaveBeenCalledTimes(1);
-			expect(stopWatching).not.toHaveBeenCalled();
-
-			cleanup?.();
-			expect(stopWatching).toHaveBeenCalledTimes(1);
-		},
-		MOUNT_TEST_TIMEOUT
-	);
-
 	it(
 		'shows LTV and risk as unknown without a price',
 		async () => {

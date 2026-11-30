@@ -203,7 +203,6 @@ export class Web3Value<T> implements Holder {
 			if (!wanted || !entry) return Promise.resolve<Outcome<T>>({ status: 'dropped' });
 			return entry.ask({
 				read: wanted.read,
-				input: undefined,
 				label: this.#options.label,
 				share: true
 			});

@@ -190,18 +190,15 @@ const A_ANSWERS: Record<string, unknown> = {
 async function startReadsFor(address: `0x${string}`) {
 	const stores = await import('#lib/stores/index.js');
 	await stores.wallet.start();
-	const stopWatching = stores.watchAccountData();
 	switchTo(address);
-	// A page shows the account's stake, which is what reads it, once the
-	// initiatives it is asked about are listed
+	// A page shows the account's stake and loans, which is what reads them:
+	// the stake once the initiatives it is asked about are listed, the loans'
+	// live figures once they are
 	const { show } = await import('../mocks/show.svelte.js');
-	const stopShowing = show(() => stores.governance.userState);
-	const stop = () => {
-		stopShowing();
-		stopWatching();
-	};
+	const stopShowing = show(() => [stores.governance.userState, stores.troves.troves]);
+	const stop = stopShowing;
 
-	stores.troves.refresh(address);
+	stores.troves.refresh();
 	stores.positions.refresh();
 	stores.sbold.refresh();
 	stores.legacy.refresh();
@@ -215,7 +212,6 @@ type Stores = Awaited<ReturnType<typeof startReadsFor>>;
 function expectNothingOfA(stores: Stores) {
 	expect(stores.troves.troves).toEqual([]);
 	expect(stores.troves.reads).toEqual({});
-	expect(stores.troves.loading).toBe(false);
 	expect(stores.positions.earnPositions).toEqual([]);
 	expect(stores.positions.earnLoading).toBe(false);
 	expect(stores.sbold.position).toBe(null);
@@ -243,6 +239,7 @@ describe("an account's reads that land after it's gone", () => {
 		await settled();
 
 		expectNothingOfA(stores);
+		expect(stores.troves.loading).toBe(false);
 		// Nothing went on to read A's loans on the chain
 		expect(held.live).toBeUndefined();
 		stores.stop();
@@ -256,6 +253,8 @@ describe("an account's reads that land after it's gone", () => {
 		await settled();
 
 		expectNothingOfA(stores);
+		// The page shows B's loans now, and what answered was asked for A
+		expect(stores.troves.loading).toBe(true);
 		stores.stop();
 	});
 

@@ -57,26 +57,12 @@ class WalletStore {
 	// dependency one-way (transactions -> stores) with no import cycle.
 	#contextChangeCallbacks = new Set<() => void>();
 
-	// Subscribers notified when the account changes, disconnects included, but
-	// not on a network switch: what the app reads per account comes from the
-	// configured chain, whatever network the wallet is on.
-	#accountChangeCallbacks = new Set<() => void>();
-
 	/**
 	 * Subscribe to signer/network changes. Returns an unsubscribe function.
 	 */
 	onContextChange(callback: () => void): () => void {
 		this.#contextChangeCallbacks.add(callback);
 		return () => this.#contextChangeCallbacks.delete(callback);
-	}
-
-	/**
-	 * Subscribe to account changes, called before any effect sees the new
-	 * address. Returns an unsubscribe function.
-	 */
-	onAccountChange(callback: () => void): () => void {
-		this.#accountChangeCallbacks.add(callback);
-		return () => this.#accountChangeCallbacks.delete(callback);
 	}
 
 	// The wallet stack (AppKit and its wagmi config), loaded on first use
@@ -143,9 +129,6 @@ class WalletStore {
 
 		if (signerChanged) {
 			for (const callback of this.#contextChangeCallbacks) callback();
-		}
-		if (accountChanged) {
-			for (const callback of this.#accountChangeCallbacks) callback();
 		}
 	}
 

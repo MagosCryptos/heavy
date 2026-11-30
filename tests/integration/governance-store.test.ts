@@ -1333,10 +1333,8 @@ describe('GovernanceStore Integration', () => {
 			expect(governance.initiativeBribes[INITIATIVE_1]?.boldAmount).toBe(5n);
 		});
 
-		// Each Web3Query shows the read it was last asked for, and refresh()
-		// awaits several rounds before it asks for the user state: a slow
-		// refresh(A) would ask for it *after* refresh(B) had finished, and A's
-		// stake would be shown for B.
+		// The stake is read for the account in its key: A's read, however slow
+		// the reads before it, lands under A's key and is never shown for B.
 		it('a slow earlier refresh reads nothing more and fetches no user state after a newer one', async () => {
 			const { governance } = await import('#lib/stores/account/governance.svelte.js');
 			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockResolvedValue({

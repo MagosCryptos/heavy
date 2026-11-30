@@ -23,10 +23,40 @@ function subgraphTrove(troveId: string) {
 
 let mockGraphQuery: ReturnType<typeof vi.fn>;
 
+// The wallet store, with an address the store's sources track: made after
+// each reset of the modules, with the Svelte the store is loaded with
+let wallet: { address: string | undefined };
+const stops: (() => void)[] = [];
+
+/** The store, with a page that shows the connected account's loans, as the dashboard does */
+async function load() {
+	const { troves } = await import('#lib/stores/account/troves.svelte.js');
+	const { show } = await import('../../mocks/show.svelte.js');
+	const { flushSync } = await import('svelte');
+	stops.push(show(() => [troves.troves, troves.error]));
+	return {
+		troves,
+		/** The wallet connects as `account`, switches to it, or (undefined) disconnects */
+		connect(account: string | undefined) {
+			wallet.address = account;
+			flushSync();
+		}
+	};
+}
+
 describe('TrovesStore account switching', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
 		vi.resetModules();
+		const { createReactiveState } = await import('../../mocks/reactiveState.svelte.js');
+		wallet = createReactiveState<{ address: string | undefined }>({ address: undefined });
+		vi.doMock('#lib/stores/account/wallet.svelte.js', () => ({
+			wallet: {
+				get address() {
+					return wallet.address;
+				}
+			}
+		}));
 
 		mockGraphQuery = vi.fn();
 
@@ -59,6 +89,8 @@ describe('TrovesStore account switching', () => {
 	});
 
 	afterEach(() => {
+		stops.splice(0).forEach((stop) => stop());
+		vi.doUnmock('#lib/stores/account/wallet.svelte.js');
 		vi.doUnmock('#lib/internals/graphql/index.js');
 		vi.doUnmock('#lib/internals/troves/troveData.js');
 		vi.doUnmock('#lib/stores/protocol/prices.svelte.js');
@@ -67,10 +99,10 @@ describe('TrovesStore account switching', () => {
 	});
 
 	it("drops the previous account's troves before the new query resolves", async () => {
-		const { troves } = await import('#lib/stores/account/troves.svelte.js');
+		const { troves, connect } = await load();
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
-		troves.refresh(ACCOUNT_A);
+		connect(ACCOUNT_A);
 		await settled();
 		expect(troves.troves).toHaveLength(1);
 
@@ -82,7 +114,7 @@ describe('TrovesStore account switching', () => {
 				resolveB = resolve;
 			})
 		);
-		troves.refresh(ACCOUNT_B);
+		connect(ACCOUNT_B);
 
 		expect(troves.troves).toHaveLength(0);
 
@@ -92,15 +124,15 @@ describe('TrovesStore account switching', () => {
 	});
 
 	it("leaves no troves behind when the new account's fetch fails", async () => {
-		const { troves } = await import('#lib/stores/account/troves.svelte.js');
+		const { troves, connect } = await load();
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
-		troves.refresh(ACCOUNT_A);
+		connect(ACCOUNT_A);
 		await settled();
 		expect(troves.troves).toHaveLength(1);
 
 		mockGraphQuery.mockRejectedValueOnce(new Error('subgraph down'));
-		troves.refresh(ACCOUNT_B);
+		connect(ACCOUNT_B);
 		await settled();
 
 		// The old failure mode: error set, previous account's loan still on screen
@@ -110,10 +142,10 @@ describe('TrovesStore account switching', () => {
 	});
 
 	it('does not blank a rendered position when refetching the same account', async () => {
-		const { troves } = await import('#lib/stores/account/troves.svelte.js');
+		const { troves, connect } = await load();
 
 		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
-		troves.refresh(ACCOUNT_A);
+		connect(ACCOUNT_A);
 		await settled();
 
 		let resolveAgain: (value: unknown) => void = () => {};
@@ -122,7 +154,9 @@ describe('TrovesStore account switching', () => {
 				resolveAgain = resolve;
 			})
 		);
-		troves.refresh(ACCOUNT_A.toLowerCase());
+		// The same account in another case, and the page's Retry
+		connect(ACCOUNT_A.toLowerCase());
+		troves.refresh();
 
 		expect(troves.troves).toHaveLength(1);
 
@@ -131,18 +165,18 @@ describe('TrovesStore account switching', () => {
 		expect(troves.troves).toHaveLength(1);
 	});
 
-	it('clear() forgets the borrower, so the next refresh starts empty', async () => {
-		const { troves } = await import('#lib/stores/account/troves.svelte.js');
+	it('shows none once the wallet disconnects, and the account’s own again when it comes back', async () => {
+		const { troves, connect } = await load();
 
-		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
-		troves.refresh(ACCOUNT_A);
+		mockGraphQuery.mockResolvedValue({ troves: [subgraphTrove('111')] });
+		connect(ACCOUNT_A);
 		await settled();
-		troves.clear();
+		connect(undefined);
 		expect(troves.troves).toHaveLength(0);
 
-		mockGraphQuery.mockResolvedValueOnce({ troves: [subgraphTrove('111')] });
-		troves.refresh(ACCOUNT_A);
-		await settled();
+		connect(ACCOUNT_A);
 		expect(troves.troves).toHaveLength(1);
+		await settled();
+		expect(mockGraphQuery).toHaveBeenCalledTimes(2);
 	});
 });

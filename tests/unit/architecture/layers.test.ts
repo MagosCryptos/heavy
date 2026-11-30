@@ -18,7 +18,8 @@ import { sources, specifiers } from './sources';
  * has a row of its own). `internals/protocol` holds the protocol's rules, and
  * the readers import it, never the reverse. `query` (how a value is read and
  * kept) sits right above `utils`, so a reader can share a read through a
- * Web3Query (`troves/branchFigures.ts`). `src/config` is a leaf nothing in it
+ * Web3Value (`troves/branchFigures.ts`), or say what key a value of its is
+ * held under (`earn/positions.ts`). `src/config` is a leaf nothing in it
  * imports from src/lib.
  */
 const MAY_IMPORT: Record<string, string[]> = {

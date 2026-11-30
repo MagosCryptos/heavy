@@ -1,5 +1,5 @@
 // A value its source pushes rather than the app reads: the chain head, over
-// the RPC's WebSocket. What a Web3Query does for a read this does for a
+// the RPC's WebSocket. What a Web3Value does for a read this does for a
 // subscription: a failure hides the value, is logged once a run, and is tried
 // again at `retryDelay` while the tab is visible; and since a socket can stay
 // open and push nothing (a browser's WebSocket can't tell a dead connection

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { everyBlock, Web3Query } from '#lib/query/index.js';
+import { everyBlock } from '#lib/query/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 describe('the block clock', () => {
@@ -39,23 +39,5 @@ describe('the block clock', () => {
 		expect(vi.getTimerCount()).toBe(before + 1);
 		other();
 		expect(vi.getTimerCount()).toBe(before);
-	});
-
-	it('reads a store value polled once a block on the same beat', async () => {
-		const tick = vi.fn();
-		const value = vi.fn(async () => 1);
-		const query = new Web3Query<number>({
-			key: ['blockClock test'],
-			read: value,
-			label: 'read test value'
-		});
-		watch(tick);
-		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
-		stops.push(query.keepFresh(BLOCK_TIME_MS));
-		expect(value).toHaveBeenCalledTimes(1);
-
-		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
-		expect(tick).toHaveBeenCalledTimes(1);
-		expect(value).toHaveBeenCalledTimes(2);
 	});
 });

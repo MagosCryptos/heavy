@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { hashKey } from '#lib/query/cache.svelte.js';
 import { emptyCache } from '../../mocks/queryCache.js';
-import { Web3Query } from '#lib/query/index.js';
+import { Web3Value } from '#lib/query/index.js';
 
 // The hash is the value's identity in the cache: two keys that hash the same
 // share one value, whatever each reader meant by its own
@@ -60,15 +60,13 @@ describe('hashKey', () => {
 	});
 
 	it('keeps the values of two keys that differ only in type apart', async () => {
-		const asBigint = new Web3Query<string>({
+		const asBigint = new Web3Value<string>({
 			label: 'read test value',
-			key: ['hashKey', 5n],
-			read: () => Promise.resolve('bigint')
+			source: () => ({ key: ['hashKey', 5n], read: () => Promise.resolve('bigint') })
 		});
-		const asString = new Web3Query<string>({
+		const asString = new Web3Value<string>({
 			label: 'read test value',
-			key: ['hashKey', '5n'],
-			read: () => Promise.resolve('string')
+			source: () => ({ key: ['hashKey', '5n'], read: () => Promise.resolve('string') })
 		});
 
 		await asBigint.freshValue();

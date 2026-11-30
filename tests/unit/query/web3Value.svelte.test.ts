@@ -379,6 +379,35 @@ describe('Web3Value', () => {
 			expect(value.current).toBeNull();
 		});
 
+		// A value keeps the entry of the key it names for as long as it names
+		// it: an entry taken out of the cache as it was forgotten left the value
+		// on one of its own, apart from whoever named the key next
+		it('still shares its key after another holder forgot it unshown', async () => {
+			const read = vi.fn(() => Promise.resolve({ rows: 1 }));
+			const shared = { key: ['test', keys++], read };
+			const kept = new Web3Value({ label: 'read test value', source: () => shared });
+			const forgetful = new Web3Value({
+				label: 'read test value',
+				source: () => shared,
+				forgetUnshown: true
+			});
+			void kept.current;
+			const leave = show(() => forgetful.current);
+			await tick();
+			leave();
+			await tick();
+			expect(kept.current).toBeNull();
+			read.mockClear();
+
+			const later = new Web3Value({ label: 'read test value', source: () => shared });
+			stops.push(show(() => [kept.current, later.current]));
+			await tick();
+
+			expect(read).toHaveBeenCalledTimes(1);
+			expect(kept.current).toBe(later.current);
+			expect(kept.current).toEqual({ rows: 1 });
+		});
+
 		it('keeps the object it holds when a read again brings an equal one', async () => {
 			const { value, shown } = create(() => Promise.resolve({ rows: [1n, 2n] }));
 			shown();
@@ -662,7 +691,7 @@ describe('Web3Value', () => {
 	});
 
 	// What a store read in turn (the initiatives, then their states) and guarded
-	// with a Web3Sequence: here the second names its key from what the first holds
+	// with a guard of its own: here the second names its key from what the first holds
 	describe('a value whose source reads another', () => {
 		function chain() {
 			const account = $state({ value: 'A' as string | null });

@@ -125,7 +125,6 @@ describe('/loan: what the layout takes from the URL and the loan', () => {
 						},
 						addTrove,
 						refresh: vi.fn(),
-						keepLiveFresh: () => () => {},
 						refreshLive: vi.fn()
 					},
 					prices: { getPrice: () => 3000, isStale: () => false },

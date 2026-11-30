@@ -185,20 +185,6 @@ export class LoanScreen implements LoanContext {
 	constructor(url: () => { searchParams: { get(name: string): string | null }; pathname: string }) {
 		this.#url = url;
 
-		// The loan page can be entered directly (deep link / reload), so the
-		// trove store may be empty — the dashboard is the only other place that
-		// fills it. Fetch for the connected account so real positions load
-		// instead of falling through to the placeholder.
-		$effect(() => {
-			if (wallet.address) troves.refresh(wallet.address);
-		});
-
-		// and its figures once a block while the loan is on screen, so one
-		// redeemed or liquidated meanwhile doesn't show as it was
-		$effect(() => {
-			if (wallet.address) return troves.keepLiveFresh();
-		});
-
 		// While the list comes from the chain, a loan the link names that the
 		// chain's listing missed is looked up by its id; addTrove adds it only
 		// if the account holds it
@@ -225,7 +211,7 @@ export class LoanScreen implements LoanContext {
 
 	/** Load the account's loans again, after a failed read */
 	retryTroves() {
-		if (wallet.address) troves.refresh(wallet.address);
+		troves.refresh();
 	}
 
 	retryLeverable() {

@@ -162,7 +162,6 @@ describe('/loan: which loan it shows', () => {
 						activeTroves: [openReth],
 						loading: false,
 						refresh: vi.fn(),
-						keepLiveFresh: () => () => {},
 						refreshLive
 					},
 					prices: { getPrice: () => 3000, isStale: () => priceIsStale },
@@ -215,8 +214,7 @@ describe('/loan: which loan it shows', () => {
 							activeTroves: [],
 							loading: false,
 							error: new Error('subgraph unavailable'),
-							refresh,
-							keepLiveFresh: () => () => {}
+							refresh
 						},
 						prices: { getPrice: () => 3000, isStale: () => priceIsStale },
 						shutdown: { isBranchShutdown: () => false },
@@ -235,7 +233,7 @@ describe('/loan: which loan it shows', () => {
 			[...target.querySelectorAll('button')]
 				.find((b) => b.textContent?.trim() === 'Retry')!
 				.click();
-			expect(refresh).toHaveBeenCalledWith('0x1111111111111111111111111111111111111111');
+			expect(refresh).toHaveBeenCalledTimes(1);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -714,7 +712,6 @@ describe('/loan: loans listed from the chain', () => {
 						source: 'chain',
 						unlistedCount: 1,
 						refresh: vi.fn(),
-						keepLiveFresh: () => () => {},
 						addTrove
 					},
 					prices: { getPrice: () => 3000, isStale: () => priceIsStale },

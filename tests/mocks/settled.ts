@@ -1,4 +1,4 @@
-// A store's command (`refresh`, `ensureLoaded`, `keepFresh`'s first read)
+// A value's command (`refresh`), or a page coming to show it,
 // returns nothing, as it does for the page that calls it: a test waits for the
 // reads it started to land, whose mocked answers come within one turn of the
 // event loop, under fake timers or real ones.

@@ -16,7 +16,6 @@ export { shutdown } from './protocol/shutdown.svelte.js';
 export { subgraphHealth } from './sources/subgraphHealth.svelte.js';
 export { rpcHealth } from './sources/rpcHealth.svelte.js';
 export { chainHead } from './sources/chainHead.svelte.js';
-export { watchAccountData } from './account/accountData.js';
 export type { TroveLookup } from '#lib/internals/troves/lookup.js';
 export { dataSources } from './sources/dataSources.svelte.js';
 export { legacy } from './account/legacy.svelte.js';

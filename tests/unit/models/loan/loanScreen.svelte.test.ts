@@ -19,8 +19,6 @@ const world = $state({
 	price: 2000 as number | undefined
 });
 const refreshTroves = vi.fn();
-const stopWatching = vi.fn();
-const keepLiveFresh = vi.fn(() => stopWatching);
 const addTrove = vi.fn();
 const readSurplus = vi.fn();
 const readReceiver = vi.fn();
@@ -43,7 +41,6 @@ vi.mock('#lib/stores/index.js', () => ({
 			return world.loading;
 		},
 		refresh: (...args: unknown[]) => refreshTroves(...args),
-		keepLiveFresh: () => keepLiveFresh(),
 		addTrove: (...args: unknown[]) => addTrove(...args)
 	},
 	prices: { getPrice: () => world.price },
@@ -116,33 +113,6 @@ describe('LoanScreen', () => {
 
 			expect(screen.trove?.id).toBe('0:123');
 			expect(screen.view).toMatchObject({ branchId: 0, collateralSymbol: 'ETH', troveId: '123' });
-		});
-
-		// A redemption or liquidation by someone else stayed off screen until
-		// the page was left
-		it('reads the loan’s figures again once a block while it is on screen, and stops when it goes', () => {
-			create();
-			expect(keepLiveFresh).toHaveBeenCalledTimes(1);
-			expect(stopWatching).not.toHaveBeenCalled();
-
-			destroy?.();
-			destroy = undefined;
-			expect(stopWatching).toHaveBeenCalledTimes(1);
-		});
-
-		it('reads nothing again without a wallet', () => {
-			world.address = undefined;
-			create();
-			expect(keepLiveFresh).not.toHaveBeenCalled();
-		});
-
-		it('reads the whole account’s loans for the connected wallet, and again when it changes', () => {
-			create();
-			expect(refreshTroves).toHaveBeenLastCalledWith(ACCOUNT);
-
-			world.address = '0x2222222222222222222222222222222222222222';
-			flushSync();
-			expect(refreshTroves).toHaveBeenLastCalledWith('0x2222222222222222222222222222222222222222');
 		});
 
 		it('hands its children the last loan while they are unmounted, and an error before any', () => {
