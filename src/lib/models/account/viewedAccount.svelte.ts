@@ -27,6 +27,11 @@ async function readSurplus(account: Address) {
 	})).filter((s) => s.amount > 0n);
 }
 
+/** The account's stake, asked about no initiative: its votes are not shown */
+function readStake(account: Address) {
+	return readGovernanceUserState(account, []);
+}
+
 export function viewedAccount(account: () => Address | null) {
 	function forAccount<T>(name: string, read: (account: Address) => Promise<T>, enabled = true) {
 		const shown = account();
@@ -74,11 +79,19 @@ export function viewedAccount(account: () => Address | null) {
 		deposits,
 		stake: new Web3Value({
 			label: 'load LQTY stake',
-			source: () => forAccount('governanceStake', (a) => readGovernanceUserState(a, []))
+			read: readStake,
+			of: () => {
+				const shown = account();
+				return shown ? [shown] : null;
+			}
 		}),
 		rewards: new Web3Value({
 			label: 'load staking rewards',
-			source: () => forAccount('accountStakingRewards', readStakingRewards)
+			read: readStakingRewards,
+			of: () => {
+				const shown = account();
+				return shown ? [shown] : null;
+			}
 		}),
 		sboldPosition: new Web3Value({
 			label: 'load sBOLD deposit',

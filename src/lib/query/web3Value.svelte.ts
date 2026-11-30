@@ -18,7 +18,7 @@ import {
 	type QueryKey,
 	type ReadContext
 } from './cache.svelte.js';
-import { invalidationCount, onInvalidate, type DataTag } from './invalidation.js';
+import { DATA_TAGS, invalidationCount, onInvalidate, type DataTag } from './invalidation.js';
 import { everyBlock } from './blockClock.js';
 import { chainMoved } from './calls.js';
 import { config } from './config.js';
@@ -35,9 +35,60 @@ export interface KeyedRead<T> {
 	read: (previous: NoInfer<T> | null, context: ReadContext) => Promise<T>;
 }
 
-export interface Web3ValueOptions<T> {
+// What a reader's values are kept under: a name of its own that nobody
+// wrote, so no value made from a reader names a key
+const readers = new WeakMap<object, string>();
+let readersSeen = 0;
+
+function readerKey(read: object): string {
+	let key = readers.get(read);
+	if (key === undefined) {
+		key = `reader#${readersSeen++}`;
+		readers.set(read, key);
+	}
+	return key;
+}
+
+// Every transaction of the app's: a value made from a reader is read again
+// after any of them. `quotes` is no transaction (invalidation.ts)
+const ANY_TRANSACTION = DATA_TAGS.filter((tag) => tag !== 'quotes');
+
+/**
+ * What a reader made into a value is handed after its own arguments, for one
+ * that wants it: the last value read for the same arguments (null before the
+ * first), and the signal of this read (ReadContext). Called as a plain
+ * function, by a flow or another reader, it is handed neither.
+ */
+interface ReaderContext<T> extends ReadContext {
+	readonly previous: T | null;
+}
+
+/** A value is made from a reader and what it is called with (`read`, `of`), or, until every one is, from a `source` that names a key by hand */
+export interface Web3ValueOptions<T, Args extends readonly unknown[] = readonly unknown[]> {
 	/** What a failure is logged as, `Failed to <label>:`, and the message of an `error` that was not an Error */
 	label: string;
+	/**
+	 * A reader, with `of`: no key is named. The value is the reader's for the
+	 * arguments `of` returns, and every value made from the same reader and
+	 * arguments shares one read. It is read again once a block while shown and
+	 * after any transaction, unless it names a period of its own (a reader too
+	 * heavy for every block). What the reader asks of the chain is answered by
+	 * the call (calls.ts), so two readers that make the same call show the
+	 * same answer. The reader is the function a flow calls too.
+	 */
+	read?: (...args: Args) => Promise<T>;
+	/**
+	 * Tracked as a $derived is: what `read` is called with, or null with
+	 * nothing to read. Strings, numbers, bigints, booleans, nulls, and lists
+	 * and plain objects of them, since they are what the value is kept under.
+	 */
+	of?: () =>
+		| [
+				// The reader's own arguments: its parameters, less the context
+				// (`any`: whatever the reader's value is)
+				...(Args extends readonly [...infer Own, ReaderContext<any>] ? Own : Args)
+		  ]
+		| null;
 	/**
 	 * Tracked as a $derived is: reads its inputs and returns null (nothing to
 	 * read: the value is null) or the key that names them and the read. The
@@ -45,7 +96,7 @@ export interface Web3ValueOptions<T> {
 	 * were rebuilt (the loan, read once a block), and every value with the key
 	 * shares one read, so a key that two of them name comes from one function.
 	 */
-	source: () => KeyedRead<T> | null;
+	source?: () => KeyedRead<T> | null;
 	/**
 	 * Read again at this period while it is shown and the tab is visible (on
 	 * the block clock's beat for the block time). A figure that moves on its
@@ -109,16 +160,37 @@ export interface Web3ValueOptions<T> {
  * only while a page shows it, or in a component or a model of one, where it
  * is read for what the component holds.
  *
- *     #earn = new Web3Value({
- *       label: 'fetch earn positions',
- *       source: () => (wallet.address ? earnPositionsOf(wallet.address) : null),
- *       every: BLOCK_TIME_MS,
- *       invalidatedBy: 'earn'
+ *     #rewards = new Web3Value({
+ *       label: 'load staking rewards',
+ *       read: readStakingRewards,
+ *       of: () => (wallet.address ? [wallet.address] : null)
  *     });
  */
-export class Web3Value<T> implements Holder {
-	readonly #options: Web3ValueOptions<T>;
-	readonly #wanted = $derived.by(() => this.#options.source());
+// `any`: a value is passed around by what it holds, whatever its reader is called with
+export class Web3Value<T, Args extends readonly unknown[] = any> implements Holder {
+	readonly #options: Web3ValueOptions<T, Args>;
+	readonly #wanted = $derived.by((): KeyedRead<T> | null => {
+		const { source, read, of, label } = this.#options;
+		if (source) return source();
+		if (!read || !of) throw new Error(`Failed to ${label}: no reader to read it with`);
+		const args = of();
+		// The reader's own arguments, then the context: a reader that declares
+		// no such parameter never sees it
+		const withContext = read as unknown as (...args: unknown[]) => Promise<T>;
+		return (
+			args && {
+				key: [readerKey(read), args],
+				read: (previous, context) =>
+					withContext(...args, {
+						previous,
+						// As the reader takes it: one that never does is not stopped
+						get signal() {
+							return context.signal;
+						}
+					} satisfies ReaderContext<T>)
+			}
+		);
+	});
 	// The entry of the key named now; the same key again is the same entry
 	readonly #entry = $derived.by(() => {
 		const wanted = this.#wanted;
@@ -158,8 +230,13 @@ export class Web3Value<T> implements Holder {
 	#stopShowing: (() => void) | undefined;
 	#held: Entry<T> | null = null;
 
-	constructor(options: Web3ValueOptions<T>) {
+	constructor(options: Web3ValueOptions<T, Args>) {
 		this.#options = options;
+	}
+
+	// Its period: its own, or once a block for one made from a reader
+	get #every(): number | undefined {
+		return this.#options.every ?? (this.#options.read ? config.blockTimeMs : undefined);
 	}
 
 	/** The value of the key named now; null until one lands, and with nothing to read */
@@ -195,7 +272,7 @@ export class Web3Value<T> implements Holder {
 	 * with a period is read again at its period instead
 	 */
 	get retry(): boolean {
-		return this.#options.every === undefined;
+		return this.#every === undefined;
 	}
 
 	/** The retry of a failure that stands (Holder) */
@@ -263,7 +340,7 @@ export class Web3Value<T> implements Holder {
 				if (this.#showing++ === 0) this.#stopShowing = untrack(() => this.#show());
 				// The source, read by an effect: a value it reads (the list this
 				// one's key is made from) is shown for as long as this one is
-				void this.#options.source();
+				void (this.#options.source ?? this.#options.of)?.();
 				this.#follow(this.#entry);
 				// A microtask later, so an effect that runs again is counted anew
 				// before it is uncounted, and the showing doesn't stop and start
@@ -341,7 +418,9 @@ export class Web3Value<T> implements Holder {
 	// Shown from now until the stop it returns: read at its period and after a
 	// transaction that changes it, and the key it holds is left at the end
 	#show(): () => void {
-		const { every, invalidatedBy, forgetUnshown = false, debounce, quoteBound } = this.#options;
+		const { forgetUnshown = false, debounce, quoteBound } = this.#options;
+		const every = this.#every;
+		const invalidatedBy = this.#options.read ? ANY_TRANSACTION : this.#options.invalidatedBy;
 		if (debounce) this.#asked = null;
 		const tick = () => void this.#bringUpToDate();
 		const stopPolling =
@@ -368,7 +447,7 @@ export class Web3Value<T> implements Holder {
 	// enough, was read after the latest transaction, and no read has failed since
 	#fresh(entry: Entry<T>): boolean {
 		if (entry.failure) return false;
-		const freshFor = this.#options.freshFor ?? this.#options.every ?? 0;
+		const freshFor = this.#options.freshFor ?? this.#every ?? 0;
 		return (
 			entry.updatedAt > 0 &&
 			Date.now() - entry.updatedAt < freshFor &&

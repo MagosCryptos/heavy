@@ -423,6 +423,35 @@ describe('account page: the connected wallet', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The page's own readers of the stake named no transaction that changes
+	// it: a stake or a claim left the card as it was until the page was left
+	it(
+		'reads the stake and its rewards again after a transaction that stakes',
+		async () => {
+			const { target } = await mountPage();
+			await vi.waitFor(() => expect(cards(target)).toHaveLength(5));
+			const reads = () =>
+				[readGovernanceUserState, readStakingRewards].map((r) => r.mock.calls.length);
+			const [stake, rewards] = reads();
+			readGovernanceUserState.mockResolvedValue({
+				unallocatedLQTY: 25n * WAD,
+				unallocatedOffset: 0n,
+				allocatedLQTY: 0n,
+				allocatedOffset: 0n,
+				stakedLQTY: 25n * WAD,
+				stakedOffset: 0n,
+				allocations: []
+			});
+
+			const { invalidate } = await import('#lib/query/invalidation.js');
+			await invalidate(['stake']);
+
+			await vi.waitFor(() => expect(reads()).toEqual([stake! + 1, rewards! + 1]));
+			await vi.waitFor(() => expect(target.textContent).toMatch(/Staked\s+25\.00\s+LQTY/));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'reads the claimable collateral again once a claim is confirmed',
 		async () => {
@@ -573,9 +602,9 @@ describe('account page: while it is open', () => {
 
 			expect(polls.map((p) => p.ms)).toEqual([BLOCK_TIME_MS]);
 			polls[0]!.tick();
-			// The stake isn't read again: only what others' transactions change
+			// The stake too: a value made from a reader is read once a block
 			await vi.waitFor(() =>
-				expect(reads()).toEqual([loans! + 1, deposits! + 1, surplus! + 3, stake])
+				expect(reads()).toEqual([loans! + 1, deposits! + 1, surplus! + 3, stake! + 1])
 			);
 
 			expect(readAccountTroves).toHaveBeenLastCalledWith(OWN, listing);

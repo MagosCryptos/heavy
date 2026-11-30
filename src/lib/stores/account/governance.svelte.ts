@@ -182,19 +182,14 @@ class GovernanceStore {
 	// the stake still shows). A stake from before a failed read may no longer
 	// be true, and votes are sized from it: a failure leaves none
 	// (dropOnFailure).
-	#user = new Web3Value<GovernanceUserState>({
+	#user = new Web3Value({
 		label: 'fetch user state',
-		source: () => {
+		read: readGovernanceUserState,
+		of: () => {
 			const account = wallet.address;
 			const listed = this.#initiatives.current ?? (this.#initiatives.error ? NO_INITIATIVES : null);
-			if (!account || !listed) return null;
-			const addresses = listed.map((i) => i.address);
-			return {
-				key: ['governanceUserState', account.toLowerCase(), addresses],
-				read: () => readGovernanceUserState(account, addresses)
-			};
+			return account && listed ? [account, listed.map((i) => i.address)] : null;
 		},
-		invalidatedBy: 'stake',
 		dropOnFailure: true
 	});
 

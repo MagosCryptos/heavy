@@ -2,14 +2,19 @@
 // claim page. Create during component initialisation.
 
 import { readStakingRewards } from '#lib/internals/governance/stakingRewards.js';
-import { walletQuery } from '#lib/models/account/walletQuery.svelte.js';
+import { wallet } from '#lib/stores/index.js';
+import { Web3Value } from '#lib/query/index.js';
 
 /**
  * Staking rewards accrue in the V1 LQTYStaking contract, held by the user's
  * governance proxy: LUSD from V1 borrowing fees, ETH from V1 redemption fees.
  * Gains already moved into the proxy count too. Null until read, and when the
- * read failed; read again after a transaction that stakes, unstakes or claims.
+ * read failed; read again once a block, and after a transaction.
  */
 export function walletStakingRewards() {
-	return walletQuery('stakingRewards', 'load staking rewards', readStakingRewards, 'stake');
+	return new Web3Value({
+		label: 'load staking rewards',
+		read: readStakingRewards,
+		of: () => (wallet.address ? [wallet.address] : null)
+	});
 }
