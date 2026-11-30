@@ -183,7 +183,6 @@ describe('loan rate page', () => {
 					},
 					protocolStats: {
 						bracketsLoading: false,
-						ensureLoaded: () => {},
 						bracketsError: null,
 						// As the stats store does: the debt of brackets under the rate
 						// The rate is an 18-decimal fraction; the brackets here are percents

@@ -55,13 +55,9 @@
 	const errorId = `${uid}-error`;
 
 	// Interest-rate brackets back the risk pill, the BOLD/year line and the
-	// "redeemable before you" line. Borrow & multiply don't fetch protocol stats
-	// themselves (only the dashboard does), so a field that lacks them asks,
-	// once: the ask is untracked, so a failure doesn't ask again (Retry does).
+	// "redeemable before you" line. Reading them here is what reads them: a
+	// failure is not read again on its own (Retry does).
 	const bracketsMissing = $derived(branchId !== undefined && !protocolStats.hasBrackets);
-	$effect(() => {
-		if (bracketsMissing) void protocolStats.ensureLoaded();
-	});
 
 	// Shown only when it is the reason the readouts are missing — a failed
 	// background refresh with usable brackets still in hand is not worth saying.

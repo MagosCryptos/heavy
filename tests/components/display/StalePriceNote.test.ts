@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount, unmount } from 'svelte';
 import StalePriceNote from '#lib/components/display/StalePriceNote.svelte';
-import { prices } from '#lib/stores/index.js';
+import { holdPrices } from '../../mocks/heldStores.js';
 
 /**
  * A price that isn't the oracle's current one (the lastGoodPrice fallback,
@@ -10,7 +10,7 @@ import { prices } from '#lib/stores/index.js';
  */
 
 function reset() {
-	prices.stale = { ETH: false, WSTETH: false, RETH: false };
+	holdPrices({ stale: { ETH: false, WSTETH: false, RETH: false } });
 }
 
 describe('StalePriceNote', () => {
@@ -26,7 +26,7 @@ describe('StalePriceNote', () => {
 	});
 
 	it('marks the price of the branch it is for, and only that one', () => {
-		prices.stale = { ETH: false, WSTETH: true, RETH: false };
+		holdPrices({ stale: { ETH: false, WSTETH: true, RETH: false } });
 
 		const target = document.createElement('div');
 		const stale = mount(StalePriceNote, { target, props: { symbol: 'WSTETH' } });

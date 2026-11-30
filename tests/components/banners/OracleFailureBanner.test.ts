@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount, unmount } from 'svelte';
 import OracleFailureBanner from '#lib/components/banners/OracleFailureBanner.svelte';
-import { prices, shutdown } from '#lib/stores/index.js';
+import { holdPrices, holdShutdown } from '../../mocks/heldStores.js';
 
 /**
  * A branch's oracle failing shuts the branch down at the next transaction
@@ -11,8 +11,8 @@ import { prices, shutdown } from '#lib/stores/index.js';
  */
 
 function reset() {
-	prices.oracleFailed = { ETH: false, WSTETH: false, RETH: false };
-	shutdown.branchStatuses = [];
+	holdPrices({ oracleFailed: { ETH: false, WSTETH: false, RETH: false } });
+	holdShutdown([]);
 }
 
 function mountBanner() {
@@ -33,7 +33,7 @@ describe('OracleFailureBanner', () => {
 	});
 
 	it('names the branch whose oracle failed, and what that means for borrowing', () => {
-		prices.oracleFailed = { ETH: false, WSTETH: true, RETH: false };
+		holdPrices({ oracleFailed: { ETH: false, WSTETH: true, RETH: false } });
 
 		const { target, unmount } = mountBanner();
 
@@ -49,7 +49,7 @@ describe('OracleFailureBanner', () => {
 	});
 
 	it('names every branch that failed', () => {
-		prices.oracleFailed = { ETH: true, WSTETH: false, RETH: true };
+		holdPrices({ oracleFailed: { ETH: true, WSTETH: false, RETH: true } });
 
 		const { target, unmount } = mountBanner();
 
@@ -60,10 +60,8 @@ describe('OracleFailureBanner', () => {
 
 	// The shutdown banner says it, and says more
 	it('leaves a branch that is already shut down to the shutdown banner', () => {
-		prices.oracleFailed = { ETH: true, WSTETH: false, RETH: false };
-		shutdown.branchStatuses = [
-			{ branchId: 0, symbol: 'ETH', shutdownTime: 1750000000, isShutdown: true }
-		];
+		holdPrices({ oracleFailed: { ETH: true, WSTETH: false, RETH: false } });
+		holdShutdown([{ branchId: 0, symbol: 'ETH', shutdownTime: 1750000000, isShutdown: true }]);
 
 		const { target, unmount } = mountBanner();
 

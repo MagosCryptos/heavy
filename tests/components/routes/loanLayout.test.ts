@@ -168,7 +168,6 @@ describe('/loan: which loan it shows', () => {
 					prices: { getPrice: () => 3000, isStale: () => priceIsStale },
 					shutdown: { isBranchShutdown: () => false },
 					protocolStats: {
-						ensureLoaded: () => {},
 						refresh: vi.fn(),
 						getDebtInFront: () => null
 					}
@@ -222,7 +221,6 @@ describe('/loan: which loan it shows', () => {
 						prices: { getPrice: () => 3000, isStale: () => priceIsStale },
 						shutdown: { isBranchShutdown: () => false },
 						protocolStats: {
-							ensureLoaded: () => {},
 							refresh: vi.fn(),
 							getDebtInFront: () => null
 						}
@@ -722,7 +720,6 @@ describe('/loan: loans listed from the chain', () => {
 					prices: { getPrice: () => 3000, isStale: () => priceIsStale },
 					shutdown: { isBranchShutdown: () => false },
 					protocolStats: {
-						ensureLoaded: () => {},
 						refresh: vi.fn(),
 						getDebtInFront: () => null
 					}

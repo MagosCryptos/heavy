@@ -28,10 +28,8 @@
 	const showSbold = isSboldEnabled();
 	const showYbold = isYboldEnabled();
 
-	// Fetch protocol stats on page load
+	// The vault's figures, read as the page opens
 	$effect(() => {
-		protocolStats.refresh();
-		liquityStats.refresh();
 		if (showSbold) sbold.refreshStats();
 	});
 

@@ -5,7 +5,7 @@ import { BRANCHES } from '#lib/internals/web3/env.js';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { prices } from './prices.svelte.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
-import { Web3Query } from '#lib/query/index.js';
+import { Web3Value } from '#lib/query/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { getTcr, isBelowCcr, type BranchTotals } from '#lib/internals/protocol/rules.js';
 
@@ -72,23 +72,42 @@ async function readSafetyStatuses(
 
 const NO_STATUSES: BranchSafetyStatus[] = [];
 
+const SAFETY = { key: ['safetyMode'], read: readSafetyStatuses };
+
 class SafetyModeStore {
-	// Monitors TCR against CCR; a failed read keeps the last statuses
-	#statuses = new Web3Query<BranchSafetyStatus[]>({
-		key: ['safetyMode'],
-		read: readSafetyStatuses,
+	// TCR against CCR, read while something shows it (the Safety Mode banner
+	// does on every page) and again once a block: it holds back a form's
+	// submit. A failed read keeps the last statuses
+	#statuses = new Web3Value<BranchSafetyStatus[]>({
 		label: 'fetch safety status',
+		source: () => SAFETY,
+		every: BLOCK_TIME_MS,
 		invalidatedBy: 'branches'
 	});
 
-	// Branch safety statuses
-	branchStatuses = $derived(this.#statuses.current ?? NO_STATUSES);
-	loading = $derived(this.#statuses.loading);
-	error = $derived(this.#statuses.error);
-	lastUpdated = $derived(this.#statuses.updatedAt);
+	// Getters, not $deriveds: a page that reads one shows the statuses (Web3Value)
 
-	// Derived: branches currently in safety mode
-	branchesInSafetyMode = $derived(this.branchStatuses.filter((b) => b.isBelowCcr));
+	/** Branch safety statuses */
+	get branchStatuses(): BranchSafetyStatus[] {
+		return this.#statuses.current ?? NO_STATUSES;
+	}
+
+	get loading(): boolean {
+		return this.#statuses.loading;
+	}
+
+	get error(): Error | null {
+		return this.#statuses.error;
+	}
+
+	get lastUpdated(): Date | null {
+		return this.#statuses.updatedAt;
+	}
+
+	/** Branches currently in safety mode */
+	get branchesInSafetyMode(): BranchSafetyStatus[] {
+		return this.branchStatuses.filter((b) => b.isBelowCcr);
+	}
 
 	/**
 	 * Get safety status for a specific branch
@@ -100,11 +119,6 @@ class SafetyModeStore {
 	/** The branch's last read totals, or null before the first good read */
 	getBranchTotals(branchId: BranchId): BranchTotals | null {
 		return this.getBranchStatus(branchId)?.totals ?? null;
-	}
-
-	/** Read the safety status again once a block: it holds back a form's submit. Returns the stop */
-	keepFresh(): () => void {
-		return this.#statuses.keepFresh(BLOCK_TIME_MS);
 	}
 }
 

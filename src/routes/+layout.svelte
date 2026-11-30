@@ -5,10 +5,6 @@
 	import { isFramed } from '#lib/utils/frame.js';
 	import {
 		wallet,
-		prices,
-		pools,
-		shutdown,
-		safetyMode,
 		rpcHealth,
 		chainHead,
 		dataSources,
@@ -29,12 +25,8 @@
 		// Reconnect a remembered wallet; AppKit itself loads on demand
 		wallet.start();
 
-		// Start fetching prices, pool stats, and branch status monitors
-		// (each store says how often: `utils/timing.ts`)
-		const stopPrices = prices.keepFresh();
-		const stopPools = pools.keepFresh();
-		const stopShutdown = shutdown.keepFresh();
-		const stopSafetyMode = safetyMode.keepFresh();
+		// Prices, pool stats and the branch status monitors read themselves
+		// while something shows them: the banners do, on every page
 		const stopRpcHealth = rpcHealth.startAutoRefresh();
 		// The latest block, pushed over the RPC's WebSocket, for the footer
 		const stopChainHead = chainHead.start();
@@ -46,10 +38,6 @@
 		const stopAccountData = watchAccountData();
 
 		return () => {
-			stopPrices();
-			stopPools();
-			stopShutdown();
-			stopSafetyMode();
 			stopRpcHealth();
 			stopChainHead();
 			stopGovClock();

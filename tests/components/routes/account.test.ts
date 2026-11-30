@@ -165,7 +165,7 @@ beforeEach(async () => {
 			({
 				wallet,
 				prices: { getPrice: () => 3000 },
-				liquityStats: { refresh: vi.fn(), getSpApy: () => 5 },
+				liquityStats: { getSpApy: () => 5 },
 				...stores
 			}) satisfies StoresMock
 	);

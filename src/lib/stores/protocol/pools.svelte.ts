@@ -2,7 +2,7 @@ import { BRANCHES } from '#lib/internals/web3/env.js';
 import { readContracts } from '@wagmi/core';
 import type { CollateralSymbol, PoolStats } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
-import { Web3Query } from '#lib/query/index.js';
+import { Web3Value } from '#lib/query/index.js';
 import { SLOW_REFRESH_MS } from '#lib/utils/timing.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
 import { poolShare, previewSpChange } from '#lib/internals/protocol/rules.js';
@@ -41,29 +41,45 @@ async function readPoolStats(): Promise<PoolStats[]> {
 	});
 }
 
+const POOLS = { key: ['pools'], read: readPoolStats };
+
 // Svelte 5 runes-based pools store
 class PoolsStore {
-	#poolStats = new Web3Query<PoolStats[]>({
-		key: ['pools'],
-		read: readPoolStats,
+	// Read while something shows the pools (the redemption-shielded banner
+	// does on every page) and again every five blocks: no form acts on them
+	#poolStats = new Web3Value<PoolStats[]>({
 		label: 'fetch pool stats',
+		source: () => POOLS,
+		every: SLOW_REFRESH_MS,
 		invalidatedBy: 'branches'
 	});
 
-	// Pool stats for each branch
-	pools = $derived(this.#poolStats.current ?? NO_POOLS);
-	loading = $derived(this.#poolStats.loading);
-	error = $derived(this.#poolStats.error);
-	lastUpdated = $derived(this.#poolStats.updatedAt);
+	// Getters, not $deriveds: a page that reads one shows the pools (Web3Value)
 
-	// Branches whose stability pool covers the entire branch debt: a
-	// redemption there is fully offset, so borrowers are shielded from it
-	// (upstream parity: inclusive >=)
-	shieldedBranches = $derived(this.pools.filter((p) => p.totalDeposits >= p.branchDebt));
+	/** Pool stats for each branch */
+	get pools(): PoolStats[] {
+		return this.#poolStats.current ?? NO_POOLS;
+	}
 
-	/** Read the pool stats again, without waiting (the Earn page as it opens) */
-	refresh(): void {
-		this.#poolStats.refresh();
+	get loading(): boolean {
+		return this.#poolStats.loading;
+	}
+
+	get error(): Error | null {
+		return this.#poolStats.error;
+	}
+
+	get lastUpdated(): Date | null {
+		return this.#poolStats.updatedAt;
+	}
+
+	/**
+	 * Branches whose stability pool covers the entire branch debt: a
+	 * redemption there is fully offset, so borrowers are shielded from it
+	 * (upstream parity: inclusive >=)
+	 */
+	get shieldedBranches(): PoolStats[] {
+		return this.pools.filter((p) => p.totalDeposits >= p.branchDebt);
 	}
 
 	/**
@@ -98,11 +114,6 @@ class PoolsStore {
 			newDeposit: after.deposit,
 			newShare: poolShare(after.deposit, after.poolTotal)
 		};
-	}
-
-	/** Read the pool stats again every five blocks: no form acts on them. Returns the stop */
-	keepFresh(): () => void {
-		return this.#poolStats.keepFresh(SLOW_REFRESH_MS);
 	}
 }
 

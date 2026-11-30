@@ -1,0 +1,68 @@
+// What the protocol stores hold, put there by a test of something that shows
+// it (a banner, the shell): the stores read themselves while shown, so a test
+// that mounts one of their readers holds a value for each store it shows, or
+// the store would go and read. Each is held under the store's own key.
+
+import type { pools, safetyMode, shutdown } from '#lib/stores/index.js';
+import type { CollateralSymbol, LiquityStats } from '#lib/types/index.js';
+import { holdValue } from './queryCache.js';
+
+const SYMBOLS: CollateralSymbol[] = ['ETH', 'WSTETH', 'RETH'];
+
+/** The branches' shutdown statuses: none shut down by default */
+export function holdShutdown(statuses: typeof shutdown.branchStatuses = []): void {
+	holdValue(['shutdown'], statuses);
+}
+
+/** The branches' safety statuses: none in Safety Mode by default */
+export function holdSafetyMode(statuses: typeof safetyMode.branchStatuses = []): void {
+	holdValue(['safetyMode'], statuses);
+}
+
+/** The stability pools' stats: none read by default */
+export function holdPools(stats: typeof pools.pools = []): void {
+	holdValue(['pools'], stats);
+}
+
+/** Each branch's price reading: $2,000 from the oracle unless said stale or failed */
+export function holdPrices(
+	said: {
+		stale?: Partial<Record<CollateralSymbol, boolean>>;
+		oracleFailed?: Partial<Record<CollateralSymbol, boolean>>;
+	} = {}
+): void {
+	for (const [branchId, symbol] of SYMBOLS.entries()) {
+		holdValue(['price', branchId], {
+			price: 2000n * 10n ** 18n,
+			status: said.stale?.[symbol] ? 'stale' : 'fresh',
+			oracleFailed: said.oracleFailed?.[symbol] ?? false,
+			freshAt: Date.now()
+		});
+	}
+}
+
+/** The Liquity stats API's figures: an answer with nothing in it by default */
+export function holdLiquityStats(stats: Partial<LiquityStats> = {}): void {
+	holdValue(['liquityStats'], {
+		totalBoldSupply: null,
+		totalDebtPending: null,
+		totalCollValue: null,
+		totalSpDeposits: null,
+		totalValueLocked: null,
+		maxSpApy: null,
+		branch: {},
+		prices: {},
+		boldYield: [],
+		sBOLD: null,
+		yBOLD: null,
+		...stats
+	});
+}
+
+/** Everything the shell's banners show on every page, with nothing to say */
+export function holdShellStores(): void {
+	holdShutdown();
+	holdSafetyMode();
+	holdPools();
+	holdPrices();
+}

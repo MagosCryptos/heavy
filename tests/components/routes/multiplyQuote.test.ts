@@ -159,7 +159,6 @@ describe('multiply form: preview and submit from the quote', () => {
 					safetyMode: { getBranchTotals: () => branchTotals },
 					protocolStats: {
 						bracketsLoading: false,
-						ensureLoaded: () => {},
 						bracketsError: null,
 						getDebtInFront: () => null,
 						getAverageInterestRate: () => null,
@@ -175,7 +174,7 @@ describe('multiply form: preview and submit from the quote', () => {
 						readDelegates: vi.fn().mockResolvedValue([delegate]),
 						readDelegate: vi.fn()
 					},
-					liquityStats: { ensureLoaded: vi.fn(), getAvgInterestRate: () => null }
+					liquityStats: { getAvgInterestRate: () => null }
 				}) satisfies StoresMock
 		);
 

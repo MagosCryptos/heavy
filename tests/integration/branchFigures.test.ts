@@ -49,11 +49,20 @@ function answerWith(debts: bigint[]) {
 // The stops of what a test kept fresh, ended after it
 const stops: (() => void)[] = [];
 
+// Loaded after each reset of the modules, with the Svelte the stores are loaded with
+let show: typeof import('../mocks/show.svelte.js').show;
+
+/** A page shows the safety statuses from now on, as the banner does: showing them is what reads them */
+function watch(store: { readonly branchStatuses: unknown }) {
+	stops.push(show(() => store.branchStatuses));
+}
+
 describe('the branch figures the safety-mode store and the protocol stats share', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
 		vi.useFakeTimers();
 		vi.resetModules();
+		({ show } = await import('../mocks/show.svelte.js'));
 		mockGraphQuery.mockResolvedValue({ interestRateBrackets: [], collaterals: [] });
 	});
 
@@ -68,7 +77,7 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 		answerWith([5n * E18, 6n * E18, 7n * E18]);
 
 		protocolStats.refresh();
-		stops.push(safetyMode.keepFresh());
+		watch(safetyMode);
 		await settled();
 
 		expect(mockReadContracts).toHaveBeenCalledTimes(1);
@@ -82,7 +91,7 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 		const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 		const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 		answerWith([5n * E18, 6n * E18, 7n * E18]);
-		stops.push(safetyMode.keepFresh());
+		watch(safetyMode);
 		await settled();
 
 		answerWith([8n * E18, 9n * E18, 10n * E18]);
@@ -101,7 +110,7 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 		mockReadContracts.mockRejectedValue(new Error('RPC down'));
 
 		protocolStats.refresh();
-		stops.push(safetyMode.keepFresh());
+		watch(safetyMode);
 		await settled();
 
 		expect(mockReadContracts).toHaveBeenCalledTimes(1);
@@ -114,7 +123,7 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 		const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
 		const { invalidate } = await import('#lib/query/invalidation.js');
 		answerWith([5n * E18, 6n * E18, 7n * E18]);
-		stops.push(safetyMode.keepFresh());
+		watch(safetyMode);
 		await settled();
 
 		// A poll whose answer is from before the transaction

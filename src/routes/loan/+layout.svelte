@@ -7,7 +7,6 @@
 </script>
 
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -23,7 +22,7 @@
 	} from '#lib/components/ui/index.js';
 	import { Amount, RiskBadge, StalePriceNote, TokenAmount } from '#lib/components/display/index.js';
 	import { ChainListedLoans } from '#lib/components/loans/index.js';
-	import { troves, protocolStats, wallet } from '#lib/stores/index.js';
+	import { troves, wallet } from '#lib/stores/index.js';
 	import { LoanScreen } from '#lib/models/loan/loanScreen.svelte.js';
 	import { namesLoanByTrove } from '#lib/models/loan/loanRoute.js';
 	import { txContext, claimCollateralSurplusFlow, FlowAction } from '#lib/transactions/index.js';
@@ -37,10 +36,6 @@
 	const screen = new LoanScreen(() => page.url);
 	const panelId = $props.id();
 	setLoanContext(screen);
-
-	// Interest-rate brackets feed the redemption-risk badge; the loan page can
-	// be entered directly, so fetch once if the dashboard hasn't.
-	onMount(() => void protocolStats.ensureLoaded());
 
 	function openAddedLoan(branchId: BranchId, id: string) {
 		goto(resolve('loan/colldebt/') + `?coll=${branchId}&trove=${id}`);

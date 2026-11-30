@@ -57,11 +57,10 @@ describe('earn overview: deposits follow the account', () => {
 					liquityStats: {
 						loading: false,
 						stats: null,
-						refresh: vi.fn(),
 						getSpApy: () => null,
 						getSpApy7d: () => null
 					},
-					pools: { loading: false, refresh: vi.fn(), getPool: () => undefined },
+					pools: { loading: false, getPool: () => undefined },
 					sbold: {}
 				}) satisfies StoresMock
 		);
@@ -137,11 +136,10 @@ describe('earn overview: the sBOLD card', () => {
 					liquityStats: {
 						loading: false,
 						stats: null,
-						refresh: vi.fn(),
 						getSpApy: () => null,
 						getSpApy7d: () => null
 					},
-					pools: { loading: false, refresh: vi.fn(), getPool: () => undefined },
+					pools: { loading: false, getPool: () => undefined },
 					sbold
 				}) satisfies StoresMock
 		);
@@ -241,11 +239,10 @@ describe('earn overview: the yBOLD card', () => {
 						get stats() {
 							return stats;
 						},
-						refresh: vi.fn(),
 						getSpApy: () => null,
 						getSpApy7d: () => null
 					},
-					pools: { loading: false, refresh: vi.fn(), getPool: () => undefined },
+					pools: { loading: false, getPool: () => undefined },
 					sbold: {}
 				}) satisfies StoresMock
 		);

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount, unmount } from 'svelte';
 import SafetyModeBanner from '#lib/components/banners/SafetyModeBanner.svelte';
-import { safetyMode, shutdown } from '#lib/stores/index.js';
+import { holdSafetyMode, holdShutdown } from '../../mocks/heldStores.js';
 
 function safetyStatus(branchId: 0 | 1 | 2, symbol: 'ETH' | 'WSTETH' | 'RETH') {
 	const totals = { totalColl: 14n, totalDebt: 10n, price: 10n ** 18n, ccr: 15n * 10n ** 17n };
@@ -10,13 +10,13 @@ function safetyStatus(branchId: 0 | 1 | 2, symbol: 'ETH' | 'WSTETH' | 'RETH') {
 
 describe('SafetyModeBanner', () => {
 	beforeEach(() => {
-		safetyMode.branchStatuses = [];
-		shutdown.branchStatuses = [];
+		holdSafetyMode([]);
+		holdShutdown([]);
 	});
 
 	afterEach(() => {
-		safetyMode.branchStatuses = [];
-		shutdown.branchStatuses = [];
+		holdSafetyMode([]);
+		holdShutdown([]);
 	});
 
 	it('is hidden by default', () => {
@@ -29,7 +29,7 @@ describe('SafetyModeBanner', () => {
 	});
 
 	it('shows when a branch is below CCR', () => {
-		safetyMode.branchStatuses = [safetyStatus(0, 'ETH')];
+		holdSafetyMode([safetyStatus(0, 'ETH')]);
 
 		const target = document.createElement('div');
 		const component = mount(SafetyModeBanner, { target });
@@ -44,7 +44,7 @@ describe('SafetyModeBanner', () => {
 	});
 
 	it('pluralizes for multiple branches', () => {
-		safetyMode.branchStatuses = [safetyStatus(0, 'ETH'), safetyStatus(1, 'WSTETH')];
+		holdSafetyMode([safetyStatus(0, 'ETH'), safetyStatus(1, 'WSTETH')]);
 
 		const target = document.createElement('div');
 		const component = mount(SafetyModeBanner, { target });
@@ -56,10 +56,8 @@ describe('SafetyModeBanner', () => {
 	});
 
 	it('suppresses branches that are shut down (priority rule)', () => {
-		safetyMode.branchStatuses = [safetyStatus(0, 'ETH')];
-		shutdown.branchStatuses = [
-			{ branchId: 0, symbol: 'ETH', shutdownTime: 1750000000, isShutdown: true }
-		];
+		holdSafetyMode([safetyStatus(0, 'ETH')]);
+		holdShutdown([{ branchId: 0, symbol: 'ETH', shutdownTime: 1750000000, isShutdown: true }]);
 
 		const target = document.createElement('div');
 		const component = mount(SafetyModeBanner, { target });
@@ -71,10 +69,8 @@ describe('SafetyModeBanner', () => {
 	});
 
 	it('keeps showing non-shutdown branches when another branch is shut down', () => {
-		safetyMode.branchStatuses = [safetyStatus(0, 'ETH'), safetyStatus(1, 'WSTETH')];
-		shutdown.branchStatuses = [
-			{ branchId: 0, symbol: 'ETH', shutdownTime: 1750000000, isShutdown: true }
-		];
+		holdSafetyMode([safetyStatus(0, 'ETH'), safetyStatus(1, 'WSTETH')]);
+		holdShutdown([{ branchId: 0, symbol: 'ETH', shutdownTime: 1750000000, isShutdown: true }]);
 
 		const target = document.createElement('div');
 		const component = mount(SafetyModeBanner, { target });

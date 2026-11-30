@@ -7,7 +7,8 @@ import type {
 } from '#lib/types/index.js';
 import { LIQUITY_STATS_URL } from '#lib/internals/web3/env.js';
 import { fetchJson, isJsonObject } from '#lib/utils/fetchJson.js';
-import { Web3Query } from '#lib/query/index.js';
+import { Web3Value } from '#lib/query/index.js';
+import { SLOW_REFRESH_MS } from '#lib/utils/timing.js';
 import { parseEther } from 'viem';
 
 // Parse string to bigint with 18 decimals, returns null if invalid
@@ -187,24 +188,44 @@ function transformStats(raw: RawStatsResponse): LiquityStats {
 	};
 }
 
+const STATS = {
+	key: ['liquityStats'],
+	read: async () =>
+		transformStats(await fetchJson(LIQUITY_STATS_URL, { validate: parseStatsResponse }))
+};
+
+// With no URL to fetch from there is nothing to read, and it does not fix itself
+const NOT_CONFIGURED = new Error('LIQUITY_STATS_URL is not configured');
+
 // Svelte 5 runes-based liquity stats store
 class LiquityStatsStore {
-	#apiStats = new Web3Query<LiquityStats>({
-		key: ['liquityStats'],
-		read: async () =>
-			transformStats(await fetchJson(LIQUITY_STATS_URL, { validate: parseStatsResponse })),
+	// Read as a page comes to show a figure from them, unless they were within
+	// five blocks: no form acts on them. A failure is read again on its own,
+	// so it doesn't last until a reload
+	#apiStats = new Web3Value<LiquityStats>({
 		label: 'fetch liquity stats',
-		// A failure is read again on its own, so it doesn't last until a reload
+		source: () => (LIQUITY_STATS_URL ? STATS : null),
+		freshFor: SLOW_REFRESH_MS,
 		retry: true
 	});
 
-	// Set by a fetch with no URL to fetch from; it does not fix itself
-	#notConfigured = $state.raw<Error | null>(null);
+	// Getters, not $deriveds: a page that reads one shows the stats (Web3Value)
 
-	stats = $derived(this.#apiStats.current);
-	loading = $derived(this.#apiStats.loading);
-	error = $derived(this.#notConfigured ?? this.#apiStats.error);
-	lastUpdated = $derived(this.#apiStats.updatedAt);
+	get stats(): LiquityStats | null {
+		return this.#apiStats.current;
+	}
+
+	get loading(): boolean {
+		return this.#apiStats.loading;
+	}
+
+	get error(): Error | null {
+		return LIQUITY_STATS_URL ? this.#apiStats.error : NOT_CONFIGURED;
+	}
+
+	get lastUpdated(): Date | null {
+		return this.#apiStats.updatedAt;
+	}
 
 	// Check if stats are loaded
 	get isLoaded(): boolean {
@@ -253,25 +274,6 @@ class LiquityStatsStore {
 	 */
 	getPrice(symbol: string): bigint | null {
 		return this.stats?.prices[symbol] ?? null;
-	}
-
-	/**
-	 * Read the stats unless they are held, without waiting: a read in progress
-	 * is joined, and a failure is left to its retry (5, 15, 45 s, then a
-	 * minute), so a page that asks meanwhile adds no read. Only the dashboard
-	 * reads them on its own; pages that show a figure from them call this so a
-	 * direct visit still gets it. An unconfigured URL is not one that fixes
-	 * itself.
-	 */
-	ensureLoaded(): void {
-		if (LIQUITY_STATS_URL) this.#apiStats.ensureLoaded();
-		else this.refresh();
-	}
-
-	/** Read the stats from the Liquity API again, without waiting */
-	refresh(): void {
-		if (LIQUITY_STATS_URL) this.#apiStats.refresh();
-		else this.#notConfigured = new Error('LIQUITY_STATS_URL is not configured');
 	}
 }
 

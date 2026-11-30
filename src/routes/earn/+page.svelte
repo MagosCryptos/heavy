@@ -62,11 +62,9 @@
 	// yBOLD's figures and link, from the stats API
 	const ybold = $derived(liquityStats.stats?.yBOLD ?? null);
 
-	// Pool and vault stats don't depend on the wallet. The vault's used to
-	// load only with one connected, and its TVL showed $0 until then.
+	// The vault's stats don't depend on the wallet. They used to load only
+	// with one connected, and its TVL showed $0 until then.
 	onMount(() => {
-		liquityStats.refresh();
-		poolsStore.refresh();
 		if (showSbold) sbold.refreshStats();
 	});
 

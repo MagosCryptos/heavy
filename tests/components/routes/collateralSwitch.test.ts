@@ -114,7 +114,6 @@ describe('switching collateral on a form that stays mounted', () => {
 					safetyMode: { getBranchTotals: () => null },
 					protocolStats: {
 						bracketsLoading: false,
-						ensureLoaded: () => {},
 						bracketsError: null,
 						getDebtInFront: () => null,
 						getAverageInterestRate: () => null,
@@ -130,7 +129,7 @@ describe('switching collateral on a form that stays mounted', () => {
 						readDelegates: vi.fn().mockResolvedValue([delegate]),
 						readDelegate: vi.fn()
 					},
-					liquityStats: { ensureLoaded: vi.fn(), getAvgInterestRate: () => null }
+					liquityStats: { getAvgInterestRate: () => null }
 				}) satisfies StoresMock
 		);
 

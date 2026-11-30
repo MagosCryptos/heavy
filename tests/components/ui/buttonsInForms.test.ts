@@ -3,6 +3,7 @@ import { mount, unmount, flushSync, createRawSnippet } from 'svelte';
 import CollateralSelector from '#lib/components/forms/CollateralSelector.svelte';
 import Modal from '#lib/components/ui/Modal.svelte';
 import Tabs from '#lib/components/ui/Tabs.svelte';
+import { holdLiquityStats } from '../../mocks/heldStores.js';
 
 // A <button> with no type is a submit button. The borrow, multiply, Update
 // Loan and rate forms contain these three components, so a click on the
@@ -19,6 +20,8 @@ function mountInForm(mountInto: (target: HTMLElement) => ReturnType<typeof mount
 	submitted = vi.fn((e: Event) => e.preventDefault());
 	form.addEventListener('submit', submitted);
 	document.body.appendChild(form);
+	// The collateral picker shows the stats' rates: held, they are not read
+	holdLiquityStats();
 	component = mountInto(form);
 	flushSync();
 	return form;

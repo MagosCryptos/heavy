@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount, unmount } from 'svelte';
 import ShutdownModeBanner from '#lib/components/banners/ShutdownModeBanner.svelte';
-import { shutdown } from '#lib/stores/index.js';
+import { holdShutdown } from '../../mocks/heldStores.js';
 
 function shutdownStatus(branchId: 0 | 1 | 2, symbol: 'ETH' | 'WSTETH' | 'RETH') {
 	return { branchId, symbol, shutdownTime: 1750000000, isShutdown: true };
@@ -9,11 +9,11 @@ function shutdownStatus(branchId: 0 | 1 | 2, symbol: 'ETH' | 'WSTETH' | 'RETH') 
 
 describe('ShutdownModeBanner', () => {
 	beforeEach(() => {
-		shutdown.branchStatuses = [];
+		holdShutdown([]);
 	});
 
 	afterEach(() => {
-		shutdown.branchStatuses = [];
+		holdShutdown([]);
 	});
 
 	it('is hidden by default', () => {
@@ -26,7 +26,7 @@ describe('ShutdownModeBanner', () => {
 	});
 
 	it('shows when a branch is shut down, with the shutdown copy and link', () => {
-		shutdown.branchStatuses = [shutdownStatus(0, 'ETH')];
+		holdShutdown([shutdownStatus(0, 'ETH')]);
 
 		const target = document.createElement('div');
 		const component = mount(ShutdownModeBanner, { target });
@@ -45,7 +45,7 @@ describe('ShutdownModeBanner', () => {
 	});
 
 	it('pluralizes for multiple shutdown branches', () => {
-		shutdown.branchStatuses = [shutdownStatus(0, 'ETH'), shutdownStatus(2, 'RETH')];
+		holdShutdown([shutdownStatus(0, 'ETH'), shutdownStatus(2, 'RETH')]);
 
 		const target = document.createElement('div');
 		const component = mount(ShutdownModeBanner, { target });

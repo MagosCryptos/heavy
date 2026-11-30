@@ -21,8 +21,9 @@ global.fetch = mockFetch;
 // Import after mocks
 import { liquityStats } from '#lib/stores/protocol/liquityStats.svelte.js';
 import { emptyKey } from '../mocks/queryCache.js';
-import { retryDelay } from '#lib/utils/timing.js';
+import { retryDelay, SLOW_REFRESH_MS } from '#lib/utils/timing.js';
 import { settled } from '../mocks/settled.js';
+import { show } from '../mocks/show.svelte.js';
 
 // Sample API response matching real API structure
 const mockApiResponse = {
@@ -107,18 +108,31 @@ const mockApiResponse = {
 	yBOLD: null
 };
 
+// The stops of what a test showed, ended after it
+const stops: (() => void)[] = [];
+
+/** A page shows the stats from now on, until the stop it returns: showing them is what reads them */
+function watch(): () => void {
+	const stop = show(() => liquityStats.stats);
+	stops.push(stop);
+	return stop;
+}
+
 /** Forgets what the store holds, as a store nobody has fetched for */
 async function unload() {
 	emptyKey(['liquityStats']);
 	await vi.waitFor(() => expect(liquityStats.stats).toBeNull());
 }
 
-/** Fetches the sample response with `change` applied to a copy of it */
+/** Fetches the sample response with `change` applied to a copy of it, as the first page to show the stats would */
 async function fetchChanged(change: (response: typeof mockApiResponse) => void) {
 	const response = structuredClone(mockApiResponse);
 	change(response);
 	mockFetch.mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(response) });
-	liquityStats.refresh();
+	stops.splice(0).forEach((stop) => stop());
+	await settled();
+	await unload();
+	watch();
 	await settled();
 }
 
@@ -129,17 +143,18 @@ describe('LiquityStats Store', () => {
 	});
 
 	afterEach(() => {
+		stops.splice(0).forEach((stop) => stop());
 		vi.restoreAllMocks();
 	});
 
-	describe('refresh', () => {
+	describe('reading', () => {
 		it('fetches and transforms stats correctly', async () => {
 			mockFetch.mockResolvedValueOnce({
 				ok: true,
 				json: () => Promise.resolve(mockApiResponse)
 			});
 
-			liquityStats.refresh();
+			watch();
 			await settled();
 
 			expect(liquityStats.stats).not.toBeNull();
@@ -154,7 +169,7 @@ describe('LiquityStats Store', () => {
 				json: () => Promise.resolve(mockApiResponse)
 			});
 
-			liquityStats.refresh();
+			watch();
 			await settled();
 
 			// WETH should be mapped to ETH
@@ -168,7 +183,7 @@ describe('LiquityStats Store', () => {
 				json: () => Promise.resolve(mockApiResponse)
 			});
 
-			liquityStats.refresh();
+			watch();
 			await settled();
 
 			expect(liquityStats.stats?.totalBoldSupply).toBe(50000000000000000000000000n);
@@ -185,7 +200,7 @@ describe('LiquityStats Store', () => {
 				});
 			});
 
-			liquityStats.refresh();
+			watch();
 			await settled();
 
 			expect(loadingDuringFetch).toBe(true);
@@ -195,7 +210,7 @@ describe('LiquityStats Store', () => {
 		it('handles fetch errors', async () => {
 			mockFetch.mockRejectedValueOnce(new Error('Network error'));
 
-			liquityStats.refresh();
+			watch();
 			await settled();
 
 			expect(liquityStats.stats).toBeNull();
@@ -210,7 +225,7 @@ describe('LiquityStats Store', () => {
 				status: 500
 			});
 
-			liquityStats.refresh();
+			watch();
 			await settled();
 
 			expect(liquityStats.error).toBeInstanceOf(Error);
@@ -223,7 +238,7 @@ describe('LiquityStats Store', () => {
 				json: () => Promise.resolve(mockApiResponse)
 			});
 
-			liquityStats.refresh();
+			watch();
 			await settled();
 
 			expect(liquityStats.stats?.branch.ETH).toBeDefined();
@@ -237,7 +252,7 @@ describe('LiquityStats Store', () => {
 				json: () => Promise.resolve(mockApiResponse)
 			});
 
-			liquityStats.refresh();
+			watch();
 			await settled();
 
 			expect(liquityStats.stats?.boldYield).toHaveLength(1);
@@ -256,7 +271,7 @@ describe('LiquityStats Store', () => {
 				json: () => Promise.resolve(responseWithNullVaults)
 			});
 
-			liquityStats.refresh();
+			watch();
 			await settled();
 
 			expect(liquityStats.stats?.sBOLD).toBeNull();
@@ -269,7 +284,7 @@ describe('LiquityStats Store', () => {
 				json: () => Promise.resolve(mockApiResponse)
 			});
 
-			liquityStats.refresh();
+			watch();
 			await settled();
 
 			expect(liquityStats.stats?.sBOLD).not.toBeNull();
@@ -305,9 +320,9 @@ describe('LiquityStats Store', () => {
 		});
 	});
 
-	// Only the dashboard fetches the stats on its own; the other pages ask for
-	// them. An error used to end that for good, until a reload.
-	describe('ensureLoaded', () => {
+	// Every page that shows a figure from the stats reads them, not the
+	// dashboard alone. An error used to end that for good, until a reload.
+	describe('as pages come to show them', () => {
 		const ok = () => ({ ok: true, json: () => Promise.resolve(mockApiResponse) });
 
 		beforeEach(() => {
@@ -318,14 +333,25 @@ describe('LiquityStats Store', () => {
 			vi.useRealTimers();
 		});
 
-		it('fetches once, and not again while loaded', async () => {
+		it('fetches once, and not again for the next page that shows them within five blocks', async () => {
 			mockFetch.mockResolvedValue(ok());
 
-			liquityStats.ensureLoaded();
-			await vi.waitFor(() => expect(liquityStats.isLoaded).toBe(true));
-			liquityStats.ensureLoaded();
-
+			const leave = watch();
+			await settled();
+			expect(liquityStats.isLoaded).toBe(true);
+			leave();
+			await settled();
+			vi.setSystemTime(Date.now() + SLOW_REFRESH_MS - 1);
+			const leaveAgain = watch();
+			await settled();
 			expect(mockFetch).toHaveBeenCalledTimes(1);
+
+			leaveAgain();
+			await settled();
+			vi.setSystemTime(Date.now() + 1);
+			watch();
+			await settled();
+			expect(mockFetch).toHaveBeenCalledTimes(2);
 		});
 
 		// On the schedule a failed Web3Resource keeps (utils/timing.ts), not
@@ -338,10 +364,11 @@ describe('LiquityStats Store', () => {
 				.mockRejectedValueOnce(new Error('still down'))
 				.mockResolvedValue(ok());
 
-			liquityStats.ensureLoaded();
+			watch();
 			await vi.advanceTimersByTimeAsync(0);
 			expect(liquityStats.error).not.toBeNull();
-			liquityStats.ensureLoaded();
+			// A second page that shows them meanwhile adds no read
+			watch();
 			await vi.advanceTimersByTimeAsync(retryDelay(1) - 1);
 			expect(mockFetch).toHaveBeenCalledTimes(1);
 
@@ -365,8 +392,8 @@ describe('LiquityStats Store', () => {
 			vi.spyOn(console, 'error').mockImplementation(() => {});
 			mockFetch.mockRejectedValueOnce(new Error('down')).mockResolvedValue(ok());
 
-			liquityStats.refresh();
-			liquityStats.refresh();
+			watch();
+			watch();
 			await settled();
 			expect(mockFetch).toHaveBeenCalledTimes(1);
 			expect(liquityStats.error).not.toBeNull();
@@ -390,10 +417,10 @@ describe('LiquityStats Store', () => {
 			const { liquityStats: unconfigured } =
 				await import('#lib/stores/protocol/liquityStats.svelte.js');
 
-			unconfigured.refresh();
+			const { show: showThere } = await import('../mocks/show.svelte.js');
+			stops.push(showThere(() => unconfigured.stats));
 			await settled();
 			vi.advanceTimersByTime(retryDelay(99));
-			unconfigured.ensureLoaded();
 
 			expect(unconfigured.error?.message).toBe('LIQUITY_STATS_URL is not configured');
 			expect(mockFetch).not.toHaveBeenCalled();
@@ -406,7 +433,7 @@ describe('LiquityStats Store', () => {
 				ok: true,
 				json: () => Promise.resolve(mockApiResponse)
 			});
-			liquityStats.refresh();
+			watch();
 			await settled();
 		});
 
@@ -450,7 +477,7 @@ describe('LiquityStats Store', () => {
 				ok: true,
 				json: () => Promise.resolve(mockApiResponse)
 			});
-			liquityStats.refresh();
+			watch();
 			await settled();
 		});
 
@@ -478,7 +505,7 @@ describe('LiquityStats Store', () => {
 				ok: true,
 				json: () => Promise.resolve(mockApiResponse)
 			});
-			liquityStats.refresh();
+			watch();
 			await settled();
 		});
 
@@ -505,7 +532,7 @@ describe('LiquityStats Store', () => {
 				ok: true,
 				json: () => Promise.resolve(mockApiResponse)
 			});
-			liquityStats.refresh();
+			watch();
 			await settled();
 		});
 
@@ -534,7 +561,7 @@ describe('LiquityStats Store', () => {
 				ok: true,
 				json: () => Promise.resolve(mockApiResponse)
 			});
-			liquityStats.refresh();
+			watch();
 			await settled();
 		});
 
@@ -569,7 +596,7 @@ describe('LiquityStats Store', () => {
 				json: () => Promise.resolve(responseWithEmptyYield)
 			});
 
-			liquityStats.refresh();
+			watch();
 			await settled();
 
 			expect(liquityStats.stats?.boldYield).toEqual([]);
@@ -591,7 +618,7 @@ describe('LiquityStats Store', () => {
 				json: () => Promise.resolve(minimalResponse)
 			});
 
-			liquityStats.refresh();
+			watch();
 			await settled();
 
 			expect(liquityStats.stats?.boldYield).toEqual([]);

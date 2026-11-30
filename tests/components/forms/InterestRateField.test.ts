@@ -6,7 +6,6 @@ import InterestRateField from '#lib/components/forms/InterestRateField.svelte';
 const { statsMock } = vi.hoisted(() => ({
 	statsMock: {
 		refresh: vi.fn(),
-		ensureLoaded: vi.fn(),
 		getDebtInFront: vi.fn(),
 		hasBrackets: false,
 		getAverageInterestRate: vi.fn(),
@@ -23,7 +22,6 @@ const WAD = 10n ** 18n;
 describe('InterestRateField', () => {
 	beforeEach(() => {
 		statsMock.refresh.mockReset();
-		statsMock.ensureLoaded.mockReset();
 		statsMock.getDebtInFront.mockReset().mockReturnValue(null);
 		statsMock.hasBrackets = false;
 		statsMock.getAverageInterestRate.mockReset().mockReturnValue(null);
@@ -160,9 +158,6 @@ describe('InterestRateField', () => {
 			props: { value: '5.5', mode: 'manual', branchId: 0, debt: 10000n * WAD }
 		});
 		flushSync();
-		// Nothing to fetch: the brackets are there
-		expect(statsMock.ensureLoaded).not.toHaveBeenCalled();
-
 		expect(target.querySelector('.risk-badge.medium')?.textContent?.trim()).toBe(
 			'Medium redemption risk'
 		);
@@ -229,8 +224,6 @@ describe('InterestRateField', () => {
 		expect(target.querySelector('.avg-button')).toBeFalsy();
 		// No debt + no brackets => no readouts => static hint shows.
 		expect(target.querySelector('.hint')).toBeTruthy();
-		// Asked the store, once, for the brackets it lacks
-		expect(statsMock.ensureLoaded).toHaveBeenCalledTimes(1);
 
 		unmount(component);
 	});
@@ -249,11 +242,9 @@ describe('InterestRateField', () => {
 		});
 		flushSync();
 
-		// Asks once on mount (the store reads a failure again; the ask is
-		// untracked, so it can't loop)...
-		expect(statsMock.ensureLoaded).toHaveBeenCalledTimes(1);
+		// Reads nothing again on its own (the store reads as the field shows
+		// the brackets), but says so, rather than degrading silently.
 		expect(statsMock.refresh).not.toHaveBeenCalled();
-		// ...but says so, rather than degrading silently.
 		const error = target.querySelector('.stats-error');
 		expect(error).toBeTruthy();
 		expect(error?.textContent).toContain("couldn't be loaded");

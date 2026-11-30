@@ -3,7 +3,7 @@ import { readContract, simulateContract } from '@wagmi/core';
 import { zeroAddress } from 'viem';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
-import { Web3Query } from '#lib/query/index.js';
+import { Web3Value } from '#lib/query/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 /** What one branch's last price read found */
@@ -74,18 +74,25 @@ async function readPrice(branchId: BranchId, previous: PriceReading | null): Pro
 	}
 }
 
+// One Error, so whatever shows it sees the same one from read to read
+const FAILED_PRICES = new Error('Failed to fetch one or more prices');
+
 // Svelte 5 runes-based prices store
 class PricesStore {
-	// One read per branch: each lands as it does, and a branch whose read
-	// found nothing keeps its last price
-	#readings = BRANCHES.map(
-		(branch) =>
-			new Web3Query<PriceReading>({
-				key: ['price', branch.id],
-				read: (previous) => readPrice(branch.id, previous),
-				label: `fetch ${branch.symbol} price`
-			})
-	);
+	// One value per branch, each read while something shows it and again once
+	// a block: every form's risk is figured from them. Each lands as it does,
+	// and a branch whose read found nothing keeps its last price
+	#readings = BRANCHES.map((branch) => {
+		const keyed = {
+			key: ['price', branch.id],
+			read: (previous: PriceReading | null) => readPrice(branch.id, previous)
+		};
+		return new Web3Value<PriceReading>({
+			label: `fetch ${branch.symbol} price`,
+			source: () => keyed,
+			every: BLOCK_TIME_MS
+		});
+	});
 
 	#bySymbol<T>(pick: (reading: PriceReading | null) => T): Record<CollateralSymbol, T> {
 		return Object.fromEntries(
@@ -93,48 +100,69 @@ class PricesStore {
 		) as Record<CollateralSymbol, T>;
 	}
 
-	// Raw prices in 18 decimal format
-	prices = $derived(this.#bySymbol((reading) => reading?.price));
+	#reading(symbol: CollateralSymbol): PriceReading | null {
+		const index = BRANCHES.findIndex((branch) => branch.symbol === symbol);
+		return this.#readings[index]?.current ?? null;
+	}
 
-	// Prices that aren't the oracle's current one: the lastGoodPrice
-	// fallback, or a previous price kept when no read worked. They looked the
-	// same as a fresh price.
-	stale = $derived(this.#bySymbol((reading) => reading !== null && reading.status !== 'fresh'));
+	// Getters, not $deriveds: a page that reads one shows the prices (Web3Value)
 
-	// Branches whose latest fetchPrice reported a new oracle failure. That call
-	// shuts the branch down and returns (lastGoodPrice, true), but a simulation
-	// can't persist the shutdown: until a transaction that accepts the flag
-	// lands, the branch isn't shut down (shutdownTime is 0), its price is a
-	// frozen one, and every BorrowerOperations write that fetches it reverts
-	// with NewOracleFailureDetected.
-	oracleFailed = $derived(this.#bySymbol((reading) => reading?.oracleFailed ?? false));
+	/** Raw prices in 18 decimal format */
+	get prices(): Record<CollateralSymbol, bigint | undefined> {
+		return this.#bySymbol((reading) => reading?.price);
+	}
 
-	loading = $derived(this.#readings.some((reading) => reading.loading));
+	/**
+	 * Prices that aren't the oracle's current one: the lastGoodPrice
+	 * fallback, or a previous price kept when no read worked. They looked the
+	 * same as a fresh price.
+	 */
+	get stale(): Record<CollateralSymbol, boolean> {
+		return this.#bySymbol((reading) => reading !== null && reading.status !== 'fresh');
+	}
 
-	// A branch with neither a fresh price nor a usable fallback
-	error = $derived(
-		this.#readings.some((reading) => reading.current?.status === 'failed')
-			? new Error('Failed to fetch one or more prices')
-			: null
-	);
+	/**
+	 * Branches whose latest fetchPrice reported a new oracle failure. That call
+	 * shuts the branch down and returns (lastGoodPrice, true), but a simulation
+	 * can't persist the shutdown: until a transaction that accepts the flag
+	 * lands, the branch isn't shut down (shutdownTime is 0), its price is a
+	 * frozen one, and every BorrowerOperations write that fetches it reverts
+	 * with NewOracleFailureDetected.
+	 */
+	get oracleFailed(): Record<CollateralSymbol, boolean> {
+		return this.#bySymbol((reading) => reading?.oracleFailed ?? false);
+	}
 
-	// When every price was last fresh
-	lastUpdated = $derived.by(() => {
+	get loading(): boolean {
+		return this.#readings.some((reading) => reading.loading);
+	}
+
+	/** A branch with neither a fresh price nor a usable fallback */
+	get error(): Error | null {
+		return this.#readings.some((reading) => reading.current?.status === 'failed')
+			? FAILED_PRICES
+			: null;
+	}
+
+	/** When every price was last fresh */
+	get lastUpdated(): Date | null {
 		const times = this.#readings.map((reading) => reading.current?.freshAt ?? null);
 		return times.every((time) => time !== null) ? new Date(Math.min(...(times as number[]))) : null;
-	});
+	}
 
-	// Derived formatted prices (as numbers)
-	formattedPrices = $derived(
-		this.#bySymbol((reading) =>
+	/** Prices as numbers */
+	get formattedPrices(): Record<CollateralSymbol, number | undefined> {
+		return this.#bySymbol((reading) =>
 			reading?.price !== undefined ? Number(reading.price) / 1e18 : undefined
-		)
-	);
+		);
+	}
 
-	// The branches with a detected oracle failure, in branch order
-	symbolsWithOracleFailure = $derived(
-		BRANCHES.map((branch) => branch.symbol).filter((symbol) => this.oracleFailed[symbol])
-	);
+	/** The branches with a detected oracle failure, in branch order */
+	get symbolsWithOracleFailure(): CollateralSymbol[] {
+		return BRANCHES.map((branch) => branch.symbol).filter(
+			(symbol) => this.#reading(symbol)?.oracleFailed ?? false
+		);
+	}
 
 	/**
 	 * Each branch's price as held, reading those not read yet (a read in
@@ -149,28 +177,24 @@ class PricesStore {
 	}
 
 	/**
-	 * Get price for a specific symbol
+	 * Get price for a specific symbol: reading it shows that branch's price only
 	 */
 	getPrice(symbol: CollateralSymbol): number | undefined {
-		return this.formattedPrices[symbol];
+		const price = this.getRawPrice(symbol);
+		return price !== undefined ? Number(price) / 1e18 : undefined;
 	}
 
 	/** Whether the symbol's price isn't the oracle's current one */
 	isStale(symbol: CollateralSymbol): boolean {
-		return this.stale[symbol];
+		const reading = this.#reading(symbol);
+		return reading !== null && reading.status !== 'fresh';
 	}
 
 	/**
 	 * Get raw price (18 decimals) for a specific symbol
 	 */
 	getRawPrice(symbol: CollateralSymbol): bigint | undefined {
-		return this.prices[symbol];
-	}
-
-	/** Read the prices again once a block: every form's risk is figured from them. Returns the stop */
-	keepFresh(): () => void {
-		const stops = this.#readings.map((reading) => reading.keepFresh(BLOCK_TIME_MS));
-		return () => stops.forEach((stop) => stop());
+		return this.#reading(symbol)?.price;
 	}
 }
 

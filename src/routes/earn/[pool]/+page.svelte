@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -51,12 +50,6 @@
 		if (!findBranch(pool)) {
 			goto(resolve('earn/'), { replace: true });
 		}
-	});
-
-	// Pool stats don't depend on the wallet — fetch once on mount so a wallet
-	// change doesn't needlessly refetch them.
-	onMount(() => {
-		liquityStats.refresh();
 	});
 
 	let activeTab = $state('deposit');

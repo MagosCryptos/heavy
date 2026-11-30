@@ -53,10 +53,8 @@
 	const firstLoad = (value: { loading: boolean; current: unknown; error: Error | null }) =>
 		value.loading && value.current === null && value.error === null;
 
-	// Protocol-wide figures the cards show: pool APRs and all staked voting
-	// power, which a stake's share is of
+	// All staked voting power, which a stake's share is of
 	onMount(() => {
-		liquityStats.refresh();
 		governance.ensureTotalStakeLoaded();
 	});
 

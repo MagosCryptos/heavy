@@ -207,7 +207,6 @@ beforeEach(() => {
 					get stats() {
 						return stats;
 					},
-					refresh: vi.fn(),
 					getAvgInterestRate: () => null,
 					getSpApy: () => null,
 					getSpApy7d: () => null

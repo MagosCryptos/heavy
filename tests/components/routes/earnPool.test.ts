@@ -117,7 +117,7 @@ beforeEach(() => {
 					},
 					refresh: mockRefreshDeposits
 				},
-				liquityStats: { refresh: vi.fn(), getSpApy: () => null },
+				liquityStats: { getSpApy: () => null },
 				pools: { previewChange: mockPreviewChange }
 			}) satisfies StoresMock
 	);

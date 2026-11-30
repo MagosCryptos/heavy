@@ -145,11 +145,11 @@ describe('CollateralSelector', () => {
 					RETH: {}
 				}
 			});
-			liquityStats.refresh();
-			await settled();
-
+			// The picker shows the rates, which is what reads the stats
 			const target = document.createElement('div');
 			const component = mount(CollateralSelector, { target, props: { value: 'ETH' } });
+			await settled();
+			flushSync();
 
 			// Options are ETH, rETH, wstETH
 			const [eth, reth, wsteth] = openOptions(target);

@@ -1,6 +1,7 @@
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { Web3Query } from '#lib/query/index.js';
+import { Web3Value } from '#lib/query/index.js';
+import { SLOW_REFRESH_MS } from '#lib/utils/timing.js';
 import {
 	readInterestRateBrackets,
 	debtInFront,
@@ -51,46 +52,58 @@ async function fetchBranchChainFigures(): Promise<Record<number, BranchChainFigu
 	return figures;
 }
 
+const BRACKETS = { key: ['interestRateBrackets'], read: () => readInterestRateBrackets() };
+const FIGURES = { key: ['protocolStatsFigures'], read: () => fetchBranchChainFigures() };
+
 // Svelte 5 runes-based protocol stats store
 class ProtocolStatsStore {
 	// Read apart, so neither takes the other down: the brackets are the
 	// subgraph's, the branch figures the chain's. Read together, a subgraph
 	// that failed, or none configured, left the dashboard's debt and trove
 	// counts "—" with the chain answering.
-	#brackets = new Web3Query<InterestRateBracket[]>({
-		key: ['interestRateBrackets'],
-		read: () => readInterestRateBrackets(),
+	// Each is read as a page comes to show it, unless it was within five
+	// blocks, and again after a transaction that changes a branch
+	#brackets = new Web3Value<InterestRateBracket[]>({
 		label: 'read the interest-rate brackets',
+		source: () => BRACKETS,
+		freshFor: SLOW_REFRESH_MS,
 		invalidatedBy: 'branches'
 	});
 	// Summing the brackets' debt instead left out the interest accrued since
 	// each trove last changed
-	#figures = new Web3Query<Record<number, BranchChainFigures>>({
-		key: ['protocolStatsFigures'],
-		read: () => fetchBranchChainFigures(),
+	#figures = new Web3Value<Record<number, BranchChainFigures>>({
 		label: 'read the branch figures',
+		source: () => FIGURES,
+		freshFor: SLOW_REFRESH_MS,
 		invalidatedBy: 'branches'
 	});
 
-	#interestBrackets = $derived(this.#brackets.current);
-	#chainFigures = $derived(this.#figures.current);
+	// Getters, not $deriveds: a page that reads one shows what it is read
+	// from, the brackets or the figures (Web3Value)
 
-	// Whether the brackets have been read: they back the rate readouts
-	hasBrackets = $derived(this.#interestBrackets !== null);
+	/** Whether the brackets have been read: they back the rate readouts */
+	get hasBrackets(): boolean {
+		return this.#brackets.current !== null;
+	}
 
-	// The brackets' read, which the rate readouts wait on
-	bracketsLoading = $derived(this.#brackets.loading);
-	bracketsError = $derived(this.#brackets.error);
+	/** The brackets' read, which the rate readouts wait on */
+	get bracketsLoading(): boolean {
+		return this.#brackets.loading;
+	}
 
-	// The branch figures' read, which the dashboard's totals wait on
-	figuresLoading = $derived(this.#figures.loading);
+	get bracketsError(): Error | null {
+		return this.#brackets.error;
+	}
 
-	// Computed protocol stats
-	stats = $derived.by<ProtocolStats | null>(() => {
-		if (!this.#chainFigures) {
-			return null;
-		}
-		const chainFigures = this.#chainFigures;
+	/** The branch figures' read, which the dashboard's totals wait on */
+	get figuresLoading(): boolean {
+		return this.#figures.loading;
+	}
+
+	/** Computed protocol stats */
+	get stats(): ProtocolStats | null {
+		const chainFigures = this.#figures.current;
+		if (!chainFigures) return null;
 
 		// Build branch stats
 		const branches: BranchStats[] = BRANCHES.map(({ id: idx, symbol }) => ({
@@ -113,36 +126,33 @@ class ProtocolStatsStore {
 			totalDebt,
 			totalActiveTroves
 		};
-	});
+	}
 
 	/**
 	 * Redemption-risk inputs for a trove on a branch (`debtInFront`) at a rate,
 	 * an 18-decimal fraction; null until the brackets have been read.
 	 */
 	getDebtInFront(branchId: number, rate: bigint) {
-		return this.#interestBrackets ? debtInFront(this.#interestBrackets, branchId, rate) : null;
+		const brackets = this.#brackets.current;
+		return brackets ? debtInFront(brackets, branchId, rate) : null;
 	}
 
 	/** Debt-weighted average rate of a branch, as a percent; null until the brackets are read */
 	getAverageInterestRate(branchId: number): number | null {
-		return this.#interestBrackets ? averageInterestRate(this.#interestBrackets, branchId) : null;
+		const brackets = this.#brackets.current;
+		return brackets ? averageInterestRate(brackets, branchId) : null;
 	}
 
 	/** Debt per rate bracket of a branch, ascending; null until the brackets are read */
 	getRateChartData(branchId: number) {
-		return this.#interestBrackets ? rateChartData(this.#interestBrackets, branchId) : null;
+		const brackets = this.#brackets.current;
+		return brackets ? rateChartData(brackets, branchId) : null;
 	}
 
-	/** Read the brackets and the branch figures again, without waiting, each landing or failing on its own */
+	/** Read the brackets and the branch figures again, without waiting, each landing or failing on its own: an alert's Retry */
 	refresh(): void {
 		this.#brackets.refresh();
 		this.#figures.refresh();
-	}
-
-	/** Read whichever of the two isn't held yet, without waiting, for a page the dashboard didn't load them for */
-	ensureLoaded(): void {
-		this.#brackets.ensureLoaded();
-		this.#figures.ensureLoaded();
 	}
 }
 

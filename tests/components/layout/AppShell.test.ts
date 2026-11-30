@@ -1,15 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, unmount, createRawSnippet, flushSync } from 'svelte';
 import AppShell from '#lib/components/layout/AppShell.svelte';
-import {
-	safetyMode,
-	shutdown,
-	subgraphHealth,
-	rpcHealth,
-	prices,
-	chainHead
-} from '#lib/stores/index.js';
+import { subgraphHealth, rpcHealth, chainHead } from '#lib/stores/index.js';
 import { txContext } from '#lib/transactions/context.svelte.js';
+import {
+	holdPrices,
+	holdSafetyMode,
+	holdShellStores,
+	holdShutdown
+} from '../../mocks/heldStores.js';
 
 // The socket the footer's block number comes from: a test pushes the heads
 const heads = vi.hoisted(() => ({
@@ -26,11 +25,10 @@ vi.mock('#lib/internals/web3/index.js', async (importOriginal) => ({
 const mainContent = createRawSnippet(() => ({ render: () => '<span>Main content</span>' }));
 
 function resetBannerStores() {
-	safetyMode.branchStatuses = [];
-	shutdown.branchStatuses = [];
+	// The shell's banners show these on every page: held, they are not read
+	holdShellStores();
 	subgraphHealth.clearError();
 	rpcHealth.isDown = false;
-	prices.oracleFailed = { ETH: false, WSTETH: false, RETH: false };
 }
 
 describe('AppShell', () => {
@@ -176,7 +174,7 @@ describe('AppShell', () => {
 	it('stacks banners in rpc -> subgraph -> safety -> shutdown order', () => {
 		rpcHealth.isDown = true;
 		subgraphHealth.setError('fetch failed');
-		safetyMode.branchStatuses = [
+		holdSafetyMode([
 			{
 				branchId: 1,
 				symbol: 'WSTETH',
@@ -185,10 +183,8 @@ describe('AppShell', () => {
 				isBelowCcr: true,
 				totals: { totalColl: 14n, totalDebt: 10n, price: 10n ** 18n, ccr: 16n * 10n ** 17n }
 			}
-		];
-		shutdown.branchStatuses = [
-			{ branchId: 0, symbol: 'ETH', shutdownTime: 1750000000, isShutdown: true }
-		];
+		]);
+		holdShutdown([{ branchId: 0, symbol: 'ETH', shutdownTime: 1750000000, isShutdown: true }]);
 
 		const target = document.createElement('div');
 		const component = mount(AppShell, {
@@ -210,8 +206,8 @@ describe('AppShell', () => {
 	// reverts, ahead of what Safety Mode or a shutdown will say
 	it('shows an oracle failure after the data-source banners and before safety mode', () => {
 		subgraphHealth.setError('fetch failed');
-		prices.oracleFailed = { ETH: false, WSTETH: false, RETH: true };
-		safetyMode.branchStatuses = [
+		holdPrices({ oracleFailed: { ETH: false, WSTETH: false, RETH: true } });
+		holdSafetyMode([
 			{
 				branchId: 1,
 				symbol: 'WSTETH',
@@ -220,7 +216,7 @@ describe('AppShell', () => {
 				isBelowCcr: true,
 				totals: { totalColl: 14n, totalDebt: 10n, price: 10n ** 18n, ccr: 16n * 10n ** 17n }
 			}
-		];
+		]);
 
 		const target = document.createElement('div');
 		const component = mount(AppShell, { target, props: { children: mainContent } });
@@ -274,6 +270,8 @@ describe('AppShell: data sources', () => {
 		const svelte = await import('svelte');
 		const Shell = (await import('#lib/components/layout/AppShell.svelte')).default;
 		const stores = await import('#lib/stores/index.js');
+		// Held in the cache these fresh modules share, or the banners' stores read
+		(await import('../../mocks/heldStores.js')).holdShellStores();
 		const target = document.createElement('div');
 		document.body.appendChild(target);
 		const component = svelte.mount(Shell, {

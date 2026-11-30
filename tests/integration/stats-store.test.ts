@@ -586,12 +586,13 @@ describe('ProtocolStatsStore Integration', () => {
 	});
 
 	describe('invalidation', () => {
-		it('reads the stats again when a transaction changes the branches, once they were read', async () => {
+		it('reads the stats again when a transaction changes the branches, while a page shows them', async () => {
 			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 			const { invalidate } = await import('#lib/query/invalidation.js');
+			const { show } = await import('../mocks/show.svelte.js');
 			mockGraphqlRequest.mockResolvedValue(mockInterestBracketsResponse);
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
-			protocolStats.refresh();
+			const leave = show(() => protocolStats.stats);
 			await settled();
 
 			mockReadContracts.mockImplementation(chainReads([5n, 3n, 2n], [5_000_000n * E18, 0n, 0n]));
@@ -599,9 +600,10 @@ describe('ProtocolStatsStore Integration', () => {
 			await invalidate(['branches']);
 
 			expect(protocolStats.stats?.totalDebt).toBe(5_000_000n * E18);
+			leave();
 		});
 
-		it('reads nothing when the stats were never asked for', async () => {
+		it('reads nothing while no page shows the stats', async () => {
 			await import('#lib/stores/protocol/stats.svelte.js');
 			const { invalidate } = await import('#lib/query/invalidation.js');
 

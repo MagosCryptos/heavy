@@ -145,7 +145,6 @@ describe('borrow form: typed amounts to calldata', () => {
 					safetyMode: { getBranchTotals: () => branchTotals },
 					protocolStats: {
 						bracketsLoading: false,
-						ensureLoaded: () => {},
 						bracketsError: null,
 						getDebtInFront: () => null,
 						getAverageInterestRate: () => null,
@@ -161,7 +160,7 @@ describe('borrow form: typed amounts to calldata', () => {
 						readDelegates: vi.fn().mockResolvedValue([delegate]),
 						readDelegate: vi.fn()
 					},
-					liquityStats: { ensureLoaded: vi.fn(), getAvgInterestRate: () => null }
+					liquityStats: { getAvgInterestRate: () => null }
 				}) satisfies StoresMock
 		);
 

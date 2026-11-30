@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
+import { holdLiquityStats } from '../../mocks/heldStores.js';
 
 // Minimum collateral ratios that are not the protocol's, to see them used
 vi.mock('#lib/internals/protocol/rules.js', async (importOriginal) => ({
@@ -27,6 +28,8 @@ describe('CollateralSelector maximum LTV', () => {
 	it('is the reciprocal of each branch’s minimum collateral ratio', () => {
 		const target = document.createElement('div');
 		document.body.appendChild(target);
+		// The picker shows the stats' rates too: held, they are not read
+		holdLiquityStats();
 		component = mount(CollateralSelector, { target, props: { value: 'ETH' } });
 		target.querySelector<HTMLButtonElement>('.trigger')!.click();
 		flushSync();
