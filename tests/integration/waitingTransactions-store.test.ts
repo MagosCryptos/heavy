@@ -4,6 +4,7 @@ import { DATA_TAGS } from '#lib/query/invalidation.js';
 import { settled } from '../mocks/settled.js';
 import { show } from '../mocks/show.svelte.js';
 import { createReactiveState } from '../mocks/reactiveState.svelte.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 /**
  * The connected account's transactions not yet mined, from any app: the
@@ -58,6 +59,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	stops.splice(0).forEach((stop) => stop());
+	vi.useRealTimers();
 });
 
 describe('waitingTransactions store', () => {
@@ -90,7 +92,39 @@ describe('waitingTransactions store', () => {
 		expect(waitingTransactions.count).toBe(0);
 	});
 
-	// A flow held behind some asks, and the banner once a block while some wait
+	// A landing is seen within a block. The banner ran this from an effect of its own
+	it('counts again once a block while some wait, and stops once they land', async () => {
+		vi.useFakeTimers();
+		readWaitingTransactionCount.mockResolvedValue(1);
+		connect(A);
+		shown();
+		await settled();
+		expect(readWaitingTransactionCount).toHaveBeenCalledTimes(1);
+
+		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+		expect(readWaitingTransactionCount).toHaveBeenCalledTimes(2);
+		readWaitingTransactionCount.mockResolvedValue(0);
+		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+		expect(readWaitingTransactionCount).toHaveBeenCalledTimes(3);
+		expect(waitingTransactions.count).toBe(0);
+		expect(invalidate).toHaveBeenCalledWith(DATA_TAGS);
+
+		await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS);
+		expect(readWaitingTransactionCount).toHaveBeenCalledTimes(3);
+	});
+
+	it('counts once for an account with none waiting, however long the banner is up', async () => {
+		vi.useFakeTimers();
+		readWaitingTransactionCount.mockResolvedValue(0);
+		connect(A);
+		shown();
+		await settled();
+
+		await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS);
+		expect(readWaitingTransactionCount).toHaveBeenCalledTimes(1);
+	});
+
+	// A flow held behind some asks
 	it('counts again when asked, though nothing shows the count', async () => {
 		readWaitingTransactionCount.mockResolvedValue(1);
 		connect(A);

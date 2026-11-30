@@ -1,16 +1,9 @@
 <script lang="ts">
 	import { Icon, InfoBanner } from '#lib/components/ui/index.js';
 	import { wallet, waitingTransactions } from '#lib/stores/index.js';
-	import { everyBlock } from '#lib/query/index.js';
 
 	// The count is read as this shows it, for the account connected, and
-	// again once a block while some are waiting, until they land
-	$effect(() => {
-		if (wallet.address && waitingTransactions.count > 0) {
-			return everyBlock(() => waitingTransactions.refresh());
-		}
-	});
-
+	// again once a block while some are waiting (the store)
 	const count = $derived(waitingTransactions.count);
 </script>
 
