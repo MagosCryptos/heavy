@@ -21,7 +21,6 @@ export function walletQuery<T>(
 	return new Web3Value<T>({
 		label,
 		invalidatedBy,
-		retry: true,
 		source: () => {
 			const account = wallet.address;
 			return account ? { key: [name, account], read: () => read(account) } : null;

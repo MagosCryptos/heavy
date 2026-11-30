@@ -139,7 +139,6 @@ export class RateChangeForm extends LoanTab {
 	// row: joining, switching or leaving changes it
 	readonly #currentDelegate = new Web3Value({
 		label: 'fetch the current delegate',
-		retry: true,
 		source: () => {
 			const manager = this.#batchManager;
 			const bid = this.branchId;

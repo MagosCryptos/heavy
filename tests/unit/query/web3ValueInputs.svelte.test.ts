@@ -59,7 +59,6 @@ describe("a Web3Value read for a component's inputs", () => {
 			value = new Web3Value({
 				label: 'read test value',
 				forgetUnshown: true,
-				retry: true,
 				...options,
 				source: () => {
 					const n = input.value;

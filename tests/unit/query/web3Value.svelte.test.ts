@@ -644,9 +644,11 @@ describe('Web3Value', () => {
 			expect(value.current).toBe(2);
 		});
 
-		it('reads again on its own with retry, while it is shown', async () => {
+		// Nothing else reads a value with no period again: a store's failure
+		// stood until a Retry was pressed, and a silent one for good
+		it('reads again on its own while it is shown, when it has no period', async () => {
 			const read = vi.fn(() => Promise.resolve(1)).mockRejectedValueOnce(new Error('rpc down'));
-			const { value, shown } = create(read, { retry: true });
+			const { value, shown } = create(read);
 			shown();
 			await tick();
 
@@ -657,18 +659,31 @@ describe('Web3Value', () => {
 			expect(value.current).toBe(1);
 		});
 
-		it('reads nothing on its own without retry, or once nothing shows it', async () => {
-			const plain = create(vi.fn(rpcDown));
-			const retried = create(vi.fn(rpcDown), { retry: true });
-			plain.shown();
-			const stop = retried.shown();
+		it('reads again at its period only, when it has one', async () => {
+			const period = 4 * retryDelay(1);
+			const read = vi.fn(rpcDown);
+			const { shown } = create(read, { every: period });
+			shown();
+			await tick();
+			expect(read).toHaveBeenCalledTimes(1);
+
+			await tick(period - 1);
+			expect(read).toHaveBeenCalledTimes(1);
+			await tick(1);
+			expect(read).toHaveBeenCalledTimes(2);
+		});
+
+		it('reads nothing on its own once nothing shows it', async () => {
+			const read = vi.fn(rpcDown);
+			const { shown } = create(read);
+			const stop = shown();
 			await tick();
 			stop();
 			await tick();
 
 			await tick(10 * 60_000);
 
-			expect(errorSpy).toHaveBeenCalledTimes(2);
+			expect(read).toHaveBeenCalledTimes(1);
 			expect(vi.getTimerCount()).toBe(0);
 		});
 	});

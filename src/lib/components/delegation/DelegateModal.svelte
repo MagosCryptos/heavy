@@ -45,7 +45,6 @@
 	// they can't be matched (by address) against the new branch's strategies.
 	const delegateData = new Web3Value({
 		label: 'load delegates',
-		retry: true,
 		source: () => {
 			if (!visible) return null;
 			const bid = branchId;
@@ -65,7 +64,6 @@
 	// its own.
 	const customLookup = new Web3Value({
 		label: 'load custom delegate',
-		retry: true,
 		// A pasted address, not shown again on the next visit
 		forgetUnshown: true,
 		source: () => {

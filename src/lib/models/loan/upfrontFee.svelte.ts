@@ -41,7 +41,6 @@ export function predictedUpfrontFee(query: () => FeeQuery): Web3Value<bigint> {
 		debounce: true,
 		keepWhileLoading: true,
 		forgetUnshown: true,
-		retry: true,
 		source: () => {
 			const q = query();
 			if (q === null) return null;

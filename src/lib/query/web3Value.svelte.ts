@@ -71,8 +71,6 @@ export interface Web3ValueOptions<T> {
 	 * instead of the last value
 	 */
 	dropOnFailure?: boolean;
-	/** After a failure, read again at 5, 15 and 45 s, then every minute, while it is shown, until one lands */
-	retry?: boolean;
 	/**
 	 * Forget a key's value once nothing shows it: a fee, a preview or a quote
 	 * for what was typed in, which the next visit must not show as current.
@@ -190,9 +188,13 @@ export class Web3Value<T> implements Holder {
 		return this.#updatedAt;
 	}
 
-	/** Whether its failure is read again on its own (Holder) */
+	/**
+	 * Whether its failure is read again on its own (Holder): at 5, 15 and
+	 * 45 s, then every minute, while it is shown, until a read lands. A value
+	 * with a period is read again at its period instead
+	 */
 	get retry(): boolean {
-		return this.#options.retry ?? false;
+		return this.#options.every === undefined;
 	}
 
 	/** The retry of a failure that stands (Holder) */

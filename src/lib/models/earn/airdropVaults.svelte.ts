@@ -7,7 +7,6 @@ import { Web3Value } from '#lib/query/index.js';
 export function airdropVaultList() {
 	return new Web3Value({
 		label: 'fetch airdrop vaults',
-		retry: true,
 		source: () =>
 			isAirdropVaultsEnabled() ? { key: ['airdropVaults'], read: () => fetchAirdropVaults() } : null
 	});

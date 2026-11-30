@@ -15,7 +15,6 @@ export function walletClaimableBribes(): Web3Value<ClaimableBribe[]> {
 	return new Web3Value({
 		label: 'load claimable bribes',
 		invalidatedBy: 'stake',
-		retry: true,
 		// A claim since may have taken them: a visit back scans before it offers any
 		forgetUnshown: true,
 		source: () => {

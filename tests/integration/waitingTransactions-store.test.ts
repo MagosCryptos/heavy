@@ -4,7 +4,7 @@ import { DATA_TAGS } from '#lib/query/invalidation.js';
 import { settled } from '../mocks/settled.js';
 import { show } from '../mocks/show.svelte.js';
 import { createReactiveState } from '../mocks/reactiveState.svelte.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { BLOCK_TIME_MS, retryDelay } from '#lib/utils/timing.js';
 
 /**
  * The connected account's transactions not yet mined, from any app: the
@@ -122,6 +122,20 @@ describe('waitingTransactions store', () => {
 
 		await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS);
 		expect(readWaitingTransactionCount).toHaveBeenCalledTimes(1);
+	});
+
+	// A count that failed as the account connected left the banner off for
+	// the session, with nothing on screen to say so
+	it('counts again by itself after a count that failed', async () => {
+		vi.useFakeTimers();
+		readWaitingTransactionCount.mockRejectedValueOnce(new Error('rpc down')).mockResolvedValue(2);
+		connect(A);
+		shown();
+		await settled();
+		expect(waitingTransactions.count).toBe(0);
+
+		await vi.advanceTimersByTimeAsync(retryDelay(1));
+		expect(waitingTransactions.count).toBe(2);
 	});
 
 	// A flow held behind some asks

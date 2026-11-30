@@ -73,7 +73,6 @@ export function accountTokenBalances(
 	return new Web3Value({
 		label: 'load token balances',
 		invalidatedBy: 'balances',
-		retry: true,
 		source: () => {
 			const shown = account();
 			return shown ? { key: ['tokenBalances', shown], read: () => readTokenBalances(shown) } : null;

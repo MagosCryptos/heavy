@@ -13,7 +13,6 @@ export function collateralSurplus(source: () => { branchId: BranchId; account: A
 	return new Web3Value({
 		label: 'read collateral surplus',
 		invalidatedBy: 'loans',
-		retry: true,
 		source: () => {
 			const wanted = source();
 			return wanted
@@ -30,7 +29,6 @@ export function collateralSurplus(source: () => { branchId: BranchId; account: A
 export function leverageZapperCanAct(source: () => { branchId: BranchId; troveId: string } | null) {
 	return new Web3Value({
 		label: 'read whether the leverage zapper can lever the trove',
-		retry: true,
 		source: () => {
 			const wanted = source();
 			return wanted

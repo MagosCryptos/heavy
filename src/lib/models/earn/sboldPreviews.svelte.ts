@@ -11,7 +11,6 @@ export function sboldDepositPreview(amount: () => bigint) {
 		debounce: true,
 		keepWhileLoading: true,
 		forgetUnshown: true,
-		retry: true,
 		source: () => {
 			const boldAmount = amount();
 			return boldAmount > 0n
@@ -28,7 +27,6 @@ export function sboldRedeemPreview(amount: () => bigint) {
 		debounce: true,
 		keepWhileLoading: true,
 		forgetUnshown: true,
-		retry: true,
 		source: () => {
 			const sboldAmount = amount();
 			return sboldAmount > 0n

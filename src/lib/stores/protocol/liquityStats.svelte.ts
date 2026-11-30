@@ -205,8 +205,7 @@ class LiquityStatsStore {
 	#apiStats = new Web3Value<LiquityStats>({
 		label: 'fetch liquity stats',
 		source: () => (LIQUITY_STATS_URL ? STATS : null),
-		freshFor: SLOW_REFRESH_MS,
-		retry: true
+		freshFor: SLOW_REFRESH_MS
 	});
 
 	// Getters, not $deriveds: a page that reads one shows the stats (Web3Value)

@@ -74,17 +74,14 @@ export function viewedAccount(account: () => Address | null) {
 		deposits,
 		stake: new Web3Value({
 			label: 'load LQTY stake',
-			retry: true,
 			source: () => forAccount('governanceStake', (a) => readGovernanceUserState(a, []))
 		}),
 		rewards: new Web3Value({
 			label: 'load staking rewards',
-			retry: true,
 			source: () => forAccount('accountStakingRewards', readStakingRewards)
 		}),
 		sboldPosition: new Web3Value({
 			label: 'load sBOLD deposit',
-			retry: true,
 			source: () => {
 				const shown = account();
 				return shown && isSboldEnabled() ? sboldPositionOf(shown) : null;
