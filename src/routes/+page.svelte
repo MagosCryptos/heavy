@@ -28,6 +28,13 @@
 	const showSbold = isSboldEnabled();
 	const showYbold = isYboldEnabled();
 
+	// The interest-rate brackets are the subgraph's, and nothing on this page
+	// shows them. Read here all the same, as if shown: the landing page is
+	// where a subgraph that is down gets flagged (its banner follows the
+	// queries that fail, and no other read of this page asks the subgraph
+	// without a wallet), and the borrow forms open with them already read
+	$effect(() => void protocolStats.hasBrackets);
+
 	// Map troves to borrow position cards. Without a price, LTV and risk show
 	// as unknown rather than as 0% and a guess.
 	const borrowPositionCards = $derived(

@@ -5,11 +5,12 @@
 // value pushed (the chain head). The first two are kept by key in one cache,
 // under its rules (cache.svelte.ts), read again once a block on one beat
 // (`everyBlock`, `refreshEveryBlock`) and after a transaction that changes
-// them (`invalidate`, `onInvalidate`). Everything outside this directory
-// imports it from here (CLAUDE.md); the cache is reached through those two only.
+// them (`invalidate`; each registers itself with `invalidatedBy`).
+// Everything outside this directory imports it from here (CLAUDE.md); the
+// cache is reached through those two only.
 
 export { Web3Resource } from './web3Resource.svelte.js';
 export { Web3Value, type KeyedRead } from './web3Value.svelte.js';
 export { Web3Subscription } from './subscription.svelte.js';
 export { everyBlock, refreshEveryBlock } from './blockClock.svelte.js';
-export { DATA_TAGS, invalidate, onInvalidate, type DataTag } from './invalidation.js';
+export { DATA_TAGS, invalidate, type DataTag } from './invalidation.js';

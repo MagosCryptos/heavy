@@ -1,6 +1,6 @@
 # The query layer (`src/lib/query/`)
 
-How the app reads the chain, the subgraph and the APIs, and keeps what it read. Everything outside this directory imports it from `index.ts` (`#lib/query/index.js`), and `tests/unit/architecture/queryEntry.test.ts` fails on an import past it (tests may reach the files behind it). The index exports `Web3Value`, `Web3Resource`, `KeyedRead` (what a `source` returns), `Web3Subscription`, the block clock (`everyBlock`, `refreshEveryBlock`) and invalidation (`DataTag`, `DATA_TAGS`, `invalidate`, `onInvalidate`), and nothing of the cache. The layer imports only `utils` (`timing.ts`) and sits right above it in the layers table, so a reader in `internals/` can hold a value too (`internals/troves/branchFigures.ts`), or say what key a value of its is held under (`earnPositionsOf`, `sboldPositionOf`).
+How the app reads the chain, the subgraph and the APIs, and keeps what it read. Everything outside this directory imports it from `index.ts` (`#lib/query/index.js`), and `tests/unit/architecture/queryEntry.test.ts` fails on an import past it (tests may reach the files behind it). The index exports `Web3Value`, `Web3Resource`, `KeyedRead` (what a `source` returns), `Web3Subscription`, the block clock (`everyBlock`, `refreshEveryBlock`) and invalidation (`DataTag`, `DATA_TAGS`, `invalidate`), and nothing of the cache: a value registers for what a transaction changes with `invalidatedBy`, and nothing outside the layer registers a refresh by hand. The layer imports only `utils` (`timing.ts`) and sits right above it in the layers table, so a reader in `internals/` can hold a value too (`internals/troves/branchFigures.ts`), or say what key a value of its is held under (`earnPositionsOf`, `sboldPositionOf`).
 
 Two kinds of value that is read, and one that is pushed:
 
@@ -11,7 +11,7 @@ Two kinds of value that is read, and one that is pushed:
 - `share.ts` - `shareEqual`: an equal value read again keeps the object held, part by part
 - `poll.ts` - `poll(tick, ms)`, the layer's timer: a tick that falls while the tab is hidden is skipped, and comes as it shows again. Not exported: every timer that reads is the layer's
 - `blockClock.svelte.ts` - `everyBlock(tick)`, the one beat (`BLOCK_TIME_MS`) that everything read once a block shares, so their reads go out together and viem batches them; `refreshEveryBlock(...values)` for a component
-- `invalidation.ts` - `DataTag`, `invalidate` (txContext, after a flow; `waitingTransactions`, every tag, once the account's waiting transactions have landed), `onInvalidate`, and the count `invalidate` raises before it runs the refreshes
+- `invalidation.ts` - `DataTag`, `invalidate` (txContext, after a flow; `waitingTransactions`, every tag, once the account's waiting transactions have landed), `onInvalidate` (the two kinds' own registration: not exported), and the count `invalidate` raises before it runs the refreshes
 
 ## Web3Value
 
