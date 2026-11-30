@@ -14,12 +14,6 @@ import { Web3Value } from '#lib/query/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
-/**
- * A read made now, for a check as a transaction starts: the value held by
- * `walletBoldBalance` may be older.
- */
-export { readBoldBalance };
-
 /** The wallet's BOLD balance */
 export function walletBoldBalance(): Web3Value<bigint> {
 	return new Web3Value<bigint>({

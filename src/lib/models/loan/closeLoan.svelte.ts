@@ -18,9 +18,9 @@ import { formatNumber } from '#lib/utils/format.js';
 import { Web3Value } from '#lib/query/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { GAS_DEPOSIT_ETH } from '../account/balanceChecks.js';
-import { readBoldBalance, walletBoldBalance } from '../account/balances.svelte.js';
+import { walletBoldBalance } from '../account/balances.svelte.js';
 import { isWethBranch } from '../facts/deployment.js';
-import { latestTroveData, readLatestTroveData } from './latestTrove.svelte.js';
+import { latestTroveData } from './latestTrove.svelte.js';
 import { quoteCloseFromCollateral } from './leverageQuotes.js';
 import { LoanTab } from './loanTab.svelte.js';
 import { ccrRestrictionFor } from './positionAssessment.js';
@@ -226,17 +226,13 @@ export class CloseLoanForm extends LoanTab {
 		const symbol = this.loan.collateralSymbol;
 
 		this.closeError = '';
-		const latest = await readLatestTroveData(branchId, BigInt(troveId));
-		this.#latestTrove.refresh();
+		// One read, which the page's figures then show too
+		const latest = await this.#latestTrove.freshValue();
 
 		if (this.repayFromCollateral) {
-			// Re-quote at submit time so the flash-loan size reflects the
-			// current pool price, not a stale on-mount reading
-			const requote = await quoteCloseFromCollateral(
-				latest.entireDebt,
-				latest.entireColl,
-				branchId
-			);
+			// Quoted again as it is submitted, from the debt just read, so the
+			// flash loan is sized for the pool's price now; the page shows it too
+			const requote = await this.#quote.freshValue();
 			if (requote === 'unviable') {
 				this.closeError =
 					'This position cannot be closed from its collateral — the debt is worth more than the collateral. Repay with BOLD instead.';
@@ -272,9 +268,8 @@ export class CloseLoanForm extends LoanTab {
 		// The close burns the whole debt from the wallet. On the ETH branch
 		// the approval is mined first, so a wallet that has fallen short
 		// since the page read it would pay for the approval and then revert.
-		const balance = await readBoldBalance(account);
+		const balance = await this.boldBalance.freshValue();
 		if (balance < closeBoldNeeded(latest.entireDebt)) {
-			this.boldBalance.refresh();
 			this.closeError =
 				'Your wallet no longer holds enough BOLD to close this loan: it needs the debt as it is now, plus 0.1% for the interest until the transaction lands. The figures above are up to date. Top up, or repay from collateral.';
 			return null;

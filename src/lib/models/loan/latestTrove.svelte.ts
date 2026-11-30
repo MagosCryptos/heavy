@@ -31,6 +31,3 @@ export function latestTroveData(
 		}
 	});
 }
-
-/** A read made now, for a check as a transaction starts: the value above may be older */
-export { getLatestTroveData as readLatestTroveData };

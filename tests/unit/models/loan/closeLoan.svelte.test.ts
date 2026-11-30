@@ -26,12 +26,10 @@ vi.mock('#lib/stores/index.js', () => ({
 	safetyMode: { getBranchTotals: () => null }
 }));
 vi.mock('#lib/models/loan/latestTrove.svelte.js', () => ({
-	latestTroveData: () => ({ current: latest, refresh: vi.fn() }),
-	readLatestTroveData: vi.fn(async () => latest)
+	latestTroveData: () => ({ current: latest, freshValue: async () => latest })
 }));
 vi.mock('#lib/models/account/balances.svelte.js', () => ({
-	walletBoldBalance: () => ({ current: 50_000n * 10n ** 18n, refresh: vi.fn() }),
-	readBoldBalance
+	walletBoldBalance: () => ({ current: 50_000n * 10n ** 18n, freshValue: readBoldBalance })
 }));
 vi.mock('#lib/models/loan/leverageQuotes.js', () => ({ quoteCloseFromCollateral }));
 

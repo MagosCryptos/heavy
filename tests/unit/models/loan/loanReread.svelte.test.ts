@@ -268,6 +268,24 @@ describe('a read of the loan on its tabs', () => {
 			expect(form.totalDebt).toBe(3_000);
 		});
 
+		// The form quoted by itself as it was submitted, and the page kept the
+		// figure from before until the next block
+		it('quotes once more as the close is prepared, and shows what it sends', async () => {
+			const form = await closeForm();
+			expect(form.collateralToReceive).toBe(5n * WAD);
+
+			quoteExactOutput.mockReset().mockResolvedValue(6n * WAD);
+			const closing = await form.prepare(wallet.address as `0x${string}`);
+			flushSync();
+
+			expect(closing).toMatchObject({
+				kind: 'collateral',
+				request: { flashLoanAmount: 6n * WAD, minCollateralAmount: 4n * WAD }
+			});
+			expect(quoteExactOutput).toHaveBeenCalledTimes(1);
+			expect(form.collateralToReceive).toBe(4n * WAD);
+		});
+
 		it('stays open while the quote is taken again a block later', async () => {
 			const form = await closeForm();
 
@@ -313,5 +331,27 @@ describe('what a loan tab reads of the wallet', () => {
 		flushSync();
 		await flush();
 		expect(readBoldBalance).toHaveBeenCalledTimes(1);
+	});
+
+	// The form read both itself and then asked its values to read them again
+	it('reads the loan and the wallet once more as a close is prepared, for the request and the page alike', async () => {
+		const form = create(
+			() => new CloseLoanForm(() => scope),
+			(form) => [form.totalDebt, form.boldShort]
+		);
+		await flush();
+		expect(getLatestTroveData).toHaveBeenCalledTimes(1);
+		expect(readBoldBalance).toHaveBeenCalledTimes(1);
+		expect(form.boldShort).toBe(false);
+
+		// The wallet was emptied since the page read it
+		readBoldBalance.mockResolvedValue(0n);
+		expect(await form.prepare(wallet.address as `0x${string}`)).toBeNull();
+		flushSync();
+
+		expect(getLatestTroveData).toHaveBeenCalledTimes(2);
+		expect(readBoldBalance).toHaveBeenCalledTimes(2);
+		expect(form.closeError).toContain('no longer holds enough BOLD');
+		expect(form.boldShort).toBe(true);
 	});
 });
