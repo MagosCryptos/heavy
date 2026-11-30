@@ -19,7 +19,6 @@
 		insufficientBalanceMessage,
 		exceedsPositionMessage
 	} from '#lib/models/account/balanceChecks.js';
-	import type { Address } from '#lib/types/index.js';
 	import { formatEther } from 'viem';
 	import {
 		parseDecimal,
@@ -34,12 +33,6 @@
 
 	let amount = $state('');
 	const submit = new FlowAction();
-
-	$effect(() => {
-		if (wallet.address) {
-			governance.refresh(wallet.address as Address);
-		}
-	});
 
 	// User's LQTY wallet balance feeds the stake max. Refreshed after a
 	// stake/unstake: wallet.address is unchanged by a stake, so it can't trigger

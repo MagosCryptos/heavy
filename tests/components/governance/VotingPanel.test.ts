@@ -113,8 +113,7 @@ describe('VotingPanel without a wallet', () => {
 			await mountPanel();
 
 			await vi.waitFor(() => expect(freshState).toHaveBeenCalledTimes(1));
-			await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
-			expect(refresh).toHaveBeenLastCalledWith(undefined);
+			await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -128,17 +127,18 @@ describe('VotingPanel without a wallet', () => {
 
 			await vi.waitFor(() => expect(freshState).toHaveBeenCalledTimes(1));
 			await new Promise((resolve) => setTimeout(resolve, 0));
-			expect(refresh).toHaveBeenCalledTimes(1);
+			expect(refresh).not.toHaveBeenCalled();
 		},
 		MOUNT_TEST_TIMEOUT
 	);
 
 	it(
-		'loads governance with no account, and asks for a wallet to vote',
+		'shows governance with no account, and asks for a wallet to vote',
 		async () => {
 			const target = await mountPanel();
 
-			expect(refresh).toHaveBeenCalledWith(undefined);
+			// Showing it is what reads it: the panel asks the store for nothing
+			expect(refresh).not.toHaveBeenCalled();
 			expect(target.querySelector('.epoch-number')?.textContent).toBe('5');
 			expect(target.textContent).toContain('Connect a wallet to vote.');
 		},
@@ -153,12 +153,12 @@ describe('VotingPanel without a wallet', () => {
 			const target = await mountPanel();
 
 			expect(target.textContent).toContain('Couldn’t load the initiatives');
-			expect(refresh).toHaveBeenCalledTimes(1);
+			expect(refresh).not.toHaveBeenCalled();
 			[...target.querySelectorAll('button')]
 				.find((b) => b.textContent?.trim() === 'Retry')!
 				.click();
 
-			expect(refresh).toHaveBeenCalledTimes(2);
+			expect(refresh).toHaveBeenCalledTimes(1);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -260,7 +260,7 @@ describe('VotingPanel with a stake', () => {
 				.find((b) => b.textContent?.trim() === 'Retry')!
 				.click();
 
-			expect(refreshUserState).toHaveBeenCalledWith(ACCOUNT);
+			expect(refreshUserState).toHaveBeenCalledTimes(1);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

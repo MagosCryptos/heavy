@@ -1,5 +1,4 @@
 <script lang="ts">
-	import type { Address } from '#lib/types/index.js';
 	import { governance, wallet } from '#lib/stores/index.js';
 	import { Button, Alert, LoadingSpinner } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
@@ -16,16 +15,6 @@
 	import InitiativeRow from './InitiativeRow.svelte';
 
 	const submit = new FlowAction();
-
-	// Track the connected account, not just the mount. A user who connects (or
-	// switches accounts) after this panel is already on screen would otherwise
-	// be left with no userState — which reads as "no staked LQTY" and disables
-	// voting entirely until a reload. Without a wallet the epoch and the
-	// initiatives still load; the page waited on an address before, and showed
-	// "Loading governance state..." for good.
-	$effect(() => {
-		governance.refresh(wallet.address as Address | undefined);
-	});
 
 	// The allocations being edited, and what follows from them. A submit that
 	// failed belongs to the account it was made as, so it goes with the edits.
@@ -70,12 +59,12 @@
 		// A read that fails proves nothing: the timer asks again next block
 		const state = await governance.freshState().catch(() => null);
 		if (state && state.epoch !== epoch) {
-			governance.refresh(wallet.address as Address | undefined);
+			governance.refresh();
 		}
 	}
 
 	function retryInitiatives() {
-		governance.refresh(wallet.address as Address | undefined);
+		governance.refresh();
 	}
 </script>
 

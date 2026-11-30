@@ -36,9 +36,7 @@ const found = Object.entries(modules).flatMap(([path, module]) =>
 
 describe('the stores that hold the account’s data', () => {
 	it('finds the stores with a way to clear, so the check below is not vacuous', () => {
-		expect(found.map(({ name }) => name).sort()).toEqual(
-			['governance', 'subgraphHealth', 'troves'].sort()
-		);
+		expect(found.map(({ name }) => name).sort()).toEqual(['subgraphHealth', 'troves'].sort());
 	});
 
 	it('registers every store with a way to clear, unless it holds nothing of the account’s', async () => {

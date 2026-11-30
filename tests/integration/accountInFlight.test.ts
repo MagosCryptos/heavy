@@ -72,6 +72,14 @@ vi.mock('#lib/internals/earn/positions.js', () => {
 		})
 	};
 });
+// The initiatives the stake is asked about: none, read at once
+vi.mock('#lib/internals/governance/readers.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/governance/readers.js')>()),
+	fetchInitiativeAddresses: async () => [],
+	fetchKnownInitiatives: async () => ({}),
+	fetchUserAllocationHistory: async () => [],
+	checkBribeInitiatives: async () => ({})
+}));
 vi.mock('#lib/internals/governance/userState.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/governance/userState.js')>()),
 	readGovernanceUserState: vi.fn(hold('governance'))
@@ -182,14 +190,22 @@ const A_ANSWERS: Record<string, unknown> = {
 async function startReadsFor(address: `0x${string}`) {
 	const stores = await import('#lib/stores/index.js');
 	await stores.wallet.start();
-	const stop = stores.watchAccountData();
+	const stopWatching = stores.watchAccountData();
 	switchTo(address);
+	// A page shows the account's stake, which is what reads it, once the
+	// initiatives it is asked about are listed
+	const { show } = await import('../mocks/show.svelte.js');
+	const stopShowing = show(() => stores.governance.userState);
+	const stop = () => {
+		stopShowing();
+		stopWatching();
+	};
 
 	stores.troves.refresh(address);
 	stores.positions.refresh();
 	stores.sbold.refresh();
-	stores.governance.refreshUserState(address);
 	stores.legacy.refresh();
+	await settled();
 	await settled();
 	return { ...stores, stop };
 }

@@ -53,6 +53,6 @@ describe('StakeStateError', () => {
 		expect(target.textContent).not.toContain('Refresh the page');
 		[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Retry')!.click();
 
-		expect(governance.refreshUserState).toHaveBeenCalledWith(ACCOUNT);
+		expect(governance.refreshUserState).toHaveBeenCalledTimes(1);
 	});
 });

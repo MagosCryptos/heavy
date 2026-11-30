@@ -116,7 +116,7 @@ describe('StakeActionForm', () => {
 				.find((b) => b.textContent?.trim() === 'Retry')!
 				.click();
 
-			expect(refreshUserState).toHaveBeenCalledWith(ACCOUNT);
+			expect(refreshUserState).toHaveBeenCalledTimes(1);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

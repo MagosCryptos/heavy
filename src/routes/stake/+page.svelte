@@ -5,18 +5,10 @@
 	import { Amount, StatCard, TokenAmount } from '#lib/components/display/index.js';
 	import StakeStateError from '#lib/components/stake/StakeStateError.svelte';
 	import { wallet, governance } from '#lib/stores/index.js';
-	import type { Address } from '#lib/types/index.js';
 
 	// The stake as the governance store read it; null until it has been, which
 	// the card shows as "—" and not as a stake of 0
 	const staked = $derived(governance.userState?.stakedLQTY ?? null);
-
-	// Keep governance state fresh for the stats and voting power
-	$effect(() => {
-		if (wallet.address) {
-			governance.refresh(wallet.address as Address);
-		}
-	});
 
 	// Each action is a real, wired sub-route — the hub links to them so they
 	// are reachable from the primary nav (previously orphaned)

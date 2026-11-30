@@ -56,6 +56,14 @@ vi.mock('#lib/internals/sbold/vault.js', async (importOriginal) => ({
 	}),
 	getSboldPosition: (...args: unknown[]) => getSboldPosition(...args)
 }));
+// The initiatives the stake is asked about: none, read at once
+vi.mock('#lib/internals/governance/readers.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/governance/readers.js')>()),
+	fetchInitiativeAddresses: async () => [],
+	fetchKnownInitiatives: async () => ({}),
+	fetchUserAllocationHistory: async () => [],
+	checkBribeInitiatives: async () => ({})
+}));
 const readGovernanceUserState = vi.fn();
 vi.mock('#lib/internals/governance/userState.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/governance/userState.js')>()),
@@ -101,8 +109,15 @@ const B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
 async function loadStoresFor(address: `0x${string}`) {
 	const stores = await import('#lib/stores/index.js');
 	await stores.wallet.start();
-	const stop = stores.watchAccountData();
+	const stopWatching = stores.watchAccountData();
 	switchTo(address);
+	// A page shows the account's stake, which is what reads it
+	const { show } = await import('../mocks/show.svelte.js');
+	const stopShowing = show(() => stores.governance.userState);
+	const stop = () => {
+		stopShowing();
+		stopWatching();
+	};
 
 	// A's data, as the pages would have loaded it
 	readGovernanceUserState.mockResolvedValue({
@@ -114,7 +129,8 @@ async function loadStoresFor(address: `0x${string}`) {
 		stakedOffset: 0n,
 		allocations: []
 	});
-	stores.governance.refreshUserState(address);
+	stores.governance.refreshUserState();
+	await settled();
 	await settled();
 	readEarnPositions.mockResolvedValue([
 		{ branchId: 0, symbol: 'ETH', deposit: 5n, initialDeposit: 5n, collGain: 0n, yieldGain: 0n }

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -52,11 +51,6 @@
 	// spinner every block
 	const firstLoad = (value: { loading: boolean; current: unknown; error: Error | null }) =>
 		value.loading && value.current === null && value.error === null;
-
-	// All staked voting power, which a stake's share is of
-	onMount(() => {
-		governance.ensureTotalStakeLoaded();
-	});
 
 	const surplusList = $derived(surplus.current ?? []);
 	const submit = new FlowAction();

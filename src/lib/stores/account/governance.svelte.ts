@@ -25,8 +25,7 @@ import {
 	readInitiativeVoteTotals
 } from '#lib/internals/governance/readers.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
-import { everyBlock, onInvalidate, Web3Query, Web3Sequence } from '#lib/query/index.js';
-import { registerAccountStore } from './accountStores.js';
+import { everyBlock, Web3Value } from '#lib/query/index.js';
 import { wallet } from './wallet.svelte.js';
 
 // Initiatives the user has ever allocated to (lowercased): these stay
@@ -68,97 +67,158 @@ async function readVisibleInitiatives(account: Address | null): Promise<Initiati
 	});
 }
 
-// What a step does with a read that failed: the store shows its failure
-const ignore = () => undefined;
+const NO_INITIATIVES: Initiative[] = [];
+const NO_STATES: Record<Address, InitiativeState> = {};
+const NO_VOTE_TOTALS: Record<Address, InitiativeVoteTotals> = {};
+const NO_BRIBES: Record<Address, InitiativeBribe> = {};
+
+const STATE = { key: ['governanceState'], read: () => readGovernanceState() };
+// The subgraph having no total keeps the last
+const TOTAL_STAKE = {
+	key: ['governanceTotalStake'],
+	read: async (previous: { lqty: bigint; offset: bigint } | null) =>
+		(await fetchTotalStake()) ?? previous
+};
 
 class GovernanceStore {
-	// What each read holds. Each is a Web3Query: the account's initiatives and
-	// user state are keyed by the account, the other lists by what they were
-	// read for, so a read that lands for something no longer asked for is kept
-	// under its own key and never shown as the current one's.
-	#initiatives = new Web3Query<Initiative[], Address | null>({
-		key: ['governanceInitiatives'],
-		argKey: (account) => account?.toLowerCase() ?? '',
-		read: (_previous, account) => readVisibleInitiatives(account),
-		label: 'fetch initiatives'
+	// What each read holds. Each is a Web3Value, read while a page shows it and
+	// after a transaction that changes the stake. Those read for something
+	// name it in their key: the account, or the initiatives listed. So a read
+	// that lands for something no longer shown stays under its own key and is
+	// never this one's, and the ones read for the initiatives wait for the
+	// list, with no order of reads written here.
+	#initiatives = new Web3Value<Initiative[]>({
+		label: 'fetch initiatives',
+		source: () => {
+			const account = wallet.address ?? null;
+			return {
+				key: ['governanceInitiatives', account?.toLowerCase() ?? ''],
+				read: () => readVisibleInitiatives(account)
+			};
+		},
+		invalidatedBy: 'stake'
 	});
-	#states = new Web3Query<Record<Address, InitiativeState>, Address[]>({
-		key: ['governanceInitiativeStates'],
-		argKey: (addresses) => addresses.join(),
-		read: (_previous, addresses) => readInitiativeStates(addresses),
-		label: 'fetch initiative states'
+	#states = new Web3Value<Record<Address, InitiativeState>>({
+		label: 'fetch initiative states',
+		source: () => {
+			const addresses = this.initiatives.map((i) => i.address);
+			return addresses.length > 0
+				? {
+						key: ['governanceInitiativeStates', addresses],
+						read: () => readInitiativeStates(addresses)
+					}
+				: null;
+		},
+		invalidatedBy: 'stake'
 	});
-	#voteTotals = new Web3Query<Record<Address, InitiativeVoteTotals>, Address[]>({
-		key: ['governanceVoteTotals'],
-		argKey: (addresses) => addresses.join(),
-		read: (_previous, addresses) => readInitiativeVoteTotals(addresses),
-		label: 'fetch initiative vote totals'
+	#voteTotals = new Web3Value<Record<Address, InitiativeVoteTotals>>({
+		label: 'fetch initiative vote totals',
+		source: () => {
+			const addresses = this.initiatives.map((i) => i.address);
+			return addresses.length > 0
+				? {
+						key: ['governanceVoteTotals', addresses],
+						read: () => readInitiativeVoteTotals(addresses)
+					}
+				: null;
+		},
+		invalidatedBy: 'stake'
 	});
-	#bribes = new Web3Query<
-		Record<Address, InitiativeBribe>,
-		{ initiatives: Initiative[]; epoch: bigint }
-	>({
-		key: ['governanceBribes'],
-		argKey: ({ initiatives, epoch }) => `${epoch}:${initiatives.map((i) => i.address).join()}`,
-		read: (_previous, { initiatives, epoch }) => readCurrentEpochBribes(initiatives, epoch),
-		label: 'fetch current epoch bribes'
+	// The epoch's bribes on the initiatives that take them: read once both the
+	// list and the epoch are known, and again for a new epoch
+	#bribes = new Web3Value<Record<Address, InitiativeBribe>>({
+		label: 'fetch current epoch bribes',
+		source: () => {
+			const epoch = this.governanceState?.epoch;
+			const initiatives = this.initiatives.filter((i) => i.isBribeInitiative);
+			return epoch !== undefined && initiatives.length > 0
+				? {
+						key: ['governanceBribes', epoch, initiatives.map((i) => i.address)],
+						read: () => readCurrentEpochBribes(initiatives, epoch)
+					}
+				: null;
+		},
+		invalidatedBy: 'stake'
 	});
-	#state = new Web3Query<GovernanceState>({
-		key: ['governanceState'],
-		read: () => readGovernanceState(),
-		label: 'fetch governance state'
+	#state = new Web3Value<GovernanceState>({
+		label: 'fetch governance state',
+		source: () => STATE,
+		invalidatedBy: 'stake'
 	});
 	// All staked LQTY and its offset, allocated or not, from the subgraph's
 	// governanceVotingPower "total". A share of voting power is a share of
-	// this, as upstream has it. The subgraph having no total keeps the last.
-	#totalStake = new Web3Query<{ lqty: bigint; offset: bigint } | null>({
-		key: ['governanceTotalStake'],
-		read: async (previous) => (await fetchTotalStake()) ?? previous,
-		label: 'fetch total staked LQTY'
+	// this, as upstream has it.
+	#totalStake = new Web3Value<{ lqty: bigint; offset: bigint } | null>({
+		label: 'fetch total staked LQTY',
+		source: () => TOTAL_STAKE,
+		invalidatedBy: 'stake'
 	});
-	// A stake from before a failed read may no longer be true, and votes are
-	// sized from it: a failure leaves none (dropOnFailure). The initiatives it
-	// asks about are the ones listed when it is read.
-	#user = new Web3Query<GovernanceUserState, Address>({
-		key: ['governanceUserState'],
-		argKey: (account) => account.toLowerCase(),
-		read: (_previous, account) =>
-			readGovernanceUserState(
-				account,
-				this.initiatives.map((i) => i.address)
-			),
+	// The connected account's stake and votes, asked about the initiatives
+	// listed: read once the list has landed, or failed (then about none, so
+	// the stake still shows). A stake from before a failed read may no longer
+	// be true, and votes are sized from it: a failure leaves none
+	// (dropOnFailure).
+	#user = new Web3Value<GovernanceUserState>({
 		label: 'fetch user state',
+		source: () => {
+			const account = wallet.address;
+			const listed = this.#initiatives.current ?? (this.#initiatives.error ? NO_INITIATIVES : null);
+			if (!account || !listed) return null;
+			const addresses = listed.map((i) => i.address);
+			return {
+				key: ['governanceUserState', account.toLowerCase(), addresses],
+				read: () => readGovernanceUserState(account, addresses)
+			};
+		},
+		invalidatedBy: 'stake',
 		dropOnFailure: true
 	});
 
-	initiatives = $derived(this.#initiatives.current ?? []);
-	initiativeStates = $derived(this.#states.current ?? {});
-	initiativeVoteTotals = $derived(this.#voteTotals.current ?? {});
-	initiativeBribes = $derived(this.#bribes.current ?? {});
-	governanceState = $derived(this.#state.current);
-	userState = $derived(this.#user.current);
-	totalStake = $derived(this.#totalStake.current);
+	// Getters, not $deriveds: a page that reads one shows what it is read from
+	// (Web3Value)
 
-	// Loading states
-	initiativesLoading = $derived(this.#initiatives.loading);
+	get initiatives(): Initiative[] {
+		return this.#initiatives.current ?? NO_INITIATIVES;
+	}
 
-	// Errors
-	initiativesError = $derived(this.#initiatives.error);
-	statesError = $derived(this.#state.error);
-	userStateError = $derived(this.#user.error);
+	get initiativeStates(): Record<Address, InitiativeState> {
+		return this.#states.current ?? NO_STATES;
+	}
 
-	// refresh() as a whole. Each Web3Query shows the read it was last given,
-	// and refresh() awaits several rounds of them before it reaches the user
-	// state: a slow refresh(A) would give the user state its account *after* a
-	// later refresh(B) did, and show A's. Overtaken, it asks nothing more.
-	#refreshes = new Web3Sequence();
+	get initiativeVoteTotals(): Record<Address, InitiativeVoteTotals> {
+		return this.#voteTotals.current ?? NO_VOTE_TOTALS;
+	}
 
-	constructor() {
-		// A transaction changed the account's stake, votes or claimable
-		// rewards: read the governance data again if it was read
-		onInvalidate('stake', () =>
-			this.governanceState !== null ? this.#refreshRun(wallet.address) : undefined
-		);
+	get initiativeBribes(): Record<Address, InitiativeBribe> {
+		return this.#bribes.current ?? NO_BRIBES;
+	}
+
+	get governanceState(): GovernanceState | null {
+		return this.#state.current;
+	}
+
+	get userState(): GovernanceUserState | null {
+		return this.#user.current;
+	}
+
+	get totalStake(): { lqty: bigint; offset: bigint } | null {
+		return this.#totalStake.current;
+	}
+
+	get initiativesLoading(): boolean {
+		return this.#initiatives.loading;
+	}
+
+	get initiativesError(): Error | null {
+		return this.#initiatives.error;
+	}
+
+	get statesError(): Error | null {
+		return this.#state.error;
+	}
+
+	get userStateError(): Error | null {
+		return this.#user.error;
 	}
 
 	// A shared reactive clock so time-linear voting power (lqty * t - offset)
@@ -167,18 +227,22 @@ class GovernanceStore {
 	// independently). Advanced by startClock(); wired from the root layout.
 	nowSec = $state(Math.floor(Date.now() / 1000));
 
-	// Voting or cutoff, by the live clock
-	period = $derived<GovernancePeriod | null>(
-		this.governanceState ? governancePeriodAt(this.governanceState.epochStart, this.nowSec) : null
-	);
+	/** Voting or cutoff, by the live clock */
+	get period(): GovernancePeriod | null {
+		const state = this.governanceState;
+		return state ? governancePeriodAt(state.epochStart, this.nowSec) : null;
+	}
 
-	// The user's share of all staked voting power, or null while either side
-	// is unknown. It divided by the counted votes, which leave out every
-	// staker who hasn't voted: every share read about a third too high, and
-	// a non-voter's could pass 100%.
-	userVotingPowerShare = $derived.by((): number | null => {
-		return this.userState ? this.votingPowerShareOf(this.userState) : null;
-	});
+	/**
+	 * The user's share of all staked voting power, or null while either side
+	 * is unknown. It divided by the counted votes, which leave out every
+	 * staker who hasn't voted: every share read about a third too high, and
+	 * a non-voter's could pass 100%.
+	 */
+	get userVotingPowerShare(): number | null {
+		const state = this.userState;
+		return state ? this.votingPowerShareOf(state) : null;
+	}
 
 	/**
 	 * The same share for any account's stake (the account page shows one that
@@ -225,54 +289,29 @@ class GovernanceStore {
 		return this.#state.freshValue();
 	}
 
-	/** Read all staked LQTY unless it is held, without waiting, for a page that shows a share of it */
-	ensureTotalStakeLoaded(): void {
-		this.#totalStake.ensureLoaded();
+	/** Read the connected account's stake and votes again, without waiting (its alert's Retry) */
+	refreshUserState(): void {
+		this.#user.refresh();
 	}
 
-	// Another account's is not shown while this one's loads: the stake page
-	// showed the previous account's stake, and the vote form sized this
-	// account's votes from it (a revert if that stake was larger, a vote for
-	// less than intended if it was smaller).
-	/** Read the account's stake and votes again, without waiting */
-	refreshUserState(account: Address): void {
-		this.#user.refresh(account);
-	}
-
-	/** Read all the governance data again, as the account sees it, without waiting */
-	refresh(account?: Address): void {
-		void this.#refreshRun(account);
-	}
-
-	// The refresh, for a transaction that waits on what it reads. Each step
-	// asks with what the one before brought; a read that fails leaves what is
-	// shown standing, and the steps after it ask with that
-	#refreshRun(account?: Address): Promise<void> {
-		return this.#refreshes.run(async (step) => {
-			const [initiatives, state] = await step(
-				Promise.all([
-					this.#initiatives.freshValue(account ?? null).catch(() => this.initiatives),
-					this.#state.freshValue().catch(() => this.governanceState),
-					this.#totalStake.freshValue().catch(ignore)
-				])
-			);
-
-			const addresses = initiatives.map((i) => i.address);
-			const bribeInitiatives = initiatives.filter((i) => i.isBribeInitiative);
-			await step(
-				Promise.all([
-					addresses.length > 0 ? this.#states.freshValue(addresses).catch(ignore) : undefined,
-					addresses.length > 0 ? this.#voteTotals.freshValue(addresses).catch(ignore) : undefined,
-					state && bribeInitiatives.length > 0
-						? this.#bribes
-								.freshValue({ initiatives: bribeInitiatives, epoch: state.epoch })
-								.catch(ignore)
-						: undefined
-				])
-			);
-
-			if (account) await step(this.#user.freshValue(account).catch(ignore));
-		});
+	/**
+	 * Read all the governance data again, as the account sees it, without
+	 * waiting: an alert's Retry, and a new epoch, whose initiative states,
+	 * vote totals, bribes and allocations are the old one's. What is read for
+	 * the list reads again by itself if the list comes back changed.
+	 */
+	refresh(): void {
+		for (const value of [
+			this.#initiatives,
+			this.#state,
+			this.#totalStake,
+			this.#states,
+			this.#voteTotals,
+			this.#bribes,
+			this.#user
+		]) {
+			value.refresh();
+		}
 	}
 
 	// Get initiatives with all data combined
@@ -284,15 +323,6 @@ class GovernanceStore {
 			bribe: this.initiativeBribes[initiative.address]
 		}));
 	}
-
-	// Reset user state
-	resetUserState(): void {
-		// Stop the refresh too, or one between its steps asks for the state this
-		// just cleared
-		this.#refreshes.stop();
-		this.#user.forget();
-	}
 }
 
 export const governance = new GovernanceStore();
-registerAccountStore(governance, () => governance.resetUserState());
