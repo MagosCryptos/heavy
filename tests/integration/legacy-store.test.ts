@@ -48,9 +48,9 @@ function positions(staked: bigint): LegacyPositions {
 // The stops of what a test showed, ended after it
 const stops: (() => void)[] = [];
 
-/** The banner shows the positions from now on, as it does on every page: showing them is what reads them */
+/** The banner is on screen from now on, as on every page, and the /legacy page with it: showing them is what reads them */
 function shown() {
-	stops.push(show(() => legacy.positions));
+	stops.push(show(() => [legacy.hasAny, legacy.positions]));
 }
 
 /** The wallet connects as, or switches to, an account (or disconnects) */
@@ -118,11 +118,44 @@ describe('legacy store', () => {
 		expect(readLegacyPositions).toHaveBeenCalledWith(A);
 		expect(legacy.hasAny).toBe(true);
 
-		// The page reads them afresh on each visit, and its alert's Retry
+		// The page's alert's Retry
 		readLegacyPositions.mockResolvedValue(positions(0n));
 		legacy.refresh();
 		await settled();
 		expect(legacy.hasAny).toBe(false);
+	});
+
+	// The banner shows them for the whole session, so a visit to the page
+	// read nothing by itself: the page asked for a refresh from an effect
+	it('reads them again at each visit to the page, with the banner on screen all along', async () => {
+		readLegacyPositions.mockResolvedValue(positions(5n));
+		connect(A);
+		stops.push(show(() => legacy.hasAny));
+		await settled();
+		expect(readLegacyPositions).toHaveBeenCalledTimes(1);
+
+		// The stake was withdrawn elsewhere since the wallet connected
+		readLegacyPositions.mockResolvedValue(positions(0n));
+		const leave = show(() => [legacy.positions, legacy.loading, legacy.error]);
+		await settled();
+		expect(readLegacyPositions).toHaveBeenCalledTimes(2);
+		expect(legacy.positions).toEqual(positions(0n));
+		expect(legacy.hasAny).toBe(false);
+
+		leave();
+		await settled();
+		stops.push(show(() => legacy.positions));
+		await settled();
+		expect(readLegacyPositions).toHaveBeenCalledTimes(3);
+	});
+
+	it('reads once for the banner and the page that come up together', async () => {
+		readLegacyPositions.mockResolvedValue(positions(5n));
+		connect(A);
+		shown();
+		await settled();
+
+		expect(readLegacyPositions).toHaveBeenCalledTimes(1);
 	});
 
 	it("reads the account's as a wallet connects or switches, with the banner already on screen", async () => {

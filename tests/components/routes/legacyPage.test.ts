@@ -114,8 +114,6 @@ describe('legacy page', () => {
 			});
 			const target = await mountPage();
 
-			// Read afresh on each visit
-			expect(legacy.refresh).toHaveBeenCalledTimes(1);
 			expect(text(target)).toContain('You have positions on Liquity V2-Legacy.');
 			const [eth, reth] = [...target.querySelectorAll('.row.loan')];
 			expect(text(eth!)).toContain('ETH');
@@ -177,13 +175,13 @@ describe('legacy page', () => {
 			[...target.querySelectorAll('button')]
 				.find((b) => b.textContent?.trim() === 'Retry')!
 				.click();
-			expect(legacy.refresh).toHaveBeenCalledTimes(2);
+			expect(legacy.refresh).toHaveBeenCalledTimes(1);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
 
 	it(
-		'asks for a wallet, and reads nothing without one',
+		'asks for a wallet',
 		async () => {
 			wallet.address = undefined;
 			const target = await mountPage();
@@ -191,7 +189,6 @@ describe('legacy page', () => {
 			expect(text(target)).toContain(
 				'Connect a wallet to check it for Liquity V2-Legacy positions.'
 			);
-			expect(legacy.refresh).not.toHaveBeenCalled();
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -205,7 +202,6 @@ describe('legacy page', () => {
 			expect(text(target)).toContain(
 				"This deployment doesn't check for Liquity V2-Legacy positions."
 			);
-			expect(legacy.refresh).not.toHaveBeenCalled();
 		},
 		MOUNT_TEST_TIMEOUT
 	);

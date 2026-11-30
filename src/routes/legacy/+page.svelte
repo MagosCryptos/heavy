@@ -17,12 +17,6 @@
 
 	const enabled = isLegacyCheckEnabled();
 
-	// Read afresh on each visit: the banner read them when the wallet
-	// connected, and they may have changed since
-	$effect(() => {
-		if (enabled && wallet.address) legacy.refresh();
-	});
-
 	const positions = $derived(legacy.positions);
 	const branchName = (branchId: number) => LEGACY.BRANCHES[branchId]!.name;
 	const branchSymbol = (branchId: number) => LEGACY.BRANCHES[branchId]!.symbol;

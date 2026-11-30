@@ -11,27 +11,36 @@ import { legacyCloseBlocker, type LegacyTrove } from '#lib/internals/protocol/ru
 import { Web3Value } from '#lib/query/index.js';
 import { wallet } from './wallet.svelte.js';
 
+// The connected account's, keyed by the account, so another account's are
+// never shown as this one's; with the check off, or no account connected,
+// nothing is read
+const ofTheAccount = {
+	label: 'read legacy positions',
+	source: () => {
+		const account = wallet.address;
+		return isLegacyCheckEnabled() && account
+			? {
+					key: ['legacyPositions', account.toLowerCase()],
+					read: () => readLegacyPositions(account)
+				}
+			: null;
+	},
+	invalidatedBy: 'legacy'
+} as const;
+
 class LegacyStore {
-	// The connected account's, read while the banner or the page shows them
-	// and after a transaction on V2-Legacy. Keyed by the account, so another
-	// account's are never shown as this one's; with the check off, or no
-	// account connected, nothing is read
-	#positions = new Web3Value<LegacyPositions>({
-		label: 'read legacy positions',
-		source: () => {
-			const account = wallet.address;
-			return isLegacyCheckEnabled() && account
-				? {
-						key: ['legacyPositions', account.toLowerCase()],
-						read: () => readLegacyPositions(account)
-					}
-				: null;
-		},
-		invalidatedBy: 'legacy'
-	});
+	// Two values of the one key, read once for both and again after a
+	// transaction on V2-Legacy. The banner shows `#noticed` on every page for
+	// the whole session, so its value is read as an account connects and never
+	// comes to be shown again. The /legacy page shows `#positions`, which comes
+	// to be shown at each visit and is read then: the page acts on them, and
+	// they may have changed since the wallet connected
+	#noticed = new Web3Value<LegacyPositions>(ofTheAccount);
+	#positions = new Web3Value<LegacyPositions>(ofTheAccount);
 
 	// Getters, not $deriveds: a page that reads one shows the positions (Web3Value)
 
+	/** What the /legacy page lists */
 	get positions(): LegacyPositions | null {
 		return this.#positions.current;
 	}
@@ -44,8 +53,10 @@ class LegacyStore {
 		return this.#positions.error;
 	}
 
+	/** Whether the account has any: what the banner shows */
 	get hasAny(): boolean {
-		return this.positions !== null && hasLegacyPositions(this.positions);
+		const positions = this.#noticed.current;
+		return positions !== null && hasLegacyPositions(positions);
 	}
 
 	/**
