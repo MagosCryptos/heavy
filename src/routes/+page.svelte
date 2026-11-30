@@ -28,11 +28,6 @@
 	const showSbold = isSboldEnabled();
 	const showYbold = isYboldEnabled();
 
-	// The vault's figures, read as the page opens
-	$effect(() => {
-		if (showSbold) sbold.refreshStats();
-	});
-
 	// Fetch user positions when wallet connects
 	$effect(() => {
 		if (wallet.isConnected && wallet.address) {

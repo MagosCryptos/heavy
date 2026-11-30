@@ -233,7 +233,7 @@ class TxContextStore {
 		if (flow.status === 'held') {
 			// The banner counted when the account connected, maybe before these
 			// were sent: it says so too once the flow is cancelled
-			void waitingTransactions.refresh(request.account);
+			waitingTransactions.refresh();
 			const sendAnyway = await this.#holdBehindWaiting(flow, request.account);
 			if (!sendAnyway || this.#flow !== flow) return false;
 			flow.status = firstStatus;

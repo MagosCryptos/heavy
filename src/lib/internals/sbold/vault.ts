@@ -10,6 +10,7 @@ import { SBoldAbi } from '#lib/internals/abi/index.js';
 import { SBOLD_ADDRESS, isSboldEnabled, BRANCHES } from '#lib/internals/web3/env.js';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
 import { readContract } from '@wagmi/core';
+import type { KeyedRead } from '#lib/query/index.js';
 
 // Re-export config functions
 export { isSboldEnabled, isYboldEnabled, SBOLD_ADDRESS } from '#lib/internals/web3/env.js';
@@ -52,6 +53,15 @@ export function getSboldContract() {
 /**
  * Fetch user's SBOLD position
  */
+/**
+ * An account's sBOLD position as a value to hold: the key every holder of it
+ * shares (the sBOLD store for the connected account, the account page for the
+ * one it shows), and the read
+ */
+export function sboldPositionOf(account: Address): KeyedRead<SboldPosition | null> {
+	return { key: ['sboldPosition', account.toLowerCase()], read: () => getSboldPosition(account) };
+}
+
 export async function getSboldPosition(account: Address): Promise<SboldPosition | null> {
 	if (!isSboldEnabled() || !SBOLD_ADDRESS) {
 		return null;

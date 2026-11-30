@@ -9,7 +9,7 @@ import { BRANCHES, isSboldEnabled } from '#lib/models/facts/deployment.js';
 import { earnPositionsOf } from '#lib/internals/earn/positions.js';
 import { readStakingRewards } from '#lib/internals/governance/stakingRewards.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
-import { getSboldPosition } from '#lib/internals/sbold/vault.js';
+import { sboldPositionOf } from '#lib/internals/sbold/vault.js';
 import { readCollateralSurplus } from '#lib/internals/troves/collSurplus.js';
 import { readAccountTroves, type AccountTroves } from '#lib/internals/troves/accountTroves.js';
 import type { Address } from '#lib/types/index.js';
@@ -75,7 +75,10 @@ export function viewedAccount(account: () => Address | null) {
 		}),
 		sboldPosition: new Web3Resource({
 			label: 'load sBOLD deposit',
-			source: () => forAccount('sboldPosition', getSboldPosition, isSboldEnabled())
+			source: () => {
+				const shown = account();
+				return shown && isSboldEnabled() ? sboldPositionOf(shown) : null;
+			}
 		}),
 		/**
 		 * Read the loans, the deposits and the claimable collateral again once a

@@ -1,17 +1,10 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { Screen } from '#lib/components/layout/index.js';
 	import { Amount } from '#lib/components/display/index.js';
 	import { EarnPositionsError } from '#lib/components/earn/index.js';
 	import { TokenIcon } from '#lib/components/ui/index.js';
-	import {
-		liquityStats,
-		pools as poolsStore,
-		positions,
-		sbold,
-		wallet
-	} from '#lib/stores/index.js';
+	import { liquityStats, pools as poolsStore, positions, sbold } from '#lib/stores/index.js';
 	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/models/facts/deployment.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { formatTvl } from '#lib/utils/format.js';
@@ -61,19 +54,6 @@
 
 	// yBOLD's figures and link, from the stats API
 	const ybold = $derived(liquityStats.stats?.yBOLD ?? null);
-
-	// The vault's stats don't depend on the wallet. They used to load only
-	// with one connected, and its TVL showed $0 until then.
-	onMount(() => {
-		if (showSbold) sbold.refreshStats();
-	});
-
-	// The deposits do. Fetching on mount only kept the previous account's
-	// deposits on screen after a switch, and showed none after a connect.
-	$effect(() => {
-		if (!wallet.address) return;
-		if (showSbold) sbold.refreshPosition();
-	});
 </script>
 
 <Screen title="Earn Rewards" subtitle="Deposit BOLD to earn liquidation rewards and yield">

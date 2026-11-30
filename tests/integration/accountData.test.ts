@@ -49,6 +49,11 @@ const getSboldPosition = vi.fn();
 vi.mock('#lib/internals/sbold/vault.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/sbold/vault.js')>()),
 	isSboldEnabled: () => true,
+	// The position as a value to hold, read through the reader this file replaces
+	sboldPositionOf: (account: string) => ({
+		key: ['sboldPosition', account],
+		read: () => getSboldPosition(account)
+	}),
 	getSboldPosition: (...args: unknown[]) => getSboldPosition(...args)
 }));
 const readGovernanceUserState = vi.fn();
@@ -117,7 +122,7 @@ async function loadStoresFor(address: `0x${string}`) {
 	stores.positions.refresh();
 	await settled();
 	getSboldPosition.mockResolvedValue({ sboldBalance: 7n, boldValue: 7n });
-	stores.sbold.refreshPosition();
+	stores.sbold.refresh();
 	await settled();
 	readLegacyPositions.mockResolvedValue({
 		branches: [],
@@ -126,7 +131,7 @@ async function loadStoresFor(address: `0x${string}`) {
 		stake: { staked: 5n, allocated: 0n, votedInitiatives: [], allocationsKnown: true },
 		boldBalance: 0n
 	});
-	stores.legacy.refresh(A);
+	stores.legacy.refresh();
 	await settled();
 	// A read of the deposits is under way
 	readEarnPositions.mockReturnValue(new Promise(() => {}));

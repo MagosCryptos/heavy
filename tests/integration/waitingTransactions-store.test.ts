@@ -1,7 +1,9 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { flushSync } from 'svelte';
 import { DATA_TAGS } from '#lib/query/invalidation.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { settled } from '../mocks/settled.js';
+import { show } from '../mocks/show.svelte.js';
+import { createReactiveState } from '../mocks/reactiveState.svelte.js';
 
 /**
  * The connected account's transactions not yet mined, from any app: the
@@ -21,36 +23,93 @@ vi.mock('#lib/query/invalidation.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/query/invalidation.js')>()),
 	invalidate: (tags: readonly string[]) => invalidate(tags)
 }));
+// The wallet, with an address the store's source tracks
+const wallet = createReactiveState<{ address: `0x${string}` | undefined }>({ address: undefined });
+vi.mock('#lib/stores/account/wallet.svelte.js', () => ({
+	wallet: {
+		get address() {
+			return wallet.address;
+		}
+	}
+}));
 
 const { waitingTransactions } = await import('#lib/stores/account/waitingTransactions.svelte.js');
-const { registeredAccountStores } = await import('#lib/stores/account/accountStores.js');
+
+// The stops of what a test showed, ended after it
+const stops: (() => void)[] = [];
+
+/** The banner shows the count from now on, as it does on every page: showing it is what reads it */
+function shown() {
+	stops.push(show(() => waitingTransactions.count));
+}
+
+/** The wallet connects as, or switches to, an account (or disconnects) */
+function connect(account: `0x${string}` | undefined) {
+	wallet.address = account;
+	flushSync();
+}
 
 beforeEach(() => {
-	waitingTransactions.clear();
+	wallet.address = undefined;
 	readWaitingTransactionCount.mockReset();
 	invalidate.mockReset().mockResolvedValue(undefined);
 	vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
-describe('waitingTransactions store', () => {
-	it("counts the account's transactions waiting to be mined", async () => {
-		readWaitingTransactionCount.mockResolvedValue(2);
+afterEach(() => {
+	stops.splice(0).forEach((stop) => stop());
+});
 
-		waitingTransactions.refresh(A);
+describe('waitingTransactions store', () => {
+	it("counts the connected account's transactions waiting to be mined, as the banner shows the count", async () => {
+		readWaitingTransactionCount.mockResolvedValue(2);
+		connect(A);
+		expect(readWaitingTransactionCount).not.toHaveBeenCalled();
+
+		shown();
 		await settled();
 
 		expect(readWaitingTransactionCount).toHaveBeenCalledWith(A);
 		expect(waitingTransactions.count).toBe(2);
 	});
 
+	it("counts the new account's on a switch, and shows none without a wallet", async () => {
+		readWaitingTransactionCount.mockImplementation((account) =>
+			Promise.resolve(account === A ? 2 : 1)
+		);
+		connect(A);
+		shown();
+		await settled();
+
+		connect(B);
+		expect(waitingTransactions.count).toBe(0);
+		await settled();
+		expect(waitingTransactions.count).toBe(1);
+
+		connect(undefined);
+		expect(waitingTransactions.count).toBe(0);
+	});
+
+	// A flow held behind some asks, and the banner once a block while some wait
+	it('counts again when asked, though nothing shows the count', async () => {
+		readWaitingTransactionCount.mockResolvedValue(1);
+		connect(A);
+
+		waitingTransactions.refresh();
+		await settled();
+
+		expect(waitingTransactions.count).toBe(1);
+	});
+
 	it('reads everything again when the waiting transactions land', async () => {
 		readWaitingTransactionCount.mockResolvedValue(1);
-		waitingTransactions.refresh(A);
+		connect(A);
+		shown();
 		await settled();
 		expect(invalidate).not.toHaveBeenCalled();
 
 		readWaitingTransactionCount.mockResolvedValue(0);
-		waitingTransactions.refresh(A);
+		waitingTransactions.refresh();
 		await settled();
 
 		expect(waitingTransactions.count).toBe(0);
@@ -59,16 +118,17 @@ describe('waitingTransactions store', () => {
 
 	it('reads nothing again while some still wait, or when none ever did', async () => {
 		readWaitingTransactionCount.mockResolvedValue(2);
-		waitingTransactions.refresh(A);
+		connect(A);
+		shown();
 		await settled();
 		readWaitingTransactionCount.mockResolvedValue(1);
-		waitingTransactions.refresh(A);
+		waitingTransactions.refresh();
 		await settled();
 
 		readWaitingTransactionCount.mockResolvedValue(0);
-		waitingTransactions.refresh(B);
+		connect(B);
 		await settled();
-		waitingTransactions.refresh(B);
+		waitingTransactions.refresh();
 		await settled();
 
 		expect(invalidate).not.toHaveBeenCalled();
@@ -78,54 +138,33 @@ describe('waitingTransactions store', () => {
 	// is not the previous one's landing
 	it("doesn't take a switch to an account with none waiting for a landing", async () => {
 		readWaitingTransactionCount.mockResolvedValue(1);
-		waitingTransactions.refresh(A);
+		connect(A);
+		shown();
 		await settled();
 
 		readWaitingTransactionCount.mockResolvedValue(0);
-		waitingTransactions.refresh(B);
+		connect(B);
 		await settled();
 
 		expect(waitingTransactions.count).toBe(0);
 		expect(invalidate).not.toHaveBeenCalled();
 	});
 
-	// The banner watches while some wait: a landing is seen within a block
-	it('counts again once a block while watched, until stopped', async () => {
-		vi.useFakeTimers();
-		try {
-			readWaitingTransactionCount.mockResolvedValue(1);
-			waitingTransactions.refresh(A);
-			await settled();
-			const stop = waitingTransactions.keepFresh();
-			await vi.advanceTimersByTimeAsync(0);
-			const reads = readWaitingTransactionCount.mock.calls.length;
-
-			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
-			expect(readWaitingTransactionCount).toHaveBeenCalledTimes(reads);
-			await vi.advanceTimersByTimeAsync(1);
-			expect(readWaitingTransactionCount).toHaveBeenCalledTimes(reads + 1);
-
-			stop();
-			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
-			expect(readWaitingTransactionCount).toHaveBeenCalledTimes(reads + 1);
-		} finally {
-			vi.useRealTimers();
-		}
-	});
-
-	it('is dropped with the account', async () => {
+	// The account's count is kept under the account: what landed while the
+	// wallet was away is found out as it comes back
+	it("sees on a reconnect that the account's transactions landed while it was disconnected", async () => {
 		readWaitingTransactionCount.mockResolvedValue(1);
-		waitingTransactions.refresh(A);
+		connect(A);
+		shown();
 		await settled();
 
-		expect(registeredAccountStores().has(waitingTransactions)).toBe(true);
-		waitingTransactions.clear();
+		connect(undefined);
+		expect(waitingTransactions.count).toBe(0);
+		readWaitingTransactionCount.mockResolvedValue(0);
+		connect(A);
+		await settled();
 
 		expect(waitingTransactions.count).toBe(0);
-		// What was counted before the clear is no landing either
-		readWaitingTransactionCount.mockResolvedValue(0);
-		waitingTransactions.refresh(A);
-		await settled();
-		expect(invalidate).not.toHaveBeenCalled();
+		expect(invalidate).toHaveBeenCalledWith(DATA_TAGS);
 	});
 });

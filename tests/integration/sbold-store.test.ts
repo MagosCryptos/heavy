@@ -1,13 +1,14 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { settled } from '../mocks/settled.js';
 
-// Mock wallet store with controllable address
-let mockWalletAddress: `0x${string}` | undefined = undefined;
+// The wallet store, with an address the store's source tracks: made after
+// each reset of the modules, with the Svelte the store is loaded with
+let wallet: { address: `0x${string}` | undefined };
 
 vi.mock('#lib/stores/account/wallet.svelte.js', () => ({
 	wallet: {
 		get address() {
-			return mockWalletAddress;
+			return wallet.address;
 		}
 	}
 }));
@@ -38,6 +39,11 @@ vi.mock('#lib/internals/sbold/vault.js', async (importOriginal) => ({
 	isSboldEnabled: () => mockSboldEnabled,
 	isYboldEnabled: () => mockYboldEnabled,
 	getSboldPosition: (...args: unknown[]) => mockGetSboldPosition(...args),
+	// The position as a value to hold, read through the reader this file replaces
+	sboldPositionOf: (account: string) => ({
+		key: ['sboldPosition', account],
+		read: () => mockGetSboldPosition(account)
+	}),
 	getSboldStats: (...args: unknown[]) => mockGetSboldStats(...args)
 }));
 
@@ -66,14 +72,35 @@ async function importStore() {
 	return sbold;
 }
 
+// The stops of what a test showed, ended after it
+const stops: (() => void)[] = [];
+
+/** A page shows the position and the vault's figures from now on: showing them is what reads them */
+async function shown(sbold: Awaited<ReturnType<typeof importStore>>) {
+	const { show } = await import('../mocks/show.svelte.js');
+	stops.push(show(() => [sbold.position, sbold.stats]));
+}
+
+/** The wallet switches to another account, or disconnects */
+async function switchTo(account: `0x${string}` | undefined) {
+	const { flushSync } = await import('svelte');
+	wallet.address = account;
+	flushSync();
+}
+
 describe('SboldStore Integration', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
-		mockWalletAddress = undefined;
 		mockSboldEnabled = true;
 		mockYboldEnabled = false;
 		mockLiquityStatsLoaded = false;
 		vi.resetModules();
+		const { createReactiveState } = await import('../mocks/reactiveState.svelte.js');
+		wallet = createReactiveState<{ address: `0x${string}` | undefined }>({ address: undefined });
+	});
+
+	afterEach(() => {
+		stops.splice(0).forEach((stop) => stop());
 	});
 
 	describe('initialization', () => {
@@ -102,13 +129,13 @@ describe('SboldStore Integration', () => {
 		});
 	});
 
-	describe('refreshPosition', () => {
+	describe('the position', () => {
 		it('reads nothing when SBOLD is disabled', async () => {
 			mockSboldEnabled = false;
-			mockWalletAddress = USER_ADDRESS;
+			wallet.address = USER_ADDRESS;
 			const sbold = await importStore();
 
-			sbold.refreshPosition();
+			sbold.refresh();
 			await settled();
 
 			expect(sbold.position).toBe(null);
@@ -118,7 +145,7 @@ describe('SboldStore Integration', () => {
 		it('reads nothing without a wallet', async () => {
 			const sbold = await importStore();
 
-			sbold.refreshPosition();
+			sbold.refresh();
 			await settled();
 
 			expect(sbold.position).toBe(null);
@@ -134,10 +161,10 @@ describe('SboldStore Integration', () => {
 				.mockResolvedValueOnce({ ...mockPosition, owner: B, sboldBalance: 2n });
 			const sbold = await importStore();
 
-			mockWalletAddress = USER_ADDRESS;
-			sbold.refreshPosition();
-			mockWalletAddress = B;
-			sbold.refreshPosition();
+			wallet.address = USER_ADDRESS;
+			sbold.refresh();
+			await switchTo(B);
+			sbold.refresh();
 			await settled();
 			releaseA(mockPosition);
 			await settled();
@@ -146,12 +173,12 @@ describe('SboldStore Integration', () => {
 		});
 
 		it("reads the connected account's position", async () => {
-			mockWalletAddress = USER_ADDRESS;
+			wallet.address = USER_ADDRESS;
 			let release!: (value: typeof mockPosition) => void;
 			mockGetSboldPosition.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
 			const sbold = await importStore();
 
-			sbold.refreshPosition();
+			sbold.refresh();
 			expect(sbold.positionLoading).toBe(true);
 			release(mockPosition);
 			await settled();
@@ -165,11 +192,11 @@ describe('SboldStore Integration', () => {
 		});
 
 		it('has no position for a zero balance', async () => {
-			mockWalletAddress = USER_ADDRESS;
+			wallet.address = USER_ADDRESS;
 			mockGetSboldPosition.mockResolvedValueOnce({ ...mockPosition, sboldBalance: 0n });
 			const sbold = await importStore();
 
-			sbold.refreshPosition();
+			sbold.refresh();
 			await settled();
 
 			expect(sbold.hasPosition).toBe(false);
@@ -177,12 +204,12 @@ describe('SboldStore Integration', () => {
 		});
 
 		it('reports a failed read, and shows no balance for it', async () => {
-			mockWalletAddress = USER_ADDRESS;
+			wallet.address = USER_ADDRESS;
 			const error = new Error('RPC error');
 			mockGetSboldPosition.mockRejectedValueOnce(error);
 			const sbold = await importStore();
 
-			sbold.refreshPosition();
+			sbold.refresh();
 			await settled();
 
 			expect(sbold.positionError).toBe(error);
@@ -193,15 +220,15 @@ describe('SboldStore Integration', () => {
 		});
 
 		it('keeps the last position when a re-read fails', async () => {
-			mockWalletAddress = USER_ADDRESS;
+			wallet.address = USER_ADDRESS;
 			mockGetSboldPosition
 				.mockResolvedValueOnce(mockPosition)
 				.mockRejectedValueOnce(new Error('RPC error'));
 			const sbold = await importStore();
 
-			sbold.refreshPosition();
+			sbold.refresh();
 			await settled();
-			sbold.refreshPosition();
+			sbold.refresh();
 			await settled();
 
 			expect(sbold.position).toEqual(mockPosition);
@@ -210,11 +237,11 @@ describe('SboldStore Integration', () => {
 		});
 
 		it('wraps non-Error exceptions', async () => {
-			mockWalletAddress = USER_ADDRESS;
+			wallet.address = USER_ADDRESS;
 			mockGetSboldPosition.mockRejectedValueOnce('string error');
 			const sbold = await importStore();
 
-			sbold.refreshPosition();
+			sbold.refresh();
 			await settled();
 
 			expect(sbold.positionError).toBeInstanceOf(Error);
@@ -222,15 +249,15 @@ describe('SboldStore Integration', () => {
 		});
 
 		it('clears the error when a retry succeeds', async () => {
-			mockWalletAddress = USER_ADDRESS;
+			wallet.address = USER_ADDRESS;
 			mockGetSboldPosition
 				.mockRejectedValueOnce(new Error('Failed'))
 				.mockResolvedValueOnce(mockPosition);
 			const sbold = await importStore();
 
-			sbold.refreshPosition();
+			sbold.refresh();
 			await settled();
-			sbold.refreshPosition();
+			sbold.refresh();
 			await settled();
 
 			expect(sbold.positionError).toBe(null);
@@ -238,14 +265,15 @@ describe('SboldStore Integration', () => {
 			expect(sbold.position).toEqual(mockPosition);
 		});
 
-		it('drops the position and its error on an account change', async () => {
-			mockWalletAddress = USER_ADDRESS;
+		it('shows nothing of the position, or of its error, once the account has changed', async () => {
+			wallet.address = USER_ADDRESS;
 			mockGetSboldPosition.mockRejectedValueOnce(new Error('Failed'));
 			const sbold = await importStore();
-			sbold.refreshPosition();
+			sbold.refresh();
 			await settled();
+			expect(sbold.positionUnavailable).toBe(true);
 
-			sbold.clearPosition();
+			await switchTo('0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
 
 			expect(sbold.position).toBe(null);
 			expect(sbold.positionError).toBe(null);
@@ -253,12 +281,12 @@ describe('SboldStore Integration', () => {
 		});
 	});
 
-	describe('refreshStats', () => {
+	describe('the vault', () => {
 		it('reads nothing when SBOLD is disabled', async () => {
 			mockSboldEnabled = false;
 			const sbold = await importStore();
 
-			sbold.refreshStats();
+			sbold.refresh();
 			await settled();
 
 			expect(sbold.stats).toBe(null);
@@ -270,7 +298,7 @@ describe('SboldStore Integration', () => {
 			mockGetSboldStats.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
 			const sbold = await importStore();
 
-			sbold.refreshStats();
+			sbold.refresh();
 			expect(sbold.statsLoading).toBe(true);
 			release(mockStats);
 			await settled();
@@ -286,13 +314,13 @@ describe('SboldStore Integration', () => {
 		it('shares the read in progress with a newer refresh', async () => {
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
 			const sbold = await importStore();
-			sbold.refreshStats();
+			sbold.refresh();
 			await settled();
 
 			let release!: (value: typeof mockStats) => void;
 			mockGetSboldStats.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
-			sbold.refreshStats();
-			sbold.refreshStats();
+			sbold.refresh();
+			sbold.refresh();
 			release({ ...mockStats, sboldRate: 1.2 });
 			await settled();
 
@@ -306,7 +334,7 @@ describe('SboldStore Integration', () => {
 			mockGetSboldStats.mockRejectedValueOnce(error);
 			const sbold = await importStore();
 
-			sbold.refreshStats();
+			sbold.refresh();
 			await settled();
 
 			expect(sbold.statsError).toBe(error);
@@ -322,9 +350,9 @@ describe('SboldStore Integration', () => {
 				.mockRejectedValueOnce(new Error('Contract error'));
 			const sbold = await importStore();
 
-			sbold.refreshStats();
+			sbold.refresh();
 			await settled();
-			sbold.refreshStats();
+			sbold.refresh();
 			await settled();
 
 			expect(sbold.sboldRate).toBe(1.05);
@@ -336,7 +364,7 @@ describe('SboldStore Integration', () => {
 			mockGetSboldStats.mockRejectedValueOnce('string error');
 			const sbold = await importStore();
 
-			sbold.refreshStats();
+			sbold.refresh();
 			await settled();
 
 			expect(sbold.statsError).toBeInstanceOf(Error);
@@ -347,9 +375,9 @@ describe('SboldStore Integration', () => {
 			mockGetSboldStats.mockRejectedValueOnce(new Error('Failed')).mockResolvedValueOnce(mockStats);
 			const sbold = await importStore();
 
-			sbold.refreshStats();
+			sbold.refresh();
 			await settled();
-			sbold.refreshStats();
+			sbold.refresh();
 			await settled();
 
 			expect(sbold.statsError).toBe(null);
@@ -359,7 +387,7 @@ describe('SboldStore Integration', () => {
 
 	describe('refresh', () => {
 		it('reads both, and one failing leaves the other', async () => {
-			mockWalletAddress = USER_ADDRESS;
+			wallet.address = USER_ADDRESS;
 			mockGetSboldPosition.mockRejectedValueOnce(new Error('Position error'));
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
 			const sbold = await importStore();
@@ -377,7 +405,7 @@ describe('SboldStore Integration', () => {
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
 			const sbold = await importStore();
 
-			sbold.refreshStats();
+			sbold.refresh();
 			await settled();
 
 			expect(sbold.apr).toBe(null);
@@ -390,7 +418,7 @@ describe('SboldStore Integration', () => {
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
 			const sbold = await importStore();
 
-			sbold.refreshStats();
+			sbold.refresh();
 			await settled();
 
 			// 5*0.4 + 6*0.35 + 4*0.25 = 5.1
@@ -403,7 +431,7 @@ describe('SboldStore Integration', () => {
 			mockGetSboldStats.mockResolvedValueOnce(mockStats);
 			const sbold = await importStore();
 
-			sbold.refreshStats();
+			sbold.refresh();
 			await settled();
 
 			expect(sbold.apr).toBe(5);
@@ -412,12 +440,12 @@ describe('SboldStore Integration', () => {
 
 	describe('invalidation', () => {
 		it('reads the position and the vault again when a transaction changes them', async () => {
-			mockWalletAddress = USER_ADDRESS;
+			wallet.address = USER_ADDRESS;
 			mockGetSboldPosition.mockResolvedValue(mockPosition);
 			mockGetSboldStats.mockResolvedValue(mockStats);
 			const sbold = await importStore();
 			const { invalidate } = await import('#lib/query/invalidation.js');
-			sbold.refresh();
+			await shown(sbold);
 			await settled();
 
 			mockGetSboldPosition.mockResolvedValue({ ...mockPosition, sboldBalance: 5n });
@@ -428,12 +456,12 @@ describe('SboldStore Integration', () => {
 			expect(sbold.sboldRate).toBe(1.1);
 		});
 
-		it('reads the vault again when only its figures were read', async () => {
-			mockWalletAddress = undefined;
+		it('reads the vault again with no wallet connected: its figures are no account’s', async () => {
+			wallet.address = undefined;
 			mockGetSboldStats.mockResolvedValue(mockStats);
 			const sbold = await importStore();
 			const { invalidate } = await import('#lib/query/invalidation.js');
-			sbold.refresh();
+			await shown(sbold);
 			await settled();
 			expect(sbold.position).toBeNull();
 
@@ -443,15 +471,14 @@ describe('SboldStore Integration', () => {
 			expect(sbold.sboldRate).toBe(1.2);
 		});
 
-		// Neither held a value, so the store took them for never read
 		it('reads the position and the vault again after reads that failed', async () => {
 			vi.spyOn(console, 'error').mockImplementation(() => {});
-			mockWalletAddress = USER_ADDRESS;
+			wallet.address = USER_ADDRESS;
 			mockGetSboldPosition.mockRejectedValueOnce(new Error('rpc down'));
 			mockGetSboldStats.mockRejectedValueOnce(new Error('rpc down'));
 			const sbold = await importStore();
 			const { invalidate } = await import('#lib/query/invalidation.js');
-			sbold.refresh();
+			await shown(sbold);
 			await settled();
 			expect(sbold.positionUnavailable).toBe(true);
 
@@ -463,8 +490,8 @@ describe('SboldStore Integration', () => {
 			expect(sbold.stats).toEqual(mockStats);
 		});
 
-		it('reads nothing when nothing was read', async () => {
-			mockWalletAddress = USER_ADDRESS;
+		it('reads nothing while no page shows them', async () => {
+			wallet.address = USER_ADDRESS;
 			await importStore();
 			const { invalidate } = await import('#lib/query/invalidation.js');
 

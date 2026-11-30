@@ -7,7 +7,7 @@ import { sources } from './sources';
  * read it the same way, or what is shown depends on which read first (the
  * delegate modal once read a pasted address with its checksum's capitals, the
  * rate page the same delegate lowercased). So a key that two of them share
- * comes from one function (`delegateFigures`, `earnPositionsOf`), and each
+ * comes from one function (`delegateFigures`, `earnPositionsOf`, `sboldPositionOf`), and each
  * name a key starts with is written in one file: a store's, a model's and a
  * component's keys are in one cache, with no namespace apart.
  *
@@ -15,15 +15,6 @@ import { sources } from './sources';
  * in one of the forms below.
  */
 const NOT_SCANNED = ['src/lib/query/'];
-
-/**
- * A name two files still write: the store keeps the connected account's
- * (a Web3Query's key, `[name, { arg }]`) and the account page reads the same
- * for the account it shows (`[name, account]`). Two keys, so one thing is read
- * twice, and neither can take the other's value. It goes when the store names
- * its key from the function the page uses, as the deposits' store does.
- */
-const READ_TWICE = ['sboldPosition'];
 
 /** The names the resource keys in `source` start with: `key: ['name'`, `walletQuery('name'`, `forAccount('name'` */
 export function resourceKeyNames(source: string): string[] {
@@ -74,12 +65,10 @@ describe('keys', () => {
 			}
 		}
 		const shared = [...filesOf]
-			.filter(([name, files]) => files.size > 1 && !READ_TWICE.includes(name))
+			.filter(([, files]) => files.size > 1)
 			.map(([name, files]) => `${name}: ${[...files].sort().join(', ')}`);
 
 		expect(filesOf.size).toBeGreaterThan(40);
 		expect(shared).toEqual([]);
-		// An excuse that no longer excuses anything is taken out
-		expect(READ_TWICE.filter((name) => (filesOf.get(name)?.size ?? 0) < 2)).toEqual([]);
 	});
 });

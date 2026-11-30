@@ -1,17 +1,13 @@
 <script lang="ts">
 	import { Icon, InfoBanner } from '#lib/components/ui/index.js';
 	import { wallet, waitingTransactions } from '#lib/stores/index.js';
+	import { everyBlock } from '#lib/query/index.js';
 
-	// Count the account's transactions waiting to be mined when a wallet
-	// connects or switches
-	$effect(() => {
-		if (wallet.address) waitingTransactions.refresh(wallet.address);
-	});
-
-	// and again while some are, until they land
+	// The count is read as this shows it, for the account connected, and
+	// again once a block while some are waiting, until they land
 	$effect(() => {
 		if (wallet.address && waitingTransactions.count > 0) {
-			return waitingTransactions.keepFresh();
+			return everyBlock(() => waitingTransactions.refresh());
 		}
 	});
 

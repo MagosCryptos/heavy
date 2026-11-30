@@ -76,11 +76,19 @@ vi.mock('#lib/internals/governance/userState.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/governance/userState.js')>()),
 	readGovernanceUserState: vi.fn(hold('governance'))
 }));
-vi.mock('#lib/internals/sbold/vault.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/internals/sbold/vault.js')>()),
-	isSboldEnabled: () => true,
-	getSboldPosition: vi.fn(hold('sbold'))
-}));
+vi.mock('#lib/internals/sbold/vault.js', async (importOriginal) => {
+	const getSboldPosition = vi.fn(hold('sbold'));
+	return {
+		...(await importOriginal<typeof import('#lib/internals/sbold/vault.js')>()),
+		isSboldEnabled: () => true,
+		getSboldPosition,
+		// The position as a value to hold, read through the reader above
+		sboldPositionOf: (account: string) => ({
+			key: ['sboldPosition', account],
+			read: () => getSboldPosition()
+		})
+	};
+});
 vi.mock('#lib/internals/legacy/positions.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/legacy/positions.js')>()),
 	readLegacyPositions: vi.fn(hold('legacy'))
@@ -179,9 +187,9 @@ async function startReadsFor(address: `0x${string}`) {
 
 	stores.troves.refresh(address);
 	stores.positions.refresh();
-	stores.sbold.refreshPosition();
+	stores.sbold.refresh();
 	stores.governance.refreshUserState(address);
-	stores.legacy.refresh(address);
+	stores.legacy.refresh();
 	await settled();
 	return { ...stores, stop };
 }

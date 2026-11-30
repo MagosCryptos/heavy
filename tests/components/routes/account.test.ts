@@ -204,6 +204,11 @@ beforeEach(async () => {
 	}));
 	vi.doMock('#lib/internals/sbold/vault.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/internals/sbold/vault.js')>()),
+		// The position as a value to hold, read through the reader this file replaces
+		sboldPositionOf: (account: string) => ({
+			key: ['sboldPosition', account],
+			read: () => getSboldPosition(account)
+		}),
 		getSboldPosition: (...args: unknown[]) => getSboldPosition(...args)
 	}));
 });

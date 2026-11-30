@@ -7,73 +7,110 @@
 import {
 	isSboldEnabled,
 	isYboldEnabled,
-	getSboldPosition,
+	sboldPositionOf,
 	getSboldStats,
 	calculateSboldApr,
 	type SboldPosition,
 	type SboldStats
 } from '#lib/internals/sbold/vault.js';
-import type { Address } from '#lib/types/index.js';
 import { wallet } from './wallet.svelte.js';
 import { liquityStats } from '../protocol/liquityStats.svelte.js';
-import { Web3Query } from '#lib/query/index.js';
-import { registerAccountStore } from './accountStores.js';
+import { Web3Value } from '#lib/query/index.js';
+
+const STATS = { key: ['sboldStats'], read: () => getSboldStats() };
 
 // Svelte 5 runes-based SBOLD store
 class SboldStore {
-	// Position state, of the account fetched last: keyed by the account, so a
-	// slow read for a previous one can't land over a newer one's on a wallet
-	// switch. A failed read leaves the last position, which is this account's
-	// since an account change clears it (clearPosition). A transaction that
-	// changes the vault or the account's share reads both again, if asked for.
-	#position = new Web3Query<SboldPosition | null, Address>({
-		key: ['sboldPosition'],
-		argKey: (account) => account.toLowerCase(),
-		read: (_previous, account) => getSboldPosition(account),
+	// The connected account's position, read while a page shows it and after
+	// a transaction that changes the vault or the account's share. Keyed by
+	// the account (the key is the account page's too: `sboldPositionOf`), so
+	// another account's is never shown as this one's, and with the vault off
+	// or no account connected there is none.
+	#position = new Web3Value<SboldPosition | null>({
 		label: 'fetch SBOLD position',
+		source: () => (isSboldEnabled() && wallet.address ? sboldPositionOf(wallet.address) : null),
 		invalidatedBy: 'sbold'
 	});
-	position = $derived(this.#position.current);
-	positionLoading = $derived(this.#position.loading);
-	positionError = $derived(this.#position.error);
 
 	// The vault's figures, which are no account's
-	#stats = new Web3Query<SboldStats | null>({
-		key: ['sboldStats'],
-		read: () => getSboldStats(),
+	#stats = new Web3Value<SboldStats | null>({
 		label: 'fetch SBOLD stats',
+		source: () => (isSboldEnabled() ? STATS : null),
 		invalidatedBy: 'sbold'
 	});
-	stats = $derived(this.#stats.current);
-	statsLoading = $derived(this.#stats.loading);
-	statsError = $derived(this.#stats.error);
 
-	// Derived state
-	isYboldEnabled = $derived(isYboldEnabled());
+	// Getters, not $deriveds: a page that reads one shows the position or the
+	// vault's figures, whichever it is read from (Web3Value)
 
-	hasPosition = $derived(this.position !== null && this.position.sboldBalance > 0n);
+	get position(): SboldPosition | null {
+		return this.#position.current;
+	}
 
-	// A read failed and nothing read earlier stands in for it, so the page
-	// shows why its figures are missing
-	positionUnavailable = $derived(this.positionError !== null && this.position === null);
-	statsUnavailable = $derived(this.statsError !== null && this.stats === null);
+	get positionLoading(): boolean {
+		return this.#position.loading;
+	}
 
-	// Exchange rate (BOLD per sBOLD)
-	sboldRate = $derived(this.stats?.sboldRate ?? null);
+	get positionError(): Error | null {
+		return this.#position.error;
+	}
 
-	// User's BOLD value in vault
-	boldValue = $derived(this.position?.boldValue ?? null);
+	get stats(): SboldStats | null {
+		return this.#stats.current;
+	}
 
-	// User's sBOLD balance
-	sboldBalance = $derived(this.position?.sboldBalance ?? null);
+	get statsLoading(): boolean {
+		return this.#stats.loading;
+	}
 
-	// The vault's APR: its pools' 1-day average APRs, weighted by the vault's
-	// split. The spot APR of a pool swings with each liquidation and deposit,
-	// and the vault earns the average of what its pools pay over days, so the
-	// spot figure read 4.28% where the 1-day average said 4.72% and the API's
-	// weekly figure 4.60%. Pages label it "1d avg".
-	apr = $derived.by(() => {
-		if (!this.stats || !liquityStats.isLoaded) {
+	get statsError(): Error | null {
+		return this.#stats.error;
+	}
+
+	get isYboldEnabled(): boolean {
+		return isYboldEnabled();
+	}
+
+	get hasPosition(): boolean {
+		return this.position !== null && this.position.sboldBalance > 0n;
+	}
+
+	/**
+	 * A read failed and nothing read earlier stands in for it, so the page
+	 * shows why its figures are missing
+	 */
+	get positionUnavailable(): boolean {
+		return this.positionError !== null && this.position === null;
+	}
+
+	get statsUnavailable(): boolean {
+		return this.statsError !== null && this.stats === null;
+	}
+
+	/** Exchange rate (BOLD per sBOLD) */
+	get sboldRate() {
+		return this.stats?.sboldRate ?? null;
+	}
+
+	/** User's BOLD value in vault */
+	get boldValue() {
+		return this.position?.boldValue ?? null;
+	}
+
+	/** User's sBOLD balance */
+	get sboldBalance() {
+		return this.position?.sboldBalance ?? null;
+	}
+
+	/**
+	 * The vault's APR: its pools' 1-day average APRs, weighted by the vault's
+	 * split. The spot APR of a pool swings with each liquidation and deposit,
+	 * and the vault earns the average of what its pools pay over days, so the
+	 * spot figure read 4.28% where the 1-day average said 4.72% and the API's
+	 * weekly figure 4.60%. Pages label it "1d avg".
+	 */
+	get apr() {
+		const stats = this.stats;
+		if (!stats || !liquityStats.isLoaded) {
 			return null;
 		}
 
@@ -84,39 +121,20 @@ class SboldStore {
 			liquityStats.getSpApy1d('RETH')
 		];
 
-		return calculateSboldApr(poolAprs, this.stats.weights);
-	});
-
-	// Total BOLD in vault
-	totalBold = $derived(this.stats?.totalBold ?? null);
-
-	/** Read the connected account's sBOLD position again, without waiting */
-	refreshPosition(): void {
-		const address = wallet.address;
-		if (isSboldEnabled() && address) this.#position.refresh(address);
-		else this.#position.forget();
+		return calculateSboldApr(poolAprs, stats.weights);
 	}
 
-	/**
-	 * Drop the account's position, on an account change
-	 */
-	clearPosition() {
-		this.#position.forget();
+	/** Total BOLD in vault */
+	get totalBold() {
+		return this.stats?.totalBold ?? null;
 	}
 
-	/** Read the vault's figures again, without waiting; a failed read leaves the last */
-	refreshStats(): void {
-		if (isSboldEnabled()) this.#stats.refresh();
-		else this.#stats.forget();
-	}
-
-	/** Read the position and the vault's figures again, without waiting */
+	/** Read the position and the vault's figures again, without waiting: an alert's Retry */
 	refresh(): void {
-		this.refreshPosition();
-		this.refreshStats();
+		this.#position.refresh();
+		this.#stats.refresh();
 	}
 }
 
 // Export singleton instance
 export const sbold = new SboldStore();
-registerAccountStore(sbold, () => sbold.clearPosition());

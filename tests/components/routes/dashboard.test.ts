@@ -103,7 +103,6 @@ beforeEach(() => {
 	sboldOn = false;
 	yboldOn = false;
 	sbold = {
-		refreshStats: vi.fn(),
 		apr: null,
 		totalBold: null,
 		statsLoading: false
@@ -584,7 +583,6 @@ describe('dashboard earn table: vaults and external yield', () => {
 			Object.assign(sbold, { apr: 6.2, totalBold: 2_500_000n * WAD });
 			const target = await mountPage();
 
-			expect(sbold.refreshStats).toHaveBeenCalled();
 			const sboldRow = row(target, 'sBOLD Vault');
 			expect(cells(sboldRow).slice(1, 4)).toEqual(['6.2%', '4.6%', '$2.5M']);
 			// The pool rows above show the current APR; the vault's is an average

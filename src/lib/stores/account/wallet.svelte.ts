@@ -7,7 +7,7 @@ import {
 	hasAuthorizedInjectedWallet,
 	type WalletStack
 } from '#lib/internals/web3/index.js';
-import { Web3Query } from '#lib/query/index.js';
+import { Web3Value } from '#lib/query/index.js';
 import { shortAddress as short } from '#lib/utils/format.js';
 
 // Svelte 5 runes-based wallet store
@@ -19,23 +19,36 @@ class WalletStore {
 	isConnecting = $state(false);
 	isReconnecting = $state(false);
 
-	// The connected account's ETH. An account change clears it, which also
-	// drops a read in progress for the account left. A failed read leaves
-	// nothing, since the borrow and multiply pages check gas against it.
-	#balance = new Web3Query<bigint, Address>({
-		key: ['ethBalance'],
-		read: async (_previous, address) => (await getBalance(wagmiConfig, { address })).value,
+	// The connected account's ETH, read while something shows it (the wallet
+	// menu does) and after each mined step (`refreshEthBalance`). Keyed by the
+	// account, so another account's is never shown as this one's. A failed
+	// read leaves nothing, since the borrow and multiply pages check gas
+	// against it.
+	#balance = new Web3Value<bigint>({
 		label: 'fetch ETH balance',
+		source: () => {
+			const address = this.address;
+			if (!address) return null;
+			return {
+				key: ['ethBalance', address.toLowerCase()],
+				read: async () => (await getBalance(wagmiConfig, { address })).value
+			};
+		},
 		dropOnFailure: true
 	});
-	ethBalance = $derived(this.#balance.current ?? undefined);
+
+	/** A getter: reading it shows the balance (Web3Value) */
+	get ethBalance(): bigint | undefined {
+		return this.#balance.current ?? undefined;
+	}
 
 	// Derived state
 	shortAddress = $derived(this.address ? short(this.address) : undefined);
 
-	formattedEthBalance = $derived(
-		this.ethBalance !== undefined ? (Number(this.ethBalance) / 1e18).toFixed(4) : undefined
-	);
+	get formattedEthBalance(): string | undefined {
+		const balance = this.ethBalance;
+		return balance !== undefined ? (Number(balance) / 1e18).toFixed(4) : undefined;
+	}
 
 	// Subscribers notified when the signer or network actually changes.
 	// Anything holding work prepared for a specific account/chain (an in-flight
@@ -108,17 +121,10 @@ class WalletStore {
 	#follow(stack: WalletStack) {
 		const account = getAccount(stack.config);
 		this.#updateFromAccount(account);
-		// Read the balance for an account the config already reports (a
-		// reconnect): a later onChange may never fire for it.
-		if (account.isConnected && account.address) this.refreshEthBalance();
-
 		// Watch for account changes, for the app's lifetime (the store is a
 		// singleton)
 		watchAccount(stack.config, {
-			onChange: (account) => {
-				this.#updateFromAccount(account);
-				if (account.isConnected && account.address) this.refreshEthBalance();
-			}
+			onChange: (account) => this.#updateFromAccount(account)
 		});
 	}
 
@@ -135,13 +141,6 @@ class WalletStore {
 		this.isConnecting = account.isConnecting;
 		this.isReconnecting = account.isReconnecting;
 
-		if (accountChanged) {
-			// The previous account's ETH is not this one's. The balance gates
-			// the gas checks on the borrow and multiply pages, so it goes at
-			// once rather than when the new account's lands (a disconnect from
-			// the wallet itself never fetches one).
-			this.#balance.forget();
-		}
 		if (signerChanged) {
 			for (const callback of this.#contextChangeCallbacks) callback();
 		}
@@ -168,12 +167,11 @@ class WalletStore {
 	async disconnectWallet() {
 		const stack = await this.#stack;
 		if (stack) await disconnect(stack.config);
-		this.#balance.forget();
 	}
 
-	/** Read the connected account's ETH again, without waiting */
+	/** Read the connected account's ETH again, without waiting: a transaction was mined, so gas was spent */
 	refreshEthBalance(): void {
-		if (this.address) this.#balance.refresh(this.address);
+		this.#balance.refresh();
 	}
 }
 

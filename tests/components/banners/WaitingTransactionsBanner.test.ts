@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 /**
  * The account has transactions waiting to be mined, from this app or any
@@ -13,9 +14,7 @@ let wallet: ReturnType<typeof createReactiveWallet>;
 let waitingTransactions: {
 	count: number;
 	refresh: ReturnType<typeof vi.fn>;
-	keepFresh: ReturnType<typeof vi.fn>;
 };
-let stopWatching: ReturnType<typeof vi.fn>;
 let cleanup: (() => void) | null = null;
 
 async function mountBanner() {
@@ -40,28 +39,27 @@ beforeEach(async () => {
 	const { createReactiveWallet } = await import('../../mocks/reactiveWallet.svelte.js');
 	const { createReactiveState } = await import('../../mocks/reactiveState.svelte.js');
 	wallet = createReactiveWallet(A);
-	stopWatching = vi.fn();
-	waitingTransactions = createReactiveState({
-		count: 0,
-		refresh: vi.fn(),
-		keepFresh: vi.fn(() => stopWatching)
-	});
+	waitingTransactions = createReactiveState({ count: 0, refresh: vi.fn() });
 	vi.doMock('#lib/stores/index.js', () => ({ wallet, waitingTransactions }));
 });
 
 afterEach(() => {
 	cleanup?.();
+	vi.useRealTimers();
 	vi.resetModules();
 });
 
 describe('WaitingTransactionsBanner', () => {
-	it('counts for the connected account, and again on a switch', async () => {
+	// Showing the count is what reads it, for the account connected (the
+	// store's own tests): the banner asks nothing while none are waiting
+	it('asks the store for nothing with none waiting, on a connect or a switch', async () => {
+		vi.useFakeTimers();
 		const { flushSync } = await mountBanner();
-		expect(waitingTransactions.refresh).toHaveBeenCalledWith(A);
-
 		wallet.address = B;
 		flushSync();
-		expect(waitingTransactions.refresh).toHaveBeenLastCalledWith(B);
+		await vi.advanceTimersByTimeAsync(2 * BLOCK_TIME_MS);
+
+		expect(waitingTransactions.refresh).not.toHaveBeenCalled();
 	});
 
 	it('says one transaction is waiting, and what to do about it', async () => {
@@ -92,18 +90,25 @@ describe('WaitingTransactionsBanner', () => {
 		expect(target.querySelector('.info-banner')).toBeNull();
 	});
 
-	it('counts again while some wait, and stops once they land', async () => {
+	// A landing is seen within a block
+	it('counts again once a block while some wait, and stops once they land', async () => {
+		vi.useFakeTimers();
 		const { target, flushSync } = await mountBanner();
-		expect(waitingTransactions.keepFresh).not.toHaveBeenCalled();
 
 		waitingTransactions.count = 1;
 		flushSync();
-		expect(waitingTransactions.keepFresh).toHaveBeenCalledTimes(1);
 		expect(target.querySelector('.info-banner')).not.toBeNull();
+		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
+		expect(waitingTransactions.refresh).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(waitingTransactions.refresh).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+		expect(waitingTransactions.refresh).toHaveBeenCalledTimes(2);
 
 		waitingTransactions.count = 0;
 		flushSync();
-		expect(stopWatching).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS);
+		expect(waitingTransactions.refresh).toHaveBeenCalledTimes(2);
 		expect(target.querySelector('.info-banner')).toBeNull();
 	});
 });

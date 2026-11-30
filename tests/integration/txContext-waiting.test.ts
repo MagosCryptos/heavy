@@ -136,7 +136,7 @@ describe('txContext with transactions waiting to be mined', () => {
 
 		await startHeld(txContext);
 
-		expect(bannerCount).toHaveBeenCalledWith(ACCOUNT);
+		expect(bannerCount).toHaveBeenCalledTimes(1);
 	});
 
 	it('leaves the banner alone when nothing is waiting', async () => {

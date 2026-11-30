@@ -1,8 +1,11 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { flushSync } from 'svelte';
 import { invalidate } from '#lib/query/invalidation.js';
 import type { LegacyPositions } from '#lib/internals/legacy/positions.js';
 import type { LegacyTrove } from '#lib/internals/protocol/rules.js';
 import { settled } from '../mocks/settled.js';
+import { show } from '../mocks/show.svelte.js';
+import { createReactiveState } from '../mocks/reactiveState.svelte.js';
 
 /** The connected account's V2-Legacy positions, behind the banner and /legacy */
 
@@ -20,6 +23,16 @@ vi.mock('#lib/internals/web3/env.js', async (importOriginal) => ({
 	isLegacyCheckEnabled: () => enabled
 }));
 
+// The wallet, with an address the store's source tracks
+const wallet = createReactiveState<{ address: `0x${string}` | undefined }>({ address: undefined });
+vi.mock('#lib/stores/account/wallet.svelte.js', () => ({
+	wallet: {
+		get address() {
+			return wallet.address;
+		}
+	}
+}));
+
 const { legacy } = await import('#lib/stores/account/legacy.svelte.js');
 
 function positions(staked: bigint): LegacyPositions {
@@ -32,11 +45,29 @@ function positions(staked: bigint): LegacyPositions {
 	};
 }
 
+// The stops of what a test showed, ended after it
+const stops: (() => void)[] = [];
+
+/** The banner shows the positions from now on, as it does on every page: showing them is what reads them */
+function shown() {
+	stops.push(show(() => legacy.positions));
+}
+
+/** The wallet connects as, or switches to, an account (or disconnects) */
+function connect(account: `0x${string}` | undefined) {
+	wallet.address = account;
+	flushSync();
+}
+
 beforeEach(() => {
-	legacy.clear();
+	wallet.address = undefined;
 	readLegacyPositions.mockReset();
 	enabled = true;
 	vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+afterEach(() => {
+	stops.splice(0).forEach((stop) => stop());
 });
 
 const WAD = 10n ** 18n;
@@ -60,7 +91,8 @@ describe('legacy store', () => {
 			troves: [loan],
 			boldBalance: 1001n * (WAD / 10n)
 		});
-		legacy.refresh(A);
+		connect(A);
+		shown();
 		await settled();
 		expect(legacy.closeBlocker(loan)).toBeNull();
 
@@ -69,24 +101,45 @@ describe('legacy store', () => {
 			troves: [loan],
 			boldBalance: 99n * WAD
 		});
-		legacy.refresh(A);
+		legacy.refresh();
 		await settled();
 		expect(legacy.closeBlocker(loan)).toContain(
 			'Closing it repays 100.00 legacy BOLD and the interest until it lands, 0.1% more, and this account has 99.00.'
 		);
 	});
 
-	it("holds the account's positions, and whether it has any", async () => {
+	it("holds the connected account's positions, read as the banner shows them, and whether it has any", async () => {
 		readLegacyPositions.mockResolvedValue(positions(5n));
-		legacy.refresh(A);
+		connect(A);
+		expect(readLegacyPositions).not.toHaveBeenCalled();
+		shown();
 		await settled();
 
 		expect(readLegacyPositions).toHaveBeenCalledWith(A);
 		expect(legacy.hasAny).toBe(true);
 
+		// The page reads them afresh on each visit, and its alert's Retry
 		readLegacyPositions.mockResolvedValue(positions(0n));
-		legacy.refresh(A);
+		legacy.refresh();
 		await settled();
+		expect(legacy.hasAny).toBe(false);
+	});
+
+	it("reads the account's as a wallet connects or switches, with the banner already on screen", async () => {
+		readLegacyPositions.mockImplementation((account) =>
+			Promise.resolve(positions(account === A ? 5n : 0n))
+		);
+		shown();
+		await settled();
+		expect(readLegacyPositions).not.toHaveBeenCalled();
+
+		connect(A);
+		await settled();
+		expect(legacy.hasAny).toBe(true);
+
+		connect(B);
+		await settled();
+		expect(readLegacyPositions).toHaveBeenLastCalledWith(B);
 		expect(legacy.hasAny).toBe(false);
 	});
 
@@ -97,8 +150,9 @@ describe('legacy store', () => {
 				? new Promise((resolve) => (resolveA = resolve))
 				: Promise.resolve(positions(0n))
 		);
-		legacy.refresh(A);
-		legacy.refresh(B);
+		connect(A);
+		shown();
+		connect(B);
 		await settled();
 		resolveA(positions(5n));
 		await settled();
@@ -107,20 +161,34 @@ describe('legacy store', () => {
 		expect(legacy.loading).toBe(false);
 	});
 
-	it("drops another account's positions as soon as it starts reading", async () => {
+	it("shows nothing of another account's as soon as the wallet switches", async () => {
 		readLegacyPositions.mockResolvedValue(positions(5n));
-		legacy.refresh(A);
+		connect(A);
+		shown();
 		await settled();
 		readLegacyPositions.mockReturnValue(new Promise(() => {}));
-		legacy.refresh(B);
+		connect(B);
 
 		expect(legacy.positions).toBe(null);
 		expect(legacy.loading).toBe(true);
 	});
 
+	it('shows none once the wallet disconnects', async () => {
+		readLegacyPositions.mockResolvedValue(positions(5n));
+		connect(A);
+		shown();
+		await settled();
+
+		connect(undefined);
+
+		expect(legacy.positions).toBe(null);
+		expect(legacy.hasAny).toBe(false);
+	});
+
 	it('says when the read failed', async () => {
 		readLegacyPositions.mockRejectedValue(new Error('429'));
-		legacy.refresh(A);
+		connect(A);
+		shown();
 		await settled();
 
 		expect(legacy.error?.message).toBe('429');
@@ -129,7 +197,9 @@ describe('legacy store', () => {
 
 	it('reads nothing when the check is off', async () => {
 		enabled = false;
-		legacy.refresh(A);
+		connect(A);
+		shown();
+		legacy.refresh();
 		await settled();
 
 		expect(readLegacyPositions).not.toHaveBeenCalled();
@@ -138,7 +208,8 @@ describe('legacy store', () => {
 	describe('invalidation', () => {
 		it('reads the positions of the account again when a transaction changes them', async () => {
 			readLegacyPositions.mockResolvedValue(positions(5n));
-			legacy.refresh(A);
+			connect(A);
+			shown();
 			await settled();
 
 			readLegacyPositions.mockResolvedValue(positions(0n));
@@ -151,7 +222,8 @@ describe('legacy store', () => {
 		it('reads again after a read that failed', async () => {
 			vi.spyOn(console, 'error').mockImplementation(() => {});
 			readLegacyPositions.mockRejectedValue(new Error('rpc down'));
-			legacy.refresh(A);
+			connect(A);
+			shown();
 			await settled();
 			expect(legacy.positions).toBeNull();
 
@@ -161,7 +233,9 @@ describe('legacy store', () => {
 			expect(legacy.hasAny).toBe(true);
 		});
 
-		it('reads nothing when no account has been read', async () => {
+		it('reads nothing while nothing shows them', async () => {
+			connect(A);
+
 			await invalidate(['legacy']);
 
 			expect(readLegacyPositions).not.toHaveBeenCalled();
@@ -169,9 +243,10 @@ describe('legacy store', () => {
 
 		it('reads nothing once the account is gone', async () => {
 			readLegacyPositions.mockResolvedValue(positions(5n));
-			legacy.refresh(A);
+			connect(A);
+			shown();
 			await settled();
-			legacy.clear();
+			connect(undefined);
 			readLegacyPositions.mockClear();
 
 			await invalidate(['legacy']);

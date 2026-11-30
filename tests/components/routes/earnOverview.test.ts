@@ -114,8 +114,6 @@ describe('earn overview: the sBOLD card', () => {
 		const { createReactiveWallet } = await import('../../mocks/reactiveWallet.svelte.js');
 		wallet = createReactiveWallet(undefined);
 		sbold = {
-			refreshStats: vi.fn(),
-			refreshPosition: vi.fn(),
 			hasPosition: false,
 			positionUnavailable: false,
 			statsLoading: false,
@@ -164,22 +162,6 @@ describe('earn overview: the sBOLD card', () => {
 		);
 		return stat?.querySelector('.stat-value')?.textContent?.replace(/\s+/g, ' ').trim();
 	}
-
-	// They loaded only with a wallet connected, and the TVL showed $0 until then
-	it(
-		"loads the vault's figures without a wallet, and the deposit with one",
-		async () => {
-			const flushSync = await mountPage();
-			expect(sbold.refreshStats).toHaveBeenCalledTimes(1);
-			expect(sbold.refreshPosition).not.toHaveBeenCalled();
-			expect(statValue('TVL')).toBe('$2.5M');
-
-			wallet.address = A;
-			flushSync();
-			expect(sbold.refreshPosition).toHaveBeenCalledTimes(1);
-		},
-		MOUNT_TEST_TIMEOUT
-	);
 
 	// The card hid an APR of 0 with the missing ones
 	it(

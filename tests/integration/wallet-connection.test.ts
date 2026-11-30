@@ -81,6 +81,18 @@ async function loadWallet() {
 	return wallet;
 }
 
+// The stops of what a test showed, ended after it
+const stops: (() => void)[] = [];
+
+// The same, with the wallet menu on screen: it shows the account's ETH, which
+// is what reads it
+async function loadWalletShown() {
+	const wallet = await loadWallet();
+	const { show } = await import('../mocks/show.svelte.js');
+	stops.push(show(() => wallet.ethBalance));
+	return wallet;
+}
+
 // Mock @wagmi/core
 vi.mock('@wagmi/core', () => ({
 	getAccount: vi.fn(() => mockAccountState.current),
@@ -139,6 +151,7 @@ describe('Wallet Connection Integration', () => {
 	});
 
 	afterEach(() => {
+		stops.splice(0).forEach((stop) => stop());
 		vi.restoreAllMocks();
 	});
 
@@ -199,10 +212,10 @@ describe('Wallet Connection Integration', () => {
 			expect(wallet.isConnecting).toBe(true);
 		});
 
-		it('fetches ETH balance after connection', async () => {
+		it('fetches the ETH balance after connection, for the menu that shows it', async () => {
 			vi.resetModules();
 			const { getBalance } = await import('@wagmi/core');
-			const wallet = await loadWallet();
+			const wallet = await loadWalletShown();
 
 			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');
 			await new Promise((resolve) => setTimeout(resolve, 50));
@@ -228,7 +241,7 @@ describe('Wallet Connection Integration', () => {
 		it('shows no balance when a later read of it fails', async () => {
 			vi.resetModules();
 			const { getBalance } = await import('@wagmi/core');
-			const wallet = await loadWallet();
+			const wallet = await loadWalletShown();
 			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');
 			await new Promise((resolve) => setTimeout(resolve, 50));
 			expect(wallet.ethBalance).toBe(1000000000000000000n);
@@ -243,15 +256,16 @@ describe('Wallet Connection Integration', () => {
 
 		it('clears balance on disconnect', async () => {
 			vi.resetModules();
-			const wallet = await loadWallet();
+			const wallet = await loadWalletShown();
 
 			// Connect first
 			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');
 			await new Promise((resolve) => setTimeout(resolve, 50));
 			expect(wallet.ethBalance).toBe(1000000000000000000n);
 
-			// Disconnect via store method
+			// Disconnect via store method, which wagmi then reports to its watcher
 			await wallet.disconnectWallet();
+			simulateWalletDisconnect();
 
 			expect(wallet.ethBalance).toBeUndefined();
 		});
@@ -447,7 +461,7 @@ describe('Wallet Connection Integration', () => {
 					? new Promise((resolve) => (releaseA = resolve))
 					: Promise.resolve({ value: 2n })) as unknown as typeof getBalance);
 			try {
-				const wallet = await loadWallet();
+				const wallet = await loadWalletShown();
 
 				simulateWalletConnect(A);
 				await new Promise((resolve) => setTimeout(resolve, 10));
@@ -477,7 +491,7 @@ describe('Wallet Connection Integration', () => {
 					? new Promise((resolve) => (releaseB = resolve))
 					: Promise.resolve({ value: 1n })) as unknown as typeof getBalance);
 			try {
-				const wallet = await loadWallet();
+				const wallet = await loadWalletShown();
 				simulateWalletConnect(A);
 				await new Promise((resolve) => setTimeout(resolve, 10));
 				expect(wallet.ethBalance).toBe(1n);
@@ -496,7 +510,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('keeps the balance through a network switch, which is the same account', async () => {
 			vi.resetModules();
-			const wallet = await loadWallet();
+			const wallet = await loadWalletShown();
 			simulateWalletConnect('0x1111111111111111111111111111111111111111');
 			await new Promise((resolve) => setTimeout(resolve, 50));
 			expect(wallet.ethBalance).toBe(1000000000000000000n);
@@ -509,7 +523,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('clears the balance when the wallet itself disconnects', async () => {
 			vi.resetModules();
-			const wallet = await loadWallet();
+			const wallet = await loadWalletShown();
 			simulateWalletConnect('0x1111111111111111111111111111111111111111');
 			await new Promise((resolve) => setTimeout(resolve, 50));
 			expect(wallet.ethBalance).toBe(1000000000000000000n);
@@ -614,7 +628,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('correctly formats ETH balance', async () => {
 			vi.resetModules();
-			const wallet = await loadWallet();
+			const wallet = await loadWalletShown();
 
 			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');
 			await new Promise((resolve) => setTimeout(resolve, 50));

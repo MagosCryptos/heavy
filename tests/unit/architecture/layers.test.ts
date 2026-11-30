@@ -42,7 +42,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 	'internals/legacy': ['internals/abi', 'internals/protocol', 'internals/web3', 'types'],
 	'internals/leverage': ['internals/protocol', 'internals/web3', 'types'],
 	'internals/redemption': ['internals/protocol', 'internals/web3', 'types'],
-	'internals/sbold': ['internals/abi', 'internals/web3', 'types'],
+	'internals/sbold': ['internals/abi', 'internals/web3', 'query', 'types'],
 	'internals/troves': [
 		'internals/graphql',
 		'internals/protocol',

@@ -114,7 +114,8 @@ describe('legacy page', () => {
 			});
 			const target = await mountPage();
 
-			expect(legacy.refresh).toHaveBeenCalledWith(ACCOUNT);
+			// Read afresh on each visit
+			expect(legacy.refresh).toHaveBeenCalledTimes(1);
 			expect(text(target)).toContain('You have positions on Liquity V2-Legacy.');
 			const [eth, reth] = [...target.querySelectorAll('.row.loan')];
 			expect(text(eth!)).toContain('ETH');

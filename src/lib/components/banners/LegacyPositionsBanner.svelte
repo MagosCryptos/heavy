@@ -3,11 +3,8 @@
 	import { Icon, InfoBanner } from '#lib/components/ui/index.js';
 	import { wallet, legacy } from '#lib/stores/index.js';
 
-	// Look for the account's V2-Legacy positions when a wallet connects or
-	// switches (upstream LegacyPositionsBanner)
-	$effect(() => {
-		if (wallet.address) legacy.refresh(wallet.address);
-	});
+	// The account's V2-Legacy positions are read as this shows them, when a
+	// wallet connects or switches (upstream LegacyPositionsBanner)
 </script>
 
 <InfoBanner

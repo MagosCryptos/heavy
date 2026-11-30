@@ -8,27 +8,45 @@ import {
 	type LegacyPositions
 } from '#lib/internals/legacy/positions.js';
 import { legacyCloseBlocker, type LegacyTrove } from '#lib/internals/protocol/rules.js';
-import { Web3Query } from '#lib/query/index.js';
-import type { Address } from '#lib/types/index.js';
-import { registerAccountStore } from './accountStores.js';
+import { Web3Value } from '#lib/query/index.js';
+import { wallet } from './wallet.svelte.js';
 
 class LegacyStore {
-	// Keyed by the account, so a slow read for the previous one doesn't land
-	// over the current one's. A transaction on V2-Legacy reads the account's
-	// again, once one was read (never with the check off: nothing is)
-	#positions = new Web3Query<LegacyPositions, Address>({
-		key: ['legacyPositions'],
-		argKey: (account) => account.toLowerCase(),
-		read: (_previous, account) => readLegacyPositions(account),
+	// The connected account's, read while the banner or the page shows them
+	// and after a transaction on V2-Legacy. Keyed by the account, so another
+	// account's are never shown as this one's; with the check off, or no
+	// account connected, nothing is read
+	#positions = new Web3Value<LegacyPositions>({
 		label: 'read legacy positions',
+		source: () => {
+			const account = wallet.address;
+			return isLegacyCheckEnabled() && account
+				? {
+						key: ['legacyPositions', account.toLowerCase()],
+						read: () => readLegacyPositions(account)
+					}
+				: null;
+		},
 		invalidatedBy: 'legacy'
 	});
 
-	positions = $derived(this.#positions.current);
-	loading = $derived(this.#positions.loading);
-	error = $derived(this.#positions.error);
+	// Getters, not $deriveds: a page that reads one shows the positions (Web3Value)
 
-	hasAny = $derived(this.positions !== null && hasLegacyPositions(this.positions));
+	get positions(): LegacyPositions | null {
+		return this.#positions.current;
+	}
+
+	get loading(): boolean {
+		return this.#positions.loading;
+	}
+
+	get error(): Error | null {
+		return this.#positions.error;
+	}
+
+	get hasAny(): boolean {
+		return this.positions !== null && hasLegacyPositions(this.positions);
+	}
 
 	/**
 	 * Why a loan can't be closed from here, or null when it can: closing
@@ -38,15 +56,10 @@ class LegacyStore {
 		return legacyCloseBlocker(trove, this.positions?.boldBalance ?? 0n);
 	}
 
-	/** Read the account's legacy positions again, without waiting; nothing when the check is off */
-	refresh(account: Address): void {
-		if (isLegacyCheckEnabled()) this.#positions.refresh(account);
-	}
-
-	clear() {
-		this.#positions.forget();
+	/** Read the account's legacy positions again, without waiting: the alert's Retry */
+	refresh(): void {
+		this.#positions.refresh();
 	}
 }
 
 export const legacy = new LegacyStore();
-registerAccountStore(legacy, () => legacy.clear());
