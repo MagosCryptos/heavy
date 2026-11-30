@@ -69,10 +69,6 @@ class PoolsStore {
 		return this.#poolStats.error;
 	}
 
-	get lastUpdated(): Date | null {
-		return this.#poolStats.updatedAt;
-	}
-
 	/**
 	 * Branches whose stability pool covers the entire branch debt: a
 	 * redemption there is fully offset, so borrowers are shielded from it

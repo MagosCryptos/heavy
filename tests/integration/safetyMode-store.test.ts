@@ -130,7 +130,6 @@ describe('SafetyModeStore Integration', () => {
 
 			expect(safetyMode.loading).toBe(false);
 			expect(safetyMode.error).toBe(null);
-			expect(safetyMode.lastUpdated).toBe(null);
 		});
 
 		it('has empty branchesInSafetyMode initially', async () => {
@@ -185,44 +184,6 @@ describe('SafetyModeStore Integration', () => {
 
 			expect(mockReadContracts).toHaveBeenCalledTimes(1);
 			expect(safetyMode.branchStatuses).toHaveLength(3);
-		});
-
-		it('correctly parses TCR values from 18-decimal', async () => {
-			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
-
-			mockReadContracts.mockResolvedValueOnce(
-				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
-			);
-
-			await watch(safetyMode);
-
-			const ethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'ETH');
-			expect(ethStatus?.tcr).toBeCloseTo(2.0, 2); // 200%
-
-			const wstethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'WSTETH');
-			expect(wstethStatus?.tcr).toBeCloseTo(1.8, 2); // 180%
-
-			const rethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'RETH');
-			expect(rethStatus?.tcr).toBeCloseTo(1.7, 2); // 170%
-		});
-
-		it('sets correct CCR for each branch', async () => {
-			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
-
-			mockReadContracts.mockResolvedValueOnce(
-				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
-			);
-
-			await watch(safetyMode);
-
-			const ethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'ETH');
-			expect(ethStatus?.ccr).toBe(1.5); // ETH CCR = 150%
-
-			const wstethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'WSTETH');
-			expect(wstethStatus?.ccr).toBe(1.6); // WSTETH CCR = 160%
-
-			const rethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'RETH');
-			expect(rethStatus?.ccr).toBe(1.6); // RETH CCR = 160%
 		});
 
 		it('detects branch below CCR (safety mode)', async () => {
@@ -300,21 +261,6 @@ describe('SafetyModeStore Integration', () => {
 			await settled();
 
 			expect(safetyMode.loading).toBe(false);
-		});
-
-		it('sets lastUpdated after successful fetch', async () => {
-			const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
-
-			const testDate = new Date('2026-01-03T12:00:00Z');
-			vi.setSystemTime(testDate);
-
-			mockReadContracts.mockResolvedValueOnce(
-				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
-			);
-
-			await watch(safetyMode);
-
-			expect(safetyMode.lastUpdated).toEqual(testDate);
 		});
 
 		it('handles errors gracefully', async () => {
@@ -440,8 +386,6 @@ describe('SafetyModeStore Integration', () => {
 			const ethInSafety = safetyMode.branchesInSafetyMode[0];
 			expect(ethInSafety!.branchId).toBe(0);
 			expect(ethInSafety!.symbol).toBe('ETH');
-			expect(ethInSafety!.tcr).toBeCloseTo(1.4, 2);
-			expect(ethInSafety!.ccr).toBe(1.5);
 			expect(ethInSafety!.isBelowCcr).toBe(true);
 		});
 	});
@@ -578,7 +522,6 @@ describe('SafetyModeStore Integration', () => {
 			await watch(safetyMode);
 
 			const ethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'ETH');
-			expect(ethStatus?.tcr).toBe(0);
 			expect(ethStatus?.isBelowCcr).toBe(true);
 		});
 
@@ -591,7 +534,6 @@ describe('SafetyModeStore Integration', () => {
 			await watch(safetyMode);
 
 			const ethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'ETH');
-			expect(ethStatus?.tcr).toBe(100);
 			expect(ethStatus?.isBelowCcr).toBe(false);
 		});
 
@@ -607,7 +549,6 @@ describe('SafetyModeStore Integration', () => {
 			await watch(safetyMode);
 
 			const ethStatus = safetyMode.branchStatuses.find((b) => b.symbol === 'ETH');
-			expect(ethStatus?.tcr).toBe(Infinity);
 			expect(ethStatus?.isBelowCcr).toBe(false);
 		});
 

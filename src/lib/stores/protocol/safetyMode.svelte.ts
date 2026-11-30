@@ -7,15 +7,13 @@ import { prices } from './prices.svelte.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
 import { Web3Value } from '#lib/query/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
-import { getTcr, isBelowCcr, type BranchTotals } from '#lib/internals/protocol/rules.js';
+import { isBelowCcr, type BranchTotals } from '#lib/internals/protocol/rules.js';
 
 interface BranchSafetyStatus {
 	branchId: BranchId;
 	symbol: CollateralSymbol;
-	tcr: number; // Total Collateral Ratio as decimal (e.g., 1.5 for 150%)
-	ccr: number; // Critical Collateral Ratio
 	isBelowCcr: boolean;
-	/** The raw figures the ratios came from, for projecting a change (internals/protocol/rules.ts) */
+	/** The branch's figures, for projecting a change (internals/protocol/rules.ts) */
 	totals: BranchTotals;
 }
 
@@ -46,14 +44,9 @@ async function readSafetyStatuses(
 				price: collPriceRaw,
 				ccr
 			};
-			const tcr = getTcr(totals);
-
 			statuses.push({
 				branchId: branch.id,
 				symbol: branch.symbol,
-				// Zero debt => infinite ratio
-				tcr: totals.totalDebt === 0n ? Infinity : Number(tcr) / 1e18,
-				ccr: Number(totals.ccr) / 1e18,
 				// Compared in bigint, so a TCR at CCR isn't judged by float rounding
 				isBelowCcr: isBelowCcr(totals),
 				totals
@@ -98,10 +91,6 @@ class SafetyModeStore {
 
 	get error(): Error | null {
 		return this.#statuses.error;
-	}
-
-	get lastUpdated(): Date | null {
-		return this.#statuses.updatedAt;
 	}
 
 	/** Branches currently in safety mode */

@@ -5,11 +5,11 @@ import { subgraphHealth } from '#lib/stores/index.js';
 
 describe('SubgraphDownBanner', () => {
 	beforeEach(() => {
-		subgraphHealth.clearError();
+		subgraphHealth.isDown = false;
 	});
 
 	afterEach(() => {
-		subgraphHealth.clearError();
+		subgraphHealth.isDown = false;
 	});
 
 	it('is hidden by default', () => {
@@ -22,7 +22,7 @@ describe('SubgraphDownBanner', () => {
 	});
 
 	it('shows when the subgraph reports an error', () => {
-		subgraphHealth.setError('fetch failed');
+		subgraphHealth.isDown = true;
 
 		const target = document.createElement('div');
 		const component = mount(SubgraphDownBanner, { target });
@@ -46,14 +46,14 @@ describe('SubgraphDownBanner', () => {
 	});
 
 	it('hides again after the error clears', () => {
-		subgraphHealth.setError('fetch failed');
+		subgraphHealth.isDown = true;
 
 		const target = document.createElement('div');
 		let component = mount(SubgraphDownBanner, { target });
 		expect(target.querySelector('.info-banner')).toBeTruthy();
 		unmount(component);
 
-		subgraphHealth.clearError();
+		subgraphHealth.isDown = false;
 
 		const target2 = document.createElement('div');
 		component = mount(SubgraphDownBanner, { target: target2 });

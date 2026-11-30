@@ -79,7 +79,6 @@ describe('ShutdownStore Integration', () => {
 			expect(shutdown.branchStatuses).toEqual([]);
 			expect(shutdown.loading).toBe(false);
 			expect(shutdown.error).toBe(null);
-			expect(shutdown.lastUpdated).toBe(null);
 		});
 
 		it('deriveds are empty initially', async () => {
@@ -124,7 +123,6 @@ describe('ShutdownStore Integration', () => {
 			expect(shutdown.branchStatuses.every((b) => !b.isShutdown)).toBe(true);
 			expect(shutdown.branchStatuses.every((b) => b.shutdownTime === 0)).toBe(true);
 			expect(shutdown.isAnyShutdown).toBe(false);
-			expect(shutdown.lastUpdated).not.toBe(null);
 		});
 
 		it('queries shutdownTime on each branch TroveManager', async () => {

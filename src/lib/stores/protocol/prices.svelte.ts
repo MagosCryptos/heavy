@@ -14,8 +14,6 @@ interface PriceReading {
 	status: 'fresh' | 'stale' | 'failed';
 	/** This read reported a new oracle failure (until one reports none) */
 	oracleFailed: boolean;
-	/** When the price was last the oracle's current one (ms) */
-	freshAt: number | null;
 }
 
 /**
@@ -44,8 +42,7 @@ async function readPrice(branchId: BranchId, previous: PriceReading | null): Pro
 		return {
 			price,
 			status: oracleFailure ? 'stale' : 'fresh',
-			oracleFailed: oracleFailure,
-			freshAt: oracleFailure ? (previous?.freshAt ?? null) : Date.now()
+			oracleFailed: oracleFailure
 		};
 	} catch (e) {
 		// lastGoodPrice never reverts, but can be stale on shutdown branches
@@ -58,8 +55,7 @@ async function readPrice(branchId: BranchId, previous: PriceReading | null): Pro
 			return {
 				price: price as bigint,
 				status: 'stale',
-				oracleFailed: previous?.oracleFailed ?? false,
-				freshAt: previous?.freshAt ?? null
+				oracleFailed: previous?.oracleFailed ?? false
 			};
 		} catch (fallbackError) {
 			console.warn(`Could not fetch price for ${symbol}, keeping previous value`);
@@ -67,8 +63,7 @@ async function readPrice(branchId: BranchId, previous: PriceReading | null): Pro
 			return {
 				price: previous?.price,
 				status: 'failed',
-				oracleFailed: previous?.oracleFailed ?? false,
-				freshAt: previous?.freshAt ?? null
+				oracleFailed: previous?.oracleFailed ?? false
 			};
 		}
 	}
@@ -142,12 +137,6 @@ class PricesStore {
 		return this.#readings.some((reading) => reading.current?.status === 'failed')
 			? FAILED_PRICES
 			: null;
-	}
-
-	/** When every price was last fresh */
-	get lastUpdated(): Date | null {
-		const times = this.#readings.map((reading) => reading.current?.freshAt ?? null);
-		return times.every((time) => time !== null) ? new Date(Math.min(...(times as number[]))) : null;
 	}
 
 	/** Prices as numbers */

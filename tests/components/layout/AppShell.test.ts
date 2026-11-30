@@ -30,7 +30,7 @@ const mainContent = createRawSnippet(() => ({ render: () => '<span>Main content<
 function resetBannerStores() {
 	// The shell's banners show these on every page: held, they are not read
 	holdShellStores();
-	subgraphHealth.clearError();
+	subgraphHealth.isDown = false;
 	rpcHealth.isDown = false;
 }
 
@@ -138,7 +138,7 @@ describe('AppShell', () => {
 	});
 
 	it('renders active banners above the top bar', () => {
-		subgraphHealth.setError('fetch failed');
+		subgraphHealth.isDown = true;
 
 		const target = document.createElement('div');
 		const component = mount(AppShell, {
@@ -176,13 +176,11 @@ describe('AppShell', () => {
 
 	it('stacks banners in rpc -> subgraph -> safety -> shutdown order', () => {
 		rpcHealth.isDown = true;
-		subgraphHealth.setError('fetch failed');
+		subgraphHealth.isDown = true;
 		holdSafetyMode([
 			{
 				branchId: 1,
 				symbol: 'WSTETH',
-				tcr: 1.4,
-				ccr: 1.6,
 				isBelowCcr: true,
 				totals: { totalColl: 14n, totalDebt: 10n, price: 10n ** 18n, ccr: 16n * 10n ** 17n }
 			}
@@ -208,14 +206,12 @@ describe('AppShell', () => {
 	// An oracle failure is the sooner danger: borrowing on the branch already
 	// reverts, ahead of what Safety Mode or a shutdown will say
 	it('shows an oracle failure after the data-source banners and before safety mode', () => {
-		subgraphHealth.setError('fetch failed');
+		subgraphHealth.isDown = true;
 		holdPrices({ oracleFailed: { ETH: false, WSTETH: false, RETH: true } });
 		holdSafetyMode([
 			{
 				branchId: 1,
 				symbol: 'WSTETH',
-				tcr: 1.4,
-				ccr: 1.6,
 				isBelowCcr: true,
 				totals: { totalColl: 14n, totalDebt: 10n, price: 10n ** 18n, ccr: 16n * 10n ** 17n }
 			}

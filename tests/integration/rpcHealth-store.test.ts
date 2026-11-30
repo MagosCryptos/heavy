@@ -31,31 +31,15 @@ describe('RpcHealthStore Integration', () => {
 	});
 
 	describe('initialization', () => {
-		it('starts healthy with no data', async () => {
+		it('starts healthy', async () => {
 			const rpcHealth = await importStore();
 
 			expect(rpcHealth.isDown).toBe(false);
-			expect(rpcHealth.lastBlockNumber).toBeNull();
 			expect(rpcHealth.loading).toBe(false);
-			expect(rpcHealth.error).toBeNull();
-			expect(rpcHealth.lastUpdated).toBeNull();
 		});
 	});
 
 	describe('checkRpcHealth', () => {
-		it('records the block number on success', async () => {
-			const rpcHealth = await importStore();
-			mockGetBlockNumber.mockResolvedValueOnce(123n);
-
-			await rpcHealth.checkRpcHealth();
-
-			expect(rpcHealth.lastBlockNumber).toBe(123n);
-			expect(rpcHealth.isDown).toBe(false);
-			expect(rpcHealth.error).toBeNull();
-			expect(rpcHealth.lastUpdated).toBeInstanceOf(Date);
-			expect(rpcHealth.loading).toBe(false);
-		});
-
 		it('flips isDown on failure', async () => {
 			const rpcHealth = await importStore();
 			mockGetBlockNumber.mockRejectedValueOnce(new Error('fetch failed'));
@@ -63,28 +47,15 @@ describe('RpcHealthStore Integration', () => {
 			await rpcHealth.checkRpcHealth();
 
 			expect(rpcHealth.isDown).toBe(true);
-			expect(rpcHealth.error?.message).toBe('fetch failed');
 			expect(rpcHealth.loading).toBe(false);
 		});
 
-		it('wraps non-Error rejections', async () => {
+		it('goes down on a rejection that is not an Error', async () => {
 			const rpcHealth = await importStore();
 			mockGetBlockNumber.mockRejectedValueOnce('boom');
 
 			await rpcHealth.checkRpcHealth();
 
-			expect(rpcHealth.isDown).toBe(true);
-			expect(rpcHealth.error?.message).toBe('RPC connection error');
-		});
-
-		it('keeps the previous block number on failure', async () => {
-			const rpcHealth = await importStore();
-			mockGetBlockNumber.mockResolvedValueOnce(123n).mockRejectedValueOnce(new Error('down'));
-
-			await rpcHealth.checkRpcHealth();
-			await rpcHealth.checkRpcHealth();
-
-			expect(rpcHealth.lastBlockNumber).toBe(123n);
 			expect(rpcHealth.isDown).toBe(true);
 		});
 
@@ -97,8 +68,6 @@ describe('RpcHealthStore Integration', () => {
 
 			await rpcHealth.checkRpcHealth();
 			expect(rpcHealth.isDown).toBe(false);
-			expect(rpcHealth.error).toBeNull();
-			expect(rpcHealth.lastBlockNumber).toBe(456n);
 		});
 
 		it('reports loading while a check is in flight', async () => {
@@ -138,7 +107,6 @@ describe('RpcHealthStore Integration', () => {
 			resolveA(123n);
 			await pendingA;
 			expect(rpcHealth.isDown).toBe(true);
-			expect(rpcHealth.lastBlockNumber).toBeNull();
 		});
 
 		it('ignores a stale failure, and a stale poll does not end the newer one’s loading', async () => {
@@ -156,13 +124,11 @@ describe('RpcHealthStore Integration', () => {
 			rejectA(new Error('down'));
 			await pendingA;
 			expect(rpcHealth.isDown).toBe(false);
-			expect(rpcHealth.error).toBeNull();
 			expect(rpcHealth.loading).toBe(true);
 
 			resolveB(5n);
 			await pendingB;
 			expect(rpcHealth.loading).toBe(false);
-			expect(rpcHealth.lastBlockNumber).toBe(5n);
 			expect(rpcHealth.isDown).toBe(false);
 		});
 	});
@@ -201,7 +167,6 @@ describe('RpcHealthStore Integration', () => {
 
 			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 			expect(rpcHealth.isDown).toBe(false);
-			expect(rpcHealth.lastBlockNumber).toBe(2n);
 
 			stop();
 		});
@@ -258,7 +223,6 @@ describe('RpcHealthStore Integration', () => {
 			status.reportRpcAnswered();
 
 			expect(rpcHealth.isDown).toBe(false);
-			expect(rpcHealth.error).toBeNull();
 			stop();
 		});
 

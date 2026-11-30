@@ -2,7 +2,7 @@ import { GraphQLClient, type RequestDocument, type Variables } from 'graphql-req
 import { PUBLIC_SUBGRAPH_URL } from '$app/env/public';
 import { NETWORK_TIMEOUT_MS } from '#lib/utils/timing.js';
 import { readSubgraphOverride } from '#lib/internals/web3/dataSourceOverride.js';
-import { reportSubgraphError, reportSubgraphOk } from './status.js';
+import { reportSubgraphDown, reportSubgraphOk } from './status.js';
 
 // There is no public keyless BOLD subgraph endpoint — the URL must be a
 // keyed gateway URL supplied via PUBLIC_SUBGRAPH_URL (see .env.example), or
@@ -28,7 +28,7 @@ const NOT_CONFIGURED_MESSAGE =
 // Surface the missing configuration in the health banner as soon as the
 // app boots, not only after the first failed query
 if (!isSubgraphConfigured()) {
-	reportSubgraphError(NOT_CONFIGURED_MESSAGE);
+	reportSubgraphDown();
 }
 
 /**
@@ -40,7 +40,7 @@ export async function graphQuery<T = unknown, V extends Variables = Variables>(
 	variables?: V
 ): Promise<T> {
 	if (!isSubgraphConfigured()) {
-		reportSubgraphError(NOT_CONFIGURED_MESSAGE);
+		reportSubgraphDown();
 		throw new Error(NOT_CONFIGURED_MESSAGE);
 	}
 
@@ -52,10 +52,7 @@ export async function graphQuery<T = unknown, V extends Variables = Variables>(
 
 		return result;
 	} catch (error) {
-		// Set error indicator
-		const message =
-			error instanceof Error ? `Subgraph error: ${error.message}` : 'Subgraph error: unknown error';
-		reportSubgraphError(message);
+		reportSubgraphDown();
 
 		// Re-throw for caller to handle
 		throw error;

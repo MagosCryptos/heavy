@@ -105,7 +105,6 @@ describe('PricesStore Integration', () => {
 
 			expect(prices.loading).toBe(false);
 			expect(prices.error).toBe(null);
-			expect(prices.lastUpdated).toBe(null);
 		});
 
 		it('formattedPrices are undefined initially', async () => {
@@ -219,7 +218,6 @@ describe('PricesStore Integration', () => {
 			expect(prices.error).toBe(null);
 			expect(prices.symbolsWithOracleFailure).toEqual(['ETH']);
 			// A stale price isn't "every price was fresh"
-			expect(prices.lastUpdated).toBe(null);
 		});
 
 		it('keeps existing price when both methods fail', async () => {
@@ -292,40 +290,6 @@ describe('PricesStore Integration', () => {
 			await settled();
 
 			expect(prices.loading).toBe(false);
-		});
-
-		it('sets lastUpdated after successful fetch', async () => {
-			const { prices } = await import('#lib/stores/protocol/prices.svelte.js');
-
-			const testDate = new Date('2026-01-03T12:00:00Z');
-			vi.setSystemTime(testDate);
-
-			mockSimulateContract.mockResolvedValue(simResult(ETH_PRICE));
-
-			await watch(prices);
-
-			expect(prices.lastUpdated).toEqual(testDate);
-		});
-
-		it('keeps lastUpdated when a price had to fall back', async () => {
-			const { prices } = await import('#lib/stores/protocol/prices.svelte.js');
-
-			vi.setSystemTime(new Date('2026-01-03T12:00:00Z'));
-			mockSimulateContract.mockResolvedValue(simResult(ETH_PRICE));
-			await watch(prices);
-
-			// A block later
-			mockSimulateContract.mockImplementation((_config, { address }) =>
-				address?.includes('1PriceFeed')
-					? Promise.reject(new Error('Failed'))
-					: Promise.resolve(simResult(ETH_PRICE))
-			);
-			mockReadContract.mockResolvedValue(ETH_PRICE);
-			await nextBlock();
-
-			expect(prices.lastUpdated).toEqual(new Date('2026-01-03T12:00:00Z'));
-			expect(prices.isStale('WSTETH')).toBe(true);
-			expect(prices.error).toBeNull();
 		});
 
 		it('clears error on successful fetch', async () => {

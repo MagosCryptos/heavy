@@ -100,23 +100,22 @@ describe.each(['store first', 'client first'] as const)('subgraph health (%s)', 
 		expect(subgraphHealth.isDown).toBe(false);
 	});
 
-	it('goes down with the failure message, and the failure still reaches the caller', async () => {
+	it('goes down, and the failure still reaches the caller', async () => {
 		const { graphQuery, subgraphHealth } = await loadHealth(async () => {
 			throw new Error('gateway timeout');
 		}, order);
 
 		await expect(graphQuery('{ a }')).rejects.toThrow('gateway timeout');
 		expect(subgraphHealth.isDown).toBe(true);
-		expect(subgraphHealth.errorMessage).toBe('Subgraph error: gateway timeout');
 	});
 
-	it('names a failure that is not an Error', async () => {
+	it('goes down on a failure that is not an Error', async () => {
 		const { graphQuery, subgraphHealth } = await loadHealth(async () => {
 			throw 'boom';
 		}, order);
 
 		await expect(graphQuery('{ a }')).rejects.toBe('boom');
-		expect(subgraphHealth.errorMessage).toBe('Subgraph error: unknown error');
+		expect(subgraphHealth.isDown).toBe(true);
 	});
 
 	it('comes back up on the next query that works', async () => {
@@ -131,7 +130,6 @@ describe.each(['store first', 'client first'] as const)('subgraph health (%s)', 
 		fail = false;
 		await graphQuery('{ a }');
 		expect(subgraphHealth.isDown).toBe(false);
-		expect(subgraphHealth.errorMessage).toBe(null);
 	});
 
 	describe('without PUBLIC_SUBGRAPH_URL', () => {
@@ -142,7 +140,6 @@ describe.each(['store first', 'client first'] as const)('subgraph health (%s)', 
 			const { subgraphHealth } = await loadHealth(async () => ({}), order, '');
 
 			expect(subgraphHealth.isDown).toBe(true);
-			expect(subgraphHealth.errorMessage).toBe(message);
 		});
 
 		it('refuses a query without sending it', async () => {
@@ -151,7 +148,7 @@ describe.each(['store first', 'client first'] as const)('subgraph health (%s)', 
 
 			await expect(graphQuery('{ a }')).rejects.toThrow(message);
 			expect(request).not.toHaveBeenCalled();
-			expect(subgraphHealth.errorMessage).toBe(message);
+			expect(subgraphHealth.isDown).toBe(true);
 		});
 	});
 });

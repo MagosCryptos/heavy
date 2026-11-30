@@ -239,10 +239,6 @@ class TrovesStore {
 		return this.#listing.error;
 	}
 
-	get lastUpdated(): Date | null {
-		return this.#listing.updatedAt;
-	}
-
 	/** Where the list came from */
 	get source(): 'subgraph' | 'chain' {
 		return this.#listing.current?.source ?? 'subgraph';
@@ -251,11 +247,6 @@ class TrovesStore {
 	/** How many of the loans the chain supplied that the subgraph lacked: they are in `troves` */
 	get unindexedCount(): number {
 		return this.source === 'chain' ? 0 : (this.#unindexed.current?.rows.length ?? 0);
-	}
-
-	get rawTroves(): Trove[] {
-		this.#shown();
-		return this.#rawTroves;
 	}
 
 	/** TroveNFTs that neither the scans nor the subgraph listed, less those added by id */

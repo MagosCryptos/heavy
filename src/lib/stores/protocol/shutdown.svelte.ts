@@ -89,10 +89,6 @@ class ShutdownStore {
 		return this.#statuses.error;
 	}
 
-	get lastUpdated(): Date | null {
-		return this.#statuses.updatedAt;
-	}
-
 	/** Is any branch shut down? */
 	get isAnyShutdown(): boolean {
 		return this.branchStatuses.some((b) => b.isShutdown);

@@ -105,7 +105,6 @@ describe('PoolsStore Integration', () => {
 
 			expect(pools.loading).toBe(false);
 			expect(pools.error).toBe(null);
-			expect(pools.lastUpdated).toBe(null);
 		});
 	});
 
@@ -227,20 +226,6 @@ describe('PoolsStore Integration', () => {
 			await settled();
 
 			expect(pools.loading).toBe(false);
-		});
-
-		it('sets lastUpdated after successful fetch', async () => {
-			const { pools } = await import('#lib/stores/protocol/pools.svelte.js');
-
-			const testDate = new Date('2026-01-03T12:00:00Z');
-			vi.setSystemTime(testDate);
-
-			serve([0n]);
-
-			await watch(pools);
-			await settled();
-
-			expect(pools.lastUpdated).toEqual(testDate);
 		});
 
 		it('handles errors gracefully', async () => {

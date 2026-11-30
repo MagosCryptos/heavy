@@ -1,32 +1,32 @@
-// What the last subgraph query told us. The client reports here, and the
-// subgraph health store (stores/subgraphHealth) mirrors it for the banner, so
-// the data layer doesn't import a store. A listener that subscribes late is
-// told the current error at once.
+// Whether the last subgraph query failed. The client reports here, and the
+// subgraph health store (stores/sources/subgraphHealth) mirrors it for the
+// banner, so the data layer doesn't import a store. A listener that
+// subscribes late is told at once when the subgraph is down.
 
-type Listener = (error: string | null) => void;
+type Listener = (down: boolean) => void;
 
-let current: string | null = null;
+let down = false;
 const listeners = new Set<Listener>();
 
-function publish(error: string | null): void {
-	current = error;
-	for (const listener of listeners) listener(error);
+function publish(isDown: boolean): void {
+	down = isDown;
+	for (const listener of listeners) listener(isDown);
 }
 
 /** A query failed, or the subgraph isn't configured */
-export function reportSubgraphError(message: string): void {
-	publish(message);
+export function reportSubgraphDown(): void {
+	publish(true);
 }
 
 /** A query worked */
 export function reportSubgraphOk(): void {
-	publish(null);
+	publish(false);
 }
 
-/** Calls `listener` with each change, and now if there is an error. Returns the unsubscribe. */
+/** Calls `listener` with each change, and now if the subgraph is down. Returns the unsubscribe. */
 export function subscribeSubgraphStatus(listener: Listener): () => void {
 	listeners.add(listener);
-	if (current !== null) listener(current);
+	if (down) listener(true);
 	return () => {
 		listeners.delete(listener);
 	};

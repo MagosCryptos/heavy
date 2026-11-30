@@ -160,7 +160,6 @@ describe('LiquityStats Store', () => {
 			expect(liquityStats.stats).not.toBeNull();
 			expect(liquityStats.loading).toBe(false);
 			expect(liquityStats.error).toBeNull();
-			expect(liquityStats.lastUpdated).toBeInstanceOf(Date);
 		});
 
 		it('normalizes WETH to ETH in branch data', async () => {

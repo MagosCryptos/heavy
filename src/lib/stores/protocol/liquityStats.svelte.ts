@@ -223,10 +223,6 @@ class LiquityStatsStore {
 		return LIQUITY_STATS_URL ? this.#apiStats.error : NOT_CONFIGURED;
 	}
 
-	get lastUpdated(): Date | null {
-		return this.#apiStats.updatedAt;
-	}
-
 	// Check if stats are loaded
 	get isLoaded(): boolean {
 		return this.stats !== null;

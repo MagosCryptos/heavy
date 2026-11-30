@@ -211,10 +211,9 @@ describe('TrovesStore', () => {
 
 	describe('initialization', () => {
 		it('starts with empty state', () => {
-			expect(troves.rawTroves).toEqual([]);
+			expect(troves.troves).toEqual([]);
 			expect(troves.loading).toBe(false);
 			expect(troves.error).toBe(null);
-			expect(troves.lastUpdated).toBe(null);
 		});
 
 		it('has empty derived values initially', () => {
@@ -237,9 +236,8 @@ describe('TrovesStore', () => {
 			expect(graphQuery).toHaveBeenCalledWith(expect.anything(), {
 				borrower: '0xabc123'
 			});
-			expect(troves.rawTroves).toHaveLength(1);
+			expect(troves.troves).toHaveLength(1);
 			expect(troves.loading).toBe(false);
-			expect(troves.lastUpdated).toBeInstanceOf(Date);
 		});
 
 		// A subgraph that is not this deployment's can list a loan on a branch the
@@ -252,7 +250,6 @@ describe('TrovesStore', () => {
 			list('0xabc123');
 			await settled();
 
-			expect(troves.rawTroves).toEqual([mockTrove]);
 			expect(troves.troves.map((t) => t.troveId)).toEqual([mockTrove.troveId]);
 			expect(troves.error).toBeNull();
 			expect(logged).toHaveBeenCalledWith(expect.stringContaining('9:0x9'));
@@ -323,7 +320,7 @@ describe('TrovesStore', () => {
 			releaseA({ troves: [{ ...mockTrove, id: 'a-1', troveId: '1' }] });
 			await settled();
 
-			expect(troves.rawTroves.map((t) => t.id)).toEqual(['b-1']);
+			expect(troves.troves.map((t) => t.id)).toEqual(['b-1']);
 		});
 
 		it('handles fetch errors gracefully', async () => {
@@ -335,7 +332,7 @@ describe('TrovesStore', () => {
 
 			expect(troves.error).toEqual(error);
 			expect(troves.loading).toBe(false);
-			expect(troves.rawTroves).toEqual([]);
+			expect(troves.troves).toEqual([]);
 		});
 
 		it('clears previous error on new fetch', async () => {
@@ -1069,13 +1066,12 @@ describe('TrovesStore', () => {
 
 			list('0xabc123');
 			await settled();
-			expect(troves.rawTroves).toHaveLength(1);
+			expect(troves.troves).toHaveLength(1);
 
 			leave();
 
-			expect(troves.rawTroves).toEqual([]);
+			expect(troves.troves).toEqual([]);
 			expect(troves.error).toBe(null);
-			expect(troves.lastUpdated).toBe(null);
 		});
 
 		it('stops the loading of the fetch it cancels', async () => {
@@ -1253,7 +1249,7 @@ describe('TrovesStore: listing from the chain when the subgraph fails', () => {
 
 		expect(troves.source).toBe('subgraph');
 		expect(troves.unlistedCount).toBe(0);
-		expect(troves.rawTroves.map((t) => t.id)).toEqual([mockTrove.id]);
+		expect(troves.troves.map((t) => t.id)).toEqual([mockTrove.id]);
 	});
 
 	describe('addTrove', () => {

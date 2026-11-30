@@ -38,8 +38,7 @@ export function holdPrices(
 		holdValue(['price', branchId], {
 			price: 2000n * 10n ** 18n,
 			status: said.stale?.[symbol] ? 'stale' : 'fresh',
-			oracleFailed: said.oracleFailed?.[symbol] ?? false,
-			freshAt: Date.now()
+			oracleFailed: said.oracleFailed?.[symbol] ?? false
 		});
 	}
 }
