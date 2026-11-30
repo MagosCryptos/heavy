@@ -93,9 +93,11 @@ export class Web3Value<T> implements Holder {
 		const entry = this.#entry;
 		return entry && entry.updatedAt && !this.#dropped(entry) ? new Date(entry.updatedAt) : null;
 	});
-	// The effects that read it now, and the stop of the showing they started
+	// The effects that read it now, the stop of the showing they started, and
+	// the entry held for them: left as the key turns to another, and at the end
 	#showing = 0;
 	#stopShowing: (() => void) | undefined;
+	#held: Entry<T> | null = null;
 
 	constructor(options: Web3ValueOptions<T>) {
 		this.#options = options;
@@ -175,11 +177,23 @@ export class Web3Value<T> implements Holder {
 	// one, which is how this tells; a store hands its pages getters, and puts
 	// one that reads the value in front of a $derived it needs
 	// (`get rows() { void this.#list.current; return this.#rows; }`).
+	//
+	// Each reader's effect follows the key itself, rather than one effect in
+	// a root of the value's own: a root made under the first reader stays its
+	// child until that reader runs again, and when the key is the first thing
+	// to change, Svelte runs a template first, cuts the root loose in the
+	// middle of its pass over the effects, and never runs what was scheduled
+	// in it (5.58). The value was then never read for a key that came after
+	// none: a wallet connected on a page whose markup already showed it.
 	#shown(): void {
 		if (!$effect.tracking()) return;
 		try {
 			$effect(() => {
 				if (this.#showing++ === 0) this.#stopShowing = untrack(() => this.#show());
+				// The source, read by an effect: a value it reads (the list this
+				// one's key is made from) is shown for as long as this one is
+				void this.#options.source();
+				this.#follow(this.#entry);
 				// A microtask later, so an effect that runs again is counted anew
 				// before it is uncounted, and the showing doesn't stop and start
 				return () => queueMicrotask(() => this.#unshown());
@@ -193,6 +207,20 @@ export class Web3Value<T> implements Holder {
 		if (--this.#showing > 0) return;
 		this.#stopShowing?.();
 		this.#stopShowing = undefined;
+	}
+
+	// The key named now is held, and read unless a fresh value of it is held
+	// already; the one before is left. Whichever reader's effect comes first
+	// after a change does it, and the others find it done
+	#follow(entry: Entry<T> | null) {
+		untrack(() => {
+			if (entry === this.#held) return;
+			this.#held?.leave(this, this.#options.forgetUnshown ?? false);
+			this.#held = entry;
+			if (!entry) return;
+			entry.hold(this);
+			if (!this.#fresh(entry)) void this.#read();
+		});
 	}
 
 	// Untracked, so an effect that asks subscribes to nothing the read takes
@@ -209,24 +237,10 @@ export class Web3Value<T> implements Holder {
 		});
 	}
 
-	// Shown from now until the stop it returns: each key it names is held, and
-	// read unless a fresh value of it is held already
+	// Shown from now until the stop it returns: read at its period and after a
+	// transaction that changes it, and the key it holds is left at the end
 	#show(): () => void {
 		const { every, invalidatedBy, forgetUnshown = false } = this.#options;
-		const stopFollowing = $effect.root(() => {
-			// The source, read by an effect: a value it reads (the list this
-			// one's key is made from) is shown for as long as this one is
-			$effect(() => void this.#options.source());
-			$effect(() => {
-				const entry = this.#entry;
-				if (!entry) return;
-				untrack(() => {
-					entry.hold(this);
-					if (!this.#fresh(entry)) void this.#read();
-				});
-				return () => entry.leave(this, forgetUnshown);
-			});
-		});
 		const tick = () => void this.#read();
 		const stopPolling =
 			every === undefined
@@ -236,7 +250,8 @@ export class Web3Value<T> implements Holder {
 					: poll(tick, every);
 		const stopInvalidation = invalidatedBy && onInvalidate(invalidatedBy, () => this.#read());
 		return () => {
-			stopFollowing();
+			this.#held?.leave(this, forgetUnshown);
+			this.#held = null;
 			stopPolling?.();
 			stopInvalidation?.();
 		};

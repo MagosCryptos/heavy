@@ -720,6 +720,8 @@ describe('TrovesStore', () => {
 
 			leave();
 			expect(troves.troves).toEqual([]);
+			// The account comes back later, not in the turn its page was left
+			await settled();
 			mockGetLatestTroveData.mockReturnValue(new Promise(() => {}));
 			await loadLoans([mockTrove], false);
 

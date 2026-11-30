@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { flushSync, untrack } from 'svelte';
+import { flushSync, mount, unmount, untrack } from 'svelte';
 import { everyBlock, invalidate, Web3Resource, Web3Value } from '#lib/query/index.js';
 import type { Web3ValueOptions } from '#lib/query/web3Value.svelte.js';
 import { BLOCK_TIME_MS, retryDelay } from '#lib/utils/timing.js';
 import { emptyCache } from '../../mocks/queryCache.js';
 import { show } from '../../mocks/show.svelte.js';
+import ShownInMarkup from './ShownInMarkup.svelte';
 
 let keys = 0;
 
@@ -198,6 +199,33 @@ describe('Web3Value', () => {
 
 				expect(read).toHaveBeenCalledTimes(2);
 			});
+		});
+
+		// A page open before the wallet connects: the store's value names no
+		// key, and the markup that shows it is the first to run when one comes.
+		// It was never read then (the key was followed from a root that Svelte
+		// cut loose as the markup ran again)
+		it('is read for a key that comes after none, when markup alone shows it', async () => {
+			const read = vi.fn((n: number) => Promise.resolve(n * 10));
+			const { value, set } = create(read, {}, null);
+			const store = {
+				get figure() {
+					return value.current;
+				}
+			};
+			const target = document.createElement('div');
+			const page = mount(ShownInMarkup, { target, props: { store } });
+			stops.push(() => void unmount(page));
+			flushSync();
+			await tick();
+			expect(read).not.toHaveBeenCalled();
+
+			set(1);
+			await tick();
+			flushSync();
+
+			expect(read).toHaveBeenCalledTimes(1);
+			expect(target.textContent).toBe('10');
 		});
 
 		it('is not shown by an effect that reads it untracked', async () => {
