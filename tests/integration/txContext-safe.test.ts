@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { TxRequest, TxStepDefinition } from '#lib/transactions/types.js';
+import { makeDefinition } from '../mocks/flowDefinition.js';
+import type { StoresMock } from '../mocks/storesMock.js';
+import type { TxRequest } from '#lib/transactions/types.js';
 
 const SAFE_TX_HASH = ('0x' + 'a'.repeat(64)) as `0x${string}`;
 const MINED_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
@@ -23,18 +25,9 @@ let mockGetReceipt: ReturnType<typeof vi.fn>;
 let mockWaitForSafe: ReturnType<typeof vi.fn>;
 let mockIsSafeAccount: ReturnType<typeof vi.fn>;
 let notifyContextChange: () => void;
-let walletMock: {
-	address: string | undefined;
-	chainId: number | undefined;
-	onContextChange: (cb: () => void) => () => void;
-	refreshEthBalance: () => void;
-};
+let walletMock: NonNullable<StoresMock['wallet']>;
 
 const request = { flowId: 'closeTrove', account: SAFE } as unknown as TxRequest;
-
-function makeDefinition(steps: TxStepDefinition[]) {
-	return { title: 'Test Flow', getSteps: async () => steps, getSuccessMessage: () => 'done' };
-}
 
 async function importContext() {
 	const { txContext } = await import('#lib/transactions/context.svelte.js');
@@ -68,7 +61,7 @@ describe('txContext Safe/multisig support', () => {
 		walletMock = {
 			address: SAFE,
 			chainId: 1,
-			onContextChange: (cb) => {
+			onContextChange: (cb: () => void) => {
 				listeners.add(cb);
 				return () => listeners.delete(cb);
 			},
@@ -87,7 +80,7 @@ describe('txContext Safe/multisig support', () => {
 			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 		}));
-		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }));
+		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }) satisfies StoresMock);
 	});
 
 	it('EOA: waits on the submitted hash and never resolves a Safe tx (regression)', async () => {

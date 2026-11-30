@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { TxRequest, TxReviewItem, TxStepDefinition } from '#lib/transactions/types.js';
+import { makeDefinition } from '../mocks/flowDefinition.js';
+import type { StoresMock } from '../mocks/storesMock.js';
+import type { TxRequest, TxReviewItem } from '#lib/transactions/types.js';
 
 const TX_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
 
@@ -7,10 +9,6 @@ let notifyContextChange: () => void;
 
 const request = { flowId: 'openLeverage', account: '0x1234' } as unknown as TxRequest;
 const review: TxReviewItem[] = [{ label: 'Debt', value: '32,288.00 BOLD' }];
-
-function makeDefinition(steps: TxStepDefinition[]) {
-	return { title: 'Open', getSteps: async () => steps, getSuccessMessage: () => 'done' };
-}
 
 async function importContext() {
 	const { txContext } = await import('#lib/transactions/context.svelte.js');
@@ -49,17 +47,21 @@ describe('txContext review before signing', () => {
 			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 		}));
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet: {
-				address: '0x1234',
-				chainId: 1,
-				onContextChange: (cb: () => void) => {
-					listeners.add(cb);
-					return () => listeners.delete(cb);
-				},
-				refreshEthBalance: vi.fn()
-			}
-		}));
+		vi.doMock(
+			'#lib/stores/index.js',
+			() =>
+				({
+					wallet: {
+						address: '0x1234',
+						chainId: 1,
+						onContextChange: (cb: () => void) => {
+							listeners.add(cb);
+							return () => listeners.delete(cb);
+						},
+						refreshEthBalance: vi.fn()
+					}
+				}) satisfies StoresMock
+		);
 	});
 
 	it('shows the review and sends nothing until it is confirmed', async () => {

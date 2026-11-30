@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { showModel } from '../../../mocks/show.svelte.js';
 import type { BranchId } from '#lib/types/index.js';
 import { invalidate } from '#lib/query/invalidation.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
@@ -40,10 +41,7 @@ const inputs = $state({
 	branch: undefined as BranchId | undefined
 });
 
-let destroy: (() => void) | undefined;
 afterEach(() => {
-	destroy?.();
-	destroy = undefined;
 	vi.useRealTimers();
 });
 
@@ -53,16 +51,14 @@ const wait = (ms = DEBOUNCE_MS) => vi.advanceTimersByTimeAsync(ms);
 const nextBlock = () => vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 
 function createSimulator() {
-	let simulator!: InstanceType<typeof RedemptionSimulator>;
-	destroy = $effect.root(() => {
-		simulator = new RedemptionSimulator({
-			amount: () => inputs.amount,
-			iterations: () => inputs.iterations
-		});
-		$effect(() => void simulator.quote);
-	});
-	flushSync();
-	return simulator;
+	return showModel(
+		() =>
+			new RedemptionSimulator({
+				amount: () => inputs.amount,
+				iterations: () => inputs.iterations
+			}),
+		(simulator) => simulator.quote
+	);
 }
 
 beforeEach(() => {
@@ -255,11 +251,10 @@ describe('redeemableTroves', () => {
 	});
 
 	function create() {
-		destroy = $effect.root(() => {
-			troves = redeemableTroves(() => inputs.branch);
-			$effect(() => void troves.current);
-		});
-		flushSync();
+		troves = showModel(
+			() => redeemableTroves(() => inputs.branch),
+			(shown) => shown.current
+		);
 	}
 
 	it('reads nothing while no branch is chosen', async () => {

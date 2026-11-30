@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { showModel } from '../../../mocks/show.svelte.js';
 import { WAD, makeScope } from '../../../mocks/loanFixtures.js';
 
 /**
@@ -33,17 +34,13 @@ const { readBoldBalance } = await import('#lib/internals/web3/index.js');
 const { BLOCK_TIME_MS } = await import('#lib/utils/timing.js');
 
 const scope = $state(makeScope());
-let destroy: (() => void) | undefined;
 
 function create() {
-	let form!: InstanceType<typeof AdjustLoanForm>;
-	destroy = $effect.root(() => {
-		form = new AdjustLoanForm(() => scope);
-		// What the page shows of the wallet: each field's refusal
-		$effect(() => void [form.collateralError, form.debtError]);
-	});
-	flushSync();
-	return form;
+	// What the page shows of the wallet: each field's refusal
+	return showModel(
+		() => new AdjustLoanForm(() => scope),
+		(form) => [form.collateralError, form.debtError]
+	);
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -54,8 +51,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	destroy?.();
-	destroy = undefined;
 	vi.useRealTimers();
 	vi.mocked(readBoldBalance).mockResolvedValue(50_000n * WAD);
 });

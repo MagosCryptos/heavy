@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { leaveModels, showModel } from '../../../mocks/show.svelte.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { invalidate } from '#lib/query/invalidation.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
@@ -31,22 +32,13 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const inputs = $state({ branchId: 0 as BranchId, viewed: VIEWED as Address | null });
 
-let destroy: (() => void) | undefined;
 afterEach(() => {
-	destroy?.();
-	destroy = undefined;
 	vi.useRealTimers();
 });
 
 // Made as a form makes it, and shown as its page shows it, unless told not to
 function create<T extends { current: unknown }>(make: () => T, shown = true): T {
-	let made!: T;
-	destroy = $effect.root(() => {
-		made = make();
-		if (shown) $effect(() => void made.current);
-	});
-	flushSync();
-	return made;
+	return showModel(make, shown ? (made) => made.current : undefined);
 }
 
 beforeEach(() => {
@@ -67,7 +59,7 @@ describe('walletBoldBalance', () => {
 		expect(readers.readBoldBalance).toHaveBeenCalledWith(ACCOUNT);
 		expect(balance.current).toBe(5n * E18);
 
-		destroy?.();
+		leaveModels();
 		readers.readBoldBalance.mockClear();
 		wallet.address = undefined;
 		const none = create(() => walletBoldBalance());

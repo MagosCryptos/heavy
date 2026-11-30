@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { showModel } from '../../../mocks/show.svelte.js';
 import type { StakingRewards } from '#lib/internals/governance/stakingRewards.js';
 import { invalidate } from '#lib/query/invalidation.js';
 
@@ -37,7 +38,6 @@ function deferred() {
 }
 
 describe('walletStakingRewards', () => {
-	let destroy: (() => void) | undefined;
 	// A $state the wallet's address follows, so that changing it re-runs the read
 	const connected = $state({ address: FIRST as string | undefined });
 
@@ -50,19 +50,11 @@ describe('walletStakingRewards', () => {
 		});
 	});
 
-	afterEach(() => {
-		destroy?.();
-		destroy = undefined;
-	});
-
 	function create() {
-		let value!: ReturnType<typeof walletStakingRewards>;
-		destroy = $effect.root(() => {
-			value = walletStakingRewards();
-			$effect(() => void value.current);
-		});
-		flushSync();
-		return value;
+		return showModel(
+			() => walletStakingRewards(),
+			(value) => value.current
+		);
 	}
 
 	it('never shows the rewards of the account it left, from a reload that outlived the switch', async () => {

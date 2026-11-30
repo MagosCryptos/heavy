@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { showModel } from '../../../mocks/show.svelte.js';
 import type { Loan } from '#lib/types/index.js';
 import { WAD, makeLoan, makeScope, makeTrove } from '../../../mocks/loanFixtures.js';
 
@@ -68,19 +69,10 @@ const { CloseLoanForm } = await import('#lib/models/loan/closeLoan.svelte.js');
 const { BLOCK_TIME_MS, INPUT_DEBOUNCE_MS } = await import('#lib/utils/timing.js');
 
 const scope = $state(makeScope());
-let destroy: (() => void) | undefined;
 
 // A tab's form, made as its page makes it and shown as the page shows it:
 // `shows` reads what the page's markup does
-function create<T>(make: () => T, shows: (form: T) => unknown): T {
-	let form!: T;
-	destroy = $effect.root(() => {
-		form = make();
-		$effect(() => void shows(form));
-	});
-	flushSync();
-	return form;
-}
+const create = showModel;
 
 /** The loan as the next block's read has it: the same trove, as new objects, a block's interest on */
 function nextRead() {
@@ -115,8 +107,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	destroy?.();
-	destroy = undefined;
 	vi.useRealTimers();
 });
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { leaveModels, showModel } from '../../../mocks/show.svelte.js';
 import { MatchedQuote } from '#lib/models/loan/matchedQuote.svelte.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
@@ -24,7 +25,6 @@ function deferred<T>() {
 }
 
 describe('MatchedQuote', () => {
-	let destroy: (() => void) | undefined;
 	let errorSpy: ReturnType<typeof vi.spyOn>;
 
 	// What the form says; the quote is for whatever it holds
@@ -42,25 +42,21 @@ describe('MatchedQuote', () => {
 	});
 
 	afterEach(() => {
-		destroy?.();
-		destroy = undefined;
 		errorSpy.mockRestore();
 		vi.useRealTimers();
 	});
 
 	function create() {
-		let quote!: MatchedQuote<{ amount: bigint; leverage: number }, { bold: bigint }>;
-		destroy = $effect.root(() => {
-			quote = new MatchedQuote({
-				name: 'test',
-				inputs: () => ({ amount: form.amount, leverage: form.leverage }),
-				wanted: () => form.wanted,
-				take
-			});
-			$effect(() => void quote.current);
-		});
-		flushSync();
-		return quote;
+		return showModel(
+			() =>
+				new MatchedQuote({
+					name: 'test',
+					inputs: () => ({ amount: form.amount, leverage: form.leverage }),
+					wanted: () => form.wanted,
+					take
+				}),
+			(quote) => quote.current
+		);
 	}
 
 	const change = (changes: Partial<typeof form>) => {
@@ -323,8 +319,7 @@ describe('MatchedQuote', () => {
 		it('stops reloading once the form is gone', async () => {
 			create();
 			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
-			destroy?.();
-			destroy = undefined;
+			leaveModels();
 
 			await vi.advanceTimersByTimeAsync(5 * BLOCK_TIME_MS);
 			expect(take).toHaveBeenCalledTimes(1);

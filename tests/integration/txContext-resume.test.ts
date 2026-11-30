@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { TxRequest, TxStepDefinition } from '#lib/transactions/types.js';
+import { makeDefinition } from '../mocks/flowDefinition.js';
+import type { StoresMock } from '../mocks/storesMock.js';
+import type { TxRequest } from '#lib/transactions/types.js';
 import {
 	SAFE_EXECUTION_FAILED_MESSAGE,
 	SAFE_EXECUTION_MISSING_MESSAGE
@@ -40,10 +42,6 @@ let mockIsSafeAccount: ReturnType<typeof vi.fn>;
 
 const request = { flowId: 'closeTrove', account: SAFE } as unknown as TxRequest;
 
-function makeDefinition(steps: TxStepDefinition[]) {
-	return { title: 'Test Flow', getSteps: async () => steps, getSuccessMessage: () => 'done' };
-}
-
 async function importContext() {
 	const { txContext } = await import('#lib/transactions/context.svelte.js');
 	return txContext;
@@ -70,14 +68,18 @@ beforeEach(() => {
 		readWaitingTransactionCount: async () => 0,
 		CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 	}));
-	vi.doMock('#lib/stores/index.js', () => ({
-		wallet: {
-			address: SAFE,
-			chainId: 1,
-			onContextChange: () => () => {},
-			refreshEthBalance: vi.fn()
-		}
-	}));
+	vi.doMock(
+		'#lib/stores/index.js',
+		() =>
+			({
+				wallet: {
+					address: SAFE,
+					chainId: 1,
+					onContextChange: () => () => {},
+					refreshEthBalance: vi.fn()
+				}
+			}) satisfies StoresMock
+	);
 });
 
 /**

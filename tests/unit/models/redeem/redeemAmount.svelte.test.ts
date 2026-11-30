@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { showModel } from '../../../mocks/show.svelte.js';
 import { INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 import { invalidate } from '#lib/query/invalidation.js';
 
@@ -25,8 +26,6 @@ const { RedeemAmount } = await import('#lib/models/redeem/redeemAmount.svelte.js
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('RedeemAmount', () => {
-	let destroy: (() => void) | undefined;
-
 	beforeEach(() => {
 		vi.clearAllMocks();
 		wallet.address = ACCOUNT;
@@ -34,19 +33,11 @@ describe('RedeemAmount', () => {
 		readBalance.mockResolvedValue(1000n * E18);
 	});
 
-	afterEach(() => {
-		destroy?.();
-		destroy = undefined;
-	});
-
 	function create() {
-		let input!: InstanceType<typeof RedeemAmount>;
-		destroy = $effect.root(() => {
-			input = new RedeemAmount();
-			$effect(() => void input.max);
-		});
-		flushSync();
-		return input;
+		return showModel(
+			() => new RedeemAmount(),
+			(input) => input.max
+		);
 	}
 
 	const type = (input: { text: string }, text: string) => {

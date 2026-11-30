@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { TxRequest, TxStepDefinition } from '#lib/transactions/types.js';
+import { makeDefinition } from '../mocks/flowDefinition.js';
+import type { StoresMock } from '../mocks/storesMock.js';
+import type { TxRequest } from '#lib/transactions/types.js';
 
 /**
  * A run superseded at an await (the modal dismissed, the wallet changed) must
@@ -22,10 +24,6 @@ let mockIsSafeAccount: ReturnType<typeof vi.fn>;
 let notifyContextChange: () => void;
 
 const request = { flowId: 'closeTrove', account: ACCOUNT } as unknown as TxRequest;
-
-function makeDefinition(steps: TxStepDefinition[]) {
-	return { title: 'Test Flow', getSteps: async () => steps, getSuccessMessage: () => 'done' };
-}
 
 function deferred<T>() {
 	let resolve!: (value: T) => void;
@@ -63,7 +61,7 @@ describe('txContext: a superseded run', () => {
 				return () => listeners.delete(cb);
 			},
 			refreshEthBalance: vi.fn()
-		};
+		} satisfies StoresMock['wallet'];
 
 		vi.doMock('@wagmi/core', () => ({
 			waitForTransactionReceipt: mockWaitForReceipt,
@@ -77,7 +75,7 @@ describe('txContext: a superseded run', () => {
 			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 		}));
-		vi.doMock('#lib/stores/index.js', () => ({ wallet }));
+		vi.doMock('#lib/stores/index.js', () => ({ wallet }) satisfies StoresMock);
 	});
 
 	/** A flow whose one step is submitted, then fails to confirm: its hash stays stored */

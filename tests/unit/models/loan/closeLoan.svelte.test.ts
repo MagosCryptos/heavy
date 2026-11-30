@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { showModel } from '../../../mocks/show.svelte.js';
 import { WAD, makeScope } from '../../../mocks/loanFixtures.js';
 
 /**
@@ -36,15 +37,9 @@ vi.mock('#lib/models/loan/leverageQuotes.js', () => ({ quoteCloseFromCollateral 
 const { CloseLoanForm } = await import('#lib/models/loan/closeLoan.svelte.js');
 
 const scope = $state(makeScope());
-let destroy: (() => void) | undefined;
 
 function create() {
-	let form!: InstanceType<typeof CloseLoanForm>;
-	destroy = $effect.root(() => {
-		form = new CloseLoanForm(() => scope);
-	});
-	flushSync();
-	return form;
+	return showModel(() => new CloseLoanForm(() => scope));
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -53,11 +48,6 @@ beforeEach(() => {
 	Object.assign(scope, makeScope());
 	readBoldBalance.mockReset();
 	quoteCloseFromCollateral.mockReset();
-});
-
-afterEach(() => {
-	destroy?.();
-	destroy = undefined;
 });
 
 describe('CloseLoanForm', () => {

@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { leaveModels, showModel } from '../../../mocks/show.svelte.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 import { invalidate } from '#lib/query/invalidation.js';
@@ -28,27 +29,19 @@ const { CollateralDeposit, RateChoice } = await import('#lib/models/loan/openLoa
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-let destroy: (() => void) | undefined;
-afterEach(() => {
-	destroy?.();
-	destroy = undefined;
-});
-
 describe('CollateralDeposit', () => {
 	// The branch and symbol are read through getters, as a page reads its route
 	const form = $state({ branchId: 0 as BranchId, symbol: 'ETH' });
 
 	function create() {
-		let deposit!: InstanceType<typeof CollateralDeposit>;
-		destroy = $effect.root(() => {
-			deposit = new CollateralDeposit({
-				branchId: () => form.branchId,
-				symbol: () => form.symbol
-			});
-			$effect(() => void deposit.max);
-		});
-		flushSync();
-		return deposit;
+		return showModel(
+			() =>
+				new CollateralDeposit({
+					branchId: () => form.branchId,
+					symbol: () => form.symbol
+				}),
+			(deposit) => deposit.max
+		);
 	}
 
 	const type = (deposit: { amount: string }, text: string) => {
@@ -213,7 +206,7 @@ describe('CollateralDeposit', () => {
 			form.branchId = 1;
 			wallet.ethBalance = 375n * 10n ** 14n;
 			expect(create().lacksGasDeposit).toBe(false);
-			destroy?.();
+			leaveModels();
 
 			wallet.ethBalance = undefined;
 			expect(create().lacksGasDeposit).toBe(false);
@@ -267,12 +260,7 @@ describe('CollateralDeposit', () => {
 
 describe('RateChoice', () => {
 	function create() {
-		let rate!: InstanceType<typeof RateChoice>;
-		destroy = $effect.root(() => {
-			rate = new RateChoice();
-		});
-		flushSync();
-		return rate;
+		return showModel(() => new RateChoice());
 	}
 
 	const set = (rate: InstanceType<typeof RateChoice>, text: string) => {

@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { showModel } from '../../../mocks/show.svelte.js';
 import { makeScope, makeTrove } from '../../../mocks/loanFixtures.js';
 
 /**
@@ -23,25 +24,14 @@ vi.mock('#lib/models/loan/upfrontFee.svelte.js', () => ({
 const { RateChangeForm } = await import('#lib/models/loan/rateChange.svelte.js');
 
 const scope = $state(makeScope());
-let destroy: (() => void) | undefined;
 
 function create() {
-	let form!: InstanceType<typeof RateChangeForm>;
-	destroy = $effect.root(() => {
-		form = new RateChangeForm(() => scope);
-	});
-	flushSync();
-	return form;
+	return showModel(() => new RateChangeForm(() => scope));
 }
 
 beforeEach(() => {
 	Object.assign(scope, makeScope());
 	wallet.isConnected = true;
-});
-
-afterEach(() => {
-	destroy?.();
-	destroy = undefined;
 });
 
 describe('RateChangeForm', () => {

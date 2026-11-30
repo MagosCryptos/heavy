@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { showModel } from '../../../mocks/show.svelte.js';
 
 /**
  * The redeem page's form: the simulation for the amount and limit on screen,
@@ -24,17 +25,12 @@ vi.mock('#lib/internals/redemption/redeemableTroves.js', () => ({
 const { RedeemForm } = await import('#lib/models/redeem/redeemForm.svelte.js');
 const { invalidate } = await import('#lib/query/index.js');
 
-let destroy: (() => void) | undefined;
-
 async function create() {
-	let form!: InstanceType<typeof RedeemForm>;
-	destroy = $effect.root(() => {
-		form = new RedeemForm();
-		// What the page shows: the simulation, and whether it may be sent
-		$effect(() => void [form.simulation, form.isValid]);
-	});
-	flushSync();
-	return form;
+	// What the page shows: the simulation, and whether it may be sent
+	return showModel(
+		() => new RedeemForm(),
+		(form) => [form.simulation, form.isValid]
+	);
 }
 
 /** Types an amount and lets the debounced simulation land */
@@ -60,8 +56,6 @@ describe('RedeemForm', () => {
 	});
 
 	afterEach(() => {
-		destroy?.();
-		destroy = undefined;
 		vi.useRealTimers();
 	});
 

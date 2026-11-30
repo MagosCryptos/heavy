@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { TxRequest, TxReviewItem, TxStepDefinition } from '#lib/transactions/types.js';
+import { makeDefinition } from '../mocks/flowDefinition.js';
+import type { StoresMock } from '../mocks/storesMock.js';
+import type { TxRequest, TxReviewItem } from '#lib/transactions/types.js';
 import { DATA_TAGS } from '#lib/query/invalidation.js';
 
 /**
@@ -26,10 +28,6 @@ const SENDER = '0x1234567890123456789012345678901234567890';
 // The recheck the held flow schedules, run by hand
 let recheck: (() => void) | null;
 let stopRechecking: ReturnType<typeof vi.fn>;
-
-function makeDefinition(steps: TxStepDefinition[]) {
-	return { title: 'Deposit', getSteps: async () => steps, getSuccessMessage: () => 'done' };
-}
 
 async function importContext() {
 	const { txContext } = await import('#lib/transactions/context.svelte.js');
@@ -93,18 +91,22 @@ describe('txContext with transactions waiting to be mined', () => {
 			isSafeAccount,
 			readWaitingTransactionCount
 		}));
-		vi.doMock('#lib/stores/index.js', () => ({
-			wallet: {
-				address: ACCOUNT,
-				chainId: 1,
-				onContextChange: (cb: () => void) => {
-					listeners.add(cb);
-					return () => listeners.delete(cb);
-				},
-				refreshEthBalance: vi.fn()
-			},
-			waitingTransactions: { refresh: bannerCount }
-		}));
+		vi.doMock(
+			'#lib/stores/index.js',
+			() =>
+				({
+					wallet: {
+						address: ACCOUNT,
+						chainId: 1,
+						onContextChange: (cb: () => void) => {
+							listeners.add(cb);
+							return () => listeners.delete(cb);
+						},
+						refreshEthBalance: vi.fn()
+					},
+					waitingTransactions: { refresh: bannerCount }
+				}) satisfies StoresMock
+		);
 		vi.doMock('#lib/query/poll.js', () => ({
 			poll: (tick: () => void) => {
 				recheck = tick;

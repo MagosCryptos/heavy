@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { showModel } from '../../../mocks/show.svelte.js';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 
 /**
@@ -47,8 +48,6 @@ const { invalidate } = await import('#lib/query/index.js');
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('UrgentRedemption', () => {
-	let destroy: (() => void) | undefined;
-
 	beforeEach(() => {
 		vi.clearAllMocks();
 		wallet.address = ACCOUNT;
@@ -58,24 +57,17 @@ describe('UrgentRedemption', () => {
 		fetchTroves.mockResolvedValue([TROVE_A, TROVE_C, TROVE_B]);
 	});
 
-	afterEach(() => {
-		destroy?.();
-		destroy = undefined;
-	});
-
 	async function create(
 		branch: { branchId: BranchId; symbol: CollateralSymbol } | null = {
 			branchId: 1,
 			symbol: 'WSTETH'
 		}
 	) {
-		let urgent!: InstanceType<typeof UrgentRedemption>;
-		destroy = $effect.root(() => {
-			urgent = new UrgentRedemption(() => branch);
-			// What the page shows: the troves, and whether it may be sent
-			$effect(() => void [urgent.troves, urgent.isValid]);
-		});
-		flushSync();
+		// What the page shows: the troves, and whether it may be sent
+		const urgent = showModel(
+			() => new UrgentRedemption(() => branch),
+			(urgent) => [urgent.troves, urgent.isValid]
+		);
 		await settle();
 		flushSync();
 		return urgent;

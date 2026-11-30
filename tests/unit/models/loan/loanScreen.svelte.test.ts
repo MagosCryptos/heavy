@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { showModel } from '../../../mocks/show.svelte.js';
 import type { Loan } from '#lib/types/index.js';
 import { WAD, makeTrove } from '../../../mocks/loanFixtures.js';
 
@@ -62,21 +63,18 @@ vi.mock('#lib/utils/loanMode.js', async (importOriginal) => ({
 const { LoanScreen } = await import('#lib/models/loan/loanScreen.svelte.js');
 
 const url = $state({ search: '?coll=0&trove=123', pathname: '/loan/colldebt/' });
-let destroy: (() => void) | undefined;
 
 function create() {
-	let screen!: InstanceType<typeof LoanScreen>;
-	destroy = $effect.root(() => {
-		screen = new LoanScreen(() => ({
-			searchParams: new URLSearchParams(url.search),
-			pathname: url.pathname
-		}));
-		// What the layout shows: the tabs, the failed leverage read's alert
-		// and a liquidated loan's surplus
-		$effect(() => void [screen.tabs, screen.leverableFailed, screen.surplus.current]);
-	});
-	flushSync();
-	return screen;
+	// What the layout shows: the tabs, the failed leverage read's alert
+	// and a liquidated loan's surplus
+	return showModel(
+		() =>
+			new LoanScreen(() => ({
+				searchParams: new URLSearchParams(url.search),
+				pathname: url.pathname
+			})),
+		(screen) => [screen.tabs, screen.leverableFailed, screen.surplus.current]
+	);
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -101,11 +99,6 @@ beforeEach(() => {
 	readSurplus.mockResolvedValue(0n);
 	readReceiver.mockResolvedValue(true);
 	addTrove.mockResolvedValue(undefined);
-});
-
-afterEach(() => {
-	destroy?.();
-	destroy = undefined;
 });
 
 describe('LoanScreen', () => {

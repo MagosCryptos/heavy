@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { showModel } from '../../../mocks/show.svelte.js';
 import { WAD, makeLoan, makeScope, makeTrove } from '../../../mocks/loanFixtures.js';
 
 /**
@@ -32,15 +33,9 @@ vi.mock('#lib/models/loan/leverageQuotes.js', () => ({ leverageChangeQuote: () =
 const { LeverageChangeForm } = await import('#lib/models/loan/leverageChange.svelte.js');
 
 const scope = $state(makeScope(undefined, { leverable: true }));
-let destroy: (() => void) | undefined;
 
 function create() {
-	let form!: InstanceType<typeof LeverageChangeForm>;
-	destroy = $effect.root(() => {
-		form = new LeverageChangeForm(() => scope);
-	});
-	flushSync();
-	return form;
+	return showModel(() => new LeverageChangeForm(() => scope));
 }
 
 const quoteFor = (direction: 'up' | 'down', boldAmount: bigint, flashLoanAmount: bigint) => ({
@@ -56,11 +51,6 @@ beforeEach(() => {
 	Object.assign(scope, makeScope(undefined, { leverable: true }));
 	quote.current = null;
 	wallet.isConnected = true;
-});
-
-afterEach(() => {
-	destroy?.();
-	destroy = undefined;
 });
 
 describe('LeverageChangeForm', () => {

@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { makeDefinition } from '../mocks/flowDefinition.js';
+import type { StoresMock } from '../mocks/storesMock.js';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
-import type { TxRequest, TxStepDefinition } from '#lib/transactions/types.js';
+import type { TxRequest } from '#lib/transactions/types.js';
 import type { DataTag } from '#lib/query/invalidation.js';
 
 const MOCK_TX_HASH =
@@ -20,28 +22,10 @@ const CHAIN_ID = 1;
 // The context refuses to submit under a different signer or network, so the
 // harness has to present a wallet that matches the request. `notifyContextChange`
 // replays what the wallet store does when the account or chain actually changes.
-let walletMock: {
-	address: string | undefined;
-	chainId: number | undefined;
-	onContextChange: (cb: () => void) => () => void;
-	refreshEthBalance: () => void;
-};
+let walletMock: NonNullable<StoresMock['wallet']>;
 let notifyContextChange: () => void;
 
 const request = { flowId: 'closeTrove', account: ACCOUNT } as unknown as TxRequest;
-
-function makeDefinition(
-	steps: TxStepDefinition[],
-	title = 'Test Flow',
-	invalidates: readonly DataTag[] = []
-) {
-	return {
-		title,
-		getSteps: async () => steps,
-		getSuccessMessage: () => 'done',
-		invalidates
-	};
-}
 
 async function importContext() {
 	const { txContext } = await import('#lib/transactions/context.svelte.js');
@@ -72,7 +56,7 @@ describe('txContext retry', () => {
 		walletMock = {
 			address: ACCOUNT,
 			chainId: CHAIN_ID,
-			onContextChange: (cb) => {
+			onContextChange: (cb: () => void) => {
 				listeners.add(cb);
 				return () => listeners.delete(cb);
 			},
@@ -87,7 +71,7 @@ describe('txContext retry', () => {
 			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
 		}));
-		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }));
+		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }) satisfies StoresMock);
 	});
 
 	it('re-executes the failed step and completes the flow', async () => {

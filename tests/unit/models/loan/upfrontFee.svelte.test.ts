@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { showModel } from '../../../mocks/show.svelte.js';
 import type { Address } from '#lib/types/index.js';
 
 /**
@@ -28,20 +29,11 @@ const settle = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const state = $state({ query: null as Query });
 
-let destroy: (() => void) | undefined;
-afterEach(() => {
-	destroy?.();
-	destroy = undefined;
-});
-
 function create() {
-	let fee!: ReturnType<typeof predictedUpfrontFee>;
-	destroy = $effect.root(() => {
-		fee = predictedUpfrontFee(() => state.query);
-		$effect(() => void fee.current);
-	});
-	flushSync();
-	return fee;
+	return showModel(
+		() => predictedUpfrontFee(() => state.query),
+		(fee) => fee.current
+	);
 }
 
 beforeEach(() => {

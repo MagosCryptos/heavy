@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { TxRequest, TxStepDefinition } from '#lib/transactions/types.js';
+import { makeDefinition } from '../mocks/flowDefinition.js';
+import type { StoresMock } from '../mocks/storesMock.js';
+import type { TxRequest } from '#lib/transactions/types.js';
 
 const MOCK_TX_HASH =
 	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
@@ -14,23 +16,10 @@ type OnReplaced = (r: { reason: string; transaction: { hash: `0x${string}` } }) 
 
 let mockWaitForTransactionReceipt: (...args: never[]) => unknown;
 let mockGetTransactionReceipt: ReturnType<typeof vi.fn>;
-let walletMock: {
-	address: string | undefined;
-	chainId: number | undefined;
-	onContextChange: (cb: () => void) => () => void;
-	refreshEthBalance: () => void;
-};
+let walletMock: NonNullable<StoresMock['wallet']>;
 let notifyContextChange: () => void;
 
 const request = { flowId: 'closeTrove', account: ACCOUNT } as unknown as TxRequest;
-
-function makeDefinition(steps: TxStepDefinition[]) {
-	return {
-		title: 'Test Flow',
-		getSteps: async () => steps,
-		getSuccessMessage: () => 'done'
-	};
-}
 
 async function importContext() {
 	const { txContext } = await import('#lib/transactions/context.svelte.js');
@@ -69,7 +58,7 @@ describe('txContext — replaced transactions', () => {
 		walletMock = {
 			address: ACCOUNT,
 			chainId: CHAIN_ID,
-			onContextChange: (cb) => {
+			onContextChange: (cb: () => void) => {
 				listeners.add(cb);
 				return () => listeners.delete(cb);
 			},
@@ -84,7 +73,7 @@ describe('txContext — replaced transactions', () => {
 			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
 		}));
-		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }));
+		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }) satisfies StoresMock);
 	});
 
 	it('fails the flow when the user cancels from their wallet', async () => {
@@ -180,7 +169,7 @@ describe('txContext — a wallet change must not lose a submitted hash', () => {
 		walletMock = {
 			address: ACCOUNT,
 			chainId: CHAIN_ID,
-			onContextChange: (cb) => {
+			onContextChange: (cb: () => void) => {
 				listeners.add(cb);
 				return () => listeners.delete(cb);
 			},
@@ -195,7 +184,7 @@ describe('txContext — a wallet change must not lose a submitted hash', () => {
 			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
 		}));
-		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }));
+		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }) satisfies StoresMock);
 	});
 
 	it('keeps the hash when the account changes while the submit is in flight', async () => {

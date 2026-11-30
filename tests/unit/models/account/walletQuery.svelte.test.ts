@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { showModel } from '../../../mocks/show.svelte.js';
 
 /**
  * What the components read for the connected account (backlog N45): read
@@ -23,7 +24,6 @@ const { walletQuery } = await import('#lib/models/account/walletQuery.svelte.js'
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('walletQuery', () => {
-	let destroy: (() => void) | undefined;
 	let errorSpy: ReturnType<typeof vi.spyOn>;
 	// A $state the wallet's address follows, so that changing it re-runs the read
 	const connected = $state({ address: FIRST as string | undefined });
@@ -38,22 +38,17 @@ describe('walletQuery', () => {
 	});
 
 	afterEach(() => {
-		destroy?.();
-		destroy = undefined;
 		errorSpy.mockRestore();
 	});
 
 	let names = 0;
 	function create<T>(read: (account: string) => Promise<T>) {
-		let value!: ReturnType<typeof walletQuery<T>>;
 		// A name of its own: the value is kept under it, with the account
 		const name = `test${names++}`;
-		destroy = $effect.root(() => {
-			value = walletQuery(name, 'read the test value', read as never);
-			$effect(() => void value.current);
-		});
-		flushSync();
-		return value;
+		return showModel<ReturnType<typeof walletQuery<T>>>(
+			() => walletQuery(name, 'read the test value', read as never),
+			(value) => value.current
+		);
 	}
 
 	it('is read for the connected account', async () => {
