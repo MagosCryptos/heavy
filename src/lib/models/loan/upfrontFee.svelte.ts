@@ -9,7 +9,7 @@ import {
 	predictOpenUpfrontFeeFor,
 	predictRemoveFromBatchUpfrontFee
 } from '#lib/internals/troves/fees.js';
-import { Web3Resource } from '#lib/query/index.js';
+import { Web3Value } from '#lib/query/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 
 type FeeQuery =
@@ -35,12 +35,13 @@ type FeeQuery =
  * trove id is converted inside the read, where a bad one counts as a failed
  * prediction and not a broken effect.
  */
-export function predictedUpfrontFee(query: () => FeeQuery): Web3Resource<bigint> {
-	return new Web3Resource<bigint>({
+export function predictedUpfrontFee(query: () => FeeQuery): Web3Value<bigint> {
+	return new Web3Value<bigint>({
 		label: 'predict upfront fee',
 		debounce: true,
 		keepWhileLoading: true,
 		forgetUnshown: true,
+		retry: true,
 		source: () => {
 			const q = query();
 			if (q === null) return null;

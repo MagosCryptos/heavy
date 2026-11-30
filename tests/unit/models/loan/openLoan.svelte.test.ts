@@ -45,6 +45,7 @@ describe('CollateralDeposit', () => {
 				branchId: () => form.branchId,
 				symbol: () => form.symbol
 			});
+			$effect(() => void deposit.max);
 		});
 		flushSync();
 		return deposit;

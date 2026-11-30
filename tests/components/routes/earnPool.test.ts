@@ -419,11 +419,15 @@ describe('earn pool page: claim and compound', () => {
 				branchId: 0
 			});
 
-			// The claim pays the BOLD yield into the wallet: once confirmed, the
-			// balance the deposit tab shows is read again (the deposit is the
-			// positions store's, positions-store.test.ts)
+			// The claim pays the BOLD yield into the wallet. Only the deposit tab
+			// shows the balance: it is read again as that tab comes back, however
+			// lately it was read before the claim (the deposit is the positions
+			// store's, positions-store.test.ts)
 			const reads = mockReadBoldBalance.mock.calls.length;
 			await landFlow(mockStartFlow.mock.calls[0]);
+			await settle();
+			expect(mockReadBoldBalance.mock.calls.length).toBe(reads);
+			await openTab(target, 'Deposit');
 			await settle();
 			expect(mockReadBoldBalance.mock.calls.length).toBe(reads + 1);
 		},

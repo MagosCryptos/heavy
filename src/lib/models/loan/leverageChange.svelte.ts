@@ -1,7 +1,8 @@
 // The Leverage tab's form: the target leverage on the slider, the swap quote
 // it needs, where the position lands, and what holds the change back. The page
 // kept all of it among its markup. Create it while the page initialises, as the
-// quote and the effect inside need.
+// effect inside needs: its $deriveds are then the page's, and a value read
+// through one is shown.
 
 import { maxUint256 } from 'viem';
 import { prices, wallet } from '#lib/stores/index.js';

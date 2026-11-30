@@ -3,7 +3,7 @@
 // holds. Create during component initialisation.
 
 import { governance, wallet } from '#lib/stores/index.js';
-import { Web3Resource } from '#lib/query/index.js';
+import { Web3Value } from '#lib/query/index.js';
 import { scanBribes, type ClaimableBribe } from './bribeScan.js';
 
 /**
@@ -11,10 +11,11 @@ import { scanBribes, type ClaimableBribe } from './bribeScan.js';
  * them), and stopped when the epoch, the account or the initiatives change:
  * the scan reads two values per epoch for up to 52 epochs per initiative.
  */
-export function walletClaimableBribes(): Web3Resource<ClaimableBribe[]> {
-	return new Web3Resource({
+export function walletClaimableBribes(): Web3Value<ClaimableBribe[]> {
+	return new Web3Value({
 		label: 'load claimable bribes',
 		invalidatedBy: 'stake',
+		retry: true,
 		// A claim since may have taken them: a visit back scans before it offers any
 		forgetUnshown: true,
 		source: () => {

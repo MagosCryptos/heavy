@@ -30,6 +30,8 @@ async function create() {
 	let form!: InstanceType<typeof RedeemForm>;
 	destroy = $effect.root(() => {
 		form = new RedeemForm();
+		// What the page shows: the simulation, and whether it may be sent
+		$effect(() => void [form.simulation, form.isValid]);
 	});
 	flushSync();
 	return form;

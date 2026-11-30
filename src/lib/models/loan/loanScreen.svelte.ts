@@ -3,7 +3,8 @@
 // can lever it, how it is shown, which tab opens first, and what a closed or
 // liquidated loan still offers. The layout kept all of it among its markup and
 // gives it to its tabs as their context. Create it while the layout
-// initialises, as the effects and resources inside need.
+// initialises, as the effects inside need: its $deriveds are then the
+// layout's, and a value read through one is shown.
 
 import { untrack } from 'svelte';
 import { prices, protocolStats, shutdown, troves, wallet } from '#lib/stores/index.js';

@@ -39,12 +39,9 @@
 		account !== null && connected !== null && isAddressEqual(account, connected)
 	);
 
-	const { balances, surplus, loans, deposits, stake, rewards, sboldPosition, watch } =
-		viewedAccount(() => account);
-
-	// The loans, deposits and claimable collateral change while the page is
-	// open, by others' transactions: read them again once a block
-	$effect(() => watch());
+	const { balances, surplus, loans, deposits, stake, rewards, sboldPosition } = viewedAccount(
+		() => account
+	);
 
 	// Loading, with nothing of it to show yet, neither a value nor a failure:
 	// a section read again keeps what it shows meanwhile, rather than a

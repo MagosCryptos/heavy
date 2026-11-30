@@ -3,7 +3,7 @@
 // latest read and the read in progress, in $state, so whatever shows a key
 // follows it with no observer between them. An entry decides what an ask of
 // its key does (join the read in progress or replace it), and reads nothing
-// on its own: a Web3Value or a Web3Resource asks.
+// on its own: a Web3Value asks.
 //
 // - Join or replace: a read in progress answers an ask only when it began
 //   after the latest transaction landed; one from before is replaced there

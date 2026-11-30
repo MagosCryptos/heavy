@@ -50,6 +50,7 @@ describe('walletQuery', () => {
 		const name = `test${names++}`;
 		destroy = $effect.root(() => {
 			value = walletQuery(name, 'read the test value', read as never);
+			$effect(() => void value.current);
 		});
 		flushSync();
 		return value;

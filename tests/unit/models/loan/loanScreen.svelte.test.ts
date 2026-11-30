@@ -71,6 +71,9 @@ function create() {
 			searchParams: new URLSearchParams(url.search),
 			pathname: url.pathname
 		}));
+		// What the layout shows: the tabs, the failed leverage read's alert
+		// and a liquidated loan's surplus
+		$effect(() => void [screen.tabs, screen.leverableFailed, screen.surplus.current]);
 	});
 	flushSync();
 	return screen;

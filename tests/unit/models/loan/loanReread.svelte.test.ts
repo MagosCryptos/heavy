@@ -70,10 +70,13 @@ const { BLOCK_TIME_MS, INPUT_DEBOUNCE_MS } = await import('#lib/utils/timing.js'
 const scope = $state(makeScope());
 let destroy: (() => void) | undefined;
 
-function create<T>(make: () => T): T {
+// A tab's form, made as its page makes it and shown as the page shows it:
+// `shows` reads what the page's markup does
+function create<T>(make: () => T, shows: (form: T) => unknown): T {
 	let form!: T;
 	destroy = $effect.root(() => {
 		form = make();
+		$effect(() => void shows(form));
 	});
 	flushSync();
 	return form;
@@ -120,7 +123,10 @@ afterEach(() => {
 describe('a read of the loan on its tabs', () => {
 	// It went back to null for the read, and the form then took any amount
 	it('keeps Update Loan’s refusal of more collateral than the wallet holds', async () => {
-		const form = create(() => new AdjustLoanForm(() => scope));
+		const form = create(
+			() => new AdjustLoanForm(() => scope),
+			(form) => form.collateralError
+		);
 		form.collateralAmount = '5';
 		flushSync();
 		await flush();
@@ -134,7 +140,10 @@ describe('a read of the loan on its tabs', () => {
 	});
 
 	it('does not predict Update Loan’s upfront fee again', async () => {
-		const form = create(() => new AdjustLoanForm(() => scope));
+		const form = create(
+			() => new AdjustLoanForm(() => scope),
+			(form) => form.upfrontFee.current
+		);
 		form.debtAmount = '1000';
 		flushSync();
 		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
@@ -150,7 +159,10 @@ describe('a read of the loan on its tabs', () => {
 		readDelegate.mockResolvedValue({ address: MANAGER, fee: 0.01 });
 		const trove = makeTrove({ isInBatch: true, batchManager: MANAGER });
 		Object.assign(scope, makeScope(trove));
-		const form = create(() => new RateChangeForm(() => scope));
+		const form = create(
+			() => new RateChangeForm(() => scope),
+			(form) => form.currentFee
+		);
 		await flush();
 		expect(form.currentFee).toBe(0.01);
 
@@ -161,7 +173,10 @@ describe('a read of the loan on its tabs', () => {
 	});
 
 	it('does not predict Interest Rate’s upfront fee again', async () => {
-		const form = create(() => new RateChangeForm(() => scope));
+		const form = create(
+			() => new RateChangeForm(() => scope),
+			(form) => form.upfrontFee.current
+		);
 		form.interestRate = '7';
 		form.markEdited();
 		flushSync();
@@ -181,7 +196,10 @@ describe('a read of the loan on its tabs', () => {
 			priceImpact: 0.001
 		}));
 		Object.assign(scope, makeScope(undefined, { leverable: true }));
-		const form = create(() => new LeverageChangeForm(() => scope));
+		const form = create(
+			() => new LeverageChangeForm(() => scope),
+			(form) => form.currentQuote
+		);
 		form.setTarget(2.5);
 		flushSync();
 		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
@@ -215,7 +233,10 @@ describe('a read of the loan on its tabs', () => {
 		async function closeForm() {
 			quoteExactOutput.mockResolvedValueOnce(5n * WAD).mockImplementation(never);
 			Object.assign(scope, makeScope(undefined, { mode: 'multiply', leverable: true }));
-			const form = create(() => new CloseLoanForm(() => scope));
+			const form = create(
+				() => new CloseLoanForm(() => scope),
+				(form) => [form.totalDebt, form.quoteState, form.canClose]
+			);
 			form.confirmed = true;
 			flushSync();
 			await flush();
@@ -255,5 +276,42 @@ describe('a read of the loan on its tabs', () => {
 			expect(form.quoteState).toBe('idle');
 			expect(form.canClose).toBe(true);
 		});
+	});
+});
+
+// A balance shown is read once a block: a tab reads the one its form checks
+// against, and not the other
+describe('what a loan tab reads of the wallet', () => {
+	it('reads the collateral while Update Loan adds, and the BOLD while it repays', async () => {
+		const form = create(
+			() => new AdjustLoanForm(() => scope),
+			(form) => [form.collateralError, form.debtError]
+		);
+		await flush();
+		expect(readCollateralBalance).toHaveBeenCalledTimes(1);
+		expect(readBoldBalance).not.toHaveBeenCalled();
+
+		form.mode = 'remove';
+		flushSync();
+		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+		expect(readCollateralBalance).toHaveBeenCalledTimes(1);
+		expect(readBoldBalance).toHaveBeenCalledTimes(2);
+	});
+
+	it('reads the BOLD on Close only while the close is paid from the wallet', async () => {
+		quoteExactOutput.mockResolvedValue(5n * WAD);
+		Object.assign(scope, makeScope(undefined, { mode: 'multiply', leverable: true }));
+		const form = create(
+			() => new CloseLoanForm(() => scope),
+			(form) => [form.boldShort, form.canClose]
+		);
+		await flush();
+		expect(form.repayFromCollateral).toBe(true);
+		expect(readBoldBalance).not.toHaveBeenCalled();
+
+		form.setRepayFromCollateral(false);
+		flushSync();
+		await flush();
+		expect(readBoldBalance).toHaveBeenCalledTimes(1);
 	});
 });

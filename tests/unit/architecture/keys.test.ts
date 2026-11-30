@@ -16,8 +16,8 @@ import { sources } from './sources';
  */
 const NOT_SCANNED = ['src/lib/query/'];
 
-/** The names the resource keys in `source` start with: `key: ['name'`, `walletQuery('name'`, `forAccount('name'` */
-export function resourceKeyNames(source: string): string[] {
+/** The names the keys in `source` start with: `key: ['name'`, `walletQuery('name'`, `forAccount('name'` */
+export function keyNames(source: string): string[] {
 	const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 	const forms = [
 		/\bkey:\s*\[\s*['"]([^'"]+)['"]/g,
@@ -27,7 +27,7 @@ export function resourceKeyNames(source: string): string[] {
 	return forms.flatMap((form) => [...code.matchAll(form)].map((match) => match[1]!));
 }
 
-describe('resourceKeyNames (the scan itself)', () => {
+describe('keyNames (the scan itself)', () => {
 	it('finds the name in each form, split over lines or with type arguments', () => {
 		const source = [
 			"source: () => ({ key: ['fee', amount], read }),",
@@ -36,7 +36,7 @@ describe('resourceKeyNames (the scan itself)', () => {
 			"walletQuery(\n\t'lqtyBalance',\n\t'load LQTY balance',",
 			"source: () => forAccount('earnPositions', readEarnPositions)"
 		].join('\n');
-		expect(resourceKeyNames(source)).toEqual([
+		expect(keyNames(source)).toEqual([
 			'fee',
 			'quote',
 			'boldBalance',
@@ -51,7 +51,7 @@ describe('resourceKeyNames (the scan itself)', () => {
 			"/* walletQuery('alsoCommented', */",
 			'source: () => ({ key: [name, id], read })'
 		].join('\n');
-		expect(resourceKeyNames(source)).toEqual([]);
+		expect(keyNames(source)).toEqual([]);
 	});
 });
 
@@ -60,7 +60,7 @@ describe('keys', () => {
 		const filesOf = new Map<string, Set<string>>();
 		for (const file of sources('src')) {
 			if (NOT_SCANNED.some((dir) => file.startsWith(dir))) continue;
-			for (const name of resourceKeyNames(readFileSync(file, 'utf8'))) {
+			for (const name of keyNames(readFileSync(file, 'utf8'))) {
 				filesOf.set(name, (filesOf.get(name) ?? new Set()).add(file));
 			}
 		}

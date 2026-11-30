@@ -580,8 +580,9 @@ describe('account page: while it is open', () => {
 
 			expect(readAccountTroves).toHaveBeenLastCalledWith(OWN, listing);
 
+			// A showing ends a moment after the page that showed is gone
 			cleanup?.();
-			expect(polls[0]!.stopped).toBe(true);
+			await vi.waitFor(() => expect(polls[0]!.stopped).toBe(true));
 		},
 		MOUNT_TEST_TIMEOUT
 	);

@@ -43,6 +43,7 @@ describe('RedeemAmount', () => {
 		let input!: InstanceType<typeof RedeemAmount>;
 		destroy = $effect.root(() => {
 			input = new RedeemAmount();
+			$effect(() => void input.max);
 		});
 		flushSync();
 		return input;

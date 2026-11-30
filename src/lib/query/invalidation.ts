@@ -26,7 +26,7 @@ export const DATA_TAGS = [
 	 * quotes, the redemption's simulation, a shut-down branch's redeemable
 	 * troves. No flow of the app changes them: the market does, and a step
 	 * built from them that reverts in its simulation says it has. What holds
-	 * them is a `quoteBound` Web3Resource, which drops them at once, so the
+	 * them is a `quoteBound` Web3Value, which drops them at once, so the
 	 * modal's "Start again" finds fresh ones
 	 */
 	'quotes'

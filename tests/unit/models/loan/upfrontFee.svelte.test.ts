@@ -38,6 +38,7 @@ function create() {
 	let fee!: ReturnType<typeof predictedUpfrontFee>;
 	destroy = $effect.root(() => {
 		fee = predictedUpfrontFee(() => state.query);
+		$effect(() => void fee.current);
 	});
 	flushSync();
 	return fee;

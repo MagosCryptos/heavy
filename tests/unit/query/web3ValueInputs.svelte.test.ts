@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { invalidate, Web3Resource } from '#lib/query/index.js';
+import { invalidate, Web3Value } from '#lib/query/index.js';
 import type { KeyedRead } from '#lib/query/index.js';
-import type { Web3ResourceOptions } from '#lib/query/web3Resource.svelte.js';
-import { INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
+import type { Web3ValueOptions } from '#lib/query/web3Value.svelte.js';
+import { BLOCK_TIME_MS, INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
+import { emptyCache } from '../../mocks/queryCache.js';
 
 // A read that the test settles by hand, to control the order responses land in.
 function deferred<T>() {
@@ -19,7 +20,7 @@ function deferred<T>() {
 // Lets queued promise callbacks run.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-describe('Web3Resource', () => {
+describe("a Web3Value read for a component's inputs", () => {
 	let destroy: (() => void) | undefined;
 	let errorSpy: ReturnType<typeof vi.spyOn>;
 
@@ -27,9 +28,17 @@ describe('Web3Resource', () => {
 		errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 	});
 
-	afterEach(() => {
+	// Its owner goes, as a component does; the last effect's leaving is
+	// counted a microtask later
+	async function gone() {
 		destroy?.();
 		destroy = undefined;
+		await Promise.resolve();
+	}
+
+	afterEach(async () => {
+		await gone();
+		emptyCache();
 		errorSpy.mockRestore();
 		vi.useRealTimers();
 	});
@@ -40,16 +49,17 @@ describe('Web3Resource', () => {
 	// A bare read is keyed by the input, and forgotten once another is shown
 	function create<T>(
 		source: (input: number) => (() => Promise<T>) | KeyedRead<T> | null,
-		options: Partial<Web3ResourceOptions<T>> = {},
+		options: Partial<Web3ValueOptions<T>> = {},
 		initial = 1
 	) {
 		const input = $state({ value: initial });
 		const id = queries++;
-		let value!: Web3Resource<T>;
+		let value!: Web3Value<T>;
 		destroy = $effect.root(() => {
-			value = new Web3Resource({
+			value = new Web3Value({
 				label: 'read test value',
 				forgetUnshown: true,
+				retry: true,
 				...options,
 				source: () => {
 					const n = input.value;
@@ -57,6 +67,7 @@ describe('Web3Resource', () => {
 					return typeof read === 'function' ? { key: ['test', id, n], read } : read;
 				}
 			});
+			$effect(() => void value.current);
 		});
 		flushSync();
 		return {
@@ -69,27 +80,17 @@ describe('Web3Resource', () => {
 		};
 	}
 
-	it('reads the value for the current inputs', async () => {
-		const { value } = create((n) => () => Promise.resolve(n * 10));
-		expect(value.loading).toBe(true);
+	// An amount field starts empty
+	it('reads once its source names a key, having named none at first', async () => {
+		const read = vi.fn(() => Promise.resolve(7));
+		const { value, set } = create((n) => (n > 0 ? read : null), { debounce: true }, 0);
 		await settle();
-		expect(value.current).toBe(10);
-		expect(value.loading).toBe(false);
-		expect(value.error).toBeNull();
-	});
-
-	it('is null and reads nothing when the source returns null', async () => {
-		const read = vi.fn();
-		const { value, set } = create((n) => (n > 0 ? read : null), {}, 0);
-		await settle();
-		expect(value.current).toBeNull();
-		expect(value.loading).toBe(false);
 		expect(read).not.toHaveBeenCalled();
 
 		set(5);
-		set(0);
-		await settle();
-		expect(value.current).toBeNull();
+		await new Promise((resolve) => setTimeout(resolve, INPUT_DEBOUNCE_MS + 20));
+
+		expect(value.current).toBe(7);
 	});
 
 	it('never applies a response for inputs that have since changed', async () => {
@@ -106,17 +107,6 @@ describe('Web3Resource', () => {
 		first.resolve('first');
 		await settle();
 		expect(value.current).toBe('second');
-	});
-
-	it('clears the old value as soon as the inputs change', async () => {
-		const pending = deferred<number>();
-		const { value, set } = create((n) => () => (n === 1 ? Promise.resolve(1) : pending.promise));
-		await settle();
-		expect(value.current).toBe(1);
-
-		set(2);
-		expect(value.current).toBeNull();
-		expect(value.loading).toBe(true);
 	});
 
 	it('keeps the old value while new inputs read when keepWhileLoading is set', async () => {
@@ -174,7 +164,140 @@ describe('Web3Resource', () => {
 		expect(value.current).toBeNull();
 	});
 
-	// Two resources show one key, and the other's terms reverted: the value
+	// The fee beside an amount: a $derived of the form reads the amount and the
+	// fee in one turn, before any effect has run
+	it('keeps the old value in the same turn as the inputs change, before effects run', async () => {
+		const pending = deferred<number>();
+		const { value, input } = create((n) => () => (n === 1 ? Promise.resolve(1) : pending.promise), {
+			keepWhileLoading: true
+		});
+		await settle();
+
+		input.value = 2;
+
+		expect(value.current).toBe(1);
+	});
+
+	// The value is forgotten as its key is left, by an effect of the value's
+	// own, and Svelte runs the effects that follow a key in no order a reader
+	// can count on: here the value's runs before the reader's. What the next
+	// key keeps is worked out before the one before is emptied
+	it('keeps the old value for an effect that reads it after the key before was left', async () => {
+		const pending = deferred<number>();
+		const input = $state({ value: 1 });
+		const id = queries++;
+		let value!: Web3Value<number>;
+		destroy = $effect.root(() => {
+			value = new Web3Value({
+				label: 'read test value',
+				keepWhileLoading: true,
+				forgetUnshown: true,
+				source: () => {
+					const n = input.value;
+					return {
+						key: ['test', id, n],
+						read: () => (n === 1 ? Promise.resolve(1) : pending.promise)
+					};
+				}
+			});
+		});
+		// Shown first by what reads its failure, as an alert does
+		const stopFirst = $effect.root(() => {
+			$effect(() => void value.error);
+		});
+		flushSync();
+		await settle();
+		let seen: (number | null)[] = [];
+		const stopSecond = $effect.root(() => {
+			$effect(() => void seen.push(value.current));
+		});
+		flushSync();
+		seen = [];
+
+		input.value = 2;
+		flushSync();
+		stopFirst();
+		stopSecond();
+
+		expect(seen).toEqual([1]);
+	});
+
+	it('waits for typing to stop from the turn the inputs change, before effects run', async () => {
+		vi.useFakeTimers();
+		const { value, input } = create(() => () => Promise.resolve(1), { debounce: true });
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
+		expect(value.loading).toBe(false);
+
+		input.value = 2;
+
+		expect(value.loading).toBe(true);
+	});
+
+	it('reads once, when typing stops, for a transaction that lands while it waits', async () => {
+		vi.useFakeTimers();
+		const read = vi.fn(() => Promise.resolve(1));
+		create(() => read, { debounce: true, invalidatedBy: 'balances' });
+
+		await invalidate(['balances']);
+		expect(read).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
+		expect(read).toHaveBeenCalledTimes(1);
+	});
+
+	// A model's value outlives the part of the page that showed it
+	it('reads nothing when what showed it is gone before typing stops', async () => {
+		vi.useFakeTimers();
+		const read = vi.fn(() => Promise.resolve(1));
+		const value = new Web3Value({
+			label: 'read test value',
+			debounce: true,
+			source: () => ({ key: ['test', queries++], read })
+		});
+		destroy = $effect.root(() => {
+			$effect(() => void value.current);
+		});
+		flushSync();
+
+		await gone();
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
+
+		expect(read).not.toHaveBeenCalled();
+		expect(value.loading).toBe(false);
+	});
+
+	it('neither waits nor reads for a key it comes back to within its period', async () => {
+		vi.useFakeTimers();
+		const read = vi.fn((n: number) => Promise.resolve(n));
+		const { value, set } = create((n) => () => read(n), {
+			debounce: true,
+			every: BLOCK_TIME_MS,
+			forgetUnshown: false
+		});
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
+		set(2);
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
+		expect(read).toHaveBeenCalledTimes(2);
+
+		set(1);
+
+		expect(value.current).toBe(1);
+		expect(value.loading).toBe(false);
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
+		expect(read).toHaveBeenCalledTimes(2);
+	});
+
+	it("reads nothing at its period's tick while it waits for typing to stop", async () => {
+		vi.useFakeTimers();
+		const read = vi.fn(() => Promise.resolve(1));
+		create(() => read, { debounce: true, every: INPUT_DEBOUNCE_MS - 1 });
+
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS - 1);
+		expect(read).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(read).toHaveBeenCalledTimes(1);
+	});
+
+	// Two values show one key, and the other's terms reverted: the value
 	// kept from before this key was first read is not this key's to show again
 	it('keeps no old value once the key it turned to has been read, though the key is emptied after', async () => {
 		let answers = true;
@@ -187,11 +310,12 @@ describe('Web3Resource', () => {
 		});
 		await settle();
 		const stopOther = $effect.root(() => {
-			new Web3Resource<number>({
+			const other = new Web3Value<number>({
 				label: 'read test value',
 				quoteBound: true,
 				source: () => shared
 			});
+			$effect(() => void other.current);
 		});
 		flushSync();
 		set(2);
@@ -359,19 +483,11 @@ describe('Web3Resource', () => {
 	it('drops a response that lands after it was destroyed', async () => {
 		const pending = deferred<number>();
 		const { value } = create(() => () => pending.promise);
-		destroy?.();
-		destroy = undefined;
+		await gone();
 
 		pending.resolve(1);
 		await settle();
 		expect(value.current).toBeNull();
-	});
-
-	it('holds the object the read returned, not a copy', async () => {
-		const held = { troves: [{ id: 1n }] };
-		const { value } = create(() => () => Promise.resolve(held));
-		await settle();
-		expect(value.current).toBe(held);
 	});
 
 	describe('refreshes and input changes', () => {
@@ -522,21 +638,6 @@ describe('Web3Resource', () => {
 			Reflect.deleteProperty(document, 'hidden');
 		});
 
-		it('reads again after 5 s, and that value lands', async () => {
-			const read = vi.fn(rpcDown).mockRejectedValueOnce(new Error('rpc down'));
-			read.mockResolvedValueOnce(7 as never);
-			const { value } = create(() => read);
-			await tick(0);
-			expect(value.error).not.toBeNull();
-
-			await tick(4_999);
-			expect(read).toHaveBeenCalledTimes(1);
-			await tick(1);
-			expect(read).toHaveBeenCalledTimes(2);
-			expect(value.current).toBe(7);
-			expect(value.error).toBeNull();
-		});
-
 		it('waits longer after each failure: 5, 15 and 45 s, then every 60 s', async () => {
 			const read = vi.fn(rpcDown);
 			create(() => read);
@@ -616,8 +717,7 @@ describe('Web3Resource', () => {
 			const read = vi.fn(rpcDown);
 			create(() => read);
 			await tick(0);
-			destroy?.();
-			destroy = undefined;
+			await gone();
 
 			expect(vi.getTimerCount()).toBe(0);
 			await tick(10 * 60_000);
@@ -629,8 +729,7 @@ describe('Web3Resource', () => {
 			await tick(0);
 			expect(vi.getTimerCount()).toBe(1);
 
-			destroy?.();
-			destroy = undefined;
+			await gone();
 
 			expect(vi.getTimerCount()).toBe(0);
 		});
@@ -683,26 +782,6 @@ describe('Web3Resource', () => {
 	});
 
 	describe('invalidatedBy', () => {
-		it('reads again, keeping the value until the new one lands, when its kind of data changes', async () => {
-			let n = 0;
-			const second = deferred<number>();
-			const { value } = create(() => () => (++n === 1 ? Promise.resolve(1) : second.promise), {
-				invalidatedBy: 'balances'
-			});
-			await settle();
-			expect(value.current).toBe(1);
-
-			const done = invalidate(['balances']);
-			flushSync();
-			expect(value.current).toBe(1);
-			expect(value.loading).toBe(true);
-			second.resolve(2);
-			await done;
-			await settle();
-
-			expect(value.current).toBe(2);
-		});
-
 		it('takes a list of kinds', async () => {
 			const read = vi.fn(() => Promise.resolve(1));
 			create(() => read, { invalidatedBy: ['balances', 'loans'] });
@@ -712,17 +791,6 @@ describe('Web3Resource', () => {
 			flushSync();
 
 			expect(read).toHaveBeenCalledTimes(2);
-		});
-
-		it('leaves it alone when another kind of data changes', async () => {
-			const read = vi.fn(() => Promise.resolve(1));
-			create(() => read, { invalidatedBy: 'balances' });
-			await settle();
-
-			await invalidate(['earn']);
-			flushSync();
-
-			expect(read).toHaveBeenCalledTimes(1);
 		});
 
 		it('reads nothing when there is nothing to read for', async () => {
@@ -740,8 +808,7 @@ describe('Web3Resource', () => {
 			const { value } = create(() => read, { invalidatedBy: 'balances' });
 			await settle();
 			const refresh = vi.spyOn(value, 'refresh');
-			destroy?.();
-			destroy = undefined;
+			await gone();
 
 			await invalidate(['balances']);
 			flushSync();
@@ -845,8 +912,7 @@ describe('Web3Resource', () => {
 			const read = vi.fn(() => Promise.resolve(1));
 			create(() => read, { quoteBound: true });
 			await settle();
-			destroy?.();
-			destroy = undefined;
+			await gone();
 
 			await invalidate(['quotes']);
 			flushSync();
@@ -861,92 +927,6 @@ describe('Web3Resource', () => {
 		let key: number;
 		beforeEach(() => {
 			key = keys++;
-		});
-
-		// The loan on its page is rebuilt at every read: the same trove, new objects
-		it('reads nothing again when the source runs again with the same key', async () => {
-			const read = vi.fn(() => Promise.resolve(7));
-			const { value, set } = create((n) => ({ key: ['test', key, n % 2], read }));
-			await settle();
-			expect(value.current).toBe(7);
-
-			set(3);
-			await settle();
-			expect(read).toHaveBeenCalledTimes(1);
-			expect(value.current).toBe(7);
-
-			set(4);
-			await settle();
-			expect(read).toHaveBeenCalledTimes(2);
-		});
-
-		it('shares one read, and its value, between queries with the same key', async () => {
-			const pending = deferred<number>();
-			const read = vi.fn(() => pending.promise);
-			let first!: Web3Resource<number>;
-			let second!: Web3Resource<number>;
-			destroy = $effect.root(() => {
-				first = new Web3Resource({
-					label: 'a',
-					source: () => ({ key: ['test', key], read })
-				});
-				second = new Web3Resource({
-					label: 'b',
-					source: () => ({ key: ['test', key], read })
-				});
-			});
-			flushSync();
-			expect(second.loading).toBe(true);
-
-			pending.resolve(5);
-			await settle();
-			expect(read).toHaveBeenCalledTimes(1);
-			expect(first.current).toBe(5);
-			expect(second.current).toBe(5);
-		});
-
-		it('shows the value of a key it comes back to at once, and reads it again', async () => {
-			let answer = 1;
-			const read = vi.fn(() => Promise.resolve(answer));
-			const { value, set } = create((n) => ({ key: ['test', key, n], read }), {
-				forgetUnshown: false
-			});
-			await settle();
-			set(2);
-			await settle();
-
-			answer = 3;
-			set(1);
-			expect(value.current).toBe(1);
-			expect(value.loading).toBe(true);
-			await settle();
-			expect(value.current).toBe(3);
-		});
-
-		// The account page's loans read the figures again from the listing they hold
-		it("hands a read what its key last held: null at first, then its own value, never another key's", async () => {
-			const given: (number | null)[] = [];
-			let answer = 10;
-			const read = (previous: number | null) => {
-				given.push(previous);
-				return Promise.resolve(answer++);
-			};
-			const { value, set } = create((n) => ({ key: ['test', key, n], read }), {
-				forgetUnshown: false,
-				keepWhileLoading: true
-			});
-			await settle();
-			value.refresh();
-			await settle();
-
-			// Shown while the new key loads, and still not that key's
-			set(2);
-			expect(value.current).toBe(11);
-			await settle();
-			set(1);
-			await settle();
-
-			expect(given).toEqual([null, 10, null, 11]);
 		});
 
 		it('keeps waiting for typing to stop when the source runs again with the same key', async () => {

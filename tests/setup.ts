@@ -1,8 +1,8 @@
 import { afterEach, vi } from 'vitest';
 import { emptyCache } from './mocks/queryCache.js';
 
-// A value a test's resources read is not cached for the next test.
-// Only those: the stores live for the whole file, as for the life of a page
+// What a test read is not cached for the next test.
+// Only that: the stores live for the whole file, as for the life of a page
 afterEach(() => {
 	emptyCache();
 });

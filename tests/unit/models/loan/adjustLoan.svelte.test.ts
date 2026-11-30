@@ -39,6 +39,8 @@ function create() {
 	let form!: InstanceType<typeof AdjustLoanForm>;
 	destroy = $effect.root(() => {
 		form = new AdjustLoanForm(() => scope);
+		// What the page shows of the wallet: each field's refusal
+		$effect(() => void [form.collateralError, form.debtError]);
 	});
 	flushSync();
 	return form;

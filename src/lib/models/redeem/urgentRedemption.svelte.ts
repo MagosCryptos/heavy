@@ -1,8 +1,8 @@
 // The urgent redemption page's form: the BOLD typed in, the slippage allowed,
 // the troves of the shut-down branch it is taken from (the best ones, or the
 // ones picked by hand), and the request they make. The page kept all of it
-// among its markup. Create it while the page initialises, as the effects
-// inside need.
+// among its markup. Create it while the page initialises: its $deriveds are
+// then the page's, and a value read through one is shown.
 
 import { SvelteSet } from 'svelte/reactivity';
 import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
@@ -20,7 +20,6 @@ import {
 	selectTrovesById,
 	sortByRedeemableValue
 } from '#lib/internals/protocol/rules.js';
-import { refreshEveryBlock } from '#lib/query/index.js';
 import { RedeemAmount } from './redeemAmount.svelte.js';
 import { redeemableTroves } from './redemptionSimulator.svelte.js';
 
@@ -52,8 +51,6 @@ export class UrgentRedemption {
 	constructor(branch: () => { branchId: BranchId; symbol: CollateralSymbol } | null) {
 		this.#branch = branch;
 		this.#redeemable = redeemableTroves(() => this.#branch()?.branchId);
-
-		refreshEveryBlock(this.input.balance, this.#redeemable);
 	}
 
 	/** The branch's redeemable troves as last read */

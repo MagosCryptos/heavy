@@ -1,7 +1,8 @@
 // The redeem page's form: the BOLD typed in, the iteration limit, the
 // simulation taken for them, what it plans to send, and the request that
 // makes. The page kept all of it among its markup. Create it while the page
-// initialises, as the effects inside need.
+// initialises: its $deriveds are then the page's, and a value read through
+// one is shown.
 
 import type { Address } from '#lib/types/index.js';
 import type { RedeemBoldRequest } from '#lib/transactions/types.js';
@@ -14,7 +15,6 @@ import {
 	redemptionRateToPercent,
 	simulationFor
 } from '#lib/internals/protocol/rules.js';
-import { refreshEveryBlock } from '#lib/query/index.js';
 import { RedeemAmount } from './redeemAmount.svelte.js';
 import { RedemptionSimulator } from './redemptionSimulator.svelte.js';
 
@@ -55,10 +55,6 @@ export class RedeemForm {
 			this.plan !== null &&
 			canSubmitRedemption(this.plan, this.input.balance.current)
 	);
-
-	constructor() {
-		refreshEveryBlock(this.simulator, this.input.balance);
-	}
 
 	/** After a redemption was confirmed: the amount is spent */
 	reset() {

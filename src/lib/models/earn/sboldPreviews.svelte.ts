@@ -2,15 +2,16 @@
 // Create during component initialisation.
 
 import { previewSboldDeposit, previewSboldRedeem } from '#lib/internals/sbold/vault.js';
-import { Web3Resource } from '#lib/query/index.js';
+import { Web3Value } from '#lib/query/index.js';
 
 /** What the vault gives for a deposit of this much BOLD; read while the amount is more than 0 */
 export function sboldDepositPreview(amount: () => bigint) {
-	return new Web3Resource({
+	return new Web3Value({
 		label: 'preview sBOLD deposit',
 		debounce: true,
 		keepWhileLoading: true,
 		forgetUnshown: true,
+		retry: true,
 		source: () => {
 			const boldAmount = amount();
 			return boldAmount > 0n
@@ -22,11 +23,12 @@ export function sboldDepositPreview(amount: () => bigint) {
 
 /** What the vault gives back for redeeming this much sBOLD; read while the amount is more than 0 */
 export function sboldRedeemPreview(amount: () => bigint) {
-	return new Web3Resource({
+	return new Web3Value({
 		label: 'preview sBOLD redeem',
 		debounce: true,
 		keepWhileLoading: true,
 		forgetUnshown: true,
+		retry: true,
 		source: () => {
 			const sboldAmount = amount();
 			return sboldAmount > 0n

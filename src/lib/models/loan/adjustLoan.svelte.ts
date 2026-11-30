@@ -1,7 +1,8 @@
 // The Update Loan tab's form: the collateral added or removed and the debt
 // borrowed or repaid, the loan before and after, and what holds the change
 // back. The page kept all of it among its markup. Create it while the page
-// initialises, as the resources inside need.
+// initialises: its $deriveds are then the page's, and a value read through
+// one is shown.
 
 import { formatEther, maxUint256, parseEther } from 'viem';
 import { prices, wallet } from '#lib/stores/index.js';
@@ -16,7 +17,6 @@ import {
 import { exceedsBalance, insufficientBalanceMessage } from '../account/balanceChecks.js';
 import { walletBoldBalance, walletCollateralBalance } from '../account/balances.svelte.js';
 import { LoanTab } from './loanTab.svelte.js';
-import type { LoanScope } from './loanView.js';
 import { assessPosition, ccrRestrictionFor } from './positionAssessment.js';
 import {
 	MIN_DEBT_BOLD,
@@ -26,7 +26,6 @@ import {
 	riskAllowsSubmit
 } from './positionChecks.js';
 import { predictedUpfrontFee } from './upfrontFee.svelte.js';
-import { refreshEveryBlock } from '#lib/query/index.js';
 
 const MIN_DEBT_WEI = parseEther(String(MIN_DEBT_BOLD));
 
@@ -150,22 +149,11 @@ export class AdjustLoanForm extends LoanTab {
 	readonly overRepayment = $derived(this.mode === 'remove' && this.newDebt < 0);
 
 	// What the change takes from the wallet: the collateral added (ETH on the
-	// ETH branch, which the zapper wraps), or the BOLD repaid
-	readonly #collateralBalance = walletCollateralBalance(
-		() => this.branchId,
-		() => this.hasTrove && this.mode === 'add'
-	);
-	readonly #boldBalance = walletBoldBalance({
-		when: () => this.hasTrove && this.mode === 'remove'
-	});
-
-	constructor(scope: () => LoanScope) {
-		super(scope);
-		// What the wallet holds can change from elsewhere (a transfer, another
-		// app), and a refusal on it would stand until the page was left: read
-		// it again each block, as the Close Loan tab does
-		refreshEveryBlock(this.#collateralBalance, this.#boldBalance);
-	}
+	// ETH branch, which the zapper wraps), or the BOLD repaid. Each is read
+	// while the form checks against it: the collateral while adding, the BOLD
+	// while repaying
+	readonly #collateralBalance = walletCollateralBalance(() => this.branchId);
+	readonly #boldBalance = walletBoldBalance();
 
 	readonly collateralError = $derived.by(() => {
 		if (isInvalidNumber(this.collateralAmount)) return INVALID_NUMBER_MESSAGE;

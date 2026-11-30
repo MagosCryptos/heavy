@@ -5,7 +5,7 @@
 // open and push nothing (a browser's WebSocket can't tell a dead connection
 // from a quiet one), one that is silent too long has failed as well.
 
-import { everyBlock } from './blockClock.svelte.js';
+import { everyBlock } from './blockClock.js';
 import { poll } from './poll.js';
 import { retryDelay } from '#lib/utils/timing.js';
 

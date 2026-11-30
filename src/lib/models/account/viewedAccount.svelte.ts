@@ -13,7 +13,8 @@ import { sboldPositionOf } from '#lib/internals/sbold/vault.js';
 import { readCollateralSurplus } from '#lib/internals/troves/collSurplus.js';
 import { readAccountTroves, type AccountTroves } from '#lib/internals/troves/accountTroves.js';
 import type { Address } from '#lib/types/index.js';
-import { everyBlock, Web3Resource } from '#lib/query/index.js';
+import { Web3Value } from '#lib/query/index.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { accountTokenBalances } from './balances.svelte.js';
 
 /** Collateral left over from liquidations, per branch */
@@ -32,16 +33,21 @@ export function viewedAccount(account: () => Address | null) {
 		return shown && enabled ? { key: [name, shown], read: () => read(shown) } : null;
 	}
 
-	const surplus = new Web3Resource({
+	// The loans, the deposits and the claimable collateral are read again once
+	// a block while the page shows them: a liquidation or a redemption, someone
+	// else's transaction, changes them with nothing on this page sent
+	const surplus = new Web3Value({
 		label: 'load claimable collateral',
+		every: BLOCK_TIME_MS,
 		invalidatedBy: 'loans',
 		source: () => forAccount('claimableCollateral', readSurplus)
 	});
 	// A re-read keeps the loans listed for the account (what its key last
 	// held) and reads what the chain holds of them now: the subgraph is asked
 	// once per account
-	const loans = new Web3Resource({
+	const loans = new Web3Value({
 		label: 'load loans',
+		every: BLOCK_TIME_MS,
 		source: () => {
 			const shown = account();
 			if (!shown) return null;
@@ -52,8 +58,9 @@ export function viewedAccount(account: () => Address | null) {
 			};
 		}
 	});
-	const deposits = new Web3Resource({
+	const deposits = new Web3Value({
 		label: 'load stability pool deposits',
+		every: BLOCK_TIME_MS,
 		source: () => {
 			const shown = account();
 			return shown ? earnPositionsOf(shown) : null;
@@ -65,33 +72,23 @@ export function viewedAccount(account: () => Address | null) {
 		surplus,
 		loans,
 		deposits,
-		stake: new Web3Resource({
+		stake: new Web3Value({
 			label: 'load LQTY stake',
+			retry: true,
 			source: () => forAccount('governanceStake', (a) => readGovernanceUserState(a, []))
 		}),
-		rewards: new Web3Resource({
+		rewards: new Web3Value({
 			label: 'load staking rewards',
+			retry: true,
 			source: () => forAccount('accountStakingRewards', readStakingRewards)
 		}),
-		sboldPosition: new Web3Resource({
+		sboldPosition: new Web3Value({
 			label: 'load sBOLD deposit',
+			retry: true,
 			source: () => {
 				const shown = account();
 				return shown && isSboldEnabled() ? sboldPositionOf(shown) : null;
 			}
-		}),
-		/**
-		 * Read the loans, the deposits and the claimable collateral again once a
-		 * block while the page shows them: a liquidation or a redemption, someone
-		 * else's transaction, changes them with nothing on this page sent.
-		 * Returns the stop
-		 */
-		watch(): () => void {
-			return everyBlock(() => {
-				loans.refresh();
-				deposits.refresh();
-				surplus.refresh();
-			});
-		}
+		})
 	};
 }

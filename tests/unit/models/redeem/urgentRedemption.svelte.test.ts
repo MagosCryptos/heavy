@@ -72,6 +72,8 @@ describe('UrgentRedemption', () => {
 		let urgent!: InstanceType<typeof UrgentRedemption>;
 		destroy = $effect.root(() => {
 			urgent = new UrgentRedemption(() => branch);
+			// What the page shows: the troves, and whether it may be sent
+			$effect(() => void [urgent.troves, urgent.isValid]);
 		});
 		flushSync();
 		await settle();

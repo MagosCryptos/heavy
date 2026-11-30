@@ -1,8 +1,8 @@
 // The Interest Rate tab's form: a rate typed in or a delegate picked, what the
 // loan looks like at that rate, the upfront fee it would charge, what holds it
 // back, and the request the choice makes. The page kept all of it among its
-// markup. Create it while the page initialises, as the resources and the
-// effect inside need.
+// markup. Create it while the page initialises, as the effect inside needs:
+// its $deriveds are then the page's, and a value read through one is shown.
 
 import { protocolStats, wallet } from '#lib/stores/index.js';
 import type { Address, Delegate } from '#lib/types/index.js';
@@ -21,7 +21,7 @@ import {
 	toFloat
 } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
-import { Web3Resource } from '#lib/query/index.js';
+import { Web3Value } from '#lib/query/index.js';
 import { LoanTab } from './loanTab.svelte.js';
 import { rateCooldown, type LoanScope } from './loanView.js';
 import { delegateFigures } from './delegateFigures.js';
@@ -137,8 +137,9 @@ export class RateChangeForm extends LoanTab {
 
 	// The management fee of the delegate the loan is with now, for the fee
 	// row: joining, switching or leaving changes it
-	readonly #currentDelegate = new Web3Resource({
+	readonly #currentDelegate = new Web3Value({
 		label: 'fetch the current delegate',
+		retry: true,
 		source: () => {
 			const manager = this.#batchManager;
 			const bid = this.branchId;

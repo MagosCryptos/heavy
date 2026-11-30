@@ -5,17 +5,18 @@
 // the form's current quote only while they still match what is on screen.
 // The multiply and loan leverage forms each wrote this out.
 
-import { refreshEveryBlock, Web3Resource } from '#lib/query/index.js';
+import { Web3Value } from '#lib/query/index.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 // The quote is padded by 0.05% slippage, which a moving pool uses up in
 // minutes; a stale one fails its simulation at submit. It is read again once
 // a block, the most often the pools can move.
 
-/** Create during component initialisation, as a Web3Resource is */
+/** Create during component initialisation */
 export class MatchedQuote<Inputs extends object, Quote extends object> {
-	readonly #value: Web3Resource<Quote & Inputs>;
+	readonly #value: Web3Value<Quote & Inputs>;
 
 	/**
 	 * The quote for the form as it stands, with the inputs it was taken for; null
@@ -44,9 +45,10 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 		/** The quote for those inputs */
 		take: (inputs: Inputs) => Promise<Quote>;
 	}) {
-		this.#value = new Web3Resource<Quote & Inputs>({
+		this.#value = new Web3Value<Quote & Inputs>({
 			label: 'quote the leverage swap',
 			debounce: true,
+			every: BLOCK_TIME_MS,
 			// A quote the market has moved past is not shown on a visit back
 			forgetUnshown: true,
 			// Nor once a step built from it reverted: it is dropped at once
@@ -60,7 +62,6 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 				};
 			}
 		});
-		refreshEveryBlock(this.#value);
 
 		this.current = $derived.by(() => {
 			const quote = this.#value.current;

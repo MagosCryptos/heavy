@@ -94,7 +94,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'utils'
 	],
 	// The UI draws with stores, models and flows, and with no `internals/<name>`;
-	// a component's own value is a Web3Resource
+	// a component's own value is a Web3Value
 	components: ['models', 'query', 'stores', 'transactions', 'types', 'utils']
 };
 

@@ -1,11 +1,12 @@
 // A value that names its own key and reads itself while something shows it.
 // Its `source` says what is read, from whatever it reads (the connected
-// account, another value): the key follows it as a $derived does, so the value
-// is always the one of the key named now, shown or not. While an effect reads
-// it (a page's template, a component's $derived a page shows), it is read as it comes to
-// be shown, for each new key, at its period, after a failure and after a
-// transaction that changes it. Nothing asks it to: a page that shows it reads
-// it, and one that doesn't reads nothing.
+// account, another value, what a form holds): the key follows it as a $derived
+// does, so the value is always the one of the key named now, shown or not.
+// While an effect reads it (a page's template, a component's $derived a page
+// shows), it is read as it comes to be shown, for each new key, at its period,
+// after a failure and after a transaction that changes it. Nothing asks it to:
+// a page that shows it reads it, and one that doesn't reads nothing. A store's
+// value is one, and so is a component's (a balance, a fee preview, a quote).
 
 import { untrack } from 'svelte';
 import {
@@ -18,9 +19,9 @@ import {
 	type ReadContext
 } from './cache.svelte.js';
 import { invalidationCount, onInvalidate, type DataTag } from './invalidation.js';
-import { everyBlock } from './blockClock.svelte.js';
+import { everyBlock } from './blockClock.js';
 import { poll } from './poll.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { BLOCK_TIME_MS, INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 
 /**
  * What a value is read for, named as a key, and how to read it. `previous` is
@@ -39,11 +40,17 @@ export interface Web3ValueOptions<T> {
 	/**
 	 * Tracked as a $derived is: reads its inputs and returns null (nothing to
 	 * read: the value is null) or the key that names them and the read. The
-	 * same key again reads nothing, and every value with the key shares one
-	 * read, so a key that two of them name comes from one function.
+	 * same key again reads nothing, however the objects it was worked out from
+	 * were rebuilt (the loan, read once a block), and every value with the key
+	 * shares one read, so a key that two of them name comes from one function.
 	 */
 	source: () => KeyedRead<T> | null;
-	/** Read again at this period while it is shown and the tab is visible (on the block clock's beat for `BLOCK_TIME_MS`) */
+	/**
+	 * Read again at this period while it is shown and the tab is visible (on
+	 * the block clock's beat for `BLOCK_TIME_MS`). A figure that moves on its
+	 * own (a debt accruing interest) is read inside the read, and the period
+	 * takes it again.
+	 */
 	every?: number;
 	/**
 	 * A value younger than this is not read again as it comes to be shown: the
@@ -66,13 +73,42 @@ export interface Web3ValueOptions<T> {
 	dropOnFailure?: boolean;
 	/** After a failure, read again at 5, 15 and 45 s, then every minute, while it is shown, until one lands */
 	retry?: boolean;
-	/** Forget a key's value once nothing shows it */
+	/**
+	 * Forget a key's value once nothing shows it: a fee, a preview or a quote
+	 * for what was typed in, which the next visit must not show as current.
+	 * Off, the value stays for a visit back to the same key, which shows it at
+	 * once while it is read again.
+	 */
 	forgetUnshown?: boolean;
+	/**
+	 * Wait for the key to stop changing (`INPUT_DEBOUNCE_MS`) before reading
+	 * one it turned to: a value read for what is typed. `loading` is true
+	 * while it waits, and that read answers a refresh, a period's tick or a
+	 * transaction that comes meanwhile.
+	 */
+	debounce?: boolean;
+	/**
+	 * Show the value of the key before while the key turned to is read for
+	 * the first time, until that read settles. Off, a key with no value shows
+	 * none, so one account's balance is never shown against another's. A
+	 * value paired with its inputs carries them (MatchedQuote, a redemption's
+	 * simulation), since a kept one is not the inputs'.
+	 */
+	keepWhileLoading?: boolean;
+	/**
+	 * Its value is the terms a quote-bound step is built from (a swap quote, a
+	 * redemption's simulation). When such a step reverts in its simulation,
+	 * txContext invalidates `quotes`: the value is dropped at once and read
+	 * again, where `invalidatedBy` keeps it until the new one lands, so Start
+	 * again never hands the same terms back.
+	 */
+	quoteBound?: boolean;
 }
 
 /**
  * Make it anywhere: as a store's field, where it lives for the page and reads
- * only while a page shows it, or in a component.
+ * only while a page shows it, or in a component or a model of one, where it
+ * is read for what the component holds.
  *
  *     #earn = new Web3Value({
  *       label: 'fetch earn positions',
@@ -93,6 +129,30 @@ export class Web3Value<T> implements Holder {
 		const entry = this.#entry;
 		return entry && entry.updatedAt && !this.#dropped(entry) ? new Date(entry.updatedAt) : null;
 	});
+	// keepWhileLoading: what the key before showed, for the key named now to
+	// show until its entry changes hands (a read of it settles, or it is
+	// emptied). A $derived, so it is the key's in the same turn as the key
+	// changes; the entry named before is kept beside it, since a $derived is
+	// not handed what it was
+	#before: { entry: Entry<T>; carry: { value: T; settles: number } | null } | null = null;
+	readonly #carry = $derived.by(() => {
+		const entry = this.#entry;
+		if (!this.#options.keepWhileLoading) return null;
+		const before = this.#before;
+		const held = before ? untrack(() => shownBy(before.entry, before.carry)) : null;
+		const carry =
+			entry && held !== null ? { value: held, settles: untrack(() => entry.settles) } : null;
+		this.#before = entry && { entry, carry };
+		return carry;
+	});
+	// debounce: the entry whose read was asked for since it was turned to
+	// (null: none yet), while it is shown; undefined while it is not. A key
+	// named now that is not it waits for typing to stop
+	#asked = $state.raw<Entry<T> | null | undefined>(undefined);
+	readonly #waiting = $derived(
+		this.#asked !== undefined && this.#entry !== null && this.#asked !== this.#entry
+	);
+	#wait: ReturnType<typeof setTimeout> | undefined;
 	// The effects that read it now, the stop of the showing they started, and
 	// the entry held for them: left as the key turns to another, and at the end
 	#showing = 0;
@@ -107,13 +167,15 @@ export class Web3Value<T> implements Holder {
 	get current(): T | null {
 		this.#shown();
 		const entry = this.#entry;
-		return entry && !this.#dropped(entry) ? (entry.value ?? null) : null;
+		// Worked out for every key, so the next one finds what this one showed
+		const carry = this.#carry;
+		return entry && !this.#dropped(entry) ? shownBy(entry, carry) : null;
 	}
 
-	/** A read is in progress */
+	/** A read is in progress, or waits for typing to stop */
 	get loading(): boolean {
 		this.#shown();
-		return this.#entry?.loading ?? false;
+		return (this.#entry?.loading ?? false) || this.#waiting;
 	}
 
 	/** Why the latest read that settled failed, kept while the next one runs; null once one lands, and for another key */
@@ -140,11 +202,11 @@ export class Web3Value<T> implements Holder {
 
 	/**
 	 * Read it again now, without waiting, shown or not: an alert's Retry. A
-	 * read in progress that began after the latest transaction answers it. A
-	 * failure shows on `error`.
+	 * read in progress that began after the latest transaction answers it, and
+	 * so does one that waits for typing to stop. A failure shows on `error`.
 	 */
 	refresh(): void {
-		void this.#read();
+		void this.#bringUpToDate();
 	}
 
 	/**
@@ -213,14 +275,44 @@ export class Web3Value<T> implements Holder {
 	// already; the one before is left. Whichever reader's effect comes first
 	// after a change does it, and the others find it done
 	#follow(entry: Entry<T> | null) {
+		const { forgetUnshown = false, debounce } = this.#options;
 		untrack(() => {
 			if (entry === this.#held) return;
-			this.#held?.leave(this, this.#options.forgetUnshown ?? false);
+			clearTimeout(this.#wait);
+			// What the key turned to keeps of the one before is worked out
+			// before that one is emptied: another effect that reads the value
+			// may run after this one
+			void this.#carry;
+			this.#held?.leave(this, forgetUnshown);
 			this.#held = entry;
 			if (!entry) return;
 			entry.hold(this);
-			if (!this.#fresh(entry)) void this.#read();
+			const fresh = this.#fresh(entry);
+			if (!debounce) {
+				if (!fresh) void this.#read();
+			} else if (fresh) {
+				this.#asked = entry;
+			} else {
+				// Read once typing has stopped: no other key named meanwhile
+				this.#wait = setTimeout(() => {
+					this.#asked = entry;
+					void this.#read();
+				}, INPUT_DEBOUNCE_MS);
+			}
 		});
+	}
+
+	// `refresh`, for whoever waits for what it reads (a transaction:
+	// invalidation.ts). A read that waits for typing to stop reads on its own
+	#bringUpToDate(): Promise<unknown> {
+		return untrack(() => (this.#waiting ? Promise.resolve() : this.#read()));
+	}
+
+	// The terms it holds reverted: shown no more, not even until fresh ones
+	// land, which nobody waits for (txContext doesn't)
+	#dropTerms() {
+		untrack(() => this.#entry)?.reset();
+		this.refresh();
 	}
 
 	// Untracked, so an effect that asks subscribes to nothing the read takes
@@ -240,20 +332,26 @@ export class Web3Value<T> implements Holder {
 	// Shown from now until the stop it returns: read at its period and after a
 	// transaction that changes it, and the key it holds is left at the end
 	#show(): () => void {
-		const { every, invalidatedBy, forgetUnshown = false } = this.#options;
-		const tick = () => void this.#read();
+		const { every, invalidatedBy, forgetUnshown = false, debounce, quoteBound } = this.#options;
+		if (debounce) this.#asked = null;
+		const tick = () => void this.#bringUpToDate();
 		const stopPolling =
 			every === undefined
 				? undefined
 				: every === BLOCK_TIME_MS
 					? everyBlock(tick)
 					: poll(tick, every);
-		const stopInvalidation = invalidatedBy && onInvalidate(invalidatedBy, () => this.#read());
+		const stopInvalidation =
+			invalidatedBy && onInvalidate(invalidatedBy, () => this.#bringUpToDate());
+		const stopQuotes = quoteBound && onInvalidate('quotes', () => this.#dropTerms());
 		return () => {
+			clearTimeout(this.#wait);
 			this.#held?.leave(this, forgetUnshown);
 			this.#held = null;
 			stopPolling?.();
 			stopInvalidation?.();
+			if (stopQuotes) stopQuotes();
+			this.#asked = undefined;
 		};
 	}
 
@@ -273,4 +371,11 @@ export class Web3Value<T> implements Holder {
 	#dropped(entry: Entry<T>): boolean {
 		return !!this.#options.dropOnFailure && entry.failure !== null;
 	}
+}
+
+// What an entry shows: its value, or, while it has none, what the key before
+// showed (`carry`), until the entry changes hands or a read of it fails
+function shownBy<T>(entry: Entry<T>, carry: { value: T; settles: number } | null): T | null {
+	if (entry.value !== undefined) return entry.value;
+	return carry && carry.settles === entry.settles && !entry.failure ? carry.value : null;
 }

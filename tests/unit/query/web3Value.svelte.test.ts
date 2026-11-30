@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync, mount, unmount, untrack } from 'svelte';
-import { everyBlock, invalidate, Web3Resource, Web3Value } from '#lib/query/index.js';
+import { everyBlock, invalidate, Web3Value } from '#lib/query/index.js';
 import type { Web3ValueOptions } from '#lib/query/web3Value.svelte.js';
 import { BLOCK_TIME_MS, retryDelay } from '#lib/utils/timing.js';
 import { emptyCache } from '../../mocks/queryCache.js';
@@ -807,25 +807,6 @@ describe('Web3Value', () => {
 			expect(readStates).toHaveBeenCalledTimes(1);
 			expect(states.current).toEqual(['of B!']);
 		});
-	});
-
-	// The account page shows the connected account's deposits, and so does the store
-	it('shares a key, and its one read, with a Web3Resource that names it', async () => {
-		const read = vi.fn(() => Promise.resolve({ deposit: 5n }));
-		const shared = { key: ['test', keys++], read };
-		const value = new Web3Value({ label: 'read test value', source: () => shared });
-		let resource!: Web3Resource<{ deposit: bigint }>;
-		stops.push(
-			$effect.root(() => {
-				resource = new Web3Resource({ label: 'read test value', source: () => shared });
-			})
-		);
-		stops.push(show(() => value.current));
-		await tick();
-
-		expect(read).toHaveBeenCalledTimes(1);
-		expect(resource.current).toEqual({ deposit: 5n });
-		expect(resource.current).toBe(value.current);
 	});
 
 	// What it asked for is no longer shown: sending the rest of it is waste

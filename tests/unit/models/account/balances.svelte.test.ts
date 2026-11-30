@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { invalidate } from '#lib/query/invalidation.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 /**
  * The balances the pages read. The pages are tested through the DOM; these
@@ -28,18 +29,21 @@ const { walletBoldBalance, walletLqtyBalance, walletCollateralBalance, accountTo
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const inputs = $state({ enabled: true, branchId: 0 as BranchId, viewed: VIEWED as Address | null });
+const inputs = $state({ branchId: 0 as BranchId, viewed: VIEWED as Address | null });
 
 let destroy: (() => void) | undefined;
 afterEach(() => {
 	destroy?.();
 	destroy = undefined;
+	vi.useRealTimers();
 });
 
-function create<T>(make: () => T): T {
+// Made as a form makes it, and shown as its page shows it, unless told not to
+function create<T extends { current: unknown }>(make: () => T, shown = true): T {
 	let made!: T;
 	destroy = $effect.root(() => {
 		made = make();
+		if (shown) $effect(() => void made.current);
 	});
 	flushSync();
 	return made;
@@ -48,7 +52,6 @@ function create<T>(make: () => T): T {
 beforeEach(() => {
 	vi.clearAllMocks();
 	wallet.address = ACCOUNT;
-	inputs.enabled = true;
 	inputs.branchId = 0;
 	inputs.viewed = VIEWED;
 	readers.readBoldBalance.mockResolvedValue(5n * E18);
@@ -74,18 +77,13 @@ describe('walletBoldBalance', () => {
 		expect(none.current).toBe(null);
 	});
 
-	it('is read only while `when` holds', async () => {
-		inputs.enabled = false;
-		const balance = create(() => walletBoldBalance({ when: () => inputs.enabled }));
+	// The Update Loan tab holds one for a repayment and reads it only then
+	it('is not read while nothing shows it', async () => {
+		const balance = create(() => walletBoldBalance(), false);
 		await settle();
+
 		expect(readers.readBoldBalance).not.toHaveBeenCalled();
 		expect(balance.current).toBe(null);
-
-		inputs.enabled = true;
-		flushSync();
-		await settle();
-		expect(readers.readBoldBalance).toHaveBeenCalledTimes(1);
-		expect(balance.current).toBe(5n * E18);
 	});
 
 	it('is read again after a transaction changes balances', async () => {
@@ -98,16 +96,29 @@ describe('walletBoldBalance', () => {
 
 		expect(readers.readBoldBalance).toHaveBeenCalledTimes(1);
 	});
+});
 
-	it('is not read again when it is told nothing reads it again', async () => {
-		create(() => walletBoldBalance({ invalidatedBy: null }));
-		await settle();
-		readers.readBoldBalance.mockClear();
+// A transfer from elsewhere changes what the wallet holds with nothing sent
+// here: a refusal on an old balance would stand until the page was left
+describe("the wallet's balances", () => {
+	it.each([
+		['BOLD', () => walletBoldBalance(), readers.readBoldBalance],
+		['LQTY', () => walletLqtyBalance(), readers.readLqtyBalance],
+		[
+			'collateral',
+			() => walletCollateralBalance(() => inputs.branchId),
+			readers.readCollateralBalance
+		]
+	] as const)('reads %s again once a block while it is shown', async (_name, make, reader) => {
+		vi.useFakeTimers();
+		create(make);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(reader).toHaveBeenCalledTimes(1);
 
-		invalidate(['balances']);
-		await settle();
-
-		expect(readers.readBoldBalance).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
+		expect(reader).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(reader).toHaveBeenCalledTimes(2);
 	});
 });
 
@@ -135,24 +146,6 @@ describe('walletCollateralBalance', () => {
 		flushSync();
 		await settle();
 		expect(readers.readCollateralBalance).toHaveBeenLastCalledWith(2, ACCOUNT);
-	});
-
-	it('is read only while `when` holds', async () => {
-		inputs.enabled = false;
-		const balance = create(() =>
-			walletCollateralBalance(
-				() => inputs.branchId,
-				() => inputs.enabled
-			)
-		);
-		await settle();
-		expect(readers.readCollateralBalance).not.toHaveBeenCalled();
-		expect(balance.current).toBe(null);
-
-		inputs.enabled = true;
-		flushSync();
-		await settle();
-		expect(balance.current).toBe(7n * E18);
 	});
 
 	it('is read again after a transaction changes balances', async () => {

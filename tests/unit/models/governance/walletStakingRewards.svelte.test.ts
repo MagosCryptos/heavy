@@ -59,6 +59,7 @@ describe('walletStakingRewards', () => {
 		let value!: ReturnType<typeof walletStakingRewards>;
 		destroy = $effect.root(() => {
 			value = walletStakingRewards();
+			$effect(() => void value.current);
 		});
 		flushSync();
 		return value;

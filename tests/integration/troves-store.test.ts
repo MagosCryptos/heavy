@@ -87,7 +87,7 @@ vi.mock('#lib/internals/troves/lookup.js', () => ({
 vi.mock('#lib/query/poll.js', () => ({ poll: () => vi.fn() }));
 // What is read once a block is on the block clock's beat
 const blockTicks: { tick: () => void; stop: ReturnType<typeof vi.fn> }[] = [];
-vi.mock('#lib/query/blockClock.svelte.js', () => ({
+vi.mock('#lib/query/blockClock.js', () => ({
 	everyBlock: (tick: () => void) => {
 		const stop = vi.fn();
 		blockTicks.push({ tick, stop });

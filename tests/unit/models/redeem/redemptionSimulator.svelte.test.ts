@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { BranchId } from '#lib/types/index.js';
 import { invalidate } from '#lib/query/invalidation.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 /**
  * The redemption simulation the redeem page shows. The page is tested through
@@ -48,6 +49,8 @@ afterEach(() => {
 
 const DEBOUNCE_MS = 300;
 const wait = (ms = DEBOUNCE_MS) => vi.advanceTimersByTimeAsync(ms);
+// The simulation and the troves are read again once a block while they are shown
+const nextBlock = () => vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 
 function createSimulator() {
 	let simulator!: InstanceType<typeof RedemptionSimulator>;
@@ -56,6 +59,7 @@ function createSimulator() {
 			amount: () => inputs.amount,
 			iterations: () => inputs.iterations
 		});
+		$effect(() => void simulator.quote);
 	});
 	flushSync();
 	return simulator;
@@ -99,15 +103,13 @@ describe('RedemptionSimulator', () => {
 		});
 	});
 
-	it('takes the simulation again on a refresh tick', async () => {
+	it('takes the simulation again once a block', async () => {
 		inputs.amount = 100n * E18;
-		const simulator = createSimulator();
+		createSimulator();
 		await wait();
 		expect(simulateRedemption).toHaveBeenCalledTimes(1);
 
-		simulator.refresh();
-		flushSync();
-		await wait();
+		await nextBlock();
 
 		expect(simulateRedemption).toHaveBeenCalledTimes(2);
 	});
@@ -119,9 +121,7 @@ describe('RedemptionSimulator', () => {
 		const simulator = createSimulator();
 		await wait();
 
-		simulator.refresh();
-		flushSync();
-		await wait();
+		await nextBlock();
 		// The tick joined it
 		expect(simulateRedemption).toHaveBeenCalledTimes(1);
 
@@ -141,9 +141,7 @@ describe('RedemptionSimulator', () => {
 		await wait();
 
 		await invalidate(['branches']);
-		simulator.refresh();
-		flushSync();
-		await wait();
+		await nextBlock();
 
 		older.resolve(simulation(7n));
 		await wait(0);
@@ -195,9 +193,7 @@ describe('RedemptionSimulator', () => {
 		expect(simulator.quote?.simulation).toEqual(simulation(5n));
 
 		simulateRedemption.mockRejectedValueOnce(new Error('rpc'));
-		simulator.refresh();
-		flushSync();
-		await wait();
+		await nextBlock();
 
 		expect(simulator.quote).toBe(null);
 		expect(simulator.state).toBe('error');
@@ -212,16 +208,12 @@ describe('RedemptionSimulator', () => {
 		const simulator = createSimulator();
 		await wait();
 		simulateRedemption.mockRejectedValueOnce(new Error('rpc'));
-		simulator.refresh();
-		flushSync();
-		await wait();
+		await nextBlock();
 		expect(simulator.quote).toBe(null);
 		const next = deferred();
 		simulateRedemption.mockReturnValueOnce(next.promise);
 
-		simulator.refresh();
-		flushSync();
-		await wait();
+		await nextBlock();
 		expect(simulator.state).toBe('loading');
 		expect(simulator.quote).toBe(null);
 
@@ -241,9 +233,7 @@ describe('RedemptionSimulator', () => {
 		await wait();
 
 		await invalidate(['branches']);
-		simulator.refresh();
-		flushSync();
-		await wait();
+		await nextBlock();
 
 		older.reject(new Error('rpc'));
 		await wait(0);
@@ -267,6 +257,7 @@ describe('redeemableTroves', () => {
 	function create() {
 		destroy = $effect.root(() => {
 			troves = redeemableTroves(() => inputs.branch);
+			$effect(() => void troves.current);
 		});
 		flushSync();
 	}

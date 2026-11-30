@@ -26,15 +26,3 @@ export function everyBlock(tick: () => void): () => void {
 		stopBeat = undefined;
 	};
 }
-
-/**
- * Read these again once a block while the component that calls this lives:
- * call it while the component initialises, as a Web3Resource is made
- */
-export function refreshEveryBlock(...queries: readonly { refresh(): unknown }[]): void {
-	$effect(() =>
-		everyBlock(() => {
-			for (const query of queries) void query.refresh();
-		})
-	);
-}
