@@ -17,7 +17,7 @@ function parseBigint(value: string | number | undefined | null): bigint | null {
 	try {
 		// The API returns human-readable decimal strings (e.g. "0.0342",
 		// "30585472.588886846964484396") — NOT wei. BigInt(value) throws on
-		// them, which used to null out the whole store in production.
+		// them, which would leave the whole store null.
 		if (typeof value === 'string') {
 			return parseEther(value);
 		}

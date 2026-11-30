@@ -1,9 +1,8 @@
 // What a transaction changed, and who has to read it again. A flow names the
-// kinds of data it changes (transactions/invalidations.ts); whatever holds
-// that kind of data registers a refresh for it, and `invalidate` runs them.
-// Each page used to list the refreshes of every flow it started, and a page
-// that left one out showed the pre-transaction figure until the next poll or
-// the next visit.
+// kinds of data it changes (its `invalidates`, in defineFlow); whatever holds
+// that kind of data registers a refresh for it, and `invalidate` runs them,
+// so no page lists the refreshes of the flows it starts, and none can leave
+// the pre-transaction figure on screen by forgetting one.
 
 /** A kind of data that a transaction can change */
 export const DATA_TAGS = [

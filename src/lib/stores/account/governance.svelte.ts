@@ -247,9 +247,9 @@ class GovernanceStore {
 	}
 
 	// A shared reactive clock so time-linear voting power (lqty * t - offset)
-	// ticks between store refreshes, and so the share ratio below divides two
-	// values measured at the SAME instant (previously each read Date.now()
-	// independently). Advanced by startClock(); wired from the root layout.
+	// ticks between reads, and so the share ratio below divides two values
+	// measured at the SAME instant, not at two readings of Date.now().
+	// Advanced by startClock(); wired from the root layout.
 	nowSec = $state(Math.floor(Date.now() / 1000));
 
 	/** Voting or cutoff, by the live clock */

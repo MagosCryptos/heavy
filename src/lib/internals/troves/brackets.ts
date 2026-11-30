@@ -14,7 +14,7 @@ const BRACKET_STEP_WAD = 10n ** 15n; // 0.1% as an 18-decimal fraction
  * Fetch every interest-rate bracket carrying debt, following the cursor until
  * a page comes back short.
  *
- * A single `first: 1000` used to silently truncate: the query spans all three
+ * A single `first: 1000` silently truncates: the query spans all three
  * branches, so once the protocol-wide bracket count passes the cap the
  * highest-rate brackets vanish for every branch at once — under-reporting
  * total debt, the debt-in-front that drives redemption risk, the debt-weighted

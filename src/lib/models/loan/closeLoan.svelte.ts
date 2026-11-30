@@ -54,8 +54,8 @@ export class CloseLoanForm extends LoanTab {
 
 	// What the entire debt is made of. The contract adds exactly these four
 	// (TroveManager._getLatestTroveData), so the rows sum to the total. The
-	// page used to show the entire debt as "Principal" and add the interest
-	// on top, counting the interest twice.
+	// entire debt shown as "Principal" with the interest added on top would
+	// count the interest twice.
 	readonly debtBreakdown = $derived.by(() => {
 		const latestDebt = this.#latestDebt;
 		if (latestDebt === null) return null;

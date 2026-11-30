@@ -1,8 +1,7 @@
 import { defineEnvVars } from '@sveltejs/kit/env';
 
-// Variables marked `static` are inlined at build time (formerly
-// $env/static/public). The rest are read at runtime (formerly
-// $env/dynamic/public) because they are optional per deployment; an unset one
+// Variables marked `static` are inlined at build time. The rest are read at
+// runtime because they are optional per deployment; an unset one
 // becomes the empty string, which every reader in src/lib/internals/web3/env.ts already
 // treats as "not configured" (`||` fallbacks, `=== 'true'`).
 export const variables = defineEnvVars({

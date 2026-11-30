@@ -2,7 +2,7 @@
 // their states, votes and bribes, the epoch, the stake, and the allocation
 // history. Each reader returns what it read and throws when it can't. The
 // governance store keeps the results, and decides what a failure leaves
-// showing (it used to hold the reads too, and was 728 lines).
+// showing.
 
 import { readContracts } from '@wagmi/core';
 import { erc20Abi } from 'viem';
@@ -218,9 +218,8 @@ export async function fetchTotalStake(): Promise<{ lqty: bigint; offset: bigint 
 export async function readGovernanceState(): Promise<GovernanceState> {
 	const Governance = getProtocolContract('Governance');
 
-	// A failed read throws here. It used to become epoch 0 in the
-	// voting period with no counted votes, which switched the cutoff
-	// guard off.
+	// A failed read throws here. Read as epoch 0 in the voting period with
+	// no counted votes, it would switch the cutoff guard off.
 	const [epoch, epochStart, globalState] = requireResults(
 		await readContracts(wagmiConfig, {
 			contracts: [

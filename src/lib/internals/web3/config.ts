@@ -47,9 +47,8 @@ export const chain: Chain = {
 
 /**
  * Reads go to PUBLIC_CHAIN_RPC_URL, with WalletConnect's RPC behind it as the
- * fallback, the transport AppKit's adapter used to build. Without the
- * explicit http() first, AppKit put its own RPC (metered against the
- * project ID) in front of the configured one. Each request's outcome goes to
+ * fallback. Without the explicit http() first, AppKit's adapter puts its own
+ * RPC (metered against the project ID) in front of the configured one. Each request's outcome goes to
  * rpcStatus.ts, for the RPC health store.
  */
 export function readTransport(): Transport {

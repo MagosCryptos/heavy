@@ -73,8 +73,8 @@ export interface EarnPosition {
 // Mirrors the subgraph's TroveStatus enum exactly (schema.graphql). These are
 // NOT the contract's Status names — the contract distinguishes closedByOwner /
 // closedByLiquidation / zombie, while the subgraph collapses closures and marks
-// any redemption, partial or full, as `redeemed`. Naming these after the
-// contract is what previously hid partially-redeemed loans from the UI.
+// any redemption, partial or full, as `redeemed`. Named after the contract's,
+// a partially redeemed loan would match no status and never be shown.
 export type TroveStatus = 'active' | 'closed' | 'liquidated' | 'redeemed';
 
 /** The health of a position a form is about to open or change; null while it can't be judged */

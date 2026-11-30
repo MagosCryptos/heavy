@@ -4,8 +4,8 @@
 	import { getAddressExplorerUrl } from '#lib/models/facts/explorer.js';
 	import { CopiedNotice } from '#lib/components/ui/index.js';
 
-	// The connected address in the top bar opens this menu. Clicking the address
-	// used to disconnect at once, with no confirmation. A menu button in the
+	// The connected address in the top bar opens this menu, so a click on the
+	// address never disconnects by itself. A menu button in the
 	// WAI-ARIA pattern: arrow keys move between items, Escape closes and puts
 	// focus back on the trigger.
 

@@ -63,8 +63,8 @@ interface Eip1193Provider {
 const INJECTED_TIMEOUT_MS = 1000;
 
 /**
- * Whether an injected wallet already has an account authorized for this site,
- * which AppKit used to connect without a click. eth_accounts never prompts.
+ * Whether an injected wallet already has an account authorized for this site:
+ * one to connect again without a click. eth_accounts never prompts.
  * Wallets announce themselves through EIP-6963; window.ethereum covers the
  * ones that don't.
  */

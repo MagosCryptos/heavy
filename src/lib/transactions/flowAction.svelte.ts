@@ -3,9 +3,9 @@
 //
 // startFlow builds the steps before the modal opens (allowance reads, quotes,
 // a proxy probe), so a failure there rejects with no transaction UI on
-// screen. Each page used to hold an `isSubmitting` flag and a `startError`
-// string, set them around a try/catch, log, and describe the failure with
-// describeFlowStartError; this is that, written once.
+// screen. This holds the `isSubmitting` flag and the error text a page shows
+// for it, logs the failure and describes it with describeFlowStartError, so
+// no page writes that try/catch itself.
 
 import { describeFlowStartError } from './startError.js';
 

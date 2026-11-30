@@ -10,8 +10,8 @@
 	// the card shows as "—" and not as a stake of 0
 	const staked = $derived(governance.userState?.stakedLQTY ?? null);
 
-	// Each action is a real, wired sub-route — the hub links to them so they
-	// are reachable from the primary nav (previously orphaned)
+	// Each action is a sub-route of its own: the hub's links are how the
+	// primary nav reaches them
 	const actions: { path: Path; title: string; description: string }[] = [
 		{
 			path: 'stake/stake/',

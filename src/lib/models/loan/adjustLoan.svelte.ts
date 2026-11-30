@@ -188,8 +188,8 @@ export class AdjustLoanForm extends LoanTab {
 	// collateral ratio (MCR, plus BCR in a batch), with 0.1% to spare for a price
 	// that moves before the withdrawal lands, after the repayment typed beside
 	// it. The whole deposit is withdrawable only when no debt is left, and the
-	// loan keeps some. Max used to be the whole deposit, which the ratio check
-	// then refused. Nothing is offered without a price to measure by.
+	// loan keeps some: a Max of the whole deposit is one the ratio check then
+	// refuses. Nothing is offered without a price to measure by.
 	readonly maxRemoval = $derived.by(() => {
 		const trove = this.trove;
 		const price = prices.getRawPrice(this.loan.collateralSymbol as CollateralSymbol);
