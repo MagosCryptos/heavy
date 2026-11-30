@@ -6,6 +6,13 @@ import { txContext } from '#lib/transactions/context.svelte.js';
 import { closeTroveFlow } from '#lib/transactions/flows/closeTrove.js';
 import type { CloseTroveRequest } from '#lib/transactions/types.js';
 
+// What startFlow asks the chain before a flow's first step
+vi.mock('#lib/internals/web3/index.js', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
+	isSafeAccount: async () => false,
+	readWaitingTransactionCount: async () => 0
+}));
+
 const request: CloseTroveRequest = {
 	flowId: 'closeTrove',
 	account: '0x1111111111111111111111111111111111111111',

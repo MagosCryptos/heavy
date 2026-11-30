@@ -16,6 +16,9 @@ const heads = vi.hoisted(() => ({
 }));
 vi.mock('#lib/internals/web3/index.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
+	// What startFlow asks the chain before a flow's first step
+	isSafeAccount: async () => false,
+	readWaitingTransactionCount: async () => 0,
 	watchHeads: (_url: string, onHead: (blockNumber: bigint) => void) => {
 		heads.push = onHead;
 		return () => {};

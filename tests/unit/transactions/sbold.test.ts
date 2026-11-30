@@ -41,7 +41,10 @@ function mockModules(sboldAddress: string) {
 		readContract: mockReadContract,
 		simulateContract: mockSimulate,
 		writeContract: encodingWrite(mockWrite),
-		getBlockNumber: vi.fn().mockResolvedValue(0n)
+		getBlockNumber: vi.fn().mockResolvedValue(0n),
+		// sendChecked asks whether the sender is a plain account, and for an estimate
+		getBytecode: vi.fn().mockResolvedValue(undefined),
+		estimateGas: vi.fn().mockResolvedValue(200_000n)
 	}));
 }
 
