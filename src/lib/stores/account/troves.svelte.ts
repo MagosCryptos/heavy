@@ -60,16 +60,13 @@ class TrovesStore {
 	// and each is read while a page shows the loans. No page asks for them.
 
 	// The listing: the subgraph's, else the chain's
-	#listing = new Web3Value<Listing>({
+	#listing = new Web3Value({
 		label: 'fetch troves',
-		source: () => {
-			const borrower = wallet.address;
-			if (!borrower) return null;
-			return {
-				key: ['troveListing', borrower.toLowerCase()],
-				read: () => this.#list(borrower)
-			};
-		}
+		read: (borrower: Address) => this.#list(borrower),
+		of: () => (wallet.address ? [wallet.address] : null),
+		// Listed as a page comes to show the loans, and after a transaction: the
+		// subgraph's, and when it fails a walk of the chain
+		every: Infinity
 	});
 
 	// Loans the subgraph answered without, found on the chain (troves/
@@ -78,21 +75,17 @@ class TrovesStore {
 	// in progress: neither page nor store puts the two in order. The last
 	// check stays while the next runs, and when it or the listing fails, so a
 	// refresh doesn't drop the loans it found. A chain listing needs none.
-	#unindexed = new Web3Value<Unindexed>({
+	#unindexed = new Web3Value({
 		label: 'check the chain for loans the subgraph lacks',
-		source: () => {
-			const borrower = wallet.address;
-			if (!borrower) return null;
-			return {
-				key: ['troveUnindexed', borrower.toLowerCase()],
-				read: async (previous: Unindexed | null) => {
-					const listing = await this.#listing.freshValue().catch(() => null);
-					if (!listing) return previous ?? NO_UNINDEXED;
-					if (listing.source === 'chain') return NO_UNINDEXED;
-					return findUnindexed(borrower, listing.rows, this.#manual(borrower));
-				}
-			};
-		}
+		readWith: async ({ previous }: ReaderContext<Unindexed>, borrower: Address) => {
+			const listing = await this.#listing.freshValue().catch(() => null);
+			if (!listing) return previous ?? NO_UNINDEXED;
+			if (listing.source === 'chain') return NO_UNINDEXED;
+			return findUnindexed(borrower, listing.rows, this.#manual(borrower));
+		},
+		of: () => (wallet.address ? [wallet.address] : null),
+		// A walk of the chain: with the listing, not each block
+		every: Infinity
 	});
 
 	// What the chain says about each open trove listed, keyed

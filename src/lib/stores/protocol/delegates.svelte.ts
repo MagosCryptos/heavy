@@ -11,19 +11,20 @@ import {
 	type KnownDelegateStrategy
 } from '#lib/utils/knownDelegates.js';
 
+/** The list of known delegates, from the URL configured */
+export function readKnownDelegates(): Promise<KnownDelegates> {
+	return fetchJson(KNOWN_DELEGATES_URL, { validate: parseKnownDelegates });
+}
+
 class DelegatesStore {
 	// Known delegates from external URL, when a list is configured: read once,
 	// as the delegate picker comes to show it or a delegate is named from it,
 	// and again as the picker opens only if that read failed
-	#known = new Web3Value<KnownDelegates>({
+	#known = new Web3Value({
 		label: 'fetch known delegates',
-		source: () =>
-			KNOWN_DELEGATES_URL
-				? {
-						key: ['knownDelegates'],
-						read: () => fetchJson(KNOWN_DELEGATES_URL, { validate: parseKnownDelegates })
-					}
-				: null,
+		read: readKnownDelegates,
+		of: () => (KNOWN_DELEGATES_URL ? [] : null),
+		every: Infinity,
 		freshFor: Infinity
 	});
 

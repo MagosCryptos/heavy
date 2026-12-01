@@ -2,18 +2,18 @@
 // it (a banner, the shell): the stores read themselves while shown, so a test
 // that mounts one of their readers holds a value for each store it shows, or
 // the store would go and read. Each is held as what the store's reader last
-// read (or, for a value that still names one, under its key), and is fresh
-// for the store's own period: a value with none (it is read at every
+// read, and is fresh for the store's own period: a value with none (it is read at every
 // showing: the ETH balance, a position) can't be held, and a test replaces
 // its reader or the store's field instead.
 
 import type { pools, safetyMode, shutdown } from '#lib/stores/index.js';
 import type { CollateralSymbol, LiquityStats } from '#lib/types/index.js';
+import { readLiquityStats } from '#lib/stores/protocol/liquityStats.svelte.js';
 import { readPoolStats } from '#lib/stores/protocol/pools.svelte.js';
 import { readPrice } from '#lib/stores/protocol/prices.svelte.js';
 import { readSafetyStatuses } from '#lib/stores/protocol/safetyMode.svelte.js';
 import { readShutdownStatuses } from '#lib/stores/protocol/shutdown.svelte.js';
-import { holdRead, holdValue } from './queryCache.js';
+import { holdRead } from './queryCache.js';
 
 const SYMBOLS: CollateralSymbol[] = ['ETH', 'WSTETH', 'RETH'];
 
@@ -50,14 +50,15 @@ export function holdPrices(
 
 /** The Liquity stats API's figures: an answer with nothing in it by default */
 export function holdLiquityStats(stats: Partial<LiquityStats> = {}): void {
-	holdValue(['liquityStats'], {
+	holdRead(readLiquityStats, [], {
 		totalBoldSupply: null,
 		totalDebtPending: null,
 		totalCollValue: null,
 		totalSpDeposits: null,
 		totalValueLocked: null,
 		maxSpApy: null,
-		branch: {},
+		// A branch the API said nothing of has no figures
+		branch: {} as LiquityStats['branch'],
 		prices: {},
 		boldYield: [],
 		sBOLD: null,

@@ -29,7 +29,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 	query: [],
 	'internals/web3': ['internals/abi', 'query', 'types', 'utils'],
 	'internals/protocol': ['types', 'utils'],
-	'internals/graphql': ['internals/web3', 'types', 'utils'],
+	'internals/graphql': ['internals/web3', 'query', 'types', 'utils'],
 	'internals/earn': ['internals/web3', 'query', 'types', 'utils'],
 	'internals/governance': [
 		'internals/abi',

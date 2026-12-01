@@ -11,7 +11,7 @@
 export { Web3Value, type KeyedRead, type ReaderContext } from './web3Value.svelte.js';
 export { Web3Subscription } from './subscription.svelte.js';
 export { everyBlock } from './blockClock.js';
-export { chainMoved } from './calls.js';
+export { chainMoved, sharedRequest } from './calls.js';
 export { getBalance, readContract, readContracts, simulateRead } from './chain.js';
 export { configure } from './config.js';
 export { DATA_TAGS, invalidate, type DataTag } from './invalidation.js';

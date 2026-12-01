@@ -2,6 +2,7 @@ import { GraphQLClient, type RequestDocument, type Variables } from 'graphql-req
 import { PUBLIC_SUBGRAPH_URL } from '$app/env/public';
 import { NETWORK_TIMEOUT_MS } from '#lib/utils/timing.js';
 import { readSubgraphOverride } from '#lib/internals/web3/dataSourceOverride.js';
+import { sharedRequest } from '#lib/query/index.js';
 import { reportSubgraphDown, reportSubgraphOk } from './status.js';
 
 // There is no public keyless BOLD subgraph endpoint — the URL must be a
@@ -35,10 +36,22 @@ if (!isSubgraphConfigured()) {
  * Execute a GraphQL query with health tracking
  * Automatically updates subgraph health indicator on success/failure
  */
-export async function graphQuery<T = unknown, V extends Variables = Variables>(
+export function graphQuery<T = unknown, V extends Variables = Variables>(
 	document: RequestDocument,
 	variables?: V
 ): Promise<T> {
+	// The query and its variables are the request: two readers that ask the
+	// same within the block (the loans store and the account page, for one
+	// borrower) are answered by one query
+	// A query written as text is its text; a parsed one, the text it was parsed from
+	const query =
+		typeof document === 'object' && 'loc' in document
+			? document.loc?.source.body
+			: String(document);
+	return sharedRequest(['subgraph', query, variables ?? {}], () => send<T, V>(document, variables));
+}
+
+async function send<T, V extends Variables>(document: RequestDocument, variables?: V): Promise<T> {
 	if (!isSubgraphConfigured()) {
 		reportSubgraphDown();
 		throw new Error(NOT_CONFIGURED_MESSAGE);

@@ -8,11 +8,7 @@ import {
 	averageInterestRate,
 	rateChartData
 } from '#lib/internals/troves/brackets.js';
-import type {
-	InterestRateBracket,
-	BranchStats,
-	ProtocolStats
-} from '#lib/internals/graphql/queries/stats.js';
+import type { BranchStats, ProtocolStats } from '#lib/internals/graphql/queries/stats.js';
 
 /** What the chain says of one branch; null for a figure whose read failed */
 interface BranchChainFigures {
@@ -52,8 +48,6 @@ async function fetchBranchChainFigures(): Promise<Record<number, BranchChainFigu
 	return figures;
 }
 
-const BRACKETS = { key: ['interestRateBrackets'], read: () => readInterestRateBrackets() };
-
 // Svelte 5 runes-based protocol stats store
 class ProtocolStatsStore {
 	// Read apart, so neither takes the other down: the brackets are the
@@ -61,14 +55,16 @@ class ProtocolStatsStore {
 	// that failed, or none configured, left the dashboard's debt and trove
 	// counts "—" with the chain answering.
 	// The brackets are read as a page comes to show them, unless they were
-	// within five blocks, and again after a transaction that changes a branch;
+	// within five blocks, and again after a transaction;
 	// the figures every five blocks while shown (no form acts on them), and
 	// after any transaction
-	#brackets = new Web3Value<InterestRateBracket[]>({
+	#brackets = new Web3Value({
 		label: 'read the interest-rate brackets',
-		source: () => BRACKETS,
-		freshFor: SLOW_REFRESH_MS,
-		invalidatedBy: 'branches'
+		read: readInterestRateBrackets,
+		of: () => [],
+		// The subgraph's, page by page: no period of its own
+		every: Infinity,
+		freshFor: SLOW_REFRESH_MS
 	});
 	// Summing the brackets' debt instead left out the interest accrued since
 	// each trove last changed

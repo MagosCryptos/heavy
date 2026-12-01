@@ -4,10 +4,17 @@
 import { fetchAirdropVaults, isAirdropVaultsEnabled } from '#lib/internals/earn/airdropVaults.js';
 import { Web3Value } from '#lib/query/index.js';
 
+/** The partner vaults, from the list configured */
+function readAirdropVaults() {
+	return fetchAirdropVaults();
+}
+
 export function airdropVaultList() {
 	return new Web3Value({
 		label: 'fetch airdrop vaults',
-		source: () =>
-			isAirdropVaultsEnabled() ? { key: ['airdropVaults'], read: () => fetchAirdropVaults() } : null
+		read: readAirdropVaults,
+		of: () => (isAirdropVaultsEnabled() ? [] : null),
+		// A list an API serves: as the page comes to show it
+		every: Infinity
 	});
 }

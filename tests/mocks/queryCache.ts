@@ -35,9 +35,12 @@ export async function aBlockLater(): Promise<void> {
 	(await import('#lib/query/calls.js')).chainMoved();
 }
 
-/** Empties one key, as a store nobody has read for: a store is imported once, and has no clear */
-export function emptyKey(key: QueryKey): void {
-	entryFor(key).reset();
+/** Empties what `read` last read for `args`, as a store nobody has read for: a store is imported once, and has no clear */
+export function emptyRead(
+	read: (...args: never[]) => Promise<unknown>,
+	args: readonly unknown[]
+): void {
+	entryFor([readerKey(read), args]).reset();
 }
 
 /**

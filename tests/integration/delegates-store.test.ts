@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { settled } from '../mocks/settled.js';
 
 // Mock wagmi
@@ -303,6 +304,28 @@ describe('DelegatesStore Integration', () => {
 
 			expect(delegates.knownDelegatesError).toBe(null);
 			expect(delegates.knownDelegates).not.toBeNull();
+		});
+
+		// A file an API serves, not the chain
+		it('does not fetch the list again by the block while the picker stays open', async () => {
+			vi.useFakeTimers();
+			try {
+				mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
+				mockFetch.mockResolvedValue({
+					ok: true,
+					json: () => Promise.resolve(mockKnownDelegatesData)
+				});
+				const delegates = await load();
+				await showList(delegates);
+				await settled();
+				expect(delegates.knownDelegates).not.toBeNull();
+
+				await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS);
+
+				expect(mockFetch).toHaveBeenCalledTimes(1);
+			} finally {
+				vi.useRealTimers();
+			}
 		});
 
 		it('reads nothing as the picker opens again once the list is held', async () => {

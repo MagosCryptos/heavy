@@ -19,8 +19,8 @@ const mockFetch = vi.fn();
 global.fetch = mockFetch;
 
 // Import after mocks
-import { liquityStats } from '#lib/stores/protocol/liquityStats.svelte.js';
-import { emptyKey } from '../mocks/queryCache.js';
+import { liquityStats, readLiquityStats } from '#lib/stores/protocol/liquityStats.svelte.js';
+import { emptyRead } from '../mocks/queryCache.js';
 import { retryDelay, SLOW_REFRESH_MS } from '#lib/utils/timing.js';
 import { settled } from '../mocks/settled.js';
 import { show } from '../mocks/show.svelte.js';
@@ -120,7 +120,7 @@ function watch(): () => void {
 
 /** Forgets what the store holds, as a store nobody has fetched for */
 async function unload() {
-	emptyKey(['liquityStats']);
+	emptyRead(readLiquityStats, []);
 	await vi.waitFor(() => expect(liquityStats.stats).toBeNull());
 }
 

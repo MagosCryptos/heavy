@@ -1,6 +1,8 @@
 // What the chain answered each call with, kept by the call itself: the
 // contract, the function and the arguments are the key, so nobody names one,
-// and two readers that make the same call are answered by one request. An
+// and two readers that make the same call are answered by one request. A
+// request to the subgraph or an API is kept the same way, by what it asks
+// (`sharedRequest`). An
 // answer is the chain's for one block: after the block time, a block's beat,
 // a transaction or the start of a flow (`chainMoved`), the call is sent again.
 // A reader stays the async function it is, and whoever calls it, a value a
@@ -83,4 +85,14 @@ export function shareCalls<T>(
 		);
 	}
 	return outcomes;
+}
+
+/**
+ * A request that is no call of a contract (a subgraph query, an API's JSON),
+ * answered by the request itself as a call is: `request` says what is asked
+ * (the query and its variables, the URL), and whoever asks the same within
+ * the block shares one answer.
+ */
+export function sharedRequest<T>(request: QueryKey, send: () => Promise<T>): Promise<T> {
+	return shareCalls<T>([request], async () => [{ status: 'success', result: await send() }])[0]!;
 }

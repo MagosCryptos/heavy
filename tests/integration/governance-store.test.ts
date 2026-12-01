@@ -175,18 +175,20 @@ async function listInitiatives(
 	initiatives: { address: `0x${string}`; token?: `0x${string}`; bribe?: boolean }[]
 ) {
 	mockGovernanceUrl = 'https://governance.example.com';
-	mockFetch.mockResolvedValueOnce({
+	// The API lists them from now on: a Retry and a new epoch ask it again
+	const listed = Object.fromEntries(
+		initiatives.map(({ address, token, bribe = token !== undefined }) => [
+			address,
+			{ isBribeInitiative: bribe, bribeToken: token }
+		])
+	);
+	mockFetch.mockImplementation(async (url: string) => ({
 		ok: true,
 		json: () =>
 			Promise.resolve(
-				Object.fromEntries(
-					initiatives.map(({ address, token, bribe = token !== undefined }) => [
-						address,
-						{ isBribeInitiative: bribe, bribeToken: token }
-					])
-				)
+				url.endsWith('/initiatives.json') ? listed : url.includes('/allocation/') ? [] : {}
 			)
-	});
+	}));
 	await readAll(governance);
 	await settled();
 	expect(governance.initiatives.map((i) => i.address)).toEqual(initiatives.map((i) => i.address));
@@ -618,6 +620,21 @@ describe('GovernanceStore Integration', () => {
 				expect(epochReads()).toBe(3);
 				// And the initiatives' states with it: others' votes move them
 				expect(multicallsAsked().filter((name) => name === 'getInitiativeState')).toHaveLength(3);
+			});
+
+			// The subgraph's and the API's: read as a page comes to show them
+			it('reads the initiatives and all staked LQTY once, however many blocks pass', async () => {
+				await shownNearTheEnd();
+				const listFetches = () =>
+					mockFetch.mock.calls.filter(([url]) => String(url).endsWith('/initiatives.json')).length;
+				const [listed, totals] = [listFetches(), subgraph.GOVERNANCE_GLOBAL_DATA.mock.calls.length];
+				expect(listed).toBeGreaterThan(0);
+				expect(totals).toBeGreaterThan(0);
+
+				await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS);
+
+				expect(listFetches()).toBe(listed);
+				expect(subgraph.GOVERNANCE_GLOBAL_DATA.mock.calls.length).toBe(totals);
 			});
 
 			it('tells nothing to read again while the chain answers with the same epoch', async () => {

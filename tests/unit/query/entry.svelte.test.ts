@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { invalidate, Web3Value, type KeyedRead } from '#lib/query/index.js';
-import { emptyCache, emptyKey } from '../../mocks/queryCache.js';
+import { entryFor } from '#lib/query/cache.svelte.js';
+import { emptyCache } from '../../mocks/queryCache.js';
 import { show } from '../../mocks/show.svelte.js';
 import { READ_TIMEOUT_MS } from '#lib/utils/timing.js';
 import { settled } from '../../mocks/settled.js';
@@ -132,7 +133,7 @@ describe('the rules of a key', () => {
 			const { query, signals } = heeding();
 			query.refresh();
 
-			emptyKey(query.key);
+			entryFor(query.key).reset();
 
 			expect(signals[0]!.aborted).toBe(true);
 		});

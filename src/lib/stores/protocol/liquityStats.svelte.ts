@@ -188,11 +188,10 @@ function transformStats(raw: RawStatsResponse): LiquityStats {
 	};
 }
 
-const STATS = {
-	key: ['liquityStats'],
-	read: async () =>
-		transformStats(await fetchJson(LIQUITY_STATS_URL, { validate: parseStatsResponse }))
-};
+/** The stats API's figures, as the app holds them */
+export async function readLiquityStats(): Promise<LiquityStats> {
+	return transformStats(await fetchJson(LIQUITY_STATS_URL, { validate: parseStatsResponse }));
+}
 
 // With no URL to fetch from there is nothing to read, and it does not fix itself
 const NOT_CONFIGURED = new Error('LIQUITY_STATS_URL is not configured');
@@ -202,9 +201,12 @@ class LiquityStatsStore {
 	// Read as a page comes to show a figure from them, unless they were within
 	// five blocks: no form acts on them. A failure is read again on its own,
 	// so it doesn't last until a reload
-	#apiStats = new Web3Value<LiquityStats>({
+	#apiStats = new Web3Value({
 		label: 'fetch liquity stats',
-		source: () => (LIQUITY_STATS_URL ? STATS : null),
+		read: readLiquityStats,
+		of: () => (LIQUITY_STATS_URL ? [] : null),
+		// An API's file, not the chain: no period of its own
+		every: Infinity,
 		freshFor: SLOW_REFRESH_MS
 	});
 

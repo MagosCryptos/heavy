@@ -25,7 +25,7 @@ import {
 	readInitiativeVoteTotals
 } from '#lib/internals/governance/readers.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
-import { everyBlock, invalidate, Web3Value } from '#lib/query/index.js';
+import { everyBlock, invalidate, Web3Value, type ReaderContext } from '#lib/query/index.js';
 import { wallet } from './wallet.svelte.js';
 
 // Initiatives the user has ever allocated to (lowercased): these stay
@@ -72,13 +72,6 @@ const NO_STATES: Record<Address, InitiativeState> = {};
 const NO_VOTE_TOTALS: Record<Address, InitiativeVoteTotals> = {};
 const NO_BRIBES: Record<Address, InitiativeBribe> = {};
 
-// The subgraph having no total keeps the last
-const TOTAL_STAKE = {
-	key: ['governanceTotalStake'],
-	read: async (previous: { lqty: bigint; offset: bigint } | null) =>
-		(await fetchTotalStake()) ?? previous
-};
-
 class GovernanceStore {
 	// What each read holds. Each is a Web3Value, read while a page shows it and
 	// after a transaction that changes the stake. Those read for something
@@ -86,16 +79,12 @@ class GovernanceStore {
 	// that lands for something no longer shown stays under its own key and is
 	// never this one's, and the ones read for the initiatives wait for the
 	// list, with no order of reads written here.
-	#initiatives = new Web3Value<Initiative[]>({
+	#initiatives = new Web3Value({
 		label: 'fetch initiatives',
-		source: () => {
-			const account = wallet.address ?? null;
-			return {
-				key: ['governanceInitiatives', account?.toLowerCase() ?? ''],
-				read: () => readVisibleInitiatives(account)
-			};
-		},
-		invalidatedBy: 'stake'
+		read: readVisibleInitiatives,
+		of: () => [wallet.address ?? null],
+		// The subgraph's and the API's: as a page comes to show them, and after a transaction
+		every: Infinity
 	});
 	#states = new Web3Value({
 		label: 'fetch initiative states',
@@ -141,10 +130,13 @@ class GovernanceStore {
 	// All staked LQTY and its offset, allocated or not, from the subgraph's
 	// governanceVotingPower "total". A share of voting power is a share of
 	// this, as upstream has it.
-	#totalStake = new Web3Value<{ lqty: bigint; offset: bigint } | null>({
+	#totalStake = new Web3Value({
 		label: 'fetch total staked LQTY',
-		source: () => TOTAL_STAKE,
-		invalidatedBy: 'stake'
+		// The subgraph having no total keeps the last
+		readWith: async ({ previous }: ReaderContext<{ lqty: bigint; offset: bigint } | null>) =>
+			(await fetchTotalStake()) ?? previous,
+		of: () => [],
+		every: Infinity
 	});
 	// The connected account's stake and votes, asked about the initiatives
 	// listed: read once the list has landed, or failed (then about none, so

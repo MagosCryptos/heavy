@@ -604,6 +604,45 @@ describe('ProtocolStatsStore Integration', () => {
 			leave();
 		});
 
+		// The subgraph's, page by page: read as a page comes to show them
+		it('reads the brackets once while a page shows them, however many blocks pass', async () => {
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
+			const { show } = await import('../mocks/show.svelte.js');
+			mockGraphqlRequest.mockResolvedValue(mockInterestBracketsResponse);
+			const leave = show(() => protocolStats.hasBrackets);
+			await settled();
+			const queries = mockGraphqlRequest.mock.calls.length;
+			expect(queries).toBeGreaterThan(0);
+
+			await vi.advanceTimersByTimeAsync(3 * SLOW_REFRESH_MS);
+
+			expect(mockGraphqlRequest.mock.calls.length).toBe(queries);
+			leave();
+		});
+
+		it('does not read the brackets again for the next page that shows them within five blocks', async () => {
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
+			const { show } = await import('../mocks/show.svelte.js');
+			mockGraphqlRequest.mockResolvedValue(mockInterestBracketsResponse);
+			show(() => protocolStats.hasBrackets)();
+			await settled();
+			const queries = mockGraphqlRequest.mock.calls.length;
+			expect(queries).toBeGreaterThan(0);
+
+			await vi.advanceTimersByTimeAsync(SLOW_REFRESH_MS - 1000);
+			const leave = show(() => protocolStats.hasBrackets);
+			await settled();
+			expect(mockGraphqlRequest.mock.calls.length).toBe(queries);
+			leave();
+
+			// And reads them for one that comes later
+			await vi.advanceTimersByTimeAsync(SLOW_REFRESH_MS);
+			const leaveLater = show(() => protocolStats.hasBrackets);
+			await settled();
+			expect(mockGraphqlRequest.mock.calls.length).toBeGreaterThan(queries);
+			leaveLater();
+		});
+
 		// No form acts on them: every five blocks, as the pools are
 		it("reads the chain's figures again every five blocks while a page shows them, and not each block", async () => {
 			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');

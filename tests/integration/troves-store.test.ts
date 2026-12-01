@@ -1336,6 +1336,30 @@ describe('GraphQL integration', () => {
 			expect(troves.troves[0]!.debt).toBe(7_000n);
 		});
 
+		// The subgraph's listing, and a walk of the chain for what it lacks
+		it('lists the loans and checks the chain once while a page shows them, however many blocks pass', async () => {
+			const onTheBeatBefore = blockTicks.length;
+			mockGetLatestTroveData.mockResolvedValue(latestTroveData(10_000n, 5n));
+			await loadLoans([mockTrove]);
+			const [listings, checks] = [
+				vi.mocked(graphQuery).mock.calls.length,
+				mockFindUnindexed.mock.calls.length
+			];
+			expect(listings).toBe(1);
+			expect(checks).toBe(1);
+			mockGetLatestTroveData.mockClear();
+
+			for (let block = 0; block < 3; block++) {
+				for (const { tick } of blockTicks.slice(onTheBeatBefore)) tick();
+				await settled();
+			}
+
+			// The live figures follow the block; the listing and the check do not
+			expect(mockGetLatestTroveData).toHaveBeenCalled();
+			expect(vi.mocked(graphQuery).mock.calls.length).toBe(listings);
+			expect(mockFindUnindexed.mock.calls.length).toBe(checks);
+		});
+
 		it('reads the live figures again after a transaction of any kind', async () => {
 			mockGetLatestTroveData.mockResolvedValue(latestTroveData(10_000n, 5n));
 			await loadLoans([mockTrove]);
