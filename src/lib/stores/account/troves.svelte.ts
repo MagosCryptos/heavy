@@ -73,7 +73,8 @@ class TrovesStore {
 	// Loans the subgraph answered without, found on the chain (troves/
 	// unindexed.ts): ones it hasn't indexed yet. The check is for a listing, so
 	// its read asks for the listing as it is now, which joins the read of it
-	// in progress: neither page nor store puts the two in order. The last
+	// that began in the same turn (as a page comes to show the loans, and
+	// after a transaction): neither page nor store puts the two in order. The last
 	// check stays while the next runs, and when it or the listing fails, so a
 	// refresh doesn't drop the loans it found. A chain listing needs none.
 	#unindexed = new Web3Value({

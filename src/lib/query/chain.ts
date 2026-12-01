@@ -152,7 +152,7 @@ export function getBalance<config extends Config>(
 
 /**
  * A read that has to be made as a simulation, since the function it calls is
- * not a view (a price feed's `fetchPrice`, a redemption's truncation):
+ * not a view (one that writes as it answers, and is never sent):
  * wagmi's `simulateContract`, answered by the call and whoever it is made as.
  * Never the simulation before a send, which must see the chain as it is:
  * that one is wagmi's own.

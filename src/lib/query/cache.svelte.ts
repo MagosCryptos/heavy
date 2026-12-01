@@ -129,7 +129,7 @@ export interface Ask<T> {
 
 /** Who shows a key: whether its failure is to be read again, and how */
 export interface Holder {
-	readonly retry: boolean;
+	retries(): boolean;
 	askAgain(): void;
 }
 
@@ -329,7 +329,7 @@ export class Entry<T> {
 	}
 
 	#wantsRetry(): boolean {
-		for (const holder of this.#holders) if (holder.retry) return true;
+		for (const holder of this.#holders) if (holder.retries()) return true;
 		return false;
 	}
 
@@ -338,7 +338,7 @@ export class Entry<T> {
 		this.#stopRetry = poll(() => {
 			this.#dropRetry();
 			for (const holder of this.#holders) {
-				if (holder.retry) return holder.askAgain();
+				if (holder.retries()) return holder.askAgain();
 			}
 		}, config.retryDelay(this.#failures));
 	}

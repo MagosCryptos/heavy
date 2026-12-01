@@ -65,8 +65,8 @@ export interface Web3ValueOptions<T, Args extends readonly unknown[] = readonly 
 	 * nothing to read (the value is null). Strings, numbers, bigints, booleans,
 	 * nulls, and lists and plain objects of them, since they are what the
 	 * value is kept under. The same arguments again read nothing, however the
-	 * objects they were worked out from were rebuilt (the loan, read once a
-	 * block).
+	 * objects they were worked out from were rebuilt (a position that is read
+	 * once a block).
 	 */
 	of: () => [...Args] | null;
 	/**
@@ -116,8 +116,8 @@ export interface Web3ValueOptions<T, Args extends readonly unknown[] = readonly 
 	 * Show the value of the key before while the key turned to is read for
 	 * the first time, until that read settles. Off, a key with no value shows
 	 * none, so one account's balance is never shown against another's. A
-	 * value paired with its inputs carries them (MatchedQuote, a redemption's
-	 * simulation), since a kept one is not the inputs'.
+	 * value that must be shown with the inputs it was read for carries them (a
+	 * quote with its amount), since a kept one is not the inputs'.
 	 */
 	keepWhileLoading?: boolean;
 	/**
@@ -144,7 +144,7 @@ export interface Web3ValueOptions<T, Args extends readonly unknown[] = readonly 
 // `Args` is checked as the value is made (`of` against `read`) and kept by
 // nothing: a value is passed around by what it holds, whatever its reader is
 // called with, so two values of one type are one type (`any`)
-export class Web3Value<T, Args extends readonly unknown[] = any> implements Holder {
+export class Web3Value<T, Args extends readonly unknown[] = any> {
 	readonly #options: Web3ValueOptions<T, any>;
 	// What it is kept under now, and the read of it: the reader and what `of`
 	// returns, so nothing outside the layer names a key
@@ -207,6 +207,13 @@ export class Web3Value<T, Args extends readonly unknown[] = any> implements Hold
 	#showing = 0;
 	#stopShowing: (() => void) | undefined;
 	#held: Entry<T> | null = null;
+	// What it is to the entry it holds: its failure is read again on its own
+	// (at 5, 15 and 45 s, then every minute, while it is shown, until a read
+	// lands) when it has no period, which would read it again instead
+	readonly #holder: Holder = {
+		retries: () => this.#every === undefined,
+		askAgain: () => void this.#read()
+	};
 
 	// One of the two readers is given: the type says so, which the interface can't
 	constructor(options: Web3ValueOptions<T, Args> & ({ read: unknown } | { readWith: unknown })) {
@@ -244,20 +251,6 @@ export class Web3Value<T, Args extends readonly unknown[] = any> implements Hold
 	get updatedAt(): Date | null {
 		this.#shown();
 		return this.#updatedAt;
-	}
-
-	/**
-	 * Whether its failure is read again on its own (Holder): at 5, 15 and
-	 * 45 s, then every minute, while it is shown, until a read lands. A value
-	 * with a period is read again at its period instead
-	 */
-	get retry(): boolean {
-		return this.#every === undefined;
-	}
-
-	/** The retry of a failure that stands (Holder) */
-	askAgain(): void {
-		void this.#read();
 	}
 
 	/**
@@ -360,10 +353,10 @@ export class Web3Value<T, Args extends readonly unknown[] = any> implements Hold
 			// before that one is emptied: another effect that reads the value
 			// may run after this one
 			void this.#carry;
-			this.#held?.leave(this, forgetUnshown);
+			this.#held?.leave(this.#holder, forgetUnshown);
 			this.#held = entry;
 			if (!entry) return;
-			entry.hold(this);
+			entry.hold(this.#holder);
 			const fresh = this.#fresh(entry);
 			if (!debounce) {
 				if (!fresh) void this.#read();
@@ -425,7 +418,7 @@ export class Web3Value<T, Args extends readonly unknown[] = any> implements Hold
 		const stopDrops = droppedBy !== undefined && onDrop(droppedBy, () => this.#dropTerms());
 		return () => {
 			clearTimeout(this.#wait);
-			this.#held?.leave(this, forgetUnshown);
+			this.#held?.leave(this.#holder, forgetUnshown);
 			this.#held = null;
 			stopPolling?.();
 			stopInvalidation();
