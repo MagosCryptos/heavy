@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeDefinition } from '../mocks/flowDefinition.js';
 import type { StateMock } from '../mocks/stateMock.js';
-import type { TxRequest } from '#lib/transactions/types.js';
+import type { TxRequest } from '#lib/internals/flows/types.js';
 
 /**
  * A run superseded at an await (the modal dismissed, the wallet changed) must
@@ -38,7 +38,7 @@ function deferred<T>() {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 async function importContext() {
-	const { txContext } = await import('#lib/transactions/context.svelte.js');
+	const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
 	return txContext;
 }
 
@@ -231,5 +231,19 @@ describe('txContext: a superseded run', () => {
 			expect(txContext.flow?.status).toBe('error');
 			expect(txContext.flow?.steps[0]!.error?.name).toBe('Error');
 		});
+	});
+});
+
+// The runner is a state object now, and imports its neighbours by path: hand
+// it the wallet and the banner's count this test's mock of the barrel holds
+beforeEach(() => {
+	vi.doMock('#lib/state/account/wallet.svelte.js', async () => ({
+		wallet: (await import('#lib/state/index.js')).wallet
+	}));
+	vi.doMock('#lib/state/account/waitingTransactions.svelte.js', async () => {
+		const state = (await import('#lib/state/index.js')) as { waitingTransactions?: unknown };
+		return {
+			waitingTransactions: 'waitingTransactions' in state ? state.waitingTransactions : undefined
+		};
 	});
 });

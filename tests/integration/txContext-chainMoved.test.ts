@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { StateMock } from '../mocks/stateMock.js';
-import type { TxRequest } from '#lib/transactions/types.js';
+import type { TxRequest } from '#lib/internals/flows/types.js';
 
 /**
  * A flow acts on the chain as it is: what its steps are built from, and what
@@ -42,7 +42,7 @@ describe('txContext and what the chain answered before the flow', () => {
 	});
 
 	it('asks anew for what the steps are built from, and for what each step reads as it is sent', async () => {
-		const { txContext } = await import('#lib/transactions/context.svelte.js');
+		const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
 		const { shareCalls } = await import('#lib/web3state/calls.js');
 		const send = vi.fn(async () => [{ status: 'success' as const, result: 1n }]);
 		const readAllowance = () => shareCalls<bigint>([['call', 'lqty', 'allowance']], send)[0]!;
@@ -82,5 +82,19 @@ describe('txContext and what the chain answered before the flow', () => {
 
 		expect(completed).toBe(true);
 		expect(asked).toEqual({ building: 2, approving: 3, staking: 4 });
+	});
+});
+
+// The runner is a state object now, and imports its neighbours by path: hand
+// it the wallet and the banner's count this test's mock of the barrel holds
+beforeEach(() => {
+	vi.doMock('#lib/state/account/wallet.svelte.js', async () => ({
+		wallet: (await import('#lib/state/index.js')).wallet
+	}));
+	vi.doMock('#lib/state/account/waitingTransactions.svelte.js', async () => {
+		const state = (await import('#lib/state/index.js')) as { waitingTransactions?: unknown };
+		return {
+			waitingTransactions: 'waitingTransactions' in state ? state.waitingTransactions : undefined
+		};
 	});
 });

@@ -19,7 +19,7 @@ declare global {
 declare module '#lib/web3state/index.js' {
 	interface Register {
 		tag: import('#lib/types/index.js').DataTag;
-		link: import('#lib/transactions/index.js').TxFlowLink;
+		link: import('#lib/state/transactions/index.js').TxFlowLink;
 	}
 }
 

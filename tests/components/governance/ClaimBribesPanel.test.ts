@@ -291,8 +291,8 @@ describe('ClaimBribesPanel scan', () => {
 		'scans again once a claim is confirmed',
 		async () => {
 			const startFlow = vi.fn().mockResolvedValue(true);
-			vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
-				...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+			vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
+				...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
 				txContext: { startFlow, isOpen: false, flow: null }
 			}));
 			stateObject.initiatives = [
@@ -341,8 +341,8 @@ describe('ClaimBribesPanel scan', () => {
 		'says why a claim could not start',
 		async () => {
 			const startFlow = vi.fn().mockRejectedValue(new Error(SAFE_UNSUPPORTED_MESSAGE));
-			vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
-				...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+			vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
+				...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
 				txContext: { startFlow, isOpen: false, flow: null }
 			}));
 			vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -399,8 +399,8 @@ describe('ClaimBribesPanel scan', () => {
 	);
 	describe('while a claim starts', () => {
 		async function mountWithOneBribe(startFlow: ReturnType<typeof vi.fn>) {
-			vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
-				...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+			vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
+				...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
 				txContext: { startFlow, isOpen: false, flow: null }
 			}));
 			stateObject.initiatives = [

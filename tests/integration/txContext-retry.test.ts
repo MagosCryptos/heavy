@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeDefinition } from '../mocks/flowDefinition.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
-import type { TxRequest } from '#lib/transactions/types.js';
+import type { TxRequest } from '#lib/internals/flows/types.js';
 import type { DataTag } from '#lib/types/index.js';
 
 const MOCK_TX_HASH =
@@ -28,7 +28,7 @@ let notifyContextChange: () => void;
 const request = { flowId: 'closeTrove', account: ACCOUNT } as unknown as TxRequest;
 
 async function importContext() {
-	const { txContext } = await import('#lib/transactions/context.svelte.js');
+	const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
 	return txContext;
 }
 
@@ -165,7 +165,7 @@ describe('txContext retry', () => {
 
 		// Through the real sendChecked, whose simulation is the one that reverts
 		async function sendQuoted() {
-			const { sendChecked } = await import('#lib/transactions/write.js');
+			const { sendChecked } = await import('#lib/internals/flows/write.js');
 			return sendChecked({
 				address: '0x0000000000000000000000000000000000000001',
 				abi: [],
@@ -228,7 +228,7 @@ describe('txContext retry', () => {
 		// the wallet; sending the same ones again would only raise it again
 		it('needs a fresh start when a step finds its terms have moved', async () => {
 			const txContext = await importContext();
-			const { QuoteMovedError } = await import('#lib/transactions/errors.js');
+			const { QuoteMovedError } = await import('#lib/internals/flows/errors.js');
 			const execute = vi
 				.fn()
 				.mockRejectedValue(new QuoteMovedError('The vault would now pay less.'));
@@ -901,5 +901,19 @@ describe('txContext retry', () => {
 
 		expect(execute).toHaveBeenCalledTimes(1);
 		expect(txContext.flow).toBeNull();
+	});
+});
+
+// The runner is a state object now, and imports its neighbours by path: hand
+// it the wallet and the banner's count this test's mock of the barrel holds
+beforeEach(() => {
+	vi.doMock('#lib/state/account/wallet.svelte.js', async () => ({
+		wallet: (await import('#lib/state/index.js')).wallet
+	}));
+	vi.doMock('#lib/state/account/waitingTransactions.svelte.js', async () => {
+		const state = (await import('#lib/state/index.js')) as { waitingTransactions?: unknown };
+		return {
+			waitingTransactions: 'waitingTransactions' in state ? state.waitingTransactions : undefined
+		};
 	});
 });

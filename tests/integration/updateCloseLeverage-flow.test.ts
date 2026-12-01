@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import type { UpdateLeverageRequest, CloseLeverageRequest } from '#lib/transactions/types.js';
+import type { UpdateLeverageRequest, CloseLeverageRequest } from '#lib/internals/flows/types.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
 /**
@@ -84,7 +84,7 @@ describe('Update and close leverage flows', () => {
 	});
 
 	async function run(request: UpdateLeverageRequest | CloseLeverageRequest) {
-		const flows = await import('#lib/transactions/flows/leverage.js');
+		const flows = await import('#lib/internals/flows/leverage.js');
 		const steps =
 			request.flowId === 'closeLeverage'
 				? await flows.getCloseLeverageSteps(request)
@@ -148,7 +148,7 @@ describe('Update and close leverage flows', () => {
 	it('binds every lever and close step to its quote', async () => {
 		const bound = [];
 		for (const request of [leverUp, leverDown, close]) {
-			const flows = await import('#lib/transactions/flows/leverage.js');
+			const flows = await import('#lib/internals/flows/leverage.js');
 			const steps =
 				request.flowId === 'closeLeverage'
 					? await flows.getCloseLeverageSteps(request)
@@ -165,8 +165,8 @@ describe('Update and close leverage flows', () => {
 
 	it('names the action and links back to the position', async () => {
 		const { updateLeverageFlow, closeLeverageFlow } =
-			await import('#lib/transactions/flows/leverage.js');
-		const { flowTitle } = await import('#lib/transactions/defineFlow.js');
+			await import('#lib/internals/flows/leverage.js');
+		const { flowTitle } = await import('#lib/internals/flows/defineFlow.js');
 
 		const up = { ...leverUp, branchId: 1 } as const;
 

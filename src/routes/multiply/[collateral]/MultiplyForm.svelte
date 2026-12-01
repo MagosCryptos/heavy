@@ -19,7 +19,7 @@
 		FlowAction,
 		openLeverageFlow,
 		type OpenLeverageRequest
-	} from '#lib/transactions/index.js';
+	} from '#lib/state/transactions/index.js';
 	import { valueOfPredictedUpfrontFee } from '#lib/state/loans/upfrontFee.svelte.js';
 	import { toFloat } from '#lib/utils/decimal.js';
 	import { BRANCHES } from '#lib/state/deployment/deployment.js';

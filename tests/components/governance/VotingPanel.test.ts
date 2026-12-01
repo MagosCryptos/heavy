@@ -195,8 +195,8 @@ describe('VotingPanel with a stake', () => {
 				refreshUserState
 			}
 		}));
-		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
 			txContext: { startFlow, isOpen: false, flow: null }
 		}));
 	});
@@ -343,8 +343,8 @@ describe('VotingPanel allocations', () => {
 				refreshUserState: vi.fn()
 			}
 		}));
-		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
 			txContext: { startFlow, isOpen: false, flow: null }
 		}));
 	});

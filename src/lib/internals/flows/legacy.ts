@@ -18,17 +18,17 @@ import { wagmiConfig } from '#lib/internals/web3/index.js';
 import { requireResults } from '#lib/internals/web3/results.js';
 import { LegacyRefusal, legacyCloseBlocker } from '#lib/internals/protocol/rules.js';
 import { readLegacyClose } from '#lib/internals/legacy/positions.js';
-import { sendChecked } from '../write.js';
+import { sendChecked } from './write.js';
 import { VOTE_GAS_HEADROOM } from './governance.js';
-import { approvalSteps } from '../approvals.js';
-import { defineFlow } from '../defineFlow.js';
+import { approvalSteps } from './approvals.js';
+import { defineFlow } from './defineFlow.js';
 import type {
 	LegacyCloseTroveRequest,
 	LegacyEarnWithdrawRequest,
 	LegacyUnstakeRequest,
 	TxFlowLink,
 	TxStepDefinition
-} from '../types.js';
+} from './types.js';
 
 const legacyLink = (label: string): TxFlowLink => ({ path: 'legacy/', label });
 

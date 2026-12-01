@@ -12,7 +12,7 @@
 		claimCollateralSurplusFlow,
 		FlowAction,
 		type ClaimCollateralSurplusRequest
-	} from '#lib/transactions/index.js';
+	} from '#lib/state/transactions/index.js';
 	import { viewedAccount } from '#lib/state/account/viewedAccount.svelte.js';
 	import type { Address, BranchId, CollateralSymbol, Loan } from '#lib/types/index.js';
 	import { buildLoanView, liveLoans } from '#lib/state/loans/loanView.js';

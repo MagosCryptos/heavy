@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { StakeLqtyRequest } from '#lib/transactions/types.js';
+import type { StakeLqtyRequest } from '#lib/internals/flows/types.js';
 import type { Address } from '#lib/types/index.js';
 import {
 	computeUserProxyAddress,
@@ -46,7 +46,7 @@ let mockWriteContract: ReturnType<typeof vi.fn>;
 let mockGetBytecode: ReturnType<typeof vi.fn>;
 
 async function buildSteps(amount = 100n * 10n ** 18n) {
-	const { getStakeLqtySteps } = await import('#lib/transactions/flows/stake.js');
+	const { getStakeLqtySteps } = await import('#lib/internals/flows/stake.js');
 	const request: StakeLqtyRequest = {
 		flowId: 'stakeLqty',
 		account: MOCK_ACCOUNT,
@@ -94,12 +94,12 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		}));
 
 		mockSignPermit = vi.fn().mockResolvedValue(PERMIT);
-		vi.doMock('#lib/transactions/permit.js', () => ({
+		vi.doMock('#lib/internals/flows/permit.js', () => ({
 			signPermit: mockSignPermit,
 			walletSignsPermits: () => signsPermits
 		}));
 		mockSendChecked = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		vi.doMock('#lib/transactions/write.js', () => ({
+		vi.doMock('#lib/internals/flows/write.js', () => ({
 			sendChecked: encodingSendChecked(mockSendChecked)
 		}));
 
@@ -178,7 +178,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		expect(mockReadContract.mock.calls.map((c) => c[1].functionName)).not.toContain('allowance');
 		expect(mockWriteContract).not.toHaveBeenCalled();
 
-		const { describeFlowStartError } = await import('#lib/transactions/startError.js');
+		const { describeFlowStartError } = await import('#lib/internals/flows/startError.js');
 		expect(describeFlowStartError(new Error(USER_PROXY_MISMATCH_MESSAGE))).toMatch(
 			/^Staking is blocked: your RPC reported a different governance proxy address/
 		);

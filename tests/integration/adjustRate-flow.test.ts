@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import type { AdjustInterestRateRequest } from '#lib/transactions/types.js';
+import type { AdjustInterestRateRequest } from '#lib/internals/flows/types.js';
 import { encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
@@ -79,7 +79,7 @@ describe('AdjustRate flow', () => {
 		// the user signs, so an uncapped call would let an unbounded fee through
 		// whatever figure they agreed to.
 		stubReads();
-		const { getAdjustInterestRateSteps } = await import('#lib/transactions/flows/adjustRate.js');
+		const { getAdjustInterestRateSteps } = await import('#lib/internals/flows/adjustRate.js');
 
 		const steps = await getAdjustInterestRateSteps(request);
 		await steps[0]!.execute();
@@ -91,7 +91,7 @@ describe('AdjustRate flow', () => {
 
 	it('passes the trove, new rate and hints through unchanged', async () => {
 		stubReads();
-		const { getAdjustInterestRateSteps } = await import('#lib/transactions/flows/adjustRate.js');
+		const { getAdjustInterestRateSteps } = await import('#lib/internals/flows/adjustRate.js');
 
 		const steps = await getAdjustInterestRateSteps(request);
 		await steps[0]!.execute();
@@ -109,7 +109,7 @@ describe('AdjustRate flow', () => {
 		// fee appearing between prediction and inclusion reverts rather than
 		// being paid silently.
 		stubReads(0n);
-		const { getAdjustInterestRateSteps } = await import('#lib/transactions/flows/adjustRate.js');
+		const { getAdjustInterestRateSteps } = await import('#lib/internals/flows/adjustRate.js');
 
 		const steps = await getAdjustInterestRateSteps(request);
 		await steps[0]!.execute();
@@ -128,7 +128,7 @@ describe('AdjustRate flow', () => {
 				return Promise.resolve([11n, 22n]);
 			}
 		);
-		const { getAdjustInterestRateSteps } = await import('#lib/transactions/flows/adjustRate.js');
+		const { getAdjustInterestRateSteps } = await import('#lib/internals/flows/adjustRate.js');
 
 		const steps = await getAdjustInterestRateSteps(request);
 

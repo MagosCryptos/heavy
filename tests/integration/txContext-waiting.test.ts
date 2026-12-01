@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeDefinition } from '../mocks/flowDefinition.js';
 import type { StateMock } from '../mocks/stateMock.js';
-import type { TxRequest, TxReviewItem } from '#lib/transactions/types.js';
+import type { TxRequest, TxReviewItem } from '#lib/internals/flows/types.js';
 
 /**
  * A flow started while the account has transactions waiting to be mined is
@@ -29,7 +29,7 @@ let recheck: (() => void) | null;
 let stopRechecking: ReturnType<typeof vi.fn>;
 
 async function importContext() {
-	const { txContext } = await import('#lib/transactions/context.svelte.js');
+	const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
 	return txContext;
 }
 
@@ -332,5 +332,19 @@ describe('txContext with transactions waiting to be mined', () => {
 		expect(txContext.flow?.viaSafe).toBe(true);
 		expect(waitForSafeTransaction).toHaveBeenCalled();
 		expect(noteMinedTransaction).not.toHaveBeenCalled();
+	});
+});
+
+// The runner is a state object now, and imports its neighbours by path: hand
+// it the wallet and the banner's count this test's mock of the barrel holds
+beforeEach(() => {
+	vi.doMock('#lib/state/account/wallet.svelte.js', async () => ({
+		wallet: (await import('#lib/state/index.js')).wallet
+	}));
+	vi.doMock('#lib/state/account/waitingTransactions.svelte.js', async () => {
+		const state = (await import('#lib/state/index.js')) as { waitingTransactions?: unknown };
+		return {
+			waitingTransactions: 'waitingTransactions' in state ? state.waitingTransactions : undefined
+		};
 	});
 });

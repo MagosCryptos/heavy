@@ -7,7 +7,7 @@ import {
 	encodeErrorResult,
 	type Abi
 } from 'viem';
-import { describeTxError, withProtocolErrors } from '#lib/transactions/errors.js';
+import { describeTxError, withProtocolErrors } from '#lib/internals/flows/errors.js';
 import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
 import { Governance } from '#lib/internals/abi/Governance.js';
 

@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ContractFunctionExecutionError, UserRejectedRequestError } from 'viem';
 import { getBlockNumber, waitForTransactionReceipt } from '@wagmi/core';
-import { txContext } from '#lib/transactions/context.svelte.js';
-import type { TxRequest, TxStepDefinition } from '#lib/transactions/types.js';
+import { txContext } from '#lib/state/transactions/txContext.svelte.js';
+import type { TxRequest, TxStepDefinition } from '#lib/internals/flows/types.js';
 
 // Mock wagmi
 vi.mock('@wagmi/core', () => ({
@@ -334,4 +334,16 @@ describe('txContext', () => {
 			expect(asked).toBeLessThan(open.mock.invocationCallOrder[0]!);
 		});
 	});
+});
+
+// The runner is a state object now, and imports its neighbours by path: hand
+// it the wallet and the banner's count this file's mock of the barrel holds
+vi.mock('#lib/state/account/wallet.svelte.js', async () => ({
+	wallet: (await import('#lib/state/index.js')).wallet
+}));
+vi.mock('#lib/state/account/waitingTransactions.svelte.js', async () => {
+	const state = (await import('#lib/state/index.js')) as { waitingTransactions?: unknown };
+	return {
+		waitingTransactions: 'waitingTransactions' in state ? state.waitingTransactions : undefined
+	};
 });

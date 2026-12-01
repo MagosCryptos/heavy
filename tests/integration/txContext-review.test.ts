@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeDefinition } from '../mocks/flowDefinition.js';
 import type { StateMock } from '../mocks/stateMock.js';
-import type { TxRequest, TxReviewItem } from '#lib/transactions/types.js';
+import type { TxRequest, TxReviewItem } from '#lib/internals/flows/types.js';
 
 const TX_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
 
@@ -11,7 +11,7 @@ const request = { flowId: 'openLeverage', account: '0x1234' } as unknown as TxRe
 const review: TxReviewItem[] = [{ label: 'Debt', value: '32,288.00 BOLD' }];
 
 async function importContext() {
-	const { txContext } = await import('#lib/transactions/context.svelte.js');
+	const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
 	return txContext;
 }
 
@@ -109,5 +109,19 @@ describe('txContext review before signing', () => {
 
 		expect(execute).toHaveBeenCalledTimes(1);
 		expect(txContext.flow?.status).toBe('success');
+	});
+});
+
+// The runner is a state object now, and imports its neighbours by path: hand
+// it the wallet and the banner's count this test's mock of the barrel holds
+beforeEach(() => {
+	vi.doMock('#lib/state/account/wallet.svelte.js', async () => ({
+		wallet: (await import('#lib/state/index.js')).wallet
+	}));
+	vi.doMock('#lib/state/account/waitingTransactions.svelte.js', async () => {
+		const state = (await import('#lib/state/index.js')) as { waitingTransactions?: unknown };
+		return {
+			waitingTransactions: 'waitingTransactions' in state ? state.waitingTransactions : undefined
+		};
 	});
 });

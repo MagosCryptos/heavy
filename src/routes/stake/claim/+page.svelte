@@ -8,7 +8,7 @@
 		FlowAction,
 		claimStakingRewardsFlow,
 		type ClaimStakingRewardsRequest
-	} from '#lib/transactions/index.js';
+	} from '#lib/state/transactions/index.js';
 	import { valueOfWalletStakingRewards } from '#lib/state/governance/walletStakingRewards.svelte.js';
 
 	const submit = new FlowAction();

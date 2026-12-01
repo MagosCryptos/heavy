@@ -18,7 +18,7 @@
 		FlowAction,
 		openBorrowFlow,
 		type OpenBorrowRequest
-	} from '#lib/transactions/index.js';
+	} from '#lib/state/transactions/index.js';
 	import { valueOfPredictedUpfrontFee } from '#lib/state/loans/upfrontFee.svelte.js';
 	import { CollateralDeposit, RateChoice } from '#lib/state/loans/openLoan.svelte.js';
 	import { findBranch } from '#lib/state/deployment/deployment.js';

@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
-import type { TxRequest } from '#lib/transactions/types.js';
+import type { TxRequest } from '#lib/internals/flows/types.js';
 
 const TX_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
 const SAFE_TX_HASH = ('0x' + 'a'.repeat(64)) as `0x${string}`;
@@ -43,7 +43,7 @@ vi.mock('#lib/state/index.js', () => ({
 }));
 
 const { default: TxModal } = await import('#lib/components/transactions/TxModal.svelte');
-const { txContext } = await import('#lib/transactions/context.svelte.js');
+const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
 
 const request = { flowId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
 
@@ -305,7 +305,7 @@ describe('TxModal after a step built from a quote reverts', () => {
 	// could only fail. Through the real sendChecked, whose simulation reverts.
 	async function failQuotedStep(simulationError: Error) {
 		mocks.simulate = () => Promise.reject(simulationError);
-		const { sendChecked } = await import('#lib/transactions/write.js');
+		const { sendChecked } = await import('#lib/internals/flows/write.js');
 		void txContext.startFlow(request, {
 			title: 'Increase Leverage',
 			getSteps: async () => [
@@ -481,4 +481,16 @@ describe('Leaving the page while a transaction is in flight', () => {
 
 		expect(leavingAsks()).toBe(false);
 	});
+});
+
+// The runner is a state object now, and imports its neighbours by path: hand
+// it the wallet and the banner's count this file's mock of the barrel holds
+vi.mock('#lib/state/account/wallet.svelte.js', async () => ({
+	wallet: (await import('#lib/state/index.js')).wallet
+}));
+vi.mock('#lib/state/account/waitingTransactions.svelte.js', async () => {
+	const state = (await import('#lib/state/index.js')) as { waitingTransactions?: unknown };
+	return {
+		waitingTransactions: 'waitingTransactions' in state ? state.waitingTransactions : undefined
+	};
 });

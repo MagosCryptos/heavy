@@ -12,7 +12,7 @@
 		unstakeLqtyFlow,
 		type StakeLqtyRequest,
 		type UnstakeLqtyRequest
-	} from '#lib/transactions/index.js';
+	} from '#lib/state/transactions/index.js';
 	import {
 		exceedsBalance,
 		insufficientBalanceMessage,

@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
-import type { TxRequest } from '#lib/transactions/types.js';
+import type { TxRequest } from '#lib/internals/flows/types.js';
 
 /**
  * /transactions shows the flow the modal shows. A flow whose terms are spent
@@ -35,8 +35,8 @@ vi.mock('#lib/state/index.js', () => ({
 }));
 
 const { default: Page } = await import('../../../src/routes/transactions/+page.svelte');
-const { txContext } = await import('#lib/transactions/context.svelte.js');
-const { QuoteMovedError } = await import('#lib/transactions/errors.js');
+const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
+const { QuoteMovedError } = await import('#lib/internals/flows/errors.js');
 
 const request = { flowId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
 
@@ -114,4 +114,16 @@ describe('/transactions', () => {
 			'3 transactions from this account are still waiting to be mined'
 		);
 	});
+});
+
+// The runner is a state object now, and imports its neighbours by path: hand
+// it the wallet and the banner's count this file's mock of the barrel holds
+vi.mock('#lib/state/account/wallet.svelte.js', async () => ({
+	wallet: (await import('#lib/state/index.js')).wallet
+}));
+vi.mock('#lib/state/account/waitingTransactions.svelte.js', async () => {
+	const state = (await import('#lib/state/index.js')) as { waitingTransactions?: unknown };
+	return {
+		waitingTransactions: 'waitingTransactions' in state ? state.waitingTransactions : undefined
+	};
 });

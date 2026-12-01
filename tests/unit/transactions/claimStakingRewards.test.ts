@@ -34,7 +34,7 @@ describe('getClaimStakingRewardsSteps', () => {
 	});
 
 	it('claims to the account from Governance, simulating first', async () => {
-		const { getClaimStakingRewardsSteps } = await import('#lib/transactions/flows/stake.js');
+		const { getClaimStakingRewardsSteps } = await import('#lib/internals/flows/stake.js');
 		const { getProtocolContract } = await import('#lib/internals/web3/index.js');
 		const governance = getProtocolContract('Governance');
 
@@ -62,7 +62,7 @@ describe('getClaimStakingRewardsSteps', () => {
 
 	it('doesn’t send when the simulation reverts', async () => {
 		mockSimulate.mockRejectedValue(new Error('execution reverted'));
-		const { getClaimStakingRewardsSteps } = await import('#lib/transactions/flows/stake.js');
+		const { getClaimStakingRewardsSteps } = await import('#lib/internals/flows/stake.js');
 
 		const [step] = await getClaimStakingRewardsSteps({
 			flowId: 'claimStakingRewards',

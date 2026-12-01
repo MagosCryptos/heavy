@@ -14,7 +14,7 @@ import { join } from 'path';
 const EXEMPT = new Set([
 	'src/lib/internals/web3/env.ts',
 	'src/config/addresses.ts',
-	'src/lib/transactions/flows/legacy.ts'
+	'src/lib/internals/flows/legacy.ts'
 ]);
 
 const PATTERNS: [string, RegExp][] = [

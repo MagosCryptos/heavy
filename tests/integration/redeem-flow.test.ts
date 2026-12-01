@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import type { RedeemBoldRequest } from '#lib/transactions/types.js';
+import type { RedeemBoldRequest } from '#lib/internals/flows/types.js';
 import type { Address } from '#lib/types/index.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
@@ -59,7 +59,7 @@ describe('Redeem BOLD Flow Integration', () => {
 		it('approves BOLD to the RedemptionHelper when allowance is insufficient', async () => {
 			mockReadContract.mockResolvedValueOnce(0n); // allowance
 
-			const { getRedeemBoldSteps } = await import('#lib/transactions/flows/redeem.js');
+			const { getRedeemBoldSteps } = await import('#lib/internals/flows/redeem.js');
 			const steps = await getRedeemBoldSteps(baseRequest());
 
 			expect(steps.map((s) => s.id)).toEqual(['approve', 'redeem']);
@@ -76,7 +76,7 @@ describe('Redeem BOLD Flow Integration', () => {
 		it('binds the redemption to its preview, and not the approval before it', async () => {
 			mockReadContract.mockResolvedValueOnce(0n); // allowance
 
-			const { getRedeemBoldSteps } = await import('#lib/transactions/flows/redeem.js');
+			const { getRedeemBoldSteps } = await import('#lib/internals/flows/redeem.js');
 			const steps = await getRedeemBoldSteps(baseRequest());
 
 			expect(steps.map((s) => [s.id, s.quoteBound === true])).toEqual([
@@ -88,7 +88,7 @@ describe('Redeem BOLD Flow Integration', () => {
 		it('skips approval when allowance is sufficient', async () => {
 			mockReadContract.mockResolvedValueOnce(2000n * ONE); // allowance
 
-			const { getRedeemBoldSteps } = await import('#lib/transactions/flows/redeem.js');
+			const { getRedeemBoldSteps } = await import('#lib/internals/flows/redeem.js');
 			const steps = await getRedeemBoldSteps(baseRequest());
 
 			expect(steps.map((s) => s.id)).toEqual(['redeem']);
@@ -98,7 +98,7 @@ describe('Redeem BOLD Flow Integration', () => {
 	describe('redeem execution', () => {
 		async function executeRedeem(overrides: Partial<RedeemBoldRequest> = {}) {
 			mockReadContract.mockResolvedValueOnce(2000n * ONE); // allowance sufficient
-			const { getRedeemBoldSteps } = await import('#lib/transactions/flows/redeem.js');
+			const { getRedeemBoldSteps } = await import('#lib/internals/flows/redeem.js');
 			const steps = await getRedeemBoldSteps(baseRequest(overrides));
 			const redeemStep = steps.find((s) => s.id === 'redeem')!;
 			const hash = await redeemStep.execute();
@@ -136,7 +136,7 @@ describe('Redeem BOLD Flow Integration', () => {
 		});
 
 		it('refuses to build steps without collateral floors, before any transaction', async () => {
-			const { getRedeemBoldSteps } = await import('#lib/transactions/flows/redeem.js');
+			const { getRedeemBoldSteps } = await import('#lib/internals/flows/redeem.js');
 
 			// The guard must fire before the approval step can execute (and
 			// even before the allowance read), so no gas is spent on an

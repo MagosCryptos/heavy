@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, unmount, createRawSnippet, flushSync } from 'svelte';
 import AppShell from '#lib/components/layout/AppShell.svelte';
 import { subgraphHealth, rpcHealth, chainHead } from '#lib/state/index.js';
-import { txContext } from '#lib/transactions/context.svelte.js';
+import { txContext } from '#lib/state/transactions/txContext.svelte.js';
 import { holdPrices, holdSafetyMode, holdShellState, holdShutdown } from '../../mocks/heldState.js';
 
 // The socket the footer's block number comes from: a test pushes the heads

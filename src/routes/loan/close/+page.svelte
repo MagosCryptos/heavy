@@ -11,7 +11,7 @@
 		FlowAction,
 		closeTroveFlow,
 		closeLeverageFlow
-	} from '#lib/transactions/index.js';
+	} from '#lib/state/transactions/index.js';
 	import { CloseLoanForm } from '#lib/state/loans/closeLoan.svelte.js';
 	import { toFloat } from '#lib/utils/decimal.js';
 	import { formatNumber } from '#lib/utils/format.js';

@@ -80,8 +80,8 @@ describe('redeem page', () => {
 					shutdown: { branchesInShutdown: [], branchNamesInShutdown: '' }
 				}) satisfies StateMock
 		);
-		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
 		}));
 		vi.doMock('#lib/internals/redemption/truncate.js', async (importOriginal) => ({

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { AdjustTroveRequest } from '#lib/transactions/types.js';
+import type { AdjustTroveRequest } from '#lib/internals/flows/types.js';
 import type { BranchId } from '#lib/types/index.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
@@ -34,7 +34,7 @@ function request(overrides: Partial<AdjustTroveRequest> = {}): AdjustTroveReques
 }
 
 async function execute(req: AdjustTroveRequest) {
-	const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
+	const { getAdjustTroveSteps } = await import('#lib/internals/flows/adjustTrove.js');
 	const steps = await getAdjustTroveSteps(req);
 	await steps[steps.length - 1]!.execute();
 	return mockWriteContract.mock.calls.at(-1)![1];
@@ -147,7 +147,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 	it('reads the status at execution time, not when the form was built', async () => {
 		// A redemption can turn a trove zombie between rendering and signing, and
 		// the two entrypoints are mutually exclusive on-chain.
-		const { getAdjustTroveSteps } = await import('#lib/transactions/flows/adjustTrove.js');
+		const { getAdjustTroveSteps } = await import('#lib/internals/flows/adjustTrove.js');
 		const steps = await getAdjustTroveSteps(request());
 
 		troveStatus = STATUS_ZOMBIE; // redemption lands while the modal is open

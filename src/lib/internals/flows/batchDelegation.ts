@@ -2,7 +2,7 @@
 
 import { getBranch } from '#lib/internals/web3/env.js';
 import { getBranchContract } from '#lib/internals/web3/index.js';
-import { sendChecked } from '../write.js';
+import { sendChecked } from './write.js';
 import { getTroveOperationHints } from '#lib/internals/troves/hints.js';
 import {
 	predictJoinBatchUpfrontFee,
@@ -10,14 +10,14 @@ import {
 } from '#lib/internals/troves/fees.js';
 import { withFeeHeadroom } from '#lib/internals/protocol/rules.js';
 import { getBatchInterestRate } from '#lib/internals/troves/troveData.js';
-import { defineFlow } from '../defineFlow.js';
+import { defineFlow } from './defineFlow.js';
 import type {
 	SetBatchManagerRequest,
 	SwitchBatchManagerRequest,
 	RemoveFromBatchRequest,
 	TxStepDefinition
-} from '../types.js';
-import { loanLink } from '../links.js';
+} from './types.js';
+import { loanLink } from './links.js';
 
 // ============================================
 // Set Batch Manager Flow (Join a batch)

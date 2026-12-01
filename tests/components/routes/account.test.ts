@@ -174,8 +174,8 @@ beforeEach(async () => {
 		...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
 		readTokenBalances: (...args: unknown[]) => readTokenBalances(...args)
 	}));
-	vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
-		...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+	vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
+		...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
 		txContext: { startFlow: (...args: unknown[]) => startFlow(...args) }
 	}));
 	vi.doMock('#lib/internals/troves/collSurplus.js', () => ({

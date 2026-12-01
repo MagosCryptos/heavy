@@ -9,7 +9,7 @@ import { readFileSync } from 'fs';
  * and a page gets either through a state object or a model. So the barrel exports
  * flows, and nothing else.
  */
-const BARREL = 'src/lib/transactions/flows/index.ts';
+const BARREL = 'src/lib/internals/flows/index.ts';
 
 describe('transactions/flows/index.ts', () => {
 	it('exports flows and nothing else', () => {

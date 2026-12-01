@@ -19,7 +19,8 @@ const TOPICS = [
 	'loans',
 	'protocol',
 	'redeem',
-	'sources'
+	'sources',
+	'transactions'
 ];
 
 /** The files the barrel exports from */

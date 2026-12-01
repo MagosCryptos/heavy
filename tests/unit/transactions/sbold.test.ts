@@ -77,7 +77,7 @@ describe('sBOLD flows', () => {
 
 		it("reads the account's BOLD allowance to the vault", async () => {
 			vaultAnswers({ allowance: AMOUNT - 1n });
-			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
+			const { getSboldDepositSteps } = await import('#lib/internals/flows/sbold.js');
 			const { getProtocolContract } = await import('#lib/internals/web3/index.js');
 
 			await getSboldDepositSteps(request);
@@ -91,7 +91,7 @@ describe('sBOLD flows', () => {
 
 		it('only deposits when the allowance covers the amount', async () => {
 			vaultAnswers({ allowance: AMOUNT, previewDeposit: SHARES });
-			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
+			const { getSboldDepositSteps } = await import('#lib/internals/flows/sbold.js');
 
 			const steps = await getSboldDepositSteps(request);
 
@@ -101,7 +101,7 @@ describe('sBOLD flows', () => {
 		it('asks for no approval, and reads no allowance, when sBOLD is off', async () => {
 			vi.resetModules();
 			mockModules('');
-			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
+			const { getSboldDepositSteps } = await import('#lib/internals/flows/sbold.js');
 
 			const steps = await getSboldDepositSteps(request);
 
@@ -111,7 +111,7 @@ describe('sBOLD flows', () => {
 
 		it('approves exactly the deposit amount to the vault, then deposits it', async () => {
 			vaultAnswers({ allowance: 0n, previewDeposit: SHARES });
-			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
+			const { getSboldDepositSteps } = await import('#lib/internals/flows/sbold.js');
 			const { getProtocolContract } = await import('#lib/internals/web3/index.js');
 
 			const steps = await getSboldDepositSteps(request);
@@ -138,7 +138,7 @@ describe('sBOLD flows', () => {
 
 		it('skips the approval when the allowance already covers the deposit', async () => {
 			vaultAnswers({ allowance: AMOUNT });
-			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
+			const { getSboldDepositSteps } = await import('#lib/internals/flows/sbold.js');
 
 			const steps = await getSboldDepositSteps(request);
 			expect(steps.map((s) => s.id)).toEqual(['deposit']);
@@ -147,7 +147,7 @@ describe('sBOLD flows', () => {
 		it('doesn’t send a deposit the simulation rejects', async () => {
 			vaultAnswers({ allowance: AMOUNT, previewDeposit: SHARES });
 			mockSimulate.mockRejectedValue(new Error('ERC4626ExceededMaxDeposit'));
-			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
+			const { getSboldDepositSteps } = await import('#lib/internals/flows/sbold.js');
 
 			const [step] = await getSboldDepositSteps(request);
 			await expect(step!.execute()).rejects.toThrow('ERC4626ExceededMaxDeposit');
@@ -168,7 +168,7 @@ describe('sBOLD flows', () => {
 
 		async function deposit(previewDeposit: bigint) {
 			vaultAnswers({ allowance: AMOUNT, previewDeposit });
-			const { getSboldDepositSteps } = await import('#lib/transactions/flows/sbold.js');
+			const { getSboldDepositSteps } = await import('#lib/internals/flows/sbold.js');
 			const [step] = await getSboldDepositSteps(request);
 			return step!.execute();
 		}
@@ -178,7 +178,7 @@ describe('sBOLD flows', () => {
 		});
 
 		it('refuses one wei below that, before the simulation and the wallet', async () => {
-			const { QuoteMovedError } = await import('#lib/transactions/errors.js');
+			const { QuoteMovedError } = await import('#lib/internals/flows/errors.js');
 
 			await expect(deposit(floor - 1n)).rejects.toBeInstanceOf(QuoteMovedError);
 			await expect(deposit(floor - 1n)).rejects.toThrow('would now mint');
@@ -203,7 +203,7 @@ describe('sBOLD flows', () => {
 
 		async function redeem(previewRedeem: bigint) {
 			vaultAnswers({ previewRedeem });
-			const { getSboldRedeemSteps } = await import('#lib/transactions/flows/sbold.js');
+			const { getSboldRedeemSteps } = await import('#lib/internals/flows/sbold.js');
 			const [step] = await getSboldRedeemSteps(request);
 			return step!.execute();
 		}
@@ -213,7 +213,7 @@ describe('sBOLD flows', () => {
 		});
 
 		it('refuses one wei below that, before the simulation and the wallet', async () => {
-			const { QuoteMovedError } = await import('#lib/transactions/errors.js');
+			const { QuoteMovedError } = await import('#lib/internals/flows/errors.js');
 
 			await expect(redeem(floor - 1n)).rejects.toBeInstanceOf(QuoteMovedError);
 			await expect(redeem(floor - 1n)).rejects.toThrow('would now pay');
@@ -225,7 +225,7 @@ describe('sBOLD flows', () => {
 	describe('getSboldRedeemSteps', () => {
 		it('redeems the shares to the account in one step', async () => {
 			vaultAnswers({ previewRedeem: AMOUNT });
-			const { getSboldRedeemSteps } = await import('#lib/transactions/flows/sbold.js');
+			const { getSboldRedeemSteps } = await import('#lib/internals/flows/sbold.js');
 
 			const steps = await getSboldRedeemSteps({
 				flowId: 'sboldRedeem',

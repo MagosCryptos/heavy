@@ -6,7 +6,7 @@
 	import { Button, Alert, Tabs, tabPanel } from '#lib/components/ui/index.js';
 	import { TroveSelectionTable } from '#lib/components/redemption/index.js';
 	import { wallet, prices, shutdown } from '#lib/state/index.js';
-	import { txContext, FlowAction, urgentRedemptionFlow } from '#lib/transactions/index.js';
+	import { txContext, FlowAction, urgentRedemptionFlow } from '#lib/state/transactions/index.js';
 	import { UrgentRedemption } from '#lib/state/redeem/urgentRedemption.svelte.js';
 	import { isWethBranch } from '#lib/state/deployment/deployment.js';
 	import { formatEther } from 'viem';

@@ -134,8 +134,8 @@ describe('switching collateral on a form that stays mounted', () => {
 				}) satisfies StateMock
 		);
 
-		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
 			txContext: { startFlow: vi.fn().mockResolvedValue(true), isOpen: false, flow: null }
 		}));
 		vi.doMock('#lib/internals/troves/fees.js', async (importOriginal) => ({

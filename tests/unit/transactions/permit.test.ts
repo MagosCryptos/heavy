@@ -38,9 +38,9 @@ vi.mock('#lib/internals/web3/wallet/walletStack.js', () => ({
 }));
 
 const { permitTypedData, PERMIT_LIFETIME, MAX_BLOCK_LEAD } =
-	await import('#lib/transactions/permit.js');
+	await import('#lib/internals/flows/permit.js');
 // Loaded afresh for each test: the module remembers the wallets that couldn't sign
-type Permit = typeof import('#lib/transactions/permit.js');
+type Permit = typeof import('#lib/internals/flows/permit.js');
 let signPermit: Permit['signPermit'];
 let walletSignsPermits: Permit['walletSignsPermits'];
 
@@ -59,7 +59,7 @@ beforeEach(async () => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(Number(BLOCK_TIME) * 1000);
 	vi.resetModules();
-	({ signPermit, walletSignsPermits } = await import('#lib/transactions/permit.js'));
+	({ signPermit, walletSignsPermits } = await import('#lib/internals/flows/permit.js'));
 	wagmi.getBlock.mockReset().mockResolvedValue({ timestamp: BLOCK_TIME });
 	wagmi.readContracts.mockReset().mockResolvedValue(['LQTY', NONCE]);
 	wagmi.signTypedData.mockReset();

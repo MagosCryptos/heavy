@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import type { OpenLeverageRequest } from '#lib/transactions/types.js';
+import type { OpenLeverageRequest } from '#lib/internals/flows/types.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
 const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
@@ -63,7 +63,7 @@ describe('Open Leverage Flow', () => {
 	});
 
 	async function open(request: OpenLeverageRequest) {
-		const { getOpenLeverageSteps } = await import('#lib/transactions/flows/leverage.js');
+		const { getOpenLeverageSteps } = await import('#lib/internals/flows/leverage.js');
 		const steps = await getOpenLeverageSteps(request);
 		await steps[steps.length - 1]!.execute();
 		return mockWriteContract.mock.calls[0]![1];
@@ -73,7 +73,7 @@ describe('Open Leverage Flow', () => {
 	// retried once they revert, the approval before it can
 	it('binds the open to its quote, and not the approval before it', async () => {
 		mockReadContract.mockResolvedValueOnce(0n); // allowance
-		const { getOpenLeverageSteps } = await import('#lib/transactions/flows/leverage.js');
+		const { getOpenLeverageSteps } = await import('#lib/internals/flows/leverage.js');
 
 		const steps = await getOpenLeverageSteps({ ...baseRequest, branchId: 2 });
 
@@ -85,7 +85,7 @@ describe('Open Leverage Flow', () => {
 
 	it('approves exactly the collateral to the branch’s LST zapper, which pulls it', async () => {
 		mockReadContract.mockResolvedValueOnce(0n); // allowance
-		const { getOpenLeverageSteps } = await import('#lib/transactions/flows/leverage.js');
+		const { getOpenLeverageSteps } = await import('#lib/internals/flows/leverage.js');
 
 		const steps = await getOpenLeverageSteps({ ...baseRequest, branchId: 2 });
 		await steps[0]!.execute();

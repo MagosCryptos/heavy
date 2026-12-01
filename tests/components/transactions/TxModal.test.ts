@@ -2,9 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import { goto } from '$app/navigation';
 import TxModal from '#lib/components/transactions/TxModal.svelte';
-import { txContext } from '#lib/transactions/context.svelte.js';
-import { closeTroveFlow } from '#lib/transactions/flows/closeTrove.js';
-import type { CloseTroveRequest } from '#lib/transactions/types.js';
+import { txContext } from '#lib/state/transactions/txContext.svelte.js';
+import { closeTroveFlow } from '#lib/internals/flows/closeTrove.js';
+import type { CloseTroveRequest } from '#lib/internals/flows/types.js';
 
 // What startFlow asks the chain before a flow's first step
 vi.mock('#lib/internals/web3/index.js', async (importOriginal) => ({

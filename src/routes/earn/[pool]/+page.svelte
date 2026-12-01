@@ -27,7 +27,7 @@
 		type EarnClaimRequest,
 		type EarnClaimCollRequest,
 		type EarnCompoundRequest
-	} from '#lib/transactions/index.js';
+	} from '#lib/state/transactions/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { withdrawalClaim } from '#lib/state/earn/poolWithdrawal.js';
 	import { findBranch } from '#lib/state/deployment/deployment.js';

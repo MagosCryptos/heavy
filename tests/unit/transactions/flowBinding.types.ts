@@ -5,16 +5,16 @@
 // with the steps of another request and the id, signer and invalidations of
 // this one.
 
-import type { txContext } from '#lib/transactions/context.svelte.js';
-import { defineFlow, type FlowSpec } from '#lib/transactions/defineFlow.js';
-import type * as Flows from '#lib/transactions/flows/index.js';
+import type { txContext } from '#lib/state/transactions/txContext.svelte.js';
+import { defineFlow, type FlowSpec } from '#lib/internals/flows/defineFlow.js';
+import type * as Flows from '#lib/internals/flows/index.js';
 import type {
 	CloseTroveRequest,
 	EarnClaimRequest,
 	EarnCompoundRequest,
 	LegacyCloseTroveRequest,
 	OwnTroveRequest
-} from '#lib/transactions/types.js';
+} from '#lib/internals/flows/types.js';
 
 declare const startFlow: typeof txContext.startFlow;
 declare const claim: EarnClaimRequest;

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import type { TxFlowLink, TxRequest } from '#lib/transactions/types.js';
+import type { TxFlowLink, TxRequest } from '#lib/internals/flows/types.js';
 
 /**
  * Where each flow's back and success buttons go (backlog N38). The `Path` type
@@ -30,7 +30,7 @@ vi.mock('#lib/internals/web3/index.js', async () => {
 	};
 });
 
-const flows = await import('#lib/transactions/flows/index.js');
+const flows = await import('#lib/internals/flows/index.js');
 
 const account = '0x1234567890123456789012345678901234567890' as const;
 const initiative = '0x2222222222222222222222222222222222222222' as const;

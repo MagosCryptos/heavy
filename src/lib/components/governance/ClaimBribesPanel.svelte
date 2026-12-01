@@ -10,7 +10,7 @@
 		claimBribesFlow,
 		FlowAction,
 		type ClaimBribesRequest
-	} from '#lib/transactions/index.js';
+	} from '#lib/state/transactions/index.js';
 
 	const bribes = valueOfWalletClaimableBribes();
 	const claimableBribes = $derived<ClaimableBribe[]>(bribes.current ?? []);

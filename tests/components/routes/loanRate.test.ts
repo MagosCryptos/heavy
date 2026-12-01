@@ -209,8 +209,8 @@ describe('loan rate page', () => {
 				}) satisfies StateMock
 		);
 
-		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
 		}));
 		vi.doMock('#lib/internals/troves/fees.js', async (importOriginal) => ({

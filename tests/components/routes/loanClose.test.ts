@@ -155,8 +155,8 @@ describe('close loan tab', () => {
 				}) satisfies StateMock
 		);
 
-		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
 			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
 		}));
 

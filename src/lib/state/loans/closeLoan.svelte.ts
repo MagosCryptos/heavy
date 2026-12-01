@@ -12,7 +12,7 @@ import type {
 	CloseLeverageRequest,
 	CloseTroveRequest,
 	TxReviewItem
-} from '#lib/transactions/index.js';
+} from '#lib/state/transactions/index.js';
 import { toFloat } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
 import { Web3Value } from '#lib/web3state/index.js';

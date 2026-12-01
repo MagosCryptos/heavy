@@ -4,19 +4,19 @@ import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { getBytecode } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
 import { wagmiConfig, getProtocolContract, isPlainAccount } from '#lib/internals/web3/index.js';
-import { sendChecked } from '../write.js';
+import { sendChecked } from './write.js';
 import { Governance as GovernanceAbi } from '#lib/internals/abi/index.js';
-import { approvalSteps } from '../approvals.js';
-import { signPermit, walletSignsPermits } from '../permit.js';
-import { defineFlow } from '../defineFlow.js';
+import { approvalSteps } from './approvals.js';
+import { signPermit, walletSignsPermits } from './permit.js';
+import { defineFlow } from './defineFlow.js';
 import { VOTE_GAS_HEADROOM } from './governance.js';
-import { allocationArgs } from '../allocationArgs.js';
+import { allocationArgs } from './allocationArgs.js';
 import type {
 	StakeLqtyRequest,
 	UnstakeLqtyRequest,
 	ClaimStakingRewardsRequest,
 	TxStepDefinition
-} from '../types.js';
+} from './types.js';
 import type { Address, UserAllocation } from '#lib/types/index.js';
 import {
 	calculateUnstakingStrategy,

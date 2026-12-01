@@ -31,7 +31,7 @@ vi.mock('#lib/internals/legacy/positions.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/legacy/positions.js')>()),
 	readLegacyClose: async () => closeState
 }));
-vi.mock('#lib/transactions/write.js', async () => {
+vi.mock('#lib/internals/flows/write.js', async () => {
 	const { encodingSendChecked } = await import('../mocks/realAbis.js');
 	return {
 		sendChecked: encodingSendChecked(
@@ -46,9 +46,9 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 	readContracts: async () => reads
 }));
 
-const flows = await import('#lib/transactions/flows/legacy.js');
-const { VOTE_GAS_HEADROOM } = await import('#lib/transactions/flows/governance.js');
-const { describeFlowStartError } = await import('#lib/transactions/startError.js');
+const flows = await import('#lib/internals/flows/legacy.js');
+const { VOTE_GAS_HEADROOM } = await import('#lib/internals/flows/governance.js');
+const { describeFlowStartError } = await import('#lib/internals/flows/startError.js');
 
 function trove(extra: Partial<LegacyTrove>): LegacyTrove {
 	return {

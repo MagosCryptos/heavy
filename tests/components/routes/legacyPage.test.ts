@@ -83,8 +83,8 @@ beforeEach(async () => {
 	enabled = true;
 	startFlow = vi.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue(true);
 	vi.doMock('#lib/state/index.js', () => ({ wallet, legacy }) satisfies StateMock);
-	vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
-		...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+	vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
+		...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
 		txContext: { startFlow: (...args: unknown[]) => startFlow(...args) }
 	}));
 	vi.doMock('#lib/internals/web3/env.js', async (importOriginal) => ({

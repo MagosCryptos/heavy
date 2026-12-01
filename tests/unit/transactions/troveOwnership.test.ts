@@ -127,7 +127,7 @@ describe('trove ownership', () => {
 			{
 				name: 'adjustTrove',
 				run: async () => {
-					const { adjustTroveFlow } = await import('#lib/transactions/flows/adjustTrove.js');
+					const { adjustTroveFlow } = await import('#lib/internals/flows/adjustTrove.js');
 					return adjustTroveFlow.getSteps({
 						...base,
 						flowId: 'adjustTrove',
@@ -140,14 +140,14 @@ describe('trove ownership', () => {
 			{
 				name: 'closeTrove',
 				run: async () => {
-					const { closeTroveFlow } = await import('#lib/transactions/flows/closeTrove.js');
+					const { closeTroveFlow } = await import('#lib/internals/flows/closeTrove.js');
 					return closeTroveFlow.getSteps({ ...base, flowId: 'closeTrove' });
 				}
 			},
 			{
 				name: 'adjustInterestRate',
 				run: async () => {
-					const { adjustInterestRateFlow } = await import('#lib/transactions/flows/adjustRate.js');
+					const { adjustInterestRateFlow } = await import('#lib/internals/flows/adjustRate.js');
 					return adjustInterestRateFlow.getSteps({
 						...base,
 						flowId: 'adjustInterestRate',
@@ -158,8 +158,7 @@ describe('trove ownership', () => {
 			{
 				name: 'setBatchManager',
 				run: async () => {
-					const { setBatchManagerFlow } =
-						await import('#lib/transactions/flows/batchDelegation.js');
+					const { setBatchManagerFlow } = await import('#lib/internals/flows/batchDelegation.js');
 					return setBatchManagerFlow.getSteps({
 						...base,
 						flowId: 'setBatchManager',
@@ -171,7 +170,7 @@ describe('trove ownership', () => {
 				name: 'switchBatchManager',
 				run: async () => {
 					const { switchBatchManagerFlow } =
-						await import('#lib/transactions/flows/batchDelegation.js');
+						await import('#lib/internals/flows/batchDelegation.js');
 					return switchBatchManagerFlow.getSteps({
 						...base,
 						flowId: 'switchBatchManager',
@@ -184,8 +183,7 @@ describe('trove ownership', () => {
 			{
 				name: 'removeFromBatch',
 				run: async () => {
-					const { removeFromBatchFlow } =
-						await import('#lib/transactions/flows/batchDelegation.js');
+					const { removeFromBatchFlow } = await import('#lib/internals/flows/batchDelegation.js');
 					return removeFromBatchFlow.getSteps({
 						...base,
 						flowId: 'removeFromBatch',
@@ -196,7 +194,7 @@ describe('trove ownership', () => {
 			{
 				name: 'updateLeverage',
 				run: async () => {
-					const { updateLeverageFlow } = await import('#lib/transactions/flows/leverage.js');
+					const { updateLeverageFlow } = await import('#lib/internals/flows/leverage.js');
 					return updateLeverageFlow.getSteps({
 						...base,
 						flowId: 'updateLeverage',
@@ -210,7 +208,7 @@ describe('trove ownership', () => {
 			{
 				name: 'closeLeverage',
 				run: async () => {
-					const { closeLeverageFlow } = await import('#lib/transactions/flows/leverage.js');
+					const { closeLeverageFlow } = await import('#lib/internals/flows/leverage.js');
 					return closeLeverageFlow.getSteps({
 						...base,
 						flowId: 'closeLeverage',
@@ -252,7 +250,7 @@ describe('trove ownership', () => {
 
 		it("builds the steps, from the request it was given, for the signer's trove", async () => {
 			stubReads(OWNER);
-			const { defineFlow } = await import('#lib/transactions/defineFlow.js');
+			const { defineFlow } = await import('#lib/internals/flows/defineFlow.js');
 			const flow = defineFlow({ ...spec, ownTrove: true });
 
 			await expect(flow.getSteps(close)).resolves.toBe(steps);
@@ -262,7 +260,7 @@ describe('trove ownership', () => {
 
 		it("reads the owner of the request's trove from its branch", async () => {
 			stubReads(OWNER);
-			const { defineFlow } = await import('#lib/transactions/defineFlow.js');
+			const { defineFlow } = await import('#lib/internals/flows/defineFlow.js');
 
 			await defineFlow({ ...spec, ownTrove: true }).getSteps(close);
 
@@ -278,7 +276,7 @@ describe('trove ownership', () => {
 
 		it("builds nothing for another account's trove", async () => {
 			stubReads(STRANGER);
-			const { defineFlow } = await import('#lib/transactions/defineFlow.js');
+			const { defineFlow } = await import('#lib/internals/flows/defineFlow.js');
 			const { TROVE_NOT_OWNED_MESSAGE } = await import('#lib/internals/troves/troveData.js');
 
 			await expect(defineFlow({ ...spec, ownTrove: true }).getSteps(close)).rejects.toThrow(
@@ -290,7 +288,7 @@ describe('trove ownership', () => {
 
 		it('reads no owner for a flow that names no trove', async () => {
 			stubReads(STRANGER);
-			const { defineFlow } = await import('#lib/transactions/defineFlow.js');
+			const { defineFlow } = await import('#lib/internals/flows/defineFlow.js');
 			const claim = { flowId: 'earnClaim' as const, account: OWNER, branchId: 0 as BranchId };
 
 			await expect(defineFlow({ ...spec, getSteps }).getSteps(claim)).resolves.toBe(steps);
@@ -301,7 +299,7 @@ describe('trove ownership', () => {
 
 	describe('describeFlowStartError', () => {
 		it('explains an ownership mismatch instead of wrapping it', async () => {
-			const { describeFlowStartError } = await import('#lib/transactions/startError.js');
+			const { describeFlowStartError } = await import('#lib/internals/flows/startError.js');
 			const { TROVE_NOT_OWNED_MESSAGE } = await import('#lib/internals/troves/troveData.js');
 
 			const message = describeFlowStartError(new Error(TROVE_NOT_OWNED_MESSAGE));

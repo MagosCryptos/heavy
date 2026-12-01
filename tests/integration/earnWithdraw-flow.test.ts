@@ -5,7 +5,7 @@ import type {
 	EarnClaimRequest,
 	EarnClaimCollRequest,
 	EarnCompoundRequest
-} from '#lib/transactions/types.js';
+} from '#lib/internals/flows/types.js';
 import type { BranchId } from '#lib/types/index.js';
 
 vi.mock('@wagmi/core', async () => {
@@ -36,7 +36,7 @@ describe('Earn withdraw / claim / recovery flows', () => {
 
 	describe('withdraw', () => {
 		it('passes claimRewards=true through to withdrawFromSP', async () => {
-			const { getEarnWithdrawSteps } = await import('#lib/transactions/flows/earnWithdraw.js');
+			const { getEarnWithdrawSteps } = await import('#lib/internals/flows/earnWithdraw.js');
 			const request: EarnWithdrawRequest = {
 				flowId: 'earnWithdraw',
 				account: ACCOUNT,
@@ -54,7 +54,7 @@ describe('Earn withdraw / claim / recovery flows', () => {
 		});
 
 		it('passes claimRewards=false through to withdrawFromSP', async () => {
-			const { getEarnWithdrawSteps } = await import('#lib/transactions/flows/earnWithdraw.js');
+			const { getEarnWithdrawSteps } = await import('#lib/internals/flows/earnWithdraw.js');
 			const request: EarnWithdrawRequest = {
 				flowId: 'earnWithdraw',
 				account: ACCOUNT,
@@ -72,7 +72,7 @@ describe('Earn withdraw / claim / recovery flows', () => {
 		});
 
 		it('labels the step by whether rewards are claimed', async () => {
-			const { getEarnWithdrawSteps } = await import('#lib/transactions/flows/earnWithdraw.js');
+			const { getEarnWithdrawSteps } = await import('#lib/internals/flows/earnWithdraw.js');
 			const base = {
 				flowId: 'earnWithdraw' as const,
 				account: ACCOUNT,
@@ -88,7 +88,7 @@ describe('Earn withdraw / claim / recovery flows', () => {
 
 	describe('claim (active deposit)', () => {
 		it('claims via withdrawFromSP(0, true)', async () => {
-			const { getEarnClaimSteps } = await import('#lib/transactions/flows/earnWithdraw.js');
+			const { getEarnClaimSteps } = await import('#lib/internals/flows/earnWithdraw.js');
 			const request: EarnClaimRequest = {
 				flowId: 'earnClaim',
 				account: ACCOUNT,
@@ -106,7 +106,7 @@ describe('Earn withdraw / claim / recovery flows', () => {
 
 	describe('claim collateral (no deposit left)', () => {
 		it('recovers stashed collateral via claimAllCollGains()', async () => {
-			const { getEarnClaimCollSteps } = await import('#lib/transactions/flows/earnWithdraw.js');
+			const { getEarnClaimCollSteps } = await import('#lib/internals/flows/earnWithdraw.js');
 			const request: EarnClaimCollRequest = {
 				flowId: 'earnClaimColl',
 				account: ACCOUNT,
@@ -127,7 +127,7 @@ describe('Earn withdraw / claim / recovery flows', () => {
 
 	describe('compound (regression: must not claim collateral)', () => {
 		it('compounds via withdrawFromSP(0, false)', async () => {
-			const { getEarnCompoundSteps } = await import('#lib/transactions/flows/earnWithdraw.js');
+			const { getEarnCompoundSteps } = await import('#lib/internals/flows/earnWithdraw.js');
 			const request: EarnCompoundRequest = {
 				flowId: 'earnCompound',
 				account: ACCOUNT,

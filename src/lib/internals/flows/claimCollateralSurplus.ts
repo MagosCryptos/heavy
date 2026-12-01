@@ -2,9 +2,9 @@
 
 import { getBranchContract } from '#lib/internals/web3/index.js';
 import { getBranch } from '#lib/internals/web3/env.js';
-import { sendChecked } from '../write.js';
-import { defineFlow } from '../defineFlow.js';
-import type { ClaimCollateralSurplusRequest, TxStepDefinition } from '../types.js';
+import { sendChecked } from './write.js';
+import { defineFlow } from './defineFlow.js';
+import type { ClaimCollateralSurplusRequest, TxStepDefinition } from './types.js';
 
 /**
  * Build steps for claiming collateral surplus

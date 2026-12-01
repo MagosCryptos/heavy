@@ -5,7 +5,7 @@
 // one is shown.
 
 import type { Address } from '#lib/types/index.js';
-import type { RedeemBoldRequest } from '#lib/transactions/index.js';
+import type { RedeemBoldRequest } from '#lib/state/transactions/index.js';
 import { wallet } from '#lib/state/index.js';
 import {
 	REDEMPTION_MAX_ITERATIONS_PER_COLL,

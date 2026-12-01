@@ -7,7 +7,7 @@
 	import { getLoanContext } from '../+layout.svelte';
 	import { AdjustLoanForm } from '#lib/state/loans/adjustLoan.svelte.js';
 	import { batchCollateralRatioMessage } from '#lib/state/loans/positionChecks.js';
-	import { txContext, FlowAction, adjustTroveFlow } from '#lib/transactions/index.js';
+	import { txContext, FlowAction, adjustTroveFlow } from '#lib/state/transactions/index.js';
 
 	const loanContext = getLoanContext();
 	const form = new AdjustLoanForm(() => loanContext);

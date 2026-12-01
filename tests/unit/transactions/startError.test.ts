@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { describeFlowStartError } from '#lib/transactions/startError.js';
+import { describeFlowStartError } from '#lib/internals/flows/startError.js';
 import {
 	SAFE_CHECK_FAILED_MESSAGE,
 	SAFE_UNSUPPORTED_MESSAGE

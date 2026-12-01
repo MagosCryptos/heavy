@@ -125,8 +125,8 @@ describe('stake claim page', () => {
 		'reads the rewards again once the claim is confirmed',
 		async () => {
 			const startFlow = vi.fn().mockResolvedValue(true);
-			vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
-				...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+			vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
+				...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
 				txContext: { startFlow, isOpen: false, flow: null }
 			}));
 			const target = await mountPage();
@@ -153,8 +153,8 @@ describe('stake claim page', () => {
 	// start a second flow
 	describe('starting the flow', () => {
 		async function ready(startFlow: ReturnType<typeof vi.fn>) {
-			vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
-				...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+			vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
+				...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
 				txContext: { startFlow, isOpen: false, flow: null }
 			}));
 			reads.getPendingLUSDGain = WAD;

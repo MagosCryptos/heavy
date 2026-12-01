@@ -7,7 +7,7 @@
 import { formatEther, maxUint256, parseEther } from 'viem';
 import { prices, wallet } from '#lib/state/index.js';
 import type { Address, CollateralSymbol } from '#lib/types/index.js';
-import type { AdjustTroveRequest } from '#lib/transactions/index.js';
+import type { AdjustTroveRequest } from '#lib/state/transactions/index.js';
 import {
 	INVALID_NUMBER_MESSAGE,
 	isInvalidNumber,

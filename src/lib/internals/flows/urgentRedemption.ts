@@ -6,9 +6,9 @@
 // slippage protection.
 
 import { getBranchContract } from '#lib/internals/web3/index.js';
-import { sendChecked } from '../write.js';
-import { defineFlow } from '../defineFlow.js';
-import type { UrgentRedemptionRequest, TxStepDefinition } from '../types.js';
+import { sendChecked } from './write.js';
+import { defineFlow } from './defineFlow.js';
+import type { UrgentRedemptionRequest, TxStepDefinition } from './types.js';
 
 /**
  * Build steps for an urgent redemption

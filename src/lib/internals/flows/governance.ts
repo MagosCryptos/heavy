@@ -1,9 +1,9 @@
 import type { Address } from '#lib/types/index.js';
-import { defineFlow } from '../defineFlow.js';
-import { allocationArgs } from '../allocationArgs.js';
-import type { AllocateVotingPowerRequest, ClaimBribesRequest, TxStepDefinition } from '../types.js';
+import { defineFlow } from './defineFlow.js';
+import { allocationArgs } from './allocationArgs.js';
+import type { AllocateVotingPowerRequest, ClaimBribesRequest, TxStepDefinition } from './types.js';
 import { getProtocolContract } from '#lib/internals/web3/index.js';
-import { sendChecked } from '../write.js';
+import { sendChecked } from './write.js';
 import { BribeInitiative } from '#lib/internals/abi/index.js';
 import { readInitiativeCandidates } from '#lib/internals/governance/readers.js';
 import { readUserAllocations } from '#lib/internals/governance/userState.js';

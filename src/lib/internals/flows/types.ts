@@ -3,7 +3,7 @@
 import type { Address, BranchId, InitiativeAllocation } from '#lib/types/index.js';
 import type { FlowDefinition } from '#lib/web3state/index.js';
 import type { Path } from '$app/types';
-import type { LegacyBranchId } from '../../config/legacy.js';
+import type { LegacyBranchId } from '../../../config/legacy.js';
 
 // What the modal shows and what a flow is made of are the web3state layer's
 // (`web3state/web3Flow.svelte.ts`), under the names the app has for them

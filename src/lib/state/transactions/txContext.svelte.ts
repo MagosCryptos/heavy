@@ -10,12 +10,13 @@ import {
 	readWaitingTransactionCount,
 	noteMinedTransaction
 } from '#lib/internals/web3/index.js';
-import { wallet, waitingTransactions } from '#lib/state/index.js';
+import { wallet } from '../account/wallet.svelte.js';
+import { waitingTransactions } from '../account/waitingTransactions.svelte.js';
 import { Web3Flow } from '#lib/web3state/index.js';
-import type { TxRequest } from './types.js';
-import { isSimulationRevert } from './write.js';
-import { describeTxError } from './errors.js';
-import { safeDeferral } from './safeDeferral.js';
+import type { TxRequest } from '#lib/internals/flows/types.js';
+import { isSimulationRevert } from '#lib/internals/flows/write.js';
+import { describeTxError } from '#lib/internals/flows/errors.js';
+import { safeDeferral } from '#lib/internals/flows/safeDeferral.js';
 
 export const txContext = new Web3Flow<TxRequest>({
 	wagmi: wagmiConfig,

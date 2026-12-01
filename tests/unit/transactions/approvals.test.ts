@@ -22,7 +22,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 }));
 
 // Import after mocks
-import { approvalSteps } from '#lib/transactions/approvals.js';
+import { approvalSteps } from '#lib/internals/flows/approvals.js';
 
 const ACCOUNT = contractAddress('Account');
 // What the calls name, valid addresses since the write is encoded

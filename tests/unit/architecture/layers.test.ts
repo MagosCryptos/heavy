@@ -64,8 +64,21 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'web3state',
 		'types'
 	],
+	// What sends: the flows, and what builds, simulates and words a step
+	'internals/flows': [
+		'internals/abi',
+		'internals/governance',
+		'internals/legacy',
+		'internals/protocol',
+		'internals/sbold',
+		'internals/troves',
+		'internals/web3',
+		'web3state',
+		'types'
+	],
 	state: [
 		'internals/earn',
+		'internals/flows',
 		'internals/governance',
 		'internals/graphql',
 		'internals/legacy',
@@ -77,20 +90,9 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'types',
 		'utils'
 	],
-	transactions: [
-		'internals/abi',
-		'internals/governance',
-		'internals/legacy',
-		'internals/protocol',
-		'internals/sbold',
-		'internals/troves',
-		'internals/web3',
-		'web3state',
-		'state',
-		'types'
-	],
 	'state (models)': [
 		'internals/earn',
+		'internals/flows',
 		'internals/governance',
 		'internals/legacy',
 		'internals/leverage',
@@ -101,13 +103,12 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'internals/web3',
 		'web3state',
 		'state',
-		'transactions',
 		'types',
 		'utils'
 	],
 	// The UI draws with state objects, models and flows, and with no `internals/<name>`;
 	// a component's own value is a Web3Value
-	components: ['web3state', 'state', 'state (models)', 'transactions', 'types', 'utils']
+	components: ['web3state', 'state', 'state (models)', 'types', 'utils']
 };
 
 const LIB = 'src/lib';

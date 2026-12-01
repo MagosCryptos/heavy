@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import type { AllocateVotingPowerRequest } from '#lib/transactions/types.js';
+import type { AllocateVotingPowerRequest } from '#lib/internals/flows/types.js';
 import type { Address } from '#lib/types/index.js';
 import { encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
@@ -106,7 +106,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 	});
 
 	async function executeAllocate(overrides: Partial<AllocateVotingPowerRequest> = {}) {
-		const { getAllocateVotingPowerSteps } = await import('#lib/transactions/flows/governance.js');
+		const { getAllocateVotingPowerSteps } = await import('#lib/internals/flows/governance.js');
 		const request: AllocateVotingPowerRequest = {
 			flowId: 'allocateVotingPower',
 			account: MOCK_ACCOUNT,
@@ -190,7 +190,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 	it('aborts when remote sources are down instead of risking an incomplete reset list', async () => {
 		mockSubgraph({ fail: true });
 
-		const { getAllocateVotingPowerSteps } = await import('#lib/transactions/flows/governance.js');
+		const { getAllocateVotingPowerSteps } = await import('#lib/internals/flows/governance.js');
 		const steps = await getAllocateVotingPowerSteps({
 			flowId: 'allocateVotingPower',
 			account: MOCK_ACCOUNT,
@@ -288,7 +288,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 		mockSubgraph({ globalInitiatives: [INIT_A] });
 		mockReadContracts.mockRejectedValueOnce(new Error('rpc down'));
 
-		const { getAllocateVotingPowerSteps } = await import('#lib/transactions/flows/governance.js');
+		const { getAllocateVotingPowerSteps } = await import('#lib/internals/flows/governance.js');
 		const steps = await getAllocateVotingPowerSteps({
 			flowId: 'allocateVotingPower',
 			account: MOCK_ACCOUNT,

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import type { OpenBorrowRequest } from '#lib/transactions/types.js';
+import type { OpenBorrowRequest } from '#lib/internals/flows/types.js';
 import type { BranchId } from '#lib/types/index.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
@@ -74,7 +74,7 @@ describe('OpenBorrow Flow Integration', () => {
 			};
 
 			it('returns single step without approval for ETH', async () => {
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(ethRequest);
 
@@ -84,7 +84,7 @@ describe('OpenBorrow Flow Integration', () => {
 			});
 
 			it('does not check allowance for ETH', async () => {
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				await getOpenBorrowSteps(ethRequest);
 
@@ -114,7 +114,7 @@ describe('OpenBorrow Flow Integration', () => {
 				// Mock low allowance
 				mockReadContract.mockResolvedValue(0n);
 
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
 
@@ -129,7 +129,7 @@ describe('OpenBorrow Flow Integration', () => {
 				// Mock sufficient allowance
 				mockReadContract.mockResolvedValue(2000000000000000000n); // More than collateralAmount
 
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
 
@@ -140,7 +140,7 @@ describe('OpenBorrow Flow Integration', () => {
 			it('checks collateral allowance against the LST zapper', async () => {
 				mockReadContract.mockResolvedValue(0n);
 
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				await getOpenBorrowSteps(wstethRequest);
 
@@ -172,7 +172,7 @@ describe('OpenBorrow Flow Integration', () => {
 			it('returns approval step when allowance is insufficient', async () => {
 				mockReadContract.mockResolvedValue(0n);
 
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(rethRequest);
 
@@ -186,7 +186,7 @@ describe('OpenBorrow Flow Integration', () => {
 				// Exact match should NOT need approval
 				mockReadContract.mockResolvedValue(1000000000000000000n);
 
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(rethRequest);
 
@@ -217,7 +217,7 @@ describe('OpenBorrow Flow Integration', () => {
 			});
 
 			it('executes openTrove via Zapper with raw ETH', async () => {
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(ethRequest);
 				const result = await steps[0]!.execute();
@@ -227,7 +227,7 @@ describe('OpenBorrow Flow Integration', () => {
 			});
 
 			it('calls writeContract with correct Zapper function', async () => {
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(ethRequest);
 				await steps[0]!.execute();
@@ -241,7 +241,7 @@ describe('OpenBorrow Flow Integration', () => {
 			});
 
 			it('includes ETH gas compensation in value', async () => {
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(ethRequest);
 				await steps[0]!.execute();
@@ -258,7 +258,7 @@ describe('OpenBorrow Flow Integration', () => {
 			});
 
 			it('passes correct parameters to Zapper', async () => {
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(ethRequest);
 				await steps[0]!.execute();
@@ -277,7 +277,7 @@ describe('OpenBorrow Flow Integration', () => {
 			// Opened with no add manager, remove manager or receiver: BorrowerOperations
 			// then lets anyone add collateral or repay, and pays out to the owner
 			it('sets no manager and no receiver, and joins no batch', async () => {
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(ethRequest);
 				await steps[0]!.execute();
@@ -292,7 +292,7 @@ describe('OpenBorrow Flow Integration', () => {
 
 			// The protocol requires a zero rate when the batch's rate applies
 			it('joins the batch manager asked for, at no rate of its own', async () => {
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 				const manager = '0x00000000000000000000000000000000000000aa' as const;
 
 				// The hints are looked up at the batch's own rate, which is read first
@@ -338,7 +338,7 @@ describe('OpenBorrow Flow Integration', () => {
 				// An account holding (or having closed) a trove at index 0 would
 				// revert with TroveExists there
 				mockFindFreeOwnerIndex.mockResolvedValue(3);
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(ethRequest);
 				await steps[0]!.execute();
@@ -353,7 +353,7 @@ describe('OpenBorrow Flow Integration', () => {
 			] as const)(
 				'looks up indexes on the zapper that opens it (branch %i)',
 				async (branchId, zapper) => {
-					const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+					const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 					const steps = await getOpenBorrowSteps({ ...ethRequest, branchId });
 					await steps[steps.length - 1]!.execute();
@@ -384,7 +384,7 @@ describe('OpenBorrow Flow Integration', () => {
 			});
 
 			it('executes openTrove via the LST zapper', async () => {
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
 				const result = await steps[0]!.execute();
@@ -393,7 +393,7 @@ describe('OpenBorrow Flow Integration', () => {
 			});
 
 			it('calls openTroveWithRawETH on the LST zapper', async () => {
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
 				await steps[0]!.execute();
@@ -407,7 +407,7 @@ describe('OpenBorrow Flow Integration', () => {
 			});
 
 			it('sends only the ETH gas compensation as value for LST', async () => {
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
 				await steps[0]!.execute();
@@ -420,7 +420,7 @@ describe('OpenBorrow Flow Integration', () => {
 			});
 
 			it('passes collateral amount in the struct for LST', async () => {
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
 				await steps[0]!.execute();
@@ -433,7 +433,7 @@ describe('OpenBorrow Flow Integration', () => {
 			});
 
 			it('sets no manager and no receiver, and joins no batch', async () => {
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
 				await steps[0]!.execute();
@@ -447,7 +447,7 @@ describe('OpenBorrow Flow Integration', () => {
 			});
 
 			it('joins the batch manager asked for, at no rate of its own', async () => {
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 				const manager = '0x00000000000000000000000000000000000000aa' as const;
 
 				mockReadContract
@@ -485,7 +485,7 @@ describe('OpenBorrow Flow Integration', () => {
 			});
 
 			it('approval step executes approve on collateral token', async () => {
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
 				expect(steps[0]!.id).toBe('approve');
@@ -501,7 +501,7 @@ describe('OpenBorrow Flow Integration', () => {
 			});
 
 			it('submits the approval without waiting for a receipt', async () => {
-				const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+				const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
 
@@ -532,7 +532,7 @@ describe('OpenBorrow Flow Integration', () => {
 				.mockResolvedValueOnce([123n]) // getApproxHint
 				.mockResolvedValueOnce([50n, 75n]); // findInsertPosition
 
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(ethRequest);
 			await steps[0]!.execute();
@@ -551,7 +551,7 @@ describe('OpenBorrow Flow Integration', () => {
 				.mockResolvedValueOnce([123n]) // getApproxHint
 				.mockResolvedValueOnce([50n, 75n]); // findInsertPosition
 
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(ethRequest);
 			await steps[0]!.execute();
@@ -574,7 +574,7 @@ describe('OpenBorrow Flow Integration', () => {
 				.mockResolvedValueOnce([123n]) // getApproxHint
 				.mockResolvedValueOnce([50n, 75n]); // findInsertPosition
 
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(ethRequest);
 			await steps[0]!.execute();
@@ -597,7 +597,7 @@ describe('OpenBorrow Flow Integration', () => {
 				.mockResolvedValueOnce([123n]) // getApproxHint
 				.mockResolvedValueOnce([upperHint, lowerHint]); // findInsertPosition
 
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(ethRequest);
 			await steps[0]!.execute();
@@ -621,7 +621,7 @@ describe('OpenBorrow Flow Integration', () => {
 		};
 
 		it('returns correct title', async () => {
-			const { openBorrowFlow } = await import('#lib/transactions/flows/openBorrow.js');
+			const { openBorrowFlow } = await import('#lib/internals/flows/openBorrow.js');
 
 			const flowDef = openBorrowFlow;
 
@@ -629,7 +629,7 @@ describe('OpenBorrow Flow Integration', () => {
 		});
 
 		it('returns correct success message for ETH', async () => {
-			const { openBorrowFlow } = await import('#lib/transactions/flows/openBorrow.js');
+			const { openBorrowFlow } = await import('#lib/internals/flows/openBorrow.js');
 
 			expect(openBorrowFlow.getSuccessMessage(ethRequest)).toBe(
 				'Successfully opened a ETH borrow position'
@@ -637,7 +637,7 @@ describe('OpenBorrow Flow Integration', () => {
 		});
 
 		it('returns correct success message for WSTETH', async () => {
-			const { openBorrowFlow } = await import('#lib/transactions/flows/openBorrow.js');
+			const { openBorrowFlow } = await import('#lib/internals/flows/openBorrow.js');
 
 			const wstethRequest = { ...ethRequest, branchId: 1 as BranchId };
 
@@ -647,7 +647,7 @@ describe('OpenBorrow Flow Integration', () => {
 		});
 
 		it('returns correct success message for RETH', async () => {
-			const { openBorrowFlow } = await import('#lib/transactions/flows/openBorrow.js');
+			const { openBorrowFlow } = await import('#lib/internals/flows/openBorrow.js');
 
 			const rethRequest = { ...ethRequest, branchId: 2 as BranchId };
 
@@ -657,7 +657,7 @@ describe('OpenBorrow Flow Integration', () => {
 		});
 
 		it('returns correct back link for ETH', async () => {
-			const { openBorrowFlow } = await import('#lib/transactions/flows/openBorrow.js');
+			const { openBorrowFlow } = await import('#lib/internals/flows/openBorrow.js');
 
 			const backLink = openBorrowFlow.getBackLink(ethRequest);
 
@@ -666,7 +666,7 @@ describe('OpenBorrow Flow Integration', () => {
 		});
 
 		it('returns correct back link for WSTETH', async () => {
-			const { openBorrowFlow } = await import('#lib/transactions/flows/openBorrow.js');
+			const { openBorrowFlow } = await import('#lib/internals/flows/openBorrow.js');
 
 			const wstethRequest = { ...ethRequest, branchId: 1 as BranchId };
 			const backLink = openBorrowFlow.getBackLink(wstethRequest);
@@ -675,7 +675,7 @@ describe('OpenBorrow Flow Integration', () => {
 		});
 
 		it('returns correct success link', async () => {
-			const { openBorrowFlow } = await import('#lib/transactions/flows/openBorrow.js');
+			const { openBorrowFlow } = await import('#lib/internals/flows/openBorrow.js');
 
 			const successLink = openBorrowFlow.getSuccessLink(ethRequest);
 
@@ -703,7 +703,7 @@ describe('OpenBorrow Flow Integration', () => {
 
 			mockWriteContract.mockRejectedValue(new Error('User rejected transaction'));
 
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(ethRequest);
 
@@ -713,7 +713,7 @@ describe('OpenBorrow Flow Integration', () => {
 		it('throws when hint calculation fails', async () => {
 			mockReadContract.mockRejectedValue(new Error('RPC error'));
 
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(ethRequest);
 
@@ -723,7 +723,7 @@ describe('OpenBorrow Flow Integration', () => {
 		it('throws when allowance check fails for LST', async () => {
 			mockReadContract.mockRejectedValue(new Error('Network error'));
 
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const wstethRequest = { ...ethRequest, branchId: 1 as BranchId };
 
@@ -735,7 +735,7 @@ describe('OpenBorrow Flow Integration', () => {
 			mockReadContract.mockResolvedValue(0n);
 			mockWriteContract.mockRejectedValue(new Error('Approval denied'));
 
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const wstethRequest = { ...ethRequest, branchId: 1 as BranchId };
 			const steps = await getOpenBorrowSteps(wstethRequest);
@@ -767,7 +767,7 @@ describe('OpenBorrow Flow Integration', () => {
 				.mockResolvedValueOnce([123n])
 				.mockResolvedValueOnce([50n, 75n]);
 
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(request);
 			await steps[0]!.execute();
@@ -798,7 +798,7 @@ describe('OpenBorrow Flow Integration', () => {
 			// Insufficient allowance
 			mockReadContract.mockResolvedValueOnce(0n);
 
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(request);
 
@@ -822,7 +822,7 @@ describe('OpenBorrow Flow Integration', () => {
 				.mockResolvedValueOnce([123n])
 				.mockResolvedValueOnce([50n, 75n]);
 
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(request);
 			await steps[0]!.execute();
@@ -847,7 +847,7 @@ describe('OpenBorrow Flow Integration', () => {
 				.mockResolvedValueOnce([123n])
 				.mockResolvedValueOnce([50n, 75n]);
 
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(request);
 			await steps[0]!.execute();
@@ -872,7 +872,7 @@ describe('OpenBorrow Flow Integration', () => {
 				.mockResolvedValueOnce([0n]) // getApproxHint
 				.mockResolvedValueOnce([0n, 0n]); // findInsertPosition
 
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(request);
 			await steps[0]!.execute();
@@ -922,7 +922,7 @@ describe('OpenBorrow Flow Integration', () => {
 					.mockResolvedValueOnce([123n])
 					.mockResolvedValueOnce([50n, 75n]);
 
-				const { openBorrowFlow } = await import('#lib/transactions/flows/openBorrow.js');
+				const { openBorrowFlow } = await import('#lib/internals/flows/openBorrow.js');
 
 				const request: OpenBorrowRequest = {
 					flowId: 'openBorrow',
@@ -954,7 +954,7 @@ describe('OpenBorrow Flow Integration', () => {
 			// 1 wei less than collateralAmount
 			mockReadContract.mockResolvedValue(999999999999999999n);
 
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(wstethRequest);
 
@@ -968,7 +968,7 @@ describe('OpenBorrow Flow Integration', () => {
 				115792089237316195423570985008687907853269984665640564039457584007913129639935n;
 			mockReadContract.mockResolvedValue(maxUint256);
 
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(wstethRequest);
 
@@ -996,7 +996,7 @@ describe('OpenBorrow Flow Integration', () => {
 		});
 
 		it('seeds the insertion hints with the batch’s rate, not the one on the form', async () => {
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 			const steps = await getOpenBorrowSteps({
 				flowId: 'openBorrow',
 				account: MOCK_ACCOUNT,
@@ -1017,7 +1017,7 @@ describe('OpenBorrow Flow Integration', () => {
 		});
 
 		it('passes the delegate as batchManager and forces annualInterestRate 0', async () => {
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const request: OpenBorrowRequest = {
 				flowId: 'openBorrow',
@@ -1039,7 +1039,7 @@ describe('OpenBorrow Flow Integration', () => {
 		});
 
 		it('uses zero batchManager and the manual rate when not delegating', async () => {
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const request: OpenBorrowRequest = {
 				flowId: 'openBorrow',

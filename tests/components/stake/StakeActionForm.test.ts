@@ -90,8 +90,8 @@ describe('StakeActionForm', () => {
 			}
 		}));
 
-		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
 			txContext: { startFlow: vi.fn().mockResolvedValue(true), isOpen: false, flow: null }
 		}));
 	});
@@ -148,7 +148,7 @@ describe('StakeActionForm', () => {
 				.querySelector('form')!
 				.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
-			const { txContext } = await import('#lib/transactions/index.js');
+			const { txContext } = await import('#lib/state/transactions/index.js');
 			const startFlow = vi.mocked(txContext.startFlow);
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 			await landFlow(startFlow.mock.calls[0]);
@@ -181,8 +181,8 @@ describe('StakeActionForm', () => {
 		const label = mode === 'stake' ? 'Stake LQTY' : 'Unstake LQTY';
 
 		async function ready(startFlow: ReturnType<typeof vi.fn>) {
-			vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
-				...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
+			vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
+				...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
 				txContext: { startFlow, isOpen: false, flow: null }
 			}));
 			const target = await mountForm(mode);
@@ -344,7 +344,7 @@ describe('StakeActionForm', () => {
 					.querySelector('form')!
 					.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
-				const { txContext } = await import('#lib/transactions/index.js');
+				const { txContext } = await import('#lib/state/transactions/index.js');
 				const startFlow = vi.mocked(txContext.startFlow);
 				await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 				expect(startFlow.mock.calls[0]![2]!.review).toEqual([
@@ -367,7 +367,7 @@ describe('StakeActionForm', () => {
 					.querySelector('form')!
 					.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
-				const { txContext } = await import('#lib/transactions/index.js');
+				const { txContext } = await import('#lib/state/transactions/index.js');
 				const startFlow = vi.mocked(txContext.startFlow);
 				await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 				expect(startFlow.mock.calls[0]![2]!.review).toBeUndefined();

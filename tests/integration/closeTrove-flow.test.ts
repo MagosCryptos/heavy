@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import type { CloseTroveRequest } from '#lib/transactions/types.js';
+import type { CloseTroveRequest } from '#lib/internals/flows/types.js';
 import type { BranchId } from '#lib/types/index.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
@@ -92,7 +92,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt)) // getLatestTroveData call
 					.mockResolvedValueOnce(mockDebt * 2n); // allowance (sufficient)
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				await getCloseTroveSteps(baseRequest);
 
@@ -111,7 +111,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(mockDebt * 2n);
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const request = { ...baseRequest, troveId: '99999999999' };
 				await getCloseTroveSteps(request);
@@ -130,7 +130,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt)) // Troves
 					.mockResolvedValueOnce(0n); // allowance (insufficient)
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(baseRequest);
 
@@ -154,7 +154,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(0n); // No allowance
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(baseRequest);
 
@@ -171,7 +171,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(mockDebt - 1n); // 1 wei short
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(baseRequest);
 
@@ -185,7 +185,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(approvalNeeded(mockDebt)); // Exactly debt + 10%
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(baseRequest);
 
@@ -199,7 +199,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(mockDebt); // exact debt, no headroom for accrued interest
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(baseRequest);
 
@@ -213,7 +213,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(mockDebt * 2n); // Double the debt
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(baseRequest);
 
@@ -229,7 +229,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(maxUint256);
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(baseRequest);
 
@@ -245,7 +245,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(0n);
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(baseRequest);
 
@@ -270,7 +270,7 @@ describe('CloseTrove Flow Integration', () => {
 			it.each([1, 2] as const)('closes LST branch %i with no BOLD approval', async (branchId) => {
 				mockReadContract.mockResolvedValue(0n);
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const steps = await getCloseTroveSteps({ ...baseRequest, branchId });
 
@@ -289,7 +289,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(mockDebt * 2n);
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const request: CloseTroveRequest = {
 					flowId: 'closeTrove',
@@ -311,7 +311,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(mockDebt * 2n);
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const request: CloseTroveRequest = {
 					flowId: 'closeTrove',
@@ -332,7 +332,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(mockDebt * 2n);
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const request: CloseTroveRequest = {
 					flowId: 'closeTrove',
@@ -364,7 +364,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(mockDebt * 2n);
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(ethRequest);
 				await steps[0]!.execute();
@@ -383,7 +383,7 @@ describe('CloseTrove Flow Integration', () => {
 				mockIsZapperTroveReceiver.mockResolvedValue(false);
 				mockReadContract.mockResolvedValueOnce(createMockTroveData(1000000000000000000000n));
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(ethRequest);
 				expect(steps.map((s) => s.id)).toEqual(['closeTrove']);
@@ -406,7 +406,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(mockDebt * 2n);
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(ethRequest);
 				await steps[0]!.execute();
@@ -421,7 +421,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(mockDebt * 2n);
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(ethRequest);
 				const result = await steps[0]!.execute();
@@ -437,7 +437,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(mockDebt * 2n);
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const request: CloseTroveRequest = {
 					flowId: 'closeTrove',
@@ -463,7 +463,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(mockDebt * 2n);
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const request: CloseTroveRequest = {
 					flowId: 'closeTrove',
@@ -489,7 +489,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(mockDebt * 2n);
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const request: CloseTroveRequest = {
 					flowId: 'closeTrove',
@@ -513,7 +513,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(0n); // No allowance
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const request: CloseTroveRequest = {
 					flowId: 'closeTrove',
@@ -541,7 +541,7 @@ describe('CloseTrove Flow Integration', () => {
 					.mockResolvedValueOnce(createMockTroveData(mockDebt))
 					.mockResolvedValueOnce(0n);
 
-				const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+				const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 				const request: CloseTroveRequest = {
 					flowId: 'closeTrove',
@@ -570,7 +570,7 @@ describe('CloseTrove Flow Integration', () => {
 		};
 
 		it('returns correct title', async () => {
-			const { closeTroveFlow } = await import('#lib/transactions/flows/closeTrove.js');
+			const { closeTroveFlow } = await import('#lib/internals/flows/closeTrove.js');
 
 			const flowDef = closeTroveFlow;
 
@@ -578,7 +578,7 @@ describe('CloseTrove Flow Integration', () => {
 		});
 
 		it('returns correct success message for ETH', async () => {
-			const { closeTroveFlow } = await import('#lib/transactions/flows/closeTrove.js');
+			const { closeTroveFlow } = await import('#lib/internals/flows/closeTrove.js');
 
 			expect(closeTroveFlow.getSuccessMessage(baseRequest)).toBe(
 				'Successfully closed your ETH position'
@@ -586,7 +586,7 @@ describe('CloseTrove Flow Integration', () => {
 		});
 
 		it('returns correct success message for WSTETH', async () => {
-			const { closeTroveFlow } = await import('#lib/transactions/flows/closeTrove.js');
+			const { closeTroveFlow } = await import('#lib/internals/flows/closeTrove.js');
 
 			const wstethRequest = { ...baseRequest, branchId: 1 as BranchId };
 
@@ -596,7 +596,7 @@ describe('CloseTrove Flow Integration', () => {
 		});
 
 		it('returns correct success message for RETH', async () => {
-			const { closeTroveFlow } = await import('#lib/transactions/flows/closeTrove.js');
+			const { closeTroveFlow } = await import('#lib/internals/flows/closeTrove.js');
 
 			const rethRequest = { ...baseRequest, branchId: 2 as BranchId };
 
@@ -606,7 +606,7 @@ describe('CloseTrove Flow Integration', () => {
 		});
 
 		it('returns correct back link', async () => {
-			const { closeTroveFlow } = await import('#lib/transactions/flows/closeTrove.js');
+			const { closeTroveFlow } = await import('#lib/internals/flows/closeTrove.js');
 
 			const backLink = closeTroveFlow.getBackLink(baseRequest);
 
@@ -616,7 +616,7 @@ describe('CloseTrove Flow Integration', () => {
 		});
 
 		it('returns correct success link', async () => {
-			const { closeTroveFlow } = await import('#lib/transactions/flows/closeTrove.js');
+			const { closeTroveFlow } = await import('#lib/internals/flows/closeTrove.js');
 
 			const successLink = closeTroveFlow.getSuccessLink(baseRequest);
 
@@ -636,7 +636,7 @@ describe('CloseTrove Flow Integration', () => {
 		it('throws when trove data fetch fails', async () => {
 			mockReadContract.mockRejectedValueOnce(new Error('RPC error'));
 
-			const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+			const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 			await expect(getCloseTroveSteps(baseRequest)).rejects.toThrow('RPC error');
 		});
@@ -647,7 +647,7 @@ describe('CloseTrove Flow Integration', () => {
 				.mockResolvedValueOnce(createMockTroveData(mockDebt))
 				.mockRejectedValueOnce(new Error('Network error'));
 
-			const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+			const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 			await expect(getCloseTroveSteps(baseRequest)).rejects.toThrow('Network error');
 		});
@@ -659,7 +659,7 @@ describe('CloseTrove Flow Integration', () => {
 				.mockResolvedValueOnce(0n);
 			mockWriteContract.mockRejectedValueOnce(new Error('User rejected'));
 
-			const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+			const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 			const steps = await getCloseTroveSteps(baseRequest);
 
@@ -673,7 +673,7 @@ describe('CloseTrove Flow Integration', () => {
 				.mockResolvedValueOnce(mockDebt * 2n); // Sufficient allowance
 			mockWriteContract.mockRejectedValueOnce(new Error('Transaction reverted'));
 
-			const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+			const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 			const steps = await getCloseTroveSteps(baseRequest);
 
@@ -689,7 +689,7 @@ describe('CloseTrove Flow Integration', () => {
 				.mockResolvedValueOnce(MOCK_TX_HASH) // Approval succeeds
 				.mockRejectedValueOnce(new Error('Close failed')); // Close fails
 
-			const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+			const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 			const steps = await getCloseTroveSteps(baseRequest);
 
@@ -717,7 +717,7 @@ describe('CloseTrove Flow Integration', () => {
 		it('handles zero debt trove', async () => {
 			mockReadContract.mockResolvedValueOnce(createMockTroveData(0n)).mockResolvedValueOnce(0n); // No allowance needed for 0 debt
 
-			const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+			const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 			const steps = await getCloseTroveSteps(baseRequest);
 
@@ -732,7 +732,7 @@ describe('CloseTrove Flow Integration', () => {
 				.mockResolvedValueOnce(createMockTroveData(largeDebt))
 				.mockResolvedValueOnce(0n);
 
-			const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+			const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 			const steps = await getCloseTroveSteps(baseRequest);
 
@@ -746,7 +746,7 @@ describe('CloseTrove Flow Integration', () => {
 				.mockResolvedValueOnce(createMockTroveData(mockDebt))
 				.mockResolvedValueOnce(mockDebt * 2n);
 
-			const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+			const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 			const request = {
 				...baseRequest,
@@ -766,7 +766,7 @@ describe('CloseTrove Flow Integration', () => {
 				.mockResolvedValueOnce(createMockTroveData(mockDebt))
 				.mockResolvedValueOnce(mockDebt * 2n);
 
-			const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+			const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 			const request: CloseTroveRequest = {
 				flowId: 'closeTrove',
@@ -792,7 +792,7 @@ describe('CloseTrove Flow Integration', () => {
 				.mockResolvedValueOnce(createMockTroveData(mockDebt))
 				.mockResolvedValueOnce(mockDebt * 2n);
 
-			const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+			const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 			const request: CloseTroveRequest = {
 				flowId: 'closeTrove',
@@ -818,7 +818,7 @@ describe('CloseTrove Flow Integration', () => {
 				.mockResolvedValueOnce(createMockTroveData(mockDebt))
 				.mockResolvedValueOnce(mockDebt * 2n);
 
-			const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+			const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 			const request: CloseTroveRequest = {
 				flowId: 'closeTrove',
@@ -844,7 +844,7 @@ describe('CloseTrove Flow Integration', () => {
 				.mockResolvedValueOnce(createMockTroveData(mockDebt))
 				.mockResolvedValueOnce(mockDebt * 2n);
 
-			const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+			const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 			// Should still read debt regardless of status
 			const steps = await getCloseTroveSteps(baseRequest);
@@ -858,7 +858,7 @@ describe('CloseTrove Flow Integration', () => {
 				.mockResolvedValueOnce(createMockTroveData(mockDebt))
 				.mockResolvedValueOnce(0n); // Insufficient allowance
 
-			const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+			const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 			await getCloseTroveSteps(baseRequest);
 
@@ -881,7 +881,7 @@ describe('CloseTrove Flow Integration', () => {
 				.mockResolvedValueOnce(createMockTroveData(specificDebt))
 				.mockResolvedValueOnce(0n);
 
-			const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+			const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 			const steps = await getCloseTroveSteps(baseRequest);
 			expect(steps[0]!.id).toBe('approveBold');
@@ -901,7 +901,7 @@ describe('CloseTrove Flow Integration', () => {
 				.mockResolvedValueOnce(createMockTroveData(exactDebt))
 				.mockResolvedValueOnce(approvalNeeded(exactDebt)); // Covers debt + 10%
 
-			const { getCloseTroveSteps } = await import('#lib/transactions/flows/closeTrove.js');
+			const { getCloseTroveSteps } = await import('#lib/internals/flows/closeTrove.js');
 
 			const steps = await getCloseTroveSteps(baseRequest);
 

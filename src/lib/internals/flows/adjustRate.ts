@@ -2,13 +2,13 @@
 
 import { getBranchContract } from '#lib/internals/web3/index.js';
 import { getBranch } from '#lib/internals/web3/env.js';
-import { sendChecked } from '../write.js';
+import { sendChecked } from './write.js';
 import { getTroveOperationHints } from '#lib/internals/troves/hints.js';
 import { predictAdjustInterestRateUpfrontFee } from '#lib/internals/troves/fees.js';
 import { withFeeHeadroom } from '#lib/internals/protocol/rules.js';
-import { defineFlow } from '../defineFlow.js';
-import type { AdjustInterestRateRequest, TxStepDefinition } from '../types.js';
-import { loanLink } from '../links.js';
+import { defineFlow } from './defineFlow.js';
+import type { AdjustInterestRateRequest, TxStepDefinition } from './types.js';
+import { loanLink } from './links.js';
 
 /**
  * Build steps for adjusting interest rate

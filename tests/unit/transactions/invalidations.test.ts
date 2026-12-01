@@ -19,7 +19,7 @@ vi.mock('#lib/internals/web3/index.js', async () => {
 	};
 });
 
-const flows = (await import('#lib/transactions/flows/index.js')) as unknown as Record<
+const flows = (await import('#lib/internals/flows/index.js')) as unknown as Record<
 	string,
 	{ invalidates: readonly DataTag[] } | undefined
 >;

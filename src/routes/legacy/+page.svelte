@@ -11,7 +11,7 @@
 		legacyEarnWithdrawFlow,
 		legacyUnstakeFlow,
 		type TxRequest
-	} from '#lib/transactions/index.js';
+	} from '#lib/state/transactions/index.js';
 	import { LEGACY, type LegacyBranchId } from '../../config/legacy.js';
 	import type { Address } from '#lib/types/index.js';
 

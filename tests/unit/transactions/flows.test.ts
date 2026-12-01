@@ -9,8 +9,8 @@ import type {
 	EarnCompoundRequest,
 	ClaimCollateralSurplusRequest,
 	TxRequest
-} from '#lib/transactions/types.js';
-import type { Flow } from '#lib/transactions/defineFlow.js';
+} from '#lib/internals/flows/types.js';
+import type { Flow } from '#lib/internals/flows/defineFlow.js';
 import type { BranchId } from '#lib/types/index.js';
 import { contractAddress } from '../../mocks/realAbis.js';
 
@@ -55,7 +55,7 @@ import {
 	closeLeverageFlow,
 	allocateVotingPowerFlow,
 	claimBribesFlow
-} from '#lib/transactions/flows/index.js';
+} from '#lib/internals/flows/index.js';
 
 describe('Transaction Flow Definitions', () => {
 	describe('openBorrowFlow', () => {
@@ -340,7 +340,7 @@ describe('governance flow success messages', () => {
 describe('Transaction Flow Steps', () => {
 	describe('OpenBorrow steps', () => {
 		it('creates step for ETH without approval', async () => {
-			const { getOpenBorrowSteps } = await import('#lib/transactions/flows/openBorrow.js');
+			const { getOpenBorrowSteps } = await import('#lib/internals/flows/openBorrow.js');
 
 			const request: OpenBorrowRequest = {
 				flowId: 'openBorrow',
@@ -368,7 +368,7 @@ describe('Transaction Flow Steps', () => {
 		it('deposits to the branch stability pool with no approval', async () => {
 			const { readContract } = await import('@wagmi/core');
 			vi.mocked(readContract).mockResolvedValue(0n);
-			const { getEarnDepositSteps } = await import('#lib/transactions/flows/earnDeposit.js');
+			const { getEarnDepositSteps } = await import('#lib/internals/flows/earnDeposit.js');
 
 			const request: EarnDepositRequest = {
 				flowId: 'earnDeposit',
@@ -395,7 +395,7 @@ describe('Transaction Flow Steps', () => {
 
 	describe('EarnWithdraw steps', () => {
 		it('creates withdraw step', async () => {
-			const { getEarnWithdrawSteps } = await import('#lib/transactions/flows/earnWithdraw.js');
+			const { getEarnWithdrawSteps } = await import('#lib/internals/flows/earnWithdraw.js');
 
 			const request: EarnWithdrawRequest = {
 				flowId: 'earnWithdraw',
@@ -413,7 +413,7 @@ describe('Transaction Flow Steps', () => {
 		});
 
 		it('creates claim step when using getEarnClaimSteps', async () => {
-			const { getEarnClaimSteps } = await import('#lib/transactions/flows/earnWithdraw.js');
+			const { getEarnClaimSteps } = await import('#lib/internals/flows/earnWithdraw.js');
 
 			const request = {
 				flowId: 'earnClaim' as const,
@@ -431,7 +431,7 @@ describe('Transaction Flow Steps', () => {
 
 	describe('EarnCompound steps', () => {
 		it('creates compound step', async () => {
-			const { getEarnCompoundSteps } = await import('#lib/transactions/flows/earnWithdraw.js');
+			const { getEarnCompoundSteps } = await import('#lib/internals/flows/earnWithdraw.js');
 
 			const request: EarnCompoundRequest = {
 				flowId: 'earnCompound',
@@ -450,7 +450,7 @@ describe('Transaction Flow Steps', () => {
 	describe('ClaimCollateralSurplus steps', () => {
 		it('creates claim surplus step', async () => {
 			const { getClaimCollateralSurplusSteps } =
-				await import('#lib/transactions/flows/claimCollateralSurplus.js');
+				await import('#lib/internals/flows/claimCollateralSurplus.js');
 
 			const request: ClaimCollateralSurplusRequest = {
 				flowId: 'claimCollateralSurplus',
@@ -468,7 +468,7 @@ describe('Transaction Flow Steps', () => {
 		it('claims via BorrowerOperations.claimCollateral(), not CollSurplusPool.claimColl', async () => {
 			vi.mocked(writeContract).mockClear();
 			const { getClaimCollateralSurplusSteps } =
-				await import('#lib/transactions/flows/claimCollateralSurplus.js');
+				await import('#lib/internals/flows/claimCollateralSurplus.js');
 
 			const request: ClaimCollateralSurplusRequest = {
 				flowId: 'claimCollateralSurplus',
@@ -493,7 +493,7 @@ describe('Transaction Flow Steps', () => {
 
 		it("claims from each branch's BorrowerOperations", async () => {
 			const { getClaimCollateralSurplusSteps } =
-				await import('#lib/transactions/flows/claimCollateralSurplus.js');
+				await import('#lib/internals/flows/claimCollateralSurplus.js');
 
 			for (const branchId of [0, 1, 2] as BranchId[]) {
 				const request: ClaimCollateralSurplusRequest = {
@@ -522,7 +522,7 @@ describe('Transaction Flow Steps', () => {
 
 		it("batches one initiative's epochs into a single ascending claimBribes call", async () => {
 			vi.mocked(writeContract).mockClear();
-			const { getClaimBribesSteps } = await import('#lib/transactions/flows/governance.js');
+			const { getClaimBribesSteps } = await import('#lib/internals/flows/governance.js');
 
 			// Deliberately out of order to prove the sort.
 			const steps = await getClaimBribesSteps({
@@ -558,7 +558,7 @@ describe('Transaction Flow Steps', () => {
 		});
 
 		it('emits one step per distinct initiative', async () => {
-			const { getClaimBribesSteps } = await import('#lib/transactions/flows/governance.js');
+			const { getClaimBribesSteps } = await import('#lib/internals/flows/governance.js');
 
 			const steps = await getClaimBribesSteps({
 				flowId: 'claimBribes',

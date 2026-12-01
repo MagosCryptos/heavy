@@ -2,7 +2,7 @@
 // start as the app does (`describeFlowStartError`)
 
 import { FlowAction as LayerFlowAction } from '#lib/web3state/index.js';
-import { describeFlowStartError } from './startError.js';
+import { describeFlowStartError } from '#lib/internals/flows/startError.js';
 
 export class FlowAction extends LayerFlowAction {
 	constructor() {

@@ -25,7 +25,11 @@
 	import { troves, wallet } from '#lib/state/index.js';
 	import { LoanScreen } from '#lib/state/loans/loanScreen.svelte.js';
 	import { namesLoanByTrove } from '#lib/state/loans/loanRoute.js';
-	import { txContext, claimCollateralSurplusFlow, FlowAction } from '#lib/transactions/index.js';
+	import {
+		txContext,
+		claimCollateralSurplusFlow,
+		FlowAction
+	} from '#lib/state/transactions/index.js';
 	import { getAddressExplorerUrl, getTroveNftExplorerUrl } from '#lib/state/deployment/explorer.js';
 	import { shortAddress } from '#lib/utils/format.js';
 	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';

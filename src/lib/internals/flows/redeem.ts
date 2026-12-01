@@ -6,10 +6,10 @@
 // materially worse terms than previewed.
 
 import { getProtocolContract } from '#lib/internals/web3/index.js';
-import { sendChecked } from '../write.js';
-import { approvalSteps } from '../approvals.js';
-import { defineFlow } from '../defineFlow.js';
-import type { RedeemBoldRequest, TxStepDefinition } from '../types.js';
+import { sendChecked } from './write.js';
+import { approvalSteps } from './approvals.js';
+import { defineFlow } from './defineFlow.js';
+import type { RedeemBoldRequest, TxStepDefinition } from './types.js';
 
 const ONE = 10n ** 18n;
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { decodeFunctionData } from 'viem';
 import { Governance as GovernanceAbi } from '../../src/lib/internals/abi/Governance.js';
-import type { UnstakeLqtyRequest } from '#lib/transactions/types.js';
+import type { UnstakeLqtyRequest } from '#lib/internals/flows/types.js';
 import type { Address } from '#lib/types/index.js';
 import { encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
@@ -127,7 +127,7 @@ describe('Unstake LQTY Flow Integration', () => {
 	});
 
 	async function executeUnstake(amount: bigint) {
-		const { getUnstakeLqtySteps } = await import('#lib/transactions/flows/stake.js');
+		const { getUnstakeLqtySteps } = await import('#lib/internals/flows/stake.js');
 		const request: UnstakeLqtyRequest = {
 			flowId: 'unstakeLqty',
 			account: MOCK_ACCOUNT,

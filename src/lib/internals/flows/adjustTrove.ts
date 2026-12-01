@@ -2,8 +2,8 @@
 
 import { getBranchContract, getProtocolContract } from '#lib/internals/web3/index.js';
 import { getBranch, isWethBranch } from '#lib/internals/web3/env.js';
-import { sendChecked } from '../write.js';
-import { approvalSteps } from '../approvals.js';
+import { sendChecked } from './write.js';
+import { approvalSteps } from './approvals.js';
 import {
 	getLatestTroveData,
 	getTroveIsZombie,
@@ -11,9 +11,9 @@ import {
 	NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE
 } from '#lib/internals/troves/troveData.js';
 import { getTroveOperationHints } from '#lib/internals/troves/hints.js';
-import { defineFlow } from '../defineFlow.js';
-import type { AdjustTroveRequest, TxStepDefinition } from '../types.js';
-import { loanLink } from '../links.js';
+import { defineFlow } from './defineFlow.js';
+import type { AdjustTroveRequest, TxStepDefinition } from './types.js';
+import { loanLink } from './links.js';
 
 /**
  * Whether this change goes through the WETH zapper.

@@ -9,7 +9,7 @@
 import { untrack } from 'svelte';
 import { prices, protocolStats, shutdown, troves, wallet } from '#lib/state/index.js';
 import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
-import type { ClaimCollateralSurplusRequest } from '#lib/transactions/index.js';
+import type { ClaimCollateralSurplusRequest } from '#lib/state/transactions/index.js';
 import { readLoanMode, writeLoanMode, type LoanMode } from '#lib/utils/loanMode.js';
 import { isWethBranch } from '../deployment/deployment.js';
 import { leveragedPosition } from './leverage.js';

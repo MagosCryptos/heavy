@@ -1,5 +1,5 @@
 import { describe, it } from 'vitest';
-import type { UpdateLeverageRequest } from '#lib/transactions/types.js';
+import type { UpdateLeverageRequest } from '#lib/internals/flows/types.js';
 import type { UnstakingStrategy } from '#lib/internals/protocol/rules.js';
 
 /**

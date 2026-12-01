@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import type { UrgentRedemptionRequest } from '#lib/transactions/types.js';
+import type { UrgentRedemptionRequest } from '#lib/internals/flows/types.js';
 import type { Address } from '#lib/types/index.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
@@ -61,8 +61,7 @@ describe('Urgent Redemption Flow Integration', () => {
 	it('redeems with no BOLD approval', async () => {
 		mockReadContract.mockResolvedValue(0n); // no allowance at all
 
-		const { getUrgentRedemptionSteps } =
-			await import('#lib/transactions/flows/urgentRedemption.js');
+		const { getUrgentRedemptionSteps } = await import('#lib/internals/flows/urgentRedemption.js');
 		const steps = await getUrgentRedemptionSteps(baseRequest());
 
 		expect(steps.map((s) => s.id)).toEqual(['urgentRedemption']);
@@ -70,8 +69,7 @@ describe('Urgent Redemption Flow Integration', () => {
 	});
 
 	it('binds the redemption to the floor of its preview', async () => {
-		const { getUrgentRedemptionSteps } =
-			await import('#lib/transactions/flows/urgentRedemption.js');
+		const { getUrgentRedemptionSteps } = await import('#lib/internals/flows/urgentRedemption.js');
 		const steps = await getUrgentRedemptionSteps(baseRequest());
 
 		expect(steps.map((s) => [s.id, s.quoteBound === true])).toEqual([['urgentRedemption', true]]);
@@ -79,8 +77,7 @@ describe('Urgent Redemption Flow Integration', () => {
 
 	describe('execution', () => {
 		it('calls TroveManager.urgentRedemption with amount, trove ids, and floor', async () => {
-			const { getUrgentRedemptionSteps } =
-				await import('#lib/transactions/flows/urgentRedemption.js');
+			const { getUrgentRedemptionSteps } = await import('#lib/internals/flows/urgentRedemption.js');
 			const steps = await getUrgentRedemptionSteps(baseRequest());
 			const hash = await steps.find((s) => s.id === 'urgentRedemption')!.execute();
 
@@ -98,8 +95,7 @@ describe('Urgent Redemption Flow Integration', () => {
 			['zero amount', { boldAmount: 0n }, /nothing to redeem/i],
 			['zero collateral floor', { minCollateral: 0n }, /preview unavailable/i]
 		])('rejects on %s before any contract call', async (_label, overrides, message) => {
-			const { getUrgentRedemptionSteps } =
-				await import('#lib/transactions/flows/urgentRedemption.js');
+			const { getUrgentRedemptionSteps } = await import('#lib/internals/flows/urgentRedemption.js');
 
 			await expect(getUrgentRedemptionSteps(baseRequest(overrides))).rejects.toThrow(message);
 			expect(mockReadContract).not.toHaveBeenCalled();

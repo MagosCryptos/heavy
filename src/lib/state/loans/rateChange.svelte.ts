@@ -12,7 +12,7 @@ import type {
 	SetBatchManagerRequest,
 	SwitchBatchManagerRequest,
 	TxReviewItem
-} from '#lib/transactions/index.js';
+} from '#lib/state/transactions/index.js';
 import {
 	INVALID_NUMBER_MESSAGE,
 	formatRatePercent,

@@ -24,7 +24,7 @@ vi.mock('#lib/internals/web3/wallet/walletStack.js', () => ({
 	loadedWalletConfig: () => walletConfig
 }));
 
-type Write = typeof import('#lib/transactions/write.js');
+type Write = typeof import('#lib/internals/flows/write.js');
 let sendChecked: Write['sendChecked'];
 let isSimulationRevert: Write['isSimulationRevert'];
 import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
@@ -48,7 +48,7 @@ describe('sendChecked', () => {
 	beforeEach(async () => {
 		walletConfig = null;
 		vi.resetModules();
-		({ sendChecked, isSimulationRevert } = await import('#lib/transactions/write.js'));
+		({ sendChecked, isSimulationRevert } = await import('#lib/internals/flows/write.js'));
 		mockSimulateContract.mockReset().mockResolvedValue({ result: undefined, request: {} });
 		mockWriteContract.mockReset().mockResolvedValue(HASH);
 		mockEstimateGas.mockReset().mockResolvedValue(200_000n);

@@ -7,7 +7,7 @@
 import { maxUint256 } from 'viem';
 import { prices, wallet } from '#lib/state/index.js';
 import type { Address, CollateralSymbol } from '#lib/types/index.js';
-import type { TxReviewItem, UpdateLeverageRequest } from '#lib/transactions/index.js';
+import type { TxReviewItem, UpdateLeverageRequest } from '#lib/state/transactions/index.js';
 import { toFloat } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
 import { leverageLimits, leverageOf } from './leverage.js';

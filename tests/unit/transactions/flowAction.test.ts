@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { FlowAction } from '#lib/transactions/flowAction.svelte.js';
-import { describeFlowStartError } from '#lib/transactions/startError.js';
+import { FlowAction } from '#lib/state/transactions/flowAction.svelte.js';
+import { describeFlowStartError } from '#lib/internals/flows/startError.js';
 
 /**
  * The submit around txContext.startFlow that every form used to write out

@@ -20,3 +20,4 @@ export type { TroveLookup } from '#lib/internals/troves/lookup.js';
 export { dataSources } from './sources/dataSources.svelte.js';
 export { legacy } from './legacy/legacy.svelte.js';
 export { waitingTransactions } from './account/waitingTransactions.svelte.js';
+export { txContext } from './transactions/txContext.svelte.js';

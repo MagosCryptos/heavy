@@ -5,7 +5,7 @@
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { wallet } from '#lib/state/index.js';
 	import { getLoanContext } from '../+layout.svelte';
-	import { txContext, FlowAction, updateLeverageFlow } from '#lib/transactions/index.js';
+	import { txContext, FlowAction, updateLeverageFlow } from '#lib/state/transactions/index.js';
 	import { LeverageChangeForm } from '#lib/state/loans/leverageChange.svelte.js';
 	import { MIN_DEBT_BOLD, batchCollateralRatioMessage } from '#lib/state/loans/positionChecks.js';
 

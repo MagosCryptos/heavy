@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { mount, unmount } from 'svelte';
-import type { TxStep } from '#lib/transactions/types.js';
+import type { TxStep } from '#lib/internals/flows/types.js';
 
 /**
  * A sent step links to its transaction on the chain's configured explorer.

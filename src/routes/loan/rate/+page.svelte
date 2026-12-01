@@ -11,7 +11,7 @@
 		setBatchManagerFlow,
 		switchBatchManagerFlow,
 		removeFromBatchFlow
-	} from '#lib/transactions/index.js';
+	} from '#lib/state/transactions/index.js';
 	import { RateChangeForm } from '#lib/state/loans/rateChange.svelte.js';
 	import { batchCollateralRatioMessage } from '#lib/state/loans/positionChecks.js';
 	import { getLoanContext } from '../+layout.svelte';
