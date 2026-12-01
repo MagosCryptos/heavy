@@ -7,8 +7,10 @@
 	import { getLoanContext } from '../+layout.svelte';
 	import { AdjustLoanForm } from '#lib/state/loans/adjustLoan.svelte.js';
 	import { batchCollateralRatioMessage } from '#lib/state/loans/positionChecks.js';
-	import { txContext, adjustTroveRecipe } from '#lib/state/transactions/index.js';
+	import { getFlowContext } from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
+
+	const flowContext = getFlowContext();
 
 	const loanContext = getLoanContext();
 	const form = new AdjustLoanForm(() => loanContext);
@@ -30,7 +32,7 @@
 			// Only once the flow succeeds, Retry included: a failed flow keeps
 			// the user's input. The position and the balances are read again by
 			// themselves (adjustTrove in transactions/invalidations.ts).
-			await txContext.startFlow(request, adjustTroveRecipe, { onSuccess: () => form.reset() });
+			await flowContext.start(request, { onSuccess: () => form.reset() });
 		});
 	}
 </script>

@@ -54,7 +54,7 @@ class WaitingTransactions {
 
 	/**
 	 * Count the connected account's waiting transactions again, without
-	 * waiting: as a flow is held behind some (txContext)
+	 * waiting: as a flow is held behind some (`FlowContext`)
 	 */
 	refresh(): void {
 		this.#count.refresh();

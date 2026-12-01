@@ -291,7 +291,7 @@ describe('legacy unstake', () => {
 			'Some of this stake votes on an initiative this app doesn’t know, so it can’t reset the votes to unstake it.'
 		);
 
-		// The flow started again: txContext asks the chain anew for each start
+		// The flow started again: flowContext asks the chain anew for each start
 		await aBlockLater();
 		reads = [
 			{ status: 'success', result: [0n, 0n, 0n, 0n] },

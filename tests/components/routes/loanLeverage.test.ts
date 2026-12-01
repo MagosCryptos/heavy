@@ -157,7 +157,7 @@ describe('loan leverage page', () => {
 
 		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
+			getFlowContext: () => ({ start: mockStartFlow, isOpen: false, flow: null })
 		}));
 		vi.doMock('#lib/internals/troves/fees.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/troves/fees.js')>()),
@@ -373,7 +373,7 @@ describe('loan leverage page', () => {
 				flashLoanAmount: 19n * E18,
 				boldAmount: quotedBold
 			});
-			expect(mockStartFlow.mock.calls[0]![2].review).toEqual([
+			expect(mockStartFlow.mock.calls[0]![1].review).toEqual([
 				{ label: 'Collateral', value: '10.0000 → 29.0000 ETH' },
 				{ label: 'Debt', value: '10,000.00 → 48,380.00 BOLD' },
 				{ label: 'Price impact', value: '0.60%' },

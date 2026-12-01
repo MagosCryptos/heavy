@@ -14,11 +14,7 @@
 	import { Amount, RiskBadge, StalePriceNote } from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
 	import { wallet, prices, shutdown } from '#lib/state/index.js';
-	import {
-		txContext,
-		openLeverageRecipe,
-		type OpenLeverageRequest
-	} from '#lib/state/transactions/index.js';
+	import { getFlowContext, type OpenLeverageRequest } from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { valueOfPredictedUpfrontFee } from '#lib/state/loans/upfrontFee.svelte.js';
 	import { toFloat } from '#lib/utils/decimal.js';
@@ -42,6 +38,8 @@
 	import { GAS_DEPOSIT_MESSAGE } from '#lib/state/account/balanceChecks.js';
 	import { openLeverageQuote } from '#lib/state/loans/leverageQuotes.js';
 	import { parseEther, maxUint256 } from 'viem';
+
+	const flowContext = getFlowContext();
 
 	const collateralParam = $derived(page.params.collateral?.toUpperCase() ?? 'ETH');
 
@@ -246,7 +244,7 @@
 				batchManager: rate.batchManager ?? undefined
 			};
 
-			await txContext.startFlow(request, openLeverageRecipe, {
+			await flowContext.start(request, {
 				// The figures this quote signs, once more before the wallet
 				review: [
 					{ label: 'Deposit', value: `${formatNumber(toFloat(q.deposit), 4)} ${branch.symbol}` },

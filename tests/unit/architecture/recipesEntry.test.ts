@@ -5,8 +5,9 @@ import { sources, specifiers } from './sources';
 /**
  * `src/lib/internals/recipes/` is what sends: a write, an approval, a permit,
  * the steps of a recipe. `src/lib/state/transactions/` is all of it the rest
- * of the app sees (the flow on screen, a form's submit, the recipes and the
- * types of their requests), so nothing else can send past a recipe (`sendChecked`
+ * of the app sees: the flow context, which starts the recipe a request names,
+ * a form's submit, and the types of the requests. So nothing else can send
+ * past a recipe, or pair a request with another's (`sendChecked`
  * with no simulation of the steps before it, a step builder with no check of
  * the trove's owner). No route or component imports `internals/` at all
  * (internals.test.ts); this holds the state objects and the models to the
@@ -27,9 +28,10 @@ describe('src/lib/internals/recipes', () => {
 		expect(violations).toEqual([]);
 	});
 
-	it('is what the door re-exports the recipes and their requests from', () => {
+	it('hands the rest of the app the types of the requests, and no recipe', () => {
 		const door = specifiers(readFileSync(`${DOOR}index.ts`, 'utf8'));
-		expect(door).toContain(`${RECIPES}index.js`);
-		expect(door).toContain(`${RECIPES}types.js`);
+		expect(door.filter((specifier) => specifier.startsWith(RECIPES))).toEqual([
+			`${RECIPES}types.js`
+		]);
 	});
 });

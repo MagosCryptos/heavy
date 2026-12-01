@@ -14,7 +14,7 @@
 	import { EarnPositionsError } from '#lib/components/earn/index.js';
 	import { Button, Tabs, tabPanel, Checkbox, Alert } from '#lib/components/ui/index.js';
 	import { wallet, positions, liquityStats, pools } from '#lib/state/index.js';
-	import { startFlow } from '#lib/state/transactions/index.js';
+	import { getFlowContext } from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { withdrawalClaim } from '#lib/state/earn/poolWithdrawal.js';
@@ -26,6 +26,8 @@
 	} from '#lib/state/account/balanceChecks.js';
 	import { formatEther } from 'viem';
 	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
+
+	const flowContext = getFlowContext();
 
 	const pool = $derived(page.params.pool?.toUpperCase() ?? 'ETH');
 
@@ -117,7 +119,7 @@
 		if (!account || !isValidDeposit || depositWei === null) return;
 
 		await submit.run('deposit', async () => {
-			await startFlow(
+			await flowContext.start(
 				{
 					recipeId: 'earnDeposit',
 					account,
@@ -138,7 +140,7 @@
 		if (!account || !isValidWithdraw) return;
 
 		await submit.run('withdraw', async () => {
-			await startFlow(
+			await flowContext.start(
 				{
 					recipeId: 'earnWithdraw',
 					account,
@@ -170,7 +172,7 @@
 			if ((userPosition?.initialDeposit ?? 0n) > 0n) {
 				// Still a recorded depositor: withdrawFromSP(0, true) claims coll
 				// + yield gains.
-				await startFlow({
+				await flowContext.start({
 					recipeId: 'earnClaim',
 					account,
 					branchId
@@ -179,7 +181,7 @@
 				// No recorded deposit: the rewards are stashed collateral from a
 				// prior full exit; withdrawFromSP would revert _requireUserHasDeposit,
 				// so recover via claimAllCollGains().
-				await startFlow({
+				await flowContext.start({
 					recipeId: 'earnClaimColl',
 					account,
 					branchId
@@ -193,7 +195,7 @@
 		if (!account || !hasYield) return;
 
 		await submit.run('compound', async () => {
-			await startFlow({
+			await flowContext.start({
 				recipeId: 'earnCompound',
 				account,
 				branchId

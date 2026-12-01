@@ -4,16 +4,12 @@
 	import { Alert, Button, LoadingSpinner, TokenIcon } from '#lib/components/ui/index.js';
 	import { wallet, legacy } from '#lib/state/index.js';
 	import { isLegacyCheckEnabled } from '#lib/state/deployment/deployment.js';
-	import {
-		txContext,
-		legacyCloseTroveRecipe,
-		legacyEarnWithdrawRecipe,
-		legacyUnstakeRecipe,
-		type TxRequest
-	} from '#lib/state/transactions/index.js';
+	import { getFlowContext, type TxRequest } from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { LEGACY, type LegacyBranchId } from '../../config/legacy.js';
 	import type { Address } from '#lib/types/index.js';
+
+	const flowContext = getFlowContext();
 
 	const enabled = isLegacyCheckEnabled();
 
@@ -43,15 +39,11 @@
 		submit.error && wallet.address && startedFor === wallet.address ? submit.error : null
 	);
 
-	async function start<T extends TxRequest>(
-		key: string,
-		request: T,
-		definition: Parameters<typeof txContext.startFlow<T>>[1]
-	) {
+	async function start(key: string, request: TxRequest) {
 		const account = request.account;
 		starting = key;
 		startedFor = account;
-		await submit.run('legacy', () => txContext.startFlow(request, definition));
+		await submit.run('legacy', () => flowContext.start(request));
 		starting = null;
 	}
 
@@ -63,7 +55,7 @@
 			branchId: trove.branchId,
 			troveId: `0x${trove.troveId.toString(16)}`
 		};
-		start(`close:${trove.branchId}:${trove.troveId}`, request, legacyCloseTroveRecipe);
+		start(`close:${trove.branchId}:${trove.troveId}`, request);
 	}
 
 	function withdrawDeposits() {
@@ -73,13 +65,13 @@
 			account: wallet.address,
 			branchIds: positions.spDeposits.map((d) => d.branchId)
 		};
-		start('withdraw', request, legacyEarnWithdrawRecipe);
+		start('withdraw', request);
 	}
 
 	function unstake() {
 		if (!wallet.address) return;
 		const request = { recipeId: 'legacyUnstake' as const, account: wallet.address };
-		start('unstake', request, legacyUnstakeRecipe);
+		start('unstake', request);
 	}
 </script>
 

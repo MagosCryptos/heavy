@@ -2,9 +2,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import { goto } from '$app/navigation';
 import TxModal from '#lib/components/transactions/TxModal.svelte';
-import { txContext } from '#lib/state/transactions/txContext.svelte.js';
 import { closeTroveRecipe } from '#lib/internals/recipes/closeTrove.js';
 import type { CloseTroveRequest } from '#lib/internals/recipes/types.js';
+import type { makeFlowContext } from '../../mocks/flowContext.js';
+
+const flowContext = (
+	await import('#lib/state/transactions/flowContext.svelte.js')
+).getFlowContext() as Awaited<ReturnType<typeof makeFlowContext>>;
 
 // What startFlow asks the chain before a flow's first step
 vi.mock('#lib/internals/web3/index.js', async (importOriginal) => ({
@@ -34,7 +38,7 @@ describe('TxModal links', () => {
 	});
 
 	afterEach(() => {
-		txContext.dismiss();
+		flowContext.dismiss();
 		if (component) unmount(component);
 		component = null;
 	});
@@ -51,7 +55,7 @@ describe('TxModal links', () => {
 			...closeTroveRecipe,
 			getSteps: async () => [{ id: 's1', label: 'Close', send: async () => '0x' as const }]
 		};
-		await txContext.startFlow(request, definition);
+		await flowContext.startFlow(request, definition);
 		flushSync();
 
 		button(target, 'Back to Loan').click();
@@ -59,3 +63,8 @@ describe('TxModal links', () => {
 		expect(goto).toHaveBeenCalledWith('/loan/close/?coll=1&trove=456');
 	});
 });
+
+// One flow context: what the components take is what the test drives
+vi.mock('#lib/state/transactions/flowContext.svelte.js', async (importOriginal) =>
+	(await import('../../mocks/flowContext.js')).sharedFlowContext(importOriginal)
+);

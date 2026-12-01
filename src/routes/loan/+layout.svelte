@@ -25,12 +25,14 @@
 	import { troves, wallet } from '#lib/state/index.js';
 	import { LoanScreen } from '#lib/state/loans/loanScreen.svelte.js';
 	import { namesLoanByTrove } from '#lib/state/loans/loanRoute.js';
-	import { txContext, claimCollateralSurplusRecipe } from '#lib/state/transactions/index.js';
+	import { getFlowContext } from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { getAddressExplorerUrl, getTroveNftExplorerUrl } from '#lib/state/deployment/explorer.js';
 	import { shortAddress } from '#lib/utils/format.js';
 	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import type { Snippet } from 'svelte';
+
+	const flowContext = getFlowContext();
 
 	let { children }: { children: Snippet } = $props();
 
@@ -49,7 +51,7 @@
 		const request = account ? screen.surplusClaim(account) : null;
 		if (!request) return;
 		await submit.run('claim surplus', async () => {
-			await txContext.startFlow(request, claimCollateralSurplusRecipe);
+			await flowContext.start(request);
 		});
 	}
 

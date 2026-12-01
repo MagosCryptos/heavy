@@ -13,11 +13,7 @@
 	import { Amount, RiskBadge, StalePriceNote } from '#lib/components/display/index.js';
 	import { Button, Alert } from '#lib/components/ui/index.js';
 	import { wallet, prices, shutdown } from '#lib/state/index.js';
-	import {
-		txContext,
-		openBorrowRecipe,
-		type OpenBorrowRequest
-	} from '#lib/state/transactions/index.js';
+	import { getFlowContext, type OpenBorrowRequest } from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { valueOfPredictedUpfrontFee } from '#lib/state/loans/upfrontFee.svelte.js';
 	import { CollateralDeposit, RateChoice } from '#lib/state/loans/openLoan.svelte.js';
@@ -39,6 +35,8 @@
 		isInvalidNumber,
 		INVALID_NUMBER_MESSAGE
 	} from '#lib/utils/decimal.js';
+
+	const flowContext = getFlowContext();
 
 	const collateral = $derived(page.params.collateral?.toUpperCase() ?? 'ETH');
 
@@ -179,7 +177,7 @@
 				batchManager: rate.batchManager ?? undefined
 			};
 
-			await txContext.startFlow(request, openBorrowRecipe, {
+			await flowContext.start(request, {
 				// The amounts stayed in the form after the loan opened, one click
 				// away from opening a second one
 				onSuccess: () => {

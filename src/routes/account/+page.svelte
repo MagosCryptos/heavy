@@ -8,8 +8,7 @@
 	import { Alert, Button, Input, LoadingSpinner, TokenIcon } from '#lib/components/ui/index.js';
 	import { wallet, prices, liquityStats, governance } from '#lib/state/index.js';
 	import {
-		txContext,
-		claimCollateralSurplusRecipe,
+		getFlowContext,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
@@ -21,6 +20,8 @@
 		getTroveNftExplorerUrl
 	} from '#lib/state/deployment/explorer.js';
 	import { shortAddress } from '#lib/utils/format.js';
+
+	const flowContext = getFlowContext();
 
 	// ?address= (or upstream's ?a=) names the account to show; without it,
 	// the connected wallet's. Everything here is read for that account
@@ -71,7 +72,7 @@
 				account: connected,
 				branchId
 			};
-			await txContext.startFlow(request, claimCollateralSurplusRecipe);
+			await flowContext.start(request);
 		});
 	}
 

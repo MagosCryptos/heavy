@@ -63,7 +63,7 @@ describe('the stake, read by the state object, the account page and the flows', 
 		await readGovernanceUserState(ACCOUNT, []);
 		sent.readContract.mockResolvedValue([100n, 0n, 0n, 0n]);
 
-		// What txContext does before a flow's steps are built and before each is sent
+		// What flowContext does before a flow's steps are built and before each is sent
 		chainMoved();
 		const forFlow = await readUserStake(ACCOUNT);
 

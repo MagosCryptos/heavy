@@ -115,7 +115,12 @@ describe('sBOLD page', () => {
 
 		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			txContext: { startFlow: vi.fn().mockResolvedValue(true), isOpen: false, flow: null }
+			// One stand-in, whoever takes it: the page, and the test that asks what it was handed
+			getFlowContext: vi.fn().mockReturnValue({
+				start: vi.fn().mockResolvedValue(true),
+				isOpen: false,
+				flow: null
+			})
 		}));
 	});
 
@@ -135,8 +140,8 @@ describe('sBOLD page', () => {
 			await vi.waitFor(() => expect(button(target, 'Deposit BOLD').disabled).toBe(false));
 			button(target, 'Deposit BOLD').click();
 
-			const { txContext } = await import('#lib/state/transactions/index.js');
-			const startFlow = vi.mocked(txContext.startFlow);
+			const flowContext = (await import('#lib/state/transactions/index.js')).getFlowContext();
+			const startFlow = vi.mocked(flowContext.start);
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 			await landFlow(startFlow.mock.calls[0]);
 
@@ -224,8 +229,8 @@ describe('sBOLD page', () => {
 	// showed and refuses a send that would fall short of it
 	describe('what the flow is held to', () => {
 		const flowRequest = async () => {
-			const { txContext } = await import('#lib/state/transactions/index.js');
-			const startFlow = vi.mocked(txContext.startFlow);
+			const flowContext = (await import('#lib/state/transactions/index.js')).getFlowContext();
+			const startFlow = vi.mocked(flowContext.start);
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 			return startFlow.mock.calls[0]![0];
 		};
@@ -338,8 +343,8 @@ describe('sBOLD page', () => {
 		];
 
 		async function start(action: (typeof actions)[number]) {
-			const { txContext } = await import('#lib/state/transactions/index.js');
-			const startFlow = vi.mocked(txContext.startFlow);
+			const flowContext = (await import('#lib/state/transactions/index.js')).getFlowContext();
+			const startFlow = vi.mocked(flowContext.start);
 			const target = await mountPage();
 			await action.prepare(target);
 			await vi.waitFor(() => expect(button(target, action.label).disabled).toBe(false));
@@ -350,8 +355,8 @@ describe('sBOLD page', () => {
 			'says why the $name could not be prepared, and goes again',
 			async (action) => {
 				const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-				const { txContext } = await import('#lib/state/transactions/index.js');
-				vi.mocked(txContext.startFlow).mockRejectedValueOnce(new Error('allowance read failed'));
+				const flowContext = (await import('#lib/state/transactions/index.js')).getFlowContext();
+				vi.mocked(flowContext.start).mockRejectedValueOnce(new Error('allowance read failed'));
 				const { target, startFlow } = await start(action);
 
 				button(target, action.label).click();
@@ -373,8 +378,8 @@ describe('sBOLD page', () => {
 			'disables the $name button and says Processing while the flow starts',
 			async (action) => {
 				let release!: (started: boolean) => void;
-				const { txContext } = await import('#lib/state/transactions/index.js');
-				vi.mocked(txContext.startFlow).mockReturnValueOnce(
+				const flowContext = (await import('#lib/state/transactions/index.js')).getFlowContext();
+				vi.mocked(flowContext.start).mockReturnValueOnce(
 					new Promise<boolean>((resolve) => (release = resolve))
 				);
 				const { target } = await start(action);

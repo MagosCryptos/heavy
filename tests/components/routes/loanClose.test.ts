@@ -157,7 +157,7 @@ describe('close loan tab', () => {
 
 		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
+			getFlowContext: () => ({ start: mockStartFlow, isOpen: false, flow: null })
 		}));
 
 		vi.doMock('#lib/internals/troves/troveData.js', async (importOriginal) => ({
@@ -476,7 +476,7 @@ describe('close loan tab', () => {
 				closeButton(target).click();
 				await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
 
-				expect(mockStartFlow.mock.calls[0]![2].review).toEqual([
+				expect(mockStartFlow.mock.calls[0]![1].review).toEqual([
 					{ label: 'Debt repaid', value: '10,020.00 BOLD, from your wallet' },
 					{ label: 'Collateral returned', value: '10.0000 WSTETH' },
 					{ label: 'Gas deposit returned', value: '0.0375 ETH, returned as WETH' }
@@ -495,7 +495,7 @@ describe('close loan tab', () => {
 				closeButton(target).click();
 				await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
 
-				expect(mockStartFlow.mock.calls[0]![2].review).toEqual([
+				expect(mockStartFlow.mock.calls[0]![1].review).toEqual([
 					{ label: 'Debt repaid', value: '10,020.00 BOLD' },
 					{ label: 'Collateral sold to repay it', value: '5.0000 WSTETH' },
 					{ label: 'Collateral returned (at least)', value: '5.0000 WSTETH' },

@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import type { makeFlowContext } from '../../mocks/flowContext.js';
 import { mount, unmount, flushSync } from 'svelte';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
 
@@ -35,7 +36,9 @@ vi.mock('#lib/state/index.js', () => ({
 }));
 
 const { default: Page } = await import('../../../src/routes/transactions/+page.svelte');
-const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
+const flowContext = (
+	await import('#lib/state/transactions/flowContext.svelte.js')
+).getFlowContext() as Awaited<ReturnType<typeof makeFlowContext>>;
 const { TermsMovedError } = await import('#lib/web3state/index.js');
 
 const request = { recipeId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
@@ -55,7 +58,7 @@ function buttons(target: HTMLElement) {
 }
 
 function start(send: () => Promise<`0x${string}`>) {
-	void txContext.startFlow(request, {
+	void flowContext.startFlow(request, {
 		title: 'Close Loan',
 		getSteps: async () => [{ id: 's1', label: 'Close', send }],
 		getSuccessMessage: () => 'done'
@@ -66,7 +69,7 @@ afterEach(() => {
 	if (component) unmount(component);
 	component = null;
 	document.body.innerHTML = '';
-	txContext.dismiss();
+	flowContext.dismiss();
 	mocks.waiting = 0;
 });
 
@@ -98,7 +101,7 @@ describe('/transactions', () => {
 			.click();
 		flushSync();
 
-		expect(txContext.flow).toBe(null);
+		expect(flowContext.flow).toBe(null);
 		expect(back).toHaveBeenCalledTimes(1);
 		back.mockRestore();
 	});
@@ -108,7 +111,7 @@ describe('/transactions', () => {
 		start(() => Promise.resolve(('0x' + '1'.repeat(64)) as `0x${string}`));
 		const target = render();
 
-		await vi.waitFor(() => expect(txContext.flow?.status === 'held').toBe(true));
+		await vi.waitFor(() => expect(flowContext.flow?.status === 'held').toBe(true));
 		flushSync();
 		expect(target.textContent).toContain(
 			'3 transactions from this account are still waiting to be mined'
@@ -116,7 +119,7 @@ describe('/transactions', () => {
 	});
 });
 
-// The runner is a state object now, and imports its neighbours by path: hand
+// The flow context imports the wallet by path: hand
 // it the wallet and the banner's count this file's mock of the barrel holds
 vi.mock('#lib/state/account/wallet.svelte.js', async () => ({
 	wallet: (await import('#lib/state/index.js')).wallet
@@ -127,3 +130,8 @@ vi.mock('#lib/state/account/waitingTransactions.svelte.js', async () => {
 		waitingTransactions: 'waitingTransactions' in state ? state.waitingTransactions : undefined
 	};
 });
+
+// One flow context: what the components take is what the test drives
+vi.mock('#lib/state/transactions/flowContext.svelte.js', async (importOriginal) =>
+	(await import('../../mocks/flowContext.js')).sharedFlowContext(importOriginal)
+);

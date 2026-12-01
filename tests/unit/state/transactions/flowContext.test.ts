@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ContractFunctionExecutionError, UserRejectedRequestError } from 'viem';
 import { getBlockNumber, waitForTransactionReceipt } from '@wagmi/core';
-import { txContext } from '#lib/state/transactions/txContext.svelte.js';
+import { makeFlowContext } from '../../../mocks/flowContext.js';
+
+const flowContext = await makeFlowContext();
 import type { TxRequest } from '#lib/internals/recipes/types.js';
 import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 
@@ -17,7 +19,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
 	waitForSafeTransaction: vi.fn(),
-	// EOA by default — Safe behavior is exercised in txContext-safe.test.ts.
+	// EOA by default — Safe behavior is exercised in flowContext-safe.test.ts.
 	isSafeAccount: vi.fn().mockResolvedValue(false),
 	readWaitingTransactionCount: async () => 0
 }));
@@ -30,37 +32,37 @@ vi.mock('#lib/state/index.js', () => ({
 	}
 }));
 
-describe('txContext', () => {
+describe('flowContext', () => {
 	beforeEach(() => {
-		txContext.dismiss();
+		flowContext.dismiss();
 	});
 
 	describe('initialization', () => {
 		it('starts with closed modal and no flow', () => {
-			expect(txContext.isOpen).toBe(false);
-			expect(txContext.flow).toBe(null);
-			expect(txContext.flow?.currentStep ?? null).toBe(null);
-			expect(txContext.flow?.status === 'success').toBe(false);
-			expect(txContext.flow?.status === 'error').toBe(false);
+			expect(flowContext.isOpen).toBe(false);
+			expect(flowContext.flow).toBe(null);
+			expect(flowContext.flow?.currentStep ?? null).toBe(null);
+			expect(flowContext.flow?.status === 'success').toBe(false);
+			expect(flowContext.flow?.status === 'error').toBe(false);
 		});
 	});
 
 	describe('modal control', () => {
 		it('close() sets isOpen to false', () => {
 			// Manually set isOpen to true for testing
-			txContext.isOpen = true;
-			expect(txContext.isOpen).toBe(true);
+			flowContext.isOpen = true;
+			expect(flowContext.isOpen).toBe(true);
 
-			txContext.close();
-			expect(txContext.isOpen).toBe(false);
+			flowContext.close();
+			expect(flowContext.isOpen).toBe(false);
 		});
 
 		it('dismiss() closes modal and clears flow', () => {
-			txContext.isOpen = true;
-			txContext.dismiss();
+			flowContext.isOpen = true;
+			flowContext.dismiss();
 
-			expect(txContext.isOpen).toBe(false);
-			expect(txContext.flow).toBe(null);
+			expect(flowContext.isOpen).toBe(false);
+			expect(flowContext.flow).toBe(null);
 		});
 	});
 
@@ -88,15 +90,15 @@ describe('txContext', () => {
 			};
 
 			// Start the flow (don't await - we just want to check initial state)
-			const flowPromise = txContext.startFlow(request, definition);
+			const flowPromise = flowContext.startFlow(request, definition);
 
 			// Give it a moment to initialize
 			await new Promise((resolve) => setTimeout(resolve, 10));
 
-			expect(txContext.isOpen).toBe(true);
-			expect(txContext.flow).not.toBe(null);
-			expect(txContext.flow?.label).toBe('Test Flow');
-			expect(txContext.flow?.steps).toHaveLength(1);
+			expect(flowContext.isOpen).toBe(true);
+			expect(flowContext.flow).not.toBe(null);
+			expect(flowContext.flow?.label).toBe('Test Flow');
+			expect(flowContext.flow?.steps).toHaveLength(1);
 
 			// Clean up
 			await flowPromise.catch(() => {}); // Ignore errors from mock
@@ -131,13 +133,13 @@ describe('txContext', () => {
 			const slow = deferredDefinition('Slow Flow');
 			const fast = deferredDefinition('Fast Flow');
 
-			const slowPromise = txContext.startFlow(
+			const slowPromise = flowContext.startFlow(
 				{ recipeId: 'adjustTrove', account } as unknown as TxRequest,
 				slow.definition
 			);
 			await tick();
 
-			const fastPromise = txContext.startFlow(
+			const fastPromise = flowContext.startFlow(
 				{ recipeId: 'stakeLqty', account } as unknown as TxRequest,
 				fast.definition
 			);
@@ -145,12 +147,12 @@ describe('txContext', () => {
 
 			fast.settle();
 			await tick();
-			expect(txContext.flow?.label).toBe('Fast Flow');
+			expect(flowContext.flow?.label).toBe('Fast Flow');
 
 			// The slow build finishes last. It must not replace what is on screen.
 			slow.settle();
 			await expect(slowPromise).resolves.toBe(false);
-			expect(txContext.flow?.label).toBe('Fast Flow');
+			expect(flowContext.flow?.label).toBe('Fast Flow');
 			expect(slow.send).not.toHaveBeenCalled();
 
 			await fastPromise.catch(() => {});
@@ -159,26 +161,26 @@ describe('txContext', () => {
 		it('a preparation cancelled by dismiss() does not reopen the modal', async () => {
 			const slow = deferredDefinition('Slow Flow');
 
-			const slowPromise = txContext.startFlow(
+			const slowPromise = flowContext.startFlow(
 				{ recipeId: 'adjustTrove', account } as unknown as TxRequest,
 				slow.definition
 			);
 			await tick();
 
-			txContext.dismiss();
+			flowContext.dismiss();
 
 			slow.settle();
 			await expect(slowPromise).resolves.toBe(false);
 
-			expect(txContext.isOpen).toBe(false);
-			expect(txContext.flow).toBe(null);
+			expect(flowContext.isOpen).toBe(false);
+			expect(flowContext.flow).toBe(null);
 			expect(slow.send).not.toHaveBeenCalled();
 		});
 
 		it('the winning preparation still executes its steps', async () => {
 			const only = deferredDefinition('Only Flow');
 
-			const promise = txContext.startFlow(
+			const promise = flowContext.startFlow(
 				{ recipeId: 'adjustTrove', account } as unknown as TxRequest,
 				only.definition
 			);
@@ -187,7 +189,7 @@ describe('txContext', () => {
 			only.settle();
 			await promise;
 
-			expect(txContext.flow?.label).toBe('Only Flow');
+			expect(flowContext.flow?.label).toBe('Only Flow');
 			expect(only.send).toHaveBeenCalledTimes(1);
 		});
 	});
@@ -206,7 +208,7 @@ describe('txContext', () => {
 		const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 		it('is true for a flow that completed', async () => {
-			const done = await txContext.startFlow(
+			const done = await flowContext.startFlow(
 				request('adjustTrove'),
 				definition('Quick', async () => '0xaa')
 			);
@@ -216,25 +218,25 @@ describe('txContext', () => {
 
 		it('is false for a flow left behind, whatever the flow after it did', async () => {
 			let sign: (hash: `0x${string}`) => void = () => {};
-			const abandoned = txContext.startFlow(
+			const abandoned = flowContext.startFlow(
 				request('adjustTrove'),
 				definition('Abandoned', () => new Promise((resolve) => (sign = resolve)))
 			);
 			await tick();
-			txContext.dismiss();
+			flowContext.dismiss();
 
-			const newer = await txContext.startFlow(
+			const newer = await flowContext.startFlow(
 				request('stakeLqty'),
 				definition('Newer', async () => '0xbb')
 			);
 			expect(newer).toBe(true);
-			expect(txContext.flow?.status === 'success').toBe(true);
+			expect(flowContext.flow?.status === 'success').toBe(true);
 
 			// The wallet answers the first prompt only now
 			sign('0xaa');
 
 			await expect(abandoned).resolves.toBe(false);
-			expect(txContext.flow?.label).toBe('Newer');
+			expect(flowContext.flow?.label).toBe('Newer');
 		});
 	});
 
@@ -264,11 +266,11 @@ describe('txContext', () => {
 				{ id: 'step1', label: 'Step 1', send: vi.fn().mockRejectedValue(rejection) }
 			]);
 
-			const succeeded = await txContext.startFlow({ recipeId: 'testFlow', account }, definition);
+			const succeeded = await flowContext.startFlow({ recipeId: 'testFlow', account }, definition);
 
 			expect(succeeded).toBe(false);
-			expect(txContext.flow?.error).toBe('Rejected in your wallet.');
-			expect(txContext.flow?.steps[0]?.error?.message).toBe('Rejected in your wallet.');
+			expect(flowContext.flow?.error).toBe('Rejected in your wallet.');
+			expect(flowContext.flow?.steps[0]?.error?.message).toBe('Rejected in your wallet.');
 		});
 
 		// Leaving then, unwarned, lost track of a transaction Retry would wait on
@@ -278,11 +280,11 @@ describe('txContext', () => {
 				{ id: 'step1', label: 'Step 1', send: vi.fn().mockResolvedValue('0xaa') }
 			]);
 
-			await txContext.startFlow({ recipeId: 'testFlow', account }, definition);
+			await flowContext.startFlow({ recipeId: 'testFlow', account }, definition);
 
-			expect(txContext.flow?.status === 'error').toBe(true);
-			expect(txContext.flow?.steps[0]?.hash).toBe('0xaa');
-			expect(txContext.flow?.inFlight === true).toBe(true);
+			expect(flowContext.flow?.status === 'error').toBe(true);
+			expect(flowContext.flow?.steps[0]?.hash).toBe('0xaa');
+			expect(flowContext.flow?.inFlight === true).toBe(true);
 		});
 
 		it('is not in flight once its transaction is mined, reverted or not', async () => {
@@ -291,10 +293,10 @@ describe('txContext', () => {
 				{ id: 'step1', label: 'Step 1', send: vi.fn().mockResolvedValue('0xaa') }
 			]);
 
-			await txContext.startFlow({ recipeId: 'testFlow', account }, definition);
+			await flowContext.startFlow({ recipeId: 'testFlow', account }, definition);
 
-			expect(txContext.flow?.status === 'error').toBe(true);
-			expect(txContext.flow?.inFlight === true).toBe(false);
+			expect(flowContext.flow?.status === 'error').toBe(true);
+			expect(flowContext.flow?.inFlight === true).toBe(false);
 		});
 
 		it('is not in flight when the wallet sent nothing', async () => {
@@ -306,10 +308,10 @@ describe('txContext', () => {
 				}
 			]);
 
-			await txContext.startFlow({ recipeId: 'testFlow', account }, definition);
+			await flowContext.startFlow({ recipeId: 'testFlow', account }, definition);
 
-			expect(txContext.flow?.status === 'error').toBe(true);
-			expect(txContext.flow?.inFlight === true).toBe(false);
+			expect(flowContext.flow?.status === 'error').toBe(true);
+			expect(flowContext.flow?.inFlight === true).toBe(false);
 		});
 
 		// Simulated on a node that hasn't seen the approval, the step that
@@ -326,7 +328,7 @@ describe('txContext', () => {
 				{ id: 'open', label: 'Open', send: open }
 			]);
 
-			await txContext.startFlow({ recipeId: 'testFlow', account }, definition);
+			await flowContext.startFlow({ recipeId: 'testFlow', account }, definition);
 
 			// Not asked for the first step: nothing was mined before it
 			expect(getBlockNumber).toHaveBeenCalledTimes(1);
@@ -337,7 +339,7 @@ describe('txContext', () => {
 	});
 });
 
-// The runner is a state object now, and imports its neighbours by path: hand
+// The flow context imports the wallet by path: hand
 // it the wallet and the banner's count this file's mock of the barrel holds
 vi.mock('#lib/state/account/wallet.svelte.js', async () => ({
 	wallet: (await import('#lib/state/index.js')).wallet

@@ -5,12 +5,10 @@
 	import { valueOfWalletClaimableBribes } from '#lib/state/governance/walletClaimableBribes.svelte.js';
 	import { Button, Alert, LoadingSpinner } from '#lib/components/ui/index.js';
 	import { Amount, TokenAmount, TokenLabel } from '#lib/components/display/index.js';
-	import {
-		txContext,
-		claimBribesRecipe,
-		type ClaimBribesRequest
-	} from '#lib/state/transactions/index.js';
+	import { getFlowContext, type ClaimBribesRequest } from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
+
+	const flowContext = getFlowContext();
 
 	const bribes = valueOfWalletClaimableBribes();
 	const claimableBribes = $derived<ClaimableBribe[]>(bribes.current ?? []);
@@ -49,7 +47,7 @@
 				}))
 			};
 
-			await txContext.startFlow(request, claimBribesRecipe);
+			await flowContext.start(request);
 		});
 	}
 
@@ -71,7 +69,7 @@
 				]
 			};
 
-			await txContext.startFlow(request, claimBribesRecipe);
+			await flowContext.start(request);
 		});
 	}
 </script>

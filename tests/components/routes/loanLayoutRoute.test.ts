@@ -388,3 +388,9 @@ describe('/loan: what the layout takes from the URL and the loan', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 });
+
+// Mounted outside AppShell, which sets the flow context: one that starts
+// nothing, for the tests here that replace it with none of their own
+vi.mock('#lib/state/transactions/index.js', async (importOriginal) =>
+	(await import('../../mocks/flowContext.js')).idleFlowContext(importOriginal)
+);

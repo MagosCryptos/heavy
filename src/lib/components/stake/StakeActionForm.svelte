@@ -6,9 +6,7 @@
 	import StakeStateError from './StakeStateError.svelte';
 	import { wallet, governance } from '#lib/state/index.js';
 	import {
-		txContext,
-		stakeLqtyRecipe,
-		unstakeLqtyRecipe,
+		getFlowContext,
 		type StakeLqtyRequest,
 		type UnstakeLqtyRequest
 	} from '#lib/state/transactions/index.js';
@@ -26,6 +24,8 @@
 		INVALID_NUMBER_MESSAGE
 	} from '#lib/utils/decimal.js';
 	import { formatNumber } from '#lib/utils/format.js';
+
+	const flowContext = getFlowContext();
 
 	let { mode }: { mode: 'stake' | 'unstake' } = $props();
 	const isStake = $derived(mode === 'stake');
@@ -122,7 +122,7 @@
 					account,
 					amount: amountBn
 				};
-				await txContext.startFlow(request, stakeLqtyRecipe, { onSuccess });
+				await flowContext.start(request, { onSuccess });
 			} else {
 				const request: UnstakeLqtyRequest = {
 					recipeId: 'unstakeLqty',
@@ -130,7 +130,7 @@
 					amount: amountBn
 				};
 				const votes = VOTES_REVIEW[voteEffect];
-				await txContext.startFlow(request, unstakeLqtyRecipe, {
+				await flowContext.start(request, {
 					onSuccess,
 					// What it does besides moving the LQTY
 					review: [

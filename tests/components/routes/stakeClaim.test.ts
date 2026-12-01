@@ -127,7 +127,7 @@ describe('stake claim page', () => {
 			const startFlow = vi.fn().mockResolvedValue(true);
 			vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
 				...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-				txContext: { startFlow, isOpen: false, flow: null }
+				getFlowContext: () => ({ start: startFlow, isOpen: false, flow: null })
 			}));
 			const target = await mountPage();
 			await vi.waitFor(() => expect(claimButton(target).disabled).toBe(false));
@@ -155,7 +155,7 @@ describe('stake claim page', () => {
 		async function ready(startFlow: ReturnType<typeof vi.fn>) {
 			vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
 				...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-				txContext: { startFlow, isOpen: false, flow: null }
+				getFlowContext: () => ({ start: startFlow, isOpen: false, flow: null })
 			}));
 			reads.getPendingLUSDGain = WAD;
 			const target = await mountPage();
@@ -236,3 +236,9 @@ describe('stake claim page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 });
+
+// Mounted outside AppShell, which sets the flow context: one that starts
+// nothing, for the tests here that replace it with none of their own
+vi.mock('#lib/state/transactions/index.js', async (importOriginal) =>
+	(await import('../../mocks/flowContext.js')).idleFlowContext(importOriginal)
+);

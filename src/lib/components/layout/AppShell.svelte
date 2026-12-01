@@ -20,12 +20,16 @@
 	import AboutModal from './AboutModal.svelte';
 	import { chainHead, dataSources } from '#lib/state/index.js';
 	import { getBlockExplorerUrl } from '#lib/state/deployment/explorer.js';
+	import { FlowContext, setFlowContext } from '#lib/state/transactions/index.js';
 
 	interface Props {
 		children: Snippet;
 	}
 
 	let { children }: Props = $props();
+
+	// The flow on screen, for the modal below and for whatever page starts one
+	setFlowContext(new FlowContext());
 
 	let aboutOpen = $state(false);
 

@@ -197,7 +197,7 @@ describe('VotingPanel with a stake', () => {
 		}));
 		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			txContext: { startFlow, isOpen: false, flow: null }
+			getFlowContext: () => ({ start: startFlow, isOpen: false, flow: null })
 		}));
 	});
 
@@ -345,7 +345,7 @@ describe('VotingPanel allocations', () => {
 		}));
 		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			txContext: { startFlow, isOpen: false, flow: null }
+			getFlowContext: () => ({ start: startFlow, isOpen: false, flow: null })
 		}));
 	});
 
@@ -566,3 +566,9 @@ describe('VotingPanel allocations', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 });
+
+// Mounted outside AppShell, which sets the flow context: one that starts
+// nothing, for the tests here that replace it with none of their own
+vi.mock('#lib/state/transactions/index.js', async (importOriginal) =>
+	(await import('../../mocks/flowContext.js')).idleFlowContext(importOriginal)
+);

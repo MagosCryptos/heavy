@@ -1,44 +1,29 @@
-// Compile-time only (`bun run check`; vitest does not run it): a flow is
-// written for one kind of request, and startFlow takes it only with that kind.
-// A definition's methods used to close over the request they were built from,
-// so they accepted any request startFlow was given, and a flow could be started
-// with the steps of another request and the id, signer and invalidations of
-// this one.
+// Compile-time only (`bun run check`; vitest does not run it): what a recipe
+// has to say of itself. That each kind of request is paired with the recipe
+// written for it is checked where the pairing is made (`RECIPES`,
+// `state/transactions/flowContext.svelte.ts`): a page hands over a request
+// and names no recipe.
 
-import type { txContext } from '#lib/state/transactions/txContext.svelte.js';
 import { defineRecipe, type RecipeSpec } from '#lib/internals/recipes/defineRecipe.js';
-import type * as Flows from '#lib/internals/recipes/index.js';
 import type {
 	CloseTroveRequest,
 	EarnClaimRequest,
-	EarnCompoundRequest,
 	LegacyCloseTroveRequest,
 	OwnTroveRequest
 } from '#lib/internals/recipes/types.js';
 
-declare const startFlow: typeof txContext.startFlow;
-declare const claim: EarnClaimRequest;
-declare const compound: EarnCompoundRequest;
-declare const earnClaimRecipe: typeof Flows.earnClaimRecipe;
-
-export function startsOnlyItsOwnKindOfRequest() {
-	void startFlow(claim, earnClaimRecipe);
-	// @ts-expect-error a flow for claiming is not one for compounding
-	void startFlow(compound, earnClaimRecipe);
-}
-
-// A flow for a request that names one of the account's troves says
+// A recipe for a request that names one of the account's troves says
 // `ownTrove: true`, so its steps are built only for a trove the signer owns;
 // one for any other request cannot say it
 declare const closeSpec: RecipeSpec<CloseTroveRequest>;
 declare const claimSpec: RecipeSpec<EarnClaimRequest>;
 declare const legacyCloseSpec: RecipeSpec<LegacyCloseTroveRequest>;
 
-export function aTroveFlowSaysItChecksTheOwner() {
+export function aTroveRecipeSaysItChecksTheOwner() {
 	void defineRecipe<CloseTroveRequest>({ ...closeSpec, ownTrove: true });
-	// @ts-expect-error a flow for a trove has to say it checks the owner
+	// @ts-expect-error a recipe for a trove has to say it checks the owner
 	void defineRecipe<CloseTroveRequest>(closeSpec);
-	// @ts-expect-error an earn flow names no trove to check
+	// @ts-expect-error an earn recipe names no trove to check
 	void defineRecipe<EarnClaimRequest>({ ...claimSpec, ownTrove: true });
 	// A legacy trove is on other contracts: assertTroveOwner would read the wrong NFT
 	void defineRecipe<LegacyCloseTroveRequest>(legacyCloseSpec);

@@ -1,7 +1,8 @@
-// What a recipe is: what a flow is made from, for one kind of request. The request type is
-// fixed here, so startFlow takes a definition only together with a request it
-// was written for, and every method reads the request startFlow was given
-// rather than one the definition closed over.
+// What a recipe is: what a flow is made from, for one kind of request. The
+// request type is fixed here, and every method reads the request the flow was
+// started with rather than one the recipe closed over; the flow context pairs
+// each kind of request with the recipe named for it
+// (`state/transactions/flowContext.svelte.ts`).
 
 import { assertTroveOwner } from '#lib/internals/troves/troveData.js';
 import type { OwnTroveRequest, Recipe, TxRequest } from './types.js';

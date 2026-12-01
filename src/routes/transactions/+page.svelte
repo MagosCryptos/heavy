@@ -2,14 +2,16 @@
 	import { Screen } from '#lib/components/layout/index.js';
 	import { Button } from '#lib/components/ui/index.js';
 	import { TxStepList } from '#lib/components/transactions/index.js';
-	import { txContext } from '#lib/state/transactions/index.js';
+	import { getFlowContext } from '#lib/state/transactions/index.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+
+	const flowContext = getFlowContext();
 
 	// Reflect the real active transaction flow. There is no persisted history
 	// state object, so this mirrors the in-flight flow (same source as the modal) and
 	// shows an honest empty state when nothing is running — no fabricated data.
-	const flow = $derived(txContext.flow);
+	const flow = $derived(flowContext.flow);
 	const isComplete = $derived(flow?.status === 'success');
 	const hasError = $derived(flow?.status === 'error');
 	const isQueued = $derived(flow?.isQueued === true);
@@ -19,7 +21,7 @@
 
 	// Its terms are spent, so the form builds it again from what it holds
 	function startAgain() {
-		txContext.dismiss();
+		flowContext.dismiss();
 		window.history.back();
 	}
 </script>
@@ -30,13 +32,13 @@
 			<TxStepList steps={flow.steps} currentIndex={flow.currentStepIndex} />
 
 			{#if isComplete}
-				<div class="status success">{txContext.successMessage ?? 'Transaction completed.'}</div>
+				<div class="status success">{flowContext.successMessage ?? 'Transaction completed.'}</div>
 			{:else if hasError}
 				<div class="status error">{flow.error ?? 'Transaction failed.'}</div>
 				{#if flow.spent}
 					<Button variant="primary" onclick={startAgain}>Start again</Button>
 				{:else}
-					<Button variant="primary" onclick={() => txContext.retry()}>Retry</Button>
+					<Button variant="primary" onclick={() => flowContext.retry()}>Retry</Button>
 				{/if}
 			{:else if isHeld}
 				<div class="status pending">

@@ -13,9 +13,7 @@
 		valueOfSboldRedeemPreview
 	} from '#lib/state/earn/sboldPreviews.svelte.js';
 	import {
-		txContext,
-		sboldDepositRecipe,
-		sboldRedeemRecipe,
+		getFlowContext,
 		type SboldDepositRequest,
 		type SboldRedeemRequest
 	} from '#lib/state/transactions/index.js';
@@ -23,6 +21,8 @@
 	import { exceedsBalance, insufficientBalanceMessage } from '#lib/state/account/balanceChecks.js';
 	import { formatEther } from 'viem';
 	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
+
+	const flowContext = getFlowContext();
 
 	// Redirect if SBOLD is not enabled
 	onMount(() => {
@@ -98,7 +98,7 @@
 				boldAmount: depositWei,
 				expectedSbold: preview.sboldAmount
 			};
-			await txContext.startFlow(request, sboldDepositRecipe, {
+			await flowContext.start(request, {
 				onSuccess: () => {
 					depositAmount = '';
 				}
@@ -118,7 +118,7 @@
 				sboldAmount: redeemWei,
 				expectedBold: preview.boldAmount
 			};
-			await txContext.startFlow(request, sboldRedeemRecipe, {
+			await flowContext.start(request, {
 				onSuccess: () => {
 					redeemAmount = '';
 				}

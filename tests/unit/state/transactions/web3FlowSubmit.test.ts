@@ -4,7 +4,7 @@ import { Web3FlowSubmit } from '#lib/state/transactions/index.js';
 import { describeFlowStartError } from '#lib/internals/recipes/startError.js';
 
 /**
- * The submit around txContext.startFlow that every form used to write out
+ * The submit around flowContext.startFlow that every form used to write out
  * (backlog N43): a pending flag for the button, and the failure for the
  * page's alert, since startFlow rejects before the modal exists.
  */

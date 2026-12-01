@@ -4,8 +4,7 @@
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { Amount } from '#lib/components/display/index.js';
 	import {
-		txContext,
-		allocateVotingPowerRecipe,
+		getFlowContext,
 		type AllocateVotingPowerRequest
 	} from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
@@ -13,6 +12,8 @@
 	import StakeStateError from '../stake/StakeStateError.svelte';
 	import EpochTimer from './EpochTimer.svelte';
 	import InitiativeRow from './InitiativeRow.svelte';
+
+	const flowContext = getFlowContext();
 
 	const submit = new Web3FlowSubmit();
 
@@ -38,7 +39,7 @@
 				allocations: form.allocationsFor(userState.stakedLQTY)
 			};
 
-			await txContext.startFlow(request, allocateVotingPowerRecipe, {
+			await flowContext.start(request, {
 				// Re-seed the form from the new on-chain state, once the stake
 				// data has been read again. On failure the user's edits stay,
 				// so they can retry.

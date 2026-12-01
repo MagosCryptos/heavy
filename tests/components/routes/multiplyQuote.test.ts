@@ -184,7 +184,7 @@ describe('multiply form: preview and submit from the quote', () => {
 
 		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
+			getFlowContext: () => ({ start: mockStartFlow, isOpen: false, flow: null })
 		}));
 		vi.doMock('#lib/internals/troves/fees.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/troves/fees.js')>()),
@@ -285,7 +285,7 @@ describe('multiply form: preview and submit from the quote', () => {
 			expect(request.flashLoanAmount).toBe(16n * E18);
 			expect(request.boldAmount).toBe(quotedBold);
 			// ...and shown once more before the wallet
-			expect(mockStartFlow.mock.calls[0]![2].review).toEqual([
+			expect(mockStartFlow.mock.calls[0]![1].review).toEqual([
 				{ label: 'Deposit', value: '5.0000 WSTETH' },
 				{ label: 'Total collateral', value: '21.0000 WSTETH' },
 				{ label: 'Debt', value: '32,288.00 BOLD' },

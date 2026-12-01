@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { makeFlowContext } from '../mocks/flowContext.js';
 import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
@@ -38,11 +39,11 @@ function deferred<T>() {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 async function importContext() {
-	const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
-	return txContext;
+	const flowContext = await makeFlowContext();
+	return flowContext;
 }
 
-describe('txContext: a superseded run', () => {
+describe('flowContext: a superseded run', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.resetModules();
@@ -78,51 +79,51 @@ describe('txContext: a superseded run', () => {
 	});
 
 	/** A flow whose one step is submitted, then fails to confirm: its hash stays stored */
-	async function failedWithStoredHash(txContext: Awaited<ReturnType<typeof importContext>>) {
+	async function failedWithStoredHash(flowContext: Awaited<ReturnType<typeof importContext>>) {
 		const send = vi.fn().mockResolvedValue(HASH);
 		mockWaitForReceipt.mockRejectedValueOnce(new Error('timeout waiting for receipt'));
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
-		expect(txContext.flow?.status).toBe('error');
-		expect(txContext.flow?.steps[0]!.hash).toBe(HASH);
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+		expect(flowContext.flow?.status).toBe('error');
+		expect(flowContext.flow?.steps[0]!.hash).toBe(HASH);
 		return send;
 	}
 
 	describe('while it reads the receipt of a stored hash', () => {
 		it('does not resubmit the step it finds reverted, once the modal is dismissed', async () => {
-			const txContext = await importContext();
-			const send = await failedWithStoredHash(txContext);
+			const flowContext = await importContext();
+			const send = await failedWithStoredHash(flowContext);
 			const receipt = deferred<{ status: string; logs: [] }>();
 			mockGetReceipt.mockReturnValueOnce(receipt.promise);
 
-			const retrying = txContext.retry();
+			const retrying = flowContext.retry();
 			await vi.waitFor(() => expect(mockGetReceipt).toHaveBeenCalledTimes(1));
-			txContext.dismiss();
+			flowContext.dismiss();
 			receipt.resolve({ status: 'reverted', logs: [] });
 			await retrying;
 			await settle();
 
 			expect(send).toHaveBeenCalledTimes(1);
-			expect(txContext.flow).toBeNull();
+			expect(flowContext.flow).toBeNull();
 		});
 
 		it('does not resubmit it after the wallet changed, and keeps the reason it stopped', async () => {
-			const txContext = await importContext();
-			const send = await failedWithStoredHash(txContext);
+			const flowContext = await importContext();
+			const send = await failedWithStoredHash(flowContext);
 			const receipt = deferred<{ status: string; logs: [] }>();
 			mockGetReceipt.mockReturnValueOnce(receipt.promise);
 
-			const retrying = txContext.retry();
+			const retrying = flowContext.retry();
 			await vi.waitFor(() => expect(mockGetReceipt).toHaveBeenCalledTimes(1));
 			notifyContextChange();
-			const stopped = txContext.flow?.error;
+			const stopped = flowContext.flow?.error;
 			expect(stopped).toContain('Account or network changed');
 			receipt.resolve({ status: 'reverted', logs: [] });
 			await retrying;
 			await settle();
 
 			expect(send).toHaveBeenCalledTimes(1);
-			expect(txContext.flow?.error).toBe(stopped);
-			expect(txContext.flow?.steps[0]!.error?.name).toBe('ContextChanged');
+			expect(flowContext.flow?.error).toBe(stopped);
+			expect(flowContext.flow?.steps[0]!.error?.name).toBe('ContextChanged');
 		});
 	});
 
@@ -131,73 +132,85 @@ describe('txContext: a superseded run', () => {
 			mockIsSafeAccount.mockResolvedValue(true);
 			const proposal = deferred<`0x${string}`>();
 			mockWaitForSafe.mockReturnValueOnce(proposal.promise);
-			const txContext = await importContext();
+			const flowContext = await importContext();
 			const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-			const starting = txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+			const starting = flowContext.startFlow(
+				request,
+				makeRecipe([{ id: 's1', label: 'S1', send }])
+			);
 			await vi.waitFor(() => expect(mockWaitForSafe).toHaveBeenCalledTimes(1));
-			txContext.dismiss();
+			flowContext.dismiss();
 			proposal.resolve(MINED_HASH);
 			await starting;
 			await settle();
 
 			expect(mockWaitForReceipt).not.toHaveBeenCalled();
-			expect(txContext.flow).toBeNull();
+			expect(flowContext.flow).toBeNull();
 		});
 	});
 
 	describe('while it waits for the transaction to mine', () => {
 		it('does not mark the step done after the wallet changed', async () => {
-			const txContext = await importContext();
+			const flowContext = await importContext();
 			const mined = deferred<{ status: string; logs: []; blockNumber: bigint }>();
 			mockWaitForReceipt.mockReturnValueOnce(mined.promise);
 			const send = vi.fn().mockResolvedValue(HASH);
 
-			const starting = txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+			const starting = flowContext.startFlow(
+				request,
+				makeRecipe([{ id: 's1', label: 'S1', send }])
+			);
 			await vi.waitFor(() => expect(mockWaitForReceipt).toHaveBeenCalledTimes(1));
 			notifyContextChange();
-			const stopped = txContext.flow?.error;
+			const stopped = flowContext.flow?.error;
 			// What it sent may still be waiting to be mined: leaving asks first
-			expect(txContext.flow?.inFlight === true).toBe(true);
+			expect(flowContext.flow?.inFlight === true).toBe(true);
 			mined.resolve({ status: 'success', logs: [], blockNumber: 1n });
 			await starting;
 			await settle();
 
 			// The flow shows why it stopped; the transaction's success is not its outcome
-			expect(txContext.flow?.status).toBe('error');
-			expect(txContext.flow?.error).toBe(stopped);
-			expect(txContext.flow?.steps[0]!.status).toBe('error');
-			expect(txContext.flow?.steps[0]!.error?.name).toBe('ContextChanged');
+			expect(flowContext.flow?.status).toBe('error');
+			expect(flowContext.flow?.error).toBe(stopped);
+			expect(flowContext.flow?.steps[0]!.status).toBe('error');
+			expect(flowContext.flow?.steps[0]!.error?.name).toBe('ContextChanged');
 		});
 	});
 
 	describe('while a step is being submitted', () => {
 		it('leaves the reason the wallet change gave, when the step then fails', async () => {
-			const txContext = await importContext();
+			const flowContext = await importContext();
 			const submit = deferred<`0x${string}`>();
 			const send = vi.fn().mockReturnValue(submit.promise);
 
-			const starting = txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+			const starting = flowContext.startFlow(
+				request,
+				makeRecipe([{ id: 's1', label: 'S1', send }])
+			);
 			await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
 			notifyContextChange();
-			const stopped = txContext.flow?.error;
+			const stopped = flowContext.flow?.error;
 			expect(stopped).toContain('Account or network changed');
 			// Nothing was sent that it knows of
-			expect(txContext.flow?.inFlight === true).toBe(false);
+			expect(flowContext.flow?.inFlight === true).toBe(false);
 			submit.reject(new Error('user rejected'));
 			await starting;
 			await settle();
 
-			expect(txContext.flow?.error).toBe(stopped);
-			expect(txContext.flow?.steps[0]!.error?.name).toBe('ContextChanged');
+			expect(flowContext.flow?.error).toBe(stopped);
+			expect(flowContext.flow?.steps[0]!.error?.name).toBe('ContextChanged');
 		});
 
 		it('keeps the hash it came back with, and waits for nothing, after the wallet changed', async () => {
-			const txContext = await importContext();
+			const flowContext = await importContext();
 			const submit = deferred<`0x${string}`>();
 			const send = vi.fn().mockReturnValue(submit.promise);
 
-			const starting = txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+			const starting = flowContext.startFlow(
+				request,
+				makeRecipe([{ id: 's1', label: 'S1', send }])
+			);
 			await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
 			notifyContextChange();
 			submit.resolve(HASH);
@@ -205,24 +218,24 @@ describe('txContext: a superseded run', () => {
 			await settle();
 
 			// The transaction is on its way: forgetting it would let a retry send another
-			expect(txContext.flow?.steps[0]!.hash).toBe(HASH);
+			expect(flowContext.flow?.steps[0]!.hash).toBe(HASH);
 			expect(mockWaitForReceipt).not.toHaveBeenCalled();
-			expect(txContext.flow?.status).toBe('error');
+			expect(flowContext.flow?.status).toBe('error');
 		});
 
 		it('names a failure that is not an Error "Error"', async () => {
-			const txContext = await importContext();
+			const flowContext = await importContext();
 			const send = vi.fn().mockRejectedValue('rejected as a string');
 
-			await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+			await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
-			expect(txContext.flow?.status).toBe('error');
-			expect(txContext.flow?.steps[0]!.error?.name).toBe('Error');
+			expect(flowContext.flow?.status).toBe('error');
+			expect(flowContext.flow?.steps[0]!.error?.name).toBe('Error');
 		});
 	});
 });
 
-// The runner is a state object now, and imports its neighbours by path: hand
+// The flow context imports the wallet by path: hand
 // it the wallet and the banner's count this test's mock of the barrel holds
 beforeEach(() => {
 	vi.doMock('#lib/state/account/wallet.svelte.js', async () => ({

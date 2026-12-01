@@ -5,12 +5,14 @@
 	import { Amount } from '#lib/components/display/index.js';
 	import { Button, TokenIcon, Alert, Slider } from '#lib/components/ui/index.js';
 	import { wallet, prices, shutdown } from '#lib/state/index.js';
-	import { txContext, redeemBoldRecipe } from '#lib/state/transactions/index.js';
+	import { getFlowContext } from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { RedeemForm } from '#lib/state/redeem/redeemForm.svelte.js';
 	import { BRANCHES } from '#lib/state/deployment/deployment.js';
 	import { formatEther } from 'viem';
 	import { toFloat } from '#lib/utils/decimal.js';
+
+	const flowContext = getFlowContext();
 
 	// Names of the tokens a redemption pays out, per collateral symbol. The
 	// ETH branch's collateral token is WETH, and redemptions transfer that
@@ -68,7 +70,7 @@
 		if (!request) return;
 
 		await submit.run('redeem', () =>
-			txContext.startFlow(request, redeemBoldRecipe, {
+			flowContext.start(request, {
 				onSuccess: () => form.reset()
 			})
 		);

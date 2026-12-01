@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { makeFlowContext } from '../mocks/flowContext.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
 
@@ -11,7 +12,7 @@ import type { TxRequest } from '#lib/internals/recipes/types.js';
 const TX_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
 const request = { recipeId: 'stakeLqty', account: '0x1234' } as unknown as TxRequest;
 
-describe('txContext and what the chain answered before the flow', () => {
+describe('flowContext and what the chain answered before the flow', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.resetModules();
@@ -42,7 +43,7 @@ describe('txContext and what the chain answered before the flow', () => {
 	});
 
 	it('asks anew for what the steps are built from, and for what each step reads as it is sent', async () => {
-		const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
+		const flowContext = await makeFlowContext();
 		const { shareCalls } = await import('#lib/web3state/calls.js');
 		const ask = vi.fn(async () => [{ status: 'success' as const, result: 1n }]);
 		const readAllowance = () => shareCalls<bigint>([['call', 'lqty', 'allowance']], ask)[0]!;
@@ -50,7 +51,7 @@ describe('txContext and what the chain answered before the flow', () => {
 		await readAllowance();
 		const asked: Record<string, number> = {};
 
-		const completed = await txContext.startFlow(request, {
+		const completed = await flowContext.startFlow(request, {
 			title: 'Stake',
 			getSteps: async () => {
 				await readAllowance();
@@ -85,7 +86,7 @@ describe('txContext and what the chain answered before the flow', () => {
 	});
 });
 
-// The runner is a state object now, and imports its neighbours by path: hand
+// The flow context imports the wallet by path: hand
 // it the wallet and the banner's count this test's mock of the barrel holds
 beforeEach(() => {
 	vi.doMock('#lib/state/account/wallet.svelte.js', async () => ({

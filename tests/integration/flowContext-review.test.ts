@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { makeFlowContext } from '../mocks/flowContext.js';
 import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest, TxReviewItem } from '#lib/internals/recipes/types.js';
@@ -11,21 +12,21 @@ const request = { recipeId: 'openLeverage', account: '0x1234' } as unknown as Tx
 const review: TxReviewItem[] = [{ label: 'Debt', value: '32,288.00 BOLD' }];
 
 async function importContext() {
-	const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
-	return txContext;
+	const flowContext = await makeFlowContext();
+	return flowContext;
 }
 
 /** Start a flow with a review, and wait until it is showing */
-async function startReviewed(txContext: Awaited<ReturnType<typeof importContext>>) {
+async function startReviewed(flowContext: Awaited<ReturnType<typeof importContext>>) {
 	const send = vi.fn().mockResolvedValue(TX_HASH);
-	const started = txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Open', send }]), {
+	const started = flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Open', send }]), {
 		review
 	});
-	await vi.waitFor(() => expect(txContext.flow?.status === 'review').toBe(true));
+	await vi.waitFor(() => expect(flowContext.flow?.status === 'review').toBe(true));
 	return { send, started };
 }
 
-describe('txContext review before signing', () => {
+describe('flowContext review before signing', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.resetModules();
@@ -62,55 +63,55 @@ describe('txContext review before signing', () => {
 	});
 
 	it('shows the review and sends nothing until it is confirmed', async () => {
-		const txContext = await importContext();
-		const { send, started } = await startReviewed(txContext);
+		const flowContext = await importContext();
+		const { send, started } = await startReviewed(flowContext);
 
-		expect(txContext.isOpen).toBe(true);
-		expect(txContext.review).toEqual(review);
+		expect(flowContext.isOpen).toBe(true);
+		expect(flowContext.review).toEqual(review);
 		expect(send).not.toHaveBeenCalled();
 
-		txContext.confirm();
+		flowContext.confirm();
 
 		expect(await started).toBe(true);
 		expect(send).toHaveBeenCalledTimes(1);
-		expect(txContext.flow?.status).toBe('success');
+		expect(flowContext.flow?.status).toBe('success');
 	});
 
 	it('sends nothing when the review is dismissed', async () => {
-		const txContext = await importContext();
-		const { send, started } = await startReviewed(txContext);
+		const flowContext = await importContext();
+		const { send, started } = await startReviewed(flowContext);
 
-		txContext.close();
+		flowContext.close();
 
 		expect(await started).toBe(false);
 		expect(send).not.toHaveBeenCalled();
-		expect(txContext.flow).toBeNull();
+		expect(flowContext.flow).toBeNull();
 	});
 
 	// The review describes the account it was built for
 	it('drops the review when the account changes under it', async () => {
-		const txContext = await importContext();
-		const { send, started } = await startReviewed(txContext);
+		const flowContext = await importContext();
+		const { send, started } = await startReviewed(flowContext);
 
 		notifyContextChange();
 
 		expect(await started).toBe(false);
 		expect(send).not.toHaveBeenCalled();
-		expect(txContext.flow).toBeNull();
+		expect(flowContext.flow).toBeNull();
 	});
 
 	it('runs a flow without a review straight away', async () => {
-		const txContext = await importContext();
+		const flowContext = await importContext();
 		const send = vi.fn().mockResolvedValue(TX_HASH);
 
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Open', send }]));
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Open', send }]));
 
 		expect(send).toHaveBeenCalledTimes(1);
-		expect(txContext.flow?.status).toBe('success');
+		expect(flowContext.flow?.status).toBe('success');
 	});
 });
 
-// The runner is a state object now, and imports its neighbours by path: hand
+// The flow context imports the wallet by path: hand
 // it the wallet and the banner's count this test's mock of the barrel holds
 beforeEach(() => {
 	vi.doMock('#lib/state/account/wallet.svelte.js', async () => ({

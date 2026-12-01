@@ -96,7 +96,7 @@ class Wallet {
 	// Subscribers notified when the signer or network actually changes.
 	// Anything holding work prepared for a specific account/chain (an in-flight
 	// transaction flow) needs to abandon it rather than carry it over to a
-	// different wallet — see txContext. A plain callback registry keeps the
+	// different wallet — see `Web3Flow`. A plain callback registry keeps the
 	// dependency one-way (transactions -> state objects) with no import cycle.
 	#contextChangeCallbacks = new Set<() => void>();
 

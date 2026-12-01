@@ -85,7 +85,7 @@ beforeEach(async () => {
 	vi.doMock('#lib/state/index.js', () => ({ wallet, legacy }) satisfies StateMock);
 	vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-		txContext: { startFlow: (...args: unknown[]) => startFlow(...args) }
+		getFlowContext: () => ({ start: (...args: unknown[]) => startFlow(...args) })
 	}));
 	vi.doMock('#lib/internals/web3/env.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/internals/web3/env.js')>()),
@@ -228,14 +228,13 @@ describe('legacy page', () => {
 			closeOf(eth!).click();
 
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
-			const [request, definition] = startFlow.mock.calls[0]! as [unknown, { title: string }];
-			expect(request).toEqual({
+			// The request says which recipe is its: the page names none
+			expect(startFlow.mock.calls[0]![0]).toEqual({
 				recipeId: 'legacyCloseTrove',
 				account: ACCOUNT,
 				branchId: 0,
 				troveId: '0x65e4'
 			});
-			expect(definition.title).toBe('Close Legacy Loan');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

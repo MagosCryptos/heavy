@@ -4,17 +4,13 @@
 	import { Button, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { wallet } from '#lib/state/index.js';
-	import {
-		txContext,
-		adjustInterestRateRecipe,
-		setBatchManagerRecipe,
-		switchBatchManagerRecipe,
-		removeFromBatchRecipe
-	} from '#lib/state/transactions/index.js';
+	import { getFlowContext } from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { RateChangeForm } from '#lib/state/loans/rateChange.svelte.js';
 	import { batchCollateralRatioMessage } from '#lib/state/loans/positionChecks.js';
 	import { getLoanContext } from '../+layout.svelte';
+
+	const flowContext = getFlowContext();
 
 	const loanContext = getLoanContext();
 	const form = new RateChangeForm(() => loanContext);
@@ -23,20 +19,12 @@
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
 		const account = wallet.address;
-		const choice = account ? form.request(account) : null;
-		if (!choice) return;
+		const request = account ? form.request(account) : null;
+		if (!request) return;
 
 		await submit.run('rate adjustment', async () => {
 			const review = form.feeReview;
-			if (choice.recipe === 'switch') {
-				await txContext.startFlow(choice.request, switchBatchManagerRecipe, { review });
-			} else if (choice.recipe === 'set') {
-				await txContext.startFlow(choice.request, setBatchManagerRecipe, { review });
-			} else if (choice.recipe === 'remove') {
-				await txContext.startFlow(choice.request, removeFromBatchRecipe, { review });
-			} else {
-				await txContext.startFlow(choice.request, adjustInterestRateRecipe, { review });
-			}
+			await flowContext.start(request, { review });
 		});
 	}
 </script>

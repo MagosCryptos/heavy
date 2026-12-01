@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { makeFlowContext } from '../mocks/flowContext.js';
 import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
@@ -22,8 +23,8 @@ let notifyContextChange: () => void;
 const request = { recipeId: 'closeTrove', account: ACCOUNT } as unknown as TxRequest;
 
 async function importContext() {
-	const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
-	return txContext;
+	const flowContext = await makeFlowContext();
+	return flowContext;
 }
 
 /**
@@ -40,7 +41,7 @@ function receiptReplacedBy(reason: string, hash: `0x${string}` = REPLACEMENT_HAS
 		});
 }
 
-describe('txContext — replaced transactions', () => {
+describe('flowContext — replaced transactions', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.resetModules();
@@ -79,23 +80,23 @@ describe('txContext — replaced transactions', () => {
 		// The cancellation itself mines successfully, so the receipt says
 		// 'success'. Only onReplaced distinguishes it from the real transaction.
 		mockWaitForTransactionReceipt = receiptReplacedBy('cancelled');
-		const txContext = await importContext();
+		const flowContext = await importContext();
 
 		const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
 
-		expect(txContext.flow?.status).toBe('error');
-		expect(txContext.flow?.error).toMatch(/cancelled/i);
+		expect(flowContext.flow?.status).toBe('error');
+		expect(flowContext.flow?.error).toMatch(/cancelled/i);
 	});
 
 	it('does not advance to later steps after a cancellation', async () => {
 		mockWaitForTransactionReceipt = receiptReplacedBy('cancelled');
-		const txContext = await importContext();
+		const flowContext = await importContext();
 
 		const execute1 = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 		const execute2 = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 
-		await txContext.startFlow(
+		await flowContext.startFlow(
 			request,
 			makeRecipe([
 				{ id: 'approve', label: 'Approve', send: execute1 },
@@ -105,52 +106,52 @@ describe('txContext — replaced transactions', () => {
 
 		expect(execute1).toHaveBeenCalledTimes(1);
 		expect(execute2).not.toHaveBeenCalled();
-		expect(txContext.flow?.status === 'success').toBe(false);
+		expect(flowContext.flow?.status === 'success').toBe(false);
 	});
 
 	it('clears the hash so a retry resubmits rather than re-waiting', async () => {
 		mockWaitForTransactionReceipt = receiptReplacedBy('cancelled');
-		const txContext = await importContext();
+		const flowContext = await importContext();
 
 		const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
 
 		// The cancelled transaction never did this step's work; waiting on it
 		// again would hang forever.
-		expect(txContext.flow?.steps[0]!.hash).toBeUndefined();
+		expect(flowContext.flow?.steps[0]!.hash).toBeUndefined();
 
 		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
-		await txContext.retry();
+		await flowContext.retry();
 
 		expect(send).toHaveBeenCalledTimes(2);
-		expect(txContext.flow?.status).toBe('success');
+		expect(flowContext.flow?.status).toBe('success');
 	});
 
 	it('follows a repriced transaction to success', async () => {
 		// "Speed up" in the wallet: same intent, new hash. It must NOT fail.
 		mockWaitForTransactionReceipt = receiptReplacedBy('repriced');
-		const txContext = await importContext();
+		const flowContext = await importContext();
 
 		const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
 
-		expect(txContext.flow?.status).toBe('success');
-		expect(txContext.flow?.steps[0]!.hash).toBe(REPLACEMENT_HASH);
+		expect(flowContext.flow?.status).toBe('success');
+		expect(flowContext.flow?.steps[0]!.hash).toBe(REPLACEMENT_HASH);
 	});
 
 	it('fails on an unrelated replacement', async () => {
 		mockWaitForTransactionReceipt = receiptReplacedBy('replaced');
-		const txContext = await importContext();
+		const flowContext = await importContext();
 
 		const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
 
-		expect(txContext.flow?.status).toBe('error');
-		expect(txContext.flow?.error).toMatch(/replaced/i);
+		expect(flowContext.flow?.status).toBe('error');
+		expect(flowContext.flow?.error).toMatch(/replaced/i);
 	});
 });
 
-describe('txContext — a wallet change must not lose a submitted hash', () => {
+describe('flowContext — a wallet change must not lose a submitted hash', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.resetModules();
@@ -186,7 +187,7 @@ describe('txContext — a wallet change must not lose a submitted hash', () => {
 	});
 
 	it('keeps the hash when the account changes while the submit is in flight', async () => {
-		const txContext = await importContext();
+		const flowContext = await importContext();
 
 		// The wallet switches accounts while send() is still awaiting — the
 		// transaction is already on its way to the chain.
@@ -196,14 +197,14 @@ describe('txContext — a wallet change must not lose a submitted hash', () => {
 			return MOCK_TX_HASH;
 		});
 
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
 
-		expect(txContext.flow?.status).toBe('error');
-		expect(txContext.flow?.steps[0]!.hash).toBe(MOCK_TX_HASH);
+		expect(flowContext.flow?.status).toBe('error');
+		expect(flowContext.flow?.steps[0]!.hash).toBe(MOCK_TX_HASH);
 	});
 
 	it('does not submit a second transaction when the user switches back and retries', async () => {
-		const txContext = await importContext();
+		const flowContext = await importContext();
 
 		const send = vi.fn().mockImplementation(async () => {
 			walletMock.address = OTHER_ACCOUNT;
@@ -211,20 +212,20 @@ describe('txContext — a wallet change must not lose a submitted hash', () => {
 			return MOCK_TX_HASH;
 		});
 
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
 
 		// User switches back to the original account and presses Retry. The
 		// original transaction is still pending, so the retry must re-wait on the
 		// stored hash — resubmitting would pay for the same action twice.
 		walletMock.address = ACCOUNT;
-		await txContext.retry();
+		await flowContext.retry();
 
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(mockWaitForTransactionReceipt).toHaveBeenCalled();
 	});
 });
 
-// The runner is a state object now, and imports its neighbours by path: hand
+// The flow context imports the wallet by path: hand
 // it the wallet and the banner's count this test's mock of the barrel holds
 beforeEach(() => {
 	vi.doMock('#lib/state/account/wallet.svelte.js', async () => ({

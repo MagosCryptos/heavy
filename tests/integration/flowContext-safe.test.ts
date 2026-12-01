@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { makeFlowContext } from '../mocks/flowContext.js';
 import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
@@ -30,24 +31,24 @@ let walletMock: NonNullable<StateMock['wallet']>;
 const request = { recipeId: 'closeTrove', account: SAFE } as unknown as TxRequest;
 
 async function importContext() {
-	const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
-	return txContext;
+	const flowContext = await makeFlowContext();
+	return flowContext;
 }
 
 /**
  * Start a Safe flow whose proposal never executes, and return the signal the
  * poll was given once the flow is waiting on it
  */
-async function startQueuedFlow(txContext: Awaited<ReturnType<typeof importContext>>) {
+async function startQueuedFlow(flowContext: Awaited<ReturnType<typeof importContext>>) {
 	mockIsSafeAccount.mockResolvedValue(true);
 	mockWaitForSafe.mockImplementation(() => new Promise(() => {}));
 	const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
-	void txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+	void flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 	await vi.waitFor(() => expect(mockWaitForSafe).toHaveBeenCalled());
 	return mockWaitForSafe.mock.calls[0]![1] as AbortSignal | undefined;
 }
 
-describe('txContext Safe/multisig support', () => {
+describe('flowContext Safe/multisig support', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.resetModules();
@@ -83,53 +84,53 @@ describe('txContext Safe/multisig support', () => {
 	});
 
 	it('EOA: waits on the submitted hash and never resolves a Safe tx (regression)', async () => {
-		const txContext = await importContext();
+		const flowContext = await importContext();
 		const send = vi.fn().mockResolvedValue(MINED_HASH);
 
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
-		expect(txContext.flow?.status).toBe('success');
+		expect(flowContext.flow?.status).toBe('success');
 		expect(mockWaitForSafe).not.toHaveBeenCalled();
 		expect(mockWaitForReceipt).toHaveBeenCalledWith(
 			expect.anything(),
 			expect.objectContaining({ hash: MINED_HASH })
 		);
-		expect(txContext.flow?.steps[0]!.hash).toBe(MINED_HASH);
-		expect(txContext.flow?.steps[0]!.requestId).toBeUndefined();
+		expect(flowContext.flow?.steps[0]!.hash).toBe(MINED_HASH);
+		expect(flowContext.flow?.steps[0]!.requestId).toBeUndefined();
 	});
 
 	it('Safe: stores safeTxHash, resolves to the mined hash, waits on that', async () => {
 		mockIsSafeAccount.mockResolvedValue(true);
-		const txContext = await importContext();
+		const flowContext = await importContext();
 		const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
 		expect(mockWaitForSafe).toHaveBeenCalledWith(SAFE_TX_HASH, expect.any(AbortSignal));
 		expect(mockWaitForReceipt).toHaveBeenCalledWith(
 			expect.anything(),
 			expect.objectContaining({ hash: MINED_HASH })
 		);
-		expect(txContext.flow?.steps[0]!.hash).toBe(MINED_HASH);
-		expect(txContext.flow?.status).toBe('success');
+		expect(flowContext.flow?.steps[0]!.hash).toBe(MINED_HASH);
+		expect(flowContext.flow?.status).toBe('success');
 	});
 
 	it('Safe retry with an already-resolved mined hash does not re-poll the Safe service', async () => {
 		mockIsSafeAccount.mockResolvedValue(true);
-		const txContext = await importContext();
+		const flowContext = await importContext();
 		// First receipt wait fails (after resolution), then succeeds on retry.
 		mockWaitForReceipt
 			.mockRejectedValueOnce(new Error('timeout'))
 			.mockResolvedValue(executedReceipt);
 		const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
-		expect(txContext.flow?.status).toBe('error');
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+		expect(flowContext.flow?.status).toBe('error');
 		expect(mockWaitForSafe).toHaveBeenCalledTimes(1);
-		expect(txContext.flow?.steps[0]!.hash).toBe(MINED_HASH);
+		expect(flowContext.flow?.steps[0]!.hash).toBe(MINED_HASH);
 
-		await txContext.retry();
-		expect(txContext.flow?.status).toBe('success');
+		await flowContext.retry();
+		expect(flowContext.flow?.status).toBe('success');
 		expect(mockWaitForSafe).toHaveBeenCalledTimes(1); // not re-polled (404-loop guard)
 		expect(send).toHaveBeenCalledTimes(1); // not resubmitted
 	});
@@ -137,91 +138,91 @@ describe('txContext Safe/multisig support', () => {
 	// The Safe Transaction Service said it executed, and keeps it
 	it('Safe: is not in flight when the receipt wait for its execution fails', async () => {
 		mockIsSafeAccount.mockResolvedValue(true);
-		const txContext = await importContext();
+		const flowContext = await importContext();
 		mockWaitForReceipt.mockRejectedValueOnce(new Error('timeout'));
 		const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
-		expect(txContext.flow?.status).toBe('error');
-		expect(txContext.flow?.steps[0]!.hash).toBe(MINED_HASH);
-		expect(txContext.flow?.inFlight === true).toBe(false);
+		expect(flowContext.flow?.status).toBe('error');
+		expect(flowContext.flow?.steps[0]!.hash).toBe(MINED_HASH);
+		expect(flowContext.flow?.inFlight === true).toBe(false);
 	});
 
 	it('resume of an unresolved Safe proposal re-resolves without resubmitting', async () => {
 		mockIsSafeAccount.mockResolvedValue(true);
-		const txContext = await importContext();
+		const flowContext = await importContext();
 		// Resolution fails the first time, succeeds on resume.
 		mockWaitForSafe.mockRejectedValueOnce(new Error('service down')).mockResolvedValue(MINED_HASH);
 		const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
-		expect(txContext.flow?.status).toBe('error');
-		expect(txContext.flow?.steps[0]!.requestId).toBe(SAFE_TX_HASH);
-		expect(txContext.flow?.steps[0]!.hash).toBeUndefined();
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+		expect(flowContext.flow?.status).toBe('error');
+		expect(flowContext.flow?.steps[0]!.requestId).toBe(SAFE_TX_HASH);
+		expect(flowContext.flow?.steps[0]!.hash).toBeUndefined();
 		expect(send).toHaveBeenCalledTimes(1);
 
-		await txContext.retry();
-		expect(txContext.flow?.status).toBe('success');
+		await flowContext.retry();
+		expect(flowContext.flow?.status).toBe('success');
 		expect(send).toHaveBeenCalledTimes(1); // NOT resubmitted (double-propose guard)
 		expect(mockWaitForSafe).toHaveBeenCalledTimes(2); // re-resolved
-		expect(txContext.flow?.steps[0]!.hash).toBe(MINED_HASH);
+		expect(flowContext.flow?.steps[0]!.hash).toBe(MINED_HASH);
 	});
 
 	// A Safe user waiting on co-signers was stuck until a reload, and the
 	// poll outlived any dismissal
 	it('a queued Safe proposal can be dismissed, which stops the poll', async () => {
-		const txContext = await importContext();
-		const signal = await startQueuedFlow(txContext);
+		const flowContext = await importContext();
+		const signal = await startQueuedFlow(flowContext);
 
-		expect(txContext.flow?.isQueued === true).toBe(true);
+		expect(flowContext.flow?.isQueued === true).toBe(true);
 		expect(signal?.aborted).toBe(false);
 
-		txContext.dismiss();
+		flowContext.dismiss();
 
 		expect(signal?.aborted).toBe(true);
-		expect(txContext.flow).toBeNull();
+		expect(flowContext.flow).toBeNull();
 	});
 
 	// The flow that replaced it may wait on its review for as long as its
 	// user likes, and nothing would have stopped the first one's poll
 	it('a flow started over a queued Safe proposal stops its poll, before it is confirmed', async () => {
-		const txContext = await importContext();
-		const signal = await startQueuedFlow(txContext);
+		const flowContext = await importContext();
+		const signal = await startQueuedFlow(flowContext);
 
-		void txContext.startFlow(request, makeRecipe([{ id: 's2', label: 'S2', send: vi.fn() }]), {
+		void flowContext.startFlow(request, makeRecipe([{ id: 's2', label: 'S2', send: vi.fn() }]), {
 			review: [{ label: 'Debt', value: '1' }]
 		});
-		await vi.waitFor(() => expect(txContext.flow?.status === 'review').toBe(true));
+		await vi.waitFor(() => expect(flowContext.flow?.status === 'review').toBe(true));
 
 		expect(signal?.aborted).toBe(true);
 	});
 
 	it('a wallet change stops the poll of a queued Safe proposal', async () => {
-		const txContext = await importContext();
-		const signal = await startQueuedFlow(txContext);
+		const flowContext = await importContext();
+		const signal = await startQueuedFlow(flowContext);
 
 		notifyContextChange();
 
 		expect(signal?.aborted).toBe(true);
-		expect(txContext.flow?.status).toBe('error');
+		expect(flowContext.flow?.status).toBe('error');
 		// Kept, so a retry from the same Safe resumes the poll instead of proposing again
-		expect(txContext.flow?.steps[0]!.requestId).toBe(SAFE_TX_HASH);
+		expect(flowContext.flow?.steps[0]!.requestId).toBe(SAFE_TX_HASH);
 	});
 
 	it("asks whether the request's account is a Safe, once, when the flow starts", async () => {
 		mockIsSafeAccount.mockResolvedValue(true);
 		// The wallet has moved on to another account by the time the flow starts
 		walletMock.address = OTHER_SAFE;
-		const txContext = await importContext();
+		const flowContext = await importContext();
 		const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
 		expect(mockIsSafeAccount).toHaveBeenCalledTimes(1);
 		expect(mockIsSafeAccount).toHaveBeenCalledWith(SAFE);
-		expect(txContext.flow?.deferred).toBe(true);
-		expect(txContext.flow?.account).toBe(SAFE);
+		expect(flowContext.flow?.deferred).toBe(true);
+		expect(flowContext.flow?.account).toBe(SAFE);
 	});
 
 	// A failed detection used to count as an ordinary wallet: the Safe's
@@ -232,16 +233,16 @@ describe('txContext Safe/multisig support', () => {
 			"Couldn't check whether this account is a Safe, so nothing was sent. Check your connection and try again."
 		);
 		mockIsSafeAccount.mockRejectedValue(failure);
-		const txContext = await importContext();
+		const flowContext = await importContext();
 		const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
 		await expect(
-			txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]))
+			flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]))
 		).rejects.toBe(failure);
 
 		expect(send).not.toHaveBeenCalled();
-		expect(txContext.flow).toBeNull();
-		expect(txContext.isOpen).toBe(false);
+		expect(flowContext.flow).toBeNull();
+		expect(flowContext.isOpen).toBe(false);
 	});
 
 	// The Transaction Service's answer used to be trusted as is: any
@@ -256,12 +257,12 @@ describe('txContext Safe/multisig support', () => {
 					{ address: SAFE, topics: [EXECUTION_SUCCESS], data: SAFE_TX_HASH + PAYMENT.slice(2) }
 				]
 			});
-			const txContext = await importContext();
+			const flowContext = await importContext();
 			const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-			await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+			await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
-			expect(txContext.flow?.status).toBe('success');
+			expect(flowContext.flow?.status).toBe('success');
 		});
 
 		it.each([
@@ -276,20 +277,20 @@ describe('txContext Safe/multisig support', () => {
 			async (_case, logs) => {
 				mockIsSafeAccount.mockResolvedValue(true);
 				mockWaitForReceipt.mockResolvedValueOnce({ status: 'success', logs });
-				const txContext = await importContext();
+				const flowContext = await importContext();
 				const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-				await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+				await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
-				expect(txContext.flow?.status).toBe('error');
-				expect(txContext.flow?.steps[0]!.error?.message).toBe(
+				expect(flowContext.flow?.status).toBe('error');
+				expect(flowContext.flow?.steps[0]!.error?.message).toBe(
 					"The Safe Transaction Service reported a transaction that didn't execute this one from your Safe."
 				);
-				expect(txContext.flow?.steps[0]!.hash).toBeUndefined();
-				expect(txContext.flow?.steps[0]!.requestId).toBe(SAFE_TX_HASH);
+				expect(flowContext.flow?.steps[0]!.hash).toBeUndefined();
+				expect(flowContext.flow?.steps[0]!.requestId).toBe(SAFE_TX_HASH);
 
-				await txContext.retry();
-				expect(txContext.flow?.status).toBe('success');
+				await flowContext.retry();
+				expect(flowContext.flow?.status).toBe('success');
 				expect(send).toHaveBeenCalledTimes(1); // never proposed twice
 				expect(mockWaitForSafe).toHaveBeenCalledTimes(2);
 			}
@@ -301,20 +302,20 @@ describe('txContext Safe/multisig support', () => {
 				status: 'success',
 				logs: [executionLog(EXECUTION_FAILURE)]
 			});
-			const txContext = await importContext();
+			const flowContext = await importContext();
 			const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-			await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+			await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
-			expect(txContext.flow?.status).toBe('error');
-			expect(txContext.flow?.steps[0]!.error?.message).toBe(
+			expect(flowContext.flow?.status).toBe('error');
+			expect(flowContext.flow?.steps[0]!.error?.message).toBe(
 				'Your Safe executed this transaction, but the call inside it failed.'
 			);
-			expect(txContext.flow?.steps[0]!.requestId).toBeUndefined();
+			expect(flowContext.flow?.steps[0]!.requestId).toBeUndefined();
 
-			await txContext.retry();
+			await flowContext.retry();
 			expect(send).toHaveBeenCalledTimes(2);
-			expect(txContext.flow?.status).toBe('success');
+			expect(flowContext.flow?.status).toBe('success');
 		});
 
 		it('checks the event on retry of an already-mined step too', async () => {
@@ -322,34 +323,34 @@ describe('txContext Safe/multisig support', () => {
 			// The first receipt wait times out; on retry the stored hash has mined,
 			// but not as this Safe transaction
 			mockWaitForReceipt.mockRejectedValueOnce(new Error('timeout'));
-			const txContext = await importContext();
+			const flowContext = await importContext();
 			const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-			await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
-			expect(txContext.flow?.steps[0]!.hash).toBe(MINED_HASH);
+			await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+			expect(flowContext.flow?.steps[0]!.hash).toBe(MINED_HASH);
 
 			mockGetReceipt.mockResolvedValueOnce({ status: 'success', logs: [] });
 			mockWaitForReceipt.mockResolvedValueOnce({ status: 'success', logs: [] });
-			await txContext.retry();
+			await flowContext.retry();
 
-			expect(txContext.flow?.status).toBe('error');
-			expect(txContext.flow?.steps[0]!.error?.message).toMatch(/didn't execute this one/);
+			expect(flowContext.flow?.status).toBe('error');
+			expect(flowContext.flow?.steps[0]!.error?.message).toMatch(/didn't execute this one/);
 			expect(send).toHaveBeenCalledTimes(1);
 		});
 
 		it('leaves EOA receipts alone', async () => {
-			const txContext = await importContext();
+			const flowContext = await importContext();
 			mockWaitForReceipt.mockResolvedValue({ status: 'success', logs: [] });
 			const send = vi.fn().mockResolvedValue(MINED_HASH);
 
-			await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+			await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
-			expect(txContext.flow?.status).toBe('success');
+			expect(flowContext.flow?.status).toBe('success');
 		});
 	});
 });
 
-// The runner is a state object now, and imports its neighbours by path: hand
+// The flow context imports the wallet by path: hand
 // it the wallet and the banner's count this test's mock of the barrel holds
 beforeEach(() => {
 	vi.doMock('#lib/state/account/wallet.svelte.js', async () => ({

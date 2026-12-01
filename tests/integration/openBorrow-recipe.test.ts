@@ -746,7 +746,7 @@ describe('OpenBorrow Flow Integration', () => {
 
 		// A reverted or timed-out approval is no longer the step's concern —
 		// receipt handling moved to the transaction context, covered in
-		// tests/integration/txContext-retry.test.ts ('fails the flow when a
+		// tests/integration/flowContext-retry.test.ts ('fails the flow when a
 		// newly submitted transaction mines reverted').
 	});
 

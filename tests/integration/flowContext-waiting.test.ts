@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { makeFlowContext } from '../mocks/flowContext.js';
 import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest, TxReviewItem } from '#lib/internals/recipes/types.js';
@@ -29,22 +30,22 @@ let recheck: (() => void) | null;
 let stopRechecking: ReturnType<typeof vi.fn>;
 
 async function importContext() {
-	const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
-	return txContext;
+	const flowContext = await makeFlowContext();
+	return flowContext;
 }
 
 /** Start a flow and wait until it is held */
 async function startHeld(
-	txContext: Awaited<ReturnType<typeof importContext>>,
+	flowContext: Awaited<ReturnType<typeof importContext>>,
 	options: { review?: TxReviewItem[] } = {}
 ) {
 	const send = vi.fn().mockResolvedValue(TX_HASH);
-	const started = txContext.startFlow(
+	const started = flowContext.startFlow(
 		request,
 		makeRecipe([{ id: 's1', label: 'Deposit', send }]),
 		options
 	);
-	await vi.waitFor(() => expect(txContext.flow?.status === 'held').toBe(true));
+	await vi.waitFor(() => expect(flowContext.flow?.status === 'held').toBe(true));
 	return { send, started };
 }
 
@@ -60,7 +61,7 @@ async function runRecheck() {
 	await Promise.resolve();
 }
 
-describe('txContext with transactions waiting to be mined', () => {
+describe('flowContext with transactions waiting to be mined', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		vi.resetModules();
@@ -118,58 +119,58 @@ describe('txContext with transactions waiting to be mined', () => {
 	});
 
 	it('holds the flow, and sends nothing, while one is waiting', async () => {
-		const txContext = await importContext();
-		const { send } = await startHeld(txContext);
+		const flowContext = await importContext();
+		const { send } = await startHeld(flowContext);
 
 		expect(readWaitingTransactionCount).toHaveBeenCalledWith(ACCOUNT);
-		expect(txContext.isOpen).toBe(true);
-		expect(txContext.flow?.waiting).toBe(1);
-		expect(txContext.flow?.inFlight === true).toBe(false);
+		expect(flowContext.isOpen).toBe(true);
+		expect(flowContext.flow?.waiting).toBe(1);
+		expect(flowContext.flow?.inFlight === true).toBe(false);
 		expect(send).not.toHaveBeenCalled();
 	});
 
 	// It counted when the account connected, maybe before they were sent, so
 	// once the flow was cancelled nothing on the page said they were waiting
 	it('has the banner count them again', async () => {
-		const txContext = await importContext();
+		const flowContext = await importContext();
 		expect(bannerCount).not.toHaveBeenCalled();
 
-		await startHeld(txContext);
+		await startHeld(flowContext);
 
 		expect(bannerCount).toHaveBeenCalledTimes(1);
 	});
 
 	it('leaves the banner alone when nothing is waiting', async () => {
 		readWaitingTransactionCount.mockResolvedValue(0);
-		const txContext = await importContext();
+		const flowContext = await importContext();
 		const send = vi.fn().mockResolvedValue(TX_HASH);
 
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Deposit', send }]));
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Deposit', send }]));
 
 		expect(bannerCount).not.toHaveBeenCalled();
 	});
 
 	it('sends anyway on confirm, and stops rechecking', async () => {
-		const txContext = await importContext();
-		const { send, started } = await startHeld(txContext);
+		const flowContext = await importContext();
+		const { send, started } = await startHeld(flowContext);
 
-		txContext.confirm();
+		flowContext.confirm();
 
 		expect(await started).toBe(true);
 		expect(send).toHaveBeenCalledTimes(1);
-		expect(txContext.flow?.status).toBe('success');
+		expect(flowContext.flow?.status).toBe('success');
 		expect(stopRechecking).toHaveBeenCalled();
 	});
 
 	it('goes on to the review after Send anyway, and sends on its Confirm', async () => {
-		const txContext = await importContext();
-		const { send, started } = await startHeld(txContext, { review });
+		const flowContext = await importContext();
+		const { send, started } = await startHeld(flowContext, { review });
 
-		txContext.confirm();
-		await vi.waitFor(() => expect(txContext.flow?.status === 'review').toBe(true));
+		flowContext.confirm();
+		await vi.waitFor(() => expect(flowContext.flow?.status === 'review').toBe(true));
 		expect(send).not.toHaveBeenCalled();
 
-		txContext.confirm();
+		flowContext.confirm();
 
 		expect(await started).toBe(true);
 		expect(send).toHaveBeenCalledTimes(1);
@@ -177,98 +178,98 @@ describe('txContext with transactions waiting to be mined', () => {
 
 	// Its steps were built before what the waiting transaction changed
 	it('ends with Start again when the waiting transaction lands first, and refreshes everything', async () => {
-		const txContext = await importContext();
-		const { send, started } = await startHeld(txContext);
+		const flowContext = await importContext();
+		const { send, started } = await startHeld(flowContext);
 
 		readWaitingTransactionCount.mockResolvedValue(0);
 		await runRecheck();
 
 		expect(await started).toBe(false);
 		expect(send).not.toHaveBeenCalled();
-		expect(txContext.flow?.status).toBe('error');
-		expect(txContext.flow?.spent).toBe(true);
-		expect(txContext.flow?.error).toContain('Start again');
+		expect(flowContext.flow?.status).toBe('error');
+		expect(flowContext.flow?.spent).toBe(true);
+		expect(flowContext.flow?.error).toContain('Start again');
 		expect(invalidate).toHaveBeenCalledWith();
 		expect(stopRechecking).toHaveBeenCalled();
 
 		// Retry would send the steps built before it
-		await txContext.retry();
+		await flowContext.retry();
 		expect(send).not.toHaveBeenCalled();
 	});
 
 	it('keeps holding while some still wait, with their latest count', async () => {
-		const txContext = await importContext();
-		const { send } = await startHeld(txContext);
+		const flowContext = await importContext();
+		const { send } = await startHeld(flowContext);
 
 		readWaitingTransactionCount.mockResolvedValue(2);
 		await runRecheck();
 
-		expect(txContext.flow?.status === 'held').toBe(true);
-		expect(txContext.flow?.waiting).toBe(2);
+		expect(flowContext.flow?.status === 'held').toBe(true);
+		expect(flowContext.flow?.waiting).toBe(2);
 		expect(send).not.toHaveBeenCalled();
 		expect(invalidate).not.toHaveBeenCalled();
 	});
 
 	it('keeps holding when a recount fails', async () => {
-		const txContext = await importContext();
-		await startHeld(txContext);
+		const flowContext = await importContext();
+		await startHeld(flowContext);
 
 		readWaitingTransactionCount.mockRejectedValue(new Error('RPC down'));
 		await runRecheck();
 
-		expect(txContext.flow?.status === 'held').toBe(true);
-		expect(txContext.flow?.waiting).toBe(1);
+		expect(flowContext.flow?.status === 'held').toBe(true);
+		expect(flowContext.flow?.waiting).toBe(1);
 		expect(invalidate).not.toHaveBeenCalled();
 	});
 
 	// Send anyway settles the hold before startFlow resumes
 	it('lets a recount that lands after Send anyway change nothing', async () => {
-		const txContext = await importContext();
-		const { send, started } = await startHeld(txContext);
+		const flowContext = await importContext();
+		const { send, started } = await startHeld(flowContext);
 
 		let land: (count: number) => void = () => {};
 		readWaitingTransactionCount.mockReturnValue(new Promise<number>((resolve) => (land = resolve)));
 		recheck!();
-		txContext.confirm();
+		flowContext.confirm();
 		land(0);
 
 		expect(await started).toBe(true);
 		expect(send).toHaveBeenCalledTimes(1);
-		expect(txContext.flow?.status).toBe('success');
-		expect(txContext.flow?.spent).toBe(false);
+		expect(flowContext.flow?.status).toBe('success');
+		expect(flowContext.flow?.spent).toBe(false);
 		expect(invalidate).not.toHaveBeenCalledWith();
 	});
 
 	it('sends nothing, and stops rechecking, when the held flow is cancelled', async () => {
-		const txContext = await importContext();
-		const { send, started } = await startHeld(txContext);
+		const flowContext = await importContext();
+		const { send, started } = await startHeld(flowContext);
 
-		txContext.close();
+		flowContext.close();
 
 		expect(await started).toBe(false);
 		expect(send).not.toHaveBeenCalled();
-		expect(txContext.flow).toBeNull();
+		expect(flowContext.flow).toBeNull();
 		expect(stopRechecking).toHaveBeenCalled();
 	});
 
 	// The transactions it was held behind are the old account's
 	it('drops the held flow when the account changes', async () => {
-		const txContext = await importContext();
-		const { send, started } = await startHeld(txContext);
+		const flowContext = await importContext();
+		const { send, started } = await startHeld(flowContext);
 
 		notifyContextChange();
 
 		expect(await started).toBe(false);
 		expect(send).not.toHaveBeenCalled();
-		expect(txContext.flow).toBeNull();
+		expect(flowContext.flow).toBeNull();
 	});
 
 	it('runs straight away when nothing is waiting', async () => {
 		readWaitingTransactionCount.mockResolvedValue(0);
-		const txContext = await importContext();
+		const flowContext = await importContext();
 		const send = vi.fn().mockResolvedValue(TX_HASH);
 
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Deposit', send }]));
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Deposit', send }]));
 
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(recheck).toBeNull();
@@ -278,10 +279,10 @@ describe('txContext with transactions waiting to be mined', () => {
 	it('runs straight away when the count cannot be read', async () => {
 		readWaitingTransactionCount.mockRejectedValue(new Error('RPC down'));
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		const txContext = await importContext();
+		const flowContext = await importContext();
 		const send = vi.fn().mockResolvedValue(TX_HASH);
 
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Deposit', send }]));
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Deposit', send }]));
 
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(warn).toHaveBeenCalled();
@@ -290,30 +291,30 @@ describe('txContext with transactions waiting to be mined', () => {
 
 	it('is in flight from the wallet prompt until the transaction is mined', async () => {
 		readWaitingTransactionCount.mockResolvedValue(0);
-		const txContext = await importContext();
+		const flowContext = await importContext();
 		let answer: (hash: `0x${string}`) => void = () => {};
 		const send = vi.fn(() => new Promise<`0x${string}`>((resolve) => (answer = resolve)));
 
-		const started = txContext.startFlow(
+		const started = flowContext.startFlow(
 			request,
 			makeRecipe([{ id: 's1', label: 'Deposit', send }])
 		);
 		await vi.waitFor(() => expect(send).toHaveBeenCalled());
-		expect(txContext.flow?.inFlight === true).toBe(true);
+		expect(flowContext.flow?.inFlight === true).toBe(true);
 
 		answer(TX_HASH);
 		await started;
-		expect(txContext.flow?.inFlight === true).toBe(false);
+		expect(flowContext.flow?.inFlight === true).toBe(false);
 	});
 
 	// The flow after it was held behind it by a node a block behind, which
 	// still held it as pending
 	it("notes each step's mined transaction for the next count", async () => {
 		readWaitingTransactionCount.mockResolvedValue(0);
-		const txContext = await importContext();
+		const flowContext = await importContext();
 		const send = vi.fn().mockResolvedValue(TX_HASH);
 
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Deposit', send }]));
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Deposit', send }]));
 
 		expect(noteMinedTransaction).toHaveBeenCalledWith(SENDER, TX_HASH);
 	});
@@ -324,18 +325,18 @@ describe('txContext with transactions waiting to be mined', () => {
 		isSafeAccount.mockResolvedValue(true);
 		// The proposal executed, in an owner's transaction
 		waitForSafeTransaction.mockResolvedValue(TX_HASH);
-		const txContext = await importContext();
+		const flowContext = await importContext();
 		const send = vi.fn().mockResolvedValue(TX_HASH);
 
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Deposit', send }]));
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Deposit', send }]));
 
-		expect(txContext.flow?.deferred).toBe(true);
+		expect(flowContext.flow?.deferred).toBe(true);
 		expect(waitForSafeTransaction).toHaveBeenCalled();
 		expect(noteMinedTransaction).not.toHaveBeenCalled();
 	});
 });
 
-// The runner is a state object now, and imports its neighbours by path: hand
+// The flow context imports the wallet by path: hand
 // it the wallet and the banner's count this test's mock of the barrel holds
 beforeEach(() => {
 	vi.doMock('#lib/state/account/wallet.svelte.js', async () => ({

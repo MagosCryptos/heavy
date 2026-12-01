@@ -78,7 +78,6 @@ const MAY_IMPORT: Record<string, string[]> = {
 	],
 	state: [
 		'internals/earn',
-		'internals/recipes',
 		'internals/governance',
 		'internals/graphql',
 		'internals/legacy',

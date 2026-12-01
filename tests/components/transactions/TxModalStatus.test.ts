@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import type { makeFlowContext } from '../../mocks/flowContext.js';
 import { mount, unmount, flushSync } from 'svelte';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
@@ -43,7 +44,9 @@ vi.mock('#lib/state/index.js', () => ({
 }));
 
 const { default: TxModal } = await import('#lib/components/transactions/TxModal.svelte');
-const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
+const flowContext = (
+	await import('#lib/state/transactions/flowContext.svelte.js')
+).getFlowContext() as Awaited<ReturnType<typeof makeFlowContext>>;
 
 const request = { recipeId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
 
@@ -60,9 +63,9 @@ function statusText(target: HTMLElement) {
 
 function start(
 	send: () => Promise<`0x${string}`>,
-	options: Parameters<typeof txContext.startFlow>[2] = {}
+	options: Parameters<typeof flowContext.startFlow>[2] = {}
 ) {
-	void txContext.startFlow(
+	void flowContext.startFlow(
 		request,
 		{
 			title: 'Close Loan',
@@ -75,7 +78,7 @@ function start(
 
 describe('TxModal while a flow is running', () => {
 	afterEach(() => {
-		txContext.dismiss();
+		flowContext.dismiss();
 		if (component) unmount(component);
 		component = null;
 		mocks.safe = false;
@@ -97,7 +100,7 @@ describe('TxModal while a flow is running', () => {
 		expect(statusText(target)).toBe('Confirm in your wallet');
 
 		sign(TX_HASH);
-		await vi.waitFor(() => expect(txContext.flow?.isMining === true).toBe(true));
+		await vi.waitFor(() => expect(flowContext.flow?.isMining === true).toBe(true));
 		flushSync();
 
 		expect(statusText(target)).toBe('Waiting for confirmation…');
@@ -111,7 +114,7 @@ describe('TxModal while a flow is running', () => {
 
 		let sign!: (hash: `0x${string}`) => void;
 		start(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
-		await vi.waitFor(() => expect((txContext.flow?.currentStep ?? null)?.status).toBe('pending'));
+		await vi.waitFor(() => expect((flowContext.flow?.currentStep ?? null)?.status).toBe('pending'));
 		flushSync();
 
 		expect(target.querySelector('.status-hint')?.textContent).toContain(
@@ -119,7 +122,7 @@ describe('TxModal while a flow is running', () => {
 		);
 
 		sign(TX_HASH);
-		await vi.waitFor(() => expect(txContext.flow?.isMining === true).toBe(true));
+		await vi.waitFor(() => expect(flowContext.flow?.isMining === true).toBe(true));
 		flushSync();
 		expect(target.querySelector('.status-hint')).toBeNull();
 	});
@@ -139,7 +142,7 @@ describe('TxModal while a flow is running', () => {
 		expect(region?.textContent?.trim()).toMatch(/^Confirm in your wallet/);
 
 		sign(TX_HASH);
-		await vi.waitFor(() => expect(txContext.flow?.isMining === true).toBe(true));
+		await vi.waitFor(() => expect(flowContext.flow?.isMining === true).toBe(true));
 		flushSync();
 
 		// The same node, so the change is announced rather than a new region appearing
@@ -159,7 +162,7 @@ describe('TxModal while a flow is running', () => {
 				{ label: 'Price impact', value: '0.40%' }
 			]
 		});
-		await vi.waitFor(() => expect(txContext.flow?.status === 'review').toBe(true));
+		await vi.waitFor(() => expect(flowContext.flow?.status === 'review').toBe(true));
 		flushSync();
 
 		const rows = [...target.querySelectorAll('.review-row')].map((row) =>
@@ -208,7 +211,7 @@ describe('TxModal while a flow is running', () => {
 		flushSync();
 
 		expect(waitForSafe.mock.calls[0]![1]?.aborted).toBe(true);
-		expect(txContext.isOpen).toBe(false);
+		expect(flowContext.isOpen).toBe(false);
 		expect(target.querySelector('[role="dialog"]')).toBeNull();
 	});
 });
@@ -218,7 +221,7 @@ describe('TxModal while a flow is running', () => {
 // dismissible={…} on the modal in TxModal.svelte.
 describe('TxModal dismissal', () => {
 	afterEach(() => {
-		txContext.dismiss();
+		flowContext.dismiss();
 		if (component) unmount(component);
 		component = null;
 	});
@@ -232,8 +235,8 @@ describe('TxModal dismissal', () => {
 		target.querySelector<HTMLElement>('.modal-backdrop')?.click();
 		flushSync();
 
-		expect(txContext.isOpen).toBe(true);
-		expect(txContext.flow).not.toBeNull();
+		expect(flowContext.isOpen).toBe(true);
+		expect(flowContext.flow).not.toBeNull();
 		expect(target.querySelector('.modal-backdrop')).toBeTruthy();
 		expect(target.querySelector('.close-button')).toBeNull();
 		expect(button(target, 'Cancel')?.disabled).toBe(true);
@@ -252,7 +255,7 @@ describe('TxModal dismissal', () => {
 		expectStillOpen(target);
 
 		sign(TX_HASH);
-		await vi.waitFor(() => expect(txContext.flow?.isMining === true).toBe(true));
+		await vi.waitFor(() => expect(flowContext.flow?.isMining === true).toBe(true));
 		flushSync();
 		expect(statusText(target)).toBe('Waiting for confirmation…');
 		expectStillOpen(target);
@@ -265,15 +268,15 @@ describe('TxModal dismissal', () => {
 		start(async () => {
 			throw new Error('rejected');
 		});
-		await vi.waitFor(() => expect(txContext.flow?.status === 'error').toBe(true));
+		await vi.waitFor(() => expect(flowContext.flow?.status === 'error').toBe(true));
 		flushSync();
 		expect(target.querySelector('.close-button')).toBeTruthy();
 
 		pressEscape();
 		flushSync();
 
-		expect(txContext.isOpen).toBe(false);
-		expect(txContext.flow).toBeNull();
+		expect(flowContext.isOpen).toBe(false);
+		expect(flowContext.flow).toBeNull();
 	});
 
 	it('closes on Escape from the review, without sending anything', async () => {
@@ -282,20 +285,20 @@ describe('TxModal dismissal', () => {
 
 		const send = vi.fn(() => new Promise<`0x${string}`>(() => {}));
 		start(send, { review: [{ label: 'Debt', value: '1.00 BOLD' }] });
-		await vi.waitFor(() => expect(txContext.flow?.status === 'review').toBe(true));
+		await vi.waitFor(() => expect(flowContext.flow?.status === 'review').toBe(true));
 		flushSync();
 
 		pressEscape();
 		flushSync();
 
-		expect(txContext.isOpen).toBe(false);
+		expect(flowContext.isOpen).toBe(false);
 		expect(send).not.toHaveBeenCalled();
 	});
 });
 
 describe('TxModal after a step built from a quote reverts', () => {
 	afterEach(() => {
-		txContext.dismiss();
+		flowContext.dismiss();
 		if (component) unmount(component);
 		component = null;
 		mocks.simulate = () => Promise.resolve();
@@ -306,7 +309,7 @@ describe('TxModal after a step built from a quote reverts', () => {
 	async function failQuotedStep(simulationError: Error) {
 		mocks.simulate = () => Promise.reject(simulationError);
 		const { sendChecked } = await import('#lib/internals/recipes/write.js');
-		void txContext.startFlow(request, {
+		void flowContext.startFlow(request, {
 			title: 'Increase Leverage',
 			getSteps: async () => [
 				{
@@ -327,7 +330,7 @@ describe('TxModal after a step built from a quote reverts', () => {
 			getSuccessMessage: () => 'done',
 			getBackLink: () => ({ path: 'loan/leverage/', label: 'Back to Position' })
 		});
-		await vi.waitFor(() => expect(txContext.flow?.status === 'error').toBe(true));
+		await vi.waitFor(() => expect(flowContext.flow?.status === 'error').toBe(true));
 		flushSync();
 	}
 
@@ -352,8 +355,8 @@ describe('TxModal after a step built from a quote reverts', () => {
 		button(target, 'Start again')!.click();
 		flushSync();
 
-		expect(txContext.isOpen).toBe(false);
-		expect(txContext.flow).toBeNull();
+		expect(flowContext.isOpen).toBe(false);
+		expect(flowContext.flow).toBeNull();
 	});
 
 	it('still offers Retry when the simulation could not run', async () => {
@@ -369,7 +372,7 @@ describe('TxModal after a step built from a quote reverts', () => {
 
 describe('TxModal while the account has transactions waiting to be mined', () => {
 	afterEach(() => {
-		txContext.dismiss();
+		flowContext.dismiss();
 		if (component) unmount(component);
 		component = null;
 		mocks.waiting = 0;
@@ -381,7 +384,7 @@ describe('TxModal while the account has transactions waiting to be mined', () =>
 		component = mount(TxModal, { target });
 		const send = vi.fn(() => new Promise<`0x${string}`>(() => {}));
 		start(send);
-		await vi.waitFor(() => expect(txContext.flow?.status === 'held').toBe(true));
+		await vi.waitFor(() => expect(flowContext.flow?.status === 'held').toBe(true));
 		flushSync();
 		return { target, send };
 	}
@@ -412,21 +415,21 @@ describe('TxModal while the account has transactions waiting to be mined', () =>
 		const first = await startHeld(1);
 		button(first.target, 'Cancel')!.click();
 		flushSync();
-		expect(txContext.flow).toBeNull();
+		expect(flowContext.flow).toBeNull();
 		expect(first.send).not.toHaveBeenCalled();
 		unmount(component!);
 
 		const second = await startHeld(1);
 		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		flushSync();
-		expect(txContext.isOpen).toBe(false);
+		expect(flowContext.isOpen).toBe(false);
 		expect(second.send).not.toHaveBeenCalled();
 	});
 });
 
 describe('Leaving the page while a transaction is in flight', () => {
 	afterEach(() => {
-		txContext.dismiss();
+		flowContext.dismiss();
 		if (component) unmount(component);
 		component = null;
 		mocks.safe = false;
@@ -447,14 +450,14 @@ describe('Leaving the page while a transaction is in flight', () => {
 
 		let sign!: (hash: `0x${string}`) => void;
 		start(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
-		await vi.waitFor(() => expect((txContext.flow?.currentStep ?? null)?.status).toBe('pending'));
+		await vi.waitFor(() => expect((flowContext.flow?.currentStep ?? null)?.status).toBe('pending'));
 		expect(leavingAsks()).toBe(true);
 
 		sign(TX_HASH);
-		await vi.waitFor(() => expect(txContext.flow?.isMining === true).toBe(true));
+		await vi.waitFor(() => expect(flowContext.flow?.isMining === true).toBe(true));
 		expect(leavingAsks()).toBe(true);
 
-		txContext.dismiss();
+		flowContext.dismiss();
 		expect(leavingAsks()).toBe(false);
 	});
 
@@ -465,7 +468,7 @@ describe('Leaving the page while a transaction is in flight', () => {
 		start(() => new Promise<`0x${string}`>(() => {}), {
 			review: [{ label: 'Debt', value: '1.00 BOLD' }]
 		});
-		await vi.waitFor(() => expect(txContext.flow?.status === 'review').toBe(true));
+		await vi.waitFor(() => expect(flowContext.flow?.status === 'review').toBe(true));
 
 		expect(leavingAsks()).toBe(false);
 	});
@@ -477,13 +480,13 @@ describe('Leaving the page while a transaction is in flight', () => {
 		component = mount(TxModal, { target });
 
 		start(async () => SAFE_TX_HASH);
-		await vi.waitFor(() => expect(txContext.flow?.isQueued === true).toBe(true));
+		await vi.waitFor(() => expect(flowContext.flow?.isQueued === true).toBe(true));
 
 		expect(leavingAsks()).toBe(false);
 	});
 });
 
-// The runner is a state object now, and imports its neighbours by path: hand
+// The flow context imports the wallet by path: hand
 // it the wallet and the banner's count this file's mock of the barrel holds
 vi.mock('#lib/state/account/wallet.svelte.js', async () => ({
 	wallet: (await import('#lib/state/index.js')).wallet
@@ -494,3 +497,8 @@ vi.mock('#lib/state/account/waitingTransactions.svelte.js', async () => {
 		waitingTransactions: 'waitingTransactions' in state ? state.waitingTransactions : undefined
 	};
 });
+
+// One flow context: what the components take is what the test drives
+vi.mock('#lib/state/transactions/flowContext.svelte.js', async (importOriginal) =>
+	(await import('../../mocks/flowContext.js')).sharedFlowContext(importOriginal)
+);

@@ -293,7 +293,7 @@ describe('ClaimBribesPanel scan', () => {
 			const startFlow = vi.fn().mockResolvedValue(true);
 			vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
 				...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-				txContext: { startFlow, isOpen: false, flow: null }
+				getFlowContext: () => ({ start: startFlow, isOpen: false, flow: null })
 			}));
 			stateObject.initiatives = [
 				{ ...initiative, bribeToken: '0x00000000000000000000000000000000000000aa' }
@@ -343,7 +343,7 @@ describe('ClaimBribesPanel scan', () => {
 			const startFlow = vi.fn().mockRejectedValue(new Error(SAFE_UNSUPPORTED_MESSAGE));
 			vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
 				...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-				txContext: { startFlow, isOpen: false, flow: null }
+				getFlowContext: () => ({ start: startFlow, isOpen: false, flow: null })
 			}));
 			vi.spyOn(console, 'error').mockImplementation(() => {});
 			stateObject.initiatives = [
@@ -401,7 +401,7 @@ describe('ClaimBribesPanel scan', () => {
 		async function mountWithOneBribe(startFlow: ReturnType<typeof vi.fn>) {
 			vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
 				...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-				txContext: { startFlow, isOpen: false, flow: null }
+				getFlowContext: () => ({ start: startFlow, isOpen: false, flow: null })
 			}));
 			stateObject.initiatives = [
 				{ ...initiative, bribeToken: '0x00000000000000000000000000000000000000aa' }
@@ -527,3 +527,9 @@ describe('ClaimBribesPanel scan', () => {
 		);
 	});
 });
+
+// Mounted outside AppShell, which sets the flow context: one that starts
+// nothing, for the tests here that replace it with none of their own
+vi.mock('#lib/state/transactions/index.js', async (importOriginal) =>
+	(await import('../../mocks/flowContext.js')).idleFlowContext(importOriginal)
+);

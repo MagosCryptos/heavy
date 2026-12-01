@@ -314,16 +314,17 @@ export class RateChangeForm extends LoanTab {
 	}
 
 	/**
-	 * What to send, or null when it can't be sent. The flow differs by what
-	 * the loan is now (in a batch or not) and what is chosen.
+	 * What to send, or null when it can't be sent. The request, and with it
+	 * the recipe, differs by what the loan is now (in a batch or not) and what
+	 * is chosen.
 	 */
 	request(
 		account: Address
 	):
-		| { recipe: 'switch'; request: SwitchBatchManagerRequest }
-		| { recipe: 'set'; request: SetBatchManagerRequest }
-		| { recipe: 'remove'; request: RemoveFromBatchRequest }
-		| { recipe: 'adjust'; request: AdjustInterestRateRequest }
+		| SwitchBatchManagerRequest
+		| SetBatchManagerRequest
+		| RemoveFromBatchRequest
+		| AdjustInterestRateRequest
 		| null {
 		const trove = this.trove;
 		const delegate = this.selectedDelegate;
@@ -336,55 +337,43 @@ export class RateChangeForm extends LoanTab {
 			// Already delegated: setInterestBatchManager reverts for troves
 			// in a batch — switching delegates goes through switchBatchManager
 			return {
-				recipe: 'switch',
-				request: {
-					recipeId: 'switchBatchManager',
-					account,
-					branchId,
-					troveId,
-					newBatchManager: delegate.address,
-					currentInterestRate: trove.interestRate,
-					newInterestRate: delegate.interestRate
-				}
+				recipeId: 'switchBatchManager',
+				account,
+				branchId,
+				troveId,
+				newBatchManager: delegate.address,
+				currentInterestRate: trove.interestRate,
+				newInterestRate: delegate.interestRate
 			};
 		}
 		if (this.rateMode === 'delegate' && delegate) {
 			// Join batch delegation
 			return {
-				recipe: 'set',
-				request: {
-					recipeId: 'setBatchManager',
-					account,
-					branchId,
-					troveId,
-					batchManager: delegate.address
-				}
+				recipeId: 'setBatchManager',
+				account,
+				branchId,
+				troveId,
+				batchManager: delegate.address
 			};
 		}
 		if (typed === null) return null;
 		if (this.rateMode === 'manual' && this.isInBatch) {
 			// Remove from batch, at a new rate or the batch's current one
 			return {
-				recipe: 'remove',
-				request: {
-					recipeId: 'removeFromBatch',
-					account,
-					branchId,
-					troveId,
-					newInterestRate: removeFromBatchRate(trove.interestRate, this.keepingRate, typed)
-				}
+				recipeId: 'removeFromBatch',
+				account,
+				branchId,
+				troveId,
+				newInterestRate: removeFromBatchRate(trove.interestRate, this.keepingRate, typed)
 			};
 		}
 		// Simple rate adjustment, at exactly the typed rate
 		return {
-			recipe: 'adjust',
-			request: {
-				recipeId: 'adjustInterestRate',
-				account,
-				branchId,
-				troveId,
-				newInterestRate: typed
-			}
+			recipeId: 'adjustInterestRate',
+			account,
+			branchId,
+			troveId,
+			newInterestRate: typed
 		};
 	}
 }

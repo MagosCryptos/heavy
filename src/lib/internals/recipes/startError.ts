@@ -1,10 +1,10 @@
 // Human-readable message for a flow that never started.
 //
-// txContext.startFlow awaits definition.getSteps() BEFORE opening the modal,
+// A flow is built (its recipe's getSteps()) BEFORE the modal opens,
 // because the step list decides what the modal renders. Anything that step
 // building does — allowance reads, a staking-proxy bytecode probe, a DEX
 // quote, a deliberate `throw` such as the redeem recipe's "preview unavailable"
-// — therefore rejects out of startFlow with no transaction UI on screen at
+// — therefore rejects out of `start` with no transaction UI on screen at
 // all. A caller that only console.errors leaves the user looking at a button
 // that appears to have done nothing.
 //

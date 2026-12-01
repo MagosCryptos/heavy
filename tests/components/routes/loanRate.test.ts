@@ -211,7 +211,7 @@ describe('loan rate page', () => {
 
 		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
+			getFlowContext: () => ({ start: mockStartFlow, isOpen: false, flow: null })
 		}));
 		vi.doMock('#lib/internals/troves/fees.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/troves/fees.js')>()),
@@ -698,7 +698,7 @@ describe('loan rate page', () => {
 				submit(target);
 				await settle();
 
-				expect(mockStartFlow.mock.calls[0]![2].review).toEqual([
+				expect(mockStartFlow.mock.calls[0]![1].review).toEqual([
 					{ label: 'Interest rate', value: '5.50% → 7.00%' },
 					{ label: 'Upfront fee', value: '12.00 BOLD, added to your debt' }
 				]);
@@ -718,7 +718,7 @@ describe('loan rate page', () => {
 				submit(target);
 				await settle();
 
-				expect(mockStartFlow.mock.calls[0]![2].review).toContainEqual({
+				expect(mockStartFlow.mock.calls[0]![1].review).toContainEqual({
 					label: 'Upfront fee',
 					value: 'About a week of interest on your whole debt'
 				});
@@ -736,7 +736,7 @@ describe('loan rate page', () => {
 				submit(target);
 				await settle();
 
-				expect(mockStartFlow.mock.calls[0]![2].review).toEqual([
+				expect(mockStartFlow.mock.calls[0]![1].review).toEqual([
 					{ label: 'Delegate', value: 'Steady' },
 					{ label: 'Interest rate', value: '5.50% → 9.00%' },
 					{ label: 'Upfront fee', value: '42.00 BOLD, added to your debt' }
@@ -755,7 +755,7 @@ describe('loan rate page', () => {
 				await settle();
 
 				expect(mockStartFlow).toHaveBeenCalledTimes(1);
-				expect(mockStartFlow.mock.calls[0]![2].review).toBeUndefined();
+				expect(mockStartFlow.mock.calls[0]![1].review).toBeUndefined();
 			},
 			MOUNT_TEST_TIMEOUT
 		);

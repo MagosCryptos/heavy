@@ -2,8 +2,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, unmount, createRawSnippet, flushSync } from 'svelte';
 import AppShell from '#lib/components/layout/AppShell.svelte';
 import { subgraphHealth, rpcHealth, chainHead } from '#lib/state/index.js';
-import { txContext } from '#lib/state/transactions/txContext.svelte.js';
 import { holdPrices, holdSafetyMode, holdShellState, holdShutdown } from '../../mocks/heldState.js';
+import type { makeFlowContext } from '../../mocks/flowContext.js';
+
+const flowContext = (
+	await import('#lib/state/transactions/flowContext.svelte.js')
+).getFlowContext() as Awaited<ReturnType<typeof makeFlowContext>>;
 
 // The socket the footer's block number comes from: a test pushes the heads
 const heads = vi.hoisted(() => ({
@@ -233,7 +237,7 @@ describe('AppShell', () => {
 			props: { children: mainContent }
 		});
 
-		await txContext.startFlow(
+		await flowContext.startFlow(
 			{ recipeId: 'test', account: '0x1111111111111111111111111111111111111111' } as never,
 			{
 				title: 'Test flow',
@@ -245,7 +249,7 @@ describe('AppShell', () => {
 
 		expect(target.querySelector('[role="dialog"]')?.textContent).toContain('Test flow');
 
-		txContext.dismiss();
+		flowContext.dismiss();
 		unmount(component);
 	});
 });
@@ -340,3 +344,8 @@ describe('AppShell: data sources', () => {
 		unmount();
 	});
 });
+
+// One flow context: what the components take is what the test drives
+vi.mock('#lib/state/transactions/flowContext.svelte.js', async (importOriginal) =>
+	(await import('../../mocks/flowContext.js')).sharedFlowContext(importOriginal)
+);

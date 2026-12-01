@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { makeFlowContext } from '../mocks/flowContext.js';
 import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
@@ -43,8 +44,8 @@ let mockIsSafeAccount: ReturnType<typeof vi.fn>;
 const request = { recipeId: 'closeTrove', account: SAFE } as unknown as TxRequest;
 
 async function importContext() {
-	const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
-	return txContext;
+	const flowContext = await makeFlowContext();
+	return flowContext;
 }
 
 beforeEach(() => {
@@ -85,36 +86,36 @@ beforeEach(() => {
  * A Safe flow whose one step is proposed and resolved to MINED_HASH, then
  * fails to confirm: the step keeps both hashes
  */
-async function failedWithBothHashes(txContext: Awaited<ReturnType<typeof importContext>>) {
+async function failedWithBothHashes(flowContext: Awaited<ReturnType<typeof importContext>>) {
 	const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 	mockWaitForReceipt.mockRejectedValueOnce(new Error('timeout waiting for receipt'));
-	await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
-	expect(txContext.flow?.status).toBe('error');
-	expect(txContext.flow?.steps[0]).toMatchObject({ hash: MINED_HASH, requestId: SAFE_TX_HASH });
+	await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+	expect(flowContext.flow?.status).toBe('error');
+	expect(flowContext.flow?.steps[0]).toMatchObject({ hash: MINED_HASH, requestId: SAFE_TX_HASH });
 	return send;
 }
 
 describe('retrying a Safe step that stored both hashes', () => {
 	it('completes the step without sending or waiting again when the Safe executed it', async () => {
-		const txContext = await importContext();
-		const send = await failedWithBothHashes(txContext);
+		const flowContext = await importContext();
+		const send = await failedWithBothHashes(flowContext);
 		mockGetReceipt.mockResolvedValueOnce(executed);
 
-		await txContext.retry();
+		await flowContext.retry();
 
-		expect(txContext.flow?.status).toBe('success');
+		expect(flowContext.flow?.status).toBe('success');
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(mockWaitForSafe).toHaveBeenCalledTimes(1);
 		expect(mockWaitForReceipt).toHaveBeenCalledTimes(1);
 	});
 
 	it('resolves the proposal again, and sends nothing, when the transaction is not the Safe executing it', async () => {
-		const txContext = await importContext();
-		const send = await failedWithBothHashes(txContext);
+		const flowContext = await importContext();
+		const send = await failedWithBothHashes(flowContext);
 		mockGetReceipt.mockResolvedValueOnce(neverExecuted);
 		mockWaitForSafe.mockResolvedValueOnce(OTHER_MINED_HASH);
 
-		await txContext.retry();
+		await flowContext.retry();
 
 		expect(mockWaitForSafe).toHaveBeenCalledTimes(2);
 		expect(mockWaitForSafe).toHaveBeenLastCalledWith(SAFE_TX_HASH, expect.any(AbortSignal));
@@ -124,48 +125,48 @@ describe('retrying a Safe step that stored both hashes', () => {
 			expect.anything(),
 			expect.objectContaining({ hash: OTHER_MINED_HASH })
 		);
-		expect(txContext.flow?.status).toBe('success');
-		expect(txContext.flow?.steps[0]!.hash).toBe(OTHER_MINED_HASH);
+		expect(flowContext.flow?.status).toBe('success');
+		expect(flowContext.flow?.steps[0]!.hash).toBe(OTHER_MINED_HASH);
 	});
 
 	it('shows the proposal as queued again, not the wrong transaction as mining, while it resolves it', async () => {
-		const txContext = await importContext();
-		await failedWithBothHashes(txContext);
+		const flowContext = await importContext();
+		await failedWithBothHashes(flowContext);
 		mockGetReceipt.mockResolvedValueOnce(neverExecuted);
 		let resolve!: (hash: `0x${string}`) => void;
 		mockWaitForSafe.mockReturnValueOnce(new Promise((res) => (resolve = res)));
 
-		const retrying = txContext.retry();
+		const retrying = flowContext.retry();
 		await vi.waitFor(() => expect(mockWaitForSafe).toHaveBeenCalledTimes(2));
 
-		expect(txContext.flow?.steps[0]!.hash).toBeUndefined();
-		expect(txContext.flow?.steps[0]!.status).toBe('confirming');
-		expect(txContext.flow?.isQueued === true).toBe(true);
-		expect(txContext.flow?.isMining === true).toBe(false);
+		expect(flowContext.flow?.steps[0]!.hash).toBeUndefined();
+		expect(flowContext.flow?.steps[0]!.status).toBe('confirming');
+		expect(flowContext.flow?.isQueued === true).toBe(true);
+		expect(flowContext.flow?.isMining === true).toBe(false);
 
 		resolve(OTHER_MINED_HASH);
 		await retrying;
 	});
 
 	it('shows the step as confirming while it waits for the transaction again', async () => {
-		const txContext = await importContext();
-		await failedWithBothHashes(txContext);
+		const flowContext = await importContext();
+		await failedWithBothHashes(flowContext);
 		let mined!: (receipt: unknown) => void;
 		mockWaitForReceipt.mockReturnValueOnce(new Promise((res) => (mined = res)));
 
-		const retrying = txContext.retry();
+		const retrying = flowContext.retry();
 		await vi.waitFor(() => expect(mockWaitForReceipt).toHaveBeenCalledTimes(2));
 
-		expect(txContext.flow?.steps[0]!.status).toBe('confirming');
-		expect(txContext.flow?.isMining === true).toBe(true);
+		expect(flowContext.flow?.steps[0]!.status).toBe('confirming');
+		expect(flowContext.flow?.isMining === true).toBe(true);
 
 		mined(executed);
 		await retrying;
 	});
 
 	it('builds a new proposal when the Safe executed it and the call inside failed', async () => {
-		const txContext = await importContext();
-		const send = await failedWithBothHashes(txContext);
+		const flowContext = await importContext();
+		const send = await failedWithBothHashes(flowContext);
 		mockGetReceipt.mockResolvedValueOnce(executedAndFailed);
 		send.mockResolvedValueOnce(NEW_SAFE_TX_HASH);
 		mockWaitForReceipt.mockResolvedValueOnce({
@@ -174,17 +175,17 @@ describe('retrying a Safe step that stored both hashes', () => {
 			blockNumber: 1n
 		});
 
-		await txContext.retry();
+		await flowContext.retry();
 
 		expect(send).toHaveBeenCalledTimes(2);
 		expect(mockWaitForSafe).toHaveBeenLastCalledWith(NEW_SAFE_TX_HASH, expect.any(AbortSignal));
-		expect(txContext.flow?.status).toBe('success');
-		expect(txContext.flow?.steps[0]!.requestId).toBe(NEW_SAFE_TX_HASH);
+		expect(flowContext.flow?.status).toBe('success');
+		expect(flowContext.flow?.steps[0]!.requestId).toBe(NEW_SAFE_TX_HASH);
 	});
 
 	it('builds a new proposal when the transaction reverted', async () => {
-		const txContext = await importContext();
-		const send = await failedWithBothHashes(txContext);
+		const flowContext = await importContext();
+		const send = await failedWithBothHashes(flowContext);
 		mockGetReceipt.mockResolvedValueOnce(reverted);
 		send.mockResolvedValueOnce(NEW_SAFE_TX_HASH);
 		mockWaitForReceipt.mockResolvedValueOnce({
@@ -193,26 +194,26 @@ describe('retrying a Safe step that stored both hashes', () => {
 			blockNumber: 1n
 		});
 
-		await txContext.retry();
+		await flowContext.retry();
 
 		expect(send).toHaveBeenCalledTimes(2);
-		expect(txContext.flow?.status).toBe('success');
+		expect(flowContext.flow?.status).toBe('success');
 	});
 
 	it('forgets the old hashes while the new proposal is being signed', async () => {
-		const txContext = await importContext();
-		const send = await failedWithBothHashes(txContext);
+		const flowContext = await importContext();
+		const send = await failedWithBothHashes(flowContext);
 		mockGetReceipt.mockResolvedValueOnce(reverted);
 		let sign!: (hash: `0x${string}`) => void;
 		send.mockReturnValueOnce(new Promise((resolve) => (sign = resolve)));
 
-		const retrying = txContext.retry();
+		const retrying = flowContext.retry();
 		await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
 
 		// A stale hash would show the old transaction as mining under the wallet prompt
-		expect(txContext.flow?.steps[0]!.hash).toBeUndefined();
-		expect(txContext.flow?.steps[0]!.requestId).toBeUndefined();
-		expect(txContext.flow?.isMining === true).toBe(false);
+		expect(flowContext.flow?.steps[0]!.hash).toBeUndefined();
+		expect(flowContext.flow?.steps[0]!.requestId).toBeUndefined();
+		expect(flowContext.flow?.isMining === true).toBe(false);
 
 		sign(NEW_SAFE_TX_HASH);
 		mockWaitForReceipt.mockResolvedValueOnce({
@@ -224,12 +225,12 @@ describe('retrying a Safe step that stored both hashes', () => {
 	});
 
 	it('waits for the transaction again when it is not mined yet, and checks what the Safe did then', async () => {
-		const txContext = await importContext();
-		const send = await failedWithBothHashes(txContext);
+		const flowContext = await importContext();
+		const send = await failedWithBothHashes(flowContext);
 		// getTransactionReceipt: not found. It lands later, as a failed Safe call
 		mockWaitForReceipt.mockResolvedValueOnce(executedAndFailed);
 
-		await txContext.retry();
+		await flowContext.retry();
 
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(mockWaitForReceipt).toHaveBeenCalledTimes(2);
@@ -237,46 +238,46 @@ describe('retrying a Safe step that stored both hashes', () => {
 			expect.anything(),
 			expect.objectContaining({ hash: MINED_HASH, confirmations: 1 })
 		);
-		expect(txContext.flow?.status).toBe('error');
-		expect(txContext.flow?.error).toBe(SAFE_EXECUTION_FAILED_MESSAGE);
+		expect(flowContext.flow?.status).toBe('error');
+		expect(flowContext.flow?.error).toBe(SAFE_EXECUTION_FAILED_MESSAGE);
 	});
 
 	it('keeps the proposal, and says so, when what lands is not the Safe executing it', async () => {
-		const txContext = await importContext();
-		await failedWithBothHashes(txContext);
+		const flowContext = await importContext();
+		await failedWithBothHashes(flowContext);
 		mockWaitForReceipt.mockResolvedValueOnce(neverExecuted);
 
-		await txContext.retry();
+		await flowContext.retry();
 
-		expect(txContext.flow?.error).toBe(SAFE_EXECUTION_MISSING_MESSAGE);
-		expect(txContext.flow?.steps[0]!.requestId).toBe(SAFE_TX_HASH);
-		expect(txContext.flow?.steps[0]!.hash).toBeUndefined();
+		expect(flowContext.flow?.error).toBe(SAFE_EXECUTION_MISSING_MESSAGE);
+		expect(flowContext.flow?.steps[0]!.requestId).toBe(SAFE_TX_HASH);
+		expect(flowContext.flow?.steps[0]!.hash).toBeUndefined();
 	});
 });
 
 describe('retrying a Safe step that stored only its proposal', () => {
 	it('resolves the proposal and never proposes again', async () => {
-		const txContext = await importContext();
+		const flowContext = await importContext();
 		const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 		mockWaitForSafe.mockRejectedValueOnce(new Error('Safe service unreachable'));
-		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
-		expect(txContext.flow?.steps[0]).toMatchObject({ requestId: SAFE_TX_HASH });
-		expect(txContext.flow?.steps[0]!.hash).toBeUndefined();
+		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+		expect(flowContext.flow?.steps[0]).toMatchObject({ requestId: SAFE_TX_HASH });
+		expect(flowContext.flow?.steps[0]!.hash).toBeUndefined();
 
 		let resolve!: (hash: `0x${string}`) => void;
 		mockWaitForSafe.mockReturnValueOnce(new Promise((res) => (resolve = res)));
-		const retrying = txContext.retry();
+		const retrying = flowContext.retry();
 		await vi.waitFor(() => expect(mockWaitForSafe).toHaveBeenCalledTimes(2));
-		expect(txContext.flow?.steps[0]!.status).toBe('confirming');
+		expect(flowContext.flow?.steps[0]!.status).toBe('confirming');
 		resolve(MINED_HASH);
 		await retrying;
 
 		expect(send).toHaveBeenCalledTimes(1);
-		expect(txContext.flow?.status).toBe('success');
+		expect(flowContext.flow?.status).toBe('success');
 	});
 });
 
-// The runner is a state object now, and imports its neighbours by path: hand
+// The flow context imports the wallet by path: hand
 // it the wallet and the banner's count this test's mock of the barrel holds
 beforeEach(() => {
 	vi.doMock('#lib/state/account/wallet.svelte.js', async () => ({

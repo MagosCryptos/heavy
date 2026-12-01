@@ -4,12 +4,13 @@
 	import { Button, Alert } from '#lib/components/ui/index.js';
 	import { wallet } from '#lib/state/index.js';
 	import {
-		txContext,
-		claimStakingRewardsRecipe,
+		getFlowContext,
 		type ClaimStakingRewardsRequest
 	} from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { valueOfWalletStakingRewards } from '#lib/state/governance/walletStakingRewards.svelte.js';
+
+	const flowContext = getFlowContext();
 
 	const submit = new Web3FlowSubmit();
 	const read = valueOfWalletStakingRewards();
@@ -27,7 +28,7 @@
 				recipeId: 'claimStakingRewards',
 				account
 			};
-			await txContext.startFlow(request, claimStakingRewardsRecipe);
+			await flowContext.start(request);
 		});
 	}
 </script>
