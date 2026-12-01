@@ -390,7 +390,7 @@ export class Web3Value<T, Args extends readonly unknown[] = any> implements Hold
 			return entry.ask({
 				read: wanted.read,
 				label: this.#options.label,
-				share: true
+				since: invalidationCount(this.#options.invalidatedBy)
 			});
 		});
 	}
@@ -423,14 +423,15 @@ export class Web3Value<T, Args extends readonly unknown[] = any> implements Hold
 	}
 
 	// Nothing to read as it comes to be shown: a value is held that is young
-	// enough, was read after the latest transaction, and no read has failed since
+	// enough, was read after the latest transaction that changes it, and no
+	// read has failed since
 	#fresh(entry: Entry<T>): boolean {
 		if (entry.failure) return false;
 		const freshFor = this.#options.freshFor ?? this.#every ?? 0;
 		return (
 			entry.updatedAt > 0 &&
 			Date.now() - entry.updatedAt < freshFor &&
-			entry.asOf === invalidationCount()
+			entry.asOf >= invalidationCount(this.#options.invalidatedBy)
 		);
 	}
 

@@ -36,13 +36,22 @@ const whenDropped = new Map<Tag, Set<Hook>>();
 // How many invalidations have begun. A read that began at a lower count
 // began before a transaction landed, and can't show what it changed
 let invalidations = 0;
+// The count at the latest invalidation that named each tag, and at the latest
+// that named none (what changed was not known)
+const lastNamed = new Map<Tag, number>();
+let lastUnknown = 0;
 
 /**
  * The number of invalidations so far: a read notes it when it begins, and
- * one noted lower than this began before the latest transaction landed.
+ * one noted lower than this began before the latest transaction landed. With
+ * `tags` (what a value is `invalidatedBy`), the count at the latest
+ * invalidation that changed one of them: one that named another tag is not
+ * counted, one that named none is, and with an empty list none is (0).
  */
-export function invalidationCount(): number {
-	return invalidations;
+export function invalidationCount(tags?: Tag | readonly Tag[]): number {
+	if (tags === undefined) return invalidations;
+	const named = typeof tags === 'string' ? [tags] : tags;
+	return Math.max(0, ...named.map((tag) => Math.max(lastUnknown, lastNamed.get(tag) ?? 0)));
 }
 
 function register(hooks: Map<Tag, Set<Hook>>, tags: readonly Tag[], hook: Hook): () => void {
@@ -82,6 +91,8 @@ export function onInvalidate(tags: Tag | readonly Tag[] | undefined, refresh: Ho
 export async function invalidate(tags?: readonly Tag[]): Promise<void> {
 	// First, so each refresh below sees every read in progress as begun before
 	invalidations++;
+	if (tags) for (const tag of tags) lastNamed.set(tag, invalidations);
+	else lastUnknown = invalidations;
 	const named = tags ?? [...afterTagged.keys()];
 	// One hook registered under two of the tags runs once
 	const hooks = new Set([

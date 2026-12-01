@@ -327,6 +327,78 @@ describe('a Web3Value made from a reader', () => {
 			expect(read).toHaveBeenCalledTimes(2);
 		});
 
+		it('is not read as it comes to be shown after a transaction that changes none of them, while it is young', async () => {
+			const read = vi.fn(async () => 1n);
+			const { value } = forAccount(read, { every: SLOW_REFRESH_MS, invalidatedBy: 'legacy' });
+			shown(value);
+			await tick();
+			stops.splice(0).forEach((stop) => stop());
+			await tick();
+
+			await invalidate(['loans', 'stake']);
+			shown(value);
+			await tick();
+
+			expect(read).toHaveBeenCalledTimes(1);
+		});
+
+		it('is read as it comes to be shown after a transaction of which nothing is known', async () => {
+			const read = vi.fn(async () => 1n);
+			const { value } = forAccount(read, { every: SLOW_REFRESH_MS, invalidatedBy: 'legacy' });
+			shown(value);
+			await tick();
+			stops.splice(0).forEach((stop) => stop());
+			await tick();
+
+			await invalidate();
+			shown(value);
+			await tick();
+
+			expect(read).toHaveBeenCalledTimes(2);
+		});
+
+		it('is not read as it comes to be shown after any transaction with an empty list, while it is young', async () => {
+			const read = vi.fn(async () => 1n);
+			const { value } = forAccount(read, { every: SLOW_REFRESH_MS, invalidatedBy: [] });
+			shown(value);
+			await tick();
+			stops.splice(0).forEach((stop) => stop());
+			await tick();
+
+			await invalidate(['loans', 'stake', 'legacy']);
+			await invalidate();
+			shown(value);
+			await tick();
+
+			expect(read).toHaveBeenCalledTimes(1);
+		});
+
+		// A walk of the chain in progress is not begun again for a deposit
+		it('keeps its read in progress through a transaction that changes none of them, and replaces it after one that does', async () => {
+			const reads: PromiseWithResolvers<bigint>[] = [];
+			const read = vi.fn(() => {
+				const started = Promise.withResolvers<bigint>();
+				reads.push(started);
+				return started.promise;
+			});
+			const { value } = forAccount(read, { every: Infinity, invalidatedBy: 'legacy' });
+			shown(value);
+			await tick();
+
+			await invalidate(['loans']);
+			value.refresh();
+			await tick();
+			expect(read).toHaveBeenCalledTimes(1);
+
+			void invalidate(['legacy']);
+			await tick();
+			expect(read).toHaveBeenCalledTimes(2);
+			reads[0]!.resolve(1n);
+			reads[1]!.resolve(2n);
+			await tick();
+			expect(value.current).toBe(2n);
+		});
+
 		// A list of names an API serves: no transaction changes it
 		it('is read again after no transaction with an empty list, known or not', async () => {
 			const read = vi.fn(async () => 1n);

@@ -9,8 +9,9 @@ import { settled } from '../../mocks/settled.js';
 // The timings the layer was told (tests/setup.ts)
 const { readTimeoutMs: READ_TIMEOUT_MS } = config;
 
-// Read by nothing but the test: with no period, and after no transaction
-const alone = { every: Infinity, invalidatedBy: [] } as const;
+// Read by nothing but the test: with no period, and after a transaction only
+// when the test says one changed it (`invalidate(['legacy'])`)
+const alone = { every: Infinity, invalidatedBy: 'legacy' } as const;
 
 /**
  * A value under a key of its own, with the key: made from a reader of its
@@ -53,7 +54,7 @@ describe('the rules of a key', () => {
 		const query = keyed<number>(read);
 		query.refresh();
 
-		await invalidate([]);
+		await invalidate(['legacy']);
 		const replacing = query.freshValue();
 		older.reject(new Error('rpc down'));
 		newer.resolve(2);
@@ -80,10 +81,10 @@ describe('the rules of a key', () => {
 		await first;
 
 		query.refresh();
-		await invalidate([]);
+		await invalidate(['legacy']);
 		const asks = [query.freshValue(), query.freshValue()];
 		await settled();
-		await invalidate([]);
+		await invalidate(['legacy']);
 		asks.push(query.freshValue());
 		await settled();
 		reads.at(-1)!.resolve('after');
@@ -135,7 +136,7 @@ describe('the rules of a key', () => {
 			query.refresh();
 			expect(signals[0]!.aborted).toBe(false);
 
-			await invalidate([]);
+			await invalidate(['legacy']);
 			query.refresh();
 			await vi.waitFor(() => expect(signals).toHaveLength(2));
 
@@ -215,7 +216,7 @@ describe('the rules of a key', () => {
 			const query = keyed<number>(read);
 			const before = vi.getTimerCount();
 			query.refresh();
-			await invalidate([]);
+			await invalidate(['legacy']);
 
 			await query.freshValue();
 

@@ -6,8 +6,9 @@
 // on its own: a Web3Value asks.
 //
 // - Join or replace: a read in progress answers an ask only when it began
-//   after the latest transaction landed; one from before is replaced there
-//   and then, and what it brings later is dropped.
+//   after the latest transaction that changes what is asked for (`since`);
+//   one from before is replaced there and then, and what it brings later is
+//   dropped.
 // - An ask is answered by the read it started or joined, or, once that one is
 //   replaced, by the read that replaced it: whoever waits is never handed
 //   what was held before.
@@ -110,8 +111,12 @@ export interface Ask<T> {
 	read: (previous: T | null, context: ReadContext) => Promise<T>;
 	/** What a failure is logged as: `Failed to <label>:` */
 	label: string;
-	/** An equal value read again keeps the object held */
-	share: boolean;
+	/**
+	 * The count of invalidations at the latest transaction that changed what is
+	 * asked for (`invalidationCount`): a read in progress that began before it
+	 * is replaced
+	 */
+	since: number;
 }
 
 /** Who shows a key: whether its failure is to be read again, and how */
@@ -178,7 +183,7 @@ export class Entry<T> {
 	ask(ask: Ask<T>): Promise<Outcome<T>> {
 		const running = this.#reading;
 		if (!running) return this.#start(ask).outcome;
-		if (running.invalidations === invalidationCount()) return running.outcome;
+		if (running.invalidations >= ask.since) return running.outcome;
 		const next = this.#start(ask);
 		running.stop.abort(new Error(`Failed to ${ask.label}: replaced by a newer read`));
 		// Whoever waits on the read replaced waits for its replacement
@@ -247,7 +252,7 @@ export class Entry<T> {
 		// replaced, forgotten, or stopped
 		withDeadline(read, ask.label, reading.stop).then(
 			(value) => {
-				if (this.#reading === reading) this.#land(reading, value, ask);
+				if (this.#reading === reading) this.#land(reading, value);
 			},
 			(error: unknown) => {
 				if (this.#reading === reading) this.#fail(reading, error, ask);
@@ -256,11 +261,12 @@ export class Entry<T> {
 		return reading;
 	}
 
-	#land(reading: Reading<T>, value: T, ask: Ask<T>) {
+	#land(reading: Reading<T>, value: T) {
 		this.#reading = null;
 		this.#failures = 0;
 		this.#dropRetry();
-		const held = ask.share ? shareEqual(this.value, value) : value;
+		// An equal value read again keeps the object held
+		const held = shareEqual(this.value, value);
 		this.value = held;
 		this.asOf = reading.invalidations;
 		this.updatedAt = Date.now();

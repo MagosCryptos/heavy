@@ -276,6 +276,20 @@ describe('invalidation', () => {
 	// A read notes the count when it begins: one noted below it began before
 	// the transaction landed, and a refresh must not be handed it
 	describe('invalidationCount', () => {
+		it('counts, for the tags it is asked about, only an invalidation that named one of them or named none', async () => {
+			const before = invalidationCount();
+
+			await invalidate(['earn']);
+			await invalidate(['loans']);
+			expect(invalidationCount('earn')).toBe(before + 1);
+			expect(invalidationCount(['earn', 'loans'])).toBe(before + 2);
+
+			await invalidate();
+			expect(invalidationCount('earn')).toBe(before + 3);
+			// What no transaction changes
+			expect(invalidationCount([])).toBe(0);
+		});
+
 		it('is counted before any refresh runs', async () => {
 			const before = invalidationCount();
 			const seen: number[] = [];

@@ -596,12 +596,12 @@ describe("a Web3Value read for a component's inputs", () => {
 			const older = deferred<number>();
 			const newer = deferred<number>();
 			const reads = [Promise.resolve(0), older.promise, newer.promise];
-			const { value } = create(() => () => reads.shift()!);
+			const { value } = create(() => () => reads.shift()!, { invalidatedBy: 'legacy' });
 			await settle();
 			value.refresh();
 			flushSync();
 
-			await invalidate([]);
+			void invalidate(['legacy']);
 			value.refresh();
 			flushSync();
 			older.resolve(1);
@@ -619,11 +619,11 @@ describe("a Web3Value read for a component's inputs", () => {
 			const older = deferred<number>();
 			const newer = deferred<number>();
 			const reads = [Promise.resolve(0), older.promise, newer.promise];
-			const { value } = create(() => () => reads.shift()!);
+			const { value } = create(() => () => reads.shift()!, { invalidatedBy: 'legacy' });
 			await settle();
 			value.refresh();
 			flushSync();
-			await invalidate([]);
+			void invalidate(['legacy']);
 			value.refresh();
 			flushSync();
 
