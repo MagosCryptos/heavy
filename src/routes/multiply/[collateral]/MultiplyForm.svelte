@@ -16,10 +16,10 @@
 	import { wallet, prices, shutdown } from '#lib/state/index.js';
 	import {
 		txContext,
-		FlowAction,
 		openLeverageFlow,
 		type OpenLeverageRequest
 	} from '#lib/state/transactions/index.js';
+	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { valueOfPredictedUpfrontFee } from '#lib/state/loans/upfrontFee.svelte.js';
 	import { toFloat } from '#lib/utils/decimal.js';
 	import { BRANCHES } from '#lib/state/deployment/deployment.js';
@@ -65,7 +65,7 @@
 	const deposit = new CollateralDeposit({ branchId: () => branchId, symbol: () => branch.symbol });
 	let leverageFactor = $state(2.0);
 	const rate = new RateChoice();
-	const submit = new FlowAction();
+	const submit = new Web3FlowSubmit();
 
 	// Get real price from state object (number — bigint would crash the float math
 	// below). Without a live price the position math is fiction, so opening

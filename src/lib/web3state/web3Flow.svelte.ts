@@ -1,113 +1,28 @@
-// Several transactions in a row, seen through as one piece of work: the flow
-// on screen. What a Web3Transaction is for one write this is for the writes a
-// request takes (an approval, then the action): it builds their steps, holds
-// the flow a modal shows, gates it (a summary to confirm, the account's
-// transactions still waiting to be mined), runs each step as a
-// Web3Transaction, and stops when the wallet is no longer the signer the
-// flow was built for.
+// Several transactions in a row, seen through as one piece of work. What a
+// Web3Transaction is for one write this is for the writes one request takes
+// (an approval, then the action): it builds its steps, waits where it has to
+// (the account's transactions still to be mined, a summary to confirm), runs
+// each step as a Web3Transaction, and stops when the wallet is no longer the
+// account it was made for.
 //
-// It knows nothing of the app. What a flow is (its steps, its wording, where
-// its buttons lead) is the definition it is started with; who signs, on which
-// chain, how an account that answers with a request is followed, and how a
-// failure is said are passed in once, as the app makes its one instance.
+// It is one run: made for one request, and done with once it has succeeded or
+// been stopped. Which one is on screen, what is shown around it (a summary,
+// where its buttons lead) and what replaces what are whoever holds it's. What
+// every flow of an app shares (who signs, on which chain, how a failure is
+// said) the app tells the layer once: `configure({ flows })`.
 
 import type { Config } from '@wagmi/core';
 import type { Address, Hash } from 'viem';
 import { everyBlock } from './blockClock.js';
 import { chainMoved } from './calls.js';
-import { drop, invalidate, type Register, type Tag } from './invalidation.js';
+import { config } from './config.js';
+import { drop, invalidate, type Tag } from './invalidation.js';
 import type { Deferral } from './mining.js';
+import { TermsMovedError, Web3FlowStep, type Web3FlowStepOptions } from './web3FlowStep.svelte.js';
 import { Web3Transaction } from './web3Transaction.svelte.js';
 
-/**
- * Where a flow's buttons lead, in the app's own shape: it declares `link` on
- * `Register` (as it does its tags), so a link to a route the app doesn't have
- * fails its type check. Any path and label until it has.
- */
-export type FlowLink = Register extends { link: infer Named }
-	? Named
-	: { path: string; label: string };
-
-/** One line of the summary a flow shows before step 1 */
-export interface FlowReviewItem {
-	label: string;
-	value: string;
-}
-
-/** A step as a flow's definition builds it */
-export interface FlowStepDefinition {
-	id: string;
-	label: string;
-	/** Asks the wallet and returns what it hands back; it sends and does not wait */
-	execute: () => Promise<Hash>;
-	/**
-	 * The step sends terms fixed when the flow was built (a minimum out, a
-	 * flash-loan size). Once its simulation reverts, sending the same terms
-	 * again can't succeed, so the flow must be started again
-	 */
-	quoteBound?: boolean;
-	/** The kinds of data this step changes, where that is not what its flow names */
-	invalidates?: readonly Tag[];
-}
-
-/** What a flow is, for one kind of request */
-export interface FlowDefinition<Request> {
-	title: string | ((request: Request) => string);
-	getSteps: (request: Request) => Promise<FlowStepDefinition[]>;
-	getSuccessMessage: (request: Request) => string;
-	getBackLink?: (request: Request) => FlowLink;
-	getSuccessLink?: (request: Request) => FlowLink;
-	/** The kinds of data the flow changes, read again as each of its steps is mined */
-	invalidates?: readonly Tag[];
-}
-
-/** What a modal shows of a step, read from its transaction */
-export interface FlowStepState {
-	id: string;
-	label: string;
-	// 'pending' while the wallet is asked, 'confirming' until the transaction is mined
-	status: 'idle' | 'pending' | 'confirming' | 'success' | 'error';
-	txHash?: Hash;
-	/** The request the wallet handed back in place of a hash, until it is carried out */
-	safeTxHash?: Hash;
-	error?: { name: string; message: string };
-	/** Failed while waiting for its receipt: the transaction may still be waiting to be mined */
-	unmined?: boolean;
-}
-
-/** The flow on screen */
-export interface FlowState {
-	title: string;
-	steps: FlowStepState[];
-	currentStepIndex: number;
-	// 'held': the account has transactions waiting to be mined
-	// 'review': showing its summary, waiting for the user to confirm step 1
-	status: 'idle' | 'held' | 'review' | 'pending' | 'success' | 'error';
-	/** How many of the account's transactions were waiting to be mined, while held */
-	waiting?: number;
-	/** The account's wallet answers with a request, not a transaction's hash */
-	viaSafe: boolean;
-	/** That account, when it does */
-	safe?: Address;
-	review?: FlowReviewItem[];
-	/** Retry would send steps built from what no longer holds */
-	needsRestart?: boolean;
-	error?: string;
-	successMessage?: string;
-	backLink?: FlowLink;
-	successLink?: FlowLink;
-}
-
-/** What a flow can be started with */
-export interface FlowStartOptions {
-	/** Runs once the flow is confirmed, also through a retry; handed the promise of the reads that follow */
-	onSuccess?: (refreshed: Promise<void>) => unknown;
-	/** A summary to confirm before step 1 */
-	review?: FlowReviewItem[];
-}
-
-/** What the app tells its one runner of flows */
-export interface Web3FlowOptions {
+/** What every flow of the app shares, told once (`configure({ flows })`) */
+export interface Web3FlowSettings {
 	/** The read config: receipts and the chain head are read through it */
 	wagmi: Config;
 	/** The wallet, as the app holds it */
@@ -116,17 +31,19 @@ export interface Web3FlowOptions {
 		account: () => Address | null | undefined;
 		/** The chain the wallet is on, when that is known */
 		chainId: () => number | undefined;
-		/** Has `changed` called whenever either changes, for the app's lifetime */
-		onChange: (changed: () => void) => unknown;
+		/** Has `changed` called whenever either changes, until the stop it returns */
+		onChange: (changed: () => void) => () => unknown;
 	};
 	/** The chain every step is sent on */
 	chain: { id: number; name: string };
-	/** A failure, as the user is told it */
+	/** A step's failure, as the user is told it */
 	describe: (error: unknown) => string;
+	/** A flow that could not be started, as the user is told it; `describe` when left out */
+	describeStart?: (error: unknown) => string;
 	/**
 	 * How `account` is followed when its wallet hands back a request in place
 	 * of a hash (a multisig), or nothing for one that answers with the
-	 * transaction. Read as a flow starts; a rejection fails the start
+	 * transaction. Read as a flow is built; a rejection fails the build
 	 */
 	deferralFor?: (account: Address) => Promise<Deferral | undefined>;
 	/**
@@ -138,136 +55,247 @@ export interface Web3FlowOptions {
 		count: (account: Address) => Promise<number>;
 		/** Told of each transaction of a flow's that was mined */
 		mined?: (account: Address, hash: Hash) => void;
-		/** Told that a flow was held */
-		held?: () => void;
 	};
 	/** Whether `error` is a step's simulation reverting, so before the wallet was asked */
 	simulationReverted?: (error: unknown) => boolean;
-	/** The tags of the terms a quote-bound step is built from, dropped when it reverts in its simulation */
-	quoteTags?: readonly Tag[];
+}
+
+interface Web3FlowOptions {
+	/** What it is called, for whoever shows it */
+	label: string;
+	/** The account it is made for: the signer every step is held to */
+	account: Address;
+	/** Builds its steps, from the chain as it is when the flow is built */
+	steps: () => Promise<Web3FlowStepOptions[]>;
+	/** The kinds of data it changes, read again as each of its steps is mined, unless the step names its own */
+	invalidates: readonly Tag[];
+	/** It waits for `confirm()` before step 1: whoever holds it shows a summary first */
+	review?: boolean;
+	/**
+	 * Runs once, when the flow succeeds, also through `retry()`. Handed a
+	 * promise that settles once the reads that followed have
+	 */
+	onSuccess?: (refreshed: Promise<void>) => unknown;
+}
+
+function settings(): Web3FlowSettings {
+	if (!config.flows) {
+		throw new Error('No flow can be made before the layer is told who signs: configure({ flows })');
+	}
+	return config.flows;
 }
 
 /**
- * What a step throws, before it asks the wallet, when the terms it was built
- * from no longer hold. Retrying sends the same terms again, so the flow must
- * be started again.
- */
-export class TermsMovedError extends Error {
-	constructor(message: string) {
-		super(message);
-		this.name = 'TermsMovedError';
-	}
-}
-
-/**
- * A step of a flow: its transaction, which holds where it stands
- * (`Web3Transaction`), and what the modal shows of it. The failure shown is
- * the app's wording of what the transaction failed with.
- */
-class FlowStep implements FlowStepState {
-	readonly id: string;
-	readonly label: string;
-	readonly quoteBound: boolean;
-	readonly transaction: Web3Transaction;
-	error = $state<FlowStepState['error']>();
-
-	constructor(def: FlowStepDefinition, transaction: Web3Transaction) {
-		this.id = def.id;
-		this.label = def.label;
-		this.quoteBound = def.quoteBound === true;
-		this.transaction = transaction;
-	}
-
-	get status() {
-		return this.transaction.status;
-	}
-
-	get txHash() {
-		return this.transaction.hash ?? undefined;
-	}
-
-	get safeTxHash() {
-		return this.transaction.id ?? undefined;
-	}
-
-	get unmined() {
-		return this.transaction.unmined;
-	}
-}
-
-/**
- *     export const flows = new Web3Flow<AppRequest>({
- *       wagmi: readConfig,
- *       signer: { account: () => wallet.address, chainId: () => wallet.chainId, onChange: wallet.onChange },
- *       chain: { id: 1, name: 'Ethereum' },
- *       describe: describeError
+ *     const flow = new Web3Flow({
+ *       label: 'Deposit',
+ *       account,
+ *       steps: () => depositSteps(account, amount),
+ *       invalidates: ['balances', 'earn']
  *     });
- *     await flows.startFlow(request, depositFlow, { onSuccess: clearForm });
+ *     await flow.build();          // rejects when its steps can't be built
+ *     const done = await flow.run();
  *
- * One instance for the app: it holds the one flow on screen. A request names
- * the account it was prepared for (`account`), which is the signer every step
- * of its flow is held to.
+ * `run()` resolves whether the flow succeeded in that run. A failed one does
+ * not reject: `status` is 'error' and `error` says why, and `retry()` takes
+ * it up from the step that failed, unless it is `spent`.
  */
-export class Web3Flow<Request extends { account: Address } = { account: Address }> {
+export class Web3Flow {
+	readonly label: string;
+	readonly account: Address;
+
+	/**
+	 * 'building' until its steps are built; then 'held' (the account has
+	 * transactions waiting to be mined), 'review' (waiting for `confirm()`) or
+	 * 'ready'; 'pending' while its steps run; 'stopped' once it is no longer
+	 * followed and had not ended
+	 */
+	status = $state<
+		'idle' | 'building' | 'held' | 'review' | 'ready' | 'pending' | 'success' | 'error' | 'stopped'
+	>('idle');
+	steps = $state.raw<Web3FlowStep[]>([]);
+	currentStepIndex = $state(0);
+	/** How many of the account's transactions were waiting to be mined, while held */
+	waiting = $state<number>();
+	/** The account's wallet answers with a request, not a transaction's hash */
+	deferred = $state(false);
+	/** Why it failed, as the user is told it */
+	error = $state<string>();
+	/** It failed, and a retry would send what no longer holds: it has to be made again */
+	spent = $state(false);
+
 	readonly #options: Web3FlowOptions;
 
-	// Current flow state
-	#flow = $state<FlowState | null>(null);
-
-	// The steps of the active flow, kept so a failed step can be retried
-	#steps: FlowStep[] = [];
-
-	// The active flow's success callback, kept for the same reason
-	#onSuccess: FlowStartOptions['onSuccess'];
-
-	// The signer the active flow was built for. Every request names the account
-	// its arguments were prepared for, but a write that omits `account` is
-	// signed by whatever wallet is connected when it runs. Pinning it here lets
-	// a step refuse to execute under a different signer instead of mixing one
-	// account's funds with another's parameters.
-	#signer: Address | null = null;
-
-	// Identifies the current run of the steps. Flow-object identity alone can't
-	// express "this flow is still on screen but its loop must stop", which is
-	// exactly what a mid-flight wallet change needs.
-	#runEpoch = 0;
-
-	// Identifies the current startFlow preparation. Building steps is async
-	// (allowance reads, quotes) and there is no flow object to key off yet, so
-	// #runEpoch can't cover it. Without this, a slow preparation installs its
-	// flow over whatever started in the meantime.
-	#prepEpoch = 0;
+	// Which run of the steps is the current one: an earlier one touches nothing more
+	#runs = 0;
 
 	// The transaction the current run is seeing through. Stopping it ends the
-	// wait for a request to be carried out, which has no timeout of its own.
+	// wait for a request to be carried out, which has no timeout of its own
 	#running: Web3Transaction | null = null;
 
-	// Settles a flow held or waiting on its review: true on Confirm (or Send
-	// anyway), false when it is dismissed or replaced before that, or when the
-	// transactions it was held behind land
+	// Settles a flow held or waiting on its review: true on confirm(), false
+	// when it is stopped before that, or when the transactions it was held
+	// behind land
 	#resolveGate: ((confirmed: boolean) => void) | null = null;
 
-	// Modal visibility
-	isOpen = $state(false);
+	// Ends the watch of the signer
+	#unfollow: (() => unknown) | null = null;
 
 	constructor(options: Web3FlowOptions) {
 		this.#options = options;
-		// Abandon an in-flight flow the moment the signer or network changes,
-		// for the app's lifetime (there is one instance)
-		options.signer.onChange(() => this.#onSignerChange());
+		this.label = options.label;
+		this.account = options.account;
+	}
+
+	get currentStep(): Web3FlowStep | null {
+		return this.steps[this.currentStepIndex] ?? null;
 	}
 
 	/**
-	 * True once this run has been superseded: the flow was dismissed or
-	 * replaced, or a newer run (retry, or a cancellation) claimed the epoch.
+	 * The current step is a request waiting to be carried out (a multisig's
+	 * proposal waiting for its co-signers), which can take days. Whoever was
+	 * handed the request keeps it
 	 */
-	#isStale(flow: FlowState, epoch: number): boolean {
-		return this.#flow !== flow || this.#runEpoch !== epoch;
+	get isQueued(): boolean {
+		return this.status === 'pending' && !!this.currentStep?.requestId && !this.currentStep.hash;
+	}
+
+	/** The current step's transaction has been sent and is waiting to be mined */
+	get isMining(): boolean {
+		return this.status === 'pending' && !!this.currentStep?.hash;
+	}
+
+	/**
+	 * The wallet has been asked, or what it sent isn't mined yet, a step whose
+	 * receipt wait failed included: letting go of the flow now loses track of
+	 * it. A queued request is kept by whoever was handed it
+	 */
+	get inFlight(): boolean {
+		return (
+			(this.status === 'pending' && !this.isQueued) ||
+			(this.status === 'error' && this.currentStep?.unmined === true)
+		);
+	}
+
+	/**
+	 * Build its steps, and read what decides how it starts: how the account's
+	 * wallet answers, and whether it has transactions waiting to be mined.
+	 * Rejects with what building failed with (the flow is then spent).
+	 */
+	async build(): Promise<void> {
+		const { wagmi, deferralFor, waiting: waitingReads, describe, describeStart } = settings();
+		const { steps, invalidates, review } = this.#options;
+
+		this.status = 'building';
+		this.#follow();
+
+		let built: [Web3FlowStepOptions[], Deferral | undefined, number];
+		try {
+			// What the steps are built from is read now, not answered by what a
+			// page read earlier in the block
+			chainMoved();
+			built = await Promise.all([steps(), deferralFor?.(this.account), this.#countWaiting()]);
+		} catch (e) {
+			if (this.status === 'building') {
+				this.status = 'error';
+				this.spent = true;
+				this.error = (describeStart ?? describe)(e);
+			}
+			this.#stopFollowing();
+			throw e;
+		}
+		// Stopped meanwhile: nothing of it is shown, and nothing will be sent
+		if (this.status !== 'building') return;
+		const [stepOptions, deferral, waiting] = built;
+
+		// Each step is a transaction of its own, which reads again what it
+		// changed once it is mined: what the flow names, unless the step says
+		// otherwise
+		this.steps = stepOptions.map(
+			(options) =>
+				new Web3FlowStep(
+					options,
+					new Web3Transaction({
+						wagmi,
+						send: async () => {
+							// Nothing has been sent for this step yet, so this is the
+							// last point at which refusing costs nothing
+							this.#assertSigner();
+							return options.send();
+						},
+						invalidates: options.invalidates ?? invalidates,
+						deferral,
+						// Its nonce is spent, reverted, replaced or not. A request's
+						// is whoever carries it out's
+						onMined: (receipt) => {
+							if (!deferral) waitingReads?.mined?.(receipt.from, receipt.transactionHash);
+						}
+					})
+				)
+		);
+		this.deferred = deferral !== undefined;
+		this.waiting = waiting > 0 ? waiting : undefined;
+		this.status = waiting > 0 ? 'held' : review ? 'review' : 'ready';
+	}
+
+	/**
+	 * See it through from where it stands: built if it is not, held until
+	 * `confirm()` while the account has transactions waiting, on its review
+	 * until `confirm()`, then each step in turn. Resolves whether it succeeded
+	 * in this run.
+	 */
+	async run(): Promise<boolean> {
+		if (this.status === 'idle') await this.build();
+
+		if (this.status === 'held') {
+			if (!(await this.#holdBehindWaiting()) || this.status !== 'held') return false;
+			this.status = this.#options.review ? 'review' : 'ready';
+		}
+
+		if (this.status === 'review') {
+			const confirmed = await new Promise<boolean>((settle) => (this.#resolveGate = settle));
+			if (!confirmed || this.status !== 'review') return false;
+			this.status = 'ready';
+		}
+
+		if (this.status !== 'ready') return false;
+		return this.#runFrom(0);
+	}
+
+	/**
+	 * Take a failed flow up from the step that failed. Steps that succeeded
+	 * are not sent again, and one that failed while it was being mined is
+	 * waited for, not sent twice. Nothing for a flow that is spent.
+	 */
+	async retry(): Promise<void> {
+		if (this.status !== 'error' || this.spent) return;
+		const step = this.currentStep;
+		if (!step) return;
+
+		this.error = undefined;
+		step.error = undefined;
+		this.#follow();
+		await this.#runFrom(this.currentStepIndex);
+	}
+
+	/** Start the steps of a flow on its review, or send a held one anyway (on to its review, when it has one) */
+	confirm(): void {
+		if (this.status === 'review' || this.status === 'held') this.#settleGate(true);
+	}
+
+	/**
+	 * Stop following it: no further step asks the wallet. A transaction
+	 * already sent can't be recalled, and one that is mined later still has
+	 * its reads follow. One that had ended (success, error) stays as it ended.
+	 */
+	stop(): void {
+		this.#stopRun();
+		this.#stopFollowing();
+		if (this.status !== 'success' && this.status !== 'error') this.status = 'stopped';
 	}
 
 	/** Detach the running loop, if any, and stop following its transaction */
 	#stopRun() {
-		this.#runEpoch++;
+		this.#runs++;
 		this.#running?.stop();
 		this.#running = null;
 		this.#settleGate(false);
@@ -279,163 +307,25 @@ export class Web3Flow<Request extends { account: Address } = { account: Address 
 		settle?.(confirmed);
 	}
 
-	flow = $derived(this.#flow);
-	currentStep = $derived(
-		this.#flow && this.#flow.currentStepIndex >= 0
-			? this.#flow.steps[this.#flow.currentStepIndex]
-			: null
-	);
-	isComplete = $derived(this.#flow?.status === 'success');
-	hasError = $derived(this.#flow?.status === 'error');
+	/** Watch the signer for as long as the flow can still send */
+	#follow() {
+		this.#unfollow ??= settings().signer.onChange(() => this.#onSignerChange());
+	}
 
-	/**
-	 * The current step is a request waiting to be carried out (a multisig's
-	 * proposal waiting for its co-signers), which can take days. The modal can
-	 * be closed then: whoever was handed the request keeps it.
-	 */
-	isSafeQueued = $derived(
-		this.#flow?.status === 'pending' && !!this.currentStep?.safeTxHash && !this.currentStep.txHash
-	);
-
-	/** Showing the flow's summary, waiting for Confirm before step 1 */
-	isReview = $derived(this.#flow?.status === 'review');
-
-	/**
-	 * Held before step 1: the account has transactions waiting to be mined,
-	 * and a new one would queue behind them
-	 */
-	isHeld = $derived(this.#flow?.status === 'held');
-
-	/**
-	 * The wallet has been asked, or what it sent isn't mined yet, a step whose
-	 * receipt wait failed included. Leaving the page now loses track of it. A
-	 * request waiting to be carried out is kept by whoever was handed it.
-	 */
-	inFlight = $derived(
-		(this.#flow?.status === 'pending' && !this.isSafeQueued) ||
-			(this.#flow?.status === 'error' && this.currentStep?.unmined === true)
-	);
-
-	/**
-	 * The current step's transaction has been sent and is waiting to be mined.
-	 * Until then a running flow is waiting on the wallet.
-	 */
-	isMining = $derived(this.#flow?.status === 'pending' && !!this.currentStep?.txHash);
-
-	/**
-	 * Start a new flow. Resolves whether this flow completed in its first run
-	 * (its own, not whichever one is on screen by then); a failed one does not
-	 * throw, and can still complete through `retry()`, so what must happen on
-	 * success is `onSuccess`. Rejects when the steps can't be built, with no
-	 * flow on screen.
-	 */
-	async startFlow<T extends Request>(
-		request: T,
-		definition: FlowDefinition<T>,
-		options: FlowStartOptions = {}
-	): Promise<boolean> {
-		const { wagmi, deferralFor, waiting: waitingReads } = this.#options;
-
-		// Claim this preparation. Anything that started building before now is
-		// superseded and must not install its flow: the modal is not open yet,
-		// so nothing stops the user from submitting another form while the
-		// first build is still reading the chain.
-		const prepEpoch = ++this.#prepEpoch;
-
-		// Pin the signer these steps are being built for
-		this.#signer = request.account;
-
-		// What the steps are built from is read now, not answered by what a
-		// page read earlier in the block
-		chainMoved();
-		const [stepDefs, deferral, waiting] = await Promise.all([
-			definition.getSteps(request),
-			deferralFor?.(request.account),
-			this.#countWaiting(request.account)
-		]);
-		if (this.#prepEpoch !== prepEpoch) return false;
-
-		// Each step is a transaction of its own, which reads again what it
-		// changed once it is mined: what the flow names, unless the step says
-		// otherwise
-		const steps = stepDefs.map(
-			(def) =>
-				new FlowStep(
-					def,
-					new Web3Transaction({
-						wagmi,
-						send: async () => {
-							// Nothing has been sent for this step yet, so this is the
-							// last point at which refusing costs nothing
-							this.#assertSigner();
-							return def.execute();
-						},
-						invalidates: def.invalidates ?? definition.invalidates ?? [],
-						deferral,
-						// Its nonce is spent, reverted, replaced or not. A request's
-						// is whoever carries it out's
-						onMined: (receipt) => {
-							if (!deferral) waitingReads?.mined?.(receipt.from, receipt.transactionHash);
-						}
-					})
-				)
-		);
-
-		// A newer preparation may have run between the last await and here, and
-		// it pinned its own signer. Re-pin ours now that this one has won.
-		this.#signer = request.account;
-
-		// A flow held or still waiting on its review is replaced, not confirmed,
-		// and one still running is no longer followed
-		this.#stopRun();
-
-		const firstStatus = options.review ? 'review' : 'idle';
-		this.#flow = {
-			title: typeof definition.title === 'function' ? definition.title(request) : definition.title,
-			steps,
-			currentStepIndex: 0,
-			status: waiting > 0 ? 'held' : firstStatus,
-			waiting: waiting > 0 ? waiting : undefined,
-			viaSafe: deferral !== undefined,
-			safe: deferral ? request.account : undefined,
-			review: options.review,
-			successMessage: definition.getSuccessMessage(request),
-			backLink: definition.getBackLink?.(request),
-			successLink: definition.getSuccessLink?.(request)
-		};
-		const flow = this.#flow;
-
-		this.isOpen = true;
-		this.#steps = steps;
-		this.#onSuccess = options.onSuccess;
-
-		if (flow.status === 'held') {
-			waitingReads?.held?.();
-			const sendAnyway = await this.#holdBehindWaiting(flow, request.account);
-			if (!sendAnyway || this.#flow !== flow) return false;
-			flow.status = firstStatus;
-		}
-
-		if (options.review) {
-			const confirmed = await new Promise<boolean>((settle) => (this.#resolveGate = settle));
-			if (!confirmed || this.#flow !== flow) return false;
-		}
-
-		await this.#executeSteps(steps, 0);
-
-		// Read off this run's own flow: the runner may hold a newer one by now
-		return flow.status === 'success';
+	#stopFollowing() {
+		this.#unfollow?.();
+		this.#unfollow = null;
 	}
 
 	/**
 	 * The account's transactions waiting to be mined. 0 when they can't be
 	 * counted: the count is a warning, and a failed one holds nothing back.
 	 */
-	async #countWaiting(account: Address): Promise<number> {
-		const reads = this.#options.waiting;
+	async #countWaiting(): Promise<number> {
+		const reads = settings().waiting;
 		if (!reads) return 0;
 		try {
-			return await reads.count(account);
+			return await reads.count(this.account);
 		} catch (e) {
 			console.warn('Could not check for transactions waiting to be mined:', e);
 			return 0;
@@ -443,14 +333,14 @@ export class Web3Flow<Request extends { account: Address } = { account: Address 
 	}
 
 	/**
-	 * Hold a flow while transactions the account sent earlier wait to be mined.
-	 * Resolves true when the user sends anyway; false when the flow is
-	 * dismissed or replaced, or when they land: its steps were built from the
-	 * state before them, so it ends there, to be started again.
+	 * Hold while transactions the account sent earlier wait to be mined.
+	 * Resolves true on `confirm()`; false when the flow is stopped, or when
+	 * they land: its steps were built from the state before them, so it ends
+	 * there, spent.
 	 */
-	async #holdBehindWaiting(flow: FlowState, account: Address): Promise<boolean> {
+	async #holdBehindWaiting(): Promise<boolean> {
 		// Once a block: their landing can't show sooner
-		const stopRechecking = everyBlock(() => void this.#recheckWaiting(flow, account));
+		const stopRechecking = everyBlock(() => void this.#recheckWaiting());
 		try {
 			return await new Promise<boolean>((settle) => (this.#resolveGate = settle));
 		} finally {
@@ -458,26 +348,27 @@ export class Web3Flow<Request extends { account: Address } = { account: Address 
 		}
 	}
 
-	async #recheckWaiting(flow: FlowState, account: Address) {
+	async #recheckWaiting() {
 		// A failed count proves nothing either way: keep holding until one lands
 		let waiting: number | null = null;
 		try {
-			waiting = (await this.#options.waiting?.count(account)) ?? null;
+			waiting = (await settings().waiting?.count(this.account)) ?? null;
 		} catch {
 			// Held still
 		}
-		// Settled meanwhile (sent anyway, dismissed): the hold is over
-		if (this.#flow !== flow || flow.status !== 'held' || !this.#resolveGate) return;
+		// Settled meanwhile (sent anyway, stopped): the hold is over
+		if (this.status !== 'held' || !this.#resolveGate) return;
 		if (waiting === null) return;
 		if (waiting > 0) {
-			flow.waiting = waiting;
+			this.waiting = waiting;
 			return;
 		}
 
-		flow.status = 'error';
-		flow.needsRestart = true;
-		flow.error =
+		this.status = 'error';
+		this.spent = true;
+		this.error =
 			'The transaction this one was waiting behind has been mined. Start again, so this one is built from what it changed.';
+		this.#stopFollowing();
 		// What they changed is out of date wherever it is shown, and nothing
 		// says what that was: everything
 		void invalidate();
@@ -485,46 +376,41 @@ export class Web3Flow<Request extends { account: Address } = { account: Address 
 	}
 
 	/**
-	 * Execute steps in sequence, starting from the given index. The loop only
-	 * ever mutates the run it was started for: after every await it re-checks
-	 * both that the flow is the same object and that its epoch is still
-	 * current.
+	 * Run the steps in turn, from `startIndex`. The loop only ever touches the
+	 * run it was started for: after every await it checks that no later run,
+	 * and no stop, has taken its place.
 	 */
-	async #executeSteps(steps: FlowStep[], startIndex: number) {
-		const flow = this.#flow;
-		if (!flow) return;
-		const onSuccess = this.#onSuccess;
+	async #runFrom(startIndex: number): Promise<boolean> {
+		const { onSuccess } = this.#options;
 
-		// Claim this run. Bumping the epoch detaches any loop already running,
-		// and lets a signer change stop this one without nulling #flow: the
-		// flow object has to survive so the modal can show why it stopped.
+		// Claim this run: a loop already running is detached
 		this.#stopRun();
-		const epoch = this.#runEpoch;
+		const run = this.#runs;
 
-		flow.status = 'pending';
-		flow.needsRestart = false;
+		this.status = 'pending';
+		this.spent = false;
 
 		// Each transaction has had its reads follow as it was mined, however
 		// the run ends. The callback is handed those of the last one
-		if (await this.#runSteps(flow, epoch, steps, startIndex)) {
-			runSuccessCallback(onSuccess, steps.at(-1)?.transaction.refreshed ?? Promise.resolve());
+		const succeeded = await this.#runSteps(run, startIndex);
+		if (run !== this.#runs) return false;
+		this.#stopFollowing();
+		if (succeeded) {
+			runSuccessCallback(onSuccess, this.steps.at(-1)?.transaction.refreshed ?? Promise.resolve());
 		}
+		return succeeded;
 	}
 
-	/** True when every step succeeded and the run is still current */
-	async #runSteps(
-		flow: FlowState,
-		epoch: number,
-		steps: FlowStep[],
-		startIndex: number
-	): Promise<boolean> {
-		const { describe, simulationReverted, quoteTags } = this.#options;
+	/** True when every step succeeded and the run is still the current one */
+	async #runSteps(run: number, startIndex: number): Promise<boolean> {
+		const { describe, simulationReverted } = settings();
+		const stale = () => run !== this.#runs;
 
-		for (const [i, step] of steps.entries()) {
+		for (const [i, step] of this.steps.entries()) {
 			if (i < startIndex) continue;
-			if (this.#isStale(flow, epoch)) return false; // Cancelled, replaced, or wallet changed
+			if (stale()) return false;
 
-			flow.currentStepIndex = i;
+			this.currentStepIndex = i;
 			this.#running = step.transaction;
 
 			try {
@@ -532,44 +418,44 @@ export class Web3Flow<Request extends { account: Address } = { account: Address 
 				// must touch nothing more
 				if ((await step.transaction.run()) === 'stopped') return false;
 			} catch (e) {
-				if (this.#isStale(flow, epoch)) return false;
+				if (stale()) return false;
 
 				let message = describe(e);
 
 				// A step built from a quote reverting in its simulation means the
 				// terms no longer hold. Sending the same ones again would revert
-				// the same way, so say it must be started again.
-				const needsRestart =
-					e instanceof TermsMovedError || (step.quoteBound && simulationReverted?.(e) === true);
-				if (needsRestart) {
+				// the same way, so the flow is spent
+				const spent =
+					e instanceof TermsMovedError ||
+					(step.drops.length > 0 && simulationReverted?.(e) === true);
+				if (spent) {
 					message +=
 						' This step was built from a quote taken when you started. Start again for a fresh one.';
-					// The form behind the modal still holds that quote, which would
-					// be sent again: drop it, and take a fresh one while the error shows
-					if (quoteTags) drop(quoteTags);
+					// Whoever holds those terms would hand them over again: drop
+					// them, and take fresh ones while the failure shows
+					if (step.drops.length > 0) drop(step.drops);
 				}
 
 				step.error = { name: e instanceof Error ? e.name : 'Error', message };
-
-				flow.status = 'error';
-				flow.error = message;
-				flow.needsRestart = needsRestart;
+				this.status = 'error';
+				this.error = message;
+				this.spent = spent;
 				return false;
 			}
 		}
 
-		if (this.#isStale(flow, epoch)) return false;
-		flow.status = 'success';
+		if (stale()) return false;
+		this.status = 'success';
 		return true;
 	}
 
 	/**
-	 * Refuse to submit unless the wallet is still the one the flow was built
-	 * for, on the chain the app is configured for: to fail with an explanation
-	 * before the wallet ever prompts.
+	 * Refuse to send unless the wallet is still the account the flow was made
+	 * for, on the chain the app is on: to fail with an explanation before the
+	 * wallet ever prompts.
 	 */
 	#assertSigner() {
-		const { signer, chain } = this.#options;
+		const { signer, chain } = settings();
 		const chainId = signer.chainId();
 		if (chainId !== undefined && chainId !== chain.id) {
 			throw new Error(`Wrong network: switch the wallet to ${chain.name} to continue.`);
@@ -579,7 +465,7 @@ export class Web3Flow<Request extends { account: Address } = { account: Address 
 		if (!connected) {
 			throw new Error('Wallet disconnected — reconnect to continue.');
 		}
-		if (this.#signer && connected !== this.#signer.toLowerCase()) {
+		if (connected !== this.account.toLowerCase()) {
 			throw new Error(
 				'Account changed since this transaction was prepared. Dismiss and start again from the new account.'
 			);
@@ -587,101 +473,46 @@ export class Web3Flow<Request extends { account: Address } = { account: Address 
 	}
 
 	/**
-	 * Abandon an in-flight flow when the signer or network changes underneath
-	 * it. The step guard already refuses to submit, but that only speaks at the
-	 * next step boundary; this surfaces the reason immediately.
+	 * The signer or the network changed under the flow. The step guard already
+	 * refuses to send, but that only speaks at the next step: this says why at
+	 * once.
 	 */
 	#onSignerChange() {
-		const flow = this.#flow;
-		if (!flow || flow.status === 'success' || flow.status === 'error') return;
-
 		// Nothing has been sent, and the summary, or the transactions the flow
-		// is held behind, are the old account's
-		if (flow.status === 'review' || flow.status === 'held') {
-			this.dismiss();
+		// is held behind, are the account before's
+		if (this.status === 'held' || this.status === 'review' || this.status === 'ready') {
+			this.stop();
 			return;
 		}
+		if (this.status !== 'pending') return;
 
-		// Detach the running loop first, so it cannot overwrite this error with
-		// a success when its pending await settles.
+		// Detach the running loop first, so it cannot overwrite this failure
+		// with a success when its pending await settles
 		this.#stopRun();
+		this.#stopFollowing();
 
 		const message =
 			'Account or network changed while this transaction was in progress. It was stopped — any transaction already submitted will still complete on-chain.';
 		// A step sent and not mined yet may still be waiting (`unmined`)
-		const step = this.#steps[flow.currentStepIndex];
+		const step = this.currentStep;
 		if (step) {
 			step.transaction.stop(new Error(message));
 			step.error = { name: 'ContextChanged', message };
 		}
-		flow.status = 'error';
-		flow.error = message;
-	}
-
-	/**
-	 * Retry the failed flow from its failed step. Steps that already
-	 * succeeded are not re-executed; a step that failed while confirming
-	 * re-waits for its already-submitted transaction.
-	 */
-	async retry() {
-		if (!this.#flow || this.#flow.status !== 'error') return;
-		// Its terms are spent: a retry would send them again
-		if (this.#flow.needsRestart) return;
-
-		const resumeIndex = this.#flow.currentStepIndex;
-		const step = this.#steps[resumeIndex];
-		if (!step) return;
-
-		this.#flow.error = undefined;
-		step.error = undefined;
-
-		await this.#executeSteps(this.#steps, resumeIndex);
-	}
-
-	/**
-	 * Start the steps of a flow waiting on its review, or send a held one
-	 * anyway (on to its review, when it has one)
-	 */
-	confirm() {
-		const status = this.#flow?.status;
-		if (status === 'review' || status === 'held') this.#settleGate(true);
-	}
-
-	/**
-	 * Close the modal. A flow that is still running is cancelled, not just
-	 * hidden: no further step prompts the wallet. A finished flow, success or
-	 * error, has no loop running, so this just hides it.
-	 */
-	close() {
-		this.isOpen = false;
-		if (this.#flow && this.#flow.status !== 'success' && this.#flow.status !== 'error') {
-			this.#forget();
-		}
-	}
-
-	/** Dismiss and reset the flow */
-	dismiss() {
-		this.isOpen = false;
-		this.#forget();
-	}
-
-	/** Stop the run, and let go of the flow and what was kept for it */
-	#forget() {
-		this.#stopRun();
-		this.#prepEpoch++;
-		this.#flow = null;
-		this.#steps = [];
-		this.#onSuccess = undefined;
-		this.#signer = null;
+		this.status = 'error';
+		this.error = message;
 	}
 }
 
 /**
  * Run a flow's success callback without letting it affect the flow: the
  * transaction has landed, and a callback that throws must not turn that into
- * an error on screen.
+ * a failure.
  */
-function runSuccessCallback(onSuccess: FlowStartOptions['onSuccess'], refreshed: Promise<void>) {
+function runSuccessCallback(
+	onSuccess: Web3FlowOptions['onSuccess'],
+	refreshed: Promise<void>
+): void {
 	if (!onSuccess) return;
 	try {
 		const result = onSuccess(refreshed);

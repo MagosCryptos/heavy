@@ -64,7 +64,7 @@ describe('Redeem BOLD Flow Integration', () => {
 
 			expect(steps.map((s) => s.id)).toEqual(['approve', 'redeem']);
 
-			await steps[0]!.execute();
+			await steps[0]!.send();
 			const approveCall = mockWriteContract.mock.calls[0]![1];
 			expect(approveCall.functionName).toBe('approve');
 			// spender is the RedemptionHelper, not the CollateralRegistry
@@ -79,7 +79,7 @@ describe('Redeem BOLD Flow Integration', () => {
 			const { getRedeemBoldSteps } = await import('#lib/internals/flows/redeem.js');
 			const steps = await getRedeemBoldSteps(baseRequest());
 
-			expect(steps.map((s) => [s.id, s.quoteBound === true])).toEqual([
+			expect(steps.map((s) => [s.id, s.drops?.includes('quotes') === true])).toEqual([
 				['approve', false],
 				['redeem', true]
 			]);
@@ -101,7 +101,7 @@ describe('Redeem BOLD Flow Integration', () => {
 			const { getRedeemBoldSteps } = await import('#lib/internals/flows/redeem.js');
 			const steps = await getRedeemBoldSteps(baseRequest(overrides));
 			const redeemStep = steps.find((s) => s.id === 'redeem')!;
-			const hash = await redeemStep.execute();
+			const hash = await redeemStep.send();
 			expect(hash).toBe(MOCK_TX_HASH);
 			return mockWriteContract.mock.calls.at(-1)![1];
 		}

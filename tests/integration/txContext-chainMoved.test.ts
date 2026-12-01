@@ -44,8 +44,8 @@ describe('txContext and what the chain answered before the flow', () => {
 	it('asks anew for what the steps are built from, and for what each step reads as it is sent', async () => {
 		const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
 		const { shareCalls } = await import('#lib/web3state/calls.js');
-		const send = vi.fn(async () => [{ status: 'success' as const, result: 1n }]);
-		const readAllowance = () => shareCalls<bigint>([['call', 'lqty', 'allowance']], send)[0]!;
+		const ask = vi.fn(async () => [{ status: 'success' as const, result: 1n }]);
+		const readAllowance = () => shareCalls<bigint>([['call', 'lqty', 'allowance']], ask)[0]!;
 		// A page read it earlier in the block
 		await readAllowance();
 		const asked: Record<string, number> = {};
@@ -54,14 +54,14 @@ describe('txContext and what the chain answered before the flow', () => {
 			title: 'Stake',
 			getSteps: async () => {
 				await readAllowance();
-				asked.building = send.mock.calls.length;
+				asked.building = ask.mock.calls.length;
 				return [
 					{
 						id: 'approve',
 						label: 'Approve',
-						execute: async () => {
+						send: async () => {
 							await readAllowance();
-							asked.approving = send.mock.calls.length;
+							asked.approving = ask.mock.calls.length;
 							return TX_HASH;
 						}
 					},
@@ -69,9 +69,9 @@ describe('txContext and what the chain answered before the flow', () => {
 						id: 'stake',
 						label: 'Stake',
 						// The approval has been mined since the last read
-						execute: async () => {
+						send: async () => {
 							await readAllowance();
-							asked.staking = send.mock.calls.length;
+							asked.staking = ask.mock.calls.length;
 							return TX_HASH;
 						}
 					}

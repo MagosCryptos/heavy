@@ -65,7 +65,7 @@ describe('Open Leverage Flow', () => {
 	async function open(request: OpenLeverageRequest) {
 		const { getOpenLeverageSteps } = await import('#lib/internals/flows/leverage.js');
 		const steps = await getOpenLeverageSteps(request);
-		await steps[steps.length - 1]!.execute();
+		await steps[steps.length - 1]!.send();
 		return mockWriteContract.mock.calls[0]![1];
 	}
 
@@ -77,7 +77,7 @@ describe('Open Leverage Flow', () => {
 
 		const steps = await getOpenLeverageSteps({ ...baseRequest, branchId: 2 });
 
-		expect(steps.map((s) => [s.id, s.quoteBound === true])).toEqual([
+		expect(steps.map((s) => [s.id, s.drops?.includes('quotes') === true])).toEqual([
 			['approveColl', false],
 			['openLeveragedTrove', true]
 		]);
@@ -88,7 +88,7 @@ describe('Open Leverage Flow', () => {
 		const { getOpenLeverageSteps } = await import('#lib/internals/flows/leverage.js');
 
 		const steps = await getOpenLeverageSteps({ ...baseRequest, branchId: 2 });
-		await steps[0]!.execute();
+		await steps[0]!.send();
 
 		expect(mockReadContract.mock.calls[0]![1]).toMatchObject({
 			address: contractAddress('CollToken', 2),

@@ -81,8 +81,8 @@ describe('txContext — replaced transactions', () => {
 		mockWaitForTransactionReceipt = receiptReplacedBy('cancelled');
 		const txContext = await importContext();
 
-		const execute = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+		const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
 
 		expect(txContext.flow?.status).toBe('error');
 		expect(txContext.flow?.error).toMatch(/cancelled/i);
@@ -98,31 +98,31 @@ describe('txContext — replaced transactions', () => {
 		await txContext.startFlow(
 			request,
 			makeDefinition([
-				{ id: 'approve', label: 'Approve', execute: execute1 },
-				{ id: 'act', label: 'Act', execute: execute2 }
+				{ id: 'approve', label: 'Approve', send: execute1 },
+				{ id: 'act', label: 'Act', send: execute2 }
 			])
 		);
 
 		expect(execute1).toHaveBeenCalledTimes(1);
 		expect(execute2).not.toHaveBeenCalled();
-		expect(txContext.isComplete).toBe(false);
+		expect(txContext.flow?.status === 'success').toBe(false);
 	});
 
 	it('clears the hash so a retry resubmits rather than re-waiting', async () => {
 		mockWaitForTransactionReceipt = receiptReplacedBy('cancelled');
 		const txContext = await importContext();
 
-		const execute = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+		const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
 
 		// The cancelled transaction never did this step's work; waiting on it
 		// again would hang forever.
-		expect(txContext.flow?.steps[0]!.txHash).toBeUndefined();
+		expect(txContext.flow?.steps[0]!.hash).toBeUndefined();
 
 		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 		await txContext.retry();
 
-		expect(execute).toHaveBeenCalledTimes(2);
+		expect(send).toHaveBeenCalledTimes(2);
 		expect(txContext.flow?.status).toBe('success');
 	});
 
@@ -131,19 +131,19 @@ describe('txContext — replaced transactions', () => {
 		mockWaitForTransactionReceipt = receiptReplacedBy('repriced');
 		const txContext = await importContext();
 
-		const execute = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+		const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
 
 		expect(txContext.flow?.status).toBe('success');
-		expect(txContext.flow?.steps[0]!.txHash).toBe(REPLACEMENT_HASH);
+		expect(txContext.flow?.steps[0]!.hash).toBe(REPLACEMENT_HASH);
 	});
 
 	it('fails on an unrelated replacement', async () => {
 		mockWaitForTransactionReceipt = receiptReplacedBy('replaced');
 		const txContext = await importContext();
 
-		const execute = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+		const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
 
 		expect(txContext.flow?.status).toBe('error');
 		expect(txContext.flow?.error).toMatch(/replaced/i);
@@ -188,30 +188,30 @@ describe('txContext — a wallet change must not lose a submitted hash', () => {
 	it('keeps the hash when the account changes while the submit is in flight', async () => {
 		const txContext = await importContext();
 
-		// The wallet switches accounts while execute() is still awaiting — the
+		// The wallet switches accounts while send() is still awaiting — the
 		// transaction is already on its way to the chain.
-		const execute = vi.fn().mockImplementation(async () => {
+		const send = vi.fn().mockImplementation(async () => {
 			walletMock.address = OTHER_ACCOUNT;
 			notifyContextChange();
 			return MOCK_TX_HASH;
 		});
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
 
 		expect(txContext.flow?.status).toBe('error');
-		expect(txContext.flow?.steps[0]!.txHash).toBe(MOCK_TX_HASH);
+		expect(txContext.flow?.steps[0]!.hash).toBe(MOCK_TX_HASH);
 	});
 
 	it('does not submit a second transaction when the user switches back and retries', async () => {
 		const txContext = await importContext();
 
-		const execute = vi.fn().mockImplementation(async () => {
+		const send = vi.fn().mockImplementation(async () => {
 			walletMock.address = OTHER_ACCOUNT;
 			notifyContextChange();
 			return MOCK_TX_HASH;
 		});
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
 
 		// User switches back to the original account and presses Retry. The
 		// original transaction is still pending, so the retry must re-wait on the
@@ -219,7 +219,7 @@ describe('txContext — a wallet change must not lose a submitted hash', () => {
 		walletMock.address = ACCOUNT;
 		await txContext.retry();
 
-		expect(execute).toHaveBeenCalledTimes(1);
+		expect(send).toHaveBeenCalledTimes(1);
 		expect(mockWaitForTransactionReceipt).toHaveBeenCalled();
 	});
 });

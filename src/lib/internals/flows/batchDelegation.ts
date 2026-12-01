@@ -14,9 +14,9 @@ import { defineFlow } from './defineFlow.js';
 import type {
 	SetBatchManagerRequest,
 	SwitchBatchManagerRequest,
-	RemoveFromBatchRequest,
-	TxStepDefinition
+	RemoveFromBatchRequest
 } from './types.js';
+import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 import { loanLink } from './links.js';
 
 // ============================================
@@ -28,12 +28,12 @@ import { loanLink } from './links.js';
  */
 export async function getSetBatchManagerSteps(
 	request: SetBatchManagerRequest
-): Promise<TxStepDefinition[]> {
+): Promise<Web3FlowStepOptions[]> {
 	return [
 		{
 			id: 'setBatchManager',
 			label: 'Set Interest Rate Delegate',
-			execute: async () => executeSetBatchManager(request)
+			send: async () => executeSetBatchManager(request)
 		}
 	];
 }
@@ -94,12 +94,12 @@ export const setBatchManagerFlow = defineFlow<SetBatchManagerRequest>({
  */
 export async function getSwitchBatchManagerSteps(
 	request: SwitchBatchManagerRequest
-): Promise<TxStepDefinition[]> {
+): Promise<Web3FlowStepOptions[]> {
 	return [
 		{
 			id: 'switchBatchManager',
 			label: 'Switch Interest Rate Delegate',
-			execute: async () => executeSwitchBatchManager(request)
+			send: async () => executeSwitchBatchManager(request)
 		}
 	];
 }
@@ -163,12 +163,12 @@ export const switchBatchManagerFlow = defineFlow<SwitchBatchManagerRequest>({
  */
 export async function getRemoveFromBatchSteps(
 	request: RemoveFromBatchRequest
-): Promise<TxStepDefinition[]> {
+): Promise<Web3FlowStepOptions[]> {
 	return [
 		{
 			id: 'removeFromBatch',
 			label: 'Remove Interest Rate Delegate',
-			execute: async () => executeRemoveFromBatch(request)
+			send: async () => executeRemoveFromBatch(request)
 		}
 	];
 }

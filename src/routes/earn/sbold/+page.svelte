@@ -14,12 +14,12 @@
 	} from '#lib/state/earn/sboldPreviews.svelte.js';
 	import {
 		txContext,
-		FlowAction,
 		sboldDepositFlow,
 		sboldRedeemFlow,
 		type SboldDepositRequest,
 		type SboldRedeemRequest
 	} from '#lib/state/transactions/index.js';
+	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { exceedsBalance, insufficientBalanceMessage } from '#lib/state/account/balanceChecks.js';
 	import { formatEther } from 'viem';
 	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
@@ -35,7 +35,7 @@
 	const panelId = $props.id();
 	let depositAmount = $state('');
 	let redeemAmount = $state('');
-	const submit = new FlowAction();
+	const submit = new Web3FlowSubmit();
 
 	// The wallet's BOLD (`wallet.boldBalance`) feeds the deposit Max button; it
 	// is read again after deposits and redemptions, so Max never serves a

@@ -5,7 +5,8 @@
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { wallet } from '#lib/state/index.js';
 	import { getLoanContext } from '../+layout.svelte';
-	import { txContext, FlowAction, updateLeverageFlow } from '#lib/state/transactions/index.js';
+	import { txContext, updateLeverageFlow } from '#lib/state/transactions/index.js';
+	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { LeverageChangeForm } from '#lib/state/loans/leverageChange.svelte.js';
 	import { MIN_DEBT_BOLD, batchCollateralRatioMessage } from '#lib/state/loans/positionChecks.js';
 
@@ -13,7 +14,7 @@
 	// freeze trove/loan at mount time, before troves load
 	const ctx = getLoanContext();
 	const form = new LeverageChangeForm(() => ctx);
-	const submit = new FlowAction();
+	const submit = new Web3FlowSubmit();
 
 	async function handleAdjust() {
 		const account = wallet.address;

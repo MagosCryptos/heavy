@@ -5,24 +5,25 @@ import { getBranch } from '#lib/internals/web3/env.js';
 import { sendChecked } from './write.js';
 import { defineFlow } from './defineFlow.js';
 import { earnLink } from './links.js';
-import type { EarnDepositRequest, TxStepDefinition } from './types.js';
+import type { EarnDepositRequest } from './types.js';
+import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 
 /**
  * Build steps for depositing to stability pool
  */
 export async function getEarnDepositSteps(
 	request: EarnDepositRequest
-): Promise<TxStepDefinition[]> {
+): Promise<Web3FlowStepOptions[]> {
 	// No approval: provideToSP moves the BOLD with boldToken.sendToPool, which
 	// only the pool may call and which checks no allowance (StabilityPool.sol
 	// :254, BoldToken.sol:78)
-	const steps: TxStepDefinition[] = [];
+	const steps: Web3FlowStepOptions[] = [];
 
 	// Deposit step
 	steps.push({
 		id: 'deposit',
 		label: 'Deposit to Stability Pool',
-		execute: () => executeDeposit(request)
+		send: () => executeDeposit(request)
 	});
 
 	return steps;

@@ -73,8 +73,8 @@ const closeRequest = (branchId: 0 | 1 | 2 = 0) => ({
 	troveId: '0xec52'
 });
 
-async function run(steps: { execute: () => Promise<unknown> }[]) {
-	for (const step of steps) await step.execute();
+async function run(steps: { send: () => Promise<unknown> }[]) {
+	for (const step of steps) await step.send();
 	return sendChecked.mock.calls.map(([p]) => p);
 }
 

@@ -89,7 +89,7 @@ describe('Update and close leverage flows', () => {
 			request.flowId === 'closeLeverage'
 				? await flows.getCloseLeverageSteps(request)
 				: await flows.getUpdateLeverageSteps(request);
-		for (const step of steps) await step.execute();
+		for (const step of steps) await step.send();
 		return { steps: steps.map((step) => step.id), call: mockWriteContract.mock.calls[0]![1] };
 	}
 
@@ -153,7 +153,7 @@ describe('Update and close leverage flows', () => {
 				request.flowId === 'closeLeverage'
 					? await flows.getCloseLeverageSteps(request)
 					: await flows.getUpdateLeverageSteps(request);
-			bound.push(steps.map((s) => [s.id, s.quoteBound === true]));
+			bound.push(steps.map((s) => [s.id, s.drops?.includes('quotes') === true]));
 		}
 
 		expect(bound).toEqual([

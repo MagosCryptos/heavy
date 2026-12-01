@@ -11,13 +11,16 @@ import { withOwnerIndexRetry } from './retry.js';
 import { findFreeOwnerIndex } from '#lib/internals/troves/ownerIndex.js';
 import { ETH_GAS_COMPENSATION } from '#lib/internals/protocol/rules.js';
 import { defineFlow } from './defineFlow.js';
-import type { OpenBorrowRequest, TxStepDefinition } from './types.js';
+import type { OpenBorrowRequest } from './types.js';
+import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 
 /**
  * Build steps for opening a borrow position
  */
-export async function getOpenBorrowSteps(request: OpenBorrowRequest): Promise<TxStepDefinition[]> {
-	const steps: TxStepDefinition[] = [];
+export async function getOpenBorrowSteps(
+	request: OpenBorrowRequest
+): Promise<Web3FlowStepOptions[]> {
+	const steps: Web3FlowStepOptions[] = [];
 	const collSymbol = getBranch(request.branchId).symbol;
 
 	// Both ETH and LST opens route through a Zapper. ETH accepts raw ETH (no
@@ -40,7 +43,7 @@ export async function getOpenBorrowSteps(request: OpenBorrowRequest): Promise<Tx
 	steps.push({
 		id: 'openTrove',
 		label: 'Open Position',
-		execute: () => executeOpenTrove(request)
+		send: () => executeOpenTrove(request)
 	});
 
 	return steps;

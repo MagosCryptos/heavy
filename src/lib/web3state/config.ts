@@ -5,6 +5,8 @@
 // (`configure`), and they are read as they are used, so the order of imports
 // doesn't matter.
 
+import type { Web3FlowSettings } from './web3Flow.svelte.js';
+
 // Ethereum's slot time: a block lands only on a 12 s slot
 const ETHEREUM_BLOCK_TIME_MS = 12_000;
 // A read is a few requests, some in turn; this is for one that never settles
@@ -24,7 +26,9 @@ export const config = {
 	/** How long a read that has failed `failures` times in a row waits before it is tried again */
 	retryDelay: (failures: number): number => RETRY_BACKOFF_MS[failures - 1] ?? RETRY_EVERY_MS,
 	/** Told of a failure nobody is handed: the first of a run of failed reads, a refresh that threw */
-	onError: (message: string, error: unknown): void => console.error(message, error)
+	onError: (message: string, error: unknown): void => console.error(message, error),
+	/** What every flow of the app shares: who signs, on which chain, how a failure is said. None until the app says */
+	flows: null as Web3FlowSettings | null
 };
 
 /** Sets what the app passes, and leaves the rest as it is */

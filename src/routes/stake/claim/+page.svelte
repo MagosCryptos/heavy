@@ -5,13 +5,13 @@
 	import { wallet } from '#lib/state/index.js';
 	import {
 		txContext,
-		FlowAction,
 		claimStakingRewardsFlow,
 		type ClaimStakingRewardsRequest
 	} from '#lib/state/transactions/index.js';
+	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { valueOfWalletStakingRewards } from '#lib/state/governance/walletStakingRewards.svelte.js';
 
-	const submit = new FlowAction();
+	const submit = new Web3FlowSubmit();
 	const read = valueOfWalletStakingRewards();
 
 	const hasRewards = $derived(

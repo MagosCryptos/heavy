@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ContractFunctionExecutionError, UserRejectedRequestError } from 'viem';
 import { getBlockNumber, waitForTransactionReceipt } from '@wagmi/core';
 import { txContext } from '#lib/state/transactions/txContext.svelte.js';
-import type { TxRequest, TxStepDefinition } from '#lib/internals/flows/types.js';
+import type { TxRequest } from '#lib/internals/flows/types.js';
+import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 
 // Mock wagmi
 vi.mock('@wagmi/core', () => ({
@@ -38,9 +39,9 @@ describe('txContext', () => {
 		it('starts with closed modal and no flow', () => {
 			expect(txContext.isOpen).toBe(false);
 			expect(txContext.flow).toBe(null);
-			expect(txContext.currentStep).toBe(null);
-			expect(txContext.isComplete).toBe(false);
-			expect(txContext.hasError).toBe(false);
+			expect(txContext.flow?.currentStep ?? null).toBe(null);
+			expect(txContext.flow?.status === 'success').toBe(false);
+			expect(txContext.flow?.status === 'error').toBe(false);
 		});
 	});
 
@@ -78,7 +79,7 @@ describe('txContext', () => {
 					{
 						id: 'step1',
 						label: 'Step 1',
-						execute: mockExecute
+						send: mockExecute
 					}
 				]),
 				getSuccessMessage: () => 'Success!',
@@ -94,7 +95,7 @@ describe('txContext', () => {
 
 			expect(txContext.isOpen).toBe(true);
 			expect(txContext.flow).not.toBe(null);
-			expect(txContext.flow?.title).toBe('Test Flow');
+			expect(txContext.flow?.label).toBe('Test Flow');
 			expect(txContext.flow?.steps).toHaveLength(1);
 
 			// Clean up
@@ -107,22 +108,22 @@ describe('txContext', () => {
 	// build finishes. The slower build must not install its flow over the newer
 	// one and start prompting for a transaction the user walked away from.
 	describe('startFlow preparation races', () => {
-		function deferredDefinition(title: string, execute = vi.fn()) {
-			let release: (steps: TxStepDefinition[]) => void = () => {};
+		function deferredDefinition(title: string, send = vi.fn()) {
+			let release: (steps: Web3FlowStepOptions[]) => void = () => {};
 			const definition = {
 				title,
 				getSteps: () =>
-					new Promise<TxStepDefinition[]>((resolve) => {
+					new Promise<Web3FlowStepOptions[]>((resolve) => {
 						release = resolve;
 					}),
 				getSuccessMessage: () => 'ok'
 			};
-			const settle = () => release([{ id: 'step1', label: 'Step 1', execute }]);
-			return { definition, settle, execute };
+			const settle = () => release([{ id: 'step1', label: 'Step 1', send }]);
+			return { definition, settle, send };
 		}
 
 		// Must match the mocked wallet address, or assertExecutionContext refuses
-		// the step before execute() is reached.
+		// the step before send() is reached.
 		const account = '0x1234' as const;
 		const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -144,13 +145,13 @@ describe('txContext', () => {
 
 			fast.settle();
 			await tick();
-			expect(txContext.flow?.title).toBe('Fast Flow');
+			expect(txContext.flow?.label).toBe('Fast Flow');
 
 			// The slow build finishes last. It must not replace what is on screen.
 			slow.settle();
 			await expect(slowPromise).resolves.toBe(false);
-			expect(txContext.flow?.title).toBe('Fast Flow');
-			expect(slow.execute).not.toHaveBeenCalled();
+			expect(txContext.flow?.label).toBe('Fast Flow');
+			expect(slow.send).not.toHaveBeenCalled();
 
 			await fastPromise.catch(() => {});
 		});
@@ -171,7 +172,7 @@ describe('txContext', () => {
 
 			expect(txContext.isOpen).toBe(false);
 			expect(txContext.flow).toBe(null);
-			expect(slow.execute).not.toHaveBeenCalled();
+			expect(slow.send).not.toHaveBeenCalled();
 		});
 
 		it('the winning preparation still executes its steps', async () => {
@@ -186,8 +187,8 @@ describe('txContext', () => {
 			only.settle();
 			await promise;
 
-			expect(txContext.flow?.title).toBe('Only Flow');
-			expect(only.execute).toHaveBeenCalledTimes(1);
+			expect(txContext.flow?.label).toBe('Only Flow');
+			expect(only.send).toHaveBeenCalledTimes(1);
 		});
 	});
 
@@ -197,9 +198,9 @@ describe('txContext', () => {
 	describe('startFlow result', () => {
 		const account = '0x1234' as const;
 		const request = (flowId: string) => ({ flowId, account }) as unknown as TxRequest;
-		const definition = (title: string, execute: TxStepDefinition['execute']) => ({
+		const definition = (title: string, send: Web3FlowStepOptions['send']) => ({
 			title,
-			getSteps: async () => [{ id: 'step1', label: 'Step 1', execute }],
+			getSteps: async () => [{ id: 'step1', label: 'Step 1', send }],
 			getSuccessMessage: () => 'ok'
 		});
 		const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -227,20 +228,20 @@ describe('txContext', () => {
 				definition('Newer', async () => '0xbb')
 			);
 			expect(newer).toBe(true);
-			expect(txContext.isComplete).toBe(true);
+			expect(txContext.flow?.status === 'success').toBe(true);
 
 			// The wallet answers the first prompt only now
 			sign('0xaa');
 
 			await expect(abandoned).resolves.toBe(false);
-			expect(txContext.flow?.title).toBe('Newer');
+			expect(txContext.flow?.label).toBe('Newer');
 		});
 	});
 
 	describe('step outcomes', () => {
 		const account = '0x1234' as const;
 
-		function definitionWith(steps: TxStepDefinition[]) {
+		function definitionWith(steps: Web3FlowStepOptions[]) {
 			return {
 				title: 'Test Flow',
 				getSteps: vi.fn().mockResolvedValue(steps),
@@ -260,7 +261,7 @@ describe('txContext', () => {
 				}
 			);
 			const definition = definitionWith([
-				{ id: 'step1', label: 'Step 1', execute: vi.fn().mockRejectedValue(rejection) }
+				{ id: 'step1', label: 'Step 1', send: vi.fn().mockRejectedValue(rejection) }
 			]);
 
 			const succeeded = await txContext.startFlow({ flowId: 'testFlow', account }, definition);
@@ -274,26 +275,26 @@ describe('txContext', () => {
 		it('stays in flight when the wait for its receipt fails: it may still be mined', async () => {
 			vi.mocked(waitForTransactionReceipt).mockRejectedValueOnce(new Error('RPC down'));
 			const definition = definitionWith([
-				{ id: 'step1', label: 'Step 1', execute: vi.fn().mockResolvedValue('0xaa') }
+				{ id: 'step1', label: 'Step 1', send: vi.fn().mockResolvedValue('0xaa') }
 			]);
 
 			await txContext.startFlow({ flowId: 'testFlow', account }, definition);
 
-			expect(txContext.hasError).toBe(true);
-			expect(txContext.flow?.steps[0]?.txHash).toBe('0xaa');
-			expect(txContext.inFlight).toBe(true);
+			expect(txContext.flow?.status === 'error').toBe(true);
+			expect(txContext.flow?.steps[0]?.hash).toBe('0xaa');
+			expect(txContext.flow?.inFlight === true).toBe(true);
 		});
 
 		it('is not in flight once its transaction is mined, reverted or not', async () => {
 			vi.mocked(waitForTransactionReceipt).mockResolvedValueOnce({ status: 'reverted' } as never);
 			const definition = definitionWith([
-				{ id: 'step1', label: 'Step 1', execute: vi.fn().mockResolvedValue('0xaa') }
+				{ id: 'step1', label: 'Step 1', send: vi.fn().mockResolvedValue('0xaa') }
 			]);
 
 			await txContext.startFlow({ flowId: 'testFlow', account }, definition);
 
-			expect(txContext.hasError).toBe(true);
-			expect(txContext.inFlight).toBe(false);
+			expect(txContext.flow?.status === 'error').toBe(true);
+			expect(txContext.flow?.inFlight === true).toBe(false);
 		});
 
 		it('is not in flight when the wallet sent nothing', async () => {
@@ -301,14 +302,14 @@ describe('txContext', () => {
 				{
 					id: 'step1',
 					label: 'Step 1',
-					execute: vi.fn().mockRejectedValue(new Error('User rejected the request.'))
+					send: vi.fn().mockRejectedValue(new Error('User rejected the request.'))
 				}
 			]);
 
 			await txContext.startFlow({ flowId: 'testFlow', account }, definition);
 
-			expect(txContext.hasError).toBe(true);
-			expect(txContext.inFlight).toBe(false);
+			expect(txContext.flow?.status === 'error').toBe(true);
+			expect(txContext.flow?.inFlight === true).toBe(false);
 		});
 
 		// Simulated on a node that hasn't seen the approval, the step that
@@ -321,8 +322,8 @@ describe('txContext', () => {
 			const approve = vi.fn().mockResolvedValue('0xaa');
 			const open = vi.fn().mockResolvedValue('0xbb');
 			const definition = definitionWith([
-				{ id: 'approve', label: 'Approve', execute: approve },
-				{ id: 'open', label: 'Open', execute: open }
+				{ id: 'approve', label: 'Approve', send: approve },
+				{ id: 'open', label: 'Open', send: open }
 			]);
 
 			await txContext.startFlow({ flowId: 'testFlow', account }, definition);

@@ -5,16 +5,16 @@
 	import { Amount } from '#lib/components/display/index.js';
 	import {
 		txContext,
-		FlowAction,
 		allocateVotingPowerFlow,
 		type AllocateVotingPowerRequest
 	} from '#lib/state/transactions/index.js';
+	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { VotingForm, FULL_STAKE_BPS } from '#lib/state/governance/votingForm.svelte.js';
 	import StakeStateError from '../stake/StakeStateError.svelte';
 	import EpochTimer from './EpochTimer.svelte';
 	import InitiativeRow from './InitiativeRow.svelte';
 
-	const submit = new FlowAction();
+	const submit = new Web3FlowSubmit();
 
 	// The allocations being edited, and what follows from them. A submit that
 	// failed belongs to the account it was made as, so it goes with the edits.

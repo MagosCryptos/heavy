@@ -76,19 +76,19 @@ describe('txContext retry', () => {
 	it('re-executes the failed step and completes the flow', async () => {
 		const txContext = await importContext();
 
-		const execute = vi
+		const send = vi
 			.fn()
 			.mockRejectedValueOnce(new Error('user rejected'))
 			.mockResolvedValueOnce(MOCK_TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
 
 		expect(txContext.flow?.status).toBe('error');
 		expect(txContext.flow?.error).toBe('user rejected');
 
 		await txContext.retry();
 
-		expect(execute).toHaveBeenCalledTimes(2);
+		expect(send).toHaveBeenCalledTimes(2);
 		expect(txContext.flow?.status).toBe('success');
 		expect(txContext.flow?.steps[0]!.status).toBe('success');
 		// The failure it was retried from is no longer the step's
@@ -107,8 +107,8 @@ describe('txContext retry', () => {
 		await txContext.startFlow(
 			request,
 			makeDefinition([
-				{ id: 's1', label: 'Step 1', execute: execute1 },
-				{ id: 's2', label: 'Step 2', execute: execute2 }
+				{ id: 's1', label: 'Step 1', send: execute1 },
+				{ id: 's2', label: 'Step 2', send: execute2 }
 			])
 		);
 
@@ -131,17 +131,17 @@ describe('txContext retry', () => {
 			.mockRejectedValueOnce(new Error('timeout waiting for receipt'))
 			.mockResolvedValueOnce({ status: 'success' });
 
-		const execute = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
 
 		expect(txContext.flow?.status).toBe('error');
-		expect(txContext.flow?.steps[0]!.txHash).toBe(MOCK_TX_HASH);
+		expect(txContext.flow?.steps[0]!.hash).toBe(MOCK_TX_HASH);
 
 		await txContext.retry();
 
 		// The transaction was submitted once; retry only re-waited
-		expect(execute).toHaveBeenCalledTimes(1);
+		expect(send).toHaveBeenCalledTimes(1);
 		expect(mockWaitForTransactionReceipt).toHaveBeenCalledTimes(2);
 		expect(mockWaitForTransactionReceipt).toHaveBeenLastCalledWith(
 			expect.anything(),
@@ -182,15 +182,15 @@ describe('txContext retry', () => {
 			const requote = vi.fn();
 			onDrop('quotes', requote);
 			mockSimulateContract.mockRejectedValue(revert());
-			const execute = vi.fn(sendQuoted);
+			const send = vi.fn(sendQuoted);
 
 			await txContext.startFlow(
 				request,
-				makeDefinition([{ id: 's1', label: 'Lever up', execute, quoteBound: true }])
+				makeDefinition([{ id: 's1', label: 'Lever up', send, drops: ['quotes'] }])
 			);
 
 			expect(txContext.flow?.status).toBe('error');
-			expect(txContext.flow?.needsRestart).toBe(true);
+			expect(txContext.flow?.spent).toBe(true);
 			expect(txContext.flow?.error).toContain('Start again');
 			// The form behind the modal drops the quote it holds, for Start again to find a fresh one
 			expect(requote).toHaveBeenCalledTimes(1);
@@ -198,7 +198,7 @@ describe('txContext retry', () => {
 			await txContext.retry();
 
 			// Nothing was simulated, let alone sent, a second time
-			expect(execute).toHaveBeenCalledTimes(1);
+			expect(send).toHaveBeenCalledTimes(1);
 			expect(mockSimulateContract).toHaveBeenCalledTimes(1);
 			expect(txContext.flow?.status).toBe('error');
 		});
@@ -212,10 +212,10 @@ describe('txContext retry', () => {
 
 			await txContext.startFlow(
 				request,
-				makeDefinition([{ id: 's1', label: 'Lever up', execute: sendQuoted, quoteBound: true }])
+				makeDefinition([{ id: 's1', label: 'Lever up', send: sendQuoted, drops: ['quotes'] }])
 			);
 			expect(txContext.flow?.status).toBe('error');
-			expect(txContext.flow?.needsRestart).toBe(false);
+			expect(txContext.flow?.spent).toBe(false);
 			// The quote still holds, and Retry sends its terms again
 			expect(requote).not.toHaveBeenCalled();
 
@@ -228,17 +228,15 @@ describe('txContext retry', () => {
 		// the wallet; sending the same ones again would only raise it again
 		it('needs a fresh start when a step finds its terms have moved', async () => {
 			const txContext = await importContext();
-			const { QuoteMovedError } = await import('#lib/internals/flows/errors.js');
-			const execute = vi
-				.fn()
-				.mockRejectedValue(new QuoteMovedError('The vault would now pay less.'));
+			const { TermsMovedError } = await import('#lib/web3state/index.js');
+			const send = vi.fn().mockRejectedValue(new TermsMovedError('The vault would now pay less.'));
 
-			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Redeem', execute }]));
+			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Redeem', send }]));
 
-			expect(txContext.flow?.needsRestart).toBe(true);
+			expect(txContext.flow?.spent).toBe(true);
 			expect(txContext.flow?.error).toContain('The vault would now pay less.');
 			await txContext.retry();
-			expect(execute).toHaveBeenCalledTimes(1);
+			expect(send).toHaveBeenCalledTimes(1);
 		});
 
 		it('is retried like any step when it carries no quote', async () => {
@@ -247,9 +245,9 @@ describe('txContext retry', () => {
 
 			await txContext.startFlow(
 				request,
-				makeDefinition([{ id: 's1', label: 'Stake', execute: sendQuoted }])
+				makeDefinition([{ id: 's1', label: 'Stake', send: sendQuoted }])
 			);
-			expect(txContext.flow?.needsRestart).toBe(false);
+			expect(txContext.flow?.spent).toBe(false);
 
 			await txContext.retry();
 
@@ -260,14 +258,14 @@ describe('txContext retry', () => {
 	it('is a no-op when the flow has not failed', async () => {
 		const txContext = await importContext();
 
-		const execute = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+		const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
 
 		expect(txContext.flow?.status).toBe('success');
 
 		await txContext.retry();
 
-		expect(execute).toHaveBeenCalledTimes(1);
+		expect(send).toHaveBeenCalledTimes(1);
 		expect(txContext.flow?.status).toBe('success');
 	});
 
@@ -291,8 +289,8 @@ describe('txContext retry', () => {
 			await txContext.startFlow(
 				request,
 				makeDefinition([
-					{ id: 's1', label: 'Step 1', execute: first },
-					{ id: 's2', label: 'Step 2', execute: second }
+					{ id: 's1', label: 'Step 1', send: first },
+					{ id: 's2', label: 'Step 2', send: second }
 				])
 			);
 
@@ -309,11 +307,11 @@ describe('txContext retry', () => {
 			const txContext = await importContext();
 			walletMock.chainId = 999;
 
-			const execute = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+			const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 
-			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
 
-			expect(execute).not.toHaveBeenCalled();
+			expect(send).not.toHaveBeenCalled();
 			expect(txContext.flow?.status).toBe('error');
 			expect(txContext.flow?.error).toMatch(/wrong network/i);
 		});
@@ -322,11 +320,11 @@ describe('txContext retry', () => {
 			const txContext = await importContext();
 			walletMock.address = undefined;
 
-			const execute = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+			const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 
-			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
 
-			expect(execute).not.toHaveBeenCalled();
+			expect(send).not.toHaveBeenCalled();
 			expect(txContext.flow?.error).toMatch(/disconnected/i);
 		});
 
@@ -340,13 +338,13 @@ describe('txContext retry', () => {
 				() => new Promise((r) => (resolveReceipt = r))
 			);
 
-			const execute = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+			const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 			const flowPromise = txContext.startFlow(
 				request,
-				makeDefinition([{ id: 's1', label: 'Step 1', execute }])
+				makeDefinition([{ id: 's1', label: 'Step 1', send }])
 			);
 
-			await vi.waitFor(() => expect(execute).toHaveBeenCalled());
+			await vi.waitFor(() => expect(send).toHaveBeenCalled());
 
 			// The wallet changes while the receipt is still pending.
 			walletMock.address = OTHER_ACCOUNT;
@@ -367,7 +365,7 @@ describe('txContext retry', () => {
 			const ok = await txContext.startFlow(
 				request,
 				makeDefinition([
-					{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
+					{ id: 's1', label: 'Step 1', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
 				])
 			);
 			expect(ok).toBe(true);
@@ -377,7 +375,7 @@ describe('txContext retry', () => {
 			const failed = await txContext.startFlow(
 				request,
 				makeDefinition([
-					{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
+					{ id: 's1', label: 'Step 1', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
 				])
 			);
 			expect(failed).toBe(false);
@@ -392,14 +390,14 @@ describe('txContext retry', () => {
 		it('runs once when the flow completes through retry', async () => {
 			const txContext = await importContext();
 			const onSuccess = vi.fn();
-			const execute = vi
+			const send = vi
 				.fn()
 				.mockRejectedValueOnce(new Error('user rejected'))
 				.mockResolvedValueOnce(MOCK_TX_HASH);
 
 			const firstRun = await txContext.startFlow(
 				request,
-				makeDefinition([{ id: 's1', label: 'Step 1', execute }]),
+				makeDefinition([{ id: 's1', label: 'Step 1', send }]),
 				{ onSuccess }
 			);
 			expect(firstRun).toBe(false);
@@ -418,7 +416,7 @@ describe('txContext retry', () => {
 			await txContext.startFlow(
 				request,
 				makeDefinition([
-					{ id: 's1', label: 'Step 1', execute: vi.fn().mockRejectedValue(new Error('nope')) }
+					{ id: 's1', label: 'Step 1', send: vi.fn().mockRejectedValue(new Error('nope')) }
 				]),
 				{ onSuccess }
 			);
@@ -438,7 +436,7 @@ describe('txContext retry', () => {
 			const flowPromise = txContext.startFlow(
 				request,
 				makeDefinition([
-					{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
+					{ id: 's1', label: 'Step 1', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
 				]),
 				{ onSuccess }
 			);
@@ -457,7 +455,7 @@ describe('txContext retry', () => {
 			const ok = await txContext.startFlow(
 				request,
 				makeDefinition([
-					{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
+					{ id: 's1', label: 'Step 1', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
 				]),
 				{
 					onSuccess: () => {
@@ -480,7 +478,7 @@ describe('txContext retry', () => {
 		}
 		const oneStep = (invalidates: readonly DataTag[] = ['loans']) =>
 			makeDefinition(
-				[{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }],
+				[{ id: 's1', label: 'Step 1', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) }],
 				'Test Flow',
 				invalidates
 			);
@@ -511,8 +509,8 @@ describe('txContext retry', () => {
 			await txContext.startFlow(
 				request,
 				makeDefinition([
-					{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) },
-					{ id: 's2', label: 'Step 2', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH_2) }
+					{ id: 's1', label: 'Step 1', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) },
+					{ id: 's2', label: 'Step 2', send: vi.fn().mockResolvedValue(MOCK_TX_HASH_2) }
 				])
 			);
 
@@ -530,7 +528,7 @@ describe('txContext retry', () => {
 
 			await txContext.startFlow(request, oneStep());
 
-			expect(txContext.hasError).toBe(true);
+			expect(txContext.flow?.status === 'error').toBe(true);
 			expect(balance).toHaveBeenCalledTimes(1);
 			expect(loans).not.toHaveBeenCalled();
 		});
@@ -551,12 +549,12 @@ describe('txContext retry', () => {
 							id: 'approve',
 							label: 'Approve',
 							invalidates: [],
-							execute: vi.fn().mockResolvedValue(MOCK_TX_HASH)
+							send: vi.fn().mockResolvedValue(MOCK_TX_HASH)
 						},
 						{
 							id: 'open',
 							label: 'Open',
-							execute: vi.fn(async () => {
+							send: vi.fn(async () => {
 								afterApproval = loans.mock.calls.length;
 								return MOCK_TX_HASH_2;
 							})
@@ -576,14 +574,14 @@ describe('txContext retry', () => {
 			const { onInvalidate } = await importInvalidation();
 			const loans = vi.fn();
 			onInvalidate('loans', loans);
-			const execute = vi
+			const send = vi
 				.fn()
 				.mockRejectedValueOnce(new Error('user rejected'))
 				.mockResolvedValueOnce(MOCK_TX_HASH);
 
 			await txContext.startFlow(
 				request,
-				makeDefinition([{ id: 's1', label: 'Step 1', execute }], 'Test Flow', ['loans'])
+				makeDefinition([{ id: 's1', label: 'Step 1', send }], 'Test Flow', ['loans'])
 			);
 			expect(loans).not.toHaveBeenCalled();
 			await txContext.retry();
@@ -600,7 +598,7 @@ describe('txContext retry', () => {
 			await txContext.startFlow(
 				request,
 				makeDefinition([
-					{ id: 's1', label: 'Step 1', execute: vi.fn().mockRejectedValue(new Error('nope')) }
+					{ id: 's1', label: 'Step 1', send: vi.fn().mockRejectedValue(new Error('nope')) }
 				])
 			);
 			txContext.dismiss();
@@ -619,11 +617,11 @@ describe('txContext retry', () => {
 				request,
 				makeDefinition(
 					[
-						{ id: 'pool0', label: 'ETH pool', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) },
+						{ id: 'pool0', label: 'ETH pool', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) },
 						{
 							id: 'pool1',
 							label: 'wstETH pool',
-							execute: vi.fn().mockRejectedValue(new Error('nope'))
+							send: vi.fn().mockRejectedValue(new Error('nope'))
 						}
 					],
 					'Test Flow',
@@ -631,7 +629,7 @@ describe('txContext retry', () => {
 				)
 			);
 
-			expect(txContext.hasError).toBe(true);
+			expect(txContext.flow?.status === 'error').toBe(true);
 			expect(legacy).toHaveBeenCalledTimes(1);
 		});
 
@@ -647,11 +645,11 @@ describe('txContext retry', () => {
 				request,
 				makeDefinition(
 					[
-						{ id: 'pool0', label: 'ETH pool', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) },
+						{ id: 'pool0', label: 'ETH pool', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) },
 						{
 							id: 'pool1',
 							label: 'wstETH pool',
-							execute: vi.fn().mockRejectedValue(new Error('nope'))
+							send: vi.fn().mockRejectedValue(new Error('nope'))
 						}
 					],
 					'Test Flow',
@@ -663,7 +661,7 @@ describe('txContext retry', () => {
 			await txContext.retry();
 
 			expect(txContext.flow?.steps[0]!.status).toBe('success');
-			expect(txContext.hasError).toBe(true);
+			expect(txContext.flow?.status === 'error').toBe(true);
 			expect(legacy).toHaveBeenCalledTimes(1);
 		});
 
@@ -774,9 +772,9 @@ describe('txContext retry', () => {
 
 		mockWaitForTransactionReceipt.mockResolvedValueOnce({ status: 'reverted' });
 
-		const execute = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
 
 		expect(txContext.flow?.status).toBe('error');
 		expect(txContext.flow?.steps[0]!.status).toBe('error');
@@ -794,8 +792,8 @@ describe('txContext retry', () => {
 		await txContext.startFlow(
 			request,
 			makeDefinition([
-				{ id: 's1', label: 'Step 1', execute: first },
-				{ id: 's2', label: 'Step 2', execute: second }
+				{ id: 's1', label: 'Step 1', send: first },
+				{ id: 's2', label: 'Step 2', send: second }
 			])
 		);
 
@@ -816,21 +814,18 @@ describe('txContext retry', () => {
 			.mockResolvedValueOnce({ status: 'success' });
 		mockGetTransactionReceipt.mockResolvedValueOnce({ status: 'reverted' });
 
-		const execute = vi
-			.fn()
-			.mockResolvedValueOnce(MOCK_TX_HASH)
-			.mockResolvedValueOnce(MOCK_TX_HASH_2);
+		const send = vi.fn().mockResolvedValueOnce(MOCK_TX_HASH).mockResolvedValueOnce(MOCK_TX_HASH_2);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
 		expect(txContext.flow?.status).toBe('error');
 
 		await txContext.retry();
 
 		// The reverted transaction can never succeed — the step was rebuilt
 		// and re-submitted as a new transaction
-		expect(execute).toHaveBeenCalledTimes(2);
+		expect(send).toHaveBeenCalledTimes(2);
 		expect(txContext.flow?.status).toBe('success');
-		expect(txContext.flow?.steps[0]!.txHash).toBe(MOCK_TX_HASH_2);
+		expect(txContext.flow?.steps[0]!.hash).toBe(MOCK_TX_HASH_2);
 	});
 
 	it('completes the step when the transaction turns out to have mined successfully', async () => {
@@ -841,15 +836,15 @@ describe('txContext retry', () => {
 			.mockResolvedValue({ status: 'success' });
 		mockGetTransactionReceipt.mockResolvedValueOnce({ status: 'success' });
 
-		const execute = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
 		expect(txContext.flow?.status).toBe('error');
 
 		await txContext.retry();
 
 		// No re-submission and no re-wait — the receipt already exists
-		expect(execute).toHaveBeenCalledTimes(1);
+		expect(send).toHaveBeenCalledTimes(1);
 		expect(mockWaitForTransactionReceipt).toHaveBeenCalledTimes(1);
 		expect(txContext.flow?.status).toBe('success');
 	});
@@ -857,14 +852,14 @@ describe('txContext retry', () => {
 	it('does not let a suspended stale flow hijack a newer flow', async () => {
 		const txContext = await importContext();
 
-		// Flow A's execute suspends (wallet prompt open)
+		// Flow A's send suspends (wallet prompt open)
 		let resolveA!: (hash: `0x${string}`) => void;
 		const executeA = vi.fn(() => new Promise<`0x${string}`>((resolve) => (resolveA = resolve)));
 		const flowAPromise = txContext.startFlow(
 			request,
-			makeDefinition([{ id: 'a1', label: 'A step', execute: executeA }], 'Flow A')
+			makeDefinition([{ id: 'a1', label: 'A step', send: executeA }], 'Flow A')
 		);
-		// Wait until A is actually suspended inside execute (wallet prompt open).
+		// Wait until A is actually suspended inside send (wallet prompt open).
 		// Dismissing before that now cancels A during preparation instead, which
 		// is a different guard — see the preparation-race tests in context.test.
 		while (executeA.mock.calls.length === 0) await Promise.resolve();
@@ -874,7 +869,7 @@ describe('txContext retry', () => {
 		const executeB = vi.fn().mockResolvedValue(MOCK_TX_HASH_2);
 		await txContext.startFlow(
 			{ flowId: 'stakeLqty', account: '0x1234' } as unknown as TxRequest,
-			makeDefinition([{ id: 'b1', label: 'B step', execute: executeB }], 'Flow B')
+			makeDefinition([{ id: 'b1', label: 'B step', send: executeB }], 'Flow B')
 		);
 		expect(txContext.flow?.status).toBe('success');
 
@@ -882,24 +877,24 @@ describe('txContext retry', () => {
 		resolveA(MOCK_TX_HASH);
 		await flowAPromise;
 
-		expect(txContext.flow?.title).toBe('Flow B');
+		expect(txContext.flow?.label).toBe('Flow B');
 		expect(txContext.flow?.status).toBe('success');
 		expect(txContext.flow?.steps[0]!.id).toBe('b1');
 		expect(txContext.flow?.steps[0]!.status).toBe('success');
-		expect(txContext.flow?.steps[0]!.txHash).toBe(MOCK_TX_HASH_2);
+		expect(txContext.flow?.steps[0]!.hash).toBe(MOCK_TX_HASH_2);
 	});
 
 	it('is a no-op after the flow is dismissed', async () => {
 		const txContext = await importContext();
 
-		const execute = vi.fn().mockRejectedValue(new Error('fail'));
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', execute }]));
+		const send = vi.fn().mockRejectedValue(new Error('fail'));
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
 		expect(txContext.flow?.status).toBe('error');
 
 		txContext.dismiss();
 		await txContext.retry();
 
-		expect(execute).toHaveBeenCalledTimes(1);
+		expect(send).toHaveBeenCalledTimes(1);
 		expect(txContext.flow).toBeNull();
 	});
 });

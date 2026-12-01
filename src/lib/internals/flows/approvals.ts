@@ -5,7 +5,7 @@ import { erc20Abi } from 'viem';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
 import type { Address } from '#lib/types/index.js';
 import { sendChecked } from './write.js';
-import type { TxStepDefinition } from './types.js';
+import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 
 /**
  * The step that approves `spender` for exactly `amount` of `token`, or no
@@ -34,7 +34,7 @@ export async function approvalSteps({
 	account: Address;
 	spender: Address;
 	amount: bigint;
-}): Promise<TxStepDefinition[]> {
+}): Promise<Web3FlowStepOptions[]> {
 	const allowance = await readContract(wagmiConfig, {
 		address: token,
 		abi: erc20Abi,
@@ -50,7 +50,7 @@ export async function approvalSteps({
 			// An allowance is nothing a value names: the costly reads wait for
 			// the step that spends it
 			invalidates: [],
-			execute: () =>
+			send: () =>
 				sendChecked({
 					address: token,
 					abi: erc20Abi,

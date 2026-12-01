@@ -9,23 +9,23 @@ import type {
 	EarnWithdrawRequest,
 	EarnClaimRequest,
 	EarnClaimCollRequest,
-	EarnCompoundRequest,
-	TxStepDefinition
+	EarnCompoundRequest
 } from './types.js';
+import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 
 /**
  * Build steps for withdrawing from stability pool
  */
 export async function getEarnWithdrawSteps(
 	request: EarnWithdrawRequest
-): Promise<TxStepDefinition[]> {
-	const steps: TxStepDefinition[] = [];
+): Promise<Web3FlowStepOptions[]> {
+	const steps: Web3FlowStepOptions[] = [];
 
 	// Single step: withdraw (optionally claiming rewards)
 	steps.push({
 		id: 'withdraw',
 		label: request.claimRewards ? 'Withdraw & Claim Rewards' : 'Withdraw from Stability Pool',
-		execute: () => executeWithdraw(request)
+		send: () => executeWithdraw(request)
 	});
 
 	return steps;
@@ -64,12 +64,12 @@ export const earnWithdrawFlow = defineFlow<EarnWithdrawRequest>({
 /**
  * Build steps for claiming stability pool rewards only
  */
-export async function getEarnClaimSteps(request: EarnClaimRequest): Promise<TxStepDefinition[]> {
+export async function getEarnClaimSteps(request: EarnClaimRequest): Promise<Web3FlowStepOptions[]> {
 	return [
 		{
 			id: 'claim',
 			label: 'Claim Rewards',
-			execute: () => executeClaim(request)
+			send: () => executeClaim(request)
 		}
 	];
 }
@@ -110,12 +110,12 @@ export const earnClaimFlow = defineFlow<EarnClaimRequest>({
  */
 export async function getEarnClaimCollSteps(
 	request: EarnClaimCollRequest
-): Promise<TxStepDefinition[]> {
+): Promise<Web3FlowStepOptions[]> {
 	return [
 		{
 			id: 'claimColl',
 			label: 'Claim Collateral',
-			execute: () => executeClaimColl(request)
+			send: () => executeClaimColl(request)
 		}
 	];
 }
@@ -148,12 +148,12 @@ export const earnClaimCollFlow = defineFlow<EarnClaimCollRequest>({
  */
 export async function getEarnCompoundSteps(
 	request: EarnCompoundRequest
-): Promise<TxStepDefinition[]> {
+): Promise<Web3FlowStepOptions[]> {
 	return [
 		{
 			id: 'compound',
 			label: 'Compound BOLD Rewards',
-			execute: () => executeCompound(request)
+			send: () => executeCompound(request)
 		}
 	];
 }

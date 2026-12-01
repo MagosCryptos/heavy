@@ -14,7 +14,8 @@
 	import { EarnPositionsError } from '#lib/components/earn/index.js';
 	import { Button, Tabs, tabPanel, Checkbox, Alert } from '#lib/components/ui/index.js';
 	import { wallet, positions, liquityStats, pools } from '#lib/state/index.js';
-	import { startFlow, FlowAction } from '#lib/state/transactions/index.js';
+	import { startFlow } from '#lib/state/transactions/index.js';
+	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { withdrawalClaim } from '#lib/state/earn/poolWithdrawal.js';
 	import { findBranch } from '#lib/state/deployment/deployment.js';
@@ -42,7 +43,7 @@
 	const panelId = $props.id();
 	let depositAmount = $state('');
 	let withdrawAmount = $state('');
-	const submit = new FlowAction();
+	const submit = new Web3FlowSubmit();
 	// "Also claim rewards" on withdraw (default on). Forced on for a full exit so
 	// the collateral gain isn't stranded in stashedColl.
 	let claimRewardsChecked = $state(true);

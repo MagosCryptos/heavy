@@ -6,13 +6,13 @@
 	import StakeStateError from './StakeStateError.svelte';
 	import { wallet, governance } from '#lib/state/index.js';
 	import {
-		FlowAction,
 		txContext,
 		stakeLqtyFlow,
 		unstakeLqtyFlow,
 		type StakeLqtyRequest,
 		type UnstakeLqtyRequest
 	} from '#lib/state/transactions/index.js';
+	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import {
 		exceedsBalance,
 		insufficientBalanceMessage,
@@ -31,7 +31,7 @@
 	const isStake = $derived(mode === 'stake');
 
 	let amount = $state('');
-	const submit = new FlowAction();
+	const submit = new Web3FlowSubmit();
 
 	// The wallet's LQTY (`wallet.lqtyBalance`) feeds the stake max. It is read
 	// again after a stake or an unstake, as after any transaction, so

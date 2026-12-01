@@ -223,7 +223,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			expect(steps.map((s) => [s.id, s.label])).toEqual([['signAndStake', 'Sign & stake']]);
 			expect(mockSignPermit).not.toHaveBeenCalled();
 
-			await steps[0]!.execute();
+			await steps[0]!.send();
 			expect(mockSignPermit).toHaveBeenCalledWith({
 				account: MOCK_ACCOUNT,
 				token: contractAddress('LqtyToken'),
@@ -249,7 +249,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			mockSignPermit.mockRejectedValue(new Error('Rejected'));
 
 			const [step] = await buildSteps();
-			await expect(step!.execute()).rejects.toThrow('Rejected');
+			await expect(step!.send()).rejects.toThrow('Rejected');
 			expect(mockSendChecked).not.toHaveBeenCalled();
 		});
 
@@ -270,7 +270,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			noAllowance();
 
 			const steps = await buildSteps(250n * 10n ** 18n);
-			for (const step of steps) await step.execute();
+			for (const step of steps) await step.send();
 
 			expect(
 				mockSendChecked.mock.calls.map(([call]) => [call.address, call.functionName, call.args])

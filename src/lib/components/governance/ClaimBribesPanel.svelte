@@ -8,9 +8,9 @@
 	import {
 		txContext,
 		claimBribesFlow,
-		FlowAction,
 		type ClaimBribesRequest
 	} from '#lib/state/transactions/index.js';
+	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 
 	const bribes = valueOfWalletClaimableBribes();
 	const claimableBribes = $derived<ClaimableBribe[]>(bribes.current ?? []);
@@ -18,7 +18,7 @@
 	// list up, with its claims held until it lands: what was claimed may still
 	// be listed
 	const firstScan = $derived(bribes.loading && bribes.current === null);
-	const submit = new FlowAction();
+	const submit = new Web3FlowSubmit();
 
 	// A claim that couldn't start belonged to the account it was for
 	$effect(() => {

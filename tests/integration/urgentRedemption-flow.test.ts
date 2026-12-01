@@ -72,14 +72,16 @@ describe('Urgent Redemption Flow Integration', () => {
 		const { getUrgentRedemptionSteps } = await import('#lib/internals/flows/urgentRedemption.js');
 		const steps = await getUrgentRedemptionSteps(baseRequest());
 
-		expect(steps.map((s) => [s.id, s.quoteBound === true])).toEqual([['urgentRedemption', true]]);
+		expect(steps.map((s) => [s.id, s.drops?.includes('quotes') === true])).toEqual([
+			['urgentRedemption', true]
+		]);
 	});
 
 	describe('execution', () => {
 		it('calls TroveManager.urgentRedemption with amount, trove ids, and floor', async () => {
 			const { getUrgentRedemptionSteps } = await import('#lib/internals/flows/urgentRedemption.js');
 			const steps = await getUrgentRedemptionSteps(baseRequest());
-			const hash = await steps.find((s) => s.id === 'urgentRedemption')!.execute();
+			const hash = await steps.find((s) => s.id === 'urgentRedemption')!.send();
 
 			expect(hash).toBe(MOCK_TX_HASH);
 			const call = mockWriteContract.mock.calls.at(-1)![1];

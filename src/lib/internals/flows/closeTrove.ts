@@ -6,14 +6,17 @@ import { sendChecked } from './write.js';
 import { approvalSteps } from './approvals.js';
 import { getLatestTroveData, isZapperTroveReceiver } from '#lib/internals/troves/troveData.js';
 import { defineFlow } from './defineFlow.js';
-import type { CloseTroveRequest, TxStepDefinition } from './types.js';
+import type { CloseTroveRequest } from './types.js';
+import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 import { loanLink } from './links.js';
 
 /**
  * Build steps for closing a trove
  */
-export async function getCloseTroveSteps(request: CloseTroveRequest): Promise<TxStepDefinition[]> {
-	const steps: TxStepDefinition[] = [];
+export async function getCloseTroveSteps(
+	request: CloseTroveRequest
+): Promise<Web3FlowStepOptions[]> {
+	const steps: Web3FlowStepOptions[] = [];
 
 	const troveIdBn = BigInt(request.troveId);
 
@@ -53,7 +56,7 @@ export async function getCloseTroveSteps(request: CloseTroveRequest): Promise<Tx
 	steps.push({
 		id: 'closeTrove',
 		label: paysWeth ? 'Close Position (collateral as WETH)' : 'Close Position',
-		execute: () => executeCloseTrove(request, viaZapper)
+		send: () => executeCloseTrove(request, viaZapper)
 	});
 
 	return steps;

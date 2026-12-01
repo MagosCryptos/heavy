@@ -1,18 +1,15 @@
 // Transaction flow types for Web3 operations
 
-import type { Address, BranchId, InitiativeAllocation } from '#lib/types/index.js';
-import type { FlowDefinition } from '#lib/web3state/index.js';
+import type { Address, BranchId, DataTag, InitiativeAllocation } from '#lib/types/index.js';
+import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 import type { Path } from '$app/types';
 import type { LegacyBranchId } from '../../../config/legacy.js';
 
-// What the modal shows and what a flow is made of are the web3state layer's
-// (`web3state/web3Flow.svelte.ts`), under the names the app has for them
-export type {
-	FlowStepState as TxStep,
-	FlowReviewItem as TxReviewItem,
-	FlowState as TxFlowState,
-	FlowStepDefinition as TxStepDefinition
-} from '#lib/web3state/index.js';
+/** One line of the summary a flow shows before step 1 */
+export interface TxReviewItem {
+	label: string;
+	value: string;
+}
 
 // Flow request types for different operations
 interface BaseTxRequest {
@@ -324,4 +321,18 @@ export interface TxFlowLink {
 }
 
 // Flow definition: what a flow is for one kind of request (see defineFlow)
-export type TxFlowDefinition<T extends TxRequest = TxRequest> = FlowDefinition<T>;
+export interface TxFlowDefinition<T extends TxRequest = TxRequest> {
+	// A flow whose wording depends on the request (lever up or down) gives a function
+	title: string | ((request: T) => string);
+	// Build steps based on request
+	getSteps: (request: T) => Promise<Web3FlowStepOptions[]>;
+	// Success message
+	getSuccessMessage: (request: T) => string;
+	// Links
+	getBackLink?: (request: T) => TxFlowLink;
+	getSuccessLink?: (request: T) => TxFlowLink;
+	// The kinds of data the flow changes, read again as each of its steps is
+	// mined, unless the step names its own (see web3state/invalidation.ts); a
+	// defined flow has to say, even if with none
+	invalidates?: readonly DataTag[];
+}

@@ -9,12 +9,12 @@
 	// Reactive bindings to transaction context
 	const flow = $derived(txContext.flow);
 	const isOpen = $derived(txContext.isOpen);
-	const isComplete = $derived(txContext.isComplete);
-	const hasError = $derived(txContext.hasError);
-	const isSafeQueued = $derived(txContext.isSafeQueued);
-	const isMining = $derived(txContext.isMining);
-	const isReview = $derived(txContext.isReview);
-	const isHeld = $derived(txContext.isHeld);
+	const isComplete = $derived(flow?.status === 'success');
+	const hasError = $derived(flow?.status === 'error');
+	const isQueued = $derived(flow?.isQueued === true);
+	const isMining = $derived(flow?.isMining === true);
+	const isReview = $derived(flow?.status === 'review');
+	const isHeld = $derived(flow?.status === 'held');
 
 	// Sent from this app or any other: a new transaction takes the next nonce
 	const heldText = $derived(
@@ -25,8 +25,8 @@
 
 	// The queued proposal in the Safe app, where its co-signers sign it
 	const safeTxUrl = $derived.by(() => {
-		const safeTxHash = txContext.currentStep?.safeTxHash;
-		return isSafeQueued && flow?.safe && safeTxHash ? getSafeTxUrl(flow.safe, safeTxHash) : null;
+		const proposal = flow?.currentStep?.requestId;
+		return isQueued && flow && proposal ? getSafeTxUrl(flow.account, proposal) : null;
 	});
 
 	function handleClose() {
@@ -45,7 +45,7 @@
 	// Leaving while the wallet is asked, or before what it sent is mined, loses
 	// track of it: the app keeps no record of what it sent (docs/decisions.md)
 	function warnBeforeLeaving(event: BeforeUnloadEvent) {
-		if (!txContext.inFlight) return;
+		if (!txContext.flow?.inFlight) return;
 		event.preventDefault();
 		// What older browsers ask for instead
 		event.returnValue = '';
@@ -63,14 +63,14 @@
 {#if isOpen && flow}
 	<Modal
 		open={isOpen}
-		title={flow.title}
+		title={flow.label}
 		onclose={handleClose}
-		dismissible={isComplete || hasError || isSafeQueued || isReview || isHeld}
+		dismissible={isComplete || hasError || isQueued || isReview || isHeld}
 	>
 		<div class="tx-modal-content">
-			{#if isReview && flow.review}
+			{#if isReview && txContext.review}
 				<dl class="review">
-					{#each flow.review as item (item.label)}
+					{#each txContext.review as item (item.label)}
 						<div class="review-row">
 							<dt>{item.label}</dt>
 							<dd>{item.value}</dd>
@@ -89,7 +89,7 @@
 					<div class="status-message success">
 						<span class="status-icon" aria-hidden="true">✓</span>
 						<span class="status-text">
-							{flow.successMessage ?? 'Transaction completed successfully!'}
+							{txContext.successMessage ?? 'Transaction completed successfully!'}
 						</span>
 					</div>
 				{:else if hasError}
@@ -105,7 +105,7 @@
 					<div class="status-message pending">
 						<span class="status-text">Check these figures. Nothing is sent until you confirm.</span>
 					</div>
-				{:else if isSafeQueued}
+				{:else if isQueued}
 					<div class="status-message pending safe-queued">
 						<span class="status-text">
 							Queued in your Safe. You can close this; the transaction will still execute once
@@ -136,24 +136,24 @@
 			<!-- Actions -->
 			<div class="tx-modal-actions">
 				{#if isComplete}
-					{#if flow.successLink}
-						<Button variant="primary" onclick={() => follow(flow.successLink)}>
-							{flow.successLink.label}
+					{#if txContext.successLink}
+						<Button variant="primary" onclick={() => follow(txContext.successLink)}>
+							{txContext.successLink.label}
 						</Button>
 					{/if}
 					<Button variant="secondary" onclick={() => txContext.dismiss()}>Close</Button>
 				{:else if hasError}
-					{#if flow.needsRestart}
+					{#if flow.spent}
 						<!-- The form behind the modal keeps its inputs and takes a fresh quote -->
 						<Button variant="primary" onclick={() => txContext.dismiss()}>Start again</Button>
 					{:else}
 						<Button variant="primary" onclick={handleRetry}>Retry</Button>
 					{/if}
-					{#if flow.backLink}
-						<Button variant="secondary" onclick={() => follow(flow.backLink)}>
-							{flow.backLink.label}
+					{#if txContext.backLink}
+						<Button variant="secondary" onclick={() => follow(txContext.backLink)}>
+							{txContext.backLink.label}
 						</Button>
-					{:else if !flow.needsRestart}
+					{:else if !flow.spent}
 						<Button variant="secondary" onclick={() => txContext.dismiss()}>Close</Button>
 					{/if}
 				{:else if isHeld}
@@ -162,7 +162,7 @@
 				{:else if isReview}
 					<Button variant="primary" onclick={() => txContext.confirm()}>Confirm</Button>
 					<Button variant="secondary" onclick={handleClose}>Cancel</Button>
-				{:else if isSafeQueued}
+				{:else if isQueued}
 					<Button variant="secondary" onclick={handleClose}>Close</Button>
 				{:else}
 					<Button variant="secondary" onclick={handleClose} disabled>Cancel</Button>

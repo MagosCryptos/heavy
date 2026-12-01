@@ -11,12 +11,8 @@ import { signPermit, walletSignsPermits } from './permit.js';
 import { defineFlow } from './defineFlow.js';
 import { VOTE_GAS_HEADROOM } from './governance.js';
 import { allocationArgs } from './allocationArgs.js';
-import type {
-	StakeLqtyRequest,
-	UnstakeLqtyRequest,
-	ClaimStakingRewardsRequest,
-	TxStepDefinition
-} from './types.js';
+import type { StakeLqtyRequest, UnstakeLqtyRequest, ClaimStakingRewardsRequest } from './types.js';
+import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 import type { Address, UserAllocation } from '#lib/types/index.js';
 import {
 	calculateUnstakingStrategy,
@@ -73,8 +69,8 @@ async function canStakeViaPermit(account: Address): Promise<boolean> {
  * smart wallet) deploys the proxy, approves the exact amount and stakes,
  * one transaction each (decision P11).
  */
-export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxStepDefinition[]> {
-	const steps: TxStepDefinition[] = [];
+export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<Web3FlowStepOptions[]> {
+	const steps: Web3FlowStepOptions[] = [];
 	const governance = getProtocolContract('Governance');
 	const lqtyToken = getProtocolContract('LqtyToken');
 
@@ -100,7 +96,7 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxSt
 			{
 				id: 'signAndStake',
 				label: 'Sign & stake',
-				execute: async () => {
+				send: async () => {
 					const permit = await signPermit({
 						account: request.account,
 						token: lqtyToken.address,
@@ -133,7 +129,7 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxSt
 		steps.push({
 			id: 'deployProxy',
 			label: 'Initialize Staking',
-			execute: () =>
+			send: () =>
 				sendChecked({
 					...governance,
 					account: request.account,
@@ -148,7 +144,7 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<TxSt
 	steps.push({
 		id: 'stake',
 		label: 'Stake LQTY',
-		execute: () =>
+		send: () =>
 			sendChecked({
 				...governance,
 				account: request.account,
@@ -207,14 +203,14 @@ function buildUnstakeInputs(
  */
 export async function getUnstakeLqtySteps(
 	request: UnstakeLqtyRequest
-): Promise<TxStepDefinition[]> {
+): Promise<Web3FlowStepOptions[]> {
 	const governance = getProtocolContract('Governance');
 
 	return [
 		{
 			id: 'unstake',
 			label: 'Unstake LQTY',
-			execute: async () => {
+			send: async () => {
 				const userStates = await readUserStake(request.account);
 
 				// A stale UI amount would otherwise flow into negative int256
@@ -304,14 +300,14 @@ export async function getUnstakeLqtySteps(
  */
 export async function getClaimStakingRewardsSteps(
 	request: ClaimStakingRewardsRequest
-): Promise<TxStepDefinition[]> {
+): Promise<Web3FlowStepOptions[]> {
 	const governance = getProtocolContract('Governance');
 
 	return [
 		{
 			id: 'claim',
 			label: 'Claim Rewards',
-			execute: () =>
+			send: () =>
 				sendChecked({
 					...governance,
 					account: request.account,

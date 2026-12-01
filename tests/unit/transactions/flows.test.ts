@@ -383,7 +383,7 @@ describe('Transaction Flow Steps', () => {
 			expect(steps[0]!.label).toBe('Deposit to Stability Pool');
 
 			vi.mocked(writeContract).mockClear();
-			await steps[0]!.execute();
+			await steps[0]!.send();
 			expect(vi.mocked(writeContract).mock.calls[0]![1]).toMatchObject({
 				address: contractAddress('StabilityPool', 2),
 				functionName: 'provideToSP',
@@ -477,7 +477,7 @@ describe('Transaction Flow Steps', () => {
 			};
 
 			const steps = await getClaimCollateralSurplusSteps(request);
-			await steps[0]!.execute();
+			await steps[0]!.send();
 
 			// CollSurplusPool.claimColl is gated to BorrowerOperations, so the claim
 			// must go through BorrowerOperations.claimCollateral() with no args.
@@ -506,7 +506,7 @@ describe('Transaction Flow Steps', () => {
 				expect(steps.map((step) => step.id)).toEqual(['claimCollateralSurplus']);
 
 				vi.mocked(writeContract).mockClear();
-				await steps[0]!.execute();
+				await steps[0]!.send();
 				expect(vi.mocked(writeContract).mock.calls[0]![1]).toMatchObject({
 					address: contractAddress('BorrowerOperations', branchId),
 					functionName: 'claimCollateral'
@@ -545,7 +545,7 @@ describe('Transaction Flow Steps', () => {
 			});
 
 			expect(steps).toHaveLength(1);
-			await steps[0]!.execute();
+			await steps[0]!.send();
 
 			const call = vi.mocked(writeContract).mock.calls[0]![1] as unknown as {
 				functionName: string;

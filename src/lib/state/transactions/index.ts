@@ -5,4 +5,4 @@ export type * from '#lib/internals/flows/types.js';
 export { txContext } from './txContext.svelte.js';
 export * from '#lib/internals/flows/index.js';
 export { startFlow } from './startFlow.js';
-export { FlowAction } from './flowAction.svelte.js';
+export { Web3FlowSubmit } from '#lib/web3state/index.js';

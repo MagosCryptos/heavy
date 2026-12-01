@@ -1,16 +1,19 @@
 <script lang="ts">
-	import type { TxStep } from '#lib/state/transactions/index.js';
+	import type { Web3FlowStep } from '#lib/web3state/index.js';
 	import { LoadingSpinner } from '#lib/components/ui/index.js';
 	import { getTxExplorerUrl } from '#lib/state/deployment/explorer.js';
 
+	/** What the list draws of a step */
+	type Step = Pick<Web3FlowStep, 'id' | 'label' | 'status' | 'hash'>;
+
 	interface Props {
-		steps: TxStep[];
+		steps: Step[];
 		currentIndex: number;
 	}
 
 	let { steps, currentIndex }: Props = $props();
 
-	function getStepIcon(step: TxStep, index: number): string {
+	function getStepIcon(step: Step, index: number): string {
 		switch (step.status) {
 			case 'success':
 				return '✓';
@@ -21,7 +24,7 @@
 		}
 	}
 
-	function getStepClass(step: TxStep): string {
+	function getStepClass(step: Step): string {
 		switch (step.status) {
 			case 'success':
 				return 'step-success';
@@ -53,9 +56,9 @@
 				{:else if step.status === 'error'}
 					<!-- The reason is shown once, in the modal's status message -->
 					<span class="step-error-message">Failed</span>
-				{:else if step.txHash}
+				{:else if step.hash}
 					<a
-						href={getTxExplorerUrl(step.txHash)}
+						href={getTxExplorerUrl(step.hash)}
 						target="_blank"
 						rel="noopener noreferrer"
 						class="step-tx-link"

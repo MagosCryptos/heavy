@@ -59,14 +59,14 @@ function statusText(target: HTMLElement) {
 }
 
 function start(
-	execute: () => Promise<`0x${string}`>,
+	send: () => Promise<`0x${string}`>,
 	options: Parameters<typeof txContext.startFlow>[2] = {}
 ) {
 	void txContext.startFlow(
 		request,
 		{
 			title: 'Close Loan',
-			getSteps: async () => [{ id: 's1', label: 'Close', execute }],
+			getSteps: async () => [{ id: 's1', label: 'Close', send }],
 			getSuccessMessage: () => 'done'
 		},
 		options
@@ -89,15 +89,15 @@ describe('TxModal while a flow is running', () => {
 		component = mount(TxModal, { target });
 
 		let sign!: (hash: `0x${string}`) => void;
-		const execute = vi.fn(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
-		start(execute);
-		await vi.waitFor(() => expect(execute).toHaveBeenCalled());
+		const send = vi.fn(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
+		start(send);
+		await vi.waitFor(() => expect(send).toHaveBeenCalled());
 		flushSync();
 
 		expect(statusText(target)).toBe('Confirm in your wallet');
 
 		sign(TX_HASH);
-		await vi.waitFor(() => expect(txContext.isMining).toBe(true));
+		await vi.waitFor(() => expect(txContext.flow?.isMining === true).toBe(true));
 		flushSync();
 
 		expect(statusText(target)).toBe('Waiting for confirmation…');
@@ -111,7 +111,7 @@ describe('TxModal while a flow is running', () => {
 
 		let sign!: (hash: `0x${string}`) => void;
 		start(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
-		await vi.waitFor(() => expect(txContext.currentStep?.status).toBe('pending'));
+		await vi.waitFor(() => expect((txContext.flow?.currentStep ?? null)?.status).toBe('pending'));
 		flushSync();
 
 		expect(target.querySelector('.status-hint')?.textContent).toContain(
@@ -119,7 +119,7 @@ describe('TxModal while a flow is running', () => {
 		);
 
 		sign(TX_HASH);
-		await vi.waitFor(() => expect(txContext.isMining).toBe(true));
+		await vi.waitFor(() => expect(txContext.flow?.isMining === true).toBe(true));
 		flushSync();
 		expect(target.querySelector('.status-hint')).toBeNull();
 	});
@@ -130,16 +130,16 @@ describe('TxModal while a flow is running', () => {
 		component = mount(TxModal, { target });
 
 		let sign!: (hash: `0x${string}`) => void;
-		const execute = vi.fn(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
-		start(execute);
-		await vi.waitFor(() => expect(execute).toHaveBeenCalled());
+		const send = vi.fn(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
+		start(send);
+		await vi.waitFor(() => expect(send).toHaveBeenCalled());
 		flushSync();
 
 		const region = target.querySelector('[role="status"][aria-live="polite"]');
 		expect(region?.textContent?.trim()).toMatch(/^Confirm in your wallet/);
 
 		sign(TX_HASH);
-		await vi.waitFor(() => expect(txContext.isMining).toBe(true));
+		await vi.waitFor(() => expect(txContext.flow?.isMining === true).toBe(true));
 		flushSync();
 
 		// The same node, so the change is announced rather than a new region appearing
@@ -152,14 +152,14 @@ describe('TxModal while a flow is running', () => {
 		const target = document.createElement('div');
 		component = mount(TxModal, { target });
 
-		const execute = vi.fn(() => new Promise<`0x${string}`>(() => {}));
-		start(execute, {
+		const send = vi.fn(() => new Promise<`0x${string}`>(() => {}));
+		start(send, {
 			review: [
 				{ label: 'Debt', value: '32,288.00 BOLD' },
 				{ label: 'Price impact', value: '0.40%' }
 			]
 		});
-		await vi.waitFor(() => expect(txContext.isReview).toBe(true));
+		await vi.waitFor(() => expect(txContext.flow?.status === 'review').toBe(true));
 		flushSync();
 
 		const rows = [...target.querySelectorAll('.review-row')].map((row) =>
@@ -170,10 +170,10 @@ describe('TxModal while a flow is running', () => {
 			['Price impact', '0.40%']
 		]);
 		expect(button(target, 'Cancel')?.disabled).toBe(false);
-		expect(execute).not.toHaveBeenCalled();
+		expect(send).not.toHaveBeenCalled();
 
 		button(target, 'Confirm')?.click();
-		await vi.waitFor(() => expect(execute).toHaveBeenCalled());
+		await vi.waitFor(() => expect(send).toHaveBeenCalled());
 		flushSync();
 
 		expect(target.querySelector('.review')).toBeNull();
@@ -244,15 +244,15 @@ describe('TxModal dismissal', () => {
 		component = mount(TxModal, { target });
 
 		let sign!: (hash: `0x${string}`) => void;
-		const execute = vi.fn(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
-		start(execute);
-		await vi.waitFor(() => expect(execute).toHaveBeenCalled());
+		const send = vi.fn(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
+		start(send);
+		await vi.waitFor(() => expect(send).toHaveBeenCalled());
 		flushSync();
 		expect(statusText(target)).toBe('Confirm in your wallet');
 		expectStillOpen(target);
 
 		sign(TX_HASH);
-		await vi.waitFor(() => expect(txContext.isMining).toBe(true));
+		await vi.waitFor(() => expect(txContext.flow?.isMining === true).toBe(true));
 		flushSync();
 		expect(statusText(target)).toBe('Waiting for confirmation…');
 		expectStillOpen(target);
@@ -265,7 +265,7 @@ describe('TxModal dismissal', () => {
 		start(async () => {
 			throw new Error('rejected');
 		});
-		await vi.waitFor(() => expect(txContext.hasError).toBe(true));
+		await vi.waitFor(() => expect(txContext.flow?.status === 'error').toBe(true));
 		flushSync();
 		expect(target.querySelector('.close-button')).toBeTruthy();
 
@@ -280,16 +280,16 @@ describe('TxModal dismissal', () => {
 		const target = document.createElement('div');
 		component = mount(TxModal, { target });
 
-		const execute = vi.fn(() => new Promise<`0x${string}`>(() => {}));
-		start(execute, { review: [{ label: 'Debt', value: '1.00 BOLD' }] });
-		await vi.waitFor(() => expect(txContext.isReview).toBe(true));
+		const send = vi.fn(() => new Promise<`0x${string}`>(() => {}));
+		start(send, { review: [{ label: 'Debt', value: '1.00 BOLD' }] });
+		await vi.waitFor(() => expect(txContext.flow?.status === 'review').toBe(true));
 		flushSync();
 
 		pressEscape();
 		flushSync();
 
 		expect(txContext.isOpen).toBe(false);
-		expect(execute).not.toHaveBeenCalled();
+		expect(send).not.toHaveBeenCalled();
 	});
 });
 
@@ -312,8 +312,8 @@ describe('TxModal after a step built from a quote reverts', () => {
 				{
 					id: 's1',
 					label: 'Increase Leverage',
-					quoteBound: true,
-					execute: () =>
+					drops: ['quotes'],
+					send: () =>
 						sendChecked({
 							address: '0x0000000000000000000000000000000000000001',
 							abi: [],
@@ -327,7 +327,7 @@ describe('TxModal after a step built from a quote reverts', () => {
 			getSuccessMessage: () => 'done',
 			getBackLink: () => ({ path: 'loan/leverage/', label: 'Back to Position' })
 		});
-		await vi.waitFor(() => expect(txContext.hasError).toBe(true));
+		await vi.waitFor(() => expect(txContext.flow?.status === 'error').toBe(true));
 		flushSync();
 	}
 
@@ -379,23 +379,23 @@ describe('TxModal while the account has transactions waiting to be mined', () =>
 		mocks.waiting = waiting;
 		const target = document.createElement('div');
 		component = mount(TxModal, { target });
-		const execute = vi.fn(() => new Promise<`0x${string}`>(() => {}));
-		start(execute);
-		await vi.waitFor(() => expect(txContext.isHeld).toBe(true));
+		const send = vi.fn(() => new Promise<`0x${string}`>(() => {}));
+		start(send);
+		await vi.waitFor(() => expect(txContext.flow?.status === 'held').toBe(true));
 		flushSync();
-		return { target, execute };
+		return { target, send };
 	}
 
 	it('says one is waiting, and sends this one only on Send anyway', async () => {
-		const { target, execute } = await startHeld(1);
+		const { target, send } = await startHeld(1);
 
 		expect(statusText(target)).toContain(
 			'A transaction from this account is still waiting to be mined. This one would queue behind it'
 		);
-		expect(execute).not.toHaveBeenCalled();
+		expect(send).not.toHaveBeenCalled();
 
 		button(target, 'Send anyway')!.click();
-		await vi.waitFor(() => expect(execute).toHaveBeenCalledTimes(1));
+		await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
 		flushSync();
 		expect(statusText(target)).toBe('Confirm in your wallet');
 	});
@@ -413,14 +413,14 @@ describe('TxModal while the account has transactions waiting to be mined', () =>
 		button(first.target, 'Cancel')!.click();
 		flushSync();
 		expect(txContext.flow).toBeNull();
-		expect(first.execute).not.toHaveBeenCalled();
+		expect(first.send).not.toHaveBeenCalled();
 		unmount(component!);
 
 		const second = await startHeld(1);
 		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		flushSync();
 		expect(txContext.isOpen).toBe(false);
-		expect(second.execute).not.toHaveBeenCalled();
+		expect(second.send).not.toHaveBeenCalled();
 	});
 });
 
@@ -447,11 +447,11 @@ describe('Leaving the page while a transaction is in flight', () => {
 
 		let sign!: (hash: `0x${string}`) => void;
 		start(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
-		await vi.waitFor(() => expect(txContext.currentStep?.status).toBe('pending'));
+		await vi.waitFor(() => expect((txContext.flow?.currentStep ?? null)?.status).toBe('pending'));
 		expect(leavingAsks()).toBe(true);
 
 		sign(TX_HASH);
-		await vi.waitFor(() => expect(txContext.isMining).toBe(true));
+		await vi.waitFor(() => expect(txContext.flow?.isMining === true).toBe(true));
 		expect(leavingAsks()).toBe(true);
 
 		txContext.dismiss();
@@ -465,7 +465,7 @@ describe('Leaving the page while a transaction is in flight', () => {
 		start(() => new Promise<`0x${string}`>(() => {}), {
 			review: [{ label: 'Debt', value: '1.00 BOLD' }]
 		});
-		await vi.waitFor(() => expect(txContext.isReview).toBe(true));
+		await vi.waitFor(() => expect(txContext.flow?.status === 'review').toBe(true));
 
 		expect(leavingAsks()).toBe(false);
 	});
@@ -477,7 +477,7 @@ describe('Leaving the page while a transaction is in flight', () => {
 		component = mount(TxModal, { target });
 
 		start(async () => SAFE_TX_HASH);
-		await vi.waitFor(() => expect(txContext.isSafeQueued).toBe(true));
+		await vi.waitFor(() => expect(txContext.flow?.isQueued === true).toBe(true));
 
 		expect(leavingAsks()).toBe(false);
 	});

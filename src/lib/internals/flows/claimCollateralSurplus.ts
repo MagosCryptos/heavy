@@ -4,21 +4,22 @@ import { getBranchContract } from '#lib/internals/web3/index.js';
 import { getBranch } from '#lib/internals/web3/env.js';
 import { sendChecked } from './write.js';
 import { defineFlow } from './defineFlow.js';
-import type { ClaimCollateralSurplusRequest, TxStepDefinition } from './types.js';
+import type { ClaimCollateralSurplusRequest } from './types.js';
+import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 
 /**
  * Build steps for claiming collateral surplus
  */
 export async function getClaimCollateralSurplusSteps(
 	request: ClaimCollateralSurplusRequest
-): Promise<TxStepDefinition[]> {
-	const steps: TxStepDefinition[] = [];
+): Promise<Web3FlowStepOptions[]> {
+	const steps: Web3FlowStepOptions[] = [];
 
 	// Single step: claim collateral
 	steps.push({
 		id: 'claimCollateralSurplus',
 		label: 'Claim Collateral',
-		execute: () => executeClaimCollateralSurplus(request)
+		send: () => executeClaimCollateralSurplus(request)
 	});
 
 	return steps;

@@ -26,15 +26,15 @@ import type {
 	LegacyCloseTroveRequest,
 	LegacyEarnWithdrawRequest,
 	LegacyUnstakeRequest,
-	TxFlowLink,
-	TxStepDefinition
+	TxFlowLink
 } from './types.js';
+import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 
 const legacyLink = (label: string): TxFlowLink => ({ path: 'legacy/', label });
 
 export async function getLegacyCloseTroveSteps(
 	request: LegacyCloseTroveRequest
-): Promise<TxStepDefinition[]> {
+): Promise<Web3FlowStepOptions[]> {
 	const troveId = BigInt(request.troveId);
 	const { trove, owner, boldBalance, borrowerOperations } = await readLegacyClose(
 		request.branchId,
@@ -47,7 +47,7 @@ export async function getLegacyCloseTroveSteps(
 	const blocker = legacyCloseBlocker(trove, boldBalance);
 	if (blocker) throw new LegacyRefusal(blocker);
 
-	const steps: TxStepDefinition[] = [];
+	const steps: Web3FlowStepOptions[] = [];
 
 	if (trove.close.kind === 'zapper') {
 		const { zapper } = trove.close;
@@ -67,7 +67,7 @@ export async function getLegacyCloseTroveSteps(
 		steps.push({
 			id: 'closeLegacyTrove',
 			label: 'Close loan',
-			execute: () =>
+			send: () =>
 				sendChecked({
 					address: zapper,
 					abi: request.branchId === 0 ? LeverageWETHZapper : LeverageLSTZapper,
@@ -84,7 +84,7 @@ export async function getLegacyCloseTroveSteps(
 	steps.push({
 		id: 'closeLegacyTrove',
 		label: request.branchId === 0 ? 'Close loan (collateral as WETH)' : 'Close loan',
-		execute: () =>
+		send: () =>
 			sendChecked({
 				address: borrowerOperations,
 				abi: BorrowerOperations,
@@ -112,7 +112,7 @@ export const legacyCloseTroveFlow = defineFlow<LegacyCloseTroveRequest>({
  */
 export async function getLegacyEarnWithdrawSteps(
 	request: LegacyEarnWithdrawRequest
-): Promise<TxStepDefinition[]> {
+): Promise<Web3FlowStepOptions[]> {
 	const reads = requireResults(
 		await readContracts(wagmiConfig, {
 			allowFailure: true,
@@ -146,7 +146,7 @@ export async function getLegacyEarnWithdrawSteps(
 		.map(({ branchId, deposit }) => ({
 			id: `withdrawLegacySp${branchId}`,
 			label: `Withdraw from the legacy ${LEGACY.BRANCHES[branchId].name} pool`,
-			execute: () =>
+			send: () =>
 				sendChecked({
 					address: LEGACY.BRANCHES[branchId].STABILITY_POOL,
 					abi: StabilityPool,
@@ -190,7 +190,7 @@ function legacyUnstakeCalls(votedInitiatives: readonly `0x${string}`[], staked: 
 
 export async function getLegacyUnstakeSteps(
 	request: LegacyUnstakeRequest
-): Promise<TxStepDefinition[]> {
+): Promise<Web3FlowStepOptions[]> {
 	const [userState, ...allocations] = requireResults(
 		await readContracts(wagmiConfig, {
 			allowFailure: true,
@@ -229,7 +229,7 @@ export async function getLegacyUnstakeSteps(
 			label: votedInitiatives.length > 0 ? 'Reset votes and unstake' : 'Unstake',
 			// Resetting votes runs each initiative's hook, whose gas the estimate
 			// can miss by more than the usual headroom, as the current unstake's
-			execute: () =>
+			send: () =>
 				sendChecked(
 					{
 						address: LEGACY.GOVERNANCE,

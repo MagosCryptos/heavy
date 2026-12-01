@@ -5,7 +5,8 @@
 	import { Amount } from '#lib/components/display/index.js';
 	import { Button, TokenIcon, Alert, Slider } from '#lib/components/ui/index.js';
 	import { wallet, prices, shutdown } from '#lib/state/index.js';
-	import { txContext, FlowAction, redeemBoldFlow } from '#lib/state/transactions/index.js';
+	import { txContext, redeemBoldFlow } from '#lib/state/transactions/index.js';
+	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { RedeemForm } from '#lib/state/redeem/redeemForm.svelte.js';
 	import { BRANCHES } from '#lib/state/deployment/deployment.js';
 	import { formatEther } from 'viem';
@@ -21,7 +22,7 @@
 	};
 
 	const form = new RedeemForm();
-	const submit = new FlowAction();
+	const submit = new Web3FlowSubmit();
 	let showAdvanced = $state(false);
 
 	const redeemValue = $derived(toFloat(form.input.amount));

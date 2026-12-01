@@ -230,7 +230,7 @@ describe('trove ownership', () => {
 	});
 
 	describe('defineFlow with ownTrove', () => {
-		const steps = [{ id: 'close', label: 'Close', execute: vi.fn() }];
+		const steps = [{ id: 'close', label: 'Close', send: vi.fn() }];
 		const getSteps = vi.fn(async () => steps);
 		const spec = {
 			title: 'Close',

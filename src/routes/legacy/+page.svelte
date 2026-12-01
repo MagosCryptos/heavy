@@ -6,12 +6,12 @@
 	import { isLegacyCheckEnabled } from '#lib/state/deployment/deployment.js';
 	import {
 		txContext,
-		FlowAction,
 		legacyCloseTroveFlow,
 		legacyEarnWithdrawFlow,
 		legacyUnstakeFlow,
 		type TxRequest
 	} from '#lib/state/transactions/index.js';
+	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { LEGACY, type LegacyBranchId } from '../../config/legacy.js';
 	import type { Address } from '#lib/types/index.js';
 
@@ -36,7 +36,7 @@
 
 	// The action whose flow is being prepared, and why the last one didn't
 	// start, for the account it was started for
-	const submit = new FlowAction();
+	const submit = new Web3FlowSubmit();
 	let starting = $state<string | null>(null);
 	let startedFor = $state<Address | null>(null);
 	const startErrorMessage = $derived(

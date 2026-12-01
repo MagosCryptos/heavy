@@ -1,7 +1,8 @@
 import type { Address } from '#lib/types/index.js';
 import { defineFlow } from './defineFlow.js';
 import { allocationArgs } from './allocationArgs.js';
-import type { AllocateVotingPowerRequest, ClaimBribesRequest, TxStepDefinition } from './types.js';
+import type { AllocateVotingPowerRequest, ClaimBribesRequest } from './types.js';
+import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 import { getProtocolContract } from '#lib/internals/web3/index.js';
 import { sendChecked } from './write.js';
 import { BribeInitiative } from '#lib/internals/abi/index.js';
@@ -20,8 +21,8 @@ export const VOTE_GAS_HEADROOM = 500000n;
  */
 export async function getAllocateVotingPowerSteps(
 	request: AllocateVotingPowerRequest
-): Promise<TxStepDefinition[]> {
-	const steps: TxStepDefinition[] = [];
+): Promise<Web3FlowStepOptions[]> {
+	const steps: Web3FlowStepOptions[] = [];
 
 	// Build allocation arguments
 	const args = allocationArgs(request.allocations);
@@ -29,7 +30,7 @@ export async function getAllocateVotingPowerSteps(
 	steps.push({
 		id: 'allocateVotingPower',
 		label: 'Cast votes',
-		execute: async () => {
+		send: async () => {
 			const Governance = getProtocolContract('Governance');
 
 			// The reset list must cover every initiative the user has LQTY
@@ -89,7 +90,7 @@ export const allocateVotingPowerFlow = defineFlow<AllocateVotingPowerRequest>({
  */
 export async function getClaimBribesSteps(
 	request: ClaimBribesRequest
-): Promise<TxStepDefinition[]> {
+): Promise<Web3FlowStepOptions[]> {
 	// The BribeInitiative contract accepts a whole array of epochs per call and
 	// requires it sorted ascending by epoch. Batch each initiative's claims into
 	// a single claimBribes() step (one tx per initiative, not one per epoch).
@@ -100,7 +101,7 @@ export async function getClaimBribesSteps(
 		byInitiative.set(claim.initiative, list);
 	}
 
-	const steps: TxStepDefinition[] = [];
+	const steps: Web3FlowStepOptions[] = [];
 	for (const [initiative, claims] of byInitiative) {
 		const claimData = claims
 			.slice()
@@ -114,7 +115,7 @@ export async function getClaimBribesSteps(
 		steps.push({
 			id: `claimBribe-${initiative}`,
 			label: `Claim from ${initiative.slice(0, 8)}...`,
-			execute: () =>
+			send: () =>
 				sendChecked({
 					account: request.account,
 					abi: BribeInitiative,

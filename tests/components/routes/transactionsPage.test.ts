@@ -36,7 +36,7 @@ vi.mock('#lib/state/index.js', () => ({
 
 const { default: Page } = await import('../../../src/routes/transactions/+page.svelte');
 const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
-const { QuoteMovedError } = await import('#lib/internals/flows/errors.js');
+const { TermsMovedError } = await import('#lib/web3state/index.js');
 
 const request = { flowId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
 
@@ -54,10 +54,10 @@ function buttons(target: HTMLElement) {
 	return [...target.querySelectorAll('button')].map((el) => el.textContent?.trim());
 }
 
-function start(execute: () => Promise<`0x${string}`>) {
+function start(send: () => Promise<`0x${string}`>) {
 	void txContext.startFlow(request, {
 		title: 'Close Loan',
-		getSteps: async () => [{ id: 's1', label: 'Close', execute }],
+		getSteps: async () => [{ id: 's1', label: 'Close', send }],
 		getSuccessMessage: () => 'done'
 	});
 }
@@ -80,7 +80,7 @@ describe('/transactions', () => {
 	});
 
 	it('offers Start again, and no Retry, for a flow whose terms are spent', async () => {
-		start(() => Promise.reject(new QuoteMovedError('The price moved.')));
+		start(() => Promise.reject(new TermsMovedError('The price moved.')));
 		const target = render();
 
 		await vi.waitFor(() => expect(buttons(target)).toContain('Start again'));
@@ -89,7 +89,7 @@ describe('/transactions', () => {
 
 	it('goes back to the form on Start again, the flow dropped', async () => {
 		const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
-		start(() => Promise.reject(new QuoteMovedError('The price moved.')));
+		start(() => Promise.reject(new TermsMovedError('The price moved.')));
 		const target = render();
 		await vi.waitFor(() => expect(buttons(target)).toContain('Start again'));
 
@@ -108,7 +108,7 @@ describe('/transactions', () => {
 		start(() => Promise.resolve(('0x' + '1'.repeat(64)) as `0x${string}`));
 		const target = render();
 
-		await vi.waitFor(() => expect(txContext.isHeld).toBe(true));
+		await vi.waitFor(() => expect(txContext.flow?.status === 'held').toBe(true));
 		flushSync();
 		expect(target.textContent).toContain(
 			'3 transactions from this account are still waiting to be mined'

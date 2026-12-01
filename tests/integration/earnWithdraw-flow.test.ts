@@ -45,7 +45,7 @@ describe('Earn withdraw / claim / recovery flows', () => {
 				claimRewards: true
 			};
 			const steps = await getEarnWithdrawSteps(request);
-			await steps[0]!.execute();
+			await steps[0]!.send();
 
 			expect(writeContract).toHaveBeenCalledWith(
 				expect.anything(),
@@ -63,7 +63,7 @@ describe('Earn withdraw / claim / recovery flows', () => {
 				claimRewards: false
 			};
 			const steps = await getEarnWithdrawSteps(request);
-			await steps[0]!.execute();
+			await steps[0]!.send();
 
 			expect(writeContract).toHaveBeenCalledWith(
 				expect.anything(),
@@ -95,7 +95,7 @@ describe('Earn withdraw / claim / recovery flows', () => {
 				branchId: 2 as BranchId
 			};
 			const steps = await getEarnClaimSteps(request);
-			await steps[0]!.execute();
+			await steps[0]!.send();
 
 			expect(writeContract).toHaveBeenCalledWith(
 				expect.anything(),
@@ -117,7 +117,7 @@ describe('Earn withdraw / claim / recovery flows', () => {
 			expect(steps).toHaveLength(1);
 			expect(steps[0]!.id).toBe('claimColl');
 
-			await steps[0]!.execute();
+			await steps[0]!.send();
 			expect(writeContract).toHaveBeenCalledWith(
 				expect.anything(),
 				expect.objectContaining({ functionName: 'claimAllCollGains', args: [] })
@@ -134,7 +134,7 @@ describe('Earn withdraw / claim / recovery flows', () => {
 				branchId: 0 as BranchId
 			};
 			const steps = await getEarnCompoundSteps(request);
-			await steps[0]!.execute();
+			await steps[0]!.send();
 
 			expect(writeContract).toHaveBeenCalledWith(
 				expect.anything(),

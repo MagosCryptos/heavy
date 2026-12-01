@@ -33,10 +33,10 @@ function request(overrides: Partial<AdjustTroveRequest> = {}): AdjustTroveReques
 	};
 }
 
-async function execute(req: AdjustTroveRequest) {
+async function send(req: AdjustTroveRequest) {
 	const { getAdjustTroveSteps } = await import('#lib/internals/flows/adjustTrove.js');
 	const steps = await getAdjustTroveSteps(req);
-	await steps[steps.length - 1]!.execute();
+	await steps[steps.length - 1]!.send();
 	return mockWriteContract.mock.calls.at(-1)![1];
 }
 
@@ -91,7 +91,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 
 	describe('ETH branch', () => {
 		it('uses the plain zapper entrypoint while the trove is active', async () => {
-			const call = await execute(request());
+			const call = await send(request());
 			expect(call.functionName).toBe('adjustTroveWithRawETH');
 		});
 
@@ -100,7 +100,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 			// adjustZombieTrove re-enters it into SortedTroves.
 			troveStatus = STATUS_ZOMBIE;
 
-			const call = await execute(request());
+			const call = await send(request());
 
 			expect(call.functionName).toBe('adjustZombieTroveWithRawETH');
 		});
@@ -109,7 +109,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 			// A zombie was removed from SortedTroves, so re-entry needs a position
 			troveStatus = STATUS_ZOMBIE;
 
-			const call = await execute(request());
+			const call = await send(request());
 
 			expect(call.args[5]).toBe(UPPER_HINT);
 			expect(call.args[6]).toBe(LOWER_HINT);
@@ -119,7 +119,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 		it('still sends the deposit as msg.value on the zombie path', async () => {
 			troveStatus = STATUS_ZOMBIE;
 
-			const call = await execute(request({ collateralChange: 3n * 10n ** 18n }));
+			const call = await send(request({ collateralChange: 3n * 10n ** 18n }));
 
 			expect(call.value).toBe(3n * 10n ** 18n);
 		});
@@ -127,7 +127,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 
 	describe('LST branch', () => {
 		it('uses BorrowerOperations.adjustTrove while active', async () => {
-			const call = await execute(request({ branchId: 1 as BranchId }));
+			const call = await send(request({ branchId: 1 as BranchId }));
 			expect(call.functionName).toBe('adjustTrove');
 			expect(call.address).toBe(contractAddress('BorrowerOperations', 1));
 		});
@@ -135,7 +135,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 		it('switches to BorrowerOperations.adjustZombieTrove for a zombie', async () => {
 			troveStatus = STATUS_ZOMBIE;
 
-			const call = await execute(request({ branchId: 1 as BranchId }));
+			const call = await send(request({ branchId: 1 as BranchId }));
 
 			expect(call.functionName).toBe('adjustZombieTrove');
 			expect(call.address).toBe(contractAddress('BorrowerOperations', 1));
@@ -151,7 +151,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 		const steps = await getAdjustTroveSteps(request());
 
 		troveStatus = STATUS_ZOMBIE; // redemption lands while the modal is open
-		await steps[steps.length - 1]!.execute();
+		await steps[steps.length - 1]!.send();
 
 		expect(mockWriteContract.mock.calls.at(-1)![1].functionName).toBe(
 			'adjustZombieTroveWithRawETH'

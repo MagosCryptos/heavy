@@ -237,7 +237,7 @@ describe('AppShell', () => {
 			{ flowId: 'test', account: '0x1111111111111111111111111111111111111111' } as never,
 			{
 				title: 'Test flow',
-				getSteps: async () => [{ id: 's1', label: 'Step 1', execute: async () => '0x' as const }],
+				getSteps: async () => [{ id: 's1', label: 'Step 1', send: async () => '0x' as const }],
 				getSuccessMessage: () => 'done'
 			}
 		);

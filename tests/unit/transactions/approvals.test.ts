@@ -91,7 +91,7 @@ describe('approvalSteps', () => {
 		mockWriteContract.mockResolvedValue(mockHash);
 		const [approve] = await approvalSteps({ ...step, account: ACCOUNT });
 
-		const hash = await approve!.execute();
+		const hash = await approve!.send();
 
 		expect(mockWriteContract).toHaveBeenCalledWith(
 			expect.anything(),
@@ -116,7 +116,7 @@ describe('approvalSteps', () => {
 		mockWriteContract.mockResolvedValue('0xhash123' as `0x${string}`);
 		const [approve] = await approvalSteps({ ...step, account: ACCOUNT });
 
-		await approve!.execute();
+		await approve!.send();
 
 		expect(mockWaitForTransactionReceipt).not.toHaveBeenCalled();
 	});

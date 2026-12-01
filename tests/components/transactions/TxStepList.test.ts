@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { mount, unmount } from 'svelte';
-import type { TxStep } from '#lib/internals/flows/types.js';
+import type { Web3FlowStep } from '#lib/web3state/index.js';
 
 /**
  * A sent step links to its transaction on the chain's configured explorer.
@@ -27,8 +27,8 @@ describe('TxStepList', () => {
 	it("links a sent step to the configured explorer's transaction page", () => {
 		const target = document.createElement('div');
 		document.body.appendChild(target);
-		const steps: TxStep[] = [
-			{ id: 'approve', label: 'Approve BOLD', status: 'success', txHash: HASH }
+		const steps: Pick<Web3FlowStep, 'id' | 'label' | 'status' | 'hash'>[] = [
+			{ id: 'approve', label: 'Approve BOLD', status: 'success', hash: HASH }
 		];
 		component = mount(TxStepList, { target, props: { steps, currentIndex: 0 } });
 

@@ -117,7 +117,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 		const steps = await getAllocateVotingPowerSteps(request);
 		expect(steps).toHaveLength(1);
 		expect(steps[0]!.id).toBe('allocateVotingPower');
-		const hash = await steps[0]!.execute();
+		const hash = await steps[0]!.send();
 		expect(hash).toBe(MOCK_TX_HASH);
 		return mockWriteContract.mock.calls[0]![1];
 	}
@@ -198,7 +198,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 			allocations: [{ initiative: INIT_A, vote: 'for', amount: 100n }]
 		});
 
-		await expect(steps[0]!.execute()).rejects.toThrow(/voting allocations could not be fetched/i);
+		await expect(steps[0]!.send()).rejects.toThrow(/voting allocations could not be fetched/i);
 		expect(mockWriteContract).not.toHaveBeenCalled();
 	});
 
@@ -296,7 +296,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 			allocations: [{ initiative: INIT_A, vote: 'for', amount: 100n }]
 		});
 
-		await expect(steps[0]!.execute()).rejects.toThrow('rpc down');
+		await expect(steps[0]!.send()).rejects.toThrow('rpc down');
 		expect(mockWriteContract).not.toHaveBeenCalled();
 	});
 });

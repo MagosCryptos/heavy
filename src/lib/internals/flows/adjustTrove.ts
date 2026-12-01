@@ -12,7 +12,8 @@ import {
 } from '#lib/internals/troves/troveData.js';
 import { getTroveOperationHints } from '#lib/internals/troves/hints.js';
 import { defineFlow } from './defineFlow.js';
-import type { AdjustTroveRequest, TxStepDefinition } from './types.js';
+import type { AdjustTroveRequest } from './types.js';
+import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 import { loanLink } from './links.js';
 
 /**
@@ -48,8 +49,8 @@ async function routesThroughZapper(request: AdjustTroveRequest): Promise<boolean
  */
 export async function getAdjustTroveSteps(
 	request: AdjustTroveRequest
-): Promise<TxStepDefinition[]> {
-	const steps: TxStepDefinition[] = [];
+): Promise<Web3FlowStepOptions[]> {
+	const steps: Web3FlowStepOptions[] = [];
 	const collSymbol = getBranch(request.branchId).symbol;
 	const isAddingCollateral = request.collateralChange > 0n;
 	const isRepayingDebt = request.debtChange < 0n;
@@ -95,7 +96,7 @@ export async function getAdjustTroveSteps(
 	steps.push({
 		id: 'adjustTrove',
 		label: paysWeth ? `${getAdjustLabel(request)} (as WETH)` : getAdjustLabel(request),
-		execute: () => executeAdjustTrove(request, viaZapper)
+		send: () => executeAdjustTrove(request, viaZapper)
 	});
 
 	return steps;

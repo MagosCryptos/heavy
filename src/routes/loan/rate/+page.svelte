@@ -6,19 +6,19 @@
 	import { wallet } from '#lib/state/index.js';
 	import {
 		txContext,
-		FlowAction,
 		adjustInterestRateFlow,
 		setBatchManagerFlow,
 		switchBatchManagerFlow,
 		removeFromBatchFlow
 	} from '#lib/state/transactions/index.js';
+	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { RateChangeForm } from '#lib/state/loans/rateChange.svelte.js';
 	import { batchCollateralRatioMessage } from '#lib/state/loans/positionChecks.js';
 	import { getLoanContext } from '../+layout.svelte';
 
 	const loanContext = getLoanContext();
 	const form = new RateChangeForm(() => loanContext);
-	const submit = new FlowAction();
+	const submit = new Web3FlowSubmit();
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();

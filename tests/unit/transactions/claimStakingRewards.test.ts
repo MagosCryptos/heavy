@@ -44,7 +44,7 @@ describe('getClaimStakingRewardsSteps', () => {
 		});
 		expect(steps.map((s) => s.id)).toEqual(['claim']);
 
-		expect(await steps[0]!.execute()).toBe(TX_HASH);
+		expect(await steps[0]!.send()).toBe(TX_HASH);
 		const [, written] = mockWrite.mock.calls[0]!;
 		expect(written).toMatchObject({
 			address: governance.address,
@@ -69,7 +69,7 @@ describe('getClaimStakingRewardsSteps', () => {
 			account: ACCOUNT
 		});
 
-		await expect(step!.execute()).rejects.toThrow('execution reverted');
+		await expect(step!.send()).rejects.toThrow('execution reverted');
 		expect(mockWrite).not.toHaveBeenCalled();
 	});
 });

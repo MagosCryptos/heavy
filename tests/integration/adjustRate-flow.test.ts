@@ -82,7 +82,7 @@ describe('AdjustRate flow', () => {
 		const { getAdjustInterestRateSteps } = await import('#lib/internals/flows/adjustRate.js');
 
 		const steps = await getAdjustInterestRateSteps(request);
-		await steps[0]!.execute();
+		await steps[0]!.send();
 
 		const args = mockWriteContract.mock.calls[0]![1].args;
 		expect(args[4]).toBe((PREDICTED_FEE * 110n) / 100n);
@@ -94,7 +94,7 @@ describe('AdjustRate flow', () => {
 		const { getAdjustInterestRateSteps } = await import('#lib/internals/flows/adjustRate.js');
 
 		const steps = await getAdjustInterestRateSteps(request);
-		await steps[0]!.execute();
+		await steps[0]!.send();
 
 		const call = mockWriteContract.mock.calls[0]![1];
 		expect(call.functionName).toBe('adjustTroveInterestRate');
@@ -112,7 +112,7 @@ describe('AdjustRate flow', () => {
 		const { getAdjustInterestRateSteps } = await import('#lib/internals/flows/adjustRate.js');
 
 		const steps = await getAdjustInterestRateSteps(request);
-		await steps[0]!.execute();
+		await steps[0]!.send();
 
 		expect(mockWriteContract.mock.calls[0]![1].args[4]).toBe(0n);
 	});
@@ -132,7 +132,7 @@ describe('AdjustRate flow', () => {
 
 		const steps = await getAdjustInterestRateSteps(request);
 
-		await expect(steps[0]!.execute()).rejects.toThrow('rpc down');
+		await expect(steps[0]!.send()).rejects.toThrow('rpc down');
 		expect(mockWriteContract).not.toHaveBeenCalled();
 	});
 });

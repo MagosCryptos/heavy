@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { FlowAction } from '#lib/state/transactions/flowAction.svelte.js';
+// Through the app's door, which tells the layer how the app says a failed start
+import { Web3FlowSubmit } from '#lib/state/transactions/index.js';
 import { describeFlowStartError } from '#lib/internals/flows/startError.js';
 
 /**
@@ -26,16 +27,16 @@ afterEach(() => {
 	logged.mockRestore();
 });
 
-describe('FlowAction', () => {
+describe('Web3FlowSubmit', () => {
 	it('starts idle, with no error', () => {
-		const action = new FlowAction();
+		const action = new Web3FlowSubmit();
 
 		expect(action.isSubmitting).toBe(false);
 		expect(action.error).toBe(null);
 	});
 
 	it('is submitting while the start runs, and idle after it works', async () => {
-		const action = new FlowAction();
+		const action = new Web3FlowSubmit();
 		const start = deferred();
 
 		const running = action.run('borrow', () => start.promise);
@@ -49,7 +50,7 @@ describe('FlowAction', () => {
 	});
 
 	it('runs what it is given once', async () => {
-		const action = new FlowAction();
+		const action = new Web3FlowSubmit();
 		const start = vi.fn(async () => true);
 
 		await action.run('borrow', start);
@@ -58,7 +59,7 @@ describe('FlowAction', () => {
 	});
 
 	it('turns a failure into the error the page shows, and resolves', async () => {
-		const action = new FlowAction();
+		const action = new Web3FlowSubmit();
 		const failure = new Error('allowance read failed');
 
 		await expect(
@@ -73,7 +74,7 @@ describe('FlowAction', () => {
 	});
 
 	it('logs the failure under the flow it was starting', async () => {
-		const action = new FlowAction();
+		const action = new Web3FlowSubmit();
 		const failure = new Error('x');
 
 		await action.run('deposit', async () => {
@@ -84,7 +85,7 @@ describe('FlowAction', () => {
 	});
 
 	it('fails on a start that rejects after a delay too', async () => {
-		const action = new FlowAction();
+		const action = new Web3FlowSubmit();
 		const start = deferred();
 
 		const running = action.run('stake', () => start.promise);
@@ -96,7 +97,7 @@ describe('FlowAction', () => {
 	});
 
 	it('clears the last error when the next run begins', async () => {
-		const action = new FlowAction();
+		const action = new Web3FlowSubmit();
 		await action.run('borrow', async () => {
 			throw new Error('first');
 		});
@@ -112,7 +113,7 @@ describe('FlowAction', () => {
 	});
 
 	it('clears the error on request', async () => {
-		const action = new FlowAction();
+		const action = new Web3FlowSubmit();
 		await action.run('borrow', async () => {
 			throw new Error('first');
 		});
@@ -124,7 +125,7 @@ describe('FlowAction', () => {
 
 	describe('when a second run starts before the first finishes', () => {
 		it('stays submitting until the newest run ends', async () => {
-			const action = new FlowAction();
+			const action = new Web3FlowSubmit();
 			const first = deferred();
 			const second = deferred();
 
@@ -141,7 +142,7 @@ describe('FlowAction', () => {
 		});
 
 		it("drops the older run's failure, which the newer run has superseded", async () => {
-			const action = new FlowAction();
+			const action = new Web3FlowSubmit();
 			const first = deferred();
 			const second = deferred();
 
@@ -157,7 +158,7 @@ describe('FlowAction', () => {
 		});
 
 		it("shows the newest run's failure", async () => {
-			const action = new FlowAction();
+			const action = new Web3FlowSubmit();
 			const first = deferred();
 			const second = deferred();
 

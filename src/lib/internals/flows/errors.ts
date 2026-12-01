@@ -7,7 +7,6 @@ import {
 	UserRejectedRequestError,
 	type Abi
 } from 'viem';
-import { TermsMovedError } from '#lib/web3state/index.js';
 import { BorrowerOperations } from '#lib/internals/abi/BorrowerOperations.js';
 import { TroveManager } from '#lib/internals/abi/TroveManager.js';
 import { Governance } from '#lib/internals/abi/Governance.js';
@@ -194,16 +193,4 @@ export function describeTxError(error: unknown): string {
 	}
 	if (error instanceof Error && error.message) return error.message;
 	return 'Transaction failed.';
-}
-
-/**
- * What a flow throws, before it asks the wallet, when the terms it was shown
- * no longer hold: the layer's `TermsMovedError`, so the modal offers a fresh
- * start instead of a retry.
- */
-export class QuoteMovedError extends TermsMovedError {
-	constructor(message: string) {
-		super(message);
-		this.name = 'QuoteMovedError';
-	}
 }

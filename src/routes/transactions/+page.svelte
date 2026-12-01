@@ -10,12 +10,12 @@
 	// state object, so this mirrors the in-flight flow (same source as the modal) and
 	// shows an honest empty state when nothing is running — no fabricated data.
 	const flow = $derived(txContext.flow);
-	const isComplete = $derived(txContext.isComplete);
-	const hasError = $derived(txContext.hasError);
-	const isSafeQueued = $derived(txContext.isSafeQueued);
-	const isMining = $derived(txContext.isMining);
-	const isReview = $derived(txContext.isReview);
-	const isHeld = $derived(txContext.isHeld);
+	const isComplete = $derived(flow?.status === 'success');
+	const hasError = $derived(flow?.status === 'error');
+	const isQueued = $derived(flow?.isQueued === true);
+	const isMining = $derived(flow?.isMining === true);
+	const isReview = $derived(flow?.status === 'review');
+	const isHeld = $derived(flow?.status === 'held');
 
 	// Its terms are spent, so the form builds it again from what it holds
 	function startAgain() {
@@ -24,16 +24,16 @@
 	}
 </script>
 
-<Screen title="Transaction" subtitle={flow?.title ?? 'No active transaction'}>
+<Screen title="Transaction" subtitle={flow?.label ?? 'No active transaction'}>
 	{#if flow}
 		<div class="tx-container">
 			<TxStepList steps={flow.steps} currentIndex={flow.currentStepIndex} />
 
 			{#if isComplete}
-				<div class="status success">{flow.successMessage ?? 'Transaction completed.'}</div>
+				<div class="status success">{txContext.successMessage ?? 'Transaction completed.'}</div>
 			{:else if hasError}
 				<div class="status error">{flow.error ?? 'Transaction failed.'}</div>
-				{#if flow.needsRestart}
+				{#if flow.spent}
 					<Button variant="primary" onclick={startAgain}>Start again</Button>
 				{:else}
 					<Button variant="primary" onclick={() => txContext.retry()}>Retry</Button>
@@ -47,7 +47,7 @@
 				</div>
 			{:else if isReview}
 				<div class="status pending">Check the figures in the transaction dialog, then confirm.</div>
-			{:else if isSafeQueued}
+			{:else if isQueued}
 				<div class="status pending">
 					Queued in your Safe. The transaction will execute once signed.
 				</div>

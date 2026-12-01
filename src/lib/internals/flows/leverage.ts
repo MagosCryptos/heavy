@@ -18,9 +18,9 @@ import type {
 	UpdateLeverageRequest,
 	LeverUpRequest,
 	LeverDownRequest,
-	CloseLeverageRequest,
-	TxStepDefinition
+	CloseLeverageRequest
 } from './types.js';
+import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 import { loanLink } from './links.js';
 
 /** Refuse before building steps rather than let the transaction revert */
@@ -39,8 +39,8 @@ async function assertZapperIsReceiver(branchId: BranchId, troveId: bigint): Prom
  */
 export async function getOpenLeverageSteps(
 	request: OpenLeverageRequest
-): Promise<TxStepDefinition[]> {
-	const steps: TxStepDefinition[] = [];
+): Promise<Web3FlowStepOptions[]> {
+	const steps: Web3FlowStepOptions[] = [];
 	const branch = getBranch(request.branchId);
 	const isEthBranch = isWethBranch(request.branchId);
 	const zapper = getLeverageZapper(request.branchId);
@@ -63,8 +63,8 @@ export async function getOpenLeverageSteps(
 	steps.push({
 		id: 'openLeveragedTrove',
 		label: 'Open Leveraged Position',
-		quoteBound: true,
-		execute: () => executeOpenLeveragedTrove(request)
+		drops: ['quotes'],
+		send: () => executeOpenLeveragedTrove(request)
 	});
 
 	return steps;
@@ -149,24 +149,24 @@ export const openLeverageFlow = defineFlow<OpenLeverageRequest>({
  */
 export async function getUpdateLeverageSteps(
 	request: UpdateLeverageRequest
-): Promise<TxStepDefinition[]> {
+): Promise<Web3FlowStepOptions[]> {
 	await assertZapperIsReceiver(request.branchId, BigInt(request.troveId));
 
-	const steps: TxStepDefinition[] = [];
+	const steps: Web3FlowStepOptions[] = [];
 
 	if (request.direction === 'up') {
 		steps.push({
 			id: 'leverUpTrove',
 			label: 'Increase Leverage',
-			quoteBound: true,
-			execute: async () => executeLeverUp(request)
+			drops: ['quotes'],
+			send: async () => executeLeverUp(request)
 		});
 	} else {
 		steps.push({
 			id: 'leverDownTrove',
 			label: 'Decrease Leverage',
-			quoteBound: true,
-			execute: async () => executeLeverDown(request)
+			drops: ['quotes'],
+			send: async () => executeLeverDown(request)
 		});
 	}
 
@@ -241,15 +241,15 @@ export const updateLeverageFlow = defineFlow<UpdateLeverageRequest>({
  */
 export async function getCloseLeverageSteps(
 	request: CloseLeverageRequest
-): Promise<TxStepDefinition[]> {
+): Promise<Web3FlowStepOptions[]> {
 	await assertZapperIsReceiver(request.branchId, BigInt(request.troveId));
 
 	return [
 		{
 			id: 'closeLeveragedTrove',
 			label: 'Close Leveraged Position',
-			quoteBound: true,
-			execute: async () => executeCloseLeveragedTrove(request)
+			drops: ['quotes'],
+			send: async () => executeCloseLeveragedTrove(request)
 		}
 	];
 }

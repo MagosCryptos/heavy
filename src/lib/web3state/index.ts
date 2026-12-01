@@ -15,18 +15,9 @@ export { Web3Value, type ReaderContext } from './web3Value.svelte.js';
 export { Web3Subscription } from './web3Subscription.svelte.js';
 export { Web3Transaction } from './web3Transaction.svelte.js';
 export type { Deferral } from './mining.js';
-export { Web3Flow, TermsMovedError } from './web3Flow.svelte.js';
-export type {
-	FlowDefinition,
-	FlowLink,
-	FlowReviewItem,
-	FlowStartOptions,
-	FlowState,
-	FlowStepDefinition,
-	FlowStepState,
-	Web3FlowOptions
-} from './web3Flow.svelte.js';
-export { Web3FlowAction } from './web3FlowAction.svelte.js';
+export { Web3Flow, type Web3FlowSettings } from './web3Flow.svelte.js';
+export { Web3FlowStep, TermsMovedError, type Web3FlowStepOptions } from './web3FlowStep.svelte.js';
+export { Web3FlowSubmit } from './web3FlowSubmit.svelte.js';
 export { everyBlock } from './blockClock.js';
 export { chainMoved, sharedRequest } from './calls.js';
 export { getBalance, readContract, readContracts, simulateRead } from './chain.js';

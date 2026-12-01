@@ -7,7 +7,8 @@ import { getTroveOperationHints } from '#lib/internals/troves/hints.js';
 import { predictAdjustInterestRateUpfrontFee } from '#lib/internals/troves/fees.js';
 import { withFeeHeadroom } from '#lib/internals/protocol/rules.js';
 import { defineFlow } from './defineFlow.js';
-import type { AdjustInterestRateRequest, TxStepDefinition } from './types.js';
+import type { AdjustInterestRateRequest } from './types.js';
+import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 import { loanLink } from './links.js';
 
 /**
@@ -15,12 +16,12 @@ import { loanLink } from './links.js';
  */
 export async function getAdjustInterestRateSteps(
 	request: AdjustInterestRateRequest
-): Promise<TxStepDefinition[]> {
+): Promise<Web3FlowStepOptions[]> {
 	return [
 		{
 			id: 'adjustRate',
 			label: 'Update Interest Rate',
-			execute: () => executeAdjustRate(request)
+			send: () => executeAdjustRate(request)
 		}
 	];
 }

@@ -49,7 +49,7 @@ describe('TxModal links', () => {
 		// (no wallet is connected), so the modal offers the back link
 		const definition = {
 			...closeTroveFlow,
-			getSteps: async () => [{ id: 's1', label: 'Close', execute: async () => '0x' as const }]
+			getSteps: async () => [{ id: 's1', label: 'Close', send: async () => '0x' as const }]
 		};
 		await txContext.startFlow(request, definition);
 		flushSync();

@@ -9,14 +9,17 @@ import { getProtocolContract } from '#lib/internals/web3/index.js';
 import { sendChecked } from './write.js';
 import { approvalSteps } from './approvals.js';
 import { defineFlow } from './defineFlow.js';
-import type { RedeemBoldRequest, TxStepDefinition } from './types.js';
+import type { RedeemBoldRequest } from './types.js';
+import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 
 const ONE = 10n ** 18n;
 
 /**
  * Build steps for redeeming BOLD
  */
-export async function getRedeemBoldSteps(request: RedeemBoldRequest): Promise<TxStepDefinition[]> {
+export async function getRedeemBoldSteps(
+	request: RedeemBoldRequest
+): Promise<Web3FlowStepOptions[]> {
 	// Without the per-branch floors the transaction would have no slippage
 	// protection at all — refuse before any transaction (including the
 	// approval) is sent
@@ -24,7 +27,7 @@ export async function getRedeemBoldSteps(request: RedeemBoldRequest): Promise<Tx
 		throw new Error('Redemption preview unavailable. Please try again.');
 	}
 
-	const steps: TxStepDefinition[] = [];
+	const steps: Web3FlowStepOptions[] = [];
 	const redemptionHelper = getProtocolContract('RedemptionHelper');
 	const boldToken = getProtocolContract('BoldToken');
 
@@ -45,8 +48,8 @@ export async function getRedeemBoldSteps(request: RedeemBoldRequest): Promise<Tx
 		id: 'redeem',
 		label: 'Redeem BOLD',
 		// The fee and the floors are the preview's
-		quoteBound: true,
-		execute: () => executeRedeem(request)
+		drops: ['quotes'],
+		send: () => executeRedeem(request)
 	});
 
 	return steps;

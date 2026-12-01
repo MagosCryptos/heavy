@@ -15,10 +15,10 @@
 	import { wallet, prices, shutdown } from '#lib/state/index.js';
 	import {
 		txContext,
-		FlowAction,
 		openBorrowFlow,
 		type OpenBorrowRequest
 	} from '#lib/state/transactions/index.js';
+	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { valueOfPredictedUpfrontFee } from '#lib/state/loans/upfrontFee.svelte.js';
 	import { CollateralDeposit, RateChoice } from '#lib/state/loans/openLoan.svelte.js';
 	import { findBranch } from '#lib/state/deployment/deployment.js';
@@ -59,7 +59,7 @@
 	const deposit = new CollateralDeposit({ branchId: () => branchId, symbol: () => collateral });
 	let borrowAmount = $state('');
 	const rate = new RateChoice();
-	const submit = new FlowAction();
+	const submit = new Web3FlowSubmit();
 
 	// Real price from the price feed — without it the risk preview would be
 	// fiction, so opening is disabled until a live price is available

@@ -17,14 +17,14 @@ async function importContext() {
 
 /** Start a flow with a review, and wait until it is showing */
 async function startReviewed(txContext: Awaited<ReturnType<typeof importContext>>) {
-	const execute = vi.fn().mockResolvedValue(TX_HASH);
+	const send = vi.fn().mockResolvedValue(TX_HASH);
 	const started = txContext.startFlow(
 		request,
-		makeDefinition([{ id: 's1', label: 'Open', execute }]),
+		makeDefinition([{ id: 's1', label: 'Open', send }]),
 		{ review }
 	);
-	await vi.waitFor(() => expect(txContext.isReview).toBe(true));
-	return { execute, started };
+	await vi.waitFor(() => expect(txContext.flow?.status === 'review').toBe(true));
+	return { send, started };
 }
 
 describe('txContext review before signing', () => {
@@ -65,49 +65,49 @@ describe('txContext review before signing', () => {
 
 	it('shows the review and sends nothing until it is confirmed', async () => {
 		const txContext = await importContext();
-		const { execute, started } = await startReviewed(txContext);
+		const { send, started } = await startReviewed(txContext);
 
 		expect(txContext.isOpen).toBe(true);
-		expect(txContext.flow?.review).toEqual(review);
-		expect(execute).not.toHaveBeenCalled();
+		expect(txContext.review).toEqual(review);
+		expect(send).not.toHaveBeenCalled();
 
 		txContext.confirm();
 
 		expect(await started).toBe(true);
-		expect(execute).toHaveBeenCalledTimes(1);
+		expect(send).toHaveBeenCalledTimes(1);
 		expect(txContext.flow?.status).toBe('success');
 	});
 
 	it('sends nothing when the review is dismissed', async () => {
 		const txContext = await importContext();
-		const { execute, started } = await startReviewed(txContext);
+		const { send, started } = await startReviewed(txContext);
 
 		txContext.close();
 
 		expect(await started).toBe(false);
-		expect(execute).not.toHaveBeenCalled();
+		expect(send).not.toHaveBeenCalled();
 		expect(txContext.flow).toBeNull();
 	});
 
 	// The review describes the account it was built for
 	it('drops the review when the account changes under it', async () => {
 		const txContext = await importContext();
-		const { execute, started } = await startReviewed(txContext);
+		const { send, started } = await startReviewed(txContext);
 
 		notifyContextChange();
 
 		expect(await started).toBe(false);
-		expect(execute).not.toHaveBeenCalled();
+		expect(send).not.toHaveBeenCalled();
 		expect(txContext.flow).toBeNull();
 	});
 
 	it('runs a flow without a review straight away', async () => {
 		const txContext = await importContext();
-		const execute = vi.fn().mockResolvedValue(TX_HASH);
+		const send = vi.fn().mockResolvedValue(TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Open', execute }]));
+		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Open', send }]));
 
-		expect(execute).toHaveBeenCalledTimes(1);
+		expect(send).toHaveBeenCalledTimes(1);
 		expect(txContext.flow?.status).toBe('success');
 	});
 });

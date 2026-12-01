@@ -117,7 +117,7 @@ describe('sBOLD flows', () => {
 			const steps = await getSboldDepositSteps(request);
 			expect(steps.map((s) => s.id)).toEqual(['approve', 'deposit']);
 
-			await steps[0]!.execute();
+			await steps[0]!.send();
 			expect(written(0)).toMatchObject({
 				address: getProtocolContract('BoldToken').address,
 				functionName: 'approve',
@@ -126,7 +126,7 @@ describe('sBOLD flows', () => {
 				chainId: 1
 			});
 
-			await steps[1]!.execute();
+			await steps[1]!.send();
 			expect(written(1)).toMatchObject({
 				address: SBOLD,
 				functionName: 'deposit',
@@ -150,7 +150,7 @@ describe('sBOLD flows', () => {
 			const { getSboldDepositSteps } = await import('#lib/internals/flows/sbold.js');
 
 			const [step] = await getSboldDepositSteps(request);
-			await expect(step!.execute()).rejects.toThrow('ERC4626ExceededMaxDeposit');
+			await expect(step!.send()).rejects.toThrow('ERC4626ExceededMaxDeposit');
 			expect(mockWrite).not.toHaveBeenCalled();
 		});
 	});
@@ -170,7 +170,7 @@ describe('sBOLD flows', () => {
 			vaultAnswers({ allowance: AMOUNT, previewDeposit });
 			const { getSboldDepositSteps } = await import('#lib/internals/flows/sbold.js');
 			const [step] = await getSboldDepositSteps(request);
-			return step!.execute();
+			return step!.send();
 		}
 
 		it('sends it at exactly 0.5% under what was shown', async () => {
@@ -178,9 +178,9 @@ describe('sBOLD flows', () => {
 		});
 
 		it('refuses one wei below that, before the simulation and the wallet', async () => {
-			const { QuoteMovedError } = await import('#lib/internals/flows/errors.js');
+			const { TermsMovedError } = await import('#lib/web3state/index.js');
 
-			await expect(deposit(floor - 1n)).rejects.toBeInstanceOf(QuoteMovedError);
+			await expect(deposit(floor - 1n)).rejects.toBeInstanceOf(TermsMovedError);
 			await expect(deposit(floor - 1n)).rejects.toThrow('would now mint');
 			expect(mockSimulate).not.toHaveBeenCalled();
 			expect(mockWrite).not.toHaveBeenCalled();
@@ -205,7 +205,7 @@ describe('sBOLD flows', () => {
 			vaultAnswers({ previewRedeem });
 			const { getSboldRedeemSteps } = await import('#lib/internals/flows/sbold.js');
 			const [step] = await getSboldRedeemSteps(request);
-			return step!.execute();
+			return step!.send();
 		}
 
 		it('sends it at exactly 0.5% under what was shown', async () => {
@@ -213,9 +213,9 @@ describe('sBOLD flows', () => {
 		});
 
 		it('refuses one wei below that, before the simulation and the wallet', async () => {
-			const { QuoteMovedError } = await import('#lib/internals/flows/errors.js');
+			const { TermsMovedError } = await import('#lib/web3state/index.js');
 
-			await expect(redeem(floor - 1n)).rejects.toBeInstanceOf(QuoteMovedError);
+			await expect(redeem(floor - 1n)).rejects.toBeInstanceOf(TermsMovedError);
 			await expect(redeem(floor - 1n)).rejects.toThrow('would now pay');
 			expect(mockSimulate).not.toHaveBeenCalled();
 			expect(mockWrite).not.toHaveBeenCalled();
@@ -235,7 +235,7 @@ describe('sBOLD flows', () => {
 			});
 			expect(steps.map((s) => s.id)).toEqual(['redeem']);
 
-			await steps[0]!.execute();
+			await steps[0]!.send();
 			expect(written(0)).toMatchObject({
 				address: SBOLD,
 				functionName: 'redeem',

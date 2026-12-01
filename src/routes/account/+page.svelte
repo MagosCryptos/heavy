@@ -10,9 +10,9 @@
 	import {
 		txContext,
 		claimCollateralSurplusFlow,
-		FlowAction,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/state/transactions/index.js';
+	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { viewedAccount } from '#lib/state/account/viewedAccount.svelte.js';
 	import type { Address, BranchId, CollateralSymbol, Loan } from '#lib/types/index.js';
 	import { buildLoanView, liveLoans } from '#lib/state/loans/loanView.js';
@@ -53,7 +53,7 @@
 		value.loading && value.current === null && value.error === null;
 
 	const surplusList = $derived(surplus.current ?? []);
-	const submit = new FlowAction();
+	const submit = new Web3FlowSubmit();
 	// The account a claim was started for: its failure goes when another is shown
 	let claimedFor = $state<Address | null>(null);
 	const claimStartError = $derived(

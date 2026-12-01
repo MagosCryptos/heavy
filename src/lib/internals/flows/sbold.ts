@@ -4,7 +4,7 @@ import { readContract } from '#lib/web3state/index.js';
 import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
 import { sendChecked } from './write.js';
 import { approvalSteps } from './approvals.js';
-import { QuoteMovedError } from './errors.js';
+import { TermsMovedError } from '#lib/web3state/index.js';
 import {
 	formatSbold,
 	getSboldContract,
@@ -12,7 +12,8 @@ import {
 	SBOLD_ADDRESS
 } from '#lib/internals/sbold/vault.js';
 import { defineFlow } from './defineFlow.js';
-import type { SboldDepositRequest, SboldRedeemRequest, TxStepDefinition } from './types.js';
+import type { SboldDepositRequest, SboldRedeemRequest } from './types.js';
+import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 
 // The vault's deposit and redeem take no minimum out. What the user was shown
 // is checked against the vault's own preview as the step starts, so a share
@@ -29,8 +30,8 @@ function belowTolerance(now: bigint, shown: bigint): boolean {
  */
 export async function getSboldDepositSteps(
 	request: SboldDepositRequest
-): Promise<TxStepDefinition[]> {
-	const steps: TxStepDefinition[] = [];
+): Promise<Web3FlowStepOptions[]> {
+	const steps: Web3FlowStepOptions[] = [];
 
 	// The exact deposit amount, as upstream does: the one unlimited approval
 	// in the app once left the vault able to pull the wallet's whole BOLD
@@ -52,7 +53,7 @@ export async function getSboldDepositSteps(
 	steps.push({
 		id: 'deposit',
 		label: 'Deposit BOLD for sBOLD',
-		execute: () => executeSboldDeposit(request)
+		send: () => executeSboldDeposit(request)
 	});
 
 	return steps;
@@ -70,7 +71,7 @@ async function executeSboldDeposit(request: SboldDepositRequest): Promise<`0x${s
 		args: [request.boldAmount]
 	});
 	if (belowTolerance(shares, request.expectedSbold)) {
-		throw new QuoteMovedError(
+		throw new TermsMovedError(
 			`The vault would now mint ${formatSbold(shares)} sBOLD for this deposit, not the ~${formatSbold(request.expectedSbold)} you were shown.`
 		);
 	}
@@ -88,13 +89,13 @@ async function executeSboldDeposit(request: SboldDepositRequest): Promise<`0x${s
  */
 export async function getSboldRedeemSteps(
 	request: SboldRedeemRequest
-): Promise<TxStepDefinition[]> {
+): Promise<Web3FlowStepOptions[]> {
 	// Redeem doesn't need approval - just one step
 	return [
 		{
 			id: 'redeem',
 			label: 'Redeem sBOLD for BOLD',
-			execute: () => executeSboldRedeem(request)
+			send: () => executeSboldRedeem(request)
 		}
 	];
 }
@@ -111,7 +112,7 @@ async function executeSboldRedeem(request: SboldRedeemRequest): Promise<`0x${str
 		args: [request.sboldAmount]
 	});
 	if (belowTolerance(assets, request.expectedBold)) {
-		throw new QuoteMovedError(
+		throw new TermsMovedError(
 			`The vault would now pay ${formatSbold(assets)} BOLD for these shares, not the ~${formatSbold(request.expectedBold)} you were shown.`
 		);
 	}

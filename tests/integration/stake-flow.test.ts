@@ -136,7 +136,7 @@ describe('Unstake LQTY Flow Integration', () => {
 		const steps = await getUnstakeLqtySteps(request);
 		expect(steps).toHaveLength(1);
 		expect(steps[0]!.id).toBe('unstake');
-		return steps[0]!.execute();
+		return steps[0]!.send();
 	}
 
 	describe('direct withdrawal (no allocation handling)', () => {

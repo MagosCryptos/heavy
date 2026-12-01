@@ -7,12 +7,13 @@
 	import { getLoanContext } from '../+layout.svelte';
 	import { AdjustLoanForm } from '#lib/state/loans/adjustLoan.svelte.js';
 	import { batchCollateralRatioMessage } from '#lib/state/loans/positionChecks.js';
-	import { txContext, FlowAction, adjustTroveFlow } from '#lib/state/transactions/index.js';
+	import { txContext, adjustTroveFlow } from '#lib/state/transactions/index.js';
+	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 
 	const loanContext = getLoanContext();
 	const form = new AdjustLoanForm(() => loanContext);
 	const panelId = $props.id();
-	const submit = new FlowAction();
+	const submit = new Web3FlowSubmit();
 
 	const modeTabs = [
 		{ id: 'add', label: 'Add' },
