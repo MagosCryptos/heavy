@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { invalidate, Web3Value, type ReaderContext } from '#lib/query/index.js';
-import { entryFor, readerKey } from '#lib/query/cache.svelte.js';
+import { entries, entryFor, hashKey, readerKey } from '#lib/query/cache.svelte.js';
 import { emptyCache, show } from '#lib/query/testing.svelte.js';
 import { config } from '#lib/query/config.js';
 import { settled } from '../../mocks/settled.js';
@@ -30,6 +30,25 @@ function keyed<T>(
 		...options
 	});
 	return Object.assign(value, { key: [readerKey(readWith), []] });
+}
+
+// The collector, run by hand, so a test can say what the cache let go of.
+// Node's own modules, loaded as heads.test.ts loads `ws`: the tests are typed
+// without Node's declarations
+const { createRequire } = (await import('module')) as unknown as {
+	createRequire(url: string): (id: string) => unknown;
+};
+const node = createRequire(import.meta.url);
+(node('node:v8') as { setFlagsFromString(flags: string): void }).setFlagsFromString('--expose-gc');
+const collectNow = (node('node:vm') as { runInNewContext(code: string): unknown }).runInNewContext(
+	'gc'
+) as () => void;
+
+async function collect() {
+	// What a turn read from a weak reference is kept until the turn ends
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	collectNow();
+	await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 // What an ask of a key does, whichever kind of value asks (cache.svelte.ts)
@@ -229,6 +248,104 @@ describe('the rules of a key', () => {
 			await query.freshValue();
 
 			expect(vi.getTimerCount()).toBe(before);
+		});
+	});
+
+	// An entry is its key's for as long as anything has it (cache.svelte.ts)
+	describe('what the cache keeps', () => {
+		const KEYS = 20;
+
+		// A value read for what is typed, turned to one key after another
+		async function typedPast(read: (n: number) => Promise<number>) {
+			const input = $state({ n: 0 });
+			const value = new Web3Value({
+				label: 'read test value',
+				read,
+				of: () => [input.n],
+				...alone,
+				forgetUnshown: true
+			});
+			const stop = show(() => value.current);
+			for (let n = 1; n < KEYS; n++) {
+				// Each key's read lands before the next is turned to
+				await settled();
+				input.n = n;
+				flushSync();
+			}
+			await settled();
+			stop();
+			await settled();
+			return value;
+		}
+
+		const hashes = (read: object) =>
+			Array.from({ length: KEYS }, (_, n) => hashKey([readerKey(read), [n]]));
+
+		it('lets go of an entry that holds nothing once no value names its key', async () => {
+			const read = async (n: number) => n;
+			const value = await typedPast(read);
+
+			await collect();
+
+			// The key it names still is its own
+			const live = hashes(read).filter((hash) => entries.get(hash)?.deref());
+			expect(live.length).toBeLessThanOrEqual(1);
+			expect(value.current).toBeNull();
+		});
+
+		// Named and never read: by a value an event handler reads, which shows nothing
+		it('lets go of an entry that was only ever named', async () => {
+			const read = async (n: number) => n;
+			const input = $state({ n: 0 });
+			const value = new Web3Value({
+				label: 'read test value',
+				read,
+				of: () => [input.n],
+				...alone
+			});
+			for (let n = 1; n < KEYS; n++) {
+				input.n = n;
+				expect(value.current).toBeNull();
+			}
+
+			await collect();
+
+			const live = hashes(read).filter((hash) => entries.get(hash)?.deref());
+			expect(live.length).toBeLessThanOrEqual(1);
+		});
+
+		it('takes the key of an entry it let go of out of the map', async () => {
+			const read = async (n: number) => n;
+			await typedPast(read);
+
+			await vi.waitFor(async () => {
+				await collect();
+				expect(hashes(read).filter((hash) => entries.has(hash)).length).toBeLessThanOrEqual(1);
+			});
+		});
+
+		it('keeps an entry that holds a value, for a visit back, though no value names its key', async () => {
+			const input = $state({ n: 1 });
+			const value = new Web3Value({
+				label: 'read test value',
+				read: async (n: number) => ({ n }),
+				of: () => [input.n],
+				...alone
+			});
+			const stop = show(() => value.current);
+			await settled();
+			input.n = 2;
+			flushSync();
+			await settled();
+
+			await collect();
+			input.n = 1;
+			flushSync();
+
+			// At once: the read of the visit back has not landed
+			expect(value.current).toEqual({ n: 1 });
+			stop();
+			await settled();
 		});
 	});
 });

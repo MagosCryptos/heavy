@@ -190,16 +190,11 @@ export class Entry<T> {
 	/** The count of invalidations when the read of `value` began: lower than the count now, a transaction has landed since */
 	asOf = 0;
 
-	readonly key: QueryKey;
 	#reading: Reading<T> | null = null;
 	// Failures in a row: the first is logged, and each waits longer for its retry
 	#failures = 0;
 	readonly #holders = new Set<Holder>();
 	#stopRetry: (() => void) | undefined;
-
-	constructor(key: QueryKey) {
-		this.key = key;
-	}
 
 	/**
 	 * Read now, or join the read in progress, by the rules above. Resolves
@@ -227,9 +222,8 @@ export class Entry<T> {
 	 * No longer shown by `holder`. Once nothing shows it, a read in progress
 	 * that took its signal is stopped, which is no failure, and with
 	 * `forgetUnshown` it is emptied: the next to ask for its key starts anew.
-	 * The entry itself stays the key's for the life of the page, since a value
-	 * keeps the entry of the key it names: one taken out of the cache would
-	 * leave that value on an entry of its own.
+	 * It is emptied in place, since a value keeps the entry of the key it
+	 * names, and stays the key's for as long as one does (`entryFor`).
 	 */
 	leave(holder: Holder, forgetUnshown: boolean) {
 		this.#holders.delete(holder);
@@ -251,6 +245,20 @@ export class Entry<T> {
 		this.updatedAt = 0;
 		this.failure = null;
 		this.settles++;
+		holding.delete(this as Entry<unknown>);
+	}
+
+	/**
+	 * Holds `value` as what a read that began at `asOf` (a count of
+	 * invalidations) has just brought. An entry that holds a value is the
+	 * cache's to keep, whether or not a value names its key
+	 */
+	put(value: T, asOf: number) {
+		this.value = value;
+		this.asOf = asOf;
+		this.updatedAt = Date.now();
+		this.failure = null;
+		holding.add(this as Entry<unknown>);
 	}
 
 	#start(ask: Ask<T>): Reading<T> {
@@ -295,10 +303,7 @@ export class Entry<T> {
 		this.#dropRetry();
 		// An equal value read again keeps the object held
 		const held = shareEqual(this.value, value);
-		this.value = held;
-		this.asOf = reading.invalidations;
-		this.updatedAt = Date.now();
-		this.failure = null;
+		this.put(held, reading.invalidations);
 		this.loading = false;
 		this.settles++;
 		reading.settle({ status: 'landed', value: held });
@@ -364,22 +369,29 @@ export function readerKey(read: object): string {
 	return key;
 }
 
-// Every key that has been named, by its hash. An entry stays for the life of
-// the page: a key forgotten unshown is emptied, not taken out
-const entries = new Map<string, Entry<unknown>>();
+// Every key that is named or holds a value, by its hash. An entry is its
+// key's for as long as anything has it: the cache keeps one that holds a
+// value (`holding`), for a visit back, and a value keeps the one it names. An
+// entry that holds nothing and that no value names is let go of (the map
+// holds it weakly), so a key typed past, or forgotten unshown, leaves nothing
+// behind; whoever names the key next is given a new one, which is as empty.
+// Nothing is taken out by hand: a value could then be left on an entry of its
+// own, apart from whoever named the key next.
+export const entries = new Map<string, WeakRef<Entry<unknown>>>();
+const holding = new Set<Entry<unknown>>();
+// Once an entry is collected its key leaves the map, unless it was named again
+const collected = new FinalizationRegistry<string>((hash) => {
+	if (!entries.get(hash)?.deref()) entries.delete(hash);
+});
 
 /** The entry of `key`, made when it is first asked for */
 export function entryFor<T>(key: QueryKey): Entry<T> {
 	const hash = hashKey(key);
-	let entry = entries.get(hash);
+	let entry = entries.get(hash)?.deref();
 	if (!entry) {
-		entry = new Entry<unknown>(key);
-		entries.set(hash, entry);
+		entry = new Entry<unknown>();
+		entries.set(hash, new WeakRef(entry));
+		collected.register(entry, hash);
 	}
 	return entry as Entry<T>;
-}
-
-/** Every entry there is: the tests empty them between one test and the next, as nothing in the app does */
-export function allEntries(): Entry<unknown>[] {
-	return [...entries.values()];
 }

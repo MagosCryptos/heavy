@@ -4,7 +4,7 @@
 // the index does not export it, and a test imports this file.
 
 import { flushSync } from 'svelte';
-import { allEntries, entryFor, readerKey } from './cache.svelte.js';
+import { entries, entryFor, readerKey } from './cache.svelte.js';
 import { chainMoved } from './calls.js';
 import { invalidationCount } from './invalidation.js';
 
@@ -26,11 +26,11 @@ export function show(read: () => unknown): () => void {
 
 /**
  * Empties every value there is, as if none had been read, and what the chain
- * answered each call with. The cache lives for the life of the page, and a
- * test file is one page: what one test read is emptied before the next reads
+ * answered each call with. What the cache holds lasts the page, and a test
+ * file is one page: what one test read is emptied before the next reads
  */
 export function emptyCache(): void {
-	for (const entry of allEntries()) entry.reset();
+	for (const entry of entries.values()) entry.deref()?.reset();
 	chainMoved();
 }
 
@@ -45,11 +45,7 @@ export function holdRead<T>(
 	args: readonly unknown[],
 	value: NoInfer<T>
 ): void {
-	const entry = entryFor<T>([readerKey(read), args]);
-	entry.value = value;
-	entry.updatedAt = Date.now();
-	entry.failure = null;
-	entry.asOf = invalidationCount();
+	entryFor<T>([readerKey(read), args]).put(value, invalidationCount());
 }
 
 /** Empties what `read` last read for `args`, as a value nobody has read: a store is imported once, and has no clear */
