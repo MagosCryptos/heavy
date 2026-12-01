@@ -20,7 +20,7 @@
 		openLeverageFlow,
 		type OpenLeverageRequest
 	} from '#lib/transactions/index.js';
-	import { predictedUpfrontFee } from '#lib/state/loans/upfrontFee.svelte.js';
+	import { valueOfPredictedUpfrontFee } from '#lib/state/loans/upfrontFee.svelte.js';
 	import { toFloat } from '#lib/utils/decimal.js';
 	import { BRANCHES } from '#lib/state/deployment/deployment.js';
 	import { findBranch } from '#lib/state/deployment/deployment.js';
@@ -123,7 +123,7 @@
 	// on-chain maxUpfrontFee stays maxUint256, matching the reference. Debounced
 	// so slider drags don't spam the RPC, and null whenever a prediction isn't
 	// available so it never blocks submission.
-	const upfrontFee = predictedUpfrontFee(() => {
+	const upfrontFee = valueOfPredictedUpfrontFee(() => {
 		const fraction = rate.fraction;
 		const debt = borrowedWei;
 		const bid = branchId;

@@ -25,13 +25,18 @@ const readers = vi.hoisted(() => ({
 }));
 vi.mock('#lib/internals/legacy/v1.js', () => readers);
 
-const { walletV1Stake, walletV1StabilityPoolGain } = await import('#lib/state/legacy/v1.svelte.js');
+const { valueOfWalletV1Stake, valueOfWalletV1StabilityPoolGain } =
+	await import('#lib/state/legacy/v1.svelte.js');
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe.each([
-	['the V1 stake', walletV1Stake, readers.readV1Stake],
-	['the V1 Stability Pool gain', walletV1StabilityPoolGain, readers.readV1StabilityPoolLqtyGain]
+	['the V1 stake', valueOfWalletV1Stake, readers.readV1Stake],
+	[
+		'the V1 Stability Pool gain',
+		valueOfWalletV1StabilityPoolGain,
+		readers.readV1StabilityPoolLqtyGain
+	]
 ] as const)('%s', (_name, make, reader) => {
 	// A $state the wallet's address follows, so that changing it reads again
 	const connected = $state({ address: FIRST as string | undefined });

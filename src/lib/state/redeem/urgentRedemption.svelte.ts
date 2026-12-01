@@ -21,7 +21,7 @@ import {
 	sortByRedeemableValue
 } from '#lib/internals/protocol/rules.js';
 import { RedeemAmount } from './redeemAmount.svelte.js';
-import { redeemableTroves } from './redemptionSimulator.svelte.js';
+import { valueOfRedeemableTroves } from './redemptionSimulator.svelte.js';
 
 export class UrgentRedemption {
 	/** The BOLD typed in, and the wallet's balance it is checked against */
@@ -45,12 +45,12 @@ export class UrgentRedemption {
 	// A refresh keeps the list until the new one lands (and keeps it if the
 	// refresh fails); a branch switch clears it, so one branch's troves are
 	// never offered for selection under another branch's tab
-	readonly #redeemable: ReturnType<typeof redeemableTroves>;
+	readonly #redeemable: ReturnType<typeof valueOfRedeemableTroves>;
 
 	/** The branch redeemed against, which the page chooses among the shut-down ones */
 	constructor(branch: () => { branchId: BranchId; symbol: CollateralSymbol } | null) {
 		this.#branch = branch;
-		this.#redeemable = redeemableTroves(() => this.#branch()?.branchId);
+		this.#redeemable = valueOfRedeemableTroves(() => this.#branch()?.branchId);
 	}
 
 	/** The branch's redeemable troves as last read */

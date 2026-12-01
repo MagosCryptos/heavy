@@ -9,7 +9,9 @@ import type { Address, BranchId } from '#lib/types/index.js';
 import { Web3Value } from '#lib/query/index.js';
 
 /** Collateral left over from a liquidation on the branch, held for the account; null while none is asked for */
-export function collateralSurplus(source: () => { branchId: BranchId; account: Address } | null) {
+export function valueOfCollateralSurplus(
+	source: () => { branchId: BranchId; account: Address } | null
+): Web3Value<bigint> {
 	return new Web3Value({
 		label: 'read collateral surplus',
 		read: readCollateralSurplus,
@@ -21,7 +23,9 @@ export function collateralSurplus(source: () => { branchId: BranchId; account: A
 }
 
 /** Whether the leverage zapper is the trove's receiver, so it can lever or close it; null while none is asked for */
-export function leverageZapperCanAct(source: () => { branchId: BranchId; troveId: string } | null) {
+export function valueOfLeverageZapperCanAct(
+	source: () => { branchId: BranchId; troveId: string } | null
+): Web3Value<boolean> {
 	return new Web3Value({
 		label: 'read whether the leverage zapper can lever the trove',
 		read: isLeverageZapperReceiver,

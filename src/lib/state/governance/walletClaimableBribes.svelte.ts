@@ -34,7 +34,7 @@ async function scan(
 	return found;
 }
 
-export function walletClaimableBribes(): Web3Value<ClaimableBribe[]> {
+export function valueOfWalletClaimableBribes(): Web3Value<ClaimableBribe[]> {
 	return new Web3Value({
 		label: 'load claimable bribes',
 		forgetUnshown: true,

@@ -2,13 +2,13 @@
 	import { Icon, InfoBanner } from '#lib/components/ui/index.js';
 	import {
 		V1_SP_LQTY_GAIN_THRESHOLD,
-		walletV1StabilityPoolGain
+		valueOfWalletV1StabilityPoolGain
 	} from '#lib/state/legacy/v1.svelte.js';
 	import { formatAmount } from '#lib/utils/format.js';
 
 	// LQTY a Liquity V1 Stability Pool deposit earned and hasn't claimed
 	// (upstream V1StabilityPoolBanner); shown from 1,000 LQTY, as upstream
-	const gain = walletV1StabilityPoolGain();
+	const gain = valueOfWalletV1StabilityPoolGain();
 	const amount = $derived(formatAmount(gain.current, { decimals: 0 }));
 </script>
 

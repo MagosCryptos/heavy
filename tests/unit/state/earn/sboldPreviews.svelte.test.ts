@@ -12,12 +12,12 @@ import { BLOCK_TIME_MS, INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 const vault = vi.hoisted(() => ({ previewSboldDeposit: vi.fn(), previewSboldRedeem: vi.fn() }));
 vi.mock('#lib/internals/sbold/vault.js', () => vault);
 
-const { sboldDepositPreview, sboldRedeemPreview } =
+const { valueOfSboldDepositPreview, valueOfSboldRedeemPreview } =
 	await import('#lib/state/earn/sboldPreviews.svelte.js');
 
 describe.each([
-	['a deposit', sboldDepositPreview, vault.previewSboldDeposit],
-	['a redeem', sboldRedeemPreview, vault.previewSboldRedeem]
+	['a deposit', valueOfSboldDepositPreview, vault.previewSboldDeposit],
+	['a redeem', valueOfSboldRedeemPreview, vault.previewSboldRedeem]
 ] as const)('the preview of %s', (_name, make, reader) => {
 	const typed = $state({ amount: 0n });
 	const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);

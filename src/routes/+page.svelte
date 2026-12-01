@@ -23,7 +23,7 @@
 	import { maxLtvLabel } from '#lib/state/loans/positionAssessment.js';
 	import { findBranch } from '#lib/state/deployment/deployment.js';
 	import { httpsUrl } from '#lib/utils/safeUrl.js';
-	import { airdropVaultList } from '#lib/state/earn/airdropVaults.svelte.js';
+	import { valueOfAirdropVaultList } from '#lib/state/earn/airdropVaults.svelte.js';
 
 	const showSbold = isSboldEnabled();
 	const showYbold = isYboldEnabled();
@@ -169,7 +169,7 @@
 
 	// Partner vaults with airdrop rewards, listed under the earn table; none
 	// when the list is off, empty or couldn't be loaded
-	const airdropVaults = airdropVaultList();
+	const airdropVaults = valueOfAirdropVaultList();
 
 	// Other places BOLD earns, as the stats API lists them. Its links are
 	// external JSON, so only https ones become links.

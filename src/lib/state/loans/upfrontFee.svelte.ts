@@ -35,7 +35,7 @@ type FeeQuery =
  * trove id is converted inside the read, where a bad one counts as a failed
  * prediction and not a broken effect.
  */
-export function predictedUpfrontFee(query: () => FeeQuery): Web3Value<bigint> {
+export function valueOfPredictedUpfrontFee(query: () => FeeQuery): Web3Value<bigint> {
 	return new Web3Value({
 		label: 'predict upfront fee',
 		debounce: true,

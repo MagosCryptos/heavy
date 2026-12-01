@@ -1,7 +1,10 @@
 // The LUSD and ETH a wallet's V1 staking has earned and not claimed, for the
 // claim page. Create during component initialisation.
 
-import { readStakingRewards } from '#lib/internals/governance/stakingRewards.js';
+import {
+	readStakingRewards,
+	type StakingRewards
+} from '#lib/internals/governance/stakingRewards.js';
 import { wallet } from '#lib/state/index.js';
 import { Web3Value } from '#lib/query/index.js';
 
@@ -11,7 +14,7 @@ import { Web3Value } from '#lib/query/index.js';
  * Gains already moved into the proxy count too. Null until read, and when the
  * read failed; read again once a block, and after a transaction.
  */
-export function walletStakingRewards() {
+export function valueOfWalletStakingRewards(): Web3Value<StakingRewards> {
 	return new Web3Value({
 		label: 'load staking rewards',
 		read: readStakingRewards,

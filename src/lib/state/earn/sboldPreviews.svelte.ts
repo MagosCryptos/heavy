@@ -1,11 +1,18 @@
 // What the sBOLD vault would give or take for an amount typed on its page.
 // Create during component initialisation.
 
-import { previewSboldDeposit, previewSboldRedeem } from '#lib/internals/sbold/vault.js';
+import {
+	previewSboldDeposit,
+	previewSboldRedeem,
+	type SboldDepositPreview,
+	type SboldRedeemPreview
+} from '#lib/internals/sbold/vault.js';
 import { Web3Value } from '#lib/query/index.js';
 
 /** What the vault gives for a deposit of this much BOLD; read while the amount is more than 0 */
-export function sboldDepositPreview(amount: () => bigint) {
+export function valueOfSboldDepositPreview(
+	amount: () => bigint
+): Web3Value<SboldDepositPreview | null> {
 	return new Web3Value({
 		label: 'preview sBOLD deposit',
 		debounce: true,
@@ -20,7 +27,9 @@ export function sboldDepositPreview(amount: () => bigint) {
 }
 
 /** What the vault gives back for redeeming this much sBOLD; read while the amount is more than 0 */
-export function sboldRedeemPreview(amount: () => bigint) {
+export function valueOfSboldRedeemPreview(
+	amount: () => bigint
+): Web3Value<SboldRedeemPreview | null> {
 	return new Web3Value({
 		label: 'preview sBOLD redeem',
 		debounce: true,

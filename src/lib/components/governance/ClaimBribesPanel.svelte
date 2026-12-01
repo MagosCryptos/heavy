@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { wallet } from '#lib/state/index.js';
 	import type { ClaimableBribe } from '#lib/state/governance/bribeScan.js';
-	import { walletClaimableBribes } from '#lib/state/governance/walletClaimableBribes.svelte.js';
+	import { valueOfWalletClaimableBribes } from '#lib/state/governance/walletClaimableBribes.svelte.js';
 	import { Button, Alert, LoadingSpinner } from '#lib/components/ui/index.js';
 	import { Amount, TokenAmount, TokenLabel } from '#lib/components/display/index.js';
 	import {
@@ -12,7 +12,7 @@
 		type ClaimBribesRequest
 	} from '#lib/transactions/index.js';
 
-	const bribes = walletClaimableBribes();
+	const bribes = valueOfWalletClaimableBribes();
 	const claimableBribes = $derived<ClaimableBribe[]>(bribes.current ?? []);
 	// The first scan for these inputs. A scan again after a claim keeps the
 	// list up, with its claims held until it lands: what was claimed may still

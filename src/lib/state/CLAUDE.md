@@ -7,7 +7,7 @@ Sorted by what a file is about, as `internals/` and `components/` are, so a topi
 
 `tests/unit/state/stateLayout.test.ts` fails on a file beside the topics but the barrel, on a directory inside a topic, on a file that makes an object once and is not in the barrel, and on a barrel export from a file that makes none. The layer table (`tests/unit/architecture/layers.test.ts`) holds the two as `state` and `state (models)`, by the barrel, whatever the topic. Until 2026-12-01 the state objects sat in `account/`, `protocol/` and `sources/` by whose data they held, and the models in `models/` (`docs/decisions.md`). Whose a value is, the connected account's or everyone's, is told by its `of`.
 
-A model shares no file name with the state object or reader it reads (`sboldPreviews` / `sbold`, `bribeScan` / `internals/governance/bribes`, `walletStakingRewards`, `redemptionSimulator`, `dataSourcesForm`).
+A model shares no file name with the state object or reader it reads (`sboldPreviews` / `sbold`, `bribeScan` / `internals/governance/bribes`, `walletStakingRewards`, `redemptionSimulator`, `dataSourcesForm`). A function that only makes a value says so twice, in its name and in its return type (`function valueOfWalletV1Stake(): Web3Value<bigint>`): its caller is handed a value that reads itself, not the figure. `tests/unit/architecture/valueMakers.test.ts` fails on one named otherwise, on one that leaves the type to be inferred, and on a function named `valueOf…` that returns anything else.
 
 ## The topics
 
@@ -26,8 +26,8 @@ A model shares no file name with the state object or reader it reads (`sboldPrev
 - `loanView.ts` - The display model of the loan pages (with `liveLoans` and `rateCooldown`), and `LoanScope` and `LoanContext`
 - `loanRoute.ts` - What `loan/+layout.svelte` decides from the URL and the account's troves (which loan, whether to look a linked one up on the chain, borrow or multiply mode, the tabs and the one to open on, with `closedStatus`), tested apart from the markup
 - `loanScreen.svelte.ts` - `LoanScreen` applies those decisions reactively and is the layout's model and the context its tabs read (`LoanContext`): the loan the link names, the by-id lookup, whether the zapper can lever it, the mode, the default tab, a liquidated loan's surplus and the shutdown flag; the layout keeps its markup, navigation (`goto`, the tab change, the shutdown redirect) and the claim's `startFlow`
-- `loanReads.svelte.ts` - The collateral surplus and the leverage zapper's receiver, read for the loan on screen; `latestTrove.svelte.ts` - `latestTroveData`
-- `upfrontFee.svelte.ts` - `predictedUpfrontFee`
+- `loanReads.svelte.ts` - The collateral surplus and the leverage zapper's receiver, read for the loan on screen; `latestTrove.svelte.ts` - `valueOfLatestTroveData`
+- `upfrontFee.svelte.ts` - `valueOfPredictedUpfrontFee`
 - `delegateFigures.ts` - `readDelegateFigures` and `readDelegatesFigures`, the readers of a delegate's figures and of a list's; the delegate a loan is with, on the rate page, and a pasted one, in the delegate modal, are both made from the first, so they are one value for the same delegate
 - `leverageQuotes.ts` - `openLeverageQuote`, `leverageChangeQuote` and `quoteCloseFromCollateral`, with `MatchedQuote` (`matchedQuote.svelte.ts`)
 - `positionAssessment.ts` - How a position on screen reads (`assessPosition`: LTV, liquidation price, risk badge and status; `ccrRestrictionFor`: the branch's collateral-ratio check against the safety-mode totals; `maxLtvLabel`); `leverage.ts` - the leverage a branch offers and its conversions; `redemptionRisk.ts` - how exposed a rate is to redemptions
@@ -38,7 +38,7 @@ A model shares no file name with the state object or reader it reads (`sboldPrev
 - `positions.svelte.ts` (state object) - The connected account's stability-pool deposits, read again once a block while the dashboard, the Earn list or a pool's page shows them; the account page's deposits are the same value, for the account it shows (both are made from `readEarnPositions`). `earnLoading` is only a read with nothing to show yet (no deposits and no failure), so a poll never swaps the dashboard's cards for a spinner
 - `pools.svelte.ts` (state object) - Stability pool stats per branch, read every five blocks (`SLOW_REFRESH_MS`) while shown
 - `sbold.svelte.ts` (state object) - SBOLD vault position (the account page's is the same value, for the account it shows) and stats, both read once a block while shown
-- `sboldPreviews.svelte.ts` - `sboldDepositPreview`/`sboldRedeemPreview`; `poolWithdrawal.ts` - what a stability-pool withdrawal claims; `airdropVaults.svelte.ts` - the partner vaults, for the dashboard
+- `sboldPreviews.svelte.ts` - `valueOfSboldDepositPreview`/`valueOfSboldRedeemPreview`; `poolWithdrawal.ts` - what a stability-pool withdrawal claims; `airdropVaults.svelte.ts` - the partner vaults, for the dashboard
 
 `governance/` - staking and voting:
 
@@ -49,7 +49,7 @@ A model shares no file name with the state object or reader it reads (`sboldPrev
 `redeem/` - redemptions:
 
 - `redeemAmount`, `redeemForm`, `urgentRedemption` (`.svelte.ts`) - `RedeemAmount`, `RedeemForm` (the redeem page's amount, iteration limit, simulation and request) and `UrgentRedemption` (the shut-down branch's: amount, slippage, the troves taken or picked, the request)
-- `redemptionSimulator.svelte.ts` - `RedemptionSimulator` and `redeemableTroves`
+- `redemptionSimulator.svelte.ts` - `RedemptionSimulator` and `valueOfRedeemableTroves`
 
 `legacy/` - what the account holds in earlier deployments:
 

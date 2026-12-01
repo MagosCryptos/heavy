@@ -24,7 +24,7 @@ vi.mock('#lib/state/index.js', () => ({
 	safetyMode: { getBranchTotals: () => null }
 }));
 vi.mock('#lib/state/loans/upfrontFee.svelte.js', () => ({
-	predictedUpfrontFee: () => ({ current: null })
+	valueOfPredictedUpfrontFee: () => ({ current: null })
 }));
 
 const { AdjustLoanForm } = await import('#lib/state/loans/adjustLoan.svelte.js');

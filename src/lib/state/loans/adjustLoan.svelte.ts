@@ -24,7 +24,7 @@ import {
 	meetsMinDebt,
 	riskAllowsSubmit
 } from './positionChecks.js';
-import { predictedUpfrontFee } from './upfrontFee.svelte.js';
+import { valueOfPredictedUpfrontFee } from './upfrontFee.svelte.js';
 
 const MIN_DEBT_WEI = parseEther(String(MIN_DEBT_BOLD));
 
@@ -63,7 +63,7 @@ export class AdjustLoanForm extends LoanTab {
 	// read from HintHelpers. Display-only — maxUpfrontFee stays maxUint256,
 	// matching the reference. Only debt increases (mode 'add') incur it; null
 	// whenever unavailable so it never blocks submission.
-	readonly upfrontFee = predictedUpfrontFee(() => {
+	readonly upfrontFee = valueOfPredictedUpfrontFee(() => {
 		const debtBn = this.#debtWei;
 		if (!(this.hasTrove && this.mode === 'add' && debtBn !== null && debtBn > 0n)) return null;
 		return {

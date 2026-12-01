@@ -22,7 +22,7 @@ import {
 	meetsMinDebt,
 	riskAllowsSubmit
 } from './positionChecks.js';
-import { predictedUpfrontFee } from './upfrontFee.svelte.js';
+import { valueOfPredictedUpfrontFee } from './upfrontFee.svelte.js';
 
 const E18 = 10n ** 18n;
 
@@ -112,7 +112,7 @@ export class LeverageChangeForm extends LoanTab {
 	readonly isEstimate = $derived(this.currentQuote === null);
 
 	// Levering up adds debt, which is charged an upfront fee
-	readonly #upfrontFee = predictedUpfrontFee(() => {
+	readonly #upfrontFee = valueOfPredictedUpfrontFee(() => {
 		const q = this.currentQuote;
 		if (!q || q.direction !== 'up') return null;
 		return {

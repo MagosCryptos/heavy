@@ -19,7 +19,7 @@ const fetchRedeemableTroves = vi.hoisted(() => vi.fn());
 vi.mock('#lib/internals/redemption/truncate.js', () => ({ simulateRedemption }));
 vi.mock('#lib/internals/redemption/redeemableTroves.js', () => ({ fetchRedeemableTroves }));
 
-const { RedemptionSimulator, redeemableTroves } =
+const { RedemptionSimulator, valueOfRedeemableTroves } =
 	await import('#lib/state/redeem/redemptionSimulator.svelte.js');
 
 const simulation = (feePct: bigint) => ({ truncatedBold: 1n, feePct, collRedeemed: [2n] });
@@ -244,8 +244,8 @@ describe('RedemptionSimulator', () => {
 	});
 });
 
-describe('redeemableTroves', () => {
-	let troves: ReturnType<typeof redeemableTroves>;
+describe('valueOfRedeemableTroves', () => {
+	let troves: ReturnType<typeof valueOfRedeemableTroves>;
 
 	beforeEach(() => {
 		fetchRedeemableTroves.mockResolvedValue([{ troveId: 1n }]);
@@ -253,7 +253,7 @@ describe('redeemableTroves', () => {
 
 	function create() {
 		troves = showModel(
-			() => redeemableTroves(() => inputs.branch),
+			() => valueOfRedeemableTroves(() => inputs.branch),
 			(shown) => shown.current
 		);
 	}

@@ -14,9 +14,9 @@ vi.mock('#lib/internals/earn/airdropVaults.js', () => ({
 	isAirdropVaultsEnabled: () => source.enabled
 }));
 
-const { airdropVaultList } = await import('#lib/state/earn/airdropVaults.svelte.js');
+const { valueOfAirdropVaultList } = await import('#lib/state/earn/airdropVaults.svelte.js');
 
-describe('airdropVaultList', () => {
+describe('valueOfAirdropVaultList', () => {
 	const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
 
 	beforeEach(() => {
@@ -27,7 +27,7 @@ describe('airdropVaultList', () => {
 
 	afterEach(() => vi.useRealTimers());
 
-	const create = () => showModel(airdropVaultList, (vaults) => vaults.current);
+	const create = () => showModel(valueOfAirdropVaultList, (vaults) => vaults.current);
 
 	it('fetches the list as the page shows it, and not again by the block', async () => {
 		const vaults = create();

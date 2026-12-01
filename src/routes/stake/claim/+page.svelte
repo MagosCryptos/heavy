@@ -9,10 +9,10 @@
 		claimStakingRewardsFlow,
 		type ClaimStakingRewardsRequest
 	} from '#lib/transactions/index.js';
-	import { walletStakingRewards } from '#lib/state/governance/walletStakingRewards.svelte.js';
+	import { valueOfWalletStakingRewards } from '#lib/state/governance/walletStakingRewards.svelte.js';
 
 	const submit = new FlowAction();
-	const read = walletStakingRewards();
+	const read = valueOfWalletStakingRewards();
 
 	const hasRewards = $derived(
 		read.current !== null && (read.current.lusd > 0n || read.current.eth > 0n)

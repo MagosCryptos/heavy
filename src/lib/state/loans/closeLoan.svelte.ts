@@ -18,7 +18,7 @@ import { formatNumber } from '#lib/utils/format.js';
 import { Web3Value } from '#lib/query/index.js';
 import { GAS_DEPOSIT_ETH } from '../account/balanceChecks.js';
 import { isWethBranch } from '../deployment/deployment.js';
-import { latestTroveData } from './latestTrove.svelte.js';
+import { valueOfLatestTroveData } from './latestTrove.svelte.js';
 import { quoteCloseFromCollateral } from './leverageQuotes.js';
 import { LoanTab } from './loanTab.svelte.js';
 import { ccrRestrictionFor } from './positionAssessment.js';
@@ -44,7 +44,7 @@ export class CloseLoanForm extends LoanTab {
 	// (principal + accrued interest + redistribution gains), so the
 	// displayed repay amount comes from the same on-chain read. Read again
 	// once a block, and the last read stays up while a newer one loads.
-	readonly #latestTrove = latestTroveData(() =>
+	readonly #latestTrove = valueOfLatestTroveData(() =>
 		this.hasTrove ? { collateralIndex: this.branchId, troveId: this.troveId } : null
 	);
 	readonly #latestDebt = $derived(this.#latestTrove.current);

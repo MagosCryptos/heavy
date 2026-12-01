@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { Icon, InfoBanner } from '#lib/components/ui/index.js';
-	import { walletV1Stake } from '#lib/state/legacy/v1.svelte.js';
+	import { valueOfWalletV1Stake } from '#lib/state/legacy/v1.svelte.js';
 	import { formatAmount } from '#lib/utils/format.js';
 
 	// LQTY still staked in Liquity V1 earns no voting power or bribes (upstream
 	// V1StakingBanner); it is withdrawn from V1's own frontends
-	const stake = walletV1Stake();
+	const stake = valueOfWalletV1Stake();
 	const amount = $derived(formatAmount(stake.current));
 </script>
 

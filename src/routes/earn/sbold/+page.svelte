@@ -8,7 +8,10 @@
 	import { Button, Tabs, tabPanel, TokenIcon, Alert } from '#lib/components/ui/index.js';
 	import { wallet, sbold } from '#lib/state/index.js';
 	import { isSboldEnabled } from '#lib/state/deployment/deployment.js';
-	import { sboldDepositPreview, sboldRedeemPreview } from '#lib/state/earn/sboldPreviews.svelte.js';
+	import {
+		valueOfSboldDepositPreview,
+		valueOfSboldRedeemPreview
+	} from '#lib/state/earn/sboldPreviews.svelte.js';
 	import {
 		txContext,
 		FlowAction,
@@ -50,8 +53,8 @@
 
 	// Previews follow the amount, one RPC per pause in typing rather than per
 	// keystroke. The last preview stays up while the next one loads.
-	const depositPreview = sboldDepositPreview(() => depositWei);
-	const redeemPreview = sboldRedeemPreview(() => redeemWei);
+	const depositPreview = valueOfSboldDepositPreview(() => depositWei);
+	const redeemPreview = valueOfSboldRedeemPreview(() => redeemWei);
 
 	// Validation
 	// Needs a preview of this very amount, since the flow checks what the vault

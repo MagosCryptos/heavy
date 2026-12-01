@@ -79,15 +79,17 @@ export async function getSboldPosition(account: Address): Promise<SboldPosition 
 	};
 }
 
-/**
- * Preview BOLD deposit to get sBOLD shares
- */
-export async function previewSboldDeposit(boldAmount: bigint): Promise<{
+export interface SboldDepositPreview {
 	boldAmount: bigint; // Input BOLD amount
 	sboldAmount: bigint; // Shares to receive
 	feeAmount: bigint; // Entry fee
 	isFeeNegligible: boolean;
-} | null> {
+}
+
+/**
+ * Preview BOLD deposit to get sBOLD shares
+ */
+export async function previewSboldDeposit(boldAmount: bigint): Promise<SboldDepositPreview | null> {
 	if (!isSboldEnabled() || !SBOLD_ADDRESS || boldAmount === 0n) {
 		return null;
 	}
@@ -120,13 +122,15 @@ export async function previewSboldDeposit(boldAmount: bigint): Promise<{
 	};
 }
 
+export interface SboldRedeemPreview {
+	sboldAmount: bigint; // Input sBOLD shares
+	boldAmount: bigint; // BOLD to receive
+}
+
 /**
  * Preview sBOLD redemption to get BOLD
  */
-export async function previewSboldRedeem(sboldAmount: bigint): Promise<{
-	sboldAmount: bigint; // Input sBOLD shares
-	boldAmount: bigint; // BOLD to receive
-} | null> {
+export async function previewSboldRedeem(sboldAmount: bigint): Promise<SboldRedeemPreview | null> {
 	if (!isSboldEnabled() || !SBOLD_ADDRESS || sboldAmount === 0n) {
 		return null;
 	}

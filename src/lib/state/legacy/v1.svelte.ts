@@ -9,7 +9,7 @@ import { Web3Value } from '#lib/query/index.js';
 export const V1_SP_LQTY_GAIN_THRESHOLD = 1000n * 10n ** 18n;
 
 /** LQTY the wallet has staked in V1 */
-export function walletV1Stake() {
+export function valueOfWalletV1Stake(): Web3Value<bigint> {
 	return new Web3Value({
 		label: 'read V1 LQTY stake',
 		read: readV1Stake,
@@ -18,7 +18,7 @@ export function walletV1Stake() {
 }
 
 /** LQTY the wallet's V1 Stability Pool deposit earned and has not claimed */
-export function walletV1StabilityPoolGain() {
+export function valueOfWalletV1StabilityPoolGain(): Web3Value<bigint> {
 	return new Web3Value({
 		label: 'read V1 Stability Pool LQTY gain',
 		read: readV1StabilityPoolLqtyGain,

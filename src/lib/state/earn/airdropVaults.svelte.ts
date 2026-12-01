@@ -1,7 +1,11 @@
 // The partner vaults with airdrop rewards, listed under the earn table; none
 // when the list isn't configured. Create during component initialisation.
 
-import { fetchAirdropVaults, isAirdropVaultsEnabled } from '#lib/internals/earn/airdropVaults.js';
+import {
+	fetchAirdropVaults,
+	isAirdropVaultsEnabled,
+	type AirdropVault
+} from '#lib/internals/earn/airdropVaults.js';
 import { Web3Value } from '#lib/query/index.js';
 
 /** The partner vaults, from the list configured */
@@ -9,7 +13,7 @@ function readAirdropVaults() {
 	return fetchAirdropVaults();
 }
 
-export function airdropVaultList() {
+export function valueOfAirdropVaultList(): Web3Value<AirdropVault[]> {
 	return new Web3Value({
 		label: 'fetch airdrop vaults',
 		read: readAirdropVaults,

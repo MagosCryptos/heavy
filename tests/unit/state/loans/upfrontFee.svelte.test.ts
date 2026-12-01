@@ -21,9 +21,9 @@ const predictors = vi.hoisted(() => ({
 }));
 vi.mock('#lib/internals/troves/fees.js', () => predictors);
 
-const { predictedUpfrontFee } = await import('#lib/state/loans/upfrontFee.svelte.js');
+const { valueOfPredictedUpfrontFee } = await import('#lib/state/loans/upfrontFee.svelte.js');
 
-type Query = Parameters<typeof predictedUpfrontFee>[0] extends () => infer R ? R : never;
+type Query = Parameters<typeof valueOfPredictedUpfrontFee>[0] extends () => infer R ? R : never;
 
 const settle = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -31,7 +31,7 @@ const state = $state({ query: null as Query });
 
 function create() {
 	return showModel(
-		() => predictedUpfrontFee(() => state.query),
+		() => valueOfPredictedUpfrontFee(() => state.query),
 		(fee) => fee.current
 	);
 }
@@ -42,7 +42,7 @@ beforeEach(() => {
 	for (const predictor of Object.values(predictors)) predictor.mockResolvedValue(E18);
 });
 
-describe('predictedUpfrontFee', () => {
+describe('valueOfPredictedUpfrontFee', () => {
 	it('is nothing, and reads nothing, while the page has no query', async () => {
 		const fee = create();
 		await settle();

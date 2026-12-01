@@ -3,7 +3,7 @@
 // Create during component initialisation.
 
 import { fetchRedeemableTroves } from '#lib/internals/redemption/redeemableTroves.js';
-import type { RedemptionQuote } from '#lib/internals/protocol/rules.js';
+import type { RedeemableTrove, RedemptionQuote } from '#lib/internals/protocol/rules.js';
 import { simulateRedemption } from '#lib/internals/redemption/truncate.js';
 import type { BranchId } from '#lib/types/index.js';
 import { Web3Value } from '#lib/query/index.js';
@@ -49,7 +49,9 @@ export class RedemptionSimulator {
 }
 
 /** The troves of a shut-down branch an urgent redemption can take from; none while no branch is chosen */
-export function redeemableTroves(branchId: () => BranchId | undefined) {
+export function valueOfRedeemableTroves(
+	branchId: () => BranchId | undefined
+): Web3Value<RedeemableTrove[]> {
 	return new Web3Value({
 		label: 'fetch redeemable troves',
 		// The urgent redemption step's troves and floor are worked out from them

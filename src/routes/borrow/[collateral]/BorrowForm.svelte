@@ -19,7 +19,7 @@
 		openBorrowFlow,
 		type OpenBorrowRequest
 	} from '#lib/transactions/index.js';
-	import { predictedUpfrontFee } from '#lib/state/loans/upfrontFee.svelte.js';
+	import { valueOfPredictedUpfrontFee } from '#lib/state/loans/upfrontFee.svelte.js';
 	import { CollateralDeposit, RateChoice } from '#lib/state/loans/openLoan.svelte.js';
 	import { findBranch } from '#lib/state/deployment/deployment.js';
 	import { maxUint256 } from 'viem';
@@ -83,7 +83,7 @@
 	// maxUint256, matching the reference frontend. Debounced so keystrokes
 	// don't spam the RPC, and null whenever a prediction isn't available so it
 	// never blocks submission.
-	const upfrontFee = predictedUpfrontFee(() => {
+	const upfrontFee = valueOfPredictedUpfrontFee(() => {
 		const debt = borrowDebtWei;
 		const fraction = rate.fraction;
 		const bid = branchId;

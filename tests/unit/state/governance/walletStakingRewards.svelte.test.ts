@@ -25,7 +25,7 @@ vi.mock('#lib/state/index.js', () => ({
 const readStakingRewards = vi.hoisted(() => vi.fn());
 vi.mock('#lib/internals/governance/stakingRewards.js', () => ({ readStakingRewards }));
 
-const { walletStakingRewards } =
+const { valueOfWalletStakingRewards } =
 	await import('#lib/state/governance/walletStakingRewards.svelte.js');
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -37,7 +37,7 @@ function deferred() {
 	return { promise, resolve };
 }
 
-describe('walletStakingRewards', () => {
+describe('valueOfWalletStakingRewards', () => {
 	// A $state the wallet's address follows, so that changing it re-runs the read
 	const connected = $state({ address: FIRST as string | undefined });
 
@@ -52,7 +52,7 @@ describe('walletStakingRewards', () => {
 
 	function create() {
 		return showModel(
-			() => walletStakingRewards(),
+			() => valueOfWalletStakingRewards(),
 			(value) => value.current
 		);
 	}

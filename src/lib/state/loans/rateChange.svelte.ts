@@ -28,7 +28,7 @@ import { readDelegateFigures } from './delegateFigures.js';
 import { ccrRestrictionFor } from './positionAssessment.js';
 import { isBelowBatchFloor, isValidInterestRate } from './positionChecks.js';
 import { redemptionRisk } from './redemptionRisk.js';
-import { predictedUpfrontFee } from './upfrontFee.svelte.js';
+import { valueOfPredictedUpfrontFee } from './upfrontFee.svelte.js';
 
 // Leaving a batch at the batch's own rate is free at any time:
 // _removeFromBatch charges the upfront fee only when the new rate differs
@@ -178,7 +178,7 @@ export class RateChangeForm extends LoanTab {
 	readonly cooldown = $derived(rateCooldown(this.trove?.lastInterestRateAdjTime ?? null));
 
 	// null whenever a prediction isn't available, so it never blocks submission
-	readonly upfrontFee = predictedUpfrontFee(() => {
+	readonly upfrontFee = valueOfPredictedUpfrontFee(() => {
 		const current = this.currentRateFraction;
 		// Delegate mode without a pick, or no change worth submitting, has no
 		// fee to quote yet.

@@ -18,7 +18,7 @@ vi.mock('#lib/state/index.js', () => ({
 	safetyMode: { getBranchTotals: () => null }
 }));
 vi.mock('#lib/state/loans/upfrontFee.svelte.js', () => ({
-	predictedUpfrontFee: () => ({ current: null })
+	valueOfPredictedUpfrontFee: () => ({ current: null })
 }));
 
 // The quote the swap would give, set by the test

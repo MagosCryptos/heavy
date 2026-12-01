@@ -13,7 +13,7 @@ import type { ClaimCollateralSurplusRequest } from '#lib/transactions/index.js';
 import { readLoanMode, writeLoanMode, type LoanMode } from '#lib/utils/loanMode.js';
 import { isWethBranch } from '../deployment/deployment.js';
 import { leveragedPosition } from './leverage.js';
-import { collateralSurplus, leverageZapperCanAct } from './loanReads.svelte.js';
+import { valueOfCollateralSurplus, valueOfLeverageZapperCanAct } from './loanReads.svelte.js';
 import {
 	TAB_LABELS,
 	closedStatus as closedStatusOf,
@@ -57,7 +57,7 @@ export class LoanScreen implements LoanContext {
 	readonly #surplusBranch = $derived(
 		this.closedStatus === 'liquidated' && this.trove ? this.trove.collateralIndex : null
 	);
-	readonly surplus = collateralSurplus(() => {
+	readonly surplus = valueOfCollateralSurplus(() => {
 		const account = wallet.address;
 		const branchId = this.#surplusBranch;
 		return account && branchId !== null ? { branchId, account } : null;
@@ -84,7 +84,7 @@ export class LoanScreen implements LoanContext {
 	// receiver. Until the read lands, or if it fails, the flag stands in.
 	// Keyed by the trove's ids: the trove, a new object at every read of its
 	// figures, is the same trove, and is not asked again
-	readonly #canLever = leverageZapperCanAct(() => {
+	readonly #canLever = valueOfLeverageZapperCanAct(() => {
 		const trove = this.trove;
 		return trove && !this.closedStatus
 			? { branchId: trove.collateralIndex, troveId: trove.troveId }

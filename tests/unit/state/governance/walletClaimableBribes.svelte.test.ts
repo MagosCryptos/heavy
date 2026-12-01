@@ -33,10 +33,10 @@ vi.mock('#lib/state/index.js', () => ({
 const scanBribes = vi.hoisted(() => vi.fn());
 vi.mock('#lib/state/governance/bribeScan.js', () => ({ scanBribes }));
 
-const { walletClaimableBribes } =
+const { valueOfWalletClaimableBribes } =
 	await import('#lib/state/governance/walletClaimableBribes.svelte.js');
 
-describe('walletClaimableBribes', () => {
+describe('valueOfWalletClaimableBribes', () => {
 	// A $state the wallet's address follows, so that changing it scans again
 	const connected = $state({ address: FIRST as string | undefined });
 	const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
@@ -50,7 +50,7 @@ describe('walletClaimableBribes', () => {
 
 	afterEach(() => vi.useRealTimers());
 
-	const create = () => showModel(walletClaimableBribes, (bribes) => bribes.current);
+	const create = () => showModel(valueOfWalletClaimableBribes, (bribes) => bribes.current);
 
 	it('scans for the account and the epoch on screen, over the initiatives that take bribes', async () => {
 		const bribes = create();
