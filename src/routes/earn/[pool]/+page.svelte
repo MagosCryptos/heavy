@@ -14,20 +14,7 @@
 	import { EarnPositionsError } from '#lib/components/earn/index.js';
 	import { Button, Tabs, tabPanel, Checkbox, Alert } from '#lib/components/ui/index.js';
 	import { wallet, positions, liquityStats, pools } from '#lib/state/index.js';
-	import {
-		txContext,
-		FlowAction,
-		earnDepositFlow,
-		earnWithdrawFlow,
-		earnClaimFlow,
-		earnClaimCollFlow,
-		earnCompoundFlow,
-		type EarnDepositRequest,
-		type EarnWithdrawRequest,
-		type EarnClaimRequest,
-		type EarnClaimCollRequest,
-		type EarnCompoundRequest
-	} from '#lib/state/transactions/index.js';
+	import { startFlow, FlowAction } from '#lib/state/transactions/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { withdrawalClaim } from '#lib/state/earn/poolWithdrawal.js';
 	import { findBranch } from '#lib/state/deployment/deployment.js';
@@ -129,17 +116,19 @@
 		if (!account || !isValidDeposit || depositWei === null) return;
 
 		await submit.run('deposit', async () => {
-			const request: EarnDepositRequest = {
-				flowId: 'earnDeposit',
-				account,
-				branchId,
-				amount: depositWei
-			};
-			await txContext.startFlow(request, earnDepositFlow, {
-				onSuccess: () => {
-					depositAmount = '';
+			await startFlow(
+				{
+					flowId: 'earnDeposit',
+					account,
+					branchId,
+					amount: depositWei
+				},
+				{
+					onSuccess: () => {
+						depositAmount = '';
+					}
 				}
-			});
+			);
 		});
 	}
 
@@ -148,19 +137,21 @@
 		if (!account || !isValidWithdraw) return;
 
 		await submit.run('withdraw', async () => {
-			const request: EarnWithdrawRequest = {
-				flowId: 'earnWithdraw',
-				account,
-				branchId,
-				amount: withdrawWei,
-				claimRewards: effectiveClaimRewards
-			};
-			await txContext.startFlow(request, earnWithdrawFlow, {
-				onSuccess: () => {
-					withdrawAmount = '';
-					claimRewardsChecked = true;
+			await startFlow(
+				{
+					flowId: 'earnWithdraw',
+					account,
+					branchId,
+					amount: withdrawWei,
+					claimRewards: effectiveClaimRewards
+				},
+				{
+					onSuccess: () => {
+						withdrawAmount = '';
+						claimRewardsChecked = true;
+					}
 				}
-			});
+			);
 		});
 	}
 
@@ -178,22 +169,20 @@
 			if ((userPosition?.initialDeposit ?? 0n) > 0n) {
 				// Still a recorded depositor: withdrawFromSP(0, true) claims coll
 				// + yield gains.
-				const request: EarnClaimRequest = {
+				await startFlow({
 					flowId: 'earnClaim',
 					account,
 					branchId
-				};
-				await txContext.startFlow(request, earnClaimFlow);
+				});
 			} else {
 				// No recorded deposit: the rewards are stashed collateral from a
 				// prior full exit; withdrawFromSP would revert _requireUserHasDeposit,
 				// so recover via claimAllCollGains().
-				const request: EarnClaimCollRequest = {
+				await startFlow({
 					flowId: 'earnClaimColl',
 					account,
 					branchId
-				};
-				await txContext.startFlow(request, earnClaimCollFlow);
+				});
 			}
 		});
 	}
@@ -203,12 +192,11 @@
 		if (!account || !hasYield) return;
 
 		await submit.run('compound', async () => {
-			const request: EarnCompoundRequest = {
+			await startFlow({
 				flowId: 'earnCompound',
 				account,
 				branchId
-			};
-			await txContext.startFlow(request, earnCompoundFlow);
+			});
 		});
 	}
 </script>

@@ -15,8 +15,23 @@ type StartFlowCall = readonly [
 /** `call` is a startFlow mock's recorded arguments: `mockStartFlow.mock.calls[0]` */
 export async function landFlow(call: readonly unknown[] | undefined): Promise<void> {
 	if (!call) throw new Error('No flow was started');
-	const [, definition, options] = call as unknown as StartFlowCall;
+	let [request, definition, options] = call as unknown as StartFlowCall;
 	const { invalidate } = await import('#lib/web3state/invalidation.js');
+	// Started by its request alone (`startFlow(request, options)`): the flow is the one named for it
+	if (definition && !('getSteps' in definition)) {
+		const flows = (await import('#lib/internals/flows/index.js')) as unknown as Record<
+			string,
+			{ invalidates?: readonly DataTag[] }
+		>;
+		options = definition as StartFlowCall[2];
+		definition = flows[`${request.flowId}Flow`];
+	} else if (!definition) {
+		const flows = (await import('#lib/internals/flows/index.js')) as unknown as Record<
+			string,
+			{ invalidates?: readonly DataTag[] }
+		>;
+		definition = flows[`${request.flowId}Flow`];
+	}
 	if (!definition?.invalidates) throw new Error('The flow started names no invalidates');
 	const refreshed = invalidate(definition.invalidates);
 	await options?.onSuccess?.(refreshed);

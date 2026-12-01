@@ -123,7 +123,8 @@ beforeEach(() => {
 
 	vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-		txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
+		startFlow: mockStartFlow,
+		txContext: { isOpen: false, flow: null }
 	}));
 });
 
