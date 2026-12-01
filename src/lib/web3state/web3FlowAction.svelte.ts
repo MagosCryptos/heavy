@@ -8,7 +8,7 @@
 
 import { config } from './config.js';
 
-export class FlowAction {
+export class Web3FlowAction {
 	/** A start is running, wallet prompts included: disable the submit button */
 	isSubmitting = $state(false);
 	/** Why the last start failed, for the page's alert; null when it worked or hasn't run */

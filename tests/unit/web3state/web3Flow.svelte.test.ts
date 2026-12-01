@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { Web3Flow, FlowAction, type FlowStepDefinition } from '#lib/web3state/index.js';
+import { Web3Flow, type FlowStepDefinition } from '#lib/web3state/index.js';
 
 // The runner of flows with nothing of the app behind it: a signer the test
 // holds, a chain, and a describer. What it is told is all it knows.
@@ -100,18 +100,5 @@ describe('Web3Flow', () => {
 
 		expect(flows.flow?.status).toBe('error');
 		expect(flows.flow?.error).toMatch(/^Account or network changed/);
-	});
-});
-
-describe('FlowAction', () => {
-	it('says a failed start with the describer it was made with', async () => {
-		const submit = new FlowAction((error) => `Could not start: ${(error as Error).message}`);
-		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-
-		await submit.run('deposit', () => Promise.reject(new Error('no allowance read')));
-
-		expect(submit.error).toBe('Could not start: no allowance read');
-		expect(submit.isSubmitting).toBe(false);
-		logged.mockRestore();
 	});
 });

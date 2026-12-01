@@ -26,7 +26,7 @@ export type {
 	FlowStepState,
 	Web3FlowOptions
 } from './web3Flow.svelte.js';
-export { FlowAction } from './flowAction.svelte.js';
+export { Web3FlowAction } from './web3FlowAction.svelte.js';
 export { everyBlock } from './blockClock.js';
 export { chainMoved, sharedRequest } from './calls.js';
 export { getBalance, readContract, readContracts, simulateRead } from './chain.js';
