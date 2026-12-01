@@ -1,27 +1,71 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { configure, Web3Flow, type Web3FlowStepOptions } from '#lib/web3state/index.js';
+import { getTransactionReceipt, waitForTransactionReceipt } from '@wagmi/core';
+import {
+	configure,
+	TermsMovedError,
+	Web3Flow,
+	type Deferral,
+	type Web3FlowSettings,
+	type Web3FlowStepOptions
+} from '#lib/web3state/index.js';
+import { onDrop, onInvalidate } from '#lib/web3state/invalidation.js';
 
 // One flow with nothing of the app behind it: a signer the test holds, a
-// chain, and a describer. What the layer is told is all it knows.
+// chain, a describer, and the block clock's beat by hand. What the layer is
+// told (`configure({ flows })`) is all it knows. The same behaviour is tested
+// through the app's flow context in tests/integration/flowContext-*.test.ts.
+
+const beats = vi.hoisted(() => new Set<() => void>());
 
 vi.mock('@wagmi/core', () => ({
-	waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success', logs: [] }),
-	getTransactionReceipt: vi.fn().mockRejectedValue(new Error('receipt not found')),
+	waitForTransactionReceipt: vi.fn(),
+	getTransactionReceipt: vi.fn(),
 	getBlockNumber: vi.fn().mockResolvedValue(0n)
+}));
+vi.mock('#lib/web3state/blockClock.js', () => ({
+	everyBlock: (tick: () => void) => {
+		beats.add(tick);
+		return () => beats.delete(tick);
+	}
 }));
 
 const ALICE = '0x00000000000000000000000000000000000a11ce' as const;
 const BOB = '0x0000000000000000000000000000000000000b0b' as const;
+const HASH = `0x${'1'.repeat(64)}` as const;
+const OTHER_HASH = `0x${'2'.repeat(64)}` as const;
+const REQUEST = `0x${'a'.repeat(64)}` as const;
+
+const mined = (status: 'success' | 'reverted' = 'success', hash: `0x${string}` = HASH) => ({
+	status,
+	logs: [],
+	from: ALICE,
+	transactionHash: hash
+});
+
+/** A promise settled by hand */
+function held<T>() {
+	let resolve!: (value: T) => void;
+	let reject!: (thrown: unknown) => void;
+	const promise = new Promise<T>((yes, no) => {
+		resolve = yes;
+		reject = no;
+	});
+	return { promise, resolve, reject };
+}
 
 const signer = { account: ALICE as `0x${string}` | null, chainId: 1 };
 const watching = new Set<() => void>();
-let waiting = 0;
+const signerChanges = () => [...watching].forEach((changed) => changed());
+const aBlockPasses = async () => {
+	[...beats].forEach((tick) => tick());
+	await Promise.resolve();
+	await Promise.resolve();
+};
 
-beforeEach(() => {
-	signer.account = ALICE;
-	signer.chainId = 1;
-	watching.clear();
-	waiting = 0;
+let waiting: () => Promise<number>;
+let minedNotes: [string, string][];
+
+function tell(more: Partial<Web3FlowSettings> = {}) {
 	configure({
 		flows: {
 			wagmi: {} as never,
@@ -34,22 +78,40 @@ beforeEach(() => {
 				}
 			},
 			chain: { id: 1, name: 'Ethereum' },
-			describe: (error) => `Said: ${(error as Error).message}`,
+			describe: (error) => `Said: ${error instanceof Error ? error.message : String(error)}`,
 			describeStart: (error) => `Could not start: ${(error as Error).message}`,
-			waiting: { count: async () => waiting }
+			waiting: {
+				count: () => waiting(),
+				mined: (account, hash) => minedNotes.push([account, hash])
+			},
+			...more
 		}
 	});
+}
+
+beforeEach(() => {
+	signer.account = ALICE;
+	signer.chainId = 1;
+	watching.clear();
+	beats.clear();
+	waiting = async () => 0;
+	minedNotes = [];
+	vi.mocked(waitForTransactionReceipt)
+		.mockReset()
+		.mockResolvedValue(mined() as never);
+	vi.mocked(getTransactionReceipt).mockReset().mockRejectedValue(new Error('receipt not found'));
+	tell();
 });
 
-const step = (id: string, send = vi.fn().mockResolvedValue('0xabc')): Web3FlowStepOptions => ({
-	id,
-	label: id,
-	send
-});
+const step = (
+	id: string,
+	send: ReturnType<typeof vi.fn> = vi.fn().mockResolvedValue(HASH),
+	more: Partial<Web3FlowStepOptions> = {}
+) => ({ id, label: id, send, ...more }) as Web3FlowStepOptions & { send: ReturnType<typeof vi.fn> };
 
 function flowOf(
 	steps: Web3FlowStepOptions[],
-	more: { review?: boolean; onSuccess?: () => void } = {}
+	more: Partial<ConstructorParameters<typeof Web3Flow>[0]> = {}
 ) {
 	return new Web3Flow({
 		label: 'Deposit',
@@ -60,38 +122,228 @@ function flowOf(
 	});
 }
 
-describe('Web3Flow', () => {
-	it('sends each step in turn, and is done', async () => {
-		const approve = step('approve');
-		const deposit = step('deposit');
-		const onSuccess = vi.fn();
-		const flow = flowOf([approve, deposit], { onSuccess });
+/** What a value that names `loans` registers, one that names `earn`, and one that names no tag */
+function readers() {
+	const loans = vi.fn();
+	const earn = vi.fn();
+	const any = vi.fn();
+	const stops = [
+		onInvalidate('loans', loans),
+		onInvalidate('earn', earn),
+		onInvalidate(undefined, any)
+	];
+	return { loans, earn, any, stop: () => stops.forEach((stop) => stop()) };
+}
+
+describe('Web3Flow: its steps in turn', () => {
+	it('sends each step once, in order, and is done', async () => {
+		const order: string[] = [];
+		const approve = step(
+			'approve',
+			vi.fn(async () => (order.push('approve'), HASH))
+		);
+		const deposit = step(
+			'deposit',
+			vi.fn(async () => (order.push('deposit'), HASH))
+		);
+		const flow = flowOf([approve, deposit]);
 
 		expect(await flow.run()).toBe(true);
+
+		expect(order).toEqual(['approve', 'deposit']);
+		expect(flow.status).toBe('success');
+		expect(flow.label).toBe('Deposit');
+		expect(flow.steps.map((s) => [s.id, s.status, s.hash])).toEqual([
+			['approve', 'success', HASH],
+			['deposit', 'success', HASH]
+		]);
+	});
+
+	it('sends no later step once one fails, and says the failure as it was told to', async () => {
+		const approve = step('approve', vi.fn().mockRejectedValue(new Error('User rejected')));
+		const deposit = step('deposit');
+		const flow = flowOf([approve, deposit]);
+
+		expect(await flow.run()).toBe(false);
+
+		expect(deposit.send).not.toHaveBeenCalled();
+		expect(flow.status).toBe('error');
+		expect(flow.error).toBe('Said: User rejected');
+		expect(flow.currentStep?.error).toEqual({ name: 'Error', message: 'Said: User rejected' });
+		expect(flow.spent).toBe(false);
+	});
+
+	it('names a failure that is no Error "Error"', async () => {
+		const flow = flowOf([step('deposit', vi.fn().mockRejectedValue('a string'))]);
+
+		await flow.run();
+
+		expect(flow.currentStep?.error).toEqual({ name: 'Error', message: 'Said: a string' });
+	});
+
+	it('fails when a step is mined and reverted, and sends it anew on retry', async () => {
+		vi.mocked(waitForTransactionReceipt).mockResolvedValueOnce(mined('reverted') as never);
+		const deposit = step('deposit');
+		const flow = flowOf([deposit]);
+
+		expect(await flow.run()).toBe(false);
+		expect(flow.error).toBe('Said: Transaction reverted on-chain');
+
+		// What it finds of the transaction it sent: mined, reverted
+		vi.mocked(getTransactionReceipt).mockResolvedValueOnce(mined('reverted') as never);
+		await flow.retry();
+
+		expect(deposit.send).toHaveBeenCalledTimes(2);
+		expect(flow.status).toBe('success');
+	});
+
+	it('waits again for a step whose receipt it lost track of, and never sends it twice', async () => {
+		vi.mocked(waitForTransactionReceipt).mockRejectedValueOnce(new Error('timeout'));
+		const approve = step('approve');
+		const deposit = step('deposit');
+		const flow = flowOf([approve, deposit]);
+
+		expect(await flow.run()).toBe(false);
+		expect(flow.currentStep?.id).toBe('approve');
+		expect(flow.currentStep?.unmined).toBe(true);
+		// It may still be mined: letting go of the flow now loses track of it
+		expect(flow.inFlight).toBe(true);
+
+		await flow.retry();
 
 		expect(approve.send).toHaveBeenCalledTimes(1);
 		expect(deposit.send).toHaveBeenCalledTimes(1);
 		expect(flow.status).toBe('success');
-		expect(flow.steps.map((s) => s.status)).toEqual(['success', 'success']);
-		expect(onSuccess).toHaveBeenCalledTimes(1);
+		expect(flow.inFlight).toBe(false);
 	});
 
+	it('takes a failed flow up at the step that failed', async () => {
+		const approve = step('approve');
+		const deposit = step(
+			'deposit',
+			vi.fn().mockRejectedValueOnce(new Error('rejected')).mockResolvedValue(OTHER_HASH)
+		);
+		const flow = flowOf([approve, deposit]);
+		await flow.run();
+		vi.mocked(waitForTransactionReceipt).mockClear();
+
+		await flow.retry();
+
+		expect(flow.status).toBe('success');
+		expect(flow.error).toBeUndefined();
+		expect(flow.steps[1]!.error).toBeUndefined();
+		// The step before is neither sent nor waited for again
+		expect(approve.send).toHaveBeenCalledTimes(1);
+		expect(vi.mocked(waitForTransactionReceipt).mock.calls.map((call) => call[1].hash)).toEqual([
+			OTHER_HASH
+		]);
+	});
+
+	it('does nothing on retry for a flow that has not failed', async () => {
+		const deposit = step('deposit');
+		const flow = flowOf([deposit]);
+		await flow.run();
+
+		await flow.retry();
+
+		expect(deposit.send).toHaveBeenCalledTimes(1);
+		expect(flow.status).toBe('success');
+	});
+
+	it('is in flight from the wallet prompt until the transaction is mined', async () => {
+		const answer = held<`0x${string}`>();
+		const receipt = held<ReturnType<typeof mined>>();
+		vi.mocked(waitForTransactionReceipt).mockReturnValueOnce(receipt.promise as never);
+		const flow = flowOf([
+			step(
+				'deposit',
+				vi.fn(() => answer.promise)
+			)
+		]);
+
+		const run = flow.run();
+		await vi.waitFor(() => expect(flow.status).toBe('pending'));
+		expect(flow.inFlight).toBe(true);
+		expect(flow.isMining).toBe(false);
+
+		answer.resolve(HASH);
+		await vi.waitFor(() => expect(flow.isMining).toBe(true));
+		expect(flow.inFlight).toBe(true);
+
+		receipt.resolve(mined());
+		await run;
+		expect(flow.inFlight).toBe(false);
+		expect(flow.isMining).toBe(false);
+	});
+});
+
+describe('Web3Flow: being built', () => {
 	it('is spent, and rejects, when its steps cannot be built', async () => {
-		const flow = new Web3Flow({
-			label: 'Deposit',
-			account: ALICE,
-			steps: () => Promise.reject(new Error('no allowance read')),
-			invalidates: []
-		});
+		const flow = flowOf([], { steps: () => Promise.reject(new Error('no allowance read')) });
 
 		await expect(flow.build()).rejects.toThrow('no allowance read');
 
 		expect(flow.status).toBe('error');
 		expect(flow.spent).toBe(true);
 		expect(flow.error).toBe('Could not start: no allowance read');
+		expect(watching.size).toBe(0);
+		// Spent: there is nothing a retry could take up
+		await flow.retry();
+		expect(flow.status).toBe('error');
 	});
 
-	it('refuses a step when the wallet is no longer the account it was made for', async () => {
+	it('asks once how the account’s wallet answers, and fails the build when that can’t be read', async () => {
+		const deferralFor = vi.fn().mockResolvedValue(undefined);
+		tell({ deferralFor });
+		const flow = flowOf([step('deposit')]);
+		await flow.run();
+		expect(deferralFor.mock.calls).toEqual([[ALICE]]);
+		expect(flow.deferred).toBe(false);
+
+		tell({ deferralFor: () => Promise.reject(new Error('code not read')) });
+		const second = flowOf([step('deposit')]);
+		await expect(second.build()).rejects.toThrow('code not read');
+		expect(second.spent).toBe(true);
+	});
+
+	it('holds nothing back when the waiting transactions cannot be counted', async () => {
+		waiting = () => Promise.reject(new Error('rpc down'));
+		const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const deposit = step('deposit');
+		const flow = flowOf([deposit]);
+
+		expect(await flow.run()).toBe(true);
+
+		expect(deposit.send).toHaveBeenCalledTimes(1);
+		warned.mockRestore();
+	});
+
+	it('takes no steps, and sends nothing, when it is stopped while it is built', async () => {
+		const building = held<Web3FlowStepOptions[]>();
+		const deposit = step('deposit');
+		const flow = flowOf([], { steps: () => building.promise });
+
+		const built = flow.build();
+		flow.stop();
+		building.resolve([deposit]);
+		await built;
+
+		expect(flow.status).toBe('stopped');
+		expect(flow.steps).toEqual([]);
+		expect(await flow.run()).toBe(false);
+		expect(deposit.send).not.toHaveBeenCalled();
+	});
+
+	it('cannot be made before the layer is told who signs', () => {
+		configure({ flows: null });
+
+		expect(() => flowOf([step('deposit')]).confirm()).not.toThrow();
+		return expect(flowOf([step('deposit')]).build()).rejects.toThrow(/configure\(\{ flows \}\)/);
+	});
+});
+
+describe('Web3Flow: the signer it was made for', () => {
+	it('refuses a step when the wallet is another account', async () => {
 		const deposit = step('deposit');
 		const flow = flowOf([deposit]);
 		await flow.build();
@@ -115,24 +367,115 @@ describe('Web3Flow', () => {
 		expect(flow.error).toBe('Said: Wrong network: switch the wallet to Ethereum to continue.');
 	});
 
-	it('takes a failed flow up from the step that failed, and sends no step twice', async () => {
-		const approve = step('approve');
-		const deposit = step(
-			'deposit',
-			vi.fn().mockRejectedValueOnce(new Error('rejected')).mockResolvedValue('0xdef')
-		);
-		const flow = flowOf([approve, deposit]);
+	it('refuses a step once the wallet is disconnected', async () => {
+		signer.account = null;
+		const deposit = step('deposit');
+		const flow = flowOf([deposit]);
 
-		expect(await flow.run()).toBe(false);
-		expect(flow.currentStep?.id).toBe('deposit');
-		await flow.retry();
+		await flow.run();
 
-		expect(flow.status).toBe('success');
-		expect(approve.send).toHaveBeenCalledTimes(1);
-		expect(deposit.send).toHaveBeenCalledTimes(2);
+		expect(deposit.send).not.toHaveBeenCalled();
+		expect(flow.error).toMatch(/^Said: Wallet disconnected/);
 	});
 
-	it('waits on its review until it is confirmed', async () => {
+	it('sends again for the account it was made for, once the wallet is back on it', async () => {
+		const deposit = step('deposit');
+		const flow = flowOf([deposit]);
+		signer.account = BOB;
+		await flow.run();
+
+		signer.account = ALICE;
+		await flow.retry();
+
+		expect(deposit.send).toHaveBeenCalledTimes(1);
+		expect(flow.status).toBe('success');
+	});
+
+	it('fails a running flow at once, with the reason, when the signer changes under it', async () => {
+		const answer = held<`0x${string}`>();
+		const deposit = step(
+			'deposit',
+			vi.fn(() => answer.promise)
+		);
+		const second = step('second');
+		const flow = flowOf([deposit, second]);
+
+		const run = flow.run();
+		await vi.waitFor(() => expect(deposit.send).toHaveBeenCalled());
+		signerChanges();
+
+		expect(flow.status).toBe('error');
+		expect(flow.error).toMatch(/^Account or network changed/);
+		expect(flow.currentStep?.error?.name).toBe('ContextChanged');
+
+		// The wallet answers after all: the transaction is on its way, so its
+		// hash is kept, and nothing more is sent or waited for
+		answer.resolve(HASH);
+		expect(await run).toBe(false);
+		expect(flow.currentStep?.hash).toBe(HASH);
+		expect(flow.status).toBe('error');
+		expect(flow.error).toMatch(/^Account or network changed/);
+		expect(second.send).not.toHaveBeenCalled();
+		expect(waitForTransactionReceipt).not.toHaveBeenCalled();
+	});
+
+	it('watches the signer only while it can still send', async () => {
+		const prompt = held<void>();
+		const deposit = step(
+			'deposit',
+			vi
+				.fn()
+				.mockImplementationOnce(async () => {
+					await prompt.promise;
+					throw new Error('rejected');
+				})
+				.mockResolvedValue(HASH)
+		);
+		const flow = flowOf([deposit]);
+
+		const run = flow.run();
+		await vi.waitFor(() => expect(deposit.send).toHaveBeenCalled());
+		expect(watching.size).toBe(1);
+		prompt.resolve();
+		await run;
+		// Failed: nothing is sent until a retry, which watches again
+		expect(flow.status).toBe('error');
+		expect(watching.size).toBe(0);
+
+		await flow.retry();
+		expect(flow.status).toBe('success');
+		expect(watching.size).toBe(0);
+	});
+	it('keeps watching the signer for a retry when the run before it ends late', async () => {
+		const first = held<`0x${string}`>();
+		const second = held<`0x${string}`>();
+		const deposit = step(
+			'deposit',
+			vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+		);
+		const flow = flowOf([deposit]);
+		const run = flow.run();
+		await vi.waitFor(() => expect(deposit.send).toHaveBeenCalledTimes(1));
+		signerChanges();
+		expect(watching.size).toBe(0);
+
+		const retry = flow.retry();
+		await vi.waitFor(() => expect(deposit.send).toHaveBeenCalledTimes(2));
+		expect(watching.size).toBe(1);
+		// The first prompt is answered only now: its run is over, and must not
+		// end the watch the retry began
+		first.resolve(HASH);
+		expect(await run).toBe(false);
+		expect(watching.size).toBe(1);
+
+		second.resolve(OTHER_HASH);
+		await retry;
+		expect(flow.status).toBe('success');
+	});
+});
+
+describe('Web3Flow: a summary to confirm first', () => {
+	it('waits on its review, sends nothing, until it is confirmed', async () => {
 		const deposit = step('deposit');
 		const flow = flowOf([deposit], { review: true });
 
@@ -142,66 +485,446 @@ describe('Web3Flow', () => {
 		flow.confirm();
 
 		expect(await run).toBe(true);
+		expect(deposit.send).toHaveBeenCalledTimes(1);
 	});
 
-	it('is held while the account has transactions waiting, and sends on confirm', async () => {
-		waiting = 2;
+	it('sends nothing when it is stopped on its review', async () => {
 		const deposit = step('deposit');
-		const flow = flowOf([deposit]);
+		const flow = flowOf([deposit], { review: true });
+		const run = flow.run();
+		await vi.waitFor(() => expect(flow.status).toBe('review'));
 
+		flow.stop();
+
+		expect(await run).toBe(false);
+		expect(flow.status).toBe('stopped');
+		flow.confirm();
+		expect(deposit.send).not.toHaveBeenCalled();
+	});
+
+	it('stops on its review when the signer changes: the summary was the account before’s', async () => {
+		const deposit = step('deposit');
+		const flow = flowOf([deposit], { review: true });
+		const run = flow.run();
+		await vi.waitFor(() => expect(flow.status).toBe('review'));
+
+		signerChanges();
+
+		expect(await run).toBe(false);
+		expect(flow.status).toBe('stopped');
+		expect(watching.size).toBe(0);
+	});
+});
+
+describe('Web3Flow: held behind the account’s waiting transactions', () => {
+	async function heldFlow(steps: Web3FlowStepOptions[], more: { review?: boolean } = {}) {
+		const flow = flowOf(steps, more);
 		const run = flow.run();
 		await vi.waitFor(() => expect(flow.status).toBe('held'));
+		return { flow, run };
+	}
+
+	it('is held, with their count, and sends on confirm', async () => {
+		waiting = async () => 2;
+		const deposit = step('deposit');
+		const { flow, run } = await heldFlow([deposit]);
+
 		expect(flow.waiting).toBe(2);
+		expect(deposit.send).not.toHaveBeenCalled();
+		flow.confirm();
+
+		expect(await run).toBe(true);
+		// Sent anyway: the count is no longer watched
+		expect(beats.size).toBe(0);
+	});
+
+	it('goes on to its review once sent anyway, and sends on that confirm', async () => {
+		waiting = async () => 1;
+		const deposit = step('deposit');
+		const { flow, run } = await heldFlow([deposit], { review: true });
+
+		flow.confirm();
+		await vi.waitFor(() => expect(flow.status).toBe('review'));
 		expect(deposit.send).not.toHaveBeenCalled();
 		flow.confirm();
 
 		expect(await run).toBe(true);
 	});
 
-	it('stops a held flow when the signer changes, and watches it no longer', async () => {
-		waiting = 1;
-		const deposit = step('deposit');
-		const flow = flowOf([deposit]);
-		const run = flow.run();
-		await vi.waitFor(() => expect(flow.status).toBe('held'));
+	it('counts again once a block, and shows the latest count', async () => {
+		waiting = async () => 3;
+		const { flow } = await heldFlow([step('deposit')]);
 
-		for (const changed of [...watching]) changed();
+		waiting = async () => 2;
+		await aBlockPasses();
 
-		expect(await run).toBe(false);
-		expect(flow.status).toBe('stopped');
-		expect(watching.size).toBe(0);
-		expect(deposit.send).not.toHaveBeenCalled();
+		expect(flow.status).toBe('held');
+		expect(flow.waiting).toBe(2);
 	});
 
-	it('fails a running flow, with the reason, when the signer changes under it', async () => {
-		// The wallet never answers
-		const deposit = step('deposit', vi.fn().mockReturnValue(new Promise(() => {})));
-		const flow = flowOf([deposit]);
+	it('ends spent once they have landed, and has everything read again', async () => {
+		waiting = async () => 1;
+		const deposit = step('deposit');
+		const reads = readers();
+		const { flow, run } = await heldFlow([deposit]);
 
-		void flow.run();
-		await vi.waitFor(() => expect(deposit.send).toHaveBeenCalled());
-		for (const changed of [...watching]) changed();
+		waiting = async () => 0;
+		await aBlockPasses();
 
+		expect(await run).toBe(false);
 		expect(flow.status).toBe('error');
-		expect(flow.error).toMatch(/^Account or network changed/);
+		expect(flow.spent).toBe(true);
+		expect(flow.error).toMatch(/has been mined\. Start again/);
+		// Nothing says what they changed: what names a tag is read again too
+		expect(reads.any).toHaveBeenCalledTimes(1);
+		expect(reads.loans).toHaveBeenCalledTimes(1);
+		expect(beats.size).toBe(0);
+		expect(watching.size).toBe(0);
+		flow.confirm();
+		await flow.retry();
+		expect(deposit.send).not.toHaveBeenCalled();
+		reads.stop();
 	});
 
-	it('asks the wallet for nothing more once it is stopped', async () => {
-		let answer!: (hash: `0x${string}`) => void;
-		const approve = step(
-			'approve',
-			vi.fn().mockReturnValue(new Promise((resolve) => (answer = resolve)))
-		);
-		const deposit = step('deposit');
-		const flow = flowOf([approve, deposit]);
+	it('keeps holding when a recount fails', async () => {
+		waiting = async () => 1;
+		const { flow } = await heldFlow([step('deposit')]);
 
-		const run = flow.run();
-		await vi.waitFor(() => expect(approve.send).toHaveBeenCalled());
+		waiting = () => Promise.reject(new Error('rpc down'));
+		await aBlockPasses();
+
+		expect(flow.status).toBe('held');
+		expect(flow.waiting).toBe(1);
+	});
+
+	it('lets a recount that lands after it was sent anyway change nothing', async () => {
+		waiting = async () => 1;
+		const answer = held<`0x${string}`>();
+		const { flow } = await heldFlow([
+			step(
+				'deposit',
+				vi.fn(() => answer.promise)
+			)
+		]);
+		const recount = held<number>();
+		waiting = () => recount.promise;
+		[...beats].forEach((tick) => tick());
+
+		flow.confirm();
+		await vi.waitFor(() => expect(flow.status).toBe('pending'));
+		recount.resolve(0);
+		await Promise.resolve();
+		await Promise.resolve();
+
+		expect(flow.status).toBe('pending');
+		expect(flow.spent).toBe(false);
+	});
+
+	it('sends nothing, and counts no more, once it is stopped while held', async () => {
+		waiting = async () => 1;
+		const deposit = step('deposit');
+		const { flow, run } = await heldFlow([deposit]);
+
 		flow.stop();
-		answer('0xabc');
 
 		expect(await run).toBe(false);
 		expect(flow.status).toBe('stopped');
+		expect(beats.size).toBe(0);
 		expect(deposit.send).not.toHaveBeenCalled();
+	});
+
+	it('is never held when the layer is told of no way to count', async () => {
+		tell({ waiting: undefined });
+		const deposit = step('deposit');
+
+		expect(await flowOf([deposit]).run()).toBe(true);
+	});
+});
+
+describe('Web3Flow: what follows its success', () => {
+	it('runs the callback once, when the flow succeeds through a retry too', async () => {
+		const onSuccess = vi.fn();
+		const deposit = step(
+			'deposit',
+			vi.fn().mockRejectedValueOnce(new Error('rejected')).mockResolvedValue(HASH)
+		);
+		const flow = flowOf([deposit], { onSuccess });
+
+		await flow.run();
+		expect(onSuccess).not.toHaveBeenCalled();
+		await flow.retry();
+
+		expect(onSuccess).toHaveBeenCalledTimes(1);
+	});
+
+	it('hands the callback a promise that settles once the reads that followed have', async () => {
+		const read = held<void>();
+		const stop = onInvalidate(undefined, () => read.promise);
+		let settled = false;
+		const flow = flowOf([step('deposit')], {
+			onSuccess: (refreshed) => void refreshed.then(() => (settled = true))
+		});
+
+		await flow.run();
+		await Promise.resolve();
+		expect(settled).toBe(false);
+		read.resolve();
+		await vi.waitFor(() => expect(settled).toBe(true));
+		stop();
+	});
+
+	it('stays done when the callback throws, or rejects', async () => {
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const thrown = flowOf([step('deposit')], {
+			onSuccess: () => {
+				throw new Error('form gone');
+			}
+		});
+		const rejected = flowOf([step('deposit')], {
+			onSuccess: () => Promise.reject(new Error('form gone'))
+		});
+
+		expect(await thrown.run()).toBe(true);
+		expect(await rejected.run()).toBe(true);
+		expect(thrown.status).toBe('success');
+		logged.mockRestore();
+	});
+
+	it('never runs the callback for a flow stopped before its transaction was mined', async () => {
+		const receipt = held<ReturnType<typeof mined>>();
+		vi.mocked(waitForTransactionReceipt).mockReturnValueOnce(receipt.promise as never);
+		const onSuccess = vi.fn();
+		const reads = readers();
+		const flow = flowOf([step('deposit')], { onSuccess, invalidates: ['loans'] });
+
+		const run = flow.run();
+		await vi.waitFor(() => expect(flow.isMining).toBe(true));
+		flow.stop();
+		receipt.resolve(mined());
+
+		expect(await run).toBe(false);
+		expect(flow.status).toBe('stopped');
+		expect(onSuccess).not.toHaveBeenCalled();
+		// It was mined all the same: what it changed is read again
+		expect(reads.loans).toHaveBeenCalledTimes(1);
+		reads.stop();
+	});
+});
+
+describe('Web3Flow: the reads that follow each step', () => {
+	it('has what the flow names read again as each step is mined, unless the step names its own', async () => {
+		const reads = readers();
+		const approve = step('approve', undefined, { invalidates: [] });
+		const deposit = step('deposit');
+		const receipt = held<ReturnType<typeof mined>>();
+		vi.mocked(waitForTransactionReceipt)
+			.mockResolvedValueOnce(mined() as never)
+			.mockReturnValueOnce(receipt.promise as never);
+		const flow = flowOf([approve, deposit], { invalidates: ['loans'] });
+
+		const run = flow.run();
+		await vi.waitFor(() => expect(deposit.send).toHaveBeenCalled());
+		// The approval names nothing: only what names no tag was read again
+		expect(reads.any).toHaveBeenCalledTimes(1);
+		expect(reads.loans).not.toHaveBeenCalled();
+
+		receipt.resolve(mined());
+		await run;
+		expect(reads.any).toHaveBeenCalledTimes(2);
+		expect(reads.loans).toHaveBeenCalledTimes(1);
+		expect(reads.earn).not.toHaveBeenCalled();
+		reads.stop();
+	});
+
+	it('has only what names no tag read again after a step that reverted', async () => {
+		const reads = readers();
+		vi.mocked(waitForTransactionReceipt).mockResolvedValueOnce(mined('reverted') as never);
+		const flow = flowOf([step('deposit')], { invalidates: ['loans'] });
+
+		await flow.run();
+
+		expect(reads.any).toHaveBeenCalledTimes(1);
+		expect(reads.loans).not.toHaveBeenCalled();
+		reads.stop();
+	});
+
+	it('tells of each mined transaction of an account that answers with one', async () => {
+		vi.mocked(waitForTransactionReceipt)
+			.mockResolvedValueOnce(mined('success', HASH) as never)
+			.mockResolvedValueOnce(mined('success', OTHER_HASH) as never);
+		const flow = flowOf([step('approve'), step('deposit', vi.fn().mockResolvedValue(OTHER_HASH))]);
+
+		await flow.run();
+
+		expect(minedNotes).toEqual([
+			[ALICE, HASH],
+			[ALICE, OTHER_HASH]
+		]);
+	});
+});
+
+describe('Web3Flow: terms that no longer hold', () => {
+	const simulationReverted = (error: unknown) =>
+		error instanceof Error && error.message === 'simulation reverted';
+
+	it('is spent when a step finds its terms have moved, and drops what holds them', async () => {
+		const dropped = vi.fn();
+		const stop = onDrop('quotes', dropped);
+		const lever = step(
+			'lever',
+			vi.fn().mockRejectedValue(new TermsMovedError('The price moved.')),
+			{
+				drops: ['quotes']
+			}
+		);
+		const flow = flowOf([lever]);
+
+		expect(await flow.run()).toBe(false);
+
+		expect(flow.spent).toBe(true);
+		expect(flow.error).toBe(
+			'Said: The price moved. This step was built from a quote taken when you started. Start again for a fresh one.'
+		);
+		expect(dropped).toHaveBeenCalledTimes(1);
+		await flow.retry();
+		expect(lever.send).toHaveBeenCalledTimes(1);
+		stop();
+	});
+
+	it('is spent when a step that names terms reverts in its simulation', async () => {
+		tell({ simulationReverted });
+		const dropped = vi.fn();
+		const stop = onDrop('quotes', dropped);
+		const lever = step('lever', vi.fn().mockRejectedValue(new Error('simulation reverted')), {
+			drops: ['quotes']
+		});
+		const flow = flowOf([lever]);
+
+		await flow.run();
+
+		expect(flow.spent).toBe(true);
+		expect(dropped).toHaveBeenCalledTimes(1);
+		stop();
+	});
+
+	it('can be retried when that step failed for another reason', async () => {
+		tell({ simulationReverted });
+		const dropped = vi.fn();
+		const stop = onDrop('quotes', dropped);
+		const lever = step(
+			'lever',
+			vi.fn().mockRejectedValueOnce(new Error('User rejected')).mockResolvedValue(HASH),
+			{ drops: ['quotes'] }
+		);
+		const flow = flowOf([lever]);
+
+		await flow.run();
+		expect(flow.spent).toBe(false);
+		expect(dropped).not.toHaveBeenCalled();
+		await flow.retry();
+
+		expect(flow.status).toBe('success');
+		stop();
+	});
+
+	it('can be retried when a step that names no terms reverts in its simulation', async () => {
+		tell({ simulationReverted });
+		const deposit = step('deposit', vi.fn().mockRejectedValue(new Error('simulation reverted')));
+		const flow = flowOf([deposit]);
+
+		await flow.run();
+
+		expect(flow.spent).toBe(false);
+		expect(flow.error).toBe('Said: simulation reverted');
+	});
+});
+
+describe('Web3Flow: an account whose wallet answers with a request', () => {
+	/** A multisig, as the layer sees one: a request it carries out later */
+	function deferral(more: Partial<Deferral> = {}): Deferral {
+		return { resolve: vi.fn().mockResolvedValue(HASH), judge: () => null, ...more };
+	}
+
+	it('is queued, and not in flight, until the request is carried out, then mining', async () => {
+		const carriedOut = held<`0x${string}`>();
+		const receipt = held<ReturnType<typeof mined>>();
+		vi.mocked(waitForTransactionReceipt).mockReturnValueOnce(receipt.promise as never);
+		tell({ deferralFor: async () => deferral({ resolve: () => carriedOut.promise }) });
+		const flow = flowOf([step('deposit', vi.fn().mockResolvedValue(REQUEST))]);
+
+		const run = flow.run();
+		await vi.waitFor(() => expect(flow.isQueued).toBe(true));
+		expect(flow.deferred).toBe(true);
+		expect(flow.currentStep?.requestId).toBe(REQUEST);
+		expect(flow.currentStep?.hash).toBeUndefined();
+		// Whoever was handed the request keeps it: nothing is lost by letting go
+		expect(flow.inFlight).toBe(false);
+		expect(flow.isMining).toBe(false);
+
+		carriedOut.resolve(HASH);
+		await vi.waitFor(() => expect(flow.isMining).toBe(true));
+		expect(flow.isQueued).toBe(false);
+		expect(flow.currentStep?.hash).toBe(HASH);
+
+		receipt.resolve(mined());
+		expect(await run).toBe(true);
+		// Its nonce is whoever carried it out's
+		expect(minedNotes).toEqual([]);
+	});
+
+	it('ends the wait for the request when it is stopped', async () => {
+		let signal: AbortSignal | undefined;
+		const resolve = vi.fn((_id: `0x${string}`, given: AbortSignal) => {
+			signal = given;
+			return new Promise<`0x${string}`>(() => {});
+		});
+		tell({ deferralFor: async () => deferral({ resolve }) });
+		const flow = flowOf([step('deposit', vi.fn().mockResolvedValue(REQUEST))]);
+
+		const run = flow.run();
+		await vi.waitFor(() => expect(flow.isQueued).toBe(true));
+		flow.stop();
+
+		expect(signal?.aborted).toBe(true);
+		expect(flow.status).toBe('stopped');
+		void run;
+	});
+
+	it('resolves a request again on retry, and never hands it over twice', async () => {
+		const resolve = vi
+			.fn()
+			.mockRejectedValueOnce(new Error('service unreachable'))
+			.mockResolvedValue(HASH);
+		tell({ deferralFor: async () => deferral({ resolve }) });
+		const deposit = step('deposit', vi.fn().mockResolvedValue(REQUEST));
+		const flow = flowOf([deposit]);
+
+		expect(await flow.run()).toBe(false);
+		expect(flow.currentStep?.requestId).toBe(REQUEST);
+		// The request stands: nothing is lost by letting go
+		expect(flow.inFlight).toBe(false);
+		await flow.retry();
+
+		expect(flow.status).toBe('success');
+		expect(deposit.send).toHaveBeenCalledTimes(1);
+		expect(resolve).toHaveBeenCalledTimes(2);
+	});
+
+	it('fails a step whose receipt did not carry the request out, in the words it is given', async () => {
+		const judge = vi.fn().mockReturnValueOnce({ message: 'Not this request.', spent: false });
+		tell({ deferralFor: async () => deferral({ judge }) });
+		const deposit = step('deposit', vi.fn().mockResolvedValue(REQUEST));
+		const flow = flowOf([deposit]);
+
+		expect(await flow.run()).toBe(false);
+
+		expect(flow.error).toBe('Said: Not this request.');
+		// The request stands, the transaction was not its: resolved again, not sent
+		expect(flow.currentStep?.hash).toBeUndefined();
+		expect(flow.currentStep?.requestId).toBe(REQUEST);
+		judge.mockReturnValue(null);
+		await flow.retry();
+		expect(flow.status).toBe('success');
+		expect(deposit.send).toHaveBeenCalledTimes(1);
 	});
 });

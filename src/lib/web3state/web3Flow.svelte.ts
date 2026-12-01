@@ -277,9 +277,13 @@ export class Web3Flow {
 		await this.#runFrom(this.currentStepIndex);
 	}
 
-	/** Start the steps of a flow on its review, or send a held one anyway (on to its review, when it has one) */
+	/**
+	 * Start the steps of a flow on its review, or send a held one anyway (on
+	 * to its review, when it has one). Nothing for a flow that waits on
+	 * neither: only those two leave something to settle
+	 */
 	confirm(): void {
-		if (this.status === 'review' || this.status === 'held') this.#settleGate(true);
+		this.#settleGate(true);
 	}
 
 	/**
