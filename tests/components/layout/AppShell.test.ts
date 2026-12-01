@@ -3,11 +3,32 @@ import { mount, unmount, createRawSnippet, flushSync } from 'svelte';
 import AppShell from '#lib/components/layout/AppShell.svelte';
 import { subgraphHealth, rpcHealth, chainHead } from '#lib/state/index.js';
 import { holdPrices, holdSafetyMode, holdShellState, holdShutdown } from '../../mocks/heldState.js';
-import type { makeFlowContext } from '../../mocks/flowContext.js';
+import { tellFlowSettings } from '../../mocks/flowContext.js';
 
-const flowContext = (
-	await import('#lib/state/transactions/flowContext.svelte.js')
-).getFlowContext() as Awaited<ReturnType<typeof makeFlowContext>>;
+// The flow context AppShell makes and sets, for the test that starts a flow in
+// it: the app's own class, with a recipe of the test's
+const shell = vi.hoisted(() => ({
+	flowContext: null as InstanceType<
+		typeof import('#lib/state/transactions/flowContext.svelte.js').FlowContext
+	> | null
+}));
+vi.mock('#lib/state/transactions/flowContext.svelte.js', async (importOriginal) => {
+	const original =
+		await importOriginal<typeof import('#lib/state/transactions/flowContext.svelte.js')>();
+	class FlowContext extends original.FlowContext {
+		constructor() {
+			super({
+				testRecipe: {
+					title: 'Test flow',
+					getSteps: async () => [{ id: 's1', label: 'Step 1', send: async () => '0x' as const }],
+					getSuccessMessage: () => 'done'
+				}
+			});
+			shell.flowContext = this;
+		}
+	}
+	return { ...original, FlowContext };
+});
 
 // The socket the footer's block number comes from: a test pushes the heads
 const heads = vi.hoisted(() => ({
@@ -237,14 +258,13 @@ describe('AppShell', () => {
 			props: { children: mainContent }
 		});
 
-		await flowContext.startFlow(
-			{ recipeId: 'test', account: '0x1111111111111111111111111111111111111111' } as never,
-			{
-				title: 'Test flow',
-				getSteps: async () => [{ id: 's1', label: 'Step 1', send: async () => '0x' as const }],
-				getSuccessMessage: () => 'done'
-			}
-		);
+		// What the root layout tells the layer, which this test mounts no part of
+		await tellFlowSettings();
+		const flowContext = shell.flowContext!;
+		await flowContext.start({
+			recipeId: 'test',
+			account: '0x1111111111111111111111111111111111111111'
+		} as never);
 		flushSync();
 
 		expect(target.querySelector('[role="dialog"]')?.textContent).toContain('Test flow');
@@ -265,6 +285,9 @@ describe('AppShell: data sources', () => {
 	// afresh and shares the shell's Svelte runtime
 	async function mountFresh() {
 		vi.resetModules();
+		// The app's own flow context from here on: the one replaced above was
+		// made with the Svelte runtime these tests leave behind
+		vi.doUnmock('#lib/state/transactions/flowContext.svelte.js');
 		const svelte = await import('svelte');
 		const Shell = (await import('#lib/components/layout/AppShell.svelte')).default;
 		const state = await import('#lib/state/index.js');
@@ -344,8 +367,3 @@ describe('AppShell: data sources', () => {
 		unmount();
 	});
 });
-
-// One flow context: what the components take is what the test drives
-vi.mock('#lib/state/transactions/flowContext.svelte.js', async (importOriginal) =>
-	(await import('../../mocks/flowContext.js')).sharedFlowContext(importOriginal)
-);

@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import type { makeFlowContext } from '../../mocks/flowContext.js';
+import { makeFlowContext } from '../../mocks/flowContext.js';
+import FlowContextHost from '../../mocks/FlowContextHost.svelte';
 import { mount, unmount, flushSync } from 'svelte';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
 
@@ -36,9 +37,8 @@ vi.mock('#lib/state/index.js', () => ({
 }));
 
 const { default: Page } = await import('../../../src/routes/transactions/+page.svelte');
-const flowContext = (
-	await import('#lib/state/transactions/flowContext.svelte.js')
-).getFlowContext() as Awaited<ReturnType<typeof makeFlowContext>>;
+// The real flow context, which the host sets for what is mounted
+const flowContext = await makeFlowContext();
 const { TermsMovedError } = await import('#lib/web3state/index.js');
 
 const request = { recipeId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
@@ -48,7 +48,7 @@ let component: ReturnType<typeof mount> | null = null;
 function render() {
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	component = mount(Page, { target });
+	component = mount(FlowContextHost, { target, props: { Inner: Page, flowContext } });
 	flushSync();
 	return target;
 }
@@ -130,8 +130,3 @@ vi.mock('#lib/state/account/waitingTransactions.svelte.js', async () => {
 		waitingTransactions: 'waitingTransactions' in state ? state.waitingTransactions : undefined
 	};
 });
-
-// One flow context: what the components take is what the test drives
-vi.mock('#lib/state/transactions/flowContext.svelte.js', async (importOriginal) =>
-	(await import('../../mocks/flowContext.js')).sharedFlowContext(importOriginal)
-);

@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import type { makeFlowContext } from '../../mocks/flowContext.js';
+import { makeFlowContext } from '../../mocks/flowContext.js';
+import FlowContextHost from '../../mocks/FlowContextHost.svelte';
 import { mount, unmount, flushSync } from 'svelte';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
@@ -44,9 +45,8 @@ vi.mock('#lib/state/index.js', () => ({
 }));
 
 const { default: TxModal } = await import('#lib/components/transactions/TxModal.svelte');
-const flowContext = (
-	await import('#lib/state/transactions/flowContext.svelte.js')
-).getFlowContext() as Awaited<ReturnType<typeof makeFlowContext>>;
+// The real flow context, which the host sets for what is mounted
+const flowContext = await makeFlowContext();
 
 const request = { recipeId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
 
@@ -89,7 +89,7 @@ describe('TxModal while a flow is running', () => {
 	// flow, including while the signed transaction was being mined
 	it('asks for the wallet until the transaction is sent, then waits for it to be mined', async () => {
 		const target = document.createElement('div');
-		component = mount(TxModal, { target });
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
 
 		let sign!: (hash: `0x${string}`) => void;
 		const send = vi.fn(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
@@ -110,7 +110,7 @@ describe('TxModal while a flow is running', () => {
 	// shows left the page inert with no word on how to get out
 	it('says how to get out when no wallet prompt appears, until the transaction is sent', async () => {
 		const target = document.createElement('div');
-		component = mount(TxModal, { target });
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
 
 		let sign!: (hash: `0x${string}`) => void;
 		start(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
@@ -130,7 +130,7 @@ describe('TxModal while a flow is running', () => {
 	// The status changed silently for a screen reader: there was no live region
 	it('announces each status change from one live region', async () => {
 		const target = document.createElement('div');
-		component = mount(TxModal, { target });
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
 
 		let sign!: (hash: `0x${string}`) => void;
 		const send = vi.fn(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
@@ -153,7 +153,7 @@ describe('TxModal while a flow is running', () => {
 	// Multiply and leverage signed a DEX-quoted debt nobody was shown again
 	it('shows the review first, and starts the steps on Confirm', async () => {
 		const target = document.createElement('div');
-		component = mount(TxModal, { target });
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
 
 		const send = vi.fn(() => new Promise<`0x${string}`>(() => {}));
 		start(send, {
@@ -188,7 +188,7 @@ describe('TxModal while a flow is running', () => {
 	it('can be closed while a Safe proposal is queued, which stops the poll', async () => {
 		mocks.safe = true;
 		const target = document.createElement('div');
-		component = mount(TxModal, { target });
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
 
 		start(async () => SAFE_TX_HASH);
 		await vi.waitFor(() => expect(waitForSafe).toHaveBeenCalled());
@@ -244,7 +244,7 @@ describe('TxModal dismissal', () => {
 
 	it('stays open on Escape and a backdrop click while the wallet is asked, and once the transaction is sent', async () => {
 		const target = document.createElement('div');
-		component = mount(TxModal, { target });
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
 
 		let sign!: (hash: `0x${string}`) => void;
 		const send = vi.fn(() => new Promise<`0x${string}`>((resolve) => (sign = resolve)));
@@ -263,7 +263,7 @@ describe('TxModal dismissal', () => {
 
 	it('closes on Escape after a failure', async () => {
 		const target = document.createElement('div');
-		component = mount(TxModal, { target });
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
 
 		start(async () => {
 			throw new Error('rejected');
@@ -281,7 +281,7 @@ describe('TxModal dismissal', () => {
 
 	it('closes on Escape from the review, without sending anything', async () => {
 		const target = document.createElement('div');
-		component = mount(TxModal, { target });
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
 
 		const send = vi.fn(() => new Promise<`0x${string}`>(() => {}));
 		start(send, { review: [{ label: 'Debt', value: '1.00 BOLD' }] });
@@ -336,7 +336,7 @@ describe('TxModal after a step built from a quote reverts', () => {
 
 	it('offers Start again in place of Retry, and closing the modal keeps the page', async () => {
 		const target = document.createElement('div');
-		component = mount(TxModal, { target });
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
 
 		await failQuotedStep(
 			new BaseError('The contract function reverted', {
@@ -361,7 +361,7 @@ describe('TxModal after a step built from a quote reverts', () => {
 
 	it('still offers Retry when the simulation could not run', async () => {
 		const target = document.createElement('div');
-		component = mount(TxModal, { target });
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
 
 		await failQuotedStep(new BaseError('HTTP request failed'));
 
@@ -381,7 +381,7 @@ describe('TxModal while the account has transactions waiting to be mined', () =>
 	async function startHeld(waiting: number) {
 		mocks.waiting = waiting;
 		const target = document.createElement('div');
-		component = mount(TxModal, { target });
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
 		const send = vi.fn(() => new Promise<`0x${string}`>(() => {}));
 		start(send);
 		await vi.waitFor(() => expect(flowContext.flow?.status === 'held').toBe(true));
@@ -445,7 +445,7 @@ describe('Leaving the page while a transaction is in flight', () => {
 	// The app keeps no record of what it sent: a reload loses track of it
 	it('asks while the wallet is asked and until the transaction is mined, and not otherwise', async () => {
 		const target = document.createElement('div');
-		component = mount(TxModal, { target });
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
 		expect(leavingAsks()).toBe(false);
 
 		let sign!: (hash: `0x${string}`) => void;
@@ -463,7 +463,7 @@ describe('Leaving the page while a transaction is in flight', () => {
 
 	it("doesn't ask from a review, before anything is sent", async () => {
 		const target = document.createElement('div');
-		component = mount(TxModal, { target });
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
 
 		start(() => new Promise<`0x${string}`>(() => {}), {
 			review: [{ label: 'Debt', value: '1.00 BOLD' }]
@@ -477,7 +477,7 @@ describe('Leaving the page while a transaction is in flight', () => {
 	it("doesn't ask while a Safe proposal is queued", async () => {
 		mocks.safe = true;
 		const target = document.createElement('div');
-		component = mount(TxModal, { target });
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
 
 		start(async () => SAFE_TX_HASH);
 		await vi.waitFor(() => expect(flowContext.flow?.isQueued === true).toBe(true));
@@ -497,8 +497,3 @@ vi.mock('#lib/state/account/waitingTransactions.svelte.js', async () => {
 		waitingTransactions: 'waitingTransactions' in state ? state.waitingTransactions : undefined
 	};
 });
-
-// One flow context: what the components take is what the test drives
-vi.mock('#lib/state/transactions/flowContext.svelte.js', async (importOriginal) =>
-	(await import('../../mocks/flowContext.js')).sharedFlowContext(importOriginal)
-);

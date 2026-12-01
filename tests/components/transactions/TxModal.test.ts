@@ -4,11 +4,11 @@ import { goto } from '$app/navigation';
 import TxModal from '#lib/components/transactions/TxModal.svelte';
 import { closeTroveRecipe } from '#lib/internals/recipes/closeTrove.js';
 import type { CloseTroveRequest } from '#lib/internals/recipes/types.js';
-import type { makeFlowContext } from '../../mocks/flowContext.js';
+import { makeFlowContext } from '../../mocks/flowContext.js';
+import FlowContextHost from '../../mocks/FlowContextHost.svelte';
 
-const flowContext = (
-	await import('#lib/state/transactions/flowContext.svelte.js')
-).getFlowContext() as Awaited<ReturnType<typeof makeFlowContext>>;
+// The real flow context, which the host sets for what is mounted
+const flowContext = await makeFlowContext();
 
 // What startFlow asks the chain before a flow's first step
 vi.mock('#lib/internals/web3/index.js', async (importOriginal) => ({
@@ -47,7 +47,7 @@ describe('TxModal links', () => {
 	// account's first-listed loan: another one, or a closed one
 	it('takes the user back to the same loan', async () => {
 		const target = document.createElement('div');
-		component = mount(TxModal, { target });
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
 
 		// The real definition's labels and links, with steps that fail at once
 		// (no wallet is connected), so the modal offers the back link
@@ -63,8 +63,3 @@ describe('TxModal links', () => {
 		expect(goto).toHaveBeenCalledWith('/loan/close/?coll=1&trove=456');
 	});
 });
-
-// One flow context: what the components take is what the test drives
-vi.mock('#lib/state/transactions/flowContext.svelte.js', async (importOriginal) =>
-	(await import('../../mocks/flowContext.js')).sharedFlowContext(importOriginal)
-);

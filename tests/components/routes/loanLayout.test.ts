@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { standInFlowContext } from '../../mocks/flowContext.js';
 import type { Loan } from '#lib/types/index.js';
 import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
@@ -117,11 +118,15 @@ async function mountLayout(search: string) {
 	// From the same module instance as the layout, after resetModules
 	const { mount, unmount, flushSync, createRawSnippet } = await import('svelte');
 	const Layout = (await import('../../../src/routes/loan/+layout.svelte')).default;
+	const FlowContextHost = (await import('../../mocks/FlowContextHost.svelte')).default;
 	const children = createRawSnippet(() => ({ render: () => '<div class="tab-body">tab</div>' }));
 
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	const component = mount(Layout, { target, props: { children } });
+	const component = mount(FlowContextHost, {
+		target,
+		props: { Inner: Layout, props: { children }, flowContext: standInFlowContext(startFlow) }
+	});
 	flushSync();
 
 	cleanup = () => {
@@ -182,10 +187,6 @@ describe('/loan: which loan it shows', () => {
 		vi.doMock('#lib/internals/troves/zapper.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/troves/zapper.js')>()),
 			isLeverageZapperReceiver: readLeverable
-		}));
-		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			getFlowContext: () => ({ start: startFlow, isOpen: false, flow: null })
 		}));
 	});
 

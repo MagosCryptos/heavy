@@ -1,5 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { standInFlowContext } from '../../mocks/flowContext.js';
 import { landFlow } from '../../mocks/flowLanded.js';
+
+// The flow context what is mounted takes: its `start` is a test's to set, and
+// starts nothing otherwise
+let flowContext: ReturnType<typeof standInFlowContext<ReturnType<typeof vi.fn>>> =
+	standInFlowContext(vi.fn().mockResolvedValue(true));
+beforeEach(() => {
+	flowContext = standInFlowContext(vi.fn().mockResolvedValue(true));
+});
 
 /**
  * The stake and unstake form says why an amount can't be sent, rather than
@@ -31,10 +40,14 @@ const MOUNT_TEST_TIMEOUT = 30_000;
 async function mountForm(mode: 'stake' | 'unstake') {
 	const { mount, unmount } = await import('svelte');
 	const Form = (await import('../../../src/lib/components/stake/StakeActionForm.svelte')).default;
+	const FlowContextHost = (await import('../../mocks/FlowContextHost.svelte')).default;
 
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	const component = mount(Form, { target, props: { mode } });
+	const component = mount(FlowContextHost, {
+		target,
+		props: { Inner: Form, props: { mode }, flowContext }
+	});
 
 	cleanup = () => {
 		unmount(component);
@@ -90,15 +103,7 @@ describe('StakeActionForm', () => {
 			}
 		}));
 
-		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			// One stand-in, whoever takes it: the page, and the test that asks what it was handed
-			getFlowContext: vi.fn().mockReturnValue({
-				start: vi.fn().mockResolvedValue(true),
-				isOpen: false,
-				flow: null
-			})
-		}));
+		flowContext = standInFlowContext(vi.fn().mockResolvedValue(true));
 	});
 
 	afterEach(() => {
@@ -153,7 +158,6 @@ describe('StakeActionForm', () => {
 				.querySelector('form')!
 				.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
-			const flowContext = (await import('#lib/state/transactions/index.js')).getFlowContext();
 			const startFlow = vi.mocked(flowContext.start);
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 			await landFlow(startFlow.mock.calls[0]);
@@ -186,10 +190,7 @@ describe('StakeActionForm', () => {
 		const label = mode === 'stake' ? 'Stake LQTY' : 'Unstake LQTY';
 
 		async function ready(startFlow: ReturnType<typeof vi.fn>) {
-			vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-				...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-				getFlowContext: () => ({ start: startFlow, isOpen: false, flow: null })
-			}));
+			flowContext = standInFlowContext(startFlow);
 			const target = await mountForm(mode);
 			setAmount(target, '10');
 			await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
@@ -349,7 +350,6 @@ describe('StakeActionForm', () => {
 					.querySelector('form')!
 					.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
-				const flowContext = (await import('#lib/state/transactions/index.js')).getFlowContext();
 				const startFlow = vi.mocked(flowContext.start);
 				await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 				expect(startFlow.mock.calls[0]![1]!.review).toEqual([
@@ -372,7 +372,6 @@ describe('StakeActionForm', () => {
 					.querySelector('form')!
 					.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 
-				const flowContext = (await import('#lib/state/transactions/index.js')).getFlowContext();
 				const startFlow = vi.mocked(flowContext.start);
 				await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 				expect(startFlow.mock.calls[0]![1]!.review).toBeUndefined();

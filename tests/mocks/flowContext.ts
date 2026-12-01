@@ -20,32 +20,33 @@ function testContext(FlowContext: FlowContextModule['FlowContext']) {
 	});
 }
 
-/** A flow context of the test's own. Imports the module as it is called, so after the test's mocks */
+/**
+ * Tell the web3state layer what every flow of the app shares, as the root
+ * layout does. Imports as it is called, so after the test's mocks, and into
+ * the modules the test's page is made of (a test that resets the modules
+ * calls it again)
+ */
+export async function tellFlowSettings(): Promise<void> {
+	const { configure } = await import('#lib/web3state/index.js');
+	const { FLOW_SETTINGS } = await import('#lib/state/transactions/flowSettings.js');
+	configure({ flows: FLOW_SETTINGS });
+}
+
+/** A flow context of the test's own, in an app told its flow settings */
 export async function makeFlowContext() {
+	await tellFlowSettings();
 	const { FlowContext } = await import('#lib/state/transactions/flowContext.svelte.js');
 	return testContext(FlowContext);
 }
 
 /**
- * What a test that mounts something replaces the context's module with
- * (`vi.mock('#lib/state/transactions/flowContext.svelte.js', sharedFlowContext)`):
- * the real module, with one context that the components take and the test
- * drives (`getFlowContext()`), whoever asks first
+ * A stand-in for the flow context, for a test of something that starts flows
+ * and is mounted through `FlowContextHost`: what `start` is called with is
+ * the test's to check, and nothing is on screen. With no `start`, it starts
+ * nothing
  */
-export async function sharedFlowContext(importOriginal: () => Promise<unknown>) {
-	const original = (await importOriginal()) as FlowContextModule;
-	let shared: ReturnType<typeof testContext> | undefined;
-	const getFlowContext = () => (shared ??= testContext(original.FlowContext));
-	return { ...original, getFlowContext, setFlowContext: getFlowContext };
-}
-
-/**
- * What a test that mounts something outside `AppShell`, and starts no flow,
- * replaces the door with (`vi.mock('#lib/state/transactions/index.js', idleFlowContext)`):
- * the real door, with a context that is set and starts nothing
- */
-export async function idleFlowContext(importOriginal: () => Promise<unknown>) {
-	const original = (await importOriginal()) as typeof import('#lib/state/transactions/index.js');
-	const context = { start: async () => false, isOpen: false, flow: null };
-	return { ...original, getFlowContext: () => context };
+export function standInFlowContext<Start = () => Promise<boolean>>(
+	start: Start = (async () => false) as Start
+) {
+	return { start, isOpen: false, flow: null };
 }

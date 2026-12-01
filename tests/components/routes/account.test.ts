@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { standInFlowContext } from '../../mocks/flowContext.js';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
 import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
@@ -72,11 +73,18 @@ async function mountPage(search = '') {
 	}));
 	const { mount, unmount, flushSync } = await import('svelte');
 	const Page = (await import('../../../src/routes/account/+page.svelte')).default;
+	const FlowContextHost = (await import('../../mocks/FlowContextHost.svelte')).default;
 	goto = (await import('$app/navigation')).goto as ReturnType<typeof vi.fn>;
 	goto.mockClear();
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	const component = mount(Page, { target, props: {} });
+	const component = mount(FlowContextHost, {
+		target,
+		props: {
+			Inner: Page,
+			flowContext: standInFlowContext((...args: unknown[]) => startFlow(...args))
+		}
+	});
 	flushSync();
 	cleanup = () => {
 		unmount(component);
@@ -173,10 +181,6 @@ beforeEach(async () => {
 	vi.doMock('#lib/internals/web3/index.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
 		readTokenBalances: (...args: unknown[]) => readTokenBalances(...args)
-	}));
-	vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-		...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-		getFlowContext: () => ({ start: (...args: unknown[]) => startFlow(...args) })
 	}));
 	vi.doMock('#lib/internals/troves/collSurplus.js', () => ({
 		readCollateralSurplus: (branchId: number) => getCollateralSurplus(branchId)

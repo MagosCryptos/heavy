@@ -1,10 +1,19 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { standInFlowContext } from '../../mocks/flowContext.js';
 import {
 	computeUserProxyAddress,
 	USER_PROXY_IMPLEMENTATIONS
 } from '#lib/internals/governance/userProxy.js';
 import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
+
+// The flow context what is mounted takes: its `start` is a test's to set, and
+// starts nothing otherwise
+let flowContext: ReturnType<typeof standInFlowContext<ReturnType<typeof vi.fn>>> =
+	standInFlowContext(vi.fn().mockResolvedValue(true));
+beforeEach(() => {
+	flowContext = standInFlowContext(vi.fn().mockResolvedValue(true));
+});
 
 /**
  * The staking-claim page. The proxy stakes with doSendRewards=false, so a
@@ -39,9 +48,10 @@ function answer(contract: { functionName: string }) {
 async function mountPage() {
 	const { mount, unmount } = await import('svelte');
 	const Page = (await import('../../../src/routes/stake/claim/+page.svelte')).default;
+	const FlowContextHost = (await import('../../mocks/FlowContextHost.svelte')).default;
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	const component = mount(Page, { target, props: {} });
+	const component = mount(FlowContextHost, { target, props: { Inner: Page, flowContext } });
 	cleanup = () => {
 		unmount(component);
 		target.remove();
@@ -125,10 +135,7 @@ describe('stake claim page', () => {
 		'reads the rewards again once the claim is confirmed',
 		async () => {
 			const startFlow = vi.fn().mockResolvedValue(true);
-			vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-				...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-				getFlowContext: () => ({ start: startFlow, isOpen: false, flow: null })
-			}));
+			flowContext = standInFlowContext(startFlow);
 			const target = await mountPage();
 			await vi.waitFor(() => expect(claimButton(target).disabled).toBe(false));
 			claimButton(target).click();
@@ -153,10 +160,7 @@ describe('stake claim page', () => {
 	// start a second flow
 	describe('starting the flow', () => {
 		async function ready(startFlow: ReturnType<typeof vi.fn>) {
-			vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-				...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-				getFlowContext: () => ({ start: startFlow, isOpen: false, flow: null })
-			}));
+			flowContext = standInFlowContext(startFlow);
 			reads.getPendingLUSDGain = WAD;
 			const target = await mountPage();
 			await vi.waitFor(() => expect(claimButton(target).disabled).toBe(false));
@@ -236,9 +240,3 @@ describe('stake claim page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 });
-
-// Mounted outside AppShell, which sets the flow context: one that starts
-// nothing, for the tests here that replace it with none of their own
-vi.mock('#lib/state/transactions/index.js', async (importOriginal) =>
-	(await import('../../mocks/flowContext.js')).idleFlowContext(importOriginal)
-);

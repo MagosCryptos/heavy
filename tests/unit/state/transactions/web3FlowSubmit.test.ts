@@ -1,13 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-// Through the app's door, which tells the layer how the app says a failed start
 import { Web3FlowSubmit } from '#lib/state/transactions/index.js';
 import { describeFlowStartError } from '#lib/internals/recipes/startError.js';
+import { tellFlowSettings } from '../../../mocks/flowContext.js';
 
 /**
- * The submit around flowContext.startFlow that every form used to write out
- * (backlog N43): a pending flag for the button, and the failure for the
- * page's alert, since startFlow rejects before the modal exists.
+ * The submit around a form's start of a flow, which every form used to write
+ * out (backlog N43): a pending flag for the button, and the failure for the
+ * page's alert, since a start rejects before the modal exists. In the app,
+ * whose root layout has told the layer how a failed start is said.
  */
+await tellFlowSettings();
 
 function deferred<T = void>() {
 	let resolve!: (value: T) => void;

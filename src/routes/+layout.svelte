@@ -6,11 +6,14 @@
 	import { wallet, rpcHealth, chainHead, dataSources, governance } from '#lib/state/index.js';
 	import { configure } from '#lib/web3state/index.js';
 	import { WEB3STATE_TIMINGS } from '#lib/utils/timing.js';
+	import { FLOW_SETTINGS } from '#lib/state/transactions/flowSettings.js';
 
 	let { children } = $props();
 
-	// The web3state layer reads at the app's pace: before anything is shown
-	configure(WEB3STATE_TIMINGS);
+	// The web3state layer reads at the app's pace, and is told what every flow
+	// of the app shares (who signs, how a failure is said): before anything is
+	// shown, or sent
+	configure({ ...WEB3STATE_TIMINGS, flows: FLOW_SETTINGS });
 
 	// Inside another site's frame the app could be overlaid for clickjacking,
 	// so it shows only a link out, and starts nothing

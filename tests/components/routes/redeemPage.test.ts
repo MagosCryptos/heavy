@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { standInFlowContext } from '../../mocks/flowContext.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
@@ -25,9 +26,13 @@ const MOUNT_TEST_TIMEOUT = 30_000;
 async function mountPage() {
 	const { mount, unmount } = await import('svelte');
 	const Page = (await import('../../../src/routes/redeem/+page.svelte')).default;
+	const FlowContextHost = (await import('../../mocks/FlowContextHost.svelte')).default;
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	const component = mount(Page, { target, props: {} });
+	const component = mount(FlowContextHost, {
+		target,
+		props: { Inner: Page, flowContext: standInFlowContext(mockStartFlow) }
+	});
 	cleanup = () => {
 		unmount(component);
 		target.remove();
@@ -80,10 +85,6 @@ describe('redeem page', () => {
 					shutdown: { branchesInShutdown: [], branchNamesInShutdown: '' }
 				}) satisfies StateMock
 		);
-		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			getFlowContext: () => ({ start: mockStartFlow, isOpen: false, flow: null })
-		}));
 		vi.doMock('#lib/internals/redemption/truncate.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/redemption/truncate.js')>()),
 			simulateRedemption: mockSimulate

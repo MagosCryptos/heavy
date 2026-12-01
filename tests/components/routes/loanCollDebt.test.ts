@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { standInFlowContext } from '../../mocks/flowContext.js';
 import type { Loan } from '#lib/types/index.js';
 import type { LoanView } from '#lib/state/loans/loanView.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
@@ -77,7 +78,11 @@ async function mountPage(trove = makeTrove(), context: Record<string, unknown> =
 	document.body.appendChild(target);
 	const component = mount(LoanContextHost, {
 		target,
-		props: { Page, context: { trove, loan: makeLoan(trove), liveFigures: true, ...context } }
+		props: {
+			Page,
+			flowContext: standInFlowContext(mockStartFlow),
+			context: { trove, loan: makeLoan(trove), liveFigures: true, ...context }
+		}
 	});
 
 	cleanup = () => {
@@ -170,10 +175,6 @@ describe('loan update tab', () => {
 				}) satisfies StateMock
 		);
 
-		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			getFlowContext: () => ({ start: mockStartFlow, isOpen: false, flow: null })
-		}));
 		vi.doMock('#lib/internals/troves/fees.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/troves/fees.js')>()),
 			predictAdjustTroveUpfrontFee: mockPredictFee

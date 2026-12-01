@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { standInFlowContext } from '../../mocks/flowContext.js';
 import { flushSync } from 'svelte';
 import type { BranchId, Loan } from '#lib/types/index.js';
 import type { LoanView } from '#lib/state/loans/loanView.js';
@@ -83,6 +84,7 @@ async function mountPage(trove = makeTrove(), context: Record<string, unknown> =
 		target,
 		props: {
 			Page,
+			flowContext: standInFlowContext(mockStartFlow),
 			context: {
 				trove,
 				loan: makeLoan(trove),
@@ -155,10 +157,6 @@ describe('loan leverage page', () => {
 				}) satisfies StateMock
 		);
 
-		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			getFlowContext: () => ({ start: mockStartFlow, isOpen: false, flow: null })
-		}));
 		vi.doMock('#lib/internals/troves/fees.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/troves/fees.js')>()),
 			predictAdjustTroveUpfrontFee: vi.fn().mockResolvedValue(0n)

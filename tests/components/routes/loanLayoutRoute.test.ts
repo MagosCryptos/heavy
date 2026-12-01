@@ -1,6 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { standInFlowContext } from '../../mocks/flowContext.js';
 import type { Loan } from '#lib/types/index.js';
 import type { StateMock } from '../../mocks/stateMock.js';
+
+// The flow context what is mounted takes: its `start` is a test's to set, and
+// starts nothing otherwise
+let flowContext: ReturnType<typeof standInFlowContext<ReturnType<typeof vi.fn>>> =
+	standInFlowContext(vi.fn().mockResolvedValue(true));
+beforeEach(() => {
+	flowContext = standInFlowContext(vi.fn().mockResolvedValue(true));
+});
 
 /**
  * What the /loan layout takes from its URL and its loan, and gives its tabs
@@ -74,10 +83,11 @@ async function mountHost(path: string) {
 	});
 	const { mount, unmount, flushSync } = await import('svelte');
 	const Host = (await import('../../mocks/LoanLayoutHost.svelte')).default;
+	const FlowContextHost = (await import('../../mocks/FlowContextHost.svelte')).default;
 
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	const component = mount(Host, { target, props: {} });
+	const component = mount(FlowContextHost, { target, props: { Inner: Host, flowContext } });
 	flushSync();
 
 	cleanup = () => {
@@ -388,9 +398,3 @@ describe('/loan: what the layout takes from the URL and the loan', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 });
-
-// Mounted outside AppShell, which sets the flow context: one that starts
-// nothing, for the tests here that replace it with none of their own
-vi.mock('#lib/state/transactions/index.js', async (importOriginal) =>
-	(await import('../../mocks/flowContext.js')).idleFlowContext(importOriginal)
-);

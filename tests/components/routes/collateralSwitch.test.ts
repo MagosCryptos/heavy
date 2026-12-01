@@ -1,7 +1,16 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { standInFlowContext } from '../../mocks/flowContext.js';
 import { flushSync } from 'svelte';
 import type { Delegate } from '#lib/types/index.js';
 import type { StateMock } from '../../mocks/stateMock.js';
+
+// The flow context what is mounted takes: its `start` is a test's to set, and
+// starts nothing otherwise
+let flowContext: ReturnType<typeof standInFlowContext<ReturnType<typeof vi.fn>>> =
+	standInFlowContext(vi.fn().mockResolvedValue(true));
+beforeEach(() => {
+	flowContext = standInFlowContext(vi.fn().mockResolvedValue(true));
+});
 
 /**
  * SvelteKit reuses the borrow and multiply pages when only the collateral
@@ -37,10 +46,11 @@ const MOUNT_TEST_TIMEOUT = 30_000;
 async function mountPage(route: 'borrow' | 'multiply') {
 	const { mount, unmount } = await import('svelte');
 	const Page = (await import(`../../../src/routes/${route}/[collateral]/+page.svelte`)).default;
+	const FlowContextHost = (await import('../../mocks/FlowContextHost.svelte')).default;
 
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	const component = mount(Page, { target, props: {} });
+	const component = mount(FlowContextHost, { target, props: { Inner: Page, flowContext } });
 
 	cleanup = () => {
 		unmount(component);
@@ -134,15 +144,7 @@ describe('switching collateral on a form that stays mounted', () => {
 				}) satisfies StateMock
 		);
 
-		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			// One stand-in, whoever takes it: the page, and the test that asks what it was handed
-			getFlowContext: vi.fn().mockReturnValue({
-				start: vi.fn().mockResolvedValue(true),
-				isOpen: false,
-				flow: null
-			})
-		}));
+		flowContext = standInFlowContext(vi.fn().mockResolvedValue(true));
 		vi.doMock('#lib/internals/troves/fees.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/troves/fees.js')>()),
 			predictOpenUpfrontFeeFor: vi.fn().mockResolvedValue(0n)

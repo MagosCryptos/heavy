@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { standInFlowContext } from '../../mocks/flowContext.js';
 import type { Loan } from '#lib/types/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
@@ -91,6 +92,7 @@ async function mountPage(trove = makeTrove(), context: Record<string, unknown> =
 		target,
 		props: {
 			Page,
+			flowContext: standInFlowContext(mockStartFlow),
 			context: { trove, loan: makeLoan(trove), mode: 'borrow', leverable: true, ...context }
 		}
 	});
@@ -154,11 +156,6 @@ describe('close loan tab', () => {
 					shutdown: { isBranchShutdown: () => isShutdown }
 				}) satisfies StateMock
 		);
-
-		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			getFlowContext: () => ({ start: mockStartFlow, isOpen: false, flow: null })
-		}));
 
 		vi.doMock('#lib/internals/troves/troveData.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/troves/troveData.js')>()),

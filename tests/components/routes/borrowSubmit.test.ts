@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { standInFlowContext } from '../../mocks/flowContext.js';
 import type { Delegate } from '#lib/types/index.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
 import type { StateMock } from '../../mocks/stateMock.js';
@@ -48,10 +49,14 @@ const MOUNT_TEST_TIMEOUT = 30_000;
 async function mountPage() {
 	const { mount, unmount } = await import('svelte');
 	const Page = (await import('../../../src/routes/borrow/[collateral]/+page.svelte')).default;
+	const FlowContextHost = (await import('../../mocks/FlowContextHost.svelte')).default;
 
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	const component = mount(Page, { target, props: {} });
+	const component = mount(FlowContextHost, {
+		target,
+		props: { Inner: Page, flowContext: standInFlowContext(mockStartFlow) }
+	});
 
 	cleanup = () => {
 		unmount(component);
@@ -168,10 +173,6 @@ describe('borrow form: typed amounts to calldata', () => {
 				}) satisfies StateMock
 		);
 
-		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			getFlowContext: () => ({ start: mockStartFlow, isOpen: false, flow: null })
-		}));
 		vi.doMock('#lib/internals/troves/fees.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/troves/fees.js')>()),
 			predictOpenUpfrontFeeFor: mockPredictFee

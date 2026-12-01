@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { standInFlowContext } from '../../mocks/flowContext.js';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
 import type { LegacyPositions } from '#lib/internals/legacy/positions.js';
 import { legacyCloseBlocker, type LegacyTrove } from '#lib/internals/protocol/rules.js';
@@ -30,9 +31,16 @@ const MOUNT_TEST_TIMEOUT = 30_000;
 async function mountPage() {
 	const { mount, unmount, flushSync } = await import('svelte');
 	const Page = (await import('../../../src/routes/legacy/+page.svelte')).default;
+	const FlowContextHost = (await import('../../mocks/FlowContextHost.svelte')).default;
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	const component = mount(Page, { target });
+	const component = mount(FlowContextHost, {
+		target,
+		props: {
+			Inner: Page,
+			flowContext: standInFlowContext((...args: unknown[]) => startFlow(...args))
+		}
+	});
 	flushSync();
 	cleanup = () => {
 		unmount(component);
@@ -83,10 +91,6 @@ beforeEach(async () => {
 	enabled = true;
 	startFlow = vi.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue(true);
 	vi.doMock('#lib/state/index.js', () => ({ wallet, legacy }) satisfies StateMock);
-	vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-		...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-		getFlowContext: () => ({ start: (...args: unknown[]) => startFlow(...args) })
-	}));
 	vi.doMock('#lib/internals/web3/env.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/internals/web3/env.js')>()),
 		isLegacyCheckEnabled: () => enabled

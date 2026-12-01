@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { standInFlowContext } from '../../mocks/flowContext.js';
 import { flushSync } from 'svelte';
 import type { Delegate } from '#lib/types/index.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
@@ -58,10 +59,14 @@ const QUOTE_WAIT = { timeout: 3000 };
 async function mountPage() {
 	const { mount, unmount } = await import('svelte');
 	const Page = (await import('../../../src/routes/multiply/[collateral]/+page.svelte')).default;
+	const FlowContextHost = (await import('../../mocks/FlowContextHost.svelte')).default;
 
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	const component = mount(Page, { target, props: {} });
+	const component = mount(FlowContextHost, {
+		target,
+		props: { Inner: Page, flowContext: standInFlowContext(mockStartFlow) }
+	});
 
 	cleanup = () => {
 		unmount(component);
@@ -182,10 +187,6 @@ describe('multiply form: preview and submit from the quote', () => {
 				}) satisfies StateMock
 		);
 
-		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			getFlowContext: () => ({ start: mockStartFlow, isOpen: false, flow: null })
-		}));
 		vi.doMock('#lib/internals/troves/fees.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/troves/fees.js')>()),
 			predictOpenUpfrontFeeFor: mockPredictFee

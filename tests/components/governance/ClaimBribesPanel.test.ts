@@ -1,8 +1,17 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { standInFlowContext } from '../../mocks/flowContext.js';
 import type { GovernanceState, Initiative } from '#lib/types/index.js';
 import { SAFE_UNSUPPORTED_MESSAGE } from '#lib/internals/web3/wallet/safeMessages.js';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
 import { landFlow } from '../../mocks/flowLanded.js';
+
+// The flow context what is mounted takes: its `start` is a test's to set, and
+// starts nothing otherwise
+let flowContext: ReturnType<typeof standInFlowContext<ReturnType<typeof vi.fn>>> =
+	standInFlowContext(vi.fn().mockResolvedValue(true));
+beforeEach(() => {
+	flowContext = standInFlowContext(vi.fn().mockResolvedValue(true));
+});
 
 /**
  * The bribe scan reads two values per epoch for up to 52 epochs per bribe
@@ -49,9 +58,10 @@ async function mountPanel() {
 	const { mount, unmount, flushSync } = await import('svelte');
 	const Panel = (await import('../../../src/lib/components/governance/ClaimBribesPanel.svelte'))
 		.default;
+	const FlowContextHost = (await import('../../mocks/FlowContextHost.svelte')).default;
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	const component = mount(Panel, { target, props: {} });
+	const component = mount(FlowContextHost, { target, props: { Inner: Panel, flowContext } });
 	flushSync();
 	cleanup = () => {
 		unmount(component);
@@ -291,10 +301,7 @@ describe('ClaimBribesPanel scan', () => {
 		'scans again once a claim is confirmed',
 		async () => {
 			const startFlow = vi.fn().mockResolvedValue(true);
-			vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-				...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-				getFlowContext: () => ({ start: startFlow, isOpen: false, flow: null })
-			}));
+			flowContext = standInFlowContext(startFlow);
 			stateObject.initiatives = [
 				{ ...initiative, bribeToken: '0x00000000000000000000000000000000000000aa' }
 			];
@@ -341,10 +348,7 @@ describe('ClaimBribesPanel scan', () => {
 		'says why a claim could not start',
 		async () => {
 			const startFlow = vi.fn().mockRejectedValue(new Error(SAFE_UNSUPPORTED_MESSAGE));
-			vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-				...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-				getFlowContext: () => ({ start: startFlow, isOpen: false, flow: null })
-			}));
+			flowContext = standInFlowContext(startFlow);
 			vi.spyOn(console, 'error').mockImplementation(() => {});
 			stateObject.initiatives = [
 				{ ...initiative, bribeToken: '0x00000000000000000000000000000000000000aa' }
@@ -399,10 +403,7 @@ describe('ClaimBribesPanel scan', () => {
 	);
 	describe('while a claim starts', () => {
 		async function mountWithOneBribe(startFlow: ReturnType<typeof vi.fn>) {
-			vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-				...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-				getFlowContext: () => ({ start: startFlow, isOpen: false, flow: null })
-			}));
+			flowContext = standInFlowContext(startFlow);
 			stateObject.initiatives = [
 				{ ...initiative, bribeToken: '0x00000000000000000000000000000000000000aa' }
 			];
@@ -527,9 +528,3 @@ describe('ClaimBribesPanel scan', () => {
 		);
 	});
 });
-
-// Mounted outside AppShell, which sets the flow context: one that starts
-// nothing, for the tests here that replace it with none of their own
-vi.mock('#lib/state/transactions/index.js', async (importOriginal) =>
-	(await import('../../mocks/flowContext.js')).idleFlowContext(importOriginal)
-);

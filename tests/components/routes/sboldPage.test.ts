@@ -1,6 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { standInFlowContext } from '../../mocks/flowContext.js';
 import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
+
+// The flow context what is mounted takes: its `start` is a test's to set, and
+// starts nothing otherwise
+let flowContext: ReturnType<typeof standInFlowContext<ReturnType<typeof vi.fn>>> =
+	standInFlowContext(vi.fn().mockResolvedValue(true));
+beforeEach(() => {
+	flowContext = standInFlowContext(vi.fn().mockResolvedValue(true));
+});
 
 /**
  * The sBOLD page says why an amount can't be sent, rather than disabling
@@ -20,10 +29,11 @@ const MOUNT_TEST_TIMEOUT = 30_000;
 async function mountPage() {
 	const { mount, unmount } = await import('svelte');
 	const Page = (await import('../../../src/routes/earn/sbold/+page.svelte')).default;
+	const FlowContextHost = (await import('../../mocks/FlowContextHost.svelte')).default;
 
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	const component = mount(Page, { target, props: {} });
+	const component = mount(FlowContextHost, { target, props: { Inner: Page, flowContext } });
 
 	cleanup = () => {
 		unmount(component);
@@ -113,15 +123,7 @@ describe('sBOLD page', () => {
 			previewSboldRedeem: previewRedeem
 		}));
 
-		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			// One stand-in, whoever takes it: the page, and the test that asks what it was handed
-			getFlowContext: vi.fn().mockReturnValue({
-				start: vi.fn().mockResolvedValue(true),
-				isOpen: false,
-				flow: null
-			})
-		}));
+		flowContext = standInFlowContext(vi.fn().mockResolvedValue(true));
 	});
 
 	afterEach(() => {
@@ -140,7 +142,6 @@ describe('sBOLD page', () => {
 			await vi.waitFor(() => expect(button(target, 'Deposit BOLD').disabled).toBe(false));
 			button(target, 'Deposit BOLD').click();
 
-			const flowContext = (await import('#lib/state/transactions/index.js')).getFlowContext();
 			const startFlow = vi.mocked(flowContext.start);
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 			await landFlow(startFlow.mock.calls[0]);
@@ -229,7 +230,6 @@ describe('sBOLD page', () => {
 	// showed and refuses a send that would fall short of it
 	describe('what the flow is held to', () => {
 		const flowRequest = async () => {
-			const flowContext = (await import('#lib/state/transactions/index.js')).getFlowContext();
 			const startFlow = vi.mocked(flowContext.start);
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 			return startFlow.mock.calls[0]![0];
@@ -343,7 +343,6 @@ describe('sBOLD page', () => {
 		];
 
 		async function start(action: (typeof actions)[number]) {
-			const flowContext = (await import('#lib/state/transactions/index.js')).getFlowContext();
 			const startFlow = vi.mocked(flowContext.start);
 			const target = await mountPage();
 			await action.prepare(target);
@@ -355,7 +354,6 @@ describe('sBOLD page', () => {
 			'says why the $name could not be prepared, and goes again',
 			async (action) => {
 				const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-				const flowContext = (await import('#lib/state/transactions/index.js')).getFlowContext();
 				vi.mocked(flowContext.start).mockRejectedValueOnce(new Error('allowance read failed'));
 				const { target, startFlow } = await start(action);
 
@@ -378,7 +376,6 @@ describe('sBOLD page', () => {
 			'disables the $name button and says Processing while the flow starts',
 			async (action) => {
 				let release!: (started: boolean) => void;
-				const flowContext = (await import('#lib/state/transactions/index.js')).getFlowContext();
 				vi.mocked(flowContext.start).mockReturnValueOnce(
 					new Promise<boolean>((resolve) => (release = resolve))
 				);

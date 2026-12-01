@@ -1,8 +1,17 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { standInFlowContext } from '../../mocks/flowContext.js';
 import { flushSync } from 'svelte';
 import type { GovernanceState } from '#lib/types/index.js';
 import type { InitiativeAllocation } from '#lib/types/index.js';
 import { landFlow } from '../../mocks/flowLanded.js';
+
+// The flow context what is mounted takes: its `start` is a test's to set, and
+// starts nothing otherwise
+let flowContext: ReturnType<typeof standInFlowContext<ReturnType<typeof vi.fn>>> =
+	standInFlowContext(vi.fn().mockResolvedValue(true));
+beforeEach(() => {
+	flowContext = standInFlowContext(vi.fn().mockResolvedValue(true));
+});
 
 /**
  * The vote page without a wallet. The panel refreshed governance only for a
@@ -30,9 +39,10 @@ const MOUNT_TEST_TIMEOUT = 30_000;
 async function mountPanel() {
 	const { mount, unmount, flushSync } = await import('svelte');
 	const Panel = (await import('../../../src/lib/components/governance/VotingPanel.svelte')).default;
+	const FlowContextHost = (await import('../../mocks/FlowContextHost.svelte')).default;
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	const component = mount(Panel, { target, props: {} });
+	const component = mount(FlowContextHost, { target, props: { Inner: Panel, flowContext } });
 	flushSync();
 	cleanup = () => {
 		unmount(component);
@@ -195,10 +205,7 @@ describe('VotingPanel with a stake', () => {
 				refreshUserState
 			}
 		}));
-		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			getFlowContext: () => ({ start: startFlow, isOpen: false, flow: null })
-		}));
+		flowContext = standInFlowContext(startFlow);
 	});
 
 	afterEach(() => {
@@ -343,10 +350,7 @@ describe('VotingPanel allocations', () => {
 				refreshUserState: vi.fn()
 			}
 		}));
-		vi.doMock('#lib/state/transactions/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/state/transactions/index.js')>()),
-			getFlowContext: () => ({ start: startFlow, isOpen: false, flow: null })
-		}));
+		flowContext = standInFlowContext(startFlow);
 	});
 
 	afterEach(() => {
@@ -566,9 +570,3 @@ describe('VotingPanel allocations', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 });
-
-// Mounted outside AppShell, which sets the flow context: one that starts
-// nothing, for the tests here that replace it with none of their own
-vi.mock('#lib/state/transactions/index.js', async (importOriginal) =>
-	(await import('../../mocks/flowContext.js')).idleFlowContext(importOriginal)
-);
