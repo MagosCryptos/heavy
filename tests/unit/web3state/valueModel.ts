@@ -100,6 +100,8 @@ export interface Seen {
 	loading: boolean;
 	error: boolean;
 	updatedAt: boolean;
+	/** Whether it says the chain it was read on: it does of what it holds */
+	chainId: boolean;
 	reads: number;
 }
 
@@ -396,6 +398,7 @@ export class ValueModel {
 			loading: !!kept?.reading || this.waiting(m),
 			error: !!kept?.failed,
 			updatedAt: held !== null,
+			chainId: held !== null,
 			reads: m.reads
 		};
 	}

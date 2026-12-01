@@ -161,6 +161,7 @@ function realValue(options: ModelOptions) {
 				loading: value.loading,
 				error: value.error !== null,
 				updatedAt: value.updatedAt !== null,
+				chainId: value.chainId !== null,
 				reads
 			};
 		},
@@ -175,7 +176,7 @@ function realValue(options: ModelOptions) {
 }
 
 const says = (seen: Seen) =>
-	`current ${seen.current === null ? 'none' : `of read ${seen.current}`}, ${seen.loading ? 'loading' : 'not loading'}, ${seen.error ? 'error' : 'no error'}, ${seen.updatedAt ? 'dated' : 'undated'}, ${seen.reads} read${seen.reads === 1 ? '' : 's'} begun`;
+	`current ${seen.current === null ? 'none' : `of read ${seen.current}`}, ${seen.loading ? 'loading' : 'not loading'}, ${seen.error ? 'error' : 'no error'}, ${seen.updatedAt ? 'dated' : 'undated'}, ${seen.chainId ? 'says its chain' : 'says no chain'}, ${seen.reads} read${seen.reads === 1 ? '' : 's'} begun`;
 
 // Every cell of the table where the real value does something else: the
 // standing, the event, and the two answers
@@ -246,7 +247,10 @@ function printed(model: ValueModel, reached: Map<string, Reached>, events: reado
 			const reads = model.step(row.model, event).reads > row.model.reads;
 			return `${event}: ${reads ? '+' : ''}${numberOf.get(to)}`;
 		});
-		const says_ = says(model.seen(row.model)).replace(/, \d+ reads? begun$/, '');
+		const says_ = says(model.seen(row.model)).replace(
+			/, says (its|no) chain, \d+ reads? begun$/,
+			''
+		);
 		return `${index + 1}. ${describeRow(row)}\n   looks: ${says_}\n   ${cells.join(' | ')}`;
 	});
 	return lines.join('\n\n');
