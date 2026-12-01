@@ -59,4 +59,17 @@ describe('how src/lib/state is laid out', () => {
 	it('has the barrel export from no other file', () => {
 		expect([...inBarrel].filter((file) => !makesAnObjectOnce(file))).toEqual([]);
 	});
+
+	// A state object is made outside any component, so a $derived it keeps is
+	// owned by no effect, and a Web3Value refuses to be read in one: the page
+	// that first reads it fails. What a state object works out from its values
+	// is a Web3Derived, which shows them, and anything else a getter
+	it("keeps no $derived in a state object's file", () => {
+		const code = (file: string) =>
+			readFileSync(file, 'utf8')
+				.replace(/\/\*[\s\S]*?\*\//g, '')
+				.replace(/^\s*\/\/.*$/gm, '');
+
+		expect([...inBarrel].filter((file) => /\$derived\b/.test(code(file)))).toEqual([]);
+	});
 });

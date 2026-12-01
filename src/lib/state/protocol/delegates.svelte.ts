@@ -30,8 +30,8 @@ class Delegates {
 		invalidatedBy: []
 	});
 
-	// Getters, not $deriveds: a page that reads one shows the list, which a
-	// state object's $derived in between would hide from it (Web3Value)
+	// Getters, not $deriveds: a page that reads one shows the list, and a
+	// value refuses to be read in a state object's $derived (Web3Value)
 	get knownDelegates(): KnownDelegates | null {
 		return this.#known.current;
 	}

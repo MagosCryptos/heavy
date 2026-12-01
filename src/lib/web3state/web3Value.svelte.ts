@@ -11,6 +11,7 @@
 // is one, and so is a component's (a balance, a fee preview, a quote).
 
 import { untrack } from 'svelte';
+import { asOwnDerived, readByOwnDerived } from './ownDerived.js';
 import {
 	entryFor,
 	readerKey,
@@ -151,7 +152,9 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 	readonly #wanted = $derived.by((): { key: CacheKey; read: Ask<T>['read'] } | null => {
 		const { read, readWith, of, label } = this.#options;
 		if (!read && !readWith) throw new Error(`Failed to ${label}: no reader to read it with`);
-		const args = of();
+		// A value `of` reads is read here for nobody: the effect that shows
+		// this one calls `of` again, and shows it (ownDerived.ts)
+		const args = asOwnDerived(null, of);
 		if (!args) return null;
 		if (read) return { key: [readerKey(read), args], read: () => read(...args) };
 		return {
@@ -302,13 +305,16 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 	// Counts the effect that is reading it: the first starts the showing, and
 	// the last to go ends it. What counts is an effect (a page's template, an
 	// $effect) and a $derived a component made, which goes with the component.
-	// A $derived no effect owns, a state object's field, counts for nothing: Svelte
-	// can't say whether an effect reads it or an event handler does, and its
-	// own `createSubscriber` counts both, the handler's for good, so a value
-	// read so once would be read ever after. An `$effect` can't be made in
-	// one, which is how this tells; a state object hands its pages getters, and puts
-	// one that reads the value in front of a $derived it needs
-	// (`get rows() { void this.#list.current; return this.#rows; }`).
+	// A $derived no effect owns (a state object's field, a class made in an
+	// event handler) can't count: Svelte can't say whether an effect reads it
+	// or a handler does, and its own `createSubscriber` counts both, the
+	// handler's for good, so a value read so once would be read ever after. An
+	// `$effect` can't be made in one, which is how this tells, and the value
+	// refuses the read: it would be shown by nobody, and hold what it last
+	// held through every block and transaction after, or stay current only for
+	// as long as something else happened to show it. A figure worked out from
+	// values outside a component is a Web3Derived. The layer's own $deriveds
+	// read it there for whoever reads them (ownDerived.ts).
 	//
 	// Each reader's effect follows the key itself, rather than one effect in
 	// a root of the value's own: a root made under the first reader stays its
@@ -330,8 +336,16 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 				// before it is uncounted, and the showing doesn't stop and start
 				return () => queueMicrotask(() => this.#unshown());
 			});
-		} catch {
-			// A $derived no effect owns: it shows nothing
+		} catch (thrown) {
+			// No effect can be made here, so nothing is shown. In an effect's
+			// teardown that is as it should be: what read it is leaving. In a
+			// $derived no effect owns it is refused, unless the $derived is the
+			// layer's own (Svelte's message is its code and a link in a
+			// development build, and the link alone in production)
+			if (!String(thrown).includes('effect_in_unowned_derived') || readByOwnDerived(this)) return;
+			throw new Error(
+				`Failed to ${this.#options.label}: read in a $derived no effect owns, which shows no value and would never read it again. Work the figure out in a Web3Derived, made from the values it reads`
+			);
 		}
 	}
 

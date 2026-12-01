@@ -5,7 +5,7 @@ import {
 	type Trove,
 	type TrovesByAccountResponse
 } from '#lib/internals/graphql/index.js';
-import { Web3Value, type ReaderContext } from '#lib/web3state/index.js';
+import { Web3Derived, Web3Value, type ReaderContext } from '#lib/web3state/index.js';
 import type { Address, BranchId, Loan } from '#lib/types/index.js';
 import { findOwnerTroves, type OwnerTrove } from '#lib/internals/troves/chainIndex.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
@@ -156,21 +156,15 @@ class Troves {
 		return this.#addedFor(borrower).map((a) => a.owner);
 	}
 
-	// What is worked out from the three reads: $deriveds, for their cost, each
-	// behind a getter that reads the values first, since a state object's $derived
-	// shows nothing (Web3Value)
-	#shown(): void {
-		void this.#listing.current;
-		void this.#unindexed.current;
-		void this.#live.current;
-	}
+	// What is worked out from the three reads, each kept until what it is made
+	// from changes: Web3Deriveds, which show the reads to whatever reads them
+	// (a state object keeps no $derived: a Web3Value refuses to be read in one)
 
 	// The loans the subgraph lists, or the chain does, with the ones the chain
 	// supplied that the subgraph lacked
-	#listed = $derived.by<Trove[]>(() => {
-		const listing = this.#listing.current;
+	#listed = new Web3Derived([this.#listing, this.#unindexed], (listing, unindexed): Trove[] => {
 		if (!listing) return [];
-		const found = listing.source === 'chain' ? [] : (this.#unindexed.current?.rows ?? []);
+		const found = listing.source === 'chain' ? [] : (unindexed?.rows ?? []);
 		const keys = new Set(listing.rows.map((t) => liveKey(t.collateral.collIndex, t.troveId)));
 		return [
 			...listing.rows,
@@ -178,18 +172,17 @@ class Troves {
 		];
 	});
 
-	#rawTroves = $derived.by<Trove[]>(() => {
-		const keys = new Set(this.#listed.map((t) => liveKey(t.collateral.collIndex, t.troveId)));
+	#rawTroves = new Web3Derived([this.#listed], (listed): Trove[] => {
+		const keys = new Set(listed.map((t) => liveKey(t.collateral.collIndex, t.troveId)));
 		const added = this.#addedFor(wallet.address);
-		return [...this.#listed, ...added.filter((a) => !keys.has(a.key)).map((a) => a.row)];
+		return [...listed, ...added.filter((a) => !keys.has(a.key)).map((a) => a.row)];
 	});
 
 	// The chain's reads of each trove: a chain listing's own, which its rows
 	// were built from, and the live read's over them, unless the listing is
 	// the newer of the two: then a trove it read keeps the listing's
-	#chainReads = $derived.by((): LiveState | null => {
-		const live = this.#live.current;
-		const fromListing = this.#listing.current?.live;
+	#chainReads = new Web3Derived([this.#live, this.#listing], (live, listing): LiveState | null => {
+		const fromListing = listing?.live;
 		if (!fromListing) return live;
 		const { reads, failed } = liveState(fromListing.results, fromListing.targets);
 		if (!live) return { reads, failed };
@@ -200,22 +193,29 @@ class Troves {
 			: { reads: { ...live.reads, ...reads }, failed };
 	});
 
-	#reads = $derived<Record<string, ChainRead>>({
+	#reads = new Web3Derived([this.#chainReads], (chainReads): Record<string, ChainRead> => ({
 		...Object.fromEntries(this.#addedFor(wallet.address).map(({ key, read }) => [key, read])),
-		...this.#chainReads?.reads
-	});
-	#failed = $derived(this.#chainReads?.failed ?? {});
+		...chainReads?.reads
+	}));
+	#failed = new Web3Derived(
+		[this.#chainReads],
+		(chainReads): Record<string, boolean> => chainReads?.failed ?? {}
+	);
 
 	// Live figures where they have landed; the indexed ones until then, so the
 	// position still renders before the reads land
-	#troves = $derived.by<Loan[]>(() =>
-		this.#rawTroves.map((trove) => formatLive(trove, { reads: this.#reads, failed: this.#failed }))
+	#troves = new Web3Derived(
+		[this.#rawTroves, this.#reads, this.#failed],
+		(rawTroves, reads, failed): Loan[] =>
+			rawTroves.map((trove) => formatLive(trove, { reads, failed }))
 	);
 
 	// Troves that still exist on-chain. Includes `redeemed`: the subgraph sets
 	// that on any redemption, partial or full, so filtering it out hides loans
 	// that still hold collateral and debt (see isLiveTroveStatus).
-	#activeTroves = $derived(this.#troves.filter((t) => isLiveTroveStatus(t.status)));
+	#activeTroves = new Web3Derived([this.#troves], (troves) =>
+		troves.filter((t) => isLiveTroveStatus(t.status))
+	);
 
 	/**
 	 * Loading covers the check for loans the subgraph lacks, so an empty list
@@ -241,32 +241,27 @@ class Troves {
 
 	/** TroveNFTs that neither the scans nor the subgraph listed, less those added by id */
 	get unlistedCount(): number {
-		this.#shown();
 		const missed =
 			this.source === 'chain'
 				? (this.#listing.current?.unlisted ?? 0)
 				: (this.#unindexed.current?.missing ?? 0);
-		return Math.max(0, missed - (this.#rawTroves.length - this.#listed.length));
+		return Math.max(0, missed - (this.#rawTroves.current.length - this.#listed.current.length));
 	}
 
 	get reads(): Record<string, ChainRead> {
-		this.#shown();
-		return this.#reads;
+		return this.#reads.current;
 	}
 
 	get failed(): Record<string, boolean> {
-		this.#shown();
-		return this.#failed;
+		return this.#failed.current;
 	}
 
 	get troves(): Loan[] {
-		this.#shown();
-		return this.#troves;
+		return this.#troves.current;
 	}
 
 	get activeTroves(): Loan[] {
-		this.#shown();
-		return this.#activeTroves;
+		return this.#activeTroves.current;
 	}
 
 	/** Total debt across all troves */
@@ -287,7 +282,7 @@ class Troves {
 
 	/** The troves whose live figures are read: the open ones, listed now */
 	#liveTargets(): { branchId: BranchId; troveId: string }[] {
-		return this.#rawTroves
+		return this.#rawTroves.current
 			.filter((t) => isLiveTroveStatus(t.status))
 			.map((t) => ({ branchId: troveBranch(t), troveId: t.troveId }));
 	}
@@ -352,7 +347,7 @@ class Troves {
 
 		const { branchId, troveId } = lookup;
 		const key = liveKey(branchId, troveIdHex(troveId));
-		if (this.#rawTroves.some((t) => liveKey(t.collateral.collIndex, t.troveId) === key)) {
+		if (this.#rawTroves.current.some((t) => liveKey(t.collateral.collIndex, t.troveId) === key)) {
 			return lookup;
 		}
 		const [read] = await readLive([{ branchId, troveId: troveIdHex(troveId) }]);

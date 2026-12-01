@@ -12,6 +12,7 @@
 // cache is reached through a Web3Value only.
 
 export { Web3Value, type ReaderContext } from './web3Value.svelte.js';
+export { Web3Derived } from './web3Derived.svelte.js';
 export { Web3Subscription } from './web3Subscription.svelte.js';
 export { Web3Transaction } from './web3Transaction.svelte.js';
 export type { Deferral } from './mining.js';

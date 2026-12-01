@@ -85,8 +85,9 @@ class Wallet {
 		return this.#bold.freshValue();
 	}
 
-	// Derived state
-	shortAddress = $derived(this.address ? short(this.address) : undefined);
+	get shortAddress(): string | undefined {
+		return this.address ? short(this.address) : undefined;
+	}
 
 	get formattedEthBalance(): string | undefined {
 		const balance = this.ethBalance;

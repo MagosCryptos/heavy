@@ -101,21 +101,31 @@ describe('Web3Value', () => {
 		);
 
 		describe('read through a $derived', () => {
-			// As a state object keeps a list worked out from a value, with a getter in
-			// front of it that reads the value
-			function stateObject<T>(value: Web3Value<T>) {
+			// As a state object would keep a figure worked out from a value: a
+			// $derived no effect owns, which Svelte works out the same way for a
+			// page's effect and for an event handler. A value read in one would be
+			// shown by nobody: the layer's Web3Derived is what works a figure out there
+			function stateObject<T>(
+				value: Web3Value<T>,
+				field: 'current' | 'loading' | 'error' | 'updatedAt' = 'current'
+			) {
 				class StateObject {
-					#doubled = $derived(value.current === null ? null : [value.current, value.current]);
-					failure = $derived(value.error?.message ?? null);
-					get bare() {
-						return this.#doubled;
-					}
-					get doubled() {
-						void value.current;
-						return this.#doubled;
-					}
+					figure = $derived(value[field]);
 				}
 				return new StateObject();
+			}
+			const REFUSED = /Failed to read test value: read in a \$derived no effect owns/;
+
+			/** A page reads `read` in an effect, which throws as it runs */
+			function shownRefused(read: () => unknown) {
+				const stop = $effect.root(() => {
+					$effect(() => void read());
+				});
+				try {
+					expect(() => flushSync()).toThrow(REFUSED);
+				} finally {
+					stop();
+				}
 			}
 
 			it('is shown by a page that reads a $derived a component made', async () => {
@@ -137,45 +147,89 @@ describe('Web3Value', () => {
 				expect(read).toHaveBeenCalledTimes(1);
 			});
 
-			// Svelte can't say whether an effect reads such a $derived or an event
-			// handler does, and a handler's read would show the value for good
-			it("is not shown by a page that reads a $derived no effect owns, a state object's field", async () => {
+			it.each(['current', 'loading', 'error', 'updatedAt'] as const)(
+				"refuses a page that reads its %s through a $derived no effect owns, a state object's field",
+				async (field) => {
+					const read = vi.fn(() => Promise.resolve(7));
+					const { value } = create(read);
+					const fields = stateObject(value, field);
+
+					shownRefused(() => fields.figure);
+					await tick();
+
+					expect(read).not.toHaveBeenCalled();
+				}
+			);
+
+			// The page showed the figure another page had read, and nothing read
+			// it again: a debt that stood through a repayment
+			it('refuses that page though a value is held, which it would show through every block and transaction after', async () => {
 				const read = vi.fn(() => Promise.resolve(7));
-				const { value } = create(read);
-				const fields = stateObject(value);
-
-				stops.push(show(() => fields.bare));
+				const { value, shown } = create(read, { every: undefined, invalidatedBy: undefined });
+				const stop = shown();
 				await tick();
-
-				expect(read).not.toHaveBeenCalled();
-			});
-
-			it("is shown through a state object's getter that reads it in front of the $derived", async () => {
-				const read = vi.fn(() => Promise.resolve(7));
-				const { value } = create(read);
-				const fields = stateObject(value);
-
-				stops.push(show(() => fields.doubled));
-				await tick();
-
-				expect(read).toHaveBeenCalledTimes(1);
-				expect(fields.doubled).toEqual([7, 7]);
-			});
-
-			it("is read no more once its page is gone, though an event handler read a state object's $derived of it meanwhile", async () => {
-				const read = vi.fn(() => Promise.resolve(1));
-				const { value } = create(read, { every: 1000 });
-				const fields = stateObject(value);
-				const stop = show(() => fields.doubled);
-				await tick();
-
-				expect(fields.failure).toBeNull();
-				expect(fields.bare).toEqual([1, 1]);
 				stop();
-				await tick(5000);
+				await tick();
+				expect(untrack(() => value.current)).toBe(7);
+				const fields = stateObject(value);
 
-				expect(read).toHaveBeenCalledTimes(1);
-				expect(vi.getTimerCount()).toBe(0);
+				shownRefused(() => fields.figure);
+			});
+
+			// The figure was current for as long as the other page stayed, so a
+			// test that mounted both passed, and it stood still once the other left
+			it('refuses that page though another shows the value meanwhile, which would keep the figure current until it left', async () => {
+				const read = vi.fn(() => Promise.resolve(7));
+				const { value, shown } = create(read);
+				shown();
+				await tick();
+				const fields = stateObject(value);
+
+				shownRefused(() => fields.figure);
+			});
+
+			it('refuses an event handler that reads it through such a $derived', async () => {
+				const read = vi.fn(() => Promise.resolve(7));
+				const { value } = create(read);
+				const fields = stateObject(value);
+
+				expect(() => fields.figure).toThrow(REFUSED);
+			});
+
+			// The other value's key is worked out in a $derived of the layer's
+			// own, where a value is read for whoever shows the other: one that
+			// runs inside it is still a stranger's
+			it("refuses another value's `of` that reads it through such a $derived, also when the other was read by nothing first", async () => {
+				const read = vi.fn(() => Promise.resolve(7));
+				const { value } = create(read);
+				const fields = stateObject(value);
+				const other = new Web3Value<number>({
+					label: 'read the other',
+					read: (n: number) => Promise.resolve(n),
+					of: () => (fields.figure === null ? null : [fields.figure]),
+					...alone
+				});
+
+				expect(() => other.current).toThrow(REFUSED);
+				shownRefused(() => other.current);
+			});
+
+			// What reads it there is leaving: no effect can be made, and none is needed
+			it("is read for nobody by a component's $derived first read in an effect's teardown, which fails nothing", async () => {
+				const read = vi.fn(() => Promise.resolve(7));
+				const { value } = create(read);
+				let left: number | null | undefined;
+				const stop = $effect.root(() => {
+					const made = $derived(value.current);
+					$effect(() => () => void (left = made));
+				});
+				flushSync();
+
+				expect(() => stop()).not.toThrow();
+				await tick();
+
+				expect(left).toBeNull();
+				expect(read).not.toHaveBeenCalled();
 			});
 
 			it("is shown again by a component's $derived that comes back on screen", async () => {

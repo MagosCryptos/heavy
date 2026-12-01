@@ -19,8 +19,8 @@ class Positions {
 		of: () => (wallet.address ? [wallet.address] : null)
 	});
 
-	// Getters, not $deriveds: a page that reads one shows the deposits, which
-	// a state object's $derived in between would hide from them (Web3Value)
+	// Getters, not $deriveds: a page that reads one shows the deposits, and a
+	// value refuses to be read in a state object's $derived (Web3Value)
 	get earnPositions(): EarnPosition[] {
 		return this.#earn.current ?? NO_POSITIONS;
 	}
