@@ -245,7 +245,7 @@ describe('CollateralDeposit', () => {
 			expect(deposit.balance.current).toBe(95n * E18);
 		});
 
-		it('leaves the balance when another kind of data changes', async () => {
+		it('reads the balance again after a transaction of any kind', async () => {
 			create();
 			await settle();
 
@@ -253,7 +253,7 @@ describe('CollateralDeposit', () => {
 			flushSync();
 			await settle();
 
-			expect(readBalance).toHaveBeenCalledTimes(1);
+			expect(readBalance).toHaveBeenCalledTimes(2);
 		});
 	});
 });

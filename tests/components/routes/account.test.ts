@@ -36,6 +36,7 @@ let readGovernanceUserState: Reader;
 let readStakingRewards: Reader;
 let getSboldPosition: Reader;
 let goto: ReturnType<typeof vi.fn>;
+let sboldEnabled = true;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
 
@@ -183,12 +184,7 @@ beforeEach(async () => {
 		readAccountTroves: (...args: unknown[]) => readAccountTroves(...args)
 	}));
 	vi.doMock('#lib/internals/earn/positions.js', () => ({
-		readEarnPositions: (...args: unknown[]) => readEarnPositions(...args),
-		// The deposits as a value to hold, read through the reader above
-		earnPositionsOf: (account: string) => ({
-			key: ['earnPositions', account],
-			read: () => readEarnPositions(account)
-		})
+		readEarnPositions: (...args: unknown[]) => readEarnPositions(...args)
 	}));
 	vi.doMock('#lib/internals/governance/userState.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/internals/governance/userState.js')>()),
@@ -197,17 +193,13 @@ beforeEach(async () => {
 	vi.doMock('#lib/internals/governance/stakingRewards.js', () => ({
 		readStakingRewards: (...args: unknown[]) => readStakingRewards(...args)
 	}));
+	sboldEnabled = true;
 	vi.doMock('#lib/models/facts/deployment.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/models/facts/deployment.js')>()),
-		isSboldEnabled: () => true
+		isSboldEnabled: () => sboldEnabled
 	}));
 	vi.doMock('#lib/internals/sbold/vault.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/internals/sbold/vault.js')>()),
-		// The position as a value to hold, read through the reader this file replaces
-		sboldPositionOf: (account: string) => ({
-			key: ['sboldPosition', account],
-			read: () => getSboldPosition(account)
-		}),
 		getSboldPosition: (...args: unknown[]) => getSboldPosition(...args)
 	}));
 });
@@ -419,6 +411,18 @@ describe('account page: the connected wallet', () => {
 			await invalidate(['balances']);
 
 			await vi.waitFor(() => expect(readTokenBalances.mock.calls.length).toBe(reads + 1));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'reads no sBOLD position, and lists none, with the vault off',
+		async () => {
+			sboldEnabled = false;
+			const { target } = await mountPage();
+			await vi.waitFor(() => expect(cards(target)).toHaveLength(4));
+
+			expect(getSboldPosition).not.toHaveBeenCalled();
 		},
 		MOUNT_TEST_TIMEOUT
 	);

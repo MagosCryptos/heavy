@@ -5,8 +5,7 @@ import {
 	type Trove,
 	type TrovesByAccountResponse
 } from '#lib/internals/graphql/index.js';
-import { Web3Value } from '#lib/query/index.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { Web3Value, type ReaderContext } from '#lib/query/index.js';
 import type { Address, BranchId, Loan } from '#lib/types/index.js';
 import { findOwnerTroves, type OwnerTrove } from '#lib/internals/troves/chainIndex.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
@@ -98,56 +97,51 @@ class TrovesStore {
 
 	// What the chain says about each open trove listed, keyed
 	// `${collIndex}:${troveId}` (troves/live.ts); the subgraph stays the index
-	// of which troves exist. Read for the troves listed (they are in its key,
-	// so a loan the check found, or one added by id, reads them all again),
-	// once a block while a page shows the loans (a redemption, a liquidation or
-	// interest landed by someone else's transaction), and after a transaction
-	// that changes the loans. A trove whose read failed keeps its earlier read
+	// of which troves exist. Read for the troves listed (it is the reader's
+	// value for them, so a loan the check found, or one added by id, reads
+	// them all again), once a block while a page shows the loans (a
+	// redemption, a liquidation or interest landed by someone else's
+	// transaction), and after a transaction. A trove whose read failed keeps its earlier read
 	// and is in `failed`, so the position's `figures` say 'failed' rather than
 	// 'live' until a read lands again.
-	#live = new Web3Value<LiveState>({
+	#live = new Web3Value({
 		label: 'refresh live data',
-		source: () => {
+		readWith: async (
+			{ previous }: ReaderContext<LiveState>,
+			_borrower: Address,
+			targets: { branchId: BranchId; troveId: string }[]
+		): Promise<LiveState> => {
+			// A chain listing read each trove to build its row: those reads
+			// are its first live figures, not a second round of them
+			const listed = this.#listing.current;
+			if (listed?.live && this.#seededFrom !== listed) {
+				this.#seededFrom = listed;
+				const seed = liveState(listed.live.results, listed.live.targets);
+				return { reads: seed.reads, failed: seed.failed };
+			}
+			const results = await readLive(targets);
+			const { failures, ...state } = liveState(results, targets);
+			// A trove whose read failed keeps what it had. Its last live
+			// figures are closer to the chain than the subgraph's, and
+			// `failed` makes the position say they are old: dropping them
+			// would send it back to the indexed ones, which can be a whole
+			// redemption or repayment behind.
+			const reads = { ...state.reads };
+			for (const key of Object.keys(state.failed)) {
+				const earlier = previous?.reads[key];
+				if (earlier) reads[key] = earlier;
+			}
+			// Not an error state: the position stays on screen, marked
+			// `figures: 'failed'`, and what acts on its figures waits for a
+			// read to land.
+			if (failures > 0) console.error(`Failed to refresh live data for ${failures} trove(s)`);
+			return { reads, failed: state.failed };
+		},
+		of: () => {
 			const borrower = wallet.address;
 			const targets = this.#liveTargets();
-			if (!borrower || targets.length === 0) return null;
-			return {
-				key: [
-					'troveLive',
-					borrower.toLowerCase(),
-					targets.map((t) => liveKey(t.branchId, t.troveId))
-				],
-				read: async (previous: LiveState | null) => {
-					// A chain listing read each trove to build its row: those reads
-					// are its first live figures, not a second round of them
-					const listed = this.#listing.current;
-					if (listed?.live && this.#seededFrom !== listed) {
-						this.#seededFrom = listed;
-						const seed = liveState(listed.live.results, listed.live.targets);
-						return { reads: seed.reads, failed: seed.failed };
-					}
-					const results = await readLive(targets);
-					const { failures, ...state } = liveState(results, targets);
-					// A trove whose read failed keeps what it had. Its last live
-					// figures are closer to the chain than the subgraph's, and
-					// `failed` makes the position say they are old: dropping them
-					// would send it back to the indexed ones, which can be a whole
-					// redemption or repayment behind.
-					const reads = { ...state.reads };
-					for (const key of Object.keys(state.failed)) {
-						const earlier = previous?.reads[key];
-						if (earlier) reads[key] = earlier;
-					}
-					// Not an error state: the position stays on screen, marked
-					// `figures: 'failed'`, and what acts on its figures waits for a
-					// read to land.
-					if (failures > 0) console.error(`Failed to refresh live data for ${failures} trove(s)`);
-					return { reads, failed: state.failed };
-				}
-			};
-		},
-		every: BLOCK_TIME_MS,
-		invalidatedBy: 'loans'
+			return borrower && targets.length > 0 ? [borrower, targets] : null;
+		}
 	});
 
 	// The chain listing whose reads the live figures last started from

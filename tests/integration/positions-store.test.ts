@@ -612,7 +612,9 @@ describe('PositionsStore Integration', () => {
 			expect(mockReadContracts).not.toHaveBeenCalled();
 		});
 
-		it('leaves the deposits when another kind of data changes', async () => {
+		// A liquidation of the account's own loan is a transaction on another
+		// tag, and takes from its deposits too
+		it('reads the deposits again after a transaction of any kind', async () => {
 			wallet.address = A;
 			const { shown } = await load();
 			const { invalidate } = await import('#lib/query/invalidation.js');
@@ -622,7 +624,7 @@ describe('PositionsStore Integration', () => {
 
 			await invalidate(['loans']);
 
-			expect(mockReadContracts).not.toHaveBeenCalled();
+			expect(mockReadContracts).toHaveBeenCalled();
 		});
 	});
 });

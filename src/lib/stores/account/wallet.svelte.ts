@@ -1,13 +1,13 @@
 import { getAccount, watchAccount, disconnect } from '@wagmi/core';
 import type { Address } from '#lib/types/index.js';
 import {
-	wagmiConfig,
+	readEthBalance,
 	loadWalletStack,
 	rememberedConnection,
 	hasAuthorizedInjectedWallet,
 	type WalletStack
 } from '#lib/internals/web3/index.js';
-import { Web3Value, getBalance } from '#lib/query/index.js';
+import { Web3Value } from '#lib/query/index.js';
 import { shortAddress as short } from '#lib/utils/format.js';
 
 // Svelte 5 runes-based wallet store
@@ -19,21 +19,16 @@ class WalletStore {
 	isConnecting = $state(false);
 	isReconnecting = $state(false);
 
-	// The connected account's ETH, read while something shows it (the wallet
-	// menu does) and after each mined step (`refreshEthBalance`). Keyed by the
-	// account, so another account's is never shown as this one's. A failed
-	// read leaves nothing, since the borrow and multiply pages check gas
-	// against it.
-	#balance = new Web3Value<bigint>({
+	// The connected account's ETH, read once a block while something shows it
+	// (the wallet menu does) and after each mined step (`refreshEthBalance`):
+	// the same read as the ETH branch's collateral balance on a form, so the
+	// two are one value. Another account's is never shown as this one's. A
+	// failed read leaves nothing, since the borrow and multiply pages check
+	// gas against it.
+	#balance = new Web3Value({
 		label: 'fetch ETH balance',
-		source: () => {
-			const address = this.address;
-			if (!address) return null;
-			return {
-				key: ['ethBalance', address.toLowerCase()],
-				read: async () => (await getBalance(wagmiConfig, { address })).value
-			};
-		},
+		read: readEthBalance,
+		of: () => (this.address ? [this.address] : null),
 		dropOnFailure: true
 	});
 

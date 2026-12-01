@@ -8,7 +8,7 @@
 // `invalidatedBy`). Everything outside this directory imports it from here
 // (CLAUDE.md); the cache is reached through a Web3Value only.
 
-export { Web3Value, type KeyedRead } from './web3Value.svelte.js';
+export { Web3Value, type KeyedRead, type ReaderContext } from './web3Value.svelte.js';
 export { Web3Subscription } from './subscription.svelte.js';
 export { everyBlock } from './blockClock.js';
 export { chainMoved } from './calls.js';

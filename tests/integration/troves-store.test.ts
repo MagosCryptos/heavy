@@ -1336,14 +1336,14 @@ describe('GraphQL integration', () => {
 			expect(troves.troves[0]!.debt).toBe(7_000n);
 		});
 
-		it('leaves the loans when another kind of data changes', async () => {
+		it('reads the live figures again after a transaction of any kind', async () => {
 			mockGetLatestTroveData.mockResolvedValue(latestTroveData(10_000n, 5n));
 			await loadLoans([mockTrove]);
 			mockGetLatestTroveData.mockClear();
 
 			await invalidate(['earn', 'balances']);
 
-			expect(mockGetLatestTroveData).not.toHaveBeenCalled();
+			expect(mockGetLatestTroveData).toHaveBeenCalled();
 		});
 	});
 });

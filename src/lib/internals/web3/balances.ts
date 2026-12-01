@@ -24,13 +24,18 @@ export async function readLqtyBalance(account: Address): Promise<bigint> {
 	});
 }
 
+/** An account's ETH */
+export async function readEthBalance(account: Address): Promise<bigint> {
+	return (await getBalance(wagmiConfig, { address: account })).value;
+}
+
 /**
  * An account's balance of a branch's collateral: native ETH on the ETH branch,
  * which is opened through the raw-ETH zapper, and the branch's CollToken on
  * the LST branches.
  */
 export async function readCollateralBalance(branchId: BranchId, account: Address): Promise<bigint> {
-	if (isWethBranch(branchId)) return (await getBalance(wagmiConfig, { address: account })).value;
+	if (isWethBranch(branchId)) return readEthBalance(account);
 	return readContract(wagmiConfig, {
 		...getBranchContract(branchId, 'CollToken'),
 		functionName: 'balanceOf',

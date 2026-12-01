@@ -18,8 +18,13 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 	readContracts: (...args: unknown[]) => readContracts(...args)
 }));
 
-const { readBoldBalance, readLqtyBalance, readCollateralBalance, readTokenBalances } =
-	await import('#lib/internals/web3/balances.js');
+const {
+	readBoldBalance,
+	readEthBalance,
+	readLqtyBalance,
+	readCollateralBalance,
+	readTokenBalances
+} = await import('#lib/internals/web3/balances.js');
 const { getBranchContract, getProtocolContract } = await import('#lib/internals/web3/contracts.js');
 
 beforeEach(() => {
@@ -29,6 +34,18 @@ beforeEach(() => {
 });
 
 describe('single balances', () => {
+	// The wallet menu's ETH and a form's collateral on the ETH branch are one
+	// figure: read once for both, and never two answers on one page
+	it("reads the ETH branch's collateral as the account's ETH, once for both", async () => {
+		getBalance.mockResolvedValue({ value: 3n * WAD });
+
+		expect(await readEthBalance(VIEWED)).toBe(3n * WAD);
+		expect(await readCollateralBalance(0, VIEWED)).toBe(3n * WAD);
+
+		expect(getBalance).toHaveBeenCalledTimes(1);
+		expect(readContract).not.toHaveBeenCalled();
+	});
+
 	it("reads the account's BOLD from the BOLD token", async () => {
 		readContract.mockResolvedValue(7n * WAD);
 

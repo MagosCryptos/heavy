@@ -7,7 +7,7 @@
 import {
 	isSboldEnabled,
 	isYboldEnabled,
-	sboldPositionOf,
+	getSboldPosition,
 	getSboldStats,
 	calculateSboldApr,
 	type SboldPosition,
@@ -17,26 +17,24 @@ import { wallet } from './wallet.svelte.js';
 import { liquityStats } from '../protocol/liquityStats.svelte.js';
 import { Web3Value } from '#lib/query/index.js';
 
-const STATS = { key: ['sboldStats'], read: () => getSboldStats() };
-
 // Svelte 5 runes-based SBOLD store
 class SboldStore {
-	// The connected account's position, read while a page shows it and after
-	// a transaction that changes the vault or the account's share. Keyed by
-	// the account (the key is the account page's too: `sboldPositionOf`), so
-	// another account's is never shown as this one's, and with the vault off
-	// or no account connected there is none.
-	#position = new Web3Value<SboldPosition | null>({
+	// The connected account's position, read once a block while a page shows
+	// it (the vault's yield moves its worth) and after a transaction. The
+	// account page's is this value too, for the account it shows. Another
+	// account's is never shown as this one's, and with the vault off or no
+	// account connected there is none.
+	#position = new Web3Value({
 		label: 'fetch SBOLD position',
-		source: () => (isSboldEnabled() && wallet.address ? sboldPositionOf(wallet.address) : null),
-		invalidatedBy: 'sbold'
+		read: getSboldPosition,
+		of: () => (isSboldEnabled() && wallet.address ? [wallet.address] : null)
 	});
 
 	// The vault's figures, which are no account's
-	#stats = new Web3Value<SboldStats | null>({
+	#stats = new Web3Value({
 		label: 'fetch SBOLD stats',
-		source: () => (isSboldEnabled() ? STATS : null),
-		invalidatedBy: 'sbold'
+		read: getSboldStats,
+		of: () => (isSboldEnabled() ? [] : null)
 	});
 
 	// Getters, not $deriveds: a page that reads one shows the position or the

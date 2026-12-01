@@ -57,6 +57,11 @@ const { stack, walletLoad } = vi.hoisted(() => ({
 // Mock the web3 module
 vi.mock('#lib/internals/web3/index.js', () => ({
 	wagmiConfig: { _testId: 'read-config' }, // Identifiable config object
+	// The real reader, on the mocked wagmi below
+	readEthBalance: async (address: `0x${string}`) => {
+		const { getBalance } = await import('#lib/query/index.js');
+		return (await getBalance({ _testId: 'read-config' } as never, { address })).value;
+	},
 	loadWalletStack: vi.fn(async () => {
 		walletLoad.calls += 1;
 		if (walletLoad.fail) throw new Error('chunk failed');

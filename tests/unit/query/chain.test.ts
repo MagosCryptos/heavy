@@ -77,6 +77,12 @@ describe('the reads of the chain, answered by the call', () => {
 		expect(sent.readContracts).toHaveBeenCalledTimes(1);
 	});
 
+	// A reader of a list reads nothing for an empty one, with no guard of its own
+	it('sends nothing for a batch of no calls', async () => {
+		expect(await readContracts(config, { contracts: [] })).toEqual([]);
+		expect(sent.readContracts).not.toHaveBeenCalled();
+	});
+
 	it('hands back the values alone, as asked, without allowFailure', async () => {
 		sent.readContracts.mockResolvedValue([7n, 100n]);
 

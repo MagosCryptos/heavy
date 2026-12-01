@@ -26,7 +26,6 @@ import {
 } from '#lib/internals/governance/readers.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
 import { everyBlock, invalidate, Web3Value } from '#lib/query/index.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { wallet } from './wallet.svelte.js';
 
 // Initiatives the user has ever allocated to (lowercased): these stay
@@ -73,7 +72,6 @@ const NO_STATES: Record<Address, InitiativeState> = {};
 const NO_VOTE_TOTALS: Record<Address, InitiativeVoteTotals> = {};
 const NO_BRIBES: Record<Address, InitiativeBribe> = {};
 
-const STATE = { key: ['governanceState'], read: () => readGovernanceState() };
 // The subgraph having no total keeps the last
 const TOTAL_STAKE = {
 	key: ['governanceTotalStake'],
@@ -99,75 +97,46 @@ class GovernanceStore {
 		},
 		invalidatedBy: 'stake'
 	});
-	#states = new Web3Value<Record<Address, InitiativeState>>({
+	#states = new Web3Value({
 		label: 'fetch initiative states',
-		source: () => {
-			const addresses = this.initiatives.map((i) => i.address);
-			return addresses.length > 0
-				? {
-						key: ['governanceInitiativeStates', addresses],
-						read: () => readInitiativeStates(addresses)
-					}
-				: null;
-		},
-		invalidatedBy: 'stake'
+		read: readInitiativeStates,
+		// With none listed the reader asks the chain for nothing
+		of: () => [this.initiatives.map((i) => i.address)]
 	});
-	#voteTotals = new Web3Value<Record<Address, InitiativeVoteTotals>>({
+	#voteTotals = new Web3Value({
 		label: 'fetch initiative vote totals',
-		source: () => {
-			const addresses = this.initiatives.map((i) => i.address);
-			return addresses.length > 0
-				? {
-						key: ['governanceVoteTotals', addresses],
-						read: () => readInitiativeVoteTotals(addresses)
-					}
-				: null;
-		},
-		invalidatedBy: 'stake'
+		read: readInitiativeVoteTotals,
+		// With none listed the reader asks the chain for nothing
+		of: () => [this.initiatives.map((i) => i.address)]
 	});
 	// The epoch's bribes on the initiatives that take them: read once both the
 	// list and the epoch are known, and again for a new epoch
-	#bribes = new Web3Value<Record<Address, InitiativeBribe>>({
+	#bribes = new Web3Value({
 		label: 'fetch current epoch bribes',
-		source: () => {
+		read: readCurrentEpochBribes,
+		of: () => {
 			const epoch = this.governanceState?.epoch;
 			const initiatives = this.initiatives.filter((i) => i.isBribeInitiative);
-			return epoch !== undefined && initiatives.length > 0
-				? {
-						key: ['governanceBribes', epoch, initiatives.map((i) => i.address)],
-						read: () => readCurrentEpochBribes(initiatives, epoch)
-					}
-				: null;
-		},
-		invalidatedBy: 'stake'
-	});
-	#state = new Web3Value<GovernanceState>({
-		label: 'fetch governance state',
-		source: () => STATE,
-		invalidatedBy: 'stake'
-	});
-	// A new epoch. Once the clock is past the end of the epoch held, the state
-	// is read once a block (the epoch turns with a block's timestamp, and this
-	// clock may run ahead of it) until the chain answers with the next one.
-	// The rest is then the old epoch's, as after a transaction: initiative
-	// states, vote totals, bribes, the account's allocations and what it can
-	// claim. A value of its own, which names no key until then
-	#rollover = new Web3Value<bigint>({
-		label: 'check for a new governance epoch',
-		every: BLOCK_TIME_MS,
-		source: () => {
-			const state = this.#state.current;
-			if (!state || this.nowSec < Number(state.epochEnd)) return null;
-			const { epoch } = state;
-			return {
-				key: ['governanceEpochAfter', epoch],
-				read: async () => {
-					const now = await this.#state.freshValue();
-					if (now.epoch !== epoch) void invalidate(['stake']);
-					return now.epoch;
-				}
-			};
+			return epoch !== undefined && initiatives.length > 0 ? [initiatives, epoch] : null;
 		}
+	});
+	// The epoch's state, read once a block. A new epoch: the values read from
+	// the chain follow it by themselves, and what is read from the subgraph is
+	// read again as after a transaction (the initiatives, all staked LQTY, what
+	// the account can claim). The turn is told by the epoch read last, kept
+	// here, not by the value held: the read that tells it is replaced by the
+	// one it asks for, which would tell it again without end
+	#epochRead: bigint | undefined;
+	#state = new Web3Value({
+		label: 'fetch governance state',
+		read: async () => {
+			const state = await readGovernanceState();
+			const before = this.#epochRead;
+			this.#epochRead = state.epoch;
+			if (before !== undefined && before !== state.epoch) void invalidate(['stake']);
+			return state;
+		},
+		of: () => []
 	});
 	// All staked LQTY and its offset, allocated or not, from the subgraph's
 	// governanceVotingPower "total". A share of voting power is a share of
@@ -213,7 +182,6 @@ class GovernanceStore {
 	}
 
 	get governanceState(): GovernanceState | null {
-		void this.#rollover.current;
 		return this.#state.current;
 	}
 

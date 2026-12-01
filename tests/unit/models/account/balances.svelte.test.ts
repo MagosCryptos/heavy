@@ -170,6 +170,19 @@ describe('accountTokenBalances', () => {
 		expect(balances.current).toBe(null);
 	});
 
+	// A transfer from elsewhere changes them with nothing sent from here
+	it('is read again once a block while the page shows it', async () => {
+		vi.useFakeTimers();
+		create(() => accountTokenBalances(() => inputs.viewed));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(readers.readTokenBalances).toHaveBeenCalledTimes(1);
+
+		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+
+		expect(readers.readTokenBalances).toHaveBeenCalledTimes(2);
+		vi.useRealTimers();
+	});
+
 	it('is read again after a transaction changes balances', async () => {
 		create(() => accountTokenBalances(() => inputs.viewed));
 		await settle();

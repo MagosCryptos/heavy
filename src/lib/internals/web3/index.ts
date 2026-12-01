@@ -18,6 +18,7 @@ export { isSafeAccount, isPlainAccount, waitForSafeTransaction } from './wallet/
 export { readWaitingTransactionCount, noteMinedTransaction } from './waitingTransactions.js';
 export { watchHeads } from './heads.js';
 export {
+	readEthBalance,
 	readBoldBalance,
 	readLqtyBalance,
 	readCollateralBalance,

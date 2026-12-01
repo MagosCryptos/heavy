@@ -12,18 +12,27 @@ import { BLOCK_TIME_MS, retryDelay } from '#lib/utils/timing.js';
  * everything is read again.
  */
 
-const A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as const;
-const B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
+// Two accounts, new for each test: what an account was last counted with is
+// kept for the session, as its landing is told by it
+let A: `0x${string}`;
+let B: `0x${string}`;
+let accounts = 0;
+const nextAccount = () => `0x${(++accounts).toString(16).padStart(40, '0')}` as const;
 
 const readWaitingTransactionCount = vi.fn<(account: string) => Promise<number>>();
 vi.mock('#lib/internals/web3/index.js', () => ({
 	readWaitingTransactionCount: (account: string) => readWaitingTransactionCount(account)
 }));
 const invalidate = vi.fn<(tags: readonly string[]) => Promise<void>>();
-vi.mock('#lib/query/invalidation.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/query/invalidation.js')>()),
-	invalidate: (tags: readonly string[]) => invalidate(tags)
+// The layer's own, for a test of what the landing sets off
+const layer = vi.hoisted(() => ({
+	invalidate: undefined as ((tags: readonly string[]) => Promise<void>) | undefined
 }));
+vi.mock('#lib/query/invalidation.js', async (importOriginal) => {
+	const original = await importOriginal<typeof import('#lib/query/invalidation.js')>();
+	layer.invalidate = original.invalidate as typeof layer.invalidate;
+	return { ...original, invalidate: (tags: readonly string[]) => invalidate(tags) };
+});
 // The wallet, with an address the store's source tracks
 const wallet = createReactiveState<{ address: `0x${string}` | undefined }>({ address: undefined });
 vi.mock('#lib/stores/account/wallet.svelte.js', () => ({
@@ -51,6 +60,8 @@ function connect(account: `0x${string}` | undefined) {
 }
 
 beforeEach(() => {
+	A = nextAccount();
+	B = nextAccount();
 	wallet.address = undefined;
 	readWaitingTransactionCount.mockReset();
 	invalidate.mockReset().mockResolvedValue(undefined);
@@ -162,6 +173,28 @@ describe('waitingTransactions store', () => {
 
 		expect(waitingTransactions.count).toBe(0);
 		expect(invalidate).toHaveBeenCalledWith(DATA_TAGS);
+	});
+
+	// Reading everything again reads the count again too, and replaces the
+	// count that told of the landing before it lands. Told by the value held,
+	// the landing was told again by each replacement, without end
+	it('tells of a landing once, though the count that tells it is read again', async () => {
+		invalidate.mockImplementation((tags) => layer.invalidate!(tags));
+		readWaitingTransactionCount.mockResolvedValue(1);
+		connect(A);
+		shown();
+		await settled();
+		readWaitingTransactionCount.mockClear();
+
+		readWaitingTransactionCount.mockResolvedValue(0);
+		waitingTransactions.refresh();
+		await settled();
+		await settled();
+
+		expect(invalidate).toHaveBeenCalledTimes(1);
+		expect(waitingTransactions.count).toBe(0);
+		// The count that told it, and the one read again after it
+		expect(readWaitingTransactionCount).toHaveBeenCalledTimes(2);
 	});
 
 	it('reads nothing again while some still wait, or when none ever did', async () => {

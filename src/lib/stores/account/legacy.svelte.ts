@@ -8,35 +8,33 @@ import {
 	type LegacyPositions
 } from '#lib/internals/legacy/positions.js';
 import { legacyCloseBlocker, type LegacyTrove } from '#lib/internals/protocol/rules.js';
+import type { Address } from '#lib/types/index.js';
 import { Web3Value } from '#lib/query/index.js';
 import { wallet } from './wallet.svelte.js';
 
-// The connected account's, keyed by the account, so another account's are
-// never shown as this one's; with the check off, or no account connected,
-// nothing is read
+// The connected account's: another account's are never shown as this one's,
+// and with the check off, or no account connected, nothing is read. With no
+// period: the read walks every legacy branch, and the banner is on every page
 const ofTheAccount = {
 	label: 'read legacy positions',
-	source: () => {
+	read: readLegacyPositions,
+	of: (): [Address] | null => {
+		// The account first: it is what this follows, whatever the check says
 		const account = wallet.address;
-		return isLegacyCheckEnabled() && account
-			? {
-					key: ['legacyPositions', account.toLowerCase()],
-					read: () => readLegacyPositions(account)
-				}
-			: null;
+		return isLegacyCheckEnabled() && account ? [account] : null;
 	},
-	invalidatedBy: 'legacy'
-} as const;
+	every: Infinity
+};
 
 class LegacyStore {
-	// Two values of the one key, read once for both and again after a
-	// transaction on V2-Legacy. The banner shows `#noticed` on every page for
+	// Two values of the one reader for the account, read once for both and
+	// again after a transaction. The banner shows `#noticed` on every page for
 	// the whole session, so its value is read as an account connects and never
 	// comes to be shown again. The /legacy page shows `#positions`, which comes
 	// to be shown at each visit and is read then: the page acts on them, and
 	// they may have changed since the wallet connected
-	#noticed = new Web3Value<LegacyPositions>(ofTheAccount);
-	#positions = new Web3Value<LegacyPositions>(ofTheAccount);
+	#noticed = new Web3Value(ofTheAccount);
+	#positions = new Web3Value(ofTheAccount);
 
 	// Getters, not $deriveds: a page that reads one shows the positions (Web3Value)
 

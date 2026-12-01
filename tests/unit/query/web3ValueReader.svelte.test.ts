@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { invalidate, Web3Value } from '#lib/query/index.js';
+import { invalidate, Web3Value, type ReaderContext } from '#lib/query/index.js';
 import { shareCalls } from '#lib/query/calls.js';
-import { BLOCK_TIME_MS, SLOW_REFRESH_MS } from '#lib/utils/timing.js';
+import { BLOCK_TIME_MS, SLOW_REFRESH_MS, retryDelay } from '#lib/utils/timing.js';
 import { emptyCache } from '../../mocks/queryCache.js';
 import { show } from '../../mocks/show.svelte.js';
 
@@ -31,11 +31,7 @@ describe('a Web3Value made from a reader', () => {
 
 	// The account is a $state `of` reads, as a store's reads the wallet
 	function forAccount<T>(
-		read: (
-			account: string,
-			scale: bigint,
-			context: { previous: T | null; signal: AbortSignal }
-		) => Promise<T>,
+		read: (account: string, scale: bigint) => Promise<T>,
 		options: { every?: number } = {}
 	) {
 		const account = $state<{ shown: string | null }>({ shown: ALICE });
@@ -60,8 +56,8 @@ describe('a Web3Value made from a reader', () => {
 		shown(value);
 		await tick();
 
-		expect(read).toHaveBeenCalledTimes(1);
-		expect(read.mock.calls[0]!.slice(0, 2)).toEqual([ALICE, 2n]);
+		// With its arguments and nothing else, as a flow calls it
+		expect(read).toHaveBeenCalledExactlyOnceWith(ALICE, 2n);
 		expect(value.current).toBe(`${ALICE}×2`);
 
 		turnTo(BOB);
@@ -70,21 +66,27 @@ describe('a Web3Value made from a reader', () => {
 		expect(value.current).toBe(`${BOB}×2`);
 	});
 
-	// After its own arguments a reader is handed what a value alone can give
-	// it: a reader that wants neither declares no such parameter
-	it('hands the reader the value it read last for the same arguments, null before the first', async () => {
-		const handed: (bigint | null)[] = [];
-		let staked = 5n;
-		const { value, turnTo } = forAccount(
-			async (
-				_account: string,
-				_scale: bigint,
-				context: { previous: bigint | null; signal: AbortSignal }
-			) => {
-				handed.push(context.previous);
-				return staked;
+	// A reader that wants what only its value can hand it is given as
+	// `readWith`, and takes it first
+	function withContext<T>(readWith: (context: ReaderContext<T>, account: string) => Promise<T>) {
+		const account = $state<{ shown: string }>({ shown: ALICE });
+		const value = new Web3Value({ label: 'read test stake', readWith, of: () => [account.shown] });
+		return {
+			value,
+			turnTo(next: string) {
+				account.shown = next;
+				flushSync();
 			}
-		);
+		};
+	}
+
+	it('hands a reader the value it read last for the same arguments, null before the first', async () => {
+		const handed: [bigint | null, string][] = [];
+		let staked = 5n;
+		const { value, turnTo } = withContext<bigint>(async ({ previous }, account) => {
+			handed.push([previous, account]);
+			return staked;
+		});
 		shown(value);
 		await tick();
 
@@ -94,21 +96,19 @@ describe('a Web3Value made from a reader', () => {
 		turnTo(BOB);
 		await tick();
 
-		expect(handed).toEqual([null, 5n, null]);
+		expect(handed).toEqual([
+			[null, ALICE],
+			[5n, ALICE],
+			[null, BOB]
+		]);
 	});
 
-	it('hands the reader a signal, aborted once nothing shows the value', async () => {
+	it('hands a reader a signal, aborted once nothing shows the value', async () => {
 		const signals: AbortSignal[] = [];
-		const { value } = forAccount(
-			(
-				_account: string,
-				_scale: bigint,
-				context: { previous: bigint | null; signal: AbortSignal }
-			) => {
-				signals.push(context.signal);
-				return new Promise<bigint>(() => {});
-			}
-		);
+		const { value } = withContext<bigint>(({ signal }) => {
+			signals.push(signal);
+			return new Promise<bigint>(() => {});
+		});
 		shown(value);
 		expect(signals[0]!.aborted).toBe(false);
 
@@ -185,6 +185,39 @@ describe('a Web3Value made from a reader', () => {
 		expect(read).toHaveBeenCalledTimes(1);
 		await tick(1);
 		expect(read).toHaveBeenCalledTimes(2);
+	});
+
+	// A read too heavy or too costly for each block (the Legacy positions,
+	// the count of waiting transactions)
+	it('has no period with every: Infinity, and is read as it comes to be shown, after a transaction and after a failure', async () => {
+		const read = vi.fn(async () => 1n);
+		const { value } = forAccount(read, { every: Infinity });
+		shown(value);
+		await tick();
+
+		await tick(3 * BLOCK_TIME_MS);
+		expect(read).toHaveBeenCalledTimes(1);
+
+		await invalidate(['earn']);
+		expect(read).toHaveBeenCalledTimes(2);
+
+		// A visit back reads it, however young what is held
+		stops.splice(0).forEach((stop) => stop());
+		await tick();
+		shown(value);
+		await tick();
+		expect(read).toHaveBeenCalledTimes(3);
+
+		// And a failure is read again by itself, on the retry's schedule
+		read.mockRejectedValueOnce(new Error('down'));
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+		value.refresh();
+		await tick();
+		expect(value.error?.message).toBe('down');
+		await tick(retryDelay(1));
+		expect(read).toHaveBeenCalledTimes(5);
+		expect(value.error).toBe(null);
+		logged.mockRestore();
 	});
 
 	it('is read again after a transaction, whatever it changed', async () => {

@@ -54,12 +54,11 @@ function readerKey(read: object): string {
 const ANY_TRANSACTION = DATA_TAGS.filter((tag) => tag !== 'quotes');
 
 /**
- * What a reader made into a value is handed after its own arguments, for one
- * that wants it: the last value read for the same arguments (null before the
- * first), and the signal of this read (ReadContext). Called as a plain
- * function, by a flow or another reader, it is handed neither.
+ * What a value alone can hand the reader it is made from (`readWith`): the
+ * last value read for the same arguments (null before the first), and the
+ * signal of this read (ReadContext)
  */
-interface ReaderContext<T> extends ReadContext {
+export interface ReaderContext<T> extends ReadContext {
 	readonly previous: T | null;
 }
 
@@ -72,23 +71,26 @@ export interface Web3ValueOptions<T, Args extends readonly unknown[] = readonly 
 	 * arguments `of` returns, and every value made from the same reader and
 	 * arguments shares one read. It is read again once a block while shown and
 	 * after any transaction, unless it names a period of its own (a reader too
-	 * heavy for every block). What the reader asks of the chain is answered by
+	 * heavy for every block: a slower `every`, or `Infinity` for none, which
+	 * leaves it read as it comes to be shown, after a transaction and after a
+	 * failure). What the reader asks of the chain is answered by
 	 * the call (calls.ts), so two readers that make the same call show the
 	 * same answer. The reader is the function a flow calls too.
 	 */
 	read?: (...args: Args) => Promise<T>;
 	/**
-	 * Tracked as a $derived is: what `read` is called with, or null with
+	 * In place of `read`, for a reader that wants what only its value can
+	 * hand it: called with the context first, then its arguments. A reader
+	 * given as `read` is called with its arguments and nothing else, as a
+	 * flow calls it.
+	 */
+	readWith?: (context: ReaderContext<T>, ...args: Args) => Promise<T>;
+	/**
+	 * Tracked as a $derived is: what the reader is called with, or null with
 	 * nothing to read. Strings, numbers, bigints, booleans, nulls, and lists
 	 * and plain objects of them, since they are what the value is kept under.
 	 */
-	of?: () =>
-		| [
-				// The reader's own arguments: its parameters, less the context
-				// (`any`: whatever the reader's value is)
-				...(Args extends readonly [...infer Own, ReaderContext<any>] ? Own : Args)
-		  ]
-		| null;
+	of?: () => [...Args] | null;
 	/**
 	 * Tracked as a $derived is: reads its inputs and returns null (nothing to
 	 * read: the value is null) or the key that names them and the read. The
@@ -166,30 +168,33 @@ export interface Web3ValueOptions<T, Args extends readonly unknown[] = readonly 
  *       of: () => (wallet.address ? [wallet.address] : null)
  *     });
  */
-// `any`: a value is passed around by what it holds, whatever its reader is called with
+// `Args` is checked as the value is made (`of` against `read`) and kept by
+// nothing: a value is passed around by what it holds, whatever its reader is
+// called with, so two values of one type are one type (`any`)
 export class Web3Value<T, Args extends readonly unknown[] = any> implements Holder {
-	readonly #options: Web3ValueOptions<T, Args>;
+	readonly #options: Web3ValueOptions<T, any>;
 	readonly #wanted = $derived.by((): KeyedRead<T> | null => {
-		const { source, read, of, label } = this.#options;
+		const { source, read, readWith, of, label } = this.#options;
 		if (source) return source();
-		if (!read || !of) throw new Error(`Failed to ${label}: no reader to read it with`);
+		if (!of || !(read ?? readWith))
+			throw new Error(`Failed to ${label}: no reader to read it with`);
 		const args = of();
-		// The reader's own arguments, then the context: a reader that declares
-		// no such parameter never sees it
-		const withContext = read as unknown as (...args: unknown[]) => Promise<T>;
-		return (
-			args && {
-				key: [readerKey(read), args],
-				read: (previous, context) =>
-					withContext(...args, {
+		if (!args) return null;
+		if (read) return { key: [readerKey(read), args], read: () => read(...args) };
+		return {
+			key: [readerKey(readWith!), args],
+			read: (previous, context) =>
+				readWith!(
+					{
 						previous,
 						// As the reader takes it: one that never does is not stopped
 						get signal() {
 							return context.signal;
 						}
-					} satisfies ReaderContext<T>)
-			}
-		);
+					},
+					...args
+				)
+		};
 	});
 	// The entry of the key named now; the same key again is the same entry
 	readonly #entry = $derived.by(() => {
@@ -234,9 +239,16 @@ export class Web3Value<T, Args extends readonly unknown[] = any> implements Hold
 		this.#options = options;
 	}
 
-	// Its period: its own, or once a block for one made from a reader
+	// Made from a reader, and not from a `source` that names a key
+	get #fromReader(): boolean {
+		return this.#options.source === undefined;
+	}
+
+	// Its period: its own (`Infinity`: none), or once a block for one made from a reader
 	get #every(): number | undefined {
-		return this.#options.every ?? (this.#options.read ? config.blockTimeMs : undefined);
+		const { every } = this.#options;
+		if (every === Infinity) return undefined;
+		return every ?? (this.#fromReader ? config.blockTimeMs : undefined);
 	}
 
 	/** The value of the key named now; null until one lands, and with nothing to read */
@@ -420,7 +432,7 @@ export class Web3Value<T, Args extends readonly unknown[] = any> implements Hold
 	#show(): () => void {
 		const { forgetUnshown = false, debounce, quoteBound } = this.#options;
 		const every = this.#every;
-		const invalidatedBy = this.#options.read ? ANY_TRANSACTION : this.#options.invalidatedBy;
+		const invalidatedBy = this.#fromReader ? ANY_TRANSACTION : this.#options.invalidatedBy;
 		if (debounce) this.#asked = null;
 		const tick = () => void this.#bringUpToDate();
 		const stopPolling =

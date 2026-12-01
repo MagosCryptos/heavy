@@ -38,22 +38,12 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 const readEarnPositions = vi.fn();
 vi.mock('#lib/internals/earn/positions.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/earn/positions.js')>()),
-	// The deposits as a value to hold, read through the reader this file replaces
-	earnPositionsOf: (account: string) => ({
-		key: ['earnPositions', account],
-		read: () => readEarnPositions(account)
-	}),
 	readEarnPositions: (...args: unknown[]) => readEarnPositions(...args)
 }));
 const getSboldPosition = vi.fn();
 vi.mock('#lib/internals/sbold/vault.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/sbold/vault.js')>()),
 	isSboldEnabled: () => true,
-	// The position as a value to hold, read through the reader this file replaces
-	sboldPositionOf: (account: string) => ({
-		key: ['sboldPosition', account],
-		read: () => getSboldPosition(account)
-	}),
 	getSboldPosition: (...args: unknown[]) => getSboldPosition(...args)
 }));
 // The initiatives the stake is asked about: none, read at once

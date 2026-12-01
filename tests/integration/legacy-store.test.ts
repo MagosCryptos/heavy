@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { flushSync } from 'svelte';
 import { invalidate } from '#lib/query/invalidation.js';
 import type { LegacyPositions } from '#lib/internals/legacy/positions.js';
@@ -147,6 +148,23 @@ describe('legacy store', () => {
 		stops.push(show(() => legacy.positions));
 		await settled();
 		expect(readLegacyPositions).toHaveBeenCalledTimes(3);
+	});
+
+	// The read walks every legacy branch, and the banner is on every page
+	it('is not read again by the block, however long the banner is up', async () => {
+		vi.useFakeTimers();
+		try {
+			readLegacyPositions.mockResolvedValue(positions(5n));
+			connect(A);
+			shown();
+			await settled();
+
+			await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS);
+
+			expect(readLegacyPositions).toHaveBeenCalledTimes(1);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('reads once for the banner and the page that come up together', async () => {

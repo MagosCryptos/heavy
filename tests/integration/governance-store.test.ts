@@ -15,6 +15,8 @@ vi.mock('@wagmi/core', () => ({
 vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
+	// What the wallet store's ETH balance is made from, which nothing here shows
+	readEthBalance: vi.fn(),
 	getProtocolContract: vi.fn(() => ({
 		abi: [],
 		address: '0xGovernanceContract'
@@ -563,6 +565,19 @@ describe('GovernanceStore Integration', () => {
 			}
 		});
 
+		// A read for no initiative is a multicall of no calls
+		it('asks the chain for no states or vote totals while no initiative is listed', async () => {
+			const { governance } = await import('#lib/stores/account/governance.svelte.js');
+			multicalls.epoch.mockResolvedValue(stateResults(5n));
+
+			await readAll(governance);
+			await settled();
+
+			expect(governance.initiatives).toEqual([]);
+			expect(governance.governanceState?.epoch).toBe(5n);
+			expect(multicallsAsked().filter((name) => name !== 'epoch')).toEqual([]);
+		});
+
 		// The vote page's timer asked for this from an effect, so only that page
 		// saw a new epoch, and the panel then told the store to read the rest
 		describe('a new epoch', () => {
@@ -584,30 +599,43 @@ describe('GovernanceStore Integration', () => {
 				return { governance, start };
 			}
 
-			it('reads nothing while the epoch lasts', async () => {
+			const epochReads = () => multicallsAsked().filter((name) => name === 'epoch').length;
+
+			/** Counts each time the rest is told to read again, as after a transaction that changes the stake */
+			async function toldToReadAgain() {
+				const { onInvalidate } = await import('#lib/query/invalidation.js');
+				const told = vi.fn();
+				stops.push(onInvalidate('stake', told));
+				return told;
+			}
+
+			it('reads the state once a block while a page shows it, whatever the clock says', async () => {
 				const { governance } = await shownNearTheEnd();
 				stops.splice(-1)[0]!();
 
 				await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS);
 				expect(governance.nowSec).toBeLessThan(Number(governance.governanceState!.epochEnd));
-				expect(multicallsAsked()).toEqual([]);
+				expect(epochReads()).toBe(3);
+				// And the initiatives' states with it: others' votes move them
+				expect(multicallsAsked().filter((name) => name === 'getInitiativeState')).toHaveLength(3);
 			});
 
-			it('reads the state once a block past the end, until the chain answers with the next epoch', async () => {
+			it('tells nothing to read again while the chain answers with the same epoch', async () => {
 				const { governance } = await shownNearTheEnd();
+				const told = await toldToReadAgain();
 
 				// The clock is past the end, and the chain is not yet
-				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
-				expect(multicallsAsked()).toEqual(['epoch']);
-				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
-				expect(multicallsAsked()).toEqual(['epoch', 'epoch']);
+				await vi.advanceTimersByTimeAsync(2 * BLOCK_TIME_MS);
+
+				expect(epochReads()).toBe(2);
 				expect(governance.governanceState?.epoch).toBe(5n);
+				expect(told).not.toHaveBeenCalled();
 			});
 
-			it('reads the rest again when it does, and then the state no more', async () => {
+			it('reads the rest again when the chain answers with the next epoch, once', async () => {
 				const { governance, start } = await shownNearTheEnd();
 				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
-				mockReadContracts.mockClear();
+				const told = await toldToReadAgain();
 
 				multicalls.epoch.mockResolvedValue(stateResults(6n, start + WEEK));
 				multicalls.getInitiativeState.mockResolvedValue([
@@ -617,12 +645,13 @@ describe('GovernanceStore Integration', () => {
 
 				expect(governance.governanceState?.epoch).toBe(6n);
 				expect(governance.initiativeStates[INITIATIVE_1]?.status).toBe('claimable');
-				expect(multicallsAsked()).toContain('getInitiativeState');
-				expect(multicallsAsked()).toContain('initiativeStates');
+				// What the subgraph and the API hold is read again as after a transaction
+				expect(told).toHaveBeenCalledTimes(1);
 
-				mockReadContracts.mockClear();
+				// The epoch is told once: the blocks after it read the chain alone
 				await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS);
-				expect(multicallsAsked()).toEqual([]);
+				expect(governance.governanceState?.epoch).toBe(6n);
+				expect(told).toHaveBeenCalledTimes(1);
 			});
 		});
 

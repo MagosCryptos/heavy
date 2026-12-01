@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { settled } from '../mocks/settled.js';
 
 // The wallet store, with an address the store's source tracks: made after
@@ -39,11 +40,6 @@ vi.mock('#lib/internals/sbold/vault.js', async (importOriginal) => ({
 	isSboldEnabled: () => mockSboldEnabled,
 	isYboldEnabled: () => mockYboldEnabled,
 	getSboldPosition: (...args: unknown[]) => mockGetSboldPosition(...args),
-	// The position as a value to hold, read through the reader this file replaces
-	sboldPositionOf: (account: string) => ({
-		key: ['sboldPosition', account],
-		read: () => mockGetSboldPosition(account)
-	}),
 	getSboldStats: (...args: unknown[]) => mockGetSboldStats(...args)
 }));
 
@@ -454,6 +450,28 @@ describe('SboldStore Integration', () => {
 
 			expect(sbold.sboldBalance).toBe(5n);
 			expect(sbold.sboldRate).toBe(1.1);
+		});
+
+		// The vault's yield moves what a share is worth with nothing sent
+		it('reads the position and the vault again once a block while a page shows them', async () => {
+			vi.useFakeTimers();
+			try {
+				wallet.address = USER_ADDRESS;
+				mockGetSboldPosition.mockResolvedValue(mockPosition);
+				mockGetSboldStats.mockResolvedValue(mockStats);
+				const sbold = await importStore();
+				await shown(sbold);
+				await settled();
+
+				mockGetSboldPosition.mockResolvedValue({ ...mockPosition, boldValue: 123n });
+				mockGetSboldStats.mockResolvedValue({ ...mockStats, sboldRate: 1.2 });
+				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+
+				expect(sbold.boldValue).toBe(123n);
+				expect(sbold.sboldRate).toBe(1.2);
+			} finally {
+				vi.useRealTimers();
+			}
 		});
 
 		it('reads the vault again with no wallet connected: its figures are no account’s', async () => {

@@ -64,12 +64,7 @@ vi.mock('#lib/internals/troves/unindexed.js', () => ({ findUnindexed: vi.fn(hold
 vi.mock('#lib/internals/earn/positions.js', () => {
 	const readEarnPositions = vi.fn(hold('earn'));
 	return {
-		readEarnPositions,
-		// The deposits as a value to hold, read through the reader above
-		earnPositionsOf: (account: string) => ({
-			key: ['earnPositions', account],
-			read: () => readEarnPositions()
-		})
+		readEarnPositions
 	};
 });
 // The initiatives the stake is asked about: none, read at once
@@ -89,12 +84,7 @@ vi.mock('#lib/internals/sbold/vault.js', async (importOriginal) => {
 	return {
 		...(await importOriginal<typeof import('#lib/internals/sbold/vault.js')>()),
 		isSboldEnabled: () => true,
-		getSboldPosition,
-		// The position as a value to hold, read through the reader above
-		sboldPositionOf: (account: string) => ({
-			key: ['sboldPosition', account],
-			read: () => getSboldPosition()
-		})
+		getSboldPosition
 	};
 });
 vi.mock('#lib/internals/legacy/positions.js', async (importOriginal) => ({

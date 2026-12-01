@@ -1,8 +1,7 @@
 import type { CollateralSymbol, EarnPosition } from '#lib/types/index.js';
 import { wallet } from './wallet.svelte.js';
 import { Web3Value } from '#lib/query/index.js';
-import { earnPositionsOf } from '#lib/internals/earn/positions.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { readEarnPositions } from '#lib/internals/earn/positions.js';
 
 const NO_POSITIONS: EarnPosition[] = [];
 
@@ -11,14 +10,13 @@ class PositionsStore {
 	// The connected account's earn positions (Stability Pool deposits), read
 	// while a page shows them and again once a block: a liquidation against a
 	// pool, someone else's transaction, takes part of each deposit and adds to
-	// its gains. Keyed by the account, so another account's are never shown as
-	// this one's, and with none connected there are none.
-	#earn = new Web3Value<EarnPosition[]>({
+	// its gains. The account page's deposits are this value too, for the
+	// account it shows. Another account's are never shown as this one's, and
+	// with none connected there are none.
+	#earn = new Web3Value({
 		label: 'fetch earn positions',
-		source: () => (wallet.address ? earnPositionsOf(wallet.address) : null),
-		every: BLOCK_TIME_MS,
-		// A transaction changed the account's deposits
-		invalidatedBy: 'earn'
+		read: readEarnPositions,
+		of: () => (wallet.address ? [wallet.address] : null)
 	});
 
 	// Getters, not $deriveds: a page that reads one shows the deposits, which
