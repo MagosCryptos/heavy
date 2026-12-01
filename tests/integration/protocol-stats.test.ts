@@ -21,6 +21,7 @@ vi.mock('#lib/internals/graphql/index.js', async (importOriginal) => {
 const mockReadContracts = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
+	getBlockNumber: async () => 1n,
 	readContracts: (...args: unknown[]) => mockReadContracts(...args)
 }));
 

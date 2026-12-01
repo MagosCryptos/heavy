@@ -5,12 +5,20 @@
 // calls these where it would call wagmi's, so the value a page shows
 // (`Web3Value`) and a flow that calls the reader itself hold the same answer.
 //
-// A call is its contract's address, its function and its arguments, and the
-// block or sender it names if any. The ABI is not part of it: one address
-// answers one function of a name and arguments one way.
+// A call is its contract's address, its function and its arguments, the
+// chain, the block and the sender it names if any. The ABI is not part of
+// it: one address answers one function of a name and arguments one way.
+//
+// A call that names no block is made at the pin (position.ts): the chain's
+// head as the layer last learnt it, which every call made since names, so a
+// reader's calls, and every reader's of the beat, are read of one state of
+// the chain. A node that does not hold that block yet (a head pushed a
+// moment ago, a node that lags behind the one that reported the head) says
+// so, and is asked again a few times before the call has failed.
 
 import {
 	getBalance as sendGetBalance,
+	getBlockNumber as sendGetBlockNumber,
 	readContract as sendReadContract,
 	readContracts as sendReadContracts,
 	simulateContract as sendSimulateContract,
@@ -29,7 +37,7 @@ import type {
 	ContractFunctionParameters
 } from 'viem';
 import { shareCalls, type CallOutcome } from './calls.js';
-import { chainId as chainNow } from './position.js';
+import { chainId as chainNow, pinFor, type Pin } from './position.js';
 
 // A batch that failed as a whole (the RPC down), which is thrown to whoever
 // asked for any of its calls, as wagmi throws it: not one call's failure,
@@ -58,9 +66,59 @@ function onChain<Scope extends { chainId?: number }>(scope: Scope): Scope & { ch
 	return { ...scope, chainId: scope.chainId ?? chainNow() };
 }
 
+// The pin a call is made at; none for one that names its own block
+function pinOf(config: Config, scope: CallScope & { chainId: number }): Pin | null {
+	if (scope.blockNumber !== undefined || scope.blockTag !== undefined) return null;
+	const { chainId } = scope;
+	return pinFor(chainId, () =>
+		sendGetBlockNumber(config, { chainId, cacheTime: 0 } as Parameters<
+			typeof sendGetBlockNumber
+		>[1])
+	);
+}
+
+// A node asked for a block it does not hold yet answers with one of these
+// (geth and nethermind, erigon and reth, besu), under viem's own error
+const BLOCK_NOT_HELD = /header not found|block not found|unknown block/i;
+// It is asked again this often, this many times: a head pushed over a
+// socket reached the HTTP endpoint 0.4 to 0.6 s later, where it was late
+const BLOCK_WAIT_MS = 250;
+const BLOCK_WAITS = 6;
+
+function lacksBlock(thrown: unknown): boolean {
+	for (let error = thrown; error instanceof Error; error = error.cause) {
+		if (BLOCK_NOT_HELD.test(error.message)) return true;
+	}
+	return false;
+}
+
+/**
+ * Sends a call at `pin`'s block (as it names its own, with none), and again
+ * while the node that answers does not hold that block yet. `lacks` says so
+ * of what a batch came back with, whose calls fail one by one.
+ */
+async function sendAt<T>(
+	pin: Pin | null,
+	send: (at: { blockNumber?: bigint }) => Promise<T>,
+	lacks: (ended: T) => boolean = () => false
+): Promise<T> {
+	if (!pin) return send({});
+	const blockNumber = await pin.block;
+	for (let waits = 0; ; waits++) {
+		try {
+			const ended = await send({ blockNumber });
+			if (waits === BLOCK_WAITS || !lacks(ended)) return ended;
+		} catch (thrown) {
+			if (waits === BLOCK_WAITS || !lacksBlock(thrown)) throw thrown;
+		}
+		await new Promise((resolve) => setTimeout(resolve, BLOCK_WAIT_MS));
+	}
+}
+
 function callKey(
 	call: { address: string; functionName: string; args?: unknown },
-	scope: CallScope
+	scope: CallScope,
+	pin: Pin | null
 ) {
 	const { account, blockNumber, blockTag, chainId, value } = scope;
 	const sender =
@@ -72,7 +130,7 @@ function callKey(
 		call.address,
 		call.functionName,
 		call.args ?? [],
-		{ sender, blockNumber, blockTag, chainId, value }
+		{ sender, blockNumber, blockTag, chainId, value, pin: pin?.serial }
 	];
 }
 
@@ -87,10 +145,16 @@ export function readContract<
 	parameters: ReadContractParameters<abi, functionName, args, config>
 ): Promise<ReadContractReturnType<abi, functionName, args>> {
 	const call = onChain(parameters as unknown as ContractFunctionParameters & CallScope);
+	const pin = pinOf(config, call);
 	const [answer] = shareCalls<ReadContractReturnType<abi, functionName, args>>(
-		[callKey(call, call)],
+		[callKey(call, call, pin)],
 		async () => [
-			{ status: 'success', result: await sendReadContract(config, call as typeof parameters) }
+			{
+				status: 'success',
+				result: await sendAt(pin, (at) =>
+					sendReadContract(config, { ...call, ...at } as unknown as typeof parameters)
+				)
+			}
 		]
 	);
 	return answer!;
@@ -117,23 +181,33 @@ export async function readContracts<
 		} & CallScope
 	);
 	const allowFailure = batch.allowFailure ?? true;
+	// With no call to make, no head is asked for
+	const pin = batch.contracts.length > 0 ? pinOf(config, batch) : null;
 	const answers = shareCalls<unknown>(
-		batch.contracts.map((call) => callKey(call, batch)),
+		batch.contracts.map((call) => callKey(call, batch, pin)),
 		async (unanswered) => {
 			// Each call's own outcome is asked for, whatever the batch allows:
 			// sent as one that allows none, a single revert would be the answer
 			// to every call of it, for whoever else joined one as well
-			const ended: readonly unknown[] = await sendReadContracts(config, {
-				...batch,
-				allowFailure: true,
-				contracts: unanswered.map((index) => batch.contracts[index]!)
-			} as ReadContractsParameters<readonly ContractFunctionParameters[], boolean, config>).catch(
-				(thrown: unknown) => {
-					if (typeof thrown === 'object' && thrown !== null) failedBatches.add(thrown);
-					throw thrown;
-				}
-			);
-			return ended as CallOutcome<unknown>[];
+			const ended = await sendAt(
+				pin,
+				(at) =>
+					sendReadContracts(config, {
+						...batch,
+						...at,
+						allowFailure: true,
+						contracts: unanswered.map((index) => batch.contracts[index]!)
+					} as ReadContractsParameters<
+						readonly ContractFunctionParameters[],
+						boolean,
+						config
+					>) as Promise<CallOutcome<unknown>[]>,
+				(outcomes) => outcomes.some((each) => each.status === 'failure' && lacksBlock(each.error))
+			).catch((thrown: unknown) => {
+				if (typeof thrown === 'object' && thrown !== null) failedBatches.add(thrown);
+				throw thrown;
+			});
+			return ended;
 		}
 	);
 	const results = allowFailure
@@ -158,11 +232,17 @@ export function getBalance<config extends Config>(
 	parameters: GetBalanceParameters<config>
 ): Promise<GetBalanceReturnType> {
 	const asked = onChain(parameters as GetBalanceParameters & CallScope);
+	const pin = pinOf(config, asked);
 	const { address, blockNumber, blockTag, chainId } = asked;
 	const [answer] = shareCalls<GetBalanceReturnType>(
-		[['balance', address, { blockNumber, blockTag, chainId }]],
+		[['balance', address, { blockNumber, blockTag, chainId, pin: pin?.serial }]],
 		async () => [
-			{ status: 'success', result: await sendGetBalance(config, asked as typeof parameters) }
+			{
+				status: 'success',
+				result: await sendAt(pin, (at) =>
+					sendGetBalance(config, { ...asked, ...at } as typeof parameters)
+				)
+			}
 		]
 	);
 	return answer!;
@@ -180,10 +260,15 @@ export const simulateRead = ((
 	parameters: ContractFunctionParameters & CallScope
 ) => {
 	const call = onChain(parameters);
-	const [answer] = shareCalls<unknown>([['simulate', ...callKey(call, call)]], async () => [
+	const pin = pinOf(config, call);
+	const [answer] = shareCalls<unknown>([['simulate', ...callKey(call, call, pin)]], async () => [
 		{
 			status: 'success',
-			result: await sendSimulateContract(config, call as Parameters<typeof sendSimulateContract>[1])
+			result: await sendAt(pin, (at) =>
+				sendSimulateContract(config, { ...call, ...at } as Parameters<
+					typeof sendSimulateContract
+				>[1])
+			)
 		}
 	]);
 	return answer!;

@@ -5,6 +5,7 @@ const mockReadContract = vi.fn();
 const mockReadContracts = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
+	getBlockNumber: async () => 1n,
 	readContract: (...args: unknown[]) => mockReadContract(...args),
 	readContracts: (...args: unknown[]) => mockReadContracts(...args)
 }));

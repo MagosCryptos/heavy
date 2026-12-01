@@ -12,7 +12,7 @@
 import { hashKey, type CacheKey } from './cache.svelte.js';
 import { config } from './config.js';
 import { changeCount } from './invalidation.js';
-import { chainId } from './position.js';
+import { askHeadAnew, chainId } from './position.js';
 
 /** How one call of a batch ended, as wagmi's `readContracts` reports it */
 export type CallOutcome<T> = { status: 'success'; result: T } | { status: 'failure'; error: Error };
@@ -30,10 +30,12 @@ const answers = new Map<string, Answer>();
 /**
  * The chain may hold something else now: a block has passed, or a flow is
  * about to act on what it reads. Nothing asked before this answers a call
- * made after it, a request still in progress included.
+ * made after it, a request still in progress included, and the next call of
+ * the chain asks for its head again (position.ts).
  */
 export function chainMoved(): void {
 	answers.clear();
+	askHeadAnew();
 }
 
 /**

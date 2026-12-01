@@ -7,6 +7,7 @@
 // the pre-transaction figure on screen by forgetting one.
 
 import { config } from './config.js';
+import { askHeadAnew } from './position.js';
 
 /**
  * Where the app says what its tags are, by declaring them on this interface
@@ -107,6 +108,9 @@ export async function invalidate(tags?: readonly Tag[]): Promise<void> {
 	lastInvalidation = ++changes;
 	if (tags) for (const tag of tags) lastNamed.set(tag, changes);
 	else lastUnknown = changes;
+	// What the refreshes read is read at the head as it is now: a transaction
+	// sent from elsewhere landed in a block the layer was not told of
+	askHeadAnew();
 	const named = tags ?? [...afterTagged.keys()];
 	// One hook registered under two of the tags runs once
 	const hooks = new Set([

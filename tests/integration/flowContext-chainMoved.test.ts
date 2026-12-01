@@ -18,6 +18,7 @@ describe('flowContext and what the chain answered before the flow', () => {
 		vi.resetModules();
 
 		vi.doMock('@wagmi/core', () => ({
+			getBlockNumber: async () => 1n,
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
 			getTransactionReceipt: vi.fn()
 		}));

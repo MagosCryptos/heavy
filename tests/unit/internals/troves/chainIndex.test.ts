@@ -93,6 +93,7 @@ beforeEach(() => {
 	reads = [];
 	failOwnerOf = new Set();
 	vi.doMock('@wagmi/core', () => ({
+		getBlockNumber: async () => 1n,
 		readContract: vi.fn(async (_config, { address, functionName, args }) =>
 			call(address, functionName, args)
 		),

@@ -79,6 +79,7 @@ describe('flowContext with transactions waiting to be mined', () => {
 		stopRechecking = vi.fn();
 
 		vi.doMock('@wagmi/core', () => ({
+			getBlockNumber: async () => 1n,
 			waitForTransactionReceipt: vi
 				.fn()
 				.mockResolvedValue({ status: 'success', from: SENDER, transactionHash: TX_HASH }),

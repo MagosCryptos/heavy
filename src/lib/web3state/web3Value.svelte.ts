@@ -281,6 +281,18 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 		return entry && entry.updatedAt && !this.#dropped(entry) ? this.#wanted!.chainId : null;
 	}
 
+	/**
+	 * The block `current` was read at: the one its read asked the chain at as
+	 * it began, which every call made together with it names too. Null where
+	 * `chainId` is, and for a value whose read began by asking the chain
+	 * nothing (one read from the subgraph or an API)
+	 */
+	get blockNumber(): bigint | null {
+		this.#shown();
+		const entry = this.#entry;
+		return entry && !this.#dropped(entry) ? entry.blockNumber : null;
+	}
+
 	/** When `current` was read */
 	get updatedAt(): Date | null {
 		this.#shown();

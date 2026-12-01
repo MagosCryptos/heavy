@@ -25,6 +25,7 @@ describe('Redeem BOLD Flow Integration', () => {
 		mockSimulateContract = vi.fn();
 
 		vi.doMock('@wagmi/core', () => ({
+			getBlockNumber: async () => 1n,
 			readContract: mockReadContract,
 			writeContract: encodingWrite(mockWriteContract),
 			simulateContract: mockSimulateContract,

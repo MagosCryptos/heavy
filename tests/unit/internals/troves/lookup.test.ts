@@ -17,6 +17,7 @@ beforeEach(() => {
 	owners = [null, null, null];
 	ownerReads = [];
 	vi.doMock('@wagmi/core', () => ({
+		getBlockNumber: async () => 1n,
 		readContract: vi.fn(),
 		readContracts: vi.fn(
 			async (_config, { contracts }: { contracts: { address: string; functionName: string }[] }) =>

@@ -69,6 +69,7 @@ describe('flowContext Safe/multisig support', () => {
 		};
 
 		vi.doMock('@wagmi/core', () => ({
+			getBlockNumber: async () => 1n,
 			waitForTransactionReceipt: mockWaitForReceipt,
 			getTransactionReceipt: mockGetReceipt
 		}));

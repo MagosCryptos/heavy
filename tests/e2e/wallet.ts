@@ -207,8 +207,8 @@ export async function overrideState(
 	let waiting = lowerKeys(options.waiting ?? {});
 	let mined = lowerKeys(options.mined ?? {});
 	let failing = (options.failing ?? []).map((a) => a.toLowerCase().slice(2));
-	// The chain holds still from here: an eth_call for the latest block reads
-	// the one that was latest now. A leverage quote pads its swap by 0.05%,
+	// The chain holds still from here: every eth_call reads the block that
+	// was latest now. A leverage quote pads its swap by 0.05%,
 	// less than ETH can move between two blocks, so a quote and the simulation
 	// of the open built from it must see the same pools, or a journey fails
 	// for the market's sake. A change the journey makes lands through change()
@@ -279,9 +279,10 @@ export async function overrideState(
 								...call,
 								params: [
 									call.params[0],
-									[undefined, 'latest', 'pending'].includes(call.params[1] as string)
-										? pinned
-										: call.params[1],
+									// Whichever block it names: the app names the head it
+									// last learnt (src/lib/web3state/position.ts), which
+									// moves on while the chain here holds still
+									pinned,
 									{ ...((call.params[2] as object) ?? {}), ...overrides }
 								]
 							}

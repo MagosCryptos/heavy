@@ -35,6 +35,7 @@ describe('flowContext review before signing', () => {
 		notifyContextChange = () => listeners.forEach((cb) => cb());
 
 		vi.doMock('@wagmi/core', () => ({
+			getBlockNumber: async () => 1n,
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
 			getTransactionReceipt: vi.fn()
 		}));

@@ -54,6 +54,24 @@ describe('the chain head state object', () => {
 		expect(chainHead.blockNumber).toBe(null);
 	});
 
+	// The layer's beat is the chain's own while the socket pushes: everything
+	// shown is read as the block lands
+	it('has the web3state layer read on each block pushed', async () => {
+		const chainHead = await importChainHead();
+		const { everyBlock } = await import('#lib/web3state/index.js');
+		const read = vi.fn();
+		const stopReading = everyBlock(read);
+		const stop = chainHead.start();
+
+		watches[0]!.onHead(100n);
+		expect(read).toHaveBeenCalledTimes(1);
+		watches[0]!.onHead(101n);
+		expect(read).toHaveBeenCalledTimes(2);
+
+		stop();
+		stopReading();
+	});
+
 	it('subscribes to nothing when the build has no socket', async () => {
 		vi.doMock('#lib/internals/web3/env.js', () => ({ CHAIN_WS_URL: '' }));
 		const chainHead = await importChainHead();

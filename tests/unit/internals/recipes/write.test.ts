@@ -7,6 +7,7 @@ const mockEstimateGas = vi.fn();
 const mockIsPlainAccount = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
+	getBlockNumber: async () => 1n,
 	simulateContract: (...args: unknown[]) => mockSimulateContract(...args),
 	writeContract: (...args: unknown[]) => mockWriteContract(...args),
 	estimateGas: (...args: unknown[]) => mockEstimateGas(...args)

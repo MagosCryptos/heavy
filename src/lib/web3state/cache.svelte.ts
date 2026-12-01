@@ -26,7 +26,7 @@
 
 import { config } from './config.js';
 import { changeCount } from './invalidation.js';
-import { chainId } from './position.js';
+import { chainId, noteAsked, type Pin } from './position.js';
 import { poll } from './poll.js';
 import { shareEqual } from './share.js';
 
@@ -157,6 +157,8 @@ function thisTurn(): number {
 interface Reading<T> {
 	changes: number;
 	chainId: number;
+	// What it asked the chain as it began (position.ts); null with nothing asked
+	pin: Pin | null;
 	turn: number;
 	stop: AbortController;
 	signalTaken: boolean;
@@ -192,6 +194,12 @@ export class Entry<T> {
 	settles = $state.raw(0);
 	/** The count of invalidations and drops when the read of `value` began: lower than the count at the latest that concerns it, the value is from before */
 	asOf = 0;
+	/**
+	 * The block the read of `value` asked the chain at as it began, which
+	 * whatever it asked later was asked at too, or at a later one; null while
+	 * no value is held, and for a read that began by asking the chain nothing
+	 */
+	blockNumber = $state.raw<bigint | null>(null);
 
 	#reading: Reading<T> | null = null;
 	// Failures in a row: the first is logged, and each waits longer for its retry
@@ -246,6 +254,7 @@ export class Entry<T> {
 		this.#failures = 0;
 		this.value = undefined;
 		this.updatedAt = 0;
+		this.blockNumber = null;
 		this.failure = null;
 		this.settles++;
 		holding.delete(this as Entry<unknown>);
@@ -253,12 +262,14 @@ export class Entry<T> {
 
 	/**
 	 * Holds `value` as what a read that began at `asOf` (a count of
-	 * invalidations and drops) has just brought. An entry that holds a value is the
+	 * invalidations and drops), and asked the chain at `blockNumber` if it
+	 * asked it at all, has just brought. An entry that holds a value is the
 	 * cache's to keep, whether or not a value names its key
 	 */
-	put(value: T, asOf: number) {
+	put(value: T, asOf: number, blockNumber: bigint | null = null) {
 		this.value = value;
 		this.asOf = asOf;
+		this.blockNumber = blockNumber;
 		this.updatedAt = Date.now();
 		this.failure = null;
 		holding.add(this as Entry<unknown>);
@@ -270,6 +281,7 @@ export class Entry<T> {
 		const reading: Reading<T> = {
 			changes: changeCount(),
 			chainId: chainId(),
+			pin: null,
 			turn: thisTurn(),
 			stop: new AbortController(),
 			signalTaken: false,
@@ -287,7 +299,8 @@ export class Entry<T> {
 		const previous = this.value ?? null;
 		// The read begins here, in the ask. One that throws as it starts
 		// (parseEther on partial input) has failed like any other
-		const read = (async () => ask.read(previous, context))();
+		const { started: read, pin } = noteAsked(() => (async () => ask.read(previous, context))());
+		reading.pin = pin;
 		// What a read brings once it is no longer the key's is dropped: it was
 		// replaced, forgotten, or stopped
 		withDeadline(read, ask.label, reading.stop).then(
@@ -312,7 +325,8 @@ export class Entry<T> {
 		this.#dropRetry();
 		// An equal value read again keeps the object held
 		const held = shareEqual(this.value, value);
-		this.put(held, reading.changes);
+		// Known by now: the calls it was asked for have been answered
+		this.put(held, reading.changes, reading.pin?.number ?? null);
 		this.loading = false;
 		this.settles++;
 		reading.settle({ status: 'landed', value: held });

@@ -20,7 +20,7 @@ export { Web3Flow, type Web3FlowSettings } from './web3Flow.svelte.js';
 export { Web3FlowStep, type Web3FlowStepOptions } from './web3FlowStep.svelte.js';
 export { Web3TermsMovedError } from './web3TermsMovedError.js';
 export { Web3FlowSubmit } from './web3FlowSubmit.svelte.js';
-export { everyBlock } from './blockClock.js';
+export { chainHeadSeen, everyBlock } from './blockClock.js';
 export { chainMoved, sharedRequest } from './calls.js';
 export { getBalance, readContract, readContracts, simulateRead } from './chain.js';
 export { configure } from './config.js';

@@ -48,6 +48,7 @@ describe('trove ownership', () => {
 		mockReadContract = vi.fn();
 
 		vi.doMock('@wagmi/core', () => ({
+			getBlockNumber: async () => 1n,
 			readContract: mockReadContract,
 			writeContract: vi.fn(),
 			waitForTransactionReceipt: vi.fn()

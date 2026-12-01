@@ -8,6 +8,7 @@ const mockReadContracts = vi.fn();
 const mockReadFigures = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
+	getBlockNumber: async () => 1n,
 	readContracts: (...args: unknown[]) => mockReadContracts(...args)
 }));
 
@@ -75,6 +76,8 @@ async function watch(stateObject: { readonly pools: unknown }) {
 	const { show } = await import('#lib/web3state/testing.svelte.js');
 	const stop = show(() => stateObject.pools);
 	stops.push(stop);
+	// Its calls go out once the head they are made at is known
+	await vi.advanceTimersByTimeAsync(0);
 	return stop;
 }
 

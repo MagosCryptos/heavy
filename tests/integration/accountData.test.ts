@@ -23,6 +23,7 @@ const { account, accountCallbacks } = vi.hoisted(() => ({
 
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@wagmi/core')>()),
+	getBlockNumber: async () => 1n,
 	getAccount: vi.fn(() => account.current),
 	watchAccount: vi.fn((_config, options) => {
 		accountCallbacks.push(options.onChange);

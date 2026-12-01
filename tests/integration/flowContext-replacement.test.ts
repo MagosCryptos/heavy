@@ -50,6 +50,7 @@ describe('flowContext — replaced transactions', () => {
 		mockGetTransactionReceipt = vi.fn().mockRejectedValue(new Error('receipt not found'));
 
 		vi.doMock('@wagmi/core', () => ({
+			getBlockNumber: async () => 1n,
 			waitForTransactionReceipt: (...args: never[]) => mockWaitForTransactionReceipt(...args),
 			getTransactionReceipt: mockGetTransactionReceipt
 		}));
@@ -160,6 +161,7 @@ describe('flowContext — a wallet change must not lose a submitted hash', () =>
 		mockGetTransactionReceipt = vi.fn().mockRejectedValue(new Error('receipt not found'));
 
 		vi.doMock('@wagmi/core', () => ({
+			getBlockNumber: async () => 1n,
 			waitForTransactionReceipt: (...args: never[]) => mockWaitForTransactionReceipt(...args),
 			getTransactionReceipt: mockGetTransactionReceipt
 		}));

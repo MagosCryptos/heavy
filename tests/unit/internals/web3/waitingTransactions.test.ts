@@ -13,6 +13,7 @@ const getTransactionCount = vi.fn();
 const getTransaction = vi.fn();
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@wagmi/core')>()),
+	getBlockNumber: async () => 1n,
 	getTransactionCount: (...args: unknown[]) => getTransactionCount(...args),
 	getTransaction: (...args: unknown[]) => getTransaction(...args)
 }));

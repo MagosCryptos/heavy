@@ -7,7 +7,7 @@ import { flushSync } from 'svelte';
 import { entries, entryFor, valueKey } from './cache.svelte.js';
 import { chainMoved } from './calls.js';
 import { changeCount } from './invalidation.js';
-import { chainId } from './position.js';
+import { chainId, forgetPosition } from './position.js';
 
 /**
  * Reads `read` in an effect, as a page that shows it would, until the stop
@@ -26,13 +26,15 @@ export function show(read: () => unknown): () => void {
 }
 
 /**
- * Empties every value there is, as if none had been read, and what the chain
- * answered each call with. What the cache holds lasts the page, and a test
- * file is one page: what one test read is emptied before the next reads
+ * Empties every value there is, as if none had been read, what the chain
+ * answered each call with, and the block it was last read at. What the cache
+ * holds lasts the page, and a test file is one page: what one test read is
+ * emptied before the next reads, and its chain starts at whatever head it says
  */
 export function emptyCache(): void {
 	for (const entry of entries.values()) entry.deref()?.reset();
 	chainMoved();
+	forgetPosition();
 }
 
 /**

@@ -5,6 +5,7 @@ const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
 const readContract = vi.fn();
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@wagmi/core')>()),
+	getBlockNumber: async () => 1n,
 	readContract: (...args: unknown[]) => readContract(...args)
 }));
 

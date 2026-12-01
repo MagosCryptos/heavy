@@ -105,6 +105,7 @@ async function loadWalletShown() {
 
 // Mock @wagmi/core
 vi.mock('@wagmi/core', () => ({
+	getBlockNumber: async () => 1n,
 	getAccount: vi.fn(() => mockAccountState.current),
 	watchAccount: vi.fn((_config, options) => {
 		// Store the callback so we can trigger it in tests

@@ -63,6 +63,7 @@ describe('isWethBranch', () => {
 		};
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
 			...(await importOriginal<typeof import('@wagmi/core')>()),
+			getBlockNumber: async () => 1n,
 			...balances
 		}));
 		const { isWethBranch } = await import('#lib/internals/web3/env.js');

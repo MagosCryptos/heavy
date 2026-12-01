@@ -9,7 +9,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  * is asks anew.
  */
 
-const sent = vi.hoisted(() => ({ readContract: vi.fn(), readContracts: vi.fn() }));
+const sent = vi.hoisted(() => ({
+	getBlockNumber: async () => 1n,
+	readContract: vi.fn(),
+	readContracts: vi.fn()
+}));
 vi.mock('@wagmi/core', () => sent);
 vi.mock('#lib/internals/web3/index.js', () => ({
 	wagmiConfig: {},

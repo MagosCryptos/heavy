@@ -76,6 +76,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		mockGetBytecode = vi.fn();
 
 		vi.doMock('@wagmi/core', () => ({
+			getBlockNumber: async () => 1n,
 			readContract: mockReadContract,
 			readContracts: vi.fn(),
 			writeContract: encodingWrite(mockWriteContract),

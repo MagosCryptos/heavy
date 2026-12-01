@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { everyBlock } from '#lib/web3state/index.js';
+import { chainHeadSeen, everyBlock } from '#lib/web3state/index.js';
 import { config } from '#lib/web3state/config.js';
 
 // The timings the layer was told (tests/setup.ts)
@@ -42,5 +42,69 @@ describe('the block clock', () => {
 		expect(vi.getTimerCount()).toBe(before + 1);
 		other();
 		expect(vi.getTimerCount()).toBe(before);
+	});
+
+	// Where the heads are pushed the beat is the chain's own: everything is
+	// read as a block lands, and the timer stands by
+	describe('where the head is pushed', () => {
+		// Each test's heads are later than any pushed before it
+		let head = 1_000n;
+		const nextHead = () => (head += 1n);
+
+		it('beats as a head later than any pushed is pushed, and not for one pushed again or an earlier one', () => {
+			const tick = vi.fn();
+			watch(tick);
+
+			chainHeadSeen(nextHead());
+			expect(tick).toHaveBeenCalledTimes(1);
+			chainHeadSeen(head);
+			chainHeadSeen(head - 1n);
+			expect(tick).toHaveBeenCalledTimes(1);
+			chainHeadSeen(nextHead());
+			expect(tick).toHaveBeenCalledTimes(2);
+		});
+
+		it('adds no beat of the timer while a head is pushed each block', async () => {
+			const tick = vi.fn();
+			watch(tick);
+
+			// Out of step with the timer, as a chain is
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
+			for (let blocks = 1; blocks <= 3; blocks++) {
+				chainHeadSeen(nextHead());
+				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+				expect(tick).toHaveBeenCalledTimes(blocks);
+			}
+		});
+
+		it('beats on the timer again once no head has been pushed for a block time', async () => {
+			const tick = vi.fn();
+			watch(tick);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
+			chainHeadSeen(nextHead());
+			expect(tick).toHaveBeenCalledTimes(1);
+
+			// The socket has gone quiet: the timer's next beat is half a block
+			// after the head, and is none; the one after is
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
+			expect(tick).toHaveBeenCalledTimes(1);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+			expect(tick).toHaveBeenCalledTimes(2);
+		});
+
+		it('does not beat for a head pushed while the tab is hidden', () => {
+			const tick = vi.fn();
+			watch(tick);
+			Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+			try {
+				chainHeadSeen(nextHead());
+				expect(tick).not.toHaveBeenCalled();
+			} finally {
+				Reflect.deleteProperty(document, 'hidden');
+			}
+
+			chainHeadSeen(nextHead());
+			expect(tick).toHaveBeenCalledTimes(1);
+		});
 	});
 });

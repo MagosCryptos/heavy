@@ -4,6 +4,7 @@ import { succeeded } from '../../../mocks/wagmiAnswers.js';
 const mockReadContracts = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
+	getBlockNumber: async () => 1n,
 	readContracts: async (...args: unknown[]) => succeeded(await mockReadContracts(...args))
 }));
 

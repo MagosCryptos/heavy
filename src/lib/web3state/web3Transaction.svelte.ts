@@ -158,8 +158,9 @@ export class Web3Transaction {
 		}
 		switch (reconcileSent({ hash: this.hash, id: this.id }, receipt, deferral)) {
 			case 'complete':
-				this.refreshed = invalidate(invalidates);
+				// Before the reads follow: they are made at this block or a later one
 				if (receipt) noteMinedBlock(receipt.blockNumber);
+				this.refreshed = invalidate(invalidates);
 				this.status = 'success';
 				return 'done';
 			case 'resolveAgain':
@@ -202,7 +203,9 @@ export class Web3Transaction {
 		const mined = await awaitMined(wagmi, this.hash);
 		// Before the stop is checked: stopping ends the watch, not the
 		// transaction. Mined either way, gas was spent; mined successfully, a
-		// transaction of the account's changed what it names
+		// transaction of the account's changed what it names. The block is
+		// noted first: the reads that follow are made at it or a later one
+		noteMinedBlock(mined.receipt.blockNumber);
 		this.refreshed = invalidate(mined.receipt.status === 'success' ? invalidates : []);
 		if (stopped()) return 'stopped';
 		this.#tellMined(mined.receipt);
@@ -231,7 +234,6 @@ export class Web3Transaction {
 			}
 		}
 
-		noteMinedBlock(mined.receipt.blockNumber);
 		this.status = 'success';
 		return 'done';
 	}
@@ -267,6 +269,7 @@ export class Web3Transaction {
 		const mined = await awaitMined(wagmi, hash).catch(() => null);
 		// A run begun meanwhile follows it, and has the reads follow
 		if (!mined || begun !== this.#begun) return;
+		noteMinedBlock(mined.receipt.blockNumber);
 		this.refreshed = invalidate(mined.receipt.status === 'success' ? invalidates : []);
 		this.unmined = false;
 		if (mined.replacement !== null) {

@@ -6,6 +6,7 @@ import { settled } from '../mocks/settled.js';
 const mockReadContracts = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
+	getBlockNumber: async () => 1n,
 	readContracts: (...args: unknown[]) => mockReadContracts(...args)
 }));
 
@@ -33,7 +34,10 @@ const stops: (() => void)[] = [];
 /** Shows them as a page does, until the stop it returns: showing them is what reads them */
 async function shown(stateObject: { readonly branchStatuses: unknown }) {
 	const { show } = await import('#lib/web3state/testing.svelte.js');
-	return show(() => stateObject.branchStatuses);
+	const stop = show(() => stateObject.branchStatuses);
+	// Its calls go out once the head they are made at is known
+	await settled();
+	return stop;
 }
 
 /** A page shows them from now on, as a banner does on every page, and their first read lands */

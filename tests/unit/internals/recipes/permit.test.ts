@@ -25,6 +25,7 @@ const NONCE = 3n;
 const VALUE = 1234n * 10n ** 18n;
 
 const wagmi = vi.hoisted(() => ({
+	getBlockNumber: async () => 1n,
 	getBlock: vi.fn(),
 	readContracts: vi.fn(),
 	signTypedData: vi.fn()

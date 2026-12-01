@@ -15,6 +15,7 @@ const BALANCER_VAULT = '0xBA12222222228d8Ba445958a75a0704d566BF2C8';
 let vaultHolds = 10n ** 30n;
 const vaultReads: { address: string; args: unknown[] }[] = [];
 vi.mock('@wagmi/core', () => ({
+	getBlockNumber: async () => 1n,
 	readContract: async (
 		config: unknown,
 		call: { functionName: string; address: string; args: unknown[] }

@@ -694,6 +694,90 @@ describe('a transaction after another was mined', () => {
 	});
 });
 
+// A value read after a transaction must show what it did. The head the layer
+// reads at is the one last pushed, which can be the block before the
+// transaction's: the block it was mined in is noted before anything is read
+describe('the reads that follow a transaction', () => {
+	const CALL = {
+		address: '0x00000000000000000000000000000000000000aa',
+		abi: [],
+		functionName: 'balanceOf',
+		args: ['0x00000000000000000000000000000000000000a1']
+	} as const;
+
+	// A value that names no tag, read through the layer as every reader reads
+	async function following() {
+		const readContract = vi.fn().mockResolvedValue(5n);
+		vi.doMock('@wagmi/core', () => ({
+			waitForTransactionReceipt,
+			getTransactionReceipt,
+			getBlockNumber,
+			readContract
+		}));
+		const loaded = await load();
+		const chain = await import('#lib/web3state/chain.js');
+		const { chainHeadSeen } = await import('#lib/web3state/blockClock.js');
+		loaded.any.mockImplementation(() => chain.readContract(wagmi, CALL));
+		chainHeadSeen(104n);
+		getBlockNumber.mockResolvedValue(104n);
+		const readAt = () => readContract.mock.calls.map(([, call]) => call.blockNumber);
+		return { ...loaded, readAt };
+	}
+
+	it('are made at the block it was mined in, not the head pushed before it', async () => {
+		const { make, readAt } = await following();
+		waitForTransactionReceipt.mockResolvedValue({ status: 'success', blockNumber: 105n });
+		const transaction = make({ send: async () => HASH });
+
+		await transaction.run();
+		await transaction.refreshed;
+
+		expect(readAt()).toEqual([105n]);
+	});
+
+	it('are made at its block when it reverted there: gas was spent', async () => {
+		const { make, readAt } = await following();
+		waitForTransactionReceipt.mockResolvedValue({ status: 'reverted', blockNumber: 105n });
+		const transaction = make({ send: async () => HASH });
+
+		await transaction.run().catch(() => {});
+		await transaction.refreshed;
+
+		expect(readAt()).toEqual([105n]);
+	});
+
+	it('are made at its block when a later run finds it mined', async () => {
+		const { make, readAt } = await following();
+		waitForTransactionReceipt.mockRejectedValueOnce(new Error('timeout'));
+		const transaction = make({ send: async () => HASH });
+		await transaction.run().catch(() => {});
+		getTransactionReceipt.mockResolvedValueOnce({ status: 'success', blockNumber: 105n });
+
+		await transaction.run();
+		await transaction.refreshed;
+
+		expect(readAt()).toEqual([105n]);
+	});
+
+	it('are made at its block when the wallet sent it after the stop', async () => {
+		const { make, any, readAt } = await following();
+		const asked = held<`0x${string}`>();
+		const send = vi.fn().mockReturnValue(asked.promise);
+		const transaction = make({ send });
+		waitForTransactionReceipt.mockResolvedValue({ status: 'success', blockNumber: 105n });
+
+		const run = transaction.run();
+		await vi.waitFor(() => expect(send).toHaveBeenCalled());
+		transaction.stop();
+		asked.resolve(HASH);
+		await run;
+		await vi.waitFor(() => expect(any).toHaveBeenCalled());
+		await transaction.refreshed;
+
+		expect(readAt()).toEqual([105n]);
+	});
+});
+
 describe('a transaction whose wallet hands back a request', () => {
 	const carriedOut: Deferral = { resolve: async () => HASH, judge: () => null };
 
