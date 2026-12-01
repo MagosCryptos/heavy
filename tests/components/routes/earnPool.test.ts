@@ -16,7 +16,6 @@ const BOLD_BALANCE = 10_000n * WAD;
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockRefreshDeposits: ReturnType<typeof vi.fn>;
 let mockGoto: ReturnType<typeof vi.fn>;
-let mockReadBoldBalance: ReturnType<typeof vi.fn>;
 let poolParam: string;
 let earnPositions: EarnPosition[];
 let earnError: Error | null;
@@ -82,7 +81,6 @@ beforeEach(() => {
 	mockStartFlow = vi.fn().mockResolvedValue(true);
 	mockRefreshDeposits = vi.fn();
 	mockGoto = vi.fn();
-	mockReadBoldBalance = vi.fn().mockResolvedValue(BOLD_BALANCE);
 	poolParam = 'eth';
 	earnPositions = [];
 	earnError = null;
@@ -106,7 +104,8 @@ beforeEach(() => {
 					isConnected: true,
 					chainId: 1,
 					connect: vi.fn(),
-					onContextChange: () => () => {}
+					onContextChange: () => () => {},
+					boldBalance: BOLD_BALANCE
 				},
 				positions: {
 					get earnPositions() {
@@ -125,11 +124,6 @@ beforeEach(() => {
 	vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 		txContext: { startFlow: mockStartFlow, isOpen: false, flow: null }
-	}));
-
-	vi.doMock('#lib/internals/web3/index.js', async (importOriginal) => ({
-		...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
-		readBoldBalance: mockReadBoldBalance
 	}));
 });
 
@@ -418,18 +412,6 @@ describe('earn pool page: claim and compound', () => {
 				account: ACCOUNT,
 				branchId: 0
 			});
-
-			// The claim pays the BOLD yield into the wallet. Only the deposit tab
-			// shows the balance: it is read again as that tab comes back, however
-			// lately it was read before the claim (the deposit is the positions
-			// state object's, positions-state.test.ts)
-			const reads = mockReadBoldBalance.mock.calls.length;
-			await landFlow(mockStartFlow.mock.calls[0]);
-			await settle();
-			expect(mockReadBoldBalance.mock.calls.length).toBe(reads);
-			await openTab(target, 'Deposit');
-			await settle();
-			expect(mockReadBoldBalance.mock.calls.length).toBe(reads + 1);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

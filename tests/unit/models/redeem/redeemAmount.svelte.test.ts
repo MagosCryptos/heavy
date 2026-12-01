@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { showModel } from '../../../mocks/show.svelte.js';
 import { INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
-import { invalidate } from '#lib/query/invalidation.js';
 
 /**
  * The BOLD amount the two redemption pages share (backlog N45): what was
@@ -14,12 +13,12 @@ const E18 = 10n ** 18n;
 
 const wallet = vi.hoisted(() => ({
 	address: undefined as string | undefined,
-	isConnected: true
+	isConnected: true,
+	// What the wallet holds of BOLD; null while it is not read yet
+	boldBalance: null as bigint | null
 }));
-const readBalance = vi.hoisted(() => vi.fn());
 
 vi.mock('#lib/state/index.js', () => ({ wallet }));
-vi.mock('#lib/internals/web3/index.js', () => ({ readBoldBalance: readBalance }));
 
 const { RedeemAmount } = await import('#lib/models/redeem/redeemAmount.svelte.js');
 
@@ -30,7 +29,7 @@ describe('RedeemAmount', () => {
 		vi.clearAllMocks();
 		wallet.address = ACCOUNT;
 		wallet.isConnected = true;
-		readBalance.mockResolvedValue(1000n * E18);
+		wallet.boldBalance = 1000n * E18;
 	});
 
 	function create() {
@@ -71,34 +70,11 @@ describe('RedeemAmount', () => {
 	});
 
 	describe('the balance', () => {
-		it('is read for the account', async () => {
+		it("is the wallet's BOLD", () => {
+			wallet.boldBalance = 321n * E18;
 			const input = create();
-			await settle();
 
-			expect(readBalance).toHaveBeenCalledWith(ACCOUNT);
-			expect(input.balance.current).toBe(1000n * E18);
-		});
-
-		it('is not read without an account', async () => {
-			wallet.address = undefined;
-			const input = create();
-			await settle();
-
-			expect(readBalance).not.toHaveBeenCalled();
-			expect(input.balance.current).toBe(null);
-		});
-
-		it('is read again when a transaction changes the balances', async () => {
-			const input = create();
-			await settle();
-			readBalance.mockResolvedValue(200n * E18);
-
-			await invalidate(['balances']);
-			flushSync();
-			await settle();
-
-			expect(readBalance).toHaveBeenCalledTimes(2);
-			expect(input.balance.current).toBe(200n * E18);
+			expect(input.balance).toBe(321n * E18);
 		});
 
 		it('is cleared when a redemption is confirmed', async () => {
@@ -114,7 +90,7 @@ describe('RedeemAmount', () => {
 
 	describe('Max', () => {
 		it('is empty until the balance is read', () => {
-			readBalance.mockReturnValue(new Promise(() => {}));
+			wallet.boldBalance = null;
 			const input = create();
 
 			expect(input.max).toBe('');
@@ -139,7 +115,7 @@ describe('RedeemAmount', () => {
 		});
 
 		it('is not judged before the balance is read', () => {
-			readBalance.mockReturnValue(new Promise(() => {}));
+			wallet.boldBalance = null;
 			const input = create();
 
 			expect(input.isShort(10n ** 30n)).toBe(false);

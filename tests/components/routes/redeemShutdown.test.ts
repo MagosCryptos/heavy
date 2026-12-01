@@ -32,7 +32,8 @@ let mockStartFlow: ReturnType<typeof vi.fn>;
 let prices: Record<string, unknown>;
 // Whether the wallet is connected, and how its BOLD balance reads
 let connected: boolean;
-let readBalance: () => Promise<bigint>;
+// What the wallet holds of BOLD; null while it is not read yet
+let boldBalance: bigint | null;
 // The branches in shutdown, which the page offers as tabs when there are several
 let shutdownBranches: { branchId: BranchId; symbol: CollateralSymbol }[];
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -81,7 +82,7 @@ describe('shutdown redemption page', () => {
 		vi.resetModules();
 		connected = true;
 		shutdownBranches = [{ branchId: 1, symbol: 'WSTETH' }];
-		readBalance = () => Promise.resolve(10_000n * WAD);
+		boldBalance = 10_000n * WAD;
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		prices = { getRawPrice: () => PRICE, loading: false };
 		vi.doMock(
@@ -95,7 +96,10 @@ describe('shutdown redemption page', () => {
 						},
 						chainId: 1,
 						connect: vi.fn(),
-						onContextChange: () => () => {}
+						onContextChange: () => () => {},
+						get boldBalance() {
+							return boldBalance;
+						}
 					},
 					prices,
 					shutdown: {
@@ -115,10 +119,6 @@ describe('shutdown redemption page', () => {
 			...(await importOriginal<typeof import('#lib/internals/redemption/redeemableTroves.js')>()),
 			fetchRedeemableTroves: vi.fn().mockResolvedValue([TROVE_A, TROVE_B])
 		}));
-		vi.doMock('#lib/internals/web3/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
-			readBoldBalance: vi.fn(() => readBalance())
-		}));
 	});
 
 	afterEach(() => {
@@ -128,24 +128,21 @@ describe('shutdown redemption page', () => {
 
 	// A confirmed redemption spends BOLD and changes the troves it redeemed
 	it(
-		'clears the amount and reads the BOLD balance and the troves again once confirmed',
+		'clears the amount and reads the troves again once confirmed',
 		async () => {
 			const target = await mountPage();
 			setAmount(target, '1500');
 			await submit(target);
 
-			const web3 = await import('#lib/internals/web3/index.js');
+			// The wallet's BOLD is read again by the wallet state object
+			// (tests/unit/state/walletBalances.test.ts)
 			const urgent = await import('#lib/internals/redemption/redeemableTroves.js');
-			const reads = [
-				vi.mocked(web3.readBoldBalance).mock.calls.length,
-				vi.mocked(urgent.fetchRedeemableTroves).mock.calls.length
-			];
+			const reads = vi.mocked(urgent.fetchRedeemableTroves).mock.calls.length;
 			await landFlow(mockStartFlow.mock.calls[0]);
 
-			await vi.waitFor(() => {
-				expect(vi.mocked(web3.readBoldBalance).mock.calls.length).toBe(reads[0]! + 1);
-				expect(vi.mocked(urgent.fetchRedeemableTroves).mock.calls.length).toBe(reads[1]! + 1);
-			});
+			await vi.waitFor(() =>
+				expect(vi.mocked(urgent.fetchRedeemableTroves).mock.calls.length).toBe(reads + 1)
+			);
 			expect(target.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!.value).toBe('');
 		},
 		MOUNT_TEST_TIMEOUT
@@ -423,7 +420,7 @@ describe('shutdown redemption page', () => {
 		it(
 			'says when the wallet holds less than the amount, and will not redeem it',
 			async () => {
-				readBalance = () => Promise.resolve(1000n * WAD);
+				boldBalance = 1000n * WAD;
 				const target = await mountPage();
 				setAmount(target, '1500');
 
@@ -436,7 +433,7 @@ describe('shutdown redemption page', () => {
 		it(
 			'takes an amount equal to the balance',
 			async () => {
-				readBalance = () => Promise.resolve(1500n * WAD);
+				boldBalance = 1500n * WAD;
 				const target = await mountPage();
 				await vi.waitFor(() => expect(maxButton(target)).toBeDefined());
 				setAmount(target, '1500');
@@ -450,7 +447,7 @@ describe('shutdown redemption page', () => {
 		it(
 			'does not judge the amount before the balance is read, nor lets it be redeemed',
 			async () => {
-				readBalance = () => new Promise(() => {});
+				boldBalance = null;
 				const target = await mountPage();
 				setAmount(target, '1500');
 				await new Promise((resolve) => setTimeout(resolve, 300));
@@ -465,10 +462,8 @@ describe('shutdown redemption page', () => {
 			'does not judge the amount for a wallet that is not connected',
 			async () => {
 				connected = false;
-				readBalance = () => Promise.resolve(1000n * WAD);
+				boldBalance = 1000n * WAD;
 				const target = await mountPage();
-				const web3 = await import('#lib/internals/web3/index.js');
-				await vi.waitFor(() => expect(vi.mocked(web3.readBoldBalance)).toHaveBeenCalled());
 				setAmount(target, '1500');
 				await new Promise((resolve) => setTimeout(resolve, 300));
 
@@ -477,29 +472,25 @@ describe('shutdown redemption page', () => {
 			MOUNT_TEST_TIMEOUT
 		);
 
-		// The balance and the troves go stale in a page left open
+		// The troves go stale in a page left open (the balance too, which the
+		// wallet state object reads again)
 		it(
-			'reads the BOLD balance and the troves again every 12 seconds',
+			'reads the troves again every 12 seconds',
 			async () => {
 				vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
 				try {
 					await mountPage();
-					const web3 = await import('#lib/internals/web3/index.js');
 					const urgent = await import('#lib/internals/redemption/redeemableTroves.js');
 					await vi.waitFor(() =>
 						expect(vi.mocked(urgent.fetchRedeemableTroves)).toHaveBeenCalled()
 					);
-					const reads = [
-						vi.mocked(web3.readBoldBalance).mock.calls.length,
-						vi.mocked(urgent.fetchRedeemableTroves).mock.calls.length
-					];
+					const reads = vi.mocked(urgent.fetchRedeemableTroves).mock.calls.length;
 
 					vi.advanceTimersByTime(BLOCK_TIME_MS);
 
-					await vi.waitFor(() => {
-						expect(vi.mocked(web3.readBoldBalance).mock.calls.length).toBe(reads[0]! + 1);
-						expect(vi.mocked(urgent.fetchRedeemableTroves).mock.calls.length).toBe(reads[1]! + 1);
-					});
+					await vi.waitFor(() =>
+						expect(vi.mocked(urgent.fetchRedeemableTroves).mock.calls.length).toBe(reads + 1)
+					);
 				} finally {
 					vi.useRealTimers();
 				}

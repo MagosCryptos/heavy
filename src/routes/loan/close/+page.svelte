@@ -126,11 +126,11 @@
 		{/if}
 	{/if}
 
-	{#if form.boldShort && form.boldNeeded !== null && form.boldBalance.current !== null}
+	{#if form.boldShort && form.boldNeeded !== null && form.boldBalance !== null}
 		<Alert variant="error" title="Insufficient BOLD balance">
 			Closing repays the whole debt, and interest adds to it until the transaction lands, so keep
 			0.1% more than the debt: {formatNumber(toFloat(form.boldNeeded))} BOLD. Your wallet holds
-			{formatNumber(toFloat(form.boldBalance.current))} BOLD. Or repay from collateral instead.
+			{formatNumber(toFloat(form.boldBalance))} BOLD. Or repay from collateral instead.
 		</Alert>
 	{/if}
 

@@ -17,9 +17,22 @@ const MANAGER = '0x2222222222222222222222222222222222222222' as const;
 // A block's interest on 10,000 BOLD at 5.5%
 const INTEREST = 17_000000000000n;
 
+// What the wallet holds, and how often a tab asked it for each balance
+const held = vi.hoisted(() => ({ bold: 0n, collateral: 0n }));
+const asked = vi.hoisted(() => ({ bold: 0, collateral: 0 }));
+const freshBoldBalance = vi.hoisted(() => vi.fn());
 const wallet = vi.hoisted(() => ({
 	isConnected: true,
-	address: '0x1111111111111111111111111111111111111111'
+	address: '0x1111111111111111111111111111111111111111',
+	get boldBalance() {
+		asked.bold += 1;
+		return held.bold;
+	},
+	collateralBalance: () => {
+		asked.collateral += 1;
+		return held.collateral;
+	},
+	freshBoldBalance
 }));
 const readDelegate = vi.hoisted(() => vi.fn());
 vi.mock('#lib/state/index.js', () => ({
@@ -31,13 +44,6 @@ vi.mock('#lib/state/index.js', () => ({
 	shutdown: { isBranchShutdown: () => false }
 }));
 
-const readCollateralBalance = vi.hoisted(() => vi.fn());
-const readBoldBalance = vi.hoisted(() => vi.fn());
-vi.mock('#lib/internals/web3/index.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
-	readCollateralBalance,
-	readBoldBalance
-}));
 const predictAdjustTroveUpfrontFee = vi.hoisted(() => vi.fn());
 const predictAdjustInterestRateUpfrontFee = vi.hoisted(() => vi.fn());
 vi.mock('#lib/internals/troves/fees.js', async (importOriginal) => ({
@@ -88,8 +94,9 @@ const never = () => new Promise<never>(() => {});
 beforeEach(() => {
 	vi.useFakeTimers();
 	Object.assign(scope, makeScope());
-	readCollateralBalance.mockReset().mockResolvedValue(1n * WAD);
-	readBoldBalance.mockReset().mockResolvedValue(50_000n * WAD);
+	Object.assign(held, { bold: 50_000n * WAD, collateral: 1n * WAD });
+	Object.assign(asked, { bold: 0, collateral: 0 });
+	freshBoldBalance.mockReset().mockImplementation(async () => held.bold);
 	predictAdjustTroveUpfrontFee.mockReset().mockResolvedValue(5n * WAD);
 	predictAdjustInterestRateUpfrontFee.mockReset().mockResolvedValue(5n * WAD);
 	readDelegate.mockReset();
@@ -111,24 +118,6 @@ afterEach(() => {
 });
 
 describe('a read of the loan on its tabs', () => {
-	// It went back to null for the read, and the form then took any amount
-	it('keeps Update Loan’s refusal of more collateral than the wallet holds', async () => {
-		const form = create(
-			() => new AdjustLoanForm(() => scope),
-			(form) => form.collateralError
-		);
-		form.collateralAmount = '5';
-		flushSync();
-		await flush();
-		const refusal = form.collateralError;
-		expect(refusal).toBe('Insufficient ETH balance');
-
-		nextRead();
-		expect(form.collateralError).toBe(refusal);
-		await flush();
-		expect(readCollateralBalance).toHaveBeenCalledTimes(1);
-	});
-
 	it('does not predict Update Loan’s upfront fee again', async () => {
 		const form = create(
 			() => new AdjustLoanForm(() => scope),
@@ -287,26 +276,29 @@ describe('a read of the loan on its tabs', () => {
 	});
 });
 
-// A balance shown is read once a block: a tab reads the one its form checks
-// against, and not the other
-describe('what a loan tab reads of the wallet', () => {
-	it('reads the collateral while Update Loan adds, and the BOLD while it repays', async () => {
+// A balance asked for is read once a block (the wallet state object's,
+// tests/unit/state/walletBalances.test.ts): a tab asks for the one its form
+// checks against, and not the other
+describe('what a loan tab asks of the wallet', () => {
+	it('asks for the collateral while Update Loan adds, and for the BOLD while it repays', () => {
 		const form = create(
 			() => new AdjustLoanForm(() => scope),
 			(form) => [form.collateralError, form.debtError]
 		);
-		await flush();
-		expect(readCollateralBalance).toHaveBeenCalledTimes(1);
-		expect(readBoldBalance).not.toHaveBeenCalled();
+		form.collateralAmount = '1';
+		form.debtAmount = '1';
+		flushSync();
+		expect(asked.collateral).toBeGreaterThan(0);
+		expect(asked.bold).toBe(0);
 
+		asked.collateral = 0;
 		form.mode = 'remove';
 		flushSync();
-		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
-		expect(readCollateralBalance).toHaveBeenCalledTimes(1);
-		expect(readBoldBalance).toHaveBeenCalledTimes(2);
+		expect(asked.collateral).toBe(0);
+		expect(asked.bold).toBeGreaterThan(0);
 	});
 
-	it('reads the BOLD on Close only while the close is paid from the wallet', async () => {
+	it('asks for the BOLD on Close only while the close is paid from the wallet', async () => {
 		quoteExactOutput.mockResolvedValue(5n * WAD);
 		Object.assign(scope, makeScope(undefined, { mode: 'multiply', leverable: true }));
 		const form = create(
@@ -315,33 +307,31 @@ describe('what a loan tab reads of the wallet', () => {
 		);
 		await flush();
 		expect(form.repayFromCollateral).toBe(true);
-		expect(readBoldBalance).not.toHaveBeenCalled();
+		expect(asked.bold).toBe(0);
 
 		form.setRepayFromCollateral(false);
 		flushSync();
 		await flush();
-		expect(readBoldBalance).toHaveBeenCalledTimes(1);
+		expect(asked.bold).toBeGreaterThan(0);
 	});
 
 	// The form read both itself and then asked its values to read them again
-	it('reads the loan and the wallet once more as a close is prepared, for the request and the page alike', async () => {
+	it('reads the loan once more, and asks the wallet for its BOLD as it is now, as a close is prepared', async () => {
 		const form = create(
 			() => new CloseLoanForm(() => scope),
 			(form) => [form.totalDebt, form.boldShort]
 		);
 		await flush();
 		expect(getLatestTroveData).toHaveBeenCalledTimes(1);
-		expect(readBoldBalance).toHaveBeenCalledTimes(1);
 		expect(form.boldShort).toBe(false);
 
 		// The wallet was emptied since the page read it
-		readBoldBalance.mockResolvedValue(0n);
+		freshBoldBalance.mockResolvedValue(0n);
 		expect(await form.prepare(wallet.address as `0x${string}`)).toBeNull();
 		flushSync();
 
 		expect(getLatestTroveData).toHaveBeenCalledTimes(2);
-		expect(readBoldBalance).toHaveBeenCalledTimes(2);
+		expect(freshBoldBalance).toHaveBeenCalledTimes(1);
 		expect(form.closeError).toContain('no longer holds enough BOLD');
-		expect(form.boldShort).toBe(true);
 	});
 });

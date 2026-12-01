@@ -103,7 +103,8 @@ describe('switching collateral on a form that stays mounted', () => {
 						isConnected: true,
 						chainId: 1,
 						connect: vi.fn(),
-						onContextChange: () => () => {}
+						onContextChange: () => () => {},
+						collateralBalance: () => 10n ** 20n
 					},
 					prices: {
 						formattedPrices: { ETH: 2500, WSTETH: 3000, RETH: 2800 },

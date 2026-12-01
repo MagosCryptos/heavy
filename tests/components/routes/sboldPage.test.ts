@@ -96,7 +96,8 @@ describe('sBOLD page', () => {
 						isConnected: true,
 						chainId: 1,
 						connect: vi.fn(),
-						onContextChange: () => () => {}
+						onContextChange: () => () => {},
+						boldBalance: 100n * WAD
 					},
 					sbold
 				}) satisfies StateMock
@@ -116,11 +117,6 @@ describe('sBOLD page', () => {
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			txContext: { startFlow: vi.fn().mockResolvedValue(true), isOpen: false, flow: null }
 		}));
-
-		vi.doMock('#lib/internals/web3/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
-			readBoldBalance: vi.fn().mockResolvedValue(100n * WAD)
-		}));
 	});
 
 	afterEach(() => {
@@ -128,11 +124,11 @@ describe('sBOLD page', () => {
 		vi.resetModules();
 	});
 
-	// A confirmed deposit spends BOLD: the page clears the amount and reads the
-	// balance again. The vault and the position are the sbold state object's
-	// (sbold-state.test.ts).
+	// A confirmed deposit spends BOLD: the page clears the amount. The vault
+	// and the position are the sbold state object's (sbold-state.test.ts), the
+	// balance the wallet's (tests/unit/state/walletBalances.test.ts).
 	it(
-		'clears the amount and reads the BOLD balance again once a deposit is confirmed',
+		'clears the amount once a deposit is confirmed',
 		async () => {
 			const target = await mountPage();
 			setAmount(target, '10');
@@ -142,14 +138,11 @@ describe('sBOLD page', () => {
 			const { txContext } = await import('#lib/transactions/index.js');
 			const startFlow = vi.mocked(txContext.startFlow);
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
-			const web3 = await import('#lib/internals/web3/index.js');
-			const reads = vi.mocked(web3.readBoldBalance).mock.calls.length;
 			await landFlow(startFlow.mock.calls[0]);
 
 			await vi.waitFor(() =>
-				expect(vi.mocked(web3.readBoldBalance).mock.calls.length).toBe(reads + 1)
+				expect(target.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!.value).toBe('')
 			);
-			expect(target.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!.value).toBe('');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

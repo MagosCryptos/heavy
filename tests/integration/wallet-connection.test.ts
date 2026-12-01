@@ -62,6 +62,11 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 		const { getBalance } = await import('#lib/query/index.js');
 		return (await getBalance({ _testId: 'read-config' } as never, { address })).value;
 	},
+	// What the token balances are made from, which nothing here shows
+	// (tests/unit/state/walletBalances.test.ts)
+	readBoldBalance: vi.fn(),
+	readLqtyBalance: vi.fn(),
+	readCollateralBalance: vi.fn(),
 	loadWalletStack: vi.fn(async () => {
 		walletLoad.calls += 1;
 		if (walletLoad.fail) throw new Error('chunk failed');

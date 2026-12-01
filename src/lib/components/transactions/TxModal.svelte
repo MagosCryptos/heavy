@@ -2,8 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { Modal, Button } from '#lib/components/ui/index.js';
-	import { txContext } from '#lib/transactions/context.svelte.js';
-	import type { TxFlowLink } from '#lib/transactions/types.js';
+	import { txContext, type TxFlowLink } from '#lib/transactions/index.js';
 	import { getSafeTxUrl } from '#lib/models/facts/explorer.js';
 	import TxStepList from './TxStepList.svelte';
 

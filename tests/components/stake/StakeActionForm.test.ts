@@ -74,7 +74,8 @@ describe('StakeActionForm', () => {
 				isConnected: true,
 				chainId: 1,
 				connect: vi.fn(),
-				onContextChange: () => () => {}
+				onContextChange: () => () => {},
+				lqtyBalance: 1000n * WAD
 			},
 			governance: {
 				refresh: vi.fn(),
@@ -92,11 +93,6 @@ describe('StakeActionForm', () => {
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 			txContext: { startFlow: vi.fn().mockResolvedValue(true), isOpen: false, flow: null }
-		}));
-
-		vi.doMock('#lib/internals/web3/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
-			readLqtyBalance: vi.fn().mockResolvedValue(1000n * WAD)
 		}));
 	});
 
@@ -139,9 +135,11 @@ describe('StakeActionForm', () => {
 	);
 
 	// A confirmed stake or unstake moves LQTY between the wallet and the stake;
-	// the stake is read again by the governance state object (governance-state.test.ts)
+	// the stake is read again by the governance state object
+	// (governance-state.test.ts), the wallet's LQTY by the wallet's
+	// (tests/unit/state/walletBalances.test.ts)
 	it.each(['stake', 'unstake'] as const)(
-		'clears the amount and reads the wallet again once a %s is confirmed',
+		'clears the amount once a %s is confirmed',
 		async (mode) => {
 			const target = await mountForm(mode);
 			setAmount(target, '100');
@@ -153,14 +151,11 @@ describe('StakeActionForm', () => {
 			const { txContext } = await import('#lib/transactions/index.js');
 			const startFlow = vi.mocked(txContext.startFlow);
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
-			const web3 = await import('#lib/internals/web3/index.js');
-			const reads = vi.mocked(web3.readLqtyBalance).mock.calls.length;
 			await landFlow(startFlow.mock.calls[0]);
 
 			await vi.waitFor(() =>
-				expect(vi.mocked(web3.readLqtyBalance).mock.calls.length).toBe(reads + 1)
+				expect(target.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!.value).toBe('')
 			);
-			expect(target.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!.value).toBe('');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

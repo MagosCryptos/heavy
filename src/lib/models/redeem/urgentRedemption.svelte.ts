@@ -6,7 +6,7 @@
 
 import { SvelteSet } from 'svelte/reactivity';
 import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
-import type { UrgentRedemptionRequest } from '#lib/transactions/types.js';
+import type { UrgentRedemptionRequest } from '#lib/transactions/index.js';
 import { prices, wallet } from '#lib/state/index.js';
 import {
 	URGENT_SLIPPAGE_DEFAULT_PERCENT,
@@ -99,8 +99,8 @@ export class UrgentRedemption {
 			this.selection.actualBoldToRedeem > 0n &&
 			this.minCollateral > 0n &&
 			this.price > 0n &&
-			this.input.balance.current !== null &&
-			this.selection.actualBoldToRedeem <= this.input.balance.current
+			this.input.balance !== null &&
+			this.selection.actualBoldToRedeem <= this.input.balance
 	);
 
 	/** Pick by hand, starting from the troves taken now */

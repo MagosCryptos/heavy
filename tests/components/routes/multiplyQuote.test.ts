@@ -37,6 +37,8 @@ let mockPredictFee: ReturnType<typeof vi.fn>;
 let livePrice: number | null;
 let isShutdown: boolean;
 let ethBalance: bigint | undefined;
+// What the wallet holds of each branch's collateral: plenty
+const collateralBalance = vi.fn((_branchId: number) => 10n ** 20n);
 let collateral = 'eth';
 // The branch's totals in the safety-mode state object; null = never read
 let branchTotals: BranchTotals | null;
@@ -128,6 +130,7 @@ describe('multiply form: preview and submit from the quote', () => {
 		livePrice = 2000;
 		isShutdown = false;
 		ethBalance = undefined;
+		collateralBalance.mockClear();
 
 		vi.doMock('$app/state', () => ({
 			page: {
@@ -152,7 +155,8 @@ describe('multiply form: preview and submit from the quote', () => {
 						onContextChange: () => () => {},
 						get ethBalance() {
 							return ethBalance;
-						}
+						},
+						collateralBalance
 					},
 					prices: { getPrice: () => livePrice, isStale: () => priceIsStale },
 					shutdown: { isBranchShutdown: () => isShutdown },
@@ -295,10 +299,10 @@ describe('multiply form: preview and submit from the quote', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
-	// What a confirmed open changes on this page: the deposit field, and the
-	// collateral balance it spent
+	// What a confirmed open changes on this page: the deposit field (the
+	// collateral it spent is the wallet state object's to read again)
 	it(
-		'clears the deposit and reads the collateral balance again once the open is confirmed',
+		'clears the deposit once the open is confirmed',
 		async () => {
 			collateral = 'wsteth';
 			mockCalculateLeverageParams.mockResolvedValue({
@@ -320,14 +324,9 @@ describe('multiply form: preview and submit from the quote', () => {
 			await tick();
 			expect(mockStartFlow).toHaveBeenCalledTimes(1);
 
-			const { readContract } = await import('@wagmi/core');
-			const reads = vi.mocked(readContract).mock.calls.length;
 			await landFlow(mockStartFlow.mock.calls[0]);
 
-			await vi.waitFor(() =>
-				expect(vi.mocked(readContract).mock.calls.length).toBeGreaterThan(reads)
-			);
-			expect(deposit(target)!.value).toBe('');
+			await vi.waitFor(() => expect(deposit(target)!.value).toBe(''));
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -510,19 +509,13 @@ describe('multiply form: preview and submit from the quote', () => {
 
 		describe('the branch of the page', () => {
 			it(
-				'reads the LST balance as a token, not the wallet’s ETH',
+				'asks the wallet for the balance of that branch’s collateral, not the ETH branch’s',
 				async () => {
 					collateral = 'wsteth';
 					await mountPage();
-					const { getBalance, readContract } = await import('@wagmi/core');
 
-					await vi.waitFor(() =>
-						expect(vi.mocked(readContract)).toHaveBeenCalledWith(
-							expect.anything(),
-							expect.objectContaining({ functionName: 'balanceOf' })
-						)
-					);
-					expect(vi.mocked(getBalance)).not.toHaveBeenCalled();
+					await vi.waitFor(() => expect(collateralBalance).toHaveBeenCalledWith(1));
+					expect(collateralBalance).not.toHaveBeenCalledWith(0);
 				},
 				MOUNT_TEST_TIMEOUT
 			);

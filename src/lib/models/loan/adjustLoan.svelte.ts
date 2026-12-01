@@ -7,7 +7,7 @@
 import { formatEther, maxUint256, parseEther } from 'viem';
 import { prices, wallet } from '#lib/state/index.js';
 import type { Address, CollateralSymbol } from '#lib/types/index.js';
-import type { AdjustTroveRequest } from '#lib/transactions/types.js';
+import type { AdjustTroveRequest } from '#lib/transactions/index.js';
 import {
 	INVALID_NUMBER_MESSAGE,
 	isInvalidNumber,
@@ -15,7 +15,6 @@ import {
 	toFloat
 } from '#lib/utils/decimal.js';
 import { exceedsBalance, insufficientBalanceMessage } from '../account/balanceChecks.js';
-import { walletBoldBalance, walletCollateralBalance } from '../account/balances.svelte.js';
 import { LoanTab } from './loanTab.svelte.js';
 import { assessPosition, ccrRestrictionFor } from './positionAssessment.js';
 import {
@@ -152,14 +151,12 @@ export class AdjustLoanForm extends LoanTab {
 	// ETH branch, which the zapper wraps), or the BOLD repaid. Each is read
 	// while the form checks against it: the collateral while adding, the BOLD
 	// while repaying
-	readonly #collateralBalance = walletCollateralBalance(() => this.branchId);
-	readonly #boldBalance = walletBoldBalance();
 
 	readonly collateralError = $derived.by(() => {
 		if (isInvalidNumber(this.collateralAmount)) return INVALID_NUMBER_MESSAGE;
 		if (
 			this.mode === 'add' &&
-			exceedsBalance(this.#collateralWei, this.#collateralBalance.current)
+			exceedsBalance(this.#collateralWei, wallet.collateralBalance(this.branchId))
 		) {
 			return insufficientBalanceMessage(this.loan.collateralSymbol);
 		}
@@ -167,7 +164,7 @@ export class AdjustLoanForm extends LoanTab {
 	});
 	readonly debtError = $derived.by(() => {
 		if (isInvalidNumber(this.debtAmount)) return INVALID_NUMBER_MESSAGE;
-		if (this.mode === 'remove' && exceedsBalance(this.#debtWei, this.#boldBalance.current)) {
+		if (this.mode === 'remove' && exceedsBalance(this.#debtWei, wallet.boldBalance)) {
 			return insufficientBalanceMessage('BOLD');
 		}
 		return '';
@@ -180,7 +177,7 @@ export class AdjustLoanForm extends LoanTab {
 		const trove = this.trove;
 		if (!trove || trove.debt <= MIN_DEBT_WEI) return '';
 		const repayable = trove.debt - MIN_DEBT_WEI;
-		const balance = this.#boldBalance.current;
+		const balance = wallet.boldBalance;
 		return formatEther(balance !== null && balance < repayable ? balance : repayable);
 	});
 

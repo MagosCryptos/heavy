@@ -6,8 +6,6 @@
 
 import { wallet } from '#lib/state/index.js';
 import { isWethBranch } from '#lib/internals/web3/env.js';
-import { type Web3Value } from '#lib/query/index.js';
-import { walletCollateralBalance } from '../account/balances.svelte.js';
 import {
 	parseDecimal,
 	parseRatePercent,
@@ -32,7 +30,7 @@ export class CollateralDeposit {
 	 * (opened through the raw-ETH zapper), the branch's token otherwise. Null
 	 * until it is known.
 	 */
-	readonly balance: Web3Value<bigint>;
+	readonly balance: bigint | null;
 	/** What Max fills in; empty, which hides Max, until the balance is known */
 	readonly max: string;
 	/** Why this deposit can't be spent, or '' */
@@ -48,13 +46,13 @@ export class CollateralDeposit {
 		// Native ETH in and out, through the WETH zapper
 		const nativeEth = $derived(isWethBranch(inputs.branchId()));
 
-		this.balance = walletCollateralBalance(inputs.branchId);
-		this.max = $derived(maxDepositInput(this.balance.current, nativeEth));
+		this.balance = $derived(wallet.collateralBalance(inputs.branchId()));
+		this.max = $derived(maxDepositInput(this.balance, nativeEth));
 		this.error = $derived(
 			depositError({
 				text: this.amount,
 				amount: this.wei,
-				balance: this.balance.current,
+				balance: this.balance,
 				nativeEth,
 				symbol: inputs.symbol()
 			})

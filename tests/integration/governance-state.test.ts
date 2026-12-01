@@ -15,8 +15,11 @@ vi.mock('@wagmi/core', () => ({
 vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: {},
-	// What the wallet state object's ETH balance is made from, which nothing here shows
+	// What the wallet state object's balances are made from, which nothing here shows
 	readEthBalance: vi.fn(),
+	readBoldBalance: vi.fn(),
+	readLqtyBalance: vi.fn(),
+	readCollateralBalance: vi.fn(),
 	getProtocolContract: vi.fn(() => ({
 		abi: [],
 		address: '0xGovernanceContract'
@@ -28,6 +31,8 @@ let mockKnownInitiativesUrl = '';
 let mockGovernanceUrl = '';
 
 vi.mock('#lib/internals/web3/env.js', () => ({
+	// The wallet state object keeps a collateral balance per branch: none here
+	BRANCHES: [],
 	get KNOWN_INITIATIVES_URL() {
 		return mockKnownInitiativesUrl;
 	},

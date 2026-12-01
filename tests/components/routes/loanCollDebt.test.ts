@@ -149,12 +149,6 @@ describe('loan update tab', () => {
 		collateralBalance = 5n * WAD;
 		branchTotals = null;
 
-		vi.doMock('#lib/internals/web3/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
-			readBoldBalance: vi.fn(async () => boldBalance),
-			readCollateralBalance: vi.fn(async () => collateralBalance)
-		}));
-
 		vi.doMock(
 			'#lib/state/index.js',
 			() =>
@@ -164,7 +158,11 @@ describe('loan update tab', () => {
 						isConnected: true,
 						chainId: 1,
 						connect: vi.fn(),
-						onContextChange: () => () => {}
+						onContextChange: () => () => {},
+						get boldBalance() {
+							return boldBalance;
+						},
+						collateralBalance: () => collateralBalance
 					},
 					prices: { getPrice: () => 2000, getRawPrice: () => 2000n * WAD },
 					troves: { refreshLive: vi.fn() },
@@ -265,11 +263,12 @@ describe('loan update tab', () => {
 
 	// The debt grows by the fee too, and the protocol checks the collateral
 	// ratio against the debt with it
-	// What a confirmed update changes on this page: the form, and the collateral
-	// balance it spent (Add reads no BOLD balance). The loan's figures are read
-	// again by the troves state object (troves-state.test.ts), which the flow names.
+	// What a confirmed update changes on this page: the form. The loan's
+	// figures are read again by the troves state object (troves-state.test.ts),
+	// which the flow names, and the balances by the wallet state object
+	// (tests/unit/state/walletBalances.test.ts).
 	it(
-		'clears the form and reads the balance again once the update is confirmed',
+		'clears the form once the update is confirmed',
 		async () => {
 			const target = await mountPage();
 			fill(target, ['1', '']);
@@ -279,14 +278,9 @@ describe('loan update tab', () => {
 				.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 			await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
 
-			const web3 = await import('#lib/internals/web3/index.js');
-			const reads = vi.mocked(web3.readCollateralBalance).mock.calls.length;
 			await landFlow(mockStartFlow.mock.calls[0]);
 
-			await vi.waitFor(() =>
-				expect(vi.mocked(web3.readCollateralBalance).mock.calls.length).toBe(reads + 1)
-			);
-			expect(inputs(target).map((input) => input.value)).toEqual(['', '']);
+			await vi.waitFor(() => expect(inputs(target).map((input) => input.value)).toEqual(['', '']));
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -459,29 +453,6 @@ describe('loan update tab', () => {
 			await vi.waitFor(async () => {
 				await clickRepayMax(target);
 				expect(inputs(target)[1]!.value).toBe('5000');
-			});
-		},
-		MOUNT_TEST_TIMEOUT
-	);
-
-	it(
-		'reads the BOLD balance again when a transaction changes the balances',
-		async () => {
-			boldBalance = 5000n * WAD;
-			const target = await mountPage();
-			await switchToRemove(target);
-			await vi.waitFor(async () => {
-				await clickRepayMax(target);
-				expect(inputs(target)[1]!.value).toBe('5000');
-			});
-
-			boldBalance = 2000n * WAD;
-			const { invalidate } = await import('#lib/query/invalidation.js');
-			await invalidate(['balances']);
-
-			await vi.waitFor(async () => {
-				await clickRepayMax(target);
-				expect(inputs(target)[1]!.value).toBe('2000');
 			});
 		},
 		MOUNT_TEST_TIMEOUT

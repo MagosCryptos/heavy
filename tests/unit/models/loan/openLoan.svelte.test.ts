@@ -3,7 +3,6 @@ import { flushSync } from 'svelte';
 import { leaveModels, showModel } from '../../../mocks/show.svelte.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
-import { invalidate } from '#lib/query/invalidation.js';
 import { GAS_DEPOSIT_MESSAGE } from '#lib/models/account/balanceChecks.js';
 
 /**
@@ -16,14 +15,15 @@ const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
 const DELEGATE = '0x2222222222222222222222222222222222222222' as Address;
 const E18 = 10n ** 18n;
 
+// What the wallet holds of each branch's collateral; a branch left out is not read yet
+const held = vi.hoisted(() => ({ collateral: {} as Record<number, bigint> }));
 const wallet = vi.hoisted(() => ({
 	address: undefined as string | undefined,
-	ethBalance: undefined as bigint | undefined
+	ethBalance: undefined as bigint | undefined,
+	collateralBalance: (branchId: number) => held.collateral[branchId] ?? null
 }));
-const readBalance = vi.hoisted(() => vi.fn());
 
 vi.mock('#lib/state/index.js', () => ({ wallet }));
-vi.mock('#lib/internals/web3/index.js', () => ({ readCollateralBalance: readBalance }));
 
 const { CollateralDeposit, RateChoice } = await import('#lib/models/loan/openLoan.svelte.js');
 
@@ -55,7 +55,7 @@ describe('CollateralDeposit', () => {
 		form.symbol = 'ETH';
 		wallet.address = ACCOUNT;
 		wallet.ethBalance = undefined;
-		readBalance.mockResolvedValue(100n * E18);
+		held.collateral = { 0: 100n * E18, 1: 100n * E18, 2: 100n * E18 };
 	});
 
 	describe('what was typed', () => {
@@ -89,44 +89,31 @@ describe('CollateralDeposit', () => {
 	});
 
 	describe('the wallet balance', () => {
-		it('is read for the account on the branch', async () => {
+		it("is the wallet's, of the branch's collateral", () => {
+			held.collateral = { 0: 100n * E18, 1: 7n * E18 };
 			form.branchId = 1;
 			const deposit = create();
-			await settle();
 
-			expect(readBalance).toHaveBeenCalledWith(1, ACCOUNT);
-			expect(deposit.balance.current).toBe(100n * E18);
-		});
-
-		it('is not read without an account', async () => {
-			wallet.address = undefined;
-			const deposit = create();
-			await settle();
-
-			expect(readBalance).not.toHaveBeenCalled();
-			expect(deposit.balance.current).toBe(null);
+			expect(deposit.balance).toBe(7n * E18);
 		});
 
 		// A balance of one branch shown against another's deposit would pass
 		// a deposit the wallet can't cover
-		it('is read again for another branch, and not shown against it meanwhile', async () => {
+		it("is the new branch's when the branch changes, and none while that is not read", () => {
+			held.collateral = { 0: 100n * E18 };
 			const deposit = create();
-			await settle();
-			expect(deposit.balance.current).toBe(100n * E18);
+			expect(deposit.balance).toBe(100n * E18);
 
-			readBalance.mockReturnValue(new Promise(() => {}));
 			form.branchId = 1;
 			flushSync();
-			await settle();
 
-			expect(readBalance).toHaveBeenLastCalledWith(1, ACCOUNT);
-			expect(deposit.balance.current).toBe(null);
+			expect(deposit.balance).toBe(null);
 		});
 	});
 
 	describe('Max', () => {
 		it('is empty until the balance is known', () => {
-			readBalance.mockReturnValue(new Promise(() => {}));
+			held.collateral = {};
 			const deposit = create();
 
 			expect(deposit.max).toBe('');
@@ -185,7 +172,7 @@ describe('CollateralDeposit', () => {
 		});
 
 		it('does not judge before the balance is read', () => {
-			readBalance.mockReturnValue(new Promise(() => {}));
+			held.collateral = {};
 			const deposit = create();
 			type(deposit, '1000000');
 
@@ -229,31 +216,6 @@ describe('CollateralDeposit', () => {
 			deposit.reset();
 
 			expect(deposit.amount).toBe('');
-		});
-
-		it('reads the balance again when a transaction changes the balances', async () => {
-			const deposit = create();
-			await settle();
-			expect(readBalance).toHaveBeenCalledTimes(1);
-
-			readBalance.mockResolvedValue(95n * E18);
-			await invalidate(['balances']);
-			flushSync();
-			await settle();
-
-			expect(readBalance).toHaveBeenCalledTimes(2);
-			expect(deposit.balance.current).toBe(95n * E18);
-		});
-
-		it('reads the balance again after a transaction of any kind', async () => {
-			create();
-			await settle();
-
-			await invalidate(['loans', 'branches', 'earn']);
-			flushSync();
-			await settle();
-
-			expect(readBalance).toHaveBeenCalledTimes(2);
 		});
 	});
 });

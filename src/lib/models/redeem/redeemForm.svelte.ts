@@ -5,7 +5,7 @@
 // one is shown.
 
 import type { Address } from '#lib/types/index.js';
-import type { RedeemBoldRequest } from '#lib/transactions/types.js';
+import type { RedeemBoldRequest } from '#lib/transactions/index.js';
 import { wallet } from '#lib/state/index.js';
 import {
 	REDEMPTION_MAX_ITERATIONS_PER_COLL,
@@ -51,9 +51,7 @@ export class RedeemForm {
 	 * and the wallet must hold the BOLD being sent
 	 */
 	readonly isValid = $derived(
-		wallet.isConnected &&
-			this.plan !== null &&
-			canSubmitRedemption(this.plan, this.input.balance.current)
+		wallet.isConnected && this.plan !== null && canSubmitRedemption(this.plan, this.input.balance)
 	);
 
 	/** After a redemption was confirmed: the amount is spent */

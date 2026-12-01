@@ -29,7 +29,6 @@
 		type EarnCompoundRequest
 	} from '#lib/transactions/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
-	import { walletBoldBalance } from '#lib/models/account/balances.svelte.js';
 	import { withdrawalClaim } from '#lib/models/earn/poolWithdrawal.js';
 	import { findBranch } from '#lib/models/facts/deployment.js';
 	import {
@@ -61,9 +60,9 @@
 	// the collateral gain isn't stranded in stashedColl.
 	let claimRewardsChecked = $state(true);
 
-	// User's BOLD balance backs the deposit Max button and its ceiling; read
-	// again after a transaction, so Max never serves a stale balance.
-	const boldBalance = walletBoldBalance();
+	// The wallet's BOLD (`wallet.boldBalance`) backs the deposit Max button
+	// and its ceiling; it is read again after a transaction, so Max never
+	// serves a stale balance.
 
 	// What the user typed, parsed exactly; null when it isn't a number
 	const depositWei = $derived(parseDecimal(depositAmount));
@@ -92,8 +91,8 @@
 		wallet.isConnected &&
 			depositWei !== null &&
 			depositWei > 0n &&
-			boldBalance.current !== null &&
-			depositWei <= boldBalance.current
+			wallet.boldBalance !== null &&
+			depositWei <= wallet.boldBalance
 	);
 	// Compare against the exact on-chain deposit (bigint), not the lossy float
 	// display value — a float Max can round above the true balance and revert.
@@ -276,12 +275,12 @@
 				<div class="action-panel" {...tabPanel(panelId, activeTab)}>
 					<AmountInput
 						bind:value={depositAmount}
-						maxValue={boldBalance.current !== null ? formatEther(boldBalance.current) : ''}
+						maxValue={wallet.boldBalance !== null ? formatEther(wallet.boldBalance) : ''}
 						symbol="BOLD"
 						label="Deposit Amount"
 						error={isInvalidNumber(depositAmount)
 							? INVALID_NUMBER_MESSAGE
-							: exceedsBalance(depositWei, boldBalance.current)
+							: exceedsBalance(depositWei, wallet.boldBalance)
 								? insufficientBalanceMessage('BOLD')
 								: ''}
 					/>

@@ -20,7 +20,6 @@
 		type SboldDepositRequest,
 		type SboldRedeemRequest
 	} from '#lib/transactions/index.js';
-	import { walletBoldBalance } from '#lib/models/account/balances.svelte.js';
 	import { exceedsBalance, insufficientBalanceMessage } from '#lib/models/account/balanceChecks.js';
 	import { formatEther } from 'viem';
 	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
@@ -38,9 +37,9 @@
 	let redeemAmount = $state('');
 	const submit = new FlowAction();
 
-	// User's BOLD balance feeds the deposit Max button; read again after
-	// deposits/redemptions so Max never serves a stale balance
-	const boldBalance = walletBoldBalance();
+	// The wallet's BOLD (`wallet.boldBalance`) feeds the deposit Max button; it
+	// is read again after deposits and redemptions, so Max never serves a
+	// stale balance
 
 	const tabs = [
 		{ id: 'deposit', label: 'Deposit' },
@@ -63,8 +62,8 @@
 	const isValidDeposit = $derived(
 		wallet.isConnected &&
 			depositWei > 0n &&
-			boldBalance.current !== null &&
-			depositWei <= boldBalance.current &&
+			wallet.boldBalance !== null &&
+			depositWei <= wallet.boldBalance &&
 			depositPreview.current?.boldAmount === depositWei
 	);
 	const isValidRedeem = $derived(
@@ -218,10 +217,10 @@
 						bind:value={depositAmount}
 						symbol="BOLD"
 						label="Deposit Amount"
-						maxValue={boldBalance.current !== null ? formatEther(boldBalance.current) : ''}
+						maxValue={wallet.boldBalance !== null ? formatEther(wallet.boldBalance) : ''}
 						error={isInvalidNumber(depositAmount)
 							? INVALID_NUMBER_MESSAGE
-							: exceedsBalance(depositWei, boldBalance.current)
+							: exceedsBalance(depositWei, wallet.boldBalance)
 								? insufficientBalanceMessage('BOLD')
 								: ''}
 					/>

@@ -13,7 +13,6 @@
 		type StakeLqtyRequest,
 		type UnstakeLqtyRequest
 	} from '#lib/transactions/index.js';
-	import { walletLqtyBalance } from '#lib/models/account/balances.svelte.js';
 	import {
 		exceedsBalance,
 		insufficientBalanceMessage,
@@ -34,10 +33,9 @@
 	let amount = $state('');
 	const submit = new FlowAction();
 
-	// User's LQTY wallet balance feeds the stake max. Refreshed after a
-	// stake/unstake: wallet.address is unchanged by a stake, so it can't trigger
-	// the reload on its own and 'Available Balance' would stay pre-transaction.
-	const lqtyBalance = walletLqtyBalance();
+	// The wallet's LQTY (`wallet.lqtyBalance`) feeds the stake max. It is read
+	// again after a stake or an unstake, as after any transaction, so
+	// 'Available Balance' never stays pre-transaction.
 
 	const stakedLqty = $derived(governance.userState?.stakedLQTY ?? 0n);
 
@@ -47,8 +45,8 @@
 
 	const maxValue = $derived(
 		isStake
-			? lqtyBalance.current !== null
-				? formatEther(lqtyBalance.current)
+			? wallet.lqtyBalance !== null
+				? formatEther(wallet.lqtyBalance)
 				: ''
 			: stakedLqty > 0n
 				? formatEther(stakedLqty)
@@ -58,7 +56,7 @@
 	// Said in the field, rather than leaving the button disabled with no reason
 	const amountError = $derived(
 		isStake
-			? exceedsBalance(amountBn, lqtyBalance.current)
+			? exceedsBalance(amountBn, wallet.lqtyBalance)
 				? insufficientBalanceMessage('LQTY')
 				: ''
 			: exceedsBalance(amountBn, stakedLqty)
@@ -70,7 +68,7 @@
 		wallet.isConnected &&
 			amountBn > 0n &&
 			(isStake
-				? lqtyBalance.current !== null && amountBn <= lqtyBalance.current
+				? wallet.lqtyBalance !== null && amountBn <= wallet.lqtyBalance
 				: amountBn <= stakedLqty)
 	);
 
@@ -83,7 +81,7 @@
 		return knownStake > amountBn ? knownStake - amountBn : 0n;
 	});
 	const newWalletBalance = $derived.by(() => {
-		const balance = lqtyBalance.current;
+		const balance = wallet.lqtyBalance;
 		if (balance === null) return null;
 		if (isStake) return balance > amountBn ? balance - amountBn : 0n;
 		return balance + (knownStake !== null && amountBn > knownStake ? knownStake : amountBn);
@@ -177,7 +175,7 @@
 		</ValueUpdate>
 		<ValueUpdate label="In Wallet">
 			{#snippet before()}
-				<Amount value={lqtyBalance.current} decimals={2} suffix=" LQTY" />
+				<Amount value={wallet.lqtyBalance} decimals={2} suffix=" LQTY" />
 			{/snippet}
 			{#snippet after()}
 				<Amount value={newWalletBalance} decimals={2} suffix=" LQTY" />

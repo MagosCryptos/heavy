@@ -30,14 +30,14 @@ const TROVE_C = {
 
 const wallet = vi.hoisted(() => ({
 	address: undefined as string | undefined,
-	isConnected: true
+	isConnected: true,
+	// What the wallet holds of BOLD
+	boldBalance: null as bigint | null
 }));
 const prices = vi.hoisted(() => ({ getRawPrice: vi.fn() }));
-const readBalance = vi.hoisted(() => vi.fn());
 const fetchTroves = vi.hoisted(() => vi.fn());
 
 vi.mock('#lib/state/index.js', () => ({ wallet, prices }));
-vi.mock('#lib/internals/web3/index.js', () => ({ readBoldBalance: readBalance }));
 vi.mock('#lib/internals/redemption/redeemableTroves.js', () => ({
 	fetchRedeemableTroves: fetchTroves
 }));
@@ -53,7 +53,7 @@ describe('UrgentRedemption', () => {
 		wallet.address = ACCOUNT;
 		wallet.isConnected = true;
 		prices.getRawPrice.mockReturnValue(PRICE);
-		readBalance.mockResolvedValue(100_000n * WAD);
+		wallet.boldBalance = 100_000n * WAD;
 		fetchTroves.mockResolvedValue([TROVE_A, TROVE_C, TROVE_B]);
 	});
 
@@ -145,7 +145,7 @@ describe('UrgentRedemption', () => {
 	});
 
 	it('refuses a request the wallet could not pay for', async () => {
-		readBalance.mockResolvedValue(1000n * WAD);
+		wallet.boldBalance = 1000n * WAD;
 		const urgent = await create();
 		urgent.input.text = '1500';
 		flushSync();

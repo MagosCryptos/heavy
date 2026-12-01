@@ -12,10 +12,10 @@ import { readStakingRewards } from '#lib/internals/governance/stakingRewards.js'
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
 import { getSboldPosition } from '#lib/internals/sbold/vault.js';
 import { readCollateralSurplus } from '#lib/internals/troves/collSurplus.js';
+import { readTokenBalances } from '#lib/internals/web3/index.js';
 import { readAccountTroves, type AccountTroves } from '#lib/internals/troves/accountTroves.js';
 import type { Address } from '#lib/types/index.js';
 import { Web3Value, type ReaderContext } from '#lib/query/index.js';
-import { accountTokenBalances } from './balances.svelte.js';
 
 /** Collateral left over from liquidations, per branch */
 async function readSurplus(account: Address) {
@@ -47,7 +47,8 @@ export function viewedAccount(account: () => Address | null) {
 	// redemption, someone else's transaction, changes the loans, the deposits
 	// and the claimable collateral with nothing on this page sent
 	return {
-		balances: accountTokenBalances(account),
+		// Its ETH, wstETH, rETH, BOLD and LQTY
+		balances: new Web3Value({ label: 'load token balances', read: readTokenBalances, of: shown }),
 		surplus: new Web3Value({ label: 'load claimable collateral', read: readSurplus, of: shown }),
 		// A re-read keeps the loans listed for the account and reads what the
 		// chain holds of them now: the subgraph is asked once per account

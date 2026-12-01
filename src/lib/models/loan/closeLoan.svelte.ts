@@ -6,18 +6,17 @@
 
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 import { closeBoldNeeded } from '#lib/internals/protocol/rules.js';
-import { shutdown } from '#lib/state/index.js';
+import { shutdown, wallet } from '#lib/state/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 import type {
 	CloseLeverageRequest,
 	CloseTroveRequest,
 	TxReviewItem
-} from '#lib/transactions/types.js';
+} from '#lib/transactions/index.js';
 import { toFloat } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
 import { Web3Value } from '#lib/query/index.js';
 import { GAS_DEPOSIT_ETH } from '../account/balanceChecks.js';
-import { walletBoldBalance } from '../account/balances.svelte.js';
 import { isWethBranch } from '../facts/deployment.js';
 import { latestTroveData } from './latestTrove.svelte.js';
 import { quoteCloseFromCollateral } from './leverageQuotes.js';
@@ -145,15 +144,17 @@ export class CloseLoanForm extends LoanTab {
 
 	// Read while the close is paid from the wallet: nothing checks against it
 	// while it is paid from the collateral
-	readonly boldBalance = walletBoldBalance();
+	get boldBalance(): bigint | null {
+		return wallet.boldBalance;
+	}
 	readonly boldNeeded = $derived(
 		this.#latestDebt !== null ? closeBoldNeeded(this.#latestDebt.entireDebt) : null
 	);
 	readonly boldShort = $derived(
 		!this.repayFromCollateral &&
 			this.boldNeeded !== null &&
-			this.boldBalance.current !== null &&
-			this.boldBalance.current < this.boldNeeded
+			wallet.boldBalance !== null &&
+			wallet.boldBalance < this.boldNeeded
 	);
 
 	// The 0.0375 ETH gas deposit paid at opening comes back with the
@@ -264,7 +265,7 @@ export class CloseLoanForm extends LoanTab {
 		// The close burns the whole debt from the wallet. On the ETH branch
 		// the approval is mined first, so a wallet that has fallen short
 		// since the page read it would pay for the approval and then revert.
-		const balance = await this.boldBalance.freshValue();
+		const balance = await wallet.freshBoldBalance();
 		if (balance < closeBoldNeeded(latest.entireDebt)) {
 			this.closeError =
 				'Your wallet no longer holds enough BOLD to close this loan: it needs the debt as it is now, plus 0.1% for the interest until the transaction lands. The figures above are up to date. Top up, or repay from collateral.';

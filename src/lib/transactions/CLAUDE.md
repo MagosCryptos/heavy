@@ -1,6 +1,6 @@
 # Transaction System (`src/lib/transactions/`)
 
-Multi-step transaction flows with approval handling:
+Multi-step transaction flows with approval handling. Everything outside this directory imports `index.ts` and nothing behind it (`tests/unit/architecture/transactionsEntry.test.ts`): `txContext`, `FlowAction`, the flows and the types of their requests. Tests may reach further.
 
 - `types.ts` - Request/response types for all flows (borrow, repay, stake, etc.)
 - `context.svelte.ts` - Global transaction state manager. `executeSteps` is `runStep`, `resumeStep` and `submitStep`; the decisions are pure functions with their own tests: what to do with a step that already has a transaction and what a Safe's execution receipt means (`stepResume.ts`, with `findSafeExecution` in `web3/wallet/safeExecution.ts`), and whether a replacement still does the step's work (`judgeReplacement` in `mining.ts`, which also waits for the receipt). `startFlow` counts the account's transactions still waiting to be mined alongside building the steps; when there are some the flow is `held` behind the same gate as a review (`confirm()` is Send anyway), rechecked once a block (`BLOCK_TIME_MS`), and their landing ends it with `needsRestart` and invalidates with no tags, which reads everything again (the app can't tell what they changed). `inFlight` (the wallet asked, or a transaction not yet mined, a step whose receipt wait failed included (`unmined`), a Safe's queued proposal aside) is what `TxModal`'s `beforeunload` asks on

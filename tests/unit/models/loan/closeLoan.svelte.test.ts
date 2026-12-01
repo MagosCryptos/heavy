@@ -18,19 +18,19 @@ const latest = vi.hoisted(() => ({
 	entireDebt: 10_005n * 10n ** 18n,
 	entireColl: 10n * 10n ** 18n
 }));
-const readBoldBalance = vi.hoisted(() => vi.fn());
+const freshBoldBalance = vi.hoisted(() => vi.fn());
 const quoteCloseFromCollateral = vi.hoisted(() => vi.fn());
 
 vi.mock('#lib/state/index.js', () => ({
+	// The BOLD the wallet holds as the page reads it, and as the chain says
+	// when the close is prepared
+	wallet: { boldBalance: 50_000n * 10n ** 18n, freshBoldBalance: freshBoldBalance },
 	prices: { getPrice: () => 2000 },
 	shutdown: { isBranchShutdown: () => false },
 	safetyMode: { getBranchTotals: () => null }
 }));
 vi.mock('#lib/models/loan/latestTrove.svelte.js', () => ({
 	latestTroveData: () => ({ current: latest, freshValue: async () => latest })
-}));
-vi.mock('#lib/models/account/balances.svelte.js', () => ({
-	walletBoldBalance: () => ({ current: 50_000n * 10n ** 18n, freshValue: readBoldBalance })
 }));
 vi.mock('#lib/models/loan/leverageQuotes.js', () => ({ quoteCloseFromCollateral }));
 
@@ -46,7 +46,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
 	Object.assign(scope, makeScope());
-	readBoldBalance.mockReset();
+	freshBoldBalance.mockReset();
 	quoteCloseFromCollateral.mockReset();
 });
 
@@ -64,7 +64,7 @@ describe('CloseLoanForm', () => {
 		// The page shows the flash-loan limit and what the close returns
 		// whichever way it is paid: showing them must not ask for a quote
 		it('takes no quote for a close paid from the wallet', async () => {
-			readBoldBalance.mockResolvedValue(10_000n * WAD);
+			freshBoldBalance.mockResolvedValue(10_000n * WAD);
 			const form = showModel(
 				() => new CloseLoanForm(() => scope),
 				(shown) => [shown.flashLoanLimit, shown.collateralToReceive, shown.canClose]
@@ -142,12 +142,12 @@ describe('CloseLoanForm', () => {
 			const form = create();
 			form.confirmed = true;
 			// The debt now is 10,005 BOLD; 0.1% more is 10,015.005
-			readBoldBalance.mockResolvedValue(10_015n * WAD);
+			freshBoldBalance.mockResolvedValue(10_015n * WAD);
 
 			expect(await form.prepare(ACCOUNT)).toBeNull();
 			expect(form.closeError).toContain('no longer holds enough BOLD');
 
-			readBoldBalance.mockResolvedValue(10_016n * WAD);
+			freshBoldBalance.mockResolvedValue(10_016n * WAD);
 			expect(await form.prepare(ACCOUNT)).toMatchObject({
 				kind: 'wallet',
 				request: { flowId: 'closeTrove', troveId: '123' }
@@ -156,11 +156,11 @@ describe('CloseLoanForm', () => {
 
 		it('forgets an earlier refusal when it goes again', async () => {
 			const form = create();
-			readBoldBalance.mockResolvedValue(0n);
+			freshBoldBalance.mockResolvedValue(0n);
 			await form.prepare(ACCOUNT);
 			expect(form.closeError).not.toBe('');
 
-			readBoldBalance.mockResolvedValue(50_000n * WAD);
+			freshBoldBalance.mockResolvedValue(50_000n * WAD);
 			await form.prepare(ACCOUNT);
 			expect(form.closeError).toBe('');
 		});

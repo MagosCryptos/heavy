@@ -139,7 +139,11 @@ describe('close loan tab', () => {
 						isConnected: true,
 						chainId: 1,
 						connect: vi.fn(),
-						onContextChange: () => () => {}
+						onContextChange: () => () => {},
+						get boldBalance() {
+							return boldBalance;
+						},
+						freshBoldBalance: async () => boldBalance
 					},
 					prices: { getPrice: () => 2000 },
 					troves: { refreshLive: vi.fn() },
@@ -170,11 +174,6 @@ describe('close loan tab', () => {
 		vi.doMock('#lib/internals/leverage/flashLoans.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/leverage/flashLoans.js')>()),
 			assertFlashLoanable: vi.fn(async () => {})
-		}));
-
-		vi.doMock('#lib/internals/web3/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
-			readBoldBalance: vi.fn(async () => boldBalance)
 		}));
 	});
 

@@ -18,7 +18,8 @@ let mockStartFlow: ReturnType<typeof vi.fn>;
 let getPrice: ReturnType<typeof vi.fn>;
 // Whether the wallet is connected, and how its BOLD balance reads
 let connected: boolean;
-let readBalance: () => Promise<bigint>;
+// What the wallet holds of BOLD; null while it is not read yet
+let boldBalance: bigint | null;
 const MOUNT_TEST_TIMEOUT = 30_000;
 
 async function mountPage() {
@@ -51,7 +52,7 @@ describe('redeem page', () => {
 	beforeEach(() => {
 		vi.resetModules();
 		connected = true;
-		readBalance = () => Promise.resolve(1000n * WAD);
+		boldBalance = 1000n * WAD;
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		getPrice = vi.fn(() => 2000);
 		mockSimulate = vi.fn().mockResolvedValue({
@@ -70,7 +71,10 @@ describe('redeem page', () => {
 						},
 						chainId: 1,
 						connect: vi.fn(),
-						onContextChange: () => () => {}
+						onContextChange: () => () => {},
+						get boldBalance() {
+							return boldBalance;
+						}
 					},
 					prices: { getPrice },
 					shutdown: { branchesInShutdown: [], branchNamesInShutdown: '' }
@@ -83,10 +87,6 @@ describe('redeem page', () => {
 		vi.doMock('#lib/internals/redemption/truncate.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/redemption/truncate.js')>()),
 			simulateRedemption: mockSimulate
-		}));
-		vi.doMock('#lib/internals/web3/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
-			readBoldBalance: vi.fn(() => readBalance())
 		}));
 	});
 
@@ -129,7 +129,7 @@ describe('redeem page', () => {
 	);
 
 	it(
-		'clears the amount and reads the BOLD balance again once the redemption is confirmed',
+		'clears the amount once the redemption is confirmed',
 		async () => {
 			mockSimulate.mockResolvedValue({
 				truncatedBold: 800n * WAD,
@@ -144,14 +144,13 @@ describe('redeem page', () => {
 			redeemButton(target).click();
 			await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
 
-			const web3 = await import('#lib/internals/web3/index.js');
-			const reads = vi.mocked(web3.readBoldBalance).mock.calls.length;
+			// The wallet's BOLD is read again by the wallet state object
+			// (tests/unit/state/walletBalances.test.ts)
 			await landFlow(mockStartFlow.mock.calls[0]);
 
 			await vi.waitFor(() =>
-				expect(vi.mocked(web3.readBoldBalance).mock.calls.length).toBe(reads + 1)
+				expect(target.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!.value).toBe('')
 			);
-			expect(target.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!.value).toBe('');
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -391,7 +390,7 @@ describe('redeem page', () => {
 		it(
 			'does not judge the amount before the balance is read',
 			async () => {
-				readBalance = () => new Promise(() => {});
+				boldBalance = null;
 				const target = await mountPage();
 				setAmount(target, '1500');
 				await new Promise((resolve) => setTimeout(resolve, 100));
@@ -406,8 +405,6 @@ describe('redeem page', () => {
 			async () => {
 				connected = false;
 				const target = await mountPage();
-				const web3 = await import('#lib/internals/web3/index.js');
-				await vi.waitFor(() => expect(vi.mocked(web3.readBoldBalance)).toHaveBeenCalled());
 				setAmount(target, '1500');
 				await new Promise((resolve) => setTimeout(resolve, 100));
 
@@ -416,26 +413,21 @@ describe('redeem page', () => {
 			MOUNT_TEST_TIMEOUT
 		);
 
-		// The quote and the balance go stale in a page left open; both are read
-		// again every 12 seconds
+		// The quote goes stale in a page left open: it is read again every 12
+		// seconds (the balance too, by the wallet state object)
 		it(
-			'reads the BOLD balance and simulates again every 12 seconds',
+			'simulates again every 12 seconds',
 			async () => {
 				vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
 				try {
 					redeemable(100n * WAD);
 					const target = await mountPage();
 					setAmount(target, '100');
-					const web3 = await import('#lib/internals/web3/index.js');
 					await vi.waitFor(() => expect(mockSimulate).toHaveBeenCalledTimes(1), { timeout: 3000 });
-					const reads = vi.mocked(web3.readBoldBalance).mock.calls.length;
 
 					vi.advanceTimersByTime(BLOCK_TIME_MS);
 
-					await vi.waitFor(() => {
-						expect(vi.mocked(web3.readBoldBalance).mock.calls.length).toBe(reads + 1);
-						expect(mockSimulate).toHaveBeenCalledTimes(2);
-					});
+					await vi.waitFor(() => expect(mockSimulate).toHaveBeenCalledTimes(2));
 				} finally {
 					vi.useRealTimers();
 				}

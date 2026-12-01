@@ -11,12 +11,15 @@ import { showModel } from '../../../mocks/show.svelte.js';
 const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
 const WAD = 10n ** 18n;
 
-const wallet = vi.hoisted(() => ({ address: undefined as string | undefined, isConnected: true }));
-const readBalance = vi.hoisted(() => vi.fn());
+const wallet = vi.hoisted(() => ({
+	address: undefined as string | undefined,
+	isConnected: true,
+	// What the wallet holds of BOLD
+	boldBalance: null as bigint | null
+}));
 const simulateRedemption = vi.hoisted(() => vi.fn());
 
 vi.mock('#lib/state/index.js', () => ({ wallet }));
-vi.mock('#lib/internals/web3/index.js', () => ({ readBoldBalance: readBalance }));
 vi.mock('#lib/internals/redemption/truncate.js', () => ({ simulateRedemption }));
 vi.mock('#lib/internals/redemption/redeemableTroves.js', () => ({
 	fetchRedeemableTroves: vi.fn()
@@ -47,7 +50,7 @@ describe('RedeemForm', () => {
 		vi.clearAllMocks();
 		wallet.address = ACCOUNT;
 		wallet.isConnected = true;
-		readBalance.mockResolvedValue(10_000n * WAD);
+		wallet.boldBalance = 10_000n * WAD;
 		simulateRedemption.mockResolvedValue({
 			truncatedBold: 1000n * WAD,
 			feePct: 5n * 10n ** 15n,

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { TxStep } from '#lib/transactions/types.js';
+	import type { TxStep } from '#lib/transactions/index.js';
 	import { LoadingSpinner } from '#lib/components/ui/index.js';
 	import { getTxExplorerUrl } from '#lib/models/facts/explorer.js';
 

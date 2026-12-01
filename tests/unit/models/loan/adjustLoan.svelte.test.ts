@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { showModel } from '../../../mocks/show.svelte.js';
+import { leaveModels, showModel } from '../../../mocks/show.svelte.js';
 import { WAD, makeScope } from '../../../mocks/loanFixtures.js';
 
 /**
@@ -12,7 +12,10 @@ const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
 
 const wallet = vi.hoisted(() => ({
 	isConnected: true,
-	address: '0x1111111111111111111111111111111111111111'
+	address: '0x1111111111111111111111111111111111111111',
+	// What the wallet holds: BOLD, and each branch's collateral
+	boldBalance: 0n as bigint | null,
+	collateralBalance: () => 5n * 10n ** 18n
 }));
 
 vi.mock('#lib/state/index.js', () => ({
@@ -20,18 +23,11 @@ vi.mock('#lib/state/index.js', () => ({
 	prices: { getPrice: () => 2000, getRawPrice: () => 2000n * 10n ** 18n },
 	safetyMode: { getBranchTotals: () => null }
 }));
-vi.mock('#lib/internals/web3/index.js', async (importOriginal) => ({
-	...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
-	readBoldBalance: vi.fn(async () => 50_000n * 10n ** 18n),
-	readCollateralBalance: vi.fn(async () => 5n * 10n ** 18n)
-}));
 vi.mock('#lib/models/loan/upfrontFee.svelte.js', () => ({
 	predictedUpfrontFee: () => ({ current: null })
 }));
 
 const { AdjustLoanForm } = await import('#lib/models/loan/adjustLoan.svelte.js');
-const { readBoldBalance } = await import('#lib/internals/web3/index.js');
-const { BLOCK_TIME_MS } = await import('#lib/utils/timing.js');
 
 const scope = $state(makeScope());
 
@@ -48,31 +44,28 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 beforeEach(() => {
 	Object.assign(scope, makeScope());
 	wallet.isConnected = true;
-});
-
-afterEach(() => {
-	vi.useRealTimers();
-	vi.mocked(readBoldBalance).mockResolvedValue(50_000n * WAD);
+	wallet.boldBalance = 50_000n * WAD;
 });
 
 describe('AdjustLoanForm', () => {
-	// BOLD sent to the wallet from elsewhere used to leave the refusal standing
-	// until the page was left
-	it('reads the wallet again each block, so BOLD that arrives clears a refusal', async () => {
-		vi.useFakeTimers();
-		vi.mocked(readBoldBalance).mockResolvedValue(500n * WAD);
-		const form = create();
-		form.mode = 'remove';
-		form.debtAmount = '1000';
-		flushSync();
-		await vi.advanceTimersByTimeAsync(0);
-		expect(form.debtError).toBe('Insufficient BOLD balance');
+	// The balance is the wallet state object's, which reads it again each
+	// block (tests/unit/state/walletBalances.test.ts): BOLD that arrives from
+	// elsewhere clears the refusal
+	it('refuses a repayment of more BOLD than the wallet holds, and not one it covers', () => {
+		const repaying = () => {
+			const form = create();
+			form.mode = 'remove';
+			form.debtAmount = '1000';
+			flushSync();
+			return form;
+		};
 
-		vi.mocked(readBoldBalance).mockResolvedValue(5_000n * WAD);
-		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
-		expect(form.debtError).toBe('Insufficient BOLD balance');
-		await vi.advanceTimersByTimeAsync(1);
-		expect(form.debtError).toBe('');
+		wallet.boldBalance = 500n * WAD;
+		expect(repaying().debtError).toBe('Insufficient BOLD balance');
+		leaveModels();
+
+		wallet.boldBalance = 5_000n * WAD;
+		expect(repaying().debtError).toBe('');
 	});
 
 	it('sends the collateral typed as an increase when adding and a decrease when removing', async () => {

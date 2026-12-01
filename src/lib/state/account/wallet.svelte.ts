@@ -1,12 +1,16 @@
 import { getAccount, watchAccount, disconnect } from '@wagmi/core';
-import type { Address } from '#lib/types/index.js';
+import type { Address, BranchId } from '#lib/types/index.js';
 import {
+	readBoldBalance,
+	readCollateralBalance,
 	readEthBalance,
+	readLqtyBalance,
 	loadWalletStack,
 	rememberedConnection,
 	hasAuthorizedInjectedWallet,
 	type WalletStack
 } from '#lib/internals/web3/index.js';
+import { BRANCHES } from '#lib/internals/web3/env.js';
 import { Web3Value } from '#lib/query/index.js';
 import { shortAddress as short } from '#lib/utils/format.js';
 
@@ -35,6 +39,50 @@ class Wallet {
 	/** A getter: reading it shows the balance (Web3Value) */
 	get ethBalance(): bigint | undefined {
 		return this.#balance.current ?? undefined;
+	}
+
+	// What the connected account holds of the tokens the forms spend: BOLD,
+	// LQTY and each branch's collateral (native ETH on the ETH branch, which
+	// is opened through the raw-ETH zapper, the branch's token otherwise).
+	// Each is read once a block while a form shows it, since a transfer from
+	// elsewhere changes it, and after a transaction; null with no account,
+	// and until it is read.
+	#bold = new Web3Value({
+		label: 'fetch BOLD balance',
+		read: readBoldBalance,
+		of: () => (this.address ? [this.address] : null)
+	});
+	#lqty = new Web3Value({
+		label: 'fetch LQTY balance',
+		read: readLqtyBalance,
+		of: () => (this.address ? [this.address] : null)
+	});
+	#collateral = BRANCHES.map(
+		(branch) =>
+			new Web3Value({
+				label: `fetch ${branch.symbol} balance`,
+				read: readCollateralBalance,
+				of: () => (this.address ? [branch.id, this.address] : null)
+			})
+	);
+
+	// Getters, not $deriveds: a form that reads one shows the balance (Web3Value)
+
+	get boldBalance(): bigint | null {
+		return this.#bold.current;
+	}
+
+	get lqtyBalance(): bigint | null {
+		return this.#lqty.current;
+	}
+
+	collateralBalance(branchId: BranchId): bigint | null {
+		return this.#collateral[branchId]?.current ?? null;
+	}
+
+	/** The BOLD the account holds as the chain says now, for a form about to spend it; throws when it can't be read */
+	freshBoldBalance(): Promise<bigint> {
+		return this.#bold.freshValue();
 	}
 
 	// Derived state

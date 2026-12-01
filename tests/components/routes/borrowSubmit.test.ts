@@ -33,6 +33,8 @@ let mockPredictFee: ReturnType<typeof vi.fn>;
 let collateral = 'eth';
 // The wallet's ETH; on the ETH branch the collateral balance is 100 ETH
 let ethBalance: bigint | undefined;
+// What the wallet holds of each branch's collateral: plenty
+const collateralBalance = vi.fn((_branchId: number) => 10n ** 20n);
 // The ETH branch's totals in the safety-mode state object; null = never read
 let branchTotals: BranchTotals | null;
 let priceIsStale = false;
@@ -108,6 +110,7 @@ describe('borrow form: typed amounts to calldata', () => {
 		mockPredictFee = vi.fn().mockResolvedValue(0n);
 		collateral = 'eth';
 		ethBalance = undefined;
+		collateralBalance.mockClear();
 		branchTotals = null;
 		isShutdown = false;
 		priceMissing = false;
@@ -135,7 +138,8 @@ describe('borrow form: typed amounts to calldata', () => {
 						onContextChange: () => () => {},
 						get ethBalance() {
 							return ethBalance;
-						}
+						},
+						collateralBalance
 					},
 					prices: {
 						formattedPrices: priceMissing ? {} : { ETH: 2500, WSTETH: 3000 },
@@ -305,10 +309,10 @@ describe('borrow form: typed amounts to calldata', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
-	// What a confirmed open changes on this page: the form, and the
-	// collateral it spent
+	// What a confirmed open changes on this page: the form (the collateral
+	// it spent is the wallet state object's to read again)
 	it(
-		'clears the form and reads the collateral balance again once the open is confirmed',
+		'clears the form once the open is confirmed',
 		async () => {
 			const target = await mountPage();
 			fill(target, ['1', '2000', '5']);
@@ -320,13 +324,12 @@ describe('borrow form: typed amounts to calldata', () => {
 			await tick();
 			expect(mockStartFlow).toHaveBeenCalledTimes(1);
 
-			const { getBalance } = await import('@wagmi/core');
-			const reads = vi.mocked(getBalance).mock.calls.length;
 			await landFlow(mockStartFlow.mock.calls[0]);
 
-			await vi.waitFor(() => expect(vi.mocked(getBalance).mock.calls.length).toBe(reads + 1));
-			const inputs = target.querySelectorAll<HTMLInputElement>('input[inputmode="decimal"]');
-			expect([inputs[0]!.value, inputs[1]!.value]).toEqual(['', '']);
+			await vi.waitFor(() => {
+				const inputs = target.querySelectorAll<HTMLInputElement>('input[inputmode="decimal"]');
+				expect([inputs[0]!.value, inputs[1]!.value]).toEqual(['', '']);
+			});
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -539,19 +542,13 @@ describe('borrow form: typed amounts to calldata', () => {
 
 		describe('the branch of the page', () => {
 			it(
-				'reads the LST balance as a token, not the wallet’s ETH',
+				'asks the wallet for the balance of that branch’s collateral, not the ETH branch’s',
 				async () => {
 					collateral = 'wsteth';
 					await mountPage();
-					const { getBalance, readContract } = await import('@wagmi/core');
 
-					await vi.waitFor(() =>
-						expect(vi.mocked(readContract)).toHaveBeenCalledWith(
-							expect.anything(),
-							expect.objectContaining({ functionName: 'balanceOf' })
-						)
-					);
-					expect(vi.mocked(getBalance)).not.toHaveBeenCalled();
+					await vi.waitFor(() => expect(collateralBalance).toHaveBeenCalledWith(1));
+					expect(collateralBalance).not.toHaveBeenCalledWith(0);
 				},
 				MOUNT_TEST_TIMEOUT
 			);

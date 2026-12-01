@@ -4,7 +4,6 @@
 
 import { formatEther } from 'viem';
 import { wallet } from '#lib/state/index.js';
-import { walletBoldBalance } from '../account/balances.svelte.js';
 import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 import { insufficientBalanceMessage } from '../account/balanceChecks.js';
 
@@ -14,9 +13,11 @@ export class RedeemAmount {
 	/** That, parsed exactly; 0 when it isn't a number (the field shows why, and nothing accepts 0) */
 	readonly amount = $derived(parseDecimal(this.text) ?? 0n);
 	/** The wallet's BOLD balance, which gates the redemption and feeds Max; null until it is read */
-	readonly balance = walletBoldBalance();
+	get balance(): bigint | null {
+		return wallet.boldBalance;
+	}
 	/** What Max fills in; empty, which hides Max, until the balance is known */
-	readonly max = $derived(this.balance.current !== null ? formatEther(this.balance.current) : '');
+	readonly max = $derived(wallet.boldBalance !== null ? formatEther(wallet.boldBalance) : '');
 
 	/**
 	 * Whether the wallet holds less than `sent`, the amount that would be
@@ -24,7 +25,7 @@ export class RedeemAmount {
 	 * isn't judged.
 	 */
 	isShort(sent: bigint): boolean {
-		return wallet.isConnected && this.balance.current !== null && sent > this.balance.current;
+		return wallet.isConnected && wallet.boldBalance !== null && sent > wallet.boldBalance;
 	}
 
 	/** What the field says: the text isn't a number, or the wallet holds less than `sent` */
