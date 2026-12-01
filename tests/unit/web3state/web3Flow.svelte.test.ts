@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getTransactionReceipt, waitForTransactionReceipt } from '@wagmi/core';
 import {
 	configure,
-	TermsMovedError,
+	Web3TermsMovedError,
 	Web3Flow,
 	type Deferral,
 	type Web3FlowSettings,
@@ -77,9 +77,18 @@ function tell(more: Partial<Web3FlowSettings> = {}) {
 					return () => watching.delete(changed);
 				}
 			},
-			chain: { id: 1, name: 'Ethereum' },
+			chain: { id: 1 },
 			describe: (error) => `Said: ${error instanceof Error ? error.message : String(error)}`,
 			describeStart: (error) => `Could not start: ${(error as Error).message}`,
+			// The layer has no sentence of its own: each is one it was told
+			messages: {
+				wrongNetwork: 'Told: wrong network',
+				disconnected: 'Told: disconnected',
+				accountChanged: 'Told: another account',
+				signerChanged: 'Told: signer changed',
+				waitingMined: 'Told: waiting mined',
+				termsMoved: (failure) => `Told: terms moved (${failure})`
+			},
 			waiting: {
 				count: () => waiting(),
 				mined: (account, hash) => minedNotes.push([account, hash])
@@ -352,11 +361,11 @@ describe('Web3Flow: the signer it was made for', () => {
 		expect(await flow.run()).toBe(false);
 
 		expect(deposit.send).not.toHaveBeenCalled();
-		expect(flow.error).toMatch(/^Said: Account changed/);
+		expect(flow.error).toBe('Told: another account');
 		expect(flow.spent).toBe(false);
 	});
 
-	it('refuses a step on another chain, in the words of the chain it was told', async () => {
+	it('refuses a step on another chain than the one it was told', async () => {
 		signer.chainId = 5;
 		const deposit = step('deposit');
 		const flow = flowOf([deposit]);
@@ -364,7 +373,7 @@ describe('Web3Flow: the signer it was made for', () => {
 		await flow.run();
 
 		expect(deposit.send).not.toHaveBeenCalled();
-		expect(flow.error).toBe('Said: Wrong network: switch the wallet to Ethereum to continue.');
+		expect(flow.error).toBe('Told: wrong network');
 	});
 
 	it('refuses a step once the wallet is disconnected', async () => {
@@ -375,7 +384,7 @@ describe('Web3Flow: the signer it was made for', () => {
 		await flow.run();
 
 		expect(deposit.send).not.toHaveBeenCalled();
-		expect(flow.error).toMatch(/^Said: Wallet disconnected/);
+		expect(flow.error).toBe('Told: disconnected');
 	});
 
 	it('sends again for the account it was made for, once the wallet is back on it', async () => {
@@ -405,7 +414,7 @@ describe('Web3Flow: the signer it was made for', () => {
 		signerChanges();
 
 		expect(flow.status).toBe('error');
-		expect(flow.error).toMatch(/^Account or network changed/);
+		expect(flow.error).toBe('Told: signer changed');
 		expect(flow.currentStep?.error?.name).toBe('ContextChanged');
 
 		// The wallet answers after all: the transaction is on its way, so its
@@ -414,7 +423,7 @@ describe('Web3Flow: the signer it was made for', () => {
 		expect(await run).toBe(false);
 		expect(flow.currentStep?.hash).toBe(HASH);
 		expect(flow.status).toBe('error');
-		expect(flow.error).toMatch(/^Account or network changed/);
+		expect(flow.error).toBe('Told: signer changed');
 		expect(second.send).not.toHaveBeenCalled();
 		expect(waitForTransactionReceipt).not.toHaveBeenCalled();
 	});
@@ -574,7 +583,7 @@ describe('Web3Flow: held behind the account’s waiting transactions', () => {
 		expect(await run).toBe(false);
 		expect(flow.status).toBe('error');
 		expect(flow.spent).toBe(true);
-		expect(flow.error).toMatch(/has been mined\. Start again/);
+		expect(flow.error).toBe('Told: waiting mined');
 		// Nothing says what they changed: what names a tag is read again too
 		expect(reads.any).toHaveBeenCalledTimes(1);
 		expect(reads.loans).toHaveBeenCalledTimes(1);
@@ -772,7 +781,7 @@ describe('Web3Flow: terms that no longer hold', () => {
 		const stop = onDrop('quotes', dropped);
 		const lever = step(
 			'lever',
-			vi.fn().mockRejectedValue(new TermsMovedError('The price moved.')),
+			vi.fn().mockRejectedValue(new Web3TermsMovedError('The price moved.')),
 			{
 				drops: ['quotes']
 			}
@@ -782,9 +791,7 @@ describe('Web3Flow: terms that no longer hold', () => {
 		expect(await flow.run()).toBe(false);
 
 		expect(flow.spent).toBe(true);
-		expect(flow.error).toBe(
-			'Said: The price moved. This step was built from a quote taken when you started. Start again for a fresh one.'
-		);
+		expect(flow.error).toBe('Told: terms moved (Said: The price moved.)');
 		expect(dropped).toHaveBeenCalledTimes(1);
 		await flow.retry();
 		expect(lever.send).toHaveBeenCalledTimes(1);

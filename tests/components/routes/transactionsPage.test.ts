@@ -39,7 +39,7 @@ vi.mock('#lib/state/index.js', () => ({
 const { default: Page } = await import('../../../src/routes/transactions/+page.svelte');
 // The real flow context, which the host sets for what is mounted
 const flowContext = await makeFlowContext();
-const { TermsMovedError } = await import('#lib/web3state/index.js');
+const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
 
 const request = { recipeId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
 
@@ -83,7 +83,7 @@ describe('/transactions', () => {
 	});
 
 	it('offers Start again, and no Retry, for a flow whose terms are spent', async () => {
-		start(() => Promise.reject(new TermsMovedError('The price moved.')));
+		start(() => Promise.reject(new Web3TermsMovedError('The price moved.')));
 		const target = render();
 
 		await vi.waitFor(() => expect(buttons(target)).toContain('Start again'));
@@ -92,7 +92,7 @@ describe('/transactions', () => {
 
 	it('goes back to the form on Start again, the flow dropped', async () => {
 		const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
-		start(() => Promise.reject(new TermsMovedError('The price moved.')));
+		start(() => Promise.reject(new Web3TermsMovedError('The price moved.')));
 		const target = render();
 		await vi.waitFor(() => expect(buttons(target)).toContain('Start again'));
 

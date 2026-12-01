@@ -42,7 +42,7 @@ export class Web3FlowSubmit {
 }
 
 function describeStart(error: unknown): string {
-	const say = config.flows?.describeStart ?? config.flows?.describe;
-	if (say) return say(error);
-	return error instanceof Error && error.message ? error.message : 'Could not start.';
+	// Told nothing, the layer has no words of its own: the error as it is
+	const say = config.flows?.describeStart ?? config.flows?.describe ?? String;
+	return say(error);
 }

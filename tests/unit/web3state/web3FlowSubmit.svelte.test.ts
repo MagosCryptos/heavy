@@ -7,8 +7,16 @@ import { configure, Web3FlowSubmit } from '#lib/web3state/index.js';
 const flows = {
 	wagmi: {} as never,
 	signer: { account: () => null, chainId: () => 1, onChange: () => () => {} },
-	chain: { id: 1, name: 'Ethereum' },
-	describe: (error: unknown) => `Failed: ${(error as Error).message}`
+	chain: { id: 1 },
+	describe: (error: unknown) => `Failed: ${(error as Error).message}`,
+	messages: {
+		wrongNetwork: '',
+		disconnected: '',
+		accountChanged: '',
+		signerChanged: '',
+		waitingMined: '',
+		termsMoved: (failure: string) => failure
+	}
 };
 
 describe('Web3FlowSubmit', () => {
@@ -34,6 +42,17 @@ describe('Web3FlowSubmit', () => {
 		await submit.run('deposit', () => Promise.reject(new Error('no allowance read')));
 
 		expect(submit.error).toBe('Failed: no allowance read');
+		logged.mockRestore();
+	});
+
+	it('says the error as it is when the layer was told nothing: it has no words of its own', async () => {
+		configure({ flows: null });
+		const submit = new Web3FlowSubmit();
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+		await submit.run('deposit', () => Promise.reject(new Error('no allowance read')));
+
+		expect(submit.error).toBe('Error: no allowance read');
 		logged.mockRestore();
 	});
 

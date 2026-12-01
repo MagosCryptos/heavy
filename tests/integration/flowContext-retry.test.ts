@@ -229,8 +229,10 @@ describe('flowContext retry', () => {
 		// the wallet; sending the same ones again would only raise it again
 		it('needs a fresh start when a step finds its terms have moved', async () => {
 			const flowContext = await importContext();
-			const { TermsMovedError } = await import('#lib/web3state/index.js');
-			const send = vi.fn().mockRejectedValue(new TermsMovedError('The vault would now pay less.'));
+			const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
+			const send = vi
+				.fn()
+				.mockRejectedValue(new Web3TermsMovedError('The vault would now pay less.'));
 
 			await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Redeem', send }]));
 

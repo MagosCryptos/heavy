@@ -4,7 +4,7 @@ import { readContract } from '#lib/web3state/index.js';
 import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
 import { sendChecked } from './write.js';
 import { approvalSteps } from './approvals.js';
-import { TermsMovedError } from '#lib/web3state/index.js';
+import { Web3TermsMovedError } from '#lib/web3state/index.js';
 import {
 	formatSbold,
 	getSboldContract,
@@ -71,7 +71,7 @@ async function executeSboldDeposit(request: SboldDepositRequest): Promise<`0x${s
 		args: [request.boldAmount]
 	});
 	if (belowTolerance(shares, request.expectedSbold)) {
-		throw new TermsMovedError(
+		throw new Web3TermsMovedError(
 			`The vault would now mint ${formatSbold(shares)} sBOLD for this deposit, not the ~${formatSbold(request.expectedSbold)} you were shown.`
 		);
 	}
@@ -112,7 +112,7 @@ async function executeSboldRedeem(request: SboldRedeemRequest): Promise<`0x${str
 		args: [request.sboldAmount]
 	});
 	if (belowTolerance(assets, request.expectedBold)) {
-		throw new TermsMovedError(
+		throw new Web3TermsMovedError(
 			`The vault would now pay ${formatSbold(assets)} BOLD for these shares, not the ~${formatSbold(request.expectedBold)} you were shown.`
 		);
 	}

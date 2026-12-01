@@ -1,7 +1,8 @@
 // What every flow of the app shares, which the root layout tells the
 // web3state layer once, as the app starts (`configure({ flows })`): who
 // signs, on which chain, how a Safe is followed, how the account's waiting
-// transactions are counted and how a failure is said.
+// transactions are counted, how a failure is said, and every sentence a flow
+// says where it stops itself.
 
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import {
@@ -27,6 +28,18 @@ export const FLOW_SETTINGS: Web3FlowSettings = {
 	chain: CHAIN_CONFIG,
 	describe: describeTxError,
 	describeStart: describeFlowStartError,
+	messages: {
+		wrongNetwork: `Wrong network: switch the wallet to ${CHAIN_CONFIG.name} to continue.`,
+		disconnected: 'Wallet disconnected — reconnect to continue.',
+		accountChanged:
+			'Account changed since this transaction was prepared. Dismiss and start again from the new account.',
+		signerChanged:
+			'Account or network changed while this transaction was in progress. It was stopped — any transaction already submitted will still complete on-chain.',
+		waitingMined:
+			'The transaction this one was waiting behind has been mined. Start again, so this one is built from what it changed.',
+		termsMoved: (failure) =>
+			`${failure} This step was built from a quote taken when you started. Start again for a fresh one.`
+	},
 	// Whether the signer is a Safe is read from the chain, for the flow's
 	// account, as it is built: a Safe's wallet answers with a proposal
 	deferralFor: async (account) =>

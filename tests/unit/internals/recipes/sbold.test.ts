@@ -178,9 +178,9 @@ describe('sBOLD flows', () => {
 		});
 
 		it('refuses one wei below that, before the simulation and the wallet', async () => {
-			const { TermsMovedError } = await import('#lib/web3state/index.js');
+			const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
 
-			await expect(deposit(floor - 1n)).rejects.toBeInstanceOf(TermsMovedError);
+			await expect(deposit(floor - 1n)).rejects.toBeInstanceOf(Web3TermsMovedError);
 			await expect(deposit(floor - 1n)).rejects.toThrow('would now mint');
 			expect(mockSimulate).not.toHaveBeenCalled();
 			expect(mockWrite).not.toHaveBeenCalled();
@@ -213,9 +213,9 @@ describe('sBOLD flows', () => {
 		});
 
 		it('refuses one wei below that, before the simulation and the wallet', async () => {
-			const { TermsMovedError } = await import('#lib/web3state/index.js');
+			const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
 
-			await expect(redeem(floor - 1n)).rejects.toBeInstanceOf(TermsMovedError);
+			await expect(redeem(floor - 1n)).rejects.toBeInstanceOf(Web3TermsMovedError);
 			await expect(redeem(floor - 1n)).rejects.toThrow('would now pay');
 			expect(mockSimulate).not.toHaveBeenCalled();
 			expect(mockWrite).not.toHaveBeenCalled();

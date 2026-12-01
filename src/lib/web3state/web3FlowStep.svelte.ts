@@ -23,18 +23,6 @@ export interface Web3FlowStepOptions {
 	drops?: readonly Tag[];
 }
 
-/**
- * What a step throws, before it asks the wallet, when the terms it was built
- * from no longer hold. Sending them again would fail the same way, so its
- * flow is spent, and has to be started again.
- */
-export class TermsMovedError extends Error {
-	constructor(message: string) {
-		super(message);
-		this.name = 'TermsMovedError';
-	}
-}
-
 export class Web3FlowStep {
 	readonly id: string;
 	readonly label: string;

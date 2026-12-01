@@ -18,7 +18,8 @@ import { chainMoved } from './calls.js';
 import { config } from './config.js';
 import { drop, invalidate, type Tag } from './invalidation.js';
 import type { Deferral } from './mining.js';
-import { TermsMovedError, Web3FlowStep, type Web3FlowStepOptions } from './web3FlowStep.svelte.js';
+import { Web3FlowStep, type Web3FlowStepOptions } from './web3FlowStep.svelte.js';
+import { Web3TermsMovedError } from './web3TermsMovedError.js';
 import { Web3Transaction } from './web3Transaction.svelte.js';
 
 /** What every flow of the app shares, told once (`configure({ flows })`) */
@@ -35,11 +36,29 @@ export interface Web3FlowSettings {
 		onChange: (changed: () => void) => () => unknown;
 	};
 	/** The chain every step is sent on */
-	chain: { id: number; name: string };
+	chain: { id: number };
 	/** A step's failure, as the user is told it */
 	describe: (error: unknown) => string;
 	/** A flow that could not be started, as the user is told it; `describe` when left out */
 	describeStart?: (error: unknown) => string;
+	/**
+	 * What the user is told where the flow itself stops and no step failed:
+	 * the layer holds no sentence of its own
+	 */
+	messages: {
+		/** A step is refused: the wallet is on another chain than `chain` */
+		wrongNetwork: string;
+		/** A step is refused: no account is connected */
+		disconnected: string;
+		/** A step is refused: the wallet is another account than the flow was made for */
+		accountChanged: string;
+		/** The account or the chain changed while a step was in the wallet or being mined */
+		signerChanged: string;
+		/** The transactions the flow was held behind were mined: it is spent */
+		waitingMined: string;
+		/** A step's terms no longer hold, so the flow is spent: `failure` is the step's, as `describe` said it */
+		termsMoved: (failure: string) => string;
+	};
 	/**
 	 * How `account` is followed when its wallet hands back a request in place
 	 * of a hash (a multisig), or nothing for one that answers with the
@@ -370,8 +389,7 @@ export class Web3Flow {
 
 		this.status = 'error';
 		this.spent = true;
-		this.error =
-			'The transaction this one was waiting behind has been mined. Start again, so this one is built from what it changed.';
+		this.error = settings().messages.waitingMined;
 		this.#stopFollowing();
 		// What they changed is out of date wherever it is shown, and nothing
 		// says what that was: everything
@@ -407,7 +425,7 @@ export class Web3Flow {
 
 	/** True when every step succeeded and the run is still the current one */
 	async #runSteps(run: number, startIndex: number): Promise<boolean> {
-		const { describe, simulationReverted } = settings();
+		const { describe, simulationReverted, messages } = settings();
 		const stale = () => run !== this.#runs;
 
 		for (const [i, step] of this.steps.entries()) {
@@ -424,17 +442,18 @@ export class Web3Flow {
 			} catch (e) {
 				if (stale()) return false;
 
-				let message = describe(e);
+				// A refusal of its own the flow says as it was told to, a step's
+				// failure as the app describes one
+				let message = e instanceof SignerRefused ? e.message : describe(e);
 
 				// A step built from a quote reverting in its simulation means the
 				// terms no longer hold. Sending the same ones again would revert
 				// the same way, so the flow is spent
 				const spent =
-					e instanceof TermsMovedError ||
+					e instanceof Web3TermsMovedError ||
 					(step.drops.length > 0 && simulationReverted?.(e) === true);
 				if (spent) {
-					message +=
-						' This step was built from a quote taken when you started. Start again for a fresh one.';
+					message = messages.termsMoved(message);
 					// Whoever holds those terms would hand them over again: drop
 					// them, and take fresh ones while the failure shows
 					if (step.drops.length > 0) drop(step.drops);
@@ -459,21 +478,14 @@ export class Web3Flow {
 	 * wallet ever prompts.
 	 */
 	#assertSigner() {
-		const { signer, chain } = settings();
+		const { signer, chain, messages } = settings();
 		const chainId = signer.chainId();
-		if (chainId !== undefined && chainId !== chain.id) {
-			throw new Error(`Wrong network: switch the wallet to ${chain.name} to continue.`);
-		}
+		if (chainId !== undefined && chainId !== chain.id)
+			throw new SignerRefused(messages.wrongNetwork);
 
 		const connected = signer.account()?.toLowerCase();
-		if (!connected) {
-			throw new Error('Wallet disconnected — reconnect to continue.');
-		}
-		if (connected !== this.account.toLowerCase()) {
-			throw new Error(
-				'Account changed since this transaction was prepared. Dismiss and start again from the new account.'
-			);
-		}
+		if (!connected) throw new SignerRefused(messages.disconnected);
+		if (connected !== this.account.toLowerCase()) throw new SignerRefused(messages.accountChanged);
 	}
 
 	/**
@@ -495,8 +507,7 @@ export class Web3Flow {
 		this.#stopRun();
 		this.#stopFollowing();
 
-		const message =
-			'Account or network changed while this transaction was in progress. It was stopped — any transaction already submitted will still complete on-chain.';
+		const message = settings().messages.signerChanged;
 		// A step sent and not mined yet may still be waiting (`unmined`)
 		const step = this.currentStep;
 		if (step) {
@@ -507,6 +518,9 @@ export class Web3Flow {
 		this.error = message;
 	}
 }
+
+/** A step the flow refused to send: its message is one the layer was told (`messages`) */
+class SignerRefused extends Error {}
 
 /**
  * Run a flow's success callback without letting it affect the flow: the
