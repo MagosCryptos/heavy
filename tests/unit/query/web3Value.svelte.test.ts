@@ -718,6 +718,61 @@ describe('Web3Value', () => {
 			expect(send).toHaveBeenCalledTimes(2);
 		});
 
+		// The read in progress began as the value came to be shown, and a call
+		// made earlier in the block answered it: whoever acts is not handed that
+		it('freshValue replaces a read in progress from an earlier turn, which a call made before it may have answered', async () => {
+			const chain = { stake: 5n };
+			const send = vi.fn(async () => [{ status: 'success' as const, result: chain.stake }]);
+			const landed = Promise.withResolvers<void>();
+			const read = vi.fn(async () => {
+				const stake = await shareCalls<bigint>([['call', 'userStates']], send)[0]!;
+				// The second read is not held up
+				if (read.mock.calls.length === 1) await landed.promise;
+				return stake;
+			});
+			const { value, shown } = create(read);
+			// Another reader made the call earlier in the block
+			await shareCalls<bigint>([['call', 'userStates']], send)[0]!;
+			chain.stake = 6n;
+			shown();
+			await tick();
+			expect(read).toHaveBeenCalledTimes(1);
+
+			const fresh = value.freshValue();
+			landed.resolve();
+
+			expect(await fresh).toBe(6n);
+			expect(read).toHaveBeenCalledTimes(2);
+			expect(send).toHaveBeenCalledTimes(2);
+		});
+
+		// A check that reads another value as that one comes to be shown, or
+		// after the same transaction: neither is put in order, and one read serves both
+		it('freshValue joins a read that began in the turn it is asked in', async () => {
+			const read = vi.fn(() => Promise.resolve(1));
+			const { value, shown } = create(read);
+
+			shown();
+			const asks = [value.freshValue(), value.freshValue()];
+
+			expect(await Promise.all(asks)).toEqual([1, 1]);
+			expect(read).toHaveBeenCalledTimes(1);
+		});
+
+		it('loadedValue waits for a read in progress, whenever it began', async () => {
+			const landed = Promise.withResolvers<number>();
+			const read = vi.fn(() => landed.promise);
+			const { value, shown } = create(read);
+			shown();
+			await tick();
+
+			const loaded = value.loadedValue();
+			landed.resolve(1);
+
+			expect(await loaded).toBe(1);
+			expect(read).toHaveBeenCalledTimes(1);
+		});
+
 		it('freshValue reads now and resolves with the value, or rejects with the failure', async () => {
 			const read = vi.fn(() => Promise.resolve(1)).mockRejectedValueOnce(new Error('rpc down'));
 			const { value } = create(read);

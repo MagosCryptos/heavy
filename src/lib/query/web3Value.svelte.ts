@@ -273,26 +273,37 @@ export class Web3Value<T, Args extends readonly unknown[] = any> implements Hold
 	}
 
 	/**
-	 * The value as it is now: what a read that began after the latest
-	 * transaction landed brings, the one in progress if it did, or one it
-	 * starts. Rejects with that read's failure, with nothing to read, and when
-	 * the key is emptied while it waits.
+	 * The value as it is now, for whoever acts on it: what a read asked of the
+	 * chain from now on brings. A read in progress answers it only when it
+	 * began in this turn (a transaction's refreshes, a page's values as they
+	 * come to be shown: asked together, they meet one read); one from an
+	 * earlier turn is replaced, since calls made before it began may have
+	 * answered it. Rejects with the read's failure, with nothing to read, and
+	 * when the key is emptied while it waits.
 	 */
-	async freshValue(): Promise<T> {
-		const { label } = this.#options;
-		if (!untrack(() => this.#entry)) throw new Error(`Failed to ${label}: nothing is asked for`);
-		// As it is now: asked of the chain, not answered by what a call was
-		// answered with earlier in the block
-		chainMoved();
-		return valueOf(await this.#read(), label);
+	freshValue(): Promise<T> {
+		return this.#value(true);
 	}
 
-	/** The value held, however old, or, with none, the value as it is now (`freshValue`) */
+	/**
+	 * The value held, however old, or, with none, what a read of it brings:
+	 * the one in progress, or one it starts. Rejects as `freshValue` does.
+	 */
 	loadedValue(): Promise<T> {
 		const entry = untrack(() => this.#entry);
 		return entry && entry.updatedAt && !this.#dropped(entry)
 			? Promise.resolve(entry.value as T)
-			: this.freshValue();
+			: this.#value(false);
+	}
+
+	// What a value form hands back: the value a read brings, or a rejection
+	async #value(anew: boolean): Promise<T> {
+		const { label } = this.#options;
+		if (!untrack(() => this.#entry)) throw new Error(`Failed to ${label}: nothing is asked for`);
+		// Asked of the chain, not answered by what a call was answered with
+		// earlier in the block
+		if (anew) chainMoved();
+		return valueOf(await this.#read(anew), label);
 	}
 
 	// Counts the effect that is reading it: the first starts the showing, and
@@ -382,7 +393,7 @@ export class Web3Value<T, Args extends readonly unknown[] = any> implements Hold
 	}
 
 	// Untracked, so an effect that asks subscribes to nothing the read takes
-	#read(): Promise<Outcome<T>> {
+	#read(anew = false): Promise<Outcome<T>> {
 		return untrack(() => {
 			const wanted = this.#wanted;
 			const entry = this.#entry;
@@ -390,7 +401,8 @@ export class Web3Value<T, Args extends readonly unknown[] = any> implements Hold
 			return entry.ask({
 				read: wanted.read,
 				label: this.#options.label,
-				since: invalidationCount(this.#options.invalidatedBy)
+				since: invalidationCount(this.#options.invalidatedBy),
+				anew
 			});
 		});
 	}
