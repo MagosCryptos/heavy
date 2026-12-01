@@ -47,6 +47,9 @@ export async function approvalSteps({
 		{
 			id,
 			label,
+			// An allowance is nothing a value names: the costly reads wait for
+			// the step that spends it
+			invalidates: [],
 			execute: () =>
 				sendChecked({
 					address: token,

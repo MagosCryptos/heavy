@@ -57,8 +57,7 @@ describe('txContext review before signing', () => {
 						onContextChange: (cb: () => void) => {
 							listeners.add(cb);
 							return () => listeners.delete(cb);
-						},
-						refreshEthBalance: vi.fn()
+						}
 					}
 				}) satisfies StateMock
 		);

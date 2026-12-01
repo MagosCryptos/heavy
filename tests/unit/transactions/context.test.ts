@@ -1,16 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ContractFunctionExecutionError, UserRejectedRequestError } from 'viem';
-import { waitForTransactionReceipt } from '@wagmi/core';
+import { getBlockNumber, waitForTransactionReceipt } from '@wagmi/core';
 import { txContext } from '#lib/transactions/context.svelte.js';
 import type { TxRequest, TxStepDefinition } from '#lib/transactions/types.js';
-
-const { mockNoteMinedBlock } = vi.hoisted(() => ({ mockNoteMinedBlock: vi.fn() }));
-vi.mock('#lib/transactions/write.js', () => ({ noteMinedBlock: mockNoteMinedBlock }));
 
 // Mock wagmi
 vi.mock('@wagmi/core', () => ({
 	waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
-	getTransactionReceipt: vi.fn().mockRejectedValue(new Error('receipt not found'))
+	getTransactionReceipt: vi.fn().mockRejectedValue(new Error('receipt not found')),
+	getBlockNumber: vi.fn().mockResolvedValue(0n)
 }));
 
 vi.mock('#lib/internals/web3/index.js', () => ({
@@ -27,8 +25,7 @@ vi.mock('#lib/state/index.js', () => ({
 	wallet: {
 		address: '0x1234',
 		chainId: 1,
-		onContextChange: () => () => {},
-		refreshEthBalance: vi.fn()
+		onContextChange: () => () => {}
 	}
 }));
 
@@ -314,19 +311,27 @@ describe('txContext', () => {
 			expect(txContext.inFlight).toBe(false);
 		});
 
-		it("records each mined step's block for the next step's simulation", async () => {
+		// Simulated on a node that hasn't seen the approval, the step that
+		// spends it would revert for a reason the chain doesn't have
+		it('sends a step only once the reads have reached the block the step before was mined in', async () => {
 			vi.mocked(waitForTransactionReceipt)
 				.mockResolvedValueOnce({ status: 'success', blockNumber: 77n } as never)
 				.mockResolvedValueOnce({ status: 'success', blockNumber: 78n } as never);
-			mockNoteMinedBlock.mockClear();
+			vi.mocked(getBlockNumber).mockClear().mockResolvedValue(77n);
+			const approve = vi.fn().mockResolvedValue('0xaa');
+			const open = vi.fn().mockResolvedValue('0xbb');
 			const definition = definitionWith([
-				{ id: 'approve', label: 'Approve', execute: vi.fn().mockResolvedValue('0xaa') },
-				{ id: 'open', label: 'Open', execute: vi.fn().mockResolvedValue('0xbb') }
+				{ id: 'approve', label: 'Approve', execute: approve },
+				{ id: 'open', label: 'Open', execute: open }
 			]);
 
 			await txContext.startFlow({ flowId: 'testFlow', account }, definition);
 
-			expect(mockNoteMinedBlock.mock.calls).toEqual([[77n], [78n]]);
+			// Not asked for the first step: nothing was mined before it
+			expect(getBlockNumber).toHaveBeenCalledTimes(1);
+			const [asked] = vi.mocked(getBlockNumber).mock.invocationCallOrder;
+			expect(asked).toBeGreaterThan(approve.mock.invocationCallOrder[0]!);
+			expect(asked).toBeLessThan(open.mock.invocationCallOrder[0]!);
 		});
 	});
 });

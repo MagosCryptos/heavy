@@ -67,6 +67,16 @@ describe('approvalSteps', () => {
 		]);
 	});
 
+	// An allowance is nothing a value names: the costly reads the flow names
+	// are left for the step that spends it
+	it('names no kind of data as changed by the approval', async () => {
+		mockReadContract.mockResolvedValue(999n);
+
+		const steps = await approvalSteps({ ...step, account: ACCOUNT });
+
+		expect(steps[0]!.invalidates).toEqual([]);
+	});
+
 	it('is no step when the allowance covers the amount, exactly or more', async () => {
 		mockReadContract.mockResolvedValue(1000n);
 		expect(await approvalSteps({ ...step, account: ACCOUNT })).toEqual([]);

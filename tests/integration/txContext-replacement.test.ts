@@ -61,8 +61,7 @@ describe('txContext — replaced transactions', () => {
 			onContextChange: (cb: () => void) => {
 				listeners.add(cb);
 				return () => listeners.delete(cb);
-			},
-			refreshEthBalance: vi.fn()
+			}
 		};
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
@@ -172,8 +171,7 @@ describe('txContext — a wallet change must not lose a submitted hash', () => {
 			onContextChange: (cb: () => void) => {
 				listeners.add(cb);
 				return () => listeners.delete(cb);
-			},
-			refreshEthBalance: vi.fn()
+			}
 		};
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({

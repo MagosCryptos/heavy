@@ -3,13 +3,14 @@ import { readFileSync } from 'fs';
 import { pastTheIndex, sources } from './sources';
 
 /**
- * `src/lib/query/` is how the app reads and keeps a value, and `index.ts` is
- * all of it the rest of the app sees: the two kinds of query, the block
- * clock and invalidation. The cache, its keys and its entries are the layer's
+ * `src/lib/query/` is how the app reads and keeps a value and sees a
+ * transaction through, and `index.ts` is all of it the rest of the app sees:
+ * the value read, the value pushed, the transaction sent, the block clock
+ * and invalidation. The cache, its keys and its entries are the layer's
  * own, so a state object or a model can't reach past the rules (an entry emptied, or
  * read, by something that shows no key). Tests may.
  */
-const QUERY = 'src/lib/query';
+const LAYER = 'src/lib/query';
 
 describe('pastTheIndex (the scan itself)', () => {
 	it('finds an import of a file behind the index, by #lib or by a relative path', () => {
@@ -18,7 +19,7 @@ describe('pastTheIndex (the scan itself)', () => {
 			"import { entryFor } from '#lib/query/cache.svelte.js';",
 			"import { hashKey } from '../query/cache.svelte.js';"
 		].join('\n');
-		expect(pastTheIndex(QUERY, 'src/lib/state/x.svelte.ts', source)).toEqual([
+		expect(pastTheIndex(LAYER, 'src/lib/state/x.svelte.ts', source)).toEqual([
 			'#lib/query/cache.svelte.js',
 			'../query/cache.svelte.js'
 		]);
@@ -28,9 +29,9 @@ describe('pastTheIndex (the scan itself)', () => {
 describe('src/lib/query', () => {
 	it('is imported through its index from everywhere else in src', () => {
 		const violations = sources('src')
-			.filter((file) => !file.startsWith(`${QUERY}/`))
+			.filter((file) => !file.startsWith(`${LAYER}/`))
 			.flatMap((file) =>
-				pastTheIndex(QUERY, file, readFileSync(file, 'utf8')).map(
+				pastTheIndex(LAYER, file, readFileSync(file, 'utf8')).map(
 					(specifier) => `${file}: ${specifier}`
 				)
 			);

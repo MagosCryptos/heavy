@@ -29,8 +29,7 @@ vi.mock('#lib/state/index.js', () => ({
 	wallet: {
 		address: '0x1234',
 		chainId: 1,
-		onContextChange: () => () => {},
-		refreshEthBalance: () => {}
+		onContextChange: () => () => {}
 	},
 	waitingTransactions: { refresh: () => {} }
 }));

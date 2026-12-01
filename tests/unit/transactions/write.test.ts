@@ -1,16 +1,14 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BaseError, ContractFunctionRevertedError, decodeErrorResult, type Abi } from 'viem';
 
 const mockSimulateContract = vi.fn();
 const mockWriteContract = vi.fn();
-const mockGetBlockNumber = vi.fn();
 const mockEstimateGas = vi.fn();
 const mockIsPlainAccount = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
 	simulateContract: (...args: unknown[]) => mockSimulateContract(...args),
 	writeContract: (...args: unknown[]) => mockWriteContract(...args),
-	getBlockNumber: (...args: unknown[]) => mockGetBlockNumber(...args),
 	estimateGas: (...args: unknown[]) => mockEstimateGas(...args)
 }));
 
@@ -26,13 +24,10 @@ vi.mock('#lib/internals/web3/wallet/walletStack.js', () => ({
 	loadedWalletConfig: () => walletConfig
 }));
 
-// Loaded afresh for each test: the module remembers the block the last step was mined in
 type Write = typeof import('#lib/transactions/write.js');
 let sendChecked: Write['sendChecked'];
 let isSimulationRevert: Write['isSimulationRevert'];
-let noteMinedBlock: Write['noteMinedBlock'];
 import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const ZAPPER = '0xdccbd7a365aee086aa3b4ede8afe895b20770ae3' as const;
@@ -53,17 +48,11 @@ describe('sendChecked', () => {
 	beforeEach(async () => {
 		walletConfig = null;
 		vi.resetModules();
-		({ sendChecked, isSimulationRevert, noteMinedBlock } =
-			await import('#lib/transactions/write.js'));
+		({ sendChecked, isSimulationRevert } = await import('#lib/transactions/write.js'));
 		mockSimulateContract.mockReset().mockResolvedValue({ result: undefined, request: {} });
 		mockWriteContract.mockReset().mockResolvedValue(HASH);
-		mockGetBlockNumber.mockReset().mockResolvedValue(0n);
 		mockEstimateGas.mockReset().mockResolvedValue(200_000n);
 		mockIsPlainAccount.mockReset().mockResolvedValue(true);
-	});
-
-	afterEach(() => {
-		vi.useRealTimers();
 	});
 
 	it('simulates from the sending account, then submits the same parameters', async () => {
@@ -179,52 +168,6 @@ describe('sendChecked', () => {
 			expect(isSimulationRevert(null)).toBe(false);
 			expect(isSimulationRevert('reverted')).toBe(false);
 		});
-	});
-
-	it('does not poll the block number before any step has been mined', async () => {
-		await sendChecked(params());
-		expect(mockGetBlockNumber).not.toHaveBeenCalled();
-	});
-
-	it('waits until reads have caught up to the last mined step', async () => {
-		vi.useFakeTimers();
-		noteMinedBlock(100n);
-		mockGetBlockNumber
-			.mockResolvedValueOnce(98n)
-			.mockResolvedValueOnce(99n)
-			.mockResolvedValue(100n);
-
-		const sent = sendChecked(params());
-		await vi.advanceTimersByTimeAsync(0);
-		expect(mockSimulateContract).not.toHaveBeenCalled();
-
-		await vi.advanceTimersByTimeAsync(2_000);
-		await sent;
-
-		expect(mockGetBlockNumber).toHaveBeenCalledTimes(3);
-		expect(mockSimulateContract).toHaveBeenCalledTimes(1);
-	});
-
-	// A read RPC a block behind gets a block's time to catch up. Simulated
-	// there, the step would revert for want of what the last step did, and a
-	// quote-bound one would say its quote went stale
-	it('fails, without simulating, when reads are still behind after a block', async () => {
-		vi.useFakeTimers();
-		noteMinedBlock(100n);
-		mockGetBlockNumber.mockResolvedValue(99n);
-
-		const failure = sendChecked(params()).catch((e: unknown) => e);
-		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1_000);
-		expect(mockSimulateContract).not.toHaveBeenCalled();
-		await vi.advanceTimersByTimeAsync(1_000);
-		const error = await failure;
-
-		expect(error).toBeInstanceOf(Error);
-		expect((error as Error).message).toMatch(/hasn't caught up .* Retry in a moment/);
-		// Not a revert of the step: the modal offers Retry, not Start again
-		expect(isSimulationRevert(error)).toBe(false);
-		expect(mockSimulateContract).not.toHaveBeenCalled();
-		expect(mockWriteContract).not.toHaveBeenCalled();
 	});
 
 	// A write's gas can grow between the wallet's estimate and its block (a

@@ -81,8 +81,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'internals/web3',
 		'query',
 		'state',
-		'types',
-		'utils'
+		'types'
 	],
 	'state (models)': [
 		'internals/earn',

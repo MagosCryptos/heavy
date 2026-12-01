@@ -6,12 +6,15 @@
 // while something shows it (a state object's value, and a component's: a balance, a
 // fee preview, a quote): once a block on one beat (`everyBlock`) and after
 // any transaction (`invalidate`), unless it says otherwise. A
-// Web3Subscription is a value pushed (the chain head). Everything outside
-// this directory imports it from here (CLAUDE.md); the cache is reached
-// through a Web3Value only.
+// Web3Subscription is a value pushed (the chain head), and a Web3Transaction
+// is a transaction sent and seen through, which has the reads follow it.
+// Everything outside this directory imports it from here (CLAUDE.md); the
+// cache is reached through a Web3Value only.
 
 export { Web3Value, type ReaderContext } from './web3Value.svelte.js';
 export { Web3Subscription } from './subscription.svelte.js';
+export { Web3Transaction } from './web3Transaction.svelte.js';
+export type { Deferral } from './mining.js';
 export { everyBlock } from './blockClock.js';
 export { chainMoved, sharedRequest } from './calls.js';
 export { getBalance, readContract, readContracts, simulateRead } from './chain.js';

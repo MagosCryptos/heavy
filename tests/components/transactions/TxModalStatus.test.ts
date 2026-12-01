@@ -12,8 +12,7 @@ const mocks = vi.hoisted(() => ({
 	wallet: {
 		address: '0x1234',
 		chainId: 1,
-		onContextChange: () => () => {},
-		refreshEthBalance: () => {}
+		onContextChange: () => () => {}
 	},
 	safe: false,
 	// The account's transactions still waiting to be mined when a flow starts

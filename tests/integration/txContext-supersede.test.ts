@@ -59,8 +59,7 @@ describe('txContext: a superseded run', () => {
 			onContextChange: (cb: () => void) => {
 				listeners.add(cb);
 				return () => listeners.delete(cb);
-			},
-			refreshEthBalance: vi.fn()
+			}
 		} satisfies StateMock['wallet'];
 
 		vi.doMock('@wagmi/core', () => ({

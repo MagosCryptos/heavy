@@ -64,8 +64,7 @@ describe('txContext Safe/multisig support', () => {
 			onContextChange: (cb: () => void) => {
 				listeners.add(cb);
 				return () => listeners.delete(cb);
-			},
-			refreshEthBalance: vi.fn()
+			}
 		};
 
 		vi.doMock('@wagmi/core', () => ({
@@ -182,6 +181,22 @@ describe('txContext Safe/multisig support', () => {
 
 		expect(signal?.aborted).toBe(true);
 		expect(txContext.flow).toBeNull();
+	});
+
+	// The flow that replaced it may wait on its review for as long as its
+	// user likes, and nothing would have stopped the first one's poll
+	it('a flow started over a queued Safe proposal stops its poll, before it is confirmed', async () => {
+		const txContext = await importContext();
+		const signal = await startQueuedFlow(txContext);
+
+		void txContext.startFlow(
+			request,
+			makeDefinition([{ id: 's2', label: 'S2', execute: vi.fn() }]),
+			{ review: [{ label: 'Debt', value: '1' }] }
+		);
+		await vi.waitFor(() => expect(txContext.isReview).toBe(true));
+
+		expect(signal?.aborted).toBe(true);
 	});
 
 	it('a wallet change stops the poll of a queued Safe proposal', async () => {

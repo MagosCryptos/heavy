@@ -100,8 +100,7 @@ describe('txContext with transactions waiting to be mined', () => {
 						onContextChange: (cb: () => void) => {
 							listeners.add(cb);
 							return () => listeners.delete(cb);
-						},
-						refreshEthBalance: vi.fn()
+						}
 					},
 					waitingTransactions: { refresh: bannerCount }
 				}) satisfies StateMock

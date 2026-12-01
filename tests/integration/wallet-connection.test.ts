@@ -238,10 +238,9 @@ describe('Wallet Connection Integration', () => {
 		it('reads no balance without an account', async () => {
 			vi.resetModules();
 			const { getBalance } = await import('@wagmi/core');
-			const wallet = await loadWallet();
+			const wallet = await loadWalletShown();
 			vi.mocked(getBalance).mockClear();
 
-			wallet.refreshEthBalance();
 			await settled();
 
 			expect(getBalance).not.toHaveBeenCalled();
@@ -258,7 +257,9 @@ describe('Wallet Connection Integration', () => {
 
 			vi.mocked(getBalance).mockRejectedValueOnce(new Error('rpc down'));
 			vi.spyOn(console, 'error').mockImplementation(() => {});
-			wallet.refreshEthBalance();
+			// A transaction was mined: gas was spent
+			const { invalidate } = await import('#lib/query/index.js');
+			await invalidate([]);
 			await settled();
 
 			expect(wallet.ethBalance).toBeUndefined();

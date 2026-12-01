@@ -4,14 +4,12 @@ import type { Address, BranchId, DataTag, InitiativeAllocation } from '#lib/type
 import type { Path } from '$app/types';
 import type { LegacyBranchId } from '../../config/legacy.js';
 
-// Step status in a transaction flow
-export type TxStepStatus = 'idle' | 'pending' | 'confirming' | 'success' | 'error';
-
 // Individual step in a transaction flow
 export interface TxStep {
 	id: string;
 	label: string;
-	status: TxStepStatus;
+	// 'pending' while the wallet is asked, 'confirming' until the transaction is mined
+	status: 'idle' | 'pending' | 'confirming' | 'success' | 'error';
 	// Mined/real transaction hash (used for the explorer link + receipt wait).
 	txHash?: `0x${string}`;
 	// Unresolved Safe proposal hash (a Safe returns this instead of a mined hash;
@@ -372,6 +370,10 @@ export interface TxStepDefinition {
 	// reverts, sending the same terms again can't succeed, so the flow offers
 	// "Start again" for a fresh quote in place of Retry.
 	quoteBound?: boolean;
+	// The kinds of data this step changes, where that is not what its flow
+	// names (`invalidates` below): an approval changes nothing a value names,
+	// and says so with an empty list. Read again once the step is mined.
+	invalidates?: readonly DataTag[];
 }
 
 // Where a flow's back and success buttons go. The path is typed as an app path,
@@ -395,7 +397,8 @@ export interface TxFlowDefinition<T extends TxRequest = TxRequest> {
 	// Links
 	getBackLink?: (request: T) => TxFlowLink;
 	getSuccessLink?: (request: T) => TxFlowLink;
-	// The kinds of data the flow changes, read again once it lands (see
-	// query/invalidation.ts); a defined flow has to say, even if with none
+	// The kinds of data the flow changes, read again as each of its steps is
+	// mined, unless the step names its own (see query/invalidation.ts); a
+	// defined flow has to say, even if with none
 	invalidates?: readonly DataTag[];
 }

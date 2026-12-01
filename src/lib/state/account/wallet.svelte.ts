@@ -24,7 +24,7 @@ class Wallet {
 	isReconnecting = $state(false);
 
 	// The connected account's ETH, read once a block while something shows it
-	// (the wallet menu does) and after each mined step (`refreshEthBalance`):
+	// (the wallet menu does) and after any transaction, as every value is:
 	// the same read as the ETH branch's collateral balance on a form, so the
 	// two are one value. Another account's is never shown as this one's. A
 	// failed read leaves nothing, since the borrow and multiply pages check
@@ -193,11 +193,6 @@ class Wallet {
 	async disconnectWallet() {
 		const stack = await this.#stack;
 		if (stack) await disconnect(stack.config);
-	}
-
-	/** Read the connected account's ETH again, without waiting: a transaction was mined, so gas was spent */
-	refreshEthBalance(): void {
-		this.#balance.refresh();
 	}
 }
 

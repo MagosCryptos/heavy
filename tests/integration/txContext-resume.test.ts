@@ -75,8 +75,7 @@ beforeEach(() => {
 				wallet: {
 					address: SAFE,
 					chainId: 1,
-					onContextChange: () => () => {},
-					refreshEthBalance: vi.fn()
+					onContextChange: () => () => {}
 				}
 			}) satisfies StateMock
 	);

@@ -59,8 +59,7 @@ describe('txContext retry', () => {
 			onContextChange: (cb: () => void) => {
 				listeners.add(cb);
 				return () => listeners.delete(cb);
-			},
-			refreshEthBalance: vi.fn()
+			}
 		};
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
@@ -92,6 +91,8 @@ describe('txContext retry', () => {
 		expect(execute).toHaveBeenCalledTimes(2);
 		expect(txContext.flow?.status).toBe('success');
 		expect(txContext.flow?.steps[0]!.status).toBe('success');
+		// The failure it was retried from is no longer the step's
+		expect(txContext.flow?.steps[0]!.error).toBeUndefined();
 	});
 
 	it('does not re-execute steps that already succeeded', async () => {
@@ -469,19 +470,6 @@ describe('txContext retry', () => {
 			expect(txContext.flow?.status).toBe('success');
 			consoleError.mockRestore();
 		});
-
-		it('refreshes the ETH balance once a transaction mines', async () => {
-			const txContext = await importContext();
-
-			await txContext.startFlow(
-				request,
-				makeDefinition([
-					{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
-				])
-			);
-
-			expect(walletMock.refreshEthBalance).toHaveBeenCalledTimes(1);
-		});
 	});
 
 	// A page that starts a flow used to list what to read again; the flow's id
@@ -510,6 +498,77 @@ describe('txContext retry', () => {
 			// The flow names loans, not stability pool deposits
 			expect(loans).toHaveBeenCalledTimes(1);
 			expect(earn).not.toHaveBeenCalled();
+		});
+
+		// Gas was spent, so the account's ETH is out of date: it is a value
+		// that names no tag, read again after any transaction as they all are
+		it('reads again what names no tag as each step is mined, the wallet balance among it', async () => {
+			const txContext = await importContext();
+			const { onInvalidate } = await importInvalidation();
+			const balance = vi.fn();
+			onInvalidate(undefined, balance);
+
+			await txContext.startFlow(
+				request,
+				makeDefinition([
+					{ id: 's1', label: 'Step 1', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH) },
+					{ id: 's2', label: 'Step 2', execute: vi.fn().mockResolvedValue(MOCK_TX_HASH_2) }
+				])
+			);
+
+			expect(balance).toHaveBeenCalledTimes(2);
+		});
+
+		it('reads it again after a step that reverted too, and nothing the flow names', async () => {
+			const txContext = await importContext();
+			const { onInvalidate } = await importInvalidation();
+			const balance = vi.fn();
+			const loans = vi.fn();
+			onInvalidate(undefined, balance);
+			onInvalidate('loans', loans);
+			mockWaitForTransactionReceipt.mockResolvedValueOnce({ status: 'reverted' });
+
+			await txContext.startFlow(request, oneStep());
+
+			expect(txContext.hasError).toBe(true);
+			expect(balance).toHaveBeenCalledTimes(1);
+			expect(loans).not.toHaveBeenCalled();
+		});
+
+		// A request to the subgraph for each approval would be read for nothing
+		it('leaves what the flow names for the step that changes it, when a step names none', async () => {
+			const txContext = await importContext();
+			const { onInvalidate } = await importInvalidation();
+			const loans = vi.fn();
+			onInvalidate('loans', loans);
+			let afterApproval = -1;
+
+			await txContext.startFlow(
+				request,
+				makeDefinition(
+					[
+						{
+							id: 'approve',
+							label: 'Approve',
+							invalidates: [],
+							execute: vi.fn().mockResolvedValue(MOCK_TX_HASH)
+						},
+						{
+							id: 'open',
+							label: 'Open',
+							execute: vi.fn(async () => {
+								afterApproval = loans.mock.calls.length;
+								return MOCK_TX_HASH_2;
+							})
+						}
+					],
+					'Test Flow',
+					['loans']
+				)
+			);
+
+			expect(afterApproval).toBe(0);
+			expect(loans).toHaveBeenCalledTimes(1);
 		});
 
 		it('does so when the flow completes through retry', async () => {

@@ -35,8 +35,7 @@ describe('txContext and what the chain answered before the flow', () => {
 					wallet: {
 						address: '0x1234',
 						chainId: 1,
-						onContextChange: () => () => {},
-						refreshEthBalance: vi.fn()
+						onContextChange: () => () => {}
 					}
 				}) satisfies StateMock
 		);

@@ -3,7 +3,6 @@
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import {
 	estimateGas,
-	getBlockNumber,
 	simulateContract,
 	writeContract,
 	type WriteContractParameters,
@@ -22,26 +21,9 @@ import { isPlainAccount, wagmiConfig } from '#lib/internals/web3/index.js';
 // By module path: tests that mock the web3 barrel whole still get the real,
 // unloaded stack here, and writes then go to their mocked wagmiConfig
 import { loadedWalletConfig } from '#lib/internals/web3/wallet/walletStack.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { withProtocolErrors } from './errors.js';
 
 type AppConfig = typeof wagmiConfig;
-
-// Highest block a flow step has been seen mined in. A step that follows an
-// approval must be simulated against state that includes it.
-let minimumBlock = 0n;
-
-// A read RPC behind that block is waited on for up to a block's time, asked
-// once a second, and the step fails after that, for Retry to wait again
-const BLOCK_POLL_INTERVAL_MS = 1_000;
-
-// Simulated on a node still behind, the step would miss what the last one did
-// (an approval, typically) and revert for a reason the chain doesn't have,
-// which a quote-bound step reads as its quote gone stale. This is not a
-// revert, so the modal offers Retry. Behind a load balancer the head check
-// and the simulation can still reach different nodes
-const READS_BEHIND_MESSAGE =
-	"Your connection to the chain hasn't caught up with the block your last step was mined in. Retry in a moment.";
 
 // Errors from a simulation that reverted. A failed simulation is not always a
 // revert (the RPC can be down), and only a revert says the call as built won't
@@ -51,25 +33,6 @@ const simulationReverts = new WeakSet<object>();
 /** Whether `error` is the revert of a `sendChecked` simulation, so before the wallet was asked */
 export function isSimulationRevert(error: unknown): boolean {
 	return typeof error === 'object' && error !== null && simulationReverts.has(error);
-}
-
-/**
- * Record the block a step's transaction was mined in, so the next simulation
- * waits until the read RPC has caught up to it.
- */
-export function noteMinedBlock(blockNumber: bigint): void {
-	if (blockNumber > minimumBlock) minimumBlock = blockNumber;
-}
-
-async function waitForReadsToReach(target: bigint): Promise<void> {
-	if (target === 0n) return;
-	const deadline = Date.now() + BLOCK_TIME_MS;
-	for (;;) {
-		const head = await getBlockNumber(wagmiConfig, { cacheTime: 0 });
-		if (head >= target) return;
-		if (Date.now() >= deadline) throw new Error(READS_BEHIND_MESSAGE);
-		await new Promise((resolve) => setTimeout(resolve, BLOCK_POLL_INTERVAL_MS));
-	}
 }
 
 // What a write gets over its gas estimate: the larger of these two. Its gas
@@ -144,7 +107,6 @@ export async function sendChecked<
 	{ minGasHeadroom = GAS_MIN_HEADROOM }: { minGasHeadroom?: bigint } = {}
 ): Promise<WriteContractReturnType> {
 	const parameters = { ...named, chainId: CHAIN_CONFIG.id } as typeof named;
-	await waitForReadsToReach(minimumBlock);
 
 	// The simulation decodes with the protocol's errors added, since reverts
 	// from BorrowerOperations bubble up through the zappers unchanged.

@@ -9,7 +9,7 @@ import { sources, specifiers } from './sources';
  * constant, type or helper of the app's. What it needs from the app is
  * passed in (`configure`, a reader, a tag).
  */
-const QUERY = 'src/lib/query';
+const LAYER = 'src/lib/query';
 
 /** The packages the layer may depend on, each with its subpaths */
 const PACKAGES = ['svelte', 'viem', '@wagmi/core'];
@@ -55,7 +55,7 @@ describe('outsideTheLayer (the scan itself)', () => {
 
 describe('the query layer and the app', () => {
 	it('imports nothing of the app', () => {
-		const found = sources(QUERY).flatMap((file) =>
+		const found = sources(LAYER).flatMap((file) =>
 			outsideTheLayer(readFileSync(file, 'utf8')).map((specifier) => `${file}: ${specifier}`)
 		);
 		expect(found).toEqual([]);
