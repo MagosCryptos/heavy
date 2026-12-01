@@ -2,8 +2,9 @@
 // reader, an async function anyone may call, and `of`, which says what the
 // reader is called with, from whatever it reads (the connected account,
 // another value, what a form holds). It names no key: it is kept under the
-// reader and its arguments, which follow `of` as a $derived does, so the
-// value is always the reader's for what `of` returns now, shown or not.
+// chain the app reads, the reader and its arguments, which follow `of` as a
+// $derived does, so the value is always the reader's for what `of` returns
+// now, on the chain the app reads now, shown or not.
 // While an effect reads it (a page's template, a component's $derived a page
 // shows), it is read as it comes to be shown, for each new arguments, once a
 // block, after a failure and after a transaction. Nothing asks it to: a page
@@ -14,7 +15,7 @@ import { tick, untrack } from 'svelte';
 import { asOwnDerived, readByOwnDerived } from './ownDerived.js';
 import {
 	entryFor,
-	readerKey,
+	valueKey,
 	valueOf,
 	type Ask,
 	type Entry,
@@ -28,6 +29,7 @@ import { everyBlock } from './blockClock.js';
 import { chainMoved } from './calls.js';
 import { config } from './config.js';
 import { poll } from './poll.js';
+import { chainId } from './position.js';
 
 /**
  * What a value alone can hand the reader it is made from (`readWith`): the
@@ -148,31 +150,40 @@ export interface Web3ValueOptions<T, Args extends readonly unknown[] = readonly 
 // called with, so two values of one type are one type (`any`)
 export class Web3Value<T, Args extends readonly unknown[] = any> {
 	readonly #options: Web3ValueOptions<T, any>;
-	// What it is kept under now, and the read of it: the reader and what `of`
-	// returns, so nothing outside the layer names a key
-	readonly #wanted = $derived.by((): { key: CacheKey; read: Ask<T>['read'] } | null => {
-		const { read, readWith, of, label } = this.#options;
-		if (!read && !readWith) throw new Error(`Failed to ${label}: no reader to read it with`);
-		// A value `of` reads is read here for nobody: the effect that shows
-		// this one calls `of` again, and shows it (ownDerived.ts)
-		const args = asOwnDerived(null, of);
-		if (!args) return null;
-		if (read) return { key: [readerKey(read), args], read: () => read(...args) };
-		return {
-			key: [readerKey(readWith!), args],
-			read: (previous, context) =>
-				readWith!(
-					{
-						previous,
-						// As the reader takes it: one that never does is not stopped
-						get signal() {
-							return context.signal;
-						}
-					},
-					...args
-				)
-		};
-	});
+	// What it is kept under now, and the read of it: the chain the app reads,
+	// the reader and what `of` returns, so nothing outside the layer names a key
+	readonly #wanted = $derived.by(
+		(): {
+			chainId: number;
+			key: CacheKey;
+			read: Ask<T>['read'];
+		} | null => {
+			const { read, readWith, of, label } = this.#options;
+			if (!read && !readWith) throw new Error(`Failed to ${label}: no reader to read it with`);
+			// A value `of` reads is read here for nobody: the effect that shows
+			// this one calls `of` again, and shows it (ownDerived.ts)
+			const args = asOwnDerived(null, of);
+			if (!args) return null;
+			const chain = chainId();
+			if (read)
+				return { chainId: chain, key: valueKey(chain, read, args), read: () => read(...args) };
+			return {
+				chainId: chain,
+				key: valueKey(chain, readWith!, args),
+				read: (previous, context) =>
+					readWith!(
+						{
+							previous,
+							// As the reader takes it: one that never does is not stopped
+							get signal() {
+								return context.signal;
+							}
+						},
+						...args
+					)
+			};
+		}
+	);
 	// The entry of the key named now; the same key again is the same entry
 	readonly #entry = $derived.by(() => {
 		const wanted = this.#wanted;
@@ -187,19 +198,24 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 	// emptied). A $derived, so it is the key's in the same turn as the key
 	// changes; the entry named before is kept beside it, since a $derived is
 	// not handed what it was
-	#before: { entry: Entry<T>; carry: { value: T; settles: number } | null } | null = null;
+	#before: {
+		chainId: number;
+		entry: Entry<T>;
+		carry: { value: T; settles: number } | null;
+	} | null = null;
 	readonly #carry = $derived.by(() => {
 		const entry = this.#entry;
 		if (!this.#options.keepWhileLoading) return null;
 		const before = this.#before;
-		// Terms dropped since are not carried over
+		const chain = this.#wanted?.chainId;
+		// Terms dropped since are not carried over, nor is what another chain held
 		const held =
-			before && !untrack(() => this.#dropped(before.entry))
+			before && before.chainId === chain && !untrack(() => this.#dropped(before.entry))
 				? untrack(() => shownBy(before.entry, before.carry))
 				: null;
 		const carry =
 			entry && held !== null ? { value: held, settles: untrack(() => entry.settles) } : null;
-		this.#before = entry && { entry, carry };
+		this.#before = entry && chain !== undefined ? { chainId: chain, entry, carry } : null;
 		return carry;
 	});
 	// debounce: the entry whose read was asked for since it was turned to
@@ -256,6 +272,13 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 	get error(): Error | null {
 		this.#shown();
 		return this.#entry?.failure ?? null;
+	}
+
+	/** The chain `current` was read on; null while it is none, or a value kept from other arguments */
+	get chainId(): number | null {
+		this.#shown();
+		const entry = this.#entry;
+		return entry && entry.updatedAt && !this.#dropped(entry) ? this.#wanted!.chainId : null;
 	}
 
 	/** When `current` was read */

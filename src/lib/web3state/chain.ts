@@ -29,6 +29,7 @@ import type {
 	ContractFunctionParameters
 } from 'viem';
 import { shareCalls, type CallOutcome } from './calls.js';
+import { chainId as chainNow } from './position.js';
 
 // A batch that failed as a whole (the RPC down), which is thrown to whoever
 // asked for any of its calls, as wagmi throws it: not one call's failure,
@@ -40,14 +41,21 @@ function failedAsBatch(thrown: unknown): boolean {
 	return typeof thrown !== 'object' || thrown === null || failedBatches.has(thrown);
 }
 
-// What a call may name beside the contract's own: the block it is read at and
-// who it is read as
+// What a call may name beside the contract's own: the chain and the block it
+// is read at, and who it is read as
 interface CallScope {
 	account?: unknown;
 	blockNumber?: bigint;
 	blockTag?: string;
 	chainId?: number;
 	value?: bigint;
+}
+
+// The chain a call is made on: the one it names, or the one the app reads
+// now. Named in what is sent as it is in the key, so the answer kept for a
+// chain is that chain's, whichever one wagmi's config is turned to
+function onChain<Scope extends { chainId?: number }>(scope: Scope): Scope & { chainId: number } {
+	return { ...scope, chainId: scope.chainId ?? chainNow() };
 }
 
 function callKey(
@@ -78,10 +86,12 @@ export function readContract<
 	config: config,
 	parameters: ReadContractParameters<abi, functionName, args, config>
 ): Promise<ReadContractReturnType<abi, functionName, args>> {
-	const call = parameters as unknown as ContractFunctionParameters & CallScope;
+	const call = onChain(parameters as unknown as ContractFunctionParameters & CallScope);
 	const [answer] = shareCalls<ReadContractReturnType<abi, functionName, args>>(
 		[callKey(call, call)],
-		async () => [{ status: 'success', result: await sendReadContract(config, parameters) }]
+		async () => [
+			{ status: 'success', result: await sendReadContract(config, call as typeof parameters) }
+		]
 	);
 	return answer!;
 }
@@ -100,10 +110,12 @@ export async function readContracts<
 	config: config,
 	parameters: ReadContractsParameters<contracts, allowFailure, config>
 ): Promise<ReadContractsReturnType<contracts, allowFailure>> {
-	const batch = parameters as unknown as {
-		contracts: readonly ContractFunctionParameters[];
-		allowFailure?: boolean;
-	} & CallScope;
+	const batch = onChain(
+		parameters as unknown as {
+			contracts: readonly ContractFunctionParameters[];
+			allowFailure?: boolean;
+		} & CallScope
+	);
 	const allowFailure = batch.allowFailure ?? true;
 	const answers = shareCalls<unknown>(
 		batch.contracts.map((call) => callKey(call, batch)),
@@ -145,10 +157,13 @@ export function getBalance<config extends Config>(
 	config: config,
 	parameters: GetBalanceParameters<config>
 ): Promise<GetBalanceReturnType> {
-	const { address, blockNumber, blockTag, chainId } = parameters;
+	const asked = onChain(parameters as GetBalanceParameters & CallScope);
+	const { address, blockNumber, blockTag, chainId } = asked;
 	const [answer] = shareCalls<GetBalanceReturnType>(
 		[['balance', address, { blockNumber, blockTag, chainId }]],
-		async () => [{ status: 'success', result: await sendGetBalance(config, parameters) }]
+		async () => [
+			{ status: 'success', result: await sendGetBalance(config, asked as typeof parameters) }
+		]
 	);
 	return answer!;
 }
@@ -164,17 +179,12 @@ export const simulateRead = ((
 	config: Config,
 	parameters: ContractFunctionParameters & CallScope
 ) => {
-	const [answer] = shareCalls<unknown>(
-		[['simulate', ...callKey(parameters, parameters)]],
-		async () => [
-			{
-				status: 'success',
-				result: await sendSimulateContract(
-					config,
-					parameters as Parameters<typeof sendSimulateContract>[1]
-				)
-			}
-		]
-	);
+	const call = onChain(parameters);
+	const [answer] = shareCalls<unknown>([['simulate', ...callKey(call, call)]], async () => [
+		{
+			status: 'success',
+			result: await sendSimulateContract(config, call as Parameters<typeof sendSimulateContract>[1])
+		}
+	]);
 	return answer!;
 }) as typeof sendSimulateContract;

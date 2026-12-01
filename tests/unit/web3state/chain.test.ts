@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Config } from '@wagmi/core';
 import { erc20Abi } from 'viem';
 
@@ -12,6 +12,7 @@ const sent = vi.hoisted(() => ({
 vi.mock('@wagmi/core', () => sent);
 
 import { getBalance, readContract, readContracts, simulateRead } from '#lib/web3state/chain.js';
+import { config as settings, configure } from '#lib/web3state/config.js';
 
 const config = {} as Config;
 const TOKEN = '0x00000000000000000000000000000000000000aa';
@@ -35,7 +36,7 @@ describe('the reads of the chain, answered by the call', () => {
 
 		expect([first, second]).toEqual([5n, 5n]);
 		expect(sent.readContract).toHaveBeenCalledTimes(1);
-		expect(sent.readContract).toHaveBeenCalledWith(config, balanceOf(ALICE));
+		expect(sent.readContract).toHaveBeenCalledWith(config, { ...balanceOf(ALICE), chainId: 1 });
 	});
 
 	it('answers a call of a batch with what the single call read, and sends the rest', async () => {
@@ -206,7 +207,7 @@ describe('the reads of the chain, answered by the call', () => {
 
 		expect([first, second]).toEqual([answer, answer]);
 		expect(sent.simulateContract).toHaveBeenCalledTimes(2);
-		expect(sent.simulateContract).toHaveBeenCalledWith(config, fetchPrice);
+		expect(sent.simulateContract).toHaveBeenCalledWith(config, { ...fetchPrice, chainId: 1 });
 	});
 
 	// The same call, as the same sender, read as a view is another request
@@ -231,5 +232,67 @@ describe('the reads of the chain, answered by the call', () => {
 
 		expect([first.value, second.value]).toEqual([3n, 3n]);
 		expect(sent.getBalance).toHaveBeenCalledTimes(2);
+	});
+
+	describe('on the chain the app reads', () => {
+		const told = settings.chain;
+		const SEPOLIA = 11155111;
+
+		afterEach(() => {
+			configure({ chain: told });
+		});
+
+		// What wagmi's config is turned to is not asked: the layer names the chain
+		it('sends each kind of read on the chain the app reads, and one that names a chain on that one', async () => {
+			configure({ chain: { id: () => SEPOLIA } });
+			sent.readContract.mockResolvedValue(5n);
+			sent.readContracts.mockResolvedValue([{ status: 'success', result: 7n }]);
+			sent.getBalance.mockResolvedValue({ value: 9n });
+
+			await readContract(config, balanceOf(ALICE));
+			await readContract(config, { ...balanceOf(BOB), chainId: 1 } as never);
+			await readContracts(config, { contracts: [totalSupply] });
+			await getBalance(config, { address: ALICE });
+
+			expect(sent.readContract.mock.calls.map(([, call]) => call.chainId)).toEqual([SEPOLIA, 1]);
+			expect(sent.readContracts.mock.calls[0]![1].chainId).toBe(SEPOLIA);
+			expect(sent.getBalance.mock.calls[0]![1].chainId).toBe(SEPOLIA);
+		});
+
+		it('asks another chain the same call, within the block, and is answered by what that chain held on the turn back', async () => {
+			let chain = 1;
+			configure({ chain: { id: () => chain } });
+			sent.readContract.mockImplementation(async (_config, call) => (call.chainId === 1 ? 5n : 6n));
+			sent.readContracts.mockImplementation(async (_config, batch) => [
+				{ status: 'success', result: batch.chainId === 1 ? 100n : 200n }
+			]);
+			sent.getBalance.mockImplementation(async (_config, asked) => ({
+				value: asked.chainId === 1 ? 1n : 2n
+			}));
+			const read = async () => [
+				await readContract(config, balanceOf(ALICE)),
+				(await readContracts(config, { contracts: [totalSupply], allowFailure: false }))[0],
+				(await getBalance(config, { address: ALICE })).value
+			];
+
+			expect(await read()).toEqual([5n, 100n, 1n]);
+			chain = SEPOLIA;
+			expect(await read()).toEqual([6n, 200n, 2n]);
+			chain = 1;
+			expect(await read()).toEqual([5n, 100n, 1n]);
+
+			expect(sent.readContract).toHaveBeenCalledTimes(2);
+			expect(sent.readContracts).toHaveBeenCalledTimes(2);
+			expect(sent.getBalance).toHaveBeenCalledTimes(2);
+		});
+
+		it('answers a call that names the chain the app reads with what the call that named none read', async () => {
+			sent.readContract.mockResolvedValue(5n);
+
+			await readContract(config, balanceOf(ALICE));
+			await readContract(config, { ...balanceOf(ALICE), chainId: 1 } as never);
+
+			expect(sent.readContract).toHaveBeenCalledTimes(1);
+		});
 	});
 });

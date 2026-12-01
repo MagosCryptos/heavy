@@ -66,6 +66,21 @@ describe('root layout', () => {
 		unmount(component);
 	});
 
+	// Every call and every value is kept under it, and sent to it
+	it('tells the web3state layer the chain the build is made for', async () => {
+		const { config, configure } = await import('#lib/web3state/config.js');
+		const { CHAIN_SETTINGS } = await import('#lib/state/sources/chainSettings.js');
+		const { PUBLIC_CHAIN_ID } = await import('$app/env/public');
+		// The same chain, so what the shell shows stays held under it
+		configure({ chain: { id: () => Number(PUBLIC_CHAIN_ID) } });
+
+		const { component } = await render();
+
+		expect(config.chain).toBe(CHAIN_SETTINGS);
+		expect(config.chain.id()).toBe(Number(PUBLIC_CHAIN_ID));
+		unmount(component);
+	});
+
 	it('shows only a link out inside another site’s frame, and starts nothing', async () => {
 		framed = true;
 		const { target, component, starts } = await render();

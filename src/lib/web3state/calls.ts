@@ -12,6 +12,7 @@
 import { hashKey, type CacheKey } from './cache.svelte.js';
 import { config } from './config.js';
 import { changeCount } from './invalidation.js';
+import { chainId } from './position.js';
 
 /** How one call of a batch ended, as wagmi's `readContracts` reports it */
 export type CallOutcome<T> = { status: 'success'; result: T } | { status: 'failure'; error: Error };
@@ -92,8 +93,10 @@ export function shareCalls<T>(
  * A request that is no call of a contract (a subgraph query, an API's JSON),
  * answered by the request itself as a call is: `request` says what is asked
  * (the query and its variables, the URL), and whoever asks the same within
- * the block shares one answer.
+ * the block, on the chain the app reads, shares one answer.
  */
 export function sharedRequest<T>(request: CacheKey, send: () => Promise<T>): Promise<T> {
-	return shareCalls<T>([request], async () => [{ status: 'success', result: await send() }])[0]!;
+	return shareCalls<T>([['request', chainId(), request]], async () => [
+		{ status: 'success', result: await send() }
+	])[0]!;
 }

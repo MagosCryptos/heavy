@@ -4,9 +4,10 @@
 // the index does not export it, and a test imports this file.
 
 import { flushSync } from 'svelte';
-import { entries, entryFor, readerKey } from './cache.svelte.js';
+import { entries, entryFor, valueKey } from './cache.svelte.js';
 import { chainMoved } from './calls.js';
 import { changeCount } from './invalidation.js';
+import { chainId } from './position.js';
 
 /**
  * Reads `read` in an effect, as a page that shows it would, until the stop
@@ -36,7 +37,8 @@ export function emptyCache(): void {
 
 /**
  * Holds `value` as what `read` last read for `args` (its own arguments: not
- * the context a `readWith` reader takes first), as if it had just been read:
+ * the context a `readWith` reader takes first) on the chain the app reads, as
+ * if it had just been read:
  * a test of what shows a value made from that reader puts it there, where
  * the read would, and the value is fresh, so showing it reads nothing
  */
@@ -45,7 +47,7 @@ export function holdRead<T>(
 	args: readonly unknown[],
 	value: NoInfer<T>
 ): void {
-	entryFor<T>([readerKey(read), args]).put(value, changeCount());
+	entryFor<T>(valueKey(chainId(), read, args)).put(value, changeCount());
 }
 
 /** Empties what `read` last read for `args`, as a value nobody has read: a state object is imported once, and has no clear */
@@ -53,7 +55,7 @@ export function emptyRead(
 	read: (...args: never[]) => Promise<unknown>,
 	args: readonly unknown[]
 ): void {
-	entryFor([readerKey(read), args]).reset();
+	entryFor(valueKey(chainId(), read, args)).reset();
 }
 
 /**

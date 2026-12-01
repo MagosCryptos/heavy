@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { invalidate, Web3Value, type ReaderContext } from '#lib/web3state/index.js';
-import { entries, entryFor, hashKey, readerKey } from '#lib/web3state/cache.svelte.js';
+import { entries, entryFor, hashKey, valueKey } from '#lib/web3state/cache.svelte.js';
 import { emptyCache, show } from '#lib/web3state/testing.svelte.js';
 import { config } from '#lib/web3state/config.js';
 import { settled } from '../../mocks/settled.js';
@@ -29,7 +29,7 @@ function keyed<T>(
 		...alone,
 		...options
 	});
-	return Object.assign(value, { key: [readerKey(readWith), []] });
+	return Object.assign(value, { key: valueKey(1, readWith, []) });
 }
 
 // The collector, run by hand, so a test can say what the cache let go of.
@@ -279,7 +279,7 @@ describe('the rules of a key', () => {
 		}
 
 		const hashes = (read: object) =>
-			Array.from({ length: KEYS }, (_, n) => hashKey([readerKey(read), [n]]));
+			Array.from({ length: KEYS }, (_, n) => hashKey(valueKey(1, read, [n])));
 
 		it('lets go of an entry that holds nothing once no value names its key', async () => {
 			const read = async (n: number) => n;

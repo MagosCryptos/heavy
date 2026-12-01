@@ -26,6 +26,7 @@
 
 import { config } from './config.js';
 import { changeCount } from './invalidation.js';
+import { chainId } from './position.js';
 import { poll } from './poll.js';
 import { shareEqual } from './share.js';
 
@@ -151,9 +152,11 @@ function thisTurn(): number {
 }
 
 // A read in progress: when it began (as a count of invalidations and drops,
-// and the turn), how to stop it, and what everyone waiting on it waits for
+// and the turn) and on which chain, how to stop it, and what everyone waiting
+// on it waits for
 interface Reading<T> {
 	changes: number;
+	chainId: number;
 	turn: number;
 	stop: AbortController;
 	signalTaken: boolean;
@@ -266,6 +269,7 @@ export class Entry<T> {
 		const outcome = new Promise<Outcome<T>>((resolve) => (settle = resolve));
 		const reading: Reading<T> = {
 			changes: changeCount(),
+			chainId: chainId(),
 			turn: thisTurn(),
 			stop: new AbortController(),
 			signalTaken: false,
@@ -288,7 +292,12 @@ export class Entry<T> {
 		// replaced, forgotten, or stopped
 		withDeadline(read, ask.label, reading.stop).then(
 			(value) => {
-				if (this.#reading === reading) this.#land(reading, value);
+				if (this.#reading !== reading) return;
+				// The app turned to another chain while it ran: what it asked
+				// after that was asked of the other chain, so it is no value of
+				// the chain this key is kept under
+				if (chainId() !== reading.chainId) this.#stopReading('the chain changed');
+				else this.#land(reading, value);
 			},
 			(error: unknown) => {
 				if (this.#reading === reading) this.#fail(reading, error, ask);
@@ -359,14 +368,18 @@ export class Entry<T> {
 const readers = new WeakMap<object, string>();
 let readersSeen = 0;
 
-/** The start of the key of every value made from `read`; its arguments follow */
-export function readerKey(read: object): string {
+function readerKey(read: object): string {
 	let key = readers.get(read);
 	if (key === undefined) {
 		key = `reader#${readersSeen++}`;
 		readers.set(read, key);
 	}
 	return key;
+}
+
+/** What the value `read` brings for `args` on `chain` is kept under: the chain, the reader and its arguments */
+export function valueKey(chain: number, read: object, args: readonly unknown[]): CacheKey {
+	return [chain, readerKey(read), args];
 }
 
 // Every key that is named or holds a value, by its hash. An entry is its

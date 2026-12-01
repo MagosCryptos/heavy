@@ -79,7 +79,10 @@ describe('single balances', () => {
 		getBalance.mockResolvedValue({ value: 3n * WAD });
 
 		expect(await readCollateralBalance(0, VIEWED)).toBe(3n * WAD);
-		expect(getBalance).toHaveBeenCalledWith(expect.anything(), { address: VIEWED });
+		expect(getBalance).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({ address: VIEWED })
+		);
 		expect(readContract).not.toHaveBeenCalled();
 	});
 
@@ -120,7 +123,10 @@ describe('readTokenBalances', () => {
 
 		const balances = await readTokenBalances(VIEWED);
 
-		expect(getBalance).toHaveBeenCalledWith(expect.anything(), { address: VIEWED });
+		expect(getBalance).toHaveBeenCalledWith(
+			expect.anything(),
+			expect.objectContaining({ address: VIEWED })
+		);
 		const [, { contracts }] = readContracts.mock.calls[0]!;
 		for (const contract of contracts) expect(contract.args).toEqual([VIEWED]);
 		expect(Object.fromEntries(balances.map((b) => [b.symbol, b.balance]))).toEqual({
