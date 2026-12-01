@@ -82,7 +82,7 @@ export class Web3Transaction {
 	// Which run is the current one: an earlier one touches nothing more
 	#runs = 0;
 	// Ends the current run's wait for a request to be resolved; null once the
-	// run is stopped, so while the wallet is asked and no run waits for it
+	// run is over or stopped, so while the wallet is asked and no run waits for it
 	#abort: AbortController | null = null;
 	// The wallet's answer to the ask in progress, for whichever run waits for
 	// it: asked again while its prompt is open, it would send a second
@@ -122,6 +122,10 @@ export class Web3Transaction {
 			// A request not yet carried out is kept by whoever holds it
 			this.unmined = !this.#options.deferral && isReceiptWaitFailure(error);
 			throw error;
+		} finally {
+			// Over, so nothing waits for an ask an earlier run left open: one
+			// that fails before it reaches the ask (the reads behind) is such
+			if (!stopped()) this.#abort = null;
 		}
 	}
 

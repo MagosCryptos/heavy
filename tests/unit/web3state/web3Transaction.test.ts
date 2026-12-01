@@ -576,6 +576,41 @@ describe('a transaction run again while the wallet is still asked', () => {
 	});
 });
 
+describe('a transaction run again while the wallet is still asked, by a run that fails before the ask', () => {
+	it('still has the reads follow what the wallet then answers with', async () => {
+		vi.useFakeTimers();
+		const { make, loans } = await load();
+		const { config } = await import('#lib/web3state/config.js');
+		const asked = held<`0x${string}`>();
+		const send = vi.fn().mockReturnValue(asked.promise);
+		const transaction = make({ send });
+		const first = transaction.run();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(send).toHaveBeenCalledTimes(1);
+
+		// Another transaction of the app's is mined in a block the reads have not reached
+		waitForTransactionReceipt.mockResolvedValueOnce({ status: 'success', blockNumber: 100n });
+		await make({ send: async () => SECOND, invalidates: [] }).run();
+		getBlockNumber.mockResolvedValue(99n);
+
+		// Stopped under the prompt, and the next run fails on the reads being behind
+		transaction.stop(new Error('Account changed'));
+		const again = transaction.run().catch((error: unknown) => error);
+		await vi.advanceTimersByTimeAsync(config.blockTimeMs + 1000);
+		expect(((await again) as Error).message).toMatch(/hasn't caught up/);
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(loans).not.toHaveBeenCalled();
+
+		// The wallet answers the first prompt after all, and it is mined
+		asked.resolve(HASH);
+		await first;
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(transaction.hash).toBe(HASH);
+		expect(loans).toHaveBeenCalledTimes(1);
+	});
+});
+
 describe('a transaction found mined by a later run', () => {
 	it('tells of its receipt, and holds the next send until the reads have reached its block', async () => {
 		vi.useFakeTimers();
