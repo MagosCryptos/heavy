@@ -620,6 +620,27 @@ describe('ProtocolStatsStore Integration', () => {
 			leave();
 		});
 
+		// The subgraph's, page by page: for a transaction that changes a branch
+		it('reads the brackets again after a transaction that changes the branches, and after no other', async () => {
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
+			const { invalidate } = await import('#lib/query/invalidation.js');
+			const { show } = await import('../mocks/show.svelte.js');
+			mockGraphqlRequest.mockResolvedValue(mockInterestBracketsResponse);
+			const leave = show(() => protocolStats.hasBrackets);
+			await settled();
+			const queries = mockGraphqlRequest.mock.calls.length;
+			expect(queries).toBeGreaterThan(0);
+
+			await invalidate(['stake', 'balances', 'legacy']);
+			await settled();
+			expect(mockGraphqlRequest.mock.calls.length).toBe(queries);
+
+			await invalidate(['branches']);
+			await settled();
+			expect(mockGraphqlRequest.mock.calls.length).toBeGreaterThan(queries);
+			leave();
+		});
+
 		it('does not read the brackets again for the next page that shows them within five blocks', async () => {
 			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
 			const { show } = await import('../mocks/show.svelte.js');

@@ -14,7 +14,8 @@ import { wallet } from './wallet.svelte.js';
 
 // The connected account's: another account's are never shown as this one's,
 // and with the check off, or no account connected, nothing is read. With no
-// period: the read walks every legacy branch, and the banner is on every page
+// period, and read again only after a transaction on Legacy: the read walks
+// every legacy branch, and the banner is on every page
 const ofTheAccount = {
 	label: 'read legacy positions',
 	read: readLegacyPositions,
@@ -23,7 +24,8 @@ const ofTheAccount = {
 		const account = wallet.address;
 		return isLegacyCheckEnabled() && account ? [account] : null;
 	},
-	every: Infinity
+	every: Infinity,
+	invalidatedBy: 'legacy' as const
 };
 
 class LegacyStore {

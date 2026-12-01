@@ -1,5 +1,5 @@
 import type { TxStepDefinition } from '#lib/transactions/types.js';
-import type { DataTag } from '#lib/query/invalidation.js';
+import type { DataTag } from '#lib/types/index.js';
 
 /** A flow definition for `txContext.startFlow` in a test: these steps, and nothing a real flow adds */
 export function makeDefinition(

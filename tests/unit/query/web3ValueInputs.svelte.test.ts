@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { invalidate, Web3Value } from '#lib/query/index.js';
+import { drop, invalidate, Web3Value } from '#lib/query/index.js';
 import type { KeyedRead } from '#lib/query/index.js';
 import type { Web3ValueOptions } from '#lib/query/web3Value.svelte.js';
 import { BLOCK_TIME_MS, INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
@@ -311,7 +311,7 @@ describe("a Web3Value read for a component's inputs", () => {
 		const stopOther = $effect.root(() => {
 			const other = new Web3Value<number>({
 				label: 'read test value',
-				quoteBound: true,
+				droppedBy: 'quotes',
 				source: () => shared
 			});
 			$effect(() => void other.current);
@@ -322,7 +322,7 @@ describe("a Web3Value read for a component's inputs", () => {
 		expect(value.current).toBe(2);
 
 		answers = false;
-		await invalidate(['quotes']);
+		drop(['quotes']);
 		flushSync();
 		const shown = value.current;
 		stopOther();
@@ -835,12 +835,12 @@ describe("a Web3Value read for a component's inputs", () => {
 			let n = 0;
 			const fresh = deferred<number>();
 			const { value } = create(() => () => (++n === 1 ? Promise.resolve(1) : fresh.promise), {
-				quoteBound: true
+				droppedBy: 'quotes'
 			});
 			await settle();
 			expect(value.current).toBe(1);
 
-			await invalidate(['quotes']);
+			drop(['quotes']);
 			flushSync();
 			expect(value.current).toBeNull();
 			expect(value.updatedAt).toBeNull();
@@ -853,7 +853,7 @@ describe("a Web3Value read for a component's inputs", () => {
 
 		it('leaves the value alone when another kind of data changes', async () => {
 			const read = vi.fn(() => Promise.resolve(1));
-			const { value } = create(() => read, { quoteBound: true });
+			const { value } = create(() => read, { droppedBy: 'quotes' });
 			await settle();
 
 			await invalidate(['balances']);
@@ -868,7 +868,7 @@ describe("a Web3Value read for a component's inputs", () => {
 			const { value } = create(() => read);
 			await settle();
 
-			await invalidate(['quotes']);
+			drop(['quotes']);
 			flushSync();
 
 			expect(value.current).toBe(1);
@@ -878,14 +878,14 @@ describe("a Web3Value read for a component's inputs", () => {
 		it('drops the value kept from the previous inputs too', async () => {
 			const next = deferred<number>();
 			const { value, set } = create((n) => () => (n === 1 ? Promise.resolve(1) : next.promise), {
-				quoteBound: true,
+				droppedBy: 'quotes',
 				keepWhileLoading: true
 			});
 			await settle();
 			set(2);
 			expect(value.current).toBe(1);
 
-			await invalidate(['quotes']);
+			drop(['quotes']);
 			flushSync();
 
 			expect(value.current).toBeNull();
@@ -894,11 +894,11 @@ describe("a Web3Value read for a component's inputs", () => {
 		it('reads once typing stops, not before, when it is waiting for that', async () => {
 			vi.useFakeTimers();
 			const read = vi.fn(() => Promise.resolve(1));
-			const { value, set } = create(() => read, { quoteBound: true, debounce: true });
+			const { value, set } = create(() => read, { droppedBy: 'quotes', debounce: true });
 			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 			set(2);
 
-			await invalidate(['quotes']);
+			drop(['quotes']);
 			flushSync();
 			expect(read).toHaveBeenCalledTimes(1);
 			expect(value.loading).toBe(true);
@@ -909,11 +909,11 @@ describe("a Web3Value read for a component's inputs", () => {
 
 		it('is not asked again once its owner is gone', async () => {
 			const read = vi.fn(() => Promise.resolve(1));
-			create(() => read, { quoteBound: true });
+			create(() => read, { droppedBy: 'quotes' });
 			await settle();
 			await gone();
 
-			await invalidate(['quotes']);
+			drop(['quotes']);
 			flushSync();
 
 			expect(read).toHaveBeenCalledTimes(1);

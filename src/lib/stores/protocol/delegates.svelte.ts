@@ -19,13 +19,15 @@ export function readKnownDelegates(): Promise<KnownDelegates> {
 class DelegatesStore {
 	// Known delegates from external URL, when a list is configured: read once,
 	// as the delegate picker comes to show it or a delegate is named from it,
-	// and again as the picker opens only if that read failed
+	// and again as the picker opens only if that read failed. No transaction
+	// changes a list of names
 	#known = new Web3Value({
 		label: 'fetch known delegates',
 		read: readKnownDelegates,
 		of: () => (KNOWN_DELEGATES_URL ? [] : null),
 		every: Infinity,
-		freshFor: Infinity
+		freshFor: Infinity,
+		invalidatedBy: []
 	});
 
 	// Getters, not $deriveds: a page that reads one shows the list, which a

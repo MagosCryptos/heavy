@@ -637,6 +637,27 @@ describe('GovernanceStore Integration', () => {
 				expect(subgraph.GOVERNANCE_GLOBAL_DATA.mock.calls.length).toBe(totals);
 			});
 
+			// The subgraph's and the API's: for a transaction that changes the stake
+			it('reads the initiatives and all staked LQTY again after a transaction that changes the stake, and after no other', async () => {
+				await shownNearTheEnd();
+				const { invalidate } = await import('#lib/query/invalidation.js');
+				const listFetches = () =>
+					mockFetch.mock.calls.filter(([url]) => String(url).endsWith('/initiatives.json')).length;
+				const [listed, totals] = [listFetches(), subgraph.GOVERNANCE_GLOBAL_DATA.mock.calls.length];
+
+				await invalidate(['loans', 'balances', 'earn']);
+				await settled();
+				// What the chain holds is read again after any transaction
+				expect(multicallsAsked()).toContain('epoch');
+				expect(listFetches()).toBe(listed);
+				expect(subgraph.GOVERNANCE_GLOBAL_DATA.mock.calls.length).toBe(totals);
+
+				await invalidate(['stake']);
+				await settled();
+				expect(listFetches()).toBeGreaterThan(listed);
+				expect(subgraph.GOVERNANCE_GLOBAL_DATA.mock.calls.length).toBeGreaterThan(totals);
+			});
+
 			it('tells nothing to read again while the chain answers with the same epoch', async () => {
 				const { governance } = await shownNearTheEnd();
 				const told = await toldToReadAgain();

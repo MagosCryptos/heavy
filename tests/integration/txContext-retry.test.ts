@@ -3,7 +3,7 @@ import { makeDefinition } from '../mocks/flowDefinition.js';
 import type { StoresMock } from '../mocks/storesMock.js';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
 import type { TxRequest } from '#lib/transactions/types.js';
-import type { DataTag } from '#lib/query/invalidation.js';
+import type { DataTag } from '#lib/types/index.js';
 
 const MOCK_TX_HASH =
 	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
@@ -177,9 +177,9 @@ describe('txContext retry', () => {
 
 		it('needs a fresh start, not a retry, once its simulation reverts', async () => {
 			const txContext = await importContext();
-			const { onInvalidate } = await import('#lib/query/invalidation.js');
+			const { onDrop } = await import('#lib/query/invalidation.js');
 			const requote = vi.fn();
-			onInvalidate('quotes', requote);
+			onDrop('quotes', requote);
 			mockSimulateContract.mockRejectedValue(revert());
 			const execute = vi.fn(sendQuoted);
 
@@ -204,9 +204,9 @@ describe('txContext retry', () => {
 
 		it('can still be retried when it failed for another reason', async () => {
 			const txContext = await importContext();
-			const { onInvalidate } = await import('#lib/query/invalidation.js');
+			const { onDrop } = await import('#lib/query/invalidation.js');
 			const requote = vi.fn();
-			onInvalidate('quotes', requote);
+			onDrop('quotes', requote);
 			mockSimulateContract.mockRejectedValueOnce(new BaseError('HTTP request failed'));
 
 			await txContext.startFlow(

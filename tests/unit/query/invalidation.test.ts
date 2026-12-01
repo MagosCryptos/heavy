@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { onInvalidate, invalidate, invalidationCount } from '#lib/query/invalidation.js';
+import {
+	drop,
+	invalidate,
+	invalidationCount,
+	onDrop,
+	onInvalidate
+} from '#lib/query/invalidation.js';
 
 describe('invalidation', () => {
 	let errorSpy: ReturnType<typeof vi.spyOn>;
@@ -91,6 +97,67 @@ describe('invalidation', () => {
 		expect(refresh).toHaveBeenCalledTimes(1);
 	});
 
+	// What named no tag: read again after any transaction
+	describe('a refresh registered under no tag', () => {
+		it('runs at every invalidation, whatever it names', async () => {
+			const refresh = vi.fn();
+			on(undefined, refresh);
+
+			await invalidate(['balances']);
+			await invalidate(['earn', 'loans']);
+			await invalidate([]);
+
+			expect(refresh).toHaveBeenCalledTimes(3);
+		});
+
+		it('runs once beside what the tags name', async () => {
+			const any = vi.fn();
+			const tagged = vi.fn();
+			on(undefined, any);
+			on('loans', tagged);
+
+			await invalidate(['loans', 'branches']);
+
+			expect(any).toHaveBeenCalledTimes(1);
+			expect(tagged).toHaveBeenCalledTimes(1);
+		});
+
+		it('stops running once it is unregistered', async () => {
+			const refresh = vi.fn();
+			on(undefined, refresh)();
+
+			await invalidate(['balances']);
+
+			expect(refresh).not.toHaveBeenCalled();
+		});
+	});
+
+	it('runs a refresh registered under an empty list at no invalidation', async () => {
+		const refresh = vi.fn();
+		on([], refresh);
+
+		await invalidate(['balances', 'loans']);
+		await invalidate();
+
+		expect(refresh).not.toHaveBeenCalled();
+	});
+
+	// A transaction sent from elsewhere landed: what it changed is not known
+	it('runs every refresh, each once, when no tags are given', async () => {
+		const any = vi.fn();
+		const loans = vi.fn();
+		const both = vi.fn();
+		on(undefined, any);
+		on('loans', loans);
+		on(['earn', 'stake'], both);
+
+		await invalidate();
+
+		expect(any).toHaveBeenCalledTimes(1);
+		expect(loans).toHaveBeenCalledTimes(1);
+		expect(both).toHaveBeenCalledTimes(1);
+	});
+
 	it('waits for every refresh to settle', async () => {
 		let release!: () => void;
 		let landed = false;
@@ -126,6 +193,84 @@ describe('invalidation', () => {
 
 		expect(after).toHaveBeenCalledTimes(1);
 		expect(errorSpy).toHaveBeenCalledTimes(2);
+	});
+
+	// Terms that no longer hold, with no transaction landed
+	describe('drop', () => {
+		function dropped(tag: Parameters<typeof onDrop>[0], forget: () => unknown) {
+			const stop = onDrop(tag, forget);
+			undo.push(stop);
+			return stop;
+		}
+
+		it('runs what is registered under the tag, at once, and nothing else', () => {
+			const quotes = vi.fn();
+			const loans = vi.fn();
+			const refresh = vi.fn();
+			const any = vi.fn();
+			dropped('quotes', quotes);
+			dropped('loans', loans);
+			on('quotes', refresh);
+			on(undefined, any);
+
+			drop(['quotes']);
+
+			expect(quotes).toHaveBeenCalledTimes(1);
+			expect(loans).not.toHaveBeenCalled();
+			expect(refresh).not.toHaveBeenCalled();
+			expect(any).not.toHaveBeenCalled();
+		});
+
+		it('is not run by an invalidation, of its tag or of everything', async () => {
+			const forget = vi.fn();
+			dropped('quotes', forget);
+
+			await invalidate(['quotes']);
+			await invalidate();
+
+			expect(forget).not.toHaveBeenCalled();
+		});
+
+		it('runs one registered under two of the tags once', () => {
+			const forget = vi.fn();
+			dropped('quotes', forget);
+			dropped('loans', forget);
+
+			drop(['quotes', 'loans']);
+
+			expect(forget).toHaveBeenCalledTimes(1);
+		});
+
+		it('stops running one that is unregistered', () => {
+			const forget = vi.fn();
+			dropped('quotes', forget)();
+
+			drop(['quotes']);
+
+			expect(forget).not.toHaveBeenCalled();
+		});
+
+		it('goes on past one that throws, and logs it', () => {
+			const after = vi.fn();
+			dropped('quotes', () => {
+				throw new Error('sync');
+			});
+			dropped('quotes', after);
+
+			drop(['quotes']);
+
+			expect(after).toHaveBeenCalledTimes(1);
+			expect(errorSpy).toHaveBeenCalledTimes(1);
+		});
+
+		// No transaction landed: a read in progress is as good as it was
+		it('counts no invalidation', () => {
+			const before = invalidationCount();
+
+			drop(['quotes']);
+
+			expect(invalidationCount()).toBe(before);
+		});
 	});
 
 	// A read notes the count when it begins: one noted below it began before

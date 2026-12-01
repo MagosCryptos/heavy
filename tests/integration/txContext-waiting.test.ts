@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeDefinition } from '../mocks/flowDefinition.js';
 import type { StoresMock } from '../mocks/storesMock.js';
 import type { TxRequest, TxReviewItem } from '#lib/transactions/types.js';
-import { DATA_TAGS } from '#lib/query/invalidation.js';
 
 /**
  * A flow started while the account has transactions waiting to be mined is
@@ -190,7 +189,7 @@ describe('txContext with transactions waiting to be mined', () => {
 		expect(txContext.flow?.status).toBe('error');
 		expect(txContext.flow?.needsRestart).toBe(true);
 		expect(txContext.flow?.error).toContain('Start again');
-		expect(invalidate).toHaveBeenCalledWith(DATA_TAGS);
+		expect(invalidate).toHaveBeenCalledWith();
 		expect(stopRechecking).toHaveBeenCalled();
 
 		// Retry would send the steps built before it
@@ -238,7 +237,7 @@ describe('txContext with transactions waiting to be mined', () => {
 		expect(execute).toHaveBeenCalledTimes(1);
 		expect(txContext.flow?.status).toBe('success');
 		expect(txContext.flow?.needsRestart).toBe(false);
-		expect(invalidate).not.toHaveBeenCalledWith(DATA_TAGS);
+		expect(invalidate).not.toHaveBeenCalledWith();
 	});
 
 	it('sends nothing, and stops rechecking, when the held flow is cancelled', async () => {

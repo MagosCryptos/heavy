@@ -205,9 +205,11 @@ class LiquityStatsStore {
 		label: 'fetch liquity stats',
 		read: readLiquityStats,
 		of: () => (LIQUITY_STATS_URL ? [] : null),
-		// An API's file, not the chain: no period of its own
+		// An API's file, not the chain: no period of its own, and no
+		// transaction of the app's shows in it by the time it lands
 		every: Infinity,
-		freshFor: SLOW_REFRESH_MS
+		freshFor: SLOW_REFRESH_MS,
+		invalidatedBy: []
 	});
 
 	// Getters, not $deriveds: a page that reads one shows the stats (Web3Value)

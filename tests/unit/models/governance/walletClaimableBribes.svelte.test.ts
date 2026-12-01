@@ -77,6 +77,16 @@ describe('walletClaimableBribes', () => {
 		expect(scanBribes).toHaveBeenCalledTimes(2);
 	});
 
+	// Too many reads for a transaction that changes no stake
+	it('is not scanned again after a transaction that leaves the stake as it was', async () => {
+		create();
+		await tick();
+
+		await invalidate(['loans', 'balances', 'earn']);
+
+		expect(scanBribes).toHaveBeenCalledTimes(1);
+	});
+
 	it('stops the scan of the account the wallet left, and scans for the new one', async () => {
 		scanBribes.mockReturnValueOnce(new Promise(() => {}));
 		const bribes = create();

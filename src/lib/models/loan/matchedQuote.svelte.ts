@@ -48,7 +48,7 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 			// A quote the market has moved past is not shown on a visit back
 			forgetUnshown: true,
 			// Nor once a step built from it reverted: it is dropped at once
-			quoteBound: true,
+			droppedBy: 'quotes',
 			// The quote for what the form says, carrying what it was taken for
 			read: async (inputs: Inputs) => ({ ...(await options.take(inputs)), ...inputs }),
 			of: () => {

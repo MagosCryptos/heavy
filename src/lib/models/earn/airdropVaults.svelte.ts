@@ -14,7 +14,9 @@ export function airdropVaultList() {
 		label: 'fetch airdrop vaults',
 		read: readAirdropVaults,
 		of: () => (isAirdropVaultsEnabled() ? [] : null),
-		// A list an API serves: as the page comes to show it
-		every: Infinity
+		// A list an API serves: as the page comes to show it, and after no
+		// transaction, since none changes it
+		every: Infinity,
+		invalidatedBy: []
 	});
 }

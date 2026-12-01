@@ -30,7 +30,7 @@ export class RedemptionSimulator {
 			debounce: true,
 			forgetUnshown: true,
 			// Its fee and floors are the redeem step's terms
-			quoteBound: true,
+			droppedBy: 'quotes',
 			// The simulation, carrying what it was made for
 			read: async (amount: bigint, iterations: number) => ({
 				amount,
@@ -53,7 +53,7 @@ export function redeemableTroves(branchId: () => BranchId | undefined) {
 	return new Web3Value({
 		label: 'fetch redeemable troves',
 		// The urgent redemption step's troves and floor are worked out from them
-		quoteBound: true,
+		droppedBy: 'quotes',
 		read: fetchRedeemableTroves,
 		of: () => {
 			const id = branchId();

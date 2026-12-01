@@ -1360,6 +1360,47 @@ describe('GraphQL integration', () => {
 			expect(mockFindUnindexed.mock.calls.length).toBe(checks);
 		});
 
+		// A request to the subgraph and a walk of the chain: not for a
+		// transaction that leaves the loans as they were
+		it('lists the loans and checks the chain again after a transaction that changes them, and after no other', async () => {
+			mockGetLatestTroveData.mockResolvedValue(latestTroveData(10_000n, 5n));
+			await loadLoans([mockTrove]);
+			const [listings, checks] = [
+				vi.mocked(graphQuery).mock.calls.length,
+				mockFindUnindexed.mock.calls.length
+			];
+
+			await invalidate(['earn', 'balances', 'stake']);
+			await settled();
+			expect(vi.mocked(graphQuery).mock.calls.length).toBe(listings);
+			expect(mockFindUnindexed.mock.calls.length).toBe(checks);
+
+			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [mockTrove] });
+			await invalidate(['loans']);
+			await settled();
+			expect(vi.mocked(graphQuery).mock.calls.length).toBe(listings + 1);
+			expect(mockFindUnindexed.mock.calls.length).toBe(checks + 1);
+		});
+
+		// The check asks for the listing itself, so it is the listing's own
+		// tag only where nothing shows the check: a page that shows whether
+		// the listing failed, and no loans
+		it('lists the loans again after a transaction that changes them, with only the listing shown', async () => {
+			connect(BORROWER);
+			vi.mocked(graphQuery).mockResolvedValue({ troves: [] });
+			const leaveIt = show(() => troves.error);
+			await settled();
+			const listings = vi.mocked(graphQuery).mock.calls.length;
+			expect(listings).toBe(1);
+			expect(mockFindUnindexed).not.toHaveBeenCalled();
+
+			await invalidate(['loans']);
+			await settled();
+
+			expect(vi.mocked(graphQuery).mock.calls.length).toBe(listings + 1);
+			leaveIt();
+		});
+
 		it('reads the live figures again after a transaction of any kind', async () => {
 			mockGetLatestTroveData.mockResolvedValue(latestTroveData(10_000n, 5n));
 			await loadLoans([mockTrove]);

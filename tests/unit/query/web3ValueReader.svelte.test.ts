@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { invalidate, Web3Value, type ReaderContext } from '#lib/query/index.js';
+import { drop, invalidate, Web3Value, type ReaderContext } from '#lib/query/index.js';
 import { shareCalls } from '#lib/query/calls.js';
 import { BLOCK_TIME_MS, SLOW_REFRESH_MS, retryDelay } from '#lib/utils/timing.js';
 import { emptyCache } from '../../mocks/queryCache.js';
@@ -32,7 +32,7 @@ describe('a Web3Value made from a reader', () => {
 	// The account is a $state `of` reads, as a store's reads the wallet
 	function forAccount<T>(
 		read: (account: string, scale: bigint) => Promise<T>,
-		options: { every?: number } = {}
+		options: { every?: number; invalidatedBy?: 'legacy' | readonly ('loans' | 'stake')[] } = {}
 	) {
 		const account = $state<{ shown: string | null }>({ shown: ALICE });
 		const value = new Web3Value({
@@ -232,16 +232,115 @@ describe('a Web3Value made from a reader', () => {
 		expect(read).toHaveBeenCalledTimes(3);
 	});
 
-	// `quotes` is a step's terms reverting, and no transaction
-	it('is not read again when a quote-bound step reverts', async () => {
+	// A transaction sent from elsewhere landed, and nobody knows what it changed
+	it('is read again when what changed is not known', async () => {
 		const read = vi.fn(async () => 1n);
 		const { value } = forAccount(read);
 		shown(value);
 		await tick();
 
-		await invalidate(['quotes']);
+		await invalidate();
+
+		expect(read).toHaveBeenCalledTimes(2);
+	});
+
+	// Terms dropped are no transaction: only what named them is dropped
+	it('is not read again when terms it never named are dropped', async () => {
+		const read = vi.fn(async () => 1n);
+		const { value } = forAccount(read);
+		shown(value);
+		await tick();
+
+		drop(['quotes']);
+		await tick();
 
 		expect(read).toHaveBeenCalledTimes(1);
+		expect(value.current).toBe(1n);
+	});
+
+	// A read too costly to repeat after every transaction (a walk of the
+	// chain, a request to the subgraph) names what changes it
+	describe('that names the tags that change it', () => {
+		it('is read again after a transaction that changes one of them, and after no other', async () => {
+			const read = vi.fn(async () => 1n);
+			const { value } = forAccount(read, { every: Infinity, invalidatedBy: ['loans', 'stake'] });
+			shown(value);
+			await tick();
+
+			await invalidate(['earn', 'balances']);
+			expect(read).toHaveBeenCalledTimes(1);
+
+			await invalidate(['balances', 'stake']);
+			expect(read).toHaveBeenCalledTimes(2);
+			await invalidate(['loans']);
+			expect(read).toHaveBeenCalledTimes(3);
+		});
+
+		it('takes one tag as it takes a list', async () => {
+			const read = vi.fn(async () => 1n);
+			const { value } = forAccount(read, { every: Infinity, invalidatedBy: 'legacy' });
+			shown(value);
+			await tick();
+
+			await invalidate(['loans']);
+			expect(read).toHaveBeenCalledTimes(1);
+			await invalidate(['legacy']);
+			expect(read).toHaveBeenCalledTimes(2);
+		});
+
+		it('is read again when what changed is not known', async () => {
+			const read = vi.fn(async () => 1n);
+			const { value } = forAccount(read, { every: Infinity, invalidatedBy: 'legacy' });
+			shown(value);
+			await tick();
+
+			await invalidate();
+
+			expect(read).toHaveBeenCalledTimes(2);
+		});
+
+		// One a transaction landed for while nothing showed it
+		it('is read as it comes to be shown after a transaction it did not see, however young', async () => {
+			const read = vi.fn(async () => 1n);
+			const { value } = forAccount(read, { every: SLOW_REFRESH_MS, invalidatedBy: 'legacy' });
+			shown(value);
+			await tick();
+			stops.splice(0).forEach((stop) => stop());
+			await tick();
+
+			await invalidate(['legacy']);
+			expect(read).toHaveBeenCalledTimes(1);
+			shown(value);
+			await tick();
+
+			expect(read).toHaveBeenCalledTimes(2);
+		});
+
+		// A list of names an API serves: no transaction changes it
+		it('is read again after no transaction with an empty list, known or not', async () => {
+			const read = vi.fn(async () => 1n);
+			const { value } = forAccount(read, { every: Infinity, invalidatedBy: [] });
+			shown(value);
+			await tick();
+
+			await invalidate(['loans', 'stake', 'legacy']);
+			await invalidate();
+
+			expect(read).toHaveBeenCalledTimes(1);
+		});
+
+		it('is read again no more once nothing shows it', async () => {
+			const read = vi.fn(async () => 1n);
+			const { value } = forAccount(read, { every: Infinity, invalidatedBy: 'legacy' });
+			shown(value);
+			await tick();
+			stops.splice(0).forEach((stop) => stop());
+			await tick();
+
+			await invalidate(['legacy']);
+
+			expect(read).toHaveBeenCalledTimes(1);
+		});
 	});
 
 	// Two readers that make the same call, each behind a value: the page that

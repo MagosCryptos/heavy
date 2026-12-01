@@ -1,43 +1,37 @@
-// What a transaction changed, and who has to read it again. A flow names the
-// kinds of data it changes (its `invalidates`, in defineFlow); whatever holds
-// that kind of data registers a refresh for it, and `invalidate` runs them,
-// so no page lists the refreshes of the flows it starts, and none can leave
+// What a transaction changed, and who has to read it again. Whatever sends a
+// transaction says so once it lands (`invalidate`), with the kinds of data it
+// changed, in the app's own words (tags). Every value shown is read again,
+// unless it named the tags that change it (a read too costly to repeat after
+// each transaction): that one is read again only after one of them. So no
+// page lists the refreshes of the transactions it starts, and none can leave
 // the pre-transaction figure on screen by forgetting one.
 
 import { config } from './config.js';
 
-/** A kind of data that a transaction can change */
-export const DATA_TAGS = [
-	/** The wallet's token balances */
-	'balances',
-	/** The connected account's loans: their figures, and what they are owed */
-	'loans',
-	/** Figures of a whole branch: stability pool deposits, debt, TCR, trove counts */
-	'branches',
-	/** The account's stability pool deposits */
-	'earn',
-	/** The account's LQTY stake, its votes, and the rewards and bribes it can claim */
-	'stake',
-	/** The account's sBOLD position and the vault's figures */
-	'sbold',
-	/** The account's positions on V2-Legacy */
-	'legacy',
-	/**
-	 * The terms a quote-bound step is built from: the leverage forms' swap
-	 * quotes, the redemption's simulation, a shut-down branch's redeemable
-	 * troves. No flow of the app changes them: the market does, and a step
-	 * built from them that reverts in its simulation says it has. What holds
-	 * them is a `quoteBound` Web3Value, which drops them at once, so the
-	 * modal's "Start again" finds fresh ones
-	 */
-	'quotes'
-] as const;
+/**
+ * Where the app says what its tags are, by declaring them on this interface
+ * from a file of its own:
+ *
+ *     declare module '#lib/query/index.js' {
+ *       interface Register { tag: 'balances' | 'loans' | 'stake' }
+ *     }
+ *
+ * Every tag is then checked against them, where it is named and where it is
+ * invalidated. The layer names none itself.
+ */
+export interface Register {}
 
-export type DataTag = (typeof DATA_TAGS)[number];
+/** A kind of data, in the app's own words (Register); any string until the app has said which */
+export type Tag = Register extends { tag: infer Named extends string } ? Named : string;
 
 type Hook = () => unknown;
 
-const refreshers = new Map<DataTag, Set<Hook>>();
+// Read again after any transaction: what named no tag
+const afterAny = new Set<Hook>();
+// Read again after a transaction that changes the tag
+const afterTagged = new Map<Tag, Set<Hook>>();
+// Dropped when the tag's terms no longer hold
+const whenDropped = new Map<Tag, Set<Hook>>();
 
 // How many invalidations have begun. A read that began at a lower count
 // began before a transaction landed, and can't show what it changed
@@ -51,37 +45,77 @@ export function invalidationCount(): number {
 	return invalidations;
 }
 
-/**
- * Read again when any of `tags` is invalidated. Whatever shows the data
- * registers while it does (a component, in an `$effect`), so what nobody is
- * looking at is not read. Returns the unregister.
- */
-export function onInvalidate(tags: DataTag | readonly DataTag[], refresh: Hook): () => void {
-	const list = typeof tags === 'string' ? [tags] : tags;
-	for (const tag of list) {
-		const hooks = refreshers.get(tag) ?? new Set<Hook>();
-		hooks.add(refresh);
-		refreshers.set(tag, hooks);
+function register(hooks: Map<Tag, Set<Hook>>, tags: readonly Tag[], hook: Hook): () => void {
+	for (const tag of tags) {
+		const under = hooks.get(tag) ?? new Set<Hook>();
+		under.add(hook);
+		hooks.set(tag, under);
 	}
 	return () => {
-		for (const tag of list) refreshers.get(tag)?.delete(refresh);
+		for (const tag of tags) hooks.get(tag)?.delete(hook);
 	};
 }
 
 /**
- * Run every refresh registered under `tags`, once the invalidation is
- * counted (`invalidationCount`). Resolves when they have all settled; never
- * rejects, since the transaction has landed and a refresh that fails must
- * not look like a failed transaction.
+ * Read again when any of `tags` is invalidated, or, with none named
+ * (undefined), at every invalidation; an empty list is read again at none.
+ * Whatever shows the data registers while it does, so what nobody is looking
+ * at is not read. Returns the unregister.
  */
-export async function invalidate(tags: readonly DataTag[]): Promise<void> {
+export function onInvalidate(tags: Tag | readonly Tag[] | undefined, refresh: Hook): () => void {
+	if (tags === undefined) {
+		afterAny.add(refresh);
+		return () => void afterAny.delete(refresh);
+	}
+	return register(afterTagged, typeof tags === 'string' ? [tags] : tags, refresh);
+}
+
+/**
+ * A transaction landed that changed `tags`: runs every refresh registered
+ * under one of them, and every one registered under none, once the
+ * invalidation is counted (`invalidationCount`). With no tags given, what
+ * changed is not known (a transaction sent from elsewhere landed), and every
+ * refresh runs. Resolves when they have all settled; never rejects, since
+ * the transaction has landed and a refresh that fails must not look like a
+ * failed transaction.
+ */
+export async function invalidate(tags?: readonly Tag[]): Promise<void> {
 	// First, so each refresh below sees every read in progress as begun before
 	invalidations++;
+	const named = tags ?? [...afterTagged.keys()];
 	// One hook registered under two of the tags runs once
-	const hooks = new Set(tags.flatMap((tag) => [...(refreshers.get(tag) ?? [])]));
+	const hooks = new Set([
+		...afterAny,
+		...named.flatMap((tag) => [...(afterTagged.get(tag) ?? [])])
+	]);
 	const settled = await Promise.allSettled([...hooks].map(async (refresh) => refresh()));
 	for (const result of settled) {
 		if (result.status === 'rejected')
-			config.onError('Failed to refresh after a flow:', result.reason);
+			config.onError('Failed to refresh after a transaction:', result.reason);
+	}
+}
+
+/**
+ * Drop what it holds when `tag` is dropped (`drop`), while it is shown.
+ * Returns the unregister.
+ */
+export function onDrop(tag: Tag, forget: Hook): () => void {
+	return register(whenDropped, [tag], forget);
+}
+
+/**
+ * What is held under `tags` no longer holds, though no transaction changed
+ * it: a quote the market has moved away from. Every value that named one of
+ * them (`droppedBy`) shows nothing from now and is read again; the rest are
+ * left as they are. Nothing is waited for.
+ */
+export function drop(tags: readonly Tag[]): void {
+	const hooks = new Set(tags.flatMap((tag) => [...(whenDropped.get(tag) ?? [])]));
+	for (const forget of hooks) {
+		try {
+			forget();
+		} catch (error) {
+			config.onError('Failed to drop a value:', error);
+		}
 	}
 }

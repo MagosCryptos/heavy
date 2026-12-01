@@ -55,16 +55,19 @@ class ProtocolStatsStore {
 	// that failed, or none configured, left the dashboard's debt and trove
 	// counts "—" with the chain answering.
 	// The brackets are read as a page comes to show them, unless they were
-	// within five blocks, and again after a transaction;
+	// within five blocks, and again after a transaction that changes a
+	// branch's figures;
 	// the figures every five blocks while shown (no form acts on them), and
 	// after any transaction
 	#brackets = new Web3Value({
 		label: 'read the interest-rate brackets',
 		read: readInterestRateBrackets,
 		of: () => [],
-		// The subgraph's, page by page: no period of its own
+		// The subgraph's, page by page: no period of its own, and not read
+		// again after a transaction that leaves the branches as they were
 		every: Infinity,
-		freshFor: SLOW_REFRESH_MS
+		freshFor: SLOW_REFRESH_MS,
+		invalidatedBy: 'branches'
 	});
 	// Summing the brackets' debt instead left out the interest accrued since
 	// each trove last changed

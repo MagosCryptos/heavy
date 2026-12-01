@@ -14,4 +14,6 @@ export { everyBlock } from './blockClock.js';
 export { chainMoved, sharedRequest } from './calls.js';
 export { getBalance, readContract, readContracts, simulateRead } from './chain.js';
 export { configure } from './config.js';
-export { DATA_TAGS, invalidate, type DataTag } from './invalidation.js';
+export { drop, invalidate } from './invalidation.js';
+// A star, so that the app's `declare module` of this file reaches `Register`
+export type * from './invalidation.js';

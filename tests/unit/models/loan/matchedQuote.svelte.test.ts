@@ -4,7 +4,7 @@ import { leaveModels, showModel } from '../../../mocks/show.svelte.js';
 import { MatchedQuote } from '#lib/models/loan/matchedQuote.svelte.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
-import { invalidate } from '#lib/query/invalidation.js';
+import { drop } from '#lib/query/invalidation.js';
 import { BLOCK_TIME_MS, INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 
 /**
@@ -289,7 +289,7 @@ describe('MatchedQuote', () => {
 			const fresh = deferred<{ bold: bigint }>();
 			take.mockReturnValueOnce(fresh.promise);
 
-			await invalidate(['quotes']);
+			drop(['quotes']);
 			expect(quote.current).toBe(null);
 			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 			expect(take).toHaveBeenCalledTimes(2);
@@ -308,7 +308,7 @@ describe('MatchedQuote', () => {
 			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 			take.mockRejectedValueOnce(new Error('rpc down'));
 
-			await invalidate(['quotes']);
+			drop(['quotes']);
 			await vi.advanceTimersByTimeAsync(0);
 
 			expect(quote.current).toBe(null);

@@ -38,8 +38,10 @@ export function walletClaimableBribes(): Web3Value<ClaimableBribe[]> {
 	return new Web3Value({
 		label: 'load claimable bribes',
 		forgetUnshown: true,
-		// Too many reads for each block: as it comes to be shown, and after a transaction
+		// Too many reads for each block, or for every transaction: as it comes
+		// to be shown, and after a transaction that changes the stake
 		every: Infinity,
+		invalidatedBy: 'stake',
 		readWith: scan,
 		of: () => {
 			const account = wallet.address;

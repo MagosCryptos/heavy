@@ -270,6 +270,19 @@ describe('legacy store', () => {
 			expect(legacy.hasAny).toBe(false);
 		});
 
+		// The read walks every legacy branch
+		it('reads nothing after a transaction that leaves Legacy as it was', async () => {
+			readLegacyPositions.mockResolvedValue(positions(5n));
+			connect(A);
+			shown();
+			await settled();
+			readLegacyPositions.mockClear();
+
+			await invalidate(['loans', 'balances', 'earn', 'stake']);
+
+			expect(readLegacyPositions).not.toHaveBeenCalled();
+		});
+
 		it('reads again after a read that failed', async () => {
 			vi.spyOn(console, 'error').mockImplementation(() => {});
 			readLegacyPositions.mockRejectedValue(new Error('rpc down'));

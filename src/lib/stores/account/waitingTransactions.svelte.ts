@@ -6,7 +6,7 @@
 // while some are waiting.
 
 import { readWaitingTransactionCount } from '#lib/internals/web3/index.js';
-import { DATA_TAGS, invalidate, Web3Value } from '#lib/query/index.js';
+import { invalidate, Web3Value } from '#lib/query/index.js';
 import type { Address } from '#lib/types/index.js';
 import { wallet } from './wallet.svelte.js';
 
@@ -23,7 +23,7 @@ async function countWaiting(account: Address) {
 	const waiting = await readWaitingTransactionCount(account);
 	const before = lastCount.get(account.toLowerCase());
 	lastCount.set(account.toLowerCase(), waiting);
-	if (before !== undefined && before > 0 && waiting === 0) void invalidate(DATA_TAGS);
+	if (before !== undefined && before > 0 && waiting === 0) void invalidate();
 	return waiting;
 }
 

@@ -13,4 +13,12 @@ declare global {
 	}
 }
 
+// The app's words for the kinds of data a transaction changes, told to the
+// query layer, which names none of its own (query/invalidation.ts)
+declare module '#lib/query/index.js' {
+	interface Register {
+		tag: import('#lib/types/index.js').DataTag;
+	}
+}
+
 export {};

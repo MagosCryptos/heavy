@@ -73,18 +73,21 @@ const NO_VOTE_TOTALS: Record<Address, InitiativeVoteTotals> = {};
 const NO_BRIBES: Record<Address, InitiativeBribe> = {};
 
 class GovernanceStore {
-	// What each read holds. Each is a Web3Value, read while a page shows it and
-	// after a transaction that changes the stake. Those read for something
-	// name it in their key: the account, or the initiatives listed. So a read
-	// that lands for something no longer shown stays under its own key and is
-	// never this one's, and the ones read for the initiatives wait for the
-	// list, with no order of reads written here.
+	// What each read holds. Each is a Web3Value, read while a page shows it:
+	// the chain's once a block and after any transaction, the subgraph's and
+	// the API's as a page comes to show them and after a transaction that
+	// changes the stake. Those read for something are called with it: the
+	// account, or the initiatives listed. So a read that lands for something
+	// no longer shown stays its own and is never this one's, and the ones read
+	// for the initiatives wait for the list, with no order of reads written here.
 	#initiatives = new Web3Value({
 		label: 'fetch initiatives',
 		read: readVisibleInitiatives,
 		of: () => [wallet.address ?? null],
-		// The subgraph's and the API's: as a page comes to show them, and after a transaction
-		every: Infinity
+		// The subgraph's and the API's: as a page comes to show them, and after
+		// a transaction that changes the stake
+		every: Infinity,
+		invalidatedBy: 'stake'
 	});
 	#states = new Web3Value({
 		label: 'fetch initiative states',
@@ -111,8 +114,8 @@ class GovernanceStore {
 	});
 	// The epoch's state, read once a block. A new epoch: the values read from
 	// the chain follow it by themselves, and what is read from the subgraph is
-	// read again as after a transaction (the initiatives, all staked LQTY, what
-	// the account can claim). The turn is told by the epoch read last, kept
+	// read again as after a transaction that changes the stake (the
+	// initiatives, all staked LQTY, what the account can claim). The turn is told by the epoch read last, kept
 	// here, not by the value held: the read that tells it is replaced by the
 	// one it asks for, which would tell it again without end
 	#epochRead: bigint | undefined;
@@ -136,7 +139,9 @@ class GovernanceStore {
 		readWith: async ({ previous }: ReaderContext<{ lqty: bigint; offset: bigint } | null>) =>
 			(await fetchTotalStake()) ?? previous,
 		of: () => [],
-		every: Infinity
+		// The subgraph's: after a transaction that changes the stake
+		every: Infinity,
+		invalidatedBy: 'stake'
 	});
 	// The connected account's stake and votes, asked about the initiatives
 	// listed: read once the list has landed, or failed (then about none, so

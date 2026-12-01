@@ -20,6 +20,7 @@ global.fetch = mockFetch;
 
 // Import after mocks
 import { liquityStats, readLiquityStats } from '#lib/stores/protocol/liquityStats.svelte.js';
+import { invalidate } from '#lib/query/invalidation.js';
 import { emptyRead } from '../mocks/queryCache.js';
 import { retryDelay, SLOW_REFRESH_MS } from '#lib/utils/timing.js';
 import { settled } from '../mocks/settled.js';
@@ -351,6 +352,20 @@ describe('LiquityStats Store', () => {
 			watch();
 			await settled();
 			expect(mockFetch).toHaveBeenCalledTimes(2);
+		});
+
+		// The API's file is written on the service's own schedule: a
+		// transaction of the app's is not in it by the time it lands
+		it('does not fetch again after a transaction, whatever it changed', async () => {
+			mockFetch.mockResolvedValue(ok());
+			watch();
+			await settled();
+			expect(liquityStats.isLoaded).toBe(true);
+
+			await invalidate(['earn', 'branches', 'sbold']);
+			await invalidate();
+
+			expect(mockFetch).toHaveBeenCalledTimes(1);
 		});
 
 		// On the schedule a retried read keeps (utils/timing.ts), not

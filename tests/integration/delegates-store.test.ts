@@ -328,6 +328,25 @@ describe('DelegatesStore Integration', () => {
 			}
 		});
 
+		// A list of names: no transaction changes it
+		it('does not fetch the list again after a transaction, whatever it changed', async () => {
+			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
+			mockFetch.mockResolvedValue({
+				ok: true,
+				json: () => Promise.resolve(mockKnownDelegatesData)
+			});
+			const delegates = await load();
+			await showList(delegates);
+			await settled();
+			expect(delegates.knownDelegates).not.toBeNull();
+			const { invalidate } = await import('#lib/query/invalidation.js');
+
+			await invalidate(['loans', 'branches']);
+			await invalidate();
+
+			expect(mockFetch).toHaveBeenCalledTimes(1);
+		});
+
 		it('reads nothing as the picker opens again once the list is held', async () => {
 			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
 			mockFetch.mockResolvedValueOnce({

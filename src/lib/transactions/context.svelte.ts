@@ -10,7 +10,7 @@ import {
 	noteMinedTransaction
 } from '#lib/internals/web3/index.js';
 import { wallet, waitingTransactions } from '#lib/stores/index.js';
-import type { Address } from '#lib/types/index.js';
+import type { Address, DataTag } from '#lib/types/index.js';
 import type {
 	TxFlowState,
 	TxFlowDefinition,
@@ -24,7 +24,7 @@ import { isSimulationRevert, noteMinedBlock } from './write.js';
 import { describeTxError, QuoteMovedError } from './errors.js';
 import { awaitMined, isReceiptWaitFailure, judgeReplacement } from './mining.js';
 import { reconcileStoredHash, judgeSafeExecution } from './stepResume.js';
-import { DATA_TAGS, chainMoved, everyBlock, invalidate, type DataTag } from '#lib/query/index.js';
+import { chainMoved, drop, everyBlock, invalidate } from '#lib/query/index.js';
 import { flowTitle } from './defineFlow.js';
 
 // Svelte 5 runes-based transaction context store
@@ -297,8 +297,8 @@ class TxContextStore {
 		flow.error =
 			'The transaction this one was waiting behind has been mined. Start again, so this one is built from what it changed.';
 		// What they changed is out of date wherever it is shown, the form behind
-		// the modal included
-		void invalidate(DATA_TAGS);
+		// the modal included, and the app can't tell what that was: everything
+		void invalidate();
 		this.#settleGate(false);
 	}
 
@@ -374,7 +374,7 @@ class TxContextStore {
 						' This step was built from a quote taken when you started. Start again for a fresh one.';
 					// The form behind the modal still holds that quote, which would
 					// be sent again: drop it, and take a fresh one while the error shows
-					void invalidate(['quotes']);
+					drop(['quotes']);
 				}
 
 				// Mark step as error. Its transaction may still be waiting to be

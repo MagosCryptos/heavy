@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { invalidate } from '#lib/query/invalidation.js';
 import { showModel } from '../../../mocks/show.svelte.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
@@ -34,6 +35,17 @@ describe('airdropVaultList', () => {
 		expect(vaults.current).toEqual([{ name: 'A vault' }]);
 
 		await tick(3 * BLOCK_TIME_MS);
+
+		expect(source.fetchAirdropVaults).toHaveBeenCalledTimes(1);
+	});
+
+	// No transaction changes a list of partner vaults
+	it('does not fetch the list again after a transaction, whatever it changed', async () => {
+		create();
+		await tick();
+
+		await invalidate(['earn', 'balances', 'branches']);
+		await invalidate();
 
 		expect(source.fetchAirdropVaults).toHaveBeenCalledTimes(1);
 	});

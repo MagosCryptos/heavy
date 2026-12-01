@@ -43,7 +43,7 @@ vi.mock('#lib/internals/redemption/redeemableTroves.js', () => ({
 }));
 
 const { UrgentRedemption } = await import('#lib/models/redeem/urgentRedemption.svelte.js');
-const { invalidate } = await import('#lib/query/index.js');
+const { drop } = await import('#lib/query/index.js');
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -190,7 +190,7 @@ describe('UrgentRedemption', () => {
 		let fresh!: (troves: unknown) => void;
 		fetchTroves.mockImplementation(() => new Promise((resolve) => (fresh = resolve)));
 
-		await invalidate(['quotes']);
+		drop(['quotes']);
 		flushSync();
 		expect(urgent.troves).toEqual([]);
 		expect(urgent.request(ACCOUNT)).toBeNull();

@@ -23,7 +23,7 @@ vi.mock('#lib/internals/redemption/redeemableTroves.js', () => ({
 }));
 
 const { RedeemForm } = await import('#lib/models/redeem/redeemForm.svelte.js');
-const { invalidate } = await import('#lib/query/index.js');
+const { drop } = await import('#lib/query/index.js');
 
 async function create() {
 	// What the page shows: the simulation, and whether it may be sent
@@ -112,7 +112,7 @@ describe('RedeemForm', () => {
 		let fresh!: (value: unknown) => void;
 		simulateRedemption.mockImplementation(() => new Promise((resolve) => (fresh = resolve)));
 
-		await invalidate(['quotes']);
+		drop(['quotes']);
 		flushSync();
 		expect(form.simulation).toBeNull();
 		expect(form.request(ACCOUNT)).toBeNull();

@@ -3,6 +3,38 @@ import type { Address } from 'viem';
 export type { Address };
 
 export type BranchId = 0 | 1 | 2;
+
+/**
+ * A kind of data, in the words the query layer is told (`src/app.d.ts`). A
+ * flow names the ones its transactions change (`invalidates`), and a value
+ * too costly to read again after every transaction names the ones that
+ * change it (`invalidatedBy`); every other value is read again after any.
+ */
+export type DataTag =
+	/** The wallet's token balances */
+	| 'balances'
+	/** The connected account's loans: their figures, and what they are owed */
+	| 'loans'
+	/** Figures of a whole branch: stability pool deposits, debt, TCR, trove counts */
+	| 'branches'
+	/** The account's stability pool deposits */
+	| 'earn'
+	/** The account's LQTY stake, its votes, and the rewards and bribes it can claim */
+	| 'stake'
+	/** The account's sBOLD position and the vault's figures */
+	| 'sbold'
+	/** The account's positions on V2-Legacy */
+	| 'legacy'
+	/**
+	 * The terms a quote-bound step is built from: the leverage forms' swap
+	 * quotes, the redemption's simulation, a shut-down branch's redeemable
+	 * troves. No flow of the app changes them: the market does, and a step
+	 * built from them that reverts in its simulation says it has. `txContext`
+	 * drops them then (`drop`), and what holds them (`droppedBy: 'quotes'`)
+	 * shows none until fresh ones land, so the modal's "Start again" finds
+	 * fresh ones
+	 */
+	| 'quotes';
 export type CollateralSymbol = 'ETH' | 'WSTETH' | 'RETH';
 
 export interface Branch {

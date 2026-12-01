@@ -64,9 +64,10 @@ class TrovesStore {
 		label: 'fetch troves',
 		read: (borrower: Address) => this.#list(borrower),
 		of: () => (wallet.address ? [wallet.address] : null),
-		// Listed as a page comes to show the loans, and after a transaction: the
-		// subgraph's, and when it fails a walk of the chain
-		every: Infinity
+		// Listed as a page comes to show the loans, and after a transaction
+		// that changes them: the subgraph's, and when it fails a walk of the chain
+		every: Infinity,
+		invalidatedBy: 'loans'
 	});
 
 	// Loans the subgraph answered without, found on the chain (troves/
@@ -85,7 +86,8 @@ class TrovesStore {
 		},
 		of: () => (wallet.address ? [wallet.address] : null),
 		// A walk of the chain: with the listing, not each block
-		every: Infinity
+		every: Infinity,
+		invalidatedBy: 'loans'
 	});
 
 	// What the chain says about each open trove listed, keyed

@@ -4,7 +4,7 @@
 // registry when it is called, so it reaches the one the mounted page registered
 // with (the route tests reset the modules before each test).
 
-import type { DataTag } from '#lib/query/invalidation.js';
+import type { DataTag } from '#lib/types/index.js';
 
 type StartFlowCall = readonly [
 	request: { flowId: string },

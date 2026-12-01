@@ -1,9 +1,8 @@
 // Transaction flow types for Web3 operations
 
-import type { Address, BranchId, InitiativeAllocation } from '#lib/types/index.js';
+import type { Address, BranchId, DataTag, InitiativeAllocation } from '#lib/types/index.js';
 import type { Path } from '$app/types';
 import type { LegacyBranchId } from '../../config/legacy.js';
-import { type DataTag } from '#lib/query/index.js';
 
 // Step status in a transaction flow
 export type TxStepStatus = 'idle' | 'pending' | 'confirming' | 'success' | 'error';

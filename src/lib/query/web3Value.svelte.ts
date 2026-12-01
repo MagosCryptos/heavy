@@ -19,7 +19,7 @@ import {
 	type QueryKey,
 	type ReadContext
 } from './cache.svelte.js';
-import { DATA_TAGS, invalidationCount, onInvalidate, type DataTag } from './invalidation.js';
+import { invalidationCount, onDrop, onInvalidate, type Tag } from './invalidation.js';
 import { everyBlock } from './blockClock.js';
 import { chainMoved } from './calls.js';
 import { config } from './config.js';
@@ -35,10 +35,6 @@ export interface KeyedRead<T> {
 	key: QueryKey;
 	read: (previous: NoInfer<T> | null, context: ReadContext) => Promise<T>;
 }
-
-// Every transaction of the app's: a value made from a reader is read again
-// after any of them. `quotes` is no transaction (invalidation.ts)
-const ANY_TRANSACTION = DATA_TAGS.filter((tag) => tag !== 'quotes');
 
 /**
  * What a value alone can hand the reader it is made from (`readWith`): the
@@ -100,12 +96,15 @@ export interface Web3ValueOptions<T, Args extends readonly unknown[] = readonly 
 	 */
 	freshFor?: number;
 	/**
-	 * Read again when a transaction changes any of these kinds of data
-	 * (invalidation.ts), while it is shown; one that lands while it is not is
-	 * read as it comes to be shown again. The value stays until the new one
-	 * lands.
+	 * For a read too costly to repeat after every transaction (a walk of the
+	 * chain, a request to the subgraph or an API): the kinds of data whose
+	 * change reads it again (invalidation.ts), and no other transaction does.
+	 * An empty list: none does. Left out, it is read again after any
+	 * transaction, which no value can get wrong. Either way while it is shown;
+	 * a transaction that lands while it is not is read as it comes to be shown
+	 * again, and the value stays until the new one lands.
 	 */
-	invalidatedBy?: DataTag | readonly DataTag[];
+	invalidatedBy?: Tag | readonly Tag[];
 	/**
 	 * For a value that is acted on and must not be older than the chain: a
 	 * failed read leaves `current` (and `updatedAt`) null until a read lands,
@@ -135,13 +134,13 @@ export interface Web3ValueOptions<T, Args extends readonly unknown[] = readonly 
 	 */
 	keepWhileLoading?: boolean;
 	/**
-	 * Its value is the terms a quote-bound step is built from (a swap quote, a
-	 * redemption's simulation). When such a step reverts in its simulation,
-	 * txContext invalidates `quotes`: the value is dropped at once and read
-	 * again, where `invalidatedBy` keeps it until the new one lands, so Start
-	 * again never hands the same terms back.
+	 * Its value is terms that are acted on and can stop holding with no
+	 * transaction landed (a swap quote the market moved away from). When the
+	 * app drops the tag (`drop`), the value is dropped at once and read again,
+	 * where a transaction keeps it until the new one lands, so whoever acts
+	 * next is never handed the same terms.
 	 */
-	quoteBound?: boolean;
+	droppedBy?: Tag;
 }
 
 /**
@@ -393,8 +392,8 @@ export class Web3Value<T, Args extends readonly unknown[] = any> implements Hold
 		return untrack(() => (this.#waiting ? Promise.resolve() : this.#read()));
 	}
 
-	// The terms it holds reverted: shown no more, not even until fresh ones
-	// land, which nobody waits for (txContext doesn't)
+	// The terms it holds no longer hold: shown no more, not even until fresh
+	// ones land, which nobody waits for
 	#dropTerms() {
 		untrack(() => this.#entry)?.reset();
 		this.refresh();
@@ -417,9 +416,8 @@ export class Web3Value<T, Args extends readonly unknown[] = any> implements Hold
 	// Shown from now until the stop it returns: read at its period and after a
 	// transaction that changes it, and the key it holds is left at the end
 	#show(): () => void {
-		const { forgetUnshown = false, debounce, quoteBound } = this.#options;
+		const { forgetUnshown = false, debounce, droppedBy, invalidatedBy } = this.#options;
 		const every = this.#every;
-		const invalidatedBy = this.#fromReader ? ANY_TRANSACTION : this.#options.invalidatedBy;
 		if (debounce) this.#asked = null;
 		const tick = () => void this.#bringUpToDate();
 		const stopPolling =
@@ -428,16 +426,19 @@ export class Web3Value<T, Args extends readonly unknown[] = any> implements Hold
 				: every === config.blockTimeMs
 					? everyBlock(tick)
 					: poll(tick, every);
+		// A value made from a `source` says what reads it again, or nothing does
 		const stopInvalidation =
-			invalidatedBy && onInvalidate(invalidatedBy, () => this.#bringUpToDate());
-		const stopQuotes = quoteBound && onInvalidate('quotes', () => this.#dropTerms());
+			this.#fromReader || invalidatedBy !== undefined
+				? onInvalidate(invalidatedBy, () => this.#bringUpToDate())
+				: undefined;
+		const stopDrops = droppedBy !== undefined && onDrop(droppedBy, () => this.#dropTerms());
 		return () => {
 			clearTimeout(this.#wait);
 			this.#held?.leave(this, forgetUnshown);
 			this.#held = null;
 			stopPolling?.();
 			stopInvalidation?.();
-			if (stopQuotes) stopQuotes();
+			if (stopDrops) stopDrops();
 			this.#asked = undefined;
 		};
 	}
