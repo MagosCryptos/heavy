@@ -1,6 +1,6 @@
 <script lang="ts" module>
 	import { createContext } from 'svelte';
-	import type { LoanContext } from '#lib/models/loan/loanView.js';
+	import type { LoanContext } from '#lib/state/models/loan/loanView.js';
 
 	// What the tabs read of the loan: getLoanContext throws outside the layout
 	export const [getLoanContext, setLoanContext] = createContext<LoanContext>();
@@ -23,10 +23,13 @@
 	import { Amount, RiskBadge, StalePriceNote, TokenAmount } from '#lib/components/display/index.js';
 	import { ChainListedLoans } from '#lib/components/loans/index.js';
 	import { troves, wallet } from '#lib/state/index.js';
-	import { LoanScreen } from '#lib/models/loan/loanScreen.svelte.js';
-	import { namesLoanByTrove } from '#lib/models/loan/loanRoute.js';
+	import { LoanScreen } from '#lib/state/models/loan/loanScreen.svelte.js';
+	import { namesLoanByTrove } from '#lib/state/models/loan/loanRoute.js';
 	import { txContext, claimCollateralSurplusFlow, FlowAction } from '#lib/transactions/index.js';
-	import { getAddressExplorerUrl, getTroveNftExplorerUrl } from '#lib/models/facts/explorer.js';
+	import {
+		getAddressExplorerUrl,
+		getTroveNftExplorerUrl
+	} from '#lib/state/models/facts/explorer.js';
 	import { shortAddress } from '#lib/utils/format.js';
 	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 	import type { Snippet } from 'svelte';

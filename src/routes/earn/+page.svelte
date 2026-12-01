@@ -5,7 +5,7 @@
 	import { EarnPositionsError } from '#lib/components/earn/index.js';
 	import { TokenIcon } from '#lib/components/ui/index.js';
 	import { liquityStats, pools as poolsState, positions, sbold } from '#lib/state/index.js';
-	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/models/facts/deployment.js';
+	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/state/models/facts/deployment.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { formatTvl } from '#lib/utils/format.js';
 

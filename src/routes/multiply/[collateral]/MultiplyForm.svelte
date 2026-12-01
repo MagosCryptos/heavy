@@ -20,27 +20,27 @@
 		openLeverageFlow,
 		type OpenLeverageRequest
 	} from '#lib/transactions/index.js';
-	import { predictedUpfrontFee } from '#lib/models/loan/upfrontFee.svelte.js';
+	import { predictedUpfrontFee } from '#lib/state/models/loan/upfrontFee.svelte.js';
 	import { toFloat } from '#lib/utils/decimal.js';
-	import { BRANCHES } from '#lib/models/facts/deployment.js';
-	import { findBranch } from '#lib/models/facts/deployment.js';
-	import { CollateralDeposit, RateChoice } from '#lib/models/loan/openLoan.svelte.js';
+	import { BRANCHES } from '#lib/state/models/facts/deployment.js';
+	import { findBranch } from '#lib/state/models/facts/deployment.js';
+	import { CollateralDeposit, RateChoice } from '#lib/state/models/loan/openLoan.svelte.js';
 	import { formatNumber } from '#lib/utils/format.js';
 	import {
 		leverageLimits,
 		liquidationPriceAtLeverage,
 		snapLeverage
-	} from '#lib/models/loan/leverage.js';
-	import { assessPosition, ccrRestrictionFor } from '#lib/models/loan/positionAssessment.js';
+	} from '#lib/state/models/loan/leverage.js';
+	import { assessPosition, ccrRestrictionFor } from '#lib/state/models/loan/positionAssessment.js';
 	import {
 		meetsMinDebt,
 		isBelowBatchFloor,
 		batchCollateralRatioMessage,
 		isPastLiquidation,
 		riskAllowsSubmit
-	} from '#lib/models/loan/positionChecks.js';
-	import { GAS_DEPOSIT_MESSAGE } from '#lib/models/account/balanceChecks.js';
-	import { openLeverageQuote } from '#lib/models/loan/leverageQuotes.js';
+	} from '#lib/state/models/loan/positionChecks.js';
+	import { GAS_DEPOSIT_MESSAGE } from '#lib/state/models/account/balanceChecks.js';
+	import { openLeverageQuote } from '#lib/state/models/loan/leverageQuotes.js';
 	import { parseEther, maxUint256 } from 'viem';
 
 	const collateralParam = $derived(page.params.collateral?.toUpperCase() ?? 'ETH');

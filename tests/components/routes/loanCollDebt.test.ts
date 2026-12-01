@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Loan } from '#lib/types/index.js';
-import type { LoanView } from '#lib/models/loan/loanView.js';
+import type { LoanView } from '#lib/state/models/loan/loanView.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
 import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';

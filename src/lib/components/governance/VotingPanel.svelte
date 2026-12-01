@@ -9,7 +9,7 @@
 		allocateVotingPowerFlow,
 		type AllocateVotingPowerRequest
 	} from '#lib/transactions/index.js';
-	import { VotingForm, FULL_STAKE_BPS } from '#lib/models/governance/votingForm.svelte.js';
+	import { VotingForm, FULL_STAKE_BPS } from '#lib/state/models/governance/votingForm.svelte.js';
 	import StakeStateError from '../stake/StakeStateError.svelte';
 	import EpochTimer from './EpochTimer.svelte';
 	import InitiativeRow from './InitiativeRow.svelte';

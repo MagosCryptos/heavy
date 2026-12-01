@@ -16,14 +16,14 @@
 		liquityStats,
 		sbold
 	} from '#lib/state/index.js';
-	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/models/facts/deployment.js';
+	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/state/models/facts/deployment.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
-	import { buildLoanView } from '#lib/models/loan/loanView.js';
+	import { buildLoanView } from '#lib/state/models/loan/loanView.js';
 	import { formatNumber, formatTvl, formatCompact } from '#lib/utils/format.js';
-	import { maxLtvLabel } from '#lib/models/loan/positionAssessment.js';
-	import { findBranch } from '#lib/models/facts/deployment.js';
+	import { maxLtvLabel } from '#lib/state/models/loan/positionAssessment.js';
+	import { findBranch } from '#lib/state/models/facts/deployment.js';
 	import { httpsUrl } from '#lib/utils/safeUrl.js';
-	import { airdropVaultList } from '#lib/models/earn/airdropVaults.svelte.js';
+	import { airdropVaultList } from '#lib/state/models/earn/airdropVaults.svelte.js';
 
 	const showSbold = isSboldEnabled();
 	const showYbold = isYboldEnabled();

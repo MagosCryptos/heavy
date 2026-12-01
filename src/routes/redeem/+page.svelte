@@ -6,8 +6,8 @@
 	import { Button, TokenIcon, Alert, Slider } from '#lib/components/ui/index.js';
 	import { wallet, prices, shutdown } from '#lib/state/index.js';
 	import { txContext, FlowAction, redeemBoldFlow } from '#lib/transactions/index.js';
-	import { RedeemForm } from '#lib/models/redeem/redeemForm.svelte.js';
-	import { BRANCHES } from '#lib/models/facts/deployment.js';
+	import { RedeemForm } from '#lib/state/models/redeem/redeemForm.svelte.js';
+	import { BRANCHES } from '#lib/state/models/facts/deployment.js';
 	import { formatEther } from 'viem';
 	import { toFloat } from '#lib/utils/decimal.js';
 

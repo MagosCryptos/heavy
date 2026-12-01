@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { wallet } from '#lib/state/index.js';
-	import { getAddressExplorerUrl } from '#lib/models/facts/explorer.js';
+	import { getAddressExplorerUrl } from '#lib/state/models/facts/explorer.js';
 	import { CopiedNotice } from '#lib/components/ui/index.js';
 
 	// The connected address in the top bar opens this menu, so a click on the

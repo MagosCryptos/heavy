@@ -5,7 +5,7 @@
 	// liquidation price of the position as previewed.
 	import { parseDecimal, toFloat } from '#lib/utils/decimal.js';
 	import type { BranchId } from '#lib/types/index.js';
-	import { leverageAtLiquidationPrice } from '#lib/models/loan/leverage.js';
+	import { leverageAtLiquidationPrice } from '#lib/state/models/loan/leverage.js';
 
 	interface Props {
 		/** The previewed position's liquidation price; null without a price */

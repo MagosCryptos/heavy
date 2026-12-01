@@ -17,7 +17,7 @@
 		exceedsBalance,
 		insufficientBalanceMessage,
 		exceedsPositionMessage
-	} from '#lib/models/account/balanceChecks.js';
+	} from '#lib/state/models/account/balanceChecks.js';
 	import { formatEther } from 'viem';
 	import {
 		parseDecimal,

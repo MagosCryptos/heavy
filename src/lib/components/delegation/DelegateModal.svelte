@@ -4,7 +4,10 @@
 	import { delegates } from '#lib/state/index.js';
 	import { isAddress } from 'viem';
 	import { Web3Value } from '#lib/query/index.js';
-	import { readDelegateFigures, readDelegatesFigures } from '#lib/models/loan/delegateFigures.js';
+	import {
+		readDelegateFigures,
+		readDelegatesFigures
+	} from '#lib/state/models/loan/delegateFigures.js';
 	import DelegateBox from './DelegateBox.svelte';
 
 	interface Props {

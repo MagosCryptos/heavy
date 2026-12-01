@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { getAddress, parseEther } from 'viem';
 import type { BranchId, Delegate, Loan } from '#lib/types/index.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
-import type { LoanView } from '#lib/models/loan/loanView.js';
+import type { LoanView } from '#lib/state/models/loan/loanView.js';
 import type { StateMock } from '../../mocks/stateMock.js';
 
 /**

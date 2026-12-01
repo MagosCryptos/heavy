@@ -7,8 +7,8 @@
 	import { TroveSelectionTable } from '#lib/components/redemption/index.js';
 	import { wallet, prices, shutdown } from '#lib/state/index.js';
 	import { txContext, FlowAction, urgentRedemptionFlow } from '#lib/transactions/index.js';
-	import { UrgentRedemption } from '#lib/models/redeem/urgentRedemption.svelte.js';
-	import { isWethBranch } from '#lib/models/facts/deployment.js';
+	import { UrgentRedemption } from '#lib/state/models/redeem/urgentRedemption.svelte.js';
+	import { isWethBranch } from '#lib/state/models/facts/deployment.js';
 	import { formatEther } from 'viem';
 
 	// Display names per collateral symbol
