@@ -135,7 +135,7 @@ describe('shutdown redemption page', () => {
 			await submit(target);
 
 			// The wallet's BOLD is read again by the wallet state object
-			// (tests/unit/state/walletBalances.test.ts)
+			// (tests/unit/state/account/walletBalances.test.ts)
 			const urgent = await import('#lib/internals/redemption/redeemableTroves.js');
 			const reads = vi.mocked(urgent.fetchRedeemableTroves).mock.calls.length;
 			await landFlow(mockStartFlow.mock.calls[0]);

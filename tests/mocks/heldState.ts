@@ -10,7 +10,7 @@
 import type { pools, safetyMode, shutdown } from '#lib/state/index.js';
 import type { CollateralSymbol, LiquityStats } from '#lib/types/index.js';
 import { readLiquityStats } from '#lib/state/protocol/liquityStats.svelte.js';
-import { readPoolStats } from '#lib/state/protocol/pools.svelte.js';
+import { readPoolStats } from '#lib/state/earn/pools.svelte.js';
 import { readPrice } from '#lib/state/protocol/prices.svelte.js';
 import { readSafetyStatuses } from '#lib/state/protocol/safetyMode.svelte.js';
 import { readShutdownStatuses } from '#lib/state/protocol/shutdown.svelte.js';

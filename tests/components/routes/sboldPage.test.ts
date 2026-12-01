@@ -103,8 +103,8 @@ describe('sBOLD page', () => {
 				}) satisfies StateMock
 		);
 
-		vi.doMock('#lib/state/models/facts/deployment.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/state/models/facts/deployment.js')>()),
+		vi.doMock('#lib/state/deployment/deployment.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/state/deployment/deployment.js')>()),
 			isSboldEnabled: () => true
 		}));
 		vi.doMock('#lib/internals/sbold/vault.js', async (importOriginal) => ({
@@ -126,7 +126,7 @@ describe('sBOLD page', () => {
 
 	// A confirmed deposit spends BOLD: the page clears the amount. The vault
 	// and the position are the sbold state object's (sbold-state.test.ts), the
-	// balance the wallet's (tests/unit/state/walletBalances.test.ts).
+	// balance the wallet's (tests/unit/state/account/walletBalances.test.ts).
 	it(
 		'clears the amount once a deposit is confirmed',
 		async () => {

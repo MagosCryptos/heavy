@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { protocolStats } from '#lib/state/index.js';
-	import { redemptionRisk as redemptionRiskOf } from '#lib/state/models/loan/redemptionRisk.js';
+	import { redemptionRisk as redemptionRiskOf } from '#lib/state/loans/redemptionRisk.js';
 	import { parseRatePercent, toFloat } from '#lib/utils/decimal.js';
 	import { RiskBadge } from '#lib/components/display/index.js';
 	import { DelegateModal } from '#lib/components/delegation/index.js';

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Loan } from '#lib/types/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
-import type { LoanView } from '#lib/state/models/loan/loanView.js';
+import type { LoanView } from '#lib/state/loans/loanView.js';
 import type { StateMock } from '../../mocks/stateMock.js';
 
 /**

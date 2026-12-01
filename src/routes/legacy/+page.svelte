@@ -3,7 +3,7 @@
 	import { TokenAmount } from '#lib/components/display/index.js';
 	import { Alert, Button, LoadingSpinner, TokenIcon } from '#lib/components/ui/index.js';
 	import { wallet, legacy } from '#lib/state/index.js';
-	import { isLegacyCheckEnabled } from '#lib/state/models/facts/deployment.js';
+	import { isLegacyCheckEnabled } from '#lib/state/deployment/deployment.js';
 	import {
 		txContext,
 		FlowAction,

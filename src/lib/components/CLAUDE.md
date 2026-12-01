@@ -1,8 +1,8 @@
 # Components (`src/lib/components/`)
 
 - `ui/` - Base components (Button, Input, Modal, Tabs, Slider, etc.), and `CopiedNotice`, what a copy button says after a click (copied, for two seconds; a refused copy is logged and shows nothing). `Icon` draws every icon: a new inline `<svg>` elsewhere fails `tests/unit/architecture/icons.test.ts`
-- `forms/` - Form inputs (AmountInput, CollateralSelector, InterestRateField). The models behind the forms are in `src/lib/state/models/` (below)
-- `layout/` - App shell (AppShell, TopBar, BottomBar, Screen, WalletMenu, ConnectWalletButton, FramedNotice, which replaces the app inside another site's frame), the Data sources modal (DataSourcesModal), and the footer's About modal: the build, its data sources, the services that receive the wallet address, and every configured contract, with URLs shown and copied by origin only (`#lib/state/models/facts/environment.ts`), since they carry API keys
+- `forms/` - Form inputs (AmountInput, CollateralSelector, InterestRateField). The models behind the forms are in `src/lib/state/`, beside their topic's state object (`loans/`, `redeem/`, `governance/`)
+- `layout/` - App shell (AppShell, TopBar, BottomBar, Screen, WalletMenu, ConnectWalletButton, FramedNotice, which replaces the app inside another site's frame), the Data sources modal (DataSourcesModal), and the footer's About modal: the build, its data sources, the services that receive the wallet address, and every configured contract, with URLs shown and copied by origin only (`#lib/state/deployment/environment.ts`), since they carry API keys
 - `display/` - Data display (Amount, TokenAmount, PositionCard, RiskBadge). `StatCard` is the label-and-value card; it was drawn on three pages before
 - `transactions/` - Transaction UI (TxModal, TxStepList)
 - `governance/` - Voting components

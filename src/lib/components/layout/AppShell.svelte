@@ -19,7 +19,7 @@
 	import DataSourcesModal from './DataSourcesModal.svelte';
 	import AboutModal from './AboutModal.svelte';
 	import { chainHead, dataSources } from '#lib/state/index.js';
-	import { getBlockExplorerUrl } from '#lib/state/models/facts/explorer.js';
+	import { getBlockExplorerUrl } from '#lib/state/deployment/explorer.js';
 
 	interface Props {
 		children: Snippet;

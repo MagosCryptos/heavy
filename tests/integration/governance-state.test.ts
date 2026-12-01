@@ -115,7 +115,7 @@ const INITIATIVE_2 = '0x2222222222222222222222222222222222222222' as `0x${string
 const USER_ADDRESS = '0xUserAddress1234567890abcdef1234567890abcd' as `0x${string}`;
 const OTHER_USER_ADDRESS = '0xOtherUser1234567890abcdef1234567890abcd' as `0x${string}`;
 
-type Governance = (typeof import('#lib/state/account/governance.svelte.js'))['governance'];
+type Governance = (typeof import('#lib/state/governance/governance.svelte.js'))['governance'];
 
 // A test puts the state object in the state it needs by reading, as the app does:
 // a wallet connects, and a page shows the state object's fields, which is what reads
@@ -268,7 +268,7 @@ describe('governance', () => {
 
 	describe('initialization', () => {
 		it('starts with empty state', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			expect(governance.initiatives).toEqual([]);
 			expect(governance.initiativeStates).toEqual({});
@@ -279,13 +279,13 @@ describe('governance', () => {
 		});
 
 		it('has correct loading states initially', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			expect(governance.initiativesLoading).toBe(false);
 		});
 
 		it('has no errors initially', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			expect(governance.initiativesError).toBe(null);
 			expect(governance.statesError).toBe(null);
@@ -297,7 +297,7 @@ describe('governance', () => {
 		// The list had no guard: a slow fetch for the previous account landed
 		// over the current one's, with the wrong voted-on initiatives listed
 		it("ignores the previous account's fetch that lands after the current one's", async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			let releaseFirst!: (value: unknown) => void;
 			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockReturnValueOnce(
@@ -320,7 +320,7 @@ describe('governance', () => {
 		it('combines registered and known initiatives', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
 			mockKnownInitiativesUrl = 'https://known.example.com';
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			// Mock fetchRegisteredInitiatives
 			mockFetch.mockResolvedValueOnce({
@@ -360,7 +360,7 @@ describe('governance', () => {
 
 		it('sets loading state during fetch', async () => {
 			mockGovernanceUrl = '';
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			let resolveRequest: (value: unknown) => void;
 			const promise = new Promise((resolve) => {
@@ -381,7 +381,7 @@ describe('governance', () => {
 		// nothing could set: a failed fetch looked like a page with no initiatives
 		it('says so when every source fails', async () => {
 			mockGovernanceUrl = '';
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			// The registered query, then the id-only fallback
 			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockRejectedValueOnce(new Error('Fetch failed'));
@@ -397,7 +397,7 @@ describe('governance', () => {
 
 		it('keeps the last list when a later fetch fails, and clears the error once one succeeds', async () => {
 			mockGovernanceUrl = '';
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockResolvedValueOnce({
 				governanceInitiatives: [{ id: INITIATIVE_1, registered: true }]
 			});
@@ -428,7 +428,7 @@ describe('governance', () => {
 		// votes would be hidden, and the votes could not be cleared
 		it('says so when the account’s voting history can’t be read', async () => {
 			mockGovernanceUrl = '';
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			subgraph.USER_ALLOCATION_HISTORY.mockRejectedValue(new Error('history down'));
 			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockResolvedValue({
 				governanceInitiatives: [{ id: INITIATIVE_1, registered: true }]
@@ -443,7 +443,7 @@ describe('governance', () => {
 
 		it('hides unregistered initiatives from the visible list', async () => {
 			mockGovernanceUrl = '';
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockResolvedValueOnce({
 				governanceInitiatives: [
@@ -464,7 +464,7 @@ describe('governance', () => {
 
 		it('keeps an unregistered initiative visible when the user has voted on it', async () => {
 			mockGovernanceUrl = '';
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockResolvedValue({
 				governanceInitiatives: [
@@ -498,7 +498,7 @@ describe('governance', () => {
 
 	describe('the governance state', () => {
 		it('fetches and parses governance state from contract', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			const now = BigInt(Math.floor(Date.now() / 1000));
 			const epochStart = now - 100000n; // 100k seconds into epoch
@@ -526,7 +526,7 @@ describe('governance', () => {
 			let hidden = false;
 			Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
 			try {
-				const { governance } = await import('#lib/state/account/governance.svelte.js');
+				const { governance } = await import('#lib/state/governance/governance.svelte.js');
 				const stop = governance.startClock();
 				const started = governance.nowSec;
 
@@ -549,7 +549,7 @@ describe('governance', () => {
 		it('turns to the cutoff when the clock crosses day 6, without a refetch', async () => {
 			vi.useFakeTimers();
 			try {
-				const { governance } = await import('#lib/state/account/governance.svelte.js');
+				const { governance } = await import('#lib/state/governance/governance.svelte.js');
 				const now = Math.floor(Date.now() / 1000);
 				// 10 s before the cutoff
 				const epochStart = BigInt(now) - 518400n + 10n;
@@ -574,7 +574,7 @@ describe('governance', () => {
 
 		// A read for no initiative is a multicall of no calls
 		it('asks the chain for no states or vote totals while no initiative is listed', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			multicalls.epoch.mockResolvedValue(stateResults(5n));
 
 			await readAll(governance);
@@ -596,7 +596,7 @@ describe('governance', () => {
 
 			/** The epoch ends in 6 s, and a page shows the state and the initiatives' states */
 			async function shownNearTheEnd() {
-				const { governance } = await import('#lib/state/account/governance.svelte.js');
+				const { governance } = await import('#lib/state/governance/governance.svelte.js');
 				const start = nowSec() - WEEK + 6n;
 				multicalls.epoch.mockResolvedValue(stateResults(5n, start));
 				await listInitiatives(governance, [{ address: INITIATIVE_1 }]);
@@ -703,7 +703,7 @@ describe('governance', () => {
 		// rejection and passed while the state object turned the failure into epoch
 		// 0 in the voting period, which switched the cutoff guard off.
 		it('reports a failed read instead of reading it as zero', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			multicalls.epoch.mockResolvedValueOnce([
 				{ status: 'failure', error: new Error('429 Too Many Requests') },
@@ -719,7 +719,7 @@ describe('governance', () => {
 		});
 
 		it('keeps the last good state when a later read fails', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			multicalls.epoch.mockResolvedValueOnce(stateResults(5n, 1700000000n, [7n, 3n]));
 			governance.refreshState();
@@ -741,7 +741,7 @@ describe('governance', () => {
 
 	describe('the initiatives’ states', () => {
 		it('fetches states for all initiatives', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			multicalls.getInitiativeState.mockResolvedValueOnce([
 				{ status: 'success', result: [3, 4n, 1000n * 10n ** 18n] }, // claimable
@@ -765,7 +765,7 @@ describe('governance', () => {
 		});
 
 		it('shows the states of the list it was last asked for, not an earlier one’s', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockResolvedValueOnce({
 				governanceInitiatives: [{ id: INITIATIVE_1, registered: true }]
 			}).mockResolvedValueOnce({
@@ -795,7 +795,7 @@ describe('governance', () => {
 		});
 
 		it('handles empty initiatives array', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			await listInitiatives(governance, []);
 
@@ -805,7 +805,7 @@ describe('governance', () => {
 		});
 
 		it('handles partial failures', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			multicalls.getInitiativeState.mockResolvedValueOnce([
 				{ status: 'success', result: [3, 4n, 1000n] },
@@ -831,7 +831,7 @@ describe('governance', () => {
 
 		// The listed initiatives, in an epoch, and one that is not a bribe initiative
 		async function governanceWith(initiatives: ReturnType<typeof bribeInitiative>[]) {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			await loadEpoch(governance, 7n);
 			await listInitiatives(governance, [...initiatives, { address: INITIATIVE_2 }]);
 			return governance;
@@ -937,7 +937,7 @@ describe('governance', () => {
 
 		it('reads nothing, and reports nothing, without an epoch', async () => {
 			const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			multicalls.epoch.mockResolvedValue([
 				{ status: 'failure', error: new Error('429 Too Many Requests') },
 				{ status: 'success', result: 1700000000n },
@@ -1007,7 +1007,7 @@ describe('governance', () => {
 
 	describe('the initiatives’ vote totals', () => {
 		it('fetches vote totals for all initiatives', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			multicalls.initiativeStates.mockResolvedValueOnce([
 				{ status: 'success', result: [1000n, 500n, 200n, 100n, 0n] },
@@ -1033,7 +1033,7 @@ describe('governance', () => {
 		});
 
 		it('handles empty initiatives array', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			await listInitiatives(governance, []);
 
@@ -1045,7 +1045,7 @@ describe('governance', () => {
 
 	describe('refreshUserState', () => {
 		it('fetches user governance state', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			await listInitiatives(governance, [{ address: INITIATIVE_1 }, { address: INITIATIVE_2 }]);
 
@@ -1074,7 +1074,7 @@ describe('governance', () => {
 		});
 
 		it('filters out zero allocations', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			await listInitiatives(governance, [{ address: INITIATIVE_1 }]);
 
@@ -1090,7 +1090,7 @@ describe('governance', () => {
 		});
 
 		it('handles errors gracefully', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			mockReadContract.mockRejectedValueOnce(new Error('RPC error'));
 
@@ -1104,7 +1104,7 @@ describe('governance', () => {
 		// unallocated, and a vote sized from that state left it out of the
 		// reset list
 		it('reports a failed allocation read instead of leaving it out', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			await listInitiatives(governance, [{ address: INITIATIVE_1 }, { address: INITIATIVE_2 }]);
 			mockReadContract.mockResolvedValueOnce([0n, 0n, 1000n, 500n]);
@@ -1128,7 +1128,7 @@ describe('governance', () => {
 			const STAKE_B = 40n * 10n ** 18n;
 
 			async function loadedFor(account: `0x${string}`, staked: bigint) {
-				const { governance } = await import('#lib/state/account/governance.svelte.js');
+				const { governance } = await import('#lib/state/governance/governance.svelte.js');
 				mockReadContract.mockResolvedValueOnce([staked, 0n, 0n, 0n]);
 				await readUser(governance, account);
 				await settled();
@@ -1157,7 +1157,7 @@ describe('governance', () => {
 			});
 
 			it("ignores the previous account's response when it lands late", async () => {
-				const { governance } = await import('#lib/state/account/governance.svelte.js');
+				const { governance } = await import('#lib/state/governance/governance.svelte.js');
 				let resolveA!: (value: unknown) => void;
 				mockReadContract.mockReturnValueOnce(new Promise((resolve) => (resolveA = resolve)));
 				await readUser(governance, USER_ADDRESS);
@@ -1211,7 +1211,7 @@ describe('governance', () => {
 		// Counted votes leave out the 1,000 LQTY that hasn't voted, which
 		// gave 100 / 3,000 = 3.33% for a stake of 100 / 4,000 = 2.5%
 		it('shares voting power out of all staked LQTY, not just the counted votes', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			subgraph.GOVERNANCE_GLOBAL_DATA.mockResolvedValueOnce({
 				governanceInitiatives: [],
 				governanceVotingPower: {
@@ -1231,7 +1231,7 @@ describe('governance', () => {
 
 		// The account page shows a stake that is not the connected wallet's
 		it('shares out the voting power of a stake it was handed', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			subgraph.GOVERNANCE_GLOBAL_DATA.mockResolvedValueOnce({
 				governanceInitiatives: [],
 				governanceVotingPower: {
@@ -1253,7 +1253,7 @@ describe('governance', () => {
 		});
 
 		it('leaves the share of a handed stake unknown until the total loads', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			await loadStake(governance, userState);
 			const handed = governance.userState!;
 			governance.nowSec = NOW;
@@ -1263,7 +1263,7 @@ describe('governance', () => {
 		});
 
 		it('keeps the last total when the subgraph has none', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			subgraph.GOVERNANCE_GLOBAL_DATA.mockResolvedValueOnce({
 				governanceInitiatives: [],
 				governanceVotingPower: {
@@ -1288,7 +1288,7 @@ describe('governance', () => {
 		});
 
 		it('leaves the share unknown until the total stake loads', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			subgraph.GOVERNANCE_GLOBAL_DATA.mockRejectedValueOnce(new Error('subgraph down'));
 			await showTotalStake(governance);
 			await settled();
@@ -1327,7 +1327,7 @@ describe('governance', () => {
 		}
 
 		it('says nothing without a stake, or for an amount the stake cannot pay', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			expect(governance.unstakeVoteEffect(1n)).toBe('none');
 
 			await loadVotedStake(governance);
@@ -1336,7 +1336,7 @@ describe('governance', () => {
 		});
 
 		it('reads the initiatives’ states the state object holds', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			await loadVotedStake(governance);
 
 			// No state of theirs is held yet: it could be a reset or a recast
@@ -1353,7 +1353,7 @@ describe('governance', () => {
 
 	describe('getInitiativesWithData', () => {
 		it('combines initiatives with their states and vote totals', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			multicalls.getInitiativeState.mockResolvedValueOnce([
 				{ status: 'success', result: [3, 4n, 1000n] } // claimable
 			]);
@@ -1373,7 +1373,7 @@ describe('governance', () => {
 
 	describe('resetUserState', () => {
 		it('clears user state', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			await loadStake(governance, [1000n, 500n, 0n, 0n]);
 
 			await connect(undefined);
@@ -1382,7 +1382,7 @@ describe('governance', () => {
 		});
 
 		it('clears the error', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			mockReadContract.mockRejectedValueOnce(new Error('Previous error'));
 			await readUser(governance, USER_ADDRESS);
 			await settled();
@@ -1394,7 +1394,7 @@ describe('governance', () => {
 		});
 
 		it('drops the read it cancels, so it never lands', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			let resolveRequest!: (value: unknown) => void;
 			mockReadContract.mockReturnValueOnce(new Promise((resolve) => (resolveRequest = resolve)));
 			await readUser(governance, USER_ADDRESS);
@@ -1410,7 +1410,7 @@ describe('governance', () => {
 	describe('refresh', () => {
 		it('fetches all data in correct order', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			// initiatives.json, for both the initiative list and the bribe check
 			mockFetch.mockResolvedValueOnce({
@@ -1444,7 +1444,7 @@ describe('governance', () => {
 		// A failed read of the list leaves the one shown standing, and the
 		// refresh goes on with it
 		it('reads the states, votes and bribes of the initiatives shown when the list can’t be read again', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockResolvedValueOnce({
 				governanceInitiatives: [{ id: INITIATIVE_1, registered: true }]
 			});
@@ -1477,7 +1477,7 @@ describe('governance', () => {
 		// The stake is read for the account in its key: A's read, however slow
 		// the reads before it, lands under A's key and is never shown for B.
 		it('a slow earlier refresh reads nothing more and fetches no user state after a newer one', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockResolvedValue({
 				governanceInitiatives: [{ id: INITIATIVE_1, registered: true }]
 			});
@@ -1509,7 +1509,7 @@ describe('governance', () => {
 		// The stake is asked about the initiatives listed, so it waits for the
 		// list: one that lands once the wallet has gone starts no read of a stake
 		it('reads no stake for an account that disconnected while the initiatives were read', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			let release: () => void = () => {};
 			const gate = new Promise<void>((resolve) => (release = resolve));
@@ -1529,7 +1529,7 @@ describe('governance', () => {
 
 		it('fetches user state when account provided', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			// Minimal mocks to get through refresh
 			mockFetch.mockResolvedValue({
@@ -1547,7 +1547,7 @@ describe('governance', () => {
 
 	describe('invalidation', () => {
 		it('reads everything again for the connected account, while a page shows it', async () => {
-			const { governance } = await import('#lib/state/account/governance.svelte.js');
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			const { invalidate } = await import('#lib/query/invalidation.js');
 			await readAll(governance, USER_ADDRESS);
 			await settled();
@@ -1570,7 +1570,7 @@ describe('governance', () => {
 		});
 
 		it('reads nothing while no page shows governance', async () => {
-			await import('#lib/state/account/governance.svelte.js');
+			await import('#lib/state/governance/governance.svelte.js');
 			const { wallet } = await import('#lib/state/account/wallet.svelte.js');
 			const { invalidate } = await import('#lib/query/invalidation.js');
 			wallet.address = USER_ADDRESS;

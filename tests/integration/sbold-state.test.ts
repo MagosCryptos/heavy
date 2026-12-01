@@ -64,7 +64,7 @@ const mockStats = {
 };
 
 async function importSbold() {
-	const { sbold } = await import('#lib/state/account/sbold.svelte.js');
+	const { sbold } = await import('#lib/state/earn/sbold.svelte.js');
 	return sbold;
 }
 

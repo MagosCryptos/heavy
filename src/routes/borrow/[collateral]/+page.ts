@@ -1,4 +1,4 @@
-import { BRANCHES } from '#lib/state/models/facts/deployment.js';
+import { BRANCHES } from '#lib/state/deployment/deployment.js';
 import type { EntryGenerator } from './$types';
 
 // Prerender one page per collateral branch; nothing links to them in the

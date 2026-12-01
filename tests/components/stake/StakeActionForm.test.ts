@@ -137,7 +137,7 @@ describe('StakeActionForm', () => {
 	// A confirmed stake or unstake moves LQTY between the wallet and the stake;
 	// the stake is read again by the governance state object
 	// (governance-state.test.ts), the wallet's LQTY by the wallet's
-	// (tests/unit/state/walletBalances.test.ts)
+	// (tests/unit/state/account/walletBalances.test.ts)
 	it.each(['stake', 'unstake'] as const)(
 		'clears the amount once a %s is confirmed',
 		async (mode) => {

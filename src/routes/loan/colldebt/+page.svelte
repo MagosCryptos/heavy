@@ -5,8 +5,8 @@
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { wallet } from '#lib/state/index.js';
 	import { getLoanContext } from '../+layout.svelte';
-	import { AdjustLoanForm } from '#lib/state/models/loan/adjustLoan.svelte.js';
-	import { batchCollateralRatioMessage } from '#lib/state/models/loan/positionChecks.js';
+	import { AdjustLoanForm } from '#lib/state/loans/adjustLoan.svelte.js';
+	import { batchCollateralRatioMessage } from '#lib/state/loans/positionChecks.js';
 	import { txContext, FlowAction, adjustTroveFlow } from '#lib/transactions/index.js';
 
 	const loanContext = getLoanContext();

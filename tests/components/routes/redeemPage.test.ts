@@ -145,7 +145,7 @@ describe('redeem page', () => {
 			await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
 
 			// The wallet's BOLD is read again by the wallet state object
-			// (tests/unit/state/walletBalances.test.ts)
+			// (tests/unit/state/account/walletBalances.test.ts)
 			await landFlow(mockStartFlow.mock.calls[0]);
 
 			await vi.waitFor(() =>

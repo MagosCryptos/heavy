@@ -95,13 +95,13 @@ describe('pools', () => {
 
 	describe('initialization', () => {
 		it('starts with empty pools', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			expect(pools.pools).toEqual([]);
 		});
 
 		it('starts with correct loading/error state', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			expect(pools.loading).toBe(false);
 			expect(pools.error).toBe(null);
@@ -110,7 +110,7 @@ describe('pools', () => {
 
 	describe('reading', () => {
 		it('fetches the pool stats of all 3 branches in one multicall', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			serve([ETH_DEPOSITS], [WSTETH_DEPOSITS], [RETH_DEPOSITS]);
 
@@ -122,7 +122,7 @@ describe('pools', () => {
 		});
 
 		it('correctly parses pool data for each branch', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			serve([ETH_DEPOSITS], [WSTETH_DEPOSITS], [RETH_DEPOSITS]);
 
@@ -149,7 +149,7 @@ describe('pools', () => {
 		});
 
 		it('calls correct StabilityPool contract functions', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			serve([0n]);
 
@@ -172,7 +172,7 @@ describe('pools', () => {
 		});
 
 		it("takes each branch's debt from the shared branch read, not from a call of its own", async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 			serve([1n, 11n], [2n, 22n], [3n, 33n]);
 
 			await watch(pools);
@@ -186,7 +186,7 @@ describe('pools', () => {
 		// ask shares the read in progress, so there is no second answer to
 		// land first
 		it('shares the read in progress with a newer ask', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 			serve([1n]);
 			await watch(pools);
 			await settled();
@@ -210,7 +210,7 @@ describe('pools', () => {
 		});
 
 		it('sets loading state during fetch', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			let resolveFirst: (value: unknown) => void;
 			const firstPromise = new Promise((resolve) => {
@@ -229,7 +229,7 @@ describe('pools', () => {
 		});
 
 		it('handles errors gracefully', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			mockReadContracts.mockRejectedValueOnce(new Error('RPC error'));
 
@@ -243,7 +243,7 @@ describe('pools', () => {
 
 		// A failed read became 0n, which showed an empty pool
 		it('reports a partial failure and keeps the last good stats', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			serve([ETH_DEPOSITS]);
 			await watch(pools);
@@ -261,7 +261,7 @@ describe('pools', () => {
 		});
 
 		it('clears previous error on successful fetch', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			// First fetch fails
 			mockReadContracts.mockRejectedValueOnce(new Error('Network error'));
@@ -278,7 +278,7 @@ describe('pools', () => {
 		});
 
 		it('wraps non-Error exceptions', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			mockReadContracts.mockRejectedValueOnce('string error');
 
@@ -294,7 +294,7 @@ describe('pools', () => {
 		const position = { deposit: 1000n * 10n ** 18n, yieldGain: 3n * 10n ** 18n };
 
 		it("measures a change against the pool's own total, the unpaid yield folded in", async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 			serve([100_000n * 10n ** 18n, 1n]);
 			await watch(pools);
 			await settled();
@@ -310,7 +310,7 @@ describe('pools', () => {
 		});
 
 		it('takes the pool of the symbol it is asked about', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 			serve([100_000n * 10n ** 18n, 1n], [50_000n * 10n ** 18n, 1n], [1n, 1n]);
 			await watch(pools);
 			await settled();
@@ -321,7 +321,7 @@ describe('pools', () => {
 		});
 
 		it("says nothing while the pool's total isn't known", async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			expect(pools.previewChange('ETH', position, { kind: 'deposit', amount: 1n })).toBeNull();
 		});
@@ -329,7 +329,7 @@ describe('pools', () => {
 
 	describe('derived: shieldedBranches', () => {
 		it('marks a branch shielded when SP deposits exceed branch debt', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 			serve([1000n, 900n], [500n, 600n], [0n, 100n]); // RETH: not
 
 			await watch(pools);
@@ -341,7 +341,7 @@ describe('pools', () => {
 		});
 
 		it('treats deposits equal to debt as shielded (inclusive, upstream parity)', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 			serve([700n, 700n], [0n, 1n], [0n, 1n]);
 
 			await watch(pools);
@@ -351,7 +351,7 @@ describe('pools', () => {
 		});
 
 		it('never shields a branch whose debt read failed', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 			serve([0n, 0n], [0n, 1n], [0n, 1n]);
 			// The shared read says null where a branch's debt could not be read
 			mockReadFigures.mockResolvedValue({
@@ -369,14 +369,14 @@ describe('pools', () => {
 		});
 
 		it('is empty before any fetch', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 			expect(pools.shieldedBranches).toEqual([]);
 		});
 	});
 
 	describe('getPool', () => {
 		it('returns pool for existing symbol', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			serve([ETH_DEPOSITS], [WSTETH_DEPOSITS], [RETH_DEPOSITS]);
 
@@ -390,7 +390,7 @@ describe('pools', () => {
 		});
 
 		it('returns undefined before fetch', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			const pool = pools.getPool('ETH');
 			expect(pool).toBeUndefined();
@@ -399,7 +399,7 @@ describe('pools', () => {
 
 	describe('while a page shows them', () => {
 		it('fetches pool stats immediately on start', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			serve([ETH_DEPOSITS]);
 
@@ -411,7 +411,7 @@ describe('pools', () => {
 
 		// No form acts on them, so they are read every five blocks
 		it('reads the pool stats again every five blocks, and not before', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			serve([0n]);
 
@@ -429,7 +429,7 @@ describe('pools', () => {
 		});
 
 		it('returns cleanup function that stops auto-refresh', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			serve([0n]);
 
@@ -451,7 +451,7 @@ describe('pools', () => {
 
 	describe('edge cases', () => {
 		it('handles zero deposits', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			serve([0n]);
 
@@ -462,7 +462,7 @@ describe('pools', () => {
 		});
 
 		it('handles very large deposit amounts', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			// 1 billion BOLD
 			const hugeDeposits = 1_000_000_000n * 10n ** 18n;
@@ -475,7 +475,7 @@ describe('pools', () => {
 		});
 
 		it('updates pools correctly on subsequent fetches', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			// First fetch
 			serve([ETH_DEPOSITS]);
@@ -493,7 +493,7 @@ describe('pools', () => {
 		});
 
 		it('maintains correct branch order', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 
 			serve([100n], [200n], [300n]);
 
@@ -511,7 +511,7 @@ describe('pools', () => {
 
 	describe('invalidation', () => {
 		it('reads the pools again when a transaction changes the branches', async () => {
-			const { pools } = await import('#lib/state/protocol/pools.svelte.js');
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 			const { invalidate } = await import('#lib/query/invalidation.js');
 			serve([ETH_DEPOSITS]);
 			await watch(pools);
@@ -525,7 +525,7 @@ describe('pools', () => {
 		});
 
 		it('reads nothing before the first read', async () => {
-			await import('#lib/state/protocol/pools.svelte.js');
+			await import('#lib/state/earn/pools.svelte.js');
 			const { invalidate } = await import('#lib/query/invalidation.js');
 
 			await invalidate(['branches']);

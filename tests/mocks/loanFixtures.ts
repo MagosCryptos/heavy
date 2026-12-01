@@ -1,5 +1,5 @@
 import type { BranchId, Loan } from '#lib/types/index.js';
-import type { LoanScope, LoanView } from '#lib/state/models/loan/loanView.js';
+import type { LoanScope, LoanView } from '#lib/state/loans/loanView.js';
 
 export const WAD = 10n ** 18n;
 

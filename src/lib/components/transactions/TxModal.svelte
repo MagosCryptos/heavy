@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { Modal, Button } from '#lib/components/ui/index.js';
 	import { txContext, type TxFlowLink } from '#lib/transactions/index.js';
-	import { getSafeTxUrl } from '#lib/state/models/facts/explorer.js';
+	import { getSafeTxUrl } from '#lib/state/deployment/explorer.js';
 	import TxStepList from './TxStepList.svelte';
 
 	// Reactive bindings to transaction context

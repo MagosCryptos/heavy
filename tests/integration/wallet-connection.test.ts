@@ -63,7 +63,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 		return (await getBalance({ _testId: 'read-config' } as never, { address })).value;
 	},
 	// What the token balances are made from, which nothing here shows
-	// (tests/unit/state/walletBalances.test.ts)
+	// (tests/unit/state/account/walletBalances.test.ts)
 	readBoldBalance: vi.fn(),
 	readLqtyBalance: vi.fn(),
 	readCollateralBalance: vi.fn(),

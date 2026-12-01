@@ -19,20 +19,20 @@
 		openBorrowFlow,
 		type OpenBorrowRequest
 	} from '#lib/transactions/index.js';
-	import { predictedUpfrontFee } from '#lib/state/models/loan/upfrontFee.svelte.js';
-	import { CollateralDeposit, RateChoice } from '#lib/state/models/loan/openLoan.svelte.js';
-	import { findBranch } from '#lib/state/models/facts/deployment.js';
+	import { predictedUpfrontFee } from '#lib/state/loans/upfrontFee.svelte.js';
+	import { CollateralDeposit, RateChoice } from '#lib/state/loans/openLoan.svelte.js';
+	import { findBranch } from '#lib/state/deployment/deployment.js';
 	import { maxUint256 } from 'viem';
 	import type { CollateralSymbol } from '#lib/types/index.js';
-	import { assessPosition, ccrRestrictionFor } from '#lib/state/models/loan/positionAssessment.js';
+	import { assessPosition, ccrRestrictionFor } from '#lib/state/loans/positionAssessment.js';
 	import {
 		meetsMinDebt,
 		isBelowBatchFloor,
 		batchCollateralRatioMessage,
 		isPastLiquidation,
 		riskAllowsSubmit
-	} from '#lib/state/models/loan/positionChecks.js';
-	import { GAS_DEPOSIT_MESSAGE } from '#lib/state/models/account/balanceChecks.js';
+	} from '#lib/state/loans/positionChecks.js';
+	import { GAS_DEPOSIT_MESSAGE } from '#lib/state/account/balanceChecks.js';
 	import {
 		parseDecimal,
 		toFloat,

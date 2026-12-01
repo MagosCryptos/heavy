@@ -15,10 +15,14 @@ import { sources, specifiers } from './sources';
  * Read it bottom up: a directory may import the ones it lists and nothing
  * else. Every `internals/<name>` is a layer of its own, and no route or
  * component imports any of them (internals.test.ts, and here: `components`
- * has a row of its own). `state/models` is a layer of its own too: what a
- * page or a component makes for itself, which reads the state objects and
- * names the flows' requests, so it sits above `transactions`, which the rest
- * of `state` sits below. `internals/protocol` holds the protocol's rules, and
+ * has a row of its own). `state` is sorted by topic and holds two layers,
+ * told apart by its barrel: `state` is the barrel and the files it exports
+ * from (the state objects, made once), which `transactions` imports, and
+ * `state (models)` is every other file (what a page or a component makes for
+ * itself, and the rules and facts the UI may know), which reads the state
+ * objects and names the flows' requests, so it sits above `transactions`.
+ * A state object's file that imported a model's would fail here.
+ * `internals/protocol` holds the protocol's rules, and
  * the readers import it, never the reverse. `query` (how a value is read and
  * kept) imports nothing of src/lib: it is a library in waiting, told what it
  * needs (queryBoundary.test.ts), and every reader calls its reads of the
@@ -80,7 +84,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'types',
 		'utils'
 	],
-	'state/models': [
+	'state (models)': [
 		'internals/earn',
 		'internals/governance',
 		'internals/legacy',
@@ -98,7 +102,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 	],
 	// The UI draws with state objects, models and flows, and with no `internals/<name>`;
 	// a component's own value is a Web3Value
-	components: ['query', 'state', 'state/models', 'transactions', 'types', 'utils']
+	components: ['query', 'state', 'state (models)', 'transactions', 'types', 'utils']
 };
 
 const LIB = 'src/lib';
@@ -110,16 +114,31 @@ function pathOf(file: string, specifier: string): string | null {
 	return null;
 }
 
-/** The directories whose subdirectories are layers: every one of `internals`, and `models` in `state` */
-const SPLIT: Record<string, (inner: string) => boolean> = {
-	internals: () => true,
-	state: (inner) => inner === 'models'
-};
+const STATE_MODELS = 'state (models)';
 
-/** The layer of a path under src/lib: its directory, or `<directory>/<name>` where a subdirectory is a layer */
+/** A path as its file is named: a specifier says `.js` for a `.ts` file */
+function asFile(path: string): string {
+	return path.replace(/\.js$/, '.ts');
+}
+
+/** The files of `state` that hold a state object: its barrel, and the files the barrel exports from */
+const STATE_OBJECT_FILES = new Set([
+	'state/index.ts',
+	...specifiers(readFileSync(`${LIB}/state/index.ts`, 'utf8'))
+		.filter((specifier) => specifier.startsWith('.'))
+		.map((specifier) => asFile(normalize(join('state', specifier))))
+]);
+
+/**
+ * The layer of a path under src/lib: its directory, but every subdirectory of
+ * `internals` is a layer, and `state` is two, whatever the topic a file is
+ * filed under
+ */
 function layerOf(inLib: string): string {
 	const [first, second] = inLib.split('/');
-	return second !== undefined && SPLIT[first!]?.(second) ? `${first}/${second}` : first!;
+	if (first === 'internals' && second !== undefined) return `internals/${second}`;
+	if (first === 'state') return STATE_OBJECT_FILES.has(asFile(inLib)) ? 'state' : STATE_MODELS;
+	return first!;
 }
 
 /** The src/lib directory (or 'config') a specifier reaches from `file`, or null for a package */
@@ -213,15 +232,12 @@ describe('layers', () => {
 		const directories = readdirSync(LIB)
 			.filter((name) => statSync(join(LIB, name)).isDirectory())
 			.flatMap((name) => {
-				const split = SPLIT[name];
-				if (!split) return [name];
-				const inner = readdirSync(join(LIB, name)).filter(
-					(entry) => statSync(join(LIB, name, entry)).isDirectory() && split(entry)
-				);
-				// `internals` is nothing but its layers; `state` is one besides `state/models`
-				return name === 'internals'
-					? inner.map((entry) => `${name}/${entry}`)
-					: [name, ...inner.map((entry) => `${name}/${entry}`)];
+				// `internals` is nothing but its layers; `state` is two
+				if (name === 'state') return [name, STATE_MODELS];
+				if (name !== 'internals') return [name];
+				return readdirSync(join(LIB, name))
+					.filter((entry) => statSync(join(LIB, name, entry)).isDirectory())
+					.map((entry) => `${name}/${entry}`);
 			});
 
 		expect(directories.sort()).toEqual(Object.keys(MAY_IMPORT).sort());

@@ -1,15 +1,61 @@
 import { describe, it, expect } from 'vitest';
-import { readdirSync } from 'fs';
+import { readdirSync, readFileSync, statSync } from 'fs';
+import { join, normalize } from 'path';
+import { sources, specifiers } from '../architecture/sources';
 
-// The state objects sit in three directories, by whose data they hold: the connected
-// account's (account/), the protocol's, the same for every visitor
-// (protocol/), or the data sources' own state (sources/). Beside them, models/
-// holds what a page or a component makes for itself, which is no state object
-// and is not in the barrel
-describe('where a state object lives', () => {
-	it('is one of the three directories: only the barrel, its notes and models/ sit beside them', () => {
-		expect(readdirSync('src/lib/state').sort()).toEqual(
-			['CLAUDE.md', 'account', 'index.ts', 'models', 'protocol', 'sources'].sort()
+// src/lib/state is sorted by what a file is about, as src/lib/internals and
+// src/lib/components are: a topic's state object sits beside the forms, the
+// page's own values and the rules of that topic. What tells a state object
+// from the rest is the barrel, which exports the state objects and nothing
+// else: a state object is made once, where its file is loaded, and everything
+// else is made by the component that uses it, or holds nothing
+const STATE = 'src/lib/state';
+const TOPICS = [
+	'account',
+	'deployment',
+	'earn',
+	'governance',
+	'legacy',
+	'loans',
+	'protocol',
+	'redeem',
+	'sources'
+];
+
+/** The files the barrel exports from */
+const inBarrel = new Set(
+	specifiers(readFileSync(join(STATE, 'index.ts'), 'utf8'))
+		.filter((specifier) => specifier.startsWith('.'))
+		.map((specifier) => normalize(join(STATE, specifier)).replace(/\.js$/, '.ts'))
+);
+
+/** Whether a file makes an object as it is loaded and exports it */
+function makesAnObjectOnce(file: string): boolean {
+	return /^export const \w+ = new \w+/m.test(readFileSync(file, 'utf8'));
+}
+
+const files = sources(STATE).filter((file) => file !== join(STATE, 'index.ts'));
+
+describe('how src/lib/state is laid out', () => {
+	it('is a directory per topic: only the barrel and its notes sit beside them', () => {
+		expect(readdirSync(STATE).sort()).toEqual([...TOPICS, 'CLAUDE.md', 'index.ts'].sort());
+	});
+
+	it('keeps a topic flat', () => {
+		const nested = TOPICS.flatMap((topic) =>
+			readdirSync(join(STATE, topic))
+				.filter((name) => statSync(join(STATE, topic, name)).isDirectory())
+				.map((name) => join(topic, name))
 		);
+
+		expect(nested).toEqual([]);
+	});
+
+	it('has the barrel export from every file that makes an object once', () => {
+		expect(files.filter((file) => makesAnObjectOnce(file) && !inBarrel.has(file))).toEqual([]);
+	});
+
+	it('has the barrel export from no other file', () => {
+		expect([...inBarrel].filter((file) => !makesAnObjectOnce(file))).toEqual([]);
 	});
 });

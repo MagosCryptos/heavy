@@ -12,8 +12,8 @@
 		switchBatchManagerFlow,
 		removeFromBatchFlow
 	} from '#lib/transactions/index.js';
-	import { RateChangeForm } from '#lib/state/models/loan/rateChange.svelte.js';
-	import { batchCollateralRatioMessage } from '#lib/state/models/loan/positionChecks.js';
+	import { RateChangeForm } from '#lib/state/loans/rateChange.svelte.js';
+	import { batchCollateralRatioMessage } from '#lib/state/loans/positionChecks.js';
 	import { getLoanContext } from '../+layout.svelte';
 
 	const loanContext = getLoanContext();

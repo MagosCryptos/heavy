@@ -4,7 +4,7 @@ import type { StateMock } from '../../mocks/stateMock.js';
 
 /**
  * What the /loan layout takes from its URL and its loan, and gives its tabs
- * (backlog N46: the decisions moved to models/loan/loanRoute.ts; these check the
+ * (backlog N46: the decisions moved to state/loans/loanRoute.ts; these check the
  * layout uses them): the tab the path names, the linked loan looked up when
  * the chain's listing missed it, and the tab /loan opens on.
  */

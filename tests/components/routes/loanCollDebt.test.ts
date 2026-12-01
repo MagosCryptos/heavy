@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Loan } from '#lib/types/index.js';
-import type { LoanView } from '#lib/state/models/loan/loanView.js';
+import type { LoanView } from '#lib/state/loans/loanView.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
 import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
@@ -266,7 +266,7 @@ describe('loan update tab', () => {
 	// What a confirmed update changes on this page: the form. The loan's
 	// figures are read again by the troves state object (troves-state.test.ts),
 	// which the flow names, and the balances by the wallet state object
-	// (tests/unit/state/walletBalances.test.ts).
+	// (tests/unit/state/account/walletBalances.test.ts).
 	it(
 		'clears the form once the update is confirmed',
 		async () => {

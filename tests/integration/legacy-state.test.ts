@@ -34,7 +34,7 @@ vi.mock('#lib/state/account/wallet.svelte.js', () => ({
 	}
 }));
 
-const { legacy } = await import('#lib/state/account/legacy.svelte.js');
+const { legacy } = await import('#lib/state/legacy/legacy.svelte.js');
 
 function positions(staked: bigint): LegacyPositions {
 	return {

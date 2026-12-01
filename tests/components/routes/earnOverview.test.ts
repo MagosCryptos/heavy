@@ -141,8 +141,8 @@ describe('earn overview: the sBOLD card', () => {
 					sbold
 				}) satisfies StateMock
 		);
-		vi.doMock('#lib/state/models/facts/deployment.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/state/models/facts/deployment.js')>()),
+		vi.doMock('#lib/state/deployment/deployment.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/state/deployment/deployment.js')>()),
 			isSboldEnabled: () => true
 		}));
 	});
@@ -228,8 +228,8 @@ describe('earn overview: the yBOLD card', () => {
 					sbold: {}
 				}) satisfies StateMock
 		);
-		vi.doMock('#lib/state/models/facts/deployment.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/state/models/facts/deployment.js')>()),
+		vi.doMock('#lib/state/deployment/deployment.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/state/deployment/deployment.js')>()),
 			isYboldEnabled: () => true
 		}));
 	});

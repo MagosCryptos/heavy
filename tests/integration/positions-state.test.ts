@@ -22,7 +22,7 @@ vi.mock('#lib/state/account/wallet.svelte.js', () => ({
 
 /** The state object, and a page that shows its deposits until the stop `shown` returns */
 async function load() {
-	const { positions } = await import('#lib/state/account/positions.svelte.js');
+	const { positions } = await import('#lib/state/earn/positions.svelte.js');
 	const { show } = await import('#lib/query/testing.svelte.js');
 	const { flushSync } = await import('svelte');
 	return {
@@ -96,7 +96,7 @@ describe('positions', () => {
 
 	describe('initialization', () => {
 		it('starts with empty state', async () => {
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			expect(positions.earnPositions).toEqual([]);
 			expect(positions.earnLoading).toBe(false);
@@ -107,7 +107,7 @@ describe('positions', () => {
 	describe('refresh', () => {
 		it('clears positions when wallet is not connected', async () => {
 			wallet.address = undefined;
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			positions.refresh();
 			await settled();
@@ -118,7 +118,7 @@ describe('positions', () => {
 
 		it('fetches positions for all 3 branches in parallel', async () => {
 			wallet.address = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			// Mock readContracts to return data for each branch
 			mockReadContracts
@@ -164,7 +164,7 @@ describe('positions', () => {
 
 		it('calls correct StabilityPool contract functions', async () => {
 			wallet.address = '0xabcdef1234567890abcdef1234567890abcdef12';
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			mockReadContracts.mockResolvedValue(createMockContractResults(0n, 0n, 0n));
 
@@ -190,7 +190,7 @@ describe('positions', () => {
 
 		it('sets loading state during fetch', async () => {
 			wallet.address = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			let resolveFirst: (value: unknown) => void;
 			const firstPromise = new Promise((resolve) => {
@@ -214,7 +214,7 @@ describe('positions', () => {
 
 		it('handles contract call errors gracefully', async () => {
 			wallet.address = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			const error = new Error('RPC connection failed');
 			mockReadContracts.mockRejectedValueOnce(error);
@@ -231,7 +231,7 @@ describe('positions', () => {
 		// initialValue, which picks claimAllCollGains for a live deposit
 		it('reports a partial failure and keeps the last good positions', async () => {
 			wallet.address = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			mockReadContracts.mockResolvedValue(createMockContractResults(1000n, 300n, 500n));
 			positions.refresh();
@@ -256,7 +256,7 @@ describe('positions', () => {
 
 		it('includes stashed collateral in the claimable collGain', async () => {
 			wallet.address = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			// After a compound, the pending gain moves into stashedColl —
 			// claimable collateral is the sum of both
@@ -275,7 +275,7 @@ describe('positions', () => {
 
 		it('clears previous error on successful fetch', async () => {
 			wallet.address = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			// First fetch fails
 			mockReadContracts.mockRejectedValueOnce(new Error('Network error'));
@@ -295,7 +295,7 @@ describe('positions', () => {
 	describe('getEarnPosition', () => {
 		it('returns position for existing symbol', async () => {
 			wallet.address = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			mockReadContracts
 				.mockResolvedValueOnce(createMockContractResults(1000n, 50n, 25n))
@@ -312,7 +312,7 @@ describe('positions', () => {
 		});
 
 		it('returns undefined for non-existent symbol before fetch', async () => {
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			const position = positions.getEarnPosition('ETH');
 			expect(position).toBeUndefined();
@@ -322,7 +322,7 @@ describe('positions', () => {
 	describe('contract integration', () => {
 		it('uses allowFailure: true for resilient fetching', async () => {
 			wallet.address = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			mockReadContracts.mockResolvedValue(createMockContractResults(0n, 0n, 0n));
 
@@ -336,7 +336,7 @@ describe('positions', () => {
 
 		it('passes wagmiConfig to readContracts', async () => {
 			wallet.address = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			mockReadContracts.mockResolvedValue(createMockContractResults(0n, 0n, 0n));
 
@@ -357,7 +357,7 @@ describe('positions', () => {
 			// needs it zero — so a caller choosing between them must read this,
 			// and reading the compounded figure picks the reverting one.
 			wallet.address = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			mockReadContracts.mockResolvedValue(
 				createMockContractResults(0n, 5n * 10n ** 17n, 0n, 0n, 1000n * 10n ** 18n)
@@ -373,7 +373,7 @@ describe('positions', () => {
 
 		it('has no position, rather than a zero one, when the read fails', async () => {
 			wallet.address = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			mockReadContracts.mockResolvedValue(createFailedContractResults());
 
@@ -388,7 +388,7 @@ describe('positions', () => {
 	describe('edge cases', () => {
 		it('handles very large bigint values correctly', async () => {
 			wallet.address = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			const largeValue = BigInt('999999999999999999999999999999'); // ~1e30
 
@@ -404,7 +404,7 @@ describe('positions', () => {
 
 		it('handles rapid successive calls', async () => {
 			wallet.address = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			mockReadContracts.mockResolvedValue(createMockContractResults(100n, 0n, 0n));
 
@@ -421,7 +421,7 @@ describe('positions', () => {
 
 		it('wraps non-Error exceptions in Error object', async () => {
 			wallet.address = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/state/account/positions.svelte.js');
+			const { positions } = await import('#lib/state/earn/positions.svelte.js');
 
 			// Throw a non-Error value
 			mockReadContracts.mockRejectedValueOnce('string error');
