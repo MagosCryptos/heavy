@@ -23,7 +23,7 @@ import {
 	type CacheKey,
 	type ReadContext
 } from './cache.svelte.js';
-import { invalidationCount, onDrop, onInvalidate, type Tag } from './invalidation.js';
+import { dropCount, invalidationCount, onDrop, onInvalidate, type Tag } from './invalidation.js';
 import { everyBlock } from './blockClock.js';
 import { chainMoved } from './calls.js';
 import { config } from './config.js';
@@ -126,7 +126,8 @@ export interface Web3ValueOptions<T, Args extends readonly unknown[] = readonly 
 	 * transaction landed (a swap quote the market moved away from). When the
 	 * app drops the tag (`drop`), the value is dropped at once and read again,
 	 * where a transaction keeps it until the new one lands, so whoever acts
-	 * next is never handed the same terms.
+	 * next is never handed the same terms: shown or not, since what was read
+	 * before the drop is told by its count.
 	 */
 	droppedBy?: Tag;
 }
@@ -179,7 +180,7 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 	});
 	readonly #updatedAt = $derived.by(() => {
 		const entry = this.#entry;
-		return entry && entry.updatedAt && !this.#dropped(entry) ? new Date(entry.updatedAt) : null;
+		return entry && entry.updatedAt ? new Date(entry.updatedAt) : null;
 	});
 	// keepWhileLoading: what the key before showed, for the key named now to
 	// show until its entry changes hands (a read of it settles, or it is
@@ -191,7 +192,11 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 		const entry = this.#entry;
 		if (!this.#options.keepWhileLoading) return null;
 		const before = this.#before;
-		const held = before ? untrack(() => shownBy(before.entry, before.carry)) : null;
+		// Terms dropped since are not carried over
+		const held =
+			before && !untrack(() => this.#dropped(before.entry))
+				? untrack(() => shownBy(before.entry, before.carry))
+				: null;
 		const carry =
 			entry && held !== null ? { value: held, settles: untrack(() => entry.settles) } : null;
 		this.#before = entry && { entry, carry };
@@ -253,7 +258,9 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 	/** When `current` was read */
 	get updatedAt(): Date | null {
 		this.#shown();
-		return this.#updatedAt;
+		const entry = this.#entry;
+		// Not in the $derived: a drop is counted, and nothing reactive says so
+		return entry && !this.#dropped(entry) ? this.#updatedAt : null;
 	}
 
 	/**
@@ -405,12 +412,10 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 			const wanted = this.#wanted;
 			const entry = this.#entry;
 			if (!wanted || !entry) return Promise.resolve<Outcome<T>>({ status: 'dropped' });
-			return entry.ask({
-				read: wanted.read,
-				label: this.#options.label,
-				since: invalidationCount(this.#options.invalidatedBy),
-				anew
-			});
+			// Terms dropped while nothing showed it go as they do while shown
+			// (`#dropTerms`), so the read is handed none of them either
+			if (this.#droppedTerms(entry)) entry.reset();
+			return entry.ask({ read: wanted.read, label: this.#options.label, since: this.#since, anew });
 		});
 	}
 
@@ -441,22 +446,38 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 		};
 	}
 
+	// The count at the latest transaction that changes it (any, or one of the
+	// tags it names), or at the latest drop of the terms it holds: what was
+	// read before it is no longer the value
+	get #since(): number {
+		const { invalidatedBy, droppedBy } = this.#options;
+		const invalidated = invalidationCount(invalidatedBy);
+		return droppedBy === undefined ? invalidated : Math.max(invalidated, dropCount(droppedBy));
+	}
+
 	// Nothing to read as it comes to be shown: a value is held that is young
-	// enough, was read after the latest transaction that changes it, and no
-	// read has failed since
+	// enough, was read after the latest transaction that changes it and the
+	// latest drop of its terms, and no read has failed since
 	#fresh(entry: Entry<T>): boolean {
 		if (entry.failure) return false;
 		const freshFor = this.#options.freshFor ?? this.#every ?? 0;
 		return (
-			entry.updatedAt > 0 &&
-			Date.now() - entry.updatedAt < freshFor &&
-			entry.asOf >= invalidationCount(this.#options.invalidatedBy)
+			entry.updatedAt > 0 && Date.now() - entry.updatedAt < freshFor && entry.asOf >= this.#since
 		);
 	}
 
-	// A value that is acted on shows nothing while its failure stands
+	// Shows nothing: a value that is acted on while its failure stands, and
+	// terms that were dropped
 	#dropped(entry: Entry<T>): boolean {
-		return !!this.#options.dropOnFailure && entry.failure !== null;
+		return (!!this.#options.dropOnFailure && entry.failure !== null) || this.#droppedTerms(entry);
+	}
+
+	// It holds terms read before the latest drop of them. A drop while it is
+	// shown empties the entry at once (`#dropTerms`); this is the one that
+	// came while nothing showed it, when it is registered for none
+	#droppedTerms(entry: Entry<T>): boolean {
+		const { droppedBy } = this.#options;
+		return droppedBy !== undefined && entry.updatedAt > 0 && entry.asOf < dropCount(droppedBy);
 	}
 }
 

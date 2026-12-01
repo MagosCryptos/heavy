@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
+	changeCount,
 	drop,
+	dropCount,
 	invalidate,
 	invalidationCount,
 	onDrop,
@@ -263,13 +265,28 @@ describe('invalidation', () => {
 			expect(errorSpy).toHaveBeenCalledTimes(1);
 		});
 
-		// No transaction landed: a read in progress is as good as it was
+		// No transaction landed: a read in progress of anything else is as good as it was
 		it('counts no invalidation', () => {
 			const before = invalidationCount();
 
 			drop(['quotes']);
 
 			expect(invalidationCount()).toBe(before);
+			expect(invalidationCount('quotes')).toBeLessThanOrEqual(before);
+		});
+
+		// What a value nobody shows read before it is told by
+		it('is counted, for the tags it names, before anything registered runs', () => {
+			const before = changeCount();
+			const loansBefore = dropCount('loans');
+			const seen: number[] = [];
+			dropped('quotes', () => seen.push(dropCount('quotes')));
+
+			drop(['quotes']);
+
+			expect(seen).toEqual([before + 1]);
+			expect(changeCount()).toBe(before + 1);
+			expect(dropCount('loans')).toBe(loansBefore);
 		});
 	});
 
@@ -277,7 +294,7 @@ describe('invalidation', () => {
 	// the transaction landed, and a refresh must not be handed it
 	describe('invalidationCount', () => {
 		it('counts, for the tags it is asked about, only an invalidation that named one of them or named none', async () => {
-			const before = invalidationCount();
+			const before = changeCount();
 
 			await invalidate(['earn']);
 			await invalidate(['loans']);
@@ -291,7 +308,7 @@ describe('invalidation', () => {
 		});
 
 		it('is counted before any refresh runs', async () => {
-			const before = invalidationCount();
+			const before = changeCount();
 			const seen: number[] = [];
 			on('branches', () => seen.push(invalidationCount()));
 
@@ -301,7 +318,7 @@ describe('invalidation', () => {
 		});
 
 		it('counts an invalidation that nothing is registered for', async () => {
-			const before = invalidationCount();
+			const before = changeCount();
 
 			await invalidate(['earn']);
 

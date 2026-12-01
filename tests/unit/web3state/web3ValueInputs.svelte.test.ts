@@ -4,7 +4,7 @@ import { drop, invalidate, Web3Value } from '#lib/web3state/index.js';
 import type { ReaderContext } from '#lib/web3state/index.js';
 import type { Web3ValueOptions } from '#lib/web3state/web3Value.svelte.js';
 import { config } from '#lib/web3state/config.js';
-import { emptyCache } from '#lib/web3state/testing.svelte.js';
+import { emptyCache, show } from '#lib/web3state/testing.svelte.js';
 
 // The timings the layer was told (tests/setup.ts)
 const { blockTimeMs: BLOCK_TIME_MS, debounceMs: INPUT_DEBOUNCE_MS } = config;
@@ -941,6 +941,123 @@ describe("a Web3Value read for a component's inputs", () => {
 			drop(['quotes']);
 			flushSync();
 
+			expect(read).toHaveBeenCalledTimes(1);
+		});
+	});
+
+	// The drop is counted, so what a value read before it is told from what it
+	// reads after, with nothing registered while nothing shows it
+	describe('droppedBy, dropped while nothing shows it', () => {
+		// Terms of a market, kept for a visit back (no `forgetUnshown`), shown
+		// once and left
+		async function leftQuote(options: Partial<Web3ValueOptions<number>> = {}) {
+			const market = { price: 100 };
+			const read = vi.fn((_pair: string) => Promise.resolve(market.price));
+			const pair = $state({ name: 'eth/bold' });
+			const quote = new Web3Value<number>({
+				label: 'read a quote',
+				droppedBy: 'quotes',
+				read,
+				of: () => [pair.name],
+				...options
+			});
+			const stop = show(() => quote.current);
+			await settle();
+			stop();
+			await settle();
+			return { market, read, quote, pair };
+		}
+
+		it('hands whoever asks for the value held what a read after the drop brings', async () => {
+			const { market, quote, read } = await leftQuote();
+			expect(await quote.loadedValue()).toBe(100);
+
+			market.price = 90;
+			drop(['quotes']);
+
+			expect(quote.current).toBeNull();
+			expect(quote.updatedAt).toBeNull();
+			expect(await quote.loadedValue()).toBe(90);
+			expect(read).toHaveBeenCalledTimes(2);
+			expect(quote.current).toBe(90);
+			expect(quote.updatedAt).not.toBeNull();
+		});
+
+		it('reads it again as it comes to be shown, within the block, and shows none of the terms dropped', async () => {
+			const { market, quote, read } = await leftQuote();
+
+			market.price = 90;
+			drop(['quotes']);
+			const seen: (number | null)[] = [];
+			destroy = show(() => seen.push(quote.current));
+			await settle();
+
+			expect(seen).not.toContain(100);
+			expect(seen.at(-1)).toBe(90);
+			expect(read).toHaveBeenCalledTimes(2);
+		});
+
+		it('hands the reader none of the terms dropped as what it held', async () => {
+			const previous: (number | null)[] = [];
+			const { quote } = await leftQuote({
+				read: undefined,
+				readWith: (context) => {
+					previous.push(context.previous);
+					return Promise.resolve(100);
+				}
+			});
+			await quote.loadedValue();
+
+			drop(['quotes']);
+			await quote.loadedValue();
+
+			expect(previous.at(-1)).toBeNull();
+		});
+
+		it('replaces a read that began before the drop, for whoever asks after it', async () => {
+			const old = deferred<number>();
+			const read = vi
+				.fn<(pair: string) => Promise<number>>()
+				.mockReturnValueOnce(old.promise)
+				.mockResolvedValueOnce(90);
+			const quote = new Web3Value<number>({
+				label: 'read a quote',
+				droppedBy: 'quotes',
+				read,
+				of: () => ['eth/bold']
+			});
+			const before = quote.loadedValue();
+
+			drop(['quotes']);
+			const after = quote.loadedValue();
+			old.resolve(100);
+
+			expect(await after).toBe(90);
+			// Whoever waited on the read replaced waits for its replacement
+			expect(await before).toBe(90);
+		});
+
+		it('carries none of the terms dropped over to other inputs it is shown for', async () => {
+			const next = deferred<number>();
+			const { quote, pair, read } = await leftQuote({ keepWhileLoading: true });
+			read.mockReturnValueOnce(next.promise);
+
+			drop(['quotes']);
+			pair.name = 'reth/bold';
+			const seen: (number | null)[] = [];
+			destroy = show(() => seen.push(quote.current));
+			await settle();
+
+			expect(seen).not.toContain(100);
+		});
+
+		it('keeps the value through a drop of other terms', async () => {
+			const { quote, read } = await leftQuote();
+
+			drop(['loans']);
+
+			expect(quote.current).toBe(100);
+			expect(await quote.loadedValue()).toBe(100);
 			expect(read).toHaveBeenCalledTimes(1);
 		});
 	});

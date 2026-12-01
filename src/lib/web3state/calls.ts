@@ -4,22 +4,23 @@
 // request to the subgraph or an API is kept the same way, by what it asks
 // (`sharedRequest`). An
 // answer is the chain's for one block: after the block time, a block's beat,
-// a transaction or the start of a flow (`chainMoved`), the call is sent again.
+// a transaction, a drop of terms or the start of a flow (`chainMoved`), the
+// call is sent again.
 // A reader stays the async function it is, and whoever calls it, a value a
 // page shows or a flow, is answered from here.
 
 import { hashKey, type CacheKey } from './cache.svelte.js';
 import { config } from './config.js';
-import { invalidationCount } from './invalidation.js';
+import { changeCount } from './invalidation.js';
 
 /** How one call of a batch ended, as wagmi's `readContracts` reports it */
 export type CallOutcome<T> = { status: 'success'; result: T } | { status: 'failure'; error: Error };
 
 // An answer, or the request for one in progress: when it was asked for, and
-// at what count of invalidations
+// at what count of invalidations and drops
 interface Answer {
 	at: number;
-	invalidations: number;
+	changes: number;
 	outcome: Promise<unknown>;
 }
 
@@ -46,21 +47,21 @@ export function shareCalls<T>(
 	send: (unanswered: number[]) => Promise<readonly CallOutcome<T>[]>
 ): Promise<T>[] {
 	const now = Date.now();
-	const invalidations = invalidationCount();
+	const changes = changeCount();
 	const unanswered: number[] = [];
 	const waiting: { resolve: (value: T) => void; reject: (thrown: unknown) => void }[] = [];
 
 	const outcomes = calls.map((call, index) => {
 		const hash = hashKey(call);
 		const held = answers.get(hash);
-		if (held && held.invalidations === invalidations && now - held.at < config.blockTimeMs) {
+		if (held && held.changes === changes && now - held.at < config.blockTimeMs) {
 			return held.outcome as Promise<T>;
 		}
 		const outcome = new Promise<T>((resolve, reject) => {
 			unanswered.push(index);
 			waiting.push({ resolve, reject });
 		});
-		const answer: Answer = { at: now, invalidations, outcome };
+		const answer: Answer = { at: now, changes, outcome };
 		answers.set(hash, answer);
 		outcome.catch(() => {
 			if (answers.get(hash) === answer) answers.delete(hash);

@@ -6,7 +6,7 @@
 import { flushSync } from 'svelte';
 import { entries, entryFor, readerKey } from './cache.svelte.js';
 import { chainMoved } from './calls.js';
-import { invalidationCount } from './invalidation.js';
+import { changeCount } from './invalidation.js';
 
 /**
  * Reads `read` in an effect, as a page that shows it would, until the stop
@@ -45,7 +45,7 @@ export function holdRead<T>(
 	args: readonly unknown[],
 	value: NoInfer<T>
 ): void {
-	entryFor<T>([readerKey(read), args]).put(value, invalidationCount());
+	entryFor<T>([readerKey(read), args]).put(value, changeCount());
 }
 
 /** Empties what `read` last read for `args`, as a value nobody has read: a state object is imported once, and has no clear */

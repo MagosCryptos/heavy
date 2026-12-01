@@ -25,7 +25,7 @@
 //   someone who wants it retried shows the key.
 
 import { config } from './config.js';
-import { invalidationCount } from './invalidation.js';
+import { changeCount } from './invalidation.js';
 import { poll } from './poll.js';
 import { shareEqual } from './share.js';
 
@@ -113,9 +113,9 @@ export interface Ask<T> {
 	/** What a failure is logged as: `Failed to <label>:` */
 	label: string;
 	/**
-	 * The count of invalidations at the latest transaction that changed what is
-	 * asked for (`invalidationCount`): a read in progress that began before it
-	 * is replaced
+	 * The count (`changeCount`) at the latest transaction that changed what is
+	 * asked for (`invalidationCount`), or at the latest drop of the terms it is
+	 * (`dropCount`): a read in progress that began before it is replaced
 	 */
 	since: number;
 	/**
@@ -150,10 +150,10 @@ function thisTurn(): number {
 	return turn;
 }
 
-// A read in progress: when it began (as a count of invalidations, and the
-// turn), how to stop it, and what everyone waiting on it waits for
+// A read in progress: when it began (as a count of invalidations and drops,
+// and the turn), how to stop it, and what everyone waiting on it waits for
 interface Reading<T> {
-	invalidations: number;
+	changes: number;
 	turn: number;
 	stop: AbortController;
 	signalTaken: boolean;
@@ -187,7 +187,7 @@ export class Entry<T> {
 	loading = $state.raw(false);
 	/** How many times it has changed hands: a read settled, or it was emptied */
 	settles = $state.raw(0);
-	/** The count of invalidations when the read of `value` began: lower than the count now, a transaction has landed since */
+	/** The count of invalidations and drops when the read of `value` began: lower than the count at the latest that concerns it, the value is from before */
 	asOf = 0;
 
 	#reading: Reading<T> | null = null;
@@ -205,7 +205,7 @@ export class Entry<T> {
 		const running = this.#reading;
 		if (!running) return this.#start(ask).outcome;
 		const asked = !ask.anew || running.turn === thisTurn();
-		if (asked && running.invalidations >= ask.since) return running.outcome;
+		if (asked && running.changes >= ask.since) return running.outcome;
 		const next = this.#start(ask);
 		running.stop.abort(new Error(`Failed to ${ask.label}: replaced by a newer read`));
 		// Whoever waits on the read replaced waits for its replacement
@@ -250,7 +250,7 @@ export class Entry<T> {
 
 	/**
 	 * Holds `value` as what a read that began at `asOf` (a count of
-	 * invalidations) has just brought. An entry that holds a value is the
+	 * invalidations and drops) has just brought. An entry that holds a value is the
 	 * cache's to keep, whether or not a value names its key
 	 */
 	put(value: T, asOf: number) {
@@ -265,7 +265,7 @@ export class Entry<T> {
 		let settle!: (outcome: Outcome<T>) => void;
 		const outcome = new Promise<Outcome<T>>((resolve) => (settle = resolve));
 		const reading: Reading<T> = {
-			invalidations: invalidationCount(),
+			changes: changeCount(),
 			turn: thisTurn(),
 			stop: new AbortController(),
 			signalTaken: false,
@@ -303,7 +303,7 @@ export class Entry<T> {
 		this.#dropRetry();
 		// An equal value read again keeps the object held
 		const held = shareEqual(this.value, value);
-		this.put(held, reading.invalidations);
+		this.put(held, reading.changes);
 		this.loading = false;
 		this.settles++;
 		reading.settle({ status: 'landed', value: held });

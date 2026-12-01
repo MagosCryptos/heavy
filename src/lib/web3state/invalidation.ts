@@ -33,25 +33,39 @@ const afterTagged = new Map<Tag, Set<Hook>>();
 // Dropped when the tag's terms no longer hold
 const whenDropped = new Map<Tag, Set<Hook>>();
 
-// How many invalidations have begun. A read that began at a lower count
-// began before a transaction landed, and can't show what it changed
-let invalidations = 0;
-// The count at the latest invalidation that named each tag, and at the latest
-// that named none (what changed was not known)
+// How many times what is held stopped holding: an invalidation or a drop. A
+// read notes it as it begins (`changeCount`), and one noted before the latest
+// that concerns it can't show what came of that
+let changes = 0;
+// The count at the latest invalidation, at the latest that named each tag,
+// and at the latest that named none (what changed was not known)
+let lastInvalidation = 0;
 const lastNamed = new Map<Tag, number>();
 let lastUnknown = 0;
+// The count at the latest drop of each tag
+const lastDropped = new Map<Tag, number>();
+
+/** The count now: what a read notes as it begins, to be told from one that began before a transaction landed or its terms were dropped */
+export function changeCount(): number {
+	return changes;
+}
 
 /**
- * The number of invalidations so far: a read notes it when it begins, and
- * one noted lower than this began before the latest transaction landed. With
- * `tags` (what a value is `invalidatedBy`), the count at the latest
- * invalidation that changed one of them: one that named another tag is not
- * counted, one that named none is, and with an empty list none is (0).
+ * The count at the latest invalidation: a read that noted a lower one began
+ * before the latest transaction landed. With `tags` (what a value is
+ * `invalidatedBy`), the count at the latest invalidation that changed one of
+ * them: one that named another tag is not counted, one that named none is,
+ * and with an empty list none is (0).
  */
 export function invalidationCount(tags?: Tag | readonly Tag[]): number {
-	if (tags === undefined) return invalidations;
+	if (tags === undefined) return lastInvalidation;
 	const named = typeof tags === 'string' ? [tags] : tags;
 	return Math.max(0, ...named.map((tag) => Math.max(lastUnknown, lastNamed.get(tag) ?? 0)));
+}
+
+/** The count at the latest drop of `tag` (0 with none): what a value that is `droppedBy` it read before then is terms that no longer hold */
+export function dropCount(tag: Tag): number {
+	return lastDropped.get(tag) ?? 0;
 }
 
 function register(hooks: Map<Tag, Set<Hook>>, tags: readonly Tag[], hook: Hook): () => void {
@@ -90,9 +104,9 @@ export function onInvalidate(tags: Tag | readonly Tag[] | undefined, refresh: Ho
  */
 export async function invalidate(tags?: readonly Tag[]): Promise<void> {
 	// First, so each refresh below sees every read in progress as begun before
-	invalidations++;
-	if (tags) for (const tag of tags) lastNamed.set(tag, invalidations);
-	else lastUnknown = invalidations;
+	lastInvalidation = ++changes;
+	if (tags) for (const tag of tags) lastNamed.set(tag, changes);
+	else lastUnknown = changes;
 	const named = tags ?? [...afterTagged.keys()];
 	// One hook registered under two of the tags runs once
 	const hooks = new Set([
@@ -117,10 +131,15 @@ export function onDrop(tag: Tag, forget: Hook): () => void {
 /**
  * What is held under `tags` no longer holds, though no transaction changed
  * it: a quote the market has moved away from. Every value that named one of
- * them (`droppedBy`) shows nothing from now and is read again; the rest are
- * left as they are. Nothing is waited for.
+ * them (`droppedBy`) shows nothing from now and is read again: one that is
+ * shown at once, and one that is not as it is next asked for or shown, since
+ * the drop is counted (`dropCount`) and what it read before is told by it.
+ * The rest are left as they are. Nothing is waited for.
  */
 export function drop(tags: readonly Tag[]): void {
+	// First, so a read begun below is one begun after the drop
+	changes++;
+	for (const tag of tags) lastDropped.set(tag, changes);
 	const hooks = new Set(tags.flatMap((tag) => [...(whenDropped.get(tag) ?? [])]));
 	for (const forget of hooks) {
 		try {

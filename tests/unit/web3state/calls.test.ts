@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { chainMoved, shareCalls, type CallOutcome } from '#lib/web3state/calls.js';
-import { invalidate } from '#lib/web3state/invalidation.js';
+import { drop, invalidate } from '#lib/web3state/invalidation.js';
 import { config } from '#lib/web3state/config.js';
 
 // The timings the layer was told (tests/setup.ts)
@@ -113,6 +113,19 @@ describe('what the chain answered a call with', () => {
 		expect(send).toHaveBeenCalledTimes(2);
 		// And what answers from then on is the read after it
 		expect(await shareCalls<bigint>([STAKE], send)[0]).toBe(6n);
+		expect(send).toHaveBeenCalledTimes(2);
+	});
+
+	// Terms that no longer hold are not handed back by the call that brought them
+	it('asks again after a drop of terms, within the block', async () => {
+		const chain = { value: 5n };
+		const { send, ask } = asker(chain);
+		expect(await ask()).toBe(5n);
+
+		chain.value = 6n;
+		drop(['quotes']);
+
+		expect(await ask()).toBe(6n);
 		expect(send).toHaveBeenCalledTimes(2);
 	});
 
