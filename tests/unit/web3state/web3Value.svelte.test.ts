@@ -694,6 +694,21 @@ describe('Web3Value', () => {
 			expect(value.current).toBe(2);
 		});
 
+		// Acted on, so what was held before the failure is nobody's to act on
+		it('hands whoever asks for one a read of it, not the value held under a failure, with dropOnFailure', async () => {
+			const read = vi
+				.fn(() => Promise.resolve(2))
+				.mockResolvedValueOnce(1)
+				.mockRejectedValueOnce(new Error('rpc down'));
+			const { value, shown } = create(read, { dropOnFailure: true });
+			shown();
+			await tick();
+			value.refresh();
+			await tick();
+
+			await expect(value.loadedValue()).resolves.toBe(2);
+		});
+
 		// Nothing else reads a value with no period again: a state object's failure
 		// stood until a Retry was pressed, and a silent one for good
 		it('reads again on its own while it is shown, when it has no period', async () => {

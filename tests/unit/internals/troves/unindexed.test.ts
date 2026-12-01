@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { succeeded } from '../../../mocks/wagmiAnswers.js';
 import type { Trove } from '#lib/internals/graphql/index.js';
 import type { LiveRead } from '#lib/internals/troves/live.js';
 
@@ -14,7 +15,7 @@ const WAD = 10n ** 18n;
 const readContracts = vi.fn();
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@wagmi/core')>()),
-	readContracts: (...args: unknown[]) => readContracts(...args)
+	readContracts: async (...args: unknown[]) => succeeded(await readContracts(...args))
 }));
 
 const findOwnerTroves = vi.fn();

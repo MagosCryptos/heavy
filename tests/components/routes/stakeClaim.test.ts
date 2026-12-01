@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { succeeded } from '../../mocks/wagmiAnswers.js';
 import { standInFlowContext } from '../../mocks/flowContext.js';
 import {
 	computeUserProxyAddress,
@@ -104,7 +105,7 @@ describe('stake claim page', () => {
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
 			...(await importOriginal<typeof import('@wagmi/core')>()),
 			readContract: vi.fn(async (_config, contract) => answer(contract)),
-			readContracts: vi.fn(async (_config, { contracts }) => contracts.map(answer)),
+			readContracts: vi.fn(async (_config, { contracts }) => succeeded(contracts.map(answer))),
 			getBalance: vi.fn(async (_config, { address }) => {
 				if (failReads) throw new Error('429 Too Many Requests');
 				return { value: address === PROXY ? proxyEth : 0n };

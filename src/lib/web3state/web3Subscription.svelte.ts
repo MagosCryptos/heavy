@@ -45,6 +45,9 @@ export class Web3Subscription<T> {
 	#heardAt = 0;
 	// Failures in a row: the first is logged, and each waits longer
 	#failures = 0;
+	// How many starts have not been stopped, and the end of the silence watch
+	#starts = 0;
+	#stopWatch: (() => void) | undefined;
 
 	constructor(options: Web3SubscriptionOptions<T>) {
 		this.#options = options;
@@ -53,18 +56,26 @@ export class Web3Subscription<T> {
 	/**
 	 * Subscribe until the returned stop. A failure, or `silenceMs` with
 	 * nothing pushed, hides the value and subscribes again at `retryDelay`
-	 * (5, 15, 45 s, then every minute) while the tab is visible.
+	 * (5, 15, 45 s, then every minute) while the tab is visible. Started again
+	 * while it is up, it is one subscription until the last stop.
 	 */
 	start(): () => void {
-		this.#open();
-		const { silenceMs } = this.#options;
-		const stopWatch = everyBlock(() => {
-			if (this.#close && Date.now() - this.#heardAt >= silenceMs) {
-				this.#fail(new Error(`nothing pushed in ${silenceMs / 1000} s`));
-			}
-		});
+		if (this.#starts++ === 0) {
+			this.#open();
+			const { silenceMs } = this.#options;
+			this.#stopWatch = everyBlock(() => {
+				if (this.#close && Date.now() - this.#heardAt >= silenceMs) {
+					this.#fail(new Error(`nothing pushed in ${silenceMs / 1000} s`));
+				}
+			});
+		}
+		let stopped = false;
 		return () => {
-			stopWatch();
+			// Each stop ends its own start, once
+			if (stopped) return;
+			stopped = true;
+			if (--this.#starts > 0) return;
+			this.#stopWatch?.();
 			this.#shut();
 			this.#stopRetry?.();
 			this.#stopRetry = undefined;
@@ -76,17 +87,22 @@ export class Web3Subscription<T> {
 	#open() {
 		const opened = ++this.#opened;
 		this.#heardAt = Date.now();
-		const close = this.#options.open(
-			(value) => {
+		const fail = (error: Error) => {
+			if (opened === this.#opened) this.#fail(error);
+		};
+		let close: () => void;
+		try {
+			close = this.#options.open((value) => {
 				if (opened !== this.#opened) return;
 				this.#heardAt = Date.now();
 				this.#failures = 0;
 				this.current = value;
-			},
-			(error) => {
-				if (opened === this.#opened) this.#fail(error);
-			}
-		);
+			}, fail);
+		} catch (thrown) {
+			// One that throws as it opens has failed like any other
+			fail(thrown instanceof Error ? thrown : new Error(`Failed to ${this.#options.label}`));
+			return;
+		}
 		// It failed as it opened, and has been given up on already
 		if (opened !== this.#opened) close();
 		else this.#close = close;

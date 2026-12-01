@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { succeeded } from '../../../mocks/wagmiAnswers.js';
 import {
 	UnsupportedProviderMethodError,
 	UserRejectedRequestError,
@@ -61,7 +62,7 @@ beforeEach(async () => {
 	vi.resetModules();
 	({ signPermit, walletSignsPermits } = await import('#lib/internals/recipes/permit.js'));
 	wagmi.getBlock.mockReset().mockResolvedValue({ timestamp: BLOCK_TIME });
-	wagmi.readContracts.mockReset().mockResolvedValue(['LQTY', NONCE]);
+	wagmi.readContracts.mockReset().mockResolvedValue(succeeded(['LQTY', NONCE]));
 	wagmi.signTypedData.mockReset();
 	walletSigns();
 });

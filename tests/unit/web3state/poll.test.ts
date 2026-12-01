@@ -55,6 +55,22 @@ describe('poll', () => {
 		stop();
 	});
 
+	it('catches up once: a later return with no tick skipped ticks no more', () => {
+		const tick = vi.fn();
+		const stop = poll(tick, 1000);
+		setHidden(true);
+		vi.advanceTimersByTime(1000);
+		setHidden(false);
+		expect(tick).toHaveBeenCalledTimes(1);
+
+		setHidden(true);
+		vi.advanceTimersByTime(500);
+		setHidden(false);
+
+		expect(tick).toHaveBeenCalledTimes(1);
+		stop();
+	});
+
 	it('stops ticking and listening once cleaned up', () => {
 		const tick = vi.fn();
 		const stop = poll(tick, 1000);

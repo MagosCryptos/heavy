@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
+import { succeeded } from '../../mocks/wagmiAnswers.js';
 import { standInFlowContext } from '../../mocks/flowContext.js';
 import type { GovernanceState, Initiative } from '#lib/types/index.js';
 import { SAFE_UNSUPPORTED_MESSAGE } from '#lib/internals/web3/wallet/safeMessages.js';
@@ -47,7 +48,10 @@ let stateObject: {
 };
 
 let wallet: ReturnType<typeof createReactiveWallet>;
-let mockReadContracts: ReturnType<typeof vi.fn>;
+// What each call of a batch answers, as the test says it
+let mockReadContracts: Mock<
+	(config: unknown, batch: { contracts: unknown[] }) => Promise<unknown[]>
+>;
 let mockUserHistory: ReturnType<typeof vi.fn>;
 let mockTotalHistory: ReturnType<typeof vi.fn>;
 let cleanup: (() => void) | null = null;
@@ -99,7 +103,8 @@ describe('ClaimBribesPanel scan', () => {
 
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
 			...(await importOriginal<typeof import('@wagmi/core')>()),
-			readContracts: mockReadContracts
+			readContracts: async (config: unknown, batch: { contracts: unknown[] }) =>
+				succeeded(await mockReadContracts(config, batch))
 		}));
 
 		wallet = createReactiveWallet(ACCOUNT);

@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { succeeded } from '../../../mocks/wagmiAnswers.js';
 
 const mockReadContracts = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
-	readContracts: (...args: unknown[]) => mockReadContracts(...args)
+	readContracts: async (...args: unknown[]) => succeeded(await mockReadContracts(...args))
 }));
 
 vi.mock('#lib/internals/web3/index.js', () => ({
@@ -72,8 +73,7 @@ describe('findFreeOwnerIndex', () => {
 
 		await findFreeOwnerIndex(1, ETH_ZAPPER, OWNER);
 
-		const { contracts, allowFailure } = mockReadContracts.mock.calls[0]![1];
-		expect(allowFailure).toBe(false);
+		const { contracts } = mockReadContracts.mock.calls[0]![1];
 		expect(contracts).toHaveLength(8);
 		contracts.forEach((c: { address: string; functionName: string; args: bigint[] }, i: number) => {
 			expect(c.address).toBe('0xTroveManager1');

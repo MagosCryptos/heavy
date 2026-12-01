@@ -522,6 +522,24 @@ describe('Web3Flow: a summary to confirm first', () => {
 		expect(deposit.send).not.toHaveBeenCalled();
 	});
 
+	it('stops while it is being built when the signer changes: its steps would be the account before’s', async () => {
+		const built = held<Web3FlowStepOptions[]>();
+		const deposit = step('deposit');
+		const flow = flowOf([], { review: true, steps: () => built.promise });
+		const run = flow.run();
+		await vi.waitFor(() => expect(flow.status).toBe('building'));
+
+		signerChanges();
+		expect(flow.status).toBe('stopped');
+		expect(watching.size).toBe(0);
+		built.resolve([deposit]);
+
+		expect(await run).toBe(false);
+		expect(flow.status).toBe('stopped');
+		flow.confirm();
+		expect(deposit.send).not.toHaveBeenCalled();
+	});
+
 	it('stops on its review when the signer changes: the summary was the account before’s', async () => {
 		const deposit = step('deposit');
 		const flow = flowOf([deposit], { review: true });

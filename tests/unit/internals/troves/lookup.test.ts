@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { succeeded } from '../../../mocks/wagmiAnswers.js';
 import { aBlockLater } from '#lib/web3state/testing.svelte.js';
 import type { Address } from '#lib/types/index.js';
 
@@ -19,13 +20,15 @@ beforeEach(() => {
 		readContract: vi.fn(),
 		readContracts: vi.fn(
 			async (_config, { contracts }: { contracts: { address: string; functionName: string }[] }) =>
-				contracts.map(({ address, functionName }) => {
-					const branchId = Number(address.slice(-1));
-					if (functionName === 'getTroveStatus') return BigInt(statuses[branchId]!);
-					ownerReads.push(branchId);
-					if (!owners[branchId]) throw new Error('ERC721NonexistentToken');
-					return owners[branchId];
-				})
+				succeeded(
+					contracts.map(({ address, functionName }) => {
+						const branchId = Number(address.slice(-1));
+						if (functionName === 'getTroveStatus') return BigInt(statuses[branchId]!);
+						ownerReads.push(branchId);
+						if (!owners[branchId]) throw new Error('ERC721NonexistentToken');
+						return owners[branchId];
+					})
+				)
 		)
 	}));
 	vi.doMock('#lib/internals/web3/index.js', () => ({

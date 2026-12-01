@@ -494,21 +494,25 @@ export class Web3Flow {
 	 * once.
 	 */
 	#onSignerChange() {
-		// Nothing has been sent, and the summary, or the transactions the flow
-		// is held behind, are the account before's
-		if (this.status === 'held' || this.status === 'review' || this.status === 'ready') {
+		// Nothing has been sent, and the steps being built, the summary, or the
+		// transactions the flow is held behind, are the account before's
+		if (
+			this.status === 'building' ||
+			this.status === 'held' ||
+			this.status === 'review' ||
+			this.status === 'ready'
+		) {
 			this.stop();
 			return;
 		}
 		if (this.status !== 'pending') return;
 
-		// Detach the running loop first, so it cannot overwrite this failure
-		// with a success when its pending await settles
-		this.#stopRun();
 		this.#stopFollowing();
 
 		const message = settings().messages.signerChanged;
-		// A step sent and not mined yet may still be waiting (`unmined`)
+		// The step's transaction has failed with the reason, which ends the loop
+		// that runs it: its pending await can't turn this failure into a
+		// success. One sent and not mined yet may still be waiting (`unmined`)
 		const step = this.currentStep;
 		if (step) {
 			step.transaction.stop(new Error(message));

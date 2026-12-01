@@ -233,6 +233,26 @@ describe('flowContext: a superseded run', () => {
 			expect(send).toHaveBeenCalledTimes(1);
 		});
 
+		it('puts nothing on screen for a flow the wallet changed under while it was built', async () => {
+			const flowContext = await importContext();
+			const safe = deferred<boolean>();
+			mockIsSafeAccount.mockReturnValueOnce(safe.promise);
+			const send = vi.fn().mockResolvedValue(HASH);
+
+			const starting = flowContext.startFlow(
+				request,
+				makeRecipe([{ id: 's1', label: 'S1', send }])
+			);
+			await vi.waitFor(() => expect(mockIsSafeAccount).toHaveBeenCalled());
+			notifyContextChange();
+			safe.resolve(false);
+
+			expect(await starting).toBe(false);
+			expect(flowContext.flow).toBeNull();
+			expect(flowContext.isOpen).toBe(false);
+			expect(send).not.toHaveBeenCalled();
+		});
+
 		it('names a failure that is not an Error "Error"', async () => {
 			const flowContext = await importContext();
 			const send = vi.fn().mockRejectedValue('rejected as a string');

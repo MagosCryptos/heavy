@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
+import { succeeded } from '../../../mocks/wagmiAnswers.js';
 import type { Address, Initiative } from '#lib/types/index.js';
 import type { TotalAllocationRow, UserAllocationRow } from '#lib/internals/governance/readers.js';
 
@@ -19,7 +20,7 @@ const EPOCH_START = 1_700_000_000n;
 const readContracts = vi.fn();
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@wagmi/core')>()),
-	readContracts: (...args: unknown[]) => readContracts(...args)
+	readContracts: async (...args: unknown[]) => succeeded(await readContracts(...args))
 }));
 
 const {
@@ -236,8 +237,7 @@ describe('readEpochBribes', () => {
 
 		const bribes = await readEpochBribes(INITIATIVE_A, ACCOUNT, { start: 4, end: 5 });
 
-		const { contracts, allowFailure } = readContracts.mock.calls[0]![1];
-		expect(allowFailure).toBe(false);
+		const { contracts } = readContracts.mock.calls[0]![1];
 		expect(
 			contracts.map((c: { functionName: string; address: Address; args: unknown[] }) => [
 				c.functionName,

@@ -102,7 +102,9 @@ export class FlowContext {
 			onSuccess: options.onSuccess
 		});
 		await flow.build();
-		if (this.#starts !== start) {
+		// A newer start began meanwhile, or the signer changed and the flow
+		// stopped itself: it never takes the screen
+		if (this.#starts !== start || flow.status === 'stopped') {
 			flow.stop();
 			return false;
 		}

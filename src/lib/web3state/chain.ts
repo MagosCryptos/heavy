@@ -88,8 +88,9 @@ export function readContract<
 
 /**
  * wagmi's `readContracts`, each call answered on its own: the calls nothing
- * has answered go out in one batch, as they were asked (`allowFailure`
- * included), and the rest are answered by what is held.
+ * has answered go out in one batch, and the rest are answered by what is
+ * held. A reader that allows no failure is thrown that of its first call
+ * that failed.
  */
 export async function readContracts<
 	config extends Config,
@@ -107,8 +108,12 @@ export async function readContracts<
 	const answers = shareCalls<unknown>(
 		batch.contracts.map((call) => callKey(call, batch)),
 		async (unanswered) => {
+			// Each call's own outcome is asked for, whatever the batch allows:
+			// sent as one that allows none, a single revert would be the answer
+			// to every call of it, for whoever else joined one as well
 			const ended: readonly unknown[] = await sendReadContracts(config, {
 				...batch,
+				allowFailure: true,
 				contracts: unanswered.map((index) => batch.contracts[index]!)
 			} as ReadContractsParameters<readonly ContractFunctionParameters[], boolean, config>).catch(
 				(thrown: unknown) => {
@@ -116,9 +121,7 @@ export async function readContracts<
 					throw thrown;
 				}
 			);
-			return allowFailure
-				? (ended as CallOutcome<unknown>[])
-				: ended.map((result): CallOutcome<unknown> => ({ status: 'success', result }));
+			return ended as CallOutcome<unknown>[];
 		}
 	);
 	const results = allowFailure

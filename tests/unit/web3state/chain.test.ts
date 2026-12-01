@@ -83,8 +83,12 @@ describe('the reads of the chain, answered by the call', () => {
 		expect(sent.readContracts).not.toHaveBeenCalled();
 	});
 
-	it('hands back the values alone, as asked, without allowFailure', async () => {
-		sent.readContracts.mockResolvedValue([7n, 100n]);
+	// Each call's own outcome is asked for, whatever the reader allows
+	it('hands back the values alone to a reader that allows no failure', async () => {
+		sent.readContracts.mockResolvedValue([
+			{ status: 'success', result: 7n },
+			{ status: 'success', result: 100n }
+		]);
 
 		const results = await readContracts(config, {
 			allowFailure: false,
@@ -92,7 +96,7 @@ describe('the reads of the chain, answered by the call', () => {
 		});
 
 		expect(results).toEqual([7n, 100n]);
-		expect(sent.readContracts.mock.calls[0]![1].allowFailure).toBe(false);
+		expect(sent.readContracts.mock.calls[0]![1].allowFailure).toBe(true);
 	});
 
 	it('hands back one call’s failure in its place, and sends that call again', async () => {
@@ -126,13 +130,45 @@ describe('the reads of the chain, answered by the call', () => {
 		);
 	});
 
-	it('throws a failed call without allowFailure', async () => {
+	it('throws the failure of the first call that failed, to a reader that allows none', async () => {
+		const reverted = new Error('totalSupply reverted');
+		sent.readContracts.mockResolvedValueOnce([
+			{ status: 'success', result: 7n },
+			{ status: 'failure', error: reverted }
+		]);
+
+		await expect(
+			readContracts(config, { allowFailure: false, contracts: [balanceOf(BOB), totalSupply] })
+		).rejects.toBe(reverted);
+	});
+
+	it('throws what a batch that could not be sent threw, to a reader that allows no failure', async () => {
 		const down = new Error('rpc down');
 		sent.readContracts.mockRejectedValueOnce(down);
 
 		await expect(
 			readContracts(config, { allowFailure: false, contracts: [balanceOf(BOB)] })
 		).rejects.toBe(down);
+	});
+
+	// One call's revert is that call's, and nobody else's who joined the batch
+	it("does not fail another reader's call with the revert of a call beside it", async () => {
+		const reverted = new Error('totalSupply reverted');
+		sent.readContracts.mockResolvedValueOnce([
+			{ status: 'success', result: 7n },
+			{ status: 'failure', error: reverted }
+		]);
+
+		const strict = readContracts(config, {
+			allowFailure: false,
+			contracts: [balanceOf(BOB), totalSupply]
+		});
+		// Asked in the same block, it joins the batch's request
+		const alone = readContract(config, balanceOf(BOB));
+
+		await expect(strict).rejects.toBe(reverted);
+		await expect(alone).resolves.toBe(7n);
+		expect(sent.readContract).not.toHaveBeenCalled();
 	});
 
 	it('reads a call at another block, or as another sender, apart', async () => {

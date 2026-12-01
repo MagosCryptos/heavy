@@ -179,6 +179,47 @@ describe('Web3Subscription', () => {
 		expect(openings).toHaveLength(1);
 	});
 
+	it('has failed like any other when its open throws: reported once, and opened again later', async () => {
+		let opens = 0;
+		const subscription = new Web3Subscription<number>({
+			label: 'follow the test value',
+			silenceMs: SILENCE_MS,
+			open: (push) => {
+				if (++opens === 1) throw new Error('bad socket');
+				push(7);
+				return () => {};
+			}
+		});
+
+		const stop = subscription.start();
+		expect(subscription.current).toBe(null);
+		expect(logged).toHaveBeenCalledTimes(1);
+		expect(logged.mock.calls[0]![0]).toBe('Failed to follow the test value:');
+
+		await vi.advanceTimersByTimeAsync(retryDelay(1));
+		expect(opens).toBe(2);
+		expect(subscription.current).toBe(7);
+		stop();
+	});
+
+	it('is one subscription when started again while it is up, until the last stop', () => {
+		const subscription = create();
+		const stopFirst = subscription.start();
+		const stopSecond = subscription.start();
+		expect(openings).toHaveLength(1);
+		openings[0]!.push(100);
+
+		stopFirst();
+		// Called twice, a stop ends its own start only
+		stopFirst();
+		expect(openings[0]!.close).not.toHaveBeenCalled();
+		expect(subscription.current).toBe(100);
+
+		stopSecond();
+		expect(openings[0]!.close).toHaveBeenCalledTimes(1);
+		expect(subscription.current).toBe(null);
+	});
+
 	it('drops the retry a failure set when stopped', async () => {
 		const subscription = create();
 		const stop = subscription.start();
