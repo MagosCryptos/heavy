@@ -202,10 +202,12 @@ describe('flowContext: a superseded run', () => {
 			expect(flowContext.flow?.steps[0]!.error?.name).toBe('ContextChanged');
 		});
 
-		it('keeps the hash it came back with, and waits for nothing, after the wallet changed', async () => {
+		it('keeps the hash it came back with after the wallet changed, as a step that may still be mined', async () => {
 			const flowContext = await importContext();
 			const submit = deferred<`0x${string}`>();
 			const send = vi.fn().mockReturnValue(submit.promise);
+			const mined = deferred<{ status: string; logs: []; blockNumber: bigint }>();
+			mockWaitForReceipt.mockReturnValue(mined.promise);
 
 			const starting = flowContext.startFlow(
 				request,
@@ -217,10 +219,18 @@ describe('flowContext: a superseded run', () => {
 			await starting;
 			await settle();
 
-			// The transaction is on its way: forgetting it would let a retry send another
+			// The transaction is on its way: forgetting it would let a retry send
+			// another, and letting go of the flow now loses track of it
 			expect(flowContext.flow?.steps[0]!.hash).toBe(HASH);
-			expect(mockWaitForReceipt).not.toHaveBeenCalled();
+			expect(flowContext.flow?.steps[0]!.unmined).toBe(true);
+			expect(flowContext.flow?.inFlight).toBe(true);
 			expect(flowContext.flow?.status).toBe('error');
+
+			// Mined: nothing is in flight any more, and the flow stays as it failed
+			mined.resolve({ status: 'success', logs: [], blockNumber: 1n });
+			await vi.waitFor(() => expect(flowContext.flow?.inFlight).toBe(false));
+			expect(flowContext.flow?.status).toBe('error');
+			expect(send).toHaveBeenCalledTimes(1);
 		});
 
 		it('names a failure that is not an Error "Error"', async () => {

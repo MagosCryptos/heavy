@@ -322,11 +322,14 @@ describe('a transaction replaced in the wallet', () => {
 });
 
 describe('a transaction stopped', () => {
-	it('keeps the hash of what the wallet sent after the stop, and touches nothing more', async () => {
-		const { make } = await load();
+	it('keeps the hash of what the wallet sent after the stop, and has the reads follow its mining', async () => {
+		const { make, loans } = await load();
 		const asked = held<`0x${string}`>();
+		const receipt = held<{ status: string }>();
+		waitForTransactionReceipt.mockReturnValue(receipt.promise);
 		const send = vi.fn().mockReturnValue(asked.promise);
-		const transaction = make({ send });
+		const onMined = vi.fn();
+		const transaction = make({ send, onMined });
 
 		const run = transaction.run();
 		await vi.waitFor(() => expect(send).toHaveBeenCalled());
@@ -336,7 +339,85 @@ describe('a transaction stopped', () => {
 		await expect(run).resolves.toBe('stopped');
 		// It is on its way to the chain: forgotten, it would be sent a second time
 		expect(transaction.hash).toBe(HASH);
-		expect(waitForTransactionReceipt).not.toHaveBeenCalled();
+		expect(transaction.status).toBe('confirming');
+		expect(loans).not.toHaveBeenCalled();
+
+		// Stopping ended the run, not the transaction
+		receipt.resolve({ status: 'success' });
+		await vi.waitFor(() => expect(loans).toHaveBeenCalledTimes(1));
+		expect(onMined).not.toHaveBeenCalled();
+	});
+
+	it('stays failed, with a transaction that may still be mined, when the wallet answers after it was stopped for a reason', async () => {
+		const { make, loans } = await load();
+		const asked = held<`0x${string}`>();
+		const receipt = held<{ status: string }>();
+		waitForTransactionReceipt.mockReturnValue(receipt.promise);
+		const send = vi.fn().mockReturnValue(asked.promise);
+		const transaction = make({ send });
+		const reason = new Error('Account changed');
+
+		const run = transaction.run();
+		await vi.waitFor(() => expect(send).toHaveBeenCalled());
+		transaction.stop(reason);
+		asked.resolve(HASH);
+		await run;
+
+		expect(transaction.hash).toBe(HASH);
+		expect(transaction.status).toBe('error');
+		expect(transaction.error).toBe(reason);
+		expect(transaction.unmined).toBe(true);
+
+		receipt.resolve({ status: 'success' });
+		await vi.waitFor(() => expect(loans).toHaveBeenCalledTimes(1));
+		expect(transaction.unmined).toBe(false);
+		expect(transaction.status).toBe('error');
+	});
+
+	it('has the reads follow once, when it is run again before what the wallet sent after the stop is mined', async () => {
+		const { make, loans } = await load();
+		const asked = held<`0x${string}`>();
+		const receipt = held<{ status: string }>();
+		waitForTransactionReceipt.mockReturnValue(receipt.promise);
+		const send = vi.fn().mockReturnValue(asked.promise);
+		const transaction = make({ send });
+
+		const first = transaction.run();
+		await vi.waitFor(() => expect(send).toHaveBeenCalled());
+		transaction.stop(new Error('Account changed'));
+		asked.resolve(HASH);
+		await first;
+		const again = transaction.run();
+		await vi.waitFor(() => expect(waitForTransactionReceipt).toHaveBeenCalledTimes(2));
+		receipt.resolve({ status: 'success' });
+
+		await expect(again).resolves.toBe('done');
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(loans).toHaveBeenCalledTimes(1);
+	});
+
+	it('sends anew on the next run when what the wallet sent after the stop was cancelled there', async () => {
+		const { make } = await load();
+		const asked = held<`0x${string}`>();
+		waitForTransactionReceipt.mockImplementationOnce(
+			async (_config: unknown, { onReplaced }: { onReplaced: (r: unknown) => void }) => {
+				onReplaced({ reason: 'cancelled', transaction: { hash: SECOND } });
+				return { status: 'success' };
+			}
+		);
+		const send = vi.fn().mockReturnValueOnce(asked.promise).mockResolvedValue(SECOND);
+		const transaction = make({ send });
+
+		const first = transaction.run();
+		await vi.waitFor(() => expect(send).toHaveBeenCalled());
+		transaction.stop(new Error('Account changed'));
+		asked.resolve(HASH);
+		await first;
+		await vi.waitFor(() => expect(transaction.hash).toBeNull());
+
+		await expect(transaction.run()).resolves.toBe('done');
+		expect(send).toHaveBeenCalledTimes(2);
+		expect(transaction.hash).toBe(SECOND);
 	});
 
 	it('does not send what a later run has to: a run replaced before the wallet answered', async () => {
@@ -438,6 +519,106 @@ describe('a transaction stopped', () => {
 
 		expect(transaction.status).toBe('error');
 		expect(transaction.unmined).toBe(false);
+	});
+});
+
+describe('a transaction run again while the wallet is still asked', () => {
+	// A second ask while the first prompt is open would be a second transaction
+	it('waits for the answer to the first ask, and follows what it sent', async () => {
+		const { make } = await load();
+		const asked = held<`0x${string}`>();
+		const send = vi.fn().mockReturnValueOnce(asked.promise).mockResolvedValue(SECOND);
+		const transaction = make({ send });
+
+		const first = transaction.run();
+		await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+		transaction.stop(new Error('Account changed'));
+		const again = transaction.run();
+		// Long enough for a second ask to have been made
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(transaction.status).toBe('pending');
+		expect(send).toHaveBeenCalledTimes(1);
+
+		asked.resolve(HASH);
+		await expect(first).resolves.toBe('stopped');
+		await expect(again).resolves.toBe('done');
+
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(transaction.hash).toBe(HASH);
+		expect(waitForTransactionReceipt).toHaveBeenCalledTimes(1);
+		expect(waitForTransactionReceipt).toHaveBeenCalledWith(
+			wagmi,
+			expect.objectContaining({ hash: HASH })
+		);
+	});
+
+	it('fails with what the wallet refused the first ask with, and asks anew when run after that', async () => {
+		const { make } = await load();
+		const asked = held<`0x${string}`>();
+		const refusal = new Error('user rejected');
+		const send = vi.fn().mockReturnValueOnce(asked.promise).mockResolvedValue(SECOND);
+		const transaction = make({ send });
+
+		const first = transaction.run();
+		await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+		transaction.stop(new Error('Account changed'));
+		const again = transaction.run();
+		asked.reject(refusal);
+
+		await expect(first).resolves.toBe('stopped');
+		await expect(again).rejects.toBe(refusal);
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(transaction.unmined).toBe(false);
+
+		await expect(transaction.run()).resolves.toBe('done');
+		expect(send).toHaveBeenCalledTimes(2);
+		expect(transaction.hash).toBe(SECOND);
+	});
+});
+
+describe('a transaction found mined by a later run', () => {
+	it('tells of its receipt, and holds the next send until the reads have reached its block', async () => {
+		vi.useFakeTimers();
+		const { make } = await load();
+		const onMined = vi.fn();
+		const lost = new Error('rpc down');
+		waitForTransactionReceipt.mockRejectedValueOnce(lost);
+		const transaction = make({ send: async () => HASH, onMined });
+		await expect(transaction.run()).rejects.toBe(lost);
+		expect(onMined).not.toHaveBeenCalled();
+
+		const receipt = { status: 'success', logs: [], blockNumber: 100n };
+		getTransactionReceipt.mockResolvedValue(receipt);
+		await expect(transaction.run()).resolves.toBe('done');
+		expect(onMined.mock.calls).toEqual([[receipt]]);
+
+		// The next transaction is simulated on what this one left behind
+		getBlockNumber.mockResolvedValueOnce(99n).mockResolvedValue(100n);
+		const send = vi.fn().mockResolvedValue(SECOND);
+		const next = make({ send }).run();
+		await vi.advanceTimersByTimeAsync(999);
+		expect(send).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(1);
+		await expect(next).resolves.toBe('done');
+	});
+
+	it('tells of a revert once: the run that saw it mined did', async () => {
+		const { make } = await load();
+		const onMined = vi.fn();
+		const reverted = { status: 'reverted', logs: [] };
+		waitForTransactionReceipt.mockResolvedValueOnce(reverted);
+		const send = vi.fn().mockResolvedValueOnce(HASH).mockResolvedValue(SECOND);
+		const transaction = make({ send, onMined });
+		await expect(transaction.run()).rejects.toThrow('Transaction reverted on-chain');
+		expect(onMined).toHaveBeenCalledTimes(1);
+
+		// Found reverted again, and sent anew: that one's receipt is another
+		getTransactionReceipt.mockResolvedValueOnce(reverted);
+		await expect(transaction.run()).resolves.toBe('done');
+
+		expect(send).toHaveBeenCalledTimes(2);
+		expect(onMined).toHaveBeenCalledTimes(2);
+		expect(onMined.mock.calls[1]).toEqual([{ status: 'success' }]);
 	});
 });
 

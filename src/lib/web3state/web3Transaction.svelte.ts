@@ -81,8 +81,16 @@ export class Web3Transaction {
 	readonly #options: Web3TransactionOptions;
 	// Which run is the current one: an earlier one touches nothing more
 	#runs = 0;
-	// Ends the current run's wait for a request to be resolved
+	// Ends the current run's wait for a request to be resolved; null once the
+	// run is stopped, so while the wallet is asked and no run waits for it
 	#abort: AbortController | null = null;
+	// The wallet's answer to the ask in progress, for whichever run waits for
+	// it: asked again while its prompt is open, it would send a second
+	// transaction for the same work
+	#asking: Promise<void> | null = null;
+	// How many runs have begun, and the hash `onMined` was last told of
+	#begun = 0;
+	#toldOf: Hash | null = null;
 
 	constructor(options: Web3TransactionOptions) {
 		this.#options = options;
@@ -95,6 +103,7 @@ export class Web3Transaction {
 	 */
 	async run(): Promise<'done' | 'stopped'> {
 		this.stop();
+		this.#begun++;
 		const run = this.#runs;
 		const abort = new AbortController();
 		this.#abort = abort;
@@ -133,18 +142,20 @@ export class Web3Transaction {
 	}
 
 	async #see(stopped: () => boolean, signal: AbortSignal): Promise<'done' | 'stopped'> {
-		const { wagmi, send, invalidates, deferral, onMined } = this.#options;
+		const { wagmi, invalidates, deferral } = this.#options;
 
 		// What an earlier run sent, if anything
 		let receipt: TransactionReceipt | null = null;
 		if (this.hash) {
 			receipt = await getTransactionReceipt(wagmi, { hash: this.hash }).catch(() => null);
 			if (stopped()) return 'stopped';
+			// Mined while nothing followed it
+			if (receipt) this.#tellMined(receipt);
 		}
 		switch (reconcileSent({ hash: this.hash, id: this.id }, receipt, deferral)) {
 			case 'complete':
-				// Mined while nothing followed it
 				this.refreshed = invalidate(invalidates);
+				if (receipt) noteMinedBlock(receipt.blockNumber);
 				this.status = 'success';
 				return 'done';
 			case 'resolveAgain':
@@ -170,12 +181,9 @@ export class Web3Transaction {
 			// On the chain as it is now: the transaction before has been mined
 			// since the last read, or the wallet's prompt stood open a while
 			chainMoved();
-			const sent = await send();
-			// Kept before the stop is checked: it is on its way to the chain,
-			// and a run that forgot it would send a second one for the same work
-			if (deferral) this.id = sent;
-			else this.hash = sent;
-			this.status = 'confirming';
+			// With the wallet still asked by an earlier run, its answer is waited
+			// for: nothing is asked again while that prompt is open
+			await this.#ask();
 			if (stopped()) return 'stopped';
 		}
 
@@ -193,7 +201,7 @@ export class Web3Transaction {
 		// transaction of the account's changed what it names
 		this.refreshed = invalidate(mined.receipt.status === 'success' ? invalidates : []);
 		if (stopped()) return 'stopped';
-		onMined?.(mined.receipt);
+		this.#tellMined(mined.receipt);
 
 		if (mined.replacement !== null) {
 			const verdict = judgeReplacement(mined.replacement);
@@ -222,5 +230,52 @@ export class Web3Transaction {
 		noteMinedBlock(mined.receipt.blockNumber);
 		this.status = 'success';
 		return 'done';
+	}
+
+	// Asks the wallet, once however many runs wait for its answer. What it
+	// answers with is kept whoever still waits, and with nobody waiting: it is
+	// on its way to the chain, and forgotten it would be sent a second time
+	#ask(): Promise<void> {
+		const { send, deferral } = this.#options;
+		this.#asking ??= (async () => send())()
+			.then((sent) => {
+				if (deferral) this.id = sent;
+				else this.hash = sent;
+				// Stopped with a failure meanwhile: it stays failed, with a
+				// transaction that may still be mined
+				if (this.status === 'error') this.unmined = !deferral;
+				else this.status = 'confirming';
+				// No run is left to see it mined: its reads follow all the same.
+				// A request is kept by whoever was handed it
+				if (this.#abort === null && !deferral) void this.#seeMinedUnfollowed(sent);
+			})
+			.finally(() => {
+				this.#asking = null;
+			});
+		return this.#asking;
+	}
+
+	// The wallet answered after the stop, and nothing runs: once the
+	// transaction is mined the reads follow, as after a stop during its mining
+	async #seeMinedUnfollowed(hash: Hash) {
+		const { wagmi, invalidates } = this.#options;
+		const begun = this.#begun;
+		const mined = await awaitMined(wagmi, hash).catch(() => null);
+		// A run begun meanwhile follows it, and has the reads follow
+		if (!mined || begun !== this.#begun) return;
+		this.refreshed = invalidate(mined.receipt.status === 'success' ? invalidates : []);
+		this.unmined = false;
+		if (mined.replacement !== null) {
+			// The next run waits for the repriced one, or sends anew
+			const verdict = judgeReplacement(mined.replacement);
+			this.hash = verdict.kind === 'follow' ? verdict.hash : null;
+		}
+	}
+
+	// Each receipt of its own once, however many runs come upon it
+	#tellMined(receipt: TransactionReceipt) {
+		if (this.#toldOf === this.hash) return;
+		this.#toldOf = this.hash;
+		this.#options.onMined?.(receipt);
 	}
 }

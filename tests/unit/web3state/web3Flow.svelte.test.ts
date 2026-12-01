@@ -402,12 +402,15 @@ describe('Web3Flow: the signer it was made for', () => {
 
 	it('fails a running flow at once, with the reason, when the signer changes under it', async () => {
 		const answer = held<`0x${string}`>();
+		const receipt = held<ReturnType<typeof mined>>();
+		vi.mocked(waitForTransactionReceipt).mockReturnValue(receipt.promise as never);
 		const deposit = step(
 			'deposit',
 			vi.fn(() => answer.promise)
 		);
 		const second = step('second');
-		const flow = flowOf([deposit, second]);
+		const { loans, stop } = readers();
+		const flow = flowOf([deposit, second], { invalidates: ['loans'] });
 
 		const run = flow.run();
 		await vi.waitFor(() => expect(deposit.send).toHaveBeenCalled());
@@ -416,16 +419,26 @@ describe('Web3Flow: the signer it was made for', () => {
 		expect(flow.status).toBe('error');
 		expect(flow.error).toBe('Told: signer changed');
 		expect(flow.currentStep?.error?.name).toBe('ContextChanged');
+		expect(flow.inFlight).toBe(false);
 
 		// The wallet answers after all: the transaction is on its way, so its
-		// hash is kept, and nothing more is sent or waited for
+		// hash is kept, the step may still be mined, and nothing more is sent
 		answer.resolve(HASH);
 		expect(await run).toBe(false);
 		expect(flow.currentStep?.hash).toBe(HASH);
+		expect(flow.currentStep?.unmined).toBe(true);
+		expect(flow.currentStep?.status).toBe('error');
+		expect(flow.inFlight).toBe(true);
 		expect(flow.status).toBe('error');
 		expect(flow.error).toBe('Told: signer changed');
+
+		// Mined with nothing following the flow: the reads follow all the same
+		receipt.resolve(mined());
+		await vi.waitFor(() => expect(loans).toHaveBeenCalledTimes(1));
+		expect(flow.inFlight).toBe(false);
+		expect(flow.status).toBe('error');
 		expect(second.send).not.toHaveBeenCalled();
-		expect(waitForTransactionReceipt).not.toHaveBeenCalled();
+		stop();
 	});
 
 	it('watches the signer only while it can still send', async () => {
@@ -455,13 +468,9 @@ describe('Web3Flow: the signer it was made for', () => {
 		expect(flow.status).toBe('success');
 		expect(watching.size).toBe(0);
 	});
-	it('keeps watching the signer for a retry when the run before it ends late', async () => {
-		const first = held<`0x${string}`>();
-		const second = held<`0x${string}`>();
-		const deposit = step(
-			'deposit',
-			vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
-		);
+	it('asks the wallet once when it is retried under a prompt still open, and keeps watching the signer', async () => {
+		const answer = held<`0x${string}`>();
+		const deposit = step('deposit', vi.fn().mockReturnValueOnce(answer.promise));
 		const flow = flowOf([deposit]);
 		const run = flow.run();
 		await vi.waitFor(() => expect(deposit.send).toHaveBeenCalledTimes(1));
@@ -469,17 +478,19 @@ describe('Web3Flow: the signer it was made for', () => {
 		expect(watching.size).toBe(0);
 
 		const retry = flow.retry();
-		await vi.waitFor(() => expect(deposit.send).toHaveBeenCalledTimes(2));
+		await vi.waitFor(() => expect(flow.currentStep?.status).toBe('pending'));
 		expect(watching.size).toBe(1);
 		// The first prompt is answered only now: its run is over, and must not
-		// end the watch the retry began
-		first.resolve(HASH);
+		// end the watch the retry began. A second ask would be a second
+		// transaction for the same deposit
+		answer.resolve(HASH);
 		expect(await run).toBe(false);
-		expect(watching.size).toBe(1);
-
-		second.resolve(OTHER_HASH);
 		await retry;
+
+		expect(deposit.send).toHaveBeenCalledTimes(1);
+		expect(flow.currentStep?.hash).toBe(HASH);
 		expect(flow.status).toBe('success');
+		expect(watching.size).toBe(0);
 	});
 });
 
