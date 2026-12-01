@@ -4,7 +4,7 @@
 // no more: a loan one wei over its balance reverts with BAL#528 (checked live
 // on 2026-11-27, when the vault held 2.16 rETH).
 
-import { readContract } from '#lib/query/index.js';
+import { readContract } from '#lib/web3state/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import type { BranchId } from '#lib/types/index.js';
 

@@ -1,6 +1,6 @@
 // SBOLD vault transaction flows (deposit and redeem)
 
-import { readContract } from '#lib/query/index.js';
+import { readContract } from '#lib/web3state/index.js';
 import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
 import { sendChecked } from '../write.js';
 import { approvalSteps } from '../approvals.js';

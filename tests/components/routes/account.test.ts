@@ -408,7 +408,7 @@ describe('account page: the connected wallet', () => {
 			await vi.waitFor(() => expect(readTokenBalances).toHaveBeenCalledWith(OWN));
 			const reads = readTokenBalances.mock.calls.length;
 
-			const { invalidate } = await import('#lib/query/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/invalidation.js');
 			await invalidate(['balances']);
 
 			await vi.waitFor(() => expect(readTokenBalances.mock.calls.length).toBe(reads + 1));
@@ -448,7 +448,7 @@ describe('account page: the connected wallet', () => {
 				allocations: []
 			});
 
-			const { invalidate } = await import('#lib/query/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/invalidation.js');
 			await invalidate(['stake']);
 
 			await vi.waitFor(() => expect(reads()).toEqual([stake! + 1, rewards! + 1]));
@@ -574,7 +574,7 @@ describe('account page: while it is open', () => {
 
 	beforeEach(() => {
 		polls = [];
-		vi.doMock('#lib/query/poll.js', () => ({
+		vi.doMock('#lib/web3state/poll.js', () => ({
 			poll: (tick: () => void, ms: number) => {
 				const entry = { tick, ms, stopped: false };
 				polls.push(entry);

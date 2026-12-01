@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { showModel } from '../../../mocks/show.svelte.js';
 import type { StakingRewards } from '#lib/internals/governance/stakingRewards.js';
-import { invalidate } from '#lib/query/invalidation.js';
+import { invalidate } from '#lib/web3state/invalidation.js';
 
 /**
  * The claim page's rewards are read for the wallet's account, and again after

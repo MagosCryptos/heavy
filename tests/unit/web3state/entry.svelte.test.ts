@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { invalidate, Web3Value, type ReaderContext } from '#lib/query/index.js';
-import { entries, entryFor, hashKey, readerKey } from '#lib/query/cache.svelte.js';
-import { emptyCache, show } from '#lib/query/testing.svelte.js';
-import { config } from '#lib/query/config.js';
+import { invalidate, Web3Value, type ReaderContext } from '#lib/web3state/index.js';
+import { entries, entryFor, hashKey, readerKey } from '#lib/web3state/cache.svelte.js';
+import { emptyCache, show } from '#lib/web3state/testing.svelte.js';
+import { config } from '#lib/web3state/config.js';
 import { settled } from '../../mocks/settled.js';
 
 // The timings the layer was told (tests/setup.ts)

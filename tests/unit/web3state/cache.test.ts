@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { hashKey } from '#lib/query/cache.svelte.js';
-import { emptyCache } from '#lib/query/testing.svelte.js';
-import { Web3Value } from '#lib/query/index.js';
+import { hashKey } from '#lib/web3state/cache.svelte.js';
+import { emptyCache } from '#lib/web3state/testing.svelte.js';
+import { Web3Value } from '#lib/web3state/index.js';
 
 // The hash is the value's identity in the cache: two keys that hash the same
 // share one value, whatever each reader meant by its own

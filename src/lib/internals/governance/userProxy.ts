@@ -6,7 +6,7 @@
 // computed here and checked against the RPC's deriveUserProxyAddress.
 
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
-import { readContract } from '#lib/query/index.js';
+import { readContract } from '#lib/web3state/index.js';
 import { concat, getContractAddress, isAddressEqual, keccak256, pad } from 'viem';
 import type { Address } from '#lib/types/index.js';
 import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';

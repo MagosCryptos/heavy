@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { aBlockLater } from '#lib/query/testing.svelte.js';
+import { aBlockLater } from '#lib/web3state/testing.svelte.js';
 import { decodeFunctionData, getAddress } from 'viem';
 import { Governance } from '#lib/internals/abi/index.js';
 import { LEGACY } from '../../src/config/legacy.ts';

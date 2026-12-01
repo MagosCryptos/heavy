@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { settled } from '../mocks/settled.js';
-import { show } from '#lib/query/testing.svelte.js';
+import { show } from '#lib/web3state/testing.svelte.js';
 import { createReactiveState } from '../mocks/reactiveState.svelte.js';
 import { BLOCK_TIME_MS, retryDelay } from '#lib/utils/timing.js';
 
@@ -27,8 +27,8 @@ const invalidate = vi.fn<(...tags: [] | [readonly string[]]) => Promise<void>>()
 const layer = vi.hoisted(() => ({
 	invalidate: undefined as ((...tags: [] | [readonly string[]]) => Promise<void>) | undefined
 }));
-vi.mock('#lib/query/invalidation.js', async (importOriginal) => {
-	const original = await importOriginal<typeof import('#lib/query/invalidation.js')>();
+vi.mock('#lib/web3state/invalidation.js', async (importOriginal) => {
+	const original = await importOriginal<typeof import('#lib/web3state/invalidation.js')>();
 	layer.invalidate = original.invalidate as typeof layer.invalidate;
 	return { ...original, invalidate: (...tags: [] | [readonly string[]]) => invalidate(...tags) };
 });

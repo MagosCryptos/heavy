@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { aBlockLater } from '#lib/query/testing.svelte.js';
+import { aBlockLater } from '#lib/web3state/testing.svelte.js';
 
 /**
  * Insert-position hints. The old tests checked only that some object came

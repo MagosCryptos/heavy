@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { invalidate } from '#lib/query/invalidation.js';
+import { invalidate } from '#lib/web3state/invalidation.js';
 import { troves } from '#lib/state/loans/troves.svelte.js';
 import { graphQuery } from '#lib/internals/graphql/index.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
@@ -7,7 +7,7 @@ import type { Trove, TrovesByAccountResponse } from '#lib/internals/graphql/inde
 import { parse, print } from 'graphql';
 import { flushSync } from 'svelte';
 import { settled } from '../mocks/settled.js';
-import { show } from '#lib/query/testing.svelte.js';
+import { show } from '#lib/web3state/testing.svelte.js';
 import { createReactiveState } from '../mocks/reactiveState.svelte.js';
 
 // The wallet, with an address the state object's sources track
@@ -84,10 +84,10 @@ vi.mock('#lib/internals/troves/lookup.js', () => ({
 	findTroveById: (...args: unknown[]) => mockFindTroveById(...args)
 }));
 // No timer of its own runs: a test ticks the block clock by hand
-vi.mock('#lib/query/poll.js', () => ({ poll: () => vi.fn() }));
+vi.mock('#lib/web3state/poll.js', () => ({ poll: () => vi.fn() }));
 // What is read once a block is on the block clock's beat
 const blockTicks: { tick: () => void; stop: ReturnType<typeof vi.fn> }[] = [];
-vi.mock('#lib/query/blockClock.js', () => ({
+vi.mock('#lib/web3state/blockClock.js', () => ({
 	everyBlock: (tick: () => void) => {
 		const stop = vi.fn();
 		blockTicks.push({ tick, stop });

@@ -11,7 +11,7 @@ import {
 	type WalletStack
 } from '#lib/internals/web3/index.js';
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { Web3Value } from '#lib/query/index.js';
+import { Web3Value } from '#lib/web3state/index.js';
 import { shortAddress as short } from '#lib/utils/format.js';
 
 // Svelte 5 runes-based wallet state object

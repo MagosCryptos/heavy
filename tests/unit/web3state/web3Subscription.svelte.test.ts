@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
-import { Web3Subscription } from '#lib/query/index.js';
-import { config } from '#lib/query/config.js';
+import { Web3Subscription } from '#lib/web3state/index.js';
+import { config } from '#lib/web3state/config.js';
 
 // The timings the layer was told (tests/setup.ts)
 const { blockTimeMs: BLOCK_TIME_MS, retryDelay } = config;

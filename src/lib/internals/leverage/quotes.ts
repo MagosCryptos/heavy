@@ -1,6 +1,6 @@
 // Quote system for leverage swaps using ExchangeHelpersV2
 
-import { readContract } from '#lib/query/index.js';
+import { readContract } from '#lib/web3state/index.js';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
 import { wagmiConfig, getProtocolContract, getBranchContract } from '#lib/internals/web3/index.js';
 import type { BranchId } from '#lib/types/index.js';

@@ -23,7 +23,7 @@ vi.mock('#lib/state/account/wallet.svelte.js', () => ({
 /** The state object, and a page that shows its deposits until the stop `shown` returns */
 async function load() {
 	const { positions } = await import('#lib/state/earn/positions.svelte.js');
-	const { show } = await import('#lib/query/testing.svelte.js');
+	const { show } = await import('#lib/web3state/testing.svelte.js');
 	const { flushSync } = await import('svelte');
 	return {
 		positions,
@@ -592,7 +592,7 @@ describe('positions', () => {
 		it('reads the deposits again when a transaction changes them', async () => {
 			wallet.address = A;
 			const { positions, shown } = await load();
-			const { invalidate } = await import('#lib/query/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/invalidation.js');
 			shown();
 			await settled();
 
@@ -605,7 +605,7 @@ describe('positions', () => {
 		it('reads nothing after a transaction while no page shows them', async () => {
 			wallet.address = A;
 			await load();
-			const { invalidate } = await import('#lib/query/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/invalidation.js');
 
 			await invalidate(['earn']);
 
@@ -617,7 +617,7 @@ describe('positions', () => {
 		it('reads the deposits again after a transaction of any kind', async () => {
 			wallet.address = A;
 			const { shown } = await load();
-			const { invalidate } = await import('#lib/query/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/invalidation.js');
 			shown();
 			await settled();
 			mockReadContracts.mockClear();

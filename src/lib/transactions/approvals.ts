@@ -1,6 +1,6 @@
 // Token approvals for ERC20 tokens
 
-import { readContract } from '#lib/query/index.js';
+import { readContract } from '#lib/web3state/index.js';
 import { erc20Abi } from 'viem';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
 import type { Address } from '#lib/types/index.js';

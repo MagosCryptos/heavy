@@ -5,7 +5,7 @@ import type { TxRequest } from '#lib/transactions/types.js';
 /**
  * A flow acts on the chain as it is: what its steps are built from, and what
  * each step reads as it is sent, is asked of the chain then, not answered by
- * what a page read earlier in the block (the calls are shared: query/calls.ts).
+ * what a page read earlier in the block (the calls are shared: web3state/calls.ts).
  */
 
 const TX_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
@@ -43,7 +43,7 @@ describe('txContext and what the chain answered before the flow', () => {
 
 	it('asks anew for what the steps are built from, and for what each step reads as it is sent', async () => {
 		const { txContext } = await import('#lib/transactions/context.svelte.js');
-		const { shareCalls } = await import('#lib/query/calls.js');
+		const { shareCalls } = await import('#lib/web3state/calls.js');
 		const send = vi.fn(async () => [{ status: 'success' as const, result: 1n }]);
 		const readAllowance = () => shareCalls<bigint>([['call', 'lqty', 'allowance']], send)[0]!;
 		// A page read it earlier in the block

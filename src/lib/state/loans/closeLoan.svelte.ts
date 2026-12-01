@@ -15,7 +15,7 @@ import type {
 } from '#lib/transactions/index.js';
 import { toFloat } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
-import { Web3Value } from '#lib/query/index.js';
+import { Web3Value } from '#lib/web3state/index.js';
 import { GAS_DEPOSIT_ETH } from '../account/balanceChecks.js';
 import { isWethBranch } from '../deployment/deployment.js';
 import { valueOfLatestTroveData } from './latestTrove.svelte.js';

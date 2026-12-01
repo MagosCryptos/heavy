@@ -30,7 +30,7 @@ import { poll } from './poll.js';
 import { shareEqual } from './share.js';
 
 /** What names a value: strings, numbers, bigints, booleans, nulls, and lists and plain objects of them */
-export type QueryKey = readonly unknown[];
+export type CacheKey = readonly unknown[];
 
 /**
  * A key as text, which is its value's identity in the cache: two keys hash
@@ -385,7 +385,7 @@ const collected = new FinalizationRegistry<string>((hash) => {
 });
 
 /** The entry of `key`, made when it is first asked for */
-export function entryFor<T>(key: QueryKey): Entry<T> {
+export function entryFor<T>(key: CacheKey): Entry<T> {
 	const hash = hashKey(key);
 	let entry = entries.get(hash)?.deref();
 	if (!entry) {

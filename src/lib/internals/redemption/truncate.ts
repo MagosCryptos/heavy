@@ -1,6 +1,6 @@
 // The RedemptionHelper simulation of a redemption, read from the chain.
 
-import { simulateRead } from '#lib/query/index.js';
+import { simulateRead } from '#lib/web3state/index.js';
 import { zeroAddress } from 'viem';
 import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
 import type { RedemptionSimulation } from '#lib/internals/protocol/rules.js';

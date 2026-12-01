@@ -86,7 +86,7 @@ const stops: (() => void)[] = [];
 
 /** Shows them as a page does, until the stop it returns: showing them is what reads them */
 async function shown(stateObject: { readonly branchStatuses: unknown }) {
-	const { show } = await import('#lib/query/testing.svelte.js');
+	const { show } = await import('#lib/web3state/testing.svelte.js');
 	return show(() => stateObject.branchStatuses);
 }
 
@@ -666,7 +666,7 @@ describe('safetyMode', () => {
 	describe('invalidation', () => {
 		it('reads the TCR again when a transaction changes the branches', async () => {
 			const { safetyMode } = await import('#lib/state/protocol/safetyMode.svelte.js');
-			const { invalidate } = await import('#lib/query/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/invalidation.js');
 			mockReadContracts.mockResolvedValue(
 				createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH)
 			);
@@ -683,7 +683,7 @@ describe('safetyMode', () => {
 
 		it('reads nothing before the first read', async () => {
 			await import('#lib/state/protocol/safetyMode.svelte.js');
-			const { invalidate } = await import('#lib/query/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/invalidation.js');
 
 			await invalidate(['branches']);
 

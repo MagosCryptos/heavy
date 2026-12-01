@@ -3,7 +3,7 @@
 
 import { readV1StabilityPoolLqtyGain, readV1Stake } from '#lib/internals/legacy/v1.js';
 import { wallet } from '#lib/state/index.js';
-import { Web3Value } from '#lib/query/index.js';
+import { Web3Value } from '#lib/web3state/index.js';
 
 /** Below this much unclaimed LQTY, the V1 Stability Pool banner stays hidden, as upstream */
 export const V1_SP_LQTY_GAIN_THRESHOLD = 1000n * 10n ** 18n;

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { everyBlock } from '#lib/query/index.js';
-import { config } from '#lib/query/config.js';
+import { everyBlock } from '#lib/web3state/index.js';
+import { config } from '#lib/web3state/config.js';
 
 // The timings the layer was told (tests/setup.ts)
 const { blockTimeMs: BLOCK_TIME_MS } = config;

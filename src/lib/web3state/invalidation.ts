@@ -12,7 +12,7 @@ import { config } from './config.js';
  * Where the app says what its tags are, by declaring them on this interface
  * from a file of its own:
  *
- *     declare module '#lib/query/index.js' {
+ *     declare module '#lib/web3state/index.js' {
  *       interface Register { tag: 'balances' | 'loans' | 'stake' }
  *     }
  *

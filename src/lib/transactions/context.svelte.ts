@@ -20,7 +20,7 @@ import type {
 import { isSimulationRevert } from './write.js';
 import { describeTxError, QuoteMovedError } from './errors.js';
 import { safeDeferral } from './safeDeferral.js';
-import { chainMoved, drop, everyBlock, invalidate, Web3Transaction } from '#lib/query/index.js';
+import { chainMoved, drop, everyBlock, invalidate, Web3Transaction } from '#lib/web3state/index.js';
 import { flowTitle } from './defineFlow.js';
 
 /**
@@ -185,7 +185,7 @@ class TxContext {
 	 *   also runs after the page that started the flow has been left, since the
 	 *   modal outlives it. Reading again what the transaction changed is not its
 	 *   job: the flow's `invalidates` names the kinds of data it changes, and
-	 *   whatever holds them has registered a refresh (query/invalidation.ts).
+	 *   whatever holds them has registered a refresh (web3state/invalidation.ts).
 	 *   `refreshed` settles once those refreshes have, for a callback that needs
 	 *   the new figures, such as a form re-seeded from them.
 	 * - `review` is a summary to confirm before step 1. The modal shows it with

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { poll } from '#lib/query/poll.js';
+import { poll } from '#lib/web3state/poll.js';
 
 let hidden = false;
 

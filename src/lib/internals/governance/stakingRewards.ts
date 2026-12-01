@@ -7,7 +7,7 @@
 // gains and the proxy's whole LUSD and ETH balances. Reading only the
 // pending gains showed 0 / 0 after any top-up and disabled Claim.
 
-import { getBalance, readContract, readContracts } from '#lib/query/index.js';
+import { getBalance, readContract, readContracts } from '#lib/web3state/index.js';
 import { erc20Abi } from 'viem';
 import type { Address } from '#lib/types/index.js';
 import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';

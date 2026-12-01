@@ -50,7 +50,7 @@ function answerWith(debts: bigint[]) {
 const stops: (() => void)[] = [];
 
 // Loaded after each reset of the modules, with the Svelte the state objects are loaded with
-let show: typeof import('#lib/query/testing.svelte.js').show;
+let show: typeof import('#lib/web3state/testing.svelte.js').show;
 
 /** A page shows the safety statuses from now on, as the banner does: showing them is what reads them */
 function watch(stateObject: { readonly branchStatuses: unknown }) {
@@ -62,7 +62,7 @@ describe('the branch figures the safety-mode state object and the protocol stats
 		vi.clearAllMocks();
 		vi.useFakeTimers();
 		vi.resetModules();
-		({ show } = await import('#lib/query/testing.svelte.js'));
+		({ show } = await import('#lib/web3state/testing.svelte.js'));
 		mockGraphQuery.mockResolvedValue({ interestRateBrackets: [], collaterals: [] });
 	});
 
@@ -121,7 +121,7 @@ describe('the branch figures the safety-mode state object and the protocol stats
 	// A read in progress when a transaction lands began before it
 	it('start over, not join a read in progress, when a transaction changes the branches', async () => {
 		const { safetyMode } = await import('#lib/state/protocol/safetyMode.svelte.js');
-		const { invalidate } = await import('#lib/query/invalidation.js');
+		const { invalidate } = await import('#lib/web3state/invalidation.js');
 		answerWith([5n * E18, 6n * E18, 7n * E18]);
 		watch(safetyMode);
 		await settled();

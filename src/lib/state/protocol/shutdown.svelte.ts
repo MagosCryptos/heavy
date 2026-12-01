@@ -6,7 +6,7 @@
 import { BRANCHES } from '#lib/internals/web3/env.js';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
-import { Web3Value, readContracts } from '#lib/query/index.js';
+import { Web3Value, readContracts } from '#lib/web3state/index.js';
 
 interface BranchShutdownStatus {
 	branchId: BranchId;

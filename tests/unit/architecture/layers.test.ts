@@ -23,9 +23,9 @@ import { sources, specifiers } from './sources';
  * objects and names the flows' requests, so it sits above `transactions`.
  * A state object's file that imported a model's would fail here.
  * `internals/protocol` holds the protocol's rules, and
- * the readers import it, never the reverse. `query` (how a value is read and
+ * the readers import it, never the reverse. `web3state` (how a value is read and
  * kept) imports nothing of src/lib: it is a library in waiting, told what it
- * needs (queryBoundary.test.ts), and every reader calls its reads of the
+ * needs (web3stateBoundary.test.ts), and every reader calls its reads of the
  * chain. `src/config` is a leaf nothing in it imports from src/lib.
  */
 const MAY_IMPORT: Record<string, string[]> = {
@@ -33,29 +33,35 @@ const MAY_IMPORT: Record<string, string[]> = {
 	'internals/abi': [],
 	styles: [],
 	utils: [],
-	query: [],
-	'internals/web3': ['internals/abi', 'query', 'types', 'utils'],
+	web3state: [],
+	'internals/web3': ['internals/abi', 'web3state', 'types', 'utils'],
 	'internals/protocol': ['types', 'utils'],
-	'internals/graphql': ['internals/web3', 'query', 'types', 'utils'],
-	'internals/earn': ['internals/web3', 'query', 'types', 'utils'],
+	'internals/graphql': ['internals/web3', 'web3state', 'types', 'utils'],
+	'internals/earn': ['internals/web3', 'web3state', 'types', 'utils'],
 	'internals/governance': [
 		'internals/abi',
 		'internals/graphql',
 		'internals/protocol',
 		'internals/web3',
-		'query',
+		'web3state',
 		'types',
 		'utils'
 	],
-	'internals/legacy': ['internals/abi', 'internals/protocol', 'internals/web3', 'query', 'types'],
-	'internals/leverage': ['internals/protocol', 'internals/web3', 'query', 'types'],
-	'internals/redemption': ['internals/protocol', 'internals/web3', 'query', 'types'],
-	'internals/sbold': ['internals/abi', 'internals/web3', 'query', 'types'],
+	'internals/legacy': [
+		'internals/abi',
+		'internals/protocol',
+		'internals/web3',
+		'web3state',
+		'types'
+	],
+	'internals/leverage': ['internals/protocol', 'internals/web3', 'web3state', 'types'],
+	'internals/redemption': ['internals/protocol', 'internals/web3', 'web3state', 'types'],
+	'internals/sbold': ['internals/abi', 'internals/web3', 'web3state', 'types'],
 	'internals/troves': [
 		'internals/graphql',
 		'internals/protocol',
 		'internals/web3',
-		'query',
+		'web3state',
 		'types'
 	],
 	state: [
@@ -67,7 +73,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'internals/sbold',
 		'internals/troves',
 		'internals/web3',
-		'query',
+		'web3state',
 		'types',
 		'utils'
 	],
@@ -79,7 +85,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'internals/sbold',
 		'internals/troves',
 		'internals/web3',
-		'query',
+		'web3state',
 		'state',
 		'types'
 	],
@@ -93,7 +99,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'internals/sbold',
 		'internals/troves',
 		'internals/web3',
-		'query',
+		'web3state',
 		'state',
 		'transactions',
 		'types',
@@ -101,7 +107,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 	],
 	// The UI draws with state objects, models and flows, and with no `internals/<name>`;
 	// a component's own value is a Web3Value
-	components: ['query', 'state', 'state (models)', 'transactions', 'types', 'utils']
+	components: ['web3state', 'state', 'state (models)', 'transactions', 'types', 'utils']
 };
 
 const LIB = 'src/lib';

@@ -5,7 +5,7 @@ export type { Address };
 export type BranchId = 0 | 1 | 2;
 
 /**
- * A kind of data, in the words the query layer is told (`src/app.d.ts`). A
+ * A kind of data, in the words the web3state layer is told (`src/app.d.ts`). A
  * flow names the ones its transactions change (`invalidates`), and a value
  * too costly to read again after every transaction names the ones that
  * change it (`invalidatedBy`); every other value is read again after any.

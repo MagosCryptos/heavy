@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { aBlockLater } from '#lib/query/testing.svelte.js';
+import { aBlockLater } from '#lib/web3state/testing.svelte.js';
 import type { Address } from '#lib/types/index.js';
 
 const OWNER = '0x00000000000000000000000000000000000000aa' as Address;

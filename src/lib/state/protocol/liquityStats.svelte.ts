@@ -7,7 +7,7 @@ import type {
 } from '#lib/types/index.js';
 import { LIQUITY_STATS_URL } from '#lib/internals/web3/env.js';
 import { fetchJson, isJsonObject } from '#lib/utils/fetchJson.js';
-import { Web3Value } from '#lib/query/index.js';
+import { Web3Value } from '#lib/web3state/index.js';
 import { SLOW_REFRESH_MS } from '#lib/utils/timing.js';
 import { parseEther } from 'viem';
 

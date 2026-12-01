@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { shareEqual } from '#lib/query/share.js';
+import { shareEqual } from '#lib/web3state/share.js';
 
 describe('shareEqual', () => {
 	it('hands back the value held when all of the new one equals it', () => {

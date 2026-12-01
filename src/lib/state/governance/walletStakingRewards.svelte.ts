@@ -6,7 +6,7 @@ import {
 	type StakingRewards
 } from '#lib/internals/governance/stakingRewards.js';
 import { wallet } from '#lib/state/index.js';
-import { Web3Value } from '#lib/query/index.js';
+import { Web3Value } from '#lib/web3state/index.js';
 
 /**
  * Staking rewards accrue in the V1 LQTYStaking contract, held by the user's

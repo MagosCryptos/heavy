@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Config } from '@wagmi/core';
-import type { Deferral } from '#lib/query/mining.js';
+import type { Deferral } from '#lib/web3state/mining.js';
 
 /**
  * One transaction seen through: asked of the wallet once, waited for, never
@@ -30,8 +30,8 @@ function held<T>() {
 }
 
 async function load() {
-	const { Web3Transaction } = await import('#lib/query/web3Transaction.svelte.js');
-	const { onInvalidate } = await import('#lib/query/invalidation.js');
+	const { Web3Transaction } = await import('#lib/web3state/web3Transaction.svelte.js');
+	const { onInvalidate } = await import('#lib/web3state/invalidation.js');
 	// What a value that names `loans` registers, one that names another tag, and one that names none
 	const loans = vi.fn();
 	const earn = vi.fn();
@@ -168,7 +168,7 @@ describe('a transaction that is sent and mined', () => {
 	// A page read a call earlier in the block; the send must not be built on that answer
 	it('sends on the chain as it is now', async () => {
 		const { make } = await load();
-		const { sharedRequest } = await import('#lib/query/calls.js');
+		const { sharedRequest } = await import('#lib/web3state/calls.js');
 		const ask = vi.fn().mockResolvedValue('answer');
 		await sharedRequest(['allowance'], ask);
 
@@ -462,7 +462,7 @@ describe('a transaction after another was mined', () => {
 	it('fails unsent when the reads stay behind for a block', async () => {
 		vi.useFakeTimers();
 		const { make } = await load();
-		const { config } = await import('#lib/query/config.js');
+		const { config } = await import('#lib/web3state/config.js');
 		waitForTransactionReceipt.mockResolvedValueOnce({ status: 'success', blockNumber: 100n });
 		await make({ send: async () => HASH }).run();
 		getBlockNumber.mockResolvedValue(99n);

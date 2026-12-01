@@ -105,14 +105,14 @@ describe('txContext with transactions waiting to be mined', () => {
 					waitingTransactions: { refresh: bannerCount }
 				}) satisfies StateMock
 		);
-		vi.doMock('#lib/query/poll.js', () => ({
+		vi.doMock('#lib/web3state/poll.js', () => ({
 			poll: (tick: () => void) => {
 				recheck = tick;
 				return stopRechecking;
 			}
 		}));
-		vi.doMock('#lib/query/invalidation.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/query/invalidation.js')>()),
+		vi.doMock('#lib/web3state/invalidation.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/web3state/invalidation.js')>()),
 			invalidate
 		}));
 	});

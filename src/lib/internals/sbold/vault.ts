@@ -9,7 +9,7 @@ import type { Address } from '#lib/types/index.js';
 import { SBoldAbi } from '#lib/internals/abi/index.js';
 import { SBOLD_ADDRESS, isSboldEnabled, BRANCHES } from '#lib/internals/web3/env.js';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
-import { readContract } from '#lib/query/index.js';
+import { readContract } from '#lib/web3state/index.js';
 
 // Re-export config functions
 export { isSboldEnabled, isYboldEnabled, SBOLD_ADDRESS } from '#lib/internals/web3/env.js';

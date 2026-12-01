@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { flushSync } from 'svelte';
-import { invalidate } from '#lib/query/invalidation.js';
+import { invalidate } from '#lib/web3state/invalidation.js';
 import type { LegacyPositions } from '#lib/internals/legacy/positions.js';
 import type { LegacyTrove } from '#lib/internals/protocol/rules.js';
 import { settled } from '../mocks/settled.js';
-import { show } from '#lib/query/testing.svelte.js';
+import { show } from '#lib/web3state/testing.svelte.js';
 import { createReactiveState } from '../mocks/reactiveState.svelte.js';
 
 /** The connected account's V2-Legacy positions, behind the banner and /legacy */

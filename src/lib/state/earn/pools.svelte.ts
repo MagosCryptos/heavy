@@ -1,7 +1,7 @@
 import { BRANCHES } from '#lib/internals/web3/env.js';
 import type { CollateralSymbol, PoolStats } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
-import { Web3Value, readContracts } from '#lib/query/index.js';
+import { Web3Value, readContracts } from '#lib/web3state/index.js';
 import { SLOW_REFRESH_MS } from '#lib/utils/timing.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
 import { poolShare, previewSpChange } from '#lib/internals/protocol/rules.js';

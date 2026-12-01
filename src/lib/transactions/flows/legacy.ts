@@ -4,7 +4,7 @@
 // trove's remove manager (decision P2) instead of always through the
 // branch's leverage zapper, which reverts for both legacy ETH troves.
 
-import { readContracts } from '#lib/query/index.js';
+import { readContracts } from '#lib/web3state/index.js';
 import { encodeFunctionData, isAddressEqual, type Abi } from 'viem';
 import {
 	BorrowerOperations,

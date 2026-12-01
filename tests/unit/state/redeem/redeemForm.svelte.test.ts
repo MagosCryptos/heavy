@@ -26,7 +26,7 @@ vi.mock('#lib/internals/redemption/redeemableTroves.js', () => ({
 }));
 
 const { RedeemForm } = await import('#lib/state/redeem/redeemForm.svelte.js');
-const { drop } = await import('#lib/query/index.js');
+const { drop } = await import('#lib/web3state/index.js');
 
 async function create() {
 	// What the page shows: the simulation, and whether it may be sent

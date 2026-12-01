@@ -5,7 +5,7 @@ import {
 	invalidationCount,
 	onDrop,
 	onInvalidate
-} from '#lib/query/invalidation.js';
+} from '#lib/web3state/invalidation.js';
 
 describe('invalidation', () => {
 	let errorSpy: ReturnType<typeof vi.spyOn>;

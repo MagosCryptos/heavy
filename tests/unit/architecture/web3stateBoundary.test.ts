@@ -3,13 +3,13 @@ import { readFileSync } from 'fs';
 import { sources, specifiers } from './sources';
 
 /**
- * `src/lib/query/` is a library in waiting: it will be taken out of the app
+ * `src/lib/web3state/` is a library in waiting: it will be taken out of the app
  * and stand alone. So it imports its own files and the packages it would
  * depend on, and nothing of the app: no `#lib/` module, no SvelteKit one, no
  * constant, type or helper of the app's. What it needs from the app is
  * passed in (`configure`, a reader, a tag).
  */
-const LAYER = 'src/lib/query';
+const LAYER = 'src/lib/web3state';
 
 /** The packages the layer may depend on, each with its subpaths */
 const PACKAGES = ['svelte', 'viem', '@wagmi/core'];
@@ -53,7 +53,7 @@ describe('outsideTheLayer (the scan itself)', () => {
 	});
 });
 
-describe('the query layer and the app', () => {
+describe('the web3state layer and the app', () => {
 	it('imports nothing of the app', () => {
 		const found = sources(LAYER).flatMap((file) =>
 			outsideTheLayer(readFileSync(file, 'utf8')).map((specifier) => `${file}: ${specifier}`)

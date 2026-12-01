@@ -59,7 +59,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 	wagmiConfig: { _testId: 'read-config' }, // Identifiable config object
 	// The real reader, on the mocked wagmi below
 	readEthBalance: async (address: `0x${string}`) => {
-		const { getBalance } = await import('#lib/query/index.js');
+		const { getBalance } = await import('#lib/web3state/index.js');
 		return (await getBalance({ _testId: 'read-config' } as never, { address })).value;
 	},
 	// What the token balances are made from, which nothing here shows
@@ -98,7 +98,7 @@ const stops: (() => void)[] = [];
 // is what reads it
 async function loadWalletShown() {
 	const wallet = await loadWallet();
-	const { show } = await import('#lib/query/testing.svelte.js');
+	const { show } = await import('#lib/web3state/testing.svelte.js');
 	stops.push(show(() => wallet.ethBalance));
 	return wallet;
 }
@@ -258,7 +258,7 @@ describe('Wallet Connection Integration', () => {
 			vi.mocked(getBalance).mockRejectedValueOnce(new Error('rpc down'));
 			vi.spyOn(console, 'error').mockImplementation(() => {});
 			// A transaction was mined: gas was spent
-			const { invalidate } = await import('#lib/query/index.js');
+			const { invalidate } = await import('#lib/web3state/index.js');
 			await invalidate([]);
 			await settled();
 

@@ -21,7 +21,7 @@ import {
 	readUserAllocations,
 	readUserStake
 } from '#lib/internals/governance/userState.js';
-import { chainMoved } from '#lib/query/index.js';
+import { chainMoved } from '#lib/web3state/index.js';
 
 const ACCOUNT = '0xAbCdEf0123456789aBcDeF0123456789AbCdEf01';
 const INITIATIVE = '0x00000000000000000000000000000000000000c1';

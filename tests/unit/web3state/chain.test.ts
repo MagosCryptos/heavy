@@ -11,7 +11,7 @@ const sent = vi.hoisted(() => ({
 
 vi.mock('@wagmi/core', () => sent);
 
-import { getBalance, readContract, readContracts, simulateRead } from '#lib/query/chain.js';
+import { getBalance, readContract, readContracts, simulateRead } from '#lib/web3state/chain.js';
 
 const config = {} as Config;
 const TOKEN = '0x00000000000000000000000000000000000000aa';

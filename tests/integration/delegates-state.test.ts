@@ -112,7 +112,7 @@ async function loadShown() {
 
 /** A picker that shows the list until the stop this returns */
 async function showList(delegates: Awaited<ReturnType<typeof load>>) {
-	const { show } = await import('#lib/query/testing.svelte.js');
+	const { show } = await import('#lib/web3state/testing.svelte.js');
 	const stop = show(() => delegates.knownDelegates);
 	stops.push(stop);
 	return stop;
@@ -339,7 +339,7 @@ describe('delegates', () => {
 			await showList(delegates);
 			await settled();
 			expect(delegates.knownDelegates).not.toBeNull();
-			const { invalidate } = await import('#lib/query/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/invalidation.js');
 
 			await invalidate(['loans', 'branches']);
 			await invalidate();

@@ -398,7 +398,7 @@ export interface TxFlowDefinition<T extends TxRequest = TxRequest> {
 	getBackLink?: (request: T) => TxFlowLink;
 	getSuccessLink?: (request: T) => TxFlowLink;
 	// The kinds of data the flow changes, read again as each of its steps is
-	// mined, unless the step names its own (see query/invalidation.ts); a
+	// mined, unless the step names its own (see web3state/invalidation.ts); a
 	// defined flow has to say, even if with none
 	invalidates?: readonly DataTag[];
 }

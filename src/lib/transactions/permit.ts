@@ -3,7 +3,7 @@
 
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { getBlock, signTypedData } from '@wagmi/core';
-import { readContracts } from '#lib/query/index.js';
+import { readContracts } from '#lib/web3state/index.js';
 import { BaseError, parseSignature, size, type Hex } from 'viem';
 import { Erc2612 } from '#lib/internals/abi/index.js';
 import { wagmiConfig } from '#lib/internals/web3/index.js';

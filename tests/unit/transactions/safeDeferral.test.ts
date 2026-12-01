@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { reconcileSent } from '#lib/query/mining.js';
+import { reconcileSent } from '#lib/web3state/mining.js';
 import { safeDeferral } from '#lib/transactions/safeDeferral.js';
 import {
 	SAFE_EXECUTION_FAILED_MESSAGE,

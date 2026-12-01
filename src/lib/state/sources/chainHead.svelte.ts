@@ -1,11 +1,11 @@
 // The chain's latest block, as the RPC pushes it over its WebSocket
 // (`PUBLIC_CHAIN_WS_URL`, internals/web3/heads.ts), for the footer: a
-// Web3Subscription (src/lib/query/CLAUDE.md), the app's one. Started by the
+// Web3Subscription (src/lib/web3state/CLAUDE.md), the app's one. Started by the
 // root layout; with no socket configured it does nothing.
 
 import { watchHeads } from '#lib/internals/web3/index.js';
 import { CHAIN_WS_URL } from '#lib/internals/web3/env.js';
-import { Web3Subscription } from '#lib/query/index.js';
+import { Web3Subscription } from '#lib/web3state/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 // Three blocks with no head: the socket is open but dead

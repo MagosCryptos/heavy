@@ -1,4 +1,4 @@
-import { readContracts } from '#lib/query/index.js';
+import { readContracts } from '#lib/web3state/index.js';
 import type { Address, BranchId, Delegate } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { graphQuery, INTEREST_BATCHES } from '#lib/internals/graphql/index.js';

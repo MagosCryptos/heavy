@@ -1,10 +1,10 @@
 import { afterEach, expect, vi } from 'vitest';
-import { emptyCache } from '#lib/query/testing.svelte.js';
-import { configure } from '#lib/query/config.js';
-import { QUERY_TIMINGS } from '#lib/utils/timing.js';
+import { emptyCache } from '#lib/web3state/testing.svelte.js';
+import { configure } from '#lib/web3state/config.js';
+import { WEB3STATE_TIMINGS } from '#lib/utils/timing.js';
 
 // As the root layout does when the app starts
-configure(QUERY_TIMINGS);
+configure(WEB3STATE_TIMINGS);
 
 // No test reads over the network: a `fetch` nobody replaced is refused, and
 // fails the test that was running when it was called. A test that means to

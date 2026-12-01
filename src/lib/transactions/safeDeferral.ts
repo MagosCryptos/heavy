@@ -1,4 +1,4 @@
-// A Safe as the query layer sees an account whose wallet hands back a request
+// A Safe as the web3state layer sees an account whose wallet hands back a request
 // in place of a transaction (`Deferral`): what it returns from a send is a
 // proposal's safeTxHash, which the Safe Transaction Service resolves to the
 // transaction that executed it once the owners have signed, and only the
@@ -11,7 +11,7 @@ import {
 	SAFE_EXECUTION_FAILED_MESSAGE,
 	SAFE_EXECUTION_MISSING_MESSAGE
 } from '#lib/internals/web3/wallet/safeExecution.js';
-import type { Deferral } from '#lib/query/index.js';
+import type { Deferral } from '#lib/web3state/index.js';
 import type { Address } from '#lib/types/index.js';
 
 export function safeDeferral(safe: Address): Deferral {

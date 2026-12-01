@@ -3,7 +3,7 @@
 	import { Modal, Input } from '#lib/components/ui/index.js';
 	import { delegates } from '#lib/state/index.js';
 	import { isAddress } from 'viem';
-	import { Web3Value } from '#lib/query/index.js';
+	import { Web3Value } from '#lib/web3state/index.js';
 	import { readDelegateFigures, readDelegatesFigures } from '#lib/state/loans/delegateFigures.js';
 	import DelegateBox from './DelegateBox.svelte';
 

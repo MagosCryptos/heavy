@@ -1,6 +1,6 @@
 import type { CollateralSymbol, EarnPosition } from '#lib/types/index.js';
 import { wallet } from '../account/wallet.svelte.js';
-import { Web3Value } from '#lib/query/index.js';
+import { Web3Value } from '#lib/web3state/index.js';
 import { readEarnPositions } from '#lib/internals/earn/positions.js';
 
 const NO_POSITIONS: EarnPosition[] = [];

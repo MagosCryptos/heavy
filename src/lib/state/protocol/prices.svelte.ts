@@ -2,7 +2,7 @@ import { BRANCHES } from '#lib/internals/web3/env.js';
 import { zeroAddress } from 'viem';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
-import { Web3Value, readContract, simulateRead } from '#lib/query/index.js';
+import { Web3Value, readContract, simulateRead } from '#lib/web3state/index.js';
 import { untrack } from 'svelte';
 
 /** What one branch's last price read found */

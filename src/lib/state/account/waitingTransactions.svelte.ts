@@ -6,7 +6,7 @@
 // while some are waiting.
 
 import { readWaitingTransactionCount } from '#lib/internals/web3/index.js';
-import { invalidate, Web3Value } from '#lib/query/index.js';
+import { invalidate, Web3Value } from '#lib/web3state/index.js';
 import type { Address } from '#lib/types/index.js';
 import { wallet } from './wallet.svelte.js';
 

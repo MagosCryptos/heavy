@@ -20,8 +20,8 @@ global.fetch = mockFetch;
 
 // Import after mocks
 import { liquityStats, readLiquityStats } from '#lib/state/protocol/liquityStats.svelte.js';
-import { invalidate } from '#lib/query/invalidation.js';
-import { emptyRead, show } from '#lib/query/testing.svelte.js';
+import { invalidate } from '#lib/web3state/invalidation.js';
+import { emptyRead, show } from '#lib/web3state/testing.svelte.js';
 import { retryDelay, SLOW_REFRESH_MS } from '#lib/utils/timing.js';
 import { settled } from '../mocks/settled.js';
 
@@ -430,7 +430,7 @@ describe('liquityStats', () => {
 			const { liquityStats: unconfigured } =
 				await import('#lib/state/protocol/liquityStats.svelte.js');
 
-			const { show: showThere } = await import('#lib/query/testing.svelte.js');
+			const { show: showThere } = await import('#lib/web3state/testing.svelte.js');
 			stops.push(showThere(() => unconfigured.stats));
 			await settled();
 			vi.advanceTimersByTime(retryDelay(99));

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { chainMoved, shareCalls, type CallOutcome } from '#lib/query/calls.js';
-import { invalidate } from '#lib/query/invalidation.js';
-import { config } from '#lib/query/config.js';
+import { chainMoved, shareCalls, type CallOutcome } from '#lib/web3state/calls.js';
+import { invalidate } from '#lib/web3state/invalidation.js';
+import { config } from '#lib/web3state/config.js';
 
 // The timings the layer was told (tests/setup.ts)
 const { blockTimeMs: BLOCK_TIME_MS } = config;
@@ -182,7 +182,7 @@ describe('what the chain answered a call with', () => {
 describe('the block beat', () => {
 	afterEach(() => {
 		chainMoved();
-		vi.doUnmock('#lib/query/poll.js');
+		vi.doUnmock('#lib/web3state/poll.js');
 		vi.resetModules();
 	});
 
@@ -191,14 +191,14 @@ describe('the block beat', () => {
 	it('asks the chain anew for what each tick reads', async () => {
 		vi.resetModules();
 		let beat!: () => void;
-		vi.doMock('#lib/query/poll.js', () => ({
+		vi.doMock('#lib/web3state/poll.js', () => ({
 			poll: (tick: () => void) => {
 				beat = tick;
 				return () => {};
 			}
 		}));
-		const { everyBlock } = await import('#lib/query/blockClock.js');
-		const calls = await import('#lib/query/calls.js');
+		const { everyBlock } = await import('#lib/web3state/blockClock.js');
+		const calls = await import('#lib/web3state/calls.js');
 		const send = vi.fn(async () => [landed(5n)]);
 		const read = () => calls.shareCalls<bigint>([STAKE], send)[0]!;
 		const stop = everyBlock(() => void read());

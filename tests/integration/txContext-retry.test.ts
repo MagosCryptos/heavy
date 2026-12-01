@@ -178,7 +178,7 @@ describe('txContext retry', () => {
 
 		it('needs a fresh start, not a retry, once its simulation reverts', async () => {
 			const txContext = await importContext();
-			const { onDrop } = await import('#lib/query/invalidation.js');
+			const { onDrop } = await import('#lib/web3state/invalidation.js');
 			const requote = vi.fn();
 			onDrop('quotes', requote);
 			mockSimulateContract.mockRejectedValue(revert());
@@ -205,7 +205,7 @@ describe('txContext retry', () => {
 
 		it('can still be retried when it failed for another reason', async () => {
 			const txContext = await importContext();
-			const { onDrop } = await import('#lib/query/invalidation.js');
+			const { onDrop } = await import('#lib/web3state/invalidation.js');
 			const requote = vi.fn();
 			onDrop('quotes', requote);
 			mockSimulateContract.mockRejectedValueOnce(new BaseError('HTTP request failed'));
@@ -476,7 +476,7 @@ describe('txContext retry', () => {
 	// names the kinds of data it changes, and what holds them registered
 	describe('invalidation', () => {
 		async function importInvalidation() {
-			return import('#lib/query/invalidation.js');
+			return import('#lib/web3state/invalidation.js');
 		}
 		const oneStep = (invalidates: readonly DataTag[] = ['loans']) =>
 			makeDefinition(

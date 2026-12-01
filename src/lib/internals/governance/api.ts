@@ -2,10 +2,10 @@
 // initiative address. One governance refresh asks for it from two places
 // (the initiative list and the bribe check), and a vote asks again for its
 // reset list; they share one request instead of fetching it each time, as
-// every request is shared by what it asks for a block (the query layer).
+// every request is shared by what it asks for a block (the web3state layer).
 
 import { LIQUITY_GOVERNANCE_URL } from '#lib/internals/web3/env.js';
-import { sharedRequest } from '#lib/query/index.js';
+import { sharedRequest } from '#lib/web3state/index.js';
 import { expectRecord, fetchJson } from '#lib/utils/fetchJson.js';
 
 interface ApiInitiative {

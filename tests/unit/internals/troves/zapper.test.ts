@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { aBlockLater } from '#lib/query/testing.svelte.js';
+import { aBlockLater } from '#lib/web3state/testing.svelte.js';
 
 const OWNER = '0x1111111111111111111111111111111111111111' as const;
 const ZERO = '0x0000000000000000000000000000000000000000' as const;

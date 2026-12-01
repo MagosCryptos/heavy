@@ -54,15 +54,15 @@ describe('root layout', () => {
 	});
 
 	// The layer holds none of the app's timings: the app passes them as it starts
-	it('tells the query layer the app’s timings', async () => {
-		const { config, configure } = await import('#lib/query/config.js');
-		const { QUERY_TIMINGS } = await import('#lib/utils/timing.js');
+	it('tells the web3state layer the app’s timings', async () => {
+		const { config, configure } = await import('#lib/web3state/config.js');
+		const { WEB3STATE_TIMINGS } = await import('#lib/utils/timing.js');
 		const untold = { blockTimeMs: 1, readTimeoutMs: 1, debounceMs: 1, retryDelay: () => 1 };
 		configure(untold);
 
 		const { component } = await render();
 
-		expect(config).toMatchObject(QUERY_TIMINGS);
+		expect(config).toMatchObject(WEB3STATE_TIMINGS);
 		unmount(component);
 	});
 

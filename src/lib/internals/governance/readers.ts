@@ -4,7 +4,7 @@
 // governance state object keeps the results, and decides what a failure leaves
 // showing.
 
-import { readContracts } from '#lib/query/index.js';
+import { readContracts } from '#lib/web3state/index.js';
 import { erc20Abi } from 'viem';
 import { graphQuery } from '#lib/internals/graphql/client.js';
 import {

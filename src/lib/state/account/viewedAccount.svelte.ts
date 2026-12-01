@@ -15,7 +15,7 @@ import { readCollateralSurplus } from '#lib/internals/troves/collSurplus.js';
 import { readTokenBalances } from '#lib/internals/web3/index.js';
 import { readAccountTroves, type AccountTroves } from '#lib/internals/troves/accountTroves.js';
 import type { Address } from '#lib/types/index.js';
-import { Web3Value, type ReaderContext } from '#lib/query/index.js';
+import { Web3Value, type ReaderContext } from '#lib/web3state/index.js';
 
 /** Collateral left over from liquidations, per branch */
 async function readSurplus(account: Address) {

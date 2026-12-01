@@ -73,7 +73,7 @@ const stops: (() => void)[] = [];
 
 /** A page shows the position and the vault's figures from now on: showing them is what reads them */
 async function shown(sbold: Awaited<ReturnType<typeof importSbold>>) {
-	const { show } = await import('#lib/query/testing.svelte.js');
+	const { show } = await import('#lib/web3state/testing.svelte.js');
 	stops.push(show(() => [sbold.position, sbold.stats]));
 }
 
@@ -440,7 +440,7 @@ describe('sbold', () => {
 			mockGetSboldPosition.mockResolvedValue(mockPosition);
 			mockGetSboldStats.mockResolvedValue(mockStats);
 			const sbold = await importSbold();
-			const { invalidate } = await import('#lib/query/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/invalidation.js');
 			await shown(sbold);
 			await settled();
 
@@ -478,7 +478,7 @@ describe('sbold', () => {
 			wallet.address = undefined;
 			mockGetSboldStats.mockResolvedValue(mockStats);
 			const sbold = await importSbold();
-			const { invalidate } = await import('#lib/query/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/invalidation.js');
 			await shown(sbold);
 			await settled();
 			expect(sbold.position).toBeNull();
@@ -495,7 +495,7 @@ describe('sbold', () => {
 			mockGetSboldPosition.mockRejectedValueOnce(new Error('rpc down'));
 			mockGetSboldStats.mockRejectedValueOnce(new Error('rpc down'));
 			const sbold = await importSbold();
-			const { invalidate } = await import('#lib/query/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/invalidation.js');
 			await shown(sbold);
 			await settled();
 			expect(sbold.positionUnavailable).toBe(true);
@@ -511,7 +511,7 @@ describe('sbold', () => {
 		it('reads nothing while no page shows them', async () => {
 			wallet.address = USER_ADDRESS;
 			await importSbold();
-			const { invalidate } = await import('#lib/query/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/invalidation.js');
 
 			await invalidate(['sbold']);
 

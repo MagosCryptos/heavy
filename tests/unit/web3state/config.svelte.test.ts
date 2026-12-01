@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { everyBlock, Web3Value } from '#lib/query/index.js';
-import { config, configure } from '#lib/query/config.js';
-import { emptyCache, show } from '#lib/query/testing.svelte.js';
+import { everyBlock, Web3Value } from '#lib/web3state/index.js';
+import { config, configure } from '#lib/web3state/config.js';
+import { emptyCache, show } from '#lib/web3state/testing.svelte.js';
 
 // The layer holds no timing of the app's: each is passed in, and read as it is used
-describe('what the app tells the query layer', () => {
+describe('what the app tells the web3state layer', () => {
 	const asStarted = { ...config };
 	let stops: (() => void)[] = [];
 	const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);

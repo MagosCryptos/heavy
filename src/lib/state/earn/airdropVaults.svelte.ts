@@ -6,7 +6,7 @@ import {
 	isAirdropVaultsEnabled,
 	type AirdropVault
 } from '#lib/internals/earn/airdropVaults.js';
-import { Web3Value } from '#lib/query/index.js';
+import { Web3Value } from '#lib/web3state/index.js';
 
 /** The partner vaults, from the list configured */
 function readAirdropVaults() {

@@ -19,7 +19,7 @@ import {
 	type Entry,
 	type Holder,
 	type Outcome,
-	type QueryKey,
+	type CacheKey,
 	type ReadContext
 } from './cache.svelte.js';
 import { invalidationCount, onDrop, onInvalidate, type Tag } from './invalidation.js';
@@ -148,7 +148,7 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 	readonly #options: Web3ValueOptions<T, any>;
 	// What it is kept under now, and the read of it: the reader and what `of`
 	// returns, so nothing outside the layer names a key
-	readonly #wanted = $derived.by((): { key: QueryKey; read: Ask<T>['read'] } | null => {
+	readonly #wanted = $derived.by((): { key: CacheKey; read: Ask<T>['read'] } | null => {
 		const { read, readWith, of, label } = this.#options;
 		if (!read && !readWith) throw new Error(`Failed to ${label}: no reader to read it with`);
 		const args = of();

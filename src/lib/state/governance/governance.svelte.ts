@@ -25,7 +25,7 @@ import {
 	readInitiativeVoteTotals
 } from '#lib/internals/governance/readers.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
-import { everyBlock, invalidate, Web3Value, type ReaderContext } from '#lib/query/index.js';
+import { everyBlock, invalidate, Web3Value, type ReaderContext } from '#lib/web3state/index.js';
 import { wallet } from '../account/wallet.svelte.js';
 
 // Initiatives the user has ever allocated to (lowercased): these stay

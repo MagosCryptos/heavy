@@ -137,7 +137,7 @@ async function connect(account: `0x${string}` | undefined) {
 async function showAll(governance: Governance) {
 	if (shownState.has(governance)) return false;
 	shownState.add(governance);
-	const { show } = await import('#lib/query/testing.svelte.js');
+	const { show } = await import('#lib/web3state/testing.svelte.js');
 	stops.push(
 		show(() => [
 			governance.initiatives,
@@ -154,7 +154,7 @@ async function showAll(governance: Governance) {
 
 /** A page shows a share of all staked LQTY from now on, as the account page does: that reads the total */
 async function showTotalStake(governance: Governance) {
-	const { show } = await import('#lib/query/testing.svelte.js');
+	const { show } = await import('#lib/web3state/testing.svelte.js');
 	stops.push(show(() => governance.totalStake));
 }
 
@@ -610,7 +610,7 @@ describe('governance', () => {
 
 			/** Counts each time the rest is told to read again, as after a transaction that changes the stake */
 			async function toldToReadAgain() {
-				const { onInvalidate } = await import('#lib/query/invalidation.js');
+				const { onInvalidate } = await import('#lib/web3state/invalidation.js');
 				const told = vi.fn();
 				stops.push(onInvalidate('stake', told));
 				return told;
@@ -645,7 +645,7 @@ describe('governance', () => {
 			// The subgraph's and the API's: for a transaction that changes the stake
 			it('reads the initiatives and all staked LQTY again after a transaction that changes the stake, and after no other', async () => {
 				await shownNearTheEnd();
-				const { invalidate } = await import('#lib/query/invalidation.js');
+				const { invalidate } = await import('#lib/web3state/invalidation.js');
 				const listFetches = () =>
 					mockFetch.mock.calls.filter(([url]) => String(url).endsWith('/initiatives.json')).length;
 				const [listed, totals] = [listFetches(), subgraph.GOVERNANCE_GLOBAL_DATA.mock.calls.length];
@@ -1548,7 +1548,7 @@ describe('governance', () => {
 	describe('invalidation', () => {
 		it('reads everything again for the connected account, while a page shows it', async () => {
 			const { governance } = await import('#lib/state/governance/governance.svelte.js');
-			const { invalidate } = await import('#lib/query/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/invalidation.js');
 			await readAll(governance, USER_ADDRESS);
 			await settled();
 			mockReadContracts.mockClear();
@@ -1572,7 +1572,7 @@ describe('governance', () => {
 		it('reads nothing while no page shows governance', async () => {
 			await import('#lib/state/governance/governance.svelte.js');
 			const { wallet } = await import('#lib/state/account/wallet.svelte.js');
-			const { invalidate } = await import('#lib/query/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/invalidation.js');
 			wallet.address = USER_ADDRESS;
 
 			await invalidate(['stake']);

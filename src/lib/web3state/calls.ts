@@ -8,7 +8,7 @@
 // A reader stays the async function it is, and whoever calls it, a value a
 // page shows or a flow, is answered from here.
 
-import { hashKey, type QueryKey } from './cache.svelte.js';
+import { hashKey, type CacheKey } from './cache.svelte.js';
 import { config } from './config.js';
 import { invalidationCount } from './invalidation.js';
 
@@ -42,7 +42,7 @@ export function chainMoved(): void {
  * nobody else: the next to make it sends it again.
  */
 export function shareCalls<T>(
-	calls: readonly QueryKey[],
+	calls: readonly CacheKey[],
 	send: (unanswered: number[]) => Promise<readonly CallOutcome<T>[]>
 ): Promise<T>[] {
 	const now = Date.now();
@@ -93,6 +93,6 @@ export function shareCalls<T>(
  * (the query and its variables, the URL), and whoever asks the same within
  * the block shares one answer.
  */
-export function sharedRequest<T>(request: QueryKey, send: () => Promise<T>): Promise<T> {
+export function sharedRequest<T>(request: CacheKey, send: () => Promise<T>): Promise<T> {
 	return shareCalls<T>([request], async () => [{ status: 'success', result: await send() }])[0]!;
 }

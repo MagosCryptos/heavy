@@ -1,14 +1,14 @@
 // What the chain says of each branch as a whole. The safety-mode state object
 // (collateral, debt and CCR, for the TCR), the protocol stats (active troves
 // and debt) and the pools each read their own few of these on their own
-// timers; all take them from here, and the query layer answers each call once
+// timers; all take them from here, and the web3state layer answers each call once
 // a block, so reads that fall in one block are one multicall, and the three
 // show the same debt for the same branch.
 
 import type { BranchId } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { readContracts } from '#lib/query/index.js';
+import { readContracts } from '#lib/web3state/index.js';
 
 /** A figure whose read failed is null: unknown, not zero */
 interface BranchFigures {

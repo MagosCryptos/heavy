@@ -1,6 +1,6 @@
 // What the layer is told by the app that uses it: the chain's pace, how long
 // it waits, and where a failure is reported. It knows nothing else of the
-// app, and imports nothing of it (tests/unit/architecture/queryBoundary.test.ts).
+// app, and imports nothing of it (tests/unit/architecture/web3stateBoundary.test.ts).
 // The defaults are Ethereum's; an app passes its own once, as it starts
 // (`configure`), and they are read as they are used, so the order of imports
 // doesn't matter.

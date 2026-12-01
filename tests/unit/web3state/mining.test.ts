@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Config } from '@wagmi/core';
-import type { Deferral } from '#lib/query/mining.js';
+import type { Deferral } from '#lib/web3state/mining.js';
 
 /**
  * What becomes of a transaction once it is sent. viem resolves with the
@@ -20,7 +20,7 @@ let waitForTransactionReceipt: ReturnType<typeof vi.fn>;
 let getBlockNumber: ReturnType<typeof vi.fn>;
 
 async function load() {
-	return import('#lib/query/mining.js');
+	return import('#lib/web3state/mining.js');
 }
 
 beforeEach(() => {
@@ -167,7 +167,7 @@ describe('readsReachMinedBlock', () => {
 	it('fails when the reads are still behind after a block', async () => {
 		vi.useFakeTimers();
 		const { noteMinedBlock, readsReachMinedBlock } = await load();
-		const { config } = await import('#lib/query/config.js');
+		const { config } = await import('#lib/web3state/config.js');
 		noteMinedBlock(100n);
 		getBlockNumber.mockResolvedValue(99n);
 		const failed = vi.fn();

@@ -3,7 +3,7 @@ import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 // What the state object gives the layer: the build's socket, three blocks of silence,
 // and its label. How a subscription fails, retries and stops is the layer's
-// (tests/unit/query/subscription.svelte.test.ts).
+// (tests/unit/web3state/web3Subscription.svelte.test.ts).
 
 interface Watch {
 	url: string;

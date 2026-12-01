@@ -1,6 +1,6 @@
 // A model reads its values while its page shows them, so a test makes it as
 // a component does and shows what the page shows. A value on its own is
-// shown with `show` (`#lib/query/testing.svelte.js`).
+// shown with `show` (`#lib/web3state/testing.svelte.js`).
 
 import { flushSync } from 'svelte';
 import { onTestFinished } from 'vitest';

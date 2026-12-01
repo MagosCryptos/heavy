@@ -5,7 +5,7 @@ import {
 	type Trove,
 	type TrovesByAccountResponse
 } from '#lib/internals/graphql/index.js';
-import { Web3Value, type ReaderContext } from '#lib/query/index.js';
+import { Web3Value, type ReaderContext } from '#lib/web3state/index.js';
 import type { Address, BranchId, Loan } from '#lib/types/index.js';
 import { findOwnerTroves, type OwnerTrove } from '#lib/internals/troves/chainIndex.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';

@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync, mount, unmount, untrack } from 'svelte';
-import { everyBlock, invalidate, Web3Value, type ReaderContext } from '#lib/query/index.js';
-import { shareCalls } from '#lib/query/calls.js';
-import type { Web3ValueOptions } from '#lib/query/web3Value.svelte.js';
-import { config } from '#lib/query/config.js';
-import { emptyCache, show } from '#lib/query/testing.svelte.js';
+import { everyBlock, invalidate, Web3Value, type ReaderContext } from '#lib/web3state/index.js';
+import { shareCalls } from '#lib/web3state/calls.js';
+import type { Web3ValueOptions } from '#lib/web3state/web3Value.svelte.js';
+import { config } from '#lib/web3state/config.js';
+import { emptyCache, show } from '#lib/web3state/testing.svelte.js';
 import ShownInMarkup from './ShownInMarkup.svelte';
 
 // The timings the layer was told (tests/setup.ts)

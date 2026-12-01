@@ -16,7 +16,7 @@ type StartFlowCall = readonly [
 export async function landFlow(call: readonly unknown[] | undefined): Promise<void> {
 	if (!call) throw new Error('No flow was started');
 	const [, definition, options] = call as unknown as StartFlowCall;
-	const { invalidate } = await import('#lib/query/invalidation.js');
+	const { invalidate } = await import('#lib/web3state/invalidation.js');
 	if (!definition?.invalidates) throw new Error('The flow started names no invalidates');
 	const refreshed = invalidate(definition.invalidates);
 	await options?.onSuccess?.(refreshed);
