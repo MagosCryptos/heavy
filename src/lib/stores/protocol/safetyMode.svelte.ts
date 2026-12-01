@@ -6,7 +6,6 @@ import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { prices } from './prices.svelte.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
 import { Web3Value } from '#lib/query/index.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { isBelowCcr, type BranchTotals } from '#lib/internals/protocol/rules.js';
 
 interface BranchSafetyStatus {
@@ -22,9 +21,11 @@ interface BranchSafetyStatus {
  * status judges every branch the prices store can price. A branch whose
  * reads failed, or has no price, keeps the status it had.
  */
-async function readSafetyStatuses(
-	previous: BranchSafetyStatus[] | null
-): Promise<BranchSafetyStatus[]> {
+export async function readSafetyStatuses({
+	previous
+}: {
+	previous: BranchSafetyStatus[] | null;
+}): Promise<BranchSafetyStatus[]> {
 	// TroveManager has no public getTCR(); the protocol only exposes the
 	// internal _getTCR(price). Compute TCR client-side the same way the
 	// on-chain LiquityMath._computeCR and the reference frontend do:
@@ -65,17 +66,14 @@ async function readSafetyStatuses(
 
 const NO_STATUSES: BranchSafetyStatus[] = [];
 
-const SAFETY = { key: ['safetyMode'], read: readSafetyStatuses };
-
 class SafetyModeStore {
 	// TCR against CCR, read while something shows it (the Safety Mode banner
 	// does on every page) and again once a block: it holds back a form's
 	// submit. A failed read keeps the last statuses
-	#statuses = new Web3Value<BranchSafetyStatus[]>({
+	#statuses = new Web3Value({
 		label: 'fetch safety status',
-		source: () => SAFETY,
-		every: BLOCK_TIME_MS,
-		invalidatedBy: 'branches'
+		readWith: readSafetyStatuses,
+		of: () => []
 	});
 
 	// Getters, not $deriveds: a page that reads one shows the statuses (Web3Value)

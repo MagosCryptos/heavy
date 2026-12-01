@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { protocolStats } from '#lib/stores/protocol/stats.svelte.js';
 import { graphQuery } from '#lib/internals/graphql/index.js';
 import type { InterestRateBracketsResponse } from '#lib/internals/graphql/queries/stats.js';
-import { emptyKey } from '../mocks/queryCache.js';
+import { emptyCache } from '../mocks/queryCache.js';
 import { branchReads } from '../mocks/branchReads.js';
 import { settled } from '../mocks/settled.js';
 
@@ -36,8 +36,7 @@ const E18 = 10n ** 18n;
 
 /** Forgets what the store holds, as a store nobody has read for: it is imported once, and has no clear */
 function unload() {
-	emptyKey(['interestRateBrackets']);
-	emptyKey(['protocolStatsFigures']);
+	emptyCache();
 }
 
 // Mock responses

@@ -1,7 +1,7 @@
 // The query layer's cache lives for the life of the page, and a test file is
 // one page: what one test read is emptied before the next reads it.
 
-import { allEntries, entryFor, type QueryKey } from '#lib/query/cache.svelte.js';
+import { allEntries, entryFor, readerKey, type QueryKey } from '#lib/query/cache.svelte.js';
 import { chainMoved } from '#lib/query/calls.js';
 import { invalidationCount } from '#lib/query/invalidation.js';
 
@@ -10,6 +10,19 @@ export function emptyCache(): void {
 	for (const entry of allEntries()) entry.reset();
 	// And what the chain answered each call with
 	chainMoved();
+}
+
+/**
+ * Holds `value` as what `read` last read for `args` (its own arguments: not
+ * the context a `readWith` reader takes first), for a value made from that
+ * reader: as `holdValue` does for one that names a key
+ */
+export function holdRead<T>(
+	read: (...args: never[]) => Promise<T>,
+	args: readonly unknown[],
+	value: NoInfer<T>
+): void {
+	holdValue([readerKey(read), args], value);
 }
 
 /**

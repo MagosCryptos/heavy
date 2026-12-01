@@ -3,7 +3,7 @@ import { zeroAddress } from 'viem';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { Web3Value, readContract, simulateRead } from '#lib/query/index.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { untrack } from 'svelte';
 
 /** What one branch's last price read found */
 interface PriceReading {
@@ -24,7 +24,10 @@ interface PriceReading {
  *
  * Never throws: it falls back to lastGoodPrice, then to the reading before.
  */
-async function readPrice(branchId: BranchId, previous: PriceReading | null): Promise<PriceReading> {
+export async function readPrice(
+	{ previous }: { previous: PriceReading | null },
+	branchId: BranchId
+): Promise<PriceReading> {
 	const symbol = BRANCHES[branchId]!.symbol;
 	const PriceFeed = getBranchContract(branchId, 'PriceFeed');
 
@@ -76,17 +79,14 @@ class PricesStore {
 	// One value per branch, each read while something shows it and again once
 	// a block: every form's risk is figured from them. Each lands as it does,
 	// and a branch whose read found nothing keeps its last price
-	#readings = BRANCHES.map((branch) => {
-		const keyed = {
-			key: ['price', branch.id],
-			read: (previous: PriceReading | null) => readPrice(branch.id, previous)
-		};
-		return new Web3Value<PriceReading>({
-			label: `fetch ${branch.symbol} price`,
-			source: () => keyed,
-			every: BLOCK_TIME_MS
-		});
-	});
+	#readings = BRANCHES.map(
+		(branch) =>
+			new Web3Value({
+				label: `fetch ${branch.symbol} price`,
+				readWith: readPrice,
+				of: () => [branch.id]
+			})
+	);
 
 	#bySymbol<T>(pick: (reading: PriceReading | null) => T): Record<CollateralSymbol, T> {
 		return Object.fromEntries(
@@ -153,12 +153,18 @@ class PricesStore {
 	}
 
 	/**
-	 * Each branch's price as held, reading those not read yet (a read in
-	 * progress is joined), for a read that needs them: the safety status. A
-	 * price that couldn't be read at all is undefined.
+	 * Each branch's price as held, reading those not read yet (the calls are
+	 * the ones a read of them in progress made, and are answered by it), for a
+	 * read that needs them: the safety status. A price that couldn't be read
+	 * at all is undefined.
 	 */
 	async loadedPrices(): Promise<Record<CollateralSymbol, bigint | undefined>> {
-		const readings = await Promise.all(this.#readings.map((reading) => reading.loadedValue()));
+		const readings = await Promise.all(
+			BRANCHES.map(
+				(branch, i) =>
+					untrack(() => this.#readings[i]!.current) ?? readPrice({ previous: null }, branch.id)
+			)
+		);
 		return Object.fromEntries(
 			BRANCHES.map((branch, i) => [branch.symbol, readings[i]?.price])
 		) as Record<CollateralSymbol, bigint | undefined>;

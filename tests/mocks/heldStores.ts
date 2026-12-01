@@ -1,30 +1,35 @@
 // What the protocol stores hold, put there by a test of something that shows
 // it (a banner, the shell): the stores read themselves while shown, so a test
 // that mounts one of their readers holds a value for each store it shows, or
-// the store would go and read. Each is held under the store's own key, and is
-// fresh for the store's own period: a value with none (it is read at every
+// the store would go and read. Each is held as what the store's reader last
+// read (or, for a value that still names one, under its key), and is fresh
+// for the store's own period: a value with none (it is read at every
 // showing: the ETH balance, a position) can't be held, and a test replaces
 // its reader or the store's field instead.
 
 import type { pools, safetyMode, shutdown } from '#lib/stores/index.js';
 import type { CollateralSymbol, LiquityStats } from '#lib/types/index.js';
-import { holdValue } from './queryCache.js';
+import { readPoolStats } from '#lib/stores/protocol/pools.svelte.js';
+import { readPrice } from '#lib/stores/protocol/prices.svelte.js';
+import { readSafetyStatuses } from '#lib/stores/protocol/safetyMode.svelte.js';
+import { readShutdownStatuses } from '#lib/stores/protocol/shutdown.svelte.js';
+import { holdRead, holdValue } from './queryCache.js';
 
 const SYMBOLS: CollateralSymbol[] = ['ETH', 'WSTETH', 'RETH'];
 
 /** The branches' shutdown statuses: none shut down by default */
 export function holdShutdown(statuses: typeof shutdown.branchStatuses = []): void {
-	holdValue(['shutdown'], statuses);
+	holdRead(readShutdownStatuses, [], statuses);
 }
 
 /** The branches' safety statuses: none in Safety Mode by default */
 export function holdSafetyMode(statuses: typeof safetyMode.branchStatuses = []): void {
-	holdValue(['safetyMode'], statuses);
+	holdRead(readSafetyStatuses, [], statuses);
 }
 
 /** The stability pools' stats: none read by default */
 export function holdPools(stats: typeof pools.pools = []): void {
-	holdValue(['pools'], stats);
+	holdRead(readPoolStats, [], stats);
 }
 
 /** Each branch's price reading: $2,000 from the oracle unless said stale or failed */
@@ -35,7 +40,7 @@ export function holdPrices(
 	} = {}
 ): void {
 	for (const [branchId, symbol] of SYMBOLS.entries()) {
-		holdValue(['price', branchId], {
+		holdRead(readPrice, [branchId], {
 			price: 2000n * 10n ** 18n,
 			status: said.stale?.[symbol] ? 'stale' : 'fresh',
 			oracleFailed: said.oracleFailed?.[symbol] ?? false

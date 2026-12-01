@@ -315,6 +315,21 @@ export class Entry<T> {
 	}
 }
 
+// What a reader's values are kept under: a name of its own that nobody
+// wrote, so no value made from a reader names a key
+const readers = new WeakMap<object, string>();
+let readersSeen = 0;
+
+/** The start of the key of every value made from `read`; its arguments follow */
+export function readerKey(read: object): string {
+	let key = readers.get(read);
+	if (key === undefined) {
+		key = `reader#${readersSeen++}`;
+		readers.set(read, key);
+	}
+	return key;
+}
+
 // Every key that has been named, by its hash. An entry stays for the life of
 // the page: a key forgotten unshown is emptied, not taken out
 const entries = new Map<string, Entry<unknown>>();

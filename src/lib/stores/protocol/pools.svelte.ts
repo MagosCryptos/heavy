@@ -14,7 +14,7 @@ const NO_POOLS: PoolStats[] = [];
  * any of them can't be read: the last good stats stay, where a zero in its
  * place showed an empty pool, and a zero debt marked the branch shielded.
  */
-async function readPoolStats(): Promise<PoolStats[]> {
+export async function readPoolStats(): Promise<PoolStats[]> {
 	const [results, figures] = await Promise.all([
 		readContracts(wagmiConfig, {
 			contracts: BRANCHES.map((branch) => ({
@@ -40,17 +40,15 @@ async function readPoolStats(): Promise<PoolStats[]> {
 	});
 }
 
-const POOLS = { key: ['pools'], read: readPoolStats };
-
 // Svelte 5 runes-based pools store
 class PoolsStore {
 	// Read while something shows the pools (the redemption-shielded banner
 	// does on every page) and again every five blocks: no form acts on them
-	#poolStats = new Web3Value<PoolStats[]>({
+	#poolStats = new Web3Value({
 		label: 'fetch pool stats',
-		source: () => POOLS,
-		every: SLOW_REFRESH_MS,
-		invalidatedBy: 'branches'
+		read: readPoolStats,
+		of: () => [],
+		every: SLOW_REFRESH_MS
 	});
 
 	// Getters, not $deriveds: a page that reads one shows the pools (Web3Value)

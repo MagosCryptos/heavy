@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { SLOW_REFRESH_MS } from '#lib/utils/timing.js';
 import { branchReads } from '../mocks/branchReads.js';
 import { settled } from '../mocks/settled.js';
 
@@ -599,6 +600,25 @@ describe('ProtocolStatsStore Integration', () => {
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 			await invalidate(['branches']);
 
+			expect(protocolStats.stats?.totalDebt).toBe(5_000_000n * E18);
+			leave();
+		});
+
+		// No form acts on them: every five blocks, as the pools are
+		it("reads the chain's figures again every five blocks while a page shows them, and not each block", async () => {
+			const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
+			const { show } = await import('../mocks/show.svelte.js');
+			mockGraphqlRequest.mockResolvedValue(mockInterestBracketsResponse);
+			const leave = show(() => protocolStats.stats);
+			await settled();
+			const reads = mockReadContracts.mock.calls.length;
+
+			await vi.advanceTimersByTimeAsync(SLOW_REFRESH_MS - 1);
+			expect(mockReadContracts.mock.calls.length).toBe(reads);
+			mockReadContracts.mockImplementation(chainReads([5n, 3n, 2n], [5_000_000n * E18, 0n, 0n]));
+			await vi.advanceTimersByTimeAsync(1);
+
+			expect(mockReadContracts.mock.calls.length).toBe(reads + 1);
 			expect(protocolStats.stats?.totalDebt).toBe(5_000_000n * E18);
 			leave();
 		});

@@ -11,6 +11,7 @@
 import { untrack } from 'svelte';
 import {
 	entryFor,
+	readerKey,
 	valueOf,
 	type Entry,
 	type Holder,
@@ -33,20 +34,6 @@ import { poll } from './poll.js';
 export interface KeyedRead<T> {
 	key: QueryKey;
 	read: (previous: NoInfer<T> | null, context: ReadContext) => Promise<T>;
-}
-
-// What a reader's values are kept under: a name of its own that nobody
-// wrote, so no value made from a reader names a key
-const readers = new WeakMap<object, string>();
-let readersSeen = 0;
-
-function readerKey(read: object): string {
-	let key = readers.get(read);
-	if (key === undefined) {
-		key = `reader#${readersSeen++}`;
-		readers.set(read, key);
-	}
-	return key;
 }
 
 // Every transaction of the app's: a value made from a reader is read again

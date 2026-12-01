@@ -1,13 +1,14 @@
 // What the chain says of each branch as a whole. The safety-mode store
-// (collateral, debt and CCR, for the TCR) and the protocol stats (active
-// troves and debt) each read their own few of these on their own timers; both
-// take them from here instead, so two reads that overlap in time are one
-// multicall, and the two show the same debt for the same branch.
+// (collateral, debt and CCR, for the TCR), the protocol stats (active troves
+// and debt) and the pools each read their own few of these on their own
+// timers; all take them from here, and the query layer answers each call once
+// a block, so reads that fall in one block are one multicall, and the three
+// show the same debt for the same branch.
 
 import type { BranchId } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { Web3Value, readContracts } from '#lib/query/index.js';
+import { readContracts } from '#lib/query/index.js';
 
 /** A figure whose read failed is null: unknown, not zero */
 interface BranchFigures {
@@ -30,7 +31,12 @@ const TROVE_MANAGER_READS = ['getEntireBranchColl', 'getEntireBranchDebt', 'CCR'
 // The TroveManager reads, then SortedTroves.getSize
 const READS_PER_BRANCH = TROVE_MANAGER_READS.length + 1;
 
-async function readFigures(): Promise<Record<BranchId, BranchFigures>> {
+/**
+ * Every branch's figures, one multicall, which the three stores that read
+ * them share: each call is answered once a block, whoever makes it. A figure
+ * whose read failed is null.
+ */
+export async function readBranchFigures(): Promise<Record<BranchId, BranchFigures>> {
 	const results = await readContracts(wagmiConfig, {
 		contracts: BRANCHES.flatMap((branch) => {
 			const troveManager = getBranchContract(branch.id, 'TroveManager');
@@ -57,20 +63,4 @@ async function readFigures(): Promise<Record<BranchId, BranchFigures>> {
 		figures[branch.id] = { coll: read(0), debt: read(1), ccr: read(2), activeTroves: read(3) };
 	}
 	return figures;
-}
-
-// The one value every caller shares: an ask joins a read in progress that
-// began after the latest transaction landed, and replaces any other. Nothing
-// shows it: the stores' reads ask for it
-const FIGURES = { key: ['branchFigures'], read: readFigures };
-const figures = new Web3Value({ label: 'read the branch figures', source: () => FIGURES });
-
-/**
- * Every branch's figures, one multicall. A caller that asks while a read is
- * in progress shares it, unless it began before the latest transaction
- * landed; once it has landed, the next caller reads again, so a read is never
- * older than the ask that started it. Rejects when it can't be read.
- */
-export function readBranchFigures(): Promise<Record<BranchId, BranchFigures>> {
-	return figures.freshValue();
 }

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { aBlockLater } from '../mocks/queryCache.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { settled } from '../mocks/settled.js';
 
@@ -342,17 +343,31 @@ describe('PricesStore Integration', () => {
 
 	// The safety status waits on it in every read: a price is read once
 	describe('loadedPrices', () => {
-		it('reads the prices not read yet, and nothing once they are held', async () => {
+		it('reads the prices not read yet, once for whoever asks within the block', async () => {
 			const { prices } = await import('#lib/stores/protocol/prices.svelte.js');
 			simulate(ETH_PRICE, WSTETH_PRICE, RETH_PRICE);
 			const loaded = { ETH: ETH_PRICE, WSTETH: WSTETH_PRICE, RETH: RETH_PRICE };
 
 			expect(await prices.loadedPrices()).toEqual(loaded);
 			expect(mockSimulateContract).toHaveBeenCalledTimes(3);
-			expect(prices.prices.ETH).toBe(ETH_PRICE);
 
 			expect(await prices.loadedPrices()).toEqual(loaded);
 			expect(mockSimulateContract).toHaveBeenCalledTimes(3);
+		});
+
+		it('hands back the prices the store holds, and reads nothing for them', async () => {
+			const { prices } = await import('#lib/stores/protocol/prices.svelte.js');
+			simulate(ETH_PRICE, WSTETH_PRICE, RETH_PRICE);
+			await watch(prices);
+			stops.splice(0).forEach((stop) => stop());
+			await settled();
+			// The chain has moved on, with nothing showing the prices
+			await aBlockLater();
+			simulate(ETH_PRICE + 1n);
+			mockSimulateContract.mockClear();
+
+			expect((await prices.loadedPrices()).ETH).toBe(ETH_PRICE);
+			expect(mockSimulateContract).not.toHaveBeenCalled();
 		});
 	});
 

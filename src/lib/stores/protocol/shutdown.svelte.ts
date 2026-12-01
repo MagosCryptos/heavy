@@ -7,7 +7,6 @@ import { BRANCHES } from '#lib/internals/web3/env.js';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { Web3Value, readContracts } from '#lib/query/index.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 interface BranchShutdownStatus {
 	branchId: BranchId;
@@ -19,9 +18,11 @@ interface BranchShutdownStatus {
 const NO_STATUSES: BranchShutdownStatus[] = [];
 
 /** shutdownTime of every branch, in one multicall */
-async function readShutdownStatuses(
-	previous: BranchShutdownStatus[] | null
-): Promise<BranchShutdownStatus[]> {
+export async function readShutdownStatuses({
+	previous
+}: {
+	previous: BranchShutdownStatus[] | null;
+}): Promise<BranchShutdownStatus[]> {
 	const contracts = BRANCHES.map((branch) => {
 		const troveManager = getBranchContract(branch.id, 'TroveManager');
 		return {
@@ -62,16 +63,14 @@ async function readShutdownStatuses(
 	return statuses;
 }
 
-const SHUTDOWN = { key: ['shutdown'], read: readShutdownStatuses };
-
 class ShutdownStore {
 	// TroveManager.shutdownTime of each branch, read while something shows it
 	// (the shutdown banner does on every page) and again once a block (the
 	// reference frontend's interval too); a failed read keeps the last statuses
-	#statuses = new Web3Value<BranchShutdownStatus[]>({
+	#statuses = new Web3Value({
 		label: 'fetch shutdown status',
-		source: () => SHUTDOWN,
-		every: BLOCK_TIME_MS
+		readWith: readShutdownStatuses,
+		of: () => []
 	});
 
 	// Getters, not $deriveds: a page that reads one shows the statuses (Web3Value)

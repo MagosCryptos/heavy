@@ -53,7 +53,6 @@ async function fetchBranchChainFigures(): Promise<Record<number, BranchChainFigu
 }
 
 const BRACKETS = { key: ['interestRateBrackets'], read: () => readInterestRateBrackets() };
-const FIGURES = { key: ['protocolStatsFigures'], read: () => fetchBranchChainFigures() };
 
 // Svelte 5 runes-based protocol stats store
 class ProtocolStatsStore {
@@ -61,8 +60,10 @@ class ProtocolStatsStore {
 	// subgraph's, the branch figures the chain's. Read together, a subgraph
 	// that failed, or none configured, left the dashboard's debt and trove
 	// counts "—" with the chain answering.
-	// Each is read as a page comes to show it, unless it was within five
-	// blocks, and again after a transaction that changes a branch
+	// The brackets are read as a page comes to show them, unless they were
+	// within five blocks, and again after a transaction that changes a branch;
+	// the figures every five blocks while shown (no form acts on them), and
+	// after any transaction
 	#brackets = new Web3Value<InterestRateBracket[]>({
 		label: 'read the interest-rate brackets',
 		source: () => BRACKETS,
@@ -71,11 +72,11 @@ class ProtocolStatsStore {
 	});
 	// Summing the brackets' debt instead left out the interest accrued since
 	// each trove last changed
-	#figures = new Web3Value<Record<number, BranchChainFigures>>({
+	#figures = new Web3Value({
 		label: 'read the branch figures',
-		source: () => FIGURES,
-		freshFor: SLOW_REFRESH_MS,
-		invalidatedBy: 'branches'
+		read: fetchBranchChainFigures,
+		of: () => [],
+		every: SLOW_REFRESH_MS
 	});
 
 	// Getters, not $deriveds: a page that reads one shows what it is read
