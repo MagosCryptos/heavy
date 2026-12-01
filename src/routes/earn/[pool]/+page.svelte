@@ -119,7 +119,7 @@
 		await submit.run('deposit', async () => {
 			await startFlow(
 				{
-					flowId: 'earnDeposit',
+					recipeId: 'earnDeposit',
 					account,
 					branchId,
 					amount: depositWei
@@ -140,7 +140,7 @@
 		await submit.run('withdraw', async () => {
 			await startFlow(
 				{
-					flowId: 'earnWithdraw',
+					recipeId: 'earnWithdraw',
 					account,
 					branchId,
 					amount: withdrawWei,
@@ -171,7 +171,7 @@
 				// Still a recorded depositor: withdrawFromSP(0, true) claims coll
 				// + yield gains.
 				await startFlow({
-					flowId: 'earnClaim',
+					recipeId: 'earnClaim',
 					account,
 					branchId
 				});
@@ -180,7 +180,7 @@
 				// prior full exit; withdrawFromSP would revert _requireUserHasDeposit,
 				// so recover via claimAllCollGains().
 				await startFlow({
-					flowId: 'earnClaimColl',
+					recipeId: 'earnClaimColl',
 					account,
 					branchId
 				});
@@ -194,7 +194,7 @@
 
 		await submit.run('compound', async () => {
 			await startFlow({
-				flowId: 'earnCompound',
+				recipeId: 'earnCompound',
 				account,
 				branchId
 			});

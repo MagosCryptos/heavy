@@ -16,17 +16,12 @@ import {
 import { configure, Web3Flow } from '#lib/web3state/index.js';
 import { wallet } from '../account/wallet.svelte.js';
 import { waitingTransactions } from '../account/waitingTransactions.svelte.js';
-import type {
-	TxFlowDefinition,
-	TxFlowLink,
-	TxRequest,
-	TxReviewItem
-} from '#lib/internals/flows/types.js';
-import { flowTitle } from '#lib/internals/flows/defineFlow.js';
-import { isSimulationRevert } from '#lib/internals/flows/write.js';
-import { describeTxError } from '#lib/internals/flows/errors.js';
-import { describeFlowStartError } from '#lib/internals/flows/startError.js';
-import { safeDeferral } from '#lib/internals/flows/safeDeferral.js';
+import type { Recipe, RecipeLink, TxRequest, TxReviewItem } from '#lib/internals/recipes/types.js';
+import { recipeTitle } from '#lib/internals/recipes/defineRecipe.js';
+import { isSimulationRevert } from '#lib/internals/recipes/write.js';
+import { describeTxError } from '#lib/internals/recipes/errors.js';
+import { describeFlowStartError } from '#lib/internals/recipes/startError.js';
+import { safeDeferral } from '#lib/internals/recipes/safeDeferral.js';
 
 configure({
 	flows: {
@@ -67,8 +62,8 @@ class TxContext {
 	/** What the user confirms before step 1, when the flow was started with a review */
 	review = $state.raw<TxReviewItem[]>();
 	successMessage = $state<string>();
-	backLink = $state.raw<TxFlowLink>();
-	successLink = $state.raw<TxFlowLink>();
+	backLink = $state.raw<RecipeLink>();
+	successLink = $state.raw<RecipeLink>();
 
 	constructor() {
 		// A flow held or on its review stops itself when the signer changes:
@@ -86,7 +81,7 @@ class TxContext {
 	}
 
 	/**
-	 * Start the flow `definition` gives for `request`. `options` is what a
+	 * Start the flow `recipe` gives for `request`. `options` is what a
 	 * caller can attach to it:
 	 * - `onSuccess` runs once, when the flow completes. That includes a
 	 *   completion through retry(), after startFlow has already returned false,
@@ -103,7 +98,7 @@ class TxContext {
 	 */
 	async startFlow<T extends TxRequest>(
 		request: T,
-		definition: TxFlowDefinition<T>,
+		recipe: Recipe<T>,
 		options: {
 			onSuccess?: (refreshed: Promise<void>) => unknown;
 			review?: TxReviewItem[];
@@ -112,10 +107,10 @@ class TxContext {
 		const start = ++this.#starts;
 
 		const flow = new Web3Flow({
-			label: flowTitle(definition, request),
+			label: recipeTitle(recipe, request),
 			account: request.account,
-			steps: () => definition.getSteps(request),
-			invalidates: definition.invalidates ?? [],
+			steps: () => recipe.getSteps(request),
+			invalidates: recipe.invalidates ?? [],
 			review: options.review !== undefined,
 			onSuccess: options.onSuccess
 		});
@@ -130,9 +125,9 @@ class TxContext {
 		this.#flow?.stop();
 		this.#flow = flow;
 		this.review = options.review;
-		this.successMessage = definition.getSuccessMessage(request);
-		this.backLink = definition.getBackLink?.(request);
-		this.successLink = definition.getSuccessLink?.(request);
+		this.successMessage = recipe.getSuccessMessage(request);
+		this.backLink = recipe.getBackLink?.(request);
+		this.successLink = recipe.getSuccessLink?.(request);
 		this.isOpen = true;
 
 		// The banner counted when the account connected, maybe before these

@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
-import type { TxRequest } from '#lib/internals/flows/types.js';
+import type { TxRequest } from '#lib/internals/recipes/types.js';
 
 const TX_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
 const SAFE_TX_HASH = ('0x' + 'a'.repeat(64)) as `0x${string}`;
@@ -45,7 +45,7 @@ vi.mock('#lib/state/index.js', () => ({
 const { default: TxModal } = await import('#lib/components/transactions/TxModal.svelte');
 const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
 
-const request = { flowId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
+const request = { recipeId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
 
 let component: ReturnType<typeof mount> | null = null;
 
@@ -305,7 +305,7 @@ describe('TxModal after a step built from a quote reverts', () => {
 	// could only fail. Through the real sendChecked, whose simulation reverts.
 	async function failQuotedStep(simulationError: Error) {
 		mocks.simulate = () => Promise.reject(simulationError);
-		const { sendChecked } = await import('#lib/internals/flows/write.js');
+		const { sendChecked } = await import('#lib/internals/recipes/write.js');
 		void txContext.startFlow(request, {
 			title: 'Increase Leverage',
 			getSteps: async () => [

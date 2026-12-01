@@ -64,8 +64,8 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'web3state',
 		'types'
 	],
-	// What sends: the flows, and what builds, simulates and words a step
-	'internals/flows': [
+	// What sends: the recipes, and what builds, simulates and words a step
+	'internals/recipes': [
 		'internals/abi',
 		'internals/governance',
 		'internals/legacy',
@@ -78,7 +78,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 	],
 	state: [
 		'internals/earn',
-		'internals/flows',
+		'internals/recipes',
 		'internals/governance',
 		'internals/graphql',
 		'internals/legacy',
@@ -92,7 +92,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 	],
 	'state (models)': [
 		'internals/earn',
-		'internals/flows',
+		'internals/recipes',
 		'internals/governance',
 		'internals/legacy',
 		'internals/leverage',

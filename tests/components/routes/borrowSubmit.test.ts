@@ -210,7 +210,7 @@ describe('borrow form: typed amounts to calldata', () => {
 
 			expect(mockStartFlow).toHaveBeenCalledTimes(1);
 			expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
-				flowId: 'openBorrow',
+				recipeId: 'openBorrow',
 				branchId: 0,
 				collateralAmount: 15n * 10n ** 17n,
 				borrowAmount: 20005n * 10n ** 17n,

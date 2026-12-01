@@ -14,8 +14,8 @@
 	} from '#lib/state/earn/sboldPreviews.svelte.js';
 	import {
 		txContext,
-		sboldDepositFlow,
-		sboldRedeemFlow,
+		sboldDepositRecipe,
+		sboldRedeemRecipe,
 		type SboldDepositRequest,
 		type SboldRedeemRequest
 	} from '#lib/state/transactions/index.js';
@@ -93,12 +93,12 @@
 
 		await submit.run('deposit', async () => {
 			const request: SboldDepositRequest = {
-				flowId: 'sboldDeposit',
+				recipeId: 'sboldDeposit',
 				account,
 				boldAmount: depositWei,
 				expectedSbold: preview.sboldAmount
 			};
-			await txContext.startFlow(request, sboldDepositFlow, {
+			await txContext.startFlow(request, sboldDepositRecipe, {
 				onSuccess: () => {
 					depositAmount = '';
 				}
@@ -113,12 +113,12 @@
 
 		await submit.run('redeem', async () => {
 			const request: SboldRedeemRequest = {
-				flowId: 'sboldRedeem',
+				recipeId: 'sboldRedeem',
 				account,
 				sboldAmount: redeemWei,
 				expectedBold: preview.boldAmount
 			};
-			await txContext.startFlow(request, sboldRedeemFlow, {
+			await txContext.startFlow(request, sboldRedeemRecipe, {
 				onSuccess: () => {
 					redeemAmount = '';
 				}

@@ -231,6 +231,6 @@ export class LoanScreen implements LoanContext {
 	/** The request that claims the collateral a liquidation left, or null when there is none to claim for */
 	surplusClaim(account: Address): ClaimCollateralSurplusRequest | null {
 		const branchId: BranchId | null = this.#surplusBranch;
-		return branchId === null ? null : { flowId: 'claimCollateralSurplus', account, branchId };
+		return branchId === null ? null : { recipeId: 'claimCollateralSurplus', account, branchId };
 	}
 }

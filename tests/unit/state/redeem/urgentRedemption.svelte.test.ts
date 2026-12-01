@@ -135,7 +135,7 @@ describe('UrgentRedemption', () => {
 		// 1,500 BOLD at $2000 with the 2% bonus, less 2% slippage
 		const collateral = (1500n * WAD * 102n) / 100n / 2000n;
 		expect(urgent.request(ACCOUNT)).toEqual({
-			flowId: 'urgentRedemption',
+			recipeId: 'urgentRedemption',
 			account: ACCOUNT,
 			branchId: 1,
 			boldAmount: 1500n * WAD,

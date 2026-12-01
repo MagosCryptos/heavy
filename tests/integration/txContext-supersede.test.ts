@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { makeDefinition } from '../mocks/flowDefinition.js';
+import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
-import type { TxRequest } from '#lib/internals/flows/types.js';
+import type { TxRequest } from '#lib/internals/recipes/types.js';
 
 /**
  * A run superseded at an await (the modal dismissed, the wallet changed) must
@@ -23,7 +23,7 @@ let mockWaitForSafe: ReturnType<typeof vi.fn>;
 let mockIsSafeAccount: ReturnType<typeof vi.fn>;
 let notifyContextChange: () => void;
 
-const request = { flowId: 'closeTrove', account: ACCOUNT } as unknown as TxRequest;
+const request = { recipeId: 'closeTrove', account: ACCOUNT } as unknown as TxRequest;
 
 function deferred<T>() {
 	let resolve!: (value: T) => void;
@@ -81,7 +81,7 @@ describe('txContext: a superseded run', () => {
 	async function failedWithStoredHash(txContext: Awaited<ReturnType<typeof importContext>>) {
 		const send = vi.fn().mockResolvedValue(HASH);
 		mockWaitForReceipt.mockRejectedValueOnce(new Error('timeout waiting for receipt'));
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 		expect(txContext.flow?.status).toBe('error');
 		expect(txContext.flow?.steps[0]!.hash).toBe(HASH);
 		return send;
@@ -134,10 +134,7 @@ describe('txContext: a superseded run', () => {
 			const txContext = await importContext();
 			const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-			const starting = txContext.startFlow(
-				request,
-				makeDefinition([{ id: 's1', label: 'S1', send }])
-			);
+			const starting = txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 			await vi.waitFor(() => expect(mockWaitForSafe).toHaveBeenCalledTimes(1));
 			txContext.dismiss();
 			proposal.resolve(MINED_HASH);
@@ -156,10 +153,7 @@ describe('txContext: a superseded run', () => {
 			mockWaitForReceipt.mockReturnValueOnce(mined.promise);
 			const send = vi.fn().mockResolvedValue(HASH);
 
-			const starting = txContext.startFlow(
-				request,
-				makeDefinition([{ id: 's1', label: 'S1', send }])
-			);
+			const starting = txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 			await vi.waitFor(() => expect(mockWaitForReceipt).toHaveBeenCalledTimes(1));
 			notifyContextChange();
 			const stopped = txContext.flow?.error;
@@ -183,10 +177,7 @@ describe('txContext: a superseded run', () => {
 			const submit = deferred<`0x${string}`>();
 			const send = vi.fn().mockReturnValue(submit.promise);
 
-			const starting = txContext.startFlow(
-				request,
-				makeDefinition([{ id: 's1', label: 'S1', send }])
-			);
+			const starting = txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 			await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
 			notifyContextChange();
 			const stopped = txContext.flow?.error;
@@ -206,10 +197,7 @@ describe('txContext: a superseded run', () => {
 			const submit = deferred<`0x${string}`>();
 			const send = vi.fn().mockReturnValue(submit.promise);
 
-			const starting = txContext.startFlow(
-				request,
-				makeDefinition([{ id: 's1', label: 'S1', send }])
-			);
+			const starting = txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 			await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
 			notifyContextChange();
 			submit.resolve(HASH);
@@ -226,7 +214,7 @@ describe('txContext: a superseded run', () => {
 			const txContext = await importContext();
 			const send = vi.fn().mockRejectedValue('rejected as a string');
 
-			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', send }]));
+			await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
 			expect(txContext.flow?.status).toBe('error');
 			expect(txContext.flow?.steps[0]!.error?.name).toBe('Error');

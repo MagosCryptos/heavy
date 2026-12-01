@@ -6,9 +6,9 @@
 	import { isLegacyCheckEnabled } from '#lib/state/deployment/deployment.js';
 	import {
 		txContext,
-		legacyCloseTroveFlow,
-		legacyEarnWithdrawFlow,
-		legacyUnstakeFlow,
+		legacyCloseTroveRecipe,
+		legacyEarnWithdrawRecipe,
+		legacyUnstakeRecipe,
 		type TxRequest
 	} from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
@@ -58,28 +58,28 @@
 	function closeLoan(trove: { branchId: LegacyBranchId; troveId: bigint }) {
 		if (!wallet.address) return;
 		const request = {
-			flowId: 'legacyCloseTrove' as const,
+			recipeId: 'legacyCloseTrove' as const,
 			account: wallet.address,
 			branchId: trove.branchId,
 			troveId: `0x${trove.troveId.toString(16)}`
 		};
-		start(`close:${trove.branchId}:${trove.troveId}`, request, legacyCloseTroveFlow);
+		start(`close:${trove.branchId}:${trove.troveId}`, request, legacyCloseTroveRecipe);
 	}
 
 	function withdrawDeposits() {
 		if (!wallet.address || !positions) return;
 		const request = {
-			flowId: 'legacyEarnWithdraw' as const,
+			recipeId: 'legacyEarnWithdraw' as const,
 			account: wallet.address,
 			branchIds: positions.spDeposits.map((d) => d.branchId)
 		};
-		start('withdraw', request, legacyEarnWithdrawFlow);
+		start('withdraw', request, legacyEarnWithdrawRecipe);
 	}
 
 	function unstake() {
 		if (!wallet.address) return;
-		const request = { flowId: 'legacyUnstake' as const, account: wallet.address };
-		start('unstake', request, legacyUnstakeFlow);
+		const request = { recipeId: 'legacyUnstake' as const, account: wallet.address };
+		start('unstake', request, legacyUnstakeRecipe);
 	}
 </script>
 

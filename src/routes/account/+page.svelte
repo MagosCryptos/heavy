@@ -9,7 +9,7 @@
 	import { wallet, prices, liquityStats, governance } from '#lib/state/index.js';
 	import {
 		txContext,
-		claimCollateralSurplusFlow,
+		claimCollateralSurplusRecipe,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
@@ -67,11 +67,11 @@
 		claimedFor = connected;
 		await submit.run('claim surplus', async () => {
 			const request: ClaimCollateralSurplusRequest = {
-				flowId: 'claimCollateralSurplus',
+				recipeId: 'claimCollateralSurplus',
 				account: connected,
 				branchId
 			};
-			await txContext.startFlow(request, claimCollateralSurplusFlow);
+			await txContext.startFlow(request, claimCollateralSurplusRecipe);
 		});
 	}
 

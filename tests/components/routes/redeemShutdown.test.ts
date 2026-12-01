@@ -155,7 +155,7 @@ describe('shutdown redemption page', () => {
 			setAmount(target, '1500');
 
 			expect(await submit(target)).toEqual({
-				flowId: 'urgentRedemption',
+				recipeId: 'urgentRedemption',
 				account: ACCOUNT,
 				branchId: 1,
 				boldAmount: 1500n * WAD,

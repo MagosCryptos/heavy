@@ -289,7 +289,7 @@ describe('loan rate page', () => {
 
 				expect(mockStartFlow).toHaveBeenCalledTimes(1);
 				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
-					flowId: 'setBatchManager',
+					recipeId: 'setBatchManager',
 					batchManager: DELEGATE_ADDRESS
 				});
 			},
@@ -339,7 +339,7 @@ describe('loan rate page', () => {
 				await settle();
 
 				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
-					flowId: 'switchBatchManager',
+					recipeId: 'switchBatchManager',
 					newBatchManager: DELEGATE_ADDRESS,
 					newInterestRate: delegate.interestRate
 				});
@@ -522,7 +522,7 @@ describe('loan rate page', () => {
 
 				expect(mockStartFlow).toHaveBeenCalledTimes(1);
 				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
-					flowId: 'removeFromBatch',
+					recipeId: 'removeFromBatch',
 					newInterestRate: batchRate
 				});
 			},
@@ -567,7 +567,7 @@ describe('loan rate page', () => {
 				await settle();
 
 				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
-					flowId: 'removeFromBatch',
+					recipeId: 'removeFromBatch',
 					newInterestRate: parseEther('0.06')
 				});
 			},
@@ -616,7 +616,7 @@ describe('loan rate page', () => {
 				await settle();
 
 				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
-					flowId: 'adjustInterestRate',
+					recipeId: 'adjustInterestRate',
 					newInterestRate: expected
 				});
 			},

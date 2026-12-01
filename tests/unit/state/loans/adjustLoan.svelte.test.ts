@@ -75,7 +75,7 @@ describe('AdjustLoanForm', () => {
 		form.collateralAmount = '1';
 		flushSync();
 		expect(form.request(ACCOUNT)).toMatchObject({
-			flowId: 'adjustTrove',
+			recipeId: 'adjustTrove',
 			collateralChange: WAD,
 			debtChange: 0n
 		});

@@ -179,7 +179,7 @@ describe('earn pool page: deposit amount', () => {
 			await settle();
 
 			expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
-				flowId: 'earnDeposit',
+				recipeId: 'earnDeposit',
 				branchId: 0,
 				amount: 250075n * 10n ** 16n
 			});
@@ -289,7 +289,7 @@ describe('earn pool page: withdraw', () => {
 			await settle();
 
 			expect(mockStartFlow.mock.calls[0]![0]).toEqual({
-				flowId: 'earnWithdraw',
+				recipeId: 'earnWithdraw',
 				account: ACCOUNT,
 				branchId: 0,
 				amount: 250n * WAD,
@@ -409,7 +409,7 @@ describe('earn pool page: claim and compound', () => {
 			await settle();
 
 			expect(mockStartFlow.mock.calls[0]![0]).toEqual({
-				flowId: 'earnClaim',
+				recipeId: 'earnClaim',
 				account: ACCOUNT,
 				branchId: 0
 			});
@@ -429,7 +429,7 @@ describe('earn pool page: claim and compound', () => {
 			await settle();
 
 			expect(mockStartFlow.mock.calls[0]![0]).toEqual({
-				flowId: 'earnClaimColl',
+				recipeId: 'earnClaimColl',
 				account: ACCOUNT,
 				branchId: 0
 			});
@@ -470,7 +470,7 @@ describe('earn pool page: claim and compound', () => {
 			await settle();
 
 			expect(mockStartFlow.mock.calls[0]![0]).toEqual({
-				flowId: 'earnCompound',
+				recipeId: 'earnCompound',
 				account: ACCOUNT,
 				branchId: 2
 			});

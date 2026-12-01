@@ -64,7 +64,7 @@ export class RedeemForm {
 		const simulation = this.simulation;
 		if (!this.isValid || !simulation) return null;
 		return {
-			flowId: 'redeemBold',
+			recipeId: 'redeemBold',
 			account,
 			amount: this.submitAmount,
 			maxIterationsPerCollateral: this.maxIterations,

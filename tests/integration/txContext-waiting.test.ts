@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { makeDefinition } from '../mocks/flowDefinition.js';
+import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
-import type { TxRequest, TxReviewItem } from '#lib/internals/flows/types.js';
+import type { TxRequest, TxReviewItem } from '#lib/internals/recipes/types.js';
 
 /**
  * A flow started while the account has transactions waiting to be mined is
@@ -13,7 +13,7 @@ import type { TxRequest, TxReviewItem } from '#lib/internals/flows/types.js';
 const TX_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
 const ACCOUNT = '0x1234';
 
-const request = { flowId: 'earnDeposit', account: ACCOUNT } as unknown as TxRequest;
+const request = { recipeId: 'earnDeposit', account: ACCOUNT } as unknown as TxRequest;
 const review: TxReviewItem[] = [{ label: 'Deposit', value: '1,000.00 BOLD' }];
 
 let notifyContextChange: () => void;
@@ -41,7 +41,7 @@ async function startHeld(
 	const send = vi.fn().mockResolvedValue(TX_HASH);
 	const started = txContext.startFlow(
 		request,
-		makeDefinition([{ id: 's1', label: 'Deposit', send }]),
+		makeRecipe([{ id: 's1', label: 'Deposit', send }]),
 		options
 	);
 	await vi.waitFor(() => expect(txContext.flow?.status === 'held').toBe(true));
@@ -144,7 +144,7 @@ describe('txContext with transactions waiting to be mined', () => {
 		const txContext = await importContext();
 		const send = vi.fn().mockResolvedValue(TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Deposit', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Deposit', send }]));
 
 		expect(bannerCount).not.toHaveBeenCalled();
 	});
@@ -268,7 +268,7 @@ describe('txContext with transactions waiting to be mined', () => {
 		const txContext = await importContext();
 		const send = vi.fn().mockResolvedValue(TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Deposit', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Deposit', send }]));
 
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(recheck).toBeNull();
@@ -281,7 +281,7 @@ describe('txContext with transactions waiting to be mined', () => {
 		const txContext = await importContext();
 		const send = vi.fn().mockResolvedValue(TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Deposit', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Deposit', send }]));
 
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(warn).toHaveBeenCalled();
@@ -296,7 +296,7 @@ describe('txContext with transactions waiting to be mined', () => {
 
 		const started = txContext.startFlow(
 			request,
-			makeDefinition([{ id: 's1', label: 'Deposit', send }])
+			makeRecipe([{ id: 's1', label: 'Deposit', send }])
 		);
 		await vi.waitFor(() => expect(send).toHaveBeenCalled());
 		expect(txContext.flow?.inFlight === true).toBe(true);
@@ -313,7 +313,7 @@ describe('txContext with transactions waiting to be mined', () => {
 		const txContext = await importContext();
 		const send = vi.fn().mockResolvedValue(TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Deposit', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Deposit', send }]));
 
 		expect(noteMinedTransaction).toHaveBeenCalledWith(SENDER, TX_HASH);
 	});
@@ -327,7 +327,7 @@ describe('txContext with transactions waiting to be mined', () => {
 		const txContext = await importContext();
 		const send = vi.fn().mockResolvedValue(TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Deposit', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Deposit', send }]));
 
 		expect(txContext.flow?.deferred).toBe(true);
 		expect(waitForSafeTransaction).toHaveBeenCalled();

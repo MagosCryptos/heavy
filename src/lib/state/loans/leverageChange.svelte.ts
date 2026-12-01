@@ -297,7 +297,7 @@ export class LeverageChangeForm extends LoanTab {
 		const request: UpdateLeverageRequest =
 			q.direction === 'up'
 				? {
-						flowId: 'updateLeverage',
+						recipeId: 'updateLeverage',
 						account,
 						branchId: q.branchId,
 						troveId: q.troveId,
@@ -310,7 +310,7 @@ export class LeverageChangeForm extends LoanTab {
 						maxUpfrontFee: maxUint256
 					}
 				: {
-						flowId: 'updateLeverage',
+						recipeId: 'updateLeverage',
 						account,
 						branchId: q.branchId,
 						troveId: q.troveId,

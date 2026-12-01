@@ -16,7 +16,7 @@
 	import { wallet, prices, shutdown } from '#lib/state/index.js';
 	import {
 		txContext,
-		openLeverageFlow,
+		openLeverageRecipe,
 		type OpenLeverageRequest
 	} from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
@@ -235,7 +235,7 @@
 
 			// Build request
 			const request: OpenLeverageRequest = {
-				flowId: 'openLeverage',
+				recipeId: 'openLeverage',
 				account,
 				branchId: branchId,
 				collateralAmount: q.deposit,
@@ -246,7 +246,7 @@
 				batchManager: rate.batchManager ?? undefined
 			};
 
-			await txContext.startFlow(request, openLeverageFlow, {
+			await txContext.startFlow(request, openLeverageRecipe, {
 				// The figures this quote signs, once more before the wallet
 				review: [
 					{ label: 'Deposit', value: `${formatNumber(toFloat(q.deposit), 4)} ${branch.symbol}` },

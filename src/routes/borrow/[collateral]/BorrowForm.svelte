@@ -15,7 +15,7 @@
 	import { wallet, prices, shutdown } from '#lib/state/index.js';
 	import {
 		txContext,
-		openBorrowFlow,
+		openBorrowRecipe,
 		type OpenBorrowRequest
 	} from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
@@ -169,7 +169,7 @@
 
 		await submit.run('borrow', async () => {
 			const request: OpenBorrowRequest = {
-				flowId: 'openBorrow',
+				recipeId: 'openBorrow',
 				account,
 				branchId,
 				collateralAmount,
@@ -179,7 +179,7 @@
 				batchManager: rate.batchManager ?? undefined
 			};
 
-			await txContext.startFlow(request, openBorrowFlow, {
+			await txContext.startFlow(request, openBorrowRecipe, {
 				// The amounts stayed in the form after the loan opened, one click
 				// away from opening a second one
 				onSuccess: () => {

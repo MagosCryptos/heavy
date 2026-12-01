@@ -127,7 +127,7 @@ export class UrgentRedemption {
 		const branch = this.#branch();
 		if (!branch || !this.isValid) return null;
 		return {
-			flowId: 'urgentRedemption',
+			recipeId: 'urgentRedemption',
 			account,
 			branchId: branch.branchId,
 			boldAmount: this.selection.actualBoldToRedeem,

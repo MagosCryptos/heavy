@@ -230,7 +230,7 @@ describe('legacy page', () => {
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 			const [request, definition] = startFlow.mock.calls[0]! as [unknown, { title: string }];
 			expect(request).toEqual({
-				flowId: 'legacyCloseTrove',
+				recipeId: 'legacyCloseTrove',
 				account: ACCOUNT,
 				branchId: 0,
 				troveId: '0x65e4'
@@ -264,7 +264,7 @@ describe('legacy page', () => {
 			button('Withdraw all').click();
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 			expect(startFlow.mock.calls[0]![0]).toEqual({
-				flowId: 'legacyEarnWithdraw',
+				recipeId: 'legacyEarnWithdraw',
 				account: ACCOUNT,
 				branchIds: [1, 2]
 			});

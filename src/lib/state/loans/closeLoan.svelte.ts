@@ -239,7 +239,7 @@ export class CloseLoanForm extends LoanTab {
 			return {
 				kind: 'collateral',
 				request: {
-					flowId: 'closeLeverage',
+					recipeId: 'closeLeverage',
 					account,
 					branchId,
 					troveId,
@@ -273,7 +273,7 @@ export class CloseLoanForm extends LoanTab {
 		}
 		return {
 			kind: 'wallet',
-			request: { flowId: 'closeTrove', account, branchId, troveId },
+			request: { recipeId: 'closeTrove', account, branchId, troveId },
 			review: [
 				{
 					label: 'Debt repaid',

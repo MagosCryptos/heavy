@@ -7,8 +7,8 @@
 	import { wallet, governance } from '#lib/state/index.js';
 	import {
 		txContext,
-		stakeLqtyFlow,
-		unstakeLqtyFlow,
+		stakeLqtyRecipe,
+		unstakeLqtyRecipe,
 		type StakeLqtyRequest,
 		type UnstakeLqtyRequest
 	} from '#lib/state/transactions/index.js';
@@ -118,19 +118,19 @@
 		await submit.run(mode, async () => {
 			if (isStake) {
 				const request: StakeLqtyRequest = {
-					flowId: 'stakeLqty',
+					recipeId: 'stakeLqty',
 					account,
 					amount: amountBn
 				};
-				await txContext.startFlow(request, stakeLqtyFlow, { onSuccess });
+				await txContext.startFlow(request, stakeLqtyRecipe, { onSuccess });
 			} else {
 				const request: UnstakeLqtyRequest = {
-					flowId: 'unstakeLqty',
+					recipeId: 'unstakeLqty',
 					account,
 					amount: amountBn
 				};
 				const votes = VOTES_REVIEW[voteEffect];
-				await txContext.startFlow(request, unstakeLqtyFlow, {
+				await txContext.startFlow(request, unstakeLqtyRecipe, {
 					onSuccess,
 					// What it does besides moving the LQTY
 					review: [

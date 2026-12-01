@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { StateMock } from '../mocks/stateMock.js';
-import type { TxRequest } from '#lib/internals/flows/types.js';
+import type { TxRequest } from '#lib/internals/recipes/types.js';
 
 /**
  * A flow acts on the chain as it is: what its steps are built from, and what
@@ -9,7 +9,7 @@ import type { TxRequest } from '#lib/internals/flows/types.js';
  */
 
 const TX_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
-const request = { flowId: 'stakeLqty', account: '0x1234' } as unknown as TxRequest;
+const request = { recipeId: 'stakeLqty', account: '0x1234' } as unknown as TxRequest;
 
 describe('txContext and what the chain answered before the flow', () => {
 	beforeEach(() => {

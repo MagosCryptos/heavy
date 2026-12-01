@@ -110,7 +110,7 @@ describe('LeverageChangeForm', () => {
 			const sent = form.request(ACCOUNT);
 
 			expect(sent?.request).toMatchObject({
-				flowId: 'updateLeverage',
+				recipeId: 'updateLeverage',
 				direction: 'up',
 				flashLoanAmount: (5n * WAD) / 2n,
 				boldAmount: 5_000n * WAD

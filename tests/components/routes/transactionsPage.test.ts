@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
-import type { TxRequest } from '#lib/internals/flows/types.js';
+import type { TxRequest } from '#lib/internals/recipes/types.js';
 
 /**
  * /transactions shows the flow the modal shows. A flow whose terms are spent
@@ -38,7 +38,7 @@ const { default: Page } = await import('../../../src/routes/transactions/+page.s
 const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
 const { TermsMovedError } = await import('#lib/web3state/index.js');
 
-const request = { flowId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
+const request = { recipeId: 'closeTrove', account: '0x1234' } as unknown as TxRequest;
 
 let component: ReturnType<typeof mount> | null = null;
 

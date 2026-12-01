@@ -239,7 +239,7 @@ describe('sBOLD page', () => {
 				button(target, 'Deposit BOLD').click();
 
 				expect(await flowRequest()).toMatchObject({
-					flowId: 'sboldDeposit',
+					recipeId: 'sboldDeposit',
 					boldAmount: 11n * WAD,
 					expectedSbold: 10n * WAD
 				});
@@ -258,7 +258,7 @@ describe('sBOLD page', () => {
 				button(target, 'Redeem sBOLD').click();
 
 				expect(await flowRequest()).toMatchObject({
-					flowId: 'sboldRedeem',
+					recipeId: 'sboldRedeem',
 					sboldAmount: 10n * WAD,
 					expectedBold: 11n * WAD
 				});

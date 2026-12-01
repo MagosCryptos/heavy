@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { makeDefinition } from '../mocks/flowDefinition.js';
+import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
-import type { TxRequest } from '#lib/internals/flows/types.js';
+import type { TxRequest } from '#lib/internals/recipes/types.js';
 import {
 	SAFE_EXECUTION_FAILED_MESSAGE,
 	SAFE_EXECUTION_MISSING_MESSAGE
@@ -40,7 +40,7 @@ let mockGetReceipt: ReturnType<typeof vi.fn>;
 let mockWaitForSafe: ReturnType<typeof vi.fn>;
 let mockIsSafeAccount: ReturnType<typeof vi.fn>;
 
-const request = { flowId: 'closeTrove', account: SAFE } as unknown as TxRequest;
+const request = { recipeId: 'closeTrove', account: SAFE } as unknown as TxRequest;
 
 async function importContext() {
 	const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
@@ -88,7 +88,7 @@ beforeEach(() => {
 async function failedWithBothHashes(txContext: Awaited<ReturnType<typeof importContext>>) {
 	const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 	mockWaitForReceipt.mockRejectedValueOnce(new Error('timeout waiting for receipt'));
-	await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', send }]));
+	await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 	expect(txContext.flow?.status).toBe('error');
 	expect(txContext.flow?.steps[0]).toMatchObject({ hash: MINED_HASH, requestId: SAFE_TX_HASH });
 	return send;
@@ -259,7 +259,7 @@ describe('retrying a Safe step that stored only its proposal', () => {
 		const txContext = await importContext();
 		const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 		mockWaitForSafe.mockRejectedValueOnce(new Error('Safe service unreachable'));
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 		expect(txContext.flow?.steps[0]).toMatchObject({ requestId: SAFE_TX_HASH });
 		expect(txContext.flow?.steps[0]!.hash).toBeUndefined();
 

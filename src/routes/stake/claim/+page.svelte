@@ -5,7 +5,7 @@
 	import { wallet } from '#lib/state/index.js';
 	import {
 		txContext,
-		claimStakingRewardsFlow,
+		claimStakingRewardsRecipe,
 		type ClaimStakingRewardsRequest
 	} from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
@@ -24,10 +24,10 @@
 
 		await submit.run('claim', async () => {
 			const request: ClaimStakingRewardsRequest = {
-				flowId: 'claimStakingRewards',
+				recipeId: 'claimStakingRewards',
 				account
 			};
-			await txContext.startFlow(request, claimStakingRewardsFlow);
+			await txContext.startFlow(request, claimStakingRewardsRecipe);
 		});
 	}
 </script>

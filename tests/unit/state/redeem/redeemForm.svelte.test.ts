@@ -98,7 +98,7 @@ describe('RedeemForm', () => {
 		expect(form.plan?.isTruncated).toBe(true);
 		expect(form.submitAmount).toBe(600n * WAD);
 		expect(form.request(ACCOUNT)).toMatchObject({
-			flowId: 'redeemBold',
+			recipeId: 'redeemBold',
 			account: ACCOUNT,
 			amount: 600n * WAD,
 			maxIterationsPerCollateral: form.maxIterations,

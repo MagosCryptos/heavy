@@ -5,7 +5,7 @@
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { wallet } from '#lib/state/index.js';
 	import { getLoanContext } from '../+layout.svelte';
-	import { txContext, updateLeverageFlow } from '#lib/state/transactions/index.js';
+	import { txContext, updateLeverageRecipe } from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { LeverageChangeForm } from '#lib/state/loans/leverageChange.svelte.js';
 	import { MIN_DEBT_BOLD, batchCollateralRatioMessage } from '#lib/state/loans/positionChecks.js';
@@ -24,7 +24,7 @@
 		await submit.run('adjust leverage', async () => {
 			// After a confirmed change, Retry included, the slider follows the
 			// new leverage again (the position is read again by itself)
-			await txContext.startFlow(adjustment.request, updateLeverageFlow, {
+			await txContext.startFlow(adjustment.request, updateLeverageRecipe, {
 				review: adjustment.review,
 				onSuccess: () => form.reset()
 			});

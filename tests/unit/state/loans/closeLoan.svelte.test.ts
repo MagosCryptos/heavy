@@ -150,7 +150,7 @@ describe('CloseLoanForm', () => {
 			freshBoldBalance.mockResolvedValue(10_016n * WAD);
 			expect(await form.prepare(ACCOUNT)).toMatchObject({
 				kind: 'wallet',
-				request: { flowId: 'closeTrove', troveId: '123' }
+				request: { recipeId: 'closeTrove', troveId: '123' }
 			});
 		});
 
@@ -185,7 +185,7 @@ describe('CloseLoanForm', () => {
 			expect(closing).toMatchObject({
 				kind: 'collateral',
 				request: {
-					flowId: 'closeLeverage',
+					recipeId: 'closeLeverage',
 					flashLoanAmount: 4n * WAD,
 					minCollateralAmount: 6n * WAD
 				}

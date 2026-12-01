@@ -7,7 +7,7 @@
 import type { DataTag } from '#lib/types/index.js';
 
 type StartFlowCall = readonly [
-	request: { flowId: string },
+	request: { recipeId: string },
 	definition?: { invalidates?: readonly DataTag[] },
 	options?: { onSuccess?: (refreshed: Promise<void>) => unknown }
 ];
@@ -19,18 +19,18 @@ export async function landFlow(call: readonly unknown[] | undefined): Promise<vo
 	const { invalidate } = await import('#lib/web3state/invalidation.js');
 	// Started by its request alone (`startFlow(request, options)`): the flow is the one named for it
 	if (definition && !('getSteps' in definition)) {
-		const flows = (await import('#lib/internals/flows/index.js')) as unknown as Record<
+		const flows = (await import('#lib/internals/recipes/index.js')) as unknown as Record<
 			string,
 			{ invalidates?: readonly DataTag[] }
 		>;
 		options = definition as StartFlowCall[2];
-		definition = flows[`${request.flowId}Flow`];
+		definition = flows[`${request.recipeId}Recipe`];
 	} else if (!definition) {
-		const flows = (await import('#lib/internals/flows/index.js')) as unknown as Record<
+		const flows = (await import('#lib/internals/recipes/index.js')) as unknown as Record<
 			string,
 			{ invalidates?: readonly DataTag[] }
 		>;
-		definition = flows[`${request.flowId}Flow`];
+		definition = flows[`${request.recipeId}Recipe`];
 	}
 	if (!definition?.invalidates) throw new Error('The flow started names no invalidates');
 	const refreshed = invalidate(definition.invalidates);

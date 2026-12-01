@@ -110,11 +110,11 @@ describe('zapper receiver checks', () => {
 			{
 				name: 'lever up',
 				run: async (branchId: 0 | 1 | 2) => {
-					const { getUpdateLeverageSteps } = await import('#lib/internals/flows/leverage.js');
+					const { getUpdateLeverageSteps } = await import('#lib/internals/recipes/leverage.js');
 					return getUpdateLeverageSteps({
 						...base,
 						branchId,
-						flowId: 'updateLeverage',
+						recipeId: 'updateLeverage',
 						direction: 'up',
 						flashLoanAmount: 10n ** 18n,
 						boldAmount: 10n ** 18n,
@@ -125,11 +125,11 @@ describe('zapper receiver checks', () => {
 			{
 				name: 'close from collateral',
 				run: async (branchId: 0 | 1 | 2) => {
-					const { getCloseLeverageSteps } = await import('#lib/internals/flows/leverage.js');
+					const { getCloseLeverageSteps } = await import('#lib/internals/recipes/leverage.js');
 					return getCloseLeverageSteps({
 						...base,
 						branchId,
-						flowId: 'closeLeverage',
+						recipeId: 'closeLeverage',
 						flashLoanAmount: 10n ** 18n,
 						minCollateralAmount: 0n
 					});
@@ -157,7 +157,7 @@ describe('zapper receiver checks', () => {
 
 	describe('describeFlowStartError', () => {
 		it('shows a receiver refusal as a sentence of its own', async () => {
-			const { describeFlowStartError } = await import('#lib/internals/flows/startError.js');
+			const { describeFlowStartError } = await import('#lib/internals/recipes/startError.js');
 			const { NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE } =
 				await import('#lib/internals/troves/troveData.js');
 

@@ -5,7 +5,7 @@
 	import { Amount } from '#lib/components/display/index.js';
 	import {
 		txContext,
-		allocateVotingPowerFlow,
+		allocateVotingPowerRecipe,
 		type AllocateVotingPowerRequest
 	} from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
@@ -32,13 +32,13 @@
 			// Calculate LQTY amounts from percentages, over the submittable
 			// allocations only — inactive initiatives revert allocateLQTY
 			const request: AllocateVotingPowerRequest = {
-				flowId: 'allocateVotingPower',
+				recipeId: 'allocateVotingPower',
 				account,
 				initiativesToReset,
 				allocations: form.allocationsFor(userState.stakedLQTY)
 			};
 
-			await txContext.startFlow(request, allocateVotingPowerFlow, {
+			await txContext.startFlow(request, allocateVotingPowerRecipe, {
 				// Re-seed the form from the new on-chain state, once the stake
 				// data has been read again. On failure the user's edits stay,
 				// so they can retry.

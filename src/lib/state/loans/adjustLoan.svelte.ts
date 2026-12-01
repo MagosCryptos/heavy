@@ -299,7 +299,7 @@ export class AdjustLoanForm extends LoanTab {
 		const collateralChange = this.#collateralWei ?? 0n;
 		const debtChange = this.#debtWei ?? 0n;
 		return {
-			flowId: 'adjustTrove',
+			recipeId: 'adjustTrove',
 			account,
 			branchId: this.loan.branchId,
 			troveId: this.loan.troveId,

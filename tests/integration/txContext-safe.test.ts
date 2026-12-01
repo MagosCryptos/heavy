@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { makeDefinition } from '../mocks/flowDefinition.js';
+import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
-import type { TxRequest } from '#lib/internals/flows/types.js';
+import type { TxRequest } from '#lib/internals/recipes/types.js';
 
 const SAFE_TX_HASH = ('0x' + 'a'.repeat(64)) as `0x${string}`;
 const MINED_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
@@ -27,7 +27,7 @@ let mockIsSafeAccount: ReturnType<typeof vi.fn>;
 let notifyContextChange: () => void;
 let walletMock: NonNullable<StateMock['wallet']>;
 
-const request = { flowId: 'closeTrove', account: SAFE } as unknown as TxRequest;
+const request = { recipeId: 'closeTrove', account: SAFE } as unknown as TxRequest;
 
 async function importContext() {
 	const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
@@ -42,7 +42,7 @@ async function startQueuedFlow(txContext: Awaited<ReturnType<typeof importContex
 	mockIsSafeAccount.mockResolvedValue(true);
 	mockWaitForSafe.mockImplementation(() => new Promise(() => {}));
 	const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
-	void txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', send }]));
+	void txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 	await vi.waitFor(() => expect(mockWaitForSafe).toHaveBeenCalled());
 	return mockWaitForSafe.mock.calls[0]![1] as AbortSignal | undefined;
 }
@@ -86,7 +86,7 @@ describe('txContext Safe/multisig support', () => {
 		const txContext = await importContext();
 		const send = vi.fn().mockResolvedValue(MINED_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
 		expect(txContext.flow?.status).toBe('success');
 		expect(mockWaitForSafe).not.toHaveBeenCalled();
@@ -103,7 +103,7 @@ describe('txContext Safe/multisig support', () => {
 		const txContext = await importContext();
 		const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
 		expect(mockWaitForSafe).toHaveBeenCalledWith(SAFE_TX_HASH, expect.any(AbortSignal));
 		expect(mockWaitForReceipt).toHaveBeenCalledWith(
@@ -123,7 +123,7 @@ describe('txContext Safe/multisig support', () => {
 			.mockResolvedValue(executedReceipt);
 		const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 		expect(txContext.flow?.status).toBe('error');
 		expect(mockWaitForSafe).toHaveBeenCalledTimes(1);
 		expect(txContext.flow?.steps[0]!.hash).toBe(MINED_HASH);
@@ -141,7 +141,7 @@ describe('txContext Safe/multisig support', () => {
 		mockWaitForReceipt.mockRejectedValueOnce(new Error('timeout'));
 		const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
 		expect(txContext.flow?.status).toBe('error');
 		expect(txContext.flow?.steps[0]!.hash).toBe(MINED_HASH);
@@ -155,7 +155,7 @@ describe('txContext Safe/multisig support', () => {
 		mockWaitForSafe.mockRejectedValueOnce(new Error('service down')).mockResolvedValue(MINED_HASH);
 		const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 		expect(txContext.flow?.status).toBe('error');
 		expect(txContext.flow?.steps[0]!.requestId).toBe(SAFE_TX_HASH);
 		expect(txContext.flow?.steps[0]!.hash).toBeUndefined();
@@ -189,7 +189,7 @@ describe('txContext Safe/multisig support', () => {
 		const txContext = await importContext();
 		const signal = await startQueuedFlow(txContext);
 
-		void txContext.startFlow(request, makeDefinition([{ id: 's2', label: 'S2', send: vi.fn() }]), {
+		void txContext.startFlow(request, makeRecipe([{ id: 's2', label: 'S2', send: vi.fn() }]), {
 			review: [{ label: 'Debt', value: '1' }]
 		});
 		await vi.waitFor(() => expect(txContext.flow?.status === 'review').toBe(true));
@@ -216,7 +216,7 @@ describe('txContext Safe/multisig support', () => {
 		const txContext = await importContext();
 		const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
 		expect(mockIsSafeAccount).toHaveBeenCalledTimes(1);
 		expect(mockIsSafeAccount).toHaveBeenCalledWith(SAFE);
@@ -236,7 +236,7 @@ describe('txContext Safe/multisig support', () => {
 		const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
 		await expect(
-			txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', send }]))
+			txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]))
 		).rejects.toBe(failure);
 
 		expect(send).not.toHaveBeenCalled();
@@ -259,7 +259,7 @@ describe('txContext Safe/multisig support', () => {
 			const txContext = await importContext();
 			const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', send }]));
+			await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
 			expect(txContext.flow?.status).toBe('success');
 		});
@@ -279,7 +279,7 @@ describe('txContext Safe/multisig support', () => {
 				const txContext = await importContext();
 				const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-				await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', send }]));
+				await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
 				expect(txContext.flow?.status).toBe('error');
 				expect(txContext.flow?.steps[0]!.error?.message).toBe(
@@ -304,7 +304,7 @@ describe('txContext Safe/multisig support', () => {
 			const txContext = await importContext();
 			const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', send }]));
+			await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
 			expect(txContext.flow?.status).toBe('error');
 			expect(txContext.flow?.steps[0]!.error?.message).toBe(
@@ -325,7 +325,7 @@ describe('txContext Safe/multisig support', () => {
 			const txContext = await importContext();
 			const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
-			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', send }]));
+			await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 			expect(txContext.flow?.steps[0]!.hash).toBe(MINED_HASH);
 
 			mockGetReceipt.mockResolvedValueOnce({ status: 'success', logs: [] });
@@ -342,7 +342,7 @@ describe('txContext Safe/multisig support', () => {
 			mockWaitForReceipt.mockResolvedValue({ status: 'success', logs: [] });
 			const send = vi.fn().mockResolvedValue(MINED_HASH);
 
-			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'S1', send }]));
+			await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
 
 			expect(txContext.flow?.status).toBe('success');
 		});

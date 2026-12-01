@@ -5,7 +5,7 @@
 	import { Amount } from '#lib/components/display/index.js';
 	import { Button, TokenIcon, Alert, Slider } from '#lib/components/ui/index.js';
 	import { wallet, prices, shutdown } from '#lib/state/index.js';
-	import { txContext, redeemBoldFlow } from '#lib/state/transactions/index.js';
+	import { txContext, redeemBoldRecipe } from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { RedeemForm } from '#lib/state/redeem/redeemForm.svelte.js';
 	import { BRANCHES } from '#lib/state/deployment/deployment.js';
@@ -68,7 +68,7 @@
 		if (!request) return;
 
 		await submit.run('redeem', () =>
-			txContext.startFlow(request, redeemBoldFlow, {
+			txContext.startFlow(request, redeemBoldRecipe, {
 				onSuccess: () => form.reset()
 			})
 		);

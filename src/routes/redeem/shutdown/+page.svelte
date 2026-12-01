@@ -6,7 +6,7 @@
 	import { Button, Alert, Tabs, tabPanel } from '#lib/components/ui/index.js';
 	import { TroveSelectionTable } from '#lib/components/redemption/index.js';
 	import { wallet, prices, shutdown } from '#lib/state/index.js';
-	import { txContext, urgentRedemptionFlow } from '#lib/state/transactions/index.js';
+	import { txContext, urgentRedemptionRecipe } from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { UrgentRedemption } from '#lib/state/redeem/urgentRedemption.svelte.js';
 	import { isWethBranch } from '#lib/state/deployment/deployment.js';
@@ -67,7 +67,7 @@
 		if (!request) return;
 
 		await submit.run('urgent redemption', () =>
-			txContext.startFlow(request, urgentRedemptionFlow, {
+			txContext.startFlow(request, urgentRedemptionRecipe, {
 				onSuccess: () => urgent.reset()
 			})
 		);

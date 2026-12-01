@@ -320,10 +320,10 @@ export class RateChangeForm extends LoanTab {
 	request(
 		account: Address
 	):
-		| { flow: 'switch'; request: SwitchBatchManagerRequest }
-		| { flow: 'set'; request: SetBatchManagerRequest }
-		| { flow: 'remove'; request: RemoveFromBatchRequest }
-		| { flow: 'adjust'; request: AdjustInterestRateRequest }
+		| { recipe: 'switch'; request: SwitchBatchManagerRequest }
+		| { recipe: 'set'; request: SetBatchManagerRequest }
+		| { recipe: 'remove'; request: RemoveFromBatchRequest }
+		| { recipe: 'adjust'; request: AdjustInterestRateRequest }
 		| null {
 		const trove = this.trove;
 		const delegate = this.selectedDelegate;
@@ -336,9 +336,9 @@ export class RateChangeForm extends LoanTab {
 			// Already delegated: setInterestBatchManager reverts for troves
 			// in a batch — switching delegates goes through switchBatchManager
 			return {
-				flow: 'switch',
+				recipe: 'switch',
 				request: {
-					flowId: 'switchBatchManager',
+					recipeId: 'switchBatchManager',
 					account,
 					branchId,
 					troveId,
@@ -351,9 +351,9 @@ export class RateChangeForm extends LoanTab {
 		if (this.rateMode === 'delegate' && delegate) {
 			// Join batch delegation
 			return {
-				flow: 'set',
+				recipe: 'set',
 				request: {
-					flowId: 'setBatchManager',
+					recipeId: 'setBatchManager',
 					account,
 					branchId,
 					troveId,
@@ -365,9 +365,9 @@ export class RateChangeForm extends LoanTab {
 		if (this.rateMode === 'manual' && this.isInBatch) {
 			// Remove from batch, at a new rate or the batch's current one
 			return {
-				flow: 'remove',
+				recipe: 'remove',
 				request: {
-					flowId: 'removeFromBatch',
+					recipeId: 'removeFromBatch',
 					account,
 					branchId,
 					troveId,
@@ -377,9 +377,9 @@ export class RateChangeForm extends LoanTab {
 		}
 		// Simple rate adjustment, at exactly the typed rate
 		return {
-			flow: 'adjust',
+			recipe: 'adjust',
 			request: {
-				flowId: 'adjustInterestRate',
+				recipeId: 'adjustInterestRate',
 				account,
 				branchId,
 				troveId,

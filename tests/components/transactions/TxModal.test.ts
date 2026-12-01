@@ -3,8 +3,8 @@ import { mount, unmount, flushSync } from 'svelte';
 import { goto } from '$app/navigation';
 import TxModal from '#lib/components/transactions/TxModal.svelte';
 import { txContext } from '#lib/state/transactions/txContext.svelte.js';
-import { closeTroveFlow } from '#lib/internals/flows/closeTrove.js';
-import type { CloseTroveRequest } from '#lib/internals/flows/types.js';
+import { closeTroveRecipe } from '#lib/internals/recipes/closeTrove.js';
+import type { CloseTroveRequest } from '#lib/internals/recipes/types.js';
 
 // What startFlow asks the chain before a flow's first step
 vi.mock('#lib/internals/web3/index.js', async (importOriginal) => ({
@@ -14,7 +14,7 @@ vi.mock('#lib/internals/web3/index.js', async (importOriginal) => ({
 }));
 
 const request: CloseTroveRequest = {
-	flowId: 'closeTrove',
+	recipeId: 'closeTrove',
 	account: '0x1111111111111111111111111111111111111111',
 	branchId: 1,
 	troveId: '456'
@@ -48,7 +48,7 @@ describe('TxModal links', () => {
 		// The real definition's labels and links, with steps that fail at once
 		// (no wallet is connected), so the modal offers the back link
 		const definition = {
-			...closeTroveFlow,
+			...closeTroveRecipe,
 			getSteps: async () => [{ id: 's1', label: 'Close', send: async () => '0x' as const }]
 		};
 		await txContext.startFlow(request, definition);

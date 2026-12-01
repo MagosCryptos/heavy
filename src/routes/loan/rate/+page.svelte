@@ -6,10 +6,10 @@
 	import { wallet } from '#lib/state/index.js';
 	import {
 		txContext,
-		adjustInterestRateFlow,
-		setBatchManagerFlow,
-		switchBatchManagerFlow,
-		removeFromBatchFlow
+		adjustInterestRateRecipe,
+		setBatchManagerRecipe,
+		switchBatchManagerRecipe,
+		removeFromBatchRecipe
 	} from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { RateChangeForm } from '#lib/state/loans/rateChange.svelte.js';
@@ -28,14 +28,14 @@
 
 		await submit.run('rate adjustment', async () => {
 			const review = form.feeReview;
-			if (choice.flow === 'switch') {
-				await txContext.startFlow(choice.request, switchBatchManagerFlow, { review });
-			} else if (choice.flow === 'set') {
-				await txContext.startFlow(choice.request, setBatchManagerFlow, { review });
-			} else if (choice.flow === 'remove') {
-				await txContext.startFlow(choice.request, removeFromBatchFlow, { review });
+			if (choice.recipe === 'switch') {
+				await txContext.startFlow(choice.request, switchBatchManagerRecipe, { review });
+			} else if (choice.recipe === 'set') {
+				await txContext.startFlow(choice.request, setBatchManagerRecipe, { review });
+			} else if (choice.recipe === 'remove') {
+				await txContext.startFlow(choice.request, removeFromBatchRecipe, { review });
 			} else {
-				await txContext.startFlow(choice.request, adjustInterestRateFlow, { review });
+				await txContext.startFlow(choice.request, adjustInterestRateRecipe, { review });
 			}
 		});
 	}

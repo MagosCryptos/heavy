@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { makeDefinition } from '../mocks/flowDefinition.js';
+import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
-import type { TxRequest } from '#lib/internals/flows/types.js';
+import type { TxRequest } from '#lib/internals/recipes/types.js';
 import type { DataTag } from '#lib/types/index.js';
 
 const MOCK_TX_HASH =
@@ -25,7 +25,7 @@ const CHAIN_ID = 1;
 let walletMock: NonNullable<StateMock['wallet']>;
 let notifyContextChange: () => void;
 
-const request = { flowId: 'closeTrove', account: ACCOUNT } as unknown as TxRequest;
+const request = { recipeId: 'closeTrove', account: ACCOUNT } as unknown as TxRequest;
 
 async function importContext() {
 	const { txContext } = await import('#lib/state/transactions/txContext.svelte.js');
@@ -81,7 +81,7 @@ describe('txContext retry', () => {
 			.mockRejectedValueOnce(new Error('user rejected'))
 			.mockResolvedValueOnce(MOCK_TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
 
 		expect(txContext.flow?.status).toBe('error');
 		expect(txContext.flow?.error).toBe('user rejected');
@@ -106,7 +106,7 @@ describe('txContext retry', () => {
 
 		await txContext.startFlow(
 			request,
-			makeDefinition([
+			makeRecipe([
 				{ id: 's1', label: 'Step 1', send: execute1 },
 				{ id: 's2', label: 'Step 2', send: execute2 }
 			])
@@ -133,7 +133,7 @@ describe('txContext retry', () => {
 
 		const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
 
 		expect(txContext.flow?.status).toBe('error');
 		expect(txContext.flow?.steps[0]!.hash).toBe(MOCK_TX_HASH);
@@ -165,7 +165,7 @@ describe('txContext retry', () => {
 
 		// Through the real sendChecked, whose simulation is the one that reverts
 		async function sendQuoted() {
-			const { sendChecked } = await import('#lib/internals/flows/write.js');
+			const { sendChecked } = await import('#lib/internals/recipes/write.js');
 			return sendChecked({
 				address: '0x0000000000000000000000000000000000000001',
 				abi: [],
@@ -186,7 +186,7 @@ describe('txContext retry', () => {
 
 			await txContext.startFlow(
 				request,
-				makeDefinition([{ id: 's1', label: 'Lever up', send, drops: ['quotes'] }])
+				makeRecipe([{ id: 's1', label: 'Lever up', send, drops: ['quotes'] }])
 			);
 
 			expect(txContext.flow?.status).toBe('error');
@@ -212,7 +212,7 @@ describe('txContext retry', () => {
 
 			await txContext.startFlow(
 				request,
-				makeDefinition([{ id: 's1', label: 'Lever up', send: sendQuoted, drops: ['quotes'] }])
+				makeRecipe([{ id: 's1', label: 'Lever up', send: sendQuoted, drops: ['quotes'] }])
 			);
 			expect(txContext.flow?.status).toBe('error');
 			expect(txContext.flow?.spent).toBe(false);
@@ -231,7 +231,7 @@ describe('txContext retry', () => {
 			const { TermsMovedError } = await import('#lib/web3state/index.js');
 			const send = vi.fn().mockRejectedValue(new TermsMovedError('The vault would now pay less.'));
 
-			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Redeem', send }]));
+			await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Redeem', send }]));
 
 			expect(txContext.flow?.spent).toBe(true);
 			expect(txContext.flow?.error).toContain('The vault would now pay less.');
@@ -245,7 +245,7 @@ describe('txContext retry', () => {
 
 			await txContext.startFlow(
 				request,
-				makeDefinition([{ id: 's1', label: 'Stake', send: sendQuoted }])
+				makeRecipe([{ id: 's1', label: 'Stake', send: sendQuoted }])
 			);
 			expect(txContext.flow?.spent).toBe(false);
 
@@ -259,7 +259,7 @@ describe('txContext retry', () => {
 		const txContext = await importContext();
 
 		const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
 
 		expect(txContext.flow?.status).toBe('success');
 
@@ -288,7 +288,7 @@ describe('txContext retry', () => {
 
 			await txContext.startFlow(
 				request,
-				makeDefinition([
+				makeRecipe([
 					{ id: 's1', label: 'Step 1', send: first },
 					{ id: 's2', label: 'Step 2', send: second }
 				])
@@ -309,7 +309,7 @@ describe('txContext retry', () => {
 
 			const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 
-			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
+			await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
 
 			expect(send).not.toHaveBeenCalled();
 			expect(txContext.flow?.status).toBe('error');
@@ -322,7 +322,7 @@ describe('txContext retry', () => {
 
 			const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 
-			await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
+			await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
 
 			expect(send).not.toHaveBeenCalled();
 			expect(txContext.flow?.error).toMatch(/disconnected/i);
@@ -341,7 +341,7 @@ describe('txContext retry', () => {
 			const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 			const flowPromise = txContext.startFlow(
 				request,
-				makeDefinition([{ id: 's1', label: 'Step 1', send }])
+				makeRecipe([{ id: 's1', label: 'Step 1', send }])
 			);
 
 			await vi.waitFor(() => expect(send).toHaveBeenCalled());
@@ -364,9 +364,7 @@ describe('txContext retry', () => {
 
 			const ok = await txContext.startFlow(
 				request,
-				makeDefinition([
-					{ id: 's1', label: 'Step 1', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
-				])
+				makeRecipe([{ id: 's1', label: 'Step 1', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) }])
 			);
 			expect(ok).toBe(true);
 
@@ -374,9 +372,7 @@ describe('txContext retry', () => {
 			mockWaitForTransactionReceipt.mockResolvedValueOnce({ status: 'reverted' });
 			const failed = await txContext.startFlow(
 				request,
-				makeDefinition([
-					{ id: 's1', label: 'Step 1', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
-				])
+				makeRecipe([{ id: 's1', label: 'Step 1', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) }])
 			);
 			expect(failed).toBe(false);
 		});
@@ -397,7 +393,7 @@ describe('txContext retry', () => {
 
 			const firstRun = await txContext.startFlow(
 				request,
-				makeDefinition([{ id: 's1', label: 'Step 1', send }]),
+				makeRecipe([{ id: 's1', label: 'Step 1', send }]),
 				{ onSuccess }
 			);
 			expect(firstRun).toBe(false);
@@ -415,7 +411,7 @@ describe('txContext retry', () => {
 
 			await txContext.startFlow(
 				request,
-				makeDefinition([
+				makeRecipe([
 					{ id: 's1', label: 'Step 1', send: vi.fn().mockRejectedValue(new Error('nope')) }
 				]),
 				{ onSuccess }
@@ -435,9 +431,7 @@ describe('txContext retry', () => {
 
 			const flowPromise = txContext.startFlow(
 				request,
-				makeDefinition([
-					{ id: 's1', label: 'Step 1', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
-				]),
+				makeRecipe([{ id: 's1', label: 'Step 1', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) }]),
 				{ onSuccess }
 			);
 			await vi.waitFor(() => expect(mockWaitForTransactionReceipt).toHaveBeenCalled());
@@ -454,9 +448,7 @@ describe('txContext retry', () => {
 
 			const ok = await txContext.startFlow(
 				request,
-				makeDefinition([
-					{ id: 's1', label: 'Step 1', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) }
-				]),
+				makeRecipe([{ id: 's1', label: 'Step 1', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) }]),
 				{
 					onSuccess: () => {
 						throw new Error('refresh failed');
@@ -477,7 +469,7 @@ describe('txContext retry', () => {
 			return import('#lib/web3state/invalidation.js');
 		}
 		const oneStep = (invalidates: readonly DataTag[] = ['loans']) =>
-			makeDefinition(
+			makeRecipe(
 				[{ id: 's1', label: 'Step 1', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) }],
 				'Test Flow',
 				invalidates
@@ -508,7 +500,7 @@ describe('txContext retry', () => {
 
 			await txContext.startFlow(
 				request,
-				makeDefinition([
+				makeRecipe([
 					{ id: 's1', label: 'Step 1', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) },
 					{ id: 's2', label: 'Step 2', send: vi.fn().mockResolvedValue(MOCK_TX_HASH_2) }
 				])
@@ -543,7 +535,7 @@ describe('txContext retry', () => {
 
 			await txContext.startFlow(
 				request,
-				makeDefinition(
+				makeRecipe(
 					[
 						{
 							id: 'approve',
@@ -581,7 +573,7 @@ describe('txContext retry', () => {
 
 			await txContext.startFlow(
 				request,
-				makeDefinition([{ id: 's1', label: 'Step 1', send }], 'Test Flow', ['loans'])
+				makeRecipe([{ id: 's1', label: 'Step 1', send }], 'Test Flow', ['loans'])
 			);
 			expect(loans).not.toHaveBeenCalled();
 			await txContext.retry();
@@ -597,7 +589,7 @@ describe('txContext retry', () => {
 
 			await txContext.startFlow(
 				request,
-				makeDefinition([
+				makeRecipe([
 					{ id: 's1', label: 'Step 1', send: vi.fn().mockRejectedValue(new Error('nope')) }
 				])
 			);
@@ -615,7 +607,7 @@ describe('txContext retry', () => {
 
 			await txContext.startFlow(
 				request,
-				makeDefinition(
+				makeRecipe(
 					[
 						{ id: 'pool0', label: 'ETH pool', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) },
 						{
@@ -643,7 +635,7 @@ describe('txContext retry', () => {
 
 			await txContext.startFlow(
 				request,
-				makeDefinition(
+				makeRecipe(
 					[
 						{ id: 'pool0', label: 'ETH pool', send: vi.fn().mockResolvedValue(MOCK_TX_HASH) },
 						{
@@ -706,7 +698,7 @@ describe('txContext retry', () => {
 			await txContext.startFlow(request, oneStep());
 			txContext.dismiss();
 			await txContext.startFlow(
-				{ flowId: 'earnCompound', account: ACCOUNT } as unknown as TxRequest,
+				{ recipeId: 'earnCompound', account: ACCOUNT } as unknown as TxRequest,
 				oneStep(['earn'])
 			);
 
@@ -774,7 +766,7 @@ describe('txContext retry', () => {
 
 		const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
 
 		expect(txContext.flow?.status).toBe('error');
 		expect(txContext.flow?.steps[0]!.status).toBe('error');
@@ -791,7 +783,7 @@ describe('txContext retry', () => {
 
 		await txContext.startFlow(
 			request,
-			makeDefinition([
+			makeRecipe([
 				{ id: 's1', label: 'Step 1', send: first },
 				{ id: 's2', label: 'Step 2', send: second }
 			])
@@ -816,7 +808,7 @@ describe('txContext retry', () => {
 
 		const send = vi.fn().mockResolvedValueOnce(MOCK_TX_HASH).mockResolvedValueOnce(MOCK_TX_HASH_2);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
 		expect(txContext.flow?.status).toBe('error');
 
 		await txContext.retry();
@@ -838,7 +830,7 @@ describe('txContext retry', () => {
 
 		const send = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
 		expect(txContext.flow?.status).toBe('error');
 
 		await txContext.retry();
@@ -857,7 +849,7 @@ describe('txContext retry', () => {
 		const executeA = vi.fn(() => new Promise<`0x${string}`>((resolve) => (resolveA = resolve)));
 		const flowAPromise = txContext.startFlow(
 			request,
-			makeDefinition([{ id: 'a1', label: 'A step', send: executeA }], 'Flow A')
+			makeRecipe([{ id: 'a1', label: 'A step', send: executeA }], 'Flow A')
 		);
 		// Wait until A is actually suspended inside send (wallet prompt open).
 		// Dismissing before that now cancels A during preparation instead, which
@@ -868,8 +860,8 @@ describe('txContext retry', () => {
 		txContext.dismiss();
 		const executeB = vi.fn().mockResolvedValue(MOCK_TX_HASH_2);
 		await txContext.startFlow(
-			{ flowId: 'stakeLqty', account: '0x1234' } as unknown as TxRequest,
-			makeDefinition([{ id: 'b1', label: 'B step', send: executeB }], 'Flow B')
+			{ recipeId: 'stakeLqty', account: '0x1234' } as unknown as TxRequest,
+			makeRecipe([{ id: 'b1', label: 'B step', send: executeB }], 'Flow B')
 		);
 		expect(txContext.flow?.status).toBe('success');
 
@@ -888,7 +880,7 @@ describe('txContext retry', () => {
 		const txContext = await importContext();
 
 		const send = vi.fn().mockRejectedValue(new Error('fail'));
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Step 1', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
 		expect(txContext.flow?.status).toBe('error');
 
 		txContext.dismiss();

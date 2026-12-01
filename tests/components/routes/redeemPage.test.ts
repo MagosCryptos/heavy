@@ -176,7 +176,7 @@ describe('redeem page', () => {
 
 			await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
 			expect(mockStartFlow.mock.calls[0]![0]).toEqual({
-				flowId: 'redeemBold',
+				recipeId: 'redeemBold',
 				account: ACCOUNT,
 				amount: 600n * WAD,
 				maxIterationsPerCollateral: 25,

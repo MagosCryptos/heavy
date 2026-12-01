@@ -554,7 +554,7 @@ describe('close loan tab', () => {
 					1
 				);
 				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
-					flowId: 'closeLeverage',
+					recipeId: 'closeLeverage',
 					flashLoanAmount: 5n * WAD,
 					minCollateralAmount: 4n * WAD
 				});
@@ -614,7 +614,7 @@ describe('close loan tab', () => {
 
 				await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
 				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
-					flowId: 'closeTrove',
+					recipeId: 'closeTrove',
 					branchId: 1,
 					troveId: '123'
 				});

@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { makeDefinition } from '../mocks/flowDefinition.js';
+import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
-import type { TxRequest, TxReviewItem } from '#lib/internals/flows/types.js';
+import type { TxRequest, TxReviewItem } from '#lib/internals/recipes/types.js';
 
 const TX_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
 
 let notifyContextChange: () => void;
 
-const request = { flowId: 'openLeverage', account: '0x1234' } as unknown as TxRequest;
+const request = { recipeId: 'openLeverage', account: '0x1234' } as unknown as TxRequest;
 const review: TxReviewItem[] = [{ label: 'Debt', value: '32,288.00 BOLD' }];
 
 async function importContext() {
@@ -18,11 +18,9 @@ async function importContext() {
 /** Start a flow with a review, and wait until it is showing */
 async function startReviewed(txContext: Awaited<ReturnType<typeof importContext>>) {
 	const send = vi.fn().mockResolvedValue(TX_HASH);
-	const started = txContext.startFlow(
-		request,
-		makeDefinition([{ id: 's1', label: 'Open', send }]),
-		{ review }
-	);
+	const started = txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Open', send }]), {
+		review
+	});
 	await vi.waitFor(() => expect(txContext.flow?.status === 'review').toBe(true));
 	return { send, started };
 }
@@ -105,7 +103,7 @@ describe('txContext review before signing', () => {
 		const txContext = await importContext();
 		const send = vi.fn().mockResolvedValue(TX_HASH);
 
-		await txContext.startFlow(request, makeDefinition([{ id: 's1', label: 'Open', send }]));
+		await txContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Open', send }]));
 
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(txContext.flow?.status).toBe('success');

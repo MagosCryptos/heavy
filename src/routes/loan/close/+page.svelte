@@ -6,7 +6,11 @@
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { wallet } from '#lib/state/index.js';
 	import { getLoanContext } from '../+layout.svelte';
-	import { txContext, closeTroveFlow, closeLeverageFlow } from '#lib/state/transactions/index.js';
+	import {
+		txContext,
+		closeTroveRecipe,
+		closeLeverageRecipe
+	} from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { CloseLoanForm } from '#lib/state/loans/closeLoan.svelte.js';
 	import { toFloat } from '#lib/utils/decimal.js';
@@ -25,9 +29,9 @@
 			const closing = await form.prepare(account);
 			if (!closing) return;
 			if (closing.kind === 'collateral') {
-				await txContext.startFlow(closing.request, closeLeverageFlow, { review: closing.review });
+				await txContext.startFlow(closing.request, closeLeverageRecipe, { review: closing.review });
 			} else {
-				await txContext.startFlow(closing.request, closeTroveFlow, { review: closing.review });
+				await txContext.startFlow(closing.request, closeTroveRecipe, { review: closing.review });
 			}
 		});
 	}

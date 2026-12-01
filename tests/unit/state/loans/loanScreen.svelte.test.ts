@@ -289,7 +289,7 @@ describe('LoanScreen', () => {
 			expect(readSurplus).toHaveBeenCalledWith(0, ACCOUNT);
 			expect(screen.surplusSymbol).toBe('WETH');
 			expect(screen.surplusClaim(ACCOUNT)).toEqual({
-				flowId: 'claimCollateralSurplus',
+				recipeId: 'claimCollateralSurplus',
 				account: ACCOUNT,
 				branchId: 0
 			});
