@@ -372,6 +372,26 @@ describe("a Web3Value read for a component's inputs", () => {
 		expect(read).not.toHaveBeenCalled();
 	});
 
+	// Typed past and typed back before typing stopped: the read of what it
+	// came back to waits like any other. Found by the table (valueTable)
+	it('is loading while a read waits for typing to stop, also for inputs it was read for before', async () => {
+		vi.useFakeTimers();
+		const read = vi.fn((n: number) => Promise.resolve(n));
+		const { value, set } = create((n) => () => read(n), { debounce: true });
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
+		expect(value.current).toBe(1);
+
+		set(2);
+		set(1);
+
+		expect(read).toHaveBeenCalledTimes(1);
+		expect(value.loading).toBe(true);
+		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
+		expect(read).toHaveBeenCalledTimes(2);
+		expect(value.current).toBe(1);
+		expect(value.loading).toBe(false);
+	});
+
 	it('debounces: rapid input changes make one read, for the last inputs', async () => {
 		vi.useFakeTimers();
 		const read = vi.fn((n: number) => Promise.resolve(n));

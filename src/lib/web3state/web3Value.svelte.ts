@@ -446,7 +446,10 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 			} else if (fresh) {
 				this.#asked = entry;
 			} else {
-				// Read once typing has stopped: no other key named meanwhile
+				// Read once typing has stopped: no other key named meanwhile.
+				// Not asked for until then, also when it was before (typed past
+				// and back): it is loading, and that read answers what comes
+				this.#asked = null;
 				this.#wait = setTimeout(() => {
 					this.#asked = entry;
 					void this.#read();
