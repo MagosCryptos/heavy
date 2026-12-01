@@ -4,7 +4,7 @@
 - `forms/` - Form inputs (AmountInput, CollateralSelector, InterestRateField). The models behind the forms are in `src/lib/state/`, beside their topic's state object (`loans/`, `redeem/`, `governance/`)
 - `layout/` - App shell (AppShell, TopBar, BottomBar, Screen, WalletMenu, ConnectWalletButton, FramedNotice, which replaces the app inside another site's frame), the Data sources modal (DataSourcesModal), and the footer's About modal: the build, its data sources, the services that receive the wallet address, and every configured contract, with URLs shown and copied by origin only (`#lib/state/deployment/environment.ts`), since they carry API keys
 - `display/` - Data display (Amount, TokenAmount, PositionCard, RiskBadge). `StatCard` is the label-and-value card; it was drawn on three pages before
-- `transactions/` - Transaction UI (TxModal, TxStepList)
+- `transactions/` - Transaction UI: `TxModal`, which shows the flow the flow context holds (`getFlowContext()`), and `TxStepList`
 - `governance/` - Voting components
 - `delegation/` - Batch manager delegation
 - `banners/` - Shutdown, safety-mode, oracle-failure, redemption-shielded, data-source, IPFS-path, waiting-transactions, legacy and Liquity V1 banners

@@ -855,7 +855,7 @@ describe("a Web3Value read for a component's inputs", () => {
 	});
 
 	// A step built from the value reverted in its simulation (flowContext)
-	describe('quoteBound', () => {
+	describe('droppedBy', () => {
 		it('drops the value at once when the quotes are invalidated, and reads it again', async () => {
 			let n = 0;
 			const fresh = deferred<number>();
