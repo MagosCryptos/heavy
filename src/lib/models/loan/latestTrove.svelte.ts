@@ -4,7 +4,6 @@
 import { getLatestTroveData } from '#lib/internals/troves/troveData.js';
 import type { BranchId } from '#lib/types/index.js';
 import { Web3Value } from '#lib/query/index.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 /**
  * The trove's latest on-chain state, read while there is a trove, keyed by
@@ -18,16 +17,12 @@ export function latestTroveData(
 ) {
 	return new Web3Value({
 		label: 'fetch latest trove debt',
-		every: BLOCK_TIME_MS,
 		// What the chain said of a trove before is never its debt now
 		forgetUnshown: true,
-		source: () => {
+		read: getLatestTroveData,
+		of: () => {
 			const loan = trove();
-			if (!loan) return null;
-			return {
-				key: ['latestTrove', loan.collateralIndex, loan.troveId],
-				read: () => getLatestTroveData(loan.collateralIndex, BigInt(loan.troveId))
-			};
+			return loan ? [loan.collateralIndex, BigInt(loan.troveId)] : null;
 		}
 	});
 }

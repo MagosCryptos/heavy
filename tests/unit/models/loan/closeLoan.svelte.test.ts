@@ -61,6 +61,23 @@ describe('CloseLoanForm', () => {
 			expect(form.canClose).toBe(true);
 		});
 
+		// The page shows the flash-loan limit and what the close returns
+		// whichever way it is paid: showing them must not ask for a quote
+		it('takes no quote for a close paid from the wallet', async () => {
+			readBoldBalance.mockResolvedValue(10_000n * WAD);
+			const form = showModel(
+				() => new CloseLoanForm(() => scope),
+				(shown) => [shown.flashLoanLimit, shown.collateralToReceive, shown.canClose]
+			);
+			form.confirmed = true;
+			flushSync();
+			await settle();
+
+			expect(form.repayFromCollateral).toBe(false);
+			expect(form.canClose).toBe(true);
+			expect(quoteCloseFromCollateral).not.toHaveBeenCalled();
+		});
+
 		// Closing from the collateral sells some of it for the debt, which only
 		// the exchange's quote says how much
 		it('waits for the collateral quote when repaying from collateral', async () => {

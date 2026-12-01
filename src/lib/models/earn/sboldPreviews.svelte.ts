@@ -11,11 +11,10 @@ export function sboldDepositPreview(amount: () => bigint) {
 		debounce: true,
 		keepWhileLoading: true,
 		forgetUnshown: true,
-		source: () => {
+		read: previewSboldDeposit,
+		of: () => {
 			const boldAmount = amount();
-			return boldAmount > 0n
-				? { key: ['sboldDepositPreview', boldAmount], read: () => previewSboldDeposit(boldAmount) }
-				: null;
+			return boldAmount > 0n ? [boldAmount] : null;
 		}
 	});
 }
@@ -27,11 +26,10 @@ export function sboldRedeemPreview(amount: () => bigint) {
 		debounce: true,
 		keepWhileLoading: true,
 		forgetUnshown: true,
-		source: () => {
+		read: previewSboldRedeem,
+		of: () => {
 			const sboldAmount = amount();
-			return sboldAmount > 0n
-				? { key: ['sboldRedeemPreview', sboldAmount], read: () => previewSboldRedeem(sboldAmount) }
-				: null;
+			return sboldAmount > 0n ? [sboldAmount] : null;
 		}
 	});
 }

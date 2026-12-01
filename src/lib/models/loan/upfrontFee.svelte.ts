@@ -36,30 +36,30 @@ type FeeQuery =
  * prediction and not a broken effect.
  */
 export function predictedUpfrontFee(query: () => FeeQuery): Web3Value<bigint> {
-	return new Web3Value<bigint>({
+	return new Web3Value({
 		label: 'predict upfront fee',
 		debounce: true,
 		keepWhileLoading: true,
 		forgetUnshown: true,
-		source: () => {
+		read: predict,
+		of: () => {
 			const q = query();
-			if (q === null) return null;
-			return { key: ['upfrontFee', q], read: predict(q) };
+			return q === null ? null : [q];
 		}
 	});
 }
 
-function predict(q: NonNullable<FeeQuery>): () => Promise<bigint> {
+function predict(q: NonNullable<FeeQuery>): Promise<bigint> {
 	switch (q.operation) {
 		case 'open':
-			return () => predictOpenUpfrontFeeFor(q.branchId, q.debt, q.rate, q.batchManager);
+			return predictOpenUpfrontFeeFor(q.branchId, q.debt, q.rate, q.batchManager);
 		case 'adjustDebt':
-			return () => predictAdjustTroveUpfrontFee(q.branchId, BigInt(q.troveId), q.debt);
+			return predictAdjustTroveUpfrontFee(q.branchId, BigInt(q.troveId), q.debt);
 		case 'adjustRate':
-			return () => predictAdjustInterestRateUpfrontFee(q.branchId, BigInt(q.troveId), q.rate);
+			return predictAdjustInterestRateUpfrontFee(q.branchId, BigInt(q.troveId), q.rate);
 		case 'joinBatch':
-			return () => predictJoinBatchUpfrontFee(q.branchId, BigInt(q.troveId), q.batchManager);
+			return predictJoinBatchUpfrontFee(q.branchId, BigInt(q.troveId), q.batchManager);
 		case 'removeFromBatch':
-			return () => predictRemoveFromBatchUpfrontFee(q.branchId, BigInt(q.troveId), q.rate);
+			return predictRemoveFromBatchUpfrontFee(q.branchId, BigInt(q.troveId), q.rate);
 	}
 }

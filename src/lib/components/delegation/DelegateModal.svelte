@@ -4,7 +4,7 @@
 	import { delegates } from '#lib/stores/index.js';
 	import { isAddress } from 'viem';
 	import { Web3Value } from '#lib/query/index.js';
-	import { delegateFigures } from '#lib/models/loan/delegateFigures.js';
+	import { readDelegateFigures, readDelegatesFigures } from '#lib/models/loan/delegateFigures.js';
 	import DelegateBox from './DelegateBox.svelte';
 
 	interface Props {
@@ -45,16 +45,12 @@
 	// they can't be matched (by address) against the new branch's strategies.
 	const delegateData = new Web3Value({
 		label: 'load delegates',
-		source: () => {
+		read: readDelegatesFigures,
+		of: () => {
 			if (!visible) return null;
 			const bid = branchId;
 			const addresses = knownDelegatesForBranch.map((d) => d.strategy.address as Address);
-			return addresses.length > 0
-				? {
-						key: ['delegates', bid, addresses],
-						read: () => delegates.readDelegates(bid, addresses)
-					}
-				: null;
+			return addresses.length > 0 ? [bid, addresses] : null;
 		}
 	});
 	const loadedDelegates = $derived(delegateData.current ?? []);
@@ -66,16 +62,16 @@
 		label: 'load custom delegate',
 		// A pasted address, not shown again on the next visit
 		forgetUnshown: true,
-		source: () => {
+		// The rate page's reader of the delegate a loan is with, so a paste of
+		// that one shows at once, while it is read again
+		read: readDelegateFigures,
+		of: () => {
 			const address = searchValue.trim();
 			if (!isSearchingAddress || !isAddress(address)) return null;
 			const isKnown = knownDelegatesForBranch.some(
 				(d) => d.strategy.address.toLowerCase() === address.toLowerCase()
 			);
-			if (isKnown) return null;
-			// The rate page's read of the delegate a loan is with, so a paste of
-			// that one shows at once, while it is read again
-			return delegateFigures(branchId, address);
+			return isKnown ? null : [branchId, address];
 		}
 	});
 	const customDelegate = $derived(customLookup.current);

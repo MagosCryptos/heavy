@@ -24,7 +24,7 @@ import { formatNumber } from '#lib/utils/format.js';
 import { Web3Value } from '#lib/query/index.js';
 import { LoanTab } from './loanTab.svelte.js';
 import { rateCooldown, type LoanScope } from './loanView.js';
-import { delegateFigures } from './delegateFigures.js';
+import { readDelegateFigures } from './delegateFigures.js';
 import { ccrRestrictionFor } from './positionAssessment.js';
 import { isBelowBatchFloor, isValidInterestRate } from './positionChecks.js';
 import { redemptionRisk } from './redemptionRisk.js';
@@ -139,10 +139,11 @@ export class RateChangeForm extends LoanTab {
 	// row: joining, switching or leaving changes it
 	readonly #currentDelegate = new Web3Value({
 		label: 'fetch the current delegate',
-		source: () => {
+		read: readDelegateFigures,
+		of: () => {
 			const manager = this.#batchManager;
 			const bid = this.branchId;
-			return this.isInBatch && manager ? delegateFigures(bid, manager as Address) : null;
+			return manager ? [bid, manager as Address] : null;
 		}
 	});
 	readonly currentFee = $derived(this.isInBatch ? (this.#currentDelegate.current?.fee ?? null) : 0);

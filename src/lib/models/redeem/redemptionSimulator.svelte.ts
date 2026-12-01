@@ -7,7 +7,6 @@ import type { RedemptionQuote } from '#lib/internals/protocol/rules.js';
 import { simulateRedemption } from '#lib/internals/redemption/truncate.js';
 import type { BranchId } from '#lib/types/index.js';
 import { Web3Value } from '#lib/query/index.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 /**
  * The redemption simulation via RedemptionHelper.truncateRedemption: routing
@@ -29,22 +28,19 @@ export class RedemptionSimulator {
 		this.#value = new Web3Value({
 			label: 'simulate the redemption',
 			debounce: true,
-			every: BLOCK_TIME_MS,
 			forgetUnshown: true,
 			// Its fee and floors are the redeem step's terms
 			quoteBound: true,
-			source: () => {
+			// The simulation, carrying what it was made for
+			read: async (amount: bigint, iterations: number) => ({
+				amount,
+				iterations,
+				simulation: await simulateRedemption(amount, iterations)
+			}),
+			of: () => {
 				const amount = inputs.amount();
 				const iterations = inputs.iterations();
-				if (amount === 0n) return null;
-				return {
-					key: ['redemption', amount, iterations],
-					read: async () => ({
-						amount,
-						iterations,
-						simulation: await simulateRedemption(amount, iterations)
-					})
-				};
+				return amount === 0n ? null : [amount, iterations];
 			}
 		});
 		this.quote = $derived(this.#value.error ? null : this.#value.current);
@@ -56,15 +52,12 @@ export class RedemptionSimulator {
 export function redeemableTroves(branchId: () => BranchId | undefined) {
 	return new Web3Value({
 		label: 'fetch redeemable troves',
-		every: BLOCK_TIME_MS,
-		invalidatedBy: 'branches',
 		// The urgent redemption step's troves and floor are worked out from them
 		quoteBound: true,
-		source: () => {
+		read: fetchRedeemableTroves,
+		of: () => {
 			const id = branchId();
-			return id === undefined
-				? null
-				: { key: ['redeemableTroves', id], read: () => fetchRedeemableTroves(id) };
+			return id === undefined ? null : [id];
 		}
 	});
 }

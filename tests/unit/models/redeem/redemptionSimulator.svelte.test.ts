@@ -136,7 +136,8 @@ describe('RedemptionSimulator', () => {
 		const simulator = createSimulator();
 		await wait();
 
-		await invalidate(['branches']);
+		// The simulation is made again at once, and that one is still on its way
+		void invalidate(['branches']);
 		await nextBlock();
 
 		older.resolve(simulation(7n));
@@ -228,7 +229,7 @@ describe('RedemptionSimulator', () => {
 		const simulator = createSimulator();
 		await wait();
 
-		await invalidate(['branches']);
+		void invalidate(['branches']);
 		await nextBlock();
 
 		older.reject(new Error('rpc'));

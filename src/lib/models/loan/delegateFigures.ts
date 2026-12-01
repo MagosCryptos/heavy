@@ -1,18 +1,18 @@
-// The one read of a delegate's figures (its rate, fee and limits) that two
-// values share under one key: the rate page's, of the delegate a loan is
-// with, and the delegate modal's, of a pasted address. A paste of the
-// delegate the loan is with shows what the rate page read at once. Both read
-// the address lowercased, as the chain read and the subgraph give it, so the
-// shared value is the same whichever read it first.
+// A delegate's figures on a branch, as readers: the delegates store's own
+// reads, which wait for the list of known delegates to name them. The rate
+// page's value of the delegate a loan is with and the delegate modal's of a
+// pasted address are made from the first, and are one value for the same
+// delegate, so a paste of that one shows at once.
 
 import { delegates } from '#lib/stores/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 
-/** The key and read of a Web3Value's `source` */
-export function delegateFigures(branchId: BranchId, address: Address) {
-	const manager = address.toLowerCase() as Address;
-	return {
-		key: ['delegate', branchId, manager],
-		read: () => delegates.readDelegate(branchId, manager)
-	};
+/** One delegate's figures: null for an address that manages no batch on the branch */
+export function readDelegateFigures(branchId: BranchId, address: Address) {
+	return delegates.readDelegate(branchId, address.toLowerCase() as Address);
+}
+
+/** The figures of each of these delegates on the branch */
+export function readDelegatesFigures(branchId: BranchId, addresses: Address[]) {
+	return delegates.readDelegates(branchId, addresses);
 }

@@ -12,15 +12,10 @@ import { Web3Value } from '#lib/query/index.js';
 export function collateralSurplus(source: () => { branchId: BranchId; account: Address } | null) {
 	return new Web3Value({
 		label: 'read collateral surplus',
-		invalidatedBy: 'loans',
-		source: () => {
+		read: readCollateralSurplus,
+		of: () => {
 			const wanted = source();
-			return wanted
-				? {
-						key: ['collSurplus', wanted.branchId, wanted.account],
-						read: () => readCollateralSurplus(wanted.branchId, wanted.account)
-					}
-				: null;
+			return wanted ? [wanted.branchId, wanted.account] : null;
 		}
 	});
 }
@@ -29,14 +24,10 @@ export function collateralSurplus(source: () => { branchId: BranchId; account: A
 export function leverageZapperCanAct(source: () => { branchId: BranchId; troveId: string } | null) {
 	return new Web3Value({
 		label: 'read whether the leverage zapper can lever the trove',
-		source: () => {
+		read: isLeverageZapperReceiver,
+		of: () => {
 			const wanted = source();
-			return wanted
-				? {
-						key: ['zapperReceiver', wanted.branchId, wanted.troveId],
-						read: () => isLeverageZapperReceiver(wanted.branchId, BigInt(wanted.troveId))
-					}
-				: null;
+			return wanted ? [wanted.branchId, BigInt(wanted.troveId)] : null;
 		}
 	});
 }

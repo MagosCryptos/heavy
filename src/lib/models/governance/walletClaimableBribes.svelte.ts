@@ -3,7 +3,8 @@
 // holds. Create during component initialisation.
 
 import { governance, wallet } from '#lib/stores/index.js';
-import { Web3Value } from '#lib/query/index.js';
+import { Web3Value, type ReaderContext } from '#lib/query/index.js';
+import type { Address, Initiative } from '#lib/types/index.js';
 import { scanBribes, type ClaimableBribe } from './bribeScan.js';
 
 /**
@@ -11,43 +12,41 @@ import { scanBribes, type ClaimableBribe } from './bribeScan.js';
  * them), and stopped when the epoch, the account or the initiatives change:
  * the scan reads two values per epoch for up to 52 epochs per initiative.
  */
+// The scan walks every completed epoch of every bribe initiative: stopped
+// through its signal once the epoch, account or initiatives it was for are no
+// longer shown
+async function scan(
+	{ signal }: ReaderContext<ClaimableBribe[]>,
+	account: Address,
+	epoch: bigint,
+	epochStart: bigint,
+	initiatives: Initiative[]
+) {
+	const found = await scanBribes({
+		account,
+		initiatives,
+		epoch,
+		epochStart,
+		tokenSymbolOf: (initiative) => governance.initiativeBribes[initiative]?.tokenSymbol,
+		signal
+	});
+	if (found === null) throw signal.reason;
+	return found;
+}
+
 export function walletClaimableBribes(): Web3Value<ClaimableBribe[]> {
 	return new Web3Value({
 		label: 'load claimable bribes',
-		invalidatedBy: 'stake',
-		// A claim since may have taken them: a visit back scans before it offers any
 		forgetUnshown: true,
-		source: () => {
+		// Too many reads for each block: as it comes to be shown, and after a transaction
+		every: Infinity,
+		readWith: scan,
+		of: () => {
 			const account = wallet.address;
 			const state = governance.governanceState;
 			if (!account || !state) return null;
-			// Every bribe initiative, not just the ones voted for now: one voted
-			// for in a past epoch and since reset to 0 is still owed (the store
-			// lists those the account has voted on)
 			const initiatives = governance.initiatives.filter((i) => i.isBribeInitiative);
-			const { epoch, epochStart } = state;
-			return {
-				// As values: the store replaces its objects with equal ones on every refresh
-				key: [
-					'claimableBribes',
-					epoch,
-					account.toLowerCase(),
-					...initiatives.map((i) => i.address.toLowerCase()).sort()
-				],
-				read: async (_previous, { signal }) => {
-					const found = await scanBribes({
-						account,
-						initiatives,
-						epoch,
-						epochStart,
-						tokenSymbolOf: (initiative) => governance.initiativeBribes[initiative]?.tokenSymbol,
-						signal
-					});
-					// Stopped: what it read is nobody's
-					if (found === null) throw signal.reason;
-					return found;
-				}
-			};
+			return [account, state.epoch, state.epochStart, initiatives];
 		}
 	});
 }

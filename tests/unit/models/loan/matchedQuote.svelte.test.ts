@@ -50,7 +50,6 @@ describe('MatchedQuote', () => {
 		return showModel(
 			() =>
 				new MatchedQuote({
-					name: 'test',
 					inputs: () => ({ amount: form.amount, leverage: form.leverage }),
 					wanted: () => form.wanted,
 					take

@@ -6,9 +6,9 @@ import { sources } from './sources';
  * Two values with one key are one value: they share its read, so they must
  * read it the same way, or what is shown depends on which read first (the
  * delegate modal once read a pasted address with its checksum's capitals, the
- * rate page the same delegate lowercased). So a key that two of them share
- * comes from one function (`delegateFigures`), and each
- * name a key starts with is written in one file: a store's, a model's and a
+ * rate page the same delegate lowercased). A value made from a reader names
+ * no key, and cannot go wrong so. For the ones that still name one, each name
+ * a key starts with is written in one file: a store's, a model's and a
  * component's keys are in one cache, with no namespace apart.
  *
  * The layer itself is left out. Not seen: a key whose name is not a literal

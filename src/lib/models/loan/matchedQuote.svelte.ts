@@ -8,7 +8,6 @@
 import { Web3Value } from '#lib/query/index.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 // The quote is padded by 0.05% slippage, which a moving pool uses up in
 // minutes; a stale one fails its simulation at submit. It is read again once
@@ -36,8 +35,6 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 	readonly unavailable: boolean;
 
 	constructor(options: {
-		/** Names the quote among the others: the inputs, with it, are its key */
-		name: string;
 		/** What the form says now. A quote is taken for these, and is current only while they still match. */
 		inputs: () => Inputs;
 		/** Whether these inputs are worth a quote at all: an amount, a change, a branch that is open */
@@ -48,18 +45,15 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 		this.#value = new Web3Value<Quote & Inputs>({
 			label: 'quote the leverage swap',
 			debounce: true,
-			every: BLOCK_TIME_MS,
 			// A quote the market has moved past is not shown on a visit back
 			forgetUnshown: true,
 			// Nor once a step built from it reverted: it is dropped at once
 			quoteBound: true,
-			source: () => {
+			// The quote for what the form says, carrying what it was taken for
+			read: async (inputs: Inputs) => ({ ...(await options.take(inputs)), ...inputs }),
+			of: () => {
 				const inputs = options.inputs();
-				if (!options.wanted()) return null;
-				return {
-					key: ['quote', options.name, inputs],
-					read: async () => ({ ...(await options.take(inputs)), ...inputs })
-				};
+				return options.wanted() ? [inputs] : null;
 			}
 		});
 

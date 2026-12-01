@@ -7,7 +7,7 @@
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 import { closeBoldNeeded } from '#lib/internals/protocol/rules.js';
 import { shutdown } from '#lib/stores/index.js';
-import type { Address } from '#lib/types/index.js';
+import type { Address, BranchId } from '#lib/types/index.js';
 import type {
 	CloseLeverageRequest,
 	CloseTroveRequest,
@@ -16,7 +16,6 @@ import type {
 import { toFloat } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
 import { Web3Value } from '#lib/query/index.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { GAS_DEPOSIT_ETH } from '../account/balanceChecks.js';
 import { walletBoldBalance } from '../account/balances.svelte.js';
 import { isWethBranch } from '../facts/deployment.js';
@@ -97,20 +96,17 @@ export class CloseLoanForm extends LoanTab {
 	// it is quoted again once a block instead, keeping the last until then.
 	readonly #quote = new Web3Value({
 		label: 'quote collateral-repay close',
-		every: BLOCK_TIME_MS,
 		forgetUnshown: true,
-		source: () => {
-			if (!(this.repayFromCollateral && this.hasTrove && this.#debtKnown)) return null;
-			const branchId = this.branchId;
-			return {
-				key: ['closeFromCollateral', branchId, this.troveId],
-				read: async () => {
-					const latestDebt = this.#latestDebt;
-					if (latestDebt === null) throw new Error('The loan’s debt has not been read');
-					return quoteCloseFromCollateral(latestDebt.entireDebt, latestDebt.entireColl, branchId);
-				}
-			};
-		}
+		// The quote for the loan on screen, at the debt as it was last read
+		read: async (branchId: BranchId, _troveId: string) => {
+			const latestDebt = this.#latestDebt;
+			if (latestDebt === null) throw new Error('The loan’s debt has not been read');
+			return quoteCloseFromCollateral(latestDebt.entireDebt, latestDebt.entireColl, branchId);
+		},
+		of: () =>
+			this.repayFromCollateral && this.hasTrove && this.#debtKnown
+				? [this.branchId, this.troveId]
+				: null
 	});
 	readonly #closeQuote = $derived(this.#quote.current === 'unviable' ? null : this.#quote.current);
 	/**
