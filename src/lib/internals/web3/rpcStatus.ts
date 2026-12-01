@@ -1,7 +1,7 @@
 // What the RPC has been doing, as seen by the app's own reads. The read
 // transport reports here (readTransport in config.ts), and the RPC health
-// store (stores/rpcHealth) listens, so the data layer doesn't import a store
-// and the store needn't poll the node to learn what every read already says:
+// state object (state/rpcHealth) listens, so the data layer doesn't import a state object
+// and the state object needn't poll the node to learn what every read already says:
 // a request that came back is proof the RPC is up, and one that couldn't be
 // sent or timed out is a reason to ask it.
 

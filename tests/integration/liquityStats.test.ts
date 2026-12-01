@@ -1,5 +1,5 @@
 /**
- * Integration tests for liquityStats store
+ * Integration tests for liquityStats state object
  *
  * These tests verify that:
  * 1. Stats are fetched and transformed correctly from the API
@@ -9,7 +9,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-// Mock the env module before importing the store
+// Mock the env module before importing the state object
 vi.mock('#lib/internals/web3/env.js', () => ({
 	LIQUITY_STATS_URL: 'https://api.liquity.org/v2/ethereum.json'
 }));
@@ -19,7 +19,7 @@ const mockFetch = vi.fn();
 global.fetch = mockFetch;
 
 // Import after mocks
-import { liquityStats, readLiquityStats } from '#lib/stores/protocol/liquityStats.svelte.js';
+import { liquityStats, readLiquityStats } from '#lib/state/protocol/liquityStats.svelte.js';
 import { invalidate } from '#lib/query/invalidation.js';
 import { emptyRead, show } from '#lib/query/testing.svelte.js';
 import { retryDelay, SLOW_REFRESH_MS } from '#lib/utils/timing.js';
@@ -118,7 +118,7 @@ function watch(): () => void {
 	return stop;
 }
 
-/** Forgets what the store holds, as a store nobody has fetched for */
+/** Forgets what the state object holds, as a state object nobody has fetched for */
 async function unload() {
 	emptyRead(readLiquityStats, []);
 	await vi.waitFor(() => expect(liquityStats.stats).toBeNull());
@@ -136,7 +136,7 @@ async function fetchChanged(change: (response: typeof mockApiResponse) => void) 
 	await settled();
 }
 
-describe('LiquityStats Store', () => {
+describe('liquityStats', () => {
 	beforeEach(async () => {
 		vi.clearAllMocks();
 		await unload();
@@ -428,7 +428,7 @@ describe('LiquityStats Store', () => {
 			vi.resetModules();
 			vi.doMock('#lib/internals/web3/env.js', () => ({ LIQUITY_STATS_URL: '' }));
 			const { liquityStats: unconfigured } =
-				await import('#lib/stores/protocol/liquityStats.svelte.js');
+				await import('#lib/state/protocol/liquityStats.svelte.js');
 
 			const { show: showThere } = await import('#lib/query/testing.svelte.js');
 			stops.push(showThere(() => unconfigured.stats));

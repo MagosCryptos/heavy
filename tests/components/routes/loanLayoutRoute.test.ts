@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Loan } from '#lib/types/index.js';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 
 /**
  * What the /loan layout takes from its URL and its loan, and gives its tabs
@@ -106,7 +106,7 @@ describe('/loan: what the layout takes from the URL and the loan', () => {
 		addTrove = vi.fn().mockResolvedValue(undefined);
 		readLeverable = vi.fn().mockResolvedValue(true);
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: { address: ACCOUNT, isConnected: true, onContextChange: () => () => {} },
@@ -133,7 +133,7 @@ describe('/loan: what the layout takes from the URL and the loan', () => {
 						refresh: vi.fn(),
 						getDebtInFront: () => null
 					}
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 		vi.doMock('#lib/internals/troves/collSurplus.js', () => ({
 			readCollateralSurplus: vi.fn().mockResolvedValue(0n)

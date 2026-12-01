@@ -3,7 +3,7 @@ import type { Loan } from '#lib/types/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
 import type { LoanView } from '#lib/models/loan/loanView.js';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 
 /**
  * The Close Loan tab. Repaying from the wallet burns the entire debt as of
@@ -71,7 +71,7 @@ let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockGetLatestTroveData: ReturnType<typeof vi.fn>;
 let mockQuoteExactOutput: ReturnType<typeof vi.fn>;
 let boldBalance: bigint;
-// The branch's totals in the safety-mode store (null = never read), and
+// The branch's totals in the safety-mode state object (null = never read), and
 // whether it is shut down
 let branchTotals: BranchTotals | null;
 let isShutdown: boolean;
@@ -131,7 +131,7 @@ describe('close loan tab', () => {
 		mockQuoteExactOutput = vi.fn().mockResolvedValue(5n * WAD);
 
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: {
@@ -148,7 +148,7 @@ describe('close loan tab', () => {
 						getBranchTotals: (branchId: number) => (branchId === 1 ? branchTotals : null)
 					},
 					shutdown: { isBranchShutdown: () => isShutdown }
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
@@ -335,7 +335,7 @@ describe('close loan tab', () => {
 				accruedBatchManagementFee: 5n * WAD,
 				redistBoldDebtGain: 3n * WAD
 			});
-			// The loan store overlays the live entire debt onto the trove
+			// The loan state object overlays the live entire debt onto the trove
 			const target = await mountPage(makeTrove({ debt: 10_028n * WAD, isInBatch: true }));
 
 			const rows = () =>

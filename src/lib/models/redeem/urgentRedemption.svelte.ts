@@ -7,7 +7,7 @@
 import { SvelteSet } from 'svelte/reactivity';
 import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 import type { UrgentRedemptionRequest } from '#lib/transactions/types.js';
-import { prices, wallet } from '#lib/stores/index.js';
+import { prices, wallet } from '#lib/state/index.js';
 import {
 	URGENT_SLIPPAGE_DEFAULT_PERCENT,
 	URGENT_SLIPPAGE_MAX_PERCENT,

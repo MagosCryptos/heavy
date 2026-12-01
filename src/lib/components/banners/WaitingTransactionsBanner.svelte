@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { Icon, InfoBanner } from '#lib/components/ui/index.js';
-	import { wallet, waitingTransactions } from '#lib/stores/index.js';
+	import { wallet, waitingTransactions } from '#lib/state/index.js';
 
 	// The count is read as this shows it, for the account connected, and
-	// again once a block while some are waiting (the store)
+	// again once a block while some are waiting (the state object)
 	const count = $derived(waitingTransactions.count);
 </script>
 

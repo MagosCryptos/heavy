@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Delegate } from '#lib/types/index.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
@@ -38,7 +38,7 @@ let livePrice: number | null;
 let isShutdown: boolean;
 let ethBalance: bigint | undefined;
 let collateral = 'eth';
-// The branch's totals in the safety-mode store; null = never read
+// The branch's totals in the safety-mode state object; null = never read
 let branchTotals: BranchTotals | null;
 
 // Unmounting has to happen even when a test fails or times out: a page left
@@ -141,7 +141,7 @@ describe('multiply form: preview and submit from the quote', () => {
 		}));
 
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: {
@@ -175,7 +175,7 @@ describe('multiply form: preview and submit from the quote', () => {
 						readDelegate: vi.fn()
 					},
 					liquityStats: { getAvgInterestRate: () => null }
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({

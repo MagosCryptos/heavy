@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 /**
- * The stake is read by three readers' callers: the governance store (with the
+ * The stake is read by three readers' callers: the governance state object (with the
  * votes), the account page (without) and the unstake and vote flows, which
  * call the readers themselves. Each wrote its own request for
  * `Governance.userStates(account)`; now the call is the key, so within a
@@ -29,7 +29,7 @@ const INITIATIVE = '0x00000000000000000000000000000000000000c1';
 const userStatesCalls = () =>
 	sent.readContract.mock.calls.filter(([, call]) => call.functionName === 'userStates').length;
 
-describe('the stake, read by the store, the account page and the flows', () => {
+describe('the stake, read by the state object, the account page and the flows', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		sent.readContract.mockResolvedValue([600n, 0n, 300n, 0n]);
@@ -37,7 +37,7 @@ describe('the stake, read by the store, the account page and the flows', () => {
 	});
 
 	it('asks the chain for the stake once, whichever reader asks', async () => {
-		// The store, about the initiatives listed; the account page, about none
+		// The state object, about the initiatives listed; the account page, about none
 		const [withVotes, alone] = await Promise.all([
 			readGovernanceUserState(ACCOUNT, [INITIATIVE]),
 			readGovernanceUserState(ACCOUNT, [])
@@ -51,12 +51,12 @@ describe('the stake, read by the store, the account page and the flows', () => {
 		expect(forFlow.stakedLQTY).toBe(900n);
 	});
 
-	it('asks for the votes once, for the store and for the vote flow', async () => {
-		const store = await readGovernanceUserState(ACCOUNT, [INITIATIVE]);
+	it('asks for the votes once, for the state object and for the vote flow', async () => {
+		const stateObject = await readGovernanceUserState(ACCOUNT, [INITIATIVE]);
 		const flow = await readUserAllocations(ACCOUNT, [INITIATIVE]);
 
 		expect(sent.readContracts).toHaveBeenCalledTimes(1);
-		expect(flow).toEqual(store.allocations);
+		expect(flow).toEqual(stateObject.allocations);
 	});
 
 	it('asks again for a flow that acts on the chain as it is', async () => {

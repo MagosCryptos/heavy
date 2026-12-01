@@ -11,7 +11,7 @@ const FIRST = '0x1111111111111111111111111111111111111111';
 const SECOND = '0x2222222222222222222222222222222222222222';
 
 const wallet = vi.hoisted(() => ({ account: { address: undefined as string | undefined } }));
-vi.mock('#lib/stores/index.js', () => ({
+vi.mock('#lib/state/index.js', () => ({
 	wallet: {
 		get address() {
 			return wallet.account.address;

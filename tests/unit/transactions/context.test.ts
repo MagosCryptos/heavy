@@ -23,7 +23,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 	readWaitingTransactionCount: async () => 0
 }));
 
-vi.mock('#lib/stores/index.js', () => ({
+vi.mock('#lib/state/index.js', () => ({
 	wallet: {
 		address: '0x1234',
 		chainId: 1,
@@ -32,7 +32,7 @@ vi.mock('#lib/stores/index.js', () => ({
 	}
 }));
 
-describe('TxContextStore', () => {
+describe('txContext', () => {
 	beforeEach(() => {
 		txContext.dismiss();
 	});

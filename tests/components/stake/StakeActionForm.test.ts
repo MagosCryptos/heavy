@@ -64,11 +64,11 @@ describe('StakeActionForm', () => {
 		userStateError = null;
 		refreshUserState = vi.fn();
 		userState = { stakedLQTY: 300n * WAD, unallocatedLQTY: 300n * WAD, allocations: [] };
-		// What the store would say about the votes: its own tests decide it
+		// What the state object would say about the votes: its own tests decide it
 		voteEffect = 'none';
 		unstakeVoteEffect = vi.fn(() => voteEffect);
 
-		vi.doMock('#lib/stores/index.js', () => ({
+		vi.doMock('#lib/state/index.js', () => ({
 			wallet: {
 				address: ACCOUNT,
 				isConnected: true,
@@ -139,7 +139,7 @@ describe('StakeActionForm', () => {
 	);
 
 	// A confirmed stake or unstake moves LQTY between the wallet and the stake;
-	// the stake is read again by the governance store (governance-store.test.ts)
+	// the stake is read again by the governance state object (governance-state.test.ts)
 	it.each(['stake', 'unstake'] as const)(
 		'clears the amount and reads the wallet again once a %s is confirmed',
 		async (mode) => {
@@ -287,7 +287,7 @@ describe('StakeActionForm', () => {
 		}
 
 		it(
-			'pays out the rewards, and leaves the votes alone when the store says none are touched',
+			'pays out the rewards, and leaves the votes alone when the state object says none are touched',
 			async () => {
 				const target = await unstake('150');
 
@@ -298,7 +298,7 @@ describe('StakeActionForm', () => {
 		);
 
 		it(
-			'asks the store about the amount typed, not about a stake',
+			'asks the state object about the amount typed, not about a stake',
 			async () => {
 				await unstake('150');
 

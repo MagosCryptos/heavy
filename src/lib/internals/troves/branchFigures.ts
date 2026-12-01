@@ -1,4 +1,4 @@
-// What the chain says of each branch as a whole. The safety-mode store
+// What the chain says of each branch as a whole. The safety-mode state object
 // (collateral, debt and CCR, for the TCR), the protocol stats (active troves
 // and debt) and the pools each read their own few of these on their own
 // timers; all take them from here, and the query layer answers each call once
@@ -32,7 +32,7 @@ const TROVE_MANAGER_READS = ['getEntireBranchColl', 'getEntireBranchDebt', 'CCR'
 const READS_PER_BRANCH = TROVE_MANAGER_READS.length + 1;
 
 /**
- * Every branch's figures, one multicall, which the three stores that read
+ * Every branch's figures, one multicall, which the three state objects that read
  * them share: each call is answered once a block, whoever makes it. A figure
  * whose read failed is null.
  */

@@ -13,7 +13,7 @@
 	} from '#lib/components/display/index.js';
 	import { EarnPositionsError } from '#lib/components/earn/index.js';
 	import { Button, Tabs, tabPanel, Checkbox, Alert } from '#lib/components/ui/index.js';
-	import { wallet, positions, liquityStats, pools } from '#lib/stores/index.js';
+	import { wallet, positions, liquityStats, pools } from '#lib/state/index.js';
 	import {
 		txContext,
 		FlowAction,

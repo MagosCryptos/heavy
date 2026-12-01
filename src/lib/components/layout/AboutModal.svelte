@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Button, CopiedNotice, Modal } from '#lib/components/ui/index.js';
-	import { dataSources } from '#lib/stores/index.js';
+	import { dataSources } from '#lib/state/index.js';
 	import {
 		aboutEnvironment,
 		contractsCommitUrl,

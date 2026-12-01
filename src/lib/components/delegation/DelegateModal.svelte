@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Delegate, BranchId, Address } from '#lib/types/index.js';
 	import { Modal, Input } from '#lib/components/ui/index.js';
-	import { delegates } from '#lib/stores/index.js';
+	import { delegates } from '#lib/state/index.js';
 	import { isAddress } from 'viem';
 	import { Web3Value } from '#lib/query/index.js';
 	import { readDelegateFigures, readDelegatesFigures } from '#lib/models/loan/delegateFigures.js';

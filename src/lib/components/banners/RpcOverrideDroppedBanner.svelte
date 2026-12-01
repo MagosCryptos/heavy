@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Icon, InfoBanner } from '#lib/components/ui/index.js';
-	import { dataSources } from '#lib/stores/index.js';
+	import { dataSources } from '#lib/state/index.js';
 
 	// Shown on the load after the stored RPC failed its boot check
 	// (dataSources.verifyStoredRpc) and was removed

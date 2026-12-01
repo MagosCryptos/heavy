@@ -4,7 +4,7 @@
 	import { Amount, TokenAmount } from '#lib/components/display/index.js';
 	import { Button, Checkbox, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
-	import { wallet } from '#lib/stores/index.js';
+	import { wallet } from '#lib/state/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import {
 		txContext,

@@ -9,7 +9,7 @@ configure(QUERY_TIMINGS);
 // No test reads over the network: a `fetch` nobody replaced is refused, and
 // fails the test that was running when it was called. A test that means to
 // fetch stubs it (`vi.stubGlobal('fetch', …)`), and one that shows a real
-// store holds a value for it first (tests/mocks/heldStores.ts)
+// state object holds a value for it first (tests/mocks/heldState.ts)
 const overTheNetwork: string[] = [];
 globalThis.fetch = (input) => {
 	const url = input instanceof Request ? input.url : String(input);
@@ -18,7 +18,7 @@ globalThis.fetch = (input) => {
 };
 
 // What a test read is not cached for the next test.
-// Only that: the stores live for the whole file, as for the life of a page
+// Only that: the state objects live for the whole file, as for the life of a page
 afterEach(() => {
 	emptyCache();
 	const fetched = overTheNetwork.splice(0);

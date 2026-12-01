@@ -83,7 +83,7 @@ describe('calculateUnstakingStrategy', () => {
 	});
 
 	// What the form tells the user before the wallet: the same decision, from
-	// the stores' figures
+	// the state objects' figures
 	describe('unstakeVoteEffect', () => {
 		const withAllocations = (unallocated: bigint, allocations: ReturnType<typeof alloc>[]) => ({
 			...userStates(

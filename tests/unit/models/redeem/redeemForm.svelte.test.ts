@@ -15,7 +15,7 @@ const wallet = vi.hoisted(() => ({ address: undefined as string | undefined, isC
 const readBalance = vi.hoisted(() => vi.fn());
 const simulateRedemption = vi.hoisted(() => vi.fn());
 
-vi.mock('#lib/stores/index.js', () => ({ wallet }));
+vi.mock('#lib/state/index.js', () => ({ wallet }));
 vi.mock('#lib/internals/web3/index.js', () => ({ readBoldBalance: readBalance }));
 vi.mock('#lib/internals/redemption/truncate.js', () => ({ simulateRedemption }));
 vi.mock('#lib/internals/redemption/redeemableTroves.js', () => ({

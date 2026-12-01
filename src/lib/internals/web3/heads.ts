@@ -1,5 +1,5 @@
 // The chain's new blocks as the RPC pushes them over its WebSocket
-// (`eth_subscribe` to `newHeads`), for the chain-head store. The app's one
+// (`eth_subscribe` to `newHeads`), for the chain-head state object. The app's one
 // subscription so far, a pilot: the footer shows the number, and nothing
 // reads it.
 
@@ -9,7 +9,7 @@ import { chain } from './config.js';
 /**
  * Calls `onHead` with each new block's number as it is pushed, and `onError`
  * when the subscription can't be made or the socket closes. viem's own
- * reconnect is off: a failure is final here, and the store decides when to
+ * reconnect is off: a failure is final here, and the state object decides when to
  * subscribe again, so two schedules of retries never run at once. Returns
  * the stop, which closes the socket.
  */

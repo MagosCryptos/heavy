@@ -4,7 +4,7 @@
 // changed them together (17 commits touched both at once). Create these while
 // a form initialises.
 
-import { wallet } from '#lib/stores/index.js';
+import { wallet } from '#lib/state/index.js';
 import { isWethBranch } from '#lib/internals/web3/env.js';
 import { type Web3Value } from '#lib/query/index.js';
 import { walletCollateralBalance } from '../account/balances.svelte.js';

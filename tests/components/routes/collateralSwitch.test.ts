@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Delegate } from '#lib/types/index.js';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 
 /**
  * SvelteKit reuses the borrow and multiply pages when only the collateral
@@ -95,7 +95,7 @@ describe('switching collateral on a form that stays mounted', () => {
 		}));
 
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: {
@@ -130,7 +130,7 @@ describe('switching collateral on a form that stays mounted', () => {
 						readDelegate: vi.fn()
 					},
 					liquityStats: { getAvgInterestRate: () => null }
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({

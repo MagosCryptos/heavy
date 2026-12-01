@@ -5,11 +5,11 @@ import { sources, specifiers } from './sources';
 
 /**
  * Which directory of src/lib may import which (backlog N42). Ten directories
- * once formed a cycle (web3, utils, graphql, stores, transactions, troves,
+ * once formed a cycle (web3, utils, graphql, state objects, transactions, troves,
  * earn, governance, sbold, legacy), held open by five imports that went the
  * wrong way; the only thing keeping it from a real file-level cycle was that
- * `troves/` and `stores/` imported `transactions/troveData` by path instead of
- * through `transactions/index`, which re-exports the stores. Now the
+ * `troves/` and `state/` imported `transactions/troveData` by path instead of
+ * through `transactions/index`, which re-exports the state objects. Now the
  * directions are a table, and an import outside it fails here.
  *
  * Read it bottom up: a directory may import the ones it lists and nothing
@@ -51,7 +51,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'query',
 		'types'
 	],
-	stores: [
+	state: [
 		'internals/earn',
 		'internals/governance',
 		'internals/graphql',
@@ -73,7 +73,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'internals/troves',
 		'internals/web3',
 		'query',
-		'stores',
+		'state',
 		'types',
 		'utils'
 	],
@@ -88,14 +88,14 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'internals/troves',
 		'internals/web3',
 		'query',
-		'stores',
+		'state',
 		'transactions',
 		'types',
 		'utils'
 	],
-	// The UI draws with stores, models and flows, and with no `internals/<name>`;
+	// The UI draws with state objects, models and flows, and with no `internals/<name>`;
 	// a component's own value is a Web3Value
-	components: ['models', 'query', 'stores', 'transactions', 'types', 'utils']
+	components: ['models', 'query', 'state', 'transactions', 'types', 'utils']
 };
 
 const LIB = 'src/lib';
@@ -286,7 +286,7 @@ describe('component layers', () => {
 		expect(cyclesIn(COMPONENTS_MAY_IMPORT)).toEqual([]);
 	});
 
-	// A base component that reached a store or a helper would carry it into every page
+	// A base component that reached a state object or a helper would carry it into every page
 	it('keeps components/ui free of the rest of src/lib and src/config', () => {
 		const reaches = sources(`${COMPONENTS}/ui`).flatMap((file) =>
 			specifiers(readFileSync(file, 'utf8'))

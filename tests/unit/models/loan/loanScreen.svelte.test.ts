@@ -25,7 +25,7 @@ const readSurplus = vi.fn();
 const readReceiver = vi.fn();
 const writeLoanMode = vi.fn();
 
-vi.mock('#lib/stores/index.js', () => ({
+vi.mock('#lib/state/index.js', () => ({
 	wallet: {
 		get address() {
 			return world.address;
@@ -143,7 +143,7 @@ describe('LoanScreen', () => {
 	});
 
 	describe('looking up a loan the list lacks', () => {
-		it('asks the store for it once, while the list comes from the chain', async () => {
+		it('asks the state object for it once, while the list comes from the chain', async () => {
 			world.troves = [];
 			world.source = 'chain';
 			const screen = create();

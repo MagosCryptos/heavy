@@ -1,4 +1,4 @@
-// Transaction flow context store using Svelte 5 runes
+// Transaction flow context state object using Svelte 5 runes
 
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { getTransactionReceipt } from '@wagmi/core';
@@ -9,7 +9,7 @@ import {
 	readWaitingTransactionCount,
 	noteMinedTransaction
 } from '#lib/internals/web3/index.js';
-import { wallet, waitingTransactions } from '#lib/stores/index.js';
+import { wallet, waitingTransactions } from '#lib/state/index.js';
 import type { Address, DataTag } from '#lib/types/index.js';
 import type {
 	TxFlowState,
@@ -27,8 +27,8 @@ import { reconcileStoredHash, judgeSafeExecution } from './stepResume.js';
 import { chainMoved, drop, everyBlock, invalidate } from '#lib/query/index.js';
 import { flowTitle } from './defineFlow.js';
 
-// Svelte 5 runes-based transaction context store
-class TxContextStore {
+// Svelte 5 runes-based transaction context state object
+class TxContext {
 	// Current flow state
 	#flow = $state<TxFlowState | null>(null);
 
@@ -251,7 +251,7 @@ class TxContextStore {
 		await this.#executeSteps(this.#stepDefs, 0);
 
 		// Report the outcome of this first run, read off this run's own flow:
-		// the store may hold a newer one by now. A failed flow does not throw —
+		// the state object may hold a newer one by now. A failed flow does not throw —
 		// it settles into `status: 'error'` — and it can still complete later
 		// through retry(), so a caller that refreshes state or clears a form
 		// passes `onSuccess` instead of branching on this.
@@ -693,7 +693,7 @@ class TxContextStore {
 	 * Update a step on a specific flow.
 	 *
 	 * Used where a run must record something about its OWN flow regardless of
-	 * what the store currently points at — notably a just-submitted transaction
+	 * what the state object currently points at — notably a just-submitted transaction
 	 * hash, which has to survive the run being superseded.
 	 */
 	#updateStepOn(flow: TxFlowState, index: number, update: Partial<TxStep>) {
@@ -805,4 +805,4 @@ function runSuccessCallback(
 }
 
 // Export singleton instance
-export const txContext = new TxContextStore();
+export const txContext = new TxContext();

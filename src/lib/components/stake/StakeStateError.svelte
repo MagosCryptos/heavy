@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Alert, Button } from '#lib/components/ui/index.js';
-	import { governance } from '#lib/stores/index.js';
+	import { governance } from '#lib/state/index.js';
 
 	// Shown when the connected account's stake couldn't be read
 	// (governance.userStateError). What is sized from it (a stake, an unstake,

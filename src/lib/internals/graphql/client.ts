@@ -41,7 +41,7 @@ export function graphQuery<T = unknown, V extends Variables = Variables>(
 	variables?: V
 ): Promise<T> {
 	// The query and its variables are the request: two readers that ask the
-	// same within the block (the loans store and the account page, for one
+	// same within the block (the loans state object and the account page, for one
 	// borrower) are answered by one query
 	// A query written as text is its text; a parsed one, the text it was parsed from
 	const query =

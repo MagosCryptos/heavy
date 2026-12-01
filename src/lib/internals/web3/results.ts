@@ -2,7 +2,7 @@
 // that fails comes back as { status: 'failure' } instead of throwing. Code
 // that read `results[i].result ?? 0n` turned every failed read into a zero,
 // and its catch never ran. requireResults makes a failed read throw, so a
-// store keeps its last good state and reports the error.
+// state object keeps its last good state and reports the error.
 
 type SuccessValue<R> = R extends { status: 'success'; result: infer V } ? V : never;
 

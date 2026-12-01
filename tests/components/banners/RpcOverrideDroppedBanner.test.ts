@@ -5,7 +5,7 @@ let dataSources: { droppedRpcReason: string | null };
 async function render(droppedRpcReason: string | null) {
 	vi.resetModules();
 	dataSources = { droppedRpcReason };
-	vi.doMock('#lib/stores/index.js', () => ({ dataSources }));
+	vi.doMock('#lib/state/index.js', () => ({ dataSources }));
 	const { mount, unmount, flushSync } = await import('svelte');
 	const { default: Banner } =
 		await import('#lib/components/banners/RpcOverrideDroppedBanner.svelte');
@@ -21,7 +21,7 @@ describe('RpcOverrideDroppedBanner', () => {
 	});
 
 	afterEach(() => {
-		vi.doUnmock('#lib/stores/index.js');
+		vi.doUnmock('#lib/state/index.js');
 	});
 
 	it('is hidden when the last load removed no RPC', async () => {

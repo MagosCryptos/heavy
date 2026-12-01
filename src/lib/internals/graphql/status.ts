@@ -1,6 +1,6 @@
 // Whether the last subgraph query failed. The client reports here, and the
-// subgraph health store (stores/sources/subgraphHealth) mirrors it for the
-// banner, so the data layer doesn't import a store. A listener that
+// subgraph health state object (state/sources/subgraphHealth) mirrors it for the
+// banner, so the data layer doesn't import a state object. A listener that
 // subscribes late is told at once when the subgraph is down.
 
 type Listener = (down: boolean) => void;

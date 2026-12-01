@@ -4,7 +4,7 @@ import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js'
 /**
  * The account has transactions waiting to be mined, from this app or any
  * other: a reload mid-transaction, or one sent elsewhere, is found here.
- * When the count is read is the store's (waitingTransactions-store.test.ts)
+ * When the count is read is the state object's (waitingTransactions-state.test.ts)
  */
 
 const A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as const;
@@ -36,7 +36,7 @@ beforeEach(async () => {
 	const { createReactiveState } = await import('../../mocks/reactiveState.svelte.js');
 	wallet = createReactiveWallet(A);
 	waitingTransactions = createReactiveState({ count: 0 });
-	vi.doMock('#lib/stores/index.js', () => ({ wallet, waitingTransactions }));
+	vi.doMock('#lib/state/index.js', () => ({ wallet, waitingTransactions }));
 });
 
 afterEach(() => {

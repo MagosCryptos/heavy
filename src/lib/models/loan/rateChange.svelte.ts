@@ -4,7 +4,7 @@
 // markup. Create it while the page initialises, as the effect inside needs:
 // its $deriveds are then the page's, and a value read through one is shown.
 
-import { protocolStats, wallet } from '#lib/stores/index.js';
+import { protocolStats, wallet } from '#lib/state/index.js';
 import type { Address, Delegate } from '#lib/types/index.js';
 import type {
 	AdjustInterestRateRequest,

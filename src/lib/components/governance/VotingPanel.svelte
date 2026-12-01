@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { governance, wallet } from '#lib/stores/index.js';
+	import { governance, wallet } from '#lib/state/index.js';
 	import { Button, Alert, LoadingSpinner } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { Amount } from '#lib/components/display/index.js';

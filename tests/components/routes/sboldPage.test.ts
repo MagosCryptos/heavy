@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
@@ -88,7 +88,7 @@ describe('sBOLD page', () => {
 		}));
 
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: {
@@ -99,7 +99,7 @@ describe('sBOLD page', () => {
 						onContextChange: () => () => {}
 					},
 					sbold
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 
 		vi.doMock('#lib/models/facts/deployment.js', async (importOriginal) => ({
@@ -129,8 +129,8 @@ describe('sBOLD page', () => {
 	});
 
 	// A confirmed deposit spends BOLD: the page clears the amount and reads the
-	// balance again. The vault and the position are the sbold store's
-	// (sbold-store.test.ts).
+	// balance again. The vault and the position are the sbold state object's
+	// (sbold-state.test.ts).
 	it(
 		'clears the amount and reads the BOLD balance again once a deposit is confirmed',
 		async () => {

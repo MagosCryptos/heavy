@@ -18,7 +18,7 @@
 	import { TxModal } from '#lib/components/transactions/index.js';
 	import DataSourcesModal from './DataSourcesModal.svelte';
 	import AboutModal from './AboutModal.svelte';
-	import { chainHead, dataSources } from '#lib/stores/index.js';
+	import { chainHead, dataSources } from '#lib/state/index.js';
 	import { getBlockExplorerUrl } from '#lib/models/facts/explorer.js';
 
 	interface Props {

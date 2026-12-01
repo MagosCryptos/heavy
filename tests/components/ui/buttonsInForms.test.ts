@@ -3,7 +3,7 @@ import { mount, unmount, flushSync, createRawSnippet } from 'svelte';
 import CollateralSelector from '#lib/components/forms/CollateralSelector.svelte';
 import Modal from '#lib/components/ui/Modal.svelte';
 import Tabs from '#lib/components/ui/Tabs.svelte';
-import { holdLiquityStats } from '../../mocks/heldStores.js';
+import { holdLiquityStats } from '../../mocks/heldState.js';
 
 // A <button> with no type is a submit button. The borrow, multiply, Update
 // Loan and rate forms contain these three components, so a click on the

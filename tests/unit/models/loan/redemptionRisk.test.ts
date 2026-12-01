@@ -7,7 +7,7 @@ const TOTAL = 1_000_000n * WAD;
 /**
  * Redemptions take the lowest rates first: a rate with more than 60% of the
  * branch's debt ahead of it is low risk, under 5% high. The thresholds are
- * the rule's (risk.test.ts); this is the conversion from the stores' figures.
+ * the rule's (risk.test.ts); this is the conversion from the state objects' figures.
  */
 describe('redemptionRisk', () => {
 	it('is unknown while the figures are, or the branch has no debt', () => {

@@ -7,7 +7,7 @@
 // layout's, and a value read through one is shown.
 
 import { untrack } from 'svelte';
-import { prices, protocolStats, shutdown, troves, wallet } from '#lib/stores/index.js';
+import { prices, protocolStats, shutdown, troves, wallet } from '#lib/state/index.js';
 import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 import type { ClaimCollateralSurplusRequest } from '#lib/transactions/types.js';
 import { readLoanMode, writeLoanMode, type LoanMode } from '#lib/utils/loanMode.js';

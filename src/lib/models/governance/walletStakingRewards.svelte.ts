@@ -2,7 +2,7 @@
 // claim page. Create during component initialisation.
 
 import { readStakingRewards } from '#lib/internals/governance/stakingRewards.js';
-import { wallet } from '#lib/stores/index.js';
+import { wallet } from '#lib/state/index.js';
 import { Web3Value } from '#lib/query/index.js';
 
 /**

@@ -17,7 +17,7 @@ const BRIBED = { address: '0x00000000000000000000000000000000000000b1', isBribeI
 const PLAIN = { address: '0x00000000000000000000000000000000000000b2', isBribeInitiative: false };
 
 const shown = vi.hoisted(() => ({ account: undefined as string | undefined }));
-vi.mock('#lib/stores/index.js', () => ({
+vi.mock('#lib/state/index.js', () => ({
 	wallet: {
 		get address() {
 			return shown.account;

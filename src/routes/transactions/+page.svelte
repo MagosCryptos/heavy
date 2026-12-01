@@ -7,7 +7,7 @@
 	import { resolve } from '$app/paths';
 
 	// Reflect the real active transaction flow. There is no persisted history
-	// store, so this mirrors the in-flight flow (same source as the modal) and
+	// state object, so this mirrors the in-flight flow (same source as the modal) and
 	// shows an honest empty state when nothing is running — no fabricated data.
 	const flow = $derived(txContext.flow);
 	const isComplete = $derived(txContext.isComplete);

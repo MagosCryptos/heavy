@@ -38,7 +38,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 	readWaitingTransactionCount: async () => mocks.waiting,
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 }));
-vi.mock('#lib/stores/index.js', () => ({
+vi.mock('#lib/state/index.js', () => ({
 	wallet: mocks.wallet,
 	waitingTransactions: { refresh: () => {} }
 }));

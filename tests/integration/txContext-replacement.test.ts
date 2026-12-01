@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeDefinition } from '../mocks/flowDefinition.js';
-import type { StoresMock } from '../mocks/storesMock.js';
+import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/transactions/types.js';
 
 const MOCK_TX_HASH =
@@ -16,7 +16,7 @@ type OnReplaced = (r: { reason: string; transaction: { hash: `0x${string}` } }) 
 
 let mockWaitForTransactionReceipt: (...args: never[]) => unknown;
 let mockGetTransactionReceipt: ReturnType<typeof vi.fn>;
-let walletMock: NonNullable<StoresMock['wallet']>;
+let walletMock: NonNullable<StateMock['wallet']>;
 let notifyContextChange: () => void;
 
 const request = { flowId: 'closeTrove', account: ACCOUNT } as unknown as TxRequest;
@@ -73,7 +73,7 @@ describe('txContext — replaced transactions', () => {
 			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
 		}));
-		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }) satisfies StoresMock);
+		vi.doMock('#lib/state/index.js', () => ({ wallet: walletMock }) satisfies StateMock);
 	});
 
 	it('fails the flow when the user cancels from their wallet', async () => {
@@ -184,7 +184,7 @@ describe('txContext — a wallet change must not lose a submitted hash', () => {
 			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
 		}));
-		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }) satisfies StoresMock);
+		vi.doMock('#lib/state/index.js', () => ({ wallet: walletMock }) satisfies StateMock);
 	});
 
 	it('keeps the hash when the account changes while the submit is in flight', async () => {

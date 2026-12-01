@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import InterestRateField from '#lib/components/forms/InterestRateField.svelte';
 
-// Mutable stats-store mock so tests can control the risk/avg/readout inputs.
+// Mutable mock of the stats state object, so tests can control the risk/avg/readout inputs.
 const { statsMock } = vi.hoisted(() => ({
 	statsMock: {
 		refresh: vi.fn(),
@@ -15,7 +15,7 @@ const { statsMock } = vi.hoisted(() => ({
 		bracketsError: null as Error | null
 	}
 }));
-vi.mock('#lib/stores/index.js', () => ({ protocolStats: statsMock }));
+vi.mock('#lib/state/index.js', () => ({ protocolStats: statsMock }));
 
 const WAD = 10n ** 18n;
 
@@ -134,7 +134,7 @@ describe('InterestRateField', () => {
 		unmount(component);
 	});
 
-	it('does not touch the stats store without a branchId (existing mounts unaffected)', () => {
+	it('does not touch the stats state object without a branchId (existing mounts unaffected)', () => {
 		const target = document.createElement('div');
 		const component = mount(InterestRateField, { target, props: { value: '5.5', mode: 'manual' } });
 		expect(statsMock.getDebtInFront).not.toHaveBeenCalled();
@@ -242,7 +242,7 @@ describe('InterestRateField', () => {
 		});
 		flushSync();
 
-		// Reads nothing again on its own (the store reads as the field shows
+		// Reads nothing again on its own (the state object reads as the field shows
 		// the brackets), but says so, rather than degrading silently.
 		expect(statsMock.refresh).not.toHaveBeenCalled();
 		const error = target.querySelector('.stats-error');

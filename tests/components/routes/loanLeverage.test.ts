@@ -3,7 +3,7 @@ import { flushSync } from 'svelte';
 import type { BranchId, Loan } from '#lib/types/index.js';
 import type { LoanView } from '#lib/models/loan/loanView.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
@@ -62,7 +62,7 @@ let mockQuoteLeverageChange: ReturnType<typeof vi.fn>;
 // The ETH price (null = none); the oracle's raw price is read apart from it
 let livePrice: number | null;
 let rawPrice: bigint | null;
-// The branch's totals in the safety-mode store; null = never read
+// The branch's totals in the safety-mode state object; null = never read
 let branchTotals: BranchTotals | null;
 
 let cleanup: (() => void) | null = null;
@@ -139,7 +139,7 @@ describe('loan leverage page', () => {
 		rawPrice = 2000n * E18;
 
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: {
@@ -152,7 +152,7 @@ describe('loan leverage page', () => {
 					prices: { getPrice: () => livePrice, getRawPrice: () => rawPrice },
 					troves: { refreshLive: vi.fn() },
 					safetyMode: { getBranchTotals: () => branchTotals }
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
@@ -203,8 +203,9 @@ describe('loan leverage page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
-	// The loan's figures are read again by the troves store (troves-store.test.ts),
-	// which the flow names; what is left on this page is the form
+	// The loan's figures are read again by the troves state object
+	// (troves-state.test.ts), which the flow names; what is left on this page
+	// is the form
 	it(
 		'goes back to the loan’s own leverage, and asks to confirm again, once a change is confirmed',
 		async () => {
@@ -319,7 +320,7 @@ describe('loan leverage page', () => {
 		'sizes the flash loan from the oracle’s exact price',
 		async () => {
 			const RAW_PRICE = 2_000_123_456_789_012_345_678n;
-			const { prices } = await import('#lib/stores/index.js');
+			const { prices } = await import('#lib/state/index.js');
 			prices.getPrice = () => Number(RAW_PRICE) / 1e18;
 			prices.getRawPrice = () => RAW_PRICE;
 			mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 38_000n * E18, priceImpact: 0 });

@@ -1,8 +1,8 @@
 // What the connected wallet can claim from the initiatives' bribes, scanned
-// for the epoch, the account and the bribe initiatives the governance store
+// for the epoch, the account and the bribe initiatives the governance state object
 // holds. Create during component initialisation.
 
-import { governance, wallet } from '#lib/stores/index.js';
+import { governance, wallet } from '#lib/state/index.js';
 import { Web3Value, type ReaderContext } from '#lib/query/index.js';
 import type { Address, Initiative } from '#lib/types/index.js';
 import { scanBribes, type ClaimableBribe } from './bribeScan.js';

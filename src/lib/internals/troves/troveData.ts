@@ -126,7 +126,7 @@ async function getTroveOwner(branchId: BranchId, troveId: bigint): Promise<Addre
  * (removeFromBatch reverts for a trove not in a batch, and adjustTroveInterest-
  * Rate reverts for one that is). BorrowerOperations is the live answer.
  *
- * Lowercased, as the subgraph and the delegates store report it, so the value
+ * Lowercased, as the subgraph and the delegates state object report it, so the value
  * compares the same whichever source supplied it.
  */
 export async function getTroveBatchManager(
@@ -158,7 +158,7 @@ export const TROVE_NOT_OWNED_MESSAGE = 'this loan belongs to a different account
  * account switch mid-load, a bookmarked deep link, a restored tab — turns into a
  * transaction that succeeds and funds someone else's position.
  *
- * The store clears across account switches so this should never fire; it is the
+ * The state object clears across account switches so this should never fire; it is the
  * backstop that makes "the displayed trove is yours" true at the point where it
  * starts costing money rather than at the point where it was rendered.
  */

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { EarnPosition, LiquityStats, Loan } from '#lib/types/index.js';
 import type { ProtocolStats } from '#lib/internals/graphql/queries/stats.js';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 
 /**
  * The dashboard's loan cards rate risk on the same MCR-relative scale as
@@ -122,7 +122,7 @@ beforeEach(() => {
 		isYboldEnabled: () => yboldOn
 	}));
 	vi.doMock(
-		'#lib/stores/index.js',
+		'#lib/state/index.js',
 		() =>
 			({
 				wallet: {
@@ -205,7 +205,7 @@ beforeEach(() => {
 					getSpApy7d: () => null
 				},
 				sbold
-			}) satisfies StoresMock
+			}) satisfies StateMock
 	);
 });
 

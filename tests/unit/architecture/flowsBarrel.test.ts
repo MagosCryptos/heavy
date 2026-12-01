@@ -6,7 +6,7 @@ import { readFileSync } from 'fs';
  * been how a page reached a chain read (`getCollateralSurplus`) and two rules
  * (`resolveClaimRewards`, `unstakeVoteEffect`) that happened to be written in
  * a flow's file. A read belongs to `internals/`, a rule to `protocol/rules.ts`,
- * and a page gets either through a store or a model. So the barrel exports
+ * and a page gets either through a state object or a model. So the barrel exports
  * flows, and nothing else.
  */
 const BARREL = 'src/lib/transactions/flows/index.ts';

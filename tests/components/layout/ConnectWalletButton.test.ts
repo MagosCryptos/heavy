@@ -4,7 +4,7 @@ import { mount, unmount } from 'svelte';
 /** Stands in for a form's submit button until a wallet is connected */
 
 const wallet = vi.hoisted(() => ({ connect: vi.fn() }));
-vi.mock('#lib/stores/index.js', () => ({ wallet }));
+vi.mock('#lib/state/index.js', () => ({ wallet }));
 
 const { default: ConnectWalletButton } =
 	await import('#lib/components/layout/ConnectWalletButton.svelte');

@@ -13,7 +13,7 @@
 	} from '#lib/components/forms/index.js';
 	import { Amount, RiskBadge, StalePriceNote } from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
-	import { wallet, prices, shutdown } from '#lib/stores/index.js';
+	import { wallet, prices, shutdown } from '#lib/state/index.js';
 	import {
 		txContext,
 		FlowAction,
@@ -67,7 +67,7 @@
 	const rate = new RateChoice();
 	const submit = new FlowAction();
 
-	// Get real price from store (number — bigint would crash the float math
+	// Get real price from state object (number — bigint would crash the float math
 	// below). Without a live price the position math is fiction, so opening
 	// is disabled until one is available.
 	const livePrice = $derived(prices.getPrice(branch.symbol) ?? null);

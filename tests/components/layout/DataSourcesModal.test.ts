@@ -22,7 +22,7 @@ async function mountModal(overrides: Partial<typeof dataSources> = {}) {
 		subgraphOverride: null,
 		...overrides
 	});
-	vi.doMock('#lib/stores/index.js', () => ({ dataSources }));
+	vi.doMock('#lib/state/index.js', () => ({ dataSources }));
 
 	const { mount, unmount, flushSync } = await import('svelte');
 	const Modal = (await import('#lib/components/layout/DataSourcesModal.svelte')).default;
@@ -118,7 +118,7 @@ describe('DataSourcesModal', () => {
 		flushSync();
 
 		submitButton(target).click();
-		// Long enough for a save that went ahead to reach the store
+		// Long enough for a save that went ahead to reach the state object
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		flushSync();
 

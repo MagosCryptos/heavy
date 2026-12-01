@@ -12,7 +12,7 @@
 	} from '#lib/components/forms/index.js';
 	import { Amount, RiskBadge, StalePriceNote } from '#lib/components/display/index.js';
 	import { Button, Alert } from '#lib/components/ui/index.js';
-	import { wallet, prices, shutdown } from '#lib/stores/index.js';
+	import { wallet, prices, shutdown } from '#lib/state/index.js';
 	import {
 		txContext,
 		FlowAction,

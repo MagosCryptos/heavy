@@ -22,7 +22,7 @@
 	} from '#lib/components/ui/index.js';
 	import { Amount, RiskBadge, StalePriceNote, TokenAmount } from '#lib/components/display/index.js';
 	import { ChainListedLoans } from '#lib/components/loans/index.js';
-	import { troves, wallet } from '#lib/stores/index.js';
+	import { troves, wallet } from '#lib/state/index.js';
 	import { LoanScreen } from '#lib/models/loan/loanScreen.svelte.js';
 	import { namesLoanByTrove } from '#lib/models/loan/loanRoute.js';
 	import { txContext, claimCollateralSurplusFlow, FlowAction } from '#lib/transactions/index.js';

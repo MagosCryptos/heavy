@@ -36,7 +36,7 @@ const prices = vi.hoisted(() => ({ getRawPrice: vi.fn() }));
 const readBalance = vi.hoisted(() => vi.fn());
 const fetchTroves = vi.hoisted(() => vi.fn());
 
-vi.mock('#lib/stores/index.js', () => ({ wallet, prices }));
+vi.mock('#lib/state/index.js', () => ({ wallet, prices }));
 vi.mock('#lib/internals/web3/index.js', () => ({ readBoldBalance: readBalance }));
 vi.mock('#lib/internals/redemption/redeemableTroves.js', () => ({
 	fetchRedeemableTroves: fetchTroves

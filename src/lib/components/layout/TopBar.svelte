@@ -4,7 +4,7 @@
 	import type { Path } from '$app/types';
 	import Button from '../ui/Button.svelte';
 	import WalletMenu from './WalletMenu.svelte';
-	import { wallet } from '#lib/stores/index.js';
+	import { wallet } from '#lib/state/index.js';
 
 	interface NavItem {
 		label: string;

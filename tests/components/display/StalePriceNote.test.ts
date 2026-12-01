@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount, unmount } from 'svelte';
 import StalePriceNote from '#lib/components/display/StalePriceNote.svelte';
-import { holdPrices } from '../../mocks/heldStores.js';
+import { holdPrices } from '../../mocks/heldState.js';
 
 /**
  * A price that isn't the oracle's current one (the lastGoodPrice fallback,

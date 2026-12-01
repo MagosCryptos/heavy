@@ -1,7 +1,7 @@
 // What Governance, the governance API and the subgraph say: the initiatives,
 // their states, votes and bribes, the epoch, the stake, and the allocation
 // history. Each reader returns what it read and throws when it can't. The
-// governance store keeps the results, and decides what a failure leaves
+// governance state object keeps the results, and decides what a failure leaves
 // showing.
 
 import { readContracts } from '#lib/query/index.js';

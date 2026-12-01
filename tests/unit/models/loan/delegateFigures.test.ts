@@ -12,7 +12,7 @@ import { show } from '#lib/query/testing.svelte.js';
 
 const readDelegate = vi.hoisted(() => vi.fn());
 const readDelegates = vi.hoisted(() => vi.fn());
-vi.mock('#lib/stores/index.js', () => ({ delegates: { readDelegate, readDelegates } }));
+vi.mock('#lib/state/index.js', () => ({ delegates: { readDelegate, readDelegates } }));
 
 const { readDelegateFigures, readDelegatesFigures } =
 	await import('#lib/models/loan/delegateFigures.js');
@@ -49,7 +49,7 @@ describe('a delegate’s figures', () => {
 		stops.forEach((stop) => stop());
 	});
 
-	it('reads a list of delegates through the store, for the branch', async () => {
+	it('reads a list of delegates through the state object, for the branch', async () => {
 		await readDelegatesFigures(2, [MANAGER]);
 
 		expect(readDelegates).toHaveBeenCalledWith(2, [MANAGER]);

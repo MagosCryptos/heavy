@@ -4,7 +4,7 @@ import { aBlockLater } from '#lib/query/testing.svelte.js';
 
 /**
  * A subgraph query is answered by the query and its variables: two readers
- * that ask the same within the block (the loans store and the account page,
+ * that ask the same within the block (the loans state object and the account page,
  * for one borrower) are answered by one request, and nobody names a key for it.
  */
 
@@ -33,14 +33,14 @@ describe('subgraph queries, answered by the query', () => {
 	});
 
 	it('sends a query once for whoever asks it within the block, with the same variables', async () => {
-		const [store, page] = await Promise.all([
+		const [stateObject, page] = await Promise.all([
 			graphQuery(TROVES, { borrower: '0xaa' }),
 			graphQuery(TROVES, { borrower: '0xaa' })
 		]);
 
 		expect(request).toHaveBeenCalledTimes(1);
-		expect(store).toEqual({ asked: { borrower: '0xaa' } });
-		expect(page).toBe(store);
+		expect(stateObject).toEqual({ asked: { borrower: '0xaa' } });
+		expect(page).toBe(stateObject);
 	});
 
 	it('sends it again for other variables, and another query apart', async () => {

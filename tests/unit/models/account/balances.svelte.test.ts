@@ -22,7 +22,7 @@ const readers = vi.hoisted(() => ({
 	readTokenBalances: vi.fn()
 }));
 
-vi.mock('#lib/stores/index.js', () => ({ wallet }));
+vi.mock('#lib/state/index.js', () => ({ wallet }));
 vi.mock('#lib/internals/web3/index.js', () => readers);
 
 const { walletBoldBalance, walletLqtyBalance, walletCollateralBalance, accountTokenBalances } =

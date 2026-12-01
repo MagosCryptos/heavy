@@ -45,7 +45,7 @@ export function selectLoan(troves: readonly Loan[], link: LoanLink): Loan | null
 /**
  * The linked loan to look up by its id, or null. While the list comes from
  * the chain, a loan the link names that the chain's listing missed is looked
- * up (the store adds it only if the account holds it); once per loan.
+ * up (the state object adds it only if the account holds it); once per loan.
  */
 export function linkedLoanToLookUp(state: {
 	source: 'subgraph' | 'chain';

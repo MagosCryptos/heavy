@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Loan } from '#lib/types/index.js';
 import type { LoanView } from '#lib/models/loan/loanView.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
@@ -58,7 +58,7 @@ let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockPredictFee: ReturnType<typeof vi.fn>;
 let boldBalance: bigint;
 let collateralBalance: bigint;
-// The branch's totals in the safety-mode store; null = never read
+// The branch's totals in the safety-mode state object; null = never read
 let branchTotals: BranchTotals | null;
 let cleanup: (() => void) | null = null;
 
@@ -156,7 +156,7 @@ describe('loan update tab', () => {
 		}));
 
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: {
@@ -169,7 +169,7 @@ describe('loan update tab', () => {
 					prices: { getPrice: () => 2000, getRawPrice: () => 2000n * WAD },
 					troves: { refreshLive: vi.fn() },
 					safetyMode: { getBranchTotals: () => branchTotals }
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
@@ -267,7 +267,7 @@ describe('loan update tab', () => {
 	// ratio against the debt with it
 	// What a confirmed update changes on this page: the form, and the collateral
 	// balance it spent (Add reads no BOLD balance). The loan's figures are read
-	// again by the troves store (troves-store.test.ts), which the flow names.
+	// again by the troves state object (troves-state.test.ts), which the flow names.
 	it(
 		'clears the form and reads the balance again once the update is confirmed',
 		async () => {
@@ -422,7 +422,7 @@ describe('loan update tab', () => {
 				).toHaveLength(1); // the repay field's only
 				cleanup?.();
 
-				const { prices } = await import('#lib/stores/index.js');
+				const { prices } = await import('#lib/state/index.js');
 				(prices as unknown as { getRawPrice: () => undefined }).getRawPrice = () => undefined;
 				const unpriced = await mountPage();
 				await switchToRemove(unpriced);

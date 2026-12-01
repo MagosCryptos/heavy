@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { protocolStats } from '#lib/stores/protocol/stats.svelte.js';
+import { protocolStats } from '#lib/state/protocol/stats.svelte.js';
 import { graphQuery } from '#lib/internals/graphql/index.js';
 import type { InterestRateBracketsResponse } from '#lib/internals/graphql/queries/stats.js';
 import { emptyCache } from '#lib/query/testing.svelte.js';
@@ -34,7 +34,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 
 const E18 = 10n ** 18n;
 
-/** Forgets what the store holds, as a store nobody has read for: it is imported once, and has no clear */
+/** Forgets what the state object holds, as a state object nobody has read for: it is imported once, and has no clear */
 function unload() {
 	emptyCache();
 }
@@ -76,7 +76,7 @@ const DEFAULT_TROVE_COUNTS = [3n, 2n, 1n] as const;
 // last changed
 const DEFAULT_BRANCH_DEBTS = [15_300_000n * E18, 8_120_000n * E18, 3_070_000n * E18] as const;
 
-describe('ProtocolStatsStore', () => {
+describe('protocolStats', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		unload();

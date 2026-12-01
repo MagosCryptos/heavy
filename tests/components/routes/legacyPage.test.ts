@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
 import type { LegacyPositions } from '#lib/internals/legacy/positions.js';
 import { legacyCloseBlocker, type LegacyTrove } from '#lib/internals/protocol/rules.js';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 
 /**
  * /legacy: the account's positions on Liquity V2-Legacy. It read nothing
@@ -77,12 +77,12 @@ beforeEach(async () => {
 		loading: false,
 		error: null,
 		refresh: vi.fn(),
-		// The store's own answer, from the rule: the page shows what it is given
+		// The state object's own answer, from the rule: the page shows what it is given
 		closeBlocker: (trove) => legacyCloseBlocker(trove, legacy.positions?.boldBalance ?? 0n)
 	};
 	enabled = true;
 	startFlow = vi.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue(true);
-	vi.doMock('#lib/stores/index.js', () => ({ wallet, legacy }) satisfies StoresMock);
+	vi.doMock('#lib/state/index.js', () => ({ wallet, legacy }) satisfies StateMock);
 	vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 		txContext: { startFlow: (...args: unknown[]) => startFlow(...args) }

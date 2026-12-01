@@ -1,4 +1,4 @@
-// A wallet store mock whose address a page's effects can track, for tests of
+// A wallet state object mock whose address a page's effects can track, for tests of
 // what a page does when the account changes
 
 export function createReactiveWallet(initial?: `0x${string}`) {

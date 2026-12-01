@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeDefinition } from '../mocks/flowDefinition.js';
-import type { StoresMock } from '../mocks/storesMock.js';
+import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/transactions/types.js';
 
 const SAFE_TX_HASH = ('0x' + 'a'.repeat(64)) as `0x${string}`;
@@ -25,7 +25,7 @@ let mockGetReceipt: ReturnType<typeof vi.fn>;
 let mockWaitForSafe: ReturnType<typeof vi.fn>;
 let mockIsSafeAccount: ReturnType<typeof vi.fn>;
 let notifyContextChange: () => void;
-let walletMock: NonNullable<StoresMock['wallet']>;
+let walletMock: NonNullable<StateMock['wallet']>;
 
 const request = { flowId: 'closeTrove', account: SAFE } as unknown as TxRequest;
 
@@ -80,7 +80,7 @@ describe('txContext Safe/multisig support', () => {
 			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 		}));
-		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }) satisfies StoresMock);
+		vi.doMock('#lib/state/index.js', () => ({ wallet: walletMock }) satisfies StateMock);
 	});
 
 	it('EOA: waits on the submitted hash and never resolves a Safe tx (regression)', async () => {

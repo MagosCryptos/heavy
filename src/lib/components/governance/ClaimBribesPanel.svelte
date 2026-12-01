@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { wallet } from '#lib/stores/index.js';
+	import { wallet } from '#lib/state/index.js';
 	import type { ClaimableBribe } from '#lib/models/governance/bribeScan.js';
 	import { walletClaimableBribes } from '#lib/models/governance/walletClaimableBribes.svelte.js';
 	import { Button, Alert, LoadingSpinner } from '#lib/components/ui/index.js';

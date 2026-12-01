@@ -4,7 +4,7 @@
 	import { AmountInput } from '#lib/components/forms/index.js';
 	import { Amount } from '#lib/components/display/index.js';
 	import { Button, TokenIcon, Alert, Slider } from '#lib/components/ui/index.js';
-	import { wallet, prices, shutdown } from '#lib/stores/index.js';
+	import { wallet, prices, shutdown } from '#lib/state/index.js';
 	import { txContext, FlowAction, redeemBoldFlow } from '#lib/transactions/index.js';
 	import { RedeemForm } from '#lib/models/redeem/redeemForm.svelte.js';
 	import { BRANCHES } from '#lib/models/facts/deployment.js';

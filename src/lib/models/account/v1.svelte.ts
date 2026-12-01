@@ -2,7 +2,7 @@
 // out. Create during component initialisation.
 
 import { readV1StabilityPoolLqtyGain, readV1Stake } from '#lib/internals/legacy/v1.js';
-import { wallet } from '#lib/stores/index.js';
+import { wallet } from '#lib/state/index.js';
 import { Web3Value } from '#lib/query/index.js';
 
 /** Below this much unclaimed LQTY, the V1 Stability Pool banner stays hidden, as upstream */

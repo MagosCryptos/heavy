@@ -4,9 +4,9 @@
 	import { Screen } from '#lib/components/layout/index.js';
 	import { Amount, StatCard, TokenAmount } from '#lib/components/display/index.js';
 	import StakeStateError from '#lib/components/stake/StakeStateError.svelte';
-	import { wallet, governance } from '#lib/stores/index.js';
+	import { wallet, governance } from '#lib/state/index.js';
 
-	// The stake as the governance store read it; null until it has been, which
+	// The stake as the governance state object read it; null until it has been, which
 	// the card shows as "—" and not as a stake of 0
 	const staked = $derived(governance.userState?.stakedLQTY ?? null);
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { prices } from '#lib/stores/index.js';
+	import { prices } from '#lib/state/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 
 	// Says so under a figure that depends on a collateral's price when that

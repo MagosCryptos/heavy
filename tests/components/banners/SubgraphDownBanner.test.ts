@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount, unmount } from 'svelte';
 import SubgraphDownBanner from '#lib/components/banners/SubgraphDownBanner.svelte';
-import { subgraphHealth } from '#lib/stores/index.js';
+import { subgraphHealth } from '#lib/state/index.js';
 
 describe('SubgraphDownBanner', () => {
 	beforeEach(() => {

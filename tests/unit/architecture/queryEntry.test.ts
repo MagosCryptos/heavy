@@ -7,7 +7,7 @@ import { sources, specifiers } from './sources';
  * `src/lib/query/` is how the app reads and keeps a value, and `index.ts` is
  * all of it the rest of the app sees: the two kinds of query, the block
  * clock and invalidation. The cache, its keys and its entries are the layer's
- * own, so a store or a model can't reach past the rules (an entry emptied, or
+ * own, so a state object or a model can't reach past the rules (an entry emptied, or
  * read, by something that shows no key). Tests may.
  */
 const QUERY = 'src/lib/query';
@@ -31,7 +31,7 @@ describe('pastTheEntry (the scan itself)', () => {
 			"import { entryFor } from '#lib/query/cache.svelte.js';",
 			"import { hashKey } from '../query/cache.svelte.js';"
 		].join('\n');
-		expect(pastTheEntry('src/lib/stores/x.svelte.ts', source)).toEqual([
+		expect(pastTheEntry('src/lib/state/x.svelte.ts', source)).toEqual([
 			'#lib/query/cache.svelte.js',
 			'../query/cache.svelte.js'
 		]);

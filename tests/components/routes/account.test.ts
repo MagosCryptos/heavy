@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
@@ -22,7 +22,7 @@ type Reader = ReturnType<typeof reader>;
 
 let cleanup: (() => void) | null = null;
 let wallet: ReturnType<typeof createReactiveWallet> & { disconnectWallet: () => void };
-let stores: {
+let state: {
 	troves: { refresh: ReturnType<typeof vi.fn> };
 	positions: { refresh: ReturnType<typeof vi.fn> };
 	governance: Record<string, unknown> & { refreshUserState: ReturnType<typeof vi.fn> };
@@ -147,12 +147,13 @@ beforeEach(async () => {
 		boldValue: 100n * WAD
 	});
 
-	stores = {
+	state = {
 		troves: { refresh: vi.fn() },
 		positions: { refresh: vi.fn() },
 		governance: {
-			// The share's arithmetic is the store's (governance-store.test.ts); the
-			// page shows what it answers, for the stake it was given
+			// The share's arithmetic is the state object's
+			// (governance-state.test.ts); the page shows what it answers, for the
+			// stake it was given
 			totalStake: { lqty: 40n * WAD, offset: 0n },
 			votingPowerShareOf: vi.fn(() => 0.25),
 			refreshUserState: vi.fn()
@@ -160,14 +161,14 @@ beforeEach(async () => {
 	};
 
 	vi.doMock(
-		'#lib/stores/index.js',
+		'#lib/state/index.js',
 		() =>
 			({
 				wallet,
 				prices: { getPrice: () => 3000 },
 				liquityStats: { getSpApy: () => 5 },
-				...stores
-			}) satisfies StoresMock
+				...state
+			}) satisfies StateMock
 	);
 	vi.doMock('#lib/internals/web3/index.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
@@ -247,7 +248,7 @@ describe('account page: the connected wallet', () => {
 			expect(text(reth)).toContain('0.1000 RETH');
 			expect(text(stake)).toContain('10.00 LQTY');
 			expect(text(stake)).toMatch(/Voting power 25\.00 ?%/);
-			expect(stores.governance.votingPowerShareOf).toHaveBeenCalledWith(
+			expect(state.governance.votingPowerShareOf).toHaveBeenCalledWith(
 				expect.objectContaining({ stakedLQTY: 10n * WAD })
 			);
 			expect(text(stake)).toContain('12.00 LUSD');
@@ -258,17 +259,17 @@ describe('account page: the connected wallet', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
-	// The page must not load an account into the stores: the loan page acts
-	// on the troves store, and a wallet switch clears them
+	// The page must not load an account into the state objects: the loan page acts
+	// on the troves state object, and a wallet switch clears them
 	it(
-		'leaves the account stores alone',
+		'leaves the account state objects alone',
 		async () => {
 			const { target } = await mountPage(`?address=${OTHER}`);
 			await vi.waitFor(() => expect(cards(target).length).toBeGreaterThan(0));
 
-			expect(stores.troves.refresh).not.toHaveBeenCalled();
-			expect(stores.positions.refresh).not.toHaveBeenCalled();
-			expect(stores.governance.refreshUserState).not.toHaveBeenCalled();
+			expect(state.troves.refresh).not.toHaveBeenCalled();
+			expect(state.positions.refresh).not.toHaveBeenCalled();
+			expect(state.governance.refreshUserState).not.toHaveBeenCalled();
 		},
 		MOUNT_TEST_TIMEOUT
 	);

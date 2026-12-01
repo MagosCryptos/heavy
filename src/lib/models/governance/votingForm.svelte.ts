@@ -10,7 +10,7 @@ import type {
 	Vote,
 	VoteAllocations
 } from '#lib/types/index.js';
-import { governance, wallet } from '#lib/stores/index.js';
+import { governance, wallet } from '#lib/state/index.js';
 import {
 	INITIATIVE_STATUS_LABELS,
 	cutoffForButtonDisabled,
@@ -39,7 +39,7 @@ export class VotingForm {
 	/** `onAccountSwitch` runs when the connected account changes, with the edits already dropped */
 	constructor(onAccountSwitch: () => void) {
 		// What was edited belongs to the account it was edited as. The next one's
-		// own votes seed the form once they arrive (the store drops the previous
+		// own votes seed the form once they arrive (the state object drops the previous
 		// account's stake at once); an edit kept across the switch would be sized
 		// from the new account's stake.
 		let editedAs = wallet.address?.toLowerCase();

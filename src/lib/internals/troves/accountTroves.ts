@@ -1,5 +1,5 @@
-// Any account's troves, for the account page, without the troves store: that
-// store holds the connected account's, which the loan page acts on
+// Any account's troves, for the account page, without the troves state object: that
+// state object holds the connected account's, which the loan page acts on
 
 import {
 	graphQuery,
@@ -70,7 +70,7 @@ export interface AccountTroves {
 /**
  * An account's troves: the ones it holds, and the liquidated ones it held
  * (the subgraph's previousOwner). When the subgraph fails they are listed
- * from the chain, as the troves store does, which leaves out liquidated
+ * from the chain, as the troves state object does, which leaves out liquidated
  * ones and can miss some. Throws the subgraph's error when the chain can't
  * list them either. Given the `listing` of an earlier read for the same
  * account, only the figures are read again, from the chain: a page that
@@ -147,7 +147,7 @@ async function readListed(
 	if (failures > 0) console.error(`Failed to read ${failures} trove(s) live`);
 
 	// A trove whose read failed keeps the read before it, marked failed, as the
-	// troves store keeps it. The page reads them again once a block, and one
+	// troves state object keeps it. The page reads them again once a block, and one
 	// dropped would show the subgraph's figures, which can be a liquidation
 	// behind, or, listed from the chain, no loan at all.
 	const earlier = listing.lastReads ?? {};

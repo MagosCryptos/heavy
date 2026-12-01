@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeDefinition } from '../mocks/flowDefinition.js';
-import type { StoresMock } from '../mocks/storesMock.js';
+import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/transactions/types.js';
 
 /**
@@ -61,7 +61,7 @@ describe('txContext: a superseded run', () => {
 				return () => listeners.delete(cb);
 			},
 			refreshEthBalance: vi.fn()
-		} satisfies StoresMock['wallet'];
+		} satisfies StateMock['wallet'];
 
 		vi.doMock('@wagmi/core', () => ({
 			waitForTransactionReceipt: mockWaitForReceipt,
@@ -75,7 +75,7 @@ describe('txContext: a superseded run', () => {
 			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 		}));
-		vi.doMock('#lib/stores/index.js', () => ({ wallet }) satisfies StoresMock);
+		vi.doMock('#lib/state/index.js', () => ({ wallet }) satisfies StateMock);
 	});
 
 	/** A flow whose one step is submitted, then fails to confirm: its hash stays stored */

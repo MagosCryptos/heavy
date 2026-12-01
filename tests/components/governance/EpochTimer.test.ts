@@ -6,7 +6,7 @@ import { createReactiveState } from '../../mocks/reactiveState.svelte.js';
 
 /**
  * The epoch timer's period label. The period comes from the governance
- * store's clock (governance-store.test.ts: it turns at day 6 with no refetch),
+ * state object's clock (governance-state.test.ts: it turns at day 6 with no refetch),
  * so a page left open across the cutoff says "Voting Cutoff".
  */
 
@@ -56,7 +56,7 @@ describe('EpochTimer', () => {
 		unmount(component);
 	});
 
-	// It kept a second clock of its own beside the store's
+	// It kept a second clock of its own beside the state object's
 	describe('on the clock it is given', () => {
 		function mountAt(epochEnd: bigint) {
 			const target = document.createElement('div');

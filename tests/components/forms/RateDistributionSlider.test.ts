@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 
-vi.mock('#lib/stores/index.js', () => ({ protocolStats: { getRateChartData: () => [] } }));
+vi.mock('#lib/state/index.js', () => ({ protocolStats: { getRateChartData: () => [] } }));
 
 const { default: RateDistributionSlider } =
 	await import('#lib/components/forms/RateDistributionSlider.svelte');

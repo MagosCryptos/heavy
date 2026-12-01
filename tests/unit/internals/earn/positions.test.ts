@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 /**
  * Any account's stability-pool deposits, for the account page. The only
- * reader read the connected wallet's, into the positions store.
+ * reader read the connected wallet's, into the positions state object.
  */
 
 const VIEWED = '0x2222222222222222222222222222222222222222' as const;

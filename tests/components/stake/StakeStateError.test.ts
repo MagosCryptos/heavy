@@ -29,7 +29,7 @@ async function mountNotice() {
 beforeEach(() => {
 	vi.resetModules();
 	governance = { userStateError: null, refreshUserState: vi.fn() };
-	vi.doMock('#lib/stores/index.js', () => ({
+	vi.doMock('#lib/state/index.js', () => ({
 		governance,
 		wallet: { address: ACCOUNT, isConnected: true }
 	}));

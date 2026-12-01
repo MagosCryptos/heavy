@@ -5,7 +5,7 @@
 // through one is shown.
 
 import { maxUint256 } from 'viem';
-import { prices, wallet } from '#lib/stores/index.js';
+import { prices, wallet } from '#lib/state/index.js';
 import type { Address, CollateralSymbol } from '#lib/types/index.js';
 import type { TxReviewItem, UpdateLeverageRequest } from '#lib/transactions/types.js';
 import { toFloat } from '#lib/utils/decimal.js';

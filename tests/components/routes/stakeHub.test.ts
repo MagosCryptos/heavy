@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 
 /**
  * The /stake hub's Voting Power card. It showed the raw voting power, which
@@ -46,7 +46,7 @@ describe('/stake voting power', () => {
 		userStateError = null;
 		refreshUserState = vi.fn();
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: { address: ACCOUNT, isConnected: true, onContextChange: () => () => {} },
@@ -63,7 +63,7 @@ describe('/stake voting power', () => {
 						},
 						refresh: vi.fn()
 					}
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 	});
 

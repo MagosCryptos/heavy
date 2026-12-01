@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { protocolStats } from '#lib/stores/index.js';
+	import { protocolStats } from '#lib/state/index.js';
 	import { redemptionRisk as redemptionRiskOf } from '#lib/models/loan/redemptionRisk.js';
 	import { parseRatePercent, toFloat } from '#lib/utils/decimal.js';
 	import { RiskBadge } from '#lib/components/display/index.js';

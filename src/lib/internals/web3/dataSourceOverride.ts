@@ -12,7 +12,7 @@
 // both. A stored value is checked again at load, so one a later build no
 // longer allows is ignored, and none applies on a shared IPFS gateway path,
 // where another site can write this origin's storage. A stored RPC is also
-// checked against the chain at boot (dataSources store).
+// checked against the chain at boot (dataSources state object).
 
 import { PUBLIC_DATA_SOURCES_ANY_HOST, PUBLIC_SUBGRAPH_URL } from '$app/env/public';
 import { isAllowedRpcHost } from '../../../config/rpcAllowList.js';

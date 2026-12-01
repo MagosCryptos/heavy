@@ -6,7 +6,7 @@ import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * The bribe scan reads two values per epoch for up to 52 epochs per bribe
- * initiative. It used to restart whenever the governance store replaced an
+ * initiative. It used to restart whenever the governance state object replaced an
  * object, which every refresh does with equal contents, and a superseded
  * scan carried on sending its reads.
  */
@@ -31,7 +31,7 @@ const initiative: Initiative = {
 	isBribeInitiative: true
 };
 
-let store: {
+let stateObject: {
 	governanceState: GovernanceState | null;
 	initiatives: Initiative[];
 	userState: object | null;
@@ -74,7 +74,7 @@ describe('ClaimBribesPanel scan', () => {
 		vi.resetModules();
 		const { createReactiveState } = await import('../../mocks/reactiveState.svelte.js');
 		const { createReactiveWallet } = await import('../../mocks/reactiveWallet.svelte.js');
-		store = createReactiveState({
+		stateObject = createReactiveState({
 			governanceState: governanceState(10n),
 			initiatives: [initiative],
 			userState: {}
@@ -93,17 +93,17 @@ describe('ClaimBribesPanel scan', () => {
 		}));
 
 		wallet = createReactiveWallet(ACCOUNT);
-		vi.doMock('#lib/stores/index.js', () => ({
+		vi.doMock('#lib/state/index.js', () => ({
 			wallet,
 			governance: {
 				get governanceState() {
-					return store.governanceState;
+					return stateObject.governanceState;
 				},
 				get initiatives() {
-					return store.initiatives;
+					return stateObject.initiatives;
 				},
 				get userState() {
-					return store.userState;
+					return stateObject.userState;
 				},
 				initiativeBribes: {}
 			}
@@ -120,14 +120,14 @@ describe('ClaimBribesPanel scan', () => {
 	});
 
 	it(
-		'doesn’t rescan when a refresh replaces the store’s objects with equal ones',
+		'doesn’t rescan when a refresh replaces the state object’s objects with equal ones',
 		async () => {
 			const { flushSync } = await mountPanel();
 			await vi.waitFor(() => expect(mockReadContracts).toHaveBeenCalledTimes(1));
 
-			store.governanceState = governanceState(10n);
-			store.initiatives = [{ ...initiative }];
-			store.userState = {};
+			stateObject.governanceState = governanceState(10n);
+			stateObject.initiatives = [{ ...initiative }];
+			stateObject.userState = {};
 			flushSync();
 			await tick();
 
@@ -224,7 +224,7 @@ describe('ClaimBribesPanel scan', () => {
 			await vi.waitFor(() => expect(mockUserHistory).toHaveBeenCalledTimes(1));
 
 			// A new epoch starts a new scan while the first waits on its history
-			store.governanceState = governanceState(11n);
+			stateObject.governanceState = governanceState(11n);
 			flushSync();
 			await vi.waitFor(() => expect(mockReadContracts).toHaveBeenCalledTimes(1));
 
@@ -246,7 +246,7 @@ describe('ClaimBribesPanel scan', () => {
 			const TOKEN_A = '0x00000000000000000000000000000000000000aa' as const;
 			const TOKEN_B = '0x00000000000000000000000000000000000000bb' as const;
 			const OTHER = '0x3333333333333333333333333333333333333333' as const;
-			store.initiatives = [
+			stateObject.initiatives = [
 				{ ...initiative, bribeToken: TOKEN_A },
 				{ ...initiative, address: OTHER, name: 'Other bribes', bribeToken: TOKEN_B }
 			];
@@ -295,7 +295,7 @@ describe('ClaimBribesPanel scan', () => {
 				...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 				txContext: { startFlow, isOpen: false, flow: null }
 			}));
-			store.initiatives = [
+			stateObject.initiatives = [
 				{ ...initiative, bribeToken: '0x00000000000000000000000000000000000000aa' }
 			];
 			mockUserHistory.mockImplementation(async () => [
@@ -346,7 +346,7 @@ describe('ClaimBribesPanel scan', () => {
 				txContext: { startFlow, isOpen: false, flow: null }
 			}));
 			vi.spyOn(console, 'error').mockImplementation(() => {});
-			store.initiatives = [
+			stateObject.initiatives = [
 				{ ...initiative, bribeToken: '0x00000000000000000000000000000000000000aa' }
 			];
 			mockUserHistory.mockImplementation(async () => [
@@ -403,7 +403,7 @@ describe('ClaimBribesPanel scan', () => {
 				...(await importOriginal<typeof import('#lib/transactions/index.js')>()),
 				txContext: { startFlow, isOpen: false, flow: null }
 			}));
-			store.initiatives = [
+			stateObject.initiatives = [
 				{ ...initiative, bribeToken: '0x00000000000000000000000000000000000000aa' }
 			];
 			mockUserHistory.mockImplementation(async () => [

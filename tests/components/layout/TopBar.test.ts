@@ -3,7 +3,7 @@ import { mount, unmount, flushSync } from 'svelte';
 import { page } from '$app/state';
 import type { RouteId } from '$app/types';
 import TopBar from '#lib/components/layout/TopBar.svelte';
-import { wallet } from '#lib/stores/index.js';
+import { wallet } from '#lib/state/index.js';
 
 const NAV_LABELS = ['Dashboard', 'Borrow', 'Multiply', 'Earn', 'Stake', 'Redeem', 'Account'];
 

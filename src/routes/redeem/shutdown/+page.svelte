@@ -5,7 +5,7 @@
 	import { Amount } from '#lib/components/display/index.js';
 	import { Button, Alert, Tabs, tabPanel } from '#lib/components/ui/index.js';
 	import { TroveSelectionTable } from '#lib/components/redemption/index.js';
-	import { wallet, prices, shutdown } from '#lib/stores/index.js';
+	import { wallet, prices, shutdown } from '#lib/state/index.js';
 	import { txContext, FlowAction, urgentRedemptionFlow } from '#lib/transactions/index.js';
 	import { UrgentRedemption } from '#lib/models/redeem/urgentRedemption.svelte.js';
 	import { isWethBranch } from '#lib/models/facts/deployment.js';

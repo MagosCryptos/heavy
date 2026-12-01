@@ -3,7 +3,7 @@
 // changes them, and after a transaction) and, for the account page, any
 // account's. Create during component initialisation.
 
-import { wallet } from '#lib/stores/index.js';
+import { wallet } from '#lib/state/index.js';
 import {
 	readBoldBalance,
 	readCollateralBalance,

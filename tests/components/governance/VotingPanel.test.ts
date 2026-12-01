@@ -50,7 +50,7 @@ describe('VotingPanel without a wallet', () => {
 		statesError = null;
 		initiativesError = null;
 		initiatives = [];
-		vi.doMock('#lib/stores/index.js', () => ({
+		vi.doMock('#lib/state/index.js', () => ({
 			wallet: {
 				address: undefined,
 				isConnected: false,
@@ -58,7 +58,7 @@ describe('VotingPanel without a wallet', () => {
 				onContextChange: () => () => {}
 			},
 			governance: {
-				// The store's clock, which the epoch timer counts down by
+				// The state object's clock, which the epoch timer counts down by
 				nowSec: Math.floor(Date.now() / 1000),
 				get governanceState() {
 					return governanceState;
@@ -95,7 +95,7 @@ describe('VotingPanel without a wallet', () => {
 		async () => {
 			const target = await mountPanel();
 
-			// Showing it is what reads it: the panel asks the store for nothing
+			// Showing it is what reads it: the panel asks the state object for nothing
 			expect(refresh).not.toHaveBeenCalled();
 			expect(target.querySelector('.epoch-number')?.textContent).toBe('5');
 			expect(target.textContent).toContain('Connect a wallet to vote.');
@@ -164,7 +164,7 @@ describe('VotingPanel with a stake', () => {
 		startFlow = vi.fn().mockResolvedValue(true);
 		userStateError = null;
 		const initiative = { address: INITIATIVE, name: 'Some initiative' };
-		vi.doMock('#lib/stores/index.js', () => ({
+		vi.doMock('#lib/state/index.js', () => ({
 			wallet: {
 				address: ACCOUNT,
 				isConnected: true,
@@ -172,7 +172,7 @@ describe('VotingPanel with a stake', () => {
 				onContextChange: () => () => {}
 			},
 			governance: {
-				// The store's clock, which the epoch timer counts down by
+				// The state object's clock, which the epoch timer counts down by
 				nowSec: Math.floor(Date.now() / 1000),
 				governanceState: STATE,
 				statesError: null,
@@ -291,7 +291,7 @@ describe('VotingPanel allocations', () => {
 	let wallet: ReturnType<
 		typeof import('../../mocks/reactiveWallet.svelte.js').createReactiveWallet
 	>;
-	let store: { userState: UserState | null };
+	let stateObject: { userState: UserState | null };
 	let startFlow: ReturnType<typeof vi.fn>;
 	let period: 'voting' | 'cutoff';
 	// An initiative's on-chain status, by address; the others are claimable
@@ -310,14 +310,14 @@ describe('VotingPanel allocations', () => {
 		const { createReactiveWallet } = await import('../../mocks/reactiveWallet.svelte.js');
 		const { createReactiveState } = await import('../../mocks/reactiveState.svelte.js');
 		wallet = createReactiveWallet(A);
-		store = createReactiveState({ userState: null as UserState | null });
+		stateObject = createReactiveState({ userState: null as UserState | null });
 		startFlow = vi.fn().mockResolvedValue(true);
 		period = 'voting';
 		statuses = {};
-		vi.doMock('#lib/stores/index.js', () => ({
+		vi.doMock('#lib/state/index.js', () => ({
 			wallet,
 			governance: {
-				// The store's clock, which the epoch timer counts down by
+				// The state object's clock, which the epoch timer counts down by
 				nowSec: Math.floor(Date.now() / 1000),
 				governanceState: STATE,
 				statesError: null,
@@ -325,7 +325,7 @@ describe('VotingPanel allocations', () => {
 					return period;
 				},
 				get userState() {
-					return store.userState;
+					return stateObject.userState;
 				},
 				userStateError: null,
 				userVotingPowerShare: null,
@@ -370,7 +370,7 @@ describe('VotingPanel allocations', () => {
 	it(
 		'shows the votes again from the refreshed stake once a vote is confirmed',
 		async () => {
-			store.userState = { stakedLQTY: 100n * WAD, allocations: [allocation(0, 14n * WAD)] };
+			stateObject.userState = { stakedLQTY: 100n * WAD, allocations: [allocation(0, 14n * WAD)] };
 			const target = await mountPanel();
 			await vi.waitFor(() => expect(allocated(target)).toBe('14.0%'));
 			const slider = target.querySelector<HTMLInputElement>('input[type="range"]')!;
@@ -386,7 +386,7 @@ describe('VotingPanel allocations', () => {
 			const { onInvalidate } = await import('#lib/query/invalidation.js');
 			const stop = onInvalidate('stake', async () => {
 				await new Promise<void>((resolve) => (release = resolve));
-				store.userState = { stakedLQTY: 100n * WAD, allocations: [allocation(0, 25n * WAD)] };
+				stateObject.userState = { stakedLQTY: 100n * WAD, allocations: [allocation(0, 25n * WAD)] };
 			});
 			const landed = landFlow(startFlow.mock.calls[0]);
 
@@ -408,7 +408,7 @@ describe('VotingPanel allocations', () => {
 		'locks the For button of an initiative the user has not upvoted once the cutoff has begun',
 		async () => {
 			period = 'cutoff';
-			store.userState = { stakedLQTY: 100n * WAD, allocations: [allocation(0, 14n * WAD)] };
+			stateObject.userState = { stakedLQTY: 100n * WAD, allocations: [allocation(0, 14n * WAD)] };
 			const target = await mountPanel();
 			await vi.waitFor(() => expect(allocated(target)).toBe('14.0%'));
 
@@ -428,7 +428,7 @@ describe('VotingPanel allocations', () => {
 		'hides an inactive initiative unless the user has a vote on it, and says why it is inactive',
 		async () => {
 			statuses = { [INITIATIVES[1].address]: 'disabled', [INITIATIVES[2].address]: 'disabled' };
-			store.userState = { stakedLQTY: 100n * WAD, allocations: [allocation(2, 10n * WAD)] };
+			stateObject.userState = { stakedLQTY: 100n * WAD, allocations: [allocation(2, 10n * WAD)] };
 			const target = await mountPanel();
 			const names = () =>
 				[...target.querySelectorAll('.initiative-name')].map((n) => n.textContent);
@@ -445,7 +445,7 @@ describe('VotingPanel allocations', () => {
 	it(
 		'casts a full allocation of 14%, 55% and 31%',
 		async () => {
-			store.userState = {
+			stateObject.userState = {
 				stakedLQTY: 100n * WAD,
 				allocations: [allocation(0, 14n * WAD), allocation(1, 55n * WAD), allocation(2, 31n * WAD)]
 			};
@@ -466,7 +466,7 @@ describe('VotingPanel allocations', () => {
 	it(
 		'sends exactly the share the slider says',
 		async () => {
-			store.userState = { stakedLQTY: 100n * WAD, allocations: [] };
+			stateObject.userState = { stakedLQTY: 100n * WAD, allocations: [] };
 			const target = await mountPanel();
 			[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'For')!.click();
 			await vi.waitFor(() => expect(target.querySelector('input[type="range"]')).toBeTruthy());
@@ -488,7 +488,7 @@ describe('VotingPanel allocations', () => {
 	it(
 		'casts an Against as a veto of the share the slider says',
 		async () => {
-			store.userState = { stakedLQTY: 100n * WAD, allocations: [] };
+			stateObject.userState = { stakedLQTY: 100n * WAD, allocations: [] };
 			const target = await mountPanel();
 			[...target.querySelectorAll('button')]
 				.find((b) => b.textContent?.trim() === 'Against')!
@@ -515,7 +515,7 @@ describe('VotingPanel allocations', () => {
 		async () => {
 			vi.spyOn(console, 'error').mockImplementation(() => {});
 			startFlow.mockRejectedValueOnce(new Error('allocations unreadable'));
-			store.userState = {
+			stateObject.userState = {
 				stakedLQTY: 100n * WAD,
 				allocations: [allocation(0, 50n * WAD)]
 			};
@@ -524,7 +524,7 @@ describe('VotingPanel allocations', () => {
 			castButton(target).click();
 			await vi.waitFor(() => expect(target.textContent).toContain('Votes not submitted'));
 
-			store.userState = null;
+			stateObject.userState = null;
 			wallet.address = B as `0x${string}`;
 			flushSync();
 
@@ -537,7 +537,7 @@ describe('VotingPanel allocations', () => {
 	it(
 		'starts from the new account’s votes after a switch, not the first one’s edits',
 		async () => {
-			store.userState = {
+			stateObject.userState = {
 				stakedLQTY: 100n * WAD,
 				allocations: [allocation(0, 50n * WAD)]
 			};
@@ -550,11 +550,11 @@ describe('VotingPanel allocations', () => {
 			flushSync();
 			await vi.waitFor(() => expect(sliderValues(target)).toEqual(['10']));
 
-			// B connects: the store drops A's stake at once, then reads B's
-			store.userState = null;
+			// B connects: the state object drops A's stake at once, then reads B's
+			stateObject.userState = null;
 			wallet.address = B as `0x${string}`;
 			flushSync();
-			store.userState = {
+			stateObject.userState = {
 				stakedLQTY: 200n * WAD,
 				allocations: [allocation(1, 80n * WAD)]
 			};

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { wallet } from '#lib/stores/index.js';
+	import { wallet } from '#lib/state/index.js';
 	import { getAddressExplorerUrl } from '#lib/models/facts/explorer.js';
 	import { CopiedNotice } from '#lib/components/ui/index.js';
 

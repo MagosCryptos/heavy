@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeDefinition } from '../mocks/flowDefinition.js';
-import type { StoresMock } from '../mocks/storesMock.js';
+import type { StateMock } from '../mocks/stateMock.js';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
 import type { TxRequest } from '#lib/transactions/types.js';
 import type { DataTag } from '#lib/types/index.js';
@@ -21,8 +21,8 @@ const CHAIN_ID = 1;
 
 // The context refuses to submit under a different signer or network, so the
 // harness has to present a wallet that matches the request. `notifyContextChange`
-// replays what the wallet store does when the account or chain actually changes.
-let walletMock: NonNullable<StoresMock['wallet']>;
+// replays what the wallet state object does when the account or chain actually changes.
+let walletMock: NonNullable<StateMock['wallet']>;
 let notifyContextChange: () => void;
 
 const request = { flowId: 'closeTrove', account: ACCOUNT } as unknown as TxRequest;
@@ -71,7 +71,7 @@ describe('txContext retry', () => {
 			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
 		}));
-		vi.doMock('#lib/stores/index.js', () => ({ wallet: walletMock }) satisfies StoresMock);
+		vi.doMock('#lib/state/index.js', () => ({ wallet: walletMock }) satisfies StateMock);
 	});
 
 	it('re-executes the failed step and completes the flow', async () => {

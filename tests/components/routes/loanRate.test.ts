@@ -3,7 +3,7 @@ import { getAddress, parseEther } from 'viem';
 import type { BranchId, Delegate, Loan } from '#lib/types/index.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
 import type { LoanView } from '#lib/models/loan/loanView.js';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 
 /**
  * The rate page has four submit paths (plain adjust, remove from batch, join,
@@ -75,7 +75,7 @@ let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockPredictRemoveFromBatchFee: ReturnType<typeof vi.fn>;
 // The ETH price: 10 ETH against 10,000 BOLD is a 200% collateral ratio at 2,000
 let ethPrice: number | null = 2000;
-// The branch's totals in the safety-mode store; null = never read
+// The branch's totals in the safety-mode state object; null = never read
 let branchTotals: BranchTotals | null;
 // The branch the totals are for; any other has none
 let totalsBranch: number;
@@ -166,7 +166,7 @@ describe('loan rate page', () => {
 		brackets = null;
 
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: {
@@ -184,7 +184,7 @@ describe('loan rate page', () => {
 					protocolStats: {
 						bracketsLoading: false,
 						bracketsError: null,
-						// As the stats store does: the debt of brackets under the rate
+						// As the stats state object does: the debt of brackets under the rate
 						// The rate is an 18-decimal fraction; the brackets here are percents
 						getDebtInFront: (_branch: number, rate: bigint) =>
 							brackets && {
@@ -206,7 +206,7 @@ describe('loan rate page', () => {
 						readDelegates: vi.fn().mockResolvedValue([delegate]),
 						readDelegate: vi.fn().mockResolvedValue(delegate)
 					}
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
@@ -305,7 +305,7 @@ describe('loan rate page', () => {
 				const manager = '0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed';
 				const target = await mountPage(makeTrove({ isInBatch: true, batchManager: manager }));
 				await settle();
-				const { delegates } = await import('#lib/stores/index.js');
+				const { delegates } = await import('#lib/state/index.js');
 				// The modal reads it again too, and that read doesn't come back
 				vi.mocked(delegates.readDelegate).mockImplementation(() => new Promise(() => {}));
 

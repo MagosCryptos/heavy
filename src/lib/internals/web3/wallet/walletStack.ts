@@ -1,6 +1,6 @@
 // Loads the wallet connection stack (appkit.ts) on first use. It is most of
 // the app's JavaScript, and reads don't need it: they go through the plain
-// config in config.ts. The wallet store loads it when the user clicks
+// config in config.ts. The wallet state object loads it when the user clicks
 // Connect, or at startup when the browser remembers a connection, so that
 // connection comes back.
 

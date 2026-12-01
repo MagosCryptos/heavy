@@ -1,10 +1,10 @@
-// What the stores read of each branch in one multicall (troves/
+// What the state objects read of each branch in one multicall (troves/
 // branchFigures.ts): its active troves (SortedTroves) and its entire debt
 // (TroveManager), which the protocol stats show, and its collateral and CCR,
-// which the safety-mode store uses. A figure that is an Error is a read that
+// which the safety-mode state object uses. A figure that is an Error is a read that
 // failed; the two the stats don't show are 0n unless a test gives them. A read
 // of anything else, TroveManager.getTroveIdsCount included (it counts zombie
-// troves), throws. The stores' tests give getBranchContract an address that
+// troves), throws. The state objects' tests give getBranchContract an address that
 // starts with the branch id (`0x1TroveManager`), which tells the branches
 // apart.
 

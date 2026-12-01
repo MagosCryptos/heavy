@@ -3,12 +3,12 @@
 
 	interface Props {
 		governanceState: GovernanceState | null;
-		// Voting or cutoff, from the store's clock, so the label turns at day 6
+		// Voting or cutoff, from the state object's clock, so the label turns at day 6
 		// without a refetch
 		period: GovernancePeriod | null;
-		// Unix seconds, from the store's clock (it ticks once a block), so the
+		// Unix seconds, from the state object's clock (it ticks once a block), so the
 		// countdown moves between reads of the state. Past the epoch's end the
-		// store reads the next epoch by itself
+		// state object reads the next epoch by itself
 		nowSec: number;
 	}
 

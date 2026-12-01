@@ -21,7 +21,7 @@ const latest = vi.hoisted(() => ({
 const readBoldBalance = vi.hoisted(() => vi.fn());
 const quoteCloseFromCollateral = vi.hoisted(() => vi.fn());
 
-vi.mock('#lib/stores/index.js', () => ({
+vi.mock('#lib/state/index.js', () => ({
 	prices: { getPrice: () => 2000 },
 	shutdown: { isBranchShutdown: () => false },
 	safetyMode: { getBranchTotals: () => null }

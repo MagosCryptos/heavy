@@ -23,7 +23,7 @@ interface Web3SubscriptionOptions<T> {
 }
 
 /**
- * Make one as a store's field, and `start()` it where it is shown (the root
+ * Make one as a state object's field, and `start()` it where it is shown (the root
  * layout); the stop it returns closes it.
  *
  *     #heads = new Web3Subscription<bigint>({

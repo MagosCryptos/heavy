@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, unmount, createRawSnippet, flushSync } from 'svelte';
-import { holdShellStores } from '../../mocks/heldStores.js';
+import { holdShellState } from '../../mocks/heldState.js';
 
 /**
  * The root layout: in another site's frame it shows only a link out, so the
@@ -14,18 +14,18 @@ vi.mock('#lib/utils/frame.js', () => ({ isFramed: () => framed }));
 const page = createRawSnippet(() => ({ render: () => '<p class="page">Dashboard</p>' }));
 
 async function render() {
-	const stores = await import('#lib/stores/index.js');
+	const state = await import('#lib/state/index.js');
 	const stop = () => {};
 	const starts = [
 		// Reconnects a remembered wallet, loading AppKit
-		vi.spyOn(stores.wallet, 'start').mockResolvedValue(),
-		vi.spyOn(stores.rpcHealth, 'startAutoRefresh').mockReturnValue(stop),
+		vi.spyOn(state.wallet, 'start').mockResolvedValue(),
+		vi.spyOn(state.rpcHealth, 'startAutoRefresh').mockReturnValue(stop),
 		// Drops a stored RPC for another chain or far behind, and reloads
-		vi.spyOn(stores.dataSources, 'verifyStoredRpc').mockResolvedValue(),
-		vi.spyOn(stores.governance, 'startClock').mockReturnValue(stop)
+		vi.spyOn(state.dataSources, 'verifyStoredRpc').mockResolvedValue(),
+		vi.spyOn(state.governance, 'startClock').mockReturnValue(stop)
 	];
 	// The shell's banners show these on every page: held, they are not read
-	holdShellStores();
+	holdShellState();
 	const { default: Layout } = await import('../../../src/routes/+layout.svelte');
 	const target = document.createElement('div');
 	const component = mount(Layout, { target, props: { children: page } });

@@ -13,7 +13,7 @@ const wallet = vi.hoisted(() => ({
 	formattedEthBalance: '1.2345',
 	disconnectWallet: vi.fn()
 }));
-vi.mock('#lib/stores/index.js', () => ({ wallet }));
+vi.mock('#lib/state/index.js', () => ({ wallet }));
 
 const { default: WalletMenu } = await import('#lib/components/layout/WalletMenu.svelte');
 

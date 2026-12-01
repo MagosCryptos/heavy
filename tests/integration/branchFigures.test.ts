@@ -27,7 +27,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 	]
 }));
 
-vi.mock('#lib/stores/protocol/prices.svelte.js', () => ({
+vi.mock('#lib/state/protocol/prices.svelte.js', () => ({
 	prices: {
 		loadedPrices: () => Promise.resolve({ ETH: 10n ** 18n, WSTETH: 10n ** 18n, RETH: 10n ** 18n })
 	}
@@ -49,15 +49,15 @@ function answerWith(debts: bigint[]) {
 // The stops of what a test kept fresh, ended after it
 const stops: (() => void)[] = [];
 
-// Loaded after each reset of the modules, with the Svelte the stores are loaded with
+// Loaded after each reset of the modules, with the Svelte the state objects are loaded with
 let show: typeof import('#lib/query/testing.svelte.js').show;
 
 /** A page shows the safety statuses from now on, as the banner does: showing them is what reads them */
-function watch(store: { readonly branchStatuses: unknown }) {
-	stops.push(show(() => store.branchStatuses));
+function watch(stateObject: { readonly branchStatuses: unknown }) {
+	stops.push(show(() => stateObject.branchStatuses));
 }
 
-describe('the branch figures the safety-mode store and the protocol stats share', () => {
+describe('the branch figures the safety-mode state object and the protocol stats share', () => {
 	beforeEach(async () => {
 		vi.clearAllMocks();
 		vi.useFakeTimers();
@@ -71,9 +71,9 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 		vi.useRealTimers();
 	});
 
-	it('are one multicall when both stores ask at once', async () => {
-		const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
-		const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
+	it('are one multicall when both state objects ask at once', async () => {
+		const { protocolStats } = await import('#lib/state/protocol/stats.svelte.js');
+		const { safetyMode } = await import('#lib/state/protocol/safetyMode.svelte.js');
 		answerWith([5n * E18, 6n * E18, 7n * E18]);
 
 		protocolStats.refresh();
@@ -81,15 +81,15 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 		await settled();
 
 		expect(mockReadContracts).toHaveBeenCalledTimes(1);
-		// ...and both stores got what they read
+		// ...and both state objects got what they read
 		expect(protocolStats.stats?.totalDebt).toBe(18n * E18);
 		expect(protocolStats.stats?.totalActiveTroves).toBe(6);
 		expect(safetyMode.getBranchTotals(1)?.totalDebt).toBe(6n * E18);
 	});
 
 	it('are read again by an ask that comes after the first read has landed', async () => {
-		const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
-		const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
+		const { protocolStats } = await import('#lib/state/protocol/stats.svelte.js');
+		const { safetyMode } = await import('#lib/state/protocol/safetyMode.svelte.js');
 		answerWith([5n * E18, 6n * E18, 7n * E18]);
 		watch(safetyMode);
 		await settled();
@@ -103,9 +103,9 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 		expect(protocolStats.stats?.totalDebt).toBe(27n * E18);
 	});
 
-	it('fail for both stores when the one read fails', async () => {
-		const { protocolStats } = await import('#lib/stores/protocol/stats.svelte.js');
-		const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
+	it('fail for both state objects when the one read fails', async () => {
+		const { protocolStats } = await import('#lib/state/protocol/stats.svelte.js');
+		const { safetyMode } = await import('#lib/state/protocol/safetyMode.svelte.js');
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		mockReadContracts.mockRejectedValue(new Error('RPC down'));
 
@@ -120,7 +120,7 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 
 	// A read in progress when a transaction lands began before it
 	it('start over, not join a read in progress, when a transaction changes the branches', async () => {
-		const { safetyMode } = await import('#lib/stores/protocol/safetyMode.svelte.js');
+		const { safetyMode } = await import('#lib/state/protocol/safetyMode.svelte.js');
 		const { invalidate } = await import('#lib/query/invalidation.js');
 		answerWith([5n * E18, 6n * E18, 7n * E18]);
 		watch(safetyMode);

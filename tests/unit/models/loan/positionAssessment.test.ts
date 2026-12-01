@@ -10,7 +10,7 @@ import type { BranchTotals } from '#lib/internals/protocol/rules.js';
 const WAD = 10n ** 18n;
 
 const getBranchTotals = vi.hoisted(() => vi.fn());
-vi.mock('#lib/stores/index.js', () => ({ safetyMode: { getBranchTotals } }));
+vi.mock('#lib/state/index.js', () => ({ safetyMode: { getBranchTotals } }));
 
 const { assessPosition, ccrRestrictionFor, maxLtvLabel } =
 	await import('#lib/models/loan/positionAssessment.js');

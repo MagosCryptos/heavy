@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeDefinition } from '../mocks/flowDefinition.js';
-import type { StoresMock } from '../mocks/storesMock.js';
+import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest, TxReviewItem } from '#lib/transactions/types.js';
 
 /**
@@ -91,7 +91,7 @@ describe('txContext with transactions waiting to be mined', () => {
 			readWaitingTransactionCount
 		}));
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: {
@@ -104,7 +104,7 @@ describe('txContext with transactions waiting to be mined', () => {
 						refreshEthBalance: vi.fn()
 					},
 					waitingTransactions: { refresh: bannerCount }
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 		vi.doMock('#lib/query/poll.js', () => ({
 			poll: (tick: () => void) => {

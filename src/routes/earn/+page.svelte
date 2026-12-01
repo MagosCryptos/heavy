@@ -4,7 +4,7 @@
 	import { Amount } from '#lib/components/display/index.js';
 	import { EarnPositionsError } from '#lib/components/earn/index.js';
 	import { TokenIcon } from '#lib/components/ui/index.js';
-	import { liquityStats, pools as poolsStore, positions, sbold } from '#lib/stores/index.js';
+	import { liquityStats, pools as poolsState, positions, sbold } from '#lib/state/index.js';
 	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/models/facts/deployment.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { formatTvl } from '#lib/utils/format.js';
@@ -50,7 +50,7 @@
 	);
 
 	// Loading state
-	const isLoading = $derived(liquityStats.loading || poolsStore.loading);
+	const isLoading = $derived(liquityStats.loading || poolsState.loading);
 
 	// yBOLD's figures and link, from the stats API
 	const ybold = $derived(liquityStats.stats?.yBOLD ?? null);

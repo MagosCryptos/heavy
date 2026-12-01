@@ -33,7 +33,7 @@ describe('Web3Value', () => {
 		vi.useRealTimers();
 	});
 
-	// The input is a $state `of` reads, as a store's reads the wallet
+	// The input is a $state `of` reads, as a state object's reads the wallet
 	function create<T>(
 		read: (input: number) => Promise<T>,
 		options: Partial<Web3ValueOptions<T>> = {},
@@ -101,10 +101,10 @@ describe('Web3Value', () => {
 		);
 
 		describe('read through a $derived', () => {
-			// As a store keeps a list worked out from a value, with a getter in
+			// As a state object keeps a list worked out from a value, with a getter in
 			// front of it that reads the value
-			function store<T>(value: Web3Value<T>) {
-				class Store {
+			function stateObject<T>(value: Web3Value<T>) {
+				class StateObject {
 					#doubled = $derived(value.current === null ? null : [value.current, value.current]);
 					failure = $derived(value.error?.message ?? null);
 					get bare() {
@@ -115,7 +115,7 @@ describe('Web3Value', () => {
 						return this.#doubled;
 					}
 				}
-				return new Store();
+				return new StateObject();
 			}
 
 			it('is shown by a page that reads a $derived a component made', async () => {
@@ -139,10 +139,10 @@ describe('Web3Value', () => {
 
 			// Svelte can't say whether an effect reads such a $derived or an event
 			// handler does, and a handler's read would show the value for good
-			it("is not shown by a page that reads a $derived no effect owns, a store's field", async () => {
+			it("is not shown by a page that reads a $derived no effect owns, a state object's field", async () => {
 				const read = vi.fn(() => Promise.resolve(7));
 				const { value } = create(read);
-				const fields = store(value);
+				const fields = stateObject(value);
 
 				stops.push(show(() => fields.bare));
 				await tick();
@@ -150,10 +150,10 @@ describe('Web3Value', () => {
 				expect(read).not.toHaveBeenCalled();
 			});
 
-			it("is shown through a store's getter that reads it in front of the $derived", async () => {
+			it("is shown through a state object's getter that reads it in front of the $derived", async () => {
 				const read = vi.fn(() => Promise.resolve(7));
 				const { value } = create(read);
-				const fields = store(value);
+				const fields = stateObject(value);
 
 				stops.push(show(() => fields.doubled));
 				await tick();
@@ -162,10 +162,10 @@ describe('Web3Value', () => {
 				expect(fields.doubled).toEqual([7, 7]);
 			});
 
-			it("is read no more once its page is gone, though an event handler read a store's $derived of it meanwhile", async () => {
+			it("is read no more once its page is gone, though an event handler read a state object's $derived of it meanwhile", async () => {
 				const read = vi.fn(() => Promise.resolve(1));
 				const { value } = create(read, { every: 1000 });
-				const fields = store(value);
+				const fields = stateObject(value);
 				const stop = show(() => fields.doubled);
 				await tick();
 
@@ -204,20 +204,20 @@ describe('Web3Value', () => {
 			});
 		});
 
-		// A page open before the wallet connects: the store's value names no
+		// A page open before the wallet connects: the state object's value names no
 		// key, and the markup that shows it is the first to run when one comes.
 		// It was never read then (the key was followed from a root that Svelte
 		// cut loose as the markup ran again)
 		it('is read for a key that comes after none, when markup alone shows it', async () => {
 			const read = vi.fn((n: number) => Promise.resolve(n * 10));
 			const { value, set } = create(read, {}, null);
-			const store = {
+			const stateObject = {
 				get figure() {
 					return value.current;
 				}
 			};
 			const target = document.createElement('div');
-			const page = mount(ShownInMarkup, { target, props: { store } });
+			const page = mount(ShownInMarkup, { target, props: { stateObject } });
 			stops.push(() => void unmount(page));
 			flushSync();
 			await tick();
@@ -640,7 +640,7 @@ describe('Web3Value', () => {
 			expect(value.current).toBe(2);
 		});
 
-		// Nothing else reads a value with no period again: a store's failure
+		// Nothing else reads a value with no period again: a state object's failure
 		// stood until a Retry was pressed, and a silent one for good
 		it('reads again on its own while it is shown, when it has no period', async () => {
 			const read = vi.fn(() => Promise.resolve(1)).mockRejectedValueOnce(new Error('rpc down'));
@@ -817,7 +817,7 @@ describe('Web3Value', () => {
 		});
 	});
 
-	// What a store read in turn (the initiatives, then their states) and guarded
+	// What a state object read in turn (the initiatives, then their states) and guarded
 	// with a guard of its own: here the second's reader is called with what the first holds
 	describe('a value whose `of` reads another', () => {
 		function chain() {

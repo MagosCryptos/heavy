@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Loan } from '#lib/types/index.js';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
@@ -149,7 +149,7 @@ describe('/loan: which loan it shows', () => {
 		];
 		refreshLive = vi.fn();
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: {
@@ -170,7 +170,7 @@ describe('/loan: which loan it shows', () => {
 						refresh: vi.fn(),
 						getDebtInFront: () => null
 					}
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 
 		readSurplus = vi.fn().mockResolvedValue(0n);
@@ -201,7 +201,7 @@ describe('/loan: which loan it shows', () => {
 		async () => {
 			const refresh = vi.fn();
 			vi.doMock(
-				'#lib/stores/index.js',
+				'#lib/state/index.js',
 				() =>
 					({
 						wallet: {
@@ -222,7 +222,7 @@ describe('/loan: which loan it shows', () => {
 							refresh: vi.fn(),
 							getDebtInFront: () => null
 						}
-					}) satisfies StoresMock
+					}) satisfies StateMock
 			);
 			const target = await mountLayout('');
 
@@ -700,7 +700,7 @@ describe('/loan: loans listed from the chain', () => {
 		vi.resetModules();
 		addTrove = vi.fn().mockResolvedValue({ kind: 'notYours' });
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: { address: ACCOUNT, isConnected: true, onContextChange: () => () => {} },
@@ -720,7 +720,7 @@ describe('/loan: loans listed from the chain', () => {
 						refresh: vi.fn(),
 						getDebtInFront: () => null
 					}
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 	});
 

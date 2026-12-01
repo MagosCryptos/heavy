@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeDefinition } from '../mocks/flowDefinition.js';
-import type { StoresMock } from '../mocks/storesMock.js';
+import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest, TxReviewItem } from '#lib/transactions/types.js';
 
 const TX_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
@@ -48,7 +48,7 @@ describe('txContext review before signing', () => {
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 		}));
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: {
@@ -60,7 +60,7 @@ describe('txContext review before signing', () => {
 						},
 						refreshEthBalance: vi.fn()
 					}
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 	});
 

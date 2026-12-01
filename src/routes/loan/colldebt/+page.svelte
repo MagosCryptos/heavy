@@ -3,7 +3,7 @@
 	import { Amount, RiskBadge, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Tabs, tabPanel, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
-	import { wallet } from '#lib/stores/index.js';
+	import { wallet } from '#lib/state/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import { AdjustLoanForm } from '#lib/models/loan/adjustLoan.svelte.js';
 	import { batchCollateralRatioMessage } from '#lib/models/loan/positionChecks.js';

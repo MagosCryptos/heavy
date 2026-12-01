@@ -4,7 +4,7 @@
 	import { Button, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import StakeStateError from './StakeStateError.svelte';
-	import { wallet, governance } from '#lib/stores/index.js';
+	import { wallet, governance } from '#lib/state/index.js';
 	import {
 		FlowAction,
 		txContext,
@@ -89,7 +89,7 @@
 		return balance + (knownStake !== null && amountBn > knownStake ? knownStake : amountBn);
 	});
 
-	// What unstaking this much does to the votes, from what the stores hold: the
+	// What unstaking this much does to the votes, from what the state objects hold: the
 	// flow decides again from the chain when it runs
 	const voteEffect = $derived(isStake ? 'none' : governance.unstakeVoteEffect(amountBn));
 	const VOTES_NOTE = {

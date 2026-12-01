@@ -1,8 +1,8 @@
 // What the account page shows of the account it is about, which is not
 // necessarily the connected wallet's (?address=). Each section is a value made
-// from the reader the stores use for the connected account (the deposits, the
+// from the reader the state objects use for the connected account (the deposits, the
 // sBOLD position, the staking rewards), called with the account shown: for the
-// connected account they are the stores' own values. Each loads for the
+// connected account they are the state objects' own values. Each loads for the
 // account shown, and shows nothing of another. Create during component
 // initialisation.
 
@@ -52,7 +52,7 @@ export function viewedAccount(account: () => Address | null) {
 		// A re-read keeps the loans listed for the account and reads what the
 		// chain holds of them now: the subgraph is asked once per account
 		loans: new Web3Value({ label: 'load loans', readWith: readLoans, of: shown }),
-		// The positions store's value, for the account shown
+		// The positions state object's value, for the account shown
 		deposits: new Web3Value({
 			label: 'load stability pool deposits',
 			read: readEarnPositions,
@@ -60,7 +60,7 @@ export function viewedAccount(account: () => Address | null) {
 		}),
 		stake: new Web3Value({ label: 'load LQTY stake', read: readStake, of: shown }),
 		rewards: new Web3Value({ label: 'load staking rewards', read: readStakingRewards, of: shown }),
-		// The sBOLD store's value, for the account shown
+		// The sBOLD state object's value, for the account shown
 		sboldPosition: new Web3Value({
 			label: 'load sBOLD deposit',
 			read: getSboldPosition,

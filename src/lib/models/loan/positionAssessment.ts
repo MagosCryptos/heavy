@@ -2,11 +2,11 @@
 // and what the branch's collateral ratio lets it do. The loan forms (borrow,
 // multiply, and the loan pages that change collateral, debt or leverage) each
 // worked these out from the rules themselves; they share this instead. Plain
-// functions, called inside a `$derived`, so what they read from the stores is
+// functions, called inside a `$derived`, so what they read from the state objects is
 // tracked.
 
 import type { BranchId } from '#lib/types/index.js';
-import { safetyMode } from '#lib/stores/index.js';
+import { safetyMode } from '#lib/state/index.js';
 import {
 	ccrRestriction,
 	getBranchMCR,
@@ -51,7 +51,7 @@ export function assessPosition(position: {
 
 /**
  * Why BorrowerOperations would refuse the operation for the branch's collateral
- * ratio (`ccrRestriction`), judged against the totals the safety-mode store
+ * ratio (`ccrRestriction`), judged against the totals the safety-mode state object
  * last read; null when it wouldn't, or while they are unknown.
  */
 export function ccrRestrictionFor(

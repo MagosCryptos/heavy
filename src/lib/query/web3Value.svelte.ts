@@ -7,7 +7,7 @@
 // While an effect reads it (a page's template, a component's $derived a page
 // shows), it is read as it comes to be shown, for each new arguments, once a
 // block, after a failure and after a transaction. Nothing asks it to: a page
-// that shows it reads it, and one that doesn't reads nothing. A store's value
+// that shows it reads it, and one that doesn't reads nothing. A state object's value
 // is one, and so is a component's (a balance, a fee preview, a quote).
 
 import { untrack } from 'svelte';
@@ -131,7 +131,7 @@ export interface Web3ValueOptions<T, Args extends readonly unknown[] = readonly 
 }
 
 /**
- * Make it anywhere: as a store's field, where it lives for the page and reads
+ * Make it anywhere: as a state object's field, where it lives for the page and reads
  * only while a page shows it, or in a component or a model of one, where it
  * is read for what the component holds.
  *
@@ -302,11 +302,11 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 	// Counts the effect that is reading it: the first starts the showing, and
 	// the last to go ends it. What counts is an effect (a page's template, an
 	// $effect) and a $derived a component made, which goes with the component.
-	// A $derived no effect owns, a store's field, counts for nothing: Svelte
+	// A $derived no effect owns, a state object's field, counts for nothing: Svelte
 	// can't say whether an effect reads it or an event handler does, and its
 	// own `createSubscriber` counts both, the handler's for good, so a value
 	// read so once would be read ever after. An `$effect` can't be made in
-	// one, which is how this tells; a store hands its pages getters, and puts
+	// one, which is how this tells; a state object hands its pages getters, and puts
 	// one that reads the value in front of a $derived it needs
 	// (`get rows() { void this.#list.current; return this.#rows; }`).
 	//

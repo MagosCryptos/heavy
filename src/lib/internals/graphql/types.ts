@@ -56,7 +56,7 @@ export interface TrovesByAccountResponse {
  * The branch a subgraph trove is on. Throws for one this deployment has no
  * branch for: the subgraph is configured for the deployment, so that is a
  * wrong subgraph, and nothing can be done with such a loan (there are no
- * contracts for it). The troves stores drop those rows as they arrive
+ * contracts for it). The troves state objects drop those rows as they arrive
  * (knownBranchTroves).
  */
 export function troveBranch(trove: Trove): BranchId {

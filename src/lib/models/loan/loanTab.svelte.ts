@@ -3,7 +3,7 @@
 // loan, the trove behind it, the price, and the flags the tabs gate on. Create
 // the model that extends it while the page initialises.
 
-import { prices } from '#lib/stores/index.js';
+import { prices } from '#lib/state/index.js';
 import type { CollateralSymbol } from '#lib/types/index.js';
 import type { LoanScope } from './loanView.js';
 

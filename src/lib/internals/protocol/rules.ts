@@ -1,5 +1,5 @@
 // The protocol's rules and maths as pure functions: what a page may call while
-// it renders, and what a reader, a store or a flow decides with. They read
+// it renders, and what a reader, a state object or a flow decides with. They read
 // nothing and keep nothing (tests/unit/architecture/protocol.test.ts).
 
 import { isAddressEqual, zeroAddress } from 'viem';
@@ -170,7 +170,7 @@ export function applySlippage(amount: bigint, slippage: number, increase: boolea
 /** LiquityMath._computeCR's ratio for zero debt */
 const MAX_CR = 2n ** 256n - 1n;
 
-/** A branch's totals, as the safety-mode store last read them */
+/** A branch's totals, as the safety-mode state object last read them */
 export interface BranchTotals {
 	/** TroveManager.getEntireBranchColl */
 	totalColl: bigint;
@@ -1282,10 +1282,10 @@ export function calculateUnstakingStrategy(
 /**
  * What unstaking `amount` does to the account's votes, for the form to say
  * before it is sent. The same decision the unstake step makes, from what the
- * stores already hold: 'none' when no vote is touched, 'reset' when every vote is cleared,
- * 'recast' when they are cleared and cast again on the initiatives still open
- * (scaled to what remains), and 'unknown' when the initiatives' states haven't
- * loaded, so the answer could be either.
+ * state objects already hold: 'none' when no vote is touched, 'reset' when
+ * every vote is cleared, 'recast' when they are cleared and cast again on the
+ * initiatives still open (scaled to what remains), and 'unknown' when the
+ * initiatives' states haven't loaded, so the answer could be either.
  */
 export function unstakeVoteEffect(
 	userState: GovernanceUserState,

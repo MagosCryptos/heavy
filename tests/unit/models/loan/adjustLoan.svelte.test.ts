@@ -15,7 +15,7 @@ const wallet = vi.hoisted(() => ({
 	address: '0x1111111111111111111111111111111111111111'
 }));
 
-vi.mock('#lib/stores/index.js', () => ({
+vi.mock('#lib/state/index.js', () => ({
 	wallet,
 	prices: { getPrice: () => 2000, getRawPrice: () => 2000n * 10n ** 18n },
 	safetyMode: { getBranchTotals: () => null }

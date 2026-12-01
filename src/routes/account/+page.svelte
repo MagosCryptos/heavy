@@ -6,7 +6,7 @@
 	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { PositionCard, TokenAmount } from '#lib/components/display/index.js';
 	import { Alert, Button, Input, LoadingSpinner, TokenIcon } from '#lib/components/ui/index.js';
-	import { wallet, prices, liquityStats, governance } from '#lib/stores/index.js';
+	import { wallet, prices, liquityStats, governance } from '#lib/state/index.js';
 	import {
 		txContext,
 		claimCollateralSurplusFlow,
@@ -21,7 +21,7 @@
 
 	// ?address= (or upstream's ?a=) names the account to show; without it,
 	// the connected wallet's. Everything here is read for that account
-	// directly, not through the stores: they hold the connected account's
+	// directly, not through the state objects: they hold the connected account's
 	// data, which the loan page acts on and a wallet switch clears.
 	const addressParam = $derived(
 		(page.url.searchParams.get('address') ?? page.url.searchParams.get('a'))?.trim() ?? null

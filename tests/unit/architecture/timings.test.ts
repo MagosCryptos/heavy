@@ -6,7 +6,7 @@ import { sources } from './sources.js';
  * How often a value is read again, how long a request gets, when a failure is
  * tried again and how long typing must pause are the constants of
  * `src/lib/utils/timing.ts`. They had grown into twelve values in about 25
- * places, written one at a time: the root layout passed 30000 to a store
+ * places, written one at a time: the root layout passed 30000 to a state object
  * whose default was 30000, the Safe client had its own copy of the request
  * timeout, and 30 s, the period of four reads, is no number of blocks. A
  * value with a reason of its own is a named constant where it is used; a

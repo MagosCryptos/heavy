@@ -40,14 +40,14 @@ describe('outsideTheLayer (the scan itself)', () => {
 			"import { BLOCK_TIME_MS } from '#lib/utils/timing.js';",
 			"import { page } from '$app/state';",
 			"import { request } from 'graphql-request';",
-			"import { wallet } from '../stores/index.js';",
+			"import { wallet } from '../state/index.js';",
 			"import { sveltekit } from 'svelte-kit';"
 		].join('\n');
 		expect(outsideTheLayer(source)).toEqual([
 			'#lib/utils/timing.js',
 			'$app/state',
 			'graphql-request',
-			'../stores/index.js',
+			'../state/index.js',
 			'svelte-kit'
 		]);
 	});

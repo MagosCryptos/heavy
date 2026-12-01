@@ -145,7 +145,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 	});
 
 	it('resets a registered:false initiative with a non-zero allocation (display filtering must never leak into the reset path)', async () => {
-		// The store may hide unregistered initiatives from the UI, but the
+		// The state object may hide unregistered initiatives from the UI, but the
 		// reset-candidate union must keep including them or allocateLQTY
 		// reverts on-chain — the exact bug fixed in the drift window
 		mockSubgraph({ globalInitiatives: [INIT_A, INIT_B], unregisteredInitiatives: [INIT_B] });

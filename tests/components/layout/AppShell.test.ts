@@ -1,14 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, unmount, createRawSnippet, flushSync } from 'svelte';
 import AppShell from '#lib/components/layout/AppShell.svelte';
-import { subgraphHealth, rpcHealth, chainHead } from '#lib/stores/index.js';
+import { subgraphHealth, rpcHealth, chainHead } from '#lib/state/index.js';
 import { txContext } from '#lib/transactions/context.svelte.js';
-import {
-	holdPrices,
-	holdSafetyMode,
-	holdShellStores,
-	holdShutdown
-} from '../../mocks/heldStores.js';
+import { holdPrices, holdSafetyMode, holdShellState, holdShutdown } from '../../mocks/heldState.js';
 
 // The socket the footer's block number comes from: a test pushes the heads
 const heads = vi.hoisted(() => ({
@@ -27,16 +22,16 @@ vi.mock('#lib/internals/web3/index.js', async (importOriginal) => ({
 
 const mainContent = createRawSnippet(() => ({ render: () => '<span>Main content</span>' }));
 
-function resetBannerStores() {
+function resetBannerState() {
 	// The shell's banners show these on every page: held, they are not read
-	holdShellStores();
+	holdShellState();
 	subgraphHealth.isDown = false;
 	rpcHealth.isDown = false;
 }
 
 describe('AppShell', () => {
-	beforeEach(resetBannerStores);
-	afterEach(resetBannerStores);
+	beforeEach(resetBannerState);
+	afterEach(resetBannerState);
 
 	it('renders the page between the top bar and the bottom bar', () => {
 		const target = document.createElement('div');
@@ -95,7 +90,7 @@ describe('AppShell', () => {
 		});
 	});
 
-	// Pushed over the RPC's WebSocket (stores/chainHead)
+	// Pushed over the RPC's WebSocket (state/chainHead)
 	describe('the footer’s block number', () => {
 		it('shows the latest block, linked to its page on the explorer', () => {
 			const stop = chainHead.start();
@@ -125,7 +120,7 @@ describe('AppShell', () => {
 		});
 	});
 
-	it('renders no banners when all stores are inactive', () => {
+	it('renders no banners when all state objects are inactive', () => {
 		const target = document.createElement('div');
 		const component = mount(AppShell, {
 			target,
@@ -258,19 +253,19 @@ describe('AppShell', () => {
 describe('AppShell: data sources', () => {
 	afterEach(() => {
 		localStorage.clear();
-		resetBannerStores();
+		resetBannerState();
 		vi.resetModules();
 	});
 
-	// Each import after a reset, so the store reads the stored overrides
+	// Each import after a reset, so the state object reads the stored overrides
 	// afresh and shares the shell's Svelte runtime
 	async function mountFresh() {
 		vi.resetModules();
 		const svelte = await import('svelte');
 		const Shell = (await import('#lib/components/layout/AppShell.svelte')).default;
-		const stores = await import('#lib/stores/index.js');
-		// Held in the cache these fresh modules share, or the banners' stores read
-		(await import('../../mocks/heldStores.js')).holdShellStores();
+		const state = await import('#lib/state/index.js');
+		// Held in the cache these fresh modules share, or the banners' state objects read
+		(await import('../../mocks/heldState.js')).holdShellState();
 		const target = document.createElement('div');
 		document.body.appendChild(target);
 		const component = svelte.mount(Shell, {
@@ -280,7 +275,7 @@ describe('AppShell: data sources', () => {
 		svelte.flushSync();
 		return {
 			target,
-			stores,
+			state,
 			flushSync: svelte.flushSync,
 			unmount: () => {
 				svelte.unmount(component);
@@ -330,8 +325,8 @@ describe('AppShell: data sources', () => {
 
 	// Upstream offers it there; Heavy's banner had only a TODO
 	it('opens the modal from the RPC banner', async () => {
-		const { target, stores, flushSync, unmount } = await mountFresh();
-		stores.rpcHealth.isDown = true;
+		const { target, state, flushSync, unmount } = await mountFresh();
+		state.rpcHealth.isDown = true;
 		flushSync();
 
 		const button = [...target.querySelectorAll<HTMLButtonElement>('.info-banner button')].find(
@@ -341,7 +336,7 @@ describe('AppShell: data sources', () => {
 		flushSync();
 
 		expect(dialog(target)).toBeDefined();
-		stores.rpcHealth.isDown = false;
+		state.rpcHealth.isDown = false;
 		unmount();
 	});
 });

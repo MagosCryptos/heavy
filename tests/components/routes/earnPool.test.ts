@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { EarnPosition } from '#lib/types/index.js';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
@@ -20,7 +20,7 @@ let mockReadBoldBalance: ReturnType<typeof vi.fn>;
 let poolParam: string;
 let earnPositions: EarnPosition[];
 let earnError: Error | null;
-// What the pools store says a change leaves (its arithmetic is in pools-store.test.ts)
+// What the pools state object says a change leaves (its arithmetic is in pools-state.test.ts)
 let mockPreviewChange: ReturnType<typeof vi.fn>;
 let cleanup: (() => void) | null = null;
 
@@ -98,7 +98,7 @@ beforeEach(() => {
 	vi.doMock('$app/navigation', () => ({ goto: mockGoto }));
 
 	vi.doMock(
-		'#lib/stores/index.js',
+		'#lib/state/index.js',
 		() =>
 			({
 				wallet: {
@@ -119,7 +119,7 @@ beforeEach(() => {
 				},
 				liquityStats: { getSpApy: () => null },
 				pools: { previewChange: mockPreviewChange }
-			}) satisfies StoresMock
+			}) satisfies StateMock
 	);
 
 	vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
@@ -422,7 +422,7 @@ describe('earn pool page: claim and compound', () => {
 			// The claim pays the BOLD yield into the wallet. Only the deposit tab
 			// shows the balance: it is read again as that tab comes back, however
 			// lately it was read before the claim (the deposit is the positions
-			// store's, positions-store.test.ts)
+			// state object's, positions-state.test.ts)
 			const reads = mockReadBoldBalance.mock.calls.length;
 			await landFlow(mockStartFlow.mock.calls[0]);
 			await settle();
@@ -609,7 +609,7 @@ describe('earn pool page: before → after', () => {
 	}
 
 	it(
-		'shows what the pools store says a deposit leaves, for the amount typed',
+		'shows what the pools state object says a deposit leaves, for the amount typed',
 		async () => {
 			earnPositions = [position({ deposit: 1000n * WAD })];
 			const target = await mountPage();

@@ -1,0 +1,83 @@
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+
+// What the state object gives the layer: the build's socket, three blocks of silence,
+// and its label. How a subscription fails, retries and stops is the layer's
+// (tests/unit/query/subscription.svelte.test.ts).
+
+interface Watch {
+	url: string;
+	onHead: (blockNumber: bigint) => void;
+	stop: Mock;
+}
+let watches: Watch[] = [];
+
+vi.mock('#lib/internals/web3/index.js', () => ({
+	watchHeads: (url: string, onHead: Watch['onHead']) => {
+		const watch = { url, onHead, stop: vi.fn() };
+		watches.push(watch);
+		return watch.stop;
+	}
+}));
+
+async function importChainHead() {
+	const { chainHead } = await import('#lib/state/sources/chainHead.svelte.js');
+	return chainHead;
+}
+
+describe('the chain head state object', () => {
+	let logged: Mock;
+
+	beforeEach(() => {
+		vi.resetModules();
+		vi.useFakeTimers();
+		watches = [];
+		logged = vi.spyOn(console, 'error').mockImplementation(() => {}) as unknown as Mock;
+	});
+
+	afterEach(() => {
+		vi.doUnmock('#lib/internals/web3/env.js');
+		vi.useRealTimers();
+		vi.restoreAllMocks();
+	});
+
+	it("shows each block the build's socket pushes, and nothing before the first", async () => {
+		const chainHead = await importChainHead();
+		const stop = chainHead.start();
+
+		expect(watches.map((w) => w.url)).toEqual(['wss://ethereum-rpc.publicnode.com']);
+		expect(chainHead.blockNumber).toBe(null);
+		watches[0]!.onHead(100n);
+		expect(chainHead.blockNumber).toBe(100n);
+
+		stop();
+		expect(chainHead.blockNumber).toBe(null);
+	});
+
+	it('subscribes to nothing when the build has no socket', async () => {
+		vi.doMock('#lib/internals/web3/env.js', () => ({ CHAIN_WS_URL: '' }));
+		const chainHead = await importChainHead();
+		const stop = chainHead.start();
+
+		await vi.advanceTimersByTimeAsync(10 * BLOCK_TIME_MS);
+		expect(watches).toEqual([]);
+		expect(chainHead.blockNumber).toBe(null);
+
+		stop();
+	});
+
+	it('gives up on a socket that has pushed nothing for three blocks, as following the chain head', async () => {
+		const chainHead = await importChainHead();
+		const stop = chainHead.start();
+		watches[0]!.onHead(100n);
+
+		await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS - 1);
+		expect(watches[0]!.stop).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(watches[0]!.stop).toHaveBeenCalledTimes(1);
+		expect(chainHead.blockNumber).toBe(null);
+		expect(logged.mock.calls[0]?.[0]).toBe('Failed to follow the chain head:');
+
+		stop();
+	});
+});

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { Icon, InfoBanner } from '#lib/components/ui/index.js';
-	import { wallet, legacy } from '#lib/stores/index.js';
+	import { wallet, legacy } from '#lib/state/index.js';
 
 	// The account's V2-Legacy positions are read as this shows them, when a
 	// wallet connects or switches (upstream LegacyPositionsBanner)

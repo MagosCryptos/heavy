@@ -3,7 +3,7 @@
 // chain below (or `sharedRequest`), each answered by the call for a block, so
 // whoever calls it within the block holds one answer. A Web3Value is made
 // from a reader and what it is called with, names no key, and reads itself
-// while something shows it (a store's value, and a component's: a balance, a
+// while something shows it (a state object's value, and a component's: a balance, a
 // fee preview, a quote): once a block on one beat (`everyBlock`) and after
 // any transaction (`invalidate`), unless it says otherwise. A
 // Web3Subscription is a value pushed (the chain head). Everything outside

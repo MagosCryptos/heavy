@@ -1,5 +1,5 @@
 // What the loan page reads from the chain about the loan on screen, apart from
-// the troves store: the collateral a liquidation left for the account, and
+// the troves state object: the collateral a liquidation left for the account, and
 // whether the leverage zapper can act on the trove. Create during component
 // initialisation.
 

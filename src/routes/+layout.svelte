@@ -3,7 +3,7 @@
 	import { AppShell, FramedNotice } from '#lib/components/layout/index.js';
 	import { onMount } from 'svelte';
 	import { isFramed } from '#lib/utils/frame.js';
-	import { wallet, rpcHealth, chainHead, dataSources, governance } from '#lib/stores/index.js';
+	import { wallet, rpcHealth, chainHead, dataSources, governance } from '#lib/state/index.js';
 	import { configure } from '#lib/query/index.js';
 	import { QUERY_TIMINGS } from '#lib/utils/timing.js';
 

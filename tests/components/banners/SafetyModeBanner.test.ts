@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount, unmount } from 'svelte';
 import SafetyModeBanner from '#lib/components/banners/SafetyModeBanner.svelte';
-import { holdSafetyMode, holdShutdown } from '../../mocks/heldStores.js';
+import { holdSafetyMode, holdShutdown } from '../../mocks/heldState.js';
 
 function safetyStatus(branchId: 0 | 1 | 2, symbol: 'ETH' | 'WSTETH' | 'RETH') {
 	const totals = { totalColl: 14n, totalDebt: 10n, price: 10n ** 18n, ccr: 15n * 10n ** 17n };

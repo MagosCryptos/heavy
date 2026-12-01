@@ -3,7 +3,7 @@
 	import { Amount, RiskBadge, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
-	import { wallet } from '#lib/stores/index.js';
+	import { wallet } from '#lib/state/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import { txContext, FlowAction, updateLeverageFlow } from '#lib/transactions/index.js';
 	import { LeverageChangeForm } from '#lib/models/loan/leverageChange.svelte.js';

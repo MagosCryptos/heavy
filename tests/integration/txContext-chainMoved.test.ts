@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { StoresMock } from '../mocks/storesMock.js';
+import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/transactions/types.js';
 
 /**
@@ -29,7 +29,7 @@ describe('txContext and what the chain answered before the flow', () => {
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 		}));
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: {
@@ -38,7 +38,7 @@ describe('txContext and what the chain answered before the flow', () => {
 						onContextChange: () => () => {},
 						refreshEthBalance: vi.fn()
 					}
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 	});
 

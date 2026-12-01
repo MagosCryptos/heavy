@@ -15,7 +15,7 @@ export const variables = defineEnvVars({
 	PUBLIC_CHAIN_ID: { public: true, static: true },
 	PUBLIC_CHAIN_NAME: { public: true, static: true },
 	PUBLIC_CHAIN_RPC_URL: { public: true, static: true },
-	// The RPC's WebSocket, which pushes each new block (stores/chainHead).
+	// The RPC's WebSocket, which pushes each new block (state/chainHead).
 	// Optional: unset, no subscription is made and no block number is shown
 	PUBLIC_CHAIN_WS_URL: {
 		public: true,

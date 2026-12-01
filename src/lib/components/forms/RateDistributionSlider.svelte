@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { parseRatePercent, toFloat } from '#lib/utils/decimal.js';
-	import { protocolStats } from '#lib/stores/index.js';
+	import { protocolStats } from '#lib/state/index.js';
 	import type { BranchId } from '#lib/types/index.js';
 
 	interface Props {

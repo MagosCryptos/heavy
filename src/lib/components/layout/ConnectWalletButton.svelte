@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { wallet } from '#lib/stores/index.js';
+	import { wallet } from '#lib/state/index.js';
 	import { Button } from '#lib/components/ui/index.js';
 
 	// Stands where a form's submit button goes until a wallet is connected

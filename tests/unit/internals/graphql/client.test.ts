@@ -58,15 +58,15 @@ describe('graphQuery', () => {
 });
 
 /**
- * What the health store shows after the client's queries: the subgraph-down
- * banner reads it. The client and the store are separate modules, and either
+ * What the health state object shows after the client's queries: the subgraph-down
+ * banner reads it. The client and the state object are separate modules, and either
  * may load first (a route that queries on mount, or the layout that imports
- * the stores), so both orders are covered.
+ * the state objects), so both orders are covered.
  */
 
 async function loadHealth(
 	request: () => Promise<unknown>,
-	order: 'client first' | 'store first' = 'store first',
+	order: 'client first' | 'state object first' = 'state object first',
 	subgraphUrl?: string
 ) {
 	vi.resetModules();
@@ -81,13 +81,13 @@ async function loadHealth(
 			PUBLIC_SUBGRAPH_URL: subgraphUrl
 		}));
 	}
-	if (order === 'store first') await import('#lib/stores/sources/subgraphHealth.svelte.js');
+	if (order === 'state object first') await import('#lib/state/sources/subgraphHealth.svelte.js');
 	const { graphQuery } = await import('#lib/internals/graphql/client.js');
-	const { subgraphHealth } = await import('#lib/stores/sources/subgraphHealth.svelte.js');
+	const { subgraphHealth } = await import('#lib/state/sources/subgraphHealth.svelte.js');
 	return { graphQuery, subgraphHealth };
 }
 
-describe.each(['store first', 'client first'] as const)('subgraph health (%s)', (order) => {
+describe.each(['state object first', 'client first'] as const)('subgraph health (%s)', (order) => {
 	afterEach(() => {
 		vi.doUnmock('$app/env/public');
 	});

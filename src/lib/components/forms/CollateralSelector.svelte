@@ -2,7 +2,7 @@
 	import { tick } from 'svelte';
 	import TokenIcon from '../ui/TokenIcon.svelte';
 	import Icon from '../ui/Icon.svelte';
-	import { liquityStats } from '#lib/stores/index.js';
+	import { liquityStats } from '#lib/state/index.js';
 	import { findBranch } from '#lib/models/facts/deployment.js';
 	import { maxLtvLabel } from '#lib/models/loan/positionAssessment.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';

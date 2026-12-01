@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { settled } from '../mocks/settled.js';
 
 /**
- * What the stores hold for one account, across a switch or a disconnect.
+ * What the state objects hold for one account, across a switch or a disconnect.
  * Nothing cleared the governance state, and the earn pages read on mount
  * only, so /stake and /earn kept showing the previous account's stake and
  * deposits.
@@ -96,13 +96,13 @@ function switchTo(address: `0x${string}` | undefined) {
 const A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as const;
 const B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
 
-async function loadStoresFor(address: `0x${string}`) {
-	const stores = await import('#lib/stores/index.js');
-	await stores.wallet.start();
+async function loadStateFor(address: `0x${string}`) {
+	const state = await import('#lib/state/index.js');
+	await state.wallet.start();
 	switchTo(address);
 	// A page shows the account's stake, which is what reads it
 	const { show } = await import('#lib/query/testing.svelte.js');
-	const stopShowing = show(() => stores.governance.userState);
+	const stopShowing = show(() => state.governance.userState);
 	const stop = stopShowing;
 
 	// A's data, as the pages would have loaded it
@@ -115,16 +115,16 @@ async function loadStoresFor(address: `0x${string}`) {
 		stakedOffset: 0n,
 		allocations: []
 	});
-	stores.governance.refreshUserState();
+	state.governance.refreshUserState();
 	await settled();
 	await settled();
 	readEarnPositions.mockResolvedValue([
 		{ branchId: 0, symbol: 'ETH', deposit: 5n, initialDeposit: 5n, collGain: 0n, yieldGain: 0n }
 	]);
-	stores.positions.refresh();
+	state.positions.refresh();
 	await settled();
 	getSboldPosition.mockResolvedValue({ sboldBalance: 7n, boldValue: 7n });
-	stores.sbold.refresh();
+	state.sbold.refresh();
 	await settled();
 	readLegacyPositions.mockResolvedValue({
 		branches: [],
@@ -133,23 +133,23 @@ async function loadStoresFor(address: `0x${string}`) {
 		stake: { staked: 5n, allocated: 0n, votedInitiatives: [], allocationsKnown: true },
 		boldBalance: 0n
 	});
-	stores.legacy.refresh();
+	state.legacy.refresh();
 	await settled();
 	// A read of the deposits is under way
 	readEarnPositions.mockReturnValue(new Promise(() => {}));
-	stores.positions.refresh();
-	stores.troves.refresh();
+	state.positions.refresh();
+	state.troves.refresh();
 	// Everything is A's, so a test that sees it gone saw it dropped
-	expect(stores.positions.earnPositions).toHaveLength(1);
+	expect(state.positions.earnPositions).toHaveLength(1);
 	// Read again, with A's deposits on screen: not a spinner's loading, but
 	// it would be one once they were dropped, if the read outlived them
 	expect(readEarnPositions).toHaveBeenCalledTimes(2);
-	expect(stores.positions.earnLoading).toBe(false);
-	expect(stores.troves.loading).toBe(true);
-	expect(stores.governance.userState?.stakedLQTY).toBe(900n);
-	expect(stores.sbold.position).not.toBe(null);
-	expect(stores.legacy.positions).not.toBe(null);
-	return { ...stores, stop };
+	expect(state.positions.earnLoading).toBe(false);
+	expect(state.troves.loading).toBe(true);
+	expect(state.governance.userState?.stakedLQTY).toBe(900n);
+	expect(state.sbold.position).not.toBe(null);
+	expect(state.legacy.positions).not.toBe(null);
+	return { ...state, stop };
 }
 
 describe('account data across a wallet change', () => {
@@ -160,7 +160,7 @@ describe('account data across a wallet change', () => {
 	});
 
 	it("drops the previous account's stake, deposits and loans on a switch", async () => {
-		const { governance, positions, sbold, troves, legacy, stop } = await loadStoresFor(A);
+		const { governance, positions, sbold, troves, legacy, stop } = await loadStateFor(A);
 
 		switchTo(B);
 
@@ -173,7 +173,7 @@ describe('account data across a wallet change', () => {
 	});
 
 	it('drops them on a disconnect, and leaves no spinner behind', async () => {
-		const { governance, positions, troves, stop } = await loadStoresFor(A);
+		const { governance, positions, troves, stop } = await loadStateFor(A);
 
 		switchTo(undefined);
 
@@ -185,7 +185,7 @@ describe('account data across a wallet change', () => {
 	});
 
 	it('keeps them on a network switch', async () => {
-		const { governance, positions, stop } = await loadStoresFor(A);
+		const { governance, positions, stop } = await loadStateFor(A);
 
 		account.current = { ...account.current, chainId: 137 };
 		accountCallbacks.forEach((cb) => cb(account.current));

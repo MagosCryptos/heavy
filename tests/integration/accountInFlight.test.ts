@@ -3,7 +3,7 @@ import { settled } from '../mocks/settled.js';
 
 /**
  * An account's reads still in flight when the wallet disconnects or
- * switches: their answers arrive after the stores were cleared, and must
+ * switches: their answers arrive after the state objects were cleared, and must
  * not put the old account's loans, deposits, stake, sBOLD or V2-Legacy
  * positions back (accountData.test.ts covers data already loaded).
  */
@@ -178,36 +178,36 @@ const A_ANSWERS: Record<string, unknown> = {
 };
 
 async function startReadsFor(address: `0x${string}`) {
-	const stores = await import('#lib/stores/index.js');
-	await stores.wallet.start();
+	const state = await import('#lib/state/index.js');
+	await state.wallet.start();
 	switchTo(address);
 	// A page shows the account's stake and loans, which is what reads them:
 	// the stake once the initiatives it is asked about are listed, the loans'
 	// live figures once they are
 	const { show } = await import('#lib/query/testing.svelte.js');
-	const stopShowing = show(() => [stores.governance.userState, stores.troves.troves]);
+	const stopShowing = show(() => [state.governance.userState, state.troves.troves]);
 	const stop = stopShowing;
 
-	stores.troves.refresh();
-	stores.positions.refresh();
-	stores.sbold.refresh();
-	stores.legacy.refresh();
+	state.troves.refresh();
+	state.positions.refresh();
+	state.sbold.refresh();
+	state.legacy.refresh();
 	await settled();
 	await settled();
-	return { ...stores, stop };
+	return { ...state, stop };
 }
 
-type Stores = Awaited<ReturnType<typeof startReadsFor>>;
+type State = Awaited<ReturnType<typeof startReadsFor>>;
 
-function expectNothingOfA(stores: Stores) {
-	expect(stores.troves.troves).toEqual([]);
-	expect(stores.troves.reads).toEqual({});
-	expect(stores.positions.earnPositions).toEqual([]);
-	expect(stores.positions.earnLoading).toBe(false);
-	expect(stores.sbold.position).toBe(null);
-	expect(stores.governance.userState).toBe(null);
-	expect(stores.legacy.positions).toBe(null);
-	expect(stores.legacy.loading).toBe(false);
+function expectNothingOfA(state: State) {
+	expect(state.troves.troves).toEqual([]);
+	expect(state.troves.reads).toEqual({});
+	expect(state.positions.earnPositions).toEqual([]);
+	expect(state.positions.earnLoading).toBe(false);
+	expect(state.sbold.position).toBe(null);
+	expect(state.governance.userState).toBe(null);
+	expect(state.legacy.positions).toBe(null);
+	expect(state.legacy.loading).toBe(false);
 }
 
 describe("an account's reads that land after it's gone", () => {
@@ -219,7 +219,7 @@ describe("an account's reads that land after it's gone", () => {
 	});
 
 	it('put nothing back after a disconnect', async () => {
-		const stores = await startReadsFor(A);
+		const state = await startReadsFor(A);
 		expect(Object.keys(held).sort()).toEqual(
 			['earn', 'governance', 'legacy', 'sbold', 'subgraph'].sort()
 		);
@@ -228,47 +228,47 @@ describe("an account's reads that land after it's gone", () => {
 		for (const name of Object.keys(held)) held[name]!.resolve(A_ANSWERS[name]);
 		await settled();
 
-		expectNothingOfA(stores);
-		expect(stores.troves.loading).toBe(false);
+		expectNothingOfA(state);
+		expect(state.troves.loading).toBe(false);
 		// Nothing went on to read A's loans on the chain
 		expect(held.live).toBeUndefined();
-		stores.stop();
+		state.stop();
 	});
 
 	it('put nothing back after a switch to another account', async () => {
-		const stores = await startReadsFor(A);
+		const state = await startReadsFor(A);
 
 		switchTo(B);
 		for (const name of Object.keys(held)) held[name]!.resolve(A_ANSWERS[name]);
 		await settled();
 
-		expectNothingOfA(stores);
+		expectNothingOfA(state);
 		// The page shows B's loans now, and what answered was asked for A
-		expect(stores.troves.loading).toBe(true);
-		stores.stop();
+		expect(state.troves.loading).toBe(true);
+		state.stop();
 	});
 
 	// The subgraph answered for A before the switch; the chain's figures for
 	// A's loan arrive after it
 	it("drop A's live figures that land after the switch", async () => {
-		const stores = await startReadsFor(A);
+		const state = await startReadsFor(A);
 		held.subgraph!.resolve(A_ANSWERS.subgraph);
 		await settled();
-		expect(stores.troves.troves).toHaveLength(1);
+		expect(state.troves.troves).toHaveLength(1);
 		expect(held.live).toBeDefined();
 
 		switchTo(B);
 		held.live!.resolve(A_ANSWERS.live);
 		await settled();
 
-		expect(stores.troves.troves).toEqual([]);
-		expect(stores.troves.reads).toEqual({});
-		stores.stop();
+		expect(state.troves.troves).toEqual([]);
+		expect(state.troves.reads).toEqual({});
+		state.stop();
 	});
 
 	// With the subgraph down, the troves come from the chain listing instead
 	it("drop A's chain listing that lands after a disconnect", async () => {
-		const stores = await startReadsFor(A);
+		const state = await startReadsFor(A);
 		held.subgraph!.reject(new Error('subgraph down'));
 		await settled();
 		expect(held.chain).toBeDefined();
@@ -279,10 +279,10 @@ describe("an account's reads that land after it's gone", () => {
 		if (held.live) held.live.resolve(A_ANSWERS.live);
 		await settled();
 
-		expect(stores.troves.troves).toEqual([]);
-		expect(stores.troves.source).toBe('subgraph');
-		expect(stores.troves.error).toBe(null);
-		expect(stores.troves.loading).toBe(false);
-		stores.stop();
+		expect(state.troves.troves).toEqual([]);
+		expect(state.troves.source).toBe('subgraph');
+		expect(state.troves.error).toBe(null);
+		expect(state.troves.loading).toBe(false);
+		state.stop();
 	});
 });

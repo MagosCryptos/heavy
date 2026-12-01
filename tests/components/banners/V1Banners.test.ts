@@ -39,7 +39,7 @@ beforeEach(async () => {
 	wallet = createReactiveWallet(ACCOUNT);
 	readV1Stake = vi.fn<(account: string) => Promise<bigint>>().mockResolvedValue(0n);
 	readV1StabilityPoolLqtyGain = vi.fn<(account: string) => Promise<bigint>>().mockResolvedValue(0n);
-	vi.doMock('#lib/stores/index.js', () => ({ wallet }));
+	vi.doMock('#lib/state/index.js', () => ({ wallet }));
 	vi.doMock('#lib/internals/legacy/v1.js', async (importOriginal) => ({
 		...(await importOriginal<typeof import('#lib/internals/legacy/v1.js')>()),
 		readV1Stake: (account: string) => readV1Stake(account),

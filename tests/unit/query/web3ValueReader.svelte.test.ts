@@ -33,7 +33,7 @@ describe('a Web3Value made from a reader', () => {
 		stops.push(show(() => value.current));
 	}
 
-	// The account is a $state `of` reads, as a store's reads the wallet
+	// The account is a $state `of` reads, as a state object's reads the wallet
 	function forAccount<T>(
 		read: (account: string, scale: bigint) => Promise<T>,
 		options: { every?: number; invalidatedBy?: 'legacy' | readonly ('loans' | 'stake')[] } = {}

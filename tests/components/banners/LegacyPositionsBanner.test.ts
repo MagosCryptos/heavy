@@ -30,7 +30,7 @@ beforeEach(async () => {
 	const { createReactiveWallet } = await import('../../mocks/reactiveWallet.svelte.js');
 	wallet = createReactiveWallet(A);
 	legacy = { hasAny: false };
-	vi.doMock('#lib/stores/index.js', () => ({ wallet, legacy }));
+	vi.doMock('#lib/state/index.js', () => ({ wallet, legacy }));
 });
 
 afterEach(() => {

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Alert, Button, Input, Modal } from '#lib/components/ui/index.js';
 	import { onSharedGatewayPath } from '#lib/utils/gatewayPath.js';
-	import { dataSources } from '#lib/stores/index.js';
+	import { dataSources } from '#lib/state/index.js';
 	import { DataSourcesForm } from '#lib/models/dataSourcesForm.svelte.js';
 	import { RPC_OVERRIDE_PROVIDERS } from '../../../config/rpcAllowList.js';
 

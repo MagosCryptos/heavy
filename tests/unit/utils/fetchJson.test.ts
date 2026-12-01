@@ -32,7 +32,7 @@ describe('fetchJson', () => {
 		});
 	});
 
-	// The store copies parsed whatever came back, a 404 page included
+	// The state object copies parsed whatever came back, a 404 page included
 	it('fails on an HTTP error without parsing the body', async () => {
 		const json = vi.fn();
 		vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503, json }));

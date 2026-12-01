@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Alert, Button, Input } from '#lib/components/ui/index.js';
-	import { troves, type TroveLookup } from '#lib/stores/index.js';
+	import { troves, type TroveLookup } from '#lib/state/index.js';
 	import type { BranchId } from '#lib/types/index.js';
 
 	// Shown while the account's loans come from the chain because the

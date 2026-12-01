@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
@@ -60,7 +60,7 @@ describe('redeem page', () => {
 			collRedeemed: [0n, 0n, 0n]
 		});
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: {
@@ -74,7 +74,7 @@ describe('redeem page', () => {
 					},
 					prices: { getPrice },
 					shutdown: { branchesInShutdown: [], branchNamesInShutdown: '' }
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),

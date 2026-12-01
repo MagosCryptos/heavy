@@ -6,7 +6,7 @@
 	import { AmountInput } from '#lib/components/forms/index.js';
 	import { Amount, UpdateBox, ValueUpdate } from '#lib/components/display/index.js';
 	import { Button, Tabs, tabPanel, TokenIcon, Alert } from '#lib/components/ui/index.js';
-	import { wallet, sbold } from '#lib/stores/index.js';
+	import { wallet, sbold } from '#lib/state/index.js';
 	import { isSboldEnabled } from '#lib/models/facts/deployment.js';
 	import {
 		sboldDepositPreview,

@@ -6,7 +6,7 @@
 
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 import { closeBoldNeeded } from '#lib/internals/protocol/rules.js';
-import { shutdown } from '#lib/stores/index.js';
+import { shutdown } from '#lib/state/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 import type {
 	CloseLeverageRequest,

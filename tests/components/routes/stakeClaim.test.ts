@@ -3,7 +3,7 @@ import {
 	computeUserProxyAddress,
 	USER_PROXY_IMPLEMENTATIONS
 } from '#lib/internals/governance/userProxy.js';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
@@ -79,7 +79,7 @@ describe('stake claim page', () => {
 		};
 
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: {
@@ -88,7 +88,7 @@ describe('stake claim page', () => {
 						connect: vi.fn(),
 						onContextChange: () => () => {}
 					}
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 
 		vi.doMock('@wagmi/core', async (importOriginal) => ({

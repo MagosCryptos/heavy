@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount, unmount } from 'svelte';
 import OracleFailureBanner from '#lib/components/banners/OracleFailureBanner.svelte';
-import { holdPrices, holdShutdown } from '../../mocks/heldStores.js';
+import { holdPrices, holdShutdown } from '../../mocks/heldState.js';
 
 /**
  * A branch's oracle failing shuts the branch down at the next transaction

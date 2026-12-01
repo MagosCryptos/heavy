@@ -3,7 +3,7 @@
 // Create it while the form initialises.
 
 import { formatEther } from 'viem';
-import { wallet } from '#lib/stores/index.js';
+import { wallet } from '#lib/state/index.js';
 import { walletBoldBalance } from '../account/balances.svelte.js';
 import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 import { insufficientBalanceMessage } from '../account/balanceChecks.js';

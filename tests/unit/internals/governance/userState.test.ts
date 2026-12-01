@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 /**
  * Any account's stake, for the account page. It was read only into the
- * governance store, for the connected wallet.
+ * governance state object, for the connected wallet.
  */
 
 const VIEWED = '0x3333333333333333333333333333333333333333' as const;

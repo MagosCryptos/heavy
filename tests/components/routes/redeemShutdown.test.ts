@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
@@ -85,7 +85,7 @@ describe('shutdown redemption page', () => {
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		prices = { getRawPrice: () => PRICE, loading: false };
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: {
@@ -105,7 +105,7 @@ describe('shutdown redemption page', () => {
 						branchStatuses: [],
 						loading: false
 					}
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/transactions/index.js')>()),

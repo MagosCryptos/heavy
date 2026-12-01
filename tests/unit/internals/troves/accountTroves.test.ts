@@ -3,7 +3,7 @@ import type { Trove } from '#lib/internals/graphql/index.js';
 
 /**
  * Any account's troves, for the account page. The page used the troves
- * store, which holds the connected account's: a viewed account there would
+ * state object, which holds the connected account's: a viewed account there would
  * be what the loan page acts on.
  */
 

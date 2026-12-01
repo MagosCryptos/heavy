@@ -1,7 +1,7 @@
 // The Data sources modal's form: the RPC and subgraph URLs being edited,
 // checked and saved. Create during component initialisation.
 
-import { dataSources } from '#lib/stores/index.js';
+import { dataSources } from '#lib/state/index.js';
 import { CHAIN_CONFIG, DEFAULT_RPC_URL } from '#lib/internals/web3/env.js';
 import {
 	ANY_HOST,

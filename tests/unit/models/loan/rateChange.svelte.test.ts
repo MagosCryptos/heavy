@@ -10,7 +10,7 @@ import { makeScope, makeTrove } from '../../../mocks/loanFixtures.js';
 
 const wallet = vi.hoisted(() => ({ isConnected: true }));
 
-vi.mock('#lib/stores/index.js', () => ({
+vi.mock('#lib/state/index.js', () => ({
 	wallet,
 	prices: { getPrice: () => 2000 },
 	protocolStats: { getDebtInFront: () => null },

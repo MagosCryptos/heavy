@@ -5,7 +5,7 @@
 // one is shown.
 
 import { formatEther, maxUint256, parseEther } from 'viem';
-import { prices, wallet } from '#lib/stores/index.js';
+import { prices, wallet } from '#lib/state/index.js';
 import type { Address, CollateralSymbol } from '#lib/types/index.js';
 import type { AdjustTroveRequest } from '#lib/transactions/types.js';
 import {

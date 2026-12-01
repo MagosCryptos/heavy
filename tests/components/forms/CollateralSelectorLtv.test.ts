@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
-import { holdLiquityStats } from '../../mocks/heldStores.js';
+import { holdLiquityStats } from '../../mocks/heldState.js';
 
 // Minimum collateral ratios that are not the protocol's, to see them used
 vi.mock('#lib/internals/protocol/rules.js', async (importOriginal) => ({

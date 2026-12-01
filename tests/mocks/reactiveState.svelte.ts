@@ -1,4 +1,4 @@
-// A deeply reactive object for store mocks whose fields a component's effects
+// A deeply reactive object for state object mocks whose fields a component's effects
 // can track. Import it after vi.resetModules(), as the component does Svelte,
 // or the two use different runtimes and nothing is tracked.
 

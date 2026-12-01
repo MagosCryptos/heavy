@@ -29,7 +29,7 @@ beforeEach(() => {
 	vi.resetModules();
 	positions = { earnError: null, refresh: vi.fn() };
 	wallet = { isConnected: true };
-	vi.doMock('#lib/stores/index.js', () => ({ positions, wallet }));
+	vi.doMock('#lib/state/index.js', () => ({ positions, wallet }));
 });
 
 afterEach(() => {

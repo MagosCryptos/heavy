@@ -48,7 +48,7 @@ export function holdRead<T>(
 	entryFor<T>([readerKey(read), args]).put(value, invalidationCount());
 }
 
-/** Empties what `read` last read for `args`, as a value nobody has read: a store is imported once, and has no clear */
+/** Empties what `read` last read for `args`, as a value nobody has read: a state object is imported once, and has no clear */
 export function emptyRead(
 	read: (...args: never[]) => Promise<unknown>,
 	args: readonly unknown[]

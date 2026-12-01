@@ -1,5 +1,5 @@
 // A trove's live state, read from the chain, laid over the subgraph's record
-// of it. Shared by the troves store (the connected account) and
+// of it. Shared by the troves state object (the connected account) and
 // readAccountTroves (any account).
 
 import { troveBranch, type Trove } from '#lib/internals/graphql/index.js';

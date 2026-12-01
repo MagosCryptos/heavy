@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Icon, InfoBanner } from '#lib/components/ui/index.js';
-	import { dataSources, rpcHealth } from '#lib/stores/index.js';
+	import { dataSources, rpcHealth } from '#lib/state/index.js';
 </script>
 
 <InfoBanner

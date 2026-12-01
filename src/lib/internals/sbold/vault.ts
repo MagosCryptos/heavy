@@ -50,7 +50,7 @@ export function getSboldContract() {
 }
 
 /**
- * An account's sBOLD position, null with the vault off: the sBOLD store's for
+ * An account's sBOLD position, null with the vault off: the sBOLD state object's for
  * the connected account and the account page's for the one it shows
  */
 export async function getSboldPosition(account: Address): Promise<SboldPosition | null> {

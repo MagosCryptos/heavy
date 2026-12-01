@@ -36,7 +36,7 @@ function submit(target: HTMLElement, text: string) {
 beforeEach(() => {
 	vi.resetModules();
 	troves = { source: 'chain', unlistedCount: 2, unindexedCount: 0, addTrove: vi.fn() };
-	vi.doMock('#lib/stores/index.js', () => ({ troves }));
+	vi.doMock('#lib/state/index.js', () => ({ troves }));
 });
 
 afterEach(() => {

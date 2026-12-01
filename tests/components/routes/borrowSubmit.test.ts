@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Delegate } from '#lib/types/index.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
@@ -33,7 +33,7 @@ let mockPredictFee: ReturnType<typeof vi.fn>;
 let collateral = 'eth';
 // The wallet's ETH; on the ETH branch the collateral balance is 100 ETH
 let ethBalance: bigint | undefined;
-// The ETH branch's totals in the safety-mode store; null = never read
+// The ETH branch's totals in the safety-mode state object; null = never read
 let branchTotals: BranchTotals | null;
 let priceIsStale = false;
 let isShutdown = false;
@@ -124,7 +124,7 @@ describe('borrow form: typed amounts to calldata', () => {
 		}));
 
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet: {
@@ -161,7 +161,7 @@ describe('borrow form: typed amounts to calldata', () => {
 						readDelegate: vi.fn()
 					},
 					liquityStats: { getAvgInterestRate: () => null }
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 
 		vi.doMock('#lib/transactions/index.js', async (importOriginal) => ({

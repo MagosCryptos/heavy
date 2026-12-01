@@ -2,12 +2,12 @@
  * Integration tests for wallet connection
  *
  * These tests verify that:
- * 1. The wallet store correctly responds to watchAccount callbacks
+ * 1. The wallet state object correctly responds to watchAccount callbacks
  * 2. State updates propagate correctly when wallets connect/disconnect
- * 3. The store follows AppKit's own wagmi config, which holds the connection,
+ * 3. The state object follows AppKit's own wagmi config, which holds the connection,
  *    and loads it only on Connect or for a remembered connection
  *
- * Reads go through a separate plain config. A store that watched that one
+ * Reads go through a separate plain config. A state object that watched that one
  * would never see AppKit connect a wallet.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -78,10 +78,10 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 	PROTOCOL_CONTRACTS: {}
 }));
 
-// The store as the root layout starts it, for a browser that remembers a
+// The state object as the root layout starts it, for a browser that remembers a
 // connection unless a test says otherwise
 async function loadWallet() {
-	const { wallet } = await import('#lib/stores/account/wallet.svelte.js');
+	const { wallet } = await import('#lib/state/account/wallet.svelte.js');
 	await wallet.start();
 	return wallet;
 }
@@ -160,7 +160,7 @@ describe('Wallet Connection Integration', () => {
 		vi.restoreAllMocks();
 	});
 
-	describe('Wallet Store State Management', () => {
+	describe('wallet: what it holds as the connection changes', () => {
 		it('initializes with disconnected state', async () => {
 			vi.resetModules();
 			const wallet = await loadWallet();
@@ -268,7 +268,7 @@ describe('Wallet Connection Integration', () => {
 			await new Promise((resolve) => setTimeout(resolve, 50));
 			expect(wallet.ethBalance).toBe(1000000000000000000n);
 
-			// Disconnect via store method, which wagmi then reports to its watcher
+			// Disconnect via state object method, which wagmi then reports to its watcher
 			await wallet.disconnectWallet();
 			simulateWalletDisconnect();
 
@@ -317,7 +317,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('shows a remembered connection as reconnecting while the stack loads', async () => {
 			vi.resetModules();
-			const { wallet } = await import('#lib/stores/account/wallet.svelte.js');
+			const { wallet } = await import('#lib/state/account/wallet.svelte.js');
 
 			const started = wallet.start();
 			expect(wallet.isReconnecting).toBe(true);
@@ -392,7 +392,7 @@ describe('Wallet Connection Integration', () => {
 
 			await loadWallet();
 
-			// The read config has no connectors: watching it, the store would
+			// The read config has no connectors: watching it, the state object would
 			// never see AppKit connect a wallet
 			expect(vi.mocked(watchAccount).mock.calls[0]![0]).toBe(stack.config);
 			expect(vi.mocked(getAccount).mock.calls[0]![0]).toBe(stack.config);
@@ -410,7 +410,7 @@ describe('Wallet Connection Integration', () => {
 			simulateWalletConnect('0xabcdef1234567890abcdef1234567890abcdef12');
 			await new Promise((resolve) => setTimeout(resolve, 10));
 
-			// Our store should have updated - this would fail with the dual-config bug
+			// Our state object should have updated - this would fail with the dual-config bug
 			expect(wallet.isConnected).toBe(true);
 			expect(wallet.address).toBe('0xabcdef1234567890abcdef1234567890abcdef12');
 			expect(wallet.shortAddress).toBe('0xabcd…ef12');

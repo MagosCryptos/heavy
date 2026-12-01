@@ -15,7 +15,7 @@
 		protocolStats,
 		liquityStats,
 		sbold
-	} from '#lib/stores/index.js';
+	} from '#lib/state/index.js';
 	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/models/facts/deployment.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { buildLoanView } from '#lib/models/loan/loanView.js';

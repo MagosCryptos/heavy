@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
-import type { StoresMock } from '../../mocks/storesMock.js';
+import type { StateMock } from '../../mocks/stateMock.js';
 
 /**
  * The earn overview fetched the user's deposits on mount only: after an
@@ -43,7 +43,7 @@ describe('earn overview: deposits follow the account', () => {
 		refreshDeposits = vi.fn();
 		earnError = null;
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet,
@@ -62,7 +62,7 @@ describe('earn overview: deposits follow the account', () => {
 					},
 					pools: { loading: false, getPool: () => undefined },
 					sbold: {}
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 	});
 
@@ -123,7 +123,7 @@ describe('earn overview: the sBOLD card', () => {
 			apr: 6.2
 		};
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet,
@@ -139,7 +139,7 @@ describe('earn overview: the sBOLD card', () => {
 					},
 					pools: { loading: false, getPool: () => undefined },
 					sbold
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 		vi.doMock('#lib/models/facts/deployment.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/models/facts/deployment.js')>()),
@@ -208,7 +208,7 @@ describe('earn overview: the yBOLD card', () => {
 		wallet = createReactiveWallet(undefined);
 		stats = null;
 		vi.doMock(
-			'#lib/stores/index.js',
+			'#lib/state/index.js',
 			() =>
 				({
 					wallet,
@@ -226,7 +226,7 @@ describe('earn overview: the yBOLD card', () => {
 					},
 					pools: { loading: false, getPool: () => undefined },
 					sbold: {}
-				}) satisfies StoresMock
+				}) satisfies StateMock
 		);
 		vi.doMock('#lib/models/facts/deployment.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/models/facts/deployment.js')>()),

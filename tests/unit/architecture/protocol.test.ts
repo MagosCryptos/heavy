@@ -4,7 +4,7 @@ import { sources, specifiers } from './sources';
 
 /**
  * `src/lib/internals/protocol/rules.ts` is the protocol's rules and maths as
- * pure functions: what a model, a store, a flow or a reader decides with. It
+ * pure functions: what a model, a state object, a flow or a reader decides with. It
  * reads nothing and keeps nothing, so the only package it may import is viem,
  * for its address helpers, and the only part of src/lib it may import is
  * `types` and `utils`.
