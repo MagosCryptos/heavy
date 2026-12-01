@@ -101,7 +101,7 @@ async function loadStoresFor(address: `0x${string}`) {
 	await stores.wallet.start();
 	switchTo(address);
 	// A page shows the account's stake, which is what reads it
-	const { show } = await import('../mocks/show.svelte.js');
+	const { show } = await import('#lib/query/testing.svelte.js');
 	const stopShowing = show(() => stores.governance.userState);
 	const stop = stopShowing;
 

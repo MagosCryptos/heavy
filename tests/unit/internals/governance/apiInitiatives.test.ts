@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { aBlockLater } from '../../../mocks/queryCache.js';
+import { aBlockLater } from '#lib/query/testing.svelte.js';
 
 /**
  * The governance API's initiatives.json: one governance refresh asks for it

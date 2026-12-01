@@ -132,7 +132,7 @@ async function connect(account: `0x${string}` | undefined) {
 async function showAll(governance: GovernanceStore) {
 	if (shownStores.has(governance)) return false;
 	shownStores.add(governance);
-	const { show } = await import('../mocks/show.svelte.js');
+	const { show } = await import('#lib/query/testing.svelte.js');
 	stops.push(
 		show(() => [
 			governance.initiatives,
@@ -149,7 +149,7 @@ async function showAll(governance: GovernanceStore) {
 
 /** A page shows a share of all staked LQTY from now on, as the account page does: that reads the total */
 async function showTotalStake(governance: GovernanceStore) {
-	const { show } = await import('../mocks/show.svelte.js');
+	const { show } = await import('#lib/query/testing.svelte.js');
 	stops.push(show(() => governance.totalStake));
 }
 

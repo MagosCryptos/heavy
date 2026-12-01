@@ -7,7 +7,7 @@ import type { Trove, TrovesByAccountResponse } from '#lib/internals/graphql/inde
 import { parse, print } from 'graphql';
 import { flushSync } from 'svelte';
 import { settled } from '../mocks/settled.js';
-import { show } from '../mocks/show.svelte.js';
+import { show } from '#lib/query/testing.svelte.js';
 import { createReactiveState } from '../mocks/reactiveState.svelte.js';
 
 // The wallet, with an address the store's sources track

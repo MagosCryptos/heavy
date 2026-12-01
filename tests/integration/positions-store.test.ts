@@ -23,7 +23,7 @@ vi.mock('#lib/stores/account/wallet.svelte.js', () => ({
 /** The store, and a page that shows its deposits until the stop `shown` returns */
 async function load() {
 	const { positions } = await import('#lib/stores/account/positions.svelte.js');
-	const { show } = await import('../mocks/show.svelte.js');
+	const { show } = await import('#lib/query/testing.svelte.js');
 	const { flushSync } = await import('svelte');
 	return {
 		positions,

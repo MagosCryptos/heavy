@@ -2,8 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { everyBlock, Web3Value } from '#lib/query/index.js';
 import { config, configure } from '#lib/query/config.js';
-import { emptyCache } from '../../mocks/queryCache.js';
-import { show } from '../../mocks/show.svelte.js';
+import { emptyCache, show } from '#lib/query/testing.svelte.js';
 
 // The layer holds no timing of the app's: each is passed in, and read as it is used
 describe('what the app tells the query layer', () => {

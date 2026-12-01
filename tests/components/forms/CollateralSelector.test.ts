@@ -3,7 +3,7 @@ import { mount, unmount, flushSync } from 'svelte';
 import CollateralSelector from '#lib/components/forms/CollateralSelector.svelte';
 import { liquityStats } from '#lib/stores/index.js';
 import { readLiquityStats } from '#lib/stores/protocol/liquityStats.svelte.js';
-import { emptyRead } from '../../mocks/queryCache.js';
+import { emptyRead } from '#lib/query/testing.svelte.js';
 import { settled } from '../../mocks/settled.js';
 
 // The stats API's answer, as the store reads it

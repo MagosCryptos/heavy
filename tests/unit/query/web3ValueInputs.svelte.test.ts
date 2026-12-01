@@ -3,8 +3,11 @@ import { flushSync, untrack } from 'svelte';
 import { drop, invalidate, Web3Value } from '#lib/query/index.js';
 import type { ReaderContext } from '#lib/query/index.js';
 import type { Web3ValueOptions } from '#lib/query/web3Value.svelte.js';
-import { BLOCK_TIME_MS, INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
-import { emptyCache } from '../../mocks/queryCache.js';
+import { config } from '#lib/query/config.js';
+import { emptyCache } from '#lib/query/testing.svelte.js';
+
+// The timings the layer was told (tests/setup.ts)
+const { blockTimeMs: BLOCK_TIME_MS, debounceMs: INPUT_DEBOUNCE_MS } = config;
 
 // A read that the test settles by hand, to control the order responses land in.
 function deferred<T>() {

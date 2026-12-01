@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getAddress } from 'viem';
 import { Web3Value } from '#lib/query/index.js';
 import { settled } from '../../../mocks/settled.js';
-import { show } from '../../../mocks/show.svelte.js';
+import { show } from '#lib/query/testing.svelte.js';
 
 /**
  * The reader of a delegate's figures, which the rate page and the delegate

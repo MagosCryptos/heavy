@@ -2,9 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { drop, invalidate, Web3Value, type ReaderContext } from '#lib/query/index.js';
 import { shareCalls } from '#lib/query/calls.js';
-import { BLOCK_TIME_MS, SLOW_REFRESH_MS, retryDelay } from '#lib/utils/timing.js';
-import { emptyCache } from '../../mocks/queryCache.js';
-import { show } from '../../mocks/show.svelte.js';
+import { config } from '#lib/query/config.js';
+import { emptyCache, show } from '#lib/query/testing.svelte.js';
+
+// The timings the layer was told (tests/setup.ts)
+const { blockTimeMs: BLOCK_TIME_MS, retryDelay } = config;
+// A period slower than the block's
+const SLOW_REFRESH_MS = 5 * BLOCK_TIME_MS;
 
 const ALICE = '0xAbCdEf0123456789aBcDeF0123456789AbCdEf01';
 const BOB = '0x00000000000000000000000000000000000000b0';

@@ -3,10 +3,12 @@ import { flushSync, mount, unmount, untrack } from 'svelte';
 import { everyBlock, invalidate, Web3Value, type ReaderContext } from '#lib/query/index.js';
 import { shareCalls } from '#lib/query/calls.js';
 import type { Web3ValueOptions } from '#lib/query/web3Value.svelte.js';
-import { BLOCK_TIME_MS, retryDelay } from '#lib/utils/timing.js';
-import { emptyCache } from '../../mocks/queryCache.js';
-import { show } from '../../mocks/show.svelte.js';
+import { config } from '#lib/query/config.js';
+import { emptyCache, show } from '#lib/query/testing.svelte.js';
 import ShownInMarkup from './ShownInMarkup.svelte';
+
+// The timings the layer was told (tests/setup.ts)
+const { blockTimeMs: BLOCK_TIME_MS, retryDelay } = config;
 
 // Read by nothing but the test: with no period, and after no transaction.
 // Each value below is made from a reader of its own, so no two tests share one
@@ -761,7 +763,7 @@ describe('Web3Value', () => {
 	});
 
 	// What a store read in turn (the initiatives, then their states) and guarded
-	// with a guard of its own: here the second names its key from what the first holds
+	// with a guard of its own: here the second's reader is called with what the first holds
 	describe('a value whose `of` reads another', () => {
 		function chain() {
 			const account = $state({ value: 'A' as string | null });

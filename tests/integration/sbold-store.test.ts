@@ -73,7 +73,7 @@ const stops: (() => void)[] = [];
 
 /** A page shows the position and the vault's figures from now on: showing them is what reads them */
 async function shown(sbold: Awaited<ReturnType<typeof importStore>>) {
-	const { show } = await import('../mocks/show.svelte.js');
+	const { show } = await import('#lib/query/testing.svelte.js');
 	stops.push(show(() => [sbold.position, sbold.stats]));
 }
 

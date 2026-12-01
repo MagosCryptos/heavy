@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { chainMoved, shareCalls, type CallOutcome } from '#lib/query/calls.js';
 import { invalidate } from '#lib/query/invalidation.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { config } from '#lib/query/config.js';
+
+// The timings the layer was told (tests/setup.ts)
+const { blockTimeMs: BLOCK_TIME_MS } = config;
 
 const ACCOUNT = '0xAbCdEf0123456789aBcDeF0123456789AbCdEf01';
 const GOVERNANCE = '0x00000000000000000000000000000000000000aa';

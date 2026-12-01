@@ -1,5 +1,5 @@
 import { afterEach, expect, vi } from 'vitest';
-import { emptyCache } from './mocks/queryCache.js';
+import { emptyCache } from '#lib/query/testing.svelte.js';
 import { configure } from '#lib/query/config.js';
 import { QUERY_TIMINGS } from '#lib/utils/timing.js';
 

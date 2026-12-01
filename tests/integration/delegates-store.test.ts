@@ -112,7 +112,7 @@ async function loadShown() {
 
 /** A picker that shows the list until the stop this returns */
 async function showList(delegates: Awaited<ReturnType<typeof load>>) {
-	const { show } = await import('../mocks/show.svelte.js');
+	const { show } = await import('#lib/query/testing.svelte.js');
 	const stop = show(() => delegates.knownDelegates);
 	stops.push(stop);
 	return stop;

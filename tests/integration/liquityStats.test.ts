@@ -21,10 +21,9 @@ global.fetch = mockFetch;
 // Import after mocks
 import { liquityStats, readLiquityStats } from '#lib/stores/protocol/liquityStats.svelte.js';
 import { invalidate } from '#lib/query/invalidation.js';
-import { emptyRead } from '../mocks/queryCache.js';
+import { emptyRead, show } from '#lib/query/testing.svelte.js';
 import { retryDelay, SLOW_REFRESH_MS } from '#lib/utils/timing.js';
 import { settled } from '../mocks/settled.js';
-import { show } from '../mocks/show.svelte.js';
 
 // Sample API response matching real API structure
 const mockApiResponse = {
@@ -431,7 +430,7 @@ describe('LiquityStats Store', () => {
 			const { liquityStats: unconfigured } =
 				await import('#lib/stores/protocol/liquityStats.svelte.js');
 
-			const { show: showThere } = await import('../mocks/show.svelte.js');
+			const { show: showThere } = await import('#lib/query/testing.svelte.js');
 			stops.push(showThere(() => unconfigured.stats));
 			await settled();
 			vi.advanceTimersByTime(retryDelay(99));

@@ -13,7 +13,7 @@ import { readPoolStats } from '#lib/stores/protocol/pools.svelte.js';
 import { readPrice } from '#lib/stores/protocol/prices.svelte.js';
 import { readSafetyStatuses } from '#lib/stores/protocol/safetyMode.svelte.js';
 import { readShutdownStatuses } from '#lib/stores/protocol/shutdown.svelte.js';
-import { holdRead } from './queryCache.js';
+import { holdRead } from '#lib/query/testing.svelte.js';
 
 const SYMBOLS: CollateralSymbol[] = ['ETH', 'WSTETH', 'RETH'];
 

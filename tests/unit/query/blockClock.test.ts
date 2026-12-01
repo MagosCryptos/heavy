@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { everyBlock } from '#lib/query/index.js';
-import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { config } from '#lib/query/config.js';
+
+// The timings the layer was told (tests/setup.ts)
+const { blockTimeMs: BLOCK_TIME_MS } = config;
 
 describe('the block clock', () => {
 	const stops: (() => void)[] = [];

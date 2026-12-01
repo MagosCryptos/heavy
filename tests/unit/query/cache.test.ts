@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { hashKey } from '#lib/query/cache.svelte.js';
-import { emptyCache } from '../../mocks/queryCache.js';
+import { emptyCache } from '#lib/query/testing.svelte.js';
 import { Web3Value } from '#lib/query/index.js';
 
 // The hash is the value's identity in the cache: two keys that hash the same

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { aBlockLater } from '../mocks/queryCache.js';
+import { aBlockLater } from '#lib/query/testing.svelte.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { settled } from '../mocks/settled.js';
 
@@ -65,7 +65,7 @@ const stops: (() => void)[] = [];
 
 /** Shows them as a page does, until the stop it returns: showing them is what reads them */
 async function shown(store: { readonly prices: unknown }) {
-	const { show } = await import('../mocks/show.svelte.js');
+	const { show } = await import('#lib/query/testing.svelte.js');
 	return show(() => store.prices);
 }
 

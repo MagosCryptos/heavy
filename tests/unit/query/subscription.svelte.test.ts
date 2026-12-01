@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { Web3Subscription } from '#lib/query/index.js';
-import { BLOCK_TIME_MS, retryDelay } from '#lib/utils/timing.js';
+import { config } from '#lib/query/config.js';
+
+// The timings the layer was told (tests/setup.ts)
+const { blockTimeMs: BLOCK_TIME_MS, retryDelay } = config;
 
 /**
  * A value its source pushes: hidden while the subscription is down, opened

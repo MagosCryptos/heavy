@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { aBlockLater } from '../../../mocks/queryCache.js';
+import { aBlockLater } from '#lib/query/testing.svelte.js';
 
 /**
  * Insert-position hints. The old tests checked only that some object came

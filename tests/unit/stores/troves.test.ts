@@ -31,7 +31,7 @@ const stops: (() => void)[] = [];
 /** The store, with a page that shows the connected account's loans, as the dashboard does */
 async function load() {
 	const { troves } = await import('#lib/stores/account/troves.svelte.js');
-	const { show } = await import('../../mocks/show.svelte.js');
+	const { show } = await import('#lib/query/testing.svelte.js');
 	const { flushSync } = await import('svelte');
 	stops.push(show(() => [troves.troves, troves.error]));
 	return {

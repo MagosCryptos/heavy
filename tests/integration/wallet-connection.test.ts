@@ -93,7 +93,7 @@ const stops: (() => void)[] = [];
 // is what reads it
 async function loadWalletShown() {
 	const wallet = await loadWallet();
-	const { show } = await import('../mocks/show.svelte.js');
+	const { show } = await import('#lib/query/testing.svelte.js');
 	stops.push(show(() => wallet.ethBalance));
 	return wallet;
 }

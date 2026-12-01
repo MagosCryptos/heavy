@@ -50,7 +50,7 @@ function answerWith(debts: bigint[]) {
 const stops: (() => void)[] = [];
 
 // Loaded after each reset of the modules, with the Svelte the stores are loaded with
-let show: typeof import('../mocks/show.svelte.js').show;
+let show: typeof import('#lib/query/testing.svelte.js').show;
 
 /** A page shows the safety statuses from now on, as the banner does: showing them is what reads them */
 function watch(store: { readonly branchStatuses: unknown }) {
@@ -62,7 +62,7 @@ describe('the branch figures the safety-mode store and the protocol stats share'
 		vi.clearAllMocks();
 		vi.useFakeTimers();
 		vi.resetModules();
-		({ show } = await import('../mocks/show.svelte.js'));
+		({ show } = await import('#lib/query/testing.svelte.js'));
 		mockGraphQuery.mockResolvedValue({ interestRateBrackets: [], collaterals: [] });
 	});
 

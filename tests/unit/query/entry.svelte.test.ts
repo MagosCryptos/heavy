@@ -2,10 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { invalidate, Web3Value, type ReaderContext } from '#lib/query/index.js';
 import { entryFor, readerKey } from '#lib/query/cache.svelte.js';
-import { emptyCache } from '../../mocks/queryCache.js';
-import { show } from '../../mocks/show.svelte.js';
-import { READ_TIMEOUT_MS } from '#lib/utils/timing.js';
+import { emptyCache, show } from '#lib/query/testing.svelte.js';
+import { config } from '#lib/query/config.js';
 import { settled } from '../../mocks/settled.js';
+
+// The timings the layer was told (tests/setup.ts)
+const { readTimeoutMs: READ_TIMEOUT_MS } = config;
 
 // Read by nothing but the test: with no period, and after no transaction
 const alone = { every: Infinity, invalidatedBy: [] } as const;

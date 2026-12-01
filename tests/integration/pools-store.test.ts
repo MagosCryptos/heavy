@@ -72,7 +72,7 @@ const stops: (() => void)[] = [];
 
 /** A page shows them from now on: showing them is what reads them */
 async function watch(store: { readonly pools: unknown }) {
-	const { show } = await import('../mocks/show.svelte.js');
+	const { show } = await import('#lib/query/testing.svelte.js');
 	const stop = show(() => store.pools);
 	stops.push(stop);
 	return stop;

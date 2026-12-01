@@ -184,7 +184,7 @@ async function startReadsFor(address: `0x${string}`) {
 	// A page shows the account's stake and loans, which is what reads them:
 	// the stake once the initiatives it is asked about are listed, the loans'
 	// live figures once they are
-	const { show } = await import('../mocks/show.svelte.js');
+	const { show } = await import('#lib/query/testing.svelte.js');
 	const stopShowing = show(() => [stores.governance.userState, stores.troves.troves]);
 	const stop = stopShowing;
 

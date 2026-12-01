@@ -1,20 +1,9 @@
-// A Web3Value reads itself while something shows it: an effect that reads
-// it, as a page's template does. A test shows it the same way.
+// A model reads its values while its page shows them, so a test makes it as
+// a component does and shows what the page shows. A value on its own is
+// shown with `show` (`#lib/query/testing.svelte.js`).
 
 import { flushSync } from 'svelte';
 import { onTestFinished } from 'vitest';
-
-/** Reads `read` in an effect, as a page that shows it would, until the stop it returns */
-export function show(read: () => unknown): () => void {
-	const stop = $effect.root(() => {
-		$effect(() => void read());
-	});
-	flushSync();
-	return () => {
-		stop();
-		flushSync();
-	};
-}
 
 const modelsShown: (() => void)[] = [];
 
