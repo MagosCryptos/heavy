@@ -1,64 +1,18 @@
 // Transaction flow types for Web3 operations
 
-import type { Address, BranchId, DataTag, InitiativeAllocation } from '#lib/types/index.js';
+import type { Address, BranchId, InitiativeAllocation } from '#lib/types/index.js';
+import type { FlowDefinition } from '#lib/web3state/index.js';
 import type { Path } from '$app/types';
 import type { LegacyBranchId } from '../../config/legacy.js';
 
-// Individual step in a transaction flow
-export interface TxStep {
-	id: string;
-	label: string;
-	// 'pending' while the wallet is asked, 'confirming' until the transaction is mined
-	status: 'idle' | 'pending' | 'confirming' | 'success' | 'error';
-	// Mined/real transaction hash (used for the explorer link + receipt wait).
-	txHash?: `0x${string}`;
-	// Unresolved Safe proposal hash (a Safe returns this instead of a mined hash;
-	// resolved to txHash once the multisig transaction executes on-chain).
-	safeTxHash?: `0x${string}`;
-	error?: {
-		name: string;
-		message: string;
-	};
-	/** Failed while waiting for its receipt: the transaction may still be waiting to be mined */
-	unmined?: boolean;
-}
-
-/** One line of the summary a flow shows before step 1 */
-export interface TxReviewItem {
-	label: string;
-	value: string;
-}
-
-// Transaction flow state
-export interface TxFlowState {
-	title: string;
-	steps: TxStep[];
-	currentStepIndex: number;
-	// Overall flow status
-	// 'held': the account has transactions waiting to be mined, which a new one
-	// would queue behind; nothing is sent unless the user chooses to anyway
-	// 'review': showing its summary, waiting for the user to confirm step 1
-	status: 'idle' | 'held' | 'review' | 'pending' | 'success' | 'error';
-	// How many of the account's transactions were waiting to be mined, while held
-	waiting?: number;
-	// Whether the signer is a Safe, read from the chain when the flow started.
-	// A Safe submission returns a proposal hash, which must not be waited on as
-	// if it were a mined one.
-	viaSafe: boolean;
-	// The Safe's address when viaSafe: only its ExecutionSuccess event for a
-	// step's safeTxHash confirms that step
-	safe?: `0x${string}`;
-	// What the user confirms before step 1, when the flow asked for a review
-	review?: TxReviewItem[];
-	// The failed step is quote-bound and its simulation reverted, or the
-	// transactions it was held behind have landed: Retry would send steps built
-	// from what no longer holds, so the flow must be started again
-	needsRestart?: boolean;
-	error?: string;
-	successMessage?: string;
-	backLink?: TxFlowLink;
-	successLink?: TxFlowLink;
-}
+// What the modal shows and what a flow is made of are the web3state layer's
+// (`web3state/web3Flow.svelte.ts`), under the names the app has for them
+export type {
+	FlowStepState as TxStep,
+	FlowReviewItem as TxReviewItem,
+	FlowState as TxFlowState,
+	FlowStepDefinition as TxStepDefinition
+} from '#lib/web3state/index.js';
 
 // Flow request types for different operations
 interface BaseTxRequest {
@@ -359,23 +313,6 @@ export interface LegacyUnstakeRequest extends BaseTxRequest {
 	flowId: 'legacyUnstake';
 }
 
-// Step definition for building flows
-export interface TxStepDefinition {
-	id: string;
-	label: string;
-	// Execute the step, returns tx hash on success
-	execute: () => Promise<`0x${string}`>;
-	// The step sends terms fixed when the flow was built, from a DEX quote or a
-	// redemption preview (a minimum out, a flash-loan size). Once its simulation
-	// reverts, sending the same terms again can't succeed, so the flow offers
-	// "Start again" for a fresh quote in place of Retry.
-	quoteBound?: boolean;
-	// The kinds of data this step changes, where that is not what its flow
-	// names (`invalidates` below): an approval changes nothing a value names,
-	// and says so with an empty list. Read again once the step is mined.
-	invalidates?: readonly DataTag[];
-}
-
 // Where a flow's back and success buttons go. The path is typed as an app path,
 // so a link to a route that doesn't exist fails the type check rather than the
 // navigation (goto rejects unknown routes).
@@ -387,18 +324,4 @@ export interface TxFlowLink {
 }
 
 // Flow definition: what a flow is for one kind of request (see defineFlow)
-export interface TxFlowDefinition<T extends TxRequest = TxRequest> {
-	// A flow whose wording depends on the request (lever up or down) gives a function
-	title: string | ((request: T) => string);
-	// Build steps based on request
-	getSteps: (request: T) => Promise<TxStepDefinition[]>;
-	// Success message
-	getSuccessMessage: (request: T) => string;
-	// Links
-	getBackLink?: (request: T) => TxFlowLink;
-	getSuccessLink?: (request: T) => TxFlowLink;
-	// The kinds of data the flow changes, read again as each of its steps is
-	// mined, unless the step names its own (see web3state/invalidation.ts); a
-	// defined flow has to say, even if with none
-	invalidates?: readonly DataTag[];
-}
+export type TxFlowDefinition<T extends TxRequest = TxRequest> = FlowDefinition<T>;
