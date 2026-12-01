@@ -339,6 +339,125 @@ describe('Web3Value', () => {
 		});
 	});
 
+	// A component's $derived shows a value through effects made as it is
+	// worked out, which run a flush later when nothing but a handler reads it
+	it("stays shown through a component's $derived that a read outside any effect works out again", async () => {
+		const read = vi.fn(() => Promise.resolve(5));
+		let page!: { readonly figure: string };
+		stops.push(
+			$effect.root(() => {
+				const value = new Web3Value<number>({
+					label: 'read test value',
+					read,
+					of: () => [],
+					forgetUnshown: true,
+					...alone
+				});
+				const figure = $derived(value.loading ? 'loading' : `${value.current}`);
+				page = {
+					get figure() {
+						return figure;
+					}
+				};
+			})
+		);
+
+		expect(page.figure).toBe('loading');
+		await tick();
+		expect(page.figure).toBe('5');
+		await tick();
+
+		expect(page.figure).toBe('5');
+		expect(read).toHaveBeenCalledTimes(1);
+	});
+
+	// The effect that holds a key and reads it runs after the one that looks:
+	// what the first look finds must not be what a value with nothing to read
+	// shows (not loading, no value, no error)
+	describe('loading, to the first that looks', () => {
+		// What a page's effect works out of the value, at each run
+		function looks<T>(value: Web3Value<T>) {
+			const seen: string[] = [];
+			stops.push(
+				$effect.root(() => {
+					$effect(() => {
+						seen.push(value.loading ? 'loading' : `${value.current}`);
+					});
+				})
+			);
+			flushSync();
+			return seen;
+		}
+
+		it('is loading from the first look at a value about to be read', async () => {
+			const { value } = create(() => Promise.resolve(5));
+
+			const seen = looks(value);
+			await tick();
+
+			expect(seen[0]).toBe('loading');
+			expect(seen.at(-1)).toBe('5');
+			expect(seen).not.toContain('null');
+		});
+
+		it('is loading from the first look after its arguments change', async () => {
+			const { value, set } = create((n) => Promise.resolve(n * 5));
+			const seen = looks(value);
+			await tick();
+			seen.length = 0;
+
+			set(2);
+			await tick();
+
+			expect(seen[0]).toBe('loading');
+			expect(seen.at(-1)).toBe('10');
+			expect(seen).not.toContain('null');
+		});
+
+		it('is loading for a handler that asks as it changes the arguments of a value shown', async () => {
+			const input = $state({ value: 1 });
+			const value = new Web3Value<number>({
+				label: 'read test value',
+				read: (n: number) => Promise.resolve(n * 5),
+				of: () => [input.value],
+				...alone
+			});
+			stops.push(show(() => value.current));
+			await tick();
+			expect(value.loading).toBe(false);
+
+			// No effect has run yet
+			input.value = 2;
+
+			expect(value.loading).toBe(true);
+		});
+
+		it('is not loading at the first look at a value held that is fresh', async () => {
+			const { value, shown } = create(() => Promise.resolve(5), { freshFor: Infinity });
+			shown()();
+			await tick();
+
+			const seen = looks(value);
+			await tick();
+
+			expect(seen).toEqual(['5']);
+		});
+
+		it('is not loading for whoever asks while nothing shows it, since nothing reads it', () => {
+			const read = vi.fn(() => Promise.resolve(5));
+			const { value } = create(read);
+
+			expect(value.loading).toBe(false);
+			expect(read).not.toHaveBeenCalled();
+		});
+
+		it('is not loading with nothing to read', () => {
+			const { value } = create(() => Promise.resolve(5), {}, null);
+
+			expect(looks(value)).toEqual(['null']);
+		});
+	});
+
 	describe('its key', () => {
 		it('reads the key its `of` turns to, and shows nothing of the one before meanwhile', async () => {
 			const slow = Promise.withResolvers<string>();
@@ -972,6 +1091,125 @@ describe('Web3Value', () => {
 			await tick();
 			expect(readStates).toHaveBeenCalledTimes(1);
 			expect(states.current).toEqual(['of B!']);
+		});
+	});
+
+	// With nothing showing them, the values `of` reads hold what they last
+	// read, or nothing: a value form asks them first, in the same form
+	describe('a value whose `of` reads another, asked by what shows nothing', () => {
+		// The troves an account holds, and their debt: 100 each
+		function debts() {
+			const account = { troves: ['1'] };
+			const readList = vi.fn((_owner: string) => Promise.resolve([...account.troves]));
+			const list = new Web3Value<string[]>({
+				label: 'list troves',
+				read: readList,
+				of: () => ['0xabc']
+			});
+			const readDebt = vi.fn((ids: string[]) => Promise.resolve(ids.length * 100));
+			const debt = new Web3Value<number>({
+				label: 'read the debt',
+				read: readDebt,
+				of: () => (list.current ? [list.current] : null)
+			});
+			return { account, list, debt, readList, readDebt };
+		}
+
+		it('hands back, as the value now, the one for what the other holds on the chain now', async () => {
+			const { account, debt } = debts();
+			// A page showed both, and left
+			show(() => debt.current)();
+			await tick();
+			expect(await debt.loadedValue()).toBe(100);
+
+			account.troves = ['1', '2'];
+			await tick(BLOCK_TIME_MS * 3);
+
+			expect(await debt.freshValue()).toBe(200);
+		});
+
+		it('reads the other first when nothing ever showed either', async () => {
+			const first = debts();
+			expect(await first.debt.freshValue()).toBe(100);
+
+			const second = debts();
+			expect(await second.debt.loadedValue()).toBe(100);
+			expect(second.readList).toHaveBeenCalledTimes(1);
+		});
+
+		it('asks the other for the value it holds, when it is asked for the one held and holds none', async () => {
+			const { list, debt, readList } = debts();
+			await list.loadedValue();
+
+			expect(await debt.loadedValue()).toBe(100);
+			expect(readList).toHaveBeenCalledTimes(1);
+		});
+
+		it('hands back the value held without a read of the other', async () => {
+			const { account, debt, readList } = debts();
+			await debt.freshValue();
+			const reads = readList.mock.calls.length;
+
+			account.troves = ['1', '2'];
+
+			expect(await debt.loadedValue()).toBe(100);
+			expect(readList).toHaveBeenCalledTimes(reads);
+		});
+
+		it('rejects with the failure of the other when that leaves it nothing to read', async () => {
+			const { debt, readList } = debts();
+			readList.mockRejectedValue(new Error('no route to the node'));
+
+			await expect(debt.freshValue()).rejects.toThrow('no route to the node');
+		});
+
+		it('asks a value `of` comes to read only once another has landed', async () => {
+			const owner = new Web3Value<string>({
+				label: 'read the owner',
+				read: () => Promise.resolve('0xabc'),
+				of: () => []
+			});
+			const readList = vi.fn((_owner: string) => Promise.resolve(['1', '2']));
+			const list = new Web3Value<string[]>({
+				label: 'list troves',
+				read: readList,
+				of: () => ['0xdef']
+			});
+			const debt = new Web3Value<number>({
+				label: 'read the debt',
+				read: (_owner: string, ids: string[]) => Promise.resolve(ids.length * 100),
+				of: () => (owner.current && list.current ? [owner.current, list.current] : null)
+			});
+
+			expect(await debt.freshValue()).toBe(200);
+		});
+
+		it('shows none of them: asked from an effect, they are read for the ask and no more', async () => {
+			const { debt, readList, readDebt } = debts();
+			stops.push(
+				$effect.root(() => {
+					$effect(() => void debt.freshValue());
+				})
+			);
+			flushSync();
+			await tick();
+			expect(readDebt).toHaveBeenCalledTimes(1);
+			const reads = readList.mock.calls.length;
+
+			await tick(BLOCK_TIME_MS * 3);
+
+			expect(readList).toHaveBeenCalledTimes(reads);
+			expect(readDebt).toHaveBeenCalledTimes(1);
+		});
+
+		it('meets one read when it is asked twice at once, and reads the other once', async () => {
+			const { debt, readList, readDebt } = debts();
+
+			const [one, two] = await Promise.all([debt.freshValue(), debt.freshValue()]);
+
+			expect([one, two]).toEqual([100, 100]);
+			expect(readList).toHaveBeenCalledTimes(1);
+			expect(readDebt).toHaveBeenCalledTimes(1);
 		});
 	});
 

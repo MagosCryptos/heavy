@@ -10,7 +10,7 @@
 // that shows it reads it, and one that doesn't reads nothing. A state object's value
 // is one, and so is a component's (a balance, a fee preview, a quote).
 
-import { untrack } from 'svelte';
+import { tick, untrack } from 'svelte';
 import { asOwnDerived, readByOwnDerived } from './ownDerived.js';
 import {
 	entryFor,
@@ -243,10 +243,13 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 		return entry && !this.#dropped(entry) ? shownBy(entry, carry) : null;
 	}
 
-	/** A read is in progress, or waits for typing to stop */
+	/** A read is in progress, waits for typing to stop, or is about to begin for whatever shows the value */
 	get loading(): boolean {
 		this.#shown();
-		return (this.#entry?.loading ?? false) || this.#waiting;
+		const entry = this.#entry;
+		return (
+			(entry?.loading ?? false) || this.#waiting || (entry !== null && this.#aboutToRead(entry))
+		);
 	}
 
 	/** Why the latest read that settled failed, kept while the next one runs; null once one lands, and for another key */
@@ -301,8 +304,26 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 
 	// What a value form hands back: the value a read brings, or a rejection
 	async #value(anew: boolean): Promise<T> {
-		const { label } = this.#options;
-		if (!untrack(() => this.#entry)) throw new Error(`Failed to ${label}: nothing is asked for`);
+		const { label, of } = this.#options;
+		// The values `of` reads are asked first, in the same form: with nothing
+		// showing them they hold what they last read, or nothing, and this one
+		// would be read for that, or not at all. Again for as long as `of`
+		// comes to read another (one it reads only once the first has landed).
+		// With none, nothing is waited for, so two asks at once meet one read
+		const asked = new Set<Source>();
+		let failure: unknown;
+		for (;;) {
+			const sources = [...sourcesOf(of)].filter((source) => !asked.has(source));
+			if (sources.length === 0) break;
+			for (const source of sources) asked.add(source);
+			const ended = await Promise.allSettled(
+				sources.map((source) => (anew ? source.freshValue() : source.loadedValue()))
+			);
+			failure ??= ended.find((end) => end.status === 'rejected')?.reason;
+		}
+		// With nothing to read because a source could not be, its failure says why
+		if (!untrack(() => this.#entry))
+			throw failure ?? new Error(`Failed to ${label}: nothing is asked for`);
 		// Asked of the chain, not answered by what a call was answered with
 		// earlier in the block
 		if (anew) chainMoved();
@@ -331,6 +352,7 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 	// in it (5.58). The value was then never read for a key that came after
 	// none: a wallet connected on a page whose markup already showed it.
 	#shown(): void {
+		sources?.add(this);
 		if (!$effect.tracking()) return;
 		try {
 			$effect(() => {
@@ -339,9 +361,14 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 				// reader is called with) is shown for as long as this one is
 				void this.#options.of();
 				this.#follow(this.#entry);
-				// A microtask later, so an effect that runs again is counted anew
-				// before it is uncounted, and the showing doesn't stop and start
-				return () => queueMicrotask(() => this.#unshown());
+				// Once Svelte has run what is waiting (`tick`), so an effect that
+				// runs again is counted anew before it is uncounted, and the
+				// showing doesn't stop and start. A microtask later was too
+				// soon for a component's $derived worked out again by a read
+				// outside any effect (an event handler): its effects are made
+				// then and run a flush later, after the uncounting, so a value
+				// only it showed was left, forgotten and read again
+				return () => void tick().then(() => this.#unshown());
 			});
 		} catch (thrown) {
 			// No effect can be made here, so nothing is shown. In an effect's
@@ -391,6 +418,15 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 				}, config.debounceMs);
 			}
 		});
+	}
+
+	// Shown, and turned to a key it does not hold yet, of which nothing fresh
+	// is held: the effect that holds the key and reads it (`#follow`) runs
+	// after the one that looks, so the first to look at a value, or at one
+	// whose arguments have just changed, would else find it not loading, with
+	// no value and no error, as one with nothing to read is
+	#aboutToRead(entry: Entry<T>): boolean {
+		return ($effect.tracking() || this.#showing > 0) && entry !== this.#held && !this.#fresh(entry);
 	}
 
 	// `refresh`, for whoever waits for what it reads (a transaction:
@@ -478,6 +514,28 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 	#droppedTerms(entry: Entry<T>): boolean {
 		const { droppedBy } = this.#options;
 		return droppedBy !== undefined && entry.updatedAt > 0 && entry.asOf < dropCount(droppedBy);
+	}
+}
+
+// The values read while a value form runs an `of` (`sourcesOf`), which it
+// asks before the value itself; null while none does. One that a source's
+// own `of` reads may be among them: asked twice in one turn, it is read once
+let sources: Set<Source> | null = null;
+
+// What a value form asks of a value `of` reads: its own two forms
+interface Source {
+	freshValue(): Promise<unknown>;
+	loadedValue(): Promise<unknown>;
+}
+
+// The values `of` reads, as it runs now: for nobody, so it shows none
+function sourcesOf(of: () => unknown): Set<Source> {
+	const found = (sources = new Set());
+	try {
+		untrack(of);
+		return found;
+	} finally {
+		sources = null;
 	}
 }
 
