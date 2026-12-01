@@ -9,7 +9,6 @@ import { show } from '../../mocks/show.svelte.js';
 describe('what the app tells the query layer', () => {
 	const asStarted = { ...config };
 	let stops: (() => void)[] = [];
-	let keys = 0;
 	const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
 
 	beforeEach(() => {
@@ -26,10 +25,14 @@ describe('what the app tells the query layer', () => {
 
 	function shown<T>(read: () => Promise<T>, options: { debounce?: boolean } = {}) {
 		const input = $state({ typed: 1 });
-		const id = keys++;
-		const value = new Web3Value<T>({
+		const value = new Web3Value({
 			label: 'read test value',
-			source: () => ({ key: ['configured', id, input.typed], read }),
+			// A reader of its own, called with what is typed
+			read: (_typed: number) => read(),
+			of: () => [input.typed],
+			// Read by nothing but the test: with no period, and after no transaction
+			every: Infinity,
+			invalidatedBy: [],
 			...options
 		});
 		stops.push(show(() => value.current));

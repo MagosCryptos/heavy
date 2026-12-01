@@ -66,6 +66,13 @@ describe('a Web3Value made from a reader', () => {
 		expect(value.current).toBe(`${BOB}×2`);
 	});
 
+	it('is not made with no reader: the type refuses it, and one made past the type says so when read', () => {
+		// @ts-expect-error neither `read` nor `readWith`
+		const value = new Web3Value<bigint>({ label: 'read test stake', of: () => [] });
+
+		expect(() => value.current).toThrow('Failed to read test stake: no reader to read it with');
+	});
+
 	// A reader that wants what only its value can hand it is given as
 	// `readWith`, and takes it first
 	function withContext<T>(readWith: (context: ReaderContext<T>, account: string) => Promise<T>) {

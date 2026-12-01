@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { flushSync } from 'svelte';
+import { flushSync, untrack } from 'svelte';
 import { drop, invalidate, Web3Value } from '#lib/query/index.js';
-import type { KeyedRead } from '#lib/query/index.js';
+import type { ReaderContext } from '#lib/query/index.js';
 import type { Web3ValueOptions } from '#lib/query/web3Value.svelte.js';
 import { BLOCK_TIME_MS, INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 import { emptyCache } from '../../mocks/queryCache.js';
@@ -43,28 +43,33 @@ describe("a Web3Value read for a component's inputs", () => {
 		vi.useRealTimers();
 	});
 
-	let queries = 0;
+	// Read by nothing but the test: with no period, and after no transaction
+	const alone = { every: Infinity, invalidatedBy: [] } as const;
 
-	// The input is a $state the source reads, so changing it re-runs the effect.
-	// A bare read is keyed by the input, and forgotten once another is shown
+	// The input is a $state `of` reads, so changing it re-runs the effect.
+	// `readFor` says how the input is read, or null for nothing to read. The
+	// value is made from a reader of its own and kept under the input (or what
+	// `named` makes of it), and forgotten once another is shown
 	function create<T>(
-		source: (input: number) => (() => Promise<T>) | KeyedRead<T> | null,
+		readFor: (
+			input: number
+		) => ((previous: T | null, context: ReaderContext<T>) => Promise<T>) | null,
 		options: Partial<Web3ValueOptions<T>> = {},
-		initial = 1
+		initial = 1,
+		named: (input: number) => number = (n) => n
 	) {
 		const input = $state({ value: initial });
-		const id = queries++;
 		let value!: Web3Value<T>;
 		destroy = $effect.root(() => {
-			value = new Web3Value({
+			value = new Web3Value<T>({
 				label: 'read test value',
 				forgetUnshown: true,
+				...alone,
 				...options,
-				source: () => {
-					const n = input.value;
-					const read = source(n);
-					return typeof read === 'function' ? { key: ['test', id, n], read } : read;
-				}
+				// The input as it is when the read begins
+				readWith: (context: ReaderContext<T>) =>
+					readFor(untrack(() => input.value))!(context.previous, context),
+				of: () => (readFor(input.value) === null ? null : [named(input.value)])
 			});
 			$effect(() => void value.current);
 		});
@@ -80,7 +85,7 @@ describe("a Web3Value read for a component's inputs", () => {
 	}
 
 	// An amount field starts empty
-	it('reads once its source names a key, having named none at first', async () => {
+	it('reads once its `of` returns something, having returned nothing at first', async () => {
 		const read = vi.fn(() => Promise.resolve(7));
 		const { value, set } = create((n) => (n > 0 ? read : null), { debounce: true }, 0);
 		await settle();
@@ -184,20 +189,15 @@ describe("a Web3Value read for a component's inputs", () => {
 	it('keeps the old value for an effect that reads it after the key before was left', async () => {
 		const pending = deferred<number>();
 		const input = $state({ value: 1 });
-		const id = queries++;
 		let value!: Web3Value<number>;
 		destroy = $effect.root(() => {
 			value = new Web3Value({
 				label: 'read test value',
 				keepWhileLoading: true,
 				forgetUnshown: true,
-				source: () => {
-					const n = input.value;
-					return {
-						key: ['test', id, n],
-						read: () => (n === 1 ? Promise.resolve(1) : pending.promise)
-					};
-				}
+				read: (n: number) => (n === 1 ? Promise.resolve(1) : pending.promise),
+				of: () => [input.value],
+				...alone
 			});
 		});
 		// Shown first by what reads its failure, as an alert does
@@ -250,7 +250,9 @@ describe("a Web3Value read for a component's inputs", () => {
 		const value = new Web3Value({
 			label: 'read test value',
 			debounce: true,
-			source: () => ({ key: ['test', queries++], read })
+			read,
+			of: () => [],
+			...alone
 		});
 		destroy = $effect.root(() => {
 			$effect(() => void value.current);
@@ -300,19 +302,34 @@ describe("a Web3Value read for a component's inputs", () => {
 	// kept from before this key was first read is not this key's to show again
 	it('keeps no old value once the key it turned to has been read, though the key is emptied after', async () => {
 		let answers = true;
-		const shared = {
-			key: ['shared', queries++],
-			read: () => (answers ? Promise.resolve(2) : new Promise<number>(() => {}))
-		};
-		const { value, set } = create<number>((n) => (n === 1 ? () => Promise.resolve(1) : shared), {
-			keepWhileLoading: true
+		const read = (n: number) =>
+			n === 1 || answers ? Promise.resolve(n) : new Promise<number>(() => {});
+		const input = $state({ value: 1 });
+		let value!: Web3Value<number>;
+		destroy = $effect.root(() => {
+			value = new Web3Value({
+				label: 'read test value',
+				forgetUnshown: true,
+				keepWhileLoading: true,
+				read,
+				of: () => [input.value],
+				...alone
+			});
+			$effect(() => void value.current);
 		});
+		flushSync();
+		const set = (next: number) => {
+			input.value = next;
+			flushSync();
+		};
 		await settle();
 		const stopOther = $effect.root(() => {
-			const other = new Web3Value<number>({
+			const other = new Web3Value({
 				label: 'read test value',
 				droppedBy: 'quotes',
-				source: () => shared
+				read,
+				of: () => [2],
+				...alone
 			});
 			$effect(() => void other.current);
 		});
@@ -682,12 +699,17 @@ describe("a Web3Value read for a component's inputs", () => {
 			expect(read.mock.calls).toEqual([[1], [2], [2]]);
 		});
 
-		// The loan on its page is a new object once a block: the same key, a
-		// new source result, between the failure and its retry
-		it('reads again when the source ran again with the same key meanwhile', async () => {
+		// The loan on its page is a new object once a block: `of` runs again
+		// and returns the same, between the failure and its retry
+		it('reads again when its `of` ran again with the same key meanwhile', async () => {
 			const read = vi.fn(rpcDown).mockRejectedValueOnce(new Error('rpc down'));
 			read.mockResolvedValueOnce(7 as never);
-			const { value, set } = create((n) => ({ key: ['test', 'same key', n % 2], read }));
+			const { value, set } = create(
+				() => read,
+				{},
+				1,
+				(n) => n % 2
+			);
 			await tick(0);
 			expect(value.error).not.toBeNull();
 
@@ -920,20 +942,17 @@ describe("a Web3Value read for a component's inputs", () => {
 		});
 	});
 
-	// A source that names its inputs as a key
+	// An `of` that returns the same for inputs that differ: the same key
 	describe('keyed', () => {
-		let keys = 0;
-		let key: number;
-		beforeEach(() => {
-			key = keys++;
-		});
-
-		it('keeps waiting for typing to stop when the source runs again with the same key', async () => {
+		it('keeps waiting for typing to stop when its `of` runs again and returns the same', async () => {
 			vi.useFakeTimers();
 			const read = vi.fn(() => Promise.resolve(1));
-			const { set } = create((n) => ({ key: ['test', key, n % 2], read }), {
-				debounce: true
-			});
+			const { set } = create(
+				() => read,
+				{ debounce: true },
+				1,
+				(n) => n % 2
+			);
 			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS - 1);
 			set(3);
 			await vi.advanceTimersByTimeAsync(1);
@@ -942,7 +961,12 @@ describe("a Web3Value read for a component's inputs", () => {
 
 		it('reads on a refresh that comes in the same flush as a run with the same key', async () => {
 			const read = vi.fn(() => Promise.resolve(1));
-			const { value, input } = create((n) => ({ key: ['test', key, n % 2], read }));
+			const { value, input } = create(
+				() => read,
+				{},
+				1,
+				(n) => n % 2
+			);
 			await settle();
 
 			input.value = 3;
@@ -955,7 +979,7 @@ describe("a Web3Value read for a component's inputs", () => {
 		it('lets a read it left land for its key, so a visit back shows it at once', async () => {
 			const left = deferred<number>();
 			const read = vi.fn((n: number) => (n === 1 ? left.promise : Promise.resolve(n)));
-			const { value, set } = create((n) => ({ key: ['test', key, n], read: () => read(n) }), {
+			const { value, set } = create((n) => () => read(n), {
 				forgetUnshown: false
 			});
 			set(2);
@@ -971,15 +995,13 @@ describe("a Web3Value read for a component's inputs", () => {
 		it('aborts a read it left that takes its signal, and does not count it as failed', async () => {
 			const signals: AbortSignal[] = [];
 			const { set } = create(
-				(n) => ({
-					key: ['test', key, n],
-					read: (_previous, { signal }) => {
+				() =>
+					(_previous: number | null, { signal }) => {
 						signals.push(signal);
 						return new Promise<number>((_resolve, reject) =>
 							signal.addEventListener('abort', () => reject(signal.reason))
 						);
-					}
-				}),
+					},
 				{ forgetUnshown: false }
 			);
 			set(2);
@@ -991,15 +1013,18 @@ describe("a Web3Value read for a component's inputs", () => {
 		});
 
 		// The refresh cancelled the read from before the transaction, and the
-		// source ran again (same key) before the cancel settled: it gave up, so
+		// `of` ran again (same key) before the cancel settled: it gave up, so
 		// nothing read what the transaction changed
-		it('reads after a transaction when the source runs again with the same key meanwhile', async () => {
+		it('reads after a transaction when its `of` runs again with the same key meanwhile', async () => {
 			const older = deferred<number>();
 			const reads = [older.promise, Promise.resolve(2)];
 			const read = vi.fn(() => reads.shift()!);
-			const { value, set } = create((n) => ({ key: ['test', key, n % 2], read }), {
-				invalidatedBy: 'balances'
-			});
+			const { value, set } = create(
+				() => read,
+				{ invalidatedBy: 'balances' },
+				1,
+				(n) => n % 2
+			);
 
 			void invalidate(['balances']);
 			set(3);

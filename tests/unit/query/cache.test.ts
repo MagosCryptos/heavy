@@ -60,14 +60,9 @@ describe('hashKey', () => {
 	});
 
 	it('keeps the values of two keys that differ only in type apart', async () => {
-		const asBigint = new Web3Value<string>({
-			label: 'read test value',
-			source: () => ({ key: ['hashKey', 5n], read: () => Promise.resolve('bigint') })
-		});
-		const asString = new Web3Value<string>({
-			label: 'read test value',
-			source: () => ({ key: ['hashKey', '5n'], read: () => Promise.resolve('string') })
-		});
+		const read = (five: bigint | string) => Promise.resolve(typeof five);
+		const asBigint = new Web3Value({ label: 'read test value', read, of: () => [5n] });
+		const asString = new Web3Value({ label: 'read test value', read, of: () => ['5n'] });
 
 		await asBigint.freshValue();
 		await asString.freshValue();

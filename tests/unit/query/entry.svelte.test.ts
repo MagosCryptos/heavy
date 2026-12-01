@@ -1,19 +1,32 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { invalidate, Web3Value, type KeyedRead } from '#lib/query/index.js';
-import { entryFor } from '#lib/query/cache.svelte.js';
+import { invalidate, Web3Value, type ReaderContext } from '#lib/query/index.js';
+import { entryFor, readerKey } from '#lib/query/cache.svelte.js';
 import { emptyCache } from '../../mocks/queryCache.js';
 import { show } from '../../mocks/show.svelte.js';
 import { READ_TIMEOUT_MS } from '#lib/utils/timing.js';
 import { settled } from '../../mocks/settled.js';
 
-let keys = 0;
+// Read by nothing but the test: with no period, and after no transaction
+const alone = { every: Infinity, invalidatedBy: [] } as const;
 
-/** A value read under a key of its own, with the key */
-function keyed<T>(read: KeyedRead<T>['read'], options: { every?: number } = {}) {
-	const named = { key: ['test', keys++], read };
-	const value = new Web3Value<T>({ label: 'read test value', source: () => named, ...options });
-	return Object.assign(value, { key: named.key });
+/**
+ * A value under a key of its own, with the key: made from a reader of its
+ * own, which calls `read` with what the value last held and the read's context
+ */
+function keyed<T>(
+	read: (previous: T | null, context: ReaderContext<T>) => Promise<T>,
+	options: { every?: number } = {}
+) {
+	const readWith = (context: ReaderContext<T>) => read(context.previous, context);
+	const value = new Web3Value({
+		label: 'read test value',
+		readWith,
+		of: () => [],
+		...alone,
+		...options
+	});
+	return Object.assign(value, { key: [readerKey(readWith), []] });
 }
 
 // What an ask of a key does, whichever kind of value asks (cache.svelte.ts)
@@ -79,17 +92,16 @@ describe('the rules of a key', () => {
 	// The failure shown is the key's own, also while someone else reads it
 	it('shows no failure of the key it left while the key it turned to is read by another', async () => {
 		const pending = Promise.withResolvers<string>();
-		const id = keys++;
-		const named = (name: string) => ({
-			key: ['test', id, name],
-			read: () => (name === 'down' ? Promise.reject(new Error('rpc down')) : pending.promise)
-		});
+		const read = (name: string) =>
+			name === 'down' ? Promise.reject(new Error('rpc down')) : pending.promise;
 		const input = $state({ name: 'down' });
-		const query = new Web3Value<string>({
+		const query = new Web3Value({
 			label: 'read test value',
-			source: () => named(input.name)
+			read,
+			of: () => [input.name],
+			...alone
 		});
-		const other = new Web3Value<string>({ label: 'read test value', source: () => named('up') });
+		const other = new Web3Value({ label: 'read test value', read, of: () => ['up'], ...alone });
 		await query.freshValue().catch(() => {});
 		expect(query.error?.message).toBe('rpc down');
 
@@ -108,11 +120,11 @@ describe('the rules of a key', () => {
 	describe('the signal', () => {
 		function heeding() {
 			const signals: AbortSignal[] = [];
-			const read = vi.fn<KeyedRead<number>['read']>((_previous, { signal }) => {
+			const read = vi.fn((_previous: number | null, { signal }: ReaderContext<number>) => {
 				signals.push(signal);
 				return new Promise<number>(() => {});
 			});
-			const query = keyed<number>(read);
+			const query = keyed(read);
 			return { query, signals };
 		}
 

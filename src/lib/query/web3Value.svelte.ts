@@ -1,18 +1,21 @@
-// A value that names its own key and reads itself while something shows it.
-// Its `source` says what is read, from whatever it reads (the connected
-// account, another value, what a form holds): the key follows it as a $derived
-// does, so the value is always the one of the key named now, shown or not.
+// A value that reads itself while something shows it. It is made from a
+// reader, an async function anyone may call, and `of`, which says what the
+// reader is called with, from whatever it reads (the connected account,
+// another value, what a form holds). It names no key: it is kept under the
+// reader and its arguments, which follow `of` as a $derived does, so the
+// value is always the reader's for what `of` returns now, shown or not.
 // While an effect reads it (a page's template, a component's $derived a page
-// shows), it is read as it comes to be shown, for each new key, at its period,
-// after a failure and after a transaction that changes it. Nothing asks it to:
-// a page that shows it reads it, and one that doesn't reads nothing. A store's
-// value is one, and so is a component's (a balance, a fee preview, a quote).
+// shows), it is read as it comes to be shown, for each new arguments, once a
+// block, after a failure and after a transaction. Nothing asks it to: a page
+// that shows it reads it, and one that doesn't reads nothing. A store's value
+// is one, and so is a component's (a balance, a fee preview, a quote).
 
 import { untrack } from 'svelte';
 import {
 	entryFor,
 	readerKey,
 	valueOf,
+	type Ask,
 	type Entry,
 	type Holder,
 	type Outcome,
@@ -26,17 +29,6 @@ import { config } from './config.js';
 import { poll } from './poll.js';
 
 /**
- * What a value is read for, named as a key, and how to read it. `previous` is
- * the last value read for this key (null before the first), never another
- * key's. `signal` is aborted when the read is replaced, past its deadline, or
- * no longer shown by anything, for a read that can stop (ReadContext).
- */
-export interface KeyedRead<T> {
-	key: QueryKey;
-	read: (previous: NoInfer<T> | null, context: ReadContext) => Promise<T>;
-}
-
-/**
  * What a value alone can hand the reader it is made from (`readWith`): the
  * last value read for the same arguments (null before the first), and the
  * signal of this read (ReadContext)
@@ -45,14 +37,14 @@ export interface ReaderContext<T> extends ReadContext {
 	readonly previous: T | null;
 }
 
-/** A value is made from a reader and what it is called with (`read`, `of`), or, until every one is, from a `source` that names a key by hand */
+/** A value is made from a reader (`read`, or `readWith`) and what it is called with (`of`) */
 export interface Web3ValueOptions<T, Args extends readonly unknown[] = readonly unknown[]> {
 	/** What a failure is logged as, `Failed to <label>:`, and the message of an `error` that was not an Error */
 	label: string;
 	/**
-	 * A reader, with `of`: no key is named. The value is the reader's for the
-	 * arguments `of` returns, and every value made from the same reader and
-	 * arguments shares one read. It is read again once a block while shown and
+	 * The reader. The value is the reader's for the arguments `of` returns,
+	 * and every value made from the same reader and arguments shares one read
+	 * and is one value. It is read again once a block while shown and
 	 * after any transaction, unless it names a period of its own (a reader too
 	 * heavy for every block: a slower `every`, or `Infinity` for none, which
 	 * leaves it read as it comes to be shown, after a transaction and after a
@@ -70,18 +62,13 @@ export interface Web3ValueOptions<T, Args extends readonly unknown[] = readonly 
 	readWith?: (context: ReaderContext<T>, ...args: Args) => Promise<T>;
 	/**
 	 * Tracked as a $derived is: what the reader is called with, or null with
-	 * nothing to read. Strings, numbers, bigints, booleans, nulls, and lists
-	 * and plain objects of them, since they are what the value is kept under.
+	 * nothing to read (the value is null). Strings, numbers, bigints, booleans,
+	 * nulls, and lists and plain objects of them, since they are what the
+	 * value is kept under. The same arguments again read nothing, however the
+	 * objects they were worked out from were rebuilt (the loan, read once a
+	 * block).
 	 */
-	of?: () => [...Args] | null;
-	/**
-	 * Tracked as a $derived is: reads its inputs and returns null (nothing to
-	 * read: the value is null) or the key that names them and the read. The
-	 * same key again reads nothing, however the objects it was worked out from
-	 * were rebuilt (the loan, read once a block), and every value with the key
-	 * shares one read, so a key that two of them name comes from one function.
-	 */
-	source?: () => KeyedRead<T> | null;
+	of: () => [...Args] | null;
 	/**
 	 * Read again at this period while it is shown and the tab is visible (on
 	 * the block clock's beat for the block time). A figure that moves on its
@@ -159,11 +146,11 @@ export interface Web3ValueOptions<T, Args extends readonly unknown[] = readonly 
 // called with, so two values of one type are one type (`any`)
 export class Web3Value<T, Args extends readonly unknown[] = any> implements Holder {
 	readonly #options: Web3ValueOptions<T, any>;
-	readonly #wanted = $derived.by((): KeyedRead<T> | null => {
-		const { source, read, readWith, of, label } = this.#options;
-		if (source) return source();
-		if (!of || !(read ?? readWith))
-			throw new Error(`Failed to ${label}: no reader to read it with`);
+	// What it is kept under now, and the read of it: the reader and what `of`
+	// returns, so nothing outside the layer names a key
+	readonly #wanted = $derived.by((): { key: QueryKey; read: Ask<T>['read'] } | null => {
+		const { read, readWith, of, label } = this.#options;
+		if (!read && !readWith) throw new Error(`Failed to ${label}: no reader to read it with`);
 		const args = of();
 		if (!args) return null;
 		if (read) return { key: [readerKey(read), args], read: () => read(...args) };
@@ -221,20 +208,15 @@ export class Web3Value<T, Args extends readonly unknown[] = any> implements Hold
 	#stopShowing: (() => void) | undefined;
 	#held: Entry<T> | null = null;
 
-	constructor(options: Web3ValueOptions<T, Args>) {
+	// One of the two readers is given: the type says so, which the interface can't
+	constructor(options: Web3ValueOptions<T, Args> & ({ read: unknown } | { readWith: unknown })) {
 		this.#options = options;
 	}
 
-	// Made from a reader, and not from a `source` that names a key
-	get #fromReader(): boolean {
-		return this.#options.source === undefined;
-	}
-
-	// Its period: its own (`Infinity`: none), or once a block for one made from a reader
+	// Its period: its own (`Infinity`: none), or once a block
 	get #every(): number | undefined {
-		const { every } = this.#options;
-		if (every === Infinity) return undefined;
-		return every ?? (this.#fromReader ? config.blockTimeMs : undefined);
+		const { every = config.blockTimeMs } = this.#options;
+		return every === Infinity ? undefined : every;
 	}
 
 	/** The value of the key named now; null until one lands, and with nothing to read */
@@ -336,9 +318,9 @@ export class Web3Value<T, Args extends readonly unknown[] = any> implements Hold
 		try {
 			$effect(() => {
 				if (this.#showing++ === 0) this.#stopShowing = untrack(() => this.#show());
-				// The source, read by an effect: a value it reads (the list this
-				// one's key is made from) is shown for as long as this one is
-				void (this.#options.source ?? this.#options.of)?.();
+				// `of`, read by an effect: a value it reads (the list this one's
+				// reader is called with) is shown for as long as this one is
+				void this.#options.of();
 				this.#follow(this.#entry);
 				// A microtask later, so an effect that runs again is counted anew
 				// before it is uncounted, and the showing doesn't stop and start
@@ -426,18 +408,15 @@ export class Web3Value<T, Args extends readonly unknown[] = any> implements Hold
 				: every === config.blockTimeMs
 					? everyBlock(tick)
 					: poll(tick, every);
-		// A value made from a `source` says what reads it again, or nothing does
-		const stopInvalidation =
-			this.#fromReader || invalidatedBy !== undefined
-				? onInvalidate(invalidatedBy, () => this.#bringUpToDate())
-				: undefined;
+		// After any transaction, unless it named the tags that change it
+		const stopInvalidation = onInvalidate(invalidatedBy, () => this.#bringUpToDate());
 		const stopDrops = droppedBy !== undefined && onDrop(droppedBy, () => this.#dropTerms());
 		return () => {
 			clearTimeout(this.#wait);
 			this.#held?.leave(this, forgetUnshown);
 			this.#held = null;
 			stopPolling?.();
-			stopInvalidation?.();
+			stopInvalidation();
 			if (stopDrops) stopDrops();
 			this.#asked = undefined;
 		};

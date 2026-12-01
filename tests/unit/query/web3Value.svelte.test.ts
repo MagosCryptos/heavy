@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync, mount, unmount, untrack } from 'svelte';
-import { everyBlock, invalidate, Web3Value } from '#lib/query/index.js';
+import { everyBlock, invalidate, Web3Value, type ReaderContext } from '#lib/query/index.js';
 import { shareCalls } from '#lib/query/calls.js';
 import type { Web3ValueOptions } from '#lib/query/web3Value.svelte.js';
 import { BLOCK_TIME_MS, retryDelay } from '#lib/utils/timing.js';
@@ -8,7 +8,9 @@ import { emptyCache } from '../../mocks/queryCache.js';
 import { show } from '../../mocks/show.svelte.js';
 import ShownInMarkup from './ShownInMarkup.svelte';
 
-let keys = 0;
+// Read by nothing but the test: with no period, and after no transaction.
+// Each value below is made from a reader of its own, so no two tests share one
+const alone = { every: Infinity, invalidatedBy: [] } as const;
 
 describe('Web3Value', () => {
 	let errorSpy: ReturnType<typeof vi.spyOn>;
@@ -29,20 +31,18 @@ describe('Web3Value', () => {
 		vi.useRealTimers();
 	});
 
-	// The input is a $state the source reads, as a store's reads the wallet
+	// The input is a $state `of` reads, as a store's reads the wallet
 	function create<T>(
 		read: (input: number) => Promise<T>,
 		options: Partial<Web3ValueOptions<T>> = {},
 		initial: number | null = 1
 	) {
 		const input = $state({ value: initial });
-		const id = keys++;
 		const value = new Web3Value<T>({
 			label: 'read test value',
-			source: () => {
-				const n = input.value;
-				return n === null ? null : { key: ['test', id, n], read: () => read(n) };
-			},
+			read: (n: number) => read(n),
+			of: () => (input.value === null ? null : [input.value]),
+			...alone,
 			...options
 		});
 		return {
@@ -267,7 +267,7 @@ describe('Web3Value', () => {
 			expect(read).toHaveBeenCalledTimes(2);
 		});
 
-		it('reads nothing, and holds nothing, while its source names nothing', async () => {
+		it('reads nothing, and holds nothing, while its `of` returns nothing', async () => {
 			const read = vi.fn(() => Promise.resolve(1));
 			const { value, shown, set } = create(read, {}, null);
 			shown();
@@ -284,7 +284,7 @@ describe('Web3Value', () => {
 	});
 
 	describe('its key', () => {
-		it('reads the key its source turns to, and shows nothing of the one before meanwhile', async () => {
+		it('reads the key its `of` turns to, and shows nothing of the one before meanwhile', async () => {
 			const slow = Promise.withResolvers<string>();
 			const read = vi.fn((n: number) => (n === 1 ? Promise.resolve('first') : slow.promise));
 			const { value, shown, set } = create(read);
@@ -317,16 +317,18 @@ describe('Web3Value', () => {
 			expect(value.updatedAt).toBeNull();
 		});
 
-		it('reads nothing again when its source runs again and names the same key', async () => {
+		it('reads nothing again when its `of` runs again and returns the same', async () => {
 			const rebuilt = $state({ count: 0 });
-			const read = vi.fn(() => Promise.resolve(1));
-			const id = keys++;
+			const read = vi.fn((_loan: { id: number }) => Promise.resolve(1));
 			const value = new Web3Value({
 				label: 'read test value',
-				source: () => {
+				read,
+				// A new object each time, as a loan read once a block is
+				of: () => {
 					void rebuilt.count;
-					return { key: ['test', id], read };
-				}
+					return [{ id: 7 }];
+				},
+				...alone
 			});
 			stops.push(show(() => value.current));
 			await tick();
@@ -353,11 +355,11 @@ describe('Web3Value', () => {
 			expect(read).toHaveBeenCalledTimes(3);
 		});
 
-		it('is shared: two values that name one key make one read, and both hold it', async () => {
+		it('is shared: two values of one reader and arguments make one read, and both hold it', async () => {
 			const read = vi.fn(() => Promise.resolve({ rows: 1 }));
-			const shared = { key: ['test', keys++], read };
-			const one = new Web3Value({ label: 'read test value', source: () => shared });
-			const other = new Web3Value({ label: 'read test value', source: () => shared });
+			const shared = { label: 'read test value', read, of: (): [] => [], ...alone };
+			const one = new Web3Value(shared);
+			const other = new Web3Value(shared);
 
 			stops.push(show(() => [one.current, other.current]));
 			await tick();
@@ -368,20 +370,15 @@ describe('Web3Value', () => {
 
 		it("hands a read what its key last held, never another key's", async () => {
 			const seen: (number | null)[] = [];
-			const id = keys++;
 			const input = $state({ value: 1 });
-			const value = new Web3Value<number>({
+			const value = new Web3Value({
 				label: 'read test value',
-				source: () => {
-					const n = input.value;
-					return {
-						key: ['test', id, n],
-						read: (previous) => {
-							seen.push(previous);
-							return Promise.resolve(n);
-						}
-					};
-				}
+				readWith: ({ previous }: ReaderContext<number>, n: number) => {
+					seen.push(previous);
+					return Promise.resolve(n);
+				},
+				of: () => [input.value],
+				...alone
 			});
 			stops.push(show(() => value.current));
 			await tick();
@@ -413,13 +410,9 @@ describe('Web3Value', () => {
 		// on one of its own, apart from whoever named the key next
 		it('still shares its key after another holder forgot it unshown', async () => {
 			const read = vi.fn(() => Promise.resolve({ rows: 1 }));
-			const shared = { key: ['test', keys++], read };
-			const kept = new Web3Value({ label: 'read test value', source: () => shared });
-			const forgetful = new Web3Value({
-				label: 'read test value',
-				source: () => shared,
-				forgetUnshown: true
-			});
+			const shared = { label: 'read test value', read, of: (): [] => [], ...alone };
+			const kept = new Web3Value(shared);
+			const forgetful = new Web3Value({ ...shared, forgetUnshown: true });
 			void kept.current;
 			const leave = show(() => forgetful.current);
 			await tick();
@@ -428,7 +421,7 @@ describe('Web3Value', () => {
 			expect(kept.current).toBeNull();
 			read.mockClear();
 
-			const later = new Web3Value({ label: 'read test value', source: () => shared });
+			const later = new Web3Value(shared);
 			stops.push(show(() => [kept.current, later.current]));
 			await tick();
 
@@ -769,10 +762,9 @@ describe('Web3Value', () => {
 
 	// What a store read in turn (the initiatives, then their states) and guarded
 	// with a guard of its own: here the second names its key from what the first holds
-	describe('a value whose source reads another', () => {
+	describe('a value whose `of` reads another', () => {
 		function chain() {
 			const account = $state({ value: 'A' as string | null });
-			const id = keys++;
 			const lists: Record<string, PromiseWithResolvers<string[]>> = {};
 			const readList = vi.fn(
 				(who: string) => (lists[who] = Promise.withResolvers<string[]>()).promise
@@ -780,21 +772,20 @@ describe('Web3Value', () => {
 			const readStates = vi.fn((names: string[]) =>
 				Promise.resolve(names.map((name) => `${name}!`))
 			);
-			const list = new Web3Value<string[]>({
+			const list = new Web3Value({
 				label: 'read the list',
-				source: () => {
-					const who = account.value;
-					return who === null ? null : { key: ['list', id, who], read: () => readList(who) };
-				}
+				read: readList,
+				of: () => (account.value === null ? null : [account.value]),
+				...alone
 			});
-			const states = new Web3Value<string[]>({
+			const states = new Web3Value({
 				label: 'read the states',
-				source: () => {
+				read: readStates,
+				of: () => {
 					const names = list.current;
-					return names && names.length > 0
-						? { key: ['states', id, names], read: () => readStates(names) }
-						: null;
-				}
+					return names && names.length > 0 ? [names] : null;
+				},
+				...alone
 			});
 			stops.push(show(() => states.current));
 			return { account, list, states, lists, readList, readStates };
@@ -861,16 +852,14 @@ describe('Web3Value', () => {
 	// What it asked for is no longer shown: sending the rest of it is waste
 	it('stops a read that takes its signal once nothing shows it', async () => {
 		const signals: AbortSignal[] = [];
-		const id = keys++;
-		const value = new Web3Value<number>({
+		const value = new Web3Value({
 			label: 'read test value',
-			source: () => ({
-				key: ['test', id],
-				read: (_previous, { signal }) => {
-					signals.push(signal);
-					return new Promise<number>(() => {});
-				}
-			})
+			readWith: ({ signal }: ReaderContext<number>) => {
+				signals.push(signal);
+				return new Promise<number>(() => {});
+			},
+			of: () => [],
+			...alone
 		});
 		const stop = show(() => value.current);
 		expect(signals[0]!.aborted).toBe(false);
