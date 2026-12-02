@@ -15,6 +15,7 @@ import {
 	env,
 	installTestWallet,
 	overrideState,
+	passHeads,
 	sent,
 	signed,
 	refused,
@@ -139,7 +140,7 @@ class AppHelper extends Helper {
 	// The scenario's overrides, once installed: more can land on them mid-journey
 	chain: Awaited<ReturnType<typeof overrideState>> | null = null;
 
-	_before() {
+	async _before() {
 		this.errors = [];
 		this.scenarioFailed = false;
 		this.chain = null;
@@ -147,7 +148,10 @@ class AppHelper extends Helper {
 		Playwright.page.on('pageerror', (error: Error) =>
 			this.errors.push(error.message.slice(0, 200))
 		);
-		return Playwright.browserContext.addInitScript(WATCH_CSP);
+		// The heads the socket pushes hold still with the chain's state, once
+		// a scenario installs some
+		await passHeads(Playwright.browserContext);
+		await Playwright.browserContext.addInitScript(WATCH_CSP);
 	}
 
 	_failed() {

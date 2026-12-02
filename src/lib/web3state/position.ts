@@ -50,6 +50,15 @@ export interface Web3ChainSettings {
 	 * of several chains) turns every value shown to the chain it returns
 	 */
 	id: () => number;
+	/**
+	 * Whether Multicall3's `getBlockNumber()` on `chainId` says the chain's own
+	 * block number, as it does on Ethereum and most chains. The layer has it
+	 * confirm the block a request of calls was answered at (chain.ts), so a
+	 * node that ignores the block a call names is not believed. False for a
+	 * chain where it says another's (Arbitrum's says Ethereum's, asked
+	 * 2026-12-02): nothing is confirmed there. Left out, every chain's does
+	 */
+	confirmsBlock?: (chainId: number) => boolean;
 }
 
 /** The chain the reads are on now */

@@ -25,6 +25,97 @@ export const env: Record<string, string> = Object.fromEntries(
 export const RPC_URL = env.PUBLIC_CHAIN_RPC_URL!;
 
 type Hex = `0x${string}`;
+
+// What the pages of a context are told of the chain's head over the RPC's
+// socket: every head it pushes, until the chain is held still
+interface Heads {
+	/** The highest head passed on to a page */
+	last: bigint;
+	/** No head is passed on from now */
+	stop: () => void;
+	/** `head` is pushed to every subscription a page has, and to each it takes from now */
+	hold: (head: object) => void;
+}
+const headsOf = new WeakMap<BrowserContext, Heads>();
+
+/**
+ * Passes the heads the RPC's socket pushes on to the pages of `context`,
+ * until the chain is held still (overrideState): from then on a page is
+ * pushed the block it is held at, and no other. The app reads every call at
+ * the head it last learnt, and has Multicall3 confirm the block each request
+ * was answered at (src/lib/web3state/chain.ts), so a chain whose calls hold
+ * still while its heads move on is one the app refuses to believe. Called
+ * as a context starts, before a page opens the socket; with no
+ * PUBLIC_CHAIN_WS_URL the app opens none.
+ */
+export async function passHeads(context: BrowserContext): Promise<void> {
+	const url = env.PUBLIC_CHAIN_WS_URL;
+	if (!url) return;
+	let stopped = false;
+	let held: object | null = null;
+	const pushes: ((head: object) => void)[] = [];
+	const heads: Heads = {
+		last: 0n,
+		stop: () => {
+			stopped = true;
+		},
+		hold: (head) => {
+			held = head;
+			for (const push of pushes) push(head);
+		}
+	};
+	headsOf.set(context, heads);
+	type Said = {
+		id?: unknown;
+		method?: string;
+		result?: unknown;
+		params?: { result?: { number?: Hex } };
+	};
+	const read = (message: unknown): Said => {
+		try {
+			return JSON.parse(String(message)) as Said;
+		} catch {
+			return {};
+		}
+	};
+	await context.routeWebSocket(url, (socket) => {
+		const server = socket.connectToServer();
+		// The requests for a subscription the server has not answered yet
+		const subscribing = new Set<unknown>();
+		socket.onMessage((message) => {
+			const asked = read(message);
+			if (asked.method === 'eth_subscribe') subscribing.add(asked.id);
+			server.send(message);
+		});
+		server.onMessage((message) => {
+			const said = read(message);
+			if (said.method === 'eth_subscription') {
+				if (stopped) return;
+				const number = said.params?.result?.number;
+				if (number && BigInt(number) > heads.last) heads.last = BigInt(number);
+			}
+			socket.send(message);
+			if (subscribing.delete(said.id) && typeof said.result === 'string') {
+				const subscription = said.result;
+				const push = (head: object) => {
+					try {
+						socket.send(
+							JSON.stringify({
+								jsonrpc: '2.0',
+								method: 'eth_subscription',
+								params: { subscription, result: head }
+							})
+						);
+					} catch {
+						// The page closed that socket
+					}
+				};
+				pushes.push(push);
+				if (held) push(held);
+			}
+		});
+	});
+}
 export type TypedData = {
 	domain: Record<string, unknown>;
 	types: Record<string, { name: string; type: string }[]>;
@@ -212,7 +303,15 @@ export async function overrideState(
 	// less than ETH can move between two blocks, so a quote and the simulation
 	// of the open built from it must see the same pools, or a journey fails
 	// for the market's sake. A change the journey makes lands through change()
-	const pinned = await latestBlock();
+	// The head holds still with them: the app is told that block is the
+	// latest, over the socket and when it asks, so the block it names is the
+	// one its calls are answered at. No head newer than it reaches the page:
+	// the socket goes quiet first, and the block is no earlier than any head
+	// the page was pushed (the socket runs ahead of the HTTP endpoint)
+	const heads = headsOf.get(context);
+	heads?.stop();
+	const head = await heldBlock(heads?.last ?? 0n);
+	const pinned = head.number;
 	type Call = { id: unknown; method: string; params: unknown[] };
 	// The app's reads fail over to WalletConnect's RPC when the .env one
 	// refuses (it rate-limits bursts), so its calls get the overrides too
@@ -262,7 +361,9 @@ export async function overrideState(
 								id: call.id,
 								result: balances[String(call.params[0]).toLowerCase()]
 							}
-						: null
+						: call.method === 'eth_getBlockByNumber' && call.params[0] === 'latest'
+							? { jsonrpc: '2.0', id: call.id, result: head }
+							: null
 			);
 			// Only what isn't answered here goes to the RPC: in a batch, a refused
 			// read beside others must still fail
@@ -307,6 +408,9 @@ export async function overrideState(
 			await route.fulfill({ response, json: Array.isArray(body) ? merged : merged[0] });
 		}
 	);
+	// The page learns the block the chain holds still at: pushed now, where it
+	// has the socket open, and answered when it asks for the latest
+	heads?.hold(head);
 	return {
 		change(more: StateOverrides, options: Nonces = {}) {
 			overrides = mergeOverrides(overrides, more);
@@ -326,9 +430,20 @@ function lowerKeys<T>(record: Record<string, T>): Record<string, T> {
 
 type StateOverrides = Parameters<typeof overrideState>[1];
 
-/** The RPC's latest block number, as the hex an eth_call takes */
-function latestBlock(): Promise<Hex> {
-	return rpc<Hex>('eth_blockNumber', []);
+/**
+ * The block the chain is held still at: the RPC's latest, or `atLeast` when
+ * that is later (a head the socket pushed before the HTTP endpoint had it),
+ * as the RPC answers for it, waited for until it does
+ */
+async function heldBlock(atLeast: bigint): Promise<{ number: Hex }> {
+	const latest = BigInt(await rpc<Hex>('eth_blockNumber', []));
+	const number: Hex = `0x${(latest > atLeast ? latest : atLeast).toString(16)}`;
+	for (let asked = 0; ; asked++) {
+		const block = await rpc<{ number: Hex } | null>('eth_getBlockByNumber', [number, false]);
+		if (block) return block;
+		if (asked === 20) throw new Error(`The RPC never had block ${number}`);
+		await new Promise((resolve) => setTimeout(resolve, 250));
+	}
 }
 
 function balancesOf(overrides: StateOverrides) {

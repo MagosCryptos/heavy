@@ -49,6 +49,7 @@ import type {
 } from 'viem';
 import { getBalance as getBalanceOf } from 'viem/actions';
 import { shareCalls, type CallOutcome } from './calls.js';
+import { config as settings } from './config.js';
 import { blockLeft, chainId as chainNow, pinFor, type Block, type Pin } from './position.js';
 
 // A batch that failed as a whole (the RPC down), which is thrown to whoever
@@ -120,67 +121,136 @@ function says(thrown: unknown, what: RegExp): boolean {
 
 // How a call names the pin's block
 interface AtBlock {
-	blockHash?: Hex;
-	requireCanonical?: true;
-}
-
-/**
- * Sends a call at `pin`'s block (as it names its own, with none), and again
- * while the node that answers does not hold that block yet, or does not
- * count it part of the chain yet. `failures` are what the calls of a batch
- * failed with, which fail one by one. A node that still says the block is
- * not part of the chain when the waits are over is believed: the block left
- * the chain, the head is asked for anew, and the call has failed with what
- * the node said.
- */
-async function sendAt<T>(
-	chainId: number,
-	pin: Pin | null,
-	send: (at: AtBlock, block: Block | null) => Promise<T>,
-	failures: (ended: T) => unknown[] = () => []
-): Promise<T> {
-	if (!pin) return send({}, null);
-	const block = await pin.block;
-	const at = { blockHash: block.hash, requireCanonical: true } as const;
-	for (let waits = 0; ; waits++) {
-		let failed: unknown[];
-		let ended: { value: T } | { thrown: unknown };
-		try {
-			const value = await send(at, block);
-			ended = { value };
-			failed = failures(value);
-		} catch (thrown) {
-			ended = { thrown };
-			failed = [thrown];
-		}
-		const left = failed.some((each) => says(each, BLOCK_LEFT));
-		const again = left || failed.some((each) => says(each, BLOCK_NOT_HELD));
-		if (!again || waits === BLOCK_WAITS) {
-			if (left) blockLeft(chainId, block);
-			if ('thrown' in ended) throw ended.thrown;
-			return ended.value;
-		}
-		await new Promise((resolve) => setTimeout(resolve, BLOCK_WAIT_MS));
-	}
+	blockHash: Hex;
+	requireCanonical: true;
 }
 
 // The Multicall3 the chain's client batches calls through, where it does:
-// `aggregates` says a call sent as a batch is merged with the others of its
-// tick, `none` that the chain has no Multicall3 to send a batch through.
-// With no client to ask (a chain wagmi was not given) neither is said
+// `through` is its address when a call sent as a batch is merged with the
+// others of its tick, and `none` says the chain has no Multicall3 to send a
+// batch through. With no client to ask (a chain wagmi was not given) neither
+// is said
 function multicallOf(config: Config, chainId: number) {
 	const client = getClient(config, { chainId } as Parameters<typeof getClient>[1]);
 	const address: Address | undefined = client?.chain?.contracts?.multicall3?.address;
 	return {
 		client,
-		address,
-		aggregates: address !== undefined && Boolean(client?.batch?.multicall),
+		through: client?.batch?.multicall ? address : undefined,
 		none: client !== undefined && address === undefined
 	};
 }
 
+// How a read made at the pin goes out. One function says it for every kind
+// of read (`routed`), so what belongs to a route belongs to every read that
+// takes it:
+// - `merged`: through Multicall3, where the chain's client batches through
+//   it. viem puts every such read of the tick and the block in one request;
+// - `alone`: a request of its own, which names the block's hash;
+// - `each alone`: a batch on a chain with no Multicall3, each of its calls a
+//   request of its own that names the hash (wagmi sends such a batch one
+//   call at a time itself, and drops the hash as it does);
+// - `at the number`: a balance with no client to read through, by wagmi's
+//   own read, which names a block by its number or a tag and drops a hash.
+type Route = 'merged' | 'alone' | 'each alone' | 'at the number';
+
+const GET_BLOCK_NUMBER = [
+	{
+		type: 'function',
+		name: 'getBlockNumber',
+		stateMutability: 'view',
+		inputs: [],
+		outputs: [{ name: 'blockNumber', type: 'uint256' }]
+	}
+] as const;
+
+// Until the tick is over: viem sends the reads it merged when its own timer
+// of no delay fires
+const TICK_MS = 0;
+
+// The confirmations in progress, by pin: one for the merged reads of a tick
+const confirming = new Map<number, Promise<Error | null>>();
+// What a read is failed with when its request was not confirmed
+const unconfirmed = new WeakSet<Error>();
+
+/**
+ * Whether the request that carries the merged reads of this tick was
+ * answered at `block`: null when it was, and what to fail the reads with
+ * when it was not, or when the node did not say. A node, or a proxy before
+ * it, that ignores the block a call names answers at its own head, and
+ * nothing in the answer says so. So one more call rides in the request:
+ * Multicall3's `getBlockNumber()`, which says the number of the block it was
+ * run at. One for all the merged reads of the tick at the pin, begun with
+ * the first of them, so viem puts it in their request. Not asked on a chain
+ * whose Multicall3 says another chain's number (`confirmsBlock`).
+ */
+function confirmed(
+	config: Config,
+	chainId: number,
+	multicall: Address,
+	pin: Pin,
+	block: Block,
+	at: AtBlock
+): Promise<Error | null> {
+	if (settings.chain.confirmsBlock?.(chainId) === false) return Promise.resolve(null);
+	let confirmation = confirming.get(pin.serial);
+	if (!confirmation) {
+		confirmation = (
+			sendReadContracts(config, {
+				...at,
+				chainId,
+				allowFailure: false,
+				contracts: [{ abi: GET_BLOCK_NUMBER, address: multicall, functionName: 'getBlockNumber' }]
+			} as ReadContractsParameters<
+				readonly ContractFunctionParameters[],
+				boolean,
+				Config
+			>) as Promise<[bigint]>
+		)
+			.then(([number]) =>
+				number === block.number
+					? null
+					: new Error(
+							`The node answered at block ${number}, where it was asked at block ${block.number}`
+						)
+			)
+			.catch(
+				(thrown: unknown) =>
+					new Error('The node did not say which block it answered at', { cause: thrown })
+			)
+			.then((failure) => {
+				if (failure) unconfirmed.add(failure);
+				return failure;
+			});
+		confirming.set(pin.serial, confirmation);
+		setTimeout(() => confirming.delete(pin.serial), TICK_MS);
+	}
+	return confirmation;
+}
+
+// A read, as one of the layer's four functions was asked for it
+type Read =
+	| { kind: 'call' | 'simulation'; chainId: number; call: ContractFunctionParameters & CallScope }
+	| {
+			kind: 'batch';
+			chainId: number;
+			// What the batch names beside its calls: the chain, who it is read as
+			scope: CallScope;
+			contracts: readonly ContractFunctionParameters[];
+	  }
+	| { kind: 'balance'; chainId: number; address: Address };
+
 // What a call may name and still be sent as a batch of one
 const BATCHABLE = new Set(['abi', 'address', 'functionName', 'args', 'chainId']);
+
+const GET_ETH_BALANCE = [
+	{
+		type: 'function',
+		name: 'getEthBalance',
+		stateMutability: 'view',
+		inputs: [{ name: 'addr', type: 'address' }],
+		outputs: [{ name: 'balance', type: 'uint256' }]
+	}
+] as const;
 
 const outcomeOf = <T>(sent: Promise<T>): Promise<CallOutcome<T>> =>
 	sent.then(
@@ -188,35 +258,184 @@ const outcomeOf = <T>(sent: Promise<T>): Promise<CallOutcome<T>> =>
 		(error: Error) => ({ status: 'failure' as const, error })
 	);
 
-// One call at the pin's block: as a batch of one where that is merged with
-// the tick's other calls, and as itself otherwise
-async function sendOne(
+/** The route `read` takes at the pin, and how it is sent there */
+function routed(
 	config: Config,
-	call: ContractFunctionParameters & { chainId: number },
-	at: AtBlock
-): Promise<unknown> {
-	if (
-		at.blockHash !== undefined &&
-		multicallOf(config, call.chainId).aggregates &&
-		Object.keys(call).every((key) => BATCHABLE.has(key))
-	) {
-		const { chainId, ...contract } = call;
-		const [outcome] = (await sendReadContracts(config, {
+	read: Read,
+	pin: Pin
+): { route: Route; send: (at: AtBlock, block: Block) => Promise<unknown> } {
+	const { chainId } = read;
+	const multicall = multicallOf(config, chainId);
+	// The merged route, made here and nowhere else: whatever is sent by it is
+	// handed on only when the request it went out in is confirmed to have
+	// been answered at the block. Not so, the answer is of another block
+	// whatever it says, a revert too
+	const merged = (through: Address, own: (at: AtBlock) => Promise<unknown>) => ({
+		route: 'merged' as const,
+		send: async (at: AtBlock, block: Block) => {
+			const confirmation = confirmed(config, chainId, through, pin, block, at);
+			const [ended, failure] = await Promise.all([
+				own(at).then(
+					(value) => ({ value }),
+					(thrown: unknown) => ({ thrown })
+				),
+				confirmation
+			]);
+			if (failure) throw failure;
+			if ('thrown' in ended) throw ended.thrown;
+			return ended.value;
+		}
+	});
+	// A batch through wagmi, each call with its own outcome
+	const batch = (scope: CallScope, contracts: readonly ContractFunctionParameters[], at: AtBlock) =>
+		sendReadContracts(config, {
+			...scope,
 			...at,
 			chainId,
 			allowFailure: true,
-			contracts: [contract]
+			contracts
 		} as ReadContractsParameters<
 			readonly ContractFunctionParameters[],
 			boolean,
 			Config
-		>)) as CallOutcome<unknown>[];
+		>) as Promise<CallOutcome<unknown>[]>;
+	// One call as a batch of one, which viem merges with the tick's others,
+	// where it puts a single call that names a hash in no batch of its own
+	const one = async (contract: ContractFunctionParameters, at: AtBlock) => {
+		const [outcome] = await batch({}, [contract], at);
 		if (!outcome || outcome.status === 'failure') {
 			throw outcome?.error ?? new Error('The batch brought no answer for its call');
 		}
 		return outcome.result;
+	};
+
+	switch (read.kind) {
+		case 'call': {
+			const { call } = read;
+			if (multicall.through && Object.keys(call).every((key) => BATCHABLE.has(key))) {
+				const { chainId: _, ...contract } = call;
+				return merged(multicall.through, (at) => one(contract, at));
+			}
+			return {
+				route: 'alone',
+				send: (at) =>
+					sendReadContract(config, { ...call, ...at } as unknown as ReadContractParameters)
+			};
+		}
+		case 'batch': {
+			const { scope, contracts } = read;
+			if (multicall.none) {
+				return {
+					route: 'each alone',
+					send: (at) =>
+						Promise.all(
+							contracts.map((contract) =>
+								outcomeOf(
+									sendReadContract(config, {
+										...scope,
+										...contract,
+										...at
+									} as unknown as ReadContractParameters)
+								)
+							)
+						)
+				};
+			}
+			if (multicall.through) return merged(multicall.through, (at) => batch(scope, contracts, at));
+			return { route: 'alone', send: (at) => batch(scope, contracts, at) };
+		}
+		case 'balance': {
+			const { address } = read;
+			const { client, through } = multicall;
+			if (!client) {
+				return {
+					route: 'at the number',
+					send: (_at, block) =>
+						sendGetBalance(config, { address, chainId, blockNumber: block.number })
+				};
+			}
+			const { nativeCurrency } = config.chains.find((each) => each.id === chainId) ?? client.chain;
+			const balance = (value: bigint): GetBalanceReturnType => ({
+				decimals: nativeCurrency.decimals,
+				symbol: nativeCurrency.symbol,
+				value
+			});
+			if (through) {
+				// As viem reads a balance where it batches: Multicall3's own
+				const contract = {
+					abi: GET_ETH_BALANCE,
+					address: through,
+					functionName: 'getEthBalance',
+					args: [address]
+				};
+				return merged(through, async (at) => balance((await one(contract, at)) as bigint));
+			}
+			return {
+				route: 'alone',
+				send: async (at) =>
+					balance(
+						await getBalanceOf(client, { address, ...at } as Parameters<typeof getBalanceOf>[1])
+					)
+			};
+		}
+		case 'simulation':
+			return {
+				route: 'alone',
+				send: (at) =>
+					sendSimulateContract(config, { ...read.call, ...at } as Parameters<
+						typeof sendSimulateContract
+					>[1])
+			};
 	}
-	return sendReadContract(config, { ...call, ...at } as unknown as ReadContractParameters);
+}
+
+/**
+ * Sends `read` at `pin`'s block by the route it takes there (`asAsked`, with
+ * no pin: it names a block of its own), and again while the node that
+ * answers does not hold that block yet, or does not count it part of the
+ * chain yet. `failures` are what the calls of a batch failed with, which
+ * fail one by one. A node that still says the block is not part of the chain
+ * when the waits are over is believed: the block left the chain, the head is
+ * asked for anew, and the read has failed with what the node said. A request
+ * of merged reads that was answered at another block is asked again as well,
+ * and has failed when it still is.
+ */
+async function sendAt<T>(
+	config: Config,
+	pin: Pin | null,
+	read: Read,
+	asAsked: () => Promise<T>,
+	failures: (ended: T) => unknown[] = () => []
+): Promise<T> {
+	if (!pin) return asAsked();
+	const block = await pin.block;
+	const at: AtBlock = { blockHash: block.hash, requireCanonical: true };
+	const { send } = routed(config, read, pin);
+	for (let waits = 0; ; waits++) {
+		let failed: unknown[];
+		let ended: { value: T } | { thrown: unknown };
+		try {
+			const value = (await send(at, block)) as T;
+			ended = { value };
+			failed = failures(value);
+		} catch (thrown) {
+			ended = { thrown };
+			failed = [thrown];
+		}
+		const left = failed.some((each) => says(each, BLOCK_LEFT));
+		const again =
+			left ||
+			failed.some((each) => says(each, BLOCK_NOT_HELD)) ||
+			// Answered at another block: the node is asked again like one that
+			// lacks the block
+			failed.some((each) => each instanceof Error && unconfirmed.has(each));
+		if (!again || waits === BLOCK_WAITS) {
+			if (left) blockLeft(read.chainId, block);
+			if ('thrown' in ended) throw ended.thrown;
+			return ended.value;
+		}
+		await new Promise((resolve) => setTimeout(resolve, BLOCK_WAIT_MS));
+	}
 }
 
 function callKey(
@@ -248,19 +467,20 @@ export function readContract<
 	config: config,
 	parameters: ReadContractParameters<abi, functionName, args, config>
 ): Promise<ReadContractReturnType<abi, functionName, args>> {
+	type Answer = ReadContractReturnType<abi, functionName, args>;
 	const call = onChain(parameters as unknown as ContractFunctionParameters & CallScope);
 	const pin = pinOf(config, call);
-	const [answer] = shareCalls<ReadContractReturnType<abi, functionName, args>>(
-		[callKey(call, call, pin)],
-		async () => [
-			{
-				status: 'success',
-				result: (await sendAt(call.chainId, pin, (at) =>
-					sendOne(config, call, at)
-				)) as ReadContractReturnType<abi, functionName, args>
-			}
-		]
-	);
+	const [answer] = shareCalls<Answer>([callKey(call, call, pin)], async () => [
+		{
+			status: 'success',
+			result: await sendAt<Answer>(
+				config,
+				pin,
+				{ kind: 'call', chainId: call.chainId, call },
+				() => sendReadContract(config, call as unknown as ReadContractParameters) as Promise<Answer>
+			)
+		}
+	]);
 	return answer!;
 }
 
@@ -278,60 +498,41 @@ export async function readContracts<
 	config: config,
 	parameters: ReadContractsParameters<contracts, allowFailure, config>
 ): Promise<ReadContractsReturnType<contracts, allowFailure>> {
-	const batch = onChain(
+	const asked = onChain(
 		parameters as unknown as {
 			contracts: readonly ContractFunctionParameters[];
 			allowFailure?: boolean;
 		} & CallScope
 	);
-	const allowFailure = batch.allowFailure ?? true;
+	const { contracts: all, allowFailure = true, ...scope } = asked;
 	// With no call to make, no head is asked for
-	const pin = batch.contracts.length > 0 ? pinOf(config, batch) : null;
+	const pin = all.length > 0 ? pinOf(config, scope) : null;
 	const answers = shareCalls<unknown>(
-		batch.contracts.map((call) => callKey(call, batch, pin)),
+		all.map((call) => callKey(call, scope, pin)),
 		async (unanswered) => {
 			// Each call's own outcome is asked for, whatever the batch allows:
 			// sent as one that allows none, a single revert would be the answer
 			// to every call of it, for whoever else joined one as well
-			const contracts = unanswered.map((index) => batch.contracts[index]!);
-			const ended = await sendAt(
-				batch.chainId,
+			const contracts = unanswered.map((index) => all[index]!);
+			return sendAt<CallOutcome<unknown>[]>(
+				config,
 				pin,
-				(at) => {
-					// wagmi sends a batch one call at a time on a chain with no
-					// Multicall3, and drops the hash as it does: sent here, each
-					// call names it
-					if (at.blockHash !== undefined && multicallOf(config, batch.chainId).none) {
-						const { contracts: _, allowFailure: __, ...scope } = batch;
-						return Promise.all(
-							contracts.map((contract) =>
-								outcomeOf(
-									sendReadContract(config, {
-										...scope,
-										...contract,
-										...at
-									} as unknown as ReadContractParameters)
-								)
-							)
-						);
-					}
-					return sendReadContracts(config, {
-						...batch,
-						...at,
+				{ kind: 'batch', chainId: scope.chainId, scope, contracts },
+				() =>
+					sendReadContracts(config, {
+						...scope,
 						allowFailure: true,
 						contracts
 					} as ReadContractsParameters<
 						readonly ContractFunctionParameters[],
 						boolean,
 						config
-					>) as Promise<CallOutcome<unknown>[]>;
-				},
+					>) as Promise<CallOutcome<unknown>[]>,
 				(outcomes) => outcomes.flatMap((each) => (each.status === 'failure' ? [each.error] : []))
 			).catch((thrown: unknown) => {
 				if (typeof thrown === 'object' && thrown !== null) failedBatches.add(thrown);
 				throw thrown;
 			});
-			return ended;
 		}
 	);
 	const results = allowFailure
@@ -363,57 +564,16 @@ export function getBalance<config extends Config>(
 		async () => [
 			{
 				status: 'success',
-				result: await sendAt(chainId, pin, (at, block) =>
-					block
-						? balanceAt(config, address, chainId, at, block)
-						: sendGetBalance(config, asked as typeof parameters)
+				result: await sendAt<GetBalanceReturnType>(
+					config,
+					pin,
+					{ kind: 'balance', chainId, address },
+					() => sendGetBalance(config, asked as typeof parameters)
 				)
 			}
 		]
 	);
 	return answer!;
-}
-
-const GET_ETH_BALANCE = [
-	{
-		type: 'function',
-		name: 'getEthBalance',
-		stateMutability: 'view',
-		inputs: [{ name: 'addr', type: 'address' }],
-		outputs: [{ name: 'balance', type: 'uint256' }]
-	}
-] as const;
-
-// An account's balance at the pin's block. wagmi's own names a block by its
-// number or a tag, so the hash is named here: through Multicall3 where the
-// client batches through it (as viem reads a balance there), and by viem's
-// own read otherwise. With no client to read through, wagmi's is asked at
-// the number
-async function balanceAt(
-	config: Config,
-	address: Address,
-	chainId: number,
-	at: AtBlock,
-	block: Block
-): Promise<GetBalanceReturnType> {
-	const multicall = multicallOf(config, chainId);
-	const { client } = multicall;
-	if (!client) return sendGetBalance(config, { address, chainId, blockNumber: block.number });
-	const value = multicall.aggregates
-		? ((await sendOne(
-				config,
-				{
-					abi: GET_ETH_BALANCE,
-					address: multicall.address!,
-					functionName: 'getEthBalance',
-					args: [address],
-					chainId
-				},
-				at
-			)) as bigint)
-		: await getBalanceOf(client, { address, ...at } as Parameters<typeof getBalanceOf>[1]);
-	const chain = config.chains.find((each) => each.id === chainId) ?? client.chain;
-	return { decimals: chain.nativeCurrency.decimals, symbol: chain.nativeCurrency.symbol, value };
 }
 
 /**
@@ -432,10 +592,11 @@ export const simulateRead = ((
 	const [answer] = shareCalls<unknown>([['simulate', ...callKey(call, call, pin)]], async () => [
 		{
 			status: 'success',
-			result: await sendAt(call.chainId, pin, (at) =>
-				sendSimulateContract(config, { ...call, ...at } as Parameters<
-					typeof sendSimulateContract
-				>[1])
+			result: await sendAt<unknown>(
+				config,
+				pin,
+				{ kind: 'simulation', chainId: call.chainId, call },
+				() => sendSimulateContract(config, call as Parameters<typeof sendSimulateContract>[1])
 			)
 		}
 	]);

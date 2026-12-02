@@ -306,6 +306,15 @@ Not done: what a reorganisation undoes (a value read at a block that left keeps 
 
 ### 4. Nothing checks that the node honoured the block
 
+**Decided 2026-12-02 with the plan (option A, with a switch for chains like Arbitrum), and done on the same day.** What follows the decision, then the options as first written.
+
+- **What was built.** How a read goes out is decided in one function, where three places decided it. The route through Multicall3 is made in one place, and carries a call of `getBlockNumber()`, once for all the reads of a tick at the pinned block; viem puts it in their request. Another number, or no answer, and nothing that request said is handed on: the reads are asked again six times and then fail, saying which block the node answered at.
+- **Measured on the configured RPC:** three single calls, a batch of two and a balance still went out as one `eth_call`, the confirmation in it, three beats in a row.
+- **Arbitrum, asked live:** with the confirmation on, every read failed ("The node answered at block 26539837, where it was asked at block 529349…": Multicall3 there says Ethereum's block number). With `confirmsBlock` false for that chain, the same reads went through, in one request.
+- **Measured in the built app** (dashboard, Earn, Borrow): each tick made one merged request, which carried the confirmation, and three requests of their own with none, the price feeds' `fetchPrice`, which are simulations.
+- **What it does not cover:** a read that goes out alone (a client that batches nothing, a call that names an account, a simulation), and the other requests of a tick large enough for viem to split (over 1,024 bytes of calldata; the confirmation is in one of them). `tests/unit/web3state/chainRouteTable.md` lists every case.
+- **The browser tests' rig was such a proxy:** it answered every `eth_call` at one fixed block, whichever the app named, while the heads moved on. It now holds the head still with the state.
+
 A node or proxy that ignores the block parameter answers at its own head, and the layer files the answer under the pinned block. ether-state adds one sub-call to each multicall batch, `getBlockNumber()` of Multicall3, and compares it with the pin, at no extra request.
 
 - **A. Add the sub-call to batches** and treat a mismatch as a node that lacks the block. Cost: a few bytes per batch; single calls stay unchecked.

@@ -4,6 +4,8 @@
 
 import { test as base, expect, type Page } from '@playwright/test';
 
+import { passHeads } from './wallet';
+
 export {
 	env,
 	RPC_URL,
@@ -12,6 +14,7 @@ export {
 	sent,
 	signed,
 	overrideState,
+	passHeads,
 	branchAboveCcr,
 	type TypedData
 } from './wallet';
@@ -31,6 +34,7 @@ export const test = base.extend<{ watched: Page }>({
 				w.__csp.push(`${e.violatedDirective} ${e.blockedURI}`)
 			);
 		});
+		await passHeads(page.context());
 		await use(page);
 		const csp = await page
 			.evaluate(() => (window as unknown as { __csp?: string[] }).__csp ?? [])

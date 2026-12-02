@@ -90,8 +90,11 @@ test('ends the held loan with Start again once the waiting transaction lands', a
 	// Mined: its nonce is spent, so the mined count goes up by one
 	chain.change({}, { waiting: {}, mined: { [owner.address]: 1 } });
 
-	// The held flow and the banner count again once a block (12 s)
-	await expect(dialog).toContainText('has been mined. Start again', { timeout: 20_000 });
+	// The held flow and the banner count again once a block. The chain here
+	// holds still, so no head is pushed and the beat is the app's own timer,
+	// 12 s apart: the first of them is skipped when the head the chain is
+	// held at was pushed within the 12 s before it, so two of them at most
+	await expect(dialog).toContainText('has been mined. Start again', { timeout: 30_000 });
 	await expect(dialog.getByRole('button', { name: 'Start again' })).toBeVisible();
 	await expect(page.locator('.info-banner').filter({ hasText: 'waiting to be mined' })).toHaveCount(
 		0,
