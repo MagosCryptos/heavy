@@ -26,8 +26,12 @@
 // made after the chain was reorganised at that number fails, where naming the
 // number it would be answered from the other branch. Another block learnt at
 // a number already learnt (a head pushed or asked for, a transaction's) is
-// the chain reorganised: it is the pin from then on, also when its number is
-// below the one before.
+// the chain reorganised: nothing is read at the block before it from then
+// on, also when its number is below the one before.
+//
+// The highest block read at is the floor, and one function moves it
+// (`learn`), which every block learnt goes through and which settles the pin
+// in the same step: a pin that is known is known at the floor.
 
 import type { Hex } from 'viem';
 import { config } from './config.js';
@@ -82,23 +86,12 @@ const learnt = new Map<number, Map<bigint, Hex>>();
 const REMEMBERED = 64;
 let serials = 0;
 
-function known(chain: number, block: Block, pushed: boolean): Held {
-	floors.set(chain, block);
-	const pin = {
-		serial: ++serials,
-		block: Promise.resolve(block),
-		known: block,
-		at: Date.now(),
-		pushed
-	};
-	pins.set(chain, pin);
-	return pin;
-}
-
 // Where a block just learnt stands to the floor: `ahead` of it, the `floor`
 // itself, `behind` it (a node that lags), or `replaced`: another block at a
 // number already learnt, so the chain was reorganised there
-function place(chain: number, block: Block): 'ahead' | 'floor' | 'behind' | 'replaced' {
+type Placed = 'ahead' | 'floor' | 'behind' | 'replaced';
+
+function place(chain: number, block: Block): Placed {
 	let blocks = learnt.get(chain);
 	if (!blocks) learnt.set(chain, (blocks = new Map()));
 	const before = blocks.get(block.number);
@@ -113,6 +106,53 @@ function place(chain: number, block: Block): 'ahead' | 'floor' | 'behind' | 'rep
 	if (!floor || block.number > floor.number) return 'ahead';
 	if (replaced) return 'replaced';
 	return block.number === floor.number ? 'floor' : 'behind';
+}
+
+// What a block was learnt from: the pin whose head it is the answer to, a
+// head pushed, or a transaction of the app's mined in it
+type Source = Held | 'pushed' | 'mined';
+
+/**
+ * A block of `chain` was learnt. This is the only code that moves the floor,
+ * and it settles the pin in the same step, so the two can't disagree: a pin
+ * that is known is known at the floor.
+ *
+ * - Ahead of the floor, or another block at a number already learnt (the
+ *   chain reorganised): it is the floor from now on. Pushed or mined, it is
+ *   the pin as well. The answer to a head asked for is the block of the pin
+ *   that asked and of no other: a pin known at what was the floor is
+ *   dropped, and the next call asks for the head. (That pin was learnt after
+ *   this head was asked for, so the answer is no head for the calls made
+ *   now; and it is known below the floor, or where the chain was reorganised.)
+ * - The floor itself: pushed, it is the head still, so the pin known is the
+ *   head as of now, and with none known one is made. Otherwise nothing moves.
+ * - Behind the floor (a node that lags): nothing moves.
+ *
+ * The pin that asked is known at the floor either way: at its head, or at
+ * the block its head does not pass.
+ */
+function learn(chain: number, block: Block, from: Source): Placed {
+	const placed = place(chain, block);
+	const moved = placed === 'ahead' || placed === 'replaced';
+	if (moved) floors.set(chain, block);
+	const held = pins.get(chain);
+	if (typeof from === 'object') {
+		// The pin that asked is not known yet, so one that is, is another
+		if (moved && held?.known) pins.delete(chain);
+		from.known = floors.get(chain)!;
+	} else if (from === 'pushed' && placed === 'floor' && held?.known) {
+		held.at = Date.now();
+		held.pushed = true;
+	} else if (moved || (from === 'pushed' && placed === 'floor')) {
+		pins.set(chain, {
+			serial: ++serials,
+			block: Promise.resolve(block),
+			known: block,
+			at: Date.now(),
+			pushed: from === 'pushed'
+		});
+	}
+	return placed;
 }
 
 // What a read asked the chain as it began (`noteAsked`); null while none begins
@@ -134,11 +174,8 @@ export function pinFor(chain: number, askHead: () => Promise<Block>): Pin {
 		const asked: Held = {
 			serial: ++serials,
 			block: (async () => askHead())().then((head) => {
-				const placed = place(chain, head);
-				const block = placed === 'ahead' || placed === 'replaced' ? head : floors.get(chain)!;
-				floors.set(chain, block);
-				asked.known = block;
-				return block;
+				learn(chain, head, asked);
+				return asked.known!;
 			}),
 			known: null,
 			at: Date.now(),
@@ -170,29 +207,16 @@ export function askHeadAnew(): void {
  */
 export function headPushed(head: Block): boolean {
 	const chain = chainId();
-	const placed = place(chain, head);
+	const placed = learn(chain, head, 'pushed');
 	const last = pushed.get(chain);
 	const isNew = placed === 'replaced' || !last || head.number > last.number;
 	if (isNew) pushed.set(chain, head);
-	// A head before a block already read at is no head to read at
-	if (placed === 'behind') return isNew;
-	const held = pins.get(chain);
-	if (placed === 'floor' && held?.known?.hash === head.hash) {
-		// The block it is pinned to already (a transaction of the app's was
-		// mined in it): the head still, as of now
-		held.at = Date.now();
-		held.pushed = true;
-	} else {
-		known(chain, head, true);
-	}
 	return isNew;
 }
 
 /** A transaction of the app's was mined in `block`: what is read from now on is read at it, or a later block */
 export function minedAt(block: Block): void {
-	const chain = chainId();
-	const placed = place(chain, block);
-	if (placed === 'ahead' || placed === 'replaced') known(chain, block, false);
+	learn(chainId(), block, 'mined');
 }
 
 /**
@@ -201,8 +225,10 @@ export function minedAt(block: Block): void {
  * above it.
  */
 export function blockLeft(chain: number, block: Block): void {
-	if (pins.get(chain)?.known?.hash === block.hash) pins.delete(chain);
-	if (floors.get(chain)?.hash === block.hash) floors.delete(chain);
+	if (floors.get(chain)?.hash !== block.hash) return;
+	floors.delete(chain);
+	// A pin that is known is known at the floor: at this block
+	if (pins.get(chain)?.known) pins.delete(chain);
 }
 
 /**
