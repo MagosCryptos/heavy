@@ -35,6 +35,7 @@
 
 import type { Hex } from 'viem';
 import { config } from './config.js';
+import { inThisTurn, thisTurn } from './turn.js';
 
 /** A block of a chain: its number, and the hash that says which block of that number */
 export interface Block {
@@ -77,10 +78,11 @@ export interface Pin {
 }
 
 // A pin with what decides whether the next call is made at it too: when it
-// was learnt, and whether the head was pushed, which a call made in order to
-// act does not ask again
+// was learnt, the turn it was asked for or learnt in (turn.ts), and whether
+// the head was pushed, which a call made in order to act does not ask again
 interface Held extends Pin {
 	at: number;
+	turn: number;
 	pushed: boolean;
 }
 
@@ -155,8 +157,10 @@ function learn(chain: number, block: Block, from: Source): Placed {
 		// The pin that asked is not known yet, so one that is, is another
 		if (moved && held?.known) pins.delete(chain);
 		from.known = floors.get(chain)!;
+		from.turn = thisTurn();
 	} else if (from === 'pushed' && placed === 'floor' && held?.known) {
 		held.at = Date.now();
+		held.turn = thisTurn();
 		held.pushed = true;
 	} else if (moved || (from === 'pushed' && placed === 'floor')) {
 		pins.set(chain, {
@@ -164,6 +168,7 @@ function learn(chain: number, block: Block, from: Source): Placed {
 			block: Promise.resolve(block),
 			known: block,
 			at: Date.now(),
+			turn: thisTurn(),
 			pushed: from === 'pushed'
 		});
 	}
@@ -195,6 +200,7 @@ export function pinFor(chain: number, askHead: () => Promise<Block>): Pin {
 			}),
 			known: null,
 			at: Date.now(),
+			turn: thisTurn(),
 			pushed: false
 		};
 		asked.block.catch(() => {
@@ -209,10 +215,14 @@ export function pinFor(chain: number, askHead: () => Promise<Block>): Pin {
 
 /**
  * The chain is asked for anew: the next call asks for its head again, unless
- * the head is pushed, which is the head for as long as nothing newer is.
+ * the head is pushed, which is the head for as long as nothing newer is, or
+ * the pin was asked for or learnt in this turn (turn.ts), which is the head
+ * as it is now: asked anew twice in one turn, the head is asked once, and
+ * the calls of the turn are made at one block. So the reads that follow a
+ * transaction of the app's are made at the block it was mined in.
  */
 export function askHeadAnew(): void {
-	for (const [chain, pin] of pins) if (!pin.pushed) pins.delete(chain);
+	for (const [chain, pin] of pins) if (!pin.pushed && !inThisTurn(pin.turn)) pins.delete(chain);
 }
 
 /**

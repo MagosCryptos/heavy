@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { chainMoved, shareCalls, type CallOutcome } from '#lib/web3state/calls.js';
+import {
+	blockPassed,
+	chainMoved,
+	shareCalls,
+	sharedRequest,
+	type CallOutcome
+} from '#lib/web3state/calls.js';
 import { drop, invalidate } from '#lib/web3state/invalidation.js';
 import { config } from '#lib/web3state/config.js';
 
@@ -92,6 +98,50 @@ describe('what the chain answered a call with', () => {
 		chainMoved();
 
 		expect(await ask()).toBe(6n);
+		expect(send).toHaveBeenCalledTimes(2);
+	});
+
+	// A Retry asks the chain anew for each value of its alert, in one go: what
+	// was asked in the turn is the chain as it is now
+	it('answers a call made again in the turn the chain was asked anew in, however many times', async () => {
+		const answer = { value: 5n };
+		const { send, ask } = asker(answer);
+
+		const first = ask();
+		chainMoved();
+		const again = ask();
+		chainMoved();
+		const third = ask();
+
+		expect(await Promise.all([first, again, third])).toEqual([5n, 5n, 5n]);
+		expect(send).toHaveBeenCalledTimes(1);
+	});
+
+	it('shares a request made in the turn the chain was asked anew in, and sends one from a turn before anew', async () => {
+		const send = vi.fn(async () => 'stats');
+		const ask = () => sharedRequest(['api', 'stats'], send);
+
+		const first = ask();
+		chainMoved();
+		await Promise.all([first, ask()]);
+		expect(send).toHaveBeenCalledTimes(1);
+
+		chainMoved();
+		await ask();
+		expect(send).toHaveBeenCalledTimes(2);
+	});
+
+	it('keeps, through a block passed, a request made in the same turn, and sends one from a turn before anew', async () => {
+		const send = vi.fn(async () => 'stats');
+		const ask = () => sharedRequest(['api', 'stats'], send);
+
+		const first = ask();
+		blockPassed();
+		await Promise.all([first, ask()]);
+		expect(send).toHaveBeenCalledTimes(1);
+
+		blockPassed();
+		await ask();
 		expect(send).toHaveBeenCalledTimes(2);
 	});
 

@@ -20,13 +20,21 @@ const { sent, blockAt } = vi.hoisted(() => {
 
 vi.mock('@wagmi/core', () => sent);
 
-import { chainMoved, readContract, sharedRequest, Web3Value } from '#lib/web3state/index.js';
+import {
+	chainMoved,
+	invalidate,
+	readContract,
+	sharedRequest,
+	Web3Value
+} from '#lib/web3state/index.js';
+import { noteMinedBlock } from '#lib/web3state/mining.js';
 import { emptyCache, holdRead, show } from '#lib/web3state/testing.svelte.js';
 import { settled } from '../../mocks/settled.js';
 
 const config = {} as Config;
 const TOKEN = '0x00000000000000000000000000000000000000aa' as const;
 const ALICE = '0x00000000000000000000000000000000000000a1' as const;
+const BOB = '0x00000000000000000000000000000000000000b0' as const;
 const balanceOf = (account: `0x${string}`) =>
 	({ address: TOKEN, abi: erc20Abi, functionName: 'balanceOf', args: [account] }) as const;
 
@@ -174,7 +182,9 @@ describe('the block a Web3Value was read at', () => {
 			label: 'read at two blocks',
 			read: async () => {
 				const first = readContract(config, balanceOf(TOKEN));
-				// As whoever reads in order to act asks: the chain has another block by now
+				// A turn later, as whoever reads in order to act asks: the chain
+				// has another block by now
+				await Promise.resolve();
 				chainMoved();
 				const second = readBalance(ALICE);
 				return (await first) + (await second);
@@ -191,6 +201,46 @@ describe('the block a Web3Value was read at', () => {
 			)
 		).toEqual([100n, 101n]);
 		expect(both.blockNumber).toBe(100n);
+	});
+
+	// A Retry refreshes the values of its alert in one go: each asked the
+	// chain anew, so three values were read at three blocks, with three heads
+	// asked for
+	it('is one block for the values asked anew in one turn, for which the head is asked once', async () => {
+		const values = [ALICE, BOB, TOKEN].map(
+			(account) =>
+				new Web3Value({ label: 'read a balance', read: readBalance, of: () => [account], ...alone })
+		);
+		leave = show(() => values.map((value) => value.current));
+		await settled();
+		const asked = sent.getBlock.mock.calls.length;
+		// Each head asked for from now on is a block later than the one before
+		let head = 100n;
+		sent.getBlock.mockImplementation(async () => blockAt(++head));
+
+		for (const value of values) value.refresh();
+		await settled();
+
+		expect(sent.getBlock.mock.calls.length - asked).toBe(1);
+		expect(values.map((value) => value.blockNumber)).toEqual([101n, 101n, 101n]);
+	});
+
+	// As a transaction of the app's has them follow it: its block noted, and
+	// the reads asked anew, in one turn. Read at a head asked for, they cost
+	// a request each transaction, and could be no later
+	it('is the block a transaction of the app was mined in, for the reads that follow it, with no head asked for', async () => {
+		const value = new Web3Value({ label: 'read a balance', read: readBalance, of: () => [ALICE] });
+		leave = show(() => value.current);
+		await settled();
+		const asked = sent.getBlock.mock.calls.length;
+
+		const mined = blockAt(105n);
+		noteMinedBlock({ blockNumber: mined.number, blockHash: mined.hash });
+		void invalidate([]);
+		await settled();
+
+		expect(sent.getBlock.mock.calls.length).toBe(asked);
+		expect(value.blockNumber).toBe(105n);
 	});
 
 	it('is none for a value whose read began by asking another chain than the app reads', async () => {

@@ -28,6 +28,8 @@ export interface ModelPin {
 	failed: boolean;
 	/** When it was learnt (asked for, pushed, mined, or pushed again) */
 	at: number;
+	/** The turn it was asked for or learnt in (answered, pushed, mined, or pushed again) */
+	turn: number;
 	/** The head was pushed: nothing asks for it again while it is the latest pushed */
 	pushed: boolean;
 	/** The order in which a call was first handed it, from 1; null while none was */
@@ -36,6 +38,8 @@ export interface ModelPin {
 
 export interface Model {
 	now: number;
+	/** The turn it is (turn.ts): what is done in one go, which ends with the microtasks queued in it */
+	turn: number;
 	/** The pin held: the one the next call is handed while it is the head as far as is known */
 	pin: ModelPin | null;
 	/** The highest block ever read at, unless the chain was reorganised below it */
@@ -56,6 +60,7 @@ export interface Model {
 export type Event =
 	| 'call'
 	| 'chain asked anew'
+	| 'a turn ends'
 	| 'half a block'
 	| `head answers ${'1st' | '2nd'}: ${BlockName}`
 	| `head fails ${'1st' | '2nd'}`
@@ -69,6 +74,7 @@ export function eventsOf(numbers: 1 | 2 | 3): Event[] {
 	return [
 		'call',
 		'chain asked anew',
+		'a turn ends',
 		'half a block',
 		...blocks.map((block): Event => `head answers 1st: ${block}`),
 		...blocks.map((block): Event => `head answers 2nd: ${block}`),
@@ -84,9 +90,21 @@ export function eventsOf(numbers: 1 | 2 | 3): Event[] {
 // behind two that nothing has answered
 const ASKS_AT_A_TIME = 2;
 
+/**
+ * Whether `event` comes in a turn of its own: a call and the chain asked
+ * anew are what the app does in one go, and the rest arrive on their own (an
+ * answer, a pushed head, a receipt, time passing), each in a new turn, which
+ * goes on until another event begins the next. So a transaction's block is
+ * learnt in the turn its reads are asked anew in
+ */
+export function beginsTurn(event: Event): boolean {
+	return event !== 'call' && event !== 'chain asked anew';
+}
+
 export function initial(): Model {
 	return {
 		now: 0,
+		turn: 0,
 		pin: null,
 		floor: null,
 		learnt: {},
@@ -134,7 +152,15 @@ export class PositionModel {
 	}
 
 	#pin(m: Model, known: BlockName | null, pushed: boolean): ModelPin {
-		const pin = { id: ++m.pins, known, failed: false, at: m.now, pushed, handed: null };
+		const pin = {
+			id: ++m.pins,
+			known,
+			failed: false,
+			at: m.now,
+			turn: m.turn,
+			pushed,
+			handed: null
+		};
 		m.pin = pin;
 		return pin;
 	}
@@ -154,6 +180,8 @@ export class PositionModel {
 			m.handed = m.handed.map((each) => (each === pin ? changed : each));
 			return changed;
 		};
+		if (beginsTurn(event)) m.turn++;
+		if (event === 'a turn ends') return m;
 
 		if (event === 'call') {
 			let pin = m.pin;
@@ -171,8 +199,9 @@ export class PositionModel {
 		}
 
 		if (event === 'chain asked anew') {
-			// A pushed head is the head for as long as nothing newer is
-			if (m.pin && !m.pin.pushed) m.pin = null;
+			// A pushed head is the head for as long as nothing newer is, and one
+			// asked for or learnt in this turn is the head as it is now
+			if (m.pin && !m.pin.pushed && m.pin.turn !== m.turn) m.pin = null;
 			return m;
 		}
 
@@ -200,7 +229,7 @@ export class PositionModel {
 				if (m.pin !== asked && m.pin?.known) m.pin = null;
 			}
 			// A head reported lower, by a node that lags, leaves it at the floor
-			change(asked, { known: m.floor });
+			change(asked, { known: m.floor, turn: m.turn });
 			return m;
 		}
 
@@ -211,7 +240,7 @@ export class PositionModel {
 			// A head before a block already read at is no head to read at
 			if (placed === 'behind') return m;
 			if (placed === 'the floor' && m.pin?.known === block) {
-				change(m.pin, { at: m.now, pushed: true });
+				change(m.pin, { at: m.now, turn: m.turn, pushed: true });
 			} else {
 				m.floor = block;
 				this.#pin(m, block, true);
@@ -251,7 +280,8 @@ export class PositionModel {
 	/** The standing of `m`, without the times and counts that tell no two standings apart */
 	signature(m: Model): string {
 		// Whether a call was handed a pin yet tells its number in what is seen, and no standing from another
-		const pin = (each: ModelPin) => `${each.known ?? 'asked'}${each.pushed ? ' pushed' : ''}`;
+		const pin = (each: ModelPin) =>
+			`${each.known ?? 'asked'}${each.pushed ? ' pushed' : ''}${each.turn === m.turn ? ' this turn' : ''}`;
 		return [
 			`floor ${m.floor ?? 'none'}`,
 			`learnt ${[1, 2, 3].map((number) => m.learnt[number] ?? '--').join(' ')}`,
@@ -322,8 +352,29 @@ export class PositionModel {
 				broken.push('nothing is read below the block a transaction was mined in');
 		}
 
-		if (event === 'chain asked anew' && after.pin && !after.pin.pushed)
-			broken.push('a head asked for before the chain was asked anew is no pin after it');
+		if (
+			event === 'chain asked anew' &&
+			after.pin &&
+			!after.pin.pushed &&
+			after.pin.turn !== after.turn
+		)
+			broken.push('a head asked for in a turn before the chain was asked anew is no pin after it');
+
+		// What is asked in one go is asked of one block: a Retry over three
+		// values once read them at three
+		if (event === 'chain asked anew' && this.enabled(after, 'call')) {
+			const first = this.step(after, 'call');
+			const again = this.step(first, 'chain asked anew');
+			const second = this.enabled(again, 'call') ? this.step(again, 'call') : null;
+			if (
+				second === null ||
+				second.asks !== first.asks ||
+				second.answered?.call !== first.answered?.call
+			)
+				broken.push(
+					'the chain asked anew again in one turn asks for no head, and the calls of the turn are made at one pin'
+				);
+		}
 
 		if (event.startsWith('head answers')) {
 			const asked = before.asking[event.includes('1st') ? 0 : 1]!;

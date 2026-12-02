@@ -26,6 +26,7 @@
 
 import { config } from './config.js';
 import { changeCount } from './invalidation.js';
+import { inThisTurn, thisTurn } from './turn.js';
 import { chainId, noteAsked, type Block, type Pin } from './position.js';
 import { poll } from './poll.js';
 import { shareEqual } from './share.js';
@@ -134,23 +135,6 @@ export interface Holder {
 	askAgain(): void;
 }
 
-// Which turn it is: asks made in one go (a transaction's refreshes, the
-// effects of a page as it comes to be shown) are in one, which ends with the
-// microtasks it queued
-let turn = 0;
-let turnEnds = false;
-
-function thisTurn(): number {
-	if (!turnEnds) {
-		turnEnds = true;
-		queueMicrotask(() => {
-			turn++;
-			turnEnds = false;
-		});
-	}
-	return turn;
-}
-
 // A read in progress: when it began (as a count of invalidations and drops,
 // and the turn) and on which chain, how to stop it, and what everyone waiting
 // on it waits for
@@ -216,7 +200,7 @@ export class Entry<T> {
 	ask(ask: Ask<T>): Promise<Outcome<T>> {
 		const running = this.#reading;
 		if (!running) return this.#start(ask).outcome;
-		const asked = !ask.anew || running.turn === thisTurn();
+		const asked = !ask.anew || inThisTurn(running.turn);
 		if (asked && running.changes >= ask.since) return running.outcome;
 		const next = this.#start(ask);
 		running.stop.abort(new Error(`Failed to ${ask.label}: replaced by a newer read`));

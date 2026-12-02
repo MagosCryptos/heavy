@@ -40,7 +40,8 @@ function newBlock(chain: number): boolean {
 	const head = floorOf(chain);
 	if (!head || beaten.get(chain) === head.hash) return false;
 	beaten.set(chain, head.hash);
-	// The pin is at it: what was answered at the block before goes
+	// The pin is at it, and a call's answer is its block's: a request that
+	// names no block, made before this turn, is asked anew
 	blockPassed();
 	beat();
 	return true;

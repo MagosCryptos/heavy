@@ -13,14 +13,16 @@ import { hashKey, type CacheKey } from './cache.svelte.js';
 import { config } from './config.js';
 import { changeCount } from './invalidation.js';
 import { askHeadAnew, chainId, minedFloor, type Block } from './position.js';
+import { inThisTurn, thisTurn } from './turn.js';
 
 /** How one call of a batch ended, as wagmi's `readContracts` reports it */
 export type CallOutcome<T> = { status: 'success'; result: T } | { status: 'failure'; error: Error };
 
-// An answer, or the request for one in progress: when it was asked for, and
-// at what count of invalidations and drops
+// An answer, or the request for one in progress: when it was asked for, in
+// which turn (turn.ts), and at what count of invalidations and drops
 interface Answer {
 	at: number;
+	turn: number;
 	changes: number;
 	outcome: Promise<unknown>;
 }
@@ -32,13 +34,15 @@ const requests = new Map<string, Answer>();
 
 /**
  * The chain may hold something else now: a block has passed, or a flow is
- * about to act on what it reads. Nothing asked before this answers a call
- * made after it, a request still in progress included, and the next call of
- * the chain asks for its head again (position.ts).
+ * about to act on what it reads. Nothing asked before this turn answers a
+ * call made after it, a request still in progress included, and the next
+ * call of the chain asks for its head again, unless one was asked for or
+ * learnt in this turn (position.ts): what was asked in it is the chain as it
+ * is now.
  */
 export function chainMoved(): void {
-	answers.clear();
-	requests.clear();
+	forgetEarlier(answers);
+	forgetEarlier(requests);
 	askHeadAnew();
 }
 
@@ -48,6 +52,19 @@ export function chainMoved(): void {
  * what it was answered with there still answers it.
  */
 export function blockPassed(): void {
+	forgetEarlier(requests);
+}
+
+// What was asked before this turn: what was asked in it is of the chain as
+// it is now, so asked anew twice in one turn, the calls and requests of the
+// turn are sent once
+function forgetEarlier(kept: Map<string, Answer>) {
+	for (const [hash, answer] of kept) if (!inThisTurn(answer.turn)) kept.delete(hash);
+}
+
+/** Forgets every answer and request, this turn's too: a test's chain starts over (`emptyCache`) */
+export function forgetAnswers(): void {
+	answers.clear();
 	requests.clear();
 }
 
@@ -85,7 +102,7 @@ function share<T>(
 			unanswered.push(index);
 			waiting.push({ resolve, reject });
 		});
-		const answer: Answer = { at: now, changes, outcome };
+		const answer: Answer = { at: now, turn: thisTurn(), changes, outcome };
 		kept.set(hash, answer);
 		outcome.catch(() => {
 			if (kept.get(hash) === answer) kept.delete(hash);
