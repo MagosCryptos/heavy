@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { gql } from 'graphql-request';
 import { aBlockLater } from '#lib/web3state/testing.svelte.js';
 
 /**
@@ -17,15 +16,15 @@ vi.mock('graphql-request', async (importOriginal) => ({
 }));
 
 const { graphQuery } = await import('#lib/internals/graphql/client.js');
+const { subgraphQuery } = await import('#lib/internals/graphql/query.js');
 
-const TROVES = gql`
-	query Troves($borrower: String!) {
-		troves(where: { borrower: $borrower }) {
-			id
-		}
-	}
-`;
-const BRACKETS = '{ interestRateBrackets { rate } }';
+const TROVES = subgraphQuery(
+	'Troves',
+	'$borrower: String!',
+	'troves(where: { borrower: $borrower }) { id }'
+);
+const BRACKETS = subgraphQuery('Brackets', '', 'interestRateBrackets { rate }');
+const COLLATERALS = subgraphQuery('Collaterals', '', 'collaterals { id }');
 
 describe('subgraph queries, answered by the query', () => {
 	beforeEach(() => {
@@ -39,7 +38,7 @@ describe('subgraph queries, answered by the query', () => {
 		]);
 
 		expect(request).toHaveBeenCalledTimes(1);
-		expect(stateObject).toEqual({ asked: { borrower: '0xaa' } });
+		expect(stateObject).toEqual({ asked: { borrower: '0xaa', floor: 0 } });
 		expect(page).toBe(stateObject);
 	});
 
@@ -49,7 +48,7 @@ describe('subgraph queries, answered by the query', () => {
 		await graphQuery(BRACKETS);
 		await graphQuery(BRACKETS);
 		// Another query with no variables either
-		await graphQuery('{ collaterals { id } }');
+		await graphQuery(COLLATERALS);
 
 		expect(request).toHaveBeenCalledTimes(4);
 	});
@@ -66,6 +65,6 @@ describe('subgraph queries, answered by the query', () => {
 		request.mockRejectedValueOnce(new Error('gateway down'));
 
 		await expect(graphQuery(BRACKETS)).rejects.toThrow('gateway down');
-		await expect(graphQuery(BRACKETS)).resolves.toEqual({ asked: undefined });
+		await expect(graphQuery(BRACKETS)).resolves.toEqual({ asked: { floor: 0 } });
 	});
 });

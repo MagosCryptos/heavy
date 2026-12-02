@@ -1,4 +1,4 @@
-import { gql } from 'graphql-request';
+import { subgraphQuery } from '../query.js';
 
 // All of an account's troves. Closing or liquidating a trove burns its NFT,
 // so the subgraph moves the owner to previousOwner and sets borrower to the
@@ -6,8 +6,10 @@ import { gql } from 'graphql-request';
 // found by previousOwner (as upstream queries it). `first` is the most the
 // subgraph returns; its default is 100, and an account holds far fewer live
 // troves than that (the chain's count backs the live ones: findUnindexed).
-export const TROVES_BY_ACCOUNT = gql`
-	query TrovesByAccount($borrower: String!) {
+export const TROVES_BY_ACCOUNT = subgraphQuery(
+	'TrovesByAccount',
+	'$borrower: String!',
+	`
 		troves(
 			where: { or: [{ borrower: $borrower }, { previousOwner: $borrower, status: liquidated }] }
 			first: 1000
@@ -41,5 +43,5 @@ export const TROVES_BY_ACCOUNT = gql`
 			redeemedColl
 			redeemedDebt
 		}
-	}
-`;
+`
+);

@@ -81,6 +81,8 @@ const pins = new Map<number, Held>();
 const floors = new Map<number, Block>();
 const pushed = new Map<number, Block>();
 const learnt = new Map<number, Map<bigint, Hex>>();
+// The highest block a transaction of the app's was mined in, by chain
+const mined = new Map<number, Block>();
 // How many blocks of a chain are remembered: a reorganisation deeper than
 // this below the floor reads as a node that lags
 const REMEMBERED = 64;
@@ -135,6 +137,9 @@ function learn(chain: number, block: Block, from: Source): Placed {
 	const placed = place(chain, block);
 	const moved = placed === 'ahead' || placed === 'replaced';
 	if (moved) floors.set(chain, block);
+	// The highest so far. With none, any block above the chain's first is:
+	// that one, as a floor, would hold nothing back
+	if (from === 'mined' && block.number > (mined.get(chain)?.number ?? 0n)) mined.set(chain, block);
 	const held = pins.get(chain);
 	if (typeof from === 'object') {
 		// The pin that asked is not known yet, so one that is, is another
@@ -220,6 +225,18 @@ export function minedAt(block: Block): void {
 }
 
 /**
+ * The highest block a transaction of the app's was mined in on `chain`, or
+ * null with none: what is read after it, from whatever source, must not be
+ * from before it. A call is made at it or a later block (the floor); a
+ * source that is no node of the chain (an indexer) is told of it
+ * (`sharedRequest`), and nothing is sent before the read node has reached it
+ * (mining.ts).
+ */
+export function minedFloor(chain: number): Block | null {
+	return mined.get(chain) ?? null;
+}
+
+/**
  * A node said `block` is no longer part of `chain`: it was reorganised away.
  * Nothing more is read at it, and nothing holds the next head asked for
  * above it.
@@ -256,4 +273,5 @@ export function forgetPosition(): void {
 	floors.clear();
 	pushed.clear();
 	learnt.clear();
+	mined.clear();
 }

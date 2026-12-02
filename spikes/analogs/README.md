@@ -280,6 +280,13 @@ viem's wait matches a replacement only once the node has returned the original t
 
 ### 2. A read from the subgraph has no floor after a transaction
 
+**Decided 2026-12-02 with the plan (option A below), and done on the same day.** What follows the decision, then the options as first written.
+
+- **In the layer:** `sharedRequest` hands whatever it sends the block the app's last transaction on that chain was mined in, and takes a function that says whether a failure means the source has not reached it. Such a failure is asked again once a second for up to a block's time, and the reader is kept waiting, not shown a failure. The mined block is kept per chain, with the chain's other position facts; before, one variable held it for all chains.
+- **In the app:** a subgraph query cannot be written without its floor. One function writes every query, with `_meta(block: { number_gte: $floor })` in it, and `graphQuery` takes nothing else; a query written by hand fails `bun run check`.
+- **Asked live:** a floor on `_meta` alone refuses the whole query; all seven of the app's queries were accepted with a floor of 0 and of two blocks back, and refused with "missing block" for one ahead. With a floor at the block the RPC had just reported, the gateway answered within 0.3 s eight blocks in a row and never refused: the floor mostly works by steering the query to an indexer that is up to date, where without it two of six indexers stood a block behind.
+- **Not done:** a value read from the subgraph still says no `blockNumber` (the answer now carries the block; handing it to the value is one more piece of the layer's surface). The app's own check for loans the subgraph lacks stays.
+
 The guarantee "nothing after a transaction is read at a block before it" holds for calls to the chain. A value read from the subgraph is read again as soon as the transaction is mined, the indexer may not have that block yet, and the old answer lands as current; with `every: Infinity` it stays until the next transaction. The app patches one case by hand (the check for loans the subgraph lacks). The Graph has the mechanism: `block: { number_gte: N }`, which the indexer enforces with "has only indexed up to block number N", and `_meta { block { number } }`, which would also give such a value its `blockNumber`.
 
 - **A. The layer offers the floor to a reader.** A reader is handed the block the layer's reads must have reached (the mined block), and a subgraph reader puts it in its query as `number_gte`; a refusal is retried like "header not found". Cost: the readers that query the subgraph change; the retry schedule for an indexer is seconds, not 250 ms.

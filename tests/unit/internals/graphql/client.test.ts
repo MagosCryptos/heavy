@@ -5,6 +5,11 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 const CONFIGURED = 'https://gateway.thegraph.com/api/test-key/subgraphs/id/BoldSubgraphId';
 const OWN = 'https://gateway.thegraph.com/api/my-key/subgraphs/id/BoldSubgraphId';
 
+// A query's text is the same whichever copy of the client is loaded
+const { subgraphQuery } = await import('#lib/internals/graphql/query.js');
+const COLLATERALS = subgraphQuery('Collaterals', '', 'collaterals { id }');
+const ANY = subgraphQuery('Any', '', 'a');
+
 async function queriedUrl() {
 	vi.resetModules();
 	const requested: string[] = [];
@@ -21,7 +26,7 @@ async function queriedUrl() {
 		}
 	}));
 	const { graphQuery } = await import('#lib/internals/graphql/client.js');
-	await graphQuery('{ collaterals { id } }');
+	await graphQuery(COLLATERALS);
 	return requested[0];
 }
 
@@ -96,7 +101,7 @@ describe.each(['state object first', 'client first'] as const)('subgraph health 
 		const { graphQuery, subgraphHealth } = await loadHealth(async () => ({}), order);
 
 		expect(subgraphHealth.isDown).toBe(false);
-		await graphQuery('{ a }');
+		await graphQuery(ANY);
 		expect(subgraphHealth.isDown).toBe(false);
 	});
 
@@ -105,7 +110,7 @@ describe.each(['state object first', 'client first'] as const)('subgraph health 
 			throw new Error('gateway timeout');
 		}, order);
 
-		await expect(graphQuery('{ a }')).rejects.toThrow('gateway timeout');
+		await expect(graphQuery(ANY)).rejects.toThrow('gateway timeout');
 		expect(subgraphHealth.isDown).toBe(true);
 	});
 
@@ -114,7 +119,7 @@ describe.each(['state object first', 'client first'] as const)('subgraph health 
 			throw 'boom';
 		}, order);
 
-		await expect(graphQuery('{ a }')).rejects.toBe('boom');
+		await expect(graphQuery(ANY)).rejects.toBe('boom');
 		expect(subgraphHealth.isDown).toBe(true);
 	});
 
@@ -125,10 +130,10 @@ describe.each(['state object first', 'client first'] as const)('subgraph health 
 			return { ok: true };
 		}, order);
 
-		await expect(graphQuery('{ a }')).rejects.toThrow();
+		await expect(graphQuery(ANY)).rejects.toThrow();
 		expect(subgraphHealth.isDown).toBe(true);
 		fail = false;
-		await graphQuery('{ a }');
+		await graphQuery(ANY);
 		expect(subgraphHealth.isDown).toBe(false);
 	});
 
@@ -146,9 +151,144 @@ describe.each(['state object first', 'client first'] as const)('subgraph health 
 			const request = vi.fn(async () => ({}));
 			const { graphQuery, subgraphHealth } = await loadHealth(request, order, '');
 
-			await expect(graphQuery('{ a }')).rejects.toThrow(message);
+			await expect(graphQuery(ANY)).rejects.toThrow(message);
 			expect(request).not.toHaveBeenCalled();
 			expect(subgraphHealth.isDown).toBe(true);
 		});
+	});
+});
+
+/**
+ * A query names the block the app's last transaction was mined in, so an
+ * indexer that has not reached it refuses the query where it would have
+ * answered from before the transaction. The layer asks again for up to a
+ * block's time (requestTable.test.ts): here, what the client hands it.
+ */
+describe('the floor of a query', () => {
+	// What the gateway answered a query whose floor no indexer had reached,
+	// asked 2026-12-02 (the indexers' addresses shortened)
+	const NOT_REACHED =
+		'bad indexers: {0x0e91…00a0: Unavailable(missing block: 26540287, latest: 26539286), 0x7bb8…bf51: Unavailable(no status: indexer not available)}';
+
+	async function load(
+		request: (query: string, variables: Record<string, unknown>) => Promise<unknown>
+	) {
+		const { ClientError } = await import('graphql-request');
+		const loaded = await loadHealth(request as () => Promise<unknown>);
+		const { noteMinedBlock } = await import('#lib/web3state/mining.js');
+		const { config } = await import('#lib/web3state/config.js');
+		// The error graphql-request throws for a response that holds errors
+		const refusal = (message: string) =>
+			new ClientError({ errors: [{ message }], status: 200, headers: new Headers() } as never, {
+				query: ANY
+			});
+		const mined = (number: bigint) =>
+			noteMinedBlock({
+				blockNumber: number,
+				blockHash: `0x${number.toString(16).padStart(64, '0')}`
+			});
+		return { ...loaded, refusal, mined, blockTime: config.blockTimeMs };
+	}
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('names no block to be past while no transaction of the app has been mined', async () => {
+		const request = vi.fn(async () => ({}));
+		const { graphQuery } = await load(request);
+
+		await graphQuery(ANY, { borrower: '0xaa' });
+
+		expect(request.mock.calls).toEqual([[ANY, { borrower: '0xaa', floor: 0 }]]);
+	});
+
+	it('names the block the last transaction was mined in, beside what the reader passed', async () => {
+		const request = vi.fn(async () => ({}));
+		const { graphQuery, mined } = await load(request);
+		mined(26_540_287n);
+
+		await graphQuery(ANY, { borrower: '0xaa' });
+		await graphQuery(COLLATERALS);
+
+		expect(request.mock.calls).toEqual([
+			[ANY, { borrower: '0xaa', floor: 26_540_287 }],
+			[COLLATERALS, { floor: 26_540_287 }]
+		]);
+	});
+
+	it.each([
+		['the gateway, of indexers that lack the block', NOT_REACHED],
+		[
+			'a graph-node asked directly',
+			'Failed to decode `block.number_gte` value: `subgraph QmX has only indexed up to block number 26539286 and data for block number 26540287 is therefore not yet available`'
+		]
+	])('reads the refusal of %s as a block not reached yet', async (_who, message) => {
+		const { refusal } = await load(async () => ({}));
+		const { subgraphBehind } = await import('#lib/internals/graphql/client.js');
+
+		expect(subgraphBehind(refusal(message))).toBe(true);
+	});
+
+	it.each([
+		[
+			'a gateway with no indexer to ask',
+			'bad indexers: {0x7bb8…bf51: Unavailable(no status: indexer not available)}'
+		],
+		['a query the schema refuses', 'Type `Query` has no field `trovez`'],
+		['a timeout', 'The operation was aborted due to timeout']
+	])('reads %s as a failure', async (_what, message) => {
+		const { refusal } = await load(async () => ({}));
+		const { subgraphBehind } = await import('#lib/internals/graphql/client.js');
+
+		expect(subgraphBehind(refusal(message))).toBe(false);
+		expect(subgraphBehind(new Error(message))).toBe(false);
+		// What is thrown and is no Error says nothing of a block
+		expect(subgraphBehind('missing block: 1')).toBe(false);
+		expect(subgraphBehind(null)).toBe(false);
+	});
+
+	it('has the query asked again while the indexers lack the block, and reports no outage', async () => {
+		vi.useFakeTimers();
+		let refuse!: Error;
+		let behind = true;
+		const request = vi.fn(async () => {
+			if (behind) throw refuse;
+			return { troves: [] };
+		});
+		const { graphQuery, subgraphHealth, refusal, mined } = await load(request);
+		refuse = refusal(NOT_REACHED);
+		mined(26_540_287n);
+
+		const asked = graphQuery(ANY);
+		await vi.advanceTimersByTimeAsync(2_500);
+		expect(request).toHaveBeenCalledTimes(3);
+		expect(subgraphHealth.isDown).toBe(false);
+
+		behind = false;
+		await vi.advanceTimersByTimeAsync(500);
+		await expect(asked).resolves.toEqual({ troves: [] });
+		expect(request).toHaveBeenCalledTimes(4);
+		expect(subgraphHealth.isDown).toBe(false);
+	});
+
+	it('reports the subgraph down, and fails, when the indexers still lack the block a block later', async () => {
+		vi.useFakeTimers();
+		let refuse!: Error;
+		const request = vi.fn(async () => {
+			throw refuse;
+		});
+		const { graphQuery, subgraphHealth, refusal, mined, blockTime } = await load(request);
+		refuse = refusal(NOT_REACHED);
+		mined(26_540_287n);
+
+		const asked = graphQuery(ANY);
+		const failed = expect(asked).rejects.toBe(refuse);
+		await vi.advanceTimersByTimeAsync(blockTime - 1);
+		expect(subgraphHealth.isDown).toBe(false);
+		await vi.advanceTimersByTimeAsync(1);
+
+		await failed;
+		expect(subgraphHealth.isDown).toBe(true);
 	});
 });

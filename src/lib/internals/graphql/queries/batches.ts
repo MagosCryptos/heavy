@@ -1,8 +1,10 @@
-import { gql } from 'graphql-request';
+import { subgraphQuery } from '../query.js';
 
 // Query to fetch interest batches by their IDs
-export const INTEREST_BATCHES = gql`
-	query InterestBatches($ids: [ID!]!) {
+export const INTEREST_BATCHES = subgraphQuery(
+	'InterestBatches',
+	'$ids: [ID!]!',
+	`
 		interestBatches(where: { id_in: $ids }) {
 			id
 			collateral {
@@ -14,5 +16,5 @@ export const INTEREST_BATCHES = gql`
 			annualInterestRate
 			annualManagementFee
 		}
-	}
-`;
+`
+);

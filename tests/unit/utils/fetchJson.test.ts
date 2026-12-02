@@ -84,8 +84,11 @@ describe('graphQuery', () => {
 		}));
 		vi.stubGlobal('fetch', hangingFetch());
 		const { graphQuery } = await import('#lib/internals/graphql/client.js');
+		const { subgraphQuery } = await import('#lib/internals/graphql/query.js');
 
-		await expect(graphQuery('{ _meta { block { number } } }')).rejects.toMatchObject({
+		await expect(
+			graphQuery(subgraphQuery('Collaterals', '', 'collaterals { id }'))
+		).rejects.toMatchObject({
 			name: 'TimeoutError'
 		});
 	});

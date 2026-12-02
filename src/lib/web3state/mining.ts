@@ -8,7 +8,7 @@ import { getBlockNumber, type Config } from '@wagmi/core';
 import type { Address, Hash, Hex, TransactionReceipt } from 'viem';
 import { waitForTransactionReceipt } from 'viem/actions';
 import { config } from './config.js';
-import { minedAt } from './position.js';
+import { chainId, minedAt, minedFloor } from './position.js';
 
 /**
  * For an account whose wallet hands back the id of a request it will carry
@@ -212,12 +212,10 @@ export function reconcileSent(
 	return 'send';
 }
 
-// The highest block a transaction of the app's has been seen mined in. What
-// is sent next (after an approval, typically) is simulated first by whoever
-// sends it, and must see the state that one left behind
-let minedBlock = 0n;
-
-// A read RPC behind that block is waited on for up to a block's time, asked
+// What is sent next (after an approval, typically) is simulated first by
+// whoever sends it, and must see the state the last transaction left behind.
+// A read RPC behind the block that one was mined in (position.ts keeps it,
+// by chain) is waited on for up to a block's time, asked
 // once a second, and the send fails after that, to be run again
 const HEAD_POLL_MS = 1_000;
 
@@ -234,17 +232,17 @@ const READS_BEHIND_MESSAGE =
  * nothing is sent before the reads have reached it
  */
 export function noteMinedBlock(receipt: { blockNumber: bigint; blockHash: Hex }): void {
-	if (receipt.blockNumber > minedBlock) minedBlock = receipt.blockNumber;
 	minedAt({ number: receipt.blockNumber, hash: receipt.blockHash });
 }
 
 /** Resolves once the read RPC holds the latest block a transaction was mined in; rejects after a block's time */
 export async function readsReachMinedBlock(wagmi: Config): Promise<void> {
-	if (minedBlock === 0n) return;
+	const mined = minedFloor(chainId());
+	if (!mined) return;
 	const deadline = Date.now() + config.blockTimeMs;
 	for (;;) {
 		const head = await getBlockNumber(wagmi, { cacheTime: 0 });
-		if (head >= minedBlock) return;
+		if (head >= mined.number) return;
 		if (Date.now() >= deadline) throw new Error(READS_BEHIND_MESSAGE);
 		await new Promise((resolve) => setTimeout(resolve, HEAD_POLL_MS));
 	}

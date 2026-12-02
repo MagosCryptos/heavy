@@ -282,6 +282,26 @@ describe('readsReachMinedBlock', () => {
 		expect(getBlockNumber).toHaveBeenCalledWith(wagmi, { cacheTime: 0 });
 	});
 
+	// The block is a chain's: one mined on another chain holds nothing here
+	it('waits for nothing on a chain where no transaction was mined, whatever was mined on another', async () => {
+		const { noteMinedBlock, readsReachMinedBlock } = await load();
+		const { config, configure } = await import('#lib/web3state/config.js');
+		const before = config.chain;
+		let reading = 1;
+		configure({ chain: { id: () => reading } });
+		noteMinedBlock({
+			blockNumber: 100n,
+			blockHash: '0x0000000000000000000000000000000000000000000000000000000000000064'
+		});
+		getBlockNumber.mockResolvedValue(5n);
+
+		reading = 2;
+		await readsReachMinedBlock(wagmi);
+
+		expect(getBlockNumber).not.toHaveBeenCalled();
+		configure({ chain: before });
+	});
+
 	// A read RPC a block behind gets a block's time to catch up. Sent and
 	// simulated there, the transaction would revert for want of what the last
 	// one did

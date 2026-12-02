@@ -12,7 +12,7 @@
 import { hashKey, type CacheKey } from './cache.svelte.js';
 import { config } from './config.js';
 import { changeCount } from './invalidation.js';
-import { askHeadAnew, chainId } from './position.js';
+import { askHeadAnew, chainId, minedFloor, type Block } from './position.js';
 
 /** How one call of a batch ended, as wagmi's `readContracts` reports it */
 export type CallOutcome<T> = { status: 'success'; result: T } | { status: 'failure'; error: Error };
@@ -91,14 +91,43 @@ export function shareCalls<T>(
 	return outcomes;
 }
 
+// A source that has not reached the floor yet is asked again this often,
+// for up to a block's time: an indexer follows the chain a moment behind it
+const BEHIND_WAIT_MS = 1_000;
+
 /**
  * A request that is no call of a contract (a subgraph query, an API's JSON),
  * answered by the request itself as a call is: `request` says what is asked
  * (the query and its variables, the URL), and whoever asks the same within
  * the block, on the chain the app reads, shares one answer.
+ *
+ * A call is made at the block a transaction of the app's was mined in, or a
+ * later one. A source that is no node of the chain can't be made to: it is
+ * told that block (`floor`, null with no transaction yet), for `send` to
+ * name in what it asks (The Graph: `block: { number_gte }`), so that an
+ * answer from before the transaction is refused where it is made. `behind`
+ * says of what `send` threw whether the source has not reached the floor
+ * yet: it is then asked again, once a second for up to a block's time, and
+ * whoever asked is kept waiting, not handed that as a failure. The floor is
+ * part of what the request is, so one made after a later transaction is
+ * another request.
  */
-export function sharedRequest<T>(request: CacheKey, send: () => Promise<T>): Promise<T> {
-	return shareCalls<T>([['request', chainId(), request]], async () => [
-		{ status: 'success', result: await send() }
-	])[0]!;
+export function sharedRequest<T>(
+	request: CacheKey,
+	send: (at: { floor: Block | null }) => Promise<T>,
+	behind?: (thrown: unknown) => boolean
+): Promise<T> {
+	const chain = chainId();
+	const floor = minedFloor(chain);
+	return shareCalls<T>([['request', chain, request, floor?.number ?? null]], async () => {
+		const deadline = Date.now() + config.blockTimeMs;
+		for (;;) {
+			try {
+				return [{ status: 'success', result: await send({ floor }) }];
+			} catch (thrown) {
+				if (!behind?.(thrown) || Date.now() >= deadline) throw thrown;
+			}
+			await new Promise((resolve) => setTimeout(resolve, BEHIND_WAIT_MS));
+		}
+	})[0]!;
 }

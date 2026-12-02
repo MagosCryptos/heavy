@@ -1,4 +1,4 @@
-import { gql } from 'graphql-request';
+import { subgraphQuery } from '../query.js';
 
 /** The Graph's hard ceiling on `first` for a single query. */
 export const BRACKETS_PAGE_SIZE = 1000;
@@ -13,8 +13,10 @@ export const BRACKETS_PAGE_SIZE = 1000;
 // together in ascending rate order.
 //
 // Callers must loop until a page comes back short — see readInterestRateBrackets.
-export const INTEREST_RATE_BRACKETS_PAGE = gql`
-	query InterestRateBracketsPage($first: Int!, $lastId: ID!) {
+export const INTEREST_RATE_BRACKETS_PAGE = subgraphQuery(
+	'InterestRateBracketsPage',
+	'$first: Int!, $lastId: ID!',
+	`
 		interestRateBrackets(
 			first: $first
 			where: { totalDebt_gt: 0, id_gt: $lastId }
@@ -28,8 +30,8 @@ export const INTEREST_RATE_BRACKETS_PAGE = gql`
 			rate
 			totalDebt
 		}
-	}
-`;
+`
+);
 
 // Response types
 export interface InterestRateBracket {

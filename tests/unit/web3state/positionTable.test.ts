@@ -6,6 +6,7 @@ import {
 	forgetPosition,
 	headPushed,
 	minedAt,
+	minedFloor,
 	pinFor,
 	type Block,
 	type Pin
@@ -331,6 +332,49 @@ describe('the table of the block position', () => {
 			`# The block position, in a world of one block number\n\nEvery standing the position of a chain can be in when the chain has two blocks, \`1a\` and \`1b\`, of one number (so one is the other reorganised away), and one head is asked for at a time. Each standing is numbered, with the standing each event leads to: \`+\` where the event asks for the head, \`!\` where a pushed head is new (the beat). Printed by \`positionTable.test.ts\` from \`positionModel.ts\`; the test walks worlds of two and three numbers the same way, which are too long to print.\n\n\`\`\`text\n${printed(reached, events)}\n\`\`\`\n`
 		).toMatchFileSnapshot('./positionTable.md');
 	});
+	// What a source that is no node of the chain is told, and what a send
+	// waits for the reads to reach (minedFloor): it moves for nothing but a
+	// transaction mined, so it is walked on its own
+	describe('the block a transaction was last mined in', () => {
+		it('is the highest of those mined, and the first of that number, in every order of three blocks', () => {
+			const blocks = blocksOf(3);
+			for (const first of blocks)
+				for (const second of blocks)
+					for (const third of blocks) {
+						forgetPosition();
+						expect(minedFloor(1)).toBeNull();
+						let highest: BlockName | null = null;
+						for (const name of [first, second, third]) {
+							minedAt(block(name));
+							if (highest === null || numberOf(name) > numberOf(highest)) highest = name;
+							expect(minedFloor(1), [first, second, third].join(', ')).toEqual(block(highest));
+						}
+					}
+		});
+
+		it("is each chain's own", () => {
+			reading = 2;
+			minedAt(block('3a'));
+			reading = 1;
+			expect(minedFloor(1)).toBeNull();
+
+			minedAt(block('1a'));
+
+			expect(minedFloor(1)).toEqual(block('1a'));
+			expect(minedFloor(2)).toEqual(block('3a'));
+		});
+
+		it('is not moved by a head, pushed or asked for, or by a block that left', async () => {
+			minedAt(block('1a'));
+
+			headPushed(block('3a'));
+			await pinFor(1, async () => block('3b')).block;
+			blockLeft(1, block('1a'));
+
+			expect(minedFloor(1)).toEqual(block('1a'));
+		});
+	});
+
 	// The worlds walked have three numbers at most, so nothing in them is
 	// ever forgotten: how many blocks are remembered is said here
 	describe('remembers the last 64 blocks learnt', () => {
