@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { aBlockLater } from '#lib/web3state/testing.svelte.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { headByTheClock } from '../mocks/blocks.js';
 import { settled } from '../mocks/settled.js';
 
 // Mock wagmi: simulateContract carries the primary fetchPrice path,
@@ -10,10 +11,8 @@ const mockSimulateContract = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
 	getBlockNumber: async () => 1n,
-	getBlock: async () => ({
-		number: 1n,
-		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
-	}),
+	// A block each block time: what is read once a block is read again for a new one
+	getBlock: () => headByTheClock(),
 	getClient: () => undefined,
 	readContract: (...args: unknown[]) => mockReadContract(...args),
 	simulateContract: (...args: unknown[]) => mockSimulateContract(...args)

@@ -5,6 +5,7 @@
 
 import { flushSync } from 'svelte';
 import { entries, entryFor, valueKey } from './cache.svelte.js';
+import { forgetBeats } from './blockClock.js';
 import { chainMoved } from './calls.js';
 import { changeCount } from './invalidation.js';
 import { chainId, forgetPosition } from './position.js';
@@ -35,6 +36,7 @@ export function emptyCache(): void {
 	for (const entry of entries.values()) entry.deref()?.reset();
 	chainMoved();
 	forgetPosition();
+	forgetBeats();
 }
 
 /**

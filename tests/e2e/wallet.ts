@@ -310,8 +310,9 @@ export async function overrideState(
 	// the page was pushed (the socket runs ahead of the HTTP endpoint)
 	const heads = headsOf.get(context);
 	heads?.stop();
-	const head = await heldBlock(heads?.last ?? 0n);
+	let head = await heldBlock(heads?.last ?? 0n);
 	const pinned = head.number;
+	let changes = 0;
 	type Call = { id: unknown; method: string; params: unknown[] };
 	// The app's reads fail over to WalletConnect's RPC when the .env one
 	// refuses (it rate-limits bursts), so its calls get the overrides too
@@ -418,6 +419,14 @@ export async function overrideState(
 			if (options.waiting) waiting = lowerKeys(options.waiting);
 			if (options.mined) mined = lowerKeys(options.mined);
 			if (options.failing) failing = options.failing.map((a) => a.toLowerCase().slice(2));
+			// A change lands in a block, as a transaction does, and the app
+			// reads again only for a new block (src/lib/web3state/blockClock.ts):
+			// it is told of another block at the number held, which it takes for
+			// the chain reorganised there. Its calls are answered at the block
+			// held whatever they name, and Multicall3 says the same number
+			const hash = `${head.hash.slice(0, -8)}${(++changes).toString(16).padStart(8, '0')}` as Hex;
+			head = { ...head, hash };
+			heads?.hold(head);
 		}
 	};
 }
@@ -435,11 +444,14 @@ type StateOverrides = Parameters<typeof overrideState>[1];
  * that is later (a head the socket pushed before the HTTP endpoint had it),
  * as the RPC answers for it, waited for until it does
  */
-async function heldBlock(atLeast: bigint): Promise<{ number: Hex }> {
+async function heldBlock(atLeast: bigint): Promise<{ number: Hex; hash: Hex }> {
 	const latest = BigInt(await rpc<Hex>('eth_blockNumber', []));
 	const number: Hex = `0x${(latest > atLeast ? latest : atLeast).toString(16)}`;
 	for (let asked = 0; ; asked++) {
-		const block = await rpc<{ number: Hex } | null>('eth_getBlockByNumber', [number, false]);
+		const block = await rpc<{ number: Hex; hash: Hex } | null>('eth_getBlockByNumber', [
+			number,
+			false
+		]);
 		if (block) return block;
 		if (asked === 20) throw new Error(`The RPC never had block ${number}`);
 		await new Promise((resolve) => setTimeout(resolve, 250));

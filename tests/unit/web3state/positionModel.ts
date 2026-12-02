@@ -40,8 +40,6 @@ export interface Model {
 	pin: ModelPin | null;
 	/** The highest block ever read at, unless the chain was reorganised below it */
 	floor: BlockName | null;
-	/** The latest head pushed */
-	lastPushed: BlockName | null;
 	/** The block learnt at each number */
 	learnt: Partial<Record<number, BlockName>>;
 	/** The pins whose head is asked and not answered yet, oldest first: the held one, and those something took the place of */
@@ -51,8 +49,8 @@ export interface Model {
 	/** How many pins were made, and how many times the head was asked for */
 	pins: number;
 	asks: number;
-	/** What the latest event answered with: the pin a call was handed, or whether a pushed head was new */
-	answered: { call: number } | { push: boolean } | null;
+	/** What the latest event answered with: the pin a call was handed */
+	answered: { call: number } | null;
 }
 
 export type Event =
@@ -91,7 +89,6 @@ export function initial(): Model {
 		now: 0,
 		pin: null,
 		floor: null,
-		lastPushed: null,
 		learnt: {},
 		asking: [],
 		handed: [],
@@ -211,10 +208,6 @@ export class PositionModel {
 
 		if (event.startsWith('pushed')) {
 			const placed = this.#place(m, block);
-			const isNew =
-				placed === 'replaced' || m.lastPushed === null || numberOf(block) > numberOf(m.lastPushed);
-			if (isNew) m.lastPushed = block;
-			m.answered = { push: isNew };
 			// A head before a block already read at is no head to read at
 			if (placed === 'behind') return m;
 			if (placed === 'the floor' && m.pin?.known === block) {
@@ -246,13 +239,8 @@ export class PositionModel {
 		const pins = m.handed.map(
 			(pin) => `#${pin.handed} ${pin.failed ? 'failed' : (pin.known ?? 'asked')}`
 		);
-		const answered =
-			m.answered === null
-				? ''
-				: 'call' in m.answered
-					? `, the call was handed #${m.answered.call}`
-					: `, the head pushed was ${m.answered.push ? 'new' : 'not new'}`;
-		return `${m.asks} head${m.asks === 1 ? '' : 's'} asked for, pins [${pins.join(', ')}]${answered}`;
+		const answered = m.answered === null ? '' : `, the call was handed #${m.answered.call}`;
+		return `${m.asks} head${m.asks === 1 ? '' : 's'} asked for, pins [${pins.join(', ')}], floor ${m.floor ?? 'none'}${answered}`;
 	}
 
 	/** How old the pin held is, in half blocks, as far as it tells two standings apart */
@@ -266,7 +254,6 @@ export class PositionModel {
 		const pin = (each: ModelPin) => `${each.known ?? 'asked'}${each.pushed ? ' pushed' : ''}`;
 		return [
 			`floor ${m.floor ?? 'none'}`,
-			`pushed ${m.lastPushed ?? 'none'}`,
 			`learnt ${[1, 2, 3].map((number) => m.learnt[number] ?? '--').join(' ')}`,
 			m.pin ? `pin ${pin(m.pin)}, ${this.age(m)} half blocks old` : 'no pin',
 			`asking ${m.asking.map((each) => (each === m.pin ? 'held' : 'replaced')).join(', ') || 'nothing'}`

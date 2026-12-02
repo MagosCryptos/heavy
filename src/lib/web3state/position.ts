@@ -85,11 +85,12 @@ interface Held extends Pin {
 }
 
 // Each chain's pin, the highest block it was ever pinned to (the floor), the
-// latest head pushed, and the hash of each block learnt lately, by number
+// hash of each block learnt lately, by number, and how its head is asked for
+// (as the last call made of it asked: through the config it was read through)
 const pins = new Map<number, Held>();
 const floors = new Map<number, Block>();
-const pushed = new Map<number, Block>();
 const learnt = new Map<number, Map<bigint, Hex>>();
+const askers = new Map<number, () => Promise<Block>>();
 // The highest block a transaction of the app's was mined in, by chain
 const mined = new Map<number, Block>();
 // How many blocks of a chain are remembered: a reorganisation deeper than
@@ -183,6 +184,7 @@ let noting: { pin: Pin | null } | null = null;
  * call asks again.
  */
 export function pinFor(chain: number, askHead: () => Promise<Block>): Pin {
+	askers.set(chain, askHead);
 	let pin = pins.get(chain);
 	if (!pin || Date.now() - pin.at >= config.blockTimeMs) {
 		const asked: Held = {
@@ -214,18 +216,36 @@ export function askHeadAnew(): void {
 }
 
 /**
+ * The head of `chain` asked for now, as the last call made of it asked for
+ * it, which every call is made at from then on (one asked already and not
+ * answered yet is waited for): what the block clock asks where no head is
+ * pushed. Null while no call of the chain has been made, with nothing to ask
+ * through.
+ */
+export function askHeadNow(chain: number): Promise<Block> | null {
+	const askHead = askers.get(chain);
+	if (!askHead) return null;
+	if (pins.get(chain)?.known) pins.delete(chain);
+	return pinFor(chain, askHead).block;
+}
+
+/**
  * The head of the chain the app reads is `head`, as it was pushed: the calls
  * from now on are made at it, and none asks for the head while one is pushed
- * each block. Returns whether it is a new head: later than any pushed
- * before, or another block where the chain was reorganised.
+ * each block.
  */
-export function headPushed(head: Block): boolean {
-	const chain = chainId();
-	const placed = learn(chain, head, 'pushed');
-	const last = pushed.get(chain);
-	const isNew = placed === 'replaced' || !last || head.number > last.number;
-	if (isNew) pushed.set(chain, head);
-	return isNew;
+export function headPushed(head: Block): void {
+	learn(chainId(), head, 'pushed');
+}
+
+/**
+ * The newest block learnt of `chain`: the floor. It moves to a block later
+ * than any learnt before, or to another block where the chain was
+ * reorganised, never for a node that lags; null with none, or once the one
+ * it was at left the chain (`blockLeft`).
+ */
+export function floorOf(chain: number): Block | null {
+	return floors.get(chain) ?? null;
 }
 
 /** A transaction of the app's was mined in `block`: what is read from now on is read at it, or a later block */
@@ -280,7 +300,7 @@ export function noteAsked<T>(start: () => T): { started: T; pin: Pin | null } {
 export function forgetPosition(): void {
 	pins.clear();
 	floors.clear();
-	pushed.clear();
 	learnt.clear();
 	mined.clear();
+	askers.clear();
 }

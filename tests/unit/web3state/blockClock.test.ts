@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { chainHeadSeen, everyBlock } from '#lib/web3state/index.js';
+import { minedAt, pinFor } from '#lib/web3state/position.js';
+import { emptyCache } from '#lib/web3state/testing.svelte.js';
 import { blockAt } from '../../mocks/blocks.js';
 import { config } from '#lib/web3state/config.js';
 
@@ -16,10 +18,28 @@ describe('the block clock', () => {
 
 	afterEach(() => {
 		for (const stop of stops.splice(0)) stop();
+		emptyCache();
 		vi.useRealTimers();
 	});
 
-	it('ticks everything on one beat, once a block', async () => {
+	// The chain's head as the test says it is, and how many times it was
+	// asked for: a call made of the chain says how its head is asked
+	let head = 1_000n;
+	let asks = 0;
+	let failing = false;
+	const askHead = async () => {
+		asks++;
+		if (failing) throw new Error('The head could not be asked');
+		return blockAt(head);
+	};
+	const aCall = () => pinFor(1, askHead);
+	beforeEach(() => {
+		asks = 0;
+		failing = false;
+	});
+
+	// Before any call of the chain there is no head to ask for: the timer beats
+	it('ticks everything on one beat, once a block time, before any call has been made', async () => {
 		const first = vi.fn();
 		const second = vi.fn();
 		watch(first);
@@ -45,11 +65,67 @@ describe('the block clock', () => {
 		expect(vi.getTimerCount()).toBe(before);
 	});
 
+	describe('where no head is pushed', () => {
+		it('asks for the head once a block time, and beats for each new block, with its calls made at it', async () => {
+			const handed: bigint[] = [];
+			watch(() => void aCall().block.then((block) => handed.push(block.number)));
+			// Half a block before the timer's first beat, as a page comes to show something
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
+			await aCall().block;
+			expect(asks).toBe(1);
+
+			// The block a call learnt is beaten, with no head asked for
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+			expect(handed).toEqual([1_000n]);
+			expect(asks).toBe(1);
+
+			// The same block: no beat
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+			expect(handed).toEqual([1_000n]);
+			expect(asks).toBe(2);
+
+			// A new one: a beat, whose calls are made at the head the timer asked for
+			head++;
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+			expect(handed).toEqual([1_000n, 1_001n]);
+			expect(asks).toBe(3);
+		});
+
+		it("beats all the same where the head can't be asked, and the beat's calls ask for it", async () => {
+			const tick = vi.fn(() => void aCall().block.catch(() => {}));
+			watch(tick);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
+			await aCall().block;
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+			expect(tick).toHaveBeenCalledTimes(1);
+
+			failing = true;
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+			expect(tick).toHaveBeenCalledTimes(2);
+			// The timer's, then the beat's call's
+			expect(asks).toBe(3);
+		});
+
+		it("beats for the block a transaction was mined in, at the timer's next beat, once", async () => {
+			const tick = vi.fn();
+			watch(tick);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
+			await aCall().block;
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+			expect(tick).toHaveBeenCalledTimes(1);
+
+			head++;
+			minedAt(blockAt(head));
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+			expect(tick).toHaveBeenCalledTimes(2);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+			expect(tick).toHaveBeenCalledTimes(2);
+		});
+	});
+
 	// Where the heads are pushed the beat is the chain's own: everything is
 	// read as a block lands, and the timer stands by
 	describe('where the head is pushed', () => {
-		// Each test's heads are later than any pushed before it
-		let head = 1_000n;
 		const nextHead = () => (head += 1n);
 
 		it('beats as a head later than any pushed is pushed, and not for one pushed again or an earlier one', () => {
@@ -97,6 +173,25 @@ describe('the block clock', () => {
 			}
 		});
 
+		// Block 1 is pushed 11.8 s after the timer started, block 2 12.5 s
+		// after that: the timer finds no head pushed for a block's time and
+		// asks, while the node answers with block 1 still. One clock, the
+		// socket's or the timer's, beat each, so block 1 was read twice
+		it('beats once for a block pushed a moment after the timer found none pushed for a block time', async () => {
+			const tick = vi.fn();
+			watch(tick);
+			await vi.advanceTimersByTimeAsync(11_800);
+			chainHeadSeen(blockAt(nextHead()));
+			aCall();
+			expect(tick).toHaveBeenCalledTimes(1);
+
+			await vi.advanceTimersByTimeAsync(12_500);
+			expect(asks).toBe(1);
+			expect(tick).toHaveBeenCalledTimes(1);
+			chainHeadSeen(blockAt(nextHead()));
+			expect(tick).toHaveBeenCalledTimes(2);
+		});
+
 		it('beats on the timer again once no head has been pushed for a block time', async () => {
 			const tick = vi.fn();
 			watch(tick);
@@ -105,26 +200,34 @@ describe('the block clock', () => {
 			expect(tick).toHaveBeenCalledTimes(1);
 
 			// The socket has gone quiet: the timer's next beat is half a block
-			// after the head, and is none; the one after is
+			// after the head, and asks nothing; the one after asks, and beats
+			// for the new head it finds
+			aCall();
+			nextHead();
 			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
 			expect(tick).toHaveBeenCalledTimes(1);
+			expect(asks).toBe(0);
 			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+			expect(asks).toBe(1);
 			expect(tick).toHaveBeenCalledTimes(2);
 		});
 
-		it('does not beat for a head pushed while the tab is hidden', () => {
+		it('does not beat for a head pushed while the tab is hidden, and beats for it as it shows again', async () => {
 			const tick = vi.fn();
 			watch(tick);
 			Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
 			try {
 				chainHeadSeen(blockAt(nextHead()));
+				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 				expect(tick).not.toHaveBeenCalled();
 			} finally {
 				Reflect.deleteProperty(document, 'hidden');
 			}
+			document.dispatchEvent(new Event('visibilitychange'));
+			expect(tick).toHaveBeenCalledTimes(1);
 
 			chainHeadSeen(blockAt(nextHead()));
-			expect(tick).toHaveBeenCalledTimes(1);
+			expect(tick).toHaveBeenCalledTimes(2);
 		});
 	});
 });

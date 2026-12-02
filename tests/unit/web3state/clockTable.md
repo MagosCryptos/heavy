@@ -1,0 +1,58 @@
+# The block clock, after two events
+
+What the block clock beats for, from block 1a, learnt by a read half a block before the timer's first beat, after each two events that can follow one another and a block's time more with the head as it stands (the tab shown first, if it was hidden): the block each beat was for, where its calls were made when that was another block, a beat for no block where the head could not be asked, and how many times the head was asked for in all (the read's included). An event comes half a block after a beat of the timer would; a block's time passes one. Printed by `clockTable.test.ts` from `clockModel.ts`; the test walks every sequence of up to 4 events the same way.
+
+- pushed the next block, then pushed the next block: beats 2a, 3a; 1 head asked for
+- pushed the next block, then pushed again: beats 2a; 1 head asked for
+- pushed the next block, then pushed the block before: beats 2a; 1 head asked for
+- pushed the next block, then pushed a reorganised head: beats 2a, 2b; 1 head asked for
+- pushed the next block, then mined in the next block: beats 2a, 3a; 1 head asked for
+- pushed the next block, then a block time: the head as it stands: beats 2a; 2 heads asked for
+- pushed the next block, then a block time: the chain moved on: beats 2a, 3a; 2 heads asked for
+- pushed the next block, then a block time: the head can't be asked: beats 2a; 2 heads asked for
+- pushed the next block, then hidden: beats 2a; 1 head asked for
+- pushed a reorganised head, then pushed the next block: beats 1b, 2a; 1 head asked for
+- pushed a reorganised head, then pushed again: beats 1b; 1 head asked for
+- pushed a reorganised head, then pushed a reorganised head: beats 1b, 1c; 1 head asked for
+- pushed a reorganised head, then mined in the next block: beats 1b, 2a; 1 head asked for
+- pushed a reorganised head, then a block time: the head as it stands: beats 1b; 2 heads asked for
+- pushed a reorganised head, then a block time: the chain moved on: beats 1b, 2a; 2 heads asked for
+- pushed a reorganised head, then a block time: the head can't be asked: beats 1b; 2 heads asked for
+- pushed a reorganised head, then hidden: beats 1b; 1 head asked for
+- mined in the next block, then pushed the next block: beats 3a; 1 head asked for
+- mined in the next block, then pushed the block before: beats 2a; 1 head asked for
+- mined in the next block, then pushed a reorganised head: beats 2b; 1 head asked for
+- mined in the next block, then mined in the next block: beats 3a; 1 head asked for
+- mined in the next block, then a block time: the head as it stands: beats 2a; 2 heads asked for
+- mined in the next block, then a block time: the chain moved on: beats 2a, 3a; 2 heads asked for
+- mined in the next block, then a block time: the head can't be asked: beats 2a; 2 heads asked for
+- mined in the next block, then hidden: beats 2a; 1 head asked for
+- a block time: the head as it stands, then pushed the next block: beats 1a, 2a; 1 head asked for
+- a block time: the head as it stands, then pushed a reorganised head: beats 1a, 1b; 1 head asked for
+- a block time: the head as it stands, then mined in the next block: beats 1a, 2a; 1 head asked for
+- a block time: the head as it stands, then a block time: the head as it stands: beats 1a; 3 heads asked for
+- a block time: the head as it stands, then a block time: the chain moved on: beats 1a, 2a; 3 heads asked for
+- a block time: the head as it stands, then a block time: the head can't be asked: beats 1a, none for no block (its calls fail); 4 heads asked for
+- a block time: the head as it stands, then hidden: beats 1a; 2 heads asked for
+- a block time: the chain moved on, then pushed the next block: beats 1a, 3a; 1 head asked for
+- a block time: the chain moved on, then pushed the block before: beats 1a; 1 head asked for
+- a block time: the chain moved on, then pushed a reorganised head: beats 1a, 2b; 1 head asked for
+- a block time: the chain moved on, then mined in the next block: beats 1a, 3a; 1 head asked for
+- a block time: the chain moved on, then a block time: the head as it stands: beats 1a, 2a; 3 heads asked for
+- a block time: the chain moved on, then a block time: the chain moved on: beats 1a, 3a; 3 heads asked for
+- a block time: the chain moved on, then a block time: the head can't be asked: beats 1a, none for no block (its calls fail), 2a; 4 heads asked for
+- a block time: the chain moved on, then hidden: beats 1a, 2a; 2 heads asked for
+- a block time: the head can't be asked, then pushed the next block: beats 1a, 2a; 1 head asked for
+- a block time: the head can't be asked, then pushed a reorganised head: beats 1a, 1b; 1 head asked for
+- a block time: the head can't be asked, then mined in the next block: beats 1a, 2a; 1 head asked for
+- a block time: the head can't be asked, then a block time: the head as it stands: beats 1a; 3 heads asked for
+- a block time: the head can't be asked, then a block time: the chain moved on: beats 1a, 2a; 3 heads asked for
+- a block time: the head can't be asked, then a block time: the head can't be asked: beats 1a, none for no block (its calls fail); 4 heads asked for
+- a block time: the head can't be asked, then hidden: beats 1a; 2 heads asked for
+- hidden, then pushed the next block: beats 2a; 1 head asked for
+- hidden, then pushed a reorganised head: beats 1b; 1 head asked for
+- hidden, then mined in the next block: beats 2a; 1 head asked for
+- hidden, then a block time: the head as it stands: beats 1a; 3 heads asked for
+- hidden, then a block time: the chain moved on: beats 1a (its calls at 2a), 2a; 2 heads asked for
+- hidden, then a block time: the head can't be asked: beats 1a; 3 heads asked for
+- hidden, then shown: beats 1a; 1 head asked for

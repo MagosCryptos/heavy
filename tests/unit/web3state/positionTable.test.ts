@@ -3,6 +3,7 @@ import { config, configure } from '#lib/web3state/config.js';
 import {
 	askHeadAnew,
 	blockLeft,
+	floorOf,
 	forgetPosition,
 	headPushed,
 	minedAt,
@@ -83,7 +84,7 @@ function realPosition(chain = 1) {
 			} else if (event.startsWith('head fails')) {
 				asking.splice(event.includes('1st') ? 0 : 1, 1)[0]!.fail();
 			} else if (event.startsWith('pushed')) {
-				answered = `, the head pushed was ${headPushed(block(named)) ? 'new' : 'not new'}`;
+				headPushed(block(named));
 			} else if (event.startsWith('mined')) {
 				minedAt(block(named));
 			} else {
@@ -103,7 +104,8 @@ function realPosition(chain = 1) {
 				const says = ended === 'failed' ? ended : ended === known ? (known ?? 'asked') : null;
 				return `#${index + 1} ${says ?? `known at ${known}, handed on as ${ended}`}`;
 			});
-			return `${asks} head${asks === 1 ? '' : 's'} asked for, pins [${pins.join(', ')}]${answered}`;
+			const floor = floorOf(chain);
+			return `${asks} head${asks === 1 ? '' : 's'} asked for, pins [${pins.join(', ')}], floor ${floor ? (nameOf.get(floor.hash) ?? 'an unknown block') : 'none'}${answered}`;
 		}
 	};
 }
@@ -204,7 +206,6 @@ function printed(reached: Map<string, Reached>, events: readonly Event[]) {
 				pin(m),
 				`floor ${m.floor ?? 'none'}`,
 				`learnt ${Object.values(m.learnt).join(' ') || 'nothing'}`,
-				`latest pushed ${m.lastPushed ?? 'none'}`,
 				...(waiting > 0
 					? [`${waiting} head${waiting === 1 ? '' : 's'} asked for by a pin since replaced`]
 					: [])
@@ -213,7 +214,8 @@ function printed(reached: Map<string, Reached>, events: readonly Event[]) {
 				const to = row.next.get(event);
 				if (to === undefined) return `${event}: can't`;
 				const after = model.step(m, event);
-				const answer = after.answered && 'push' in after.answered && after.answered.push ? '!' : '';
+				// The newest block learnt is another: the block clock beats for it
+				const answer = after.floor !== null && after.floor !== m.floor ? '!' : '';
 				return `${event}: ${after.asks > m.asks ? '+' : ''}${rowOf.get(to)}${answer}`;
 			});
 			return `${index + 1}. ${says}\n   ${cells.join(' | ')}`;
@@ -329,7 +331,7 @@ describe('the table of the block position', () => {
 		const reached = explore(model, events, LIMIT);
 
 		await expect(
-			`# The block position, in a world of one block number\n\nEvery standing the position of a chain can be in when the chain has two blocks, \`1a\` and \`1b\`, of one number (so one is the other reorganised away), and one head is asked for at a time. Each standing is numbered, with the standing each event leads to: \`+\` where the event asks for the head, \`!\` where a pushed head is new (the beat). Printed by \`positionTable.test.ts\` from \`positionModel.ts\`; the test walks worlds of two and three numbers the same way, which are too long to print.\n\n\`\`\`text\n${printed(reached, events)}\n\`\`\`\n`
+			`# The block position, in a world of one block number\n\nEvery standing the position of a chain can be in when the chain has two blocks, \`1a\` and \`1b\`, of one number (so one is the other reorganised away), and one head is asked for at a time. Each standing is numbered, with the standing each event leads to: \`+\` where the event asks for the head, \`!\` where the newest block learnt (the floor) moves to another, which the block clock beats for once. Printed by \`positionTable.test.ts\` from \`positionModel.ts\`; the test walks worlds of two and three numbers the same way, which are too long to print.\n\n\`\`\`text\n${printed(reached, events)}\n\`\`\`\n`
 		).toMatchFileSnapshot('./positionTable.md');
 	});
 	// What a source that is no node of the chain is told, and what a send

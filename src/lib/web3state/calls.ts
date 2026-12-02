@@ -25,7 +25,10 @@ interface Answer {
 	outcome: Promise<unknown>;
 }
 
+// The answers of calls, each made at a block (its pin's, part of its key),
+// and of the requests that name none (`sharedRequest`)
 const answers = new Map<string, Answer>();
+const requests = new Map<string, Answer>();
 
 /**
  * The chain may hold something else now: a block has passed, or a flow is
@@ -35,7 +38,17 @@ const answers = new Map<string, Answer>();
  */
 export function chainMoved(): void {
 	answers.clear();
+	requests.clear();
 	askHeadAnew();
+}
+
+/**
+ * A block has passed (the block clock beats for it): a request that names no
+ * block is asked anew. A call is made at a block, which its key names, and
+ * what it was answered with there still answers it.
+ */
+export function blockPassed(): void {
+	requests.clear();
 }
 
 /**
@@ -49,6 +62,14 @@ export function shareCalls<T>(
 	calls: readonly CacheKey[],
 	send: (unanswered: number[]) => Promise<readonly CallOutcome<T>[]>
 ): Promise<T>[] {
+	return share(answers, calls, send);
+}
+
+function share<T>(
+	kept: Map<string, Answer>,
+	calls: readonly CacheKey[],
+	send: (unanswered: number[]) => Promise<readonly CallOutcome<T>[]>
+): Promise<T>[] {
 	const now = Date.now();
 	const changes = changeCount();
 	const unanswered: number[] = [];
@@ -56,7 +77,7 @@ export function shareCalls<T>(
 
 	const outcomes = calls.map((call, index) => {
 		const hash = hashKey(call);
-		const held = answers.get(hash);
+		const held = kept.get(hash);
 		if (held && held.changes === changes && now - held.at < config.blockTimeMs) {
 			return held.outcome as Promise<T>;
 		}
@@ -65,9 +86,9 @@ export function shareCalls<T>(
 			waiting.push({ resolve, reject });
 		});
 		const answer: Answer = { at: now, changes, outcome };
-		answers.set(hash, answer);
+		kept.set(hash, answer);
 		outcome.catch(() => {
-			if (answers.get(hash) === answer) answers.delete(hash);
+			if (kept.get(hash) === answer) kept.delete(hash);
 		});
 		return outcome;
 	});
@@ -119,7 +140,7 @@ export function sharedRequest<T>(
 ): Promise<T> {
 	const chain = chainId();
 	const floor = minedFloor(chain);
-	return shareCalls<T>([['request', chain, request, floor?.number ?? null]], async () => {
+	return share<T>(requests, [['request', chain, request, floor?.number ?? null]], async () => {
 		const deadline = Date.now() + config.blockTimeMs;
 		for (;;) {
 			try {

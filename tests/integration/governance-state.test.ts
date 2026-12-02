@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { headByTheClock } from '../mocks/blocks.js';
 import { settled } from '../mocks/settled.js';
 
 // Mock wagmi
@@ -8,10 +9,8 @@ const mockReadContracts = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
 	getBlockNumber: async () => 1n,
-	getBlock: async () => ({
-		number: 1n,
-		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
-	}),
+	// A block each block time: what is read once a block is read again for a new one
+	getBlock: () => headByTheClock(),
 	getClient: () => undefined,
 	readContract: (...args: unknown[]) => mockReadContract(...args),
 	readContracts: (...args: unknown[]) => mockReadContracts(...args)
