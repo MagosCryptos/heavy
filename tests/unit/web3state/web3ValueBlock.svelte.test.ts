@@ -120,7 +120,7 @@ describe('the block a Web3Value was read at', () => {
 		});
 		const doubled = new Web3Value({
 			label: 'double a balance',
-			read: async () => 2n * (await balance.freshValue()),
+			read: async () => 2n * (await balance.loadedValue()),
 			of: () => [],
 			...alone
 		});
@@ -130,12 +130,31 @@ describe('the block a Web3Value was read at', () => {
 		expect(doubled.blockNumber).toBe(100n);
 	});
 
+	// It would ask the chain anew under the values read with this one, and
+	// replace a read of the other in progress (the loans' check once sent the
+	// listing's query twice on every connect)
+	it("refuses a value asked for as it is now inside another value's read", async () => {
+		const balance = new Web3Value({
+			label: 'read a balance',
+			read: readBalance,
+			of: () => [ALICE]
+		});
+		const doubled = new Web3Value({
+			label: 'double a balance',
+			read: async () => 2n * (await balance.freshValue()),
+			of: () => [],
+			...alone
+		});
+
+		await expect(doubled.freshValue()).rejects.toThrow(/inside another value's read/);
+	});
+
 	it('is the block of its own calls, made after it began by asking a value that asks the chain nothing', async () => {
 		const stats = new Web3Value({ label: 'read stats', read: readStats, of: () => [], ...alone });
 		const both = new Web3Value({
 			label: 'read stats and a balance',
 			read: async () => {
-				const [named, balance] = [stats.freshValue(), readBalance(ALICE)];
+				const [named, balance] = [stats.loadedValue(), readBalance(ALICE)];
 				return `${await named}: ${await balance}`;
 			},
 			of: () => [],

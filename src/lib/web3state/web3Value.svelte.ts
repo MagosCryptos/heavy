@@ -30,7 +30,7 @@ import { everyBlock } from './blockClock.js';
 import { chainMoved } from './calls.js';
 import { config } from './config.js';
 import { poll } from './poll.js';
-import { chainId, type Block } from './position.js';
+import { chainId, readBeginning, type Block } from './position.js';
 
 /**
  * What a value alone can hand the reader it is made from (`readWith`): the
@@ -337,6 +337,14 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 	 * when the key is emptied while it waits.
 	 */
 	freshValue(): Promise<T> {
+		// Asked inside another value's read as it begins, it would ask the
+		// chain anew under the values read with that one, and replace a read
+		// of this value in progress, which is then asked twice. Refused at
+		// once, not as a rejection, which the read could take for a failure
+		if (readBeginning())
+			throw new Error(
+				`${this.#options.label}: freshValue() inside another value's read. Name this value in that one's \`of\`, which reads it once it has landed, or take loadedValue()`
+			);
 		return this.#value(true);
 	}
 

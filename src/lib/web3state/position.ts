@@ -296,6 +296,11 @@ export function noteAsked<T>(start: () => T): { started: T; pin: Pin | null } {
 	}
 }
 
+/** Whether a read is beginning (`noteAsked`): what is called now is part of what it asks */
+export function readBeginning(): boolean {
+	return noting !== null;
+}
+
 /** Forgets every pin and every block ever pinned to: a test's chain starts over */
 export function forgetPosition(): void {
 	pins.clear();

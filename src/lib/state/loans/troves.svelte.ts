@@ -25,7 +25,7 @@ import {
 	type LiveRead,
 	type LiveState
 } from '#lib/internals/troves/live.js';
-import { findUnindexed, type Unindexed } from '#lib/internals/troves/unindexed.js';
+import { findUnindexed } from '#lib/internals/troves/unindexed.js';
 import { wallet } from '../account/wallet.svelte.js';
 
 // The borrower's troves as the subgraph lists them, or as the chain does when
@@ -51,8 +51,6 @@ interface Added {
 	read: ChainRead;
 }
 
-const NO_UNINDEXED: Unindexed = { rows: [], reads: [], missing: 0 };
-
 // Svelte 5 runes-based troves state object
 class Troves {
 	// The three reads below are the connected borrower's: each names the
@@ -71,24 +69,28 @@ class Troves {
 	});
 
 	// Loans the subgraph answered without, found on the chain (troves/
-	// unindexed.ts): ones it hasn't indexed yet. The check is for a listing, so
-	// its read asks for the listing as it is now, which joins the read of it
-	// that began in the same turn (as a page comes to show the loans, and
-	// after a transaction): neither page nor state object puts the two in order. The last
-	// check stays while the next runs, and when it or the listing fails, so a
-	// refresh doesn't drop the loans it found. A chain listing needs none.
+	// unindexed.ts): ones it hasn't indexed yet. The check is for a listing:
+	// `of` names its rows and the loans added by id, so it is read once the
+	// listing has landed, and again when what the listing holds changes. After
+	// a transaction that changes the loans it does (the subgraph's query names
+	// the block the transaction was mined in), and the transaction does not
+	// read the check itself: checked against the listing from before it, the
+	// loan it opened would send the check walking the chain. A check that
+	// fails keeps what it found for the same listing, and so does a listing
+	// that fails. A chain listing needs none.
 	#unindexed = new Web3Value({
 		label: 'check the chain for loans the subgraph lacks',
-		readWith: async ({ previous }: ReaderContext<Unindexed>, borrower: Address) => {
-			const listing = await this.#listing.freshValue().catch(() => null);
-			if (!listing) return previous ?? NO_UNINDEXED;
-			if (listing.source === 'chain') return NO_UNINDEXED;
-			return findUnindexed(borrower, listing.rows, this.#manual(borrower));
+		read: (borrower: Address, rows: Trove[], manual: OwnerTrove[]) =>
+			findUnindexed(borrower, rows, manual),
+		of: () => {
+			const borrower = wallet.address;
+			const listing = this.#listing.current;
+			return borrower && listing?.source === 'subgraph'
+				? [borrower, listing.rows, this.#manual(borrower)]
+				: null;
 		},
-		of: () => (wallet.address ? [wallet.address] : null),
-		// A walk of the chain: with the listing, not each block
 		every: Infinity,
-		invalidatedBy: 'loans'
+		invalidatedBy: []
 	});
 
 	// What the chain says about each open trove listed, keyed
@@ -275,7 +277,7 @@ class Troves {
 	 * alert's Retry; a page that shows them has no need to ask.
 	 */
 	refresh(): void {
-		// The check asks for the listing as it is now, so it reads both
+		this.#listing.refresh();
 		this.#unindexed.refresh();
 		this.#live.refresh();
 	}

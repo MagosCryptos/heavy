@@ -1362,7 +1362,40 @@ describe('GraphQL integration', () => {
 
 		// A request to the subgraph and a walk of the chain: not for a
 		// transaction that leaves the loans as they were
-		it('lists the loans and checks the chain again after a transaction that changes them, and after no other', async () => {
+		it('sends the listing once, and checks the chain once, as the page comes to show the loans', async () => {
+			mockGetLatestTroveData.mockResolvedValue(latestTroveData(10_000n, 5n));
+			await loadLoans([mockTrove]);
+
+			expect(graphQuery).toHaveBeenCalledTimes(1);
+			expect(mockFindUnindexed).toHaveBeenCalledTimes(1);
+		});
+
+		// As the app shows them: the banner that says whether the listing
+		// failed first, and the loans a turn later, while the listing is on its
+		// way. A check that asked for the listing as it is now replaced that
+		// read, and the subgraph was asked twice on every connect
+		it('sends the listing once when the loans come to be shown while it is being read', async () => {
+			mockGetLatestTroveData.mockResolvedValue(latestTroveData(10_000n, 5n));
+			let answer!: (value: { troves: Trove[] }) => void;
+			vi.mocked(graphQuery)
+				.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+				.mockResolvedValue({ troves: [mockTrove] });
+			connect(BORROWER);
+			const leaveBanner = show(() => troves.error);
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			const leaveLoans = show(() => [troves.troves, troves.loading]);
+			answer({ troves: [mockTrove] });
+			await settled();
+
+			expect(graphQuery).toHaveBeenCalledTimes(1);
+			expect(mockFindUnindexed).toHaveBeenCalledTimes(1);
+			leaveLoans();
+			leaveBanner();
+		});
+
+		// Checked against the listing from before it, the loan a transaction
+		// opened would send the check walking the chain for it
+		it('lists the loans again after a transaction that changes them, and after no other, and checks the chain once, for the listing it brings', async () => {
 			mockGetLatestTroveData.mockResolvedValue(latestTroveData(10_000n, 5n));
 			await loadLoans([mockTrove]);
 			const [listings, checks] = [
@@ -1375,16 +1408,18 @@ describe('GraphQL integration', () => {
 			expect(vi.mocked(graphQuery).mock.calls.length).toBe(listings);
 			expect(mockFindUnindexed.mock.calls.length).toBe(checks);
 
-			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [mockTrove] });
+			const opened: Trove = { ...mockTrove, id: '0x123-1', troveId: '67890' };
+			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [mockTrove, opened] });
 			await invalidate(['loans']);
 			await settled();
 			expect(vi.mocked(graphQuery).mock.calls.length).toBe(listings + 1);
-			expect(mockFindUnindexed.mock.calls.length).toBe(checks + 1);
+			expect(mockFindUnindexed.mock.calls.slice(checks)).toEqual([
+				[BORROWER, [mockTrove, opened], []]
+			]);
 		});
 
-		// The check asks for the listing itself, so it is the listing's own
-		// tag only where nothing shows the check: a page that shows whether
-		// the listing failed, and no loans
+		// A page that shows whether the listing failed, and no loans: the
+		// check is not shown, and the listing is read all the same
 		it('lists the loans again after a transaction that changes them, with only the listing shown', async () => {
 			connect(BORROWER);
 			vi.mocked(graphQuery).mockResolvedValue({ troves: [] });
