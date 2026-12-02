@@ -63,7 +63,9 @@ beforeEach(() => {
 	}));
 	vi.doMock('@wagmi/core', () => ({
 		getTransactionReceipt: mockGetReceipt,
-		getBlockNumber: vi.fn().mockResolvedValue(0n)
+		// The block the receipts are mined in: a step sent after one waits for
+		// the reads to reach it
+		getBlockNumber: vi.fn().mockResolvedValue(1n)
 	}));
 	vi.doMock('#lib/internals/web3/index.js', () => ({
 		wagmiConfig: { getClient: () => ({}) },

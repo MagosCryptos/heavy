@@ -12,6 +12,7 @@ import {
 	describes,
 	everyFacts,
 	expected,
+	followsOnce,
 	recorded,
 	says,
 	stillWaits,
@@ -68,9 +69,25 @@ const BLOCK_MS = 12_000;
 // before the reads have reached the block its last transaction was mined in
 let head = 1_000n;
 
-const invalidations = { all: 0, named: 0 };
-onInvalidate(undefined, () => void invalidations.all++);
-onInvalidate('loans', () => void invalidations.named++);
+// The rounds of reads that followed a transaction of the walk's: each is
+// put down as the transaction of its own mined last as it began, so a round
+// that follows one twice shows as that one twice
+const followed: { node: ReturnType<typeof scriptedNode> | null; of: string[]; named: number } = {
+	node: null,
+	of: [],
+	named: 0
+};
+onInvalidate(undefined, () => {
+	const node = followed.node;
+	if (!node) return;
+	const latest = node.minedAs(SECOND.hash)
+		? SECOND
+		: node.minedAs(ORIGINAL.hash)
+			? ORIGINAL
+			: Object.values(REPLACEMENTS).find((each) => node.minedAs(each.hash));
+	followed.of.push(latest ? nameOf(latest.hash)! : 'nothing mined');
+});
+onInvalidate('loans', () => void followed.named++);
 
 // The real transaction, walked through what `facts` say
 async function walk(facts: Facts): Promise<{ outcome: Outcome; unproven: boolean }> {
@@ -80,7 +97,9 @@ async function walk(facts: Facts): Promise<{ outcome: Outcome; unproven: boolean
 		transports: { [mainnet.id]: custom(node, { retryCount: 0 }) },
 		pollingInterval: 1_000
 	});
-	invalidations.all = invalidations.named = 0;
+	followed.node = node;
+	followed.of = [];
+	followed.named = 0;
 
 	const landsFate = () => {
 		if (facts.fate === 'succeeds') node.mines(ORIGINAL);
@@ -153,6 +172,9 @@ async function walk(facts: Facts): Promise<{ outcome: Outcome; unproven: boolean
 	}
 	// The wait has begun: the node it was sent through was asked for it for 1.5 s at most
 	await vi.advanceTimersByTimeAsync(2_500);
+	const failing =
+		facts.meanwhile === 'sees its wait fail, and runs it again once the chain has moved';
+	if (failing) node.fails(true);
 	if (
 		facts.meanwhile.startsWith('stops it and runs') ||
 		facts.meanwhile.startsWith('stops it, and')
@@ -162,7 +184,8 @@ async function walk(facts: Facts): Promise<{ outcome: Outcome; unproven: boolean
 	await vi.advanceTimersByTimeAsync(500);
 	if (facts.mined === 'after') landsFate();
 	await blocks(3);
-	if (facts.meanwhile === 'stops it, and runs it again once the chain has moved') run();
+	if (failing) node.fails(false);
+	if (failing || facts.meanwhile === 'stops it, and runs it again once the chain has moved') run();
 	await blocks(6);
 	await vi.advanceTimersByTimeAsync(BLOCK_MS);
 
@@ -172,10 +195,11 @@ async function walk(facts: Facts): Promise<{ outcome: Outcome; unproven: boolean
 		unmined: transaction.unmined,
 		error: transaction.error instanceof Error ? transaction.error.message : null,
 		sends,
-		invalidations: invalidations.all,
-		named: invalidations.named,
+		followed: followed.of as Named[],
+		named: followed.named,
 		told
 	};
+	followed.node = null;
 	// What still polls for a transaction never mined polls no more
 	vi.clearAllTimers();
 	return { outcome, unproven };
@@ -194,6 +218,7 @@ describe('the table of a transaction once it is sent', () => {
 		it('ends as the model says, whatever the nodes know and whatever takes its nonce', async () => {
 			const found: string[] = [];
 			const unproven: string[] = [];
+			const twice: string[] = [];
 			const cells = everyFacts().filter((facts) => facts.meanwhile === meanwhile);
 
 			for (const facts of cells) {
@@ -204,6 +229,7 @@ describe('the table of a transaction once it is sent', () => {
 						`${describes(facts)}\n    the model:       ${model}\n    the transaction: ${real}`
 					);
 				if (walked.unproven) unproven.push(describes(facts));
+				if (!followsOnce(walked.outcome)) twice.push(`${describes(facts)}\n    ${real}`);
 			}
 
 			expect(cells.length).toBe(LOOKUPS.length * 2 * 2 * (2 * (FATES.length - 1) + 1));
@@ -211,6 +237,9 @@ describe('the table of a transaction once it is sent', () => {
 			// The sentence the whole table is for: nothing is sent a second time
 			// while the first can still land
 			expect(unproven.join('\n')).toBe('');
+			// And the rule of its reads, whatever the model says: they follow
+			// each receipt of its own once, and every one it was told of
+			expect(twice.slice(0, 6).join('\n\n')).toBe('');
 		}, 300_000);
 	});
 
@@ -234,9 +263,15 @@ describe('the table of a transaction once it is sent', () => {
 			}
 		});
 
-		it('never leaves it confirming where its nonce was taken after the wait began, by a wait that knows its sender and nonce', () => {
+		// A wait that failed forgets what the read node told it: the next one
+		// begins after the nonce was taken, and finds what took it as such a wait does
+		const outlived = (facts: Facts) =>
+			facts.mined === 'after' &&
+			facts.meanwhile !== 'sees its wait fail, and runs it again once the chain has moved';
+
+		it('never leaves it confirming where its nonce was taken while a wait that knows its sender and nonce went on', () => {
 			for (const facts of all) {
-				if (taken(facts.fate) && facts.mined === 'after' && (facts.heard || recorded(facts)))
+				if (taken(facts.fate) && outlived(facts) && (facts.heard || recorded(facts)))
 					expect(stillWaits(expected(facts)), describes(facts)).toBe(false);
 			}
 		});
@@ -245,8 +280,12 @@ describe('the table of a transaction once it is sent', () => {
 			for (const facts of all) {
 				const outcome = expected(facts);
 				if (!stillWaits(outcome))
-					expect(outcome.invalidations, describes(facts)).toBeGreaterThan(0);
+					expect(outcome.followed.length, describes(facts)).toBeGreaterThan(0);
 			}
+		});
+
+		it('has the reads follow each receipt once, every one it was told of among them', () => {
+			for (const facts of all) expect(followsOnce(expected(facts)), describes(facts)).toBe(true);
 		});
 
 		it('takes anything but the transaction itself, from the node it was sent through, for no answer', () => {
@@ -258,9 +297,9 @@ describe('the table of a transaction once it is sent', () => {
 			}
 		});
 
-		it('needs no record of a transaction the read node holds, whose nonce is taken after the wait began', () => {
+		it('needs no record of a transaction the read node holds, whose nonce is taken while its wait goes on', () => {
 			for (const facts of all) {
-				if (facts.heard && facts.mined === 'after')
+				if (facts.heard && outlived(facts))
 					expect(says(expected(facts)), describes(facts)).toBe(
 						like(facts, { lookup: 'not asked' })
 					);

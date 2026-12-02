@@ -18,7 +18,8 @@ export type Meanwhile =
 	| 'nothing'
 	| 'stops it and runs it again while it waits'
 	| 'stops it, and runs it again once the chain has moved'
-	| 'stops it before the wallet answers';
+	| 'stops it before the wallet answers'
+	| 'sees its wait fail, and runs it again once the chain has moved';
 
 export interface Facts {
 	/** The read node holds the transaction while it waits to be mined */
@@ -42,8 +43,8 @@ export interface Outcome {
 	error: string | null;
 	/** How many times the wallet was asked to send */
 	sends: number;
-	/** How many invalidations followed, and how many of them named what the transaction changes */
-	invalidations: number;
+	/** The receipts the reads followed, in turn, and how many of those rounds named what the transaction changes */
+	followed: Named[];
 	named: number;
 	/** The receipts `onMined` was told of */
 	told: Named[];
@@ -68,7 +69,8 @@ export const MEANWHILE: readonly Meanwhile[] = [
 	'nothing',
 	'stops it and runs it again while it waits',
 	'stops it, and runs it again once the chain has moved',
-	'stops it before the wallet answers'
+	'stops it before the wallet answers',
+	'sees its wait fail, and runs it again once the chain has moved'
 ];
 
 /** Every combination of the facts */
@@ -117,7 +119,7 @@ const waiting = (): Outcome => ({
 	unmined: false,
 	error: null,
 	sends: 1,
-	invalidations: 0,
+	followed: [],
 	named: 0,
 	told: []
 });
@@ -127,13 +129,29 @@ const waiting = (): Outcome => ({
 // transaction all succeed
 const receiptSucceeded = (fate: Fate) => fate !== 'reverts';
 
+// The rule: the reads follow each mined transaction of its own once,
+// whichever comes upon it, and for what it changes when it succeeded
+function follows(before: Outcome, receipt: Named, succeeded: boolean): Outcome {
+	if (before.followed.includes(receipt)) return before;
+	return {
+		...before,
+		followed: [...before.followed, receipt],
+		named: before.named + (succeeded ? 1 : 0)
+	};
+}
+
+// `onMined` is told of each receipt once, by a run that comes upon it
+const tells = (told: Named[], receipt: Named): Named[] =>
+	told.includes(receipt) ? told : [...told, receipt];
+
+/** The receipt the fate leaves in its nonce */
+const receiptOf = (fate: Fate): Named => (own(fate) ? 'the original' : 'its replacement');
+
 /** What a run that follows the wait to its end makes of the fate it finds */
 function followed(before: Outcome, fate: Fate): Outcome {
 	const after: Outcome = {
-		...before,
-		invalidations: before.invalidations + 1,
-		named: before.named + (receiptSucceeded(fate) ? 1 : 0),
-		told: [...before.told, own(fate) ? 'the original' : 'its replacement']
+		...follows(before, receiptOf(fate), receiptSucceeded(fate)),
+		told: tells(before.told, receiptOf(fate))
 	};
 	switch (fate) {
 		case 'succeeds':
@@ -151,12 +169,10 @@ function followed(before: Outcome, fate: Fate): Outcome {
 	}
 }
 
-/** The reads that follow a transaction mined while nothing followed it: no more is said of it */
+/** The reads that follow a transaction mined while no run followed it: no more is said of it */
 function minedUnfollowed(before: Outcome, fate: Fate): Outcome {
 	return {
-		...before,
-		invalidations: before.invalidations + 1,
-		named: before.named + (receiptSucceeded(fate) ? 1 : 0),
+		...follows(before, receiptOf(fate), receiptSucceeded(fate)),
 		// What it can still do is kept for the next run: the repriced one is
 		// waited for, and what a cancellation or another transaction replaced
 		// is sent anew
@@ -168,36 +184,31 @@ function minedUnfollowed(before: Outcome, fate: Fate): Outcome {
 // is mined and succeeds
 function sentAnew(before: Outcome): Outcome {
 	return {
-		...before,
+		...follows(before, 'a second one', true),
 		status: 'success',
 		hash: 'a second one',
 		error: null,
 		sends: before.sends + 1,
-		invalidations: before.invalidations + 1,
-		named: before.named + 1,
-		told: [...before.told, 'a second one']
+		told: tells(before.told, 'a second one')
 	};
 }
 
 /**
  * A run again of a transaction whose fate is known to the chain, from where
- * `before` left it: `told` says whether its receipt was told of already
+ * `before` left it: the receipt it finds mined is told of, and followed, as
+ * the rules say, once each
  */
 function runAgain(before: Outcome, fate: Fate): Outcome {
 	// Nothing behind it any more: it is sent anew
 	if (before.hash === null) return sentAnew(before);
 	const mined: Named = before.hash;
-	const told = before.told.includes(mined) ? before.told : [...before.told, mined];
-	// Its receipt says it reverted: it can never do the work
-	if (fate === 'reverts') return sentAnew({ ...before, told });
-	return {
-		...before,
-		told,
-		status: 'success',
-		error: null,
-		invalidations: before.invalidations + 1,
-		named: before.named + 1
+	const found: Outcome = {
+		...follows(before, mined, receiptSucceeded(fate)),
+		told: tells(before.told, mined)
 	};
+	// Its receipt says it reverted: it can never do the work
+	if (fate === 'reverts') return sentAnew(found);
+	return { ...found, status: 'success', error: null };
 }
 
 /** What whoever looks at the transaction finds, once the chain has done what `facts` say and time has passed */
@@ -214,6 +225,15 @@ export function expected(facts: Facts): Outcome {
 		return found ? minedUnfollowed(waiting(), fate) : waiting();
 
 	if (atOnce) return runAgain(followed(waiting(), fate), fate);
+
+	// Nothing was found when the wait failed, and the run again asks the
+	// chain: a transaction of its own mined is found by its hash, and what took
+	// its nonce by a new wait, begun after it was mined
+	if (meanwhile === 'sees its wait fail, and runs it again once the chain has moved') {
+		if (own(fate)) return runAgain(waiting(), fate);
+		return finds(facts, false) ? followed(waiting(), fate) : waiting();
+	}
+
 	if (!found) return waiting();
 
 	// One wait, whichever run waits for it: the reads follow once, and the
@@ -223,6 +243,11 @@ export function expected(facts: Facts): Outcome {
 	// Mined while nothing followed it, then run again
 	return runAgain(minedUnfollowed(waiting(), fate), fate);
 }
+
+/** Whether the reads followed each receipt once, every one `onMined` was told of among them */
+export const followsOnce = (outcome: Outcome): boolean =>
+	new Set(outcome.followed).size === outcome.followed.length &&
+	outcome.told.every((receipt) => outcome.followed.includes(receipt));
 
 /** Whether `outcome` is a transaction still waited for, of which nothing was learnt */
 export const stillWaits = (outcome: Outcome): boolean =>
@@ -236,7 +261,7 @@ export function says(outcome: Outcome): string {
 		...(outcome.unmined ? ['may still be mined'] : []),
 		...(outcome.error ? [`"${outcome.error}"`] : []),
 		`sent ${outcome.sends === 1 ? 'once' : `${outcome.sends} times`}`,
-		`reads followed ${outcome.invalidations === 0 ? 'never' : `${outcome.invalidations}x (${outcome.named} for what it changes)`}`,
+		`reads followed ${outcome.followed.join(', then ') || 'nothing'}${outcome.followed.length === 0 ? '' : ` (${outcome.named} for what it changes)`}`,
 		`told of ${outcome.told.join(', then ') || 'no receipt'}`
 	].join('; ');
 }

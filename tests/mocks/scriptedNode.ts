@@ -37,6 +37,8 @@ export function scriptedNode({
 	const waiting = new Map<Hash, ScriptedTransaction>();
 	const mined = new Map<Hash, Mined>();
 	const asked: string[] = [];
+	// While it is down, it answers nothing but its chain and its head
+	let down = false;
 
 	const transaction = (sent: ScriptedTransaction, at: Mined | null) => ({
 		hash: sent.hash,
@@ -123,6 +125,8 @@ export function scriptedNode({
 		/** What viem's `custom` transport sends its requests to */
 		async request({ method, params }: { method: string; params?: unknown }): Promise<unknown> {
 			asked.push(method);
+			if (down && method !== 'eth_chainId' && method !== 'eth_blockNumber')
+				throw Object.assign(new Error('the node failed'), { code: -32603 });
 			const answer = answers[method];
 			if (!answer) throw Object.assign(new Error(`${method} is not scripted`), { code: -32601 });
 			return answer((params as unknown[] | undefined) ?? []);
@@ -137,6 +141,10 @@ export function scriptedNode({
 		/** It no longer holds the waiting transaction of that hash */
 		forgets(hash: Hash): void {
 			waiting.delete(hash);
+		},
+		/** From now on it fails every request but for its chain and its head (`true`), or answers them again */
+		fails(failing: boolean): void {
+			down = failing;
 		},
 		/** A block lands with nothing of the test's in it */
 		passes(): void {

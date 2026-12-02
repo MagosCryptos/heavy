@@ -111,6 +111,8 @@ export class Web3Transaction {
 	#asking: Promise<void> | null = null;
 	// The hash of the receipt `onMined` was last told of
 	#toldOf: Hash | null = null;
+	// The hashes of the receipts the reads have followed
+	#followed = new Set<Hash>();
 	// The transaction sent, as the node it was sent through said it is
 	#sent: SentTransaction | null = null;
 	// The wait in progress for the transaction held to be mined, for whichever runs wait for it
@@ -169,21 +171,22 @@ export class Web3Transaction {
 	}
 
 	async #see(stopped: () => boolean, signal: AbortSignal): Promise<'done' | 'stopped'> {
-		const { wagmi, invalidates, deferral } = this.#options;
+		const { wagmi, deferral } = this.#options;
 
 		// What an earlier run sent, if anything
 		let receipt: TransactionReceipt | null = null;
 		if (this.hash) {
 			receipt = await getTransactionReceipt(wagmi, { hash: this.hash }).catch(() => null);
 			if (stopped()) return 'stopped';
-			// Mined while nothing followed it
-			if (receipt) this.#tellMined(receipt);
+			// Mined while nothing waited for it (its wait failed): the reads
+			// follow it now, unless a wait had them follow it already
+			if (receipt) {
+				this.#minedOnce(receipt);
+				this.#tellMined(receipt);
+			}
 		}
 		switch (reconcileSent({ hash: this.hash, id: this.id }, receipt, deferral)) {
 			case 'complete':
-				// Before the reads follow: they are made at this block or a later one
-				if (receipt) noteMinedBlock(receipt);
-				this.refreshed = invalidate(invalidates);
 				this.status = 'success';
 				return 'done';
 			case 'resolveAgain':
@@ -270,9 +273,7 @@ export class Web3Transaction {
 	// The transaction of `hash` seen mined: one wait however many runs come to
 	// wait for it, and with none waiting (the wallet answered after a stop).
 	// What its mining means is done here, once, whoever still follows:
-	// - the reads follow it. Mined either way, gas was spent; mined
-	//   successfully, a transaction of the account's changed what it names.
-	//   The block is noted first: the reads are made at it or a later one;
+	// - the reads follow it (`#minedOnce`);
 	// - what it can still do is kept: a repricing is the transaction from now
 	//   on, and what a cancellation or another transaction replaced is
 	//   cleared, so the next run sends anew rather than waiting on a
@@ -280,10 +281,8 @@ export class Web3Transaction {
 	// A run that awaits it only says how it ended.
 	#landed(hash: Hash): Promise<Landed> {
 		if (this.#landing?.hash === hash) return this.#landing.ended;
-		const { invalidates } = this.#options;
 		const ended = this.#mined(hash).then((mined): Landed => {
-			noteMinedBlock(mined.receipt);
-			this.refreshed = invalidate(mined.receipt.status === 'success' ? invalidates : []);
+			this.#minedOnce(mined.receipt);
 			const verdict = mined.replacement === null ? null : judgeReplacement(mined.replacement);
 			this.unmined = false;
 			// Its nonce is another transaction's: it is the one held still (one
@@ -317,6 +316,18 @@ export class Web3Transaction {
 			this.#sent = await findSent(hash, lookUpSent);
 		}
 		return awaitMined(wagmi, hash, this.#sent);
+	}
+
+	// The reads follow each receipt of its own once, whichever comes upon it
+	// first: the wait for it, run or not, or a run that finds it mined after
+	// its wait failed. Mined either way, gas was spent; mined successfully, a
+	// transaction of the account's changed what it names. The block is noted
+	// first: the reads are made at it or a later one
+	#minedOnce(receipt: TransactionReceipt) {
+		if (this.#followed.has(receipt.transactionHash)) return;
+		this.#followed.add(receipt.transactionHash);
+		noteMinedBlock(receipt);
+		this.refreshed = invalidate(receipt.status === 'success' ? this.#options.invalidates : []);
 	}
 
 	// Each receipt of its own once, however many runs come upon it
