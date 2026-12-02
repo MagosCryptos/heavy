@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { blockAt } from '../mocks/blocks.js';
 
 // What the state object gives the layer: the build's socket, three blocks of silence,
 // and its label. How a subscription fails, retries and stops is the layer's
@@ -7,7 +8,7 @@ import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 interface Watch {
 	url: string;
-	onHead: (blockNumber: bigint) => void;
+	onHead: (head: { number: bigint; hash: `0x${string}` }) => void;
 	stop: Mock;
 }
 let watches: Watch[] = [];
@@ -47,7 +48,7 @@ describe('the chain head state object', () => {
 
 		expect(watches.map((w) => w.url)).toEqual(['wss://ethereum-rpc.publicnode.com']);
 		expect(chainHead.blockNumber).toBe(null);
-		watches[0]!.onHead(100n);
+		watches[0]!.onHead(blockAt(100n));
 		expect(chainHead.blockNumber).toBe(100n);
 
 		stop();
@@ -63,9 +64,9 @@ describe('the chain head state object', () => {
 		const stopReading = everyBlock(read);
 		const stop = chainHead.start();
 
-		watches[0]!.onHead(100n);
+		watches[0]!.onHead(blockAt(100n));
 		expect(read).toHaveBeenCalledTimes(1);
-		watches[0]!.onHead(101n);
+		watches[0]!.onHead(blockAt(101n));
 		expect(read).toHaveBeenCalledTimes(2);
 
 		stop();
@@ -87,7 +88,7 @@ describe('the chain head state object', () => {
 	it('gives up on a socket that has pushed nothing for three blocks, as following the chain head', async () => {
 		const chainHead = await importChainHead();
 		const stop = chainHead.start();
-		watches[0]!.onHead(100n);
+		watches[0]!.onHead(blockAt(100n));
 
 		await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS - 1);
 		expect(watches[0]!.stop).not.toHaveBeenCalled();

@@ -589,7 +589,11 @@ describe('a transaction run again while the wallet is still asked, by a run that
 		expect(send).toHaveBeenCalledTimes(1);
 
 		// Another transaction of the app's is mined in a block the reads have not reached
-		waitForTransactionReceipt.mockResolvedValueOnce({ status: 'success', blockNumber: 100n });
+		waitForTransactionReceipt.mockResolvedValueOnce({
+			status: 'success',
+			blockNumber: 100n,
+			blockHash: '0x0000000000000000000000000000000000000000000000000000000000000064'
+		});
 		await make({ send: async () => SECOND, invalidates: [] }).run();
 		getBlockNumber.mockResolvedValue(99n);
 
@@ -622,7 +626,12 @@ describe('a transaction found mined by a later run', () => {
 		await expect(transaction.run()).rejects.toBe(lost);
 		expect(onMined).not.toHaveBeenCalled();
 
-		const receipt = { status: 'success', logs: [], blockNumber: 100n };
+		const receipt = {
+			status: 'success',
+			logs: [],
+			blockNumber: 100n,
+			blockHash: '0x0000000000000000000000000000000000000000000000000000000000000064'
+		};
 		getTransactionReceipt.mockResolvedValue(receipt);
 		await expect(transaction.run()).resolves.toBe('done');
 		expect(onMined.mock.calls).toEqual([[receipt]]);
@@ -661,7 +670,11 @@ describe('a transaction after another was mined', () => {
 	it('is not sent before the reads have reached the block that one was mined in', async () => {
 		vi.useFakeTimers();
 		const { make } = await load();
-		waitForTransactionReceipt.mockResolvedValueOnce({ status: 'success', blockNumber: 100n });
+		waitForTransactionReceipt.mockResolvedValueOnce({
+			status: 'success',
+			blockNumber: 100n,
+			blockHash: '0x0000000000000000000000000000000000000000000000000000000000000064'
+		});
 		await make({ send: async () => HASH }).run();
 		getBlockNumber.mockResolvedValueOnce(99n).mockResolvedValue(100n);
 		const send = vi.fn().mockResolvedValue(SECOND);
@@ -679,7 +692,11 @@ describe('a transaction after another was mined', () => {
 		vi.useFakeTimers();
 		const { make } = await load();
 		const { config } = await import('#lib/web3state/config.js');
-		waitForTransactionReceipt.mockResolvedValueOnce({ status: 'success', blockNumber: 100n });
+		waitForTransactionReceipt.mockResolvedValueOnce({
+			status: 'success',
+			blockNumber: 100n,
+			blockHash: '0x0000000000000000000000000000000000000000000000000000000000000064'
+		});
 		await make({ send: async () => HASH }).run();
 		getBlockNumber.mockResolvedValue(99n);
 		const send = vi.fn().mockResolvedValue(SECOND);
@@ -698,6 +715,9 @@ describe('a transaction after another was mined', () => {
 // reads at is the one last pushed, which can be the block before the
 // transaction's: the block it was mined in is noted before anything is read
 describe('the reads that follow a transaction', () => {
+	// A block's hash is its number again
+	const hashOf = (number: bigint) => `0x${number.toString(16).padStart(64, '0')}` as const;
+
 	const CALL = {
 		address: '0x00000000000000000000000000000000000000aa',
 		abi: [],
@@ -712,21 +732,28 @@ describe('the reads that follow a transaction', () => {
 			waitForTransactionReceipt,
 			getTransactionReceipt,
 			getBlockNumber,
+			getBlock: async () => ({ number: 104n, hash: hashOf(104n) }),
+			getClient: () => undefined,
 			readContract
 		}));
 		const loaded = await load();
 		const chain = await import('#lib/web3state/chain.js');
 		const { chainHeadSeen } = await import('#lib/web3state/blockClock.js');
 		loaded.any.mockImplementation(() => chain.readContract(wagmi, CALL));
-		chainHeadSeen(104n);
+		chainHeadSeen({ number: 104n, hash: hashOf(104n) });
 		getBlockNumber.mockResolvedValue(104n);
-		const readAt = () => readContract.mock.calls.map(([, call]) => call.blockNumber);
+		// The number of the block each call named, by its hash
+		const readAt = () => readContract.mock.calls.map(([, call]) => BigInt(call.blockHash));
 		return { ...loaded, readAt };
 	}
 
 	it('are made at the block it was mined in, not the head pushed before it', async () => {
 		const { make, readAt } = await following();
-		waitForTransactionReceipt.mockResolvedValue({ status: 'success', blockNumber: 105n });
+		waitForTransactionReceipt.mockResolvedValue({
+			status: 'success',
+			blockNumber: 105n,
+			blockHash: '0x0000000000000000000000000000000000000000000000000000000000000069'
+		});
 		const transaction = make({ send: async () => HASH });
 
 		await transaction.run();
@@ -737,7 +764,11 @@ describe('the reads that follow a transaction', () => {
 
 	it('are made at its block when it reverted there: gas was spent', async () => {
 		const { make, readAt } = await following();
-		waitForTransactionReceipt.mockResolvedValue({ status: 'reverted', blockNumber: 105n });
+		waitForTransactionReceipt.mockResolvedValue({
+			status: 'reverted',
+			blockNumber: 105n,
+			blockHash: '0x0000000000000000000000000000000000000000000000000000000000000069'
+		});
 		const transaction = make({ send: async () => HASH });
 
 		await transaction.run().catch(() => {});
@@ -751,7 +782,11 @@ describe('the reads that follow a transaction', () => {
 		waitForTransactionReceipt.mockRejectedValueOnce(new Error('timeout'));
 		const transaction = make({ send: async () => HASH });
 		await transaction.run().catch(() => {});
-		getTransactionReceipt.mockResolvedValueOnce({ status: 'success', blockNumber: 105n });
+		getTransactionReceipt.mockResolvedValueOnce({
+			status: 'success',
+			blockNumber: 105n,
+			blockHash: '0x0000000000000000000000000000000000000000000000000000000000000069'
+		});
 
 		await transaction.run();
 		await transaction.refreshed;
@@ -764,7 +799,11 @@ describe('the reads that follow a transaction', () => {
 		const asked = held<`0x${string}`>();
 		const send = vi.fn().mockReturnValue(asked.promise);
 		const transaction = make({ send });
-		waitForTransactionReceipt.mockResolvedValue({ status: 'success', blockNumber: 105n });
+		waitForTransactionReceipt.mockResolvedValue({
+			status: 'success',
+			blockNumber: 105n,
+			blockHash: '0x0000000000000000000000000000000000000000000000000000000000000069'
+		});
 
 		const run = transaction.run();
 		await vi.waitFor(() => expect(send).toHaveBeenCalled());

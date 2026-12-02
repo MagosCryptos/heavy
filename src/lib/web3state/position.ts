@@ -20,8 +20,23 @@
 //   was mined in, or a later one.
 // Asked for `latest`, each node answered with its own head, and nothing said
 // which.
+//
+// A block is its number and its hash: the number orders it, the hash says
+// which block of that number it is. A call names the hash (chain.ts), so one
+// made after the chain was reorganised at that number fails, where naming the
+// number it would be answered from the other branch. Another block learnt at
+// a number already learnt (a head pushed or asked for, a transaction's) is
+// the chain reorganised: it is the pin from then on, also when its number is
+// below the one before.
 
+import type { Hex } from 'viem';
 import { config } from './config.js';
+
+/** A block of a chain: its number, and the hash that says which block of that number */
+export interface Block {
+	readonly number: bigint;
+	readonly hash: Hex;
+}
 
 /** The chain the app reads, told once (`configure({ chain })`) */
 export interface Web3ChainSettings {
@@ -42,10 +57,10 @@ export function chainId(): number {
 export interface Pin {
 	/** Its own number, part of the key of every call made at it: a call made at another pin is another call */
 	readonly serial: number;
-	/** The block's number: once the head has been asked, for one that was */
-	readonly block: Promise<bigint>;
-	/** The block's number once it is known, for whoever can't wait */
-	number: bigint | null;
+	/** The block: once the head has been asked, for one that was */
+	readonly block: Promise<Block>;
+	/** The block once it is known, for whoever can't wait */
+	known: Block | null;
 }
 
 // A pin with what decides whether the next call is made at it too: when it
@@ -56,24 +71,48 @@ interface Held extends Pin {
 	pushed: boolean;
 }
 
-// Each chain's pin, the highest block it was ever pinned to, and the latest
-// head pushed
+// Each chain's pin, the highest block it was ever pinned to (the floor), the
+// latest head pushed, and the hash of each block learnt lately, by number
 const pins = new Map<number, Held>();
-const floors = new Map<number, bigint>();
-const pushed = new Map<number, bigint>();
+const floors = new Map<number, Block>();
+const pushed = new Map<number, Block>();
+const learnt = new Map<number, Map<bigint, Hex>>();
+// How many blocks of a chain are remembered: a reorganisation deeper than
+// this below the floor reads as a node that lags
+const REMEMBERED = 64;
 let serials = 0;
 
-function known(chain: number, block: bigint, pushed: boolean): Held {
+function known(chain: number, block: Block, pushed: boolean): Held {
 	floors.set(chain, block);
 	const pin = {
 		serial: ++serials,
 		block: Promise.resolve(block),
-		number: block,
+		known: block,
 		at: Date.now(),
 		pushed
 	};
 	pins.set(chain, pin);
 	return pin;
+}
+
+// Where a block just learnt stands to the floor: `ahead` of it, the `floor`
+// itself, `behind` it (a node that lags), or `replaced`: another block at a
+// number already learnt, so the chain was reorganised there
+function place(chain: number, block: Block): 'ahead' | 'floor' | 'behind' | 'replaced' {
+	let blocks = learnt.get(chain);
+	if (!blocks) learnt.set(chain, (blocks = new Map()));
+	const before = blocks.get(block.number);
+	const floor = floors.get(chain);
+	const replaced =
+		floor !== undefined &&
+		block.number <= floor.number &&
+		(block.number === floor.number ? block.hash !== floor.hash : before !== undefined) &&
+		before !== block.hash;
+	blocks.set(block.number, block.hash);
+	if (blocks.size > REMEMBERED) blocks.delete(blocks.keys().next().value!);
+	if (!floor || block.number > floor.number) return 'ahead';
+	if (replaced) return 'replaced';
+	return block.number === floor.number ? 'floor' : 'behind';
 }
 
 // What a read asked the chain as it began (`noteAsked`); null while none begins
@@ -84,23 +123,24 @@ let noting: { pin: Pin | null } | null = null;
  * while it is the head as far as the layer knows (learnt within the block
  * time, and nothing has asked for the chain anew since), or a new one, whose
  * block `askHead` is asked for. Never a block before one already pinned: a
- * head reported lower (a node that lags) leaves the pin where it was. A head
- * that can't be asked fails every call that waits on it, and the next call
- * asks again.
+ * head reported lower (a node that lags) leaves the pin where it was, unless
+ * it is another block at a number already learnt (the chain reorganised). A
+ * head that can't be asked fails every call that waits on it, and the next
+ * call asks again.
  */
-export function pinFor(chain: number, askHead: () => Promise<bigint>): Pin {
+export function pinFor(chain: number, askHead: () => Promise<Block>): Pin {
 	let pin = pins.get(chain);
 	if (!pin || Date.now() - pin.at >= config.blockTimeMs) {
 		const asked: Held = {
 			serial: ++serials,
 			block: (async () => askHead())().then((head) => {
-				const floor = floors.get(chain) ?? 0n;
-				const block = head > floor ? head : floor;
+				const placed = place(chain, head);
+				const block = placed === 'ahead' || placed === 'replaced' ? head : floors.get(chain)!;
 				floors.set(chain, block);
-				asked.number = block;
+				asked.known = block;
 				return block;
 			}),
-			number: null,
+			known: null,
 			at: Date.now(),
 			pushed: false
 		};
@@ -123,34 +163,46 @@ export function askHeadAnew(): void {
 }
 
 /**
- * The head of the chain the app reads is `blockNumber`, as it was pushed:
- * the calls from now on are made at it, and none asks for the head while
- * one is pushed each block. Returns whether it is a head later than any
- * pushed before.
+ * The head of the chain the app reads is `head`, as it was pushed: the calls
+ * from now on are made at it, and none asks for the head while one is pushed
+ * each block. Returns whether it is a new head: later than any pushed
+ * before, or another block where the chain was reorganised.
  */
-export function headPushed(blockNumber: bigint): boolean {
+export function headPushed(head: Block): boolean {
 	const chain = chainId();
-	const later = blockNumber > (pushed.get(chain) ?? 0n);
-	if (later) pushed.set(chain, blockNumber);
-	const floor = floors.get(chain) ?? 0n;
+	const placed = place(chain, head);
+	const last = pushed.get(chain);
+	const isNew = placed === 'replaced' || !last || head.number > last.number;
+	if (isNew) pushed.set(chain, head);
 	// A head before a block already read at is no head to read at
-	if (blockNumber < floor) return later;
+	if (placed === 'behind') return isNew;
 	const held = pins.get(chain);
-	if (blockNumber === floor && held?.number === floor) {
+	if (placed === 'floor' && held?.known?.hash === head.hash) {
 		// The block it is pinned to already (a transaction of the app's was
 		// mined in it): the head still, as of now
 		held.at = Date.now();
 		held.pushed = true;
 	} else {
-		known(chain, blockNumber, true);
+		known(chain, head, true);
 	}
-	return later;
+	return isNew;
 }
 
-/** A transaction of the app's was mined in `blockNumber`: what is read from now on is read at it, or a later block */
-export function minedAt(blockNumber: bigint): void {
+/** A transaction of the app's was mined in `block`: what is read from now on is read at it, or a later block */
+export function minedAt(block: Block): void {
 	const chain = chainId();
-	if (blockNumber > (floors.get(chain) ?? 0n)) known(chain, blockNumber, false);
+	const placed = place(chain, block);
+	if (placed === 'ahead' || placed === 'replaced') known(chain, block, false);
+}
+
+/**
+ * A node said `block` is no longer part of `chain`: it was reorganised away.
+ * Nothing more is read at it, and nothing holds the next head asked for
+ * above it.
+ */
+export function blockLeft(chain: number, block: Block): void {
+	if (pins.get(chain)?.known?.hash === block.hash) pins.delete(chain);
+	if (floors.get(chain)?.hash === block.hash) floors.delete(chain);
 }
 
 /**
@@ -177,4 +229,5 @@ export function forgetPosition(): void {
 	pins.clear();
 	floors.clear();
 	pushed.clear();
+	learnt.clear();
 }

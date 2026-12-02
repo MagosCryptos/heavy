@@ -62,6 +62,11 @@ describe('CloseTrove Flow Integration', () => {
 			// sendChecked simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
+			getBlock: vi.fn().mockResolvedValue({
+				number: 0n,
+				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+			}),
+			getClient: vi.fn(),
 			waitForTransactionReceipt: mockWaitForTransactionReceipt
 		}));
 

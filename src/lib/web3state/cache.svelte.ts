@@ -26,7 +26,7 @@
 
 import { config } from './config.js';
 import { changeCount } from './invalidation.js';
-import { chainId, noteAsked, type Pin } from './position.js';
+import { chainId, noteAsked, type Block, type Pin } from './position.js';
 import { poll } from './poll.js';
 import { shareEqual } from './share.js';
 
@@ -195,11 +195,12 @@ export class Entry<T> {
 	/** The count of invalidations and drops when the read of `value` began: lower than the count at the latest that concerns it, the value is from before */
 	asOf = 0;
 	/**
-	 * The block the read of `value` asked the chain at as it began, which
-	 * whatever it asked later was asked at too, or at a later one; null while
-	 * no value is held, and for a read that began by asking the chain nothing
+	 * The block the read of `value` asked the chain at as it began (its
+	 * number and its hash), which whatever it asked later was asked at too,
+	 * or at a later one; null while no value is held, and for a read that
+	 * began by asking the chain nothing
 	 */
-	blockNumber = $state.raw<bigint | null>(null);
+	block = $state.raw<Block | null>(null);
 
 	#reading: Reading<T> | null = null;
 	// Failures in a row: the first is logged, and each waits longer for its retry
@@ -254,7 +255,7 @@ export class Entry<T> {
 		this.#failures = 0;
 		this.value = undefined;
 		this.updatedAt = 0;
-		this.blockNumber = null;
+		this.block = null;
 		this.failure = null;
 		this.settles++;
 		holding.delete(this as Entry<unknown>);
@@ -262,14 +263,14 @@ export class Entry<T> {
 
 	/**
 	 * Holds `value` as what a read that began at `asOf` (a count of
-	 * invalidations and drops), and asked the chain at `blockNumber` if it
-	 * asked it at all, has just brought. An entry that holds a value is the
+	 * invalidations and drops), and asked the chain at `block` if it asked it
+	 * at all, has just brought. An entry that holds a value is the
 	 * cache's to keep, whether or not a value names its key
 	 */
-	put(value: T, asOf: number, blockNumber: bigint | null = null) {
+	put(value: T, asOf: number, block: Block | null = null) {
 		this.value = value;
 		this.asOf = asOf;
-		this.blockNumber = blockNumber;
+		this.block = block;
 		this.updatedAt = Date.now();
 		this.failure = null;
 		holding.add(this as Entry<unknown>);
@@ -326,7 +327,7 @@ export class Entry<T> {
 		// An equal value read again keeps the object held
 		const held = shareEqual(this.value, value);
 		// Known by now: the calls it was asked for have been answered
-		this.put(held, reading.changes, reading.pin?.number ?? null);
+		this.put(held, reading.changes, reading.pin?.known ?? null);
 		this.loading = false;
 		this.settles++;
 		reading.settle({ status: 'landed', value: held });

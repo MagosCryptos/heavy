@@ -92,6 +92,11 @@ const readContracts = vi.fn(
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@wagmi/core')>()),
 	getBlockNumber: async () => 1n,
+	getBlock: async () => ({
+		number: 1n,
+		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+	}),
+	getClient: () => undefined,
 	readContracts: (...args: Parameters<typeof readContracts>) => readContracts(...args)
 }));
 

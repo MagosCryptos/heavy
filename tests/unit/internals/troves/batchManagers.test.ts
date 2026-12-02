@@ -7,6 +7,11 @@ const WAD = 10n ** 18n;
 const readContracts = vi.fn();
 vi.mock('@wagmi/core', () => ({
 	getBlockNumber: async () => 1n,
+	getBlock: async () => ({
+		number: 1n,
+		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+	}),
+	getClient: () => undefined,
 	readContracts: (...args: unknown[]) => readContracts(...args)
 }));
 vi.mock('#lib/internals/web3/index.js', () => ({

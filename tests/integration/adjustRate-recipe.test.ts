@@ -59,7 +59,12 @@ describe('AdjustRate flow', () => {
 			writeContract: encodingWrite(mockWriteContract),
 			// sendChecked simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
-			getBlockNumber: vi.fn().mockResolvedValue(0n)
+			getBlockNumber: vi.fn().mockResolvedValue(0n),
+			getBlock: vi.fn().mockResolvedValue({
+				number: 0n,
+				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+			}),
+			getClient: vi.fn()
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({

@@ -145,9 +145,15 @@ describe('readsReachMinedBlock', () => {
 	it('waits until the reads have reached the highest block noted, asking once a second', async () => {
 		vi.useFakeTimers();
 		const { noteMinedBlock, readsReachMinedBlock } = await load();
-		noteMinedBlock(100n);
+		noteMinedBlock({
+			blockNumber: 100n,
+			blockHash: '0x0000000000000000000000000000000000000000000000000000000000000064'
+		});
 		// A lower one noted later moves nothing back
-		noteMinedBlock(90n);
+		noteMinedBlock({
+			blockNumber: 90n,
+			blockHash: '0x000000000000000000000000000000000000000000000000000000000000005a'
+		});
 		getBlockNumber.mockResolvedValueOnce(98n).mockResolvedValueOnce(99n).mockResolvedValue(100n);
 		const reached = vi.fn();
 
@@ -168,7 +174,10 @@ describe('readsReachMinedBlock', () => {
 		vi.useFakeTimers();
 		const { noteMinedBlock, readsReachMinedBlock } = await load();
 		const { config } = await import('#lib/web3state/config.js');
-		noteMinedBlock(100n);
+		noteMinedBlock({
+			blockNumber: 100n,
+			blockHash: '0x0000000000000000000000000000000000000000000000000000000000000064'
+		});
 		getBlockNumber.mockResolvedValue(99n);
 		const failed = vi.fn();
 

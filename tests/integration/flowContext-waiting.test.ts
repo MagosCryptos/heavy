@@ -80,6 +80,11 @@ describe('flowContext with transactions waiting to be mined', () => {
 
 		vi.doMock('@wagmi/core', () => ({
 			getBlockNumber: async () => 1n,
+			getBlock: async () => ({
+				number: 1n,
+				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+			}),
+			getClient: () => undefined,
 			waitForTransactionReceipt: vi
 				.fn()
 				.mockResolvedValue({ status: 'success', from: SENDER, transactionHash: TX_HASH }),

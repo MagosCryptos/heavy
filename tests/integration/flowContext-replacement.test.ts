@@ -51,6 +51,11 @@ describe('flowContext — replaced transactions', () => {
 
 		vi.doMock('@wagmi/core', () => ({
 			getBlockNumber: async () => 1n,
+			getBlock: async () => ({
+				number: 1n,
+				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+			}),
+			getClient: () => undefined,
 			waitForTransactionReceipt: (...args: never[]) => mockWaitForTransactionReceipt(...args),
 			getTransactionReceipt: mockGetTransactionReceipt
 		}));
@@ -162,6 +167,11 @@ describe('flowContext — a wallet change must not lose a submitted hash', () =>
 
 		vi.doMock('@wagmi/core', () => ({
 			getBlockNumber: async () => 1n,
+			getBlock: async () => ({
+				number: 1n,
+				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+			}),
+			getClient: () => undefined,
 			waitForTransactionReceipt: (...args: never[]) => mockWaitForTransactionReceipt(...args),
 			getTransactionReceipt: mockGetTransactionReceipt
 		}));

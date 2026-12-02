@@ -200,6 +200,11 @@ describe('multiply form: preview and submit from the quote', () => {
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
 			...(await importOriginal<typeof import('@wagmi/core')>()),
 			getBlockNumber: async () => 1n,
+			getBlock: async () => ({
+				number: 1n,
+				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+			}),
+			getClient: () => undefined,
 			getBalance: vi.fn().mockResolvedValue({ value: 10n ** 20n }),
 			readContract: vi.fn().mockResolvedValue(10n ** 20n),
 			writeContract: vi.fn(),

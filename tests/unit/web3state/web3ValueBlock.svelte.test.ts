@@ -2,10 +2,21 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import type { Config } from '@wagmi/core';
 import { erc20Abi } from 'viem';
 
-const sent = vi.hoisted(() => ({
-	getBlockNumber: vi.fn(async () => 100n),
-	readContract: vi.fn(async (..._call: unknown[]) => 5n)
-}));
+// A block's hash is its number again
+const { sent, blockAt } = vi.hoisted(() => {
+	const blockAt = (number: bigint) => ({
+		number,
+		hash: `0x${number.toString(16).padStart(64, '0')}` as `0x${string}`
+	});
+	return {
+		blockAt,
+		sent: {
+			getBlock: vi.fn(async () => blockAt(100n)),
+			getClient: vi.fn(),
+			readContract: vi.fn(async (..._call: unknown[]) => 5n)
+		}
+	};
+});
 
 vi.mock('@wagmi/core', () => sent);
 
@@ -30,7 +41,7 @@ describe('the block a Web3Value was read at', () => {
 	let leave: (() => void) | undefined;
 
 	beforeEach(() => {
-		sent.getBlockNumber.mockResolvedValue(100n);
+		sent.getBlock.mockResolvedValue(blockAt(100n));
 	});
 
 	afterEach(async () => {
@@ -43,14 +54,20 @@ describe('the block a Web3Value was read at', () => {
 
 	it('is the block its read asked the chain at, and none before a value is held', async () => {
 		const value = new Web3Value({ label: 'read a balance', read: readBalance, of: () => [ALICE] });
-		leave = show(() => [value.current, value.blockNumber]);
+		leave = show(() => [value.current, value.blockNumber, value.blockHash]);
 		expect(value.blockNumber).toBeNull();
+		expect(value.blockHash).toBeNull();
 
 		await settled();
 
 		expect(value.current).toBe(5n);
 		expect(value.blockNumber).toBe(100n);
-		expect(sent.readContract.mock.calls[0]).toMatchObject([config, { blockNumber: 100n }]);
+		// Which block of that number: the one its call named
+		expect(value.blockHash).toBe(blockAt(100n).hash);
+		expect(sent.readContract.mock.calls[0]).toMatchObject([
+			config,
+			{ blockHash: blockAt(100n).hash }
+		]);
 	});
 
 	it('follows the chain: read again at a later head, it says that one', async () => {
@@ -61,7 +78,7 @@ describe('the block a Web3Value was read at', () => {
 			...alone
 		});
 		await value.freshValue();
-		sent.getBlockNumber.mockResolvedValue(101n);
+		sent.getBlock.mockResolvedValue(blockAt(101n));
 
 		await value.freshValue();
 
@@ -81,6 +98,7 @@ describe('the block a Web3Value was read at', () => {
 
 		expect(stats.current).toBe('stats');
 		expect(stats.blockNumber).toBeNull();
+		expect(stats.blockHash).toBeNull();
 		expect(balance.blockNumber).toBe(100n);
 	});
 
@@ -132,7 +150,7 @@ describe('the block a Web3Value was read at', () => {
 
 	// What it asked later was asked at that block or a later one
 	it('is the block of the first call its read began with, when a later one was made at a later block', async () => {
-		sent.getBlockNumber.mockResolvedValueOnce(100n).mockResolvedValue(101n);
+		sent.getBlock.mockResolvedValueOnce(blockAt(100n)).mockResolvedValue(blockAt(101n));
 		const both = new Web3Value({
 			label: 'read at two blocks',
 			read: async () => {
@@ -149,7 +167,9 @@ describe('the block a Web3Value was read at', () => {
 		await both.freshValue();
 
 		expect(
-			sent.readContract.mock.calls.map(([, call]) => (call as { blockNumber: bigint }).blockNumber)
+			sent.readContract.mock.calls.map(([, call]) =>
+				BigInt((call as { blockHash: string }).blockHash)
+			)
 		).toEqual([100n, 101n]);
 		expect(both.blockNumber).toBe(100n);
 	});

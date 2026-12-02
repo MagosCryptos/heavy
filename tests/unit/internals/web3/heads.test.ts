@@ -75,7 +75,12 @@ async function startRpc(answer: 'subscribe' | 'refuse' = 'subscribe'): Promise<R
 		url: `ws://127.0.0.1:${port}`,
 		sockets,
 		push(blockNumber) {
-			const head = { number: `0x${blockNumber.toString(16)}`, hash: '0x01', parentHash: '0x00' };
+			// Its hash is its number again, so a test can tell whose it was handed
+			const head = {
+				number: `0x${blockNumber.toString(16)}`,
+				hash: `0x${blockNumber.toString(16).padStart(64, '0')}`,
+				parentHash: '0x00'
+			};
 			const message = {
 				jsonrpc: '2.0',
 				method: 'eth_subscription',
@@ -106,19 +111,24 @@ describe('watchHeads', () => {
 		rpc = undefined;
 	});
 
-	it('calls back with each block the socket pushes', async () => {
+	it('calls back with the number and the hash of each block the socket pushes', async () => {
 		rpc = await startRpc();
-		const heads: bigint[] = [];
-		stop = watchHeads(rpc.url, (blockNumber) => heads.push(blockNumber), vi.fn());
+		const heads: { number: bigint; hash: string }[] = [];
+		stop = watchHeads(rpc.url, (head) => heads.push(head), vi.fn());
 
 		await vi.waitFor(() => expect(rpc!.sockets).toHaveLength(1));
 		// Pushed once the subscription is answered
 		await vi.waitFor(() => {
 			rpc!.push(26522197);
-			expect(heads).toContain(26522197n);
+			expect(heads.map((head) => head.number)).toContain(26522197n);
 		});
 		rpc.push(26522198);
-		await vi.waitFor(() => expect(heads.at(-1)).toBe(26522198n));
+		await vi.waitFor(() =>
+			expect(heads.at(-1)).toEqual({
+				number: 26522198n,
+				hash: `0x${(26522198).toString(16).padStart(64, '0')}`
+			})
+		);
 	});
 
 	it('reports a subscription the RPC refuses', async () => {
@@ -146,7 +156,7 @@ describe('watchHeads', () => {
 	it('closes the socket when stopped', async () => {
 		rpc = await startRpc();
 		const heads: bigint[] = [];
-		stop = watchHeads(rpc.url, (blockNumber) => heads.push(blockNumber), vi.fn());
+		stop = watchHeads(rpc.url, (head) => heads.push(head.number), vi.fn());
 		await vi.waitFor(() => {
 			rpc!.push(1);
 			expect(heads).toHaveLength(1);

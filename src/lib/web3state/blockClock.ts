@@ -11,7 +11,7 @@
 import { chainMoved } from './calls.js';
 import { config } from './config.js';
 import { poll } from './poll.js';
-import { headPushed } from './position.js';
+import { headPushed, type Block } from './position.js';
 
 const ticks = new Set<() => void>();
 let stopBeat: (() => void) | undefined;
@@ -45,13 +45,15 @@ export function everyBlock(tick: () => void): () => void {
 }
 
 /**
- * The head of the chain the app reads is `blockNumber`, as something that
- * follows the chain says (a subscription to new heads). Every call from now
- * on is made at it, and a head later than any pushed before is the beat:
- * everything read once a block is read now, while the page is visible.
+ * The head of the chain the app reads is `head` (its number and its hash),
+ * as something that follows the chain says (a subscription to new heads).
+ * Every call from now on is made at it, and a new head is the beat: one
+ * later than any pushed before, or another block at a number already seen
+ * (the chain reorganised). Everything read once a block is read now, while
+ * the page is visible.
  */
-export function chainHeadSeen(blockNumber: bigint): void {
-	if (!headPushed(blockNumber)) return;
+export function chainHeadSeen(head: Block): void {
+	if (!headPushed(head)) return;
 	// Nothing reads in a hidden tab: the calls made next are made at this
 	// head all the same
 	if (document.hidden) return;

@@ -104,6 +104,11 @@ describe('ClaimBribesPanel scan', () => {
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
 			...(await importOriginal<typeof import('@wagmi/core')>()),
 			getBlockNumber: async () => 1n,
+			getBlock: async () => ({
+				number: 1n,
+				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+			}),
+			getClient: () => undefined,
 			readContracts: async (config: unknown, batch: { contracts: unknown[] }) =>
 				succeeded(await mockReadContracts(config, batch))
 		}));

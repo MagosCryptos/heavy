@@ -16,6 +16,11 @@ let vaultHolds = 10n ** 30n;
 const vaultReads: { address: string; args: unknown[] }[] = [];
 vi.mock('@wagmi/core', () => ({
 	getBlockNumber: async () => 1n,
+	getBlock: async () => ({
+		number: 1n,
+		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+	}),
+	getClient: () => undefined,
 	readContract: async (
 		config: unknown,
 		call: { functionName: string; address: string; args: unknown[] }

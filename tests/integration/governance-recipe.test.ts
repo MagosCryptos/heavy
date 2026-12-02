@@ -80,6 +80,11 @@ describe('Allocate Voting Power Flow Integration', () => {
 			// sendChecked simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
+			getBlock: vi.fn().mockResolvedValue({
+				number: 0n,
+				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+			}),
+			getClient: vi.fn(),
 			estimateGas: mockEstimateGas,
 			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 		}));

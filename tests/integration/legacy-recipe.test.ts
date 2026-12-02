@@ -43,6 +43,11 @@ vi.mock('#lib/internals/recipes/write.js', async () => {
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@wagmi/core')>()),
 	getBlockNumber: async () => 1n,
+	getBlock: async () => ({
+		number: 1n,
+		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+	}),
+	getClient: () => undefined,
 	readContract: async () => allowance,
 	readContracts: async () => reads
 }));

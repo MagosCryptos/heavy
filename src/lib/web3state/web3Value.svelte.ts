@@ -12,6 +12,7 @@
 // is one, and so is a component's (a balance, a fee preview, a quote).
 
 import { tick, untrack } from 'svelte';
+import type { Hex } from 'viem';
 import { asOwnDerived, readByOwnDerived } from './ownDerived.js';
 import {
 	entryFor,
@@ -29,7 +30,7 @@ import { everyBlock } from './blockClock.js';
 import { chainMoved } from './calls.js';
 import { config } from './config.js';
 import { poll } from './poll.js';
-import { chainId } from './position.js';
+import { chainId, type Block } from './position.js';
 
 /**
  * What a value alone can hand the reader it is made from (`readWith`): the
@@ -282,15 +283,28 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 	}
 
 	/**
-	 * The block `current` was read at: the one its read asked the chain at as
-	 * it began, which every call made together with it names too. Null where
-	 * `chainId` is, and for a value whose read began by asking the chain
-	 * nothing (one read from the subgraph or an API)
+	 * The number of the block `current` was read at: the one its read asked
+	 * the chain at as it began, which every call made together with it names
+	 * too. Null where `chainId` is, and for a value whose read began by asking
+	 * the chain nothing (one read from the subgraph or an API)
 	 */
 	get blockNumber(): bigint | null {
+		return this.#block()?.number ?? null;
+	}
+
+	/**
+	 * The hash of that block, which says which block of that number it is:
+	 * the calls named it, so `current` is of that block and of no other at
+	 * its number. Null where `blockNumber` is
+	 */
+	get blockHash(): Hex | null {
+		return this.#block()?.hash ?? null;
+	}
+
+	#block(): Block | null {
 		this.#shown();
 		const entry = this.#entry;
-		return entry && !this.#dropped(entry) ? entry.blockNumber : null;
+		return entry && !this.#dropped(entry) ? entry.block : null;
 	}
 
 	/** When `current` was read */

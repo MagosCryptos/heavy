@@ -105,6 +105,11 @@ describe('stake claim page', () => {
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
 			...(await importOriginal<typeof import('@wagmi/core')>()),
 			getBlockNumber: async () => 1n,
+			getBlock: async () => ({
+				number: 1n,
+				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+			}),
+			getClient: () => undefined,
 			readContract: vi.fn(async (_config, contract) => answer(contract)),
 			readContracts: vi.fn(async (_config, { contracts }) => succeeded(contracts.map(answer))),
 			getBalance: vi.fn(async (_config, { address }) => {

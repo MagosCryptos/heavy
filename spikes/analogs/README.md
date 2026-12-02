@@ -35,7 +35,7 @@ No library covers the layer, and the earlier survey's verdict stands. What chang
 - **Seeing one transaction through has Pulsar; a flow has LI.FI.** Both are narrower than they looked in the survey.
 - **Nobody tests a cache against a model.** Not TanStack, RTK Query, Apollo, SWR or Pinia Colada.
 
-The round also found **five gaps in our own layer**, listed under "What this says about our layer" with the options for each.
+The round also found **five gaps in our own layer**, listed under "What this says about our layer" with the options for each. The third was decided and closed the same day.
 
 ## The short-list
 
@@ -280,11 +280,13 @@ The guarantee "nothing after a transaction is read at a block before it" holds f
 
 ### 3. The pin is a number, not a hash
 
-A reorganisation of the pinned block is not noticed: calls made after it are answered from the other branch under the same number, and a value's `blockNumber` then names a block that is no longer the one read. ether-state pins by hash with `requireCanonical: true` (EIP-1898), so such a read fails with its own error; geth tells the three cases apart by message. Kafka, Postgres and etcd show the same thing as a rule: a position that can be rewritten is a pair.
+**Decided 2026-12-02: a block is its number and its hash, and both are kept. Done on the same day.** The pin is a `Block` (`position.ts`), every call names the hash with `requireCanonical: true`, and a value says `blockHash` beside `blockNumber`. Another block at a number already learnt (a head asked for or pushed, a transaction's block) is the pin from then on; a node that goes on refusing the pinned block as not part of the chain has the head asked for anew. What it took that the options above did not foresee:
 
-- **A. Pin by hash.** The head is asked as a block (number and hash), calls name `{ blockHash, requireCanonical: true }`, and a "not canonical" answer asks the head anew. Cost: `eth_getBlockByNumber` in place of `eth_blockNumber`; a pushed head already carries its hash; not every RPC honours EIP-1898 for every method (`eth_getBalance` takes it; to be checked against the endpoints in use).
-- **B. Keep the number, say so.** On mainnet a reorganisation of the head is rare and one block deep.
-- **Recommendation: B for now**, and A when the layer is published for chains where reorganisations are ordinary.
+- **viem puts a single call that names a hash in no batch of its own**, so the layer sends a single call as a batch of one where the client batches through Multicall3, which viem does merge. Measured against the configured RPC: three single calls, a batch of two and a balance went out as one `eth_call`.
+- **wagmi's `getBalance` drops a hash, and its `readContracts` drops it on a chain with no Multicall3.** The layer reads a balance through Multicall3 or by viem's own read, and sends such a batch call by call.
+- **"Not currently canonical" is also what a node says of a head it holds and has not made its head yet.** The same endpoint said so of a block it had just reported once in the first 70 beats measured. It is asked again like a node that lacks the block, and believed only when it goes on saying so. After that change 200 beats were read with none failed.
+
+Not done: what a reorganisation undoes (a value read at a block that left keeps what it holds until it is read again; a transaction mined there is not told un-mined).
 
 ### 4. Nothing checks that the node honoured the block
 

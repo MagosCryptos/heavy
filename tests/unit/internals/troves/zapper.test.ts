@@ -33,7 +33,12 @@ describe('zapper receiver checks', () => {
 			readContract: mockReadContract,
 			writeContract: vi.fn(),
 			simulateContract: vi.fn(),
-			getBlockNumber: vi.fn()
+			getBlockNumber: vi.fn(),
+			getBlock: vi.fn().mockResolvedValue({
+				number: 0n,
+				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+			}),
+			getClient: vi.fn()
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({

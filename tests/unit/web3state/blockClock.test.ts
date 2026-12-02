@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { chainHeadSeen, everyBlock } from '#lib/web3state/index.js';
+import { blockAt } from '../../mocks/blocks.js';
 import { config } from '#lib/web3state/config.js';
 
 // The timings the layer was told (tests/setup.ts)
@@ -55,13 +56,32 @@ describe('the block clock', () => {
 			const tick = vi.fn();
 			watch(tick);
 
-			chainHeadSeen(nextHead());
+			chainHeadSeen(blockAt(nextHead()));
 			expect(tick).toHaveBeenCalledTimes(1);
-			chainHeadSeen(head);
-			chainHeadSeen(head - 1n);
+			chainHeadSeen(blockAt(head));
+			chainHeadSeen(blockAt(head - 1n));
 			expect(tick).toHaveBeenCalledTimes(1);
-			chainHeadSeen(nextHead());
+			chainHeadSeen(blockAt(nextHead()));
 			expect(tick).toHaveBeenCalledTimes(2);
+		});
+
+		// The chain reorganised: the node pushes the blocks of the branch it
+		// turned to, at numbers already pushed
+		it('beats for another block at a number already pushed, and for each that follows it', () => {
+			const tick = vi.fn();
+			watch(tick);
+			const first = nextHead();
+			const second = nextHead();
+			chainHeadSeen(blockAt(first));
+			chainHeadSeen(blockAt(second));
+			expect(tick).toHaveBeenCalledTimes(2);
+
+			chainHeadSeen(blockAt(first, 1));
+			expect(tick).toHaveBeenCalledTimes(3);
+			chainHeadSeen(blockAt(first, 1));
+			expect(tick).toHaveBeenCalledTimes(3);
+			chainHeadSeen(blockAt(second, 1));
+			expect(tick).toHaveBeenCalledTimes(4);
 		});
 
 		it('adds no beat of the timer while a head is pushed each block', async () => {
@@ -71,7 +91,7 @@ describe('the block clock', () => {
 			// Out of step with the timer, as a chain is
 			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
 			for (let blocks = 1; blocks <= 3; blocks++) {
-				chainHeadSeen(nextHead());
+				chainHeadSeen(blockAt(nextHead()));
 				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 				expect(tick).toHaveBeenCalledTimes(blocks);
 			}
@@ -81,7 +101,7 @@ describe('the block clock', () => {
 			const tick = vi.fn();
 			watch(tick);
 			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
-			chainHeadSeen(nextHead());
+			chainHeadSeen(blockAt(nextHead()));
 			expect(tick).toHaveBeenCalledTimes(1);
 
 			// The socket has gone quiet: the timer's next beat is half a block
@@ -97,13 +117,13 @@ describe('the block clock', () => {
 			watch(tick);
 			Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
 			try {
-				chainHeadSeen(nextHead());
+				chainHeadSeen(blockAt(nextHead()));
 				expect(tick).not.toHaveBeenCalled();
 			} finally {
 				Reflect.deleteProperty(document, 'hidden');
 			}
 
-			chainHeadSeen(nextHead());
+			chainHeadSeen(blockAt(nextHead()));
 			expect(tick).toHaveBeenCalledTimes(1);
 		});
 	});

@@ -22,9 +22,9 @@ class ChainHead {
 		open: (push, fail) =>
 			watchHeads(
 				CHAIN_WS_URL,
-				(blockNumber) => {
-					push(blockNumber);
-					chainHeadSeen(blockNumber);
+				(head) => {
+					push(head.number);
+					chainHeadSeen(head);
 				},
 				fail
 			)

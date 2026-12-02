@@ -5,7 +5,7 @@
 // order.
 
 import { getBlockNumber, waitForTransactionReceipt, type Config } from '@wagmi/core';
-import type { Hash, TransactionReceipt } from 'viem';
+import type { Hash, Hex, TransactionReceipt } from 'viem';
 import { config } from './config.js';
 import { minedAt } from './position.js';
 
@@ -147,13 +147,13 @@ const READS_BEHIND_MESSAGE =
 	"Your connection to the chain hasn't caught up with the block your last step was mined in. Retry in a moment.";
 
 /**
- * A transaction of the app's was mined in `blockNumber`: what is read from
- * now on is read at that block or a later one (position.ts), and nothing is
- * sent before the reads have reached it
+ * A transaction of the app's was mined, as its receipt says where: what is
+ * read from now on is read at that block or a later one (position.ts), and
+ * nothing is sent before the reads have reached it
  */
-export function noteMinedBlock(blockNumber: bigint): void {
-	if (blockNumber > minedBlock) minedBlock = blockNumber;
-	minedAt(blockNumber);
+export function noteMinedBlock(receipt: { blockNumber: bigint; blockHash: Hex }): void {
+	if (receipt.blockNumber > minedBlock) minedBlock = receipt.blockNumber;
+	minedAt({ number: receipt.blockNumber, hash: receipt.blockHash });
 }
 
 /** Resolves once the read RPC holds the latest block a transaction was mined in; rejects after a block's time */

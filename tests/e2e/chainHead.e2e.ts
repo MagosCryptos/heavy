@@ -22,7 +22,14 @@ test('shows each block the RPC’s socket pushes, linked to the explorer', async
 					JSON.stringify({
 						jsonrpc: '2.0',
 						method: 'eth_subscription',
-						params: { subscription: '0xsub', result: { number: `0x${blockNumber.toString(16)}` } }
+						params: {
+							subscription: '0xsub',
+							// A head comes with its hash: its number again, here
+							result: {
+								number: `0x${blockNumber.toString(16)}`,
+								hash: `0x${blockNumber.toString(16).padStart(64, '0')}`
+							}
+						}
 					})
 				);
 		});
