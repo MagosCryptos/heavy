@@ -409,9 +409,22 @@ export async function overrideState(
 			await route.fulfill({ response, json: Array.isArray(body) ? merged : merged[0] });
 		}
 	);
-	// The page learns the block the chain holds still at: pushed now, where it
-	// has the socket open, and answered when it asks for the latest
-	heads?.hold(head);
+	// What the overrides make of the chain lands in a block, as a transaction
+	// does, and the app reads again only for a new block
+	// (src/lib/web3state/blockClock.ts): it is told of another block at the
+	// number held, which it takes for the chain reorganised there, so a page
+	// that read the block before (overrides installed mid-journey) reads again.
+	// Pushed, where the page has the socket open, and answered when it asks
+	// for the latest. Its calls are answered at the block held whatever they
+	// name, and Multicall3 says the same number
+	const land = () => {
+		head = {
+			...head,
+			hash: `${head.hash.slice(0, -8)}${(++changes).toString(16).padStart(8, '0')}` as Hex
+		};
+		heads?.hold(head);
+	};
+	land();
 	return {
 		change(more: StateOverrides, options: Nonces = {}) {
 			overrides = mergeOverrides(overrides, more);
@@ -419,14 +432,7 @@ export async function overrideState(
 			if (options.waiting) waiting = lowerKeys(options.waiting);
 			if (options.mined) mined = lowerKeys(options.mined);
 			if (options.failing) failing = options.failing.map((a) => a.toLowerCase().slice(2));
-			// A change lands in a block, as a transaction does, and the app
-			// reads again only for a new block (src/lib/web3state/blockClock.ts):
-			// it is told of another block at the number held, which it takes for
-			// the chain reorganised there. Its calls are answered at the block
-			// held whatever they name, and Multicall3 says the same number
-			const hash = `${head.hash.slice(0, -8)}${(++changes).toString(16).padStart(8, '0')}` as Hex;
-			head = { ...head, hash };
-			heads?.hold(head);
+			land();
 		}
 	};
 }
