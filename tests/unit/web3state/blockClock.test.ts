@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { chainHeadSeen, everyBlock } from '#lib/web3state/index.js';
+import { chainHeadSeen, everyBlock, sharedRequest } from '#lib/web3state/index.js';
 import { minedAt, pinFor } from '#lib/web3state/position.js';
 import { emptyCache } from '#lib/web3state/testing.svelte.js';
 import { blockAt } from '../../mocks/blocks.js';
@@ -158,6 +158,20 @@ describe('the block clock', () => {
 			expect(tick).toHaveBeenCalledTimes(3);
 			chainHeadSeen(blockAt(second, 1));
 			expect(tick).toHaveBeenCalledTimes(4);
+		});
+
+		// A request names no block (a subgraph query, an API's JSON): each block
+		// beaten asks it anew, though it was sent less than a block time ago
+		it('has a request that names no block asked anew for each block beaten, however soon after the last', async () => {
+			const send = vi.fn(async () => 'stats');
+			watch(() => void sharedRequest(['api', 'stats'], send));
+			chainHeadSeen(blockAt(nextHead()));
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 4);
+
+			chainHeadSeen(blockAt(nextHead()));
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(send).toHaveBeenCalledTimes(2);
 		});
 
 		it('adds no beat of the timer while a head is pushed each block', async () => {

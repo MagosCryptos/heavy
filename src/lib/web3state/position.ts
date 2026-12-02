@@ -160,7 +160,6 @@ function learn(chain: number, block: Block, from: Source): Placed {
 		from.turn = thisTurn();
 	} else if (from === 'pushed' && placed === 'floor' && held?.known) {
 		held.at = Date.now();
-		held.turn = thisTurn();
 		held.pushed = true;
 	} else if (moved || (from === 'pushed' && placed === 'floor')) {
 		pins.set(chain, {

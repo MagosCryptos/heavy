@@ -28,7 +28,7 @@ export interface ModelPin {
 	failed: boolean;
 	/** When it was learnt (asked for, pushed, mined, or pushed again) */
 	at: number;
-	/** The turn it was asked for or learnt in (answered, pushed, mined, or pushed again) */
+	/** The turn it was asked for or learnt in (answered, pushed or mined); a pushed one is kept whatever its turn */
 	turn: number;
 	/** The head was pushed: nothing asks for it again while it is the latest pushed */
 	pushed: boolean;
@@ -240,7 +240,7 @@ export class PositionModel {
 			// A head before a block already read at is no head to read at
 			if (placed === 'behind') return m;
 			if (placed === 'the floor' && m.pin?.known === block) {
-				change(m.pin, { at: m.now, turn: m.turn, pushed: true });
+				change(m.pin, { at: m.now, pushed: true });
 			} else {
 				m.floor = block;
 				this.#pin(m, block, true);

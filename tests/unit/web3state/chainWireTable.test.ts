@@ -260,6 +260,20 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 		}
 	);
 
+	// viem merges a call that names a field as undefined: it counts only
+	// what is defined
+	it('merges a call that names who makes it as undefined, with the confirmation', async () => {
+		await readContract(CONFIG['batches through Multicall3'], {
+			...balanceOf(ALICE),
+			account: undefined
+		} as never);
+
+		const carrying = requests.filter((request) => request.carries.length > 0);
+		expect(carrying.map((request) => request.carries.toSorted())).toEqual([
+			['balanceOf ALICE', 'getBlockNumber']
+		]);
+	});
+
 	// What rides with a route rides with every read that takes it
 	it('sends the merged reads of a tick in one request, with the confirmation in it', async () => {
 		const config = CONFIG['batches through Multicall3'];

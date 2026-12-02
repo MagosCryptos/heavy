@@ -901,6 +901,29 @@ describe('troves', () => {
 			await vi.waitFor(() => expect(troves.troves.map((t) => t.figures)).toEqual(['live', 'live']));
 		});
 
+		// A trove added by id that the subgraph lacks is the check's to count
+		// and read: the check is read again for the listing and the troves
+		// added, as one is added
+		it('checks the chain again with a trove added by id', async () => {
+			// What is added stays with its account for the session
+			const owner = '0x00000000000000000000000000000000000000dd';
+			mockGetLatestTroveData.mockResolvedValue(latestTroveData(10_000n, 5n));
+			vi.mocked(graphQuery).mockResolvedValue({ troves: [mockTrove] });
+			mockFindUnindexed.mockResolvedValue(found([]));
+			list(owner);
+			await settled();
+			mockFindTroveById.mockResolvedValue({ kind: 'found', branchId: 2, troveId: 0x0123n });
+
+			await troves.addTrove('0x123');
+			await settled();
+
+			expect(mockFindUnindexed).toHaveBeenLastCalledWith(
+				owner,
+				[mockTrove],
+				[{ branchId: 2, troveId: 0x0123n }]
+			);
+		});
+
 		// Two effects ask for the same account's loans at once
 		it('checks the chain once for two refreshes of the same account', async () => {
 			vi.mocked(graphQuery).mockResolvedValue({ troves: [mockTrove] });
