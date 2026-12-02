@@ -239,8 +239,19 @@ type Read =
 	  }
 	| { kind: 'balance'; chainId: number; address: Address };
 
-// What a call may name and still be sent as a batch of one
-const BATCHABLE = new Set(['abi', 'address', 'functionName', 'args', 'chainId']);
+// What a read may name and still go out through Multicall3 with the tick's
+// other reads: its calls and its chain. viem merges a call into its batch
+// only when the call names nothing else, and sends one that names who makes
+// it, or a value, as a request of its own, which carries no confirmation
+// (on the live RPC, 2026-12-02, a batch that named an account went out so)
+const MERGEABLE = new Set(['abi', 'address', 'functionName', 'args', 'chainId']);
+
+/** Whether a read made of `parts` (a call; a batch's scope and its calls) goes out merged: the one test of it */
+function mergeable(...parts: readonly object[]): boolean {
+	return parts.every((part) =>
+		Object.entries(part).every(([key, value]) => value === undefined || MERGEABLE.has(key))
+	);
+}
 
 const GET_ETH_BALANCE = [
 	{
@@ -257,6 +268,28 @@ const outcomeOf = <T>(sent: Promise<T>): Promise<CallOutcome<T>> =>
 		(result) => ({ status: 'success' as const, result }),
 		(error: Error) => ({ status: 'failure' as const, error })
 	);
+
+// A batch sent call by call, each naming the block `at` says, or the one the
+// batch names itself: on a chain with no Multicall3 wagmi's `readContracts`
+// falls back to single reads and drops a hash
+function eachAlone(
+	config: Config,
+	scope: CallScope,
+	contracts: readonly ContractFunctionParameters[],
+	at: AtBlock | Record<string, never>
+): Promise<CallOutcome<unknown>[]> {
+	return Promise.all(
+		contracts.map((contract) =>
+			outcomeOf(
+				sendReadContract(config, {
+					...scope,
+					...contract,
+					...at
+				} as unknown as ReadContractParameters)
+			)
+		)
+	);
+}
 
 /** The route `read` takes at the pin, and how it is sent there */
 function routed(
@@ -312,7 +345,7 @@ function routed(
 	switch (read.kind) {
 		case 'call': {
 			const { call } = read;
-			if (multicall.through && Object.keys(call).every((key) => BATCHABLE.has(key))) {
+			if (multicall.through && mergeable(call)) {
 				const { chainId: _, ...contract } = call;
 				return merged(multicall.through, (at) => one(contract, at));
 			}
@@ -325,23 +358,10 @@ function routed(
 		case 'batch': {
 			const { scope, contracts } = read;
 			if (multicall.none) {
-				return {
-					route: 'each alone',
-					send: (at) =>
-						Promise.all(
-							contracts.map((contract) =>
-								outcomeOf(
-									sendReadContract(config, {
-										...scope,
-										...contract,
-										...at
-									} as unknown as ReadContractParameters)
-								)
-							)
-						)
-				};
+				return { route: 'each alone', send: (at) => eachAlone(config, scope, contracts, at) };
 			}
-			if (multicall.through) return merged(multicall.through, (at) => batch(scope, contracts, at));
+			if (multicall.through && mergeable(scope, ...contracts))
+				return merged(multicall.through, (at) => batch(scope, contracts, at));
 			return { route: 'alone', send: (at) => batch(scope, contracts, at) };
 		}
 		case 'balance': {
@@ -519,15 +539,17 @@ export async function readContracts<
 				pin,
 				{ kind: 'batch', chainId: scope.chainId, scope, contracts },
 				() =>
-					sendReadContracts(config, {
-						...scope,
-						allowFailure: true,
-						contracts
-					} as ReadContractsParameters<
-						readonly ContractFunctionParameters[],
-						boolean,
-						config
-					>) as Promise<CallOutcome<unknown>[]>,
+					multicallOf(config, scope.chainId).none
+						? eachAlone(config, scope, contracts, {})
+						: (sendReadContracts(config, {
+								...scope,
+								allowFailure: true,
+								contracts
+							} as ReadContractsParameters<
+								readonly ContractFunctionParameters[],
+								boolean,
+								config
+							>) as Promise<CallOutcome<unknown>[]>),
 				(outcomes) => outcomes.flatMap((each) => (each.status === 'failure' ? [each.error] : []))
 			).catch((thrown: unknown) => {
 				if (typeof thrown === 'object' && thrown !== null) failedBatches.add(thrown);

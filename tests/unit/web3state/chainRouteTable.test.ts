@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Config } from '@wagmi/core';
-import { erc20Abi } from 'viem';
+import { erc20Abi, zeroAddress } from 'viem';
 
 const { sent, PIN } = vi.hoisted(() => ({
 	// The head as the chain reports it: what every read that names no block is made at
@@ -135,10 +135,21 @@ function make(kind: Kind, block: Record<string, unknown> = {}): Promise<unknown>
 				contracts: [balanceOf(ALICE), balanceOf(BOB)],
 				...block
 			} as never);
+		case 'a batch of two calls that names who makes them':
+			return readContracts(config, {
+				contracts: [balanceOf(ALICE), balanceOf(BOB)],
+				account: BOB,
+				...block
+			} as never);
 		case 'a balance':
 			return getBalance(config, { address: ALICE, ...block } as never);
+		// As the app's simulations do: wagmi's needs a connected wallet otherwise
 		case 'a simulation':
-			return simulateRead(config, { ...balanceOf(ALICE), ...block } as never);
+			return simulateRead(config, {
+				...balanceOf(ALICE),
+				account: zeroAddress,
+				...block
+			} as never);
 	}
 }
 
@@ -201,7 +212,7 @@ describe('the table of how a read of the chain goes out', () => {
 	);
 
 	it('has a cell for every client, kind of read and block named', () => {
-		expect(cells.length).toBe(80);
+		expect(cells.length).toBe(96);
 		expect(
 			cells.filter((cell) => expected(cell.client, cell.kind, cell.named) === null).length
 		).toBe(4);

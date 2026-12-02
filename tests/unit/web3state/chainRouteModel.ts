@@ -16,6 +16,7 @@ export type Kind =
 	| 'a plain call'
 	| 'a call that names who makes it'
 	| 'a batch of two calls'
+	| 'a batch of two calls that names who makes them'
 	| 'a balance'
 	| 'a simulation';
 
@@ -54,6 +55,7 @@ export const KINDS: readonly Kind[] = [
 	'a plain call',
 	'a call that names who makes it',
 	'a batch of two calls',
+	'a batch of two calls that names who makes them',
 	'a balance',
 	'a simulation'
 ];
@@ -69,19 +71,31 @@ const OWN: Record<Kind, By> = {
 	'a plain call': "wagmi's readContract",
 	'a call that names who makes it': "wagmi's readContract",
 	'a batch of two calls': "wagmi's readContracts",
+	'a batch of two calls that names who makes them': "wagmi's readContracts",
 	'a balance': "wagmi's getBalance",
 	'a simulation': "wagmi's simulateContract"
 };
 
+const BATCHES: readonly Kind[] = [
+	'a batch of two calls',
+	'a batch of two calls that names who makes them'
+];
+
 /** The route a read takes, as chain.ts names it; 'as asked' for one that names its own block */
 export function route(client: Client, kind: Kind, named: Named) {
-	if (named !== 'no block') return 'as asked';
+	// wagmi's readContracts falls back to single reads on a chain with no
+	// Multicall3, and drops a hash: the layer sends each call itself
+	if (named !== 'no block')
+		return BATCHES.includes(kind) && client === 'has no Multicall3' ? 'each alone' : 'as asked';
 	const merges = client === 'batches through Multicall3';
 	switch (kind) {
 		case 'a plain call':
 			return merges ? 'merged' : 'alone';
 		case 'a batch of two calls':
 			return merges ? 'merged' : client === 'has no Multicall3' ? 'each alone' : 'alone';
+		// viem merges no call that names more than itself
+		case 'a batch of two calls that names who makes them':
+			return client === 'has no Multicall3' ? 'each alone' : 'alone';
 		case 'a balance':
 			return merges ? 'merged' : client === 'none' ? 'at the number' : 'alone';
 		case 'a call that names who makes it':
@@ -119,9 +133,9 @@ export function expected(client: Client, kind: Kind, named: Named): Sent | null 
 			return {
 				by: "wagmi's readContract",
 				times: 2,
-				names: hash,
+				names: named === 'no block' ? hash : 'the block it named',
 				confirmed: false,
-				headAsked: true
+				headAsked: named === 'no block'
 			};
 		case 'at the number':
 			return {
