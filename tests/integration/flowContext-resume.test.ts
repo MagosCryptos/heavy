@@ -57,15 +57,19 @@ beforeEach(() => {
 	mockWaitForSafe = vi.fn().mockResolvedValue(MINED_HASH);
 	mockIsSafeAccount = vi.fn().mockResolvedValue(true);
 
+	vi.doMock('viem/actions', async (importOriginal) => ({
+		...(await importOriginal<typeof import('viem/actions')>()),
+		waitForTransactionReceipt: mockWaitForReceipt
+	}));
 	vi.doMock('@wagmi/core', () => ({
-		waitForTransactionReceipt: mockWaitForReceipt,
 		getTransactionReceipt: mockGetReceipt,
 		getBlockNumber: vi.fn().mockResolvedValue(0n)
 	}));
 	vi.doMock('#lib/internals/web3/index.js', () => ({
-		wagmiConfig: {},
+		wagmiConfig: { getClient: () => ({}) },
 		waitForSafeTransaction: mockWaitForSafe,
 		isSafeAccount: mockIsSafeAccount,
+		readSentTransaction: async () => null,
 		readWaitingTransactionCount: async () => 0,
 		CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 	}));

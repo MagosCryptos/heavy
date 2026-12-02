@@ -197,6 +197,10 @@ describe('multiply form: preview and submit from the quote', () => {
 			calculateLeverageParams: mockCalculateLeverageParams
 		}));
 
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: vi.fn()
+		}));
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
 			...(await importOriginal<typeof import('@wagmi/core')>()),
 			getBlockNumber: async () => 1n,
@@ -207,8 +211,7 @@ describe('multiply form: preview and submit from the quote', () => {
 			getClient: () => undefined,
 			getBalance: vi.fn().mockResolvedValue({ value: 10n ** 20n }),
 			readContract: vi.fn().mockResolvedValue(10n ** 20n),
-			writeContract: vi.fn(),
-			waitForTransactionReceipt: vi.fn()
+			writeContract: vi.fn()
 		}));
 	});
 

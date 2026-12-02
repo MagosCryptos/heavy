@@ -1,19 +1,22 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { DataTag } from '#lib/types/index.js';
 
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
+	waitForTransactionReceipt: vi.fn()
+}));
 vi.mock('@wagmi/core', () => ({
 	readContract: vi.fn(),
 	writeContract: vi.fn(),
 	simulateContract: vi.fn(),
-	getBlockNumber: vi.fn(),
-	waitForTransactionReceipt: vi.fn()
+	getBlockNumber: vi.fn()
 }));
 
 vi.mock('#lib/internals/web3/index.js', async () => {
 	const { placeholderContracts } = await import('../../../mocks/realAbis.js');
 	return {
 		CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-		wagmiConfig: {},
+		wagmiConfig: { getClient: () => ({}) },
 		getBranch: (branchId: number) => ({ symbol: ['ETH', 'WSTETH', 'RETH'][branchId] }),
 		...placeholderContracts()
 	};

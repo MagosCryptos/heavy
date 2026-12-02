@@ -75,6 +75,10 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 		mockGetBytecode = vi.fn();
 
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+		}));
 		vi.doMock('@wagmi/core', () => ({
 			getBlockNumber: async () => 1n,
 			getBlock: async () => ({
@@ -85,12 +89,11 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			readContract: mockReadContract,
 			readContracts: vi.fn(),
 			writeContract: encodingWrite(mockWriteContract),
-			getBytecode: mockGetBytecode,
-			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+			getBytecode: mockGetBytecode
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: {},
+			wagmiConfig: { getClient: () => ({}) },
 			...placeholderContracts(),
 			getProtocolContract: vi.fn((name: string) => ({
 				address: name === 'Governance' ? GOVERNANCE : contractAddress(name),

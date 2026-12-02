@@ -12,7 +12,9 @@ import type { Deferral } from '#lib/web3state/mining.js';
 const HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
 const SECOND = ('0x' + '2'.repeat(64)) as `0x${string}`;
 const ID = ('0x' + 'a'.repeat(64)) as `0x${string}`;
-const wagmi = { id: 'config' } as unknown as Config;
+// The chain's client, which the wait for a receipt is made through
+const CLIENT = { id: 'client' };
+const wagmi = { id: 'config', getClient: () => CLIENT } as unknown as Config;
 
 let waitForTransactionReceipt: ReturnType<typeof vi.fn>;
 let getTransactionReceipt: ReturnType<typeof vi.fn>;
@@ -53,8 +55,11 @@ beforeEach(() => {
 	// Not found: nothing is mined that the test did not say was
 	getTransactionReceipt = vi.fn().mockRejectedValue(new Error('receipt not found'));
 	getBlockNumber = vi.fn().mockResolvedValue(0n);
+	vi.doMock('viem/actions', async (importOriginal) => ({
+		...(await importOriginal<typeof import('viem/actions')>()),
+		waitForTransactionReceipt
+	}));
 	vi.doMock('@wagmi/core', () => ({
-		waitForTransactionReceipt,
 		getTransactionReceipt,
 		getBlockNumber
 	}));
@@ -74,7 +79,7 @@ describe('a transaction that is sent and mined', () => {
 
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(waitForTransactionReceipt).toHaveBeenCalledWith(
-			wagmi,
+			CLIENT,
 			expect.objectContaining({ hash: HASH })
 		);
 		expect(transaction.status).toBe('success');
@@ -388,11 +393,15 @@ describe('a transaction stopped', () => {
 		asked.resolve(HASH);
 		await first;
 		const again = transaction.run();
-		await vi.waitFor(() => expect(waitForTransactionReceipt).toHaveBeenCalledTimes(2));
+		// It has asked the chain for the receipt, found none, and waits
+		await vi.waitFor(() => expect(getTransactionReceipt).toHaveBeenCalledTimes(1));
+		await new Promise((resolve) => setTimeout(resolve, 0));
 		receipt.resolve({ status: 'success' });
 
 		await expect(again).resolves.toBe('done');
 		expect(send).toHaveBeenCalledTimes(1);
+		// One wait for the one transaction, whoever waits for it
+		expect(waitForTransactionReceipt).toHaveBeenCalledTimes(1);
 		expect(loans).toHaveBeenCalledTimes(1);
 	});
 
@@ -437,30 +446,65 @@ describe('a transaction stopped', () => {
 		expect(transaction.error).toBeNull();
 	});
 
-	// Two runs of one transaction would each record what it found
-	it('is stopped by another run of it, which waits for the same transaction', async () => {
-		const { make } = await load();
-		const first = held<{ status: string }>();
-		const second = held<{ status: string }>();
-		waitForTransactionReceipt
-			.mockReturnValueOnce(first.promise)
-			.mockReturnValueOnce(second.promise);
+	// Two runs of one transaction wait for it once, and only the later one
+	// says how it ended
+	it('is stopped by another run of it, which waits for the same transaction with it', async () => {
+		const { make, loans } = await load();
+		const receipt = held<{ status: string }>();
+		waitForTransactionReceipt.mockReturnValue(receipt.promise);
 		const send = vi.fn().mockResolvedValue(HASH);
 		const transaction = make({ send });
 
 		const earlier = transaction.run();
 		await vi.waitFor(() => expect(waitForTransactionReceipt).toHaveBeenCalledTimes(1));
 		const later = transaction.run();
-		await vi.waitFor(() => expect(waitForTransactionReceipt).toHaveBeenCalledTimes(2));
-		first.resolve({ status: 'reverted' });
+		// It has asked the chain for the receipt, found none, and waits
+		await vi.waitFor(() => expect(getTransactionReceipt).toHaveBeenCalledTimes(1));
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		receipt.resolve({ status: 'success' });
 
 		await expect(earlier).resolves.toBe('stopped');
-		expect(transaction.status).toBe('confirming');
-		expect(transaction.error).toBeNull();
-
-		second.resolve({ status: 'success' });
 		await expect(later).resolves.toBe('done');
+		expect(transaction.status).toBe('success');
 		expect(send).toHaveBeenCalledTimes(1);
+		expect(waitForTransactionReceipt).toHaveBeenCalledTimes(1);
+		// The reads follow the transaction once, not once for each run
+		expect(loans).toHaveBeenCalledTimes(1);
+	});
+
+	// The wait held is the one for the transaction held: an earlier one that
+	// ends later does not take it away
+	it('waits once for the transaction sent anew, though the wait for the one before ends after', async () => {
+		const { make } = await load();
+		const first = held<{ status: string; transactionHash: string }>();
+		const second = held<{ status: string; transactionHash: string }>();
+		waitForTransactionReceipt
+			.mockReturnValueOnce(first.promise)
+			.mockReturnValueOnce(second.promise);
+		const send = vi.fn().mockResolvedValueOnce(HASH).mockResolvedValue(SECOND);
+		const transaction = make({ send });
+		const reverted = { status: 'reverted', logs: [], transactionHash: HASH };
+
+		const earlier = transaction.run();
+		await vi.waitFor(() => expect(waitForTransactionReceipt).toHaveBeenCalledTimes(1));
+		// A later run finds it mined and reverted, and sends anew
+		getTransactionReceipt.mockResolvedValueOnce(reverted);
+		const anew = transaction.run();
+		await vi.waitFor(() => expect(waitForTransactionReceipt).toHaveBeenCalledTimes(2));
+		expect(transaction.hash).toBe(SECOND);
+		// Only now does the wait for the first one end
+		first.resolve(reverted);
+		await expect(earlier).resolves.toBe('stopped');
+
+		const again = transaction.run();
+		await vi.waitFor(() => expect(getTransactionReceipt).toHaveBeenCalledTimes(2));
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		second.resolve({ status: 'success', transactionHash: SECOND });
+
+		await expect(anew).resolves.toBe('stopped');
+		await expect(again).resolves.toBe('done');
+		expect(waitForTransactionReceipt).toHaveBeenCalledTimes(2);
+		expect(send).toHaveBeenCalledTimes(2);
 	});
 
 	// Stopping ends the watch, not the transaction
@@ -547,7 +591,7 @@ describe('a transaction run again while the wallet is still asked', () => {
 		expect(transaction.hash).toBe(HASH);
 		expect(waitForTransactionReceipt).toHaveBeenCalledTimes(1);
 		expect(waitForTransactionReceipt).toHaveBeenCalledWith(
-			wagmi,
+			CLIENT,
 			expect.objectContaining({ hash: HASH })
 		);
 	});
@@ -649,8 +693,9 @@ describe('a transaction found mined by a later run', () => {
 	it('tells of a revert once: the run that saw it mined did', async () => {
 		const { make } = await load();
 		const onMined = vi.fn();
-		const reverted = { status: 'reverted', logs: [] };
-		waitForTransactionReceipt.mockResolvedValueOnce(reverted);
+		const reverted = { status: 'reverted', logs: [], transactionHash: HASH };
+		const succeeded = { status: 'success', transactionHash: SECOND };
+		waitForTransactionReceipt.mockResolvedValueOnce(reverted).mockResolvedValue(succeeded);
 		const send = vi.fn().mockResolvedValueOnce(HASH).mockResolvedValue(SECOND);
 		const transaction = make({ send, onMined });
 		await expect(transaction.run()).rejects.toThrow('Transaction reverted on-chain');
@@ -662,7 +707,7 @@ describe('a transaction found mined by a later run', () => {
 
 		expect(send).toHaveBeenCalledTimes(2);
 		expect(onMined).toHaveBeenCalledTimes(2);
-		expect(onMined.mock.calls[1]).toEqual([{ status: 'success' }]);
+		expect(onMined.mock.calls[1]).toEqual([succeeded]);
 	});
 });
 
@@ -728,8 +773,11 @@ describe('the reads that follow a transaction', () => {
 	// A value that names no tag, read through the layer as every reader reads
 	async function following() {
 		const readContract = vi.fn().mockResolvedValue(5n);
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt
+		}));
 		vi.doMock('@wagmi/core', () => ({
-			waitForTransactionReceipt,
 			getTransactionReceipt,
 			getBlockNumber,
 			getBlock: async () => ({ number: 104n, hash: hashOf(104n) }),
@@ -817,6 +865,104 @@ describe('the reads that follow a transaction', () => {
 	});
 });
 
+// The node a transaction was sent through is asked for it, so that what
+// took its place is found though the read node never heard of it. What
+// becomes of the transaction then is the table's (sentTable.test.ts), with
+// the real viem: these say when it is asked
+describe('a transaction whose own node can be asked for it', () => {
+	const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
+	const sentAs = (hash: `0x${string}`) => ({ hash, from: ACCOUNT, nonce: 7 });
+	const replacementOf = (call: number) =>
+		(waitForTransactionReceipt.mock.calls[call]![1] as { replacement?: unknown }).replacement;
+
+	it('asks for the transaction the wallet answered with, and waits with its sender and nonce', async () => {
+		const { make } = await load();
+		const lookUpSent = vi.fn(async (hash: `0x${string}`) => sentAs(hash));
+		const transaction = make({ send: async () => HASH, lookUpSent });
+
+		await expect(transaction.run()).resolves.toBe('done');
+
+		expect(lookUpSent.mock.calls).toEqual([[HASH]]);
+		expect(replacementOf(0)).toEqual(expect.objectContaining({ from: ACCOUNT, nonce: 7 }));
+	});
+
+	it('waits with no sender and nonce when it is not told where to ask', async () => {
+		const { make } = await load();
+
+		await make({ send: async () => HASH }).run();
+
+		expect(replacementOf(0)).toBeUndefined();
+	});
+
+	it('keeps what the node said for a later run, which asks no more', async () => {
+		const { make } = await load();
+		waitForTransactionReceipt.mockRejectedValueOnce(new Error('RPC down'));
+		const lookUpSent = vi.fn(async (hash: `0x${string}`) => sentAs(hash));
+		const transaction = make({ send: async () => HASH, lookUpSent });
+		await expect(transaction.run()).rejects.toThrow('RPC down');
+
+		await expect(transaction.run()).resolves.toBe('done');
+
+		expect(lookUpSent).toHaveBeenCalledTimes(1);
+		expect(replacementOf(1)).toEqual(expect.objectContaining({ from: ACCOUNT, nonce: 7 }));
+	});
+
+	it('asks again in a later run when there was nowhere to ask before', async () => {
+		const { make } = await load();
+		waitForTransactionReceipt.mockRejectedValueOnce(new Error('RPC down'));
+		const lookUpSent = vi
+			.fn<(hash: `0x${string}`) => Promise<ReturnType<typeof sentAs> | null>>()
+			.mockResolvedValueOnce(null)
+			.mockImplementation(async (hash) => sentAs(hash));
+		const transaction = make({ send: async () => HASH, lookUpSent });
+		await expect(transaction.run()).rejects.toThrow('RPC down');
+		expect(replacementOf(0)).toBeUndefined();
+
+		await expect(transaction.run()).resolves.toBe('done');
+
+		expect(lookUpSent).toHaveBeenCalledTimes(2);
+		expect(replacementOf(1)).toEqual(expect.objectContaining({ from: ACCOUNT, nonce: 7 }));
+	});
+
+	it('asks for the repriced transaction it follows by the hash of that one', async () => {
+		const { make } = await load();
+		const mined = held<void>();
+		waitForTransactionReceipt
+			.mockImplementationOnce(async (_client, { onReplaced }) => {
+				await mined.promise;
+				onReplaced({ reason: 'repriced', transaction: { hash: SECOND } });
+				return { status: 'success' };
+			})
+			.mockResolvedValue({ status: 'success' });
+		const lookUpSent = vi.fn(async (hash: `0x${string}`) => sentAs(hash));
+		const transaction = make({ send: async () => HASH, lookUpSent });
+		const run = transaction.run();
+		await vi.waitFor(() => expect(waitForTransactionReceipt).toHaveBeenCalledTimes(1));
+		transaction.stop();
+		mined.resolve();
+		await expect(run).resolves.toBe('stopped');
+		expect(transaction.hash).toBe(SECOND);
+
+		// The read node does not hold its receipt yet, so it is waited for
+		await expect(transaction.run()).resolves.toBe('done');
+
+		expect(lookUpSent.mock.calls).toEqual([[HASH], [SECOND]]);
+	});
+
+	// Another account's transaction carries a request out: this wallet's node
+	// did not send it
+	it('never asks for the transaction of a request', async () => {
+		const { make } = await load();
+		const lookUpSent = vi.fn(async (hash: `0x${string}`) => sentAs(hash));
+		const deferral: Deferral = { resolve: async () => HASH, judge: () => null };
+
+		await expect(make({ send: async () => ID, deferral, lookUpSent }).run()).resolves.toBe('done');
+
+		expect(lookUpSent).not.toHaveBeenCalled();
+		expect(replacementOf(0)).toBeUndefined();
+	});
+});
+
 describe('a transaction whose wallet hands back a request', () => {
 	const carriedOut: Deferral = { resolve: async () => HASH, judge: () => null };
 
@@ -838,9 +984,34 @@ describe('a transaction whose wallet hands back a request', () => {
 		await expect(run).resolves.toBe('done');
 		expect(transaction.hash).toBe(HASH);
 		expect(waitForTransactionReceipt).toHaveBeenCalledWith(
-			wagmi,
+			CLIENT,
 			expect.objectContaining({ hash: HASH })
 		);
+	});
+
+	// Whoever was to carry the request out cancelled their transaction, or
+	// sent another in its place: the request itself still stands with the
+	// wallet, and proposed again it could be carried out twice
+	it('keeps the request when the transaction that was to carry it out is replaced, and resolves it again', async () => {
+		const { make } = await load();
+		waitForTransactionReceipt
+			.mockImplementationOnce(async (_client, { onReplaced }) => {
+				onReplaced({ reason: 'cancelled', transaction: { hash: SECOND } });
+				return { status: 'success', logs: [] };
+			})
+			.mockResolvedValue({ status: 'success', logs: [] });
+		const resolve = vi.fn().mockResolvedValueOnce(HASH).mockResolvedValue(SECOND);
+		const send = vi.fn().mockResolvedValue(ID);
+		const transaction = make({ send, deferral: { ...carriedOut, resolve } });
+
+		await expect(transaction.run()).rejects.toThrow('Transaction was cancelled from your wallet.');
+		expect(transaction.id).toBe(ID);
+		expect(transaction.hash).toBeNull();
+
+		await expect(transaction.run()).resolves.toBe('done');
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(resolve.mock.calls.map(([id]) => id)).toEqual([ID, ID]);
+		expect(transaction.hash).toBe(SECOND);
 	});
 
 	it('ends the wait for the request when it is stopped', async () => {

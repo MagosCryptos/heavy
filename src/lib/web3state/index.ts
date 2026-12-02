@@ -15,7 +15,7 @@ export { Web3Value, type ReaderContext } from './web3Value.svelte.js';
 export { Web3Derived } from './web3Derived.svelte.js';
 export { Web3Subscription } from './web3Subscription.svelte.js';
 export { Web3Transaction } from './web3Transaction.svelte.js';
-export type { Deferral } from './mining.js';
+export type { Deferral, SentTransaction } from './mining.js';
 export { Web3Flow, type Web3FlowSettings } from './web3Flow.svelte.js';
 export { Web3FlowStep, type Web3FlowStepOptions } from './web3FlowStep.svelte.js';
 export { Web3TermsMovedError } from './web3TermsMovedError.js';

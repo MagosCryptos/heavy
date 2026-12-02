@@ -56,6 +56,10 @@ describe('CloseTrove Flow Integration', () => {
 			isZapperTroveReceiver: mockIsZapperTroveReceiver
 		}));
 
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: mockWaitForTransactionReceipt
+		}));
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			writeContract: encodingWrite(mockWriteContract),
@@ -66,14 +70,13 @@ describe('CloseTrove Flow Integration', () => {
 				number: 0n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
-			getClient: vi.fn(),
-			waitForTransactionReceipt: mockWaitForTransactionReceipt
+			getClient: vi.fn()
 		}));
 
 		// Mock web3 module
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-			wagmiConfig: {},
+			wagmiConfig: { getClient: () => ({}) },
 			...placeholderContracts()
 		}));
 	});

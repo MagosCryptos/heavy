@@ -15,15 +15,19 @@ const mocks = vi.hoisted(() => ({
 	back: () => {}
 }));
 
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
+	waitForTransactionReceipt: () => new Promise<never>(() => {})
+}));
 vi.mock('@wagmi/core', () => ({
-	waitForTransactionReceipt: () => new Promise<never>(() => {}),
 	getTransactionReceipt: vi.fn(),
 	getBlockNumber: vi.fn().mockResolvedValue(0n)
 }));
 vi.mock('#lib/internals/web3/index.js', () => ({
-	wagmiConfig: {},
+	wagmiConfig: { getClient: () => ({}) },
 	waitForSafeTransaction: vi.fn(),
 	isSafeAccount: async () => false,
+	readSentTransaction: async () => null,
 	readWaitingTransactionCount: async () => mocks.waiting,
 	noteMinedTransaction: vi.fn()
 }));

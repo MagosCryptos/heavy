@@ -73,6 +73,10 @@ describe('Allocate Voting Power Flow Integration', () => {
 		// userStates for getAllocateVotingPowerSteps' staked-LQTY read
 		mockReadContract.mockResolvedValue([100n, 0n, 900n, 0n]);
 
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+		}));
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			readContracts: mockReadContracts,
@@ -85,12 +89,11 @@ describe('Allocate Voting Power Flow Integration', () => {
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
 			getClient: vi.fn(),
-			estimateGas: mockEstimateGas,
-			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+			estimateGas: mockEstimateGas
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: {},
+			wagmiConfig: { getClient: () => ({}) },
 			isPlainAccount: async () => true,
 			...placeholderContracts()
 		}));

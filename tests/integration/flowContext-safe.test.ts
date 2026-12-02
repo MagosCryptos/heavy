@@ -68,6 +68,10 @@ describe('flowContext Safe/multisig support', () => {
 			}
 		};
 
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: mockWaitForReceipt
+		}));
 		vi.doMock('@wagmi/core', () => ({
 			getBlockNumber: async () => 1n,
 			getBlock: async () => ({
@@ -75,14 +79,14 @@ describe('flowContext Safe/multisig support', () => {
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
 			getClient: () => undefined,
-			waitForTransactionReceipt: mockWaitForReceipt,
 			getTransactionReceipt: mockGetReceipt
 		}));
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			noteMinedTransaction: vi.fn(),
-			wagmiConfig: {},
+			wagmiConfig: { getClient: () => ({}) },
 			waitForSafeTransaction: mockWaitForSafe,
 			isSafeAccount: mockIsSafeAccount,
+			readSentTransaction: async () => null,
 			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 		}));

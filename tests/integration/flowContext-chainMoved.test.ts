@@ -17,6 +17,10 @@ describe('flowContext and what the chain answered before the flow', () => {
 		vi.clearAllMocks();
 		vi.resetModules();
 
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+		}));
 		vi.doMock('@wagmi/core', () => ({
 			getBlockNumber: async () => 1n,
 			getBlock: async () => ({
@@ -24,14 +28,14 @@ describe('flowContext and what the chain answered before the flow', () => {
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
 			getClient: () => undefined,
-			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
 			getTransactionReceipt: vi.fn()
 		}));
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			noteMinedTransaction: vi.fn(),
-			wagmiConfig: {},
+			wagmiConfig: { getClient: () => ({}) },
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
+			readSentTransaction: async () => null,
 			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 		}));

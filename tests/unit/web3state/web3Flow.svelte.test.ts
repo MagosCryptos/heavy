@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getTransactionReceipt, waitForTransactionReceipt } from '@wagmi/core';
+import { getTransactionReceipt } from '@wagmi/core';
+import { waitForTransactionReceipt } from 'viem/actions';
 import {
 	configure,
 	Web3TermsMovedError,
@@ -17,8 +18,11 @@ import { onDrop, onInvalidate } from '#lib/web3state/invalidation.js';
 
 const beats = vi.hoisted(() => new Set<() => void>());
 
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
+	waitForTransactionReceipt: vi.fn()
+}));
 vi.mock('@wagmi/core', () => ({
-	waitForTransactionReceipt: vi.fn(),
 	getTransactionReceipt: vi.fn(),
 	getBlockNumber: vi.fn().mockResolvedValue(0n)
 }));
@@ -68,7 +72,7 @@ let minedNotes: [string, string][];
 function tell(more: Partial<Web3FlowSettings> = {}) {
 	configure({
 		flows: {
-			wagmi: {} as never,
+			wagmi: { getClient: () => ({}) } as never,
 			signer: {
 				account: () => signer.account,
 				chainId: () => signer.chainId,
@@ -166,6 +170,26 @@ describe('Web3Flow: its steps in turn', () => {
 			['approve', 'success', HASH],
 			['deposit', 'success', HASH]
 		]);
+	});
+
+	// Where each step's transaction was sent, the layer is told once, for all flows
+	it('has each step ask the node it was sent through for its transaction', async () => {
+		const lookUpSent = vi.fn(async () => null);
+		tell({ lookUpSent });
+		const flow = flowOf([
+			step(
+				'approve',
+				vi.fn(async () => HASH)
+			),
+			step(
+				'deposit',
+				vi.fn(async () => OTHER_HASH)
+			)
+		]);
+
+		expect(await flow.run()).toBe(true);
+
+		expect(lookUpSent.mock.calls).toEqual([[HASH], [OTHER_HASH]]);
 	});
 
 	it('sends no later step once one fails, and says the failure as it was told to', async () => {

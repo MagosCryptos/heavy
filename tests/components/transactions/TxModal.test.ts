@@ -14,6 +14,7 @@ const flowContext = await makeFlowContext();
 vi.mock('#lib/internals/web3/index.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
 	isSafeAccount: async () => false,
+	readSentTransaction: async () => null,
 	readWaitingTransactionCount: async () => 0
 }));
 

@@ -4,8 +4,9 @@
 // next one is sent. A Web3Transaction (web3Transaction.svelte.ts) is these in
 // order.
 
-import { getBlockNumber, waitForTransactionReceipt, type Config } from '@wagmi/core';
-import type { Hash, Hex, TransactionReceipt } from 'viem';
+import { getBlockNumber, type Config } from '@wagmi/core';
+import type { Address, Hash, Hex, TransactionReceipt } from 'viem';
+import { waitForTransactionReceipt } from 'viem/actions';
 import { config } from './config.js';
 import { minedAt } from './position.js';
 
@@ -43,22 +44,103 @@ interface Replacement {
 }
 
 /**
+ * A transaction as the node it was sent through holds it: its sender and
+ * nonce say which slot it waits in, so what took that slot can be found, and
+ * the rest tells the same transaction at a higher price from another one
+ */
+export interface SentTransaction {
+	hash: Hash;
+	from: Address;
+	nonce: number;
+	to?: Address | null;
+	input?: Hex;
+	value?: bigint;
+}
+
+// The node a transaction was sent through is asked for it this often, this
+// many times: it holds its own transaction at once, or a moment later
+const SENT_LOOKUP_MS = 500;
+const SENT_LOOKUPS = 4;
+
+/**
+ * The record of the transaction `hash`, asked of `lookUp` (the node it was
+ * sent through), or null when that node does not hand it back. This is the
+ * only place a record is made, and one is made only of what `lookUp` said of
+ * this very hash: a nonce from anywhere else (a count of the account's
+ * transactions, another transaction's) would point the wait at another
+ * transaction's slot, which it would take for this one's replacement, and
+ * what was replaced is sent again.
+ *
+ * `lookUp` answers null where there is nowhere to ask, and that is believed
+ * at once. One that fails, or answers with another transaction, is asked
+ * again a few times: a node may hold its own transaction a moment later.
+ */
+export async function findSent(
+	hash: Hash,
+	lookUp: (hash: Hash) => Promise<SentTransaction | null | undefined>
+): Promise<SentTransaction | null> {
+	for (let lookups = 1; ; lookups++) {
+		let found: SentTransaction | null | undefined;
+		try {
+			found = await lookUp(hash);
+			if (!found) return null;
+		} catch {
+			// Asked, and not answered
+		}
+		if (
+			found &&
+			found.hash.toLowerCase() === hash.toLowerCase() &&
+			Number.isSafeInteger(found.nonce)
+		) {
+			const { from, nonce, to, input, value } = found;
+			return { hash, from, nonce, to, input, value };
+		}
+		if (lookups === SENT_LOOKUPS) return null;
+		await new Promise((resolve) => setTimeout(resolve, SENT_LOOKUP_MS));
+	}
+}
+
+// viem gives a wait three minutes unless it is told otherwise, and a
+// transaction can wait for longer than that: 0 is no limit
+const WAIT_WITHOUT_LIMIT = 0;
+
+/**
  * Wait for `hash` to mine, and say whether it was replaced on the way.
  *
- * viem RESOLVES with the receipt for a mined revert (it only rejects on
- * timeout or a replacement it can't follow), and also when the transaction
- * was REPLACED, handing back the replacement's receipt. A wallet "cancel" is
- * a 0-value self-transfer on the same nonce, and it succeeds, so the receipt
- * alone can't tell a cancellation from the transaction having succeeded.
- * onReplaced is the only place that distinction is available.
+ * The wait is viem's own, through the chain's client: it RESOLVES with the
+ * receipt for a mined revert (wagmi's action of the same name throws for
+ * one, with a reason it simulates, so a mined revert would look like a wait
+ * that failed), and also when the transaction was REPLACED, handing back the
+ * replacement's receipt. A wallet "cancel" is a 0-value self-transfer on the
+ * same nonce, and it succeeds, so the receipt alone can't tell a
+ * cancellation from the transaction having succeeded. onReplaced is the only
+ * place that distinction is available.
+ *
+ * viem matches a replacement to a transaction it knows the sender and nonce
+ * of. It learns them from the read node, which never returns a transaction
+ * that was sent through another node and replaced before it arrived: the
+ * wait would then go on for good. `sent`, the transaction's own record
+ * (`findSent`), tells viem where to look all the same: in the nonce slot,
+ * where the node has `eth_getTransactionBySenderAndNonce`, and in each block
+ * from the one the wait began at.
  */
-export async function awaitMined(wagmi: Config, hash: Hash) {
+export async function awaitMined(wagmi: Config, hash: Hash, sent: SentTransaction | null = null) {
 	// Assigned from a callback: a plain variable would be narrowed to null
 	const seen: { replacement: Replacement | null } = { replacement: null };
 	try {
-		const receipt = await waitForTransactionReceipt(wagmi, {
+		const receipt = await waitForTransactionReceipt(wagmi.getClient(), {
 			hash,
 			confirmations: 1,
+			timeout: WAIT_WITHOUT_LIMIT,
+			...(sent && {
+				replacement: {
+					from: sent.from,
+					nonce: sent.nonce,
+					to: sent.to,
+					input: sent.input,
+					value: sent.value
+				}
+			}),
 			onReplaced: (r) => {
 				seen.replacement = { reason: r.reason, hash: r.transaction.hash };
 			}

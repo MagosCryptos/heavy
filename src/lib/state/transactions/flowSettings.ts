@@ -9,6 +9,7 @@ import {
 	wagmiConfig,
 	isSafeAccount,
 	readWaitingTransactionCount,
+	readSentTransaction,
 	noteMinedTransaction
 } from '#lib/internals/web3/index.js';
 import type { Web3FlowSettings } from '#lib/web3state/index.js';
@@ -50,5 +51,9 @@ export const FLOW_SETTINGS: Web3FlowSettings = {
 		// A node a block behind must not count a mined transaction as still waiting
 		mined: (account, hash) => noteMinedTransaction(account, hash)
 	},
-	simulationReverted: isSimulationRevert
+	simulationReverted: isSimulationRevert,
+	// A transaction sped up or cancelled in the wallet before the read RPC
+	// heard of it is found by its own sender and nonce, which the wallet's
+	// node says. Called as a property, as the count of waiting ones is
+	lookUpSent: (hash) => readSentTransaction(hash)
 };

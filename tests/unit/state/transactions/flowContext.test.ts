@@ -1,15 +1,20 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ContractFunctionExecutionError, UserRejectedRequestError } from 'viem';
-import { getBlockNumber, waitForTransactionReceipt } from '@wagmi/core';
+import { getBlockNumber } from '@wagmi/core';
+import { waitForTransactionReceipt } from 'viem/actions';
 import { makeFlowContext } from '../../../mocks/flowContext.js';
+import { readSentTransaction } from '#lib/internals/web3/index.js';
 
 const flowContext = await makeFlowContext();
 import type { TxRequest } from '#lib/internals/recipes/types.js';
 import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 
 // Mock wagmi
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
+	waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+}));
 vi.mock('@wagmi/core', () => ({
-	waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
 	getTransactionReceipt: vi.fn().mockRejectedValue(new Error('receipt not found')),
 	getBlockNumber: vi.fn().mockResolvedValue(0n)
 }));
@@ -17,10 +22,11 @@ vi.mock('@wagmi/core', () => ({
 vi.mock('#lib/internals/web3/index.js', () => ({
 	noteMinedTransaction: vi.fn(),
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-	wagmiConfig: {},
+	wagmiConfig: { getClient: () => ({}) },
 	waitForSafeTransaction: vi.fn(),
 	// EOA by default — Safe behavior is exercised in flowContext-safe.test.ts.
 	isSafeAccount: vi.fn().mockResolvedValue(false),
+	readSentTransaction: vi.fn(async () => null),
 	readWaitingTransactionCount: async () => 0
 }));
 
@@ -67,6 +73,26 @@ describe('flowContext', () => {
 	});
 
 	describe('startFlow', () => {
+		// Sped up or cancelled in the wallet before the read RPC heard of it, a
+		// transaction is found by what the wallet's own node says of it
+		it("asks the wallet's own node for the transaction a step sent", async () => {
+			const hash = `0x${'c'.repeat(64)}` as const;
+			const definition = {
+				title: 'Test Flow',
+				getSteps: async () => [{ id: 'step1', label: 'Step 1', send: async () => hash }],
+				getSuccessMessage: () => 'Success!',
+				getBackLink: () => ({ path: 'loan/' as const, label: 'Back' }),
+				getSuccessLink: () => ({ path: '/' as const, label: 'Done' })
+			};
+
+			// The account the wallet is connected as
+			const request = { recipeId: 'testFlow', account: '0x1234' } as unknown as TxRequest;
+
+			expect(await flowContext.startFlow(request, definition)).toBe(true);
+
+			expect(vi.mocked(readSentTransaction).mock.calls).toEqual([[hash]]);
+		});
+
 		it('initializes flow state correctly', async () => {
 			const mockExecute = vi.fn().mockResolvedValue('0x1234' as `0x${string}`);
 

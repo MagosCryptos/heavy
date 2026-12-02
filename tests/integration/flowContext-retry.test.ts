@@ -45,8 +45,11 @@ describe('flowContext retry', () => {
 		mockSimulateContract = vi.fn().mockResolvedValue({ result: undefined, request: {} });
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: mockWaitForTransactionReceipt
+		}));
 		vi.doMock('@wagmi/core', () => ({
-			waitForTransactionReceipt: mockWaitForTransactionReceipt,
 			getTransactionReceipt: mockGetTransactionReceipt,
 			simulateContract: mockSimulateContract,
 			writeContract: mockWriteContract,
@@ -65,9 +68,10 @@ describe('flowContext retry', () => {
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			noteMinedTransaction: vi.fn(),
-			wagmiConfig: {},
+			wagmiConfig: { getClient: () => ({}) },
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
+			readSentTransaction: async () => null,
 			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
 		}));

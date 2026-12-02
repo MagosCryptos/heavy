@@ -38,6 +38,7 @@ vi.mock('#lib/internals/web3/index.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/web3/index.js')>()),
 	// What startFlow asks the chain before a flow's first step
 	isSafeAccount: async () => false,
+	readSentTransaction: async () => null,
 	readWaitingTransactionCount: async () => 0,
 	watchHeads: (_url: string, onHead: (head: { number: bigint; hash: `0x${string}` }) => void) => {
 		// A head is pushed by its number; its hash is that number again

@@ -57,6 +57,10 @@ describe('BatchDelegation Flow Integration', () => {
 			throw new Error(`Unexpected readContract: ${params.functionName}`);
 		});
 
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+		}));
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			writeContract: encodingWrite(mockWriteContract),
@@ -67,13 +71,12 @@ describe('BatchDelegation Flow Integration', () => {
 				number: 0n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
-			getClient: vi.fn(),
-			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+			getClient: vi.fn()
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-			wagmiConfig: {},
+			wagmiConfig: { getClient: () => ({}) },
 			getBranch: vi.fn((branchId: number) => ({ id: branchId, symbol: 'WSTETH' })),
 			...placeholderContracts()
 		}));

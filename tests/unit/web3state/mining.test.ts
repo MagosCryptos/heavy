@@ -14,7 +14,9 @@ import type { Deferral } from '#lib/web3state/mining.js';
 const HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
 const REPLACEMENT = ('0x' + '2'.repeat(64)) as `0x${string}`;
 const ID = ('0x' + 'a'.repeat(64)) as `0x${string}`;
-const wagmi = { id: 'config' } as unknown as Config;
+// The chain's client, which the wait for a receipt is made through
+const CLIENT = { id: 'client' };
+const wagmi = { id: 'config', getClient: () => CLIENT } as unknown as Config;
 
 let waitForTransactionReceipt: ReturnType<typeof vi.fn>;
 let getBlockNumber: ReturnType<typeof vi.fn>;
@@ -27,7 +29,11 @@ beforeEach(() => {
 	vi.resetModules();
 	waitForTransactionReceipt = vi.fn();
 	getBlockNumber = vi.fn().mockResolvedValue(0n);
-	vi.doMock('@wagmi/core', () => ({ waitForTransactionReceipt, getBlockNumber }));
+	vi.doMock('viem/actions', async (importOriginal) => ({
+		...(await importOriginal<typeof import('viem/actions')>()),
+		waitForTransactionReceipt
+	}));
+	vi.doMock('@wagmi/core', () => ({ getBlockNumber }));
 });
 
 afterEach(() => {
@@ -35,17 +41,37 @@ afterEach(() => {
 });
 
 describe('awaitMined', () => {
-	it('waits for one confirmation of the hash on the config it is given', async () => {
+	it('waits for one confirmation of the hash, through the client of the config it is given, with no limit', async () => {
 		waitForTransactionReceipt.mockResolvedValue({ status: 'success' });
 		const { awaitMined } = await load();
 
 		const mined = await awaitMined(wagmi, HASH);
 
 		expect(waitForTransactionReceipt).toHaveBeenCalledWith(
-			wagmi,
-			expect.objectContaining({ hash: HASH, confirmations: 1 })
+			CLIENT,
+			expect.objectContaining({ hash: HASH, confirmations: 1, timeout: 0 })
 		);
+		// With no record of the transaction, viem is told of no nonce to look in
+		expect(waitForTransactionReceipt.mock.calls[0]![1]).not.toHaveProperty('replacement');
 		expect(mined).toEqual({ receipt: { status: 'success' }, replacement: null });
+	});
+
+	// viem looks for what took the transaction's place where the record says
+	it('tells the wait the sender and nonce of the record it is handed, and what the transaction was', async () => {
+		waitForTransactionReceipt.mockResolvedValue({ status: 'success' });
+		const { awaitMined } = await load();
+		const from = '0x1111111111111111111111111111111111111111' as const;
+		const to = '0x2222222222222222222222222222222222222222' as const;
+
+		await awaitMined(wagmi, HASH, { hash: HASH, from, nonce: 7, to, input: '0xabcd', value: 3n });
+
+		expect(waitForTransactionReceipt.mock.calls[0]![1].replacement).toEqual({
+			from,
+			nonce: 7,
+			to,
+			input: '0xabcd',
+			value: 3n
+		});
 	});
 
 	it('returns what replaced the transaction, with the receipt viem hands back', async () => {
@@ -90,6 +116,95 @@ describe('judgeReplacement', () => {
 		const { judgeReplacement } = await load();
 
 		expect(judgeReplacement({ reason, hash: REPLACEMENT })).toEqual({ kind: 'abandon', message });
+	});
+});
+
+// What the node a transaction was sent through says of it: the one source of
+// the sender and nonce a wait is pointed at
+describe('findSent', () => {
+	const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
+	const CONTRACT = '0x2222222222222222222222222222222222222222' as const;
+	const SENT = {
+		hash: HASH,
+		from: ACCOUNT,
+		nonce: 7,
+		to: CONTRACT,
+		input: '0xabcd' as const,
+		value: 3n
+	};
+
+	it('makes the record of what the node says of this very hash, and of nothing more', async () => {
+		const { findSent } = await load();
+		const lookUp = vi.fn().mockResolvedValue({ ...SENT, gas: 21_000n, blockNumber: null });
+
+		expect(await findSent(HASH, lookUp)).toEqual(SENT);
+		expect(lookUp.mock.calls).toEqual([[HASH]]);
+	});
+
+	it('takes a hash written in other case for the same transaction', async () => {
+		const { findSent } = await load();
+		const SHOUTED = `0x${'A'.repeat(64)}` as const;
+
+		const record = await findSent(ID, async () => ({ ...SENT, hash: SHOUTED }));
+
+		expect(record).toEqual({ ...SENT, hash: ID });
+	});
+
+	it('believes at once a node that says there is nowhere to ask', async () => {
+		vi.useFakeTimers();
+		const { findSent } = await load();
+		const lookUp = vi.fn().mockResolvedValue(null);
+
+		// No time passes: it is not asked again
+		expect(await findSent(HASH, lookUp)).toBeNull();
+		expect(lookUp).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		['fails', () => Promise.reject(new Error('The wallet does not say'))],
+		[
+			'throws as it is asked',
+			() => {
+				throw new Error('No wallet');
+			}
+		],
+		['answers with another transaction', async () => ({ ...SENT, hash: REPLACEMENT })],
+		['answers with a nonce that is no whole number', async () => ({ ...SENT, nonce: 7.5 })]
+	])(
+		'asks a node that %s four times, half a second apart, and then has no record',
+		async (_what, answer) => {
+			vi.useFakeTimers();
+			const { findSent } = await load();
+			const lookUp = vi.fn(answer as () => Promise<never>);
+			let record: unknown = 'not yet';
+
+			void findSent(HASH, lookUp).then((found) => (record = found));
+			await vi.advanceTimersByTimeAsync(0);
+			expect(lookUp).toHaveBeenCalledTimes(1);
+			await vi.advanceTimersByTimeAsync(499);
+			expect(lookUp).toHaveBeenCalledTimes(1);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(lookUp).toHaveBeenCalledTimes(2);
+			await vi.advanceTimersByTimeAsync(1_000);
+			expect(lookUp).toHaveBeenCalledTimes(4);
+			expect(record).toBeNull();
+
+			// And never a fifth time
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(lookUp).toHaveBeenCalledTimes(4);
+		}
+	);
+
+	it('takes the record from a later answer', async () => {
+		vi.useFakeTimers();
+		const { findSent } = await load();
+		const lookUp = vi.fn().mockRejectedValueOnce(new Error('Not yet')).mockResolvedValue(SENT);
+
+		const finding = findSent(HASH, lookUp);
+		await vi.advanceTimersByTimeAsync(500);
+
+		expect(await finding).toEqual(SENT);
+		expect(lookUp).toHaveBeenCalledTimes(2);
 	});
 });
 

@@ -20,6 +20,7 @@ const nextAccount = () => `0x${(++accounts).toString(16).padStart(40, '0')}` as 
 
 const readWaitingTransactionCount = vi.fn<(account: string) => Promise<number>>();
 vi.mock('#lib/internals/web3/index.js', () => ({
+	readSentTransaction: async () => null,
 	readWaitingTransactionCount: (account: string) => readWaitingTransactionCount(account)
 }));
 const invalidate = vi.fn<(...tags: [] | [readonly string[]]) => Promise<void>>();

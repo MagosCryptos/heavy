@@ -94,6 +94,10 @@ describe('Unstake LQTY Flow Integration', () => {
 		mockGetBytecode = vi.fn().mockResolvedValue('0x363d3d37363d34f0');
 		mockGraphqlRequest = vi.fn();
 
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+		}));
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			readContracts: mockReadContracts,
@@ -107,12 +111,11 @@ describe('Unstake LQTY Flow Integration', () => {
 			}),
 			getClient: vi.fn(),
 			getBytecode: mockGetBytecode,
-			estimateGas: vi.fn().mockResolvedValue(200_000n),
-			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+			estimateGas: vi.fn().mockResolvedValue(200_000n)
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: {},
+			wagmiConfig: { getClient: () => ({}) },
 			isPlainAccount: async () => true,
 			...placeholderContracts()
 		}));

@@ -6,6 +6,10 @@ const mockReadContract = vi.fn();
 const mockWriteContract = vi.fn();
 const mockWaitForTransactionReceipt = vi.fn();
 
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
+	waitForTransactionReceipt: (...args: unknown[]) => mockWaitForTransactionReceipt(...args)
+}));
 vi.mock('@wagmi/core', () => ({
 	readContract: (...args: unknown[]) => mockReadContract(...args),
 	writeContract: encodingWrite((...args: unknown[]) => mockWriteContract(...args)),
@@ -16,13 +20,12 @@ vi.mock('@wagmi/core', () => ({
 		number: 0n,
 		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 	}),
-	getClient: vi.fn(),
-	waitForTransactionReceipt: (...args: unknown[]) => mockWaitForTransactionReceipt(...args)
+	getClient: vi.fn()
 }));
 
 vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-	wagmiConfig: {},
+	wagmiConfig: { getClient: () => ({}) },
 	...placeholderContracts()
 }));
 

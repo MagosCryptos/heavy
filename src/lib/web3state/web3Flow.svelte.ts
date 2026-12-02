@@ -17,7 +17,7 @@ import { everyBlock } from './blockClock.js';
 import { chainMoved } from './calls.js';
 import { config } from './config.js';
 import { drop, invalidate, type Tag } from './invalidation.js';
-import type { Deferral } from './mining.js';
+import type { Deferral, SentTransaction } from './mining.js';
 import { Web3FlowStep, type Web3FlowStepOptions } from './web3FlowStep.svelte.js';
 import { Web3TermsMovedError } from './web3TermsMovedError.js';
 import { Web3Transaction } from './web3Transaction.svelte.js';
@@ -77,6 +77,11 @@ export interface Web3FlowSettings {
 	};
 	/** Whether `error` is a step's simulation reverting, so before the wallet was asked */
 	simulationReverted?: (error: unknown) => boolean;
+	/**
+	 * The transaction of `hash` as the node it was sent through holds it (the
+	 * wallet's own), handed to each step's `Web3Transaction` (`lookUpSent`)
+	 */
+	lookUpSent?: (hash: Hash) => Promise<SentTransaction | null | undefined>;
 }
 
 interface Web3FlowOptions {
@@ -201,7 +206,14 @@ export class Web3Flow {
 	 * Rejects with what building failed with (the flow is then spent).
 	 */
 	async build(): Promise<void> {
-		const { wagmi, deferralFor, waiting: waitingReads, describe, describeStart } = settings();
+		const {
+			wagmi,
+			deferralFor,
+			waiting: waitingReads,
+			describe,
+			describeStart,
+			lookUpSent
+		} = settings();
 		const { steps, invalidates, review } = this.#options;
 
 		this.status = 'building';
@@ -243,6 +255,7 @@ export class Web3Flow {
 						},
 						invalidates: options.invalidates ?? invalidates,
 						deferral,
+						lookUpSent,
 						// Its nonce is spent, reverted, replaced or not. A request's
 						// is whoever carries it out's
 						onMined: (receipt) => {

@@ -49,6 +49,10 @@ describe('flowContext — replaced transactions', () => {
 		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 		mockGetTransactionReceipt = vi.fn().mockRejectedValue(new Error('receipt not found'));
 
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: (...args: never[]) => mockWaitForTransactionReceipt(...args)
+		}));
 		vi.doMock('@wagmi/core', () => ({
 			getBlockNumber: async () => 1n,
 			getBlock: async () => ({
@@ -56,7 +60,6 @@ describe('flowContext — replaced transactions', () => {
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
 			getClient: () => undefined,
-			waitForTransactionReceipt: (...args: never[]) => mockWaitForTransactionReceipt(...args),
 			getTransactionReceipt: mockGetTransactionReceipt
 		}));
 
@@ -73,9 +76,10 @@ describe('flowContext — replaced transactions', () => {
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			noteMinedTransaction: vi.fn(),
-			wagmiConfig: {},
+			wagmiConfig: { getClient: () => ({}) },
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
+			readSentTransaction: async () => null,
 			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
 		}));
@@ -165,6 +169,10 @@ describe('flowContext — a wallet change must not lose a submitted hash', () =>
 		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 		mockGetTransactionReceipt = vi.fn().mockRejectedValue(new Error('receipt not found'));
 
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: (...args: never[]) => mockWaitForTransactionReceipt(...args)
+		}));
 		vi.doMock('@wagmi/core', () => ({
 			getBlockNumber: async () => 1n,
 			getBlock: async () => ({
@@ -172,7 +180,6 @@ describe('flowContext — a wallet change must not lose a submitted hash', () =>
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
 			getClient: () => undefined,
-			waitForTransactionReceipt: (...args: never[]) => mockWaitForTransactionReceipt(...args),
 			getTransactionReceipt: mockGetTransactionReceipt
 		}));
 
@@ -189,9 +196,10 @@ describe('flowContext — a wallet change must not lose a submitted hash', () =>
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			noteMinedTransaction: vi.fn(),
-			wagmiConfig: {},
+			wagmiConfig: { getClient: () => ({}) },
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
+			readSentTransaction: async () => null,
 			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
 		}));

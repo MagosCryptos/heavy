@@ -23,6 +23,10 @@ describe('Urgent Redemption Flow Integration', () => {
 		mockReadContracts = vi.fn();
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+		}));
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			readContracts: mockReadContracts,
@@ -34,13 +38,12 @@ describe('Urgent Redemption Flow Integration', () => {
 				number: 0n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
-			getClient: vi.fn(),
-			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+			getClient: vi.fn()
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-			wagmiConfig: {},
+			wagmiConfig: { getClient: () => ({}) },
 			...placeholderContracts()
 		}));
 	});

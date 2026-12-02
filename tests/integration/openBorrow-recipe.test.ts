@@ -35,6 +35,10 @@ describe('OpenBorrow Flow Integration', () => {
 		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 
 		// Mock wagmi
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: mockWaitForTransactionReceipt
+		}));
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			writeContract: encodingWrite(mockWriteContract),
@@ -45,14 +49,13 @@ describe('OpenBorrow Flow Integration', () => {
 				number: 0n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
-			getClient: vi.fn(),
-			waitForTransactionReceipt: mockWaitForTransactionReceipt
+			getClient: vi.fn()
 		}));
 
 		// Mock web3 module: placeholder addresses, the real ABIs
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-			wagmiConfig: {},
+			wagmiConfig: { getClient: () => ({}) },
 			...placeholderContracts()
 		}));
 	});
@@ -900,17 +903,20 @@ describe('OpenBorrow Flow Integration', () => {
 				mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 				mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 
+				vi.doMock('viem/actions', async (importOriginal) => ({
+					...(await importOriginal<typeof import('viem/actions')>()),
+					waitForTransactionReceipt: mockWaitForTransactionReceipt
+				}));
 				vi.doMock('@wagmi/core', () => ({
 					readContract: mockReadContract,
 					writeContract: encodingWrite(mockWriteContract),
 					// sendChecked simulates every write first; these pass it through
 					simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
-					getBlockNumber: vi.fn().mockResolvedValue(0n),
-					waitForTransactionReceipt: mockWaitForTransactionReceipt
+					getBlockNumber: vi.fn().mockResolvedValue(0n)
 				}));
 
 				vi.doMock('#lib/internals/web3/index.js', () => ({
-					wagmiConfig: {},
+					wagmiConfig: { getClient: () => ({}) },
 					...placeholderContracts()
 				}));
 

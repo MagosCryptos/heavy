@@ -24,6 +24,10 @@ describe('Redeem BOLD Flow Integration', () => {
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 		mockSimulateContract = vi.fn();
 
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+		}));
 		vi.doMock('@wagmi/core', () => ({
 			getBlockNumber: async () => 1n,
 			getBlock: async () => ({
@@ -33,13 +37,12 @@ describe('Redeem BOLD Flow Integration', () => {
 			getClient: () => undefined,
 			readContract: mockReadContract,
 			writeContract: encodingWrite(mockWriteContract),
-			simulateContract: mockSimulateContract,
-			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+			simulateContract: mockSimulateContract
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-			wagmiConfig: {},
+			wagmiConfig: { getClient: () => ({}) },
 			...placeholderContracts()
 		}));
 	});

@@ -47,6 +47,10 @@ describe('trove ownership', () => {
 
 		mockReadContract = vi.fn();
 
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: vi.fn()
+		}));
 		vi.doMock('@wagmi/core', () => ({
 			getBlockNumber: async () => 1n,
 			getBlock: async () => ({
@@ -55,13 +59,12 @@ describe('trove ownership', () => {
 			}),
 			getClient: () => undefined,
 			readContract: mockReadContract,
-			writeContract: vi.fn(),
-			waitForTransactionReceipt: vi.fn()
+			writeContract: vi.fn()
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-			wagmiConfig: {},
+			wagmiConfig: { getClient: () => ({}) },
 			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
 				address: `0x${contractName}${branchId}` as `0x${string}`,
 				abi: []

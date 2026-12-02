@@ -25,17 +25,21 @@ const mocks = vi.hoisted(() => ({
 }));
 const waitForSafe = vi.fn(mocks.waitForSafe);
 
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
+	waitForTransactionReceipt: mocks.waitForReceipt
+}));
 vi.mock('@wagmi/core', () => ({
-	waitForTransactionReceipt: mocks.waitForReceipt,
 	getTransactionReceipt: vi.fn(),
 	simulateContract: (...args: unknown[]) => mocks.simulate(...args),
 	writeContract: vi.fn(),
 	getBlockNumber: vi.fn().mockResolvedValue(0n)
 }));
 vi.mock('#lib/internals/web3/index.js', () => ({
-	wagmiConfig: {},
+	wagmiConfig: { getClient: () => ({}) },
 	waitForSafeTransaction: (...args: Parameters<typeof mocks.waitForSafe>) => waitForSafe(...args),
 	isSafeAccount: async () => mocks.safe,
+	readSentTransaction: async () => null,
 	readWaitingTransactionCount: async () => mocks.waiting,
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 }));

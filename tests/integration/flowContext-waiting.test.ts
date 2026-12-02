@@ -78,6 +78,12 @@ describe('flowContext with transactions waiting to be mined', () => {
 		recheck = null;
 		stopRechecking = vi.fn();
 
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: vi
+				.fn()
+				.mockResolvedValue({ status: 'success', from: SENDER, transactionHash: TX_HASH })
+		}));
 		vi.doMock('@wagmi/core', () => ({
 			getBlockNumber: async () => 1n,
 			getBlock: async () => ({
@@ -85,16 +91,14 @@ describe('flowContext with transactions waiting to be mined', () => {
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
 			getClient: () => undefined,
-			waitForTransactionReceipt: vi
-				.fn()
-				.mockResolvedValue({ status: 'success', from: SENDER, transactionHash: TX_HASH }),
 			getTransactionReceipt: vi.fn()
 		}));
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			noteMinedTransaction,
-			wagmiConfig: {},
+			wagmiConfig: { getClient: () => ({}) },
 			waitForSafeTransaction,
 			isSafeAccount,
+			readSentTransaction: async () => null,
 			readWaitingTransactionCount
 		}));
 		vi.doMock(
