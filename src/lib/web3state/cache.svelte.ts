@@ -193,7 +193,7 @@ export class Entry<T> {
 	/** How many times it has changed hands: a read settled, or it was emptied */
 	settles = $state.raw(0);
 	/** The count of invalidations and drops when the read of `value` began: lower than the count at the latest that concerns it, the value is from before */
-	asOf = 0;
+	changesSeen = 0;
 	/**
 	 * The block the read of `value` asked the chain at as it began (its
 	 * number and its hash), which whatever it asked later was asked at too,
@@ -262,14 +262,14 @@ export class Entry<T> {
 	}
 
 	/**
-	 * Holds `value` as what a read that began at `asOf` (a count of
+	 * Holds `value` as what a read that began at `changesSeen` (a count of
 	 * invalidations and drops), and asked the chain at `block` if it asked it
 	 * at all, has just brought. An entry that holds a value is the
 	 * cache's to keep, whether or not a value names its key
 	 */
-	put(value: T, asOf: number, block: Block | null = null) {
+	put(value: T, changesSeen: number, block: Block | null = null) {
 		this.value = value;
-		this.asOf = asOf;
+		this.changesSeen = changesSeen;
 		this.block = block;
 		this.updatedAt = Date.now();
 		this.failure = null;

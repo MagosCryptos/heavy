@@ -35,7 +35,7 @@ No library covers the layer, and the earlier survey's verdict stands. What chang
 - **Seeing one transaction through has Pulsar; a flow has LI.FI.** Both are narrower than they looked in the survey.
 - **Nobody tests a cache against a model.** Not TanStack, RTK Query, Apollo, SWR or Pinia Colada.
 
-The round also found **five gaps in our own layer**, listed under "What this says about our layer" with the options for each. The third was decided and closed the same day.
+The round also found **five gaps in our own layer**, listed under "What this says about our layer" with the options for each. The third and the fifth were decided and closed the same day.
 
 ## The short-list
 
@@ -245,7 +245,7 @@ Nobody holds a sequence while the account has transactions pending. Arbitrum's d
 `consistency-stamps/FINDINGS.md` holds the survey: what each system calls the position, how a read says "exactly here" and "at least this new", and what the client is told when history is rewritten. What bears on our layer:
 
 - **"As of" and "at least this new" are two different operations everywhere both exist.** Datomic in one sentence (DOCS): "sync ensures (by maybe waiting) that you have up to some time point t. as-of ensures (by maybe filtering) that you have not more than some time point t." The same pair: XTDB `SNAPSHOT_TOKEN` and `AWAIT_TOKEN`, MongoDB `atClusterTime` and `afterClusterTime`, Spanner `readTimestamp` and `minReadTimestamp`.
-- **"As of" is taken for the upper bound** (Datomic, XTDB, SQL:2011). Our counter is named `asOf` and is used to order a read against a write, which is neither.
+- **"As of" is taken for the upper bound** (Datomic, XTDB, SQL:2011). Our counter was named `asOf` and orders a read against a write, which is neither; it was renamed for that (the fifth gap below).
 - **The lower bound has no shared word**: `sync`, `await`, `after`, `min`, "barrier", "observed", and on chains `minContextSlot`, `number_gte`, `fastForward`.
 - **A counter of the client's own writes, with no server position, is Relay's `epoch`**: an operation is stale when it was last written at or before the invalidation epoch. It is the one analog of our invalidation counter.
 - **Who waits when a replica is behind.** The server, in MongoDB, Postgres 19, XTDB, Datomic, Spanner. The client library, in Cosmos DB's SDK and in **etcd's `ordering` wrapper**, which keeps the highest revision seen, reissues an older answer on another endpoint and gives up after five rounds. Our retry on "header not found" is of the second kind, and etcd with serializable reads is the system in the situation most like ours: a total counter, uneven members behind one client, exact reads by revision.
@@ -298,7 +298,7 @@ A node or proxy that ignores the block parameter answers at its own head, and th
 
 ### 5. The counter's name says the opposite
 
-`asOf` is the word for "not newer than this point" in Datomic, XTDB and SQL. Our `asOf` holds a count of invalidations and decides whether a read began after the latest write. The one analog of such a counter calls it an epoch (Relay). This is a naming question for the list parked in `open-work.md`; the table of words in use is in `consistency-stamps/FINDINGS.md`.
+**Decided 2026-12-02: the name goes, since our use of it is not what "as of" means. Done the same day.** `asOf` is the word for "not newer than this point" in Datomic, XTDB and SQL. Our field held a count of invalidations and drops, taken as the read of a value began, and decides whether that read began after the latest write. It is now `changesSeen` (the entry's field, internal to the layer; the name is a placeholder until you pick one). The one analog of such a counter calls it an epoch (Relay); the table of words in use is in `consistency-stamps/FINDINGS.md`.
 
 ## What others have that the layer could take
 

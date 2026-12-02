@@ -550,7 +550,9 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 		if (entry.failure) return false;
 		const freshFor = this.#options.freshFor ?? this.#every ?? 0;
 		return (
-			entry.updatedAt > 0 && Date.now() - entry.updatedAt < freshFor && entry.asOf >= this.#since
+			entry.updatedAt > 0 &&
+			Date.now() - entry.updatedAt < freshFor &&
+			entry.changesSeen >= this.#since
 		);
 	}
 
@@ -565,7 +567,9 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 	// came while nothing showed it, when it is registered for none
 	#droppedTerms(entry: Entry<T>): boolean {
 		const { droppedBy } = this.#options;
-		return droppedBy !== undefined && entry.updatedAt > 0 && entry.asOf < dropCount(droppedBy);
+		return (
+			droppedBy !== undefined && entry.updatedAt > 0 && entry.changesSeen < dropCount(droppedBy)
+		);
 	}
 }
 
