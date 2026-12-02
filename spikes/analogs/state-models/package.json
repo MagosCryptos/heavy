@@ -1,0 +1,26 @@
+{
+	"name": "analogs-state-models",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"probes": "for f in probe-*.mjs; do bun \"$f\" || exit 1; echo; done"
+	},
+	"dependencies": {
+		"@angular/core": "22.3.2",
+		"@apollo/client": "4.3.8",
+		"@farfetched/core": "0.15.0",
+		"@nanostores/query": "0.3.4",
+		"@pinia/colada": "2.0.0",
+		"@reduxjs/toolkit": "2.16.0",
+		"@sveltejs/kit": "3.4.0",
+		"effector": "23.5.2",
+		"graphql": "17.1.0",
+		"nanostores": "1.5.5",
+		"pinia": "4.1.0",
+		"rxjs": "7.8.2",
+		"solid-js": "2.0.4",
+		"solid-js-v1": "npm:solid-js@1.9.20",
+		"svelte": "5.59.1",
+		"vue": "3.5.46"
+	}
+}

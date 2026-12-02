@@ -1,0 +1,452 @@
+$ bun run-all.mjs
+
+PROBE p01-invalidate-inflight
+
+-- A. observed, holds data, a refetch is in flight; then invalidateQueries() (defaults)
+[queryFn reads the signal] before: calls=2 data=v1 status=success fetchStatus=fetching isInvalidated=false
+  after invalidateQueries: calls=3 (call 2 aborted=true) data=v1 status=success fetchStatus=fetching isInvalidated=true
+  call 2 (pre-invalidation) resolves late: data=v1 status=success fetchStatus=fetching isInvalidated=true
+  call 3 resolves: data=NEW-from-call-3 status=success fetchStatus=idle isInvalidated=false
+[queryFn ignores the signal] before: calls=2 data=v1 status=success fetchStatus=fetching isInvalidated=false
+  after invalidateQueries: calls=3 (call 2 aborted=false) data=v1 status=success fetchStatus=fetching isInvalidated=true
+  call 2 (pre-invalidation) resolves late: data=v1 status=success fetchStatus=fetching isInvalidated=true
+  call 3 resolves: data=NEW-from-call-3 status=success fetchStatus=idle isInvalidated=false
+[order swapped: call 3 lands first, then call 2] data=NEW-from-call-3 status=success fetchStatus=idle isInvalidated=false
+
+-- B. observed, NO data yet (first fetch in flight); then invalidateQueries() (defaults)
+[staleTime 60000] before: calls=1 data=undefined status=pending fetchStatus=fetching isInvalidated=false
+  after invalidateQueries: calls=1 (call 1 aborted=false) data=undefined status=pending fetchStatus=fetching isInvalidated=true
+  call 1 (pre-invalidation) resolves: calls=1 data=OLD-from-call-1 status=success fetchStatus=idle isInvalidated=false
+  the promise invalidateQueries returned has settled=true (on the read that began before it)
+  observer shows data=OLD-from-call-1 isStale=false isFetching=false
+  30 s later: calls=1 (no refetch followed)
+[staleTime 0] before: calls=1 data=undefined status=pending fetchStatus=fetching isInvalidated=false
+  after invalidateQueries: calls=1 (call 1 aborted=false) data=undefined status=pending fetchStatus=fetching isInvalidated=true
+  call 1 (pre-invalidation) resolves: calls=1 data=OLD-from-call-1 status=success fetchStatus=idle isInvalidated=false
+  the promise invalidateQueries returned has settled=true (on the read that began before it)
+  observer shows data=OLD-from-call-1 isStale=true isFetching=false
+  30 s later: calls=1 (no refetch followed)
+
+-- C. unobserved query with a fetch in flight; then invalidateQueries()
+[has data, refetchType default] before: calls=1 data=v1 status=success fetchStatus=fetching isInvalidated=false
+  after invalidateQueries: calls=1 data=v1 status=success fetchStatus=fetching isInvalidated=true
+  call 1 (pre-invalidation) resolves: data=OLD-from-call-1 status=success fetchStatus=idle isInvalidated=false
+  an observer mounts (staleTime 60 s): calls=1 data=OLD-from-call-1 isStale=false isFetching=false
+[has data, refetchType 'all'] after invalidateQueries: calls=2 data=v1 status=success fetchStatus=fetching isInvalidated=true
+  call 1 (pre-invalidation) resolves: data=v1 status=success fetchStatus=fetching isInvalidated=true
+  call 2 resolves: data=NEW-from-call-2 status=success fetchStatus=idle isInvalidated=false
+[no data, first fetch in flight, refetchType 'all'] after invalidateQueries: calls=1 data=undefined status=pending fetchStatus=fetching isInvalidated=true
+  call 1 (pre-invalidation) resolves: calls=1 data=OLD-from-call-1 status=success fetchStatus=idle isInvalidated=false
+[observer left mid-fetch, signal not read] calls=2 data=v1 status=success fetchStatus=fetching isInvalidated=false
+  invalidateQueries, then call 2 (pre-invalidation) resolves: data=OLD-from-call-2 status=success fetchStatus=idle isInvalidated=false
+[observer left mid-fetch, signal read] call 2 aborted=true data=v1 status=success fetchStatus=idle isInvalidated=false
+
+-- D. what decides: each trigger, with a fetch (call 2) already in flight on an observed query that holds data
+invalidateQueries()                                  -> CANCELS call 2 and starts call 3; call 2 aborted=true
+invalidateQueries({}, { cancelRefetch: false })      -> JOINS call 2 (no new call); call 2 aborted=false
+invalidateQueries({ refetchType: 'none' })           -> JOINS call 2 (no new call); call 2 aborted=false
+refetchQueries()                                     -> CANCELS call 2 and starts call 3; call 2 aborted=true
+refetchQueries({}, { cancelRefetch: false })         -> JOINS call 2 (no new call); call 2 aborted=false
+observer.refetch()                                   -> CANCELS call 2 and starts call 3; call 2 aborted=true
+observer.refetch({ cancelRefetch: false })           -> JOINS call 2 (no new call); call 2 aborted=false
+refetchInterval tick (10 s)                          -> JOINS call 2 (no new call); call 2 aborted=false
+window refocus (staleTime 0)                         -> JOINS call 2 (no new call); call 2 aborted=false
+reconnect (staleTime 0)                              -> JOINS call 2 (no new call); call 2 aborted=false
+a second observer mounts (staleTime 0)               -> JOINS call 2 (no new call); call 2 aborted=false
+a second observer mounts (refetchOnMount 'always')   -> JOINS call 2 (no new call); call 2 aborted=false
+client.fetchQuery({ staleTime: 0 })                  -> JOINS call 2 (no new call); call 2 aborted=false
+client.query({ staleTime: 0 })                       -> JOINS call 2 (no new call); call 2 aborted=false
+
+-- E. paths by which data fetched BEFORE invalidateQueries is held as not-invalidated AFTER it
+[E1 refetchType 'none'] after invalidate: calls=2 data=v1 status=success fetchStatus=fetching isInvalidated=true
+  call 2 (pre-invalidation) resolves: data=OLD-from-call-2 status=success fetchStatus=idle isInvalidated=false | observer isStale=false
+[E2 cancelRefetch: false] call 2 (pre-invalidation) resolves: calls=2 data=OLD-from-call-2 status=success fetchStatus=idle isInvalidated=false | observer isStale=false
+[E3 observer with enabled: false] after invalidate: calls=1 data=v1 status=success fetchStatus=fetching isInvalidated=true
+  call 1 (pre-invalidation) resolves: data=OLD-from-call-1 status=success fetchStatus=idle isInvalidated=false
+[E4 staleTime: 'static'] after invalidate: calls=1 data=v1 status=success fetchStatus=fetching isInvalidated=true
+(B above is E5: first fetch in flight on an observed query; C is E6: unobserved, default refetchType)
+
+-- F. invalidation while offline / paused
+[F1 idle, then offline, then invalidate] calls=1 data=v1 status=success fetchStatus=paused isInvalidated=true
+  back online: calls=2 (call 2 began after the invalidation) data=v1 status=success fetchStatus=fetching isInvalidated=true
+  call 2 resolves: data=NEW-from-call-2 status=success fetchStatus=idle isInvalidated=false
+[F2 fetch in flight, then offline] data=v1 status=success fetchStatus=fetching isInvalidated=false (an in-flight attempt is not paused)
+  invalidate while offline: calls=2 data=v1 status=success fetchStatus=paused isInvalidated=true
+  call 2 (pre-invalidation) resolves while offline: data=v1 status=success fetchStatus=paused isInvalidated=true
+  back online: calls=3 data=v1 status=success fetchStatus=fetching isInvalidated=true
+[F3 retry paused offline] calls=2 data=v1 status=success fetchStatus=paused isInvalidated=false
+  invalidate, then online: calls=3 data=v1 status=success fetchStatus=fetching isInvalidated=true (call 3 began after the invalidation)
+
+PROBE p02-observers-timers
+
+-- A. what starts and stops fetching
+observer constructed, nobody subscribed, 30 s: calls=0; query in cache=true
+first subscribe: calls=1
+interval tick after 10 s: calls=2
+unsubscribed, 60 s later: calls=2 (the interval left with the observer)
+
+-- B. an unobserved query on invalidation, and on the next mount
+invalidated while unobserved: calls=1 isInvalidated=true
+an observer mounts 5 s later (staleTime 60 s): calls=2 data=v1 isStale=true isFetching=true
+
+-- C. gcTime
+observed for 10 min: in cache=true
+unobserved for 5 min less 1 ms: in cache=true
+unobserved for 5 min (default gcTime): in cache=false
+gcTime 0, observer left: in cache=false
+
+-- D. refetchInterval and a hidden tab (focusManager.setFocused(false) stands for visibilityState hidden)
+refetchIntervalInBackground=false: fetches d#1@0s d#2@10s d#3@45s | of them while hidden (10-45 s): 0 | timers still scheduled while hidden: 3
+refetchIntervalInBackground=true: fetches d#1@0s d#2@10s d#3@20s d#4@30s d#5@40s d#6@45s | of them while hidden (10-45 s): 3 | timers still scheduled while hidden: 4
+
+-- E. is there one clock? two observed queries, 12 s interval each, the second mounted 5 s after the first
+fetch starts: A#1@0s B#1@5s A#2@12s B#2@17s A#3@24s B#3@29s A#4@36s B#4@41s
+interval 10 s, each fetch takes 3 s: slow#1@0s slow#2@13s slow#3@26s slow#4@39s slow#5@52s (the interval restarts on every state change of the query)
+two observers of one query, intervals 10 s and 4 s: shared#1@0s shared#2@4s shared#3@8s shared#4@12s shared#5@16s shared#6@20s
+
+-- F. the paused fetch status (onlineManager)
+mounted offline: calls=0 status=pending fetchStatus=paused isPaused=true isLoading=false
+online: calls=1 status=pending fetchStatus=fetching
+networkMode 'always', offline: calls=1 fetchStatus=fetching
+
+-- G. a retry in a hidden tab
+first attempt failed while hidden, 60 s: calls=1 status=pending fetchStatus=paused failureCount=1
+visible again: calls=2 fetchStatus=fetching
+
+-- H. window focus refetch
+hidden 10 s, visible (data 10 s old, staleTime 30 s): calls=1
+hidden 30 s more, visible (data 40 s old): calls=2
+same on a client whose mount() was never called (staleTime 0): calls=1
+
+t=1321.0s end
+
+PROBE p03-stale
+
+-- A. isStale over time
+default staleTime (0), right after the fetch: isStale=true
+staleTime 30 s, right after the fetch: isStale=false
+  29.999 s later: isStale=false
+  30.001 s later: isStale=true calls=1 (turning stale starts no fetch)
+
+-- B. a second observer mounts: refetchOnMount against the age of the data
+staleTime 0 (default), refetchOnMount default              -> refetch on mount: true (isStale=true, data shown at once=v1)
+staleTime 30 s, data 10 s old                              -> refetch on mount: false (isStale=false, data shown at once=v1)
+staleTime 30 s, data 31 s old                              -> refetch on mount: true (isStale=true, data shown at once=v1)
+staleTime 30 s, data 31 s old, refetchOnMount false        -> refetch on mount: false (isStale=true, data shown at once=v1)
+staleTime 30 s, data 10 s old, refetchOnMount 'always'     -> refetch on mount: true (isStale=false, data shown at once=v1)
+staleTime Infinity, data 1 h old                           -> refetch on mount: false (isStale=false, data shown at once=v1)
+staleTime 'static', data 1 h old, refetchOnMount 'always'  -> refetch on mount: false (isStale=false, data shown at once=v1)
+
+-- C. invalidateQueries against staleTime Infinity and 'static' (observed)
+staleTime Infinity: refetched=true isInvalidated=true observer isStale=true isFetching=true
+staleTime static: refetched=false isInvalidated=true observer isStale=false isFetching=false
+  refetchQueries(): refetched=false
+  observer.refetch(): refetched=true
+  resetQueries(): calls=3 data=undefined
+
+-- D. unobserved, staleTime 'static' on the observer that left; then invalidate and mount again
+invalidated while unobserved: isInvalidated=true calls=1
+mounts again with 'static': calls=1 isStale=false
+mounts again with Infinity: calls=2 isStale=true
+
+-- E. imperative reads against staleTime
+client.query({ staleTime: 30 s }) on fresh data: returned v1, calls=1
+after invalidateQueries, client.query({ staleTime: Infinity }): calls=2 (an invalidated query is stale whatever the staleTime)
+  it resolves with v2
+after invalidateQueries, client.query({ staleTime: 'static' }): returned v2, calls=2 ('static' reads what is held even when invalidated)
+
+PROBE p04-retry
+
+-- A. default retry: a first load that always fails
+after attempt 1 fails:   status=pending fetchStatus=fetching data=undefined error=null isStale=true isPlaceholderData=false failureCount=1
+after attempt 2 fails:   status=pending fetchStatus=fetching data=undefined error=null isStale=true isPlaceholderData=false failureCount=2
+after attempt 3 fails:   status=pending fetchStatus=fetching data=undefined error=null isStale=true isPlaceholderData=false failureCount=3
+after attempt 4 fails:   status=error fetchStatus=idle data=undefined error=Error(boom) isStale=true isPlaceholderData=false failureCount=4
+attempts began at (s): 0, 1, 3, 7
+30 min later, still observed, no interval: attempts=4 (nothing retries once the retries are used up)
+
+-- B. the backoff and its cap: retry: 8
+attempts began at (s): 0, 1, 3, 7, 15, 31, 61, 91, 121
+gaps between attempts (s): 1, 2, 4, 8, 16, 30, 30, 30
+
+-- C. a background refetch that fails: what data and error hold
+loaded:                  status=success fetchStatus=idle data=ok@1 error=null isStale=false isPlaceholderData=false failureCount=0
+refetch, attempt 1 fails: status=success fetchStatus=fetching data=ok@1 error=null isStale=false isPlaceholderData=false failureCount=1
+attempt 3 has failed:    status=success fetchStatus=fetching data=ok@1 error=null isStale=false isPlaceholderData=false failureCount=3
+retries used up:         status=error fetchStatus=idle data=ok@1 error=Error(boom) isStale=true isPlaceholderData=false failureCount=4
+  isRefetchError=true isLoadingError=false dataUpdatedAt<errorUpdatedAt=true
+30 min later: attempts=5
+a later refetch succeeds: status=success fetchStatus=idle data=ok@6 error=null isStale=false isPlaceholderData=false failureCount=0
+
+-- D. the same failure on a query with a refetchInterval of 12 s
+attempts began at (s): 0, 1, 3, 7, 19, 20, 22, 26, 38, 39, 41, 45, 57, 58, 60
+  (a tick during the retries joins the running fetch; after the error the interval starts the next fetch, with its own 3 retries)
+
+-- E. imperative reads do not retry by default
+client.query(): rejected boom, attempts=1
+
+-- F. an error observer mounts on: retryOnMount
+query in error, a new observer mounts with retryOnMount=true: attempts=2
+query in error, a new observer mounts with retryOnMount=false: attempts=1
+
+PROBE p05-keychange
+
+-- A. key change, no placeholderData
+same tick after setOptions(key 2): status=pending fetchStatus=fetching data=undefined error=null isStale=true isPlaceholderData=false failureCount=0 | calls=2
+key 2 lands:                      status=success fetchStatus=idle data=quote-for-2 error=null isStale=false isPlaceholderData=false failureCount=0
+back to key 1 (cached, fresh):    status=success fetchStatus=idle data=quote-for-1 error=null isStale=false isPlaceholderData=false failureCount=0 | calls=2
+  both keys in the cache: true true
+
+-- B. key change with placeholderData: keepPreviousData
+same tick after setOptions(key 2): status=success fetchStatus=fetching data=quote-for-1 error=null isStale=true isPlaceholderData=true failureCount=0
+  isFetching=true isLoading=false isRefetching=true isPending=false dataUpdatedAt=0
+key 3 before key 2 landed:        status=success fetchStatus=fetching data=quote-for-1 error=null isStale=true isPlaceholderData=true failureCount=0 | call 2 aborted=true
+key 3, attempt 1 failed:          status=success fetchStatus=fetching data=quote-for-1 error=null isStale=true isPlaceholderData=true failureCount=1
+key 3 fails (retries used up):    status=error fetchStatus=idle data=undefined error=Error(boom) isStale=true isPlaceholderData=false failureCount=4
+
+-- C. the fetch for the key that was left
+key 2 left while fetching (signal read): call 2 aborted=true; query 2 state=idle
+key a left while fetching (signal not read): its result is still cached: late-a; the observer shows undefined
+
+-- D. typing: five keys 100 ms apart
+fetches started for the five keys: 5 (one per key: nothing waits for typing to stop)
+
+PROBE p06-drop
+
+-- A. resetQueries on an observed query
+same tick: status=pending fetchStatus=fetching data=undefined error=null isStale=true isPlaceholderData=false failureCount=0 | calls=2
+new read lands: status=success fetchStatus=idle data=terms-2 error=null isStale=false isPlaceholderData=false failureCount=0
+what the listener was told, in order: pending/idle/undefined -> pending/fetching/undefined -> success/idle/terms-2
+with a fetch in flight: call 2 aborted=true, calls=3
+  call 2 resolves late: status=pending fetchStatus=fetching data=undefined error=null isStale=true isPlaceholderData=false failureCount=0
+with initialData (the query started with it, so no first fetch ran: calls=0)
+  same tick after resetQueries: status=success fetchStatus=fetching data=initial error=null isStale=false isPlaceholderData=false failureCount=0 (back to initialData, not to nothing)
+
+-- B. resetQueries on an unobserved query
+data=undefined status=pending fetchStatus=idle calls=1 (emptied, read when next observed)
+
+-- C. removeQueries on an observed query
+same tick: in cache=false | observer still shows status=success fetchStatus=idle data=terms-1 error=null isStale=false isPlaceholderData=false failureCount=0
+  listener told: nothing; calls=1
+  at the observer's next interval tick: calls=2 status=pending fetchStatus=fetching data=undefined error=null isStale=true isPlaceholderData=false failureCount=0
+
+-- D. setQueryData(key, undefined)
+returned undefined; observer shows status=success fetchStatus=idle data=terms-1 error=null isStale=false isPlaceholderData=false failureCount=0 (a no-op)
+
+-- E. a drop that is not a transaction: predicate over many queries
+resetQueries({ predicate: meta.tags has 'quotes' }): quote=undefined balance=bal calls=3
+
+PROBE p07-sharing
+
+-- A. replaceEqualDeep(previous, next) called directly: is `previous` handed back?
+flat object of bigints, equal                        -> previous kept (identity held)
+nested objects and arrays of bigints, equal          -> previous kept (identity held)
+bigint beyond 2^64, equal                            -> previous kept (identity held)
+Map with equal entries                               -> next returned (new identity)
+Set with equal members                               -> next returned (new identity)
+Date with equal time                                 -> next returned (new identity)
+class instance with equal fields                     -> next returned (new identity)
+plain object holding an equal Date                   -> next returned (new identity)
+plain object holding an equal Map                    -> next returned (new identity)
+object with an undefined field vs the field missing  -> next returned (new identity)
+Uint8Array with equal bytes                          -> next returned (new identity)
+
+-- B. partial sharing: one branch changed
+root kept=false | unchanged branch kept=true | changed branch kept=false
+
+-- C. through a query: a refetch that brings an equal value
+data identity kept=true | dataUpdatedAt moved=true | listener calls for the refetch=2
+query-core complaints on console.error: 0
+
+-- D. structuralSharing: false, and a custom function
+structuralSharing false: data identity kept=false
+structuralSharing: (previous, next) => ... with a Map comparison: data identity kept=true
+
+-- E. a bigint in a query key (R1)
+hashKey(['trove', 7n]) throws: JSON.stringify cannot serialize BigInt.
+new QueryObserver with a bigint in the key throws: JSON.stringify cannot serialize BigInt.
+with a queryKeyHashFn that writes bigints as text: queryHash=["trove",{"id":"7n"}]
+hashKey sorts object keys: true
+a function in a key hashes to null: hashKey(['k', f1]) = ["k",null]; two different functions give one hash: true
+
+PROBE p08-dependent-imperative
+
+-- A. a query whose arguments come from another query
+[enabled] before the account lands: balance calls=0 | status=pending fetchStatus=idle data=undefined error=null isStale=false isPlaceholderData=false failureCount=0 isEnabled=false isLoading=false isPending=true
+  the account lands: balance calls=1 | status=pending fetchStatus=fetching data=undefined error=null isStale=true isPlaceholderData=false failureCount=0
+[skipToken] before the account lands: balance calls=0 | status=pending fetchStatus=idle data=undefined error=null isStale=false isPlaceholderData=false failureCount=0 isEnabled=false isLoading=false isPending=true
+  the account lands: balance calls=1 | status=pending fetchStatus=fetching data=undefined error=null isStale=true isPlaceholderData=false failureCount=0
+enabled: false ignores invalidateQueries and refetchQueries: calls=0
+  but observer.refetch() fetches: calls=1
+  observer.refetch() with skipToken: status=error error=Missing queryFn: '["y"]'
+
+-- B. which imperative methods the pinned version has
+typeof queryClient.query = function
+typeof queryClient.infiniteQuery = function
+typeof queryClient.fetchQuery = function
+typeof queryClient.prefetchQuery = function
+typeof queryClient.ensureQueryData = function
+typeof queryClient.fetchInfiniteQuery = function
+@tanstack/query-core version 5.108.4; exports skipToken=symbol
+
+-- C. imperative reads against what the cache holds (staleTime is the knob)
+query({})  (staleTime 0)                                       -> began a read: true; resolves with read-now
+query({ staleTime: 60 s })                                     -> began a read: false; resolves with held
+query({ staleTime: 'static' })                                 -> began a read: false; resolves with held
+fetchQuery({})  (deprecated)                                   -> began a read: true; resolves with read-now
+ensureQueryData({})  (deprecated)                              -> began a read: false; resolves with held
+ensureQueryData({ revalidateIfStale: true })  (deprecated)     -> began a read: true; resolves with held
+prefetchQuery({})  (deprecated)                                -> began a read: true; resolves with undefined
+query({ staleTime: 'static' }) with nothing held                  -> began a read: true; resolves with first
+
+-- D. "wait for the value as it is now": an imperative read while a read is already in flight
+query({ staleTime: 0 }) during call 2: calls=2 (it joins the read that began earlier)
+  it resolves with from-the-earlier-read
+refetchQueries() during a read: calls 3 -> 4 (the earlier read is cancelled, a new one begins)
+  it resolves with nothing (Promise<void>); the value is then read from the cache: read-anew
+
+-- E. imperative reads make no observer
+after client.query(): observers=0 gcTime=300000 ms (kept, unobserved, until collected)
+
+PROBE p09-situations
+
+(1) nothing asked for  [enabled: false / skipToken, observed]
+     status=pending fetchStatus=idle data=undefined error=null
+     isPlaceholderData=false isStale=false isFetching=false isLoading=false isRefetching=false
+     isLoadingError=false isRefetchError=false isPaused=false isEnabled=false
+     dataUpdatedAt=0 errorUpdatedAt=0 failureCount=0 failureReason=null
+     note: calls=0
+
+(2) asked for, never read, nobody watches  [observer made, never subscribed]
+     status=pending fetchStatus=idle data=undefined error=null
+     isPlaceholderData=false isStale=true isFetching=false isLoading=false isRefetching=false
+     isLoadingError=false isRefetchError=false isPaused=false isEnabled=true
+     dataUpdatedAt=0 errorUpdatedAt=0 failureCount=0 failureReason=null
+     note: calls=0; same fields as (1) except isEnabled and isStale
+
+(3) first read running
+     status=pending fetchStatus=fetching data=undefined error=null
+     isPlaceholderData=false isStale=true isFetching=true isLoading=true isRefetching=false
+     isLoadingError=false isRefetchError=false isPaused=false isEnabled=true
+     dataUpdatedAt=0 errorUpdatedAt=0 failureCount=0 failureReason=null
+
+(4) waiting for typing to stop
+     not producible: query-core has no debounce (p05-keychange D: one fetch per key)
+
+(5a) a value, no read running, within staleTime
+     status=success fetchStatus=idle data=v1 error=null
+     isPlaceholderData=false isStale=false isFetching=false isLoading=false isRefetching=false
+     isLoadingError=false isRefetchError=false isPaused=false isEnabled=true
+     dataUpdatedAt=set errorUpdatedAt=0 failureCount=0 failureReason=null
+
+(5b) a value, no read running, older than staleTime
+     status=success fetchStatus=idle data=v1 error=null
+     isPlaceholderData=false isStale=true isFetching=false isLoading=false isRefetching=false
+     isLoadingError=false isRefetchError=false isPaused=false isEnabled=true
+     dataUpdatedAt=set errorUpdatedAt=0 failureCount=0 failureReason=null
+     note: isStale is the only field that moved
+
+(5c) a value, no read running, invalidated since (refetchType 'none')
+     status=success fetchStatus=idle data=v1 error=null
+     isPlaceholderData=false isStale=true isFetching=false isLoading=false isRefetching=false
+     isLoadingError=false isRefetchError=false isPaused=false isEnabled=true
+     dataUpdatedAt=set errorUpdatedAt=0 failureCount=0 failureReason=null
+     note: the reason is only on the query: query.state.isInvalidated=true; the result is field for field (5b)
+
+(6) a value, a newer read running
+     status=success fetchStatus=fetching data=v1 error=null
+     isPlaceholderData=false isStale=false isFetching=true isLoading=false isRefetching=true
+     isLoadingError=false isRefetchError=false isPaused=false isEnabled=true
+     dataUpdatedAt=set errorUpdatedAt=0 failureCount=0 failureReason=null
+
+(7) a value carried over from other arguments, its own read running
+     status=success fetchStatus=fetching data=value-of-a error=null
+     isPlaceholderData=true isStale=true isFetching=true isLoading=false isRefetching=true
+     isLoadingError=false isRefetchError=false isPaused=false isEnabled=true
+     dataUpdatedAt=0 errorUpdatedAt=0 failureCount=0 failureReason=null
+     note: status is success and isLoading false although key b has never been read; dataUpdatedAt is 0
+
+(8) failed, nothing to show, no read running
+     status=error fetchStatus=idle data=undefined error=Error(boom)
+     isPlaceholderData=false isStale=true isFetching=false isLoading=false isRefetching=false
+     isLoadingError=true isRefetchError=false isPaused=false isEnabled=true
+     dataUpdatedAt=0 errorUpdatedAt=set failureCount=4 failureReason=Error(boom)
+
+(9b) failed, nothing to show, a new read running  [refetch after the error]
+     status=pending fetchStatus=fetching data=undefined error=null
+     isPlaceholderData=false isStale=true isFetching=true isLoading=true isRefetching=false
+     isLoadingError=false isRefetchError=false isPaused=false isEnabled=true
+     dataUpdatedAt=0 errorUpdatedAt=set failureCount=0 failureReason=null
+     note: the error is wiped when the fetch starts: field for field (3)
+
+(9a) first read failing, a retry of the same fetch waiting or running
+     status=pending fetchStatus=fetching data=undefined error=null
+     isPlaceholderData=false isStale=true isFetching=true isLoading=true isRefetching=false
+     isLoadingError=false isRefetchError=false isPaused=false isEnabled=true
+     dataUpdatedAt=0 errorUpdatedAt=0 failureCount=1 failureReason=Error(boom)
+     note: not yet an error: error is null, the failure is in failureCount / failureReason
+
+(11a) a value shown, its refetch failing, a retry of the same fetch waiting or running
+     status=success fetchStatus=fetching data=v1 error=null
+     isPlaceholderData=false isStale=false isFetching=true isLoading=false isRefetching=true
+     isLoadingError=false isRefetchError=false isPaused=false isEnabled=true
+     dataUpdatedAt=set errorUpdatedAt=0 failureCount=1 failureReason=Error(boom)
+     note: error is still null; field for field (6) except failureCount / failureReason
+
+(10) failed, older value shown, no read running
+     status=error fetchStatus=idle data=v1 error=Error(boom)
+     isPlaceholderData=false isStale=true isFetching=false isLoading=false isRefetching=false
+     isLoadingError=false isRefetchError=true isPaused=false isEnabled=true
+     dataUpdatedAt=set errorUpdatedAt=set failureCount=4 failureReason=Error(boom)
+
+(11b) failed, older value shown, a new read running  [refetch after the error]
+     status=error fetchStatus=fetching data=v1 error=Error(boom)
+     isPlaceholderData=false isStale=true isFetching=true isLoading=false isRefetching=true
+     isLoadingError=false isRefetchError=true isPaused=false isEnabled=true
+     dataUpdatedAt=set errorUpdatedAt=set failureCount=0 failureReason=null
+     note: here the error is kept while fetching (the query holds data)
+
+(12) terms dropped, nothing to show  [resetQueries]
+     status=pending fetchStatus=fetching data=undefined error=null
+     isPlaceholderData=false isStale=true isFetching=true isLoading=true isRefetching=false
+     isLoadingError=false isRefetchError=false isPaused=false isEnabled=true
+     dataUpdatedAt=0 errorUpdatedAt=0 failureCount=0 failureReason=null
+     note: field for field (3): the refetch begins in the same tick (a listener is handed pending/idle and then pending/fetching in one flush: p06 A)
+
+(extra) first read wanted but paused: offline
+     status=pending fetchStatus=paused data=undefined error=null
+     isPlaceholderData=false isStale=true isFetching=false isLoading=false isRefetching=false
+     isLoadingError=false isRefetchError=false isPaused=true isEnabled=true
+     dataUpdatedAt=0 errorUpdatedAt=0 failureCount=0 failureReason=null
+     note: isLoading is false: pending and not fetching
+
+(extra) a retry paused because the tab is hidden
+     status=pending fetchStatus=paused data=undefined error=null
+     isPlaceholderData=false isStale=true isFetching=false isLoading=false isRefetching=false
+     isLoadingError=false isRefetchError=false isPaused=true isEnabled=true
+     dataUpdatedAt=0 errorUpdatedAt=0 failureCount=1 failureReason=Error(boom)
+
+PROBE p10-svelte
+@tanstack/svelte-query 6.4.7, svelte 5.59.2; client build of svelte loaded: true
+
+-- A. createQuery at module level: no component, no effect root
+throws: https://svelte.dev/e/effect_orphan
+queryFn calls=0 observers on the query=0
+
+-- B. createQuery inside $effect.root, its result read by nothing
+nothing has read the result: queryFn calls=1 observers=1 (it subscribes as it is made)
+read outside any effect: status=pending fetchStatus=fetching data=undefined (no throw)
+after the fetch lands, read outside any effect again: status=success data=v1
+read through a $derived no effect owns: v1v1 (no throw)
+the effect root is destroyed: observers=1 (onDestroy is the unsubscribe, and there is no component)
+  invalidateQueries after the destroy: queryFn calls=2 (still an active query: it refetches)
+
+-- C. reactive options: the key comes from $state
+same tick after amount = '2' (before effects run): data=quote-1 status=success
+after flushSync: data=undefined status=pending fetchStatus=fetching | queryFn keys=c/1, c/2
+what an $effect reading the result saw: pending/fetching/undefined -> success/idle/quote-1 -> pending/fetching/undefined
+
+-- D. two createQuery calls with one key
+queryFn calls=1 observers on the one query=2
+
+10 probes, 0 failed

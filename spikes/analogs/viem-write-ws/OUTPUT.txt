@@ -1,0 +1,421 @@
+$ bun run-probes.mjs
+PROBE 01-receipt-wait
+  (viem 2.58.6, @wagmi/core 3.6.9)
+
+-- A. plain: pending at the start, mined in block 102 (t=24 s); defaults; every request
+  client.pollingInterval=4000 client.cacheTime=4000
+  t=     0 eth_getTransactionReceipt(0xaaaaaa…)
+  t=     0 eth_blockNumber()
+  t=     0 eth_getTransactionByHash(0xaaaaaa…)
+  t=     0 eth_getTransactionReceipt(0xaaaaaa…)
+  t=     0 eth_getBlockByNumber(0x64, true)
+  t=  4000 eth_blockNumber()
+  t=  8000 eth_blockNumber()
+  t= 12000 eth_blockNumber()
+  t= 12000 eth_getTransactionReceipt(0xaaaaaa…)
+  t= 12000 eth_getBlockByNumber(0x65, true)
+  t= 16000 eth_blockNumber()
+  t= 20000 eth_blockNumber()
+  t= 24000 eth_blockNumber()
+  t= 24000 eth_getTransactionReceipt(0xaaaaaa…)
+  RESOLVED at t=24000: receipt.transactionHash=0xaaaa status=success blockNumber=102
+  requests: {"eth_getTransactionReceipt":4,"eth_blockNumber":7,"eth_getTransactionByHash":1,"eth_getBlockByNumber":2}
+
+-- B1. seen pending, then a transaction with the same sender and nonce, same to/value/input, is mined in 102
+  onReplaced at t=24000: reason=repriced replacedTransaction.hash=0xaaaa transaction.hash=0xbbbb transactionReceipt.status=success keys=[reason,replacedTransaction,transaction,transactionReceipt]
+  RESOLVED at t=24000: receipt.transactionHash=0xbbbb status=success blockNumber=102
+  requests: {"eth_getTransactionReceipt":5,"eth_blockNumber":7,"eth_getTransactionByHash":1,"eth_getBlockByNumber":3}
+
+-- B2. same, but the replacement is a 0-value transfer to oneself (a wallet "cancel")
+  onReplaced at t=24000: reason=cancelled replacedTransaction.hash=0xaaaa transaction.hash=0xbbbb transactionReceipt.status=success keys=[reason,replacedTransaction,transaction,transactionReceipt]
+  RESOLVED at t=24000: receipt.transactionHash=0xbbbb status=success blockNumber=102
+  requests: {"eth_getTransactionReceipt":5,"eth_blockNumber":7,"eth_getTransactionByHash":1,"eth_getBlockByNumber":3}
+
+-- B3. same, but the replacement has other calldata
+  onReplaced at t=24000: reason=replaced replacedTransaction.hash=0xaaaa transaction.hash=0xbbbb transactionReceipt.status=success keys=[reason,replacedTransaction,transaction,transactionReceipt]
+  RESOLVED at t=24000: receipt.transactionHash=0xbbbb status=success blockNumber=102
+  requests: {"eth_getTransactionReceipt":5,"eth_blockNumber":7,"eth_getTransactionByHash":1,"eth_getBlockByNumber":3}
+
+-- B4. as B1 with checkReplacement: false
+  REJECTED at t=180000: WaitForTransactionReceiptTimeoutError: Timed out while waiting for transaction with hash "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" to be confirmed.
+  requests: {"eth_getTransactionReceipt":16,"eth_blockNumber":45}
+
+-- C1. the node dropped the original before the first read; replacement mined LATER (block 101); only `hash` passed
+  client.pollingInterval=4000 client.cacheTime=4000
+  t=     0 eth_getTransactionReceipt(0xaaaaaa…)
+  t=     0 eth_blockNumber()
+  t=     0 eth_getTransactionByHash(0xaaaaaa…)
+  t=   200 eth_getTransactionByHash(0xaaaaaa…)
+  t=   600 eth_getTransactionByHash(0xaaaaaa…)
+  t=  1400 eth_getTransactionByHash(0xaaaaaa…)
+  t=  3000 eth_getTransactionByHash(0xaaaaaa…)
+  t=  4000 eth_blockNumber()
+  t=  6200 eth_getTransactionByHash(0xaaaaaa…)
+  t=  8000 eth_blockNumber()
+  t= 12000 eth_blockNumber()
+  t= 12600 eth_getTransactionByHash(0xaaaaaa…)
+  … 137 more requests
+  REJECTED at t=180000: WaitForTransactionReceiptTimeoutError: Timed out while waiting for transaction with hash "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" to be confirmed.
+  requests: {"eth_getTransactionReceipt":1,"eth_blockNumber":45,"eth_getTransactionByHash":103}
+
+-- D1. dropped; `replacement` passed; node HAS eth_getTransactionBySenderAndNonce; replacement mined EARLIER (block 98)
+  client.pollingInterval=4000 client.cacheTime=4000
+  t=     0 eth_getTransactionReceipt(0xaaaaaa…)
+  t=     0 eth_blockNumber()
+  t=     0 eth_getTransactionByHash(0xaaaaaa…)
+  t=     0 eth_getTransactionBySenderAndNonce(0x000000…, 0x7)
+  t=     0 eth_getTransactionReceipt(0xbbbbbb…)
+  onReplaced at t=0: reason=repriced replacedTransaction.hash=0xaaaa transaction.hash=0xbbbb transactionReceipt.status=success keys=[reason,replacedTransaction,transaction,transactionReceipt]
+  RESOLVED at t=0: receipt.transactionHash=0xbbbb status=success blockNumber=98
+  requests: {"eth_getTransactionReceipt":2,"eth_blockNumber":1,"eth_getTransactionByHash":1,"eth_getTransactionBySenderAndNonce":1}
+
+-- E1. dropped; `replacement` passed; node LACKS the method; replacement mined EARLIER (block 98)
+  client.pollingInterval=4000 client.cacheTime=4000
+  t=     0 eth_getTransactionReceipt(0xaaaaaa…)
+  t=     0 eth_blockNumber()
+  t=     0 eth_getTransactionByHash(0xaaaaaa…)
+  t=     0 eth_getTransactionBySenderAndNonce(0x000000…, 0x7)
+  t=     0 eth_getBlockByNumber(0x64, true)
+  t=  4000 eth_blockNumber()
+  t=  8000 eth_blockNumber()
+  t= 12000 eth_blockNumber()
+  t= 12000 eth_getTransactionReceipt(0xaaaaaa…)
+  t= 12000 eth_getBlockByNumber(0x65, true)
+  t= 16000 eth_blockNumber()
+  t= 20000 eth_blockNumber()
+  … 65 more requests
+  REJECTED at t=180000: WaitForTransactionReceiptTimeoutError: Timed out while waiting for transaction with hash "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" to be confirmed.
+  requests: {"eth_getTransactionReceipt":15,"eth_blockNumber":45,"eth_getTransactionByHash":1,"eth_getTransactionBySenderAndNonce":1,"eth_getBlockByNumber":15}
+
+-- E2. dropped; `replacement` passed; node LACKS the method; replacement mined LATER (block 101)
+  onReplaced at t=12000: reason=repriced replacedTransaction.hash=0xaaaa transaction.hash=0xbbbb transactionReceipt.status=success keys=[reason,replacedTransaction,transaction,transactionReceipt]
+  RESOLVED at t=12000: receipt.transactionHash=0xbbbb status=success blockNumber=101
+  requests: {"eth_getTransactionReceipt":3,"eth_blockNumber":4,"eth_getTransactionByHash":1,"eth_getTransactionBySenderAndNonce":1,"eth_getBlockByNumber":2}
+
+-- E3. dropped and never replaced (the wallet gave it up); `replacement` passed; node has the method
+  REJECTED at t=180000: WaitForTransactionReceiptTimeoutError: Timed out while waiting for transaction with hash "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" to be confirmed.
+  requests: {"eth_getTransactionReceipt":1,"eth_blockNumber":45,"eth_getTransactionByHash":15,"eth_getTransactionBySenderAndNonce":15,"eth_getBlockByNumber":15}
+
+-- F. confirmations: 3, mined in block 101
+  client.pollingInterval=4000 client.cacheTime=4000
+  t=     0 eth_getTransactionReceipt(0xaaaaaa…)
+  t=     0 eth_blockNumber()
+  t=     0 eth_getTransactionByHash(0xaaaaaa…)
+  t=     0 eth_getTransactionReceipt(0xaaaaaa…)
+  t=     0 eth_getBlockByNumber(0x64, true)
+  t=  4000 eth_blockNumber()
+  t=  8000 eth_blockNumber()
+  t= 12000 eth_blockNumber()
+  t= 12000 eth_getTransactionReceipt(0xaaaaaa…)
+  t= 16000 eth_blockNumber()
+  t= 20000 eth_blockNumber()
+  t= 24000 eth_blockNumber()
+  t= 28000 eth_blockNumber()
+  t= 32000 eth_blockNumber()
+  t= 36000 eth_blockNumber()
+  t= 36000 eth_getTransactionReceipt(0xaaaaaa…)
+  RESOLVED at t=36000: receipt.transactionHash=0xaaaa status=success blockNumber=101
+  requests: {"eth_getTransactionReceipt":4,"eth_blockNumber":10,"eth_getTransactionByHash":1,"eth_getBlockByNumber":1}
+
+-- G1. reverted, viem
+  RESOLVED at t=12000: receipt.transactionHash=0xaaaa status=reverted blockNumber=101
+  requests: {"eth_getTransactionReceipt":3,"eth_blockNumber":4,"eth_getTransactionByHash":1,"eth_getBlockByNumber":1}
+
+-- G2. reverted, wagmi action (node answers the replayed eth_call with a revert)
+  eth_call was made with block parameter {"blockHash":"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb65"} (the transaction was mined in 101)
+  REJECTED at t=12000: CallExecutionError: Execution reverted with reason: Too low. [cause: ExecutionRevertedError < UnknownRpcError < Error]
+  requests: {"eth_getTransactionReceipt":3,"eth_blockNumber":4,"eth_getTransactionByHash":2,"eth_getBlockByNumber":1,"eth_call":1}
+
+-- G3. reverted, wagmi action (the replayed eth_call does not revert: the state moved on)
+  eth_call was made with block parameter {"blockHash":"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb65"} (the transaction was mined in 101)
+  REJECTED at t=12000: Error: unknown reason
+  requests: {"eth_getTransactionReceipt":3,"eth_blockNumber":4,"eth_getTransactionByHash":2,"eth_getBlockByNumber":1,"eth_call":1}
+
+-- H. as C1 through wagmi's action (its default timeout is 0), one hour of virtual time
+  STILL PENDING after 3600000 ms of virtual time
+  requests: {"eth_getTransactionReceipt":1,"eth_blockNumber":901,"eth_getTransactionByHash":2001}
+
+-- I. Base (200 ms blocks, polled every 500 ms); seen pending; eth_getBlockByNumber takes 600 ms; replacement mined in block 103
+  client.pollingInterval=500 client.cacheTime=100
+  t=     0 eth_getTransactionReceipt(0xaaaaaa…)
+  t=     0 eth_blockNumber()
+  t=     0 eth_getTransactionByHash(0xaaaaaa…)
+  t=     0 eth_getTransactionReceipt(0xaaaaaa…)
+  t=     0 eth_getBlockByNumber(0x64, true)
+  t=   500 eth_blockNumber()
+  t=   600 eth_getTransactionReceipt(0xaaaaaa…)
+  t=   600 eth_getBlockByNumber(0x66, true)
+  t=  1000 eth_blockNumber()
+  t=  1200 eth_getTransactionReceipt(0xaaaaaa…)
+  t=  1200 eth_getBlockByNumber(0x69, true)
+  t=  1500 eth_blockNumber()
+  t=  1800 eth_getTransactionReceipt(0xaaaaaa…)
+  t=  1800 eth_getBlockByNumber(0x6b, true)
+  … 97 more requests
+  STILL PENDING after 20000 ms of virtual time
+  requests: {"eth_getTransactionReceipt":35,"eth_blockNumber":41,"eth_getTransactionByHash":1,"eth_getBlockByNumber":34}
+
+-- J. seen pending; the announced head cannot be fetched (the block-serving node is 2 blocks behind); mined in 103
+  client.pollingInterval=4000 client.cacheTime=4000
+  t=     0 eth_getTransactionReceipt(0xaaaaaa…)
+  t=     0 eth_blockNumber()
+  t=     0 eth_getTransactionByHash(0xaaaaaa…)
+  t=     0 eth_getTransactionReceipt(0xaaaaaa…)
+  t=     0 eth_getBlockByNumber(0x64, true)
+  t=   200 eth_getBlockByNumber(0x64, true)
+  t=   600 eth_getBlockByNumber(0x64, true)
+  t=  1400 eth_getBlockByNumber(0x64, true)
+  t=  3000 eth_getBlockByNumber(0x64, true)
+  t=  4000 eth_blockNumber()
+  t=  6200 eth_getBlockByNumber(0x64, true)
+  t=  8000 eth_blockNumber()
+  t= 12000 eth_blockNumber()
+  t= 12600 eth_getBlockByNumber(0x64, true)
+  REJECTED at t=12600: BlockNotFoundError: Block at number "100" could not be found.
+  requests: {"eth_getTransactionReceipt":2,"eth_blockNumber":4,"eth_getTransactionByHash":1,"eth_getBlockByNumber":7}
+
+PROBE 02-reads-after-receipt
+  (viem 2.58.6, @wagmi/core 3.6.9, @tanstack/query-core 5.108.4)
+
+-- A. viem: wait for the receipt, then read at once
+  before sending: balanceOf = 100
+  receipt resolved at t=12000: status=success blockNumber=101
+  read right after: balanceOf = 100 (the transaction moved it to 40)
+    that eth_call's block parameter: "latest"; served by node B at block 100
+    requests between the receipt and the read: ["eth_call"]
+  read pinned by hand to receipt.blockNumber, same moment: ContractFunctionExecutionError: Missing or invalid parameters. [cause: CallExecutionError < InvalidInputRpcError < Error]
+    details: header not found; eth_call requests made for it: 1
+  read at t=15001, once node B has the block: balanceOf = 40
+
+-- B. viem: a transaction already mined when the wait starts
+  requests the wait made: ["eth_getTransactionReceipt"]
+  resolved with blockNumber=101; balanceOf right after = 100 (node B at block 100)
+
+-- C. wagmi actions: the same sequence
+  receipt resolved at t=12000: blockNumber=101 chainId=1
+  readContract right after: balanceOf = 100 (block parameter "latest"; node B at block 100, as a multicall)
+
+-- D. wagmi query options on a QueryClient: does the receipt query touch the balance query?
+  balance query, mounted: data=100 eth_call requests so far=1
+  receipt query resolved at t=12010: blockNumber=101
+  balance query after it: data=100 isInvalidated=false fetchStatus=idle eth_call requests so far=1
+  the app invalidates the balance query by hand at t=12011: data=100 isInvalidated=false (node B at block 100, as a multicall, block parameter "latest")
+  20 s later, nothing else asked: data=100 eth_call requests so far=2
+
+-- E. viem getBlockNumber right after the wait
+  receipt.blockNumber=101; getBlockNumber()=101, answered from the cache the wait's own poll filled: true
+
+PROBE 03-write-path
+  (viem 2.58.6, @wagmi/core 3.6.9)
+
+-- A. wagmi writeContract for a call that would revert, wallet on the right chain
+  writeContract(config, call): returned 0xaaaaaa…
+    asked of the wallet: eth_chainId()  eth_sendTransaction({data:0xa9059c…,from:0x000000…,to:0x000000…})
+    asked of the public node (chain 1): none
+
+-- B. wagmi simulateContract first, for the same reverting call
+  simulateContract(config, call): threw ContractFunctionExecutionError: The contract function "transfer" reverted with the following reason: [cause: ContractFunctionRevertedError < CallExecutionError < ExecutionRevertedError < UnknownRpcError]
+    asked of the wallet: none
+    asked of the public node (chain 1): eth_call({data:0xa9059c…,from:0x000000…,to:0x000000…}, latest)
+
+-- C. wagmi simulateContract, then writeContract(request): what is carried over
+  request keys: abi, address, args, dataSuffix, functionName, account, chainId
+  request.account={"address":"0x00000000000000000000000000000000000A11cE","type":"json-rpc"} request.chainId=undefined request.gas=undefined request.nonce=undefined
+  the simulation's eth_call: {data:0xa9059c…,from:0x000000…,to:0x000000…}, latest
+  writeContract(config, request): returned 0xaaaaaa…
+  the wallet was sent: {"data":"0xa9059cbb0000000000000000000000000000000000000000000000000000000000000b0b0000000000000000000000000000000000000000000000000000000000000005","from":"0x00000000000000000000000000000000000A11cE","to":"0x00000000000000000000000000000000000c0de0"}
+
+-- D. the chain: the wallet moves to chain 10 after the app connected on chain 1
+  writeContract(config, call) with no chainId: returned 0xaaaaaa…
+    asked of the wallet: eth_chainId()  eth_sendTransaction({data:0xa9059c…,from:0x000000…,to:0x000000…})
+    asked of the public node (chain 1): none
+    chainId in what the wallet was sent: undefined
+  writeContract(config, { …call, chainId: 1 }): threw ContractFunctionExecutionError: The current chain of the wallet (id: 10) does not match the target chain for the transaction (id: 1 – Ethereum). [cause: TransactionExecutionError < ChainMismatchError]
+    asked of the wallet: eth_chainId()
+    asked of the public node (chain 1): none
+  simulate with no chainId on chain 1, wallet moves to 10, writeContract(config, request): returned 0xaaaaaa…
+    asked of the wallet: eth_chainId()  eth_sendTransaction({data:0xa9059c…,from:0x000000…,to:0x000000…})
+  simulate with chainId: 1, wallet moves to 10, writeContract(config, request): threw ContractFunctionExecutionError: The current chain of the wallet (id: 10) does not match the target chain for the transaction (id: 1 – Ethereum). [cause: TransactionExecutionError < ChainMismatchError]
+    asked of the wallet: eth_chainId()
+  wallet already on 10: simulateContract(config, call) with no chainId: returned a result
+    asked of the wallet: none
+    asked of the public node (chain 1): none
+    asked of the public node (chain 10): eth_call({data:0xa9059c…,from:0x000000…,to:0x000000…}, latest)
+
+-- E. the account: the wallet moves from Alice to Bob between simulate and write
+  writeContract(config, request): threw ConnectorAccountNotFoundError: Account "0x00000000000000000000000000000000000A11cE" not found for connector "Fake wallet".
+    asked of the wallet: none
+  writeContract(config, call) with no account, after the move: returned 0xaaaaaa…
+    from in what the wallet was sent: 0x0000000000000000000000000000000000000B0b
+
+-- F. viem alone, wallet client over the wallet (a json-rpc account)
+  walletClient.writeContract(call), call would revert: returned 0xaaaaaa…
+    asked of the wallet: eth_chainId()  eth_sendTransaction({data:0xa9059c…,from:0x000000…,to:0x000000…})
+  walletClient of chain 10 while the wallet is on chain 1: threw ContractFunctionExecutionError: The current chain of the wallet (id: 1) does not match the target chain for the transaction (id: 10 – OP Mainnet). [cause: TransactionExecutionError < ChainMismatchError]
+    asked of the wallet: eth_chainId()
+
+-- G. viem alone, a local account (a private key): the node is the transport
+  walletClient.writeContract(call), call would revert: threw ContractFunctionExecutionError: The contract function "transfer" reverted with the following reason: [cause: ContractFunctionRevertedError < TransactionExecutionError < ExecutionRevertedError < EstimateGasExecutionError]
+    asked of the node: eth_fillTransaction, eth_getTransactionCount, eth_getBlockByNumber, eth_maxPriorityFeePerGas, eth_estimateGas
+
+-- H. aside: a revert answered by a `custom` transport with viem's default retries
+  publicClient.simulateContract(call) over custom(provider), default retryCount: threw ContractFunctionExecutionError: The contract function "transfer" reverted with the following reason: [cause: ContractFunctionRevertedError < CallExecutionError < ExecutionRevertedError < UnknownRpcError]
+    eth_call requests: 4, over 1060 ms of real time (viem waits 150, 300 and 600 ms between them)
+
+PROBE 04-calls-and-safe
+  (viem 2.58.6, @safe-global/safe-apps-provider 0.18.6, @safe-global/safe-apps-sdk 9.1.0)
+
+-- A. a wallet with EIP-5792: what sendCalls sends and returns
+  wallet_sendCalls params: {"atomicRequired":false,"calls":[{"data":"0x095ea7b3","to":"0x00000000000000000000000000000000000c0de0"},{"data":"0xb6b55f25","to":"0x0000000000000000000000000000000000000b0b"}],"chainId":"0x1","from":"0x00000000000000000000000000000000000A11cE","version":"2.0.0"}
+  returned: {"id":"0xb1d"}
+  requests the wallet got: wallet_sendCalls
+
+-- B. waitForCallsStatus for each terminal status a wallet may answer (pending until t=24 s)
+  wallet answers 200: resolved at t=24000; status=success statusCode=200 atomic=false receipts=1 version=2.0.0; receipt statuses=[success]; polls=7
+  wallet answers 400: resolved at t=24000; status=failure statusCode=400 atomic=false receipts=1 version=2.0.0; receipt statuses=[reverted]; polls=7
+  wallet answers 500: resolved at t=24000; status=failure statusCode=500 atomic=false receipts=1 version=2.0.0; receipt statuses=[reverted]; polls=7
+  wallet answers 600: resolved at t=24000; status=failure statusCode=600 atomic=false receipts=2 version=2.0.0; receipt statuses=[success,reverted]; polls=7
+  wallet answers 100 for good, defaults: rejected at t=60000: WaitForCallsStatusTimeoutError: Timed out while waiting for call bundle with id "0xb1d" to be confirmed.; polls=15
+  wallet answers 600, throwOnFailure: true: rejected at t=3000: BundleFailedError: Call bundle failed with status: 600; polls=5
+
+-- C. a wallet WITHOUT wallet_sendCalls
+  sendCalls with no experimental_fallback: rejected at t=0: TransactionExecutionError: The method "wallet_sendCalls" does not exist / is not available. [cause: MethodNotFoundRpcError < Error]
+  sendCalls with experimental_fallback: true: resolved at t=64
+    requests the wallet got: t=0 wallet_sendCalls  t=0 eth_chainId  t=0 eth_sendTransaction  t=32 eth_chainId  t=32 eth_sendTransaction
+    the id it made up: 4 words of 32 bytes: hash 0101… | hash 0202… | chainId=1 | MAGIC(5792…)
+    getCallsStatus before any is mined: status=pending statusCode=100 atomic=false receipts=0 version=2.0.0
+    getCallsStatus once #1 succeeded and #2 reverted: status=failure statusCode=600 atomic=false receipts=2 version=2.0.0; receipt statuses=[success,reverted]
+    asked through: eth_getTransactionReceipt (of the wallet's own transport)
+  the user REJECTS call #1 (approve): resolved at t=64
+    requests the wallet got: t=0 wallet_sendCalls  t=0 eth_chainId  t=0 eth_sendTransaction  t=32 eth_chainId  t=32 eth_sendTransaction
+    the id: 4 words of 32 bytes: ZERO | hash 0202… | chainId=1 | MAGIC(5792…)
+    getCallsStatus once #2 is mined: status=failure statusCode=600 atomic=false receipts=1 version=2.0.0; receipt statuses=[success]
+  the user rejects both: rejected at t=64: TransactionExecutionError: User rejected the request. [cause: UserRejectedRequestError < Error]
+  call #1 is repriced in the wallet (its first hash never gets a receipt), waitForCallsStatus: rejected at t=60064: WaitForCallsStatusTimeoutError: Timed out while waiting for call bundle with id "0x0101010101010101010101010101010101010101010101010101010101010101020202020202020202020202020202020202020202020202020202020202020200000000000000000000000000000000000000000000000000000000000000015792579257925792579257925792579257925792579257925792579257925792" to be confirmed.
+  experimental_fallback with forceAtomic: true: rejected at t=0: AtomicityNotSupportedError: The wallet does not support atomic execution but the request requires it. [cause: BaseError]; eth_sendTransaction requests=0
+  showCallsStatus on it: rejected at t=0: MethodNotFoundRpcError: The method "wallet_showCallsStatus" does not exist / is not available. [cause: Error]
+
+-- D. a Safe (SafeAppProvider): what eth_sendTransaction returns
+  walletClient.sendTransaction returned 0x5a5a5a5a…; it is the safeTxHash: true; a transaction of that hash on the chain: none, ever
+  the SDK was asked: txs.send({"txs":[{"data":"0x095ea7b3","from":"0x00000000000000000000000000000000005afE00","to":"0x00000000000000000000000000000000000c0de0","value":"0"}],"params":{}})
+
+-- E. waiting for that "hash" on the app's own public client (what wagmi's waitForTransactionReceipt uses)
+  the Safe transaction is executed at t=60000 in block 105; the wait: rejected at t=180000: WaitForTransactionReceiptTimeoutError: Timed out while waiting for transaction with hash "0x5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a" to be confirmed.
+  requests: {"eth_getTransactionReceipt":1,"eth_blockNumber":45,"eth_getTransactionByHash":103}
+
+-- F. waiting for it on a client over the Safe provider (what getConnectorClient gives)
+  the wait: resolved at t=60000
+  receipt.transactionHash is the safeTxHash: true; is the executing transaction's hash: false; blockNumber=105 from=0x000000… status=success logs=1 onReplaced calls=0
+  the SDK was asked: {"txs.send":1,"txs.getBySafeTxHash":8,"eth.getTransactionReceipt":7,"eth.getBlockByNumber":21}
+
+-- G. the same Safe through EIP-5792
+  sendCalls returned {"id":"0x5a5a5a5a…"}; the id is the safeTxHash: true
+  getCallsStatus while the owners sign: status=pending statusCode=100 atomic=false receipts=0 version=1.0
+  waitForCallsStatus with defaults (executed at t=60000): rejected at t=60000: WaitForCallsStatusTimeoutError: Timed out while waiting for call bundle with id "0x5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a" to be confirmed.
+  Safe says SUCCESS: getCallsStatus status=success statusCode=200 atomic=false receipts=2 version=1.0; receipt statuses=[success,success] hashes=[0xeeee,0xeeee]
+  Safe says FAILED: getCallsStatus status=failure statusCode=500 atomic=false receipts=2 version=1.0; receipt statuses=[reverted,reverted] hashes=[0xeeee,0xeeee]
+  Safe says CANCELLED: getCallsStatus status=failure statusCode=400 atomic=false receipts=0 version=1.0; receipt statuses=[] hashes=[]
+  showCallsStatus on a Safe: rejected at t=0: UnknownRpcError: An unknown RPC error occurred. [cause: Error]
+  sendCalls with the Safe's address in lower case: rejected at t=1: TransactionExecutionError: An unknown RPC error occurred. [cause: UnknownRpcError < Error]
+
+PROBE 05-second-send
+  (viem 2.58.6)
+
+-- A. a wallet's account (json-rpc): sendTransaction twice with the same arguments
+  the wallet was asked to send 2 times; nonce in the requests: undefined, undefined; keys: from,to,value
+  hashes returned: 0x0101, 0x0202 (two transactions; nothing was read from a node first)
+
+-- B. a local account, no nonceManager: the pending nonce is read from the node for each send
+  node counts the first as pending: nonces sent=7, 8; distinct transactions=2
+  node's pending count has not seen the first: nonces sent=7, 7; distinct transactions=1 (byte for byte the same when the fees are the same)
+
+-- C. a local account with viem's nonceManager
+  node's pending count stays at 7: nonces sent=7, 8; distinct transactions=2
+  three more at once: nonces sent=7, 8, 9, 10, 11; eth_getTransactionCount requests in all=3
+  a send the node refuses: TransactionExecutionError: The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account. [cause: InsufficientFundsError < InvalidInputRpcError < Error]
+  the next send: nonce=7 (the refused one's nonce was given back)
+
+-- D. what the app can do by hand: the same nonce again
+  explicit nonce: 7 twice: nonces sent=7, 7; distinct transactions=1; eth_getTransactionCount requests=0
+
+PROBE 06-websocket
+  (viem 2.58.6, isows 1.0.7)
+  (the WebSocket class isows hands viem is the stub: true)
+
+-- A. defaults, a healthy node, 65 s: the keep-alive
+    server t=     0 connection attempt #1
+    server t=     1 received eth_subscribe id=0 ["newHeads"]
+    server t= 30001 received net_version id=null
+    server t= 60001 received net_version id=null
+  blocks delivered: t=12000 onBlockNumber(101, prev=undefined); t=24000 onBlockNumber(102, prev=101); t=36000 onBlockNumber(103, prev=102); t=48000 onBlockNumber(104, prev=103); t=60000 onBlockNumber(105, prev=104)
+  onError calls: 0; eth_blockNumber or eth_getBlockByNumber requests: 0
+
+-- B. the socket stays open but the node goes silent at t=25 s, for ten minutes
+  blocks delivered: t=12000 onBlockNumber(101, prev=undefined); t=24000 onBlockNumber(102, prev=101)
+  blocks the node mined in silence: 50
+  keep-alive pings sent into the silence: 20
+  onError calls: 0; connection attempts in all: 1; socket.readyState: 1 (1 = OPEN)
+  a request over the silent socket: rejected after 41050 ms: TimeoutError: The request took too long to respond.; times it was sent: 4
+  after that timeout: connection attempts in all: 1; onError calls: 0
+
+-- C. the node closes the connection at t=40 s and accepts again at once
+    server t= 40000 server drops the connection (close)
+    server t= 41000 block 104 mined, pushed to 0 subscription(s)
+    server t= 42000 connection attempt #2
+    server t= 42001 received eth_subscribe id=8 ["newHeads"]
+    server t= 48000 block 105 mined, pushed to 1 subscription(s)
+    server t= 60000 block 106 mined, pushed to 1 subscription(s)
+  onError calls: t=40000 onError(SocketClosedError: The socket has been closed.); t=40000 onError(SocketClosedError: The socket has been closed.)
+  blocks delivered: t=12000 onBlockNumber(101, prev=undefined); t=24000 onBlockNumber(102, prev=101); t=36000 onBlockNumber(103, prev=102); t=48000 onBlockNumber(105, prev=103); t=60000 onBlockNumber(106, prev=105)
+  requests made to fetch the gap: 0
+
+-- C2. the same, the connection breaks as a network does (error, then close)
+  onError calls: t=40000 onError(a plain event {type:'error'}); t=40000 onError(SocketClosedError: The socket has been closed.)
+  blocks delivered after it: t=48000 onBlockNumber(104, prev=103); t=60000 onBlockNumber(105, prev=104)
+
+-- D. the node closes the connection at t=40 s and refuses connections until t=70 s
+    server t= 40000 server drops the connection (close)
+    server t= 42000 connection attempt #2
+    server t= 44001 connection attempt #3
+    server t= 46002 connection attempt #4
+    server t= 48003 connection attempt #5
+    server t= 50004 connection attempt #6
+    server t= 70000 node accepts connections again
+  connection attempts between t=70 s and t=600 s: 0; keep-alive pings in that time: 0
+  onError calls (16): t=40000 onError(SocketClosedError: The socket has been closed.); t=40000 onError(SocketClosedError: The socket has been closed.); t=42001 onError(a plain event {type:'error'}); t=42001 onError(SocketClosedError: The socket has been closed.); t=42001 onError(SocketClosedError: The socket has been closed.); t=44002 onError(a plain event {type:'error'}); t=44002 onError(SocketClosedError: The socket has been closed.); t=44002 onError(SocketClosedError: The socket has been closed.); t=46003 onError(a plain event {type:'error'}); t=46003 onError(SocketClosedError: The socket has been closed.); t=46003 onError(SocketClosedError: The socket has been closed.); t=48004 onError(a plain event {type:'error'}); t=48004 onError(SocketClosedError: The socket has been closed.); t=48004 onError(SocketClosedError: The socket has been closed.); t=50005 onError(a plain event {type:'error'}); t=50005 onError(SocketClosedError: The socket has been closed.)
+  console.error calls by viem (5): error
+  blocks delivered after t=40 s: 0 of 47 mined
+  a SECOND watchBlockNumber on the same client, the first not unwatched: connection attempts since=0 blocks delivered=0
+  both unwatched, then a third: connection attempts since=1 blocks delivered=154, 155, 156
+
+-- E. reconnect: false, the node closes the connection at t=40 s
+  onError calls: t=40000 onError(SocketClosedError: The socket has been closed.)
+  connection attempts in all: 1; blocks delivered after t=40 s: 0
+
+-- F. options: keepAlive { interval: 5 s }, reconnect { attempts: 2, delay: 500 }
+  pings in the first 12 s: t=5001, t=10001
+  connection attempts after the drop at t=12000: t=12500, t=13001
+
+-- G. watchBlocks over the socket: the head is pushed before the node can serve the block
+  calls: onBlock(block 101, prev=undefined); onBlock(undefined, prev=block 101); onBlock(block 103, prev=undefined)
+  eth_getBlockByNumber requests: 3 (one per pushed head, none repeated)
+
+-- H. for comparison, the polling watcher when eth_blockNumber fails
+  calls: t=4000 block 100; t=8000 onError(UnknownRpcError: An unknown RPC error occurred. [cause: Error]); t=12000 onError(UnknownRpcError: An unknown RPC error occurred. [cause: Error]); t=16000 block 101; t=20000 block 102
+
+-- I. waitForTransactionReceipt on a client whose transport is the socket
+  in 13 s over the socket: eth_subscribe=0 eth_blockNumber=4 at t=[2, 4003, 8004, 12005]; the wait: rejected (WaitForTransactionReceiptTimeoutError: Timed out while waiting for transaction with hash "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" to be confirmed.)
+
+PROBE 07-websocket-real-socket
+  (viem 2.58.6, isows 1.0.7)
+
+-- A. the node kills the connection, then accepts again (reconnect delay set to 200 ms)
+  upgrades the node saw: 2; eth_subscribe requests: 2
+  blocks delivered: 101 (prev undefined), 103 (prev 101)
+  onError calls: SocketClosedError: The socket has been closed.; SocketClosedError: The socket has been closed.
+  requests to fetch the gap: 0
+
+-- B. the node goes away for good (reconnect: 5 attempts by default, delay set to 100 ms)
+  onError calls after the node went away: {"SocketClosedError":11,"event:error":5}; console.error calls: 10 (ErrorEvent:error)
+  the node is back on the same port for 1 s: upgrades it saw=0; blocks delivered since=0
+

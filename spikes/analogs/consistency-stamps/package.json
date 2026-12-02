@@ -1,0 +1,12 @@
+{
+	"name": "analogs-consistency-stamps",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"probes": "bun convex-mutation-waits-for-transition.mjs && bun replicache-cookie-and-rebase.mjs"
+	},
+	"dependencies": {
+		"convex": "1.51.0",
+		"replicache": "15.3.0"
+	}
+}

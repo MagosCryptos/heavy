@@ -1,0 +1,13 @@
+{
+	"name": "analogs-wagmi-viem-read",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"probes": "for f in probes/*.mjs; do bun \"$f\" || exit 1; echo; done"
+	},
+	"dependencies": {
+		"@tanstack/query-core": "5.108.4",
+		"@wagmi/core": "3.6.9",
+		"viem": "2.58.6"
+	}
+}

@@ -1,0 +1,528 @@
+$ bun run-all.mjs
+PROBE p01-keys
+
+ serialisation (toCacheKey)
+  ['a', 1]: ["a",1]
+  ['a', {y: 2, x: 1}]: ["a",{"x":1,"y":2}]
+  ['a', {x: 1, y: 2}] same hash: true
+  ['a', {x: undefined}]: ["a",{}]
+  ['a', undefined]: ["a",null]
+  ['a', null] same hash as ['a', undefined]: true
+  ['a', '1'] vs ['a', 1]: ["a","1"] vs ["a",1]
+  ['a', 1n] throws: TypeError(JSON.stringify cannot serialize BigInt.)
+  ['a', new Date(0)]: ["a","1970-01-01T00:00:00.000Z"]
+  ['a', new Map([[1, 2]])]: ["a",{}]
+
+ two useQuery calls with one key share one entry and one fetch
+  calls of the first query function: 1
+  calls of the second query function (same key, another function): 0
+  entries in the cache: 1
+  consumers of the entry (deps): 2
+  a sees: {status: "success", asyncStatus: "idle", data: "from f1", error: null, isPending: false, isLoading: false, isPlaceholderData: false}
+  b sees: {status: "success", asyncStatus: "idle", data: "from f1", error: null, isPending: false, isLoading: false, isPlaceholderData: false}
+  entry.options.query is the second function (the last ensure wins): true
+  a.refetch() called: first function: 2 call(s), second function 0 call(s)
+  invalidateQueries called: first function: 2 call(s), second function 1 call(s)
+
+ hierarchical matching (getEntries / invalidateQueries filters)
+  {key: ['todos']}: ["todos"]  ["todos",1]  ["todos",{"page":2,"status":"open"}]  ["todos",1,"comments"]
+  {key: ['todos'], exact: true}: ["todos"]
+  {key: ['todos', 1]}: ["todos",1]  ["todos",1,"comments"]
+  {key: ['todos', {status: 'open'}]} (partial object): ["todos",{"page":2,"status":"open"}]
+  {key: ['todos', {page: 3}]}: (none)
+  {} (no key): 5 entries
+  {predicate: e => e.key[1] === 1}: ["todos",1]  ["todos",1,"comments"]  ["users",1]
+
+ an empty key
+    [console.warn] [PINIA_COLADA_R0003] useQuery() was called with an empty array as the key. It must have at least one element.
+  throws: PINIA_COLADA_R0003(useQuery() was called with an empty array as the key. It must have at least one element.)
+
+ defineQueryOptions: a function of the arguments that returns key and query
+  defineQueryOptions(fn) === fn (identity, types only): true
+  fetches for two users of userQuery(1): 1
+  the key is still written by the app, in the options function: ["user",1]
+  after id = 2: ["user",1] active=true  ["user",2] active=true
+
+ defineQuery: the setup runs once, every caller gets the same refs
+  setup ran: 1 time(s)
+  a.data === b.data (same refs): true
+  fetches: 1
+  consumers of the entry: 2
+
+ is there a dimension every key carries?
+  same key in two Pinias: fetches: 2
+PROBE p02-active
+
+ useQuery in an effect scope: active while the scope lives
+  same tick as useQuery(): {status: "pending", asyncStatus: "loading", data: undefined, error: null, isPending: true, isLoading: true, isPlaceholderData: false} | entry {when: 0, stale: true, active: true, pending: "call begun t+0"}
+  fetches started in the same tick: 1
+  landed: {status: "success", asyncStatus: "idle", data: "v1", error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+0", stale: false, active: true, pending: null}
+  scope stopped: {when: "t+0", stale: false, active: false, pending: null} gcTimeout set: true
+  t+299999 still in the cache: true
+  t+300000 (gcTime 300 000 after the last user left) in the cache: false
+
+ the last user leaves while a fetch is in flight
+  scope stopped: signal aborted: true
+  entry: asyncStatus=loading {when: 0, stale: true, active: false, pending: "call begun t+300000 (aborted)"}
+  the query function ignores the signal and resolves: status=success data="landed though aborted" asyncStatus=idle {when: "t+300000", stale: false, active: false, pending: null}
+
+ the last user leaves, another stays
+  one of two scopes stopped: signal aborted: false
+
+ useQuery with no scope and no component (module level)
+  fetches: 1
+  landed: {status: "success", asyncStatus: "idle", data: "v1", error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+300000", stale: false, active: false, pending: null}
+  invalidateQueries: fetches: 1 | {when: 0, stale: true, active: false, pending: null}
+  after gcTime the entry is in the cache: false
+  the reader still shows: {status: "success", asyncStatus: "idle", data: "v1", error: null, isPending: false, isLoading: false, isPlaceholderData: false}
+
+ useQuery outside any injection context (a bare call at module level, after the app was made)
+    [console.warn] [Vue warn]: inject() can only be used inside setup() or functional components.
+  useQuery() returns a result; fetches: 0 | {status: "pending", asyncStatus: "idle", data: undefined, error: null, isPending: true, isLoading: false, isPlaceholderData: false}
+
+ useQuery in a Pinia store
+  entry: {when: 0, stale: true, active: true, pending: "call begun t+600000"}
+  invalidateQueries with no component mounted: fetches: 2
+  store.data: "v1"
+
+ read where nothing tracks it
+  read in a computed nobody watches: undefined (no throw)
+  read again: "v1"
+  useQueryState of the key (reads, never fetches): {status: "success", data: "v1"}
+  useQueryState of a key nobody asked: {status: undefined, data: undefined, isPending: true}
+  fetches: 1
+  consumers: 1
+
+ is an inactive entry refetched by anything?
+  60 s inactive: fetches: 1
+  invalidateQueries(filter): fetches: 1 | {when: 0, stale: true, active: false, pending: null}
+  invalidateQueries(filter, 'all'): fetches: 2
+  a new user in the same tick sees: {status: "success", asyncStatus: "idle", data: "v2", error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+660000", stale: false, active: true, pending: null}
+  fresh (staleTime 5 s): fetches after the new user: 2
+
+ gcTime: 0 with nobody left
+  in the cache after the scope stopped: false
+  a new user sees: {status: "pending", asyncStatus: "loading", data: undefined, error: null, isPending: true, isLoading: true, isPlaceholderData: false}
+PROBE p03-stale-refetch
+
+ staleTime (default 5 000) and refetchOnMount (default true)
+  t+0 mounted and landed: fetches: 1 | {when: "t+0", stale: false, active: true, pending: null}
+  t+4999 unmounted, mounted again 4 999 ms after the data: fetches: 1
+  t+5000 mounted again 5 000 ms after the data: fetches: 2 | stale=true
+  while mounted and stale, nothing refetches on its own: 60 s later: 
+  t+65000 fetches: 2 | {when: "t+5000", stale: true, active: true, pending: null}
+
+ refetchOnMount: 'always' and false
+  'always', first mount: fetches: 1
+  'always', mounted again while fresh: new fetches: 1
+  false, first mount with nothing held: fetches: 1
+  false, mounted again while stale (10 s old): fetches: 1
+
+ refetchOnWindowFocus (visibilitychange) and refetchOnReconnect (online)
+  visible again 1 s after the data (fresh): fetches: 1
+  hidden for 10 s (stale): fetches: 1
+  visible again while stale: fetches: 2
+  'online' event while stale: fetches: 3
+
+ two components, one key: one visibilitychange
+  fetches started by the event (two listeners, refresh joins): 1
+
+ auto-refetch plugin: autoRefetch: true (one timer per entry, staleTime after each fetch settles)
+  fetch starts (ms): 0, 5000, 10000, 15000, 20000
+  fetches in 15 s with the tab hidden: 3
+  fetches in 20 s after unmount: 0
+
+ auto-refetch plugin: two entries first fetched 2 s apart, autoRefetch: 12 000
+  fetch starts: a@0  b@2000  a@12000  b@14000  a@24000  b@26000  a@36000  b@38000
+
+ auto-refetch plugin: a slow fetch (3 s) with autoRefetch: 5 000
+  fetch starts (ms): the period is counted from when a fetch settles: 0, 8000, 16000, 24000
+PROBE p04-invalidate-race
+
+ A. active entry, fetch #2 in flight, then invalidateQueries
+  fetch #2 started: {status: "success", asyncStatus: "loading", data: "v1", error: null, isPending: false, isLoading: true, isPlaceholderData: false} | entry {when: "t+0", stale: true, active: true, pending: "call begun t+6000"}
+  invalidateQueries called: #2 signal aborted: true
+    a third call was made: true
+    entry.pending is a new object: true
+    reader: {status: "success", asyncStatus: "loading", data: "v1", error: null, isPending: false, isLoading: true, isPlaceholderData: false} | entry {when: 0, stale: true, active: true, pending: "call begun t+6000"}
+  #2 resolves late: {status: "success", asyncStatus: "loading", data: "v1", error: null, isPending: false, isLoading: true, isPlaceholderData: false} | entry {when: 0, stale: true, active: true, pending: "call begun t+6000"}
+    the promise of the refresh() that started #2: resolved {data: "v1", error: null, status: "success"}
+    the promise of invalidateQueries: still pending
+  #3 resolves: {status: "success", asyncStatus: "idle", data: "NEW", error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+6000", stale: false, active: true, pending: null}
+    the promise of invalidateQueries: resolved [{data: "NEW", error: null, status: "success"}]
+
+ B. the same, #3 resolves before #2
+  #3 resolved: {status: "success", asyncStatus: "idle", data: "NEW", error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+12000", stale: false, active: true, pending: null}
+  #2 resolved after it: {status: "success", asyncStatus: "idle", data: "NEW", error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+12000", stale: false, active: true, pending: null}
+
+ C. the query function honours the signal (rejects with the abort reason)
+  reader after the invalidation: {status: "pending", asyncStatus: "loading", data: undefined, error: null, isPending: true, isLoading: true, isPlaceholderData: false} | entry {when: 0, stale: true, active: true, pending: "call begun t+12000"}
+  queryCache.refresh(entry) that had joined #1: rejected AbortError(The operation was aborted.)
+  #2 resolves: {status: "success", asyncStatus: "idle", data: "NEW", error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+12000", stale: false, active: true, pending: null}
+
+ D. inactive entry with a fetch in flight (a prefetch: queryCache.fetch(entry), no consumer)
+  prefetch started: status=pending asyncStatus=loading {when: 0, stale: true, active: false, pending: "call begun t+12000"}
+  invalidateQueries: status=pending asyncStatus=idle {when: 0, stale: true, active: false, pending: null}
+    calls made: 1 | #1 aborted: true
+    the promise of invalidateQueries: resolved [false]
+  #1 resolves late: status=pending data=undefined {when: 0, stale: true, active: false, pending: null}
+    the promise of queryCache.fetch(entry): resolved {data: undefined, error: null, status: "pending"}
+
+ E. inactive entry holding data, a fetch in flight, invalidateQueries
+  #2 resolves after the invalidation: data="v1" {when: 0, stale: true, active: false, pending: null}
+  a new user, same tick: {status: "success", asyncStatus: "loading", data: "v1", error: null, isPending: false, isLoading: true, isPlaceholderData: false} | entry {when: 0, stale: true, active: true, pending: "call begun t+18000"}
+    calls made: 3
+  #3 resolves: {status: "success", asyncStatus: "idle", data: "NEW", error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+18000", stale: false, active: true, pending: null}
+
+ F. queryCache.invalidate(entry) alone (no refetch), active entry, fetch in flight
+  invalidate(entry): {status: "success", asyncStatus: "idle", data: "v1", error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: 0, stale: true, active: true, pending: null}
+  #2 resolves; 60 s later: {status: "success", asyncStatus: "idle", data: "v1", error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: 0, stale: true, active: true, pending: null} calls=2
+
+ G. refresh() with a fetch already in flight
+  stale, two refresh() calls: fetches: 1
+    first: resolved {data: "v2", error: null, status: "success"}
+    second: resolved {data: "v2", error: null, status: "success"}
+  fresh, refetch() in flight, then refresh(): fetches so far: 3
+    refresh() returned at once, with what is held: resolved {data: "v2", error: null, status: "success"}
+    refetch() still: still pending
+    refetch() then: resolved {data: "v3", error: null, status: "success"}
+
+ H. refetch() with a fetch already in flight
+  refresh() then refetch(): calls: 2 | #2 aborted: true
+  #2 resolves: {status: "success", asyncStatus: "loading", data: "v1", error: null, isPending: false, isLoading: true, isPlaceholderData: false} | entry {when: "t+90000", stale: true, active: true, pending: "call begun t+96000"}
+    refresh() (had started #2): resolved {data: "v1", error: null, status: "success"}
+  #3 resolves: {status: "success", asyncStatus: "idle", data: "from #3", error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+96000", stale: false, active: true, pending: null}
+    refetch(): resolved {data: "from #3", error: null, status: "success"}
+
+ I. no invalidation: the app only calls refresh() after its write
+  refresh() after the write: calls: 1 (joined the one begun before)
+  it lands: {status: "success", asyncStatus: "idle", data: "READ BEFORE THE WRITE", error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+102000", stale: false, active: true, pending: null}
+    refresh() after the write: resolved {data: "READ BEFORE THE WRITE", error: null, status: "success"}
+
+ J. setQueryData while a fetch is in flight (an optimistic update without cancelQueries)
+  setQueryData: {status: "success", asyncStatus: "loading", data: "OPTIMISTIC", error: null, isPending: false, isLoading: true, isPlaceholderData: false} | entry {when: "t+108000", stale: false, active: true, pending: "call begun t+108000"}
+  the fetch lands: {status: "success", asyncStatus: "idle", data: "READ BEFORE THE WRITE", error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+108000", stale: false, active: true, pending: null}
+
+ K. active but enabled: false
+  calls with enabled: false: 0
+  invalidateQueries(filter, 'all') on a disabled entry: calls: 1 | {when: 0, stale: true, active: true, pending: null}
+
+ L. what decides: the identity of entry.pending
+  two refetches 1 s apart: pending.when: first t+114000, second t+115000
+  first !== entry.pending: true
+  entry.when (data time) is unchanged until one lands: {when: "t+108000", stale: true, active: true, pending: "call begun t+115000"}
+PROBE p05-failure
+
+ no plugin: first fetch fails
+  failed: {status: "error", asyncStatus: "idle", data: undefined, error: Error(boom 1), isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+0", stale: false, active: true, pending: null}
+  120 s later: calls: 1 (nothing retries)
+  refresh() on an error entry always fetches: calls: 2
+  while it runs: {status: "error", asyncStatus: "loading", data: undefined, error: Error(boom 1), isPending: false, isLoading: true, isPlaceholderData: false} | entry {when: "t+0", stale: true, active: true, pending: "call begun t+120000"}
+  it succeeds: {status: "success", asyncStatus: "idle", data: "v1", error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+120000", stale: false, active: true, pending: null}
+    refresh(): resolved {data: "v1", error: null, status: "success"}
+
+ no plugin: a refetch fails after a success
+  failed: {status: "error", asyncStatus: "idle", data: "v1", error: Error(boom 2), isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+126000", stale: false, active: true, pending: null}
+    refetch() (throwOnError not set): resolved {status: "error", data: "v1", error: Error(boom 2)}
+    refetch(true): rejected Error(boom 3)
+    entry.when after the failures is the time of the failure, and stale counts from it: {when: "t+126000", stale: false, active: true, pending: null}
+
+ retry plugin, defaults
+  after the first failure: {status: "pending", asyncStatus: "idle", data: undefined, error: null, isPending: true, isLoading: false, isPlaceholderData: false} | entry {when: 0, stale: true, active: true, pending: null}
+    plugin state: {isRetrying: true, retryCount: 1, retryError: Error(boom 1)}
+  t+999 calls: 1
+    [console.error] Error: boom 2
+  t+1000 calls: 2 | {isRetrying: true, retryCount: 2, retryError: Error(boom 2)}
+    [console.error] Error: boom 3
+  t+3000 calls: 3 | {isRetrying: false, retryCount: 2, retryError: null}
+    reader: {status: "error", asyncStatus: "idle", data: undefined, error: Error(boom 3), isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+129000", stale: false, active: true, pending: null}
+  5 min later: fetch starts (ms): 0, 1000, 3000
+    reader: {status: "error", asyncStatus: "idle", data: undefined, error: Error(boom 3), isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+129000", stale: true, active: true, pending: null}
+    plugin state: {isRetrying: false, retryCount: 2, retryError: null}
+
+ retry plugin: a refetch fails after a success (older value kept)
+  refetch failed, retry scheduled: {status: "success", asyncStatus: "idle", data: "v1", error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: 0, stale: true, active: true, pending: null}
+    plugin state: {isRetrying: true, retryCount: 1, retryError: Error(boom 2)}
+    [console.error] Error: boom 3
+    [console.error] Error: boom 4
+  retries used up: {status: "error", asyncStatus: "idle", data: "v1", error: Error(boom 4), isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+438000", stale: false, active: true, pending: null}
+    plugin state: {isRetrying: false, retryCount: 2, retryError: null}
+    calls: 4
+
+ retry plugin: retry: 5, delay: 100; the last user leaves during the wait
+    [console.error] Error: boom
+  calls after one retry: 2
+  calls 10 s after the scope stopped: 2
+
+ retry plugin: invalidateQueries during the wait
+    [console.error] Error: boom
+    [console.error] Error: boom
+  fetch starts (ms): 0, 500, 1500, 3500
+
+ retry plugin: retry: 2 on the query (a number), and retry: () => 50 (a function returning a number)
+  retry: 2: fetch starts (ms): 0, 1000, 3000
+  retry: (count) => count < 2 ? 50 : false: fetch starts (ms): 0, 1000, 3000
+PROBE p06-key-change
+
+ the key changes, no placeholderData
+  id = 1 landed: {status: "success", asyncStatus: "idle", data: "user 1", error: null, isPending: false, isLoading: false, isPlaceholderData: false}
+  id = 2, same tick: {status: "pending", asyncStatus: "idle", data: undefined, error: null, isPending: true, isLoading: false, isPlaceholderData: false}
+    fetches started in the same tick: 0 (the watcher runs in the next flush)
+  after the flush: {status: "pending", asyncStatus: "loading", data: undefined, error: null, isPending: true, isLoading: true, isPlaceholderData: false}
+    entries: ["user",1] active=false  ["user",2] active=true
+  back to id = 1, same tick (cached, fresh): {status: "success", asyncStatus: "idle", data: "user 1", error: null, isPending: false, isLoading: false, isPlaceholderData: false}
+    #2 (for id 2) aborted when its only user left: true
+    fetches for id 1 after coming back while fresh: 0
+  back to id = 1 when stale, same tick: {status: "success", asyncStatus: "idle", data: "user 1", error: null, isPending: false, isLoading: false, isPlaceholderData: false}
+    after the flush: {status: "success", asyncStatus: "loading", data: "user 1", error: null, isPending: false, isLoading: true, isPlaceholderData: false}
+
+ rapid key changes: 1 -> 2 -> 3 -> 4 in one tick, then one per flush
+  fetches started for ids: 1, 4
+  one change per flush: fetches started for ids: 1, 4, 5, 6, 7 (no debounce: every flushed key fetches)
+
+ placeholderData: (previous) => previous
+  first load, nothing before: {status: "pending", asyncStatus: "loading", data: undefined, error: null, isPending: true, isLoading: true, isPlaceholderData: false}
+  id = 2, same tick: {status: "success", asyncStatus: "idle", data: "user 1", error: null, isPending: false, isLoading: false, isPlaceholderData: true}
+    the entry itself: status=pending data=undefined
+  after the flush: {status: "success", asyncStatus: "loading", data: "user 1", error: null, isPending: false, isLoading: true, isPlaceholderData: true}
+  id = 3 while 2 was still loading (placeholder of a placeholder): {status: "success", asyncStatus: "loading", data: "user 1", error: null, isPending: false, isLoading: true, isPlaceholderData: true}
+  the fetch for id 3 fails: {status: "error", asyncStatus: "idle", data: undefined, error: Error(boom), isPending: false, isLoading: false, isPlaceholderData: false}
+  values data took: "user 1" -> undefined
+
+ placeholderData as a plain value
+  first load: {status: "success", asyncStatus: "loading", data: "PLACEHOLDER", error: null, isPending: false, isLoading: true, isPlaceholderData: true}
+  landed: {status: "success", asyncStatus: "idle", data: "v1", error: null, isPending: false, isLoading: false, isPlaceholderData: false}
+
+ delay plugin (default 200 ms)
+  t+0 same tick: fetch started: true | asyncStatus=idle isLoading=false isDelaying=true status=pending
+  t+199: asyncStatus=idle isDelaying=true
+  t+200: asyncStatus=loading isDelaying=false
+  landed: asyncStatus=idle isDelaying=false data="v1"
+  a refetch that takes 100 ms: asyncStatus never said loading: asyncStatus=idle data="v2"
+PROBE p07-drop
+
+ invalidateQueries: marks stale, keeps the data, refetches
+  same tick: {status: "success", asyncStatus: "loading", data: "v1", error: null, isPending: false, isLoading: true, isPlaceholderData: false} | entry {when: 0, stale: true, active: true, pending: "call begun t+0"}
+  landed: {status: "success", asyncStatus: "idle", data: "v2", error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+0", stale: false, active: true, pending: null}
+
+ queryCache.remove(entry) on an active entry
+    [console.warn] [PINIA_COLADA_R0010] Cannot remove an active query entry. Active entries cannot be safely removed from the cache.
+  same tick: the reader: {status: "success", asyncStatus: "idle", data: "v1", error: null, isPending: false, isLoading: false, isPlaceholderData: false}
+    in the cache: false
+  after a flush: fetches: 1 | reader {status: "success", asyncStatus: "idle", data: "v1", error: null, isPending: false, isLoading: false, isPlaceholderData: false}
+  a second user of the key gets a new entry: {status: "pending", asyncStatus: "loading", data: undefined, error: null, isPending: true, isLoading: true, isPlaceholderData: false}
+    the first reader is on the removed entry: {status: "success", asyncStatus: "idle", data: "v1", error: null, isPending: false, isLoading: false, isPlaceholderData: false}
+  the new entry lands: second: {status: "success", asyncStatus: "idle", data: "v2", error: null, isPending: false, isLoading: false, isPlaceholderData: false}
+    first: {status: "success", asyncStatus: "idle", data: "v1", error: null, isPending: false, isLoading: false, isPlaceholderData: false}
+  after an invalidation: second: "v3" | first "v1"
+
+ setQueryData(key, undefined)
+  same tick: {status: "success", asyncStatus: "idle", data: undefined, error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+0", stale: false, active: true, pending: null}
+  fetches after it: 0
+
+ a reset by hand: cancel + setEntryState(pending) + fetch
+  same tick: {status: "pending", asyncStatus: "idle", data: undefined, error: null, isPending: true, isLoading: false, isPlaceholderData: false} | entry {when: "t+0", stale: false, active: true, pending: null}
+  fetch(entry): {status: "pending", asyncStatus: "loading", data: undefined, error: null, isPending: true, isLoading: true, isPlaceholderData: false} | entry {when: 0, stale: true, active: true, pending: "call begun t+0"}
+  the fetch begun before the drop resolves: {status: "pending", asyncStatus: "loading", data: undefined, error: null, isPending: true, isLoading: true, isPlaceholderData: false} | entry {when: 0, stale: true, active: true, pending: "call begun t+0"}
+  the new one lands: {status: "success", asyncStatus: "idle", data: "NEW TERMS", error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+0", stale: false, active: true, pending: null}
+
+ a key that carries a version: bump it
+  same tick: {status: "pending", asyncStatus: "idle", data: undefined, error: null, isPending: true, isLoading: false, isPlaceholderData: false}
+  after the flush: {status: "pending", asyncStatus: "loading", data: undefined, error: null, isPending: true, isLoading: true, isPlaceholderData: false}
+PROBE p08-identity
+
+ a refetch with a deep-equal value
+  data holds bigints: {debt: 1000000000000000000000n, coll: {amount: 5n, branch: "ETH"}, list: [1, 2, 3]}
+  same object after an equal refetch: false
+  same nested object: false
+  watch(data) ran: 2 times (once per fetch)
+  watch(() => data.coll) ran: 2 times
+  state object replaced as well: true
+  JSON.stringify(serializeQueryCache()) with bigints throws: TypeError(JSON.stringify cannot serialize BigInt.)
+
+ setQueryData with the same reference
+  data is the same reference: true
+  the state object is a new one: true
+  watch(data) ran after it: 0 time(s) (Vue skips a computed whose value is identical)
+PROBE p09-dependent-imperative
+
+ a query whose key and enabled depend on another query
+  a loading: b: {status: "pending", asyncStatus: "idle", data: undefined, error: null, isPending: true, isLoading: false, isPlaceholderData: false}
+    entries: ["account"]  ["troves",null]
+    fetches of b: 0
+  a landed: b: {status: "pending", asyncStatus: "loading", data: undefined, error: null, isPending: true, isLoading: true, isPlaceholderData: false}
+    b asked for: ["troves","0xabc"]
+  b landed: {status: "success", asyncStatus: "idle", data: ["trove 1"], error: null, isPending: false, isLoading: false, isPlaceholderData: false}
+    entries: ["account"] active=true status=success  ["troves",null] active=false status=pending  ["troves","0xabc"] active=true status=success
+  a refetching: b still shows: ["trove 1"]
+  a brought another address: b: {status: "pending", asyncStatus: "loading", data: undefined, error: null, isPending: true, isLoading: true, isPlaceholderData: false}
+    b asked for: ["troves","0xabc"] ["troves","0xdef"]
+
+ enabled: false, then true
+  disabled: {status: "pending", asyncStatus: "idle", data: undefined, error: null, isPending: true, isLoading: false, isPlaceholderData: false} | fetches 0
+  enabled: {status: "pending", asyncStatus: "loading", data: undefined, error: null, isPending: true, isLoading: true, isPlaceholderData: false} | fetches 1
+  disabled again while loading: aborted: false | {status: "pending", asyncStatus: "loading", data: undefined, error: null, isPending: true, isLoading: true, isPlaceholderData: false}
+
+ what each imperative form returns
+  fresh entry:
+    q.refresh(): resolved {data: "v1", error: null, status: "success"} | fetches 1
+    queryCache.refresh(entry): resolved {data: "v1", error: null, status: "success"} | fetches 1
+    q.refetch(): still pending | fetches 2
+    q.refetch() once it lands: resolved {data: "v2", error: null, status: "success"}
+    queryCache.fetch(entry) that fails: rejected Error(boom)
+    queryCache.refresh(entry) on an error entry that fails again: rejected Error(boom again)
+    q.refresh() that fails: resolved {status: "error", data: "v2", error: Error(boom 3)}
+    q.refresh(true) that fails: rejected Error(boom 4)
+
+ ensure: an entry, no fetch
+  queryCache.ensure(options): status=pending {when: 0, stale: true, active: false, pending: null} | fetches 0
+  queryCache.refresh(entry) (the prefetch recipe): resolved {data: "prefetched", error: null, status: "success"}
+  an entry nobody uses, gcTime after its data: false
+
+ an entry made by setQueryData only (no options)
+  entry: status=success data="seeded" {when: "t+300000", stale: true, active: false, pending: null} options=null
+    [console.warn] [PINIA_COLADA_R0004] "entry.fetch()" was called but the entry has no options.
+  queryCache.fetch(entry): rejected PINIA_COLADA_R0004("entry.fetch()" was called but the entry has no options.)
+  invalidateQueries(filter, 'all'): resolved [undefined]
+
+ "the value as it is now" and "what is held, or wait for one"
+  refresh(entry) during the first fetch: new fetches: 0
+    it resolves with: resolved {data: "v1", error: null, status: "success"}
+  fetch(entry) while fresh: new fetches: 1
+    it resolves with: resolved {data: "v2", error: null, status: "success"}
+PROBE p10-situations
+
+ the twelve
+   1 nothing asked for (enabled: false): status=pending asyncStatus=idle data=undefined error=null isPending=true isLoading=false isPlaceholderData=false | entry.when=0 stale=true active=true
+   2 asked for, never read, nobody watches (ensure(), read by useQueryState): status=pending asyncStatus=idle data=undefined error=null isPending=true | entry.when=0 stale=true active=false | fetches 0
+   3 first read running: status=pending asyncStatus=loading data=undefined error=null isPending=true isLoading=true isPlaceholderData=false | entry.when=0 stale=true active=true
+   4 (nearest) key changed, watcher not yet run: status=pending asyncStatus=idle data=undefined error=null isPending=true isLoading=false isPlaceholderData=false | (no entry)
+     one flush later it is situation 3: status=pending asyncStatus=loading data=undefined error=null isPending=true isLoading=true isPlaceholderData=false | entry.when=0 stale=true active=true
+   5a a value, no read running, fresh: status=success asyncStatus=idle data="v1" error=null isPending=false isLoading=false isPlaceholderData=false | entry.when=set stale=false active=true
+   5b the same, older than staleTime: status=success asyncStatus=idle data="v1" error=null isPending=false isLoading=false isPlaceholderData=false | entry.when=set stale=true active=true
+   5c the same, invalidated and not refetched (invalidate(entry)): status=success asyncStatus=idle data="v1" error=null isPending=false isLoading=false isPlaceholderData=false | entry.when=0 stale=true active=true
+   6 a value, a newer read running: status=success asyncStatus=loading data="v1" error=null isPending=false isLoading=true isPlaceholderData=false | entry.when=0 stale=true active=true
+   7 a value of other arguments, its own read running: status=success asyncStatus=loading data="for 1" error=null isPending=false isLoading=true isPlaceholderData=true | entry.when=0 stale=true active=true
+   8 failed, nothing to show, no read running: status=error asyncStatus=idle data=undefined error=Error(boom) isPending=false isLoading=false isPlaceholderData=false | entry.when=set stale=false active=true
+   9 failed, nothing to show, retry running: status=error asyncStatus=loading data=undefined error=Error(boom) isPending=false isLoading=true isPlaceholderData=false | entry.when=set stale=false active=true
+  10 failed, older value shown, no read running: status=error asyncStatus=idle data="older" error=Error(boom) isPending=false isLoading=false isPlaceholderData=false | entry.when=set stale=false active=true
+  11 failed, older value shown, retry running: status=error asyncStatus=loading data="older" error=Error(boom) isPending=false isLoading=true isPlaceholderData=false | entry.when=set stale=false active=true
+  12 terms dropped, nothing to show (cancel + setEntryState by hand): status=pending asyncStatus=idle data=undefined error=null isPending=true isLoading=false isPlaceholderData=false | entry.when=set stale=false active=true
+     and reading again: status=pending asyncStatus=loading data=undefined error=null isPending=true isLoading=true isPlaceholderData=false | entry.when=set stale=false active=true
+
+ states it has that the twelve do not name
+  retry plugin, waiting between attempts (nothing held): status=pending asyncStatus=idle data=undefined error=null isPending=true isLoading=false isPlaceholderData=false | entry.when=0 stale=true active=true
+    the plugin adds: isRetrying=true retryCount=1 retryError=Error(boom 1)
+  a placeholder that is not a carried-over value, first read running: status=success asyncStatus=loading data="PLACEHOLDER" error=null isPending=false isLoading=true isPlaceholderData=true | entry.when=0 stale=true active=true
+    the read fails: status=error asyncStatus=idle data=undefined error=Error(boom) isPending=false isLoading=false isPlaceholderData=false | entry.when=set stale=false active=true
+  initialData: status=success asyncStatus=idle data="INITIAL" error=null isPending=false isLoading=false isPlaceholderData=false | entry.when=set stale=false active=true
+    fetches: 0
+  first read cancelled (cancelQueries / invalidate(entry)): status=pending asyncStatus=idle data=undefined error=null isPending=true isLoading=false isPlaceholderData=false | entry.when=0 stale=true active=true
+    [console.error] Error: boom 2
+    [console.error] Error: boom 3
+    fetches 60 s later: 1
+PROBE p11-mutations
+
+ hook order and when the state changes
+  before mutate(): status=pending asyncStatus=idle data=undefined error=null variables=undefined
+  mutating: status=pending asyncStatus=loading data=undefined error=null variables="x"
+  settled: status=success asyncStatus=idle data="done" error=null variables="x"
+  mutateAsync: resolved "done"
+  order: global onMutate -> onMutate(x) ctx.fromGlobal=1 -> mutation(x) ctx={fromGlobal: 1, fromLocal: 2, signal: true} -> global onSuccess -> onSuccess(done) status=pending -> global onSettled -> onSettled(done, undefined) status=success asyncStatus=loading
+
+ awaiting invalidateQueries in onSettled holds the mutation until the refetch lands
+  the mutation function resolved; the refetch is in flight: status=success asyncStatus=loading data="created" error=null variables="b"
+    query: {status: "success", asyncStatus: "loading", data: ["a"], error: null, isPending: false, isLoading: true, isPlaceholderData: false}
+    mutateAsync: still pending
+    refetches: active entry: 1, inactive entry 0 ({when: 0, stale: true, active: false, pending: null})
+  the refetch landed: status=success asyncStatus=idle data="created" error=null variables="b"
+    mutateAsync: resolved "created"
+
+ the same, the refetch fails (2.0.0: invalidateQueries never rejects)
+  mutation: status=success asyncStatus=idle data="created" error=null variables=undefined
+  mutateAsync: resolved "created"
+  query: {status: "error", asyncStatus: "idle", data: ["a"], error: Error(refetch failed), isPending: false, isLoading: false, isPlaceholderData: false}
+
+ not awaited: the mutation settles before the refetch
+  mutation: status=success asyncStatus=idle data="created" error=null variables=undefined | refetch still in flight: true
+  mutateAsync: resolved "created"
+
+ a refetch awaited by a mutation is replaced by another invalidation before it lands
+  calls: 3
+  the cancelled call resolves: the mutation: status=success asyncStatus=idle data="created" error=null variables=undefined
+    mutateAsync: resolved "created" (while call #3 is still in flight)
+    the query holds: ["a"]
+
+ optimistic update and rollback (the docs recipe)
+  optimistic: {status: "success", asyncStatus: "idle", data: ["a", "b"], error: null, isPending: false, isLoading: false, isPlaceholderData: false} | entry {when: "t+6000", stale: false, active: true, pending: null}
+  the read begun before onMutate resolves: ["a", "b"] (cancelQueries dropped it)
+  the mutation fails: rolled back, refetching: {status: "success", asyncStatus: "loading", data: ["a"], error: null, isPending: false, isLoading: true, isPlaceholderData: false}
+    mutation (held by the awaited invalidation): status=error asyncStatus=loading data=undefined error=Error(server said no) variables="b"
+    refetch landed: mutation: status=error asyncStatus=idle data=undefined error=Error(server said no) variables="b"
+
+ mutation entries: one per call, kept in the mutation cache
+  entries: #1 key=["save", 1] vars=1 status=success  #2 key=["save", 2] vars=2 status=success
+  filter {key: ["save"]}: 2
+  the reader shows the last call: status=success asyncStatus=idle data="saved 2" error=null variables=2
+  reset(): status=pending asyncStatus=idle data=undefined error=null variables=undefined
+
+ two calls at once on one useMutation
+  second resolved: status=success asyncStatus=idle data="second done" error=null variables="second"
+  first resolved after it: status=success asyncStatus=idle data="second done" error=null variables="second"
+  promises: resolved "first done" | resolved "second done"
+PROBE p12-plugin-hooks
+
+ actions of the query cache during one life of a query
+  useQuery():
+      ensure (after)
+      create (after)
+      extend (after)
+      track (after)
+      track (after)
+      refresh (after)
+      fetch (after)
+  the fetch resolves:
+      setEntryState (after)
+  invalidateQueries():
+      invalidateQueries (after)
+      getEntries (after)
+      invalidate (after)
+      cancel (after)
+      fetch (onError)
+  the refetch rejects:
+      setEntryState (after)
+  setQueryData():
+      setQueryData (after)
+      setEntryState (after)
+  getQueryData() / get():
+      getQueryData (after)
+      get (after)
+  a mutation:
+      mutationCache.create
+      mutationCache.extend
+      mutationCache.ensure
+      mutationCache.mutate
+      mutationCache.setEntryState
+  scope.stop():
+      untrack (after)
+  gcTime passes:
+      remove (after)
+  distinct query-cache actions seen: cancel, create, ensure, extend, fetch, get, getEntries, getQueryData, invalidate, invalidateQueries, refresh, remove, setEntryState, setQueryData, track, untrack
+  distinct mutation-cache actions seen: mutationCache.create, mutationCache.ensure, mutationCache.extend, mutationCache.mutate, mutationCache.setEntryState
+
+ a subscriber can replace an argument before the action runs (Pinia hands it the args array)
+  the app wrote the key: ["balance","0xabc"]
+  the entry in the cache: ["chain:1","balance","0xabc"]
+  getEntries({key: ["balance"]}) finds it: false
+  getEntries({key: ["chain:1"]}) finds it: true
+
+ extending an entry: what `ext` set in the extend action becomes on the useQuery() result
+  q.blockNumber before the data: null
+  q.blockNumber after setEntryState: 123
+
+ one call that has every active entry read again
+  invalidateQueries() with no filter: fetches added: a+1 b+1 c+0 off+0 (a, b active; c inactive; off disabled)
+  refresh(entry) over getEntries({active: true}) while fresh: fetches added: a+0 b+0 c+0 off+1
+  fetch(entry) over getEntries({active: true}): fetches added: a+1 b+1 c+0 off+1 (a disabled entry is fetched too: fetch() does not look at enabled)
+
+12 probes, 0 failed

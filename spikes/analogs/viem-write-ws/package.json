@@ -1,0 +1,16 @@
+{
+	"name": "analogs-viem-write-ws",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"probes": "bun run-probes.mjs"
+	},
+	"dependencies": {
+		"@safe-global/safe-apps-provider": "0.18.6",
+		"@safe-global/safe-apps-sdk": "9.1.0",
+		"@sinonjs/fake-timers": "15.5.0",
+		"@tanstack/query-core": "5.108.4",
+		"@wagmi/core": "3.6.9",
+		"viem": "2.58.6"
+	}
+}

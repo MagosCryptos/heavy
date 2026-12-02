@@ -1,0 +1,14 @@
+{
+	"name": "analogs-tanstack-probes",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"probes": "bun run-all.mjs"
+	},
+	"dependencies": {
+		"@sinonjs/fake-timers": "15.5.0",
+		"@tanstack/query-core": "5.108.4",
+		"@tanstack/svelte-query": "6.4.7",
+		"svelte": "5.59.2"
+	}
+}
