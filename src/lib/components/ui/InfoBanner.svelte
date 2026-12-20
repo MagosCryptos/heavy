@@ -36,12 +36,16 @@
 
 {#if show}
 	<div
-		class="info-banner"
-		class:warning={variant === 'warning'}
-		class:error={variant === 'error'}
-		class:info={variant === 'info'}
-		class:success={variant === 'success'}
-		class:compact={!!(linkLabelMobile && linkLabel && linkHref)}
+		class={[
+			'info-banner',
+			{
+				warning: variant === 'warning',
+				error: variant === 'error',
+				info: variant === 'info',
+				success: variant === 'success',
+				compact: !!(linkLabelMobile && linkLabel && linkHref)
+			}
+		]}
 		role={variant === 'error' ? 'alert' : 'status'}
 		aria-live={variant === 'error' ? 'assertive' : 'polite'}
 	>

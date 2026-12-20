@@ -46,7 +46,7 @@
 	}
 </script>
 
-<div class="slider-container" class:disabled>
+<div class={['slider-container', { disabled }]}>
 	{#if label || valueLabel}
 		<div class="slider-header">
 			{#if label}

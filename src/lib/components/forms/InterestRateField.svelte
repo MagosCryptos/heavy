@@ -107,14 +107,13 @@
 	}
 </script>
 
-<div class="interest-rate-field" class:has-error={error}>
+<div class={['interest-rate-field', { 'has-error': error }]}>
 	<div class="header">
 		<label class="label" for={inputId}>{label}</label>
 		<div class="mode-toggle">
 			<button
 				type="button"
-				class="mode-button"
-				class:active={mode === 'manual'}
+				class={['mode-button', { active: mode === 'manual' }]}
 				aria-pressed={mode === 'manual'}
 				onclick={() => setMode('manual')}
 			>
@@ -122,8 +121,7 @@
 			</button>
 			<button
 				type="button"
-				class="mode-button"
-				class:active={mode === 'delegate'}
+				class={['mode-button', { active: mode === 'delegate' }]}
 				aria-pressed={mode === 'delegate'}
 				onclick={() => setMode('delegate')}
 			>

@@ -109,8 +109,7 @@
 </script>
 
 <div
-	class="rate-slider"
-	class:disabled
+	class={['rate-slider', { disabled }]}
 	bind:this={track}
 	role="slider"
 	tabindex={disabled ? -1 : 0}

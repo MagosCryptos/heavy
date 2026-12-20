@@ -167,8 +167,8 @@
 			</Button>
 		</div>
 	{:else if screen.view && screen.leveraged}
-		{@const loan = screen.view}
-		{@const leveraged = screen.leveraged}
+		{const loan = $derived(screen.view)}
+		{const leveraged = $derived(screen.leveraged)}
 		<!-- Loan Overview Card -->
 		<div class="loan-card">
 			<div class="loan-header">

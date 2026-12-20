@@ -127,8 +127,10 @@
 				</div>
 			{:else}
 				{#each filteredKnownDelegates as { groupName, groupUrl, strategy } (strategy.address)}
-					{@const delegate = getDelegateForStrategy(strategy.address)}
-					{@const displayName = strategy.name ? `${groupName} - ${strategy.name}` : groupName}
+					{const delegate = $derived(getDelegateForStrategy(strategy.address))}
+					{const displayName = $derived(
+						strategy.name ? `${groupName} - ${strategy.name}` : groupName
+					)}
 
 					{#if isLoadingDelegates}
 						<div class="loading-state">Loading...</div>

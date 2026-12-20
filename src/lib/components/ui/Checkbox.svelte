@@ -22,7 +22,7 @@
 	}
 </script>
 
-<label class="checkbox" class:disabled>
+<label class={['checkbox', { disabled }]}>
 	<input
 		type="checkbox"
 		bind:checked

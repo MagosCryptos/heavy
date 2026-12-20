@@ -47,8 +47,7 @@
 			{#each navItems as item (item.path)}
 				<a
 					href={resolve(item.path)}
-					class="nav-link"
-					class:active={isActive(item.path)}
+					class={['nav-link', { active: isActive(item.path) }]}
 					aria-current={isActive(item.path) ? 'page' : undefined}
 				>
 					{item.label}

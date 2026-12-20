@@ -71,7 +71,10 @@
 			</thead>
 			<tbody>
 				{#each pageTroves as trove (trove.troveId)}
-					<tr class:selected={selected.has(trove.troveId)} onclick={() => toggle(trove.troveId)}>
+					<tr
+						class={{ selected: selected.has(trove.troveId) }}
+						onclick={() => toggle(trove.troveId)}
+					>
 						<td onclick={(e) => e.stopPropagation()}>
 							<Checkbox
 								checked={selected.has(trove.troveId)}

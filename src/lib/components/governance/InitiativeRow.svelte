@@ -74,7 +74,7 @@
 	}
 </script>
 
-<div class="initiative-row" class:active={userVote !== null}>
+<div class={['initiative-row', { active: userVote !== null }]}>
 	<div class="initiative-info">
 		<div class="initiative-header">
 			<span class="initiative-name">{initiative.name}</span>

@@ -44,7 +44,7 @@
 	}
 </script>
 
-<div class="amount-input" class:has-error={error}>
+<div class={['amount-input', { 'has-error': error }]}>
 	{#if label}
 		<label class="label" for={inputId}>{label}</label>
 	{/if}

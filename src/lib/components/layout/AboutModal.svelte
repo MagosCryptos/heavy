@@ -156,7 +156,7 @@
 				{#each Object.entries(env.config) as [name, value] (name)}
 					<div class="row">
 						<dt>{name}</dt>
-						<dd class="mono" class:unset={value === null || value === false}>{shown(value)}</dd>
+						<dd class={['mono', { unset: value === null || value === false }]}>{shown(value)}</dd>
 					</div>
 				{/each}
 			</dl>

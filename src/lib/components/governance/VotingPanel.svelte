@@ -102,7 +102,7 @@
 			</div>
 			<div class="stat">
 				<span class="stat-label">Allocated</span>
-				<span class="stat-value" class:warning={form.totalBps > FULL_STAKE_BPS}>
+				<span class={['stat-value', { warning: form.totalBps > FULL_STAKE_BPS }]}>
 					{(form.totalBps / 100).toFixed(1)}%
 				</span>
 			</div>

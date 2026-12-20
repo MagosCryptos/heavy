@@ -147,15 +147,14 @@
 
 <svelte:window onclick={handleClickOutside} />
 
-<div class="collateral-selector" class:disabled bind:this={rootRef}>
+<div class={['collateral-selector', { disabled }]} bind:this={rootRef}>
 	{#if label}
 		<span class="label" id={labelId}>{label}</span>
 	{/if}
 	<button
 		type="button"
 		bind:this={buttonRef}
-		class="trigger"
-		class:open={isOpen}
+		class={['trigger', { open: isOpen }]}
 		{disabled}
 		onclick={toggle}
 		onkeydown={onTriggerKeydown}
@@ -183,8 +182,7 @@
 					type="button"
 					bind:this={optionRefs[i]}
 					id={optionId(i)}
-					class="option"
-					class:selected={symbolEq(collateral.symbol, value)}
+					class={['option', { selected: symbolEq(collateral.symbol, value) }]}
 					role="option"
 					aria-selected={symbolEq(collateral.symbol, value)}
 					tabindex={i === activeIndex ? 0 : -1}

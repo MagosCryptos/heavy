@@ -233,7 +233,7 @@
 							</div>
 						</div>
 					{:else if depositPreview.current && depositWei > 0n}
-						{@const preview = depositPreview.current}
+						{const preview = $derived(depositPreview.current)}
 						<UpdateBox>
 							<ValueUpdate label="You will receive">
 								{#snippet after()}
@@ -315,7 +315,7 @@
 							</div>
 						</div>
 					{:else if redeemPreview.current && redeemWei > 0n}
-						{@const preview = redeemPreview.current}
+						{const preview = $derived(redeemPreview.current)}
 						<UpdateBox>
 							<ValueUpdate label="You will receive">
 								{#snippet after()}

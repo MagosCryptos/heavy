@@ -44,7 +44,7 @@
 		</div>
 		<div class="timer-info">
 			<span class="timer-label">{periodLabel}</span>
-			<span class="timer-value" class:cutoff={period === 'cutoff'}>
+			<span class={['timer-value', { cutoff: period === 'cutoff' }]}>
 				{timeRemaining}
 			</span>
 		</div>

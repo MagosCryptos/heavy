@@ -109,7 +109,7 @@
 					{:else}
 						<ul class="rows">
 							{#each positions.troves as trove (`${trove.branchId}:${trove.troveId}`)}
-								{@const blocker = legacy.closeBlocker(trove)}
+								{const blocker = $derived(legacy.closeBlocker(trove))}
 								<li class="row loan">
 									<div class="row-main">
 										<div class="token">

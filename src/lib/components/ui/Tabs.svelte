@@ -66,8 +66,7 @@
 	{#each tabs as tab, i (tab.id)}
 		<button
 			type="button"
-			class="tab"
-			class:active={tab.id === active}
+			class={['tab', { active: tab.id === active }]}
 			role="tab"
 			id={panelId ? tabId(panelId, tab.id) : undefined}
 			aria-controls={panelId}

@@ -27,7 +27,7 @@
 	const errorId = `${uid}-error`;
 </script>
 
-<div class="input-wrapper" class:has-error={error}>
+<div class={['input-wrapper', { 'has-error': error }]}>
 	{#if label}
 		<label for={inputId} class="label">{label}</label>
 	{/if}
