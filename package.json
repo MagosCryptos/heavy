@@ -29,32 +29,32 @@
 		"verify": "bun run check && bun run lint && bun run test:run && bun run build"
 	},
 	"devDependencies": {
-		"@playwright/test": "1.65.1",
+		"@playwright/test": "1.66.0",
 		"@sveltejs/adapter-static": "^4.0.1",
-		"@sveltejs/kit": "^3.4.0",
+		"@sveltejs/kit": "^3.5.2",
 		"@sveltejs/mcp": "^0.1.31",
-		"@sveltejs/vite-plugin-svelte": "^7.3.2",
-		"@vitest/coverage-v8": "^5.1.1",
-		"codeceptjs": "4.2.5",
-		"js-yaml": "4.3.2",
-		"jsdom": "^31.0.1",
-		"playwright": "1.65.1",
-		"prettier": "^3.10.1",
+		"@sveltejs/vite-plugin-svelte": "^7.3.3",
+		"@vitest/coverage-v8": "^5.1.2",
+		"codeceptjs": "4.2.10",
+		"js-yaml": "4.3.3",
+		"jsdom": "^31.2.0",
+		"playwright": "1.66.0",
+		"prettier": "^3.10.2",
 		"prettier-plugin-svelte": "^4.2.0",
-		"svelte": "^5.59.1",
-		"svelte-check": "^4.7.8",
-		"tsx": "^4.23.15",
+		"svelte": "^5.60.2",
+		"svelte-check": "^4.8.0",
+		"tsx": "^4.23.16",
 		"typescript": "^6.0.3",
-		"vite": "^8.3.8",
-		"vitest": "^5.1.1"
+		"vite": "^8.4.2",
+		"vitest": "^5.1.2"
 	},
 	"dependencies": {
 		"@reown/appkit": "^2.0.0",
 		"@reown/appkit-adapter-wagmi": "^2.0.0",
-		"@wagmi/core": "^3.6.9",
+		"@wagmi/core": "^3.6.10",
 		"graphql": "^16.15.0",
 		"graphql-request": "^7.4.0",
-		"viem": "^2.58.6"
+		"viem": "^2.58.13"
 	},
 	"imports": {
 		"#lib/*": "./src/lib/*"
