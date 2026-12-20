@@ -27,7 +27,7 @@ interface FakeTrove {
 let chain: {
 	troves: FakeTrove[][];
 	shutdownTime: bigint[];
-	sp: { deposit: bigint; collGain: bigint; yieldGain: bigint }[];
+	sp: { deposit: bigint; collGain: bigint; yieldGain: bigint; stashed?: bigint }[];
 	bold: bigint;
 	userStates: bigint[];
 	allocations: Record<string, bigint[]>;
@@ -71,6 +71,8 @@ function answer(c: { address: string; functionName: string; args?: readonly unkn
 			return chain.sp[sp]!.collGain;
 		case 'getDepositorYieldGainWithPending':
 			return chain.sp[sp]!.yieldGain;
+		case 'stashedColl':
+			return chain.sp[sp]!.stashed ?? 0n;
 		case 'balanceOf':
 			return chain.bold;
 		case 'userStates':
@@ -178,6 +180,27 @@ describe('readLegacyPositions', () => {
 			allocationsKnown: true
 		});
 		expect(positions.boldBalance).toBe(12n * WAD);
+		expect(hasLegacyPositions(positions)).toBe(true);
+	});
+
+	// A withdrawal or a top-up that did not claim leaves the collateral gained
+	// stashed in the pool, where it stays once the deposit is gone: nothing read
+	// it, so /legacy said "No deposits" to an account that still had some to claim
+	it('counts what is left stashed in a pool among its gains, with no deposit left too', async () => {
+		chain.sp = [
+			{ ...noSp, stashed: WAD / 8n },
+			{ deposit: 3648n * WAD, collGain: WAD / 100n, yieldGain: 5n * WAD, stashed: WAD / 25n },
+			noSp
+		];
+		chain.userStates = [0n, 0n, 0n, 0n];
+		chain.allocations = {};
+
+		const positions = await readLegacyPositions(OTHER.replace('9314', '0000') as `0x${string}`);
+
+		expect(positions.spDeposits).toEqual([
+			{ branchId: 0, deposit: 0n, collGain: WAD / 8n, yieldGain: 0n },
+			{ branchId: 1, deposit: 3648n * WAD, collGain: WAD / 100n + WAD / 25n, yieldGain: 5n * WAD }
+		]);
 		expect(hasLegacyPositions(positions)).toBe(true);
 	});
 

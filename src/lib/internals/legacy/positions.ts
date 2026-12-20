@@ -71,9 +71,9 @@ export async function readLegacyPositions(account: Address): Promise<LegacyPosit
 	const contracts = LEGACY.BRANCHES;
 	const branchIds = LEGACY.BRANCHES.map((_, i) => i as LegacyBranchId);
 
-	// Per branch: trove count, shutdown, and the account's deposit and gains;
-	// then legacy BOLD, the stake and its votes
-	const perBranch = 5;
+	// Per branch: trove count, shutdown, the account's deposit and gains and
+	// the collateral it left stashed; then legacy BOLD, the stake and its votes
+	const perBranch = 6;
 	const first = await read(
 		[
 			...LEGACY.BRANCHES.flatMap((b) => [
@@ -83,7 +83,8 @@ export async function readLegacyPositions(account: Address): Promise<LegacyPosit
 					[
 						'getCompoundedBoldDeposit',
 						'getDepositorCollGain',
-						'getDepositorYieldGainWithPending'
+						'getDepositorYieldGainWithPending',
+						'stashedColl'
 					] as const
 				).map((functionName) => ({
 					address: b.STABILITY_POOL,
@@ -124,10 +125,14 @@ export async function readLegacyPositions(account: Address): Promise<LegacyPosit
 		.map((i) => ({
 			branchId: i,
 			deposit: first[i * perBranch + 2] as bigint,
-			collGain: first[i * perBranch + 3] as bigint,
+			// The gain of the deposit and what a withdrawal that did not claim
+			// left stashed, which stays when the deposit is gone: the pool pays
+			// both, and the stash was read by nothing
+			collGain: (first[i * perBranch + 3] as bigint) + (first[i * perBranch + 5] as bigint),
 			yieldGain: first[i * perBranch + 4] as bigint
 		}))
-		// A deposit liquidations used up can still hold gains to claim
+		// A deposit liquidations used up can still hold gains to claim, and an
+		// account that took its deposit out can still hold a stash
 		.filter((d) => d.deposit > 0n || d.collGain > 0n || d.yieldGain > 0n);
 
 	const rest = first.slice(branchIds.length * perBranch);

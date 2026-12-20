@@ -188,18 +188,21 @@ describe('legacy close', () => {
 describe('legacy Stability Pool withdrawal', () => {
 	const ok = (result: bigint) => ({ status: 'success' as const, result });
 
+	/** What is read of one pool: the deposit, its two gains, the stash and the deposit as recorded */
+	const pool = (
+		deposit: bigint,
+		collGain: bigint,
+		yieldGain: bigint,
+		stashed = 0n,
+		recorded = deposit
+	) => [deposit, collGain, yieldGain, stashed, recorded].map(ok);
+
 	it('withdraws each remaining deposit with its gains, one pool at a time', async () => {
 		// ETH: nothing; wstETH: a deposit; rETH: used up, with gains left
 		reads = [
-			ok(0n),
-			ok(0n),
-			ok(0n),
-			ok(3648n * WAD),
-			ok(WAD / 100n),
-			ok(0n),
-			ok(0n),
-			ok(WAD / 50n),
-			ok(9n * WAD)
+			...pool(0n, 0n, 0n),
+			...pool(3648n * WAD, WAD / 100n, 0n),
+			...pool(0n, WAD / 50n, 9n * WAD, 0n, 1000n * WAD)
 		];
 
 		const steps = await flows.getLegacyEarnWithdrawSteps({
@@ -224,8 +227,48 @@ describe('legacy Stability Pool withdrawal', () => {
 		});
 	});
 
+	// The pool refuses a withdrawal from an account with no recorded deposit and
+	// pays its stash out only through claimAllCollGains (simulated on the three
+	// legacy pools, 2026-12-20). Nothing called it
+	it('claims what an account with no deposit left stashed in a pool', async () => {
+		// ETH: a stash and no deposit; wstETH: a deposit with a stash beside it
+		reads = [...pool(0n, 0n, 0n, WAD / 8n), ...pool(5n * WAD, 0n, 0n, WAD / 25n)];
+
+		const steps = await flows.getLegacyEarnWithdrawSteps({
+			recipeId: 'legacyEarnWithdraw',
+			account: ACCOUNT,
+			branchIds: [0, 1]
+		});
+		expect(steps.map((s) => s.label)).toEqual([
+			'Claim from the legacy ETH pool',
+			'Withdraw from the legacy wstETH pool'
+		]);
+		const [eth, wsteth] = await run(steps);
+		expect(eth).toMatchObject({
+			address: LEGACY.BRANCHES[0].STABILITY_POOL,
+			functionName: 'claimAllCollGains',
+			args: []
+		});
+		// The withdrawal sweeps the stash with it: one transaction
+		expect(wsteth).toMatchObject({ functionName: 'withdrawFromSP', args: [5n * WAD, true] });
+	});
+
+	// The deposit as it stands can round to nothing while the recorded one is
+	// still there: the pool then takes the withdrawal and refuses the claim
+	it('withdraws 0 from a pool whose deposit is used up but still recorded, stash and all', async () => {
+		reads = pool(0n, 0n, 0n, WAD / 8n, 1000n * WAD);
+
+		const steps = await flows.getLegacyEarnWithdrawSteps({
+			recipeId: 'legacyEarnWithdraw',
+			account: ACCOUNT,
+			branchIds: [2]
+		});
+		const [reth] = await run(steps);
+		expect(reth).toMatchObject({ functionName: 'withdrawFromSP', args: [0n, true] });
+	});
+
 	it('refuses when no deposit or gain is left', async () => {
-		reads = [ok(0n), ok(0n), ok(0n)];
+		reads = pool(0n, 0n, 0n);
 
 		const error = await flows
 			.getLegacyEarnWithdrawSteps({

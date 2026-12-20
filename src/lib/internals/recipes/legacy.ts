@@ -104,9 +104,23 @@ export const legacyCloseTroveRecipe = defineRecipe<LegacyCloseTroveRequest>({
 	getSuccessLink: () => legacyLink('View Legacy Positions')
 });
 
+// What is read of each pool for a withdrawal: the deposit as it stands, its
+// gains, the collateral left stashed, and the deposit as recorded
+const POOL_READS = [
+	'getCompoundedBoldDeposit',
+	'getDepositorCollGain',
+	'getDepositorYieldGainWithPending',
+	'stashedColl',
+	'deposits'
+] as const;
+
 /**
- * One withdrawal per pool, each of the whole deposit with its gains. The
- * deposit is read now; the pool caps a withdrawal at what is left.
+ * One transaction per pool: a withdrawal of the whole deposit with its gains
+ * and whatever is stashed, or, for an account whose deposit is gone, the claim
+ * of what it left stashed. The pool takes a withdrawal only from an account
+ * with a recorded deposit and a claim only from one with none
+ * (StabilityPool.withdrawFromSP, claimAllCollGains), so the recorded deposit
+ * decides. The deposit is read now; the pool caps a withdrawal at what is left.
  */
 export async function getLegacyEarnWithdrawSteps(
 	request: LegacyEarnWithdrawRequest
@@ -115,13 +129,7 @@ export async function getLegacyEarnWithdrawSteps(
 		await readContracts(wagmiConfig, {
 			allowFailure: true,
 			contracts: request.branchIds.flatMap((branchId) =>
-				(
-					[
-						'getCompoundedBoldDeposit',
-						'getDepositorCollGain',
-						'getDepositorYieldGainWithPending'
-					] as const
-				).map((functionName) => ({
+				POOL_READS.map((functionName) => ({
 					address: LEGACY.BRANCHES[branchId].STABILITY_POOL,
 					abi: StabilityPool as Abi,
 					functionName,
@@ -132,27 +140,41 @@ export async function getLegacyEarnWithdrawSteps(
 		'legacy stability pool deposits'
 	) as bigint[];
 
-	const steps = request.branchIds
-		.map((branchId, i) => ({
-			branchId,
-			deposit: reads[3 * i]!,
-			gains: reads[3 * i + 1]! + reads[3 * i + 2]!
-		}))
-		// A deposit liquidations used up still pays its gains out on a
-		// withdrawal of 0
-		.filter(({ deposit, gains }) => deposit > 0n || gains > 0n)
-		.map(({ branchId, deposit }) => ({
-			id: `withdrawLegacySp${branchId}`,
-			label: `Withdraw from the legacy ${LEGACY.BRANCHES[branchId].name} pool`,
-			send: () =>
-				writeContract({
-					address: LEGACY.BRANCHES[branchId].STABILITY_POOL,
-					abi: StabilityPool,
-					account: request.account,
-					functionName: 'withdrawFromSP',
-					args: [deposit, true]
-				})
-		}));
+	const steps: Web3FlowStepOptions[] = [];
+	for (const [i, branchId] of request.branchIds.entries()) {
+		const at = (read: number) => reads[POOL_READS.length * i + read]!;
+		const [deposit, gains, stashed, recorded] = [at(0), at(1) + at(2), at(3), at(4)];
+		const pool = { address: LEGACY.BRANCHES[branchId].STABILITY_POOL, abi: StabilityPool };
+		const name = LEGACY.BRANCHES[branchId].name;
+		if (recorded > 0n) {
+			// A deposit liquidations used up still pays its gains out on a
+			// withdrawal of 0, with the stash
+			if (deposit === 0n && gains === 0n && stashed === 0n) continue;
+			steps.push({
+				id: `withdrawLegacySp${branchId}`,
+				label: `Withdraw from the legacy ${name} pool`,
+				send: () =>
+					writeContract({
+						...pool,
+						account: request.account,
+						functionName: 'withdrawFromSP',
+						args: [deposit, true]
+					})
+			});
+		} else if (stashed > 0n) {
+			steps.push({
+				id: `claimLegacySp${branchId}`,
+				label: `Claim from the legacy ${name} pool`,
+				send: () =>
+					writeContract({
+						...pool,
+						account: request.account,
+						functionName: 'claimAllCollGains',
+						args: []
+					})
+			});
+		}
+	}
 	if (steps.length === 0) throw new LegacyRefusal('There is no legacy deposit left to withdraw.');
 	return steps;
 }
