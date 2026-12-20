@@ -8,7 +8,7 @@
 			"command": "node",
 			"args": ["node_modules/codeceptjs/bin/mcp-server.js"],
 			"env": {
-				"CODECEPTJS_CONFIG": "tests/codecept/codecept.conf.ts",
+				"CODECEPTJS_CONFIG": "tests/codecept/codecept.conf.js",
 				"CODECEPTJS_PROJECT_DIR": "tests/codecept"
 			}
 		}

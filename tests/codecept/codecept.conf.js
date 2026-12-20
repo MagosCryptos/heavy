@@ -7,8 +7,12 @@
 // the base URL and the path, so a base URL ending in '/' makes '//earn/', which
 // the app shows as the dashboard.
 // The codeceptjs-mcp server in .mcp.json reads this file too (CODECEPTJS_CONFIG).
+// JavaScript, and the helper named without its .ts: CodeceptJS (4.2.12) compiles a
+// .ts config or helper with typescript.transpileModule, which TypeScript 7 does
+// not have. It asks for AppHelper.js instead, and tsx (`require`, below) answers
+// with the .ts file, as it does for the journeys.
 
-import { spawn, type ChildProcess } from 'child_process';
+import { spawn } from 'child_process';
 import { existsSync } from 'fs';
 import { join } from 'path';
 
@@ -19,7 +23,8 @@ const PORT = 4174;
 const BUILD = 'build-sepolia';
 const ORIGIN = `http://localhost:${PORT}`;
 
-let server: ChildProcess | undefined;
+/** @type {import('child_process').ChildProcess | undefined} */
+let server;
 
 const isUp = () =>
 	fetch(ORIGIN).then(
@@ -48,7 +53,7 @@ export const config = {
 			show: false
 		},
 		// After Playwright: its _before needs the page Playwright opened
-		AppHelper: { require: './helpers/AppHelper.ts' }
+		AppHelper: { require: './helpers/AppHelper' }
 	},
 	include: {},
 	// Playwright's webServer has no counterpart here: serve the build if nobody does
