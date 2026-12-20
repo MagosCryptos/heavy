@@ -28,8 +28,8 @@ describe('isPlainAccount', () => {
 		expect(code).toHaveBeenCalledWith(READS, { address: ADDRESS, chainId: 1 });
 	});
 
-	it.each([CONTRACT_CODE, `${DELEGATED_CODE}00`])(
-		'is false for contract code, even code that starts like a delegation: %s',
+	it.each([CONTRACT_CODE, `${DELEGATED_CODE}00`, `0x${'60'.repeat(23)}`])(
+		'is false for contract code, even code that starts like a delegation or is as long: %s',
 		async (held) => {
 			code.mockResolvedValue(held as never);
 

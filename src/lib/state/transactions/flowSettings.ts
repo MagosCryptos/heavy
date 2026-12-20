@@ -1,17 +1,10 @@
 // What every flow of the app shares, which the root layout tells the
 // web3state layer once, as the app starts (`configure({ flows })`): who
-// signs, on which chain, how a Safe is followed, how the account's waiting
-// transactions are counted, how a failure is said, and every sentence a flow
-// says where it stops itself.
+// signs, on which chain, how a Safe is followed, how a failure is said, and
+// every sentence a flow says where it stops itself.
 
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
-import {
-	wagmiConfig,
-	isSafeAccount,
-	readWaitingTransactionCount,
-	readSentTransaction,
-	noteMinedTransaction
-} from '#lib/internals/web3/index.js';
+import { wagmiConfig, isSafeAccount, readSentTransaction } from '#lib/internals/web3/index.js';
 import type { Web3FlowSettings } from '#lib/web3state/index.js';
 import { wallet } from '../account/wallet.svelte.js';
 import { loadedWalletConfig } from '#lib/internals/web3/wallet/walletStack.js';
@@ -50,14 +43,8 @@ export const FLOW_SETTINGS: Web3FlowSettings = {
 	// account, as it is built: a Safe's wallet answers with a proposal
 	deferralFor: async (account) =>
 		(await isSafeAccount(account)) ? safeDeferral(account) : undefined,
-	waiting: {
-		// Called as a property, so a test's replacement of the reader is the one called
-		count: (account) => readWaitingTransactionCount(account),
-		// A node a block behind must not count a mined transaction as still waiting
-		mined: (account, hash) => noteMinedTransaction(account, hash)
-	},
 	// A transaction sped up or cancelled in the wallet before the read RPC
 	// heard of it is found by its own sender and nonce, which the wallet's
-	// node says. Called as a property, as the count of waiting ones is
+	// node says. Called as a property, so a test's replacement is the one called
 	lookUpSent: (hash) => readSentTransaction(hash)
 };

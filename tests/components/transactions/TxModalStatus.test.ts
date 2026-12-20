@@ -30,6 +30,9 @@ vi.mock('viem/actions', async (importOriginal) => ({
 	waitForTransactionReceipt: mocks.waitForReceipt
 }));
 vi.mock('@wagmi/core', () => ({
+	// What the account has sent, and what of it is mined
+	getTransactionCount: async (_config: unknown, { blockTag }: { blockTag: string }) =>
+		blockTag === 'pending' ? mocks.waiting : 0,
 	getTransactionReceipt: vi.fn(),
 	simulateContract: (...args: unknown[]) => mocks.simulate(...args),
 	writeContract: vi.fn(),
@@ -40,12 +43,10 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 	waitForSafeTransaction: (...args: Parameters<typeof mocks.waitForSafe>) => waitForSafe(...args),
 	isSafeAccount: async () => mocks.safe,
 	readSentTransaction: async () => null,
-	readWaitingTransactionCount: async () => mocks.waiting,
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 }));
 vi.mock('#lib/state/index.js', () => ({
-	wallet: mocks.wallet,
-	waitingTransactions: { refresh: () => {} }
+	wallet: mocks.wallet
 }));
 
 const { default: TxModal } = await import('#lib/components/transactions/TxModal.svelte');
@@ -490,14 +491,8 @@ describe('Leaving the page while a transaction is in flight', () => {
 	});
 });
 
-// The flow context imports the wallet by path: hand
-// it the wallet and the banner's count this file's mock of the barrel holds
+// The flow settings import the wallet by path: hand them the one this file's
+// mock of the barrel holds
 vi.mock('#lib/state/account/wallet.svelte.js', async () => ({
 	wallet: (await import('#lib/state/index.js')).wallet
 }));
-vi.mock('#lib/state/account/waitingTransactions.svelte.js', async () => {
-	const state = (await import('#lib/state/index.js')) as { waitingTransactions?: unknown };
-	return {
-		waitingTransactions: 'waitingTransactions' in state ? state.waitingTransactions : undefined
-	};
-});

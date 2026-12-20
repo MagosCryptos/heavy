@@ -15,7 +15,6 @@ export {
 } from './wallet/walletStack.js';
 export { getBranchContract, getProtocolContract } from './contracts.js';
 export { isSafeAccount, waitForSafeTransaction } from './wallet/safe.js';
-export { readWaitingTransactionCount, noteMinedTransaction } from './waitingTransactions.js';
 export { readSentTransaction } from './wallet/sentTransaction.js';
 export { watchHeads } from './heads.js';
 export {

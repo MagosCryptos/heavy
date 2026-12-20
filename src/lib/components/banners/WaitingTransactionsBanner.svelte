@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { Icon, InfoBanner } from '#lib/components/ui/index.js';
-	import { wallet, waitingTransactions } from '#lib/state/index.js';
+	import { wallet } from '#lib/state/index.js';
+	import { waitingTransactions } from '#lib/web3state/index.js';
 
 	// The count is read as this shows it, for the account connected, and
-	// again once a block while some are waiting (the state object)
+	// again once a block while some are waiting (the web3state layer). A held
+	// flow shows the same one
 	const count = $derived(waitingTransactions.count);
 </script>
 

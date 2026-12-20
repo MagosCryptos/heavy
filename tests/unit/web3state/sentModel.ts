@@ -47,8 +47,6 @@ export interface Outcome {
 	/** The receipts the reads followed, in turn, and how many of those rounds named what the transaction changes */
 	followed: Named[];
 	named: number;
-	/** The receipts `onMined` was told of */
-	told: Named[];
 }
 
 export const LOOKUPS: readonly Lookup[] = [
@@ -121,8 +119,7 @@ const waiting = (): Outcome => ({
 	error: null,
 	sends: 1,
 	followed: [],
-	named: 0,
-	told: []
+	named: 0
 });
 
 // The receipt that is found is of a successful transaction, unless the
@@ -141,19 +138,12 @@ function follows(before: Outcome, receipt: Named, succeeded: boolean): Outcome {
 	};
 }
 
-// `onMined` is told of each receipt once, by a run that comes upon it
-const tells = (told: Named[], receipt: Named): Named[] =>
-	told.includes(receipt) ? told : [...told, receipt];
-
 /** The receipt the fate leaves in its nonce */
 const receiptOf = (fate: Fate): Named => (own(fate) ? 'the original' : 'its replacement');
 
 /** What a run that follows the wait to its end makes of the fate it finds */
 function followed(before: Outcome, fate: Fate): Outcome {
-	const after: Outcome = {
-		...follows(before, receiptOf(fate), receiptSucceeded(fate)),
-		told: tells(before.told, receiptOf(fate))
-	};
+	const after = follows(before, receiptOf(fate), receiptSucceeded(fate));
 	switch (fate) {
 		case 'succeeds':
 			return { ...after, status: 'success' };
@@ -189,24 +179,19 @@ function sentAnew(before: Outcome): Outcome {
 		status: 'success',
 		hash: 'a second one',
 		error: null,
-		sends: before.sends + 1,
-		told: tells(before.told, 'a second one')
+		sends: before.sends + 1
 	};
 }
 
 /**
  * A run again of a transaction whose fate is known to the chain, from where
- * `before` left it: the receipt it finds mined is told of, and followed, as
- * the rules say, once each
+ * `before` left it: the receipt it finds mined is followed, as the rule says,
+ * once
  */
 function runAgain(before: Outcome, fate: Fate): Outcome {
 	// Nothing behind it any more: it is sent anew
 	if (before.hash === null) return sentAnew(before);
-	const mined: Named = before.hash;
-	const found: Outcome = {
-		...follows(before, mined, receiptSucceeded(fate)),
-		told: tells(before.told, mined)
-	};
+	const found = follows(before, before.hash, receiptSucceeded(fate));
 	// Its receipt says it reverted: it can never do the work
 	if (fate === 'reverts') return sentAnew(found);
 	return { ...found, status: 'success', error: null };
@@ -245,14 +230,15 @@ export function expected(facts: Facts): Outcome {
 	return runAgain(minedUnfollowed(waiting(), fate), fate);
 }
 
-/** Whether the reads followed each receipt once, every one `onMined` was told of among them */
+/** Whether the reads followed each receipt once */
 export const followsOnce = (outcome: Outcome): boolean =>
-	new Set(outcome.followed).size === outcome.followed.length &&
-	outcome.told.every((receipt) => outcome.followed.includes(receipt));
+	new Set(outcome.followed).size === outcome.followed.length;
 
 /** Whether `outcome` is a transaction still waited for, of which nothing was learnt */
 export const stillWaits = (outcome: Outcome): boolean =>
-	outcome.status === 'confirming' && outcome.hash === 'the original' && outcome.told.length === 0;
+	outcome.status === 'confirming' &&
+	outcome.hash === 'the original' &&
+	outcome.followed.length === 0;
 
 /** The outcome in a line, for the printed table and a failing cell */
 export function says(outcome: Outcome): string {
@@ -262,8 +248,7 @@ export function says(outcome: Outcome): string {
 		...(outcome.unmined ? ['may still be mined'] : []),
 		...(outcome.error ? [`failed as ${outcome.error}`] : []),
 		`sent ${outcome.sends === 1 ? 'once' : `${outcome.sends} times`}`,
-		`reads followed ${outcome.followed.join(', then ') || 'nothing'}${outcome.followed.length === 0 ? '' : ` (${outcome.named} for what it changes)`}`,
-		`told of ${outcome.told.join(', then ') || 'no receipt'}`
+		`reads followed ${outcome.followed.join(', then ') || 'nothing'}${outcome.followed.length === 0 ? '' : ` (${outcome.named} for what it changes)`}`
 	].join('; ');
 }
 

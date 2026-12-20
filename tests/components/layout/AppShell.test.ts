@@ -33,6 +33,12 @@ vi.mock('#lib/state/transactions/flowContext.svelte.js', async (importOriginal) 
 	return { ...original, FlowContext };
 });
 
+// None of the account's transactions waits to be mined
+vi.mock('@wagmi/core', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@wagmi/core')>()),
+	getTransactionCount: async () => 0
+}));
+
 // The socket the footer's block number comes from: a test pushes the heads
 const heads = vi.hoisted(() => ({
 	push: undefined as ((blockNumber: bigint) => void) | undefined
@@ -42,7 +48,6 @@ vi.mock('#lib/internals/web3/index.js', async (importOriginal) => ({
 	// What startFlow asks the chain before a flow's first step
 	isSafeAccount: async () => false,
 	readSentTransaction: async () => null,
-	readWaitingTransactionCount: async () => 0,
 	watchHeads: (_url: string, onHead: (head: { number: bigint; hash: `0x${string}` }) => void) => {
 		// A head is pushed by its number; its hash is that number again
 		heads.push = (number) => onHead({ number, hash: `0x${number.toString(16).padStart(64, '0')}` });

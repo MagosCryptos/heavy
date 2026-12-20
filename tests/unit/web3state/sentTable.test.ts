@@ -3,6 +3,7 @@ import { createConfig } from '@wagmi/core';
 import { custom, type Hash } from 'viem';
 import { mainnet } from 'viem/chains';
 import { onInvalidate } from '#lib/web3state/invalidation.js';
+import { forgetNonces, noncesOf } from '#lib/web3state/nonces.js';
 import { Web3Transaction } from '#lib/web3state/web3Transaction.svelte.js';
 import { Web3TransactionError } from '#lib/web3state/web3TransactionError.js';
 import type { WalletAnswer } from '#lib/web3state/write.js';
@@ -92,7 +93,11 @@ onInvalidate(undefined, () => {
 onInvalidate('loans', () => void followed.named++);
 
 // The real transaction, walked through what `facts` say
-async function walk(facts: Facts): Promise<{ outcome: Outcome; unproven: boolean }> {
+async function walk(facts: Facts): Promise<{
+	outcome: Outcome;
+	unproven: boolean;
+	noted: boolean;
+}> {
 	const node = scriptedNode({ head: (head += 100n), nonceSlot: facts.nonceSlot });
 	const wagmi = createConfig({
 		chains: [mainnet],
@@ -147,12 +152,10 @@ async function walk(facts: Facts): Promise<{ outcome: Outcome; unproven: boolean
 	};
 	const lookUpSent = sentThrough[facts.lookup];
 
-	const told: Named[] = [];
 	const transaction = new Web3Transaction({
 		wagmi,
 		send: send as () => Promise<WalletAnswer>,
 		invalidates: ['loans'],
-		onMined: (receipt) => told.push(nameOf(receipt.transactionHash)!),
 		...(lookUpSent && { lookUpSent })
 	});
 	const run = () => void transaction.run().catch(() => {});
@@ -198,13 +201,17 @@ async function walk(facts: Facts): Promise<{ outcome: Outcome; unproven: boolean
 		error: transaction.error instanceof Web3TransactionError ? transaction.error.reason : null,
 		sends,
 		followed: followed.of as Named[],
-		named: followed.named,
-		told
+		named: followed.named
 	};
 	followed.node = null;
+	// Each transaction the reads followed spent its sender's nonce, which the
+	// next count of those waiting has to know
+	const { unread } = noncesOf(ACCOUNT);
+	const noted = unread.length === outcome.followed.length;
+	forgetNonces();
 	// What still polls for a transaction never mined polls no more
 	vi.clearAllTimers();
-	return { outcome, unproven };
+	return { outcome, unproven, noted };
 }
 
 describe('the table of a transaction once it is sent', () => {
@@ -221,6 +228,7 @@ describe('the table of a transaction once it is sent', () => {
 			const found: string[] = [];
 			const unproven: string[] = [];
 			const twice: string[] = [];
+			const unnoted: string[] = [];
 			const cells = everyFacts().filter((facts) => facts.meanwhile === meanwhile);
 
 			for (const facts of cells) {
@@ -232,6 +240,7 @@ describe('the table of a transaction once it is sent', () => {
 					);
 				if (walked.unproven) unproven.push(describes(facts));
 				if (!followsOnce(walked.outcome)) twice.push(`${describes(facts)}\n    ${real}`);
+				if (!walked.noted) unnoted.push(describes(facts));
 			}
 
 			expect(cells.length).toBe(LOOKUPS.length * 2 * 2 * (2 * (FATES.length - 1) + 1));
@@ -240,8 +249,10 @@ describe('the table of a transaction once it is sent', () => {
 			// while the first can still land
 			expect(unproven.join('\n')).toBe('');
 			// And the rule of its reads, whatever the model says: they follow
-			// each receipt of its own once, and every one it was told of
+			// each receipt of its own once
 			expect(twice.slice(0, 6).join('\n\n')).toBe('');
+			// And each is noted for the count of the account's waiting ones
+			expect(unnoted.join('\n')).toBe('');
 		}, 300_000);
 	});
 
@@ -286,7 +297,7 @@ describe('the table of a transaction once it is sent', () => {
 			}
 		});
 
-		it('has the reads follow each receipt once, every one it was told of among them', () => {
+		it('has the reads follow each receipt once', () => {
 			for (const facts of all) expect(followsOnce(expected(facts)), describes(facts)).toBe(true);
 		});
 
@@ -338,7 +349,7 @@ describe('the table of a transaction once it is sent', () => {
 		}
 
 		await expect(
-			`# A transaction once it is sent\n\nWhat whoever looks at a \`Web3Transaction\` finds once the wallet has answered with its hash and the chain has done what each line says: its status, its hash, what it failed with, how many times the wallet was asked, how many times the reads followed, and the receipts \`onMined\` was told of. A line that ends \`confirming\` with the original hash, where something took its nonce, is a wait that goes on for good. Its record is its own sender and nonce, as the node it was sent through said them (\`lookUpSent\`); anything else that node answers counts as no record. Printed by \`sentTable.test.ts\` from \`sentModel.ts\`.\n\n${lines.join('\n')}`
+			`# A transaction once it is sent\n\nWhat whoever looks at a \`Web3Transaction\` finds once the wallet has answered with its hash and the chain has done what each line says: its status, its hash, what it failed with, how many times the wallet was asked and how many times the reads followed. A line that ends \`confirming\` with the original hash, where something took its nonce, is a wait that goes on for good. Its record is its own sender and nonce, as the node it was sent through said them (\`lookUpSent\`); anything else that node answers counts as no record. Printed by \`sentTable.test.ts\` from \`sentModel.ts\`.\n\n${lines.join('\n')}`
 		).toMatchFileSnapshot('./sentTable.md');
 	});
 });

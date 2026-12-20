@@ -16,8 +16,10 @@ import type { Abi, Address, Hash } from 'viem';
 import { everyBlock } from './blockClock.js';
 import { chainMoved } from './calls.js';
 import { flowSettings } from './config.js';
-import { drop, invalidate, type Tag } from './invalidation.js';
+import { drop, type Tag } from './invalidation.js';
 import type { Deferral, SentTransaction } from './mining.js';
+import { noncesOf } from './nonces.js';
+import { valueOfWaiting } from './waitingTransactions.js';
 import { Web3FlowStep, type Web3FlowStepOptions } from './web3FlowStep.svelte.js';
 import { Web3TermsMovedError } from './web3TermsMovedError.js';
 import { Web3Transaction } from './web3Transaction.svelte.js';
@@ -34,7 +36,10 @@ export interface Web3FlowSettings {
 		 * through; `wagmi` where it is left out, or null (not loaded yet)
 		 */
 		wagmi?: () => Config | null;
-		/** The account connected now, if one is */
+		/**
+		 * The account connected now, if one is. Tracked as a $derived is: the
+		 * count of its waiting transactions (`waitingTransactions`) follows it
+		 */
 		account: () => Address | null | undefined;
 		/** The chain the wallet is on, when that is known */
 		chainId: () => number | undefined;
@@ -77,16 +82,6 @@ export interface Web3FlowSettings {
 	 * transaction. Read as a flow is built; a rejection fails the build
 	 */
 	deferralFor?: (account: Address) => Promise<Deferral | undefined>;
-	/**
-	 * The account's transactions still waiting to be mined, which a new one
-	 * would queue behind: with some, a flow is held before step 1. Left out,
-	 * no flow is held
-	 */
-	waiting?: {
-		count: (account: Address) => Promise<number>;
-		/** Told of each transaction of a flow's that was mined */
-		mined?: (account: Address, hash: Hash) => void;
-	};
 	/**
 	 * The transaction of `hash` as the node it was sent through holds it (the
 	 * wallet's own), handed to each step's `Web3Transaction` (`lookUpSent`)
@@ -141,8 +136,6 @@ export class Web3Flow {
 	>('idle');
 	steps = $state.raw<Web3FlowStep[]>([]);
 	currentStepIndex = $state(0);
-	/** How many of the account's transactions were waiting to be mined, while held */
-	waiting = $state<number>();
 	/** The account's wallet answers with a request, not a transaction's hash */
 	deferred = $state(false);
 	/** Why it failed, as the user is told it */
@@ -151,6 +144,12 @@ export class Web3Flow {
 	spent = $state(false);
 
 	readonly #options: Web3FlowOptions;
+
+	// The account's transactions waiting to be mined: the count every other
+	// `waitingTransactions` of the account's shows
+	readonly #waiting = valueOfWaiting(() => this.account);
+	// Settles once those it may be held behind have landed, from as it began to build
+	#waitedLanded: Promise<void> | null = null;
 
 	// Which run of the steps is the current one: an earlier one touches nothing more
 	#runs = 0;
@@ -171,6 +170,11 @@ export class Web3Flow {
 		this.#options = options;
 		this.label = options.label;
 		this.account = options.account;
+	}
+
+	/** How many of the account's transactions it is held behind; undefined when it isn't held */
+	get waiting(): number | undefined {
+		return this.status === 'held' ? (this.#waiting.current ?? undefined) : undefined;
 	}
 
 	get currentStep(): Web3FlowStep | null {
@@ -209,18 +213,13 @@ export class Web3Flow {
 	 * Rejects with what building failed with (the flow is then spent).
 	 */
 	async build(): Promise<void> {
-		const {
-			wagmi,
-			deferralFor,
-			waiting: waitingReads,
-			describe,
-			describeStart,
-			lookUpSent
-		} = flowSettings();
+		const { wagmi, deferralFor, describe, describeStart, lookUpSent } = flowSettings();
 		const { steps, invalidates, review } = this.#options;
 
 		this.status = 'building';
 		this.#follow();
+		// From before the steps are built, so what lands while they are counts
+		this.#waitedLanded = noncesOf(this.account).landing();
 
 		let built: [Web3FlowStepOptions[], Deferral | undefined, number];
 		try {
@@ -258,17 +257,11 @@ export class Web3Flow {
 						},
 						invalidates: options.invalidates ?? invalidates,
 						deferral,
-						lookUpSent,
-						// Its nonce is spent, reverted, replaced or not. A request's
-						// is whoever carries it out's
-						onMined: (receipt) => {
-							if (!deferral) waitingReads?.mined?.(receipt.from, receipt.transactionHash);
-						}
+						lookUpSent
 					})
 				)
 		);
 		this.deferred = deferral !== undefined;
-		this.waiting = waiting > 0 ? waiting : undefined;
 		this.status = waiting > 0 ? 'held' : review ? 'review' : 'ready';
 	}
 
@@ -357,18 +350,12 @@ export class Web3Flow {
 	}
 
 	/**
-	 * The account's transactions waiting to be mined. 0 when they can't be
-	 * counted: the count is a warning, and a failed one holds nothing back.
+	 * The account's transactions waiting to be mined, counted now. 0 when they
+	 * can't be: the count is a warning, and a failed one (which the value
+	 * reports, as any does) holds nothing back.
 	 */
-	async #countWaiting(): Promise<number> {
-		const reads = flowSettings().waiting;
-		if (!reads) return 0;
-		try {
-			return await reads.count(this.account);
-		} catch (e) {
-			console.warn('Could not check for transactions waiting to be mined:', e);
-			return 0;
-		}
+	#countWaiting(): Promise<number> {
+		return this.#waiting.freshValue().catch(() => 0);
 	}
 
 	/**
@@ -378,38 +365,27 @@ export class Web3Flow {
 	 * there, spent.
 	 */
 	async #holdBehindWaiting(): Promise<boolean> {
-		// Once a block: their landing can't show sooner
-		const stopRechecking = everyBlock(() => void this.#recheckWaiting());
+		// Once a block: their landing can't show sooner. A count that fails
+		// proves nothing either way: it holds until one lands
+		const stopRecounting = everyBlock(() => void this.#countWaiting());
+		// Whichever count sees them land, this flow's or another's
+		void this.#waitedLanded?.then(() => this.#endHold());
 		try {
 			return await new Promise<boolean>((settle) => (this.#resolveGate = settle));
 		} finally {
-			stopRechecking();
+			stopRecounting();
 		}
 	}
 
-	async #recheckWaiting() {
-		// A failed count proves nothing either way: keep holding until one lands
-		let waiting: number | null = null;
-		try {
-			waiting = (await flowSettings().waiting?.count(this.account)) ?? null;
-		} catch {
-			// Held still
-		}
-		// Settled meanwhile (sent anyway, stopped): the hold is over
-		if (this.status !== 'held' || !this.#resolveGate) return;
-		if (waiting === null) return;
-		if (waiting > 0) {
-			this.waiting = waiting;
-			return;
-		}
-
+	// Those it is held behind have landed, and the count that saw it has had
+	// everything read again
+	#endHold() {
+		// Settled before (sent anyway, stopped): the hold was over
+		if (this.status !== 'held') return;
 		this.status = 'error';
 		this.spent = true;
 		this.error = flowSettings().messages.waitingMined;
 		this.#stopFollowing();
-		// What they changed is out of date wherever it is shown, and nothing
-		// says what that was: everything
-		void invalidate();
 		this.#settleGate(false);
 	}
 

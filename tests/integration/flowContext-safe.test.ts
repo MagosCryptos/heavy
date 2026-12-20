@@ -73,6 +73,8 @@ describe('flowContext Safe/multisig support', () => {
 			waitForTransactionReceipt: mockWaitForReceipt
 		}));
 		vi.doMock('@wagmi/core', () => ({
+			// None of the account's transactions waits to be mined
+			getTransactionCount: async () => 0,
 			getBlockNumber: async () => 1n,
 			getBlock: async () => ({
 				number: 1n,
@@ -82,12 +84,10 @@ describe('flowContext Safe/multisig support', () => {
 			getTransactionReceipt: mockGetReceipt
 		}));
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			noteMinedTransaction: vi.fn(),
 			wagmiConfig: { getClient: () => ({}) },
 			waitForSafeTransaction: mockWaitForSafe,
 			isSafeAccount: mockIsSafeAccount,
 			readSentTransaction: async () => null,
-			readWaitingTransactionCount: async () => 0,
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' }
 		}));
 		vi.doMock('#lib/state/index.js', () => ({ wallet: walletMock }) satisfies StateMock);
@@ -360,16 +360,10 @@ describe('flowContext Safe/multisig support', () => {
 	});
 });
 
-// The flow context imports the wallet by path: hand
-// it the wallet and the banner's count this test's mock of the barrel holds
+// The flow settings import the wallet by path: hand them the one this test's
+// mock of the barrel holds
 beforeEach(() => {
 	vi.doMock('#lib/state/account/wallet.svelte.js', async () => ({
 		wallet: (await import('#lib/state/index.js')).wallet
 	}));
-	vi.doMock('#lib/state/account/waitingTransactions.svelte.js', async () => {
-		const state = (await import('#lib/state/index.js')) as { waitingTransactions?: unknown };
-		return {
-			waitingTransactions: 'waitingTransactions' in state ? state.waitingTransactions : undefined
-		};
-	});
 });

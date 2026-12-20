@@ -26,6 +26,7 @@ export { chainMoved, sharedRequest } from './calls.js';
 export { getBalance, readContract, readContracts, simulateRead } from './chain.js';
 export { writeContract, type WalletAnswer } from './write.js';
 export { isPlainAccount } from './plainAccount.js';
+export { waitingTransactions } from './waitingTransactions.js';
 export { configure } from './config.js';
 export type { Web3ChainSettings } from './position.js';
 export { drop, invalidate } from './invalidation.js';

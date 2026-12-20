@@ -9,6 +9,7 @@ import { forgetBeats } from './blockClock.js';
 import { forgetAnswers } from './calls.js';
 import { changeCount } from './invalidation.js';
 import { chainId, forgetPosition } from './position.js';
+import { forgetNonces } from './nonces.js';
 
 /**
  * Reads `read` in an effect, as a page that shows it would, until the stop
@@ -28,7 +29,8 @@ export function show(read: () => unknown): () => void {
 
 /**
  * Empties every value there is, as if none had been read, what the chain
- * answered each call with, and the block it was last read at. What the cache
+ * answered each call with, the block it was last read at, and what was seen of
+ * an account's waiting transactions. What the cache
  * holds lasts the page, and a test file is one page: what one test read is
  * emptied before the next reads, and its chain starts at whatever head it says
  */
@@ -37,6 +39,7 @@ export function emptyCache(): void {
 	forgetAnswers();
 	forgetPosition();
 	forgetBeats();
+	forgetNonces();
 }
 
 /**

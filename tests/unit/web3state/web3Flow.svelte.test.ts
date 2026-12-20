@@ -12,6 +12,8 @@ import {
 	type Web3FlowStepOptions
 } from '#lib/web3state/index.js';
 import { onDrop, onInvalidate } from '#lib/web3state/invalidation.js';
+import { valueOfWaiting } from '#lib/web3state/waitingTransactions.js';
+import { settled } from '../../mocks/settled.js';
 
 // One flow with nothing of the app behind it: a signer the test holds, a
 // chain, a describer, and the block clock's beat by hand. What the layer is
@@ -19,6 +21,11 @@ import { onDrop, onInvalidate } from '#lib/web3state/invalidation.js';
 // through the app's flow context in tests/integration/flowContext-*.test.ts.
 
 const beats = vi.hoisted(() => new Set<() => void>());
+// How many transactions of the account's the node holds, and how many are mined
+const chain = vi.hoisted(() => ({
+	pending: async () => 0,
+	latest: async () => 0
+}));
 
 vi.mock('viem/actions', async (importOriginal) => ({
 	...(await importOriginal<typeof import('viem/actions')>()),
@@ -29,7 +36,10 @@ vi.mock('@wagmi/core', () => ({
 	getBlockNumber: vi.fn().mockResolvedValue(0n),
 	simulateContract: vi.fn(),
 	writeContract: vi.fn(),
-	getBytecode: vi.fn()
+	getBytecode: vi.fn(),
+	getTransaction: vi.fn().mockRejectedValue(new Error('not found')),
+	getTransactionCount: (_config: unknown, { blockTag }: { blockTag: string }) =>
+		blockTag === 'pending' ? chain.pending() : chain.latest()
 }));
 vi.mock('#lib/web3state/blockClock.js', () => ({
 	everyBlock: (tick: () => void) => {
@@ -68,12 +78,18 @@ const watching = new Set<() => void>();
 const signerChanges = () => [...watching].forEach((changed) => changed());
 const aBlockPasses = async () => {
 	[...beats].forEach((tick) => tick());
-	await Promise.resolve();
-	await Promise.resolve();
+	await settled();
 };
 
-let waiting: () => Promise<number>;
-let minedNotes: [string, string][];
+// The account has sent ten transactions, and the last `count` of them wait to be mined
+const SENT = 10;
+function waiting(count: number) {
+	chain.pending = async () => SENT;
+	chain.latest = async () => SENT - count;
+}
+function uncounted() {
+	chain.pending = () => Promise.reject(new Error('rpc down'));
+}
 
 function tell(more: Partial<Web3FlowSettings> = {}) {
 	configure({
@@ -99,10 +115,6 @@ function tell(more: Partial<Web3FlowSettings> = {}) {
 				waitingMined: 'Told: waiting mined',
 				termsMoved: (failure) => `Told: terms moved (${failure})`
 			},
-			waiting: {
-				count: () => waiting(),
-				mined: (account, hash) => minedNotes.push([account, hash])
-			},
 			...more
 		}
 	});
@@ -113,8 +125,7 @@ beforeEach(() => {
 	signer.chainId = 1;
 	watching.clear();
 	beats.clear();
-	waiting = async () => 0;
-	minedNotes = [];
+	waiting(0);
 	vi.mocked(waitForTransactionReceipt)
 		.mockReset()
 		.mockResolvedValue(mined() as never);
@@ -346,15 +357,16 @@ describe('Web3Flow: being built', () => {
 	});
 
 	it('holds nothing back when the waiting transactions cannot be counted', async () => {
-		waiting = () => Promise.reject(new Error('rpc down'));
-		const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		uncounted();
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const deposit = step('deposit');
 		const flow = flowOf([deposit]);
 
 		expect(await flow.run()).toBe(true);
 
 		expect(deposit.send).toHaveBeenCalledTimes(1);
-		warned.mockRestore();
+		expect(logged).toHaveBeenCalledTimes(1);
+		logged.mockRestore();
 	});
 
 	it('takes no steps, and sends nothing, when it is stopped while it is built', async () => {
@@ -593,7 +605,7 @@ describe('Web3Flow: held behind the account’s waiting transactions', () => {
 	}
 
 	it('is held, with their count, and sends on confirm', async () => {
-		waiting = async () => 2;
+		waiting(2);
 		const deposit = step('deposit');
 		const { flow, run } = await heldFlow([deposit]);
 
@@ -607,7 +619,7 @@ describe('Web3Flow: held behind the account’s waiting transactions', () => {
 	});
 
 	it('goes on to its review once sent anyway, and sends on that confirm', async () => {
-		waiting = async () => 1;
+		waiting(1);
 		const deposit = step('deposit');
 		const { flow, run } = await heldFlow([deposit], { review: true });
 
@@ -620,10 +632,10 @@ describe('Web3Flow: held behind the account’s waiting transactions', () => {
 	});
 
 	it('counts again once a block, and shows the latest count', async () => {
-		waiting = async () => 3;
+		waiting(3);
 		const { flow } = await heldFlow([step('deposit')]);
 
-		waiting = async () => 2;
+		waiting(2);
 		await aBlockPasses();
 
 		expect(flow.status).toBe('held');
@@ -631,12 +643,12 @@ describe('Web3Flow: held behind the account’s waiting transactions', () => {
 	});
 
 	it('ends spent once they have landed, and has everything read again', async () => {
-		waiting = async () => 1;
+		waiting(1);
 		const deposit = step('deposit');
 		const reads = readers();
 		const { flow, run } = await heldFlow([deposit]);
 
-		waiting = async () => 0;
+		waiting(0);
 		await aBlockPasses();
 
 		expect(await run).toBe(false);
@@ -655,18 +667,20 @@ describe('Web3Flow: held behind the account’s waiting transactions', () => {
 	});
 
 	it('keeps holding when a recount fails', async () => {
-		waiting = async () => 1;
+		waiting(1);
 		const { flow } = await heldFlow([step('deposit')]);
 
-		waiting = () => Promise.reject(new Error('rpc down'));
+		uncounted();
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 		await aBlockPasses();
+		logged.mockRestore();
 
 		expect(flow.status).toBe('held');
 		expect(flow.waiting).toBe(1);
 	});
 
 	it('lets a recount that lands after it was sent anyway change nothing', async () => {
-		waiting = async () => 1;
+		waiting(1);
 		const answer = held<`0x${string}`>();
 		const { flow } = await heldFlow([
 			step(
@@ -675,21 +689,20 @@ describe('Web3Flow: held behind the account’s waiting transactions', () => {
 			)
 		]);
 		const recount = held<number>();
-		waiting = () => recount.promise;
+		chain.latest = () => recount.promise;
 		[...beats].forEach((tick) => tick());
 
 		flow.confirm();
 		await vi.waitFor(() => expect(flow.status).toBe('pending'));
-		recount.resolve(0);
-		await Promise.resolve();
-		await Promise.resolve();
+		recount.resolve(SENT);
+		await settled();
 
 		expect(flow.status).toBe('pending');
 		expect(flow.spent).toBe(false);
 	});
 
 	it('sends nothing, and counts no more, once it is stopped while held', async () => {
-		waiting = async () => 1;
+		waiting(1);
 		const deposit = step('deposit');
 		const { flow, run } = await heldFlow([deposit]);
 
@@ -701,11 +714,61 @@ describe('Web3Flow: held behind the account’s waiting transactions', () => {
 		expect(deposit.send).not.toHaveBeenCalled();
 	});
 
-	it('is never held when the layer is told of no way to count', async () => {
-		tell({ waiting: undefined });
-		const deposit = step('deposit');
+	// The banner's count, or the one read after a transaction of the app's: the
+	// flow said it was held behind 0 until its own next count (2026-12-20)
+	it('ends spent as another count sees them land, before its own next one', async () => {
+		waiting(1);
+		const { flow, run } = await heldFlow([step('deposit')]);
 
-		expect(await flowOf([deposit]).run()).toBe(true);
+		waiting(0);
+		await valueOfWaiting(() => ALICE).freshValue();
+
+		expect(await run).toBe(false);
+		expect(flow.error).toBe('Told: waiting mined');
+		expect(flow.waiting).toBeUndefined();
+	});
+
+	// Its own count said one waits, and no later one sees that one land again: a
+	// flow that began to listen once it was held would be held for good
+	it('ends spent when they landed while its steps were being built', async () => {
+		waiting(1);
+		const steps = held<Web3FlowStepOptions[]>();
+		const deposit = step('deposit');
+		const flow = flowOf([], { steps: () => steps.promise });
+		const run = flow.run();
+		await settled();
+
+		waiting(0);
+		await valueOfWaiting(() => ALICE).freshValue();
+		steps.resolve([deposit]);
+
+		expect(await run).toBe(false);
+		expect(flow.error).toBe('Told: waiting mined');
+		expect(deposit.send).not.toHaveBeenCalled();
+	});
+
+	// Whatever the flow was built from is older than the first that landed, but
+	// it would still queue behind the other
+	it('stays held while one sent since waits, though those before it landed', async () => {
+		waiting(1);
+		const { flow } = await heldFlow([step('deposit')]);
+
+		chain.pending = async () => SENT + 1;
+		chain.latest = async () => SENT;
+		await aBlockPasses();
+
+		expect(flow.status).toBe('held');
+		expect(flow.waiting).toBe(1);
+	});
+
+	it('says how many it is held behind only while it is held', async () => {
+		waiting(1);
+		const { flow } = await heldFlow([step('deposit')]);
+		expect(flow.waiting).toBe(1);
+
+		flow.stop();
+
+		expect(flow.waiting).toBeUndefined();
 	});
 });
 
@@ -814,20 +877,6 @@ describe('Web3Flow: the reads that follow each step', () => {
 		expect(reads.any).toHaveBeenCalledTimes(1);
 		expect(reads.loans).not.toHaveBeenCalled();
 		reads.stop();
-	});
-
-	it('tells of each mined transaction of an account that answers with one', async () => {
-		vi.mocked(waitForTransactionReceipt)
-			.mockResolvedValueOnce(mined('success', HASH) as never)
-			.mockResolvedValueOnce(mined('success', OTHER_HASH) as never);
-		const flow = flowOf([step('approve'), step('deposit', vi.fn().mockResolvedValue(OTHER_HASH))]);
-
-		await flow.run();
-
-		expect(minedNotes).toEqual([
-			[ALICE, HASH],
-			[ALICE, OTHER_HASH]
-		]);
 	});
 });
 
@@ -943,8 +992,6 @@ describe('Web3Flow: an account whose wallet answers with a request', () => {
 
 		receipt.resolve(mined());
 		expect(await run).toBe(true);
-		// Its nonce is whoever carried it out's
-		expect(minedNotes).toEqual([]);
 	});
 
 	it('ends the wait for the request when it is stopped', async () => {

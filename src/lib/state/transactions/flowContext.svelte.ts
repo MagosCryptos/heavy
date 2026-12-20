@@ -12,7 +12,6 @@
 import { createContext } from 'svelte';
 import { Web3Flow } from '#lib/web3state/index.js';
 import { wallet } from '../account/wallet.svelte.js';
-import { waitingTransactions } from '../account/waitingTransactions.svelte.js';
 import * as allRecipes from '#lib/internals/recipes/index.js';
 import type { Recipe, RecipeLink, TxRequest, TxReviewItem } from '#lib/internals/recipes/types.js';
 import { recipeTitle, type DefinedRecipe } from '#lib/internals/recipes/defineRecipe.js';
@@ -118,10 +117,6 @@ export class FlowContext {
 		this.backLink = recipe.getBackLink?.(request);
 		this.successLink = recipe.getSuccessLink?.(request);
 		this.isOpen = true;
-
-		// The banner counted when the account connected, maybe before these
-		// were sent: it says so too once the flow is cancelled
-		if (flow.status === 'held') waitingTransactions.refresh();
 
 		return flow.run();
 	}

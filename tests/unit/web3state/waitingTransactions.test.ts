@@ -1,9 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { config, configure } from '#lib/web3state/config.js';
+import { noteMinedTransaction } from '#lib/web3state/nonces.js';
+import { valueOfWaiting } from '#lib/web3state/waitingTransactions.js';
+import { tellSending } from '../../mocks/sending.js';
 
 /**
  * An account's transactions not yet mined: the nonce a new one would take
  * (`pending`) less the one the chain has reached (`latest`), kept across
- * counts, since each reading can come from another node behind the RPC
+ * counts, since each reading can come from another node behind the RPC. When
+ * it is counted, and what follows a landing, is waitingTable.svelte.test.ts's
  */
 
 const ACCOUNT = '0x5555555555555555555555555555555555555555' as const;
@@ -23,7 +28,12 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 	getTransaction: (...args: unknown[]) => getTransaction(...args)
 }));
 
-let reader: typeof import('#lib/internals/web3/waitingTransactions.js');
+/** The account's count, as whoever acts on it asks */
+const ask = (account: `0x${string}` = ACCOUNT) => valueOfWaiting(() => account).freshValue();
+const receiptOf = (hash: `0x${string}`, from: `0x${string}` = ACCOUNT) => ({
+	from,
+	transactionHash: hash
+});
 
 /** Answer each block tag with its count, recording the order they were asked in */
 function counts(byTag: { pending: number; latest: number }) {
@@ -40,18 +50,16 @@ function counts(byTag: { pending: number; latest: number }) {
 /** Count once, with the node answering these */
 function countWith(byTag: { pending: number; latest: number }) {
 	counts(byTag);
-	return reader.readWaitingTransactionCount(ACCOUNT);
+	return ask();
 }
 
 beforeEach(async () => {
 	getTransactionCount.mockReset();
 	getTransaction.mockReset();
-	// What it has seen is kept for the page's life: each test starts afresh
-	vi.resetModules();
-	reader = await import('#lib/internals/web3/waitingTransactions.js');
+	await tellSending();
 });
 
-describe('readWaitingTransactionCount', () => {
+describe('the count of waiting transactions', () => {
 	it('counts the transactions the mempool holds beyond what is mined', async () => {
 		expect(await countWith({ pending: 7, latest: 5 })).toBe(2);
 		for (const call of getTransactionCount.mock.calls) {
@@ -73,14 +81,16 @@ describe('readWaitingTransactionCount', () => {
 	it('reads the pending count before the mined one', async () => {
 		const asked = counts({ pending: 5, latest: 5 });
 
-		await reader.readWaitingTransactionCount(ACCOUNT);
+		await ask();
 
 		expect(asked).toEqual(['pending', 'latest']);
 	});
 
 	it('throws when a count cannot be read', async () => {
 		getTransactionCount.mockRejectedValue(new Error('RPC down'));
-		await expect(reader.readWaitingTransactionCount(ACCOUNT)).rejects.toThrow('RPC down');
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+		await expect(ask()).rejects.toThrow('RPC down');
+		logged.mockRestore();
 	});
 
 	// A node a block behind still holds a just-mined transaction as pending
@@ -105,9 +115,26 @@ describe('readWaitingTransactionCount', () => {
 		expect(await countWith({ pending: 7, latest: 6 })).toBe(1);
 		counts({ pending: 3, latest: 3 });
 
-		expect(
-			await reader.readWaitingTransactionCount('0x6666666666666666666666666666666666666666')
-		).toBe(0);
+		expect(await ask('0x6666666666666666666666666666666666666666')).toBe(0);
+	});
+
+	// A nonce is of one chain: the same account has others on another
+	it('keeps what it has seen on each chain apart, and asks the chain the app reads', async () => {
+		expect(await countWith({ pending: 7, latest: 6 })).toBe(1);
+		const { chain } = config;
+		configure({ chain: { id: () => 10 } });
+		try {
+			getTransactionCount.mockClear();
+			getTransaction.mockResolvedValue({ nonce: 2 });
+			noteMinedTransaction(receiptOf(HASH));
+			expect(await countWith({ pending: 3, latest: 3 })).toBe(0);
+			const asked = [...getTransactionCount.mock.calls, ...getTransaction.mock.calls];
+			expect(asked.map(([, request]) => request.chainId)).toEqual([10, 10, 10]);
+		} finally {
+			configure({ chain });
+		}
+
+		expect(await countWith({ pending: 7, latest: 6 })).toBe(1);
 	});
 
 	describe('after a transaction of its own was mined', () => {
@@ -115,27 +142,28 @@ describe('readWaitingTransactionCount', () => {
 		// that hadn't seen its block yet
 		it('does not count it, whatever a node behind says', async () => {
 			getTransaction.mockResolvedValue({ nonce: 5 });
-			reader.noteMinedTransaction(ACCOUNT, HASH);
+			noteMinedTransaction(receiptOf(HASH));
 
 			expect(await countWith({ pending: 6, latest: 5 })).toBe(0);
-			expect(getTransaction).toHaveBeenCalledWith(expect.anything(), { hash: HASH });
+			expect(getTransaction).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.objectContaining({ hash: HASH })
+			);
 		});
 
 		// A receipt names its sender checksummed, and a wallet may give the
 		// account in lower case
 		it('takes the account in either letter case as the same one', async () => {
 			getTransaction.mockResolvedValue({ nonce: 5 });
-			reader.noteMinedTransaction('0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD', HASH);
+			noteMinedTransaction(receiptOf(HASH, '0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD'));
 			counts({ pending: 6, latest: 5 });
 
-			expect(
-				await reader.readWaitingTransactionCount('0xabcdefabcdefabcdefabcdefabcdefabcdefabcd')
-			).toBe(0);
+			expect(await ask('0xabcdefabcdefabcdefabcdefabcdefabcdefabcd')).toBe(0);
 		});
 
 		it('reads its nonce once', async () => {
 			getTransaction.mockResolvedValue({ nonce: 5 });
-			reader.noteMinedTransaction(ACCOUNT, HASH);
+			noteMinedTransaction(receiptOf(HASH));
 
 			await countWith({ pending: 6, latest: 6 });
 			await countWith({ pending: 6, latest: 6 });
@@ -145,7 +173,7 @@ describe('readWaitingTransactionCount', () => {
 
 		it('counts without its nonce when that can’t be read, and reads it at the next count', async () => {
 			getTransaction.mockRejectedValueOnce(new Error('not found'));
-			reader.noteMinedTransaction(ACCOUNT, HASH);
+			noteMinedTransaction(receiptOf(HASH));
 
 			expect(await countWith({ pending: 6, latest: 5 })).toBe(1);
 			getTransaction.mockResolvedValue({ nonce: 5 });

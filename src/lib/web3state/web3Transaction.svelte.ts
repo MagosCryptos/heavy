@@ -26,6 +26,7 @@ import {
 	type Deferral,
 	type SentTransaction
 } from './mining.js';
+import { noteMinedTransaction } from './nonces.js';
 import type { WalletAnswer } from './write.js';
 import { Web3TransactionError } from './web3TransactionError.js';
 
@@ -59,8 +60,6 @@ interface Web3TransactionOptions {
 	lookUpSent?: (hash: Hash) => Promise<SentTransaction | null | undefined>;
 	/** How a request is followed, for an account whose wallet hands back one in place of a hash */
 	deferral?: Deferral;
-	/** Told of the receipt of each transaction of its own that was mined, reverted or not, while it is still followed */
-	onMined?: (receipt: TransactionReceipt) => void;
 }
 
 // How the wait for a transaction ended: the receipt of what was mined (its
@@ -111,8 +110,6 @@ export class Web3Transaction {
 	// it: asked again while its prompt is open, it would send a second
 	// transaction for the same work
 	#asking: Promise<void> | null = null;
-	// The hash of the receipt `onMined` was last told of
-	#toldOf: Hash | null = null;
 	// The hashes of the receipts the reads have followed
 	#followed = new Set<Hash>();
 	// The transaction sent, as the node it was sent through said it is
@@ -182,10 +179,7 @@ export class Web3Transaction {
 			if (stopped()) return 'stopped';
 			// Mined while nothing waited for it (its wait failed): the reads
 			// follow it now, unless a wait had them follow it already
-			if (receipt) {
-				this.#minedOnce(receipt);
-				this.#tellMined(receipt);
-			}
+			if (receipt) this.#minedOnce(receipt);
 		}
 		switch (reconcileSent({ hash: this.hash, id: this.id }, receipt, deferral)) {
 			case 'complete':
@@ -231,7 +225,6 @@ export class Web3Transaction {
 		// Stopping ends the watch, not the transaction: the reads have followed
 		// it, and what it can still do is kept
 		if (stopped()) return 'stopped';
-		this.#tellMined(landed.receipt);
 		if (landed.abandoned !== null) throw new Web3TransactionError(landed.abandoned);
 		// A mined revert has to be checked for explicitly (see awaitMined)
 		if (landed.receipt.status !== 'success') throw new Web3TransactionError('reverted');
@@ -324,18 +317,13 @@ export class Web3Transaction {
 	// first: the wait for it, run or not, or a run that finds it mined after
 	// its wait failed. Mined either way, gas was spent; mined successfully, a
 	// transaction of the account's changed what it names. The block is noted
-	// first: the reads are made at it or a later one
+	// first: the reads are made at it or a later one; and its sender's nonce,
+	// which is spent whatever it did, so the next count of those waiting knows
 	#minedOnce(receipt: TransactionReceipt) {
 		if (this.#followed.has(receipt.transactionHash)) return;
 		this.#followed.add(receipt.transactionHash);
 		noteMinedBlock(receipt);
+		noteMinedTransaction(receipt);
 		this.refreshed = invalidate(receipt.status === 'success' ? this.#options.invalidates : []);
-	}
-
-	// Each receipt of its own once, however many runs come upon it
-	#tellMined(receipt: TransactionReceipt) {
-		if (this.#toldOf === receipt.transactionHash) return;
-		this.#toldOf = receipt.transactionHash;
-		this.#options.onMined?.(receipt);
 	}
 }

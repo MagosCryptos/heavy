@@ -15,19 +15,19 @@ vi.mock('viem/actions', async (importOriginal) => ({
 	waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 }));
 vi.mock('@wagmi/core', () => ({
+	// None of the account's transactions waits to be mined
+	getTransactionCount: async () => 0,
 	getTransactionReceipt: vi.fn().mockRejectedValue(new Error('receipt not found')),
 	getBlockNumber: vi.fn().mockResolvedValue(0n)
 }));
 
 vi.mock('#lib/internals/web3/index.js', () => ({
-	noteMinedTransaction: vi.fn(),
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
 	wagmiConfig: { getClient: () => ({}) },
 	waitForSafeTransaction: vi.fn(),
 	// EOA by default — Safe behavior is exercised in flowContext-safe.test.ts.
 	isSafeAccount: vi.fn().mockResolvedValue(false),
-	readSentTransaction: vi.fn(async () => null),
-	readWaitingTransactionCount: async () => 0
+	readSentTransaction: vi.fn(async () => null)
 }));
 
 vi.mock('#lib/state/index.js', () => ({
@@ -365,14 +365,8 @@ describe('flowContext', () => {
 	});
 });
 
-// The flow context imports the wallet by path: hand
-// it the wallet and the banner's count this file's mock of the barrel holds
+// The flow settings import the wallet by path: hand them the one this file's
+// mock of the barrel holds
 vi.mock('#lib/state/account/wallet.svelte.js', async () => ({
 	wallet: (await import('#lib/state/index.js')).wallet
 }));
-vi.mock('#lib/state/account/waitingTransactions.svelte.js', async () => {
-	const state = (await import('#lib/state/index.js')) as { waitingTransactions?: unknown };
-	return {
-		waitingTransactions: 'waitingTransactions' in state ? state.waitingTransactions : undefined
-	};
-});

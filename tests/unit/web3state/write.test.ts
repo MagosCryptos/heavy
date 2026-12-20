@@ -218,6 +218,18 @@ describe('writeContract', () => {
 			expect(mockWriteContract.mock.calls[0]![1].gas).toBe(300_000n);
 		});
 
+		// A payable call estimated without its value reverts, and the wallet would
+		// then be left to work out the gas; on another chain it is another call
+		it('estimates the very call that is sent, on the chain the layer was told', async () => {
+			await writeContract({ ...params(), chainId: 5, value: 7n } as never);
+
+			expect(mockEstimateGas).toHaveBeenCalledWith(
+				READS,
+				expect.objectContaining({ to: VAULT_ADDRESS, account: ACCOUNT, value: 7n, chainId: 1 })
+			);
+			expect(mockGetBytecode).toHaveBeenCalledWith(READS, { address: ACCOUNT, chainId: 1 });
+		});
+
 		it('sends a quarter more when that is more than 100k', async () => {
 			mockEstimateGas.mockResolvedValue(1_000_000n);
 
