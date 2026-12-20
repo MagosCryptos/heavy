@@ -119,6 +119,7 @@ describe('LeverageChangeForm', () => {
 				'Collateral',
 				'Debt',
 				'Price impact',
+				'Swap vs oracle price',
 				'Loan to value',
 				'Liquidation price'
 			]);
@@ -149,6 +150,95 @@ describe('LeverageChangeForm', () => {
 			quote.current = quoteFor('up', 5_000n * WAD, (5n * WAD) / 2n);
 			flushSync();
 			expect(form.isValid).toBe(true);
+		});
+
+		// The zapper swaps at whatever the pool quotes, so the form holds the quote
+		// to the oracle: a sale that gives up 5% or more is sent only once accepted
+		it('holds back a lever down that gives up 5% of what it sells until that is accepted', () => {
+			const form = create();
+			form.setTarget(1.5);
+			// 1.25 ETH is worth 2,500: sold for 2,300 it gives up 8%
+			quote.current = quoteFor('down', 2_300n * WAD, (5n * WAD) / 4n);
+			flushSync();
+			expect(form.swap.judged).toMatchObject({ level: 'severe', oracleValue: 2_500n * WAD });
+			expect(form.isValid).toBe(false);
+			expect(form.request(ACCOUNT)).toBeNull();
+
+			form.swap.accept(true);
+			expect(form.isValid).toBe(true);
+			expect(form.request(ACCOUNT)?.request).toMatchObject({ minBoldAmount: 2_300n * WAD });
+		});
+
+		it('asks again when the quote, taken again, gives up more than was accepted', () => {
+			const form = create();
+			form.setTarget(1.5);
+			quote.current = quoteFor('down', 2_300n * WAD, (5n * WAD) / 4n);
+			flushSync();
+			form.swap.accept(true);
+			expect(form.isValid).toBe(true);
+
+			// The pool has been drained since: 1,500 BOLD for the same 1.25 ETH
+			quote.current = quoteFor('down', 1_500n * WAD, (5n * WAD) / 4n);
+			flushSync();
+			expect(form.swap.accepted).toBe(false);
+			expect(form.isValid).toBe(false);
+		});
+
+		it('refuses a lever down sold for less than the loan owes per unit, accepted or not', () => {
+			const form = create();
+			form.setTarget(1.5);
+			// The loan owes 1,000 BOLD per ETH: 1.25 ETH sold for 1,250 leaves the LTV where it is
+			quote.current = quoteFor('down', 1_250n * WAD, (5n * WAD) / 4n);
+			flushSync();
+			form.swap.accept(true);
+
+			expect(form.raisesLtv).toBe(true);
+			expect(form.showsSwapLoss).toBe(false);
+			expect(form.isValid).toBe(false);
+
+			quote.current = quoteFor('down', 1_250n * WAD + 1n, (5n * WAD) / 4n);
+			flushSync();
+			form.swap.accept(true);
+			expect(form.raisesLtv).toBe(false);
+			expect(form.isValid).toBe(true);
+		});
+
+		// The rule is the sale's: a purchase is judged against the oracle alone
+		it('does not hold a lever up to the rule of a sale', () => {
+			scope.trove = makeTrove({ debt: 15_000n * WAD });
+			scope.loan = makeLoan(scope.trove);
+			const form = create();
+			form.setTarget(5);
+			// The loan owes 1,500 BOLD per ETH, and the pool sells 2.5 ETH at 1,400 each
+			quote.current = quoteFor('up', 3_500n * WAD, (5n * WAD) / 2n);
+			flushSync();
+
+			expect(form.raisesLtv).toBe(false);
+			expect(form.isValid).toBe(true);
+		});
+
+		it('forgets the acceptance once the change is confirmed', () => {
+			const form = create();
+			form.setTarget(1.5);
+			quote.current = quoteFor('down', 2_300n * WAD, (5n * WAD) / 4n);
+			flushSync();
+			form.swap.accept(true);
+
+			form.reset();
+			expect(form.swap.accepted).toBe(false);
+		});
+
+		it('lands at the leverage the quote gives, which is the target only at the oracle price', () => {
+			const form = create();
+			form.setTarget(1.5);
+			flushSync();
+			// Until the quote is in, the estimate at the oracle price: the target
+			expect(form.projectedLeverage).toBeCloseTo(1.5, 10);
+
+			// 7,700 BOLD against 8.75 ETH, worth 17,500: 17,500 / 9,800
+			quote.current = quoteFor('down', 2_300n * WAD, (5n * WAD) / 4n);
+			flushSync();
+			expect(form.projectedLeverage).toBeCloseTo(17_500 / 9_800, 10);
 		});
 
 		it('sends nothing before the quote is in, or for a loan the zapper cannot lever', () => {

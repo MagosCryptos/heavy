@@ -1,0 +1,86 @@
+// A leverage swap against the oracle, as each form that sends one reads it
+// (Multiply's open, the Leverage tab, a close from collateral): the judgement
+// of the quote on screen, and the user's acceptance of a swap that gives up
+// enough to need one. The zapper swaps at whatever the pool quotes, and nothing
+// on chain holds that to the oracle outside Safety Mode, so the form does.
+// Create it while the page initialises: its $deriveds are then the page's.
+
+import { SWAP_LOSS_NOTABLE, judgeSwap } from '#lib/internals/protocol/rules.js';
+import { toFloat } from '#lib/utils/decimal.js';
+import { formatNumber } from '#lib/utils/format.js';
+
+/**
+ * What a swap gives up against the oracle (`judgeSwap`'s loss) as the summary
+ * confirmed before the wallet says it: "1.45% worse", "0.30% better"
+ */
+export function swapInWords(loss: bigint): string {
+	return loss < 0n
+		? `${formatNumber(toFloat(-loss) * 100)}% better`
+		: `${formatNumber(toFloat(loss) * 100)}% worse`;
+}
+
+/** The quote on screen as a swap (`judgeSwap`'s terms), its price as the form holds it; null with no quote */
+type QuotedSwap = () => {
+	sells: boolean;
+	collateral: bigint;
+	bold: bigint;
+	price: bigint | null | undefined;
+} | null;
+
+export class SwapCheck {
+	readonly #swap: QuotedSwap;
+
+	// An acceptance is of a loss, and holds for about that much given up: the
+	// quote is taken again once a block, and one that has since got worse by
+	// as much as is worth calling out (SWAP_LOSS_NOTABLE) asks again
+	#acceptedLoss = $state<bigint | null>(null);
+
+	/**
+	 * The quote on screen against the oracle, with the amounts it was judged
+	 * on; null with no quote, or with no price to judge it by
+	 */
+	readonly judged = $derived.by(() => {
+		const swap = this.#swap();
+		if (swap === null || swap.price === null || swap.price === undefined) return null;
+		const judgement = judgeSwap({ ...swap, price: swap.price });
+		return judgement === null
+			? null
+			: { sells: swap.sells, collateral: swap.collateral, bold: swap.bold, ...judgement };
+	});
+
+	/** Whether the user accepted what the quote on screen gives up */
+	readonly accepted = $derived(this.judged !== null && this.#accepts(this.judged.loss));
+
+	/** Whether the quote on screen may be sent: judged, and accepted where it needs to be */
+	readonly allowsSubmit = $derived(this.allows(this.judged));
+
+	/** The quote on screen against the oracle in words (`swapInWords`); null when not judged */
+	readonly inWords = $derived(this.judged === null ? null : swapInWords(this.judged.loss));
+
+	constructor(swap: QuotedSwap) {
+		this.#swap = swap;
+	}
+
+	/**
+	 * Whether a swap so judged may be sent. One that could not be judged may
+	 * not: nothing else stands between it and the pool's price.
+	 */
+	allows(judged: { loss: bigint; level: string } | null): boolean {
+		if (judged === null) return false;
+		return judged.level !== 'severe' || this.#accepts(judged.loss);
+	}
+
+	#accepts(loss: bigint): boolean {
+		return this.#acceptedLoss !== null && loss - this.#acceptedLoss < SWAP_LOSS_NOTABLE;
+	}
+
+	/** The user ticked, or unticked, the acceptance of the quote on screen */
+	accept(accepted: boolean) {
+		this.#acceptedLoss = accepted ? (this.judged?.loss ?? null) : null;
+	}
+
+	/** After the flow was confirmed: nothing stays accepted */
+	reset() {
+		this.#acceptedLoss = null;
+	}
+}

@@ -9,9 +9,15 @@
 		InterestRateField,
 		CollateralSelector,
 		RiskAcknowledgment,
-		LiquidationPriceInput
+		LiquidationPriceInput,
+		SwapLossNotice
 	} from '#lib/components/forms/index.js';
-	import { Amount, RiskBadge, StalePriceNote } from '#lib/components/display/index.js';
+	import {
+		Amount,
+		RiskBadge,
+		StalePriceNote,
+		SwapAgainstOracle
+	} from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
 	import { wallet, prices, shutdown } from '#lib/state/index.js';
 	import { getFlowContext, type OpenLeverageRequest } from '#lib/state/transactions/index.js';
@@ -37,6 +43,7 @@
 	} from '#lib/state/loans/positionChecks.js';
 	import { GAS_DEPOSIT_MESSAGE } from '#lib/state/account/balanceChecks.js';
 	import { openLeverageQuote } from '#lib/state/loans/leverageQuotes.js';
+	import { SwapCheck } from '#lib/state/loans/swapCheck.svelte.js';
 	import { parseEther, maxUint256 } from 'viem';
 
 	const flowContext = getFlowContext();
@@ -100,6 +107,20 @@
 	const currentQuote = $derived(quote.current);
 	// The oracle figures stand in until the quote is in
 	const isEstimate = $derived(currentQuote === null);
+
+	// What that swap gives up against the oracle: the zapper buys at whatever
+	// the pool quotes, so the form judges the quote, and one that pays enough
+	// over the collateral's oracle value opens only once the user accepted it
+	const swap = new SwapCheck(() =>
+		currentQuote === null
+			? null
+			: {
+					sells: false,
+					collateral: currentQuote.flashLoanAmount,
+					bold: currentQuote.boldAmount,
+					price: prices.getRawPrice(branch.symbol)
+				}
+	);
 
 	// Leverage calculations
 	const totalExposure = $derived(
@@ -211,6 +232,7 @@
 			// Require an explicit acknowledgment for an at-risk position, and block
 			// outright when it would be liquidatable or underwater
 			riskAllowsSubmit(status, acknowledged) &&
+			swap.allowsSubmit &&
 			!belowBatchFloor &&
 			ccrBlock === null
 	);
@@ -254,6 +276,7 @@
 					},
 					{ label: 'Debt', value: `${formatNumber(debtAmount)} BOLD` },
 					{ label: 'Price impact', value: `${formatNumber(q.priceImpact * 100)}%` },
+					{ label: 'Swap vs oracle price', value: swap.inWords ?? '—' },
 					{ label: 'Loan to value', value: `${formatNumber(ltv * 100, 1)}%` },
 					{
 						label: 'Liquidation price',
@@ -268,6 +291,7 @@
 				onSuccess: () => {
 					deposit.reset();
 					acknowledged = false;
+					swap.reset();
 				}
 			});
 		});
@@ -427,6 +451,17 @@
 						</span>
 					</div>
 					<div class="summary-item">
+						<span
+							class="summary-label"
+							title="What the swap gives up against the collateral's value at the oracle price: the pool's price, its fees and what BOLD trades at all count"
+						>
+							Swap vs Oracle Price
+						</span>
+						<span class="summary-value">
+							<SwapAgainstOracle loss={swap.judged?.loss} />
+						</span>
+					</div>
+					<div class="summary-item">
 						<span class="summary-label">Risk Level</span>
 						{#if position.riskLevel !== null}
 							<RiskBadge level={position.riskLevel} kind="liquidation" />
@@ -469,6 +504,16 @@
 
 		{#if ccrBlock}
 			<Alert variant="error" title="Branch collateral ratio too low">{ccrBlock.message}</Alert>
+		{/if}
+
+		<!-- What the swap gives up against the oracle, once it is worth saying: not
+		     for a position refused for its risk, which has nothing to accept -->
+		{#if !isPastLiquidation(status)}
+			<SwapLossNotice
+				check={swap}
+				symbol={branch.symbol}
+				advice="A smaller position, or less leverage, moves the pool less."
+			/>
 		{/if}
 
 		<!-- Liquidation-risk acknowledgment gate -->

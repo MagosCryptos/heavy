@@ -5,7 +5,7 @@
 // $deriveds are then the page's, and a value read through one is shown.
 
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
-import { closeBoldNeeded } from '#lib/internals/protocol/rules.js';
+import { closeBoldNeeded, judgeSwap } from '#lib/internals/protocol/rules.js';
 import { shutdown, wallet } from '#lib/state/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 import type {
@@ -22,6 +22,7 @@ import { valueOfLatestTroveData } from './latestTrove.svelte.js';
 import { quoteCloseFromCollateral } from './leverageQuotes.js';
 import { LoanTab } from './loanTab.svelte.js';
 import { ccrRestrictionFor } from './positionAssessment.js';
+import { SwapCheck, swapInWords } from './swapCheck.svelte.js';
 
 // Interest adds to the debt every block, so a page left open drifts from
 // what a close would repay: it is read again once a block. Submitting reads
@@ -128,6 +129,25 @@ export class CloseLoanForm extends LoanTab {
 						: 'idle'
 	);
 
+	// What that sale gives up against the oracle: the zapper sells at whatever
+	// the pool quotes, so the form judges the quote, and a close that gives up
+	// enough is sent only once the user has accepted it. There is a quote only
+	// while the close is paid from the collateral.
+	readonly swap = new SwapCheck(() => {
+		const q = this.#closeQuote;
+		return q === null
+			? null
+			: {
+					sells: true,
+					collateral: q.flashLoanAmount,
+					bold: q.boldAmount,
+					price: this.collateralPriceWei
+				};
+	});
+
+	/** The quote is in and there is no price to judge its sale by, so it is not sent */
+	readonly saleUnjudged = $derived(this.#closeQuote !== null && this.swap.judged === null);
+
 	// Collateral the user actually receives back: for a collateral-repay close
 	// some is swapped to clear the debt, which only a quote says how much (null
 	// while it loads, and when it failed or the position can't be closed this
@@ -190,13 +210,20 @@ export class CloseLoanForm extends LoanTab {
 				)
 	);
 
-	/** Whether the close may be started: confirmed, nothing in the way, and the quote it needs is in */
+	/**
+	 * Whether the close may be started: confirmed, nothing in the way, and the
+	 * quote it needs is in, judged against the oracle and accepted where it
+	 * has to be
+	 */
 	readonly canClose = $derived(
 		this.confirmed &&
 			this.hasTrove &&
 			!this.boldShort &&
 			this.ccrBlock === null &&
-			!(this.repayFromCollateral && (this.quoteState !== 'idle' || this.#closeQuote === null))
+			!(
+				this.repayFromCollateral &&
+				(this.quoteState !== 'idle' || this.#closeQuote === null || !this.swap.allowsSubmit)
+			)
 	);
 
 	/** Pay with the collateral instead of the wallet's BOLD, or the reverse */
@@ -236,6 +263,28 @@ export class CloseLoanForm extends LoanTab {
 				return null;
 			}
 			const { flashLoanAmount } = requote;
+			// The quote that is sent is judged as the one on screen was, by the
+			// acceptance already given: a pool that has moved since asks again
+			const price = this.collateralPriceWei;
+			const judged =
+				price === null
+					? null
+					: judgeSwap({
+							sells: true,
+							collateral: flashLoanAmount,
+							bold: requote.boldAmount,
+							price
+						});
+			if (judged === null) {
+				this.closeError =
+					'The collateral’s price could not be read, so the sale that repays the debt can’t be checked against it. Repay with BOLD from your wallet instead, or try again.';
+				return null;
+			}
+			if (!this.swap.allows(judged)) {
+				this.closeError =
+					'The exchange now takes more collateral for the debt than the page showed. The figures above are the new ones: accept what the swap gives up to go on, or repay with BOLD from your wallet instead.';
+				return null;
+			}
 			return {
 				kind: 'collateral',
 				request: {
@@ -253,6 +302,7 @@ export class CloseLoanForm extends LoanTab {
 						label: 'Collateral sold to repay it',
 						value: `${amountOf(flashLoanAmount, 4)} ${symbol}`
 					},
+					{ label: 'Swap vs oracle price', value: swapInWords(judged.loss) },
 					{
 						label: 'Collateral returned (at least)',
 						value: `${amountOf(latest.entireColl - flashLoanAmount, 4)} ${symbol}`

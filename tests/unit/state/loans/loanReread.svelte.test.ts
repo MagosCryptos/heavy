@@ -253,16 +253,17 @@ describe('a read of the loan on its tabs', () => {
 			const form = await closeForm();
 			expect(form.collateralToReceive).toBe(5n * WAD);
 
-			quoteExactOutput.mockReset().mockResolvedValue(6n * WAD);
+			// The pool has moved a little: 5.1 for the debt, 2% under the oracle
+			quoteExactOutput.mockReset().mockResolvedValue((51n * WAD) / 10n);
 			const closing = await form.prepare(wallet.address as `0x${string}`);
 			flushSync();
 
 			expect(closing).toMatchObject({
 				kind: 'collateral',
-				request: { flashLoanAmount: 6n * WAD, minCollateralAmount: 4n * WAD }
+				request: { flashLoanAmount: (51n * WAD) / 10n, minCollateralAmount: (49n * WAD) / 10n }
 			});
 			expect(quoteExactOutput).toHaveBeenCalledTimes(1);
-			expect(form.collateralToReceive).toBe(4n * WAD);
+			expect(form.collateralToReceive).toBe((49n * WAD) / 10n);
 		});
 
 		it('stays open while the quote is taken again a block later', async () => {

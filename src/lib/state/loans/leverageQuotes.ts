@@ -59,19 +59,19 @@ const CLOSE_SLIPPAGE_TOLERANCE = 0.0005;
 
 /**
  * What closing from the loan's collateral would take: the collateral to
- * flash-loan (the exchange's quote for the debt plus slippage) and the
- * collateral left for the user. 'unviable' means the debt is worth more
- * collateral than the trove holds, so it can't be closed this way; a
- * FlashLoanTooLargeError, that Balancer can't lend that much of it.
+ * flash-loan (the exchange's quote for the debt plus slippage), the BOLD that
+ * sale buys, and the collateral left for the user. 'unviable' means the debt
+ * is worth more collateral than the trove holds, so it can't be closed this
+ * way; a FlashLoanTooLargeError, that Balancer can't lend that much of it.
  */
 export async function quoteCloseFromCollateral(
 	debt: bigint,
 	coll: bigint,
 	branchId: BranchId
-): Promise<'unviable' | { flashLoanAmount: bigint; minCollateral: bigint }> {
-	const outputAmount = applySlippage(debt, CLOSE_SLIPPAGE_TOLERANCE, true);
-	const flashLoanAmount = await quoteExactOutput(outputAmount, true, branchId);
+): Promise<'unviable' | { flashLoanAmount: bigint; boldAmount: bigint; minCollateral: bigint }> {
+	const boldAmount = applySlippage(debt, CLOSE_SLIPPAGE_TOLERANCE, true);
+	const flashLoanAmount = await quoteExactOutput(boldAmount, true, branchId);
 	if (flashLoanAmount >= coll) return 'unviable';
 	await assertFlashLoanable(branchId, flashLoanAmount);
-	return { flashLoanAmount, minCollateral: coll - flashLoanAmount };
+	return { flashLoanAmount, boldAmount, minCollateral: coll - flashLoanAmount };
 }

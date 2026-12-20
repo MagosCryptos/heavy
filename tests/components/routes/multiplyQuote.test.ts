@@ -163,7 +163,11 @@ describe('multiply form: preview and submit from the quote', () => {
 						},
 						collateralBalance
 					},
-					prices: { getPrice: () => livePrice, isStale: () => priceIsStale },
+					prices: {
+						getPrice: () => livePrice,
+						getRawPrice: () => (livePrice === null ? undefined : BigInt(livePrice) * E18),
+						isStale: () => priceIsStale
+					},
 					shutdown: { isBranchShutdown: () => isShutdown },
 					safetyMode: { getBranchTotals: () => branchTotals },
 					protocolStats: {
@@ -300,6 +304,7 @@ describe('multiply form: preview and submit from the quote', () => {
 				{ label: 'Total collateral', value: '21.0000 WSTETH' },
 				{ label: 'Debt', value: '32,288.00 BOLD' },
 				{ label: 'Price impact', value: '0.40%' },
+				{ label: 'Swap vs oracle price', value: '0.90% worse' },
 				{ label: 'Loan to value', value: '76.9%' },
 				{ label: 'Liquidation price', value: '$1,845.03' }
 			]);
@@ -308,6 +313,102 @@ describe('multiply form: preview and submit from the quote', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+
+	// The zapper buys at whatever the pool quotes, and nothing on chain holds an
+	// open to the oracle: the form showed the pool's own price impact and no more
+	describe('the swap, judged against the oracle', () => {
+		// 5 ETH at 2x flash-loans 5 more, worth $10,000
+		const openAt = async (bold: bigint) => {
+			mockCalculateLeverageParams.mockResolvedValue({
+				flashLoanAmount: 5n * E18,
+				boldAmount: bold * E18,
+				totalDeposit: 10n * E18,
+				priceImpact: 0.001
+			});
+			const target = await mountPage();
+			setInput(deposit(target), '5');
+			setInput(target.querySelector('input[type="range"]'), '2');
+			await vi.waitFor(
+				() => expect(summaryValue(target, 'Debt')).toBe(`${bold.toLocaleString('en-US')}.00 BOLD`),
+				QUOTE_WAIT
+			);
+			return target;
+		};
+
+		it(
+			'shows how the swap stands against the oracle price, and says nothing more within 1%',
+			async () => {
+				const target = await openAt(10_050n);
+
+				expect(summaryValue(target, 'Swap vs Oracle Price')).toBe('0.50 % worse');
+				expect(target.textContent).not.toContain('Bought over the oracle price');
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'says what the swap pays over the oracle value from 1%, without asking for anything',
+			async () => {
+				const target = await openAt(10_200n);
+
+				const notice = target.textContent!.replace(/\s+/g, ' ');
+				expect(notice).toContain('Bought over the oracle price');
+				expect(notice).toContain(
+					'This swap pays up to 10,200.00 BOLD for 5.0000 ETH, worth $ 10,000.00 at the oracle price: 2.00 % more, counting BOLD at $1 as the protocol does. A smaller position, or less leverage, moves the pool less.'
+				);
+				expect(target.querySelector('input[type="checkbox"]')).toBeNull();
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'opens at a swap that pays 5% or more over it only once the user has accepted it',
+			async () => {
+				const target = await openAt(10_600n);
+				expect(summaryValue(target, 'Swap vs Oracle Price')).toBe('6.00 % worse');
+				expect(target.textContent).toContain('I understand what this swap gives up');
+				await tick();
+				expect(submitButton(target).disabled).toBe(true);
+
+				target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				submit(target);
+				await tick();
+
+				expect(mockStartFlow.mock.calls[0]![0].boldAmount).toBe(10_600n * E18);
+				expect(mockStartFlow.mock.calls[0]![1].review).toContainEqual({
+					label: 'Swap vs oracle price',
+					value: '6.00% worse'
+				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'asks again once the open is confirmed and the same swap comes back',
+			async () => {
+				const target = await openAt(10_600n);
+				target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				submit(target);
+				await tick();
+				await landFlow(mockStartFlow.mock.calls[0]!);
+
+				setInput(deposit(target), '5');
+				await vi.waitFor(
+					() => expect(summaryValue(target, 'Debt')).toBe('10,600.00 BOLD'),
+					QUOTE_WAIT
+				);
+				expect(target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(
+					false
+				);
+				expect(submitButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 
 	// What a confirmed open changes on this page: the deposit field (the
 	// collateral it spent is the wallet state object's to read again)

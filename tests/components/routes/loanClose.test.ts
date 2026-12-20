@@ -147,7 +147,7 @@ describe('close loan tab', () => {
 						},
 						freshBoldBalance: async () => boldBalance
 					},
-					prices: { getPrice: () => 2000 },
+					prices: { getPrice: () => 2000, getRawPrice: () => 2000n * WAD },
 					troves: { refreshLive: vi.fn() },
 					// The loan is on branch 1: another branch's totals say nothing about it
 					safetyMode: {
@@ -495,9 +495,124 @@ describe('close loan tab', () => {
 				expect(mockStartFlow.mock.calls[0]![1].review).toEqual([
 					{ label: 'Debt repaid', value: '10,020.00 BOLD' },
 					{ label: 'Collateral sold to repay it', value: '5.0000 WSTETH' },
+					// 5 WSTETH are worth $10,000, and buy the 10,020 BOLD plus 0.05%
+					{ label: 'Swap vs oracle price', value: '0.25% better' },
 					{ label: 'Collateral returned (at least)', value: '5.0000 WSTETH' },
 					{ label: 'Gas deposit returned', value: '0.0375 ETH, returned as ETH' }
 				]);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
+
+	// The zapper sells at whatever the pool quotes, and the page showed neither
+	// what the sale was worth nor what it gave up
+	describe('a close from collateral, judged on what its sale gives up', () => {
+		const breakdown = (target: HTMLElement, label: string) =>
+			[...target.querySelectorAll('.breakdown-item')]
+				.find((el) => el.firstElementChild?.textContent?.trim() === label)
+				?.lastElementChild?.textContent?.replace(/\s+/g, ' ')
+				.trim();
+		const checkbox = (target: HTMLElement, label: RegExp) =>
+			[...target.querySelectorAll('label')]
+				.find((el) => label.test(el.textContent ?? ''))!
+				.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+
+		it(
+			'shows what is sold, what that is worth at the oracle price, and how the sale stands against it',
+			async () => {
+				// 5 of the 10 WSTETH, worth $10,000, buy the 10,020 BOLD plus 0.05%
+				const target = await mountPage(makeTrove(), { mode: 'multiply' });
+
+				await vi.waitFor(() => expect(breakdown(target, 'Collateral Sold')).toBe('5.0000 WSTETH'));
+				expect(target.textContent).not.toContain('Price Unavailable');
+				expect(breakdown(target, 'Its Value at the Oracle Price')).toBe('$ 10,000.00');
+				expect(breakdown(target, 'Swap vs Oracle Price')).toBe('0.25 % better');
+				expect(target.textContent).not.toContain('Sold under the oracle price');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// Nothing else stands between a close from collateral and the pool's price
+		it(
+			'does not close from collateral while there is no price to judge the sale by, and says so',
+			async () => {
+				const { prices } = await import('#lib/state/index.js');
+				prices.getRawPrice = () => undefined;
+				const target = await mountPage(makeTrove(), { mode: 'multiply' });
+				await confirm(target);
+
+				await vi.waitFor(() => expect(target.textContent).toContain('Price Unavailable'));
+				expect(target.textContent!.replace(/\s+/g, ' ')).toContain(
+					"so the sale that repays the debt can't be checked against it"
+				);
+				expect(closeButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'shows none of it for a close paid from the wallet',
+			async () => {
+				const target = await mountPage();
+				await tick();
+
+				expect(target.textContent).not.toContain('Sale That Repays It');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'closes at a sale that gives up 5% or more only once the user has accepted it',
+			async () => {
+				// 6 WSTETH, worth $12,000, for the same 10,025.01 BOLD: 16.46% under
+				mockQuoteExactOutput.mockResolvedValue(6n * WAD);
+				const target = await mountPage(makeTrove(), { mode: 'multiply' });
+
+				await vi.waitFor(() =>
+					expect(breakdown(target, 'Swap vs Oracle Price')).toBe('16.46 % worse')
+				);
+				const notice = target.textContent!.replace(/\s+/g, ' ');
+				expect(notice).toContain('Sold under the oracle price');
+				expect(notice).toContain(
+					'This swap sells 6.0000 WSTETH, worth $ 12,000.00 at the oracle price, for at least 10,025.01 BOLD: 16.46 % less, counting BOLD at $1 as the protocol does. Repaying with BOLD from your wallet avoids the swap (uncheck the option above).'
+				);
+
+				checkbox(target, /this will close my loan/).click();
+				await tick();
+				expect(closeButton(target).disabled).toBe(true);
+
+				checkbox(target, /what this swap gives up/).click();
+				await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+				closeButton(target).click();
+				await vi.waitFor(() => expect(mockStartFlow).toHaveBeenCalledTimes(1));
+				expect(mockStartFlow.mock.calls[0]![1].review).toContainEqual({
+					label: 'Swap vs oracle price',
+					value: '16.46% worse'
+				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'stops a close whose sale got worse between the page’s quote and the click, and says so',
+			async () => {
+				const target = await mountPage(makeTrove(), { mode: 'multiply' });
+				await confirm(target);
+				await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+
+				mockQuoteExactOutput.mockResolvedValue(6n * WAD);
+				closeButton(target).click();
+
+				await vi.waitFor(() =>
+					expect(target.textContent).toContain(
+						'The exchange now takes more collateral for the debt than the page showed.'
+					)
+				);
+				expect(mockStartFlow).not.toHaveBeenCalled();
+				// The page shows the quote that was refused, and asks for it
+				expect(breakdown(target, 'Swap vs Oracle Price')).toBe('16.46 % worse');
+				expect(target.textContent).toContain('I understand what this swap gives up');
 			},
 			MOUNT_TEST_TIMEOUT
 		);

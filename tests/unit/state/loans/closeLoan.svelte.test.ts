@@ -18,6 +18,8 @@ const latest = vi.hoisted(() => ({
 	entireDebt: 10_005n * 10n ** 18n,
 	entireColl: 10n * 10n ** 18n
 }));
+// The oracle's price as the prices object holds it; undefined when it has none
+const price = vi.hoisted(() => ({ wei: (2000n * 10n ** 18n) as bigint | undefined }));
 const freshBoldBalance = vi.hoisted(() => vi.fn());
 const quoteCloseFromCollateral = vi.hoisted(() => vi.fn());
 
@@ -25,7 +27,7 @@ vi.mock('#lib/state/index.js', () => ({
 	// The BOLD the wallet holds as the page reads it, and as the chain says
 	// when the close is prepared
 	wallet: { boldBalance: 50_000n * 10n ** 18n, freshBoldBalance: freshBoldBalance },
-	prices: { getPrice: () => 2000 },
+	prices: { getPrice: () => 2000, getRawPrice: () => price.wei },
 	shutdown: { isBranchShutdown: () => false },
 	safetyMode: { getBranchTotals: () => null }
 }));
@@ -48,6 +50,7 @@ beforeEach(() => {
 	Object.assign(scope, makeScope());
 	freshBoldBalance.mockReset();
 	quoteCloseFromCollateral.mockReset();
+	price.wei = 2000n * WAD;
 });
 
 describe('CloseLoanForm', () => {
@@ -92,7 +95,7 @@ describe('CloseLoanForm', () => {
 			expect(form.repayFromCollateral).toBe(true);
 			expect(form.canClose).toBe(false);
 
-			landQuote({ flashLoanAmount: 5n * WAD, minCollateral: 5n * WAD });
+			landQuote({ flashLoanAmount: 5n * WAD, boldAmount: 10_010n * WAD, minCollateral: 5n * WAD });
 			await vi.waitFor(() => expect(form.canClose).toBe(true));
 			// Exact, for the amount shown
 			expect(form.collateralToReceive).toBe(5n * WAD);
@@ -165,9 +168,97 @@ describe('CloseLoanForm', () => {
 			expect(form.closeError).toBe('');
 		});
 
+		// The zapper sells at whatever the pool quotes, and nothing on chain holds
+		// a close to the oracle: 1,224 ETH were quoted for a debt worth 573 of them
+		describe('from collateral, judged on what its sale gives up', () => {
+			// The debt is 10,005 BOLD: at $2,000, `sold` ETH for it
+			const selling = (sold: bigint) => ({
+				flashLoanAmount: sold,
+				boldAmount: 10_010n * WAD,
+				minCollateral: 10n * WAD - sold
+			});
+			async function closeFromCollateral(sold: bigint) {
+				quoteCloseFromCollateral.mockResolvedValue(selling(sold));
+				scope.mode = 'multiply';
+				scope.leverable = true;
+				const form = create();
+				form.confirmed = true;
+				await vi.waitFor(() => expect(form.swap.judged).not.toBeNull());
+				return form;
+			}
+
+			it('starts a close whose sale is near the oracle value with nothing more to accept', async () => {
+				// 5.05 ETH, worth 10,100, for 10,010 BOLD: 0.9% under
+				const form = await closeFromCollateral((505n * WAD) / 100n);
+
+				expect(form.swap.judged).toMatchObject({ level: 'fair', oracleValue: 10_100n * WAD });
+				expect(form.canClose).toBe(true);
+			});
+
+			it('waits for the user to accept a sale that gives up 5% or more', async () => {
+				// 6 ETH, worth 12,000, for 10,010 BOLD: 16.6% under
+				const form = await closeFromCollateral(6n * WAD);
+				expect(form.swap.judged?.level).toBe('severe');
+				expect(form.canClose).toBe(false);
+
+				form.swap.accept(true);
+				expect(form.canClose).toBe(true);
+				const closing = await form.prepare(ACCOUNT);
+				expect(closing?.review).toContainEqual({
+					label: 'Swap vs oracle price',
+					value: '16.58% worse'
+				});
+			});
+
+			it('asks nothing of a close paid from the wallet, which sells nothing', async () => {
+				const form = await closeFromCollateral(6n * WAD);
+
+				form.setRepayFromCollateral(false);
+				flushSync();
+				expect(form.swap.judged).toBeNull();
+				expect(form.canClose).toBe(true);
+			});
+
+			it('refuses, as it is prepared, a sale that has got worse than the one accepted', async () => {
+				const form = await closeFromCollateral(6n * WAD);
+				form.swap.accept(true);
+
+				// The pool was drained before the click: 8 ETH for the same debt, 37% under
+				quoteCloseFromCollateral.mockResolvedValue(selling(8n * WAD));
+				expect(await form.prepare(ACCOUNT)).toBeNull();
+				expect(form.closeError).toContain('The exchange now takes more collateral for the debt');
+			});
+
+			it('refuses, as it is prepared, a sale that turned costly since the page quoted it', async () => {
+				const form = await closeFromCollateral((505n * WAD) / 100n);
+				expect(form.canClose).toBe(true);
+
+				quoteCloseFromCollateral.mockResolvedValue(selling(6n * WAD));
+				expect(await form.prepare(ACCOUNT)).toBeNull();
+				expect(form.closeError).toContain('The exchange now takes more collateral for the debt');
+			});
+
+			it('does not close from collateral without the oracle’s price to judge the sale by', async () => {
+				price.wei = undefined;
+				quoteCloseFromCollateral.mockResolvedValue(selling((505n * WAD) / 100n));
+				scope.mode = 'multiply';
+				scope.leverable = true;
+				const form = create();
+				form.confirmed = true;
+				await vi.waitFor(() => expect(form.quoteState).toBe('idle'));
+				await settle();
+
+				expect(form.swap.judged).toBeNull();
+				expect(form.canClose).toBe(false);
+				expect(await form.prepare(ACCOUNT)).toBeNull();
+				expect(form.closeError).toContain('price could not be read');
+			});
+		});
+
 		it('re-quotes the collateral close, and sends what the quote leaves', async () => {
 			quoteCloseFromCollateral.mockResolvedValue({
 				flashLoanAmount: 4n * WAD,
+				boldAmount: 10_010n * WAD,
 				minCollateral: 6n * WAD
 			});
 			scope.mode = 'multiply';

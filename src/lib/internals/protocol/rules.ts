@@ -158,6 +158,69 @@ export function applySlippage(amount: bigint, slippage: number, increase: boolea
 	return (amount * BigInt(Math.round(factor * 1e18))) / DECIMAL_PRECISION;
 }
 
+// ===== swaps =====
+
+// A leverage swap fills at the exchange's price, not the oracle's, and outside
+// Safety Mode no contract holds it to the oracle: the zapper sells or buys at
+// whatever the pool quotes. So a form judges each quote against the oracle
+// value of the collateral it moves before anything is sent.
+
+/**
+ * From this much given up against the oracle a leverage swap is called out:
+ * 1%, where the reference frontend turns a price impact red
+ * (LEVERAGE_PRICE_IMPACT_HIGH)
+ */
+export const SWAP_LOSS_NOTABLE = DECIMAL_PRECISION / 100n;
+
+/**
+ * From this much the user has to accept it: 5%, what a liquidation takes of
+ * a loan's debt (LIQUIDATION_PENALTY_SP)
+ */
+export const SWAP_LOSS_SEVERE = (5n * DECIMAL_PRECISION) / 100n;
+
+/**
+ * A leverage swap against the oracle: what the collateral it moves is worth at
+ * the oracle price (in BOLD, counted at $1 as the protocol counts it), and the
+ * share of that worth the swap gives up (1e18 is all of it): how far the BOLD
+ * a sale returns falls short of it, or how far the BOLD a purchase pays goes
+ * over it. Negative when the swap does better than the oracle. The pool's
+ * price, its fees and what BOLD trades at all count. Null without a price or
+ * an amount: there is nothing to judge against.
+ */
+export function judgeSwap(swap: {
+	/** Collateral sold for BOLD (a lever down, a close), or bought with it (an open, a lever up) */
+	sells: boolean;
+	collateral: bigint;
+	/** The least BOLD the sale returns, or the most the purchase pays */
+	bold: bigint;
+	/** The oracle's price, 1e18-scaled */
+	price: bigint;
+}): { oracleValue: bigint; loss: bigint; level: 'fair' | 'notable' | 'severe' } | null {
+	const oracleValue = (swap.collateral * swap.price) / DECIMAL_PRECISION;
+	if (oracleValue <= 0n) return null;
+	const givenUp = swap.sells ? oracleValue - swap.bold : swap.bold - oracleValue;
+	const loss = (givenUp * DECIMAL_PRECISION) / oracleValue;
+	return {
+		oracleValue,
+		loss,
+		level: loss >= SWAP_LOSS_SEVERE ? 'severe' : loss >= SWAP_LOSS_NOTABLE ? 'notable' : 'fair'
+	};
+}
+
+/**
+ * Whether selling `sold` of a loan's collateral to repay `repaid` BOLD lowers
+ * its LTV. It does only while the sale returns more BOLD per unit of
+ * collateral than the loan owes per unit, whatever the price: sold for less,
+ * the collateral leaves faster than the debt and the LTV rises.
+ */
+export function saleLowersLtv(
+	loan: { deposit: bigint; debt: bigint },
+	sold: bigint,
+	repaid: bigint
+): boolean {
+	return repaid * loan.deposit > loan.debt * sold;
+}
+
 // ===== ccr =====
 
 // The branch-level collateral rules: what BorrowerOperations refuses when a

@@ -23,7 +23,12 @@ describe('quoteCloseFromCollateral', () => {
 		const quote = await quoteCloseFromCollateral(5000n * E18, 10n * E18, 2);
 
 		expect(assertFlashLoanable).toHaveBeenCalledWith(2, 3n * E18);
-		expect(quote).toEqual({ flashLoanAmount: 3n * E18, minCollateral: 7n * E18 });
+		// The sale buys the debt plus 0.05%, which is what it is judged on
+		expect(quote).toEqual({
+			flashLoanAmount: 3n * E18,
+			boldAmount: (5000n * E18 * 10_005n) / 10_000n,
+			minCollateral: 7n * E18
+		});
 	});
 
 	it('refuses a close Balancer can’t lend for', async () => {

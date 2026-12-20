@@ -375,6 +375,7 @@ describe('loan leverage page', () => {
 				{ label: 'Collateral', value: '10.0000 → 29.0000 ETH' },
 				{ label: 'Debt', value: '10,000.00 → 48,380.00 BOLD' },
 				{ label: 'Price impact', value: '0.60%' },
+				{ label: 'Swap vs oracle price', value: '1.00% worse' },
 				{ label: 'Loan to value', value: '83.4%' },
 				{ label: 'Liquidation price', value: '$1,835.10' }
 			]);
@@ -475,24 +476,150 @@ describe('loan leverage page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
-	// Levering down only lowers the risk the loan carries, so it isn't held
-	// back for the risk it still has: nothing is asked of a loan already there
-	it(
-		'never holds a lever down back for risk, whatever the swap returns',
-		async () => {
-			// 10 ETH against 15,000 BOLD at $2,000 is 4x. To 3x sells 2.5 ETH, and a
-			// swap that returns 2,400 BOLD leaves 12,600 against $15,000: 84%, at risk
-			mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 2400n * E18, priceImpact: 0 });
+	describe('a lever down, judged on what its sale returns', () => {
+		const checkboxes = (target: HTMLElement) => [
+			...target.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')
+		];
 
-			const target = await mountPage(makeTrove({ debt: 15_000n * E18 }));
-			setLeverage(target, '3');
+		// The form sent a lever down at whatever the pool paid and called it a
+		// reduction of risk: on mainnet's rETH branch "Decrease to 1.5x" sold
+		// rETH for 37% of its oracle value and left the loan at a higher LTV
+		it(
+			'refuses one whose sale would leave the loan at a higher LTV than it has',
+			async () => {
+				// 10 ETH against 15,000 BOLD at $2,000 is 4x, 75%. To 3x sells 2.5 ETH,
+				// and a swap that returns 2,400 BOLD leaves 12,600 against $15,000: 84%
+				mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 2400n * E18, priceImpact: 0 });
 
-			await vi.waitFor(() => expect(adjustButton(target).disabled).toBe(false), QUOTE_WAIT);
-			expect(stat(target, 'Debt')).toBe('12,600.00 BOLD');
-			expect(target.textContent).not.toContain('I understand the liquidation risk');
-		},
-		MOUNT_TEST_TIMEOUT
-	);
+				const target = await mountPage(makeTrove({ debt: 15_000n * E18 }));
+				setLeverage(target, '3');
+
+				await vi.waitFor(() => expect(stat(target, 'Debt')).toBe('12,600.00 BOLD'), QUOTE_WAIT);
+				expect(stat(target, 'LTV')).toBe('84.0 %');
+				expect(target.textContent).toContain('This sale would not lower the LTV');
+				expect(target.textContent).not.toContain('This reduces your exposure and liquidation risk');
+				expect(adjustButton(target).disabled).toBe(true);
+				expect(adjustButton(target).textContent).not.toContain('Decrease to');
+				// Nothing to accept: it is refused whatever the user ticks
+				expect(checkboxes(target)).toHaveLength(0);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'says what a sale gives up from 1% of the oracle value, without asking for anything',
+			async () => {
+				// 2x to 1.5x sells 2.5 ETH, worth $5,000, for at least 4,925 BOLD: 1.5% less
+				mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 4925n * E18, priceImpact: 0 });
+
+				const target = await mountPage();
+				setLeverage(target, '1.5');
+
+				await vi.waitFor(() => expect(adjustButton(target).disabled).toBe(false), QUOTE_WAIT);
+				expect(stat(target, 'Swap vs Oracle Price')).toBe('1.50 % worse');
+				const notice = target.textContent!.replace(/\s+/g, ' ');
+				expect(notice).toContain('Sold under the oracle price');
+				expect(notice).toContain(
+					'This swap sells 2.5000 ETH, worth $ 5,000.00 at the oracle price, for at least 4,925.00 BOLD: 1.50 % less, counting BOLD at $1 as the protocol does. A smaller change moves the pool less.'
+				);
+				expect(checkboxes(target)).toHaveLength(0);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'says nothing of a sale within 1% of the oracle value',
+			async () => {
+				mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 4990n * E18, priceImpact: 0 });
+
+				const target = await mountPage();
+				setLeverage(target, '1.5');
+
+				await vi.waitFor(() => expect(adjustButton(target).disabled).toBe(false), QUOTE_WAIT);
+				expect(stat(target, 'Swap vs Oracle Price')).toBe('0.20 % worse');
+				expect(target.textContent).not.toContain('Sold under the oracle price');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'sends one that gives up 5% or more only once the user has accepted it, and names the leverage it lands at',
+			async () => {
+				// 2x to 1.5x sells 2.5 ETH for at least 4,000 BOLD, 20% under $5,000:
+				// 6,000 BOLD against 7.5 ETH is 40%, which is 1.67x, not 1.5x
+				mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 4000n * E18, priceImpact: 0 });
+
+				const target = await mountPage();
+				setLeverage(target, '1.5');
+
+				await vi.waitFor(() => expect(stat(target, 'Debt')).toBe('6,000.00 BOLD'), QUOTE_WAIT);
+				expect(stat(target, 'Leverage')).toBe('1.7 x');
+				expect(stat(target, 'Swap vs Oracle Price')).toBe('20.00 % worse');
+				expect(adjustButton(target).disabled).toBe(true);
+				expect(adjustButton(target).textContent).toContain('Decrease to 1.7x');
+				// The one thing asked is the swap: the LTV falls, so not the risk
+				expect(target.textContent).toContain('I understand what this swap gives up');
+				expect(target.textContent).not.toContain('I understand the liquidation risk');
+
+				checkboxes(target)[0]!.click();
+				await vi.waitFor(() => expect(adjustButton(target).disabled).toBe(false));
+				adjustButton(target).click();
+				await tick();
+
+				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
+					direction: 'down',
+					flashLoanAmount: 25n * 10n ** 17n,
+					minBoldAmount: 4000n * E18
+				});
+				expect(mockStartFlow.mock.calls[0]![1].review).toContainEqual({
+					label: 'Swap vs oracle price',
+					value: '20.00% worse'
+				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// Levering down lowers the risk the loan carries, so it isn't asked about
+		// the risk it still has: nothing is asked of a loan already there
+		it(
+			'asks nothing about the risk a lever down leaves, when it lowers the LTV',
+			async () => {
+				// 10 ETH against 17,000 BOLD is 85%, at risk. To 5.9x sells 1.15 ETH for
+				// at least 2,240 BOLD: 14,760 against $17,700 is 83.4%, still at risk
+				mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 2240n * E18, priceImpact: 0 });
+
+				const target = await mountPage(makeTrove({ debt: 17_000n * E18 }));
+				setLeverage(target, '5.9');
+
+				await vi.waitFor(() => expect(stat(target, 'Debt')).toBe('14,760.00 BOLD'), QUOTE_WAIT);
+				expect(stat(target, 'LTV')).toBe('83.4 %');
+				expect(target.textContent).not.toContain('I understand the liquidation risk');
+				expect(adjustButton(target).disabled).toBe(false);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// BorrowerOperations refuses any adjustment that ends under MCR
+		// (ICRBelowMCR), a repayment included, and the form let it reach the wallet
+		it(
+			'refuses one that still ends past liquidation, though it lowers the LTV',
+			async () => {
+				// 10 ETH against 19,000 BOLD is 95%. To 5x sells 7.5 ETH for at least
+				// 14,400 BOLD: 4,600 against $5,000 is 92%, over the 90.9% limit
+				mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 14_400n * E18, priceImpact: 0 });
+
+				const target = await mountPage(makeTrove({ debt: 19_000n * E18 }));
+				setLeverage(target, '5');
+
+				await vi.waitFor(() => expect(stat(target, 'Debt')).toBe('4,600.00 BOLD'), QUOTE_WAIT);
+				expect(stat(target, 'LTV')).toBe('92.0 %');
+				expect(target.textContent).toContain('Liquidation Risk');
+				expect(target.textContent).not.toContain('This sale would not lower the LTV');
+				expect(adjustButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 
 	// The page took the subgraph's mightBeLeveraged flag as the rule, and 23
 	// of 40 recent loans without it had the zapper as receiver
@@ -686,14 +813,27 @@ describe('loan leverage page', () => {
 			return target;
 		};
 
+		// 15,500 BOLD for 5 ETH is 55% over their $10,000, so the swap is
+		// accepted too: each of the two is asked, and neither stands for the other
 		it(
-			'can be opened by acknowledging an at-risk result',
+			'can be opened by acknowledging an at-risk result and accepting what the swap gives up',
 			async () => {
 				// 85%: over the 83.3% line, under the 90.9% one
 				const target = await levered(makeTrove(), 15_500n);
+				expect(target.textContent).toContain('Bought over the oracle price');
+				const [swap, risk] = [
+					...target.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')
+				];
+
+				swap!.click();
+				await tick();
+				expect(adjustButton(target).disabled).toBe(true);
+				swap!.click();
+				risk!.click();
+				await tick();
 				expect(adjustButton(target).disabled).toBe(true);
 
-				target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+				swap!.click();
 				await vi.waitFor(() => expect(adjustButton(target).disabled).toBe(false));
 			},
 			MOUNT_TEST_TIMEOUT

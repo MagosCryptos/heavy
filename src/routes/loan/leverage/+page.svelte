@@ -1,6 +1,15 @@
 <script lang="ts">
-	import { RiskAcknowledgment, LiquidationPriceInput } from '#lib/components/forms/index.js';
-	import { Amount, RiskBadge, ValueUpdate } from '#lib/components/display/index.js';
+	import {
+		RiskAcknowledgment,
+		LiquidationPriceInput,
+		SwapLossNotice
+	} from '#lib/components/forms/index.js';
+	import {
+		Amount,
+		RiskBadge,
+		SwapAgainstOracle,
+		ValueUpdate
+	} from '#lib/components/display/index.js';
 	import { Button, Slider, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { wallet } from '#lib/state/index.js';
@@ -112,6 +121,18 @@
 					Increasing leverage will borrow more BOLD and buy additional collateral. This increases
 					your exposure and liquidation risk.
 				</Alert>
+			{:else if form.raisesLtv && form.currentQuote}
+				<Alert variant="error" title="This sale would not lower the LTV">
+					The exchange would pay at least
+					<Amount value={form.currentQuote.boldAmount} decimals={2} suffix=" BOLD" /> for
+					<Amount
+						value={form.currentQuote.flashLoanAmount}
+						decimals={4}
+						suffix={' ' + form.loan.collateralSymbol}
+					/>, less than the debt that collateral backs now, so the loan would end with less
+					collateral and a higher LTV than it has. Choose a smaller change, or repay BOLD on the
+					Update Loan tab.
+				</Alert>
 			{:else}
 				<Alert variant="info" title="Leverage Decrease">
 					Decreasing leverage will sell some collateral to repay BOLD debt. This reduces your
@@ -132,7 +153,7 @@
 						<Amount value={form.currentLeverage} decimals={1} suffix="x" />
 					{/snippet}
 					{#snippet after()}
-						<Amount value={form.targetLeverage} decimals={1} suffix="x" />
+						<Amount value={form.projectedLeverage} decimals={1} suffix="x" />
 					{/snippet}
 				</ValueUpdate>
 				<ValueUpdate label="Collateral">
@@ -205,6 +226,14 @@
 						/>
 					{/snippet}
 				</ValueUpdate>
+				<ValueUpdate
+					label="Swap vs Oracle Price"
+					title="What the swap gives up against the collateral's value at the oracle price: the pool's price, its fees and what BOLD trades at all count"
+				>
+					{#snippet after()}
+						<SwapAgainstOracle loss={form.swap.judged?.loss} />
+					{/snippet}
+				</ValueUpdate>
 			</div>
 		</div>
 	{/if}
@@ -228,6 +257,15 @@
 			The swap couldn't be quoted, so the change can't be made yet. The quote is retried every 12
 			seconds.
 		</Alert>
+	{/if}
+
+	<!-- What the swap gives up against the oracle, once it is worth saying -->
+	{#if form.showsSwapLoss}
+		<SwapLossNotice
+			check={form.swap}
+			symbol={form.loan.collateralSymbol}
+			advice="A smaller change moves the pool less."
+		/>
 	{/if}
 
 	<!-- Liquidation-risk acknowledgment gate -->
@@ -265,12 +303,12 @@
 				Processing...
 			{:else if form.hasSignificantChange && form.quote.loading && !form.currentQuote}
 				Quoting...
-			{:else if !form.hasSignificantChange}
+			{:else if !form.hasSignificantChange || form.raisesLtv}
 				Adjust Leverage
 			{:else if form.isIncreasing}
-				Increase to {form.targetLeverage.toFixed(1)}x
+				Increase to {(form.projectedLeverage ?? form.targetLeverage).toFixed(1)}x
 			{:else}
-				Decrease to {form.targetLeverage.toFixed(1)}x
+				Decrease to {(form.projectedLeverage ?? form.targetLeverage).toFixed(1)}x
 			{/if}
 		</Button>
 	{/if}

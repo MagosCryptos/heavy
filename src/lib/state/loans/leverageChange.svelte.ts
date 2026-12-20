@@ -5,8 +5,9 @@
 // through one is shown.
 
 import { maxUint256 } from 'viem';
-import { prices, wallet } from '#lib/state/index.js';
-import type { Address, CollateralSymbol } from '#lib/types/index.js';
+import { saleLowersLtv } from '#lib/internals/protocol/rules.js';
+import { wallet } from '#lib/state/index.js';
+import type { Address } from '#lib/types/index.js';
 import type { TxReviewItem, UpdateLeverageRequest } from '#lib/state/transactions/index.js';
 import { toFloat } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
@@ -22,6 +23,7 @@ import {
 	meetsMinDebt,
 	riskAllowsSubmit
 } from './positionChecks.js';
+import { SwapCheck } from './swapCheck.svelte.js';
 import { valueOfPredictedUpfrontFee } from './upfrontFee.svelte.js';
 
 const E18 = 10n ** 18n;
@@ -38,13 +40,9 @@ export class LeverageChangeForm extends LoanTab {
 	readonly #collateralPrice = $derived(this.collateralPrice ?? 0);
 
 	// The position in wei, from the trove itself rather than the display
-	// floats, and the oracle's price as it was read (18 decimals, not rebuilt
-	// from the display float), to size the flash loan
+	// floats; the flash loan is sized from it and the oracle's price as read
 	readonly collWei = $derived(this.trove?.deposit ?? 0n);
 	readonly debtWei = $derived(this.trove?.debt ?? 0n);
-	readonly #priceWei = $derived(
-		prices.getRawPrice(this.loan.collateralSymbol as CollateralSymbol) ?? null
-	);
 
 	// Current position values
 	readonly currentLeverage = $derived(
@@ -67,7 +65,7 @@ export class LeverageChangeForm extends LoanTab {
 	// collateral is leverage × equity / price. The slider moves in 0.1 steps,
 	// which scale to bigint exactly through tenths.
 	readonly #flashLoanAmount = $derived.by(() => {
-		const priceWei = this.#priceWei;
+		const priceWei = this.collateralPriceWei;
 		if (priceWei === null || priceWei === 0n) return 0n;
 		const equity = (this.collWei * priceWei) / E18 - this.debtWei;
 		if (equity <= 0n) return 0n;
@@ -137,7 +135,7 @@ export class LeverageChangeForm extends LoanTab {
 				? this.debtWei + q.boldAmount + (this.#upfrontFee.current ?? 0n)
 				: this.debtWei - q.boldAmount;
 		}
-		const priceWei = this.#priceWei;
+		const priceWei = this.collateralPriceWei;
 		if (priceWei === null) return this.debtWei;
 		const value = (this.#flashLoanAmount * priceWei) / E18;
 		return this.isIncreasing ? this.debtWei + value : this.debtWei - value;
@@ -174,6 +172,16 @@ export class LeverageChangeForm extends LoanTab {
 	readonly projectedDebtValue = $derived(
 		this.hitsMinDebtFloor ? MIN_DEBT_BOLD : this.#rawProjectedDebtWei
 	);
+	/**
+	 * The leverage the change lands at: the quote's, which is the slider's
+	 * target only when the swap fills at the oracle price. Null when it can't
+	 * be told.
+	 */
+	readonly projectedLeverage = $derived.by(() => {
+		if (!this.hasPrice || this.#projectedDeposit <= 0) return null;
+		const leverage = leverageOf(this.#projectedDeposit, this.#projectedDebt, this.#collateralPrice);
+		return Number.isFinite(leverage) ? leverage : null;
+	});
 
 	// Where the position stands now, for the before side of the preview
 	readonly currentLtv = $derived(
@@ -190,10 +198,50 @@ export class LeverageChangeForm extends LoanTab {
 		})
 	);
 
+	// What the swap gives up against the oracle, in either direction: the
+	// zapper swaps at whatever the pool quotes, so the form judges the quote
+	readonly swap = new SwapCheck(() => {
+		const q = this.currentQuote;
+		return q === null
+			? null
+			: {
+					sells: q.direction === 'down',
+					collateral: q.flashLoanAmount,
+					bold: q.boldAmount,
+					price: this.collateralPriceWei
+				};
+	});
+
+	/**
+	 * A lever down whose sale returns too little to lower the LTV: it would
+	 * leave the loan with less collateral and at more risk than it has, which
+	 * is no lever down, so it is refused
+	 */
+	readonly raisesLtv = $derived.by(() => {
+		const q = this.currentQuote;
+		return (
+			q !== null &&
+			q.direction === 'down' &&
+			!saleLowersLtv({ deposit: this.collWei, debt: this.debtWei }, q.flashLoanAmount, q.boldAmount)
+		);
+	});
+
 	// Levering up asks for the same acknowledgment as opening at that risk,
-	// and is blocked past the liquidation threshold. Levering down only
-	// lowers the risk, so it is never held back for it.
-	readonly status = $derived(this.isIncreasing ? this.projected.status : null);
+	// and is blocked past the liquidation threshold. A lever down that is sent
+	// lowers the LTV (`raisesLtv`), so it is not asked about the risk it
+	// leaves; one that still ends past liquidation is refused, as the contract
+	// refuses it (ICRBelowMCR).
+	readonly status = $derived(
+		this.isIncreasing || isPastLiquidation(this.projected.status) ? this.projected.status : null
+	);
+	/**
+	 * Whether what the swap gives up is said, and accepted where it has to be:
+	 * not for a change refused for where it would leave the loan, which has
+	 * nothing to accept
+	 */
+	readonly showsSwapLoss = $derived(
+		this.hasSignificantChange && !this.raisesLtv && !isPastLiquidation(this.status)
+	);
 
 	// A trove in a batch is held to MCR + BCR after any adjustment, in either
 	// direction. The slider's maximum already stops at or under it (the 91.67%
@@ -247,6 +295,8 @@ export class LeverageChangeForm extends LoanTab {
 			this.targetLeverage >= 1 &&
 			this.targetLeverage <= this.maxLeverage &&
 			riskAllowsSubmit(this.status, this.acknowledged) &&
+			this.swap.allowsSubmit &&
+			!this.raisesLtv &&
 			!this.belowBatchFloor &&
 			this.ccrBlock === null
 	);
@@ -283,6 +333,7 @@ export class LeverageChangeForm extends LoanTab {
 	reset() {
 		this.#userAdjusted = false;
 		this.acknowledged = false;
+		this.swap.reset();
 	}
 
 	/**
@@ -334,6 +385,7 @@ export class LeverageChangeForm extends LoanTab {
 					value: `${formatNumber(this.loan.debtAmount)} → ${formatNumber(this.#projectedDebt)} BOLD`
 				},
 				{ label: 'Price impact', value: `${formatNumber(q.priceImpact * 100)}%` },
+				{ label: 'Swap vs oracle price', value: this.swap.inWords ?? '—' },
 				{ label: 'Loan to value', value: `${formatNumber(this.projectedLtv * 100, 1)}%` },
 				{
 					label: 'Liquidation price',

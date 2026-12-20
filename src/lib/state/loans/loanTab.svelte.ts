@@ -36,6 +36,13 @@ export class LoanTab {
 		prices.getPrice(this.loan.collateralSymbol as CollateralSymbol) ?? null
 	);
 	readonly hasPrice = $derived(this.collateralPrice !== null);
+	/**
+	 * The oracle's price as it was read (18 decimals, not rebuilt from the
+	 * display float): what sizes a flash loan and judges a swap
+	 */
+	readonly collateralPriceWei = $derived(
+		prices.getRawPrice(this.loan.collateralSymbol as CollateralSymbol) ?? null
+	);
 
 	// A redemption that took the debt under the minimum leaves the trove zombie:
 	// the protocol treats it as inactive and rejects adjustments until the debt

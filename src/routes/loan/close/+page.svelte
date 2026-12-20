@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { Amount, TokenAmount } from '#lib/components/display/index.js';
+	import { Amount, SwapAgainstOracle, TokenAmount } from '#lib/components/display/index.js';
+	import { SwapLossNotice } from '#lib/components/forms/index.js';
 	import { Button, Checkbox, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { wallet } from '#lib/state/index.js';
@@ -76,6 +77,35 @@
 				<span><Amount value={form.totalDebt} decimals={2} suffix=" BOLD" /></span>
 			</div>
 		</div>
+
+		{#if form.swap.judged}
+			<!-- What repaying from the collateral sells, and how that sale stands against the oracle -->
+			<div class="breakdown">
+				<h4 class="breakdown-title">Sale That Repays It</h4>
+				<div class="breakdown-item">
+					<span>Collateral Sold</span>
+					<span>
+						<Amount
+							value={form.swap.judged.collateral}
+							decimals={4}
+							suffix={' ' + form.loan.collateralSymbol}
+						/>
+					</span>
+				</div>
+				<div class="breakdown-item">
+					<span>Its Value at the Oracle Price</span>
+					<span><Amount value={form.swap.judged.oracleValue} prefix="$" decimals={2} /></span>
+				</div>
+				<div class="breakdown-item">
+					<span
+						title="What the sale gives up against the collateral's value at the oracle price: the pool's price, its fees and what BOLD trades at all count"
+					>
+						Swap vs Oracle Price
+					</span>
+					<span><SwapAgainstOracle loss={form.swap.judged.loss} /></span>
+				</div>
+			</div>
+		{/if}
 	</div>
 
 	<!-- Repay method -->
@@ -119,6 +149,21 @@
 			</Alert>
 		{/if}
 	{/if}
+
+	{#if form.saleUnjudged}
+		<Alert variant="warning" title="Price Unavailable">
+			The collateral's price could not be read, so the sale that repays the debt can't be checked
+			against it. Closing from collateral is disabled until it is available; repaying with BOLD from
+			your wallet needs no price (uncheck the option above).
+		</Alert>
+	{/if}
+
+	<!-- What the sale gives up against the oracle, once it is worth saying -->
+	<SwapLossNotice
+		check={form.swap}
+		symbol={form.loan.collateralSymbol}
+		advice="Repaying with BOLD from your wallet avoids the swap (uncheck the option above)."
+	/>
 
 	{#if form.boldShort && form.boldNeeded !== null && form.boldBalance !== null}
 		<Alert variant="error" title="Insufficient BOLD balance">
