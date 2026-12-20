@@ -111,11 +111,14 @@
 	<!-- Repay method -->
 	{#if form.hasTrove}
 		<div class="repay-method">
-			<Checkbox
-				checked={form.repayFromCollateral}
-				label="Repay from collateral (no BOLD needed)"
-				onchange={(v) => form.setRepayFromCollateral(v)}
-			/>
+			<!-- Only a loan the leverage zapper receives can be closed from its collateral -->
+			{#if form.leverable === true}
+				<Checkbox
+					checked={form.repayFromCollateral}
+					label="Repay from collateral (no BOLD needed)"
+					onchange={(v) => form.setRepayFromCollateral(v)}
+				/>
+			{/if}
 			<p class="repay-hint">
 				{#if form.repayFromCollateral}
 					Part of your collateral is swapped to BOLD to clear the debt; the rest is returned to you.
@@ -123,13 +126,33 @@
 				{:else}
 					The full debt is repaid from the BOLD in your wallet.
 				{/if}
+				{#if form.leverable === false}
+					This loan can't be closed from its collateral: that goes through the app's leverage
+					zapper, which can only act on loans a zapper opened, and this one was opened another way.
+				{/if}
 			</p>
 		</div>
 
+		{#if form.leverable === null && loanContext.leverableFailed}
+			<Alert variant="warning" title="Couldn't check this loan">
+				Couldn't check whether this loan can be closed from its collateral. Until that is known, it
+				is closed with BOLD from your wallet.
+				<Button variant="secondary" size="sm" onclick={() => loanContext.retryLeverable()}>
+					Retry
+				</Button>
+			</Alert>
+		{/if}
+
 		{#if form.repayFromCollateral && form.quoteState === 'unviable'}
 			<Alert variant="error" title="Cannot Close From Collateral">
-				The debt is worth more than the collateral, so it cannot be repaid by swapping collateral.
+				At the exchange's price now, repaying the debt would take more
+				{form.loan.collateralSymbol} than this loan holds, so it cannot be repaid by swapping collateral.
 				Repay with BOLD from your wallet instead (uncheck the option above).
+			</Alert>
+		{:else if form.repayFromCollateral && form.quoteState === 'noLiquidity'}
+			<Alert variant="error" title="Not enough liquidity">
+				The exchange can't fill the swap that would repay this debt from the collateral. Repay with
+				BOLD from your wallet instead (uncheck the option above).
 			</Alert>
 		{:else if form.repayFromCollateral && form.flashLoanLimit !== null}
 			<Alert variant="error" title="Too much to flash-loan">
@@ -169,7 +192,8 @@
 		<Alert variant="error" title="Insufficient BOLD balance">
 			Closing repays the whole debt, and interest adds to it until the transaction lands, so keep
 			0.1% more than the debt: {formatNumber(toFloat(form.boldNeeded))} BOLD. Your wallet holds
-			{formatNumber(toFloat(form.boldBalance))} BOLD. Or repay from collateral instead.
+			{formatNumber(toFloat(form.boldBalance))} BOLD.
+			{#if form.leverable === true}Or repay from collateral instead.{/if}
 		</Alert>
 	{/if}
 

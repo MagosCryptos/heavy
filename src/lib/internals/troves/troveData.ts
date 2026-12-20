@@ -200,5 +200,8 @@ export async function isZapperTroveReceiver(
 export const NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE =
 	"this loan wasn't opened through the app's zapper, so leverage changes aren't available for it. Use Update Loan to change it directly";
 
+export const NOT_ZAPPER_RECEIVER_CLOSE_MESSAGE =
+	"this loan wasn't opened through the app's zapper, so it can't be closed from its collateral. Repay with BOLD from your wallet instead";
+
 export const NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE =
 	"this loan wasn't opened through the app's ETH zapper, so adding ETH and borrowing can't happen in one transaction. Add the ETH first, then borrow in a second change";

@@ -114,6 +114,8 @@ describe('zapper receiver checks', () => {
 		const cases = [
 			{
 				name: 'lever up',
+				refusal:
+					"this loan wasn't opened through the app's zapper, so leverage changes aren't available for it. Use Update Loan to change it directly",
 				run: async (branchId: 0 | 1 | 2) => {
 					const { getUpdateLeverageSteps } = await import('#lib/internals/recipes/leverage.js');
 					return getUpdateLeverageSteps({
@@ -127,8 +129,12 @@ describe('zapper receiver checks', () => {
 					});
 				}
 			},
+			// A close is no leverage change, and Update Loan can't close a loan:
+			// the refusal spoke of both
 			{
 				name: 'close from collateral',
+				refusal:
+					"this loan wasn't opened through the app's zapper, so it can't be closed from its collateral. Repay with BOLD from your wallet instead",
 				run: async (branchId: 0 | 1 | 2) => {
 					const { getCloseLeverageSteps } = await import('#lib/internals/recipes/leverage.js');
 					return getCloseLeverageSteps({
@@ -142,13 +148,20 @@ describe('zapper receiver checks', () => {
 			}
 		];
 
-		for (const { name, run } of cases) {
-			it(`${name} is refused for a trove the zapper is not the receiver of`, async () => {
+		for (const { name, refusal, run } of cases) {
+			it(`${name} is refused, in its own words, for a trove the zapper is not the receiver of`, async () => {
 				stubReads(ZERO);
-				const { NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE } =
-					await import('#lib/internals/troves/troveData.js');
+				const { describeFlowStartError } = await import('#lib/internals/recipes/startError.js');
 
-				await expect(run(1)).rejects.toThrow(NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE);
+				const failure = await run(1).then(
+					() => null,
+					(error: unknown) => error
+				);
+				expect(failure).toEqual(new Error(refusal));
+				// Shown as the sentence it is, not wrapped in "Could not prepare"
+				expect(describeFlowStartError(failure)).toBe(
+					`${refusal[0]!.toUpperCase()}${refusal.slice(1)}.`
+				);
 			});
 
 			it(`${name} builds its steps when the branch zapper is the receiver`, async () => {
@@ -158,17 +171,5 @@ describe('zapper receiver checks', () => {
 				expect(steps.length).toBeGreaterThan(0);
 			});
 		}
-	});
-
-	describe('describeFlowStartError', () => {
-		it('shows a receiver refusal as a sentence of its own', async () => {
-			const { describeFlowStartError } = await import('#lib/internals/recipes/startError.js');
-			const { NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE } =
-				await import('#lib/internals/troves/troveData.js');
-
-			expect(describeFlowStartError(new Error(NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE))).toBe(
-				"This loan wasn't opened through the app's zapper, so leverage changes aren't available for it. Use Update Loan to change it directly."
-			);
-		});
 	});
 });

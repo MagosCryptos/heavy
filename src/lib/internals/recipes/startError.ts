@@ -14,6 +14,7 @@
 import {
 	TROVE_NOT_OWNED_MESSAGE,
 	NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE,
+	NOT_ZAPPER_RECEIVER_CLOSE_MESSAGE,
 	NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE
 } from '#lib/internals/troves/troveData.js';
 import { describeTxError } from './errors.js';
@@ -40,6 +41,7 @@ export function describeFlowStartError(error: unknown): string {
 	// Refusals that already explain themselves and what to do instead
 	if (
 		error.message === NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE ||
+		error.message === NOT_ZAPPER_RECEIVER_CLOSE_MESSAGE ||
 		error.message === NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE
 	) {
 		return `${error.message[0]!.toUpperCase()}${error.message.slice(1)}.`;

@@ -5,6 +5,7 @@
 // $deriveds are then the page's, and a value read through one is shown.
 
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
+import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 import { closeBoldNeeded, judgeSwap } from '#lib/internals/protocol/rules.js';
 import { shutdown, wallet } from '#lib/state/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
@@ -81,16 +82,21 @@ export class CloseLoanForm extends LoanTab {
 	// path (which pulls BOLD from the wallet) is unusable for it. Offer a
 	// "repay from collateral" close that flash-loans collateral, swaps it to
 	// BOLD to clear the debt, and returns the rest — defaulting on for a loan
-	// shown as a multiply position, as the reference frontend does, when the
-	// zapper can act on it.
-	readonly #isMultiply = $derived(this.loanMode === 'multiply' && this.leverable === true);
+	// shown as a multiply position, as the reference frontend does. Only a
+	// loan the leverage zapper receives can be closed that way
+	// (`closeTroveFromCollateral` requires it), so for any other the page
+	// offers no such choice, and nothing ticked before that was known stands:
+	// the page quoted, enabled its button, and the recipe then refused.
 	#repayOverride = $state<boolean | null>(null);
-	readonly repayFromCollateral = $derived(this.#repayOverride ?? this.#isMultiply);
+	readonly repayFromCollateral = $derived(
+		this.leverable === true && (this.#repayOverride ?? this.loanMode === 'multiply')
+	);
 
 	// Live quote for the collateral-repay path: the collateral to flash-loan
 	// (ExchangeHelpersV2 quote for debt + slippage) and the collateral left for
-	// the user (entireColl − flashLoan). 'unviable' means the debt is worth
-	// more collateral than the trove holds, so it cannot be closed this way.
+	// the user (entireColl − flashLoan). 'unviable' means the exchange asks
+	// more collateral for the debt than the trove holds, so it cannot be
+	// closed this way: a thin pool does that to a healthy loan too.
 	// It takes the debt as read when it is quoted: interest moves the debt at
 	// every block, which as an input would start the quote over each time, so
 	// it is quoted again once a block instead, keeping the last until then.
@@ -122,11 +128,13 @@ export class CloseLoanForm extends LoanTab {
 			? 'loading'
 			: this.flashLoanLimit !== null
 				? 'flashLoanTooLarge'
-				: this.#quote.error
-					? 'error'
-					: this.#quote.current === 'unviable'
-						? 'unviable'
-						: 'idle'
+				: this.#quote.error instanceof InsufficientLiquidityError
+					? 'noLiquidity'
+					: this.#quote.error
+						? 'error'
+						: this.#quote.current === 'unviable'
+							? 'unviable'
+							: 'idle'
 	);
 
 	// What that sale gives up against the oracle: the zapper sells at whatever
@@ -259,7 +267,7 @@ export class CloseLoanForm extends LoanTab {
 			const requote = await this.#quote.freshValue();
 			if (requote === 'unviable') {
 				this.closeError =
-					'This position cannot be closed from its collateral — the debt is worth more than the collateral. Repay with BOLD instead.';
+					'This loan cannot be closed from its collateral: at the exchange’s price now, repaying the debt would take more collateral than the loan holds. Repay with BOLD from your wallet instead.';
 				return null;
 			}
 			const { flashLoanAmount } = requote;

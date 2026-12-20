@@ -240,13 +240,83 @@ describe('close loan tab', () => {
 			});
 			expect(repayToggle(flaggedLoan).checked).toBe(false);
 			cleanup?.();
-
-			// The zapper can't close it from collateral
-			const notLeverable = await mountPage(makeTrove(), { mode: 'multiply', leverable: false });
-			expect(repayToggle(notLeverable).checked).toBe(false);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+
+	// Only a loan the leverage zapper receives can be closed from its
+	// collateral. The page offered it for every loan, quoted it and enabled the
+	// button; the recipe then refused in words about leverage changes
+	describe('a loan the zapper cannot close from its collateral', () => {
+		const fromCollateralBox = (target: HTMLElement) =>
+			[...target.querySelectorAll('label')].find((el) =>
+				el.textContent?.includes('Repay from collateral')
+			);
+
+		it(
+			'is offered no close from collateral, and told why',
+			async () => {
+				const target = await mountPage(makeTrove(), { mode: 'multiply', leverable: false });
+				await tick();
+
+				expect(fromCollateralBox(target)).toBeUndefined();
+				expect(target.textContent!.replace(/\s+/g, ' ')).toContain(
+					"The full debt is repaid from the BOLD in your wallet. This loan can't be closed from its collateral: that goes through the app's leverage zapper, which can only act on loans a zapper opened, and this one was opened another way."
+				);
+				expect(mockQuoteExactOutput).not.toHaveBeenCalled();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'is not pointed to it when the wallet is short of BOLD',
+			async () => {
+				boldBalance = 0n;
+				const target = await mountPage(makeTrove(), { leverable: false });
+
+				await vi.waitFor(() => expect(target.textContent).toContain('Insufficient BOLD balance'));
+				expect(target.textContent).not.toContain('Or repay from collateral instead');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'is pointed to it when the zapper can',
+			async () => {
+				boldBalance = 0n;
+				const target = await mountPage();
+
+				await vi.waitFor(() => expect(target.textContent).toContain('Insufficient BOLD balance'));
+				expect(target.textContent).toContain('Or repay from collateral instead');
+				expect(fromCollateralBox(target)).toBeDefined();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'is not offered it while the check is unknown, and a failed check says so with a Retry',
+			async () => {
+				const retryLeverable = vi.fn();
+				const target = await mountPage(makeTrove(), {
+					mode: 'multiply',
+					leverable: null,
+					leverableFailed: true,
+					retryLeverable
+				});
+				await tick();
+
+				expect(fromCollateralBox(target)).toBeUndefined();
+				expect(target.textContent!.replace(/\s+/g, ' ')).toContain(
+					"Couldn't check whether this loan can be closed from its collateral."
+				);
+				[...target.querySelectorAll('button')]
+					.find((el) => el.textContent?.trim() === 'Retry')!
+					.click();
+				expect(retryLeverable).toHaveBeenCalledTimes(1);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 
 	// With repay-from-collateral the figure is what's left after the swap, which
 	// only a quote says. It showed the whole deposit while the quote loaded,
@@ -289,8 +359,11 @@ describe('close loan tab', () => {
 			MOUNT_TEST_TIMEOUT
 		);
 
+		// A thin pool asks that of a healthy loan too (979 ETH against 894,643
+		// BOLD was quoted 1,224 ETH): the page said the debt was worth more than
+		// the collateral, which the pool's price doesn't say
 		it(
-			'shows — when the debt is worth more than the collateral',
+			'shows — when the exchange asks more collateral for the debt than the loan holds, and says that',
 			async () => {
 				mockQuoteExactOutput.mockResolvedValue(10n * WAD);
 				const target = await mountPage(makeTrove(), { mode: 'multiply' });
@@ -299,6 +372,32 @@ describe('close loan tab', () => {
 				);
 
 				expect(received(target)).toContain('—');
+				expect(target.textContent!.replace(/\s+/g, ' ')).toContain(
+					"At the exchange's price now, repaying the debt would take more WSTETH than this loan holds"
+				);
+				expect(target.textContent).not.toContain('worth more than the collateral');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// The exchange can't fill the swap: the page said the quote was
+		// unavailable "until the quote is available", for a pool that stays dry
+		it(
+			'says there is not enough liquidity when the exchange can’t fill the swap, and what to do',
+			async () => {
+				vi.spyOn(console, 'error').mockImplementation(() => {});
+				const { InsufficientLiquidityError } = await import('#lib/internals/leverage/quotes.js');
+				mockQuoteExactOutput.mockRejectedValue(new InsufficientLiquidityError());
+				const target = await mountPage(makeTrove(), { mode: 'multiply' });
+				await vi.waitFor(() => expect(target.textContent).toContain('Not enough liquidity'));
+
+				expect(target.textContent!.replace(/\s+/g, ' ')).toContain(
+					"The exchange can't fill the swap that would repay this debt from the collateral. Repay with BOLD from your wallet instead (uncheck the option above)."
+				);
+				expect(target.textContent).not.toContain('Quote Unavailable');
+				expect(received(target)).toContain('—');
+				await confirm(target);
+				expect(closeButton(target).disabled).toBe(true);
 			},
 			MOUNT_TEST_TIMEOUT
 		);
@@ -633,7 +732,7 @@ describe('close loan tab', () => {
 
 			await vi.waitFor(() =>
 				expect(target.textContent).toContain(
-					'This position cannot be closed from its collateral — the debt is worth more than the collateral. Repay with BOLD instead.'
+					'This loan cannot be closed from its collateral: at the exchange’s price now, repaying the debt would take more collateral than the loan holds. Repay with BOLD from your wallet instead.'
 				)
 			);
 			expect(target.textContent).not.toContain('Could not prepare');

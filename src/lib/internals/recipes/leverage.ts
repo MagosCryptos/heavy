@@ -9,7 +9,10 @@ import { approvalSteps } from './approvals.js';
 import { getLeverageZapper, isLeverageZapperReceiver } from '#lib/internals/troves/zapper.js';
 import { withOwnerIndexRetry } from './retry.js';
 import { findFreeOwnerIndex } from '#lib/internals/troves/ownerIndex.js';
-import { NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE } from '#lib/internals/troves/troveData.js';
+import {
+	NOT_ZAPPER_RECEIVER_CLOSE_MESSAGE,
+	NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE
+} from '#lib/internals/troves/troveData.js';
 import { ETH_GAS_COMPENSATION } from '#lib/internals/protocol/rules.js';
 import { defineRecipe } from './defineRecipe.js';
 import type {
@@ -26,11 +29,16 @@ import {
 } from '#lib/web3state/index.js';
 import { loanLink } from './links.js';
 
-/** Refuse before building steps rather than let the transaction revert */
-async function assertZapperIsReceiver(branchId: BranchId, troveId: bigint): Promise<void> {
-	if (!(await isLeverageZapperReceiver(branchId, troveId))) {
-		throw new Error(NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE);
-	}
+/**
+ * Refuse before building steps rather than let the transaction revert, in the
+ * words of the action refused: a close is no leverage change
+ */
+async function assertZapperIsReceiver(
+	branchId: BranchId,
+	troveId: bigint,
+	refusal: string
+): Promise<void> {
+	if (!(await isLeverageZapperReceiver(branchId, troveId))) throw new Error(refusal);
 }
 
 // ============================================
@@ -153,7 +161,11 @@ export const openLeverageRecipe = defineRecipe<OpenLeverageRequest>({
 export async function getUpdateLeverageSteps(
 	request: UpdateLeverageRequest
 ): Promise<Web3FlowStepOptions[]> {
-	await assertZapperIsReceiver(request.branchId, BigInt(request.troveId));
+	await assertZapperIsReceiver(
+		request.branchId,
+		BigInt(request.troveId),
+		NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE
+	);
 
 	const steps: Web3FlowStepOptions[] = [];
 
@@ -245,7 +257,11 @@ export const updateLeverageRecipe = defineRecipe<UpdateLeverageRequest>({
 export async function getCloseLeverageSteps(
 	request: CloseLeverageRequest
 ): Promise<Web3FlowStepOptions[]> {
-	await assertZapperIsReceiver(request.branchId, BigInt(request.troveId));
+	await assertZapperIsReceiver(
+		request.branchId,
+		BigInt(request.troveId),
+		NOT_ZAPPER_RECEIVER_CLOSE_MESSAGE
+	);
 
 	return [
 		{

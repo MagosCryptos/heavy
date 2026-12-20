@@ -104,7 +104,45 @@ describe('CloseLoanForm', () => {
 			expect(form.collateralToReceive).toBe(10n * WAD);
 		});
 
-		it('is refused when the debt is worth more than the collateral', async () => {
+		// Only a loan the leverage zapper receives can be closed that way: the
+		// form quoted and enabled the close for any loan, and the recipe refused
+		it.each([false, null])(
+			'is not on offer while the zapper is %s for the loan, whatever was ticked',
+			async (leverable) => {
+				scope.mode = 'multiply';
+				scope.leverable = leverable;
+				const form = create();
+				form.setRepayFromCollateral(true);
+				form.confirmed = true;
+				flushSync();
+				await settle();
+
+				expect(form.repayFromCollateral).toBe(false);
+				expect(quoteCloseFromCollateral).not.toHaveBeenCalled();
+				// Paid from the wallet, which holds the debt
+				expect(form.canClose).toBe(true);
+
+				// The tick stands once the zapper is known to be able to
+				quoteCloseFromCollateral.mockReturnValue(new Promise(() => {}));
+				scope.leverable = true;
+				flushSync();
+				expect(form.repayFromCollateral).toBe(true);
+			}
+		);
+
+		it('is refused when the exchange can’t fill the swap, as a lack of liquidity', async () => {
+			const { InsufficientLiquidityError } = await import('#lib/internals/leverage/quotes.js');
+			quoteCloseFromCollateral.mockRejectedValue(new InsufficientLiquidityError());
+			scope.mode = 'multiply';
+			scope.leverable = true;
+			const form = create();
+			form.confirmed = true;
+			await vi.waitFor(() => expect(form.quoteState).toBe('noLiquidity'));
+
+			expect(form.canClose).toBe(false);
+		});
+
+		it('is refused when the exchange asks more collateral for the debt than the loan holds', async () => {
 			quoteCloseFromCollateral.mockResolvedValue('unviable');
 			scope.mode = 'multiply';
 			scope.leverable = true;
