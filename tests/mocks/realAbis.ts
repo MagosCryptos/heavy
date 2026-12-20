@@ -39,11 +39,11 @@ function encoded(parameters: WriteParameters): void {
 }
 
 /**
- * Wrap a mocked `sendChecked` so each call is first encoded against its own
+ * Wrap a stand-in for the layer's `writeContract` so each call is first encoded against its own
  * ABI. A wrong function name, a wrong number of arguments or an argument of
  * the wrong type throws, as it would in the app, and `send` is not reached.
  */
-export function encodingSendChecked(send: Callable) {
+export function encodingLayerWrite(send: Callable) {
 	return (parameters: WriteParameters, options?: { minGasHeadroom?: bigint }): unknown => {
 		encoded(parameters);
 		// The options (the gas headroom) reach `send` only when given, so a
@@ -52,7 +52,7 @@ export function encodingSendChecked(send: Callable) {
 	};
 }
 
-/** The same for a mocked wagmi `writeContract`, which `sendChecked` hands the call to */
+/** The same for a mocked wagmi `writeContract`, which the layer's hands the call to */
 export function encodingWrite(write: Callable) {
 	return (config: unknown, parameters: WriteParameters): unknown => {
 		encoded(parameters);

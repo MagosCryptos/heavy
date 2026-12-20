@@ -29,8 +29,8 @@ describe('createWalletStack', () => {
 
 	// AppKit's account modal adds Swap, Fund wallet, Send, Receive and
 	// Activity unless they are switched off here. A swap's calldata comes from
-	// Reown's backend and is signed under this origin, outside sendChecked and
-	// the transaction modal, and nothing in the app needs any of them.
+	// Reown's backend and is signed under this origin, outside the web3state
+	// layer's writeContract and the transaction modal, and nothing in the app needs any of them.
 	it('turns off every AppKit feature the app does not use', () => {
 		createWalletStack();
 

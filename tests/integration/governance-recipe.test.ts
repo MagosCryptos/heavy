@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { tellSending } from '../mocks/sending.js';
 import type { AllocateVotingPowerRequest } from '#lib/internals/recipes/types.js';
 import type { Address } from '#lib/types/index.js';
 import { encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
@@ -60,7 +61,7 @@ function mockSubgraph({
 }
 
 describe('Allocate Voting Power Flow Integration', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
 		vi.resetModules();
 
@@ -81,7 +82,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 			readContract: mockReadContract,
 			readContracts: mockReadContracts,
 			writeContract: encodingWrite(mockWriteContract),
-			// sendChecked simulates every write first; these pass it through
+			// The layer simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
@@ -89,12 +90,13 @@ describe('Allocate Voting Power Flow Integration', () => {
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
 			getClient: vi.fn(),
+			// No code: the account signs with its own key, so gas is estimated for it
+			getBytecode: async () => undefined,
 			estimateGas: mockEstimateGas
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			wagmiConfig: { getClient: () => ({}) },
-			isPlainAccount: async () => true,
 			...placeholderContracts()
 		}));
 
@@ -106,6 +108,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 		vi.doMock('#lib/internals/graphql/client.js', () => ({
 			graphQuery: mockGraphqlRequest
 		}));
+		await tellSending();
 	});
 
 	afterEach(() => {

@@ -4,6 +4,7 @@
 // test of what a flow does hands over its own steps.
 
 import type { Recipe, TxRequest } from '#lib/internals/recipes/types.js';
+import type { TestStep } from './recipe.js';
 
 type FlowContextModule = typeof import('#lib/state/transactions/flowContext.svelte.js');
 type StartOptions = Parameters<InstanceType<FlowContextModule['FlowContext']>['start']>[1];
@@ -13,8 +14,12 @@ function testContext(FlowContext: FlowContextModule['FlowContext']) {
 	const context = new FlowContext(recipes);
 	return Object.assign(context, {
 		/** Start `recipe` for `request`: it is the recipe the request's `recipeId` names from here on */
-		startFlow<T extends TxRequest>(request: T, recipe: Recipe<T>, options?: StartOptions) {
-			recipes[`${request.recipeId}Recipe`] = recipe as Recipe<never>;
+		startFlow<T extends TxRequest>(
+			request: T,
+			recipe: Omit<Recipe<T>, 'getSteps'> & { getSteps: (request: T) => Promise<TestStep[]> },
+			options?: StartOptions
+		) {
+			recipes[`${request.recipeId}Recipe`] = recipe as unknown as Recipe<never>;
 			return context.start(request, options);
 		}
 	});

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Config } from '@wagmi/core';
 import type { Deferral } from '#lib/web3state/mining.js';
+import type { WalletAnswer } from '#lib/web3state/write.js';
 
 /**
  * One transaction seen through: asked of the wallet once, waited for, never
@@ -42,10 +43,17 @@ async function load() {
 	onInvalidate('earn', earn);
 	onInvalidate(undefined, any);
 	const make = (
-		options: Partial<ConstructorParameters<typeof Web3Transaction>[0]> & {
+		// `send` stands in for the wallet, so it answers with a bare hash
+		options: Partial<Omit<ConstructorParameters<typeof Web3Transaction>[0], 'send'>> & {
 			send: () => Promise<`0x${string}`>;
 		}
-	) => new Web3Transaction({ wagmi, invalidates: ['loans'], ...options });
+	) =>
+		new Web3Transaction({
+			wagmi,
+			invalidates: ['loans'],
+			...options,
+			send: options.send as () => Promise<WalletAnswer>
+		});
 	return { make, loans, earn, any };
 }
 
@@ -224,7 +232,7 @@ describe('a transaction that fails', () => {
 		const onMined = vi.fn();
 		const transaction = make({ send: async () => HASH, onMined });
 
-		await expect(transaction.run()).rejects.toThrow('Transaction reverted on-chain');
+		await expect(transaction.run()).rejects.toMatchObject({ reason: 'reverted' });
 
 		expect(transaction.status).toBe('error');
 		expect(transaction.unmined).toBe(false);
@@ -317,7 +325,7 @@ describe('a transaction replaced in the wallet', () => {
 		const send = vi.fn().mockResolvedValue(HASH);
 		const transaction = make({ send });
 
-		await expect(transaction.run()).rejects.toThrow('Transaction was cancelled from your wallet.');
+		await expect(transaction.run()).rejects.toMatchObject({ reason: 'cancelled' });
 		expect(transaction.hash).toBeNull();
 		expect(transaction.status).toBe('error');
 
@@ -645,7 +653,7 @@ describe('a transaction run again while the wallet is still asked, by a run that
 		transaction.stop(new Error('Account changed'));
 		const again = transaction.run().catch((error: unknown) => error);
 		await vi.advanceTimersByTimeAsync(config.blockTimeMs + 1000);
-		expect(((await again) as Error).message).toMatch(/hasn't caught up/);
+		expect(await again).toMatchObject({ reason: 'readsBehind' });
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(loans).not.toHaveBeenCalled();
 
@@ -698,7 +706,7 @@ describe('a transaction found mined by a later run', () => {
 		waitForTransactionReceipt.mockResolvedValueOnce(reverted).mockResolvedValue(succeeded);
 		const send = vi.fn().mockResolvedValueOnce(HASH).mockResolvedValue(SECOND);
 		const transaction = make({ send, onMined });
-		await expect(transaction.run()).rejects.toThrow('Transaction reverted on-chain');
+		await expect(transaction.run()).rejects.toMatchObject({ reason: 'reverted' });
 		expect(onMined).toHaveBeenCalledTimes(1);
 
 		// Found reverted again, and sent anew: that one's receipt is another
@@ -750,7 +758,7 @@ describe('a transaction after another was mined', () => {
 		const failure = transaction.run().catch((error: unknown) => error);
 		await vi.advanceTimersByTimeAsync(config.blockTimeMs);
 
-		expect(((await failure) as Error).message).toMatch(/hasn't caught up/);
+		expect(await failure).toMatchObject({ reason: 'readsBehind' });
 		expect(send).not.toHaveBeenCalled();
 		expect(transaction.status).toBe('error');
 	});
@@ -1004,7 +1012,7 @@ describe('a transaction whose wallet hands back a request', () => {
 		const send = vi.fn().mockResolvedValue(ID);
 		const transaction = make({ send, deferral: { ...carriedOut, resolve } });
 
-		await expect(transaction.run()).rejects.toThrow('Transaction was cancelled from your wallet.');
+		await expect(transaction.run()).rejects.toMatchObject({ reason: 'cancelled' });
 		expect(transaction.id).toBe(ID);
 		expect(transaction.hash).toBeNull();
 

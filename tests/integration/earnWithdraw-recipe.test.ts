@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
+import { tellSending } from '../mocks/sending.js';
 import { writeContract } from '@wagmi/core';
 import type {
 	EarnWithdrawRequest,
@@ -12,7 +13,7 @@ vi.mock('@wagmi/core', async () => {
 	const { encodingWrite } = await import('../mocks/realAbis.js');
 	return {
 		writeContract: vi.fn(encodingWrite(async () => '0xmockhash' as `0x${string}`)),
-		// sendChecked simulates every write first; these pass it through
+		// The layer simulates every write first; these pass it through
 		simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 		getBlockNumber: vi.fn().mockResolvedValue(0n)
 	};
@@ -28,6 +29,8 @@ vi.mock('#lib/internals/web3/index.js', async () => {
 });
 
 const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
+
+beforeAll(() => tellSending());
 
 describe('Earn withdraw / claim / recovery flows', () => {
 	beforeEach(() => {

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { tellSending } from '../mocks/sending.js';
 import { decodeFunctionData } from 'viem';
 import { Governance as GovernanceAbi } from '../../src/lib/internals/abi/Governance.js';
 import type { UnstakeLqtyRequest } from '#lib/internals/recipes/types.js';
@@ -83,7 +84,7 @@ function decodeInputs(inputs: `0x${string}`[]) {
 }
 
 describe('Unstake LQTY Flow Integration', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
 		vi.resetModules();
 
@@ -102,7 +103,7 @@ describe('Unstake LQTY Flow Integration', () => {
 			readContract: mockReadContract,
 			readContracts: mockReadContracts,
 			writeContract: encodingWrite(mockWriteContract),
-			// sendChecked simulates every write first; these pass it through
+			// The layer simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
@@ -114,9 +115,11 @@ describe('Unstake LQTY Flow Integration', () => {
 			estimateGas: vi.fn().mockResolvedValue(200_000n)
 		}));
 
+		// The account signs with its own key; the code asked for above is the proxy's
+		vi.doMock('#lib/web3state/plainAccount.js', () => ({ isPlainAccount: async () => true }));
+
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			wagmiConfig: { getClient: () => ({}) },
-			isPlainAccount: async () => true,
 			...placeholderContracts()
 		}));
 
@@ -128,6 +131,7 @@ describe('Unstake LQTY Flow Integration', () => {
 		vi.doMock('#lib/internals/graphql/client.js', () => ({
 			graphQuery: mockGraphqlRequest
 		}));
+		await tellSending();
 	});
 
 	afterEach(() => {

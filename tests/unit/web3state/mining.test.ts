@@ -109,13 +109,16 @@ describe('judgeReplacement', () => {
 	});
 
 	it.each([
-		['cancelled', 'Transaction was cancelled from your wallet.'],
-		['replaced', 'Transaction was replaced by a different one from your wallet.'],
-		['anything else', 'Transaction was replaced by a different one from your wallet.']
-	])('abandons a %s transaction, which did not do the work', async (reason, message) => {
+		['cancelled', 'cancelled'],
+		['replaced', 'replaced'],
+		['anything else', 'replaced']
+	])('abandons a %s transaction, which did not do the work', async (reason, said) => {
 		const { judgeReplacement } = await load();
 
-		expect(judgeReplacement({ reason, hash: REPLACEMENT })).toEqual({ kind: 'abandon', message });
+		expect(judgeReplacement({ reason, hash: REPLACEMENT })).toEqual({
+			kind: 'abandon',
+			reason: said
+		});
 	});
 });
 
@@ -322,6 +325,6 @@ describe('readsReachMinedBlock', () => {
 		await vi.advanceTimersByTimeAsync(1_000);
 		await waiting;
 
-		expect(failed.mock.calls[0]![0].message).toMatch(/hasn't caught up .* Retry in a moment/);
+		expect(failed.mock.calls[0]![0]).toMatchObject({ reason: 'readsBehind' });
 	});
 });

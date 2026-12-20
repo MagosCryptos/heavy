@@ -168,10 +168,10 @@ describe('flowContext retry', () => {
 				})
 			});
 
-		// Through the real sendChecked, whose simulation is the one that reverts
+		// Through the layer's real writeContract, whose simulation is the one that reverts
 		async function sendQuoted() {
-			const { sendChecked } = await import('#lib/internals/recipes/write.js');
-			return sendChecked({
+			const { writeContract } = await import('#lib/web3state/index.js');
+			return writeContract({
 				address: '0x0000000000000000000000000000000000000001',
 				abi: [],
 				chainId: CHAIN_ID,

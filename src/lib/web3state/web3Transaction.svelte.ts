@@ -26,17 +26,19 @@ import {
 	type Deferral,
 	type SentTransaction
 } from './mining.js';
+import type { WalletAnswer } from './write.js';
+import { Web3TransactionError } from './web3TransactionError.js';
 
 interface Web3TransactionOptions {
 	/** The read config: receipts and the chain head are read through it */
 	wagmi: Config;
 	/**
 	 * Asks the wallet and returns what it hands back: the transaction's hash,
-	 * or with `deferral` the id of a request. It sends and does not wait.
-	 * Called once for each transaction that has to be sent: never again while
-	 * one it sent can still land
+	 * or with `deferral` the id of a request (`writeContract`'s answer). It
+	 * sends and does not wait. Called once for each transaction that has to be
+	 * sent: never again while one it sent can still land
 	 */
-	send: () => Promise<Hash>;
+	send: () => Promise<WalletAnswer>;
 	/**
 	 * The kinds of data it changes (what a value names as `invalidatedBy`),
 	 * read again once it is mined; an empty list for one that changes nothing
@@ -62,17 +64,17 @@ interface Web3TransactionOptions {
 }
 
 // How the wait for a transaction ended: the receipt of what was mined (its
-// own, or its replacement's), and what to say when a cancellation or another
+// own, or its replacement's), and whether a cancellation or another
 // transaction took its place
 interface Landed {
 	receipt: TransactionReceipt;
-	abandoned: string | null;
+	abandoned: 'cancelled' | 'replaced' | null;
 }
 
 /**
  *     const approval = new Web3Transaction({
  *       wagmi: wagmiConfig,
- *       send: () => writeContract(walletConfig, { ...approve }),
+ *       send: () => writeContract({ ...approve }),
  *       invalidates: []
  *     });
  *     await approval.run();
@@ -223,16 +225,16 @@ export class Web3Transaction {
 			if (stopped()) return 'stopped';
 			this.hash = resolved;
 		}
-		if (this.hash === null) throw new Error('Transaction hash unavailable');
+		if (this.hash === null) throw new Web3TransactionError('unanswered');
 
 		const landed = await this.#landed(this.hash);
 		// Stopping ends the watch, not the transaction: the reads have followed
 		// it, and what it can still do is kept
 		if (stopped()) return 'stopped';
 		this.#tellMined(landed.receipt);
-		if (landed.abandoned !== null) throw new Error(landed.abandoned);
+		if (landed.abandoned !== null) throw new Web3TransactionError(landed.abandoned);
 		// A mined revert has to be checked for explicitly (see awaitMined)
-		if (landed.receipt.status !== 'success') throw new Error('Transaction reverted on-chain');
+		if (landed.receipt.status !== 'success') throw new Web3TransactionError('reverted');
 
 		if (this.id !== null && deferral) {
 			const problem = deferral.judge(landed.receipt.logs, this.id);
@@ -292,7 +294,7 @@ export class Web3Transaction {
 			if (verdict) this.hash = verdict.kind === 'follow' ? verdict.hash : null;
 			return {
 				receipt: mined.receipt,
-				abandoned: verdict?.kind === 'abandon' ? verdict.message : null
+				abandoned: verdict?.kind === 'abandon' ? verdict.reason : null
 			};
 		});
 		const landing = { hash, ended };

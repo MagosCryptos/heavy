@@ -1,9 +1,16 @@
 import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 import type { DataTag } from '#lib/types/index.js';
 
+/**
+ * A step a test wrote. Its `send` stands in for the wallet, so it answers with
+ * a bare hash, where a recipe's answers with what the layer's `writeContract`
+ * handed back
+ */
+export type TestStep = Omit<Web3FlowStepOptions, 'send'> & { send: () => Promise<`0x${string}`> };
+
 /** A recipe for `flowContext.startFlow` in a test: these steps, and nothing a real recipe adds */
 export function makeRecipe(
-	steps: Web3FlowStepOptions[],
+	steps: TestStep[],
 	title = 'Test Flow',
 	invalidates: readonly DataTag[] = []
 ) {

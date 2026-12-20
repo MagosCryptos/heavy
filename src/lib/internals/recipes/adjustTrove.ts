@@ -2,7 +2,6 @@
 
 import { getBranchContract, getProtocolContract } from '#lib/internals/web3/index.js';
 import { getBranch, isWethBranch } from '#lib/internals/web3/env.js';
-import { sendChecked } from './write.js';
 import { approvalSteps } from './approvals.js';
 import {
 	getLatestTroveData,
@@ -13,7 +12,11 @@ import {
 import { getTroveOperationHints } from '#lib/internals/troves/hints.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { AdjustTroveRequest } from './types.js';
-import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
+import {
+	writeContract,
+	type WalletAnswer,
+	type Web3FlowStepOptions
+} from '#lib/web3state/index.js';
 import { loanLink } from './links.js';
 
 /**
@@ -134,7 +137,7 @@ function getAdjustLabel(request: AdjustTroveRequest): string {
 async function executeAdjustTrove(
 	request: AdjustTroveRequest,
 	viaZapper: boolean
-): Promise<`0x${string}`> {
+): Promise<WalletAnswer> {
 	const troveIdBn = BigInt(request.troveId);
 
 	const isCollIncrease = request.collateralChange > 0n;
@@ -163,7 +166,7 @@ async function executeAdjustTrove(
 		const value = isCollIncrease ? collChange : 0n;
 
 		if (isZombie) {
-			return sendChecked({
+			return writeContract({
 				...zapper,
 				account: request.account,
 				functionName: 'adjustZombieTroveWithRawETH',
@@ -181,7 +184,7 @@ async function executeAdjustTrove(
 			});
 		}
 
-		return sendChecked({
+		return writeContract({
 			...zapper,
 			account: request.account,
 			functionName: 'adjustTroveWithRawETH',
@@ -203,7 +206,7 @@ async function executeAdjustTrove(
 	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
 
 	if (isZombie) {
-		return sendChecked({
+		return writeContract({
 			...borrowerOps,
 			account: request.account,
 			functionName: 'adjustZombieTrove',
@@ -220,7 +223,7 @@ async function executeAdjustTrove(
 		});
 	}
 
-	return sendChecked({
+	return writeContract({
 		...borrowerOps,
 		account: request.account,
 		functionName: 'adjustTrove',

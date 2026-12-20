@@ -7,6 +7,7 @@ import {
 	UserRejectedRequestError,
 	type Abi
 } from 'viem';
+import { Web3TransactionError } from '#lib/web3state/index.js';
 import { BorrowerOperations } from '#lib/internals/abi/BorrowerOperations.js';
 import { TroveManager } from '#lib/internals/abi/TroveManager.js';
 import { Governance } from '#lib/internals/abi/Governance.js';
@@ -44,36 +45,16 @@ function errorsOf(abi: readonly { type: string }[]): AbiError[] {
  * Every custom error a protocol write can revert with. A zapper's own ABI
  * lists only its four errors, but BorrowerOperations and TroveManager errors
  * bubble up through it unchanged; viem can only name a revert whose error is
- * in the ABI it decodes with.
+ * in the ABI it decodes with: the web3state layer adds these to the ABI of each
+ * call it simulates (`FLOW_SETTINGS`).
  */
-const PROTOCOL_ERRORS: readonly AbiError[] = dedupe([
+export const PROTOCOL_ERRORS: readonly AbiError[] = [
 	...errorsOf(BorrowerOperations),
 	...errorsOf(TroveManager),
 	...errorsOf(Governance),
 	...errorsOf(BribeInitiative),
 	...ERC20_ERRORS
-]);
-
-function errorKey(error: AbiError): string {
-	return `${error.name}(${error.inputs.map((input) => input.type).join(',')})`;
-}
-
-function dedupe(errors: AbiError[]): AbiError[] {
-	const seen = new Set<string>();
-	return errors.filter((error) => {
-		const key = errorKey(error);
-		if (seen.has(key)) return false;
-		seen.add(key);
-		return true;
-	});
-}
-
-/** The ABI plus whichever protocol errors it doesn't already declare. */
-export function withProtocolErrors(abi: Abi | readonly unknown[]): Abi {
-	const items = abi as Abi;
-	const declared = new Set(errorsOf(items).map(errorKey));
-	return [...items, ...PROTOCOL_ERRORS.filter((error) => !declared.has(errorKey(error)))];
-}
+];
 
 // What each named revert means for the user
 const CUSTOM_ERROR_MESSAGES: Record<string, string> = {
@@ -158,12 +139,23 @@ function isUserRejection(error: unknown): boolean {
 	return typeof details === 'string' && /user (rejected|denied)/i.test(details);
 }
 
+// What the web3state layer finds of a transaction, said to the user
+const TRANSACTION_MESSAGES: Record<Web3TransactionError['reason'], string> = {
+	reverted: 'Transaction reverted on-chain',
+	cancelled: 'Transaction was cancelled from your wallet.',
+	replaced: 'Transaction was replaced by a different one from your wallet.',
+	unanswered: 'Transaction hash unavailable',
+	readsBehind:
+		"Your connection to the chain hasn't caught up with the block your last step was mined in. Retry in a moment."
+};
+
 /**
  * One readable sentence for a failed transaction or preparation. viem errors
  * carry the calldata, the contract call and a docs link in `message`, which
  * runs to well over a thousand characters; this never returns that.
  */
 export function describeTxError(error: unknown): string {
+	if (error instanceof Web3TransactionError) return TRANSACTION_MESSAGES[error.reason];
 	if (error instanceof BaseError) {
 		if (error.walk(isUserRejection)) return 'Rejected in your wallet.';
 

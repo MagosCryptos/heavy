@@ -9,6 +9,7 @@ import type { Address, Hash, Hex, TransactionReceipt } from 'viem';
 import { waitForTransactionReceipt } from 'viem/actions';
 import { config } from './config.js';
 import { chainId, minedAt, minedFloor } from './position.js';
+import { Web3TransactionError } from './web3TransactionError.js';
 
 /**
  * For an account whose wallet hands back the id of a request it will carry
@@ -159,14 +160,11 @@ export async function awaitMined(wagmi: Config, hash: Hash, sent: SentTransactio
  */
 export function judgeReplacement(
 	replacement: Replacement
-): { kind: 'follow'; hash: Hash } | { kind: 'abandon'; message: string } {
+): { kind: 'follow'; hash: Hash } | { kind: 'abandon'; reason: 'cancelled' | 'replaced' } {
 	if (replacement.reason === 'repriced') return { kind: 'follow', hash: replacement.hash };
 	return {
 		kind: 'abandon',
-		message:
-			replacement.reason === 'cancelled'
-				? 'Transaction was cancelled from your wallet.'
-				: 'Transaction was replaced by a different one from your wallet.'
+		reason: replacement.reason === 'cancelled' ? 'cancelled' : 'replaced'
 	};
 }
 
@@ -219,13 +217,6 @@ export function reconcileSent(
 // once a second, and the send fails after that, to be run again
 const HEAD_POLL_MS = 1_000;
 
-// Simulated on a node still behind, a transaction would miss what the last
-// one did and revert for a reason the chain doesn't have. This is not a
-// revert. Behind a load balancer the head check and the simulation can still
-// reach different nodes
-const READS_BEHIND_MESSAGE =
-	"Your connection to the chain hasn't caught up with the block your last step was mined in. Retry in a moment.";
-
 /**
  * A transaction of the app's was mined, as its receipt says where: what is
  * read from now on is read at that block or a later one (position.ts), and
@@ -235,7 +226,13 @@ export function noteMinedBlock(receipt: { blockNumber: bigint; blockHash: Hex })
 	minedAt({ number: receipt.blockNumber, hash: receipt.blockHash });
 }
 
-/** Resolves once the read RPC holds the latest block a transaction was mined in; rejects after a block's time */
+/**
+ * Resolves once the read RPC holds the latest block a transaction was mined
+ * in; rejects after a block's time (`readsBehind`). Simulated on a node still
+ * behind, a transaction would miss what the last one did and revert for a
+ * reason the chain doesn't have. Behind a load balancer this check and the
+ * simulation can still reach different nodes
+ */
 export async function readsReachMinedBlock(wagmi: Config): Promise<void> {
 	const mined = minedFloor(chainId());
 	if (!mined) return;
@@ -243,7 +240,7 @@ export async function readsReachMinedBlock(wagmi: Config): Promise<void> {
 	for (;;) {
 		const head = await getBlockNumber(wagmi, { cacheTime: 0 });
 		if (head >= mined.number) return;
-		if (Date.now() >= deadline) throw new Error(READS_BEHIND_MESSAGE);
+		if (Date.now() >= deadline) throw new Web3TransactionError('readsBehind');
 		await new Promise((resolve) => setTimeout(resolve, HEAD_POLL_MS));
 	}
 }

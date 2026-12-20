@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { tellSending } from '../mocks/sending.js';
 import type { UpdateLeverageRequest, CloseLeverageRequest } from '#lib/internals/recipes/types.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
@@ -48,7 +49,7 @@ const close: CloseLeverageRequest = {
 };
 
 describe('Update and close leverage flows', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.resetModules();
 
 		// The trove is the account's, and the branch's leverage zapper is its
@@ -82,6 +83,7 @@ describe('Update and close leverage flows', () => {
 			getBranch: (branchId: number) => ({ symbol: SYMBOLS[branchId] }),
 			...placeholderContracts()
 		}));
+		await tellSending();
 	});
 
 	afterEach(() => {

@@ -57,8 +57,8 @@ export function createWalletStack() {
 				// leaves swaps, on-ramp and activity to these flags), and the
 				// account modal would offer Swap, Fund wallet, Send, Receive and
 				// Activity. A swap's calldata comes from Reown's backend and is
-				// signed under this origin, outside sendChecked and the
-				// transaction modal.
+				// signed under this origin, outside the web3state layer's
+				// writeContract and the transaction modal.
 				features: {
 					swaps: false,
 					onramp: false,

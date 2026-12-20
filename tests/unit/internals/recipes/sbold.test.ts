@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Address } from '#lib/types/index.js';
 import { encodingWrite } from '../../../mocks/realAbis.js';
+import { tellSending } from '../../../mocks/sending.js';
 
 /**
  * The sBOLD vault flows: deposit (approve BOLD to the vault if needed, then
@@ -47,7 +48,7 @@ function mockModules(sboldAddress: string) {
 			hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 		}),
 		getClient: vi.fn(),
-		// sendChecked asks whether the sender is a plain account, and for an estimate
+		// The layer asks whether the sender is a plain account, and for an estimate
 		getBytecode: vi.fn().mockResolvedValue(undefined),
 		estimateGas: vi.fn().mockResolvedValue(200_000n)
 	}));
@@ -58,12 +59,13 @@ function written(call: number) {
 }
 
 describe('sBOLD flows', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.resetModules();
 		mockReadContract = vi.fn();
 		mockSimulate = vi.fn().mockResolvedValue({ result: undefined, request: {} });
 		mockWrite = vi.fn().mockResolvedValue(TX_HASH);
 		mockModules(SBOLD);
+		await tellSending();
 	});
 
 	afterEach(() => {

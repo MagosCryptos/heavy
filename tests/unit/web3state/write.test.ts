@@ -1,77 +1,84 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { BaseError, ContractFunctionRevertedError, decodeErrorResult, type Abi } from 'viem';
+import type { Config } from '@wagmi/core';
+import {
+	BaseError,
+	ContractFunctionRevertedError,
+	decodeErrorResult,
+	encodeErrorResult,
+	parseAbi,
+	type Abi
+} from 'viem';
+import { configure } from '#lib/web3state/index.js';
+import { isSimulationRevert, writeContract } from '#lib/web3state/write.js';
+import { tellSending } from '../../mocks/sending.js';
 
 const mockSimulateContract = vi.fn();
 const mockWriteContract = vi.fn();
 const mockEstimateGas = vi.fn();
-const mockIsPlainAccount = vi.fn();
+const mockGetBytecode = vi.fn();
 
 vi.mock('@wagmi/core', () => ({
-	getBlockNumber: async () => 1n,
-	getBlock: async () => ({
-		number: 1n,
-		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
-	}),
-	getClient: () => undefined,
 	simulateContract: (...args: unknown[]) => mockSimulateContract(...args),
 	writeContract: (...args: unknown[]) => mockWriteContract(...args),
-	estimateGas: (...args: unknown[]) => mockEstimateGas(...args)
+	estimateGas: (...args: unknown[]) => mockEstimateGas(...args),
+	getBytecode: (...args: unknown[]) => mockGetBytecode(...args)
 }));
 
-vi.mock('#lib/internals/web3/index.js', () => ({
-	CHAIN_CONFIG: { id: 1 },
-	wagmiConfig: { mock: 'config' },
-	isPlainAccount: (...args: unknown[]) => mockIsPlainAccount(...args)
-}));
+const READS = { mock: 'config' } as unknown as Config;
+// The config that holds the wallet's connection, null until it loads
+let walletConfig: Config | null = null;
 
-// The wallet stack's config, null until it loads
-let walletConfig: object | null = null;
-vi.mock('#lib/internals/web3/wallet/walletStack.js', () => ({
-	loadedWalletConfig: () => walletConfig
-}));
-
-type Write = typeof import('#lib/internals/recipes/write.js');
-let sendChecked: Write['sendChecked'];
-let isSimulationRevert: Write['isSimulationRevert'];
-import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
+// The contract called declares one error of its own, and a revert bubbles up
+// through it from another, whose errors the layer is told
+const VAULT = parseAbi(['function close(uint256 id)', 'error NotOwner()']);
+const ERRORS = parseAbi(['error NotOwner()', 'error Exists()', 'error Exists()']);
 
 const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
-const ZAPPER = '0xdccbd7a365aee086aa3b4ede8afe895b20770ae3' as const;
+const VAULT_ADDRESS = '0xdccbd7a365aee086aa3b4ede8afe895b20770ae3' as const;
 const HASH = `0x${'ab'.repeat(32)}` as const;
 
 function params() {
 	return {
-		address: ZAPPER,
-		abi: LeverageWETHZapper,
+		address: VAULT_ADDRESS,
+		abi: VAULT,
 		chainId: 1,
 		account: ACCOUNT,
-		functionName: 'closeTroveToRawETH' as const,
+		functionName: 'close' as const,
 		args: [123n] as const
 	};
 }
 
-describe('sendChecked', () => {
+describe('writeContract', () => {
 	beforeEach(async () => {
 		walletConfig = null;
-		vi.resetModules();
-		({ sendChecked, isSimulationRevert } = await import('#lib/internals/recipes/write.js'));
+		await tellSending({
+			wagmi: READS,
+			signer: {
+				wagmi: () => walletConfig,
+				account: () => ACCOUNT,
+				chainId: () => 1,
+				onChange: () => () => {}
+			},
+			errors: ERRORS
+		});
 		mockSimulateContract.mockReset().mockResolvedValue({ result: undefined, request: {} });
 		mockWriteContract.mockReset().mockResolvedValue(HASH);
 		mockEstimateGas.mockReset().mockResolvedValue(200_000n);
-		mockIsPlainAccount.mockReset().mockResolvedValue(true);
+		// No code: an account that signs with its own key
+		mockGetBytecode.mockReset().mockResolvedValue(undefined);
 	});
 
 	it('simulates from the sending account, then submits the same parameters', async () => {
 		const p = params();
 
-		await expect(sendChecked(p)).resolves.toBe(HASH);
+		await expect(writeContract(p)).resolves.toBe(HASH);
 
 		const [, simulated] = mockSimulateContract.mock.calls[0]!;
 		expect(simulated).toMatchObject({
-			address: ZAPPER,
+			address: VAULT_ADDRESS,
 			account: ACCOUNT,
 			chainId: 1,
-			functionName: 'closeTroveToRawETH',
+			functionName: 'close',
 			args: [123n]
 		});
 		expect(mockWriteContract).toHaveBeenCalledWith({ mock: 'config' }, { ...p, gas: 300_000n });
@@ -83,50 +90,70 @@ describe('sendChecked', () => {
 	// viem checks the wallet's chain against `chainId`, and wagmi passes it
 	// `chain: null` when there is none: a write that named no chain would go
 	// out on whichever the wallet is on. Every caller used to name it.
-	it('pins the configured chain on a write that names none', async () => {
+	it('pins the chain the layer was told on a write that names none', async () => {
 		const { chainId: _named, ...unnamed } = params();
 
-		await sendChecked(unnamed);
+		await writeContract(unnamed);
 
 		expect(mockSimulateContract.mock.calls[0]![1]).toMatchObject({ chainId: 1 });
 		expect(mockWriteContract.mock.calls[0]![1]).toMatchObject({ chainId: 1 });
 	});
 
 	it('does not let a write name another chain', async () => {
-		await sendChecked({ ...params(), chainId: 137 } as unknown as ReturnType<typeof params>);
+		await writeContract({ ...params(), chainId: 137 } as unknown as ReturnType<typeof params>);
 
 		expect(mockSimulateContract.mock.calls[0]![1]).toMatchObject({ chainId: 1 });
 		expect(mockWriteContract.mock.calls[0]![1]).toMatchObject({ chainId: 1 });
 	});
 
-	// The read config has no connector to sign with; the connection lives in
-	// the wallet stack's config, which loads on demand
+	// The read config may have no connector to sign with, the connection being
+	// in another, which can load late
 	it('signs through the wallet config and simulates on the read config', async () => {
-		walletConfig = { mock: 'wallet' };
+		walletConfig = { mock: 'wallet' } as unknown as Config;
 
-		await sendChecked(params());
+		await writeContract(params());
 
 		expect(mockSimulateContract.mock.calls[0]![0]).toEqual({ mock: 'config' });
 		expect(mockWriteContract.mock.calls[0]![0]).toEqual({ mock: 'wallet' });
 	});
 
 	it('never prompts the wallet when the simulation reverts', async () => {
-		const revert = new Error('execution reverted: TroveExists()');
+		const revert = new Error('execution reverted: Exists()');
 		mockSimulateContract.mockRejectedValueOnce(revert);
 
-		await expect(sendChecked(params())).rejects.toBe(revert);
+		await expect(writeContract(params())).rejects.toBe(revert);
 		expect(mockWriteContract).not.toHaveBeenCalled();
 	});
 
-	it('simulates with the protocol errors added to the ABI', async () => {
-		await sendChecked(params());
+	it('simulates with the errors the layer was told added to the ABI, each once', async () => {
+		await writeContract(params());
 
 		const [, simulated] = mockSimulateContract.mock.calls[0]!;
-		// The zapper ABI can't name TroveExists; the simulated one can
-		const decoded = decodeErrorResult({ abi: simulated.abi as Abi, data: '0xed58d81a' });
-		expect(decoded.errorName).toBe('TroveExists');
+		const exists = encodeErrorResult({ abi: ERRORS, errorName: 'Exists' });
+		// The call's own ABI can't name it; the simulated one can
+		expect(() => decodeErrorResult({ abi: VAULT as Abi, data: exists })).toThrow();
+		expect(decodeErrorResult({ abi: simulated.abi as Abi, data: exists }).errorName).toBe('Exists');
+		const names = (simulated.abi as Abi).flatMap((item) =>
+			item.type === 'error' ? item.name : []
+		);
+		expect(names).toEqual(['NotOwner', 'Exists']);
 		// The wallet still gets the caller's own ABI
-		expect(mockWriteContract.mock.calls[0]![1].abi).toBe(LeverageWETHZapper);
+		expect(mockWriteContract.mock.calls[0]![1].abi).toBe(VAULT);
+	});
+
+	it('simulates with the call’s own ABI when the layer was told no errors', async () => {
+		await tellSending({ wagmi: READS });
+
+		await writeContract(params());
+
+		expect(mockSimulateContract.mock.calls[0]![1].abi).toEqual(VAULT);
+	});
+
+	it('refuses to send before the layer is told who signs', async () => {
+		configure({ flows: undefined });
+
+		await expect(writeContract(params())).rejects.toThrow('configure({ flows })');
+		expect(mockWriteContract).not.toHaveBeenCalled();
 	});
 
 	// A quote-bound step can't be sent again once its terms revert, but an RPC
@@ -136,7 +163,7 @@ describe('sendChecked', () => {
 			new BaseError('The contract function reverted', {
 				cause: new ContractFunctionRevertedError({
 					abi: [],
-					functionName: 'closeTroveToRawETH',
+					functionName: 'close',
 					message: 'Too little received'
 				})
 			});
@@ -145,19 +172,19 @@ describe('sendChecked', () => {
 			const error = revert();
 			mockSimulateContract.mockRejectedValueOnce(error);
 
-			await expect(sendChecked(params())).rejects.toBe(error);
+			await expect(writeContract(params())).rejects.toBe(error);
 			expect(isSimulationRevert(error)).toBe(true);
 		});
 
 		it('does not mark a simulation that failed to run', async () => {
 			const down = new BaseError('HTTP request failed');
 			mockSimulateContract.mockRejectedValueOnce(down);
-			await expect(sendChecked(params())).rejects.toBe(down);
+			await expect(writeContract(params())).rejects.toBe(down);
 			expect(isSimulationRevert(down)).toBe(false);
 
 			const plain = new Error('fetch failed');
 			mockSimulateContract.mockRejectedValueOnce(plain);
-			await expect(sendChecked(params())).rejects.toBe(plain);
+			await expect(writeContract(params())).rejects.toBe(plain);
 			expect(isSimulationRevert(plain)).toBe(false);
 		});
 
@@ -165,7 +192,7 @@ describe('sendChecked', () => {
 			const declined = new Error('User rejected the request');
 			mockWriteContract.mockRejectedValueOnce(declined);
 
-			await expect(sendChecked(params())).rejects.toBe(declined);
+			await expect(writeContract(params())).rejects.toBe(declined);
 			expect(isSimulationRevert(declined)).toBe(false);
 		});
 
@@ -181,11 +208,11 @@ describe('sendChecked', () => {
 	// add little or nothing over the estimate themselves
 	describe('gas', () => {
 		it('sends the estimate and 100k more, from the sending account', async () => {
-			await sendChecked(params());
+			await writeContract(params());
 
 			expect(mockEstimateGas.mock.calls[0]![1]).toMatchObject({
 				account: ACCOUNT,
-				to: ZAPPER,
+				to: VAULT_ADDRESS,
 				chainId: 1
 			});
 			expect(mockWriteContract.mock.calls[0]![1].gas).toBe(300_000n);
@@ -194,29 +221,29 @@ describe('sendChecked', () => {
 		it('sends a quarter more when that is more than 100k', async () => {
 			mockEstimateGas.mockResolvedValue(1_000_000n);
 
-			await sendChecked(params());
+			await writeContract(params());
 
 			expect(mockWriteContract.mock.calls[0]![1].gas).toBe(1_250_000n);
 		});
 
 		it('sends the caller’s larger minimum over the estimate', async () => {
-			await sendChecked(params(), { minGasHeadroom: 500_000n });
+			await writeContract(params(), { minGasHeadroom: 500_000n });
 
 			expect(mockWriteContract.mock.calls[0]![1].gas).toBe(700_000n);
 		});
 
 		it('keeps gas the caller set', async () => {
-			await sendChecked({ ...params(), gas: 42_000n });
+			await writeContract({ ...params(), gas: 42_000n });
 
 			expect(mockEstimateGas).not.toHaveBeenCalled();
 			expect(mockWriteContract.mock.calls[0]![1].gas).toBe(42_000n);
 		});
 
-		// A Safe or another contract account has its gas worked out by its own service
+		// A multisig or another contract account has its gas worked out by its own service
 		it('leaves it to the wallet for an account with code', async () => {
-			mockIsPlainAccount.mockResolvedValue(false);
+			mockGetBytecode.mockResolvedValue('0x60806040');
 
-			await sendChecked(params());
+			await writeContract(params());
 
 			expect(mockEstimateGas).not.toHaveBeenCalled();
 			expect(mockWriteContract.mock.calls[0]![1]).not.toHaveProperty('gas');
@@ -226,7 +253,7 @@ describe('sendChecked', () => {
 		it('leaves it to the wallet when the estimate fails', async () => {
 			mockEstimateGas.mockRejectedValue(new Error('RPC down'));
 
-			await expect(sendChecked(params())).resolves.toBe(HASH);
+			await expect(writeContract(params())).resolves.toBe(HASH);
 
 			expect(mockWriteContract.mock.calls[0]![1]).not.toHaveProperty('gas');
 		});

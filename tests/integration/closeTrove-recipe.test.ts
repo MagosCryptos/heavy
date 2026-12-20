@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { tellSending } from '../mocks/sending.js';
 import type { CloseTroveRequest } from '#lib/internals/recipes/types.js';
 import type { BranchId } from '#lib/types/index.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
@@ -63,7 +64,7 @@ describe('CloseTrove Flow Integration', () => {
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			writeContract: encodingWrite(mockWriteContract),
-			// sendChecked simulates every write first; these pass it through
+			// The layer simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
@@ -79,6 +80,7 @@ describe('CloseTrove Flow Integration', () => {
 			wagmiConfig: { getClient: () => ({}) },
 			...placeholderContracts()
 		}));
+		await tellSending();
 	});
 
 	afterEach(() => {

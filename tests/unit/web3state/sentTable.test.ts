@@ -4,6 +4,8 @@ import { custom, type Hash } from 'viem';
 import { mainnet } from 'viem/chains';
 import { onInvalidate } from '#lib/web3state/invalidation.js';
 import { Web3Transaction } from '#lib/web3state/web3Transaction.svelte.js';
+import { Web3TransactionError } from '#lib/web3state/web3TransactionError.js';
+import type { WalletAnswer } from '#lib/web3state/write.js';
 import { scriptedNode, type ScriptedTransaction } from '../../mocks/scriptedNode.js';
 import {
 	FATES,
@@ -148,7 +150,7 @@ async function walk(facts: Facts): Promise<{ outcome: Outcome; unproven: boolean
 	const told: Named[] = [];
 	const transaction = new Web3Transaction({
 		wagmi,
-		send,
+		send: send as () => Promise<WalletAnswer>,
 		invalidates: ['loans'],
 		onMined: (receipt) => told.push(nameOf(receipt.transactionHash)!),
 		...(lookUpSent && { lookUpSent })
@@ -193,7 +195,7 @@ async function walk(facts: Facts): Promise<{ outcome: Outcome; unproven: boolean
 		status: transaction.status,
 		hash: nameOf(transaction.hash),
 		unmined: transaction.unmined,
-		error: transaction.error instanceof Error ? transaction.error.message : null,
+		error: transaction.error instanceof Web3TransactionError ? transaction.error.reason : null,
 		sends,
 		followed: followed.of as Named[],
 		named: followed.named,

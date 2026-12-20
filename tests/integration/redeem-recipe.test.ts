@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { tellSending } from '../mocks/sending.js';
 import type { RedeemBoldRequest } from '#lib/internals/recipes/types.js';
 import type { Address } from '#lib/types/index.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
@@ -16,7 +17,7 @@ let mockWriteContract: ReturnType<typeof vi.fn>;
 let mockSimulateContract: ReturnType<typeof vi.fn>;
 
 describe('Redeem BOLD Flow Integration', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
 		vi.resetModules();
 
@@ -45,6 +46,7 @@ describe('Redeem BOLD Flow Integration', () => {
 			wagmiConfig: { getClient: () => ({}) },
 			...placeholderContracts()
 		}));
+		await tellSending();
 	});
 
 	afterEach(() => {

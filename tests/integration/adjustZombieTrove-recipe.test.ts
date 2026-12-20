@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { tellSending } from '../mocks/sending.js';
 import type { AdjustTroveRequest } from '#lib/internals/recipes/types.js';
 import type { BranchId } from '#lib/types/index.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
@@ -41,7 +42,7 @@ async function send(req: AdjustTroveRequest) {
 }
 
 describe('AdjustTrove flow — zombie troves', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
 		vi.resetModules();
 		troveStatus = STATUS_ACTIVE;
@@ -69,7 +70,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			writeContract: encodingWrite(mockWriteContract),
-			// sendChecked simulates every write first; these pass it through
+			// The layer simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
@@ -91,6 +92,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 				lowerHint: LOWER_HINT
 			})
 		}));
+		await tellSending();
 	});
 
 	afterEach(() => {

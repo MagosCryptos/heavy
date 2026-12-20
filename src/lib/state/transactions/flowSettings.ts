@@ -14,19 +14,24 @@ import {
 } from '#lib/internals/web3/index.js';
 import type { Web3FlowSettings } from '#lib/web3state/index.js';
 import { wallet } from '../account/wallet.svelte.js';
-import { isSimulationRevert } from '#lib/internals/recipes/write.js';
-import { describeTxError } from '#lib/internals/recipes/errors.js';
+import { loadedWalletConfig } from '#lib/internals/web3/wallet/walletStack.js';
+import { describeTxError, PROTOCOL_ERRORS } from '#lib/internals/recipes/errors.js';
 import { describeFlowStartError } from '#lib/internals/recipes/startError.js';
 import { safeDeferral } from '#lib/internals/recipes/safeDeferral.js';
 
 export const FLOW_SETTINGS: Web3FlowSettings = {
 	wagmi: wagmiConfig,
 	signer: {
+		// The wallet stack's, which holds the connection and loads on demand.
+		// It has loaded by the time anything is sent, since the account came
+		// from it
+		wagmi: loadedWalletConfig,
 		account: () => wallet.address,
 		chainId: () => wallet.chainId,
 		onChange: (changed) => wallet.onContextChange(changed)
 	},
 	chain: CHAIN_CONFIG,
+	errors: PROTOCOL_ERRORS,
 	describe: describeTxError,
 	describeStart: describeFlowStartError,
 	messages: {
@@ -51,7 +56,6 @@ export const FLOW_SETTINGS: Web3FlowSettings = {
 		// A node a block behind must not count a mined transaction as still waiting
 		mined: (account, hash) => noteMinedTransaction(account, hash)
 	},
-	simulationReverted: isSimulationRevert,
 	// A transaction sped up or cancelled in the wallet before the read RPC
 	// heard of it is found by its own sender and nonce, which the wallet's
 	// node says. Called as a property, as the count of waiting ones is

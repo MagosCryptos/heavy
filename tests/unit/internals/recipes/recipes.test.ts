@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { tellSending } from '../../../mocks/sending.js';
 import { writeContract } from '@wagmi/core';
 import type {
 	OpenBorrowRequest,
@@ -24,7 +25,7 @@ vi.mock('@wagmi/core', async () => {
 	return {
 		readContract: vi.fn(),
 		writeContract: vi.fn(encodingWrite(async () => '0xmockhash' as `0x${string}`)),
-		// sendChecked simulates every write first; these pass it through
+		// The layer simulates every write first; these pass it through
 		simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 		getBlockNumber: vi.fn().mockResolvedValue(0n)
 	};
@@ -59,6 +60,8 @@ import {
 	allocateVotingPowerRecipe,
 	claimBribesRecipe
 } from '#lib/internals/recipes/index.js';
+
+beforeAll(() => tellSending());
 
 describe('Transaction Flow Definitions', () => {
 	describe('openBorrowRecipe', () => {

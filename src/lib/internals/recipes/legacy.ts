@@ -4,7 +4,7 @@
 // trove's remove manager (decision P2) instead of always through the
 // branch's leverage zapper, which reverts for both legacy ETH troves.
 
-import { readContracts } from '#lib/web3state/index.js';
+import { readContracts, writeContract, type Web3FlowStepOptions } from '#lib/web3state/index.js';
 import { encodeFunctionData, isAddressEqual, type Abi } from 'viem';
 import {
 	BorrowerOperations,
@@ -18,7 +18,6 @@ import { wagmiConfig } from '#lib/internals/web3/index.js';
 import { requireResults } from '#lib/internals/web3/results.js';
 import { LegacyRefusal, legacyCloseBlocker } from '#lib/internals/protocol/rules.js';
 import { readLegacyClose } from '#lib/internals/legacy/positions.js';
-import { sendChecked } from './write.js';
 import { VOTE_GAS_HEADROOM } from './governance.js';
 import { approvalSteps } from './approvals.js';
 import { defineRecipe } from './defineRecipe.js';
@@ -28,7 +27,6 @@ import type {
 	LegacyUnstakeRequest,
 	RecipeLink
 } from './types.js';
-import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 
 const legacyLink = (label: string): RecipeLink => ({ path: 'legacy/', label });
 
@@ -68,7 +66,7 @@ export async function getLegacyCloseTroveSteps(
 			id: 'closeLegacyTrove',
 			label: 'Close loan',
 			send: () =>
-				sendChecked({
+				writeContract({
 					address: zapper,
 					abi: request.branchId === 0 ? LeverageWETHZapper : LeverageLSTZapper,
 					account: request.account,
@@ -85,7 +83,7 @@ export async function getLegacyCloseTroveSteps(
 		id: 'closeLegacyTrove',
 		label: request.branchId === 0 ? 'Close loan (collateral as WETH)' : 'Close loan',
 		send: () =>
-			sendChecked({
+			writeContract({
 				address: borrowerOperations,
 				abi: BorrowerOperations,
 				account: request.account,
@@ -147,7 +145,7 @@ export async function getLegacyEarnWithdrawSteps(
 			id: `withdrawLegacySp${branchId}`,
 			label: `Withdraw from the legacy ${LEGACY.BRANCHES[branchId].name} pool`,
 			send: () =>
-				sendChecked({
+				writeContract({
 					address: LEGACY.BRANCHES[branchId].STABILITY_POOL,
 					abi: StabilityPool,
 					account: request.account,
@@ -230,7 +228,7 @@ export async function getLegacyUnstakeSteps(
 			// Resetting votes runs each initiative's hook, whose gas the estimate
 			// can miss by more than the usual headroom, as the current unstake's
 			send: () =>
-				sendChecked(
+				writeContract(
 					{
 						address: LEGACY.GOVERNANCE,
 						abi: Governance,

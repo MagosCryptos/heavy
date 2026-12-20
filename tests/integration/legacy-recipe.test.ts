@@ -23,7 +23,7 @@ const WAD = 10n ** 18n;
 let closeState: LegacyCloseState;
 let allowance: bigint;
 let reads: { status: 'success' | 'failure'; result?: unknown }[];
-const sendChecked = vi.fn(
+const writeContract = vi.fn(
 	async (_params: Record<string, unknown>, _options?: { minGasHeadroom?: bigint }) => HASH
 );
 
@@ -31,12 +31,12 @@ vi.mock('#lib/internals/legacy/positions.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/legacy/positions.js')>()),
 	readLegacyClose: async () => closeState
 }));
-vi.mock('#lib/internals/recipes/write.js', async () => {
-	const { encodingSendChecked } = await import('../mocks/realAbis.js');
+vi.mock('#lib/web3state/write.js', async () => {
+	const { encodingLayerWrite } = await import('../mocks/realAbis.js');
 	return {
-		sendChecked: encodingSendChecked(
+		writeContract: encodingLayerWrite(
 			(params: Record<string, unknown>, options?: { minGasHeadroom?: bigint }) =>
-				options === undefined ? sendChecked(params) : sendChecked(params, options)
+				options === undefined ? writeContract(params) : writeContract(params, options)
 		)
 	};
 });
@@ -81,11 +81,11 @@ const closeRequest = (branchId: 0 | 1 | 2 = 0) => ({
 
 async function run(steps: { send: () => Promise<unknown> }[]) {
 	for (const step of steps) await step.send();
-	return sendChecked.mock.calls.map(([p]) => p);
+	return writeContract.mock.calls.map(([p]) => p);
 }
 
 beforeEach(() => {
-	sendChecked.mockClear();
+	writeContract.mockClear();
 	allowance = 0n;
 	closeState = closing(trove({}));
 });
@@ -181,7 +181,7 @@ describe('legacy close', () => {
 
 		const error = await flows.getLegacyCloseTroveSteps(closeRequest()).catch((e) => e);
 		expect(describeFlowStartError(error)).toBe(message);
-		expect(sendChecked).not.toHaveBeenCalled();
+		expect(writeContract).not.toHaveBeenCalled();
 	});
 });
 
@@ -264,7 +264,7 @@ describe('legacy unstake', () => {
 			{ functionName: 'withdrawLQTY', args: [150n * WAD] }
 		]);
 		// The reset runs the initiatives' hooks: the votes' gas headroom
-		expect(sendChecked.mock.calls[0]![1]).toEqual({ minGasHeadroom: VOTE_GAS_HEADROOM });
+		expect(writeContract.mock.calls[0]![1]).toEqual({ minGasHeadroom: VOTE_GAS_HEADROOM });
 	});
 
 	it('only withdraws a stake without votes', async () => {
@@ -282,7 +282,7 @@ describe('legacy unstake', () => {
 		expect(
 			inputs.map((data) => decodeFunctionData({ abi: Governance, data }).functionName)
 		).toEqual(['withdrawLQTY']);
-		expect(sendChecked.mock.calls[0]![1]).toEqual({});
+		expect(writeContract.mock.calls[0]![1]).toEqual({});
 	});
 
 	it('refuses when votes sit on an initiative it doesn’t know, or nothing is staked', async () => {
@@ -307,6 +307,6 @@ describe('legacy unstake', () => {
 		];
 		error = await flows.getLegacyUnstakeSteps(unstakeRequest).catch((e) => e);
 		expect(describeFlowStartError(error)).toBe('There is no legacy LQTY left to unstake.');
-		expect(sendChecked).not.toHaveBeenCalled();
+		expect(writeContract).not.toHaveBeenCalled();
 	});
 });

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { tellSending } from '../mocks/sending.js';
 import type { StakeLqtyRequest } from '#lib/internals/recipes/types.js';
 import type { Address } from '#lib/types/index.js';
 import {
@@ -8,7 +9,7 @@ import {
 } from '#lib/internals/governance/userProxy.js';
 import {
 	contractAddress,
-	encodingSendChecked,
+	encodingLayerWrite,
 	encodingWrite,
 	placeholderContracts,
 	realAbi
@@ -40,7 +41,7 @@ let reportedProxy: Address;
 let plainAccount: boolean;
 let signsPermits: boolean;
 let mockSignPermit: ReturnType<typeof vi.fn>;
-let mockSendChecked: ReturnType<typeof vi.fn>;
+let mockWrite: ReturnType<typeof vi.fn>;
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
 let mockGetBytecode: ReturnType<typeof vi.fn>;
@@ -56,7 +57,7 @@ async function buildSteps(amount = 100n * 10n ** 18n) {
 }
 
 describe('Stake LQTY flow — staking proxy detection', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
 		vi.resetModules();
 		reportedProxy = PROXY;
@@ -98,8 +99,10 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			getProtocolContract: vi.fn((name: string) => ({
 				address: name === 'Governance' ? GOVERNANCE : contractAddress(name),
 				abi: realAbi(name)
-			})),
-			isPlainAccount: vi.fn(async () => plainAccount)
+			}))
+		}));
+		vi.doMock('#lib/web3state/plainAccount.js', () => ({
+			isPlainAccount: async () => plainAccount
 		}));
 
 		mockSignPermit = vi.fn().mockResolvedValue(PERMIT);
@@ -107,9 +110,9 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			signPermit: mockSignPermit,
 			walletSignsPermits: () => signsPermits
 		}));
-		mockSendChecked = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		vi.doMock('#lib/internals/recipes/write.js', () => ({
-			sendChecked: encodingSendChecked(mockSendChecked)
+		mockWrite = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		vi.doMock('#lib/web3state/write.js', () => ({
+			writeContract: encodingLayerWrite(mockWrite)
 		}));
 
 		vi.doMock('#lib/internals/web3/env', () => ({
@@ -117,6 +120,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			LIQUITY_GOVERNANCE_URL: ''
 		}));
 		vi.doMock('#lib/internals/graphql/client.js', () => ({ graphQuery: vi.fn() }));
+		await tellSending();
 	});
 
 	afterEach(() => {
@@ -239,8 +243,8 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 				spender: PROXY,
 				value: 250n * 10n ** 18n
 			});
-			expect(mockSendChecked).toHaveBeenCalledTimes(1);
-			expect(mockSendChecked.mock.calls[0]![0]).toMatchObject({
+			expect(mockWrite).toHaveBeenCalledTimes(1);
+			expect(mockWrite.mock.calls[0]![0]).toMatchObject({
 				address: GOVERNANCE,
 				account: MOCK_ACCOUNT,
 				functionName: 'depositLQTYViaPermit',
@@ -259,7 +263,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 
 			const [step] = await buildSteps();
 			await expect(step!.send()).rejects.toThrow('Rejected');
-			expect(mockSendChecked).not.toHaveBeenCalled();
+			expect(mockWrite).not.toHaveBeenCalled();
 		});
 
 		it('deploys, approves and stakes for a Safe or other contract account', async () => {
@@ -272,7 +276,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		});
 
 		// Each step is a contract call of its own, encoded against the real ABI by
-		// the sendChecked mock: a wrong name or argument fails here
+		// the writeContract mock: a wrong name or argument fails here
 		it('sends the deploy, the approval and the stake as three calls for a contract account', async () => {
 			plainAccount = false;
 			mockGetBytecode.mockResolvedValue(undefined);
@@ -282,7 +286,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			for (const step of steps) await step.send();
 
 			expect(
-				mockSendChecked.mock.calls.map(([call]) => [call.address, call.functionName, call.args])
+				mockWrite.mock.calls.map(([call]) => [call.address, call.functionName, call.args])
 			).toEqual([
 				[GOVERNANCE, 'deployUserProxy', undefined],
 				[contractAddress('LqtyToken'), 'approve', [PROXY, 250n * 10n ** 18n]],

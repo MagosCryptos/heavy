@@ -28,25 +28,25 @@ What whoever looks at a `Web3Transaction` finds once the wallet has answered wit
 
 ### It reverts, mined before the wait began
 
-- held by the read node, a node with nonce slots, its record handed: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- held by the read node, a node with nonce slots, no record: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- held by the read node, a node without nonce slots, its record handed: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- held by the read node, a node without nonce slots, no record: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- never heard of by the read node, a node with nonce slots, its record handed: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- never heard of by the read node, a node with nonce slots, no record: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- never heard of by the read node, a node without nonce slots, its record handed: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- never heard of by the read node, a node without nonce slots, no record: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
+- held by the read node, a node with nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- held by the read node, a node with nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- held by the read node, a node without nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- held by the read node, a node without nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- never heard of by the read node, a node with nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- never heard of by the read node, a node with nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- never heard of by the read node, a node without nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- never heard of by the read node, a node without nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
 
 ### It reverts, mined after the wait began
 
-- held by the read node, a node with nonce slots, its record handed: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- held by the read node, a node with nonce slots, no record: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- held by the read node, a node without nonce slots, its record handed: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- held by the read node, a node without nonce slots, no record: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- never heard of by the read node, a node with nonce slots, its record handed: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- never heard of by the read node, a node with nonce slots, no record: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- never heard of by the read node, a node without nonce slots, its record handed: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- never heard of by the read node, a node without nonce slots, no record: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
+- held by the read node, a node with nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- held by the read node, a node with nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- held by the read node, a node without nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- held by the read node, a node without nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- never heard of by the read node, a node with nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- never heard of by the read node, a node with nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- never heard of by the read node, a node without nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- never heard of by the read node, a node without nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
 
 ### It is repriced, mined before the wait began
 
@@ -72,46 +72,46 @@ What whoever looks at a `Web3Transaction` finds once the wallet has answered wit
 
 ### It is cancelled, mined before the wait began
 
-- held by the read node, a node with nonce slots, its record handed: error; hash: none; "Transaction was cancelled from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node with nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes); told of its replacement
 - held by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 - held by the read node, a node without nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 - held by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
-- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; "Transaction was cancelled from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes); told of its replacement
 - never heard of by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 - never heard of by the read node, a node without nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 - never heard of by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 
 ### It is cancelled, mined after the wait began
 
-- held by the read node, a node with nonce slots, its record handed: error; hash: none; "Transaction was cancelled from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
-- held by the read node, a node with nonce slots, no record: error; hash: none; "Transaction was cancelled from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
-- held by the read node, a node without nonce slots, its record handed: error; hash: none; "Transaction was cancelled from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
-- held by the read node, a node without nonce slots, no record: error; hash: none; "Transaction was cancelled from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
-- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; "Transaction was cancelled from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node with nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node with nonce slots, no record: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node without nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node without nonce slots, no record: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes); told of its replacement
 - never heard of by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
-- never heard of by the read node, a node without nonce slots, its record handed: error; hash: none; "Transaction was cancelled from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- never heard of by the read node, a node without nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes); told of its replacement
 - never heard of by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 
 ### It is replaced, mined before the wait began
 
-- held by the read node, a node with nonce slots, its record handed: error; hash: none; "Transaction was replaced by a different one from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node with nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes); told of its replacement
 - held by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 - held by the read node, a node without nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 - held by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
-- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; "Transaction was replaced by a different one from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes); told of its replacement
 - never heard of by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 - never heard of by the read node, a node without nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 - never heard of by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 
 ### It is replaced, mined after the wait began
 
-- held by the read node, a node with nonce slots, its record handed: error; hash: none; "Transaction was replaced by a different one from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
-- held by the read node, a node with nonce slots, no record: error; hash: none; "Transaction was replaced by a different one from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
-- held by the read node, a node without nonce slots, its record handed: error; hash: none; "Transaction was replaced by a different one from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
-- held by the read node, a node without nonce slots, no record: error; hash: none; "Transaction was replaced by a different one from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
-- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; "Transaction was replaced by a different one from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node with nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node with nonce slots, no record: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node without nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node without nonce slots, no record: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes); told of its replacement
 - never heard of by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
-- never heard of by the read node, a node without nonce slots, its record handed: error; hash: none; "Transaction was replaced by a different one from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- never heard of by the read node, a node without nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes); told of its replacement
 - never heard of by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 
 ### Nothing takes its nonce
@@ -162,14 +162,14 @@ What whoever looks at a `Web3Transaction` finds once the wallet has answered wit
 
 ### It reverts, mined after the wait began
 
-- held by the read node, a node with nonce slots, its record handed: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- held by the read node, a node with nonce slots, no record: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- held by the read node, a node without nonce slots, its record handed: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- held by the read node, a node without nonce slots, no record: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- never heard of by the read node, a node with nonce slots, its record handed: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- never heard of by the read node, a node with nonce slots, no record: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- never heard of by the read node, a node without nonce slots, its record handed: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
-- never heard of by the read node, a node without nonce slots, no record: error; hash: the original; "Transaction reverted on-chain"; sent once; reads followed the original (0 for what it changes); told of the original
+- held by the read node, a node with nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- held by the read node, a node with nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- held by the read node, a node without nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- held by the read node, a node without nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- never heard of by the read node, a node with nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- never heard of by the read node, a node with nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- never heard of by the read node, a node without nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
+- never heard of by the read node, a node without nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes); told of the original
 
 ### It is repriced, mined before the wait began
 
@@ -206,13 +206,13 @@ What whoever looks at a `Web3Transaction` finds once the wallet has answered wit
 
 ### It is cancelled, mined after the wait began
 
-- held by the read node, a node with nonce slots, its record handed: error; hash: none; "Transaction was cancelled from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
-- held by the read node, a node with nonce slots, no record: error; hash: none; "Transaction was cancelled from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
-- held by the read node, a node without nonce slots, its record handed: error; hash: none; "Transaction was cancelled from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
-- held by the read node, a node without nonce slots, no record: error; hash: none; "Transaction was cancelled from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
-- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; "Transaction was cancelled from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node with nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node with nonce slots, no record: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node without nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node without nonce slots, no record: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes); told of its replacement
 - never heard of by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
-- never heard of by the read node, a node without nonce slots, its record handed: error; hash: none; "Transaction was cancelled from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- never heard of by the read node, a node without nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes); told of its replacement
 - never heard of by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 
 ### It is replaced, mined before the wait began
@@ -228,13 +228,13 @@ What whoever looks at a `Web3Transaction` finds once the wallet has answered wit
 
 ### It is replaced, mined after the wait began
 
-- held by the read node, a node with nonce slots, its record handed: error; hash: none; "Transaction was replaced by a different one from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
-- held by the read node, a node with nonce slots, no record: error; hash: none; "Transaction was replaced by a different one from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
-- held by the read node, a node without nonce slots, its record handed: error; hash: none; "Transaction was replaced by a different one from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
-- held by the read node, a node without nonce slots, no record: error; hash: none; "Transaction was replaced by a different one from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
-- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; "Transaction was replaced by a different one from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node with nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node with nonce slots, no record: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node without nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node without nonce slots, no record: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes); told of its replacement
 - never heard of by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
-- never heard of by the read node, a node without nonce slots, its record handed: error; hash: none; "Transaction was replaced by a different one from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- never heard of by the read node, a node without nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes); told of its replacement
 - never heard of by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 
 ### Nothing takes its nonce
@@ -575,11 +575,11 @@ What whoever looks at a `Web3Transaction` finds once the wallet has answered wit
 
 ### It is cancelled, mined after the wait began
 
-- held by the read node, a node with nonce slots, its record handed: error; hash: none; "Transaction was cancelled from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node with nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes); told of its replacement
 - held by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 - held by the read node, a node without nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 - held by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
-- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; "Transaction was cancelled from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes); told of its replacement
 - never heard of by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 - never heard of by the read node, a node without nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 - never heard of by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
@@ -597,11 +597,11 @@ What whoever looks at a `Web3Transaction` finds once the wallet has answered wit
 
 ### It is replaced, mined after the wait began
 
-- held by the read node, a node with nonce slots, its record handed: error; hash: none; "Transaction was replaced by a different one from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- held by the read node, a node with nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes); told of its replacement
 - held by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 - held by the read node, a node without nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 - held by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
-- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; "Transaction was replaced by a different one from your wallet."; sent once; reads followed its replacement (1 for what it changes); told of its replacement
+- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes); told of its replacement
 - never heard of by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 - never heard of by the read node, a node without nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing; told of no receipt
 - never heard of by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing; told of no receipt

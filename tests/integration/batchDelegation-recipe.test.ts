@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { tellSending } from '../mocks/sending.js';
 import type {
 	SetBatchManagerRequest,
 	SwitchBatchManagerRequest,
@@ -45,7 +46,7 @@ function makeRemoveRequest(
 }
 
 describe('BatchDelegation Flow Integration', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
 		vi.resetModules();
 
@@ -64,7 +65,7 @@ describe('BatchDelegation Flow Integration', () => {
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			writeContract: encodingWrite(mockWriteContract),
-			// sendChecked simulates every write first; these pass it through
+			// The layer simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
@@ -84,6 +85,7 @@ describe('BatchDelegation Flow Integration', () => {
 		vi.doMock('#lib/internals/troves/hints.js', () => ({
 			getTroveOperationHints: vi.fn().mockResolvedValue({ upperHint: 111n, lowerHint: 222n })
 		}));
+		await tellSending();
 	});
 
 	describe('setBatchManager (join a batch)', () => {

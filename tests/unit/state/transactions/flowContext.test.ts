@@ -7,7 +7,7 @@ import { readSentTransaction } from '#lib/internals/web3/index.js';
 
 const flowContext = await makeFlowContext();
 import type { TxRequest } from '#lib/internals/recipes/types.js';
-import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
+import type { TestStep } from '../../../mocks/recipe.js';
 
 // Mock wagmi
 vi.mock('viem/actions', async (importOriginal) => ({
@@ -137,11 +137,11 @@ describe('flowContext', () => {
 	// one and start prompting for a transaction the user walked away from.
 	describe('startFlow preparation races', () => {
 		function deferredDefinition(title: string, send = vi.fn()) {
-			let release: (steps: Web3FlowStepOptions[]) => void = () => {};
+			let release: (steps: TestStep[]) => void = () => {};
 			const definition = {
 				title,
 				getSteps: () =>
-					new Promise<Web3FlowStepOptions[]>((resolve) => {
+					new Promise<TestStep[]>((resolve) => {
 						release = resolve;
 					}),
 				getSuccessMessage: () => 'ok'
@@ -226,7 +226,7 @@ describe('flowContext', () => {
 	describe('startFlow result', () => {
 		const account = '0x1234' as const;
 		const request = (recipeId: string) => ({ recipeId, account }) as unknown as TxRequest;
-		const definition = (title: string, send: Web3FlowStepOptions['send']) => ({
+		const definition = (title: string, send: TestStep['send']) => ({
 			title,
 			getSteps: async () => [{ id: 'step1', label: 'Step 1', send }],
 			getSuccessMessage: () => 'ok'
@@ -269,7 +269,7 @@ describe('flowContext', () => {
 	describe('step outcomes', () => {
 		const account = '0x1234' as const;
 
-		function definitionWith(steps: Web3FlowStepOptions[]) {
+		function definitionWith(steps: TestStep[]) {
 			return {
 				title: 'Test Flow',
 				getSteps: vi.fn().mockResolvedValue(steps),

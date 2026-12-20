@@ -3,7 +3,6 @@
 import { zeroAddress } from 'viem';
 import { getBranchContract } from '#lib/internals/web3/index.js';
 import { isWethBranch, getBranch } from '#lib/internals/web3/env.js';
-import { sendChecked } from './write.js';
 import type { BranchId } from '#lib/types/index.js';
 import { getOpenTroveHints } from '#lib/internals/troves/hints.js';
 import { approvalSteps } from './approvals.js';
@@ -20,7 +19,11 @@ import type {
 	LeverDownRequest,
 	CloseLeverageRequest
 } from './types.js';
-import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
+import {
+	writeContract,
+	type WalletAnswer,
+	type Web3FlowStepOptions
+} from '#lib/web3state/index.js';
 import { loanLink } from './links.js';
 
 /** Refuse before building steps rather than let the transaction revert */
@@ -73,7 +76,7 @@ export async function getOpenLeverageSteps(
 /**
  * Execute the open leveraged trove transaction
  */
-async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<`0x${string}`> {
+async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<WalletAnswer> {
 	const isEthBranch = isWethBranch(request.branchId);
 	const zapper = getLeverageZapper(request.branchId);
 
@@ -115,7 +118,7 @@ async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<
 			receiver: zapper.address
 		};
 
-		return sendChecked({
+		return writeContract({
 			...zapper,
 			account: request.account,
 			functionName: 'openLeveragedTroveWithRawETH',
@@ -176,7 +179,7 @@ export async function getUpdateLeverageSteps(
 /**
  * Execute lever up (increase leverage)
  */
-async function executeLeverUp(request: LeverUpRequest): Promise<`0x${string}`> {
+async function executeLeverUp(request: LeverUpRequest): Promise<WalletAnswer> {
 	const zapper = getLeverageZapper(request.branchId);
 	const troveIdBn = BigInt(request.troveId);
 
@@ -187,7 +190,7 @@ async function executeLeverUp(request: LeverUpRequest): Promise<`0x${string}`> {
 		maxUpfrontFee: request.maxUpfrontFee
 	};
 
-	return sendChecked({
+	return writeContract({
 		...zapper,
 		account: request.account,
 		functionName: 'leverUpTrove',
@@ -198,7 +201,7 @@ async function executeLeverUp(request: LeverUpRequest): Promise<`0x${string}`> {
 /**
  * Execute lever down (decrease leverage)
  */
-async function executeLeverDown(request: LeverDownRequest): Promise<`0x${string}`> {
+async function executeLeverDown(request: LeverDownRequest): Promise<WalletAnswer> {
 	const zapper = getLeverageZapper(request.branchId);
 	const troveIdBn = BigInt(request.troveId);
 
@@ -208,7 +211,7 @@ async function executeLeverDown(request: LeverDownRequest): Promise<`0x${string}
 		minBoldAmount: request.minBoldAmount
 	};
 
-	return sendChecked({
+	return writeContract({
 		...zapper,
 		account: request.account,
 		functionName: 'leverDownTrove',
@@ -257,11 +260,11 @@ export async function getCloseLeverageSteps(
 /**
  * Execute close leveraged trove (selling collateral to repay debt)
  */
-async function executeCloseLeveragedTrove(request: CloseLeverageRequest): Promise<`0x${string}`> {
+async function executeCloseLeveragedTrove(request: CloseLeverageRequest): Promise<WalletAnswer> {
 	const zapper = getLeverageZapper(request.branchId);
 	const troveIdBn = BigInt(request.troveId);
 
-	return sendChecked({
+	return writeContract({
 		...zapper,
 		account: request.account,
 		functionName: 'closeTroveFromCollateral',

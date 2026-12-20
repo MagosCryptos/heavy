@@ -1,11 +1,9 @@
 // Token approvals for ERC20 tokens
 
-import { readContract } from '#lib/web3state/index.js';
+import { readContract, writeContract, type Web3FlowStepOptions } from '#lib/web3state/index.js';
 import { erc20Abi } from 'viem';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
 import type { Address } from '#lib/types/index.js';
-import { sendChecked } from './write.js';
-import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 
 /**
  * The step that approves `spender` for exactly `amount` of `token`, or no
@@ -51,7 +49,7 @@ export async function approvalSteps({
 			// the step that spends it
 			invalidates: [],
 			send: () =>
-				sendChecked({
+				writeContract({
 					address: token,
 					abi: erc20Abi,
 					account,

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { tellSending } from '../mocks/sending.js';
 import type { OpenLeverageRequest } from '#lib/internals/recipes/types.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
@@ -25,7 +26,7 @@ const baseRequest: OpenLeverageRequest = {
 };
 
 describe('Open Leverage Flow', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.resetModules();
 
 		mockReadContract = vi.fn(async (_config, { functionName }) => {
@@ -61,6 +62,7 @@ describe('Open Leverage Flow', () => {
 		vi.doMock('#lib/internals/troves/ownerIndex.js', () => ({
 			findFreeOwnerIndex: mockFindFreeOwnerIndex
 		}));
+		await tellSending();
 	});
 
 	afterEach(() => {

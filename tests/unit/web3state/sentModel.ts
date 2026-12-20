@@ -40,6 +40,7 @@ export interface Outcome {
 	status: 'idle' | 'pending' | 'confirming' | 'success' | 'error';
 	hash: Named | null;
 	unmined: boolean;
+	/** Why it failed, as a `Web3TransactionError` says it */
 	error: string | null;
 	/** How many times the wallet was asked to send */
 	sends: number;
@@ -86,9 +87,9 @@ export function everyFacts(): Facts[] {
 	return all;
 }
 
-const REVERTED = 'Transaction reverted on-chain';
-const CANCELLED = 'Transaction was cancelled from your wallet.';
-const REPLACED = 'Transaction was replaced by a different one from your wallet.';
+const REVERTED = 'reverted';
+const CANCELLED = 'cancelled';
+const REPLACED = 'replaced';
 
 /** The transaction is mined itself */
 const own = (fate: Fate) => fate === 'succeeds' || fate === 'reverts';
@@ -259,7 +260,7 @@ export function says(outcome: Outcome): string {
 		outcome.status,
 		`hash: ${outcome.hash ?? 'none'}`,
 		...(outcome.unmined ? ['may still be mined'] : []),
-		...(outcome.error ? [`"${outcome.error}"`] : []),
+		...(outcome.error ? [`failed as ${outcome.error}`] : []),
 		`sent ${outcome.sends === 1 ? 'once' : `${outcome.sends} times`}`,
 		`reads followed ${outcome.followed.join(', then ') || 'nothing'}${outcome.followed.length === 0 ? '' : ` (${outcome.named} for what it changes)`}`,
 		`told of ${outcome.told.join(', then ') || 'no receipt'}`

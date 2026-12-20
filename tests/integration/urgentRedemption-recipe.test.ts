@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { tellSending } from '../mocks/sending.js';
 import type { UrgentRedemptionRequest } from '#lib/internals/recipes/types.js';
 import type { Address } from '#lib/types/index.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
@@ -15,7 +16,7 @@ let mockReadContracts: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
 
 describe('Urgent Redemption Flow Integration', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
 		vi.resetModules();
 
@@ -31,7 +32,7 @@ describe('Urgent Redemption Flow Integration', () => {
 			readContract: mockReadContract,
 			readContracts: mockReadContracts,
 			writeContract: encodingWrite(mockWriteContract),
-			// sendChecked simulates every write first; these pass it through
+			// The layer simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
@@ -46,6 +47,7 @@ describe('Urgent Redemption Flow Integration', () => {
 			wagmiConfig: { getClient: () => ({}) },
 			...placeholderContracts()
 		}));
+		await tellSending();
 	});
 
 	afterEach(() => {

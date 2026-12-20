@@ -2,10 +2,13 @@
 
 import { getBranchContract } from '#lib/internals/web3/index.js';
 import { getBranch } from '#lib/internals/web3/env.js';
-import { sendChecked } from './write.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { ClaimCollateralSurplusRequest } from './types.js';
-import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
+import {
+	writeContract,
+	type WalletAnswer,
+	type Web3FlowStepOptions
+} from '#lib/web3state/index.js';
 
 /**
  * Build steps for claiming collateral surplus
@@ -30,13 +33,13 @@ export async function getClaimCollateralSurplusSteps(
  */
 async function executeClaimCollateralSurplus(
 	request: ClaimCollateralSurplusRequest
-): Promise<`0x${string}`> {
+): Promise<WalletAnswer> {
 	// CollSurplusPool.claimColl is gated to BorrowerOperations (a direct EOA call
 	// reverts). Users claim through BorrowerOperations.claimCollateral(), which
 	// forwards to the pool using msg.sender as the claimant.
 	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
 
-	return sendChecked({
+	return writeContract({
 		...borrowerOps,
 		account: request.account,
 		functionName: 'claimCollateral',

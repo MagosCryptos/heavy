@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
+import { tellSending } from '../../../mocks/sending.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../../../mocks/realAbis.js';
 
 // Mock wagmi
@@ -13,7 +14,7 @@ vi.mock('viem/actions', async (importOriginal) => ({
 vi.mock('@wagmi/core', () => ({
 	readContract: (...args: unknown[]) => mockReadContract(...args),
 	writeContract: encodingWrite((...args: unknown[]) => mockWriteContract(...args)),
-	// sendChecked simulates every write first; these pass it through
+	// The layer simulates every write first; these pass it through
 	simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 	getBlockNumber: vi.fn().mockResolvedValue(0n),
 	getBlock: vi.fn().mockResolvedValue({
@@ -44,6 +45,8 @@ const step = {
 	spender: SPENDER,
 	amount: 1000n
 };
+
+beforeAll(() => tellSending());
 
 describe('approvalSteps', () => {
 	beforeEach(() => {

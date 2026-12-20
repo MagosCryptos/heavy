@@ -2,16 +2,16 @@
 // is told it. What a Web3Transaction holds of where it stands (`status`,
 // `hash`, `unmined`) the step hands on; the flow it belongs to runs it.
 
-import type { Hash } from 'viem';
 import type { Tag } from './invalidation.js';
 import type { Web3Transaction } from './web3Transaction.svelte.js';
+import type { WalletAnswer } from './write.js';
 
 /** What a step is made from */
 export interface Web3FlowStepOptions {
 	id: string;
 	label: string;
-	/** Asks the wallet and returns what it hands back; it sends and does not wait */
-	send: () => Promise<Hash>;
+	/** Asks the wallet and returns what it handed back (`writeContract`); it sends and does not wait */
+	send: () => Promise<WalletAnswer>;
 	/** The kinds of data this step changes, where that is not what its flow names */
 	invalidates?: readonly Tag[];
 	/**

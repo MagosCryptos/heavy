@@ -7,7 +7,8 @@ import {
 	encodeErrorResult,
 	type Abi
 } from 'viem';
-import { describeTxError, withProtocolErrors } from '#lib/internals/recipes/errors.js';
+import { Web3TransactionError } from '#lib/web3state/index.js';
+import { describeTxError, PROTOCOL_ERRORS } from '#lib/internals/recipes/errors.js';
 import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
 import { Governance } from '#lib/internals/abi/Governance.js';
 
@@ -34,22 +35,16 @@ function revert(data: `0x${string}`, abi: Abi) {
 	);
 }
 
-describe('withProtocolErrors', () => {
+// As the web3state layer simulates a call: its own ABI with the protocol's errors
+const ZAPPER_ABI: Abi = [...(LeverageWETHZapper as Abi), ...PROTOCOL_ERRORS];
+
+describe('PROTOCOL_ERRORS', () => {
 	it('lets a zapper ABI name a BorrowerOperations revert', () => {
 		// The zapper ABI alone declares only its own four errors
 		expect(() => decodeErrorResult({ abi: LeverageWETHZapper, data: TROVE_EXISTS })).toThrow();
 
-		const decoded = decodeErrorResult({
-			abi: withProtocolErrors(LeverageWETHZapper),
-			data: TROVE_EXISTS
-		});
+		const decoded = decodeErrorResult({ abi: ZAPPER_ABI, data: TROVE_EXISTS });
 		expect(decoded.errorName).toBe('TroveExists');
-	});
-
-	it('does not duplicate errors the ABI already declares', () => {
-		const merged = withProtocolErrors(LeverageWETHZapper);
-		const names = merged.filter((item) => item.type === 'error').map((item) => item.name);
-		expect(names.filter((name) => name === 'NotBorrower')).toHaveLength(1);
 	});
 });
 
@@ -65,7 +60,7 @@ describe('describeTxError', () => {
 	});
 
 	it('names a custom-error revert that bubbled up through the zapper', () => {
-		const error = revert(TROVE_EXISTS, withProtocolErrors(LeverageWETHZapper));
+		const error = revert(TROVE_EXISTS, ZAPPER_ABI);
 
 		expect(describeTxError(error)).toBe('A loan with this ID already exists for your account.');
 	});
@@ -73,10 +68,12 @@ describe('describeTxError', () => {
 	// It used to say "That repays more than the loan owes", which is the
 	// opposite: the repayment is too small for the collateral taken out
 	it('explains the below-critical-ratio rule behind a repayment that is too small', () => {
-		const abi = withProtocolErrors(LeverageWETHZapper);
-		const data = encodeErrorResult({ abi, errorName: 'RepaymentNotMatchingCollWithdrawal' });
+		const data = encodeErrorResult({
+			abi: ZAPPER_ABI,
+			errorName: 'RepaymentNotMatchingCollWithdrawal'
+		});
 
-		expect(describeTxError(revert(data, abi))).toBe(
+		expect(describeTxError(revert(data, ZAPPER_ABI))).toBe(
 			'The branch is below its critical collateral ratio, so withdrawing collateral needs a repayment worth at least as much.'
 		);
 	});
@@ -136,10 +133,9 @@ describe('describeTxError', () => {
 			'The redemption would return less collateral than the minimum set for it. Prices or fees moved. Try again.'
 		]
 	])('words the %s revert', (errorName, args, message) => {
-		const abi = withProtocolErrors(LeverageWETHZapper);
-		const data = encodeErrorResult({ abi, errorName, args } as never);
+		const data = encodeErrorResult({ abi: ZAPPER_ABI, errorName, args } as never);
 
-		expect(describeTxError(revert(data, abi))).toBe(message);
+		expect(describeTxError(revert(data, ZAPPER_ABI))).toBe(message);
 	});
 
 	// A zapper close checks the loan's collateral after the part sold to repay
@@ -198,18 +194,29 @@ describe('describeTxError', () => {
 	});
 
 	it('names a decoded error it has no wording for', () => {
-		const abi = withProtocolErrors(LeverageWETHZapper);
-		const data = encodeErrorResult({ abi, errorName: 'BatchSharesRatioTooLow' });
+		const data = encodeErrorResult({ abi: ZAPPER_ABI, errorName: 'BatchSharesRatioTooLow' });
 
-		expect(describeTxError(revert(data, abi))).toBe(
+		expect(describeTxError(revert(data, ZAPPER_ABI))).toBe(
 			'The transaction would fail (BatchSharesRatioTooLow).'
 		);
 	});
 
+	// The web3state layer holds no sentence: it says the reason, and these are the words
+	it.each([
+		['reverted', 'Transaction reverted on-chain'],
+		['cancelled', 'Transaction was cancelled from your wallet.'],
+		['replaced', 'Transaction was replaced by a different one from your wallet.'],
+		['unanswered', 'Transaction hash unavailable'],
+		[
+			'readsBehind',
+			"Your connection to the chain hasn't caught up with the block your last step was mined in. Retry in a moment."
+		]
+	] as const)('says a transaction that was %s in the app’s words', (reason, message) => {
+		expect(describeTxError(new Web3TransactionError(reason))).toBe(message);
+	});
+
 	it('passes a plain Error message through', () => {
-		expect(describeTxError(new Error('Transaction reverted on-chain'))).toBe(
-			'Transaction reverted on-chain'
-		);
+		expect(describeTxError(new Error('No such loan'))).toBe('No such loan');
 	});
 
 	it('falls back for a non-Error', () => {

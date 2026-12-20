@@ -163,9 +163,9 @@ export function applySlippage(amount: bigint, slippage: number, increase: boolea
 // branch's total collateral ratio (TCR) is below its critical ratio (CCR),
 // or would end up there. Every figure is a 1e18-scaled bigint, as on chain,
 // so a change that lands exactly on CCR is judged the way the contract
-// judges it. sendChecked's simulation catches all of these anyway; this lets
-// a form say why before anything is signed (and before an LST approval is
-// mined for a step that would revert).
+// judges it. The simulation before a send catches all of these anyway; this
+// lets a form say why before anything is signed (and before an LST approval
+// is mined for a step that would revert).
 
 /** LiquityMath._computeCR's ratio for zero debt */
 const MAX_CR = 2n ** 256n - 1n;

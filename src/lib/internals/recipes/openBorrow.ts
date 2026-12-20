@@ -3,7 +3,6 @@
 import { zeroAddress } from 'viem';
 import { getBranchContract } from '#lib/internals/web3/index.js';
 import { getBranch, isWethBranch } from '#lib/internals/web3/env.js';
-import { sendChecked } from './write.js';
 import { getOpenTroveHints } from '#lib/internals/troves/hints.js';
 import { approvalSteps } from './approvals.js';
 import { getLeverageZapper } from '#lib/internals/troves/zapper.js';
@@ -12,7 +11,11 @@ import { findFreeOwnerIndex } from '#lib/internals/troves/ownerIndex.js';
 import { ETH_GAS_COMPENSATION } from '#lib/internals/protocol/rules.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { OpenBorrowRequest } from './types.js';
-import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
+import {
+	writeContract,
+	type WalletAnswer,
+	type Web3FlowStepOptions
+} from '#lib/web3state/index.js';
 
 /**
  * Build steps for opening a borrow position
@@ -52,7 +55,7 @@ export async function getOpenBorrowSteps(
 /**
  * Execute the open trove transaction
  */
-async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string}`> {
+async function executeOpenTrove(request: OpenBorrowRequest): Promise<WalletAnswer> {
 	// Get hints for sorted trove insertion
 	const { upperHint, lowerHint } = await getOpenTroveHints(
 		request.branchId,
@@ -86,7 +89,7 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<`0x${string
 		// only the ETH gas compensation the zapper wraps to WETH.
 		const isEthBranch = isWethBranch(request.branchId);
 
-		return sendChecked({
+		return writeContract({
 			...zapper,
 			account: request.account,
 			functionName: 'openTroveWithRawETH',

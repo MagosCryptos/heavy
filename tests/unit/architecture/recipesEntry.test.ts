@@ -7,9 +7,8 @@ import { sources, specifiers } from './sources';
  * the steps of a recipe. `src/lib/state/transactions/` is all of it the rest
  * of the app sees: the flow context, which starts the recipe a request names,
  * a form's submit, and the types of the requests. So nothing else can send
- * past a recipe, or pair a request with another's (`sendChecked`
- * with no simulation of the steps before it, a step builder with no check of
- * the trove's owner). No route or component imports `internals/` at all
+ * past a recipe, or pair a request with another's (a step builder with no
+ * check of the trove's owner). No route or component imports `internals/` at all
  * (internals.test.ts); this holds the state objects and the models to the
  * same door. Tests may reach past it.
  */

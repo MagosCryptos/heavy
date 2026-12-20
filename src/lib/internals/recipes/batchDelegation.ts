@@ -2,7 +2,6 @@
 
 import { getBranch } from '#lib/internals/web3/env.js';
 import { getBranchContract } from '#lib/internals/web3/index.js';
-import { sendChecked } from './write.js';
 import { getTroveOperationHints } from '#lib/internals/troves/hints.js';
 import {
 	predictJoinBatchUpfrontFee,
@@ -16,7 +15,11 @@ import type {
 	SwitchBatchManagerRequest,
 	RemoveFromBatchRequest
 } from './types.js';
-import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
+import {
+	writeContract,
+	type WalletAnswer,
+	type Web3FlowStepOptions
+} from '#lib/web3state/index.js';
 import { loanLink } from './links.js';
 
 // ============================================
@@ -41,7 +44,7 @@ export async function getSetBatchManagerSteps(
 /**
  * Execute set batch manager transaction
  */
-async function executeSetBatchManager(request: SetBatchManagerRequest): Promise<`0x${string}`> {
+async function executeSetBatchManager(request: SetBatchManagerRequest): Promise<WalletAnswer> {
 	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
 	const troveId = BigInt(request.troveId);
 
@@ -61,7 +64,7 @@ async function executeSetBatchManager(request: SetBatchManagerRequest): Promise<
 		request.batchManager
 	);
 
-	return sendChecked({
+	return writeContract({
 		...borrowerOps,
 		account: request.account,
 		functionName: 'setInterestBatchManager',
@@ -109,7 +112,7 @@ export async function getSwitchBatchManagerSteps(
  */
 async function executeSwitchBatchManager(
 	request: SwitchBatchManagerRequest
-): Promise<`0x${string}`> {
+): Promise<WalletAnswer> {
 	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
 	const troveId = BigInt(request.troveId);
 
@@ -124,7 +127,7 @@ async function executeSwitchBatchManager(
 		predictJoinBatchUpfrontFee(request.branchId, troveId, request.newBatchManager)
 	]);
 
-	return sendChecked({
+	return writeContract({
 		...borrowerOps,
 		account: request.account,
 		functionName: 'switchBatchManager',
@@ -176,7 +179,7 @@ export async function getRemoveFromBatchSteps(
 /**
  * Execute remove from batch transaction
  */
-async function executeRemoveFromBatch(request: RemoveFromBatchRequest): Promise<`0x${string}`> {
+async function executeRemoveFromBatch(request: RemoveFromBatchRequest): Promise<WalletAnswer> {
 	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
 	const troveId = BigInt(request.troveId);
 
@@ -194,7 +197,7 @@ async function executeRemoveFromBatch(request: RemoveFromBatchRequest): Promise<
 		request.newInterestRate
 	);
 
-	return sendChecked({
+	return writeContract({
 		...borrowerOps,
 		account: request.account,
 		functionName: 'removeFromBatch',

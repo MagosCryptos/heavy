@@ -36,6 +36,14 @@ export const config = {
 	flows: null as Web3FlowSettings | null
 };
 
+/** What every flow of the app shares, once it has said */
+export function flowSettings(): Web3FlowSettings {
+	if (!config.flows) {
+		throw new Error('Nothing can be sent before the layer is told who signs: configure({ flows })');
+	}
+	return config.flows;
+}
+
 /** Sets what the app passes, and leaves the rest as it is */
 export function configure(given: Partial<typeof config>): void {
 	Object.assign(config, given);

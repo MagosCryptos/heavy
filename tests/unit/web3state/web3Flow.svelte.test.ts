@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getTransactionReceipt } from '@wagmi/core';
+import { getTransactionReceipt, simulateContract, writeContract as signAndSend } from '@wagmi/core';
+import { BaseError, ContractFunctionRevertedError, parseAbi } from 'viem';
 import { waitForTransactionReceipt } from 'viem/actions';
 import {
 	configure,
 	Web3TermsMovedError,
 	Web3Flow,
+	writeContract,
 	type Deferral,
 	type Web3FlowSettings,
 	type Web3FlowStepOptions
@@ -24,7 +26,10 @@ vi.mock('viem/actions', async (importOriginal) => ({
 }));
 vi.mock('@wagmi/core', () => ({
 	getTransactionReceipt: vi.fn(),
-	getBlockNumber: vi.fn().mockResolvedValue(0n)
+	getBlockNumber: vi.fn().mockResolvedValue(0n),
+	simulateContract: vi.fn(),
+	writeContract: vi.fn(),
+	getBytecode: vi.fn()
 }));
 vi.mock('#lib/web3state/blockClock.js', () => ({
 	everyBlock: (tick: () => void) => {
@@ -38,6 +43,7 @@ const BOB = '0x0000000000000000000000000000000000000b0b' as const;
 const HASH = `0x${'1'.repeat(64)}` as const;
 const OTHER_HASH = `0x${'2'.repeat(64)}` as const;
 const REQUEST = `0x${'a'.repeat(64)}` as const;
+const LEVER = parseAbi(['function lever()']);
 
 const mined = (status: 'success' | 'reverted' = 'success', hash: `0x${string}` = HASH) => ({
 	status,
@@ -220,7 +226,7 @@ describe('Web3Flow: its steps in turn', () => {
 		const flow = flowOf([deposit]);
 
 		expect(await flow.run()).toBe(false);
-		expect(flow.error).toBe('Said: Transaction reverted on-chain');
+		expect(flow.error).toBe('Said: Transaction: reverted');
 
 		// What it finds of the transaction it sent: mined, reverted
 		vi.mocked(getTransactionReceipt).mockResolvedValueOnce(mined('reverted') as never);
@@ -826,8 +832,22 @@ describe('Web3Flow: the reads that follow each step', () => {
 });
 
 describe('Web3Flow: terms that no longer hold', () => {
-	const simulationReverted = (error: unknown) =>
-		error instanceof Error && error.message === 'simulation reverted';
+	const revert = () =>
+		new BaseError('simulation reverted', {
+			cause: new ContractFunctionRevertedError({
+				abi: [],
+				functionName: 'lever',
+				message: 'Too little received'
+			})
+		});
+	// Sends as a step does, so the layer's own simulation is the one that reverts
+	const sends = () =>
+		vi.fn(() => writeContract({ address: BOB, abi: LEVER, functionName: 'lever' }));
+
+	beforeEach(() => {
+		vi.mocked(simulateContract).mockReset().mockRejectedValue(revert());
+		vi.mocked(signAndSend).mockReset().mockResolvedValue(HASH);
+	});
 
 	it('is spent when a step finds its terms have moved, and drops what holds them', async () => {
 		const dropped = vi.fn();
@@ -852,10 +872,9 @@ describe('Web3Flow: terms that no longer hold', () => {
 	});
 
 	it('is spent when a step that names terms reverts in its simulation', async () => {
-		tell({ simulationReverted });
 		const dropped = vi.fn();
 		const stop = onDrop('quotes', dropped);
-		const lever = step('lever', vi.fn().mockRejectedValue(new Error('simulation reverted')), {
+		const lever = step('lever', sends(), {
 			drops: ['quotes']
 		});
 		const flow = flowOf([lever]);
@@ -868,14 +887,11 @@ describe('Web3Flow: terms that no longer hold', () => {
 	});
 
 	it('can be retried when that step failed for another reason', async () => {
-		tell({ simulationReverted });
 		const dropped = vi.fn();
 		const stop = onDrop('quotes', dropped);
-		const lever = step(
-			'lever',
-			vi.fn().mockRejectedValueOnce(new Error('User rejected')).mockResolvedValue(HASH),
-			{ drops: ['quotes'] }
-		);
+		vi.mocked(simulateContract).mockResolvedValue({} as never);
+		vi.mocked(signAndSend).mockRejectedValueOnce(new Error('User rejected'));
+		const lever = step('lever', sends(), { drops: ['quotes'] });
 		const flow = flowOf([lever]);
 
 		await flow.run();
@@ -888,14 +904,13 @@ describe('Web3Flow: terms that no longer hold', () => {
 	});
 
 	it('can be retried when a step that names no terms reverts in its simulation', async () => {
-		tell({ simulationReverted });
-		const deposit = step('deposit', vi.fn().mockRejectedValue(new Error('simulation reverted')));
+		const deposit = step('deposit', sends());
 		const flow = flowOf([deposit]);
 
 		await flow.run();
 
 		expect(flow.spent).toBe(false);
-		expect(flow.error).toBe('Said: simulation reverted');
+		expect(flow.error).toContain('Said: simulation reverted');
 	});
 });
 

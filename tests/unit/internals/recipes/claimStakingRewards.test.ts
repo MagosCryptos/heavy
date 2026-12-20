@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Address } from '#lib/types/index.js';
 import { encodingWrite } from '../../../mocks/realAbis.js';
+import { tellSending } from '../../../mocks/sending.js';
 
 /**
  * Claiming V1 staking rewards: one Governance.claimFromStakingV1 call, which
@@ -14,7 +15,7 @@ let mockSimulate: ReturnType<typeof vi.fn>;
 let mockWrite: ReturnType<typeof vi.fn>;
 
 describe('getClaimStakingRewardsSteps', () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.resetModules();
 		mockSimulate = vi.fn().mockResolvedValue({ result: undefined, request: {} });
 		mockWrite = vi.fn().mockResolvedValue(TX_HASH);
@@ -23,10 +24,11 @@ describe('getClaimStakingRewardsSteps', () => {
 			simulateContract: mockSimulate,
 			writeContract: encodingWrite(mockWrite),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
-			// sendChecked asks whether the sender is a plain account, and for an estimate
+			// The layer asks whether the sender is a plain account, and for an estimate
 			getBytecode: vi.fn().mockResolvedValue(undefined),
 			estimateGas: vi.fn().mockResolvedValue(200_000n)
 		}));
+		await tellSending();
 	});
 
 	afterEach(() => {

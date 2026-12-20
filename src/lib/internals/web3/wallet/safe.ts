@@ -8,8 +8,9 @@
 // executed it. Validation is hand-rolled (Heavy has no valibot dependency);
 // we only read the fields we use.
 
-import { call, getBytecode } from '@wagmi/core';
+import { call } from '@wagmi/core';
 import { decodeFunctionResult, encodeFunctionData, multicall3Abi, parseAbi } from 'viem';
+import { isPlainAccount } from '#lib/web3state/index.js';
 import type { Address } from '#lib/types/index.js';
 import { NETWORK_TIMEOUT_MS } from '#lib/utils/timing.js';
 import { chain, wagmiConfig } from '../config.js';
@@ -21,26 +22,6 @@ const safeAbi = parseAbi([
 	'function getOwners() view returns (address[])'
 ]);
 
-// An EOA delegating to a contract under EIP-7702 has code too: 0xef0100 and
-// the contract's address. It still signs its own transactions.
-const DELEGATION_PREFIX = '0xef0100';
-const DELEGATION_LENGTH = 2 + 2 * 23;
-
-function isDelegation(code: string): boolean {
-	return code.startsWith(DELEGATION_PREFIX) && code.length === DELEGATION_LENGTH;
-}
-
-/**
- * Whether `address` signs with its own key: it has no code, or it is an EOA
- * delegating under EIP-7702. A token's permit checks a signature with
- * ecrecover, which only such an account's signature passes. Throws when the
- * code can't be read.
- */
-export async function isPlainAccount(address: Address): Promise<boolean> {
-	const code = await getBytecode(wagmiConfig, { address });
-	return !code || code === '0x' || isDelegation(code);
-}
-
 /**
  * Whether the code at `address` answers getThreshold and getOwners as a Safe
  * does. Both calls go through Multicall3, so the EVM decides whether they
@@ -48,9 +29,7 @@ export async function isPlainAccount(address: Address): Promise<boolean> {
  * reports an internal RPC error as a revert).
  */
 async function readIsSafe(address: Address): Promise<boolean> {
-	const code = await getBytecode(wagmiConfig, { address });
-	if (!code || code === '0x') return false;
-	if (isDelegation(code)) return false;
+	if (await isPlainAccount(wagmiConfig, { address })) return false;
 
 	const multicall3 = chain.contracts?.multicall3?.address;
 	if (!multicall3) throw new Error('No Multicall3 address for this chain');

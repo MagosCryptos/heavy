@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { WalletAnswer } from '#lib/web3state/index.js';
 import { mount, unmount, createRawSnippet, flushSync } from 'svelte';
 import AppShell from '#lib/components/layout/AppShell.svelte';
 import { subgraphHealth, rpcHealth, chainHead } from '#lib/state/index.js';
@@ -20,7 +21,9 @@ vi.mock('#lib/state/transactions/flowContext.svelte.js', async (importOriginal) 
 			super({
 				testRecipe: {
 					title: 'Test flow',
-					getSteps: async () => [{ id: 's1', label: 'Step 1', send: async () => '0x' as const }],
+					getSteps: async () => [
+						{ id: 's1', label: 'Step 1', send: async () => '0x' as WalletAnswer }
+					],
 					getSuccessMessage: () => 'done'
 				}
 			});

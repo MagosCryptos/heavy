@@ -12,15 +12,16 @@
 // said) the app tells the layer once: `configure({ flows })`.
 
 import type { Config } from '@wagmi/core';
-import type { Address, Hash } from 'viem';
+import type { Abi, Address, Hash } from 'viem';
 import { everyBlock } from './blockClock.js';
 import { chainMoved } from './calls.js';
-import { config } from './config.js';
+import { flowSettings } from './config.js';
 import { drop, invalidate, type Tag } from './invalidation.js';
 import type { Deferral, SentTransaction } from './mining.js';
 import { Web3FlowStep, type Web3FlowStepOptions } from './web3FlowStep.svelte.js';
 import { Web3TermsMovedError } from './web3TermsMovedError.js';
 import { Web3Transaction } from './web3Transaction.svelte.js';
+import { isSimulationRevert } from './write.js';
 
 /** What every flow of the app shares, told once (`configure({ flows })`) */
 export interface Web3FlowSettings {
@@ -28,6 +29,11 @@ export interface Web3FlowSettings {
 	wagmi: Config;
 	/** The wallet, as the app holds it */
 	signer: {
+		/**
+		 * The config that holds the wallet's connection, which a call is signed
+		 * through; `wagmi` where it is left out, or null (not loaded yet)
+		 */
+		wagmi?: () => Config | null;
 		/** The account connected now, if one is */
 		account: () => Address | null | undefined;
 		/** The chain the wallet is on, when that is known */
@@ -37,6 +43,12 @@ export interface Web3FlowSettings {
 	};
 	/** The chain every step is sent on */
 	chain: { id: number };
+	/**
+	 * The errors a call can revert with beside those its own ABI declares,
+	 * since a revert bubbles up through a contract that declares none of it:
+	 * a simulation is decoded with them
+	 */
+	errors?: Abi;
 	/** A step's failure, as the user is told it */
 	describe: (error: unknown) => string;
 	/** A flow that could not be started, as the user is told it; `describe` when left out */
@@ -75,8 +87,6 @@ export interface Web3FlowSettings {
 		/** Told of each transaction of a flow's that was mined */
 		mined?: (account: Address, hash: Hash) => void;
 	};
-	/** Whether `error` is a step's simulation reverting, so before the wallet was asked */
-	simulationReverted?: (error: unknown) => boolean;
 	/**
 	 * The transaction of `hash` as the node it was sent through holds it (the
 	 * wallet's own), handed to each step's `Web3Transaction` (`lookUpSent`)
@@ -100,13 +110,6 @@ interface Web3FlowOptions {
 	 * promise that settles once the reads that followed have
 	 */
 	onSuccess?: (refreshed: Promise<void>) => unknown;
-}
-
-function settings(): Web3FlowSettings {
-	if (!config.flows) {
-		throw new Error('No flow can be made before the layer is told who signs: configure({ flows })');
-	}
-	return config.flows;
 }
 
 /**
@@ -213,7 +216,7 @@ export class Web3Flow {
 			describe,
 			describeStart,
 			lookUpSent
-		} = settings();
+		} = flowSettings();
 		const { steps, invalidates, review } = this.#options;
 
 		this.status = 'building';
@@ -345,7 +348,7 @@ export class Web3Flow {
 
 	/** Watch the signer for as long as the flow can still send */
 	#follow() {
-		this.#unfollow ??= settings().signer.onChange(() => this.#onSignerChange());
+		this.#unfollow ??= flowSettings().signer.onChange(() => this.#onSignerChange());
 	}
 
 	#stopFollowing() {
@@ -358,7 +361,7 @@ export class Web3Flow {
 	 * counted: the count is a warning, and a failed one holds nothing back.
 	 */
 	async #countWaiting(): Promise<number> {
-		const reads = settings().waiting;
+		const reads = flowSettings().waiting;
 		if (!reads) return 0;
 		try {
 			return await reads.count(this.account);
@@ -388,7 +391,7 @@ export class Web3Flow {
 		// A failed count proves nothing either way: keep holding until one lands
 		let waiting: number | null = null;
 		try {
-			waiting = (await settings().waiting?.count(this.account)) ?? null;
+			waiting = (await flowSettings().waiting?.count(this.account)) ?? null;
 		} catch {
 			// Held still
 		}
@@ -402,7 +405,7 @@ export class Web3Flow {
 
 		this.status = 'error';
 		this.spent = true;
-		this.error = settings().messages.waitingMined;
+		this.error = flowSettings().messages.waitingMined;
 		this.#stopFollowing();
 		// What they changed is out of date wherever it is shown, and nothing
 		// says what that was: everything
@@ -438,7 +441,7 @@ export class Web3Flow {
 
 	/** True when every step succeeded and the run is still the current one */
 	async #runSteps(run: number, startIndex: number): Promise<boolean> {
-		const { describe, simulationReverted, messages } = settings();
+		const { describe, messages } = flowSettings();
 		const stale = () => run !== this.#runs;
 
 		for (const [i, step] of this.steps.entries()) {
@@ -463,8 +466,7 @@ export class Web3Flow {
 				// terms no longer hold. Sending the same ones again would revert
 				// the same way, so the flow is spent
 				const spent =
-					e instanceof Web3TermsMovedError ||
-					(step.drops.length > 0 && simulationReverted?.(e) === true);
+					e instanceof Web3TermsMovedError || (step.drops.length > 0 && isSimulationRevert(e));
 				if (spent) {
 					message = messages.termsMoved(message);
 					// Whoever holds those terms would hand them over again: drop
@@ -491,7 +493,7 @@ export class Web3Flow {
 	 * wallet ever prompts.
 	 */
 	#assertSigner() {
-		const { signer, chain, messages } = settings();
+		const { signer, chain, messages } = flowSettings();
 		const chainId = signer.chainId();
 		if (chainId !== undefined && chainId !== chain.id)
 			throw new SignerRefused(messages.wrongNetwork);
@@ -522,7 +524,7 @@ export class Web3Flow {
 
 		this.#stopFollowing();
 
-		const message = settings().messages.signerChanged;
+		const message = flowSettings().messages.signerChanged;
 		// The step's transaction has failed with the reason, which ends the loop
 		// that runs it: its pending await can't turn this failure into a
 		// success. One sent and not mined yet may still be waiting (`unmined`)

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { isAddress } from 'viem';
 import {
 	contractAddress,
-	encodingSendChecked,
+	encodingLayerWrite,
 	encodingWrite,
 	placeholderContracts,
 	realAbi
@@ -55,10 +55,10 @@ describe('encodingWrite', () => {
 	});
 });
 
-describe('encodingSendChecked', () => {
+describe('encodingLayerWrite', () => {
 	it('checks the call the same way', () => {
 		const inner = vi.fn();
-		const send = encodingSendChecked(inner);
+		const send = encodingLayerWrite(inner);
 
 		send({ abi: realAbi('BoldToken'), functionName: 'transfer', args: [OWNER, 1n] });
 		expect(inner).toHaveBeenCalledTimes(1);

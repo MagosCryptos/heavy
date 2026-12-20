@@ -2,9 +2,8 @@ import type { Address } from '#lib/types/index.js';
 import { defineRecipe } from './defineRecipe.js';
 import { allocationArgs } from './allocationArgs.js';
 import type { AllocateVotingPowerRequest, ClaimBribesRequest } from './types.js';
-import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
+import { writeContract, type Web3FlowStepOptions } from '#lib/web3state/index.js';
 import { getProtocolContract } from '#lib/internals/web3/index.js';
-import { sendChecked } from './write.js';
 import { BribeInitiative } from '#lib/internals/abi/index.js';
 import { readInitiativeCandidates } from '#lib/internals/governance/readers.js';
 import { readUserAllocations } from '#lib/internals/governance/userState.js';
@@ -52,7 +51,7 @@ export async function getAllocateVotingPowerSteps(
 				await readUserAllocations(request.account, candidates.addresses)
 			).map(({ initiative }) => initiative);
 
-			return sendChecked(
+			return writeContract(
 				{
 					...Governance,
 					account: request.account,
@@ -116,7 +115,7 @@ export async function getClaimBribesSteps(
 			id: `claimBribe-${initiative}`,
 			label: `Claim from ${initiative.slice(0, 8)}...`,
 			send: () =>
-				sendChecked({
+				writeContract({
 					account: request.account,
 					abi: BribeInitiative,
 					address: initiative,

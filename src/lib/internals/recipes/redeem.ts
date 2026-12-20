@@ -6,11 +6,14 @@
 // materially worse terms than previewed.
 
 import { getProtocolContract } from '#lib/internals/web3/index.js';
-import { sendChecked } from './write.js';
 import { approvalSteps } from './approvals.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { RedeemBoldRequest } from './types.js';
-import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
+import {
+	writeContract,
+	type WalletAnswer,
+	type Web3FlowStepOptions
+} from '#lib/web3state/index.js';
 
 const ONE = 10n ** 18n;
 
@@ -58,7 +61,7 @@ export async function getRedeemBoldSteps(
 /**
  * Execute the redemption
  */
-async function executeRedeem(request: RedeemBoldRequest): Promise<`0x${string}`> {
+async function executeRedeem(request: RedeemBoldRequest): Promise<WalletAnswer> {
 	const redemptionHelper = getProtocolContract('RedemptionHelper');
 
 	const maxFeePct = request.feePct + request.slippageTolerance;
@@ -66,7 +69,7 @@ async function executeRedeem(request: RedeemBoldRequest): Promise<`0x${string}`>
 		(coll) => (coll * (ONE - request.slippageTolerance)) / ONE
 	);
 
-	return sendChecked({
+	return writeContract({
 		...redemptionHelper,
 		account: request.account,
 		functionName: 'redeemCollateral',

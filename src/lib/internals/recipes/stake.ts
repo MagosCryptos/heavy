@@ -3,8 +3,7 @@
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { getBytecode } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
-import { wagmiConfig, getProtocolContract, isPlainAccount } from '#lib/internals/web3/index.js';
-import { sendChecked } from './write.js';
+import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
 import { Governance as GovernanceAbi } from '#lib/internals/abi/index.js';
 import { approvalSteps } from './approvals.js';
 import { signPermit, walletSignsPermits } from './permit.js';
@@ -12,7 +11,7 @@ import { defineRecipe } from './defineRecipe.js';
 import { VOTE_GAS_HEADROOM } from './governance.js';
 import { allocationArgs } from './allocationArgs.js';
 import type { StakeLqtyRequest, UnstakeLqtyRequest, ClaimStakingRewardsRequest } from './types.js';
-import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
+import { isPlainAccount, writeContract, type Web3FlowStepOptions } from '#lib/web3state/index.js';
 import type { Address, UserAllocation } from '#lib/types/index.js';
 import {
 	calculateUnstakingStrategy,
@@ -53,11 +52,12 @@ async function hasUserProxy(account: Address): Promise<boolean> {
 }
 
 /**
- * Whether to stake with a permit: the account signs with its own key (see
- * isPlainAccount), and its wallet hasn't already failed to sign one.
+ * Whether to stake with a permit: the account signs with its own key, since
+ * the token checks the signature with ecrecover, which only such an account's
+ * passes, and its wallet hasn't already failed to sign one.
  */
 async function canStakeViaPermit(account: Address): Promise<boolean> {
-	return walletSignsPermits(account) && (await isPlainAccount(account));
+	return walletSignsPermits(account) && (await isPlainAccount(wagmiConfig, { address: account }));
 }
 
 /**
@@ -106,7 +106,7 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<Web3
 					// The proxy ignores a permit LQTY rejects, and the stake
 					// then fails on the allowance: the simulation catches that
 					// before the wallet prompts (see describeTxError)
-					return sendChecked({
+					return writeContract({
 						...governance,
 						account: request.account,
 						functionName: 'depositLQTYViaPermit',
@@ -130,7 +130,7 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<Web3
 			id: 'deployProxy',
 			label: 'Initialize Staking',
 			send: () =>
-				sendChecked({
+				writeContract({
 					...governance,
 					account: request.account,
 					functionName: 'deployUserProxy'
@@ -145,7 +145,7 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<Web3
 		id: 'stake',
 		label: 'Stake LQTY',
 		send: () =>
-			sendChecked({
+			writeContract({
 				...governance,
 				account: request.account,
 				functionName: 'depositLQTY',
@@ -249,7 +249,7 @@ export async function getUnstakeLqtySteps(
 				// Withdrawing draws from unallocated LQTY only, so no allocation
 				// handling is needed when it covers the amount
 				if (nonZeroAllocations.length === 0 || userStates.unallocatedLQTY >= request.amount) {
-					return sendChecked({
+					return writeContract({
 						...governance,
 						account: request.account,
 						functionName: 'withdrawLQTY',
@@ -281,7 +281,7 @@ export async function getUnstakeLqtySteps(
 				const inputs = buildUnstakeInputs(strategy, allocatedInitiatives, request.amount);
 
 				// It resets or re-casts the votes first
-				return sendChecked(
+				return writeContract(
 					{
 						...governance,
 						account: request.account,
@@ -308,7 +308,7 @@ export async function getClaimStakingRewardsSteps(
 			id: 'claim',
 			label: 'Claim Rewards',
 			send: () =>
-				sendChecked({
+				writeContract({
 					...governance,
 					account: request.account,
 					functionName: 'claimFromStakingV1',

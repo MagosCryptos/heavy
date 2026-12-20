@@ -6,10 +6,9 @@
 // slippage protection.
 
 import { getBranchContract } from '#lib/internals/web3/index.js';
-import { sendChecked } from './write.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { UrgentRedemptionRequest } from './types.js';
-import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
+import { writeContract, type Web3FlowStepOptions } from '#lib/web3state/index.js';
 
 /**
  * Build steps for an urgent redemption
@@ -40,7 +39,7 @@ export async function getUrgentRedemptionSteps(
 		// The floor is the preview's
 		drops: ['quotes'],
 		send: () =>
-			sendChecked({
+			writeContract({
 				...troveManager,
 				account: request.account,
 				functionName: 'urgentRedemption',

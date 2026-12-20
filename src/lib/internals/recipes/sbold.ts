@@ -1,10 +1,14 @@
 // SBOLD vault transaction recipes (deposit and redeem)
 
-import { readContract } from '#lib/web3state/index.js';
+import {
+	readContract,
+	Web3TermsMovedError,
+	writeContract,
+	type WalletAnswer,
+	type Web3FlowStepOptions
+} from '#lib/web3state/index.js';
 import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
-import { sendChecked } from './write.js';
 import { approvalSteps } from './approvals.js';
-import { Web3TermsMovedError } from '#lib/web3state/index.js';
 import {
 	formatSbold,
 	getSboldContract,
@@ -13,7 +17,6 @@ import {
 } from '#lib/internals/sbold/vault.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { SboldDepositRequest, SboldRedeemRequest } from './types.js';
-import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
 
 // The vault's deposit and redeem take no minimum out. What the user was shown
 // is checked against the vault's own preview as the step starts, so a share
@@ -62,7 +65,7 @@ export async function getSboldDepositSteps(
 /**
  * Execute SBOLD deposit
  */
-async function executeSboldDeposit(request: SboldDepositRequest): Promise<`0x${string}`> {
+async function executeSboldDeposit(request: SboldDepositRequest): Promise<WalletAnswer> {
 	const sboldContract = getSboldContract();
 
 	const shares = await readContract(wagmiConfig, {
@@ -76,7 +79,7 @@ async function executeSboldDeposit(request: SboldDepositRequest): Promise<`0x${s
 		);
 	}
 
-	return sendChecked({
+	return writeContract({
 		...sboldContract,
 		account: request.account,
 		functionName: 'deposit',
@@ -103,7 +106,7 @@ export async function getSboldRedeemSteps(
 /**
  * Execute SBOLD redeem
  */
-async function executeSboldRedeem(request: SboldRedeemRequest): Promise<`0x${string}`> {
+async function executeSboldRedeem(request: SboldRedeemRequest): Promise<WalletAnswer> {
 	const sboldContract = getSboldContract();
 
 	const assets = await readContract(wagmiConfig, {
@@ -117,7 +120,7 @@ async function executeSboldRedeem(request: SboldRedeemRequest): Promise<`0x${str
 		);
 	}
 
-	return sendChecked({
+	return writeContract({
 		...sboldContract,
 		account: request.account,
 		functionName: 'redeem',
