@@ -4,7 +4,14 @@ import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { Web3Value, readContracts } from '#lib/web3state/index.js';
 import { SLOW_REFRESH_MS } from '#lib/utils/timing.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
-import { poolShare, previewSpChange } from '#lib/internals/protocol/rules.js';
+import {
+	poolShare,
+	previewSpChange,
+	redemptionShielded,
+	takesRedemptions
+} from '#lib/internals/protocol/rules.js';
+import { safetyMode } from '../protocol/safetyMode.svelte.js';
+import { shutdown } from '../protocol/shutdown.svelte.js';
 
 const NO_POOLS: PoolStats[] = [];
 
@@ -67,12 +74,23 @@ class Pools {
 	}
 
 	/**
-	 * Branches whose stability pool covers the entire branch debt: a
-	 * redemption there is fully offset, so borrowers are shielded from it
-	 * (upstream parity: inclusive >=)
+	 * Branches a redemption takes nothing from: their stability pool covers
+	 * the branch's whole debt (inclusive, as upstream) while another branch
+	 * redemptions go to has debt its pool does not cover. With every such
+	 * branch covered a redemption is split by debt, and none is shielded: the
+	 * banner said all of them were. A branch whose ratio or shutdown is not
+	 * known is promised nothing, and counts for nothing in the others' favour.
 	 */
 	get shieldedBranches(): PoolStats[] {
-		return this.pools.filter((p) => p.totalDeposits >= p.branchDebt);
+		return redemptionShielded(this.pools, (pool) => {
+			const totals = safetyMode.getBranchTotals(pool.branchId);
+			const status = shutdown.getBranchStatus(pool.branchId);
+			return (
+				totals !== null &&
+				status !== undefined &&
+				takesRedemptions(pool.branchId, totals, status.isShutdown)
+			);
+		});
 	}
 
 	/**

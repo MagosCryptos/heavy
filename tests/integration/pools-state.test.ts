@@ -21,6 +21,19 @@ vi.mock('#lib/internals/troves/branchFigures.js', () => ({
 	readBranchFigures: () => mockReadFigures()
 }));
 
+// What the Safety Mode and shutdown state objects hold of each branch, which
+// says whether redemptions go to it: every branch at a ratio of 200% and
+// running, until a test says otherwise
+const RUNNING = { totalColl: 2n, totalDebt: 1n, price: 10n ** 18n, ccr: 15n * 10n ** 17n };
+let branchTotals: Record<number, typeof RUNNING | null>;
+let branchShutdown: Record<number, { isShutdown: boolean } | undefined>;
+vi.mock('#lib/state/protocol/safetyMode.svelte.js', () => ({
+	safetyMode: { getBranchTotals: (branchId: number) => branchTotals[branchId] ?? null }
+}));
+vi.mock('#lib/state/protocol/shutdown.svelte.js', () => ({
+	shutdown: { getBranchStatus: (branchId: number) => branchShutdown[branchId] }
+}));
+
 // Mock web3 module
 vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
@@ -94,6 +107,12 @@ describe('pools', () => {
 		vi.clearAllMocks();
 		vi.useFakeTimers();
 		vi.resetModules();
+		branchTotals = { 0: RUNNING, 1: RUNNING, 2: RUNNING };
+		branchShutdown = {
+			0: { isShutdown: false },
+			1: { isShutdown: false },
+			2: { isShutdown: false }
+		};
 	});
 
 	afterEach(() => {
@@ -379,6 +398,62 @@ describe('pools', () => {
 		it('is empty before any fetch', async () => {
 			const { pools } = await import('#lib/state/earn/pools.svelte.js');
 			expect(pools.shieldedBranches).toEqual([]);
+		});
+
+		// The contract splits a redemption by branch debt once no branch it goes
+		// to has debt its pool does not cover: the banner told every borrower
+		// they were shielded
+		it('shields no branch when every pool covers its debt', async () => {
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
+			serve([1000n, 900n], [700n, 600n], [100n, 100n]);
+
+			await watch(pools);
+			await settled();
+
+			expect(pools.shieldedBranches).toEqual([]);
+			expect(pools.isBranchShielded('ETH')).toBe(false);
+		});
+
+		it('shields no branch when the only one with uncovered debt is shut down', async () => {
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
+			serve([1000n, 900n], [700n, 600n], [0n, 100n]);
+			branchShutdown[2] = { isShutdown: true };
+
+			await watch(pools);
+			await settled();
+
+			expect(pools.shieldedBranches).toEqual([]);
+		});
+
+		it('shields no branch when the only one with uncovered debt is under its shutdown ratio', async () => {
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
+			serve([1000n, 900n], [700n, 600n], [0n, 100n]);
+			// 119% on an LST branch, whose shutdown ratio is 120%
+			branchTotals[2] = { ...RUNNING, totalColl: 119n, totalDebt: 100n };
+
+			await watch(pools);
+			await settled();
+
+			expect(pools.shieldedBranches).toEqual([]);
+		});
+
+		// Unknown promises nothing, and is no reason to promise another branch
+		it('promises nothing of a branch whose ratio or shutdown is not known', async () => {
+			const { pools } = await import('#lib/state/earn/pools.svelte.js');
+			serve([1000n, 900n], [500n, 600n], [0n, 100n]);
+			branchTotals[0] = null;
+
+			await watch(pools);
+			await settled();
+			expect(pools.shieldedBranches).toEqual([]);
+
+			branchTotals[0] = RUNNING;
+			branchShutdown[1] = undefined;
+			branchShutdown[2] = undefined;
+			expect(pools.shieldedBranches).toEqual([]);
+
+			branchShutdown[2] = { isShutdown: false };
+			expect(pools.shieldedBranches.map((p) => p.symbol)).toEqual(['ETH']);
 		});
 	});
 

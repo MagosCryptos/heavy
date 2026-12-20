@@ -6,6 +6,7 @@ import { isAddressEqual, zeroAddress } from 'viem';
 import { LEGACY, type LegacyBranchId } from '../../../config/legacy.js';
 import type {
 	Address,
+	BranchId,
 	GovernancePeriod,
 	GovernanceUserState,
 	InitiativeAllocation,
@@ -202,6 +203,48 @@ export function getTcr(totals: BranchTotals): bigint {
 
 export function isBelowCcr(totals: BranchTotals): boolean {
 	return getTcr(totals) < totals.ccr;
+}
+
+/**
+ * The shutdown ratio of each branch (Constants.sol SCR_WETH and SCR_SETH;
+ * `BorrowerOperations.SCR()` said the same on mainnet, 2026-12-20). Immutable
+ * on-chain, like MCR.
+ */
+const BRANCH_SCR: Record<BranchId, bigint> = {
+	0: 1_100_000_000_000_000_000n, // ETH: 110%
+	1: 1_200_000_000_000_000_000n, // WSTETH: 120%
+	2: 1_200_000_000_000_000_000n // RETH: 120%
+};
+
+/**
+ * Whether redemptions are routed to a branch: one that is not shut down and
+ * whose TCR is at or over its shutdown ratio
+ * (TroveManager.getUnbackedPortionPriceAndRedeemability)
+ */
+export function takesRedemptions(
+	branchId: BranchId,
+	totals: BranchTotals,
+	isShutdown: boolean
+): boolean {
+	return !isShutdown && getTcr(totals) >= BRANCH_SCR[branchId];
+}
+
+/**
+ * The branches a redemption takes nothing from. CollateralRegistry
+ * .redeemCollateral splits one over the branches redemptions are routed to
+ * (`routed`: which the caller knows to be), by the debt each has over its
+ * stability pool's deposits. A branch whose pool covers its debt has none and
+ * takes nothing, unless none of them has any: then the split is by debt, and
+ * no branch is shielded. A branch redemptions are not routed to is not
+ * shielded either: nobody borrows on one.
+ */
+export function redemptionShielded<T extends { totalDeposits: bigint; branchDebt: bigint }>(
+	pools: readonly T[],
+	routed: (pool: T) => boolean
+): T[] {
+	const takers = pools.filter(routed);
+	const covered = takers.filter((pool) => pool.totalDeposits >= pool.branchDebt);
+	return covered.length === takers.length ? [] : covered;
 }
 
 /** The TCR after a change: BorrowerOperations._getNewTCRFromTroveChange */
