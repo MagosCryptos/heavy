@@ -33,6 +33,7 @@
 		"@sveltejs/adapter-static": "^4.0.1",
 		"@sveltejs/kit": "^3.5.3",
 		"@sveltejs/mcp": "^0.1.31",
+		"@sveltejs/ts-content-mapper": "^0.2.1",
 		"@sveltejs/vite-plugin-svelte": "^7.3.3",
 		"@vitest/coverage-v8": "^5.1.2",
 		"codeceptjs": "4.2.12",
@@ -43,7 +44,7 @@
 		"svelte": "^5.62.0",
 		"svelte-check": "^4.8.1",
 		"tsx": "^4.23.16",
-		"typescript": "^6.0.3",
+		"typescript": "^7.1.2",
 		"vite": "^8.4.4",
 		"vitest": "^5.1.2"
 	},
