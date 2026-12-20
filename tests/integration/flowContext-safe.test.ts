@@ -294,7 +294,7 @@ describe('flowContext Safe/multisig support', () => {
 
 				expect(flowContext.flow?.status).toBe('error');
 				expect(flowContext.flow?.steps[0]!.error?.message).toBe(
-					"The Safe Transaction Service reported a transaction that didn't execute this one from your Safe."
+					"The transaction reported for this one didn't execute it from your Safe."
 				);
 				expect(flowContext.flow?.steps[0]!.hash).toBeUndefined();
 				expect(flowContext.flow?.steps[0]!.requestId).toBe(SAFE_TX_HASH);
@@ -305,6 +305,56 @@ describe('flowContext Safe/multisig support', () => {
 				expect(mockWaitForSafe).toHaveBeenCalledTimes(2);
 			}
 		);
+
+		// Safe{Wallet} answers with the executing transaction's hash when the
+		// owner executed at once: no event names it, so the step that the poll
+		// handed it back for was refused as not executed
+		describe('for a wallet that answered with the executing transaction itself', () => {
+			const ANOTHER_HASH = '0x' + 'b'.repeat(64);
+			const inIt = (topic0: string) => ({
+				...executionLog(topic0, ANOTHER_HASH),
+				transactionHash: MINED_HASH
+			});
+
+			it('completes the step on the execution the Safe emitted in it, and sends the next', async () => {
+				mockIsSafeAccount.mockResolvedValue(true);
+				mockWaitForReceipt.mockResolvedValue({
+					status: 'success',
+					logs: [inIt(EXECUTION_SUCCESS)]
+				});
+				const flowContext = await importContext();
+				const approve = vi.fn().mockResolvedValue(MINED_HASH);
+				const deposit = vi.fn().mockResolvedValue(MINED_HASH);
+
+				await flowContext.startFlow(
+					request,
+					makeRecipe([
+						{ id: 'approve', label: 'Approve', send: approve },
+						{ id: 'deposit', label: 'Deposit', send: deposit }
+					])
+				);
+
+				expect(flowContext.flow?.status).toBe('success');
+				expect(deposit).toHaveBeenCalledTimes(1);
+			});
+
+			it('fails the step where the call inside the Safe failed', async () => {
+				mockIsSafeAccount.mockResolvedValue(true);
+				mockWaitForReceipt.mockResolvedValue({
+					status: 'success',
+					logs: [inIt(EXECUTION_FAILURE)]
+				});
+				const flowContext = await importContext();
+				const send = vi.fn().mockResolvedValue(MINED_HASH);
+
+				await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'S1', send }]));
+
+				expect(flowContext.flow?.status).toBe('error');
+				expect(flowContext.flow?.steps[0]!.error?.message).toBe(
+					'Your Safe executed this transaction, but the call inside it failed.'
+				);
+			});
+		});
 
 		it('fails a step whose call failed inside the Safe, and proposes it again on retry', async () => {
 			mockIsSafeAccount.mockResolvedValue(true);
@@ -344,7 +394,9 @@ describe('flowContext Safe/multisig support', () => {
 			await flowContext.retry();
 
 			expect(flowContext.flow?.status).toBe('error');
-			expect(flowContext.flow?.steps[0]!.error?.message).toMatch(/didn't execute this one/);
+			expect(flowContext.flow?.steps[0]!.error?.message).toMatch(
+				/didn't execute it from your Safe/
+			);
 			expect(send).toHaveBeenCalledTimes(1);
 		});
 

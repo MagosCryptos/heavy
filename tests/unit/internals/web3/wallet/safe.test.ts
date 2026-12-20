@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { decodeFunctionData, encodeFunctionResult, multicall3Abi, parseAbi, type Hex } from 'viem';
-import { NETWORK_TIMEOUT_MS } from '#lib/utils/timing.js';
+import { BLOCK_TIME_MS, NETWORK_TIMEOUT_MS } from '#lib/utils/timing.js';
 
 // Live-getter mock so a test can toggle the configured URL (empty = feature off).
 const state = { url: 'https://safe.example/api' };
@@ -16,13 +16,17 @@ vi.mock('#lib/internals/web3/config.js', () => ({
 	chain: { contracts: { multicall3: { address: MULTICALL3 } } }
 }));
 
-const chainMock = vi.hoisted(() => ({ getBytecode: vi.fn(), call: vi.fn() }));
+const chainMock = vi.hoisted(() => ({
+	getBytecode: vi.fn(),
+	call: vi.fn(),
+	getTransaction: vi.fn()
+}));
 vi.mock('@wagmi/core', () => chainMock);
 
 const SAFE_ADDRESS = '0x1234567890123456789012345678901234567890' as const;
 const SAFE_TX_HASH = ('0x' + 'a'.repeat(64)) as `0x${string}`;
 const MINED_HASH = '0x' + '1'.repeat(64);
-const { SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } =
+const { SAFE_CHECK_FAILED_MESSAGE, SAFE_SERVICE_REFUSED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } =
 	await import('#lib/internals/web3/wallet/safeMessages.js');
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -179,32 +183,80 @@ describe('Safe support', () => {
 	});
 
 	describe('waitForSafeTransaction', () => {
-		it('resolves immediately when the transaction is already executed', async () => {
-			fetchMock.mockResolvedValueOnce(jsonResponse({ transactionHash: MINED_HASH }));
+		const DAY_MS = 24 * 60 * 60 * 1000;
+		const pending = async () => jsonResponse({ transactionHash: null });
+		const unknown = async () => jsonResponse({ detail: 'Not found.' }, 404);
+		let hidden = false;
+
+		function setHidden(value: boolean) {
+			hidden = value;
+			document.dispatchEvent(new Event('visibilitychange'));
+		}
+
+		async function waitFor(id: string, signal?: AbortSignal) {
 			const { waitForSafeTransaction } = await import('#lib/internals/web3/wallet/safe.js');
-			expect(await waitForSafeTransaction(SAFE_TX_HASH)).toBe(MINED_HASH);
+			return waitForSafeTransaction(id as `0x${string}`, signal);
+		}
+
+		beforeEach(() => {
+			hidden = false;
+			Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+			vi.spyOn(console, 'warn').mockImplementation(() => {});
+			// The chain holds no transaction of the hash asked for, unless a test says so
+			chainMock.getTransaction.mockReset();
+			chainMock.getTransaction.mockRejectedValue(new Error('TransactionNotFoundError'));
 		});
 
-		it('polls (swallowing a null then a transient error) until executed', async () => {
+		afterEach(() => {
+			vi.useRealTimers();
+			vi.restoreAllMocks();
+			Reflect.deleteProperty(document, 'hidden');
+		});
+
+		it('resolves immediately when the transaction is already executed', async () => {
+			fetchMock.mockResolvedValueOnce(jsonResponse({ transactionHash: MINED_HASH }));
+			expect(await waitFor(SAFE_TX_HASH)).toBe(MINED_HASH);
+		});
+
+		it('asks again (after a null, then a transient error) until executed', async () => {
 			vi.useFakeTimers();
 			fetchMock
 				.mockResolvedValueOnce(jsonResponse({ transactionHash: null })) // pending
 				.mockRejectedValueOnce(new Error('network blip')) // transient
 				.mockResolvedValueOnce(jsonResponse({ transactionHash: MINED_HASH })); // executed
-			const { waitForSafeTransaction } = await import('#lib/internals/web3/wallet/safe.js');
 
-			const promise = waitForSafeTransaction(SAFE_TX_HASH);
-			// Drain the two 2s poll intervals.
-			await vi.advanceTimersByTimeAsync(2000);
-			await vi.advanceTimersByTimeAsync(2000);
+			const promise = waitFor(SAFE_TX_HASH);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 			expect(await promise).toBe(MINED_HASH);
-			vi.useRealTimers();
+			// A proposal the service holds is not looked for on the chain: only
+			// the answer that was none was
+			expect(chainMock.getTransaction).toHaveBeenCalledTimes(1);
+		});
+
+		// One wait a period, for as long as the co-signers take
+		it('leaves no listener on the document behind, wait after wait', async () => {
+			vi.useFakeTimers();
+			const listening = (spy: { mock: { calls: unknown[][] } }) =>
+				spy.mock.calls.filter(([type]) => type === 'visibilitychange').length;
+			const added = vi.spyOn(document, 'addEventListener');
+			const removed = vi.spyOn(document, 'removeEventListener');
+			fetchMock
+				.mockImplementationOnce(pending)
+				.mockImplementationOnce(pending)
+				.mockResolvedValueOnce(jsonResponse({ transactionHash: MINED_HASH }));
+
+			const promise = waitFor(SAFE_TX_HASH);
+			await vi.advanceTimersByTimeAsync(2 * BLOCK_TIME_MS);
+
+			expect(await promise).toBe(MINED_HASH);
+			expect(listening(added)).toBe(2);
+			expect(listening(removed)).toBe(2);
 		});
 
 		// Its own copy of the request timeout went with the others (utils/timing.ts)
 		it('gives up on a request the service doesn’t answer, and asks again', async () => {
 			vi.useFakeTimers();
-			vi.spyOn(console, 'warn').mockImplementation(() => {});
 			fetchMock
 				.mockImplementationOnce(
 					(_url: string, init: RequestInit) =>
@@ -213,46 +265,105 @@ describe('Safe support', () => {
 						})
 				)
 				.mockResolvedValueOnce(jsonResponse({ transactionHash: MINED_HASH }));
-			const { waitForSafeTransaction } = await import('#lib/internals/web3/wallet/safe.js');
 
-			const promise = waitForSafeTransaction(SAFE_TX_HASH);
-			await vi.advanceTimersByTimeAsync(NETWORK_TIMEOUT_MS + 2000 - 1);
+			const promise = waitFor(SAFE_TX_HASH);
+			await vi.advanceTimersByTimeAsync(NETWORK_TIMEOUT_MS + BLOCK_TIME_MS - 1);
 			expect(fetchMock).toHaveBeenCalledTimes(1);
-			// the timeout, then the poll's 2 s
+			// the timeout, then the poll's first period
 			await vi.advanceTimersByTimeAsync(1);
 
 			expect(fetchMock).toHaveBeenCalledTimes(2);
 			expect(await promise).toBe(MINED_HASH);
-			vi.useRealTimers();
 		});
 
 		it('throws when the URL is unset', async () => {
 			state.url = '';
-			const { waitForSafeTransaction } = await import('#lib/internals/web3/wallet/safe.js');
-			await expect(waitForSafeTransaction(SAFE_TX_HASH)).rejects.toThrow(/not configured/i);
+			await expect(waitFor(SAFE_TX_HASH)).rejects.toThrow(/not configured/i);
+		});
+
+		// Asked without a key, the service allows a client 5,000 requests in 30
+		// days. Asked every 2 seconds, one modal left open spent that in three
+		// hours, and every proposal after it stayed "Queued" for the rest of the month
+		it('asks once a block at first, half as often after every ten asks, and once in ten minutes at the slowest', async () => {
+			vi.useFakeTimers();
+			fetchMock.mockImplementation(pending);
+			const controller = new AbortController();
+			void waitFor(SAFE_TX_HASH, controller.signal).catch(() => {});
+			await vi.advanceTimersByTimeAsync(0);
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+
+			// Nine waits of a block
+			for (let ask = 2; ask <= 10; ask++) {
+				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
+				expect(fetchMock).toHaveBeenCalledTimes(ask - 1);
+				await vi.advanceTimersByTimeAsync(1);
+				expect(fetchMock).toHaveBeenCalledTimes(ask);
+			}
+			// then of two
+			await vi.advanceTimersByTimeAsync(2 * BLOCK_TIME_MS - 1);
+			expect(fetchMock).toHaveBeenCalledTimes(10);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(fetchMock).toHaveBeenCalledTimes(11);
+
+			// A month on it has stayed inside what the service allows
+			await vi.advanceTimersByTimeAsync(30 * DAY_MS);
+			const inAMonth = fetchMock.mock.calls.length;
+			expect(inAMonth).toBeLessThan(5000);
+			// and it still asks, with no timeout: once in ten minutes
+			await vi.advanceTimersByTimeAsync(50 * BLOCK_TIME_MS);
+			expect(fetchMock).toHaveBeenCalledTimes(inAMonth + 1);
+			controller.abort(new Error('done'));
+		});
+
+		// The poll kept a timer of its own, which a hidden tab did not stop
+		it('asks nothing while the tab is hidden, and at once when it is shown again', async () => {
+			vi.useFakeTimers();
+			fetchMock.mockImplementation(pending);
+			const controller = new AbortController();
+			void waitFor(SAFE_TX_HASH, controller.signal).catch(() => {});
+			await vi.advanceTimersByTimeAsync(0);
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+
+			setHidden(true);
+			await vi.advanceTimersByTimeAsync(DAY_MS);
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+
+			setHidden(false);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(fetchMock).toHaveBeenCalledTimes(2);
+
+			// Back from signing in the Safe's own tab before the period is over:
+			// asked now, not a period later
+			setHidden(true);
+			setHidden(false);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(fetchMock).toHaveBeenCalledTimes(3);
+			controller.abort(new Error('done'));
 		});
 
 		// A dismissed flow went on polling every 2 seconds until the page closed
 		it('stops polling once the signal aborts', async () => {
 			vi.useFakeTimers();
-			fetchMock.mockImplementation(async () => jsonResponse({ transactionHash: null }));
-			const { waitForSafeTransaction } = await import('#lib/internals/web3/wallet/safe.js');
+			fetchMock.mockImplementation(pending);
 
 			const controller = new AbortController();
-			const outcome = waitForSafeTransaction(SAFE_TX_HASH, controller.signal).then(
+			const outcome = waitFor(SAFE_TX_HASH, controller.signal).then(
 				() => 'resolved',
 				(e: unknown) => e
 			);
-			await vi.advanceTimersByTimeAsync(2000);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 			expect(fetchMock).toHaveBeenCalledTimes(2);
 
 			const reason = new Error('dismissed');
 			controller.abort(reason);
-			await vi.advanceTimersByTimeAsync(10000);
+			await vi.advanceTimersByTimeAsync(DAY_MS);
+			// and a tab shown again asks nothing for it either
+			setHidden(true);
+			setHidden(false);
+			await vi.advanceTimersByTimeAsync(DAY_MS);
 
 			expect(fetchMock).toHaveBeenCalledTimes(2);
 			expect(await outcome).toBe(reason);
-			vi.useRealTimers();
 		});
 
 		it('cancels the request in flight when the signal aborts', async () => {
@@ -263,18 +374,87 @@ describe('Safe support', () => {
 						init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
 					})
 			);
-			const { waitForSafeTransaction } = await import('#lib/internals/web3/wallet/safe.js');
 
 			const controller = new AbortController();
-			const outcome = waitForSafeTransaction(SAFE_TX_HASH, controller.signal).then(
+			const outcome = waitFor(SAFE_TX_HASH, controller.signal).then(
 				() => 'resolved',
 				(e: unknown) => e
 			);
+			await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 			const reason = new Error('dismissed');
 			controller.abort(reason);
 
 			expect(await outcome).toBe(reason);
 			expect(fetchMock).toHaveBeenCalledTimes(1);
+		});
+
+		// Safe{Wallet} answers with the hash of the executing transaction when
+		// the owner executed at once (its provider: `if (txHash) return txHash`).
+		// The service knows no proposal by it, and was asked for one without end
+		describe('for an answer that is the executing transaction itself', () => {
+			it('hands it back once the chain holds a transaction of that hash', async () => {
+				vi.useFakeTimers();
+				fetchMock.mockImplementation(unknown);
+				// The read node has not heard of it yet, then it has
+				chainMock.getTransaction
+					.mockRejectedValueOnce(new Error('TransactionNotFoundError'))
+					.mockResolvedValue({ hash: MINED_HASH });
+
+				let resolved: string | null = null;
+				void waitFor(MINED_HASH).then((hash) => (resolved = hash));
+				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
+				expect(resolved).toBeNull();
+				await vi.advanceTimersByTimeAsync(1);
+
+				expect(resolved).toBe(MINED_HASH);
+				expect(chainMock.getTransaction).toHaveBeenLastCalledWith(
+					{ id: 'read-config' },
+					{ hash: MINED_HASH }
+				);
+			});
+
+			it('goes on asking for a proposal the service does not know yet', async () => {
+				vi.useFakeTimers();
+				fetchMock
+					.mockImplementationOnce(unknown)
+					.mockResolvedValueOnce(jsonResponse({ transactionHash: MINED_HASH }));
+
+				const promise = waitFor(SAFE_TX_HASH);
+				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+
+				expect(await promise).toBe(MINED_HASH);
+				expect(fetchMock).toHaveBeenCalledTimes(2);
+			});
+
+			it('hands it back where the service refuses, too', async () => {
+				fetchMock.mockResolvedValue(jsonResponse({ detail: 'Request was throttled.' }, 429));
+				chainMock.getTransaction.mockResolvedValue({ hash: MINED_HASH });
+
+				expect(await waitFor(MINED_HASH)).toBe(MINED_HASH);
+			});
+		});
+
+		// A refusal was read as "not executed yet": with the quota spent, the
+		// modal said "Queued in your Safe" for good
+		describe('where the service refuses', () => {
+			it.each([401, 403, 429])('fails on a %i, having asked once', async (status) => {
+				fetchMock.mockResolvedValue(jsonResponse({ detail: 'Request was throttled.' }, status));
+
+				await expect(waitFor(SAFE_TX_HASH)).rejects.toThrow(SAFE_SERVICE_REFUSED_MESSAGE);
+				expect(fetchMock).toHaveBeenCalledTimes(1);
+			});
+
+			it('goes on asking after an error of the service itself', async () => {
+				vi.useFakeTimers();
+				fetchMock
+					.mockResolvedValueOnce(jsonResponse({ detail: 'Bad gateway' }, 502))
+					.mockResolvedValueOnce(jsonResponse({ transactionHash: MINED_HASH }));
+
+				const promise = waitFor(SAFE_TX_HASH);
+				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+
+				expect(await promise).toBe(MINED_HASH);
+			});
 		});
 	});
 });

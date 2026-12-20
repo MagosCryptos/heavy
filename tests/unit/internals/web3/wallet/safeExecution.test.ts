@@ -58,4 +58,39 @@ describe('findSafeExecution', () => {
 			)
 		).toBe('missing');
 	});
+
+	// A Safe whose owner executed at once answers with the hash of the
+	// executing transaction, which no event names: the step was reported as
+	// not executed. The Safe's own event in that very transaction counts
+	describe('for an answer that is the executing transaction itself', () => {
+		const TX = '0x' + '11'.repeat(32);
+		const SOME_PROPOSAL = '0x' + 'bb'.repeat(32);
+		const event = (topic: string, transactionHash = TX) => ({
+			address: SAFE,
+			topics: [topic, SOME_PROPOSAL],
+			data: '0x' + PAYMENT,
+			transactionHash
+		});
+
+		it("counts the Safe's execution in that transaction, whatever the case of the hash", () => {
+			expect(findSafeExecution([event(success)], SAFE, TX)).toBe('success');
+			expect(findSafeExecution([event(failure)], SAFE, TX)).toBe('failure');
+			expect(
+				findSafeExecution([event(success, '0x' + 'AB'.repeat(32))], SAFE, '0x' + 'ab'.repeat(32))
+			).toBe('success');
+		});
+
+		it('counts a failure before a success, whichever comes first', () => {
+			expect(findSafeExecution([event(success), event(failure)], SAFE, TX)).toBe('failure');
+			expect(findSafeExecution([event(failure), event(success)], SAFE, TX)).toBe('failure');
+		});
+
+		it("is missing for another Safe's execution in it, and for the Safe's in another transaction", () => {
+			const other = { ...event(success), address: '0x0000000000000000000000000000000000000001' };
+			expect(findSafeExecution([other], SAFE, TX)).toBe('missing');
+			// What a wrong answer of the service would name: the Safe executed
+			// something, in another transaction than the wallet answered with
+			expect(findSafeExecution([event(success, '0x' + '22'.repeat(32))], SAFE, TX)).toBe('missing');
+		});
+	});
 });
