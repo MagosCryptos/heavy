@@ -15,6 +15,9 @@
 
 	const positions = $derived(legacy.positions);
 	const branchName = (branchId: number) => LEGACY.BRANCHES[branchId]!.name;
+	// What a legacy pool pays its gains in: the ETH branch holds WETH, a token
+	const gainSymbol = (branchId: number) =>
+		branchName(branchId) === 'ETH' ? 'WETH' : branchName(branchId);
 	const branchSymbol = (branchId: number) => LEGACY.BRANCHES[branchId]!.symbol;
 
 	const intro = $derived(
@@ -192,7 +195,7 @@
 												<dd>
 													<TokenAmount
 														value={deposit.collGain}
-														symbol={branchName(deposit.branchId)}
+														symbol={gainSymbol(deposit.branchId)}
 														showIcon={false}
 													/>
 													<TokenAmount

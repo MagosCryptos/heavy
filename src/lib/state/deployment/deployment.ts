@@ -10,6 +10,7 @@ export {
 	BRANCHES,
 	findBranch,
 	isWethBranch,
+	payoutSymbol,
 	isSboldEnabled,
 	isYboldEnabled,
 	isLegacyCheckEnabled

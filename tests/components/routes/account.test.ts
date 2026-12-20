@@ -461,6 +461,31 @@ describe('account page: the connected wallet', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The ETH branch holds WETH, a token, and pays that: the page said ETH
+	it(
+		'names what the ETH branch pays WETH: a deposit’s gains and a surplus',
+		async () => {
+			readEarnPositions.mockResolvedValue([earn('ETH', 0, WAD, WAD / 4n)]);
+			getCollateralSurplus.mockImplementation(async (branchId: number) =>
+				branchId === 0 ? WAD / 2n : branchId === 2 ? WAD / 2n : 0n
+			);
+			const { target } = await mountPage();
+
+			const deposit = await vi.waitFor(() => {
+				const found = cards(target).find((card) => text(card).includes('Earn Position'));
+				expect(found).toBeTruthy();
+				return found;
+			});
+			expect(text(deposit)).toContain('0.2500 WETH');
+			await vi.waitFor(() => expect(target.querySelectorAll('.surplus-item')).toHaveLength(2));
+			const names = [...target.querySelectorAll('.surplus-item .token-name')].map((el) =>
+				el.textContent?.trim()
+			);
+			expect(names).toEqual(['WETH', 'RETH']);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'reads the claimable collateral again once a claim is confirmed',
 		async () => {

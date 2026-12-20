@@ -339,6 +339,22 @@ describe('dashboard deposit cards', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The ETH pool pays WETH, a token: the card said ETH
+	it(
+		'names what the ETH pool earned WETH, the token it is paid in',
+		async () => {
+			earnPositions = [
+				deposit({ branchId: 0, symbol: 'ETH', deposit: WAD, collGain: WAD / 4n }),
+				deposit({ deposit: WAD, collGain: WAD / 4n })
+			];
+			const [eth, wsteth] = earnCards(await mountPage());
+
+			expect(eth?.textContent?.replace(/\s+/g, ' ')).toContain('0.2500 WETH');
+			expect(wsteth?.textContent?.replace(/\s+/g, ' ')).toContain('0.2500 WSTETH');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'shows the amounts exactly, every digit on hover',
 		async () => {

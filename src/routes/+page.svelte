@@ -21,7 +21,7 @@
 	import { buildLoanView } from '#lib/state/loans/loanView.js';
 	import { formatNumber, formatTvl, formatCompact } from '#lib/utils/format.js';
 	import { maxLtvLabel } from '#lib/state/loans/positionAssessment.js';
-	import { findBranch } from '#lib/state/deployment/deployment.js';
+	import { findBranch, payoutSymbol } from '#lib/state/deployment/deployment.js';
 	import { httpsUrl } from '#lib/utils/safeUrl.js';
 	import { valueOfAirdropVaultList } from '#lib/state/earn/airdropVaults.svelte.js';
 
@@ -63,6 +63,7 @@
 				collateralSymbol: p.symbol,
 				depositAmount: p.deposit,
 				earnedAmount: p.collGain,
+				earnedSymbol: payoutSymbol(p.branchId),
 				apr: liquityStats.getSpApy(p.symbol as CollateralSymbol),
 				href: resolve('/earn/[pool]', { pool: p.symbol.toLowerCase() })
 			}))

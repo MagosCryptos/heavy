@@ -12,6 +12,8 @@
 		depositAmount?: bigint;
 		/** The collateral gained (earn) */
 		earnedAmount?: bigint;
+		/** What the earned amount is paid in, where that is not the pool's own symbol (WETH on the ETH branch) */
+		earnedSymbol?: string;
 		/** null when unknown (no price) */
 		ltv?: number | null;
 		/** null when unknown (no price) */
@@ -43,6 +45,7 @@
 		debtAmount = 0,
 		depositAmount = 0n,
 		earnedAmount = 0n,
+		earnedSymbol,
 		// Unknown until a page says: a default of 0% LTV, "low" risk or 0% APR
 		// would read as a position known to be safe
 		ltv = null,
@@ -142,7 +145,7 @@
 					<span class="stat-label">Earned</span>
 					<span class="stat-value">
 						<Amount value={earnedAmount} decimals={4} />
-						{collateralSymbol}
+						{earnedSymbol ?? collateralSymbol}
 					</span>
 				</div>
 				<div class="stat">

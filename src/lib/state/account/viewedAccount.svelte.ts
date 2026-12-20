@@ -6,7 +6,7 @@
 // account shown, and shows nothing of another. Create during component
 // initialisation.
 
-import { BRANCHES, isSboldEnabled } from '#lib/state/deployment/deployment.js';
+import { BRANCHES, isSboldEnabled, payoutSymbol } from '#lib/state/deployment/deployment.js';
 import { readEarnPositions } from '#lib/internals/earn/positions.js';
 import { readStakingRewards } from '#lib/internals/governance/stakingRewards.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
@@ -17,12 +17,12 @@ import { readAccountTroves, type AccountTroves } from '#lib/internals/troves/acc
 import type { Address } from '#lib/types/index.js';
 import { Web3Value, type ReaderContext } from '#lib/web3state/index.js';
 
-/** Collateral left over from liquidations, per branch */
+/** Collateral left over from liquidations, per branch, named as it is paid out (WETH on the ETH branch) */
 async function readSurplus(account: Address) {
 	const amounts = await Promise.all(BRANCHES.map((b) => readCollateralSurplus(b.id, account)));
 	return BRANCHES.map((b, i) => ({
 		branchId: b.id,
-		symbol: b.symbol,
+		symbol: payoutSymbol(b.id),
 		amount: amounts[i]!
 	})).filter((s) => s.amount > 0n);
 }

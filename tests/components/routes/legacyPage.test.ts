@@ -103,6 +103,25 @@ afterEach(() => {
 });
 
 describe('legacy page', () => {
+	// The legacy ETH pool holds WETH and pays its gains in it, as today's does
+	it(
+		'names the gains of the ETH pool WETH, and those of another pool its own token',
+		async () => {
+			legacy.hasAny = true;
+			legacy.positions = positions({
+				spDeposits: [
+					{ branchId: 0, deposit: WAD, collGain: WAD / 100n, yieldGain: 0n },
+					{ branchId: 1, deposit: WAD, collGain: WAD / 100n, yieldGain: 0n }
+				]
+			});
+			const target = await mountPage();
+
+			expect(text(target)).toContain('0.0100 WETH');
+			expect(text(target)).toContain('0.0100 wstETH');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		"lists the account's legacy loans, deposits and stake",
 		async () => {

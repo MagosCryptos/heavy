@@ -276,6 +276,15 @@ export function isWethBranch(branchId: BranchId): boolean {
 	);
 }
 
+/**
+ * The token a branch pays its collateral out as where nothing unwraps it: a
+ * stability pool's gains, a liquidated loan's surplus. The ETH branch holds
+ * WETH, an ERC-20 token, and pays that, not ether.
+ */
+export function payoutSymbol(branchId: BranchId): string {
+	return isWethBranch(branchId) ? 'WETH' : getBranch(branchId).symbol;
+}
+
 // Parse block explorer string: "Name|URL"
 function parseBlockExplorer(value: string): { name: string; url: string } | undefined {
 	if (!value) return undefined;

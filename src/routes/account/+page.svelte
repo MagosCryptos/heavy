@@ -13,6 +13,7 @@
 	} from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { viewedAccount } from '#lib/state/account/viewedAccount.svelte.js';
+	import { payoutSymbol } from '#lib/state/deployment/deployment.js';
 	import type { Address, BranchId, CollateralSymbol, Loan } from '#lib/types/index.js';
 	import { buildLoanView, liveLoans } from '#lib/state/loans/loanView.js';
 	import {
@@ -116,6 +117,7 @@
 				collateralSymbol: p.symbol,
 				depositAmount: p.deposit,
 				earnedAmount: p.collGain,
+				earnedSymbol: payoutSymbol(p.branchId),
 				apr: liquityStats.getSpApy(p.symbol),
 				href: isOwn ? resolve('/earn/[pool]', { pool: p.symbol.toLowerCase() }) : undefined
 			}))

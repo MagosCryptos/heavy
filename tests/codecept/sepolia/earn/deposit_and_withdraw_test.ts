@@ -89,14 +89,14 @@ Scenario(
 
 		// Rewards unticked on the way to taking out everything
 		I.fillField('Withdraw Amount', '100');
-		I.click('Also claim ETH rewards', 'main');
-		I.dontSeeCheckboxIsChecked('Also claim ETH rewards');
+		I.click('Also claim WETH rewards', 'main');
+		I.dontSeeCheckboxIsChecked('Also claim WETH rewards');
 
 		// All of it: a deposit left at 0 with its gains unclaimed would strand
 		// them, so the claim ticks itself and can't be unticked
 		I.click('Max', { role: 'tabpanel' });
-		I.waitForText('Claim ETH rewards (required on full withdrawal)', LIVE_READS_SEC, 'main');
-		I.seeCheckboxIsChecked('Claim ETH rewards (required on full withdrawal)');
+		I.waitForText('Claim WETH rewards (required on full withdrawal)', LIVE_READS_SEC, 'main');
+		I.seeCheckboxIsChecked('Claim WETH rewards (required on full withdrawal)');
 		I.waitForChange('Your Deposit', /[1-9][\d,]*\.\d+\s+BOLD/, '0.00 BOLD');
 		I.seeWalletNotAsked();
 

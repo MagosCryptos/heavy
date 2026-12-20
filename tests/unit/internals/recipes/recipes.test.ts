@@ -49,6 +49,7 @@ import {
 	earnDepositRecipe,
 	earnWithdrawRecipe,
 	earnClaimRecipe,
+	earnClaimCollRecipe,
 	earnCompoundRecipe,
 	claimCollateralSurplusRecipe,
 	adjustInterestRateRecipe,
@@ -192,6 +193,23 @@ describe('Transaction Flow Definitions', () => {
 			);
 		});
 
+		it('names the pool by its branch and the rewards by the token they are paid in', () => {
+			const eth = { ...mockRequest, branchId: 0 as const };
+			expect(earnWithdrawRecipe.getSuccessMessage(eth)).toBe(
+				'Successfully withdrew BOLD from ETH Stability Pool'
+			);
+			expect(earnWithdrawRecipe.getSuccessMessage({ ...eth, claimRewards: true })).toBe(
+				'Successfully withdrew BOLD and claimed WETH rewards'
+			);
+			expect(
+				earnClaimCollRecipe.getSuccessMessage({
+					recipeId: 'earnClaimColl',
+					account: eth.account,
+					branchId: 0
+				})
+			).toBe('Successfully claimed your stashed WETH');
+		});
+
 		it('returns correct back link', () => {
 			const backLink = earnWithdrawRecipe.getBackLink(mockRequest);
 			expect(backLink.path).toBe('earn/reth/');
@@ -205,9 +223,13 @@ describe('Transaction Flow Definitions', () => {
 			branchId: 0 as const
 		};
 
-		it('returns correct success message', () => {
+		// The ETH pool pays WETH, a token: the message said ETH
+		it('names the token the pool pays its rewards in', () => {
 			expect(earnClaimRecipe.getSuccessMessage(mockRequest)).toBe(
-				'Successfully claimed ETH rewards'
+				'Successfully claimed WETH rewards'
+			);
+			expect(earnClaimRecipe.getSuccessMessage({ ...mockRequest, branchId: 2 })).toBe(
+				'Successfully claimed RETH rewards'
 			);
 		});
 	});
@@ -259,9 +281,10 @@ describe('Transaction Flow Definitions', () => {
 			branchId: 0 as BranchId
 		};
 
-		it('returns correct success message for ETH branch', () => {
+		// The surplus pool sends the branch's token, which is WETH on the ETH branch
+		it('names the surplus WETH on the ETH branch, the token the claim pays', () => {
 			expect(claimCollateralSurplusRecipe.getSuccessMessage(mockRequest)).toBe(
-				'Successfully claimed your ETH surplus'
+				'Successfully claimed your WETH surplus'
 			);
 		});
 

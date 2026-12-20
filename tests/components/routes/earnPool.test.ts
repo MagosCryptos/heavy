@@ -564,6 +564,50 @@ describe('earn pool page: starting a flow', () => {
 	);
 });
 
+// The ETH pool holds WETH, a token, and pays its gains in it: the page said ETH
+describe('earn pool page: what the pool pays in', () => {
+	const said = (target: HTMLElement) => target.textContent?.replace(/\s+/g, ' ') ?? '';
+	const earned = (target: HTMLElement) =>
+		[...target.querySelectorAll('.stat-card')]
+			.find((card) => card.querySelector('.label')?.textContent?.trim() === 'Earned Rewards')
+			?.textContent?.replace(/\s+/g, ' ');
+
+	it(
+		'is WETH on the ETH pool, with a line that says what WETH is',
+		async () => {
+			earnPositions = [position()];
+			const target = await mountPage();
+			await settle();
+
+			expect(said(target)).toContain('Deposit BOLD to earn WETH from liquidations');
+			expect(said(target)).toContain('WETH is wrapped ether');
+			expect(earned(target)).toContain('WETH');
+			await openTab(target, 'Withdraw');
+			expect(said(target)).toContain('Also claim WETH rewards');
+			await openTab(target, 'Compound');
+			expect(said(target)).toContain('Your WETH gains stay in the pool');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'is the branch’s own token on another pool, with no word of WETH',
+		async () => {
+			poolParam = 'reth';
+			earnPositions = [position({ branchId: 2, symbol: 'RETH' })];
+			const target = await mountPage();
+			await settle();
+
+			expect(said(target)).toContain('Deposit BOLD to earn RETH from liquidations');
+			expect(earned(target)).toContain('RETH');
+			await openTab(target, 'Withdraw');
+			expect(said(target)).toContain('Also claim RETH rewards');
+			expect(said(target)).not.toContain('WETH');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});
+
 describe('earn pool page: unknown pool', () => {
 	// Branch 0 was the fallback, so a mistyped link would show the ETH pool
 	// under another name

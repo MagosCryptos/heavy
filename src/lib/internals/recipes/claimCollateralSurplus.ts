@@ -1,7 +1,7 @@
 // Claim collateral surplus recipe - claim collateral from liquidated trove
 
 import { getBranchContract } from '#lib/internals/web3/index.js';
-import { getBranch } from '#lib/internals/web3/env.js';
+import { payoutSymbol } from '#lib/internals/web3/env.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { ClaimCollateralSurplusRequest } from './types.js';
 import {
@@ -55,7 +55,7 @@ export const claimCollateralSurplusRecipe = defineRecipe<ClaimCollateralSurplusR
 	invalidates: ['balances', 'loans'],
 	getSteps: getClaimCollateralSurplusSteps,
 	getSuccessMessage: (request) =>
-		`Successfully claimed your ${getBranch(request.branchId).symbol} surplus`,
+		`Successfully claimed your ${payoutSymbol(request.branchId)} surplus`,
 	// Claimed from the account page; the loan it came from is closed
 	getBackLink: () => ({ path: 'account/', label: 'Back to Account' }),
 	getSuccessLink: () => ({ path: 'account/', label: 'View Account' })

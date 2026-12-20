@@ -111,6 +111,14 @@ describe('PositionCard', () => {
 			done();
 		});
 
+		// The ETH pool pays WETH: the page says what the earned amount is paid in
+		it('names the earned amount in the token the page gives, the pool by its own', () => {
+			const { stats, done } = render({ ...earn, collateralSymbol: 'ETH', earnedSymbol: 'WETH' });
+
+			expect(stats).toMatchObject({ Pool: 'ETH', Earned: '0.1250 WETH' });
+			done();
+		});
+
 		it('shows an unknown APR as "—", not 0%', () => {
 			const { stats, done } = render({ ...earn, apr: null });
 

@@ -18,7 +18,7 @@
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { withdrawalClaim } from '#lib/state/earn/poolWithdrawal.js';
-	import { findBranch } from '#lib/state/deployment/deployment.js';
+	import { findBranch, payoutSymbol } from '#lib/state/deployment/deployment.js';
 	import {
 		exceedsBalance,
 		insufficientBalanceMessage,
@@ -32,6 +32,9 @@
 	const pool = $derived(page.params.pool?.toUpperCase() ?? 'ETH');
 
 	const branchId = $derived(findBranch(pool)?.id ?? 0);
+	// What the pool pays its liquidation gains in: WETH, a token, on the ETH
+	// branch, not ether
+	const payout = $derived(payoutSymbol(branchId));
 
 	// An unknown pool param would silently render branch 0 (ETH) — funds routed
 	// to the wrong/mislabeled pool. Bounce back to the pool list instead.
@@ -225,7 +228,7 @@
 	</UpdateBox>
 {/snippet}
 
-<Screen title="{pool} Stability Pool" subtitle="Deposit BOLD to earn {pool} from liquidations">
+<Screen title="{pool} Stability Pool" subtitle="Deposit BOLD to earn {payout} from liquidations">
 	<div class="pool-container">
 		{#if submit.error}
 			<Alert variant="error" title="Transaction not started">{submit.error}</Alert>
@@ -243,7 +246,7 @@
 			</StatCard>
 			<StatCard label="Earned Rewards">
 				{#if userPosition}
-					<TokenAmount value={poolData.earnedRewards} symbol={pool} size="lg" />
+					<TokenAmount value={poolData.earnedRewards} symbol={payout} size="lg" />
 				{:else}
 					<span class="unknown">—</span>
 				{/if}
@@ -258,6 +261,13 @@
 				</span>
 			</StatCard>
 		</div>
+
+		{#if payout === 'WETH'}
+			<p class="payout-note">
+				This pool pays its rewards in WETH. WETH is wrapped ether: an ERC-20 token worth the same as
+				ETH.
+			</p>
+		{/if}
 
 		<div class="pool-actions">
 			<Tabs {tabs} bind:active={activeTab} {panelId} />
@@ -309,8 +319,8 @@
 							checked={effectiveClaimRewards}
 							disabled={isFullWithdraw}
 							label={isFullWithdraw
-								? `Claim ${pool} rewards (required on full withdrawal)`
-								: `Also claim ${pool} rewards`}
+								? `Claim ${payout} rewards (required on full withdrawal)`
+								: `Also claim ${payout} rewards`}
 							onchange={(c) => (claimRewardsChecked = c)}
 						/>
 					{/if}
@@ -336,7 +346,7 @@
 						<span class="claim-label">Available to Claim</span>
 						<!-- No position means not loaded or not readable, which isn't a zero -->
 						{#if userPosition}
-							<TokenAmount value={poolData.earnedRewards} symbol={pool} size="lg" />
+							<TokenAmount value={poolData.earnedRewards} symbol={payout} size="lg" />
 							{#if poolData.earnedYield > 0n}
 								<TokenAmount value={poolData.earnedYield} symbol="BOLD" size="lg" />
 							{/if}
@@ -367,7 +377,7 @@
 							<span class="unknown">—</span>
 						{/if}
 						<p>
-							Add your BOLD yield to your deposit so it earns too. Your {pool} gains stay in the pool
+							Add your BOLD yield to your deposit so it earns too. Your {payout} gains stay in the pool
 							and can be claimed at any time.
 						</p>
 					</div>
@@ -390,6 +400,12 @@
 </Screen>
 
 <style>
+	.payout-note {
+		margin: 0;
+		font-size: var(--font-size-sm);
+		color: var(--color-text-secondary);
+	}
+
 	.pool-container {
 		display: flex;
 		flex-direction: column;

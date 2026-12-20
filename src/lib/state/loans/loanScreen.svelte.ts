@@ -11,7 +11,7 @@ import { prices, protocolStats, shutdown, troves, wallet } from '#lib/state/inde
 import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 import type { ClaimCollateralSurplusRequest } from '#lib/state/transactions/index.js';
 import { readLoanMode, writeLoanMode, type LoanMode } from '#lib/utils/loanMode.js';
-import { isWethBranch } from '../deployment/deployment.js';
+import { payoutSymbol } from '../deployment/deployment.js';
 import { leveragedPosition } from './leverage.js';
 import { valueOfCollateralSurplus, valueOfLeverageZapperCanAct } from './loanReads.svelte.js';
 import {
@@ -64,9 +64,7 @@ export class LoanScreen implements LoanContext {
 	});
 	// The ETH branch holds and pays out WETH
 	readonly surplusSymbol = $derived(
-		this.#surplusBranch !== null && isWethBranch(this.#surplusBranch)
-			? 'WETH'
-			: (this.trove?.collateralSymbol ?? '')
+		this.#surplusBranch !== null ? payoutSymbol(this.#surplusBranch) : ''
 	);
 
 	// A redemption that pushed debt under MIN_DEBT leaves the trove zombie: the

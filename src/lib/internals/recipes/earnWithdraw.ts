@@ -1,7 +1,7 @@
 // Earn Withdraw (Stability Pool withdraw) recipe
 
 import { getBranchContract } from '#lib/internals/web3/index.js';
-import { getBranch } from '#lib/internals/web3/env.js';
+import { getBranch, payoutSymbol } from '#lib/internals/web3/env.js';
 import { defineRecipe } from './defineRecipe.js';
 import { earnLink } from './links.js';
 import type {
@@ -56,10 +56,9 @@ export const earnWithdrawRecipe = defineRecipe<EarnWithdrawRequest>({
 	invalidates: ['balances', 'earn', 'branches'],
 	getSteps: getEarnWithdrawSteps,
 	getSuccessMessage: (request) => {
-		const collSymbol = getBranch(request.branchId).symbol;
 		return request.claimRewards
-			? `Successfully withdrew BOLD and claimed ${collSymbol} rewards`
-			: `Successfully withdrew BOLD from ${collSymbol} Stability Pool`;
+			? `Successfully withdrew BOLD and claimed ${payoutSymbol(request.branchId)} rewards`
+			: `Successfully withdrew BOLD from ${getBranch(request.branchId).symbol} Stability Pool`;
 	},
 	getBackLink: earnLink
 });
@@ -99,8 +98,7 @@ export const earnClaimRecipe = defineRecipe<EarnClaimRequest>({
 	title: 'Claim Stability Pool Rewards',
 	invalidates: ['balances', 'earn', 'branches'],
 	getSteps: getEarnClaimSteps,
-	getSuccessMessage: (request) =>
-		`Successfully claimed ${getBranch(request.branchId).symbol} rewards`,
+	getSuccessMessage: (request) => `Successfully claimed ${payoutSymbol(request.branchId)} rewards`,
 	getBackLink: earnLink
 });
 
@@ -142,7 +140,7 @@ export const earnClaimCollRecipe = defineRecipe<EarnClaimCollRequest>({
 	invalidates: ['balances', 'earn'],
 	getSteps: getEarnClaimCollSteps,
 	getSuccessMessage: (request) =>
-		`Successfully claimed your stashed ${getBranch(request.branchId).symbol}`,
+		`Successfully claimed your stashed ${payoutSymbol(request.branchId)}`,
 	getBackLink: earnLink
 });
 
