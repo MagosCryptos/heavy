@@ -37,6 +37,12 @@ const TOTAL_AT_EPOCH = parseAbi([
 	'function totalLQTYAllocatedByEpoch(uint256 epoch) view returns (uint256 lqty, uint256 offset)'
 ]);
 
+/** What a scan found: what the account can claim, and the initiatives whose bribes could not be read */
+export interface BribeScan {
+	claimable: ClaimableBribe[];
+	unread: Initiative[];
+}
+
 /** An allocation as the history gives it: the votes and their offset, from `epoch` on */
 export interface Allocation {
 	epoch: number;
@@ -197,7 +203,12 @@ async function epochsWithNoTotal(initiative: Address, epochs: number[]): Promise
 
 /**
  * What the account can claim, initiative by initiative. Null when the scan
- * was aborted, which leaves what it had read to nobody; a failed read throws.
+ * was aborted, which leaves what it had read to nobody. A history that could
+ * not be read throws. An initiative whose contract could not be read is named
+ * (`unread`) and the scan goes on: whatever answers `bribeToken()` is listed
+ * as taking bribes, so one contract that reverts, or answers in another
+ * shape, would otherwise take every other initiative's bribes off the page
+ * for good. With none readable the scan throws: that is the node's failure.
  */
 export async function scanClaimableBribes(scan: {
 	account: Address;
@@ -211,10 +222,10 @@ export async function scanClaimableBribes(scan: {
 	tokenSymbolOf: (initiative: Address) => string | undefined;
 	/** A newer scan has begun: stop reading */
 	signal: AbortSignal;
-}): Promise<ClaimableBribe[] | null> {
+}): Promise<BribeScan | null> {
 	const { account, signal } = scan;
 	const window = bribeScanWindow(scan.epoch);
-	if (!window || scan.initiatives.length === 0) return [];
+	if (!window || scan.initiatives.length === 0) return { claimable: [], unread: [] };
 
 	// The on-chain claim requires, for each claimed epoch, the exact epoch at
 	// which the user's (and the total) allocation was last set at or before
@@ -224,6 +235,8 @@ export async function scanClaimableBribes(scan: {
 	if (signal.aborted) return null;
 
 	const claimable: ClaimableBribe[] = [];
+	const unread: Initiative[] = [];
+	let failure: unknown;
 
 	// Check past epochs for each bribe initiative
 	for (const initiative of scan.initiatives) {
@@ -235,50 +248,57 @@ export async function scanClaimableBribes(scan: {
 		);
 		if (signal.aborted) return null;
 
-		const bribes = await readEpochBribes(initiative.address, account, window);
-		if (signal.aborted) return null;
-
-		// Each claim names a total the contract holds: a row it holds none for
-		// is left out, and the claims are sized again from the rows before it
-		// (a veto's row carries the votes of the one before, so the amounts
-		// stay), until every total named is one the contract confirmed
-		let totals = totalAllocs;
-		const held = new Set<number>();
-		for (;;) {
-			const claims = bribes.flatMap((bribe) => {
-				const claim = bribeClaim({
-					epoch: bribe.epoch,
-					currentEpoch: scan.epoch,
-					epochStart: scan.epochStart,
-					bribe,
-					userHistory: userAllocs,
-					totalHistory: totals
-				});
-				return claim ? [{ epoch: BigInt(bribe.epoch), ...claim }] : [];
-			});
-			const named = [
-				...new Set(claims.map((claim) => Number(claim.prevTotalLQTYAllocationEpoch)))
-			].filter((epoch) => !held.has(epoch));
-			const absent =
-				named.length > 0 ? await epochsWithNoTotal(initiative.address, named) : new Set<number>();
+		try {
+			const bribes = await readEpochBribes(initiative.address, account, window);
 			if (signal.aborted) return null;
 
-			if (absent.size === 0) {
-				for (const claim of claims) {
-					claimable.push({
-						initiative: initiative.address,
-						initiativeName: initiative.name,
-						...claim,
-						tokenSymbol: scan.tokenSymbolOf(initiative.address),
-						tokenAddress: initiative.bribeToken
+			// Each claim names a total the contract holds: a row it holds none for
+			// is left out, and the claims are sized again from the rows before it
+			// (a veto's row carries the votes of the one before, so the amounts
+			// stay), until every total named is one the contract confirmed
+			let totals = totalAllocs;
+			const held = new Set<number>();
+			for (;;) {
+				const claims = bribes.flatMap((bribe) => {
+					const claim = bribeClaim({
+						epoch: bribe.epoch,
+						currentEpoch: scan.epoch,
+						epochStart: scan.epochStart,
+						bribe,
+						userHistory: userAllocs,
+						totalHistory: totals
 					});
+					return claim ? [{ epoch: BigInt(bribe.epoch), ...claim }] : [];
+				});
+				const named = [
+					...new Set(claims.map((claim) => Number(claim.prevTotalLQTYAllocationEpoch)))
+				].filter((epoch) => !held.has(epoch));
+				const absent =
+					named.length > 0 ? await epochsWithNoTotal(initiative.address, named) : new Set<number>();
+				if (signal.aborted) return null;
+
+				if (absent.size === 0) {
+					for (const claim of claims) {
+						claimable.push({
+							initiative: initiative.address,
+							initiativeName: initiative.name,
+							...claim,
+							tokenSymbol: scan.tokenSymbolOf(initiative.address),
+							tokenAddress: initiative.bribeToken
+						});
+					}
+					break;
 				}
-				break;
+				for (const epoch of named) if (!absent.has(epoch)) held.add(epoch);
+				totals = totals.filter((row) => !absent.has(row.epoch));
 			}
-			for (const epoch of named) if (!absent.has(epoch)) held.add(epoch);
-			totals = totals.filter((row) => !absent.has(row.epoch));
+		} catch (error) {
+			if (signal.aborted) return null;
+			unread.push(initiative);
+			failure ??= error;
 		}
 	}
 
-	return claimable;
+	if (unread.length === scan.initiatives.length) throw failure;
+	return { claimable, unread };
 }

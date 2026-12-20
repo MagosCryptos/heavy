@@ -11,7 +11,9 @@
 	const flowContext = getFlowContext();
 
 	const bribes = valueOfWalletClaimableBribes();
-	const claimableBribes = $derived<ClaimableBribe[]>(bribes.current ?? []);
+	const claimableBribes = $derived<ClaimableBribe[]>(bribes.current?.claimable ?? []);
+	// The initiatives whose contract could not be read: what they owe is not listed
+	const unread = $derived(bribes.current?.unread ?? []);
 	// The first scan for these inputs. A scan again after a claim keeps the
 	// list up, with its claims held until it lands: what was claimed may still
 	// be listed
@@ -77,6 +79,14 @@
 <div class="claim-bribes-panel">
 	<h3 class="panel-title">Claimable Bribes</h3>
 
+	{#if unread.length > 0 && !bribes.error}
+		<Alert variant="warning" title="Some bribes could not be read">
+			{unread.map((initiative) => initiative.name).join(', ')}: what
+			{unread.length === 1 ? 'it owes' : 'they owe'} is not listed.
+			<Button variant="secondary" size="sm" onclick={() => bribes.refresh()}>Retry</Button>
+		</Alert>
+	{/if}
+
 	{#if firstScan}
 		<div class="loading-state">
 			<LoadingSpinner size="md" />
@@ -90,7 +100,11 @@
 	{:else if !wallet.isConnected}
 		<p class="empty-state">Connect wallet to view claimable bribes</p>
 	{:else if !hasClaimableBribes}
-		<p class="empty-state">No bribes available to claim</p>
+		<p class="empty-state">
+			{unread.length > 0
+				? 'No bribes to claim from the other initiatives'
+				: 'No bribes available to claim'}
+		</p>
 	{:else}
 		{#if submit.error}
 			<Alert variant="error" title="Claim not started">{submit.error}</Alert>

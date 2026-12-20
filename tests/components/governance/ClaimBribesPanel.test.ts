@@ -263,6 +263,52 @@ describe('ClaimBribesPanel scan', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+	// Whatever answers bribeToken() is listed as taking bribes: one contract
+	// that reverts once put "Failed to load claimable bribes" in place of
+	// every initiative's bribes
+	it(
+		'names an initiative whose bribes could not be read, beside what the others owe',
+		async () => {
+			const OTHER = '0x3333333333333333333333333333333333333333' as const;
+			stateObject.initiatives = [
+				initiative,
+				{ ...initiative, address: OTHER, name: 'Broken bribes' }
+			];
+			mockUserHistory.mockImplementation(async () => [
+				{
+					epoch: 1,
+					initiative: INITIATIVE,
+					voteLQTY: 1n,
+					vetoLQTY: 0n,
+					voteOffset: 0n,
+					vetoOffset: 0n
+				}
+			]);
+			mockTotalHistory.mockImplementation(async () => [
+				{ epoch: 1, voteLQTY: 2n, vetoLQTY: 0n, voteOffset: 0n, vetoOffset: 0n }
+			]);
+			mockReadContracts.mockImplementation(async (_config, { contracts }) => {
+				if ((contracts[0] as { address: string }).address === OTHER) {
+					throw new Error('execution reverted');
+				}
+				return contracts.map((_: unknown, i: number) =>
+					i % 2 === 0
+						? false
+						: i === contracts.length - 1
+							? [0n, 10n * 10n ** 18n, 0n]
+							: [0n, 0n, 0n]
+				);
+			});
+			const { target } = await mountPanel();
+
+			await vi.waitFor(() => expect(target.querySelectorAll('.bribe-item')).toHaveLength(1));
+			const warning = target.querySelector('.alert.warning')?.textContent?.replace(/\s+/g, ' ');
+			expect(warning).toContain('Broken bribes: what it owes is not listed');
+			expect(target.textContent).not.toContain('Failed to load claimable bribes');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// Each initiative pays its own token, and the summary added them all into
 	// one "Total Tokens" number
 	it(

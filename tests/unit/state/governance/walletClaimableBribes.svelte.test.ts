@@ -45,7 +45,7 @@ describe('valueOfWalletClaimableBribes', () => {
 		vi.useFakeTimers();
 		connected.address = FIRST;
 		Object.defineProperty(shown, 'account', { get: () => connected.address, configurable: true });
-		scanBribes.mockReset().mockResolvedValue([{ epoch: 6n }]);
+		scanBribes.mockReset().mockResolvedValue({ claimable: [{ epoch: 6n }], unread: [] });
 	});
 
 	afterEach(() => vi.useRealTimers());
@@ -63,7 +63,7 @@ describe('valueOfWalletClaimableBribes', () => {
 			epochStart: 1000n,
 			initiatives: [BRIBED]
 		});
-		expect(bribes.current).toEqual([{ epoch: 6n }]);
+		expect(bribes.current).toEqual({ claimable: [{ epoch: 6n }], unread: [] });
 	});
 
 	it('is not scanned again by the block, and is after a transaction', async () => {
@@ -100,7 +100,7 @@ describe('valueOfWalletClaimableBribes', () => {
 
 		expect(signal.aborted).toBe(true);
 		expect(scanBribes.mock.calls[1]![0]).toMatchObject({ account: SECOND });
-		expect(bribes.current).toEqual([{ epoch: 6n }]);
+		expect(bribes.current).toEqual({ claimable: [{ epoch: 6n }], unread: [] });
 	});
 
 	it('scans nothing without an account', async () => {

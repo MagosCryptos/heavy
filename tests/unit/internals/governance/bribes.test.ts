@@ -343,7 +343,7 @@ describe('scanClaimableBribes', () => {
 	it('lists what can be claimed from each completed epoch', async () => {
 		const found = await scan();
 
-		expect(found).toEqual(
+		expect(found!.claimable).toEqual(
 			[1n, 2n, 3n].map((epoch) => ({
 				initiative: INITIATIVE_A,
 				initiativeName: 'Alpha',
@@ -377,7 +377,7 @@ describe('scanClaimableBribes', () => {
 
 		const found = await scan();
 
-		expect(found!.map((b) => b.epoch)).toEqual([1n, 3n]);
+		expect(found!.claimable.map((b) => b.epoch)).toEqual([1n, 3n]);
 	});
 
 	describe('the total a claim names', () => {
@@ -398,7 +398,7 @@ describe('scanClaimableBribes', () => {
 		it('is the one before a row the contract holds no item for', async () => {
 			const found = await scan({ epoch: 6n });
 
-			expect(found!.map((b) => [b.epoch, b.prevTotalLQTYAllocationEpoch])).toEqual([
+			expect(found!.claimable.map((b) => [b.epoch, b.prevTotalLQTYAllocationEpoch])).toEqual([
 				[1n, 1n],
 				[2n, 1n],
 				[3n, 1n],
@@ -410,7 +410,7 @@ describe('scanClaimableBribes', () => {
 		it('leaves the amounts as the row left out sized them', async () => {
 			const found = await scan({ epoch: 6n });
 
-			expect(found!.map((b) => b.boldAmount)).toEqual([250n, 250n, 250n, 250n, 125n]);
+			expect(found!.claimable.map((b) => b.boldAmount)).toEqual([250n, 250n, 250n, 250n, 125n]);
 		});
 
 		it('asks the contract once for each total named', async () => {
@@ -428,19 +428,19 @@ describe('scanClaimableBribes', () => {
 		it('is none, and there is no claim, where the contract holds no total at all', async () => {
 			totalAt = () => [0n, 0n];
 
-			expect(await scan({ epoch: 6n })).toEqual([]);
+			expect(await scan({ epoch: 6n })).toEqual({ claimable: [], unread: [] });
 		});
 	});
 
 	it('finds nothing, and reads nothing, before an epoch has completed', async () => {
-		expect(await scan({ epoch: 1n })).toEqual([]);
+		expect(await scan({ epoch: 1n })).toEqual({ claimable: [], unread: [] });
 
 		expect(readUserHistory).not.toHaveBeenCalled();
 		expect(readContracts).not.toHaveBeenCalled();
 	});
 
 	it('finds nothing, and reads nothing, without a bribe initiative', async () => {
-		expect(await scan({ initiatives: [] })).toEqual([]);
+		expect(await scan({ initiatives: [] })).toEqual({ claimable: [], unread: [] });
 
 		expect(readUserHistory).not.toHaveBeenCalled();
 		expect(readContracts).not.toHaveBeenCalled();
@@ -462,7 +462,7 @@ describe('scanClaimableBribes', () => {
 
 		expect(readUserHistory).toHaveBeenCalledTimes(1);
 		expect(readTotalHistory.mock.calls.map((c) => c[0])).toEqual([INITIATIVE_A, INITIATIVE_B]);
-		expect(found!.map((b) => [b.initiativeName, b.boldAmount])).toEqual([
+		expect(found!.claimable.map((b) => [b.initiativeName, b.boldAmount])).toEqual([
 			['Alpha', 250n],
 			['Beta', 500n]
 		]);
@@ -490,14 +490,14 @@ describe('scanClaimableBribes', () => {
 				initiatives: [initiative(addresses[initiativeCase as 'lower' | 'mixed'], 'Alpha')]
 			});
 
-			expect(found).toHaveLength(3);
+			expect(found!.claimable).toHaveLength(3);
 		}
 	);
 
 	it('does not count another initiative’s allocations as the account’s', async () => {
 		readUserHistory.mockResolvedValue([{ ...history([[1, 100n]])[0]!, initiative: INITIATIVE_B }]);
 
-		expect(await scan()).toEqual([]);
+		expect(await scan()).toEqual({ claimable: [], unread: [] });
 	});
 
 	// The histories need not arrive in order: the allocation in force is the newest
@@ -520,7 +520,7 @@ describe('scanClaimableBribes', () => {
 
 		// Epoch 3 is in force for epoch 3 (300 votes), epoch 2 for epoch 2, epoch 1 for 1
 		expect(
-			found!.map((b) => [
+			found!.claimable.map((b) => [
 				b.epoch,
 				b.prevLQTYAllocationEpoch,
 				b.prevTotalLQTYAllocationEpoch,
@@ -538,9 +538,9 @@ describe('scanClaimableBribes', () => {
 			tokenSymbolOf: (address) => (address === INITIATIVE_A ? 'ABC' : undefined)
 		});
 
-		expect(found![0]!.tokenSymbol).toBe('ABC');
+		expect(found!.claimable[0]!.tokenSymbol).toBe('ABC');
 		const without = await scan({ tokenSymbolOf: () => undefined });
-		expect(without![0]!.tokenSymbol).toBeUndefined();
+		expect(without!.claimable[0]!.tokenSymbol).toBeUndefined();
 	});
 
 	describe('when it is aborted', () => {
@@ -619,6 +619,56 @@ describe('scanClaimableBribes', () => {
 			};
 
 			await expect(scan()).rejects.toThrow('totals down');
+		});
+	});
+
+	// Whatever answers bribeToken() is listed as taking bribes: one contract
+	// that reverts once took every other initiative's bribes off the page
+	describe('when an initiative cannot be read', () => {
+		const both = [initiative(INITIATIVE_A, 'Alpha'), initiative(INITIATIVE_B, 'Beta')];
+
+		beforeEach(() => {
+			readUserHistory.mockResolvedValue(
+				[INITIATIVE_A, INITIATIVE_B].flatMap((address) =>
+					history([[1, 100n]]).map((row) => ({ ...row, initiative: address }))
+				)
+			);
+		});
+
+		it('lists what the others owe, and names it', async () => {
+			bribeAt = (address) => {
+				if (address === INITIATIVE_B) throw new Error('execution reverted');
+				return [1000n, 2000n, 0n];
+			};
+
+			const found = await scan({ initiatives: both });
+
+			expect(found!.claimable.map((b) => [b.initiativeName, b.epoch])).toEqual([
+				['Alpha', 1n],
+				['Alpha', 2n],
+				['Alpha', 3n]
+			]);
+			expect(found!.unread).toEqual([both[1]]);
+		});
+
+		it('names it when its own list of totals cannot be read, and lists nothing of it', async () => {
+			totalAt = (address) => {
+				if (address === INITIATIVE_A) throw new Error('execution reverted');
+				return [400n, 0n];
+			};
+
+			const found = await scan({ initiatives: both });
+
+			expect(found!.claimable.map((b) => b.initiativeName)).toEqual(['Beta', 'Beta', 'Beta']);
+			expect(found!.unread).toEqual([both[0]]);
+		});
+
+		it('fails, with the first failure, when none could be read', async () => {
+			bribeAt = (address) => {
+				throw new Error(address === INITIATIVE_A ? 'alpha down' : 'beta down');
+			};
+
+			await expect(scan({ initiatives: both })).rejects.toThrow('alpha down');
 		});
 	});
 });

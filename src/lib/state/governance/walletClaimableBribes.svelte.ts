@@ -5,7 +5,7 @@
 import { governance, wallet } from '#lib/state/index.js';
 import { Web3Value, type ReaderContext } from '#lib/web3state/index.js';
 import type { Address, Initiative } from '#lib/types/index.js';
-import { scanBribes, type ClaimableBribe } from './bribeScan.js';
+import { scanBribes, type BribeScan } from './bribeScan.js';
 
 /**
  * Scanned again after a transaction that changes the stake (a claim among
@@ -16,7 +16,7 @@ import { scanBribes, type ClaimableBribe } from './bribeScan.js';
 // through its signal once the epoch, account or initiatives it was for are no
 // longer shown
 async function scan(
-	{ signal }: ReaderContext<ClaimableBribe[]>,
+	{ signal }: ReaderContext<BribeScan>,
 	account: Address,
 	epoch: bigint,
 	epochStart: bigint,
@@ -34,7 +34,7 @@ async function scan(
 	return found;
 }
 
-export function valueOfWalletClaimableBribes(): Web3Value<ClaimableBribe[]> {
+export function valueOfWalletClaimableBribes(): Web3Value<BribeScan> {
 	return new Web3Value({
 		label: 'load claimable bribes',
 		forgetUnshown: true,
