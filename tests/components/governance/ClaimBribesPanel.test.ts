@@ -109,8 +109,12 @@ describe('ClaimBribesPanel scan', () => {
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
 			getClient: () => undefined,
-			readContracts: async (config: unknown, batch: { contracts: unknown[] }) =>
-				succeeded(await mockReadContracts(config, batch))
+			// The initiative's own list holds every total the history names:
+			// the scan asks, in a batch of its own, before a claim names one
+			readContracts: async (config: unknown, batch: { contracts: { functionName: string }[] }) =>
+				batch.contracts.every((c) => c.functionName === 'totalLQTYAllocatedByEpoch')
+					? succeeded(batch.contracts.map(() => [1n, 0n]))
+					: succeeded(await mockReadContracts(config, batch))
 		}));
 
 		wallet = createReactiveWallet(ACCOUNT);

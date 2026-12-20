@@ -532,7 +532,9 @@ describe('Transaction Flow Steps', () => {
 			vi.mocked(writeContract).mockClear();
 			const { getClaimBribesSteps } = await import('#lib/internals/recipes/governance.js');
 
-			// Deliberately out of order to prove the sort.
+			// Deliberately out of order to prove the sort, and with the account's
+			// predecessor and the total's apart, so that neither can stand in
+			// for the other in the call
 			const steps = await getClaimBribesSteps({
 				recipeId: 'claimBribes',
 				account,
@@ -541,13 +543,13 @@ describe('Transaction Flow Steps', () => {
 						initiative: INIT_A,
 						epoch: 5n,
 						prevLQTYAllocationEpoch: 4n,
-						prevTotalLQTYAllocationEpoch: 4n
+						prevTotalLQTYAllocationEpoch: 3n
 					},
 					{
 						initiative: INIT_A,
 						epoch: 2n,
 						prevLQTYAllocationEpoch: 1n,
-						prevTotalLQTYAllocationEpoch: 1n
+						prevTotalLQTYAllocationEpoch: 2n
 					}
 				]
 			});
@@ -558,11 +560,15 @@ describe('Transaction Flow Steps', () => {
 			const call = vi.mocked(writeContract).mock.calls[0]![1] as unknown as {
 				functionName: string;
 				address: string;
-				args: [Array<{ epoch: bigint }>];
+				args: [unknown[]];
 			};
 			expect(call.functionName).toBe('claimBribes');
 			expect(call.address).toBe(INIT_A);
-			expect(call.args[0].map((c) => c.epoch)).toEqual([2n, 5n]); // sorted ascending
+			// Sorted ascending, each epoch with its own two predecessors
+			expect(call.args[0]).toEqual([
+				{ epoch: 2n, prevLQTYAllocationEpoch: 1n, prevTotalLQTYAllocationEpoch: 2n },
+				{ epoch: 5n, prevLQTYAllocationEpoch: 4n, prevTotalLQTYAllocationEpoch: 3n }
+			]);
 		});
 
 		it('emits one step per distinct initiative', async () => {

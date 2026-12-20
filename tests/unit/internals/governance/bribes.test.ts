@@ -292,6 +292,8 @@ describe('scanClaimableBribes', () => {
 	// What readContracts answers for each epoch asked, by epoch
 	let bribeAt: (initiative: Address, epoch: bigint) => [bigint, bigint, bigint];
 	let claimedAt: (epoch: bigint) => boolean;
+	// What the initiative's own list holds for an epoch: the votes and their offset
+	let totalAt: (initiative: Address, epoch: bigint) => [bigint, bigint];
 
 	let readUserHistory: Mock<(account: Address) => Promise<UserAllocationRow[]>>;
 	let readTotalHistory: Mock<(initiative: Address) => Promise<TotalAllocationRow[]>>;
@@ -300,6 +302,7 @@ describe('scanClaimableBribes', () => {
 	beforeEach(() => {
 		bribeAt = () => [1000n, 2000n, 0n];
 		claimedAt = () => false;
+		totalAt = () => [400n, 0n];
 		readContracts
 			.mockReset()
 			.mockImplementation(
@@ -312,7 +315,9 @@ describe('scanClaimableBribes', () => {
 					contracts.map((c) =>
 						c.functionName === 'claimedBribeAtEpoch'
 							? claimedAt(c.args[1]!)
-							: bribeAt(c.address, c.args[0]!)
+							: c.functionName === 'totalLQTYAllocatedByEpoch'
+								? totalAt(c.address, c.args[0]!)
+								: bribeAt(c.address, c.args[0]!)
 					)
 			);
 		readUserHistory = vi.fn(async () => [
@@ -373,6 +378,58 @@ describe('scanClaimableBribes', () => {
 		const found = await scan();
 
 		expect(found!.map((b) => b.epoch)).toEqual([1n, 3n]);
+	});
+
+	describe('the total a claim names', () => {
+		// The contract holds a total at epochs 1 and 5. At epoch 3 somebody
+		// vetoed and nobody voted: the history has a row, with the votes as
+		// they were, and the contract, which is told of no veto, holds nothing
+		beforeEach(() => {
+			readTotalHistory.mockResolvedValue(
+				history([
+					[1, 400n],
+					[3, 400n],
+					[5, 800n]
+				])
+			);
+			totalAt = (_initiative, epoch) => (epoch === 3n ? [0n, 0n] : [400n, 0n]);
+		});
+
+		it('is the one before a row the contract holds no item for', async () => {
+			const found = await scan({ epoch: 6n });
+
+			expect(found!.map((b) => [b.epoch, b.prevTotalLQTYAllocationEpoch])).toEqual([
+				[1n, 1n],
+				[2n, 1n],
+				[3n, 1n],
+				[4n, 1n],
+				[5n, 5n]
+			]);
+		});
+
+		it('leaves the amounts as the row left out sized them', async () => {
+			const found = await scan({ epoch: 6n });
+
+			expect(found!.map((b) => b.boldAmount)).toEqual([250n, 250n, 250n, 250n, 125n]);
+		});
+
+		it('asks the contract once for each total named', async () => {
+			await scan({ epoch: 6n });
+
+			const asked = readContracts.mock.calls
+				.flatMap(
+					([, { contracts }]) => contracts as Array<{ functionName: string; args: bigint[] }>
+				)
+				.filter((c) => c.functionName === 'totalLQTYAllocatedByEpoch')
+				.map((c) => c.args[0]);
+			expect(asked).toEqual([1n, 3n, 5n]);
+		});
+
+		it('is none, and there is no claim, where the contract holds no total at all', async () => {
+			totalAt = () => [0n, 0n];
+
+			expect(await scan({ epoch: 6n })).toEqual([]);
+		});
 	});
 
 	it('finds nothing, and reads nothing, before an epoch has completed', async () => {
@@ -521,6 +578,20 @@ describe('scanClaimableBribes', () => {
 			expect(result).toBe(null);
 			expect(readTotalHistory).toHaveBeenCalledTimes(1);
 		});
+
+		it('stops after the totals are confirmed, before the next initiative', async () => {
+			totalAt = () => {
+				controller.abort();
+				return [400n, 0n];
+			};
+
+			const result = await scan({
+				initiatives: [initiative(INITIATIVE_A, 'Alpha'), initiative(INITIATIVE_B, 'Beta')]
+			});
+
+			expect(result).toBe(null);
+			expect(readTotalHistory).toHaveBeenCalledTimes(1);
+		});
 	});
 
 	describe('when a read fails', () => {
@@ -540,6 +611,14 @@ describe('scanClaimableBribes', () => {
 			readContracts.mockRejectedValue(new Error('rpc down'));
 
 			await expect(scan()).rejects.toThrow('rpc down');
+		});
+
+		it('fails with it, for the totals the contract holds', async () => {
+			totalAt = () => {
+				throw new Error('totals down');
+			};
+
+			await expect(scan()).rejects.toThrow('totals down');
 		});
 	});
 });

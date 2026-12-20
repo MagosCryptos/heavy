@@ -4,8 +4,10 @@
 // epochs, reading each epoch's bribe and what has already been claimed from
 // it, and sizing the account's share from its allocation history. The claim
 // then names the epoch each allocation was last set at: the contract checks
-// that predecessor.
+// that predecessor against its own list, so the total's is confirmed there
+// before it is named (`epochsWithNoTotal`).
 
+import { parseAbi } from 'viem';
 import { readContracts } from '#lib/web3state/index.js';
 import { BribeInitiative } from '#lib/internals/abi/index.js';
 import type { Address, Initiative } from '#lib/types/index.js';
@@ -27,6 +29,13 @@ export interface ClaimableBribe {
 	prevLQTYAllocationEpoch: bigint;
 	prevTotalLQTYAllocationEpoch: bigint;
 }
+
+// What an initiative's own list holds for an epoch. The deployed initiatives
+// answer with two values or with four (the list's neighbours too: four of the
+// seven that take bribes answered two, 2026-12-20), and read as two both decode
+const TOTAL_AT_EPOCH = parseAbi([
+	'function totalLQTYAllocatedByEpoch(uint256 epoch) view returns (uint256 lqty, uint256 offset)'
+]);
 
 /** An allocation as the history gives it: the votes and their offset, from `epoch` on */
 export interface Allocation {
@@ -160,6 +169,33 @@ export async function readEpochBribes(
 }
 
 /**
+ * Which of these epochs the initiative's own list holds no total for. The
+ * history has a row for every allocation, a veto's too, and the contract is
+ * told of no veto (Governance calls the initiative's hook only for an
+ * allocation without one): an epoch with nothing but vetoes has a row with
+ * the votes as they were, and no item in the contract. A claim that names it
+ * reverts (`total-lqty-allocation-zero`). A failed read throws.
+ */
+async function epochsWithNoTotal(initiative: Address, epochs: number[]): Promise<Set<number>> {
+	const results = await readContracts(wagmiConfig, {
+		allowFailure: false,
+		contracts: epochs.map((epoch) => ({
+			abi: TOTAL_AT_EPOCH,
+			address: initiative,
+			functionName: 'totalLQTYAllocatedByEpoch' as const,
+			args: [BigInt(epoch)] as const
+		}))
+	});
+	const absent = new Set<number>();
+	for (const [index, epoch] of epochs.entries()) {
+		const total = results[index];
+		if (!total) throw new Error(`No answer for the total allocation at epoch ${epoch}`);
+		if (total[0] === 0n) absent.add(epoch);
+	}
+	return absent;
+}
+
+/**
  * What the account can claim, initiative by initiative. Null when the scan
  * was aborted, which leaves what it had read to nobody; a failed read throws.
  */
@@ -202,25 +238,45 @@ export async function scanClaimableBribes(scan: {
 		const bribes = await readEpochBribes(initiative.address, account, window);
 		if (signal.aborted) return null;
 
-		for (const bribe of bribes) {
-			const claim = bribeClaim({
-				epoch: bribe.epoch,
-				currentEpoch: scan.epoch,
-				epochStart: scan.epochStart,
-				bribe,
-				userHistory: userAllocs,
-				totalHistory: totalAllocs
+		// Each claim names a total the contract holds: a row it holds none for
+		// is left out, and the claims are sized again from the rows before it
+		// (a veto's row carries the votes of the one before, so the amounts
+		// stay), until every total named is one the contract confirmed
+		let totals = totalAllocs;
+		const held = new Set<number>();
+		for (;;) {
+			const claims = bribes.flatMap((bribe) => {
+				const claim = bribeClaim({
+					epoch: bribe.epoch,
+					currentEpoch: scan.epoch,
+					epochStart: scan.epochStart,
+					bribe,
+					userHistory: userAllocs,
+					totalHistory: totals
+				});
+				return claim ? [{ epoch: BigInt(bribe.epoch), ...claim }] : [];
 			});
-			if (!claim) continue;
+			const named = [
+				...new Set(claims.map((claim) => Number(claim.prevTotalLQTYAllocationEpoch)))
+			].filter((epoch) => !held.has(epoch));
+			const absent =
+				named.length > 0 ? await epochsWithNoTotal(initiative.address, named) : new Set<number>();
+			if (signal.aborted) return null;
 
-			claimable.push({
-				initiative: initiative.address,
-				initiativeName: initiative.name,
-				epoch: BigInt(bribe.epoch),
-				...claim,
-				tokenSymbol: scan.tokenSymbolOf(initiative.address),
-				tokenAddress: initiative.bribeToken
-			});
+			if (absent.size === 0) {
+				for (const claim of claims) {
+					claimable.push({
+						initiative: initiative.address,
+						initiativeName: initiative.name,
+						...claim,
+						tokenSymbol: scan.tokenSymbolOf(initiative.address),
+						tokenAddress: initiative.bribeToken
+					});
+				}
+				break;
+			}
+			for (const epoch of named) if (!absent.has(epoch)) held.add(epoch);
+			totals = totals.filter((row) => !absent.has(row.epoch));
 		}
 	}
 
